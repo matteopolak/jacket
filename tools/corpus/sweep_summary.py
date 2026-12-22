@@ -38,7 +38,7 @@ def main(argv: list[str]) -> int:
     results: dict[str, list[dict]] = defaultdict(list)
     for arg in argv:
         label, _, path = arg.partition("=")
-        results[label] += json.loads(Path(path).read_text())
+        results[label] += json.loads(Path(path).read_text(encoding="utf-8"))
     text, ok = summarize(results)
     print(text)
     return 0 if ok else 1

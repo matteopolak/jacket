@@ -39,7 +39,7 @@ def owner(case: dict) -> str:
 
 
 def load(path: Path = MANIFEST) -> dict:
-    return json.loads(Path(path).read_text())
+    return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def _manifest(source) -> dict | list:
@@ -109,5 +109,5 @@ def dump(manifest: dict) -> str:
 
 def save(manifest: dict, path: Path = MANIFEST) -> None:
     temporary = Path(path).with_suffix(".json.tmp")
-    temporary.write_text(dump(manifest))
+    temporary.write_text(dump(manifest), encoding="utf-8")
     temporary.replace(path)

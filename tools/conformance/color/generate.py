@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the Color reference tables: seeded sRGB colors with their converted values.
 
-    PYTHONPATH=tools python3 tools/conformance/color/generate.py [--output FILE]
+    python3 tools/conformance/color/generate.py [--output FILE]
 
 The values come from a second implementation that shares no code with the module: the sRGB transfer
 curve in 64-bit floats, the sRGB-to-XYZ matrix as exact fractions, the XYZ-to-LMS and LMS-to-Oklab
@@ -19,7 +19,11 @@ import random
 import argparse
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
+from generators import exact_math as em
 
 SEED = 20240611
 COUNT = 300
@@ -49,7 +53,7 @@ def decode(byte):
     value = byte / 255
     if value <= 0.04045:
         return value / 12.92
-    return ((value + 0.055) / 1.055) ** 2.4
+    return em.real_power((value + 0.055) / 1.055, 2.4)
 
 
 def multiply(matrix, vector):
@@ -57,7 +61,7 @@ def multiply(matrix, vector):
 
 
 def cube_root(x):
-    return math.copysign(abs(x) ** (1 / 3), x)
+    return em.cbrt(x)
 
 
 def oklab(linear):
@@ -96,8 +100,8 @@ def single(value):
 def row(r, g, b):
     linear = [decode(c) for c in (r, g, b)]
     lab = oklab(linear)
-    chroma = math.hypot(lab[1], lab[2])
-    hue = math.degrees(math.atan2(lab[2], lab[1])) % 360
+    chroma = em.hypot(lab[1], lab[2])
+    hue = math.degrees(em.atan2(lab[2], lab[1])) % 360
     hsl, hsv = hsl_hsv(r / 255, g / 255, b / 255)
     luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
     contrast = 1.05 / (luminance + 0.05)
@@ -118,7 +122,7 @@ def write(path=None):
     path = Path(path) if path else output_dir("color-conformance", "cases.jai")
     rows = "\n".join(f"    {row(*c)}," for c in colors())
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("// Written by tools/conformance/color/generate.py.\nGENERATED_CASES :: Generated_Case.[\n" + rows + "\n];\n", newline="\n")
+    path.write_text("// Written by tools/conformance/color/generate.py.\nGENERATED_CASES :: Generated_Case.[\n" + rows + "\n];\n", newline="\n", encoding="utf-8")
     return path
 
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the expected values for the Extensions/Tls host name tests, computed without the module.
 
-    PYTHONPATH=tools python3 tools/conformance/stdlib/tls.py [--output FILE]
+    python3 tools/conformance/stdlib/tls.py [--output FILE]
 
 Makes certificates whose subject alternative names (and common names) are chosen to probe the rules
 of RFC 9525 section 6 (RFC 6125 before it): a wildcard is the whole left-most label and stands for
@@ -28,6 +28,9 @@ import ipaddress
 import random
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 from toolkit.repo import ROOT
 
@@ -195,7 +198,7 @@ def der_children(data, start, end):
 
 
 def pem_der(path):
-    lines = [line for line in path.read_text().splitlines() if line and not line.startswith("-----")]
+    lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line and not line.startswith("-----")]
     return base64.b64decode("".join(lines))
 
 
@@ -360,7 +363,7 @@ def main():
     parser.add_argument("--output", type=Path, help="the file to write (default: target/tls-conformance/expected.jai)")
     path = parser.parse_args().output or output_dir("tls-conformance", "expected.jai")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(generate(), newline="\n")
+    path.write_text(generate(), newline="\n", encoding="utf-8")
     print(path)
 
 

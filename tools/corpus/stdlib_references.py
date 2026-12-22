@@ -7,8 +7,8 @@ The projects are third-party and unreviewed: every `jaic` run goes through `benc
 the stdlib and the project), as the upstream sweep does ([upstream corpus](../../docs/maintainers/tools/upstream-corpus.md#sandbox)).
 A platform without a sandbox refuses unless `--no-sandbox` is passed.
 
-    PYTHONPATH=tools python3 tools/corpus/stdlib_references.py --jaic target/release/jaic --out refs
-    PYTHONPATH=tools python3 tools/corpus/stdlib_references.py --jaic target/release/jaic --out refs --filter focus --jobs 2
+    python3 tools/corpus/stdlib_references.py --jaic target/release/jaic --out refs
+    python3 tools/corpus/stdlib_references.py --jaic target/release/jaic --out refs --filter focus --jobs 2
 
 What is checked, per project (a directory under `corpus/upstream` or `<sources>/repos/github`):
   - every case of `corpus/upstreams.json` for it, with its `args` (disabled and review-pending
@@ -32,13 +32,13 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 
-from corpus import upstream_sandbox as usb
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+from corpus import upstream_manifest, upstream_sandbox as usb
 from toolkit.repo import ROOT
 
 MAIN = re.compile(r"^[ \t]*main[ \t]*::", re.M)
@@ -68,14 +68,14 @@ class Unit:
 def load_jsonl(path: Path) -> list[dict]:
     if not path.exists():
         return []
-    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
 def mirror_head(git_dir: Path) -> str | None:
     """HEAD of the bare mirror a clone was exported from, or None when there is no mirror."""
     if not git_dir.is_dir():
         return None
-    run = subprocess.run(["git", "--git-dir", str(git_dir), "rev-parse", "HEAD"], capture_output=True, text=True)
+    run = subprocess.run(["git", "--git-dir", str(git_dir), "rev-parse", "HEAD"], capture_output=True, text=True, encoding="utf-8")
     return run.stdout.strip() or None
 
 
@@ -85,13 +85,13 @@ def text_only_repos(sources: Path) -> set[str]:
     review = sources / "inventory/high-risk-review.tsv"
     if not review.exists():
         return set()
-    rows = (line.split("\t") for line in review.read_text().splitlines() if line.strip() and not line.startswith("#"))
+    rows = (line.split("\t") for line in review.read_text(encoding="utf-8").splitlines() if line.strip() and not line.startswith("#"))
     return {row[0].replace("/", "--").lower() for row in rows if len(row) > 1 and row[1] == "text-only"}
 
 
 def discover_repos(root: Path, sources: Path, corpus: Path) -> list[Repo]:
     """The pinned corpus and the cloned reference repositories, with the URL and commit each was taken at."""
-    pins = {p["repository"].replace("/", "--"): p for p in json.loads((root / "corpus/upstreams.json").read_text())["projects"]}
+    pins = {p["repository"].replace("/", "--"): p for p in json.loads((root / "corpus/upstreams.json").read_text(encoding="utf-8"))["projects"]}
     inventory = {r["full_name"].replace("/", "--").lower(): r for r in load_jsonl(sources / "inventory/inventory-repos.jsonl")}
     references = {Path(r["path"]).name: r for r in load_jsonl(sources / "inventory/reference-repos.jsonl")}
     repos: list[Repo] = []
@@ -131,7 +131,7 @@ def entry_points(repo: Path, limit: int) -> list[Path]:
                 continue
             path = Path(directory) / name
             try:
-                text = path.read_text(errors="replace")
+                text = path.read_text(errors="replace", encoding="utf-8")
             except OSError:
                 continue
             if MAIN.search(text):
@@ -182,13 +182,15 @@ def check(unit: Unit, repo: Repo, jaic: str, stdlib: Path, reads: list[Path], sa
         box = usb.make_sandbox([*reads, repo.path, scratch], [scratch])
         command, env = usb.confine(box, scratch, command, env)
     try:
-        run = subprocess.run(command, cwd=unit.entry.parent, env=env, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+        run = subprocess.run(command, cwd=unit.entry.parent, env=env, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, encoding="utf-8")
         row["status"] = "ok" if run.returncode == 0 and out.exists() else "failed"
         if row["status"] == "failed":
             lines = [line for line in (run.stderr or run.stdout).splitlines() if line.strip()]
             row["error"] = lines[0][:300] if lines else f"exit {run.returncode}"
     except subprocess.TimeoutExpired:
         row["status"] = "timeout"
+    if box:
+        box.close()
     row["seconds"] = round(time.monotonic() - started, 2)
     found = load_jsonl(out) if row["status"] == "ok" else []
     row["references"] = len(found)
@@ -206,7 +208,7 @@ def attribute(found: list[dict], roots: list[tuple[str, Repo]]) -> list[dict]:
             if used.startswith(prefix):
                 rows.append({
                     "repo": repo.id, "url": repo.url, "commit": repo.commit,
-                    "file": used[len(prefix):], "line": ref["used"]["line"], "column": ref["used"]["column"],
+                    "file": Path(used[len(prefix):]).as_posix(), "line": ref["used"]["line"], "column": ref["used"]["column"],
                     "module": ref["module"], "name": ref["name"], "kind": ref["kind"],
                     "declared_file": ref["declared"]["file"], "declared_line": ref["declared"]["line"],
                     **({"passed": ref["passed"]} if "passed" in ref else {}),
@@ -231,20 +233,22 @@ def main() -> int:
     ap.add_argument("--no-sandbox", action="store_true", help="run unconfined (otherwise refused where no sandbox exists)")
     args = ap.parse_args()
     corpus = args.corpus or next(p for p in (ROOT / "corpus/upstream", *[a / "corpus/upstream" for a in ROOT.parents]) if p.is_dir())
+    corpus = corpus.resolve()
     sandboxed = usb.policy(args.no_sandbox)
+    jaic = str(Path(args.jaic).resolve())  # each check runs in the folder of its entry file
     stdlib = args.stdlib.resolve()
-    reads = usb.jaic_reads(args.jaic, stdlib, corpus) + [Path(tempfile.gettempdir())]
+    reads = usb.jaic_reads(jaic, stdlib, corpus)
     repos = discover_repos(ROOT, args.sources, corpus)
     by_id = {r.id: r for r in repos}
-    units = plan(repos, json.loads(args.cases.read_text()), corpus, args.per_repo, args.filter)
+    units = plan(repos, upstream_manifest.cases(args.cases), corpus, args.per_repo, args.filter)
     roots = sorted(((os.path.realpath(r.path) + os.sep, r) for r in repos), key=lambda x: -len(x[0]))
     args.out.mkdir(parents=True, exist_ok=True)
     print(f"{len(units)} entries in {len({u.repo for u in units})} repositories", file=sys.stderr)
     seen: set[tuple] = set()
     totals = {"ok": 0, "failed": 0, "timeout": 0}
-    with open(args.out / "units.jsonl", "w") as unit_file, open(args.out / "references.jsonl", "w") as ref_file:
+    with open(args.out / "units.jsonl", "w", encoding="utf-8") as unit_file, open(args.out / "references.jsonl", "w", encoding="utf-8") as ref_file:
         with ThreadPoolExecutor(args.jobs) as pool:
-            futures = [pool.submit(check, u, by_id[u.repo], args.jaic, stdlib, reads, sandboxed, args.timeout) for u in units]
+            futures = [pool.submit(check, u, by_id[u.repo], jaic, stdlib, reads, sandboxed, args.timeout) for u in units]
             for n, future in enumerate(as_completed(futures), 1):
                 row, found = future.result()
                 totals[row["status"]] += 1

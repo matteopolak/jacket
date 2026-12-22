@@ -9,6 +9,9 @@ import json
 import sys
 
 
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 FUZZ = ROOT / "fuzz"
@@ -21,7 +24,7 @@ RS_END = "// END generated\n"
 
 
 def target_names() -> list[str]:
-    return list(json.loads((FUZZ / "targets.json").read_text()))
+    return list(json.loads((FUZZ / "targets.json").read_text(encoding="utf-8")))
 
 
 def cargo_text(current: str, names: list[str]) -> str:
@@ -48,14 +51,14 @@ def main() -> int:
     names = target_names()
     failures = [f"fuzz/fuzz_targets/{n}.rs is missing" for n in names if not (FUZZ / "fuzz_targets" / f"{n}.rs").is_file()]
     for path, build in ((CARGO, cargo_text), (REGRESSIONS, regressions_text)):
-        current = path.read_text()
+        current = path.read_text(encoding="utf-8")
         wanted = build(current, names)
         if wanted == current:
             continue
         if check:
             failures.append(f"{path.relative_to(ROOT)} is out of date; run python3 tools/fuzz/sync_targets.py")
         else:
-            path.write_text(wanted)
+            path.write_text(wanted, encoding="utf-8")
     for failure in failures:
         print(failure, file=sys.stderr)
     return 1 if failures else 0

@@ -28,7 +28,7 @@ from bench.sandbox import Sandbox
 from bench.stages import Bucket
 from bench.wiki_host import platform_name, probe
 from bench.wiki_set import BY_NAME, KEYS, harness_keys, order_of
-from repo_output import output_dir, shared_output_dir
+from repo_output import output_dir
 from toolkit.repo import ROOT
 
 FORMAT = 3
@@ -61,6 +61,16 @@ def safely(function) -> str:
         return ''
 
 
+def occurrence(value: str) -> re.Pattern:
+    """A pattern for `value` as a whole token: a host name `macbook` is found in `on macbook` but `mac` is not
+    found in `macOS`, and a user name is not found inside a longer word.
+
+    >>> bool(occurrence('mac').search('macOS')), bool(occurrence('mac').search('an Apple Mac'))
+    (False, True)
+    """
+    return re.compile(r'(?<![A-Za-z0-9])' + re.escape(value) + r'(?![A-Za-z0-9])', re.IGNORECASE)
+
+
 def scrub(text: str, limit: int = 300) -> str:
     """`text` without anything path-like or machine-specific, cut to `limit` characters.
 
@@ -68,7 +78,7 @@ def scrub(text: str, limit: int = 300) -> str:
     'cannot read <path>: denied'
     """
     for value in private_values():
-        text = text.replace(value, '<path>')
+        text = occurrence(value).sub('<path>', text)
     text = PATH_LIKE.sub('<path>', text)
     return text[:limit]
 
@@ -78,7 +88,7 @@ def leaks(data, values: list[str] | None = None) -> list[str]:
     values = private_values() if values is None else values
     found = []
     if isinstance(data, str):
-        found += [f'{value!r} in {data[:60]!r}' for value in values if value.lower() in data.lower()]
+        found += [f'{value!r} in {data[:60]!r}' for value in values if occurrence(value).search(data)]
         if PATH_LIKE.search(data):
             found.append(f'a path in {data[:60]!r}')
     elif isinstance(data, dict):
@@ -276,7 +286,7 @@ def checkout_build(path: Path) -> tuple[Path, str]:
         raise ValueError(f'{path.name} is not a built jaic; build it first with `just build`')
 
     def git(*argv: str) -> str:
-        done = subprocess.run(['git', *argv], cwd=ROOT, capture_output=True, text=True)
+        done = subprocess.run(['git', *argv], cwd=ROOT, capture_output=True, text=True, encoding='utf-8')
         if done.returncode:
             raise ValueError(f"git {' '.join(argv)} failed: {done.stderr.strip()}")
         return done.stdout.strip()
@@ -301,7 +311,7 @@ def run(args: argparse.Namespace) -> int:
         compiler, commit = checkout_build(args.jaic)
         build = {'commit': commit}
         # A build from the checkout uses the checkout's standard library and the native libraries built for it.
-        natives = shared_output_dir('native-libs', platform_name())
+        natives = output_dir('native-libs', platform_name())
         if not natives.is_dir():
             raise ValueError(f'{natives.name} native libraries are not built; run `just build`')
         os.environ['JAIC_STDLIB'] = str(ROOT / 'stdlib')

@@ -2,17 +2,96 @@
 """Metamorphic testing: change a program in a way that must not change its result, and compare.
 
 Usage: tools/differential/jaic_meta.py --jaic PATH [--seed N] [--rounds N] [--transforms a,b] [--filter TEXT]
+                                        [--build FLAGS]
                                         [--jobs N] [--shard K/N] [--time-budget SECONDS] [--out DIR] [--no-reduce] SET...
 Sets: positive, negative (tests/corpus), regressions, semantics (tests/compiler), examples, gen:SEED:COUNT
 (tools/differential/jaigen.py programs), upstream:COUNT[:SEED] (a seeded sample of the reviewed upstream
-corpus, every compile inside the sandbox of docs/maintainers/tools/upstream-corpus.md), or file paths.
+corpus, every compile inside the upstream sandbox), or file paths.
 
 For each program the tool compiles the original with `jaic -check`, applies each transformation of
 tools/differential/metamorph.py (and one stack of several) with a seed, compiles the result and compares:
 exit status, diagnostics (positions mapped back to the original), compile-time output and, for programs
-that run, the output of `jaic -interp`. A mismatch is confirmed once more, reduced to a small program and
-saved under --out. Exit status 1 when a confirmed mismatch is found. docs/maintainers/tools/metamorphic.md explains
-every transformation and why it must not change the result.
+that run, the output of `jaic -interp` (with `--build`, of the program built with those flags). A mismatch is confirmed once more, reduced to a small program and
+saved under --out. Exit status 1 when a confirmed mismatch is found.
+
+This tool changes a program in a way the language says must not change its result, compiles both, and fails when the results differ. It needs no expected output. It finds bugs that depend on the order declarations are resolved in, and caches that answer from the wrong place.
+
+```sh
+python3 tools/differential/jaic_meta.py --jaic target/debug/jaic positive negative regressions semantics examples
+python3 tools/differential/jaic_meta.py --jaic target/debug/jaic --transforms shuffle,split gen:1:200
+python3 tools/differential/jaic_meta.py --jaic target/release/jaic upstream:60 --seed 7
+python3 tools/differential/jaic_meta.py --jaic target/debug/jaic path/to/program.jai
+```
+## What is compared
+
+Every program is compiled with `jaic -check` unchanged and once per variant. A program that runs (generated programs, corpus programs with a recorded result, regressions that print) is also run with `jaic -interp`.
+
+| Compared | Rule |
+| --- | --- |
+| exit status, crash, timeout | equal |
+| diagnostics | equal after mapping every position back to the original file and line, and renamed locals back to their names |
+| compile-time output | equal; as a set of lines when declarations moved |
+| run output and status | equal, unless the program prints its own source location and lines moved |
+
+The compiler reports the first error it finds, and which one is first follows the order of the source. When declarations moved and the program does not compile, a different first error is listed as soft and does not fail the run. A different exit status always fails.
+
+A mismatch is repeated once. One that does not repeat is listed as flaky. A confirmed one is reduced and saved.
+
+## Transformations
+
+Each one is listed with the reason it cannot change the result. `rename_locals`, `comments`, `wrap_if` and `add_unused` keep every original line and column where it was, so diagnostics compare exactly, in order.
+
+| Name | Change | Why the result stays |
+| --- | --- | --- |
+| `shuffle` | Permute the top-level declarations, imports and loads of a file. A scope directive (`#scope_file` and friends) ends a group: names stay between the same directives. A comment directly above a declaration moves with it. | Top-level declarations are not processed in source order, and a declaration may depend on one in any file Where an import or load appears does not matter. |
+| `split` | Move some declarations into new files the original `#load`s. Skipped for a file with scope directives. | The same rule across files, and a file is loaded once wherever the `#load` is. Imports are visible to the whole program, so the original keeps them. |
+| `build_string` | Move some declarations (not `main`) into a string, and compile through a build program that adds the string with `add_build_string` when the compiler sends the first file message (`FILE`), the first typechecked message (`TYPECHECKED`) or the `TYPECHECKED_ALL_WE_CAN` phase. The control is the same build program adding nothing. Skipped for programs with a metaprogram of their own, and for programs with a top-level `#if` condition, which needs its names when it is reached. | A name nobody declares yet waits while a metaprogram can still add code, up to the phase message; declarations resolve out of order. |
+| `wrap_if` | Wrap neighbouring top-level declarations in `#if true { }`, one or two deep. | A static if has no scope of its own: its declarations belong to the enclosing scope. |
+| `add_unused` | Add unused procedures, structs, enums, constants, polymorphic procedures that are never instantiated, and named imports of stdlib modules (`name :: #import "Math";`), under names that occur nowhere in the program. | Nothing refers to them and they clash with nothing; a named import adds no unqualified names, and repeated imports are deduplicated. |
+| `rename_locals` | Rename local variables and loop variables to names of the same length, so columns stay put. | A local is only seen inside its scope. Only locals whose every use is a plain use inside the declaration's scope are renamed; procedures with `#insert`, `#code`, backticks, `using`, macros or types declared inside are left alone, as are names used as members, named arguments or literal fields. |
+| `comments` | Insert blank lines, `//` comments and `/* */` comments between lines, never inside a string, here-string or comment. | White space and comments are not tokens. |
+
+Several can be stacked in one variant (`--stack`); `build_string` is applied last.
+
+Not used:
+
+- Reordering struct members. Layout is observable through `size_of`, offsets, `#as`, `using`, positional literals, foreign structs and `Type_Info`, and which of those a program uses cannot be told from the text with enough certainty.
+- Renaming parameters, members or top-level names. Callers can name arguments, and other files can use the names.
+- Anything that adds code after `TYPECHECKED_ALL_WE_CAN`, which the language does not promise to accept.
+
+Programs that print `#location`, `#line`, `#file`, `#filepath` or a stack trace are compared by diagnostics and status only after a transformation that moves lines.
+
+## Inputs
+
+| Set | Programs |
+| --- | --- |
+| `positive`, `negative` | `tests/corpus`; the positive ones that record a result also run |
+| `regressions`, `semantics` | `tests/compiler`; regressions that print also run |
+| `examples` | `examples/` entry points, compile only |
+| `gen:SEED:COUNT` | `tools/differential/jaigen.py` programs, which run |
+| `upstream:COUNT[:SEED]` | a seeded sample of the reviewed upstream corpus, compile only |
+| a `.jai` path | that program; it runs |
+
+Each variant is built in a scratch directory that hard-links the program's folder (the folder `../` loads reach, if more). The reviewed upstream programs run in the same sandbox as `jaic_sweep.py upstream`: no network, writes only to the scratch directory; a platform without a sandbox refuses them.
+
+## Reduction
+
+A confirmed mismatch is reduced with the passes of `jaic_reduce.py` (`shrink`): the original program loses lines and blocks while the same transformations with the same seed still produce the same kind of difference. The original and the variant are saved under `--out` (default `target/metamorphic/<case>-<transformations>/`) as `original/` and `variant/`, with `case.json` (the seed, the transformations and the command to compile each). Compile `original/` and `variant/` with `jaic -check`; the results should agree. `--no-reduce` skips this, `--reduce-runs` limits the compiler runs one reduction may use.
+
+## Options
+
+`--seed` (every random choice), `--rounds` (variants per transformation and program), `--transforms`, `--stack`, `--filter`, `--jobs`, `--shard K/N`, `--time-budget SECONDS`, `--summary FILE`, `--json FILE`, `--out`. Exit status 1 when a confirmed mismatch is found.
+
+CI runs it nightly in `differential.yml` (the `metamorphic` job, sharded), with the seed derived from the date so each night tries other choices, and writes the table of mismatches to the run summary. A failing run uploads the reduced cases.
+
+## Tests
+
+`tools/differential/test_metamorph.py` covers the lexer, the layout, every transformation (including that each kept line comes from the original line it claims), diagnostic mapping and the comparison rules:
+
+```sh
+python3 tools/run_tests.py -p tools/differential/test_metamorph.py
+```
+A new transformation goes in `tools/differential/metamorph.py` with `@transform("name")`, a row in the table above that says why it cannot change the result, and tests.
 """
 from __future__ import annotations
 
@@ -31,6 +110,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.cli import add_jaic_argument
 from toolkit.repo import ROOT
 from stdlib.stdlib_runtime import shard, take_shard
@@ -82,7 +162,7 @@ def make_input(cid: str, path: Path, *, run=False, args=(), **extra) -> Input:
 # The sets of programs
 
 def corpus_inputs(kind: str):
-    manifest = json.loads((ROOT / "tests/corpus/manifest.json").read_text())
+    manifest = json.loads((ROOT / "tests/corpus/manifest.json").read_text(encoding="utf-8"))
     for c in manifest["cases"]:
         negative = c.get("kind") == "negative"
         if negative != (kind == "negative") or "disabled" in c:
@@ -109,7 +189,7 @@ def semantics_inputs():
 
 
 def example_inputs():
-    cases = json.loads((ROOT / "tests/corpus/examples.json").read_text())["cases"]
+    cases = json.loads((ROOT / "tests/corpus/examples.json").read_text(encoding="utf-8"))["cases"]
     for c in cases:
         yield make_input(f"examples/{c['id']}", ROOT / c["directory"] / c["main"])
 
@@ -120,7 +200,7 @@ def generated_inputs(seed: int, count: int, work: Path):
     for s in range(seed, seed + count):
         d = work / f"gen-{s}"
         d.mkdir(parents=True, exist_ok=True)
-        (d / "main.jai").write_text(jaigen.generate(s, 0.7))
+        (d / "main.jai").write_text(jaigen.generate(s, 0.7), encoding="utf-8")
         yield make_input(f"gen/{s}", d / "main.jai", run=True)
 
 
@@ -138,7 +218,7 @@ def upstream_inputs(count: int, seed: int, jaic: Path):
         sys.exit(f"jaic_meta: {error}")
     if confined:
         os.environ.setdefault("JAIC_STDLIB", str(ROOT / "stdlib"))
-        sweep.SANDBOX = {"reads": usb.jaic_reads(str(jaic), Path(os.environ["JAIC_STDLIB"]), root) + [Path(tempfile.gettempdir())]}
+        sweep.SANDBOX = {"reads": sweep.sandbox_reads(jaic, os.environ["JAIC_STDLIB"], root)}
     sweep.UPSTREAM = root
     cases = [c for c in upstream_manifest.cases(sweep.UPSTREAM_CASES)
              if "disabled" not in c and not select_upstream_cases.pending(c) and c["mode"] in ("check", "run")
@@ -201,10 +281,10 @@ def materialize(inp: Input, program: meta.Program, dest: Path) -> tuple[Path, Pa
         target = top / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.unlink(missing_ok=True)
-        target.write_text(text, errors="surrogateescape")
+        target.write_text(text, errors="surrogateescape", encoding="utf-8")
     entry = program.entry
     if program.harness is not None:
-        (top / meta.HARNESS_FILE).write_text(meta.harness_source(program.entry, program.harness))
+        (top / meta.HARNESS_FILE).write_text(meta.harness_source(program.entry, program.harness), encoding="utf-8")
         entry = meta.HARNESS_FILE
     for name, target in inp.links.items():
         link = dest / name
@@ -214,16 +294,18 @@ def materialize(inp: Input, program: meta.Program, dest: Path) -> tuple[Path, Pa
 
 
 class Runner:
-    def __init__(self, jaic: Path, timeout=TIMEOUT):
+    def __init__(self, jaic: Path, timeout=TIMEOUT, build: list[str] | None = None):
         self.jaic, self.timeout = jaic.resolve(), timeout
+        # The flags that build a program that runs, in place of interpreting it (`--build`).
+        self.build = build
         self.limit = int(MEMORY_GIB * 2**30)
         self.local = threading.local()
         self.runs = 0
         self.lock = threading.Lock()
 
-    def command(self, inp: Input, flags, entry: Path, dest: Path):
-        """(exit code, stdout, stderr) of jaic on `entry`; upstream programs run in the corpus sandbox, which
-        may write only to `dest` and a scratch folder."""
+    def command(self, inp: Input, flags, entry: Path, dest: Path, executable: list[str] | None = None):
+        """(exit code, stdout, stderr) of jaic on `entry`, or of `executable` there; upstream programs run in
+        the corpus sandbox, which may write only to `dest` and a scratch folder."""
         box = None
         if inp.confined and sweep.SANDBOX:
             from corpus import upstream_sandbox as usb
@@ -233,14 +315,30 @@ class Runner:
             box = (usb.make_sandbox([*sweep.SANDBOX["reads"], *writes], writes), scratch)
         sweep._case.box = box
         try:
-            out, err, code = sweep.run_limited([str(self.jaic), entry.name, *flags, *inp.args], entry.parent, self.timeout, self.limit)
+            command = executable or [str(self.jaic), entry.name, *flags, *inp.args]
+            out, err, code = sweep.run_limited(command, entry.parent, self.timeout, self.limit, jaic=not executable)
         finally:
             sweep._case.box = None
             if box:
+                box[0].close()
                 shutil.rmtree(box[1], ignore_errors=True)
         with self.lock:
             self.runs += 1
         return code, out, err
+
+    def built_run(self, inp: Input, entry: Path, dest: Path):
+        """The program built with `self.build` and run: a WASI module under node, else the executable. A
+        build that fails, or writes nothing, is the result."""
+        wasm = any("wasm" in flag for flag in self.build)
+        exe = dest / ("meta.wasm" if wasm else "meta.out")
+        # Program arguments follow `--`; the ones before it are the compiler's.
+        split = inp.args.index("--") if "--" in inp.args else len(inp.args)
+        flags = [*self.build, "-quiet", "-no_color", "-exe", str(exe)]
+        code, out, err = self.command(inp, flags, entry, dest)
+        if code != 0 or not exe.exists():
+            return code, out, err
+        run = ["node", "--no-warnings", str(ROOT / "tools/wasi_run.ts"), str(exe)] if wasm else [str(exe)]
+        return self.command(inp, [], entry, dest, [*run, *inp.args[split + 1:]])
 
     def evaluate(self, inp: Input, program: meta.Program, run: bool):
         """(check digest, run digest or None) of the program, compiled in a fresh directory."""
@@ -255,7 +353,10 @@ class Runner:
             checked = meta.digest(program, code, out, err, normalize, run=False)
             if not run or checked.status != "exit 0":
                 return checked, None
-            code, out, err = self.command(inp, ["-interp", "-no_workspace_output", "-no_color"], entry, dest)
+            if self.build is None:
+                code, out, err = self.command(inp, ["-interp", "-no_workspace_output", "-no_color"], entry, dest)
+            else:
+                code, out, err = self.built_run(inp, entry, dest)
             if code == -1:
                 code = "timeout" if err == "timeout" else "memory"
             out, err = scrub(out, dest), scrub(err, dest)
@@ -276,9 +377,9 @@ def normalizer(dest: Path, top: Path, cwd: Path):
     def normalize(path: str) -> str:
         if meta.STRING_FILE.fullmatch(path):
             return path
-        # Output is scrubbed (`scrub`) before it is read.
-        if path.startswith("<scratch>/"):
-            path = str(dest / path[len("<scratch>/"):])
+        # Output is scrubbed (`scrub`) before it is read; a run-time error on Windows keeps its `\\` separators.
+        if path.startswith(("<scratch>/", "<scratch>\\")):
+            path = str(dest / path[len("<scratch>/"):].replace("\\", "/"))
         p = Path(path) if os.path.isabs(path) else Path(os.path.normpath(cwd / path))
         for base, prefix in roots:
             try:
@@ -460,14 +561,14 @@ def reduce_mismatch(runner: Runner, inp: Input, names, seed, kind, modules, out:
             top, entry = materialize(inp, program, Path(scratch))
             keep = {}
             for rel in program.project_files() + ([meta.HARNESS_FILE] if program.harness else []):
-                keep[rel] = (top / rel).read_text(errors="surrogateescape")
+                keep[rel] = (top / rel).read_text(errors="surrogateescape", encoding="utf-8")
             for rel, text in keep.items():
                 (folder / rel).parent.mkdir(parents=True, exist_ok=True)
-                (folder / rel).write_text(text, errors="surrogateescape")
+                (folder / rel).write_text(text, errors="surrogateescape", encoding="utf-8")
     note = {"case": inp.id, "seed": seed, "transformations": names, "kind": kind, "entry": inp.entry,
             "compile": f"jaic -check -no_color {inp.entry}  (in original/ and in variant/; the result must be the same)",
             "variant_entry": meta.HARNESS_FILE if variant is not None and variant.harness else inp.entry}
-    (out / "case.json").write_text(json.dumps(note, indent=1))
+    (out / "case.json").write_text(json.dumps(note, indent=1), encoding="utf-8")
     return out
 
 
@@ -521,6 +622,9 @@ def main() -> int:
     ap.add_argument("--json", help="write every mismatch here")
     ap.add_argument("--timeout", type=float, default=TIMEOUT)
     ap.add_argument("--allow-stale", action="store_true", help="run even if jaic is older than the compiler sources")
+    ap.add_argument("--build", metavar="FLAGS",
+                    help="run programs as builds with these flags, not in the interpreter: "
+                         "'-backend direct', '-backend direct -target wasm32-wasi'")
     a = ap.parse_args()
     a.chosen = list(meta.TRANSFORMS) if a.transforms == "all" else a.transforms.split(",")
     for name in a.chosen:
@@ -535,7 +639,7 @@ def main() -> int:
     inputs = take_shard(inputs, a.shard)
     if not inputs:
         ap.error("no programs selected")
-    runner = Runner(a.jaic, a.timeout)
+    runner = Runner(a.jaic, a.timeout, a.build.split() if a.build else None)
     session = Session(a, runner, available_modules())
     started = time.monotonic()
     deadline = started + a.time_budget if a.time_budget else None
@@ -574,9 +678,9 @@ def main() -> int:
     print("variants by transformation: " + ", ".join(f"{k} {v}" for k, v in sorted(session.tried.items())))
     print("not applicable: " + ", ".join(f"{k} {v}" for k, v in sorted(session.inapplicable.items())))
     if a.json:
-        Path(a.json).write_text(json.dumps([vars(m) for m in session.mismatches], indent=1))
+        Path(a.json).write_text(json.dumps([vars(m) for m in session.mismatches], indent=1), encoding="utf-8")
     if a.summary:
-        Path(a.summary).write_text(summary_markdown(a, session, elapsed))
+        Path(a.summary).write_text(summary_markdown(a, session, elapsed), encoding="utf-8")
     shutil.rmtree(work, ignore_errors=True)
     return 1 if hard else 0
 

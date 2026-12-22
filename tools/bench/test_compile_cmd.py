@@ -8,6 +8,7 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
+from bench import cmd_compile
 from bench.cmd_compile import (Attempt, Job, JobRunner, codegen_rates, first_difference, normalized, plan_jobs,
                                stage_stats)
 from bench.dialects import (Compiler, Invocation, JaicDialect, Mode, Request, executable_file, expand, host_target,
@@ -50,10 +51,10 @@ class TimeRunsTests(unittest.TestCase):
         return built, Job(workload, Mode.BUILD), invocations
 
     def test_it_times_only_the_runs_with_the_programs_arguments_and_keys_them_by_run_mode(self):
-        built, work, invocations = self.setup('jaic.llvm', 'jaic.cranelift')
+        built, work, invocations = self.setup('jaic.llvm', 'jaic.direct')
         with mock.patch.object(JobRunner, 'measure', return_value=run(wall=2.0)) as measure:
             results = built.time_runs(work, built.compilers, invocations, {'source': {}})
-        self.assertEqual(sorted(results), ['w/run-build/jaic.cranelift', 'w/run-build/jaic.llvm'])
+        self.assertEqual(sorted(results), ['w/run-build/jaic.direct', 'w/run-build/jaic.llvm'])
         result = results['w/run-build/jaic.llvm']
         self.assertEqual((result.wall.n, result.wall.median, result.info['binary_bytes']), (2, 2.0, 100))
         # The attempt already ran each program once, so warmup=1 adds none; two timed rounds run both.
@@ -89,16 +90,16 @@ class BackendTagTests(unittest.TestCase):
         self.assertEqual([r.info.get('backend_used') for r in results.values()], ['llvm', 'llvm', None])
 
     def test_a_code_generator_line_without_a_version_is_read(self):
-        verbose = Run(wall=1, cpu=1, rss_mib=1, returncode=0, stdout='', stderr='  backend    tpde\n')
-        self.assertEqual(JaicDialect().backend_used(verbose), 'tpde')
+        verbose = Run(wall=1, cpu=1, rss_mib=1, returncode=0, stdout='', stderr='  backend    other\n')
+        self.assertEqual(JaicDialect().backend_used(verbose), 'other')
 
     def test_a_build_is_first_run_asking_the_compiler_for_its_code_generator(self):
         built = runner('a')
         invocation = Invocation(['jaic', 'main.jai', '-o', '-', 'release'], Path('.'))
-        verbose = Run(wall=1, cpu=1, rss_mib=1, returncode=0, stdout='', stderr='  backend    cranelift 0.1\n')
+        verbose = Run(wall=1, cpu=1, rss_mib=1, returncode=0, stdout='', stderr='  backend    direct\n')
         with mock.patch.object(JobRunner, 'compile', return_value=verbose) as compile_:
             attempt = built.attempt(job(compare_output=False), built.compilers[0], invocation)
-        self.assertEqual(attempt.backend, 'cranelift')
+        self.assertEqual(attempt.backend, 'direct')
         self.assertEqual(compile_.call_args.args[1].command[:3], ['jaic', '-verbose', 'main.jai'])
         # The compiler's own flags stay before the metaprogram's arguments.
         self.assertEqual(compile_.call_args.args[1].command[-2:], ['-', 'release'])
@@ -162,9 +163,9 @@ class CodegenRateTests(unittest.TestCase):
 
 class ExpandTests(unittest.TestCase):
     def test_one_compiler_per_backend_and_target(self):
-        compilers = expand([Compiler('jaic', Path('/x/jaic'))], ['llvm', 'tpde'], ['a-b-c'])
-        self.assertEqual([c.name for c in compilers], ['jaic.llvm.a-b-c', 'jaic.tpde.a-b-c'])
-        self.assertEqual(compilers[1].flags, ('-backend', 'tpde', '-target', 'a-b-c'))
+        compilers = expand([Compiler('jaic', Path('/x/jaic'))], ['llvm', 'other'], ['a-b-c'])
+        self.assertEqual([c.name for c in compilers], ['jaic.llvm.a-b-c', 'jaic.other.a-b-c'])
+        self.assertEqual(compilers[1].flags, ('-backend', 'other', '-target', 'a-b-c'))
         self.assertFalse(compilers[0].runs)
 
     def test_the_host_target_runs_its_programs(self):
@@ -192,8 +193,8 @@ class DialectTests(unittest.TestCase):
         self.assertEqual(build.executable, executable_file(Path('/s')))
 
     def test_compiler_flags_follow_the_mode(self):
-        command = JaicDialect().invocation(Path('jaic'), self.request(Mode.BUILD), ('-backend', 'tpde')).command
-        self.assertEqual(command[2:5], ['-backend', 'tpde', '-timings_raw'])
+        command = JaicDialect().invocation(Path('jaic'), self.request(Mode.BUILD), ('-backend', 'other')).command
+        self.assertEqual(command[2:5], ['-backend', 'other', '-timings_raw'])
 
     def test_codegen_input_comes_from_the_timings_report(self):
         dialect = JaicDialect()
@@ -296,7 +297,7 @@ class MeasureTests(unittest.TestCase):
             pidfile = Path(scratch) / 'child.pid'
             result = run_measured(['/bin/sh', '-c', f'sleep 30 & echo $! > {pidfile}; wait'], timeout=0.5)
             self.assertTrue(result.timed_out)
-            child = int(pidfile.read_text())
+            child = int(pidfile.read_text(encoding="utf-8"))
         time.sleep(0.1)
         with self.assertRaises(ProcessLookupError):
             os.kill(child, 0)
@@ -306,7 +307,7 @@ class MeasureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as scratch:
             pidfile = Path(scratch) / 'child.pid'
             run_measured(['/bin/sh', '-c', f'sleep 30 > /dev/null 2>&1 & echo $! > {pidfile}'])
-            child = int(pidfile.read_text())
+            child = int(pidfile.read_text(encoding="utf-8"))
         time.sleep(0.1)
         with self.assertRaises(ProcessLookupError):
             os.kill(child, 0)
@@ -384,6 +385,19 @@ class MeasureTests(unittest.TestCase):
 
     def test_failure_text_is_the_last_lines(self):
         self.assertEqual(run(returncode=1, stderr='a\nb\nc\n').failure(), 'exit 1: b | c')
+
+
+class InstallReadsTests(unittest.TestCase):
+    def test_a_compiler_in_the_home_bin_does_not_open_the_home_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp).resolve()
+            (home / 'bin').mkdir()
+            compiler = mock.Mock(path=home / 'bin' / 'jaic')
+            with mock.patch.object(Path, 'home', return_value=home), \
+                    mock.patch.object(cmd_compile, 'library_folders', return_value=[]), \
+                    mock.patch.object(cmd_compile, 'llvm_prefixes', return_value=[]):
+                reads = cmd_compile.install_reads(compiler)
+        self.assertNotIn(home, reads)
 
 
 if __name__ == '__main__':

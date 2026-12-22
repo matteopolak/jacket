@@ -8,20 +8,24 @@ that calls them with `Fuzz.gen` values; the harness runs under `jaic -interp`; a
 to the `CASE <proc> <seed> <max_len>` line printed before it, minimized by lowering the length bound,
 and written to `fuzz/regressions/stdlib/` unless the module's `known` list says it is an expected
 precondition. Everything runs in the bench sandbox (no network, writes only to the scratch folder).
-See docs/maintainers/tools/stdlib-fuzzing.md.
+See tools/fuzz/check_targets.py.
 """
 from __future__ import annotations
 
 import argparse
+import contextlib
 import fnmatch
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit import llvm
 from toolkit.cli import add_jaic_argument
 from toolkit.host import brew_prefix
@@ -67,7 +71,7 @@ class HarnessError(Exception):
         match = re.search(rf'{re.escape(harness.name)}:(\d+):', self.stderr)
         if not match:
             return None
-        lines = harness.read_text().splitlines()
+        lines = harness.read_text(encoding="utf-8").splitlines()
         for line in lines[int(match.group(1)) - 1:int(match.group(1)) + 1]:
             call = re.search(r'Target\.(\w+)\(', line)
             if call:
@@ -86,10 +90,13 @@ class Runner:
         if not args.no_sandbox:
             why = Sandbox.available()
             if why:
-                print(f'warning: running without a sandbox ({why})', file=sys.stderr)
-            else:
-                self.sandbox = Sandbox(reads=[ROOT, self.stdlib, self.jaic.parent, *LLVM_READS],
-                                       writes=[self.scratch, *(Path(p) for p in (args.corpus, args.artifacts))])
+                raise SystemExit(f'stdlib_fuzz: cannot sandbox the fuzzed code ({why}). On Ubuntu: `sudo apt-get install bubblewrap` '
+                                 'and `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`; `--no-sandbox` runs it unconfined.')
+            writes = [self.scratch, Path(args.corpus).resolve(), Path(args.artifacts).resolve()]
+            # bwrap can only mount folders that exist.
+            for folder in writes:
+                folder.mkdir(parents=True, exist_ok=True)
+            self.sandbox = Sandbox(reads=[ROOT, self.stdlib, self.jaic.parent, *LLVM_READS], writes=writes)
         self.env = environment(self.scratch) if self.sandbox else None
         self.config = load_config()
 
@@ -114,23 +121,24 @@ class Runner:
 
         arity = '\n'.join(f'{k}={v}' for k, v in settings.get('arity', {}).items())
         hooks = settings.get('hooks')
-        hooks_path = str((ROOT / 'fuzz/stdlib' / hooks).resolve()) if hooks else ''
+        hooks_path = (ROOT / 'fuzz/stdlib' / hooks).resolve().as_posix() if hooks else ''
         absent: set[str] = set()  # exports gated on the platform (`#if CPU == .X64 name :: ...`) that this host lacks
         wrapper = self.scratch / f'discover-{file_stem(module)}.jai'
 
         def write_wrapper():
             wrapper.write_text('\n'.join([
                 f'MODULE :: "{module}";',
+                f'PARAMETERS :: #string END\n{settings.get("parameters", "")}\nEND;',
                 f'NAMES :: #string END\n{chr(10).join(n for n in module_names(module) if n not in absent)}\nEND;',
                 f'DENY :: #string END\n{lines("deny")}\nEND;',
                 f'POINTERS :: #string END\n{lines("pointers")}\nEND;',
                 f'NULLABLE :: #string END\n{lines("nullable")}\nEND;',
                 f'ARITY :: #string END\n{arity}\nEND;',
                 f'HOOKS :: "{hooks_path}";',
-                f'#load "{ROOT / "fuzz/stdlib/discover.jai"}";',
+                f'#load "{(ROOT / "fuzz/stdlib/discover.jai").as_posix()}";',
                 'main :: () {}',
                 '',
-            ]))
+            ]), encoding="utf-8")
         write_wrapper()
         for _ in range(MAX_AUTO_DENY):
             code, out, err = self.run(self.jaic_command('-check', wrapper), timeout=120)
@@ -145,7 +153,7 @@ class Runner:
         skipped = [line[5:] for line in out.splitlines() if line.startswith('SKIP ')]
         body = out.split('HARNESS BEGIN\n', 1)[1].split('HARNESS END', 1)[0]
         harness = self.scratch / f'harness-{file_stem(module)}.jai'
-        harness.write_text('ENGINE_BUILD :: false;\n' + body)
+        harness.write_text('ENGINE_BUILD :: false;\n' + body, encoding='utf-8')
         return harness, skipped
 
     def build(self, module: str, settings: dict) -> tuple[Path | None, list[str], list[str]]:
@@ -195,7 +203,7 @@ def parse_config(text: str) -> dict:
 
 def load_config() -> dict:
     """The per-module overrides of fuzz/stdlib/targets.json."""
-    return parse_config((ROOT / 'fuzz/stdlib/targets.json').read_text())
+    return parse_config((ROOT / 'fuzz/stdlib/targets.json').read_text(encoding='utf-8'))
 
 
 def discover_modules(stdlib: Path | None = None) -> list[str]:
@@ -261,7 +269,7 @@ def module_names(module: str) -> list[str]:
     names: list[str] = []
     for path in module_files(module):
         exported = True
-        for line in path.read_text().splitlines():
+        for line in path.read_text(encoding="utf-8").splitlines():
             if line.startswith(('#scope_file', '#scope_module')):
                 exported = False
             elif line.startswith('#scope_export'):
@@ -297,6 +305,21 @@ def last_case(stdout: str) -> tuple[str, int, int] | None:
 def is_known(settings: dict, proc: str, signature: str) -> bool:
     short = proc.split('.', 1)[-1]
     return any(text in signature for text in settings.get('known', {}).get(short, []))
+
+
+@contextlib.contextmanager
+def own_home(runner: Runner, module: str):
+    """Points the user's folders at a new one while `module`'s harness runs, and removes it after: a module that saves
+    files (`Extensions/Storage`) writes there, not among the user's own."""
+    home = Path(tempfile.mkdtemp(prefix=f'home-{file_stem(module)}-', dir=runner.scratch))
+    before = runner.env
+    config = str(home / 'config')
+    runner.env = {**(os.environ if before is None else before), 'HOME': str(home), 'XDG_CONFIG_HOME': config, 'APPDATA': config}
+    try:
+        yield
+    finally:
+        runner.env = before
+        shutil.rmtree(home, ignore_errors=True)
 
 
 def fuzz_module(runner: Runner, module: str) -> Report:
@@ -371,10 +394,26 @@ def engine_signature(stderr: str) -> str:
     return 'unknown crash'
 
 
+def engine_errors(log: str) -> list[str]:
+    """The lines of a libFuzzer log that report a stop: errors, runtime errors, sanitizer summaries,
+    exits, the stack frames of a sanitizer report (what shows which code died) and the sizes of an
+    out-of-memory report's memory profile (which of its stacks holds the memory).
+
+    >>> engine_errors('#1: cov: 1\\n512 byte(s) (90%) in 2 allocation(s)\\n')
+    ['512 byte(s) (90%) in 2 allocation(s)']
+    """
+    keys = ('ERROR:', 'runtime error', 'SUMMARY:', 'exiting', 'ALARM', 'deadly signal')
+    frame = re.compile(r'^\s*#\d+ 0x[0-9a-f]+ ')
+    size = re.compile(r'^(Live Heap Allocations: |\d+ byte\(s\) \(\d+%\) in \d+ allocation\(s\))')
+    kept = [line for line in log.splitlines() if frame.match(line) or size.match(line) or any(key in line for key in keys)]
+    # A memory profile is up to eight stacks: the tail holds a whole one.
+    return kept[-200:]
+
+
 def build_engine(runner: Runner, module: str, harness: Path, opt: str) -> Path | None:
     """Compile the harness with coverage instrumentation and the libFuzzer engine, ASan on."""
     source = runner.scratch / f'engine-{file_stem(module)}.jai'
-    source.write_text(harness.read_text().replace('ENGINE_BUILD :: false;', 'ENGINE_BUILD :: true;', 1))
+    source.write_text(harness.read_text(encoding="utf-8").replace('ENGINE_BUILD :: false;', 'ENGINE_BUILD :: true;', 1), encoding='utf-8')
     binary = runner.scratch / f'engine-{file_stem(module)}'
     command = runner.jaic_command(f'-{opt}', source) + ['-sanitize', 'address,fuzzer', '-exe', str(binary)]
     code, out, err = runner.run(command, timeout=600)
@@ -382,6 +421,55 @@ def build_engine(runner: Runner, module: str, harness: Path, opt: str) -> Path |
         print(f'engine build for {module} failed:\n{err or out}', file=sys.stderr)
         return None
     return binary
+
+
+def engine_log(command: list[str], env: dict | None, cwd: Path, limit: int = 4 << 20) -> str:
+    """Run the engine and return the last `limit` bytes of its stderr, where its statistics and any report are.
+
+    A module that logs its bad inputs writes hundreds of megabytes. Held here they would raise this process's peak
+    memory, which Linux hands on to every process it starts, and libFuzzer compares that peak with its own limit.
+    """
+    tail = b''
+    with subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=env, cwd=cwd) as engine:
+        while chunk := engine.stderr.read(1 << 16):
+            tail += chunk
+            if len(tail) > 2 * limit:
+                tail = tail[-limit:]
+    return tail[-limit:].decode('utf-8', 'replace')
+
+
+def replay_artifact(command: list[str], env: dict, cwd: Path, timeout: float) -> tuple[int | None, str, str]:
+    """Run the engine binary on one stored input: (exit code, stdout, stderr). The code is None when
+    the replay does not end within `timeout` seconds; the output is what it printed until then."""
+    try:
+        done = subprocess.run(command, capture_output=True, env=env, cwd=cwd, timeout=timeout)
+    except subprocess.TimeoutExpired as hung:
+        return None, (hung.stdout or b'').decode('utf-8', 'replace'), (hung.stderr or b'').decode('utf-8', 'replace')
+    return done.returncode, done.stdout.decode('utf-8', 'replace'), done.stderr.decode('utf-8', 'replace')
+
+
+def engine_rounds(run, artifacts: Path, seconds: float, clock=time.monotonic, limit: int = 20) -> list[tuple[str, list[Path]]]:
+    """Run the engine again after each crash until `seconds` are used: [(log, new artifacts)].
+
+    `run(remaining)` runs the engine for `remaining` seconds and returns its log. A round that
+    leaves no new artifact ended in time, so it is the last. libFuzzer's fork mode, which would
+    carry on after a crash by itself, dies in its own parent process with the LLVM 23 runtime, so
+    each crash ends a round here instead.
+    """
+    start = clock()
+    rounds: list[tuple[str, list[Path]]] = []
+    known = set(artifacts.iterdir())
+    for _ in range(limit):
+        remaining = int(seconds - (clock() - start))
+        if remaining < 1:
+            break
+        log = run(remaining)
+        found = sorted(set(artifacts.iterdir()) - known)
+        known.update(found)
+        rounds.append((log, found))
+        if not found:
+            break
+    return rounds
 
 
 def engine_module(runner: Runner, module: str) -> Report:
@@ -393,6 +481,10 @@ def engine_module(runner: Runner, module: str) -> Report:
     if harness is None:
         report.error = 'the harness does not build'
         return report
+    if not report.procs:
+        # An engine with no cases has nothing to pick: its first input divides by zero and the run
+        # ends in "fuzz target exited". The skipped procedures are already in the report.
+        return report
     binary = build_engine(runner, module, harness, args.opt)
     if binary is None:
         report.error = 'the engine build fails'
@@ -403,29 +495,34 @@ def engine_module(runner: Runner, module: str) -> Report:
     artifacts.mkdir(parents=True, exist_ok=True)
     only = ['--only', f'{module}.{args.only}'] if args.only else []
     env = {**(runner.env or os.environ), 'ASAN_OPTIONS': 'detect_leaks=0:halt_on_error=1:abort_on_error=0:handle_abort=1'}
-    flags = [f'-max_total_time={args.time}', f'-max_len={args.engine_max_len}', f'-timeout={int(args.timeout)}',
-             f'-artifact_prefix={artifacts}/', '-print_final_stats=1', '-fork=1', '-ignore_crashes=1']
-    before = set(artifacts.iterdir())
-    done = subprocess.run(runner.sandbox.wrap([str(binary), str(corpus), *flags, *only]) if runner.sandbox
-                          else [str(binary), str(corpus), *flags, *only],
-                          capture_output=True, env=env, cwd=runner.scratch)
-    log = done.stderr.decode('utf-8', 'replace')
-    stats = re.search(r'stat::number_of_executed_units:\s+(\d+)', log)
-    report.calls = int(stats.group(1)) if stats else 0
-    coverage = re.findall(r'cov: (\d+) ft: (\d+) corp: (\d+)', log)
+    def run_engine(remaining: int) -> str:
+        flags = [f'-max_total_time={remaining}', f'-max_len={args.engine_max_len}', f'-timeout={int(args.timeout)}',
+                 f'-artifact_prefix={artifacts}/', '-print_final_stats=1']
+        command = [str(binary), str(corpus), *flags, *only]
+        return engine_log(runner.sandbox.wrap(command) if runner.sandbox else command, env, runner.scratch)
+
+    rounds = engine_rounds(run_engine, artifacts, args.time)
+    log = '\n'.join(text for text, _ in rounds)
+    stats = re.findall(r'stat::number_of_executed_units:\s+(\d+)', log)
+    report.calls = sum(int(n) for n in stats)
+    coverage = re.findall(r'cov: (\d+) ft: (\d+) corp: (\d+)', rounds[-1][0]) if rounds else []
     if coverage:
         report.coverage = f'{coverage[-1][0]} edges, {coverage[-1][2]} corpus entries'
     seen: set[str] = set()
-    for crash in sorted(set(artifacts.iterdir()) - before):
+    for crash in sorted(path for _, found in rounds for path in found):
         if not crash.name.startswith(('crash-', 'timeout-', 'oom-', 'leak-')):
             continue
-        repro = subprocess.run(runner.sandbox.wrap([str(binary), '--trace', *only, str(crash)]) if runner.sandbox
-                               else [str(binary), '--trace', *only, str(crash)],
-                               capture_output=True, env=env, cwd=runner.scratch, timeout=args.timeout + 30)
-        text = repro.stderr.decode('utf-8', 'replace')
-        cases = re.findall(r'^CASE (\S+)', repro.stdout.decode('utf-8', 'replace'), re.M)
+        command = [str(binary), '--trace', *only, str(crash)]
+        returncode, stdout, text = replay_artifact(runner.sandbox.wrap(command) if runner.sandbox else command,
+                                                   env, runner.scratch, args.timeout + 30)
+        cases = re.findall(r'^CASE (\S+)', stdout, re.M)
         proc = cases[-1] if cases else '?'
-        signature = engine_signature(text)
+        signature = 'timeout' if returncode is None else engine_signature(text)
+        if signature == 'unknown crash' and returncode == 0:
+            # The engine died with the artifact's input (the empty one when no input was running)
+            # and the input runs clean alone: what stopped the engine is in its own log.
+            signature = 'artifact runs clean alone'
+            text += '\n'.join(['', 'engine log:', *engine_errors(log)])
         if (proc, signature) in seen:
             continue
         seen.add((proc, signature))
@@ -443,7 +540,7 @@ def write_regression(finding: Finding, directory: Path) -> Path:
     path.write_text(json.dumps({
         'module': finding.module, 'proc': finding.proc, 'seed': finding.seed, 'max_len': finding.max_len,
         'signature': finding.signature,
-    }, indent=2) + '\n')
+    }, indent=2) + '\n', encoding='utf-8')
     return path
 
 
@@ -452,7 +549,7 @@ def replay(runner: Runner, directory: Path) -> int:
     failures = 0
     harnesses: dict[str, Path | None] = {}
     for path in sorted(directory.glob('*.json')):
-        case = json.loads(path.read_text())
+        case = json.loads(path.read_text(encoding="utf-8"))
         module = case['module']
         if module not in harnesses:
             harnesses[module], _, _ = runner.build(module, settings_for(runner.config, module))
@@ -460,7 +557,8 @@ def replay(runner: Runner, directory: Path) -> int:
         if harness is None:
             failures += 1
             continue
-        code, out, err = runner.run_harness(harness, case['proc'], case['seed'], 1, case['max_len'])
+        with own_home(runner, module):
+            code, out, err = runner.run_harness(harness, case['proc'], case['seed'], 1, case['max_len'])
         if f"CASE {case['proc']} " not in out:
             # The procedure or hook was renamed or removed: nothing ran, so nothing is proven.
             failures += 1
@@ -512,7 +610,8 @@ def main() -> int:
     modules = args.modules or fuzzed_modules(runner.config, runner.stdlib)
     new = 0
     for module in modules:
-        report = engine_module(runner, module) if args.engine else fuzz_module(runner, module)
+        with own_home(runner, module):
+            report = engine_module(runner, module) if args.engine else fuzz_module(runner, module)
         print(f'{module}: {len(report.procs)} cases, {report.calls} calls, {len(report.skipped)} not fuzzable'
               + (f', {report.coverage}' if report.coverage else ''))
         for line in report.skipped:
@@ -524,6 +623,8 @@ def main() -> int:
             label = 'known' if f.known else 'FOUND'
             where = f'input={f.input}' if f.input else f'seed={f.seed} max_len={f.max_len}'
             print(f'  {label} {f.proc} {where}: {f.signature}')
+            if f.signature == 'artifact runs clean alone':
+                print('    ' + f.stderr.replace('\n', '\n    ').rstrip())
             if not f.known:
                 new += 1
                 if args.write_regressions:

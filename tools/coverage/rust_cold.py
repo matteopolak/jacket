@@ -5,7 +5,38 @@ Usage: tools/coverage/rust_cold.py LCOV [--root crates/jaic/src] [--top 25] [--m
 
 Prints coverage per area (the directories one level under each `--root`, so `sema`, `interp`, `parser`, ...)
 and the files with the most uncovered lines. `--functions` lists the functions that never ran, largest source
-spans first, which is where a new test pays most (docs/maintainers/tools/rust-coverage.md).
+spans first, which is where a new test pays most.
+
+Line and function coverage of the Rust crates (`jaic`, `jaic-syntax`, `jaic-cli`, `jaic-llvm`, `jaic-native`, `jai-language-server`, `jailint`), measured with [`cargo llvm-cov`](https://github.com/taiki-e/cargo-llvm-cov) over the test suite and the regression sweep. It points new tests at cold sema, interpreter and codegen paths. Coverage of Jai code is separate: `tools/coverage/report.py`.
+
+## The weekly run
+
+`.github/workflows/rust-coverage.yml` runs weekly and on demand (the `sweep` input adds the sweep to a manual run; scheduled runs always run it):
+
+1. `cargo llvm-cov nextest --profile ci --no-report` runs the `test` job's tests with instrumented binaries.
+2. With the sweep on, `jaic_sweep.py` runs the `corpus`, `negative` and `regressions` sets with an instrumented `jaic`, adding its profiles.
+3. `cargo llvm-cov report` writes `lcov.info`, `html/` and a summary; `tools/coverage/rust_cold.py` turns the lcov into `cold.md`.
+
+The `rust-coverage` artifact holds all of these. `cold.md` lists coverage per source area, the files with the most uncovered lines, and the functions that never ran, longest first. For a cold function, open it in `html/` and write the smallest program that reaches it:
+
+- rejected program: a `tests/corpus/negative` case; `tools/ci/check_diagnostics_covered.py` lists codes with no test;
+- accepted code: a self-checking `tests/compiler/regressions/*.jai`;
+- interpreter or backend behaviour: the differential set.
+
+Locally (needs `cargo install --locked cargo-llvm-cov` and `rustup component add llvm-tools`):
+
+```sh
+cargo llvm-cov nextest --profile ci --html
+cargo llvm-cov report --lcov --output-path lcov.info
+python3 tools/coverage/rust_cold.py
+```
+Generic and macro-expanded code counts once per instantiation. Percentages are a guide, not a gate.
+
+## Adjusting scope and versions
+
+- Crates measured: the `-p` list in the workflow and the `--root` option of `rust_cold.py` (the default reports every `crates/*/src` the lcov names).
+- Exclusions: `--ignore-filename-regex` in the Reports step.
+- Version: `llvm_cov` and its checksums in `.github/pins.json`; `tools/ci/install_pinned.py llvm-cov` verifies the archive.
 """
 
 import argparse
@@ -121,7 +152,7 @@ def main() -> int:
         "crates/jai-language-server/src",
         "crates/jailint/src",
     ]
-    files = parse(args.lcov.read_text())
+    files = parse(args.lcov.read_text(encoding="utf-8"))
     md = args.markdown
     print(
         "| area | lines hit | total | % |\n|---|---:|---:|---:|"

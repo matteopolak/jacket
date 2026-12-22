@@ -55,9 +55,14 @@ pub fn verbose() -> bool {
 }
 use std::collections::BTreeMap;
 
-use jai_language_server::{DocumentUri, Limits, Position, Session, TextChange};
+use jai_language_server::{DocumentUri, Environment, Limits, Position, Session, TextChange};
 use jai_wasm::play::{PlayOptions, run_with};
 use jaic::source::FileId;
+
+/// The playground's language server environment: the bundled stdlib and no files of its own.
+fn lsp_environment() -> Environment {
+    jai_wasm::lsp_environment(&BTreeMap::new())
+}
 pub use jaifmt::jaifmt;
 pub use jailint_fix::jailint_fix;
 pub use lsp_edits::lsp_edits;
@@ -73,6 +78,13 @@ pub const STEP_BUDGET: u64 = 1_000_000;
 /// Stack for the compiling harnesses: the size the WebAssembly build links with, so a stack
 /// overflow found here also overflows in the browser. (The native CLI runs on 1 GiB.)
 pub const COMPILER_STACK: usize = 256 << 20;
+
+/// How long a harness that keeps working on one input goes on for, given its target's timeout in
+/// `fuzz/targets.json`. It stops between steps, well inside that limit: an instrumented build on a
+/// busy runner takes several times as long to reach it as a release build does.
+fn input_deadline(target_timeout: u64) -> std::time::Duration {
+    std::time::Duration::from_secs(target_timeout / 3)
+}
 
 /// Run `f` on a thread with the compiler's stack and forward its panic, if any.
 fn on_compiler_stack<R: Send>(f: impl FnOnce() -> R + Send) -> R {
@@ -331,7 +343,7 @@ fn query_all(session: &Session, uri: &DocumentUri, text: &str) {
 pub fn lsp(data: &[u8]) {
     let text = String::from_utf8_lossy(data).into_owned();
     on_compiler_stack(|| {
-        let mut session = Session::new(Limits::default(), jai_wasm::lsp_environment());
+        let mut session = Session::new(Limits::default(), lsp_environment());
         let uri = DocumentUri::parse("file:///workspace/main.jai").expect("valid uri");
         if session.open(uri.clone(), 1, text.clone()).is_err() {
             return;
@@ -437,7 +449,7 @@ fn run_session(messages: &[String]) {
     on_compiler_stack(|| {
         let mut session = jai_language_server::JsonSession::new(
             Limits::default(),
-            jai_wasm::lsp_environment(),
+            lsp_environment(),
         );
         let _ = session.handle_json(
             r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"capabilities":{}}}"#,

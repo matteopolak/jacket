@@ -128,9 +128,9 @@ class Spawned:
 
 
 def launch(command: list[str], cwd, env: dict[str, str] | None, stdin: IO, stdout: IO, stderr: IO,
-           container_sid=None) -> Spawned:
-    """Create `command` suspended, with the three files as its standard streams. With `container_sid` (a SID
-    pointer) the process runs in that AppContainer and holds no capabilities. The caller resumes it."""
+           security=None) -> Spawned:
+    """Create `command` suspended, with the three files as its standard streams. With `security`
+    (`winapi.security_capabilities`) the process runs in that AppContainer. The caller resumes it."""
     lib = api()
     handles = [inheritable_handle(f) for f in (stdin, stdout, stderr)]
     startup = winapi.STARTUPINFOEXW()
@@ -139,7 +139,7 @@ def launch(command: list[str], cwd, env: dict[str, str] | None, stdin: IO, stdou
     startup.StartupInfo.hStdInput, startup.StartupInfo.hStdOutput, startup.StartupInfo.hStdError = handles
 
     # The attribute list: only the three stream handles are inherited, and the container if there is one.
-    attribute_count = 2 if container_sid else 1
+    attribute_count = 2 if security else 1
     size = ctypes.c_size_t(0)
     lib.InitializeProcThreadAttributeList(None, attribute_count, 0, ctypes.byref(size))
     attributes = ctypes.create_string_buffer(size.value)
@@ -148,15 +148,13 @@ def launch(command: list[str], cwd, env: dict[str, str] | None, stdin: IO, stdou
     startup.lpAttributeList = ctypes.cast(attributes, ctypes.c_void_p)
     unique = sorted(set(handles))
     inherited = (ctypes.c_void_p * len(unique))(*unique)
-    capabilities = winapi.SECURITY_CAPABILITIES()
     try:
         if not lib.UpdateProcThreadAttribute(attributes, 0, winapi.PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherited,
                                              ctypes.sizeof(inherited), None, None):
             winapi.raise_last_error('UpdateProcThreadAttribute(handle list)')
-        if container_sid:
-            capabilities.AppContainerSid = container_sid
+        if security:
             if not lib.UpdateProcThreadAttribute(attributes, 0, winapi.PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES,
-                                                 ctypes.byref(capabilities), ctypes.sizeof(capabilities), None, None):
+                                                 ctypes.byref(security), ctypes.sizeof(security), None, None):
                 winapi.raise_last_error('UpdateProcThreadAttribute(security capabilities)')
         block = None
         if env is not None:
@@ -176,13 +174,13 @@ def launch(command: list[str], cwd, env: dict[str, str] | None, stdin: IO, stdou
 
 
 def run(command: list[str], cwd, env: dict[str, str] | None, stdin: IO, stdout: IO, stderr: IO, timeout: float,
-        container_sid=None) -> Measured:
+        security=None) -> Measured:
     """Run `command` in a job of its own to completion, or kill the tree after `timeout` seconds."""
     lib = api()
     job = Job()
     try:
         start = time.perf_counter()
-        spawned = launch(command, cwd, env, stdin, stdout, stderr, container_sid)
+        spawned = launch(command, cwd, env, stdin, stdout, stderr, security)
         assigned = False
         try:
             job.assign(spawned.process)
@@ -218,6 +216,63 @@ def run(command: list[str], cwd, env: dict[str, str] | None, stdin: IO, stdout: 
             lib.CloseHandle(spawned.process)
     finally:
         job.close()
+
+
+class Piped:
+    """A process in a Job of its own with pipes as its standard input and output, started the way `Popen`
+    starts one for `lsp_client.Client`: `stdin`, `stdout`, `pid`, `wait(timeout)` and `returncode` are there. With
+    `security` it runs in that AppContainer. The standard error goes to the file `stderr`. `close()` releases
+    the process handle, which stays valid for memory queries before then."""
+
+    def __init__(self, command: list[str], cwd, env: dict[str, str] | None, stderr: IO, security=None) -> None:
+        self.returncode: int | None = None
+        child_input, parent_input = os.pipe()
+        parent_output, child_output = os.pipe()
+        child_ends = [os.fdopen(child_input, 'rb'), os.fdopen(child_output, 'wb')]
+        self.job = Job()
+        try:
+            try:
+                spawned = launch(command, cwd, env, child_ends[0], child_ends[1], stderr, security)
+            finally:
+                # The child holds its own copies: closing ours lets the server's exit end our reads.
+                for end in child_ends:
+                    end.close()
+            lib = api()
+            try:
+                self.job.assign(spawned.process)
+                lib.ResumeThread(spawned.thread)
+            except BaseException:
+                lib.TerminateProcess(spawned.process, 1)
+                lib.WaitForSingleObject(spawned.process, 10_000)
+                lib.CloseHandle(spawned.process)
+                raise
+            finally:
+                lib.CloseHandle(spawned.thread)
+        except BaseException:
+            os.close(parent_input)
+            os.close(parent_output)
+            self.job.close()
+            raise
+        self._handle = spawned.process
+        self.pid = spawned.pid
+        self.stdin = os.fdopen(parent_input, 'wb')
+        self.stdout = os.fdopen(parent_output, 'rb')
+
+    def wait(self, timeout: float | None = None) -> int:
+        """The exit code once the process has ended; `subprocess.TimeoutExpired` after `timeout` seconds."""
+        lib = api()
+        milliseconds = 0xFFFFFFFF if timeout is None else int(timeout * 1000)
+        if lib.WaitForSingleObject(self._handle, milliseconds) == winapi.WAIT_TIMEOUT:
+            raise subprocess.TimeoutExpired('server', timeout)
+        code = ctypes.c_uint32(1)
+        lib.GetExitCodeProcess(self._handle, ctypes.byref(code))
+        self.returncode = code.value
+        return code.value
+
+    def close(self) -> None:
+        if self._handle:
+            api().CloseHandle(self._handle)
+            self._handle = None
 
 
 def open_null() -> IO:

@@ -4,7 +4,7 @@ r"""Writes the program `lsp_editor.py` works in to a folder and prints, as JSON,
 The VS Code latency harness (`editors/vscode/test/latency`) opens this workspace, so it times the same program and the
 same positions as `lsp_editor.py`.
 
-  PYTHONPATH=tools python3 tools/bench/lsp_workspace.py 25000x6 /tmp/latency-25k
+  python3 tools/bench/lsp_workspace.py 25000x6 /tmp/latency-25k
 """
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ import json
 import sys
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.lsp_editor import BODY_LINE, CALL, LOCAL, add_probe
 from bench.lsp_positions import pick_positions
 from bench.lsp_workloads import GeneratedWorkspace

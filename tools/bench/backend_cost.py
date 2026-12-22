@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Instructions a native backend executes on real programs, whole builds and the backend alone.
 
-Usage: PYTHONPATH=tools python3 tools/bench/backend_cost.py [--jaic PATH] [--backends LIST] [--only NAMES]
+Usage: python3 tools/bench/backend_cost.py [--jaic PATH] [--backends LIST] [--only NAMES]
        [--run NAMES] [--json FILE]
 
 Each workload (examples from the repository and reviewed upstream projects that build a program) is copied into a
@@ -11,7 +11,7 @@ valgrind's callgrind counts the instructions: the whole build, and the backend's
 thread, `jaic::backend::native::generate::with`, and the jobs it runs on `jaic::pool`). The external linker is not
 counted. Per IR instruction divides by the `jaic-codegen-input` count `-timings_raw` prints. A workload whose link
 fails for a missing system library is still measured: everything before the link ran. The upstream projects come
-from `PYTHONPATH=tools python3 tools/bench/gate.py --fetch`. Each linked program's `.text` bytes are reported, and
+from `python3 tools/bench/gate.py --fetch`. Each linked program's `.text` bytes are reported, and
 for the workloads `--run` names (which may include `examples/raymarch`, measured only when named), the built
 program also runs once in the sandbox under callgrind, which counts the program's own instructions. Explained in
 docs/maintainers/tools/benchmarks.md.
@@ -26,11 +26,12 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.sandbox import Sandbox
 from bench.sandbox import environment as sandbox_environment
 from bench.workloads import CORPUS, copy_tree
 from toolkit.cli import add_jaic_argument
-from toolkit.repo import ROOT, stdlib_env
+from toolkit.repo import ROOT, library_reads, stdlib_env
 
 FLAGS = ["-serial_parse", "-threads", "1", "-no_color", "-timings_raw"]
 
@@ -72,7 +73,7 @@ def text_bytes(program: Path) -> int | None:
 def backend_only(profile: Path) -> int:
     """The backend's own instructions in a callgrind profile: its main-thread entry and its pool jobs."""
     text = subprocess.run(["callgrind_annotate", "--inclusive=yes", str(profile)], capture_output=True, text=True,
-                          check=True).stdout
+                          check=True, encoding="utf-8").stdout
     total = 0
     for line in text.splitlines():
         if "jaic::backend::native::generate::with " in line or ("HeapJob<" in line and "jaic::pool::units" in line):
@@ -85,7 +86,7 @@ def measure(jaic: Path, scratch: Path, workload, backend: str, run_program: bool
     work = scratch / name.replace("/", "_") / backend
     source = (CORPUS if upstream else ROOT) / folder
     if not source.is_dir():
-        raise SystemExit(f"{source} is missing: run `PYTHONPATH=tools python3 tools/bench/gate.py --fetch`")
+        raise SystemExit(f"{source} is missing: run `python3 tools/bench/gate.py --fetch`")
     copy_tree(source, work / "project")
     directory = work / "project" / Path(entry).parent
     base = backend.removesuffix("-nodebug")
@@ -95,11 +96,11 @@ def measure(jaic: Path, scratch: Path, workload, backend: str, run_program: bool
     (work / "out").mkdir(parents=True, exist_ok=True)
     profile = work / "callgrind.out"
     env = stdlib_env()
-    sandbox = Sandbox(reads=[jaic.parent, Path(env["JAIC_STDLIB"])], writes=[work])
+    sandbox = Sandbox(reads=[jaic.parent, *library_reads(env["JAIC_STDLIB"])], writes=[work])
     env = {**sandbox_environment(work / "sandbox"), "JAIC_STDLIB": env["JAIC_STDLIB"]}
     command = ["valgrind", "--tool=callgrind", f"--callgrind-out-file={profile}", str(jaic), Path(entry).name, *what,
                *FLAGS]
-    run = subprocess.run(sandbox.wrap(command), cwd=directory, capture_output=True, text=True, env=env, timeout=7200)
+    run = subprocess.run(sandbox.wrap(command), cwd=directory, capture_output=True, text=True, env=env, timeout=7200, encoding="utf-8")
     result = {"built": run.returncode == 0}
     found = re.search(r"Collected : (\d+)", run.stderr)
     if found is None:
@@ -119,7 +120,7 @@ def measure(jaic: Path, scratch: Path, workload, backend: str, run_program: bool
         if run_program:
             ran = subprocess.run(sandbox.wrap(["valgrind", "--tool=callgrind", f"--callgrind-out-file={profile}",
                                                str(program)]),
-                                 cwd=directory, capture_output=True, text=True, env=env, timeout=7200)
+                                 cwd=directory, capture_output=True, text=True, env=env, timeout=7200, encoding="utf-8")
             found = re.search(r"Collected : (\d+)", ran.stderr)
             if ran.returncode or found is None:
                 raise SystemExit(f"{name} ({backend}) did not run:\n{ran.stderr[-2000:]}")
@@ -154,7 +155,7 @@ def report(results: dict) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     add_jaic_argument(parser, profile="release")
-    parser.add_argument("--backends", default="check,direct,direct-nodebug,cranelift,cranelift-nodebug")
+    parser.add_argument("--backends", default="check,direct,direct-nodebug,llvm,llvm-nodebug")
     parser.add_argument("--only", default="", help="workload names, comma-separated")
     parser.add_argument("--run", default="", help="workloads whose built programs also run under callgrind")
     parser.add_argument("--json", type=Path, help="also write the counts to this file")

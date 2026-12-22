@@ -3,13 +3,17 @@
 and transparency form, each with the pixels a decoder must return. The files are built here from
 the PNG specification (zlib for compression), independently of the Jai encoder.
 
-    PYTHONPATH=tools python3 tools/conformance/image/generate.py   # all three
+    python3 tools/conformance/image/generate.py   # all three
 """
 
 import random
 import struct
 import zlib
 
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 
 PASSES = [(0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2)]
@@ -123,7 +127,7 @@ def scale(v, depth):
 def write(name, text):
     target = output_dir("image-conformance")
     target.mkdir(parents=True, exist_ok=True)
-    (target / name).write_text(text, newline="\n")
+    (target / name).write_text(text, newline="\n", encoding="utf-8")
 
 
 def jai_string(data):

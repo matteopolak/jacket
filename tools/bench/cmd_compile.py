@@ -17,14 +17,16 @@ from bench import program_facts
 from bench.dialects import Compiler, Invocation, Mode, Request, expand, parse_compiler
 from bench.measure import Run, run_measured, warm_file_cache
 from bench.provenance import binary_facts
-from repo_output import shared_output_dir
+from repo_output import output_dir
 from bench.results import ROOT, Report, Result
 from bench.sandbox import Sandbox, environment, scratch_folder
 from bench.sizes import facts_of
 from bench.stages import Bucket, Stages
 from bench.stats import Stat
 from toolkit.process import output
+from toolkit.repo import library_reads
 from bench.workloads import Source, Workload, all_workloads
+from corpus.upstream_sandbox import llvm_prefixes
 
 DEFAULTS = Defaults(repeat=5, warmup=1, threshold=0.10, min_seconds=0.10, timeout=900)
 
@@ -33,7 +35,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('--compiler', action='append', metavar='NAME=PATH', default=[],
                         help='a jaic binary to time (repeatable; default jaic=target/release/jaic)')
     parser.add_argument('--backends', default='',
-                        help='comma-separated code generators (llvm, cranelift, tpde, direct); each compiler runs once per '
+                        help='comma-separated code generators (llvm, direct); each compiler runs once per '
                              'backend, named NAME.BACKEND')
     parser.add_argument('--targets', default='',
                         help='comma-separated target triples; each compiler runs once per target, and programs '
@@ -402,11 +404,17 @@ def first_difference(a: list[str], b: list[str]) -> str:
 def install_reads(compiler: Compiler) -> list[Path]:
     """What a compiler reads besides the workload: its own install. A build reads the stdlib and
     native libraries of the checkout it was built in (or `JAIC_STDLIB` / `JAIC_NATIVE_LIBS`), or the ones
-    unpacked next to it in a release. A binary in a `bin/` folder reads the whole install around it,
+    unpacked next to it in a release, and links with the LLVM install the environment names. A binary in a `bin/` folder reads the whole install around it,
     where compilers keep their modules."""
     folder = compiler.path.parent
-    reads = [folder.parent if folder.name == 'bin' else folder, ROOT / 'stdlib', shared_output_dir('native-libs'), *library_folders(compiler.path)]
-    reads += [Path(os.environ[v]).resolve() for v in ('JAIC_STDLIB', 'JAIC_NATIVE_LIBS') if os.environ.get(v)]
+    # A `~/bin` is no install: its parent is the whole home folder.
+    install = folder.name == 'bin' and folder.parent != Path.home()
+    reads = [folder.parent if install else folder, *library_reads(ROOT / 'stdlib'), output_dir('native-libs'), *library_folders(compiler.path),
+             *llvm_prefixes()]
+    if stdlib := os.environ.get('JAIC_STDLIB'):
+        reads += library_reads(Path(stdlib).resolve())
+    if native := os.environ.get('JAIC_NATIVE_LIBS'):
+        reads.append(Path(native).resolve())
     return [r for r in reads if r.exists()]
 
 

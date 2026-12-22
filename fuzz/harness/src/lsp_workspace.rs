@@ -138,6 +138,19 @@ fn rename_round_trip(w: &mut Workspace, u: &mut Unstructured) -> Result<()> {
         "renaming `{old}` at {doc}:{at} to `{FRESH}` breaks the workspace: {errors:?}\n{before:#?}\n{after:#?}"
     );
     let Some(_) = w.rename(doc2, at2, &old) else {
+        // One overload of several: taking the name again would declare it twice, so it is refused.
+        let still_named = after.iter().any(|text| {
+            identifiers(text).iter().any(|&at| {
+                text[at..]
+                    .strip_prefix(old.as_str())
+                    .is_some_and(|rest| !rest.starts_with(jaic::lexicon::is_identifier_char))
+            })
+        });
+
+        if still_named {
+            return Ok(());
+        }
+
         panic!("`{FRESH}` cannot be renamed back to `{old}`\n{before:#?}\n{after:#?}");
     };
     let restored: Vec<String> = (0..w.docs).map(|d| w.text(d)).collect();
@@ -177,7 +190,7 @@ fn edit(w: &mut Workspace, u: &mut Unstructured) -> Result<()> {
 }
 
 fn fresh_diagnostics(texts: &[String]) -> Vec<Vec<Diagnostic>> {
-    let mut session = Session::new(Limits::default(), jai_wasm::lsp_environment());
+    let mut session = Session::new(Limits::default(), crate::lsp_environment());
     for (d, text) in texts.iter().enumerate() {
         let _ = session.open(uri(d), 1, text.clone());
     }
@@ -187,7 +200,7 @@ fn fresh_diagnostics(texts: &[String]) -> Vec<Vec<Diagnostic>> {
 }
 
 fn run(files: &[String], ops: &[u8]) {
-    let mut session = Session::new(Limits::default(), jai_wasm::lsp_environment());
+    let mut session = Session::new(Limits::default(), crate::lsp_environment());
     for (d, text) in files.iter().enumerate() {
         if session.open(uri(d), 1, text.clone()).is_err() {
             return;

@@ -6,11 +6,11 @@ main :: () {
     data := alloc_string(4_000_000);
     state: u32 = 2463534242;
 
-    for 0..data.count - 1 {
+    for *data {
         state ^= state << 13;
         state ^= state >> 17;
         state ^= state << 5;
-        data[it] = cast,trunc(u8) state;
+        it.* = cast,trunc(u8) state;
     }
 
     for round: 0..2 {

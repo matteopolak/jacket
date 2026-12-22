@@ -47,7 +47,7 @@ class FetchTests(unittest.TestCase):
                 root = fetch_module.fetch()
 
             staged = root / "validator"
-            self.assertEqual((staged / wanted).read_text(), wanted)
+            self.assertEqual((staged / wanted).read_text(encoding="utf-8"), wanted)
             self.assertTrue((staged / "test/base/data/top.glb").is_file())
             self.assertFalse((staged / "src").exists())
 

@@ -93,10 +93,10 @@ class Directories(unittest.TestCase):
     def test_binary_files_are_high_and_only_pinned_paths_are_read(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "a.jai").write_text('main :: () {}\n')
+            (root / "a.jai").write_text('main :: () {}\n', encoding="utf-8")
             (root / "lib.dll").write_bytes(b"MZ\x90\x00")
             (root / "disguised.txt").write_bytes(b"\x7fELF\x02")
-            (root / "stray.jai").write_text('#run system("x");')
+            (root / "stray.jai").write_text('#run system("x");', encoding="utf-8")
             found = scan.scan_directory(root)
             self.assertEqual(sorted(f.path for f in found if f.rule == "binary-file"), ["disguised.txt", "lib.dll"])
             self.assertEqual(scan.risk_of(found), "high")

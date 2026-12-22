@@ -1,6 +1,7 @@
 // Metaprogram: lists the exported procedures of one stdlib module and prints a fuzzing harness.
 // The driver (stdlib_fuzz.py) writes a wrapper that defines the constants below and #loads this file:
 //   MODULE    the module name, e.g. "String"
+//   PARAMETERS  the module parameters to import it with, e.g. `NAME = "fuzz"`, or empty
 //   NAMES     the module's top-level constant names, one per line (the driver reads them from its
 //             module.jai: the compiler typechecks an export only once something refers to it)
 //   DENY      procedure names to skip, one per line
@@ -80,7 +81,8 @@ type_text_at :: (info: *Type_Info, exported: [] string, depth: s64) -> string {
             return "";
         case .STRUCT;
             s := cast(*Type_Info_Struct) info;
-            if !listed(exported, s.name) return "";
+            // An instance of a polymorphic struct carries the bare name, which does not name a type.
+            if s.polymorph_source_struct || !listed(exported, s.name) return "";
 
             for m: s.members {
                 if m.flags & .CONSTANT continue;
@@ -111,6 +113,12 @@ type_text_at :: (info: *Type_Info, exported: [] string, depth: s64) -> string {
     return "";
 }
 
+target_import :: () -> string {
+    if PARAMETERS.count == 0 return tprint("Target :: #import \"%\";\n", MODULE);
+
+    return tprint("Target :: #import \"%\"(%);\n", MODULE, PARAMETERS);
+}
+
 Target_Proc :: struct {
     name: string;
     argument_types: [] string;
@@ -128,7 +136,7 @@ Target_Proc :: struct {
     source: String_Builder;
 
     append(*source, "#import \"Basic\";\n#import \"Extensions/Fuzz\";\n");
-    append(*source, tprint("Target :: #import \"%\";\n", MODULE));
+    append(*source, target_import());
     if HOOKS.count > 0 append(*source, tprint("#load \"%\";\n", HOOKS));
     for lines_of(NAMES) append(*source, tprint("probe_% :: Target.%;\n", it, it));
 
@@ -199,7 +207,8 @@ Target_Proc :: struct {
             continue;
         }
 
-        if info.procedure_flags & .ELSEWHERE {
+        // Nor does the type say a body is foreign: the header behind the name does.
+        if d.expression.kind == .PROCEDURE_HEADER && (cast(*Code_Procedure_Header) d.expression).procedure_flags & .ELSEWHERE {
             print("SKIP % foreign\n", name);
             continue;
         }
@@ -255,7 +264,7 @@ Target_Proc :: struct {
     out: String_Builder;
 
     append(*out, "#import \"Basic\";\n#import \"Extensions/Fuzz\";\n");
-    append(*out, tprint("Target :: #import \"%\";\n", MODULE));
+    append(*out, target_import());
     if HOOKS.count > 0 append(*out, tprint("#load \"%\";\n", HOOKS));
 
     for cases {

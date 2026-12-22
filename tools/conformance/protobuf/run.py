@@ -13,6 +13,8 @@ conformance protocol on stdin and stdout and runs inside the sandbox too, as the
 The result is compared with `failure_list.txt`: a failure not listed there, and a listed test that now passes,
 both fail the run. Tests the testee reports as skipped (the JSPB format and the unstable edition) are counted, not failed.
 
+It runs on macOS and Linux: cmake cannot build the runner inside the Windows sandbox.
+
 Exit status: 0 when the runner reports no unexpected failure and the failure list is current, 1 otherwise.
 """
 
@@ -27,17 +29,18 @@ import sys
 from pathlib import Path
 
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import shared_output_dir
 from toolkit.cli import add_jaic_argument
 from toolkit.download import pinned_archive
 from toolkit.repo import stdlib_env
 from toolkit.sandboxed import run_sandboxed
-from toolkit.test_data import source
+from toolkit.test_data import source, unpack
 
 HERE = Path(__file__).resolve().parent
 FAILURE_LIST = HERE / "failure_list.txt"
 
-# The pins are in tools/test-data.toml: name here, `root` there is the folder inside the archive.
+# The pins are in tools/test-data.toml: name here; a `url` entry's `root` there is the folder inside the archive.
 SOURCES = {"protobuf": "protobuf-conformance", "abseil": "abseil-cpp", "jsoncpp": "jsoncpp"}
 PROTOBUF = source("protobuf-conformance").get("version")
 
@@ -51,10 +54,15 @@ def fetch_sources(cache: Path) -> dict[str, Path]:
     folders = {}
     for name, entry in SOURCES.items():
         pin = source(entry)
-        root = pin.get("root")
-        folder = cache / root
-        if not folder.is_dir():
-            pinned_archive(pin.url, pin.sha256, root, folder, cache=cache / f"{root}.tar.gz")
+        if pin.repo:
+            folder = cache / f"{entry}-{pin.commit}"
+            if not folder.is_dir():
+                unpack(entry, folder)
+        else:
+            root = pin.get("root")
+            folder = cache / root
+            if not folder.is_dir():
+                pinned_archive(pin.url, pin.sha256, root, folder, cache=cache / f"{root}.tar.gz")
         folders[name] = folder
     return folders
 
@@ -113,6 +121,9 @@ def main() -> int:
     parser.add_argument("--work", type=Path, default=shared_output_dir("upstream-suites", "protobuf"),
                         help="where the sources, the runner build and the output go")
     args = parser.parse_args()
+    if sys.platform == "win32":
+        raise SystemExit("the protobuf conformance suite needs macOS or Linux: cmake cannot build its runner inside "
+                         "the Windows sandbox")
     jobs = args.jobs or os.cpu_count() or 2
 
     sources = fetch_sources(args.work / "sources")
@@ -121,7 +132,7 @@ def main() -> int:
     done, out = run_suite(runner, testee, args.work)
     sys.stdout.write(done.stdout)
     sys.stderr.write(done.stderr)
-    (args.work / "last-run.log").write_text(done.stdout + done.stderr, newline="\n")
+    (args.work / "last-run.log").write_text(done.stdout + done.stderr, newline="\n", encoding="utf-8")
 
     # The runner prints one summary for the binary and JSON suite and one for the text format suite.
     summaries = SUMMARY.findall(done.stdout + done.stderr)

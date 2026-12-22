@@ -126,9 +126,9 @@ def machine_info() -> dict:
         memory = output('sysctl', '-n', 'hw.memsize')
     else:
         cpuinfo, meminfo = Path('/proc/cpuinfo'), Path('/proc/meminfo')
-        info['cpu'] = next((line.split(':', 1)[1].strip() for line in cpuinfo.read_text().splitlines()
+        info['cpu'] = next((line.split(':', 1)[1].strip() for line in cpuinfo.read_text(encoding="utf-8").splitlines()
                             if line.startswith('model name')), '') if cpuinfo.exists() else ''
-        memory = next((str(int(line.split()[1]) * 1024) for line in meminfo.read_text().splitlines()
+        memory = next((str(int(line.split()[1]) * 1024) for line in meminfo.read_text(encoding="utf-8").splitlines()
                        if line.startswith('MemTotal')), '') if meminfo.exists() else ''
     info['memory_gib'] = round(int(memory) / 2**30, 1) if memory.isdigit() else None
     return info

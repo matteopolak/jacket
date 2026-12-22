@@ -1,10 +1,16 @@
+import json
+import io
+import contextlib
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
+from bench.sandbox import Sandbox
+from corpus import setup_edits
 from differential import jaic_sweep
 
 
@@ -18,6 +24,37 @@ class ExampleCaseTests(unittest.TestCase):
                 self.assertIn("contains", expect, cid)
 
 
+@unittest.skipUnless(os.name == "posix", "the stand-in jaic is a shell script")
+class MissingModuleTests(unittest.TestCase):
+    def test_a_missing_module_stops_the_sweep_and_is_named(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            jaic = Path(tmp) / "jaic"
+            jaic.write_text(
+                "#!/bin/sh\necho 'a.jai:1:1: error[module-not]: module `Extensions/Bindings/Gone` not found' >&2\nexit 1\n",
+                encoding="utf-8",
+            )
+            jaic.chmod(0o755)
+            done = subprocess.run(
+                [sys.executable, jaic_sweep.__file__, "--jaic", str(jaic), "--allow-stale", "--jobs", "1",
+                 "--stop-on-missing-module", "examples"],
+                capture_output=True, text=True, encoding="utf-8", timeout=120,
+            )
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("module `Extensions/Bindings/Gone` not found", done.stderr)
+        self.assertNotIn("passed,", done.stdout)
+
+
+class StrideTests(unittest.TestCase):
+    def test_every_folder_keeps_its_every_nth_case_in_id_order(self):
+        found = [(cid,) for cid in ["b/3", "a/2", "a/1", "solo", "b/1", "a/3", "b/2", "a/4", "c/1"]]
+        kept = [c[0] for c in jaic_sweep.every_nth(found, 3)]
+        self.assertEqual(sorted(kept), ["a/1", "a/4", "b/1", "c/1", "solo"])
+
+    def test_a_stride_of_one_keeps_every_case_as_listed(self):
+        found = [("b",), ("a",)]
+        self.assertEqual(jaic_sweep.every_nth(found, 1), found)
+
+
 class CodegenBackendTests(unittest.TestCase):
     def test_the_codegen_row_names_the_backend_without_the_threads(self):
         stderr = (
@@ -28,8 +65,8 @@ class CodegenBackendTests(unittest.TestCase):
         )
         self.assertEqual(jaic_sweep.codegen_backend(stderr), "direct")
         self.assertEqual(
-            jaic_sweep.codegen_backend("  codegen   24 ms   33%  cranelift 0.134.4 \u00b7 4 threads\n"),
-            "cranelift 0.134.4",
+            jaic_sweep.codegen_backend("  codegen   24 ms   33%  direct \u00b7 4 threads\n"),
+            "direct",
         )
 
     def test_a_build_without_a_named_backend_has_none(self):
@@ -71,7 +108,7 @@ class CaseFilesTests(unittest.TestCase):
                 (folder / "inner").mkdir(parents=True)
 
             with mock.patch.dict(jaic_sweep.WORKDIRS, {"a": copy, "b": kept}):
-                jaic_sweep.release_case("a", (object(), scratch))
+                jaic_sweep.release_case("a", (Sandbox(), scratch))
 
                 self.assertFalse(copy.exists())
                 self.assertFalse(scratch.exists())
@@ -96,6 +133,59 @@ class CaseFilesTests(unittest.TestCase):
         self.assertTrue(jaic_sweep.copy_before_setup(with_setup))
 
 
+class CaseSandboxTests(unittest.TestCase):
+    def test_a_case_reads_its_own_temporary_folders_and_no_other(self):
+        with tempfile.TemporaryDirectory() as other, tempfile.TemporaryDirectory() as copy:
+            (Path(other) / "file").write_text("other", encoding="utf-8")
+            (Path(copy) / "file").write_text("own", encoding="utf-8")
+            sandbox = {"reads": jaic_sweep.sandbox_reads("/b/target/debug/jaic", Path("/r/stdlib"), Path("/r/up"))}
+            with mock.patch.object(jaic_sweep, "SANDBOX", sandbox), mock.patch.object(jaic_sweep, "UPSTREAM_IDS", {"a"}), \
+                    mock.patch.dict(jaic_sweep.WORKDIRS, {"a": Path(copy)}), mock.patch.object(jaic_sweep, "CASE_SCRATCH", []):
+                box, scratch = jaic_sweep.case_box("a")
+                try:
+                    allowed = [Path(p).resolve() for p in box.reads]
+                    self.assertFalse([p for p in allowed if Path(other).resolve().is_relative_to(p)])
+                    if not Sandbox.available():
+                        box.reads = [p for p in box.reads if Path(p).exists()]
+
+                        def read(folder):
+                            show = ["cmd.exe", "/d", "/c", "type"] if sys.platform == "win32" else ["/bin/cat"]
+                            command, env = jaic_sweep.usb.confine(box, scratch, [*show, str(Path(folder) / "file")], None)
+                            return subprocess.run(command, env=env, capture_output=True, text=True, encoding="utf-8")
+
+                        self.assertEqual(read(copy).stdout, "own")
+                        self.assertNotEqual(read(other).returncode, 0)
+                finally:
+                    box.close()
+                    scratch.rmdir() if not any(scratch.iterdir()) else jaic_sweep.shutil.rmtree(scratch)
+
+
+class StaleBuildTests(unittest.TestCase):
+    def test_only_the_sources_cargo_compiled_into_the_binary_make_it_stale(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "a folder"
+            source = root / "crates/jaic/src"
+            source.mkdir(parents=True)
+            binary = root / "jaic"
+            compiled, gated = source / "lib.rs", source / "other_system.rs"
+
+            for path, mtime in ((compiled, 100), (binary, 200), (gated, 300)):
+                path.touch()
+                os.utime(path, (mtime, mtime))
+
+            escaped = [str(p).replace(" ", "\\ ") for p in (binary, compiled)]
+            binary.with_suffix(".d").write_text(f"{escaped[0]}: {escaped[1]}\n", encoding="utf-8")
+
+            with mock.patch.object(jaic_sweep, "ROOT", root):
+                self.assertIsNone(jaic_sweep.stale_sources(binary))
+                os.utime(compiled, (300, 300))
+                self.assertEqual(jaic_sweep.stale_sources(binary), Path("crates/jaic/src/lib.rs"))
+                # A binary with no record of its sources (copied out of the target folder).
+                binary.with_suffix(".d").unlink()
+                os.utime(compiled, (100, 100))
+                self.assertEqual(jaic_sweep.stale_sources(binary), Path("crates/jaic/src/other_system.rs"))
+
+
 class SetNameTests(unittest.TestCase):
     def test_an_unknown_set_name_lists_the_sets(self):
         with self.assertRaisesRegex(SystemExit, "unknown set `modules`.*corpus.*upstream"):
@@ -111,6 +201,9 @@ class NativeLibsTests(unittest.TestCase):
             helper = root / "stdlib/Debug/debug-native/developer_tools_debug.dll"
             helper.parent.mkdir(parents=True)
             helper.touch()
+            check = root / "stdlib/Check/check-native/developer_tools_check.dll"
+            check.parent.mkdir(parents=True)
+            check.touch()
             built = []
 
             def build(plat):
@@ -131,13 +224,33 @@ class NativeLibsTests(unittest.TestCase):
                 self.assertEqual(os.environ["JAIC_NATIVE_LIBS"], "libs-windows-x64")
 
 
+class CheckerHelperTests(unittest.TestCase):
+    def test_the_helpers_of_debug_and_check_are_built_when_missing(self):
+        # A case whose build program imports the Check plugin calls its library at compile time.
+        with tempfile.TemporaryDirectory() as tmp:
+            ran = []
+            with (
+                mock.patch.dict(os.environ, {}, clear=False),
+                mock.patch.object(jaic_sweep.sys, "platform", "linux"),
+                mock.patch.object(jaic_sweep, "ROOT", Path(tmp)),
+                mock.patch("repo_output.shared_output_dir", return_value=Path(tmp) / "none"),
+                mock.patch("stdlib.stdlib_runtime.use_native_libs",
+                           side_effect=lambda plat: os.environ.update(JAIC_NATIVE_LIBS="libs")),
+                mock.patch.object(jaic_sweep.subprocess, "run", side_effect=lambda command, **_: ran.append(Path(command[1]).name)),
+            ):
+                os.environ.pop("JAIC_NATIVE_LIBS", None)
+                jaic_sweep.use_native_libs()
+
+            self.assertEqual(ran, ["build_developer_debug.py", "build_developer_check.py"])
+
+
 class SetupCommandTests(unittest.TestCase):
     def test_jacket_in_a_setup_command_is_the_binary_next_to_jaic_and_ignores_the_users_git_config(self):
         with tempfile.TemporaryDirectory() as tmp:
             jaic = Path(tmp) / "jaic"
             jacket = Path(tmp) / "jacket"
-            jaic.write_text("")
-            jacket.write_text("")
+            jaic.write_text("", encoding="utf-8")
+            jacket.write_text("", encoding="utf-8")
             command, env = jaic_sweep.setup_command(["{jacket}", "migrate", "--apply", "."], str(jaic), {"A": "1"})
             self.assertEqual(command, [str(jacket), "migrate", "--apply", "."])
             self.assertEqual(env["A"], "1")
@@ -172,13 +285,47 @@ class MissingEntryPointTests(unittest.TestCase):
             root = Path(tmp)
             with (
                 mock.patch.object(jaic_sweep, "UPSTREAM", root),
-                mock.patch.object(jaic_sweep.subprocess, "run") as run,
+                mock.patch.object(jaic_sweep.subprocess, "run", return_value=mock.Mock(returncode=0)) as run,
             ):
                 jaic_sweep.run_setup(case, "jaic")
                 run.assert_not_called()
                 (root / "repo/tests").mkdir(parents=True)
                 jaic_sweep.run_setup(case, "jaic")
                 self.assertEqual(run.call_args.kwargs["cwd"], root / "repo/tests")
+
+
+class UnfetchedRepositoryTests(unittest.TestCase):
+    """A repository that could not be fetched fails its own cases by name; the other cases still run."""
+
+    def test_its_cases_fail_and_the_others_run(self):
+        cases = [
+            {"id": "gone-case", "path": "o--gone/main.jai", "mode": "check", "setup": ["make"], "copy": ["o--gone"]},
+            {"id": "here-case", "path": "o--here/main.jai", "mode": "check"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / "o--here").mkdir()
+            (root / "o--here/main.jai").write_text("", encoding="utf-8")
+            results = root / "results.json"
+            ran = []
+            argv = ["jaic_sweep.py", "--jaic", "jaic", "--allow-stale", "--no-sandbox", "--results", str(results), "upstream"]
+            with (
+                mock.patch.object(jaic_sweep, "UPSTREAM", root),
+                mock.patch.object(jaic_sweep.upstream_manifest, "cases", lambda *_: cases),
+                mock.patch.object(jaic_sweep, "use_native_libs"),
+                mock.patch.object(jaic_sweep, "run_limited", lambda command, *_, **__: ran.append(command) or ("", "", 0)),
+                mock.patch.object(jaic_sweep.sys, "argv", argv),
+                contextlib.redirect_stdout(io.StringIO()),
+                contextlib.redirect_stderr(io.StringIO()),
+                self.assertRaises(SystemExit) as stopped,
+            ):
+                jaic_sweep.main()
+            rows = {row["id"]: row for row in json.loads(results.read_text(encoding="utf-8"))}
+        self.assertEqual(stopped.exception.code, 1)
+        self.assertEqual(rows["gone-case"]["outcome"], "fail")
+        self.assertIn("o--gone was not fetched", rows["gone-case"]["detail"])
+        self.assertEqual(rows["here-case"]["outcome"], "pass")
+        self.assertEqual(len(ran), 1)
 
 
 class InterpreterOnlyTests(unittest.TestCase):
@@ -188,7 +335,7 @@ class InterpreterOnlyTests(unittest.TestCase):
             manifest = Path(tmp) / "cases.json"
             manifest.write_text(
                 '[{"id": "x-ct", "path": "o--r/x.jai", "mode": "run", "interpreter_only": "prints at compile time"},'
-                ' {"id": "x-rt", "path": "o--r/y.jai", "mode": "run"}]'
+                ' {"id": "x-rt", "path": "o--r/y.jai", "mode": "run"}]', encoding="utf-8"
             )
             with mock.patch.object(jaic_sweep, "UPSTREAM_CASES", manifest):
                 list(jaic_sweep.cases("upstream"))
@@ -231,7 +378,7 @@ class CoverageIngestTests(unittest.TestCase):
     def test_a_failed_ingest_stops_the_sweep_with_its_output(self):
         with tempfile.TemporaryDirectory() as scratch:
             exe = Path(scratch) / "prog"
-            (Path(scratch) / "prog.1.cov").write_text("")
+            (Path(scratch) / "prog.1.cov").write_text("", encoding="utf-8")
             failed = mock.Mock(returncode=3, stdout="", stderr="bad cov")
             with (
                 mock.patch.object(jaic_sweep, "COVERAGE_DIR", Path(scratch)),
@@ -239,6 +386,94 @@ class CoverageIngestTests(unittest.TestCase):
             ):
                 with self.assertRaisesRegex(SystemExit, "(?s)coverage ingest of .*failed \\(exit 3\\).*bad cov"):
                     jaic_sweep.ingest_coverage(exe, Path("a/b.jai"))
+
+
+class SetupStepTests(unittest.TestCase):
+    def sweep(self, setup, files, extra=()):
+        """Runs `jaic_sweep.py upstream` over one case with `setup` in a project holding `files`; returns
+        its results row, the number of jaic runs, and the pinned project's files afterwards."""
+        cases = [{"id": "c", "path": "o--r/main.jai", "mode": "check", "setup": setup, "copy": ["o--r"]}]
+        ran = []
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / "o--r").mkdir()
+            for name, data in {"main.jai": b"", **files}.items():
+                (root / "o--r" / name).write_bytes(data)
+            results = root / "results.json"
+            argv = ["jaic_sweep.py", "--jaic", "jaic", "--allow-stale", "--no-sandbox", "--results", str(results), *extra, "upstream"]
+            with (
+                mock.patch.object(jaic_sweep, "UPSTREAM", root),
+                mock.patch.object(jaic_sweep.upstream_manifest, "cases", lambda *_: cases),
+                mock.patch.object(jaic_sweep, "use_native_libs"),
+                mock.patch.object(jaic_sweep, "run_limited", lambda command, cwd, *_, **__: ran.append(command) or ("", "", 0)),
+                mock.patch.object(jaic_sweep.sys, "argv", argv),
+                contextlib.redirect_stdout(io.StringIO()),
+                contextlib.redirect_stderr(io.StringIO()),
+                self.assertRaises(SystemExit),
+            ):
+                jaic_sweep.main()
+            row = json.loads(results.read_text(encoding="utf-8"))[0]
+            after = {p.name: p.read_bytes() for p in (root / "o--r").iterdir()}
+        return row, len(ran), after
+
+    def test_a_step_that_fails_fails_the_case_and_nothing_is_compiled(self):
+        script = "import sys; print('no such tool'); sys.exit(3)"
+        row, compiled, _ = self.sweep([[sys.executable, "-c", script]], {})
+        self.assertEqual((row["outcome"], compiled), ("fail", 0))
+        self.assertIn("setup step 1 failed (exit 3)", row["detail"])
+        self.assertIn("no such tool", row["detail"])
+
+    def test_a_step_that_cannot_start_fails_the_case(self):
+        row, compiled, _ = self.sweep([["jaic-sweep-no-such-program"]], {})
+        self.assertEqual((row["outcome"], compiled), ("fail", 0))
+        self.assertIn("setup step 1 could not start", row["detail"])
+
+    def test_edits_and_appends_change_the_copy_and_never_the_pinned_project(self):
+        steps = [
+            {"edit": "a.jai", "replace": "old", "with": "new"},
+            {"append": "a.jai", "text": "tail\n"},
+            {"append": "made.jai", "text": "x\n"},
+        ]
+        seen = []
+        real = jaic_sweep.release_case
+
+        def release(cid, box):
+            root = jaic_sweep.WORKDIRS[cid] / "o--r"
+            seen.extend([(root / "a.jai").read_bytes(), (root / "made.jai").read_bytes()])
+            real(cid, box)
+
+        with mock.patch.object(jaic_sweep, "release_case", release):
+            row, compiled, after = self.sweep(steps, {"a.jai": b"old old\r\n"})
+        self.assertEqual((row["outcome"], compiled), ("pass", 1))
+        self.assertEqual(seen, [b"new new\r\ntail\n", b"x\n"])
+        self.assertEqual(after, {"main.jai": b"", "a.jai": b"old old\r\n"})
+
+    def test_a_text_that_is_not_there_fails_the_case(self):
+        row, compiled, _ = self.sweep([{"edit": "main.jai", "replace": "gone", "with": ""}], {})
+        self.assertEqual((row["outcome"], compiled), ("fail", 0))
+        self.assertIn("does not contain 'gone'", row["detail"])
+
+    def test_a_path_outside_the_scratch_copy_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            root, outside = base / "copy", base / "outside.jai"
+            root.mkdir()
+            outside.write_bytes(b"old")
+            names = ["../outside.jai", str(outside)]
+            try:
+                (root / "link.jai").symlink_to(outside)
+                names.append("link.jai")
+            except OSError:
+                pass  # Windows without the privilege to make links
+            for name in names:
+                for step in ({"edit": name, "replace": "old", "with": "new"}, {"append": name, "text": "new"}):
+                    with self.assertRaisesRegex(setup_edits.SetupError, "outside"):
+                        setup_edits.apply(step, root, root)
+            self.assertEqual(outside.read_bytes(), b"old")
+
+    def test_a_misspelled_step_is_refused(self):
+        with self.assertRaisesRegex(setup_edits.SetupError, "a step is"):
+            setup_edits.apply({"edit": "a.jai", "find": "x", "with": "y"}, Path("."), Path("."))
 
 
 if __name__ == "__main__":

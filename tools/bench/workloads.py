@@ -11,10 +11,10 @@ from enum import Enum
 from pathlib import Path
 from typing import Protocol
 
-import benchgen
-from corpus import upstream_manifest
+from bench import benchgen
+from corpus import setup_edits, upstream_manifest
 from bench.dialects import Mode
-from repo_output import host_platform, shared_output_dir, upstream_root
+from repo_output import host_platform, output_dir, upstream_root
 from bench.results import ROOT
 
 CORPUS = upstream_root()
@@ -26,14 +26,14 @@ RUNTIME_PROGRAMS = ROOT / 'benchmarks' / 'runtime'
 PROJECT_DRIVERS = ROOT / 'benchmarks' / 'runtime-projects'
 # The upstream smoke's checks: the prebuilt files (`platform_files`) a project needs on a platform.
 UPSTREAM_SMOKE = ROOT / 'corpus' / 'upstreams.json'
-BUILD_NATIVE_LIBS = 'PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py'
+BUILD_NATIVE_LIBS = 'python3 tools/native_libs/build_native_libs.py'
 
 
 def native_libs_dir() -> Path:
     """This host's native libraries: `JAIC_NATIVE_LIBS` when set (a release's `native-libs/<platform>`), else
     where tools/native_libs/build_native_libs.py puts them."""
     chosen = os.environ.get('JAIC_NATIVE_LIBS')
-    return Path(chosen) if chosen else shared_output_dir('native-libs') / host_platform()
+    return Path(chosen) if chosen else output_dir('native-libs', host_platform())
 
 
 # Programs worth looking for inside a `sh -c` setup script.
@@ -152,6 +152,19 @@ class RepoDirectory:
         return directory if self.whole_project else directory / entry
 
 
+def run_setup_command(case: dict, command: list[str]) -> None:
+    """Runs one setup command of `case`. A failure stops the run: the case would be measured without
+    what the command should have made."""
+    try:
+        done = subprocess.run(command, cwd=(CORPUS / case['path']).parent, capture_output=True,
+                              stdin=subprocess.DEVNULL)
+    except OSError as error:
+        sys.exit(f'{case["id"]}: the setup command {command} could not start: {error}')
+    if done.returncode:
+        output = (done.stdout + done.stderr).decode(errors='replace').strip()
+        sys.exit(f'{case["id"]}: the setup command {command} failed with exit {done.returncode}:\n{output}')
+
+
 @dataclass(frozen=True)
 class CorpusProject:
     """A pinned upstream project (`python3 tools/fetch_upstreams.py`), optionally with setup commands from
@@ -169,14 +182,17 @@ class CorpusProject:
         return CORPUS / self.project
 
     def materialize(self, scratch: Path) -> Path:
-        for case in self.setup_cases():
-            for command in case.get('setup', []):
-                try:
-                    subprocess.run(command, cwd=(CORPUS / case['path']).parent, capture_output=True,
-                                   stdin=subprocess.DEVNULL)
-                except OSError:
-                    pass  # `available()` reports a missing tool; a setup that cannot start changes nothing
-        copy = copy_in(self.directory, scratch, CORPUS / Path(self.project).parts[0])
+        for case, command in self.setup_steps():
+            if not isinstance(command, dict):
+                run_setup_command(case, command)
+        name = Path(self.project).parts[0]
+        made = not (scratch / 'sources' / name).exists()
+        copy = copy_in(self.directory, scratch, CORPUS / name)
+        # Edits go to the copy, once.
+        for case, step in self.setup_steps():
+            if made and isinstance(step, dict):
+                top = scratch / 'sources' / name
+                setup_edits.apply(step, (top.parent / case['path']).parent, top)
         if self.driver:
             shutil.copy(self.driver, copy / self.driver.name)
         # The corpus has a project's text, not its prebuilt binaries; they come from the built native
@@ -213,12 +229,15 @@ class CorpusProject:
         cases = upstream_manifest.cases(ROOT / 'corpus' / 'upstreams.json')
         return [case for case in cases if case['id'] in self.setup_ids]
 
+    def setup_steps(self) -> list[tuple[dict, list[str] | dict]]:
+        return [(case, step) for case in self.setup_cases() for step in case.get('setup', [])]
+
     def missing_tools(self) -> list[str]:
         """Programs the setup commands need that are not installed: each command's own program, and for a
         `sh -c` script the compiler and archiver it calls."""
         needed: list[str] = []
-        for case in self.setup_cases():
-            for command in case.get('setup', []):
+        for _, command in self.setup_steps():
+            if not isinstance(command, dict):
                 needed.append(command[0])
                 if command[0] in ('sh', 'bash') and '-c' in command:
                     script = command[command.index('-c') + 1]
@@ -391,7 +410,7 @@ def all_workloads() -> list[Workload]:
                 {mode: Plan('server/main.jai', import_dirs=('modules',)) for mode in ALL_BUILD_MODES}),
         project('sgpu-examples', 'roeyb1--sgpu/examples', {Mode.CHECK: Plan('build.jai')}),
         project('jaison-tests', 'rluba--jaison', single('tests.jai', *CHECK_BUILD, Mode.OPTIMIZED)),
-        project('open-jai-drawing-board', 'withlang-dev--open-jai/examples/33',
+        project('drawing-board', 'Ivo-Balbaert--The_Way_to_Jai/examples/33',
                 single('33.13_drawing_board.jai', *CHECK_BUILD, Mode.OPTIMIZED)),
         project('forbear', 'gabrielmfern--forbear', {
             Mode.CHECK: Plan('tests.jai'), Mode.BUILD: Plan('tests.jai')},

@@ -37,6 +37,7 @@ quiet_notice :: (c: *Target.Connection, notice: *Target.Pg_Error) {}
 // A connection past its startup, talking to `server`.
 fake_connection :: (server: *Fake_Server) -> Target.Connection {
     c: Target.Connection;
+    c.allocator = context.allocator;
     c.reader = .{ data = server, read_proc = fake_read };
     c.writer = .{ data = server, write_proc = fake_write };
     c.on_notice = quiet_notice;

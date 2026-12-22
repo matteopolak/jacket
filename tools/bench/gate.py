@@ -1,17 +1,116 @@
 #!/usr/bin/env python3
 """Fail when the compiler allocates or executes noticeably more than the committed baseline says it should.
 
-Usage: tools/bench/gate.py [--jaic PATH] [--baseline FILE] [--update] [--threshold PCT] [--no-instructions]
+Usage: tools/bench/gate.py [--jaic PATH] [--baseline FILE] [--update] [--threshold SCALE] [--no-instructions] [--fetch]
 
-Wall-clock time is too noisy on shared runners to gate on (docs/maintainers/tools/benchmarks.md). These counts are not:
-for a fixed workload, flags and binary, the allocation counts `jaic -timings_raw` reports (`jaic-alloc:` lines) and
-the instructions valgrind's cachegrind executes are the same on every run. Each workload (hello world, generated
-programs up to 60,000 lines, example programs from the repository and reviewed upstream projects; `-check`
-and native builds) is run
-single-threaded; the metrics are compared with
+Wall-clock time is too noisy on shared runners to gate on. These counts are not: for a fixed workload, flags and
+binary, the allocation counts `jaic -timings_raw` reports (`jaic-alloc:` lines) and the instructions valgrind's
+cachegrind executes are the same on every run. Each workload is run single-threaded; the metrics are compared with
 `tools/bench/gate-baseline.json`, kept per platform (`linux-x86_64`), and a metric that grew by more than its
-threshold fails. A platform without a baseline, or without valgrind for the instruction counts, skips what it
-cannot measure. Explained in docs/maintainers/tools/perf-gate.md, including how to update the baseline.
+threshold fails.
+
+`.github/workflows/perf-gate.yml` runs the gate (job `performance gate`) and `scaling.py` (job `scaling`) on pull
+requests and pushes to main that touch the compiler, the stdlib, the examples or these files. `compile-bench.yml`
+measures wall-clock time but cannot block. `scaling.py` fails a change that makes a compile or an editor session
+cost more than linearly more as its input grows.
+
+## Gated compiles
+
+Fixed single-threaded compiles (`-serial_parse -threads 1`):
+
+- hello world, `-check`, a native build and a build with `-backend direct`;
+- corpus-shaped `tools/bench/benchgen.py` programs (`tools/bench/corpus-shape.json`): 2,000 and 10,000 lines (`-check`, a native build and a `-backend direct` build each), and 60,000 lines in one file and in eight (`-check`);
+- `gen-2k/meta`, a metaprogram that reads every `Message_Typechecked` (guards the export of code trees to metaprograms);
+- `unused-*`, an empty `main` with one import (`Basic`, `File`, `Extensions/Hash_Map`, `Extensions/Http`, `Extensions/UI`) or none (`unused-none`), `-check`: what a program pays for a module it imports and does not use;
+- the examples `game2d/game`, `editor`, `sitegen` and `kvdb` with `-check`, for what generated code lacks: modules, polymorphs and compile-time code. A change to these examples moves their numbers, so it updates the baseline too;
+- the reviewed upstream projects listed in `tools/bench/gate-corpus.json`, `-check`, one entry file each, from Jails and generated-code libraries down to small examples. `focus-editor--focus/first.jai` is a build program that reads every `Message_Typechecked`, which no other workload does, so a slowdown of the export of typed code shows there.
+
+All workloads run; a failure lists every workload that failed, with the end of its output.
+
+## Upstream projects
+
+`tools/bench/gate-corpus.json` lists them, one entry per project:
+
+```json
+{"path": "rluba--jaison/tests.jai"},
+{"path": "SogoCZE--Jails/server/main.jai", "args": ["-import_dir", "../modules"]}
+```
+An entry whose check fails on purpose, because jaic applies a strict rule, carries `"expected_failure": {"reason": "...", "output_contains": "..."}`. While the compile fails with output containing `output_contains`, the gate reports it and skips it: no measurement, no baseline entry. A different failure still fails the gate. A compile that succeeds fails the gate until the entry is removed.
+
+`gate.py --fetch` fetches them (`tools/fetch_upstreams.py --only`). The native libraries built by `tools/native_libs/build_native_libs.py` are readable in the sandbox and found through `JAIC_NATIVE_LIBS` (the default is the build script's output folder), since Focus decodes an image at compile time (`stb_image`; the workflow builds it). Each project is copied into the scratch folder and compiled in the `tools/bench` sandbox: no network, writes only to the scratch folder. A missing project or sandbox fails with the command that fixes it.
+
+To add one:
+
+1. Pick an entry from `corpus/upstreams.json` that is not `disabled`, not `"review": "pending"` and needs no `setup`, `copy` or `link`.
+2. Run `tools/corpus/scan_upstream.py <owner>--<repo>` and read every build-context finding, plus the `#run` code and build program the entry reaches.
+3. Leave out entries whose compile-time code runs host tools to do its work (a C compiler, an assembler, cmake): their counts would follow the machine. A version stamp from `git rev-parse` fails the same way everywhere and is fine.
+4. Check that it passes `-check` on Linux, then update the baseline.
+
+Per compile:
+
+| Metric | Source | Threshold |
+| --- | --- | --- |
+| `alloc_blocks` | `jaic-alloc: total` line of `jaic -timings_raw` | +2% |
+| `alloc_bytes` | same line | +3% |
+| `instructions` | `valgrind --tool=cachegrind` "I refs" of the `jaic` process | +4% |
+
+A metric more than 5% below baseline prints a note to update it, so improvements are locked in. The baseline has one entry per platform (`linux-x86_64`). A platform without an entry measures but passes. Without valgrind the gate stops with an install hint, and `--no-instructions` compares only allocations. `--threshold` multiplies every threshold (`--threshold 2` doubles them).
+
+## Updating the baseline
+
+When growth is intended, regenerate it on the CI runner type:
+
+1. Run the "performance gate" workflow on your branch with `update` ticked.
+2. Download the `gate-baseline` artifact and replace `tools/bench/gate-baseline.json`.
+3. Commit it with the change that moved the numbers, and say why.
+
+Locally, `python3 tools/bench/gate.py --update --baseline /tmp/mine.json` records your own platform without touching the committed file.
+
+## Scaling
+
+A fixed workload hides a quadratic term: at a few thousand lines it is noise, in a large project it is a minute. `tools/bench/scaling.py` runs each shape of `tools/bench/scalegen.py` at four sizes (N, 2N, 4N, 8N; three for the shapes that set `steps=2`) and a small floor size, counts the instructions each run executes, and fails when the cost grows faster than the size.
+
+```text
+python3 tools/bench/scaling.py --jaic target/release/jaic
+```
+- `--list` shows the shapes, sizes and limits; `--shape NAME` (repeatable) runs some; `-v` prints every size's cost.
+- The language-server shapes run the `lsp_scaling` example (`cargo build --release -p jai-language-server --example lsp_scaling`; found in the target directory or given with `--session`). `--no-lsp` skips them.
+- Instructions come from valgrind's cachegrind. `--counter perf` uses `perf stat` instead, far faster, where `perf_event_paranoid` allows it.
+- `--jaic` and `--stdlib` belong together: measure an older compiler with its own standard library.
+
+The cost of the floor size (the standard library and start-up) is subtracted before the fit. The exponent is the least-squares slope of log(cost - floor cost) against log(size - floor size). `last step` is the exponent between the two largest sizes alone, which a term that only matters late shows first. A shape fails above its `limit`: 1.3 (`scalegen.DEFAULT_LIMIT`) unless the shape sets a higher one and gives its reason in `bound`. A shape whose largest size adds under 25% to the floor measures nothing and fails too; raise its sizes.
+
+The compile shapes:
+
+| Shape | What grows |
+| --- | --- |
+| `waiting_lookups`, `waiting_poly`, `waiting_many` | conditionals waiting for names a build program adds, and the lookups that re-check them |
+| `type_table_waiting` | compile-time type table rebuilds that lay out structs waiting on a name |
+| `struct_layouts` | struct layouts that fail until a build program adds a field type |
+| `message_loop` | a build program reading each typechecked message and adding a string for each |
+| `exists_checks`, `polymorphs`, `overloads` | `#exists` checks, instantiations, procedures sharing a name |
+| `run_layout_checks` | one `#run` with a layout check for each of many structs, as generated bindings write them |
+| `load_deep`, `load_wide`, `long_file`, `long_body` | a chain of `#load`s, many `#load`s, one long file, one long procedure |
+
+The language-server shapes (`lsp_*`) each run one scripted session: an edit in a long file, hover and definition at every call of a large project, completion in a scope of many names, and an edit in a project whose build program reads every message.
+
+To change a shape, edit `scalegen.SHAPES`: each has a `base` size, a `floor`, a `limit` and a `bound` that says why when the limit is above 1.3.
+
+## `direct` and the allocation counts
+
+Unoptimized builds are written by jaic's `direct` backend, in Rust, unless it cannot write the program; LLVM is C++. The allocation counts see only Rust code, so the `alloc_bytes` and `alloc_blocks` of `build` workloads include `direct`'s allocations but not LLVM's. `instructions` is the cost measure for builds.
+
+A program that uses something `direct` cannot write is found before any function is compiled and goes to LLVM whole, so it costs what an LLVM build costs. When a workload's build instructions rise, look for a `(fallback: ...)` note on the `codegen` line of its `-timings` output first.
+
+## Changing the gate
+
+- Workloads: `workloads()` in `gate.py`. Changing one makes the baseline stale; update it in the same commit.
+- Thresholds: `THRESHOLDS`.
+- Another platform: add a job on its runner and its baseline entry.
+
+The workflow builds the lazy pair releases ship (`jaic-cli` with `lazy-llvm` and `jaic-backend` with `dynamic`), so the numbers include opening the backend library; its LLVM links dynamically, the archives' statically. Switching from a default `jaic-cli` build makes the baseline stale: run the update workflow once.
+
+Needs a release `jaic`, valgrind (Linux only), `tools/bench/benchgen.py`, the upstream projects (`gate.py --fetch`) and a sandbox (`bwrap` on Linux).
 """
 
 import argparse
@@ -25,12 +124,14 @@ import sys
 import tempfile
 from pathlib import Path
 
-import benchgen
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+from bench import benchgen
 from bench.sandbox import Sandbox
+from bench.workloads import native_libs_dir
 from bench.sandbox import environment as sandbox_environment
 from bench.workloads import CORPUS, copy_tree
 from toolkit.cli import add_jaic_argument
-from toolkit.repo import ROOT, stdlib_env
+from toolkit.repo import ROOT, library_reads, stdlib_env
 
 BASELINE = ROOT / "tools/bench/gate-baseline.json"
 # Single-threaded and without the parse-ahead crawl: the same work in the same order every run.
@@ -42,6 +143,15 @@ THRESHOLDS = {"alloc_blocks": 2.0, "alloc_bytes": 3.0, "instructions": 4.0}
 IMPROVED = 5.0
 
 HELLO = '#import "Basic";\nmain :: () { print("hello\\n"); }\n'
+# Modules imported by a program that uses nothing of them; "none" imports nothing, the floor of the others.
+UNUSED_IMPORTS = {
+    "none": None,
+    "basic": "Basic",
+    "file": "File",
+    "hash-map": "Extensions/Hash_Map",
+    "http": "Extensions/Http",
+    "ui": "Extensions/UI",
+}
 # A build metaprogram that reads every TYPECHECKED message: counts what it holds and walks the nodes, so the
 # export of the code trees shows up in the counts (a metaprogram that never names the message skips it).
 READER = '''#import "Basic";
@@ -75,7 +185,7 @@ build :: () {
 # Example programs checked as they are, from the repository (their own folders, not copies).
 REAL_PROGRAMS = ("game2d/game", "editor", "sitegen", "kvdb")
 REAL_PROGRAM_NAMES = tuple(f"{name}/check" for name in REAL_PROGRAMS)
-# Reviewed upstream projects (docs/maintainers/tools/perf-gate.md#upstream-projects): one entry file each, checked in a
+# Reviewed upstream projects (tools/bench/gate.py): one entry file each, checked in a
 # sandboxed copy of its project. Each entry is {"path": "<owner>--<repo>/<entry>.jai", "args": [jaic arguments]}.
 CORPUS_LIST = ROOT / "tools/bench/gate-corpus.json"
 ALLOC = re.compile(r"^jaic-alloc: total (\d+) (\d+)$", re.M)
@@ -118,21 +228,33 @@ def corpus_repositories(entries) -> list[str]:
 
 def corpus_workloads(scratch: Path, entries):
     """`entries`, each in a copy of its project under `scratch` with links resolved, since a check may write
-    next to its sources and the sandbox allows writes only there. Named after the project folder."""
-    missing = sorted({e["path"].split("/")[0] for e in entries if not (CORPUS / e["path"].split("/")[0]).is_dir()})
-    if missing:
-        raise SystemExit(f"{len(missing)} upstream projects missing from {CORPUS} ({', '.join(missing[:5])}); run "
-                         "PYTHONPATH=tools python3 tools/bench/gate.py --fetch")
+    next to its sources and the sandbox allows writes only there. Named after the project folder.
+    A project that was not fetched has no directory, and `measure` fails its workload alone."""
     if reason := Sandbox.available():
         raise SystemExit(f"the upstream projects run only in the sandbox, which is unavailable: {reason}")
     out = []
     for entry in entries:
         project, _, inside = entry["path"].partition("/")
+        if not (CORPUS / project).is_dir():
+            out.append((f"{project}/check", None, inside, [], True))
+            continue
         copy = scratch / "corpus" / project / "tree"
         if not copy.exists():
             copy_tree(CORPUS / project, copy)
         entry_file = copy / inside
         out.append((f"{project}/check", entry_file.parent, entry_file.name, ["-check", *entry.get("args", [])], True))
+    return out
+
+
+def unused_import_workloads(scratch: Path):
+    """(name, directory, jaic arguments) of a program for each of `UNUSED_IMPORTS`."""
+    out = []
+    for key, module in UNUSED_IMPORTS.items():
+        directory = scratch / f"unused-{key}" / "program"
+        directory.mkdir(parents=True)
+        line = f'#import "{module}";\n' if module else ""
+        (directory / "main.jai").write_text(f"{line}main :: () {{}}\n", encoding="utf-8")
+        out.append((f"unused-{key}/check", directory, ["-check"]))
     return out
 
 
@@ -157,7 +279,7 @@ def workloads(scratch: Path):
     (meta / "program").mkdir(parents=True)
     for name, text in benchgen.generate(2000, 1, 1).items():
         (meta / "program" / name).write_text(text, encoding='utf-8')
-    (meta / "main.jai").write_text(READER.replace("%/main.jai", str(meta / "program") + "/main.jai"), encoding='utf-8')
+    (meta / "main.jai").write_text(READER.replace("%/main.jai", (meta / "program" / "main.jai").as_posix()), encoding='utf-8')
     own = [
         ("hello/check", hello, ["-check"]),
         ("hello/build", hello, ["-exe", str(scratch / "hello-out")]),
@@ -165,13 +287,14 @@ def workloads(scratch: Path):
         ("gen-2k/build", gens[2000, 1], ["-exe", str(scratch / "gen2-out")]),
         ("gen-10k/check", gens[10000, 1], ["-check"]),
         ("gen-10k/build", gens[10000, 1], ["-exe", str(scratch / "gen10-out")]),
-        # Our own code generator (docs/maintainers/native/direct-backend.md), on the same programs.
+        # Our own code generator (crates/jaic-direct/src/lib.rs), on the same programs.
         ("hello/build-direct", hello, ["-exe", str(scratch / "hello-direct-out"), "-backend", "direct"]),
         ("gen-2k/build-direct", gens[2000, 1], ["-exe", str(scratch / "gen2-direct-out"), "-backend", "direct"]),
         ("gen-10k/build-direct", gens[10000, 1], ["-exe", str(scratch / "gen10-direct-out"), "-backend", "direct"]),
         ("gen-60k/check", gens[60000, 1], ["-check"]),
         ("gen-60k-8files/check", gens[60000, 8], ["-check"]),
         ("gen-2k/meta", meta, []),
+        *unused_import_workloads(scratch),
         # Real programs: the shapes a generator misses (modules, polymorphs, compile-time code).
         *((name, ROOT / "examples" / program, ["-check"]) for name, program in zip(REAL_PROGRAM_NAMES, REAL_PROGRAMS)),
     ]
@@ -193,16 +316,24 @@ class Failed(Exception):
 
 
 def measure(jaic: Path, scratch: Path, workload, instructions: bool):
-    _, directory, entry, args, sandboxed = workload
+    name, directory, entry, args, sandboxed = workload
+    if directory is None:
+        raise Failed(f"{name.removesuffix('/check')} is not in {CORPUS}; run python3 tools/bench/gate.py --fetch")
     command = [str(jaic), entry, *args, *FLAGS]
     env = stdlib_env()
     wrap = list
     if sandboxed:
-        # No network; reads limited to the system, the compiler and the stdlib; writes to the scratch folder.
-        sandbox = Sandbox(reads=[jaic.parent, Path(env["JAIC_STDLIB"])], writes=[scratch])
+        # No network; reads limited to the system, the compiler and its library; writes to the scratch folder.
+        reads = [jaic.parent, *library_reads(env["JAIC_STDLIB"])]
         env = {**sandbox_environment(scratch / "sandbox"), "JAIC_STDLIB": env["JAIC_STDLIB"]}
+        # The native libraries a project's compile-time code loads (Focus decodes images at compile time).
+        libs = native_libs_dir()
+        if libs.is_dir():
+            reads.append(libs)
+            env["JAIC_NATIVE_LIBS"] = str(libs)
+        sandbox = Sandbox(reads=reads, writes=[scratch])
         wrap = sandbox.wrap
-    run = subprocess.run(wrap(command), cwd=directory, capture_output=True, text=True, env=env, timeout=600)
+    run = subprocess.run(wrap(command), cwd=directory, capture_output=True, text=True, env=env, timeout=600, encoding="utf-8")
     if run.returncode:
         raise Failed(f"{' '.join(command)} in {directory} failed ({run.returncode}):\n{run.stderr[-2000:]}")
     counts = parse_allocations(run.stderr)
@@ -212,7 +343,7 @@ def measure(jaic: Path, scratch: Path, workload, instructions: bool):
     if instructions:
         valgrind = subprocess.run(
             wrap(["valgrind", "--tool=cachegrind", "--cache-sim=no", "--cachegrind-out-file=/dev/null", *command]),
-            cwd=directory, capture_output=True, text=True, env=env, timeout=3600,
+            cwd=directory, capture_output=True, text=True, env=env, timeout=3600, encoding="utf-8",
         )
         found = parse_instructions(valgrind.stderr)
         if valgrind.returncode or found is None:
@@ -248,6 +379,21 @@ def table(rows) -> str:
     return "\n".join(out)
 
 
+def summary(title: str, failing: list[str], table_text: str) -> str:
+    """The job summary: what failed first, then every row."""
+    lines = [f"## {title}", ""]
+    if failing:
+        lines += [f"**{len(failing)} failing**", "", *(f"- {line}" for line in failing), ""]
+    return "\n".join([*lines, table_text, ""])
+
+
+def write_summary(title: str, failing: list[str], table_text: str) -> None:
+    """Append `summary` to the file GitHub Actions shows for the job, when there is one."""
+    if path := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.write(summary(title, failing, table_text))
+
+
 def wants_instructions(skip: bool) -> bool:
     """Whether to count instructions; exits with an install hint when valgrind is missing and `skip` is false."""
     if skip:
@@ -268,7 +414,7 @@ def main() -> int:
     args = parser.parse_args()
     if args.fetch:
         fetch = [sys.executable, str(ROOT / "tools/fetch_upstreams.py"), "--only", *corpus_repositories(corpus_entries())]
-        return subprocess.run(fetch, env={**os.environ, "PYTHONPATH": str(ROOT / "tools")}).returncode
+        return subprocess.run(fetch).returncode
     instructions = wants_instructions(args.no_instructions)
     if not instructions:
         print("instruction counts skipped (--no-instructions)", file=sys.stderr)
@@ -293,6 +439,7 @@ def main() -> int:
             else:
                 failures.append(text)
         if failures:
+            write_summary(f"Performance gate ({key})", [text.split("\n")[0] for text in failures], "")
             raise SystemExit(f"{len(failures)} workloads failed:\n\n" + "\n\n".join(failures))
     data = json.loads(args.baseline.read_text(encoding='utf-8')) if args.baseline.exists() else {"format": 1, "platforms": {}}
     if args.update:
@@ -310,15 +457,13 @@ def main() -> int:
     regressions, improvements, rows = compare(baseline, current, args.threshold)
     report = table(rows)
     print(report)
-    if os.environ.get("GITHUB_STEP_SUMMARY"):
-        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-            summary.write(f"## Performance gate ({key})\n\n{report}\n")
+    write_summary(f"Performance gate ({key})", regressions, report)
     for line in improvements:
         print(f"improved, consider updating the baseline: {line}", file=sys.stderr)
     for line in regressions:
         print(f"REGRESSION {line}", file=sys.stderr)
     if regressions:
-        print("If the growth is intended, update the baseline (docs/maintainers/tools/perf-gate.md).", file=sys.stderr)
+        print("If the growth is intended, update the baseline (tools/bench/gate.py).", file=sys.stderr)
     return 1 if regressions else 0
 
 

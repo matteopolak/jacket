@@ -7,6 +7,10 @@ import zipfile
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 from toolkit.test_data import archive as test_archive
 from toolkit.test_data import source
@@ -32,7 +36,7 @@ def fetch():
     """Write deterministic vectors and the wheel's zoneinfo under the output directory."""
     root = output_dir("time-conformance")
     stamp = root / ".complete"
-    if stamp.exists() and stamp.read_text() == source("tzdata").sha256 + " vectors-v1\n":
+    if stamp.exists() and stamp.read_text(encoding="utf-8") == source("tzdata").sha256 + " vectors-v1\n":
         return root
     archive = test_archive("tzdata")
     root.mkdir(parents=True, exist_ok=True)
@@ -91,7 +95,7 @@ def fetch():
             records.append(struct.pack(">H", len(encoded)) + encoded + struct.pack(">I", len(offsets)) + b"".join(offsets)
                            + struct.pack(">I", len(resolutions)) + b"".join(resolutions))
     (root / "vectors.bin").write_bytes(struct.pack(">I", len(records)) + b"".join(records))
-    stamp.write_text(source("tzdata").sha256 + " vectors-v1\n", newline="\n")
+    stamp.write_text(source("tzdata").sha256 + " vectors-v1\n", newline="\n", encoding="utf-8")
     return root
 
 

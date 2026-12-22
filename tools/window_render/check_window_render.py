@@ -12,6 +12,7 @@ import platform
 import subprocess
 import sys
 from window_render_tests import WINDOW_RENDER_TESTS
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 from repo_output import output_dir
 from toolkit.cli import add_jaic_argument
@@ -58,7 +59,7 @@ def main():
         prefix = clipboard_guard(env) if restore_clipboard else []
         child_env = dict(env, JAIC_TEST_CHILD_TIMEOUT_MS="60000") if prefix else env
         result = subprocess.run([*prefix, *map(str, command)], cwd=ROOT, env=child_env,
-                                capture_output=True, text=True, timeout=90 if prefix else 60)
+                                capture_output=True, text=True, timeout=90 if prefix else 60, encoding="utf-8")
         if result.returncode or result.stderr or (expected is not None and result.stdout != expected):
             failures.append(f'{command}\nexit {result.returncode}\n{result.stdout}{result.stderr}')
             return False
@@ -128,27 +129,26 @@ def main():
             if os_name == "windows":
                 run([compiler, ROOT / "stdlib/Simp/tests/font-public.jai", "-check", "-no_dce",
                      "-os", os_name, "-cpu", cpu, "-I", args.stdlib])
-    # The packet assertions of windows-device-decoding run natively in the Windows stdlib runtime shards. A
-    # cross build's `#run` executes on the host twin, which sees the host's Windows module, so the cross
-    # builds above only type-check it.
+    # The packet assertions of windows-device-decoding run natively in the Windows stdlib runtime shards. The cross
+    # builds above only type-check it: its compile-time calls into Win32 are answered on Windows.
     for case, member in [("private-helper-negative", "pack_bitmap"), ("private-atlas-negative", "atlas_create_page")]:
         visibility = subprocess.run([str(compiler), str(ROOT / WINDOW_RENDER_TESTS[case]),
                                      "-check", "-os", "linux", "-I", str(args.stdlib)],
-                                    cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
+                                    cwd=ROOT, env=env, capture_output=True, text=True, timeout=60, encoding="utf-8")
         if visibility.returncode != 1 or visibility.stdout or f"unknown identifier `{member}`" not in visibility.stderr:
             failures.append(f"private-helper visibility regression: {visibility.stdout}{visibility.stderr}")
         else:
             count += 1
     checked_cast = subprocess.run([str(compiler), str(ROOT / "stdlib/Basic/tests/checked-narrow-cast.jai"),
                                    "-interp", "-I", str(args.stdlib)],
-                                  cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
+                                  cwd=ROOT, env=env, capture_output=True, text=True, timeout=60, encoding="utf-8")
     if checked_cast.returncode != 1 or checked_cast.stdout or "cast of 65416 to `s16` overflows" not in checked_cast.stderr:
         failures.append(f"checked narrowing regression: {checked_cast.stdout}{checked_cast.stderr}")
     else:
         count += 1
     unsupported = subprocess.run([str(compiler), str(ROOT / "stdlib/Keymap/tests/negative/meta-persistence.jai"),
                                   "-interp", "-I", str(args.stdlib)], cwd=ROOT, env=env,
-                                 capture_output=True, text=True, timeout=60)
+                                 capture_output=True, text=True, timeout=60, encoding="utf-8")
     if unsupported.returncode == 0 or unsupported.stdout or "keymap persistence grammar has no Meta modifier prefix" not in unsupported.stderr:
         failures.append(f"unsupported Meta persistence diagnostic regression: {unsupported.stdout}{unsupported.stderr}")
     else:

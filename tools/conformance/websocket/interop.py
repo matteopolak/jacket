@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the pinned Python peer against the Jai client and server and compare echo performance.
 
-Example: PYTHONPATH=tools python3.14 tools/conformance/websocket/interop.py --binary /tmp/ws-bench --output /tmp/ws-run
+Example: python3.14 tools/conformance/websocket/interop.py --binary /tmp/ws-bench --output /tmp/ws-run
 Build stdlib/Extensions/WebSocket/tests/support/peer.jai with the prebuilt jaic before running; the runner never builds.
 """
 import argparse
@@ -14,6 +14,7 @@ import statistics
 import sys
 import time
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from ci.pins import load
 from toolkit.test_data import source
 from fetch import fetch
@@ -50,7 +51,7 @@ async def peer_server(args):
             client_no_context_takeover=args.no_context)]
     async with serve(echo, "127.0.0.1", 0, ssl=context, compression=None,
                      extensions=extensions, subprotocols=["echo"], ping_interval=None) as server:
-        args.port_file.write_text("127.0.0.1:" + str(server.sockets[0].getsockname()[1]), newline="\n")
+        args.port_file.write_text("127.0.0.1:" + str(server.sockets[0].getsockname()[1]), newline="\n", encoding="utf-8")
         await asyncio.Future()
 
 
@@ -63,7 +64,7 @@ async def ready(process, path):
         if time.monotonic() >= deadline:
             raise TimeoutError("server readiness timed out")
         await asyncio.sleep(.02)
-    return path.read_text().strip()
+    return path.read_text(encoding="utf-8").strip()
 
 
 async def peer_client(url, compression, benchmark=False):
@@ -129,7 +130,7 @@ async def run(args):
                             command.append("--compression")
                         if no_context:
                             command.append("--no-context")
-                    with (args.output / (label + ".log")).open("w") as log:
+                    with (args.output / (label + ".log")).open("w", encoding="utf-8") as log:
                         process = await asyncio.create_subprocess_exec(*map(str, command), env=env, stdout=log, stderr=log)
                         try:
                             address = await ready(process, port_file)
@@ -152,7 +153,7 @@ async def run(args):
         port_file.unlink(missing_ok=True)
         command = ([args.binary, "server", port_file, "plain"] if implementation == "jai" else
                    [sys.executable, __file__, "--peer-server", "--port-file", port_file])
-        with (args.output / (implementation + "-bench.log")).open("w") as log:
+        with (args.output / (implementation + "-bench.log")).open("w", encoding="utf-8") as log:
             process = await asyncio.create_subprocess_exec(*map(str, command), env=env, stdout=log, stderr=log)
             try:
                 address = await ready(process, port_file)

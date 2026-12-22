@@ -20,7 +20,7 @@ def checked_directory(path, root):
 
 
 def pinned_cargo_command(root, environment):
-    channel = tomllib.loads((root / 'rust-toolchain.toml').read_text())['toolchain']['channel']
+    channel = tomllib.loads((root / 'rust-toolchain.toml').read_text(encoding='utf-8'))['toolchain']['channel']
     if not isinstance(channel, str) or not channel.strip():
         raise ValueError('rust-toolchain.toml must select a pinned toolchain channel')
     rustup = shutil.which('rustup', path=environment.get('PATH'))
@@ -55,7 +55,7 @@ def configured_target_directory(argument, environment, cargo, root):
             raise ValueError('CARGO_TARGET_DIR must not be empty')
         return TargetDirectory(checked_directory(value, root), 'environment')
     command = [*cargo, 'metadata', '--format-version', '1', '--no-deps', '--locked', '--offline']
-    metadata = json.loads(subprocess.check_output(command, cwd=root, env=environment, text=True))
+    metadata = json.loads(subprocess.check_output(command, cwd=root, env=environment, text=True, encoding="utf-8"))
     value = metadata.get('target_directory')
     if not isinstance(value, str) or not value.strip() or not Path(value).is_absolute():
         raise ValueError('Cargo metadata must report an absolute target_directory')

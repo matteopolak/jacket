@@ -89,7 +89,7 @@ def launcher_report(path: Path) -> tuple[float, float] | None:
     (2.0, 0.3)
     """
     try:
-        rss_kib, user, system = path.read_text().split()
+        rss_kib, user, system = path.read_text(encoding="utf-8").split()
     except (OSError, ValueError):
         return None
     return int(rss_kib) / 2**10, round(float(user) + float(system), 6)
@@ -169,15 +169,15 @@ def run_on_windows(command, cwd, env, stdin, out, err, timeout, *, capture=True)
     from bench import winjob
 
     sandbox = getattr(command, 'sandbox', None)
-    plain = list(command)
-    sid = sandbox.container_sid() if sandbox else None
+    plain = command.command if sandbox else list(command)
+    security = sandbox.security() if sandbox else None
     null = None
     if stdin is DEVNULL:
         stdin = null = winjob.open_null()
     try:
-        measured = winjob.run(plain, cwd, env, stdin, out, err, timeout, sid)
+        measured = winjob.run(plain, cwd, env, stdin, out, err, timeout, security)
     except OSError as error:
-        if sid and error.winerror == ERROR_ILLEGAL_DLL_RELOCATION:
+        if security and error.winerror == ERROR_ILLEGAL_DLL_RELOCATION:
             raise SandboxError(
                 f'{plain[0]} cannot run in the AppContainer sandbox: it has no relocation table (a fixed base '
                 'address), and Windows forces ASLR on every AppContainer process. Run with '

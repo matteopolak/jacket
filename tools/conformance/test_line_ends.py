@@ -13,7 +13,7 @@ class LineEnds(unittest.TestCase):
         for path in sorted(ROOT.rglob("*.py")):
             if path.name.startswith("test_"):
                 continue
-            for node in ast.walk(ast.parse(path.read_text())):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
                 if (
                     isinstance(node, ast.Call)
                     and isinstance(node.func, ast.Attribute)

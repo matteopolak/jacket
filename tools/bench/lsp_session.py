@@ -48,8 +48,12 @@ class Session:
         self.push_wait = push_wait
         self.uri = file_uri(document.path)
         self.version = 1
+        self.versions: dict[str, int] = {}  # the other open documents the probes change
         self.server_capabilities: dict = {}
         self.last_token_result: str | None = None
+        # What a probe measured over the edits it names (`measure_edits`), in place of the whole probe.
+        self.measured: dict | None = None
+        self.window: tuple[dict, dict] | None = None
         self.empty_answers = 0  # answers that were null or empty: a fast one may be an answer to nothing
 
     # ---------------------------------------------------------------------------- requests
@@ -71,33 +75,79 @@ class Session:
 
     # ------------------------------------------------------------------------------ edits
 
-    def change(self, edits: list[dict]) -> float:
-        """Send a didChange; the time it was sent."""
-        self.version += 1
+    def change(self, edits: list[dict], uri: str | None = None) -> float:
+        """Send a didChange to the document (or to the other open document `uri`); the time it was sent."""
+        if uri is None or uri == self.uri:
+            uri = self.uri
+            self.version += 1
+            version = self.version
+        else:
+            version = self.versions[uri] = self.versions.get(uri, 1) + 1
         return self.client.notify('textDocument/didChange', {
-            'textDocument': {'uri': self.uri, 'version': self.version}, 'contentChanges': edits})
+            'textDocument': {'uri': uri, 'version': version}, 'contentChanges': edits})
 
-    def diagnostics_since(self, start: float, seen: int) -> float:
+    def diagnostics_since(self, start: float, seen: int, uri: str | None = None) -> float:
         """Seconds from `start` until the server's diagnostics for the document arrive: the next
         publishDiagnostics after notification number `seen`, or the answer to a pull request."""
         if self.pull:
             self.request('textDocument/diagnostic', self.whole_document())
             return time.perf_counter() - start
         try:
-            return self.client.wait_notification('textDocument/publishDiagnostics', self.uri, start,
+            return self.client.wait_notification('textDocument/publishDiagnostics', uri or self.uri, start,
                                                  self.push_wait, seen)
         except Timeout:
             raise ProbeFailed(f'no publishDiagnostics within {self.push_wait:g} s') from None
 
-    def timed_edit(self, edits: list[dict]) -> float:
+    def timed_edit(self, edits: list[dict], uri: str | None = None) -> float:
         """Seconds from sending `edits` until the new diagnostics arrive."""
         seen = len(self.client.notifications)
-        return self.diagnostics_since(self.change(edits), seen)
+        return self.diagnostics_since(self.change(edits, uri), seen, uri)
 
     def apply(self, edits: list[dict]) -> None:
         """Send `edits` and wait for their diagnostics, so nothing from them is pending in the next
         timed window."""
         self.timed_edit(edits)
+
+    def settle(self, limit: float = 20.0) -> None:
+        """Wait until the server has stopped executing instructions: a compile or lints that an edit started on a
+        worker after its diagnostics were published."""
+        deadline = time.perf_counter() + limit
+        last = None
+        while time.perf_counter() < deadline:
+            reading = self.client.sample()
+            if reading is None or 'instructions' not in reading:
+                return
+            if last is not None and reading['instructions'] - last < 2_000_000:
+                return
+            last = reading['instructions']
+            time.sleep(0.5)
+
+    def work(self) -> dict | None:
+        """The server's counts of compiles and declarations replaced in place (`jai/stats`)."""
+        try:
+            _, stats = self.request('jai/stats')
+        except (ProbeFailed, Unsupported, Timeout):
+            return None
+        if not isinstance(stats, dict) or 'compiles' not in stats:
+            return None
+        return {'compiles': stats['compiles'], 'declarations': stats.get('declarations', 0)}
+
+    def measure_edits(self, edits):
+        """Run `edits() -> samples` and report the instructions and work of those edits only, not of the
+        setup the probe made around them: the probe's numbers are over the edits it names."""
+        self.settle()
+        before, work_before = self.client.sample(), self.work()
+        samples = edits()
+        self.settle()
+        after, work_after = self.client.sample(), self.work()
+        measured: dict = {}
+        if before and after and samples and 'instructions' in before and 'instructions' in after:
+            measured['instructions'] = (after['instructions'] - before['instructions']) / len(samples)
+        if work_before and work_after:
+            for key in ('compiles', 'declarations'):
+                measured[f'server_{key}'] = work_after[key] - work_before[key]
+        self.measured = measured
+        return samples
 
     def open(self, path: Path, text: str) -> float:
         return self.client.notify('textDocument/didOpen', {'textDocument': {
@@ -157,9 +207,9 @@ def pasted_procedure(session: Session) -> str:
     return '\n'.join(body) + '\n'
 
 
-def append_edits(session: Session, text: str) -> tuple[list[dict], list[dict]]:
-    """(an edit that appends `text` to the document, the edit that removes it again)."""
-    lines = session.document.lines
+def append_edits(session: Session, text: str, lines: list[str] | None = None) -> tuple[list[dict], list[dict]]:
+    """(an edit that appends `text` to the document, or to a text of `lines`, the edit that removes it again)."""
+    lines = lines or session.document.lines
     end = (len(lines) - 1, len(lines[-1]))
     added = text.split('\n')
     last = (end[0] + len(added) - 1, len(added[-1]) if len(added) > 1 else end[1] + len(text))
@@ -177,6 +227,69 @@ def edit_and_undo(session: Session, text: str, repeat: int) -> list[float]:
 
 def paste(session: Session) -> list[float]:
     return edit_and_undo(session, '\n' + pasted_procedure(session), 2)
+
+
+def delete_and_undo(session: Session) -> list[float]:
+    """The picked procedure taken out, then typed back: the two edits, each until diagnostics."""
+    lines = session.document.lines
+    first = session.document.picks['declaration']['line']
+    closing = [n for n in range(first + 1, len(lines)) if lines[n].rstrip() in ('}', '};')]
+    if not closing:
+        raise ProbeFailed('the picked procedure has no closing brace on a line of its own')
+    last = closing[0]
+    text = '\n'.join(lines[first:last + 1]) + '\n'
+    return [session.timed_edit([replace_edit(first, 0, last + 1, 0, '')]),
+            session.timed_edit([replace_edit(first, 0, first, 0, text)])]
+
+
+def unresolved_signature(session: Session) -> list[float]:
+    """A procedure whose parameter type is not declared yet is appended, then the type is: the edit that makes the
+    signature resolve is the one measured. Both are taken out again."""
+    lines = session.document.lines
+    end = (len(lines) - 1, len(lines[-1]))
+    procedure = '\nbench_unresolved :: (a: BenchMissing) -> int { return 1; }\n'
+    add, remove = append_edits(session, procedure)
+    session.apply(add)
+    at = end[0] + procedure.count('\n')
+    declare = [replace_edit(at, 0, at, 0, 'BenchMissing :: s64;\n')]
+    take_out = [replace_edit(at, 0, at + 1, 0, '')]
+    samples = session.measure_edits(lambda: [session.timed_edit(declare)])
+    session.apply(take_out)
+    session.apply(remove)
+    return samples
+
+
+def drops_use(session: Session) -> list[float]:
+    """A polymorphic procedure and the only procedure that calls it are appended; the call is taken out of the
+    caller's body (the last use of the instance goes) and typed back, and those two edits are measured."""
+    lines = session.document.lines
+    end = (len(lines) - 1, len(lines[-1]))
+    poly = '\nbench_poly :: (x: $T) -> T { return x; }\n'
+    user = 'bench_user :: () -> int { return bench_poly(1); }\n'
+    call = 'bench_poly(1)'
+    add, remove = append_edits(session, poly + user)
+    session.apply(add)
+    line = end[0] + poly.count('\n')
+    column = user.index(call)
+    samples = session.measure_edits(lambda: [
+        session.timed_edit([replace_edit(line, column, line, column + len(call), '1')]),
+        session.timed_edit([replace_edit(line, column, line, column + 1, call)])])
+    session.apply(remove)
+    return samples
+
+
+def two_files(session: Session) -> list[float]:
+    """A procedure pasted into the document, another into a second open file, and both taken out again: four
+    edits that alternate between two files."""
+    if not session.document.also:
+        raise Unsupported('the workspace has one open file')
+    other = session.document.also[0]
+    other_uri = file_uri(other)
+    other_lines = other.read_text(encoding='utf-8', errors='replace').split('\n')
+    paste_here, undo_here = append_edits(session, '\n' + pasted_procedure(session))
+    paste_there, undo_there = append_edits(session, '\nbench_second_file :: () -> int { return 1; }\n', other_lines)
+    return [session.timed_edit(paste_here), session.timed_edit(paste_there, other_uri),
+            session.timed_edit(undo_here), session.timed_edit(undo_there, other_uri)]
 
 
 def large_edit(session: Session) -> list[float]:
@@ -310,6 +423,10 @@ def range_formatting(session: Session) -> list[float]:
 PROBES = [
     Probe('did_change_keystroke', 'one typed character, until diagnostics', keystroke),
     Probe('did_change_paste', 'paste a whole procedure, until diagnostics', paste),
+    Probe('did_change_delete', 'take a procedure out and type it back, until diagnostics', delete_and_undo),
+    Probe('did_change_unresolved', 'declare the type a procedure with an unresolved signature names', unresolved_signature),
+    Probe('did_change_drops_use', 'take the last call of a polymorphic instance out of a body and type it back', drops_use),
+    Probe('did_change_two_files', 'paste a procedure into each of two open files and take both out', two_files),
     Probe('did_change_large', 'paste a fifth of the file, until diagnostics', large_edit),
     Probe('completion_member', 'completion after `.`', completion_member, 'completionProvider'),
     Probe('completion_global', 'completion of a name typed in a body', completion_global, 'completionProvider'),

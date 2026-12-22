@@ -22,6 +22,7 @@
   {"path": "colinbellino--sokol-jai/examples/math.jai"},
   {"path": "contextfreecode--jai-comparisons/multi.jai"},
   {"path": "dbechrd--jai-assertive/module.jai"},
+  {"path": "focus-editor--focus/first.jai"},
   {"path": "isomorphic-tech--jai-imgui/examples/modules/sdl3/module.jai"},
   {"path": "isomorphic-tech--jai-sdl3/tests/callbacks.jai"},
   {"path": "isomorphic-tech--jai-sodium/module.jai"},
@@ -56,6 +57,5 @@
   {"path": "superjustin5000--tools_jai/meta_generator.jai", "args": ["-I", "."]},
   {"path": "tsoding--infinite-pong-jai-wasm64/first.jai"},
   {"path": "wijiler--Quartzz/first.jai"},
-  {"path": "withlang-dev--open-jai/test/tests.jai"},
   {"path": "wrapperup--mew/module.jai"}
 ]

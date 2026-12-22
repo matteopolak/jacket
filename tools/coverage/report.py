@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Line and function coverage for `jaic -coverage` programs (docs/maintainers/tools/coverage.md).
+"""Line and function coverage for `jaic -coverage` programs.
 
   report.py ingest --exe EXE RUN.cov... --out DIR/name.json   fold runs of one executable into
                                                               per-line and per-function hits
@@ -9,6 +9,62 @@
 either is deleted. A run file lists every block's link-time address and whether it ran; the
 DWARF line table turns block address ranges into source lines, and `llvm-symbolizer` names the
 function entries.
+
+`jaic -coverage` builds a native program that records which basic blocks ran. This script maps them back to source lines and functions and prints per-module and per-file coverage for `stdlib/`. It can also write an lcov file for editor gutters. Coverage of the Rust crates is separate: `tools/coverage/rust_cold.py`.
+
+```sh
+tools/differential/jaic_sweep.py --coverage target/cov modules
+tools/coverage/report.py report target/cov --lcov target/cov.info --least 10
+```
+`report.py report DIR` merges every JSON in `DIR` (a block counts as hit if any run hit it) and prints a table from least to most covered. A module is a top-level `stdlib/` entry. `internal/<x>` and `Extensions/<x>` count separately.
+
+## Options
+
+- `jaic -coverage` works with `-sanitize` and with `-interp`.
+- `JAIC_COVERAGE_DIR` and `JAIC_COVERAGE_FILE` set where counts are written.
+- `report.py report` takes `--root`, `--files`, `--least N`, `--lcov FILE` and `--json`.
+- `LLVM_PREFIX` (or the `llvm-sys` variable) selects the LLVM whose `llvm-dwarfdump` and `llvm-symbolizer` are used.
+
+## Interpreted programs
+
+`jaic -interp -coverage` records lines without LLVM, on any `-os` and `-cpu`. It writes lines instead of blocks:
+
+```text
+jaic-coverage 2
+interp
+file /abs/path/a.jai
+12 3
+13 0
+```
+Only procedures that were entered are listed. `jacket test --coverage` adds the rest from source. Compile-time code in the same process (`#run`, plugins) is counted too.
+
+## Which test ran a line
+
+`jacket test --coverage` also records which tests ran each line. The test runner (`Extensions/Testing`) calls `jaic_coverage_mark(name, count)` where a test or subtest (`test/sub`) starts, and again with the test's name when a subtest ends, but only in a program built with `-coverage` (`_JAIC_COVERAGE` is true there). After the totals, the run file lists what ran in each test:
+
+```text
+test parses_numbers
+0-14 20 31-32
+```
+A native program lists runs of rows of its block table (counting from 0). An interpreted program lists runs of lines under a `file` line, as above. Code that ran before the first test belongs to none. A golden program or doc example is one test per process, so everything it ran is attributed to it.
+
+A native process finds a test's blocks by comparing the counts at each mark, so nothing is added to a block. A block whose count had already reached the maximum cannot show that a later test ran it.
+
+## Limits
+
+- Use `-O0`. Optimized code merges and moves blocks.
+- Functions that no program references don't appear, so percentages are an upper bound. Generic procedures count once per instantiation.
+- A process can have at most 32 Mi blocks and 64 modules.
+- Windows, wasm and cross builds are rejected, like other sanitizers.
+- Counts are saturating but not atomic, so threads can lose some.
+- A run file keeps one list of block rows per test: a few hundred runs for a small test, and the report holds all of them until the run ends.
+
+## Compile, run, ingest and report
+
+1. **Compile.** After optimization, LLVM's `sancov-module` pass numbers every basic block (`trace-pc-guard` plus `pc-table`, level 2; `set_coverage_options` in `crates/jaic-llvm/src/lib.rs`). `-coverage` travels in the sanitizer list, so it shares the single-codegen-unit rule and `.dSYM` of sanitized builds.
+2. **Run.** `crates/jaic-native/runtime/coverage.c` counts each block. At exit it writes `<dir>/<exe>.<pid>.cov` with un-slid addresses. The counts live in memory a `fork` shares, so the lines a copy runs before it replaces itself with another program (how the library starts programs) count in the process that made it.
+3. **Ingest.** `report.py ingest` maps blocks to lines through the DWARF line table (`llvm-dwarfdump`) and names function entries with `llvm-symbolizer`. It produces one JSON per source file. `jaic_sweep.py --coverage DIR` does this after each native run.
+4. **Report.** `report.py report DIR` merges the JSON files and prints the table.
 """
 
 import argparse
@@ -19,6 +75,7 @@ import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit import llvm
 from toolkit.host import brew_prefix
 from toolkit.repo import ROOT
@@ -43,7 +100,7 @@ def read_runs(paths):
     blocks = {}
     exe = None
     for path in paths:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             if not f.readline().startswith("jaic-coverage"):
                 sys.exit(f"coverage: {path} is not a jaic coverage file")
             for line in f:
@@ -70,7 +127,7 @@ def line_table(debug_file):
         [llvm_tool("llvm-dwarfdump"), "--debug-line", str(debug_file)],
         capture_output=True,
         text=True,
-        check=True,
+        check=True, encoding="utf-8",
     ).stdout
     rows = []
     directories, files = {}, {}
@@ -138,7 +195,7 @@ def ingest(exe, cov_files, prefix):
             input=query,
             capture_output=True,
             text=True,
-            check=True,
+            check=True, encoding="utf-8",
         ).stdout.split("\n\n")
         for pc, record in zip(entries, out):
             parts = record.strip().split("\n")
@@ -189,7 +246,7 @@ def report(inputs, root, lcov, per_file, least, as_json=False):
     for item in inputs:
         item = Path(item)
         paths += sorted(item.glob("*.json")) if item.is_dir() else [item]
-    runs = [json.loads(p.read_text()) for p in paths]
+    runs = [json.loads(p.read_text(encoding="utf-8")) for p in paths]
     lines, functions = merge(runs)
     root = Path(root).resolve()
     stats = defaultdict(
@@ -256,7 +313,7 @@ def write_lcov(path, lines, functions):
     for key, hit in functions.items():
         file_path, line, name = split_function(key)
         by_file[file_path].append((int(line), name, hit))
-    with open(path, "w") as out:
+    with open(path, "w", encoding="utf-8") as out:
         for file_path in sorted(lines):
             out.write(f"TN:\nSF:{file_path}\n")
             funcs = sorted(by_file.get(file_path, []))
@@ -306,7 +363,7 @@ def main():
     if a.command == "ingest":
         data = ingest(a.exe, a.runs, a.prefix)
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(a.out).write_text(json.dumps(data))
+        Path(a.out).write_text(json.dumps(data), encoding="utf-8")
     else:
         report(a.inputs, a.root, a.lcov, a.files, a.least, a.json)
 

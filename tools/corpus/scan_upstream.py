@@ -32,6 +32,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from fetch_upstreams import BINARY_MAGIC, BASE_MODULE_NAMES, cache_dir, is_forbidden_file, pinned_blobs, upstream_root
 from toolkit.repo import ROOT
 LEVEL = {"none": 0, "low": 1, "medium": 2, "high": 3}
@@ -466,7 +467,7 @@ def main() -> int:
     manifest = ROOT / "corpus/upstreams.json"
     pins = {}
     if manifest.exists():
-        for project in json.loads(manifest.read_text())["projects"]:
+        for project in json.loads(manifest.read_text(encoding="utf-8"))["projects"]:
             # The pinned paths come from the Git cache the fetch left; without it, read every file.
             cache = cache_dir(project["repository"])
             if cache.exists() and project.get("file_count"):
@@ -480,7 +481,7 @@ def main() -> int:
         worst = max(worst, risk_of(findings), key=LEVEL.get)
         print(render(name, findings, args.verbose))
     if args.json:
-        args.json.write_text(json.dumps(report, indent=1) + "\n")
+        args.json.write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
     return 1 if worst == "high" else 0
 
 

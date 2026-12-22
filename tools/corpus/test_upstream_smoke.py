@@ -23,7 +23,7 @@ class LinkProjects(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             base = Path(folder).resolve()
             (base / "upstream/dep").mkdir(parents=True)
-            (base / "upstream/dep/a.jai").write_text("a")
+            (base / "upstream/dep/a.jai").write_text("a", encoding="utf-8")
             (base / "work").mkdir()
             error = OSError(errno.EPERM, "privilege")
             error.winerror = fetch_upstreams.ERROR_PRIVILEGE_NOT_HELD
@@ -62,7 +62,7 @@ class CheckFile(unittest.TestCase):
                 self.assertTrue(c.get("only_reason"), c["id"])
 
     def test_projects_exist_in_the_manifest(self):
-        pinned = {p["repository"].replace("/", "--", 1) for p in json.loads((smoke.ROOT / "corpus/upstreams.json").read_text())["projects"]}
+        pinned = {p["repository"].replace("/", "--", 1) for p in json.loads((smoke.ROOT / "corpus/upstreams.json").read_text(encoding="utf-8"))["projects"]}
         for c in checks():
             for name in [c["project"], *c.get("copy", []), *c.get("link", [])]:
                 with self.subTest(c["id"], name=name):

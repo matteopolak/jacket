@@ -38,4 +38,4 @@ class Coverage(unittest.TestCase):
                     '--max-p50-ms', '14', 'small.jai']
             with patch('sys.argv', args), patch('bench.request_latency.run', return_value=row), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(main(), 1)
-            self.assertEqual(json.loads(output.read_text())['results'][0]['requests']['textDocument/hover']['p50'], 15)
+            self.assertEqual(json.loads(output.read_text(encoding="utf-8"))['results'][0]['requests']['textDocument/hover']['p50'], 15)

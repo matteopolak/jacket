@@ -1,5 +1,5 @@
 // What the other libraries here cannot run, over generated text with a fixed seed: Unicode scripts,
-// `\b`, case-insensitive literals and typed captures. Only Jacket has these, so each workload has
+// `\b`, case-insensitive literals and typed captures. The other libraries' benchmarks don't run these, so each workload has
 // `jacket_static` (Regex.Static) and `jacket` (Regex.compile); each benchmark checks its count
 // against the one `jacket` finds. Patterns are compiled before the timer starts.
 // Run it through tools/bench/library_compare.py with the other regex benchmarks.

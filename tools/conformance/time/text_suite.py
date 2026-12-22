@@ -10,7 +10,7 @@ canonical name`: the kind is `date`, `date-time` or `time`, the text is in hex (
 date-time without a leap second the instant it stands for and the text `format` must give for it (UTC, `Z`, a fraction
 without trailing zeros), worked out here from the calendar with no library. Other fields are `-`.
 
-Example: PYTHONPATH=tools python3 tools/conformance/time/text_suite.py
+Example: python3 tools/conformance/time/text_suite.py
 """
 from __future__ import annotations
 
@@ -19,6 +19,9 @@ import re
 from datetime import date, datetime
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 from toolkit.test_data import archive
 from toolkit.format_suite import Case, license_text, string_cases

@@ -12,6 +12,11 @@ import itertools
 import json
 import random
 
+import sys
+import zlib
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 FUZZ = ROOT / "fuzz"
@@ -32,7 +37,7 @@ TREES = {"programs": PROGRAMS, "sources": SOURCES, "sources+upstream": SOURCES +
 
 
 def load_targets():
-    return json.loads((FUZZ / "targets.json").read_text())
+    return json.loads((FUZZ / "targets.json").read_text(encoding="utf-8"))
 
 
 def jai_files(trees, limit):
@@ -117,7 +122,7 @@ def dep_seeds(out):
     ]
     config = "submodule.Lib.path\nmodules/Lib\0submodule.Lib.url\nhttps://example.com/x/lib.git\0"
     remote = f"{commit}\trefs/tags/v1.2.0\n{'2' * 40}\trefs/tags/v1.2.0^{{}}\n{commit}\tHEAD\n{commit}\trefs/heads/main\n"
-    manifests = [p.read_text() for p in sorted(ROOT.rglob("jacket.toml"))
+    manifests = [p.read_text(encoding="utf-8") for p in sorted(ROOT.rglob("jacket.toml"))
                  if "target" not in p.parts and "node_modules" not in p.parts]
     manifests += ["[package]\nmodule = \"modules/Lib\"\nimport-path = [\"vendor\"]\n[dependencies]\nother = { git = \"x/o\", version = \"^1\" }\n"]
     count = 0
@@ -168,9 +173,9 @@ def diagnostic_seeds(out):
     tests/lint snapshots) and the cases the site's own colouring is checked against."""
     count = 0
     texts = [case["text"] for case in json.loads(
-        (ROOT / "crates/jacket/src/doc/site/tests/fixtures/output.json").read_text())]
+        (ROOT / "crates/jacket/src/doc/site/tests/fixtures/output.json").read_text(encoding="utf-8"))]
     for snap in sorted((ROOT / "tests" / "lint").rglob("*.snap"))[:400]:
-        texts.append(snap.read_text().split("---\n", 2)[-1])
+        texts.append(snap.read_text(encoding="utf-8").split("---\n", 2)[-1])
     for text in texts:
         data = text.encode()
         (out / hashlib.sha1(data).hexdigest()).write_bytes(data)
@@ -262,6 +267,23 @@ def trim_corpus(directory, limit):
     for path in random.sample(files, len(files) - limit):
         path.unlink()
     print(f"{directory.name}: kept {limit} of {len(files)} corpus files")
+
+
+def shard_corpus(directory, shard):
+    """Delete the files of `directory` that belong to another shard than `shard`, a pair (K, N).
+
+    A file's name alone picks its shard, so the N shards together cover every input. Jobs that
+    replay a corpus under AddressSanitizer split it this way: libFuzzer's fork mode replays all of it
+    before its clock starts, at a few inputs a second.
+
+    Example: `shard_corpus(FUZZ / "corpus" / "check", (2, 6))`.
+    """
+    index, count = shard
+    files = [path for path in directory.iterdir() if path.is_file()]
+    other = [path for path in files if zlib.crc32(path.name.encode()) % count != index - 1]
+    for path in other:
+        path.unlink()
+    print(f"{directory.name}: shard {index}/{count} has {len(files) - len(other)} of {len(files)} corpus files")
 
 
 def seed(targets):

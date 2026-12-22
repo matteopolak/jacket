@@ -42,6 +42,8 @@ export type HostFunction = (args: bigint[], memory: HostMemory) => unknown;
 export interface EngineOptions {
   host?: { functions?: Record<string, HostFunction> };
   assets?: { base: string; limit?: number };
+  storage?: { space?: string; limit?: number; quota?: number };
+  http?: { credentials?: 'omit' | 'same-origin' | 'include'; maxOpen?: number };
 }
 
 export interface LspMessage {

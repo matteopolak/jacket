@@ -1,21 +1,29 @@
 #!/usr/bin/env python3
 """Differential testing: run each program through every jaic backend and require the same result.
 
-Usage: tools/differential/jaic_diff.py [--backends interp,native,native-O2,native-direct,wasm,wasm-native] [--wasm BUNDLE] SET...
+Usage: tools/differential/jaic_diff.py [--backends LIST] [--wasm BUNDLE] SET...
 Sets: corpus (tests/corpus/positive cases with a runtime expectation), stdlib (reviewed positive contracts), regressions (independent compiler/Extensions/ABI/graphics),
 gen:SEED:COUNT (COUNT programs from tools/differential/jaigen.py starting at
-SEED; reproduce one with `tools/differential/jaigen.py SEED`), or file paths.
+SEED; reproduce one with `tools/differential/jaigen.py SEED`), features:SEED:COUNT (the same from
+tools/differential/jaigen_features.py), or file paths.
 
 Backends:
   interp     `jaic -interp`: the interpreter on the host OS
-  native     `jaic` (LLVM, -O0) and run the executable
-  native-O2  the same with -O2
-  native-direct  `jaic -backend direct` (our own code generator, docs/maintainers/native/direct-backend.md) and run the
+  native     `jaic` (its unoptimized default, `direct` with its LLVM fallback) and run the executable
+  native-O2  `jaic -O2` (LLVM)
+  native-direct  `jaic -backend direct` (our own code generator, crates/jaic-direct/src/lib.rs) and run the
              executable; a program it refuses by name ("direct does not support ...") is a skip; only when asked for
+  native-llvm  `jaic -backend llvm` (unoptimized LLVM) and run the executable; only when asked for
+  arm64-llvm, arm64-direct  the same and `-backend direct` for arm64 Linux, run under qemu-aarch64 (natively on an
+             arm64 host); only when asked for
   wasm       the browser engine (crates/jai-wasm in node, tools/differential/jaic_diff_wasm.ts): the interpreter compiled
              to wasm32, target OS .WASM, sandboxed host
-  wasm-native  `jaic -os wasm` (LLVM, wasm64 with Wasi_Runtime) run by node's WASI
-             (tools/wasi_run.ts); only when asked for, it needs wasm-ld and node 24
+  wasm-native  `jaic -os wasm -backend llvm` (wasm64 with Wasi_Runtime) run by node's WASI
+             (tools/wasi_run.ts)
+  wasm-native-direct  the same through `-backend direct`; what it refuses by name is a skip
+  wasm32-native, wasm32-native-direct  the two with `-target wasm32-wasi`
+             The four wasm-native backends run only when asked for; they need node 24, and LLVM's
+             need wasm-ld.
 
 A result is (status, stdout, stderr). Status is `exit N` or `runtime error` (an interpreter runtime error,
 a native trap or signal: the backends report these differently, so only the fact is compared). stdout must
@@ -26,6 +34,7 @@ another's succeeds is a disagreement, except that a backend may decline a progra
 
 import argparse
 import json
+import platform
 import re
 import select
 import shutil
@@ -36,12 +45,33 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 from toolkit.cli import add_jaic_argument
 
 from differential import jaic_sweep as sweep
 
-ALL_BACKENDS = ["interp", "native", "native-O2", "wasm", "wasm-native", "native-direct"]
+# Backends that build a WASI module, with the flags that choose its target and code generator.
+WASM_BUILDS = {
+    "wasm-native": ["-os", "wasm", "-backend", "llvm"],
+    "wasm-native-direct": ["-os", "wasm", "-backend", "direct"],
+    "wasm32-native": ["-target", "wasm32-wasi", "-backend", "llvm"],
+    "wasm32-native-direct": ["-target", "wasm32-wasi", "-backend", "direct"],
+}
+# Backends that build for arm64 Linux, with the flags that choose the target and code generator.
+ARM64_BUILDS = {
+    "arm64-llvm": ["-target", "aarch64-linux-gnu", "-backend", "llvm"],
+    "arm64-direct": ["-target", "aarch64-linux-gnu", "-backend", "direct"],
+}
+# Code generators chosen by flag, run like any native build.
+NATIVE_BUILDS = {"native-llvm": ["-backend", "llvm"], "native-direct": ["-backend", "direct"], **ARM64_BUILDS}
+ALL_BACKENDS = ["interp", "native", "native-O2", "wasm", *NATIVE_BUILDS, *WASM_BUILDS]
+# Those whose modules are wasm64, and a module with what they use that older nodes lack: a
+# 64-bit table and a 64-bit memory.
+WASM64_BUILDS = [name for name, flags in WASM_BUILDS.items() if "-os" in flags]
+WASM64_PROBE = [0, 97, 115, 109, 1, 0, 0, 0, 4, 4, 1, 112, 4, 0, 5, 3, 1, 4, 1]
+# The backends run only when `--backends` names them.
+ON_REQUEST = [*NATIVE_BUILDS, *WASM_BUILDS]
 
 # Diagnostic codes (`DiagnosticKind::code` in crates/jaic-syntax/src/source.rs) with which the wasm engine
 # says a program needs something the sandbox lacks: they mean "cannot run here", never "ran
@@ -69,21 +99,24 @@ TARGET_AWARE = re.compile(r"\.WASM\b")
 
 
 class Case:
-    def __init__(self, cid, path, root=None, args=(), skip=None):
+    def __init__(self, cid, path, root=None, args=(), skip=None, must_exit=False):
+        # A generated program with no deliberate trap: stopping with a run-time error everywhere is a
+        # mistake of the generator or of the front end, not agreement.
+        self.must_exit = must_exit
         self.id, self.path = cid, Path(path)
         # Workspace root for the wasm backend: every text file below it is visible to the program.
         self.root = Path(root) if root else self.path.parent
         self.args = list(args)
         self.skip = dict(skip or {})  # backend -> reason
         try:
-            self.target_aware = bool(TARGET_AWARE.search(self.path.read_text(errors="replace")))
+            self.target_aware = bool(TARGET_AWARE.search(self.path.read_text(errors="replace", encoding="utf-8")))
         except OSError:
             self.target_aware = False
 
 
 def cases(name, gen_dir, gen_size=1.0):
     if name == "corpus":
-        m = json.loads((ROOT / "tests/corpus/manifest.json").read_text())
+        m = json.loads((ROOT / "tests/corpus/manifest.json").read_text(encoding="utf-8"))
         for c in m["cases"]:
             if "runtime" in c:
                 yield Case(c["id"], ROOT / "tests/corpus" / c["source"])
@@ -106,8 +139,19 @@ def cases(name, gen_dir, gen_size=1.0):
         for s in range(int(seed), int(seed) + int(count)):
             d = gen_dir / f"gen-{s}"
             d.mkdir(parents=True, exist_ok=True)
-            (d / "main.jai").write_text(jaigen.generate(s, gen_size))
+            (d / "main.jai").write_text(jaigen.generate(s, gen_size), encoding="utf-8")
             yield Case(f"gen-{s}", d / "main.jai")
+    elif name.startswith("features:"):
+        _, seed, count = (name.split(":") + ["1"])[:3]
+        import jaigen_features
+        for s in range(int(seed), int(seed) + int(count)):
+            d = gen_dir / f"features-{s}"
+            d.mkdir(parents=True, exist_ok=True)
+            text = jaigen_features.generate(s)
+            (d / "main.jai").write_text(text, encoding="utf-8")
+            # Module "Thread" rejects WebAssembly targets.
+            skip = {b: "no threads on wasm" for b in ["wasm", *WASM_BUILDS]} if '#import "Thread";' in text else None
+            yield Case(f"features-{s}", d / "main.jai", skip=skip, must_exit="run_traps" not in text)
     else:
         p = Path(name).resolve()
         yield Case(p.stem, p)
@@ -141,7 +185,7 @@ class WasmPool:
         p = getattr(self.local, "proc", None)
         if p is None or p.poll() is not None:
             p = subprocess.Popen(["node", "--stack-size=4000", str(ROOT / "tools/differential/jaic_diff_wasm.ts"), str(self.bundle)],
-                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8")
             self.local.proc = p
         return p
 
@@ -223,12 +267,14 @@ class Runner:
             return Result("compile error", note=err.strip()[:300])
         return self.classify(out, err, code)
 
-    def run_native(self, case, opt, wasm=False, direct=False):
-        exe = self.work / "bin" / f"{re.sub(r'[^A-Za-z0-9_.-]', '_', case.id)}-{opt}{'-direct' if direct else ''}{'.wasm' if wasm else ''}"
+    def run_native(self, case, backend):
+        wasm = backend in WASM_BUILDS
+        opt = "O2" if backend == "native-O2" else "O0"
+        target = WASM_BUILDS.get(backend, NATIVE_BUILDS.get(backend, []))
+        direct = "direct" in target
+        name = re.sub(r"[^A-Za-z0-9_.-]", "_", case.id)
+        exe = self.work / "bin" / f"{name}-{backend}{'.wasm' if wasm else ''}"
         exe.parent.mkdir(parents=True, exist_ok=True)
-        target = ["-os", "wasm"] if wasm else []
-        if direct:
-            target = ["-backend", "direct"]
         bout, berr, bcode = self.capped([self.jaic, case.path, "-exe", exe, f"-{opt}", *target, *self.cache], case.path.parent)
         berr = COMPILE_WARNING.sub("", berr)
         if bcode != 0:
@@ -246,6 +292,8 @@ class Runner:
             # written; the program it compiled is not this executable.
             return Result("unsupported", note="the build wrote no executable at -exe (the program's metaprogram controls output)")
         run = ["node", "--no-warnings", ROOT / "tools/wasi_run.ts", exe] if wasm else [exe]
+        if backend in ARM64_BUILDS and platform.machine() not in ("aarch64", "arm64"):
+            run = ["qemu-aarch64", "-L", "/usr/aarch64-linux-gnu", exe]
         out, err, code = self.capped([*run, *case.args], case.path.parent, jaic=False)
         exe.unlink(missing_ok=True)
         if wasm and (missing := re.search(r"wasm link error: .*", err)):
@@ -274,16 +322,10 @@ class Runner:
                 results[b] = Result("unsupported", note=case.skip[b])
             elif b == "interp":
                 results[b] = self.run_interp(case)
-            elif b == "native":
-                results[b] = self.run_native(case, "O0")
-            elif b == "native-O2":
-                results[b] = self.run_native(case, "O2")
-            elif b == "native-direct":
-                results[b] = self.run_native(case, "O0", direct=True)
-            elif b == "wasm-native":
-                results[b] = self.run_native(case, "O0", wasm=True)
             elif b == "wasm":
                 results[b] = Result("unsupported", note="needs program arguments") if case.args else self.wasm.run(case)
+            else:
+                results[b] = self.run_native(case, b)
             results[b] = self.normalize(case, results[b])
         # A file the sandbox lacks is only an environment difference when a host backend found it.
         if results.get("wasm") and results["wasm"].status == "missing-file":
@@ -301,6 +343,8 @@ def verdict(case, results):
     live = {b: r for b, r in results.items() if r.status != "unsupported"}
     if len(live) < 2:
         return "skip"
+    if case.must_exit and {r.status for r in live.values()} == {"runtime error"}:
+        return "invalid"
     if {r.status for r in live.values()} == {"compile error"}:
         return "invalid"
     with_stderr = all(r.status.startswith("exit") for r in live.values())
@@ -321,6 +365,10 @@ def within_budget(run, deadline):
     return limited
 
 
+# The program that writes each kind of generated case.
+GENERATORS = {"gen": "jaigen.py", "features": "jaigen_features.py"}
+
+
 def summary_markdown(sets, backends, report, not_started):
     """A short Markdown account of a run (for a CI step summary): what ran, and each case that
     disagreed or failed to compile everywhere, with the command that regenerates it."""
@@ -329,7 +377,9 @@ def summary_markdown(sets, backends, report, not_started):
              f"- sets: {' '.join(f'`{x}`' for x in sets)}; backends: {', '.join(backends)}",
              f"- cases run: {len(report)} ({verdicts['agree']} agree, {verdicts['DISAGREE']} disagree, "
              f"{verdicts['invalid']} fail to compile everywhere, {verdicts['skip']} skipped)"]
-    seeds = [int(m.group(1)) for r in report if (m := re.fullmatch(r"gen-(\d+)", r["id"]))]
+    generated = {r["id"]: (GENERATORS[m[1]], int(m[2])) for r in report
+                 if (m := re.fullmatch(r"(gen|features)-(\d+)", r["id"]))}
+    seeds = [seed for _, seed in generated.values()]
     if seeds:
         lines.append(f"- generated seeds run: {min(seeds)} to {max(seeds)}")
     if not_started:
@@ -339,8 +389,8 @@ def summary_markdown(sets, backends, report, not_started):
         lines += ["", "| case | verdict | results | reproduce |", "| --- | --- | --- | --- |"]
         for r in bad:
             results = ", ".join(f"{b}: {x['status']}" for b, x in r["results"].items())
-            seed = re.fullmatch(r"gen-(\d+)", r["id"])
-            how = f"`tools/differential/jaigen.py {seed.group(1)}`" if seed else f"`{r['path']}`"
+            tool, seed = generated.get(r["id"], (None, None))
+            how = f"`tools/differential/{tool} {seed}`" if tool else f"`{r['path']}`"
             lines.append(f"| {r['id']} | {r['verdict']} | {results} | {how} |")
     else:
         lines += ["", "No divergences."]
@@ -361,23 +411,43 @@ def add_backend_arguments(ap):
                          "the library and the compiled functions kept in it")
 
 
+def require_wasm64_node():
+    """Exits unless `node` can run the wasm64 modules jaic writes. Without this every program
+    would count as a divergence."""
+    probe = ("process.stdout.write(process.version); "
+             f"process.exit(WebAssembly.validate(new Uint8Array({WASM64_PROBE})) ? 0 : 3)")
+    need = "the wasm64 backends need node 24 or newer (64-bit memory and tables)"
+    try:
+        found = subprocess.run(["node", "-e", probe], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    except FileNotFoundError:
+        sys.exit(f"{need}: `node` is not on PATH, install node 24 (https://nodejs.org)")
+    if found.returncode != 0:
+        sys.exit(f"{need}: `node` on PATH is {found.stdout or 'broken: ' + found.stderr.strip()}, "
+                 "install node 24 (https://nodejs.org)")
+
+
 def chosen_backends(a):
     backends = a.backends.split(",") if a.backends else [b for b in ALL_BACKENDS
-                                                        if (b != "wasm" or a.wasm) and b not in ("wasm-native", "native-direct")]
+                                                        if (b != "wasm" or a.wasm) and b not in ON_REQUEST]
     for b in backends:
         if b not in ALL_BACKENDS:
             sys.exit(f"unknown backend {b}")
+    if any(b in ARM64_BUILDS for b in backends) and platform.machine() not in ("aarch64", "arm64") \
+            and not (shutil.which("qemu-aarch64") and shutil.which("aarch64-linux-gnu-gcc")):
+        sys.exit("the arm64 backends need `apt-get install qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross`")
     if "wasm" in backends and not a.wasm:
         sys.exit("the wasm backend needs --wasm <bundle dir>")
     if not a.allow_stale and (stale := sweep.stale_sources(Path(a.jaic))):
         sys.exit(f"{a.jaic} is older than {stale}; rebuild it (or pass --allow-stale)")
+    if set(backends) & set(WASM64_BUILDS):
+        require_wasm64_node()
     return backends
 
 
 def describe(v, case, results):
     print(f"{v} {case.id}")
     for b, r in results.items():
-        print(f"  {b:10} {r.status:14} {r.note[:160]!r}" if r.note else f"  {b:10} {r.status}")
+        print(f"  {b:20} {r.status:14} {r.note[:160]!r}" if r.note else f"  {b:20} {r.status}")
     if v == "DISAGREE":
         print_diff(results)
 
@@ -414,7 +484,7 @@ def main():
     backends = chosen_backends(a)
     # Some stdlib tests call or link third-party C libraries (rpmalloc, stb_*); the corpus and
     # generated programs need none, so CI does not build them for those.
-    if any(not (s == "corpus" or s.startswith("gen:")) for s in a.sets):
+    if any(not (s == "corpus" or s.startswith(("gen:", "features:"))) for s in a.sets):
         sweep.use_native_libs()
     work = work_dir(a.keep)
     runner = Runner(a.jaic, backends, work, a.wasm, a.timeout, a.memory_limit, a.cache)
@@ -442,9 +512,9 @@ def main():
                 describe(v, case, results)
             sys.stdout.flush()
     if a.json:
-        Path(a.json).write_text(json.dumps(report, indent=1))
+        Path(a.json).write_text(json.dumps(report, indent=1), encoding="utf-8")
     if a.summary:
-        Path(a.summary).write_text(summary_markdown(a.sets, backends, report, not_started))
+        Path(a.summary).write_text(summary_markdown(a.sets, backends, report, not_started), encoding="utf-8")
     if not a.keep:
         shutil.rmtree(work, ignore_errors=True)
     skipped = ", ".join(f"{b} {n}" for b, n in partial.items() if n)

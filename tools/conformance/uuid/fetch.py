@@ -16,13 +16,16 @@ They go to `target/uuid-conformance/`, where `stdlib/Extensions/Uuid/tests/confo
 `LICENSE-json-schema-test-suite`) lists as valid and invalid `uuid` values, as `valid hex-text description`. The
 `urn:uuid:` and braced forms it calls invalid are notations the module reads on purpose, so they are left out.
 
-Example: PYTHONPATH=tools python3 tools/conformance/uuid/fetch.py
+Example: python3 tools/conformance/uuid/fetch.py
 """
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 from toolkit.test_data import archive
 from toolkit.format_suite import license_text, string_cases

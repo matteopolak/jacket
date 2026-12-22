@@ -1,6 +1,6 @@
 """Source transformations that must not change what a Jai program means, and the comparison of results.
 
-This is the library behind `tools/differential/jaic_meta.py` (docs/maintainers/tools/metamorphic.md). It reads and
+This is the library behind `tools/differential/jaic_meta.py` (tools/differential/jaic_meta.py). It reads and
 writes text only; running the compiler is `jaic_meta.py`'s job.
 
 A `Program` is a directory, the entry file to compile and a set of edited or added files over that
@@ -10,17 +10,22 @@ diagnostic in the transformed program can be mapped back to the line it came fro
 which locals were renamed, so names in messages can be mapped back too.
 
 Every transformation below is one the language promises to leave the result unchanged
-(docs/maintainers/tools/metamorphic.md says why, one by one). A transformation that is not clearly promised does not
+(tools/differential/jaic_meta.py says why, one by one). A transformation that is not clearly promised does not
 belong here.
 """
 from __future__ import annotations
 
 import bisect
+import itertools
+import functools
 import hashlib
+import os
 import random
 import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+
+from toolkit.repo import ROOT
 
 # A small lexer: just enough of the language to find statement boundaries, strings and comments.
 
@@ -191,6 +196,8 @@ def split_items(text: str, sig: list[Tok]) -> list[Item]:
                             continue
                         elif j < n and punct(sig[j], "{"):
                             continue  # `S :: struct (T: Type) #modify { ... } { ... }`: the body follows
+                        elif j < n and sig[j].kind == "dir" and text[sig[j].start:sig[j].end] == "#modify":
+                            continue  # a procedure may have several `#modify` blocks
                         break
                 elif s == ";" and depth == 0:
                     j += 1
@@ -250,6 +257,22 @@ def line_starts(text: str) -> list[int]:
     return starts
 
 
+# What makes the compiler take a file's leading comments to say a tool wrote it, so its lints are off
+# (`Site::generated`).
+GENERATED = re.compile(r"automatically generated|auto-generated|generated (?:by|from|with|only from)|regenerate with|"
+                       r"do not (?:hand-)?edit", re.I)
+
+
+def header_length(lines: list[str]) -> int:
+    """The leading lines that only mean what they do at the top of a file: a `#!` line, and the comments
+    saying the file was generated."""
+    shebang = 1 if lines and lines[0].startswith("#!") else 0
+    end = shebang
+    while end < min(len(lines), 10) and lines[end].lstrip().startswith("//") and "jailint:" not in lines[end]:
+        end += 1
+    return end if any(GENERATED.search(line) for line in lines[shebang:end]) else shebang
+
+
 def analyze(text: str) -> Layout:
     """The lines of `text` and the line ranges its top-level statements occupy.
 
@@ -270,14 +293,16 @@ def analyze(text: str) -> Layout:
     for item in split_items(text, sig):
         lo = bisect.bisect_right(starts, item.start) - 1
         hi = bisect.bisect_right(starts, max(item.start, item.end - 1)) - 1
-        floor = chunks[-1].hi + 1 if chunks else 0
+        floor = chunks[-1].hi + 1 if chunks else header_length(lines)
         while lo - 1 >= floor and lines[lo - 1].lstrip().startswith("//"):
             lo -= 1
         if item.kind == "scope":
             scoped = True
             segment += 1
         movable = item.kind in ("decl", "import")
-        if chunks and lo <= chunks[-1].hi and chunks[-1].segment == segment:
+        # An `else` on its own line is still of the `#if` above it: nothing goes between them.
+        orphan_else = text[item.start:item.start + 4] == "else" and not text[item.start + 4:item.start + 5].isidentifier()
+        if chunks and (lo <= chunks[-1].hi or orphan_else) and chunks[-1].segment == segment:
             prev = chunks[-1]
             prev.hi = max(prev.hi, hi)
             prev.movable &= movable
@@ -321,7 +346,7 @@ class Program:
     def read(self, rel: str) -> str:
         if rel in self.files:
             return self.files[rel]
-        return (self.root / rel).read_text(errors="surrogateescape")
+        return (self.root / rel).read_text(errors="surrogateescape", encoding="utf-8")
 
     def exists(self, rel: str) -> bool:
         return rel in self.files or (self.root / rel).is_file()
@@ -477,20 +502,27 @@ def relocatable(layout: Layout, k: int) -> bool:
 FILE_SENSITIVE = re.compile(r"#filepath|#file\b|#location|#caller_location|#line\b|#this\b|\bcaller_location\b")
 
 
+def scopes_in_code(layout: Layout) -> bool:
+    """Whether a scope directive is written anywhere in the file, such as in code an `#insert` adds: it sets
+    the scope of what lands in whichever file holds that code."""
+    return any(directive in line for line in layout.lines for directive in SCOPE_DIRECTIVES)
+
+
 @transform("split")
 def split(program: Program, rng: random.Random) -> Program | None:
     """Move some declarations of a file into new files the original `#load`s.
 
     A file without scope directives only: a `#scope_file` declaration would stop being visible to the
-    declarations left behind."""
+    declarations left behind. One with a file-wide lint suppression is left whole too, as what moves
+    out of the file leaves it."""
     def usable(layout):
-        return not layout.scoped and sum(relocatable(layout, k) for k in range(len(layout.chunks))) >= 2
+        return not layout.scoped and not scopes_in_code(layout) and sum(relocatable(layout, k) for k in range(len(layout.chunks))) >= 2
     found = pick_file(program, rng, usable)
     if not found:
         return None
     rel, layout = found
     text = program.read(rel)
-    if FILE_SENSITIVE.search(text):
+    if FILE_SENSITIVE.search(text) or "jailint: allow-file" in text:
         return None
     movable = [k for k in range(len(layout.chunks)) if relocatable(layout, k)]
     if len(movable) < 2:
@@ -501,6 +533,9 @@ def split(program: Program, rng: random.Random) -> Program | None:
         assignment[rng.choice(movable)] = 1
     origins = source_origin(program, rel, layout)
     stem = rel[:-4] if rel.endswith(".jai") else rel
+    # What makes a generated file one goes with what moves out of it.
+    start = 1 if layout.lines[0].startswith("#!") else 0
+    header = layout.lines[start:header_length(layout.lines)]
     new_files: dict[int, tuple[list[str], list]] = {p: ([], []) for p in range(1, parts + 1)}
     lines, origin, cursor = [], [], 0
     for k, c in enumerate(layout.chunks):
@@ -519,7 +554,7 @@ def split(program: Program, rng: random.Random) -> Program | None:
         if not plines:
             continue
         name = f"{stem}__meta_part{part}.jai"
-        ptext, porigin = join_lines(plines, porigin)
+        ptext, porigin = join_lines(header + plines, origins[start:start + len(header)] + porigin)
         result = result.with_file(name, ptext, porigin)
         loads.append(f'#load "{name.rsplit("/", 1)[-1]}";\n')
     if not loads:
@@ -589,7 +624,7 @@ def build_string(program: Program, rng: random.Random) -> Program | None:
         return None
 
     def usable(layout):
-        return not layout.scoped and any(relocatable(layout, k) and "main" not in c.names for k, c in enumerate(layout.chunks))
+        return not layout.scoped and not scopes_in_code(layout) and any(relocatable(layout, k) and "main" not in c.names for k, c in enumerate(layout.chunks))
     found = pick_file(program, rng, usable)
     if not found:
         return None
@@ -628,15 +663,22 @@ def build_string(program: Program, rng: random.Random) -> Program | None:
 def wrap_if(program: Program, rng: random.Random) -> Program | None:
     """Wrap neighbouring top-level declarations in `#if true { ... }`.
 
-    A static if has no scope of its own: its declarations belong to the enclosing scope."""
+    A static if has no scope of its own: its declarations belong to the enclosing scope. Imports stay
+    out of it: `unused_import` does not report one under an `#if`, where an import is often there for
+    a platform or for what it links."""
+    def wrappable(layout):
+        imports = [any("#import" in line for line in layout.lines[c.lo:c.hi + 1]) for c in layout.chunks]
+        return [kept for run in runs_of(layout) for part, group in itertools.groupby(run, lambda k: imports[k])
+                if not part and (kept := list(group))]
+
     def usable(layout):
         # Wrapping adds nesting levels, and the compiler limits how deep code may nest.
-        return max_depth(layout.lines) < 200 and any(len(run) for run in runs_of(layout))
+        return max_depth(layout.lines) < 200 and bool(wrappable(layout))
     found = pick_file(program, rng, usable)
     if not found:
         return None
     rel, layout = found
-    run = rng.choice([r for r in runs_of(layout) if r])
+    run = rng.choice(wrappable(layout))
     a = rng.randrange(len(run))
     b = min(len(run), a + rng.randint(1, 4))
     first, last = layout.chunks[run[a]], layout.chunks[run[b - 1]]
@@ -676,25 +718,42 @@ def runs_of(layout: Layout) -> list[list[int]]:
 UNUSED_MODULES = ("Math", "String", "Hash_Table", "Random", "Sort")
 
 
+@functools.cache
+def module_names(module: str) -> frozenset:
+    """The names the standard library module `module` declares at the start of a line."""
+    stdlib = Path(os.environ.get("JAIC_STDLIB") or ROOT / "stdlib")
+    own = [f for f in (stdlib / module).rglob("*.jai") if not {"tests", "examples"} & set(f.parts)]
+    sources = [stdlib / f"{module}.jai", *own]
+    return frozenset(name for source in sources if source.is_file()
+                     for name in re.findall(r"^(\w+)\s*::", source.read_text(encoding="utf-8"), re.MULTILINE))
+
+
 def unused_declarations(rng: random.Random, text: str, modules, count: int) -> list[str]:
     """Declarations nothing refers to, under names `text` does not contain."""
     out = []
+    # An import of a module declaring a name the program mentions is not one nothing uses: the help
+    # for a name that does not resolve points at the alias.
+    mentioned = set(re.findall(r"\w+", text))
+    modules = [m for m in modules if not mentioned & module_names(m)]
     for _ in range(count):
         tag = f"__meta_{rng.randrange(10**8):08d}"
         while tag in text:
             tag += "x"
         kinds = ["proc", "struct", "const", "enum", "poly"] + (["import"] if modules else [])
         kind = rng.choice(kinds)
+        # Names inside a declaration are unique too: a module exporting one (`value`) would count an
+        # import of it as used.
+        a, b, c = f"{tag}_a", f"{tag}_b", f"{tag}_c"
         if kind == "proc":
-            out.append(f"{tag} :: (a: int, b: float64) -> int {{\n    c := a + cast(int) b;\n    return c * 2;\n}}\n")
+            out.append(f"{tag} :: ({a}: int, {b}: float64) -> int {{\n    {c} := {a} + cast(int) {b};\n    return {c} * 2;\n}}\n")
         elif kind == "struct":
-            out.append(f"{tag} :: struct {{\n    x: int;\n    y: float64;\n    z: string;\n}}\n")
+            out.append(f"{tag} :: struct {{\n    {a}: int;\n    {b}: float64;\n    {c}: string;\n}}\n")
         elif kind == "const":
             out.append(f"{tag} :: {rng.randrange(1000)} + 17;\n")
         elif kind == "enum":
-            out.append(f"{tag} :: enum {{\n    A;\n    B;\n    C;\n}}\n")
+            out.append(f"{tag} :: enum {{\n    {a};\n    {b};\n    {c};\n}}\n")
         elif kind == "poly":
-            out.append(f"{tag} :: (value: $T) -> T {{\n    return value;\n}}\n")
+            out.append(f"{tag} :: ({a}: ${b}) -> {b} {{\n    return {a};\n}}\n")
         else:
             out.append(f'{tag} :: #import "{rng.choice(modules)}";\n')
     return out
@@ -709,7 +768,7 @@ def add_unused(program: Program, rng: random.Random, modules=UNUSED_MODULES) -> 
     files = program.project_files()
     rel = rng.choice(files)
     layout = analyze(program.read(rel))
-    gaps = [0] + [c.hi + 1 for c in layout.chunks]
+    gaps = [at for at in [0] + [c.hi + 1 for c in layout.chunks] if at >= first_free_line(layout)]
     at = rng.choice(gaps)
     text_all = "\n".join(program.read(f) for f in files)
     new = unused_declarations(rng, text_all, modules, rng.randint(1, 3))
@@ -724,6 +783,11 @@ def add_unused(program: Program, rng: random.Random, modules=UNUSED_MODULES) -> 
     return program.with_file(rel, text, origin, applied=program.applied + ("add_unused",), moves_lines=True)
 
 
+def first_free_line(layout) -> int:
+    """The first line a new one may go above: the file's header stays first."""
+    return header_length(layout.lines)
+
+
 @transform("comments")
 def comments(program: Program, rng: random.Random) -> Program | None:
     """Insert blank lines and comments between lines, anywhere a token does not span the line break."""
@@ -733,7 +797,7 @@ def comments(program: Program, rng: random.Random) -> Program | None:
     if "#asm" in text or not layout.lines:
         return None
     origins = source_origin(program, rel, layout)
-    spots = [i for i in range(len(layout.lines) + 1) if i not in layout.inside]
+    spots = [i for i in range(first_free_line(layout), len(layout.lines) + 1) if i not in layout.inside]
     count = rng.randint(1, min(8, len(spots)))
     at = sorted(rng.sample(spots, count))
     lines, origin, prev = [], [], 0
@@ -923,7 +987,8 @@ def fresh_name(old: str, taken: set[str], rng: random.Random) -> str:
     """A name of the same length as `old` that is not taken, so columns in diagnostics stay put."""
     for _ in range(100):
         body = hashlib.sha1(f"{old}{rng.random()}".encode()).hexdigest()
-        candidate = ("_m" + body)[:len(old)]
+        # A leading underscore says a local is unused, so only a name that had one gets one.
+        candidate = (("_m" if old.startswith("_") else "m") + body)[:len(old)]
         if candidate not in taken:
             return candidate
     raise ValueError("no fresh name")
@@ -1052,8 +1117,13 @@ HARNESS_FILE = "__meta_harness.jai"
 
 # Diagnostics
 
-DIAGNOSTIC = re.compile(r"^(?P<file><added string \d+>|<scratch>[^:\n]*?|[^\s:<][^:\n]*?):(?P<line>\d+):(?P<col>\d+): (?P<sev>error|warning|note)(?:\[(?P<code>[^\]]*)\])?: (?P<msg>.*)$")
-POSITION = re.compile(r"(?P<file><added string \d+>|[^\s:'\"(<]+\.jai):(?P<line>\d+)(?::(?P<col>\d+))?")
+DIAGNOSTIC = re.compile(r"^(?P<file><added string \d+>|<(?:scratch|stdlib)>[^:\n]*?|[^\s:<][^:\n]*?):(?P<line>\d+):(?P<col>\d+): (?P<sev>error|warning|note)(?:\[(?P<code>[^\]]*)\])?: (?P<msg>.*)$")
+# The lints the compiler runs (`unused_import`, say) are drawn with a header line and then ` --> file:line:col`.
+HEADER = re.compile(r"^(?P<sev>error|warning|note)(?:\[(?P<code>[^\]]*)\])?: (?P<msg>.*)$")
+# A line of source in that drawing, which shows the transformed text.
+GUTTER = re.compile(r"^\s*\d+ [|+~-]")
+ARROW = re.compile(r"^\s*--> (?P<file><added string \d+>|[^\s:][^:\n]*?):(?P<line>\d+):(?P<col>\d+)\s*$")
+POSITION = re.compile(r"(?P<file><added string \d+>|(?:<scratch>)?[^\s:'\"(<]+\.jai):(?P<line>\d+)(?::(?P<col>\d+))?")
 STRING_FILE = re.compile(r"<added string \d+>")
 
 
@@ -1075,6 +1145,8 @@ def locate(program: Program, normal: str, line: int):
         if harness and 0 < line <= len(harness.origin):
             return harness.origin[line - 1]
         return None
+    if normal.startswith("<stdlib>"):
+        return normal, line  # no transformation changes the standard library
     return program.line_origin(normal, line)
 
 
@@ -1109,8 +1181,20 @@ def parse_diagnostics(program: Program, stderr: str, normalize) -> list[Diag]:
             out[-1] = replace(last, text=last.text + "\n" + "\n".join(extra))
         extra.clear()
 
+    header = None
     for line in stderr.splitlines():
         m = DIAGNOSTIC.match(line)
+        arrow = ARROW.match(line) if header else None
+        if arrow:
+            flush()
+            file = normalize(arrow.group("file"))
+            origin = locate(program, file, int(arrow.group("line")))
+            where = origin if origin else (f"<added>:{file}", int(arrow.group("line")))
+            out.append(Diag(where[0], where[1], int(arrow.group("col")), header.group("sev"), header.group("code") or "",
+                            map_text(program, header.group("msg"), normalize)))
+            header = None
+            continue
+        header = None
         if m:
             flush()
             file = normalize(m.group("file"))
@@ -1118,7 +1202,9 @@ def parse_diagnostics(program: Program, stderr: str, normalize) -> list[Diag]:
             where = origin if origin else (f"<added>:{file}", int(m.group("line")))
             out.append(Diag(where[0], where[1], int(m.group("col")), m.group("sev"), m.group("code") or "",
                             map_text(program, m.group("msg"), normalize)))
-        elif line and not line[0].isspace() and out:
+        elif HEADER.match(line):
+            header = HEADER.match(line)
+        elif line and not line[0].isspace() and out and not GUTTER.match(line):
             extra.append(map_text(program, line, normalize))
     flush()
     return out
@@ -1136,6 +1222,13 @@ class Digest:
 CRASH = re.compile(r"panicked at|internal compiler error|stack overflow|SIGSEGV|segmentation fault|thread '.*' panicked|assertion failed", re.IGNORECASE)
 
 
+def program_stderr(stderr: str) -> str:
+    """What a run wrote to stderr besides the compiler's diagnostics (blocks of lines apart by blank lines whose
+    first line is one), which the check of the same program is compared by."""
+    blocks = re.split(r"\n\s*\n", stderr.strip("\n"))
+    return "\n\n".join(b for b in blocks if b.strip() and not (DIAGNOSTIC.match(b.splitlines()[0]) or HEADER.match(b.splitlines()[0])))
+
+
 def digest(program: Program, code, stdout: str, stderr: str, normalize, run: bool) -> Digest:
     if code in ("timeout", "memory"):
         status = str(code)
@@ -1143,7 +1236,7 @@ def digest(program: Program, code, stdout: str, stderr: str, normalize, run: boo
         status = "crash"
     else:
         status = f"exit {code}"
-    mapped = map_text(program, stderr, normalize) if run else ""
+    mapped = map_text(program, program_stderr(stderr), normalize) if run else ""
     return Digest(status, parse_diagnostics(program, stderr, normalize), map_text(program, stdout, normalize), mapped)
 
 
@@ -1162,6 +1255,20 @@ def differences(base: Digest, variant: Digest, program: Program, run: bool) -> l
     else:
         failing = base.status != "exit 0"
         left, right = base.diagnostics, variant.diagnostics
+        # A lint about text a transformation added (the unused import `add_unused` writes) is expected.
+        right = [d for d in right if not (d.severity == "warning" and d.file.startswith("<added>:"))]
+        if "add_unused" in program.applied:
+            # A file with a polymorphic body nothing instantiated reports no unused import (it cannot
+            # tell what the body uses), so adding such a procedure changes that one lint by design.
+            left = [d for d in left if d.code != "unused_import"]
+            right = [d for d in right if d.code != "unused_import"]
+        if program.harness and program.harness.text:
+            # The lint rules judge files, not strings a build program adds: a warning about what moved
+            # into the string may be missing, and an `allow` comment left in the file may have nothing to allow.
+            moved = set(program.harness.origin)
+            left = [d for d in left if d.code != "unused_suppression"
+                    and (d.severity != "warning" or (d.file, d.line) not in moved or d in right)]
+            right = [d for d in right if d.code != "unused_suppression"]
         if program.order_changed:
             left, right = sorted(left, key=repr), sorted(right, key=repr)
         if left != right:

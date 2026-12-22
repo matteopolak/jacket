@@ -2,7 +2,7 @@
 r"""Edit-to-response benchmark for every registered LSP request.
 
 Local gate (shared-runner timing is deliberately not a CI check):
- PYTHONPATH=tools JAIC_STDLIB=$PWD/stdlib python3 tools/bench/request_latency.py \
+ JAIC_STDLIB=$PWD/stdlib python3 tools/bench/request_latency.py \
    --server /absolute/path/to/jailsp --formatter /absolute/path/to/jaifmt --rounds 7 --output /tmp/requests.json --max-p50-ms 25 --max-ms 120 \
    examples/basics/structs.jai examples/kvdb/main.jai examples/editor/editor.jai
 
@@ -22,6 +22,7 @@ import statistics
 import sys
 import time
 from pathlib import Path
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.lsp_client import Client, capabilities, file_uri
 from bench.lsp_positions import pick_positions, utf16_col
 from toolkit.repo import ROOT
@@ -36,7 +37,7 @@ METHODS += ['workspace/symbol', 'workspace/diagnostic', 'completionItem/resolve'
 
 def registered() -> set[str]:
     source = ROOT / 'crates/jai-language-server/src/protocol/methods.rs'
-    return set(re.findall(r'\(\s*"([^"]+)",\s*Self::', source.read_text().split('/// The notifications')[0]))
+    return set(re.findall(r'\(\s*"([^"]+)",\s*Self::', source.read_text(encoding="utf-8").split('/// The notifications')[0]))
 
 
 def wait_for_load(bound: float | None) -> None:
@@ -49,7 +50,7 @@ def wait_for_load(bound: float | None) -> None:
 
 def run(server: str, path: Path, rounds: int, selected: set[str], settle: float, profile: str | None = None, max_load: float | None = None, formatter: str | None = None) -> dict:
     wait_for_load(max_load)
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     picks = pick_positions(text)
     if not picks:
         raise ValueError(f'{path}: no request positions')
@@ -211,7 +212,7 @@ def main():
               'server': str(Path(args.server).resolve()), 'formatter': args.formatter, 'methods': sorted(selected),
               'scenario': 'insert a unique trailing comment, immediately request, restore, settle',
               'max_load': args.max_load, 'results': []}
-    limits = json.loads(args.limits.read_text()) if args.limits else {}
+    limits = json.loads(args.limits.read_text(encoding="utf-8")) if args.limits else {}
     failed = False
     try:
         for path in args.files:
@@ -236,9 +237,9 @@ def main():
         report['error'] = str(error)
         raise
     finally:
-        args.output.write_text(json.dumps(report, indent=2) + '\n')
+        args.output.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     if args.write_limits:
-        args.write_limits.write_text(json.dumps(make_limits(report), indent=2) + '\n')
+        args.write_limits.write_text(json.dumps(make_limits(report), indent=2) + '\n', encoding='utf-8')
     return int(failed)
 
 

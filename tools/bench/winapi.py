@@ -26,6 +26,7 @@ CREATE_NO_WINDOW = 0x08000000
 HANDLE_FLAG_INHERIT = 1
 WAIT_OBJECT_0 = 0
 WAIT_TIMEOUT = 0x102
+WAIT_FAILED = 0xFFFFFFFF
 INFINITE = 0xFFFFFFFF
 JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
 JOB_OBJECT_BASIC_ACCOUNTING_INFORMATION = 1
@@ -37,6 +38,7 @@ PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 PROCESS_QUERY_INFORMATION = 0x400
 PROCESS_VM_READ = 0x10
 HRESULT_ALREADY_EXISTS = 0x800700B7
+SE_GROUP_ENABLED = 0x4
 
 
 class FILETIME(ctypes.Structure):
@@ -185,6 +187,8 @@ def api() -> SimpleNamespace:
     H, D, P = wintypes.HANDLE, wintypes.DWORD, ctypes.c_void_p
     return SimpleNamespace(
         CloseHandle=bind(k32, 'CloseHandle', wintypes.BOOL, H),
+        CreateMutexW=bind(k32, 'CreateMutexW', H, P, wintypes.BOOL, wintypes.LPCWSTR),
+        ReleaseMutex=bind(k32, 'ReleaseMutex', wintypes.BOOL, H),
         CreateJobObjectW=bind(k32, 'CreateJobObjectW', H, P, wintypes.LPCWSTR),
         SetInformationJobObject=bind(k32, 'SetInformationJobObject', wintypes.BOOL, H, ctypes.c_int, P, D),
         QueryInformationJobObject=bind(k32, 'QueryInformationJobObject', wintypes.BOOL, H, ctypes.c_int, P, D, P),
@@ -211,6 +215,7 @@ def api() -> SimpleNamespace:
         LocalFree=bind(k32, 'LocalFree', P, P),
         FreeSid=bind(advapi, 'FreeSid', P, P),
         ConvertSidToStringSidW=bind(advapi, 'ConvertSidToStringSidW', wintypes.BOOL, P, ctypes.POINTER(wintypes.LPWSTR)),
+        ConvertStringSidToSidW=bind(advapi, 'ConvertStringSidToSidW', wintypes.BOOL, wintypes.LPCWSTR, ctypes.POINTER(P)),
         CreateAppContainerProfile=bind(userenv, 'CreateAppContainerProfile', ctypes.c_long, wintypes.LPCWSTR,
                                        wintypes.LPCWSTR, wintypes.LPCWSTR, P, D, ctypes.POINTER(P)),
         DeriveAppContainerSidFromAppContainerName=bind(userenv, 'DeriveAppContainerSidFromAppContainerName',
@@ -325,6 +330,20 @@ def power_source() -> str:
     return power_source_from_line_status(status.ACLineStatus)
 
 
+def security_capabilities(container_sid, capabilities: list[str]) -> SECURITY_CAPABILITIES:
+    """What makes a new process an AppContainer: the container's SID pointer and the capability SIDs
+    (as strings) it holds."""
+    entries = (SID_AND_ATTRIBUTES * len(capabilities))()
+    for entry, text in zip(entries, capabilities):
+        sid = ctypes.c_void_p()
+        if not api().ConvertStringSidToSidW(text, ctypes.byref(sid)):
+            raise_last_error('ConvertStringSidToSidW')
+        entry.Sid, entry.Attributes = sid, SE_GROUP_ENABLED
+    result = SECURITY_CAPABILITIES(container_sid, ctypes.cast(entries, ctypes.c_void_p), len(entries), 0)
+    result.entries = entries  # the structure points into this array
+    return result
+
+
 def sid_string(sid) -> str:
     """`S-1-15-2-...` for a SID pointer."""
     text = wintypes.LPWSTR()
@@ -373,7 +392,7 @@ def machine_facts() -> dict:
         memory = 0
     try:
         scheme = parse_power_scheme(subprocess.run(['powercfg', '/getactivescheme'], capture_output=True,
-                                                   text=True, timeout=30).stdout)
+                                                   text=True, timeout=30, encoding='utf-8').stdout)
     except (OSError, subprocess.TimeoutExpired):
         scheme = ''
     return {'cpu': cpu, 'memory_bytes': memory,

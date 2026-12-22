@@ -18,10 +18,10 @@ class EntryPointTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             r = repo(Path(d), "a--b")
             (r.path / "src").mkdir()
-            (r.path / "src" / "deep.jai").write_text("main :: () {}\n")
-            (r.path / "top.jai").write_text("  main :: () {}\n")
-            (r.path / "module.jai").write_text("x :: 1;\n")
-            (r.path / "notes.jai").write_text("// main :: nothing\ny :: 2;\n")
+            (r.path / "src" / "deep.jai").write_text("main :: () {}\n", encoding="utf-8")
+            (r.path / "top.jai").write_text("  main :: () {}\n", encoding="utf-8")
+            (r.path / "module.jai").write_text("x :: 1;\n", encoding="utf-8")
+            (r.path / "notes.jai").write_text("// main :: nothing\ny :: 2;\n", encoding="utf-8")
             found = sr.entry_points(r.path, 5)
             self.assertEqual([p.name for p in found], ["top.jai", "deep.jai", "module.jai"])
 
@@ -29,7 +29,7 @@ class EntryPointTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             r = repo(Path(d), "a--b")
             for n in range(5):
-                (r.path / f"m{n}.jai").write_text("main :: () {}\n")
+                (r.path / f"m{n}.jai").write_text("main :: () {}\n", encoding="utf-8")
             self.assertEqual(len(sr.entry_points(r.path, 2)), 2)
 
 
@@ -39,10 +39,10 @@ class TextOnlyTests(unittest.TestCase):
             sources = Path(d) / "sources"
             (sources / "inventory").mkdir(parents=True)
             (sources / "inventory/high-risk-review.tsv").write_text(
-                "# repo\tdecision\treason\nA/B\ttext-only\tbuild scripts\nC/D\texcluded\tvendors modules\n")
+                "# repo\tdecision\treason\nA/B\ttext-only\tbuild scripts\nC/D\texcluded\tvendors modules\n", encoding="utf-8")
             self.assertEqual(sr.text_only_repos(sources), {"a--b"})
             r = repo(Path(d), "a--b")
-            (r.path / "main.jai").write_text("main :: () {}\n")
+            (r.path / "main.jai").write_text("main :: () {}\n", encoding="utf-8")
             r.checkable = False
             self.assertEqual(sr.plan([r], [], Path(d), 3, ""), [])
 
@@ -53,10 +53,10 @@ class PlanTests(unittest.TestCase):
             corpus = Path(d) / "corpus"
             r = repo(corpus, "o--p", "corpus/upstream")
             r.id = "corpus/o--p"
-            (r.path / "main.jai").write_text("main :: () {}\n")
-            (r.path / "other.jai").write_text("main :: () {}\n")
+            (r.path / "main.jai").write_text("main :: () {}\n", encoding="utf-8")
+            (r.path / "other.jai").write_text("main :: () {}\n", encoding="utf-8")
             other = repo(Path(d) / "gh", "q--r")
-            (other.path / "main.jai").write_text("main :: () {}\n")
+            (other.path / "main.jai").write_text("main :: () {}\n", encoding="utf-8")
             cases = [{"id": "p-case", "path": "o--p/main.jai", "mode": "check", "args": ["-os", "windows"]}]
             units = sr.plan([r, other], cases, corpus, 3, "")
             self.assertEqual([(u.repo, u.entry.name, u.args) for u in units],

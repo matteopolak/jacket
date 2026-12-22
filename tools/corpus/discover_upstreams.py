@@ -4,13 +4,15 @@
 Searches GitHub for repositories that GitHub labels Jai (0 to 4 stars and 5 or more, pushed since the
 cutoff), repositories with `.jai` files under any label (code search by file size), and the links of
 Jai-Community/awesome-jai. It drops every repository that `tools/fetch_upstreams.py` lists, excludes or
-pins as a dependency, then keeps those where Jai is the substance of the repository: a fifth of the
+pins as a dependency, every one that used jacket (`tools/sources/exclusions.py`: an excluded owner or
+repository, a `jacket.toml`, the word `jaic`), then keeps those where Jai is the substance of the repository: a fifth of the
 files, or 20 or more `.jai` files, and fewer than 1500 files in all. It prints each candidate with its
 stars, push date and `.jai` count and never pins anything. When GitHub rate-limits the code search for
 more than 20 minutes in all, it stops there and marks the result partial (`--json`: `"partial": true`).
 Docs: docs/maintainers/tools/upstream-corpus.md.
 
-Usage: PYTHONPATH=tools python3 tools/corpus/discover_upstreams.py [--days 30 | --since YYYY-MM-DD] [--json]
+Usage: python3 tools/corpus/discover_upstreams.py [--days 30 | --since YYYY-MM-DD] [--json]
+       python3 tools/corpus/discover_upstreams.py --render FOUND.json     # the table for a saved `--json` result
 Needs the GitHub CLI (`gh`), signed in.
 """
 
@@ -25,7 +27,11 @@ import time
 from urllib.parse import quote
 from datetime import datetime, timedelta, timezone
 
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 import fetch_upstreams as fetch
+from sources import exclusions
 
 DEFAULT_DAYS = 30
 SEARCH_LIMIT = 1000
@@ -48,7 +54,7 @@ class GhError(RuntimeError):
 def gh(*args: str) -> str:
     """The standard output of `gh <args>`."""
     try:
-        result = subprocess.run(["gh", *args], capture_output=True, text=True)
+        result = subprocess.run(["gh", *args], capture_output=True, text=True, encoding="utf-8")
     except FileNotFoundError:
         raise SystemExit("gh not found: install the GitHub CLI (https://cli.github.com) and sign in")
     if result.returncode != 0:
@@ -153,8 +159,26 @@ def repository_info(name: str) -> dict | None:
     return {"stars": data["stargazers_count"], "pushed": data["pushed_at"], "fork": data["fork"], "branch": data["default_branch"]}
 
 
+def names_jaic(name: str, pause=None) -> bool:
+    """Whether code search finds the word `jaic` in the repository. The fetcher checks the files themselves."""
+    pause = pause or time.sleep
+    query = quote(f"jaic repo:{name}")
+    for attempt in (1, 2):
+        try:
+            found = gh_json("api", f"search/code?q={query}&per_page=1")
+            break
+        except GhError as error:
+            wait = rate_limit_wait(str(error))
+            if wait is None or attempt == 2 or wait > RATE_LIMIT_BUDGET:
+                raise
+            pause(wait)
+    pause(CODE_SEARCH_INTERVAL)
+    return bool((found or {}).get("total_count"))
+
+
 def tree_counts(name: str, branch: str) -> tuple[int, int] | None:
-    """(`.jai` files, all files) in the repository's default branch, or None when GitHub truncates the tree."""
+    """(`.jai` files, all files) in the repository's default branch, or None when GitHub truncates the tree or
+    the tree holds a `jacket.toml`."""
     try:
         tree = gh_json("api", f"repos/{name}/git/trees/{branch}?recursive=1")
     except GhError:
@@ -162,6 +186,8 @@ def tree_counts(name: str, branch: str) -> tuple[int, int] | None:
     if tree.get("truncated"):
         return None
     files = [entry["path"] for entry in tree["tree"] if entry["type"] == "blob"]
+    if exclusions.files_use((path, None) for path in files):
+        return None
     return sum(path.endswith(".jai") for path in files), len(files)
 
 
@@ -175,13 +201,15 @@ def discover(since: datetime) -> tuple[list[dict], bool]:
     search early)."""
     cutoff = since.strftime("%Y-%m-%d")
     known = known_repositories()
+    excluded = exclusions.Exclusions(exclusions.load_owners())
+    allowed = exclusions.load_allowed()
     names: dict[str, dict | None] = dict(search_labelled(cutoff))
     code, complete = search_code()
     for name in sorted(code | awesome_links()):
         names.setdefault(name, None)
     candidates = []
     for name in sorted(names):
-        if name.lower() in known:
+        if name.lower() in known or f"https://github.com/{name}" in excluded:
             continue
         info = repository_info(name)
         if info is None or info["fork"]:
@@ -191,6 +219,8 @@ def discover(since: datetime) -> tuple[list[dict], bool]:
             continue
         counts = tree_counts(name, info["branch"])
         if counts is None or not has_substance(*counts):
+            continue
+        if not exclusions.allowed_entry(name, exclusions.JAIC_REASON, allowed) and names_jaic(name):
             continue
         candidates.append({"repository": name, "stars": info["stars"], "pushed": info["pushed"][:10], "jai_files": counts[0], "files": counts[1]})
     return sorted(candidates, key=lambda row: (row["pushed"], row["repository"]), reverse=True), not complete
@@ -213,7 +243,11 @@ def main(argv: list[str] | None = None) -> int:
     window.add_argument("--days", type=int, default=DEFAULT_DAYS, help=f"pushed within this many days (default {DEFAULT_DAYS})")
     window.add_argument("--since", help="pushed on or after this date (UTC, YYYY-MM-DD)")
     parser.add_argument("--json", action="store_true", help="print the candidates as JSON")
+    parser.add_argument("--render", type=Path, metavar="FOUND.json", help="print the table for a saved `--json` result, without searching")
     args = parser.parse_args(argv)
+    if args.render:
+        sys.stdout.write(render(json.loads(args.render.read_text(encoding="utf-8"))["repositories"]))
+        return 0
     if args.since:
         since = datetime.fromisoformat(args.since).replace(tzinfo=timezone.utc)
     else:

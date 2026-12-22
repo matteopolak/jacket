@@ -49,9 +49,13 @@
       "next_power_of_two": "documented to fail an assert when the power of two would not fit an int"
     }
   },
-  "Crc": {
-    "deny": {},
-    "known": {}
+  "Extensions/Storage": {
+    "parameters": "NAME = \"jacket-fuzz\"",
+    "hooks": "properties/Storage.jai",
+    "deny": {
+      "save": "its result must be used, which a generated call does not; fuzz_storage_round_trip saves",
+      "free_names": "releases the names a call to list made, and generated values are not owned allocations"
+    }
   },
   "Extensions/Deflate": {
     "deny": {
@@ -70,7 +74,8 @@
   },
   "Extensions/Image": {
     "deny": {
-      "make_image": "allocates width x height x bytes per pixel, so generated sizes ask for terabytes or overflow; the Image hooks build images of bounded size"
+      "make_image": "allocates width x height x bytes per pixel, so generated sizes ask for terabytes or overflow; the Image hooks build images of bounded size",
+      "resize": "allocates the size it is asked for, so generated sizes ask for gigabytes; fuzz_image_resize draws bounded sizes and any image"
     },
     "hooks": "properties/Image.jai",
     "known": {}
@@ -88,6 +93,7 @@
   "Extensions/Toml": {
     "deny": {
       "parse_toml": "lifecycle hook pairs accepted documents with writer checks and destruction",
+      "error_text": "reads an error path of the length the parser recorded, so a made-up error points past it; the parse hooks print the parser's errors",
       "free_toml": "requires an owned document, covered by lifecycle hooks",
       "get": "requires a valid document-owned node and segment view, covered by semantic comparison and lookup tests",
       "toml_statement_path": "requires a parsed statement and caller buffer, covered by projection tests",
@@ -142,9 +148,6 @@
     "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
   },
   "SDL": {
-    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
-  },
-  "Extensions/SDL3": {
     "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
   },
   "Vulkan": {
@@ -241,7 +244,47 @@
     "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
   },
   "Extensions/Allocators": {
-    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+    "hooks": "properties/Allocators.jai"
+  },
+  "Extensions/Android_App": {
+    "skip": "builds only for Android, and the nightly runs on Linux"
+  },
+  "Extensions/iOS_App": {
+    "skip": "builds only for iOS, and the nightly runs on Linux"
+  },
+  "Extensions/File": {
+    "deny": {
+      "glob": "walks or reads whatever a generated path names, so a generated \"/\" reads the whole filesystem; tests/ covers it in a folder of its own",
+      "list": "walks or reads whatever a generated path names, so a generated \"/\" reads the whole filesystem; tests/ covers it in a folder of its own",
+      "map": "walks or reads whatever a generated path names, so a generated \"/\" reads the whole filesystem; tests/ covers it in a folder of its own",
+      "read_all": "walks or reads whatever a generated path names, so a generated \"/\" reads the whole filesystem; tests/ covers it in a folder of its own",
+      "read_text": "walks or reads whatever a generated path names, so a generated \"/\" reads the whole filesystem; tests/ covers it in a folder of its own",
+      "read_lines": "walks or reads whatever a generated path names, so a generated \"/\" reads the whole filesystem; tests/ covers it in a folder of its own",
+      "open": "walks or reads whatever a generated path names, so a generated \"/\" reads the whole filesystem; tests/ covers it in a folder of its own",
+      "sync_directory": "walks or reads whatever a generated path names, so a generated \"/\" reads the whole filesystem; tests/ covers it in a folder of its own",
+      "make_dir": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "erase": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "remove_tree": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "copy": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "copy_tree": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "move": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "replace": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "trash": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "write_all": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "write_text": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "make_temp_file": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "make_temp_dir": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "free_entries": "frees what `list` or `glob` returned, and a generated value is not an allocation",
+      "free_lines": "frees what `read_lines` returned, and a generated value is not an allocation"
+    }
+  },
+  "Extensions/Font": {
+    "deny": {
+      "scan_font_folders": "reads every font file under each generated folder, so a generated \"/\" reads the whole filesystem; tests/ scans a folder of its own"
+    }
+  },
+  "pl_mpeg": {
+    "hooks": "properties/Pl_Mpeg.jai"
   },
   "Window_Creation": {
     "skip": "windows, devices, audio and the desktop: needs a display, a sound card or an input device"
@@ -315,7 +358,7 @@
   "Extensions/Io": {
     "skip": "touches files, the network, processes, threads or the machine's global state"
   },
-  "Extensions/Pty": {
+  "Extensions/Terminal": {
     "skip": "touches files, the network, processes, threads or the machine's global state"
   },
   "Extensions/Service": {
@@ -499,7 +542,8 @@
   "Extensions/Text": {
     "deny": {
       "decode": "its doc comment says `at` must be inside the text; the Utf8 hooks decode at valid positions",
-      "split": "an empty separator stops the program, by its doc comment",
+      "split": "an empty separator stops the program, by its doc comment; the Text hooks split with one that is not",
+      "free_parts": "frees an array that `split` or `split_lines` made, and a generated array is not an allocation; the Text hooks free what they split",
       "replace": "an empty `from` stops the program, by its doc comment",
       "repeat": "a negative count stops the program, by its doc comment",
       "parse_uint": "a base outside 2 to 36 stops the program, by its doc comment",
@@ -507,6 +551,7 @@
       "format_int": "a base outside 2 to 36 stops the program, by its doc comment",
       "format_uint": "a base outside 2 to 36 stops the program, by its doc comment"
     },
+    "hooks": "properties/Text.jai",
     "known": {}
   },
   "Extensions/Regex": {

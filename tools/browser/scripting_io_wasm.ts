@@ -75,8 +75,8 @@ export async function checkScriptingIo(
         loaded.rendered,
       );
       assert.deepEqual(fetched, [
-        ['https://example.test/assets/textures/a.bin', 'omit', 'error'],
-        ['https://example.test/assets/textures/missing.bin', 'omit', 'error'],
+        ['https://example.test/assets/textures/a.bin', 'same-origin', 'follow'],
+        ['https://example.test/assets/textures/missing.bin', 'same-origin', 'follow'],
       ]);
     } finally {
       globalThis.fetch = realFetch;

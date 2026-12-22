@@ -31,7 +31,7 @@ def version_of(binary: Path, env: dict[str, str] | None = None) -> str:
     """The first line `binary --version` prints ('' when it prints none or cannot run)."""
     try:
         done = subprocess.run([str(binary), '--version'], capture_output=True, text=True, timeout=30,
-                              stdin=subprocess.DEVNULL, env=env)
+                              stdin=subprocess.DEVNULL, env=env, encoding='utf-8')
     except (OSError, subprocess.TimeoutExpired):
         return ''
     if done.returncode != 0:  # "Unknown argument '--version'." is an error message, not a version

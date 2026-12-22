@@ -20,8 +20,12 @@ from bench.lsp_workloads import WORKLOADS, Prepared
 from bench.results import ROOT, Report, Result, Status, checkout_info, tool_version
 from bench.sandbox import Sandbox, environment
 from bench.stats import Stat
+from toolkit.repo import library_reads
 
 DEFAULTS = Defaults(repeat=5, warmup=1, threshold=0.20, min_seconds=0.005, timeout=60)
+# Probes that change the program's declarations: they also report whether the server compiled again.
+WORK_PROBES = ('did_change_paste', 'did_change_delete', 'did_change_unresolved', 'did_change_drops_use',
+               'did_change_two_files', 'did_change_large')
 LONG_SESSION_EDITS = 100
 LONG_SESSION_SECONDS = 30
 
@@ -90,8 +94,12 @@ class SessionRunner:
         if not self.session.supports(capability):
             self.outcomes[name] = Outcome(Status.SKIPPED, f'server does not advertise {capability}')
             return
+        if name in WORK_PROBES:
+            self.wait_until_idle()
         before = self.client.sample()
+        work_before = self.server_work() if name in WORK_PROBES else None
         empty_before = self.session.empty_answers
+        self.session.measured = None
         try:
             samples = action()
         except Unsupported as error:
@@ -105,14 +113,47 @@ class SessionRunner:
             self.dead_reason = f'session ended at {name}'
             self.outcomes[name] = Outcome(Status.FAILED, f'{type(error).__name__}: {error}')
             return
+        if name in WORK_PROBES:
+            self.wait_until_idle()
         after = self.client.sample()
         outcome = Outcome(samples=samples)
         outcome.extra['empty_answers'] = self.session.empty_answers - empty_before
         if before and after and samples:
             outcome.cpu = (after['cpu_user'] - before['cpu_user'] + after['cpu_sys'] - before['cpu_sys']) / len(samples)
+        if before and after and samples and 'instructions' in before and 'instructions' in after:
+            outcome.extra['instructions'] = (after['instructions'] - before['instructions']) / len(samples)
+        if work_before is not None and (work_after := self.server_work()) is not None:
+            for key in ('compiles', 'declarations'):
+                outcome.extra[f'server_{key}'] = work_after[key] - work_before[key]
+        # A probe that names the edits it measures reports those, not the setup around them.
+        outcome.extra.update(self.session.measured or {})
         if after:
             outcome.rss_mib = after['rss_mib']
         self.outcomes[name] = outcome
+
+    def wait_until_idle(self, limit: float = 20.0) -> None:
+        """Wait until the server has stopped executing instructions (a compile or lints that an edit started on a
+        worker after its diagnostics were published), so the probe's count includes the work the edit made."""
+        deadline = time.perf_counter() + limit
+        last = None
+        while time.perf_counter() < deadline:
+            reading = self.client.sample()
+            if reading is None or 'instructions' not in reading:
+                return
+            if last is not None and reading['instructions'] - last < 2_000_000:
+                return
+            last = reading['instructions']
+            time.sleep(0.5)
+
+    def server_work(self) -> dict | None:
+        """The compiles and declarations replaced in kept compiles so far (`jai/stats`), None from a server without it."""
+        try:
+            _, stats = self.session.request('jai/stats')
+        except (ProbeFailed, Unsupported, Timeout):
+            return None
+        if not isinstance(stats, dict) or 'compiles' not in stats:
+            return None
+        return {'compiles': stats['compiles'], 'declarations': stats.get('declarations', 0)}
 
     def start(self) -> None:
         def initialize() -> list[float]:
@@ -234,7 +275,10 @@ def pooled(name: str, records: list[SessionRecord]) -> Result:
     if empty:
         info['empty_answers'] = empty
     for o in good:
-        info.update({k: v for k, v in o.extra.items() if k != 'empty_answers'})
+        info.update({k: v for k, v in o.extra.items() if k not in ('empty_answers', 'instructions')})
+    instructions = [o.extra['instructions'] for o in good if 'instructions' in o.extra]
+    if instructions:
+        info['instructions'] = sorted(instructions)[len(instructions) // 2]
     return Result(wall=Stat.of(samples), cpu=Stat.of(cpus) if cpus else None, rss_mib=Stat.of(rss) if rss else None, info=info)
 
 
@@ -271,7 +315,7 @@ def launch(command: list[str], prepared: Prepared, scratch: Path) -> tuple[list[
     if not prepared.reads:
         return command, None
     server_folder = Path(command[0]).resolve().parent
-    reads = [*prepared.reads, server_folder, ROOT / 'stdlib']
+    reads = [*prepared.reads, server_folder, *library_reads(ROOT / 'stdlib')]
     reads += [Path(os.environ[v]).resolve() for v in ('JAIC_STDLIB',) if os.environ.get(v)]
     sandbox = Sandbox(reads=[r for r in reads if r.exists()], writes=[scratch])
     return sandbox.wrap(command), environment(scratch)
@@ -304,8 +348,7 @@ def run(args: argparse.Namespace) -> int:
         for workload in workloads:
             prepared = workload.prepare(scratch)
             if prepared.reads:
-                reason = 'the language server benchmark cannot start a sandboxed server on Windows yet' \
-                    if sys.platform == 'win32' else Sandbox.available()
+                reason = Sandbox.available()
                 if reason:
                     sys.exit(f'{workload.name}: the server runs in the bench sandbox, which is unavailable: {reason}')
             for server, command in servers.items():

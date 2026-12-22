@@ -18,6 +18,9 @@ import argparse
 import sys
 
 # The commands are the cmd_*.py modules of this folder.
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench import cmd_compare
 from bench import cmd_compile
 from bench import cmd_fmt

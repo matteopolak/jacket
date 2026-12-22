@@ -7,8 +7,11 @@ Does not inspect worktree metadata, other checkouts, supplied binaries or creden
 
 import platform
 import subprocess
-from toolkit.download import fetch
-from toolkit.hashing import sha256_file
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+from toolkit.download import pinned_to
 from toolkit.repo import ROOT
 from toolkit.upstream import Manifest
 from repo_output import output_dir
@@ -26,16 +29,13 @@ def main():
     for name in ["stb_image.h", "stb_image_write.h", "deprecated/stb_image_resize.h", "LICENSE"]:
         path = source / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        if not path.exists():
-            url = f'https://raw.githubusercontent.com/{spec["repository"]}/{spec["revision"]}/{name}'
-            path.write_bytes(fetch(url))
-        if sha256_file(path) != spec["files"][name]:
-            raise RuntimeError(f"native source digest mismatch: {name}")
+        url = f'https://raw.githubusercontent.com/{spec["repository"]}/{spec["revision"]}/{name}'
+        pinned_to(url, spec["files"][name], path)
     extension = "dylib" if platform.system() == "Darwin" else "so"
     shared_flag = "-dynamiclib" if platform.system() == "Darwin" else "-shared"
     for name in ["stb_image", "stb_image_write", "stb_image_resize"]:
         unit = source / f"{name}.c"
-        unit.write_text(libraries[name]["code"])
+        unit.write_text(libraries[name]["code"], encoding="utf-8")
         obj = output / f"{name}.o"
         subprocess.run(["cc", "-O2", "-fPIC", "-I", str(source), "-c", str(unit), "-o", str(obj)], check=True)
         subprocess.run(["ar", "rcs", str(output / f"lib{name}.a"), str(obj)], check=True)

@@ -23,7 +23,7 @@ HOST_FIELDS = ('os', 'os_version', 'arch', 'cpu', 'cores', 'threads', 'ram_gib',
 def run_text(argv: list[str], timeout: float = 30, env: dict[str, str] | None = None) -> str:
     """What `argv` printed, or '' when it is missing, fails or hangs."""
     try:
-        done = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, env=env)
+        done = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, env=env, encoding="utf-8")
     except (OSError, subprocess.SubprocessError):
         return ''
     return done.stdout.strip() if done.returncode == 0 else ''

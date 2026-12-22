@@ -38,6 +38,16 @@ class Comparison(unittest.TestCase):
         self.assertEqual(gate.compare({"w": {"alloc_blocks": 1000}}, {"w": {"alloc_blocks": 1030}}, 2.0)[0], [])
 
 
+class Summary(unittest.TestCase):
+    def test_the_failing_rows_come_before_the_table(self):
+        text = gate.summary("Gate", ["w alloc_blocks: 1 -> 2"], "| table |")
+        self.assertLess(text.index("w alloc_blocks: 1 -> 2"), text.index("| table |"))
+        self.assertIn("1 failing", text)
+
+    def test_a_pass_has_only_the_table(self):
+        self.assertNotIn("failing", gate.summary("Gate", [], "| table |"))
+
+
 class Instructions(unittest.TestCase):
     def test_a_missing_valgrind_fails_unless_instructions_are_skipped(self):
         with mock.patch.object(gate.shutil, "which", return_value=None):
@@ -52,11 +62,18 @@ class Instructions(unittest.TestCase):
 
 
 class CorpusWorkloadsTest(unittest.TestCase):
-    def test_a_missing_project_fails_with_the_fetch_command(self):
-        with tempfile.TemporaryDirectory() as empty, mock.patch.object(gate, "CORPUS", Path(empty)):
-            with self.assertRaises(SystemExit) as raised:
-                gate.corpus_workloads(Path(empty), [{"path": "o--r/main.jai"}])
-        self.assertIn("gate.py --fetch", str(raised.exception))
+    def test_a_missing_project_fails_its_own_workload_with_the_fetch_command(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "corpus/o--here").mkdir(parents=True)
+            entries = [{"path": "o--gone/main.jai"}, {"path": "o--here/main.jai"}]
+            with mock.patch.object(gate, "CORPUS", root / "corpus"), \
+                 mock.patch.object(gate.Sandbox, "available", return_value=None):
+                gone, here = gate.corpus_workloads(root / "scratch", entries)
+            self.assertEqual((gone[0], here[0]), ("o--gone/check", "o--here/check"))
+            self.assertTrue(here[1].is_dir())
+            with self.assertRaisesRegex(gate.Failed, r"o--gone.*gate\.py --fetch"):
+                gate.measure(root / "jaic", root / "scratch", gone, False)
 
     def test_every_listed_project_is_fetched_once(self):
         entries = [{"path": "a--b/x.jai"}, {"path": "a--b/y/z.jai"}, {"path": "c--d--e/m.jai"}]
@@ -68,6 +85,17 @@ class CorpusWorkloadsTest(unittest.TestCase):
 
 
 class WorkloadFolders(unittest.TestCase):
+    def test_the_reader_names_its_program_without_backslashes(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(gate, "corpus_workloads", return_value=[]), \
+                mock.patch.object(gate.benchgen, "generate", return_value={"main.jai": ""}):
+            # A scratch folder as Windows writes it: in a Jai string `\U` would start an escape.
+            scratch = Path(tmp) / "a\\Users"
+            with mock.patch.object(Path, "as_posix", lambda self: str(self).replace("\\", "/")):
+                gate.workloads(scratch)
+            reader = (scratch / "gen-2k-meta" / "run" / "main.jai").read_text(encoding="utf-8")
+            added = next(line for line in reader.splitlines() if "add_build_file" in line)
+            self.assertNotIn("\\", added)
+
     def test_no_workload_has_a_neighbouring_program_to_scan(self):
         """jaic's unused-parameter rule reads the `.jai` files beside the entry file's folder and in the folders
         of its parent, so a workload with neighbours would count their size too."""
@@ -88,6 +116,22 @@ class WorkloadFolders(unittest.TestCase):
             for name, directory, *_ in found:
                 self.assertEqual([p for p in directory.parent.iterdir() if p.is_dir()], [directory.parent / directory.name],
                                  name)
+
+
+class UnusedImports(unittest.TestCase):
+    def test_each_imports_one_module_and_uses_nothing_of_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            found = gate.unused_import_workloads(Path(folder))
+            texts = {name: (directory / "main.jai").read_text(encoding="utf-8") for name, directory, _ in found}
+        self.assertEqual(texts, {
+            "unused-none/check": "main :: () {}\n",
+            "unused-basic/check": '#import "Basic";\nmain :: () {}\n',
+            "unused-file/check": '#import "File";\nmain :: () {}\n',
+            "unused-hash-map/check": '#import "Extensions/Hash_Map";\nmain :: () {}\n',
+            "unused-http/check": '#import "Extensions/Http";\nmain :: () {}\n',
+            "unused-ui/check": '#import "Extensions/UI";\nmain :: () {}\n',
+        })
+        self.assertEqual({tuple(args) for *_, args in found}, {("-check",)})
 
 
 class ExpectedFailure(unittest.TestCase):

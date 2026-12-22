@@ -26,6 +26,7 @@ import tempfile
 from pathlib import Path
 
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from fetch import VERSIONS, fetch, major_of
 from repo_output import output_dir
 from run import CONFORMANCE, build_regress_lib, pg_config, run_suite
@@ -108,7 +109,7 @@ def json_literals(regress: Path) -> list[tuple[str, str]]:
 
     for pattern in JSON_FILES:
         for path in sorted((regress / "sql").glob(pattern + ".sql")):
-            for text, before, after in sql_literals(path.read_text(errors="replace")):
+            for text, before, after in sql_literals(path.read_text(errors="replace", encoding="utf-8")):
                 if cast := JSON_CAST.match(after):
                     kind = cast.group(1).lower()
                 elif typed := JSON_TYPE.search(before):
@@ -145,7 +146,7 @@ def start_cluster(config: str, data: Path, socket_dir: Path, port: int, env: dic
 
     subprocess.run([bindir / "initdb", "-D", data, "-U", "postgres", "-A", "trust", "--no-sync"], check=True, env=env, stdout=subprocess.DEVNULL)
 
-    with open(data / "postgresql.conf", "a") as conf:
+    with open(data / "postgresql.conf", "a", encoding="utf-8") as conf:
         conf.write(f"listen_addresses = ''\nport = {port}\nunix_socket_directories = '{socket_dir}'\nfsync = off\n")
 
     subprocess.run([bindir / "pg_ctl", "-D", data, "-l", data / "server.log", "-w", "start"], check=True, env=env, stdout=subprocess.DEVNULL)
@@ -185,7 +186,7 @@ def main() -> int:
 
     literals = out / "json-literals.txt"
     write_literals(literals, json_literals(regress))
-    print(f"{len(literals.read_text().splitlines())} json literals harvested from the regression files")
+    print(f"{len(literals.read_text(encoding="utf-8").splitlines())} json literals harvested from the regression files")
 
     build = out / "build"
     build.mkdir(exist_ok=True)

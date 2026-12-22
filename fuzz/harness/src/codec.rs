@@ -40,7 +40,7 @@ pub fn codec(data: &[u8]) {
                 );
             }
         }
-        5 => jaic_cranelift::check_unwind_bytes(rest),
+        5 => jaic_direct::check_cache_bytes(rest),
         _ => {
             let dir = std::env::temp_dir().join(format!("jai-fuzz-codec-{}", std::process::id()));
             let segment = dir.join("0000000000000000000000000000000000000000-seg.jcs");

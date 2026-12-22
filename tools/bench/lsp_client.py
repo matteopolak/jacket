@@ -64,6 +64,34 @@ def darwin_task_times():
 TASK_TIMES = darwin_task_times()
 
 
+def darwin_instructions():
+    """A reader of the instructions a process has executed so far (`ri_instructions` of
+    `proc_pid_rusage(RUSAGE_INFO_V4)`), by pid on macOS. None elsewhere or when libproc cannot be loaded.
+    The count does not depend on the machine's load, which is why probes report it beside the time."""
+    if sys.platform != 'darwin':
+        return None
+    try:
+        import ctypes
+        import ctypes.util
+
+        libproc = ctypes.CDLL(ctypes.util.find_library('proc') or '/usr/lib/libproc.dylib')
+        libproc.proc_pid_rusage.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_void_p]
+        uuid_words, instructions_word = 2, 29  # rusage_info_v4: a 16-byte uuid, then counters; ri_instructions is the 30th
+
+        def read(pid: int):
+            buffer = (ctypes.c_uint64 * 64)()
+            if libproc.proc_pid_rusage(pid, 4, ctypes.byref(buffer)) != 0:
+                return None
+            return buffer[uuid_words + instructions_word]
+
+        return read
+    except (OSError, AttributeError, ValueError):
+        return None
+
+
+TASK_INSTRUCTIONS = darwin_instructions()
+
+
 # ---------------------------------------------------------------------------------------- client
 
 class Timeout(Exception):
@@ -132,10 +160,10 @@ def server_pid(pid: int) -> int:
     """`pid`, or the process it runs the server in: bubblewrap (the Linux sandbox) forks the command, and the
     sandbox process only waits for it."""
     for _ in range(8):
-        if not Path(f'/proc/{pid}/comm').exists() or Path(f'/proc/{pid}/comm').read_text().strip() != 'bwrap':
+        if not Path(f'/proc/{pid}/comm').exists() or Path(f'/proc/{pid}/comm').read_text(encoding='utf-8').strip() != 'bwrap':
             break
         children = Path(f'/proc/{pid}/task/{pid}/children')
-        if not children.exists() or not (kids := children.read_text().split()):
+        if not children.exists() or not (kids := children.read_text(encoding="utf-8").split()):
             break
         pid = int(kids[0])
     return pid
@@ -154,13 +182,22 @@ class Client:
         self.job = None
         # No lookup for a newer release: it would reach the network and add a process to the timing.
         env = {**(os.environ if env is None else env), 'JACKET_NO_UPDATE_CHECK': '1'}
-        self.process = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                        stderr=self.stderr, **NEW_GROUP)
+        sandbox = getattr(command, 'sandbox', None)
         if sys.platform == 'win32':
             from bench import winjob
-            self.job = winjob.Job()
-            self.job.assign(int(self.process._handle))
             self.peak_bytes = 0
+            if sandbox:
+                # A server in the bench sandbox starts inside its AppContainer, in the job.
+                self.process = winjob.Piped(command.command, cwd, env, self.stderr, sandbox.security())
+                self.job = self.process.job
+            else:
+                self.process = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.PIPE,
+                                                stdout=subprocess.PIPE, stderr=self.stderr, **NEW_GROUP)
+                self.job = winjob.Job()
+                self.job.assign(int(self.process._handle))
+        else:
+            self.process = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                            stderr=self.stderr, **NEW_GROUP)
         self.next_id = 1
         self.responses: dict[int, tuple[float, dict]] = {}
         self.notifications: list[tuple[float, dict]] = []
@@ -308,7 +345,7 @@ class Client:
     def rss_mib(self) -> float | None:
         if self.job:
             return self.working_set_bytes() / 2**20
-        out = subprocess.run(['ps', '-o', 'rss=', '-p', str(self.process.pid)], capture_output=True, text=True)
+        out = subprocess.run(['ps', '-o', 'rss=', '-p', str(self.process.pid)], capture_output=True, text=True, encoding='utf-8')
         return int(out.stdout) / 1024 if out.stdout.strip().isdigit() else None
 
     def working_set_bytes(self) -> int:
@@ -320,7 +357,8 @@ class Client:
         return memory[0] if memory else 0
 
     def sample(self) -> dict | None:
-        """The server's CPU seconds (user, system) and RSS now, or None when they cannot be read."""
+        """The server's CPU seconds (user, system), RSS and, on macOS, instructions executed now, or None when they
+        cannot be read."""
         pid = server_pid(self.process.pid)
         if self.job:
             user, kernel = self.job.cpu_seconds()
@@ -328,13 +366,16 @@ class Client:
         stat = Path(f'/proc/{pid}/stat')
         try:
             if TASK_TIMES and (times := TASK_TIMES(pid)):
-                return {'cpu_user': times[0], 'cpu_sys': times[1], 'rss_mib': times[2] / 2**20}
+                reading = {'cpu_user': times[0], 'cpu_sys': times[1], 'rss_mib': times[2] / 2**20}
+                if TASK_INSTRUCTIONS and (instructions := TASK_INSTRUCTIONS(pid)) is not None:
+                    reading['instructions'] = instructions
+                return reading
             if stat.exists():
-                fields = stat.read_text().rsplit(')', 1)[1].split()
+                fields = stat.read_text(encoding="utf-8").rsplit(')', 1)[1].split()
                 ticks = os.sysconf('SC_CLK_TCK')
                 return {'cpu_user': int(fields[11]) / ticks, 'cpu_sys': int(fields[12]) / ticks,
                         'rss_mib': int(fields[21]) * os.sysconf('SC_PAGE_SIZE') / 2**20}
-            out = subprocess.run(['ps', '-o', 'utime=,stime=,rss=', '-p', str(pid)], capture_output=True, text=True)
+            out = subprocess.run(['ps', '-o', 'utime=,stime=,rss=', '-p', str(pid)], capture_output=True, text=True, encoding='utf-8')
             user, system, rss = out.stdout.split()
             return {'cpu_user': parse_cpu_time(user), 'cpu_sys': parse_cpu_time(system), 'rss_mib': int(rss) / 1024}
         except (OSError, ValueError, IndexError):
@@ -392,4 +433,6 @@ class Client:
         self.job.close()
         self.reader.join(2)
         self.process.stdout.close()
+        if hasattr(self.process, 'close'):
+            self.process.close()
         return winapi.mib(peak)

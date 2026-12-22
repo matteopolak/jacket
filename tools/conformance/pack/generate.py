@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the expected values for the Extensions/Pack tests, computed without the module.
 
-    PYTHONPATH=tools python3 tools/conformance/pack/generate.py [--output FILE]
+    python3 tools/conformance/pack/generate.py [--output FILE]
 
 `jacket test` runs it before building the tests when one reads `pack-conformance/`. The
 file goes to `target/pack-conformance/expected.jai` (the output directory) unless `--output` says
@@ -34,6 +34,9 @@ import struct
 from fractions import Fraction
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 
 
@@ -408,7 +411,7 @@ def write(path=None):
     """Write the expected values to `path` (default: `pack-conformance/expected.jai` of the output directory)."""
     path = Path(path) if path else output_dir("pack-conformance", "expected.jai")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(generate(), newline="\n")
+    path.write_text(generate(), newline="\n", encoding="utf-8")
     return path
 
 

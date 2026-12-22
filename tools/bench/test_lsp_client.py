@@ -64,6 +64,15 @@ class AggregationTests(unittest.TestCase):
         self.assertEqual((result.wall.n, result.wall.median, result.wall.max), (3, 0.020, 0.030))
         self.assertEqual(result.info['samples'], 3)
 
+    def test_instructions_are_the_median_over_sessions_and_shown_with_the_work_done(self):
+        extra = {'instructions': 600e6, 'server_compiles': 0, 'server_declarations': 2}
+        a = self.record({'did_change_paste': cmd_lsp.Outcome(samples=[0.01], extra=extra)})
+        b = self.record({'did_change_paste': cmd_lsp.Outcome(samples=[0.01], extra={**extra, 'instructions': 800e6})})
+        result = cmd_lsp.pooled('did_change_paste', [a, b])
+        self.assertEqual(result.info['instructions'], 800e6)
+        self.assertEqual(lsp_report.instructions_text(result), '800 (0 compiled, 2 replaced)')
+        self.assertEqual(lsp_report.instructions_text(Result(info={})), '-')
+
     def test_failure_in_some_sessions_is_noted_but_the_rest_count(self):
         good = self.record({'x': cmd_lsp.Outcome(samples=[0.1])})
         bad = self.record({'x': cmd_lsp.Outcome(Status.FAILED, 'timeout')})

@@ -14,6 +14,10 @@ from __future__ import annotations
 import unicodedata
 
 
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 OUTPUT = ROOT / "stdlib" / "Extensions" / "Postgres" / "saslprep_data.jai"
@@ -58,7 +62,7 @@ def main() -> None:
         *rows("SASLPREP_CHARS", chars),
         "",
     ]
-    OUTPUT.write_text("\n".join(out), newline="\n")
+    OUTPUT.write_text("\n".join(out), newline="\n", encoding="utf-8")
     print(f"{OUTPUT}: {len(keys)} mappings")
 
 

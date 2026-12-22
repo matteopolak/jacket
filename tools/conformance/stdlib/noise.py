@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the expected values for the Extensions/Noise tests, computed without the module.
 
-    PYTHONPATH=tools python3 tools/conformance/stdlib/noise.py [--output FILE]
+    python3 tools/conformance/stdlib/noise.py [--output FILE]
 
 Three sources, all in float64 with the Python standard library only:
 
@@ -42,6 +42,9 @@ import re
 import struct
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from generators import exact_math
 from repo_output import output_dir
 from toolkit.repo import ROOT
@@ -237,7 +240,7 @@ PMASK = 2047
 
 
 def read_gradient_tables():
-    text = (ROOT / "stdlib/Extensions/Noise/simplex_gradients.jai").read_text()
+    text = (ROOT / "stdlib/Extensions/Noise/simplex_gradients.jai").read_text(encoding="utf-8")
     tables = {}
     for dims in (2, 3, 4):
         body = re.search(rf"GRADIENTS_{dims}D :: float64\.\[(.*?)\];", text, re.DOTALL).group(1)
@@ -977,7 +980,7 @@ def main():
     parser.add_argument("--output", type=Path, help="the file to write (default: target/noise-conformance/expected.jai)")
     path = parser.parse_args().output or output_dir("noise-conformance", "expected.jai")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(generate(), newline="\n")
+    path.write_text(generate(), newline="\n", encoding="utf-8")
     print(path)
 
 

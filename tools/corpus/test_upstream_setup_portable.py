@@ -1,26 +1,29 @@
-"""Setup commands of the sweep cases run on macOS and Linux, so they must mean the same on both."""
+"""The `setup` steps of the sweep cases must mean the same on every host that runs them."""
 
+import re
 import unittest
 
 from corpus import upstream_manifest
 
 
-def setup_commands(case: dict):
-    for command in case.get("setup", []):
-        if isinstance(command, list):
-            yield command
-
-
 class PortableSetup(unittest.TestCase):
-    def test_in_place_sed_edits_attach_the_backup_suffix_to_the_flag(self):
-        # `sed -i EXPR` is a script on GNU sed and a backup suffix on BSD sed, and `sed -i ""` fails on GNU sed:
-        # `-i.bak` is the one spelling both read the same way.
-        manifest = upstream_manifest.MANIFEST
+    def test_no_step_runs_sed(self):
+        # GNU and BSD sed read `-i` differently, and Git for Windows' cannot start in the sandbox:
+        # a text change is an `edit` or `append` step (corpus/setup_edits.py).
         wrong = [
             case["id"]
-            for case in upstream_manifest.cases(manifest)
-            for command in setup_commands(case)
-            if command[:1] == ["sed"] and any(flag == "-i" for flag in command[1:2])
+            for case in upstream_manifest.cases()
+            for command in case.get("setup", [])
+            if isinstance(command, list) and any(re.search(r"(^|[\s;&|])sed\s", f"{part} ") for part in command)
+        ]
+        self.assertEqual(wrong, [])
+
+    def test_cases_run_on_windows_start_no_program(self):
+        wrong = [
+            case["id"]
+            for case in upstream_manifest.cases()
+            if "windows-x64" in case.get("only", [])
+            and not all(isinstance(step, dict) for step in case.get("setup", []))
         ]
         self.assertEqual(wrong, [])
 

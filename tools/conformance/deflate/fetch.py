@@ -20,7 +20,7 @@ A line is `name container outcome input length crc32 adler32`: the container is 
 outcome is `ok`, or the way `inflate` must fail (`corrupt`, `truncated`, `checksum`, `trailing`, `unsupported`); the
 input is hex; the rest describe the expected output of an `ok` case (`-` otherwise).
 
-Example: PYTHONPATH=tools python3 tools/conformance/deflate/fetch.py
+Example: python3 tools/conformance/deflate/fetch.py
 """
 from __future__ import annotations
 
@@ -30,6 +30,9 @@ import tarfile
 import zlib
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 from toolkit.test_data import archive as test_archive
 from toolkit.test_data import repo_file, source

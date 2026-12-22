@@ -130,7 +130,7 @@ def thermal_state() -> dict:
     temps = []
     for zone in zones:
         try:
-            temps.append(int(zone.read_text()) / 1000)
+            temps.append(int(zone.read_text(encoding="utf-8")) / 1000)
         except (OSError, ValueError):
             continue
     return {'source': 'sysfs', 'throttled': None, 'max_temp_c': max(temps) if temps else None}
@@ -145,7 +145,7 @@ def power_source() -> str:
     supplies = sorted(Path('/sys/class/power_supply').glob('*/online'))
     for supply in supplies:
         try:
-            if supply.read_text().strip() == '1':
+            if supply.read_text(encoding="utf-8").strip() == '1':
                 return 'ac'
         except OSError:
             continue
@@ -162,7 +162,7 @@ def free_memory_mib() -> float | None:
     if sys.platform == 'darwin':
         return parse_vm_stat(output('vm_stat'))
     try:
-        return parse_meminfo(Path('/proc/meminfo').read_text())
+        return parse_meminfo(Path('/proc/meminfo').read_text(encoding='utf-8'))
     except OSError:
         return None
 
@@ -239,7 +239,7 @@ def purge_caches() -> tuple[bool, str]:
     failure = ''
     for command in (['/usr/sbin/purge'], ['sudo', '-n', '/usr/sbin/purge']):
         try:
-            done = subprocess.run(command, capture_output=True, text=True, timeout=120)
+            done = subprocess.run(command, capture_output=True, text=True, timeout=120, encoding="utf-8")
         except (OSError, subprocess.TimeoutExpired) as error:
             failure = f'purge unavailable: {error}'
             continue

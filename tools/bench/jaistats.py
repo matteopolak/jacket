@@ -17,6 +17,9 @@ import re
 import statistics
 from collections import Counter
 from pathlib import Path
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 
@@ -176,7 +179,7 @@ def main() -> None:
     nested = []
     for path in files:
         try:
-            raw = path.read_text(errors="replace")
+            raw = path.read_text(errors="replace", encoding="utf-8")
         except OSError:
             continue
         if raw.count("\n") > a.max_file_lines:
@@ -309,7 +312,7 @@ def main() -> None:
     }
     text = json.dumps(shape, indent=2) + "\n"
     if a.out:
-        a.out.write_text(text)
+        a.out.write_text(text, encoding="utf-8")
     print(text)
 
 

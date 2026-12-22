@@ -52,6 +52,15 @@ const fixtures: [string, PlayFiles, number, string?][] = [
   ],
   ['void entry', { 'main.jai': 'main :: () {}' }, 0],
   [
+    "the page's wall clock",
+    {
+      'main.jai':
+        '#import "Basic"; main :: () { print("%\\n", to_calendar(current_time_consensus(), .UTC).year); }',
+    },
+    0,
+    `${new Date().getUTCFullYear()}\n`,
+  ],
+  [
     'standard library output',
     { 'main.jai': '#import "Basic"; main :: () { print("hi %\\n", 42); }' },
     0,
@@ -72,6 +81,25 @@ assert(
   missing.diagnostics.some((item) => /missing/.test(item.message)),
   'Unknown names are reported as diagnostics',
 );
+// Recursion ends where the interpreter's own limits are, in `main` and at compile time, and the
+// engine goes on: the JavaScript stack, which is much smaller, is no limit.
+const deep = 'deep :: (n: int) -> int { return ifx n then 1 + deep(n - 1) else 0; }';
+const recursion = (body: string) =>
+  engine.play({ 'main.jai': `#import "Basic"; ${deep} ${body}` }, 'main.jai');
+const returned = recursion('N :: #run deep(3000); main :: () { print("% %\\n", N, deep(3000)); }');
+assert.deepEqual(returned.diagnostics, []);
+assert.equal(returned.stdout, '3000 3000\n');
+for (const body of [
+  'main :: () { print("%\\n", deep(1_000_000)); }',
+  'N :: #run deep(1_000_000); main :: () { print("%\\n", N); }',
+]) {
+  const { diagnostics } = recursion(body);
+  assert(
+    diagnostics.some((item) => /stack overflow/.test(item.message)),
+    JSON.stringify(diagnostics),
+  );
+}
+assert.equal(recursion('main :: () { print("%\\n", deep(3000)); }').stdout, '3000\n');
 // The bundled example workspaces (examples/<name>) run within the playground's budget.
 const examples = await checkSourceExamples(engine);
 console.log(

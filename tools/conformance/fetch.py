@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
-"""The one entry point for fetching the published test data (docs/maintainers/tools/test-data.md).
+"""The one entry point for fetching the published test data (tools/toolkit/test_data.py).
 
-    PYTHONPATH=tools python3 tools/conformance/fetch.py list        # the suites
-    PYTHONPATH=tools python3 tools/conformance/fetch.py json csv    # some of them
-    PYTHONPATH=tools python3 tools/conformance/fetch.py all         # every suite the stdlib tests read
+    python3 tools/conformance/fetch.py list        # the suites
+    python3 tools/conformance/fetch.py json csv    # some of them
+    python3 tools/conformance/fetch.py all         # every suite the stdlib tests read
 
 Each suite's pin is in `tools/test-data.toml`; the module named below turns the download into the files the tests
 read under `target/`. `tools/portable/build_portable.py data` fetches `all`. Suites with their own options (`gltf`
-samples, `http`, `pg`) are not part of `all`; run their `fetch.py` directly.
+samples, `pg`) are not part of `all`; run their `fetch.py` directly.
 """
 from __future__ import annotations
 
 import argparse
 import importlib
 import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 
 # suite: (module, function). The functions take no arguments and write under target/.
 SUITES = {
@@ -29,6 +32,10 @@ SUITES = {
     "uuid": ("conformance.uuid.fetch", "fetch"),
     "time_text": ("conformance.time.text_suite", "fetch"),
     "json": ("conformance.json.fetch", "fetch"),
+    "pl_mpeg": ("conformance.pl_mpeg.fetch", "fetch"),
+    "llhttp": ("conformance.http.fetch", "main"),
+    # The source tree `generate_jpeg.py` builds its reference programs from.
+    "libjpeg-turbo": ("conformance.image.generate_jpeg", "fetch"),
 }
 
 

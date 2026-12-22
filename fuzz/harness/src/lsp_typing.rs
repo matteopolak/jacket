@@ -55,7 +55,7 @@ pub fn lsp_typing(data: &[u8]) {
     let failures = super::on_compiler_stack(move || {
         let main = DocumentUri::parse("file:///workspace/main.jai").expect("valid uri");
         let library = DocumentUri::parse("file:///workspace/b.jai").expect("valid uri");
-        let environment = jai_wasm::lsp_environment;
+        let environment = crate::lsp_environment;
         let input = Input {
             setup: Vec::new(),
             docs: vec![(main, text), (library, LIBRARY.to_string())],
@@ -70,9 +70,8 @@ pub fn lsp_typing(data: &[u8]) {
             hang: None,
             outside: false,
             max_failures: 1,
-            // Well inside the target's timeout (fuzz/targets.json), which an instrumented build
-            // on a busy runner takes several times as long to reach as a release build does.
-            deadline: Some(Duration::from_secs(40)),
+            deadline: Some(super::input_deadline(120)),
+            declarations_only: false,
         };
         let report = typing_session::run(&input, config.clone(), Bytes(Unstructured::new(&script)));
         let mut failures = report.failures;

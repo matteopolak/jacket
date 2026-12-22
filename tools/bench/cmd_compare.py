@@ -430,7 +430,9 @@ class Comparison:
         seen = {n: self.observe(job, n, workdir) for n in names}
         reason = compare_outputs(seen[names[0]], seen[names[1]], compares_compiler_output(job.mode, workload.compare_output))
         if reason:
-            self.blocks.append(skipped_block(job, 'both', 'skipped', reason, source))
+            # A job only the candidate cannot do fails the comparison.
+            status = 'failed' if seen[names[1]].error and not seen[names[0]].error else 'skipped'
+            self.blocks.append(skipped_block(job, 'both', status, reason, source))
             return
         if all(seen[n].program for n in names):
             self.programs.append({'workload': workload.name, 'mode': job.mode.value,

@@ -24,15 +24,14 @@ import re
 import shutil
 import subprocess
 import sys
-import tarfile
 from pathlib import Path
 
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from fetch import VERSIONS, fetch, major_of
 from repo_output import output_dir, shared_output_dir
 from toolkit.cli import add_jaic_argument
-from toolkit.test_data import archive as test_archive
-from toolkit.test_data import source
+from toolkit.test_data import source, unpack
 from toolkit.host import brew_prefix
 from toolkit.process import NEW_GROUP, kill_tree
 from toolkit.repo import ROOT
@@ -88,11 +87,11 @@ TAP_SKIPS = {
 
 TAP_TIMEOUT = 900  # seconds for one TAP file
 
-IPC_RUN_VERSION = "IPC-Run-" + source("perl-ipc-run").get("version")
+IPC_RUN_VERSION = "IPC-Run-" + source("perl-ipc-run").get("tag")
 
 
 def pg_config(binary: str, flag: str) -> str:
-    return subprocess.run([binary, flag], check=True, capture_output=True, text=True).stdout.strip()
+    return subprocess.run([binary, flag], check=True, capture_output=True, text=True, encoding="utf-8").stdout.strip()
 
 
 def build_shim(jaic: Path, out: Path, server_bin: Path, prebuilt: Path | None) -> Path:
@@ -194,10 +193,10 @@ def run_suite(args, name: str, bindir: Path, regress: Path, libdir: Path, out: P
     print(f"== {name}: {' '.join(command)}", flush=True)
     # pg_regress deletes regression.out when every test passes, so the results come from its
     # output, kept in summary.txt.
-    run = subprocess.run(command, cwd=outdir, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    run = subprocess.run(command, cwd=outdir, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", encoding="utf-8")
     print(run.stdout, end="", flush=True)
     summary = outdir / "summary.txt"
-    summary.write_text(run.stdout, newline="\n")
+    summary.write_text(run.stdout, newline="\n", encoding="utf-8")
     return parse_results(summary)
 
 
@@ -210,7 +209,7 @@ def parse_results(path: Path) -> dict[str, bool]:
     if not path.exists():
         return results
 
-    for line in path.read_text(errors="replace").splitlines():
+    for line in path.read_text(errors="replace", encoding="utf-8").splitlines():
         if m := RESULT_TAP.match(line):
             results[m.group(2)] = m.group(1) == "ok"
         elif m := RESULT_OLD.match(line):
@@ -220,7 +219,7 @@ def parse_results(path: Path) -> dict[str, bool]:
 
 def ipc_run_lib() -> Path | None:
     """A directory to put on PERL5LIB for IPC::Run, or None when perl has it already. It is
-    downloaded from CPAN (pinned by digest) when missing: macOS ships without it."""
+    downloaded from its repository (pinned by commit) when missing: macOS ships without it."""
     if subprocess.run(["perl", "-MIPC::Run", "-e", "1"], capture_output=True).returncode == 0:
         return None
 
@@ -229,21 +228,9 @@ def ipc_run_lib() -> Path | None:
     if (target / ".complete").exists():
         return lib
 
-    archive = test_archive("perl-ipc-run")
-    if target.exists():
-        shutil.rmtree(target)
-    target.mkdir(parents=True)
+    unpack("perl-ipc-run", target)
 
-    prefix = f"{IPC_RUN_VERSION}/lib/"
-    with tarfile.open(archive, "r:gz") as tar:
-        members = []
-        for member in tar.getmembers():
-            if member.name.startswith(prefix):
-                member.name = member.name[len(IPC_RUN_VERSION) + 1:]
-                members.append(member)
-        tar.extractall(target, members=members, filter="data")
-
-    (target / ".complete").write_text("", newline="\n")
+    (target / ".complete").write_text("", newline="\n", encoding="utf-8")
     return lib
 
 
@@ -300,7 +287,7 @@ def run_tap_file(args, suite: dict, source: Path, bindir: Path, mode: str, out: 
         kill_tree(process)
         output, _ = process.communicate()
         output += f"\n# timed out after {TAP_TIMEOUT} seconds\n"
-    (work / "prove.log").write_text(output, newline="\n")
+    (work / "prove.log").write_text(output, newline="\n", encoding="utf-8")
     return parse_tap(output)
 
 
@@ -339,7 +326,7 @@ def run_tap(args) -> int:
             real = run_tap_file(args, suite, source, server_bin, "real", out, perl_path)
         elif suite.get("real", True):
             log = out / "tap" / "real" / Path(suite["file"]).stem / "prove.log"
-            real = parse_tap(log.read_text(errors="replace")) if log.exists() else {}
+            real = parse_tap(log.read_text(errors="replace", encoding="utf-8")) if log.exists() else {}
 
         if not shim:
             print(f"  {suite['file']}: no results; see {out / 'tap' / 'shim' / Path(suite['file']).stem / 'prove.log'}")
@@ -379,7 +366,7 @@ def read_skips() -> dict[str, str]:
     if not SKIP_FILE.exists():
         return skips
 
-    for line in SKIP_FILE.read_text().splitlines():
+    for line in SKIP_FILE.read_text(encoding="utf-8").splitlines():
         text = line.split("#", 1)
         name = text[0].strip()
         if name:

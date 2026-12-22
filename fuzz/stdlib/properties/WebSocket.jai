@@ -121,9 +121,12 @@ fuzz_websocket_round_trip :: (r: *Rng) {
     // One message in fragments, with a ping between two of them.
     at := 0;
     first := true;
+    fragments := 0;
 
     while true {
-        count := min(payload.count - at, below(r, 40));
+        // An exhausted input draws 0 for every number, so empty fragments stop after a while.
+        fragments += 1;
+        count := min(payload.count - at, ifx fragments <= 40 then below(r, 40) else 40);
         last := at + count >= payload.count;
         error := Target.ws_frame(*out, ifx first then opcode else Target.Ws_Opcode.CONTINUATION, .{ count, payload.data + at }, Target.Ws_Frame_Options.{ final = last, masked = sender == .CLIENT, key = key });
 

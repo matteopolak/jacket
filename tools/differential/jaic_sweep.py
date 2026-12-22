@@ -24,6 +24,7 @@ import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit import llvm
 from toolkit.host import brew_prefix
 from toolkit.process import NEW_GROUP, kill_tree
@@ -32,6 +33,7 @@ from toolkit.cli import add_jaic_argument
 from corpus import select_upstream_cases, upstream_manifest
 from fetch_upstreams import link_folder
 from repo_output import mark_upstream_standalone, upstream_root
+from corpus import setup_edits
 from corpus import upstream_sandbox as usb
 import threading
 
@@ -131,6 +133,12 @@ def setup_command(command, jaic, env):
         sys.exit(f"jaic_sweep: {jacket} is missing; build jacket beside jaic (cargo build -p jacket)")
     env = {**env, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
     return [str(jacket) if part == "{jacket}" else part for part in command], env
+
+
+def sandbox_reads(jaic, stdlib, upstream):
+    """What every upstream case may read. A case adds its own scratch folder and copy (`case_box`): the
+    temporary folder as a whole would show it the other cases' folders."""
+    return usb.jaic_reads(str(jaic), Path(stdlib), Path(upstream))
 
 
 def case_box(cid):
@@ -293,13 +301,12 @@ def use_native_libs():
     stdlib_runtime.use_native_libs(host_platform())
     if not os.environ.get("JAIC_NATIVE_LIBS"):
         return
-    # The Debug module's native helper is built into the stdlib tree of this checkout.
-    helper = ROOT / "stdlib/Debug/debug-native" / {
-        "darwin": "libdeveloper_tools_debug.dylib",
-        "win32": "developer_tools_debug.dll",
-    }.get(sys.platform, "libdeveloper_tools_debug.so")
-    if not helper.exists():
-        subprocess.run([sys.executable, str(ROOT / "tools/developer_checks/build_developer_debug.py")], check=True)
+    # The native helpers of the Debug and Check modules are built into the stdlib tree of this checkout.
+    for folder, name, script in (("Debug/debug-native", "developer_tools_debug", "build_developer_debug.py"),
+                                 ("Check/check-native", "developer_tools_check", "build_developer_check.py")):
+        file = {"darwin": f"lib{name}.dylib", "win32": f"{name}.dll"}.get(sys.platform, f"lib{name}.so")
+        if not (ROOT / "stdlib" / folder / file).exists():
+            subprocess.run([sys.executable, str(ROOT / "tools/developer_checks" / script)], check=True)
     # The source-built SDK providers (tools/native_libs/build_ci_native_bindings.py): the stdlib's rpmalloc
     # allocator and the other bound SDKs load them when they exist.
     providers = shared_output_dir("production-bindings", "native")
@@ -314,6 +321,20 @@ def physical_memory_gib():
         return 16
 
 
+def compiled_sources(jaic):
+    """The compiler sources a build of `jaic` read: cargo lists them in the `.d` file beside the binary,
+    without the modules this system's `cfg` leaves out. Every source file for a binary without one."""
+    depinfo = jaic.with_suffix(".d")
+
+    if depinfo.is_file():
+        listed = depinfo.read_text(encoding="utf-8").split(": ", 1)[1].strip()
+        paths = [Path(p.replace("\\ ", " ")) for p in re.split(r"(?<!\\) ", listed)]
+        return [p for p in paths if p.suffix == ".rs" and p.is_relative_to(ROOT / "crates")]
+
+    crates = ("jaic", "jaic-cli", "jaic-llvm", "jaic-native")
+    return [f for crate in crates for f in (ROOT / "crates" / crate / "src").rglob("*.rs")]
+
+
 def stale_sources(jaic):
     """A compiler source newer than the jaic binary: a stale build can lack limits that keep
     negative cases (unbounded recursion and the like) from exhausting memory."""
@@ -321,10 +342,9 @@ def stale_sources(jaic):
         built = jaic.stat().st_mtime
     except OSError:
         return None
-    for crate in ("jaic", "jaic-cli", "jaic-llvm", "jaic-native"):
-        for f in (ROOT / "crates" / crate / "src").rglob("*.rs"):
-            if f.stat().st_mtime > built:
-                return f.relative_to(ROOT)
+    for f in compiled_sources(jaic):
+        if f.is_file() and f.stat().st_mtime > built:
+            return f.relative_to(ROOT)
     return None
 
 
@@ -348,6 +368,17 @@ def workspace_flags(mode, windowed, metadata):
 # the nightly sweep gives them 600.
 CASE_TIMEOUT = 60.0
 UPSTREAM_TIMEOUT = 600.0
+
+
+def every_nth(found, stride: int) -> list:
+    """Every `stride`th case of each folder (the id up to its last `/`), in id order, so that a folder of any
+    size keeps a case. For example, `every_nth(cases("corpus"), 4)`."""
+    if stride <= 1:
+        return list(found)
+    folders = {}
+    for case in sorted(found, key=lambda case: case[0]):
+        folders.setdefault(case[0].rpartition("/")[0], []).append(case)
+    return [case for group in folders.values() for case in group[::stride]]
 
 
 def default_timeout(sets: list[str]) -> float:
@@ -425,7 +456,7 @@ def symbolizer():
     return llvm.tool("llvm-symbolizer")
 
 
-# `--coverage DIR`: where each native run's ingested coverage goes (docs/maintainers/tools/coverage.md).
+# `--coverage DIR`: where each native run's ingested coverage goes (tools/coverage/report.py).
 COVERAGE_DIR = None
 
 
@@ -447,7 +478,7 @@ def ingest_coverage(exe, source):
             *runs,
         ],
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8",
     )
     if done.returncode != 0:
         sys.exit(f"coverage ingest of {source} failed (exit {done.returncode}):\n{done.stdout}{done.stderr}")
@@ -582,23 +613,66 @@ def in_scratch_copy(case, c):
 def release_case(cid, box):
     """Deletes what case `cid` wrote: its scratch copy of the project and the sandbox folder `box` of its commands."""
     root = WORKDIRS.pop(cid, None)
+    if box:
+        box[0].close()
     for folder in (root, box[1] if box else None):
         if folder is not None:
             shutil.rmtree(folder, ignore_errors=True)
 
 
-def run_setup(c, jaic):
-    """Runs upstream case `c`'s setup commands in its entry point's folder. A missing folder skips
-    them: the case then fails as a missing entry point."""
-    cwd = (upstream_root(c) / c["path"]).parent
-    if not cwd.is_dir():
-        return
-    for command in c.get("setup", []):
-        box = case_box(c["id"])
+def has_edits(c):
+    return any(isinstance(step, dict) for step in c.get("setup", []))
+
+
+def setup_failure(number, step, why, output=""):
+    """The stderr of a case whose setup step `number` failed. Its first line is what the summary shows."""
+    text = json.dumps(step)
+    text = text if len(text) <= 100 else text[:97] + "..."
+    lines = output.strip().splitlines()
+    first = f": {lines[0]}" if lines else ""
+    return f"error: setup step {number} {why}: {text}{first}\n" + "".join(f"{line}\n" for line in lines[-20:])
+
+
+def run_setup_command(c, jaic, command, cwd):
+    """Runs one setup command of case `c`, confined. Returns (why it failed, its output) or None."""
+    box = case_box(c["id"])
+    try:
         command, env = setup_command(command, jaic, dict(os.environ))
         if box:
             command, env = usb.confine(box[0], box[1], command, env)
-        subprocess.run(command, cwd=cwd, env=env, capture_output=True, stdin=subprocess.DEVNULL)
+        try:
+            done = subprocess.run(command, cwd=cwd, env=env, capture_output=True, stdin=subprocess.DEVNULL)
+        except OSError as error:
+            return "could not start", str(error)
+    finally:
+        if box:
+            box[0].close()
+    if done.returncode == 0:
+        return None
+    return f"failed (exit {done.returncode})", (done.stderr + done.stdout).decode(errors="replace")
+
+
+def run_setup(c, jaic):
+    """Runs upstream case `c`'s setup steps in its entry point's folder, up to the first that fails,
+    and returns that failure's message, or None. A step is a command, or an edit of a file in the
+    case's scratch copy (`corpus.setup_edits`). A missing folder skips them: the case then fails as a
+    missing entry point."""
+    cwd = (upstream_root(c) / c["path"]).parent
+    if not cwd.is_dir():
+        return None
+    for number, step in enumerate(c.get("setup", []), 1):
+        if not isinstance(step, dict):
+            failed = run_setup_command(c, jaic, step, cwd)
+            if failed:
+                return setup_failure(number, step, *failed)
+        elif c["id"] not in WORKDIRS:
+            return setup_failure(number, step, "failed", "the case has no scratch copy to edit")
+        else:
+            try:
+                setup_edits.apply(step, cwd, WORKDIRS[c["id"]])
+            except setup_edits.SetupError as error:
+                return setup_failure(number, step, "failed", str(error))
+    return None
 
 
 def main():
@@ -635,6 +709,18 @@ def main():
         help="run upstream cases without the sandbox (otherwise refused where none exists, except on CI)",
     )
     ap.add_argument("--verbose", "-v", action="store_true")
+    ap.add_argument(
+        "--every",
+        type=int,
+        default=1,
+        metavar="N",
+        help="run only every Nth case of each folder, in id order (the release's profile training)",
+    )
+    ap.add_argument(
+        "--stop-on-missing-module",
+        action="store_true",
+        help="exit at the first failing case whose program imports a module that is not there, naming it",
+    )
     ap.add_argument(
         "--timeout",
         type=float,
@@ -683,7 +769,7 @@ def main():
     ap.add_argument(
         "--backend",
         default="",
-        choices=["", "llvm", "cranelift", "tpde", "direct"],
+        choices=["", "llvm", "direct"],
         help="code generator of native builds; prints which one wrote each build and why (implies --native)",
     )
     ap.add_argument(
@@ -756,6 +842,10 @@ def main():
         return chosen is None or cid in chosen
 
     global SANDBOX
+    # Case id -> the upstream repositories it reads that are not there; it fails and nothing of it runs.
+    unfetched = {}
+    # Case id -> why its setup failed; it fails and is not compiled.
+    setup_failed = {}
     if "upstream" in a.sets:
         mark_upstream_standalone(UPSTREAM)
         try:
@@ -767,33 +857,31 @@ def main():
         else:
             # Absolute: the default lookup goes through `crates/jaic/..`, which a sandbox does not mount.
             os.environ.setdefault("JAIC_STDLIB", str(ROOT / "stdlib"))
-            SANDBOX = {"reads": usb.jaic_reads(a.jaic, Path(os.environ["JAIC_STDLIB"]), UPSTREAM) + [Path(tempfile.gettempdir())]}
+            SANDBOX = {"reads": sandbox_reads(a.jaic, os.environ["JAIC_STDLIB"], UPSTREAM)}
         for c in upstream_manifest.cases(UPSTREAM_CASES):
             UPSTREAM_IDS.add(c["id"])
-        # Name every missing repository up front rather than failing partway through the run.
-        missing = sorted({
-            name
-            for c in upstream_manifest.cases(UPSTREAM_CASES)
-            if a.filter in c["id"] and wanted(c["id"])
-            for name in case_repositories(c)
-            if not (UPSTREAM / name).is_dir()
-        })
-        if missing:
-            sys.exit(f"jaic_sweep: {UPSTREAM} lacks {len(missing)} repositories (run tools/fetch_upstreams.py): {', '.join(missing)}")
+        for c in upstream_manifest.cases(UPSTREAM_CASES):
+            missing = sorted(n for n in case_repositories(c) if not (UPSTREAM / n).is_dir())
+            if missing:
+                unfetched[c["id"]] = missing
     # Upstream cases may name setup commands (building a C library the program loads); they run
     # once, serially, in the case's directory before any case starts.
     if "upstream" in a.sets:
         for c in upstream_manifest.cases(UPSTREAM_CASES):
-            if a.filter in c["id"] and wanted(c["id"]) and not (select_upstream_cases.pending(c) and not SANDBOX):
+            runnable = c["id"] not in unfetched and not (select_upstream_cases.pending(c) and not SANDBOX)
+            if a.filter in c["id"] and wanted(c["id"]) and runnable:
                 if copy_before_setup(c):
-                    if "copy" in c or (SANDBOX and needs_workdir(c, a.native)):
+                    # Edits never touch the pinned corpus, sandbox or not.
+                    if "copy" in c or has_edits(c) or (SANDBOX and needs_workdir(c, a.native)):
                         WORKDIRS[c["id"]] = make_workdir(c, a.native)
-                    run_setup(c, a.jaic)
+                    failure = run_setup(c, a.jaic)
+                    if failure:
+                        setup_failed[c["id"]] = failure
     todo = take_shard(
         [
             c
             for s in a.sets
-            for c in cases(s)
+            for c in every_nth(cases(s), a.every)
             if a.filter in c[0] and wanted(c[0]) and (not a.mode or c[2] == a.mode)
         ],
         a.shard,
@@ -809,6 +897,7 @@ def main():
 
         if (
             c is not None
+            and cid not in unfetched
             and cid not in WORKDIRS
             and not (cid in DISABLED_REASONS and not a.include_disabled)
             and not (select_upstream_cases.pending(c) and not SANDBOX)
@@ -860,6 +949,11 @@ def main():
             )
             if reason:
                 return cid, None, "", reason, PLATFORM_UNAVAILABLE
+        if cid in unfetched:
+            names = ", ".join(unfetched[cid])
+            return cid, False, "", f"error: upstream repository {names} was not fetched (tools/fetch_upstreams.py)", 1
+        if cid in setup_failed:
+            return cid, False, "", setup_failed[cid], 1
         # Source-check-only programs must never run (an uninitialized ring, say): they only build.
         windowed = mode == "run" and (
             metadata.get("source_check_only") is True
@@ -1010,6 +1104,10 @@ def main():
                 outcomes.append((cid, "pass", ""))
                 continue
             first = failure_cause(err, code, out)
+            missing = re.search(r"module `[^`]+` not found", err) if a.stop_on_missing_module else None
+            if missing:
+                pool.shutdown(wait=False, cancel_futures=True)
+                sys.exit(f"jaic_sweep: {cid}: {missing.group()}; no further case is run")
             failed.append((cid, first))
             outcomes.append((cid, "fail", first))
             if a.verbose:
@@ -1022,7 +1120,7 @@ def main():
                     for i, o, d in outcomes
                 ],
                 indent=1,
-            )
+            ), encoding="utf-8"
         )
     for root in [*WORKDIRS.values(), *CASE_SCRATCH]:
         shutil.rmtree(root, ignore_errors=True)

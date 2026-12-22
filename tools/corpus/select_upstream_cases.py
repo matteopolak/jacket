@@ -14,6 +14,7 @@ and is not `disabled` is selected, so a new Windows-only case needs no workflow 
 import argparse
 import sys
 from pathlib import Path
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from corpus.upstream_manifest import MANIFEST as CASES, cases
 
 
@@ -27,8 +28,8 @@ def pending(case: dict) -> bool:
 
 
 def select(cases: list[dict], platform: str) -> list[dict]:
-    """Enabled, reviewed cases restricted to (among others) `platform`. The jobs that use this run
-    unconfined (Windows has no sandbox), so a case awaiting review is never selected."""
+    """Enabled, reviewed cases restricted to (among others) `platform`. A runner whose
+    sandbox does not work runs them unconfined, so a case awaiting review is never selected."""
     return [c for c in cases if "disabled" not in c and not pending(c) and platform in c.get("only", [])]
 
 

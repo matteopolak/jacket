@@ -10,7 +10,7 @@ Here each shape of `tools/bench/scalegen.py` (and the language-server scenarios 
 executed are counted (valgrind's cachegrind, or `perf stat` with `--counter perf`), so the numbers do not move
 with the machine. The exponent is the least-squares slope of log(cost - floor cost) against log(size - floor
 size); a shape fails when it exceeds its limit (1.3 unless the shape says why not). Explained in
-docs/maintainers/tools/perf-gate.md.
+tools/bench/gate.py.
 """
 
 from __future__ import annotations
@@ -27,8 +27,9 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-import scalegen
-from bench.gate import FLAGS, IREFS
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+from bench import scalegen
+from bench.gate import FLAGS, IREFS, write_summary
 from toolkit.cli import add_jaic_argument
 from toolkit.repo import ROOT, cargo_binary
 
@@ -65,7 +66,7 @@ def parse_count(counter: str, stderr: str) -> int | None:
 def count_instructions(counter: str, command: list[str], cwd: Path, env: dict) -> int:
     try:
         run = subprocess.run([*counter_command(counter), *command], cwd=cwd, capture_output=True, text=True, env=env,
-                             timeout=TIMEOUT)
+                             timeout=TIMEOUT, encoding="utf-8")
     except subprocess.TimeoutExpired:
         raise RuntimeError(f"{' '.join(command)} in {cwd} ran past {TIMEOUT} s; a size this small should finish in seconds")
     found = parse_count(counter, run.stderr)
@@ -175,6 +176,17 @@ def results_for(shapes, measured) -> list[Result]:
     return results
 
 
+def table_of(results: list[Result]) -> str:
+    rows = ["| shape | exponent | last step | limit | floor | largest |\n|---|---:|---:|---:|---:|---:|"]
+    for r in results:
+        if r.error:
+            rows.append(f"| {r.name} | error | | {r.limit} | | |")
+        else:
+            rows.append(f"| {r.name} | {r.exponent:.2f} | {r.last:.2f} | {r.limit:.2f} | {r.floor[1] / 1e6:,.0f}M | "
+                        f"{r.points[-1][1] / 1e6:,.0f}M |")
+    return "\n".join(rows)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     add_jaic_argument(parser, profile="release")
@@ -208,19 +220,15 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="scaling-") as scratch:
         measured = run_jobs(jobs_for(args.jaic, args.session, args.stdlib, Path(scratch).resolve(), shapes, args.counter), args.jobs)
     results = results_for(shapes, measured)
-    print("| shape | exponent | last step | limit | floor | largest |\n|---|---:|---:|---:|---:|---:|")
-    for r in results:
-        if r.error:
-            print(f"| {r.name} | error | | {r.limit} | | |")
-        else:
-            print(f"| {r.name} | {r.exponent:.2f} | {r.last:.2f} | {r.limit:.2f} | {r.floor[1] / 1e6:,.0f}M | "
-                  f"{r.points[-1][1] / 1e6:,.0f}M |")
+    table = table_of(results)
+    print(table)
     if args.verbose:
         for r in results:
             print(r.line())
     failed = [r for r in results if r.failed]
     for r in failed:
         print(f"SCALING {r.line()}\n  guards: {r.why}", file=sys.stderr)
+    write_summary("Scaling", [r.line() for r in failed], table)
     return 1 if failed else 0
 
 

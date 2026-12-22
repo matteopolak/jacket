@@ -21,6 +21,9 @@ import argparse
 import json
 import random
 from pathlib import Path
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 INT_TYPES = ["int", "s32", "u32", "u8", "u16", "s64"]
@@ -1026,7 +1029,7 @@ def generate(
     shape: dict | None = None,
     trace: bool = False,
 ) -> dict[str, str]:
-    shape = shape or json.loads((ROOT / "tools" / "bench" / "corpus-shape.json").read_text())
+    shape = shape or json.loads((ROOT / "tools" / "bench" / "corpus-shape.json").read_text(encoding="utf-8"))
     return Gen(seed, shape, trace).generate(lines, files)
 
 
@@ -1052,10 +1055,10 @@ def main() -> None:
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     for name, text in generate(
-        a.lines, a.seed, a.files, json.loads(a.shape.read_text()), a.trace
+        a.lines, a.seed, a.files, json.loads(a.shape.read_text(encoding="utf-8")), a.trace
     ).items():
-        (a.out / name).write_text(text)
-    print(sum(p.read_text().count("\n") for p in a.out.glob("*.jai")), "lines")
+        (a.out / name).write_text(text, encoding="utf-8")
+    print(sum(p.read_text(encoding="utf-8").count("\n") for p in a.out.glob("*.jai")), "lines")
 
 
 if __name__ == "__main__":

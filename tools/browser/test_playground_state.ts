@@ -9,6 +9,9 @@ import {
   encode,
   formatConfig,
   fromBase64,
+  fromLink,
+  spaceOf,
+  exampleSpace,
   holds,
   moved,
   removed,
@@ -169,4 +172,17 @@ test('empty folders survive the saved workspace and are dropped from an address'
   const work = added(tree, 'keep', true);
   assert.deepEqual(JSON.parse(JSON.stringify(work)).folders, ['keep']);
   assert.doesNotMatch(encode(work, DEFAULTS), /keep/);
+});
+
+test('a link gets a space of its own, kept while it holds the same files', async () => {
+  const read = { files: { 'main.jai': 'a' }, active: 'main.jai', example: 'saver' };
+  const linked = fromLink(read, { ...one, space: exampleSpace('saver') });
+  const space = await spaceOf(linked);
+  assert.match(space, /^playground\/link\/[0-9a-f]{64}$/);
+  const other = { files: { 'main.jai': 'b' }, active: 'main.jai', example: 'saver' };
+  assert.notEqual(await spaceOf(fromLink(other, linked)), space);
+  // The page's own address after a reload, with the same files, keeps the space saved with them.
+  const saved = { ...read, files: { 'main.jai': 'a' }, space: exampleSpace('saver') };
+  assert.equal(await spaceOf(fromLink(read, saved)), 'playground/example/saver');
+  assert.equal(await spaceOf(one), 'playground/scratch');
 });

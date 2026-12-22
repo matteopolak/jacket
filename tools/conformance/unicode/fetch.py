@@ -3,11 +3,14 @@
 `target/unicode-conformance/`, where `stdlib/Extensions/Unicode/tests/conformance.jai` reads them.
 `tools/portable/build_portable.py data` runs this too.
 
-Example: PYTHONPATH=tools python3 tools/conformance/unicode/fetch.py
+Example: python3 tools/conformance/unicode/fetch.py
 """
 import argparse
 from types import SimpleNamespace
 from pathlib import Path
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from generators.gen_regex_unicode import open_source
 from repo_output import output_dir
 

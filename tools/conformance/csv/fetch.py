@@ -1,12 +1,15 @@
 """Fetch pinned csv-spectrum fixtures and make the CSV benchmark input.
 
-Run with PYTHONPATH=tools python3 tools/conformance/csv/fetch.py.
+Run with python3 tools/conformance/csv/fetch.py.
 """
 from __future__ import annotations
 
 import tarfile
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 from toolkit.test_data import archive, source as pin
 

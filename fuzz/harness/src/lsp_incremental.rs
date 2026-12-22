@@ -39,7 +39,7 @@ pub fn lsp_incremental(data: &[u8]) {
         let main = DocumentUri::parse("file:///workspace/main.jai").expect("valid uri");
         let library = DocumentUri::parse("file:///workspace/b.jai").expect("valid uri");
         let config_uri = DocumentUri::parse("file:///workspace/jacket.toml").expect("valid uri");
-        let environment = jai_wasm::lsp_environment;
+        let environment = crate::lsp_environment;
         let input = Input {
             setup: vec![(config_uri, "[project]\nentry = [\"main.jai\"]\n".to_string())],
             docs: vec![(main, text), (library, LIBRARY.to_string())],
@@ -51,8 +51,7 @@ pub fn lsp_incremental(data: &[u8]) {
             budget: Duration::from_secs(15),
             hang: None,
             max_failures: 1,
-            // Well inside the target's timeout (fuzz/targets.json).
-            deadline: Some(Duration::from_secs(40)),
+            deadline: Some(super::input_deadline(120)),
             ..Config::default()
         };
         let report = run_incremental(&input, config, Bytes(Unstructured::new(&script)));

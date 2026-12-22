@@ -3,7 +3,7 @@
 
 Usage: tools/bench/debug_cost.py --base JAIC_BEFORE [--jaic JAIC_AFTER]
 
-Two questions (docs/maintainers/compiler/compile-time-debugging.md, "Cost when not debugging"):
+Two questions (docs/tools/debugging-compile-time-code.md):
 
 1. Does a compile that is not debugged execute more instructions than before the debugger existed? The
    same compile (the standard library and a `#run` that loops a million times) is counted under
@@ -24,6 +24,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.gate import parse_instructions
 from toolkit.cli import add_jaic_argument
 from toolkit.repo import stdlib_env
@@ -56,7 +57,7 @@ def counted(command, scratch, stdin=None, drive=None):
     """The instructions `command` executes under cachegrind; `drive` talks to it over its pipes."""
     wrapped = ["valgrind", "--tool=cachegrind", "--cache-sim=no", "--cachegrind-out-file=/dev/null", *command]
     process = subprocess.Popen(
-        wrapped, cwd=scratch, env=stdlib_env(), text=drive is None, stdin=subprocess.PIPE if drive else None,
+        wrapped, cwd=scratch, env=stdlib_env(), encoding="utf-8" if drive is None else None, stdin=subprocess.PIPE if drive else None,
         stdout=subprocess.PIPE if drive else subprocess.DEVNULL, stderr=subprocess.PIPE,
     )
     if drive:
