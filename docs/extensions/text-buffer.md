@@ -1,29 +1,32 @@
 # Text buffer
 
-An editable UTF-8 buffer for editors: a piece table with line lookup, undo and redo, and grapheme and word movement. It is the text model of the UI text widgets and the example editor. Usage is in the module's doc comment.
+`Extensions/Text_Buffer` is an editable UTF-8 buffer for editors, a piece table with line lookup, undo and redo and grapheme and word movement, and is the text model of the [UI](ui.md) text widgets and the example editor.
 
-## Offsets and returned text
+```jai
+#import "Basic";
+#import "Extensions/Text_Buffer";
 
-- Offsets are bytes. Move with the grapheme functions to keep cursors on boundaries.
-- `line_text` and `text_range` results are invalid after the next edit.
+main :: () {
+    buffer: Text_Buffer;
+    defer free_buffer(*buffer);
+    set_text(*buffer, "hello world\nsecond line");
 
-## Undo
+    insert(*buffer, 5, ",");
+    print("% | % lines\n", line_text(*buffer, 0), line_count(*buffer));
+    undo(*buffer);
+    print("%\n", line_text(*buffer, 0));
+    print("% %\n", line_of_offset(*buffer, 14), next_word(line_text(*buffer, 0), 0));
+}
+```
 
-Each edit is recorded as `(offset, removed, inserted, group)`. Adjacent typing or deletion merges into one undo step.
+```text
+hello, world | 2 lines
+hello world
+1 5
+```
 
-- `begin_group` and `end_group` make several edits one step.
-- `seal_undo` stops merging. Call it when the cursor moves.
+Offsets are bytes, so move with the grapheme functions to keep cursors on boundaries, and what `line_text` and `text_range` return is invalid after the next edit. Each edit is recorded as `(offset, removed, inserted, group)` with adjacent typing or deletion merging into one undo step; `begin_group` and `end_group` make several edits one step and `seal_undo`, to be called when the cursor moves, stops merging.
 
-## Watching changes
+`watch_changes(buffer, data, proc)` calls `proc` after every change with the offset and the bytes removed and inserted, undo and redo reporting each step and `set_text` the whole text replaced; `moved_offset` says where a position is after a change, for carets and selections that follow the text, and `stop_watching` removes a watcher. The grapheme helpers are re-exported from [Unicode](unicode.md) and follow its extended cluster rules, the second result reporting invalid UTF-8 or limits, and moving backwards backs up to a guaranteed boundary, which keeps regional indicator pairs and long combining sequences right. Words go by character class, and `graphemes.jai` decodes with replacement characters for rendering.
 
-`watch_changes(buffer, data, proc)` calls `proc` after every change with the offset, the bytes removed and the bytes inserted. Undo and redo report each step they apply, and `set_text` reports the whole text replaced. `moved_offset` gives where a position is after a change, for carets and selections that follow the text. `stop_watching` removes a watcher.
-
-## Grapheme and word movement
-
-Grapheme helpers are re-exported from [Unicode](unicode.md) and follow its extended cluster rules. Their second result reports invalid UTF-8 or limits. Reverse movement backs up to a guaranteed boundary, which preserves regional-indicator parity and long combining sequences. Word movement goes by character class. Replacement decoding for rendering is in `graphemes.jai`.
-
-## Storage layout
-
-- Loaded text lives in `original`, which is never modified. Typing goes into `added`, which is append only.
-- `pieces` are ordered `{from_added, start, length}` runs. An edit splits at most two.
-- `line_starts` is a sorted offset array, so `line_of_offset` is a binary search.
+Loaded text stays in `original`, never modified, typing goes into `added`, append only, `pieces` are ordered `{from_added, start, length}` runs of which an edit splits at most two, and `line_starts` is a sorted array of offsets, so `line_of_offset` is a binary search.
