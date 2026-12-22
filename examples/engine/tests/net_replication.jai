@@ -73,3 +73,32 @@ entities_and_components_reach_every_client :: (t: *Test) {
     net_rig_run(rig, 60);
     for client: rig.clients assert(net_remote_count(client.net) == 4);
 } @test
+
+Net_Follow :: struct @Replicated {
+    target: Entity;
+}
+
+entity_references_in_components_reach_the_client :: (t: *Test) {
+    net_replicate(Net_Follow);
+
+    rig := net_rig(2, .{ latency = 0.02 });
+
+    defer net_rig_free(rig);
+    client := net_rig_client(rig);
+    server := rig.server.game;
+
+    leader := spawn_with(*server.world, Transform.{}, Networked.{});
+    other := spawn_with(*server.world, Transform.{}, Networked.{});
+    follower := spawn_with(*server.world, Transform.{}, Net_Follow.{ leader }, Networked.{});
+
+    net_rig_run(rig, 60);
+
+    copy := net_remote_entity(client.net, net_id_of(server, follower));
+
+    expect(get(*client.game.world, copy, Net_Follow).target == net_remote_entity(client.net, net_id_of(server, leader)));
+
+    // A change travels in a snapshot.
+    get(*server.world, follower, Net_Follow).target = other;
+    net_rig_run(rig, 60);
+    expect(get(*client.game.world, copy, Net_Follow).target == net_remote_entity(client.net, net_id_of(server, other)));
+} @test

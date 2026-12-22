@@ -305,7 +305,7 @@ apply_component_updates :: (net: *Net, state: *Entity_State, base: *Entity_State
             init_default(*schema.components[i], target);
         }
 
-        entity_map = .{ net, entity_to_wire, wire_to_entity };
+        entity_map = net_entity_map(net);
         decode_struct(data, schema.components[i].codec, target);
         entity_map = .{};
         state_set(state, i, true);
@@ -769,6 +769,11 @@ send_connect :: (net: *Net) {
     bytes := pack_packet(.CONNECT, hello);
 
     send(net.transport, net.server_peer, bytes);
+}
+
+// The map `net` encodes and decodes with.
+net_entity_map :: (net: *Net) -> Entity_Map {
+    return .{ net, entity_to_wire, wire_to_entity };
 }
 
 // Entity handles inside components travel as network ids.
