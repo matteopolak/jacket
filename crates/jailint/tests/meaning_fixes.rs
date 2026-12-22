@@ -361,3 +361,16 @@ main :: () { f(1, 2); g(); }
 
     assert_eq!(lints.len(), 2, "{lints:?}");
 }
+
+#[test]
+fn a_suppression_is_not_stale_where_the_unused_import_rule_could_not_judge() {
+    let text = "#import \"Sort\"; // jailint: allow(unused_import)
+
+never_called :: (x: $T) -> T { return x; }
+
+main :: () {}
+";
+    let lints = lint_one("unused_suppression", text);
+
+    assert!(lints.is_empty(), "{lints:?}");
+}

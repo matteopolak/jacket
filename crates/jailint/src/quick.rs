@@ -115,10 +115,13 @@ fn lint_file(
     site.complete = complete;
     site.imports = imports;
     crate::run_meaning_rules(&meaning, &site, state, &suppressions, &source.path, out);
+    let held = jaic::meaning::rules::unused_import::held_back(&site).then_some("unused_import");
+
     crate::judge_suppressions(
         &meaning,
         &suppressions,
         std::iter::empty(),
+        held,
         complete,
         &source.path,
         out,

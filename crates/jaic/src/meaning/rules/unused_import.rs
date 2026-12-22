@@ -530,14 +530,25 @@ fn follow(
     }
 }
 
+/// A compile that stopped early (a failed `#assert`, an error), or a polymorphic procedure
+/// nothing calls, left code unchecked.
+fn all_checked(cx: &Site) -> bool {
+    cx.complete && cx.procs.iter().all(|p| p.clean || p.is_macro)
+}
+
+/// Whether the rule keeps quiet about an import that looks unused, so that nothing can be said
+/// about a suppression of it either.
+pub fn held_back(cx: &Site) -> bool {
+    !all_checked(cx) && cx.imports.iter().any(|u| !u.named)
+}
+
 pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
     // Generators import what their output might need.
     if cx.generated() {
         return;
     }
 
-    // A compile that stopped early (a failed `#assert`, an error) left code unchecked.
-    let all_checked = cx.complete && cx.procs.iter().all(|p| p.clean || p.is_macro);
+    let all_checked = all_checked(cx);
 
     for u in &cx.imports {
         if !u.named && !all_checked {

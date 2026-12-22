@@ -172,7 +172,10 @@ pub fn check(
                 continue;
             }
 
-            ran.push(rule.name);
+            if !(rule.name == "unused_import" && unused_import::held_back(&site)) {
+                ran.push(rule.name);
+            }
+
             let mut found = Vec::new();
 
             (rule.check)(&site, state, &mut found);

@@ -244,6 +244,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - `jailsp` diagnostics and completion no longer stall when an editor sends requests continuously.
 - `jailint` judges declarations under `#if` for the unused and unreachable rules.
 - `jailint` judges the parameters of procedures declared under `#if`.
+- `jailint` no longer calls an `unused_import` suppression stale where the rule could not judge.
 - `jailint` reports unused parameters that a local shadows or a nested procedure repeats.
 - An untrusted workspace runs the shipped standard library's `#run`s, so `Vec2` and structs holding it keep their types.
 - The editor example no longer redraws on every poll of the language server.

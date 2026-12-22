@@ -363,11 +363,13 @@ fn run_meaning_rules(
 }
 
 /// The names in `suppressions` that nothing used, once every rule has had its say: those of
-/// `meaning` and `others`, the other rules that ran.
+/// `meaning` and `others`, the other rules that ran, less `held`, one that kept quiet about what
+/// it could not judge.
 fn judge_suppressions(
     meaning: &[(&'static jaic::lints::LintInfo, Level)],
     suppressions: &jaic::suppress::Suppressions,
     others: impl Iterator<Item = &'static str>,
+    held: Option<&str>,
     complete: bool,
     path: &str,
     out: &mut Vec<Lint>,
@@ -380,7 +382,10 @@ fn judge_suppressions(
         return;
     }
 
-    let ran: Vec<&str> = others.chain(meaning.iter().map(|(i, _)| i.name)).collect();
+    let ran: Vec<&str> = others
+        .chain(meaning.iter().map(|(i, _)| i.name))
+        .filter(|name| Some(*name) != held)
+        .collect();
 
     for stale in suppressions.unused(&|name| jaic::suppress::could_judge(name, &ran)) {
         if suppressions.allows_rule(rule, stale.start) {
@@ -605,8 +610,17 @@ fn lint_file(
     );
 
     let ran = wanted.iter().map(|(r, _)| r.name);
+    let held = jaic::meaning::rules::unused_import::held_back(&cx.site).then_some("unused_import");
 
-    judge_suppressions(&meaning, &suppressions, ran, complete, &path, &mut out);
+    judge_suppressions(
+        &meaning,
+        &suppressions,
+        ran,
+        held,
+        complete,
+        &path,
+        &mut out,
+    );
 
     // A rule that was stopped reported only part of its findings.
     if jaic::interrupt::fired() {
