@@ -32,14 +32,22 @@ cf.CFDictionaryGetValue.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
 cf.CFDictionaryGetValue.restype = ctypes.c_void_p
 cf.CFNumberGetValue.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p]
 cf.CFRelease.argtypes = [ctypes.c_void_p]
+
+
+class CGPoint(ctypes.Structure):
+    # Passed by value. A `c_double * 2` argument would be passed as a pointer to it.
+    _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double)]
+
+
 cg.CGWindowListCopyWindowInfo.restype = ctypes.c_void_p
 cg.CGWindowListCopyWindowInfo.argtypes = [ctypes.c_uint32, ctypes.c_uint32]
 cg.CGEventCreateMouseEvent.restype = ctypes.c_void_p
-cg.CGEventCreateMouseEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_double * 2, ctypes.c_uint32]
+cg.CGEventCreateMouseEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint32, CGPoint, ctypes.c_uint32]
 cg.CGEventCreateKeyboardEvent.restype = ctypes.c_void_p
 cg.CGEventCreateKeyboardEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint16, ctypes.c_bool]
-cg.CGEventCreateScrollWheelEvent.restype = ctypes.c_void_p
-cg.CGEventCreateScrollWheelEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_int32, ctypes.c_int32]
+# Not `CGEventCreateScrollWheelEvent`, which is variadic and takes the second wheel on the stack on arm64.
+cg.CGEventCreateScrollWheelEvent2.restype = ctypes.c_void_p
+cg.CGEventCreateScrollWheelEvent2.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32] + [ctypes.c_int32] * 3
 cg.CGEventKeyboardSetUnicodeString.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(ctypes.c_uint16)]
 cg.CGEventSetFlags.argtypes = [ctypes.c_void_p, ctypes.c_uint64]
 cg.CGEventSetIntegerValueField.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int64]
@@ -198,13 +206,13 @@ class MacDesktop(Desktop):
         width, height = self.screen_size()
         self.position = (float(min(max(x, 0), width - 1)), float(min(max(y, 0), height - 1)))
         kind = MOUSE[self.down][2] if self.down else MOUSE_MOVED
-        self.post(cg.CGEventCreateMouseEvent(None, kind, (ctypes.c_double * 2)(*self.position), MOUSE[self.down or "left"][3]))
+        self.post(cg.CGEventCreateMouseEvent(None, kind, CGPoint(*self.position), MOUSE[self.down or "left"][3]))
 
     def button(self, name, down):
         if not self.let_through(name, down, down and self.over_target()):
             return
         kind = MOUSE[name][0 if down else 1]
-        event = cg.CGEventCreateMouseEvent(None, kind, (ctypes.c_double * 2)(*self.position), MOUSE[name][3])
+        event = cg.CGEventCreateMouseEvent(None, kind, CGPoint(*self.position), MOUSE[name][3])
         cg.CGEventSetIntegerValueField(event, 1, CLICK_STATE)
         self.down = name if down else None
         self.post(event)
@@ -212,7 +220,7 @@ class MacDesktop(Desktop):
     def wheel(self, dx, dy):
         if not self.over_target():
             return
-        self.post(cg.CGEventCreateScrollWheelEvent(None, SCROLL_UNIT_LINE, 2, dy, dx))
+        self.post(cg.CGEventCreateScrollWheelEvent2(None, SCROLL_UNIT_LINE, 2, dy, dx, 0))
 
     def key(self, name, down):
         system = self.flags & FLAGS["ctrl"] and name in SYSTEM_WITH_CTRL

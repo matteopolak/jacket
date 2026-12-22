@@ -131,6 +131,51 @@ class HealthTests(unittest.TestCase):
             run.check_healthy("step")
 
 
+@unittest.skipUnless(sys.platform == "darwin", "needs CoreGraphics")
+class MacEventTests(unittest.TestCase):
+    """The events the macOS driver builds, read back from CoreGraphics. Nothing is posted."""
+
+    BUTTON_NUMBER, SCROLL_VERTICAL, SCROLL_HORIZONTAL = 3, 11, 12
+
+    def setUp(self):
+        import ctypes
+
+        import macos
+
+        class Point(ctypes.Structure):
+            _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double)]
+
+        cg = macos.cg
+        cg.CGEventGetLocation.argtypes, cg.CGEventGetLocation.restype = [ctypes.c_void_p], Point
+        cg.CGEventGetIntegerValueField.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+        cg.CGEventGetIntegerValueField.restype = ctypes.c_int64
+        self.events = []
+        self.desktop = desktop = macos.MacDesktop.__new__(macos.MacDesktop)
+        desktop.flags, desktop.position, desktop.down, desktop.target, desktop.held = 0, (0.0, 0.0), None, None, set()
+        desktop.over_target = lambda: True
+
+        def keep(event):
+            point = cg.CGEventGetLocation(event)
+            fields = (self.BUTTON_NUMBER, self.SCROLL_VERTICAL, self.SCROLL_HORIZONTAL)
+            self.events.append(((point.x, point.y), [cg.CGEventGetIntegerValueField(event, f) for f in fields]))
+            macos.cf.CFRelease(event)
+
+        desktop.post = keep
+
+    def test_a_mouse_event_is_where_the_pointer_was_sent(self):
+        self.desktop.move(123, 45)
+        self.assertEqual(self.events[-1][0], (123.0, 45.0))
+        for number, name in enumerate(("left", "right", "middle")):
+            self.desktop.button(name, True)
+            self.desktop.button(name, False)
+            for point, fields in self.events[-2:]:
+                self.assertEqual((point, fields[0]), ((123.0, 45.0), number), name)
+
+    def test_the_wheel_turns_both_ways_by_what_was_asked(self):
+        self.desktop.wheel(2, -3)
+        self.assertEqual(self.events[-1][1][1:], [-3, 2])
+
+
 class InventoryTests(unittest.TestCase):
     def test_every_app_source_exists(self):
         for app in apps.APPS:
