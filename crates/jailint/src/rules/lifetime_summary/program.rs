@@ -504,11 +504,15 @@ impl Summaries {
 
             // An update finds what a build would: checked in every debug run that updates.
             #[cfg(debug_assertions)]
-            assert!(
-                jaic::interrupt::fired()
-                    || updated.same(&Universe::build(compiler, valid, entry_module, None)),
-                "updated call targets differ from a build"
-            );
+            {
+                let same = updated.same(&Universe::build(compiler, valid, entry_module, None));
+
+                // A stop cuts the build short, also one that arrives during it.
+                assert!(
+                    same || jaic::interrupt::fired(),
+                    "updated call targets differ from a build"
+                );
+            }
 
             Some(updated.into())
         });

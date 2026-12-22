@@ -4,9 +4,9 @@
 //! runs in this binary.
 use std::sync::Arc;
 
-use jai_language_server::{JsonSession, Limits};
+use jai_language_server::{JsonSession, Limits, Range, TextChange};
 use jaic::shared::Lock;
-use test_support::lsp::{file_uri, lean_environment, lean_session};
+use test_support::lsp::{file_uri, lean_environment, lean_session, open_file, position, project};
 
 use crate::LOCK;
 
@@ -396,4 +396,48 @@ fn a_publication_stopped_again_and_again_finishes() {
 
     reset();
     assert!(published, "the check never finished");
+}
+
+/// `main` calls through a variable, so an edit of its body updates the lifetime lints' table of
+/// call targets, which a debug build compares with a build of the whole table.
+const CALLS_THROUGH: &str = "\
+release :: (x: *int) {}
+keep :: (x: *int) {}
+main :: () {
+    f := release;
+    value: int;
+    f(*value);
+}
+";
+
+/// Input can arrive at any point of the lints that follow an edit, also as a debug build is
+/// making what it compares the update with. The stopped pass is thrown away, whatever it holds.
+#[test]
+fn input_at_any_point_of_an_edits_lints_stops_them() {
+    let _guard = lock();
+    let dir = project("stopped-targets", &[("main.jai", CALLS_THROUGH)]);
+    let at = CALLS_THROUGH.find("= release").unwrap();
+    let edit = TextChange {
+        range: Some(Range {
+            start: position(CALLS_THROUGH, at),
+            end: position(CALLS_THROUGH, at + "= release".len()),
+        }),
+        range_length: None,
+        text: "= keep".into(),
+    };
+
+    // The update's comparison build is among the first points the pass asks whether to stop.
+    for polls in 1..=16 {
+        reset();
+        let (mut session, uri, _) = open_file(&dir, "main.jai");
+
+        session.publications();
+        session
+            .change(&uri, 2, std::slice::from_ref(&edit))
+            .unwrap();
+        jaic::interrupt::stop_after(polls);
+        let _ = session.publications_unless_interrupted();
+    }
+
+    reset();
 }
