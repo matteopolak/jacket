@@ -71,13 +71,17 @@ env:
   CARGO_TERM_COLOR: always
 jobs:
   sanitizer:
-    name: ${{ matrix.sanitizer }} (ubuntu-24.04)
+    name: ${{ matrix.sanitizer }}, ${{ matrix.part }} (ubuntu-24.04)
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
         sanitizer: [address, thread]
+        # One job for each part: the compiler and the language server take over two hours each under ThreadSanitizer.
+        part: [compiler, language-server, native]
+        exclude:
+          - {sanitizer: thread, part: native}
     env:
       # The sanitizer instruments the standard library too (-Zbuild-std), or its allocations and
       # locks would be invisible to it.
@@ -107,9 +111,10 @@ jobs:
       # Sanitizers and -Zbuild-std need the pinned nightly (pins.json `rust_nightly`) and its standard library sources.
       - name: Install the pinned nightly
         run: python3 tools/ci/install_pinned.py rust --nightly --activate --component rust-src
-      # The language server's formatting tests run the built jaifmt (target/jaifmt), made here by
+      # The language server's formatting tests and some native tests run the built jaifmt (target/jaifmt), made here by
       # an uninstrumented compiler.
       - name: Build jaifmt
+        if: matrix.part != 'compiler'
         env:
           RUSTFLAGS: ''
           CFLAGS_x86_64_unknown_linux_gnu: ''
@@ -120,6 +125,7 @@ jobs:
       # windows, and none of the tests below does.
       # Threads and the interpreter are what a sanitizer is for.
       - name: Test the compiler, interpreter and syntax
+        if: matrix.part == 'compiler'
         run: |
           cargo test --no-fail-fast -Zbuild-std --target x86_64-unknown-linux-gnu --locked -j 2 \
             -p jaic -p jaic-syntax -p jailint -p jacket-config -- --test-threads 2
@@ -127,6 +133,7 @@ jobs:
       # server. In one process ThreadSanitizer's memory grows by about 25 MB a test and the runner
       # ends the job near the last ones, so the binary runs as several processes of at most 150 tests.
       - name: Test the language server
+        if: matrix.part == 'language-server'
         run: |
           python3 tools/ci/test_in_shards.py --package jai-language-server --test integration --size 150 -- \
             --no-fail-fast -Zbuild-std --target x86_64-unknown-linux-gnu --locked -j 2 -- --test-threads 2
@@ -134,7 +141,7 @@ jobs:
       # linker steps) and run the executables it builds; the executables themselves are not
       # sanitized (`jaic -sanitize` does that, in ci.yml). Under AddressSanitizer only.
       - name: Test the native code generation
-        if: matrix.sanitizer == 'address'
+        if: matrix.part == 'native'
         run: |
           cargo test --no-fail-fast -Zbuild-std --target x86_64-unknown-linux-gnu --locked -j 2 \
             -p jaic-cli --test native -- --test-threads 2
