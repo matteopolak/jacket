@@ -129,6 +129,9 @@ MODULES = {
     'Libc_ios': [],
     'Libc_windows': ['mingw_w64'],
     'Libc_wasm': ['wasi_sysroot'],
+    'GL_Stdio_linux': ['debian_sysroot'],
+    'GL_Stdio_macos': [],
+    'GL_Stdio_windows': ['mingw_w64'],
     'WASI_Libc': ['wasi_sysroot'],
     'WASI_Socket_Libc': ['wasi_sysroot'],
     'Vulkan': ['vulkan_headers', 'debian_sysroot'],
@@ -186,10 +189,14 @@ CPU_CONDITIONS = {'x64': 'CPU == .X64', 'arm64': 'CPU == .ARM64', 'x86': 'ARCHIT
                   's390x': 'ARCHITECTURE == .S390X', 'wasm32': 'ARCHITECTURE == .WASM32',
                   'wasm64': 'ARCHITECTURE == .WASM64'}
 
-# The parts of `internal/libc`'s declarations, one for each system, and the file of each below `declarations/`.
-LIBC_FOLDER = 'internal/bindings/libc-core'
-LIBC_MODULES = {'Libc_linux': 'linux', 'Libc_android': 'android', 'Libc_android_log': 'android-log', 'Libc_macos': 'macos',
-                'Libc_ios': 'ios', 'Libc_windows': 'windows', 'Libc_wasm': 'wasm'}
+# Small parts read from each system's own headers, one module per system, as {module: (folder, system)}: the C library
+# calls of `internal/libc`, and the stdio calls of `GL`. Each is written to `<folder>/declarations/<system>.jai`.
+SYSTEM_PARTS = {
+    **{module: ('internal/bindings/libc-core', system)
+       for module, system in (('Libc_linux', 'linux'), ('Libc_android', 'android'), ('Libc_android_log', 'android-log'),
+                              ('Libc_macos', 'macos'), ('Libc_ios', 'ios'), ('Libc_windows', 'windows'), ('Libc_wasm', 'wasm'))},
+    **{f'GL_Stdio_{system}': ('internal/bindings/gl-stdio', system) for system in ('linux', 'macos', 'windows')},
+}
 
 # Modules read once for each CPU, written as one file with each difference in an `#if CPU` block, so what the CPUs
 # share is stored once (`merge_systems.fold`): `declarations/linux-x64.jai`, `-arm64.jai` and the rest of X11 become
@@ -203,7 +210,7 @@ LAYOUT_MODULES = {'lz4', 'stb_vorbis', 'pl_mpeg', 'meshoptimizer', 'MojoShader',
 # needs are named here instead. SDL has no WebAssembly build.
 SDL_LINUX_DEFINES = ['-DSDL_config_h_', '-DHAVE_STDINT_H=1', '-DHAVE_STDLIB_H=1', '-DHAVE_STDIO_H=1', '-DHAVE_STRING_H=1']
 
-CPU_MERGED = {'X11', 'Windows', 'Curl', 'freetype', 'harfbuzz', 'stb_image', 'POSIX_macos', 'POSIX_ios', 'POSIX_linux', 'POSIX_android', 'WebGPU', 'ObjC_Runtime', 'SDL_syswm', 'WASI_Libc', 'WASI_Socket_Libc', *LIBC_MODULES, *LAYOUT_MODULES}
+CPU_MERGED = {'X11', 'Windows', 'Curl', 'freetype', 'harfbuzz', 'stb_image', 'POSIX_macos', 'POSIX_ios', 'POSIX_linux', 'POSIX_android', 'WebGPU', 'ObjC_Runtime', 'SDL_syswm', 'WASI_Libc', 'WASI_Socket_Libc', *SYSTEM_PARTS, *LAYOUT_MODULES}
 CPU_ORDER = ['x64', 'arm64', 'x86', 'arm', 'powerpc64', 's390x', 'wasm32', 'wasm64']
 CPU_FILE = re.compile(r'^(?P<stem>.+)-(?P<cpu>x64|arm64|x86|arm|powerpc64|s390x|wasm32|wasm64)(?P<group>-[a-z0-9_]+)?\.jai$')
 
@@ -332,7 +339,7 @@ ANDROID_MODULES = {'Android': 'Android', 'Android_AAudio': 'Android/AAudio', 'An
 ANDROID_LEVELS = {'Android_Netdb': 28, 'Android_Random': 28}
 
 # Modules read from the macOS SDK on the host, which only a Mac can generate. Their headers name the SDK as `@sdk/...`.
-HOST_SDK = {'Libc_macos', 'Libc_ios', 'macOS', 'POSIX_macos', 'POSIX_ios', 'Metal', 'ObjC_Runtime', 'Cocoa', 'Foundation_Symbols', 'IOS_Symbols', 'Os_Log'}
+HOST_SDK = {'GL_Stdio_macos', 'Libc_macos', 'Libc_ios', 'macOS', 'POSIX_macos', 'POSIX_ios', 'Metal', 'ObjC_Runtime', 'Cocoa', 'Foundation_Symbols', 'IOS_Symbols', 'Os_Log'}
 
 # Modules read from the iPhoneOS SDK of the same Xcode instead (`xcrun --sdk iphoneos`), pinned by `host.ios_sdk`.
 IOS_SDK = {'Libc_ios', 'IOS_Symbols', 'Os_Log', 'POSIX_ios'}
@@ -841,7 +848,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         staged.mkdir(exist_ok=True)
         (staged / 'SDL_syswm.h').write_text((Path(folders[0].split('=', 1)[1]) / 'include/SDL2/SDL_syswm.h').read_text(encoding='utf-8'), encoding='utf-8')
         folders.append(f'sdl_syswm={staged}')
-    if module in ('C_Runtime_Windows', 'Winsock', 'Libc_windows'):
+    if module in ('C_Runtime_Windows', 'Winsock', 'Libc_windows', 'GL_Stdio_windows'):
         folders.append(f'mingw={mingw_header(Path(folders[0].split("=", 1)[1]), scratch)}')
     if module == 'Windows':
         (CACHE / 'windows-libraries.txt').write_text(windows_libraries(Path(folders[0].split('=', 1)[1])), encoding='utf-8')
@@ -1041,7 +1048,7 @@ def main():
     require_pinned_libclang()
     stale = []
     modules = args.module or [m for m in MODULES if m not in GL_PARTS]
-    windows = windows_arguments() if (WINDOWS | WINDOWS_ONLY | MERGED | {'GL', 'SDL_syswm', 'mbedtls', 'Libc_windows'}).intersection(modules) else []
+    windows = windows_arguments() if (WINDOWS | WINDOWS_ONLY | MERGED | {'GL', 'SDL_syswm', 'mbedtls', 'Libc_windows', 'GL_Stdio_windows'}).intersection(modules) else []
     with tempfile.TemporaryDirectory() as scratch:
         for module in modules:
             if module == 'nvidia_aftermath' and not args.aftermath_sdk:
@@ -1135,32 +1142,31 @@ def main():
                 folder = FOLDERS[module]
                 outputs = [(f'{WASI_MODULES[module]}-{cpu}.jai', 'OS', [f'--target={cpu}-unknown-wasip1', '-nostdlibinc', f'-isystem{include}', *WASI_DEFINES])
                            for cpu in ('wasm32', 'wasm64')]
-            if module in LIBC_MODULES:
-                folder = LIBC_FOLDER
-                system = LIBC_MODULES[module]
+            if module in SYSTEM_PARTS:
+                folder, system = SYSTEM_PARTS[module]
                 name = f'declarations/{system}.jai'
-                if module == 'Libc_linux':
+                if system == 'linux':
                     outputs = []
                     for cpu, (triple, multiarch, defines) in LINUX_CPUS.items():
                         root = debian_sysroot(MANIFEST.pin('debian_sysroot'), cpu, multiarch)
                         outputs.append((f'declarations/linux-{cpu}.jai', 'Operating_System_Tag.LINUX',
                                         [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines]))
                         sysroots[f'declarations/linux-{cpu}.jai'] = root
-                elif module in ('Libc_android', 'Libc_android_log'):
+                elif system.startswith('android'):
                     outputs = []
                     for cpu, (triple, multiarch) in ANDROID_CPUS.items():
                         root = ndk_sysroot(MANIFEST.pin('android_ndk'), cpu, multiarch)
                         outputs.append((f'declarations/{system}-{cpu}.jai', 'Operating_System_Tag.LINUX',
                                         [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}']))
                         sysroots[f'declarations/{system}-{cpu}.jai'] = root
-                elif module == 'Libc_windows':
+                elif system == 'windows':
                     outputs = [(name, 'Operating_System_Tag.WINDOWS', windows)]
-                elif module == 'Libc_wasm':
+                elif system == 'wasm':
                     include = CACHE / 'wasi_sysroot' / MANIFEST.pin('wasi_sysroot')['revision'] / 'include/wasm32-wasip1'
                     outputs = [(f'declarations/wasm-{cpu}.jai', 'OS', [f'--target={cpu}-unknown-wasip1', '-nostdlibinc', f'-isystem{include}', *WASI_DEFINES])
                                for cpu in ('wasm32', 'wasm64')]
                 else:
-                    outputs = [(name, 'OS', [ios_target() if module == 'Libc_ios' else macos_target()])]
+                    outputs = [(name, 'OS', [ios_target() if system == 'ios' else macos_target()])]
             if module == 'POSIX_android':
                 folder = 'POSIX'
                 source = MANIFEST.pin('android_ndk')
@@ -1242,7 +1248,7 @@ def main():
                 for file, content in files.items():
                     # A file imports the parts of the Windows declarations that declare what it names, not all of them.
                     content = windows_imports.narrow(content)
-                    if module in LIBC_MODULES:
+                    if module in SYSTEM_PARTS:
                         content = without_unused_basic(content)
                     out = ROOT / 'stdlib' / folder / file
                     if args.check:

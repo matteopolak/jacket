@@ -35,6 +35,7 @@ NOTES = {
     **{module: {'free': '@FreesArgument', 'abort': '@Exits', 'exit': '@Exits', 'close': '@FreesArgument', 'write': '@WritesOutput(0)'}
        for module in ('Libc_linux', 'Libc_android', 'Libc_macos', 'Libc_ios', 'Libc_wasm')},
     'Libc_windows': {'free': '@FreesArgument', 'abort': '@Exits', 'exit': '@Exits'},
+    **{f'GL_Stdio_{system}': {'printf': '@WritesOutput'} for system in ('linux', 'macos', 'windows')},
     'WASI_Libc': {'close': '@FreesArgument', 'fclose': '@FreesArgument', 'exit': '@Exits'},
 }
 

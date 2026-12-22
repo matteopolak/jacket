@@ -506,11 +506,12 @@ binding_context_failure :: () {
     }
 }
 
-libc :: #library,system "c"; @native(external)
-binding_sscanf :: (text: *u8, format: *u8, args: ..Any) -> s32 #foreign libc "sscanf";
-binding_printf :: (format: *u8, args: ..Any) -> s32 #foreign libc "printf"; @WritesOutput
-binding_fflush :: (stream: *void) -> s32 #foreign libc "fflush";
-binding_strlen :: (text: *u8) -> u64 #foreign libc "strlen";
+Gl_Stdio :: #import "internal/bindings/gl-stdio";
+
+binding_sscanf :: Gl_Stdio.sscanf;
+binding_printf :: Gl_Stdio.printf;
+binding_fflush :: Gl_Stdio.fflush;
+binding_strlen :: Gl_Stdio.strlen;
 
 #import "internal/libc";
 

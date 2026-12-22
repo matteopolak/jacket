@@ -39,7 +39,6 @@ WASI_IMPORT = (
     "raw `wasi_snapshot_preview1` imports: no header declares them (wasi-libc's `wasi/api.h` declares libc's `__wasi_*` "
     "functions instead)"
 )
-CRT = "the C runtime on every system: no module generates it for all of them yet"
 ALLOWED: dict[str, str] = {
     "Extensions/Service/module.jai": "`dup` and `dup2` on WASI: wasi-libc's `unistd.h` leaves them out for WASI, so no header declares them",
     # Our own C shims
@@ -50,7 +49,6 @@ ALLOWED: dict[str, str] = {
     "Bindings_Generator/native-parser-api.jai": "libclang: tools/developer_checks/generate_developer_binding_model.py still writes it; the clang-c headers are not pinned",
     "Extensions/Fuzz/runner.jai": "libFuzzer's `LLVMFuzzerRunDriver`: no header declares it, compiler-rt's `FuzzerInterface.h` included",
     "internal/libc/module.jai": "`__errno_location` on WebAssembly: wasi-libc declares no such function (its `errno` is a variable)",
-    "GL/wrappers.jai": "`printf`, `sscanf`, `fflush` and `strlen` on every system: " + CRT,
     # WebAssembly
     "Extensions/Args/platform.jai": WASI_IMPORT,
     "internal/wasi-runtime/files.jai": WASI_IMPORT,

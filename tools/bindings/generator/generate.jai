@@ -1035,6 +1035,37 @@ MODULES :: Module.[
         library = "libc",
         preamble = "libc :: #system_library \"libc\"; @native(external)",
     },
+    // The C library calls `GL` makes for its messages and version strings.
+    .{
+        name = "GL_Stdio_linux",
+        host_sdk = true,
+        bound_paths = .["/usr/include/"],
+        headers = .["@sdk/usr/include/stdio.h", "@sdk/usr/include/string.h"],
+        only = .["printf", "sscanf", "fflush", "strlen"],
+        library = "libc",
+        // The stream is opaque here: the callers pass `fflush` a null one.
+        preamble = "FILE :: void;\nlibc :: #library,system \"c\"; @native(external)",
+    },
+    .{
+        name = "GL_Stdio_macos",
+        host_sdk = true,
+        bound_paths = .["/usr/include/"],
+        headers = .["@sdk/usr/include/stdio.h", "@sdk/usr/include/string.h"],
+        only = .["printf", "sscanf", "fflush", "strlen"],
+        library = "libc",
+        // The stream is opaque here: the callers pass `fflush` a null one.
+        preamble = "FILE :: void;\nlibc :: #library,system \"c\"; @native(external)",
+    },
+    .{
+        name = "GL_Stdio_windows",
+        system_includes = .["mingw", "mingw_w64/mingw-w64-headers/crt", "mingw_w64/mingw-w64-headers/include"],
+        bound_paths = .["/mingw-w64-headers/crt/"],
+        headers = .["mingw_w64/mingw-w64-headers/crt/stdio.h", "mingw_w64/mingw-w64-headers/crt/string.h"],
+        only = .["printf", "sscanf", "fflush", "strlen"],
+        library = "libc",
+        // The stream is opaque here: the callers pass `fflush` a null one.
+        preamble = "FILE :: void;\nlibc :: #library,system \"c\"; @native(external)",
+    },
     .{
         name = "Android_Random",
         host_sdk = true,
