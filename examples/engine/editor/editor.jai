@@ -117,7 +117,7 @@ Editor :: struct {
     last_ui_time: float64; // when the timer-driven frame last ran
     net: *Net_Mod.Net;
     net_field: Text_Edit;
-    net_message: string;
+    net_message: string; // a literal from `editor_net_host` or `editor_net_join`, so never freed
     timeline: Timeline;
     render_settings: Render_Settings;
     last_frame_dt: float;
@@ -417,7 +417,6 @@ free_editor_panes :: (ed: *Editor) {
     editor_net_stop(ed);
     array_free(ed.collapsed);
     Basic.free(ed.theme_status.data);
-    Basic.free(ed.net_message.data);
     if ed.ui ed.ui.on_key = .{};
 }
 

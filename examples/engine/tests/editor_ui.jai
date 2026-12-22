@@ -712,3 +712,15 @@ editor_idle_frames_do_no_ui_work :: (t: *Test) {
     chrome_settle(*rig);
     expect(ui.stats.nodes_painted > 0 && ui.stats.nodes_painted <= 12);
 } @test
+
+// The network popup's error messages are literals, which closing the editor must not free.
+editor_ui_closes_after_a_network_message :: (t: *Test) {
+    rig: Editor_Rig;
+
+    editor_ui_start(*rig);
+    defer editor_ui_stop(*rig);
+
+    set_contents(*rig.ed.net_field, "");
+    toolbar_net_join(rig.ed);
+    expect(rig.ed.net_message.count > 0);
+} @test
