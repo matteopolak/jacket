@@ -139,6 +139,7 @@ SKIP: dict[str, dict[str, str]] = {
         "interp::intrinsics::tests::overflow_intrinsics_match_checked_arithmetic_at_the_edges": DLOPEN,
         "interp::intrinsics::tests::wide_floats_are_stored_in_the_programs_byte_order": DLOPEN,
         "interp::native::library_name_tests::versioned_soname_opens_verbatim": DLOPEN,
+        "interp::native::stubs::tests::stubs_are_evenly_spaced_and_only_later_ones_are_mapped": PROTECTION,
         "interp::native::waits::tests::": DLOPEN,
         "interp::native_frame::tests::a_call_with_a_large_frame_is_measured_at_the_stack_it_uses": ASSEMBLY,
         "interp::native::wide::arch::tests::": ASSEMBLY,
