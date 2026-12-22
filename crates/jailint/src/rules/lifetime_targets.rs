@@ -43,16 +43,43 @@ impl Set {
     }
 }
 
-#[derive(Default)]
+thread_local! {
+    static BUILT: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// See [`crate::call_targets_built`].
+pub(crate) fn built() -> u64 {
+    BUILT.get()
+}
+
+pub(super) fn count_build() {
+    BUILT.set(BUILT.get() + 1);
+}
+
+/// `check`, a debug build's comparison with a fresh build, whose builds are not counted.
+#[cfg(debug_assertions)]
+pub(super) fn uncounted<T>(check: impl FnOnce() -> T) -> T {
+    let before = BUILT.get();
+    let result = check();
+
+    BUILT.set(before);
+    result
+}
+
+#[derive(Default, Clone)]
 pub(super) struct Universe {
     pub(super) scoped_pointers: HashSet<jaic::ir::GlobalId>,
     bodies: HashMap<ProcId, Local>,
     globals: HashMap<jaic::ir::GlobalId, Set>,
+    /// What the globals hold before any body runs (`globals::Globals::initial`).
+    initial: HashMap<jaic::ir::GlobalId, Set>,
     /// The bodies the targets were found from (see `reads`): the others add nothing.
     readers: HashSet<ProcId>,
+    /// The bodies other bodies' targets can depend on (see `Graph::exports`).
+    exporters: HashSet<ProcId>,
 }
 
-#[derive(Default, PartialEq)]
+#[derive(Default, Clone, PartialEq)]
 struct Local {
     values: HashMap<Val, Set>,
     returns: HashMap<usize, Set>,
@@ -89,6 +116,73 @@ impl Universe {
             .all(|id| !self.readers.contains(id) && !reads(compiler, valid[id]))
     }
 
+    /// `self`, found for the same procedures and compile before the bodies `edited` changed,
+    /// for the bodies as they are now, without solving the others again. `None` when that
+    /// cannot be told apart from a build: a body of `edited` could reach another's targets,
+    /// before the edit or now, or what the globals start with changed.
+    ///
+    /// The targets are the least solution of each body's constraints, which read only its
+    /// callees' returns and the globals. A body that returns no procedure and names no global
+    /// slot gives neither, so the others' solution does not involve it, and its own follows
+    /// from theirs.
+    pub(super) fn updated(
+        &self,
+        compiler: &Compiler,
+        valid: &HashMap<ProcId, &LifetimeBody>,
+        edited: &HashSet<ProcId>,
+        entry_module: Option<jaic::sema::ModuleId>,
+    ) -> Option<Self> {
+        if edited.iter().any(|id| self.exporters.contains(id)) {
+            return None;
+        }
+
+        let graphs: Vec<_> = edited
+            .iter()
+            .map(|&id| (id, Graph::new(compiler, valid[&id])))
+            .collect();
+
+        if graphs
+            .iter()
+            .any(|(_, graph)| graph.as_ref().is_some_and(Graph::exports))
+            || globals::Globals::build(compiler, valid).initial != self.initial
+            || scoped::build(compiler, valid, entry_module) != self.scoped_pointers
+        {
+            return None;
+        }
+
+        let mut this = self.clone();
+
+        for &(id, ref graph) in &graphs {
+            this.bodies.remove(&id);
+            this.readers.remove(&id);
+
+            if reads(compiler, valid[&id]) {
+                this.readers.insert(id);
+            }
+
+            if let Some(graph) = graph {
+                // Its own callees' returns, itself among them, are all it reads that can
+                // still grow, and it returns nothing.
+                let solved = graph.solve(&this, valid);
+
+                this.bodies.insert(id, solved);
+            }
+        }
+
+        Some(this)
+    }
+
+    /// Whether `self` and `other` hold the same targets, found the same way.
+    #[cfg(debug_assertions)]
+    pub(super) fn same(&self, other: &Self) -> bool {
+        self.scoped_pointers == other.scoped_pointers
+            && self.bodies == other.bodies
+            && self.globals == other.globals
+            && self.initial == other.initial
+            && self.readers == other.readers
+            && self.exporters == other.exporters
+    }
+
     pub(super) fn build(
         compiler: &Compiler,
         valid: &HashMap<ProcId, &LifetimeBody>,
@@ -107,11 +201,17 @@ impl Universe {
             .filter_map(|(&id, body)| Graph::new(compiler, body).map(|g| (id, g)))
             .collect();
         let mut this = Self {
-            globals: globals.initial,
+            globals: globals.initial.clone(),
+            initial: globals.initial,
             scoped_pointers: scoped::build(compiler, valid, entry_module),
             readers: valid
                 .iter()
                 .filter(|(_, body)| reads(compiler, body))
+                .map(|(&id, _)| id)
+                .collect(),
+            exporters: graphs
+                .iter()
+                .filter(|(_, graph)| graph.exports())
                 .map(|(&id, _)| id)
                 .collect(),
             ..Self::default()
@@ -488,6 +588,12 @@ impl Graph {
                 result,
             });
         }
+    }
+
+    /// Whether the body can give another one targets: it returns a procedure, or names a
+    /// global that holds one.
+    fn exports(&self) -> bool {
+        !self.returns.is_empty() || !self.globals.is_empty()
     }
 
     fn solve(&self, all: &Universe, valid: &HashMap<ProcId, &LifetimeBody>) -> Local {

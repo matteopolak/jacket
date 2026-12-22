@@ -19,7 +19,7 @@ mod lifetime_help;
 mod lifetime_movement;
 mod lifetime_places;
 pub(crate) mod lifetime_summary;
-mod lifetime_targets;
+pub(crate) mod lifetime_targets;
 mod local_scopes;
 
 use std::cell::RefCell;

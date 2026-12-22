@@ -367,7 +367,9 @@ impl ProgramSummaries {
         if let Some(updated) = &updated
             && !jaic::interrupt::fired()
         {
-            let built = Summaries::build_for(compiler, &HashSet::default(), entry_module);
+            let built = crate::rules::lifetime_targets::uncounted(|| {
+                Summaries::build_for(compiler, &HashSet::default(), entry_module)
+            });
 
             if !jaic::interrupt::fired() {
                 assert!(
@@ -491,12 +493,30 @@ impl Summaries {
         last: Option<(&Self, &HashSet<ProcId>)>,
         globals: Option<crate::rules::lifetime_targets::globals::Globals>,
     ) {
-        self.targets = match last {
-            Some((last, edited)) if last.targets.still(compiler, valid, edited) => {
-                last.targets.clone()
+        let kept = last.and_then(|(last, edited)| {
+            if last.targets.still(compiler, valid, edited) {
+                return Some(last.targets.clone());
             }
-            _ => Universe::build(compiler, valid, entry_module, globals).into(),
-        };
+
+            let updated = last
+                .targets
+                .updated(compiler, valid, edited, entry_module)?;
+
+            // An update finds what a build would: checked in every debug run that updates.
+            #[cfg(debug_assertions)]
+            assert!(
+                jaic::interrupt::fired()
+                    || updated.same(&Universe::build(compiler, valid, entry_module, None)),
+                "updated call targets differ from a build"
+            );
+
+            Some(updated.into())
+        });
+
+        self.targets = kept.unwrap_or_else(|| {
+            crate::rules::lifetime_targets::count_build();
+            Universe::build(compiler, valid, entry_module, globals).into()
+        });
         self.compile_time = match last {
             Some((last, edited))
                 if Arc::ptr_eq(&self.targets, &last.targets)

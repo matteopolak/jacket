@@ -46,6 +46,18 @@ pub fn summaries_built() -> u64 {
     rules::lifetime_summary::built()
 }
 
+/// How many times this thread has worked out, over a whole program, what its indirect calls can
+/// reach. An update of the lifetime summaries after an edit keeps that table where the edit
+/// cannot have changed it; a test compares two counts to check that it did.
+///
+/// ```
+/// let before = jailint::call_targets_built();
+/// assert!(jailint::call_targets_built() >= before);
+/// ```
+pub fn call_targets_built() -> u64 {
+    rules::lifetime_targets::built()
+}
+
 /// The allocations the lifetime rules have requested in this process, counted while
 /// `jaic::memory_limit::count_allocations` is on. A test of the allocations a pass makes
 /// reads it before and after, with no other pass running.
