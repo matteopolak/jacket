@@ -27,6 +27,8 @@ class App:
     settle: float = 4.0  # seconds before the window is expected
     timed: bool = False  # ends by itself after a fixed time, so exiting with 0 before the plan ends is a pass
     reason: str = ""  # why a platform is left out
+    widgets: bool = False  # reports its widgets (`Extensions/UI`), so each is visited instead of a grid
+    actions: int = 150  # the most widget actions, when it reports them
 
 
 def arguments(app, platform):
@@ -35,8 +37,9 @@ def arguments(app, platform):
 
 
 APPS = [
-    App("ui-gallery", "examples/ui-gallery/main.jai", gpu=True),
-    App("editor", "examples/editor/main.jai", env={"JAI_EDITOR_SERVER": "off"}, gpu=True),
+    App("ui-gallery", "examples/ui-gallery/main.jai", gpu=True, widgets=True),
+    App("editor", "examples/editor/main.jai", env={"JAI_EDITOR_SERVER": "off"}, prepare="editor_project", gpu=True,
+        widgets=True, actions=700),
     App("imageview", "examples/imageview/main.jai", args=["{repo}/examples/textured-cube/assets"], gpu=True),
     App("music", "examples/music/main.jai", prepare="music_library", gpu=True),
     App("traceview", "examples/traceview/main.jai", prepare="trace", gpu=True),
@@ -50,7 +53,8 @@ APPS = [
     App("webgpu-triangle", "examples/webgpu-triangle/main.jai", gpu=True),
     App("webgpu-raymarch", "examples/webgpu-raymarch/main.jai", gpu=True),
     App("raymarch-gpu", "examples/raymarch-gpu/main.jai", gpu=True, timed=True),
-    App("engine-editor", "examples/engine/editor/main.jai", cwd="examples/engine/editor", gpu=True),
+    App("engine-editor", "examples/engine/editor/main.jai", prepare="engine_project", gpu=True, widgets=True,
+        actions=800),
     App("engine-hello", "examples/engine/games/hello/main.jai", cwd="examples/engine/games/hello", gpu=True),
     App("engine-nav-demo", "examples/engine/games/nav_demo/main.jai", cwd="examples/engine/games/nav_demo", gpu=True),
     App("engine-net-minimal", "examples/engine/games/net_minimal/main.jai", cwd="examples/engine/games/net_minimal", gpu=True),

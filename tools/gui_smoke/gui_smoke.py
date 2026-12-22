@@ -3,7 +3,7 @@
 
     python3 tools/gui_smoke/gui_smoke.py --jaic target/release/jaic [--app NAME ...] [--seed N]
 
-For each app it builds the program, starts it, waits for its window and replays a seeded plan of pointer
+For each app it builds the program, starts it, waits for its window and sends a seeded sequence of pointer
 moves, clicks, drags, wheel turns, keys, text, resizes and focus changes through the OS's own input
 queue (SendInput on Windows, CGEvent on macOS, XTest on X11), then closes the window the way a user does.
 A run fails on a crash or a non-zero exit, a window that stops answering, an error on standard error,
@@ -11,6 +11,9 @@ a window that will not close, or a program that exits before the plan ends. The 
 same plan.
 
 This script builds each example that opens a window, starts it, and sends it the operating system's own input: pointer moves, clicks, drags, wheel turns, keys, text, resizes, focus changes and a close. A program sees the messages a person would cause (`WM_NCHITTEST`, `WM_SETCURSOR`, `WM_MOUSEMOVE`, `WM_CHAR` on Windows), so code that no test reaches with synthetic events runs.
+
+A program that reports its widgets (`widgets=True` in `apps.py`: `ui-gallery`, `editor`, `engine-editor`) has
+each widget visited; see "Widgets" below. The others get a grid of clicks.
 
 ```sh
 python3 tools/gui_smoke/gui_smoke.py --jaic target/release/jaic                   # every example for this OS
@@ -31,6 +34,27 @@ Run it on a desktop you are not using: it moves the real pointer and types into 
 The random steps are pointer moves (a little beyond the client area too), clicks of all three buttons with up to three clicks, drags, long presses, wheel turns in both directions, keys and key combinations, text in many scripts and with characters outside the Basic Multilingual Plane, input-method compositions, moves to the frame, maximise, minimise, resizes by size and by dragging an edge, a drag of the title bar, and a loss of focus. Clicks, long presses and drags start inside the client area, since just outside it are the title bar's buttons and the close button ends the program. Keys that open file dialogs or end a program (Escape, Ctrl+O, Ctrl+N, Ctrl+S, Ctrl+W, Ctrl+Q) are never random. A window the program opens besides its own is dismissed.
 
 The same seed and budget give the same plan on every OS, so a failure replays: `--app NAME --seed N --budget M`. CI uses the run number as the seed and prints it.
+
+## Widgets
+
+With `JAI_UI_REPORT` set, `Extensions/UI` writes what can be clicked and focused each time it settles (format:
+docs/extensions/ui.md). The harness maximises the window, then within the app's action budget (`--actions`
+overrides it): clicks each widget it has not clicked, tabs after the rest of a view and controls that close or
+delete last, right-clicks those with a context menu, types into text fields, walks the focus with Tab, turns the
+wheel of scroll areas, opens menus again for rows not yet used, and sends a random step every fifth action
+(`widgets.py`). The frame and window operations of the plan follow. The same seed gives the same actions as long as
+the program behaves the same. It prints how many widgets were seen, clicked, focused by keyboard and skipped, with
+the reasons, and writes each skipped widget to `coverage.json`. Unvisited widgets do not fail the run; a report
+that stops changing does.
+
+A failure names the widget and the seed, and `actions.jsonl` in the app's `--work` folder holds every action.
+`--app NAME --replay actions.jsonl` carries them out again, finding each widget by its id.
+
+The program is kept on the machine and in its folder: it gets a home folder under `--work` and a scratch project to
+edit, and on Linux stand-ins that only record a call replace the programs that open browsers, file managers and
+dialogs, and the terminal's shell runs nothing. `widgets.RULES` lists the widgets never used, with why: the window's
+close and minimise buttons, quit, the file manager, and on Windows and macOS the rows that open a native file dialog.
+On macOS the stand-ins are not used by programs that call the system directly.
 
 ## What fails a run
 
@@ -69,6 +93,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -79,7 +104,8 @@ sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parent
 sys.path.insert(1, str(Path(__file__).resolve().parent))
 
 import apps
-from plan import make_plan
+import widgets
+from plan import FRAME_SPOTS, WINDOW_TOUR, Step, make_plan
 from toolkit.repo import ROOT
 
 PLATFORM = {"win32": "windows", "darwin": "macos"}.get(sys.platform, "linux")
@@ -95,6 +121,9 @@ STDOUT_FAIL = re.compile(r"panic|assertion|overflow|out of bounds|runtime (check
 
 # Lines no program is at fault for: the sound library reporting that the machine has no sound card.
 HOST_NOISE = (r"^ALSA lib ",)
+
+# This many actions in a row that leave the widget report as it was mean the program no longer writes it.
+STALE_LIMIT = 5
 
 BUILD_MODES = {"default": [], "direct": ["-backend", "direct"], "o2": ["-O2"]}
 
@@ -131,6 +160,13 @@ class Run:
         self.process = None
         self.window = None
         self.extras = set()
+        self.report_path = self.work / "widgets.json"
+        self.report = None
+        self.explorer = None
+        self.stale = 0  # actions in a row that left the report as it was
+        self.changed = 0.0  # when the report last showed more input than before
+        self.report_wait = 1.5  # seconds to wait for an action to show in the report
+        self.resize_wait = 0.5  # seconds for a resized window to lay out again
 
     def note(self, text):
         self.log.append(f"{time.monotonic() - self.started:7.2f}s {text}")
@@ -149,7 +185,10 @@ class Run:
 
     def environment(self, exe):
         env = dict(os.environ)
-        env.update(self.app.env)
+        env.update({key: value.format(work=self.work, repo=ROOT) for key, value in self.app.env.items()})
+        if self.app.widgets:
+            env.update(sandbox(self.work, env.get("PATH", ""), PLATFORM))
+            env["JAI_UI_REPORT"] = str(self.report_path)
         if PLATFORM == "linux" and not env.get("XDG_RUNTIME_DIR"):
             runtime = self.work / "runtime"
             runtime.mkdir(mode=0o700, exist_ok=True)
@@ -167,6 +206,7 @@ class Run:
         extra = prepare(self.app, self.args, self.work)
         arguments = [a.format(work=self.work, repo=ROOT) for a in apps.arguments(self.app, PLATFORM)]
         cwd = ROOT / self.app.cwd if self.app.cwd else self.work
+        self.report_path.unlink(missing_ok=True)
         self.out = open(self.work / "stdout.log", "wb")
         self.err = open(self.work / "stderr.log", "wb")
         flags = subprocess.CREATE_NEW_PROCESS_GROUP if PLATFORM == "windows" else 0
@@ -202,7 +242,9 @@ class Run:
             self.window = windows[0]
         # A window that is there on two checks in a row, beside the main one, is a dialog. One seen for the first
         # time may be the program's new window (a restart opens it as the old one closes).
-        extras = {w for w in windows if w != self.window}
+        # A window the program reports is its own (a pane dragged out); any other is a dialog.
+        own = set(self.report.size) if self.report else set()
+        extras = {w for w in windows if w != self.window and w not in own}
         for extra in extras & self.extras:
             self.note(f"closing extra window {extra}")
             self.desktop.dismiss(extra)
@@ -274,6 +316,161 @@ class Run:
             time.sleep(self.args.pace)
             self.check_healthy(str(step))
 
+    def read_report(self, after=None, timeout=None):
+        """The program's latest widget report, once it holds still. With `after`, one that has applied more input than
+        that. An action that sends the program nothing new (the pointer already there) leaves the report as it was, and a
+        program that repaints without end never holds still: after `timeout` seconds the latest report is the answer."""
+        deadline = time.monotonic() + (timeout or self.report_wait)
+        previous = None
+        while True:
+            try:
+                text = self.report_path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                text = ""
+            late = time.monotonic() > deadline
+            if text and (late or text == previous):
+                report = widgets.parse_report(text)
+                # A count that went down is a new process: the program restarted.
+                if late or after is None or report.events != after:
+                    if after is None or report.events != after:
+                        self.stale, self.changed = 0, time.monotonic()
+                    else:
+                        self.stale += 1
+                    if self.stale >= STALE_LIMIT and time.monotonic() - self.changed >= self.args.hang_timeout:
+                        raise Failure(f"the widget report has not changed over the last {self.stale} actions: the program "
+                                      "stopped writing it, or takes no input\n" + symbolize(self.exe, self.desktop.describe(self.window))
+                                      + "\n" + self.output_tail())
+                    return report
+            elif late:
+                raise Failure("no widget report: the program does not use Extensions/UI's run_app, or drew no frame\n" + self.output_tail())
+            previous = text
+            self.check_alive("while waiting for its widget report")
+            time.sleep(0.05)
+
+    def screen_point(self, widget):
+        window = widget.window if widget.window in self.desktop.windows_of(self.process.pid) else self.window
+        left, top, _, _ = self.desktop.client_rect(window)
+        self.desktop.focus(window)
+        return left + widget.point[0], top + widget.point[1]
+
+    def act(self, action):
+        """Carry out one `widgets.Action`."""
+        desktop = self.desktop
+        windows = self.wait_for_windows(action)
+        if self.window not in windows:  # a program that restarts opens a new window
+            self.window = windows[0]
+        widget = None
+        if action.widget:
+            widget = next((w for w in self.report.widgets if w.id == action.widget), None)
+            if widget is None:
+                raise Failure(f"the widget `{action.widget}` is not there: the program took another course than before")
+        if action.kind in ("click", "context", "scroll", "type"):
+            if not widget.visible:
+                raise Failure(f"the widget `{action.widget}` is {widget.state}: the program took another course than before")
+            desktop.move(*self.screen_point(widget))
+            time.sleep(0.03)
+        if action.kind in ("click", "context"):
+            self.tap("right" if action.kind == "context" else "left")
+        elif action.kind == "scroll":
+            desktop.wheel(0, action.args["dy"])
+        elif action.kind == "type":
+            if self.report.focus != widget.id:
+                self.tap("left")
+                time.sleep(0.05)
+            desktop.text(action.args["text"])
+            if action.args["enter"]:
+                perform(desktop, self.window, Step("key", {"name": "enter"}))
+        elif action.kind == "tab":
+            perform(desktop, self.window, Step("key", {"name": "tab"}))
+        elif action.kind == "escape":
+            perform(desktop, self.window, Step("key", {"name": "escape"}))
+        elif action.kind == "unfocus":
+            empty = self.empty_point()
+            if empty:
+                perform(desktop, self.window, Step("click", {"x": empty[0], "y": empty[1], "button": "left", "count": 1}))
+        elif action.kind == "random":
+            perform(desktop, self.window, widgets.random_plan_step(action))
+
+    def tap(self, button):
+        self.desktop.button(button, True)
+        time.sleep(0.02)
+        self.desktop.button(button, False)
+
+    def empty_point(self):
+        """A place in the main window, as fractions, that no widget covers."""
+        handle, (width, height) = next(iter(self.report.size.items()))
+        rects = [w.rect for w in self.report.widgets if w.window == handle and w.visible and "scroll" not in w.flags]
+        for fy in (0.98, 0.5, 0.02, 0.75, 0.25):
+            for fx in (0.98, 0.02, 0.5, 0.75, 0.25):
+                x, y = fx * width, fy * height
+                if not any(r[0] <= x < r[0] + r[2] and r[1] <= y < r[1] + r[3] for r in rects):
+                    return fx, fy
+        return None
+
+    def explore(self):
+        """Visit the program's widgets (or replay a recorded run) with the window as large as the screen, so that most
+        are on show, then tour the window's frame: the tour leaves it small."""
+        self.report = self.read_report(timeout=self.args.window_timeout)
+        self.run_step("maximize", lambda: perform(self.desktop, self.window, Step("maximize")))
+        time.sleep(self.resize_wait)
+        # A first frame may take long to draw: wait for the program to show that it took input since the resize.
+        left, top, width, height = self.desktop.client_rect(self.window)
+        before = self.read_report()
+        self.desktop.move(left + width // 2, top + height // 2)
+        self.report = self.read_report(after=before.events, timeout=self.args.window_timeout)
+        replay = None
+        if self.args.replay:
+            lines = Path(self.args.replay).read_text(encoding="utf-8").splitlines()
+            replay = [widgets.Action.from_record(json.loads(line)) for line in lines if line]
+        self.explorer = widgets.Explorer(f"{self.args.seed}:{self.app.name}", self.args.actions or self.app.actions, PLATFORM)
+        # A second for each action of the budget, and no less than a plan gets.
+        limit = max(self.args.run_timeout, self.explorer.budget)
+        deadline = time.monotonic() + limit
+        events = None
+        with open(self.work / "actions.jsonl", "w", encoding="utf-8") as record:
+            index = 0
+            while time.monotonic() < deadline:
+                self.report = self.read_report(after=events)
+                if replay is None:
+                    action = self.explorer.next(self.report)
+                else:
+                    action = replay[index] if index < len(replay) else None
+                if action is None:
+                    break
+                events = self.report.events
+                record.write(json.dumps(action.record(), ensure_ascii=False) + "\n")
+                record.flush()
+                self.note(f"action {index}: {action}")
+                self.current_action = action
+                self.run_step(action, lambda: self.act(action))
+                index += 1
+            else:
+                raise Failure(f"the exploration did not finish in {limit:.0f} s")
+        for step in [Step("frame_move", {"spot": name}) for name in FRAME_SPOTS] + WINDOW_TOUR + [Step("restore")]:
+            self.current_action = widgets.Action("window", args={"step": str(step)})
+            self.run_step(step, lambda: perform(self.desktop, self.window, step))
+
+    def run_step(self, what, do):
+        try:
+            do()
+        except (OSError, ValueError, AttributeError) as error:
+            # The window can vanish under a step; if the program is fine, the driver is what broke.
+            self.check_healthy(str(what))
+            raise Failure(f"the input driver failed during {what}: {error!r}")
+        time.sleep(self.args.pace)
+        self.check_healthy(str(what))
+
+    def finding(self):
+        """Where a failed exploration was, and how to run it again."""
+        action = getattr(self, "current_action", None)
+        if not self.explorer or not action:
+            return ""
+        replay = self.work / "actions.jsonl"
+        again = [sys.executable, "tools/gui_smoke/gui_smoke.py", "--jaic", self.args.jaic, "--app", self.app.name,
+                 "--seed", str(self.args.seed), "--replay", str(replay)]
+        return (f"\nwidget: {action.widget or '(none)'}\nafter {len(self.explorer.taken)} actions, seed {self.args.seed}; "
+                f"the sequence is in {replay}\nreplay: {shlex.join(again)}")
+
     def close(self):
         self.check_healthy("close")
         self.desktop.request_close(self.window)
@@ -305,18 +502,60 @@ class Run:
             self.start(exe)
             self.wait_for_window()
             try:
-                self.drive()
+                if self.app.widgets:
+                    self.explore()
+                    self.close()
+                else:
+                    self.drive()
             except Finished:
                 self.note("the program ended by itself")
             self.judge_output()
         except subprocess.TimeoutExpired as error:
-            raise Failure(f"timeout: {error}")
+            raise Failure(f"timeout: {error}" + self.finding())
+        except (OSError, subprocess.SubprocessError) as error:
+            raise Failure(f"{type(error).__name__}: {error}" + self.finding())
+        except widgets.ReportError as error:
+            raise Failure(str(error) + self.finding())
+        except Failure as failure:
+            raise Failure(str(failure) + self.finding())
         finally:
             if self.process and self.process.poll() is None:
                 self.desktop.kill_tree(self.process.pid)
                 self.process.kill()
                 self.process.wait()
             (self.work / "steps.log").write_text("\n".join(self.log) + "\n", encoding="utf-8")
+
+
+# Programs that would leave the program or the machine: each is replaced by one that only records the call.
+STAND_INS = ("xdg-open", "gio", "gnome-open", "kde-open", "sensible-browser", "x-www-browser", "firefox", "chromium",
+             "google-chrome", "zenity", "kdialog", "nautilus", "dolphin", "thunar")
+
+
+def sandbox(work, path, platform):
+    """Environment that keeps a driven program inside `work`: its home, and on Linux stand-ins for the programs that
+    open things and a shell for its terminal that runs nothing."""
+    home = work / "home"
+    for folder in (home, home / "config", home / "data", home / "cache", work / "stand-ins"):
+        folder.mkdir(parents=True, exist_ok=True)
+    env = {"HOME": str(home), "USERPROFILE": str(home), "XDG_CONFIG_HOME": str(home / "config"),
+           "XDG_DATA_HOME": str(home / "data"), "XDG_CACHE_HOME": str(home / "cache")}
+    if platform == "windows":
+        # Lines typed into a terminal reach `findstr`, which prints them and runs none.
+        env["COMSPEC"] = str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "findstr.exe")
+        return env
+    log = shlex.quote(str(work / "blocked.log"))
+    for name in STAND_INS:
+        write_script(work / "stand-ins" / name, f'echo "{name} $*" >> {log}\nexit 1\n')
+    shell = work / "stand-ins" / "shell"
+    write_script(shell, f'echo "no shell here"\nwhile IFS= read -r line; do echo "typed: $line" >> {log}; echo "typed: $line"; done\n')
+    env["SHELL"] = str(shell)
+    env["PATH"] = os.pathsep.join([str(work / "stand-ins"), path])
+    return env
+
+
+def write_script(path, body):
+    path.write_text("#!/bin/sh\n" + body, encoding="utf-8")
+    path.chmod(0o755)
 
 
 def symbolize(exe, text):
@@ -457,7 +696,28 @@ def chip8_rom(app, args, work):
     return [str(rom)]
 
 
-PREPARE = {"music_library": music_library, "trace": trace, "chip8_rom": chip8_rom}
+def editor_project(app, args, work):
+    """A folder for the editor to work in: what it saves, renames or deletes stays here."""
+    folder = work / "project"
+    shutil.rmtree(folder, ignore_errors=True)
+    (folder / "src").mkdir(parents=True)
+    (folder / "README.md").write_text("# Scratch project\n", encoding="utf-8")
+    (folder / "src" / "main.jai").write_text('#import "Basic";\n\nmain :: () {\n    print("hello\\n");\n}\n', encoding="utf-8")
+    (folder / "src" / "notes.txt").write_text("one\ntwo\nthree\n", encoding="utf-8")
+    return [str(folder)]
+
+
+def engine_project(app, args, work):
+    """A copy of the showcase game's assets, without its scripts (building them would restart the editor) or its
+    scene, which needs them: the editor opens its demo scene."""
+    folder = work / "project"
+    shutil.rmtree(folder, ignore_errors=True)
+    shutil.copytree(ROOT / "examples/engine/games/showcase/assets", folder / "assets", ignore=shutil.ignore_patterns("*.scene.json"))
+    return ["--project", str(folder)]
+
+
+PREPARE = {"music_library": music_library, "trace": trace, "chip8_rom": chip8_rom, "editor_project": editor_project,
+           "engine_project": engine_project}
 
 
 def tail(text, lines):
@@ -481,6 +741,8 @@ def parse_args(argv=None):
     parser.add_argument("--hang-timeout", type=float, default=20)
     parser.add_argument("--build-timeout", type=float, default=900)
     parser.add_argument("--run-timeout", type=float, default=240, help="seconds for one app's plan")
+    parser.add_argument("--actions", type=int, default=0, help="widget actions per app that reports its widgets (default: the app's own)")
+    parser.add_argument("--replay", default=None, help="an actions.jsonl of a failed run, to carry out again (with --app)")
     parser.add_argument("--list", action="store_true", help="print the apps and exit")
     parser.add_argument("--json", default=None, help="write the results here")
     return parser.parse_args(argv)
@@ -516,10 +778,15 @@ def main(argv=None):
             status, why = "FAIL", f"{type(error).__name__}: {error}"
         seconds = time.monotonic() - started
         print(f"{status} {app.name} ({seconds:.0f} s, seed {args.seed}, mode {args.mode})")
+        coverage = None
+        if run.explorer and not args.replay:
+            coverage = run.explorer.coverage()
+            print("  " + run.explorer.summary().replace("\n", "\n  "))
+            (run.work / "coverage.json").write_text(json.dumps({**coverage, "widgets": run.explorer.skipped()}, indent=1), encoding="utf-8")
         if why:
             print("  " + why.replace("\n", "\n  "))
             print("  last steps:\n    " + "\n    ".join(run.log[-8:]))
-        results.append({"app": app.name, "status": status, "why": why, "seconds": round(seconds, 1), "seed": args.seed})
+        results.append({"app": app.name, "status": status, "why": why, "seconds": round(seconds, 1), "seed": args.seed, "coverage": coverage})
     desktop.close()
     if args.json:
         Path(args.json).write_text(json.dumps(results, indent=1), encoding="utf-8")

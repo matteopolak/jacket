@@ -2688,7 +2688,8 @@ jobs:
           if-no-files-found: ignore
   linux-gui:
     # Every windowed example built and driven with real input on a virtual display: XTest moves, clicks,
-    # drags, wheel turns, keys, text, resizes, focus changes and a close, from a seeded plan
+    # drags, wheel turns, keys, text, resizes, focus changes and a close, from a seeded plan (the UI
+    # examples that report their widgets have each one visited)
     # (tools/gui_smoke/, tools/gui_smoke/gui_smoke.py). The GPU examples render on Mesa's lavapipe. It
     # fails on a crash, an error on standard error or a window that will not close; the seed in the log
     # replays a failure.
@@ -2723,7 +2724,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/gui-smoke"
           libs="$(python3 tools/native_libs/build_native_libs.py --print-out-dir)"
           export JAIC_NATIVE_LIBS="$libs"
-          xvfb-run -a -s "-screen 0 1280x1024x24" python3 -u tools/gui_smoke/gui_smoke.py --jaic target/release/jaic --seed "$SEED" --budget 40 \
+          xvfb-run -a -s "-screen 0 1920x1080x24" python3 -u tools/gui_smoke/gui_smoke.py --jaic target/release/jaic --seed "$SEED" --budget 40 \
             --work "$RUNNER_TEMP/gui-smoke" --json "$RUNNER_TEMP/gui-smoke/result.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() && !cancelled() }}
@@ -2735,6 +2736,9 @@ jobs:
             ${{ runner.temp }}/gui-smoke/*/stderr.log
             ${{ runner.temp }}/gui-smoke/*/stdout.log
             ${{ runner.temp }}/gui-smoke/*/build.log
+            ${{ runner.temp }}/gui-smoke/*/actions.jsonl
+            ${{ runner.temp }}/gui-smoke/*/coverage.json
+            ${{ runner.temp }}/gui-smoke/*/widgets.json
           if-no-files-found: ignore
           retention-days: 14
   macos-gui:
@@ -2829,9 +2833,9 @@ jobs:
         # from it, and real windows close.
         run: target/x86_64-pc-windows-msvc/release/jacket.exe test --path stdlib/Extensions/Desktop
       - name: Drive the windowed examples
-        # A short plan per example: a pointer sweep, a click in each cell of a grid, a visit to each part of the
-        # window frame and 40 random steps. The seed is the run number; replay a failure with the same
-        # `--seed` and `--app`.
+        # A short run per example: a visit to each part of the window frame and the window operations, then each
+        # reported widget (ui-gallery and the editors), or a grid of clicks and 40 random steps. The seed is the
+        # run number; replay a failure with the same `--seed` and `--app`.
         env:
           SEED: ${{ github.run_number }}
         run: |
@@ -2850,5 +2854,8 @@ jobs:
             ${{ runner.temp }}/gui-smoke/*/stderr.log
             ${{ runner.temp }}/gui-smoke/*/stdout.log
             ${{ runner.temp }}/gui-smoke/*/build.log
+            ${{ runner.temp }}/gui-smoke/*/actions.jsonl
+            ${{ runner.temp }}/gui-smoke/*/coverage.json
+            ${{ runner.temp }}/gui-smoke/*/widgets.json
           if-no-files-found: ignore
           retention-days: 14

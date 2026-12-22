@@ -1,5 +1,9 @@
+import json
+import os
 import re
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -10,6 +14,7 @@ sys.path.insert(1, str(Path(__file__).resolve().parent))
 import apps
 import gui_smoke
 import plan
+import widgets
 from toolkit.repo import ROOT
 
 WINDOW_CALLS = re.compile(r"\b(run_app|run_game|create_window)\s*\(")
@@ -202,6 +207,305 @@ class MacEventTests(unittest.TestCase):
     def test_the_wheel_turns_both_ways_by_what_was_asked(self):
         self.desktop.wheel(2, -3)
         self.assertEqual(self.events[-1][1][1:], [-3, 2])
+
+
+def entry(identity, label="", state="visible", flags=("press",), rect=(10, 10, 20, 10)):
+    point = [rect[0] + 1, rect[1] + 1] if state == "visible" else [-1, -1]
+    return {"id": identity, "kind": "BUTTON", "label": label or identity, "rect": list(rect), "point": point,
+            "state": state, "flags": list(flags)}
+
+
+def report_text(entries, events=0, focus="", version=1):
+    return json.dumps({"version": version, "events": events,
+                       "windows": [{"handle": 7, "width": 200, "height": 100, "focus": focus, "widgets": entries}]})
+
+
+class FakeProgram:
+    """A window with a menu (its rows close it), a text field, a list that scrolls and a close button."""
+
+    def __init__(self):
+        self.menu = False
+        self.offset = 0
+        self.focus = ""
+        self.used = []
+
+    def report(self):
+        rows = [entry("menu", "File"), entry("field", flags=("press", "focus", "text")),
+                entry("x", "Close", flags=("press", "close"), rect=(180, 0, 20, 10)),
+                entry("quit", "Quit"), entry("off", flags=("disabled",)),
+                entry("list", flags=("scroll",), rect=(0, 40, 100, 60))]
+        for i in range(4):
+            shown = self.offset <= i < self.offset + 2
+            rows.append(entry(f"row {i}", state="visible" if shown else "clipped"))
+        if self.menu:
+            for row in rows:
+                row["state"] = "covered"
+            rows += [entry(f"main/popup/{name}") for name in ("open", "copy", "paste")]
+        return widgets.parse_report(report_text(rows, len(self.used), self.focus))
+
+    def apply(self, action):
+        self.used.append(action)
+        if action.kind == "click":
+            if action.widget == "menu":
+                self.menu = True
+            elif action.widget.startswith("main/popup/"):
+                self.menu = False
+            elif action.widget == "field":
+                self.focus = "field"
+        elif action.kind == "escape":
+            self.menu = False
+        elif action.kind == "tab":
+            self.focus = "field"
+        elif action.kind == "scroll":
+            self.offset = max(0, min(2, self.offset - action.args["dy"] // 3 * 2))
+
+
+def explore(seed, budget=200):
+    program, explorer = FakeProgram(), widgets.Explorer(seed, budget, "linux")
+    while (action := explorer.next(program.report())) is not None:
+        program.apply(action)
+    return program, explorer
+
+
+class ReportTests(unittest.TestCase):
+    def test_a_report_reads_back(self):
+        report = widgets.parse_report(report_text([entry("a", "Add")], events=3, focus="a"))
+        self.assertEqual((report.events, report.focus, report.size), (3, "a", {7: (200, 100)}))
+        self.assertEqual((report.widgets[0].label, report.widgets[0].point, report.widgets[0].window), ("Add", (11, 11), 7))
+
+    def test_another_version_or_a_broken_file_is_refused(self):
+        with self.assertRaisesRegex(widgets.ReportError, "version 2"):
+            widgets.parse_report(report_text([], version=2))
+        with self.assertRaises(widgets.ReportError):
+            widgets.parse_report('{"version": 1')
+
+
+class ExplorerTests(unittest.TestCase):
+    def test_every_reachable_widget_is_visited_and_the_rest_say_why(self):
+        _, explorer = explore(3)
+        coverage = explorer.coverage()
+        self.assertEqual(explorer.clicked, {"menu", "field", "row 0", "row 1", "row 2", "row 3",
+                                            "main/popup/open", "main/popup/copy", "main/popup/paste"})
+        self.assertIn("field", explorer.keyboard)
+        self.assertIn("field", explorer.typed)
+        self.assertEqual(explorer.skipped(), {"x": widgets.RULES[0].reason, "quit": "ends the program", "off": "disabled"})
+        self.assertEqual((coverage["seen"], coverage["skipped"]), (13, 3))
+        self.assertIn("13 seen", explorer.summary())
+
+    def test_the_same_seed_gives_the_same_actions(self):
+        first, second, other = (explore(seed)[0].used for seed in (5, 5, 6))
+        self.assertEqual(first, second)
+        self.assertNotEqual(first, other)
+
+    def test_the_budget_ends_the_run_and_is_named(self):
+        _, explorer = explore(1, budget=3)
+        self.assertEqual(len(explorer.taken), 3)
+        self.assertIn("the action budget was spent", explorer.skipped().values())
+
+    def test_a_focused_field_out_of_view_is_not_typed_into(self):
+        report = widgets.parse_report(report_text([entry("f", flags=("press", "focus", "text"), state="clipped")], focus="f"))
+        action = widgets.Explorer(1, 10, "linux").next(report)
+        self.assertNotEqual(action.kind, "type")
+
+    def test_tabs_come_after_the_view_and_destructive_controls_last(self):
+        rows = [entry("t", "Other", flags=("press",)), entry("c", "Close"), entry("a", "Add"), entry("d", "Delete row")]
+        rows[0]["kind"] = "TAB"
+        report = widgets.parse_report(report_text(rows))
+        for seed in range(8):
+            explorer = widgets.Explorer(seed, 4, "linux")
+            order = [explorer.next(report).widget for _ in range(4)]
+            self.assertEqual(order[:2], ["a", "t"])
+            self.assertEqual(set(order[2:]), {"c", "d"})
+
+    def test_every_row_of_a_menu_that_closes_is_reached_by_opening_it_again(self):
+        rows = [f"main/popup/{i}" for i in range(8)]
+        for opening in ("click", "context"):
+            shown, used = False, set()
+            explorer = widgets.Explorer(3, 100, "linux")
+            flags = ("press",) if opening == "click" else ("context",)
+            while True:
+                entries = [entry("menu", flags=flags, state="covered" if shown else "visible")]
+                entries += [entry(row) for row in rows] if shown else []
+                action = explorer.next(widgets.parse_report(report_text(entries)))
+                if action is None:
+                    break
+                if action.widget == "menu" and action.kind == opening:
+                    shown = True
+                elif action.kind == "click" and action.widget in rows:
+                    shown, used = False, used | {action.widget}
+                elif action.kind == "escape":
+                    shown = False
+            self.assertEqual(used, set(rows), opening)
+
+    def test_the_keyboard_walk_does_not_wait_for_every_click(self):
+        report = widgets.parse_report(report_text([entry(f"b{i}", flags=("press", "focus")) for i in range(40)]))
+        explorer = widgets.Explorer(1, 12, "linux")
+        kinds = [explorer.next(report).kind for _ in range(12)]
+        self.assertIn("tab", kinds)
+        self.assertIn("click", kinds)
+
+    def test_no_random_input_uses_a_widget_that_is_left_alone(self):
+        report = widgets.parse_report(report_text([entry("x", "Close", flags=("press", "close"), rect=(0, 0, 200, 100))],
+                                                  focus="x"))
+        explorer = widgets.Explorer(2, 10, "linux")
+        explorer.observe(report)
+        for _ in range(3000):
+            action = explorer.random_action(report)
+            if action:
+                self.assertNotIn(action.args["kind"], ("click", "drag"))
+                if action.args["kind"] == "key":
+                    self.assertNotIn(action.args["name"], widgets.ACTIVATING)
+
+    def test_no_random_input_opens_the_system_menu_on_windows(self):
+        report = widgets.parse_report(report_text([entry("a", "Add")]))
+        for platform, opens in (("windows", False), ("linux", True)):
+            explorer = widgets.Explorer(2, 10, platform)
+            explorer.observe(report)
+            actions = [explorer.random_action(report) for _ in range(6000)]
+            menu = [a for a in actions if a and a.args.get("name") == "space" and "alt" in a.args.get("modifiers", "")]
+            self.assertEqual(bool(menu), opens, platform)
+
+    def test_native_dialogs_are_left_alone_where_they_block(self):
+        row = widgets.parse_report(report_text([entry("o", "Open File…")])).widgets[0]
+        self.assertIsNone(widgets.forbidden(row, "linux"))
+        self.assertIsNotNone(widgets.forbidden(row, "windows"))
+
+    def test_an_action_survives_the_record(self):
+        action = widgets.Action("type", "field", {"text": "é", "enter": True})
+        self.assertEqual(widgets.Action.from_record(json.loads(json.dumps(action.record()))), action)
+
+
+class SandboxTests(unittest.TestCase):
+    @unittest.skipIf(os.name == "nt", "the stand-ins are shell scripts")
+    def test_the_terminal_shell_runs_nothing_and_openers_only_record(self):
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            env = {**os.environ, **gui_smoke.sandbox(work, os.environ["PATH"], "linux")}
+            marker = work / "ran"
+            subprocess.run([env["SHELL"]], input=f"touch {marker}\n", env=env, text=True, encoding="utf-8", capture_output=True, check=True)
+            subprocess.run(["xdg-open", "https://example.invalid"], env=env, capture_output=True, check=False)
+            self.assertFalse(marker.exists())
+            log = (work / "blocked.log").read_text(encoding="utf-8")
+            self.assertIn("typed: touch", log)
+            self.assertIn("xdg-open https://example.invalid", log)
+            self.assertTrue(env["HOME"].startswith(folder))
+
+
+class ScreenDesktop(FakeDesktop):
+    """A desktop over `FakeProgram`: input reaches the program, which writes its report as a real one does."""
+
+    def __init__(self, program, path):
+        super().__init__([[7]], [7])
+        self.program, self.path, self.pointer, self.events = program, path, (0, 0), 0
+        self.window_steps = []  # (operation, how many inputs the program had had)
+        self.write()
+
+    def write(self):
+        rows = [{"id": w.id, "kind": w.kind, "label": w.label, "rect": list(w.rect),
+                 "point": [index, index] if w.visible else [-1, -1],  # a place of its own, so a click lands on one
+                 "state": w.state, "flags": sorted(w.flags)} for index, w in enumerate(self.program.report().widgets)]
+        data = json.loads(report_text(rows, focus=self.program.focus))
+        data["events"] = self.events
+        self.path.write_text(json.dumps(data), encoding="utf-8")
+
+    def send(self, action):
+        self.events += 1
+        self.program.apply(action)
+        self.write()
+
+    def under_pointer(self):
+        x, y = self.pointer[0] - 100, self.pointer[1] - 50
+        widgets_now = self.program.report().widgets
+        return widgets_now[x].id if x == y and 0 <= x < len(widgets_now) else ""
+
+    def client_rect(self, window):
+        return 100, 50, 200, 100
+
+    def frame_point(self, window, spot):
+        return 0, 0
+
+    def focus(self, window):
+        pass
+
+    def maximize(self, window):
+        self.window_steps.append(("maximize", len(self.program.used)))
+
+    def resize(self, window, width, height):
+        self.window_steps.append(("resize", len(self.program.used)))
+
+    def move(self, x, y):
+        self.pointer = (x, y)
+        self.events += 1
+        self.write()
+
+    def button(self, name, down):
+        if not down:
+            self.send(widgets.Action("click" if name == "left" else "context", self.under_pointer()))
+
+    def wheel(self, dx, dy):
+        self.send(widgets.Action("scroll", "list", {"dy": dy}))
+
+    def key(self, name, down):
+        if not down and name in ("tab", "escape"):
+            self.send(widgets.Action(name))
+
+    def text(self, text):
+        self.send(widgets.Action("type"))
+
+    def __getattr__(self, name):  # window operations, which do nothing here
+        return lambda *args: None
+
+
+class ExplorationTests(unittest.TestCase):
+    def run_exploration(self, work, replay=None, frozen=False):
+        args = gui_smoke.parse_args(["--jaic", "jaic", "--actions", "80", "--pace", "0", "--seed", "4"]
+                                    + (["--replay", str(replay)] if replay else []))
+        run = gui_smoke.Run(apps.App("fake", "x.jai", widgets=True), args, None, work)
+        run.work.mkdir(parents=True, exist_ok=True)
+        program = FakeProgram()
+        run.desktop = ScreenDesktop(program, run.report_path)
+        run.process, run.window, run.exe, run.started = FakeProcess(), 7, "fake.exe", 0
+        run.output_tail = lambda: ""
+        run.resize_wait = 0
+        if frozen:
+            run.report_wait, run.desktop.write, run.args.hang_timeout, run.args.window_timeout = 0.01, lambda: None, 0, 0.05
+        run.explore()
+        return run, program
+
+    def test_the_runner_clicks_what_is_reported_and_a_replay_does_the_same(self):
+        with tempfile.TemporaryDirectory() as folder:
+            run, program = self.run_exploration(Path(folder) / "first")
+            self.assertEqual(run.explorer.clicked - {a.widget for a in program.used if a.kind == "click"}, set())
+            self.assertNotIn("x", {a.widget for a in program.used})
+            again, replayed = self.run_exploration(Path(folder) / "second", replay=run.work / "actions.jsonl")
+            self.assertEqual([(a.kind, a.widget) for a in replayed.used], [(a.kind, a.widget) for a in program.used])
+
+    def test_a_report_that_stops_changing_fails_the_run(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(gui_smoke.Failure, "has not changed"):
+                self.run_exploration(Path(folder), frozen=True)
+
+    def test_the_window_is_maximised_first_and_toured_after(self):
+        with tempfile.TemporaryDirectory() as folder:
+            run, program = self.run_exploration(Path(folder))
+            steps = run.desktop.window_steps
+            self.assertEqual(steps[0], ("maximize", 0))
+            self.assertTrue(all(used >= len(run.explorer.clicked) for name, used in steps[1:]), steps)
+
+    def test_an_action_after_a_restart_goes_to_the_new_window(self):
+        with tempfile.TemporaryDirectory() as folder:
+            run, _ = self.run_exploration(Path(folder))
+            run.desktop.lists, run.window = [[8]], 7
+            run.act(widgets.Action("tab"))
+            self.assertEqual(run.window, 8)
+
+    def test_a_finding_names_the_widget_the_seed_and_the_replay(self):
+        with tempfile.TemporaryDirectory() as folder:
+            run, _ = self.run_exploration(Path(folder))
+            run.current_action = widgets.Action("click", "row 1")
+            finding = run.finding()
+            for part in ("widget: row 1", "seed 4", "actions.jsonl", "--replay"):
+                self.assertIn(part, finding)
 
 
 class InventoryTests(unittest.TestCase):
