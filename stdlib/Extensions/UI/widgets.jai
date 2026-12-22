@@ -358,6 +358,7 @@ button :: (text: string, options: Button_Options = .{}) -> *Node {
     node.focusable = options.enabled;
     node.animated = true;
     node.pointer = options.enabled;
+    node.disabled = !options.enabled;
     if options.enabled node.on_click = options.on_click;
 
     look := scoped_new(Button_Look);
@@ -1440,6 +1441,7 @@ icon_button :: (text: string, options: Button_Options) -> *Node {
     node.focusable = options.enabled;
     node.animated = true;
     node.pointer = options.enabled;
+    node.disabled = !options.enabled;
     if options.enabled node.on_click = options.on_click;
 
     set_label(node, ifx text.count then text else tprint("%", options.icon));

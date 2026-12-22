@@ -750,6 +750,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JAI_DIFF_STEPS` | How many random edits each seed of the language server differential test makes. | 6 | tests |
 | `JAI_FUZZ_VERBOSE` | When set, the fuzz harness prints each input it checks. | unset | fuzzing |
 | `JAI_IDE_AUDIT_REVISION` | Read at build time: the revision the language server coverage audit stamps into its report. | unset | tests |
+| `JAI_UI_REPORT` | A file a program built with `Extensions/UI` writes its clickable and focusable widgets to, each time it settles; `tools/gui_smoke` reads it. | unset: no report | UI programs |
 | `TYPING_FUZZ_DUMP` | A directory the typing-session rig writes the failing document to. | unset | tests |
 
 #### Standard variables

@@ -431,6 +431,7 @@ build_menu :: (data: *void, overlay: *Overlay) {
         row := begin_container(.HORIZONTAL, .MENU_ITEM, row_style);
         row.pointer = true;
         row.wants_hover = true;
+        row.disabled = !it.enabled;
         set_label(row, it.label);
 
         ref := scoped_new(Menu_Row);

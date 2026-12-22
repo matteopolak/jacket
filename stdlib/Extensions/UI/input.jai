@@ -325,6 +325,9 @@ process_input :: (ui: *UI_State) {
 
     input.events = empty;
 
+    report := root_ui(ui).report;
+    if report report.events += events.count;
+
     for event: events {
         if event.kind == {
             case .MOUSE_MOVE;

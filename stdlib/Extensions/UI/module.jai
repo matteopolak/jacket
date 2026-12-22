@@ -113,6 +113,7 @@ Term :: #import "Extensions/Terminal";
 #load "color_picker.jai";
 #load "headless.jai";
 #load "gpu.jai";
+#load "report.jai";
 #load "windows.jai";
 #load "render.jai";
 #load "idle.jai";

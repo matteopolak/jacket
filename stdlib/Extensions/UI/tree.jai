@@ -111,6 +111,7 @@ Node :: struct {
     animated: bool; // its hover, press and focus ease in and out; see `UI_State.transition_seconds`
     animating: bool; // queued in `UI_State.animating`
     pointer: bool; // takes mouse input (hover, press)
+    disabled: bool; // shown, but it does nothing: a button or menu row with `enabled = false`
     wants_hover: bool; // its `on_input` also sees pointer moves while no button is held
     all_buttons: bool; // its `on_input` also sees the right and middle buttons
     scrolls: bool; // a scroll container
@@ -270,6 +271,7 @@ UI_State :: struct {
     gpu: *Gpu; // shared by the windows' renderers while `run_app` runs
     live: bool; // `run_app` is running, so new windows are OS windows
     system_fonts: bool; // new windows load the platform's fonts instead of synthetic ones
+    report: *Report_State; // the widget report, when `JAI_UI_REPORT` names a file; see report.jai
 }
 
 // Platform services the library needs but does not own, set by `run_app`. Tests leave them null.
@@ -339,6 +341,7 @@ free :: (ui: *UI_State) {
         pop_ui();
     }
 
+    free_report(ui);
     free_drag(ui);
     free_overlays(ui);
     array_free(ui.animating);
@@ -453,6 +456,8 @@ mount :: (ui: *UI_State, app: *$T, build: (app: *T)) {
     push_ui(ui);
     defer pop_ui();
 
+    start_report(ui);
+
     // A window opened by `open_window` owns what its widgets make, so that closing it frees them.
     if ui.window && ui.window.scope push_scope(ui.window.scope);
 
@@ -503,6 +508,8 @@ frame :: (ui: *UI_State) -> bool {
 
     finish_input(ui);
     ui.stats.computations = reactive_of(ui).computations;
+
+    if root_ui(ui).report write_report_when_settled(ui);
 
     return drew;
 }
