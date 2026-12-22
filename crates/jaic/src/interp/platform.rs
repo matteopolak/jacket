@@ -19,7 +19,7 @@ mod native_host {
     pub(in crate::interp) struct NativeState {
         /// Made by the first thread, lock or thunk (`threads::Shared`).
         pub(in crate::interp) shared: Option<Arc<threads::Shared>>,
-        /// Basic blocks run since the last preemption check (`threads::preempt`).
+        /// Steps run since the last preemption check (`threads::preemption_due`).
         pub(in crate::interp) ticks: u64,
         /// The procedures that have a thunk, in the order the thunks were made.
         pub(in crate::interp) thunk_list: Vec<FuncId>,

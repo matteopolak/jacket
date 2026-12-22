@@ -482,15 +482,17 @@ pub struct Interp {
     /// Threads of the running program and the gate C callbacks enter through: made by the
     /// first thread, lock or thunk (`threads::Shared`).
     native: platform::NativeState,
-    /// Raised while a thread waits for the baton. The running thread offers it at its next
-    /// step (`tick`), so only a program with a second interpreted thread pays for a check at
-    /// each block (`multi`).
+    /// Raised while a thread waits for the baton, and for good once the program has threads of
+    /// its own. The running thread offers it at its next step (`tick`), so a program with one
+    /// thread pays one load there.
     baton_wanted: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    /// Basic blocks run since the last preemption check (`threads::preempt`).
     /// Threads of the running program when the host schedules them cooperatively.
     isched: Option<Box<threads_inline::InlineSched>>,
     /// More than one thread exists: `run` offers the baton to the others now and then.
     multi: bool,
+    /// Set with `multi` where threads are cooperative: they switch between blocks, so blocks
+    /// are watched.
+    block_preempt: bool,
     /// `Interp::call`s (and C callbacks) running: the sandbox scheduler switches threads only
     /// in the outermost one, where every Rust frame of a thread is resumable.
     call_nesting: u32,
@@ -751,6 +753,7 @@ impl Interp {
             native: platform::NativeState::default(),
             isched: None,
             multi: false,
+            block_preempt: false,
             call_nesting: 0,
             suspend_at: None,
             captured: Vec::new(),

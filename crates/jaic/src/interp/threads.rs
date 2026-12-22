@@ -3,7 +3,7 @@
 //! Every Jai thread is an OS thread, but only the one holding the baton runs interpreted code,
 //! so `Interp` is never touched by two threads at once. The baton moves when its holder blocks
 //! (join, mutex, condition variable, semaphore, sleep), yields, has run for a while
-//! (`preempt`), or stays inside one native call for longer than `NATIVE_SLICE`: a thread
+//! (`preemption_due`), or stays inside one native call for longer than `NATIVE_SLICE`: a thread
 //! calling C keeps the baton but lets others take it (`enter_native`), and waits for it again
 //! when C returns (`leave_native`). Short C calls therefore cost no switch, and long ones
 //! (`read`, `accept`, a sleep in C) no longer stop the other threads.

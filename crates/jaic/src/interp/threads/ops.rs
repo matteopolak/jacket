@@ -285,6 +285,10 @@ impl Interp {
 
         self.multi = true;
         let shared = self.shared();
+
+        // Every step from here may hand the baton on (`Interp::offer_baton`).
+        self.baton_wanted
+            .store(true, std::sync::atomic::Ordering::Release);
         let id = {
             let mut s = shared.lock();
             let state = ExecState {
@@ -551,16 +555,19 @@ impl Interp {
         Ok(())
     }
 
-    /// Called between basic blocks while several threads may exist: after enough of them,
-    /// offer the baton to the other threads so that busy-waiting on an atomic makes progress.
+    /// Offers the baton after every `PREEMPT_TICKS`th call.
     pub(in crate::interp) fn preempt(&mut self) -> Res<()> {
-        self.native.ticks += 1;
-
-        if self.native.ticks.is_multiple_of(PREEMPT_TICKS) {
+        if self.preemption_due() {
             self.yield_now()?;
         }
 
         Ok(())
+    }
+
+    /// Counts a step while several threads may exist: whether to offer the baton to the others.
+    pub(in crate::interp) fn preemption_due(&mut self) -> bool {
+        self.native.ticks += 1;
+        self.native.ticks.is_multiple_of(PREEMPT_TICKS)
     }
 
     /// Give the baton up until `reason` no longer holds (whoever ends it wakes this thread).

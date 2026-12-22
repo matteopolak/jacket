@@ -34,7 +34,10 @@ impl Interp {
     /// loads read (a note watch)?
     #[inline(always)]
     fn watches_blocks(&self) -> bool {
-        self.multi || self.profile.is_some() || self.lines.is_some() || self.note_watch.is_some()
+        self.block_preempt
+            || self.profile.is_some()
+            || self.lines.is_some()
+            || self.note_watch.is_some()
     }
 
     /// Make `loc` the location in effect at op `op` of `code`, if it has one.
@@ -54,13 +57,15 @@ impl Interp {
     }
 
     /// One step of the execution budget: a loop's back-edge, a call or a switch. Every infinite
-    /// run passes one, so the budget is charged there and not on every block. The common case
-    /// is a decrement; every 1024th step (and an empty budget) takes `tick_slow`.
+    /// run passes one, so the budget is charged there and not on every block, and native
+    /// threads take turns there. The common case is a decrement; every 1024th step (and an
+    /// empty budget) takes `tick_slow`. `at`: the op of a back-edge.
     #[inline(always)]
-    fn tick(&mut self) -> Res<()> {
-        // A C thread that called a thunk waits for the baton.
+    fn tick(&mut self, at: Option<(&Code, usize)>) -> Res<()> {
+        // Raised while a C thread that called a thunk waits for the baton, and for good once
+        // the program has threads of its own that take turns.
         if self.baton_wanted.load(std::sync::atomic::Ordering::Relaxed) {
-            self.offer_baton()?;
+            self.offer_baton(at)?;
         }
 
         match self.step_budget.as_mut() {
@@ -73,11 +78,17 @@ impl Interp {
         }
     }
 
-    /// Offer the baton to a thread waiting for it when no per-block check does (`multi` off).
-    /// The flag goes down once no thread waits, so the steps after cost one load.
+    /// Offer the baton to another thread: to a waiting one when this is the only interpreted
+    /// thread, else to the next one every `PREEMPT_TICKS` steps, so that busy-waiting on an
+    /// atomic makes progress. With one thread the flag goes down once no thread waits, so the
+    /// steps after cost one load. Cooperative threads switch between blocks (`enter_block`).
     #[cold]
     #[inline(never)]
-    fn offer_baton(&mut self) -> Res<()> {
+    #[cfg_attr(
+        target_arch = "wasm32",
+        expect(unused_variables, reason = "the browser build has one thread")
+    )]
+    fn offer_baton(&mut self, at: Option<(&Code, usize)>) -> Res<()> {
         #[cfg(not(target_arch = "wasm32"))]
         if !self.multi {
             if self.baton_requested() {
@@ -86,6 +97,13 @@ impl Interp {
                 self.baton_wanted
                     .store(false, std::sync::atomic::Ordering::Release);
             }
+        } else if self.preemption_due() {
+            // Whoever lists this thread's stack while it waits sees where it is.
+            if let Some((code, op)) = at {
+                self.sync_loc(code, op);
+            }
+
+            self.yield_now()?;
         }
 
         Ok(())
@@ -152,19 +170,14 @@ impl Interp {
     ) -> Res<()> {
         let b = &code.blocks[block];
 
-        if self.multi {
-            if self.host.cooperative_threads() {
-                if let Err(trap) = self.inline_preempt(program) {
-                    if trap.kind == Some(TrapKind::Suspended) {
-                        self.suspend_at = Some(b.start as usize);
-                    }
-
-                    return Err(trap);
-                }
-            } else {
-                #[cfg(not(target_arch = "wasm32"))]
-                self.preempt()?;
+        if self.block_preempt
+            && let Err(trap) = self.inline_preempt(program)
+        {
+            if trap.kind == Some(TrapKind::Suspended) {
+                self.suspend_at = Some(b.start as usize);
             }
+
+            return Err(trap);
         }
 
         if let Some(lines) = self.lines.as_mut() {
@@ -197,7 +210,7 @@ impl Interp {
     ) -> Res<u32> {
         // A call is a step of the budget (recursion has no back-edge); a resumed run is not new.
         if start.is_none() {
-            self.tick()?;
+            self.tick(None)?;
         }
 
         let mut at = start;
@@ -285,8 +298,8 @@ impl Interp {
 
                 if block != 0 && !entered {
                     // Where the block starts is looked up only when it is needed: a thread
-                    // switch saves it, and a trap (budget, suspension) reports it.
-                    if self.multi
+                    // switch saves it, and a suspension reports it.
+                    if self.block_preempt
                         && let Some(loc) = code.blocks[block as usize - 1].loc
                     {
                         self.loc = Some(loc);
@@ -312,7 +325,7 @@ impl Interp {
                 ($target:expr) => {{
                     let target = $target as usize;
                     if target <= here
-                        && let Err(trap) = self.tick()
+                        && let Err(trap) = self.tick(Some((code, here)))
                     {
                         return Err(self.located(trap, code, here));
                     }

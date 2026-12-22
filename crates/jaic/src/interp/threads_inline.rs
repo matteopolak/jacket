@@ -543,7 +543,7 @@ impl Interp {
         let id = sched.add(ThreadRec::new(func, argument, State::Pending));
         let handle = sched.slots.handle_of(id);
 
-        self.multi = true;
+        (self.multi, self.block_preempt) = (true, true);
 
         if out != 0 {
             self.put_ptr(out, handle)?;
