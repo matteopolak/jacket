@@ -41,7 +41,7 @@
 //!
 //! Two checks keep the table complete:
 //!
-//! - Clippy's `disallowed-methods` (root `clippy.toml`) rejects `std::env::var`, `var_os`, `vars` and `vars_os` everywhere except `env.rs`, which carries the one `#![allow(clippy::disallowed_methods)]`. The build scripts that read cargo's own variables (`build.rs` of `jaic-cli`, `jai-wasm`, `jacket`, `jaic-native`, `jaic-llvm` and `tpde-sys`) allow it too, because they cannot depend on the crate they build; two call sites in `crates/jaic` do the same with a stated reason.
+//! - Clippy's `disallowed-methods` (root `clippy.toml`) rejects `std::env::var`, `var_os`, `vars` and `vars_os` everywhere except `env.rs`, which carries the one `#![allow(clippy::disallowed_methods)]`. The build scripts that read cargo's own variables (`build.rs` of `jaic-cli`, `jai-wasm`, `jacket`, `jaic-native` and `jaic-llvm`) allow it too, because they cannot depend on the crate they build; two call sites in `crates/jaic` do the same with a stated reason.
 //! - A test in `env.rs` scans the Rust sources for quoted `"JAIC_*"`, `"JACKET_*"` and `"JAI_*"` names, such as a `Command::env("JAIC_STDLIB", ..)` in a test or a message. It fails on a name that is not declared, so a typo in a place that is not a read still fails.
 //!
 //! Variables that are not ours (`PATH`, `NO_COLOR`, `CI`, ...) are declared too, in the *Standard variables* group, so the reference page shows everything the tools consult.

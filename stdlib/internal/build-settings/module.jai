@@ -12,7 +12,6 @@ Build_Backend :: enum u8 {
     AUTO; // Cranelift for an unoptimized workspace, LLVM for an optimized one
     LLVM;
     CRANELIFT;
-    TPDE; // jaic IR written by TPDE: unoptimized x86-64 Linux builds only
     DIRECT; // jaic IR written by the `direct` backend: only what it supports so far; AUTO never chooses it
 }
 

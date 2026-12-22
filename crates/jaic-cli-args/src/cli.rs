@@ -69,9 +69,7 @@ pub enum CodegenBackend {
     /// Cranelift: unoptimized native builds only, and their default
     /// (`crates/jaic-cranelift/src/lib.rs`).
     Cranelift,
-    /// jaic IR compiled by TPDE: unoptimized x86-64 Linux builds (`crates/jaic-tpde/src/lib.rs`).
     /// A build it cannot write fails.
-    Tpde,
     /// jaic IR compiled by the `direct` backend, written here (`crates/jaic-direct/src/lib.rs`).
     /// Only asked for by name; a build it cannot write fails.
     Direct,
@@ -314,14 +312,12 @@ pub struct Cli {
     #[arg(name = "-no_split")]
     pub no_split: bool,
     /// the code generator: cranelift (the default for unoptimized builds), llvm (the default
-    /// for optimized ones), tpde (unoptimized x86-64 Linux builds) or direct (under construction,
-    /// by name only); what cranelift cannot build goes to llvm
-    /// (`crates/jaic-cranelift/src/lib.rs`, `crates/jaic-tpde/src/lib.rs`,
-    /// `crates/jaic-direct/src/lib.rs`)
+    /// for optimized ones) or direct (under construction, by name only); what cranelift cannot
+    /// build goes to llvm (`crates/jaic-cranelift/src/lib.rs`, `crates/jaic-direct/src/lib.rs`)
     #[arg(
         name = "-backend",
         value = "name",
-        needs = "a code generator: llvm, cranelift, tpde or direct",
+        needs = "a code generator: llvm, cranelift or direct",
         parse = read_backend
     )]
     pub backend: Option<CodegenBackend>,
@@ -331,7 +327,7 @@ pub struct Cli {
     #[arg(
         name = "-unoptimized_backend",
         value = "name",
-        needs = "a code generator: llvm, cranelift, tpde or direct",
+        needs = "a code generator: llvm, cranelift or direct",
         parse = read_backend
     )]
     pub unoptimized_backend: Option<CodegenBackend>,
@@ -633,14 +629,12 @@ impl Cli {
         match self.backend {
             Some(CodegenBackend::Llvm) => data.backend = Backend::Llvm,
             Some(CodegenBackend::Cranelift) => data.backend = Backend::Cranelift,
-            Some(CodegenBackend::Tpde) => data.backend = Backend::Tpde,
             Some(CodegenBackend::Direct) => data.backend = Backend::Direct,
             None => {
                 self.backend = match data.backend {
                     Backend::Auto => None,
                     Backend::Llvm => Some(CodegenBackend::Llvm),
                     Backend::Cranelift => Some(CodegenBackend::Cranelift),
-                    Backend::Tpde => Some(CodegenBackend::Tpde),
                     Backend::Direct => Some(CodegenBackend::Direct),
                 };
             }

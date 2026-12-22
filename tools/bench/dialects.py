@@ -76,7 +76,7 @@ class JaicDialect:
         self.parser: StageParser = JaicTimings()
 
     def invocation(self, compiler: Path, request: Request, flags: tuple[str, ...] = ()) -> Invocation:
-        """The command for `request`, with the compiler's own `flags` (`-backend tpde`) after the mode's."""
+        """The command for `request`, with the compiler's own `flags` (`-backend direct`) after the mode's."""
         command = [str(compiler), request.entry_arg, *self.MODE_FLAGS[request.mode], *flags, *self.REPORT_FLAGS,
                    *self.import_flags(request.import_dirs)]
         executable = request.executable if request.mode.writes_executable else None
@@ -170,8 +170,8 @@ def expand(compilers: list[Compiler], backends: list[str], targets: list[str]) -
     `-target` added to its commands. A compiler for a target other than this machine's does not run what
     it builds.
 
-    >>> [c.name for c in expand([Compiler('jaic', Path('jaic'))], ['llvm', 'tpde'], [])]
-    ['jaic.llvm', 'jaic.tpde']
+    >>> [c.name for c in expand([Compiler('jaic', Path('jaic'))], ['llvm', 'direct'], [])]
+    ['jaic.llvm', 'jaic.direct']
     """
     host = host_target()
     out = []

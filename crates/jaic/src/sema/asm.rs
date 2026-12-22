@@ -77,7 +77,6 @@
 //! - LLVM builds emit `llvm.x86.sha*` in a procedure with the `sha` feature, and in every procedure when the build targets a CPU that has it (`znver1` and later, `goldmont`, `icelake-client`, ...) or has `+sha` in its feature string. `crates/jaic-llvm/src/simd/x86.rs` holds the lowering.
 //! - Cranelift builds call a small helper holding the instruction (`jaic.sha256rnds2`, ...; `x64_sha` in `crates/jaic-native/src/machine_code.rs`) from a procedure with the `sha` feature.
 //! - Cranelift on arm64 does the same with `a64_sha`; the arm instructions need `sha2` (`sha3` for SHA-512) in the procedure's features.
-//! - TPDE builds always compute the instructions with ordinary operations.
 //!
 //! Arm's SHA-1, SHA-256 and SHA-512 instructions have no `#asm` syntax, since `#asm` is x64 only. `Extensions/SIMD` offers them, and the x86 ones, as procedures: they are `#intrinsic` declarations (`x86_sha256rnds2`, `arm_sha256h`, ...) that map to `Intrinsic::X86Sha` and `Intrinsic::ArmSha` (`crates/jaic/src/sema/calls/intrinsics.rs`), and the procedure computes the result in Jai when the intrinsic returns false.
 //!

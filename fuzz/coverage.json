@@ -39,8 +39,6 @@
     "jaic-backend": {"exempt": "turns checked IR into machine code; its output is compared by the differential tests, not fuzzed"},
     "jaic-llvm": {"exempt": "turns checked IR into machine code; its output is compared by the differential tests, not fuzzed"},
     "jaic-cranelift": {"exempt": "turns checked IR into machine code; its output is compared by the differential tests, not fuzzed"},
-    "jaic-tpde": {"exempt": "turns checked IR into machine code; its output is compared by the differential tests, not fuzzed"},
-    "tpde-sys": {"exempt": "vendored C++ code generator behind jaic-tpde, reached only with checked IR"},
     "jaic-dwarf": {"exempt": "writes debug information from checked IR; no input to parse"},
     "jaic-cli": {"exempt": "argument handling and process driving; the parts that read input are in jaic"},
     "jaic-cli-args": {"exempt": "option tables for the command line, with no untrusted input"},

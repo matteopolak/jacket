@@ -19,9 +19,7 @@ version = 2
 # Cranelift's crates are "Apache-2.0 WITH LLVM-exception", the license of LLVM itself: Apache-2.0
 # whose exception waives its notice and patent terms for code compiled with it. foldhash, the
 # hasher cranelift-codegen turns on in hashbrown, is "Zlib", which asks only that notices stay.
-# TPDE's instruction encoders (fadec, disarm), vendored in tpde-sys, are "BSD-3-Clause": notices
-# stay and their authors' names may not endorse the product. libloading, which jaic-native opens
-# native libraries with, is "ISC": MIT's terms in fewer words.
+# libloading, which jaic-native opens native libraries with, is "ISC": MIT's terms in fewer words.
 allow = [
     "MIT",
     "Apache-2.0",
@@ -29,7 +27,6 @@ allow = [
     "Unicode-3.0",
     "Zlib",
     "ISC",
-    "BSD-3-Clause",
     "AGPL-3.0-or-later",
 ]
 confidence-threshold = 0.9

@@ -27,7 +27,7 @@ For long runs, `run_measured(command, output=log_file)` streams stdout and stder
 Common options: `--only A,B` (substrings of result keys), `--list`, `--timeout`, `--out`, `--markdown`.
 
 - **`compile`**: result keys are `<workload>/<mode>/<compiler>`; modes are `check`, `build`, `optimized`, `interp`. Workloads (`tools/bench/workloads.py`) cover startup (`hello`), generated programs (`gen-2k` to `gen-300k` from `tools/bench/benchgen.py`), real projects from the [upstream corpus](upstream-corpus.md), compile-time-heavy programs in `benchmarks/compile/`, and generated-code speed in `benchmarks/runtime/`. A stage table (front end, compile-time execution, codegen, link) comes from `jaic -timings_raw`; `-profile` adds the interpreted instruction count, which is nearly deterministic.
-  - **Backends and targets:** `--backends llvm,cranelift,tpde` and `--targets TRIPLE,...` run each `--compiler` once per code generator and target, named `<name>.<backend>.<target>`, with `-backend` and `-target` added to its command lines. A build for a target other than this machine's is timed but not run, and its output is not compared. Each compiler that fails a workload is reported failed on its own; the others are still timed.
+  - **Backends and targets:** `--backends llvm,cranelift,direct` and `--targets TRIPLE,...` run each `--compiler` once per code generator and target, named `<name>.<backend>.<target>`, with `-backend` and `-target` added to its command lines. A build for a target other than this machine's is timed but not run, and its output is not compared. Each compiler that fails a workload is reported failed on its own; the others are still timed.
   - **More flags:** `--flags=-no_debug_info` (with `=`, since the value starts with `-`) adds jaic flags to every compiler's command lines, after the mode's. `--flags='-no_debug_info -threads 1'` times code generation on one thread, as one unit.
   - **Codegen rates:** for builds that write native code, the report has source lines and IR instructions per codegen second. The IR count is the `jaic-codegen-input: <functions> <instructions>` line of `-timings_raw`, everything the code generator was given, modules included; source lines count only the workload's own code.
   - **Codegen stages:** a table gives each build's `jaic-codegen-stage` lines from `-timings_raw` (see [jaic CLI](../../tools/cli.md)): building the backend's IR, optimizing, the backend's own step to an object, and the rest of each unit, each as span / summed seconds, medians over the timed runs. The JSON has them under `info.codegen_stages`.
@@ -37,7 +37,7 @@ Common options: `--only A,B` (substrings of result keys), `--list`, `--timeout`,
 
 ```sh
 python3 tools/bench/main.py compile --compiler jaic=target/release/jaic \
-  --backends llvm,cranelift,tpde --modes build --count-instructions --only hello/,jails/,nbody/
+  --backends llvm,cranelift,direct --modes build --count-instructions --only hello/,jails/,nbody/
 ```
 - **`lsp`**: starts a fresh server over stdio per session and times a fixed script of requests (`lsp_session.py` lists the probes). A null or empty answer is counted as `empty_answers`. `--server NAME=COMMAND` times another server.
 - **`stress`**: one long, seeded editing session against `jailsp` (`cmd_stress.py`), for memory growth and high-water marks. Same seed, same session. `--workspace repo` works in a temp copy of this repository's stdlib and compiler tests; `gen-60k` and `gen-240k` use a generated program.

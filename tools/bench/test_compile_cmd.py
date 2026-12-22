@@ -89,8 +89,8 @@ class BackendTagTests(unittest.TestCase):
         self.assertEqual([r.info.get('backend_used') for r in results.values()], ['llvm', 'llvm', None])
 
     def test_a_code_generator_line_without_a_version_is_read(self):
-        verbose = Run(wall=1, cpu=1, rss_mib=1, returncode=0, stdout='', stderr='  backend    tpde\n')
-        self.assertEqual(JaicDialect().backend_used(verbose), 'tpde')
+        verbose = Run(wall=1, cpu=1, rss_mib=1, returncode=0, stdout='', stderr='  backend    other\n')
+        self.assertEqual(JaicDialect().backend_used(verbose), 'other')
 
     def test_a_build_is_first_run_asking_the_compiler_for_its_code_generator(self):
         built = runner('a')
@@ -162,9 +162,9 @@ class CodegenRateTests(unittest.TestCase):
 
 class ExpandTests(unittest.TestCase):
     def test_one_compiler_per_backend_and_target(self):
-        compilers = expand([Compiler('jaic', Path('/x/jaic'))], ['llvm', 'tpde'], ['a-b-c'])
-        self.assertEqual([c.name for c in compilers], ['jaic.llvm.a-b-c', 'jaic.tpde.a-b-c'])
-        self.assertEqual(compilers[1].flags, ('-backend', 'tpde', '-target', 'a-b-c'))
+        compilers = expand([Compiler('jaic', Path('/x/jaic'))], ['llvm', 'other'], ['a-b-c'])
+        self.assertEqual([c.name for c in compilers], ['jaic.llvm.a-b-c', 'jaic.other.a-b-c'])
+        self.assertEqual(compilers[1].flags, ('-backend', 'other', '-target', 'a-b-c'))
         self.assertFalse(compilers[0].runs)
 
     def test_the_host_target_runs_its_programs(self):
@@ -192,8 +192,8 @@ class DialectTests(unittest.TestCase):
         self.assertEqual(build.executable, executable_file(Path('/s')))
 
     def test_compiler_flags_follow_the_mode(self):
-        command = JaicDialect().invocation(Path('jaic'), self.request(Mode.BUILD), ('-backend', 'tpde')).command
-        self.assertEqual(command[2:5], ['-backend', 'tpde', '-timings_raw'])
+        command = JaicDialect().invocation(Path('jaic'), self.request(Mode.BUILD), ('-backend', 'other')).command
+        self.assertEqual(command[2:5], ['-backend', 'other', '-timings_raw'])
 
     def test_codegen_input_comes_from_the_timings_report(self):
         dialect = JaicDialect()

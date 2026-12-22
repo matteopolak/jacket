@@ -196,13 +196,6 @@ fn corpus_runs_natively_with_cranelift() {
     corpus_runs_natively_with("native-corpus-cranelift", &["-backend", "cranelift"]);
 }
 
-/// The same with TPDE (`crates/jaic-tpde/src/lib.rs`).
-#[test]
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn corpus_runs_natively_with_tpde() {
-    corpus_runs_natively_with("native-corpus-tpde", &["-backend", "tpde"]);
-}
-
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
@@ -624,13 +617,6 @@ fn compiler_and_abi_regressions_run_natively_with_cranelift() {
     regressions_run_natively_with("native-stdlib-tests-cranelift", &["-backend", "cranelift"]);
 }
 
-/// The same with TPDE (`crates/jaic-tpde/src/lib.rs`).
-#[test]
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn compiler_and_abi_regressions_run_natively_with_tpde() {
-    regressions_run_natively_with("native-stdlib-tests-tpde", &["-backend", "tpde"]);
-}
-
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
@@ -650,13 +636,6 @@ fn examples_run_the_same_with_direct() {
 #[test]
 fn examples_run_the_same_with_cranelift() {
     examples_run_the_same_with("cranelift");
-}
-
-/// The same with TPDE (`crates/jaic-tpde/src/lib.rs`).
-#[test]
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn examples_run_the_same_with_tpde() {
-    examples_run_the_same_with("tpde");
 }
 
 /// Build and run the deterministic programs of `examples/` with LLVM and with `backend`, and
@@ -859,18 +838,6 @@ fn asm_sha_instructions_run_where_the_processor_has_them() {
     }
 }
 
-/// The same with TPDE (`crates/jaic-tpde/src/lib.rs`), except the string compares, which it
-/// refuses.
-#[test]
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn asm_instructions_run_natively_with_tpde() {
-    asm_instructions_run_natively_with(
-        "native-asm-tests-tpde",
-        &["-backend", "tpde"],
-        &ASM_TESTS[..5],
-    );
-}
-
 /// Build and run the `#asm` instruction tests `names` with the extra `jaic` arguments `args`.
 fn asm_instructions_run_natively_with(scratch: &str, args: &[&str], names: &[&str]) {
     let dir = TempDir::new(scratch);
@@ -1049,72 +1016,6 @@ fn cranelift_names_itself_and_hands_llvm_what_it_cannot_build() {
             "ok\n",
             "{args:?} {source:?}"
         );
-    }
-}
-
-/// `-backend tpde` fails on what TPDE cannot write, naming TPDE and the target, and never
-/// hands the build to another code generator. A jaic built without TPDE says so.
-#[test]
-fn tpde_refuses_what_it_cannot_build() {
-    let dir = TempDir::new("native-tpde-refusals");
-    let hello = dir.join("hello.jai");
-
-    std::fs::write(
-        &hello,
-        "#import \"Basic\";\nmain :: () { print(\"ok\\n\"); }\n",
-    )
-    .unwrap();
-
-    // `#asm` string compares are not compiled yet.
-    let compare = repo_root().join("tests/compiler/regressions/asm-string-compare.jai");
-    let linux = "x86_64-unknown-linux-gnu";
-
-    for (source, args, reason) in [
-        (
-            &hello,
-            &["-target", "aarch64-apple-darwin"][..],
-            "this target: it writes ELF objects for x86-64 Linux only (target aarch64-apple-darwin)",
-        ),
-        (
-            &hello,
-            &["-target", "x86_64-pc-windows-msvc"][..],
-            "this target: it writes ELF objects for x86-64 Linux only",
-        ),
-        (&hello, &["-target", linux, "-o"][..], "optimized builds"),
-        (
-            &compare,
-            &["-target", linux][..],
-            "the `#asm` SSE4.2 string compares",
-        ),
-    ] {
-        let exe = exe_path(&dir, "program");
-        let output = jaic!()
-            .env("JAIC_PROGRESS", "plain")
-            .args(["-backend", "tpde"])
-            .args(args)
-            .arg(source)
-            .arg("-exe")
-            .arg(&exe)
-            .current_dir(&dir)
-            .output()
-            .unwrap();
-        let stderr = String::from_utf8_lossy(&output.stderr);
-
-        assert!(!output.status.success(), "{args:?}: {stderr}");
-        assert!(!exe.exists(), "{args:?}");
-        assert!(
-            test_support::status::backend(&stderr).is_none(),
-            "{args:?}: {stderr}"
-        );
-
-        if cfg!(feature = "tpde") {
-            assert!(
-                stderr.contains(&format!("tpde does not support {reason}")),
-                "{args:?}: {stderr}"
-            );
-        } else {
-            assert!(stderr.contains("built without TPDE"), "{stderr}");
-        }
     }
 }
 

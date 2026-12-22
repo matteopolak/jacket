@@ -97,11 +97,6 @@ pub(crate) fn capabilities(
     use jaic_cli_args::cli::CodegenBackend;
 
     match backend {
-        #[cfg(feature = "tpde")]
-        Some(CodegenBackend::Tpde) => jaic_tpde::CAPABILITIES,
-        // Refused later, with the way to build it.
-        #[cfg(not(feature = "tpde"))]
-        Some(CodegenBackend::Tpde) => jaic::ir::Capabilities::ALL,
         Some(CodegenBackend::Direct) => jaic_direct::CAPABILITIES,
         #[cfg(feature = "llvm")]
         Some(CodegenBackend::Cranelift) => jaic_cranelift::CAPABILITIES,

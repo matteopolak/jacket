@@ -917,7 +917,7 @@ mod tests {
             .count()
     }
 
-    /// A backend like TPDE: no 128-bit instructions, the runtime library's routines.
+    /// A backend like `direct`: no 128-bit instructions, the runtime library's routines.
     const NO_INT128: Capabilities = Capabilities {
         int128: false,
         ..Capabilities::ALL

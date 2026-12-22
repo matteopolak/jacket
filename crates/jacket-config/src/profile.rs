@@ -82,8 +82,6 @@ pub enum Backend {
     Auto,
     Llvm,
     Cranelift,
-    /// jaic IR compiled by TPDE: unoptimized x86-64 Linux builds (`crates/jaic-tpde/src/lib.rs`).
-    Tpde,
     /// jaic IR compiled by the `direct` backend, written here (`crates/jaic-direct/src/lib.rs`).
     /// Only by name: `auto` never picks it.
     Direct,
@@ -96,14 +94,13 @@ impl Backend {
             Self::Auto => "auto",
             Self::Llvm => "llvm",
             Self::Cranelift => "cranelift",
-            Self::Tpde => "tpde",
             Self::Direct => "direct",
         }
     }
 
-    /// The backend `name` (`llvm`, `cranelift`, `tpde`, `direct`), as `-backend` takes it.
+    /// The backend `name` (`llvm`, `cranelift`, `direct`), as `-backend` takes it.
     pub fn named(name: &str) -> Option<Self> {
-        [Self::Llvm, Self::Cranelift, Self::Tpde, Self::Direct]
+        [Self::Llvm, Self::Cranelift, Self::Direct]
             .into_iter()
             .find(|backend| backend.name() == name)
     }

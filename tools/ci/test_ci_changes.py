@@ -565,30 +565,6 @@ class JobSelection(unittest.TestCase):
         )
 
 
-class TpdeJob(unittest.TestCase):
-    def test_it_runs_for_tpde_its_lowering_the_dwarf_writer_and_the_driver(self):
-        for path in [
-            "crates/tpde-sys/CMakeLists.txt",
-            "crates/tpde-sys/vendor/tpde/src/x.cpp",
-            "crates/jaic-tpde/src/lib.rs",
-            "crates/jaic-dwarf/src/lib.rs",
-            "crates/jaic-native/src/options.rs",
-            "crates/jaic-cli/tests/native.rs",
-            "Cargo.lock",
-        ]:
-            with self.subTest(path=path):
-                self.assertTrue(selects("tpde", path))
-
-    def test_it_skips_what_does_not_feed_tpde(self):
-        for path in ["stdlib/Hash/module.jai", "crates/jailint/src/lib.rs", "crates/jaic-llvm/src/lib.rs"]:
-            with self.subTest(path=path):
-                self.assertFalse(selects("tpde", path))
-
-    def test_it_runs_on_linux_x64_only(self):
-        for full in (False, True):
-            self.assertEqual([leg["runner"] for leg in ci_changes.tpde_matrix(full)], ["ubuntu-24.04"])
-
-
 class DirectJob(unittest.TestCase):
     def test_it_runs_for_the_crates_that_make_its_objects_and_the_driver(self):
         for path in [

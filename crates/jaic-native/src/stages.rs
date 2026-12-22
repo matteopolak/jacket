@@ -31,8 +31,8 @@ pub enum Stage {
     Lower,
     /// The backend's optimizer (LLVM's pass pipeline; nothing in an unoptimized build).
     Optimize,
-    /// The backend's own step from its IR to an object: LLVM's code generator, TPDE's
-    /// compiler, or Cranelift's compiler and object writer.
+    /// The backend's own step from its IR to an object: LLVM's code generator, `direct`'s
+    /// lowering, or Cranelift's compiler and object writer.
     Emit,
     /// The rest of each unit: setting up and tearing down modules, verifying and declaring,
     /// writing files.

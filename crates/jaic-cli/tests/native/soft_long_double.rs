@@ -116,17 +116,11 @@ fn edge_table_with(backends: &[&str]) {
 }
 
 /// A `long double` converted to an integer saturates past the integer's range and gives 0 for NaN.
-/// `precision.jai` and `libm-calls.jai` print and assert the saturated values, so LLVM, Cranelift
-/// and TPDE (where this jaic has it) must print what the interpreter prints.
+/// `precision.jai` and `libm-calls.jai` print and assert the saturated values, so LLVM and
+/// Cranelift must print what the interpreter prints.
 #[test]
 fn long_double_to_integer_saturates_on_every_backend() {
-    let mut backends = vec!["llvm", "cranelift"];
-
-    if cfg!(all(feature = "tpde", target_os = "linux")) {
-        backends.push("tpde");
-    }
-
-    saturates_with(&backends);
+    saturates_with(&["llvm", "cranelift"]);
 }
 
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).

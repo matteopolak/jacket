@@ -71,15 +71,14 @@ pub enum Request {
 /// The message for two build flavors given at once.
 pub const FLAVOR_CONFLICT: &str = "`-o`, `-od` and `-very_debug` each pick a build flavor; use one";
 
-/// `-backend llvm`, `-backend cranelift`, `-backend tpde` or `-backend direct`.
+/// `-backend llvm`, `-backend cranelift` or `-backend direct`.
 pub fn read_backend(name: &str, text: &str) -> Result<CodegenBackend, Error> {
     match text {
         "llvm" => Ok(CodegenBackend::Llvm),
         "cranelift" => Ok(CodegenBackend::Cranelift),
-        "tpde" => Ok(CodegenBackend::Tpde),
         "direct" => Ok(CodegenBackend::Direct),
         _ => Err(Error::invalid(format!(
-            "`{name}` takes llvm, cranelift, tpde or direct, not `{text}`"
+            "`{name}` takes llvm, cranelift or direct, not `{text}`"
         ))
         .help(format!(
             "`{name} cranelift` builds with the experimental Cranelift code generator"

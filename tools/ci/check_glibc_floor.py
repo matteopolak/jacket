@@ -2,7 +2,7 @@
 """Fail when a packaged Linux executable or library needs a newer glibc than the release floor.
 
 Each Linux archive is built on an Ubuntu LTS runner, so what it links asks only for glibc
-versions that system has: Ubuntu 24.04 for x86-64 (TPDE needs its C++ library), Ubuntu 22.04 for
+versions that system has: Ubuntu 24.04 for x86-64, Ubuntu 22.04 for
 arm64. A symbol the C library gained later (Rust's
 standard library binds `pidfd_spawnp` weakly, glibc 2.39) still names its version, and an
 older loader then warns on every start. Usage: check_glibc_floor.py <package folder>.

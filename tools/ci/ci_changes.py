@@ -7,7 +7,7 @@ file is one of the inputs of its jobs, which job_inputs.py computes from ci.yml:
 steps name, the scripts and Jai sources those read, and the crates they build (no path is listed
 here). A change to ci.yml runs every area except those in OWN_PATHS_ONLY; a change to a composite
 action runs the jobs that use it. `*` matches within a directory, `**` across them.
-NARROW holds policy that narrows an area's computed inputs to the listed paths (`tpde`, `direct`,
+NARROW holds policy that narrows an area's computed inputs to the listed paths (`direct`,
 `bindings`, and the macOS sanitizer leg, which runs on pushes only for the code that decides what the
 sanitized binaries are). Windows never runs on pull requests (see main).
 `stdlib_changed` is the JSON list of changed files when only stdlib module sources and golden
@@ -45,7 +45,6 @@ Hand-written policy in `ci_changes.py`:
 | Table | Meaning |
 | --- | --- |
 | `NARROW["sanitizers-macos"]` | The macOS sanitizer leg runs on pushes only for codegen, driver, sweep, native tooling and shared checkout-policy inputs. |
-| `NARROW["tpde"]` | The `tpde` job (the `tpde` native and debug-information tests, on Linux x64) runs for `crates/tpde-sys`, `jaic-tpde`, `jaic-dwarf`, `jaic-native`, `jaic-cli` and the TPDE vendoring script, not for every crate the compiler depends on. |
 | `NARROW["direct"]` | The `direct` job (the `direct` native and debug-information tests and the whole-program tests of `jaic-direct`, on Linux x64 with arm64 under qemu) runs for `jaic-direct`, `jaic-asm`, `jaic-object`, `jaic-codeview`, `jaic-dwarf`, `jaic-native`, `jaic-cli` and `test-support`. |
 | `NARROW["bindings"]` | The `bindings` job reads `tools/bindings`, `tools/developer_checks`, the stdlib `declarations*.jai` files and `stdlib/Bindings_Generator`. |
 | `direct_default_matrix` | The `direct-default` job (the suite built with `-backend direct` through each runner's options, `tools/ci/direct_default.py`; non-blocking) runs where its computed inputs change: Linux x64 on pull requests and pushes, and Linux arm64, macOS arm64 and Windows x64 and arm64 too in the full tier. |
@@ -152,7 +151,6 @@ JOBS = {
     "sanitizers": "code",
     # Not a job of its own: the macOS leg of `sanitizers`.
     "sanitizers-macos": "sanitizers-macos",
-    "tpde": "tpde",
     "direct": "direct",
     "direct-default": "direct-default",
     "sdl3": "sdl3",
@@ -423,11 +421,6 @@ def windows_cross_matrix(full):
     ]
 
 
-def tpde_matrix(full):
-    """The legs of `tpde`: Linux x64 only, the one target TPDE writes (`full` changes nothing)."""
-    return [dict(X64)]
-
-
 def direct_matrix(full):
     """The legs of `direct`: Linux x64, which also runs arm64 Linux under qemu (`full` changes nothing)."""
     return [dict(X64)]
@@ -455,19 +448,6 @@ INPUT_JOB = {"sanitizers-macos": "sanitizers"}
 # generation, the driver, the sweep and its inputs, the toolchain); Linux ASan runs on every push,
 # and nightly/manual runs do both.
 NARROW = {
-    # TPDE is C++ built by cmake: it runs for the code that feeds it (tpde-sys, its lowering, the
-    # DWARF writer and the driver), not for every change to a crate the compiler depends on.
-    "tpde": [
-        *job_inputs.CHECKOUT_INPUTS,
-        "crates/tpde-sys/**",
-        "crates/jaic-tpde/**",
-        "crates/jaic-dwarf/**",
-        "crates/jaic-native/**",
-        "crates/jaic-cli/**",
-        "tools/native_libs/vendor_tpde.py",
-        "Cargo.lock",
-        "rust-toolchain.toml",
-    ],
     # `-backend direct` is Rust only: it runs for the crates that make its objects and the driver.
     "direct": [
         *job_inputs.CHECKOUT_INPUTS,
@@ -698,7 +678,6 @@ def main():
     runtime = "stdlib-runtime" in selected_jobs(results, env.get("JOBS", ""))
     lines.append("stdlib_platforms=" + json.dumps(stdlib_platforms(full) if runtime else []))
     macos_asan = "sanitizers-macos" in selected_jobs(results, env.get("JOBS", ""))
-    lines.append("tpde_matrix=" + json.dumps(tpde_matrix(full)))
     lines.append("direct_matrix=" + json.dumps(direct_matrix(full)))
     lines.append("direct_default_matrix=" + json.dumps(direct_default_matrix(full)))
     lines.append("sanitizer_matrix=" + json.dumps(sanitizer_matrix(full, macos_asan)))

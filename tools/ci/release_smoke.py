@@ -9,7 +9,6 @@ Usage:
   release_smoke.py version --tag vX.Y.Z --bin DIR      every tool in DIR reports the release's version
   release_smoke.py bindings --bin DIR                  `generate_bindings` on a C header and on a C++ class with the tools in DIR
   release_smoke.py backend --bin DIR                   `-check` and `-interp` never open the code generation library; a build does
-  release_smoke.py tpde    --bin DIR [--require]       hello compiled and run with `-backend tpde`
   release_smoke.py published --run ID                  whether the release run published (its `publish` job succeeded)
 
 `fetch` and `vsix` use `gh release download` (GH_TOKEN in the environment).
@@ -26,7 +25,6 @@ A release run that publishes nothing (a forced tag update, or a tag that is not 
 - `bindings`: `B.generate_bindings` through `jaic -interp` on a C header, and on a C++ class with and without `-x c`.
 - `project`: `jacket new smoke`, `jacket build`, `jacket run` (prints `Hello from smoke!`), then `jailsp` is initialized, given the project's `main.jai` and asked for a hover on `main`.
 - `backend`: `-check` and `-interp` never load the backend library (lazy backend) and work with `JAIC_BACKEND` pointing at nothing; where an unoptimized build takes Cranelift, which is in `jaic`, it still works there; a `-backend llvm` build with that setting fails naming the code generation library, and without it loads the library and runs. An archive with no backend library beside `jaic` skips the check.
-- `tpde` (Linux x64): hello compiled and run with `-backend tpde`. `release.yml` requires it (`tpde --require`) on the Linux x64 archive; the post-release `archive` job skips a release that has no TPDE.
 
 | Job | Runners | Installs from |
 | --- | --- | --- |
@@ -296,44 +294,6 @@ def backend(bin_dir: Path) -> None:
         print("backend: opened by a build only: ok")
 
 
-def tpde_missing(stderr: str) -> bool:
-    """Whether `jaic` says it has no TPDE: a build without the feature, or a release that has no
-    `-backend tpde` at all."""
-    return "built without TPDE" in stderr or "not `tpde`" in stderr
-
-
-def tpde(bin_dir: Path, require: bool = False) -> None:
-    """The archive's `jaic` compiles and runs hello with `-backend tpde` (crates/jaic-tpde/src/lib.rs).
-
-    TPDE writes x86-64 Linux code, so other hosts skip. Releases made before TPDE shipped in the
-    archives skip too, unless `require` (the release's own build must have it).
-    """
-    if platform_name() != "linux-x64":
-        print("tpde: x86-64 Linux only: skipped")
-        return
-    jaic = bin_dir / exe("jaic")
-    with tempfile.TemporaryDirectory(prefix="tpde-") as work:
-        work = Path(work)
-        (work / "hello.jai").write_text(
-            '#import "Basic";\nmain :: () { print("Hello from TPDE!\\n"); }\n', encoding="utf-8"
-        )
-        result = run(
-            [jaic, "hello.jai", "-backend", "tpde", "-exe", "hello", "-verbose"], cwd=work
-        )
-        if result.returncode and not require and tpde_missing(result.stderr):
-            print("tpde: this release has no TPDE: skipped")
-            return
-        need(result, "a -backend tpde build")
-        if not re.search(r"^\s*backend +tpde\b", result.stderr, re.MULTILINE):
-            raise SystemExit(f"the build must say TPDE wrote it:\n{result.stderr}")
-        out = need(run([work / exe("hello")], cwd=work), "the TPDE-built program")
-        if "Hello from TPDE!" not in out:
-            raise SystemExit(f"the TPDE-built program printed {out!r}")
-        print("tpde: hello built and run with -backend tpde: ok")
-
-
-C_HEADER = "int add(int a, int b);\n"
-C_SOURCE = '#include "add.h"\n#if defined(_WIN32)\n__declspec(dllexport)\n#endif\nint add(int a, int b) { return a + b; }\n'
 # Issue 26's program: a C++ class, no language option.
 CPP_HEADER = "#if defined(_WIN32)\n#define DEMO_EXPORT __declspec(dllexport)\n#else\n#define DEMO_EXPORT\n#endif\nclass Demo {\npublic:\n    DEMO_EXPORT int add(int a, int b);\n};\n"
 CPP_SOURCE = '#include "add.h"\nint Demo::add(int a, int b) { return a + b; }\n'
@@ -556,13 +516,9 @@ def main() -> int:
         p = sub.add_parser(name)
         p.add_argument("--tag", required=True)
         p.add_argument("--dest", type=Path, required=True)
-    for name in ("project", "bindings", "backend", "tpde"):
+    for name in ("project", "bindings", "backend"):
         p = sub.add_parser(name)
         p.add_argument("--bin", type=Path, required=True)
-        if name == "tpde":
-            p.add_argument(
-                "--require", action="store_true", help="fail, not skip, when jaic has no TPDE"
-            )
     p = sub.add_parser("published")
     p.add_argument("--run", required=True)
     p = sub.add_parser("version")
@@ -577,8 +533,6 @@ def main() -> int:
         bindings(args.bin)
     elif args.command == "backend":
         backend(args.bin)
-    elif args.command == "tpde":
-        tpde(args.bin, args.require)
     elif args.command == "published":
         print(f"published={str(release_published(args.run)).lower()}")
     elif args.command == "vsix":

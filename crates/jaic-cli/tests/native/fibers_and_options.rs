@@ -20,13 +20,6 @@ fn c_struct_return_shapes_with_cranelift() {
     run_shapes_fixture("c-struct-returns", "returns", &["-backend", "cranelift"]);
 }
 
-/// The same with TPDE (`crates/jaic-tpde/src/lib.rs`).
-#[test]
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn c_struct_return_shapes_with_tpde() {
-    run_shapes_fixture("c-struct-returns", "returns", &["-backend", "tpde"]);
-}
-
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
@@ -46,13 +39,6 @@ fn c_aggregate_abi_shapes() {
 #[test]
 fn c_aggregate_abi_shapes_with_cranelift() {
     run_shapes_fixture("c-aggregate-abi", "shapes", &["-backend", "cranelift"]);
-}
-
-/// The same with TPDE (`crates/jaic-tpde/src/lib.rs`).
-#[test]
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn c_aggregate_abi_shapes_with_tpde() {
-    run_shapes_fixture("c-aggregate-abi", "shapes", &["-backend", "tpde"]);
 }
 
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
@@ -77,13 +63,6 @@ fn c_variadic_aggregates_with_cranelift() {
         "variadics",
         &["-backend", "cranelift"],
     );
-}
-
-/// The same with TPDE (`crates/jaic-tpde/src/lib.rs`).
-#[test]
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn c_variadic_aggregates_with_tpde() {
-    run_shapes_fixture("c-variadic-aggregates", "variadics", &["-backend", "tpde"]);
 }
 
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
@@ -290,7 +269,7 @@ fn run_shapes_fixture(fixture_dir: &str, stem: &str, args: &[&str]) {
 }
 
 /// The fiber intrinsics (`crates/jaic/src/fiber.rs`) switch stacks the same way in the interpreter
-/// and in native code, with and without optimization, and from Cranelift's and TPDE's code.
+/// and in native code, with and without optimization, and from Cranelift's code.
 #[test]
 fn fibers_switch_stacks_like_the_interpreter() {
     let dir = TempDir::new("fibers-switch");
@@ -315,18 +294,11 @@ fn fibers_switch_stacks_like_the_interpreter() {
         (&["-O0", "-backend", "llvm"], "switch-o0"),
         (&["-O0", "-backend", "cranelift"], "switch-cranelift"),
         (&["-O3"], "switch-o3"),
-        (&["-O0", "-backend", "tpde"], "switch-tpde"),
     ];
-    // TPDE writes x86-64 Linux builds only, and only in a jaic built with it.
-    let tpde = cfg!(all(
-        feature = "tpde",
-        target_os = "linux",
-        target_arch = "x86_64"
-    ));
 
     for &(flags, name) in builds {
         // Cranelift builds for Linux and macOS only.
-        if (cfg!(windows) && flags.contains(&"cranelift")) || (!tpde && flags.contains(&"tpde")) {
+        if cfg!(windows) && flags.contains(&"cranelift") {
             continue;
         }
 
@@ -348,13 +320,6 @@ fn fibers_switch_stacks_like_the_interpreter() {
         if flags.contains(&"cranelift") {
             assert!(
                 test_support::status::backend(&stderr).is_some_and(|b| b.starts_with("cranelift")),
-                "{stderr}"
-            );
-        }
-
-        if flags.contains(&"tpde") {
-            assert!(
-                test_support::status::backend(&stderr).is_some_and(|b| b.starts_with("tpde")),
                 "{stderr}"
             );
         }

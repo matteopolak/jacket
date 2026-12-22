@@ -27,7 +27,7 @@ mod generate {
     /// another. `named`: `backend` came from `-backend` (or a profile), not from a default.
     /// A build Cranelift cannot write goes to LLVM, and so does one `direct` cannot write when
     /// it is only the default; the `Backend` line marks it `(fallback: ...)`. `-backend direct`
-    /// and `-backend tpde` fail instead. The line shows with the other status lines, and under
+    /// fails instead. The line shows with the other status lines, and under
     /// `-verbose` everywhere.
     pub(super) fn with(
         backend: Option<CodegenBackend>,
@@ -44,7 +44,6 @@ mod generate {
         });
         let written = match chosen {
             CodegenBackend::Llvm => Ok(None),
-            CodegenBackend::Tpde => return tpde(program, options, path),
             CodegenBackend::Direct => direct(program, options, path, named)?.map(Some),
             CodegenBackend::Cranelift => cranelift(program, options, path)?.map(|objects| {
                 let version = format!("cranelift {}", cranelift_version());
@@ -148,21 +147,6 @@ mod generate {
 
         jaic::progress::tool("Backend", "direct", true);
         Ok(Ok(objects))
-    }
-
-    /// TPDE's objects compiled from jaic IR (`-backend tpde`). A build it cannot write fails:
-    /// nothing else writes it instead.
-    #[cfg(feature = "tpde")]
-    fn tpde(program: &Program, options: &Options, path: &Path) -> Result<Vec<PathBuf>, String> {
-        let objects = jaic_tpde::emit_objects(program, options, path).map_err(|e| e.to_string())?;
-
-        jaic::progress::tool("Backend", "tpde", true);
-        Ok(objects)
-    }
-
-    #[cfg(not(feature = "tpde"))]
-    fn tpde(_: &Program, _: &Options, _: &Path) -> Result<Vec<PathBuf>, String> {
-        Err("this jaic was built without TPDE\nhelp: build jaic-cli with `--features tpde`, or use `-backend llvm` or `-backend cranelift`".into())
     }
 
     fn cranelift_version() -> &'static str {

@@ -21,7 +21,6 @@ jacket-config = { path = "../jacket-config" }
 jaic-llvm = { path = "../jaic-llvm", optional = true, default-features = false }
 jaic-cranelift = { path = "../jaic-cranelift", optional = true }
 jaic-native = { path = "../jaic-native", optional = true }
-jaic-tpde = { path = "../jaic-tpde", optional = true }
 jaic-direct = { path = "../jaic-direct" }
 jaic-toolchain = { path = "../jaic-toolchain" }
 mimalloc = { version = "=0.1.52", optional = true, default-features = false }
@@ -51,10 +50,6 @@ static-llvm = ["llvm", "dep:jaic-llvm", "jaic-llvm/static", "mimalloc"]
 # first writes native code, so every other command starts without loading it
 # (`crates/jaic-backend/src/lib.rs`). Release archives use this.
 lazy-llvm = ["llvm", "mimalloc"]
-# `-backend tpde`: TPDE compiles jaic IR to the machine code of unoptimized x86-64 Linux builds
-# (crates/jaic-tpde/src/lib.rs). On other targets this builds nothing and `-backend tpde` fails.
-# Building it for x86-64 Linux needs CMake, Python 3 and the Clang of an LLVM install.
-tpde = ["llvm", "dep:jaic-tpde"]
 # mimalloc under the memory-limit counter instead of the system allocator (on with either LLVM
 # feature; `--no-default-features` alone keeps the system allocator).
 mimalloc = ["dep:mimalloc", "jaic-native?/mimalloc"]

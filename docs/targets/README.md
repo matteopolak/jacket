@@ -21,7 +21,7 @@
 
 - **LLVM** writes optimized builds, and every build when you ask with `-backend llvm`.
 - **Cranelift** writes unoptimized builds quickly. It hands LLVM any build it cannot write.
-- **TPDE** (`-backend tpde`) writes unoptimized x86-64 Linux builds in one pass. A build it cannot write fails instead of falling back. It is experimental.
+- **direct** (`-backend direct`) is jaic's own code generator for unoptimized builds. A build it cannot write fails instead of falling back. It is experimental.
 
 Both Cranelift and LLVM builds carry debug information and keep frame pointers.
 

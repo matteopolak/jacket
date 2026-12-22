@@ -431,7 +431,7 @@ const jacket = {
           "runtime-checks": { type: "boolean", markdownDescription: "Bounds, null-pointer, overflow and cast checks, and stack traces; `false` is `-no_runtime_checks`. Built in: on for `debug`, off for `release` and `bench`." },
           "debug-info": { type: "boolean", markdownDescription: "Native debug information; `false` is `-no_debug_info`. Built in: on, off for `bench`." },
           strip: { type: "boolean", markdownDescription: "Leave symbols and debug information out of the linked program; wins over `debug-info`. Built in: off." },
-          backend: { type: "string", enum: ["auto", "llvm", "cranelift", "tpde"], markdownDescription: "The code generator. `auto` is jaic's choice: cranelift unoptimized, llvm optimized. `tpde` writes unoptimized x86-64 Linux builds with a jaic built with TPDE." },
+          backend: { type: "string", enum: ["auto", "llvm", "cranelift", "direct"], markdownDescription: "The code generator. `auto` is jaic's choice: cranelift unoptimized, llvm optimized. `direct` is jaic's own code generator, by name only." },
           "jaic-flags": { type: "array", items: { type: "string" }, markdownDescription: "More jaic flags, added as written before the command line's own. A set list replaces the inherited one." },
         },
       },

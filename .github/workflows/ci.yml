@@ -86,7 +86,6 @@ jobs:
       stdlib_matrix: ${{ steps.select.outputs.stdlib_matrix }}
       stdlib_platforms: ${{ steps.select.outputs.stdlib_platforms }}
       sanitizer_matrix: ${{ steps.select.outputs.sanitizer_matrix }}
-      tpde_matrix: ${{ steps.select.outputs.tpde_matrix }}
       direct_matrix: ${{ steps.select.outputs.direct_matrix }}
       direct_default_matrix: ${{ steps.select.outputs.direct_default_matrix }}
       windows_stdlib_matrix: ${{ steps.select.outputs.windows_stdlib_matrix }}
@@ -1643,57 +1642,6 @@ jobs:
       - name: Stdlib module tests under ASan and UBSan (-O2)
         if: ${{ always() && !cancelled() && steps.build-jaic.outcome == 'success' && needs.changes.outputs.full == 'true' && matrix.mode != 'O0' }}
         run: tools/ci/stdlib_jacket_sanitize.sh O2 ${{ matrix.shard }}
-  tpde:
-    needs: changes
-    if: contains(fromJSON(needs.changes.outputs.jobs), 'tpde')
-    # `-backend tpde` (crates/jaic-tpde/src/lib.rs): the native tests that run the corpus, the
-    # regressions, the C ABI fixtures, the fibers and `-backend tpde`'s refusals with it, and the
-    # debug-information tests. TPDE is built from source by crates/tpde-sys (cmake, and the clang of
-    # the pinned LLVM, which setup-unix installs) into jaic with the `tpde` feature. Runs when
-    # tpde-sys, its lowering, the DWARF writer or the driver change (tools/ci/ci_changes.py).
-    name: TPDE (${{ matrix.runner }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.changes.outputs.tpde_matrix) }}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
-    env:
-      JAIC_STDLIB: ${{ github.workspace }}/stdlib
-      CARGO_INCREMENTAL: '0'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false}
-      - uses: ./.github/actions/setup-unix
-        with:
-          leg: ${{ strategy.job-index }}
-          font: 'false'
-          # gdb: the debug-information tests step through a program under it.
-          apt-packages: cmake gdb
-          # `ci_native_deps.sh full` runs the audio harness against a device on Linux.
-          alsa: 'true'
-      - uses: ./.github/actions/rust-cache
-      - uses: ./.github/actions/native-libs-cache
-        with:
-          helpers: 'true'
-      - name: Build the native helper libraries
-        run: bash tools/native_libs/ci_native_deps.sh full
-      - name: Build jaic with TPDE
-        run: |
-          cmake --version
-          "$LLVM_PREFIX/bin/clang++" --version
-          cargo build --locked -p jaic-cli --features tpde
-      - name: Hello with -backend tpde
-        run: |
-          printf '#import "Basic";\nmain :: () { print("Hello from TPDE!\\n"); }\n' > "$RUNNER_TEMP/hello.jai"
-          cd "$RUNNER_TEMP"
-          "$GITHUB_WORKSPACE/target/debug/jaic" hello.jai -backend tpde -exe hello-tpde -verbose 2>&1 | tee hello.log
-          grep -Eq '^ *backend +tpde' hello.log
-          [[ "$(./hello-tpde)" == 'Hello from TPDE!' ]]
-      - name: TPDE tests
-        run: |
-          cargo nextest run --profile ci --locked -p jaic-cli --features tpde --test native tpde
-          cargo nextest run --profile ci --locked -p jaic-cli --features tpde --test debug_info tpde
   direct:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'direct')

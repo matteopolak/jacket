@@ -85,10 +85,7 @@ fn the_usage_error_names_direct() {
         .expect("jaic runs");
     let stderr = String::from_utf8_lossy(&out.stderr);
 
-    assert!(
-        stderr.contains("llvm, cranelift, tpde or direct"),
-        "{stderr}"
-    );
+    assert!(stderr.contains("llvm, cranelift or direct"), "{stderr}");
 }
 
 /// A shared object direct writes links: its `.eh_frame` names each function by its section and

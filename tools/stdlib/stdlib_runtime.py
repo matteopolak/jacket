@@ -406,7 +406,7 @@ def main():
     )
     ap.add_argument(
         "--backend",
-        choices=("", "llvm", "cranelift", "tpde", "direct"),
+        choices=("", "llvm", "cranelift", "direct"),
         default="",
         help="the code generator of the native builds (`-backend`; default: jaic's choice)",
     )

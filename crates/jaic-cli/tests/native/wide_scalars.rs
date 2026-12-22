@@ -145,23 +145,6 @@ fn wide_integer_operations_match_in_both_backends() {
     }
 }
 
-/// The same operations from TPDE, which has no 128-bit instructions: `jaic::ir::legalize_func` writes
-/// the operations 64-bit halves express and the C library's routines do the rest.
-#[test]
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn wide_integer_operations_match_with_tpde() {
-    let dir = TempDir::new("native-wide-int-ops-tpde");
-    let source = repo_root().join("tests/compiler/semantics/wide-int-ops.jai");
-    let (line, exe) = build_with(&dir, &source, "tpde", "ops-tpde");
-    let run = Command::new(&exe).output().unwrap();
-
-    assert_eq!(line, "tpde");
-    assert_eq!(
-        String::from_utf8_lossy(&run.stdout),
-        expected_stdout(&source)
-    );
-}
-
 /// The same operations from our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
@@ -307,13 +290,6 @@ fn wide_float_text_builds_without_leaving_cranelift() {
 #[test]
 fn wide_integer_overflow_checks_report_each_overflow() {
     overflow_checks_report_each_overflow("cranelift");
-}
-
-/// The same from TPDE, whose overflow checks of `+` and `-` are the halves `legalize` writes.
-#[test]
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn wide_integer_overflow_checks_report_each_overflow_with_tpde() {
-    overflow_checks_report_each_overflow("tpde");
 }
 
 /// The same from our own code generator (`crates/jaic-direct/src/lib.rs`).

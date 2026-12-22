@@ -206,8 +206,8 @@ class SetTests(unittest.TestCase):
 
 class BackendTests(unittest.TestCase):
     def test_names_come_from_the_usage_error(self):
-        self.assertEqual(wiki_backends.parse_names('error[cli-usage]: `-backend` takes llvm, cranelift or tpde, not `x`'),
-                         ['llvm', 'cranelift', 'tpde'])
+        self.assertEqual(wiki_backends.parse_names('error[cli-usage]: `-backend` takes llvm, cranelift or other, not `x`'),
+                         ['llvm', 'cranelift', 'other'])
         self.assertEqual(wiki_backends.parse_names('`-backend` takes llvm or cranelift, not `x`'), ['llvm', 'cranelift'])
         self.assertEqual(wiki_backends.parse_names('nothing'), [])
 
@@ -229,7 +229,7 @@ class BackendTests(unittest.TestCase):
     @unittest.skipIf(os.name == 'nt', 'the fake compiler is a shell script')
     def test_a_backend_the_release_lacks_or_cannot_use_for_a_mode_is_left_out(self):
         with tempfile.TemporaryDirectory() as folder:
-            jaic = self.fake_jaic(Path(folder), 'llvm, cranelift or tpde', 'tpde', 'cranelift')
+            jaic = self.fake_jaic(Path(folder), 'llvm, cranelift or other', 'other', 'cranelift')
             self.assertEqual(wiki_backends.supported(jaic), {'build': ['llvm', 'cranelift'], 'optimized': ['llvm']})
 
     @unittest.skipIf(os.name == 'nt', 'the fake compiler is a shell script')
@@ -246,15 +246,15 @@ class BackendTests(unittest.TestCase):
         with mock.patch.object(wiki_backends, 'supported', return_value=found):
             self.assertEqual(wiki_record.backend_plan(Path('jaic'), 'llvm'), {'build': ['llvm'], 'optimized': ['llvm']})
             self.assertEqual(wiki_record.backend_plan(Path('jaic'), ''), found)
-            with self.assertRaisesRegex(ValueError, 'no code generator tpde'):
-                wiki_record.backend_plan(Path('jaic'), 'tpde')
+            with self.assertRaisesRegex(ValueError, 'no code generator other'):
+                wiki_record.backend_plan(Path('jaic'), 'other')
 
     def test_passes_check_once_and_build_per_mode_with_the_backends_of_that_mode(self):
         keys = wiki_record.selected('')
-        plan = {'build': ['llvm', 'cranelift', 'tpde'], 'optimized': ['llvm']}
+        plan = {'build': ['llvm', 'cranelift', 'other'], 'optimized': ['llvm']}
         found = wiki_record.passes(keys, plan)
         self.assertEqual([(name, backends) for name, _mode, _keys, backends in found],
-                         [('check', []), ('build', ['llvm', 'cranelift', 'tpde']), ('optimized', ['llvm'])])
+                         [('check', []), ('build', ['llvm', 'cranelift', 'other']), ('optimized', ['llvm'])])
         self.assertTrue(all(key.endswith('/check') for key in found[0][2]))
         self.assertEqual([name for name, *_ in wiki_record.passes(keys, {'build': [], 'optimized': []})], ['check'])
 
@@ -392,14 +392,14 @@ class PrivacyTests(unittest.TestCase):
         check.results['hello/check/jaic'] = good
         build.results['hello/build/jaic.cranelift'] = good
         build.results['hello/build/jaic.llvm'] = good
-        run.results['ray-tracer/run-build/jaic.tpde'] = good
+        run.results['ray-tracer/run-build/jaic.other'] = good
         data = wiki_record.platform_result([build, check, run], Path(tempfile.gettempdir()), {'release': 'v0.45.0'})
         self.assertEqual({key: value['backend'] for key, value in data['results'].items()},
                          {'hello/check': None, 'hello/build/llvm': 'llvm', 'hello/build/cranelift': 'cranelift',
-                          'ray-tracer/run-build/tpde': 'tpde'})
+                          'ray-tracer/run-build/other': 'other'})
         self.assertEqual(list(data['results']), ['hello/check', 'hello/build/llvm', 'hello/build/cranelift',
-                                                 'ray-tracer/run-build/tpde'])
-        self.assertEqual(data['results']['ray-tracer/run-build/tpde']['executable_bytes'], 10)
+                                                 'ray-tracer/run-build/other'])
+        self.assertEqual(data['results']['ray-tracer/run-build/other']['executable_bytes'], 10)
 
     def test_a_result_with_a_path_is_refused(self):
         with self.assertRaises(ValueError):

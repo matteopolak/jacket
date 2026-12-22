@@ -272,7 +272,7 @@ impl From<std::io::Error> for Error {
     }
 }
 
-/// What the lowering compiles itself: as TPDE's, halves and soft routines for the rest, no x87
+/// What the lowering compiles itself: halves and soft routines for the rest, no x87
 /// arithmetic, and x87 `long double` results in `st(0)` (System V's one x87 aggregate shape).
 pub const CAPABILITIES: Capabilities = Capabilities {
     int128: false,

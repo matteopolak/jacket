@@ -171,7 +171,6 @@ fn c_structs_by_value() {
 
     assert_eq!(run_native("foreign_calls"), calls);
     assert_eq!(run_native("callbacks"), callbacks);
-    tpde_runs(&dir, &[("foreign_calls", calls), ("callbacks", callbacks)]);
     direct_runs(&dir, &[("foreign_calls", calls), ("callbacks", callbacks)]);
 
     // Windows: the interpreter loads the fixture as `libstructs.dll` (built after the native
@@ -1074,14 +1073,6 @@ fn c_long_double() {
     assert_eq!(run_native("libm-foreign"), "ok\n");
     assert_eq!(run_native("foreign_calls"), calls);
     assert_eq!(run_native("callbacks"), callbacks);
-    tpde_runs(
-        &dir,
-        &[
-            ("libm-foreign", "ok\n"),
-            ("foreign_calls", calls),
-            ("callbacks", callbacks),
-        ],
-    );
     direct_runs(
         &dir,
         &[
@@ -1140,31 +1131,6 @@ fn c_long_double() {
     assert!(soft == hard, "soft-float x87 differs from the hardware");
 }
 
-/// Build each `(name, expected)` program in `dir` with tpde, where this jaic has it, and
-/// check what it prints (`crates/jaic-tpde/src/lib.rs`).
-fn tpde_runs(dir: &Path, programs: &[(&str, &str)]) {
-    if !cfg!(all(
-        feature = "tpde",
-        target_os = "linux",
-        target_arch = "x86_64"
-    )) {
-        return;
-    }
-
-    for &(name, expected) in programs {
-        let source = dir.join(format!("{name}.jai"));
-        let output =
-            build_and_run_with(&source, dir, &format!("{name}-tpde"), &["-backend", "tpde"])
-                .unwrap();
-
-        assert_eq!(
-            String::from_utf8_lossy(&output.stdout),
-            expected,
-            "{name} with tpde"
-        );
-    }
-}
-
 /// Build each `(name, expected)` program in `dir` with our own code generator on x86-64 Linux,
 /// and check what it prints (`crates/jaic-direct/src/lib.rs`).
 fn direct_runs(dir: &Path, programs: &[(&str, &str)]) {
@@ -1204,17 +1170,6 @@ fn c_variadic_calls() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-
-    if cfg!(all(
-        feature = "tpde",
-        target_os = "linux",
-        target_arch = "x86_64"
-    )) {
-        let output =
-            build_and_run_with(&source, &dir, "varargs-tpde", &["-backend", "tpde"]).unwrap();
-
-        assert_eq!(String::from_utf8_lossy(&output.stdout), "ok\n", "with tpde");
-    }
 
     // Our own code generator (crates/jaic-direct/src/lib.rs).
     if cfg!(all(target_os = "linux", target_arch = "x86_64")) {

@@ -714,7 +714,6 @@ dependencies = [
  "jaic-llvm",
  "jaic-native",
  "jaic-toolchain",
- "jaic-tpde",
  "mimalloc",
  "serde_json",
  "test-support",
@@ -865,16 +864,6 @@ dependencies = [
  "jacket-config",
  "jaic",
  "windows-sys",
-]
-
-[[package]]
-name = "jaic-tpde"
-version = "0.47.0"
-dependencies = [
- "jaic",
- "jaic-dwarf",
- "jaic-native",
- "tpde-sys",
 ]
 
 [[package]]
@@ -1358,10 +1347,6 @@ name = "toml_writer"
 version = "1.2.0+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
-
-[[package]]
-name = "tpde-sys"
-version = "0.47.0"
 
 [[package]]
 name = "typenum"

@@ -30,7 +30,7 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 
 - [A command line](tools/cli.md) that builds, type-checks (`-check`) or runs a program in the interpreter (`-interp`). Every flag is in the [reference](reference/tools.md#compiling).
 - [Native builds](targets/README.md): executables, shared libraries and static libraries for macOS, Linux and Windows on x86-64 and arm64.
-- [Code generators](targets/README.md#code-generators): LLVM for optimized builds, Cranelift for fast unoptimized ones, and an experimental TPDE backend.
+- [Code generators](targets/README.md#code-generators): LLVM for optimized builds, Cranelift for fast unoptimized ones, and an experimental backend of jaic's own, `direct`.
 - [Cross compiling](book/other-targets.md): `-os` and `-cpu` pick the target, and [`jacket toolchain`](targets/toolchain-discovery.md) says what a target still needs.
 - [Windows](targets/windows.md): natively with the Microsoft toolchain, or from macOS and Linux with MinGW-w64.
 - [Android](targets/android.md): `jacket build --target android` makes a debug-signed APK for arm64 and x86-64.
@@ -164,7 +164,7 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 
 - C's 16-byte `long double` exists only as `#jaic_type long_double`. C variadic calls cannot pass it, and under `-interp` C cannot call back into Jai code that takes one.
 - WebAssembly builds run threads cooperatively, have no processes and use only pre-opened sockets and directories. They call only the common part of libm (`sin`, `pow` and `fmod` work, `sinh` and `cbrt` do not).
-- The 32-bit, big-endian and freestanding targets, the TPDE backend and several audio, terminal and desktop modules are experimental and may change in any release.
+- The 32-bit, big-endian and freestanding targets, the `direct` backend and several audio, terminal and desktop modules are experimental and may change in any release.
 - The Windows build of Jacket can't target AVR, s390x or PowerPC64.
 - The editor features need a program the compiler can type-check, so a program that does not compile shows fewer of them.
 - Every compile parses and checks the modules it imports again; nothing is cached between compiles.

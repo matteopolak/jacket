@@ -959,21 +959,6 @@ fn lldb_session(dir: &str, backend: &str) {
     }
 }
 
-/// `-backend tpde` writes line tables and procedures (no variables yet;
-/// `crates/jaic-tpde/src/lib.rs`).
-#[test]
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn tpde_dwarf_describes_procedures_and_lines() {
-    check_tpde_dwarf("tpde");
-}
-
-/// gdb on a `-backend tpde` build.
-#[test]
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn tpde_gdb_breaks_by_line_steps_and_backtraces() {
-    check_gdb("tpde");
-}
-
 /// gdb on a `-backend direct` build.
 #[test]
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
@@ -982,54 +967,11 @@ fn direct_gdb_breaks_by_line_steps_and_backtraces() {
     check_gdb("direct");
 }
 
-/// A TPDE build's DWARF verifies, and names the procedures and both files.
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn check_tpde_dwarf(backend: &str) {
-    let Some(tool) = dwarfdump() else {
-        toolchain::unavailable(
-            "`llvm-dwarfdump` is not installed",
-            "install LLVM and point `LLVM_PREFIX` at it",
-        );
-        return;
-    };
-    let (_dir, exe) = build(
-        &format!("debug-info-dwarf-{backend}"),
-        "prog",
-        &["-backend", backend],
-        None,
-        false,
-    );
-
-    if let Err(text) = verify(&tool, &exe) {
-        panic!("llvm-dwarfdump --verify failed:\n{text}");
-    }
-
-    let (_, info) = run_dwarfdump(&tool, &["--debug-info", "--debug-line"], &exe);
-
-    for expected in [
-        "DW_AT_producer\t(\"jaic (TPDE)\")",
-        "DW_AT_name\t(\"main\")",
-        "DW_AT_name\t(\"scale\")",
-        "DW_AT_name\t(\"total_of\")",
-        "DW_AT_low_pc",
-        "DW_AT_high_pc",
-        "main.jai",
-        "shapes.jai",
-    ] {
-        assert!(info.contains(expected), "missing {expected:?} in:\n{info}");
-    }
-}
-
-/// gdb on a TPDE build: breakpoints by `file:line` in both files, `next`, and backtraces with Jai
+/// gdb on a build: breakpoints by `file:line` in both files, `next`, and backtraces with Jai
 /// names and lines.
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn check_gdb(backend: &str) {
-    // TPDE describes no variables; `direct` shows the parameter.
-    let procedure = if backend == "direct" {
-        "total_of (xs=...) at shapes.jai:25"
-    } else {
-        "total_of () at shapes.jai:25"
-    };
+    let procedure = "total_of (xs=...) at shapes.jai:25";
 
     let gdb = || {
         let mut command = Command::new("gdb");
