@@ -55,6 +55,103 @@ const SAME_IN_POSIX_C_LIBRARIES: &[&str] = &[
     "close",
     "lseek",
     "isatty",
+    // The variable both libraries keep the environment in.
+    "environ",
+    // Files and directories: paths, descriptors and permission bits.
+    "symlink",
+    "readlink",
+    "chmod",
+    "fchmod",
+    "chown",
+    "fchown",
+    "lchown",
+    "fchdir",
+    "truncate",
+    "ftruncate",
+    "fsync",
+    "umask",
+    "mkstemp",
+    "tmpfile",
+    "remove",
+    "pread",
+    "pwrite",
+    "readv",
+    "writev",
+    "dup",
+    "dup2",
+    // Streams.
+    "fdopen",
+    "fileno",
+    "rewind",
+    "fgets",
+    "fputs",
+    "fgetc",
+    "fputc",
+    "getc",
+    "putc",
+    "puts",
+    "putchar",
+    "ungetc",
+    "clearerr",
+    "setvbuf",
+    "setbuf",
+    "getline",
+    "getdelim",
+    // Strings, numbers and sorting beyond the C standard's.
+    "strdup",
+    "strndup",
+    "strcat",
+    "strncat",
+    "strtok",
+    "strtok_r",
+    "snprintf",
+    "sprintf",
+    "printf",
+    "fprintf",
+    "sscanf",
+    "qsort",
+    "bsearch",
+    "rand",
+    "srand",
+    // The environment and the machine.
+    "setenv",
+    "unsetenv",
+    "putenv",
+    "getuid",
+    "geteuid",
+    "getgid",
+    "getegid",
+    "gethostname",
+    // Time: 64-bit `time_t`, `struct tm` and `struct timespec` are laid out alike.
+    "time",
+    "difftime",
+    "gmtime",
+    "gmtime_r",
+    "localtime",
+    "localtime_r",
+    "mktime",
+    "timegm",
+    "strftime",
+    "tzset",
+    "clock",
+    "nanosleep",
+    "usleep",
+    "sleep",
+    // Processes: polled descriptors, `wait` statuses and `/bin/sh` commands mean the same.
+    "fork",
+    "vfork",
+    "execv",
+    "execve",
+    "execvp",
+    "pipe",
+    "poll",
+    "wait",
+    "waitpid",
+    "getpid",
+    "getppid",
+    "popen",
+    "pclose",
+    "system",
 ];
 
 /// Procedures one POSIX C library names differently from the other: glibc's 64-bit file
@@ -65,6 +162,10 @@ const POSIX_RENAMED: &[(&str, &str)] = &[
     ("ftello64", "ftello"),
     ("lseek64", "lseek"),
     ("realpath$DARWIN_EXTSN", "realpath"),
+    ("__environ", "environ"),
+    ("__stdinp", "stdin"),
+    ("__stdoutp", "stdout"),
+    ("__stderrp", "stderr"),
 ];
 
 /// How compile-time code reaches a procedure of its target's C library, when the target's OS
@@ -105,6 +206,7 @@ fn is_host_library(os: crate::target::TargetOs, cpu: Option<crate::target::Targe
         matches!(
             os,
             crate::target::TargetOs::Linux
+                | crate::target::TargetOs::Android
                 | crate::target::TargetOs::MacOS
                 | crate::target::TargetOs::IOS
         )
@@ -131,18 +233,23 @@ pub(super) fn reach(program: &Program, foreign: &ir::Foreign) -> Option<Reach> {
 
     let symbol = foreign.symbol.as_str();
 
+    #[cfg(unix)]
+    if symbol == "mach_task_self_" && host != TargetOs::MacOS {
+        return Some(Reach::Answered(posix::native::PosixFn::ErrnoAddress));
+    }
+
     if SAME_IN_EVERY_C_LIBRARY.contains(&symbol) {
         return Some(Reach::Native);
     }
 
-    let posix = |os| matches!(os, TargetOs::Linux | TargetOs::MacOS | TargetOs::IOS);
+    let posix = |os| {
+        matches!(
+            os,
+            TargetOs::Linux | TargetOs::Android | TargetOs::MacOS | TargetOs::IOS
+        )
+    };
 
-    // Android's bionic is a POSIX library whose streams, descriptors and paths mean what they
-    // mean in glibc's on its 64-bit targets. `posix::native` does not answer it in its ABI, so
-    // anything past those procedures is refused.
-    let bionic = target == TargetOs::Android && posix(host);
-
-    if !(posix(target) && posix(host) || bionic) {
+    if !(posix(target) && posix(host)) {
         return Some(Reach::Refused);
     }
 
@@ -155,7 +262,7 @@ pub(super) fn reach(program: &Program, foreign: &ir::Foreign) -> Option<Reach> {
     }
 
     #[cfg(unix)]
-    if !bionic && let Some(fun) = posix::native::PosixFn::from_name(symbol) {
+    if let Some(fun) = posix::native::PosixFn::from_name(symbol) {
         return Some(Reach::Answered(fun));
     }
 
@@ -241,6 +348,9 @@ mod tests {
 
         assert_eq!(reach(&program, &foreign), expected);
         foreign.symbol = "stat".into();
-        assert_eq!(reach(&program, &foreign), Some(Reach::Refused));
+        assert!(matches!(
+            reach(&program, &foreign),
+            Some(Reach::Answered(_))
+        ));
     }
 }

@@ -61,15 +61,16 @@
 //! - **Windows target on another host**: Win32 file, time and memory calls are answered over real host files (`interp/windows_native.rs`, sharing `interp/windows.rs` with the sandbox).
 //! - **A target whose OS is not the host's**: the C libraries (`c`, `libc`, `m`, `pthread`, `dl`) differ in symbols (`open64`, `stat$INODE64`), records (`struct stat`, `struct dirent`), flags (`O_CREAT` is `0x40` on Linux and `0x200` on macOS), `errno` numbers and system call numbers. `reach` in `foreign.rs` decides each procedure once:
 //!   - `SAME_IN_EVERY_C_LIBRARY` (memory, strings, numbers every library sizes alike, `getenv`, exit) runs natively everywhere, the Windows C runtime included.
-//!   - Between Linux and macOS, `SAME_IN_POSIX_C_LIBRARIES` (`long` numbers, descriptor reads and writes, `FILE*` streams, path calls such as `mkdir`, `mkdtemp` and `rename`) runs natively too, and `POSIX_RENAMED` maps a name only one library has (`fopen64`, `realpath$DARWIN_EXTSN`) to the other's name for the same procedure.
-//!   - Between Linux and macOS, `posix/native.rs` answers in the target's ABI over host files: `errno` (a cell of the program's own, in its numbers), `open`/`openat` flags, the `stat` family (Darwin's `$INODE64` names, glibc's `__stat64_time64`, the stat system calls), `opendir`/`readdir`/`closedir`, `strerror` and `sysconf` (the host's answer for the setting the target's number names: `_SC_NPROCESSORS_ONLN` is 84 on Linux and 58 on macOS). Around every native call of the target's C library the program's `errno` is handed to the host's and taken back (`last_error::translate_next`).
-//!   - Everything else (`uname`, `mmap`, `fcntl`, a Windows C runtime `fopen`) is refused with an `unavailable` error naming the call.
+//!   - Between Linux, Android and macOS, `SAME_IN_POSIX_C_LIBRARIES` (`long` numbers, descriptor reads and writes, `FILE*` streams, path calls such as `mkdir`, `mkdtemp` and `rename`) runs natively too, and `POSIX_RENAMED` maps a name only one library has (`fopen64`, `realpath$DARWIN_EXTSN`) to the other's name for the same procedure.
+//!   - Between the same three, `posix/native.rs` answers in the target's ABI: `errno` (a cell of the program's own, in its numbers), `open` flags, the `stat` family, directories, `strerror` and `sysconf`; clocks (`posix/time.rs`), signal sets and process signals (`posix/signals.rs`), starting and waiting for processes (`posix/process.rs`), and locks, semaphores, thread keys and attributes (`threads/posix_sync.rs`). Around every native call of the target's C library the program's `errno` is handed to the host's and taken back (`last_error::translate_next`).
+//!   - A Windows host answers none of the POSIX calls, and no host starts processes for a Windows target.
+//!   - Everything else (`uname`, `mmap`, `sigaction`, a Windows C runtime `fopen`) is refused with an `unavailable` error naming the call.
 //!
 //!   Other libraries (libclang, a framework, a program's own `#library`) keep their native lookup.
 //!
 //! The per-OS numbers and records live in `interp/posix.rs` and `interp/posix/records.rs`, shared with the sandbox's libc, which answers macOS programs in Darwin's flags and error numbers the same way. Values pass between the two ABIs as neutral ones: an `Open` for open flags, Linux numbers for errors. `posix/tests.rs` compiles the stdlib's generated POSIX declarations for every target and asserts each table value, so a table that drifts from the declarations fails there.
 //!
-//! To answer another call: add it to `PosixFn` in `posix/native.rs`, and the constants or record it needs to `PosixAbi` or `records.rs` with an assertion in `posix/tests.rs`. Only a procedure whose arguments, results and effects mean the same in both libraries belongs in a `SAME_IN_*` list or `POSIX_RENAMED`.
+//! To answer another call: add it to its family's enum (`PosixFn` in `posix/native.rs` names them), and the constants or record it needs to `PosixAbi` or `records.rs` with an assertion in `posix/tests.rs`. Only a procedure whose arguments, results and effects mean the same in both libraries belongs in a `SAME_IN_*` list or `POSIX_RENAMED`.
 //!
 //! ### Native foreign calls
 //!
@@ -242,6 +243,8 @@ mod window;
 mod windows;
 mod windows_memory;
 mod windows_native;
+#[cfg(unix)]
+mod windows_system;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 

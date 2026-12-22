@@ -13,13 +13,17 @@ use std::os::unix::fs::{FileTypeExt, MetadataExt};
 use std::sync::Arc;
 use std::{fs, io};
 
+use super::process::{ProcessFn, Spawns};
 use super::records::{self, DirEntry, FileStat};
+use super::signals::SignalFn;
+use super::time::TimeFn;
 use super::{Libraries, StatSyscall};
 use crate::fxhash::HashMap;
 use crate::interp::Window;
 use crate::interp::errno::{EBADF, EINVAL};
 use crate::interp::globals::ZeroedBlock;
 use crate::interp::sandbox::guest::{read_u8, read_uint, write_bytes, write_uint};
+use crate::interp::threads::SyncFn;
 
 /// A procedure answered here, by the name the program's C library gives it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,6 +41,11 @@ pub(in crate::interp) enum PosixFn {
     Strerror,
     Syscall,
     Sysconf,
+    Time(TimeFn),
+    Signal(SignalFn),
+    Process(ProcessFn),
+    /// Answered by the thread scheduler (`threads/posix_sync.rs`), which may have to block.
+    Sync(SyncFn),
 }
 
 impl PosixFn {
@@ -46,7 +55,7 @@ impl PosixFn {
         let name = symbol.strip_suffix("$INODE64").unwrap_or(symbol);
 
         Some(match name {
-            "__errno_location" | "__error" => PosixFn::ErrnoAddress,
+            "__errno_location" | "__error" | "__errno" => PosixFn::ErrnoAddress,
             "stat" | "stat64" | "__stat64_time64" => PosixFn::Stat,
             "lstat" | "lstat64" | "__lstat64_time64" => PosixFn::Lstat,
             "fstat" | "fstat64" | "__fstat64_time64" => PosixFn::Fstat,
@@ -59,7 +68,13 @@ impl PosixFn {
             "strerror" => PosixFn::Strerror,
             "syscall" => PosixFn::Syscall,
             "sysconf" => PosixFn::Sysconf,
-            _ => return None,
+            _ => {
+                return TimeFn::from_name(name)
+                    .map(PosixFn::Time)
+                    .or_else(|| SignalFn::from_name(name).map(PosixFn::Signal))
+                    .or_else(|| ProcessFn::from_name(name).map(PosixFn::Process))
+                    .or_else(|| SyncFn::from_name(name).map(PosixFn::Sync));
+            }
         })
     }
 }
@@ -82,10 +97,13 @@ pub(in crate::interp) struct NativePosix {
     dirs: HashMap<u64, Dir>,
     /// `strerror` results by error number; they stay valid for the whole run, like libc's.
     texts: HashMap<u64, ZeroedBlock>,
+    pub(super) spawns: Spawns,
+    /// What `mach_task_self_` holds.
+    task: Option<ZeroedBlock>,
 }
 
 /// A zero-terminated string of the program, as a host path.
-fn c_string(addr: u64) -> CString {
+pub(super) fn c_string(addr: u64) -> CString {
     let mut bytes = Vec::new();
 
     if addr != 0 {
@@ -191,6 +209,10 @@ impl NativePosix {
         let arg = |i: usize| args.get(i).copied().unwrap_or(0);
 
         Some(match fun {
+            PosixFn::Time(fun) => self.time(libraries, fun, args)?,
+            PosixFn::Signal(fun) => self.signal(libraries, fun, args)?,
+            PosixFn::Process(fun) => self.process(libraries, window, fun, args)?,
+            PosixFn::Sync(_) => return None,
             PosixFn::ErrnoAddress => self.errno_address(window)?,
             PosixFn::Stat => self.stat(libraries, arg(0), arg(1), false),
             PosixFn::Lstat => self.stat(libraries, arg(0), arg(1), true),
@@ -230,6 +252,24 @@ impl NativePosix {
         })
     }
 
+    /// The address of the foreign variable `symbol` a host lacks: `mach_task_self_`, a
+    /// number only the answered Mach calls receive.
+    pub(in crate::interp) fn data(
+        &mut self,
+        window: Option<&Arc<Window>>,
+        symbol: &str,
+    ) -> Option<u64> {
+        if symbol != "mach_task_self_" {
+            return None;
+        }
+
+        if self.task.is_none() {
+            self.task = Some(ZeroedBlock::in_window(window, 4, 4)?);
+        }
+
+        self.task.as_ref().map(ZeroedBlock::addr)
+    }
+
     /// The program's `errno`, in the host's numbers: what a native call should start with. The
     /// cell is made here if need be, so what the call leaves is kept even when the program
     /// asks for `errno`'s address only after it.
@@ -260,7 +300,7 @@ impl NativePosix {
     }
 
     /// Set the program's `errno` to the host's error `code`; returns -1.
-    fn fail(&mut self, libraries: Libraries, code: u64) -> u64 {
+    pub(super) fn fail(&mut self, libraries: Libraries, code: u64) -> u64 {
         self.set_from_host_errno(libraries, code as u32);
         u64::MAX
     }

@@ -149,6 +149,8 @@ mod stack_capture;
 mod struct_argument_conversion;
 #[path = "symbol_order.rs"]
 mod symbol_order;
+mod target_runs;
+
 #[path = "terminal_output.rs"]
 mod terminal_output;
 #[path = "unit_records.rs"]

@@ -240,6 +240,15 @@ impl Interp {
                 // Its address stays the procedure's tag, so a call through it reaches
                 // `call_foreign`, which answers it.
                 #[cfg(unix)]
+                Some(Reach::Answered(_)) if foreign.is_data => {
+                    let window = self.window.clone();
+
+                    return match self.posix.data(window.as_ref(), &foreign.symbol) {
+                        Some(addr) => Ok(addr),
+                        None => self.foreign_c_library_trap(program, id),
+                    };
+                }
+                #[cfg(unix)]
                 Some(Reach::Answered(_)) => {
                     let tag = proc_addr::foreign_word(self.proc_width(), id);
 
@@ -791,13 +800,17 @@ impl Interp {
         args: &[u64],
     ) -> Res<Rets> {
         let symbol = program.foreigns[id.0 as usize].symbol.as_str();
-        let answer = posix::native::PosixFn::from_name(symbol).and_then(|fun| {
-            let window = self.window.clone();
+        let answer = match posix::native::PosixFn::from_name(symbol) {
+            Some(posix::native::PosixFn::Sync(fun)) => self.posix_sync(libraries, fun, args)?,
+            Some(fun) => {
+                let window = self.window.clone();
 
-            sandbox::guest::with_memory(self.memory, self.addresses, self.layout, || {
-                self.posix.foreign(libraries, window.as_ref(), fun, args)
-            })
-        });
+                sandbox::guest::with_memory(self.memory, self.addresses, self.layout, || {
+                    self.posix.foreign(libraries, window.as_ref(), fun, args)
+                })
+            }
+            None => None,
+        };
 
         match answer {
             Some(value) => Ok(Rets::from(vec![value])),

@@ -634,7 +634,12 @@ impl Interp {
     }
 
     /// `WaitForSingleObject` / `WaitForMultipleObjects` on handles the scheduler owns.
-    fn wait_objects(&mut self, handles: &[u64], all: bool, milliseconds: u32) -> Res<u64> {
+    pub(super) fn wait_objects(
+        &mut self,
+        handles: &[u64],
+        all: bool,
+        milliseconds: u32,
+    ) -> Res<u64> {
         let deadline = deadline_after(milliseconds);
 
         loop {

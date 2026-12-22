@@ -133,6 +133,9 @@ pub(in crate::interp) struct Sched {
     /// (`with_sched`).
     pub(super) woke: bool,
     pub(super) mutexes: Mutexes,
+    /// Read-write locks and thread-specific values of a foreign POSIX program.
+    #[cfg(unix)]
+    pub(super) posix: super::posix_sync::PosixSync,
     pub(super) cond_waiters: CondQueues<usize>,
     /// Win32 handles the scheduler made (threads, semaphores, events).
     pub(super) objects: HashMap<u64, win32::Object>,

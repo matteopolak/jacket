@@ -10,16 +10,25 @@
 
 #[cfg(unix)]
 pub(super) mod native;
+#[cfg(unix)]
+mod process;
 pub(super) mod records;
+#[cfg(unix)]
+mod signals;
+#[cfg(unix)]
+pub(super) mod time;
 
 use crate::target::TargetCpu;
-#[cfg(unix)]
+#[cfg(any(unix, test))]
 use crate::target::TargetOs;
 
 /// Whose C library a POSIX program calls: macOS's, or Linux's on one CPU.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct PosixAbi {
     darwin: bool,
+    /// Android's C library: Linux's numbers and records, with its own `errno` accessor and
+    /// `sysconf` names.
+    bionic: bool,
     /// Linux's open flags, system call numbers and `struct stat` differ by CPU. `Wasm` and the
     /// sandbox's default are Linux x86-64's, which the stdlib's wasm records share.
     cpu: TargetCpu,
@@ -37,11 +46,21 @@ pub(super) struct Libraries {
 impl Libraries {
     /// The program's number for the host's error `code`.
     pub(super) fn to_target(self, code: u64) -> u64 {
+        // 0 is no error, which the tables do not list.
+        if code == 0 {
+            return 0;
+        }
+
         self.target.errno(self.host.linux_errno(code))
     }
 
     /// The host's number for the program's error `code`.
     pub(super) fn to_host(self, code: u64) -> u64 {
+        // 0 is no error, which the tables do not list.
+        if code == 0 {
+            return 0;
+        }
+
         self.host.errno(self.target.linux_errno(code))
     }
 }
@@ -221,16 +240,19 @@ const ERRORS: &[(&str, u64, u64)] = &[
 /// `sysconf` names both C libraries declare, without the `_SC_` prefix, with their Linux and
 /// macOS numbers: the limits compile-time code asks the machine it runs on.
 #[cfg(any(unix, test))]
-const SYSCONF: &[(&str, u64, u64)] = &[
-    ("ARG_MAX", 0, 1),
-    ("CLK_TCK", 2, 3),
-    ("OPEN_MAX", 4, 5),
-    ("PAGESIZE", 30, 29),
-    ("GETPW_R_SIZE_MAX", 70, 71),
-    ("NPROCESSORS_CONF", 83, 57),
-    ("NPROCESSORS_ONLN", 84, 58),
-    ("PHYS_PAGES", 85, 200),
+const SYSCONF: &[Setting] = &[
+    ("ARG_MAX", 0, 1, 0),
+    ("CLK_TCK", 2, 3, 6),
+    ("OPEN_MAX", 4, 5, 0x0b),
+    ("PAGESIZE", 30, 29, 0x27),
+    ("GETPW_R_SIZE_MAX", 70, 71, 0x48),
+    ("NPROCESSORS_CONF", 83, 57, 0x60),
+    ("NPROCESSORS_ONLN", 84, 58, 0x61),
+    ("PHYS_PAGES", 85, 200, 0x62),
 ];
+
+/// A `sysconf` setting: its name, then glibc's, macOS's and bionic's numbers for it.
+type Setting = (&'static str, u64, u64, u64);
 
 /// What an error only one of the two declares becomes on the other.
 const EIO: u64 = 5;
@@ -238,17 +260,12 @@ const EIO: u64 = 5;
 impl PosixAbi {
     /// The ABI of a program built for `os` on `cpu`; `None` when `os` is not a POSIX OS whose
     /// C library is answered here.
-    #[cfg(unix)]
+    #[cfg(any(unix, test))]
     pub(super) fn of(os: TargetOs, cpu: TargetCpu) -> Option<PosixAbi> {
         match os {
-            TargetOs::MacOS | TargetOs::IOS => Some(PosixAbi {
-                darwin: true,
-                cpu,
-            }),
-            TargetOs::Linux => Some(PosixAbi {
-                darwin: false,
-                cpu,
-            }),
+            TargetOs::MacOS | TargetOs::IOS => Some(PosixAbi::new(true, Some(cpu))),
+            TargetOs::Linux => Some(PosixAbi::new(false, Some(cpu))),
+            TargetOs::Android => Some(PosixAbi::android(Some(cpu))),
             _ => None,
         }
     }
@@ -258,8 +275,21 @@ impl PosixAbi {
     pub(super) fn new(darwin: bool, cpu: Option<TargetCpu>) -> PosixAbi {
         PosixAbi {
             darwin,
+            bionic: false,
             cpu: cpu.unwrap_or(TargetCpu::X64),
         }
+    }
+
+    /// Android's ABI on `cpu`.
+    pub(super) fn android(cpu: Option<TargetCpu>) -> PosixAbi {
+        PosixAbi {
+            bionic: true,
+            ..PosixAbi::new(false, cpu)
+        }
+    }
+
+    pub(super) fn bionic(self) -> bool {
+        self.bionic
     }
 
     /// The ABI of the C library the compiler itself runs on, if it is a POSIX one.
@@ -379,25 +409,18 @@ impl PosixAbi {
     pub(super) fn sysconf_setting(self, number: i32) -> Option<usize> {
         let number = u64::try_from(number).ok()?;
 
-        SYSCONF.iter().position(|&(_, linux, darwin)| {
-            number
-                == if self.darwin {
-                    darwin
-                } else {
-                    linux
-                }
-        })
+        (0..SYSCONF.len()).find(|&index| self.sysconf_name(index) == number)
     }
 
     /// This ABI's number for the `sysconf` setting at `index` in `SYSCONF`.
     #[cfg(any(unix, test))]
     pub(super) fn sysconf_name(self, index: usize) -> u64 {
-        let (_, linux, darwin) = SYSCONF[index];
+        let (_, linux, darwin, bionic) = SYSCONF[index];
 
-        if self.darwin {
-            darwin
-        } else {
-            linux
+        match (self.darwin, self.bionic) {
+            (true, _) => darwin,
+            (_, true) => bionic,
+            _ => linux,
         }
     }
 

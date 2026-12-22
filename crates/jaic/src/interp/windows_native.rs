@@ -25,6 +25,15 @@ impl NativeWindows {
         args: &[u64],
         sig: &crate::ir::Sig,
     ) -> Option<u64> {
+        #[cfg(unix)]
+        if let Some(answer) = super::windows_system::answer(symbol, args) {
+            if let Some(error) = answer.error {
+                self.calls.last_error = u64::from(error);
+            }
+
+            return Some(answer.value);
+        }
+
         self.calls
             .foreign(&mut self.backend, WinFn::from_name(symbol)?, args, sig)
     }
