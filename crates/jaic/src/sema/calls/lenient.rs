@@ -490,6 +490,12 @@ impl Compiler {
         declared: &[ProcId],
         rewrite: Option<Rewrite>,
     ) -> Diagnostic {
+        // The error of a type probe is dropped, and looking for a module that helps reads the
+        // standard library's index.
+        if self.ed.type_probe {
+            return d;
+        }
+
         let mut aliases = Vec::new();
         // Modules whose overloads were already tried: importing or aliasing them again helps
         // nothing, the overloads turned the operands down.

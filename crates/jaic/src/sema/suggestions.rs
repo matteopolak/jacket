@@ -418,6 +418,8 @@ impl Compiler {
 
     /// The standard library's index as this compile sees it (without the module it preloads).
     fn stdlib_view(&self) -> Option<Arc<StdlibView>> {
+        crate::stats::STDLIB_INDEX_READS.bump();
+
         if let Some(view) = self.caches.stdlib_view.borrow().as_ref() {
             return view.clone();
         }

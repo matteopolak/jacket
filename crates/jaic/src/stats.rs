@@ -52,6 +52,8 @@ pub static REDECLARATION_ENTRIES: Counter = Counter::new();
 pub static VARIANT_PROBES: Counter = Counter::new();
 /// Tokens and directives looked at to tell whether a block holds an `#insert`.
 pub static INSERT_PROBES: Counter = Counter::new();
+/// Times the standard library's index was asked for to suggest an import.
+pub static STDLIB_INDEX_READS: Counter = Counter::new();
 
 /// Procedures a call with a string literal looked at for an `@Interpolates` note.
 pub static INTERPOLATION_PROBES: Counter = Counter::new();
@@ -84,7 +86,7 @@ pub static MESSAGE_RECORDS: Counter = Counter::new();
 pub static LITERAL_TABLE_ELEMENTS: Counter = Counter::new();
 
 /// `jaic-stat: <name> <count>` lines' contents, in the order they print.
-pub fn all() -> [(&'static str, u64); 20] {
+pub fn all() -> [(&'static str, u64); 21] {
     [
         ("pending-expansions", PENDING_EXPANSIONS.get()),
         ("type-table-passes", TYPE_TABLE_PASSES.get()),
@@ -95,6 +97,7 @@ pub fn all() -> [(&'static str, u64); 20] {
         ("redeclaration-entries", REDECLARATION_ENTRIES.get()),
         ("variant-probes", VARIANT_PROBES.get()),
         ("insert-probes", INSERT_PROBES.get()),
+        ("stdlib-index-reads", STDLIB_INDEX_READS.get()),
         ("tree-nodes-visited", crate::ast::walk::visited()),
         ("interpolation-probes", INTERPOLATION_PROBES.get()),
         ("pending-items-passed", PENDING_ITEMS_PASSED.get()),

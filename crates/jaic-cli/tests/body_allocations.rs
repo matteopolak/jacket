@@ -573,3 +573,16 @@ fn a_loaded_file_is_not_read_again_for_variants() {
     println!("{visited} nodes visited for {PROCEDURES} procedures");
     assert!(visited < 12 * PROCEDURES, "{visited} nodes visited");
 }
+
+/// Whether `a - b` makes a float is found by trying it, which runs no `#modify`: a try that finds
+/// no operator is no error, so nothing looks through the standard library for a module to suggest.
+#[test]
+fn trying_an_operator_does_not_read_the_standard_librarys_index() {
+    let source = "Vec :: struct (T: Type) { x: T; }
+operator - :: (a: Vec($T), b: Vec(T)) -> Vec(T) #modify { return T == float; } { return .{a.x - b.x}; }
+main :: () { v: Vec(float); w := v - v; if w.x != 0 return; }
+";
+
+    counts_beside(source, &[], "total");
+    assert_eq!(stat("stdlib-index-reads"), 0);
+}
