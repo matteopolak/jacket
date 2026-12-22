@@ -106,6 +106,8 @@ impl Compiler {
         span: Span,
     ) -> Result<()> {
         let module = self.scope(parent).module;
+        // The names bound here only evaluate the parameters' types and defaults for the record:
+        // they are `new_const`s and `new_entity`s, no declarations of the source for the editor.
         let scope = self.new_scope(ScopeKind::StructParams, Some(parent), module, None);
 
         // Inferred pattern bindings and baked arguments are not ordinary
@@ -115,7 +117,7 @@ impl Compiler {
                 .iter()
                 .any(|p| p.name.is_some_and(|n| n.name == *name))
         }) {
-            self.add_const(scope, *name, span, value.clone(), *ty);
+            self.new_const(scope, *name, span, value.clone(), *ty);
         }
 
         let member_ty = self.preload_type(PreludeType::TypeInfoStructMember, span)?;
@@ -138,7 +140,7 @@ impl Compiler {
 
                 for name in names {
                     if self.scope_names(scope, name).is_none() {
-                        self.add_entity(
+                        self.new_entity(
                             scope,
                             name,
                             parameter.span,
@@ -205,9 +207,9 @@ impl Compiler {
             structs::write_agg(&mut members, at as u64, &member);
 
             if let Some((_, value, ty)) = actual.iter().find(|(n, ..)| *n == name) {
-                self.add_const(scope, name, parameter.span, value.clone(), *ty);
+                self.new_const(scope, name, parameter.span, value.clone(), *ty);
             } else if let Some(value) = default {
-                self.add_const(
+                self.new_const(
                     scope,
                     name,
                     parameter.span,
@@ -215,7 +217,7 @@ impl Compiler {
                     ty.expect("default type"),
                 );
             } else {
-                self.add_entity(
+                self.new_entity(
                     scope,
                     name,
                     parameter.span,

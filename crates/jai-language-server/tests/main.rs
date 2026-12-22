@@ -127,6 +127,8 @@ mod fuzz_regressions;
 mod generated_code;
 #[path = "generated_fields.rs"]
 mod generated_fields;
+#[path = "generic_descriptor_hover.rs"]
+mod generic_descriptor_hover;
 #[path = "hierarchy.rs"]
 mod hierarchy;
 #[path = "hints_through_edits.rs"]
