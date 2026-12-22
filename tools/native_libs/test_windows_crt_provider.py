@@ -23,10 +23,9 @@ class WindowsCrtProvider(unittest.TestCase):
                 self.assertLess(source.index("Crt ::"), source.index("#scope_export"), str(declarations))
 
     def test_crt_signatures_are_declared(self):
-        # The generated declarations are one file in each part's `declarations/` with a block for each CPU difference; the C runtime procedures are in helpers.jai.
-        helpers = (ROOT / "stdlib/Windows/helpers.jai").read_text(encoding="utf-8")
-        source = "".join(declarations.read_text(encoding="utf-8") for declarations in DECLARATIONS) + helpers
-        signatures = re.findall(r"^\s*(\w+ ::[^;\n]+#foreign Crt);", source, re.M)
+        # `internal/bindings/c-runtime-windows` links these from the Universal CRT and the rest from the C library.
+        source = (ROOT / "stdlib/internal/bindings/c-runtime-windows/declarations.jai").read_text(encoding="utf-8")
+        signatures = re.findall(r"^\s*(\w+ ::[^;\n]+#foreign ucrt);", source, re.M)
         self.assertEqual({line.split(" ::", 1)[0] for line in signatures}, SYMBOLS)
 
 
