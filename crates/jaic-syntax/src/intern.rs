@@ -21,6 +21,7 @@
 use std::cell::RefCell;
 use std::fmt;
 use std::hash::{BuildHasher, BuildHasherDefault};
+use std::mem::MaybeUninit;
 use std::ptr::null_mut;
 use std::sync::atomic::{AtomicPtr, AtomicU32, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -68,8 +69,8 @@ impl Shard {
 /// Spellings live as long as the process, so they are copied into blocks that are never freed
 /// rather than allocated one by one.
 struct Spellings {
-    /// The unused end of the current block.
-    free: &'static mut [u8],
+    /// The unused end of the current block, never written.
+    free: &'static mut [MaybeUninit<u8>],
 }
 
 impl Spellings {
@@ -83,12 +84,12 @@ impl Spellings {
         }
 
         if text.len() > self.free.len() {
-            self.free = Box::leak(vec![0; Self::BLOCK].into_boxed_slice());
+            self.free = Box::leak(Box::new_uninit_slice(Self::BLOCK));
         }
 
         let (copy, rest) = std::mem::take(&mut self.free).split_at_mut(text.len());
+        let copy = copy.write_copy_of_slice(text.as_bytes());
 
-        copy.copy_from_slice(text.as_bytes());
         self.free = rest;
 
         // SAFETY: `copy` holds the bytes of `text`, which is UTF-8.
