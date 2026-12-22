@@ -7,6 +7,7 @@
 //!
 //! ```no_run
 //! use jacket_dep::recipe::{Cache, Recipe, System, Tools};
+//! use jaic::target::Target;
 //!
 //! # fn main() -> Result<(), String> {
 //! let recipe = Recipe::shipped("lz4")?;
@@ -16,7 +17,9 @@
 //! let built = cache.build(
 //!     &recipe,
 //!     "1.11.1",
+//!     None,
 //!     &Tools::new("/opt/jacket/jaibindgen".into()),
+//!     Target::host(),
 //! )?;
 //! println!("{}", built.dir.join("module.jai").display());
 //! # Ok(())
@@ -219,7 +222,9 @@ impl Recipe {
     /// ```
     /// use jacket_dep::recipe::Recipe;
     ///
-    /// let error = Recipe::parse("x", "[source]\ntags = 1", &[]).err().unwrap();
+    /// let error = Recipe::parse("x", "module = \"X\"\n[source]\ntags = 1", &[])
+    ///     .err()
+    ///     .unwrap();
     /// assert!(error.contains("`tags`"));
     /// ```
     pub fn parse(name: &str, text: &str, helpers: &[(&str, &str)]) -> Result<Recipe, String> {
