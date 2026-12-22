@@ -61,17 +61,17 @@ file_open :: (name: string, for_writing := false, keep_existing_content := false
     cname := to_c_string(name);
 
     defer free(cname);
-    access := Streams.Access.READ;
+    mode := "rb";
 
     if for_writing {
-        if keep_existing_content access = .READ_WRITE;
-        else access = .REPLACE;
+        if keep_existing_content mode = "r+b";
+        else mode = "wb";
     }
 
-    handle := Streams.open_stream(cname, access);
+    handle := Streams.open_stream(cname, mode.data);
     if !handle && for_writing && keep_existing_content {
         // The file does not exist yet: update mode cannot create it, so create it empty.
-        handle = Streams.open_stream(cname, .REPLACE_READ_WRITE);
+        handle = Streams.open_stream(cname, "w+b".data);
     }
 
     // Some C libraries open a folder for reading, and report its length as the largest integer.
