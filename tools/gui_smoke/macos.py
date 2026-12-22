@@ -209,7 +209,7 @@ class MacDesktop(Desktop):
         reach = (f"in front: {'yes' if self.target_in_front() else 'no'}; "
                  f"under the pointer: {'yes' if self.over_target() else 'no'}")
         try:
-            sample = subprocess.run(["sample", str(window[1]), "1", "-mayDie"], capture_output=True, text=True, timeout=30)
+            sample = subprocess.run(["sample", str(window[1]), "1", "-mayDie"], capture_output=True, text=True, encoding="utf-8", timeout=30)
         except subprocess.TimeoutExpired:
             return reach + "\n(no thread report: `sample` did not finish)"
         return reach + "\n" + call_graph(sample.stdout or sample.stderr)
