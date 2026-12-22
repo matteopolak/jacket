@@ -398,3 +398,37 @@ fn adding_to_a_large_store_does_not_rewrite_what_it_holds() {
         );
     }
 }
+
+/// A code generator keeps its objects below the cache's folder. They are not of a state of the
+/// library, so a new state does not count or remove them.
+#[test]
+fn a_folder_that_is_not_the_stores_outlives_the_states() {
+    let dir = test_support::TempDir::new("unit-disk-beside");
+    let objects = open(&dir.join("objects"), 0, 1 << 20);
+
+    objects
+        .write(&[entry(Kind::Code, "unit", Some(b"object"))], &[])
+        .unwrap();
+
+    for (build, state) in (0..6).flat_map(|build| (0..6).map(move |state| (build, state))) {
+        let store = DiskStore::open(&dir, build, "t", state, 1 << 20).unwrap();
+
+        store
+            .write(&[entry(Kind::Body, "x", Some(b"kept"))], &[])
+            .unwrap();
+    }
+
+    let folders = std::fs::read_dir(&dir)
+        .unwrap()
+        .filter(|e| e.as_ref().unwrap().path().is_dir())
+        .count();
+
+    assert!(
+        folders <= 3,
+        "{folders} folders: old builds were not removed"
+    );
+    assert_eq!(
+        open(&dir.join("objects"), 0, 1 << 20).get(Kind::Code, "unit"),
+        Some(Some(&b"object"[..]))
+    );
+}

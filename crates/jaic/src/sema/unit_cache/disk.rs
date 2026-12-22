@@ -718,12 +718,25 @@ fn prune(root: &Path, build_dir: &Path, current: &Path) {
     keep_newest(build_dir, STATES_KEPT, current);
 }
 
+/// Whether `folder` is named as [`DiskStore::open`] names one: it starts with a 64-bit number in
+/// hexadecimal, and what follows starts with `-`. Another folder beside them, such as the one a
+/// code generator keeps its objects in, is not this store's to count or remove.
+fn is_store_folder(folder: &Path) -> bool {
+    let Some(name) = folder.file_name().and_then(|n| n.to_str()) else {
+        return false;
+    };
+
+    name.split_at_checked(16).is_some_and(|(number, rest)| {
+        number.bytes().all(|b| b.is_ascii_hexdigit()) && (rest.is_empty() || rest.starts_with('-'))
+    })
+}
+
 fn keep_newest(parent: &Path, kept: usize, current: &Path) {
     let mut folders: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(parent)
         .into_iter()
         .flatten()
         .flatten()
-        .filter(|e| e.path().is_dir())
+        .filter(|e| e.path().is_dir() && is_store_folder(&e.path()))
         .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
         .collect();
 
