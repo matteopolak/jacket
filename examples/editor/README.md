@@ -36,7 +36,7 @@ when the answer arrives. After the first answer the editor asks only for what ch
 
 Run "Preferences: Color Theme" from the command palette to choose a theme. The list shows each theme as the highlight
 moves through it; Enter keeps one and writes its id to `theme` in the configuration file, and Escape puts back the
-saved theme. Nothing restarts. The themes are the ones `Extensions/UI` bundles: `jacket-dark` (the default),
+saved theme. Nothing restarts. A configuration file that cannot be read or parsed is never written over: the status bar says so, a click on it opens the file, and nothing is saved until the editor has loaded it. The themes are the ones `Extensions/UI` bundles: `jacket-dark` (the default),
 `jacket-light`, `catppuccin-mocha`, `catppuccin-latte`, `dracula`, `nord`, `gruvbox-dark`, `tokyo-night`, `one-dark`,
 `solarized-dark` and `solarized-light`; an unknown `theme` value gives the default, and `dark` and `light` from earlier
 versions still mean the two Jacket themes. Source colours come from the theme's code roles (`syntax_keyword`,

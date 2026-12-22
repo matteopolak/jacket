@@ -1,6 +1,8 @@
 // The editor's settings, kept as JSON next to the user's other dotfiles. `JAI_EDITOR_CONFIG`
-// names another file. A missing or invalid file gives the defaults; the file is written when the
-// editor closes, so a hand edit survives only if made while the editor is not running.
+// names another file. A missing file gives the defaults. A file that cannot be read or parsed also
+// gives them, and is never written over: the editor says what is wrong with it and saves nothing
+// until it has loaded. The file is written when the editor closes, so a hand edit survives only if
+// made while the editor is not running.
 
 // The documents one editor group had open: paths relative to the folder the editor was on (a path outside it is absolute), in tab order.
 Group_Files :: struct @json(default) {
@@ -33,30 +35,60 @@ config_path :: () -> string {
     return tprint("%/.jai-editor.json", home);
 }
 
-// Read the configuration from `path`; the defaults when it cannot be read or parsed.
-load_config :: (path: string) -> Config {
-    if !path.count || !file_exists(path) return .{};
+// Read the configuration from `path`; the defaults when there is no file there. A file that cannot be read or parsed
+// gives the defaults too, with `problem`, in temporary storage, saying what is wrong with it.
+load_config :: (path: string) -> config: Config, problem: string {
+    if !path.count return .{}, "";
 
-    text, ok := read_entire_file(path);
-    if !ok return .{};
+    text, failure := Fs.read_text(path);
 
-    defer free(text.data);
+    if failure.error == .NOT_FOUND return .{}, "";
+    if Fs.failed(failure) return .{}, Fs.describe(failure);
+
+    defer free(text);
 
     config, error := from_json(Config, text);
 
-    if error.kind != .NONE {
-        return .{};
-    }
+    if error.kind != .NONE return .{}, tprint("%: %", path, error_text(error));
 
-    return config;
+    return config, "";
 }
 
-// Write the configuration to `path` as pretty JSON.
-save_config :: (config: Config, path: string) -> bool {
-    if !path.count return false;
+// Write the configuration to `path` as pretty JSON, replacing the file in one step, so a write that fails leaves the old
+// one. A file that is there and cannot be loaded is left as it is. Returns what kept the file from being written, in
+// temporary storage; empty when it was, or when there is no `path` to write.
+save_config :: (config: Config, path: string) -> problem: string {
+    if !path.count return "";
+
+    _, unreadable := load_config(path,, temp);
+
+    if unreadable.count return unreadable;
 
     text := to_json(config, pretty = true);
+
     defer free(text.data);
 
-    return write_entire_file(path, text);
+    failure := Fs.write_text(link_target(path), text);
+
+    if Fs.failed(failure) return Fs.describe(failure);
+
+    return "";
+}
+
+#scope_file
+
+// Where a write to `path` has to go: what the symbolic links at `path` lead to, so that replacing the file keeps them.
+link_target :: (path: string) -> string {
+    target := path;
+
+    // A chain longer than this is a loop, which `load_config` has already refused.
+    for 1..16 {
+        next, failure := Fs.read_link(target,, temp);
+
+        if Fs.failed(failure) break;
+
+        target = ifx Fs.is_absolute(next) then next else Fs.join(Fs.parent(target), next,, temp);
+    }
+
+    return target;
 }

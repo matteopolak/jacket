@@ -97,6 +97,7 @@ Editor :: struct {
     dock: *Dock; // the panes: files, the editor, problems
     config: Config;
     config_file: string;
+    config_problem: string; // why `config_file` did not load; while set, it is not written
     root: string;
     docs: [..] *Document;
     retired: [..] *Document; // closed, kept until a frame has taken their widgets down
@@ -223,7 +224,7 @@ open_editor :: (ed: *Editor, ui: *UI_State, root: string, file: string = "", lan
 
     ed.ui = ui;
     ed.config_file = copy_string(config_path());
-    ed.config = load_config(ed.config_file);
+    load_settings(ed);
     ed.root = copy_string(root);
     set_theme(saved_theme(ed.config.theme));
     set_zoom(ui, ed.config.ui_zoom);
@@ -241,8 +242,33 @@ open_editor :: (ed: *Editor, ui: *UI_State, root: string, file: string = "", lan
     else set_status(ed, "Starting jailsp");
 
     if file.count open_document(ed, file);
+    if ed.config_problem.count set_status(ed, tprint("Settings not saved: %", ed.config_problem));
 
     restart_poll(ed);
+}
+
+// Read the settings from `ed.config_file` into `ed`.
+load_settings :: (ed: *Editor) {
+    config, problem := load_config(ed.config_file);
+
+    ed.config = config;
+    ed.config_problem = copy_string(problem);
+}
+
+// Write the settings, naming the folder the editor is on. Nothing is written when the file did not load at the start,
+// since the settings in memory are then not the user's, or when it cannot be loaded now. Returns what kept the file
+// from being written, in temporary storage; empty when nothing did.
+save_settings :: (ed: *Editor) -> problem: string {
+    if ed.config_problem.count return ed.config_problem;
+
+    last := ed.config.last_root;
+
+    ed.config.last_root = ed.root;
+    problem := save_config(ed.config, ed.config_file);
+
+    ed.config.last_root = last;
+
+    return problem;
 }
 
 // Release everything the editor owns outside the UI. Free the UI first: its widgets point at the
@@ -257,9 +283,10 @@ close_editor :: (ed: *Editor) {
 
     if ed.watcher_initialized deinit(*ed.watcher);
 
-    ed.config.last_root = ed.root;
-    save_config(ed.config, ed.config_file);
-    ed.config.last_root = string.{};
+    unsaved := save_settings(ed);
+
+    // The window is gone by now, so this goes to the terminal.
+    if unsaved.count log_error("Settings not saved: %", unsaved);
 
     free(*ed.groups);
 
@@ -289,6 +316,7 @@ close_editor :: (ed: *Editor) {
     free(*ed.entry_name);
     free(ed.entry_folder.data);
     free(ed.config_file.data);
+    free(ed.config_problem.data);
     free(ed.root.data);
     free(ed.search_error.data);
     for ed.token_types free(it.data);

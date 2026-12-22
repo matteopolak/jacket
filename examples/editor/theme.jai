@@ -41,12 +41,9 @@ choose_theme :: (ed: *Editor, id: string) -> bool {
     ed.config.theme = ifx id == DEFAULT_THEME_ID then DEFAULT_THEME_ID else copy_string(id);
     if old != DEFAULT_THEME_ID free(old.data);
 
-    if ed.config_file.count {
-        last := ed.config.last_root;
-        ed.config.last_root = ed.root;
-        save_config(ed.config, ed.config_file);
-        ed.config.last_root = last;
-    }
+    problem := save_settings(ed);
+
+    if problem.count set_status(ed, tprint("Settings not saved: %", problem));
 
     return true;
 }

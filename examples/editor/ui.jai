@@ -1337,6 +1337,8 @@ build_status_bar :: (ed: *Editor) {
 
         spacer();
 
+        if ed.config_problem.count build_settings_warning(ed);
+
         build_problem_counts(ed);
         build_terminal_toggle(ed);
 
@@ -1372,6 +1374,25 @@ build_status_bar :: (ed: *Editor) {
             return language_name(doc.name);
         }, .{ size = small_size(), weight = .SEMIBOLD, accent = true });
     }
+}
+
+// Says in the status bar that the settings file did not load; a click opens it and shows what is wrong with it.
+build_settings_warning :: (ed: *Editor) {
+    t := theme();
+    item := begin_container(.HORIZONTAL, .BUTTON, .{ gap = 4, align = .CENTER, padding_x = 4, radius = t.radius_small });
+
+    item.pointer = true;
+    item.animated = true;
+    item.on_click = handler(ed, (ed: *Editor) {
+        open_document(ed, absolute_path(ed.config_file));
+        set_status(ed, tprint("Settings not saved: %. Fix the file and restart the editor.", ed.config_problem));
+    });
+    tooltip(item, ed.config_problem);
+
+    set_label(item, "Settings not saved");
+    icon(.WARNING, .{ size = t.icon_size, color = t.warning });
+    label("Settings not saved", .{ size = small_size() });
+    end_container(context.ui);
 }
 
 // The count of errors and warnings in the status bar; a click opens the problems pane.

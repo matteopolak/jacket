@@ -1506,7 +1506,7 @@ the_layout_round_trips_through_the_configuration :: (t: *Test) {
     // The text goes through the configuration file as it is.
     path := tprint("%/config.json", root);
 
-    expect(save_config(ed.config, path));
+    expect_equal(save_config(ed.config, path), "");
 
     loaded := load_config(path);
     other_ui := headless(.{ width = 1400, height = 900, system_fonts = true });
@@ -1604,7 +1604,7 @@ saved_config :: (t: *Test, ed: *Editor) -> Config {
 
     path := tprint("%/config.json", temp_dir(t));
 
-    expect(save_config(ed.config, path));
+    expect_equal(save_config(ed.config, path), "");
 
     return load_config(path);
 }
