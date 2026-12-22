@@ -29,6 +29,9 @@ pub enum Refused {
     /// this is found by checking the body: the compile holds part of the new body's facts and
     /// must be checked again rather than used.
     NeedsCompileTime,
+    /// The new body changes which instances of a generic struct are in use (see
+    /// `instances.rs`). Found by checking the body, as `NeedsCompileTime` is.
+    Instances,
 }
 
 /// What replacing a body changed in the errors of the compile.
@@ -49,7 +52,7 @@ pub struct Replaced {
 impl Refused {
     /// The compile changed before the refusal: it answers for neither text.
     pub fn changed_compile(self) -> bool {
-        matches!(self, Self::NeedsCompileTime)
+        matches!(self, Self::NeedsCompileTime | Self::Instances)
     }
 }
 
@@ -180,6 +183,7 @@ impl Compiler {
             used.extend(facts.needed_bodies.of(owner));
             used
         });
+        let instances_before = self.ide_instances_in_use();
         let closed_before = self.ed.facts().map_or(0, |facts| facts.closed_calls);
         let mut taken_back: Vec<Diagnostic> = self.ed.facts().map_or_else(Vec::new, |facts| {
             let audited = facts.audited.iter().filter(|(by, _)| *by == id);
@@ -231,6 +235,10 @@ impl Compiler {
 
         // What only the old body used (an instance) is not what a fresh compile makes.
         taken_back.extend(self.ide_drop_unused(&used));
+
+        if self.ide_instances_in_use() != instances_before {
+            return Err(Refused::Instances);
+        }
 
         let uses_now = |facts: &crate::ide::IdeFacts| {
             let owner = crate::ide::Owner::Body(id);

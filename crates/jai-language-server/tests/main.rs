@@ -76,6 +76,7 @@ mod declaration_edit_hovers;
 mod declaration_edit_in_built_program;
 #[path = "declaration_edit_in_place.rs"]
 mod declaration_edit_in_place;
+mod declaration_edit_struct_instances;
 #[path = "declaration_edit_syntax.rs"]
 mod declaration_edit_syntax;
 #[path = "declaration_implementation.rs"]

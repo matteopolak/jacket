@@ -150,6 +150,8 @@ pub struct IdeFacts {
     /// them or not: overload resolution makes an instance for each candidate it tries, and the
     /// header of one that was not chosen has its facts too.
     pub(crate) tried_instances: OwnedSet<ProcId>,
+    /// The instances of generic structs each owner asked for (see `instances.rs`).
+    pub(crate) struct_instances: OwnedSet<TypeId>,
     /// The library procedures each owner used whose bodies are checked only for those that
     /// use them (`Compiler::library_body`).
     pub(crate) needed_bodies: OwnedSet<ProcId>,

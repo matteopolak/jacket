@@ -583,6 +583,7 @@ fn compared_or_not(facts: &crate::ide::IdeFacts) {
         ran_procs: _,
         run_failed: _,
         tried_instances: _,
+        struct_instances: _,
         needed_bodies: _,
         untracked_duplicates: _,
         sketch_runs: _,

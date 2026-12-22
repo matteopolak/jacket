@@ -120,6 +120,9 @@ pub enum DeclarationRefused {
     /// members) is a name the edit made again: that check is not made again by an edit, so its
     /// facts would name the declaration that went. The compile has changed.
     ReadByDirective,
+    /// The edit changes which instances of a generic struct are in use: it is described by them,
+    /// or sketched when it has none, and an edit does neither again.
+    Instances,
 }
 
 impl DeclarationRefused {
@@ -132,6 +135,7 @@ impl DeclarationRefused {
                 | Self::Unresolved
                 | Self::FailedBodies
                 | Self::ReadByDirective
+                | Self::Instances
         )
     }
 }
@@ -242,6 +246,7 @@ impl Compiler {
         // What lowering the library's bodies asks of compile-time code is not the edit's doing:
         // let it settle before counting what the edit asks.
         self.lower_deferred_bodies();
+        let instances_before = self.ide_instances_in_use();
         let closed_before = self.ed.facts().map_or(0, |facts| facts.closed_calls);
         let refused_before = self.ct.interp.refused_calls();
         let mut touched: Vec<(ScopeId, Sym)> = Vec::new();
@@ -562,6 +567,11 @@ impl Compiler {
         let dropped = self.ide_drop_unused(&dropped_uses);
 
         out.taken_back.extend(dropped);
+
+        if self.ide_instances_in_use() != instances_before {
+            return Err(DeclarationRefused::Instances);
+        }
+
         // A caller takes every declaration edit to reach beyond the declarations.
         let _ = self.ide_note_never_returns();
 

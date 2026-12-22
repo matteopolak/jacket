@@ -122,6 +122,7 @@ impl IdeFacts {
             passed,
             selected_polymorphs,
             tried_instances,
+            struct_instances,
             needed_bodies,
             lookups,
             macro_returners,
@@ -230,6 +231,7 @@ impl IdeFacts {
         macro_returners.retract(owner);
         selected_polymorphs.retract(owner);
         tried_instances.retract(owner);
+        struct_instances.retract(owner);
         needed_bodies.retract(owner);
         lookups.retract(owner);
         errors.retract(owner);
@@ -382,6 +384,7 @@ impl IdeFacts {
             expansion_clock: _,
             selected_polymorphs: _,
             tried_instances: _,
+            struct_instances: _,
             needed_bodies: _,
             lookups: _,
             gone: _,

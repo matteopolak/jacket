@@ -51,7 +51,7 @@
 //! | `static_branches` | `Contributions<Span, (bool, bool)>` |
 //! | `body_evals`, `dead_runs` | `Contributions<_, u32>` |
 //! | `assigned` | `Contributions<EntityId, Vec<Span>>` |
-//! | `used`, `used_imports`, `member_uses`, `expanded_macros`, `macro_returners`, `selected_polymorphs`, `tried_instances`, `addr_taken` | `OwnedSet` |
+//! | `used`, `used_imports`, `member_uses`, `expanded_macros`, `macro_returners`, `selected_polymorphs`, `tried_instances`, `struct_instances`, `addr_taken` | `OwnedSet` |
 //! | `refs`, `calls`, `errors` | `OwnedLog<_>` |
 //! | `failed_exprs` | `HashMap<Span, Owner>` |
 //! | `provisional_errors` | `HashMap<ProcId, _>` |
@@ -151,6 +151,7 @@ mod doc_site;
 mod editor;
 mod facts;
 mod hover;
+mod instances;
 pub mod interval;
 pub mod lifetimes;
 pub mod lint_compile;

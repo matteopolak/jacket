@@ -733,6 +733,7 @@ impl Compiler {
             .instances
             .get(&cache_key)
         {
+            self.ide_note_struct_instance(t);
             return Ok(t);
         }
 
@@ -756,6 +757,7 @@ impl Compiler {
         self.ty.poly_structs[ps.0 as usize]
             .instances
             .insert(cache_key, t);
+        self.ide_note_struct_instance(t);
         Ok(t)
     }
 }

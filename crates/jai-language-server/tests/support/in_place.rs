@@ -121,3 +121,14 @@ pub(crate) fn checked_again(name: &str, main: &str, text: &str, reason: Declarat
         s.compile_work().fallbacks
     );
 }
+
+/// The edit to `text` checks the program again, and answers as a fresh session does. For an edit
+/// of a body, whose refusal is not counted by reason.
+pub(crate) fn compiled_again(name: &str, main: &str, text: &str) {
+    let (_dir, mut s, uri) = warm(name, main);
+    let compiled = s.compile_counts().0;
+
+    replace(&mut s, &uri, 4, text);
+    assert_fresh(&s, &uri, text);
+    assert!(s.compile_counts().0 > compiled, "{text}");
+}
