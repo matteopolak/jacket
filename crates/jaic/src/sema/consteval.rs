@@ -128,6 +128,10 @@ impl Compiler {
             let (ty, v) = self.rvalue(&mut f, operand, span)?;
             let size = self.size_of(ty, span)?;
             let align = self.align_of(ty, span)?;
+
+            // Another run can use the result.
+            self.note_opened(ty);
+
             let g = self.out.program.add_global(ir::Global {
                 name: "run.result".into(),
                 size: size.max(1),
@@ -328,6 +332,8 @@ impl Compiler {
 
             return Err(error);
         }
+
+        self.settle_record_reads();
 
         let key = self.span_key(&func.name, span);
         let id = self.out.program.reserve_func(func.name.clone(), key);

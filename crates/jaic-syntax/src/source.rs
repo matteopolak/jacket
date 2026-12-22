@@ -654,6 +654,10 @@ pub const TYPECHECKED_NAMED: u8 = 1;
 /// compile-time code may ask for typed code trees, which carry each expression's type.
 pub const CODE_NODES_NAMED: u8 = 4;
 
+/// Some source of the map names `Message_Typechecked`, the `Compiler` module that declares it
+/// included: without one, no code of the map knows a code record.
+const RECORDS_NAMED: u8 = 8;
+
 const MESSAGE_NAME: &[u8] = b"Message_Typechecked";
 const NODES_NAME: &[u8] = b"compiler_get_nodes";
 
@@ -742,6 +746,10 @@ fn note_typechecked_name(usage: &TypecheckedUse, table: &FileTable, path: &Sourc
         usage.set(usage.get() | CODE_NODES_NAMED);
     }
 
+    if has_message {
+        table.bits.fetch_or(RECORDS_NAMED, Relaxed);
+    }
+
     // The record type itself and the delivery code of the `Compiler` module.
     if has_message
         && !crate::paths::to_slash(&path.to_string()).ends_with("Compiler/contract-records.jai")
@@ -795,6 +803,7 @@ impl SourceMap {
             .iter()
             .filter(|table| !Arc::ptr_eq(table, &self.table))
             .fold(0, |bits, table| bits | table.bits.load(Relaxed))
+            & TYPECHECKED_NAMED
     }
 
     /// Record that checked compile-time code reads member `field` of a code record (`*`:
@@ -812,6 +821,11 @@ impl SourceMap {
                 reads.insert(record.into(), std::iter::once(field.into()).collect());
             }
         }
+    }
+
+    /// Whether code of this map can know the code records at all.
+    pub fn names_code_records(&self) -> bool {
+        self.table.bits.load(Relaxed) & RECORDS_NAMED != 0
     }
 
     /// What the code checked against this map reads of code records.
@@ -842,6 +856,7 @@ impl SourceMap {
     pub fn share_typechecked_use(&mut self, usage: TypecheckedUse) {
         usage.set(usage.get() | self.typechecked_use.get());
         usage.register(&self.table);
+
         self.typechecked_use = usage;
     }
 
@@ -1016,6 +1031,15 @@ mod tests;
 /// The record name that stands for every code record: code that writes a tree back
 /// (`compiler_modify_procedure`) needs each member of each node it was given.
 pub const ALL_RECORDS: &str = "*";
+
+/// The code record a struct named `name` is (`Typechecked(Code_Struct)` is `Typechecked`), if it
+/// is one: a node of the syntax tree, or the message that carries them.
+pub fn code_record(name: &str) -> Option<&str> {
+    let base = name.split('(').next().unwrap_or(name);
+
+    (base.starts_with("Code_") || matches!(base, "Typechecked" | "Message_Typechecked"))
+        .then_some(base)
+}
 
 /// The members read of each code record, by record name (`*`: every member).
 type ReadMap = crate::fxhash::HashMap<Box<str>, crate::fxhash::HashSet<Box<str>>>;

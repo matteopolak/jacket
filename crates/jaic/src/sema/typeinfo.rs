@@ -93,8 +93,16 @@ impl Compiler {
 
     /// Returns the global holding the `Type_Info` descriptor of `ty`, building it on first use. The global is registered before its contents are built, so descriptors can refer to themselves.
     pub fn type_info_global(&mut self, ty: TypeId, span: Span) -> Result<ir::GlobalId> {
-        let found = self.ty.infos.get(&ty).copied();
+        let global = self.describe_type(ty, span)?;
 
+        self.note_type_reflected(ty);
+        Ok(global)
+    }
+
+    /// `type_info_global` for the compiler's own use: nothing the program runs gets the
+    /// descriptor by it, so it is no read of what the type describes.
+    pub(crate) fn describe_type(&mut self, ty: TypeId, span: Span) -> Result<ir::GlobalId> {
+        let found = self.ty.infos.get(&ty).copied();
 
         if let Some(g) = found {
             if !self.ty.in_snapshot && self.ty.snapshot_infos.contains(&ty) {
@@ -218,7 +226,7 @@ impl Compiler {
             .is_some_and(|s| self.ty.types.struct_info(s).layout != LayoutState::Done);
 
         if !unfinished || self.ty.infos.contains_key(&ty) {
-            return self.type_info_global(ty, span);
+            return self.describe_type(ty, span);
         }
 
         if let Some(&g) = self.ty.failed_infos.get(&ty) {
@@ -266,7 +274,7 @@ impl Compiler {
                     continue;
                 }
 
-                match self.type_info_global(entry, span) {
+                match self.describe_type(entry, span) {
                     Ok(_) => {}
                     Err(_) if mode == InfoFlush::AfterLayout => waiting.push(entry),
                     Err(e) => {
@@ -329,7 +337,7 @@ impl Compiler {
                 break;
             }
 
-            if let Err(e) = self.type_info_global(case, span) {
+            if let Err(e) = self.describe_type(case, span) {
                 result = Err(e);
                 break;
             }

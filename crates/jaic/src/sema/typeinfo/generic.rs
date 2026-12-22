@@ -257,7 +257,7 @@ impl Compiler {
             storage.bytes.resize(at + size as usize, 0);
 
             if let Value::Type(t) = value {
-                let global = self.type_info_global(*t, span)?;
+                let global = self.describe_type(*t, span)?;
 
                 storage.relocs.push(ir::Reloc {
                     offset: at as u64,

@@ -48,6 +48,17 @@ impl Compiler {
         let from = op.ty();
         let fk = self.ty.types.kind(from).clone();
 
+        if matches!(
+            conv,
+            Conversion::StructSubtype
+                | Conversion::PointerMember
+                | Conversion::PointerMemberBase
+                | Conversion::Deref
+                | Conversion::ArgumentDeref
+        ) {
+            self.note_converting_members(self.ty.types.pointee(from).unwrap_or(from));
+        }
+
         match (conv, &fk) {
             (
                 Conversion::View,

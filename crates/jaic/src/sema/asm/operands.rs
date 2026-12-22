@@ -300,6 +300,8 @@ impl Compiler {
         natural: bool,
         span: Span,
     ) -> Result<Opd> {
+        self.note_opened(ty);
+
         let storage = match self.ir_ty(ty) {
             Some(t) if !t.is_float() => t,
             Some(_) => {

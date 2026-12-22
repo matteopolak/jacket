@@ -68,7 +68,6 @@ impl Compiler {
             }
         };
 
-        self.note_type_reflected(ty);
         let info = self.type_info_global(ty, span)?;
         let layout = self.ty.types.builtins().any;
         let any = f.b.alloca(layout.size, layout.align);

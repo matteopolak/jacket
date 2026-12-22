@@ -745,6 +745,8 @@ impl Compiler {
         };
 
         self.ensure_storage_type(ty, span)?;
+        // A later run can read what this one leaves in the variable.
+        self.note_opened(ty);
 
         if let Some(foreign) = &decl.foreign() {
             return self.foreign_global(scope, name, foreign, ty, span);

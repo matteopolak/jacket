@@ -296,6 +296,8 @@ impl Compiler {
             return Ok(op);
         }
 
+        self.note_conversion(from, to, span.file);
+
         if flags.force
             && let Some(converted) = self.wide_reinterpret(f, op.clone(), to, span)?
         {

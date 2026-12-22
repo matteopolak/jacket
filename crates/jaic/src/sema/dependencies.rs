@@ -251,6 +251,8 @@ impl Compiler {
                     self.refresh_type_table();
                 }
 
+                self.settle_record_reads();
+
                 return Ok(true);
             }
 
@@ -293,6 +295,9 @@ impl Compiler {
             self.refresh_type_table();
         }
 
+        // The run that waits for this body goes on to read the messages.
+        self.settle_record_reads();
+
         result
     }
 
@@ -301,9 +306,7 @@ impl Compiler {
     /// called. Until then what it reads of the messages it is handed is not known, so the
     /// messages leave nothing out (see `Compiler::set_node_reads`). Always true: the request is met.
     fn reads_unknown(&mut self) -> bool {
-        self.src
-            .sources
-            .note_node_read(jaic_syntax::source::ALL_RECORDS, "*");
+        self.note_all_records_read();
 
         true
     }

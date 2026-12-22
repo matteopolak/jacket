@@ -222,6 +222,9 @@ impl Compiler {
         searched.push(s);
 
         if let Some(found) = self.find_promoted_member(candidates, span, searched)? {
+            // The access goes through the `using` member without naming it.
+            self.note_converting_members(ty);
+
             return Ok(Some(found));
         }
 
@@ -254,6 +257,10 @@ impl Compiler {
                         "name a member of the type",
                     );
                 };
+
+                if let Some((s, index)) = field {
+                    self.note_member_read(s, index);
+                }
 
                 full.extend(path);
                 at = t;

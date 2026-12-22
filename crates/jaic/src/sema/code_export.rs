@@ -17,6 +17,7 @@ mod files;
 mod modify;
 mod names;
 mod procs;
+mod record_reads;
 mod state;
 mod stmt;
 mod syntax;
@@ -250,7 +251,7 @@ impl Exporter<'_> {
             }
 
             let addr = c
-                .type_info_global(ty, Span::NONE)
+                .describe_type(ty, Span::NONE)
                 .ok()
                 .and_then(|g| c.ct.interp.global_addr(&c.out.program, g).ok());
 

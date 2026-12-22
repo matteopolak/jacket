@@ -108,7 +108,7 @@ impl Compiler {
         let g = if later {
             self.type_info_global_later(target, span)?
         } else {
-            self.type_info_global(target, span)?
+            self.describe_type(target, span)?
         };
 
         agg.relocs.push(ir::Reloc {
@@ -258,7 +258,7 @@ impl Compiler {
         };
 
         for (i, &t) in types.iter().enumerate() {
-            let g = self.type_info_global(t, span)?;
+            let g = self.describe_type(t, span)?;
 
             data.relocs.push(ir::Reloc {
                 offset: i as u64 * slot,

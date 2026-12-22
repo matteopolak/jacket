@@ -104,6 +104,7 @@ mod llvm_pointer_facts;
 mod loaded_import_scope;
 #[path = "meaning_rules.rs"]
 mod meaning_rules;
+mod message_reads;
 #[path = "missing_prerequisites.rs"]
 mod missing_prerequisites;
 #[path = "module_compat.rs"]

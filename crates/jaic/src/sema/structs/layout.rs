@@ -609,6 +609,7 @@ impl Compiler {
         info.align = align;
         info.layout = LayoutState::Done;
         self.pr.layouts_done += 1;
+        self.note_struct_laid_out(s);
         let source = self.ty.struct_asts.get_mut(&s).unwrap();
 
         source.inits = inits;

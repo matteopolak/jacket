@@ -392,7 +392,7 @@ fn collect(
     schema.types.get_mut(&ty).unwrap().kind = shape;
 
     if descriptors {
-        schema.types.get_mut(&ty).unwrap().descriptor = Some(compiler.type_info_global(ty, span)?);
+        schema.types.get_mut(&ty).unwrap().descriptor = Some(compiler.describe_type(ty, span)?);
     }
 
     Ok(())

@@ -85,6 +85,8 @@ impl Compiler {
             return Ok(self.ide_sketch_value(f, to, span));
         }
 
+        self.note_conversion(from, to, span.file);
+
         // `#from`: the same bits, typed `to`.
         if !matches!(
             op,

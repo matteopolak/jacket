@@ -219,6 +219,9 @@ impl Compiler {
             values.push(ctx);
         }
 
+        // Foreign code reads what it is given as it likes. (A procedure of the compiler's own is
+        // declared without a body too; those say what they read when they are bound.)
+        let foreign = header.foreign.is_some();
         let mut k = 0;
         let mut c_vararg_values = Vec::new();
         // The aggregate layout of each variadic argument that travels as one (a struct, or a wide
@@ -240,6 +243,9 @@ impl Compiler {
                         let op = self.arg_operand(f, &args[a], None)?;
                         let op = self.settle_untyped(op, None);
                         let op = c_vararg_promote(self, f, op, span)?;
+
+                        self.note_opened(op.ty());
+
                         // A 16-byte scalar or a struct travels by value, as its layout.
                         let by_value = self.ty.types.is_wide(op.ty())
                             || (matches!(self.ty.types.kind(op.ty()), TypeKind::Struct(_))
@@ -257,6 +263,10 @@ impl Compiler {
                 }
 
                 continue;
+            }
+
+            if foreign {
+                self.note_opened(param.ty);
             }
 
             let v = self.param_value(f, &sig, &param, slot, &args, span)?;
@@ -636,6 +646,12 @@ impl Compiler {
                 )
                 .with_help("pass the arguments by position"),
             ));
+        }
+
+        if pt.c_call {
+            for &ty in &pt.params {
+                self.note_opened(ty);
+            }
         }
 
         let slots = Self::indirect_slots(&pt, parameters.as_deref(), &args, span)
