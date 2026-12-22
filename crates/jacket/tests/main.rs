@@ -69,6 +69,8 @@ mod exact_subtests;
 mod exists_in_tests;
 #[path = "explain.rs"]
 mod explain;
+#[path = "failure_order.rs"]
+mod failure_order;
 #[path = "fmt_passthrough.rs"]
 mod fmt_passthrough;
 #[path = "forwarded_targets.rs"]

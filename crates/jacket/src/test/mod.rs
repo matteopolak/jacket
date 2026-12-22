@@ -965,6 +965,8 @@ fn execute(
         });
     }
 
+    // Tests finish in any order; the report that follows is the same from run to run.
+    outcomes.sort_by_key(|outcome| outcome.case);
     let not_run = plan.cases.len() - outcomes.len();
     let failed = outcomes
         .iter()
