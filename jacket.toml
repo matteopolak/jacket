@@ -140,13 +140,15 @@ portable = ["stdlib/**"]
 "stdlib/linux_build/**" = []
 # Linux on ARM64 only.
 "stdlib/internal/bindings/linux-arm64-kernel/**" = []
-# Android only (its native-app glue).
+# Android only (its native-app glue and later socket calls).
 "stdlib/internal/bindings/android-commands/**" = []
+"stdlib/internal/bindings/android-netdb/**" = []
 # Unix.
 "stdlib/POSIX/**" = ["linux", "macos"]
 # Linux.
 "stdlib/Linux/**" = ["linux"]
 "stdlib/X11/**" = ["linux"]
+"stdlib/internal/bindings/clipboard-x11/**" = ["linux"]
 "stdlib/Extensions/Io_Uring/**" = ["linux"]
 # macOS.
 "stdlib/macOS/**" = ["macos"]
