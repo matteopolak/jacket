@@ -34,7 +34,7 @@ impl Compiler {
     ) -> Result<(), DeclarationRefused> {
         let declared = self.ide_declared_by(file, span);
 
-        if declared.is_empty() {
+        if declared.is_empty() && !self.ide_is_shadowed(span) {
             Err(DeclarationRefused::NoSuchDeclaration)
         } else if self.ide_ran_within(span) {
             Err(DeclarationRefused::RanAtCompileTime)
@@ -205,6 +205,14 @@ impl Compiler {
         )
     }
 
+    /// Whether one of `ids`, the holders of a name, stays and cannot be settled against a new
+    /// declaration of it: only a `single` one is settled, and only against declarations.
+    fn ide_stays_taken(&self, ids: &[EntityId], found: &[EntityId], single: bool) -> bool {
+        ids.iter()
+            .filter(|id| !found.contains(id))
+            .any(|&id| !single || !matches!(self.entity(id).kind, EntityKind::Decl { .. }))
+    }
+
     /// Whether the declarations `stmts` that come in place of the entities `found` are ones an
     /// edit in place can make: names, operators, types, polymorphic procedures and `main` are
     /// what a check of the whole program decides the order or the reach of.
@@ -212,36 +220,29 @@ impl Compiler {
         &self,
         origin: FileId,
         found: &[EntityId],
+        shadowed: &[Arc<ast::Decl>],
         stmts: &[ast::Stmt],
     ) -> Result<(), DeclarationRefused> {
-        // Two that come with one name: the second is the one an error is at.
-        let mut seen: HashSet<crate::intern::Sym> = HashSet::default();
-
-        for stmt in stmts {
-            if let ast::StmtKind::Decl(d) = &stmt.kind {
-                for name in &d.names {
-                    if !seen.insert(name.name) {
-                        return Err(DeclarationRefused::Duplicate);
-                    }
-                }
-            }
-        }
-
+        // A name taken twice is settled by the edit, between declarations of one name each.
         if let Some(scopes) = self.ide_declaring_scopes(origin) {
+            let mut seen: HashSet<crate::intern::Sym> = HashSet::default();
+
             for stmt in stmts {
                 let ast::StmtKind::Decl(d) = &stmt.kind else {
                     continue;
                 };
 
                 for name in &d.names {
-                    for scope in scopes {
-                        let taken = self
-                            .scope_names(scope, name.name)
-                            .is_some_and(|ids| ids.iter().any(|id| !found.contains(id)));
+                    let again = !seen.insert(name.name);
+                    // What a `using` declaration or a list of names takes is not settled.
+                    let single = d.names.len() == 1 && !d.using;
+                    let taken = scopes.iter().any(|&scope| {
+                        self.scope_names(scope, name.name)
+                            .is_some_and(|ids| self.ide_stays_taken(ids, found, single))
+                    });
 
-                        if taken {
-                            return Err(DeclarationRefused::Duplicate);
-                        }
+                    if taken || (again && !single) {
+                        return Err(DeclarationRefused::Duplicate);
                     }
                 }
             }
@@ -254,11 +255,22 @@ impl Compiler {
             )
         };
 
-        if found.iter().any(
-            |&id| matches!(&self.entity(id).kind, EntityKind::Decl { decl, .. } if operator(decl)),
-        ) || stmts
+        let decl_of = |id: EntityId| match &self.entity(id).kind {
+            EntityKind::Decl {
+                decl, ..
+            } => Some(decl.clone()),
+            _ => None,
+        };
+        let old_decls: Vec<_> = found
             .iter()
-            .any(|stmt| matches!(&stmt.kind, ast::StmtKind::Decl(d) if operator(d)))
+            .filter_map(|&id| decl_of(id))
+            .chain(shadowed.iter().cloned())
+            .collect();
+
+        if old_decls.iter().any(|d| operator(d))
+            || stmts
+                .iter()
+                .any(|stmt| matches!(&stmt.kind, ast::StmtKind::Decl(d) if operator(d)))
         {
             return Err(DeclarationRefused::Operator);
         }
@@ -278,13 +290,6 @@ impl Compiler {
         // A type does not become something else, and a polymorphic procedure does not come or go
         // alone (one replaced by another does): the instances and the records of the types they
         // are made from are kept by whoever made them first.
-        let decl_of = |id: EntityId| match &self.entity(id).kind {
-            EntityKind::Decl {
-                decl, ..
-            } => Some(decl.clone()),
-            _ => None,
-        };
-        let old_decls: Vec<_> = found.iter().filter_map(|&id| decl_of(id)).collect();
         let new_decls: Vec<&ast::Decl> = stmts
             .iter()
             .filter_map(|stmt| match &stmt.kind {
@@ -324,9 +329,9 @@ impl Compiler {
 
         // `main` stays a procedure: one that comes or goes changes what the program reaches.
         let is_main = |name: &str| name == "main";
-        let had_main = found
+        let had_main = old_decls
             .iter()
-            .any(|&id| is_main(self.entity(id).name.as_str()));
+            .any(|d| d.names.iter().any(|n| is_main(n.name.as_str())));
         let mut has_main = false;
         let mut main_is_proc = true;
 
@@ -383,6 +388,15 @@ impl Compiler {
 
         for edit in edits {
             if let Some(span) = edit.removed {
+                for decl in self.ide_shadowed_decls(&[span]) {
+                    for name in &decl.names {
+                        gone.push((
+                            name.name.as_str().to_string(),
+                            self.src.sources.snippet(span).to_string(),
+                        ));
+                    }
+                }
+
                 for id in self.ide_declared_by(edit.file, span) {
                     gone.push((
                         self.entity(id).name.as_str().to_string(),

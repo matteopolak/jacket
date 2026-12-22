@@ -27,7 +27,10 @@ impl Compiler {
         let Some(scopes) = self.ide_declaring_scopes(origin) else {
             return Vec::new();
         };
-        let mut spans: Vec<Span> = Vec::new();
+        let mut spans: Vec<Span> = self
+            .ide_shadowed_spans()
+            .filter(|d| self.ide_origin_file(d.file) == origin)
+            .collect();
 
         for scope in scopes {
             for ids in self.scope_all_names(scope).values() {

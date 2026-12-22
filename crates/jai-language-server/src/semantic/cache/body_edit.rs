@@ -243,16 +243,13 @@ pub(super) fn declaration_edit(
         Some(at) => &entry.others[at].compiler,
     };
 
-    // A declaration that was declared twice is left out of its scope, with the error, and two
-    // procedures that cannot be told apart are reported where a body uses them: what an edit
-    // does about the other one is not what a check of the text does.
-    if entry.errors.iter().any(|e| {
-        matches!(
-            e.code,
-            jaic::diagnostics::Code::AlreadyDeclaredScope
-                | jaic::diagnostics::Code::ProcTwoProceduresName
-        )
-    }) {
+    // A check of the whole program that met two procedures it cannot tell apart left out what an
+    // edit would add to.
+    if entry
+        .errors
+        .iter()
+        .any(|e| e.code == jaic::diagnostics::Code::ProcTwoProceduresName)
+    {
         return Err(DeclarationFallback::Duplicate);
     }
 

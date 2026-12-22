@@ -487,7 +487,7 @@ impl Compiler {
     }
 
     /// Overload sets of the program's own files are checked even when nothing calls them.
-    fn check_declared_overloads(&mut self) -> Result<()> {
+    pub(crate) fn check_declared_overloads(&mut self) -> Result<()> {
         let Some(m) = self.ns.main_module else {
             return Ok(());
         };

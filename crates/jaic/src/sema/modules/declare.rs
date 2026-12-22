@@ -284,7 +284,13 @@ impl Compiler {
                     let named = entity_name(self, name.name);
 
                     using_name.get_or_insert(named);
-                    self.check_redeclared(target, named, name.span, Some(decl))?;
+
+                    if let Err(error) = self.check_redeclared(target, named, name.span, Some(decl))
+                    {
+                        self.ide_note_shadowed(target, decl, vis, &error);
+                        return Err(error);
+                    }
+
                     let id = self.add_entity(
                         target,
                         named,

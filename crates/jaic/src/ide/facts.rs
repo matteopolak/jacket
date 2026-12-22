@@ -333,6 +333,12 @@ pub struct IdeFacts {
     /// Original lexical/syntax errors. Bodies covering them may supply editor facts,
     /// but must not be executed by compile-time code after malformed statements vanish.
     pub parse_errors: Vec<Diagnostic>,
+    /// The top-level declarations of the open files that are in no scope because another has
+    /// their name: an edit that takes that one away declares the next (`ide::declarations`).
+    pub(crate) shadowed: Vec<super::declarations::Shadowed>,
+    /// A name is taken twice in a way `shadowed` does not hold, so which declaration an edit
+    /// leaves in the scope is not known.
+    pub(crate) untracked_duplicates: bool,
     /// Where each enum member's name is declared.
     pub(crate) enum_decls: HashMap<(crate::types::EnumId, Sym), Span>,
     /// The types an inferred member (`.NAME`) of the recorded files was expected to have, by
@@ -1227,6 +1233,10 @@ impl IdeFacts {
         }
 
         self.parse_errors.respan(r);
+
+        for shadowed in &mut self.shadowed {
+            shadowed.respan(r);
+        }
 
         for span in self.enum_decls.values_mut() {
             span.respan(r);

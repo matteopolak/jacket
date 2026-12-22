@@ -12,6 +12,7 @@
 mod after;
 mod checks;
 mod dropped;
+mod duplicates;
 mod lookups;
 mod recovered;
 mod structs;
@@ -19,9 +20,10 @@ use std::sync::Arc;
 
 pub(crate) use checks::FailedIndex;
 use checks::plain_declaration;
+pub(crate) use duplicates::Shadowed;
 
 use crate::ast;
-use crate::diagnostics::Diagnostic;
+use crate::diagnostics::{Code, Diagnostic};
 use crate::fxhash::{HashMap, HashSet};
 use crate::ide::Owner;
 use crate::intern::Sym;
@@ -82,9 +84,10 @@ pub enum DeclarationRefused {
     /// (its hover, the colors of its body) is not what an edit in place leaves. The compile has
     /// changed.
     Unresolved,
-    /// A declaration that comes has the name of one that stays, or of another that comes. Which of the two a check of the
-    /// whole program calls the first (the error is at the other) depends on the order of the
-    /// text, which the edit does not keep.
+    /// A name is taken twice by something other than two declarations of one name each (an
+    /// `#import`'s name, `a, b :: ...`, a declaration of a file the editor does not have open):
+    /// which of the two a check of the whole program leaves in the scope is not worked out here.
+    /// Or two procedures of a name have identical parameter types.
     Duplicate,
     /// A metaprogram that built the compile reads what the declarations the edit takes away or
     /// makes hold (their kind is among what it asks its messages for): what it did came from the
@@ -130,6 +133,13 @@ impl DeclarationRefused {
                 | Self::ReadByDirective
         )
     }
+}
+
+/// Where what a declaration brings is noted.
+struct Arrived<'a> {
+    touched: &'a mut Vec<(ScopeId, Sym)>,
+    made: &'a mut Vec<EntityId>,
+    errors: &'a mut Vec<Diagnostic>,
 }
 
 /// What a set of edits did.
@@ -185,7 +195,7 @@ impl Compiler {
     }
 
     /// The scopes a file's top-level declarations are in: its own and its module's.
-    fn ide_declaring_scopes(&self, file: FileId) -> Option<[ScopeId; 2]> {
+    pub(in crate::ide) fn ide_declaring_scopes(&self, file: FileId) -> Option<[ScopeId; 2]> {
         let info = self.src.files.iter().find(|f| f.id == file)?;
 
         Some([info.scope, self.ns.modules[info.module.0 as usize].scope])
@@ -208,20 +218,7 @@ impl Compiler {
         }
 
         // Everything is checked before anything changes.
-        for edit in edits {
-            self.ide_declaring_scopes(edit.file)
-                .ok_or(DeclarationRefused::NotRecorded)?;
-
-            if let Some((stmt, _)) = &edit.added
-                && !matches!(stmt.kind, ast::StmtKind::Decl(_))
-            {
-                return Err(DeclarationRefused::NotADeclaration);
-            }
-
-            if let Some(span) = edit.removed {
-                self.ide_check_removal(edit.file, span)?;
-            }
-        }
+        self.ide_check_edits(edits)?;
 
         // A body in a file the editor checks whole that failed partway: the names it would have
         // looked up after the failure are not recorded. It is read as text: one that names a name
@@ -261,6 +258,8 @@ impl Compiler {
         let mut redone_names: Vec<String> = Vec::new();
         // What the procedures that go used, which a check of the new text may not reach.
         let mut dropped_uses: Vec<ProcId> = Vec::new();
+        // The errors of names taken twice, as they stand now, and the ones they had.
+        let mut out_errors = duplicates::Settled::default();
         let mut shared_order = None;
         let mut redeclared = 0;
         // What the edits take away, so that an entity that looked a name up is made again once.
@@ -288,8 +287,19 @@ impl Compiler {
             }
 
             if let Some(span) = edit.removed {
-                for id in self.ide_declared_by(edit.file, span) {
-                    // One the caller asked to remove was checked above: this one is made again.
+                let bound = self.ide_declared_by(edit.file, span);
+
+                // A declaration has an entity or is shadowed. One that has an entity and is
+                // kept as shadowed is leaving its scope for the latter.
+                if bound.is_empty() {
+                    for gone in self.ide_take_shadowed(span) {
+                        order = Some(gone.order);
+                        touched.push((gone.scope, gone.name));
+                        gone_errors.extend(gone.error);
+                    }
+                }
+
+                for id in bound {
                     if self.ide_makes_a_macro(id) {
                         return Err(DeclarationRefused::NeedsCompileTime);
                     }
@@ -324,25 +334,16 @@ impl Compiler {
             }
 
             if let Some((stmt, vis)) = &edit.added {
-                let before = self.ns.entities.len();
-                let order = order.unwrap_or_else(|| self.statement_order(module_scope, 0));
-
-                // A declaration that fails to declare (a name taken twice) is the check's
-                // error to report, as it is for a file that loads.
-                let declared = self.in_statement(order, module_scope, file_scope, |c| {
-                    c.declare_stmt(module_scope, file_scope, stmt, *vis)
-                });
-
-                if let Err(error) = declared {
-                    declare_errors.push(*error);
-                }
-
-                for i in before..self.ns.entities.len() {
-                    let e = &self.ns.entities[i];
-
-                    touched.push((e.scope, e.name));
-                    made.push(EntityId(i as u32));
-                }
+                self.ide_add_declaration(
+                    (stmt, *vis),
+                    order,
+                    [file_scope, module_scope],
+                    &mut Arrived {
+                        touched: &mut touched,
+                        made: &mut made,
+                        errors: &mut declare_errors,
+                    },
+                );
             }
 
             // What was resolved from a name that changed is made again: the declarations that
@@ -350,6 +351,15 @@ impl Compiler {
             // and the layouts, then what read those.
             // Asked once for all the names a round touched, which is one scan of the lookups.
             if at < edits.len() {
+                continue;
+            }
+
+            // Which declaration of a name taken twice is in the scope is that of the one
+            // written first: taking it out or declaring another is an edit of its own.
+            let settled = self.ide_settle_names(&touched[discovered..], &mut out_errors)?;
+
+            if !settled.is_empty() {
+                edits.extend(settled);
                 continue;
             }
 
@@ -457,6 +467,9 @@ impl Compiler {
         out.taken_back.extend(gone_errors);
         out.errors.extend(declare_errors);
         out.errors
+            .extend(out_errors.errors.into_iter().map(|(_, error)| error));
+        out.taken_back.extend(out_errors.taken_back);
+        out.errors
             .extend(self.ide_audit_declared(&made, procs_before));
 
         // A polymorphic procedure the edit's checks instantiated is no longer one nothing calls:
@@ -484,6 +497,14 @@ impl Compiler {
             .any(|(id, span)| self.signature(id, span).is_err())
         {
             return Err(DeclarationRefused::Unresolved);
+        }
+
+        // A check of the whole program that meets two procedures of a name it cannot tell
+        // apart records less of what follows than checking the bodies again here does.
+        let clashes = |e: &Diagnostic| e.code == Code::ProcTwoProceduresName;
+
+        if out.errors.iter().any(clashes) || self.check_declared_overloads().is_err() {
+            return Err(DeclarationRefused::Duplicate);
         }
 
         // What the lints read of the library is lowered next (`lower_deferred_bodies`); doing it
@@ -542,6 +563,79 @@ impl Compiler {
         out.taken_back.extend(dropped);
 
         Ok(out)
+    }
+
+    /// Why none of `edits` can be applied, if so.
+    fn ide_check_edits(&self, edits: &[DeclarationEdit]) -> Result<(), DeclarationRefused> {
+        for edit in edits {
+            self.ide_declaring_scopes(edit.file)
+                .ok_or(DeclarationRefused::NotRecorded)?;
+
+            if let Some((stmt, _)) = &edit.added
+                && !matches!(stmt.kind, ast::StmtKind::Decl(_))
+            {
+                return Err(DeclarationRefused::NotADeclaration);
+            }
+
+            if let Some(span) = edit.removed {
+                self.ide_check_removal(edit.file, span)?;
+            }
+        }
+
+        if self
+            .ed
+            .facts()
+            .is_some_and(|facts| facts.untracked_duplicates)
+        {
+            return Err(DeclarationRefused::Duplicate);
+        }
+
+        Ok(())
+    }
+
+    /// Declares `stmt`, which comes to the program at `order`, or takes a place after every
+    /// statement. A declaration that was shadowed keeps its place.
+    fn ide_add_declaration(
+        &mut self,
+        (stmt, vis): (&Arc<ast::Stmt>, ast::ScopeKind),
+        order: Option<u32>,
+        [file_scope, module_scope]: [ScopeId; 2],
+        arrived: &mut Arrived<'_>,
+    ) {
+        let kept = match &stmt.kind {
+            ast::StmtKind::Decl(d) => self.ide_take_shadowed(d.span).first().map(|s| s.order),
+            _ => None,
+        };
+        let order = kept
+            .or(order)
+            .unwrap_or_else(|| self.statement_order(module_scope, 0));
+        let before = self.ns.entities.len();
+        let shadowed = self.ide_shadowed_count();
+
+        // A declaration that fails to declare is the check's error to report, as it is for a
+        // file that loads. A name taken twice is settled with the other declarations of the name.
+        let declared = self.in_statement(order, module_scope, file_scope, |c| {
+            c.declare_stmt(module_scope, file_scope, stmt, vis)
+        });
+
+        if let Err(error) = declared {
+            if self.ide_shadowed_count() == shadowed {
+                arrived.errors.push(*error);
+            } else if let ast::StmtKind::Decl(d) = &stmt.kind {
+                let name = d.names[0].name;
+
+                arrived
+                    .touched
+                    .extend([(file_scope, name), (module_scope, name)]);
+            }
+        }
+
+        for i in before..self.ns.entities.len() {
+            let e = &self.ns.entities[i];
+
+            arrived.touched.push((e.scope, e.name));
+            arrived.made.push(EntityId(i as u32));
+        }
     }
 
     /// Resolves what the edits declared and checks the bodies of the procedures they made, as the
@@ -679,7 +773,9 @@ impl Compiler {
     /// adds or takes away text beside the declaration, not in it.
     pub fn ide_declaration_containing(&self, file: FileId, start: u32, end: u32) -> Option<Span> {
         let scopes = self.ide_declaring_scopes(self.ide_origin_file(file))?;
-        let mut found: Option<Span> = None;
+        let mut found: Option<Span> = self
+            .ide_shadowed_spans()
+            .find(|d| d.file == file && d.start < start && end < d.end);
 
         for scope in scopes {
             for ids in self.scope_all_names(scope).values() {
@@ -712,7 +808,10 @@ impl Compiler {
         end: u32,
     ) -> Option<(Vec<Span>, Span)> {
         let scopes = self.ide_declaring_scopes(self.ide_origin_file(file))?;
-        let mut spans: Vec<Span> = Vec::new();
+        let mut spans: Vec<Span> = self
+            .ide_shadowed_spans()
+            .filter(|d| d.file == file)
+            .collect();
 
         for scope in scopes {
             for ids in self.scope_all_names(scope).values() {
@@ -846,7 +945,7 @@ impl Compiler {
     }
 
     /// The file a segment was cut from, or `file` when it is not a segment.
-    fn ide_origin_file(&self, file: FileId) -> FileId {
+    pub(in crate::ide) fn ide_origin_file(&self, file: FileId) -> FileId {
         self.src
             .sources
             .get(file)
@@ -898,7 +997,7 @@ impl Compiler {
         for &span in removed {
             let ids = self.ide_declared_by(span.file, span);
 
-            if ids.is_empty() {
+            if ids.is_empty() && !self.ide_is_shadowed(span) {
                 return Err(DeclarationRefused::NoSuchDeclaration);
             }
 
@@ -907,7 +1006,7 @@ impl Compiler {
 
         let inside = |s: Span| s.file == block.file && block.start <= s.start && s.end <= block.end;
 
-        if self.ed.facts().is_none() || (found.is_empty() && anchor.is_none()) {
+        if self.ed.facts().is_none() || (removed.is_empty() && anchor.is_none()) {
             return Err(DeclarationRefused::NoSuchDeclaration);
         }
 
@@ -957,20 +1056,16 @@ impl Compiler {
             return Err(DeclarationRefused::NotADeclaration);
         }
 
-        let kept: Vec<EntityId> = anchor.map_or_else(Vec::new, |a| self.ide_declared_by(a.file, a));
-        let first = self.entity(
-            *found
-                .first()
-                .or_else(|| kept.first())
-                .ok_or(DeclarationRefused::NoSuchDeclaration)?,
-        );
-        let vis = if first.exported {
-            ast::ScopeKind::Export
-        } else if first.file_private {
-            ast::ScopeKind::File
-        } else {
-            ast::ScopeKind::Module
-        };
+        // The visibility the first that goes, or the one the new ones follow, has at its place.
+        let at = removed
+            .first()
+            .copied()
+            .or(anchor)
+            .ok_or(DeclarationRefused::NoSuchDeclaration)?;
+        let vis = self
+            .ide_visibility_at(at)
+            .ok_or(DeclarationRefused::NoSuchDeclaration)?;
+        let shadowed = self.ide_shadowed_decls(removed);
 
         // What goes is checked before the compile takes the new text in: a refusal after that
         // is of a changed compile.
@@ -1015,7 +1110,7 @@ impl Compiler {
             return Err(DeclarationRefused::NotADeclaration);
         }
 
-        self.ide_check_arrivals(origin, &found, &stmts)?;
+        self.ide_check_arrivals(origin, &found, &shadowed, &stmts)?;
 
         if super::replace::declares_a_type_in_a_body(&stmts) {
             return Err(DeclarationRefused::Type);
@@ -1040,6 +1135,7 @@ impl Compiler {
             || found.iter().any(|&id| {
                 matches!(&self.entity(id).kind, EntityKind::Decl { decl, .. } if polymorphic_struct(decl))
             })
+            || shadowed.iter().any(|decl| polymorphic_struct(decl))
         {
             return Err(DeclarationRefused::Type);
         }
@@ -1137,6 +1233,7 @@ impl Compiler {
             && found.iter().all(|&id| {
                 matches!(&self.entity(id).kind, EntityKind::Decl { decl, .. } if plain_declaration(decl))
             })
+            && shadowed.iter().all(|decl| plain_declaration(decl))
             && edit_stmts.iter().all(|stmt| {
                 matches!(&stmt.kind, ast::StmtKind::Decl(d) if plain_declaration(d))
             });

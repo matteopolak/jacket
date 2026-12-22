@@ -68,6 +68,8 @@ mod compound_assignment;
 mod declaration_edit_beside_failures;
 #[path = "declaration_edit_drops_use.rs"]
 mod declaration_edit_drops_use;
+#[path = "declaration_edit_duplicates.rs"]
+mod declaration_edit_duplicates;
 #[path = "declaration_edit_hovers.rs"]
 mod declaration_edit_hovers;
 #[path = "declaration_edit_in_built_program.rs"]

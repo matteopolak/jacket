@@ -8,7 +8,7 @@ use crate::sema::{Compiler, Result, ast};
 
 /// A procedure-valued declaration can join an overload set.
 /// A constant that can join an overload set: a procedure, or an alias of one (`print :: f;`).
-pub(in crate::sema) fn may_overload(decl: &ast::Decl) -> bool {
+pub(crate) fn may_overload(decl: &ast::Decl) -> bool {
     decl_is_proc(decl) || is_alias_decl(decl)
 }
 

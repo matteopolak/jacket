@@ -122,6 +122,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - `-backend direct` on x86-64 and wasm now traps indexing a view with a negative count.
 - `-backend tpde` and `Build_Backend.TPDE` are removed; use `-backend direct`.
 - The language server updates a half-typed declaration without checking the whole program again.
+- The language server adds, removes and promotes duplicate declarations without checking the whole program again.
 
 ### Fixed
 

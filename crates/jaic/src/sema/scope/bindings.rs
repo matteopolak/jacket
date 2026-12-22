@@ -131,7 +131,7 @@ impl Compiler {
     /// finds the instance (or makes it), so no lookup made before could have passed through
     /// it. Counting those would make each failed body that names an instance wake the others
     /// that wait, and each of them wake it in turn, without end.
-    pub(in crate::sema) fn namespace_changed(&mut self, scope: ScopeId) {
+    pub(crate) fn namespace_changed(&mut self, scope: ScopeId) {
         self.note_namespace_change(scope, None);
     }
 
@@ -184,13 +184,18 @@ impl Compiler {
         &mut self.ns.scopes[id.0 as usize]
     }
 
+    /// The place the statement being declared has among the declarations of `scope`.
+    pub(crate) fn statement_place(&self, scope: ScopeId) -> Option<u32> {
+        Expanding::order_in(self.ns.expanding, scope)
+    }
+
     /// The entities bound to `name` in `scope` itself, in declaration order.
     pub fn scope_names(&self, scope: ScopeId, name: Sym) -> Option<&crate::few::Few<EntityId>> {
         self.scope(scope).names_get(name)
     }
 
     /// The entities bound to `name` in `scope` itself, to be changed.
-    pub(in crate::sema) fn scope_names_mut(
+    pub(crate) fn scope_names_mut(
         &mut self,
         scope: ScopeId,
         name: Sym,
@@ -427,7 +432,9 @@ impl Compiler {
                         decl: old, ..
                     },
                     Some(new),
-                ) if Arc::ptr_eq(old, new) || (may_overload(old) && may_overload(new)) => continue,
+                ) if Arc::ptr_eq(old, new) || (may_overload(old) && may_overload(new)) => {
+                    continue;
+                }
                 (
                     EntityKind::Decl {
                         ..
@@ -447,15 +454,7 @@ impl Compiler {
                 (span, earlier)
             };
 
-            return Err(Box::new(
-                Diagnostic::new(
-                    Code::AlreadyDeclaredScope,
-                    again,
-                    format!("`{name}` is already declared in this scope"),
-                )
-                .with_label("declared again here")
-                .with_note(first, format!("`{name}` is first declared here")),
-            ));
+            return Err(Box::new(already_declared(name, again, first)));
         }
 
         if overloading && let Some(&last) = ids.last() {
@@ -513,6 +512,17 @@ impl Compiler {
         });
         id
     }
+}
+
+/// The error at `again`, a declaration of `name`, which `first` declares.
+pub(crate) fn already_declared(name: Sym, again: Span, first: Span) -> Diagnostic {
+    Diagnostic::new(
+        Code::AlreadyDeclaredScope,
+        again,
+        format!("`{name}` is already declared in this scope"),
+    )
+    .with_label("declared again here")
+    .with_note(first, format!("`{name}` is first declared here"))
 }
 
 impl Diagnostics {
