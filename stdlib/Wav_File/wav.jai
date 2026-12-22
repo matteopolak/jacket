@@ -63,24 +63,24 @@ get_wav_header :: (file_data: string) -> (format: Waveformatex, samples: string,
         if tag(header, "fmt ") && !have_format {
             if available < 16 return result, data, false, details;
 
-            result.wFormatTag = cast(s16) read_u16(bytes);
-            result.nChannels = cast(s16) read_u16(bytes + 2);
-            result.nSamplesPerSec = cast(s32) read_u32(bytes + 4);
-            result.nAvgBytesPerSec = cast(s32) read_u32(bytes + 8);
-            result.nBlockAlign = cast(s16) read_u16(bytes + 12);
-            result.wBitsPerSample = cast(s16) read_u16(bytes + 14);
+            result.wFormatTag = cast,no_check(s16) read_u16(bytes);
+            result.nChannels = cast,no_check(s16) read_u16(bytes + 2);
+            result.nSamplesPerSec = cast,no_check(s32) read_u32(bytes + 4);
+            result.nAvgBytesPerSec = cast,no_check(s32) read_u32(bytes + 8);
+            result.nBlockAlign = cast,no_check(s16) read_u16(bytes + 12);
+            result.wBitsPerSample = cast,no_check(s16) read_u16(bytes + 14);
             if result.wFormatTag != WAVE_FORMAT_PCM && result.wFormatTag != WAVE_FORMAT_DVI_ADPCM return result, data, false, details;
-            if available >= 18 result.cbSize = cast(s16) read_u16(bytes + 16);
+            if available >= 18 result.cbSize = cast,no_check(s16) read_u16(bytes + 16);
 
             if result.wFormatTag == WAVE_FORMAT_DVI_ADPCM {
                 if available < 20 || cast(u16) result.cbSize < 2 return result, data, false, details;
-                details.wSamplesPerBlock = cast(s32) read_u16(bytes + 18);
+                details.wSamplesPerBlock = cast,no_check(s32) read_u16(bytes + 18);
             }
 
             have_format = true;
         } else if tag(header, "fact") {
             if available < 4 return result, data, false, details;
-            details.wSamplesAccordingToFactChunk = cast(s32) read_u32(bytes);
+            details.wSamplesAccordingToFactChunk = cast,no_check(s32) read_u32(bytes);
         } else if tag(header, "data") && !have_data {
             data = .{ available, bytes };
             have_data = true;

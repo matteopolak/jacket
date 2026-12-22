@@ -89,6 +89,19 @@ main :: () {
     show("not wave", not_wave);
     format, samples, ok, extra = W.get_wav_header(not_wave);
     assert(!ok);
+
+    // A field past the signed range keeps its bits.
+    huge := copy_string(exact);
+
+    defer free(huge);
+    for 36..43 huge[it] = 0xff;
+
+    format, samples, ok, extra = W.get_wav_header(huge);
+    assert(ok && format.nSamplesPerSec == -1 && format.nAvgBytesPerSec == -1);
+    huge[32] = 0xfe;
+    huge[33] = 0xff;
+    format, samples, ok, extra = W.get_wav_header(huge);
+    assert(!ok);
     print("ok\n");
 }
 
