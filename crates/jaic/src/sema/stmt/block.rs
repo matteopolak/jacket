@@ -7,7 +7,7 @@ use crate::ir::Ty;
 use crate::sema::block_names::DeclaredBy;
 use crate::sema::lower::{DeferAction, DeferEntry, FnCtx};
 use crate::sema::scope::{EntityKind, ScopeKind};
-use crate::sema::{Arc, Compiler, Diagnostic, Result, ScopeId, Span, ast, err, scope};
+use crate::sema::{Arc, Compiler, Diagnostic, Result, ScopeId, Span, ast, err, err_help, scope};
 
 impl Compiler {
     /// Check statements in `scope` (no new scope is opened).
@@ -468,6 +468,23 @@ impl Compiler {
             && (then_ends == Some(true) || else_ends == Some(Some(true)))
     }
 
+    /// Whether a statement is written with a backtick that reaches the caller of a macro.
+    /// (`` `push_context `` has its own error, and a backticked name in an expression too.)
+    fn names_a_caller(kind: &S) -> bool {
+        match kind {
+            S::Decl(decl) => decl.backtick || decl.backtick_names().contains(&true),
+            S::Return {
+                backtick, ..
+            }
+            | S::Defer {
+                backtick, ..
+            } => *backtick,
+            S::For(for_) => for_.backticks.contains(&true),
+            S::While(while_) => while_.backtick_label,
+            _ => false,
+        }
+    }
+
     pub fn check_stmt(&mut self, f: &mut FnCtx, scope: ScopeId, stmt: &ast::Stmt) -> Result<()> {
         let span = stmt.span;
 
@@ -478,6 +495,15 @@ impl Compiler {
             let debug_scope = self.debug_scope(f, scope, line, col);
 
             f.b.loc(span.file.0, line, col, debug_scope);
+        }
+
+        if f.macros.is_empty() && f.backtick_scope.is_none() && Self::names_a_caller(&stmt.kind) {
+            return err_help(
+                Code::BacktickNames,
+                span,
+                "backtick names are only valid inside macros",
+                "a backtick reaches the caller of a macro: outside a macro, leave it out",
+            );
         }
 
         let result = match &stmt.kind {

@@ -1,7 +1,7 @@
 //! Resolving global declarations: constants, globals, types, libraries.
 use super::code_export::Expression;
 use super::lower::{Operand, Origin};
-use super::scope::{Builtin, EntityKind, EntityState, Found, Resolved};
+use super::scope::{Builtin, EntityKind, EntityState, Found, Resolved, ScopeKind};
 use super::value::LibraryId;
 use super::{
     Arc, Compiler, Diagnostic, EntityId, FileId, Result, ScopeId, Span, Sym, TypeId, Value, ast,
@@ -104,9 +104,7 @@ impl Compiler {
         if let Err(error) = &result
             && matches!(
                 self.scope(self.entity(id).scope).kind,
-                crate::sema::scope::ScopeKind::Root
-                    | crate::sema::scope::ScopeKind::Module
-                    | crate::sema::scope::ScopeKind::File
+                ScopeKind::Root | ScopeKind::Module | ScopeKind::File
             )
         {
             self.ed.entity_failed(id, error);
@@ -208,6 +206,20 @@ impl Compiler {
                 index,
             } => {
                 self.parse_decl_value(scope, &decl)?;
+
+                if decl.backtick
+                    && matches!(
+                        self.scope(scope).kind,
+                        ScopeKind::Module | ScopeKind::File | ScopeKind::Root
+                    )
+                {
+                    return crate::sema::err_help(
+                        Code::BacktickNames,
+                        span,
+                        "backtick names are only valid inside macros",
+                        "a backtick reaches the caller of a macro: outside a macro, leave it out",
+                    );
+                }
 
                 match decl.kind {
                     ast::DeclKind::Const => self.resolve_const_decl(id, scope, name, &decl, index),
