@@ -170,8 +170,12 @@ set_contents :: (edit: *Text_Edit, text: string) {
 //
 // The view and the owner may be freed in either order (see `free`).
 //
-// - view: the view that shows the shared text. Its own text is dropped.
-// - owner: the view that holds the text.
+// A view whose own text other views show takes them with it: they all show the owner's text afterwards. Sharing with a
+// view of `view`'s own text changes nothing. A caret or selection end that falls outside the new text, or inside one of
+// its characters, moves back to the nearest place it can be.
+//
+// - view: the view that shows the shared text. Its own text and undo history are dropped.
+// - owner: the view that holds the text, or one that shows it.
 //
 // ```jai
 // owner: Text_Edit;
@@ -193,17 +197,27 @@ share_text :: (view: *Text_Edit, owner: *Text_Edit) {
 
     if root.source root = root.source;
 
-    if view.source stop_watching(text_buffer(view), view);
-
-    free_buffer(*view.buffer);
-    view.source = root;
-    view.cursor = clamp(view.cursor, 0, root.buffer.length);
-    view.anchor = clamp(view.anchor, 0, root.buffer.length);
-    view.goal_x = -1;
+    // `view` owns the text that `owner` shows.
+    if root == view return;
 
     watch_changes(*root.buffer, root, text_changed);
-    watch_changes(*root.buffer, view, text_changed);
-    touch(view);
+
+    if view.source {
+        stop_watching(text_buffer(view), view);
+    } else {
+        for view.buffer.watchers {
+            if it.changed == text_changed && it.data != view move_view(cast(*Text_Edit) it.data, root);
+        }
+
+        free_buffer(*view.buffer);
+    }
+
+    move_view(view, root);
+
+    // Told only now, when none of them is on the dropped text.
+    for root.buffer.watchers {
+        if it.changed == text_changed touch(cast(*Text_Edit) it.data);
+    }
 }
 
 // The text a view shows: its own, or the one it shares.
@@ -1349,6 +1363,26 @@ text_range_rect :: (ui: *UI_State, node: *Node, start: int, end: int) -> UI_Rect
 }
 
 #scope_module
+
+// Point `view` at the text `root` owns.
+move_view :: (view: *Text_Edit, root: *Text_Edit) {
+    view.source = root;
+    view.cursor = character_start(*root.buffer, view.cursor);
+    view.anchor = character_start(*root.buffer, view.anchor);
+    view.goal_x = -1;
+    view.wide_version = -1; // the versions of two texts say nothing about each other
+
+    watch_changes(*root.buffer, view, text_changed);
+}
+
+// `offset` kept inside the text and moved back off the middle of a UTF-8 character.
+character_start :: (buffer: *Text_Buffer, offset: int) -> int {
+    at := clamp(offset, 0, buffer.length);
+
+    while at > 0 && at < buffer.length && byte_at(buffer, at) & 0xC0 == 0x80 at -= 1;
+
+    return at;
+}
 
 // The views that show the text of `owner`, which is about to be freed, go on with an empty text of their own.
 detach_views :: (owner: *Text_Edit) {

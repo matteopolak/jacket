@@ -206,4 +206,175 @@
         expect_equal(left_line, 0);
         expect_equal(left_column, 0);
     } @test
+
+    sharing_an_owner_takes_its_views_along :: () {
+        first: Text_Edit;
+        second: Text_Edit;
+        third: Text_Edit;
+
+        defer free(*first);
+        defer free(*second);
+        defer free(*third);
+
+        set_contents(*first, "first");
+        set_contents(*third, "third");
+        share_text(*second, *first);
+        share_text(*first, *third);
+
+        expect(text_buffer(*second) == text_buffer(*third));
+        expect_equal(contents(*second), "third");
+        move_caret(*second, 0);
+        insert_text(*second, "the ");
+        expect_equal(contents(*first), "the third");
+        expect_equal(contents(*third), "the third");
+    } @test
+
+    sharing_an_owner_into_its_own_view_changes_nothing :: () {
+        owner: Text_Edit;
+        view: Text_Edit;
+
+        defer free(*view);
+        defer free(*owner);
+
+        set_contents(*owner, "text");
+        share_text(*view, *owner);
+        share_text(*owner, *view);
+
+        expect(text_buffer(*view) == *owner.buffer);
+        expect_equal(contents(*owner), "text");
+        move_caret(*view, 4);
+        insert_text(*view, "s");
+        expect_equal(contents(*owner), "texts");
+        expect(undo_edit(*owner));
+        expect_equal(contents(*view), "text");
+    } @test
+
+    a_caret_moved_to_another_text_stays_between_characters :: () {
+        owner: Text_Edit;
+        view: Text_Edit;
+
+        defer free(*view);
+        defer free(*owner);
+
+        set_contents(*view, "abc");
+        move_caret(*view, 2);
+        set_contents(*owner, "a€c"); // the sign is three bytes, from 1 to 4
+        share_text(*view, *owner);
+
+        expect_equal(view.cursor, 1);
+        expect_equal(view.anchor, 1);
+    } @test
+
+    // Three edits and every sequence of sharing, editing, undoing and freeing, checked against a model of who shows
+    // whose text.
+    every_order_of_sharing_editing_undoing_and_freeing :: () {
+        COUNT :: 3;
+        STEPS :: 4;
+        SHARE :: COUNT * COUNT; // operations from 0: share `a` with `b` (nothing when they are one), then one per edit
+        EDIT :: SHARE;
+        UNDO :: EDIT + COUNT;
+        FREE :: UNDO + COUNT;
+        OPERATIONS :: FREE + COUNT;
+
+        sequences := 1;
+
+        for 1..STEPS sequences *= OPERATIONS;
+
+        for sequence: 0..sequences - 1 {
+            edits: [COUNT] Text_Edit;
+            owner: [COUNT] int;
+            text: [COUNT] string; // of the edits that own one
+            history: [COUNT][STEPS + 1] string;
+            steps: [COUNT] int;
+
+            // Every edit starts with a text of its own and one step to undo.
+            for 0..COUNT - 1 {
+                owner[it] = it;
+                insert_text(*edits[it], tprint("%", it));
+                text[it] = tprint("%", it);
+                history[it][0] = "";
+                steps[it] = 1;
+            }
+
+            rest := sequence;
+
+            for step: 0..STEPS - 1 {
+                operation := rest % OPERATIONS;
+
+                rest /= OPERATIONS;
+
+                if operation < SHARE {
+                    view := operation / COUNT;
+                    other := operation % COUNT;
+
+                    if view == other continue;
+
+                    share_text(*edits[view], *edits[other]);
+
+                    root := owner[other];
+
+                    if root != view {
+                        if owner[view] == view {
+                            for 0..COUNT - 1 if owner[it] == view owner[it] = root;
+                        } else {
+                            owner[view] = root;
+                        }
+                    }
+                } else if operation < UNDO {
+                    edit := operation - EDIT;
+                    root := owner[edit];
+
+                    move_caret(*edits[edit], text_buffer(*edits[edit]).length); // also ends the undo step
+                    insert_text(*edits[edit], tprint("%", step));
+                    history[root][steps[root]] = text[root];
+                    steps[root] += 1;
+                    text[root] = tprint("%1%2", text[root], step);
+                } else if operation < FREE {
+                    edit := operation - UNDO;
+                    root := owner[edit];
+                    undone := undo_edit(*edits[edit]);
+
+                    expect(undone == (steps[root] > 0));
+
+                    if steps[root] > 0 {
+                        steps[root] -= 1;
+                        text[root] = history[root][steps[root]];
+                    }
+                } else {
+                    edit := operation - FREE;
+
+                    free(*edits[edit]);
+
+                    // The views of a freed owner go on with empty texts of their own.
+                    for 0..COUNT - 1 {
+                        if it == edit || owner[it] != edit continue;
+
+                        owner[it] = it;
+                        text[it] = "";
+                        steps[it] = 0;
+                    }
+
+                    owner[edit] = edit;
+                    text[edit] = "";
+                    steps[edit] = 0;
+                }
+
+                for 0..COUNT - 1 {
+                    root := owner[it];
+                    ok := text_buffer(*edits[it]) == *edits[root].buffer && contents(*edits[it]) == text[root];
+                    ok = ok && edits[it].cursor >= 0 && edits[it].cursor <= text[root].count;
+
+                    if !ok {
+                        expect(false, tprint("sequence %, step %, edit %: shows '%', expected '%'", sequence, step, it, contents(*edits[it]), text[root]));
+                        return;
+                    }
+                }
+            }
+
+            // Freed from either end.
+            for 0..COUNT - 1 free(*edits[ifx sequence & 1 then it else COUNT - 1 - it]);
+
+            reset_temporary_storage();
+        }
+    } @test
 }
