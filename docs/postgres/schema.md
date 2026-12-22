@@ -1,99 +1,115 @@
-# Postgres schema generation
+# Schema generation
 
-`generate` turns the project's migrations into `db/schema.jai`. This committed Jai file has a struct per table and view, an enum per Postgres enum, and the notes the [ORM](orm.md) reads. SQL stays the source of truth.
+`generate` turns the project's [migrations](migrations.md) into `db/schema.jai`, a Jai file with a struct for every table and view and an enum for every Postgres enum. You commit it next to the SQL, which stays the source of truth, and it is what the [ORM](orm.md) works on and what a `select *` typed query returns. The command is part of the pg tool, which is run with `jaic`:
 
-The pg tool also runs migrations (`migrate`, `status`, `new`). [`diff`](#proposing-a-migration-from-structs) proposes a migration from hand-edited structs.
-
-```
-jaic stdlib/Extensions/Postgres/Tool/main.jai -interp -- generate [--root DIR] [--out FILE]
-jaic stdlib/Extensions/Postgres/Tool/main.jai -interp -- migrate|status [--root DIR]
-jaic stdlib/Extensions/Postgres/Tool/main.jai -interp -- new "add posts" [--root DIR]
+```sh
+tool="$(jaic -print_stdlib)/Extensions/Postgres/Tool/main.jai"
+jaic "$tool" -interp -- generate
 ```
 
-Generated output looks like this:
+It finds the project from the folder you run it in, or takes `--root DIR`, and `--out FILE` writes somewhere other than `db/schema.jai`. The database named by `DATABASE_URL` is only where it gets a server: the tables are read from the database Jacket [builds from your migrations](typed-queries.md#the-database-you-compile-against), so a column you added by hand in development doesn't end up in the file.
 
-```jai
-Member_Role :: enum { owner; admin; __in_20progress; }      // 'in progress'
+## What it writes
 
-User :: struct @pg_table(public.users) @pg_belongs_to(team:team_id:Team:id) @pg_has_many(posts:Post:author_id:id) {
-    id: s64; @pg_primary_key @pg_default
-    team_id: s64;
-    role: Member_Role; @pg_default
-    settings: Pg.Nullable(Pg.Sql_Json(Pg.json_column_type("users.settings")));
+The library project used in these pages has this table in its first migration:
+
+```sql
+create table books (
+    id bigint generated always as identity primary key,
+    title text not null,
+    author text not null,
+    format format not null default 'paperback',
+    subtitle text,
+    details jsonb
+);
+```
+
+It comes out as:
+
+```jai program=../examples/postgres/library/db/schema.jai
+/// Table public.books.
+Book :: struct @pg_table(public.books) @pg_has_many(loans:Loan:book_id:id) {
+    /// bigint, not null
+    id: s64; @pg_primary_key @pg_default @pg_generated
+    /// text, not null
+    title: string;
+    /// text, not null
+    author: string;
+    /// format, not null
+    format: Format; @pg_default
+    /// text, nullable
+    subtitle: Pg.Nullable(string);
+    /// jsonb, nullable
+    details: Pg.Nullable(Pg.Sql_Json(Pg.json_column_type("books.details"), Pg.json_column_options("books.details")));
 }
 ```
 
-## Generating the schema file
+The notes carry what the types can't, and the ORM reads them. `@pg_table` names the table. A foreign key puts `@pg_belongs_to(name:columns:Target:target columns)` on the table that has it and `@pg_has_many(name:Source:source columns:own columns)` on the table it points to. The first relation is named after the key column without its `_id`, the second after the referring table. On a column, `@pg_primary_key` marks the key, `@pg_default` means an insert may leave it out, `@pg_generated` means an insert may not set it, and `@pg_json` marks a `json` column as opposed to `jsonb`.
 
-1. **Schema database.** `Pg.generate_schema` reads the migrations' schema database (`jacket_<hash12>`, the one [typed queries](typed-queries.md#schema-databases) use). It builds the database from `template0` if needed. Your own database is never read.
-2. **Catalog.** `load_catalog` reads enums, columns and primary and foreign keys. Columns come from tables, partitioned tables, views, materialized views and foreign tables. Column types go through the same `jai_type_of` as typed queries. All columns of a view are `Nullable`.
-3. **Text.** `schema_source` is a pure function of the catalog and the schema hash.
-   - Type names are `Pascal_Case` of the singular table name, so `blog_posts` is `Blog_Post`.
-   - Outside `public`, the schema name comes first.
-   - A name clash falls back to the plural, then to `_Table` or `_View`.
-4. **Staleness check.** The file starts with `// schema hash: <hex>` and runs `#run Pg.check_schema(#file)`. If the migrations' hash differs, compilation stops with "db/schema.jai is stale: run the pg tool's generate". No server is needed.
+A struct is named after its table in `Pascal_Case` and the singular, so `blog_posts` becomes `Blog_Post`, and a table outside `public` has its schema in front, as in `Audit_Event` for `audit.events`. If two tables would get the same name, the later one keeps its plural or gets `_Table` or `_View` on the end. Views, materialized views, partitioned tables and foreign tables get structs too, with every column of a view `Nullable`, since Postgres doesn't say which of them can be null. A column whose name is a word Jai reserves, such as `using` or `context`, can't be a field, and `generate` says which one to rename in a migration.
 
-### Notes
+An enum label that works as a Jai name is used as it is, so `'paperback'` is `.paperback`. One that doesn't, because of a space, a leading digit or the like, is spelled with `__` in front and the odd bytes in hex, which makes `'in progress'` into `__in_20progress`. `Pg.enum_label` and `Pg.enum_member_name` convert between the two.
 
-- On the struct: `@pg_table(schema.name)`.
-- On the table with the foreign key: `@pg_belongs_to(name:cols:Target:target cols)`.
-- On the table the key points to: `@pg_has_many(name:Source:source cols:own cols)`.
-- On columns: `@pg_primary_key`, `@pg_default` (insert may omit it), `@pg_generated` (insert may not set it) and `@pg_json` (a `json`, not `jsonb`, column; binary COPY needs it).
-- Enum labels that are not plain names are spelled like `__in_20progress` (`Pg.enum_member_name`, `enum_label`).
+## When the file is out of date
 
-### JSON columns
+The header records a hash of the migrations, and the file checks it while your program compiles, with `#run Pg.check_schema(#file)`. Once a migration is added, edited, renamed or removed, the build stops with `db/schema.jai is stale: run the pg tool's generate`. The check only reads the files in `db/migrations`, so it needs no server.
 
-Every `json` or `jsonb` column is `Pg.Sql_Json(Pg.json_column_type("table.column"), ...)`. The Jai type it holds comes from `Json_Columns`, so changing a mapping needs no `generate`:
+## JSON columns
 
-```jai
-// db/json_columns.jai, next to schema.jai; loaded by it when it exists
-Json_Columns :: Pg.Json_Column.[ .{ "users.settings", Settings, .{ unknown_fields = .DENY } } ];
+A `json` or `jsonb` column is a `Pg.Sql_Json` whose Jai type isn't written in the generated file. It comes from a list you keep yourself in `db/json_columns.jai`, which `schema.jai` loads when it exists:
+
+```jai program=../examples/postgres/library/db/json_columns.jai
+Book_Details :: struct {
+    pages: int;
+    tags: [] string;
+}
+
+Json_Columns :: Pg.Json_Column.[
+    .{ column = "books.details", type = Book_Details },
+];
 ```
 
-Entries are `column`, `type` and `options` (`Pg.Json_Options`), in that order, or named: `.{ column = "users.settings", type = Settings }`. Unmapped columns are `Json_Raw`. `#run Pg.check_json_columns` makes a mapping for a non-json column a compile error.
+`column` is `table.column`, with the schema first outside `public`. A third member, `options`, takes [`Pg.Json_Options`](../extensions/json.md) for that column, to reject unknown fields for instance. A column that isn't listed holds `Pg.Json_Raw`, the document's text, and listing something that isn't a JSON column is a compile error. Because the file only refers to the list, changing it needs no `generate`.
 
 ## Proposing a migration from structs
 
-`diff` is for struct-first authoring. You hand-edit the structs in `db/schema.jai`, and it writes the migration that would make the migrated database match. It only proposes. The file is yours to review, nothing is applied, and SQL migrations stay the source of truth.
+If you would rather design a change as structs, edit `db/schema.jai` and run `diff`, which compares your structs with what the migrations build and writes the next migration from the difference. Here `Book` was given an `isbn: Pg.Nullable(string)` field, `Member` an `email: string`, and the file a new struct:
 
+```jai fragment
+Shelf :: struct @pg_table(public.shelves) {
+    id: s64; @pg_primary_key
+    label: string;
+}
 ```
-jaic stdlib/Extensions/Postgres/Tool/main.jai -interp -- diff [--root DIR] [--name NAME]
+
+```sh
+jaic "$tool" -interp -- diff --name "add shelves"
 ```
 
-`--name "add posts"` writes `db/migrations/0003_add_posts.sql`. The default name is `schema_changes`, and the number follows the newest migration, as for `new`. If nothing differs, no file is written.
+This writes `db/migrations/0003_add_shelves.sql`:
 
-What it proposes:
+```sql
+-- Proposed by the pg tool's `diff` from the structs in db/schema.jai. It is a starting point:
+-- review it, edit it, and resolve every TODO before running `migrate`.
 
-| In the structs | Proposed |
-| --- | --- |
-| struct with no table | `create table` (`not null` unless `Nullable`, primary key, foreign keys) |
-| new field | `alter table ... add column` |
-| field became `Nullable` | `drop not null` |
-| new enum, new members | `create type`, `alter type ... add value` |
-| new schema in `@pg_table` | `create schema if not exists` |
+create table "public"."shelves" (
+    "id" bigint not null,
+    "label" text not null,
+    primary key ("id")
+);
 
-What it cannot express becomes a `-- TODO:` comment:
+alter table "public"."books" add column "isbn" text;
+alter table "public"."members" add column "email" text not null;
 
-- removed fields and structs (the `drop` is commented out because it destroys data)
-- possible renames
-- type changes
-- `set not null`
-- new `not null` columns without a default
-- removed enum labels
+-- TODO: "public"."members"."email": not null with no default fails on a table that has rows; add a default or fill it in first
+```
 
-Relation notes on existing tables and primary key changes are not compared.
+Nothing is applied. You read the file, deal with its `TODO`s, run [`migrate`](migrations.md) and then `generate`, which replaces your edits with the file as the database now has it. Without `--name` the migration is called `schema_changes`, and when nothing differs no file is written.
 
-The statements come out in an order that runs: schemas, enums, new tables, altered tables, then comments for what it could not do.
+`diff` proposes new tables, columns, enums, enum values and schemas, and drops `not null` from a field that became `Nullable`. What it can't decide, or what could lose data, is left as a comment: a removed field or table (with the `drop` commented out), what may be a rename, a changed type, adding `not null`, a removed enum label, and `@pg_default` or `@pg_generated` on a new column, whose expression only you know. It doesn't compare primary keys, or relation notes on tables that already exist.
 
-### How diff works
+It reads the schema file as text, so it works while the file doesn't compile. That also means it expects the layout `generate` writes, with one field to a line and no default values, and it names the line that departs from it.
 
-1. **Read the structs.** `Pg.parse_schema_text` reads `db/schema.jai` as text, in the shape `generate` writes. Anything else in a table struct or enum (a default value, fields on one line) is an error naming the line. A text parser needs no second compile and works on a half-edited file.
-2. **Read the catalog.** `Pg.migrated_catalog` returns the catalog of the migrations' schema database. Your database is not read.
-3. **Compare.** `Pg.propose_migration` is a pure function of the catalog and the parsed structs. Structs match tables by `@pg_table`. Enums match by Jai name or the `/// Enum schema.name.` comment.
-4. **Write** the statements.
+## Settings
 
-## Settings and environment
-
-- `JACKET_DATABASE_URL`, then `DATABASE_URL`: a server where the role can create databases.
-- `JACKET_PG_ROOT`.
-- Tool flags: `--root`, `--out`, `--name`.
+The server comes from `JACKET_DATABASE_URL`, `DATABASE_URL` or the project's `.env`, the same [settings](typed-queries.md#settings) typed queries use, and the role needs `CREATEDB` to build the schema database. `generate` and `diff` also work with a [managed server](managed.md) instead of a URL.
