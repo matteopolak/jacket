@@ -170,7 +170,15 @@ impl JsonSession {
     /// that waited for them, or for the workspace's files to be scanned.
     pub fn compiles_landed(&mut self) -> Result<Vec<String>, ProtocolError> {
         let parsed = super::phase("parses", || self.land_parses(false));
-        let collected = super::phase("compiles", || self.session.collect_compiles());
+        let collected = super::phase("compiles", || {
+            self.guarded("background compile", |this| {
+                Ok(this.session.collect_compiles())
+            })
+        });
+        let collected = match collected {
+            Ok(collected) => collected,
+            Err(failed) => return self.background_compile_failed(&failed),
+        };
         let scanned = self.waiting_for_scan && !self.session.scanning();
         // A message that read the documents meanwhile took the parse in itself, which left
         // the requests parked for it with nothing else to wake them.
@@ -213,6 +221,27 @@ impl JsonSession {
         Ok(out)
     }
 
+    /// A compile or lint job panicked. Asked for again it would panic again, so nothing waits
+    /// for one any more: the parked requests get the error, and diagnostics come with the
+    /// next edit.
+    fn background_compile_failed(
+        &mut self,
+        (code, message): &Failure,
+    ) -> Result<Vec<String>, ProtocolError> {
+        self.publications_pending = false;
+        self.lints_pending = false;
+        self.refresh_when_landed = false;
+        self.waiting_for_scan = false;
+        let mut out = vec![log_error(message)];
+
+        for (id, ..) in std::mem::take(&mut self.parked) {
+            self.remember(id.clone());
+            out.push(failure(json!(id), *code, message));
+        }
+
+        self.encode_unprompted(out)
+    }
+
     /// The compiles kept for what waits on the workers may go once nothing does.
     fn unpin_unless_waited_on(&self) {
         if self.parked.is_empty() && !self.publications_pending && !self.lints_pending {
@@ -229,6 +258,19 @@ impl JsonSession {
     /// `Session::stdlib_read_landed`).
     pub fn warm_up_wanted(&self) -> bool {
         self.session.stdlib_read_landed() || self.session.workspace_scan_landed()
+    }
+
+    /// A debug build panics in the next compile or lint job a worker starts: for tests of
+    /// what a panic there does.
+    ///
+    /// ```
+    /// # use jai_language_server::{JsonSession, Limits};
+    /// # let mut json = JsonSession::new(Limits::default(), Default::default());
+    /// json.debug_panic_in_next_background_job();
+    /// ```
+    #[doc(hidden)]
+    pub fn debug_panic_in_next_background_job(&mut self) {
+        self.session.debug_panic_next_job();
     }
 
     /// Answer completion without compiling to rank names by expected type; a transport then

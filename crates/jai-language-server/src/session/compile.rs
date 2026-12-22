@@ -395,6 +395,11 @@ impl Session {
         self.semantic.borrow_mut().use_workers(wake);
     }
 
+    /// See `JsonSession::debug_panic_in_next_background_job`.
+    pub(crate) fn debug_panic_next_job(&self) {
+        self.semantic.borrow().debug_panic_next_job();
+    }
+
     /// Keeps the compiles the workers finished; whether any was kept, so what waited for one
     /// can be done again.
     pub fn collect_compiles(&self) -> bool {

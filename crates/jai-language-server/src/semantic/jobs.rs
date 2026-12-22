@@ -4,8 +4,11 @@
 //! every one the pool calls `wake`, so the server's loop knows to collect. A worker checks under
 //! its job's own [`Stop`], which the cache requests when newer text makes the result useless:
 //! input the editor sends never stops a compile, only a compile of newer text does.
+use std::any::Any;
 use std::collections::{BTreeMap, VecDeque};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
@@ -116,6 +119,8 @@ pub(super) enum Output {
     /// Whether its spans could be moved to the text now (`settle`): if not, it answers for no
     /// text.
     Linted(Box<Analysis>, bool),
+    /// The job panicked, with this payload.
+    Panicked(Box<dyn Any + Send>),
 }
 
 /// A finished job.
@@ -187,6 +192,8 @@ impl Queue {
 struct Shared {
     queue: Mutex<Queue>,
     ready: Condvar,
+    /// The next job panics (`Jobs::debug_panic_next`).
+    panic_next: AtomicBool,
 }
 
 impl Shared {
@@ -208,6 +215,7 @@ impl Jobs {
         let shared = Arc::new(Shared {
             queue: Mutex::default(),
             ready: Condvar::new(),
+            panic_next: AtomicBool::new(false),
         });
         let (sender, done) = channel();
 
@@ -269,6 +277,11 @@ impl Jobs {
         }
 
         self.shared.ready.notify_one();
+    }
+
+    /// A debug build panics in the next job a worker starts, to test what a panic there does.
+    pub(super) fn debug_panic_next(&self) {
+        self.shared.panic_next.store(true, Ordering::Relaxed);
     }
 
     /// Takes job `id` back: its work when it had not started; else `None`, and a job that gives
@@ -344,7 +357,18 @@ fn work(shared: &Shared, done: &Sender<Done>, wake: &(dyn Fn() + Send + Sync)) {
         };
 
         let began = Instant::now();
-        let output = run(work, &stop);
+        let panic = cfg!(debug_assertions) && shared.panic_next.swap(false, Ordering::Relaxed);
+        // A panic is the job's result, so what waits for it learns of it and the worker lives on.
+        let output = catch_unwind(AssertUnwindSafe(|| {
+            assert!(!panic, "requested of a worker");
+            run(work, &stop)
+        }))
+        .unwrap_or_else(|panic| {
+            // `under` did not get to take these off the thread.
+            jaic::interrupt::disarm();
+            jaic::interrupt::install(None);
+            Output::Panicked(panic)
+        });
         let seconds = began.elapsed().as_secs_f64();
 
         shared.queue().running.retain(|r| r.id != id);

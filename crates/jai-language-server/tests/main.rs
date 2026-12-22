@@ -382,6 +382,8 @@ mod update_notice;
 mod using_filters;
 #[path = "watch_registration.rs"]
 mod watch_registration;
+#[path = "worker_panic.rs"]
+mod worker_panic;
 #[path = "../examples/support/workspace_session.rs"]
 #[allow(dead_code)]
 mod workspace_checker;

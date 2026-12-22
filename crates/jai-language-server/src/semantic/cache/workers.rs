@@ -210,14 +210,25 @@ impl Cache {
             .is_some_and(|w| w.pending.iter().any(|p| !p.dropped))
     }
 
+    /// See `Jobs::debug_panic_next`.
+    pub(crate) fn debug_panic_next_job(&self) {
+        if let Some(workers) = &self.workers {
+            workers.jobs.debug_panic_next();
+        }
+    }
+
     /// Keeps the compiles the workers finished since the last call, each in place of the
     /// program's older ones (as a compile on this thread would be); whether any was kept.
+    ///
+    /// A job that panicked panics here, once the others are taken in: its caller handles it
+    /// as a panic of its own.
     pub(crate) fn collect(&mut self) -> bool {
         let Some(workers) = &mut self.workers else {
             return false;
         };
         let done: Vec<Done> = workers.jobs.finished().collect();
         let mut kept = false;
+        let mut panicked = None;
 
         for Done {
             id,
@@ -270,8 +281,13 @@ impl Cache {
                         }
                     }
                 }
+                (_, Output::Panicked(panic)) => panicked = Some(panic),
                 _ => unreachable!("a worker answers the work it was given"),
             }
+        }
+
+        if let Some(panic) = panicked {
+            std::panic::resume_unwind(panic);
         }
 
         kept
