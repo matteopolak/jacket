@@ -2715,7 +2715,7 @@
       "selection": "recent-source",
       "file_count": 176,
       "cases": [
-        {"id": "star-ootss-cmd-first", "path": "qiekn--ootss-cmd/first.jai", "mode": "check", "disabled": "needs-platform and needs-data: the build program runs on a Windows host (Windows_Resources has no exports elsewhere) and converts data/images/icon.png (not pinned) to an icon."},
+        {"id": "star-ootss-cmd-first", "path": "qiekn--ootss-cmd/first.jai", "mode": "check", "disabled": "needs-platform: the build program runs on a Windows host only (Windows_Resources has no exports elsewhere), and under -check its workspace writes no executable, so the step that embeds the icon in it fails (BeginUpdateResourceW, error 2). A plain build passes on Windows."},
         {"id": "star-ootss-cmd-src-main", "path": "qiekn--ootss-cmd/src/main.jai", "mode": "check", "args": ["-I", "../modules", "-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run"}
       ]
     },
