@@ -28,6 +28,7 @@ struct Size {
 };
 
 static const unsigned long Largest = static_cast<unsigned long>(-1);
+static const unsigned long LargestInC = ((unsigned long)-1);
 
 int Start(Size size, Usage usage);
 extern "C" const char *const VersionName;

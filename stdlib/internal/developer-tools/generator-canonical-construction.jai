@@ -1616,6 +1616,33 @@ gm_is_copy_construction :: (cur: CXCursor, argument: CXCursor) -> bool {
     return type.kind == .Record && clang_equalTypes(type, clang_getCanonicalType(clang_getCursorType(argument))) != 0;
 }
 
+// Whether `cast_expression` turns the negative integer `operand` into an unsigned one, as `(uint64_t)-1` does, so that
+// its value is not the operand's.
+gm_cast_wraps :: (cast_expression: CXCursor, operand: CXCursor) -> bool {
+    target := clang_getCanonicalType(clang_getCursorType(cast_expression));
+    if target.kind < .UChar || target.kind > .ULongLong return false;
+
+    // Clang can write the conversion once more, as the operand's own.
+    written := operand;
+
+    while written.kind == .UnexposedExpr {
+        children := native_children(written);
+
+        defer array_free(children);
+        if !children.count break;
+
+        written = children[children.count - 1];
+    }
+
+    evaluated := clang_Cursor_Evaluate(written);
+    if !evaluated return false;
+
+    defer clang_EvalResult_dispose(evaluated);
+    if clang_EvalResult_getKind(evaluated) != .Int || clang_EvalResult_isUnsignedInt(evaluated) != 0 return false;
+
+    return clang_EvalResult_getAsLongLong(evaluated) < 0;
+}
+
 gm_build_expression :: (cur: CXCursor, parent: CXCursor) -> *Expression {
     session := gm_current_session();
     if !session return null;
@@ -1630,6 +1657,7 @@ gm_build_expression :: (cur: CXCursor, parent: CXCursor) -> *Expression {
 
     defer array_free(expressions);
     for child: children if clang_isExpression(child.kind) != 0 array_add(*expressions, child);
+    if cur.kind == .CStyleCastExpr && expressions.count > 0 && gm_cast_wraps(cur, expressions[expressions.count - 1]) return cast(*Expression) gm_native_literal(cur, parent);
     if (cur.kind == .UnexposedExpr || cur.kind == .CStyleCastExpr || cur.kind == .CompoundLiteralExpr) && expressions.count > 0 return gm_build_expression(expressions[expressions.count - 1], cur);
 
     // The type of the cast matters to the value, as in `static_cast<size_t>(-1)`.
