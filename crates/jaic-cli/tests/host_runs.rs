@@ -379,3 +379,27 @@ fn a_target_only_foreign_procedure_is_unavailable_at_compile_time() {
         );
     }
 }
+
+/// An unknown name in code the host compiler checked for a cross build is reported with its
+/// suggestion, not looked up in the target compiler's scopes.
+#[test]
+fn an_error_from_the_host_compiler_is_reported_when_cross_compiling() {
+    let dir = test_support::TempDir::new("host-run-unknown-name");
+    let source = "#run {\n    #import \"Basic\";\n    print(\"x\");\n    { if missing() {} }\n}\n";
+
+    std::fs::write(dir.join("t.jai"), source).unwrap();
+    let os = if cfg!(windows) {
+        "linux"
+    } else {
+        "windows"
+    };
+    let output = test_support::jaic!()
+        .args(["-check", "-os", os, "t.jai"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(stderr.contains("unknown identifier `missing`"), "{stderr}");
+    assert!(!stderr.contains("internal"), "{stderr}");
+}

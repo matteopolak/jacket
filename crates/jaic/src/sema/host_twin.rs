@@ -68,7 +68,7 @@ use super::{
     Compiler, Diagnostic, FileInfo, HashMap, HashSet, ModuleId, Options, ProgramSource, Result,
     ScopeId, Span, Sym, TypeId, ast, ir,
 };
-use crate::diagnostics::Code;
+use crate::diagnostics::{Code, Data};
 use crate::ide::Recorder;
 use crate::sema::err;
 
@@ -324,7 +324,11 @@ impl Compiler {
 
         match loaded {
             Ok(()) => Ok(twin),
-            Err(reason) => Err((reason, twin.ct.traps != 0)),
+            Err(mut reason) => {
+                twin.hand_back(&mut reason);
+
+                Err((reason, twin.ct.traps != 0))
+            }
         }
     }
 
@@ -554,7 +558,23 @@ impl Compiler {
 
                 self.import_host_results(twin, operands, span).map(Some)
             }
-            Err(diagnostic) => Err(diagnostic),
+            Err(mut diagnostic) => {
+                twin.hand_back(&mut diagnostic);
+
+                Err(diagnostic)
+            }
+        }
+    }
+
+    /// Ready `d`, found by this twin, for the target compiler to report: the scope or module it
+    /// names is an index of the twin's own tables, so the suggestion is worked out here.
+    fn hand_back(&self, d: &mut Diagnostic) {
+        if let Some(suggested) = self.with_name_suggestion(d) {
+            *d = suggested;
+        }
+
+        if matches!(d.data, Data::Scope(_) | Data::Module(_)) {
+            d.data = Data::None;
         }
     }
 
