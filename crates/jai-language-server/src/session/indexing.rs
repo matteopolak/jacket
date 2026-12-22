@@ -256,7 +256,7 @@ impl Session {
 
         if self.loaded.contains(entry)
             || self.indexing == Indexing::All
-            || self.holds_open_document(env, entry)
+            || self.holds_open_document(entry)
         {
             return true;
         }
@@ -267,18 +267,13 @@ impl Session {
 
     /// Whether an open document is the program `entry` or one of the files its last check read:
     /// the program is checked for it whatever `indexing` is.
-    pub(super) fn holds_open_document(
-        &self,
-        env: &crate::semantic::Environment,
-        entry: &PathBuf,
-    ) -> bool {
+    pub(super) fn holds_open_document(&self, entry: &PathBuf) -> bool {
         let index = self.index.borrow();
         let sources = index.builds.get(entry).map(|facts| &facts.sources);
 
-        self.documents.keys().any(|uri| {
-            let path = self.key(env, std::path::Path::new(uri.path()));
-
-            path == *entry || sources.is_some_and(|sources| sources.contains_key(&path))
+        self.open_file_identities().iter().any(|(path, uri)| {
+            (path == entry || sources.is_some_and(|sources| sources.contains_key(path)))
+                && self.documents.contains_key(uri)
         })
     }
 

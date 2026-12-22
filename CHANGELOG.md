@@ -241,6 +241,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - `jacket test --os android` runs the test of `Extensions/Android_App`.
 - A doc example that imports its module under a name no longer gets a second, default import.
 - `jailsp` no longer reports an ambiguous overload on a call with an argument of unknown type.
+- `jailsp` opens a project of many files faster.
 - `jailsp` diagnostics and completion no longer stall when an editor sends requests continuously.
 - `jailint` judges declarations under `#if` for the unused and unreachable rules.
 - `jailint` judges the parameters of procedures declared under `#if`.

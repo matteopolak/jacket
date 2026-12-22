@@ -302,6 +302,8 @@ pub struct Session {
     inputs: RefCell<Vec<InputsMemo>>,
     /// Filesystem-proven identities of open documents, invalidated with every input change.
     open_file_identities: RefCell<Option<Vec<(PathBuf, DocumentUri)>>>,
+    /// See `load_walks`.
+    load_walks: std::cell::Cell<usize>,
     /// The code each other target's compile skipped too (by file and target, byte ranges), for
     /// the generation it was found in: not compiled for again. Code no target checks (a file
     /// nothing loads, a branch on yet another CPU) would otherwise compile every target on
@@ -441,6 +443,7 @@ impl Session {
             snapshot_texts: RefCell::default(),
             inputs: RefCell::default(),
             open_file_identities: RefCell::default(),
+            load_walks: std::cell::Cell::new(0),
             unreached: RefCell::default(),
             defer_compiles: std::cell::Cell::new(false),
             background: std::cell::Cell::new(0),

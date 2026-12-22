@@ -270,6 +270,8 @@ mod project_graph_indexed;
 mod protocol;
 #[path = "protocol_robustness.rs"]
 mod protocol_robustness;
+#[path = "pull_load_walks.rs"]
+mod pull_load_walks;
 #[path = "qualified_values.rs"]
 mod qualified_values;
 #[path = "quick_fix_after_undo.rs"]

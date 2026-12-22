@@ -1,5 +1,6 @@
 //! Opening, changing and closing documents, and their diagnostics.
-use std::path::Path;
+use std::cell::Ref;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -859,21 +860,31 @@ impl Session {
             return Some(uri);
         }
 
-        let env = &self.environment;
-        let want = self.key(env, path);
-        let mut identities = self.open_file_identities.borrow_mut();
-        let known = identities.get_or_insert_with(|| {
-            self.documents
-                .keys()
-                .chain(self.lint_configs.keys())
-                .map(|uri| (self.key(env, Path::new(uri.path())), uri.clone()))
-                .collect()
-        });
+        let want = self.key(&self.environment, path);
 
-        known
+        self.open_file_identities()
             .iter()
             .find(|(path, _)| *path == want)
             .map(|(_, uri)| uri.clone())
+    }
+
+    /// Each open file's key on disk and its URI, worked out once until a file opens or closes.
+    pub(crate) fn open_file_identities(&self) -> Ref<'_, [(PathBuf, DocumentUri)]> {
+        let env = &self.environment;
+
+        self.open_file_identities
+            .borrow_mut()
+            .get_or_insert_with(|| {
+                self.documents
+                    .keys()
+                    .chain(self.lint_configs.keys())
+                    .map(|uri| (self.key(env, Path::new(uri.path())), uri.clone()))
+                    .collect()
+            });
+
+        Ref::map(self.open_file_identities.borrow(), |known| {
+            known.as_deref().unwrap_or_default()
+        })
     }
 
     pub(crate) fn analysis_for(&self, uri: &DocumentUri) -> Option<&Rc<Analysis>> {

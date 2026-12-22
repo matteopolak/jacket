@@ -378,7 +378,7 @@ impl Session {
         let generation = self.semantic_revision();
         let mut graphs = self.call_graphs.borrow_mut();
 
-        for uri in self.documents.keys().filter(|uri| self.root(uri) == root) {
+        for uri in self.documents_under(&root) {
             let Some(file) = analysis.calls(Path::new(uri.path())) else {
                 continue;
             };

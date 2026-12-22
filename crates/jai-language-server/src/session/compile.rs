@@ -134,15 +134,7 @@ impl Session {
     pub(crate) fn root(&self, uri: &DocumentUri) -> DocumentUri {
         let actual = self.document_uri(uri).unwrap_or_else(|| uri.clone());
         let uri = &actual;
-        let loaded: BTreeSet<DocumentUri> = self
-            .analyses
-            .values()
-            .flat_map(|a| {
-                a.loads
-                    .iter()
-                    .map(|(target, _)| self.document_uri(target).unwrap_or_else(|| target.clone()))
-            })
-            .collect();
+        let loaded = self.loaded_documents();
 
         if !loaded.contains(uri) {
             return uri.clone();
@@ -153,6 +145,46 @@ impl Session {
             .find(|d| !loaded.contains(*d) && self.reachable(d).contains(&uri))
             .unwrap_or(uri)
             .clone()
+    }
+
+    /// The open documents whose `root` is `root`. Calling `root` for each would walk every load
+    /// again for every document.
+    pub(crate) fn documents_under(&self, root: &DocumentUri) -> Vec<&DocumentUri> {
+        let loaded = self.loaded_documents();
+        let mut roots: BTreeMap<&DocumentUri, &DocumentUri> = BTreeMap::new();
+
+        for top in self.documents.keys().filter(|d| !loaded.contains(*d)) {
+            for reached in self.reachable(top) {
+                roots.entry(reached).or_insert(top);
+            }
+        }
+
+        self.documents
+            .keys()
+            .filter(|uri| {
+                let top = loaded.contains(*uri).then(|| roots.get(uri)).flatten();
+
+                top.copied().unwrap_or(uri) == root
+            })
+            .collect()
+    }
+
+    /// Every file some analysis `#load`s.
+    fn loaded_documents(&self) -> BTreeSet<DocumentUri> {
+        self.load_walks.set(self.load_walks.get() + 1);
+        self.analyses
+            .values()
+            .flat_map(|a| {
+                a.loads
+                    .iter()
+                    .map(|(target, _)| self.document_uri(target).unwrap_or_else(|| target.clone()))
+            })
+            .collect()
+    }
+
+    /// How many times the files loaded by others were collected.
+    pub fn load_walks(&self) -> usize {
+        self.load_walks.get()
     }
 
     /// What a compile of the program containing `uri` needs, with `uri`'s text replaced by
