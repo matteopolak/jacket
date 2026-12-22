@@ -4787,7 +4787,7 @@
     {
       "repository": "kevinw/jai-gpu",
       "revision": "c946c8030449f62adf74638873a2da30dad0e5a4",
-      "latest_jai_change": "2026-12-04T16:00:35+00:00",
+      "latest_jai_change": "2026-12-04T16:00:35Z",
       "source_of_truth": "https://github.com/kevinw/jai-gpu/tree/c946c8030449f62adf74638873a2da30dad0e5a4",
       "selection": "recent-source",
       "file_count": 84,
@@ -4799,7 +4799,7 @@
     {
       "repository": "kevinw/peel",
       "revision": "c94c182cff8c36f127ec5371050f993b85e91075",
-      "latest_jai_change": "2026-12-04T16:02:54+00:00",
+      "latest_jai_change": "2026-12-04T16:02:54Z",
       "source_of_truth": "https://github.com/kevinw/peel/tree/c94c182cff8c36f127ec5371050f993b85e91075",
       "selection": "recent-source",
       "file_count": 395,
@@ -9114,7 +9114,7 @@
     {
       "repository": "kevinw/sgpu",
       "revision": "c01791b51fff6d7bdab65927f440cec5f871ed0d",
-      "latest_jai_change": "2026-12-04T16:02:19+00:00",
+      "latest_jai_change": "2026-12-04T16:02:19Z",
       "source_of_truth": "https://github.com/kevinw/sgpu/tree/c01791b51fff6d7bdab65927f440cec5f871ed0d",
       "selection": "recent-source",
       "file_count": 125
@@ -9122,7 +9122,7 @@
     {
       "repository": "kevinw/Jai-Shader-Transpiler",
       "revision": "c946c8030449f62adf74638873a2da30dad0e5a4",
-      "latest_jai_change": "2026-12-04T16:00:35+00:00",
+      "latest_jai_change": "2026-12-04T16:00:35Z",
       "source_of_truth": "https://github.com/kevinw/Jai-Shader-Transpiler/tree/c946c8030449f62adf74638873a2da30dad0e5a4",
       "selection": "recent-source",
       "file_count": 84

@@ -1546,6 +1546,16 @@ def refuse_excluded(repo: str, reason: str | None = None) -> None:
         raise ValueError(f"{repo} used jacket and stays out of the corpus ({why})")
 
 
+def commit_stamp(stamp: str) -> str:
+    """git's `%cI` date in the manifest's form: newer git writes UTC as `Z`, older as `+00:00`.
+
+    ```
+    commit_stamp("2026-01-02T03:04:05+00:00")  # "2026-01-02T03:04:05Z"
+    ```
+    """
+    return stamp.removesuffix("+00:00") + "Z" if stamp.endswith("+00:00") else stamp
+
+
 def fetch(repo: str, since: datetime, pinned: dict | None = None, update: bool = False, pins: dict | None = None) -> dict:
     refuse_excluded(repo)
     key = repo.replace("/", "--")
@@ -1561,6 +1571,7 @@ def fetch(repo: str, since: datetime, pinned: dict | None = None, update: bool =
     if not stamp:
         raise ValueError(f"no Jai source changes in 128 commits: {repo}")
     source_date = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    stamp = commit_stamp(stamp)
     record = {
         "repository": repo,
         "revision": revision,
