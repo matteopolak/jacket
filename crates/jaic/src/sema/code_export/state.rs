@@ -51,6 +51,8 @@ pub struct ExportState {
     /// Set during the export of a TYPECHECKED message: members nothing reads are left out.
     pub(super) gating: bool,
     pub(super) record_reads: super::record_reads::ReadState,
+    /// What the message being exported is read for (`gate`).
+    pub(super) wanted: super::record_reads::Wanted,
     pub(super) reported_bodies: HashSet<ProcId>,
     /// Records of this compiler's own type descriptors (`__address`), by type.
     pub(super) own_types: HashMap<TypeId, i64>,
@@ -345,8 +347,7 @@ impl crate::sema::Compiler {
     pub(in crate::sema) fn expression_types_wanted(&self, at: Expression) -> bool {
         (at.code.is_some()
             || (!at.type_only
-                && (self.options.keep_expression_types()
-                    || self.src.sources.may_export_typed_code())))
+                && (self.options.keep_expression_types() || self.src.sources.may_export_types())))
             && !self.ed.sketching()
     }
 

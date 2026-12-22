@@ -410,6 +410,57 @@ look :: (message: *Message_Typechecked) {
 }
 
 #[test]
+fn every_list_holds_what_is_nested_in_another_item() {
+    // Structs inside a struct, in the type of a variable and in a body; nodes under a type and a
+    // struct body.
+    for (name, count) in [
+        ("structs", "total += message.structs.count;"),
+        (
+            "nodes",
+            "for message.declarations total += it.subexpressions.count;",
+        ),
+        ("headers", "total += message.procedure_headers.count;"),
+        ("bodies", "total += message.procedure_bodies.count;"),
+        ("all", "total += message.all.count;"),
+    ] {
+        let seen = sees_everything(
+            &format!("reads-lists-{name}"),
+            &format!(
+                "\ntotal: int;\nlook :: (message: *Message_Typechecked) {{ {count} }}\n#run {{ intercept(look); print(\"%\\n\", total); }}\n"
+            ),
+        );
+
+        assert!(seen.trim().parse::<u32>().unwrap() > 4, "{name}: {seen}");
+    }
+}
+
+#[test]
+fn intercept_flags_pick_the_same_items() {
+    for (name, flags, count) in [
+        (
+            "notes-all",
+            ".SKIP_EXPRESSIONS_WITHOUT_NOTES",
+            "message.all.count",
+        ),
+        (
+            "notes-structs",
+            ".SKIP_EXPRESSIONS_WITHOUT_NOTES",
+            "message.structs.count",
+        ),
+        ("skip-all", ".SKIP_PROCEDURE_BODIES", "message.all.count"),
+    ] {
+        let seen = sees_everything(
+            &format!("reads-flags-{name}"),
+            &format!(
+                "\ntotal: int;\nlook :: (message: *Message_Typechecked) {{ total += {count}; }}\n#run {{ intercept(look, {flags}); print(\"%\\n\", total); }}\n"
+            ),
+        );
+
+        assert!(seen.trim().parse::<u32>().unwrap() > 0, "{name}: {seen}");
+    }
+}
+
+#[test]
 fn a_build_from_the_cache_reads_what_the_first_did() {
     let build = Build::new(
         "reads-cache",
@@ -434,4 +485,41 @@ look :: (message: *Message_Typechecked) {
     for _ in 0..2 {
         assert_eq!(build.output(&args), cold);
     }
+}
+
+/// Blocks the front end allocated for `source`, from `-timings_raw`.
+fn allocations(name: &str, source: &str) -> u64 {
+    let build = Build::new(name, source);
+    let output = command(&build.dir).arg("-timings_raw").output().unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(output.status.success(), "{stderr}");
+    stderr
+        .lines()
+        .find_map(|line| line.strip_prefix("jaic-alloc: front end "))
+        .and_then(|rest| rest.split_whitespace().next())
+        .and_then(|blocks| blocks.parse().ok())
+        .unwrap_or_else(|| panic!("no jaic-alloc line in {stderr}"))
+}
+
+#[test]
+fn a_program_that_reads_names_does_not_pay_for_the_rest() {
+    let body = |read: &str| {
+        format!(
+            "\ntotal: int;\nlook :: (message: *Message_Typechecked) {{ {read} }}\n#run {{ intercept(look); print(\"%\\n\", total); }}\n"
+        )
+    };
+    // A struct only pointed to is never laid out; what it would hold does not matter.
+    let names = format!(
+        "Holder :: struct (T: Type) {{ node: *T; }}\nholder: *Holder(int);\n{}",
+        body("for message.declarations total += it.expression.name.count; if holder total += 1;")
+    );
+    let unread = allocations("reads-cost-none", &body(""));
+    let named = allocations("reads-cost-names", &names);
+    let whole = allocations("reads-cost-whole", &format!("{WHOLE}{names}"));
+
+    assert!(
+        (named - unread) * 50 < whole - unread,
+        "names {named}, nothing {unread}, everything {whole}"
+    );
 }

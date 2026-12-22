@@ -15,6 +15,7 @@ use crate::interp::{Interp, Trap};
 use crate::lang_items;
 use crate::layout::DataLayout;
 use crate::records::{FieldRef, Item, List, Name, Record, RecordTag, Records};
+use crate::source::NodeReads;
 
 /// How a plan entry (or an array's element) is stored.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,6 +67,7 @@ impl Plan {
 const CHUNK: usize = 256 * 1024;
 
 /// One member a record fills: its place in the struct and how it is stored.
+#[derive(Clone)]
 pub struct PlanEntry {
     /// Byte offset in the struct.
     pub offset: u64,
@@ -81,6 +83,8 @@ pub struct PlanEntry {
     pub target: u64,
     /// A resizable array (`[..] T`) rather than a view.
     pub resizable: bool,
+    /// The code record the member is of, when it is of one: what may be left out of a message.
+    pub record: Option<Arc<str>>,
 }
 
 impl PlanEntry {
@@ -95,6 +99,16 @@ impl PlanEntry {
             element_size: 0,
             target,
             resizable: false,
+            record: None,
+        }
+    }
+
+    /// Whether the member leads to memory of its own (a pointer, a list), as opposed to a number
+    /// or text.
+    fn leads_on(&self) -> bool {
+        match self.shape {
+            Shape::Pointer | Shape::ArrayPointer | Shape::Array | Shape::FixedArray => true,
+            Shape::Other | Shape::Int | Shape::String | Shape::Struct => false,
         }
     }
 }
@@ -114,6 +128,9 @@ struct Plan {
 #[derive(Default)]
 pub struct Builder {
     plans: HashMap<u64, Arc<Plan>>,
+    /// `plans` without the members nothing reads, for what `build` was last told is read.
+    pruned: HashMap<u64, Arc<Plan>>,
+    reads: Option<Arc<NodeReads>>,
     /// The struct type a record tag stands for; zero means the name is ambiguous.
     tags: HashMap<Box<str>, u64>,
     /// The program's descriptors of primitive types, by name (`__builtin` records).
@@ -321,6 +338,50 @@ impl Builder {
             .insert(info, Arc::new(Plan::new(size, entries, constant_storage)));
     }
 
+    /// From now on, leave the pointers and lists of code records `reads` does not name null in
+    /// what is built, and do not build what only they lead to; with `None`, build everything.
+    pub fn leave_out_unread(&mut self, reads: Option<Arc<NodeReads>>) {
+        let same = match (&self.reads, &reads) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        };
+
+        if !same {
+            self.pruned.clear();
+            self.reads = reads;
+        }
+    }
+
+    /// The members to fill in a struct whose descriptor is `info`.
+    fn plan(&mut self, info: u64) -> Arc<Plan> {
+        let plan = &self.plans[&info];
+        let Some(reads) = &self.reads else {
+            return plan.clone();
+        };
+
+        self.pruned
+            .entry(info)
+            .or_insert_with(|| {
+                let unread = |entry: &PlanEntry| {
+                    entry.leads_on()
+                        && entry
+                            .record
+                            .as_ref()
+                            .is_some_and(|record| !reads.wants(record, entry.name.as_str()))
+                };
+
+                if !plan.entries.iter().any(unread) {
+                    return plan.clone();
+                }
+
+                let kept = plan.entries.iter().filter(|e| !unread(e)).cloned();
+
+                Arc::new(Plan::new(plan.size, kept.collect(), plan.constant_storage))
+            })
+            .clone()
+    }
+
     /// The record a built struct came from, 0 if none.
     pub fn record_of(&self, pointer: u64) -> i64 {
         self.ids.get(&pointer).copied().unwrap_or(0)
@@ -350,7 +411,7 @@ impl Builder {
             let root = self.obtain(&mut fill, interp, id, expected)?;
 
             while let Some((id, memory, info)) = fill.queue.pop() {
-                let plan = self.plans[&info].clone();
+                let plan = self.plan(info);
                 let mut image = Image {
                     base: memory,
                     bytes: self.own_bytes(interp, memory, plan.size as usize)?,
@@ -1105,6 +1166,7 @@ mod tests {
                     element_size: 8,
                     target: 0,
                     resizable: false,
+                    record: None,
                 }],
                 None,
             )),

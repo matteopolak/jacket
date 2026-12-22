@@ -7,6 +7,7 @@ use super::{Kind, Operation};
 use crate::{
     build::{Event, engine},
     interp::{Interp, Rets, Trap},
+    source::NodeReads,
     types::TypeId,
 };
 
@@ -87,7 +88,8 @@ fn materialize(cx: &Call, interp: &mut Interp, ws: i64, event: &Event) -> Result
             .ints
             .first()
             .ok_or_else(|| Trap::new("compiler event has no record"))?;
-        let pointer = super::records::build(cx, interp, id, base)?;
+        let reads = cx.registry().workspace(ws)?.node_reads.clone();
+        let pointer = super::records::build_read(cx, interp, id, base, reads)?;
 
         if event.kind == crate::build::EVENT_TYPECHECKED {
             let ty = cx.schema().named("Message_Typechecked")?;
@@ -187,6 +189,41 @@ fn materialize(cx: &Call, interp: &mut Interp, ws: i64, event: &Event) -> Result
     }
 }
 
+/// Adds to `reads` what `filter` reads of a message for the `Intercept_Flags` `flags`: which
+/// items have a note, and the lists it makes `all` from.
+pub(crate) fn read_by_filter(flags: i64, reads: &mut NodeReads) {
+    if flags == 0 {
+        return;
+    }
+
+    reads.add("Typechecked", "expression");
+
+    if reads.wants("Message_Typechecked", "all") {
+        for (list, _) in LISTS {
+            reads.add("Message_Typechecked", list);
+        }
+    }
+
+    if flags & 1 != 0 {
+        for record in ["Code_Declaration", "Code_Procedure_Header", "Code_Struct"] {
+            reads.add(record, "notes");
+        }
+
+        if reads.wants("Message_Typechecked", "procedure_bodies") {
+            reads.add("Code_Procedure_Body", "header");
+        }
+    }
+}
+
+/// The lists of a TYPECHECKED message and the `Intercept_Flags` bit that leaves each out.
+const LISTS: [(&str, i64); 5] = [
+    ("declarations", 2),
+    ("procedure_headers", 4),
+    ("procedure_bodies", 8),
+    ("structs", 16),
+    ("others", 32),
+];
+
 fn filter(cx: &Call, interp: &mut Interp, at: u64, ty: TypeId, flags: i64) -> Result<(), Trap> {
     if flags == 0 {
         return Ok(());
@@ -203,13 +240,7 @@ fn filter(cx: &Call, interp: &mut Interp, at: u64, ty: TypeId, flags: i64) -> Re
     let all_size = cx.schema().get(all_element)?.size;
     let mut all = Vec::new();
 
-    for (name, skip) in [
-        ("declarations", 2),
-        ("procedure_headers", 4),
-        ("procedure_bodies", 8),
-        ("structs", 16),
-        ("others", 32),
-    ] {
+    for (name, skip) in LISTS {
         let (address, array) = cx.field(ty, at, name)?;
         let Kind::Array {
             element, ..

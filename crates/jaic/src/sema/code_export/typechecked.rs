@@ -30,10 +30,10 @@ impl Compiler {
     /// when it would be with contents, but no node record is built (see `TYPECHECKED_NAMED` in `crate::source`:
     /// nothing in the metaprogram can read them).
     pub fn export_typechecked_with(&mut self, r: &mut Records, contents: Contents) -> Option<i64> {
-        self.meta.export.gating = true;
+        self.meta.export.gate(true);
         let message = self.export_typechecked_inner(r, contents);
 
-        self.meta.export.gating = false;
+        self.meta.export.gate(false);
         message
     }
 
@@ -411,6 +411,10 @@ impl Compiler {
         completed.sort_unstable();
         completed.dedup();
 
+        let omit = contents == Contents::WithoutBodies;
+
+        self.meta.export.omit_bodies = omit;
+
         for p in completed {
             let scope = self.proc(p).bindings.unwrap_or(self.proc(p).scope);
 
@@ -442,6 +446,7 @@ impl Compiler {
             self.meta.export.schedule_body(p, header, scope);
         }
 
+        self.meta.export.omit_bodies = false;
         let pending = std::mem::take(&mut self.meta.export.pending_bodies);
         let (ready, waiting): (Vec<_>, Vec<_>) = pending
             .into_iter()
@@ -463,10 +468,18 @@ impl Compiler {
             return count;
         }
 
-        let omit = contents == Contents::WithoutBodies;
-
         for (p, _header_id, scope) in ready {
             let lit = self.proc(p).lit.clone();
+
+            // The header went out before, and there is no body to add to it.
+            if omit
+                && self.meta.export.reported_headers.contains(&p)
+                && !lit.body().is_some_and(|body| self.reports_structs_of(body))
+            {
+                self.meta.export.bodiless.push((p, scope));
+                continue;
+            }
+
             let span = self.proc(p).span;
             let sig = self.signature(p, span).ok();
             let notes = self.pr.proc_decl_notes.get(&p).cloned().unwrap_or_default();

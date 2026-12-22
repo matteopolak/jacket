@@ -95,6 +95,10 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 
 ### Changed
 
+#### Language and compiler
+
+- Build programs that read only part of `Message_Typechecked` run with fewer instructions and less memory.
+
 #### Standard library
 
 - `Extensions/Pty` is merged into `Extensions/Terminal`; `start_session` starts a shell, optionally in a folder.
@@ -154,6 +158,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - A compile error in a cross build no longer crashes jaic.
 - A rebuild with a warm cache no longer crashes with `struct not laid out`.
 - macOS arm64 programs with over 8 MiB of constants, such as a font, no longer crash or fail to build.
+- `structs` and `subexpressions` of a typechecked message are complete when a build program reads nothing else of it.
 - Syntax nodes a build program keeps are complete when a later `#run` reads them.
 - With `-cache`, repeated builds give build programs the same syntax trees as the first.
 

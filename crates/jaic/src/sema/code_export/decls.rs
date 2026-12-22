@@ -82,8 +82,8 @@ impl Exporter<'_> {
                 let ty = self
                     .c
                     .as_deref()
-                    .and_then(|c| c.pr.local_decl_types.get(&(d.id, i)).copied())
-                    .map_or(0, |t| self.ty(t));
+                    .and_then(|c| c.pr.local_decl_types.get(&(d.id, i)).copied());
+                let ty = self.node_type(ty);
                 let mut rec = self.node(RecordTag::CodeDeclaration, node::DECLARATION, n.span);
                 let backticked = d.backtick || d.backtick_names().get(i).copied().unwrap_or(false);
 
@@ -162,11 +162,16 @@ impl Exporter<'_> {
     ) -> i64 {
         let type_inst =
             d.ty.as_ref()
-                .filter(|_| self.reads("Code_Declaration", "type_inst"))
+                .filter(|&t| self.follows_or_lists(("Code_Declaration", "type_inst"), [t.into()]))
                 .map_or(0, |t| self.type_inst(t));
         let expression = match expression {
             Some(e) => e,
             None => match d.value.get() {
+                Some(v)
+                    if !self.follows_or_lists(("Code_Declaration", "expression"), [v.into()]) =>
+                {
+                    0
+                }
                 Some(v) => match &v.kind {
                     ast::ExprKind::Proc(lit) => self.proc(lit, &d.notes, None, v.span),
                     _ => self.expr(v),
@@ -174,8 +179,11 @@ impl Exporter<'_> {
                 None => 0,
             },
         };
-        let notes: Vec<&ast::Note> = d.notes.iter().collect();
-        let notes = self.notes(&notes);
+        let notes = if self.follows("Code_Declaration", "notes") {
+            self.notes(&d.notes.iter().collect::<Vec<_>>())
+        } else {
+            Vec::new()
+        };
         let mut flags = extra_flags;
 
         if d.kind == ast::DeclKind::Const {
@@ -200,7 +208,7 @@ impl Exporter<'_> {
             flags |= 0x0020_0000; // HAS_SCOPE_MODIFIER
         }
 
-        let ty = ty.map_or(0, |t| self.ty(t));
+        let ty = self.node_type(ty);
         let alignment = self.opt_expr(d.align());
         let mut rec = self.node(RecordTag::CodeDeclaration, node::DECLARATION, d.span);
 
@@ -372,16 +380,24 @@ impl Exporter<'_> {
         defined: Option<TypeId>,
         span: Span,
     ) -> i64 {
-        let notes: Vec<&ast::Note> = lit.notes.iter().collect();
-        let notes = self.notes(&notes);
+        let notes = if self.follows("Code_Enum", "notes") {
+            self.notes(&lit.notes.iter().collect::<Vec<_>>())
+        } else {
+            Vec::new()
+        };
         let external = defined
+            .filter(|_| self.reads("Code_Enum", "external_type"))
             .filter(|&t| {
                 self.c
                     .as_deref()
                     .is_some_and(|c| matches!(c.ty.types.kind(t), TypeKind::Enum(_)))
             })
             .map_or(0, |t| self.ty(t));
-        let block = self.enum_block(&lit.items, span);
+        let block = if self.follows("Code_Enum", "block") {
+            self.enum_block(&lit.items, span)
+        } else {
+            0
+        };
         let base = lit.base.as_ref().map_or(0, |base| self.type_inst(base));
         let mut rec = self.node(RecordTag::CodeEnum, node::ENUM, span);
 
@@ -472,6 +488,30 @@ impl Exporter<'_> {
         self.add(rec)
     }
 
+    /// The type a struct literal defines; a bare descriptor named `name` when it has none of
+    /// its own (a polymorphic or anonymous struct).
+    fn defined_type(&mut self, defined: Option<TypeId>, name: Sym, polymorphic: bool) -> i64 {
+        let known = defined
+            .filter(|&t| {
+                self.c
+                    .as_deref()
+                    .is_some_and(|c| matches!(c.ty.types.kind(t), TypeKind::Struct(_)))
+            })
+            .map_or(0, |t| self.ty(t));
+
+        if known != 0 {
+            return known;
+        }
+
+        let mut generic = Record::new(RecordTag::TypeInfoStruct);
+
+        generic
+            .int("type", 7)
+            .str("name", name.as_str().as_bytes())
+            .int("nontextual_flags", polymorphic as i64 * 0x100);
+        self.r.add(generic)
+    }
+
     /// A struct literal. Without a concrete type (polymorphic structs, anonymous
     /// structs in bodies) `defined_type` is a bare descriptor named `name`.
     pub(super) fn struct_lit(
@@ -493,21 +533,29 @@ impl Exporter<'_> {
 
         let start = self.sub.len();
 
-        self.imported_members = defined.map_or_else(Vec::new, |ty| self.used_members(ty, lit.span));
-
         let polymorphic = defined.is_none() && !lit.params.is_empty();
 
         self.unbound_params += usize::from(polymorphic);
 
-        let block = if self.reads("Code_Struct", "block") {
-            self.block(&lit.body, 2, lit.span)
-        } else {
-            0
-        };
+        let block =
+            if self.follows_or_lists(("Code_Struct", "block"), lit.body.iter().map(Into::into)) {
+                self.imported_members =
+                    defined.map_or_else(Vec::new, |ty| self.used_members(ty, lit.span));
+                self.block(&lit.body, 2, lit.span)
+            } else {
+                0
+            };
 
         self.unbound_params -= usize::from(polymorphic);
 
-        let arguments = if lit.params.is_empty() {
+        let arguments = if lit.params.is_empty()
+            || !self.follows_or_lists(
+                ("Code_Struct", "arguments_block"),
+                lit.params
+                    .iter()
+                    .flat_map(|p| p.ty.iter().chain(&p.default))
+                    .map(Into::into),
+            ) {
             0
         } else {
             let header = self.params_header(&lit.params, lit.span);
@@ -541,25 +589,16 @@ impl Exporter<'_> {
             self.add(rec)
         });
         let modify = self.modify_syntax(lit.modify.as_ref());
-        let notes: Vec<&ast::Note> = lit.notes.iter().collect();
-        let notes = self.notes(&notes);
-        let defined = defined
-            .filter(|&t| {
-                self.c
-                    .as_deref()
-                    .is_some_and(|c| matches!(c.ty.types.kind(t), TypeKind::Struct(_)))
-            })
-            .map(|t| self.ty(t))
-            .filter(|&t| t != 0);
-        let defined = defined.unwrap_or_else(|| {
-            let mut generic = Record::new(RecordTag::TypeInfoStruct);
-
-            generic
-                .int("type", 7)
-                .str("name", name.as_str().as_bytes())
-                .int("nontextual_flags", (!lit.params.is_empty()) as i64 * 0x100);
-            self.r.add(generic)
-        });
+        let notes = if self.follows("Code_Struct", "notes") {
+            self.notes(&lit.notes.iter().collect::<Vec<_>>())
+        } else {
+            Vec::new()
+        };
+        let defined = if self.reads("Code_Struct", "defined_type") {
+            self.defined_type(defined, name, !lit.params.is_empty())
+        } else {
+            0
+        };
         let mut rec = self.node(RecordTag::CodeStruct, node::STRUCT, lit.span);
 
         rec.ptr("block", block)

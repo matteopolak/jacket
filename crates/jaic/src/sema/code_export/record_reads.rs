@@ -8,9 +8,11 @@
 //! pointers needs no note: whoever follows one names a member.
 use jaic_syntax::source::{ALL_RECORDS, code_record};
 
+use super::Exporter;
 use super::state::ExportState;
+use crate::ast::walk::{Node, walk_node};
 use crate::fxhash::{HashMap, HashSet};
-use crate::sema::{Compiler, FileId, Span, Sym, TypeId};
+use crate::sema::{Compiler, FileId, Span, Sym, TypeId, ast};
 use crate::types::{ArrayKind, LayoutState, StructId, TypeKind};
 
 #[derive(Default)]
@@ -413,7 +415,103 @@ impl Compiler {
     }
 }
 
+/// What a TYPECHECKED message is asked for as a whole, besides single members.
+#[derive(Clone, Copy)]
+pub(super) struct Wanted {
+    /// `Code_Node.type`.
+    types: bool,
+    /// The nodes inside each item (`Typechecked.subexpressions`), however they hang together.
+    nodes: bool,
+    /// The structs of the program, wherever one is written.
+    structs: bool,
+}
+
+impl Default for Wanted {
+    fn default() -> Self {
+        Self {
+            types: true,
+            nodes: true,
+            structs: true,
+        }
+    }
+}
+
+impl Exporter<'_> {
+    fn wanted(&self) -> Wanted {
+        self.c.as_deref().map_or_default(|c| c.meta.export.wanted)
+    }
+
+    /// The record for the `type` member of a node: 0 when nothing reads that member.
+    pub(super) fn node_type(&mut self, ty: Option<TypeId>) -> i64 {
+        ty.filter(|_| self.wants_types())
+            .map_or(0, |ty| self.ty(ty))
+    }
+
+    pub(super) fn wants_types(&self) -> bool {
+        self.wanted().types
+    }
+
+    /// Whether the nodes that hang from the member `field` of `record` can be reached, through
+    /// that member or in the list of every node of the item.
+    pub(super) fn follows(&self, record: &str, field: &str) -> bool {
+        self.wanted().nodes || self.reads(record, field)
+    }
+
+    /// [`Self::follows`], or `written` has a struct in it that the message's lists of structs hold.
+    pub(super) fn follows_or_lists<'n>(
+        &self,
+        (record, field): (&str, &str),
+        written: impl IntoIterator<Item = Node<'n>>,
+    ) -> bool {
+        self.follows(record, field) || self.lists_struct_in(written)
+    }
+
+    /// Whether the message's lists of structs are read and `written` has one in it.
+    pub(super) fn lists_struct_in<'n>(&self, written: impl IntoIterator<Item = Node<'n>>) -> bool {
+        self.wanted().structs && written.into_iter().any(holds_struct)
+    }
+}
+
+impl Compiler {
+    /// Whether `body` declares a struct for a list of structs that is read.
+    pub(super) fn reports_structs_of(&self, body: &ast::Block) -> bool {
+        self.meta.export.wanted.structs && body.stmts.iter().any(|s| holds_struct(s.into()))
+    }
+}
+
+fn holds_struct(node: Node<'_>) -> bool {
+    let mut found = false;
+
+    walk_node(node, &mut Vec::new(), &mut |node, _| {
+        let nested: Option<&[ast::Stmt]> = match node.expr().map(|e| &e.kind) {
+            Some(ast::ExprKind::Struct(_)) => {
+                found = true;
+                None
+            }
+            Some(ast::ExprKind::Proc(lit)) => lit.body().map(|body| &*body.stmts),
+            _ => None,
+        };
+
+        found = found || nested.is_some_and(|stmts| stmts.iter().any(|s| holds_struct(s.into())));
+        !found
+    });
+
+    found
+}
+
 impl ExportState {
+    /// Leave out of what is exported next what nothing reads (`true`), or nothing.
+    pub(super) fn gate(&mut self, gating: bool) {
+        self.gating = gating;
+        self.wanted = Wanted {
+            types: self.reads("Code_Node", "type"),
+            nodes: self.reads("Typechecked", "subexpressions")
+                || self.reads("Typechecked", "expressions"),
+            structs: self.reads("Message_Typechecked", "structs")
+                || self.reads("Message_Typechecked", "all"),
+        };
+    }
+
     /// Whether the member `field` of the record `record` is read, or does not need to be
     /// (outside a TYPECHECKED message everything is exported).
     pub(super) fn reads(&self, record: &str, field: &str) -> bool {

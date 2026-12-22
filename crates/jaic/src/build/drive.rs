@@ -1,4 +1,6 @@
 //! Advancing a workspace one step at a time and resuming failed loads.
+use std::sync::Arc;
+
 use super::output::{Written, finish_custom_link, write_now, write_output};
 use super::registry::{new_compiler, phase, record_event, wasi_runtime_import};
 use super::settings::ReportSeverity;
@@ -315,8 +317,15 @@ fn typechecked_named(compiler: &Compiler) -> bool {
 /// `all`, `body_or_null`, the nodes under an item, or reflection over their types). It also hands
 /// the export what that code reads of code records, so what only an unread member holds is not
 /// built.
-fn contents_to_export(compiler: &mut Compiler) -> Contents {
-    let reads = compiler.src.sources.node_reads_outside();
+fn contents_to_export(shared: &SharedWorkspaces, compiler: &mut Compiler) -> Contents {
+    let mut reads = compiler.src.sources.node_reads_outside();
+    let mut registry = shared.borrow_mut();
+    let workspace = registry.ws(compiler.meta.workspace).ok();
+
+    if let Some(flags) = workspace.as_ref().map(|ws| ws.intercept_flags) {
+        super::public_api::read_by_filter(flags, &mut reads);
+    }
+
     let contents = if !typechecked_named(compiler) {
         Contents::Nothing
     } else if reads.reads_bodies() {
@@ -324,6 +333,10 @@ fn contents_to_export(compiler: &mut Compiler) -> Contents {
     } else {
         Contents::WithoutBodies
     };
+
+    if let Some(workspace) = workspace {
+        workspace.node_reads = Some(Arc::new(reads.clone()));
+    }
 
     compiler.set_node_reads(reads);
     contents
@@ -365,7 +378,7 @@ fn export_checked_events(
         file_events.push(file_event(kind, record));
     }
 
-    let contents = contents_to_export(compiler);
+    let contents = contents_to_export(shared, compiler);
 
     // After the final lowering too: procedure bodies are reported once lowered.
     if matches!(result, Ok(Stage::Checked | Stage::Done))
@@ -407,7 +420,7 @@ fn finish_lowering(
             // Checking what nothing reaches lowered more bodies: they are reported too, as the
             // last TYPECHECKED message.
             if finished.is_ok() && intercepted {
-                let contents = contents_to_export(compiler);
+                let contents = contents_to_export(shared, compiler);
                 let mut records = Records::lend(&mut shared.borrow_mut().records);
 
                 if let Some(message) = compiler.export_typechecked_with(&mut records, contents) {

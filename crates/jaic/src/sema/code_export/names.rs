@@ -101,19 +101,22 @@ impl Exporter<'_> {
         flags: i64,
         span: Span,
     ) -> i64 {
-        let ty = ty.map_or(0, |t| self.ty(t));
-        let inst = if ty == 0 || !self.reads("Code_Declaration", "type_inst") {
-            0
-        } else {
+        let inst = if let Some(result) = ty.filter(|_| self.reads("Code_Declaration", "type_inst"))
+            && let result = self.ty(result)
+            && result != 0
+        {
             let mut inst = self.node(
                 RecordTag::CodeTypeInstantiation,
                 node::TYPE_INSTANTIATION,
                 span,
             );
 
-            inst.ptr("result", ty).ptr("type", ty);
+            inst.ptr("result", result).ptr("type", result);
             self.r.add(inst)
+        } else {
+            0
         };
+        let ty = self.node_type(ty);
         let mut rec = self.node(RecordTag::CodeDeclaration, node::DECLARATION, span);
 
         rec.str("name", name.as_str().as_bytes())
@@ -219,10 +222,16 @@ impl Exporter<'_> {
             c.signature(p, span).ok()
         };
         let h = &lit.header;
+        // As in `proc_flagged`: a body's names refer to these.
+        let bodies = !self.c.as_deref().is_some_and(|c| c.meta.export.omit_bodies);
         let mut arguments = Vec::new();
         let mut runtime_index = 0;
 
         for param in &h.params {
+            if !bodies && !self.reads("Code_Procedure_Header", "arguments") {
+                break;
+            }
+
             let ty = self.parameter_type(Some(p), param, sig.as_deref(), &mut runtime_index);
             let name = param.name.map_or(Sym::intern(""), |n| n.name);
             let arg = self.reference_decl(name, ty, 0, 0, param.span);
@@ -237,6 +246,10 @@ impl Exporter<'_> {
         let mut returns = Vec::new();
 
         for (i, ret) in h.returns.iter().enumerate() {
+            if !bodies && !self.reads("Code_Procedure_Header", "returns") {
+                break;
+            }
+
             let ty = sig.as_ref().and_then(|s| s.returns.get(i)).copied();
             let name = ret.name.map_or(Sym::intern(""), |n| n.name);
 
@@ -244,7 +257,7 @@ impl Exporter<'_> {
         }
 
         let flags = procedure_flags(h, is_poly);
-        let ty = sig.as_ref().map_or(0, |s| self.ty(s.ty));
+        let ty = self.node_type(sig.as_ref().map(|s| s.ty));
         // Checkers such as MetaThreadSafe read the callee's notes (`@thread`).
         let decl_notes = (self.c.as_deref())
             .and_then(|c| c.pr.proc_decl_notes.get(&p).cloned())
@@ -257,7 +270,13 @@ impl Exporter<'_> {
             }
         }
 
-        let notes = self.notes(&notes);
+        let notes = if self.reads("Code_Procedure_Header", "notes")
+            || self.reads("Code_Declaration", "notes")
+        {
+            self.notes(&notes)
+        } else {
+            Vec::new()
+        };
         let source = generic.map(|g| self.resolved_header(g));
         let mut rec = self.node(RecordTag::CodeProcedureHeader, node::PROCEDURE_HEADER, span);
 

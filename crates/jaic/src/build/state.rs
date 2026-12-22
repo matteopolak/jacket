@@ -32,6 +32,8 @@ pub(super) struct Workspace {
     pub(super) intercepted: bool,
     /// The `Intercept_Flags` the intercepting metaprogram passed to `compiler_begin_intercept`.
     pub(super) intercept_flags: i64,
+    /// What the build's other code reads of the records in this workspace's TYPECHECKED messages.
+    pub(super) node_reads: Option<Arc<crate::source::NodeReads>>,
     pub(super) stage: Stage,
     /// The workspace's compiler between steps (taken out while it runs).
     pub(super) compiler: Option<Box<Compiler>>,
@@ -94,6 +96,7 @@ impl Workspace {
             options: None,
             intercepted: false,
             intercept_flags: 0,
+            node_reads: None,
             stage: Stage::Open,
             compiler: None,
             events: VecDeque::new(),

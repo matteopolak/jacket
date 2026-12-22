@@ -529,6 +529,8 @@ struct FileTable {
     /// Another map of the build has named `Message_Typechecked`: the answer of
     /// `SourceMap::may_export_typed_code`, kept once it is `true` because the bits only turn on.
     named_outside: AtomicBool,
+    /// The same for the answer of `SourceMap::may_export_types`.
+    types_read_outside: AtomicBool,
     /// The blocks that have a segment now.
     replaced: Lock<Vec<Replaced>>,
     /// Files `SourceMap::replace_file` took the place of while another map read the table, kept
@@ -657,6 +659,9 @@ pub const CODE_NODES_NAMED: u8 = 4;
 /// Some source of the map names `Message_Typechecked`, the `Compiler` module that declares it
 /// included: without one, no code of the map knows a code record.
 const RECORDS_NAMED: u8 = 8;
+
+/// Code of the map reads the type of a node (`Code_Node.type`).
+const TYPES_READ: u8 = 16;
 
 const MESSAGE_NAME: &[u8] = b"Message_Typechecked";
 const NODES_NAME: &[u8] = b"compiler_get_nodes";
@@ -790,6 +795,43 @@ impl SourceMap {
         named
     }
 
+    /// Whether the type of each checked expression must be kept: typed code may be exported
+    /// (`may_export_typed_code`), and in more than messages whose readers never look at a type.
+    #[inline]
+    pub fn may_export_types(&self) -> bool {
+        // Asked for every checked expression: the build-wide bits answer for nearly every build
+        // in which nothing reads a type.
+        self.typechecked_use.get() & (CODE_NODES_NAMED | TYPES_READ) != 0
+            && self.types_read_outside()
+    }
+
+    fn types_read_outside(&self) -> bool {
+        if !self.may_export_typed_code() {
+            return false;
+        }
+
+        if self.typechecked_use.get() & CODE_NODES_NAMED != 0
+            || self.table.types_read_outside.load(Relaxed)
+        {
+            return true;
+        }
+
+        // As with the name of the message, only the answer `no` is looked up again.
+        let read = self
+            .typechecked_use
+            .tables
+            .borrow()
+            .iter()
+            .filter(|table| !Arc::ptr_eq(table, &self.table))
+            .any(|table| table.bits.load(Relaxed) & TYPES_READ != 0);
+
+        if read {
+            self.table.types_read_outside.store(true, Relaxed);
+        }
+
+        read
+    }
+
     /// What the sources of the build's other maps say about reading this map's TYPECHECKED
     /// messages: `TYPECHECKED_NAMED` when one names the message. This map's own files do not count: its workspace is the one
     /// intercepted, and code in it cannot take that workspace's messages (a library the program
@@ -809,6 +851,11 @@ impl SourceMap {
     /// Record that checked compile-time code reads member `field` of a code record (`*`:
     /// any member, as reflection may). Reads are kept per map: the map of the code that read.
     pub fn note_node_read(&self, record: &str, field: &str) {
+        if matches!(record, "Code_Node" | ALL_RECORDS) && matches!(field, "type" | "*") {
+            self.table.bits.fetch_or(TYPES_READ, Relaxed);
+            self.typechecked_use.bits.fetch_or(TYPES_READ, Relaxed);
+        }
+
         let mut reads = self.table.node_reads.borrow_mut();
 
         match reads.get_mut(record) {
@@ -1060,6 +1107,14 @@ impl NodeReads {
         }
 
         Self(reads)
+    }
+
+    /// Adds a read of `field` of `record`.
+    pub fn add(&mut self, record: &str, field: &str) {
+        self.0
+            .entry(record.into())
+            .or_default()
+            .insert(field.into());
     }
 
     /// Whether `field` of `record` can be read: named by some access, or its type reflected.

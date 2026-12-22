@@ -678,3 +678,30 @@ fn reads_of_code_records_belong_to_the_map_that_read_them() {
     assert!(seen.wants("Code_Declaration", "expression"));
     assert!(!seen.wants("Code_Declaration", "name"));
 }
+
+#[test]
+fn types_are_kept_once_a_reader_of_the_message_may_look_at_one() {
+    let maps = || {
+        let usage = TypecheckedUse::default();
+        let mut host = SourceMap::default();
+        let mut workspace = SourceMap::default();
+
+        host.share_typechecked_use(usage.clone());
+        workspace.share_typechecked_use(usage);
+        host.add("build.jai", "m: Message_Typechecked;".into());
+        host.note_node_read("Code_Declaration", "name");
+        (host, workspace)
+    };
+    let (host, workspace) = maps();
+
+    assert!(workspace.may_export_typed_code());
+    assert!(!workspace.may_export_types());
+    host.note_node_read("Code_Node", "type");
+    assert!(workspace.may_export_types());
+    assert!(!host.may_export_types(), "a map's own reads do not count");
+
+    let (host, workspace) = maps();
+
+    host.note_node_read(ALL_RECORDS, "*");
+    assert!(workspace.may_export_types());
+}

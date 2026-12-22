@@ -9,6 +9,7 @@ mod records;
 
 pub(crate) use abi::{Binding, Field, Kind, Layout, Schema};
 pub(crate) use binding::bind;
+pub(crate) use messages::read_by_filter;
 pub(crate) use operations::{State, call};
 
 use crate::macros::raw_enum;

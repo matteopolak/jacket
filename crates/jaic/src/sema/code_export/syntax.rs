@@ -17,10 +17,10 @@ impl Exporter<'_> {
         if !procs::has_poly(expr)
             && let Some(t) = self.eval_type(expr)
         {
-            let t = self.ty(t);
+            let result = self.ty(t);
 
-            rec.ptr("result", t);
-            rec.ptr("type", t);
+            rec.ptr("result", result);
+            rec.ptr("type", result);
         }
 
         match &expr.kind {
@@ -405,6 +405,10 @@ impl Exporter<'_> {
             };
 
             node.int("node_flags", flags | node_flags::IS_PARENTHESIZED);
+        }
+
+        if !self.wants_types() {
+            return id;
         }
 
         // Use the result of actual checking in the correct instance/scope, not
