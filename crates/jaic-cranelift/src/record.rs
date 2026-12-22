@@ -135,36 +135,6 @@ struct Resolver {
     files: HashMap<String, u32>,
 }
 
-/// What each function of `program` is, in terms that mean the same in every compile: its name,
-/// its signature, and which of the functions that have both it is in the order they were made.
-/// `Program::func_keys` would do as an identity, but it holds the position of the declaration, so
-/// an edit above a function would make it, and every function that calls it, a different one.
-/// The same function in another compile may be another number, which only costs a hit; two
-/// functions of one compile are never the same number.
-pub(crate) fn func_identities(program: &Program) -> Vec<u64> {
-    let mut made: HashMap<u128, u64> = HashMap::default();
-
-    (0..program.funcs.len())
-        .map(|i| {
-            let mut print = Fingerprint::new("function identity");
-
-            program.func_names[i].hash(&mut print);
-            program
-                .func_sig(jaic::ir::FuncId(i as u32))
-                .hash(&mut print);
-
-            let count = made.entry(print.finish128()).or_insert(0);
-
-            if program.funcs[i].is_some() {
-                *count += 1;
-            }
-
-            count.hash(&mut print);
-            print.finish128() as u64
-        })
-        .collect()
-}
-
 /// The tables of one key: the number each outside thing was given, and the things in order.
 #[derive(Default)]
 struct Numbers(HashMap<(RefKind, u32), u32>, Vec<(RefKind, u32)>);
@@ -242,16 +212,7 @@ impl CodeCache {
         let mut print = Fingerprint::new("function");
 
         self.session.finish128().hash(&mut print);
-        func.sig.hash(&mut print);
-
-        for slot in &func.slots {
-            (slot.size, slot.align).hash(&mut print);
-        }
-
-        func.vals.hash(&mut print);
-        func.null_checks.hash(&mut print);
-        func.trusted.hash(&mut print);
-        func.hash_with_refs(&mut print, |kind, id| {
+        func.hash_code(&mut print, |kind, id| {
             let next = order.len() as u32;
             let n = *index.entry((kind, id)).or_insert(next);
 
@@ -261,19 +222,6 @@ impl CodeCache {
 
             n
         });
-
-        // The names and types of the variables are the debug information's, not the code's.
-        if let Some(debug) = func.debug.as_deref() {
-            debug.scopes.len().hash(&mut print);
-
-            for scope in &debug.scopes {
-                (scope.parent, scope.line, scope.col).hash(&mut print);
-            }
-
-            for var in &debug.vars {
-                (var.addr, var.arg, var.scope, var.line, var.col).hash(&mut print);
-            }
-        }
 
         for &(kind, id) in order.iter() {
             let id = id as usize;

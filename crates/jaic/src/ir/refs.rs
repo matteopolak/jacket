@@ -136,6 +136,41 @@ impl Func {
         true
     }
 
+    /// Hashes everything of the function that its native code depends on, for a backend's
+    /// function cache: the signature, the slots, the body ([`Func::hash_with_refs`], which
+    /// `number` is for), and the positions debug information is made from. The names and types of
+    /// variables are not hashed, and nor is anything that says where the function was numbered.
+    pub fn hash_code<H: std::hash::Hasher>(
+        &self,
+        state: &mut H,
+        number: impl FnMut(RefKind, u32) -> u32,
+    ) {
+        use std::hash::Hash;
+
+        self.sig.hash(state);
+
+        for slot in &self.slots {
+            (slot.size, slot.align).hash(state);
+        }
+
+        self.vals.hash(state);
+        self.null_checks.hash(state);
+        self.trusted.hash(state);
+        self.hash_with_refs(state, number);
+
+        if let Some(debug) = self.debug.as_deref() {
+            debug.scopes.len().hash(state);
+
+            for scope in &debug.scopes {
+                (scope.parent, scope.line, scope.col).hash(state);
+            }
+
+            for var in &debug.vars {
+                (var.addr, var.arg, var.scope, var.line, var.col).hash(state);
+            }
+        }
+    }
+
     /// Writes the function's instructions and terminators to `state` as `Hash` would, with each
     /// number outside the function replaced by what `number` says for it, so the same function
     /// in a program that numbered things otherwise writes the same bytes. Unlike

@@ -304,6 +304,37 @@ impl Program {
         format!("{name}.{:x}", self.func_keys[id])
     }
 
+    /// What each function is, in terms that mean the same in every compile: its name,
+    /// its signature, and which of the functions that have both it is in the order they were made.
+    /// `Program::func_keys` would do as an identity, but it holds the position of the declaration, so
+    /// an edit above a function would make it, and every function that calls it, a different one.
+    /// The same function in another compile may be another number, which only costs a hit; two
+    /// functions of one compile are never the same number.
+    pub fn func_identities(&self) -> Vec<u64> {
+        use std::hash::Hash;
+
+        let mut made: crate::fxhash::HashMap<u128, u64> = crate::fxhash::HashMap::default();
+
+        (0..self.funcs.len())
+            .map(|i| {
+                let mut print = crate::fingerprint::Fingerprint::new("function identity");
+
+                self.func_names[i].hash(&mut print);
+                self.func_sig(FuncId(i as u32)).hash(&mut print);
+
+                let count = made.entry(print.finish128()).or_insert(0);
+
+                if self.funcs[i].is_some() {
+                    *count += 1;
+                }
+
+                // A function reserved and never lowered is not the one of its name that was.
+                (*count, self.funcs[i].is_some()).hash(&mut print);
+                print.finish128() as u64
+            })
+            .collect()
+    }
+
     /// Function `id`'s signature: its lowered body's, or the one it was reserved with.
     pub fn func_sig(&self, id: FuncId) -> Option<&Sig> {
         let i = id.0 as usize;

@@ -279,7 +279,7 @@ pub fn emit_objects(program: &mut Program, options: &Options, path: &Path) -> R<
     let func_identities = options
         .code_store
         .is_some()
-        .then(|| record::func_identities(program));
+        .then(|| program.func_identities());
     let mut symbols = Symbols::declare(&mut module, program, target, func_identities.as_deref())?;
     let arch = isa::arch(target)?;
     let layout = target.data_layout();
