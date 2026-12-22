@@ -1,3 +1,4 @@
+import fnmatch
 import io
 import tarfile
 import tempfile
@@ -47,6 +48,23 @@ class Layers(unittest.TestCase):
             autobahn.unpack_layer(layer(work / "1.tar", [("etc/mtab", b"image")]), root)
             self.assertEqual(outside.read_text(encoding="utf-8"), "host")
             self.assertEqual((root / "etc/mtab").read_text(encoding="utf-8"), "image")
+
+
+class Specs(unittest.TestCase):
+    def test_every_case_is_run_by_exactly_one_spec(self):
+        ids = ["1.1.1", "9.9.1", "10.1.1", "12.1.1", "12.5.18", "13.1.1", "13.7.18", "12.6.1", "13.8.1", "14.1.1"]
+        for mode in ["server", "client"]:
+            specs = autobahn.specs(mode, Path("out"))
+            for case in ids:
+                runs = [spec for spec in specs
+                        if any(fnmatch.fnmatchcase(case, p) for p in spec["cases"])
+                        and not any(fnmatch.fnmatchcase(case, p) for p in spec["exclude-cases"])]
+                self.assertEqual(len(runs), 1, (mode, case))
+            self.assertEqual(len({spec["outdir"] for spec in specs}), len(specs))
+
+    def test_each_compression_subcategory_has_a_process_of_its_own(self):
+        specs = autobahn.specs("server", Path("out"))
+        self.assertEqual([spec["cases"] for spec in specs[1:]], [[group] for group in autobahn.COMPRESSION])
 
 
 class Results(unittest.TestCase):

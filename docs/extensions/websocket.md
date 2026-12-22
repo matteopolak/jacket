@@ -174,6 +174,8 @@ python3 tools/conformance/websocket/autobahn.py
 
 No Docker is needed. The script downloads the image's layers from the registry, checks the manifest and each layer against their SHA-256, and unpacks them into a folder. `wstest` runs from that folder, with its own PyPy and libraries, in the `tools/bench` sandbox (`bwrap`) beside `tools/conformance/websocket/autobahn/server.jai` or `client.jai`: no network but their own loopback, no home directory, no repository.
 
+Each permessage-deflate subcategory runs in a `wstest` process of its own, against the one server: the testsuite frees a case's compression streams only long after it, and one process for every case runs a CI runner out of memory.
+
 As the server and as the client, 514 of the 517 cases are plain OK. The other three, 7.1.6, 7.13.1 and 7.13.2, are ones Autobahn grades informational because the specification leaves the behaviour open (the order of a message and a close sent back to back, and the answer to close codes 5000 and 65535).
 
 `tools/conformance/websocket/expected-results.json` holds every case whose result is not plain OK, and the run fails when a result differs from it in either direction. The `autobahn` job of the same workflow runs it.

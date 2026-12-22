@@ -11,7 +11,9 @@ that folder in the `bench.sandbox` sandbox, with the folder's own PyPy and libra
 under test (`autobahn/server.jai` or `autobahn/client.jai`, built here with the compiler under test), so nothing
 leaves the sandbox's loopback: no network, no home directory, no repository.
 
-Every case is run. A case counts as passed when Autobahn reports OK, NON-STRICT or INFORMATIONAL for it and for
+Every case is run, over several `wstest` processes (`specs`): `wstest` frees a compression case's zlib streams only
+long after the case, and one process for all of them needs more memory than a CI runner has, which kills the runner.
+A case counts as passed when Autobahn reports OK, NON-STRICT or INFORMATIONAL for it and for
 the closing handshake. `expected-results.json` lists every case whose result is not plain OK, with the reason for
 each failure; a result that differs from it, in either direction, fails the run.
 
@@ -55,32 +57,55 @@ MANIFEST_TYPE = "application/vnd.docker.distribution.manifest.v2+json"
 PASSING = {"OK", "NON-STRICT", "INFORMATIONAL"}
 SERVER_PORT = 9001
 CLIENT_PORT = 9002
+# The permessage-deflate subcategories, each run by a `wstest` of its own.
+COMPRESSION = [f"12.{n}.*" for n in range(1, 6)] + [f"13.{n}.*" for n in range(1, 8)]
 
-# Starts the program under test, waits for its port, runs wstest, stops the program; wstest's status is the result.
-# $1 loader, $2 library path, $3 pypy, $4 wstest, $5 spec, $6 program, $7 port, $8 mode; the program's arguments follow.
+# Runs wstest once for each spec against the program under test. A failing wstest or program fails the script.
+# $1 loader, $2 library path, $3 pypy, $4 wstest, $5 program, $6 port, $7 mode, $8 the number of specs; the specs and
+# then the program's arguments follow. The server under test serves every spec; a client is run once for each.
 SCRIPT = """
-loader=$1 libs=$2 pypy=$3 wstest=$4 spec=$5 program=$6 port=$7 mode=$8
+loader=$1 libs=$2 pypy=$3 wstest=$4 program=$5 port=$6 mode=$7 count=$8
 shift 8
+specs=("${@:1:count}")
+shift "$count"
 wait_for() { for _ in $(seq 200); do (exec 3<>/dev/tcp/127.0.0.1/$1) 2>/dev/null && return 0; sleep 0.1; done; return 1; }
 export PYTHONDONTWRITEBYTECODE=1
 wstest() { exec "$loader" --library-path "$libs" "$pypy" "$wstest" "$@"; }
+status=0
 if [ "$mode" = server ]; then
   "$program" "$@" &
   pid=$!
   wait_for "$port" || { echo "the server did not start" >&2; exit 2; }
-  (wstest -m fuzzingclient -s "$spec")
-  status=$?
+  for spec in "${specs[@]}"; do
+    (wstest -m fuzzingclient -s "$spec") || status=$?
+  done
+  kill $pid 2>/dev/null
 else
-  wstest -m fuzzingserver -s "$spec" &
-  pid=$!
-  wait_for "$port" || { echo "wstest did not start" >&2; exit 2; }
-  "$program" "$@"
-  status=$?
-  sleep 1
+  for spec in "${specs[@]}"; do
+    wstest -m fuzzingserver -s "$spec" &
+    pid=$!
+    wait_for "$port" || { echo "wstest did not start" >&2; exit 2; }
+    "$program" "$@" || status=$?
+    sleep 1
+    kill $pid 2>/dev/null
+    wait $pid 2>/dev/null
+  done
 fi
-kill $pid 2>/dev/null
 exit $status
 """
+
+
+def specs(mode: str, outdir: Path) -> list[dict]:
+    """The `wstest` specs of one direction, together naming every case once: the first takes all but the
+    compression subcategories, so a case the testsuite adds runs there, and each of those has its own."""
+    port = SERVER_PORT if mode == "server" else CLIENT_PORT
+    found = []
+    for index, (cases, excluded) in enumerate([(["*"], COMPRESSION), *(([group], []) for group in COMPRESSION)]):
+        url = f"ws://127.0.0.1:{port}"
+        target = {"servers": [{"agent": "jacket", "url": url}]} if mode == "server" else {"url": url}
+        found.append({**target, "outdir": str(outdir / str(index)), "cases": cases, "exclude-cases": excluded,
+                      "exclude-agent-cases": {}})
+    return found
 
 
 def bearer(token: str, accept: str | None = None) -> dict[str, str]:
@@ -172,29 +197,25 @@ def run_mode(mode: str, image: Path, program: Path, work: Path, native: Path) ->
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     port = SERVER_PORT if mode == "server" else CLIENT_PORT
-    if mode == "server":
-        spec = {"outdir": str(out), "servers": [{"agent": "jacket", "url": f"ws://127.0.0.1:{port}"}], "cases": ["*"],
-                "exclude-cases": [], "exclude-agent-cases": {}}
-        arguments = [f"127.0.0.1:{port}"]
-    else:
-        spec = {"url": f"ws://127.0.0.1:{port}", "outdir": str(out), "cases": ["*"], "exclude-cases": [],
-                "exclude-agent-cases": {}}
-        arguments = [f"127.0.0.1:{port}", "jacket"]
-    spec_path = work / f"spec-{mode}.json"
-    spec_path.write_text(json.dumps(spec, indent=1), newline="\n", encoding="utf-8")
+    arguments = [f"127.0.0.1:{port}"] if mode == "server" else [f"127.0.0.1:{port}", "jacket"]
+    spec_paths, reports = [], []
+    for index, spec in enumerate(specs(mode, out)):
+        spec_paths.append(work / f"spec-{mode}-{index}.json")
+        spec_paths[-1].write_text(json.dumps(spec, indent=1), newline="\n", encoding="utf-8")
+        reports.append(Path(spec["outdir"]) / "index.json")
     loader, libs = loader_arguments(image)
     log = work / f"autobahn-{mode}.log"
     done = run_sandboxed(
         ["bash", "-c", SCRIPT, "autobahn", str(loader), libs, str(image / "opt/pypy/bin/pypy"),
-         str(image / "opt/pypy/bin/wstest"), str(spec_path), str(program), str(port), mode, *arguments],
-        reads=[image, program.parent, spec_path.parent, *([native] if native.is_dir() else [])], writes=[out],
+         str(image / "opt/pypy/bin/wstest"), str(program), str(port), mode, str(len(spec_paths)),
+         *map(str, spec_paths), *arguments],
+        reads=[image, program.parent, work, *([native] if native.is_dir() else [])], writes=[out],
         scratch=work / "scratch", check=False, capture=True, timeout=3 * 3600)
     log.write_text(done.stdout + done.stderr, newline="\n", encoding="utf-8")
-    index = out / "index.json"
-    if done.returncode != 0 or not index.exists():
+    if done.returncode != 0 or not all(report.exists() for report in reports):
         sys.stderr.write((done.stdout + done.stderr)[-4000:])
         raise SystemExit(f"autobahn {mode} run failed with status {done.returncode}")
-    results = json.loads(index.read_text(encoding="utf-8"))["jacket"]
+    results = {case: r for report in reports for case, r in json.loads(report.read_text(encoding="utf-8"))["jacket"].items()}
     return {case: {"behavior": r["behavior"], "close": r["behaviorClose"]} for case, r in results.items()}
 
 
