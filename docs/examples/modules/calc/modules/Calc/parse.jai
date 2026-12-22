@@ -1,5 +1,14 @@
 #scope_module
 
+Parser :: struct {
+    tokens: [] Token;
+    index: int;
+    variables: [] Variable;
+    history: [] float64;
+    error: string;
+    error_at: Token;
+}
+
 Node_Kind :: enum {
     NUMBER;
     BINARY;
@@ -13,7 +22,7 @@ Node :: struct {
 Number_Node :: struct {
     KIND :: Node_Kind.NUMBER;
     using #as base: Node;
-    value: int;
+    value: float64;
 }
 
 Binary_Node :: struct {
@@ -31,22 +40,6 @@ Call_Node :: struct {
     args: [] *Node;
 }
 
-// A copy of `value` in a new node, with its kind filled in.
-make :: (value: $T/Node) -> *T {
-    node := New(T);
-    node.* = value;
-    node.kind = T.KIND;
-    return node;
-}
-
-Parser :: struct {
-    tokens: [] Token;
-    index: int;
-    variables: [] Variable;
-    error: string;
-    error_at: Token;
-}
-
 peek :: (p: *Parser) -> Token {
     return p.tokens[p.index];
 }
@@ -57,26 +50,35 @@ next :: (p: *Parser) -> Token {
     return token;
 }
 
-// Records the first error, at the token about to be read.
+// Records the first thing that went wrong and returns null.
 fail :: (p: *Parser, message: string) -> *Node {
     if !p.error {
         p.error = message;
         p.error_at = peek(p);
     }
+
     return null;
 }
 
-parse_expression :: (p: *Parser, min_precedence := 1) -> *Node {
-    left := parse_primary(p);
-    if !left return null;
+Reader :: #type (p: *Parser) -> *Node;
 
-    while true {
+read_sum :: (p: *Parser) -> *Node {
+    return read_chain(p, .[.ADD, .SUBTRACT], read_product);
+}
+
+read_product :: (p: *Parser) -> *Node {
+    return read_chain(p, .[.MULTIPLY, .DIVIDE], read_power);
+}
+
+read_chain :: (p: *Parser, operators: [] Operator, read_operand: Reader) -> *Node {
+    left := read_operand(p);
+
+    while left {
         token := peek(p);
-        if token.kind != .OPERATOR || precedence(token.op) < min_precedence break;
-        next(p);
+        if token.kind != .OPERATOR || !array_find(operators, token.op) break;
 
-        next_min := precedence(token.op) + ifx token.op == .POWER then 0 else 1;
-        right := parse_expression(p, next_min);
+        next(p);
+        right := read_operand(p);
         if !right return null;
 
         left = make(Binary_Node.{ op = token.op, left = left, right = right });
@@ -85,61 +87,99 @@ parse_expression :: (p: *Parser, min_precedence := 1) -> *Node {
     return left;
 }
 
-parse_primary :: (p: *Parser) -> *Node {
+read_power :: (p: *Parser) -> *Node {
+    left := read_value(p);
+    if !left return null;
+
+    token := peek(p);
+    if token.kind != .OPERATOR || token.op != .POWER return left;
+
+    next(p);
+    right := read_power(p);
+    if !right return null;
+
+    return make(Binary_Node.{ op = .POWER, left = left, right = right });
+}
+
+read_value :: (p: *Parser) -> *Node {
     token := peek(p);
 
     if token.kind == {
         case .NUMBER;
             next(p);
-            return number(token.value);
+            return make(Number_Node.{ value = token.value });
 
         case .NAME;
-            if p.tokens[p.index + 1].kind == .LEFT_PAREN return parse_call(p);
+            if p.tokens[p.index + 1].kind == .LEFT_PAREN return read_call(p);
+
             value, found := find(p.variables, token.text);
             if !found return fail(p, "unknown name");
+
             next(p);
-            return number(value);
+            return make(Number_Node.{ value = value });
+
+        case .HISTORY;
+            index := cast(int) token.value;
+            if index < 1 || index > p.history.count return fail(p, "no result with that number");
+
+            next(p);
+            return make(Number_Node.{ value = p.history[index - 1] });
 
         case .LEFT_PAREN;
             next(p);
-            inner := parse_expression(p);
+            inner := read_sum(p);
             if !inner return null;
             if peek(p).kind != .RIGHT_PAREN return fail(p, "expected `)`");
+
             next(p);
             return inner;
-    }
 
-    return fail(p, "expected a number");
+        case;
+            return fail(p, "expected a number");
+    }
 }
 
 // name(argument, ...)
-parse_call :: (p: *Parser) -> *Node {
-    name := peek(p).text;
+read_call :: (p: *Parser) -> *Node {
+    name := next(p).text;
     function, found := find(FUNCTIONS, name);
     if !found return fail(p, "unknown function");
-    next(p);
+
     next(p); // (
 
     args: [..] *Node;
+
     while true {
-        arg := parse_expression(p);
-        if !arg return null;
-        array_add(*args, arg);
+        argument := read_sum(p);
+        if !argument return null;
+
+        array_add(*args, argument);
         if peek(p).kind != .COMMA break;
+
         next(p);
     }
 
     if peek(p).kind != .RIGHT_PAREN return fail(p, "expected `,` or `)`");
+
     next(p);
 
     return make(Call_Node.{ name = name, function = function, args = args });
 }
 
-number :: (value: int) -> *Node {
-    return make(Number_Node.{ value = value });
+find :: (table: [] Named($T), name: string) -> value: T, found: bool {
+    for table if it.name == name return it.value, true;
+    return .{}, false;
 }
 
-// Shows the source with a `^` under the token the error is about.
+// Copies `value` into a new node and fills in its kind.
+make :: (value: $T/Node) -> *Node {
+    node := New(T);
+    node.* = value;
+    node.kind = T.KIND;
+    return node;
+}
+
+// The input with a `^` under the token the error is about.
 format_error :: (source: string, at: Token, message: string) -> string {
     builder: String_Builder;
     column := at.text.data - source.data;

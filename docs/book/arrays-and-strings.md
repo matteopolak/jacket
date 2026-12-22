@@ -1,58 +1,86 @@
 # Arrays and strings
 
-When the calculator rejects an expression, all it says is "not an expression", which leaves you to find the mistake yourself. To point at the token that went wrong, the calculator has to know where in the source each token came from. There is waste to clean up too: `peek_token` tokenizes a token to look at it, and then the same token is tokenized again to take it.
+By the end of this chapter the calculator will get through a page of input like this one, where lines can use named values and refer back to earlier answers, and where a mistake is pointed out under the place it happened:
 
-Both problems go away if the source is tokenized once, into an array, with each token pointing at its own text inside the source. Error messages can then underline the spot. The calculator also gets variables, so that `width * height` works with values the caller supplies.
+```jai program=calculator/arrays-and-strings.jai
+INPUT :: #string END
+2 + 3 * 4
+10 / 4
+$1 - $2
+width * 2.5
+2 * (3 +
+depth + 1
+END
+```
 
-Jai has three kinds of array, and strings turn out to be closely related to one of them.
+`#string END` starts a string that runs over several lines, up to a line holding only the word you chose. The rest of what we need comes down to arrays, of which strings turn out to be a close relative.
 
 ## Fixed arrays
 
-`[N] T` is exactly `N` values of type `T`, stored one after another, where `N` is known at compile time. `.count` is the length. A literal is written `[ ... ]` or `.[ ... ]`. When nothing around it says what type the elements are, put the type in front, as in `string.[ ... ]`:
+`[4] float64` is four numbers in a row, with the length part of the type. They live wherever the variable does, on the stack or inside a struct, and assigning the array copies all of them. `.[ ... ]` is an array literal:
 
 ```jai
 #import "Basic";
 
 main :: () {
-    inputs: [3] string = .["1 + 2", "width * height", "2 * (3 +"];
-    print("% inputs, the last is \"%\"\n", inputs.count, inputs[inputs.count - 1]);
+    sides: [3] float64 = .[3, 4, 5];
+    doubled := sides;
+    for * doubled it.* *= 2;
 
-    lengths: [3] int;
-    for inputs lengths[it_index] = it.count;
-    print("lengths %\n", lengths);
+    print("% % %\n", sides, doubled, doubled.count);
 }
 ```
 
-Indices start at 0, and a debug build checks every one of them. An index outside the array stops the program with a message that shows the index and the length. This catches a mistake that is easy to make in a parser, running past the last token because nothing marks the end:
+Every index is checked in a debug build. A constant index that's out of range doesn't get as far as running, but one that's computed stops the program where it happens:
 
 ```jai should_fail
 #import "Basic";
 
 main :: () {
-    tokens := string.["2", "*", "("]; // no END token after the last one
-    index := 0;
-    while tokens[index] != "" index += 1;
-    print("%\n", index);
+    sides: [3] float64 = .[3, 4, 5];
+    for i: 0..sides.count print("%\n", sides[i]);
 }
 ```
 
-The calculator's tokenizer always puts an `END` token last, so the parser can look at the next token without checking the count first.
+The range includes its end, so the last pass asks for `sides[3]`. Looping over the array itself, `for sides`, avoids the question.
 
-## Array views
+## Views
 
-`[] T` is an array view, which is a pointer to a first element and a count. Any array of `T` converts to one, so a procedure that takes a view works on arrays of every length. The parser holds its tokens and the caller's variables as views, and doesn't care where they are stored:
+A procedure that adds up numbers shouldn't care how many there are. The type for that is `[] float64`, a view, which is just a count and a pointer to numbers that are stored somewhere else. Arrays of any kind convert to a view on their own:
+
+```jai
+#import "Basic";
+
+total :: (values: [] float64) -> float64 {
+    sum: float64;
+    for values sum += it;
+    return sum;
+}
+
+main :: () {
+    fixed: [3] float64 = .[1, 2, 3];
+    growing: [..] float64;
+    defer array_free(growing);
+    array_add(*growing, 4, 5);
+
+    print("% % %\n", total(fixed), total(growing), total(.[10, 20]));
+}
+```
+
+Passing a view copies the two fields and none of the elements, so it's cheap, and writing through it changes the original. It also means that a view is only as good as the storage behind it. One that you keep around won't notice elements added later, and if the array has had to move to make room, it's left pointing at memory that has been freed. For a view of just part of an array, `array_view(sides, 1, 2)` gives the two elements starting at index 1, again without copying them.
+
+The calculator's parser takes its tokens this way, along with the named values, and walks them with an index:
 
 ```jai program=calculator/arrays-and-strings.jai
 Parser :: struct {
     tokens: [] Token;
     index: int;
     variables: [] Variable;
+    history: [] float64;
     error: string;
     error_at: Token;
 }
 ```
-
-Looking at the next token is now just an array read, and no token has to be tokenized twice:
 
 ```jai program=calculator/arrays-and-strings.jai
 peek :: (p: *Parser) -> Token {
@@ -66,198 +94,84 @@ next :: (p: *Parser) -> Token {
 }
 ```
 
-A view doesn't own its elements. `array_view(b, 1, 2)` is a window onto two elements of `b`, so changing `tail[0]` changes `b[1]`:
-
-```jai
-#import "Basic";
-
-longest :: (inputs: [] string) -> string {
-    best := inputs[0];
-    for inputs if it.count > best.count best = it;
-    return best;
-}
-
-main :: () {
-    a := string.["1", "2 + 2"];
-    b := string.["6 * 7", "(1 + 2) * 3", "8"];
-
-    print("% | %\n", longest(a), longest(b));
-
-    tail := array_view(b, 1, 2);
-    print("% has longest %\n", tail, longest(tail));
-}
-```
+Having all the tokens at once makes looking ahead trivial, so `peek_token`, with its saving and restoring, is gone.
 
 ## Resizable arrays
 
-Nobody knows how many tokens there are until the source has been read, so the tokenizer needs an array that can grow. That is `[..] T`. `tokenize` goes through the source, adds each token with `array_add`, and points the token's `text` at the characters it came from:
+How many tokens a line has isn't known until it has been read, so `tokenize` collects them in a `[..] Token`. It starts empty without allocating anything, `array_add` appends and grows the storage as needed, and `array_free` gives it back:
 
 ```jai program=calculator/arrays-and-strings.jai
-// Splits the source into tokens. The last one is always END.
-tokenize :: (source: string) -> [..] Token {
-    tokens: [..] Token;
-    pos := 0;
-
-    while true {
-        while pos < source.count && source[pos] == #char " " pos += 1;
-
-        token: Token;
-        start := pos;
-
-        if pos == source.count {
-            token.kind = .END;
-        } else if is_digit(source[pos]) {
-            token.kind = .NUMBER;
-            value, _, rest := string_to_int(string.{ source.count - pos, source.data + pos });
-            token.value = value;
-            pos = source.count - rest.count;
-        } else if is_alpha(source[pos]) {
-            token.kind = .NAME;
-            while pos < source.count && (is_alnum(source[pos]) || source[pos] == #char "_") pos += 1;
-        } else {
-            c := source[pos];
-
-            pos += 1;
-
-            if c == {
-                case #char "+"; token = .{ kind = .OPERATOR, op = .ADD };
-                case #char "-"; token = .{ kind = .OPERATOR, op = .SUBTRACT };
-                case #char "*"; token = .{ kind = .OPERATOR, op = .MULTIPLY };
-                case #char "/"; token = .{ kind = .OPERATOR, op = .DIVIDE };
-                case #char "^"; token = .{ kind = .OPERATOR, op = .POWER };
-                case #char "("; token.kind = .LEFT_PAREN;
-                case #char ")"; token.kind = .RIGHT_PAREN;
-                case; token.kind = .UNKNOWN;
-            }
-        }
-
-        token.text = string.{ pos - start, source.data + start };
-        array_add(*tokens, token);
-        if token.kind == .END break;
-    }
-
-    return tokens;
-}
-```
-
-`array_add` changes the array, so it takes the array's address, `*tokens`. Two other operations come up often: `array_find` searches an array, and `remove`, inside a `for`, drops the current element.
-
-Growing means allocating memory, which `array_free` gives back. A `defer` makes sure that happens when `calculate` returns:
-
-```jai program=calculator/arrays-and-strings.jai
-calculate :: (source: string, variables: [] Variable) -> result: int, error: string {
     tokens := tokenize(source);
 
     defer array_free(tokens);
-
-    parser := Parser.{ tokens = tokens, variables = variables };
-    tree := parse_expression(*parser);
-
-    if tree && peek(*parser).kind != .END fail(*parser, "expected an operator");
-    if parser.error return 0, format_error(source, parser.error_at, parser.error);
-
-    return evaluate(tree), "";
-}
 ```
 
-[The context and allocators](memory.md) explains where that memory comes from.
+`array_add` can change the count and move the elements, so it takes a pointer to the array, and so must any procedure of yours that appends to one. Returning the array, as `tokenize` does, hands over responsibility for freeing it along with the elements.
 
-A view also converts to a `[..] T`. Assign it to one, or pass it where one is expected, and the resizable array borrows the view's elements. It has no capacity or allocator of its own, and nothing is copied until the first time it grows. Then the elements move into new memory, and the view and its storage stay as they were. Until it has grown, `array_free` and `array_reset` free nothing:
+A view can also be turned into a resizable array, which is useful to know before you run into it. The result borrows the view's storage, and its `allocated` field is 0 to say that it owns nothing. The first `array_add` copies everything into memory of its own and leaves the original alone:
 
 ```jai
 #import "Basic";
 
 main :: () {
-    fixed := int.[1, 2, 3];
-    view: [] int = fixed;
-    borrowed: [..] int = view;
+    digits := int.[1, 2, 3];
+    view: [] int = digits;
+    longer: [..] int = view;
 
-    assert(borrowed.data == view.data && borrowed.allocated == 0);
+    print("shared: %, allocated: %\n", longer.data == digits.data, longer.allocated);
+    array_add(*longer, 4);
+    print("shared: %, % and %\n", longer.data == digits.data, longer, digits);
 
-    array_add(*borrowed, 4);
-    assert(borrowed.data != view.data && borrowed.count == 4);
-    assert(view.count == 3);
-
-    array_free(borrowed);
+    array_free(longer);
 }
 ```
-
-Only the view itself converts, not a pointer to it, so `array_add(*view, 4)` is an error.
 
 ## Strings
 
-A `string` is UTF-8 text stored as a count and a pointer, much like a view of `u8`. Indexing gives you a byte, and `.count` is the number of bytes, not characters. `==` compares the bytes of two strings.
+A `string` is a count and a pointer to bytes, so it behaves much like a `[] u8`: you can index it, loop over it and ask for its `.count`, and copying it copies no text. No zero byte marks the end. Two strings are compared with `==`, which looks at the contents.
 
-This is why a token's text can point straight into the source without a copy. `string.{ count, data }` builds a string from its two members, as `tokenize` does with `string.{ pos - start, source.data + start }`. It also gives an error message its column: subtract the source's pointer from the token's pointer.
-
-To look up a variable, the parser compares names with `==`. And since `x` is now a name like any other, it no longer means multiplication:
+Since a string is only a pointer and a length, you can make one that refers to part of another without copying, by filling in those two fields. Each token keeps its text that way, as a window onto the input line:
 
 ```jai program=calculator/arrays-and-strings.jai
-
-parse_primary :: (p: *Parser) -> *Node {
-    token := peek(p);
-
-    if token.kind == {
-        case .NUMBER;
-            next(p);
-            return number(token.value);
-
-        case .NAME;
-            for p.variables {
-                if it.name == token.text {
-                    next(p);
-                    return number(it.value);
-                }
-            }
-
-            return fail(p, "unknown name");
-
-        case .LEFT_PAREN;
-            next(p);
-            inner := parse_expression(p);
-            if !inner return null;
-            if peek(p).kind != .RIGHT_PAREN return fail(p, "expected `)`");
-
-            next(p);
-
-            return inner;
-
-        case;
-            return fail(p, "expected a number");
-    }
-}
+        token.text = string.{ pos - start, source.data + start };
+        array_add(*tokens, token);
+        if token.kind == .END break;
 ```
 
-The `String` module has the everyday string operations. Where they can, they return strings that point into the original instead of copying it. Here they pick apart variable definitions written as text, such as `width = 12`:
+The same lifetime rule applies as for any view: these are good for as long as the line is.
+
+For numbers, `Basic` has `string_to_float64` and `string_to_int`, which read as much as they can from the front of a string and return the value, whether they found one, and the remainder. That remainder tells the tokenizer where to carry on, and using these gives the calculator decimals for free:
+
+```jai program=calculator/arrays-and-strings.jai
+        } else if is_digit(source[pos]) {
+            token.kind = .NUMBER;
+            value, _, rest := string_to_float64(advance(source, pos));
+            token.value = value;
+            pos = source.count - rest.count;
+        } else if is_alpha(source[pos]) {
+```
+
+For splitting and trimming there is the `String` module. The pieces it returns are views into the text you gave it:
 
 ```jai
 #import "Basic";
 #import "String";
 
 main :: () {
-    for string.["width = 12", "  height=5 ", "depth"] {
-        found, name, value := split_from_left(it, #char "=");
-        if !found {
-            print("% is not a definition\n", trim(it));
-            continue;
-        }
-
-        number, ok := string_to_int(trim(value));
-        print("[%] is % (%)\n", trim(name), number, ok);
-    }
-
-    print("%\n", split("1 + 2 + 3", " + "));
+    found, name, value := split_from_left("  width = 12 ", #char "=");
+    print("% [%] [%]\n", found, trim(name), trim(value));
+    print("%\n", split("1,2,,3", ","));
 }
 ```
 
-`string_to_int`, from `Basic`, returns three things: the number, whether it worked, and the text that follows the number. The tokenizer uses the third to find where a number token ends.
+`main` in the calculator uses `split` to turn its input into lines.
 
 ## Building text
 
-An error message is put together from several pieces: the source line, some spaces, some `^` characters and the message. A `String_Builder` collects pieces like these and turns them into one string at the end, and `print_to_builder` formats into it the way `print` writes to the screen. In the parser, `fail` records the first token that went wrong, and `format_error` shows the source with a `^` under that token:
+To point at a mistake, the calculator prints the line with a `^` underneath the offending token. The token's text is a window onto the line, so subtracting the two pointers gives its column. The message itself is assembled piece by piece in a `String_Builder`:
 
 ```jai program=calculator/arrays-and-strings.jai
-// Shows the source with a `^` under the token the error is about.
+// The input with a `^` under the token the error is about.
 format_error :: (source: string, at: Token, message: string) -> string {
     builder: String_Builder;
     column := at.text.data - source.data;
@@ -272,8 +186,27 @@ format_error :: (source: string, at: Token, message: string) -> string {
 }
 ```
 
-The string that `builder_to_string` returns is a new one that belongs to the caller, who frees it with `free`. If you only need a string briefly, `tprint` formats it into temporary memory, and there is nothing to free.
+`print_to_builder` formats the way `print` does, and `builder_to_string` returns everything as one newly allocated string. When all you need is a single formatted string, `sprint` does it in one call.
 
-Errors now show where they happened. Memory is still a problem. Apart from the token array, the calculator never gives any back: every node comes from `New`, every error message from a `String_Builder`, and none of it is freed. One expression leaks only a few hundred bytes, but a calculator that evaluates a line at a time for hours keeps growing. The next chapter fixes that without adding a single `free` to the parser.
+## Referring to earlier results
 
-More in the reference: [pointers and arrays](../spec/types/arrays.md), [strings and literals](../spec/types/strings.md), and the [String](../../stdlib/String) and [Basic](../../stdlib/Basic) modules.
+A name is now looked up among the variables, and `$2` picks an entry out of the history, which arrives in the parser as a view:
+
+```jai program=calculator/arrays-and-strings.jai
+        case .HISTORY;
+            index := cast(int) token.value;
+            if index < 1 || index > p.history.count return fail(p, "no result with that number");
+
+            next(p);
+
+            return number(p.history[index - 1]);
+```
+
+The history itself is a resizable array owned by `main`, which appends each answer after printing it, and at the end lists them with the newest first, using `for <` so that `it_index` still gives each result its own number:
+
+```jai program=calculator/arrays-and-strings.jai
+    print("history, newest first:\n");
+    for < history print("  $% = %\n", it_index + 1, it);
+```
+
+The reference pages on [arrays](../spec/types/arrays.md) and [strings](../spec/types/strings.md) list the other operations.

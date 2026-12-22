@@ -1,138 +1,153 @@
 # Type info and generated code
 
-`print_tree` knows each node type by hand: for a `Binary_Node` it prints the operator, for a `Call_Node` the function's name, and nothing else. A member added to a node is invisible until someone remembers to print it, and a new node type needs a new case. Every Jai type can describe itself: `type_info(T)` returns a record with the type's kind, size and, for a struct, its members with their names, types, offsets and notes. The same records are available while compiling, so a `#run` can read the node types and write the printer.
-
-This is also how `print` shows a struct it has never seen, and how a serializer or a structure-of-arrays layout can be written once for every struct.
+When a line comes out with the wrong answer, the thing you want to look at is the tree. `print_node` shows it on one line, with each kind of node written out by hand, and it only shows what somebody decided to include. The compiler already knows every member of every node type, its name, its type and where it sits, and a program can ask.
 
 ## Types are values
 
-A type is a value of type `Type`. It can be stored, compared, printed and passed to a procedure, and `type_of(x)` gives the type of an expression. The program keeps a list of its node types:
+A type can be used like any other constant: put in an array, compared, passed to a procedure that runs at compile time. Its Jai type is `Type`. Every type also has a record describing it, a `Type_Info`, which holds the general category and the size, and has richer variants for structs, enums, arrays and so on:
 
 ```jai
 #import "Basic";
 
-Number_Node :: struct {
-    value: int;
+Pair :: struct {
+    a, b: int;
 }
 
-Binary_Node :: struct {
-    left, right: *Number_Node;
-}
-
-NODE_TYPES :: Type.[Number_Node, Binary_Node];
+TYPES :: Type.[u8, string, Pair];
 
 main :: () {
-    print("%\n", NODE_TYPES);
-    for NODE_TYPES print("% takes % bytes\n", it, (cast(*Type_Info) it).runtime_size);
+    for TYPES print("% takes % bytes\n", it, (cast(*Type_Info) it).runtime_size);
 
-    node: Binary_Node;
-    print("node is a Binary_Node: %\n", type_of(node) == Binary_Node);
+    print("%\n", type_of(3.5) == float64);
 }
 ```
 
-`size_of` needs a type known while compiling; a `Type` in a variable is a pointer to its `Type_Info` record, which has the size too.
+## Looking at a struct's members
 
-## Reading a struct's members
+`type_info(T)` gives the most specific record for `T`, so for a struct it has a `members` array. Each member carries its name, type, offset in bytes and any notes, which are the `@Words` written after a declaration. The compiler records notes and attaches no meaning to them, leaving that to whoever reads them:
 
-`type_info(T)` returns a pointer to a `Type_Info` record. For a struct it is a `Type_Info_Struct`, whose `members` list each field, constants included (their `flags` have `CONSTANT`). Text after `@` on a member is a note, stored in `notes` for code like this to read. `Call_Node.function` is marked `@NoDump`, since a procedure's address says nothing useful:
+```jai
+#import "Basic";
 
-```jai program=calculator/type-info.jai
-Call_Node :: struct {
-    KIND :: Node_Kind.CALL;
-    using #as base: Node;
-    name: string;
-    function: Builtin; @NoDump
-    args: [] *Node;
+Column :: struct {
+    title: string;
+    width: int; @Hidden
+    values: [] int;
+}
+
+main :: () {
+    for type_info(Column).members {
+        print("% at %: % %\n", it.name, it.offset_in_bytes, cast(Type) it.type, it.notes);
+    }
 }
 ```
 
-One polymorphic procedure prints every member of any node, and follows the members that point at other nodes:
+## `Any`
 
-```jai program=calculator/type-info.jai
-// Prints every member of a node, and the nodes it points to below it.
-dump_fields :: (node: *$T, depth: int) {
-    print("%\n", T);
+An `Any` is a pointer to a value together with the pointer to its type's record. It's how `print` accepts anything you give it, and you can write procedures that do the same, with `..Any` for any number of arguments:
 
+```jai
+#import "Basic";
+
+describe :: (values: ..Any) {
+    for values print("% is %, % bytes\n", it, it.type.type, it.type.runtime_size);
+}
+
+main :: () {
+    describe(42, "width", 2.5, true);
+}
+```
+
+## A printer for any node
+
+Those pieces are enough to print a node without knowing which one it is. The procedure takes the node with its concrete type, walks the members, and finds each value by adding the member's offset to the node's address. Pointers to other nodes are followed, and everything else is wrapped in an `Any` and handed to `print`:
+
+```jai fragment program=../examples/type-info/calc/modules/Calc/dump.jai
     for member: type_info(T).members {
         if member.flags & .CONSTANT continue; // KIND
 
         type := cast(Type) member.type;
         if type == Node || array_find(member.notes, "NoDump") continue;
 
-        field := (cast(*u8) node) + member.offset_in_bytes;
-
-        for 0..depth print("  ");
-
-        print("%: ", member.name);
-
-        if type == *Node {
-            dump((cast(**Node) field).*, depth + 1);
-        } else if type == [] *Node {
-            print("\n");
-
-            for (cast(*[] *Node) field).* {
-                for 0..depth print("  ");
-                print("- ");
-                dump(it, depth + 2);
-            }
-        } else {
-            print("%\n", Any.{ member.type, field });
-        }
-    }
-}
+        address := (cast(*u8) node) + member.offset_in_bytes;
 ```
 
-`field` is the member's address: the node's address plus the member's offset. Each plain member is wrapped in an `Any`, which is a type record and a pointer to a value; `print` reads the record to decide how to show the value. Notes are never interpreted by the compiler, so `@NoDump` means whatever the code that reads it decides. A member added to a node shows up with no other change.
+`Call_Node` keeps the address of a procedure, which would be noise in the output, so the declaration marks it:
 
-## `Any`
-
-A parameter of type `..Any` takes values of every type, each with its type record attached. That is how `print` is declared:
-
-```jai
-#import "Basic";
-
-kinds :: (values: ..Any) {
-    for values print("% is %, % bytes\n", it, it.type.type, it.type.runtime_size);
-}
-
-main :: () {
-    kinds(42, "width", 2.5, true);
-}
+```jai fragment program=../examples/type-info/calc/modules/Calc/parse.jai
+    function: Builtin; @NoDump
 ```
 
-`it.type.type` is the kind of type (`INTEGER`, `STRING`, `STRUCT` and so on), the field a procedure switches on to handle each kind. An `Any` does not copy or own its value: it points at it, so it is valid only as long as the value is.
+What's left is choosing the concrete type from a `*Node`, which takes one `case` per node type, all alike. That is a job for `#insert`, fed from a list of the types:
 
-## Writing code from types
-
-`dump_fields` needs the node's real type, but the tree holds `*Node`, whose kind is only known at run time. Something has to switch on the kind and cast to the right type, one case per node type. A `#run` can write that switch from `NODE_TYPES`, and `#insert` compiles it. `print_tree` is gone, and `main` calls `dump`:
-
-```jai program=calculator/type-info.jai
-// The node types dump knows. A new node type goes here.
+```jai fragment program=../examples/type-info/calc/modules/Calc/dump.jai
+// The node types `dump` knows. A new node type goes here.
 NODE_TYPES :: Type.[Number_Node, Binary_Node, Call_Node];
 
-// Writes `dump`, with one case per type in NODE_TYPES.
+#insert #run dump_procedure();
+
+// Writes `dump`, with one case for each type in NODE_TYPES.
 dump_procedure :: () -> string {
     builder: String_Builder;
 
     append(*builder, "dump :: (node: *Node, depth := 0) {\n    if #complete node.kind == {\n");
-    for NODE_TYPES print_to_builder(*builder, "        case %1.KIND; dump_fields(cast(*%1) node, depth);\n", it);
-
+    for NODE_TYPES print_to_builder(*builder, "        case %1.KIND; dump_members(cast(*%1) node, depth);\n", it);
     append(*builder, "    }\n}\n");
 
     return builder_to_string(*builder);
 }
-
-#insert #run dump_procedure();
 ```
 
-`dump_fields` skips `KIND` because it is a constant, and `base` because every node has one. `dump` and `dump_fields` call each other, one generated and one written by hand. The generated switch is `#complete`, so a node kind added to `Node_Kind` but not to `NODE_TYPES` stops the build at the switch.
+The generated switch is `#complete`, so adding a kind of node and forgetting to put it in the list is a compile error. `calculate` calls `dump` when the module is imported with `SHOW_TREE = true`, though not while it's running the `#assert` checks, which `#compile_time` is there to detect:
 
-Generated text should be a last resort: error messages point into it, and an editor cannot follow it. A polymorphic procedure, `#if` or a macro are easier to read when they can do the job; here the switch is the one part they can't write. The standard library's [Soa](../../stdlib/Soa) module generates a structure of arrays from a struct's members the same way.
+```jai fragment program=../examples/type-info/calc/modules/Calc/module.jai
+    #if SHOW_TREE {
+        // Not for the #assert checks, which call this during compilation.
+        if !#compile_time dump(tree);
+    }
+```
 
-## Keeping type info small
+```console cwd=../examples/type-info/calc
+$ jacket run tree.jai
+❯ calc  aarch64-apple-darwin · jaic 0.47.0
+  front end                 43 ms   45%
+  compile-time code        0.7 ms    1%
+  prepare output           3.5 ms    4%
+  codegen                   21 ms   22%  cranelift 0.134.4 · 10 threads
+  link                      28 ms   29%  ld 27106.1 (Apple)
+  output                 target/out/host/debug/tree
+✓ built debug [unoptimized] in 0.10 s
+  running    target/out/host/debug/tree
+Binary_Node
+  op: MULTIPLY
+  left: Call_Node
+    name: max
+    args:
+    - Number_Node
+        value: 2
+    - Number_Node
+        value: 4
+  right: Number_Node
+    value: 3
+= 12
+```
 
-Type info that a program reads is stored in the executable. Only the records the program needs are kept, and a struct can opt out of more ([Reflection and type info](../spec/types/type-info.md)). While compiling, a metaprogram sees every declaration as it is type-checked, and can generate code for all structs with a given note instead of one at a time ([Metaprograms](metaprograms.md)).
+## What it costs
 
-The calculator is complete as a program; what remains is how it is built. `FUNCTION_NAMES` from [Running code while compiling](compile-time.md) is still a list kept by hand, and nothing checks that a builtin follows the calculator's conventions. The next chapter builds it with a metaprogram that finds the builtins itself.
+`Type_Info` records are data in your executable, which is what lets a running program ask these questions, and a large struct can produce a surprising amount of it. If you have a type that nobody will ever inspect, `#type_info_none` after its closing brace drops the member records, and printing such a value then shows no members:
 
-The [reflection reference](../spec/types/type-info.md) lists every `Type_Info` variant and its fields.
+```jai
+#import "Basic";
+
+Glyphs :: struct {
+    count: int;
+    atlas: [1024] u8;
+} #type_info_none
+
+main :: () {
+    glyphs := Glyphs.{ count = 2 };
+    print("% %\n", type_info(Glyphs).members.count, glyphs);
+}
+```
+
+The reference page on [type information](../spec/types/type-info.md) lists the other controls.

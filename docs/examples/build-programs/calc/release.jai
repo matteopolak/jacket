@@ -7,6 +7,7 @@
 State :: struct {
     w: Workspace;
     builtins: [..] string;
+    calc_import: *Message;
     written: bool;
 }
 
@@ -29,6 +30,16 @@ build :: () {
     compiler_begin_intercept(state.w);
     add_build_file("main.jai", state.w);
     add_build_string(tprint("TRACE :: %;\nBUILT_WITH :: \"%\";\n", trace, join(..arguments, " ",, temp)), state.w);
+
+    // The table goes into Calc, and there is no hook for imports, so take that message first.
+    while !state.calc_import {
+        message := compiler_wait_for_message();
+        if message.kind == .COMPLETE break;
+        if message.kind != .IMPORT continue;
+
+        imported := cast(*Message_Import) message;
+        if imported.module_name == "Calc" state.calc_import = message;
+    }
 
     wait_for_build(state.w, .{ data = *state, typechecked = collect_builtins, phase = on_phase });
 }
@@ -54,10 +65,10 @@ on_phase :: (message: *Message_Phase, data: *void) {
 
     if message.phase == .TYPECHECKED_ALL_WE_CAN && !state.written {
         state.written = true;
-        add_build_string(function_table(state.builtins), state.w);
+        add_build_string(function_table(state.builtins), state.w, state.calc_import);
     }
 
-    if message.phase == .POST_WRITE_EXECUTABLE print("build.jai: wrote %\n", message.executable_name);
+    if message.phase == .POST_WRITE_EXECUTABLE print("release.jai: wrote %\n", message.executable_name);
 }
 
 // `FUNCTIONS :: Function.[ .{ "max", builtin_max }, ... ];` for the procedures found.

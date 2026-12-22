@@ -1,45 +1,43 @@
-// Evaluates arithmetic with variables and functions: `calculate("2 * (width + 1)", variables)`.
+// Evaluates lines of arithmetic with variables, functions and earlier results.
 #module_parameters(SHOW_TOKENS := false);
 
 #import "Basic";
+#import "Math";
 
 #load "tokenize.jai";
 #load "parse.jai";
 #load "evaluate.jai";
 
+// Set for one call with `,, calc_trace = true`.
 #add_context calc_trace: bool;
 
-// One entry of a table looked up by name.
+// An entry of a table that is searched by name.
 Named :: struct(T: Type) {
     name: string;
     value: T;
 }
 
-Builtin :: #type (args: [] int) -> int;
+Builtin :: #type (args: [] float64) -> float64;
 
-Variable :: Named(int);
+Variable :: Named(float64);
 
-calculate :: (source: string, variables: [] Variable) -> result: int, error: string {
+calculate :: (source: string, variables: [] Variable, history: [] float64) -> value: float64, error: string {
     tokens := tokenize(source);
-    defer array_free(tokens);
 
     #if SHOW_TOKENS {
         for tokens print("% `%`\n", it.kind, it.text);
     }
 
-    parser := Parser.{ tokens = tokens, variables = variables };
-    tree := parse_expression(*parser);
+    parser := Parser.{ tokens = tokens, variables = variables, history = history };
+    tree := read_sum(*parser);
+
     if tree && peek(*parser).kind != .END fail(*parser, "expected an operator");
     if parser.error return 0, format_error(source, parser.error_at, parser.error);
 
+    if context.calc_trace {
+        print_node(tree);
+        print("\n");
+    }
+
     return evaluate(tree), "";
-}
-
-#scope_module
-
-Function :: Named(Builtin);
-
-find :: (table: [] Named($T), name: string) -> value: T, found: bool {
-    for table if it.name == name return it.value, true;
-    return .{}, false;
 }

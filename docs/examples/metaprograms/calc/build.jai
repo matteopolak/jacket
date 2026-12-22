@@ -13,12 +13,17 @@ build :: () {
     add_build_file("main.jai", w);
 
     builtins: [..] string;
+    calc_import: *Message;
     written := false;
 
     while true {
         message := compiler_wait_for_message();
 
         if message.kind == {
+            case .IMPORT;
+                imported := cast(*Message_Import) message;
+                if imported.module_name == "Calc" calc_import = message;
+
             case .TYPECHECKED;
                 checked := cast(*Message_Typechecked) message;
                 for checked.procedure_headers {
@@ -37,11 +42,13 @@ build :: () {
                 phase := cast(*Message_Phase) message;
                 if phase.phase == .TYPECHECKED_ALL_WE_CAN && !written {
                     written = true;
-                    add_build_string(function_table(builtins), w);
+                    add_build_string(function_table(builtins), w, calc_import);
                 }
 
             case .COMPLETE;
                 break;
+
+            case;
         }
     }
 

@@ -1,114 +1,113 @@
 # Structs, enums and unions
 
-`next_token` returns four results, and every caller unpacks all of them. It evaluates as it reads, so `1 + 2 * 3` comes out as 9: by the time it sees `*`, it has already added. The fix is to read the whole expression into a tree first, with `*` below `+`, and evaluate the tree. A token becomes a struct, and the tree is made of node structs that share a common base.
+The signatures in the calculator have been getting long. Every reading procedure takes the source, a position and a trace flag, and hands back a value, another position and whether it worked, although the source never changes and the position is really one piece of state that everyone shares. A struct lets us keep those together.
 
-A Jai struct is plain data with no methods, constructors or destructors. Instead of inheritance it has `using`, which pulls one struct's members into another, and `#as`, which lets the outer struct pass where the inner one is expected.
+## Structs
 
-## Structs and literals
-
-Members are declared like variables, and a member with a value starts with it. `.{ ... }` is a struct literal; it takes its type from where it goes, so the type name is often left out. Members a literal leaves out keep their starting values. The tokenizer's state becomes a `Lexer`, and `next_token` takes a pointer to it so it can move `pos` forward:
+A struct lists named members, each with a type, a default value or both. A member that isn't given a default starts at zero, like any other variable:
 
 ```jai
 #import "Basic";
 
-Token :: struct {
-    kind: enum { END; NUMBER; OPERATOR; };
-    value: int;
-    symbol: u8;
+Settings :: struct {
+    precision := 6;
+    name: string = "default";
+    trace: bool;
 }
 
+main :: () {
+    standard: Settings;
+    verbose := Settings.{ precision = 12, trace = true };
+
+    copy := verbose;
+    copy.precision = 2;
+
+    print("%\n%\n%\n", standard, verbose, copy);
+}
+```
+
+`Settings.{ ... }` is a struct literal. You can name the members you care about, as here, or give all of them in order, and where the type is already known, as in a `return` or an argument, the name can be left out and `.{ ... }` is enough. Structs are values, so assigning one copies it, and changing `copy` leaves `verbose` as it was.
+
+For the calculator, the source and the position become a `Lexer`, and what it produces becomes a `Token`, a kind with whatever extra information that kind needs:
+
+```jai program=calculator/structs-and-enums.jai
 Lexer :: struct {
     source: string;
     pos: int;
 }
-
-next_token :: (lexer: *Lexer) -> Token {
-    while lexer.pos < lexer.source.count && lexer.source[lexer.pos] == #char " " lexer.pos += 1;
-    if lexer.pos == lexer.source.count return .{ kind = .END };
-
-    c := lexer.source[lexer.pos];
-    lexer.pos += 1;
-    if !is_digit(c) return .{ kind = .OPERATOR, symbol = c };
-
-    value := cast(int) (c - #char "0");
-    while lexer.pos < lexer.source.count && is_digit(lexer.source[lexer.pos]) {
-        value = value * 10 + (lexer.source[lexer.pos] - #char "0");
-        lexer.pos += 1;
-    }
-    return .{ kind = .NUMBER, value = value };
-}
-
-main :: () {
-    lexer := Lexer.{ source = "12 + 345" };
-
-    while true {
-        token := next_token(*lexer);
-        if token.kind == .END break;
-        print("%\n", token);
-    }
-
-    copy := lexer; // assignment copies the whole struct
-    copy.pos = 0;
-    print("lexer at %, copy at %\n", lexer.pos, copy.pos);
-}
 ```
 
-`*lexer` is the address of `lexer`, and `*Lexer` is the type of a pointer to a `Lexer`. `.` reaches members through a pointer as well, so there is no separate operator for it. [The context and allocators](memory.md) covers pointers and allocation.
-
-## `using` and `#as`
-
-All those `lexer.` prefixes add nothing. `using` on a parameter makes its members reachable directly, so `next_token` reads `source` and `pos`:
+Procedures that move the lexer along take a `*Lexer`, a pointer to it, so that they change the caller's lexer and not a copy. The caller writes `*lexer` to take the address, and a `.` reaches through a pointer to its members in the same way as on the struct itself.
 
 ```jai program=calculator/structs-and-enums.jai
-next_token :: (using lexer: *Lexer) -> Token {
+next_token :: (lexer: *Lexer) -> Token {
+    using lexer;
+
     while pos < source.count && source[pos] == #char " " pos += 1;
     if pos == source.count return .{ kind = .END };
 
     c := source[pos];
 
     pos += 1;
+```
 
-    if c == {
-        case #char "+"; return .{ kind = .OPERATOR, op = .ADD };
-        case #char "-"; return .{ kind = .OPERATOR, op = .SUBTRACT };
-        case #char "x"; #through;
-        case #char "*"; return .{ kind = .OPERATOR, op = .MULTIPLY };
-        case #char "/"; return .{ kind = .OPERATOR, op = .DIVIDE };
-        case #char "^"; return .{ kind = .OPERATOR, op = .POWER };
-        case #char "("; return .{ kind = .LEFT_PAREN };
-        case #char ")"; return .{ kind = .RIGHT_PAREN };
-    }
+The `using lexer;` line brings the members into scope, so that `pos` means `lexer.pos` for the rest of the procedure. `using` works on parameters, locals and members of other structs, and it's most useful where a procedure is mostly about one object. Peeking at the next token, which the parser does all the time, then comes down to remembering the position and putting it back:
 
-    if !is_digit(c) return .{ kind = .UNKNOWN };
+```jai program=calculator/structs-and-enums.jai
+// The next token, leaving the lexer where it was.
+peek_token :: (lexer: *Lexer) -> Token {
+    saved := lexer.pos;
+    defer lexer.pos = saved;
 
-    value := cast(int) (c - #char "0");
-
-    while pos < source.count && is_digit(source[pos]) {
-        value = value * 10 + (source[pos] - #char "0");
-        pos += 1;
-    }
-
-    return .{ kind = .NUMBER, value = value };
+    return next_token(lexer);
 }
 ```
 
-`using` also works on local variables (`using lexer;`), on enum values, and on struct members, where it makes the member's own members reachable from the outer struct.
+## Unions
 
-Add `#as` to a `using` member and the outer struct also converts to the member's type. The tree has a node for a number and a node for an operator with two operands. Both start with a `Node` that holds the kind, so a `*Binary_Node` passes wherever a `*Node` is expected:
+A token that's a number needs a value, and one that's an operator needs to say which, but no token needs both. Members inside a `union` share the same memory:
 
 ```jai program=calculator/structs-and-enums.jai
-Node_Kind :: enum {
-    NUMBER;
-    BINARY;
+Token :: struct {
+    kind: Token_Kind;
+    union {
+        value: float64; // when kind is NUMBER
+        op: Operator; // when kind is OPERATOR
+    }
+}
+```
+
+Written without a name inside a struct like this, the union's members are reached directly, as `token.value` and `token.op`. Nothing records which member was last written, and reading the other one reinterprets the same bytes, which is why the struct carries a `kind` next to it. A union can also be declared on its own:
+
+```jai
+#import "Basic";
+
+Bits :: union {
+    real: float64;
+    whole: u64;
 }
 
+main :: () {
+    bits: Bits;
+    bits.real = 1.0;
+    print("% bytes, % is stored as %\n", size_of(Bits), bits.real, formatInt(bits.whole, base = 16));
+}
+```
+
+## A tree
+
+So far the calculator has computed each result while reading it, which leaves nothing behind to inspect. From now on the reading procedures will build a tree instead, with a node for each number and each operation, and a second pass will evaluate it. Failure also gets simpler this way: a reader returns a pointer to a node, or `null` when it couldn't, and the `ok` result disappears.
+
+The two kinds of node have a header in common and differ after it:
+
+```jai program=calculator/structs-and-enums.jai
 Node :: struct {
     kind: Node_Kind;
 }
 
 Number_Node :: struct {
     using #as base: Node;
-    value: int;
+    value: float64;
 }
 
 Binary_Node :: struct {
@@ -118,114 +117,107 @@ Binary_Node :: struct {
 }
 ```
 
-Code that gets a `*Node` reads the kind and casts to the real type:
+There's no inheritance involved, only a member of type `Node` with two things switched on. `using` makes its members available as though they were declared here, so that `number.kind` works, and `#as` lets the compiler convert to the member's type by itself, so a `*Number_Node` can be passed or returned wherever a `*Node` is wanted. Going the other way takes a `cast`, after looking at `kind` to find out what you have:
 
 ```jai program=calculator/structs-and-enums.jai
-evaluate :: (node: *Node) -> int {
+evaluate :: (node: *Node, show: Show) -> float64 {
     if #complete node.kind == {
         case .NUMBER;
             return (cast(*Number_Node) node).value;
-        case .BINARY;
-            binary := cast(*Binary_Node) node;
 
-            return apply(binary.op, evaluate(binary.left), evaluate(binary.right));
+        case .BINARY;
+            using pair := cast(*Binary_Node) node;
+            a := evaluate(left, show);
+            b := evaluate(right, show);
+            result := apply(op, a, b);
+
+            if show & .STEPS print("  % % % -> %\n", a, symbol(op), b, result);
+
+            return result;
     }
 
     return 0;
 }
 ```
 
-`binary.kind` is the same as `binary.base.kind`. This gives the code reuse of a base class with no virtual calls and no hidden fields: the kind is an ordinary member, and the switch on it is ordinary code. Without `#as`, passing a `*Binary_Node` as a `*Node` is an error, because `using` alone only changes how names are found, not which types convert.
-
-The parser builds the tree. `parse_expression` reads a first operand, then keeps taking operators whose precedence is at least `min_precedence`, and parses each right operand at a higher level. In `1 + 2 * 3` the `*` is taken while reading the right side of `+`, so it ends up below it. Each new `Binary_Node` becomes the `left` of the next one, a `*Node`:
+Nodes are allocated with `New`, which returns a pointer to a zeroed struct that stays around after the procedure returns:
 
 ```jai program=calculator/structs-and-enums.jai
-// Reads operators of at least `min_precedence`, so `*` binds tighter than `+`.
-parse_expression :: (lexer: *Lexer, min_precedence := 1) -> *Node {
-    left := parse_primary(lexer);
-    if !left return null;
+binary :: (op: Operator, left: *Node, right: *Node) -> *Node {
+    node := New(Binary_Node);
+    node.kind = .BINARY;
+    node.op = op;
+    node.left = left;
+    node.right = right;
 
-    while true {
+    return node;
+}
+```
+
+Nothing frees these yet, and [the next chapter but one](memory.md) deals with that.
+
+With a tree in hand, `read_chain` keeps the shape it had, but instead of applying an operator it joins the two sides into a new node:
+
+```jai program=calculator/structs-and-enums.jai
+read_chain :: (lexer: *Lexer, operators: [] Operator, read_operand: Reader) -> *Node {
+    left := read_operand(lexer);
+
+    while left {
         token := peek_token(lexer);
-        if token.kind != .OPERATOR || precedence(token.op) < min_precedence break;
+        if token.kind != .OPERATOR || !array_find(operators, token.op) break;
 
         next_token(lexer);
-
-        // `^` groups to the right: 2 ^ 3 ^ 2 is 2 ^ 9.
-        next_min := precedence(token.op) + ifx token.op == .POWER then 0 else 1;
-        right := parse_expression(lexer, next_min);
-
+        right := read_operand(lexer);
         if !right return null;
 
-        node := New(Binary_Node);
-        node.kind = .BINARY;
-        node.op = token.op;
-        node.left = left;
-        node.right = right;
-        left = node;
+        left = binary(token.op, left, right);
     }
 
     return left;
 }
 ```
 
-`peek_token` reads a token and puts the lexer back with a `defer`. Parentheses are tokens too, and `parse_primary` reads the expression between them.
+A pointer used as a condition is true when it isn't null, which is what `while left` and `!right` rely on.
 
-## Enums and flags
+## Enums
 
-An enum is a set of named integer values. Where the expected enum type is known, a value is written with a leading dot. `print` shows the name, `cast(int)` the number. Values count up from zero unless one is given (`POWER :: 10;` inside the enum), and `enum u8` picks the storage type.
-
-`enum_flags` gives each value its own bit, for options that combine. A program could choose what to show for each input:
+Each member of an enum is a number underneath, counting up from 0 unless you say otherwise, and the type can be told how large that number is, as `Operator :: enum u8` does in the calculator. Printing a member prints its name, and you can cast in either direction:
 
 ```jai
 #import "Basic";
 
-Operator :: enum u8 {
-    ADD;
-    SUBTRACT;
-    MULTIPLY;
-    DIVIDE;
-}
-
-Show :: enum_flags {
-    TOKENS;
-    TREE;
-    RESULT;
+Status :: enum u16 {
+    OK :: 200;
+    CREATED;
+    NOT_FOUND :: 404;
 }
 
 main :: () {
-    op: Operator = .MULTIPLY;
-    print("% is % and takes % byte\n", op, cast(int) op, size_of(Operator));
-
-    show := Show.RESULT | .TREE;
-    print("%\n", show);
-    if show & .TREE print("print the tree\n");
-    show &= ~Show.TREE;
-    print("now %\n", show);
+    status := Status.CREATED;
+    print("% is %, stored in % bytes\n", status, cast(int) status, size_of(Status));
+    print("% is %\n", 404, cast(Status) 404);
 }
 ```
 
-A switch over an enum can be checked for completeness with `#complete` ([Switches, loops and `defer`](control-flow.md)).
-
-## Unions
-
-A token is a number with a value or an operator with an `Operator`, never both. A union stores one of its members at a time, all at the same address, so the token does not pay for both. A union does not record which member was written last, so it sits in a struct next to the kind that does. A `union` with no name inside a struct has its members reached directly:
+When the members are options that can be combined, declare an `enum_flags` instead. Its members get one bit each, `|` joins them, and `&` asks whether one is set. The calculator takes one to say what to print besides the answer:
 
 ```jai program=calculator/structs-and-enums.jai
-Token :: struct {
-    kind: Token_Kind;
-    union {
-        value: int; // when kind is NUMBER
-        op: Operator; // when kind is OPERATOR
-    }
+Show :: enum_flags {
+    TREE;
+    STEPS;
 }
 ```
 
-`#overlay(member)` puts one member on top of another in an ordinary struct, without a union around it. `jacket lint` flags reading a union member other than the one written last ([union_read](../reference/lint-rules.md)), and [Extensions/Variant](../extensions/variant.md) is a checked alternative.
+```jai program=calculator/structs-and-enums.jai
+    value, ok := calculate("(8 - 2) / 3 + 1", .TREE | .STEPS);
+    if ok print("= %\n", value);
+```
+
+The `show` parameter defaults to `0`, meaning no flags at all. Clearing one is a matter of `show &= ~.TREE`.
 
 ## Distinct types
 
-`#type,distinct T` makes a new type with `T`'s representation that does not mix with `T` or with other distinct types of it. A position in the source and a value being computed are both `int`, and adding one to the other is always a bug:
+A constant such as `Offset :: int;` is only another name for `int`, and the two mix freely. If you want the compiler to keep them apart, ask for a distinct type:
 
 ```jai compile_fail
 #import "Basic";
@@ -233,14 +225,12 @@ Token :: struct {
 Offset :: #type,distinct int;
 
 main :: () {
-    pos: Offset = 4;
-    total := 10;
-    print("%\n", total + pos);
+    position: Offset = 4;
+    length := 10;
+    print("%\n", position + length);
 }
 ```
 
-A `cast(int)` converts on purpose. `#type,isa T` is the looser variant: a value of the new type converts to `T` on its own.
+A distinct type is stored like the one it was made from, and literals still work with it, so `position + 1` is an `Offset`. Mixing it with an ordinary `int` variable takes a `cast`, which is the point when both are numbers that mean different things.
 
-The program is now in three parts, tokenizing, parsing and evaluating, and the answers are right. Errors do not say where they happened: `2 * (3 +` is reported as "not an expression" with no location. `peek_token` tokenizes every token twice, and every node comes from `New` and is never freed. The next chapter keeps the tokens in an array, points into the source instead of copying it, and builds error messages that show the place.
-
-The references have every detail: [structs](../spec/structs/structs.md), [using](../spec/basics/using.md), [enums](../spec/types/enums.md) and [unions](../spec/types/unions.md).
+The reference pages on [structs](../spec/structs/structs.md), [enums](../spec/types/enums.md) and [unions](../spec/types/unions.md) cover layout, notes and the rest.

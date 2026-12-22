@@ -1,83 +1,84 @@
 # Switches, loops and `defer`
 
-Tokens currently use characters as their kinds, with `#char "0"` meaning a number and `0` meaning the end, and the operators are handled by a chain of `if`s that nothing checks. An enum, switches and `#complete` replace both, and `defer` adds tracing that an early `return` cannot skip.
+The calculator currently identifies an operator by its character, and `apply` works through a chain of `if`s that ends by assuming anything left over must be division. That holds up only as long as nobody adds an operator, and we're about to add one, `^` for powers, along with `x` as a second way of writing multiplication.
 
-Jai has no `switch` keyword. Comparing one value against many is a form of `if`, with cases that never fall through by accident.
+## Naming the operators
 
-## `if ==` as a switch
+An `enum` lists the values a type can have:
 
-`if value == { ... }` lists cases. Each `case` takes a constant and runs until the next `case`; a bare `case;` is the default. A token's kind and an operator each become an enum, a set of named values written with a leading dot where the type is known ([Structs, enums and unions](structs-and-enums.md) covers enums in full):
-
-```jai program=calculator/control-flow-1.jai
-Token_Kind :: enum {
-    END;
-    NUMBER;
-    OPERATOR;
-    UNKNOWN;
-}
-
+```jai program=calculator/control-flow.jai
 Operator :: enum {
     ADD;
     SUBTRACT;
     MULTIPLY;
     DIVIDE;
+    POWER;
 }
 ```
 
-`next_token` returns both, and a switch maps each operator character to its `Operator`. A character with no case falls out of the switch to the digit check below it:
+A member is written `Operator.ADD`, or just `.ADD` wherever the compiler already knows which enum you're talking about, as in a comparison, an argument or a `return`. That's why the chains can now say which operators they want with `.[.ADD, .SUBTRACT]`, an array literal, where they used to pass a string of characters.
 
-```jai program=calculator/control-flow-1.jai
-next_token :: (source: string, pos: int) -> kind: Token_Kind, value: int, op: Operator, next: int {
-    i := pos;
-    while i < source.count && source[i] == #char " " i += 1;
-    if i == source.count return .END, 0, .ADD, i;
+## Switching on a value
 
-    c := source[i];
-    if c == {
-        case #char "+"; return .OPERATOR, 0, .ADD, i + 1;
-        case #char "-"; return .OPERATOR, 0, .SUBTRACT, i + 1;
+Turning characters into operators is a choice between several constants, and for that you write `if value == {` followed by one `case` for each of them:
+
+```jai program=calculator/control-flow.jai
+// The operator at `pos` or after some spaces, and the position just after it.
+read_operator :: (source: string, pos: int) -> op: Operator, found: bool, next: int {
+    at := skip_spaces(source, pos);
+    if at == source.count return .ADD, false, at;
+
+    if source[at] == {
+        case #char "+"; return .ADD, true, at + 1;
+        case #char "-"; return .SUBTRACT, true, at + 1;
         case #char "x"; #through;
-        case #char "*"; return .OPERATOR, 0, .MULTIPLY, i + 1;
-        case #char "/"; return .OPERATOR, 0, .DIVIDE, i + 1;
+        case #char "*"; return .MULTIPLY, true, at + 1;
+        case #char "/"; return .DIVIDE, true, at + 1;
+        case #char "^"; return .POWER, true, at + 1;
     }
 
-    if !is_digit(c) return .UNKNOWN, 0, .ADD, i + 1;
-
-    value := 0;
-
-    while i < source.count && is_digit(source[i]) {
-        value = value * 10 + (source[i] - #char "0");
-        i += 1;
-    }
-
-    return .NUMBER, value, .ADD, i;
+    return .ADD, false, at;
 }
 ```
 
-A case runs only its own statements. To continue into the next case's statements, end a case with `#through`, which is how `x` and `*` both multiply. A forgotten `break` cannot run the wrong case, because there is nothing to forget.
-
-The switch works on integers, enums, strings and types. Case values must be constants and may not repeat; switching on a struct or an array is an error. A prompt could take commands as well as expressions:
+A case ends where the next one begins, without anything like a `break` at the bottom. When you do want two values to share a body, as `x` and `*` do here, you write `#through;` to carry on into the following case. Case values have to be constants, and they aren't limited to numbers: strings work too, and a bare `case;` catches whatever wasn't listed.
 
 ```jai
 #import "Basic";
 
 main :: () {
-    for string.["help", "quit", "1 + 1"] {
+    for string.["help", "quit", "2 + 2"] {
         if it == {
             case "help"; print("type an expression, or quit\n");
             case "quit"; print("bye\n");
-            case; print("evaluate %\n", it);
+            case;        print("evaluating %\n", it);
         }
     }
 }
 ```
 
-## `#complete`
+## Making sure nothing is missed
 
-Marking a switch on an enum `#complete` makes the compiler check that every value has a case. A default `case;` does not count, so adding a value to the enum later points at every switch that needs updating. `2 ^ 10` is not an expression yet. Add `POWER` to `Operator` and a `^` case to `next_token`, but not to `apply`:
+With the operators in an enum, `apply` can be a switch as well, and here it pays to add `#complete`:
+
+```jai program=calculator/control-flow.jai
+apply :: (op: Operator, a: float64, b: float64) -> float64 {
+    if #complete op == {
+        case .ADD; return a + b;
+        case .SUBTRACT; return a - b;
+        case .MULTIPLY; return a * b;
+        case .DIVIDE; return a / b;
+        case .POWER; return pow(a, b);
+    }
+
+    return 0;
+}
+```
+
+`#complete` asks the compiler to check that every member of the enum has a case. Without it, a switch quietly does nothing for a value it doesn't list, which in `apply` would mean that a newly added operator evaluates to 0 and you find out by noticing a wrong answer. Here is what happens instead if `POWER` is added to the enum and `apply` is forgotten:
 
 ```jai compile_fail program=calculator/fails/control-flow.jai
-apply :: (op: Operator, a: int, b: int) -> int {
+apply :: (op: Operator, a: float64, b: float64) -> float64 {
     if #complete op == {
         case .ADD; return a + b;
         case .SUBTRACT; return a - b;
@@ -89,80 +90,123 @@ apply :: (op: Operator, a: int, b: int) -> int {
 }
 ```
 
-The build stops at the switch and reports `POWER` as missing. Add the case and it compiles:
+The `pow` comes from the `Math` module. As for where `^` goes in the grammar, it binds tighter than `*`, and it groups from the right, so that `2 ^ 3 ^ 2` means `2 ^ 9`. That doesn't fit `read_chain`, which combines from the left, so it gets a procedure of its own between `read_product` and `read_value`, one that reads the exponent by calling itself:
 
 ```jai program=calculator/control-flow.jai
-        case .POWER;
-            result := 1;
-            for 1..b result *= a;
+// A power groups from the right: `2 ^ 3 ^ 2` is `2 ^ 9`.
+read_power :: (source: string, pos: int, trace: bool) -> value: float64, next: int, ok: bool {
+    value, next, ok := read_value(source, pos, trace);
+    if !ok return value, next, false;
 
-            return result;
+    op, found, after := read_operator(source, next);
+    if !found || op != .POWER return value, next, true;
+
+    exponent: float64;
+    exponent, next, ok = read_power(source, after, trace);
+    if !ok return 0, next, false;
+
+    value = apply(.POWER, value, exponent);
+    if trace show_step(source, pos, next, value);
+
+    return value, next, true;
+}
 ```
 
-A value outside the enum's members can still reach the switch at run time, through a cast; a `#complete` switch with no default then stops the program with a message instead of running no case.
+## Loops
 
-## `for` over arrays
-
-Over an array, `for` gives each element as `it` and its index as `it_index`. `for value, index: array` renames them. Two prefixes change the walk: `for *` gives a pointer to each element, so the body can change the array, and `for <` walks backwards.
-
-Inside a `for` over a resizable array, `remove it;` deletes the current element. The calculator collects its inputs in a resizable array (`[..] string`, from [Arrays and strings](arrays-and-strings.md)) and drops the blank ones:
+`main` now has a list of input lines, some of which are blank or comments, and skips those with `continue`:
 
 ```jai program=calculator/control-flow.jai
-main :: () {
-    inputs: [..] string;
-
-    defer array_free(inputs);
-
-    array_add(*inputs, "12 + 30 - 2", "", "6 x 7", "2 ^ 10", "", "1 + 2 * 3", "4 $ 4");
-    for inputs if it == "" remove it;
+    inputs := string.["# the basics", "2 + 3 * 4", "10 / 4", "", "6 x 7", "2 ^ 3 ^ 2", "2 *"];
 
     for inputs {
-        result, ok := evaluate(it, trace = it_index < 2);
-        if ok print("% = %\n", it, result);
+        if !it.count || it[0] == #char "#" continue;
+
+        value, ok := evaluate(it);
+        if ok print("% = %\n", it, value);
         else print("%: not an expression\n", it);
+    }
+```
+
+A `for` over an array has a few more forms than we need here. Writing `for value, index: numbers` names the element and its position, which matters once loops are nested and there would otherwise be two things called `it`. `for *` gives you a pointer to each element so that you can change it in place, and `for <` goes from the back to the front. In a resizable array you can also `remove` the current element, which is quick because the last element is moved into the gap, at the price of the order.
+
+```jai
+#import "Basic";
+
+main :: () {
+    numbers: [..] int;
+    defer array_free(numbers);
+    array_add(*numbers, 1, 2, 4, 6, 7, 8, 9);
+
+    for numbers if it % 2 == 0 remove it;
+    print("odd: %\n", numbers);
+
+    for * numbers it.* *= 10;
+    for < value, index: numbers print("% is %\n", index, value);
+}
+```
+
+A plain `break` or `continue` applies to the innermost loop. To get out of an outer one, name the variable of the loop you mean:
+
+```jai
+#import "Basic";
+
+main :: () {
+    for row: 1..9 {
+        for column: row..9 {
+            if row * column == 42 {
+                print("% x % = 42\n", row, column);
+                break row;
+            }
+        }
     }
 }
 ```
 
-`remove` moves the last element into the hole, which keeps removal cheap but does not keep the order, and the moved element is visited next. That is why `4 $ 4` is evaluated second; `array_ordered_remove_by_index` keeps the order. `while name := condition` binds the condition's value to `name` and labels the loop, so `break name` can leave it from inside a nested loop. A `for` over your own data structure goes through a macro you write, covered in [Macros and custom iteration](macros.md).
+A `while` loop can be named this way too if its condition is a declaration, `while x := next_value()`, which also keeps looping for as long as the value it declares is true or non-zero.
 
 ## `defer`
 
-`defer` schedules a statement for the end of the enclosing block, however the block ends: falling off the end, `return`, `break` or `continue`. Several `defer`s run in reverse order, last first. `defer array_free(inputs);` above frees the array when `main` ends, written next to the declaration it undoes.
+`defer` puts off a statement until the enclosing scope ends. It runs however the scope is left, whether by falling off the end, by `return` or by `break`, and when there are several, the last one deferred runs first.
 
-`evaluate` has four `return`s, three of them for errors. Its trace should print a closing line on every one of them, and one `defer` does that:
+```jai
+#import "Basic";
 
-```jai program=calculator/control-flow.jai
-evaluate :: (source: string, trace := false) -> result: int, ok: bool {
-    if trace print("> %\n", source);
+visit :: (id: int) -> bool {
+    print("opening %\n", id);
+    defer print("closing %\n", id);
 
-    defer if trace print("< %\n", source);
+    if id < 0 return false;
 
-    kind, total, _, pos := next_token(source, 0);
-    if kind != .NUMBER return 0, false;
+    defer print("saving %\n", id);
+    print("working on %\n", id);
+    return true;
+}
 
-    while true {
-        op_kind, _, op, after_op := next_token(source, pos);
-        if op_kind == .END break;
-        if op_kind != .OPERATOR return 0, false;
-
-        number_kind, value, _, after_number := next_token(source, after_op);
-        if number_kind != .NUMBER return 0, false;
-
-        total = apply(op, total, value);
-        if trace print("  % % -> %\n", op, value, total);
-
-        pos = after_number;
-    }
-
-    return total, true;
+main :: () {
+    visit(1);
+    visit(-1);
 }
 ```
 
-The early `return` for `4 $ 4` still prints the closing line. A `return` added later cannot skip it either. A `defer` only runs if it was reached: one written after an early `return` does not run on that return.
+The second call returns before reaching the `defer` that saves, so only the closing happens. The deferred statement is also evaluated when it runs, not when it's written, so it sees whatever values the variables hold by then.
 
-`defer` works on blocks, not on objects. Nothing runs when a struct goes out of scope or is copied, which keeps copies cheap and makes every cleanup visible in the code.
+Releasing things is the most common use, like the `defer array_free(numbers);` above, but it suits any change that has to be undone. The calculator's trace indents each step by how deeply it's parenthesized, using a global counter that `read_value` raises on the way into parentheses:
 
-Operators are still applied from left to right, so `1 + 2 * 3` is 9, and parentheses are not read. Both need the expression as a tree, and `next_token` already returns four results that every caller has to unpack. The next chapter adds structs for tokens and nodes.
+```jai program=calculator/control-flow.jai
+    if source[start] == #char "(" {
+        depth += 1;
+        defer depth -= 1;
 
-The [control flow reference](../spec/statements/control-flow.md) lists every loop and case rule.
+        value, next, ok := read_sum(source, start + 1, trace);
+        close := skip_spaces(source, next);
+
+        if !ok || close == source.count || source[close] != #char ")" return 0, close, false;
+
+        return value, close + 1, true;
+    }
+```
+
+That block can be left in two places, and a missing decrement on either would leave every later trace indented too far. With `defer`, the decrement is written once, next to the increment it undoes. (The `defer` belongs to the braces of the `if`, so it runs as soon as they're left, not at the end of `read_value`.)
+
+The [control flow reference](../spec/statements/control-flow.md) lists the remaining rules for loops and cases.

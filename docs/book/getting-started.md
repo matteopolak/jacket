@@ -1,10 +1,10 @@
 # Installation and a first program
 
-Jacket is a toolchain for the Jai language. At its center is the compiler, `jaic`, and around that are a formatter, a linter and a language server for your editor. The command you will type most is `jacket`, which runs the others on a project.
+Jacket is a toolchain for Jai. It comes with a compiler called `jaic`, a formatter, a linter and a language server for your editor, and most of the time you'll reach all of them through a single command, `jacket`.
 
 ## Installing
 
-On macOS or Linux, use Homebrew or the install script:
+On macOS and Linux you can install it with Homebrew or with the install script, whichever you prefer:
 
 ```sh
 brew install matteopolak/tap/jacket
@@ -12,57 +12,47 @@ brew install matteopolak/tap/jacket
 curl -fsSL https://jacket.matteopolak.com/install.sh | sh
 ```
 
-On Windows, in PowerShell:
+On Windows there is a PowerShell script:
 
 ```powershell
 irm https://jacket.matteopolak.com/install.ps1 | iex
 ```
 
-Or with [Scoop](https://scoop.sh):
+and a [Scoop](https://scoop.sh) bucket:
 
 ```powershell
 scoop bucket add jacket https://github.com/matteopolak/scoop-bucket
 scoop install jacket/jacket
 ```
 
-To build native programs you also need a linker and your system's libraries. A machine that is already used for development usually has them. If yours doesn't, [Prerequisites](../tools/prerequisites.md) says what to install on each system. For other ways to install Jacket, such as Nix, and for the editor extensions, see [install channels](../tools/install.md).
+Building native programs also takes a linker and your system's libraries, which a machine that's already set up for development will usually have. [Prerequisites](../tools/prerequisites.md) lists what to install if yours doesn't, and [install channels](../tools/install.md) covers Nix, prebuilt archives and the editor extensions. Once that's done, `jacket --version` should tell you which version you have.
 
-To check that the install worked, ask for the version:
+## A first program
 
-```sh
-jacket --version
-```
-
-## Hello, world
-
-A complete program is only a few lines long. Press Run to compile and run it here in your browser, then change the text and run it again.
-
-```jai
-#import "Basic";
-
-main :: () {
-    print("Hello, world!\n");
-}
-```
-
-The first line imports the `Basic` module. That is where `print` comes from, along with most of what an everyday program needs. The program starts at `main`, a procedure that takes no arguments, and `print` writes to standard output.
-
-Jai declares a constant with `name :: value`. A procedure is a constant too, one whose value is a block of code, so `main` is declared the same way as a number, a type or a module.
-
-`print` can also put values into the text. It replaces each `%` with the next argument, of any type:
+Put this in a file called `hello.jai`, or change it and run it right here:
 
 ```jai
 #import "Basic";
 
 main :: () {
     year := 2026;
-    print("% has % days, and pi is about %.\n", year, 365, 3.14159);
+    print("Hello! % has % days.\n", year, 365);
 }
 ```
 
-## A project
+`Basic` is the module that `print` comes from, along with most of the other things an ordinary program reaches for, and `main` is where execution starts. Each `%` in the string is replaced by the next argument, and `print` works out how to write it from the argument's type.
 
-One file is enough for trying something out. For a program you mean to keep, make a project: a folder with a `jacket.toml` that records how to build it. `jacket new` sets one up:
+The two colons in `main :: ()` declare a constant. Procedures are constants whose value happens to be code, which is why `main` is declared in the same way you would name a number or a type, whereas `year :=`, with a colon and an equals sign, declares an ordinary variable.
+
+To run the file on your own machine, hand it to `jacket`:
+
+```sh
+jacket run hello.jai
+```
+
+## Starting a project
+
+A single file is fine for trying things out, but for anything you intend to keep it's worth letting `jacket new` set up a folder:
 
 ```console cwd=../examples/getting-started/new
 $ jacket new hello
@@ -74,7 +64,7 @@ $ jacket new hello
 ✓ created hello
 ```
 
-The program itself is in `main.jai`:
+Your program goes in `main.jai`:
 
 ```jai fragment program=../examples/getting-started/hello/main.jai
 #import "Basic";
@@ -84,18 +74,16 @@ main :: () {
 }
 ```
 
-`jacket.toml` names the file to build first:
+`jacket.toml` is the project's configuration. Besides noting which version of Jacket made the project, it says where a build starts:
 
 ```toml
 [project]
 entry = ["build.jai"]
 ```
 
-`build.jai` is a small Jai program too, but it runs during compilation, and its job is to say how `main.jai` gets built: what the executable is called and which compiler options to use. You can leave it alone until you need something unusual. [Build programs](build-programs.md) explains how it works.
+That entry is `build.jai` and not `main.jai`. The build file is written in Jai as well, but it runs while the compiler is running, and it decides how `main.jai` gets built, including what the executable is called and which options it's compiled with. You can ignore the generated one for a long while, until the day you want your build to do something that a settings file couldn't express, which is what [Build programs](build-programs.md) is about.
 
-## Building and running
-
-Inside the project folder, `jacket run` builds the program and starts it:
+From inside the folder, `jacket run` builds the project and then starts it:
 
 ```console cwd=../examples/getting-started/hello
 $ jacket run
@@ -114,30 +102,23 @@ $ jacket run
 Hello from hello!
 ```
 
-If you only want the executable, run `jacket build`. Either way, it ends up in `target/out/<platform>/debug/` inside the project. `debug` is the build profile: not optimized, with the safety checks on, which is what you want while you are writing code. `jacket build --release` makes an optimized build instead. [Build profiles and the output folder](build-profiles.md) covers both.
+The rows above the program's own output show where the build spent its time, with `build.jai` counted separately from the program it builds. If all you want is the executable, `jacket build` does the same work and stops short of running anything.
+
+What you get by default is a debug build, which compiles quickly and keeps the runtime checks on, so that an index past the end of an array stops the program on the line that did it. When you want an optimized build without those checks, add `--release`. The two go into separate folders under `target/out/`, and [Build profiles and the output folder](build-profiles.md) has the details.
 
 ## When it doesn't compile
 
-The compiler tells you where a mistake is and why it is one. This program tries to put text in a number:
+The compiler will refuse this program, which tries to store a string in an integer:
 
 ```jai compile_fail
 #import "Basic";
 
 main :: () {
-    count: int = "three";
-    print("%\n", count);
+    port: int = "8080";
+    print("listening on %\n", port);
 }
 ```
 
-`count: int` declares a variable of type `int`, but `"three"` is a `string`. The error points at two places: first the value that doesn't fit, then the `int` that it was expected to match. Change `"three"` to `3` and run it again.
+The message marks both ends of the disagreement, the value that didn't fit and the declaration that says what was expected, which saves you a search when the two are far apart. Jai won't parse the text into a number on your behalf, so the fix here is to write `8080` without the quotes.
 
-## Commands so far
-
-| Command | Does |
-| --- | --- |
-| `jacket new NAME` | makes a project folder |
-| `jacket build` | builds the project into `target/out/` |
-| `jacket run` | builds, then runs the program |
-| `jacket run -- ARGS` | passes `ARGS` to the program |
-
-The [tools reference](../reference/tools.md) lists every command and flag.
+The [tools reference](../reference/tools.md) lists the rest of `jacket`'s commands. The ones you're likely to want soon are `jacket check`, which type-checks without producing anything, and `jacket fmt`, which formats your code.
