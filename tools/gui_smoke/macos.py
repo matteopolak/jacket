@@ -111,6 +111,7 @@ class MacDesktop(Desktop):
         self.down = None
         self.target = None  # the pid of the program under test
         self.held = set()  # keys and buttons whose press was let through
+        self.sizes = {}  # window number -> the content size the program reports
 
     def on_screen(self):
         """`(pid, layer, bounds)` of the windows on screen, front to back."""
@@ -178,15 +179,25 @@ class MacDesktop(Desktop):
             cf.CFRelease(info)
         return (0, 0, 1, 1)
 
-    def client_rect(self, window):
-        x, y, w, h = self.bounds(window)
-        return round(x), round(y + TITLE_BAR), round(w), max(round(h - TITLE_BAR), 1)
+    def report_handle(self, window):
+        return window[0]
 
-    def content_origin(self, window, content_height):
+    def content_sizes(self, sizes):
+        self.sizes = dict(sizes)
+
+    def client_rect(self, window):
         # A program that draws its own title bar covers the whole window, one with the system's does not: in both, its
-        # content ends at the window's bottom.
-        x, y, _, height = self.bounds(window)
-        return round(x), round(y + height - content_height)
+        # content ends at the window's bottom. A window the program does not report has the system's.
+        x, y, w, h = self.bounds(window)
+        _, height = self.sizes.get(window[0], (w, h - TITLE_BAR))
+        return round(x), round(y + h - height), round(w), max(round(height), 1)
+
+    def clear_of_buttons(self, window, x, y):
+        # Only a program's own title bar has the close button over its content.
+        left, top, _, _ = self.bounds(window)
+        if y < top + TITLE_BAR and x < left + TRAFFIC_LIGHTS:
+            x = round(left + TRAFFIC_LIGHTS)
+        return x, y
 
     def responsive(self, window, timeout):
         return any(w == window for w in self.windows_of(window[1]))

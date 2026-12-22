@@ -24,9 +24,16 @@ class Desktop:
         """The drawable area of `window` in screen pixels, as `(x, y, width, height)`."""
         raise NotImplementedError
 
-    def content_origin(self, window, content_height):
-        """The screen point the program's own coordinates start at, given the height it reports for `window`."""
-        x, y, _, _ = self.client_rect(window)
+    def report_handle(self, window):
+        """The handle the program's widget report gives `window`."""
+        return window
+
+    def content_sizes(self, sizes):
+        """The `(width, height)` the program last reported for each window, by handle. A driver whose system does not
+        say where a window's content starts works it out from these."""
+
+    def clear_of_buttons(self, window, x, y):
+        """`(x, y)`, a point of `window`'s content, moved off any button of the system's frame that lies over it."""
         return x, y
 
     def frame_point(self, window, spot):

@@ -244,7 +244,7 @@ class Run:
         # time may be the program's new window (a restart opens it as the old one closes).
         # A window the program reports is its own (a pane dragged out); any other is a dialog.
         own = set(self.report.size) if self.report else set()
-        extras = {w for w in windows if w != self.window and w not in own}
+        extras = {w for w in windows if w != self.window and self.desktop.report_handle(w) not in own}
         for extra in extras & self.extras:
             self.note(f"closing extra window {extra}")
             self.desktop.dismiss(extra)
@@ -330,6 +330,7 @@ class Run:
             late = time.monotonic() > deadline
             if text and (late or text == previous):
                 report = widgets.parse_report(text)
+                self.desktop.content_sizes(report.size)
                 # A count that went down is a new process: the program restarted.
                 if late or after is None or report.events != after:
                     if after is None or report.events != after:
@@ -348,8 +349,9 @@ class Run:
             time.sleep(0.05)
 
     def screen_point(self, widget):
-        window = widget.window if widget.window in self.desktop.windows_of(self.process.pid) else self.window
-        left, top = self.desktop.content_origin(window, self.report.size[widget.window][1])
+        windows = self.desktop.windows_of(self.process.pid)
+        window = next((w for w in windows if self.desktop.report_handle(w) == widget.window), self.window)
+        left, top, _, _ = self.desktop.client_rect(window)
         self.desktop.focus(window)
         return left + widget.point[0], top + widget.point[1]
 
@@ -583,7 +585,7 @@ def perform(desktop, window, step):
 
     def point(x, y):
         left, top, width, height = desktop.client_rect(window)
-        return round(left + x * width), round(top + y * height)
+        return desktop.clear_of_buttons(window, round(left + x * width), round(top + y * height))
 
     def go(x, y):
         desktop.move(*point(x, y))

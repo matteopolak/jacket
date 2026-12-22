@@ -91,6 +91,15 @@ class FakeDesktop:
     def responsive(self, window, timeout):
         return window in self.answering
 
+    def report_handle(self, window):
+        return window
+
+    def content_sizes(self, sizes):
+        pass
+
+    def clear_of_buttons(self, window, x, y):
+        return x, y
+
     def describe(self, window):
         self.described = True
         return "described"
@@ -377,13 +386,21 @@ class ExplorerTests(unittest.TestCase):
 
 @unittest.skipUnless(sys.platform == "darwin", "the macOS driver loads Apple's frameworks")
 class MacDriverTests(unittest.TestCase):
-    def test_widgets_are_reached_in_a_window_that_draws_its_own_title_bar(self):
+    def test_the_content_starts_where_the_reported_height_puts_it(self):
         import macos
 
-        desktop = type("Window", (), {"bounds": lambda self, window: (10.0, 25.0, 800.0, 684.0)})()
-        origin = macos.MacDesktop.content_origin
-        self.assertEqual(origin(desktop, None, 684), (10, 25))  # an integrated title bar: the content is the window
-        self.assertEqual(origin(desktop, None, 656), (10, 53))  # the system's title bar above the content
+        desktop = macos.MacDesktop.__new__(macos.MacDesktop)
+        desktop.sizes = {}
+        desktop.bounds = lambda window: (10.0, 25.0, 800.0, 684.0)
+        window = (41, 7)
+        self.assertEqual(desktop.client_rect(window), (10, 53, 800, 656))  # unreported: the system's title bar
+        desktop.content_sizes({41: (800, 656)})
+        self.assertEqual(desktop.client_rect(window), (10, 53, 800, 656))
+        desktop.content_sizes({41: (800, 684)})
+        self.assertEqual(desktop.client_rect(window), (10, 25, 800, 684))  # an integrated title bar
+        self.assertEqual(desktop.clear_of_buttons(window, 20, 30), (10 + macos.TRAFFIC_LIGHTS, 30))  # off the close button
+        self.assertEqual(desktop.clear_of_buttons(window, 400, 30), (400, 30))
+        self.assertEqual(desktop.clear_of_buttons(window, 20, 200), (20, 200))
 
     def test_a_press_on_the_title_bar_misses_the_window_buttons(self):
         import macos
@@ -453,9 +470,6 @@ class ScreenDesktop(FakeDesktop):
 
     def client_rect(self, window):
         return 100, 50, 200, 100
-
-    def content_origin(self, window, content_height):
-        return 100, 50
 
     def frame_point(self, window, spot):
         return 0, 0

@@ -7,6 +7,8 @@
 Report_Files :: #import "File_Utilities";
 Report_Env :: #import "internal/environment";
 
+#if OS == .MACOS Report_Cocoa :: #import "internal/window/cocoa";
+
 REPORT_VERSION :: 1;
 
 // A program that changes on every frame never settles, so after this many such frames in a row the report is written
@@ -32,7 +34,7 @@ Report_Widget :: struct {
 }
 
 Report_Window :: struct {
-    handle: u64; // the system's window: an X11 window, an HWND or an NSWindow; 0 headless
+    handle: u64; // the system's id of the window: an X11 window, an HWND or an NSWindow's window number; 0 headless
     width: int; // pixels
     height: int;
     focus: string; // the id of the widget with keyboard focus, or ""
@@ -118,13 +120,19 @@ describe_ui :: (owner: *UI_State) -> Report {
 
         prefix := ifx it.ui == owner then "main" else tprint("window %", it.id.id);
 
-        array_add(*result.windows, describe_window(it.ui, cast(u64) it.native, it.scale, prefix));
+        array_add(*result.windows, describe_window(it.ui, system_window(cast(u64) it.native), it.scale, prefix));
     }
 
     return result;
 }
 
 #scope_file
+
+// The number other programs know the window by.
+system_window :: (native: u64) -> u64 {
+    #if OS == .MACOS return Report_Cocoa.result_message(cast(*void) native, "windowNumber", u64);
+    else return native;
+}
 
 settled :: (ui: *UI_State) -> bool {
     if ui.animating.count || ui.input.events.count || ui.layout_pending || ui.paint_pending return false;
