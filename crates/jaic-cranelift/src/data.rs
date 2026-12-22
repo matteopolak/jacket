@@ -8,11 +8,14 @@ use cranelift_module::{DataDescription, DataId, FuncId, Linkage, Module, ModuleR
 use cranelift_object::ObjectModule;
 use jaic::abi::Arch;
 use jaic::fxhash::HashMap;
-use jaic::ir::{ArmSha, Linkage as IrLinkage, Program, RelocTarget, X86Fence, X86Prefetch, X86Sha};
+use jaic::ir::{
+    ArmSha, Linkage as IrLinkage, Program, RelocTarget, Ty, X86Fence, X86Inst, X86Prefetch, X86Sha,
+};
 use jaic::target::Target;
 
 use super::abi::{Lowered, lower_sig};
 use super::record::{Ident, Idents};
+use super::x86_inst;
 use super::{Error, R, unsupported};
 
 /// What a foreign symbol is to the code that uses it.
@@ -77,6 +80,8 @@ pub(crate) enum Helper {
     /// x86-64 SHA extension instruction: `jaic.sha256rnds2(dst, a, b, wk)` stores the result on
     /// the 16-byte values at `a`, `b` (and `wk`) at `dst`.
     Sha(X86Sha),
+    /// An x86-64 instruction an `#asm` block names, on operands of this size (`x86_inst`).
+    X86Inst(X86Inst, Ty),
     /// arm64 SHA instruction: `jaic.arm_sha256h(dst, a, b, c)` stores the result on the values at
     /// `a`, `b` and `c` at `dst`.
     ArmSha(ArmSha),
@@ -102,8 +107,12 @@ pub(crate) enum Helper {
 }
 
 impl Helper {
-    fn name(self) -> &'static str {
-        match self {
+    fn name(self) -> Cow<'static, str> {
+        if let Helper::X86Inst(op, ty) = self {
+            return Cow::Owned(x86_inst::name(op, ty));
+        }
+
+        Cow::Borrowed(match self {
             Helper::Memcmp => "memcmp",
             Helper::Write => "write",
             Helper::Sin => "sin",
@@ -189,7 +198,8 @@ impl Helper {
             Helper::Floatuntisf => "__floatuntisf",
             Helper::Fixdfti => "__fixdfti",
             Helper::Fixunsdfti => "__fixunsdfti",
-        }
+            Helper::X86Inst(..) => unreachable!("named above"),
+        })
     }
 
     /// The machine code of a helper defined in the program as bytes: instructions Cranelift
@@ -221,6 +231,7 @@ impl Helper {
             | Helper::Fence(_)
             | Helper::Prefetch(_)
             | Helper::Sha(_)
+            | Helper::X86Inst(..)
             | Helper::Random {
                 ..
             }
@@ -250,6 +261,7 @@ impl Helper {
             Helper::Fence(kind) => machine_code::x64_fence(kind),
             Helper::Prefetch(hint) => machine_code::x64_prefetch(hint, win64),
             Helper::Sha(op) => machine_code::x64_sha(op, win64),
+            Helper::X86Inst(op, ty) => x86_inst::code(op, ty, win64),
             Helper::Random {
                 seed,
                 bits,
@@ -272,6 +284,7 @@ impl Helper {
                 | Helper::Fence(_)
                 | Helper::Prefetch(_)
                 | Helper::Sha(_)
+                | Helper::X86Inst(..)
                 | Helper::ArmSha(_)
                 | Helper::Random { .. }
                 | Helper::Syscall
@@ -316,6 +329,7 @@ impl Helper {
                 &[],
             ),
             Helper::Fence(_) => (&[], &[]),
+            Helper::X86Inst(op, ty) => return x86_inst::signature(op, ty, call_conv),
             Helper::FiberSwitch => (&[I64, I64], &[]),
             Helper::FiberPrepare => (&[I64, I64, I64], &[I64]),
             Helper::Divti3 | Helper::Udivti3 | Helper::Modti3 | Helper::Umodti3 => {
@@ -531,7 +545,7 @@ impl Symbols {
 
         for helper in helpers_used(program, arch) {
             let name = helper.name();
-            let id = if let Some(&id) = by_name.get(name) {
+            let id = if let Some(&id) = by_name.get(&*name) {
                 id
             } else {
                 let linkage = if helper.is_local() {
@@ -540,7 +554,7 @@ impl Symbols {
                     Linkage::Import
                 };
                 let id = module
-                    .declare_function(name, linkage, &helper.signature(call_conv))
+                    .declare_function(&name, linkage, &helper.signature(call_conv))
                     .map_err(err)?;
 
                 by_name.insert(name.to_string(), id);
@@ -1019,6 +1033,7 @@ fn helpers_used(program: &Program, arch: Arch) -> Vec<Helper> {
                     add(Helper::ArmSha(op));
                 }
                 Intrinsic::Syscall if arch.is_x86_64() => add(Helper::Syscall),
+                Intrinsic::X86Inst(op, ty) if arch.is_x86_64() => add(Helper::X86Inst(op, ty)),
                 Intrinsic::WideInt(..) => {
                     for &helper in super::wide_int::helpers(call.op, arch) {
                         add(helper);

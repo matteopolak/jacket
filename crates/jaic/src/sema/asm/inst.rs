@@ -5,7 +5,7 @@ use super::helpers::{
 use super::model::{Alu, AsmArgs, AsmCtx, Flags, Op, Opd, Site, lookup_op};
 use crate::ast::{AsmInst, AsmSize};
 use crate::diagnostics::Code;
-use crate::ir::{BinOp, CmpOp, Intrinsic, Ty, UnOp};
+use crate::ir::{BinOp, CmpOp, Intrinsic, Ty, UnOp, Val, Vals, X86Inst};
 use crate::sema::err_help;
 use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::{Compiler, Result, Span, Value, err};
@@ -36,6 +36,21 @@ impl Compiler {
         }
 
         self.require_x86_64(name, span)
+    }
+
+    /// The results of the x86-64 instruction `op`, which native code for this target runs as
+    /// itself; `None` for any other target, where the caller computes them with ordinary
+    /// operations. A size the instruction does not have (`pext.b`) is the caller's to compute too.
+    pub(super) fn x86_inst(
+        &self,
+        f: &mut FnCtx,
+        op: X86Inst,
+        sz: Ty,
+        args: Vec<Val>,
+        returns: &[Ty],
+    ) -> Option<Vals> {
+        (self.options.cpu() == TargetCpu::X64 && op.has_size(sz))
+            .then(|| f.b.intrinsic(Intrinsic::X86Inst(op, sz), args, returns))
     }
 
     pub(super) fn asm_inst(
@@ -384,14 +399,41 @@ impl Compiler {
             Op::Movbe => {
                 want(2, 2)?;
                 let sz = self.asm_size(f, cx, inst, opds)?;
-                let v = self.asm_read(f, opds[1], sz, span)?;
-                let v = if sz == Ty::I8 {
-                    v
-                } else {
-                    bit_intrinsic(f, Intrinsic::Bswap, sz, v)
-                };
+                let native =
+                    self.options.cpu() == TargetCpu::X64 && X86Inst::MovbeLoad.has_size(sz);
 
-                self.asm_write(f, opds[0], sz, v, span)?;
+                match (opds[0], opds[1]) {
+                    (_, Opd::Mem(address)) if native => {
+                        let v =
+                            f.b.intrinsic(
+                                Intrinsic::X86Inst(X86Inst::MovbeLoad, sz),
+                                vec![address],
+                                &[sz],
+                            )
+                            .get(0);
+
+                        self.asm_write(f, opds[0], sz, v, span)?;
+                    }
+                    (Opd::Mem(address), _) if native => {
+                        let v = self.asm_read(f, opds[1], sz, span)?;
+
+                        f.b.intrinsic(
+                            Intrinsic::X86Inst(X86Inst::MovbeStore, sz),
+                            vec![address, v],
+                            &[],
+                        );
+                    }
+                    _ => {
+                        let v = self.asm_read(f, opds[1], sz, span)?;
+                        let v = if sz == Ty::I8 {
+                            v
+                        } else {
+                            bit_intrinsic(f, Intrinsic::Bswap, sz, v)
+                        };
+
+                        self.asm_write(f, opds[0], sz, v, span)?;
+                    }
+                }
             }
             Op::Movzx | Op::Movsx => {
                 want(2, 2)?;
@@ -660,13 +702,21 @@ impl Compiler {
                             of: Some(zero8),
                             pf: Some(odd),
                         };
-                        bit_intrinsic(f, Intrinsic::Popcount, sz, src)
+
+                        match self.x86_inst(f, X86Inst::Popcnt, sz, vec![src], &[sz]) {
+                            Some(r) => r.get(0),
+                            None => bit_intrinsic(f, Intrinsic::Popcount, sz, src),
+                        }
                     }
                     Op::Lzcnt | Op::Tzcnt => {
-                        let res = if op == Op::Lzcnt {
-                            bit_intrinsic(f, Intrinsic::Ctlz, sz, src)
+                        let (inst, portable) = if op == Op::Lzcnt {
+                            (X86Inst::Lzcnt, Intrinsic::Ctlz)
                         } else {
-                            bit_intrinsic(f, Intrinsic::Cttz, sz, src)
+                            (X86Inst::Tzcnt, Intrinsic::Cttz)
+                        };
+                        let res = match self.x86_inst(f, inst, sz, vec![src], &[sz]) {
+                            Some(r) => r.get(0),
+                            None => bit_intrinsic(f, portable, sz, src),
                         };
 
                         cx.flags.cf = Some(src_zero);
@@ -710,21 +760,34 @@ impl Compiler {
                 let a = self.asm_read(f, opds[1], sz, span)?;
                 let one = konst(f, sz, 1);
                 let zero = konst(f, sz, 0);
-                let (res, cf) = match op {
-                    Op::Blsr => {
-                        let m = bin(f, BinOp::Sub, sz, a, one);
-                        (bin(f, BinOp::And, sz, a, m), is_zero(f, sz, a))
-                    }
-                    Op::Blsi => {
-                        let m = bin(f, BinOp::Sub, sz, zero, a);
-                        let nz = is_zero(f, sz, a);
-
-                        (bin(f, BinOp::And, sz, a, m), flag_not(f, nz))
-                    }
-                    _ => {
-                        let m = bin(f, BinOp::Sub, sz, a, one);
-                        (bin(f, BinOp::Xor, sz, a, m), is_zero(f, sz, a))
-                    }
+                let inst = match op {
+                    Op::Blsr => X86Inst::Blsr,
+                    Op::Blsi => X86Inst::Blsi,
+                    _ => X86Inst::Blsmsk,
+                };
+                // CF says the source was zero, but for `blsi` that it was not.
+                let cf = is_zero(f, sz, a);
+                let cf = if op == Op::Blsi {
+                    flag_not(f, cf)
+                } else {
+                    cf
+                };
+                let res = match self.x86_inst(f, inst, sz, vec![a], &[sz]) {
+                    Some(r) => r.get(0),
+                    None => match op {
+                        Op::Blsr => {
+                            let m = bin(f, BinOp::Sub, sz, a, one);
+                            bin(f, BinOp::And, sz, a, m)
+                        }
+                        Op::Blsi => {
+                            let m = bin(f, BinOp::Sub, sz, zero, a);
+                            bin(f, BinOp::And, sz, a, m)
+                        }
+                        _ => {
+                            let m = bin(f, BinOp::Sub, sz, a, one);
+                            bin(f, BinOp::Xor, sz, a, m)
+                        }
+                    },
                 };
 
                 Self::set_logic_flags(f, cx, sz, res);

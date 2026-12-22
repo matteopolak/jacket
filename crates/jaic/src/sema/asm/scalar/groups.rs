@@ -5,6 +5,7 @@ use super::{
     ir, is_neg, is_zero, konst, ptr_of, resize, select, wide_mul,
 };
 use crate::diagnostics::Code;
+use crate::ir::X86Inst;
 use crate::sema::err_help;
 
 impl Compiler {
@@ -169,7 +170,10 @@ impl Compiler {
                 let sz = self.asm_size(f, cx, inst, opds)?;
                 let a = self.asm_read(f, opds[3], sz, span)?;
                 let b = self.asm_read(f, opds[2], sz, span)?;
-                let (hi, lo) = wide_mul(f, sz, a, b, false);
+                let (hi, lo) = match self.x86_inst(f, X86Inst::Mulx, sz, vec![a, b], &[sz, sz]) {
+                    Some(r) => (r.get(0), r.get(1)),
+                    None => wide_mul(f, sz, a, b, false),
+                };
 
                 self.asm_write(f, opds[1], sz, lo, span)?;
                 self.asm_write(f, opds[0], sz, hi, span)?;
@@ -187,12 +191,24 @@ impl Compiler {
                         cx.flags.of
                     },
                 );
-                let cin = resize(f, cin, Ty::I8, sz, false);
-                let t = bin(f, BinOp::Add, sz, a, b);
-                let res = bin(f, BinOp::Add, sz, t, cin);
-                let c1 = cmp(f, CmpOp::ULt, sz, t, a);
-                let c2 = cmp(f, CmpOp::ULt, sz, res, t);
-                let cout = Some(flag_or(f, c1, c2));
+                let native = if through_cf {
+                    X86Inst::Adcx
+                } else {
+                    X86Inst::Adox
+                };
+                let (res, cout) =
+                    if let Some(r) = self.x86_inst(f, native, sz, vec![a, b, cin], &[sz, Ty::I8]) {
+                        (r.get(0), r.get(1))
+                    } else {
+                        let cin = resize(f, cin, Ty::I8, sz, false);
+                        let t = bin(f, BinOp::Add, sz, a, b);
+                        let res = bin(f, BinOp::Add, sz, t, cin);
+                        let c1 = cmp(f, CmpOp::ULt, sz, t, a);
+                        let c2 = cmp(f, CmpOp::ULt, sz, res, t);
+
+                        (res, flag_or(f, c1, c2))
+                    };
+                let cout = Some(cout);
 
                 if through_cf {
                     cx.flags.cf = cout;
@@ -227,8 +243,12 @@ impl Compiler {
                 let sz = self.asm_size(f, cx, inst, opds)?;
                 let a = self.asm_read(f, opds[1], sz, span)?;
                 let b = self.asm_read(f, opds[2], sz, span)?;
-                let na = f.b.un(UnOp::Not, sz, a);
-                let res = bin(f, BinOp::And, sz, na, b);
+                let res = if let Some(r) = self.x86_inst(f, X86Inst::Andn, sz, vec![a, b], &[sz]) {
+                    r.get(0)
+                } else {
+                    let na = f.b.un(UnOp::Not, sz, a);
+                    bin(f, BinOp::And, sz, na, b)
+                };
 
                 Self::set_logic_flags(f, cx, sz, res);
                 self.asm_write(f, opds[0], sz, res, span)?;
@@ -238,6 +258,12 @@ impl Compiler {
                 let sz = self.asm_size(f, cx, inst, opds)?;
                 let src = self.asm_read(f, opds[1], sz, span)?;
                 let ctl = self.asm_read(f, opds[2], sz, span)?;
+                let inst = if op == XOp::Bextr {
+                    X86Inst::Bextr
+                } else {
+                    X86Inst::Bzhi
+                };
+                let native = self.x86_inst(f, inst, sz, vec![src, ctl], &[sz]);
                 let src = resize(f, src, sz, Ty::I64, false);
                 let ctl = resize(f, ctl, sz, Ty::I64, false);
                 let byte = konst(f, Ty::I64, 0xff);
@@ -270,7 +296,10 @@ impl Compiler {
 
                     (keep_low(f, src, idx), cf)
                 };
-                let res = resize(f, res, Ty::I64, sz, false);
+                let res = match native {
+                    Some(r) => r.get(0),
+                    None => resize(f, res, Ty::I64, sz, false),
+                };
 
                 Self::set_logic_flags(f, cx, sz, res);
                 cx.flags.cf = Some(cf);
@@ -281,10 +310,20 @@ impl Compiler {
                 let sz = self.asm_size(f, cx, inst, opds)?;
                 let src = self.asm_read(f, opds[1], sz, span)?;
                 let mask = self.asm_read(f, opds[2], sz, span)?;
-                let src = resize(f, src, sz, Ty::I64, false);
-                let mask = resize(f, mask, sz, Ty::I64, false);
-                let res = Self::deposit_extract(f, src, mask, op == XOp::Pdep);
-                let res = resize(f, res, Ty::I64, sz, false);
+                let inst = if op == XOp::Pdep {
+                    X86Inst::Pdep
+                } else {
+                    X86Inst::Pext
+                };
+                let res = if let Some(r) = self.x86_inst(f, inst, sz, vec![src, mask], &[sz]) {
+                    r.get(0)
+                } else {
+                    let src = resize(f, src, sz, Ty::I64, false);
+                    let mask = resize(f, mask, sz, Ty::I64, false);
+                    let res = Self::deposit_extract(f, src, mask, op == XOp::Pdep);
+
+                    resize(f, res, Ty::I64, sz, false)
+                };
 
                 self.asm_write(f, opds[0], sz, res, span)?;
             }
@@ -293,14 +332,19 @@ impl Compiler {
                 let sz = self.asm_size(f, cx, inst, opds)?;
                 let src = self.asm_read(f, opds[1], sz, span)?;
                 let c = self.asm_read(f, opds[2], sz, span)?;
-                let m = konst(f, sz, bits(sz) - 1);
-                let c = bin(f, BinOp::And, sz, c, m);
-                let op = match kind {
-                    ShiftKind::Shl => BinOp::Shl,
-                    ShiftKind::Shr => BinOp::LShr,
-                    _ => BinOp::AShr,
+                let (inst, op) = match kind {
+                    ShiftKind::Shl => (X86Inst::Shlx, BinOp::Shl),
+                    ShiftKind::Shr => (X86Inst::Shrx, BinOp::LShr),
+                    _ => (X86Inst::Sarx, BinOp::AShr),
                 };
-                let res = bin(f, op, sz, src, c);
+                let res = if let Some(r) = self.x86_inst(f, inst, sz, vec![src, c], &[sz]) {
+                    r.get(0)
+                } else {
+                    let m = konst(f, sz, bits(sz) - 1);
+                    let c = bin(f, BinOp::And, sz, c, m);
+
+                    bin(f, op, sz, src, c)
+                };
 
                 self.asm_write(f, opds[0], sz, res, span)?;
             }
@@ -308,11 +352,24 @@ impl Compiler {
                 want(3, 3)?;
                 let sz = self.asm_size(f, cx, inst, &opds[..2])?;
                 let src = self.asm_read(f, opds[1], sz, span)?;
-                let c = self.asm_read(f, opds[2], Ty::I8, span)?;
-                let c = resize(f, c, Ty::I8, sz, false);
-                let m = konst(f, sz, bits(sz) - 1);
-                let c = bin(f, BinOp::And, sz, c, m);
-                let res = bin(f, BinOp::Rotr, sz, src, c);
+                // The instruction takes only an immediate count.
+                let native = if let Opd::Imm(Imm::Int(n)) = opds[2] {
+                    let inst = X86Inst::Rorx((n & i128::from(bits(sz) - 1)) as u8);
+
+                    self.x86_inst(f, inst, sz, vec![src], &[sz])
+                } else {
+                    None
+                };
+                let res = if let Some(r) = native {
+                    r.get(0)
+                } else {
+                    let c = self.asm_read(f, opds[2], Ty::I8, span)?;
+                    let c = resize(f, c, Ty::I8, sz, false);
+                    let m = konst(f, sz, bits(sz) - 1);
+                    let c = bin(f, BinOp::And, sz, c, m);
+
+                    bin(f, BinOp::Rotr, sz, src, c)
+                };
 
                 self.asm_write(f, opds[0], sz, res, span)?;
             }
@@ -331,8 +388,14 @@ impl Compiler {
 
                 let acc = self.asm_read(f, opds[0], Ty::I32, span)?;
                 let data = self.asm_read(f, opds[1], src_sz, span)?;
-                let data = resize(f, data, src_sz, Ty::I64, false);
-                let crc = crc32c(f, acc, data, src_sz.numeric_size());
+                let crc = if let Some(r) =
+                    self.x86_inst(f, X86Inst::Crc32, src_sz, vec![acc, data], &[Ty::I32])
+                {
+                    r.get(0)
+                } else {
+                    let data = resize(f, data, src_sz, Ty::I64, false);
+                    crc32c(f, acc, data, src_sz.numeric_size())
+                };
 
                 self.asm_write(f, opds[0], Ty::I32, crc, span)?;
             }

@@ -214,6 +214,7 @@ mod intrinsics;
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 pub mod native_frame;
+mod x86_inst;
 use intrinsics::wide_int_is_fast;
 mod ir_fallback;
 mod lanes;

@@ -95,6 +95,7 @@ impl Interp {
             }),
             // The instruction is native-code only: the caller computes it with ordinary operations.
             I::X86Sha(_) | I::ArmSha(_) => Rets::one(0),
+            I::X86Inst(op, ty) => self.x86_inst(op, ty, a)?,
             I::ReturnAddress => Rets::one(0),
             I::CycleCounter => {
                 self.effects += 1;

@@ -792,9 +792,10 @@ fn stdin_lines_are_read_natively() {
     );
 }
 
-/// `#asm` lowers to portable IR (the x86 SHA extensions only run as instructions where the procedure
-/// names them and the machine has them), so the instruction tests (expectations recorded on x86 hardware, or
-/// hand-computed for AVX-512) must also pass in compiled code on any host, arm64 included.
+/// Most of `#asm` lowers to portable IR, so the instruction tests (expectations recorded on x86
+/// hardware, or hand-computed for AVX-512) must also pass in compiled code on arm64. A native
+/// x86-64 build runs the bit, CRC32, AES and PCLMUL instructions themselves, so the machine needs
+/// them.
 #[test]
 fn asm_instructions_run_natively() {
     asm_instructions_run_natively_with("native-asm-tests", &[], &ASM_TESTS);

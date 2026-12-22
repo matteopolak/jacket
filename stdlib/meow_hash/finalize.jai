@@ -40,6 +40,8 @@ B :: #import "Basic";
 MeowTailShift: [32] u8 = u8.[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80];
 
 finish :: (Len: u64, Source: *void, r1: Lanes.Lane, r3: Lanes.Lane, h0: Lanes.Lane, h1: Lanes.Lane, h2: Lanes.Lane, h3: Lanes.Lane, h4: Lanes.Lane, h5: Lanes.Lane, h6: Lanes.Lane, h7: Lanes.Lane, Store128: *void, $PADDED: bool) #expand {
+    Lanes.require_aes();
+
     tail := Len & 255;
 
     B.assert(tail == 0 || Source != null);

@@ -100,6 +100,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
+- Native x86-64 code runs the bit, CRC32, AES and PCLMUL instructions that `#asm` names. (#115, @nasstymatt)
 - Inserting code that names a local into a constant is an error, not a crash.
 - A variable and a constant of one scope sharing a name is a redeclaration error, not a crash.
 - A macro, `#insert` or `#if` cannot declare a constant whose name its block already used from outside.

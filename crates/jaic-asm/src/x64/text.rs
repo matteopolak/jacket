@@ -3,7 +3,9 @@ use std::fmt::Write;
 
 use jaic_object::{RelocKind, SymId};
 
-use super::{Alu, Base, Cond, Emit, FArith, Fence, Gpr, Mem, Prefetch, ShaOp, Shift, Size, Xmm};
+use super::{
+    Alu, Base, Cond, Emit, ExtOp, FArith, Fence, Gpr, Mem, Prefetch, ShaOp, Shift, Size, Xmm,
+};
 use crate::{AsmError, Code, Label, Prec, Product};
 
 const R64: [&str; 16] = [
@@ -837,6 +839,78 @@ impl Emit for Text<'_> {
         let m = self.mem(m);
 
         self.line(format_args!("fstpt\t{m}"));
+    }
+
+    fn ext(&mut self, op: ExtOp, size: Size, dst: u8, a: u8, b: u8) {
+        use ExtOp as E;
+
+        let r = |n: u8| reg(size, Gpr(n));
+        let name = match op {
+            E::Popcnt => "popcnt",
+            E::Lzcnt => "lzcnt",
+            E::Tzcnt => "tzcnt",
+            E::Blsr => "blsr",
+            E::Blsi => "blsi",
+            E::Blsmsk => "blsmsk",
+            E::Andn => "andn",
+            E::Bextr => "bextr",
+            E::Bzhi => "bzhi",
+            E::Pdep => "pdep",
+            E::Pext => "pext",
+            E::Shlx => "shlx",
+            E::Shrx => "shrx",
+            E::Sarx => "sarx",
+            E::Rorx(_) => "rorx",
+            E::Mulx => "mulx",
+            E::Crc32 => "crc32",
+            E::Adcx => "adcx",
+            E::Adox => "adox",
+            E::MovbeLoad | E::MovbeStore => "movbe",
+            E::Aesenc => "aesenc",
+            E::Aesenclast => "aesenclast",
+            E::Aesdec => "aesdec",
+            E::Aesdeclast => "aesdeclast",
+            E::Aesimc => "aesimc",
+            E::Aeskeygenassist(_) => "aeskeygenassist",
+            E::Pclmulqdq(_) => "pclmulqdq",
+        };
+        let at = |base: u8| self.mem(&Mem::base(Gpr(base), 0));
+        let operands = match op {
+            E::Popcnt | E::Lzcnt | E::Tzcnt | E::Blsr | E::Blsi | E::Blsmsk => {
+                format!("{}, {}", r(a), r(dst))
+            }
+            E::Andn | E::Pdep | E::Pext | E::Mulx => {
+                format!("{}, {}, {}", r(b), r(a), r(dst))
+            }
+            E::Bextr | E::Bzhi | E::Shlx | E::Shrx | E::Sarx => {
+                format!("{}, {}, {}", r(b), r(a), r(dst))
+            }
+            E::Rorx(n) => format!("${n}, {}, {}", r(a), r(dst)),
+            E::Crc32 => {
+                let acc = if size == Size::B8 {
+                    Size::B8
+                } else {
+                    Size::B4
+                };
+
+                format!("{}, {}", r(a), reg(acc, Gpr(dst)))
+            }
+            E::Adcx | E::Adox => format!("{}, {}", r(a), r(dst)),
+            E::MovbeLoad => format!("{}, {}", at(a), r(dst)),
+            E::MovbeStore => format!("{}, {}", r(dst), at(a)),
+            E::Aesenc | E::Aesenclast | E::Aesdec | E::Aesdeclast | E::Aesimc => {
+                format!("%xmm{a}, %xmm{dst}")
+            }
+            E::Aeskeygenassist(n) | E::Pclmulqdq(n) => format!("${n}, %xmm{a}, %xmm{dst}"),
+        };
+        // The operand size is in the registers, except for `crc32`, whose accumulator hides it.
+        let name = if op == E::Crc32 {
+            format!("{name}{}", suffix(size))
+        } else {
+            name.to_string()
+        };
+
+        self.line(format_args!("{name}\t{operands}"));
     }
 
     fn sha(&mut self, op: ShaOp, dst: Xmm, src: Xmm) {

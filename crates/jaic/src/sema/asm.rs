@@ -1,9 +1,10 @@
 //! `#asm` lowering.
 //!
 //! Instructions lower to IR operations on the Jai variables used as operands.
-//! Arithmetic and vector operations are portable; architectural queries such as
-//! CPUID use explicit intrinsics and require a supported execution host/target.
-//! The LLVM backend emits the real instruction for those queries.
+//! Most are ordinary operations; for x86-64, the bit manipulation, CRC32, AES and
+//! carry-less multiply instructions stay the instructions themselves (see Named
+//! instructions). Architectural queries such as CPUID use explicit intrinsics and
+//! require a supported execution host/target.
 //!
 //! Model:
 //! - Operands are Jai variables (read and written in place), integer
@@ -31,7 +32,7 @@
 //! - Anything else (x87, privileged and I/O instructions, ...) is a compile error naming the
 //!   instruction.
 //!
-//! Each x64 instruction of `#asm { ... }` is parsed into an AST and lowered to ordinary IR operations on the Jai variables used as operands, so a block behaves the same in the interpreter, the browser and native code on any host CPU. The one exception is the x86 SHA extensions, which native x86-64 code runs as the instructions themselves (see SHA instructions).
+//! Each x64 instruction of `#asm { ... }` is parsed into an AST and lowered to IR operations on the Jai variables used as operands, so a block computes the same in the interpreter, the browser and native code. Native x86-64 code runs some of them as the instructions themselves (see Named instructions and SHA instructions), and then needs a CPU that has them.
 //!
 //! Supported: general-purpose, BMI/ADX, string, division, SSE through AVX2, FMA, AES/PCLMUL, SHA, F16C, GFNI and common AVX-512 with op-mask registers. Anything else is `` unsupported #asm instruction `x` ``.
 //!
@@ -65,9 +66,29 @@
 //!   - IR `select` evaluates both arms, so clamp before a float-to-int conversion (out-of-range is poison in LLVM).
 //!   - x86 masks shift counts first (`& 31`/`& 63`); IR shifts are total, so only the masking is needed.
 //!
+//! ## Named instructions
+//!
+//! For an x86-64 target these become an `ir::Intrinsic::X86Inst`, which each native backend emits as the instruction:
+//!
+//! - POPCNT, LZCNT: `popcnt`, `lzcnt`.
+//! - BMI1: `tzcnt`, `andn`, `bextr`, `blsr`, `blsi`, `blsmsk`.
+//! - BMI2: `bzhi`, `pdep`, `pext`, `mulx`, `shlx`, `shrx`, `sarx`, `rorx` (with an immediate count).
+//! - ADX: `adcx`, `adox`. MOVBE: `movbe` with a memory operand. SSE4.2: `crc32`.
+//! - AES and PCLMULQDQ: `aesenc`, `aesenclast`, `aesdec`, `aesdeclast`, `aesimc`, `aeskeygenassist`, `pclmulqdq`, one 128-bit block at a time (256 and 512 bits repeat the instruction).
+//!
+//! The program checks that the CPU has the instruction (`cpuid`) before it reaches one; on a CPU without it the instruction faults, except `lzcnt` and `tzcnt`, which run as `bsr` and `bsf` and give other results. A feature modifier is not needed and adds nothing to the procedure, so an `#expand` macro holding such a block leaves its caller's other code for the build's CPU.
+//!
+//! - LLVM builds use inline assembly (`crates/jaic-llvm/src/lower/x86_inst.rs`), one instruction with register operands, so no `#target_features` is involved and nothing is called.
+//! - The `direct` backend encodes the instruction (`Emit::ext` in `crates/jaic-asm`).
+//! - Cranelift has no inline assembly and no operation for most of them, so the procedure calls a small function holding the instruction (`crates/jaic-cranelift/src/x86_inst.rs`), which costs a call each time.
+//! - The interpreter computes the scalar ones (`interp/x86_inst.rs`). AES and `pclmulqdq` give it a zero "it ran" flag, and the block's ordinary operations compute them, as for SHA.
+//! - Other targets, and operand sizes an instruction does not have (`pext.b`), use the ordinary operations.
+//!
+//! Still ordinary operations on every target: the other vector instructions (lane by lane; LLVM may or may not select the instruction again), `bsf`, `bsr`, `bswap`, rotates and the rest of the base instruction set.
+//!
 //! ## Feature modifiers
 //!
-//! Feature modifiers after `#asm` are checked against `FEATURES` in `sema/asm.rs`. `AVX*` picks the default vector width (256, `AVX512*` 512) and `SHA` enables the SHA instructions below. The others change nothing. `#if CPU == .X64` selects fallbacks as usual.
+//! Feature modifiers after `#asm` are checked against `FEATURES` in `sema/asm.rs`. `AVX*` picks the default vector width (256, `AVX512*` 512) and `SHA` enables the SHA instructions below. The others change nothing: the named instructions are emitted with or without them. `#if CPU == .X64` selects fallbacks as usual.
 //!
 //! ## SHA instructions
 //!
@@ -82,7 +103,7 @@
 //!
 //! ## Related code and tests
 //!
-//! `ir` intrinsics (`CompareAndSwap`, `Popcount`, `Fma`, ...), `sema::calls`, `interp` and `jaic-llvm`. Tests: `tests/compiler/regressions/lang-asm.jai` and `asm-*.jai`; the SHA instructions are checked in the object by `crates/jaic-llvm/tests/x86_sha.rs` and `crates/jaic-cranelift/tests/x86_sha.rs`, which build `tests/compiler/semantics/x86-sha.jai` (no test machine needs SHA-NI).
+//! `ir` intrinsics (`CompareAndSwap`, `Popcount`, `Fma`, `X86Inst`, ...), `sema::calls`, `interp` and the backends. Tests: `tests/compiler/regressions/lang-asm.jai` and `asm-*.jai` (`asm-instructions.jai` compares native results with compile-time ones); the named instructions are checked in the objects by the `x86_inst` tests of `jaic-llvm`, `jaic-direct` and `jaic-cranelift`, which build `tests/compiler/semantics/x86-inst.jai`; the SHA instructions are checked in the object by `crates/jaic-llvm/tests/x86_sha.rs` and `crates/jaic-cranelift/tests/x86_sha.rs`, which build `tests/compiler/semantics/x86-sha.jai` (no test machine needs SHA-NI).
 use self::features::FEATURES;
 use self::helpers::{
     bin, bit_intrinsic, bits, cmp, flag_not, flag_or, flag_xor, is_neg, is_zero, konst, ptr_of,

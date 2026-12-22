@@ -57,6 +57,75 @@ pub enum X86Prefetch {
     NonTemporal,
 }
 
+/// An x86-64 instruction that an `#asm` block names, the operation of an [`Intrinsic::X86Inst`].
+/// Native x86-64 code runs the instruction itself; the interpreter computes it. Sema emits it only
+/// for an x86-64 target, so no other backend sees it.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, jaic_codec::Codec)]
+pub enum X86Inst {
+    /// `(x)`: 16, 32 or 64 bits, as `lzcnt` and `tzcnt`.
+    Popcnt,
+    Lzcnt,
+    Tzcnt,
+    /// `(x)`: 32 or 64 bits, as the rest of BMI1 and BMI2.
+    Blsr,
+    Blsi,
+    Blsmsk,
+    /// `(a, b) -> !a & b`.
+    Andn,
+    /// `(src, control)`: the field of `src` that the two low bytes of `control` name.
+    Bextr,
+    /// `(src, index)`: `src` with the bits from `index` upwards cleared.
+    Bzhi,
+    /// `(src, mask)`.
+    Pdep,
+    /// `(src, mask)`.
+    Pext,
+    /// `(a, b) -> (high, low)`: the unsigned product.
+    Mulx,
+    /// `(src, count)`.
+    Shlx,
+    Shrx,
+    Sarx,
+    /// `(src)`, rotated right by the immediate.
+    Rorx(u8),
+    /// `(acc: I32, data) -> I32`: CRC-32C of `data` (8, 16, 32 or 64 bits) added to `acc`.
+    Crc32,
+    /// `(a, b, carry: I8) -> (sum, carry_out: I8)`, 32 or 64 bits.
+    Adcx,
+    Adox,
+    /// `(address) -> value`: a load with the bytes reversed (16, 32 or 64 bits).
+    MovbeLoad,
+    /// `(address, value)`: a store with the bytes reversed.
+    MovbeStore,
+    /// `(dst, state, key) -> I8`, the addresses of 16 bytes: one AES round.
+    Aesenc,
+    Aesenclast,
+    Aesdec,
+    Aesdeclast,
+    /// `(dst, state)`: the inverse of `MixColumns`.
+    Aesimc,
+    /// `(dst, state)` with the round constant.
+    Aeskeygenassist(u8),
+    /// `(dst, a, b)`: the carry-less product of the two quadwords that the immediate picks.
+    Pclmulqdq(u8),
+}
+
+impl X86Inst {
+    /// Whether the instruction has a form for operands of type `ty` (the source of `crc32`).
+    #[must_use]
+    pub fn has_size(self, ty: Ty) -> bool {
+        use X86Inst as X;
+
+        match self {
+            X::Popcnt | X::Lzcnt | X::Tzcnt | X::MovbeLoad | X::MovbeStore => {
+                matches!(ty, Ty::I16 | Ty::I32 | Ty::I64)
+            }
+            X::Crc32 => matches!(ty, Ty::I8 | Ty::I16 | Ty::I32 | Ty::I64),
+            _ => matches!(ty, Ty::I32 | Ty::I64),
+        }
+    }
+}
+
 /// An x86 SHA extension instruction (`sha256rnds2`, ...), the operation of an
 /// [`Intrinsic::X86Sha`]. The operands are 16-byte values in memory, in the layout of the
 /// instruction's `xmm` registers.
@@ -211,6 +280,10 @@ pub enum Intrinsic {
     /// `a`, `b` (and `wk`) at `dst` and gives 1. Otherwise it stores nothing and gives 0, and
     /// the caller computes the result with ordinary operations. The interpreter always gives 0.
     X86Sha(X86Sha),
+    /// The x86-64 instruction an `#asm` block names, with the operands of its `X86Inst` and the
+    /// operand size. The 16-byte ones (`Aesenc` to `Pclmulqdq`) give an I8 like `X86Sha`: 1 when
+    /// they ran, 0 in the interpreter, which leaves the result to ordinary operations.
+    X86Inst(X86Inst, Ty),
     /// `(dst, a, ..)`: the addresses of the destination and of `op.sources()` operands -> I8,
     /// like [`Intrinsic::X86Sha`] for an Arm SHA instruction: 1 when it ran, 0 when the backend
     /// or the function's features lack it (the caller then computes the result).

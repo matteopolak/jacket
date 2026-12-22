@@ -7,7 +7,9 @@
 //! the 32-bit form: a forward jump cannot shrink once written.
 use jaic_object::{RelocKind, SymId};
 
-use super::{Alu, Base, Cond, Emit, FArith, Fence, Gpr, Mem, Prefetch, ShaOp, Shift, Size, Xmm};
+use super::{
+    Alu, Base, Cond, Emit, ExtOp, FArith, Fence, Gpr, Mem, Prefetch, ShaOp, Shift, Size, Xmm,
+};
 use crate::{AsmError, Code, CodeBuf, FixupKind, Label, Prec, Product};
 
 /// The x86-64 encoder: writes machine code into its [`CodeBuf`].
@@ -1136,6 +1138,134 @@ impl Emit for Asm {
 
     fn syscall(&mut self) {
         self.buf.put(&[0x0f, 0x05]);
+    }
+
+    fn ext(&mut self, op: ExtOp, size: Size, dst: u8, a: u8, b: u8) {
+        use ExtOp as E;
+
+        let w = size == Size::B8;
+        let wide: &[u8] = if size == Size::B2 {
+            &[0x66]
+        } else {
+            &[]
+        };
+        // VEX opcode map (2: `0F 38`, 3: `0F 3A`), implied prefix, opcode and the three fields.
+        let vex = match op {
+            E::Andn => Some((2, 0, 0xf2, dst, a, b)),
+            E::Blsr => Some((2, 0, 0xf3, 1, dst, a)),
+            E::Blsmsk => Some((2, 0, 0xf3, 2, dst, a)),
+            E::Blsi => Some((2, 0, 0xf3, 3, dst, a)),
+            E::Bzhi => Some((2, 0, 0xf5, dst, b, a)),
+            E::Pext => Some((2, 2, 0xf5, dst, a, b)),
+            E::Pdep => Some((2, 3, 0xf5, dst, a, b)),
+            E::Mulx => Some((2, 3, 0xf6, dst, a, b)),
+            E::Bextr => Some((2, 0, 0xf7, dst, b, a)),
+            E::Sarx => Some((2, 2, 0xf7, dst, b, a)),
+            E::Shlx => Some((2, 1, 0xf7, dst, b, a)),
+            E::Shrx => Some((2, 3, 0xf7, dst, b, a)),
+            E::Rorx(_) => Some((3, 3, 0xf0, dst, 0, a)),
+            _ => None,
+        };
+
+        if let Some((map, pp, code, reg, vvvv, rm)) = vex {
+            // `vvvv` and the high register bits are stored inverted.
+            let inverted = |high: u8| u8::from(high == 0);
+            let second = (inverted(reg >> 3) << 7) | (1 << 6) | (inverted(rm >> 3) << 5) | map;
+            let third = (u8::from(w) << 7) | ((!vvvv & 15) << 3) | pp;
+
+            self.buf.put(&[
+                0xc4,
+                second,
+                third,
+                code,
+                0xc0 | ((reg & 7) << 3) | (rm & 7),
+            ]);
+
+            if let E::Rorx(n) = op {
+                self.buf.put_u8(n);
+            }
+
+            return;
+        }
+
+        match op {
+            E::Popcnt | E::Lzcnt | E::Tzcnt => {
+                let code = match op {
+                    E::Popcnt => 0xb8,
+                    E::Lzcnt => 0xbd,
+                    _ => 0xbc,
+                };
+                let mut pre = [0x66, 0xf3];
+                let pre = if size == Size::B2 {
+                    &mut pre[..]
+                } else {
+                    &mut pre[1..]
+                };
+
+                self.raw(pre, w, &[0x0f, code], dst, Rm::Reg(a), 0, false);
+            }
+            E::Crc32 => {
+                let code = if size == Size::B1 {
+                    0xf0
+                } else {
+                    0xf1
+                };
+                let mut pre = [0x66, 0xf2];
+                let pre = if size == Size::B2 {
+                    &mut pre[..]
+                } else {
+                    &mut pre[1..]
+                };
+                let force = rex8(size, Gpr(a));
+
+                self.raw(pre, w, &[0x0f, 0x38, code], dst, Rm::Reg(a), 0, force);
+            }
+            E::Adcx | E::Adox => {
+                let pre = if op == E::Adcx {
+                    0x66
+                } else {
+                    0xf3
+                };
+
+                self.raw(&[pre], w, &[0x0f, 0x38, 0xf6], dst, Rm::Reg(a), 0, false);
+            }
+            E::MovbeLoad | E::MovbeStore => {
+                let code = if op == E::MovbeLoad {
+                    0xf0
+                } else {
+                    0xf1
+                };
+                let at = Mem::base(Gpr(a), 0);
+
+                self.raw(wide, w, &[0x0f, 0x38, code], dst, Rm::Mem(&at), 0, false);
+            }
+            _ => {
+                let (map, code, imm) = match op {
+                    E::Aesenc => (0x38, 0xdc, None),
+                    E::Aesenclast => (0x38, 0xdd, None),
+                    E::Aesdec => (0x38, 0xde, None),
+                    E::Aesdeclast => (0x38, 0xdf, None),
+                    E::Aesimc => (0x38, 0xdb, None),
+                    E::Aeskeygenassist(n) => (0x3a, 0xdf, Some(n)),
+                    E::Pclmulqdq(n) => (0x3a, 0x44, Some(n)),
+                    _ => unreachable!("encoded above"),
+                };
+
+                self.raw(
+                    &[0x66],
+                    false,
+                    &[0x0f, map, code],
+                    dst,
+                    Rm::Reg(a),
+                    0,
+                    false,
+                );
+
+                if let Some(n) = imm {
+                    self.buf.put_u8(n);
+                }
+            }
+        }
     }
 
     fn sha(&mut self, op: ShaOp, dst: Xmm, src: Xmm) {

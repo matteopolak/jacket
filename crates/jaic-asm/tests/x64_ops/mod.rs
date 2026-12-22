@@ -4,7 +4,7 @@
 
 use jaic_asm::Prec;
 use jaic_asm::x64::{
-    Alu, Base, Cond, Emit, FArith, Fence, Gpr, Mem, Prefetch, Scale, ShaOp, Shift, Size, Xmm,
+    Alu, Base, Cond, Emit, ExtOp, FArith, Fence, Gpr, Mem, Prefetch, Scale, ShaOp, Shift, Size, Xmm,
 };
 use jaic_object::{RelocKind, SymId};
 
@@ -115,6 +115,51 @@ fn farith(s: &str) -> FArith {
         "Div" => FArith::Div,
         "Sqrt" => FArith::Sqrt,
         _ => panic!("float operation {s}"),
+    }
+}
+
+fn ext_op(s: &str) -> ExtOp {
+    use ExtOp as E;
+
+    match s {
+        "Popcnt" => E::Popcnt,
+        "Lzcnt" => E::Lzcnt,
+        "Tzcnt" => E::Tzcnt,
+        "Blsr" => E::Blsr,
+        "Blsi" => E::Blsi,
+        "Blsmsk" => E::Blsmsk,
+        "Andn" => E::Andn,
+        "Bextr" => E::Bextr,
+        "Bzhi" => E::Bzhi,
+        "Pdep" => E::Pdep,
+        "Pext" => E::Pext,
+        "Shlx" => E::Shlx,
+        "Shrx" => E::Shrx,
+        "Sarx" => E::Sarx,
+        "Mulx" => E::Mulx,
+        "Crc32" => E::Crc32,
+        "Adcx" => E::Adcx,
+        "Adox" => E::Adox,
+        "MovbeLoad" => E::MovbeLoad,
+        "MovbeStore" => E::MovbeStore,
+        "Aesenc" => E::Aesenc,
+        "Aesenclast" => E::Aesenclast,
+        "Aesdec" => E::Aesdec,
+        "Aesdeclast" => E::Aesdeclast,
+        "Aesimc" => E::Aesimc,
+        _ => {
+            let (name, imm) = s
+                .split_once(':')
+                .unwrap_or_else(|| panic!("ext operation {s}"));
+            let imm = imm.parse().unwrap();
+
+            match name {
+                "Rorx" => E::Rorx(imm),
+                "Aeskeygenassist" => E::Aeskeygenassist(imm),
+                "Pclmulqdq" => E::Pclmulqdq(imm),
+                _ => panic!("ext operation {s}"),
+            }
+        }
     }
 }
 
@@ -340,6 +385,13 @@ pub(crate) fn run<E: Emit>(e: &mut E, call: &str) {
         "rdseed" => e.rdseed(size(a[0]), gpr(a[1])),
         "syscall" => e.syscall(),
         "sha" => e.sha(sha_op(a[0]), xmm(a[1]), xmm(a[2])),
+        "ext" => e.ext(
+            ext_op(a[0]),
+            size(a[1]),
+            gpr(a[2]).0,
+            gpr(a[3]).0,
+            gpr(a[4]).0,
+        ),
         _ => panic!("unknown method in {call}"),
     }
 

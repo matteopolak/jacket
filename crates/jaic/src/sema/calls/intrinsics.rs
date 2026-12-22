@@ -107,6 +107,18 @@ impl Compiler {
                     ir::Intrinsic::SignMask(width)
                 }
             }
+            "population_count" | "trailing_zero_count" | "leading_zero_count"
+                if self.is_bit_count_signature(sig) =>
+            {
+                // The IR op also carries the operand's width.
+                values.push(f.b.iconst(Ty::I64, 64));
+
+                match name.as_str() {
+                    "population_count" => ir::Intrinsic::Popcount,
+                    "trailing_zero_count" => ir::Intrinsic::Cttz,
+                    _ => ir::Intrinsic::Ctlz,
+                }
+            }
             other if sha_intrinsic(other).is_some() => sha_call(other, values.len(), sig, span)?,
             other => {
                 return err(
@@ -480,6 +492,15 @@ impl Compiler {
                 ir::Intrinsic::AtomicCas(first, second)
             }
         })
+    }
+
+    /// Whether `sig` takes one 64-bit integer and returns one, as the bit counts do.
+    fn is_bit_count_signature(&mut self, sig: &Signature) -> bool {
+        let ([param], [result]) = (sig.params.as_slice(), sig.returns.as_slice()) else {
+            return false;
+        };
+
+        self.ir_ty(param.ty) == Some(Ty::I64) && self.ir_ty(*result) == Some(Ty::I64)
     }
 
     /// The compile-time `width` argument (16, 32 or 64) of `byte_lookup`/`sign_mask`.

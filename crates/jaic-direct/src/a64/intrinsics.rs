@@ -39,6 +39,7 @@ fn x86_only(op: Intrinsic) -> Option<&'static str> {
             aux: true,
         } => "rdtscp",
         Intrinsic::Syscall => "syscall",
+        Intrinsic::X86Inst(..) => "#asm",
         _ => return None,
     })
 }

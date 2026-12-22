@@ -221,6 +221,53 @@ pub enum ShaOp {
     Sha256Msg2,
 }
 
+/// An extension instruction with register operands, for [`Emit::ext`]. Next to each is what its
+/// `dst`, `a` and `b` are; `size` is the operand size (of the data for `Crc32`).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum ExtOp {
+    /// `dst = op(a)`; `B2`, `B4` or `B8`, as `Lzcnt` and `Tzcnt`.
+    Popcnt,
+    Lzcnt,
+    Tzcnt,
+    /// `dst = op(a)`; `B4` or `B8`, as every operation below up to `Adox`.
+    Blsr,
+    Blsi,
+    Blsmsk,
+    /// `dst = !a & b`.
+    Andn,
+    /// `dst = op(a, b)`: the source, then the control word, index, mask or count.
+    Bextr,
+    Bzhi,
+    Pdep,
+    Pext,
+    Shlx,
+    Shrx,
+    Sarx,
+    /// `dst = a` rotated right by the immediate.
+    Rorx(u8),
+    /// `dst:a = rdx * b`, the high half in `dst`.
+    Mulx,
+    /// `dst` (32 bits, or 64 with `B8` data) accumulates the CRC-32C of `a`, of any size.
+    Crc32,
+    /// `dst = dst + a + CF` (`Adcx`) or `+ OF` (`Adox`).
+    Adcx,
+    Adox,
+    /// `dst` = the bytes reversed of the memory at the address in `a`; `B2`, `B4` or `B8`.
+    MovbeLoad,
+    /// The memory at the address in `a` = `dst` with its bytes reversed.
+    MovbeStore,
+    /// The rest are on `xmm` registers, `size` unused: `dst = op(dst, a)`, one AES round.
+    Aesenc,
+    Aesenclast,
+    Aesdec,
+    Aesdeclast,
+    /// `dst = op(a)`.
+    Aesimc,
+    Aeskeygenassist(u8),
+    /// `dst` times `a`, the quadwords the immediate picks, without carries.
+    Pclmulqdq(u8),
+}
+
 /// Whether `value` fits a sign-extended 32-bit immediate, which is what most instructions take.
 ///
 /// ```
@@ -378,6 +425,10 @@ pub trait Emit: crate::Code {
     fn rdseed(&mut self, size: Size, dst: Gpr);
     fn syscall(&mut self);
     fn sha(&mut self, op: ShaOp, dst: Xmm, src: Xmm);
+
+    /// The extension instruction `op`; `dst`, `a` and `b` are register numbers (see [`ExtOp`],
+    /// which also says which are unused and passed as 0).
+    fn ext(&mut self, op: ExtOp, size: Size, dst: u8, a: u8, b: u8);
 
     // x87, for `long double` results in `st(0)`
     /// `fldt m`: pushes the 80-bit extended float at `m` onto the x87 stack.

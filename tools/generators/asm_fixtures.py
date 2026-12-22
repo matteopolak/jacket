@@ -512,7 +512,42 @@ def build():
         for d, c in XPAIRS[:6]:
             r.add("sha", [f"Sha1Rnds4:{imm}", f"x{d}", f"x{c}"], f"sha1rnds4\t${imm}, {xm(c)}, {xm(d)}")
 
+    ext_rows(method("ext"))
+
     return out
+
+
+def ext_rows(r):
+    """`Emit::ext`: every operation at every size it has, over registers of both halves."""
+    triples = [(0, 1, 2), (1, 2, 3), (3, 0, 9), (8, 9, 10), (15, 14, 13), (4, 5, 6), (5, 12, 4), (12, 13, 5),
+               (7, 6, 7), (9, 3, 11)]
+
+    def add(op, size, d, a, b, text):
+        r.add("ext", [op, size, f"r{d}", f"r{a}", f"r{b}"], text)
+
+    for d, a, b in triples:
+        for s in ("B2", "B4", "B8"):
+            for op in ("Popcnt", "Lzcnt", "Tzcnt"):
+                add(op, s, d, a, 0, f"{op.lower()}\t{gp(s, a)}, {gp(s, d)}")
+            add("MovbeLoad", s, d, a, 0, f"movbe\t({gp('B8', a)}), {gp(s, d)}")
+            add("MovbeStore", s, d, a, 0, f"movbe\t{gp(s, d)}, ({gp('B8', a)})")
+        for s in ("B4", "B8"):
+            for op in ("Blsr", "Blsi", "Blsmsk"):
+                add(op, s, d, a, 0, f"{op.lower()}\t{gp(s, a)}, {gp(s, d)}")
+            for op in ("Andn", "Pdep", "Pext", "Mulx", "Bextr", "Bzhi", "Shlx", "Shrx", "Sarx"):
+                add(op, s, d, a, b, f"{op.lower()}\t{gp(s, b)}, {gp(s, a)}, {gp(s, d)}")
+            for imm in (0, 1, 31):
+                add(f"Rorx:{imm}", s, d, a, 0, f"rorx\t${imm}, {gp(s, a)}, {gp(s, d)}")
+            for op in ("Adcx", "Adox"):
+                add(op, s, d, a, 0, f"{op.lower()}\t{gp(s, a)}, {gp(s, d)}")
+        for s in ("B1", "B2", "B4", "B8"):
+            acc = "B8" if s == "B8" else "B4"
+            add("Crc32", s, d, a, 0, f"crc32{SUFFIX[s]}\t{gp(s, a)}, {gp(acc, d)}")
+        for op in ("Aesenc", "Aesenclast", "Aesdec", "Aesdeclast", "Aesimc"):
+            add(op, "B4", d, a, 0, f"{op.lower()}\t{xm(a)}, {xm(d)}")
+        for imm in (0, 1, 16, 17, 255):
+            add(f"Aeskeygenassist:{imm}", "B4", d, a, 0, f"aeskeygenassist\t${imm}, {xm(a)}, {xm(d)}")
+            add(f"Pclmulqdq:{imm}", "B4", d, a, 0, f"pclmulqdq\t${imm}, {xm(a)}, {xm(d)}")
 
 
 def parse_fixups(value):

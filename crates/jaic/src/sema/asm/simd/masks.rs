@@ -3,11 +3,13 @@ use super::dispatch::SimdLocals;
 use super::helpers::{load_dyn, mask_bit, mix_columns, store_dyn, when, xor8};
 use super::{AesOp, VOp};
 use crate::diagnostics::Code;
+use crate::ir::{BlockId, Intrinsic, X86Inst};
 use crate::sema::asm::vec::{VOpd, load_lane, store_lane};
 use crate::sema::asm::{
     AsmCtx, BinOp, CmpOp, Compiler, FnCtx, Result, Ty, UnOp, Val, bin, cmp, err, is_neg, konst,
     ptr_of, resize, select,
 };
+use crate::target::TargetCpu;
 
 impl Compiler {
     pub(super) fn simd_masks(
@@ -209,6 +211,10 @@ impl Compiler {
                     None => self.simd_args(f, ops, 2, true, span)?,
                 };
 
+                let inst = X86Inst::Pclmulqdq(k as u8);
+
+                let join = self.x86_blocks(f, inst, tmp, &s[..2], width / 16);
+
                 for blk in 0..width / 16 {
                     let a = load_lane(f, s[0], 2 * blk + (k & 1), Ty::I64);
                     let b = load_lane(f, s[1], 2 * blk + ((k >> 4) & 1), Ty::I64);
@@ -218,12 +224,60 @@ impl Compiler {
                     store_lane(f, tmp, 2 * blk + 1, Ty::I64, hi);
                 }
 
+                Self::join_x86_blocks(f, join);
+
                 self.simd_out(f, cx, dst, tmp, width, span)?;
             }
             _ => unreachable!("routed by asm_simd"),
         }
 
         Ok(())
+    }
+
+    /// For an x86-64 target, runs `op` on each of the `blocks` 16-byte blocks of `sources` into
+    /// `dst` and leaves the builder where the caller computes the same for a backend that did not
+    /// (the interpreter); the block to continue at is for `join_x86_blocks`.
+    fn x86_blocks(
+        &mut self,
+        f: &mut FnCtx,
+        op: X86Inst,
+        dst: Val,
+        sources: &[Val],
+        blocks: u64,
+    ) -> Option<BlockId> {
+        if self.options.cpu() != TargetCpu::X64 {
+            return None;
+        }
+
+        let mut done = None;
+
+        for blk in 0..blocks {
+            let args = std::iter::once(&dst)
+                .chain(sources)
+                .map(|&p| f.b.ptr_offset(p, blk * 16))
+                .collect();
+
+            done = Some(
+                f.b.intrinsic(Intrinsic::X86Inst(op, Ty::I8), args, &[Ty::I8])
+                    .get(0),
+            );
+        }
+
+        let done = done?;
+        let compute = f.b.new_block();
+        let join = f.b.new_block();
+
+        f.b.branch(done, join, compute);
+        f.b.switch_to(compute);
+        Some(join)
+    }
+
+    /// Ends what `x86_blocks` started.
+    fn join_x86_blocks(f: &mut FnCtx, join: Option<BlockId>) {
+        if let Some(join) = join {
+            f.b.jump(join);
+            f.b.switch_to(join);
+        }
     }
 
     fn simd_aes_scatter(
@@ -255,6 +309,16 @@ impl Compiler {
                 } else {
                     width / 16
                 };
+
+                let (inst, sources) = match aes {
+                    AesOp::Enc => (X86Inst::Aesenc, 2),
+                    AesOp::EncLast => (X86Inst::Aesenclast, 2),
+                    AesOp::Dec => (X86Inst::Aesdec, 2),
+                    AesOp::DecLast => (X86Inst::Aesdeclast, 2),
+                    AesOp::Imc => (X86Inst::Aesimc, 1),
+                    AesOp::KeygenAssist => (X86Inst::Aeskeygenassist(k as u8), 1),
+                };
+                let join = self.x86_blocks(f, inst, tmp, &s[..sources], blocks);
 
                 for blk in 0..blocks {
                     let base = blk * 16;
@@ -329,6 +393,7 @@ impl Compiler {
                     }
                 }
 
+                Self::join_x86_blocks(f, join);
                 self.simd_out(f, cx, dst, tmp, blocks * 16, span)?;
             }
             VOp::Scatter(index_size, elem_size) => {

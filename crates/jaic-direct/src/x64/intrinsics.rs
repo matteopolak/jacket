@@ -3,11 +3,11 @@
 //! calls, atomics as `lock` instructions.
 use jaic::ir::{
     AtomicOp, CallInst, CheckReason, Conv, Intrinsic, IntrinsicInst, LlvmIntrinsic, ORDER_SEQ_CST,
-    Sig, Ty, Val, X86Fence, X86Prefetch, X86Sha,
+    Sig, Ty, Val, X86Fence, X86Inst, X86Prefetch, X86Sha,
 };
 use jaic_asm::Prec;
 use jaic_asm::x64::{
-    Alu, Cond, Emit, FArith, Fence, Gpr, Mem, Prefetch, Scale, ShaOp, Shift, Size, Xmm,
+    Alu, Cond, Emit, ExtOp, FArith, Fence, Gpr, Mem, Prefetch, Scale, ShaOp, Shift, Size, Xmm,
 };
 
 use super::lower::{Opnd, X64Lower, bits_of, gpr, prec, size_of, xmm};
@@ -368,6 +368,7 @@ impl<E: Emit> X64Lower<'_, E> {
                 self.sign_mask_of(cx, width, args[0], result.expect("a result"));
             }
             Intrinsic::X86Sha(op) => self.sha(cx, op, args, result.expect("a result")),
+            Intrinsic::X86Inst(op, ty) => self.x86_inst(cx, op, ty, args, results),
             Intrinsic::ArmSha(_) => {
                 let d = gpr(cx.def_reg(self, result.expect("a result")));
 
@@ -904,6 +905,133 @@ impl<E: Emit> X64Lower<'_, E> {
 
         self.e.setcc(cond, d);
         self.e.movzx_rr(Size::B1, d, d);
+    }
+
+    /// The instruction an `#asm` block names. Operands in use keep their registers until the
+    /// instruction ends, so a result defined after them has a register of its own.
+    fn x86_inst(
+        &mut self,
+        cx: &mut FuncCx<'_>,
+        op: X86Inst,
+        ty: Ty,
+        args: &[Val],
+        results: &[Val],
+    ) {
+        use X86Inst as X;
+
+        let size = match ty {
+            Ty::I8 => Size::B1,
+            Ty::I16 => Size::B2,
+            Ty::I32 => Size::B4,
+            _ => Size::B8,
+        };
+        let ext = match op {
+            X::Popcnt => ExtOp::Popcnt,
+            X::Lzcnt => ExtOp::Lzcnt,
+            X::Tzcnt => ExtOp::Tzcnt,
+            X::Blsr => ExtOp::Blsr,
+            X::Blsi => ExtOp::Blsi,
+            X::Blsmsk => ExtOp::Blsmsk,
+            X::Andn => ExtOp::Andn,
+            X::Bextr => ExtOp::Bextr,
+            X::Bzhi => ExtOp::Bzhi,
+            X::Pdep => ExtOp::Pdep,
+            X::Pext => ExtOp::Pext,
+            X::Shlx => ExtOp::Shlx,
+            X::Shrx => ExtOp::Shrx,
+            X::Sarx => ExtOp::Sarx,
+            X::Rorx(n) => ExtOp::Rorx(n),
+            X::Mulx => ExtOp::Mulx,
+            X::Crc32 => ExtOp::Crc32,
+            X::Adcx => ExtOp::Adcx,
+            X::Adox => ExtOp::Adox,
+            X::MovbeLoad => ExtOp::MovbeLoad,
+            X::MovbeStore => ExtOp::MovbeStore,
+            X::Aesenc => ExtOp::Aesenc,
+            X::Aesenclast => ExtOp::Aesenclast,
+            X::Aesdec => ExtOp::Aesdec,
+            X::Aesdeclast => ExtOp::Aesdeclast,
+            X::Aesimc => ExtOp::Aesimc,
+            X::Aeskeygenassist(n) => ExtOp::Aeskeygenassist(n),
+            X::Pclmulqdq(n) => ExtOp::Pclmulqdq(n),
+        };
+
+        match op {
+            X::Mulx => {
+                cx.use_reg_in(self, args[0], RDX);
+                let b = self.int_use(cx, args[1]);
+                let high = gpr(cx.def_reg(self, results[0]));
+                let low = gpr(cx.def_reg(self, results[1]));
+
+                self.e.ext(ext, size, high.0, low.0, b.0);
+            }
+            X::Crc32 => {
+                let data = self.int_use(cx, args[1]);
+                let d = gpr(cx.def_reuse(self, results[0], args[0]));
+
+                self.e.ext(ext, size, d.0, data.0, 0);
+            }
+            X::Adcx | X::Adox => {
+                let b = self.int_use(cx, args[1]);
+                let carry = self.int_use(cx, args[2]);
+                let d = gpr(cx.def_reuse(self, results[0], args[0]));
+                let out = gpr(cx.def_reg(self, results[1]));
+                // Adding -1 to a byte of 1 sets CF; adding 127 to it sets OF.
+                let (add, cond) = if op == X::Adcx {
+                    (-1, Cond::B)
+                } else {
+                    (127, Cond::O)
+                };
+
+                self.e.mov_rr(Size::B4, out, carry);
+                self.e.alu_ri(Alu::Add, Size::B1, out, add);
+                self.e.ext(ext, size, d.0, b.0, 0);
+                self.e.setcc(cond, out);
+            }
+            X::MovbeLoad => {
+                let at = self.int_use(cx, args[0]);
+                let d = gpr(cx.def_reg(self, results[0]));
+
+                self.e.ext(ext, size, d.0, at.0, 0);
+            }
+            X::MovbeStore => {
+                let at = self.int_use(cx, args[0]);
+                let v = self.int_use(cx, args[1]);
+
+                self.e.ext(ext, size, v.0, at.0, 0);
+            }
+            X::Aesenc
+            | X::Aesenclast
+            | X::Aesdec
+            | X::Aesdeclast
+            | X::Aesimc
+            | X::Aeskeygenassist(_)
+            | X::Pclmulqdq(_) => {
+                let addrs: Vec<Gpr> = args.iter().map(|&a| self.int_use(cx, a)).collect();
+                let done = gpr(cx.def_reg(self, results[0]));
+                // The first source is also the destination register.
+                let second = xmm(cx.temp(self, RegClass::Float));
+
+                self.e.movdqu_rm(self.xs, &Mem::base(addrs[1], 0));
+
+                if let Some(&b) = addrs.get(2) {
+                    self.e.movdqu_rm(second, &Mem::base(b, 0));
+                    self.e.ext(ext, size, self.xs.0, second.0, 0);
+                } else {
+                    self.e.ext(ext, size, self.xs.0, self.xs.0, 0);
+                }
+
+                self.e.movdqu_mr(&Mem::base(addrs[0], 0), self.xs);
+                self.e.mov_ri(Size::B4, done, 1);
+            }
+            _ => {
+                let a = self.int_use(cx, args[0]);
+                let b = args.get(1).map(|&v| self.int_use(cx, v));
+                let d = gpr(cx.def_reg(self, results[0]));
+
+                self.e.ext(ext, size, d.0, a.0, b.map_or(0, |b| b.0));
+            }
+        }
     }
 
     /// A SHA extension instruction when the function may use it, else 0 and nothing stored.

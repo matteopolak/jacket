@@ -150,6 +150,7 @@ impl<'ctx> Backend<'ctx, '_> {
                     self.ctx.i8_type().const_int(u64::from(done), false).into(),
                 ])
             }
+            Intrinsic::X86Inst(op, ty) => self.x86_inst(op, ty, args),
             Intrinsic::IsCompileTime => {
                 let ty = want.first().copied().unwrap_or(Ty::I8);
                 Ok(vec![self.ll(ty).into_int_type().const_zero().into()])

@@ -767,6 +767,7 @@ dependencies = [
  "cranelift-object",
  "gimli",
  "jaic",
+ "jaic-asm",
  "jaic-codec",
  "jaic-codeview",
  "jaic-dwarf",

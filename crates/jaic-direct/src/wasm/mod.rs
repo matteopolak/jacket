@@ -78,6 +78,7 @@ pub fn refuses(inst: &Inst) -> Option<String> {
         | Intrinsic::X86Prefetch(_)
         | Intrinsic::CpuId
         | Intrinsic::X86Xgetbv
+        | Intrinsic::X86Inst(..)
         | Intrinsic::Syscall => "an x86 instruction",
         Intrinsic::WideInt(op, _) if !lower::wide_int_inline(op) => {
             "128-bit division, remainder and float conversions call compiler-rt routines, \

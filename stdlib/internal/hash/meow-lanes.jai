@@ -18,6 +18,25 @@ mask_lengths: [32] u8 = u8.[255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 25
 // Counts 0 to 15 twice; a load at the alignment gives the shuffle that moves a block into place.
 shift_adjustments: [32] u8 = u8.[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
 
+// Stops the program with a message on an x64 processor without AES-NI, which the mixing steps run.
+// Compile-time execution and other processors compute them.
+require_aes :: () {
+    #if CPU == .X64 {
+        if #compile_time || aes_found return;
+
+        a: u32 = 1;
+        b: u32;
+        c: u32;
+        d: u32;
+
+        #asm { cpuid a, b, c, d; }
+        // AES-NI is `ecx` bit 25 of leaf 1.
+        aes_found = (c & (1 << 25)) != 0;
+
+        if !aes_found assert(false, "meow_hash needs a processor with AES-NI");
+    }
+}
+
 // One mixing step on registers: `i1` to `i4` hold the input vectors.
 mix_lanes :: (r1: Lane, r2: Lane, r3: Lane, r4: Lane, r5: Lane, i1: Lane, i2: Lane, i3: Lane, i4: Lane) #expand {
     #asm {
@@ -65,6 +84,8 @@ absorb_blocks :: (Count: u64, Source: *void, h0: Lane, h1: Lane, h2: Lane, h3: L
     remaining := Count;
     prefetch_ahead := Count > PREFETCH_THRESHOLD;
 
+    require_aes();
+
     while remaining > 0 {
         remaining -= 1;
 
@@ -96,3 +117,9 @@ absorb_blocks :: (Count: u64, Source: *void, h0: Lane, h1: Lane, h2: Lane, h3: L
         block += 0x100;
     }
 }
+
+#scope_file
+
+#import "Basic";
+
+aes_found := false;

@@ -15,6 +15,7 @@ mod state;
 mod symbols;
 mod types;
 mod wide;
+mod x86_inst;
 
 use std::cell::{OnceCell, RefCell};
 

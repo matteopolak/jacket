@@ -98,6 +98,7 @@ mod record;
 mod unwind;
 mod wide_int;
 mod wire;
+mod x86_inst;
 
 use std::path::{Path, PathBuf};
 

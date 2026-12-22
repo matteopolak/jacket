@@ -3,12 +3,14 @@
 use cranelift_codegen::ir::{
     self, AtomicRmwOp, InstBuilder, MemFlagsData, Value, condcodes::IntCC, types,
 };
+use jaic::ir::X86Inst;
 use jaic::ir::{AtomicOp, CheckReason, Intrinsic, LlvmIntrinsic, Ty, Val};
 
 use super::R;
 use super::clif_ty;
 use super::data::Helper;
 use super::function::Cx;
+use crate::x86_inst;
 
 impl Cx<'_, '_> {
     /// Trap, and go on lowering in a block nothing reaches (a trap ends a Cranelift block, an IR
@@ -431,6 +433,7 @@ impl Cx<'_, '_> {
             | Intrinsic::X86Sha(_)
             | Intrinsic::ArmSha(_)
             | Intrinsic::Syscall => return self.x86_machine(op, args),
+            Intrinsic::X86Inst(op, ty) => return self.x86_inst(op, ty, args),
         })
     }
 
@@ -566,6 +569,42 @@ impl Cx<'_, '_> {
             }
             _ => unreachable!("dispatched only for the x86 machine instructions"),
         }
+    }
+
+    /// The instruction an `#asm` block names, through its helper.
+    fn x86_inst(&mut self, op: X86Inst, ty: Ty, args: &[Val]) -> R<Vec<Value>> {
+        if !self.sh.arch.is_x86_64() {
+            return Err(self.unsupported(format!("the `#asm` instruction {op:?}")));
+        }
+
+        let mut call = Vec::with_capacity(4);
+
+        for &a in args {
+            call.push(self.get(a)?);
+        }
+
+        let second = x86_inst::has_second(op).then(|| self.call_temp(16, 4));
+
+        call.extend(second);
+        let mut results = self.call_helper(Helper::X86Inst(op, ty), &call);
+
+        if let Some(out) = second {
+            let ty = if op == X86Inst::Mulx {
+                clif_ty(ty)?
+            } else {
+                types::I8
+            };
+            let other = self.b.ins().load(ty, MemFlagsData::new(), out, 0);
+
+            // `mulx` returns the high half; the low one is at `out`.
+            results.push(other);
+        }
+
+        if x86_inst::on_blocks(op) {
+            results.push(self.b.ins().iconst(types::I8, 1));
+        }
+
+        Ok(results)
     }
 
     fn unary(

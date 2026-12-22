@@ -69,7 +69,7 @@ pub use self::func::{
 pub use self::insts::{
     AggLayout, ArmSha, AtomicOp, CAbi, CallInst, Callee, Extend, FloatBits, Inst, Intrinsic,
     IntrinsicInst, ORDER_ACQ_REL, ORDER_ACQUIRE, ORDER_RELAXED, ORDER_RELEASE, ORDER_SEQ_CST, Sig,
-    Term, WideIntOp, WideOp, X86Fence, X86Prefetch, X86Sha,
+    Term, WideIntOp, WideOp, X86Fence, X86Inst, X86Prefetch, X86Sha,
 };
 pub use self::lanes::{LaneKind, LaneOp, LaneSpec};
 pub use self::legalize::{

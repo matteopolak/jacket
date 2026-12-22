@@ -13,7 +13,7 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 - [`defer`](spec/statements/defer.md), [`using`](spec/basics/using.md), [`or_else` and `or_return`](spec/expressions/or-operators.md), [operator overloading](spec/expressions/operator-overloading.md) and [varargs](spec/procedures/varargs.md).
 - [`Any` and type info](spec/types/type-info.md): inspect any type at run time or compile time.
 - [Foreign code](spec/foreign/foreign.md): call C libraries, export procedures and link statically or dynamically.
-- [SIMD, intrinsics and `#asm`](spec/foreign/intrinsics.md): `#asm` covers SSE through AVX2, FMA, AES, SHA, F16C, GFNI and common AVX-512, and runs the same on every CPU, in the interpreter and in the browser.
+- [SIMD, intrinsics and `#asm`](spec/foreign/intrinsics.md): `#asm` covers SSE through AVX2, FMA, AES, SHA, F16C, GFNI and common AVX-512, and computes the same in the interpreter, in the browser and in native code. Native x86-64 code runs the bit manipulation, CRC32, AES, PCLMUL and SHA instructions as themselves, so the CPU must have them.
 - [Runtime checks](tools/diagnostics.md) for overflow, array bounds, narrowing casts and missed `#complete` cases. A failure prints a call stack and the line.
 - [Untyped float constants](extensions/float-locals.md) and [distinct types built from integers](extensions/distinct-from.md).
 
