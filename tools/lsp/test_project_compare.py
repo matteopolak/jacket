@@ -85,6 +85,16 @@ class ParsingTests(unittest.TestCase):
         self.assertEqual(pc.toml_entries('[lint]\nentry = ["a.jai"]\n'), [])
 
 
+class ManifestProjectTests(unittest.TestCase):
+    def test_the_compiler_is_given_the_manifest_import_path(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d)
+            (folder / "main.jai").write_text("main :: () {}\n", encoding="utf-8")
+            (folder / "jacket.toml").write_text('[project]\nentry = ["main.jai"]\nimport-path = ["../lib"]\n', encoding="utf-8")
+            [project] = pc.toml_projects(folder, "repo")
+            self.assertEqual(project.imports, [(folder / "../lib").resolve()])
+
+
 class SettingsTests(unittest.TestCase):
     def project(self, toml):
         folder = Path(tempfile.mkdtemp()) / "proj"

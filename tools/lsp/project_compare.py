@@ -95,10 +95,19 @@ def toml_entries(text: str) -> list[str]:
     return [entry] if isinstance(entry, str) else [str(e) for e in entry]
 
 
+def toml_imports(folder: Path, text: str) -> list[Path]:
+    """The `[project] import-path` folders of the `jacket.toml` in `folder`, which the server reads too."""
+    if not toml_entries(text):
+        return []
+    paths = tomllib.loads(text)["project"].get("import-path", [])
+    return [(folder / p).resolve() for p in ([paths] if isinstance(paths, str) else paths)]
+
+
 def toml_projects(folder: Path, set_name: str) -> list[Project]:
     """One project per entry of the `jacket.toml` in `folder`."""
     text = (folder / "jacket.toml").read_text(encoding="utf-8")
-    return [Project(rel(folder / e), set_name, folder, folder / e, own_toml=True) for e in toml_entries(text)
+    imports = toml_imports(folder, text)
+    return [Project(rel(folder / e), set_name, folder, folder / e, imports=imports, own_toml=True) for e in toml_entries(text)
             if (folder / e).is_file()]
 
 
