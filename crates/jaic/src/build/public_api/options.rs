@@ -339,6 +339,8 @@ fn get(cx: &Call, interp: &mut Interp, ws: i64, at: u64) -> Result<TypeId, Trap>
             .map_err(Trap::new)?
             .clone();
         let checks = [
+            // `-shared`: a build that sets these options again must still write a library.
+            ("output_type", Some(asked.output_type as u64)),
             (
                 "array_bounds_check",
                 asked.array_bounds_check.map(u64::from),

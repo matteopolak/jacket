@@ -556,3 +556,27 @@ fn a_build_program_copies_its_assets_next_to_the_output() {
 
     assert_eq!(String::from_utf8_lossy(&ran.stdout), "44\n", "{ran:?}");
 }
+
+/// An optimized build's settings prelude reads the options and sets them again, which must not
+/// turn `-shared` back into an executable.
+#[test]
+fn an_optimized_shared_library_needs_no_main() {
+    let dir = TempDir::new("build-profile-shared");
+    let library = r#"#import "Basic";
+#import "Compiler";
+#run assert(get_build_options().output_type == .DYNAMIC_LIBRARY);
+#program_export "answer"
+answer :: () -> s32 #c_call { return 42; }
+"#;
+
+    std::fs::write(dir.join("lib.jai"), library).unwrap();
+
+    for flag in ["-O2", "-o"] {
+        succeeded(&jaic(&dir, &["lib.jai", "-shared", flag]));
+    }
+
+    succeeded(&jaic(
+        &dir,
+        &["lib.jai", "-shared", "-build_settings", RELEASE],
+    ));
+}
