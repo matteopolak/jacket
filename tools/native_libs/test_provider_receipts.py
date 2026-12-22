@@ -33,6 +33,23 @@ class ReceiptTests(unittest.TestCase):
         for name in ("TMPDIR", "TMP", "TEMP"):
             self.assertEqual(environment[name], str(scratch))
 
+    def test_a_cached_decoder_of_an_older_pin_is_fetched_again(self):
+        text = b"the pinned text"
+        pin = {"repository": "owner/name", "revision": "abc",
+               "files": {name: builder.sha256_bytes(text) for name in ("stb_vorbis.c", "LICENSE")}}
+        out = builder.build_root() / "out"
+        cached = builder.build_root() / "audio-native/official-c-dependencies/stb_vorbis.c"
+        cached.parent.mkdir(parents=True)
+        cached.write_bytes(b"the text of an older pin")
+
+        with mock.patch.object(builder, "Manifest") as manifest, \
+                mock.patch.object(builder, "fetch", return_value=text) as fetch:
+            manifest.return_value.pin.return_value = pin
+            self.assertEqual(builder.opaque_decoder(out).read_bytes(), text)
+            self.assertEqual(fetch.call_count, 2)
+            builder.opaque_decoder(out)
+            self.assertEqual(fetch.call_count, 2)
+
     def test_failure_is_written_before_it_is_raised(self):
         scratch = cargo_target_dir() / "audio-provider-proof/receipt-tests"
         scratch.mkdir(parents=True, exist_ok=True)

@@ -135,15 +135,14 @@ def opaque_decoder(out):
     cache.mkdir(parents=True, exist_ok=True)
     for filename, destination in [("stb_vorbis.c", cache / "stb_vorbis.c"),
                                   ("LICENSE", out / "licenses/stb-LICENSE.txt")]:
-        if not destination.exists():
+        # A copy of an older pin is replaced.
+        if not destination.exists() or sha256_file(destination) != source["files"][filename]:
             data = fetch(
                 f"https://raw.githubusercontent.com/{source['repository']}/{source['revision']}/{filename}")
             if sha256_bytes(data) != source["files"][filename]:
                 raise RuntimeError("official decoder checksum mismatch")
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_bytes(data)
-        if sha256_file(destination) != source["files"][filename]:
-            raise RuntimeError("cached official decoder checksum mismatch")
     return cache / "stb_vorbis.c"
 
 
