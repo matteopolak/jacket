@@ -1,39 +1,42 @@
 # Fuzz
 
-`Extensions/Fuzz` builds random arguments for your procedures and runs them in bulk to find crashes. It is experimental.
+`Extensions/Fuzz` builds random arguments for your procedures and calls them in bulk to find crashes. It's `@experimental`. `gen(*rng, T)` makes a value of any type from its layout, favouring what tends to break code (zero, the smallest and largest integers, NaN, empty strings, malformed UTF-8), and a seeded `Rng` makes the same values every time. A `Case` names a procedure and the call to make with an `Rng`, and `run_cases` runs a table of them:
 
 ```jai
+#import "Basic";
 #import "Extensions/Fuzz";
+
+parse_digits :: (text: string) -> int {
+    value := 0;
+    for text if it >= #char "0" && it <= #char "9" value = value * 10 + (it - #char "0");
+    return value;
+}
+
+main :: () {
+    r: Rng;
+    rng_seed(*r, 7);
+    first := copy_string(gen(*r, string));
+    case_end(*r);                               // frees what the case allocated
+    rng_seed(*r, 7);
+    print("%\n", gen(*r, string) == first);
+    case_end(*r);
+
+    cases := Case.[
+        .{ name = "parse_digits", run = (r: *Rng) { parse_digits(gen(r, string)); } },
+    ];
+    exit(run_cases(cases));
+}
 ```
 
-## Making values
+With `--count 2`, as in `jaic main.jai -interp -- --count 2`, it prints:
 
-`gen(*rng, T)` makes a value of any type from its layout. It favors the cases that tend to break code: zero, the smallest and largest integers, NaN, empty strings, and malformed UTF-8. A seeded `Rng` makes the same values every time.
-
-```jai
-r: Rng;
-rng_seed(*r, 7);
-first := copy_string(gen(*r, string));
-case_end(*r);        // frees what the case allocated
-
-rng_seed(*r, 7);
-again := gen(*r, string);
-assert(first == again);
-case_end(*r);
+```text
+true
+CASE parse_digits 1 256
+CASE parse_digits 2 256
+DONE 2
 ```
 
-## Running cases
+`run_cases` reads `--seed N` and `--count N` for the first seed and the seeds per case, `--only NAME` to run one case, `--list` to list them and `--max-len N` to bound generated strings and arrays. It prints `CASE <name> <seed> <max_len>` before each call, so when the process dies the last line names the culprit and the seed that reproduces it. `Case.pointers` gives pointer arguments fresh allocations and `Case.nullable` lets them be null too.
 
-A `Case` names a procedure and the call to make with an `Rng`. `run_cases` runs a table of them from the command line:
-
-- `--seed N` and `--count N` choose the first seed and how many seeds to try for each case.
-- `--only NAME` runs one case, and `--list` lists them.
-- `--max-len N` bounds the length of generated strings and arrays.
-
-Before each call the runner prints `CASE <name> <seed> <max_len>`, so when the process dies the last line names the culprit and the seed that reproduces it.
-
-`run_engine` hands the same cases to libFuzzer. Build the program with `-sanitize address,fuzzer` ([sanitizers](../targets/sanitizers.md)); the program starts the engine itself.
-
-## The standard library's own fuzzing
-
-The standard library is fuzzed with a driver that writes the case table for every exported procedure of a module. See stdlib fuzzing.
+`run_engine` hands the same cases to libFuzzer: build the program with `-sanitize address,fuzzer` ([sanitizers](../targets/sanitizers.md)) and it starts the engine itself. The standard library is fuzzed with a driver that writes the case table for every exported procedure of a module; see [testing](../maintainers/tools/testing.md).
