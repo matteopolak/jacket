@@ -16,6 +16,7 @@ belong here.
 from __future__ import annotations
 
 import bisect
+import itertools
 import functools
 import hashlib
 import os
@@ -660,15 +661,22 @@ def build_string(program: Program, rng: random.Random) -> Program | None:
 def wrap_if(program: Program, rng: random.Random) -> Program | None:
     """Wrap neighbouring top-level declarations in `#if true { ... }`.
 
-    A static if has no scope of its own: its declarations belong to the enclosing scope."""
+    A static if has no scope of its own: its declarations belong to the enclosing scope. Imports stay
+    out of it: `unused_import` does not report one under an `#if`, where an import is often there for
+    a platform or for what it links."""
+    def wrappable(layout):
+        imports = [any("#import" in line for line in layout.lines[c.lo:c.hi + 1]) for c in layout.chunks]
+        return [kept for run in runs_of(layout) for part, group in itertools.groupby(run, lambda k: imports[k])
+                if not part and (kept := list(group))]
+
     def usable(layout):
         # Wrapping adds nesting levels, and the compiler limits how deep code may nest.
-        return max_depth(layout.lines) < 200 and any(len(run) for run in runs_of(layout))
+        return max_depth(layout.lines) < 200 and bool(wrappable(layout))
     found = pick_file(program, rng, usable)
     if not found:
         return None
     rel, layout = found
-    run = rng.choice([r for r in runs_of(layout) if r])
+    run = rng.choice(wrappable(layout))
     a = rng.randrange(len(run))
     b = min(len(run), a + rng.randint(1, 4))
     first, last = layout.chunks[run[a]], layout.chunks[run[b - 1]]
