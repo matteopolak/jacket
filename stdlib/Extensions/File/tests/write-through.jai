@@ -223,6 +223,31 @@ ThroughFs :: #import "Extensions/File";
         expect_through_file(ThroughFs.join(destination, "g"), "new");
     } @test
 
+    #if OS != .WINDOWS {
+        replacing_a_file_keeps_its_permissions :: (t: *Test) {
+            folder := ThroughFs.make_temp_dir("jai-through-");
+
+            defer ThroughFs.remove_temp_dir(*folder);
+
+            real := ThroughFs.join(folder.path, "real");
+            path := ThroughFs.join(folder.path, "link");
+
+            through_ok(ThroughFs.write_text(real, "old"));
+            through_link(path, "real");
+
+            // Owner only, executable, and read-only: none is what a new file gets.
+            for u32.[0x180, 0x1ED, 0x124] {
+                through_ok(ThroughFs.set_permissions(real, it));
+                through_ok(ThroughFs.write_text(ifx it_index == 1 then real else path, "new"));
+
+                info, failure := ThroughFs.stat(real);
+
+                through_ok(failure);
+                assert(info.permissions == it, "%: %", it, info.permissions);
+            }
+        } @test
+    }
+
     // Moving is a rename: it takes the place of the link.
     moving_over_a_link_replaces_it :: (t: *Test) {
         folder := ThroughFs.make_temp_dir("jai-through-");

@@ -461,8 +461,16 @@ write_replacing :: (path: string, data: *void, count: s64) -> Fs_Failure {
 
     if !failed(stat_failure) && info.kind == .DIRECTORY return .{ .IS_A_DIRECTORY, 0, path };
 
+    // Over a file, the new one starts closed to others and then takes the old one's permissions, before any byte of
+    // the content is in it. Windows has only the read-only flag, which stops the rename.
+    keep := false;
+
+    #if OS != .WINDOWS && OS != .WASM {
+        keep = !failed(stat_failure);
+    }
+
     beside := tprint("%.part%", target, temp_suffix());
-    handle, failure := sys_create_exclusive(beside, false);
+    handle, failure := sys_create_exclusive(beside, keep);
 
     if failed(failure) {
         failure.path = path;
@@ -473,8 +481,13 @@ write_replacing :: (path: string, data: *void, count: s64) -> Fs_Failure {
     stream.handle = handle;
     stream.writable = true;
 
-    problem := sys_write(handle, data, count);
+    problem: Fs_Failure;
 
+    #if OS != .WINDOWS && OS != .WASM {
+        if keep problem = sys_set_permissions(beside, info.permissions & 0x1FF);
+    }
+
+    if !failed(problem) problem = sys_write(handle, data, count);
     if !failed(problem) problem = sys_sync(handle);
 
     close_problem := close(*stream);

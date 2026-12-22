@@ -137,6 +137,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - The memory debugger's leak report no longer hides leaks behind false pointers on 32-bit targets.
 - On arm64, C calls pass 16-byte-aligned structs in the registers and stack slots clang uses.
 - `Extensions/File` atomic writes and overwriting `copy` keep symbolic links and replace their targets.
+- `Extensions/File` atomic writes keep the permissions of the file they replace.
 - The `SDL`, `lz4`, `stb_vorbis`, `pl_mpeg`, `meshoptimizer` and `MojoShader` bindings compile for 32-bit Linux and WebAssembly.
 - On Windows, moving the pointer over a window no longer fails with a cast overflow (#113, @max3a3).
 - In the browser, `load_asset` follows redirects and sends cookies, so it works behind Codespaces port forwarding (#112, @max3a3).
