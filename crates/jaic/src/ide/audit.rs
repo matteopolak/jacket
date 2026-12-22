@@ -255,11 +255,15 @@ impl Compiler {
         audit.errors.extend(self.drain_bodies_lenient().map(|e| *e));
 
         // The bodies checked just now declare names of their own, and resolving one can ask
-        // for more bodies.
+        // for more bodies. Those that failed are left out: checking one again would declare its
+        // names again, without end.
+        let mut set_aside = Vec::new();
+
         while declared < self.ns.entities.len() {
             let made = declared..self.ns.entities.len();
 
             declared = made.end;
+            set_aside.append(&mut self.pr.take_failed_bodies());
 
             if !self.ide_audit_entities(made, &mut audit) {
                 return audit.errors;
@@ -269,6 +273,7 @@ impl Compiler {
             audit.errors.extend(self.drain_bodies_lenient().map(|e| *e));
         }
 
+        self.pr.body_queue.extend(set_aside);
         self.ide_note_bodiless(0);
         let mut failed: Vec<_> = self
             .pr

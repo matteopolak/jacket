@@ -819,6 +819,12 @@ impl ProcState {
         self.body_queue.extend(parked);
     }
 
+    /// Takes the bodies out of the queue that a drain left there: each was tried and failed.
+    pub(crate) fn take_failed_bodies(&mut self) -> Vec<ProcId> {
+        self.unpark_bodies();
+        std::mem::take(&mut self.body_queue)
+    }
+
     /// Undoes `set_proc_target(id, ProcTarget::Func(func))`.
     pub(in crate::sema) fn clear_proc_target(&mut self, id: ProcId, func: ir::FuncId) {
         self.procs[id.0 as usize].target = None;

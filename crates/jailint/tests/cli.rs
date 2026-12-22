@@ -312,6 +312,27 @@ fn a_program_that_does_not_compile_fails_the_run_unless_incomplete_is_allowed() 
     assert_eq!(code, Some(0), "{err}");
 }
 
+/// The procedure fails until a build program defines the name, and checking it declares `x` each time:
+/// one check for each round of new declarations never ended.
+#[test]
+fn a_module_procedure_that_waits_for_a_placeholder_is_checked_once() {
+    let dir = scratch("waits");
+
+    std::fs::create_dir(dir.join("Waits")).unwrap();
+    std::fs::write(
+        dir.join("Waits/module.jai"),
+        "#placeholder GENERATED;\nwaits :: (x: int) -> bool { #insert GENERATED; }\n",
+    )
+    .unwrap();
+    let (err, code) = jailint(&dir, &["Waits/module.jai"]);
+
+    assert!(
+        err.contains("`GENERATED` is a #placeholder that was never defined"),
+        "{err}"
+    );
+    assert_eq!(code, Some(1), "{err}");
+}
+
 #[test]
 fn exclude_applies_with_a_relative_config_path() {
     let dir = scratch("relative-config");
