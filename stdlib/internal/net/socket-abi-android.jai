@@ -5,6 +5,7 @@
 #import "internal/bindings/posix/signals";
 #import "internal/bindings/posix/sockets";
 Posix_Api_Poll :: #import "internal/bindings/posix/poll";
+Close_On_Exec :: #import "internal/net/close-on-exec";
 Posix_Api_Sockets :: #import "internal/bindings/posix/sockets";
 Posix_Api_Types :: #import "internal/bindings/posix/types";
 
@@ -80,7 +81,7 @@ __FD_SET_chk :: Posix_Api_Poll.__FD_SET_chk;
 
 __get_h_errno :: Posix_Api_Sockets.__get_h_errno;
 
-accept :: Posix_Api_Sockets.accept;
+accept :: Close_On_Exec.accept;
 
 accept4 :: Posix_Api_Sockets.accept4;
 
@@ -229,13 +230,9 @@ setsockopt :: Posix_Api_Sockets.setsockopt;
 
 shutdown :: Posix_Api_Sockets.shutdown;
 
-socket :: Posix_Api_Sockets.socket;
+socket :: Close_On_Exec.socket;
 
-// Takes the array the two descriptors are written into, as `Socket.socketpair` does on the other systems: the NDK header
-// declares `int *`.
-socketpair :: inline (__af: s32, __type: SOCK, __protocol: IPPROTO, __fds: *[2] s32) -> s32 #c_call {
-    return Posix_Api_Sockets.socketpair(__af, __type, __protocol, __fds.data);
-}
+socketpair :: Close_On_Exec.socketpair;
 
 __kernel_sockaddr_storage :: sockaddr_storage;
 

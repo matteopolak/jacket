@@ -2,6 +2,9 @@
 // loading, using each platform's own declarations.
 //
 // On Linux, [stat], [lstat] and [fstat] fill the same `stat_t` record on every architecture.
+//
+// The descriptors of `socket`, `accept` and `socketpair` are not passed on to a program started later, as in `Socket`;
+// `fcntl(fd, F_SETFD, 0)` passes one on. `pipe` and `accept4` behave as the C library's do.
 
 #assert OS == .LINUX || OS == .MACOS || OS == .ANDROID || OS == .IOS, "POSIX requires its documented native platform";
 
@@ -20,7 +23,21 @@ using Posix_Poll :: #import "internal/bindings/posix/poll";
 using Posix_Process :: #import "internal/bindings/posix/process";
 using Posix_Users :: #import "internal/bindings/posix/users";
 using Posix_Terminal :: #import "internal/bindings/posix/terminal";
-using Posix_Sockets :: #import "internal/bindings/posix/sockets";
+Posix_Sockets :: #import "internal/bindings/posix/sockets";
+// `Socket`'s own declarations, so a program that imports both modules sees one of each. Android's `socketpair` takes a
+// pointer to the first descriptor here and the array in `Socket`, so both stay.
+Close_On_Exec :: #import "internal/net/close-on-exec";
+
+socket :: Close_On_Exec.socket;
+accept :: Close_On_Exec.accept;
+
+#if OS == .ANDROID {
+    using,except(socket, accept) Posix_Sockets;
+} else {
+    using,except(socket, accept, socketpair) Posix_Sockets;
+    socketpair :: Close_On_Exec.socketpair;
+}
+
 using Posix_Dynamic_Loading :: #import "internal/bindings/posix/dynamic-loading";
 using Posix_Stdlib :: #import "internal/bindings/posix/stdlib";
 using Posix_Text :: #import "internal/bindings/posix/text";

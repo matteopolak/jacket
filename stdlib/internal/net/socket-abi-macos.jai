@@ -2,6 +2,7 @@
 // declaration in internal/bindings/posix.
 #scope_file
 #import "internal/bindings/posix/types";
+Close_On_Exec :: #import "internal/net/close-on-exec";
 Posix_Api_Sockets :: #import "internal/bindings/posix/sockets";
 Posix_Api_Types :: #import "internal/bindings/posix/types";
 
@@ -133,7 +134,7 @@ tcphdr :: Posix_Api_Sockets.tcphdr;
 
 timeval32 :: Posix_Api_Types.timeval32;
 
-accept :: Posix_Api_Sockets.accept;
+accept :: Close_On_Exec.accept;
 
 addr2ascii :: Posix_Api_Sockets.addr2ascii;
 
@@ -371,9 +372,9 @@ shutdown :: Posix_Api_Sockets.shutdown;
 
 sockatmark :: Posix_Api_Sockets.sockatmark;
 
-socket :: Posix_Api_Sockets.socket;
+socket :: Close_On_Exec.socket;
 
-socketpair :: Posix_Api_Sockets.socketpair;
+socketpair :: Close_On_Exec.socketpair;
 
 __DARWIN_IPPORT_RESERVED :: 1024;
 

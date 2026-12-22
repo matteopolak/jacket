@@ -170,6 +170,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - `Android/Toolchain` takes `SDK_LEVEL` and `ENABLE_ARM_LSE` as program parameters.
 - Freeing an `Extensions/UI` `Text_Edit` that shares another's text no longer empties the owner's.
 - A program using `Gamepad` closes again on Ctrl+C and `SIGTERM`.
+- A program started while a socket is open no longer inherits it, which kept its port taken.
 - On Linux, a missing graphics adapter error now says to install a Vulkan driver.
 - Engine games and `run_app` windows fill the screen under gamescope, as on the Steam Deck.
 - The memory debugger's leak report no longer hides leaks behind false pointers on 32-bit targets.

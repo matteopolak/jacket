@@ -150,6 +150,7 @@ portable = ["stdlib/**"]
 # Unix.
 "stdlib/POSIX/**" = ["linux", "macos"]
 "stdlib/internal/files/open-stream/**" = ["linux", "macos"]
+"stdlib/internal/net/close-on-exec/**" = ["linux", "macos"]
 # Linux.
 "stdlib/Linux/**" = ["linux"]
 "stdlib/X11/**" = ["linux"]

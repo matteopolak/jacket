@@ -400,9 +400,15 @@ kill_watched_children :: () #c_call {
     }
 }
 
+// Neither end is passed on to a program started later. On Linux that holds from the moment the pipe is made, so a
+// program another thread starts meanwhile does not get it either.
 new_pipe :: (pair: *[2] s32) -> bool {
-    if Posix_Api_Files.pipe(pair) != 0 return false;
-    return Posix_Api_Files.fcntl(pair.*[0], Posix_Api_Files.F_SETFD, Posix_Api_Files.FD_CLOEXEC) == 0 && Posix_Api_Files.fcntl(pair.*[1], Posix_Api_Files.F_SETFD, Posix_Api_Files.FD_CLOEXEC) == 0;
+    #if OS == .LINUX {
+        return Posix_Api_Files.pipe2(pair, Posix_Api_Files.O_CLOEXEC) == 0;
+    } else {
+        if Posix_Api_Files.pipe(pair) != 0 return false;
+        return Posix_Api_Files.fcntl(pair.*[0], Posix_Api_Files.F_SETFD, Posix_Api_Files.FD_CLOEXEC) == 0 && Posix_Api_Files.fcntl(pair.*[1], Posix_Api_Files.F_SETFD, Posix_Api_Files.FD_CLOEXEC) == 0;
+    }
 }
 
 cleanup_handles :: (handles: *Launch_Handles) {

@@ -4,6 +4,7 @@
 #import "internal/bindings/posix/types";
 Posix_Api_Files :: #import "internal/bindings/posix/files";
 Posix_Api_Poll :: #import "internal/bindings/posix/poll";
+Close_On_Exec :: #import "internal/net/close-on-exec";
 Posix_Api_Sockets :: #import "internal/bindings/posix/sockets";
 
 #scope_export
@@ -122,7 +123,7 @@ __cmsg_nxthdr :: Posix_Api_Sockets.__cmsg_nxthdr;
 
 __h_errno_location :: Posix_Api_Sockets.__h_errno_location;
 
-accept :: Posix_Api_Sockets.accept;
+accept :: Close_On_Exec.accept;
 
 accept4 :: Posix_Api_Sockets.accept4;
 
@@ -369,9 +370,9 @@ shutdown :: Posix_Api_Sockets.shutdown;
 
 sockatmark :: Posix_Api_Sockets.sockatmark;
 
-socket :: Posix_Api_Sockets.socket;
+socket :: Close_On_Exec.socket;
 
-socketpair :: Posix_Api_Sockets.socketpair;
+socketpair :: Close_On_Exec.socketpair;
 
 __fd_mask :: Posix_Api_Poll.__fd_mask;
 

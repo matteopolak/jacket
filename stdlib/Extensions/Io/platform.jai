@@ -166,9 +166,11 @@ MAX_TRANSFER :: 0x4000_0000;
 #if OS != .WINDOWS {
     // `libc` is declared in stacks.jai.
     Posix_Sockets :: #import "internal/bindings/posix/sockets";
+    Close_On_Exec :: #import "internal/net/close-on-exec";
 
+    // Close-on-exec from the start, where the system can.
     c_socket :: (family: s32, kind: s32, protocol: s32) -> s32 #c_call {
-        return Posix_Sockets.socket(family, xx kind, xx protocol);
+        return Close_On_Exec.socket(family, xx kind, xx protocol);
     }
 
     c_bind :: (fd: s32, address: *void, length: u32) -> s32 #c_call {
@@ -352,13 +354,19 @@ MAX_TRANSFER :: 0x4000_0000;
     // A pipe whose read end is non-blocking when `nonblocking` (the backend waits for readiness);
     // the write end always blocks, which a one-byte wake-up never does for long.
     sys_pipe :: (fds: *[2] s32, nonblocking: bool) -> s64 {
-        if c_pipe(fds.data) < 0 return -cast(s64) errno_now();
-
         result: s64;
-        if nonblocking result = sys_nonblocking(fds.*[0]);
-        else result = checked(c_fcntl(fds.*[0], F_SETFD, cast(s32) FD_CLOEXEC));
 
-        if result >= 0 result = checked(c_fcntl(fds.*[1], F_SETFD, cast(s32) FD_CLOEXEC));
+        #if OS == .LINUX {
+            if Posix_Files.pipe2(fds, O_CLOEXEC) < 0 return -cast(s64) errno_now();
+            if nonblocking result = sys_nonblocking(fds.*[0]);
+        } else {
+            if c_pipe(fds.data) < 0 return -cast(s64) errno_now();
+
+            if nonblocking result = sys_nonblocking(fds.*[0]);
+            else result = checked(c_fcntl(fds.*[0], F_SETFD, cast(s32) FD_CLOEXEC));
+
+            if result >= 0 result = checked(c_fcntl(fds.*[1], F_SETFD, cast(s32) FD_CLOEXEC));
+        }
 
         if result < 0 {
             c_close(fds.*[0]);
