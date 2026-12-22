@@ -17,9 +17,10 @@
 //!   Apple does not do that.
 //! - Stack arguments take 8-byte slots (16-byte aligned for a 16-byte aligned aggregate, except
 //!   one holding floats on Apple and Windows: `aligns_stack_16`).
-//!   Apple's C convention packs them at natural size and alignment instead: a scalar takes its
-//!   size, an aggregate its size rounded up to its alignment (at least 8), and a homogeneous float
-//!   aggregate its exact size at its own alignment.
+//!   Apple packs them at natural size and alignment instead: a scalar takes its size, an
+//!   aggregate its size rounded up to its alignment (at least 8), and a homogeneous float
+//!   aggregate its exact size at its own alignment. A `Conv::Jai` signature's scalars are packed
+//!   too, as LLVM and Cranelift pass them.
 //! - Apple passes every variadic argument on the stack in an 8-byte slot (16 for a 16-byte
 //!   aligned aggregate).
 //! - Windows passes every argument of a variadic signature, the fixed ones too, in `x0..x7` and
@@ -37,7 +38,7 @@ use jaic::abi::{
     Arch, ParamPlan, Passing, PieceTy as CPieceTy, RetPlan as CRet, SigPlan, aligns_stack_16,
     is_int_quad,
 };
-use jaic::ir::{AggLayout, Conv, Sig, Ty};
+use jaic::ir::{AggLayout, Sig, Ty};
 
 use super::{ArgLoc, ArgPlan, CallConv, CallPlan, Piece, PieceTy, RetPlan};
 use crate::reg::{PReg, RegSet};
@@ -226,7 +227,7 @@ fn ret_scalars(returns: &[Ty]) -> (Vec<PReg>, usize) {
 
 /// What differs between the arguments of one signature.
 struct Mode {
-    /// Apple's packed stack layout (a C signature on Apple).
+    /// Apple's packed stack layout.
     packed: bool,
     /// Windows' variadic rule: integer registers only.
     int_only: bool,
@@ -387,9 +388,9 @@ impl Aapcs64 {
 }
 
 impl CallConv for Aapcs64 {
-    fn plan(&self, sig: &Sig, plan: &SigPlan) -> CallPlan {
+    fn plan(&self, _: &Sig, plan: &SigPlan) -> CallPlan {
         let mode = Mode {
-            packed: self.apple && sig.conv == Conv::C,
+            packed: self.apple,
             int_only: self.windows && plan.variadic,
         };
         let mut cur = Cursor {

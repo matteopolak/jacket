@@ -419,7 +419,7 @@ fn stack_use(plan: &CallPlan, sig: &Sig, t: T) -> Vec<(u32, u32, u32)> {
 
     for (i, a) in plan.args.iter().enumerate() {
         let variadic = sig.c_varargs && i >= sig.c_fixed as usize;
-        let packed = t == T::Apple && sig.conv == Conv::C && !variadic;
+        let packed = t == T::Apple && !variadic;
 
         match a {
             ArgPlan::Scalar {

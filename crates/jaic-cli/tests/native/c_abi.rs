@@ -283,8 +283,9 @@ fn c_call_procedures_stored_in_memory() {
 
 /// Procedure values of either convention passed between a program and a library built by jaic:
 /// scalars, aggregates, several results, the context, and calls on the library's threads. The two
-/// are built by different backends, and `jaic -interp` calls each build of the library. A
-/// procedure the interpreter cannot run for native code is named, where it is passed or called.
+/// are built by different backends (LLVM with Cranelift or the direct backend, either way round),
+/// and `jaic -interp` calls each build of the library. A procedure the interpreter cannot run for
+/// native code is named, where it is passed or called.
 #[test]
 fn jai_procedures_cross_a_library_boundary() {
     let fixture = repo_root().join("tests/compiler/native/jai-callbacks");
@@ -321,7 +322,12 @@ fn jai_procedures_cross_a_library_boundary() {
     let exe = exe_path(&dir, "host");
     let mut expected = None;
 
-    for (library, program) in [("cranelift", "llvm"), ("llvm", "cranelift")] {
+    for (library, program) in [
+        ("cranelift", "llvm"),
+        ("llvm", "cranelift"),
+        ("direct", "llvm"),
+        ("llvm", "direct"),
+    ] {
         succeeded(&["-shared", "-backend", library, "plugin.jai", "-exe", lib]);
         succeeded(&[
             "host.jai",

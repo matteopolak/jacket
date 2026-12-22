@@ -139,11 +139,11 @@ pub(crate) fn rows() -> Vec<Row> {
     ));
     // The internal convention keeps 8-byte slots everywhere.
     t.push(jai(row(
-        "jai on apple keeps slots",
+        "jai on apple packs",
         Ap,
         cat(&[rep(&I64, 8), vec![I8, I8]]),
         v.clone(),
-        h(X8, "s0 s8"),
+        h(X8, "s0 s1"),
         "",
         16,
     )));
