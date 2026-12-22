@@ -171,6 +171,22 @@ class MacEventTests(unittest.TestCase):
             for point, fields in self.events[-2:]:
                 self.assertEqual((point, fields[0]), ((123.0, 45.0), number), name)
 
+    def test_a_window_off_the_left_edge_is_dragged_back_before_it_is_closed(self):
+        window, left, pressed = (1, 2), [-42.0], []
+        desktop = self.desktop
+        desktop.focus = lambda _: None
+        desktop.bounds = lambda _: (left[0], 40.0, 243.0, 600.0)
+
+        def button(name, down):
+            pressed.append((down, desktop.position))
+            if not down and pressed[-2][1] != desktop.position:  # a drag by the title bar moves the window
+                left[0] += desktop.position[0] - pressed[-2][1][0]
+
+        desktop.button = button
+        desktop.request_close(window)
+        self.assertGreaterEqual(left[0], 0)
+        self.assertEqual(pressed[-1], (False, (left[0] + 14, 54.0)))
+
     def test_the_wheel_turns_both_ways_by_what_was_asked(self):
         self.desktop.wheel(2, -3)
         self.assertEqual(self.events[-1][1][1:], [-3, 2])

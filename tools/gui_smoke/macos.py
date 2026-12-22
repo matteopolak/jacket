@@ -265,9 +265,26 @@ class MacDesktop(Desktop):
         self.move(x + width, y + height)
         self.button("left", False)
 
+    def bring_close_button_on_screen(self, window):
+        """A resize can leave the window's left end past the screen's edge: drag it back by the title bar."""
+        x, y, w, _ = self.bounds(window)
+        width = self.screen_size()[0]
+        if 0 <= x and x + 14 < width:
+            return
+        grab = (max(x, 0) + min(x + w, width)) / 2
+        self.move(grab, y + TITLE_BAR / 2)
+        self.button("left", True)
+        self.move(grab + 40 - x, y + TITLE_BAR / 2)
+        self.button("left", False)
+        for _ in range(100):  # the window server applies the move later
+            if self.bounds(window)[0] >= 0:
+                break
+            time.sleep(0.05)
+
     def request_close(self, window):
         # The close button: every titled window has one, while Cmd+Q needs an application menu.
         self.focus(window)
+        self.bring_close_button_on_screen(window)
         x, y, _, _ = self.bounds(window)
         self.move(x + 14, y + TITLE_BAR / 2)
         self.button("left", True)
