@@ -411,6 +411,8 @@ impl Builder {
             let root = self.obtain(&mut fill, interp, id, expected)?;
 
             while let Some((id, memory, info)) = fill.queue.pop() {
+                crate::stats::MESSAGE_RECORDS.bump();
+
                 let plan = self.plan(info);
                 let mut image = Image {
                     base: memory,

@@ -70,8 +70,12 @@ pub static CACHE_NAMES_MADE: Counter = Counter::new();
 /// Names in a scope looked at to find the declaration of a type for the unit cache.
 pub static CACHE_NAME_SCANS: Counter = Counter::new();
 
+/// Records of the compiler's messages (syntax nodes, declarations, types) built in the memory of a
+/// build program.
+pub static MESSAGE_RECORDS: Counter = Counter::new();
+
 /// `jaic-stat: <name> <count>` lines' contents, in the order they print.
-pub fn all() -> [(&'static str, u64); 18] {
+pub fn all() -> [(&'static str, u64); 19] {
     [
         ("pending-expansions", PENDING_EXPANSIONS.get()),
         ("type-table-passes", TYPE_TABLE_PASSES.get()),
@@ -91,5 +95,6 @@ pub fn all() -> [(&'static str, u64); 18] {
         ("cache-names-made", CACHE_NAMES_MADE.get()),
         ("cache-name-scans", CACHE_NAME_SCANS.get()),
         ("lexed-bytes", crate::lexer::lexed_bytes()),
+        ("message-records", MESSAGE_RECORDS.get()),
     ]
 }
