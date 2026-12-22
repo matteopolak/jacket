@@ -10,6 +10,6 @@ pub(crate) use self::bindings::already_declared;
 pub(crate) use self::expand::may_overload;
 pub use self::model::{
     Builtin, BuiltinProc, Entity, EntityId, EntityKind, EntityState, Found, ImportEntry, Pending,
-    PendingState, Resolved, Scope, ScopeId, ScopeKind, UseFlag, UsingEntry,
+    PendingState, Resolved, Scope, ScopeId, ScopeKind, UseFlag, UsingEntry, UsingProvider,
 };
 pub use self::module_lookup::filter_hides;

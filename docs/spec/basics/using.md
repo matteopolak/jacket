@@ -89,7 +89,7 @@ A `using` pulls names through namespaces. A `using` can also bring members from 
 
 Inside an enum body, `using` takes only the name of another enum, so a member declaration such as `using pt: Pt;` is an error. An expression that cannot take a `using` prefix causes the compiler to emit an error when `using` precedes it. A `using` statement that imports a field whose name is already declared is an error. A `using` applied to a context outside an imperative scope is an error.[51][52][53]
 
-When multiple `using` declarations bring fields sharing one name, or conflicting names, into one scope, the compiler reports an error and rejects the program. At file scope, the compiler expects a declaration to follow `using`, so a bare `using` cannot appear there.[54][55][56]
+When multiple `using` declarations bring fields sharing one name, or conflicting names, into one scope, the compiler reports an error and rejects the program. Two enums named by `using` that each have a member of one name conflict in the same way. A struct's own member hides a member of that name that a `using` member brings in. At file scope, the compiler expects a declaration to follow `using`, so a bare `using` cannot appear there.[54][55][56]
 
 [1]: @jblow-stream-2025-03-29-buying-melania-coin 1:15:35
 [2]: @jblow-stream-2025-03-26-you-are-educated-stupid-cannot-understand 1:30:21

@@ -476,21 +476,18 @@ impl Compiler {
                     self.marks_named(span, &[entity]);
                 }
 
+                let providers = self.ambiguous_using_providers(lookup, member)?;
+
+                if !providers.is_empty() {
+                    return Err(self.ambiguous_using_member(member, span, &providers));
+                }
+
                 let place = match &entry {
                     scope::UsingEntry::Place {
                         ty, ..
                     } => Some(*ty),
                     _ => None,
                 };
-
-                if place.is_some() {
-                    let providers = self.ambiguous_using_providers(lookup, member)?;
-
-                    if !providers.is_empty() {
-                        return Err(self.ambiguous_using_member(member, span, &providers));
-                    }
-                }
-
                 let op = self.using_member(f, at, entry, member, span)?;
 
                 // `name` stands for `value.name`: hover and go to definition treat it as the field.

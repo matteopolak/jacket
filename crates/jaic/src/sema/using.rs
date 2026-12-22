@@ -1,11 +1,11 @@
 //! Compile-time using filters and aggregate name maps. Names refer back to the
 //! original member; mapping never creates copied runtime fields.
 use super::err_help;
-use super::scope::UsingEntry;
+use super::scope::{UsingEntry, UsingProvider};
 use super::value::Aggregate;
 use super::{
-    Arc, Compiler, Diagnostic, EntityId, ModuleId, Result, ScopeId, SourcePath, Span, Sym, TypeId,
-    Value, ast, err, ir, scope,
+    Arc, Compiler, Diagnostic, ModuleId, Result, ScopeId, SourcePath, Span, Sym, TypeId, Value,
+    ast, err, ir, scope,
 };
 use crate::diagnostics::Code;
 use crate::types::{ArrayKind, StructId, TypeKind};
@@ -626,34 +626,44 @@ impl Compiler {
         )))
     }
 
-    /// The error for using `name` where the `using` variables `providers` all have a member of
-    /// that name.
+    /// The error for using `name` where the `using`s `providers` all bring in that name.
     pub(in crate::sema) fn ambiguous_using_member(
         &self,
         name: Sym,
         span: Span,
-        providers: &[EntityId],
+        providers: &[UsingProvider],
     ) -> Box<Diagnostic> {
-        let mut d = Diagnostic::new(
-            Code::AmbiguousMoreOne,
-            span,
+        let variables = providers
+            .iter()
+            .all(|p| matches!(p, UsingProvider::Variable(_)));
+        let message = if variables {
             format!(
                 "`{name}` is ambiguous: more than one `using` variable has a member of that name"
-            ),
-        );
+            )
+        } else {
+            format!("`{name}` is ambiguous: more than one `using` brings in that name")
+        };
+        let mut d = Diagnostic::new(Code::AmbiguousMoreOne, span, message);
         let mut spelled = Vec::new();
 
-        for &id in providers {
-            let owner = self.entity(id);
+        for &provider in providers {
+            let owner = match provider {
+                UsingProvider::Variable(id) => {
+                    let owner = self.entity(id);
 
-            if owner.span != Span::NONE {
-                d = d.with_note(
-                    owner.span,
-                    format!("`{}` has a member `{name}`", owner.name),
-                );
-            }
+                    if owner.span != Span::NONE {
+                        d = d.with_note(
+                            owner.span,
+                            format!("`{}` has a member `{name}`", owner.name),
+                        );
+                    }
 
-            spelled.push(format!("`{}.{name}`", owner.name));
+                    owner.name.to_string()
+                }
+                UsingProvider::Type(ty) => self.ty.types.name(ty),
+            };
+
+            spelled.push(format!("`{owner}.{name}`"));
         }
 
         Box::new(d.with_help(format!("say which one you mean: {}", spelled.join(" or "))))

@@ -122,6 +122,13 @@ impl ImportEntry {
     }
 }
 
+/// What a `using` reads a name from, to tell two of them apart.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum UsingProvider {
+    Variable(EntityId),
+    Type(TypeId),
+}
+
 /// `using x;` inside a body/struct: names are looked up as members of `value`.
 #[derive(Clone)]
 pub enum UsingEntry {

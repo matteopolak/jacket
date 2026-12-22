@@ -1,5 +1,5 @@
 //! Name lookup through scopes, imports and using entries.
-use super::model::{EntityId, EntityKind, Found, ScopeId, ScopeKind, UsingEntry};
+use super::model::{EntityId, EntityKind, Found, ScopeId, ScopeKind, UsingEntry, UsingProvider};
 use super::module_lookup::filter_name;
 use crate::few::Few;
 use crate::sema::ast::UsingFilter;
@@ -492,13 +492,14 @@ impl Compiler {
         Ok(())
     }
 
-    /// The `using` variables of the scope that provides `name` when two or more of them bring
-    /// it into scope, so the name cannot say which one it means; empty otherwise.
+    /// The `using`s of the scope that provides `name` when two or more of them bring it in, so
+    /// the name cannot say which one it means; empty otherwise. The same variable or type named
+    /// by two `using`s is one provider.
     pub(in crate::sema) fn ambiguous_using_providers(
         &mut self,
         scope: ScopeId,
         name: Sym,
-    ) -> Result<Vec<EntityId>> {
+    ) -> Result<Vec<UsingProvider>> {
         let mut current = Some(scope);
 
         while let Some(sid) = current {
@@ -506,13 +507,16 @@ impl Compiler {
 
             for k in 0..self.scope(sid).usings.len() {
                 let entry = self.scope(sid).usings[k].clone();
+                let provider = match (entry.place_entity(), entry.member_type()) {
+                    (Some(entity), _) => UsingProvider::Variable(entity),
+                    (None, Some(ty)) => UsingProvider::Type(ty),
+                    (None, None) => continue,
+                };
 
-                if let UsingEntry::Place {
-                    entity, ..
-                } = entry
+                if !providers.contains(&provider)
                     && self.aggregate_using_member(&entry, name)?.is_some()
                 {
-                    providers.push(entity);
+                    providers.push(provider);
                 }
             }
 
