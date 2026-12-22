@@ -483,17 +483,20 @@ class Run:
     def close(self):
         self.check_healthy("close")
         self.desktop.request_close(self.window)
+        stuck = ""
         for attempt in ("the keyboard", "WM_CLOSE"):
             try:
                 self.process.wait(timeout=10)
                 break
             except subprocess.TimeoutExpired:
                 self.note(f"still running after a close from {attempt}")
+                # What it was doing says whether it is stuck or never saw the request.
+                stuck = stuck or "\nstill running 10 s after the first request to close:\n" + symbolize(self.exe, self.desktop.describe(self.window))
                 self.desktop.force_close(self.window)
         else:
-            raise Failure("the program did not exit after its window was closed")
+            raise Failure("the program did not exit after its window was closed" + stuck)
         if self.process.returncode != 0:
-            raise Failure(f"exited with {self.process.returncode} after the window closed\n" + self.output_tail())
+            raise Failure(f"exited with {self.process.returncode} after the window closed\n" + self.output_tail() + stuck)
 
     def judge_output(self):
         self.out.close()

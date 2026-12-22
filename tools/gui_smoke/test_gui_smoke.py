@@ -156,6 +156,13 @@ class HealthTests(unittest.TestCase):
         with self.assertRaisesRegex(gui_smoke.Failure, "disappeared"):
             run.check_healthy("step")
 
+    def test_a_program_that_stays_open_says_what_it_was_doing(self):
+        desktop = FakeDesktop([[5]], [5])
+        desktop.request_close = desktop.force_close = lambda window: None
+        run = fake_run(desktop, 5)
+        with self.assertRaisesRegex(gui_smoke.Failure, "(?s)did not exit.*described"):
+            run.close()
+
 
 @unittest.skipUnless(sys.platform == "darwin", "needs CoreGraphics")
 class MacEventTests(unittest.TestCase):

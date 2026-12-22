@@ -100,6 +100,16 @@ def dict_number(dictionary, name, kind=NUMBER_INT):
     return out.value
 
 
+def call_graph(report):
+    """The part of a `sample` report that shows each thread's calls, or all of a report without one."""
+    start = report.find("Call graph:")
+    if start < 0:
+        return report.strip()
+    end = report.find("Total number in stack", start)
+    lines = report[start:end if end > 0 else None].strip().splitlines()
+    return "\n".join(lines[:120])
+
+
 class MacDesktop(Desktop):
     name = "macos"
 
@@ -193,6 +203,16 @@ class MacDesktop(Desktop):
 
     def responsive(self, window, timeout):
         return any(w == window for w in self.windows_of(window[1]))
+
+    def describe(self, window):
+        """Whether input can reach the window's program, and what each of its threads is doing (from `sample`)."""
+        reach = (f"in front: {'yes' if self.target_in_front() else 'no'}; "
+                 f"under the pointer: {'yes' if self.over_target() else 'no'}")
+        try:
+            sample = subprocess.run(["sample", str(window[1]), "1", "-mayDie"], capture_output=True, text=True, timeout=30)
+        except subprocess.TimeoutExpired:
+            return reach + "\n(no thread report: `sample` did not finish)"
+        return reach + "\n" + call_graph(sample.stdout or sample.stderr)
 
     def focus(self, window):
         self.target = window[1]
