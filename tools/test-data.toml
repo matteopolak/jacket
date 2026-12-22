@@ -9,7 +9,7 @@ license = "MIT"
 
 [llhttp]
 repo = "nodejs/llhttp"
-commit = "2c4ac104bc4364883eef38c3ce0141be10409e4d"
+commit = "063632a4857cc81e4501b1f00d7ab7a588c38031"
 path = "test"
 license = "MIT"
 
@@ -187,7 +187,7 @@ license = "Unicode-3.0"
 
 [simdjson]
 repo = "simdjson/simdjson"
-commit = "cc7c81040d244810d3798d3b4a5027016f705bbf"
+commit = "38f17a818d840d4659d145e3bbc116752f28b6cd"
 license = "Apache-2.0"
 
 [nativejson-benchmark]
