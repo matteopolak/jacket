@@ -123,6 +123,13 @@ fn jai_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// The one file Miri reads: a small one with procedures, structs and a `#if`. Walking the
+/// library to choose takes Miri minutes.
+fn miri_sample() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../stdlib/Bindings_Generator/tests/driven/bindings-literals.jai")
+}
+
 /// For every `{` of every file in `stdlib/` and `examples/`: the scan finds the `}` that the
 /// token stream pairs with it, and the newline the token before it is separated by, or
 /// declines because the body imports.
@@ -131,9 +138,13 @@ fn a_skip_ends_where_lexing_the_body_ends() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = Vec::new();
 
-    jai_files(&root.join("stdlib"), &mut files);
-    jai_files(&root.join("examples"), &mut files);
-    assert!(files.len() > 500, "found {} files", files.len());
+    if cfg!(miri) {
+        files.push(miri_sample());
+    } else {
+        jai_files(&root.join("stdlib"), &mut files);
+        jai_files(&root.join("examples"), &mut files);
+        assert!(files.len() > 500, "found {} files", files.len());
+    }
 
     let (mut skipped, mut declined) = (0, 0);
 
@@ -178,7 +189,7 @@ fn a_skip_ends_where_lexing_the_body_ends() {
     }
 
     assert!(
-        skipped > 10_000 && declined > 0,
+        cfg!(miri) || (skipped > 10_000 && declined > 0),
         "{skipped} skipped, {declined} declined"
     );
 }
@@ -320,7 +331,12 @@ fn identifier_counts_equal_the_counts_of_the_tokens_of_the_standard_library() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stdlib");
     let mut files = Vec::new();
 
-    jai_files(&root, &mut files);
+    if cfg!(miri) {
+        files.push(miri_sample());
+    } else {
+        jai_files(&root, &mut files);
+    }
+
     let mut compared = 0;
 
     for path in files {
@@ -348,5 +364,5 @@ fn identifier_counts_equal_the_counts_of_the_tokens_of_the_standard_library() {
         compared += 1;
     }
 
-    assert!(compared > 400, "compared {compared} files");
+    assert!(cfg!(miri) || compared > 400, "compared {compared} files");
 }

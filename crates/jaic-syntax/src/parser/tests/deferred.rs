@@ -522,7 +522,12 @@ fn stubs_of_the_standard_library_read_as_a_full_parse() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = Vec::new();
 
-    jai_files(&root.join("stdlib"), &mut files);
+    // Miri reads one small file: walking and parsing the library takes it far too long.
+    if cfg!(miri) {
+        files.push(root.join("stdlib/Bindings_Generator/tests/driven/bindings-literals.jai"));
+    } else {
+        jai_files(&root.join("stdlib"), &mut files);
+    }
 
     let target = TARGET;
     let (mut stubs, mut statements) = (0, 0);
@@ -566,7 +571,14 @@ fn stubs_of_the_standard_library_read_as_a_full_parse() {
     }
 
     // Most of what the library declares is offered.
-    assert!(stubs * 3 > statements, "{stubs} of {statements}");
+    // The one file Miri reads is not a sample of the library's declarations.
+    let enough = if cfg!(miri) {
+        stubs > 0
+    } else {
+        stubs * 3 > statements
+    };
+
+    assert!(enough, "{stubs} of {statements}");
 }
 
 /// A stub is compared with its statement by where each body is and the state it is read in, so

@@ -424,11 +424,16 @@ fn run(source: &str, seeds: std::ops::Range<u64>, steps: usize) -> (usize, usize
 
 #[test]
 fn an_edited_text_has_the_tree_of_a_parse_of_the_whole() {
-    let (reused, items) = run(SOURCE, 0..300, 40);
+    let (seeds, steps) = if cfg!(miri) {
+        (0..1, 4)
+    } else {
+        (0..300, 40)
+    };
+    let (reused, items) = run(SOURCE, seeds, steps);
 
     // Most of these edits leave text that does not parse, which is read again whole.
     assert!(
-        reused * 20 > items,
+        cfg!(miri) || reused * 20 > items,
         "only {reused} of {items} items were kept"
     );
 }
@@ -436,8 +441,14 @@ fn an_edited_text_has_the_tree_of_a_parse_of_the_whole() {
 #[test]
 fn typing_in_the_bodies_of_a_long_file_reads_one_item_each_time() {
     let mut text = String::new();
+    // Miri types twice into a short file.
+    let (procedures, edits) = if cfg!(miri) {
+        (5, 2)
+    } else {
+        (300, 60)
+    };
 
-    for n in 0..300 {
+    for n in 0..procedures {
         text.push_str(&format!(
             "p{n} :: (a: int) -> int {{
     b := a + {n};
@@ -451,10 +462,10 @@ fn typing_in_the_bodies_of_a_long_file_reads_one_item_each_time() {
     let mut rng = Rng(7);
     let mut syntax = Syntax::new(FileId(0), &text);
 
-    for _ in 0..60 {
+    for _ in 0..edits {
         let at = text
             .match_indices("return b;")
-            .nth(rng.below(300))
+            .nth(rng.below(procedures))
             .map(|(at, _)| at)
             .unwrap();
         let mut next = text.clone();
@@ -465,7 +476,10 @@ fn typing_in_the_bodies_of_a_long_file_reads_one_item_each_time() {
 
         assert!(edited.strict());
         assert_eq!(edited.parse.tree.reparsed(), 1);
-        assert_eq!(shared(&syntax.parse.tree, &edited.parse.tree), 299);
+        assert_eq!(
+            shared(&syntax.parse.tree, &edited.parse.tree),
+            procedures - 1
+        );
         assert_eq!(edited.difference(&Syntax::new(FileId(0), &next)), None);
 
         text = next;
@@ -485,10 +499,25 @@ fn a_file_of_the_standard_library_has_the_tree_of_a_parse_of_the_whole() {
 
     files.sort();
 
-    for file in files.into_iter().take(6) {
-        let text = std::fs::read_to_string(&file).unwrap();
+    let (count, seeds, steps) = if cfg!(miri) {
+        (1, 0..1, 2)
+    } else {
+        (6, 0..3, 25)
+    };
 
-        run(&text, 0..3, 25);
+    for file in files.into_iter().take(count) {
+        let mut text = std::fs::read_to_string(&file).unwrap();
+
+        if cfg!(miri) {
+            text.truncate(
+                (0..=600.min(text.len()))
+                    .rev()
+                    .find(|&i| text.is_char_boundary(i))
+                    .unwrap_or(0),
+            );
+        }
+
+        run(&text, seeds.clone(), steps);
     }
 }
 
@@ -514,11 +543,17 @@ fn whole_text_parse(text: &str) -> (Vec<crate::ast::Stmt>, Vec<crate::diagnostic
 
 #[test]
 fn reading_items_gives_the_statements_of_reading_the_whole_text() {
-    for seed in 0..300 {
+    let (seeds, steps) = if cfg!(miri) {
+        (0..1, 4)
+    } else {
+        (0..300, 30)
+    };
+
+    for seed in seeds {
         let mut rng = Rng(seed);
         let mut text = SOURCE.to_string();
 
-        for step in 0..30 {
+        for step in 0..steps {
             let mut at = rng.below(text.len() + 1);
 
             while !text.is_char_boundary(at) {

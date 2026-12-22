@@ -16,6 +16,7 @@
 #
 # ## Fixing reports and running locally
 #
+# - A test over the whole standard library or an exhaustive search takes a small input under `cfg!(miri)` instead of a `SKIP` entry, so its code is still checked.
 # - A new test runs under Miri with nothing to add. One Miri cannot run gets a `SKIP` entry saying why; prefer moving its foreign calls behind a safe function so the logic stays covered.
 # - A sanitizer report is a bug: fix it and add a test that fails without the fix. Suppressions are a last resort and need a comment.
 # - Locally: `rustup toolchain install "$(python3 tools/ci/pins.py get rust_nightly)" --profile minimal --component miri --component rust-src`, then `python3 tools/ci/run_miri.py`. For ASan: `RUSTFLAGS=-Zsanitizer=address cargo +"$(python3 tools/ci/pins.py get rust_nightly)" test -Zbuild-std --target <host triple> -p jaic --lib` with its own `CARGO_TARGET_DIR`.

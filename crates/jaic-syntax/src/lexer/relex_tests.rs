@@ -148,9 +148,14 @@ fn run(source: &str, seeds: std::ops::Range<u64>, steps: usize) -> usize {
 
 #[test]
 fn an_edited_text_has_the_tokens_of_a_lexing_of_the_whole() {
-    let relexed = run(SOURCE, 0..400, 40);
+    let (seeds, steps, least) = if cfg!(miri) {
+        (0..1, 2, 0)
+    } else {
+        (0..400, 40, 500)
+    };
+    let relexed = run(SOURCE, seeds, steps);
 
-    assert!(relexed > 500, "only {relexed} edits were lexed alone");
+    assert!(relexed > least, "only {relexed} edits were lexed alone");
 }
 
 #[test]
@@ -165,9 +170,25 @@ fn a_file_of_the_standard_library_has_the_tokens_of_a_lexing_of_the_whole() {
 
     files.sort();
 
-    for file in files.into_iter().take(6) {
-        let text = std::fs::read_to_string(&file).unwrap();
+    // Miri lexes the start of one file a few times.
+    let (count, seeds, steps) = if cfg!(miri) {
+        (1, 0..1, 3)
+    } else {
+        (6, 0..4, 25)
+    };
 
-        run(&text, 0..4, 25);
+    for file in files.into_iter().take(count) {
+        let mut text = std::fs::read_to_string(&file).unwrap();
+
+        if cfg!(miri) {
+            text.truncate(
+                (0..=1500.min(text.len()))
+                    .rev()
+                    .find(|&i| text.is_char_boundary(i))
+                    .unwrap_or(0),
+            );
+        }
+
+        run(&text, seeds.clone(), steps);
     }
 }

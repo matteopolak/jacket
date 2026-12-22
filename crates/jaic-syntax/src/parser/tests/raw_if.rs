@@ -84,6 +84,15 @@ fn a_condition_read_from_the_text_gives_the_tree_its_tokens_give() {
 
     assert!(files.len() > 50, "{} files", files.len());
 
+    // Miri reads the first small file that has a condition.
+    if cfg!(miri) {
+        files.retain(|path| {
+            std::fs::metadata(path).is_ok_and(|meta| meta.len() < 2000)
+                && std::fs::read_to_string(path).unwrap().contains("#if ")
+        });
+        files.truncate(1);
+    }
+
     let (mut conditions, mut checked) = (0, 0);
 
     for path in &files {
@@ -138,5 +147,5 @@ fn a_condition_read_from_the_text_gives_the_tree_its_tokens_give() {
     }
 
     println!("{checked} parses, {conditions} conditions");
-    assert!(conditions > 100, "{conditions} conditions");
+    assert!(cfg!(miri) || conditions > 100, "{conditions} conditions");
 }
