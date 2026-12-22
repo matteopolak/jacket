@@ -417,7 +417,7 @@ impl Compiler {
 
         let inner = self.new_block_scope(scope, block.span);
 
-        match self.modify_call_by_name(&mut f, inner, block)? {
+        match self.modify_answering_call(&mut f, inner, block)? {
             Some(call) => self.check_block_stmts(&mut f, inner, std::slice::from_ref(&call))?,
             None => self.check_block_stmts(&mut f, inner, &block.stmts)?,
         }
@@ -465,6 +465,56 @@ impl Compiler {
         }
 
         Ok(out)
+    }
+
+    /// The statement that runs a `#modify` written without braces and returns what it says:
+    /// `#modify name` ([`Self::modify_call_by_name`]), or `#modify check(T)` of a `bool`
+    /// procedure, whose `false` rejects the call. `None` leaves the block's statements to run:
+    /// a braced block, or a macro, which returns from the block itself.
+    fn modify_answering_call(
+        &mut self,
+        f: &mut FnCtx,
+        scope: ScopeId,
+        block: &ast::Block,
+    ) -> Result<Option<ast::Stmt>> {
+        let [
+            ast::Stmt {
+                kind: ast::StmtKind::Expr(expr),
+                ..
+            },
+        ] = block.stmts.as_slice()
+        else {
+            return Ok(None);
+        };
+
+        // A braced block's span starts at its `{`, not at its one statement.
+        if block.span != expr.span {
+            return Ok(None);
+        }
+
+        let ast::ExprKind::Call {
+            callee, ..
+        } = &expr.kind
+        else {
+            return self.modify_call_by_name(f, scope, block);
+        };
+        let super::lower::Operand::Procs(procs) = self.check_expr(f, scope, callee, None)? else {
+            return Ok(None);
+        };
+
+        for &id in &procs {
+            let (is_macro, def_scope) = (self.proc(id).is_macro, self.proc(id).scope);
+            let header = self.proc(id).lit.header.clone();
+            let Some(first) = header.returns.first().and_then(|r| r.ty.as_ref()) else {
+                return Ok(None);
+            };
+
+            if is_macro || self.eval_type(def_scope, first).ok() != Some(TypeId::BOOL) {
+                return Ok(None);
+            }
+        }
+
+        Ok(Some(return_of(expr.clone())))
     }
 
     /// `#modify name`, with no argument list: the statement that calls the procedure `name`,
@@ -544,29 +594,39 @@ impl Compiler {
             },
             at,
         );
+
         // A procedure that returns nothing (a macro that returns from the block itself) is
         // only called.
-        let kind = if header.returns.is_empty() {
-            ast::StmtKind::Expr(call)
-        } else {
-            ast::StmtKind::Return {
-                values: vec![ast::Arg {
-                    name: None,
-                    target: None,
-                    context: false,
-                    spread: false,
-                    value: call,
-                }],
-                backtick: false,
-                macro_constant: false,
+        Ok(Some(if header.returns.is_empty() {
+            ast::Stmt {
+                kind: ast::StmtKind::Expr(call),
+                span: at,
+                notes: ast::Notes::default(),
             }
-        };
-
-        Ok(Some(ast::Stmt {
-            kind,
-            span: at,
-            notes: ast::Notes::default(),
+        } else {
+            return_of(call)
         }))
+    }
+}
+
+/// `return value;`, for a `#modify` written as a call.
+fn return_of(value: ast::Expr) -> ast::Stmt {
+    let span = value.span;
+
+    ast::Stmt {
+        kind: ast::StmtKind::Return {
+            values: vec![ast::Arg {
+                name: None,
+                target: None,
+                context: false,
+                spread: false,
+                value,
+            }],
+            backtick: false,
+            macro_constant: false,
+        },
+        span,
+        notes: ast::Notes::default(),
     }
 }
 

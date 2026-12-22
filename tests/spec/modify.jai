@@ -82,6 +82,23 @@ widen_bytes :: (T: *Type) -> bool, string {
     return T.* == u32, "T must be a byte or u32";
 }
 
+is_integer :: (T: Type) -> bool {
+    return (cast(*Type_Info) T).type == .INTEGER;
+}
+
+// A call of a `bool` procedure answers as the block would: `false` leaves the other overload.
+kind_of :: (x: $T) -> string #modify is_integer(T) {
+    return "integer";
+}
+
+is_float :: (T: Type) -> bool {
+    return (cast(*Type_Info) T).type == .FLOAT;
+}
+
+kind_of :: (x: $T) -> string #modify is_float(T) {
+    return "other";
+}
+
 by_name :: (x: $T) -> int #modify widen_bytes {
     return size_of(T);
 }
@@ -183,6 +200,7 @@ Entry :: struct {
 #add_context ring: *Ring(Entry);
 
 main :: () {
+    assert(kind_of(1) == "integer" && kind_of(1.5) == "other", "#modify check(T) rejects on false");
     // Placement and evaluation.
     assert(accept_all(1) == 1 && accept_all("s") == 1, "a block returning true accepts the call");
     assert(only_integers(5) == 2, "the block sees the type of the argument");

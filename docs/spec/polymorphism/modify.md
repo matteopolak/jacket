@@ -18,7 +18,7 @@ return true;
 
 ## Modify procedures
 
-Whatever a modify directive names must be a procedure. For a modify procedure, the compiler determines each parameter's meaning from its name: `#modify name` calls `name`, passing each parameter the polymorph variable of the same name, or its address for a pointer parameter. The directive maps the types the caller supplies onto the types of the procedure it generates. When the caller leaves a polymorphic variable unspecified, a modify procedure can supply a default type for it. The compiler holds off on reporting a missing type declaration until it has checked whether a modify procedure supplies one.[10][11][12][13][14]
+Whatever a modify directive names must be a procedure. For a modify procedure, the compiler determines each parameter's meaning from its name: `#modify name` calls `name`, passing each parameter the polymorph variable of the same name, or its address for a pointer parameter. `#modify check(T)` of a `bool` procedure rejects the polymorph when it returns `false`. The directive maps the types the caller supplies onto the types of the procedure it generates. When the caller leaves a polymorphic variable unspecified, a modify procedure can supply a default type for it. The compiler holds off on reporting a missing type declaration until it has checked whether a modify procedure supplies one.[10][11][12][13][14]
 
 ## Polymorph variables
 
