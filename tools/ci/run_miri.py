@@ -140,6 +140,7 @@ SKIP: dict[str, dict[str, str]] = {
         "interp::intrinsics::tests::wide_floats_are_stored_in_the_programs_byte_order": DLOPEN,
         "interp::native::library_name_tests::versioned_soname_opens_verbatim": DLOPEN,
         "interp::native::waits::tests::": DLOPEN,
+        "interp::native_frame::tests::a_call_with_a_large_frame_is_measured_at_the_stack_it_uses": ASSEMBLY,
         "interp::native::wide::arch::tests::": ASSEMBLY,
         "interp::posix::tests::the_tables_agree_with_the_stdlib_declarations": DLOPEN,
         "interp::probe::tests::a_protected_page_in_the_middle_of_a_known_mapping_is_found": PAGE_MAP,

@@ -103,7 +103,8 @@ mod loader {
     }
 }
 
-#[cfg(all(target_os = "linux", target_env = "gnu"))]
+// Miri has no dynamic loader to ask, so no address is a verified provider there.
+#[cfg(all(target_os = "linux", target_env = "gnu", not(miri)))]
 mod loader {
     use crate::interp::native::sys::{RTLD_NOW, dlopen};
 
@@ -197,7 +198,10 @@ mod loader {
     }
 }
 
-#[cfg(not(any(target_os = "macos", all(target_os = "linux", target_env = "gnu"))))]
+#[cfg(not(any(
+    target_os = "macos",
+    all(target_os = "linux", target_env = "gnu", not(miri))
+)))]
 mod loader {
     pub(super) fn trusted(_address: u64) -> bool {
         false
