@@ -1,4 +1,4 @@
-// Bindings to SDL3 3.4.18 for windows, input, audio and the GPU API, on macOS, Linux and Windows
+// Bindings to SDL3 for windows, input, audio and the GPU API, on macOS, Linux and Windows
 // (x64 and arm64). They are separate from the SDL2 module. The names are SDL's C names; SDL's own
 // documentation describes each procedure. SDL's copyright and zlib license are in `LICENSE.txt`;
 // `docs/extensions/sdl3.md` covers regenerating them.
