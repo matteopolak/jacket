@@ -287,6 +287,10 @@ pub(super) fn assign_slots(
                 ));
             }
 
+            if arg.spread && Some(p) != variadic_index {
+                return Err(Box::new(spread_not_variadic(arg.span)));
+            }
+
             slots[p] = Some(if arg.spread {
                 Slot::Spread(i)
             } else if Some(p) == variadic_index {
@@ -356,11 +360,11 @@ pub(super) fn assign_slots(
             continue;
         }
 
-        slots[positional] = Some(if arg.spread {
-            Slot::Spread(i)
-        } else {
-            Slot::Arg(i)
-        });
+        if arg.spread {
+            return Err(Box::new(spread_not_variadic(arg.span)));
+        }
+
+        slots[positional] = Some(Slot::Arg(i));
         positional += 1;
     }
 
@@ -370,4 +374,13 @@ pub(super) fn assign_slots(
         .into_iter()
         .map(|s| s.unwrap_or(Slot::Default))
         .collect())
+}
+
+fn spread_not_variadic(span: Span) -> Diagnostic {
+    Diagnostic::new(
+        Code::SpreadNotVariadic,
+        span,
+        "`..` spreads into a variadic parameter, and this parameter is not one",
+    )
+    .with_help("pass the value without `..`")
 }

@@ -20,7 +20,7 @@ When a call to a variadic procedure is type checked, the compiler sorts the argu
 
 ## Spreading with `..`
 
-Spread passes an existing array into a variadic procedure using `..`. Spread is permitted only for the last parameter of a procedure declaration, whichever order the arguments take at the call site. The `..` designation also passes variadic arguments to polymorphic structs and procedures. The element type of a variadic parameter can remain marked polymorphic after it has been resolved elsewhere.[10][11][12][13]
+Spread passes an existing array into a variadic procedure using `..`. Spread is permitted only for the last parameter of a procedure declaration, whichever order the arguments take at the call site. `..` before an argument for any other parameter is an error. The `..` designation also passes variadic arguments to polymorphic structs and procedures. The element type of a variadic parameter can remain marked polymorphic after it has been resolved elsewhere.[10][11][12][13]
 
 ## Restrictions
 
