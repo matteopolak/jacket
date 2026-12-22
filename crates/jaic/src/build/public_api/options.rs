@@ -176,6 +176,13 @@ pub(super) fn call(cx: &Call, interp: &mut Interp) -> Result<Rets, Trap> {
                 let current = reg.current_id();
                 let workspace = reg.workspace(ws)?;
 
+                if ws != current && workspace.intercepted {
+                    return Err(Trap::new(format!(
+                        "set_build_options: workspace `{}` is intercepted; set its build options before compiler_begin_intercept",
+                        workspace.name
+                    )));
+                }
+
                 if ws != current && workspace.source_added {
                     return Err(Trap::new(format!(
                         "set_build_options: workspace `{}` already has source; set its build options before adding any",

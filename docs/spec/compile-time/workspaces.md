@@ -36,7 +36,7 @@ start_a_workspace :: (name: string, proc: (Workspace, *Added_Declarations, *Buil
 
 ## Build options and output type
 
-Compiler procedures such as `set_build_options` take a workspace argument, and they set the build options of that workspace. The build options of the current workspace are returned by `get_build_options(get_current_workspace())`. A program that creates several workspaces can give each of them a separate instance of the build options struct. Options attached to a workspace govern the files compiled in it. The example below passes a workspace to `set_build_options`.[30][31][32][33]
+Compiler procedures such as `set_build_options` take a workspace argument, and they set the build options of that workspace. The build options of the current workspace are returned by `get_build_options(get_current_workspace())`. A program that creates several workspaces can give each of them a separate instance of the build options struct. Options attached to a workspace govern the files compiled in it. Set another workspace's options before adding source to it and before `compiler_begin_intercept`. `output_executable_name` is a file name without a path separator; the folder goes in `output_path`. The example below passes a workspace to `set_build_options`.[30][31][32][33]
 
 ```jai
 set_build_options(options, p.workspace);

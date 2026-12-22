@@ -197,6 +197,13 @@ impl Workspaces {
         option: WorkspaceText,
         value: &str,
     ) -> Result<(), String> {
+        if option == WorkspaceText::OutputExecutableName && value.contains(['/', '\\']) {
+            return Err(format!(
+                "output_executable_name is a file name, and `{value}` has a path separator: put \
+                 the folder in output_path"
+            ));
+        }
+
         let s = self.workspace_settings(id)?;
 
         match option {
