@@ -736,12 +736,18 @@ fn a_build_of_a_library_serves_only_its_own_target() {
         assert!(output.status.success(), "{target}: {}", stderr(&output));
     }
 
-    let output = check("x86_64-unknown-linux-gnu", &both[..2]);
+    // The help names the target only when it is not this machine's own.
+    let (absent, built) = if cfg!(target_arch = "x86_64") {
+        ("aarch64-unknown-linux-gnu", &both[2..])
+    } else {
+        ("x86_64-unknown-linux-gnu", &both[..2])
+    };
+    let output = check(absent, built);
     let said = stderr(&output);
 
     assert!(!output.status.success(), "{said}");
     assert!(
-        said.contains("jacket dep sync --target x86_64-unknown-linux-gnu"),
+        said.contains(&format!("jacket dep sync --target {absent}")),
         "{said}"
     );
 }
