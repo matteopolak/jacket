@@ -191,7 +191,9 @@ Extract_Found :: struct {
 
 extract_visit :: (info: *File_Visit_Info, found: *Extract_Found) {
     if info.is_symlink found.symlinks += 1;
-    if info.is_directory array_add(*found.directories, copy_temporary_string(info.full_name));
+
+    // A link to a folder is one entry to count and to delete, not a folder.
+    if info.is_directory && !info.is_symlink array_add(*found.directories, copy_temporary_string(info.full_name));
     else array_add(*found.files, copy_temporary_string(info.full_name));
 }
 
