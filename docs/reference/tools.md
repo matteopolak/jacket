@@ -57,6 +57,8 @@ By default jaic builds a native executable. Options may come before or after the
 | `-target <triple>` | build for an LLVM target triple (overrides -os and -cpu) |
 | `-import_dir <dir>` | also look for modules in &lt;dir&gt; (repeatable; short form -I) |
 | `-package_import_dir <package>=<dir>` | also look for modules in &lt;dir&gt;, for the files under &lt;package&gt; only (repeatable) |
+| `-bindings_dir <platform>=<dir>` | a build of a library's bindings, used when the target is &lt;platform&gt; (repeatable) |
+| `-pinned_binding <library>` | never use the build of &lt;library&gt; that the installation ships (repeatable) |
 | `-add "code"` | add the code to the target program (repeatable) |
 
 ##### Output (building only)
@@ -260,6 +262,8 @@ jailint [options] [paths...]
 | `-target <triple>` | build for an LLVM target triple (overrides -os and -cpu) |
 | `-import_dir <dir>` | also look for modules in &lt;dir&gt; (repeatable; short form -I) |
 | `-package_import_dir <package>=<dir>` | also look for modules in &lt;dir&gt;, for the files under &lt;package&gt; only (repeatable) |
+| `-bindings_dir <platform>=<dir>` | a build of a library's bindings, used when the target is &lt;platform&gt; (repeatable) |
+| `-pinned_binding <library>` | never use the build of &lt;library&gt; that the installation ships (repeatable) |
 | `-add "code"` | add the code to the target program (repeatable) |
 
 #### Performance
@@ -745,6 +749,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JAIC_REPLACE_BENCH` | A program's entry file; the ignored test `ide_facts_golden::replace_body_latency` times an editor check of it, then replacing each body of its folder in turn. | unset: the measurement skips | tests |
 | `JAIC_TEST_FONT_PATH` | A font file for stdlib tests that render text; without it they fail, unless they declare `optional(JAIC_TEST_FONT_PATH)`, which skips them. | unset | jacket |
 | `JAIC_TEST_LIBRARY_MARKER` | A file the native-link test's library writes to, to show it was loaded. | unset | tests |
+| `JAIC_TEST_STOP_WITH_PARENT_HELPER` | Makes a `jaic-toolchain` test run as the program that starts a child and is then killed. | unset | tests |
 | `JAIC_TEST_TMPDIR` | Where test scratch directories are made. | the system temporary directory | tests |
 | `JAIC_WASM_TEST` | A value the WebAssembly test passes to the program, which prints it back. | unset | tests |
 | `JAILSP_ENFORCE_SCALE_BUDGET` | `1`: the language server scale test fails, instead of skipping, when its upstream corpus is not fetched. | unset: a missing corpus skips the test | tests |

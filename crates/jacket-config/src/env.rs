@@ -562,6 +562,11 @@ vars! {
         default: "unset",
         summary: "A file the native-link test's library writes to, to show it was loaded.",
     }
+    TEST_STOP_WITH_PARENT_HELPER {
+        name: "JAIC_TEST_STOP_WITH_PARENT_HELPER", group: Testing, readers: [Tests],
+        default: "unset",
+        summary: "Makes a `jaic-toolchain` test run as the program that starts a child and is then killed.",
+    }
     WASM_TEST {
         name: "JAIC_WASM_TEST", group: Testing, readers: [Tests],
         default: "unset",
