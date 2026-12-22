@@ -168,6 +168,8 @@ describe_component :: (type: Type) -> Component_Info {
 
     if entry.size == 0 entry.flags |= .TAG;
 
+    if !(entry.flags & .TRANSIENT) check_asset_members(struct_info);
+
     return entry;
 }
 

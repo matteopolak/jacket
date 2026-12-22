@@ -426,7 +426,7 @@ update_property_animation :: (game: *Game) {
         list := entities(view);
 
         for *animator: animators {
-            clip := get(*lib.property_clips, animator.clip);
+            clip := get(*lib.assets.property_clips, animator.clip);
             if !clip continue;
 
             if animator.playing {

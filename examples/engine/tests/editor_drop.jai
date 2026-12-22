@@ -94,9 +94,9 @@ drop_row :: (rig: *Editor_Rig, name: string) -> *Node {
 }
 
 // Shows the asset browser on one kind of asset and returns the tile named `name`.
-drop_asset :: (rig: *Editor_Rig, kind: Asset_Kind, name: string) -> *Node {
+drop_asset :: (rig: *Editor_Rig, type: *Asset_Type, name: string) -> *Node {
     dock_select(rig.ed.dock, "assets");
-    browser_navigate_scene(rig.ed, cast(s32) kind);
+    browser_navigate_scene(rig.ed, cast(s32) type.index);
     chrome_settle(rig);
 
     return find_label(*rig.ui, name);
@@ -184,7 +184,7 @@ editor_drop_an_asset_from_the_browser_sets_a_handle_and_wrong_kinds_are_refused 
     steps := rig.ed.undo.done.count;
 
     // A mesh does not fit a texture slot.
-    tile := drop_asset(*rig, .MESH, "dropbox");
+    tile := drop_asset(*rig, asset_type(Mesh), "dropbox");
 
     expect(tile != null);
 
@@ -197,7 +197,7 @@ editor_drop_an_asset_from_the_browser_sets_a_handle_and_wrong_kinds_are_refused 
     expect_equal(rig.ed.undo.done.count, steps);
 
     // It fits the mesh slot.
-    tile = drop_asset(*rig, .MESH, "dropbox");
+    tile = drop_asset(*rig, asset_type(Mesh), "dropbox");
     drop_hold(*rig, tile, inspector_field_node(*rig, "model"));
     expect(drop_target_under_pointer(*rig.ui) == inspector_field_node(*rig, "model"));
     drop_release(*rig);
@@ -206,7 +206,7 @@ editor_drop_an_asset_from_the_browser_sets_a_handle_and_wrong_kinds_are_refused 
     expect_equal(rig.ed.undo.done.count, steps + 1);
 
     // A texture fits the texture slot; an entity from the hierarchy fits neither asset slot.
-    tile = drop_asset(*rig, .TEXTURE, "checker");
+    tile = drop_asset(*rig, asset_type(Texture), "checker");
     expect(tile != null);
     drop_drag(*rig, tile, inspector_field_node(*rig, "skin"));
     expect(get(world, sun, Drop_Probe).skin == texture);
@@ -318,7 +318,7 @@ editor_drop_reaches_every_selected_entity_in_one_step :: (t: *Test) {
     drop_reselect(*rig, "Sun", "Lamp");
 
     texture := add_texture(*rig.game.assets, make_checker(8, 2), "checker");
-    tile := drop_asset(*rig, .TEXTURE, "checker");
+    tile := drop_asset(*rig, asset_type(Texture), "checker");
 
     drop_drag(*rig, tile, inspector_field_node(*rig, "skin"));
 

@@ -1,6 +1,7 @@
-// Small pictures of assets for the asset browser and the inspector. A mesh is shown lit from a
-// three-quarter view, a material on a sphere, a texture as itself. Meshes and materials are drawn
-// by a preview game of their own (one light, one entity, copies of the assets it needs) through a
+// Small pictures of assets for the asset browser and the inspector, made as the asset's type says
+// (see `register_asset_type`): a type with a `picture` draws its own pixels (a texture is shown as
+// itself), and one with a `preview` is rendered lit from a three-quarter view (a mesh as itself, a
+// material on a sphere). Rendering is done by a preview game of their own (one light, one entity, copies of the assets it needs) through a
 // renderer on the UI's GPU, one picture a frame; without a GPU they stay unready and the browser
 // shows an icon instead. A picture is redone when its asset's version changes.
 
@@ -8,7 +9,7 @@ THUMBNAIL_SIZE :: 96;
 
 // One asset's picture.
 Thumbnail :: struct {
-    kind: Asset_Kind;
+    type: *Asset_Type;
     index: u32;
     generation: u32;
     version: u32; // of the asset the picture shows
@@ -29,40 +30,33 @@ Thumbnails :: struct {
     rendered: s64; // pictures drawn by the renderer, for tests and the profiler
 }
 
-// The version of the asset an entry shows, and whether it still exists.
-source_version :: (game: *Game, kind: Asset_Kind, index: u32, generation: u32) -> u32, bool {
-    check :: (pool: *Pool($T)) -> u32, bool #expand {
-        handle := Handle(T).{ index, generation };
-        if !get(pool, handle) return 0, false;
-        return version(pool, handle), true;
-    }
+// The version of the asset an entry shows, and whether there is a picture to make of it.
+source_version :: (game: *Game, type: *Asset_Type, index: u32, generation: u32) -> u32, bool {
+    if !type.picture && !type.preview return 0, false;
 
-    if #complete kind == {
-        case .MESH; return check(*game.assets.meshes);
-        case .MATERIAL; return check(*game.assets.materials);
-        case .TEXTURE; return check(*game.assets.textures);
-        case .AUDIO; #through;
-        case .PREFAB; return 0, false; // no pictures for these
-    }
+    pool := type.pool(*game.assets, type);
+    if !slot_alive(pool, index, generation) return 0, false;
+
+    return pool.versions[index], true;
 }
 
-// The picture of an asset: ready, or queued to be drawn. Null for kinds without pictures and for
+// The picture of an asset: ready, or queued to be drawn. Null for types without pictures and for
 // assets that are gone. The pointer is good until the next call.
-thumbnail_for :: (ed: *Editor, kind: Asset_Kind, index: u32, generation: u32) -> *Thumbnail {
-    current, alive := source_version(ed.game, kind, index, generation);
+thumbnail_for :: (ed: *Editor, type: *Asset_Type, index: u32, generation: u32) -> *Thumbnail {
+    current, alive := source_version(ed.game, type, index, generation);
     if !alive return null;
 
     cache := *ed.thumbnails;
     entry: *Thumbnail;
 
-    for *cache.list if it.kind == kind && it.index == index && it.generation == generation {
+    for *cache.list if it.type == type && it.index == index && it.generation == generation {
         entry = it;
         break;
     }
 
     if !entry {
         entry = array_add(*cache.list);
-        entry.* = .{ kind = kind, index = index, generation = generation };
+        entry.* = .{ type = type, index = index, generation = generation };
     }
 
     if entry.version != current && !entry.queued {
@@ -86,8 +80,11 @@ thumbnail_tick :: (ed: *Editor) -> bool {
         entry := *cache.list[slot];
         entry.queued = false;
 
-        if entry.kind == .TEXTURE {
-            if picture_texture(ed, entry) return true;
+        _, alive := source_version(ed.game, entry.type, entry.index, entry.generation);
+        if !alive continue;
+
+        if entry.type.picture {
+            if picture_drawn(ed, entry) return true;
             continue;
         }
 
@@ -134,73 +131,15 @@ finish :: (cache: *Thumbnails, entry: *Thumbnail) {
     entry.ready = true;
 }
 
-// A texture's picture: its pixels, scaled to fit and centred on a checkerboard so transparency shows.
-picture_texture :: (ed: *Editor, entry: *Thumbnail) -> bool {
-    texture := get(*ed.game.assets.textures, Texture_Handle.{ entry.index, entry.generation });
-    if !texture || texture.width <= 0 || texture.height <= 0 return false;
-
-    channels := 0;
-
-    if texture.format == {
-        case .RGBA8_SRGB; #through;
-        case .RGBA8; channels = 4;
-        case .R8; channels = 1;
-        case .RGBA16F; // float pixels: no picture
-    }
-
-    if !channels || texture.pixels.count < texture.width * texture.height * channels return false;
-
-    cache := *ed.thumbnails;
+// A picture the asset's type draws itself.
+picture_drawn :: (ed: *Editor, entry: *Thumbnail) -> bool {
+    pool := entry.type.pool(*ed.game.assets, entry.type);
 
     ensure_image(entry);
 
-    fit := min(cast(float) THUMBNAIL_SIZE / texture.width, cast(float) THUMBNAIL_SIZE / texture.height);
-    w := max(cast(int) (texture.width * fit), 1);
-    h := max(cast(int) (texture.height * fit), 1);
-    x0 := (THUMBNAIL_SIZE - w) / 2;
-    y0 := (THUMBNAIL_SIZE - h) / 2;
-    out := entry.image.pixels;
+    if !entry.type.picture(pool, entry.type, entry.index, entry.image.pixels, THUMBNAIL_SIZE) return false;
 
-    for y: 0..THUMBNAIL_SIZE - 1 for x : 0..THUMBNAIL_SIZE - 1 {
-        o := (y * THUMBNAIL_SIZE + x) * 4;
-        checker: u8 = ifx ((x / 8) + (y / 8)) % 2 == 0 then 70 else 92;
-        r, g, b, a := checker, checker, checker, cast(u8) 255;
-
-        if x >= x0 && x < x0 + w && y >= y0 && y < y0 + h {
-            sx := min((x - x0) * texture.width / w, texture.width - 1);
-            sy := min((y - y0) * texture.height / h, texture.height - 1);
-            i := (sy * texture.width + sx) * channels;
-
-            pr, pg, pb, pa: u8;
-
-            if channels == 4 {
-                pr = texture.pixels[i];
-                pg = texture.pixels[i + 1];
-                pb = texture.pixels[i + 2];
-                pa = texture.pixels[i + 3];
-            } else {
-                pr = texture.pixels[i];
-                pg = pr;
-                pb = pr;
-                pa = 255;
-            }
-
-            blend :: (over: u8, under: u8, alpha: u8) -> u8 {
-                return cast(u8) ((cast(int) over * alpha + cast(int) under * (255 - alpha)) / 255);
-            }
-
-            r = blend(pr, r, pa);
-            g = blend(pg, g, pa);
-            b = blend(pb, b, pa);
-        }
-
-        out[o] = r;
-        out[o + 1] = g;
-        out[o + 2] = b;
-        out[o + 3] = a;
-    }
-
-    finish(cache, entry);
+    finish(*ed.thumbnails, entry);
 
     return true;
 }
@@ -237,19 +176,14 @@ copy_texture :: (from: *Assets, into: *Assets, handle: Texture_Handle) -> Textur
     if !texture return .{};
 
     copy := texture.*;
-    copy.pixels = owned_copy(texture.pixels);
+    pixels: [..] u8;
+    array_copy(*pixels, texture.pixels);
+    copy.pixels = pixels;
 
     return add(*into.textures, copy);
 }
 
-// A resizable array that owns a copy of `items` (so freeing it frees the copy).
-owned_copy :: (items: [] $T) -> [..] T {
-    result: [..] T;
-    array_copy(*result, items);
-    return result;
-}
-
-// Draws a mesh or material through the preview scene.
+// Renders what the asset's type previews as, through the preview scene.
 picture_rendered :: (ed: *Editor, entry: *Thumbnail) -> bool {
     if !ensure_preview(ed) return false;
 
@@ -259,29 +193,17 @@ picture_rendered :: (ed: *Editor, entry: *Thumbnail) -> bool {
 
     mesh: Mesh;
     material := Material.{ base_color = .{ 0.72, 0.74, 0.78, 1 }, roughness = 0.55 };
+    pool := entry.type.pool(source, entry.type);
 
-    if entry.kind == .MESH {
-        original := get(*source.meshes, Mesh_Handle.{ entry.index, entry.generation });
-        if !original return false;
+    if !entry.type.preview(pool, entry.type, entry.index, *mesh, *material) return false;
 
-        mesh.vertices = owned_copy(original.vertices);
-        mesh.skin = owned_copy(original.skin);
-        mesh.indices = owned_copy(original.indices);
-        mesh.submeshes = owned_copy(original.submeshes);
-        mesh.bounds = original.bounds;
-        mesh.radius = original.radius;
-    } else {
-        original := get(*source.materials, Material_Handle.{ entry.index, entry.generation });
-        if !original return false;
+    compute_bounds(*mesh);
 
-        material = original.*;
-        material.base_color_texture = copy_texture(source, *preview.assets, original.base_color_texture);
-        material.metallic_roughness_texture = copy_texture(source, *preview.assets, original.metallic_roughness_texture);
-        material.normal_texture = copy_texture(source, *preview.assets, original.normal_texture);
-        material.occlusion_texture = copy_texture(source, *preview.assets, original.occlusion_texture);
-        material.emissive_texture = copy_texture(source, *preview.assets, original.emissive_texture);
-        mesh = make_sphere(0.5, 48, 24);
-    }
+    material.base_color_texture = copy_texture(source, *preview.assets, material.base_color_texture);
+    material.metallic_roughness_texture = copy_texture(source, *preview.assets, material.metallic_roughness_texture);
+    material.normal_texture = copy_texture(source, *preview.assets, material.normal_texture);
+    material.occlusion_texture = copy_texture(source, *preview.assets, material.occlusion_texture);
+    material.emissive_texture = copy_texture(source, *preview.assets, material.emissive_texture);
 
     mesh_handle := add(*preview.assets.meshes, mesh);
     material_handle := add(*preview.assets.materials, material);

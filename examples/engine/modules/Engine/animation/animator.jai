@@ -79,12 +79,9 @@ Animator_Instance :: struct {
     stats: Animation_Stats; // work done by the last update
 }
 
-// Everything animation owns: asset pools and the runtime instances.
+// The runtime side of animation. The assets it plays are in the game's `assets`.
 Animation_Library :: struct {
-    skeletons: Pool(Skeleton);
-    clips: Pool(Animation_Clip);
-    graphs: Pool(Animation_Graph);
-    property_clips: Pool(Property_Clip);
+    assets: *Assets;
 
     instances: [..] Animator_Instance;
     free_instances: [..] s32;
@@ -113,6 +110,7 @@ enable_animation :: (game: *Game) -> *Animation_Library {
     if existing return cast(*Animation_Library) existing;
 
     lib := New(Animation_Library);
+    lib.assets = *game.assets;
 
     active_animation_library = lib;
     add_service(game, "animation", lib, close_animation);
@@ -129,22 +127,22 @@ animation_library :: (game: *Game) -> *Animation_Library {
 
 // Adds a skeleton to the library; the library owns it from here on.
 add_skeleton :: (lib: *Animation_Library, skeleton: Skeleton, name: string = "") -> Skeleton_Handle {
-    return add(*lib.skeletons, skeleton, name);
+    return add(*lib.assets.skeletons, skeleton, name);
 }
 
 // Adds a clip to the library.
 add_clip :: (lib: *Animation_Library, clip: Animation_Clip, name: string = "") -> Clip_Handle {
-    return add(*lib.clips, clip, name);
+    return add(*lib.assets.animation_clips, clip, name);
 }
 
 // Adds a graph to the library.
 add_graph :: (lib: *Animation_Library, graph: Animation_Graph, name: string = "") -> Graph_Handle {
-    return add(*lib.graphs, graph, name);
+    return add(*lib.assets.graphs, graph, name);
 }
 
 // Adds a property clip to the library.
 add_property_clip :: (lib: *Animation_Library, clip: Property_Clip, name: string = "") -> Property_Clip_Handle {
-    return add(*lib.property_clips, clip, name);
+    return add(*lib.assets.property_clips, clip, name);
 }
 
 // Releases an instance's arrays and returns its slot to the free list.
@@ -211,8 +209,8 @@ instance_of :: (game: *Game, entity: Entity) -> *Animator_Instance {
 // Makes the instance an animator needs, or rebuilds it if the skeleton or graph changed. Leaves
 // `animator.instance` at -1 if the handles name nothing.
 ensure_instance :: (lib: *Animation_Library, entity: Entity, animator: *Animator) {
-    skeleton := get(*lib.skeletons, animator.skeleton);
-    graph := get(*lib.graphs, animator.graph);
+    skeleton := get(*lib.assets.skeletons, animator.skeleton);
+    graph := get(*lib.assets.graphs, animator.graph);
 
     if animator.instance >= 0 {
         inst := *lib.instances[animator.instance];
@@ -333,11 +331,6 @@ close_animation :: (game: *Game, data: *void) {
     array_free(lib.free_instances);
     array_free(lib.active);
 
-    release_pool(*lib.skeletons);
-    release_pool(*lib.clips);
-    release_pool(*lib.graphs);
-    release_pool(*lib.property_clips);
-
     Basic.free(lib);
 }
 
@@ -379,7 +372,7 @@ get_float :: (game: *Game, entity: Entity, name: string) -> float {
     inst := instance_of(game, entity);
     if !inst return 0;
 
-    graph := get(*animation_library(game).graphs, inst.graph);
+    graph := get(*animation_library(game).assets.graphs, inst.graph);
     index := find_param(graph, name);
 
     return ifx index >= 0 then inst.params[index] else 0.0;
@@ -407,7 +400,7 @@ current_state :: (game: *Game, entity: Entity, layer: s32 = 0) -> string {
     state := inst.layers[layer].state;
     if state < 0 return "";
 
-    return get(*animation_library(game).graphs, inst.graph).states[state].name;
+    return get(*animation_library(game).assets.graphs, inst.graph).states[state].name;
 }
 
 // Whether a layer is crossfading between states.
@@ -433,7 +426,7 @@ play_state :: (game: *Game, entity: Entity, state_name: string, fade: float = 0.
     inst := instance_of(game, entity);
     if !inst return false;
 
-    graph := get(*animation_library(game).graphs, inst.graph);
+    graph := get(*animation_library(game).assets.graphs, inst.graph);
     state := find_state(graph, state_name, layer);
 
     if state < 0 || layer >= inst.layers.count return false;
@@ -458,7 +451,7 @@ set_param :: (game: *Game, entity: Entity, name: string, value: float) -> bool {
     inst := instance_of(game, entity);
     if !inst return false;
 
-    graph := get(*animation_library(game).graphs, inst.graph);
+    graph := get(*animation_library(game).assets.graphs, inst.graph);
     index := find_param(graph, name);
 
     if index < 0 return false;
@@ -506,8 +499,8 @@ update_instance :: (lib: *Animation_Library, inst: *Animator_Instance, dt: float
     inst.root_position_delta = .{};
     inst.root_rotation_delta = .{};
 
-    skeleton := get(*lib.skeletons, inst.skeleton);
-    graph := get(*lib.graphs, inst.graph);
+    skeleton := get(*lib.assets.skeletons, inst.skeleton);
+    graph := get(*lib.assets.graphs, inst.graph);
 
     if !skeleton || !graph return;
 
@@ -547,7 +540,7 @@ update_instance :: (lib: *Animation_Library, inst: *Animator_Instance, dt: float
 
             bind_pose(skeleton, reference);
 
-            clip := get(*lib.clips, layer.reference);
+            clip := get(*lib.assets.animation_clips, layer.reference);
             if clip {
                 sample_clip(clip, 0, reference);
                 inst.stats.clips_sampled += 1;
@@ -604,7 +597,7 @@ motion_duration :: (ctx: *Eval_Context, motion_index: s32) -> float {
 
     if motion.kind == {
         case .CLIP;
-            clip := get(*ctx.lib.clips, motion.clip);
+            clip := get(*ctx.lib.assets.animation_clips, motion.clip);
 
             return ifx clip then max(clip.duration, 0.001) else 1.0;
 
@@ -739,7 +732,7 @@ eval_motion :: (ctx: *Eval_Context, motion_index: s32, norm: float, before: floa
 
     if motion.kind == {
         case .CLIP;
-            clip := get(*ctx.lib.clips, motion.clip);
+            clip := get(*ctx.lib.assets.animation_clips, motion.clip);
             if !clip {
                 bind_pose(ctx.skeleton, dst);
                 return;

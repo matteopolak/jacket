@@ -14,7 +14,7 @@ Pick_Item :: struct {
     icon: Icon;
     tint: Color;
     asset: bool; // draws the asset's picture
-    asset_kind: Asset_Kind;
+    asset_type: *Asset_Type;
     index: u32;
     generation: u32;
     none: bool; // "None": clears the value
@@ -221,7 +221,7 @@ pick_row_paint :: (ui: *UI_State, node: *Node) {
     drawn := false;
 
     if item.asset && !item.none {
-        thumb := thumbnail_for(state.request.ed, item.asset_kind, item.index, item.generation);
+        thumb := thumbnail_for(state.request.ed, item.asset_type, item.index, item.generation);
 
         if thumb && thumb.ready {
             draw_image(ui, tile, thumb.image, thumb.serial);
@@ -414,9 +414,9 @@ slot_pick :: (data: *void, item: *Pick_Item) {
     edit_all(pick.ed, pick.target, pick.field, bytes_of(*raw));
 }
 
-// Opens the asset list of one kind for a handle field: "None" first, then every asset of the kind
+// Opens the asset list of one type for a handle field: "None" first, then every asset of the type
 // with its picture.
-open_asset_picker :: (ed: *Editor, anchor: UI_Rect, kind: Asset_Kind, target: Edit_Target, field: Field) -> Popup {
+open_asset_picker :: (ed: *Editor, anchor: UI_Rect, type: *Asset_Type, target: Edit_Target, field: Field) -> Popup {
     request := New(Pick_Request);
     request.placeholder = "Search assets";
     request.pick = slot_pick;
@@ -428,7 +428,7 @@ open_asset_picker :: (ed: *Editor, anchor: UI_Rect, kind: Asset_Kind, target: Ed
     pick.field = field;
     request.data = pick;
 
-    icon, tint := asset_icon(kind);
+    icon, tint := asset_icon(type);
 
     pick_add(request, .{ id = -2, name = "None", icon = .CLOSE, none = true });
 
@@ -437,9 +437,9 @@ open_asset_picker :: (ed: *Editor, anchor: UI_Rect, kind: Asset_Kind, target: Ed
 
     if base current = (cast(*[2] u32) (base + field.offset)).*;
 
-    for asset_entries(ed.game, kind) {
+    for asset_entries(ed.game, type) {
         id := ((cast(s64) it.generation) << 32) | cast(s64) it.index;
-        pick_add(request, .{ id = id, name = it.name, icon = icon, tint = tint, asset = true, asset_kind = kind, index = it.index, generation = it.generation });
+        pick_add(request, .{ id = id, name = it.name, icon = icon, tint = tint, asset = true, asset_type = type, index = it.index, generation = it.generation });
         if it.index == current[0] && it.generation == current[1] request.current = id;
     }
 

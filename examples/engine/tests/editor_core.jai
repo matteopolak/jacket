@@ -668,12 +668,12 @@ editor_assets_list_and_assign :: (t: *Test) {
     sphere_mesh := primitive_mesh(game, .SPHERE);
     green := add_material(*game.assets, .{ base_color = .{ 0, 1, 0, 1 } }, "Green");
 
-    meshes := asset_entries(game, .MESH);
+    meshes := asset_entries(game, asset_type(Mesh));
 
     expect_equal(meshes.count, 2);
     expect_equal(meshes[0].name, "Box");
 
-    materials := asset_entries(game, .MATERIAL);
+    materials := asset_entries(game, asset_type(Material));
 
     expect_equal(materials.count, 2);
 

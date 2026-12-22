@@ -20,6 +20,7 @@ Instructions :: #import "Extensions/System";
 #load "components.jai";
 #load "text.jai";
 #load "assets.jai";
+#load "asset_types.jai";
 #load "procedural.jai";
 #load "input.jai";
 #load "gamepad.jai";

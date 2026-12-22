@@ -112,7 +112,7 @@ field_kind_of :: (member: *Type_Info_Struct_Member) -> Field_Kind {
     if type == cast(*Type_Info) Quat return .QUATERNION;
     if type == cast(*Type_Info) Entity return .ENTITY;
     if component_ref_target(type) return .COMPONENT;
-    if type == cast(*Type_Info) Mesh_Handle || type == cast(*Type_Info) Texture_Handle || type == cast(*Type_Info) Material_Handle || type == cast(*Type_Info) Audio_Handle return .HANDLE;
+    if asset_type_of(type) return .HANDLE;
 
     if type.type == {
         case .BOOL; return .BOOL;

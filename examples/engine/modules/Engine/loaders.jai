@@ -339,11 +339,7 @@ poll_hot_reload :: (assets: *Assets) -> s64 {
         changed: [..] s64;
         changed.allocator = temp;
 
-        collect_changed(assets, *assets.meshes, *seen, *changed);
-        collect_changed(assets, *assets.materials, *seen, *changed);
-        collect_changed(assets, *assets.textures, *seen, *changed);
-        collect_changed(assets, *assets.clips, *seen, *changed);
-        collect_changed(assets, *assets.prefabs, *seen, *changed);
+        for asset_types() collect_changed(assets, it.pool(assets, it), *seen, *changed);
 
         reloaded: s64;
 
@@ -514,7 +510,7 @@ put_asset :: (pool: *Pool($T), item: T, name: string, path: string, modified: Ap
     if is_valid(existing) && pool.sources[existing.index].path == path {
         old := get(pool, existing);
 
-        release_asset(old);
+        release_item(pool, old);
         old.* = item;
         touch(pool, existing);
         handle = existing;
@@ -661,9 +657,10 @@ find_seen :: (seen: [] Seen_File, path: string) -> s64 {
 
 // Looks at the files of one pool's assets, adding the files that changed to `changed` (indices into
 // `seen`).
-collect_changed :: (assets: *Assets, pool: *Pool($T), seen: *[..] Seen_File, changed: *[..] s64) {
+collect_changed :: (assets: *Assets, pool: *Pool_Base, seen: *[..] Seen_File, changed: *[..] s64) {
     for pool.sources {
-        if !it.path.count || is_free(pool, cast(u32) it_index) continue;
+        // A waited-for asset has no time yet, so it loads as soon as its file is there.
+        if !it.path.count || !(pool.alive[it_index] || pool.missing[it_index]) continue;
 
         index := find_seen(seen.*, it.path);
 
@@ -683,25 +680,16 @@ collect_changed :: (assets: *Assets, pool: *Pool($T), seen: *[..] Seen_File, cha
     }
 }
 
-// Whether a path is a glTF container, which reloads as a whole model.
-is_model_path :: (path: string) -> bool {
-    return ends_with_nocase(path, ".gltf") || ends_with_nocase(path, ".glb");
-}
-
 // Reloads one changed file into the assets that came from it.
 reload_file :: (assets: *Assets, path: string) -> bool {
-    if is_prefab_path(path) return reload_prefab(assets, path);
-
-    if is_model_path(path) {
-        model := load_gltf(assets, path);
-        defer free_model(*model);
-        return model.ok;
-    }
-
     full := resolve_asset_path(assets, path);
     _, _, found := File_Utilities.file_modtime_and_size(full);
 
     if !found return false;
+
+    // A file of a type with its own importer (a glTF model, a prefab) reloads through it.
+    owner := asset_type_for_file(path);
+    if owner && owner.import_proc return load_asset_file(assets, owner, path);
 
     bytes, ok := read_game_file(full);
     if !ok return false;
@@ -710,35 +698,20 @@ reload_file :: (assets: *Assets, path: string) -> bool {
 
     reloaded := false;
 
-    for handle: handles(*assets.textures) {
-        if assets.textures.sources[handle.index].path != path continue;
+    for type: asset_types() {
+        pool := type.pool(assets, type);
 
-        item := get(*assets.textures, handle);
-        texture, decoded := decode_texture(bytes, item.format == .RGBA8_SRGB);
+        for pool.sources {
+            if it.path != path continue;
 
-        if !decoded continue;
+            index := cast(u32) it_index;
 
-        texture.mipmaps = item.mipmaps;
-        texture.repeat = item.repeat;
-        texture.nearest = item.nearest;
-        release_asset(item);
-        item.* = texture;
-        touch(*assets.textures, handle);
-        reloaded = true;
-    }
-
-    for handle: handles(*assets.clips) {
-        if assets.clips.sources[handle.index].path != path continue;
-
-        clip, decoded := decode_sound(bytes, path);
-        if !decoded continue;
-
-        item := get(*assets.clips, handle);
-
-        release_asset(item);
-        item.* = clip;
-        touch(*assets.clips, handle);
-        reloaded = true;
+            if pool.alive[index] {
+                if type.reload_slot && type.reload_slot(pool, type, index, bytes) reloaded = true;
+            } else if pool.missing[index] {
+                if load_asset_file(assets, type, path) reloaded = true;
+            }
+        }
     }
 
     return reloaded;
@@ -746,15 +719,11 @@ reload_file :: (assets: *Assets, path: string) -> bool {
 
 // Records `modified` as the file time of every asset that came from `path`.
 mark_current :: (assets: *Assets, path: string, modified: Apollo_Time) {
-    mark_pool(*assets.meshes, path, modified);
-    mark_pool(*assets.materials, path, modified);
-    mark_pool(*assets.textures, path, modified);
-    mark_pool(*assets.clips, path, modified);
-    mark_pool(*assets.prefabs, path, modified);
-}
-
-mark_pool :: (pool: *Pool($T), path: string, modified: Apollo_Time) {
-    for *pool.sources if it.path == path it.modified = modified;
+    for asset_types() {
+        for *it.pool(assets, it).sources {
+            if it.path == path it.modified = modified;
+        }
+    }
 }
 
 instantiate_node :: (world: *World, model: Model, index: s32, parent: Entity) {

@@ -3,100 +3,79 @@
 // current folder and a status line. `assets_model.jai` holds what the pane shows and does; this file
 // builds the widgets, draws the tiles and routes the pointer and the keys to the model.
 
-// The kinds of asset the browser lists.
-Asset_Kind :: enum u8 {
-    MESH;
-    MATERIAL;
-    TEXTURE;
-    AUDIO;
-    PREFAB;
-}
-
 // One asset of a pool, as the browser lists it.
 Asset_Entry :: struct {
-    kind: Asset_Kind;
+    type: *Asset_Type;
     name: string;
     detail: string;
     index: u32;
     generation: u32;
-    size: s64; // vertices, pixels, samples or bytes
+    size: s64; // in the type's own elements: vertices, pixels, samples or bytes
 }
 
-add_entries :: (pool: *Pool($T), kind: Asset_Kind, out: *[..] Asset_Entry, describe: (*T) -> string, measure: (*T) -> s64) {
-    for handle: handles(pool) {
-        item := get(pool, handle);
-        name := name_of(pool, handle);
-        if !name.count name = tprint("#%", handle.index);
-
-        array_add(out, .{ kind, name, describe(item), handle.index, handle.generation, measure(item) });
-    }
-}
-
-// The assets of one kind, in pool order, with a short description each. In temporary storage.
-asset_entries :: (game: *Game, kind: Asset_Kind) -> [..] Asset_Entry {
+// The assets of one type, in pool order, with a short description each. In temporary storage.
+asset_entries :: (game: *Game, type: *Asset_Type) -> [..] Asset_Entry {
     out: [..] Asset_Entry;
     out.allocator = temp;
+    pool := type.pool(*game.assets, type);
 
-    if kind == {
-        case .MESH;
-            add_entries(*game.assets.meshes, kind, *out, (m: *Mesh) -> string {
-                return tprint("% vertices, % triangles", m.vertices.count, m.indices.count / 3);
-            }, (m: *Mesh) -> s64 {
-                return m.vertices.count;
-            });
-        case .MATERIAL;
-            add_entries(*game.assets.materials, kind, *out, (m: *Material) -> string {
-                return tprint("color %, metallic %, roughness %", color_hex(.{ m.base_color.r, m.base_color.g, m.base_color.b, m.base_color.a }), m.metallic, m.roughness);
-            }, (m: *Material) -> s64 {
-                return 0;
-            });
-        case .TEXTURE;
-            add_entries(*game.assets.textures, kind, *out, (t: *Texture) -> string {
-                return tprint("% x %", t.width, t.height);
-            }, (t: *Texture) -> s64 {
-                return t.pixels.count;
-            });
-        case .AUDIO;
-            add_entries(*game.assets.clips, kind, *out, (c: *Audio_Clip) -> string {
-                return tprint("%s", duration(c));
-            }, (c: *Audio_Clip) -> s64 {
-                return c.samples.count * 4;
-            });
-        case .PREFAB;
-            add_entries(*game.assets.prefabs, kind, *out, (p: *Prefab) -> string {
-                return tprint("% bytes", p.text.count);
-            }, (p: *Prefab) -> s64 {
-                return p.text.count;
-            });
+    for pool.generations {
+        if !pool.alive[it_index] continue;
+
+        entry := Asset_Entry.{ type = type, name = pool.names[it_index], index = cast(u32) it_index, generation = it };
+        if !entry.name.count entry.name = tprint("#%", it_index);
+        if type.describe entry.detail, entry.size = type.describe(pool, type, entry.index);
+
+        array_add(*out, entry);
     }
 
     return out;
 }
 
-// How many assets of every kind there are (to notice when the lists changed).
+// How many assets of every type there are (to notice when the lists changed).
 asset_total :: (game: *Game) -> s64 {
-    return game.assets.meshes.live + game.assets.materials.live + game.assets.textures.live + game.assets.clips.live + game.assets.prefabs.live;
+    total: s64;
+    for asset_types() total += it.pool(*game.assets, it).live;
+    return total;
 }
 
-// Assigns an asset to the selected entity: a mesh or a material goes to its `Mesh_Renderer`.
-// Returns false when it cannot be assigned.
+// Assigns an asset to the selected entity: to the component member that holds its type of handle (a
+// mesh goes to `Mesh_Renderer.mesh`). Where several members do, the one noted `@assign` takes it.
+// Returns false when none, or no single one, can.
 assign_asset :: (ed: *Editor, entry: Asset_Entry) -> bool {
     e := selected_entity(ed);
-    if !is_valid(e) || !has(*ed.game.world, e, Mesh_Renderer) return false;
-    if entry.kind != .MESH && entry.kind != .MATERIAL return false;
+    if !is_valid(e) return false;
 
-    fields := struct_fields(type_info(Mesh_Renderer),, temp);
-    field := find_field(fields, ifx entry.kind == .MESH then "mesh" else "material");
+    chosen: Field;
+    component: s32 = -1;
+    matches, noted: s64;
 
-    value := Mesh_Handle.{ entry.index, entry.generation };
+    for ref: components_of(*ed.game.world, e) {
+        for member: ref.info.info.members {
+            if member.type != cast(*Type_Info) entry.type.handle || is_hidden_member(*member) continue;
 
-    return set_field_bytes(ed, component_target(e, component_id(Mesh_Renderer)), field.*, bytes_of(*value));
+            preferred := member_has_note(*member, "assign");
+            matches += 1;
+            if preferred noted += 1;
+
+            if preferred || !noted {
+                chosen = find_field(struct_fields(ref.info.info,, temp), member.name).*;
+                component = ref.info.id;
+            }
+        }
+    }
+
+    if component < 0 || noted > 1 || (!noted && matches != 1) return false;
+
+    value := u32.[entry.index, entry.generation];
+
+    return set_field_bytes(ed, component_target(e, component), chosen, bytes_of(*value));
 }
 
 // --- Actions on the selection (shared by menus, keys and tests) ---
 
-// Opens the selected item (what a double click does). A mesh or material of the scene assets goes
-// to the selected entity's `Mesh_Renderer`.
+// Opens the selected item (what a double click does). An asset of the scene assets goes to the
+// selected entity (see `assign_asset`).
 browser_open_selected :: (ed: *Editor) -> Open_Result {
     item := browser_selected(ed);
     if !item return .NOTHING;
@@ -177,13 +156,17 @@ draw_swatch :: (ui: *UI_State, rect: UI_Rect, color: Color) {
     draw_rect_gradient(ui, ball, blend(color, LINEAR_WHITE, 0.28), blend(color, LINEAR_BLACK, 0.25), 0, size / 2, 1, with_alpha(LINEAR_WHITE, 0.18));
 }
 
-// A clip as bars of its loudness.
-draw_waveform :: (ui: *UI_State, rect: UI_Rect, clip: *Audio_Clip, color: Color) {
+// An asset's loudness as bars.
+draw_waveform :: (ui: *UI_State, rect: UI_Rect, game: *Game, item: *Browser_Item, color: Color) {
+    pool := item.asset.pool(*game.assets, item.asset);
+    if !slot_alive(pool, item.index, item.generation) return;
+
     area := inset(rect, 8);
-    bars := max(cast(s64) (area.w / 4), 4);
-    peaks := waveform_peaks(clip, bars);
-    step := area.w / bars;
+    peaks := NewArray(max(cast(s64) (area.w / 4), 4), float,, temp);
+    step := area.w / peaks.count;
     middle := area.y + area.h / 2;
+
+    item.asset.waveform(pool, item.asset, item.index, peaks);
 
     for peak, index: peaks {
         height := max(peak * area.h * 0.9, 2);
@@ -194,19 +177,18 @@ draw_waveform :: (ui: *UI_State, rect: UI_Rect, clip: *Audio_Clip, color: Color)
 // The picture, swatch, waveform or icon of an item inside `box`.
 draw_visual :: (ed: *Editor, ui: *UI_State, box: UI_Rect, item: *Browser_Item, icon_scale: float) {
     visual := tile_visual(ed, item);
-    color := file_type_color(item.type);
+    color := item_color(item);
 
     if visual == {
         case .PICTURE;
             picture := thumbnail_for(ed, item.asset, item.index, item.generation);
             if picture && picture.ready draw_image(ui, inset(box, 2), picture.image, picture.serial);
         case .SWATCH;
-            draw_swatch(ui, box, material_swatch(ed.game, item));
+            draw_swatch(ui, box, item_swatch(ed.game, item));
         case .WAVEFORM;
-            clip := get(*ed.game.assets.clips, Audio_Handle.{ item.index, item.generation });
-            if clip draw_waveform(ui, box, clip, color);
+            draw_waveform(ui, box, ed.game, item, color);
         case .ICON;
-            draw_icon(ui, file_type_icon(item.type), inset(box, box.w * (1 - icon_scale) / 2), color);
+            draw_icon(ui, item_icon(item), inset(box, box.w * (1 - icon_scale) / 2), color);
     }
 }
 
@@ -301,9 +283,9 @@ list_paint :: (ui: *UI_State, node: *Node) {
         picture := thumbnail_for(ed, item.asset, item.index, item.generation);
         if picture && picture.ready draw_image(ui, icon_rect, picture.image, picture.serial);
     } else if visual == .SWATCH {
-        draw_swatch(ui, inset(icon_rect, -3), material_swatch(ed.game, item));
+        draw_swatch(ui, inset(icon_rect, -3), item_swatch(ed.game, item));
     } else {
-        draw_icon(ui, file_type_icon(item.type), icon_rect, file_type_color(item.type));
+        draw_icon(ui, item_icon(item), icon_rect, item_color(item));
     }
 
     size_width := 70.0;
@@ -316,7 +298,7 @@ list_paint :: (ui: *UI_State, node: *Node) {
     draw_text_middle(ui, r.x + 32, middle, elide(ui, item.name, style, max(name_room, 40)), style);
 
     if r.w > 300 {
-        type_name := ifx item.origin == .SCENE then asset_kind_name(item.asset) else file_type_name(item.type);
+        type_name := ifx item.origin == .SCENE then item.asset.label else item_type_name(item);
 
         draw_text_middle(ui, r.x + r.w - size_width - type_width - 8, middle, type_name, muted);
 
@@ -394,7 +376,7 @@ item_node :: (ed: *Editor, position: s64) {
     node.on_double_click = handler(data, tile_double_click);
     set_label(node, item.name);
 
-    tip := ifx item.origin == .DISK && item.type != .FOLDER then tprint("%\n% - %", item.name, file_type_name(item.type), format_size(item.size)) else tprint("%\n%", item.name, item.detail);
+    tip := ifx item.origin == .DISK && item.type != .FOLDER then tprint("%\n% - %", item.name, item_type_name(item), format_size(item.size)) else tprint("%\n%", item.name, item.detail);
 
     tooltip(node, tip);
 
@@ -418,13 +400,13 @@ rename_node :: (ed: *Editor, item: *Browser_Item, width: float, height: float) {
 
     if width > 0 {
         for column(.{ width = width, height = height, padding = 4, gap = 6, align = .CENTER }) {
-            icon(file_type_icon(item.type), .{ size = width * 0.4, color = file_type_color(item.type) });
+            icon(item_icon(item), .{ size = width * 0.4, color = item_color(item) });
             field := text_field(*b.rename_edit, .{ on_submit = handler(ed, browser_rename_submit) });
             focus_node(ed.ui, field);
         }
     } else {
         for row(.{ height = height, padding_x = 8, gap = 8, align = .CENTER }) {
-            icon(file_type_icon(item.type), .{ size = theme().control_size, color = file_type_color(item.type) });
+            icon(item_icon(item), .{ size = theme().control_size, color = item_color(item) });
             field := text_field(*b.rename_edit, .{ on_submit = handler(ed, browser_rename_submit) });
             focus_node(ed.ui, field);
         }
@@ -471,7 +453,7 @@ show_item_menu :: (ed: *Editor) {
     if !item return;
 
     group := item.origin == .GROUP;
-    copyable := item.origin == .DISK || (item.origin == .SCENE && item.asset == .MATERIAL);
+    copyable := item.origin == .DISK || (item.origin == .SCENE && item.asset.copy != null);
     items: [..] Menu_Entry;
     items.allocator = temp;
 
@@ -983,7 +965,7 @@ toolbar_options :: (ed: *Editor) {
     filter := scoped_new(Choice_Data);
     filter.ed = ed;
     filter.value = signal(cast(int) b.type_filter);
-    dropdown(TYPE_FILTERS, filter.value, .{ width = 104, on_change = handler(filter, filter_chosen) });
+    dropdown(type_filter_names(), filter.value, .{ width = 104, on_change = handler(filter, filter_chosen) });
 
     sort := scoped_new(Choice_Data);
     sort.ed = ed;

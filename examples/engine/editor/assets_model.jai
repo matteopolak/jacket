@@ -3,11 +3,11 @@
 //
 // The browser has two sources. The project's asset folder on disk (the root, found from the game's
 // `assets.root`) is listed with `Extensions/File`; "Scene assets" is a virtual folder whose
-// sub-folders are the game's pools (meshes, materials, textures, audio clips, prefabs). Both are
+// sub-folders are the game's pools, one for every registered asset type. Both are
 // listed into one `Browser_Item` array, filtered and sorted into `view`.
 //
 // Dragging an item out of the browser carries a payload:
-//   kind "asset/mesh", "asset/material", "asset/texture", "asset/audio", "asset/prefab":
+//   kind "asset/" and the asset type's name ("asset/mesh", "asset/material", ...):
 //       `id` is the pool handle packed by `pack_handle` (generation in the high half), `data` is null;
 //       `payload_handle` unpacks it.
 //   kind "file": `data` points to the path string (relative to the browser's root) and lives as
@@ -20,13 +20,8 @@ Sort :: #import "Sort";
 File_Type :: enum u8 {
     FOLDER;
     SCENE;
-    PREFAB;
-    MESH;
-    IMAGE;
-    MATERIAL;
+    ASSET; // of a registered asset type, by its extension (or in a pool)
     SHADER;
-    AUDIO;
-    ANIMATION;
     FONT;
     SCRIPT;
     TEXT;
@@ -50,10 +45,10 @@ Browser_Item :: struct {
     detail: string; // "1024 vertices", "48 kHz mono", ...
     size: s64; // bytes (DISK) or elements (SCENE)
     modified_ns: s64;
-    asset: Asset_Kind; // SCENE and GROUP items; a DISK file that is loaded as an asset says which one
+    asset: *Asset_Type; // of an ASSET item and of a GROUP, else null
     index: u32;
     generation: u32;
-    linked: bool; // a DISK file whose asset is loaded in the game: `asset`, `index` and `generation` are set
+    linked: bool; // a DISK file whose asset is loaded in the game: `index` and `generation` are set
 }
 
 // The order of the listing. Folders always come first.
@@ -81,8 +76,19 @@ Open_Result :: enum u8 {
     FAILED;
 }
 
-// The names the type filter offers; entry 0 is everything.
-TYPE_FILTERS :: string.["All types", "Scenes", "Prefabs", "Meshes", "Materials", "Textures", "Audio", "Scripts", "Other"];
+// The names the type filter offers: everything, scenes, every asset type, scripts and the rest. In
+// temporary storage.
+type_filter_names :: () -> [] string {
+    names: [..] string;
+    names.allocator = temp;
+    array_add(*names, "All types");
+    array_add(*names, "Scenes");
+    for asset_types() array_add(*names, it.label);
+    array_add(*names, "Scripts");
+    array_add(*names, "Other");
+
+    return names;
+}
 
 // The names the sort drop-down offers.
 SORT_NAMES :: string.["Name", "Type", "Size", "Modified"];
@@ -92,12 +98,12 @@ Asset_Browser :: struct {
     root: string; // the asset folder on disk
     in_scene: bool; // looking at the game's pools instead of the disk
     folder: string; // DISK: the folder shown, relative to the root
-    group: s32 = -1; // SCENE: the pool shown (an `Asset_Kind`), -1 for the list of pools
+    group: s32 = -1; // SCENE: the pool shown (an asset type's `index`), -1 for the list of pools
 
     items: [..] Browser_Item; // everything in the location
     view: [..] s32; // indices of `items` that pass the filter, in order
     search: Text_Edit;
-    type_filter: s32; // an index of `TYPE_FILTERS`
+    type_filter: s32; // an index of `type_filter_names`
     sort: Sort_Mode;
     descending: bool;
     tile_size: float = 88;
@@ -153,27 +159,11 @@ file_type_of :: (name: string) -> File_Type {
 
     ext := to_lower_copy(Fs.extension(name),, temp);
 
+    if ext == "scene" return .SCENE;
+    if asset_type_for_file(name) return .ASSET;
+
     if ext == {
-        case "scene"; return .SCENE;
-        case "prefab"; return .PREFAB;
-        case "gltf"; #through;
-        case "glb"; #through;
-        case "obj"; #through;
-        case "fbx"; return .MESH;
-        case "png"; #through;
-        case "jpg"; #through;
-        case "jpeg"; #through;
-        case "tga"; #through;
-        case "hdr"; #through;
-        case "bmp"; #through;
-        case "qoi"; return .IMAGE;
-        case "material"; #through;
-        case "mat"; return .MATERIAL;
         case "wgsl"; return .SHADER;
-        case "wav"; #through;
-        case "ogg"; #through;
-        case "mp3"; return .AUDIO;
-        case "anim"; return .ANIMATION;
         case "ttf"; #through;
         case "otf"; return .FONT;
         case "jai"; return .SCRIPT;
@@ -186,18 +176,13 @@ file_type_of :: (name: string) -> File_Type {
     return .OTHER;
 }
 
-// The icon of a file type.
+// The icon of a file type; an asset's comes from its type (`item_icon`).
 file_type_icon :: (type: File_Type) -> Icon {
     if #complete type == {
         case .FOLDER; return .FOLDER;
         case .SCENE; return .SCENE;
-        case .PREFAB; return .PREFAB;
-        case .MESH; return .MESH;
-        case .IMAGE; return .IMAGE;
-        case .MATERIAL; return .MATERIAL;
+        case .ASSET; return .FILE_BLANK;
         case .SHADER; return .SHADER;
-        case .AUDIO; return .WAVEFORM;
-        case .ANIMATION; return .ANIMATION_CLIP;
         case .FONT; return .FONT;
         case .SCRIPT; return .JAI_FILE;
         case .TEXT; return .FILE;
@@ -210,57 +195,50 @@ file_type_color :: (type: File_Type) -> Color {
     return icon_tint(file_type_icon(type));
 }
 
-// The long name of a type, for the list view and tooltips.
-file_type_name :: (type: File_Type) -> string {
-    names :: string.["Folder", "Scene", "Prefab", "Mesh", "Image", "Material", "Shader", "Audio", "Animation", "Font", "Script", "Text", "File"];
-    return names[cast(int) type];
+// The icon of an item.
+item_icon :: (item: *Browser_Item) -> Icon {
+    if item.type != .ASSET return file_type_icon(item.type);
+
+    icon, _ := asset_icon(item.asset);
+
+    return icon;
 }
 
-// The short label of the badge in a tile's corner: the extension of a file, the kind of an asset.
+// The tint of an item's icon.
+item_color :: (item: *Browser_Item) -> Color {
+    return icon_tint(item_icon(item));
+}
+
+// The long name of an item's type, for the list view and tooltips.
+item_type_name :: (item: *Browser_Item) -> string {
+    if item.type == .ASSET {
+        words := replace(item.asset.name, "_", " ",, temp);
+        if words.count && words[0] >= #char "a" && words[0] <= #char "z" {
+            words = copy_string(words,, temp);
+            words[0] -= 32;
+        }
+
+        return words;
+    }
+
+    if #complete item.type == {
+        case .FOLDER; return "Folder";
+        case .SCENE; return "Scene";
+        case .SHADER; return "Shader";
+        case .FONT; return "Font";
+        case .SCRIPT; return "Script";
+        case .TEXT; return "Text";
+        case .ASSET; #through;
+        case .OTHER; return "File";
+    }
+}
+
+// The short label of the badge in a tile's corner: the extension of a file, the type of an asset.
 item_badge :: (item: Browser_Item) -> string {
     if item.type == .FOLDER return "";
-
-    if item.origin == .SCENE {
-        if item.asset == {
-            case .MESH; return "MESH";
-            case .MATERIAL; return "MAT";
-            case .TEXTURE; return "TEX";
-            case .AUDIO; return "SFX";
-            case .PREFAB; return "PFB";
-        }
-    }
+    if item.origin == .SCENE return item.asset.badge;
 
     return to_upper_copy(Fs.extension(item.name),, temp);
-}
-
-// The type an asset kind has in the browser.
-asset_file_type :: (kind: Asset_Kind) -> File_Type {
-    if kind == {
-        case .MESH; return .MESH;
-        case .MATERIAL; return .MATERIAL;
-        case .TEXTURE; return .IMAGE;
-        case .AUDIO; return .AUDIO;
-        case .PREFAB; return .PREFAB;
-    }
-
-    return .OTHER;
-}
-
-// The icon of a pool of assets.
-asset_kind_icon :: (kind: Asset_Kind) -> Icon {
-    return file_type_icon(asset_file_type(kind));
-}
-
-// The plural name of a pool of assets.
-asset_kind_name :: (kind: Asset_Kind) -> string {
-    names :: string.["Meshes", "Materials", "Textures", "Audio", "Prefabs"];
-    return names[cast(int) kind];
-}
-
-// The payload kind that drags of an asset carry.
-browser_payload_kind :: (kind: Asset_Kind) -> string {
-    names :: string.["asset/mesh", "asset/material", "asset/texture", "asset/audio", "asset/prefab"];
-    return names[cast(int) kind];
 }
 
 // A handle's index and generation in one number.
@@ -274,13 +252,13 @@ payload_handle :: (id: s64) -> index: u32, generation: u32 {
     return cast(u32) (bits & 0xFFFFFFFF), cast(u32) (bits >> 32);
 }
 
-// The asset kind a payload of kind "asset/..." carries, and whether it is one.
-payload_asset_kind :: (payload: *Drag_Payload) -> Asset_Kind, bool {
-    for kind: Asset_Kind.[.MESH, .MATERIAL, .TEXTURE, .AUDIO, .PREFAB] {
-        if payload.kind == browser_payload_kind(kind) return kind, true;
+// The asset type a payload of kind "asset/..." carries, or null.
+payload_asset_type :: (payload: *Drag_Payload) -> *Asset_Type {
+    for asset_types() {
+        if payload.kind == asset_payload_kind(it) return it;
     }
 
-    return .MESH, false;
+    return null;
 }
 
 // The path a payload of kind "file" carries.
@@ -439,22 +417,18 @@ matches_search :: (b: *Asset_Browser, name: string) -> bool {
     return contains(to_lower_copy(name,, temp), to_lower_copy(text,, temp));
 }
 
-// Whether the type filter lets a type through.
-passes_type :: (filter: s32, type: File_Type) -> bool {
+// Whether the type filter (an index of `type_filter_names`) lets an item through.
+passes_type :: (filter: s32, item: Browser_Item) -> bool {
     if filter <= 0 return true;
+    if filter == 1 return item.type == .SCENE;
 
-    if filter == {
-        case 1; return type == .SCENE;
-        case 2; return type == .PREFAB;
-        case 3; return type == .MESH;
-        case 4; return type == .MATERIAL;
-        case 5; return type == .IMAGE;
-        case 6; return type == .AUDIO;
-        case 7; return type == .SCRIPT;
-        case 8; return type == .SHADER || type == .ANIMATION || type == .FONT || type == .TEXT || type == .OTHER;
-    }
+    types := asset_types();
+    at := filter - 2;
 
-    return true;
+    if at < types.count return item.asset == types[at];
+    if at == types.count return item.type == .SCRIPT;
+
+    return item.type == .SHADER || item.type == .FONT || item.type == .TEXT || item.type == .OTHER;
 }
 
 // Adds an item to the listing, copying its strings.
@@ -500,7 +474,10 @@ list_disk :: (ed: *Editor) {
         item.modified_ns = info.modified_ns;
         item.type = ifx entry.kind == .DIRECTORY then File_Type.FOLDER else file_type_of(entry.name);
 
-        if entry.kind != .DIRECTORY link_disk_asset(ed.game, *item);
+        if item.type == .ASSET {
+            item.asset = asset_type_for_file(entry.name);
+            link_disk_asset(ed.game, *item);
+        }
 
         add_item(b, item);
     }
@@ -510,44 +487,17 @@ list_disk :: (ed: *Editor) {
 
 // Finds the asset loaded from a disk file, if any, and links the item to it.
 link_disk_asset :: (game: *Game, item: *Browser_Item) {
-    find_source :: (pool: *Pool($T), path: string) -> s64 {
-        for source, index: pool.sources {
-            if pool.alive[index] && source.path.count && ends_with(source.path, path) return index;
-        }
+    pool := item.asset.pool(*game.assets, item.asset);
 
-        return -1;
+    for source, index: pool.sources {
+        if !pool.alive[index] || !source.path.count || !ends_with(source.path, item.path) continue;
+
+        item.linked = true;
+        item.index = cast(u32) index;
+        item.generation = pool.generations[index];
+
+        return;
     }
-
-    pool_index := -1;
-    kind := Asset_Kind.MESH;
-    generation: u32;
-
-    if item.type == {
-        case .MESH;
-            kind = .MESH;
-            pool_index = find_source(*game.assets.meshes, item.path);
-            if pool_index >= 0 generation = game.assets.meshes.generations[pool_index];
-        case .IMAGE;
-            kind = .TEXTURE;
-            pool_index = find_source(*game.assets.textures, item.path);
-            if pool_index >= 0 generation = game.assets.textures.generations[pool_index];
-        case .AUDIO;
-            kind = .AUDIO;
-            pool_index = find_source(*game.assets.clips, item.path);
-            if pool_index >= 0 generation = game.assets.clips.generations[pool_index];
-        case .PREFAB;
-            kind = .PREFAB;
-            pool_index = find_source(*game.assets.prefabs, item.path);
-            if pool_index >= 0 generation = game.assets.prefabs.generations[pool_index];
-        case; return; // no asset pool holds this type
-    }
-
-    if pool_index < 0 return;
-
-    item.linked = true;
-    item.asset = kind;
-    item.index = cast(u32) pool_index;
-    item.generation = generation;
 }
 
 // Lists the pools: either the pools themselves or the assets of one.
@@ -556,14 +506,14 @@ list_scene :: (ed: *Editor) {
     game := ed.game;
 
     if b.group < 0 {
-        for kind: Asset_Kind.[.MESH, .MATERIAL, .TEXTURE, .AUDIO, .PREFAB] {
+        for type: asset_types() {
             item: Browser_Item;
             item.origin = .GROUP;
             item.type = .FOLDER;
-            item.name = asset_kind_name(kind);
-            item.key = tprint("g:%", cast(int) kind);
-            item.asset = kind;
-            item.size = pool_count(game, kind);
+            item.name = type.label;
+            item.key = tprint("g:%", type.index);
+            item.asset = type;
+            item.size = type.pool(*game.assets, type).live;
             item.detail = tprint("% assets", item.size);
             add_item(b, item);
         }
@@ -571,33 +521,18 @@ list_scene :: (ed: *Editor) {
         return;
     }
 
-    add_pool_items(b, game, cast(Asset_Kind) b.group);
+    add_pool_items(b, game, asset_types()[b.group]);
 }
 
-// How many assets a pool holds.
-pool_count :: (game: *Game, kind: Asset_Kind) -> s64 {
-    if kind == {
-        case .MESH; return game.assets.meshes.live;
-        case .MATERIAL; return game.assets.materials.live;
-        case .TEXTURE; return game.assets.textures.live;
-        case .AUDIO; return game.assets.clips.live;
-        case .PREFAB; return game.assets.prefabs.live;
-    }
-
-    return 0;
-}
-
-add_pool_items :: (b: *Asset_Browser, game: *Game, kind: Asset_Kind) {
-    entries := asset_entries(game, kind);
-
-    for entry: entries {
+add_pool_items :: (b: *Asset_Browser, game: *Game, type: *Asset_Type) {
+    for entry: asset_entries(game, type) {
         item: Browser_Item;
         item.origin = .SCENE;
-        item.type = asset_file_type(kind);
+        item.type = .ASSET;
         item.name = entry.name;
         item.detail = entry.detail;
-        item.key = tprint("s:%:%:%", cast(int) kind, entry.index, entry.generation);
-        item.asset = kind;
+        item.key = tprint("s:%:%:%", type.index, entry.index, entry.generation);
+        item.asset = type;
         item.index = entry.index;
         item.generation = entry.generation;
         item.size = entry.size;
@@ -616,7 +551,7 @@ browser_rebuild_view :: (ed: *Editor) {
 
         if item.type == .FOLDER {
             if b.type_filter > 0 && searching continue;
-        } else if !passes_type(b.type_filter, item.type) {
+        } else if !passes_type(b.type_filter, item) {
             continue;
         }
 
@@ -679,21 +614,14 @@ browser_signature :: (ed: *Editor) -> u64 {
     }
 
     if b.in_scene {
-        assets := *ed.game.assets;
+        for type: asset_types() {
+            pool := type.pool(*ed.game.assets, type);
+            mix(*hash, cast(u64) pool.live);
 
-        for kind: Asset_Kind.[.MESH, .MATERIAL, .TEXTURE, .AUDIO, .PREFAB] {
-            mix(*hash, cast(u64) pool_count(ed.game, kind));
+            if b.group >= 0 && b.group != type.index continue;
+
+            for pool.generations mix(*hash, cast(u64) it + cast(u64) pool.versions[it_index] * 31 + cast(u64) pool.names[it_index].count);
         }
-
-        sum :: (pool: *Pool($T), hash: *u64) {
-            for pool.generations mix(hash, cast(u64) it + cast(u64) pool.versions[it_index] * 31 + cast(u64) pool.names[it_index].count);
-        }
-
-        if b.group < 0 || b.group == cast(s32) Asset_Kind.MESH sum(*assets.meshes, *hash);
-        if b.group < 0 || b.group == cast(s32) Asset_Kind.MATERIAL sum(*assets.materials, *hash);
-        if b.group < 0 || b.group == cast(s32) Asset_Kind.TEXTURE sum(*assets.textures, *hash);
-        if b.group < 0 || b.group == cast(s32) Asset_Kind.AUDIO sum(*assets.clips, *hash);
-        if b.group < 0 || b.group == cast(s32) Asset_Kind.PREFAB sum(*assets.prefabs, *hash);
 
         return hash;
     }
@@ -812,7 +740,7 @@ browser_crumbs :: (ed: *Editor) -> [..] Crumb {
 
     if b.in_scene {
         array_add(*crumbs, .{ label = "Scene assets", scene = true, group = -1 });
-        if b.group >= 0 array_add(*crumbs, .{ label = asset_kind_name(cast(Asset_Kind) b.group), scene = true, group = b.group });
+        if b.group >= 0 array_add(*crumbs, .{ label = asset_types()[b.group].label, scene = true, group = b.group });
         return crumbs;
     }
 
@@ -900,9 +828,11 @@ browser_tree :: (ed: *Editor) -> [..] Tree_Node {
                          current = b.in_scene && b.group < 0, key = "scene:" });
 
     if scene_open {
-        for kind: Asset_Kind.[.MESH, .MATERIAL, .TEXTURE, .AUDIO, .PREFAB] {
-            array_add(*rows, .{ label = asset_kind_name(kind), depth = 1, icon = asset_kind_icon(kind), color = file_type_color(asset_file_type(kind)),
-                                 scene = true, group = cast(s32) kind, current = b.in_scene && b.group == cast(s32) kind });
+        for type: asset_types() {
+            icon, _ := asset_icon(type);
+
+            array_add(*rows, .{ label = type.label, depth = 1, icon = icon, color = icon_tint(icon),
+                                 scene = true, group = cast(s32) type.index, current = b.in_scene && b.group == type.index });
         }
     }
 
@@ -1054,7 +984,7 @@ browser_set_search :: (ed: *Editor, text: string) {
     browser_refresh(ed);
 }
 
-// Chooses what the type filter lets through (an index of `TYPE_FILTERS`).
+// Chooses what the type filter lets through (an index of `type_filter_names`).
 browser_set_type_filter :: (ed: *Editor, filter: s32) {
     ed.browser.type_filter = filter;
     browser_rebuild_view(ed);
@@ -1085,61 +1015,22 @@ Tile_Visual :: enum u8 {
 
 // What a tile of an item shows now. Starts the picture drawing as a side effect.
 tile_visual :: (ed: *Editor, item: *Browser_Item) -> Tile_Visual {
-    if item.type == .FOLDER return .ICON;
+    if item.type != .ASSET return .ICON;
     if item.origin == .DISK && !item.linked return .ICON;
+    if item.asset.waveform return .WAVEFORM;
 
-    if #complete item.asset == {
-        case .AUDIO; return .WAVEFORM;
-        case .PREFAB; return .ICON;
-        case .MATERIAL;
-            picture := thumbnail_for(ed, item.asset, item.index, item.generation);
-            if picture && picture.ready return .PICTURE;
+    picture := thumbnail_for(ed, item.asset, item.index, item.generation);
+    if picture && picture.ready return .PICTURE;
 
-            return .SWATCH;
-        case .MESH; #through;
-        case .TEXTURE;
-            picture := thumbnail_for(ed, item.asset, item.index, item.generation);
-            if picture && picture.ready return .PICTURE;
-
-            return .ICON;
-    }
+    return ifx item.asset.color then Tile_Visual.SWATCH else .ICON;
 }
 
-// The base colour of a material asset (grey for a stale handle).
-material_swatch :: (game: *Game, item: *Browser_Item) -> Color {
-    material := get(*game.assets.materials, Material_Handle.{ item.index, item.generation });
-    if !material return .{ 0.5, 0.5, 0.5, 1 };
+// The colour of an asset that has one (grey for a stale handle).
+item_swatch :: (game: *Game, item: *Browser_Item) -> Color {
+    pool := item.asset.pool(*game.assets, item.asset);
+    if !item.asset.color || !slot_alive(pool, item.index, item.generation) return .{ 0.5, 0.5, 0.5, 1 };
 
-    return .{ material.base_color.r, material.base_color.g, material.base_color.b, 1 };
-}
-
-// The peak of an audio clip in each of `count` buckets, 0 to 1. Only some samples of each bucket
-// are looked at, so a long clip costs the same as a short one. In temporary storage.
-waveform_peaks :: (clip: *Audio_Clip, count: s64) -> [..] float {
-    peaks: [..] float;
-    peaks.allocator = temp;
-    array_resize(*peaks, count);
-
-    frames := ifx clip.channels > 0 then clip.samples.count / clip.channels else 0;
-    if frames <= 0 || count <= 0 return peaks;
-
-    for bucket: 0..count - 1 {
-        first := bucket * frames / count;
-        last := max((bucket + 1) * frames / count, first + 1);
-        step := max((last - first) / 16, 1);
-        peak := 0.0;
-
-        frame := first;
-
-        while frame < last {
-            peak = max(peak, abs(clip.samples[frame * clip.channels]));
-            frame += step;
-        }
-
-        peaks[bucket] = min(peak, 1.0);
-    }
-
-    return peaks;
+    return item.asset.color(pool, item.asset, item.index);
 }
 
 // --- Drag and drop ---
@@ -1149,7 +1040,7 @@ browser_payload :: (ed: *Editor, item: *Browser_Item) -> Drag_Payload {
     b := *ed.browser;
 
     if item.origin == .SCENE || item.linked {
-        return .{ kind = browser_payload_kind(item.asset), id = pack_handle(item.index, item.generation), label = item.name };
+        return .{ kind = asset_payload_kind(item.asset), id = pack_handle(item.index, item.generation), label = item.name };
     }
 
     path: *string;
@@ -1391,15 +1282,7 @@ browser_rename :: (ed: *Editor, key: string, new_name: string) -> bool {
 
 // Gives a pooled asset a new name.
 rename_asset :: (game: *Game, item: Browser_Item, new_name: string) {
-    assets := *game.assets;
-
-    if item.asset == {
-        case .MESH; assets.meshes.names[item.index] = intern(new_name);
-        case .MATERIAL; assets.materials.names[item.index] = intern(new_name);
-        case .TEXTURE; assets.textures.names[item.index] = intern(new_name);
-        case .AUDIO; assets.clips.names[item.index] = intern(new_name);
-        case .PREFAB; assets.prefabs.names[item.index] = intern(new_name);
-    }
+    item.asset.pool(*game.assets, item.asset).names[item.index] = intern(new_name);
 }
 
 // Commits the rename in progress with the text of the field.
@@ -1417,7 +1300,7 @@ browser_commit_rename :: (ed: *Editor) -> bool {
     return ok;
 }
 
-// Copies a file or folder next to itself ("name-1.ext"), or a material asset in the pool.
+// Copies a file or folder next to itself ("name-1.ext"), or an asset whose type can be copied.
 // Returns false for items that cannot be copied.
 browser_duplicate :: (ed: *Editor, key: string) -> bool {
     b := *ed.browser;
@@ -1428,15 +1311,13 @@ browser_duplicate :: (ed: *Editor, key: string) -> bool {
     item := b.items[index];
 
     if item.origin == .SCENE {
-        if item.asset != .MATERIAL return false;
+        pool := item.asset.pool(*ed.game.assets, item.asset);
+        if !item.asset.copy || !slot_alive(pool, item.index, item.generation) return false;
 
-        material := get(*ed.game.assets.materials, Material_Handle.{ item.index, item.generation });
-        if !material return false;
-
-        handle := add_material(*ed.game.assets, material.*, tprint("% copy", item.name));
+        copied, generation := item.asset.copy(pool, item.asset, item.index, tprint("% copy", item.name));
 
         browser_refresh(ed);
-        browser_select_key(ed, tprint("s:%:%:%", cast(int) Asset_Kind.MATERIAL, handle.index, handle.generation));
+        browser_select_key(ed, tprint("s:%:%:%", item.asset.index, copied, generation));
 
         return true;
     }
@@ -1500,15 +1381,7 @@ browser_delete :: (ed: *Editor, key: string) -> bool {
 
 // Removes an asset from its pool.
 remove_pooled :: (game: *Game, item: Browser_Item) {
-    assets := *game.assets;
-
-    if item.asset == {
-        case .MESH; remove_asset(*assets.meshes, Mesh_Handle.{ item.index, item.generation });
-        case .MATERIAL; remove_asset(*assets.materials, Material_Handle.{ item.index, item.generation });
-        case .TEXTURE; remove_asset(*assets.textures, Texture_Handle.{ item.index, item.generation });
-        case .AUDIO; remove_asset(*assets.clips, Audio_Handle.{ item.index, item.generation });
-        case .PREFAB; remove_asset(*assets.prefabs, Prefab_Handle.{ item.index, item.generation });
-    }
+    item.asset.remove_slot(item.asset.pool(*game.assets, item.asset), item.index, item.generation);
 }
 
 // Asks to delete an item: the pane shows a question, and `browser_confirm` does it.
@@ -1562,7 +1435,7 @@ browser_question :: (ed: *Editor) -> string {
 // --- Opening ---
 
 // Opens an item the way a double click does: a folder is entered; a scene file asks before it
-// replaces the open scene; a model, image, sound or prefab is imported into the game's assets;
+// replaces the open scene; a file of an asset type that loads from files is imported;
 // other files have their path logged.
 browser_open :: (ed: *Editor, key: string) -> Open_Result {
     b := *ed.browser;
@@ -1573,7 +1446,7 @@ browser_open :: (ed: *Editor, key: string) -> Open_Result {
     item := b.items[index];
 
     if item.origin == .GROUP {
-        browser_navigate_scene(ed, cast(s32) item.asset);
+        browser_navigate_scene(ed, cast(s32) item.asset.index);
         return .NAVIGATED;
     }
 
@@ -1592,10 +1465,9 @@ browser_open :: (ed: *Editor, key: string) -> Open_Result {
 
             return .CONFIRM;
 
-        case .MESH; return import_file(ed, item);
-        case .IMAGE; return import_file(ed, item);
-        case .AUDIO; return import_file(ed, item);
-        case .PREFAB; return import_file(ed, item);
+        case .ASSET;
+            if item.asset.load_file return import_file(ed, item);
+
         case; // other files are only shown, below
     }
 
@@ -1607,31 +1479,24 @@ browser_open :: (ed: *Editor, key: string) -> Open_Result {
     return .SHOWN;
 }
 
-// Loads a model, image, sound or prefab file into the game's assets.
+// Loads an asset file into the game's assets. A file under the asset root is named by its path from
+// there, as scenes name it.
 import_file :: (ed: *Editor, item: Browser_Item) -> Open_Result {
-    game := ed.game;
+    assets := *ed.game.assets;
     path := copy_string(Fs.join(ed.browser.root, item.path),, temp);
-    ok := false;
+    saved := assets.root;
 
-    // The loaders look for relative paths under `assets.root`, and this path already has the root in it.
-    saved := game.assets.root;
+    relative, inside := Fs.relative_to(path, saved);
 
-    game.assets.root = ".";
-    defer game.assets.root = saved;
-
-    if item.type == {
-        case .MESH;
-            model := load_gltf(game, path);
-
-            ok = model.ok;
-            free_model(*model);
-        case .IMAGE; ok = is_valid(load_texture(*game.assets, path));
-        case .AUDIO; ok = is_valid(load_sound(*game.assets, path));
-        case .PREFAB; ok = is_valid(load_prefab(game, path));
-        case; // not an importable type: `ok` stays false
+    if inside && Fs.is_within(path, saved) {
+        path = copy_string(relative,, temp);
+    } else {
+        assets.root = "."; // the path already has the browser's root in it
     }
 
-    if !ok {
+    defer assets.root = saved;
+
+    if !load_asset_file(assets, item.asset, path) {
         browser_say(ed, "could not import '%'", item.name);
         return .FAILED;
     }
@@ -1675,7 +1540,12 @@ browser_load_scene :: (ed: *Editor, key: string) -> bool {
     }
 
     log("loaded scene %", path);
-    browser_say(ed, "loaded %", name);
+
+    if result.warnings {
+        browser_say(ed, "loaded % with % warning%: see the Console", name, result.warnings, ifx result.warnings == 1 then "" else "s");
+    } else {
+        browser_say(ed, "loaded %", name);
+    }
 
     return true;
 }

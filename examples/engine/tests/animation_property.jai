@@ -210,14 +210,14 @@ property_animator_loops_and_scrubs :: (t: *Test) {
     assert(get(*game.world, e, Property_Animator).playing);
 
     // The editor scrubs by applying the clip at a chosen time.
-    written := apply_property_clip(*game.world, e, get(*lib.property_clips, handle), 0.8);
+    written := apply_property_clip(*game.world, e, get(*lib.assets.property_clips, handle), 0.8);
 
     assert(written == 1 && approx_equal(get(*game.world, e, Light).intensity, 8, 0.0001));
 
     // An entity without the component is skipped quietly.
     bare := spawn_with(*game.world, Name.{ intern("bare") });
 
-    assert(apply_property_clip(*game.world, bare, get(*lib.property_clips, handle), 0.5) == 0);
+    assert(apply_property_clip(*game.world, bare, get(*lib.assets.property_clips, handle), 0.5) == 0);
 } @test
 
 // ---- glTF -----------------------------------------------------------------------------------
@@ -280,7 +280,7 @@ gltf_skins_and_animations_import :: (t: *Test) {
     assert(imported.skins.count == 1 && imported.clips.count == 1 && imported.clip_skin[0] == 0);
 
     // The skin lists the child first; the skeleton puts the parent first and says how it moved.
-    skeleton := get(*lib.skeletons, imported.skins[0].skeleton);
+    skeleton := get(*lib.assets.skeletons, imported.skins[0].skeleton);
 
     assert(skeleton != null && joint_count(skeleton) == 2 && validate_skeleton(skeleton));
     assert(imported.skins[0].joint_remap[0] == 1 && imported.skins[0].joint_remap[1] == 0);
@@ -292,10 +292,10 @@ gltf_skins_and_animations_import :: (t: *Test) {
     assert(approx_equal(skeleton.bind[1].position, Vec3.{ 0, 1, 0 }, 0.0001));
     assert(approx_equal(skeleton.inverse_bind[1].cols[3].y, -12, 0.0001) && approx_equal(skeleton.inverse_bind[0].cols[3].y, -11, 0.0001));
 
-    clip := get(*lib.clips, imported.clips[0]);
+    clip := get(*lib.assets.animation_clips, imported.clips[0]);
 
     assert(clip != null && clip.duration == 1 && clip.channels.count == 3);
-    assert(name_of(*lib.clips, imported.clips[0]) == "bend");
+    assert(name_of(*lib.assets.animation_clips, imported.clips[0]) == "bend");
 
     pose := NewArray(2, Transform);
 
@@ -352,7 +352,7 @@ load_gltf_remaps_skinned_meshes :: (t: *Test) {
     imported := model_animation_import(lib, model.path);
 
     assert(imported != null && imported.skins.count == 1 && imported.clips.count == 1);
-    assert(lib.skeletons.live == 1 && lib.clips.live == 1);
+    assert(lib.assets.skeletons.live == 1 && lib.assets.animation_clips.live == 1);
 
     // The mesh's joint numbers (0 and 1 in the file) now name skeleton joints (1 and 0).
     skinned: *Mesh;

@@ -15,7 +15,9 @@
 //  - structs as objects and fixed or resizable arrays as lists; `Vec2/3/4`, `Quat`, the matrices
 //    (column by column) as flat lists of numbers;
 //  - `Entity` references as the scene-local `id` of the entity (-1: none), remapped when loading;
-//  - asset handles (meshes, textures, materials, clips) as the asset's name, found again by name.
+//  - asset handles as the asset's name, found again by name. Every `Handle(T)` of a registered asset
+//    type (see asset_types.jai); a name that is a file of the type's extensions is loaded on demand.
+//    A name that cannot be found is warned about and kept, so saving again does not lose it.
 //
 // Left out: components marked `@Transient` (such as `World_Matrix`), entities with `Editor_Only`,
 // members noted `@hidden` or `@transient`, and members that cannot be saved (pointers, procedures).
@@ -340,24 +342,6 @@ is_float_list :: (info: *Type_Info) -> bool {
         || info == cast(*Type_Info) Quat || info == cast(*Type_Info) Mat3 || info == cast(*Type_Info) Mat4;
 }
 
-// The asset kinds a handle member can name.
-Handle_Kind :: enum u8 {
-    NONE;
-    MESH;
-    TEXTURE;
-    MATERIAL;
-    CLIP;
-}
-
-handle_kind :: (info: *Type_Info) -> Handle_Kind {
-    if info == cast(*Type_Info) Mesh_Handle return .MESH;
-    if info == cast(*Type_Info) Texture_Handle return .TEXTURE;
-    if info == cast(*Type_Info) Material_Handle return .MATERIAL;
-    if info == cast(*Type_Info) Audio_Handle return .CLIP;
-
-    return .NONE;
-}
-
 // Whether a value of this type can be written to and read from a scene.
 is_savable :: (info: *Type_Info) -> bool {
     if !info return false;
@@ -373,9 +357,7 @@ is_savable :: (info: *Type_Info) -> bool {
         case .STRUCT;
             if info == cast(*Type_Info) Entity || is_float_list(info) return true;
 
-            if (cast(*Type_Info_Struct) info).name.count > 6 && begins_with((cast(*Type_Info_Struct) info).name, "Handle(") {
-                return handle_kind(info) != .NONE;
-            }
+            if is_handle_type(info) return asset_type_of(info) != null;
 
             return true;
 
@@ -626,8 +608,8 @@ write_struct :: (writer: *Writer, info: *Type_Info_Struct, data: *u8) -> Value {
         return list;
     }
 
-    kind := handle_kind(cast(*Type_Info) info);
-    if kind != .NONE return Json.json_string(handle_name(writer.assets, kind, data));
+    asset := asset_type_of(cast(*Type_Info) info);
+    if asset return Json.json_string(handle_name(writer.assets, asset, data));
 
     object := Json.json_object();
 
@@ -640,14 +622,18 @@ write_struct :: (writer: *Writer, info: *Type_Info_Struct, data: *u8) -> Value {
 }
 
 // The name of the asset a handle points at ("" for none or stale).
-handle_name :: (assets: *Assets, kind: Handle_Kind, data: *u8) -> string {
-    if #complete kind == {
-        case .MESH; return name_of(*assets.meshes, (cast(*Mesh_Handle) data).*);
-        case .TEXTURE; return name_of(*assets.textures, (cast(*Texture_Handle) data).*);
-        case .MATERIAL; return name_of(*assets.materials, (cast(*Material_Handle) data).*);
-        case .CLIP; return name_of(*assets.clips, (cast(*Audio_Handle) data).*);
-        case .NONE; return "";
+handle_name :: (assets: *Assets, type: *Asset_Type, data: *u8) -> string {
+    raw := cast(*u32) data; // every handle is an index and a generation
+    pool := type.pool(assets, type);
+    name := slot_name(pool, raw[0], raw[1]);
+
+    // Generation 0 is the empty handle; anything else pointed at an asset once.
+    if !name.count && raw[1] {
+        why := ifx slot_alive(pool, raw[0], raw[1]) then "has no name" else "was removed";
+        log("scene: a % that % cannot be saved; the reference is left empty", type.name, why, level = .WARNING);
     }
+
+    return name;
 }
 
 read_signed :: (size: s64, data: *u8) -> s64 {
@@ -1052,8 +1038,8 @@ read_struct :: (reader: *Reader, info: *Type_Info_Struct, data: *u8, value: *Val
         return true;
     }
 
-    kind := handle_kind(cast(*Type_Info) info);
-    if kind != .NONE return read_handle(reader, kind, data, value, path);
+    asset := asset_type_of(cast(*Type_Info) info);
+    if asset return read_handle(reader, asset, data, value, path);
 
     if value.kind != .OBJECT {
         warn(reader, "% is not an object", path);
@@ -1112,44 +1098,37 @@ read_color :: (reader: *Reader, color: *Color, value: *Value, path: string) -> b
     return true;
 }
 
-read_handle :: (reader: *Reader, kind: Handle_Kind, data: *u8, value: *Value, path: string) -> bool {
+read_handle :: (reader: *Reader, type: *Asset_Type, data: *u8, value: *Value, path: string) -> bool {
     name, ok := Json.as_string(value);
     if !ok {
         warn(reader, "% is not an asset name", path);
         return false;
     }
 
-    if name.count == 0 return true;
+    raw := cast(*u32) data;
 
-    found := false;
-
-    if #complete kind == {
-        case .MESH;
-            h := find(*reader.assets.meshes, name);
-
-            (cast(*Mesh_Handle) data).* = h;
-            found = is_valid(h);
-        case .TEXTURE;
-            h := find(*reader.assets.textures, name);
-
-            (cast(*Texture_Handle) data).* = h;
-            found = is_valid(h);
-        case .MATERIAL;
-            h := find(*reader.assets.materials, name);
-
-            (cast(*Material_Handle) data).* = h;
-            found = is_valid(h);
-        case .CLIP;
-            h := find(*reader.assets.clips, name);
-
-            (cast(*Audio_Handle) data).* = h;
-            found = is_valid(h);
-        case .NONE;
+    if name.count == 0 {
+        raw[0], raw[1] = 0, 0;
+        return true;
     }
 
-    if !found warn(reader, "% names the asset '%', which is not loaded", path, name);
+    pool := type.pool(reader.assets, type);
+    index := find_slot(pool, name);
 
-    return found;
+    if index < 0 && asset_type_for_file(name) == type && load_asset_file(reader.assets, type, name) index = find_slot(pool, name);
+
+    if index >= 0 {
+        raw[0], raw[1] = cast(u32) index, pool.generations[index];
+        return true;
+    }
+
+    // Keep the reference: a handle that waits for the asset, and saves its name again.
+    raw[0], raw[1] = type.reserve(pool, name);
+    if asset_type_for_file(name) == type pool.sources[raw[0]].path = intern(name);
+
+    warn(reader, "% names the % '%', which is not loaded", path, type.name, name);
+
+    return false;
 }
 
 // --- TOML ---

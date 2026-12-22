@@ -79,7 +79,11 @@ find_prefab :: (game: *Game, name: string) -> Prefab_Handle {
 // text in place; instances catch up in the next frame. Returns an empty handle if the file cannot
 // be read.
 load_prefab :: (game: *Game, path: string) -> Prefab_Handle {
-    assets := *game.assets;
+    return load_prefab(*game.assets, path);
+}
+
+// `load_prefab` for a bare set of assets.
+load_prefab :: (assets: *Assets, path: string) -> Prefab_Handle {
     full := resolve_asset_path(assets, path);
     modified, found := game_file_info(full);
 
@@ -369,34 +373,6 @@ store_prefab :: (assets: *Assets, name: string, text: string, path: string, modi
     pool.sources[handle.index] = .{ intern(path), modified };
 
     return handle;
-}
-
-// Reloads a prefab file (hot reload). False if the file cannot be read.
-reload_prefab :: (assets: *Assets, path: string) -> bool {
-    full := resolve_asset_path(assets, path);
-    modified, _, found := File_Utilities.file_modtime_and_size(full);
-
-    if !found return false;
-
-    text, ok := File.read_entire_file(full);
-    if !ok return false;
-
-    defer Basic.free(text.data);
-
-    reloaded := false;
-
-    for handle: handles(*assets.prefabs) {
-        if assets.prefabs.sources[handle.index].path != path continue;
-        store_prefab(assets, name_of(*assets.prefabs, handle), text, path, modified);
-        reloaded = true;
-    }
-
-    return reloaded;
-}
-
-// Whether a path names a prefab file.
-is_prefab_path :: (path: string) -> bool {
-    return ends_with_nocase(path, ".prefab");
 }
 
 #scope_file

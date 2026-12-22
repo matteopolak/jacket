@@ -32,16 +32,23 @@ Texture_Handle :: Handle(Texture);
 Material_Handle :: Handle(Material);
 Audio_Handle :: Handle(Audio_Clip);
 
-// A pool of assets of one type, with names, file sources and versions.
-Pool :: struct(T: Type) {
-    items: [..] T;
+// What every pool keeps about its slots, whatever it holds: the part of a `Pool` that code working
+// through the asset type table uses (see asset_types.jai).
+Pool_Base :: struct {
     generations: [..] u32;
     names: [..] string;
     sources: [..] Asset_Source;
     versions: [..] u32;
     alive: [..] bool;
+    missing: [..] bool; // named by a loaded scene but not there (see `reserve_missing`)
     free_slots: [..] u32;
     live: s64;
+}
+
+// A pool of assets of one type, with names, file sources and versions.
+Pool :: struct(T: Type) {
+    using base: Pool_Base;
+    items: [..] T;
 }
 
 // Where a file-backed asset came from, for hot reload.
@@ -61,6 +68,20 @@ Asset_Source :: struct {
 // ```
 add :: (pool: *Pool($T), item: T, name: string = "") -> Handle(T) {
     index: u32;
+    waiting := find_missing(pool, name);
+
+    if waiting >= 0 {
+        // A scene already names this asset: fill its slot, so the handles loaded from it work.
+        index = cast(u32) waiting;
+        pool.items[index] = item;
+        pool.sources[index] = .{};
+        pool.versions[index] += 1;
+        pool.alive[index] = true;
+        pool.missing[index] = false;
+        pool.live += 1;
+
+        return .{ index, pool.generations[index] };
+    }
 
     if pool.free_slots.count {
         index = pop(*pool.free_slots);
@@ -77,6 +98,7 @@ add :: (pool: *Pool($T), item: T, name: string = "") -> Handle(T) {
         array_add(*pool.sources, .{});
         array_add(*pool.versions, 1);
         array_add(*pool.alive, true);
+        array_add(*pool.missing, false);
     }
 
     pool.generations[index] += 1;
@@ -85,6 +107,44 @@ add :: (pool: *Pool($T), item: T, name: string = "") -> Handle(T) {
     pool.live += 1;
 
     return .{ index, pool.generations[index] };
+}
+
+// A handle that keeps an asset's name while the asset is not there, so a scene that names it can be
+// saved again without losing the reference. `get` returns null for it, `name_of` returns the name,
+// and `add` with that name fills the slot. Asking twice for a name gives the same handle.
+//
+// ```jai
+// pool: Pool(int);
+// defer free(*pool);
+// h := reserve_missing(*pool, "later");
+// assert(is_valid(h) && get(*pool, h) == null && is_missing(*pool, h));
+// assert(add(*pool, 3, "later") == h && get(*pool, h).* == 3);
+// ```
+reserve_missing :: (pool: *Pool($T), name: string) -> Handle(T) {
+    existing := find_missing(pool, name);
+    if existing >= 0 return .{ cast(u32) existing, pool.generations[existing] };
+
+    h := add(pool, T.{}, name);
+
+    pool.alive[h.index] = false;
+    pool.missing[h.index] = true;
+    pool.live -= 1;
+
+    return h;
+}
+
+// Whether the handle names an asset that is waited for (see `reserve_missing`).
+is_missing :: (pool: *Pool_Base, h: Handle($T)) -> bool {
+    return h.index < cast(u32) pool.missing.count && pool.generations[h.index] == h.generation && pool.missing[h.index];
+}
+
+// The slot waiting for an asset of this name, or -1.
+find_missing :: (pool: *Pool_Base, name: string) -> s64 {
+    if !name.count return -1;
+
+    for pool.missing if it && pool.names[it_index] == name return it_index;
+
+    return -1;
 }
 
 // The asset a handle names, or null if the handle is stale or empty.
@@ -109,7 +169,7 @@ touch :: (pool: *Pool($T), h: Handle(T)) {
 
 // The asset's name ("" if unnamed or stale).
 name_of :: (pool: *Pool($T), h: Handle(T)) -> string {
-    if !get(pool, h) return "";
+    if !get(pool, h) && !is_missing(pool, h) return "";
     return pool.names[h.index];
 }
 
@@ -122,8 +182,8 @@ find :: (pool: *Pool($T), name: string) -> Handle(T) {
     return .{};
 }
 
-// Removes an asset; its handle and every copy of it go stale. What the item owns is released with
-// `release_asset`, which every asset type defines (a type that owns nothing defines an empty one).
+// Removes an asset; its handle and every copy of it go stale. What the item owns is released as its
+// type was registered to (`register_asset_type`).
 //
 // ```jai
 // assets: Assets;
@@ -136,7 +196,7 @@ remove_asset :: (pool: *Pool($T), h: Handle(T)) {
     item := get(pool, h);
     if !item return;
 
-    release_asset(item);
+    release_item(pool, item);
     item.* = .{};
 
     pool.generations[h.index] += 1;
@@ -147,10 +207,18 @@ remove_asset :: (pool: *Pool($T), h: Handle(T)) {
     pool.live -= 1;
 }
 
-// Calls `release_asset` on every live item, then frees the pool.
+// Releases every live item, then frees the pool.
 release_pool :: (pool: *Pool($T)) {
-    for *pool.items if pool.alive[it_index] release_asset(it);
+    for *pool.items if pool.alive[it_index] release_item(pool, it);
     free(pool);
+}
+
+// Frees what one item of a pool owns, with the `release` its asset type was registered with.
+release_item :: (pool: *Pool($T), item: *T) {
+    type := asset_type(T);
+    assert(type != null, "% is not a registered asset type: call register_asset_type first", T);
+
+    if type.release_proc then (cast((asset: *T)) type.release_proc)(item);
 }
 
 // Every live handle of the pool, in slot order.
@@ -171,6 +239,7 @@ free :: (pool: *Pool($T)) {
     array_free(pool.sources);
     array_free(pool.versions);
     array_free(pool.alive);
+    array_free(pool.missing);
     array_free(pool.free_slots);
     pool.* = .{};
 }
@@ -357,13 +426,18 @@ duration :: (clip: *Audio_Clip) -> float {
     return cast(float) frames / clip.sample_rate;
 }
 
-// Every asset pool of a game.
+// Every asset pool of a game. `asset_pool` finds the pool of any registered type.
 Assets :: struct {
     meshes: Pool(Mesh);
     textures: Pool(Texture);
     materials: Pool(Material);
     clips: Pool(Audio_Clip);
     prefabs: Pool(Prefab);
+    property_clips: Pool(Property_Clip);
+    skeletons: Pool(Skeleton);
+    animation_clips: Pool(Animation_Clip);
+    graphs: Pool(Animation_Graph);
+    others: [..] *Pool_Base; // pools of types the game registered, by the type's index
     root: string = "."; // where relative asset paths are found
     reload_checks: s64; // how many file times were looked at
     reloads: s64;
@@ -371,11 +445,8 @@ Assets :: struct {
 
 // Releases every asset.
 free :: (assets: *Assets) {
-    release_pool(*assets.meshes);
-    release_pool(*assets.textures);
-    release_pool(*assets.materials);
-    release_pool(*assets.clips);
-    release_pool(*assets.prefabs);
+    for asset_types() it.release_pool(assets, it);
+    array_free(assets.others);
 }
 
 // Adds a material.

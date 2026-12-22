@@ -278,7 +278,7 @@ add_two_bone_ik :: (game: *Game, entity: Entity, root: string, mid: string, tip:
     inst := instance_of(game, entity);
     if !inst return -1;
 
-    skeleton := get(*animation_library(game).skeletons, inst.skeleton);
+    skeleton := get(*animation_library(game).assets.skeletons, inst.skeleton);
     c := IK_Constraint.{ kind = .TWO_BONE };
     c.root = find_joint(skeleton, root);
     c.mid = find_joint(skeleton, mid);
@@ -295,7 +295,7 @@ add_fabrik_ik :: (game: *Game, entity: Entity, tip: string, chain_length: s32, i
     inst := instance_of(game, entity);
     if !inst return -1;
 
-    skeleton := get(*animation_library(game).skeletons, inst.skeleton);
+    skeleton := get(*animation_library(game).assets.skeletons, inst.skeleton);
     c := IK_Constraint.{ kind = .FABRIK, chain_length = chain_length, iterations = iterations, tolerance = tolerance };
     c.tip = find_joint(skeleton, tip);
     if c.tip < 0 return -1;

@@ -311,7 +311,7 @@ additive_and_override_layers :: (t: *Test) {
     tick(game, 0.1);
 
     pose := current_pose(game, e);
-    bind := get(*lib.skeletons, handle).bind;
+    bind := get(*lib.assets.skeletons, handle).bind;
 
     // Base put hips at x = 1 (bind x is 0); the additive layer adds (5 - 0) * 0.5.
     assert(approx_equal(pose[DEMO_HIPS].position.x, 1 + 2.5, 0.0001));
