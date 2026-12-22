@@ -91,9 +91,7 @@ pub(crate) fn library_dirs(arch: &str) -> Vec<PathBuf> {
         .filter(|v| !v.is_empty())
         .or_else(|| lib_env(arch));
 
-    value
-        .map(|v| std::env::split_paths(&v).collect())
-        .unwrap_or_default()
+    value.map_or_default(|v| std::env::split_paths(&v).collect())
 }
 
 /// The process environment as the finder reads it, minus `VCINSTALLDIR` when no
