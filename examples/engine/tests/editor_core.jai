@@ -778,3 +778,30 @@ expect_saved_intensity :: (path: string, wanted: string) {
 
     assert(read && contains(text, wanted), "% does not have %: %", path, wanted, text);
 }
+
+editor_adding_a_track_during_a_preview_keeps_the_values_from_before_it :: (t: *Test) {
+    game := editor_test_game();
+
+    defer destroy_game(game);
+    ed := editor_test_editor(game);
+
+    defer close_editor(ed);
+
+    world := *game.world;
+    e := spawn_with(world, Transform.{}, Light.{ intensity = 3 });
+
+    timeline_set_entity(ed, e);
+    track := timeline_add_track(ed, "Light.intensity");
+
+    timeline_add_key(ed, track, 0, 9);
+    timeline_scrub(ed, 0);
+
+    height := timeline_add_track(ed, "Transform.position.y");
+
+    timeline_add_key(ed, height, 0, 4);
+    timeline_scrub(ed, 0);
+    timeline_restore(ed);
+
+    expect(get(world, e, Light).intensity == 3);
+    expect(get(world, e, Transform).position.y == 0);
+} @test

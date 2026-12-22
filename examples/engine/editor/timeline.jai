@@ -72,7 +72,13 @@ timeline_add_track :: (ed: *Editor, path: string) -> s64 {
 
     add_track(*timeline.clip, path);
     timeline.dirty = true;
-    timeline_release_capture(timeline);
+
+    // A preview holds the other tracks' earlier values; the new track has not moved its property yet.
+    if timeline.captured {
+        value, _ := read_property(*ed.game.world, timeline.entity, resolve_property(path));
+        array_add(*timeline.rest, value);
+    }
+
     bump_structure(ed);
 
     return timeline.clip.tracks.count - 1;
