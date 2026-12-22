@@ -414,13 +414,17 @@ Build_Options :: struct {
     llvm_options: LLVM_Options;
     x64_options: X64_Options;
 
+    // A system version, such as 12.0: `Build_Options.Os_Version.{12, 0}`.
+    Os_Version :: struct {
+        major: s32;
+        minor: s32;
+    }
+
     using Commonly_Propagated: struct {
         os_target: Operating_System_Tag = OS;
         cpu_target: CPU_Tag = CPU;
-        minimum_os_version: struct {
-            major: s32;
-            minor: s32;
-        };
+        // The oldest system version the program runs on (macOS and iOS).
+        minimum_os_version: Os_Version;
         context_size_max: s32 = 4096;
 
         array_bounds_check: enum u8 {
