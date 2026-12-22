@@ -432,3 +432,62 @@ fn a_folder_that_is_not_the_stores_outlives_the_states() {
         Some(Some(&b"object"[..]))
     );
 }
+
+/// A file whose ends are whole but whose entry is not what was written, as a crash or a failing
+/// disk leaves one: the entry is missing, never other bytes, and a merge does not make it whole
+/// again.
+#[test]
+fn a_damaged_entry_is_not_read_and_not_merged() {
+    let dir = test_support::TempDir::new("unit-disk-damaged");
+    let states = dir
+        .join(format!("{:016x}-aarch64-macos", 7))
+        .join(format!("{:016x}", 1));
+    let payload = [0x5a_u8; 64];
+
+    open(&dir, 1, 1 << 20)
+        .write(
+            &[
+                entry(Kind::Code, "damaged", Some(&payload)),
+                entry(Kind::Code, "whole", Some(b"kept")),
+            ],
+            &[],
+        )
+        .unwrap();
+
+    let segment = std::fs::read_dir(&states)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let mut bytes = std::fs::read(&segment).unwrap();
+    let at = bytes
+        .windows(payload.len())
+        .position(|w| w == payload)
+        .unwrap();
+
+    bytes[at + 30] ^= 1;
+    std::fs::write(&segment, bytes).unwrap();
+
+    let store = open(&dir, 1, 1 << 20);
+
+    assert_eq!(store.get(Kind::Code, "damaged"), None);
+    assert_eq!(store.get(Kind::Code, "whole"), Some(Some(&b"kept"[..])));
+
+    // Enough writes to merge the damaged segment with the others, which are larger than it:
+    // the smallest are merged.
+    for n in 0..40 {
+        store
+            .write(
+                &[entry(Kind::Body, &format!("key-{n}"), Some(&[1; 512]))],
+                &[],
+            )
+            .unwrap();
+    }
+
+    let merged = open(&dir, 1, 1 << 20);
+
+    assert!(!segment.exists(), "the damaged segment was merged");
+    assert_eq!(merged.get(Kind::Code, "damaged"), None);
+    assert_eq!(merged.get(Kind::Code, "whole"), Some(Some(&b"kept"[..])));
+}

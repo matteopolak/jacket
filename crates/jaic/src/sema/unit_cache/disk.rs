@@ -13,12 +13,14 @@
 //! them is asked for, so a segment nothing asks for costs nothing. When there are many segments
 //! the smallest are merged into one, so adding to a large store does not rewrite it, and when the
 //! folder holds more than its bound the oldest segments are removed. A file that cannot be read or
-//! does not end as a segment does is skipped, as one a concurrent merge removed.
+//! does not end as a segment does is skipped, as one a concurrent merge removed. An entry whose
+//! bytes do not give the sum written after them is skipped too: what is read may be linked into a
+//! program.
 //!
 //! ```text
 //! <root>/<build>-<target>/<library state>/seg-<time>-<pid>-<n>.jcs
-//! segment = "JCSEG\3" files:u32 (path_len:u32 path stamp:u64)* entry* index trailer
-//! entry   = kind:u8 present:u8 key_len:u32 key payload_len:u32 payload
+//! segment = "JCSEG\4" files:u32 (path_len:u32 path stamp:u64)* entry* index trailer
+//! entry   = kind:u8 present:u8 key_len:u32 key payload_len:u32 payload sum:u64
 //! index   = (kind:u8 key_hash:u64 offset:u64 length:u32)*
 //! trailer = manifest_end:u64 index_start:u64 entries:u32 "JCEND"
 //! ```
@@ -28,8 +30,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::fxhash::HashMap;
 
-const MAGIC: &[u8] = b"JCSEG\x03";
+const MAGIC: &[u8] = b"JCSEG\x04";
 const END: &[u8] = b"JCEND";
+/// The sum at the end of an entry.
+const SUM: usize = 8;
 /// The trailer of a segment: two offsets, the entry count and `END`.
 const TRAILER: usize = 8 + 8 + 4 + 5;
 /// One index record: kind, key hash, offset and length of the entry.
@@ -450,7 +454,10 @@ impl DiskStore {
 
             for at in found.iter().rev() {
                 let bytes = all.segment_bytes(at.segment)?;
-                let entry = read_entry(bytes, at.offset)?;
+                // A damaged entry is left behind.
+                let Some(entry) = read_entry(bytes, at.offset) else {
+                    continue;
+                };
                 let key = &bytes[entry.key.0..entry.key.1];
 
                 if seen.contains(&key) {
@@ -670,7 +677,15 @@ pub fn key_hash_of(key: &str) -> u64 {
     key_hash(key)
 }
 
+fn entry_sum(entry: &[u8]) -> u64 {
+    use std::hash::BuildHasher;
+
+    foldhash::fast::FixedState::with_seed(0x8f1b_cc8d_72a5_46e3).hash_one(entry)
+}
+
 fn push_entry(out: &mut Vec<u8>, entry: &Written<'_>) {
+    let start = out.len();
+
     out.push(entry.kind as u8);
     out.push(u8::from(entry.payload.is_some()));
     jaic_codec::Encode::encode(&(entry.key.len() as u32), out);
@@ -680,6 +695,7 @@ fn push_entry(out: &mut Vec<u8>, entry: &Written<'_>) {
 
     jaic_codec::Encode::encode(&(payload.len() as u32), out);
     out.extend_from_slice(payload);
+    jaic_codec::Encode::encode(&entry_sum(&out[start..]), out);
 }
 
 fn read_u32(bytes: &[u8], at: usize) -> Option<usize> {
@@ -703,11 +719,14 @@ fn read_entry(bytes: &[u8], at: usize) -> Option<Read> {
     let payload_from = key_to + 4;
     let payload_to = payload_from.checked_add(payload_len)?;
 
-    (payload_to <= bytes.len()).then_some(Read {
+    let end = payload_to.checked_add(SUM)?;
+    let sum = jaic_codec::from_bytes::<u64>(bytes.get(payload_to..end)?)?;
+
+    (sum == entry_sum(&bytes[at..payload_to])).then_some(Read {
         kind,
         key: (key_from, key_to),
         payload: present.then_some((payload_from, payload_to)),
-        end: payload_to,
+        end,
     })
 }
 

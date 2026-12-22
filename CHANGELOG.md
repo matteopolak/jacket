@@ -201,6 +201,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - The language server shows the warnings, notes and continuable errors a `#run` reports with `compiler_report` at the place they name.
 - Hovering `#run,flag` shows the directive, and hovering `#char` shows its literal and value.
 - Language server edits give the same errors, hovers and lints as a fresh check of the program.
+- A damaged module cache file is no longer read; what it held is compiled again.
 
 ## [0.47.0] - 2026-12-19
 
