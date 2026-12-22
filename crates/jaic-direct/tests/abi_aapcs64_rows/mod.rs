@@ -958,5 +958,83 @@ pub(crate) fn rows() -> Vec<Row> {
         "",
         0,
     ));
+    // A float struct that a member aligns to 16: a 16-byte stack slot on Linux, an 8-byte one on
+    // Windows, and on Apple its elements' alignment. clang, as `f(9 doubles or floats, struct)`.
+    let d16 = || A(raw(16, 16, &[(0, Ty::F64), (8, Ty::F64)]));
+    let f16 = || {
+        A(raw(
+            16,
+            16,
+            &[(0, Ty::F32), (4, Ty::F32), (8, Ty::F32), (12, Ty::F32)],
+        ))
+    };
+
+    for (name, target, lead, last, args) in [
+        (
+            "aligned doubles on the stack, linux",
+            L,
+            F64,
+            d16(),
+            "s0 copy(16,16,16)",
+        ),
+        (
+            "aligned doubles on the stack, apple",
+            Ap,
+            F64,
+            d16(),
+            "s0 copy(8,16,8)",
+        ),
+        (
+            "aligned doubles on the stack, windows",
+            W,
+            F64,
+            d16(),
+            "s0 copy(8,16,8)",
+        ),
+        (
+            "aligned floats on the stack, linux",
+            L,
+            F32,
+            f16(),
+            "s0 copy(16,16,16)",
+        ),
+        (
+            "aligned floats on the stack, apple",
+            Ap,
+            F32,
+            f16(),
+            "s0 copy(4,16,4)",
+        ),
+        (
+            "aligned floats on the stack, windows",
+            W,
+            F32,
+            f16(),
+            "s0 copy(8,16,8)",
+        ),
+    ] {
+        t.push(row(
+            name,
+            target,
+            cat(&[rep(&lead, 9), vec![last]]),
+            v.clone(),
+            h(V8, args),
+            "",
+            32,
+        ));
+    }
+
+    t.push(variadic(
+        row(
+            "apple variadic aligned doubles after an odd slot",
+            Ap,
+            vec![I64, I64, d16()],
+            v.clone(),
+            "x0 s0 copy(8,16,8)",
+            "",
+            32,
+        ),
+        1,
+    ));
     t
 }

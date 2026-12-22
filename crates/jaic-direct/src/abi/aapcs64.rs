@@ -15,7 +15,8 @@
 //!   counter of its class is set to 8 (rules C.3 and C.13), so no later argument of that class
 //!   uses a register. A 16-byte aligned integer aggregate starts at an even `x` register (C.10);
 //!   Apple does not do that.
-//! - Stack arguments take 8-byte slots (16-byte aligned for a 16-byte aligned aggregate).
+//! - Stack arguments take 8-byte slots (16-byte aligned for a 16-byte aligned aggregate, except
+//!   one holding floats on Apple and Windows: `aligns_stack_16`).
 //!   Apple's C convention packs them at natural size and alignment instead: a scalar takes its
 //!   size, an aggregate its size rounded up to its alignment (at least 8), and a homogeneous float
 //!   aggregate its exact size at its own alignment.
@@ -32,7 +33,10 @@
 //! A binary128 `long double` (Linux) is a float piece of its own (`PieceTy::F128`): one `q`
 //! register per member, 16-byte aligned on the stack (rule C.2 for a homogeneous aggregate of
 //! quad-precision members).
-use jaic::abi::{Arch, ParamPlan, Passing, PieceTy as CPieceTy, RetPlan as CRet, SigPlan};
+use jaic::abi::{
+    Arch, ParamPlan, Passing, PieceTy as CPieceTy, RetPlan as CRet, SigPlan, aligns_stack_16,
+    is_int_quad,
+};
 use jaic::ir::{AggLayout, Conv, Sig, Ty};
 
 use super::{ArgLoc, ArgPlan, CallConv, CallPlan, Piece, PieceTy, RetPlan};
@@ -254,20 +258,49 @@ impl Aapcs64 {
         cur.slot(size, align)
     }
 
-    /// A by-value aggregate copied to the stack. `hfa`: it is a homogeneous float aggregate.
-    fn memory(&self, cur: &mut Cursor, layout: &AggLayout, hfa: bool, on_stack: bool) -> ArgPlan {
+    /// The architecture as `jaic::abi` names it.
+    fn arch(&self) -> Arch {
+        if self.windows {
+            Arch::Win64Arm
+        } else {
+            Arch::Aarch64
+        }
+    }
+
+    /// A by-value aggregate of `pieces` copied to the stack. `hfa`: it is a homogeneous float
+    /// aggregate.
+    fn memory(
+        &self,
+        cur: &mut Cursor,
+        layout: &AggLayout,
+        pieces: &[jaic::abi::Piece],
+        hfa: bool,
+        on_stack: bool,
+    ) -> ArgPlan {
         let size = layout.size as u32;
         let own = (layout.align as u32).clamp(1, 16);
+        let wide = aligns_stack_16(self.arch(), self.apple, layout, pieces);
         let (align, used) = if self.apple && !on_stack {
             if hfa {
-                (own, size)
+                // Apple passes it as an array of its members: where no 16-byte slot is due, it
+                // takes their alignment, whatever a member aligns the struct to.
+                let element = layout.fields.first().map_or(own, |&(_, ty)| natural(ty).1);
+                let align = if wide {
+                    16
+                } else if own >= 16 {
+                    element
+                } else {
+                    own
+                };
+
+                (align, size)
             } else {
                 let align = own.max(8);
 
                 (align, size.next_multiple_of(align))
             }
         } else {
-            let align = if own >= 16 {
+            let align = if wide {
                 16
             } else {
                 8
@@ -294,7 +327,7 @@ impl Aapcs64 {
     ) -> ArgPlan {
         let pieces = match passing {
             Passing::Registers(pieces) => pieces,
-            Passing::ByVal => return self.memory(cur, layout, false, on_stack),
+            Passing::ByVal => return self.memory(cur, layout, &[], false, on_stack),
             Passing::Indirect => {
                 let loc = if on_stack {
                     None
@@ -311,18 +344,18 @@ impl Aapcs64 {
             }
         };
         let Some((parts, float)) = register_pieces(pieces, layout) else {
-            return self.memory(cur, layout, true, on_stack);
+            return self.memory(cur, layout, pieces, true, on_stack);
         };
 
         if on_stack {
-            return self.memory(cur, layout, float, true);
+            return self.memory(cur, layout, pieces, float, true);
         }
 
         if float {
             if cur.vectors + parts.len() > REGS {
                 cur.vectors = REGS;
 
-                return self.memory(cur, layout, true, false);
+                return self.memory(cur, layout, pieces, true, false);
             }
 
             return ArgPlan::Pieces(
@@ -334,14 +367,14 @@ impl Aapcs64 {
         }
 
         // C.10: a 16-byte aligned aggregate starts at an even register.
-        if !self.apple && layout.align == 16 && cur.ints % 2 == 1 {
+        if !self.apple && is_int_quad(self.arch(), layout, pieces) && cur.ints % 2 == 1 {
             cur.ints += 1;
         }
 
         if cur.ints + parts.len() > REGS {
             cur.ints = REGS;
 
-            return self.memory(cur, layout, false, false);
+            return self.memory(cur, layout, pieces, false, false);
         }
 
         ArgPlan::Pieces(
