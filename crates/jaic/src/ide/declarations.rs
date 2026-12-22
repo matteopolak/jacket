@@ -217,13 +217,7 @@ impl Compiler {
             }
 
             if let Some(span) = edit.removed {
-                if self.ide_declared_by(edit.file, span).is_empty() {
-                    return Err(DeclarationRefused::NoSuchDeclaration);
-                }
-
-                if self.ide_ran_within(span) {
-                    return Err(DeclarationRefused::RanAtCompileTime);
-                }
+                self.ide_check_removal(edit.file, span)?;
             }
         }
 
@@ -293,12 +287,9 @@ impl Compiler {
 
             if let Some(span) = edit.removed {
                 for id in self.ide_declared_by(edit.file, span) {
+                    // One the caller asked to remove was checked above: this one is made again.
                     if self.ide_makes_a_macro(id) {
-                        return Err(if touched.is_empty() {
-                            DeclarationRefused::Macro
-                        } else {
-                            DeclarationRefused::NeedsCompileTime
-                        });
+                        return Err(DeclarationRefused::NeedsCompileTime);
                     }
 
                     if self.ide_ran_within(span) {
@@ -759,14 +750,6 @@ impl Compiler {
         Some((taken, hull))
     }
 
-    /// Whether entity `id` is a macro (`#expand`) or an alias of one.
-    fn ide_makes_a_macro(&self, id: EntityId) -> bool {
-        matches!(
-            &self.entity(id).state,
-            EntityState::Done(Resolved::Proc(p)) if self.proc(*p).is_macro
-        )
-    }
-
     /// The entity whose declaration made each procedure (or polymorphic procedure): the one
     /// that writes it, not a name bound to it (`operator* :: #procedure_of_call scale(...)`
     /// stands for `scale` and has no declaration of it to make again).
@@ -1001,6 +984,12 @@ impl Compiler {
         } else {
             ast::ScopeKind::Module
         };
+
+        // What goes is checked before the compile takes the new text in: a refusal after that
+        // is of a changed compile.
+        for &span in removed {
+            self.ide_check_removal(origin, span)?;
+        }
 
         // The library bodies the lints ask for are lowered while the file is as the index holds it:
         // the segment below changes the files of its document, and lowering follows the index.

@@ -8,11 +8,43 @@ use crate::fxhash::HashSet;
 use crate::ide::Owner;
 use crate::sema::Compiler;
 use crate::sema::procs::BodyState;
-use crate::sema::scope::{EntityId, EntityKind};
+use crate::sema::scope::{EntityId, EntityKind, EntityState, Resolved};
 use crate::sema::value::ProcId;
 use crate::source::{FileId, Span};
 
 impl Compiler {
+    /// Whether entity `id` is a macro (`#expand`) or an alias of one.
+    pub(super) fn ide_makes_a_macro(&self, id: EntityId) -> bool {
+        matches!(
+            &self.entity(id).state,
+            EntityState::Done(Resolved::Proc(p)) if self.proc(*p).is_macro
+        )
+    }
+
+    /// Whether the declaration at `span` of `file` can be taken out of the compile. Changes
+    /// nothing.
+    ///
+    /// ```ignore
+    /// self.ide_check_removal(file, span)?;
+    /// ```
+    pub(super) fn ide_check_removal(
+        &self,
+        file: FileId,
+        span: Span,
+    ) -> Result<(), DeclarationRefused> {
+        let declared = self.ide_declared_by(file, span);
+
+        if declared.is_empty() {
+            Err(DeclarationRefused::NoSuchDeclaration)
+        } else if self.ide_ran_within(span) {
+            Err(DeclarationRefused::RanAtCompileTime)
+        } else if declared.iter().any(|&id| self.ide_makes_a_macro(id)) {
+            Err(DeclarationRefused::Macro)
+        } else {
+            Ok(())
+        }
+    }
+
     /// Whether compile-time code could have run a procedure written inside `span`, or a
     /// `#modify` block ran for a call written there: what the block recorded (the names it
     /// assigns are declared at the call) is made again by running it, which a finished compile

@@ -281,6 +281,8 @@ mod refactor;
 mod refresh_after_check;
 #[path = "refresh_coalescing.rs"]
 mod refresh_coalescing;
+#[path = "refused_declaration_edit.rs"]
+mod refused_declaration_edit;
 #[path = "reindex_scope.rs"]
 mod reindex_scope;
 #[path = "related_documents.rs"]
