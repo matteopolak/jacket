@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::{
-    ConstArg, EntityId, Module, ModuleId, ProcId, ScopeId, Value, block_names, decls, scope,
+    ConstArg, EntityId, Module, ModuleId, ProcId, ScopeId, Span, Value, block_names, decls, scope,
 };
 use crate::ast;
 use crate::diagnostics::Diagnostic;
@@ -38,6 +38,8 @@ impl Expanding {
 pub struct Namespaces {
     /// Names that a body block has used for a declaration outside it (`sema/block_names.rs`).
     pub(in crate::sema) outer_uses: block_names::OuterUses,
+    /// The macro call that declared each local a macro put in its caller's scope.
+    pub(in crate::sema) macro_declared: HashMap<scope::EntityId, Span>,
     /// Module instances, indexed by `ModuleId`.
     pub modules: Vec<Module>,
     pub(in crate::sema) module_cache: HashMap<(PathBuf, Vec<ConstArg>), ModuleId>,
@@ -142,6 +144,7 @@ impl Default for Namespaces {
             program_param_settings: Vec::default(),
             replays: HashMap::default(),
             outer_uses: block_names::OuterUses::default(),
+            macro_declared: HashMap::default(),
         }
     }
 }

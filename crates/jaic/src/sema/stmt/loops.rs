@@ -251,11 +251,12 @@ impl Compiler {
         // The entity's span is the whole loop; the editor's declaration is the name, where the
         // loop writes it, and none for the `it` and `it_index` it declares unwritten.
         if backtick
-            && let Some(caller) = f.macros.last().map(|m| m.caller_scope)
+            && let Some((caller, call)) = f.macros.last().map(|m| (m.caller_scope, m.call))
             && caller != loop_scope
         {
             let id = self.new_entity(caller, name, span, kind.clone(), false);
 
+            self.ns.macro_declared.insert(id, call);
             self.ide_note_entity_at(id, written);
         }
 

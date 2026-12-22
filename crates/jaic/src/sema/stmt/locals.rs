@@ -295,6 +295,10 @@ impl Compiler {
             self.debug_var(f, target, name.name, name.span, (ty, addr), 0);
 
             if target != scope {
+                if let Some(call) = f.macros.last().map(|m| m.call) {
+                    self.ns.macro_declared.insert(e, call);
+                }
+
                 // A backtick name is visible to the rest of the macro body too.
                 let alias = self.add_entity(scope, name.name, name.span, kind, false);
 

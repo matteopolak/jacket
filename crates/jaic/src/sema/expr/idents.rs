@@ -831,9 +831,9 @@ impl Compiler {
                         });
                     }
 
-                    let name = self.entity(id).name;
-
-                    return err(
+                    let entity = self.entity(id);
+                    let (name, declared) = (entity.name, entity.span);
+                    let mut error = Diagnostic::new(
                         Code::LocalNotAccessible,
                         span,
                         if f.compile_time {
@@ -844,6 +844,18 @@ impl Compiler {
                             format!("cannot access local `{name}` of an enclosing procedure")
                         },
                     );
+
+                    if declared != Span::NONE {
+                        error = error.with_note(declared, format!("`{name}` is declared here"));
+                    }
+
+                    if let Some(&call) = self.ns.macro_declared.get(&id) {
+                        let note = format!("the macro that declares `{name}` is expanded here");
+
+                        error = error.with_note(call, note);
+                    }
+
+                    return Err(Box::new(error));
                 }
 
                 return Ok(Operand::Place {
