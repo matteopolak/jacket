@@ -22,4 +22,4 @@ jai-language-server = { path = "../../crates/jai-language-server" }
 jacket_dep = { package = "jacket", path = "../../crates/jacket" }
 jacket-config = { path = "../../crates/jacket-config" }
 object = { version = "0.39", default-features = false, features = ["std", "read_core", "elf", "macho", "coff", "wasm"] }
-toml = "=1.2.1"
+toml = "=1.2.3"
