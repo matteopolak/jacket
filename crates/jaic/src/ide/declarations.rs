@@ -656,55 +656,22 @@ impl Compiler {
         let mut audit = super::audit::Declared::default();
         let mut checked = Vec::new();
         let queued = self.pr.body_queue.len();
+        let mut declared = entities_before;
+        let mut procs = procs_before;
 
-        // The declarations the edits made, and those in the bodies checked again for them.
-        let mut declared = self.ns.entities.len();
+        // The declarations the edits made come first. Resolving one makes procedures (a struct's
+        // make those among its members), whose bodies declare names of their own.
+        while declared < self.ns.entities.len() || procs < self.pr.procs.len() {
+            let made = declared..self.ns.entities.len();
 
-        self.ide_audit_entities(entities_before..declared, &mut audit);
+            declared = made.end;
 
-        for i in 0..self.pr.procs.len() {
-            let id = ProcId(i as u32);
-
-            // The procedures this edit made, and nothing the program had before it.
-            let file = self.proc(id).span.file;
-            let wanted = self.ide_wants(file);
-            let fresh = i >= procs_before;
-
-            // `f: *Table` makes a procedure polymorphic, which is only known once the names
-            // resolve: it is a procedure to check only when it is not.
-            if fresh && wanted {
-                let _ = self.refresh_implicit_poly(id);
-            }
-
-            let p = self.proc(id);
-
-            if !fresh
-                || !wanted
-                || p.is_poly
-                || p.bindings.is_some()
-                || p.is_macro
-                || !p.lit.has_body()
-                || p.body_state != BodyState::NotNeeded
+            if !self.ide_audit_entities(made, &mut audit)
+                || !self.ide_audit_procs(&mut procs, &mut audit)
             {
-                continue;
+                break;
             }
 
-            let span = p.span;
-
-            if let Err(e) = self.proc_func(id, span) {
-                audit.errors.push(*e);
-            }
-
-            checked.push(id);
-        }
-
-        // A procedure without a body (`#foreign`) has its parameters and library recorded from
-        // its signature, as a check of the whole program does.
-        self.ide_note_bodiless(procs_before);
-
-        // The bodies the checks above queued are lowered now, as the end of a check does. They
-        // declare names of their own, and resolving one can ask for more bodies.
-        loop {
             while self.pr.body_queue.len() > queued {
                 let Some(next) = self.pr.body_queue.pop() else {
                     break;
@@ -716,17 +683,13 @@ impl Compiler {
                     checked.push(next);
                 }
             }
-
-            let made = declared..self.ns.entities.len();
-
-            if made.is_empty() {
-                break;
-            }
-
-            declared = made.end;
-
-            self.ide_audit_entities(made, &mut audit);
         }
+
+        checked.append(&mut audit.procs);
+
+        // A procedure without a body (`#foreign`) has its parameters and library recorded from
+        // its signature, as a check of the whole program does.
+        self.ide_note_bodiless(procs_before);
 
         self.ide_leave(frame);
         let mut errors = audit.errors;

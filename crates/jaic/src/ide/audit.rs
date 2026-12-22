@@ -20,6 +20,8 @@ pub(super) struct Declared {
     laid_out: crate::fxhash::HashSet<crate::types::StructId>,
     /// Those it did lay out, and where they are declared.
     types: Vec<(TypeId, Span)>,
+    /// The procedures it asked the bodies of.
+    pub(super) procs: Vec<ProcId>,
 }
 
 impl Compiler {
@@ -210,46 +212,10 @@ impl Compiler {
         self.diag.deferred_errors.truncate(before.2);
 
         self.ide_evaluate_defaults(std::mem::take(&mut audit.types));
-        let mut i = 0;
+        let mut procs = 0;
 
-        while let Some(id) = self.pr.next_from(&mut i) {
-            if let Err(stop) = self.check_not_stopped(self.proc(id).span) {
-                audit.errors.push(*stop);
-                return audit.errors;
-            }
-
-            // Header classification resolves names and can run compile-time code. Apply
-            // the recording policy before starting independent audit work; actual calls
-            // still resolve their selected dependencies through the normal checker.
-            if !self.ide_wants(self.proc(id).span.file) {
-                continue;
-            }
-
-            // `t: *Table` makes a procedure polymorphic, which is only known once names
-            // resolve (a compile that stopped early may not have asked yet).
-            let _ = self.refresh_implicit_poly(id);
-            let p = self.proc(id);
-            let span = p.span;
-
-            if p.is_poly
-                // A concrete instance is not a source declaration. Matching may
-                // cache it before rejecting a candidate, or prefer another overload.
-                // Actual uses queue their bodies through proc_func; auditing a
-                // NotNeeded instance here would impose a body obligation on a call
-                // that never selected it. Keep the cache for later selected uses.
-                || p.bindings.is_some()
-                || p.is_macro
-                // A procedure an abandoned probe made is not the program's; a use queues its body.
-                || p.probed_body
-                || !p.lit.has_body()
-                || p.body_state != crate::sema::procs::BodyState::NotNeeded
-            {
-                continue;
-            }
-
-            if let Err(e) = self.proc_func(id, span) {
-                audit.errors.push(*e);
-            }
+        if !self.ide_audit_procs(&mut procs, &mut audit) {
+            return audit.errors;
         }
 
         audit.errors.extend(self.drain_bodies_lenient().map(|e| *e));
@@ -270,6 +236,11 @@ impl Compiler {
             }
 
             self.ide_evaluate_defaults(std::mem::take(&mut audit.types));
+
+            if !self.ide_audit_procs(&mut procs, &mut audit) {
+                return audit.errors;
+            }
+
             audit.errors.extend(self.drain_bodies_lenient().map(|e| *e));
         }
 
@@ -365,6 +336,54 @@ impl Compiler {
                     Err(e) => audit.errors.push(*e),
                 }
             }
+        }
+
+        true
+    }
+
+    /// Queues the bodies of the procedures numbered `next` and up that nothing has used, and moves
+    /// `next` past them. `false` when the check was stopped, whose error is then the last one.
+    pub(super) fn ide_audit_procs(&mut self, next: &mut usize, audit: &mut Declared) -> bool {
+        while let Some(id) = self.pr.next_from(next) {
+            if let Err(stop) = self.check_not_stopped(self.proc(id).span) {
+                audit.errors.push(*stop);
+                return false;
+            }
+
+            // Header classification resolves names and can run compile-time code. Apply
+            // the recording policy before starting independent audit work; actual calls
+            // still resolve their selected dependencies through the normal checker.
+            if !self.ide_wants(self.proc(id).span.file) {
+                continue;
+            }
+
+            // `t: *Table` makes a procedure polymorphic, which is only known once names
+            // resolve (a compile that stopped early may not have asked yet).
+            let _ = self.refresh_implicit_poly(id);
+            let p = self.proc(id);
+            let span = p.span;
+
+            if p.is_poly
+                // A concrete instance is not a source declaration. Matching may
+                // cache it before rejecting a candidate, or prefer another overload.
+                // Actual uses queue their bodies through proc_func; auditing a
+                // NotNeeded instance here would impose a body obligation on a call
+                // that never selected it. Keep the cache for later selected uses.
+                || p.bindings.is_some()
+                || p.is_macro
+                // A procedure an abandoned probe made is not the program's; a use queues its body.
+                || p.probed_body
+                || !p.lit.has_body()
+                || p.body_state != crate::sema::procs::BodyState::NotNeeded
+            {
+                continue;
+            }
+
+            if let Err(e) = self.proc_func(id, span) {
+                audit.errors.push(*e);
+            }
+
+            audit.procs.push(id);
         }
 
         true

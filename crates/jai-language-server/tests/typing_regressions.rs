@@ -1127,3 +1127,35 @@ fn a_struct_in_a_body_follows_the_type_its_field_names() {
         );
     }
 }
+
+/// A procedure inside a struct's method is known once the struct and then the method are checked:
+/// changing its header leaves the names in it colored, and the errors of its body reported, as in
+/// a session that opened the text.
+#[test]
+fn a_procedure_inside_a_method_is_checked_after_its_header_changes() {
+    on_big_stack(|| {
+        let text = |inner: &str| {
+            format!(
+                "S :: struct {{\n    method :: (i: int) -> int {{\n        inner :: {inner}\n        return 1;\n    }}\n}}\n\nmain :: () {{}}\n"
+            )
+        };
+        let after = text("(text: string) -> int { return missing; }");
+        let mut edited = open(&text("(i: int) -> string { return \"\"; }"));
+
+        let _ = messages(&edited);
+
+        replace(&mut edited, 2, &after);
+        let fresh = open(&after);
+
+        assert_eq!(
+            edited.semantic_tokens(&uri()).unwrap(),
+            fresh.semantic_tokens(&uri()).unwrap()
+        );
+        assert_eq!(messages(&edited), messages(&fresh));
+        assert!(
+            messages(&fresh).iter().any(|m| m.contains("`missing`")),
+            "{:?}",
+            messages(&fresh)
+        );
+    });
+}
