@@ -171,6 +171,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 
 - Android programs whose compile-time code reads a file, such as an HTML template, compile again.
 - A compile error in a cross build no longer crashes jaic.
+- A function whose last `case` ends in `#through` gets the warning about paths without a return value.
 - A rebuild with a warm cache no longer crashes with `struct not laid out`.
 - macOS arm64 programs with over 8 MiB of constants, such as a font, no longer crash or fail to build.
 - `structs` and `subexpressions` of a typechecked message are complete when a build program reads nothing else of it.

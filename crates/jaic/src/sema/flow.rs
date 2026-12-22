@@ -41,9 +41,10 @@ impl Compiler {
 
                 !cases.is_empty()
                     && (*complete || cases.iter().any(|c| c.values.is_empty()))
-                    && cases
-                        .iter()
-                        .all(|c| c.through || self.stmts_return(f, &c.body))
+                    && cases.iter().enumerate().all(|(at, case)| {
+                        // `#through` goes on to the next case; the last one has none.
+                        (case.through && at + 1 < cases.len()) || self.stmts_return(f, &case.body)
+                    })
             }
             S::While(w) => self.stmt_returns(f, &w.body),
             S::PushContext(p) => self.stmt_returns(f, &p.body),

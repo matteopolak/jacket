@@ -198,8 +198,15 @@ named :: () -> (r: int) { }
 chosen :: () -> int {
     #if true { return 1; } else { }
 }
+through_middle :: (x: int) -> int {
+    if x == { case 1; #through; case; return 2; }
+}
+through_last :: (x: int) -> int {
+    if x == { case 1; return 1; case; #through; }
+}
 main :: () {
     open(1); all_enum(.A); with_default(1); forever(); named(); chosen();
+    through_middle(1); through_last(1);
 }
 ";
     let output = jaic_on(&dir, "t.jai", source, "-check", &[]);
@@ -207,9 +214,10 @@ main :: () {
     assert!(output.status.success(), "{}", stderr(&output));
     let text = stderr(&output);
 
-    // `open` and `forever` (a loop whose body does not always return) warn; the switches, the
-    // chosen `#if` branch and `named` (it returns its results at the end) do not.
-    for at in ["t.jai:2:", "t.jai:11:"] {
+    // `open`, `forever` (a loop whose body does not always return) and `through_last` (its last
+    // case has no next one to go on to) warn; the other switches, the chosen `#if` branch and
+    // `named` (it returns its results at the end) do not.
+    for at in ["t.jai:2:", "t.jai:11:", "t.jai:21:"] {
         assert_in_order(
             &text,
             &[
@@ -219,7 +227,7 @@ main :: () {
         );
     }
 
-    assert_eq!(text.matches("not all control paths").count(), 2, "{text}");
+    assert_eq!(text.matches("not all control paths").count(), 3, "{text}");
 }
 
 #[test]
