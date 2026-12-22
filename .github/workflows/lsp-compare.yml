@@ -86,9 +86,14 @@ jobs:
     needs: build
     # Whole projects opened as an editor does, against `jaic -check`, three times each with the CPU
     # contended (tools/lsp/compare.py).
-    name: whole projects
+    # In shards: one job does not get through them all in its time.
+    name: whole projects ${{ matrix.shard }}/4
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     env:
       CARGO_INCREMENTAL: '0'
     steps:
@@ -105,12 +110,12 @@ jobs:
       - name: Mark the downloaded programs executable
         run: chmod +x target/release/jaic target/release/jailsp target/release/examples/* target/jaifmt
       - name: Compare the projects
-        run: python3 tools/lsp/project_compare.py --sets repo --runs 3 --stress 4 --out target/project-compare
+        run: python3 tools/lsp/project_compare.py --sets repo --runs 3 --stress 4 --shard ${{ matrix.shard }}/4 --out target/project-compare
       - name: Upload the reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: project-compare
+          name: project-compare-${{ matrix.shard }}
           path: target/project-compare
           if-no-files-found: ignore
   graph-fixtures:
