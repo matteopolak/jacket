@@ -155,6 +155,15 @@ impl<'ctx> Backend<'ctx, '_> {
 
                     tmp.into()
                 }
+                ParamPlan::AggQuad(layout) => {
+                    let value = params[k];
+
+                    k += 1;
+                    let tmp = self.call_temp(st, layout.size, layout.align)?;
+
+                    self.builder.build_store(tmp, value)?;
+                    tmp.into()
+                }
                 ParamPlan::Agg(layout, passing) => match passing {
                     Passing::ByVal | Passing::Indirect => {
                         k += 1;

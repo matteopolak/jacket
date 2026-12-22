@@ -14,9 +14,9 @@
     not(any(target_arch = "x86_64", target_arch = "aarch64")),
     allow(dead_code, unused_imports)
 )]
-use crate::abi::{Arch, Passing, Piece, PieceTy};
+use crate::abi::{self, Arch, Passing, Piece, PieceTy};
 use crate::interp::Rets;
-use crate::ir::{Sig, Ty};
+use crate::ir::{AggLayout, Sig, Ty};
 
 mod callbacks;
 pub(super) mod waits;
@@ -550,6 +550,20 @@ const VARARGS_ON_STACK: bool = cfg!(all(target_vendor = "apple", target_arch = "
 /// parameters are then its first two stack slots.
 const X86_64: bool = cfg!(target_arch = "x86_64");
 
+/// Whether an aggregate whose first integer register would be number `next` leaves it unused
+/// ([`abi::is_int_quad`]; Apple's arm64 does not).
+pub(super) fn skips_register(next: usize, pieces: &[Piece], layout: &AggLayout) -> bool {
+    next % 2 == 1
+        && cfg!(not(target_vendor = "apple"))
+        && Arch::host().is_some_and(|arch| abi::is_int_quad(arch, layout, pieces))
+}
+
+/// [`abi::aligns_stack_16`] for this machine.
+fn stack_aligned(pieces: &[Piece], layout: &AggLayout) -> bool {
+    let apple = cfg!(target_vendor = "apple");
+    Arch::host().is_some_and(|arch| abi::aligns_stack_16(arch, apple, layout, pieces))
+}
+
 /// Arguments past the registers go to the stack in 8-byte slots, except that Apple's arm64
 /// ABI packs those smaller than 8 bytes at their own size and alignment (`Regs::packed`).
 const PACKED_STACK: bool = VARARGS_ON_STACK;
@@ -675,9 +689,16 @@ impl Regs {
 
     /// Whether `pieces` of one aggregate all fit the remaining registers: an aggregate goes
     /// entirely in registers or entirely on the stack.
-    fn fits(&self, pieces: &[Piece]) -> bool {
+    fn fits(&self, pieces: &[Piece], layout: &AggLayout) -> bool {
         let ints = pieces.iter().filter(|p| p.ty == PieceTy::I64).count();
-        self.ni + ints <= self.int_avail && self.nf + pieces.len() - ints <= 8
+        let first = self.ni + usize::from(skips_register(self.ni, pieces, layout));
+
+        first + ints <= self.int_avail && self.nf + pieces.len() - ints <= 8
+    }
+
+    /// Leaves an odd register unused before an aggregate that starts at an even one.
+    fn skip_to_even(&mut self, pieces: &[Piece], layout: &AggLayout) {
+        self.ni += usize::from(skips_register(self.ni, pieces, layout));
     }
 
     /// After an aggregate went to the stack, AAPCS64 gives later arguments of its register
@@ -926,6 +947,12 @@ fn call_with_unkept(addr: u64, args: &[u64], sig: &Sig, plan: &Plan) -> Result<R
                     regs.stack(indirect_copy(a, l.size, &mut copies))?;
                 }
                 Some(l) => {
+                    if let Some(Passing::Registers(pieces)) = arg_plan.map(|p| &p.regular)
+                        && stack_aligned(pieces, l)
+                    {
+                        regs.align_stack()?;
+                    }
+
                     for k in 0..l.size.div_ceil(8) {
                         // SAFETY: `a` points at the aggregate, `l.size` bytes long.
                         regs.stack(unsafe { read_bytes(a + k * 8, l.size - k * 8) })?;
@@ -940,6 +967,12 @@ fn call_with_unkept(addr: u64, args: &[u64], sig: &Sig, plan: &Plan) -> Result<R
             match layout.zip(arg_plan.and_then(|p| p.vararg.as_ref())) {
                 None => regs.int(a)?,
                 Some((l, Passing::Registers(pieces))) => {
+                    regs.skip_to_even(pieces, l);
+
+                    if regs.ni == regs.int_avail && stack_aligned(pieces, l) {
+                        regs.align_stack()?;
+                    }
+
                     for p in pieces {
                         // SAFETY: `a` points at the aggregate, `l.size` bytes long.
                         regs.int(unsafe { read_bytes(a + p.offset, l.size - p.offset) })?;
@@ -986,10 +1019,10 @@ fn call_with_unkept(addr: u64, args: &[u64], sig: &Sig, plan: &Plan) -> Result<R
                 regs.stack(low)?;
                 regs.stack(high)?;
             }
-            Passing::Registers(pieces) if !regs.fits(pieces) => {
+            Passing::Registers(pieces) if !regs.fits(pieces, layout) => {
                 regs.exhaust(pieces);
 
-                if layout.align >= 16 {
+                if stack_aligned(pieces, layout) {
                     regs.align_stack()?;
                 }
 
@@ -999,6 +1032,8 @@ fn call_with_unkept(addr: u64, args: &[u64], sig: &Sig, plan: &Plan) -> Result<R
                 }
             }
             Passing::Registers(pieces) => {
+                regs.skip_to_even(pieces, layout);
+
                 for p in pieces {
                     // SAFETY: `a` points at the aggregate, `layout.size` bytes long.
                     let v = unsafe { read_bytes(a + p.offset, layout.size - p.offset) };

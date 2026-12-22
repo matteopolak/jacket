@@ -88,6 +88,8 @@ fn piece_ty(ty: PieceTy) -> R<ir::Type> {
 struct Aapcs {
     ints: u32,
     floats: u32,
+    /// Bytes of stack argument area used so far.
+    stack: u32,
 }
 
 const AAPCS_REGS: u32 = 8;
@@ -104,15 +106,44 @@ struct Builder<'a> {
 impl Builder<'_> {
     fn push(&mut self, ty: ir::Type, arg: AbiArg) {
         if self.arch.is_aarch64() {
-            if ty.is_float() {
-                self.aapcs.floats += 1;
+            let used = if ty.is_float() {
+                &mut self.aapcs.floats
             } else {
-                self.aapcs.ints += 1;
+                &mut self.aapcs.ints
+            };
+
+            *used += 1;
+
+            // Past the registers: an 8-byte stack slot, which Apple packs to the value's size.
+            if *used > AAPCS_REGS {
+                let size = if self.apple {
+                    ty.bytes()
+                } else {
+                    8
+                };
+
+                self.aapcs.stack = self.aapcs.stack.next_multiple_of(size) + size;
             }
         }
 
         self.params.push(AbiParam::new(ty));
         self.args.push(arg);
+    }
+
+    /// A pad in the stack area when an aggregate going there starts at a multiple of 16
+    /// ([`abi::aligns_stack_16`]); the class `floats` names must have no registers left.
+    fn align_stack(&mut self, layout: &AggLayout, pieces: &[Piece], floats: bool) {
+        if abi::aligns_stack_16(self.arch, self.apple, layout, pieces)
+            && !self.aapcs.stack.next_multiple_of(8).is_multiple_of(16)
+        {
+            let ty = if floats {
+                types::F64
+            } else {
+                types::I64
+            };
+
+            self.push(ty, AbiArg::Pad(ty));
+        }
     }
 
     /// Use up the integer registers left (`floats`: the floating-point ones).
@@ -143,12 +174,15 @@ impl Builder<'_> {
         };
         let mut start = used;
 
-        if !floats && layout.align >= 16 && start % 2 == 1 {
+        // Apple's arm64 keeps the next register, odd or not.
+        if !self.apple && !floats && layout.align >= 16 && start % 2 == 1 {
             start += 1;
         }
 
         if start + needed > AAPCS_REGS {
             self.exhaust(floats);
+
+            self.align_stack(layout, pieces, floats);
 
             // On the stack the aggregate is its memory image in 8-byte units; Apple packs
             // `float`s as 4 bytes, as the image has them, but elsewhere each would take 8.
@@ -277,7 +311,9 @@ pub(crate) fn lower_sig(
         };
 
         match passing {
-            Passing::Registers(_) if variadic && abi::variadic_on_stack(arch, apple) => {
+            Passing::Registers(memory) if variadic && abi::variadic_on_stack(arch, apple) => {
+                b.align_stack(&layout, &memory, false);
+
                 // On the stack: the aggregate's memory image in 8-byte units.
                 let pieces: Vec<Piece> = (0..layout.size.div_ceil(8))
                     .map(|k| Piece {

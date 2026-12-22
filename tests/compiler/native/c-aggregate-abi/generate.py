@@ -38,6 +38,15 @@ def A(elem, n):
     return ("arr", elem, n)
 
 
+# 16 bytes aligned to 16 by a member. AAPCS64 starts such an argument at an even register and a
+# 16-byte stack slot (Apple keeps the next register, but aligns the stack slot).
+ALIGNED_SHAPES = [
+    ("a16_member", S("i64", "i64", pack="member16")),
+    ("a16_i32x4", S("i32", "i32", "i32", "i32", pack="member16")),
+    ("a16_nested", S(S("i64", "i64", pack="member16"))),
+    ("a16_f64x2", S("f64", "f64", pack="member16")),
+]
+
 # (name, type, big)
 SHAPES = [
     # Eightbyte classes, as plain structs.
@@ -97,7 +106,7 @@ SHAPES = [
     ("pk_nested", S("i8", S("i8", "i32", pack="nopad"), pack="nopad"), False),
     # A kilobyte comes back through a hidden pointer (the interpreter used to stop at 512 bytes).
     ("big1k", S(A("i64", 128)), True),
-]
+] + [(name, ty, False) for name, ty in ALIGNED_SHAPES]
 
 def build(ty, name, c_decls, jai_decls):
     """Declares `ty` (named `name` if it is an aggregate); returns its C type, its Jai type and
@@ -107,22 +116,23 @@ def build(ty, name, c_decls, jai_decls):
         return c, j, [("", ty)]
     kind, members, pack = ty
     c_fields, j_fields, leaves = [], [], []
-    align = " #align 1" if pack == "align1" else ""
     for i, m in enumerate(members):
+        align = " #align 1" if pack == "align1" else " #align 16" if pack == "member16" and i == 0 else ""
+        c_align = " __attribute__((aligned(16)))" if pack == "member16" and i == 0 else ""
         if isinstance(m, tuple) and m[0] == "arr":
             c, j, inner = build(m[1], f"{name}_f{i}", c_decls, jai_decls)
-            c_fields.append(f"{c} f{i}[{m[2]}];")
+            c_fields.append(f"{c} f{i}[{m[2]}]{c_align};")
             j_fields.append(f"f{i}: [{m[2]}] {j}{align};")
             found = [(f".f{i}[{k}]{s}", t) for k in range(m[2]) for s, t in inner]
         else:
             c, j, inner = build(m, f"{name}_f{i}", c_decls, jai_decls)
-            c_fields.append(f"{c} f{i};")
+            c_fields.append(f"{c} f{i}{c_align};")
             j_fields.append(f"f{i}: {j}{align};")
             found = [(f".f{i}{s}", t) for s, t in inner]
         # A union is written and checked through its first member only.
         if kind == "struct" or i == 0:
             leaves += found
-    attr = " __attribute__((packed))" if pack else ""
+    attr = " __attribute__((packed))" if pack in ("nopad", "align1") else ""
     keyword = "union" if kind == "union" else "struct"
     c_decls.append(f"typedef {keyword}{attr} {{ {' '.join(c_fields)} }} {name};")
     tail = " #no_padding" if pack == "nopad" else ""
@@ -219,6 +229,21 @@ def emit(shape):
             f'    if !passfar_{name}(cb_far_{name}, 7) fail("{name}: callback argument after seven integers");',
             f'    if !passd_{name}(cb_dbl_{name}, 7) fail("{name}: callback argument after eight doubles");',
         ]
+    if name in dict(ALIGNED_SHAPES):
+        # The aggregate after an odd number of integers, with one integer register left, and on the
+        # stack after an odd number of 8-byte slots; after doubles the same way for a float pair.
+        for kind, count, c_type, j_type in (
+            ("i", 1, "long long", "s64"), ("i", 7, "long long", "s64"), ("i", 9, "long long", "s64"),
+            ("d", 7, "double", "float64"), ("d", 9, "double", "float64"),
+        ):
+            fn = f"after{count}{kind}_{name}"
+            params = ", ".join(f"{c_type} a{i}" for i in range(1, count + 1))
+            ok = " && ".join(f"a{i} == {i}" for i in range(1, count + 1))
+            c.append(f"int {fn}({params}, {T} s, int seed) {{\n    return {ok} && check_{name}(s, seed);\n}}")
+            params = ", ".join(f"a{i}: {j_type}" for i in range(1, count + 1))
+            j.append(f"{fn} :: ({params}, r: {T}, seed: s32) -> s32 #foreign shapes;")
+            values = ", ".join(str(i) for i in range(1, count + 1))
+            checks.append(f'    if !{fn}({values}, make_{name}(7), 7) fail("{name}: argument after {count} {kind}");')
     return "\n".join(c), "\n".join(j), "\n".join(checks)
 
 
@@ -241,7 +266,7 @@ VA_SHAPES = [
     ("f32i32", S("f32", "i32")),
     ("pk_i8i32", S("i8", "i32", pack="nopad")),
     ("pk_i8f64", S("i8", "f64", pack="align1")),
-]
+] + ALIGNED_SHAPES
 
 
 def emit_variadic(shape):
@@ -271,6 +296,34 @@ def emit_variadic(shape):
         f'    if !va_{name}(3, make_{name}(7), make_{name}(10), make_{name}(13)) fail("{name}: three variadic aggregates");',
         f'    if !vaafter_{name}(1, 2, 3, 4, 5, 6, 7, 2, make_{name}(7), make_{name}(10)) fail("{name}: variadic aggregates after the registers");',
     ]
+    if name in dict(ALIGNED_SHAPES):
+        # A variadic `long long` first, so the aggregate follows an odd number of 8-byte slots.
+        c.append(
+            f"int vaodd_{name}(int n, ...) {{\n    va_list ap;\n    va_start(ap, n);\n"
+            f"    int ok = va_arg(ap, long long) == n;\n    int seed = 7;\n    {T} s = va_arg(ap, {T});\n"
+            f"    ok = ok && {c_checks};\n    va_end(ap);\n    return ok;\n}}"
+        )
+        j.append(f"vaodd_{name} :: (n: s32, args: ..Any) -> s32 #foreign variadics;")
+        check = f'if !vaodd_{name}(5, 5, make_{name}(7)) fail("{name}: variadic aggregate after an integer");'
+        if name == "a16_f64x2":
+            # Clang disagrees with itself on Apple's arm64: its `va_arg` rounds up to a multiple of 16 for
+            # this struct, and its callers do not, so C cannot read what C passes. There is no right answer.
+            check = f"#if !(OS == .MACOS && CPU == .ARM64) {{ {check} }}"
+        checks.append(f"    {check}")
+        # Enough integers first that the aggregate goes to the stack: from the last integer
+        # register, or after an odd stack slot.
+        c.append(
+            f"int vaspill_{name}(int n, ...) {{\n    va_list ap;\n    va_start(ap, n);\n    int ok = 1;\n"
+            "    for (int i = 0; i < n; i++) ok = ok && va_arg(ap, long long) == i;\n"
+            f"    int seed = 7;\n    {T} s = va_arg(ap, {T});\n"
+            f"    ok = ok && {c_checks};\n    va_end(ap);\n    return ok;\n}}"
+        )
+        j.append(f"vaspill_{name} :: (n: s32, args: ..Any) -> s32 #foreign variadics;")
+        for lead in (6, 8):
+            ints = ", ".join(str(i) for i in range(lead))
+            checks.append(
+                f'    if !vaspill_{name}({lead}, {ints}, make_{name}(7)) fail("{name}: variadic aggregate after {lead} integers");'
+            )
     return "\n".join(c), "\n".join(j), "\n".join(checks)
 
 

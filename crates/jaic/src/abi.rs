@@ -19,6 +19,7 @@
 //! | return | chunks in registers, else `sret` | same | same |
 //!
 //! - `agg_layout` (`sema/procs/abi.rs`) drops repeated fields at the same offset and type, so overlaid members (`Vector2`'s `x, y` over `component: [2] float`) count once.
+//! - A 16-byte aggregate that a member aligns to 16 is placed as clang places it on `AArch64`: an even first register (Apple keeps the next one), and a 16-byte aligned stack slot (`is_int_quad`, `aligns_stack_16`).
 //! - `#no_padding` and `#align 1` members are C's packed attribute. System V puts an aggregate with a misaligned member in memory however small; the others look only at size.
 //! - An aggregate needing more registers than remain goes entirely on the stack. On x86-64 `abi::RegBudget` counts registers in `lower_sig`; on `AArch64` a multi-piece aggregate is one array parameter (`ParamPlan::AggArray`) that gets all its registers or none.
 //! - Variadic calls (`args: ..Any` on a `#foreign` procedure) follow the platform's variadic rules (`classify_vararg`): Apple arm64 puts variadic arguments on the stack, Win64 duplicates doubles into integer registers. A struct passed through `...` travels by value.
@@ -186,6 +187,29 @@ impl Passing {
             && !(variadic && arch == Arch::Win64Arm)
             && matches!(self, Passing::Registers(p) if p.len() > 1)
     }
+}
+
+/// Whether an `AArch64` argument is one 16-byte, 16-byte aligned integer quantity, which clang
+/// passes as an `i128`: AAPCS64 gives it an even first register and a 16-byte stack slot (rules
+/// C.10 and C.14), and Apple only the stack slot. A struct gets that alignment from a member.
+pub fn is_int_quad(arch: Arch, layout: &AggLayout, pieces: &[Piece]) -> bool {
+    arch.is_aarch64()
+        && layout.size == 16
+        && layout.align == 16
+        && pieces.iter().all(|p| p.ty == PieceTy::I64)
+}
+
+/// Whether an aggregate in `pieces` that goes to the stack starts at a multiple of 16: one aligned
+/// that far does, except on `AArch64` for Apple and Windows when it holds floating-point values.
+pub fn aligns_stack_16(arch: Arch, apple: bool, layout: &AggLayout, pieces: &[Piece]) -> bool {
+    let ints = pieces.iter().all(|p| p.ty == PieceTy::I64);
+
+    layout.align >= 16
+        && match arch {
+            Arch::Aarch64 => ints || !apple,
+            Arch::Win64Arm => ints,
+            _ => true,
+        }
 }
 
 /// Whether the hidden result pointer carries `inreg`: MSVC on arm64 passes a forced (non-POD C++)

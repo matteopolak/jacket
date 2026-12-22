@@ -10,11 +10,13 @@
 use std::cell::Cell;
 use std::sync::{Arc, Mutex};
 
-use super::{FF, FFF, FFFF, FI, IF, II, X86_64, read_bytes, write_bytes};
+use super::{
+    FF, FFF, FFFF, FI, IF, II, X86_64, read_bytes, skips_register, stack_aligned, write_bytes,
+};
 use crate::abi::{self, Arch, Passing, Piece, PieceTy};
 use crate::interp::Trap;
 use crate::interp::word_or_zero;
-use crate::ir::{FuncId, Sig};
+use crate::ir::{AggLayout, FuncId, Sig};
 
 #[cfg(all(windows, target_arch = "x86_64"))]
 mod win64;
@@ -576,9 +578,22 @@ impl Incoming {
         self.floats[self.nf - 1]
     }
 
-    fn fits(&self, pieces: &[Piece]) -> bool {
+    fn fits(&self, pieces: &[Piece], layout: &AggLayout) -> bool {
         let ints = pieces.iter().filter(|p| p.ty == PieceTy::I64).count();
-        self.ni + ints <= self.ints.len() && self.nf + pieces.len() - ints <= 8
+        let first = self.ni + usize::from(skips_register(self.ni, pieces, layout));
+
+        first + ints <= self.ints.len() && self.nf + pieces.len() - ints <= 8
+    }
+
+    /// As `Regs::skip_to_even`.
+    fn skip_to_even(&mut self, pieces: &[Piece], layout: &AggLayout) {
+        self.ni += usize::from(skips_register(self.ni, pieces, layout));
+    }
+
+    /// As `Regs::align_stack`: the next stack argument is at an even slot.
+    fn align_stack(&mut self) {
+        self.tail = 0;
+        self.ns = self.ns.next_multiple_of(2);
     }
 
     /// As `Regs::exhaust`.
@@ -679,7 +694,9 @@ fn invoke(
         let base = buffer.as_mut_ptr() as u64;
 
         match abi::classify_arg(arch, layout, &host) {
-            Passing::Registers(pieces) if incoming.fits(&pieces) => {
+            Passing::Registers(pieces) if incoming.fits(&pieces, layout) => {
+                incoming.skip_to_even(&pieces, layout);
+
                 for p in &pieces {
                     let v = if p.ty == PieceTy::I64 {
                         incoming.int()
@@ -699,11 +716,19 @@ fn invoke(
             Passing::Registers(pieces) => {
                 incoming.exhaust(&pieces);
 
+                if stack_aligned(&pieces, layout) {
+                    incoming.align_stack();
+                }
+
                 for w in &mut buffer {
                     *w = incoming.stack();
                 }
             }
             Passing::ByVal => {
+                if layout.align >= 16 {
+                    incoming.align_stack();
+                }
+
                 for w in &mut buffer {
                     *w = incoming.stack();
                 }

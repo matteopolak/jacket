@@ -134,6 +134,8 @@ pub(super) enum ParamPlan {
     /// parameter (`[2 x i64]`, `[4 x float]`) like Clang does: the backend then gives the whole
     /// array registers or none, where separate scalars would be split between the two.
     AggArray(AggLayout, Vec<Piece>),
+    /// A 16-byte aligned aggregate passed as one `i128` ([`jaic::abi::is_int_quad`]).
+    AggQuad(AggLayout),
     /// The IR out-pointer of a C aggregate return that LLVM returns in registers.
     Dropped,
 }
@@ -153,6 +155,8 @@ pub(super) enum RetPlan {
 pub(super) enum ParamAttr {
     Sret(u64),
     ByVal(u64, u64),
+    /// The alignment of the argument's place on the stack.
+    AlignStack(u64),
     InReg,
     /// The value is zero-extended to the register's width: a narrow Jai-convention result the
     /// callee extends to 32 bits (see [`RET_INDEX`]), or a C integer on a target whose ABI
