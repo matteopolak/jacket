@@ -1,4 +1,5 @@
-// Native socket declarations for android.
+// Binding names written by hand beside the generated declarations: the socket names of Android, each the generated
+// declaration in internal/bindings/posix but for the few it lacks.
 #scope_file
 #import "internal/bindings/posix/types";
 #import "internal/bindings/posix/signals";
@@ -18,25 +19,7 @@ cmsghdr :: Posix_Api_Sockets.cmsghdr;
 
 fd_set :: Posix_Api_Poll.fd_set;
 
-group_filter :: struct {
-    struct {
-        using anon_struct: struct {
-            gf_interface_aux: u32;
-            gf_group_aux: sockaddr_storage;
-            gf_fmode_aux: u32;
-            gf_numsrc_aux: u32;
-            gf_slist: [1] sockaddr_storage;
-        };
-
-        #overlay (anon_struct) using anon_struct_1: struct {
-            gf_interface: u32;
-            gf_group: sockaddr_storage;
-            gf_fmode: u32;
-            gf_numsrc: u32;
-
-        };
-    }
-}
+group_filter :: Posix_Api_Sockets.group_filter;
 
 group_req :: Posix_Api_Sockets.group_req;
 
@@ -78,16 +61,7 @@ sockaddr_in :: Posix_Api_Sockets.sockaddr_in;
 
 sockaddr_in6 :: Posix_Api_Sockets.sockaddr_in6;
 
-sockaddr_storage :: struct {
-    struct {
-        using anon_struct: struct {
-            ss_family: sa_family_t;
-            __data: [126] u8;
-        };
-
-        #overlay (anon_struct) __align: *void;
-    }
-}
+sockaddr_storage :: Posix_Api_Sockets.sockaddr_storage;
 
 TCP_2 :: Posix_Api_Sockets.TCP_2;
 
@@ -95,7 +69,7 @@ tcphdr :: Posix_Api_Sockets.tcphdr;
 
 ucred :: Posix_Api_Sockets.ucred;
 
-__cmsg_nxthdr :: (__msg: *msghdr, __cmsg: *cmsghdr) -> *cmsghdr #foreign libc;
+__cmsg_nxthdr :: Posix_Api_Sockets.__cmsg_nxthdr;
 
 __FD_CLR_chk :: Posix_Api_Poll.__FD_CLR_chk;
 
@@ -103,17 +77,17 @@ __FD_ISSET_chk :: Posix_Api_Poll.__FD_ISSET_chk;
 
 __FD_SET_chk :: Posix_Api_Poll.__FD_SET_chk;
 
-__get_h_errno :: () -> *s32 #foreign libc;
+__get_h_errno :: Posix_Api_Sockets.__get_h_errno;
 
-accept :: (__fd: s32, __addr: *sockaddr, __addr_length: *socklen_t) -> s32 #foreign libc;
+accept :: Posix_Api_Sockets.accept;
 
-accept4 :: (__fd: s32, __addr: *sockaddr, __addr_length: *socklen_t, __flags: SOCK) -> s32 #foreign libc;
+accept4 :: Posix_Api_Sockets.accept4;
 
-bind :: (__fd: s32, __addr: *sockaddr, __addr_length: socklen_t) -> s32 #foreign libc;
+bind :: Posix_Api_Sockets.bind;
 
-bindresvport :: (__fd: s32, __sin: *sockaddr_in) -> s32 #foreign libc;
+bindresvport :: Posix_Api_Sockets.bindresvport;
 
-connect :: (__fd: s32, __addr: *sockaddr, __addr_length: socklen_t) -> s32 #foreign libc;
+connect :: Posix_Api_Sockets.connect;
 
 endhostent :: () -> void #foreign libc;
 
@@ -121,61 +95,61 @@ endnetent :: () -> void #foreign libc;
 
 endprotoent :: () -> void #foreign libc;
 
-endservent :: () -> void #foreign libc;
+endservent :: Posix_Api_Sockets.endservent;
 
-freeaddrinfo :: (__ptr: *addrinfo) -> void #foreign libc; @FreesArgument
+freeaddrinfo :: Posix_Api_Sockets.freeaddrinfo;
 
 freeifaddrs :: (__ptr: *ifaddrs) -> void #foreign libc;
 
-gai_strerror :: (__error: s32) -> *u8 #foreign libc;
+gai_strerror :: Posix_Api_Sockets.gai_strerror;
 
-getaddrinfo :: (__node: *u8, __service: *u8, __hints: *addrinfo, __result: **addrinfo) -> s32 #foreign libc;
+getaddrinfo :: Posix_Api_Sockets.getaddrinfo;
 
-gethostbyaddr :: (__addr: *void, __length: socklen_t, __type: s32) -> *hostent #foreign libc;
+gethostbyaddr :: Posix_Api_Sockets.gethostbyaddr;
 
 gethostbyaddr_r :: (__addr: *void, __length: socklen_t, __type: s32, __ret: *hostent, __buf: *u8, __buf_size: u64, __result: **hostent, __h_errno_ptr: *s32) -> s32 #foreign libc;
 
-gethostbyname :: (__name: *u8) -> *hostent #foreign libc;
+gethostbyname :: Posix_Api_Sockets.gethostbyname;
 
-gethostbyname2 :: (__name: *u8, __af: s32) -> *hostent #foreign libc;
+gethostbyname2 :: Posix_Api_Sockets.gethostbyname2;
 
 gethostbyname2_r :: (__name: *u8, __af: s32, __ret: *hostent, __buf: *u8, __buf_size: u64, __result: **hostent, __h_errno_ptr: *s32) -> s32 #foreign libc;
 
-gethostbyname_r :: (__name: *u8, __ret: *hostent, __buf: *u8, __buf_size: u64, __result: **hostent, __h_errno_ptr: *s32) -> s32 #foreign libc;
+gethostbyname_r :: Posix_Api_Sockets.gethostbyname_r;
 
-gethostent :: () -> *hostent #foreign libc;
+gethostent :: Posix_Api_Sockets.gethostent;
 
 getifaddrs :: (__list_ptr: **ifaddrs) -> s32 #foreign libc;
 
-getnameinfo :: (__sa: *sockaddr, __sa_length: socklen_t, __host: *u8, __host_length: u64, __service: *u8, __service_length: u64, __flags: s32) -> s32 #foreign libc;
+getnameinfo :: Posix_Api_Sockets.getnameinfo;
 
-getnetbyaddr :: (__net: u32, __type: s32) -> *netent #foreign libc;
+getnetbyaddr :: Posix_Api_Sockets.getnetbyaddr;
 
-getnetbyname :: (__name: *u8) -> *netent #foreign libc;
+getnetbyname :: Posix_Api_Sockets.getnetbyname;
 
 getnetent :: () -> *netent #foreign libc;
 
-getpeername :: (__fd: s32, __addr: *sockaddr, __addr_length: *socklen_t) -> s32 #foreign libc;
+getpeername :: Posix_Api_Sockets.getpeername;
 
-getprotobyname :: (__name: *u8) -> *protoent #foreign libc;
+getprotobyname :: Posix_Api_Sockets.getprotobyname;
 
-getprotobynumber :: (__proto: s32) -> *protoent #foreign libc;
+getprotobynumber :: Posix_Api_Sockets.getprotobynumber;
 
 getprotoent :: () -> *protoent #foreign libc;
 
-getservbyname :: (__name: *u8, __proto: *u8) -> *servent #foreign libc;
+getservbyname :: Posix_Api_Sockets.getservbyname;
 
-getservbyport :: (__port_in_network_order: s32, __proto: *u8) -> *servent #foreign libc;
+getservbyport :: Posix_Api_Sockets.getservbyport;
 
-getservent :: () -> *servent #foreign libc;
+getservent :: Posix_Api_Sockets.getservent;
 
-getsockname :: (__fd: s32, __addr: *sockaddr, __addr_length: *socklen_t) -> s32 #foreign libc;
+getsockname :: Posix_Api_Sockets.getsockname;
 
-getsockopt :: (__fd: s32, __level: s32, __option: s32, __value: *void, __value_length: *socklen_t) -> s32 #foreign libc;
+getsockopt :: Posix_Api_Sockets.getsockopt;
 
-herror :: (__s: *u8) -> void #foreign libc;
+herror :: Posix_Api_Sockets.herror;
 
-hstrerror :: (__error: s32) -> *u8 #foreign libc;
+hstrerror :: Posix_Api_Sockets.hstrerror;
 
 htonl :: Posix_Api_Types.htonl;
 
@@ -183,39 +157,39 @@ htons :: Posix_Api_Types.htons;
 
 if_freenameindex :: (__ptr: *if_nameindex) -> void #foreign libc;
 
-if_indextoname :: (__index: u32, __buf: *u8) -> *u8 #foreign libc;
+if_indextoname :: Posix_Api_Sockets.if_indextoname;
 
 if_nameindex_ :: () -> *if_nameindex #foreign libc "if_nameindex";
 
-if_nametoindex :: (__name: *u8) -> u32 #foreign libc;
+if_nametoindex :: Posix_Api_Sockets.if_nametoindex;
 
 in6addr_any: in6_addr #elsewhere libc;
 
 in6addr_loopback: in6_addr #elsewhere libc;
 
-inet_addr :: (__s: *u8) -> in_addr_t #foreign libc;
+inet_addr :: Posix_Api_Sockets.inet_addr;
 
-inet_aton :: (__s: *u8, __addr: *in_addr) -> s32 #foreign libc;
+inet_aton :: Posix_Api_Sockets.inet_aton;
 
-inet_lnaof :: (__addr: in_addr) -> in_addr_t #foreign libc;
+inet_lnaof :: Posix_Api_Sockets.inet_lnaof;
 
-inet_makeaddr :: (__net: in_addr_t, __host: in_addr_t) -> in_addr #foreign libc;
+inet_makeaddr :: Posix_Api_Sockets.inet_makeaddr;
 
-inet_netof :: (__addr: in_addr) -> in_addr_t #foreign libc;
+inet_netof :: Posix_Api_Sockets.inet_netof;
 
-inet_network :: (__s: *u8) -> in_addr_t #foreign libc;
+inet_network :: Posix_Api_Sockets.inet_network;
 
-inet_nsap_addr :: (__ascii: *u8, __binary: *u8, __n: s32) -> u32 #foreign libc;
+inet_nsap_addr :: Posix_Api_Sockets.inet_nsap_addr;
 
-inet_nsap_ntoa :: (__binary_length: s32, __binary: *u8, __ascii: *u8) -> *u8 #foreign libc;
+inet_nsap_ntoa :: Posix_Api_Sockets.inet_nsap_ntoa;
 
-inet_ntoa :: (__addr: in_addr) -> *u8 #foreign libc;
+inet_ntoa :: Posix_Api_Sockets.inet_ntoa;
 
-inet_ntop :: (__af: s32, __src: *void, __dst: *u8, __size: socklen_t) -> *u8 #foreign libc;
+inet_ntop :: Posix_Api_Sockets.inet_ntop;
 
-inet_pton :: (__af: s32, __src: *u8, __dst: *void) -> s32 #foreign libc;
+inet_pton :: Posix_Api_Sockets.inet_pton;
 
-listen :: (__fd: s32, __backlog: s32) -> s32 #foreign libc;
+listen :: Posix_Api_Sockets.listen;
 
 ntohl :: Posix_Api_Types.ntohl;
 
@@ -225,23 +199,23 @@ pselect :: Posix_Api_Poll.pselect;
 
 pselect64 :: (__max_fd_plus_one: s32, __read_fds: *fd_set, __write_fds: *fd_set, __exception_fds: *fd_set, __timeout: *timespec, __mask: *sigset64_t) -> s32 #foreign libc;
 
-recv :: (__fd: s32, __buf: *void, __n: u64, __flags: MSG) -> s64 #foreign libc;
+recv :: Posix_Api_Sockets.recv;
 
-recvfrom :: (__fd: s32, __buf: *void, __n: u64, __flags: MSG, __src_addr: *sockaddr, __src_addr_length: *socklen_t) -> s64 #foreign libc;
+recvfrom :: Posix_Api_Sockets.recvfrom;
 
-recvmmsg :: (__fd: s32, __msgs: *mmsghdr, __msg_count: u32, __flags: MSG, __timeout: *timespec) -> s32 #foreign libc;
+recvmmsg :: Posix_Api_Sockets.recvmmsg;
 
-recvmsg :: (__fd: s32, __msg: *msghdr, __flags: MSG) -> s64 #foreign libc;
+recvmsg :: Posix_Api_Sockets.recvmsg;
 
 select :: Posix_Api_Poll.select;
 
-send :: (__fd: s32, __buf: *void, __n: u64, __flags: MSG) -> s64 #foreign libc;
+send :: Posix_Api_Sockets.send;
 
-sendmmsg :: (__fd: s32, __msgs: *mmsghdr, __msg_count: u32, __flags: MSG) -> s32 #foreign libc;
+sendmmsg :: Posix_Api_Sockets.sendmmsg;
 
-sendmsg :: (__fd: s32, __msg: *msghdr, __flags: MSG) -> s64 #foreign libc;
+sendmsg :: Posix_Api_Sockets.sendmsg;
 
-sendto :: (__fd: s32, __buf: *void, __n: u64, __flags: MSG, __dst_addr: *sockaddr, __dst_addr_length: socklen_t) -> s64 #foreign libc;
+sendto :: Posix_Api_Sockets.sendto;
 
 sethostent :: (__stay_open: s32) -> void #foreign libc;
 
@@ -249,153 +223,155 @@ setnetent :: (__stay_open: s32) -> void #foreign libc;
 
 setprotoent :: (__stay_open: s32) -> void #foreign libc;
 
-setservent :: (__stay_open: s32) -> void #foreign libc;
+setservent :: Posix_Api_Sockets.setservent;
 
-setsockopt :: (__fd: s32, __level: s32, __option: s32, __value: *void, __value_length: socklen_t) -> s32 #foreign libc;
+setsockopt :: Posix_Api_Sockets.setsockopt;
 
-shutdown :: (__fd: s32, __how: SHUT) -> s32 #foreign libc;
+shutdown :: Posix_Api_Sockets.shutdown;
 
-socket :: (__af: s32, __type: SOCK, __protocol: IPPROTO) -> s32 #foreign libc;
+socket :: Posix_Api_Sockets.socket;
 
+// The POSIX declaration takes the two descriptors as a `*s32`; this one takes the array a program holds, as
+// `Socket.socketpair` does on the other systems.
 socketpair :: (__af: s32, __type: SOCK, __protocol: IPPROTO, __fds: *[2] s32) -> s32 #foreign libc;
 
 __kernel_sockaddr_storage :: sockaddr_storage;
 
-__SOCK_SIZE__ :: 16;
+__SOCK_SIZE__ :: Posix_Api_Sockets.__SOCK_SIZE__;
 
-_PATH_HEQUIV :: "/system/etc/hosts.equiv";
+_PATH_HEQUIV :: Posix_Api_Sockets._PATH_HEQUIV;
 
-_PATH_HOSTS :: "/system/etc/hosts";
+_PATH_HOSTS :: Posix_Api_Sockets._PATH_HOSTS;
 
-_PATH_NETWORKS :: "/system/etc/networks";
+_PATH_NETWORKS :: Posix_Api_Sockets._PATH_NETWORKS;
 
-_PATH_PROTOCOLS :: "/system/etc/protocols";
+_PATH_PROTOCOLS :: Posix_Api_Sockets._PATH_PROTOCOLS;
 
-_PATH_SERVICES :: "/system/etc/services";
+_PATH_SERVICES :: Posix_Api_Sockets._PATH_SERVICES;
 
-AF_ALG :: 38;
+AF_ALG :: Posix_Api_Sockets.AF_ALG;
 
-AF_APPLETALK :: 5;
+AF_APPLETALK :: Posix_Api_Sockets.AF_APPLETALK;
 
-AF_ASH :: 18;
+AF_ASH :: Posix_Api_Sockets.AF_ASH;
 
-AF_ATMPVC :: 8;
+AF_ATMPVC :: Posix_Api_Sockets.AF_ATMPVC;
 
-AF_ATMSVC :: 20;
+AF_ATMSVC :: Posix_Api_Sockets.AF_ATMSVC;
 
-AF_AX25 :: 3;
+AF_AX25 :: Posix_Api_Sockets.AF_AX25;
 
-AF_BLUETOOTH :: 31;
+AF_BLUETOOTH :: Posix_Api_Sockets.AF_BLUETOOTH;
 
-AF_BRIDGE :: 7;
+AF_BRIDGE :: Posix_Api_Sockets.AF_BRIDGE;
 
-AF_CAIF :: 37;
+AF_CAIF :: Posix_Api_Sockets.AF_CAIF;
 
-AF_CAN :: 29;
+AF_CAN :: Posix_Api_Sockets.AF_CAN;
 
-AF_DECnet :: 12;
+AF_DECnet :: Posix_Api_Sockets.AF_DECnet;
 
-AF_ECONET :: 19;
+AF_ECONET :: Posix_Api_Sockets.AF_ECONET;
 
-AF_IEEE802154 :: 36;
+AF_IEEE802154 :: Posix_Api_Sockets.AF_IEEE802154;
 
-AF_INET :: 2;
+AF_INET :: Posix_Api_Sockets.AF_INET;
 
-AF_INET6 :: 10;
+AF_INET6 :: Posix_Api_Sockets.AF_INET6;
 
-AF_IPX :: 4;
+AF_IPX :: Posix_Api_Sockets.AF_IPX;
 
-AF_IRDA :: 23;
+AF_IRDA :: Posix_Api_Sockets.AF_IRDA;
 
-AF_ISDN :: 34;
+AF_ISDN :: Posix_Api_Sockets.AF_ISDN;
 
-AF_IUCV :: 32;
+AF_IUCV :: Posix_Api_Sockets.AF_IUCV;
 
-AF_KCM :: 41;
+AF_KCM :: Posix_Api_Sockets.AF_KCM;
 
-AF_KEY :: 15;
+AF_KEY :: Posix_Api_Sockets.AF_KEY;
 
-AF_LLC :: 26;
+AF_LLC :: Posix_Api_Sockets.AF_LLC;
 
-AF_LOCAL :: 1;
+AF_LOCAL :: Posix_Api_Sockets.AF_LOCAL;
 
-AF_MAX :: 43;
+AF_MAX :: Posix_Api_Sockets.AF_MAX;
 
-AF_NETBEUI :: 13;
+AF_NETBEUI :: Posix_Api_Sockets.AF_NETBEUI;
 
-AF_NETLINK :: 16;
+AF_NETLINK :: Posix_Api_Sockets.AF_NETLINK;
 
-AF_NETROM :: 6;
+AF_NETROM :: Posix_Api_Sockets.AF_NETROM;
 
-AF_NFC :: 39;
+AF_NFC :: Posix_Api_Sockets.AF_NFC;
 
-AF_PACKET :: 17;
+AF_PACKET :: Posix_Api_Sockets.AF_PACKET;
 
-AF_PHONET :: 35;
+AF_PHONET :: Posix_Api_Sockets.AF_PHONET;
 
-AF_PPPOX :: 24;
+AF_PPPOX :: Posix_Api_Sockets.AF_PPPOX;
 
-AF_QIPCRTR :: 42;
+AF_QIPCRTR :: Posix_Api_Sockets.AF_QIPCRTR;
 
-AF_RDS :: 21;
+AF_RDS :: Posix_Api_Sockets.AF_RDS;
 
-AF_ROSE :: 11;
+AF_ROSE :: Posix_Api_Sockets.AF_ROSE;
 
-AF_ROUTE :: AF_NETLINK;
+AF_ROUTE :: Posix_Api_Sockets.AF_ROUTE;
 
-AF_RXRPC :: 33;
+AF_RXRPC :: Posix_Api_Sockets.AF_RXRPC;
 
-AF_SECURITY :: 14;
+AF_SECURITY :: Posix_Api_Sockets.AF_SECURITY;
 
-AF_SNA :: 22;
+AF_SNA :: Posix_Api_Sockets.AF_SNA;
 
-AF_TIPC :: 30;
+AF_TIPC :: Posix_Api_Sockets.AF_TIPC;
 
-AF_UNIX :: 1;
+AF_UNIX :: Posix_Api_Sockets.AF_UNIX;
 
-AF_UNSPEC :: 0;
+AF_UNSPEC :: Posix_Api_Sockets.AF_UNSPEC;
 
-AF_VSOCK :: 40;
+AF_VSOCK :: Posix_Api_Sockets.AF_VSOCK;
 
-AF_WANPIPE :: 25;
+AF_WANPIPE :: Posix_Api_Sockets.AF_WANPIPE;
 
-AF_X25 :: 9;
+AF_X25 :: Posix_Api_Sockets.AF_X25;
 
-EAI_ADDRFAMILY :: 1;
+EAI_ADDRFAMILY :: Posix_Api_Sockets.EAI_ADDRFAMILY;
 
-EAI_AGAIN :: 2;
+EAI_AGAIN :: Posix_Api_Sockets.EAI_AGAIN;
 
-EAI_BADFLAGS :: 3;
+EAI_BADFLAGS :: Posix_Api_Sockets.EAI_BADFLAGS;
 
-EAI_BADHINTS :: 12;
+EAI_BADHINTS :: Posix_Api_Sockets.EAI_BADHINTS;
 
-EAI_FAIL :: 4;
+EAI_FAIL :: Posix_Api_Sockets.EAI_FAIL;
 
-EAI_FAMILY :: 5;
+EAI_FAMILY :: Posix_Api_Sockets.EAI_FAMILY;
 
-EAI_MAX :: 15;
+EAI_MAX :: Posix_Api_Sockets.EAI_MAX;
 
-EAI_MEMORY :: 6;
+EAI_MEMORY :: Posix_Api_Sockets.EAI_MEMORY;
 
-EAI_NODATA :: 7;
+EAI_NODATA :: Posix_Api_Sockets.EAI_NODATA;
 
-EAI_NONAME :: 8;
+EAI_NONAME :: Posix_Api_Sockets.EAI_NONAME;
 
-EAI_OVERFLOW :: 14;
+EAI_OVERFLOW :: Posix_Api_Sockets.EAI_OVERFLOW;
 
-EAI_PROTOCOL :: 13;
+EAI_PROTOCOL :: Posix_Api_Sockets.EAI_PROTOCOL;
 
-EAI_SERVICE :: 9;
+EAI_SERVICE :: Posix_Api_Sockets.EAI_SERVICE;
 
-EAI_SOCKTYPE :: 10;
+EAI_SOCKTYPE :: Posix_Api_Sockets.EAI_SOCKTYPE;
 
-EAI_SYSTEM :: 11;
+EAI_SYSTEM :: Posix_Api_Sockets.EAI_SYSTEM;
 
 fd_mask :: Posix_Api_Poll.fd_mask;
 
 FD_SETSIZE :: Posix_Api_Poll.FD_SETSIZE;
 
-HOST_NOT_FOUND :: 1;
+HOST_NOT_FOUND :: Posix_Api_Sockets.HOST_NOT_FOUND;
 
 in_addr_t :: Posix_Api_Types.in_addr_t;
 
@@ -411,153 +387,153 @@ ip_mreqn :: Posix_Api_Sockets.ip_mreqn;
 
 in_pktinfo :: Posix_Api_Sockets.in_pktinfo;
 
-IN_CLASSA_HOST :: 0xffffffff & ~IN_CLASSA_NET;
+IN_CLASSA_HOST :: Posix_Api_Sockets.IN_CLASSA_HOST;
 
-IN_CLASSA_MAX :: 128;
+IN_CLASSA_MAX :: Posix_Api_Sockets.IN_CLASSA_MAX;
 
-IN_CLASSA_NET :: 0xff000000;
+IN_CLASSA_NET :: Posix_Api_Sockets.IN_CLASSA_NET;
 
-IN_CLASSA_NSHIFT :: 24;
+IN_CLASSA_NSHIFT :: Posix_Api_Sockets.IN_CLASSA_NSHIFT;
 
-IN_CLASSB_HOST :: 0xffffffff & ~IN_CLASSB_NET;
+IN_CLASSB_HOST :: Posix_Api_Sockets.IN_CLASSB_HOST;
 
-IN_CLASSB_MAX :: 65536;
+IN_CLASSB_MAX :: Posix_Api_Sockets.IN_CLASSB_MAX;
 
-IN_CLASSB_NET :: 0xffff0000;
+IN_CLASSB_NET :: Posix_Api_Sockets.IN_CLASSB_NET;
 
-IN_CLASSB_NSHIFT :: 16;
+IN_CLASSB_NSHIFT :: Posix_Api_Sockets.IN_CLASSB_NSHIFT;
 
-IN_CLASSC_HOST :: 0xffffffff & ~IN_CLASSC_NET;
+IN_CLASSC_HOST :: Posix_Api_Sockets.IN_CLASSC_HOST;
 
-IN_CLASSC_NET :: 0xffffff00;
+IN_CLASSC_NET :: Posix_Api_Sockets.IN_CLASSC_NET;
 
-IN_CLASSC_NSHIFT :: 8;
+IN_CLASSC_NSHIFT :: Posix_Api_Sockets.IN_CLASSC_NSHIFT;
 
-IN_CLASSE_NET :: 0xffffffff;
+IN_CLASSE_NET :: Posix_Api_Sockets.IN_CLASSE_NET;
 
-IN_CLASSE_NSHIFT :: 0;
+IN_CLASSE_NSHIFT :: Posix_Api_Sockets.IN_CLASSE_NSHIFT;
 
-IN_LOOPBACKNET :: 127;
+IN_LOOPBACKNET :: Posix_Api_Sockets.IN_LOOPBACKNET;
 
-IN_MULTICAST_NET :: 0xe0000000;
+IN_MULTICAST_NET :: Posix_Api_Sockets.IN_MULTICAST_NET;
 
 in_port_t :: Posix_Api_Sockets.in_port_t;
 
-INADDR_ALLHOSTS_GROUP :: 0xe0000001;
+INADDR_ALLHOSTS_GROUP :: Posix_Api_Sockets.INADDR_ALLHOSTS_GROUP;
 
-INADDR_ALLRTRS_GROUP :: 0xe0000002;
+INADDR_ALLRTRS_GROUP :: Posix_Api_Sockets.INADDR_ALLRTRS_GROUP;
 
-INADDR_ALLSNOOPERS_GROUP :: 0xe000006a;
+INADDR_ALLSNOOPERS_GROUP :: Posix_Api_Sockets.INADDR_ALLSNOOPERS_GROUP;
 
-INADDR_LOOPBACK :: 0x7f000001;
+INADDR_LOOPBACK :: Posix_Api_Sockets.INADDR_LOOPBACK;
 
-INADDR_MAX_LOCAL_GROUP :: 0xe00000ff;
+INADDR_MAX_LOCAL_GROUP :: Posix_Api_Sockets.INADDR_MAX_LOCAL_GROUP;
 
-INADDR_UNSPEC_GROUP :: 0xe0000000;
+INADDR_UNSPEC_GROUP :: Posix_Api_Sockets.INADDR_UNSPEC_GROUP;
 
-INET6_ADDRSTRLEN :: 46;
+INET6_ADDRSTRLEN :: Posix_Api_Sockets.INET6_ADDRSTRLEN;
 
-INET_ADDRSTRLEN :: 16;
+INET_ADDRSTRLEN :: Posix_Api_Sockets.INET_ADDRSTRLEN;
 
-IP_ADD_MEMBERSHIP :: 35;
+IP_ADD_MEMBERSHIP :: Posix_Api_Sockets.IP_ADD_MEMBERSHIP;
 
-IP_ADD_SOURCE_MEMBERSHIP :: 39;
+IP_ADD_SOURCE_MEMBERSHIP :: Posix_Api_Sockets.IP_ADD_SOURCE_MEMBERSHIP;
 
-IP_BIND_ADDRESS_NO_PORT :: 24;
+IP_BIND_ADDRESS_NO_PORT :: Posix_Api_Sockets.IP_BIND_ADDRESS_NO_PORT;
 
-IP_BLOCK_SOURCE :: 38;
+IP_BLOCK_SOURCE :: Posix_Api_Sockets.IP_BLOCK_SOURCE;
 
-IP_CHECKSUM :: 23;
+IP_CHECKSUM :: Posix_Api_Sockets.IP_CHECKSUM;
 
-IP_DEFAULT_MULTICAST_LOOP :: 1;
+IP_DEFAULT_MULTICAST_LOOP :: Posix_Api_Sockets.IP_DEFAULT_MULTICAST_LOOP;
 
-IP_DEFAULT_MULTICAST_TTL :: 1;
+IP_DEFAULT_MULTICAST_TTL :: Posix_Api_Sockets.IP_DEFAULT_MULTICAST_TTL;
 
-IP_DROP_MEMBERSHIP :: 36;
+IP_DROP_MEMBERSHIP :: Posix_Api_Sockets.IP_DROP_MEMBERSHIP;
 
-IP_DROP_SOURCE_MEMBERSHIP :: 40;
+IP_DROP_SOURCE_MEMBERSHIP :: Posix_Api_Sockets.IP_DROP_SOURCE_MEMBERSHIP;
 
-IP_FREEBIND :: 15;
+IP_FREEBIND :: Posix_Api_Sockets.IP_FREEBIND;
 
-IP_HDRINCL :: 3;
+IP_HDRINCL :: Posix_Api_Sockets.IP_HDRINCL;
 
-IP_IPSEC_POLICY :: 16;
+IP_IPSEC_POLICY :: Posix_Api_Sockets.IP_IPSEC_POLICY;
 
-IP_LOCAL_PORT_RANGE :: 51;
+IP_LOCAL_PORT_RANGE :: Posix_Api_Sockets.IP_LOCAL_PORT_RANGE;
 
-IP_MINTTL :: 21;
+IP_MINTTL :: Posix_Api_Sockets.IP_MINTTL;
 
-IP_MSFILTER :: 41;
+IP_MSFILTER :: Posix_Api_Sockets.IP_MSFILTER;
 
-IP_MTU :: 14;
+IP_MTU :: Posix_Api_Sockets.IP_MTU;
 
-IP_MTU_DISCOVER :: 10;
+IP_MTU_DISCOVER :: Posix_Api_Sockets.IP_MTU_DISCOVER;
 
-IP_MULTICAST_ALL :: 49;
+IP_MULTICAST_ALL :: Posix_Api_Sockets.IP_MULTICAST_ALL;
 
-IP_MULTICAST_IF :: 32;
+IP_MULTICAST_IF :: Posix_Api_Sockets.IP_MULTICAST_IF;
 
-IP_MULTICAST_LOOP :: 34;
+IP_MULTICAST_LOOP :: Posix_Api_Sockets.IP_MULTICAST_LOOP;
 
-IP_MULTICAST_TTL :: 33;
+IP_MULTICAST_TTL :: Posix_Api_Sockets.IP_MULTICAST_TTL;
 
-IP_NODEFRAG :: 22;
+IP_NODEFRAG :: Posix_Api_Sockets.IP_NODEFRAG;
 
-IP_OPTIONS :: 4;
+IP_OPTIONS :: Posix_Api_Sockets.IP_OPTIONS;
 
-IP_ORIGDSTADDR :: 20;
+IP_ORIGDSTADDR :: Posix_Api_Sockets.IP_ORIGDSTADDR;
 
-IP_PASSSEC :: 18;
+IP_PASSSEC :: Posix_Api_Sockets.IP_PASSSEC;
 
-IP_PKTINFO :: 8;
+IP_PKTINFO :: Posix_Api_Sockets.IP_PKTINFO;
 
-IP_PKTOPTIONS :: 9;
+IP_PKTOPTIONS :: Posix_Api_Sockets.IP_PKTOPTIONS;
 
-IP_PMTUDISC_DO :: 2;
+IP_PMTUDISC_DO :: Posix_Api_Sockets.IP_PMTUDISC_DO;
 
-IP_PMTUDISC_DONT :: 0;
+IP_PMTUDISC_DONT :: Posix_Api_Sockets.IP_PMTUDISC_DONT;
 
-IP_PMTUDISC_INTERFACE :: 4;
+IP_PMTUDISC_INTERFACE :: Posix_Api_Sockets.IP_PMTUDISC_INTERFACE;
 
-IP_PMTUDISC_OMIT :: 5;
+IP_PMTUDISC_OMIT :: Posix_Api_Sockets.IP_PMTUDISC_OMIT;
 
-IP_PMTUDISC_PROBE :: 3;
+IP_PMTUDISC_PROBE :: Posix_Api_Sockets.IP_PMTUDISC_PROBE;
 
-IP_PMTUDISC_WANT :: 1;
+IP_PMTUDISC_WANT :: Posix_Api_Sockets.IP_PMTUDISC_WANT;
 
-IP_RECVERR :: 11;
+IP_RECVERR :: Posix_Api_Sockets.IP_RECVERR;
 
-IP_RECVERR_RFC4884 :: 26;
+IP_RECVERR_RFC4884 :: Posix_Api_Sockets.IP_RECVERR_RFC4884;
 
-IP_RECVFRAGSIZE :: 25;
+IP_RECVFRAGSIZE :: Posix_Api_Sockets.IP_RECVFRAGSIZE;
 
-IP_RECVOPTS :: 6;
+IP_RECVOPTS :: Posix_Api_Sockets.IP_RECVOPTS;
 
-IP_RECVORIGDSTADDR :: IP_ORIGDSTADDR;
+IP_RECVORIGDSTADDR :: Posix_Api_Sockets.IP_RECVORIGDSTADDR;
 
-IP_RECVRETOPTS :: IP_RETOPTS;
+IP_RECVRETOPTS :: Posix_Api_Sockets.IP_RECVRETOPTS;
 
-IP_RECVTOS :: 13;
+IP_RECVTOS :: Posix_Api_Sockets.IP_RECVTOS;
 
-IP_RECVTTL :: 12;
+IP_RECVTTL :: Posix_Api_Sockets.IP_RECVTTL;
 
-IP_RETOPTS :: 7;
+IP_RETOPTS :: Posix_Api_Sockets.IP_RETOPTS;
 
-IP_ROUTER_ALERT :: 5;
+IP_ROUTER_ALERT :: Posix_Api_Sockets.IP_ROUTER_ALERT;
 
-IP_TOS :: 1;
+IP_TOS :: Posix_Api_Sockets.IP_TOS;
 
-IP_TRANSPARENT :: 19;
+IP_TRANSPARENT :: Posix_Api_Sockets.IP_TRANSPARENT;
 
-IP_TTL :: 2;
+IP_TTL :: Posix_Api_Sockets.IP_TTL;
 
-IP_UNBLOCK_SOURCE :: 37;
+IP_UNBLOCK_SOURCE :: Posix_Api_Sockets.IP_UNBLOCK_SOURCE;
 
-IP_UNICAST_IF :: 50;
+IP_UNICAST_IF :: Posix_Api_Sockets.IP_UNICAST_IF;
 
-IP_XFRM_POLICY :: 17;
+IP_XFRM_POLICY :: Posix_Api_Sockets.IP_XFRM_POLICY;
 
-IPPORT_RESERVED :: 1024;
+IPPORT_RESERVED :: Posix_Api_Sockets.IPPORT_RESERVED;
 
 IPV6_2292DSTOPTS :: Posix_Api_Sockets.IPV6_2292DSTOPTS;
 
@@ -575,17 +551,17 @@ IPV6_ADD_MEMBERSHIP :: Posix_Api_Sockets.IPV6_ADD_MEMBERSHIP;
 
 IPV6_ADDR_PREFERENCES :: Posix_Api_Sockets.IPV6_ADDR_PREFERENCES;
 
-IPV6_ADDR_SCOPE_GLOBAL :: 0x0e;
+IPV6_ADDR_SCOPE_GLOBAL :: Posix_Api_Sockets.IPV6_ADDR_SCOPE_GLOBAL;
 
-IPV6_ADDR_SCOPE_INTFACELOCAL :: 0x01;
+IPV6_ADDR_SCOPE_INTFACELOCAL :: Posix_Api_Sockets.IPV6_ADDR_SCOPE_INTFACELOCAL;
 
-IPV6_ADDR_SCOPE_LINKLOCAL :: 0x02;
+IPV6_ADDR_SCOPE_LINKLOCAL :: Posix_Api_Sockets.IPV6_ADDR_SCOPE_LINKLOCAL;
 
-IPV6_ADDR_SCOPE_NODELOCAL :: 0x01;
+IPV6_ADDR_SCOPE_NODELOCAL :: Posix_Api_Sockets.IPV6_ADDR_SCOPE_NODELOCAL;
 
-IPV6_ADDR_SCOPE_ORGLOCAL :: 0x08;
+IPV6_ADDR_SCOPE_ORGLOCAL :: Posix_Api_Sockets.IPV6_ADDR_SCOPE_ORGLOCAL;
 
-IPV6_ADDR_SCOPE_SITELOCAL :: 0x05;
+IPV6_ADDR_SCOPE_SITELOCAL :: Posix_Api_Sockets.IPV6_ADDR_SCOPE_SITELOCAL;
 
 IPV6_ADDRFORM :: Posix_Api_Sockets.IPV6_ADDRFORM;
 
@@ -647,11 +623,11 @@ IPV6_IPSEC_POLICY :: Posix_Api_Sockets.IPV6_IPSEC_POLICY;
 
 IPV6_JOIN_ANYCAST :: Posix_Api_Sockets.IPV6_JOIN_ANYCAST;
 
-IPV6_JOIN_GROUP :: IPV6_ADD_MEMBERSHIP;
+IPV6_JOIN_GROUP :: Posix_Api_Sockets.IPV6_JOIN_GROUP;
 
 IPV6_LEAVE_ANYCAST :: Posix_Api_Sockets.IPV6_LEAVE_ANYCAST;
 
-IPV6_LEAVE_GROUP :: IPV6_DROP_MEMBERSHIP;
+IPV6_LEAVE_GROUP :: Posix_Api_Sockets.IPV6_LEAVE_GROUP;
 
 IPV6_MINHOPCOUNT :: Posix_Api_Sockets.IPV6_MINHOPCOUNT;
 
@@ -789,410 +765,410 @@ IPV6_V6ONLY :: Posix_Api_Sockets.IPV6_V6ONLY;
 
 IPV6_XFRM_POLICY :: Posix_Api_Sockets.IPV6_XFRM_POLICY;
 
-IPX_TYPE :: 1;
+IPX_TYPE :: Posix_Api_Sockets.IPX_TYPE;
 
-MCAST_BLOCK_SOURCE :: 43;
+MCAST_BLOCK_SOURCE :: Posix_Api_Sockets.MCAST_BLOCK_SOURCE;
 
-MCAST_EXCLUDE :: 0;
+MCAST_EXCLUDE :: Posix_Api_Sockets.MCAST_EXCLUDE;
 
-MCAST_INCLUDE :: 1;
+MCAST_INCLUDE :: Posix_Api_Sockets.MCAST_INCLUDE;
 
-MCAST_JOIN_GROUP :: 42;
+MCAST_JOIN_GROUP :: Posix_Api_Sockets.MCAST_JOIN_GROUP;
 
-MCAST_JOIN_SOURCE_GROUP :: 46;
+MCAST_JOIN_SOURCE_GROUP :: Posix_Api_Sockets.MCAST_JOIN_SOURCE_GROUP;
 
-MCAST_LEAVE_GROUP :: 45;
+MCAST_LEAVE_GROUP :: Posix_Api_Sockets.MCAST_LEAVE_GROUP;
 
-MCAST_LEAVE_SOURCE_GROUP :: 47;
+MCAST_LEAVE_SOURCE_GROUP :: Posix_Api_Sockets.MCAST_LEAVE_SOURCE_GROUP;
 
-MCAST_MSFILTER :: 48;
+MCAST_MSFILTER :: Posix_Api_Sockets.MCAST_MSFILTER;
 
-MCAST_UNBLOCK_SOURCE :: 44;
+MCAST_UNBLOCK_SOURCE :: Posix_Api_Sockets.MCAST_UNBLOCK_SOURCE;
 
-NETDB_INTERNAL :: -1;
+NETDB_INTERNAL :: Posix_Api_Sockets.NETDB_INTERNAL;
 
-NETDB_SUCCESS :: 0;
+NETDB_SUCCESS :: Posix_Api_Sockets.NETDB_SUCCESS;
 
-NI_DGRAM :: 0x00000010;
+NI_DGRAM :: Posix_Api_Sockets.NI_DGRAM;
 
-NI_MAXHOST :: 1025;
+NI_MAXHOST :: Posix_Api_Sockets.NI_MAXHOST;
 
-NI_MAXSERV :: 32;
+NI_MAXSERV :: Posix_Api_Sockets.NI_MAXSERV;
 
-NI_NAMEREQD :: 0x00000004;
+NI_NAMEREQD :: Posix_Api_Sockets.NI_NAMEREQD;
 
-NI_NOFQDN :: 0x00000001;
+NI_NOFQDN :: Posix_Api_Sockets.NI_NOFQDN;
 
-NI_NUMERICHOST :: 0x00000002;
+NI_NUMERICHOST :: Posix_Api_Sockets.NI_NUMERICHOST;
 
-NI_NUMERICSERV :: 0x00000008;
+NI_NUMERICSERV :: Posix_Api_Sockets.NI_NUMERICSERV;
 
-NO_ADDRESS :: NO_DATA;
+NO_ADDRESS :: Posix_Api_Sockets.NO_ADDRESS;
 
-NO_DATA :: 4;
+NO_DATA :: Posix_Api_Sockets.NO_DATA;
 
-NO_RECOVERY :: 3;
+NO_RECOVERY :: Posix_Api_Sockets.NO_RECOVERY;
 
-PF_ALG :: AF_ALG;
+PF_ALG :: Posix_Api_Sockets.PF_ALG;
 
-PF_APPLETALK :: AF_APPLETALK;
+PF_APPLETALK :: Posix_Api_Sockets.PF_APPLETALK;
 
-PF_ASH :: AF_ASH;
+PF_ASH :: Posix_Api_Sockets.PF_ASH;
 
-PF_ATMPVC :: AF_ATMPVC;
+PF_ATMPVC :: Posix_Api_Sockets.PF_ATMPVC;
 
-PF_ATMSVC :: AF_ATMSVC;
+PF_ATMSVC :: Posix_Api_Sockets.PF_ATMSVC;
 
-PF_AX25 :: AF_AX25;
+PF_AX25 :: Posix_Api_Sockets.PF_AX25;
 
-PF_BLUETOOTH :: AF_BLUETOOTH;
+PF_BLUETOOTH :: Posix_Api_Sockets.PF_BLUETOOTH;
 
-PF_BRIDGE :: AF_BRIDGE;
+PF_BRIDGE :: Posix_Api_Sockets.PF_BRIDGE;
 
-PF_CAIF :: AF_CAIF;
+PF_CAIF :: Posix_Api_Sockets.PF_CAIF;
 
-PF_CAN :: AF_CAN;
+PF_CAN :: Posix_Api_Sockets.PF_CAN;
 
-PF_DECnet :: AF_DECnet;
+PF_DECnet :: Posix_Api_Sockets.PF_DECnet;
 
-PF_ECONET :: AF_ECONET;
+PF_ECONET :: Posix_Api_Sockets.PF_ECONET;
 
-PF_IEEE802154 :: AF_IEEE802154;
+PF_IEEE802154 :: Posix_Api_Sockets.PF_IEEE802154;
 
-PF_INET :: AF_INET;
+PF_INET :: Posix_Api_Sockets.PF_INET;
 
-PF_INET6 :: AF_INET6;
+PF_INET6 :: Posix_Api_Sockets.PF_INET6;
 
-PF_IPX :: AF_IPX;
+PF_IPX :: Posix_Api_Sockets.PF_IPX;
 
-PF_IRDA :: AF_IRDA;
+PF_IRDA :: Posix_Api_Sockets.PF_IRDA;
 
-PF_ISDN :: AF_ISDN;
+PF_ISDN :: Posix_Api_Sockets.PF_ISDN;
 
-PF_IUCV :: AF_IUCV;
+PF_IUCV :: Posix_Api_Sockets.PF_IUCV;
 
-PF_KCM :: AF_KCM;
+PF_KCM :: Posix_Api_Sockets.PF_KCM;
 
-PF_KEY :: AF_KEY;
+PF_KEY :: Posix_Api_Sockets.PF_KEY;
 
-PF_LLC :: AF_LLC;
+PF_LLC :: Posix_Api_Sockets.PF_LLC;
 
-PF_LOCAL :: AF_LOCAL;
+PF_LOCAL :: Posix_Api_Sockets.PF_LOCAL;
 
-PF_MAX :: AF_MAX;
+PF_MAX :: Posix_Api_Sockets.PF_MAX;
 
-PF_NETBEUI :: AF_NETBEUI;
+PF_NETBEUI :: Posix_Api_Sockets.PF_NETBEUI;
 
-PF_NETLINK :: AF_NETLINK;
+PF_NETLINK :: Posix_Api_Sockets.PF_NETLINK;
 
-PF_NETROM :: AF_NETROM;
+PF_NETROM :: Posix_Api_Sockets.PF_NETROM;
 
-PF_NFC :: AF_NFC;
+PF_NFC :: Posix_Api_Sockets.PF_NFC;
 
-PF_PACKET :: AF_PACKET;
+PF_PACKET :: Posix_Api_Sockets.PF_PACKET;
 
-PF_PHONET :: AF_PHONET;
+PF_PHONET :: Posix_Api_Sockets.PF_PHONET;
 
-PF_PPPOX :: AF_PPPOX;
+PF_PPPOX :: Posix_Api_Sockets.PF_PPPOX;
 
-PF_QIPCRTR :: AF_QIPCRTR;
+PF_QIPCRTR :: Posix_Api_Sockets.PF_QIPCRTR;
 
-PF_RDS :: AF_RDS;
+PF_RDS :: Posix_Api_Sockets.PF_RDS;
 
-PF_ROSE :: AF_ROSE;
+PF_ROSE :: Posix_Api_Sockets.PF_ROSE;
 
-PF_ROUTE :: AF_ROUTE;
+PF_ROUTE :: Posix_Api_Sockets.PF_ROUTE;
 
-PF_RXRPC :: AF_RXRPC;
+PF_RXRPC :: Posix_Api_Sockets.PF_RXRPC;
 
-PF_SECURITY :: AF_SECURITY;
+PF_SECURITY :: Posix_Api_Sockets.PF_SECURITY;
 
-PF_SNA :: AF_SNA;
+PF_SNA :: Posix_Api_Sockets.PF_SNA;
 
-PF_TIPC :: AF_TIPC;
+PF_TIPC :: Posix_Api_Sockets.PF_TIPC;
 
-PF_UNIX :: AF_UNIX;
+PF_UNIX :: Posix_Api_Sockets.PF_UNIX;
 
-PF_UNSPEC :: AF_UNSPEC;
+PF_UNSPEC :: Posix_Api_Sockets.PF_UNSPEC;
 
-PF_VSOCK :: AF_VSOCK;
+PF_VSOCK :: Posix_Api_Sockets.PF_VSOCK;
 
-PF_WANPIPE :: AF_WANPIPE;
+PF_WANPIPE :: Posix_Api_Sockets.PF_WANPIPE;
 
-PF_X25 :: AF_X25;
+PF_X25 :: Posix_Api_Sockets.PF_X25;
 
 sa_family_t :: Posix_Api_Types.sa_family_t;
 
-SO_ACCEPTCONN :: 30;
+SO_ACCEPTCONN :: Posix_Api_Sockets.SO_ACCEPTCONN;
 
-SO_ATTACH_BPF :: 50;
+SO_ATTACH_BPF :: Posix_Api_Sockets.SO_ATTACH_BPF;
 
-SO_ATTACH_FILTER :: 26;
+SO_ATTACH_FILTER :: Posix_Api_Sockets.SO_ATTACH_FILTER;
 
-SO_ATTACH_REUSEPORT_CBPF :: 51;
+SO_ATTACH_REUSEPORT_CBPF :: Posix_Api_Sockets.SO_ATTACH_REUSEPORT_CBPF;
 
-SO_ATTACH_REUSEPORT_EBPF :: 52;
+SO_ATTACH_REUSEPORT_EBPF :: Posix_Api_Sockets.SO_ATTACH_REUSEPORT_EBPF;
 
-SO_BINDTODEVICE :: 25;
+SO_BINDTODEVICE :: Posix_Api_Sockets.SO_BINDTODEVICE;
 
-SO_BINDTOIFINDEX :: 62;
+SO_BINDTOIFINDEX :: Posix_Api_Sockets.SO_BINDTOIFINDEX;
 
-SO_BPF_EXTENSIONS :: 48;
+SO_BPF_EXTENSIONS :: Posix_Api_Sockets.SO_BPF_EXTENSIONS;
 
-SO_BROADCAST :: 6;
+SO_BROADCAST :: Posix_Api_Sockets.SO_BROADCAST;
 
-SO_BSDCOMPAT :: 14;
+SO_BSDCOMPAT :: Posix_Api_Sockets.SO_BSDCOMPAT;
 
-SO_BUF_LOCK :: 72;
+SO_BUF_LOCK :: Posix_Api_Sockets.SO_BUF_LOCK;
 
-SO_BUSY_POLL :: 46;
+SO_BUSY_POLL :: Posix_Api_Sockets.SO_BUSY_POLL;
 
-SO_BUSY_POLL_BUDGET :: 70;
+SO_BUSY_POLL_BUDGET :: Posix_Api_Sockets.SO_BUSY_POLL_BUDGET;
 
-SO_CNX_ADVICE :: 53;
+SO_CNX_ADVICE :: Posix_Api_Sockets.SO_CNX_ADVICE;
 
-SO_COOKIE :: 57;
+SO_COOKIE :: Posix_Api_Sockets.SO_COOKIE;
 
-SO_DEBUG :: 1;
+SO_DEBUG :: Posix_Api_Sockets.SO_DEBUG;
 
-SO_DETACH_BPF :: SO_DETACH_FILTER;
+SO_DETACH_BPF :: Posix_Api_Sockets.SO_DETACH_BPF;
 
-SO_DETACH_FILTER :: 27;
+SO_DETACH_FILTER :: Posix_Api_Sockets.SO_DETACH_FILTER;
 
-SO_DETACH_REUSEPORT_BPF :: 68;
+SO_DETACH_REUSEPORT_BPF :: Posix_Api_Sockets.SO_DETACH_REUSEPORT_BPF;
 
-SO_DOMAIN :: 39;
+SO_DOMAIN :: Posix_Api_Sockets.SO_DOMAIN;
 
-SO_DONTROUTE :: 5;
+SO_DONTROUTE :: Posix_Api_Sockets.SO_DONTROUTE;
 
-SO_ERROR :: 4;
+SO_ERROR :: Posix_Api_Sockets.SO_ERROR;
 
-SO_GET_FILTER :: SO_ATTACH_FILTER;
+SO_GET_FILTER :: Posix_Api_Sockets.SO_GET_FILTER;
 
-SO_INCOMING_CPU :: 49;
+SO_INCOMING_CPU :: Posix_Api_Sockets.SO_INCOMING_CPU;
 
-SO_INCOMING_NAPI_ID :: 56;
+SO_INCOMING_NAPI_ID :: Posix_Api_Sockets.SO_INCOMING_NAPI_ID;
 
-SO_KEEPALIVE :: 9;
+SO_KEEPALIVE :: Posix_Api_Sockets.SO_KEEPALIVE;
 
-SO_LINGER :: 13;
+SO_LINGER :: Posix_Api_Sockets.SO_LINGER;
 
-SO_LOCK_FILTER :: 44;
+SO_LOCK_FILTER :: Posix_Api_Sockets.SO_LOCK_FILTER;
 
-SO_MARK :: 36;
+SO_MARK :: Posix_Api_Sockets.SO_MARK;
 
-SO_MAX_PACING_RATE :: 47;
+SO_MAX_PACING_RATE :: Posix_Api_Sockets.SO_MAX_PACING_RATE;
 
-SO_MEMINFO :: 55;
+SO_MEMINFO :: Posix_Api_Sockets.SO_MEMINFO;
 
-SO_NETNS_COOKIE :: 71;
+SO_NETNS_COOKIE :: Posix_Api_Sockets.SO_NETNS_COOKIE;
 
-SO_NO_CHECK :: 11;
+SO_NO_CHECK :: Posix_Api_Sockets.SO_NO_CHECK;
 
-SO_NOFCS :: 43;
+SO_NOFCS :: Posix_Api_Sockets.SO_NOFCS;
 
-SO_OOBINLINE :: 10;
+SO_OOBINLINE :: Posix_Api_Sockets.SO_OOBINLINE;
 
-SO_PASSCRED :: 16;
+SO_PASSCRED :: Posix_Api_Sockets.SO_PASSCRED;
 
-SO_PASSSEC :: 34;
+SO_PASSSEC :: Posix_Api_Sockets.SO_PASSSEC;
 
-SO_PEEK_OFF :: 42;
+SO_PEEK_OFF :: Posix_Api_Sockets.SO_PEEK_OFF;
 
-SO_PEERCRED :: 17;
+SO_PEERCRED :: Posix_Api_Sockets.SO_PEERCRED;
 
-SO_PEERGROUPS :: 59;
+SO_PEERGROUPS :: Posix_Api_Sockets.SO_PEERGROUPS;
 
-SO_PEERNAME :: 28;
+SO_PEERNAME :: Posix_Api_Sockets.SO_PEERNAME;
 
-SO_PEERSEC :: 31;
+SO_PEERSEC :: Posix_Api_Sockets.SO_PEERSEC;
 
-SO_PREFER_BUSY_POLL :: 69;
+SO_PREFER_BUSY_POLL :: Posix_Api_Sockets.SO_PREFER_BUSY_POLL;
 
-SO_PRIORITY :: 12;
+SO_PRIORITY :: Posix_Api_Sockets.SO_PRIORITY;
 
-SO_PROTOCOL :: 38;
+SO_PROTOCOL :: Posix_Api_Sockets.SO_PROTOCOL;
 
-SO_RCVBUF :: 8;
+SO_RCVBUF :: Posix_Api_Sockets.SO_RCVBUF;
 
-SO_RCVBUFFORCE :: 33;
+SO_RCVBUFFORCE :: Posix_Api_Sockets.SO_RCVBUFFORCE;
 
-SO_RCVLOWAT :: 18;
+SO_RCVLOWAT :: Posix_Api_Sockets.SO_RCVLOWAT;
 
-SO_RCVMARK :: 75;
+SO_RCVMARK :: Posix_Api_Sockets.SO_RCVMARK;
 
-SO_RCVTIMEO :: SO_RCVTIMEO_OLD;
+SO_RCVTIMEO :: Posix_Api_Sockets.SO_RCVTIMEO;
 
-SO_RCVTIMEO_NEW :: 66;
+SO_RCVTIMEO_NEW :: Posix_Api_Sockets.SO_RCVTIMEO_NEW;
 
-SO_RCVTIMEO_OLD :: 20;
+SO_RCVTIMEO_OLD :: Posix_Api_Sockets.SO_RCVTIMEO_OLD;
 
-SO_RESERVE_MEM :: 73;
+SO_RESERVE_MEM :: Posix_Api_Sockets.SO_RESERVE_MEM;
 
-SO_REUSEADDR :: 2;
+SO_REUSEADDR :: Posix_Api_Sockets.SO_REUSEADDR;
 
-SO_REUSEPORT :: 15;
+SO_REUSEPORT :: Posix_Api_Sockets.SO_REUSEPORT;
 
-SO_RXQ_OVFL :: 40;
+SO_RXQ_OVFL :: Posix_Api_Sockets.SO_RXQ_OVFL;
 
-SO_SECURITY_AUTHENTICATION :: 22;
+SO_SECURITY_AUTHENTICATION :: Posix_Api_Sockets.SO_SECURITY_AUTHENTICATION;
 
-SO_SECURITY_ENCRYPTION_NETWORK :: 24;
+SO_SECURITY_ENCRYPTION_NETWORK :: Posix_Api_Sockets.SO_SECURITY_ENCRYPTION_NETWORK;
 
-SO_SECURITY_ENCRYPTION_TRANSPORT :: 23;
+SO_SECURITY_ENCRYPTION_TRANSPORT :: Posix_Api_Sockets.SO_SECURITY_ENCRYPTION_TRANSPORT;
 
-SO_SELECT_ERR_QUEUE :: 45;
+SO_SELECT_ERR_QUEUE :: Posix_Api_Sockets.SO_SELECT_ERR_QUEUE;
 
-SO_SNDBUF :: 7;
+SO_SNDBUF :: Posix_Api_Sockets.SO_SNDBUF;
 
-SO_SNDBUFFORCE :: 32;
+SO_SNDBUFFORCE :: Posix_Api_Sockets.SO_SNDBUFFORCE;
 
-SO_SNDLOWAT :: 19;
+SO_SNDLOWAT :: Posix_Api_Sockets.SO_SNDLOWAT;
 
-SO_SNDTIMEO :: SO_SNDTIMEO_OLD;
+SO_SNDTIMEO :: Posix_Api_Sockets.SO_SNDTIMEO;
 
-SO_SNDTIMEO_NEW :: 67;
+SO_SNDTIMEO_NEW :: Posix_Api_Sockets.SO_SNDTIMEO_NEW;
 
-SO_SNDTIMEO_OLD :: 21;
+SO_SNDTIMEO_OLD :: Posix_Api_Sockets.SO_SNDTIMEO_OLD;
 
-SO_TIMESTAMP :: SO_TIMESTAMP_OLD;
+SO_TIMESTAMP :: Posix_Api_Sockets.SO_TIMESTAMP;
 
-SO_TIMESTAMP_NEW :: 63;
+SO_TIMESTAMP_NEW :: Posix_Api_Sockets.SO_TIMESTAMP_NEW;
 
-SO_TIMESTAMP_OLD :: 29;
+SO_TIMESTAMP_OLD :: Posix_Api_Sockets.SO_TIMESTAMP_OLD;
 
-SO_TIMESTAMPING :: SO_TIMESTAMPING_OLD;
+SO_TIMESTAMPING :: Posix_Api_Sockets.SO_TIMESTAMPING;
 
-SO_TIMESTAMPING_NEW :: 65;
+SO_TIMESTAMPING_NEW :: Posix_Api_Sockets.SO_TIMESTAMPING_NEW;
 
-SO_TIMESTAMPING_OLD :: 37;
+SO_TIMESTAMPING_OLD :: Posix_Api_Sockets.SO_TIMESTAMPING_OLD;
 
-SO_TIMESTAMPNS :: SO_TIMESTAMPNS_OLD;
+SO_TIMESTAMPNS :: Posix_Api_Sockets.SO_TIMESTAMPNS;
 
-SO_TIMESTAMPNS_NEW :: 64;
+SO_TIMESTAMPNS_NEW :: Posix_Api_Sockets.SO_TIMESTAMPNS_NEW;
 
-SO_TIMESTAMPNS_OLD :: 35;
+SO_TIMESTAMPNS_OLD :: Posix_Api_Sockets.SO_TIMESTAMPNS_OLD;
 
-SO_TXREHASH :: 74;
+SO_TXREHASH :: Posix_Api_Sockets.SO_TXREHASH;
 
-SO_TXTIME :: 61;
+SO_TXTIME :: Posix_Api_Sockets.SO_TXTIME;
 
-SO_TYPE :: 3;
+SO_TYPE :: Posix_Api_Sockets.SO_TYPE;
 
-SO_WIFI_STATUS :: 41;
+SO_WIFI_STATUS :: Posix_Api_Sockets.SO_WIFI_STATUS;
 
-SO_ZEROCOPY :: 60;
+SO_ZEROCOPY :: Posix_Api_Sockets.SO_ZEROCOPY;
 
 socklen_t :: Posix_Api_Types.socklen_t;
 
-SOL_AAL :: 265;
+SOL_AAL :: Posix_Api_Sockets.SOL_AAL;
 
-SOL_ALG :: 279;
+SOL_ALG :: Posix_Api_Sockets.SOL_ALG;
 
-SOL_ATALK :: 258;
+SOL_ATALK :: Posix_Api_Sockets.SOL_ATALK;
 
-SOL_ATM :: 264;
+SOL_ATM :: Posix_Api_Sockets.SOL_ATM;
 
-SOL_AX25 :: 257;
+SOL_AX25 :: Posix_Api_Sockets.SOL_AX25;
 
-SOL_BLUETOOTH :: 274;
+SOL_BLUETOOTH :: Posix_Api_Sockets.SOL_BLUETOOTH;
 
-SOL_CAIF :: 278;
+SOL_CAIF :: Posix_Api_Sockets.SOL_CAIF;
 
-SOL_DCCP :: 269;
+SOL_DCCP :: Posix_Api_Sockets.SOL_DCCP;
 
-SOL_DECNET :: 261;
+SOL_DECNET :: Posix_Api_Sockets.SOL_DECNET;
 
-SOL_ICMPV6 :: 58;
+SOL_ICMPV6 :: Posix_Api_Sockets.SOL_ICMPV6;
 
-SOL_IP :: 0;
+SOL_IP :: Posix_Api_Sockets.SOL_IP;
 
-SOL_IPV6 :: 41;
+SOL_IPV6 :: Posix_Api_Sockets.SOL_IPV6;
 
-SOL_IPX :: 256;
+SOL_IPX :: Posix_Api_Sockets.SOL_IPX;
 
-SOL_IRDA :: 266;
+SOL_IRDA :: Posix_Api_Sockets.SOL_IRDA;
 
-SOL_IUCV :: 277;
+SOL_IUCV :: Posix_Api_Sockets.SOL_IUCV;
 
-SOL_KCM :: 281;
+SOL_KCM :: Posix_Api_Sockets.SOL_KCM;
 
-SOL_LLC :: 268;
+SOL_LLC :: Posix_Api_Sockets.SOL_LLC;
 
-SOL_NETBEUI :: 267;
+SOL_NETBEUI :: Posix_Api_Sockets.SOL_NETBEUI;
 
-SOL_NETLINK :: 270;
+SOL_NETLINK :: Posix_Api_Sockets.SOL_NETLINK;
 
-SOL_NETROM :: 259;
+SOL_NETROM :: Posix_Api_Sockets.SOL_NETROM;
 
-SOL_NFC :: 280;
+SOL_NFC :: Posix_Api_Sockets.SOL_NFC;
 
-SOL_PACKET :: 263;
+SOL_PACKET :: Posix_Api_Sockets.SOL_PACKET;
 
-SOL_PNPIPE :: 275;
+SOL_PNPIPE :: Posix_Api_Sockets.SOL_PNPIPE;
 
-SOL_PPPOL2TP :: 273;
+SOL_PPPOL2TP :: Posix_Api_Sockets.SOL_PPPOL2TP;
 
-SOL_RAW :: 255;
+SOL_RAW :: Posix_Api_Sockets.SOL_RAW;
 
-SOL_RDS :: 276;
+SOL_RDS :: Posix_Api_Sockets.SOL_RDS;
 
-SOL_ROSE :: 260;
+SOL_ROSE :: Posix_Api_Sockets.SOL_ROSE;
 
-SOL_RXRPC :: 272;
+SOL_RXRPC :: Posix_Api_Sockets.SOL_RXRPC;
 
-SOL_SCTP :: 132;
+SOL_SCTP :: Posix_Api_Sockets.SOL_SCTP;
 
-SOL_SOCKET :: 1;
+SOL_SOCKET :: Posix_Api_Sockets.SOL_SOCKET;
 
-SOL_TCP :: 6;
+SOL_TCP :: Posix_Api_Sockets.SOL_TCP;
 
-SOL_TIPC :: 271;
+SOL_TIPC :: Posix_Api_Sockets.SOL_TIPC;
 
-SOL_TLS :: 282;
+SOL_TLS :: Posix_Api_Sockets.SOL_TLS;
 
-SOL_UDP :: 17;
+SOL_UDP :: Posix_Api_Sockets.SOL_UDP;
 
-SOL_X25 :: 262;
+SOL_X25 :: Posix_Api_Sockets.SOL_X25;
 
-SOMAXCONN :: 128;
+SOMAXCONN :: Posix_Api_Sockets.SOMAXCONN;
 
-TCPOLEN_MAXSEG :: 4;
+TCPOLEN_MAXSEG :: Posix_Api_Sockets.TCPOLEN_MAXSEG;
 
-TCPOLEN_SACK_PERMITTED :: 2;
+TCPOLEN_SACK_PERMITTED :: Posix_Api_Sockets.TCPOLEN_SACK_PERMITTED;
 
-TCPOLEN_TIMESTAMP :: 10;
+TCPOLEN_TIMESTAMP :: Posix_Api_Sockets.TCPOLEN_TIMESTAMP;
 
-TCPOLEN_TSTAMP_APPA :: TCPOLEN_TIMESTAMP + 2;
+TCPOLEN_TSTAMP_APPA :: Posix_Api_Sockets.TCPOLEN_TSTAMP_APPA;
 
-TCPOLEN_WINDOW :: 3;
+TCPOLEN_WINDOW :: Posix_Api_Sockets.TCPOLEN_WINDOW;
 
-TCPOPT_EOL :: 0;
+TCPOPT_EOL :: Posix_Api_Sockets.TCPOPT_EOL;
 
-TCPOPT_MAXSEG :: 2;
+TCPOPT_MAXSEG :: Posix_Api_Sockets.TCPOPT_MAXSEG;
 
-TCPOPT_NOP :: 1;
+TCPOPT_NOP :: Posix_Api_Sockets.TCPOPT_NOP;
 
-TCPOPT_SACK :: 5;
+TCPOPT_SACK :: Posix_Api_Sockets.TCPOPT_SACK;
 
-TCPOPT_SACK_PERMITTED :: 4;
+TCPOPT_SACK_PERMITTED :: Posix_Api_Sockets.TCPOPT_SACK_PERMITTED;
 
-TCPOPT_TIMESTAMP :: 8;
+TCPOPT_TIMESTAMP :: Posix_Api_Sockets.TCPOPT_TIMESTAMP;
 
-TCPOPT_TSTAMP_HDR :: TCPOPT_NOP << 24 | TCPOPT_NOP << 16 | TCPOPT_TIMESTAMP << 8 | TCPOLEN_TIMESTAMP;
+TCPOPT_TSTAMP_HDR :: Posix_Api_Sockets.TCPOPT_TSTAMP_HDR;
 
-TCPOPT_WINDOW :: 3;
+TCPOPT_WINDOW :: Posix_Api_Sockets.TCPOPT_WINDOW;
 
-TH_ACK :: 0x10;
+TH_ACK :: Posix_Api_Sockets.TH_ACK;
 
-TH_FIN :: 0x01;
+TH_FIN :: Posix_Api_Sockets.TH_FIN;
 
-TH_PUSH :: 0x08;
+TH_PUSH :: Posix_Api_Sockets.TH_PUSH;
 
-TH_RST :: 0x04;
+TH_RST :: Posix_Api_Sockets.TH_RST;
 
-TH_SYN :: 0x02;
+TH_SYN :: Posix_Api_Sockets.TH_SYN;
 
-TH_URG :: 0x20;
+TH_URG :: Posix_Api_Sockets.TH_URG;
 
-TRY_AGAIN :: 2;
+TRY_AGAIN :: Posix_Api_Sockets.TRY_AGAIN;
