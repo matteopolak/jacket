@@ -196,7 +196,31 @@ a_scene_with_a_raw_handle_still_loads :: (t: *Test) {
     expect_equal(animator.clip.generation, cast(u32) 0);
 } @test
 
+// "Copy values" works whatever a component's size.
+editor_copies_the_values_of_a_large_component :: (t: *Test) {
+    game := create_game(.{ window = false, threads = 0 });
+
+    defer destroy_game(game);
+    ed := create_editor(game, null, null, .{ demo_scene = false });
+
+    defer close_editor(ed);
+
+    info := component_info(Large);
+    a := spawn_with(*game.world, Large.{ amount = 7 });
+    b := spawn_with(*game.world, Large.{});
+
+    expect(copy_component(ed, a, info));
+    expect(paste_component(ed, b, info));
+    expect_equal(get(*game.world, b, Large).amount, 7);
+    reset_inspector_state();
+} @test
+
 #scope_file
+
+Large :: struct {
+    samples: [1000] float; @hidden
+    amount: int;
+}
 
 editor_at :: (root: string) -> *Game, *Editor {
     game := create_game(.{ window = false, threads = 0 });
