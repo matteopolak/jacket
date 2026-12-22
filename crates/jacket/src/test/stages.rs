@@ -483,8 +483,13 @@ pub(super) fn choose(
     let compile_coverage = coverage.as_ref().map(coverage::Coverage::run_dir);
 
     toolchain.coverage_dir.clone_from(&compile_coverage);
+    // The host's flags cannot compile the tests of a module that only builds for another system,
+    // and the interpreter cannot load that system's libraries, so a check of another target only
+    // type-checks to find the tests.
     let listing = if list && args.list_target {
         Some(build::Listing::Target)
+    } else if args.check_only && !list && (toolchain.os != host_os() || *cpu != host_cpu()) {
+        Some(build::Listing::Check)
     } else if list || args.check_only {
         Some(build::Listing::Host)
     } else {

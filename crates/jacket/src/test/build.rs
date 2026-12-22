@@ -311,8 +311,13 @@ pub(super) fn compile_output(output: &std::process::Output) -> String {
 /// Which compile-time target to use while listing test and subtest declarations.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Listing {
+    /// The interpreter runs the program for the host.
     Host,
+    /// The interpreter runs the program for the selected target.
     Target,
+    /// The program is only type-checked for the selected target, so nothing of another system
+    /// loads. The cases of `@cases` tests are not named, since naming them takes a run.
+    Check,
 }
 
 /// Builds the unit tests of `files` in `work` (a fresh folder). A listing discovers declarations
@@ -439,11 +444,20 @@ fn interpreted(
         options,
     } = *input;
     let list = listing.is_some();
+    let check = listing == Some(Listing::Check);
+    // A listing that runs nothing names no cases, so it is kept apart from one of the same
+    // target that does.
+    let mut key = root_flags.to_vec();
+
+    if check {
+        key.push("-check".into());
+    }
+
     // A listing does not depend on the target or the part of a split, so what an earlier run
     // found is used while no file it read has changed. A run that measures coverage needs the
     // compile to happen.
     let cache = (list && !toolchain.coverage && toolchain.coverage_dir.is_none())
-        .then(|| toolchain.deps_entry(Program::Text(loads), root_flags, true));
+        .then(|| toolchain.deps_entry(Program::Text(loads), &key, true));
 
     if let Some(found) = cache
         .as_deref()
@@ -466,11 +480,16 @@ fn interpreted(
     // A run under `--coverage` needs its own process to report what it ran.
     let waits = warm && !list && !targets_wasm(toolchain) && !toolchain.coverage;
     // The caller resolved one view for declarations and dependency queries together.
-    let mut args = vec![path_text(root), "-interp".into(), "-quiet".into()];
+    let mode = if check {
+        "-check"
+    } else {
+        "-interp"
+    };
+    let mut args = vec![path_text(root), mode.into(), "-quiet".into()];
 
     args.extend(toolchain.flags.iter().cloned());
     args.extend(root_flags.iter().cloned());
-    args.extend(toolchain.deps_args(Program::Text(loads), root_flags, true)?);
+    args.extend(toolchain.deps_args(Program::Text(loads), &key, true)?);
     args.push(PLUGIN.into());
     args.extend(options.iter().cloned());
 
@@ -479,12 +498,11 @@ fn interpreted(
         args.push("list".into());
     }
 
-    args.push("--".into());
-
+    // What follows `--` is the arguments of the program, which a check does not run.
     if waits {
-        args.push("--args-from-stdin".into());
-    } else {
-        args.push("--list".into());
+        args.extend(["--".into(), "--args-from-stdin".into()]);
+    } else if !check {
+        args.extend(["--".into(), "--list".into()]);
     }
 
     let mut process = exec::start(&Invocation {

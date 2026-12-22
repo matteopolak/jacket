@@ -1,30 +1,20 @@
 // test: only(.MACOS)
 // Ours: the runtime lookups that take a Jai string, beside the C-string ones the SDK declares.
-// The runtime's lookups take a Jai string as well as a C string.
-#import "Basic";
+#import "Extensions/Testing";
 #import "Objective_C";
 
-main :: () {
+runtime_lookups_take_a_jai_string :: () {
     class := objc_getClass("NSObject");
 
-    print("getClass: %\n", class != null);
-    print("lookUpClass: %\n", objc_lookUpClass("NSObject") == class);
-    print("lookUpClass of a missing class: %\n", objc_lookUpClass("JaiNoSuchClass") == null);
-    print("getProtocol: %\n", objc_getProtocol("NSObject") != null);
+    expect(class != null, "objc_getClass(string)");
+    expect(objc_lookUpClass("NSObject") == class, "objc_lookUpClass(string)");
+    expect(objc_lookUpClass("JaiNoSuchClass") == null);
+    expect(objc_getProtocol("NSObject") != null, "objc_getProtocol(string)");
 
     made := objc_allocateClassPair(class, "JaiRuntimeNamesTest");
 
-    print("allocateClassPair: %\n", made != null);
+    require(made != null, "objc_allocateClassPair(string)");
     objc_registerClassPair(made);
-    print("registered class found: %\n", objc_lookUpClass("JaiRuntimeNamesTest") == made);
-    print("selectors agree: %\n", sel_registerName("init") == sel_getUid("init"));
-}
-
-//= stdout
-//| getClass: true
-//| lookUpClass: true
-//| lookUpClass of a missing class: true
-//| getProtocol: true
-//| allocateClassPair: true
-//| registered class found: true
-//| selectors agree: true
+    expect(objc_lookUpClass("JaiRuntimeNamesTest") == made);
+    expect(sel_registerName("init") == sel_getUid("init"));
+} @test

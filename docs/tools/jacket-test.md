@@ -183,7 +183,7 @@ jacket gets the comments from `jaic -doc_comments DIR`, passing the `-import_dir
 
 ### Checking examples for another OS
 
-`--check-only --os <os>` type-checks every unit test, golden test and example for that target from any machine. It does not build, link or run anything. `--cpu` picks the CPU.
+`--check-only --os <os>` type-checks every unit test, golden test and example for that target from any machine. It does not build, link or run anything. `--cpu` picks the CPU. A module that asserts its OS has its unit tests found and checked for the target, so `--os macos` on Linux checks the tests of a macOS-only module. Unit tests of another target are found by type-checking them, so a `@cases` test is one test there, without its cases.
 
 ```sh
 jacket test --check-only --os windows
@@ -501,7 +501,7 @@ Entries (dependency lists and listings) not used for 30 days are deleted when th
 
 ### Listing cache
 
-Listing a root compiles it in the interpreter. The result does not depend on the target OS or the part of a split. `--list` and `--check-only` keep what the Discovery plugin found in the store, as a `.listing` file named like the root's dependency entry. A second `--check-only --os <os>` (or another `--partition`) over unchanged sources then finds the tests without compiling.
+Listing a root compiles it in the interpreter, or only type-checks it for a `--check-only` run of another target. The result does not depend on the part of a split. `--list` and `--check-only` keep what the Discovery plugin found in the store, as a `.listing` file named like the root's dependency entry. A second `--check-only --os <os>` (or another `--partition`) over unchanged sources then finds the tests without compiling.
 
 The entry holds the tests and cases and a SHA-256 of every source file the compile read. It is used only while the dependency entry exists and every one of those files hashes the same.
 
