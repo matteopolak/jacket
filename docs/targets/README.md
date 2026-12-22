@@ -1,8 +1,6 @@
 # Targets and native builds
 
-`jaic` builds for the machine it runs on by default. `-os` and `-cpu` (or `jacket build --target NAME`) pick another one.
-
-## Where programs can run
+jacket builds for the machine it runs on unless you ask for something else, with `-os` and `-cpu`, a `-target` triple, or `jacket build --target NAME`.
 
 | Target | Pages |
 | --- | --- |
@@ -10,28 +8,21 @@
 | Steam Deck | [Steam Deck](steam-deck.md) |
 | Android on arm64 and x86-64 | [Android](android.md) |
 | iPhone, iPad and the iOS simulator | [iOS](ios.md) |
-| WebAssembly (WASI, wasm64 and wasm32) | [WebAssembly](wasm-target.md) |
-| 32-bit x86 and ARM Linux, big-endian s390x and PowerPC64 Linux (experimental) | [Other targets](../book/other-targets.md) |
+| WebAssembly: WASI, wasm64 and wasm32 | [WebAssembly](wasm-target.md) |
+| 32-bit x86 and ARM Linux, s390x and PowerPC64 Linux (experimental) | [Other targets](../book/other-targets.md) |
 | Boards with no operating system: Cortex-M, AArch64, 8-bit AVR (experimental) | [Embedded](embedded.md) |
-| The browser, for running programs under the interpreter | [The playground](../tools/playground.md) |
+| The browser, running programs in the interpreter | [The playground](../tools/playground.md) |
 
-`jacket toolchain` lists every target name with the linker, libraries and runner this machine has for it, and `jacket toolchain check` says how to get what is missing ([toolchain discovery](toolchain-discovery.md)).
+`jacket toolchain` lists the target names with the linker, libraries and runner this machine has for each.
 
 ## Code generators
 
-- **LLVM** writes optimized builds, and every build when you ask with `-backend llvm`.
-- **Cranelift** writes unoptimized builds quickly. It hands LLVM any build it cannot write.
-- **direct** (`-backend direct`) is jaic's own code generator for unoptimized builds. A build it cannot write fails instead of falling back. It is experimental.
+LLVM writes optimized builds, and any build you ask it for with `-backend llvm`. Unoptimized builds come from Cranelift, which is quicker and hands over to LLVM what it can't write. `-backend direct` is jacket's own code generator for unoptimized builds; it is experimental, and fails on a build it can't write instead of handing it over. Cranelift and LLVM builds both carry debug information and keep frame pointers.
 
-Both Cranelift and LLVM builds carry debug information and keep frame pointers.
+## Finding bugs in a native program
 
-## Checking and debugging native programs
+- [Sanitizers](sanitizers.md) catch memory errors and out-of-bounds accesses.
+- [Debug information](debug-info.md) covers lldb, gdb and the Visual Studio debuggers, and the [visualizers](debugger-visualizers.md) make them show Jai values as Jai writes them.
+- [Stack traces](../tools/stack-traces.md) are printed for crashes and failed assertions.
 
-- [Sanitizers](sanitizers.md): `-sanitize address,undefined` finds memory errors and out-of-bounds indexes.
-- [Debug information](debug-info.md): DWARF on macOS and Linux, CodeView on Windows, for lldb, gdb and the Visual Studio debuggers.
-- [Debugger visualizers](debugger-visualizers.md): show Jai values the way Jai writes them. `jacket debugger` prints how to load them.
-- [Stack traces](../tools/stack-traces.md) on crashes and failed assertions.
-
-## Maintainer pages
-
-How each code generator, the linker step and the C ABI work: [native internals](../maintainers/README.md#native-and-browser).
+How the code generators, the linking step and the C calling conventions work inside is in the [maintainer pages](../maintainers/README.md#compiler-and-native-back-ends).
