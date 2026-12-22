@@ -1,71 +1,212 @@
 # File
 
-`#import "Extensions/File"` is the one module for files, folders and paths. Code that uses it does not need `File` or `File_Utilities`.
+`Extensions/File` covers files, folders and paths in one import, so a program that uses it has no need for `File` or `File_Utilities`. The part that asks the most of it in practice is saving something without ruining the previous copy, and that is the default:
 
 ```jai
+#import "Basic";
 F :: #import "Extensions/File";
 
-folder, _ := F.make_temp_dir("example-");
-defer F.remove_temp_dir(*folder);
+main :: () {
+    folder, _ := F.make_temp_dir("notes-");
+    defer F.remove_temp_dir(*folder);
 
-path := F.join(folder.path, "state.txt");
-failure := F.write_text(path, "new content");   // replaces atomically
-if F.failed(failure) print("%\n", F.describe(failure));
+    path := F.join(folder.path, "todo.txt");
+    F.write_text(path, "water the plants\n");
+    F.write_text(path, "call the bank\n", .APPEND);
 
-text, _ := F.read_text(path);
-defer free(text);
+    text, failure := F.read_text(path);
+    defer free(text);
+
+    if F.failed(failure) {
+        print("%\n", F.describe(failure));
+    } else {
+        print("%", text);
+    }
+
+    _, missing := F.read_text(F.join(folder.path, "nope.txt"));
+    print("%\n", missing.error);
+}
 ```
 
-Every call that can fail returns an `Fs_Failure`: `error` says why (`NOT_FOUND`, `EXISTS`, `DENIED`, ...), `code` is the system's own number and `path` is the path you gave. `F.failed(f)` is true when it holds an error. Nothing is logged. Paths are UTF-8 with `/` (Windows also accepts `\` as input).
+```text
+water the plants
+call the bank
+NOT_FOUND
+```
 
-| Area | Procedures |
-| --- | --- |
-| Whole files | `read_all`, `read_text`, `read_lines`, `write_all`, `write_text`, `write_builder`, `strip_bom` |
-| Streams | `open`, `close`, `read`, `read_exact`, `read_at`, `read_line`, `write`, `write_string`, `seek`, `position`, `size`, `truncate`, `flush`, `sync`, `sync_directory` |
-| Metadata | `stat`, `exists`, `is_file`, `is_directory`, `working_directory`, `same_file`, `set_modified`, `set_permissions`, `make_link`, `make_hard_link`, `read_link`, `disk_space` (the last six not on wasm) |
-| Changing | `make_dir`, `erase`, `remove_tree`, `copy`, `copy_tree`, `move`, `replace`, `trash` |
-| Listing | `list` and `free_entries`, `walk` |
-| Paths | `join`, `parent`, `file_name`, `stem`, `extension`, `with_extension`, `components`, `normalize`, `relative_to`, `is_within`, `is_absolute`, `absolute` |
-| Temporary | `temp_root`, `make_temp_file`, `make_temp_dir`, `remove_temp_file`, `remove_temp_dir` |
-| Mapping | `map`, `flush_mapping`, `unmap` |
-| Patterns | `glob`, `glob_match` |
-| Places | `home_directory`, `config_directory`, `cache_directory`, `executable_path` (not on wasm) |
+`write_text` writes a new file beside the target, syncs it and renames it over the target, so a reader finds the old content or the new one and never half of each. The other write modes are `.IN_PLACE`, `.APPEND` and `.CREATE_NEW`. If the path is a symbolic link, the link stays and the file it leads to is written, and links that lead back to themselves fail with `LOOP`.
 
-## What each one promises
+A call that can fail returns an `Fs_Failure` as its last result, holding the kind of failure in `error` (`NOT_FOUND`, `EXISTS`, `DENIED` and so on), the system's own number in `code`, and the `path` you passed. Nothing is logged. `failed` tells you whether there is an error and `describe` turns it into a line of text. Paths are UTF-8 and written with `/`, and on Windows `\` is also accepted.
 
-- `write_all` and `write_text` write a new file beside the target, sync it and rename it over the target, so a reader finds the old content or the new. A symbolic link at the path stays: the file it leads to is replaced, or created when nothing is there, and links that loop fail with `LOOP`. `copy` with `overwrite` does the same; `move`, `replace` and `copy_tree` replace the link itself. `Write_Mode` also has `IN_PLACE`, `APPEND` and `CREATE_NEW`.
-- `flush` only lets other readers see the bytes. `sync` asks the device to keep them (`fsync`, or `FlushFileBuffers` on Windows). A new file needs `sync_directory` on its folder for the name to survive. On macOS `fsync` does not wait for the drive's cache.
-- `replace` moves a file over another in one step. Both paths must be on one volume. A missing source fails and leaves the target alone.
-- `truncate` cuts or zero-extends; the position does not move.
-- `list` and `walk` give paths relative to the folder, in byte order, the same on every machine. A folder's own entry comes right before what is inside it. Links to folders are listed and never entered. `walk` can skip a folder or stop; a failure while reading one folder does not end the walk and is returned at the end.
-- `remove_tree` and `copy_tree` never follow links. `copy_tree` skips links and special files and refuses to copy a folder into itself.
-- `trash` moves a file or folder to the user's trash (`~/.Trash` on macOS, the freedesktop trash on Linux, with its `info` record). Windows has no trash folder to move into and fails with `UNSUPPORTED`. Pass a folder to use another trash.
-- `move` checks that the target is free before it renames, so another program can still create it in between. A folder cannot be moved across volumes.
-- `make_temp_file` and `make_temp_dir` make something new each time, private to your user where the system has owners. Remove them with `remove_temp_file` and `remove_temp_dir`.
-- `map` maps a whole file. `unmap` releases it. A writable mapping reaches the file; `flush_mapping` waits for that.
+`read_text` and `read_all` allocate from `context.allocator` and stop at 1 GiB unless you pass `max_size`, failing with `TOO_LARGE`. `read_lines` returns the lines without their endings, to be freed with `free_lines`, and `strip_bom` drops a UTF-8 byte order mark, which reading keeps.
 
-- `glob` lists what matches a pattern: `*` is any run inside one name, `?` one character, `**` any number of folders. `*` also matches names that start with a dot. A pattern without `/` or `**` looks only at the folder's children.
-- `config_directory` and `cache_directory` name the folder (`XDG_CONFIG_HOME` / `.config`, `Library/Application Support`, `APPDATA` and so on); they do not create it.
+## Reading and writing in pieces
 
-- `Info.permissions` is the `chmod` bits (`0x1A4` is `0o644`, in hex because Jai has no octal literal). `copy` gives the copy the original's. Windows has only a read-only flag: a file shows `0x124` (read-only) or `0x1B6`, and `set_permissions` looks only at the owner's write bit.
-- `set_modified` takes nanoseconds since 1970, like `Info.modified_ns`; the file system may keep less. `same_file` compares the device and file number, so a hard link or a path through `..` is the same file.
-- `make_link` makes a symbolic link holding text you choose (a relative one is read from the link's folder, and it may name nothing yet). `read_link` gives that text, `stat(path, follow_links = false)` and `list` report such a path as `LINK`, and `remove_tree` removes the link, never what it points at. On Windows making a link needs the right to (developer mode or an administrator), and the Windows link code has been type-checked only.
-- `disk_space` gives the `total`, `free` and `available` bytes of the volume holding a path; `available` is what an ordinary program may write, which is less than `free` where the system keeps a reserve.
-- `lock` waits for a lock on an open stream, `try_lock` returns `false` instead of waiting when another stream or program holds a conflicting one, and `unlock` or `close` gives it up. `.SHARED` locks go together and an `.EXCLUSIVE` one (the default) goes with none. The lock covers the whole file. On Unix it is advisory: it orders programs that all ask for it. On Windows it is mandatory, and the Windows code has been type-checked only. In the interpreter a lock that another stream holds fails at once, because nothing could release it during a wait.
-- `set_modified`, `set_permissions`, `same_file`, `disk_space`, the lock calls and the link calls do not exist on wasm: using them there is a compile error, not a fallback.
+`open` gives a `Stream`, which has the usual `read`, `write`, `seek` and `size`, plus two that save bookkeeping: `read_at` reads from an offset and leaves the position where it was, and `read_line` returns one line at a time until the file ends.
 
-## Where it runs
+```jai
+#import "Basic";
+F :: #import "Extensions/File";
 
-Linux, macOS, Windows, WebAssembly (WASI) and the interpreter's sandboxed files. `map` is not available on wasm and returns `UNSUPPORTED`. The Windows code is checked by the compiler for the Windows target; it has not been run on a Windows machine. In the interpreter's wasm sandbox `open` with `CREATE_NEW` does not refuse an existing file, because its `fopen` ignores the `x` mode; `Extensions/Wasi_Runtime` honours it.
+main :: () {
+    folder, _ := F.make_temp_dir("log-");
+    defer F.remove_temp_dir(*folder);
 
-## Moved here
+    path := F.join(folder.path, "events.log");
+    F.write_text(path, "start\nstop\nstart\n");
 
-`File_Ops`, `Directory_List`, `File_Map` and `Environment`'s `temp_directory` are gone. The old names map like this:
+    log, _ := F.open(path);
+    defer F.close(*log);
+
+    header: [5] u8;
+    F.read_at(*log, header, 11);
+    print("%\n", cast(string) header);
+
+    count := 0;
+    while true {
+        line, more := F.read_line(*log);
+        if !more break;
+        count += 1;
+    }
+
+    length, _ := F.size(*log);
+    print("% lines, % bytes\n", count, length);
+}
+```
+
+```text
+start
+3 lines, 17 bytes
+```
+
+`flush` hands buffered bytes to the system, which makes them visible to other readers, while `sync` asks the device to keep them (`fsync`, or `FlushFileBuffers` on Windows). A new file also needs `sync_directory` on its folder before its name is safe from a power cut, and on macOS `fsync` doesn't wait for the drive's own cache. `truncate` cuts or zero-extends a file without moving the position.
+
+## Folders
+
+`list` returns the entries of a folder as paths relative to it, in byte order, so the result is the same on every machine. It lists only direct children unless you ask for `recursive`, and can leave hidden names out or stop after `limit` entries, telling you in a third result whether it cut anything off. `walk` visits the same entries through a callback that can skip a folder or stop, and `glob` picks entries by pattern:
+
+```jai
+#import "Basic";
+F :: #import "Extensions/File";
+
+main :: () {
+    folder, _ := F.make_temp_dir("tree-");
+    defer F.remove_temp_dir(*folder);
+
+    for string.["src/main.jai", "src/parse/lex.jai", "notes.md"] {
+        path := F.join(folder.path, it);
+        F.make_dir(F.parent(path), parents = true);
+        F.write_text(path, "");
+    }
+
+    entries, _ := F.list(folder.path, .{ recursive = true });
+    defer F.free_entries(entries);
+    for entries print("% ", it.path);
+    print("\n");
+
+    sources, _ := F.glob(folder.path, "**/*.jai");
+    defer F.free_entries(sources);
+    for sources print("% ", it.path);
+    print("\n");
+}
+```
+
+```text
+notes.md src/main.jai src/parse/lex.jai 
+src/main.jai src/parse/lex.jai 
+```
+
+In a pattern `*` is any run of characters within one name, `?` is one character and a part that is exactly `**` is any number of folders. `*` also matches names that start with a dot. A pattern with neither `/` nor `**` looks only at the folder's own children.
+
+Links to folders are listed and never entered, so a walk can't loop, and a folder that can't be read doesn't end a walk: the rest is visited and the first failure comes back at the end. `remove_tree` and `copy_tree` never follow links either. `copy_tree` skips links and special files and refuses to copy a folder into itself.
+
+`copy` and `move` fail with `EXISTS` unless you pass `overwrite`. `move` checks that the target is free before renaming, so another program can create it in between, and a folder can't be moved across volumes. `replace` moves one file over another in a single step, which is the last step if you write a file safely by hand. `copy` gives the new file the original's permissions, and with `overwrite` it writes into the file a link leads to, while `move`, `replace` and `copy_tree` take the place of the link. `erase` removes one file, link or empty folder, and `trash` moves something to the user's trash (`~/.Trash` on macOS, the freedesktop trash with its `info` record on Linux; Windows has none and fails with `UNSUPPORTED`, unless you name a trash folder yourself).
+
+## Paths
+
+The path procedures work on text and don't touch the disk, apart from `absolute`, which needs the working folder. Their results are in temporary storage, so copy what you keep:
+
+```jai
+#import "Basic";
+F :: #import "Extensions/File";
+
+main :: () {
+    path := F.join("build", "out", "..", "report.tar.gz");
+    print("%\n", F.normalize(path));
+    print("% % %\n", F.file_name(path), F.stem(path), F.extension(path));
+    print("%\n", F.with_extension(path, "zip"));
+    print("% %\n", F.is_within("build/out", "build"), F.is_within("builds", "build"));
+}
+```
+
+```text
+build/report.tar.gz
+report.tar.gz report.tar gz
+build/out/../report.tar.zip
+true false
+```
+
+There are also `parent`, `components`, `relative_to` and `is_absolute`. To find a user's folders use `home_directory`, `config_directory` and `cache_directory`, which follow the conventions of each system (`XDG_CONFIG_HOME` or `.config`, `Library/Application Support`, `APPDATA`, and likewise for caches) and create nothing. `executable_path` names the running program's file, and `temp_root` the folder for temporary files.
+
+## Temporary files, locks and mappings
+
+`make_temp_file` and `make_temp_dir` create something with a new name each time, private to your user where the system has owners, and nothing removes it until you call `remove_temp_file` or `remove_temp_dir`.
+
+A lock belongs to an open stream and covers the whole file. `lock` waits for it and `try_lock` answers straight away, and either ends with `unlock` or `close`:
+
+```jai
+#import "Basic";
+F :: #import "Extensions/File";
+
+main :: () {
+    folder, _ := F.make_temp_dir("lock-");
+    defer F.remove_temp_dir(*folder);
+
+    path := F.join(folder.path, "state.lock");
+    F.write_text(path, "");
+
+    first, _ := F.open(path, .READ_WRITE);
+    second, _ := F.open(path, .READ_WRITE);
+    defer F.close(*first);
+    defer F.close(*second);
+
+    got, _ := F.try_lock(*first);
+    also, _ := F.try_lock(*second);
+    print("% %\n", got, also);
+
+    F.unlock(*first);
+    also, _ = F.try_lock(*second);
+    print("%\n", also);
+}
+```
+
+```text
+true false
+true
+```
+
+A `.SHARED` lock goes with other shared locks and an `.EXCLUSIVE` one, the default, goes with none. On Unix locks are advisory, ordering only the programs that ask, and on Windows they are mandatory. In the interpreter a lock that another stream holds fails at once, since nothing could release it while the program waits.
+
+`map` makes the bytes of a whole file available as `mapping.data` without reading them first, read-only unless you pass `writable`, in which case `flush_mapping` writes your changes back and `unmap` releases it. Don't shrink a file while it's mapped.
+
+## Metadata and links
+
+`stat` returns the kind, size, modification time (nanoseconds since 1970) and permissions of a path, following links unless you say `follow_links = false`, and `exists`, `is_file` and `is_directory` answer the common questions. Permissions are the `chmod` bits, written in hex because Jai has no octal literal, so `0x1A4` is `0o644`. Windows has only a read-only flag and reports `0x124` for a read-only file and `0x1B6` for any other, and `set_permissions` looks only at the owner's write bit.
+
+`make_link`, `make_hard_link` and `read_link` work with links, `same_file` tells whether two paths lead to one file, `set_modified` sets the modification time and `disk_space` reports the total, free and available bytes of a volume. Making a symbolic link on Windows needs developer mode or an administrator.
+
+## Platforms
+
+The module runs on Linux, macOS, Windows, WebAssembly (WASI) and the interpreter's sandboxed files. On wasm `map` returns `UNSUPPORTED`, and `set_modified`, `set_permissions`, `same_file`, `disk_space`, `executable_path` and the lock and link calls don't exist, so code that uses them doesn't compile. In the interpreter's wasm sandbox `open` with `.CREATE_NEW` doesn't refuse an existing file, because its `fopen` ignores the `x` mode; `Extensions/Wasi_Runtime` honours it.
+
+## Older module names
+
+`File_Ops`, `Directory_List`, `File_Map` and `Environment`'s `temp_directory` were folded into this module:
 
 | Old | New |
 | --- | --- |
 | `file_truncate`, `file_sync` | `truncate`, `sync` on a `Stream` |
 | `replace_file`, `sync_directory` | `replace`, `sync_directory` |
 | `list_directory`, `visit_directory`, `free_listing` | `list`, `walk`, `free_entries` |
-| `unmap_entire_file` | `unmap` on the result of `map`; for the public `map_entire_file_start`, use `map_entire_file_end` |
+| `unmap_entire_file` | `unmap` on the result of `map` (for the public `map_entire_file_start`, use `map_entire_file_end`) |
 | `temp_directory`, `resolve_temp_directory` | `temp_root`, `resolve_temp_root` |
