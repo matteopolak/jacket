@@ -17,10 +17,13 @@ modules = ["stdlib"]
 #   variables nothing uses and private names nothing refers to on purpose.
 # - fuzz: fuzzer seeds and byte-exact regressions, many deliberately broken.
 # - docs/book/calculator/fails: versions of the book's calculator that must fail to compile.
+# - docs/examples/projects/lint and memory-safety: the book shows what the linter reports about them.
 exclude = [
     ".claude/**",
     "tests/corpus/negative/**",
     "tests/lint/**",
+    "docs/examples/projects/lint/**",
+    "docs/examples/memory-safety/**",
     "tests/spec/negative/**",
     "stdlib/**/tests/negative/**",
     "stdlib/**/tests/driven/**",
@@ -252,9 +255,10 @@ blank-line-before-return = true # above a return in a longer body
 #   breakpoints at fixed line numbers.
 # - fuzz: seeds are fuzzer inputs (odd layout is the point, and the jaifmt target starts from
 #   them) and regressions are byte-exact reproducers.
+# - docs/examples/projects/lint: the book shows what the formatter and the linter report there.
 # - tests/lint bad.fixed.jai: the linter's fixer output, which its test compares byte for byte
 #   (a fix that empties a block leaves the braces on two lines).
-ignore = ["tests/corpus/**", "stdlib/Extensions/Jai_Format/tests/fixtures/**", "stdlib/Extensions/Jai_Format/tests/range-fixtures/**", "tests/compiler/native/debug-info/**", "tests/fixtures/debug-compile-time/**", "tests/spec/negative/**", "fuzz/**", "tests/lint/*/bad.fixed.jai"]
+ignore = ["tests/corpus/**", "stdlib/Extensions/Jai_Format/tests/fixtures/**", "stdlib/Extensions/Jai_Format/tests/range-fixtures/**", "tests/compiler/native/debug-info/**", "tests/fixtures/debug-compile-time/**", "tests/spec/negative/**", "fuzz/**", "tests/lint/*/bad.fixed.jai", "docs/examples/projects/lint/**"]
 
 [test]
 # `jacket test` runs every folder under stdlib that has a `tests/` folder or a `module.jai`

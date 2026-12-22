@@ -1,214 +1,93 @@
 # Benchmarking
 
-Tests say whether `slugify` is right. They don't say whether it is fast, or whether a change made it slower. A benchmark is a procedure with a `@bench` note. `jacket bench` builds it optimized, times it in its own process and reports the time per iteration with a confidence interval. It can also compare a run with an earlier one and tell you whether the difference is real.
+How long does the calculator take to evaluate a line? Timing the whole program with a stopwatch answers a different question, since process startup swamps a few hundred nanoseconds of arithmetic, and the optimizer is free to delete work whose result nobody reads. `jacket bench` deals with both.
 
-## A first benchmark
+## Writing a benchmark
 
-This benchmarks `slugify` from the library in [Testing](testing.md). Put benchmarks in a `benches/` folder next to `module.jai`:
+A benchmark is a procedure with a `@bench` note that takes a `*Bench` and puts the code to be measured in a `for b` loop. They live in a `benches` folder, next to `tests`:
 
-```jai fragment program=../examples/benchmarking/slugs/benches/slugify.jai
-#import "Basic";
-#import "Extensions/Testing";
-#import "slugs";
-
-short_title :: (b: *Bench) {
-    title := "Hello, World!";
+```jai fragment program=../examples/calc-library/calc/benches/calculate.jai
+one_line :: (b: *Bench) {
+    line := "max(width, height) * 2 - width ^ 2";
+    set_bytes(b, line.count);
 
     for b {
-        slug := slugify(black_box(title));
-        black_box(slug.count);
-        free(slug);
+        value := calculate(black_box(line), VARIABLES, .[],, allocator = temp);
+        black_box(value);
+        reset_temporary_storage();
     }
 } @bench
+```
 
-long_title :: (b: *Bench) {
-    title := "The Quick Brown Fox Jumps Over The Lazy Dog, Again And Again";
-    set_bytes(b, title.count);
+The loop decides for itself how many times to go around. Everything before it is setup and isn't timed. `black_box` returns its argument while hiding it from the optimizer, so that wrapping the input stops the compiler from working out the answer in advance, and wrapping the result stops it from discarding the work. Temporary storage is reset on each pass for the same reason as in [the calculator](memory.md): without that it grows for as long as the benchmark runs.
+
+`set_bytes` says how much input one pass handles, and the report then includes throughput. Its counterpart `set_items` does the same for a count of things, as in this second benchmark, which evaluates a sum of a thousand terms:
+
+```jai fragment program=../examples/calc-library/calc/benches/calculate.jai
+    set_items(b, 1000);
 
     for b {
-        slug := slugify(black_box(title));
-        black_box(slug.count);
-        free(slug);
+        value := calculate(black_box(line), VARIABLES, .[],, allocator = temp);
+        black_box(value);
+        reset_temporary_storage();
     }
 } @bench @samples(30)
 ```
 
-```console cwd=../examples/benchmarking/slugs cache
-$ jacket bench short_title long_title
-❯ slugs  bench
-  short_title      95.87 ns ± 0.278       -      1 allocs
-  long_title       226.7 ns ± 2.033       264.6 MB/s     1 allocs
-✓ 2 benchmarks in 2.34 s
-
-short_title: 1 of 50 measurements are outliers (1 low mild)
-long_title: 2 of 30 measurements are outliers (2 low mild)
-```
-
-A benchmark takes a `*Bench`, or nothing, and wraps the work it measures in `for b { ... }`. The runner picks how many times the body runs and `jacket bench` divides by it. `break` and `continue` work as in any `for`.
-
-## Writing a benchmark
-
-Wrap what goes in and what comes out in `black_box`. The optimizer sees through a constant input and deletes work whose result nobody reads, and then the benchmark times an empty loop. A time of about 0.3 ns is the sign.
-
-```jai fragment
-result := compute(black_box(input));
-black_box(result);
-```
-
-Work that must happen once, before the loop, such as building the input, runs once per sample. The clock starts at the first iteration of `for b`, so that work is not timed:
-
-```jai fragment
-many_titles :: (b: *Bench) {
-    titles: [..] string;
-    for 0..99 array_add(*titles, tprint("Title Number %", it));
-    set_items(b, titles.count);
-
-    for b {
-        for titles {
-            slug := slugify(it);
-            black_box(slug.count);
-            free(slug);
-        }
-    }
-} @bench @min_time(500)
-```
-
-```console cwd=../examples/benchmarking/slugs cache
-$ jacket bench many_titles
-❯ slugs  bench
-  many_titles      10.45 µs ± 0.040       9.572 M/s      100 allocs
-✓ 1 benchmark in 0.92 s
-```
-
-| Call or note | Effect |
-| --- | --- |
-| `black_box(value)` | returns `value`, opaque to the optimizer |
-| `set_bytes(b, n)` | `n` bytes are processed per iteration: adds a `thrpt` line in MB/s |
-| `set_items(b, n)` | `n` items per iteration: `thrpt` in items per second |
-| `pause_timer(b)`, `resume_timer(b)` | stop and restart the clock and the allocation count inside the loop, for per-iteration setup or teardown |
-| `start_timer(b)`, `stop_timer(b)`, `iteration_count(b)` | for work that other threads do: the bench starts the clock, waits, stops it, and hands `iteration_count(b)` iterations to the workers instead of using `for b` |
-| `@samples(N)` | measurements to take, instead of 50 |
-| `@min_time(MS)` | time to spend measuring, instead of 1000 ms |
-| `@only(...)`, `@skip_on(...)`, `@needs(...)`, `@timeout(SECONDS)` | as for [tests](testing.md#options) |
-
-Benchmarks can also sit in `tests/*.jai` next to your tests. `jacket bench` runs only the `@bench` procedures, and `jacket test` doesn't run them.
-
 ## Reading the output
 
-```console cwd=../examples/benchmarking/slugs cache
-$ jacket bench --exact long_title
-❯ slugs  bench
-  long_title       215.7 ns ± 0.654       278.2 MB/s     1 allocs
-✓ 1 benchmark in 1.13 s
+Unlike tests, benchmarks are built with optimizations by default:
+
+```console cwd=../examples/calc-library/calc cache
+$ jacket bench
+❯ calc  bench
+  one_line         271.9 ns ± 0.865       125.1 MB/s
+  long_sum         48.22 µs ± 0.098       20.74 M/s
+✓ 2 benchmarks in 3.61 s
+
+one_line: R² 1.000 after 2 attempts
 ```
 
-One row per benchmark, sized to its content:
-
-- `Time ± spread` is the best estimate of the time of one iteration and half the width of its 95% confidence interval. A small spread means a steady result.
-- `Throughput` appears when a benchmark called `set_bytes` or `set_items`.
-- `Allocs` counts allocations per iteration, in the loop only. It is left out when no benchmark allocates.
-- A note under the table says what is unusual: `R²` says how well the samples lie on a straight line, as they should when time grows with the number of iterations. Below 0.99 the runner measures again, up to three times (`3 attempts`); a low value on a machine doing other work is normal, so close other programs and run again. Outliers are measurements far from the rest; a few high ones are usual and are already accounted for. `clock paused per iteration` means the benchmark calls `pause_timer`; each pause costs two reads of the clock, so use it only when an iteration is long next to that (a microsecond or more).
-
-`--format json` has the full intervals, the median and the p-value.
-
-Pick benchmarks by name like tests: `jacket bench long`, `jacket bench --exact long_title`, `jacket bench -E 'file(**/slugify.jai)'`. `--list` prints them without running anything.
+Each row has the time for one pass with an estimate of its uncertainty, then the throughput. The notes underneath are about how far to trust them. R² says how well the samples fit a straight line, where 1 is perfect, and outliers are samples far from the rest, usually a sign that something else was using the machine. `@samples(30)` takes fewer samples for a slower benchmark, and `@min_time` sets how long one is measured, in milliseconds.
 
 ## Comparing with a baseline
 
-Save the numbers before you change something:
+A single number says little. What you usually want to know is what a change did, so save the current results under a name before making it:
 
-```console cwd=../examples/benchmarking/slugs cache
+```console cwd=../examples/calc-library/calc cache
 $ jacket bench --save-baseline main
-❯ slugs  bench
-  short_title      96.72 ns ± 0.329       -      1 allocs
-  long_title       215.8 ns ± 0.464       278.1 MB/s     1 allocs
-  many_titles      10.57 µs ± 0.022       9.460 M/s      100 allocs
+❯ calc  bench
+  one_line         289.2 ns ± 3.774       117.6 MB/s
+  long_sum         52.02 µs ± 0.628       19.22 M/s
   saved      baseline target/keep/bench-baselines/main.json
-✓ 3 benchmarks in 3.38 s
+✓ 2 benchmarks in 3.70 s
 
-long_title: 4 of 30 measurements are outliers (2 high mild, 2 high severe)
+one_line: 6 of 50 measurements are outliers (2 low mild, 1 high mild, 3 high severe)
+long_sum: R² 0.996 after 2 attempts; 2 of 30 measurements are outliers (1 high mild, 1 high severe)
 ```
 
-Change the code, then compare. Here `slugify` was changed to copy every character into a string of its own:
+Suppose somebody then decides that `Width` and `width` should be the same variable, and makes the lookup lowercase both names before comparing them:
 
-```console cwd=../examples/benchmarking/slower/slugs seed=../examples/benchmarking/main-baseline.json:target/keep/bench-baselines/main.json cache
-$ jacket bench --baseline main long_title
-❯ slugs  bench · baseline main
-  long_title       1.264 µs ± 0.002       47.48 MB/s     49 allocs  ▲ 370.1%
-✓ 1 benchmark in 1.25 s
-
-long_title: 2 of 30 measurements are outliers (1 low mild, 1 high severe)
+```jai fragment program=../examples/benchmarking/slower/calc/parse.jai
+find :: (table: [] Named($T), name: string) -> value: T, found: bool {
+    for table if to_lower_copy(it.name,, temp) == to_lower_copy(name,, temp) return it.value, true;
+    return .{}, false;
+}
 ```
 
-The `Change` column is the estimated change against the baseline: red `slower`, green `faster`. The words come from a test with a p-value:
+Running against the saved baseline shows what that convenience costs:
 
-| Shown | Meaning |
-| --- | --- |
-| `slower` / `faster` | p is below 0.05 and the whole interval lies beyond the noise threshold (2%) |
-| `within noise` | the change is real but smaller than the threshold |
-| `no change` | p is above 0.05 |
-| `new` | the benchmark is not in the baseline |
+```console cwd=../examples/benchmarking/slower/calc seed=../examples/benchmarking/calc-baseline.json:target/keep/bench-baselines/main.json cache
+$ jacket bench --baseline main one_line
+❯ calc  bench · baseline main
+  one_line         484.4 ns ± 3.619       70.20 MB/s      ▲ 76.5%
+✓ 1 benchmark in 2.35 s
 
-The verdict is only as good as the machine is quiet. Here is the same benchmark on unchanged code, run while another program kept several cores busy:
-
-```console cwd=../examples/benchmarking/unchanged/slugs seed=../examples/benchmarking/main-baseline.json:target/keep/bench-baselines/main.json cache
-$ jacket bench --baseline main long_title
-❯ slugs  bench · baseline main
-  long_title       230.3 ns ± 0.834       260.5 MB/s     1 allocs  ▼ 14.3%
-✓ 1 benchmark in 1.56 s
-
-long_title: 2 of 30 measurements are outliers (2 high mild)
+one_line: R² 0.998 after 2 attempts
 ```
 
-Close other programs before you compare, and compare runs from the same machine. A baseline written by another version of the format is refused; save it again.
+The last column is the change in time per pass, and a change too small to tell from noise doesn't count as a regression or an improvement. In CI, `--max-regression 10` makes the run fail when anything got more than ten percent slower.
 
-To fail a build on a slowdown, add a limit. The exit status is 1 when a benchmark regressed by more than that many percent:
+Timings depend on the machine, so compare runs made on the same one, with as little else running as you can manage.
 
-```console cwd=../examples/benchmarking/slower/slugs seed=../examples/benchmarking/main-baseline.json:target/keep/bench-baselines/main.json cache fails
-$ jacket bench --baseline main --max-regression 10 long_title
-❯ slugs  bench · baseline main
-  long_title       1.286 µs ± 0.012       46.66 MB/s     49 allocs  ▲ 378.4%
-× 1 benchmark in 1.21 s  1 error
-
-long_title: 2 of 30 measurements are outliers (1 high mild, 1 high severe)
-error: long_title is 378.4% slower than the baseline (limit 10%)
-```
-
-`target/` is ignored by git. To keep a baseline for CI, commit a copy of `target/keep/bench-baselines/NAME.json` and copy it back to that folder before the run, or save one in the job before the change under test. Numbers from different machines don't compare; keep the baseline and the run on the same one.
-
-## JSON
-
-`--format json` writes one JSON object to standard output (progress goes to standard error), for scripts:
-
-```sh
-jacket bench --format json long > result.json
-```
-
-The top level holds `schema`, `os`, `cpu`, `confidence_level`, `noise_threshold_percent` and `results`. Each result has:
-
-| Field | Value |
-| --- | --- |
-| `name`, `file`, `line` | the benchmark; `file` is relative to the project folder |
-| `time_ns`, `mean_ns`, `median_ns` | `{low, estimate, high}`, in nanoseconds per iteration |
-| `r_squared`, `outliers` | fit quality; counts as `high_mild`, `high_severe`, `low_mild`, `low_severe` |
-| `mb_per_s`, `items_per_s` | throughput, when set |
-| `allocs_per_iteration`, `alloc_bytes_per_iteration` | allocations per iteration |
-| `instructions_per_iteration`, `instructions_error` | instructions per iteration, for a benchmark that called `count_instructions(b)`; `null` and the reason when the machine cannot count them |
-| `paused` | the benchmark pauses its clock inside the loop |
-| `sample_iterations`, `sample_ns` | the raw samples |
-| `baseline` | with `--baseline`: `change` (a fraction), `change_percent`, `p_value`, `verdict` |
-
-A saved baseline is this same file.
-
-## Options
-
-| Flag | Default | |
-| --- | --- | --- |
-| `--samples N` | 50 | measurements per benchmark |
-| `--measure-ms MS` | 1000 | time spent measuring each |
-| `--warmup MS` | 100 | least warm-up before measuring |
-| `--noise-threshold PCT` | 2 | changes smaller than this are noise |
-| `--significance P` | 0.05 | p-value cutoff |
-| `--resamples N` | 100000 | bootstrap resamples for the intervals |
-
-Selection and build flags are those of [jacket test](testing.md#running-tests). A flag after `--` that picks an optimization level replaces the default one. The exit status is 0, 1 when a benchmark failed or regressed past `--max-regression`, and 2 for a usage error, a missing baseline or a build that doesn't compile. Every flag is in the [command-line reference](../reference/tools.md#benchmarking).
+Selecting benchmarks works as it does for [tests](testing.md#running-tests), so `jacket bench one_line` runs one of them. [jacket bench](../tools/jacket-bench.md) covers the measuring flags, where baselines are kept and the other output formats.

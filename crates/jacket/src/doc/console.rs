@@ -3,7 +3,7 @@
 //! A block is lines that start with `$ ` (a command) and the lines after each (its output):
 //!
 //! ````text
-//! ```console cwd=../examples/testing/slugs
+//! ```console cwd=../examples/calc-library/calc
 //! $ jacket test
 //!     Starting 4 tests
 //! ```

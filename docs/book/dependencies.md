@@ -1,13 +1,13 @@
 # Dependencies
 
-The `slugs` library is useful to more than one program. Instead of copying its folder into each, a program can depend on it, and pick up fixes by updating. `jacket dep` adds other people's Jai modules to your project as git submodules. Each dependency is pinned to one commit, and `jacket.toml` records the version range you asked for. There is no lockfile: the submodule's commit is the lock.
+[Projects](projects.md) got a second program to use the calculator by pointing it at a folder next door, which works as long as you wrote both. For somebody else's code there's `jacket dep`. It brings a repository into your project as a git submodule under `modules/`, a folder the compiler already searches, and writes down in `jacket.toml` which version you asked for.
 
 > [!WARNING]
 > `jacket dep` is new and may change in any release.
 
-## Add a dependency
+## Adding one
 
-Your project has to be a git repository. Then:
+Your project needs to be a git repository. Name the library and jacket takes the newest release it's willing to:
 
 ```console cwd=../examples/dependencies/app world=../examples/dependencies/world
 $ jacket dep add someone/library
@@ -31,40 +31,15 @@ seed = "k3v9q2xh"
 library = { git = "someone/library", version = "^1.2.1" }
 ```
 
-This clones `github.com/someone/library` into `modules/library`, checks out its newest stable release that is old enough (see [waiting before taking a new release](#waiting-before-taking-a-new-release)), and adds an entry to `jacket.toml`, as `cat` shows above.
-
-`modules/` next to your program is already searched by `#import`, so the module works with no other setting:
+`someone/library` is short for a repository on GitHub, and other hosts work when you write out the address, as in `codeberg.org/user/repo` or a full git URL. After that the module is imported like any other, under the name in the listing:
 
 ```jai fragment
 #import "library";
 ```
 
-Commit `jacket.toml`, `.gitmodules` and `modules/library` together. `jacket dep` never commits for you.
+Nothing is committed for you. The edit to `jacket.toml`, the new `.gitmodules` entry and the submodule are yours to review and commit together. Git records the exact commit of a submodule, so there's no separate lockfile to keep in step.
 
-### Where a dependency comes from
-
-| You write | It means |
-| --- | --- |
-| `someone/library` | GitHub |
-| `codeberg.org/someone/library` | that host, over HTTPS |
-| `https://...` or `git@...` | that URL, as written |
-
-SSH keys and git credential helpers work as they do for any clone.
-
-### Choosing a version
-
-Add `@` and a version, tag or commit:
-
-```console cwd=../examples/dependencies/app world=../examples/dependencies/world
-$ jacket dep add someone/library@^1.2
-❯ library  someone/library
-  version    v1.2.1  ^1.2
-  commit     233e2c4
-  path       modules/library
-  held back  v1.3.0 · published 20 h ago, waits 4d 2h 11m
-             min-release-age 3d + up to 2d of jitter
-✓ added library
-```
+To ask for something other than the newest release, add `@` and a version, a range such as `^1.2`, a tag or a commit:
 
 ```console cwd=../examples/dependencies/app world=../examples/dependencies/world
 $ jacket dep add someone/library@1.2.0
@@ -75,19 +50,31 @@ $ jacket dep add someone/library@1.2.0
 ✓ added library
 ```
 
-`^1.2` is a range: the newest 1.x from 1.2 up. `1.2.0` is exactly that release. A commit, for projects with no releases, is written the same way and needs `--min-release-age 0` (see below):
+## New releases have to wait
 
-```sh
-jacket dep add someone/library@3f9c2a1 --min-release-age 0
+The first listing mentions a newer version that was held back. A release has to have been public for a while before jacket takes it, two weeks or a little more by default, on the theory that a compromised or badly broken release is likelier to be noticed by someone else in that window than by you on the day it appears. Asking for the young version by name doesn't get around this:
+
+```console cwd=../examples/dependencies/app world=../examples/dependencies/world fails
+$ jacket dep add someone/library@v1.3.0
+error: library v1.3.0 was published 20 hours ago; min-release-age is 3d, plus up to 2d of jitter (this version waits 4d 2h 11m)
+note: to accept it, pass `--min-release-age 0`, which records this on its entry:
+      library = { git = "someone/library", tag = "v1.3.0", min-release-age = "0" }
 ```
 
-Version ranges: `^1.2`, `~1.2.3`, `>=1.0, <2.0`, `=1.4.0`, `*`. Tags such as `v1.2.3`, `1.2.3` and two-part `0.8` are understood. For other tag forms, pass `--scheme calendar` (`2024.05.01`), `--scheme integer` (`r42`), or `--tag-prefix alpha-` (`alpha-0.0.1`).
+The error says how to accept it anyway, and doing so records the exception in `jacket.toml`, where whoever reviews the change will see it. The waiting period is set under `[resolver]`:
 
-A repository with no version tags is pinned by commit, and `jacket dep update` moves it to the newest commit of its default branch.
+```toml
+[resolver]
+min-release-age = "3d"         # 0 turns the policy off
+release-age-jitter = "2d"
+seed = "k3v9q2xh"
+```
+
+The jitter adds a different extra wait to each version, so that projects don't all start accepting a release at the same moment. The `seed` makes your project's waits come out the same on every machine, and jacket writes one if you haven't.
+
+Publish dates come from the releases on GitHub, GitLab and Codeberg. A library hosted elsewhere, or one without releases, has no date to check and needs the exception written on its entry.
 
 ## Day to day
-
-`list` shows each dependency, its pin, and newer versions its range allows. `update` moves every dependency to the newest version its range allows, or just one if you pass its name. `remove` drops it.
 
 ```console cwd=../examples/dependencies/app world=../examples/dependencies/world
 $ jacket dep add someone/library
@@ -114,15 +101,17 @@ $ jacket dep remove library
 ✓ removed library
 ```
 
-After cloning a project that has dependencies, check them out with:
+`dep list` shows what's pinned and whether something newer exists, and `dep update` moves to the newest version that both your range and the waiting period allow. As with `add`, the changes are left for you to commit.
+
+## On another machine
+
+A fresh clone has the entries but empty submodule folders, and a build stops with a note saying so. This fills them in:
 
 ```sh
 jacket dep sync
 ```
 
-A build never downloads anything. If a dependency isn't checked out, the build fails and tells you to run `jacket dep sync`.
-
-### In CI
+Building never goes to the network on its own. In CI, follow `dep sync` with `dep check`, which confirms that `jacket.toml` and the submodules agree and that no tag has been moved to another commit since you pinned it:
 
 ```console cwd=../examples/dependencies/app world=../examples/dependencies/world
 $ jacket dep add someone/library
@@ -138,63 +127,22 @@ $ jacket dep check
 ✓ 1 dependency agrees with its pin
 ```
 
-It fails when `jacket.toml` and the pinned commits disagree, when a submodule isn't checked out, or when a release tag on the remote now points at a different commit than the one you pinned.
-
-### Existing submodules
-
-If your project already has modules as git submodules, `jacket dep init` adds entries for them. Folders copied in by hand are listed and left alone; replace one with `jacket dep add <source> --name <folder>`.
-
-## Waiting before taking a new release
-
-A release that was published minutes ago has had no time for anyone to notice a problem with it. You can require new versions to be a few days old:
-
-```toml
-[resolver]
-min-release-age = "3d"
-release-age-jitter = "2d"
-seed = "k3v9q2xh"
-```
-
-- `min-release-age`: `add` and `update` skip releases younger than this (default two weeks; `0` turns the policy off). When they skip one for an older version, a `held back` row under the dependency says which release was skipped and why.
-- `release-age-jitter`: adds up to this much extra wait (default three days), different for each version. Everyone on the project waits the same amount, because it comes from `seed`. It has no effect when `min-release-age` is `0`.
-- `seed`: random text that `jacket dep init` or the first `jacket dep add` writes. Commit it.
-
-The check applies to versions you name yourself too:
-
-```console cwd=../examples/dependencies/app world=../examples/dependencies/world fails
-$ jacket dep add someone/library@v1.3.0
-error: library v1.3.0 was published 20 hours ago; min-release-age is 3d, plus up to 2d of jitter (this version waits 4d 2h 11m)
-note: to accept it, pass `--min-release-age 0`, which records this on its entry:
-      library = { git = "someone/library", tag = "v1.3.0", min-release-age = "0" }
-```
-
-Publish times come from the releases on GitHub, GitLab and Codeberg, never from commit dates, which whoever made the commit can set. A dependency hosted elsewhere, or a commit pin, has no publish time, so it needs `min-release-age = "0"` on its entry while the policy is on: `jacket dep add someone/library --min-release-age 0` writes it. Set `GITHUB_TOKEN` or `GITLAB_TOKEN` if you hit a rate limit; each token is sent only to its own host.
+If your project already has submodules under `modules/` that you added by hand, `jacket dep init` writes entries for them.
 
 ## Publishing a library
 
-Add a `[package]` table to your library's `jacket.toml`:
+A library needs no registry, only a git repository with tags for its releases. A `[package]` table in its `jacket.toml` says the rest, such as the name people import it by:
 
 ```toml
 [package]
-name = "my_lib"                # what users #import; default: the repository's name
-version = "1.2.0"
-module = "src/My_Lib"          # the folder with module.jai; default: the repository root
-jacket-version = ">=0.40"
+name = "calc"
+version = "0.1.0"
 platforms = ["macos", "linux", "windows"]
-import-path = ["vendor"]       # extra folders your own files import from
 
 [dependencies]
 utf8 = { git = "github.com/x/utf8", version = "^0.4" }
 ```
 
-- Tag releases with their version (`v1.2.0`) and publish them as releases on your forge, so users with a release-age policy can take them.
-- `import-path` applies only to your library's files. Your library can't change which `Basic` or other module the rest of a program gets.
-- Only `[package]` and `[dependencies]` are read from a dependency. Its targets, lint and format settings never affect the program that uses it.
+A library's own `[dependencies]` come along with it, and where several packages need compatible versions of one module they share a single copy, so their types match. Nothing else in a dependency's `jacket.toml` has any effect on your build.
 
-Your library's own dependencies are shared: `jacket dep` keeps one copy of each module per group of compatible versions (the same `^1` or `0.minor` rule as Cargo), so two libraries that share a type through a third see the same type. Set `dedupe = false` under `[resolver]` to give each library its own nested copy instead.
-
-## Where to go next
-
-- [Dependencies reference](../tools/dependencies.md): every field and command, version schemes, the publish-time cache and shared dependencies.
-- [Tools](../reference/tools.md#dependencies): the `jacket dep` flags.
-- Module search order: which folders `#import` looks in.
+[Dependencies](../tools/dependencies.md) covers the version schemes, how shared copies are chosen, repositories that hold several modules, and workspaces.

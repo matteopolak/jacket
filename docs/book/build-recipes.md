@@ -1,19 +1,10 @@
 # Build recipes
 
-Build programs are short once you know which procedure to call. Each recipe here does one common job in a `build.jai`, and each one is a project in `docs/examples/build-recipes/` that builds as written. They use the procedures of [Extensions/Build_Profile](../extensions/build-profile.md), which [Build programs](build-programs.md) introduces.
+Most build programs do one or two ordinary things, and it's quicker to copy them than to work them out from the module reference. This chapter collects the common ones, using [Extensions/Build_Profile](../extensions/build-profile.md) as [Build programs](build-programs.md) did. Each project here names `build.jai` as its entry in `jacket.toml`.
 
-Every recipe sits in a project whose `jacket.toml` names the build file as its entry:
+## The outline
 
-```toml
-[project]
-entry = ["build.jai"]
-```
-
-The recipes share one shape. The build program turns its own output off, takes the options that `--release` or `--profile` chose, sets what it wants on top and hands them to `build_program`, which compiles the files in a workspace of their own. Fields set after `apply_build_profile` win over the profile, and a relative path in `build_program` starts from the folder of the `build.jai` that calls it.
-
-## Building debug and release with a chosen name and folder
-
-`apply_build_profile` carries the profile into the program, and the two fields after it say where the executable goes.
+Every recipe starts from the same few lines. The build program turns off its own output, fetches the options that `--release` or `--profile` chose, changes what it needs to and compiles the program with them. This one gives the executable a name and a folder:
 
 ```jai fragment program=../examples/build-recipes/output/build.jai
 #import "Compiler";
@@ -36,234 +27,76 @@ The recipes share one shape. The build program turns its own output off, takes t
 ```console cwd=../examples/build-recipes/output
 $ jacket run
 ❯ output  aarch64-apple-darwin · jaic 0.47.0
-  build.jai                 22 ms   39%  build script
-    compile                8.5 ms   15%
-    run                     14 ms   24%
-  Program                   35 ms   61%
-    parse                  0.6 ms    1%
-    type check             5.8 ms   10%
-    compile-time code      5.3 ms    9%
-    codegen                5.1 ms    9%  cranelift 0.134.4 · 10 threads
-    link                    18 ms   32%  ld 27106.1 (Apple)
+  build.jai                 74 ms   51%  build script
+    compile                 52 ms   36%
+    run                     22 ms   15%
+  Program                   71 ms   49%
+    parse                  1.3 ms    1%
+    type check              11 ms    7%
+    compile-time code      9.1 ms    6%
+    codegen                 23 ms   16%  cranelift 0.134.4 · 10 threads
+    link                    27 ms   18%  ld 27106.1 (Apple)
   output                 bin/hello
-✓ built debug [unoptimized] in 0.06 s
+✓ built debug [unoptimized] in 0.15 s
   running    bin/hello
 hello
 ```
 
-`jacket run --release` builds the same program optimized and without runtime checks, into the same `bin/hello`.
+Paths given to `build_program` are relative to the folder of the file that calls it. Without an `output_path`, the program lands under `target/out/` as usual.
 
-Leave out `output_path` and the program goes to `target/out/<platform>/<profile>/` like any other build ([The output folder](../tools/output-folder.md)).
+## Several programs
 
-## Writing different code for each operating system
+Since the options are an ordinary value, you can change them between calls:
 
-`OS` is a constant, so `#if` keeps one branch and drops the others before they are checked.
+```jai fragment program=../examples/build-recipes/several/build.jai
+    options.output_executable_name = "server";
+    if !build_program(.["server/main.jai"], options, name = "server") return;
 
-```jai
-#import "Basic";
-
-#if OS == .WINDOWS {
-    CONFIG_FOLDER :: "%APPDATA%/demo";
-} else #if OS == .MACOS {
-    CONFIG_FOLDER :: "~/Library/Application Support/demo";
-} else {
-    CONFIG_FOLDER :: "~/.config/demo";
-}
-
-main :: () {
-    print("settings live in %\n", CONFIG_FOLDER);
-}
+    options.output_executable_name = "client";
+    build_program(.["client/main.jai"], options, name = "client");
 ```
 
-The same test works in a build program, where `OS` is the system the build runs on. The options' `os_target` is the system the program is for ([cross-compiling](#cross-compiling-to-another-target)).
+`jacket run` then runs whichever was built last.
 
-## Setting the Windows application icon
+## Copying files next to the program
 
-`set_icon_by_filename` writes an `.ico` file into the finished executable.
-
-```jai fragment program=../examples/build-recipes/windows-icon/build.jai
-#import "Compiler";
-#import "Extensions/Build_Profile";
-
-// The module exports nothing on other systems.
-#if OS == .WINDOWS #import "Windows_Resources";
-
-#run {
-    set_build_options_dc(.{ do_output = false });
-
-    options := get_build_options();
-    apply_build_profile(*options);
-    options.output_type = .EXECUTABLE;
-    options.output_executable_name = "hello";
-    options.output_path = "bin";
-
-    if !build_program(.["main.jai"], options) return;
-
-    #if OS == .WINDOWS {
-        set_icon_by_filename(output_file(options), "app.ico");
-    }
-}
-```
-
-The `#if` keeps the import and the call out of builds on other systems, where the module exports nothing. `output_file` adds the `.exe`. `add_manifest_to_executable` embeds a manifest the same way, and `disable_runtime_console` builds a program that opens no console window.
-
-## Packing a macOS app bundle with a signature and a disk image
-
-`MacOS_Bundler` writes the `.app` folder and `Info.plist`, then signs it and packs it.
-
-```jai fragment program=../examples/build-recipes/macos-bundle/build.jai
-#import "Compiler";
-#import "Extensions/Build_Profile";
-#import "MacOS_Bundler";
-
-#run {
-    set_build_options_dc(.{ do_output = false });
-
-    options := get_build_options();
-    apply_build_profile(*options);
-    options.output_type = .EXECUTABLE;
-    options.output_executable_name = "hello";
-    options.output_path = "bin";
-
-    if !build_program(.["main.jai"], options) return;
-
-    // The bundle procedures run macOS tools, so they are guarded.
-    #if OS == .MACOS {
-        plist_start("com.example.hello", "hello", "1.0.0");
-        plist_write_key_value("LSMinimumSystemVersion", "13.0");
-        plist_end();
-
-        bundle := create_app_bundle("bin/Hello", output_file(options));
-        codesign(bundle, "-"); // "-" signs ad hoc; name a Developer ID to distribute
-        create_dmg("Hello", bundle); // writes Hello.dmg in the project folder
-    }
-}
-```
-
-The bundle is `bin/Hello.app`. `create_app_bundle` also takes an icon and a resource folder, which it copies into `Contents/Resources`. Nothing is notarized.
-
-## Copying assets next to the executable
-
-`copy_next_to_output` copies a file or a whole folder into the output folder, creating the folders on the way.
+Data that the program reads at run time has to end up beside it. `copy_next_to_output` takes a file or a whole folder:
 
 ```jai fragment program=../examples/build-recipes/assets/build.jai
-#import "Compiler";
-#import "Extensions/Build_Profile";
-
-#run {
-    set_build_options_dc(.{ do_output = false });
-
-    options := get_build_options();
-    apply_build_profile(*options);
-    options.output_type = .EXECUTABLE;
-    options.output_executable_name = "hello";
-    options.output_path = "bin";
-
     if !build_program(.["main.jai"], options) return;
 
     // Copies the folder to bin/assets. Use `into` to pick a subfolder of the output.
     copy_next_to_output(options, "assets");
-}
 ```
 
-A missing source is reported as an error of the build.
+## Running the tests first
 
-## Linking a native library and adding linker arguments
+A build program can run other programs, `jacket test` included, and `compiler_report` stops the build with a message of your choosing:
 
-`add_linker_arguments` appends to the arguments the linker is given, each as written.
-
-```jai fragment program=../examples/build-recipes/native-library/build.jai
-#import "Compiler";
-#import "Extensions/Build_Profile";
-
-#run {
-    set_build_options_dc(.{ do_output = false });
-
-    options := get_build_options();
-    apply_build_profile(*options);
-    options.output_type = .EXECUTABLE;
-    options.output_executable_name = "hello";
-
-    // `-L/opt/zlib/lib` would add a folder to search for the library.
-    add_linker_arguments(*options, "-lz");
-
-    build_program(.["main.jai"], options);
-}
+```jai fragment program=../examples/build-recipes/tests/build.jai
+    // Run the project's tests first; a failure stops the build.
+    started, exit_code, output, errors := os_run_command("jacket", "test", capture_and_return_output = true);
+    if !started || exit_code != 0 {
+        compiler_report(tprint("tests failed:\n%%", output, errors));
+        return;
+    }
 ```
 
-The program declares what it calls from the library, and the link resolves it:
+`os_run_command` comes from the `Process` module.
 
-```jai fragment program=../examples/build-recipes/native-library/main.jai
-#import "Basic";
+## Generating code
 
-// Resolved by the `-lz` the build adds.
-zlibVersion :: () -> *u8 #foreign;
-
-main :: () {
-    print("zlib %\n", to_string(zlibVersion()));
-}
-```
-
-A library that ships with the program can instead be named in the source with `#library` ([Foreign procedures and C calls](../spec/foreign/foreign.md)).
-
-## Stripping symbols
-
-`strip_symbols` leaves the debug information and the symbol table out of the linked program.
-
-```jai fragment program=../examples/build-recipes/strip/build.jai
-#import "Compiler";
-#import "Extensions/Build_Profile";
-
-#run {
-    set_build_options_dc(.{ do_output = false });
-
-    options := get_build_options();
-    apply_build_profile(*options);
-    options.output_type = .EXECUTABLE;
-    options.output_executable_name = "hello";
-    strip_symbols(*options);
-
-    build_program(.["main.jai"], options);
-}
-```
-
-To strip every release build without a build program, set `strip = true` in `[profile.release]` ([Build profiles](../tools/build-profiles.md#keys)); `apply_build_profile` then calls `strip_symbols` itself.
-
-## Adding generated code to the program
-
-`add_build_string` gives a workspace source text, which the compiler checks like a file. The program names what it expects with `#placeholder`.
+`add_build_string` adds source text to the program, which is compiled as if it had been in a file. Here the program declares what it expects to be given with `#placeholder`:
 
 ```jai fragment program=../examples/build-recipes/generated/main.jai
-#import "Basic";
-
 // Both come from build.jai.
 #placeholder SQUARES;
 #placeholder GREETING;
-
-main :: () {
-    print("%\n", GREETING);
-    print("squares: %\n", SQUARES);
-}
 ```
 
-The build program makes the workspace itself, so it can add the string before the build starts:
+This has to happen before compilation starts, so the build program creates the workspace itself instead of calling `build_program`:
 
 ```jai fragment program=../examples/build-recipes/generated/build.jai
-#import "Basic";
-#import "Compiler";
-#import "Extensions/Build_Profile";
-
-#run {
-    set_build_options_dc(.{ do_output = false });
-
-    w := compiler_create_workspace("hello");
-    options := get_build_options(w);
-    apply_build_profile(*options);
-    options.output_executable_name = "hello";
-    set_build_options(options, w);
-    compiler_begin_intercept(w);
-    add_build_file("main.jai", w);
-
     // Source text added to the program, as if it were written in main.jai.
     builder: String_Builder;
     append(*builder, "SQUARES :: int.[");
@@ -271,221 +104,127 @@ The build program makes the workspace itself, so it can add the string before th
     append(*builder, "];\n");
     print(*builder, "GREETING :: \"%\";\n", "hello from build.jai");
     add_build_string(builder_to_string(*builder,, temp), w);
-
-    wait_for_build(w);
-}
 ```
 
 ```console cwd=../examples/build-recipes/generated
 $ jacket run
 ❯ generated  aarch64-apple-darwin · jaic 0.47.0
-  build.jai                 22 ms   39%  build script
-    compile                8.7 ms   15%
-    run                     14 ms   24%
-  hello                     35 ms   61%
-    parse                  0.5 ms    1%
-    type check             5.8 ms   10%
-    compile-time code      5.3 ms    9%
-    codegen                4.8 ms    8%  cranelift 0.134.4 · 10 threads
-    link                    18 ms   32%  ld 27106.1 (Apple)
+  build.jai                 30 ms   22%  build script
+    compile                 12 ms    9%
+    run                     18 ms   14%
+  hello                    104 ms   78%
+    parse                  1.2 ms    1%
+    type check             8.7 ms    7%
+    compile-time code      8.8 ms    7%
+    codegen                 55 ms   41%  cranelift 0.134.4 · 10 threads
+    link                    31 ms   23%  ld 27106.1 (Apple)
   output                 target/out/host/debug/hello
-✓ built debug [unoptimized] in 0.06 s
+✓ built debug [unoptimized] in 0.14 s
   running    target/out/host/debug/hello
 hello from build.jai
 squares: [1, 4, 9, 16, 25, 36]
 ```
 
-[Build programs](build-programs.md) adds code in response to what the compiler found, with a message loop.
+[Build programs](build-programs.md) generates code in response to what's being compiled, with a message loop.
 
-## Passing arguments to the build
+## Arguments to the build
 
-Words after a lone `-` go to the build program, which reads them from `compile_time_command_line`.
+Words after a lone `-` go to the build program, and words after `--` go to the program it builds. The build reads its own from the options:
 
 ```jai fragment program=../examples/build-recipes/arguments/build.jai
-#import "Basic";
-#import "Compiler";
-#import "Extensions/Build_Profile";
-
-#run {
-    set_build_options_dc(.{ do_output = false });
-
     // Words after a lone `-` on the command line.
     arguments := get_build_options().compile_time_command_line;
     greeting := "hello";
     if arguments.count > 0 greeting = arguments[0];
-
-    w := compiler_create_workspace("hello");
-    options := get_build_options(w);
-    apply_build_profile(*options);
-    options.output_executable_name = "hello";
-    set_build_options(options, w);
-    compiler_begin_intercept(w);
-    add_build_file("main.jai", w);
-    add_build_string(tprint("GREETING :: \"%\";\n", greeting), w);
-    wait_for_build(w);
-}
 ```
 
 ```console cwd=../examples/build-recipes/arguments
 $ jacket run - goodbye
 ❯ arguments  aarch64-apple-darwin · jaic 0.47.0
-  build.jai                 22 ms   39%  build script
-    compile                8.6 ms   15%
-    run                     14 ms   24%
-  hello                     35 ms   61%
-    parse                  0.7 ms    1%
-    type check             6.1 ms   11%
-    compile-time code      5.2 ms    9%
-    codegen                5.0 ms    9%  cranelift 0.134.4 · 10 threads
-    link                    18 ms   32%  ld 27106.1 (Apple)
+  build.jai                 34 ms   27%  build script
+    compile                 13 ms   11%
+    run                     21 ms   17%
+  hello                     89 ms   73%
+    parse                  1.1 ms    1%
+    type check             7.6 ms    6%
+    compile-time code      9.4 ms    8%
+    codegen                 42 ms   34%  cranelift 0.134.4 · 10 threads
+    link                    29 ms   24%  ld 27106.1 (Apple)
   output                 target/out/host/debug/hello
-✓ built debug [unoptimized] in 0.06 s
+✓ built debug [unoptimized] in 0.13 s
   running    target/out/host/debug/hello
 goodbye
 ```
 
-Arguments after `--` go to the program instead.
+## Linking a system library
 
-## Cross-compiling to another target
+A foreign procedure with no `#library` needs the link told where to find it:
 
-`os_target` and `cpu_target` say what the program is for, and the build program itself still runs on the host.
+```jai fragment program=../examples/build-recipes/native-library/main.jai
+// Resolved by the `-lz` the build adds.
+zlibVersion :: () -> *u8 #foreign;
+```
+
+```jai fragment program=../examples/build-recipes/native-library/build.jai
+    // `-L/opt/zlib/lib` would add a folder to search for the library.
+    add_linker_arguments(*options, "-lz");
+```
+
+A library that ships with your project is better named in the source, as [Foreign procedures](../spec/foreign/foreign.md) describes, and then no build program is needed.
+
+## Shipping on Windows and macOS
+
+To give a Windows executable an icon, set it once the file exists:
+
+```jai fragment program=../examples/build-recipes/windows-icon/build.jai
+    #if OS == .WINDOWS {
+        set_icon_by_filename(output_file(options), "app.ico");
+    }
+```
+
+`set_icon_by_filename` comes from `Windows_Resources`, which exports nothing elsewhere, so the import is inside `#if OS == .WINDOWS` as well. The same module can embed a manifest or build a program that opens no console window.
+
+On macOS, `MacOS_Bundler` writes the `.app` folder and its `Info.plist`, then signs it and packs a disk image:
+
+```jai fragment program=../examples/build-recipes/macos-bundle/build.jai
+        plist_start("com.example.hello", "hello", "1.0.0");
+        plist_write_key_value("LSMinimumSystemVersion", "13.0");
+        plist_end();
+
+        bundle := create_app_bundle("bin/Hello", output_file(options));
+        codesign(bundle, "-"); // "-" signs ad hoc; name a Developer ID to distribute
+        create_dmg("Hello", bundle); // writes Hello.dmg in the project folder
+```
+
+Notarizing it with Apple is left to you.
+
+## Another operating system
+
+Setting `os_target` and `cpu_target` cross-compiles, while the build program itself keeps running on your machine. That also means `OS` inside a build program is the host:
 
 ```jai fragment program=../examples/build-recipes/cross/build.jai
-#import "Compiler";
-#import "Extensions/Build_Profile";
-
-#run {
-    set_build_options_dc(.{ do_output = false });
-
-    options := get_build_options();
-    apply_build_profile(*options);
-    options.output_type = .EXECUTABLE;
-    options.output_executable_name = "hello";
-    options.output_path = "bin";
-
     // A Linux program for 64-bit ARM, built from any host.
     options.os_target = .LINUX;
     options.cpu_target = .ARM64;
-
-    build_program(.["main.jai"], options);
-}
 ```
 
 ```console cwd=../examples/build-recipes/cross cache
 $ jacket build
 ❯ cross  aarch64-apple-darwin · jaic 0.47.0
   sysroot                ~/Library/Caches/jacket/toolchains/aarch64-unknown-linux-gnu/sysroot (jacket toolchain)
-  build.jai                 25 ms    9%  build script
-    compile                7.8 ms    3%
-    run                     18 ms    7%
-  Program                  246 ms   91%
-    parse                  1.3 ms   <1%
-    type check             6.0 ms    2%
-    compile-time code      5.2 ms    2%
-    codegen                4.1 ms    2%  cranelift 0.134.4 · 10 threads
-    link                   229 ms   85%  lld 23.1.7 via cc 21.0.0
+  build.jai                 36 ms    7%  build script
+    compile                 14 ms    3%
+    run                     22 ms    4%
+  Program                  474 ms   93%
+    parse                  1.0 ms   <1%
+    type check             6.9 ms    1%
+    compile-time code      9.1 ms    2%
+    codegen                7.9 ms    2%  cranelift 0.134.4 · 10 threads
+    link                   449 ms   88%  lld 23.1.7 via cc 21.0.0
   output                 bin/hello
-✓ built debug [unoptimized] in 0.27 s
+✓ built debug [unoptimized] in 0.51 s
 ```
 
-The program can't run here, so use `jacket build`. Linking for another system needs that system's linker and C library; [Toolchains](other-targets.md#toolchains) says how Jacket finds them. For targets with a name, such as `wasm32-wasi` and the boards, `jacket build --target NAME` sets everything at once ([Other targets](other-targets.md)).
+Linking for another system needs its linker and C library, which [Toolchains](other-targets.md#toolchains) explains how to get.
 
-## Building several programs from one file
-
-Call `build_program` once for each program. The options are a value, so change the name between the calls.
-
-```jai fragment program=../examples/build-recipes/several/build.jai
-#import "Compiler";
-#import "Extensions/Build_Profile";
-
-#run {
-    set_build_options_dc(.{ do_output = false });
-
-    options := get_build_options();
-    apply_build_profile(*options);
-    options.output_type = .EXECUTABLE;
-    options.output_path = "bin";
-
-    options.output_executable_name = "server";
-    if !build_program(.["server/main.jai"], options, name = "server") return;
-
-    options.output_executable_name = "client";
-    build_program(.["client/main.jai"], options, name = "client");
-}
-```
-
-```console cwd=../examples/build-recipes/several
-$ jacket build
-❯ several  aarch64-apple-darwin · jaic 0.47.0
-  build.jai                 24 ms   27%  build script
-    compile                7.7 ms    9%
-    run                     16 ms   19%
-  server                    34 ms   39%
-    parse                  0.6 ms    1%
-    type check             5.7 ms    6%
-    compile-time code      5.2 ms    6%
-    codegen                4.9 ms    6%  cranelift 0.134.4 · 10 threads
-    link                    18 ms   20%  ld 27106.1 (Apple)
-  client                    30 ms   34%
-    parse                  0.7 ms    1%
-    type check             2.2 ms    2%
-    compile-time code      5.8 ms    7%
-    codegen                4.3 ms    5%  cranelift 0.134.4 · 10 threads
-      lower                1.3 ms    2%
-      emit                 2.9 ms    3%
-      unit                 0.1 ms   <1%
-    link                    17 ms   19%  ld 27106.1 (Apple)
-  output                 bin/server
-  output                 bin/client
-✓ built debug [unoptimized] in 0.09 s
-```
-
-`jacket run` runs the program built last, here `bin/client`.
-
-## Running the tests before a build
-
-A build program can run `jacket test` and stop the build when it fails. `compiler_report` ends the build with a message.
-
-```jai fragment program=../examples/build-recipes/tests/build.jai
-#import "Basic";
-#import "Compiler";
-#import "Process";
-#import "Extensions/Build_Profile";
-
-#run {
-    set_build_options_dc(.{ do_output = false });
-
-    // Run the project's tests first; a failure stops the build.
-    started, exit_code, output, errors := os_run_command("jacket", "test", capture_and_return_output = true);
-    if !started || exit_code != 0 {
-        compiler_report(tprint("tests failed:\n%%", output, errors));
-        return;
-    }
-
-    options := get_build_options();
-    apply_build_profile(*options);
-    options.output_type = .EXECUTABLE;
-    options.output_executable_name = "hello";
-
-    build_program(.["main.jai"], options);
-}
-```
-
-```console cwd=../examples/build-recipes/tests
-$ jacket build
-❯ tests  aarch64-apple-darwin · jaic 0.47.0
-  build.jai                6.45 s   99%  build script
-    compile                9.2 ms   <1%
-    run                     17 ms   <1%
-    programs run           6.42 s   99%  jacket (6.42 s)
-  Program                   36 ms    1%
-    parse                  0.8 ms   <1%
-    type check             6.0 ms   <1%
-    compile-time code      5.4 ms   <1%
-    codegen                5.1 ms   <1%  cranelift 0.134.4 · 10 threads
-    link                    19 ms   <1%  ld 27106.1 (Apple)
-  output                 target/out/host/debug/hello
-✓ built debug [unoptimized] in 6.49 s
-```
-
-The tests are in `tests/add.jai`, which loads `main.jai` ([Testing](testing.md)).
+Two jobs need no build program at all. Stripping symbols is `strip = true` in a [profile](../tools/build-profiles.md#keys), and building for WebAssembly or a board is `jacket build --target`, the subject of [Other targets](other-targets.md).

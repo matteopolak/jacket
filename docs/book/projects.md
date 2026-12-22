@@ -1,117 +1,120 @@
 # Projects
 
-So far programs have been single files and a `modules` folder, each run by its path. Real code also has a name, tests and settings, and the tools need to agree on all of them. `jacket.toml` holds that in one place: `jacket build`, `jacket lint`, `jacket fmt`, `jacket test` and the editor all read it.
+The calculator has grown to the point where another program could want it, and most of what surrounds the code from here on, such as tests, benchmarks and documentation, is easier once it's a project of its own.
 
-The examples here use `slugs`, a library small enough that each tool's output fits on the page. It turns a title such as "Hello, World!" into a URL slug, `hello-world`.
+## What makes a folder a project
 
-## A library project
+A project is a folder with a `jacket.toml` in it. When you run `jacket` anywhere inside, it looks upward for that file and takes its settings from there, so `jacket check` does the same thing in the root as it does three folders down. `jacket new` creates a folder with the file already in it, and `jacket init` adds one to the folder you're in.
 
-`jacket new` made a program in [Getting started](getting-started.md). With `--lib` it makes a library instead, a module other code imports:
+The settings that matter first are under `[project]`. `entry` names the file that a command starts from when you don't give one.
+
+## A library
+
+The calculator has been a module under its program's `modules` folder. To give it a life of its own, ask for a library instead of a program:
 
 ```console cwd=../examples/projects/new
-$ jacket new slugs --lib
-❯ slugs  new library
+$ jacket new calc --lib
+❯ calc  new library
   created    jacket.toml
   created    module.jai
-  next       cd slugs && jacket check
-✓ created slugs
+  next       cd calc && jacket check
+✓ created calc
 ```
 
-The `jacket.toml` it writes looks like this, apart from a `[toolchain]` table recording the Jacket version that made it:
+Here the entry is `module.jai`, the file an `#import` reads, and there's no `build.jai`, since a library is compiled by whoever imports it. The generated `jacket.toml` also has a `[package]` table with a name and a version, which matters once [somebody depends on it](dependencies.md):
 
 ```toml
 [project]
 entry = ["module.jai"]
 
 [package]
-name = "slugs"
+name = "calc"
 version = "0.1.0"
 ```
 
-`[project] entry` lists the files the tools start from. `[package]` gives the library its name for other projects that depend on it, covered in [Dependencies](dependencies.md). A project without an `entry` uses the first of `build.jai`, `first.jai`, `main.jai`, `src/main.jai` and `module.jai` that exists.
+Moving the calculator in is a matter of putting its four files in this folder. `module.jai` keeps what it had, the public types, `calculate` and the `#assert` checks, and loads the other three. Checking a library type checks it without producing anything:
 
-Replace the generated `module.jai` with the library's one procedure:
-
-```jai fragment program=../examples/projects/slugs/module.jai
-#import "Basic";
-
-// Turns a title into a URL slug: lowercase words joined by `-`.
-//
-// ```jai
-// assert(slugify("Hello, World!") == "hello-world");
-// ```
-//
-// - title: the text to convert.
-slugify :: (title: string) -> string {
-    builder: String_Builder;
-    pending_dash := false;
-
-    for title {
-        c := it;
-        if c >= #char "A" && c <= #char "Z" c += 32;
-
-        if (c >= #char "a" && c <= #char "z") || (c >= #char "0" && c <= #char "9") {
-            if pending_dash && builder_string_length(*builder) > 0 append(*builder, "-");
-            pending_dash = false;
-            append(*builder, string.{ 1, *c });
-        } else {
-            pending_dash = true;
-        }
-    }
-
-    return builder_to_string(*builder);
-}
-```
-
-The comment above `slugify` is its documentation, and the example inside it is a test. A library has no `main`, so `jacket check` type-checks it without building a program. It prints nothing when the code is fine.
-
-```console cwd=../examples/projects/slugs
+```console cwd=../examples/calc-library/calc
 $ jacket check
-❯ slugs  aarch64-apple-darwin · jaic 0.47.0
-  front end                 12 ms  100%
-✓ checked in 0.01 s
+❯ calc  aarch64-apple-darwin · jaic 0.47.0
+  front end                 18 ms  100%
+✓ checked in 0.02 s
 ```
 
-## Where imports are found
+One thing a library can't currently do under `jacket check` is declare `#module_parameters`, which the compiler only accepts in a module that's being imported, so the token listing is left out of this copy.
 
-`#import "slugs"` finds the library the way [Files and modules](modules.md) describes: in a `modules` folder next to the importing file, then in the import path, then in the standard library. `[project] import-path` adds folders to the import path for every tool at once:
+## Using it from another program
+
+The compiler searches the standard library and a `modules` folder beside your program. Anywhere else has to be listed in `import-path`, relative to the `jacket.toml` that names it. With the program in a folder next to the library, that's the parent folder:
 
 ```toml
 [project]
 entry = ["main.jai"]
-import-path = ["vendor", "../shared"]
+import-path = [".."]
 ```
 
-Paths are relative to the `jacket.toml`. Libraries fetched from git are found without listing them here, as [Dependencies](dependencies.md) shows.
+`#import "calc";` then finds `../calc/module.jai`:
+
+```jai fragment program=../examples/calc-library/app/main.jai
+main :: () {
+    variables := Variable.[.{ "width", 12 }, .{ "height", 5 }];
+    area, error := calculate("width * height", variables, .[]);
+```
+
+```console cwd=../examples/calc-library/app
+$ jacket run
+❯ app  aarch64-apple-darwin · jaic 0.47.0
+  front end                 20 ms   25%
+  prepare output           2.0 ms    2%
+  codegen                   18 ms   22%  cranelift 0.134.4 · 10 threads
+  link                      18 ms   22%  ld 27106.1 (Apple)
+  unaccounted               22 ms   28%
+  output                 target/out/host/debug/main
+✓ built debug [unoptimized] in 0.08 s
+  running    target/out/host/debug/main
+area = 60
+```
+
+A path on your own disk is fine while you're working on both at once. When the library lives in somebody else's repository, a [dependency](dependencies.md) is the better tool.
 
 ## Formatting
 
-`jacket fmt` rewrites files into one layout, so a review never argues about spacing. `--check` reports what it would change and exits with an error, which is the form to run in CI. Here a careless edit wrote `c+=32` without spaces:
+`jacket fmt` rewrites every Jai file in the project in the standard style. In CI you usually want to be told without anything being changed, which is what `--check` does. Take a small addition somebody has made in a hurry:
 
-```console cwd=../examples/projects/lint/slugs fails
+```jai fragment program=../examples/projects/lint/calc/module.jai
+// Adds up a history of results.
+total :: (history: [] float64) -> float64 {
+    sum: float64;
+    count := 0;
+    for history sum+=it;
+    return sum;
+}
+```
+
+```console cwd=../examples/projects/lint/calc fails
 $ jacket fmt --check .
-./module.jai:17
+./module.jai:5
 help: run again without --check to format them; each rule is described at https://jacket.matteopolak.com/format-rules
 ```
 
-`jacket fmt .` fixes it. [jaifmt](../tools/jaifmt.md) has the settings.
+It names the first line in each file that it would change. Options such as the indent width go under `[format]`.
 
 ## Linting
 
-`jacket lint` reads the project for mistakes the compiler allows. The same edit left a variable behind:
+The linter looks for code that compiles but probably isn't what you meant:
 
-```console cwd=../examples/projects/lint/slugs warns
+```console cwd=../examples/projects/lint/calc warns
 $ jacket lint
 warning[unused_variable]: unused variable `count`
-   ╭─[module.jai:13:5]
-12 │     pending_dash := false;
-13 │     count := 0;
+   ╭─[module.jai:4:5]
+ 3 │     sum: float64;
+ 4 │     count := 0;
    ·     ━━━━━
-14 │
+ 5 │     for history sum+=it;
    ╰─
 help: remove it
    │
-13 -     count := 0;
+ 4 -     count := 0;
    │
    = note: `unused_variable` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/unused_variable
@@ -119,17 +122,17 @@ help: remove it
 ✓ linted 1 file (1 program checked)  1 warning
 ```
 
-The `help:` lines are a fix, and `jacket lint --fix` applies it. Each rule has a level, `allow`, `warn` or `deny`, and the `[lint]` table changes them for the project:
+Every finding names its rule, and `jacket lint --fix` applies the changes that are safe to make by machine. You can decide how much each rule matters for your project in `jacket.toml`, with `allow`, `warn` or `deny`, where `deny` makes the command fail:
 
 ```toml
 [lint.rules]
 unused_variable = "deny"
 ```
 
-A `deny` finding fails `jacket lint`, which makes it a gate in CI. The [lint rules](../reference/lint-rules.md) page lists every rule. Some of them find memory bugs, which [Memory safety and the linter](memory-safety.md) covers.
+A misspelled key in `jacket.toml` is an error that suggests the right one, and `jacket config show` prints the settings in effect along with where each came from.
 
-## In the editor
+## In your editor
 
-The language server, `jacket lsp`, gives an editor completion, go to definition, hover documentation, the compiler's errors and the linter's findings as you type, all from the same `jacket.toml`. Install the [VS Code extension](../editors/vscode-extension.md) the [Neovim plugin](../editors/neovim-plugin.md) or the [Emacs package](../editors/emacs.md); each starts it for you. The editor also checks `jacket.toml` itself, with hovers for every key ([`jacket.toml` in the editor](../editors/jacket-toml-in-the-editor.md)).
+`jacket lsp` is a language server, and there are extensions for [VS Code](../editors/vscode-extension.md), [Neovim](../editors/neovim-plugin.md) and [Zed](../editors/zed-extension.md), with notes for [other editors](../editors/other-editors.md). It runs the same compiler and linter you do, reading the same `jacket.toml`, so what's underlined as you type is what `jacket check` and `jacket lint` would say.
 
-Every command `jacket` has, and every key of `jacket.toml`, is in the [jacket reference](../tools/jacket.md).
+[jacket](../tools/jacket.md) describes every key of `jacket.toml`, [jaifmt](../tools/jaifmt.md) the formatting options and [jailint](../tools/jailint.md) the rules.

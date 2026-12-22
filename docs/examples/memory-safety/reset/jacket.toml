@@ -1,0 +1,3 @@
+[project]
+entry = ["main.jai"]
+import-path = ["../../calc-library"]

@@ -1,0 +1,10 @@
+[project]
+entry = ["module.jai"]
+
+[package]
+name = "calc"
+version = "0.1.0"
+
+[doc]
+description = "Evaluates lines of arithmetic."
+url = "https://calc.example.com"

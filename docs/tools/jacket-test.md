@@ -201,7 +201,7 @@ CI runs it for the four OSes in the stdlib type-check job ([testing](../maintain
 
 ## Running
 
-Examples of every flag are in the [book chapter](../book/testing.md#running-tests).
+The common flags are shown in the [book chapter](../book/testing.md#running-tests), and every flag is in the [command-line reference](../reference/tools.md#testing).
 
 - Each unit test runs as `tests --run NAME` in its own process, `-j` at a time (default: the machine's threads). `@slow` tests start first, and `@serial` ones run last, alone.
 - With `--interp` or `--no-isolation`, tests are batched `-j` ways per process, because every `-interp` process compiles again. A crash fails that test, and a new process picks up at the next one.

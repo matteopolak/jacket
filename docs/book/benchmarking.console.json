@@ -2,44 +2,20 @@
   "blocks": [
     [
       {
-        "command": "jacket bench short_title long_title",
-        "output": "\u001b[1m❯ slugs\u001b[0m  \u001b[2mbench\u001b[0m\n  short_title      95.87 ns \u001b[2m±\u001b[0m \u001b[2m0.278\u001b[0m       \u001b[2m-\u001b[0m      1 allocs\n  long_title       226.7 ns \u001b[2m±\u001b[0m \u001b[2m2.033\u001b[0m       264.6 MB/s     1 allocs\n\u001b[32m✓\u001b[0m 2 benchmarks in 2.34 s\n\n\u001b[2mshort_title: 1 of 50 measurements are outliers (1 low mild)\u001b[0m\n\u001b[2mlong_title: 2 of 30 measurements are outliers (2 low mild)\u001b[0m"
-      }
-    ],
-    [
-      {
-        "command": "jacket bench many_titles",
-        "output": "\u001b[1m❯ slugs\u001b[0m  \u001b[2mbench\u001b[0m\n  many_titles      10.45 µs \u001b[2m±\u001b[0m \u001b[2m0.040\u001b[0m       9.572 M/s      100 allocs\n\u001b[32m✓\u001b[0m 1 benchmark in 0.92 s"
-      }
-    ],
-    [
-      {
-        "command": "jacket bench --exact long_title",
-        "output": "\u001b[1m❯ slugs\u001b[0m  \u001b[2mbench\u001b[0m\n  long_title       215.7 ns \u001b[2m±\u001b[0m \u001b[2m0.654\u001b[0m       278.2 MB/s     1 allocs\n\u001b[32m✓\u001b[0m 1 benchmark in 1.13 s"
+        "command": "jacket bench",
+        "output": "\u001b[1m\u276f calc\u001b[0m  \u001b[2mbench\u001b[0m\n  one_line         271.9 ns \u001b[2m\u00b1\u001b[0m \u001b[2m0.865\u001b[0m       125.1 MB/s\n  long_sum         48.22 \u00b5s \u001b[2m\u00b1\u001b[0m \u001b[2m0.098\u001b[0m       20.74 M/s\n\u001b[32m\u2713\u001b[0m 2 benchmarks in 3.61 s\n\n\u001b[2mone_line: R\u00b2 1.000 after 2 attempts\u001b[0m"
       }
     ],
     [
       {
         "command": "jacket bench --save-baseline main",
-        "output": "\u001b[1m❯ slugs\u001b[0m  \u001b[2mbench\u001b[0m\n  short_title      96.72 ns \u001b[2m±\u001b[0m \u001b[2m0.329\u001b[0m       \u001b[2m-\u001b[0m      1 allocs\n  long_title       215.8 ns \u001b[2m±\u001b[0m \u001b[2m0.464\u001b[0m       278.1 MB/s     1 allocs\n  many_titles      10.57 µs \u001b[2m±\u001b[0m \u001b[2m0.022\u001b[0m       9.460 M/s      100 allocs\n  \u001b[2msaved     \u001b[0m baseline target/keep/bench-baselines/main.json\n\u001b[32m✓\u001b[0m 3 benchmarks in 3.38 s\n\n\u001b[2mlong_title: 4 of 30 measurements are outliers (2 high mild, 2 high severe)\u001b[0m"
+        "output": "\u001b[1m\u276f calc\u001b[0m  \u001b[2mbench\u001b[0m\n  one_line         289.2 ns \u001b[2m\u00b1\u001b[0m \u001b[2m3.774\u001b[0m       117.6 MB/s\n  long_sum         52.02 \u00b5s \u001b[2m\u00b1\u001b[0m \u001b[2m0.628\u001b[0m       19.22 M/s\n  \u001b[2msaved     \u001b[0m baseline target/keep/bench-baselines/main.json\n\u001b[32m\u2713\u001b[0m 2 benchmarks in 3.70 s\n\n\u001b[2mone_line: 6 of 50 measurements are outliers (2 low mild, 1 high mild, 3 high severe)\u001b[0m\n\u001b[2mlong_sum: R\u00b2 0.996 after 2 attempts; 2 of 30 measurements are outliers (1 high mild, 1 high severe)\u001b[0m"
       }
     ],
     [
       {
-        "command": "jacket bench --baseline main long_title",
-        "output": "\u001b[1m❯ slugs\u001b[0m  \u001b[2mbench · baseline main\u001b[0m\n  long_title       1.264 µs \u001b[2m±\u001b[0m \u001b[2m0.002\u001b[0m       47.48 MB/s     49 allocs  \u001b[31m▲ 370.1%\u001b[0m\n\u001b[32m✓\u001b[0m 1 benchmark in 1.25 s\n\n\u001b[2mlong_title: 2 of 30 measurements are outliers (1 low mild, 1 high severe)\u001b[0m"
-      }
-    ],
-    [
-      {
-        "command": "jacket bench --baseline main long_title",
-        "output": "\u001b[1m❯ slugs\u001b[0m  \u001b[2mbench · baseline main\u001b[0m\n  long_title       230.3 ns \u001b[2m±\u001b[0m \u001b[2m0.834\u001b[0m       260.5 MB/s     1 allocs  \u001b[32m▼ 14.3%\u001b[0m\n\u001b[32m✓\u001b[0m 1 benchmark in 1.56 s\n\n\u001b[2mlong_title: 2 of 30 measurements are outliers (2 high mild)\u001b[0m"
-      }
-    ],
-    [
-      {
-        "command": "jacket bench --baseline main --max-regression 10 long_title",
-        "output": "\u001b[1m❯ slugs\u001b[0m  \u001b[2mbench · baseline main\u001b[0m\n  long_title       1.286 µs \u001b[2m±\u001b[0m \u001b[2m0.012\u001b[0m       46.66 MB/s     49 allocs  \u001b[31m▲ 378.4%\u001b[0m\n\u001b[31m×\u001b[0m 1 benchmark in 1.21 s  \u001b[31m1 error\u001b[0m\n\n\u001b[2mlong_title: 2 of 30 measurements are outliers (1 high mild, 1 high severe)\u001b[0m\n\u001b[1;31merror:\u001b[0m long_title is 378.4% slower than the baseline (limit 10%)"
+        "command": "jacket bench --baseline main one_line",
+        "output": "\u001b[1m\u276f calc\u001b[0m  \u001b[2mbench \u00b7 baseline main\u001b[0m\n  one_line         484.4 ns \u001b[2m\u00b1\u001b[0m \u001b[2m3.619\u001b[0m       70.20 MB/s      \u001b[31m\u25b2 76.5%\u001b[0m\n\u001b[32m\u2713\u001b[0m 1 benchmark in 2.35 s\n\n\u001b[2mone_line: R\u00b2 0.998 after 2 attempts\u001b[0m"
       }
     ]
   ]

@@ -1,229 +1,82 @@
 # Documenting a library
 
-Documentation that lives apart from the code goes stale. `jacket doc` turns the comments above your declarations into a website: a page for every module and every item, search, and your own Markdown pages. The examples in those comments are checked by `jacket test` and can be run in the browser.
+You may have noticed that the calculator library's declarations have comments above them, some with little programs inside. Those comments are all `jacket doc` needs to build a website for a library, with a page for each thing it exports and a search box.
 
-## A documented module
+## Doc comments
 
-Comments directly above a declaration are its documentation, written in Markdown. The comment at the top of `module.jai` documents the module.
+Any run of `//` lines directly above a declaration, with no blank line in between, documents it, and the text is Markdown. This is what `calculate` has:
 
-```jai fragment
-// Slugs for URLs: `slugify` turns a title into lowercase words joined by `-`.
+```jai fragment program=../examples/calc-library/calc/module.jai
+// Evaluates one line of arithmetic.
 //
 // ```jai
-// assert(slugify("Many  Spaces") == "many-spaces");
-// ```
-
-#import "Basic";
-#import "String";
-
-// Turns a title into a URL slug: lowercase words joined by `-`.
-// Cut it down with [shortened].
-//
-// ```jai
-// assert(slugify("Hello, World!") == "hello-world");
+// width := Variable.{ "width", 12 };
+// area, error := calculate("width * 2", .[width], .[]);
+// assert(area == 24 && !error);
 // ```
 //
-// - title: the text to convert.
-slugify :: (title: string) -> string {
-    // ...
-}
-
-// How [`shortened`] cuts.
-Cut :: enum {
-    // Cut at the limit, even in a word.
-    HARD;
-    // Cut at the last dash before the limit.
-    AT_DASH;
-}
-
-// Options for [`shortened`].
-Short_Options :: struct {
-    // The most bytes to keep.
-    limit := 40;
-    // Where to cut.
-    cut := Cut.AT_DASH;
-}
-
-// The start of `slug`, cut as `options` say.
+// - source: the line, such as `max($1, width) * 2`.
+// - variables: the names the line can use, each a [Variable].
+// - history: earlier results, which the line calls `$1`, `$2` and so on.
 //
-// ```jai
-// options: Short_Options;
-// options.limit = 5;
-// assert(shortened("hello-world", options) == "hello");
-// ```
-//
-// - slug: a slug from [slugify].
-// - options: the limit and where to cut.
-shortened :: (slug: string, options: Short_Options) -> string {
-    // ...
-}
+// Returns the value, or a message that points at the mistake. The message is
+// allocated with the context's allocator.
+calculate :: (source: string, variables: [] Variable, history: [] float64) -> value: float64, error: string {
 ```
+
+The first sentence is used as the summary in lists and search results, so make it say what the thing does. After that, write what the signature can't tell a reader, such as when the call fails and who owns the memory that comes back.
+
+A list item that begins with a parameter's name documents that parameter. Struct fields and enum members take a comment above them or at the end of their line. A name in square brackets, like `[Variable]` or `[Variable.name]`, becomes a link to that item's page, and `jacket lint` warns when a link doesn't resolve.
+
+The comment at the very top of `module.jai` documents the module as a whole, and is the natural place for a first example.
+
+## Examples are tests
+
+The `jai` block above also runs under `jacket test`, as you saw in [Testing](testing.md#doc-tests). That matters more on a website than in the source, because a reader will copy it. An example that only prints something proves little, so end it with an `assert`.
+
+On the built site each example also gets a Run button and an editor, with the compiler running in the reader's browser. There is nothing to install or configure for that.
+
+## Building the site
+
+From the library's folder:
+
+```console cwd=../examples/calc-library/calc
+$ jacket doc --check
+❯ doc  check
+  modules    1 · 4 items (1 procedures)
+  examples   1 programs
+✓ documented in 0.44 s
+```
+
+`--check` builds everything in memory and fails on a link that leads nowhere, or on a public signature that mentions a type with no page. It's worth running in CI. To write the site out:
 
 ```sh
 jacket doc --out site
-```
-
-Serve `site/` with a static server that finds `/api/Basic/print` in `api/Basic/print.html`. `python3 -m http.server` does not, and opening the files directly loses the styles because links are absolute:
-
-```sh
 npx serve site
 ```
 
-## Writing doc comments
+The second line serves it locally. Use a server like that one, which resolves `/api/calc` to `api/calc.html`; opening the files directly from disk loses the styles, because the links are absolute.
 
-A doc comment is the run of `//` lines directly above a declaration, with no blank line between. `///` works too, and so does a `/* */` block that ends directly above it. One space after the marker is removed. A line of only `-----` or `=====` ends the run.
+What the site contains is what the module exports. Declarations under `#scope_module`, such as the calculator's tokenizer and parser, don't appear.
 
-Start with a sentence that says what the item does, because it is the summary in lists and search results. Say what a function returns and when it fails; leave out what the signature already says.
+## Making it yours
 
-- **Parameters.** Either a list item starting with the name, `- title: the text to convert.`, or a comment above the parameter or after it.
-- **Fields and enum members.** A comment above, or at the end of the same line.
-- **Links.** `[slugify]`, ``[`slugify`]``, `[Cut.HARD]`, `[Short_Options.limit]` and `[text](slugify)` link to the item, wherever it is in your library. A name that doesn't resolve stays plain text, and `jacket lint` reports it as `broken_doc_link`. Link to other modules with `[Basic.print]`. Ordinary URLs work as in any Markdown.
-- **Aliases.** `hello :: Impl.hello;` with no comment of its own shows the target's docs, so document the target once.
-- **Experimental.** A line that is exactly `@experimental` marks an item, or a whole module when it is in the module comment, with a badge.
-- **Types.** A type in a signature links to its page. The build fails when it has none, so document the types your public API uses or re-export them.
-
-Markdown lists, tables and code all work.
-
-### Examples
-
-Every ```` ```jai ```` block in a doc comment runs as a test with `jacket test`:
-
-```jai fragment
-// Counts the words in `text`.
-//
-// ```jai
-// assert(count_words("one two three") == 3);
-// ```
-```
-
-A block that is only statements becomes the body of a procedure with `Basic` and your library imported. A block with its own `main` is used as written. A failed `assert` fails the test, so end examples with one rather than a `print` nobody checks.
-
-The words after `jai` change what happens:
-
-| Fence | The example is |
-| --- | --- |
-| ```` ```jai ```` | built and run; must exit 0 |
-| ```` ```jai,no_run ```` | only type-checked: for files, the network, a window |
-| ```` ```jai,compile_fail ```` | expected not to compile: to show what is rejected |
-| ```` ```jai,should_fail ```` | built and run; must fail |
-| ```` ```jai,ignore ```` | not checked: for a fragment that can't stand alone |
-
-Put `#import` lines inside the block when it needs more than `Basic`:
-
-```jai fragment
-// ```jai,no_run
-// #import "File";
-// text := read_entire_file("title.txt");
-// print("%\n", slugify(text));
-// ```
-```
-
-Platform limits go after a comma: `jai,skip_on(wasm)`, `jai,only(linux, macos)`, `jai,needs(network)`, `jai,timeout(5)`. To apply one to every example in a library, put a `// test:` line in a comment of its own after the module docs at the top of `module.jai`, with a blank line on each side:
-
-```jai fragment
-// Slugs for URLs.
-//
-// ```jai
-// assert(slugify("Many  Spaces") == "many-spaces");
-// ```
-
-// test: skip_on(.WASM, reason = "uses the file system")
-
-#import "Basic";
-```
-
-On the site every example has Copy, Run and an editor: change the code in place and press Run (or Ctrl/Cmd+Enter). The browser compiler comes with `jacket`, so there is nothing to install. The site has its own [playground](../tools/jacket-doc.md#playground), and examples get an "Open in playground" link (`playground` in `[doc]` points them elsewhere). `--no-playground` leaves it out, and then the Run button is disabled and says why.
-
-Don't indent code to show it. An indented block is never run, and `jacket doc` warns about it.
-
-Use two fences in a row, ```` ```jai before ```` and ```` ```jai after ````, in a Markdown page to show a change side by side.
-
-## Settings
-
-`[doc]` in `jacket.toml` sets the rest. `jacket doc` with no path reads it from the nearest `jacket.toml`.
+The defaults come from the folder's name, and a `[doc]` table in `jacket.toml` overrides them. The calculator sets a description and the address the site will live at, which `jacket doc` asks for so that search engines can be pointed at the right copy:
 
 ```toml
-[project]
-entry = ["src/Slugs/module.jai"]
-import-path = ["src"]
-
 [doc]
-path = "src"                             # a module, or a folder of modules
-name = "Kit"                             # header and page titles
-description = "Small text helpers for Jai programs."
-home = "notes/home.md"                   # the front page; default: name and description
-repo = "https://github.com/me/kit"       # turns on Source links
-url = "https://kit.example.com"          # canonical links, sitemap.xml, robots.txt
-logo = "assets/logo.svg"
-pages-title = "Guides"                   # sidebar heading for the pages below
-
-[[doc.category]]                         # headings in the sidebar and on the front page
-name = "Text"
-modules = ["src/**"]
-
-[[doc.group]]                            # folding groups inside a heading
-name = "Slugs"
-modules = ["src/Slugs"]
-
-[[doc.group]]
-name = "Words"
-modules = ["src/Words"]
-
-[[doc.page]]                             # a Markdown page under pages-title
-file = "notes/getting-started.md"
-name = "Getting started"
-
-[[doc.section]]                          # a heading of its own, split from one file
-file = "notes/recipes.md"
-name = "Recipes"
+description = "Evaluates lines of arithmetic."
+url = "https://calc.example.com"
 ```
 
-Paths are relative to `jacket.toml`. A command-line flag (`--name`, `--repo`, `--out`) wins over the setting.
+`repo` turns on links to the source, and you can add Markdown pages of your own:
 
-- **`path`** is one library: a folder with `module.jai`, or a folder of modules. Every folder with a `module.jai` is a module, except `internal/` and `tests/`. Your own folder is on the import path, so modules can import each other.
-- **Categories** group modules under headings. A module goes under the last category whose pattern matches its folder. Add `badge = "labs"` (and `tip`, `color`) to mark its modules and items.
-- **Groups** fold modules inside a heading. Once you have any, every module must be in one.
-- **Pages** are plain Markdown files. The header's link goes to the first. A relative link between pages and to `../api/Module/item/` works.
-- **A book** (`[doc.book] file = "notes/book/README.md"`) is a set of chapters read in order, with its own header link and sidebar, and programs the reader can edit and run on the page. This book is one. [jacket doc](../tools/jacket-doc.md) shows how the contents file lists the chapters.
-- **Sections** split one file into many pages: the text before the first `##` is the overview, each `##` is a folding group in the sidebar, and each `###` is a page titled with the heading. A link to `file.md#heading` goes to that heading's page.
-
-  ```md
-  # Recipes
-
-  Short answers for common jobs.
-
-  ## URLs
-
-  ### Make a blog URL
-
-  Call [`slugify`](../api/Slugs/slugify/) on the title.
-  ```
-
-A pattern that matches no module, a module in no group (once there are groups) and a colour that isn't `#hex` or a plain name are errors.
-
-`jacket test` needs to know where the library is when it isn't the current folder: pass `--path src/Slugs`, or set `[test] paths = ["src/**"]` once so the doc examples run along with the tests.
-
-## Building and checking
-
-```sh
-jacket doc                    # the [doc] library, into target/out/doc
-jacket doc --check            # build in memory and check links; writes nothing
-jacket doc --module Slugs     # only this module, for a quick look
-jacket doc --base-url /kit/ --version 1.2.0
+```toml
+[[doc.page]]
+file = "notes/syntax.md"
+name = "Writing a line"
 ```
 
-`--check` fails on links to files that weren't written, types in signatures with no page to link to, and links ending in `.html`. Run it in CI.
+The pages are for what doesn't belong to any one declaration, such as a tutorial or, for the calculator, a description of what a line may contain. There are also settings for a logo, a front page, grouping many modules, and whole books like this one.
 
-`--base-url` is where the site will be served, with a slash on each side. `--version` shows in the header and turns on "since" labels when `[doc] since` names a file of releases. `--source-ref` picks the tag or branch Source links point at; by default, it is the commit you built from.
-
-`jacket test --doc` runs only the examples, and `jacket test --doc --check-only --os windows` type-checks them for another OS without running anything.
-
-## Publishing
-
-The output is static files. Upload `target/out/doc` to any host, for example GitHub Pages from a workflow that runs `jacket doc --base-url /kit/ --version $TAG`. Set `url` so pages carry canonical links and the build writes `sitemap.xml`.
-
-## Related
-
-- [Testing](testing.md) for how examples run as tests.
-- [Doc comments](../tools/doc-comments.md) for how the editor reads them.
-- [jacket doc](../tools/jacket-doc.md) for how the site is built and themed.
+The site is static files, so any host will do, including GitHub Pages. Pass `--base-url` if it will live below the root. [jacket doc](../tools/jacket-doc.md) has all the settings, and [Doc comments](../tools/doc-comments.md) has the precise rules, which the editor's hover follows as well.

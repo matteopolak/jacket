@@ -1,0 +1,7 @@
+[project]
+entry = ["main.jai"]
+import-path = ["../../../calc-library"]
+
+[target.wasi]
+triple = "wasm32-wasi"
+runner = "wasmtime {exe}"

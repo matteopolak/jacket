@@ -1,54 +1,31 @@
 # Memory safety and the linter
 
-With [manual memory](memory.md), lifetimes are the program's to track. `jacket lint` follows pointers through your program and reports the ones used after their memory is gone: freed blocks, reset temporary storage, returned stack frames and arrays that moved when they grew. It also reports allocations nobody frees. The rules are in [jailint](../tools/jailint.md#lifetime-rules).
+The calculator hands back its error message in memory from the context's allocator, and in [the memory chapter](memory.md) we pointed that allocator at temporary storage. Nothing in the language stops you from resetting that storage and printing the message afterwards. `jacket lint` is what notices. It follows pointers through your procedures, and into the ones they call, and reports memory that's used after it's gone.
 
-## What it catches
+## Used after a reset
 
-| Rule | Bug | Default |
-| --- | --- | --- |
-| `use_after_free` | memory read after it was freed or its temporary storage was reset | deny |
-| `double_free` | the same memory freed twice | deny |
-| `returned_local_address` | a pointer to a local returned from its procedure | deny |
-| `pointer_into_resizable` | a pointer into a `[..]` array kept across a call that grows it | warn |
-| `leaked_allocation`, `leaked_temporary` | an allocation nothing frees | warn |
-| `remove_in_for` | a removal inside `for` that skips the next element | warn |
-| `temp_storage_escape` | temporary storage kept in a global or returned | allow |
-| `pointer_lifetime` | the general rule: also moves, removals and workers | allow |
-
-## Temporary storage that outlives a reset
-
-A helper returns an error whose text it built with `tprint`. The caller resets temporary storage and then prints the error:
+Here two lines are in the wrong order:
 
 ```jai fragment program=../examples/memory-safety/reset/main.jai
-#import "Basic";
-
-Err :: struct {
-    message: string;
-}
-
-check :: (n: int) -> Err {
-    return .{ message = tprint("bad %", n) };
-}
-
 main :: () {
-    e := check(3);
+    _, error := calculate("depth * 2", .[], .[],, allocator = temp);
     reset_temporary_storage();
-    print("%\n", e.message);
+    print("%\n", error);
 }
 ```
 
 ```console cwd=../examples/memory-safety/reset fails
 $ jacket lint main.jai
-error[use_after_free]: `e.message` is used after its temporary storage was reset
-   ╭─[main.jai:14:18]
-11 │ main :: () {
-12 │     e := check(3);
-   ·          ──────── storage derived here
-13 │     reset_temporary_storage();
+error[use_after_free]: `error` is used after its temporary storage was reset
+   ╭─[main.jai:7:18]
+ 4 │ main :: () {
+ 5 │     _, error := calculate("depth * 2", .[], .[],, allocator = temp);
+   ·                 ─────────────────────────────────────────────────── storage derived here
+ 6 │     reset_temporary_storage();
    ·     ───────────────────────── storage invalidated here
-14 │     print("%\n", e.message);
-   ·                  ━━━━━━━━━
-15 │ }
+ 7 │     print("%\n", error);
+   ·                  ━━━━━
+ 8 │ }
    ╰─
    = help: use it before the reset, or copy it into owned storage before resetting
    = note: `use_after_free` is `deny` by default
@@ -57,11 +34,13 @@ error[use_after_free]: `e.message` is used after its temporary storage was reset
 × lint found problems in 1 file (1 program checked)  1 error
 ```
 
-`check` has no annotation saying it returns temporary storage: the linter reads its body. That works through any number of calls, through struct fields and through wrappers. A `destroy :: (n: *Node) { free(n); }` frees its argument as far as the linter is concerned, with no note.
+Nothing told the linter that `calculate` returns a string allocated from temporary storage. It read the body of `calculate`, and of the procedures that build the message, which is why there are no lifetime annotations to write or keep up to date.
 
-Fix it by printing before the reset, or by building the message with `sprint` and freeing it when you are done.
+The same analysis catches memory that is read or freed again after `free`, a pointer into a `[..]` array that was kept while the array grew and moved, and a `for` loop that removes elements and skips one as a result.
 
 ## Addresses of locals
+
+The older mistake of returning a pointer into your own stack frame is an error too:
 
 ```jai fragment program=../examples/memory-safety/locals/main.jai
 first_char :: (s: string) -> *u8 {
@@ -91,8 +70,6 @@ error[returned_local_address]: this returns the address of the local `buffer`, w
 ## Allocations nobody frees
 
 ```jai fragment program=../examples/memory-safety/leaks/main.jai
-#import "Basic";
-
 greeting :: (name: string) -> string {
     return sprint("hello, %", name);
 }
@@ -118,11 +95,76 @@ warning[leaked_temporary]: the memory `greeting` allocates is only measured and 
 ✓ linted 1 file (1 program checked)  1 warning
 ```
 
-`greeting` allocates because `sprint` does. Pass `,, temp` (`greeting("ada",, temp)`) when the result is only looked at.
+`greeting` allocates because `sprint` does, and the caller only measures the result. Passing `,, temp` or using `tprint` would settle it.
 
 ## Must and strict
 
-By default a lint fires only when the bug happens on **every** path. That keeps it quiet, at the cost of missing bugs that need a particular branch. Strict mode also reports what **may** happen: a free on one branch, an `array_add` that moves the array only when it is full, a foreign procedure that could keep what you pass it.
+By default, a lifetime rule reports a bug only when it happens on every path through the code. That keeps the linter quiet enough to leave on, and it means some real bugs get through. This loop keeps the last error around to print at the end:
+
+```jai fragment program=../examples/memory-safety/strict/main.jai
+    for lines {
+        _, error := calculate(it, .[], .[],, allocator = temp);
+        if error failed = error;
+
+        reset_temporary_storage();
+    }
+
+    if failed print("%\n", failed);
+```
+
+Whether `failed` points at reclaimed memory depends on whether any line was wrong, so the default mode says nothing. Strict mode reports what may happen:
+
+```console cwd=../examples/memory-safety/strict fails
+$ jacket lint --lifetime-mode strict main.jai
+error[use_after_free]: strict mode: `failed` may be used after release along a bad path; shortest bad path shown (infinitely many additional bad walks through a loop)
+   ╭─[main.jai:15:8]
+ 7 │
+ 8 │     for lines {
+   ·         ───── shortest bad path takes this condition as false
+ 9 │         _, error := calculate(it, .[], .[],, allocator = temp);
+   ·                     ────────────────────────────────────────── storage derived here
+10 │         if error failed = error;
+   ·            ───── shortest bad path takes this condition as true
+11 │
+12 │         reset_temporary_storage();
+   ·         ───────────────────────── storage invalidated here
+13 │     }
+14 │
+15 │     if failed print("%\n", failed);
+   ·        ━━━━━━
+16 │ }
+   ╰─
+   = help: use it before the reset, or copy it into owned storage before resetting
+   = note: `use_after_free` is `deny` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/use_after_free
+
+error[use_after_free]: strict mode: `failed` may be used after release along a bad path; shortest bad path shown (infinitely many additional bad walks through a loop)
+   ╭─[main.jai:15:28]
+ 7 │
+ 8 │     for lines {
+   ·         ───── shortest bad path takes this condition as false
+ 9 │         _, error := calculate(it, .[], .[],, allocator = temp);
+   ·                     ────────────────────────────────────────── storage derived here
+10 │         if error failed = error;
+   ·            ───── shortest bad path takes this condition as true
+11 │
+12 │         reset_temporary_storage();
+   ·         ───────────────────────── storage invalidated here
+13 │     }
+14 │
+15 │     if failed print("%\n", failed);
+   ·                            ━━━━━━
+   ·        ────── shortest bad path takes this condition as true
+16 │ }
+   ╰─
+   = help: use it before the reset, or copy it into owned storage before resetting
+   = note: `use_after_free` is `deny` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/use_after_free
+
+× lint found problems in 1 file (1 program checked)  2 errors
+```
+
+Each report shows the shortest path to the problem, with the way every condition on it went. Strict mode also assumes less about code it can't see into, such as foreign procedures, so expect some findings that turn out to be fine. You can run it now and then, or turn it on for a whole project:
 
 ```toml
 # jacket.toml
@@ -130,66 +172,20 @@ By default a lint fires only when the bug happens on **every** path. That keeps 
 mode = "strict"
 ```
 
-or `jacket lint --lifetime-mode strict`. Here `names` grows only when `verbose` is set, so the default mode is quiet and strict reports it:
+## What the linter can't see
 
-```jai fragment program=../examples/memory-safety/strict/main.jai
-#import "Basic";
-
-show :: (verbose: bool) {
-    names: [..] string;
-
-    array_add(*names, "ada");
-    first := *names[0];
-
-    if verbose array_add(*names, "grace");
-
-    print("%\n", first.*);
-}
-```
-
-```console cwd=../examples/memory-safety/strict warns
-$ jacket lint --lifetime-mode strict main.jai
-warning[pointer_into_resizable]: strict mode: `first` may outlive the storage or element it refers to along a bad path; shortest bad path shown (0 other bad paths)
-   ╭─[main.jai:11:18]
- 6 │     array_add(*names, "ada");
- 7 │     first := *names[0];
-   ·              ───────── pointer derived here
- 8 │
- 9 │     if verbose array_add(*names, "grace");
-   ·        ─────── shortest bad path takes this condition as true
-   ·                ────────────────────────── `names` storage invalidated here
-10 │
-11 │     print("%\n", first.*);
-   ·                  ━━━━━ pointer used here after its storage was invalidated
-12 │ }
-   ╰─
-   = help: take the pointer again after the array has grown, or keep the index instead
-   = note: `pointer_into_resizable` is `warn` by default
-   = note: see https://jacket.matteopolak.com/lint-rules/pointer_into_resizable
-
-✓ linted 1 file (1 program checked)  1 warning
-```
-
-A strict finding shows one shortest path to the bug, with each branch it takes, and how many other paths lead there. Below it are the calls the effect was found through, down into `array_add`. Strict mode is noisier; use it on code that needs a higher bar, or run it now and then.
-
-## When you still need a note
-
-The linter reads bodies, so a procedure without one has to say what it does. Put the note after the declaration:
+A procedure with no body, such as a foreign one, leaves nothing to read. A note after the declaration says what it does with memory:
 
 ```jai fragment
 ring_release :: (buffer: *void) #foreign ringlib; @FreesArgument
 make_label   :: (n: s32) -> *u8 #foreign ringlib; @Allocates
 ```
 
-The notes are listed in [declaration notes](../tools/jailint.md#declaration-notes). On a procedure with a body, effects the linter can work out are taken from the body and these notes are ignored. Notes for what a body can't show (an element sort, a logical "this frees part of its argument") still count.
-
-## When it is wrong
-
-Silence one finding with a comment and say why:
+[Declaration notes](../tools/jailint.md#declaration-notes) lists them. When the linter is wrong about your code, you can silence that one finding, preferably saying why:
 
 ```jai fragment
 // jailint: allow(pointer_into_resizable)  names was reserved for 16 above
 print("%\n", first.*);
 ```
 
-The linter stays quiet when it can't tell: a pointer passed through a procedure parameter it can't see into, a mutable global or a callback whose target it doesn't know proves nothing in the default mode. It does not look for data races between threads.
+A clean run is not a proof. Where the linter can't tell what happens to a pointer it mostly stays quiet, and it doesn't look for data races between threads at all. [jailint](../tools/jailint.md#lifetime-rules) describes each rule and its default level.
