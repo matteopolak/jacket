@@ -1,9 +1,10 @@
 # Testing
 
-`Extensions/Testing` is a unit-test library for Jai code. A test is a procedure with a `@test` note. Checks either report and carry on (`expect*`) or report and return (`require*`). It also has subtests, snapshots, property tests, and a per-test allocator that fails a test on a leak or bad free. [`jacket test`](../tools/jacket-test.md) finds the tests, builds them once and runs each in its own process.
+`Extensions/Testing` is a unit test library in which a test is a procedure with a `@test` note, checks either report and carry on (`expect*`) or report and return (`require*`), and each test runs under an allocator that fails it on a leak or bad free. It also has subtests, snapshots and property tests. [`jacket test`](../tools/jacket-test.md) finds the tests, builds them once and runs each in its own process. This file in `tests/`, with one check wrong on purpose:
 
-```jai
+```jai fragment
 #import "Basic";
+#import "String";
 #import "Extensions/Testing";
 
 parses_numbers :: () {
@@ -17,94 +18,62 @@ splits_on_commas :: (t: *Test) {
     expect_equal(parts, string.["a", "b", "c"]);
     log(t, "parts: %", parts);
 } @test @timeout(5)
-```
 
-A test is a file-level procedure that takes nothing, a `*Test`, or the arguments of its `@cases` or `@property`. `@test` goes after its body.
-
-Further notes set options for `jacket test`: `@timeout(5)`, `@only(.LINUX,.MACOS)`, `@should_fail`, `@xfail` and `@allow_leaks` (see [jacket test](../tools/jacket-test.md#writing-tests)). A note ends at the first space, so quote a note that has spaces: `@"should_fail(\"two words\")"`.
-
-## Checks, cases, snapshots and the test program
-
-### Checks
-
-Checks report at the line they are written on and return whether they held: `expect`, `expect_equal`, `expect_near`, `expect_null`, `expect_not_null`, `assert_that` and `expect_snapshot`. Each `require_` form also returns from the calling procedure.
-
-`expect_equal` compares numbers by value (an integer and a float without rounding either), strings by bytes, arrays and structs element by element, and pointers by address. A failure shows the first differing byte, a line diff for multi-line strings, the differing indexes, or the path of the first differing member.
-
-### Subtests with `*Test`
-
-`*Test` has these members:
-
-- `log` shows its text on failure.
-- `skip` and `fail` end or fail the test.
-- `temp_dir` gives a scratch folder.
-- `cleanup(callback, data)` registers a cleanup. Cleanups run in the context the test started with, so a body that sets `context.allocator` does not affect them.
-- `run(t, name, body)` runs a subtest.
-
-`jacket test parses_each_case/-7` runs one subtest.
-
-### Cases
-
-`@cases(LIST)` runs a test once per list entry as a subtest. Struct entries are spread over the arguments, and names are the values joined with `,`. The list must be reachable from file level and cannot contain spaces, so give a table a name. `all_values(T)` lists an enum's members. `run_cases` does the same by hand.
-
-```jai
 Parse :: struct { text: string; want: s64; }
 PARSE :: Parse.[.{ "1", 1 }, .{ "-7", -7 }];
 
 parses :: (text: string, want: s64) {
     expect_equal(string_to_int(text), want);
 } @test @cases(PARSE)
-```
 
-### Snapshots
-
-`expect_snapshot(t, value, name = "")` compares the printed form of a value with a file under `tests/__snapshots__/<file>/<test>.snap`.
-
-- A missing snapshot fails the test and writes `.snap.new`.
-- `jacket test --accept` keeps new and changed snapshots. `--review` shows diffs.
-- Pointers print as `<pointer>`, so keep them out of snapshotted values.
-- Commit `.snap` files and ignore `*.snap.new`.
-
-### Property tests
-
-`@property` runs the procedure on generated arguments, 100 times by default (`@property(500)` for more). Arguments can be integers, floats, bools, strings, enums, arrays, structs of those, and pointers to them.
-
-A property passes when its checks hold, or when it returns true if it returns a `bool`. `assume(condition)` discards a trial. A failing input is shrunk, and the report gives the smallest counterexample and a rerun line with the seed (`jacket test --seed N`). The same seed makes the same inputs on every OS and mode.
-
-```jai
 reversing_twice_is_the_identity :: (items: [] s64) {
-    expect_equal(reversed(reversed(items)), items);
+    copy: [..] s64;
+    copy.allocator = temp;
+    for < items array_add(*copy, it);
+    for < copy  expect_equal(it, items[copy.count - 1 - it_index]);
 } @test @property
+
+one_off :: () {
+    expect_equal(2 + 2, 5);
+} @test
 ```
 
-### Custom generators
+gives this from `jacket test`, the list of tests and times omitted:
 
-`@generate(NAME)` names a procedure `(rng: *Rng) -> T` that replaces the built-in values for type `T`. `Rng` has `rng_u64`, `rng_below`, `rng_range`, `rng_chance`, `rng_unit` and `rng.size`. Custom values are not shrunk. Whatever a generator allocates lives in temporary storage for the trial, so the property neither frees nor leaks it.
+```text
+one_off  tests/a.jai:31 (FAIL)
+  tests/a.jai:32:
+    got:  4
+    want: 5
+    32 | expect_equal(2 + 2, 5);
+  rerun: jacket test --exact 'one_off'
+```
 
-Properties do not combine with `@cases` and cannot use subtests.
+A test is a file-level procedure taking nothing, a `*Test` or the arguments of its `@cases` or `@property`, with `@test` after the body. Further notes set options: `@timeout(5)`, `@only(.LINUX,.MACOS)`, `@should_fail`, `@xfail` and `@allow_leaks` ([writing tests](../tools/jacket-test.md#writing-tests)); a note ends at the first space, so quote one that has spaces: `@"should_fail(\"two words\")"`.
 
-### Compile-time tests
+## Checks, cases, snapshots and the test program
 
-`@compile_time` after `@test` runs the procedure inside the compiler, for code meant to run in a `#run`.
+`expect`, `expect_equal`, `expect_near`, `expect_null`, `expect_not_null`, `assert_that` and `expect_snapshot` report at their own line and return whether they held, and each `require_` form also returns from the caller. `expect_equal` compares numbers by value (integer against float without rounding either), strings by bytes, arrays and structs element by element and pointers by address, and shows the first differing byte, a line diff for multi-line strings, the differing indexes or the path of the first differing member.
 
-- The Discovery plugin runs these tests while the tests are built and replays what they reported, so failures are ordinary `FAIL`s.
-- A crash that is not an `assert` stops the build.
-- There is no leak tracking.
-- `--interp` runs them in every interpreter process.
+A `*Test` has `log`, shown on failure, `skip` and `fail`, `temp_dir` for a scratch folder, `cleanup(callback, data)`, run in the context the test started with so a body that sets `context.allocator` doesn't affect it, and `run(t, name, body)` for a subtest, which `jacket test parses/-7` can run alone.
 
-### Memory
+## Cases, snapshots and properties
 
-Each test runs with a tracking allocator as `context.allocator`. Anything still live at the end fails at the line that allocated it. Freeing a block the allocator does not own fails at the first such free.
+`@cases(LIST)` runs a test once per entry as a subtest, spreading struct entries over the arguments and naming each by its values joined with `,`; the list must be reachable from file level and can't contain spaces, so give a table a name. `all_values(T)` lists an enum's members and `run_cases` does the same by hand.
 
-To find the line, the allocator walks the stack to the first frame outside the standard library, however deep the library's own calls go, and stores that frame with the allocation. Files under a `tests/` folder of the library count as yours.
+`expect_snapshot(t, value, name = "")` compares a value's printed form with `tests/__snapshots__/<file>/<test>.snap`. A missing one fails and writes `.snap.new`, `jacket test --accept` keeps new and changed snapshots and `--review` shows diffs. Pointers print as `<pointer>`, so keep them out, commit `.snap` files and ignore `*.snap.new`.
 
-`@allow_leaks` turns leak reports off. Temporary storage is reset per test. Memory from other allocators is not tracked.
+`@property` runs the procedure on 100 generated arguments (`@property(500)` for more): integers, floats, bools, strings, enums, arrays, structs of those and pointers to them. It passes when the checks hold, or when a `bool` procedure returns true, and `assume(condition)` discards a trial. A failing input is shrunk to the smallest counterexample, with a rerun line carrying the seed (`jacket test --seed N`), and a seed makes the same inputs on every OS and mode. `@generate(NAME)` names a procedure `(rng: *Rng) -> T` that replaces the built-in values for `T`, using `rng_u64`, `rng_below`, `rng_range`, `rng_chance`, `rng_unit` and `rng.size`; its values aren't shrunk and what it allocates lives in temporary storage for the trial. Properties don't combine with `@cases` or use subtests.
 
-### Truncation sweeps
+## Compile time, memory and sweeps
 
-A test that decodes every prefix of an input repeats the work once per byte, so its cost grows with the square of the input's size. `sampled_cut(length, count)` says whether to try the prefix of `length` bytes of a `count`-byte input: every length of an input under about 200 bytes, and for a larger one its first and last 32 lengths and about 97 evenly spaced cuts between (`edge` and `samples` change those).
+`@compile_time` after `@test` runs the procedure in the compiler, for code meant for a `#run`. The Discovery plugin runs these while building and replays their reports, so failures are ordinary `FAIL`s, though a crash other than an `assert` stops the build, there's no leak tracking and `--interp` runs them in every interpreter process.
 
-```jai,no_run
+Each test's `context.allocator` tracks: anything live at the end fails at the line that allocated it, found by walking the stack to the first frame outside the standard library (files under a library's `tests/` folder count as yours), and freeing a block it doesn't own fails at the first one. `@allow_leaks` turns leak reports off, temporary storage is reset per test and other allocators' memory isn't tracked.
+
+A test that decodes every prefix of an input repeats the work once per byte, so its cost grows with the square of the size. `sampled_cut(length, count)` says whether to try a prefix: every length of an input under about 200 bytes, and for a larger one the first and last 32 lengths and about 97 evenly spaced cuts between (`edge` and `samples` change those):
+
+```jai fragment
 #import "Basic";
 #import "Extensions/Testing";
 
@@ -117,17 +86,13 @@ try_every_cut :: (bytes: [] u8) {
 }
 ```
 
-### Doc tests and crashes
+## Test-only code and the test program
 
-`jacket test` also runs the `jai` examples in doc comments through this module ([doc tests](../tools/jacket-test.md#doc-tests)).
+`jacket test` also runs the `jai` examples in doc comments through this module ([doc tests](../tools/jacket-test.md#doc-tests)), and a failed `assert`, a crash or an `exit` ends the test's process, `jacket test` reporting what it wrote and starting a fresh one for the rest.
 
-A failed `assert`, a crash or an `exit` ends the test's process. `jacket test` reports from what the process wrote and starts a fresh process for the remaining tests.
+`TESTING` is true when `jacket test` or `jacket bench` compiles the program and false otherwise, so `#if TESTING { ... }` adds checks or helpers only tests need that a normal build doesn't compile, and the editor shows an untaken arm as inactive rather than dead:
 
-### Code for tests only
-
-`TESTING` is true when `jacket test` or `jacket bench` compiles the program and false in every other build. `#if TESTING { ... }` adds checks or helpers that only tests need, and a normal build does not compile them. The editor shows an untaken `#if TESTING` arm as inactive, not as dead code.
-
-```jai,no_run
+```jai fragment
 #import "Basic";
 #import "Extensions/Testing";
 
@@ -143,14 +108,6 @@ push :: (items: *[..] int, value: int) {
 }
 ```
 
-`jacket test` sets it as a program parameter of this module (`#import "Extensions/Testing"()(TESTING = true)`), so a program can set it the same way.
+It's set as a program parameter of this module (`#import "Extensions/Testing"()(TESTING = true)`), so a program can set it the same way.
 
-### The test program
-
-The Discovery plugin (`Discovery/module.jai`, run as `+Extensions/Testing/Discovery`) collects `@test` and `@bench` procedures after type checking. It adds a table and an entry point, `__jacket_test_main`, that calls `run_tests`; the program's own `main` is not called.
-
-Run by hand, the program runs everything and prints a summary. `--list` names the cases and `--run NAME...` reports to `jacket test`. The protocol is in [jacket test](../tools/jacket-test.md#how-a-test-run-works).
-
-## Requirements
-
-`Basic`, `Compiler`, `File`, `String`, and jaic's plugin support (`add_build_string`).
+The Discovery plugin (`Discovery/module.jai`, run as `+Extensions/Testing/Discovery`) collects `@test` and `@bench` procedures after type checking and adds a table and the entry point `__jacket_test_main`, which calls `run_tests` instead of your `main`. Run by hand the program runs everything and prints a summary, `--list` names the cases and `--run NAME...` reports to `jacket test`, the protocol being in [how a test run works](../tools/jacket-test.md#how-a-test-run-works). The module needs `Basic`, `Compiler`, `File`, `String` and jaic's plugin support (`add_build_string`).
