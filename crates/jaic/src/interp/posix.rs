@@ -254,6 +254,7 @@ const SYSCONF: &[Setting] = &[
 ];
 
 /// A `sysconf` setting: its name, then glibc's, macOS's and bionic's numbers for it.
+#[cfg(any(unix, test))]
 type Setting = (&'static str, u64, u64, u64);
 
 /// What an error only one of the two declares becomes on the other.
@@ -283,6 +284,7 @@ impl PosixAbi {
     }
 
     /// Android's ABI on `cpu`.
+    #[cfg(any(unix, test))]
     pub(super) fn android(cpu: Option<TargetCpu>) -> PosixAbi {
         PosixAbi {
             bionic: true,
@@ -290,6 +292,7 @@ impl PosixAbi {
         }
     }
 
+    #[cfg(any(unix, test))]
     pub(super) fn bionic(self) -> bool {
         self.bionic
     }
