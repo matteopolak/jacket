@@ -67,7 +67,8 @@ controller input yet.
   from their files and reload when those change. A scene holds them by name; see [Asset types](#asset-types).
 - **Scenes** save and load as JSON or TOML text, through type info. The editor's undo keeps deleted entities as scene
   text too, so undoing a delete brings them back whole. A `Color` is saved as sRGB hex (`"#ff8800ff"`); a list of
-  linear floats still loads.
+  linear floats still loads. A member a scene cannot write, such as a pointer, is left out, and the first save warns
+  about it.
 - **Colours** are `Extensions/Color`'s `Color`: linear floats with straight alpha. Brightness above 1 goes in a separate
   field (`intensity`, `emissive_strength`), not in the colour.
 

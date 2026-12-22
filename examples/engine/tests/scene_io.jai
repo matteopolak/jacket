@@ -677,3 +677,45 @@ scene_copy_of_an_entity_in_a_full_table_keeps_its_values :: (t: *Test) {
     expect(get(*world, copy, Stats).armor == 7);
     expect(get(*world, copy, Stats).health == 50);
 } @test
+
+Turret_Aim :: struct {
+    lead: float;
+    on_fire: ();
+}
+
+Turret :: struct {
+    ammo: s32;
+    target_cache: *s32;
+    aim: Turret_Aim;
+    watchers: [..] *s32;
+    scratch: *u8; @transient
+}
+
+scene_warns_once_for_each_member_it_cannot_write :: (t: *Test) {
+    world: World;
+
+    defer free(*world);
+    assets: Assets;
+
+    defer free(*assets);
+
+    for 1..3 spawn_with(*world, Turret.{ ammo = 8 });
+
+    for 1..2 {
+        text := scene_to_string(*world, *assets);
+        expect(contains(text, "\"ammo\"") && !contains(text, "target_cache"));
+        Basic.free(text.data);
+    }
+
+    warnings: [..] string;
+    warnings.allocator = temp;
+    for log_entries if it.level == .WARNING && contains(it.text, "'Turret'") array_add(*warnings, it.text);
+
+    expect(warnings.count == 3, tprint("%", warnings));
+
+    for member: string.["target_cache", "aim.on_fire", "watchers"] {
+        named := 0;
+        for warnings if contains(it, tprint("'%'", member)) named += 1;
+        expect(named == 1, tprint("% is named % times in %", member, named, warnings));
+    }
+} @test

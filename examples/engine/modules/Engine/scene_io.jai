@@ -21,6 +21,7 @@
 //
 // Left out: components marked `@Transient` (such as `World_Matrix`), entities with `Editor_Only`,
 // members noted `@hidden` or `@transient`, and members that cannot be saved (pointers, procedures).
+// The first save of a component warns about each member of the last kind.
 //
 // Loading is forgiving: components and fields the program does not know are skipped with a
 // warning, and members missing from the file keep their defaults, so old files load into newer
@@ -414,12 +415,52 @@ is_savable :: (info: *Type_Info) -> bool {
     }
 }
 
-// Whether a struct member is part of a saved value.
-is_saved_member :: (member: *Type_Info_Struct_Member) -> bool {
+// Whether a struct member is meant to be part of a saved value.
+is_persistent_member :: (member: *Type_Info_Struct_Member) -> bool {
     if member.flags & .CONSTANT || member.flags & .OVERLAY return false;
     if member_has_note(member, "hidden") || member_has_note(member, "transient") return false;
-    if member_has_note(member, "Hidden") || member_has_note(member, "Transient") return false;
-    return is_savable(member.type);
+    return !member_has_note(member, "Hidden") && !member_has_note(member, "Transient");
+}
+
+// Whether a struct member is part of a saved value.
+is_saved_member :: (member: *Type_Info_Struct_Member) -> bool {
+    return is_persistent_member(member) && is_savable(member.type);
+}
+
+// The component types whose unsaved members have been reported.
+reported_components: [..] *Type_Info_Struct;
+
+report_unsaved_members :: (component: *Component_Info) {
+    for reported_components if it == component.info return;
+    array_add(*reported_components, component.info,, context.default_allocator);
+    report_unsaved_members(component.name, component.info, "", 0);
+}
+
+// Warns about each member of `info`, at any depth, that a scene should hold but cannot.
+report_unsaved_members :: (component: string, info: *Type_Info_Struct, prefix: string, depth: s64) {
+    for *member: info.members {
+        if !is_persistent_member(member) || !member.type continue;
+
+        path := tprint("%1%2", prefix, member.name);
+
+        if !is_savable(member.type) {
+            log("scene: component '%' member '%' (%) cannot be saved and is left out; note it @transient if that is meant",
+                component, path, cast(Type) member.type, level = .WARNING);
+            continue;
+        }
+
+        type := member.type;
+
+        while type.type == .ARRAY || type.type == .VARIANT {
+            type = ifx type.type == .ARRAY then (cast(*Type_Info_Array) type).element_type else (cast(*Type_Info_Variant) type).variant_of;
+        }
+
+        // Only structs written as objects have members that can be left out.
+        if type.type != .STRUCT || depth >= 6 continue;
+        if type == cast(*Type_Info) Entity || type == type_info(Color) || is_float_list(type) || is_handle_type(type) continue;
+
+        report_unsaved_members(component, cast(*Type_Info_Struct) type, tprint("%.", path), depth + 1);
+    }
 }
 
 // --- Writing ---
@@ -493,7 +534,9 @@ scene_tree :: (world: *World, assets: *Assets, root: Entity, prefab := "", saved
             ref := refs[index];
             if ref.info.flags & .TRANSIENT continue;
 
+            report_unsaved_members(ref.info);
             value := write_value(*writer, cast(*Type_Info) ref.info.info, ref.data);
+
             Json.set(*components, ref.info.name, value);
         }
 
