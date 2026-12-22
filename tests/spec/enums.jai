@@ -122,6 +122,37 @@ grant :: (g: Grant) -> int {
     return cast(int) g;
 }
 
+// So do those of a member's anonymous enum, in the struct's own procedures.
+Valve :: struct {
+    position: enum {
+        SHUT;
+        AJAR;
+    };
+
+    union {
+        fault: enum {
+            NONE;
+            STUCK;
+        };
+        fault_bits: int;
+    }
+
+    #if true {
+        rate: enum {
+            SLOW;
+            FAST;
+        };
+    }
+
+    describe :: () -> int {
+        now := AJAR;
+        worst := STUCK;
+        pace := FAST;
+
+        return cast(int) now * 100 + cast(int) worst * 10 + cast(int) pace;
+    }
+}
+
 // The values of a variable's anonymous enum enter the variable's scope.
 global_state: enum {
     ASLEEP;
@@ -216,6 +247,7 @@ main :: () {
     assert(h.kind == .LARGE && h.kind != .SMALL);
 
     assert(grant(GIVE | TAKE) == 3, "bare flags for a parameter nothing else names");
+    assert(Valve.describe() == 111, "a member's anonymous enum values by name");
 
     local_state: enum {
         IDLE;

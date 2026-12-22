@@ -1,11 +1,11 @@
 //! Enum declarations retain source order while values resolve through the ordinary entity graph.
 use super::err_help;
 use super::lower::Operand;
-use super::scope::{EntityKind, EntityState, Resolved};
+use super::scope::{EntityKind, EntityState, Resolved, ScopeKind};
 use super::{Arc, Compiler, EntityId, Result, ScopeId, Span, Sym, TypeId, Value, ast, err};
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
-use crate::types::{EnumInfo, TypeKind};
+use crate::types::{EnumInfo, LayoutState, TypeKind};
 
 #[derive(Clone, Debug)]
 pub enum Initializer {
@@ -478,18 +478,14 @@ impl Compiler {
 }
 
 impl Compiler {
-    /// The type of the variable declared as `x: enum { ... };` in `scope` or around it whose
-    /// enum has the member `name`: such an enum's values enter the variable's scope. `None`
-    /// when no scope has one, or the nearest one has two.
+    /// The type of the variable or struct member declared as `x: enum { ... };` in `scope` or
+    /// around it whose enum has the member `name`: such an enum's values enter the variable's
+    /// scope, or the struct's. `None` when no scope has one, or the nearest one has two.
     pub(in crate::sema) fn anonymous_enum_with_member(
         &mut self,
         scope: ScopeId,
         name: Sym,
     ) -> Result<Option<TypeId>> {
-        if self.ns.anonymous_enum_variables.is_empty() {
-            return Ok(None);
-        }
-
         let mut at = Some(scope);
 
         while let Some(scope) = at {
@@ -506,6 +502,18 @@ impl Compiler {
                 }
             }
 
+            if let ScopeKind::Struct(owner) = self.scope(scope).kind {
+                let mut members = Vec::new();
+
+                self.anonymous_member_enums(owner, &mut members)?;
+
+                for ty in members {
+                    if self.type_has_member(ty, name)? && !found.contains(&ty) {
+                        found.push(ty);
+                    }
+                }
+            }
+
             if !found.is_empty() {
                 return Ok(match found[..] {
                     [ty] => Some(ty),
@@ -517,6 +525,69 @@ impl Compiler {
         }
 
         Ok(None)
+    }
+
+    /// Adds the enums of no name that members of the struct `ty` have, its anonymous `struct`
+    /// and `union` members included.
+    fn anonymous_member_enums(&mut self, ty: TypeId, out: &mut Vec<TypeId>) -> Result<()> {
+        let Some(s) = self.ty.types.as_struct(ty) else {
+            return Ok(());
+        };
+        let fields: Vec<(Option<Sym>, TypeId, bool)> =
+            if let Some(members) = self.struct_members(s)? {
+                members
+                    .fields
+                    .iter()
+                    .map(|f| (f.name, f.ty, f.using))
+                    .collect()
+            } else if self.ty.types.struct_info(s).layout == LayoutState::Done {
+                let fields = &self.ty.types.struct_info(s).fields;
+
+                fields.iter().map(|f| (f.name, f.ty, f.using)).collect()
+            } else {
+                // The members are being collected: those declared so far.
+                let Some(scope) = self.ty.struct_asts.get(&s).map(|src| src.scope) else {
+                    return Ok(());
+                };
+                let declared: Vec<_> = self
+                    .ty
+                    .field_declarations
+                    .get(&scope)
+                    .into_iter()
+                    .flat_map(|fields| fields.values())
+                    .filter(|decl| {
+                        matches!(
+                            decl.ty.as_ref().map(|t| &t.kind),
+                            Some(ast::ExprKind::Enum(_))
+                        )
+                    })
+                    .cloned()
+                    .collect();
+                let mut fields = Vec::new();
+
+                for decl in declared {
+                    fields.push((None, self.resolve_field_decl_type(scope, &decl)?, false));
+                }
+
+                fields
+            };
+
+        for (name, field, using) in fields {
+            if self.is_anonymous_enum(field) {
+                out.push(field);
+            } else if using
+                && name.is_none()
+                && self
+                    .ty
+                    .types
+                    .as_struct(field)
+                    .is_some_and(|s| self.ty.types.struct_info(s).name.as_str() == "anonymous")
+            {
+                self.anonymous_member_enums(field, out)?;
+            }
+        }
+
+        Ok(())
     }
 
     /// Remember `id`, bound in `scope`, if it may be a variable with an enum of no name.

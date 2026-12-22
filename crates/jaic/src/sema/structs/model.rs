@@ -115,14 +115,14 @@ pub(super) struct FieldDecl {
 /// A struct's members as its body declares them, with `#if` and `#insert` expanded and declared
 /// types resolved: known before its storage is laid out, which may need other structs.
 pub(crate) struct StructMembers {
-    pub(super) fields: Vec<MemberField>,
+    pub(in crate::sema) fields: Vec<MemberField>,
     pub(super) aliases: Vec<MemberAlias>,
 }
 
-pub(super) struct MemberField {
-    pub(super) name: Option<Sym>,
-    pub(super) ty: TypeId,
-    pub(super) using: bool,
+pub(in crate::sema) struct MemberField {
+    pub(in crate::sema) name: Option<Sym>,
+    pub(in crate::sema) ty: TypeId,
+    pub(in crate::sema) using: bool,
     pub(super) filter: ast::UsingFilter,
 }
 
