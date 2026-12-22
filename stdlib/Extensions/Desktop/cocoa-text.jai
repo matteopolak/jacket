@@ -187,7 +187,9 @@ text_insert :: (view: *void, selector: *void, value: *void, replacement: Text_Ra
 text_command :: (view: *void, selector: *void, command: *void) #c_call {
     push_context,defer_pop;
 
-    if command == Objc_Api.selector("cancelOperation:") {
+    // Escape cancels a composition. With none it must reach the program as a key, so nothing is queued:
+    // a queued event would consume the press.
+    if command == Objc_Api.selector("cancelOperation:") && get_association(view, *text_marked_key) != null {
         set_association(view, *text_marked_key, null, 1);
         queue_text_message(view, null, 2);
     }
