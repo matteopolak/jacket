@@ -1,107 +1,95 @@
 # Typed TOML
 
-`from_toml(T, text)` reads a TOML document straight into a struct as it is parsed, and `to_toml(value)` writes one back. No document is built. It is the fast path for configuration files. Use [`parse_toml`](toml.md) when the shape is not known up front or you need spans and statement history.
+`from_toml(T, text)` reads a TOML document straight into a struct while parsing it, and `to_toml(value)` writes one back, without building a document. It's the fast path for configuration files; use [`parse_toml`](toml.md) when the shape isn't known up front or you need spans and statement history.
 
 ```jai
+#import "Basic";
+#import "Hash_Table";
+#import "Extensions/Toml";
+
 Server :: struct {
     host: string;
     port: int; @toml(default)
     tags: [..] string; @toml(default)
 }
 
-server, error := from_toml(Server, "host = 'a'\nport = 80\n");
-assert(error.kind == .NONE && server.port == 80);
-text, _ := to_toml(server);   // host = "a"\nport = 80\ntags = []\n
-free(text);
-free_toml(*server);
+Config :: struct {
+    name: string;
+    server: [] Server;
+    limits: Table(string, int);
+}
+
+main :: () {
+    text :: #string END
+name = "api"
+[[server]]
+host = "a"
+port = 80
+[[server]]
+host = "b"
+tags = ["backup"]
+[limits]
+requests = 100
+END
+
+    config, error := from_toml(Config, text);
+    assert(error.kind == .NONE);
+    defer free_toml(*config);
+    print("% % % %\n", config.name, config.server.count, config.server[1].tags, config.server[1].port);
+
+    out, _ := to_toml(config.server[0]);
+    print("%", out);
+    free(out);
+
+    _, bad := from_toml(Server, "host = 'a'\nport = 'eighty'\n");
+    print("% %\n", bad.kind, toml_error_path(*bad));
+}
+```
+
+```text
+api 2 ["backup"] 0
+host = "a"
+port = 80
+tags = []
+TYPE $["port"]
 ```
 
 ## Supported types
 
-- Integers, range-checked, and floats (integers are accepted as floats).
-- `bool`, `string` and `Toml_Datetime`.
-- Enums, by name. Use `as_number` for numbers.
-- Structs.
-- Pointers. Absent keys stay null.
-- `[..] T`, `[] T` and `[N] T`.
+Integers are range-checked and floats accept integers; `bool`, `string`, `Toml_Datetime`, structs, pointers (null when the key is absent) and `[..] T`, `[] T` and `[N] T` work, enums by name (or `as_number`), and unions don't. An array of tables goes into a `[..]`, `[]` or `[N]` of structs, a `[]` being grown in place so it must start empty and an `[N]` needing exactly `N` headers or an inline array of `N`.
 
-Unions are not supported.
+`Table(string, V)` from `Hash_Table` takes a table, its keys coming from inline tables, dotted keys and `[a.key]` headers, with `V` anything listed here including structs, arrays of tables (`[[a.key]]`) and tables; keys are copied and freed with it. `as_number`, `range=`, `message=` and `rename_all=` apply to every value, nested ones included, other options to the field, and the values' own struct notes still apply.
 
-Arrays of tables (`[[x]]`) go into a `[..]`, `[]` or `[N]` of structs. A `[]` view is grown in place, so it must start empty. A `[N]` needs exactly `N` headers, or an inline array of `N` elements.
-
-### Tables as maps
-
-`Table(string, V)` (the `Hash_Table`) takes a table. Its keys come from inline tables, dotted keys and `[a.key]` headers. `V` is anything else on this list, including structs, arrays of tables (`[[a.key]]`) and other tables. Keys are copied and freed with the table.
-
-The field options `as_number`, `range=`, `message=` and `rename_all=` apply to every value, including those of nested tables. The other options apply to the field. The values' own struct notes still apply.
-
-### Untyped values
-
-`Toml_Value` takes any value of any shape, as the document parser would build it: `extra = { a = 1, b = [1, 'x'] }`, or a table made of `[extra.sub]` and `[[extra.list]]` headers. It is an untyped tree that the target owns, and nothing points into the input. `get`, `get` and `to_toml` work on it, and `free_toml(*value)` releases it.
-
-- `from_toml(Toml_Value, text)` and `from_toml(Table(string, V), text)` also work as a whole document.
-- `[..] Toml_Value` also takes `[[x]]` headers, each element a table. The encoder writes it as an inline array.
-- `*Toml_Value` reads inline values only.
+`Toml_Value` takes any value of any shape, such as `extra = { a = 1, b = [1, 'x'] }` or a table made of `[extra.sub]` and `[[extra.list]]` headers, as an untyped tree the target owns and nothing points into the input; `get` and `to_toml` work on it and `free_toml(*value)` releases it. `from_toml(Toml_Value, text)` and `from_toml(Table(string, V), text)` work for a whole document, `[..] Toml_Value` also takes `[[x]]` headers (written back as an inline array) and `*Toml_Value` reads inline values only.
 
 ## Field options
 
-`@toml(...)` follows the member (`port: int; @toml(default)`) or the struct (`struct @toml(default) {`).
+`@toml(...)` follows a member (`port: int; @toml(default)`) or a struct (`struct @toml(default) {`).
 
 | Option | Where | Effect |
 | --- | --- | --- |
-| `rename=key`, `alias=key` | field | Key in the file; extra accepted keys |
-| `rename_all=rule` | struct, enum field | `lowercase`, `UPPERCASE`, `camelCase`, `PascalCase`, `snake_case`, `SCREAMING_SNAKE_CASE`, `kebab-case`, `SCREAMING-KEBAB-CASE`. Enum names are `snake_case` unless a rule says otherwise |
-| `default` | field, struct | Not required; the declared initializer stays |
-| `skip`, `skip_serializing`, `skip_deserializing` | field | Ignore in both or one direction |
-| `skip_serializing_if=empty\|zero\|null` | field | Omit when true |
-| `flatten` | struct field | The field's keys appear in the parent table |
-| `range=lo..hi` | integer field, or a table of integers | Narrower bounds than the type |
-| `message="..."` | field | Static text for the field's type and range errors; `~` stands for a space, since a note ends at the first one |
-| `as_number` | enum field | Read and write the integer value |
-| `unknown` | `[..] Toml_Unknown` field | Collects ignored keys: dotted `path`, the statement `start`/`end`, the assignment's `value` offset and `header` |
-| `deny_unknown_fields` | struct | Unknown keys are `.TYPE` errors; `Toml_Options.deny_unknown_fields` does it for every struct |
+| `rename=key`, `alias=key` | field | key in the file; extra accepted keys |
+| `rename_all=rule` | struct, enum field | `lowercase`, `UPPERCASE`, `camelCase`, `PascalCase`, `snake_case`, `SCREAMING_SNAKE_CASE`, `kebab-case`, `SCREAMING-KEBAB-CASE`; enum names are `snake_case` otherwise |
+| `default` | field, struct | not required, the declared initializer stays |
+| `skip`, `skip_serializing`, `skip_deserializing` | field | ignored in both or one direction |
+| `skip_serializing_if=empty\|zero\|null` | field | omitted when true |
+| `flatten` | struct field | its keys appear in the parent table |
+| `range=lo..hi` | integer field or table of integers | narrower bounds than the type |
+| `message="..."` | field | static text for type and range errors, `~` standing for a space |
+| `as_number` | enum field | read and written as the integer |
+| `unknown` | `[..] Toml_Unknown` field | collects ignored keys: dotted `path`, statement `start`/`end`, assignment `value` offset and `header` |
+| `deny_unknown_fields` | struct | unknown keys are `.TYPE` errors (`Toml_Options.deny_unknown_fields` for every struct) |
 
-## Errors
+## Errors and ownership
 
-A field is required unless it or its struct has `default`. A missing key is a `.TYPE` error whose path names it.
+A field is required unless it or its struct has `default`, a missing one being a `.TYPE` error whose path names it (`toml_error_path`, with array of tables elements such as `$["items"][1]["name"]`), type and range errors pointing at the value and duplicates at the second declaration. TOML's duplicate and table redefinition cases (`a = 1` then `a = 2`, `[a]` twice, `a.b = 1` then `[a]`, extending an inline table) are `.DUPLICATE` with the earlier one in `related`, and keys without a field are still validated against them before being ignored.
 
-Error paths include the element of an array of tables: `$["items"][1]["name"]`. Type and range errors point at the value. Duplicates point at the second declaration.
-
-Decoding rejects TOML's duplicate-key and table-redefinition cases as `.DUPLICATE`, with the earlier declaration in `related`. Examples are `a = 1` then `a = 2`, `[a]` twice, `a.b = 1` then `[a]`, or extending an inline table.
-
-Keys the type has no field for are validated and ignored, so unknown data still obeys these rules. A field marked `@toml(unknown)` collects them.
-
-## Ownership
-
-`from_toml` allocates strings, arrays and pointers from `context.allocator`. `free_toml(*value)` releases them, leaving fields that still hold their declared default alone, and fields marked `skip` or `skip_deserializing`, which decoding never fills. It also frees `Toml_Unknown.path`. A failed decode frees everything it allocated and returns a default value.
-
-## Options and dependencies
-
-`Toml_Options` (see [TOML](toml.md)) applies, plus `deny_unknown_fields`. The module depends on `Basic`, `String` and `Compiler`.
+`from_toml` allocates strings, arrays and pointers from `context.allocator` and `free_toml(*value)` releases them and `Toml_Unknown.path`, leaving fields that still hold their declared default and `skip` or `skip_deserializing` ones, which decoding never fills. A failed decode frees what it allocated and returns a default value. `Toml_Options` (see [TOML](toml.md)) applies, plus `deny_unknown_fields`, and the module depends on `Basic`, `String` and `Compiler`.
 
 ## Encoding
 
-Encoding writes key and value lines first, then `[table]` and `[[array of tables]]` headers for struct fields, as TOML requires, recursing with the dotted path.
-
-- Structs inside arrays of non-struct parents are written as inline tables.
-- An empty array of tables is written as `key = []`, so the key survives a round trip.
-- Null pointers are omitted.
-- Floats use the shortest round-trip spelling. A `float32` is written with its own shortest digits (`0.1`, not `0.10000000149011612`).
-
-Writing counts the root, every value and every array against `max_nodes`, and the depth of every value against `max_depth`, exactly as `to_toml` does. The root table is depth zero, each value is one deeper than its table or array, and an array of tables adds a level for the array and one for its elements.
+Key and value lines come first, then `[table]` and `[[array of tables]]` headers for struct fields, as TOML requires, by dotted path. Structs in arrays of non-struct parents are inline tables, an empty array of tables is `key = []` so the key survives a round trip, null pointers are omitted and floats use the shortest round-trip spelling, a `float32` its own shortest (`0.1`). Writing counts the root, every value and array against `max_nodes` and every value's depth against `max_depth` as `to_toml` does, the root table at depth zero, each value one deeper than its container and an array of tables adding a level for the array and one for its elements.
 
 ## How decoding works
 
-Decoding reuses the document parser's reader: the same string, number and date grammar, UTF-8 check, error spans and `Toml_Options` limits. A scalar is read into one scratch node and stored at once.
-
-`Toml_Frame` (`decode.jai`) replaces the document. It holds one record per table the input mentions, with how each key was introduced: implicit parent, `[header]`, dotted key, assigned value or `[[array]]`. That is all the duplicate-key and redefinition rules need.
-
-At compile time, `generate.jai` writes three procedures per struct type, and `module.jai` inserts them:
-
-- `toml_descend` dispatches keys and stores values.
-- `toml_finish` checks required keys. It runs when a table can no longer change.
-- `toml_free_fields` frees the fields.
-
-A `Table(string, V)` gets the same three, with a frame record per key; the table gets an entry when its key is first declared. `toml_descend_value` in `decode.jai` handles a `Toml_Value` by reading assigned values with the document parser into a scratch document and copying the result out.
-
-Unknown keys are tracked by name in the frame. Frames with more than eight unknown keys add a hash index, so wide tables stay linear.
+It reuses the document parser's reader, with the same string, number and date grammar, UTF-8 check, error spans and limits, reading a scalar into one scratch node and storing it at once. A `Toml_Frame` (`decode.jai`) replaces the document, with a record per table the input mentions and how each key was introduced (implicit parent, `[header]`, dotted key, assigned value or `[[array]]`), which is all the duplicate rules need. At compile time `generate.jai` writes three procedures per struct, which `module.jai` inserts: `toml_descend` dispatches and stores keys, `toml_finish` checks required ones once a table can no longer change and `toml_free_fields` frees. A `Table(string, V)` gets the same three with a record per key, entered when first declared; `Toml_Value` reads assigned values with the document parser into a scratch document and copies the result out; and frames with more than eight unknown keys add a hash index, so wide tables stay linear.
