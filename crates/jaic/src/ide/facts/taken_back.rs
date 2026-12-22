@@ -186,6 +186,7 @@ impl IdeFacts {
             gone: _,
             forgotten_uses: _,
             forgotten_errors: _,
+            error_removals: _,
             sketched: _,
             lifetime_bodies: _,
             lifetime_globals: _,
@@ -419,6 +420,7 @@ impl IdeFacts {
             assigned: _,
             // Handed to the caller as taken back by the edit that collected them.
             forgotten_errors: _,
+            error_removals: _,
         } = self;
 
         rekey_map(missing_modules, r, |m, r| m.error.respan(r));

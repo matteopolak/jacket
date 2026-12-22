@@ -323,6 +323,9 @@ pub struct IdeFacts {
     /// The errors of each body's last failed attempt, until the body is lowered again: when a
     /// later attempt succeeds (what it waited for was declared since), they were provisional
     /// and are forgotten. Per owner, so retracting a body takes its record back too.
+    /// Where each error taken out of `errors` during a check was, in the order they went
+    /// (see `ErrorMark`).
+    pub(crate) error_removals: Vec<usize>,
     pub(crate) provisional_errors: HashMap<ProcId, Vec<Diagnostic>>,
     /// What failed, by the error it failed with and the unit it belongs to (a signature, a
     /// struct's layout): the one that asked for it gets the error back, and when it is the one

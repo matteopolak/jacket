@@ -19,6 +19,14 @@ use crate::sema::{EntityId, ProcId, Result};
 use crate::source::{FileId, Span};
 use crate::types::TypeId;
 
+/// The end of the recorded errors at some time. Errors may be taken out before it since then (a
+/// declaration retried), so it is a count and how many removals had happened.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct ErrorMark {
+    pub(super) len: usize,
+    pub(super) removals: usize,
+}
+
 pub(crate) trait Recorder {
     /// `owner` is the unit of checking that runs now: the facts recorded until `leave` are
     /// its own. Returns the owner it replaces, to give back to `leave`.
@@ -66,18 +74,19 @@ pub(crate) trait Recorder {
     /// The body of `proc` expanded a macro that returns from its caller.
     fn macro_returned(&mut self, proc: ProcId);
 
-    /// Errors recorded so far, to drop the ones a speculative check adds (`forget_errors`).
-    fn error_count(&self) -> usize;
+    /// Where the errors recorded so far end, to drop the ones a speculative check adds
+    /// (`forget_errors`).
+    fn error_mark(&self) -> ErrorMark;
 
-    /// The body `id` failed to lower: the errors recorded since `count` of them were are its
+    /// The body `id` failed to lower: the errors recorded since `mark` are its
     /// provisional errors, until it is lowered again.
-    fn body_failed(&mut self, id: ProcId, count: usize);
+    fn body_failed(&mut self, id: ProcId, mark: ErrorMark);
 
     /// The body `id` was lowered: the errors of its earlier failed attempt, if any, were
     /// provisional (what it waited for was declared since), so they are forgotten.
     fn body_lowered(&mut self, id: ProcId);
 
-    fn forget_errors(&mut self, count: usize);
+    fn forget_errors(&mut self, mark: ErrorMark);
 
     /// An error checking went on past, so the editor still shows it.
     fn error(&mut self, error: &crate::diagnostics::Diagnostic);

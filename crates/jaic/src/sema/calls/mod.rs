@@ -764,7 +764,7 @@ impl Compiler {
     /// an error of the program, so the editor keeps none of the errors it recorded.
     pub(crate) fn probing_types<T>(&mut self, probe: impl FnOnce(&mut Self) -> T) -> T {
         let previous = std::mem::replace(&mut self.ed.type_probe, true);
-        let recorded = self.ed.error_count();
+        let recorded = self.ed.error_mark();
         let result = probe(self);
 
         self.ed.forget_errors(recorded);

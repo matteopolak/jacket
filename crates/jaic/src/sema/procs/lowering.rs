@@ -62,7 +62,7 @@ impl Compiler {
     }
 
     fn lower_body_uncached(&mut self, id: ProcId) -> Result<()> {
-        let error_mark = self.ed.error_count();
+        let error_mark = self.ed.error_mark();
         let executions = self.ct.executions;
         let made = (
             self.pr.procs.len(),

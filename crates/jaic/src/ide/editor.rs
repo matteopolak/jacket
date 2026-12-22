@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use super::interval::Interval;
 use super::owned::Owner;
+use super::recorder::ErrorMark;
 use super::values::Narrowing;
 use super::{IdeFacts, Recorder};
 use crate::ast::{self, BinOp};
@@ -225,13 +226,19 @@ impl Recorder for Editor {
     }
 
     #[inline]
-    fn error_count(&self) -> usize {
-        self.facts.as_ref().map_or(0, |facts| facts.errors.len())
+    fn error_mark(&self) -> ErrorMark {
+        self.facts
+            .as_ref()
+            .map_or_else(ErrorMark::default, |facts| ErrorMark {
+                len: facts.errors.len(),
+                removals: facts.error_removals.len(),
+            })
     }
 
-    fn body_failed(&mut self, id: ProcId, count: usize) {
+    fn body_failed(&mut self, id: ProcId, mark: ErrorMark) {
         if let Some(facts) = &mut self.facts {
-            let recorded = facts.errors.get(count..).unwrap_or(&[]).to_vec();
+            let from = facts.error_position(mark);
+            let recorded = facts.errors.get(from..).unwrap_or(&[]).to_vec();
 
             // This attempt's errors replace the earlier attempt's: those are the oldest
             // equal ones, so they go first.
@@ -253,9 +260,9 @@ impl Recorder for Editor {
     }
 
     #[inline]
-    fn forget_errors(&mut self, count: usize) {
+    fn forget_errors(&mut self, mark: ErrorMark) {
         if let Some(facts) = &mut self.facts {
-            facts.errors.truncate(count);
+            facts.errors.truncate(facts.error_position(mark));
         }
     }
 
@@ -281,6 +288,16 @@ impl Recorder for Editor {
         if let Some(facts) = &mut self.facts
             && facts.failed_entities.remove(&id)
         {
+            let theirs: Vec<usize> = facts
+                .errors
+                .iter_owned()
+                .enumerate()
+                .filter(|(_, (owner, _))| *owner == Owner::Entity(id))
+                .map(|(at, _)| at)
+                .collect();
+
+            // The last first, so each position holds when those after it are gone.
+            facts.error_removals.extend(theirs.into_iter().rev());
             facts.errors.retract(Owner::Entity(id));
         }
     }
@@ -542,6 +559,17 @@ impl Recorder for Editor {
     }
 }
 
+impl IdeFacts {
+    /// Where the errors recorded after `mark` begin now.
+    fn error_position(&self, mark: ErrorMark) -> usize {
+        let removed = self.error_removals.get(mark.removals..).unwrap_or(&[]);
+
+        removed
+            .iter()
+            .fold(mark.len, |end, &at| end - usize::from(at < end))
+    }
+}
+
 /// Drops one recorded error equal to each of `gone` (the same span and message), the oldest
 /// first.
 fn forget_errors_like(facts: &mut IdeFacts, gone: &[Diagnostic]) {
@@ -552,6 +580,7 @@ fn forget_errors_like(facts: &mut IdeFacts, gone: &[Diagnostic]) {
             .position(|e| e.span == error.span && e.message == error.message)
         {
             facts.errors.remove(at);
+            facts.error_removals.push(at);
         }
     }
 }
@@ -579,7 +608,7 @@ mod tests {
         editor.record(IdeFacts::default());
 
         for _ in 0..2 {
-            let mark = editor.error_count();
+            let mark = editor.error_mark();
 
             editor.error(&error(3));
             editor.error(&error(9));
@@ -587,7 +616,7 @@ mod tests {
         }
 
         editor.body_lowered(body);
-        assert_eq!(editor.error_count(), 0);
+        assert_eq!(editor.error_mark().len, 0);
     }
 
     /// The errors of a body that is still failing are those of its last attempt only.
@@ -599,12 +628,39 @@ mod tests {
         editor.record(IdeFacts::default());
 
         for _ in 0..3 {
-            let mark = editor.error_count();
+            let mark = editor.error_mark();
 
             editor.error(&error(3));
             editor.body_failed(body, mark);
         }
 
-        assert_eq!(editor.error_count(), 1);
+        assert_eq!(editor.error_mark().len, 1);
+    }
+
+    /// A declaration retried while a body is checked takes its earlier error out of the list
+    /// and records it again. That moves the body's errors, which must still all count as the
+    /// attempt's.
+    #[test]
+    fn a_declaration_retried_during_an_attempt_leaves_none_of_the_attempts_errors() {
+        let mut editor = Editor::default();
+        let body = ProcId(7);
+        let declaration = crate::sema::scope::EntityId(3);
+
+        editor.record(IdeFacts::default());
+        editor.entity_failed(declaration, &error(1));
+
+        let mark = editor.error_mark();
+
+        editor.error(&error(3));
+        editor.entity_retrying(declaration);
+        editor.entity_failed(declaration, &error(1));
+        editor.error(&error(9));
+        editor.body_failed(body, mark);
+        editor.body_lowered(body);
+
+        // Only the declaration's own error is left.
+        let errors = &editor.facts().unwrap().errors;
+
+        assert!(errors.iter().all(|e| e.span.start == 1));
     }
 }

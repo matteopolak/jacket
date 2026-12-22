@@ -43,7 +43,7 @@ impl Compiler {
         }
 
         let warned = self.diag.warnings.len();
-        let errors = self.ed.error_count();
+        let errors = self.ed.error_mark();
         let dead = f.b.new_block();
         let after = f.b.new_block();
         let never = f.b.iconst(Ty::I8, 0);
