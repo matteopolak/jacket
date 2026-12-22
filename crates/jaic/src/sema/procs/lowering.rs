@@ -95,7 +95,7 @@ impl Compiler {
             self.effects_taint();
         }
 
-        let result = self.lower_body_inner(id, &slot);
+        let result = self.with_open_block(|c| c.lower_body_inner(id, &slot));
 
         if let BodySlot::Missing(key, epoch) = slot
             && log

@@ -197,7 +197,7 @@ impl Compiler {
                 let mut f = self.thunk_ctx(ir::FuncOrigin::Run, file);
                 let inner = self.new_block_scope(tscope, block.span);
 
-                self.check_block_stmts(&mut f, inner, &block.stmts)?;
+                self.with_open_block(|c| c.check_block_stmts(&mut f, inner, &block.stmts))?;
                 self.ide_require_parsed_body(block.span)?;
 
                 if !f.b.is_terminated() {

@@ -232,6 +232,8 @@ mod note_readers;
 mod note_readers_deferred;
 #[path = "operator_on_unknown_operand.rs"]
 mod operator_on_unknown_operand;
+#[path = "outer_name_after_edit.rs"]
+mod outer_name_after_edit;
 #[path = "outline.rs"]
 mod outline;
 #[path = "package_versions.rs"]

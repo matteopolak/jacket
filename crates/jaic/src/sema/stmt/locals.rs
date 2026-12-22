@@ -3,6 +3,7 @@ use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
 use crate::sema::TypeState;
 use crate::sema::Value;
+use crate::sema::block_names::DeclaredBy;
 use crate::sema::convert::Site;
 use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::scope::{EntityKind, Resolved, UsingEntry};
@@ -33,6 +34,16 @@ impl Compiler {
         };
 
         if decl.kind == ast::DeclKind::Const {
+            if decl.backtick
+                && let Some(call) = f.macros.last().map(|m| m.call)
+            {
+                for name in &decl.names {
+                    for block in [target, scope] {
+                        self.check_unused_outside(block, name, decl, (call, DeclaredBy::Macro))?;
+                    }
+                }
+            }
+
             if !f.hoisted_consts.contains(&(scope, decl.id)) {
                 self.declare_local_consts(target, scope, decl)?;
             }

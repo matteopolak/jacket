@@ -5,7 +5,9 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use super::{ConstArg, EntityId, Module, ModuleId, ProcId, ScopeId, Value, decls, scope};
+use super::{
+    ConstArg, EntityId, Module, ModuleId, ProcId, ScopeId, Value, block_names, decls, scope,
+};
 use crate::ast;
 use crate::diagnostics::Diagnostic;
 use crate::fxhash::{HashMap, HashSet};
@@ -34,6 +36,8 @@ impl Expanding {
 
 /// Modules, scopes and entities: what names resolve against, and the work of filling them.
 pub struct Namespaces {
+    /// Names that a body block has used for a declaration outside it (`sema/block_names.rs`).
+    pub(in crate::sema) outer_uses: block_names::OuterUses,
     /// Module instances, indexed by `ModuleId`.
     pub modules: Vec<Module>,
     pub(in crate::sema) module_cache: HashMap<(PathBuf, Vec<ConstArg>), ModuleId>,
@@ -137,6 +141,7 @@ impl Default for Namespaces {
             expanding: None,
             program_param_settings: Vec::default(),
             replays: HashMap::default(),
+            outer_uses: block_names::OuterUses::default(),
         }
     }
 }

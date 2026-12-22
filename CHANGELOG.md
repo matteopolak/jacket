@@ -212,6 +212,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - A no-break space right after a name ends it, instead of becoming part of it.
 - `compiler_modify_procedure` accepts a procedure whose body uses `#compile_time`, `#this` or `#place`.
 - Cross builds run `#run,host` written in a struct, macro or block with `using`.
+- A macro, `#insert` or `#if` cannot declare a constant whose name its block already used from outside.
 - `#modify check(T)` rejects the call when the `bool` procedure returns false.
 - `push_context .{...} { }` takes the literal as a `Context`.
 - The values of a variable's anonymous enum can be written by bare name.

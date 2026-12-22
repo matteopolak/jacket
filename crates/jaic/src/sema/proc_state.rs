@@ -55,6 +55,8 @@ pub struct ProcState {
     pub(in crate::sema) waiting_depth: u32,
     pub(in crate::sema) declared_log: Vec<(Option<Sym>, ScopeId)>,
     pub(in crate::sema) missed_names: Vec<Sym>,
+    /// The block statement being checked, for the note at an earlier use of a name.
+    pub(in crate::sema) stmt_span: Option<Span>,
     /// How many structs have been laid out: what a body that failed for want of a struct's
     /// member waits for.
     pub(in crate::sema) layouts_done: u64,

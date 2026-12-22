@@ -388,6 +388,8 @@ pub struct MacroFrame {
     pub proc: ProcId,
     /// The macro's body.
     pub body: Span,
+    /// The call being expanded.
+    pub call: Span,
 }
 
 #[derive(Clone)]

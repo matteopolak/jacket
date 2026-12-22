@@ -527,7 +527,8 @@ impl Compiler {
             && error.span.end <= body.end
             && call != Span::NONE;
 
-        if !inside {
+        // A declaration that may not be there stays the error's place: its notes name the call.
+        if !inside || error.code == Code::DeclaredAfterOuterUse {
             return;
         }
 
@@ -658,6 +659,7 @@ impl Compiler {
             for_body: f.pending_for_body.take(),
             proc,
             body: body.span,
+            call: span,
         });
         // Backticks inside this expansion refer to its caller, not to a running `` `defer ``.
         let saved_backtick = f.backtick_scope.take();

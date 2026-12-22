@@ -33,6 +33,8 @@ impl Compiler {
             self.pr.missed_names.push(name);
         }
 
+        self.note_outer_use(scope, name, &found);
+
         // A `#placeholder` reached through an import gives way to its definition (added
         // to the module by a metaprogram) found along with it.
         Ok(match found {

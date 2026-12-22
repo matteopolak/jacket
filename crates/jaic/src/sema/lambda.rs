@@ -229,7 +229,7 @@ impl Compiler {
 
         if block {
             scratch.inferred_return = Some(None);
-            self.check_block_stmts(&mut scratch, body_scope, &body.stmts)?;
+            self.with_open_block(|c| c.check_block_stmts(&mut scratch, body_scope, &body.stmts))?;
 
             return Ok(Some(
                 scratch.inferred_return.flatten().unwrap_or(TypeId::VOID),

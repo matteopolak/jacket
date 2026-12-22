@@ -225,6 +225,10 @@ catalog! {
             "an intrinsic whose `width` is not a compile-time 16, 32 or 64";
         LocalNotAccessible = "local-not-accessible", Error,
             "a local used where only its runtime value would exist: in a compile-time expression or an inner procedure";
+        DeclaredAfterOuterUse = "declared-after-outer-use", Error,
+            "a macro, `#insert` or `#if` declares a constant or procedure that the block already used an outer declaration for",
+            explain = "A constant or procedure is visible in its whole block, so a name means one thing there. One that a macro, an `#insert` statement or a `#if` declares is only known once it is reached. If code above it, or a procedure checked before it, already used that name for a declaration outside the block, the declaration is an error. Rename one of the two, or move the declaration above the first use.",
+            example = "K :: 7;\ndeclare :: () #expand { `K :: 5; }\nmain :: () {\n    x := K;     // the outer K\n    declare();  // error: K already means the outer declaration in this block\n}";
         TooManyInstances = "too-many-instances", Error,
             "a polymorphic procedure or struct instantiated more times than the compiler allows";
         DeprecatedUse = "deprecated_use", Warning,

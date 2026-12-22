@@ -112,6 +112,7 @@ pub mod value;
 mod asm;
 mod bake;
 pub(in crate::sema) mod binary;
+mod block_names;
 #[cfg(test)]
 mod body_failure_tests;
 pub mod chunked;

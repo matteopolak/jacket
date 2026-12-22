@@ -4,6 +4,7 @@ use crate::diagnostics::Code;
 use crate::ide::Recorder;
 use crate::ide::StmtRecovery;
 use crate::ir::Ty;
+use crate::sema::block_names::DeclaredBy;
 use crate::sema::lower::{DeferAction, DeferEntry, FnCtx};
 use crate::sema::scope::{EntityKind, ScopeKind};
 use crate::sema::{Arc, Compiler, Diagnostic, Result, ScopeId, Span, ast, err, scope};
@@ -199,7 +200,12 @@ impl Compiler {
     /// A statement of a block. A sketch goes on past a statement it cannot check, for the
     /// facts of the rest.
     fn check_block_stmt(&mut self, f: &mut FnCtx, scope: ScopeId, stmt: &ast::Stmt) -> Result<()> {
-        match self.check_stmt(f, scope, stmt) {
+        let outer = self.pr.stmt_span.replace(stmt.span);
+        let result = self.check_stmt(f, scope, stmt);
+
+        self.pr.stmt_span = outer;
+
+        match result {
             Err(_) if self.ed.sketching() => {
                 self.sketch_reopen(f);
                 self.sketch_salvage(f, scope, stmt);
@@ -553,6 +559,9 @@ impl Compiler {
                 } = &**boxed;
 
                 for case in self.static_switch_cases(scope, value, cases)? {
+                    let by = (value.span, DeclaredBy::StaticIf);
+
+                    self.check_constants_added(scope, &case.body, by)?;
                     self.check_block_stmts(f, scope, &case.body)?;
                 }
 
@@ -826,15 +835,14 @@ impl Compiler {
         }
 
         self.ide_note_branches(boxed, taken);
-        self.check_block_stmts(
-            f,
-            scope,
-            if taken {
-                then_branch
-            } else {
-                else_branch
-            },
-        )
+        let branch = if taken {
+            then_branch
+        } else {
+            else_branch
+        };
+
+        self.check_constants_added(scope, branch, (cond.span, DeclaredBy::StaticIf))?;
+        self.check_block_stmts(f, scope, branch)
     }
 
     /// `#assert`: fail the compile when the condition does not hold.

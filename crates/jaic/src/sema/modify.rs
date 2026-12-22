@@ -418,8 +418,10 @@ impl Compiler {
         let inner = self.new_block_scope(scope, block.span);
 
         match self.modify_answering_call(&mut f, inner, block)? {
-            Some(call) => self.check_block_stmts(&mut f, inner, std::slice::from_ref(&call))?,
-            None => self.check_block_stmts(&mut f, inner, &block.stmts)?,
+            Some(call) => self.with_open_block(|c| {
+                c.check_block_stmts(&mut f, inner, std::slice::from_ref(&call))
+            })?,
+            None => self.with_open_block(|c| c.check_block_stmts(&mut f, inner, &block.stmts))?,
         }
 
         if !f.b.is_terminated() {

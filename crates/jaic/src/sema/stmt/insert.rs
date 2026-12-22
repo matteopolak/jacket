@@ -1,6 +1,7 @@
 //! `#insert` statements and the scopes they publish into.
 use crate::ast::StmtKind as S;
 use crate::diagnostics::Code;
+use crate::sema::block_names::DeclaredBy;
 use crate::sema::lower::{
     FnCtx, InsertReplacements, LoopFrame, LoopRemove, MacroFrame, Operand, Origin,
 };
@@ -261,6 +262,8 @@ impl Compiler {
             );
         }
 
+        self.check_constants_added(scope, &stmts, (span, DeclaredBy::Insert))?;
+
         let previous_lifetime_site = f.lifetime_enter_site(Some(span));
         let result = self.check_block_stmts(f, scope, &stmts);
 
@@ -401,6 +404,18 @@ impl Compiler {
             }
 
             if !already_bound {
+                if let EntityKind::Decl {
+                    decl,
+                    index,
+                } = &self.entity(id).kind
+                    && decl.kind == ast::DeclKind::Const
+                {
+                    let (decl, index) = (decl.clone(), *index);
+                    let by = (at, DeclaredBy::Insert);
+
+                    self.check_unused_outside(target, &decl.names[index], &decl, by)?;
+                }
+
                 publish.push((name, id));
             }
         }

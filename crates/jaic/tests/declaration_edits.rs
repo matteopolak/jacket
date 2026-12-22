@@ -505,3 +505,37 @@ fn the_references_of_a_sketch_stay_marked_when_a_declaration_before_them_is_repl
         );
     }
 }
+
+#[test]
+fn checking_a_body_again_does_not_grow_the_log_of_outer_names() {
+    let mut program = Program::new(
+        "K :: 7;\nhelper :: () {}\nmain :: () { x := K; helper(); local :: () -> s64 { return K; } }\n\
+         edited :: () { y := K; helper(); }\n",
+    );
+    let after_compile = program.compiler.outer_uses_logged();
+    let id = program.proc_named("edited");
+
+    for version in 0..30 {
+        let body = program.compiler.proc(id).lit.body_span().unwrap();
+        let text = program.compiler.src.sources.get(body.file).text.clone();
+        let edited: Arc<str> = format!(
+            "{}{{ y := K + {version}; helper(); }}{}",
+            &text[..body.start as usize],
+            &text[body.end as usize..]
+        )
+        .into();
+        let start = body.start as usize;
+        let end = start + edited[start..].find('}').unwrap() + 1;
+        let replaced = program
+            .compiler
+            .ide_replace_body(id, &edited, start..end)
+            .unwrap();
+
+        assert!(replaced.errors.is_empty(), "{:?}", replaced.errors);
+        assert_eq!(
+            program.compiler.outer_uses_logged(),
+            after_compile,
+            "edit {version}"
+        );
+    }
+}
