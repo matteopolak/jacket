@@ -448,6 +448,37 @@ impl Compiler {
             name,
             from_dir,
         )
+        .or_else(|| self.built_library(name, from_dir))
+    }
+
+    /// A library jacket builds, found after the import path: the project's build for the
+    /// target, else the one the installation ships, unless the project asks for a version of
+    /// its own. A build for another target is never used.
+    fn built_library(&self, name: &str, from_dir: &Path) -> Option<PathBuf> {
+        let library = name.strip_prefix("Extensions/Bindings/")?;
+        let target = self.options.target();
+        let platform = target.bindings_platform()?;
+        let bindings = self.options.bindings();
+        let built: Vec<PathBuf> = bindings
+            .built
+            .iter()
+            .filter(|(at, _)| *at == platform)
+            .map(|(_, dir)| dir.clone())
+            .collect();
+
+        find_module_in(&*self.src.fs, &built, &[], name, from_dir).or_else(|| {
+            if bindings
+                .pinned
+                .iter()
+                .any(|pinned| pinned.eq_ignore_ascii_case(library))
+            {
+                return None;
+            }
+
+            let dir = crate::project::shipped_bindings_dir(self.options.stdlib_root()?, target)?;
+
+            find_module_in(&*self.src.fs, &[dir], &[], name, from_dir)
+        })
     }
 
     /// Where the runtime's entry file is, on the import path.

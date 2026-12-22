@@ -17,6 +17,36 @@ impl Compiler {
         span: Span,
     ) -> std::result::Result<Diagnostic, Diagnostic> {
         let folder = crate::STDLIB_EXTENSIONS_DIR;
+        // The import's own text, to replace.
+        let quoted = self
+            .src
+            .sources
+            .snippet(span)
+            .find(&format!("\"{name}\""))
+            .map(|at| {
+                let start = span.start as usize + at + 1;
+
+                Span::new(span.file, start, start + name.len())
+            });
+
+        // Libraries that were modules of jaic's own, now built by jacket.
+        let library = name
+            .strip_prefix(folder)
+            .and_then(|rest| rest.strip_prefix('/'))
+            .unwrap_or(name);
+
+        if matches!(library, "SDL3" | "Raylib") {
+            let path = format!("{folder}/Bindings/{library}");
+            let message = format!(
+                "`{name}` is now a library jacket builds: run `jacket dep add {}`, then import `{path}`",
+                library.to_ascii_lowercase()
+            );
+
+            return Ok(match quoted {
+                Some(at) => d.with_replacement(message, at, path),
+                None => d.with_help(message),
+            });
+        }
 
         // The `long double` modules gave way to built-in types.
         if matches!(
@@ -66,20 +96,10 @@ impl Compiler {
             "`{name}` is a jaic extension (not part of the base library), imported by its path: `#import \"{path}\";`"
         );
 
-        Ok(
-            match self.src.sources.snippet(span).find(&format!("\"{name}\"")) {
-                Some(at) => {
-                    let start = span.start as usize + at + 1;
-
-                    d.with_replacement(
-                        message,
-                        Span::new(span.file, start, start + name.len()),
-                        path,
-                    )
-                }
-                None => d.with_help(message),
-            },
-        )
+        Ok(match quoted {
+            Some(at) => d.with_replacement(message, at, path),
+            None => d.with_help(message),
+        })
     }
 
     /// `module `X` not found`, with where jaic looked and the closest module name there.
@@ -148,6 +168,20 @@ impl Compiler {
                 searched.join("\n")
             ),
         );
+
+        // A library jacket builds is absent until it has been fetched and built.
+        if name.starts_with(&format!("{}/Bindings/", crate::STDLIB_EXTENSIONS_DIR)) {
+            let target = self.options.target();
+            let flag = if self.options.is_cross_build() {
+                format!(" --target {target}")
+            } else {
+                String::new()
+            };
+
+            return d.with_help(format!(
+                "if jacket builds this library, run `jacket dep sync{flag}`"
+            ));
+        }
 
         if near_found {
             return d;

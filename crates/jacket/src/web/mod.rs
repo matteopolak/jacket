@@ -8,16 +8,9 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use jacket_config::Loaded;
+use jacket_dep::target_triples;
 
 use crate::compile::{self, Context};
-
-/// The target triple of a web build: the WebAssembly program a page runs, with 32-bit memory, which
-/// every browser with WebGPU can run.
-const TRIPLE: &str = "wasm32-unknown-web";
-
-/// The triple of a `--target web64` build, whose memory is 64-bit (Memory64: Chrome, Firefox and
-/// Edge, not Safari).
-const TRIPLE_64: &str = "wasm64-unknown-web";
 
 /// The page and its loader, with the program's name in them.
 const INDEX: &str = include_str!("page/index.html");
@@ -71,9 +64,9 @@ pub(crate) fn selected(args: &[OsString]) -> bool {
 /// The triple a command line asks for: `web64` is the Memory64 build, `web` the 32-bit one.
 fn triple(args: &[OsString]) -> &'static str {
     if crate::target_words::selected(args, "web64") {
-        TRIPLE_64
+        target_triples::WEB64
     } else {
-        TRIPLE
+        target_triples::WEB
     }
 }
 

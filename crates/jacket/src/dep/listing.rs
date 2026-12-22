@@ -3,6 +3,7 @@
 use jacket_config::Dependency;
 use jaic::progress::view::count;
 
+use super::bindings;
 use super::commands::{Gate, asked, path_of, resolved_tag, say, short, show, url_of};
 use super::dedupe;
 use super::inspect::requirements;
@@ -114,6 +115,25 @@ pub(super) fn list(
     let mut rows = vec![header];
 
     for (name, entry) in &project.config.dependencies {
+        if bindings::is(entry) {
+            let recipe = bindings::recipe(name)?;
+            let mut row = vec![
+                name.clone(),
+                asked(entry),
+                bindings::shown(entry, &recipe),
+                "-".into(),
+                recipe.import(),
+            ];
+
+            if !offline {
+                row.push(bindings::newer(ctx, &recipe, entry));
+            }
+
+            rows.push(row);
+
+            continue;
+        }
+
         let path = path_of(name, entry)?;
         let sub = known.iter().find(|s| s.path == path);
         let (resolved, commit) = match sub {
@@ -178,7 +198,7 @@ pub(super) fn list(
     }
 
     if all_tags {
-        for (name, entry) in &project.config.dependencies {
+        for (name, entry) in project.submodule_entries() {
             let tags = ctx.git.remote_tags(&url_of(project, entry)?)?;
             let reading = Reading::of(entry)?;
             let skipped: Vec<&str> = tags
@@ -199,14 +219,18 @@ pub(super) fn list(
         }
     }
 
-    if met && !unready {
+    let checkouts = project.submodule_entries().count();
+
+    if met && !unready && checkouts > 0 {
         say(
             ctx,
             view.ok(&format!(
                 "{} checked out",
-                count(total, "dependency", "dependencies")
+                count(checkouts, "dependency", "dependencies")
             )),
         );
+    } else if met && !unready {
+        say(ctx, view.ok(&count(total, "library", "libraries")));
     }
 
     Ok(met)

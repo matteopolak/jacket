@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 use jacket_config::Dependency;
 
 use super::adopt::module_folders;
+use super::bindings;
 use super::commands::{moved, path_of, short, source_of, url_of};
 use super::dedupe;
 use super::git::Submodule;
@@ -16,6 +17,11 @@ pub(super) fn check(ctx: &mut Ctx, project: &Project, offline: bool) -> Result<b
     let mut problems: Vec<String> = Vec::new();
 
     for (name, entry) in &project.config.dependencies {
+        if bindings::is(entry) {
+            problems.extend(bindings::problems(ctx, name, entry, offline)?);
+            continue;
+        }
+
         let path = path_of(name, entry)?;
         let Some(sub) = known.iter().find(|s| s.path == path) else {
             problems.push(format!("{name}: {path} is not a submodule"));
@@ -52,9 +58,7 @@ pub(super) fn check(ctx: &mut Ctx, project: &Project, offline: bool) -> Result<b
     }
 
     let managed: BTreeSet<SubPath> = project
-        .config
-        .dependencies
-        .iter()
+        .submodule_entries()
         .map(|(n, e)| path_of(n, e))
         .collect::<Result<_>>()?;
     let folders = module_folders(project);

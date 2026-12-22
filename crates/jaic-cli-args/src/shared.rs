@@ -43,6 +43,16 @@ pub struct SharedFlags {
     /// also look for modules in <dir>, for the files under <package> only (repeatable)
     #[arg(name = "-package_import_dir", synopsis = "-package_import_dir <package>=<dir>", needs = "a package folder and a directory, as <package>=<dir>", parse = read_package_import)]
     pub package_imports: Vec<(PathBuf, PathBuf)>,
+    /// a build of a library's bindings, used when the target is <platform> (repeatable)
+    #[arg(name = "-bindings_dir", synopsis = "-bindings_dir <platform>=<dir>", needs = "a platform and a directory, as <platform>=<dir>", parse = read_binding_dir)]
+    pub binding_dirs: Vec<(String, PathBuf)>,
+    /// never use the build of <library> that the installation ships (repeatable)
+    #[arg(
+        name = "-pinned_binding",
+        synopsis = "-pinned_binding <library>",
+        needs = "a library"
+    )]
+    pub pinned_bindings: Vec<String>,
     /// add the code to the target program (repeatable)
     #[arg(
         name = "-add",
@@ -106,6 +116,18 @@ pub fn read_package_import(name: &str, text: &str) -> Result<(PathBuf, PathBuf),
         }
         _ => Err(Error::invalid(format!(
             "`{name}` needs <package>=<dir>, not `{text}`"
+        ))),
+    }
+}
+
+/// Reads a `-bindings_dir` value, `<platform>=<dir>`; both halves must be non-empty.
+pub fn read_binding_dir(name: &str, text: &str) -> Result<(String, PathBuf), Error> {
+    match text.split_once('=') {
+        Some((platform, dir)) if !platform.is_empty() && !dir.is_empty() => {
+            Ok((platform.to_string(), PathBuf::from(dir)))
+        }
+        _ => Err(Error::invalid(format!(
+            "`{name}` needs <platform>=<dir>, not `{text}`"
         ))),
     }
 }

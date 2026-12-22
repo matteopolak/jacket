@@ -152,6 +152,22 @@ fn supplied(loaded: &Loaded) -> Result<Vec<Supplied>, String> {
         });
     }
 
+    for (platform, dir) in roots.bindings.built {
+        out.push(Supplied {
+            flag: "-bindings_dir".into(),
+            value: Some(format!("{platform}={}", dir.display())),
+            unless: None,
+        });
+    }
+
+    for library in roots.bindings.pinned {
+        out.push(Supplied {
+            flag: "-pinned_binding".into(),
+            value: Some(library),
+            unless: None,
+        });
+    }
+
     for (package, dirs) in roots.packages {
         for dir in dirs {
             out.push(Supplied {

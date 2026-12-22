@@ -373,8 +373,8 @@ pub(super) fn compile(
 
     // An unreadable `jacket.toml` was already reported when the import folders were found
     // (`modules.rs`), so the compile goes on without per-package folders.
-    compiler_options.package_imports =
-        crate::dependencies::package_imports(&*fs, root).unwrap_or_default();
+    (compiler_options.package_imports, compiler_options.bindings) =
+        crate::dependencies::package_roots(&*fs, root).unwrap_or_default();
     let mut started = LintCompile::start(LintSetup {
         fs: fs.clone(),
         options: compiler_options,

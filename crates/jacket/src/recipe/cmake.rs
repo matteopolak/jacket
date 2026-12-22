@@ -1,0 +1,343 @@
+//! Builds a recipe's library with `CMake`, for a library whose configuration is found by its own
+//! checks (SDL3).
+//!
+//! jacket writes a project that adds the source, puts the recipe's C files into its static and
+//! shared targets, and runs the recipe's `CMake` script. The libraries it builds are copied into
+//! the module under the names a unit build gives them.
+use std::ffi::OsString;
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use jaic::target::{Target, TargetCpu, TargetOs};
+use jaic_toolchain::package::Need;
+
+use super::compile::{Compilers, run};
+use super::format::CMake;
+use super::{Resolved, System};
+use crate::prerequisite::{missing, spawn_error};
+
+/// The command errors name.
+const COMMAND: &str = "jacket dep sync";
+
+/// The `CMake` a build runs, and what it says its version is.
+#[derive(Debug)]
+pub(super) struct Tool {
+    program: PathBuf,
+    pub(super) version: String,
+}
+
+impl Tool {
+    /// `cmake` on `PATH`; on Windows also the one the Visual Studio build tools come with.
+    pub(super) fn find(compilers: &Compilers) -> Result<Tool, String> {
+        let mut program = PathBuf::from("cmake");
+        let mut output = Command::new(&program).arg("--version").output();
+
+        if output.is_err()
+            && let Some(bundled) = compilers.bundled_cmake()
+        {
+            program = bundled;
+            output = Command::new(&program).arg("--version").output();
+        }
+
+        let output = output.map_err(|e| {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                missing(&Need::CMake, "cmake", COMMAND)
+            } else {
+                spawn_error(&e, &Need::CMake, "cmake", COMMAND)
+            }
+        })?;
+
+        Ok(Tool {
+            program,
+            version: String::from_utf8_lossy(&output.stdout).into_owned(),
+        })
+    }
+}
+
+/// A path as `CMake` reads it inside a quoted argument.
+fn quoted(path: &Path) -> String {
+    path.to_string_lossy()
+        .replace('\\', "/")
+        .replace('"', "\\\"")
+}
+
+/// The project that builds `cmake`'s two targets of the source `tree`, with the C files
+/// `sources` in both and `script` included after them.
+fn project(cmake: &CMake, tree: &Path, sources: &[PathBuf], script: Option<&Path>) -> String {
+    let (fixed, shared) = (&cmake.static_target, &cmake.shared_target);
+    let mut text = format!(
+        "cmake_minimum_required(VERSION 3.18)\nproject(jacket_library C)\n\
+         set(JACKET_SOURCE \"{tree}\")\nadd_subdirectory(\"{tree}\" library)\n",
+        tree = quoted(tree)
+    );
+
+    if !sources.is_empty() {
+        let files: Vec<String> = sources
+            .iter()
+            .map(|s| format!("\"{}\"", quoted(s)))
+            .collect();
+        let files = files.join(" ");
+
+        // A precompiled header of the library's own does not fit a file that includes its API.
+        let _ = writeln!(
+            text,
+            "set_source_files_properties({files} TARGET_DIRECTORY {fixed} {shared} PROPERTIES SKIP_PRECOMPILE_HEADERS ON)"
+        );
+
+        for target in [fixed, shared] {
+            let _ = writeln!(text, "target_sources({target} PRIVATE {files})");
+        }
+    }
+
+    // The static library names no C runtime: the program that links it chooses one.
+    let _ = writeln!(
+        text,
+        "if(MSVC)\n  target_compile_options({fixed} PRIVATE /Zl)\nendif()"
+    );
+
+    if let Some(script) = script {
+        let _ = writeln!(text, "include(\"{}\")", quoted(script));
+    }
+
+    let _ = writeln!(
+        text,
+        "file(GENERATE OUTPUT \"${{CMAKE_BINARY_DIR}}/outputs.txt\" CONTENT \
+         \"$<TARGET_FILE:{fixed}>\\n$<TARGET_FILE:{shared}>\\n$<TARGET_LINKER_FILE:{shared}>\\n\" \
+         CONDITION \"$<CONFIG:Release>\")"
+    );
+
+    text
+}
+
+/// The end of what a failed step printed, which is where `CMake` and compilers say why.
+fn tail(error: String) -> String {
+    let lines: Vec<&str> = error.lines().collect();
+    let start = lines.len().saturating_sub(60);
+
+    lines[start..].join("\n")
+}
+
+/// The configure arguments that build for `target`, another machine's than this one, with
+/// `compilers`.
+pub(super) fn cross_arguments(target: Target, compilers: &Compilers) -> Vec<OsString> {
+    let system = match target.os {
+        TargetOs::MacOS => "Darwin",
+        TargetOs::Windows => "Windows",
+        _ => "Linux",
+    };
+    let processor = match target.cpu {
+        TargetCpu::Arm64 if target.os == TargetOs::MacOS => "arm64",
+        TargetCpu::Arm64 => "aarch64",
+        _ => "x86_64",
+    };
+    let mut arguments = vec![
+        format!("-DCMAKE_SYSTEM_NAME={system}").into(),
+        format!("-DCMAKE_SYSTEM_PROCESSOR={processor}").into(),
+    ];
+
+    if target.os == TargetOs::MacOS {
+        arguments.push(format!("-DCMAKE_OSX_ARCHITECTURES={processor}").into());
+
+        return arguments;
+    }
+
+    let Compilers::Cc {
+        cc,
+        cxx,
+        ar,
+    } = compilers
+    else {
+        return arguments;
+    };
+    let define = |name: &str, value: &std::ffi::OsStr| {
+        let mut argument = OsString::from(format!("-D{name}="));
+
+        argument.push(value);
+
+        argument
+    };
+    let flags = cc.args.join(std::ffi::OsStr::new(" "));
+
+    arguments.push(define("CMAKE_C_COMPILER", cc.program.as_os_str()));
+    arguments.push(define("CMAKE_CXX_COMPILER", cxx.program.as_os_str()));
+    arguments.push(define("CMAKE_AR", ar.as_os_str()));
+
+    if !flags.is_empty() {
+        for name in ["CMAKE_C_FLAGS", "CMAKE_CXX_FLAGS", "CMAKE_EXE_LINKER_FLAGS"] {
+            arguments.push(define(name, &flags));
+        }
+    }
+
+    arguments
+}
+
+/// One library to build with `CMake`.
+pub(super) struct Job<'a> {
+    pub tool: &'a Tool,
+    pub resolved: &'a Resolved,
+    pub cmake: &'a CMake,
+    pub system: System,
+    /// The unpacked source.
+    pub tree: &'a Path,
+    /// The C files that go into the library beside the source's own.
+    pub sources: &'a [PathBuf],
+    /// Where the libraries are written.
+    pub folder: &'a Path,
+    /// The configure arguments of another target, for which only the static one is built.
+    pub cross: Option<&'a [OsString]>,
+}
+
+/// Writes the job's static library into its folder, and for this machine its shared one.
+pub(super) fn build(job: &Job) -> Result<(), String> {
+    // Short, because CMake's trees are deep and Windows limits a path's length.
+    let work = std::env::temp_dir().join(format!(
+        "jacket-{}-{}-{}",
+        job.resolved.name,
+        job.resolved.version,
+        std::process::id()
+    ));
+    let result = build_in(job, &work);
+    let _ = std::fs::remove_dir_all(&work);
+
+    result
+}
+
+fn build_in(job: &Job, work: &Path) -> Result<(), String> {
+    let &Job {
+        tool,
+        resolved,
+        cmake,
+        system,
+        tree,
+        sources,
+        folder,
+        cross,
+    } = job;
+    let create =
+        |dir: &Path| std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()));
+    let builddir = work.join("build");
+
+    create(&builddir)?;
+    let script = cmake.script.as_ref().map(|name| folder.join(name));
+    let file = work.join("CMakeLists.txt");
+
+    std::fs::write(&file, project(cmake, tree, sources, script.as_deref()))
+        .map_err(|e| format!("{}: {e}", file.display()))?;
+
+    let mut configure = Command::new(&tool.program);
+
+    configure.arg("-S").arg(work).arg("-B").arg(&builddir);
+    configure.args([
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DCMAKE_POSITION_INDEPENDENT_CODE=ON",
+    ]);
+
+    if let Some(cross) = cross {
+        configure.args(cross);
+    } else if system == System::Windows {
+        configure.arg("-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded");
+
+        // Visual Studio's generators, the default, take the CPU as `-A`; others refuse it.
+        let chosen = jacket_config::env::CMAKE_GENERATOR.non_empty();
+
+        if chosen.is_none_or(|g| g.to_string_lossy().starts_with("Visual Studio")) {
+            let cpu = if cfg!(target_arch = "aarch64") {
+                "ARM64"
+            } else {
+                "x64"
+            };
+
+            configure.args(["-A", cpu]);
+        }
+    }
+
+    configure.args(&cmake.options);
+    run(&mut configure, "configuring with CMake").map_err(tail)?;
+
+    let jobs = std::thread::available_parallelism().map_or(2, std::num::NonZero::get);
+    let mut compile = Command::new(&tool.program);
+
+    compile.arg("--build").arg(&builddir);
+    compile.args(["--config", "Release", "--parallel", &jobs.to_string()]);
+
+    if cross.is_some() {
+        compile.args(["--target", &cmake.static_target]);
+    }
+
+    run(&mut compile, "building with CMake").map_err(tail)?;
+
+    let outputs = builddir.join("outputs.txt");
+    let text =
+        std::fs::read_to_string(&outputs).map_err(|e| format!("{}: {e}", outputs.display()))?;
+    let mut built = text.lines().map(PathBuf::from);
+    let (Some(fixed), Some(shared), Some(linker)) = (built.next(), built.next(), built.next())
+    else {
+        return Err(format!("CMake named no libraries in {}", outputs.display()));
+    };
+    let name = &resolved.name;
+    let copy = |from: &Path, to: PathBuf| {
+        std::fs::copy(from, &to)
+            .map(|_| ())
+            .map_err(|e| format!("{}: {e}", from.display()))
+    };
+    // MinGW names its archives as the other systems do.
+    let archive = fixed
+        .extension()
+        .map_or_default(|e| e.to_string_lossy().into_owned());
+    let extension = match system {
+        System::Macos => "dylib",
+        System::Windows => "dll",
+        _ => "so",
+    };
+
+    copy(&fixed, folder.join(format!("lib{name}.{archive}")))?;
+
+    if cross.is_some() {
+        return Ok(());
+    }
+
+    copy(&shared, folder.join(format!("lib{name}.{extension}")))?;
+
+    if system == System::Windows {
+        let import = folder.join("import");
+
+        create(&import)?;
+        copy(&linker, import.join(format!("lib{name}.lib")))?;
+    }
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_project_adds_the_source_and_puts_the_c_files_into_both_libraries() {
+        let cmake = CMake {
+            static_target: "X-static".into(),
+            shared_target: "X-shared".into(),
+            options: Vec::new(),
+            script: None,
+        };
+        let text = project(
+            &cmake,
+            Path::new("C:\\src\\x"),
+            &[PathBuf::from("/m/extra.c")],
+            Some(Path::new("/m/x.cmake")),
+        );
+
+        for expected in [
+            "add_subdirectory(\"C:/src/x\" library)",
+            "target_sources(X-static PRIVATE \"/m/extra.c\")",
+            "target_sources(X-shared PRIVATE \"/m/extra.c\")",
+            "include(\"/m/x.cmake\")",
+            "$<TARGET_FILE:X-static>\\n$<TARGET_FILE:X-shared>",
+            // A Visual Studio project has every configuration: one of them writes the file.
+            "CONDITION \"$<CONFIG:Release>\"",
+        ] {
+            assert!(text.contains(expected), "{expected}\n{text}");
+        }
+    }
+}

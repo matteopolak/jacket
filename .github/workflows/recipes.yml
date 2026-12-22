@@ -1,0 +1,209 @@
+name: library recipes
+# Builds the library recipes of tools/bindings/recipes against their upstream releases
+# (tools/bindings/recipe_tests.py, docs/tools/recipes.md). A push or pull request tests every listed version of the
+# recipes it can break: those whose files changed, or all of them when the generator or the build code did. Daily,
+# each upstream's newest release is tested when the recipe lacks it; a pass is listed in the job summary as ready to
+# add, and nothing is committed.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '41 5 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  GITHUB_TOKEN: ${{ github.token }}
+  PYTHONUTF8: '1'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  select:
+    name: select recipes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      recipes: ${{ steps.select.outputs.recipes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: select
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # A schedule or a manual run has no base, and a new branch names one that does not exist: both test everything.
+          git cat-file -e "$BASE^{commit}" 2> /dev/null || BASE=$(git hash-object -t tree /dev/null)
+          echo "recipes=$(python3 tools/bindings/recipe_tests.py --select "$BASE")" >> "$GITHUB_OUTPUT"
+
+  unix:
+    name: ${{ matrix.recipe }} (${{ matrix.runner }})
+    needs: select
+    if: github.event_name != 'schedule' && needs.select.outputs.recipes != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        recipe: ${{ fromJSON(needs.select.outputs.recipes) }}
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-unix
+        with: {font: 'false'}
+      - name: Build jaic and jacket
+        run: cargo build --locked -p jaic-cli -p jacket
+      - name: Test every listed version
+        env:
+          RECIPE: ${{ matrix.recipe }}
+        run: python3 tools/bindings/recipe_tests.py "$RECIPE"
+
+  windows:
+    name: ${{ matrix.recipe }} (${{ matrix.platform.runner }})
+    needs: select
+    if: github.event_name != 'schedule' && needs.select.outputs.recipes != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        recipe: ${{ fromJSON(needs.select.outputs.recipes) }}
+        platform:
+          - {runner: windows-2025, cpu: x64, triple: x86_64-pc-windows-msvc}
+          - {runner: windows-11-arm, cpu: arm64, triple: aarch64-pc-windows-msvc}
+    runs-on: ${{ matrix.platform.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: '3.14'}
+      - uses: ./.github/actions/setup-windows
+        with: {cpu: '${{ matrix.platform.cpu }}', triple: '${{ matrix.platform.triple }}'}
+      - name: Build jaic and jacket
+        run: cargo build --locked -p jaic-cli -p jacket --no-default-features --features jaic-cli/static-llvm
+      - name: Test every listed version
+        env:
+          RECIPE: ${{ matrix.recipe }}
+        run: python tools/bindings/recipe_tests.py "$RECIPE" --jacket "target/${{ matrix.platform.triple }}/debug/jacket.exe"
+
+  # Intel Macs are few and slow to queue, so they run nightly and by hand, every recipe.
+  intel-macos:
+    name: ${{ matrix.recipe }} (macos-15-intel)
+    needs: select
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.select.outputs.recipes != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        recipe: ${{ fromJSON(needs.select.outputs.recipes) }}
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-unix
+        with: {font: 'false'}
+      - name: Build jaic and jacket
+        run: cargo build --locked -p jaic-cli -p jacket
+      - name: Test every listed version
+        env:
+          RECIPE: ${{ matrix.recipe }}
+        run: python3 tools/bindings/recipe_tests.py "$RECIPE"
+
+  # What a release does: fill an installation with the default versions, then use it without a generator.
+  filled-unix:
+    name: shipped libraries (${{ matrix.runner }})
+    needs: select
+    if: needs.select.outputs.recipes != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-unix
+        with: {font: 'false'}
+      - name: Build jaic and jacket
+        run: cargo build --locked -p jaic-cli -p jacket
+      - name: Fill the installation and use it
+        run: python3 tools/bindings/recipe_tests.py --filled
+
+  filled-windows:
+    name: shipped libraries (${{ matrix.platform.runner }})
+    needs: select
+    if: needs.select.outputs.recipes != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - {runner: windows-2025, cpu: x64, triple: x86_64-pc-windows-msvc}
+          - {runner: windows-11-arm, cpu: arm64, triple: aarch64-pc-windows-msvc}
+    runs-on: ${{ matrix.platform.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: '3.14'}
+      - uses: ./.github/actions/setup-windows
+        with: {cpu: '${{ matrix.platform.cpu }}', triple: '${{ matrix.platform.triple }}'}
+      - name: Build jaic and jacket
+        run: cargo build --locked -p jaic-cli -p jacket --no-default-features --features jaic-cli/static-llvm
+      - name: Fill the installation and use it
+        run: python tools/bindings/recipe_tests.py --filled --jacket "target/${{ matrix.platform.triple }}/debug/jacket.exe"
+
+  newest-unix:
+    name: newest releases (${{ matrix.runner }})
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-unix
+        with: {font: 'false'}
+      - name: Build jaic and jacket
+        run: cargo build --locked -p jaic-cli -p jacket
+      - name: Test each upstream's newest release
+        run: python3 tools/bindings/recipe_tests.py --new
+
+  newest-windows:
+    name: newest releases (${{ matrix.platform.runner }})
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - {runner: windows-2025, cpu: x64, triple: x86_64-pc-windows-msvc}
+          - {runner: windows-11-arm, cpu: arm64, triple: aarch64-pc-windows-msvc}
+    runs-on: ${{ matrix.platform.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: '3.14'}
+      - uses: ./.github/actions/setup-windows
+        with: {cpu: '${{ matrix.platform.cpu }}', triple: '${{ matrix.platform.triple }}'}
+      - name: Build jaic and jacket
+        run: cargo build --locked -p jaic-cli -p jacket --no-default-features --features jaic-cli/static-llvm
+      - name: Test each upstream's newest release
+        run: python tools/bindings/recipe_tests.py --new --jacket "target/${{ matrix.platform.triple }}/debug/jacket.exe"

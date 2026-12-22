@@ -1,9 +1,3 @@
-# SDL3 generated assets use exact UTF-8/LF bytes for reproducibility and SHA256.
-# Keep the policy within the new SDL3 module and its generated native/ABI files.
-/stdlib/Extensions/SDL3/* text eol=lf
-/tools/native_libs/sdl3/inline.c text eol=lf
-/tools/native_libs/sdl3/macros.c text eol=lf
-
 # Kuhn's UTF-8 stress test is checked against its SHA-256, so git must not touch its bytes.
 /stdlib/Extensions/Text/tests/fixtures/utf8/* -text
 

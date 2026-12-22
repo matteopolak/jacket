@@ -1,0 +1,69 @@
+# raylib, windows, drawing, input and audio. docs/tools/recipes.md describes the format.
+description = "Windows, 2D and 3D drawing, input and audio"
+module = "Raylib"
+default = "6.2"
+
+[source]
+repository = "https://github.com/raysan5/raylib"
+tag = "{version}"
+url = "https://github.com/raysan5/raylib/archive/refs/tags/{tag}.tar.gz"
+root = "raylib-{version}"
+license = ["LICENSE"]
+
+# Tested versions and the sha256 of their source archives.
+[versions]
+"4.5.0" = "0df98bfc553db31356cab46a2f9ed6d932065f186a0fff24bafa05f8a60e16d1"
+"5.0" = "98f049b9ea2a9c40a14e4e543eeea1a7ec3090ebdcd329c4ca2cf98bc9793482"
+"5.5" = "aea98ecf5bc5c5e0b789a76de0083a21a70457050ea4cc2aec7566935f5e258e"
+"6.0" = "2b3ee1e2120c7a0796b33062c7e9a694dd8a8caa56a96319ac8c8ecf54a90d0b"
+"6.2" = "df7a13129b1bec9e73a6962efff170beba310ee6eab8f94cd000b7316b4db5ee"
+
+[bindings]
+headers = ["src/raylib.h", "src/rlgl.h"]
+library = "libraylib"
+c-enums = true
+# `#define RED CLITERAL(Color){ ... }` becomes `RED :: Color.{ ... };`.
+record-constants = ["src/raylib.h"]
+
+[build]
+include = ["src", "src/external/glfw/include"]
+defines = ["PLATFORM_DESKTOP", "GRAPHICS_API_OPENGL_33"]
+units = [
+    "src/rcore.c",
+    "src/rshapes.c",
+    "src/rtextures.c",
+    "src/rtext.c",
+    "src/rmodels.c",
+    "src/raudio.c",
+    "src/rglfw.c",
+]
+
+# raylib's bundled GLFW is Objective-C on macOS; OpenGL and the audio frameworks are loaded at run time.
+[build.macos]
+frameworks = ["Cocoa", "IOKit", "CoreFoundation", "CoreVideo", "QuartzCore"]
+libraries = ["objc"]
+unit-flags = { "src/rglfw.c" = ["-x", "objective-c"] }
+
+# GLFW and miniaudio load X11, OpenGL and the audio backends at run time.
+[build.linux]
+libraries = ["dl", "pthread", "m", "rt"]
+unit-flags = { "src/rglfw.c" = ["-D_GLFW_X11"] }
+
+# BUILD_LIBTYPE_SHARED exports the API from the DLL.
+[build.windows]
+defines = ["BUILD_LIBTYPE_SHARED"]
+libraries = ["user32", "gdi32", "shell32", "winmm", "opengl32"]
+
+# Before 6.0 the file and text helpers were a unit of their own.
+[[when]]
+versions = "<6.0"
+build.units = [
+    "src/rcore.c",
+    "src/rshapes.c",
+    "src/rtextures.c",
+    "src/rtext.c",
+    "src/rmodels.c",
+    "src/raudio.c",
+    "src/rglfw.c",
+    "src/utils.c",
+]

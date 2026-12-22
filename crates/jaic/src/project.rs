@@ -118,6 +118,26 @@ pub fn import_paths(
         .collect()
 }
 
+/// The folder an installation keeps the libraries it ships built for `target` in: `bindings/`
+/// beside `stdlib/`, in a folder of the platform's name. It holds builds for desktop systems
+/// with their usual C compilers; for any other target there is no such folder.
+///
+/// ```
+/// use std::path::Path;
+///
+/// use jaic::target::Target;
+///
+/// let target = Target::parse("x86_64-unknown-linux-gnu").unwrap();
+/// let dir = jaic::project::shipped_bindings_dir(Path::new("/jacket/stdlib"), target);
+///
+/// assert_eq!(dir.unwrap(), Path::new("/jacket/bindings/linux-x64"));
+/// ```
+pub fn shipped_bindings_dir(stdlib: &Path, target: crate::target::Target) -> Option<PathBuf> {
+    let platform = target.bindings_platform()?;
+
+    Some(stdlib.parent()?.join("bindings").join(platform))
+}
+
 /// Put `dirs` into `paths`, a list an environment built with [`import_paths`] (its own `modules`
 /// folder first, the standard library last): where `import_paths` would put `extra`, before the
 /// last path, skipping one already there. A tool whose environment owns the base list (the
@@ -157,6 +177,8 @@ pub struct ProgramInputs {
     pub extra: Vec<PathBuf>,
     /// The folders each dependency's own files search, from its `[package] import_path`.
     pub packages: Vec<crate::sema::PackageImports>,
+    /// The builds of the project's libraries, per target.
+    pub bindings: jacket_config::bindings::Roots,
     pub stdlib: PathBuf,
 }
 
@@ -181,6 +203,7 @@ impl ProgramInputs {
                 .into_iter()
                 .collect(),
             packages: Vec::new(),
+            bindings: jacket_config::bindings::Roots::default(),
             stdlib,
         }
     }
@@ -193,6 +216,8 @@ pub struct Program {
     pub import_dirs: Vec<PathBuf>,
     /// The folders each package's own files search besides `import_dirs`.
     pub packages: Vec<crate::sema::PackageImports>,
+    /// The builds of the project's libraries, per target.
+    pub bindings: jacket_config::bindings::Roots,
     /// The standard library it is compiled against.
     pub stdlib: PathBuf,
 }
@@ -236,6 +261,7 @@ pub fn program_for(root: Root, inputs: &ProgramInputs) -> Program {
         root,
         import_dirs,
         packages: inputs.packages.clone(),
+        bindings: inputs.bindings.clone(),
         stdlib: inputs.stdlib.clone(),
     }
 }
@@ -1217,6 +1243,7 @@ mod import_path_tests {
             configured: paths(&["/p/vendor"]),
             extra: paths(&["/e"]),
             packages: Vec::new(),
+            bindings: jacket_config::bindings::Roots::default(),
             stdlib: "/std".into(),
         };
         let module = Root::Module {

@@ -67,7 +67,7 @@ pub(super) fn init(ctx: &mut Ctx, project: &mut Project, reseed: bool) -> Result
         let name = sub.path.name().to_string();
         let mut listed = false;
 
-        for e in project.config.dependencies.values() {
+        for (_, e) in project.submodule_entries() {
             listed |= path_of(&name, e)? == sub.path;
         }
 

@@ -49,7 +49,7 @@ Hand-written policy in `ci_changes.py`:
 | `NARROW["bindings"]` | The `bindings` job reads `tools/bindings`, `tools/developer_checks`, the stdlib `declarations*.jai` files and `stdlib/Bindings_Generator`. |
 | `direct_default_matrix` | The `direct-default` job (the suite built with `-backend direct` through each runner's options, `tools/ci/direct_default.py`; non-blocking) runs where its computed inputs change: Linux x64 on pull requests and pushes, and Linux arm64, macOS arm64 and Windows x64 and arm64 too in the full tier. |
 | `MANUAL_ONLY` | `images-ui-intel` and `image-conformance` run only when explicitly named in a manual `jobs=` request. |
-| `OWN_PATHS_ONLY` | `sdl3` and `bindings` do not run for a workflow edit. |
+| `OWN_PATHS_ONLY` | `bindings` does not run for a workflow edit. |
 | `PROSE`, `READ_BY_TESTS` | Docs-only changes skip the code jobs, except docs a test reads. Checkout policies are code inputs even under `docs/`. |
 
 ## Splitting work across jobs
@@ -76,7 +76,7 @@ The Windows legs also pass `--partition-reserve`: the seconds each shard spends 
 
 The `stdlib-runtime` legs run `jacket test` over the whole standard library (`tools/ci/stdlib_jacket_test.sh`). When a pull request, or a push to a branch other than `main` or `staging`, changes only stdlib `.jai` files (module sources and tests, which hold their golden outputs), at most 100 files, `ci_changes.py` writes them as the JSON `stdlib_changed` output. The leg passes it as `JACKET_TEST_CHANGED`, and `tools/ci/select_tests.py` asks `jacket test --list --list-target --changed FILE...` with each mode's exact arguments; the dependency graph is what each test program read when `jacket test` last compiled it, so CI keeps no module map. The `jacket test` compiles record those lists in the dependency store; the stdlib step caches that folder (`JACKET_TEST_DEPS_DIR`, saved on `main`, restored elsewhere), and a program with no entry is compiled once, in parallel, to fill it. The store is keyed by the `jaic` binary, so a change to the compiler starts it over. Each mode uses its own names as `--exact` filters before `--partition`. An empty native selection skips only that mode, since target-only WASM declarations may still be affected. A failed query runs the whole mode.
 
-Everything else runs every test: any file outside those patterns (compiler, runtime, tools, CI config, a stdlib `.c`/`.h`/data file), pushes to `main`/`staging`, scheduled and manual runs, an undiffable range, and any failure of `jacket` or the script (exit 3). To force a full run on a branch, include a non-stdlib file in the change or run the workflow by hand. `Basic` and other widely imported modules select nearly everything on their own. The Windows and sanitizer `jacket test` steps and the `sdl3` jobs are not narrowed this way (`sdl3` stays own-paths-only).
+Everything else runs every test: any file outside those patterns (compiler, runtime, tools, CI config, a stdlib `.c`/`.h`/data file), pushes to `main`/`staging`, scheduled and manual runs, an undiffable range, and any failure of `jacket` or the script (exit 3). To force a full run on a branch, include a non-stdlib file in the change or run the workflow by hand. `Basic` and other widely imported modules select nearly everything on their own. The Windows and sanitizer `jacket test` steps are not narrowed this way.
 
 ## Wall time
 
@@ -153,7 +153,6 @@ JOBS = {
     "sanitizers-macos": "sanitizers-macos",
     "direct": "direct",
     "direct-default": "direct-default",
-    "sdl3": "sdl3",
     "bindings-macos": "bindings",
     "clipboard-linux": "clipboard",
     "nix": "nix",
@@ -437,7 +436,7 @@ def direct_default_matrix(full):
 
 
 # Areas too costly to run whenever the workflow or an action changes.
-OWN_PATHS_ONLY = {"sdl3", "bindings"}
+OWN_PATHS_ONLY = {"bindings"}
 
 # The job of ci.yml whose inputs decide a JOBS id that is no job of its own (the macOS leg).
 INPUT_JOB = {"sanitizers-macos": "sanitizers"}

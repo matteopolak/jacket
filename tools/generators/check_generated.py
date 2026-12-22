@@ -10,7 +10,7 @@ Generators declare themselves with module-level constants, read from the source 
     DOWNLOADS = True    # it downloads its pinned, hash-checked input (skipped by --offline)
 
 Any script under tools/ that defines `OUTPUTS` is run; a script in tools/generators/ with a `__main__`
-guard (other than this one and the tests) is a generator and must define a non-empty one. The SDL3 and
+guard (other than this one and the tests) is a generator and must define a non-empty one. The
 native bindings generators are checked by their own CI steps, since they need fetched sources or their
 own working directory.
 """

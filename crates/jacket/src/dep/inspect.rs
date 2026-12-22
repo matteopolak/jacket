@@ -155,7 +155,7 @@ pub(super) fn requirements(
 ) -> Result<Vec<String>> {
     let mut lines = Vec::new();
 
-    for (name, entry) in &project.config.dependencies {
+    for (name, entry) in project.submodule_entries() {
         let path = path_of(name, entry)?;
 
         if !known.iter().any(|s| s.path == path) || !ctx.git.initialised(&project.dir, &path)? {
@@ -168,7 +168,11 @@ pub(super) fn requirements(
         };
         let nested = ctx.git.submodules(&dir)?;
 
-        for (inner, wanted) in &manifest.dependencies {
+        for (inner, wanted) in manifest
+            .dependencies
+            .iter()
+            .filter(|(_, e)| e.bindings.is_none())
+        {
             let inner_path = path_of(inner, wanted)?;
             let asked = asked(wanted);
             let have = nested

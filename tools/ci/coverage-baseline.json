@@ -65,7 +65,6 @@
     "stdlib/Extensions/Protobuf": {"hit":3251,"total":3350},
     "stdlib/Extensions/Protobuf/Schema": {"hit":1608,"total":1774},
     "stdlib/Extensions/Regex": {"hit":2402,"total":2659},
-    "stdlib/Extensions/SDL3": {"hit":3,"total":3},
     "stdlib/Extensions/SIMD": {"hit":672,"total":680},
     "stdlib/Extensions/Service": {"hit":6,"total":44},
     "stdlib/Extensions/Spatial": {"hit":649,"total":650},

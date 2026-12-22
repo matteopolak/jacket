@@ -40,7 +40,7 @@ not (
 #   modules::import_arguments_may_depend_on_a_run_that_allocates: the `#run` allocates with `malloc`.
 #   unit_bodies::a_program_using_linear_and_simd_...: building Linear and SIMD calls `malloc` at compile time.
 #   unit_gaps and unit_roundtrip: they count the library's units that compile, a list for 64-bit hosts;
-#     a 32-bit host loses those whose library has no 32-bit build (mbedTLS, SDL3, Raylib).
+#     a 32-bit host loses those whose library has no 32-bit build (mbedTLS).
 [profile.i686-host]
 fail-fast = false
 default-filter = """

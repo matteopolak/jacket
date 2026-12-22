@@ -38,7 +38,7 @@ if Audio.open_device(*device, 44100, 2, producer) {
 - macOS: an AudioQueue on the default output device.
 - Linux: PulseAudio when its client library (`libpulse.so.0`) loads and a server answers. PipeWire serves the same protocol. Otherwise ALSA's `default` device. `JAI_AUDIO_ALSA_DEVICE` names an ALSA device to use instead.
 
-A program that already uses SDL3 can play through it instead: `#import "Extensions/Audio"(SDL3 = true);`. SDL3 is never needed otherwise.
+A program that already uses SDL3 can play through it instead: `#import "Extensions/Audio"(SDL3 = true);`. SDL3 is never needed otherwise. With it, `jacket dep sync` builds SDL3; `jacket dep add sdl3@=3.4.0` chooses another version ([SDL3](sdl3.md)).
 
 ## In the browser
 

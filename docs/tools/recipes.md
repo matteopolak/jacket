@@ -1,0 +1,159 @@
+# Library recipes
+
+A recipe describes a C library as data: where its source is, what Bindings_Generator reads from it and how its C files are compiled. [`jacket dep`](dependencies.md#libraries-jacket-builds) uses it to fetch any version of the library, write its declarations and build it on your machine. A built module is a folder `Extensions/Bindings/<Name>` holding `module.jai`, `declarations.jai`, the static and shared libraries and the licenses. It is generated and built for one [target](#other-targets): this machine, or one it can read the headers of and compile for.
+
+| System | Compiler | Libraries |
+| --- | --- | --- |
+| macOS | `cc`, `c++`, `ar` | `lib<name>.a`, `lib<name>.dylib` |
+| Linux | `cc`, `c++`, `ar` | `lib<name>.a`, `lib<name>.so` |
+| Windows | `cl.exe`, `lib.exe`, `link.exe` of the Visual Studio build tools | `lib<name>.lib`, `lib<name>.dll`, its import library `import/lib<name>.lib` |
+
+A library that finds its configuration with checks of its own (SDL3) is built by CMake 3.18 or newer instead; on Windows the one the Visual Studio build tools install is used when there is none on `PATH`. Generating also needs [libclang](#libclang). A program links the static library; code that runs at compile time and `jacket run -interp` load the shared one. On Windows a library exports from its DLL only what its source marks, so the recipe defines the macro that turns the marks on (`LZ4_DLL_EXPORT=1`, `BUILD_LIBTYPE_SHARED`).
+
+Building raylib on Linux also needs the X11 and OpenGL development files (on Debian and Ubuntu: `libx11-dev`, `libxrandr-dev`, `libxinerama-dev`, `libxcursor-dev`, `libxi-dev` and `libgl1-mesa-dev`).
+
+SDL3 on Linux supports the window and audio systems whose development files are installed when it is built, and fails to build without X11 or Wayland; [SDL's list of packages](https://wiki.libsdl.org/SDL3/README-linux) covers each distribution. Install them before `jacket dep sync`; to add one later, delete `jacket/recipes/builds/sdl3` in the user cache folder and sync again.
+
+## Other targets
+
+Each target has its own declarations, read from that target's headers, and its own build. `jacket dep sync --target <target>` makes them; a later `jacket dep sync` keeps them up to date. `<target>` is a word `jacket build --target` takes (`ios`, `ios-simulator`, `android`, `web`, `web64`), a `[target.NAME]` of `jacket.toml` or an LLVM triple.
+
+```sh
+jacket dep sync --target aarch64-unknown-linux-gnu
+jacket build --target aarch64-unknown-linux-gnu main.jai
+```
+
+A build never uses another target's declarations: without a build for its own target, the import is not found and the message names the command.
+
+| Target | Where it can be built | What it needs |
+| --- | --- | --- |
+| macOS, arm64 and x64 | a Mac | the Xcode command line tools |
+| iOS device and simulator | a Mac | Xcode |
+| Linux | any system | on the same CPU, the system's compiler; otherwise `jacket toolchain add <triple>` (C library only) or the distribution's cross packages, and a C compiler for the target |
+| Windows, `-gnu` | any system | [MinGW-w64](../targets/toolchain-discovery.md) |
+| Windows, `-msvc` | Windows | the Visual Studio build tools |
+| Android | any system | the Android NDK, named by `ANDROID_NDK_HOME` |
+| WebAssembly | any system | `clang` and `llvm-ar` from LLVM |
+
+For another target only the static library is built: the shared one is for code that runs at compile time, which runs on this machine. A recipe's `systems` names what its library builds for (`macos`, `linux`, `windows`, `ios`, `android`, `wasm`; the first three when left out). Of the shipped recipes, lz4 builds for all of them.
+
+## libclang
+
+The generator uses the libclang of this machine; jacket does not ship or download one. It must be of LLVM 21 or newer (Apple clang 21 or newer). It is:
+
+| System | libclang | To install it |
+| --- | --- | --- |
+| macOS | the selected developer folder's (Xcode or the command line tools) | `xcode-select --install` |
+| Linux | that of the install the `clang` on `PATH` belongs to | the distribution's `clang` and `libclang-dev`, or [apt.llvm.org](https://apt.llvm.org) where those are older |
+| Windows | the LLVM installer's, in `Program Files\LLVM` | `winget install LLVM.LLVM` |
+
+`LLVM_PREFIX` (or `LLVM_SYS_231_PREFIX`) names another LLVM install to use instead.
+
+## The file
+
+The recipes are in `tools/bindings/recipes/` and are compiled into jacket. This is lz4's:
+
+```toml
+description = "Fast block and frame compression"
+module = "LZ4"
+default = "1.11.1"
+
+[source]
+repository = "https://github.com/lz4/lz4"
+tag = "v{version}"
+url = "https://github.com/lz4/lz4/releases/download/{tag}/lz4-{version}.tar.gz"
+root = "lz4-{version}"
+license = ["lib/LICENSE"]
+
+[versions]
+"1.11.1" = "683fed08a844ad012196381e40badf80c0bbe4962959761416d41c9e67d77ec7"
+
+[bindings]
+headers = ["lib/lz4.h", "lib/lz4hc.h"]
+library = "liblz4"
+
+[build]
+include = ["lib"]
+units = ["lib/lz4.c", "lib/lz4hc.c", "lib/lz4frame.c", "lib/xxhash.c"]
+```
+
+An unknown key is an error.
+
+| Table | Keys |
+| --- | --- |
+| top level | `description`; `module`, the `<Name>` of the import; `default`, the version jacket ships, one of `versions`; `systems`, what the library builds for |
+| `source` | `repository`, the git repository whose tags are the releases; `tag` and `url` and `root` (the archive's folder), written with `{version}` and, in the last two, `{tag}`; `scheme` (`semver`, `calendar` or `integer`); `separator`, what the tag writes between the version's numbers (curl's `_`); `license`, the files copied beside the library; `notices`, files whose licence comments (an XML file's `<copyright>`) are gathered into `THIRD-PARTY-NOTICES.txt`, with `folder/*.ext` for a folder; `kind` (`archive`, or `sdk` for headers installed on the machine, which cannot be built yet) |
+| `versions` | the tested versions, each with the sha256 of its archive |
+| `bindings` | `headers`, `library` (the `#library` constant) and the generator's options, named as the fields of `Module` in `tools/bindings/generator/engine.jai` with `-` for `_`; `imports`, modules the declarations import; `helpers`, hand-written Jai files beside the recipe |
+| `build` | `units`, `include`, `defines`, `cflags`, `cxxflags`, `unit-flags` (arguments for one unit), `libraries` and `frameworks` (linked into the shared library and into programs); `sources`, C files beside the recipe that are built into the library and read for their declarations |
+| `build.cmake` | builds with CMake instead of compiling `units`: `static` and `shared`, the targets of the two libraries; `options` of the configure step; `script`, a CMake file beside the recipe, included after the source's targets |
+
+Paths are relative to the source.
+
+`bindings` and `build` take a table per system (`[build.macos]`, `[bindings.windows]`). Its lists are added to the recipe's, its other values replace them.
+
+`[[when]]` changes a recipe for a range of versions, written as in `jacket dep`. Its values replace the recipe's, lists included, before the system's table is added:
+
+```toml
+# 1.8 has no release asset.
+[[when]]
+versions = "<1.9"
+source.url = "https://github.com/lz4/lz4/archive/refs/tags/{tag}.tar.gz"
+```
+
+To add a version, [test it](#test-a-version) and add it to `versions` with the sha256 of its archive.
+
+`JACKET_RECIPES` names a folder of recipe files (`<name>.toml`) that add to or replace the shipped ones, with the files they name beside them.
+
+## The generator
+
+`tools/bindings/generator/jaibindgen.jai` is the generator as a program. It reads one request file, which holds the resolved `bindings` table as data, so no Jai is compiled per library, and needs no stdlib when it runs. jacket tells it the target and the include folders, so one generator serves every target.
+
+A release holds it beside `jacket`, with `libgenerator_platform`; it uses this machine's [libclang](#libclang). A checkout builds it with its own `jaic`, which needs [LLVM](../maintainers/tools/llvm-setup.md):
+
+```sh
+python3 tools/bindings/build_generator.py --jaic target/debug/jaic --out target/debug
+```
+
+`jacket dep sync` uses the `jaibindgen` beside `jacket`, or the one `JACKET_BINDGEN` names.
+
+## The cache
+
+Sources and builds are under `jacket/recipes` in the user's cache folder and are shared by every project. A build's folder name is a hash of the resolved recipe, the source's sha256, the generator executable, the target, what the compilers and libclang's `clang` report as their versions, and the headers' folders; the same inputs reuse it.
+
+## Test a version
+
+Each recipe has a program in `tools/bindings/recipes/tests/` that calls its library. The runner fetches a version, checks its hash, generates the declarations with their layout asserts, builds the library, then runs the program both built and interpreted:
+
+```sh
+cargo build -p jaic-cli -p jacket
+python3 tools/bindings/recipe_tests.py lz4 1.9.4   # one version
+python3 tools/bindings/recipe_tests.py lz4         # every listed version
+python3 tools/bindings/recipe_tests.py --new       # each upstream's newest release, when not listed
+```
+
+It compiles the generator first, unless `JACKET_BINDGEN` names one. On Windows, set `LLVM_PREFIX` to the folder of an LLVM install.
+
+The `library recipes` workflow runs it on Linux and Windows (x64 and arm64) and macOS arm64, and daily on Intel macOS. A push tests every listed version of the recipes whose files changed, or of all recipes when the generator or the build code changed. The same runs fill an installation and use its libraries without the generator. Each day it tests each upstream's newest release that is not listed; a pass appears in the job summary as ready to add, with the line for `versions`.
+
+## Tests of the build code
+
+```sh
+cargo nextest run -p jacket recipe dep_bindings
+```
+
+The tests that generate and compile a library need a generator:
+
+```sh
+JACKET_TEST_BINDGEN=path/to/jaibindgen cargo nextest run -p jacket recipe dep_bindings --run-ignored all
+```
+
+## Libraries a release ships built
+
+A release holds the default version of every recipe, built, in `bindings/<os>-<cpu>/` beside `stdlib/`. A program imports `Extensions/Bindings/<Name>` and builds with no `jacket.toml` entry, bindings generator, libclang, CMake or download; `jacket dep sync` lists such a library as `shipped`. A version named by an entry is built in the user's cache and used instead.
+
+A checkout fills its own `bindings/` with `jacket dep fill`, which needs what any build from a recipe needs:
+
+```sh
+jacket dep fill --out bindings
+```

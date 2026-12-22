@@ -33,12 +33,18 @@ fn key(name: &str) -> String {
     }
 }
 
-/// `{ git = "...", version = "..." }`, keys in the order the plan documents.
+/// `{ git = "...", version = "..." }`, or `{ bindings = "..." }` for a library built from a
+/// recipe.
 pub fn inline(entry: &Dependency) -> String {
-    let mut parts = vec![format!("git = {}", quote(&entry.git))];
+    let mut parts = vec![match &entry.bindings {
+        Some(library) => format!("bindings = {}", quote(library)),
+        None => format!("git = {}", quote(&entry.git)),
+    }];
 
     for (name, value) in [
         ("version", &entry.version),
+        ("resolved", &entry.resolved),
+        ("sha256", &entry.sha256),
         ("tag", &entry.tag),
         ("rev", &entry.rev),
         ("path", &entry.path),

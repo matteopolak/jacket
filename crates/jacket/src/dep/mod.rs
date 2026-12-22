@@ -3,6 +3,7 @@
 //! The submodule's commit (its gitlink) is the lock. Every command takes its git access through
 //! [`git::Git`], so unit tests use a fake and never start a process.
 mod adopt;
+mod bindings;
 mod check;
 mod commands;
 mod dedupe;
@@ -13,6 +14,7 @@ mod listing;
 pub mod manifest;
 pub mod package;
 pub mod policy;
+mod reach;
 pub mod resolve;
 mod snapshot;
 pub mod spec;
@@ -32,10 +34,12 @@ use view::View;
 
 #[derive(Subcommand, Debug)]
 pub enum Action {
-    /// Add a git dependency as a submodule and an entry in `[dependencies]`
+    /// Add a dependency: a git repository as a submodule, or a library jacket builds, and its
+    /// entry in `[dependencies]`
     Add {
         /// `user/repo` (GitHub), `host/path` or a URL, with an optional `#Module` for one of several
-        /// modules in the repository, and an optional `@range`, `@tag` or `@rev`
+        /// modules in the repository, and an optional `@range`, `@tag` or `@rev`; or the name of a
+        /// library `dep search` lists, with an optional `@range` or `@version`
         #[arg(value_parser = spec::parse)]
         spec: spec::Spec,
         /// The module's name and folder under `modules/` (default: the repository's name)
@@ -78,8 +82,26 @@ pub enum Action {
         #[arg(long, value_name = "AGE", value_parser = types::Age::parse_text, requires = "name")]
         min_release_age: Option<String>,
     },
-    /// Check out every pinned commit, as after a fresh clone
-    Sync,
+    /// Check out every pinned commit, as after a fresh clone, and fetch and build the libraries
+    /// the program imports
+    Sync {
+        /// Build the libraries for this target too (a name `jacket build --target` takes, or an
+        /// LLVM triple); without it, for this machine and every target built before
+        #[arg(long = "target", value_name = "TARGET")]
+        targets: Vec<String>,
+    },
+    /// Build every recipe's default version into a folder, as a release ships them
+    #[command(hide = true)]
+    Fill {
+        /// The folder, the installation's `bindings/`
+        #[arg(long, value_name = "DIR")]
+        out: PathBuf,
+    },
+    /// List the libraries jacket can build, with their tested versions
+    Search {
+        /// Show those whose name or description has this text
+        text: Option<String>,
+    },
     /// Verify `jacket.toml` and the gitlinks agree and no tag has moved (for CI)
     Check {
         /// Skip the comparison with the remotes' tags
@@ -181,6 +203,16 @@ fn view(mut config: Config) -> (Config, &'static str) {
 }
 
 impl Project {
+    /// The entries that are git submodules: all but the libraries built from recipes.
+    pub(crate) fn submodule_entries(
+        &self,
+    ) -> impl Iterator<Item = (&String, &jacket_config::Dependency)> {
+        self.config
+            .dependencies
+            .iter()
+            .filter(|(_, entry)| !bindings::is(entry))
+    }
+
     /// Reads the nearest `jacket.toml` at or above `cwd`, or the root of the workspace that file
     /// belongs to: a workspace's dependencies are pinned once, at its root.
     ///
@@ -242,6 +274,17 @@ impl Project {
 /// they have not already reported.
 fn check_entries(config: &Config) -> Result<()> {
     for (name, entry) in &config.dependencies {
+        if bindings::is(entry) {
+            bindings::check_entry(name, entry)?;
+            continue;
+        }
+
+        if entry.resolved.is_some() || entry.sha256.is_some() {
+            return Err(DepError::new(format!(
+                "{name}: `resolved` and `sha256` go with `bindings`"
+            )));
+        }
+
         spec::Source::parse(&entry.git).map_err(|e| DepError::new(format!("{name}: {e}")))?;
         commands::path_of(name, entry)?;
         resolve::Asked::of(entry).map_err(|e| DepError::new(format!("{name}: {e}")))?;
@@ -310,7 +353,7 @@ pub fn run(action: Action, cwd: &Path) -> ExitCode {
 pub fn require_checked_out(config: &Config, dir: &Path) -> std::result::Result<(), String> {
     let mut missing: Vec<String> = Vec::new();
 
-    for (name, entry) in &config.dependencies {
+    for (name, entry) in config.dependencies.iter().filter(|(_, e)| !bindings::is(e)) {
         // A workspace dependency's folder is written relative to the member that uses it.
         let (shown, at) = if entry.workspace {
             let path = entry

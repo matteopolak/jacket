@@ -12,9 +12,8 @@ from toolkit.repo import ROOT
 LIBRARIES = {
     "zlib": {"source": "zlib", "units": ["zlib.c"]},
     "rpmalloc": {"source": "rpmalloc", "builder": "rpmalloc"},
-    "SDL3": {"source": "sdl3", "builder": "sdl3"},
 }
-MANIFEST = {"sources": {"zlib": {"revision": "1"}, "rpmalloc": {"revision": "1"}, "sdl3": {"revision": "1"}},
+MANIFEST = {"sources": {"zlib": {"revision": "1"}, "rpmalloc": {"revision": "1"}},
             "libraries": LIBRARIES}
 
 
@@ -28,7 +27,7 @@ class Inputs(unittest.TestCase):
         cls.root = Path(temp.name)
         ignore = shutil.ignore_patterns("__pycache__", "node_modules")
         shutil.copytree(ROOT / "tools", cls.root / "tools", ignore=ignore)
-        for folder in ("stdlib/internal/bindings", "stdlib/Extensions/SDL3", "stdlib/Bindings_Generator"):
+        for folder in ("stdlib/internal/bindings",):
             shutil.copytree(ROOT / folder, cls.root / folder, ignore=ignore)
 
     def setUp(self):
@@ -67,9 +66,6 @@ class Inputs(unittest.TestCase):
                          "stdlib/internal/bindings/rpmalloc-heaps/sdk-domains.patch",
                          "stdlib/internal/bindings/rpmalloc-callbacks/bridge.c",
                          "stdlib/internal/bindings/rpmalloc-sdk/provenance.json"],
-            "SDL3": ["tools/bindings/sdl3_native.py", "tools/bindings/sdl3_layout.py", "tools/bindings/sdl3_notices.py",
-                     "tools/native_libs/sdl3/CMakeLists.txt", "tools/native_libs/sdl3/macros.c",
-                     "stdlib/Extensions/SDL3/declarations.jai", "stdlib/Bindings_Generator/compatibility-names.jai"],
         }
         for library, paths in inputs.items():
             for path in paths:

@@ -34,7 +34,6 @@ import windows_imports
 import gl_procedures
 import libclang_stage
 import merge_systems
-from bindings import sdl3_notices
 import winmd
 import windows_members
 import windows_parameters
@@ -146,10 +145,8 @@ MODULES = {
     'nvidia_aftermath': ['nsight_aftermath', 'mingw_w64', 'vulkan_headers', 'debian_sysroot'],
     'Curl': ['curl', 'debian_sysroot'],
     'ImGui': ['imgui', 'debian_sysroot'],
-    'Raylib': ['raylib'],
     'mimalloc': ['mimalloc'],
     'rpmalloc2': ['rpmalloc2'],
-    'SDL3': ['sdl3'],
     'WebGPU': ['webgpu_headers'],
     # Our own C libraries: the header beside the source (a library of sources.json, not a source).
     'Audio_Output': ['jai_audio_output'],
@@ -166,7 +163,7 @@ MODULES = {
 }
 
 # Modules written below another folder of the stdlib than their own name.
-FOLDERS = {'Raylib': 'Extensions/Raylib', 'mimalloc': 'internal/bindings/mimalloc', 'rpmalloc2': 'internal/bindings/rpmalloc2', 'SDL3': 'Extensions/SDL3', 'WebGPU': 'Extensions/WebGPU',
+FOLDERS = {'mimalloc': 'internal/bindings/mimalloc', 'rpmalloc2': 'internal/bindings/rpmalloc2', 'WebGPU': 'Extensions/WebGPU',
            'Audio_Output': 'internal/bindings/audio-output', 'Portable_Watch': 'internal/bindings/portable-watch', 'Callback_Context': 'internal/bindings/callback-context',
            'Debug_Native': 'internal/bindings/debug-native', 'Check_Native': 'internal/bindings/check-native',
            'Clipboard_X11': 'internal/bindings/clipboard-x11', 'Crash_Posix': 'internal/bindings/crash-posix',
@@ -432,13 +429,6 @@ WASI_MODULES = {'WASI_Libc': 'declarations', 'WASI_Socket_Libc': 'socket-wasm-li
 # Leaves out `wasi/api.h`, the raw preview 1 interface, by its include guard: it asserts the layouts of 32-bit memory,
 # so no header that includes it reads for wasm64, and none of the bound functions is declared there.
 WASI_DEFINES = ['-D__wasi_api_h']
-
-# Modules read once for each system and written as one file: what the systems read alike once, and each difference in
-# an `#if OS` block (`merge_systems.py`).
-MERGED = {'SDL3'}
-
-# The C source of the wrappers for what a `MERGED` module's headers define `static`, which its native library is built with.
-WRAPPERS = {'SDL3': 'tools/native_libs/sdl3/inline.c'}
 
 # Modules that read a header of this repository besides their pinned ones (named `@repo/...`).
 REPO_HEADERS = {'mbedtls', 'rpmalloc2', 'Wasm_Host'}
@@ -889,11 +879,9 @@ def driver(jaic, scratch, system):
     return exe
 
 
-def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, raw_only=False, sdk=None, parts=None,
-             wrappers=None):
+def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, raw_only=False, sdk=None, parts=None):
     """The declarations of `module` for `system`, formatted. A module that sets `groups` in generate.jai also has some
-    of its declarations in files of their own: `parts` receives their text, by group name. A module that sets
-    `wrapper_prefix` also has C wrappers for what its headers define `static`: `wrappers`, a list, receives their source."""
+    of its declarations in files of their own: `parts` receives their text, by group name."""
     sources, folders = [], []
     for pin in MODULES[module]:
         if pin == 'debian_sysroot' and not sdk and module not in OS_MERGED:
@@ -914,8 +902,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         folders.append(f'{pin}={folder}')
     if module in HOST_SDK and not sdk:
         folders.append('sdk=' + (ios_sdk() if module in IOS_SDK else macos_sdk()))
-    if module in MERGED or module in REPO_HEADERS:
-        # The wrappers of the module's macros are a C file of the repository, read as a header.
+    if module in REPO_HEADERS:
         folders.append(f'repo={ROOT}')
     if sdk:
         folders.append(f'sdk={sdk}')
@@ -943,14 +930,11 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
     groups = subprocess.run([exe, '--groups', module], cwd=ROOT, env=stdlib_env(), capture_output=True, text=True,
                             check=True, encoding='utf-8').stdout.split()
     texts = {}
-    wrapper_file = scratch / (module + '-wrappers.c')
 
     def write(group):
         """The text of one group of the module's declarations, or of the module's own file for the empty group."""
         raw = scratch / (module + (f'-{group}' if group else '') + '.jai')
         selection = [f'--group={group}'] if group else []
-        if wrappers is not None and not group:
-            selection.append(f'--wrappers={wrapper_file}')
         done = subprocess.run([exe, *selection, module, str(raw), str(header), *folders, *extra],
                               cwd=ROOT, env=stdlib_env(), capture_output=True, text=True, encoding="utf-8")
         if done.returncode != 0:
@@ -960,8 +944,6 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
                 continue
             if 'error' in line.lower() or 'skipped' in line or 'Bindings_Generator: note:' in line:
                 print(f'{module}: {line}', file=sys.stderr)
-        if wrappers is not None and not group:
-            wrappers.append(wrapper_file.read_text(encoding="utf-8"))
         text = raw.read_text(encoding="utf-8")
         if not raw_only and module not in PARTED:
             text = notes.add(text, notes.NOTES.get(module, {}))
@@ -970,7 +952,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
             text += '\n#scope_export\n' + dxc_identifiers(header_text)
         elif module in WINDOWS_ONLY:
             text += '\n#scope_export\n' + com_identifiers(text, Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include')
-        if (module in function_macros.TYPE_ALIASES or module in function_macros.STATIC_INLINE or module in function_macros.RECORD_CONSTANTS) \
+        if (module in function_macros.TYPE_ALIASES or module in function_macros.STATIC_INLINE) \
                 and not raw_only and not group:
             pinned = dict(entry.split('=', 1) for entry in folders)
             text += '\n#scope_export\n' + function_macros.declarations(
@@ -1001,18 +983,6 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
     if parts is not None:
         parts.update({group: text for group, text in texts.items() if group})
     return texts['']
-
-
-def system_readings(module, windows):
-    """How a module in `MERGED` is read for each system: {system: (generator system, clang arguments, sysroot)}."""
-    triple, multiarch, defines = LINUX_CPUS['x64']
-    root = debian_sysroot(MANIFEST.pin('debian_sysroot'), 'x64', multiarch)
-    return {
-        'macos': ('OS', [macos_target(), '-isysroot', macos_sdk()], None),
-        'linux': ('Operating_System_Tag.LINUX',
-                  [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines], root),
-        'windows': ('Operating_System_Tag.WINDOWS', windows, None),
-    }
 
 
 def math_names():
@@ -1125,7 +1095,7 @@ def main():
     require_pinned_libclang()
     stale = []
     modules = args.module or [m for m in MODULES if m not in GL_PARTS]
-    windows = windows_arguments() if (WINDOWS | WINDOWS_ONLY | MERGED | {'GL', 'SDL_syswm', 'mbedtls', 'Libc_windows', 'GL_Stdio_windows'}).intersection(modules) else []
+    windows = windows_arguments() if (WINDOWS | WINDOWS_ONLY | {'GL', 'SDL_syswm', 'mbedtls', 'Libc_windows', 'GL_Stdio_windows'}).intersection(modules) else []
     with tempfile.TemporaryDirectory() as scratch:
         for module in modules:
             if module == 'nvidia_aftermath' and not args.aftermath_sdk:
@@ -1305,32 +1275,6 @@ def main():
             if module in WINDOWS:
                 outputs.append(('declarations/windows.jai', 'Operating_System_Tag.WINDOWS',
                                 msvc_arguments(windows) if module in MSVC_CXX else windows))
-            if module in MERGED:
-                texts, sources = {}, {}
-                for system, (tag, clang_arguments, sysroot) in system_readings(module, windows).items():
-                    found = []
-                    texts[system] = generate(module, jaic, jaifmt, Path(scratch), tag, clang_arguments, None, sdk=sysroot,
-                                             wrappers=found)
-                    sources[system] = found[0]
-                if os.environ.get('DEBUG_SYSTEMS'):
-                    for system, body in texts.items():
-                        Path(os.environ['DEBUG_SYSTEMS'], system + '.jai').write_text(body, encoding='utf-8')
-                text = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
-                                      input=merge_systems.merge(texts), capture_output=True, text=True, check=True, encoding='utf-8').stdout
-                wrappers = merge_systems.merge(sources, conditions=merge_systems.C_CONDITIONS)
-                source = fetch(MANIFEST.pin('sdl3'), CACHE / 'sdl3')
-                files = {ROOT / 'stdlib' / folder / 'declarations.jai': text, ROOT / WRAPPERS[module]: wrappers,
-                         ROOT / 'stdlib' / folder / 'NOTICES.txt': sdl3_notices.header_notices(source),
-                         ROOT / 'stdlib' / folder / 'THIRD-PARTY-NOTICES.txt': sdl3_notices.native_notices(source)}
-                for out, content in files.items():
-                    # Exact bytes, so a checkout that converts line endings is stale.
-                    if args.check:
-                        if not out.is_file() or out.read_bytes() != content.encode('utf-8'):
-                            stale.append(str(out.relative_to(ROOT)))
-                    else:
-                        out.write_bytes(content.encode('utf-8'))
-                        print('wrote ' + str(out.relative_to(ROOT)))
-                continue
             def emit(files):
                 for file, content in files.items():
                     # A file imports the parts of the Windows declarations that declare what it names, not all of them.

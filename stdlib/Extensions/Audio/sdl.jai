@@ -2,7 +2,7 @@
 // module with `SDL3 = true`.
 
 #scope_file
-#import "Extensions/SDL3";
+#import "Extensions/Bindings/SDL3";
 #scope_export
 
 // An open playback device and the output feeding it. Keep it at a fixed address while open.

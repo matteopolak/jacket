@@ -428,13 +428,19 @@ impl Target {
         let host = Options::host();
         let mut target = Target::new(host.os, host.cpu);
 
-        if cfg!(target_env = "gnu") && host.os == TargetOs::Windows {
-            target.abi = TargetAbi::Gnu;
-        } else if cfg!(target_env = "musl") && host.os == TargetOs::Linux {
-            target.abi = TargetAbi::Musl;
-        }
-
+        target.abi = host.abi;
         target
+    }
+
+    /// The C environment of the machine this compiler was built for, on the system `os`.
+    pub(crate) fn host_abi(os: TargetOs, cpu: TargetCpu) -> TargetAbi {
+        if cfg!(target_env = "gnu") && os == TargetOs::Windows {
+            TargetAbi::Gnu
+        } else if cfg!(target_env = "musl") && os == TargetOs::Linux {
+            TargetAbi::Musl
+        } else {
+            Target::new(os, cpu).abi
+        }
     }
 
     /// The iOS simulator on `cpu`: Apple silicon Macs run the arm64 one, Intel Macs the x86-64 one.
@@ -728,6 +734,7 @@ impl Target {
         options.layout = self.data_layout();
         options.long_double = long_double_for(self.os, self.cpu, self.abi == TargetAbi::Gnu);
         options.msvc = self.abi == TargetAbi::Msvc;
+        options.abi = self.abi;
     }
 
     /// The C environment this target is built for and linked against.
@@ -911,6 +918,32 @@ impl std::fmt::Display for Target {
 }
 
 impl Target {
+    /// The name of the folders that hold the builds of a library's bindings for this target
+    /// (`linux-x64`, `windows-gnu-x64`, `ios-simulator-arm64`, `wasm-wasm32`); `None` for a
+    /// freestanding target, which has none.
+    ///
+    /// ```
+    /// use jaic::target::Target;
+    ///
+    /// let target = Target::parse("aarch64-unknown-linux-gnu").unwrap();
+    ///
+    /// assert_eq!(target.bindings_platform().as_deref(), Some("linux-arm64"));
+    /// ```
+    #[must_use]
+    pub fn bindings_platform(self) -> Option<String> {
+        let os = match (self.os, self.abi) {
+            (TargetOs::None, _) => return None,
+            (TargetOs::Wasm, _) if self.memory32 => return Some("wasm-wasm32".into()),
+            (TargetOs::Wasm, _) => return Some("wasm-wasm64".into()),
+            (TargetOs::Linux, TargetAbi::Musl) => "linux-musl",
+            (TargetOs::Windows, TargetAbi::Gnu) => "windows-gnu",
+            (TargetOs::IOS, TargetAbi::AppleSimulator) => "ios-simulator",
+            (os, _) => os_name(os),
+        };
+
+        Some(format!("{os}-{}", cpu_name(self.cpu)))
+    }
+
     fn wasm_system(self) -> &'static str {
         match self.abi {
             TargetAbi::Wasi => "unknown-wasi",
@@ -1029,6 +1062,7 @@ pub fn select_os_cpu(options: &mut Options, os: Option<TargetOs>, cpu: Option<Ta
     // Another OS is checked with its usual C compiler, which for Windows is MinGW's.
     if options.os() != host_os {
         options.msvc = false;
+        options.abi = Target::new(options.os(), options.cpu()).abi;
     }
 }
 

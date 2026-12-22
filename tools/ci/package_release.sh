@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Packages the PGO build in target/pgo/dist into jacket-$NAME (archive: .zip on Windows, .tar.gz elsewhere),
-# builds the native libraries and jaifmt into it, and exports ARCHIVE and PACKAGE_DIR through GITHUB_ENV.
+# builds the native libraries, jaifmt and jaibindgen into it, and exports ARCHIVE and PACKAGE_DIR through GITHUB_ENV.
 # Needs NAME (the matrix leg, e.g. linux-x64) and PLAYGROUND_DIR (the staged playground bundle); run from the checkout.
 set -eo pipefail
 exe=""
@@ -59,11 +59,25 @@ python3 tools/native_libs/package_native_libs.py --platform "$NAME" --package "$
   --llvm-prefix "${LLVM_PREFIX:-$RUNNER_TEMP/llvm}"
 unset MACOSX_DEPLOYMENT_TARGET
 ls -l "$dir/native-libs/$NAME"
+# jaibindgen, the generator jacket runs for any other version or target, beside jacket. It is a Jai
+# program like jaifmt, and uses the libclang of the machine it runs on.
+LLVM_PREFIX="${LLVM_PREFIX:-$RUNNER_TEMP/llvm}" \
+  python3 tools/bindings/build_generator.py --jaic "$dir/jaic$exe" --out "$dir" --release
+# The libraries jacket builds, at each recipe's default version, in bindings/<os>-<cpu> beside
+# stdlib/, where jaic looks: a program that imports one needs no generator, libclang, C compiler or
+# download. The packaged generator writes them.
+MACOSX_DEPLOYMENT_TARGET_SAVED="${MACOSX_DEPLOYMENT_TARGET:-}"
+if [ "$RUNNER_OS" = "macOS" ]; then
+  export MACOSX_DEPLOYMENT_TARGET=11.0
+  if [ "$NAME" = macos-x64 ]; then export MACOSX_DEPLOYMENT_TARGET=10.12; fi
+fi
+LLVM_PREFIX="${LLVM_PREFIX:-$RUNNER_TEMP/llvm}" JACKET_BINDGEN="$PWD/$dir/jaibindgen$exe" \
+  python3 tools/bindings/recipe_tests.py --fill "$dir/bindings" --jacket "$dir/jacket$exe"
+if [ -z "$MACOSX_DEPLOYMENT_TARGET_SAVED" ]; then unset MACOSX_DEPLOYMENT_TARGET; fi
+ls "$dir/bindings"/*/Extensions/Bindings
 # jaifmt is a Jai program: built by the packaged jaic against the packaged stdlib, -O2
 # with the default checks (not jaifmt/build.jai's unchecked build), no debug files.
 "$dir/jaic$exe" jaifmt/main.jai -O2 -no_debug_info -exe "$dir/jaifmt"
-# SDL3's generated source must satisfy the real repository formatter.
-"$dir/jaifmt$exe" --check stdlib/Extensions/SDL3 stdlib/Extensions/SDL3/tests
 ls "$dir"
 if [ "$RUNNER_OS" = "Windows" ]; then
   7z a -tzip "$dir.zip" "$dir" > /dev/null

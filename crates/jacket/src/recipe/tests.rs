@@ -1,0 +1,393 @@
+use std::io::{Read, Write};
+use std::net::TcpListener;
+use std::process::Command;
+
+use test_support::TempDir;
+
+use super::*;
+
+const SMALL: &str = r#"
+module = "Small"
+
+[source]
+tag = "v{version}"
+url = "https://example.com/{tag}/small-{version}.tar.gz"
+root = "small-{version}"
+
+[bindings]
+headers = ["small.h"]
+library = "libsmall"
+
+[build]
+units = ["small.c"]
+"#;
+
+fn parse(text: &str) -> Result<Recipe, String> {
+    Recipe::parse("small", text, &[])
+}
+
+#[test]
+fn the_shipped_recipes_resolve_every_tested_version_on_every_system() {
+    for name in Recipe::shipped_names() {
+        let recipe = Recipe::shipped(name).unwrap();
+        let versions: Vec<&str> = recipe.tested().map(|(version, _)| version).collect();
+
+        assert!(!versions.is_empty(), "{name}");
+        assert!(versions.contains(&recipe.shipped_version()), "{name}");
+        assert!(recipe.repository().is_some(), "{name}");
+
+        for version in versions {
+            for system in [System::Macos, System::Linux, System::Windows] {
+                let resolved = recipe.resolve(version, system).unwrap();
+
+                assert!(resolved.url.starts_with("https://github.com/"));
+                assert_eq!(resolved.sha256.as_ref().map(String::len), Some(64));
+            }
+        }
+    }
+}
+
+#[test]
+fn a_cmake_recipe_carries_its_c_files_and_per_system_options() {
+    let recipe = Recipe::shipped("sdl3").unwrap();
+    let linux = recipe.resolve("3.4.22", System::Linux).unwrap();
+    let macos = recipe.resolve("3.4.22", System::Macos).unwrap();
+    let cmake = linux.build.cmake.as_ref().unwrap();
+
+    assert_eq!(
+        (cmake.static_target.as_str(), cmake.shared_target.as_str()),
+        ("SDL3-static", "SDL3-shared")
+    );
+    assert!(!cmake.options.iter().any(|o| o.starts_with("-DCMAKE_OSX_")));
+    assert!(
+        macos
+            .build
+            .cmake
+            .unwrap()
+            .options
+            .contains(&"-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0".to_string())
+    );
+    let names = |files: &[(String, String)]| -> Vec<String> {
+        files.iter().map(|(name, _)| name.clone()).collect()
+    };
+
+    assert_eq!(names(&linux.files), ["sdl3.macros.c", "sdl3.cmake"]);
+    assert_eq!(
+        names(&linux.helpers),
+        ["sdl3.helpers.jai", "sdl3.linux.jai"]
+    );
+    assert_eq!(
+        names(&macos.helpers),
+        ["sdl3.helpers.jai", "sdl3.macos.jai"]
+    );
+}
+
+#[test]
+fn a_version_range_and_a_system_change_the_options() {
+    let recipe = Recipe::shipped("raylib").unwrap();
+    let old = recipe.resolve("5.5", System::Linux).unwrap();
+    let new = recipe.resolve("6.0", System::Macos).unwrap();
+
+    assert!(old.build.units.contains(&"src/utils.c".to_string()));
+    assert!(!new.build.units.contains(&"src/utils.c".to_string()));
+    assert_eq!(old.build.unit_flags["src/rglfw.c"], ["-D_GLFW_X11"]);
+    assert_eq!(new.build.unit_flags["src/rglfw.c"], ["-x", "objective-c"]);
+    assert!(new.build.frameworks.contains(&"Cocoa".to_string()));
+    assert!(old.build.frameworks.is_empty());
+}
+
+#[test]
+fn an_unknown_key_is_an_error_wherever_it_is() {
+    for (extra, key) in [
+        ("[extra]\na = 1\n", "extra"),
+        ("[bindings.linux]\nomitt = []\n", "omitt"),
+        ("[build.windows]\nunit = []\n", "unit"),
+        (
+            "[[when]]\nversions = \"<1\"\nbindings.headerz = []\n",
+            "headerz",
+        ),
+        ("[[when]]\nversions = \"<1\"\nversion = 1\n", "version"),
+        ("[[bindings.groups]]\nname = \"a\"\npath = []\n", "path"),
+    ] {
+        let error = parse(&format!("{SMALL}\n{extra}")).unwrap_err();
+
+        assert!(error.starts_with("recipe `small`"), "{error}");
+        assert!(error.contains(&format!("`{key}`")), "{extra}: {error}");
+    }
+}
+
+#[test]
+fn a_tag_and_url_are_written_from_the_version() {
+    let recipe = parse(&SMALL.replace(
+        "tag = \"v{version}\"",
+        "tag = \"rel-{version}\"\nseparator = \"_\"",
+    ))
+    .unwrap();
+    let resolved = recipe.resolve("8.24.0", System::Linux).unwrap();
+
+    assert_eq!(resolved.tag, "rel-8_24_0");
+    assert_eq!(
+        resolved.url,
+        "https://example.com/rel-8_24_0/small-8.24.0.tar.gz"
+    );
+    assert_eq!(resolved.root, "small-8.24.0");
+    assert_eq!(resolved.sha256, None);
+
+    let error = recipe.resolve("main", System::Linux).unwrap_err();
+
+    assert!(error.contains("`main` is not a semver version"), "{error}");
+}
+
+/// A `.tar.gz` of the folder `small-1.0.0` holding a one-function library.
+fn archive(dir: &TempDir) -> Vec<u8> {
+    dir.write("in/small-1.0.0/small.h", "int small_answer(void);\n");
+    dir.write(
+        "in/small-1.0.0/small.c",
+        "int small_answer(void) { return 42; }\n",
+    );
+
+    let out = dir.path().join("small.tar.gz");
+    let status = Command::new("tar")
+        .arg("-czf")
+        .arg(&out)
+        .arg("-C")
+        .arg(dir.path().join("in"))
+        .arg("small-1.0.0")
+        .status()
+        .unwrap();
+
+    assert!(status.success());
+    std::fs::read(out).unwrap()
+}
+
+/// Serves `body` to `requests` requests, answering once all of them are connected, and returns
+/// the recipe that downloads from there.
+fn served_to(body: Vec<u8>, requests: usize) -> Recipe {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+
+    std::thread::spawn(move || {
+        let streams: Vec<_> = (0..requests)
+            .map(|_| listener.accept().unwrap().0)
+            .collect();
+
+        for mut stream in streams {
+            let _ = stream.read(&mut [0; 4096]);
+            let head = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
+
+            stream.write_all(head.as_bytes()).unwrap();
+            stream.write_all(&body).unwrap();
+        }
+    });
+
+    parse(&SMALL.replace("https://example.com", &format!("http://{address}"))).unwrap()
+}
+
+/// Serves `body` to one request.
+fn served(body: Vec<u8>) -> Recipe {
+    served_to(body, 1)
+}
+
+#[test]
+fn two_fetches_at_once_both_leave_a_whole_source() {
+    let dir = TempDir::new("recipe-together");
+    let cache = Cache::new(dir.path().join("cache"));
+    let recipe = served_to(archive(&dir), 2);
+    let resolved = recipe.resolve("1.0.0", System::host()).unwrap();
+
+    let (one, other) = std::thread::scope(|scope| {
+        let fetch = || cache.fetch(&resolved, None).unwrap();
+        let one = scope.spawn(fetch);
+        let other = scope.spawn(fetch);
+
+        (one.join().unwrap(), other.join().unwrap())
+    });
+
+    assert_eq!(one, other);
+    assert!(one.tree.join("small.c").is_file());
+
+    // Nothing but the source is left.
+    let left: Vec<_> = std::fs::read_dir(one.tree.parent().unwrap().parent().unwrap())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+
+    assert_eq!(left, ["1.0.0"]);
+}
+
+#[test]
+fn a_fetched_source_is_checked_and_then_needs_no_network() {
+    let dir = TempDir::new("recipe-fetch");
+    let body = archive(&dir);
+    let sha256 = crate::sha256::hex_of(&body);
+    let cache = Cache::new(dir.path().join("cache"));
+    let recipe = served(body);
+    let resolved = recipe.resolve("1.0.0", System::host()).unwrap();
+
+    let fetched = cache.fetch(&resolved, Some(&sha256)).unwrap();
+
+    assert_eq!(fetched.sha256, sha256);
+    assert!(fetched.tree.join("small.c").is_file());
+
+    // The server is gone after one request.
+    assert_eq!(cache.fetch(&resolved, Some(&sha256)).unwrap(), fetched);
+    assert_eq!(cache.fetched(&resolved, Some(&sha256)).unwrap(), fetched);
+}
+
+#[test]
+fn a_source_with_another_hash_is_refused_and_not_kept() {
+    let dir = TempDir::new("recipe-hash");
+    let cache = Cache::new(dir.path().join("cache"));
+    let recipe = served(archive(&dir));
+    let resolved = recipe.resolve("1.0.0", System::host()).unwrap();
+
+    let error = cache.fetch(&resolved, Some(&"0".repeat(64))).unwrap_err();
+
+    assert!(error.contains("not the pinned 0000"), "{error}");
+    assert!(cache.fetched(&resolved, Some(&"0".repeat(64))).is_err());
+}
+
+#[test]
+fn a_build_never_downloads() {
+    let dir = TempDir::new("recipe-offline");
+    let recipe = parse(SMALL).unwrap();
+    let tools = Tools::new(dir.path().join("jaibindgen"));
+    let error = Cache::new(dir.path().join("cache"))
+        .build(&recipe, "1.0.0", Some("00"), &tools, super::host())
+        .unwrap_err();
+
+    assert!(error.contains("is not fetched"), "{error}");
+}
+
+#[test]
+fn every_input_of_a_build_changes_its_key() {
+    let resolved = parse(SMALL)
+        .unwrap()
+        .resolve("1.0.0", System::Linux)
+        .unwrap();
+    let inputs = KeyInputs {
+        source: "a",
+        generator: "b",
+        target: "linux-x64",
+        compiler: "cc 1",
+        headers_compiler: "clang 1",
+    };
+    let key = resolved.key(&inputs);
+    let changed = [
+        KeyInputs {
+            source: "z",
+            ..inputs
+        },
+        KeyInputs {
+            generator: "z",
+            ..inputs
+        },
+        KeyInputs {
+            target: "linux-arm64",
+            ..inputs
+        },
+        KeyInputs {
+            compiler: "cc 2",
+            ..inputs
+        },
+        KeyInputs {
+            headers_compiler: "clang 2",
+            ..inputs
+        },
+    ];
+
+    for other in changed {
+        assert_ne!(resolved.key(&other), key);
+    }
+
+    let recipe = parse(&format!("{SMALL}\n[bindings.linux]\nomit = [\"x\"]\n")).unwrap();
+
+    assert_ne!(
+        recipe.resolve("1.0.0", System::Linux).unwrap().key(&inputs),
+        key
+    );
+}
+
+/// The whole path on a one-function library: run with `JACKET_TEST_BINDGEN` naming a compiled
+/// `jaibindgen` with libclang beside it (docs/tools/recipes.md).
+#[test]
+#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
+fn a_small_library_is_fetched_generated_and_compiled() {
+    let dir = TempDir::new("recipe-build");
+    let cache = Cache::new(dir.path().join("cache"));
+    let recipe = served(archive(&dir));
+    let generator = jacket_config::env::TEST_BINDGEN
+        .os()
+        .expect("JACKET_TEST_BINDGEN");
+    let tools = Tools::new(generator.into());
+
+    let fetched = cache
+        .fetch(&recipe.resolve("1.0.0", System::host()).unwrap(), None)
+        .unwrap();
+    let build = || {
+        cache
+            .build(
+                &recipe,
+                "1.0.0",
+                Some(&fetched.sha256),
+                &tools,
+                super::host(),
+            )
+            .unwrap()
+    };
+    let built = build();
+    let module = built.dir.join("Extensions/Bindings/Small");
+    let declarations = std::fs::read_to_string(module.join("declarations.jai")).unwrap();
+
+    assert!(!built.reused);
+    assert!(
+        declarations.contains("small_answer :: () -> s32 #c_call #foreign libsmall;"),
+        "{declarations}"
+    );
+    assert!(module.join("module.jai").is_file());
+    assert!(build().reused);
+}
+
+/// What a Windows machine without Microsoft's compiler is told.
+#[test]
+fn a_machine_without_the_build_tools_is_told_how_to_get_them() {
+    let error = super::compile::Compilers::msvc("arm64", |_, _| None)
+        .err()
+        .expect("no tool was found");
+
+    for expected in ["cl.exe", "Microsoft.VisualStudio.Workload.VCTools"] {
+        assert!(error.contains(expected), "{expected}\n{error}");
+    }
+}
+
+/// A licence kept in a source comment reaches the built folder: each notice once, under the files
+/// that hold it, and the other comments left out.
+#[test]
+fn licence_comments_are_gathered_once_with_the_files_that_hold_them() {
+    let tree = TempDir::new("recipe-notices");
+    let write = |name: &str, text: &str| {
+        let path = tree.path().join(name);
+
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+
+    write("m/a.c", "/* Copyright (C) Sun */\n/* adds */\nint a;\n");
+    write("m/b.c", "/* Copyright (C) Sun */\nint b;\n");
+    write(
+        "p/x.xml",
+        "<protocol><copyright>\n  Copyright Ann\n</copyright></protocol>",
+    );
+    write("m/skipped.h", "/* Copyright Bob */");
+
+    let gathered =
+        super::notices::gather(tree.path(), &["m/*.c".into(), "p/x.xml".into()]).unwrap();
+
+    assert_eq!(
+        gathered,
+        "m/a.c, m/b.c\n\n/* Copyright (C) Sun */\n\np/x.xml\n\nCopyright Ann\n"
+    );
+}

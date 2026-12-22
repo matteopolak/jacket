@@ -1,0 +1,524 @@
+//! Compiles a recipe's library with this system's C compiler: `cc`, `c++` and `ar`, or on
+//! Windows Microsoft's `cl.exe`, `lib.exe` and `link.exe`.
+//!
+//! On macOS and Linux the module holds `lib<name>.a` and the shared library. On Windows it holds
+//! the static `lib<name>.lib`, `lib<name>.dll` for compile-time runs, and the DLL's import
+//! library under `import/`, where it does not stand for the static one. A build for another
+//! target holds the static library only.
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use jaic::c_runtime::discover::{self, Tool};
+use jaic_toolchain::package::Need;
+
+use super::fetch::remove;
+use super::{Resolved, System};
+use crate::prerequisite::{missing, spawn_error};
+
+/// The command errors name.
+const COMMAND: &str = "jacket dep sync";
+
+/// A compiler driver with the arguments that point it at its target.
+#[derive(Debug)]
+pub(super) struct Driver {
+    pub program: PathBuf,
+    pub args: Vec<OsString>,
+}
+
+impl Driver {
+    fn command(&self) -> Command {
+        let mut command = Command::new(&self.program);
+
+        command.args(&self.args);
+
+        command
+    }
+}
+
+/// The compilers of one target.
+pub(super) enum Compilers {
+    Cc {
+        cc: Driver,
+        cxx: Driver,
+        ar: PathBuf,
+    },
+    Msvc {
+        cl: Tool,
+        lib: Tool,
+        link: Tool,
+    },
+}
+
+/// What `cl.exe` is told for every unit: optimised, the static C runtime without naming it in the
+/// object (the program that links the library chooses it), and no warnings about code that is
+/// not the user's.
+const MSVC_FLAGS: [&str; 7] = [
+    "/nologo",
+    "/c",
+    "/O2",
+    "/MT",
+    "/Zl",
+    "/w",
+    "/D_CRT_SECURE_NO_WARNINGS",
+];
+
+impl Compilers {
+    /// The compilers of `system`, which is the one jacket runs on.
+    pub(super) fn find(system: System) -> Result<Compilers, String> {
+        if system != System::Windows {
+            let driver = |program: &str| Driver {
+                program: program.into(),
+                args: Vec::new(),
+            };
+
+            return Ok(Compilers::Cc {
+                cc: driver("cc"),
+                cxx: driver("c++"),
+                ar: "ar".into(),
+            });
+        }
+
+        let cpu = if cfg!(target_arch = "aarch64") {
+            "arm64"
+        } else {
+            "x64"
+        };
+        Self::msvc(cpu, discover::find_tool)
+    }
+
+    /// Microsoft's tools for `cpu`, as `find` locates each.
+    pub(super) fn msvc(
+        cpu: &str,
+        find: impl Fn(&str, &str) -> Option<Tool>,
+    ) -> Result<Compilers, String> {
+        let tool =
+            |name: &str| find(name, cpu).ok_or_else(|| missing(&Need::BuildTools, name, COMMAND));
+
+        Ok(Compilers::Msvc {
+            cl: tool("cl.exe")?,
+            lib: tool("lib.exe")?,
+            link: tool("link.exe")?,
+        })
+    }
+
+    /// What the compilers say their versions are, which a build's cache key holds; `cpp` when
+    /// the build has C++ units, so that a C library needs no C++ compiler.
+    pub(super) fn version(&self, cpp: bool) -> Result<String, String> {
+        match self {
+            Compilers::Cc {
+                cc,
+                cxx,
+                ..
+            } => {
+                let said = |driver: &Driver| {
+                    let program = driver.program.to_string_lossy();
+                    let arguments: Vec<_> =
+                        driver.args.iter().map(|a| a.to_string_lossy()).collect();
+
+                    Ok::<_, String>(format!("{}{}", version_of(&program)?, arguments.join(" ")))
+                };
+
+                let mut versions = said(cc)?;
+
+                if cpp {
+                    versions.push_str(&said(cxx)?);
+                }
+
+                Ok(versions)
+            }
+            // `cl` with nothing to compile prints its version and target on stderr.
+            Compilers::Msvc {
+                cl, ..
+            } => {
+                let output = tool(cl)
+                    .output()
+                    .map_err(|e| spawn_error(&e, &Need::BuildTools, "cl.exe", COMMAND))?;
+
+                Ok(String::from_utf8_lossy(&output.stderr).into_owned())
+            }
+        }
+    }
+
+    /// The command that compiles `unit` of the source `tree` into `object`.
+    fn compile(
+        &self,
+        resolved: &Resolved,
+        system: System,
+        tree: &Path,
+        unit: &str,
+        object: &Path,
+    ) -> Command {
+        let build = &resolved.build;
+        let cxx = is_cxx(unit);
+        let mut command;
+        let (include, define);
+
+        match self {
+            Compilers::Cc {
+                cc,
+                cxx: cpp,
+                ..
+            } => {
+                command = if cxx {
+                    cpp.command()
+                } else {
+                    cc.command()
+                };
+
+                // WebAssembly modules are not position independent.
+                if system != System::Wasm {
+                    command.arg("-fPIC");
+                }
+
+                command.args(["-O2", "-w"]);
+                (include, define) = ("-I", "-D");
+
+                if cxx {
+                    // Without exceptions and RTTI a program needs little of the C++ runtime.
+                    command.args([
+                        "-std=c++14",
+                        "-fno-exceptions",
+                        "-fno-rtti",
+                        "-fno-threadsafe-statics",
+                    ]);
+                }
+            }
+            Compilers::Msvc {
+                cl, ..
+            } => {
+                command = tool(cl);
+                command.args(MSVC_FLAGS);
+                (include, define) = ("/I", "/D");
+
+                if cxx {
+                    command.args(["/std:c++14", "/EHs-c-", "/GR-", "/Zc:threadSafeInit-"]);
+                }
+            }
+        }
+
+        if cxx {
+            command.args(&build.cxxflags);
+        }
+
+        command.arg(include).arg(tree);
+
+        for folder in &build.include {
+            command.arg(include).arg(tree.join(folder));
+        }
+
+        command.args(build.defines.iter().map(|d| format!("{define}{d}")));
+        command.args(&build.cflags);
+
+        if let Some(flags) = build.unit_flags.get(unit) {
+            command.args(flags);
+        }
+
+        if matches!(self, Compilers::Cc { .. }) {
+            command.arg("-c").arg(tree.join(unit));
+            command.arg("-o").arg(object);
+        } else {
+            command.arg(flag("/Fo", object)).arg(tree.join(unit));
+        }
+
+        command
+    }
+
+    /// The command that puts `objects` into the static library of `name` in `folder`.
+    fn archive(&self, name: &str, folder: &Path, objects: &[PathBuf]) -> Command {
+        let mut command;
+
+        match self {
+            Compilers::Cc {
+                ar, ..
+            } => {
+                command = Command::new(ar);
+                command.arg("rcs").arg(folder.join(format!("lib{name}.a")));
+            }
+            Compilers::Msvc {
+                lib, ..
+            } => {
+                command = tool(lib);
+                command.arg("/nologo");
+                command.arg(flag("/OUT:", &folder.join(format!("lib{name}.lib"))));
+            }
+        }
+
+        command.args(objects);
+
+        command
+    }
+
+    /// The command that links `objects` into the shared library in `folder`.
+    fn link(
+        &self,
+        resolved: &Resolved,
+        system: System,
+        folder: &Path,
+        objects: &[PathBuf],
+    ) -> Command {
+        let build = &resolved.build;
+        let name = &resolved.name;
+        let mut command;
+
+        match self {
+            Compilers::Cc {
+                cc,
+                cxx: cpp,
+                ..
+            } => {
+                let cxx = build.units.iter().any(|unit| is_cxx(unit));
+                let extension = if system == System::Macos {
+                    "dylib"
+                } else {
+                    "so"
+                };
+                let shared = format!("lib{name}.{extension}");
+
+                command = if cxx {
+                    cpp.command()
+                } else {
+                    cc.command()
+                };
+                command.arg("-shared").arg("-o").arg(folder.join(&shared));
+                command.args(objects).arg("-lm");
+                command.args(build.libraries.iter().map(|l| format!("-l{l}")));
+
+                for framework in &build.frameworks {
+                    command.args(["-framework", framework]);
+                }
+
+                if system == System::Macos {
+                    // Programs find it through their rpath, not the folder it was built in.
+                    command.arg(format!("-Wl,-install_name,@rpath/{shared}"));
+                }
+            }
+            Compilers::Msvc {
+                link, ..
+            } => {
+                command = tool(link);
+                command.args(["/nologo", "/DLL"]);
+                command.arg(flag("/OUT:", &folder.join(format!("lib{name}.dll"))));
+                let import = folder.join("import").join(format!("lib{name}.lib"));
+
+                command.arg(flag("/IMPLIB:", &import));
+                command
+                    .args(objects)
+                    .arg(jaic::c_runtime::MSVC_STATIC_RUNTIME);
+                command.args(build.libraries.iter().map(|l| format!("{l}.lib")));
+            }
+        }
+
+        command
+    }
+
+    /// The `cmake.exe` the Visual Studio build tools install beside their compiler.
+    pub(super) fn bundled_cmake(&self) -> Option<PathBuf> {
+        let Compilers::Msvc {
+            cl, ..
+        } = self
+        else {
+            return None;
+        };
+
+        cl.program.ancestors().find_map(|root| {
+            let cmake =
+                root.join("Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe");
+
+            cmake.is_file().then_some(cmake)
+        })
+    }
+
+    /// Writes the static library of `resolved`, compiled from `tree` and the C files `extra`,
+    /// into `folder`, and with `shared` also the shared one.
+    pub(super) fn build(
+        &self,
+        resolved: &Resolved,
+        tree: &Path,
+        extra: &[PathBuf],
+        system: System,
+        folder: &Path,
+        shared: bool,
+    ) -> Result<(), String> {
+        let objects_dir = folder.join("objects");
+        let mut objects = Vec::new();
+        let create = |dir: &Path| {
+            std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))
+        };
+
+        create(&objects_dir)?;
+        let extension = match self {
+            Compilers::Cc {
+                ..
+            } => "o",
+            Compilers::Msvc {
+                ..
+            } => {
+                create(&folder.join("import"))?;
+                "obj"
+            }
+        };
+
+        // A unit is relative to the source; a file of the recipe's has its whole path.
+        let extra = extra.iter().map(|path| path.to_string_lossy().into_owned());
+
+        for (number, unit) in resolved
+            .build
+            .units
+            .iter()
+            .cloned()
+            .chain(extra)
+            .enumerate()
+        {
+            let file = Path::new(&unit)
+                .file_name()
+                .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+            let object = objects_dir.join(format!("{number}-{file}.{extension}"));
+
+            run(
+                &mut self.compile(resolved, system, tree, &unit, &object),
+                &format!("compiling {unit}"),
+            )?;
+            objects.push(object);
+        }
+
+        run(
+            &mut self.archive(&resolved.name, folder, &objects),
+            "archiving",
+        )?;
+
+        // Code that runs at compile time loads it, which only the machine's own target can do.
+        if shared {
+            run(
+                &mut self.link(resolved, system, folder, &objects),
+                "linking",
+            )?;
+        }
+
+        remove(&objects_dir)
+    }
+}
+
+pub(super) fn is_cxx(unit: &str) -> bool {
+    Path::new(unit)
+        .extension()
+        .is_some_and(|e| e == "cpp" || e == "cc")
+}
+
+/// A command of `tool` with the variables its installation needs.
+fn tool(tool: &Tool) -> Command {
+    let mut command = Command::new(&tool.program);
+
+    command.envs(tool.env.iter().map(|(name, value)| (name, value)));
+
+    command
+}
+
+/// An option of MSVC's that carries its path in the same argument.
+fn flag(option: &str, path: &Path) -> std::ffi::OsString {
+    let mut argument = std::ffi::OsString::from(option);
+
+    argument.push(path);
+
+    argument
+}
+
+/// What `program --version` prints, or the error for the compiler missing.
+pub(super) fn version_of(program: &str) -> Result<String, String> {
+    let output = Command::new(program)
+        .arg("--version")
+        .output()
+        .map_err(|e| spawn_error(&e, &Need::CDriver, program, COMMAND))?;
+
+    if !output.status.success() {
+        return Err(format!("`{program} --version` failed"));
+    }
+
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// Runs `command`, which `what` names in an error.
+pub(super) fn run(command: &mut Command, what: &str) -> Result<(), String> {
+    let program = command.get_program().to_string_lossy().into_owned();
+    let output = command
+        .output()
+        .map_err(|e| spawn_error(&e, &Need::CDriver, &program, COMMAND))?;
+
+    if output.status.success() {
+        return Ok(());
+    }
+
+    // Microsoft's tools report errors on stdout.
+    Err(format!(
+        "{what} failed\n{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr).trim()
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::recipe::Recipe;
+
+    fn arguments(command: &Command) -> Vec<String> {
+        command
+            .get_args()
+            .map(|a| a.to_string_lossy().replace('\\', "/"))
+            .collect()
+    }
+
+    fn msvc() -> Compilers {
+        let tool = |name: &str| Tool {
+            program: name.into(),
+            env: Vec::new(),
+        };
+
+        Compilers::Msvc {
+            cl: tool("cl.exe"),
+            lib: tool("lib.exe"),
+            link: tool("link.exe"),
+        }
+    }
+
+    #[test]
+    fn msvc_builds_a_static_library_and_a_dll_that_exports() {
+        let raylib = Recipe::shipped("raylib")
+            .unwrap()
+            .resolve("6.2", System::Windows)
+            .unwrap();
+        let compilers = msvc();
+        let compile = arguments(&compilers.compile(
+            &raylib,
+            System::Windows,
+            Path::new("tree"),
+            "src/rcore.c",
+            Path::new("out/rcore.obj"),
+        ));
+
+        for expected in [
+            "/c",
+            "/MT",
+            "/DPLATFORM_DESKTOP",
+            "/DBUILD_LIBTYPE_SHARED",
+            "tree/src",
+            "/Foout/rcore.obj",
+        ] {
+            assert!(compile.iter().any(|a| a == expected), "{compile:?}");
+        }
+
+        let archive = arguments(&compilers.archive("raylib", Path::new("out"), &[]));
+
+        assert_eq!(archive, ["/nologo", "/OUT:out/libraylib.lib"]);
+        let link = arguments(&compilers.link(&raylib, System::Windows, Path::new("out"), &[]));
+
+        for expected in [
+            "/DLL",
+            "/OUT:out/libraylib.dll",
+            "/IMPLIB:out/import/libraylib.lib",
+            "gdi32.lib",
+        ] {
+            assert!(link.iter().any(|a| a == expected), "{link:?}");
+        }
+    }
+}

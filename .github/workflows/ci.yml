@@ -1779,54 +1779,6 @@ jobs:
         run: |
           python3 -u tools/ci/direct_default.py --jaic "$JAIC" --platform ${{ matrix.platform }} \
             --summary "$GITHUB_STEP_SUMMARY" --json "$RUNNER_TEMP/direct-default.json"
-  sdl3:
-    # SDL3 built from the pinned source on every platform, its installed SDK audited and the
-    # layouts the bindings assert compiled by its C compiler (docs/extensions/sdl3.md).
-    name: SDL3 native artifacts (${{ matrix.platform }})
-    needs: changes
-    if: contains(fromJSON(needs.changes.outputs.jobs), 'sdl3')
-    strategy:
-      fail-fast: false
-      matrix:
-        # macOS only on nightly and manual runs
-        include: ${{ fromJSON(needs.changes.outputs.full == 'true' && '[{"platform":"macos-arm64","runner":"macos-15"},{"platform":"macos-x64","runner":"macos-15-intel"},{"platform":"linux-x64","runner":"ubuntu-24.04"},{"platform":"linux-arm64","runner":"ubuntu-24.04-arm"},{"platform":"windows-x64","runner":"windows-2025"},{"platform":"windows-arm64","runner":"windows-11-arm"}]' || '[{"platform":"linux-x64","runner":"ubuntu-24.04"},{"platform":"linux-arm64","runner":"ubuntu-24.04-arm"},{"platform":"windows-x64","runner":"windows-2025"},{"platform":"windows-arm64","runner":"windows-11-arm"}]') }}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false}
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with: {python-version: '3.14'}
-      - uses: ./.github/actions/apt-cache
-        if: runner.os == 'Linux'
-        with:
-          label: sdl3
-      - name: Install the Linux backend SDKs
-        if: runner.os == 'Linux'
-        run: |
-          bash tools/ci/install_ci_native_linux.sh
-          sudo apt-get autoclean -qq
-          sudo rm -rf "$JAI_APT_ARCHIVES/partial"
-          sudo chown -R "$(id -u):$(id -g)" "$JAI_APT_ARCHIVES"
-      - name: Prepare hash-pinned SDL Python test inputs
-        run: python3 tools/bindings/prepare_sdl_python_tests.py --scratch "$RUNNER_TEMP/sdl-python" --cache "$RUNNER_TEMP/sdl-python-cache" >> "$GITHUB_ENV"
-      - name: Generator and build tests
-        run: python3 tools/run_tests.py -p 'test_sdl*.py'
-      - name: Show the Windows MSVC toolchain
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          cmake --version
-          python tools/bindings/sdl3_native.py --platform "${{ matrix.platform }}" --show-toolchain
-      - name: Build SDL3 and run C/C++ static and shared consumers against the installed SDK
-        run: python3 tools/native_libs/build_native_libs.py SDL3 --platform "${{ matrix.platform }}"
-      - name: Offline rebuild from the source cache
-        run: python3 tools/bindings/sdl3_native.py --platform "${{ matrix.platform }}" --offline
-      - name: Audit version, runtime symbols, licenses and the installed SDK
-        run: python3 tools/bindings/run_sdl3.py --audit-only --platform "${{ matrix.platform }}" --native "target/native-libs/${{ matrix.platform }}"
   clipboard-linux:
     # The Linux clipboard against real X11 clients on Xvfb, and the relocated package.
     name: Linux clipboard (X11)
@@ -2501,7 +2453,7 @@ jobs:
           jacket="$(dirname "$JAIC")/jacket.exe"
           status=0
           # The programs are built in temporary folders: jacket puts these folders' DLLs next to each
-          # one, Mesa's opengl32.dll (the system's is a GDI driver without OpenGL 3.3) and SDL3.
+          # one, Mesa's opengl32.dll (the system's is a GDI driver without OpenGL 3.3).
           JACKET_TEST_DLLS="$(cygpath -w "$PWD/$MESA_DIR");$(cygpath -w "$PWD/target/native-libs/windows-${{ matrix.cpu }}")"
           export JACKET_TEST_DLLS
           python -B tools/portable/build_portable.py data

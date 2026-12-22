@@ -1,0 +1,205 @@
+//! The keys of a recipe file (docs/tools/recipes.md). `[bindings]` is the generator's `Module`
+//! (tools/bindings/generator/engine.jai) under kebab-case names, and is written back to it under
+//! the generator's own.
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+/// Where the headers and sources of a library come from.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum SourceKind {
+    /// An archive the upstream project publishes.
+    #[default]
+    Archive,
+    /// An SDK installed on this machine; its version is the SDK's.
+    Sdk,
+}
+
+/// `[source]`.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields, rename_all = "kebab-case")]
+pub struct Source {
+    pub kind: SourceKind,
+    /// How the version strings order, as `jacket dep` reads tags; `semver` when absent.
+    pub scheme: String,
+    /// The upstream tag, with `{version}`.
+    pub tag: String,
+    /// What the tag writes between the version's numbers, when it is not `.`.
+    pub separator: String,
+    /// The archive, with `{tag}` and `{version}`.
+    pub url: String,
+    /// The folder of the archive that holds the source, with `{tag}` and `{version}`.
+    pub root: String,
+    /// The git repository whose tags are the releases.
+    pub repository: String,
+    /// Files of the source copied beside what is built.
+    pub license: Vec<String>,
+    /// Files of the source whose licence comments (an XML file's `<copyright>`) are gathered into
+    /// `THIRD-PARTY-NOTICES.txt` beside what is built. `folder/*.ext` names a folder's files.
+    pub notices: Vec<String>,
+}
+
+/// `[build]`: how the C and C++ sources become a library.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields, rename_all = "kebab-case")]
+pub struct Build {
+    /// The files to compile, relative to the source.
+    pub units: Vec<String>,
+    /// Include folders, relative to the source.
+    pub include: Vec<String>,
+    pub defines: Vec<String>,
+    pub cflags: Vec<String>,
+    pub cxxflags: Vec<String>,
+    /// System libraries the library needs, at its own link and at the program's.
+    pub libraries: Vec<String>,
+    /// The same for Apple frameworks.
+    pub frameworks: Vec<String>,
+    /// Arguments for one unit, before it.
+    pub unit_flags: BTreeMap<String, Vec<String>>,
+    /// C files beside the recipe, built into the library and read for their declarations.
+    pub sources: Vec<String>,
+    /// Builds the library with `CMake` instead of compiling `units`.
+    pub cmake: Option<CMake>,
+}
+
+/// `[build.cmake]`.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields, rename_all = "kebab-case")]
+pub struct CMake {
+    /// The `CMake` target of the static library.
+    #[serde(rename = "static")]
+    pub static_target: String,
+    /// The `CMake` target of the shared library.
+    #[serde(rename = "shared")]
+    pub shared_target: String,
+    /// Arguments of the configure step.
+    pub options: Vec<String>,
+    /// A `CMake` file beside the recipe, included after the source's targets.
+    pub script: Option<String>,
+}
+
+/// One `[[bindings.objc-methods]]`.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields, rename_all = "kebab-case")]
+pub struct ObjcMethods {
+    pub class: String,
+    pub selectors: Vec<String>,
+}
+
+/// One `[[bindings.function-macro-types]]`.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields, rename_all = "kebab-case")]
+pub struct MacroTypes {
+    pub name: String,
+    pub parameters: Vec<String>,
+    pub result: String,
+}
+
+/// One `[[bindings.typedef-from]]`.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields, rename_all = "kebab-case")]
+pub struct TypedefFrom {
+    pub name: String,
+    pub from: Vec<String>,
+}
+
+/// One `[[bindings.groups]]`: declarations written to a file of their own.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(
+    default,
+    deny_unknown_fields,
+    rename_all(deserialize = "kebab-case", serialize = "snake_case")
+)]
+pub struct Group {
+    pub name: String,
+    pub functions: bool,
+    pub unlocated_functions: bool,
+    pub names: Vec<String>,
+    pub paths: Vec<String>,
+    pub except_paths: Vec<String>,
+}
+
+/// `[bindings]`. What each option does is written beside the field of the same name in
+/// tools/bindings/generator/engine.jai.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(
+    default,
+    deny_unknown_fields,
+    rename_all(deserialize = "kebab-case", serialize = "snake_case")
+)]
+pub struct Bindings {
+    /// Modules the declarations import.
+    #[serde(skip_serializing)]
+    pub imports: Vec<String>,
+    /// Hand-written Jai files beside the recipe, loaded by the module.
+    #[serde(skip_serializing)]
+    pub helpers: Vec<String>,
+    /// Set by jacket from the recipe's name.
+    #[serde(skip_deserializing)]
+    pub name: String,
+    /// The folder of the source that `headers` are relative to.
+    pub folder: String,
+    pub headers: Vec<String>,
+    pub includes: Vec<String>,
+    pub system_includes: Vec<String>,
+    pub forced_includes: Vec<String>,
+    pub system_types: Vec<String>,
+    pub defines: Vec<String>,
+    pub windows_defines: Vec<String>,
+    pub library: String,
+    pub prefix_libraries: Vec<[String; 2]>,
+    pub preamble: String,
+    pub pointer_difference: bool,
+    pub exported: String,
+    pub omit: Vec<String>,
+    pub omit_prefixes: Vec<String>,
+    pub omit_functions: Vec<String>,
+    pub only: Vec<String>,
+    pub shared_headers: Vec<String>,
+    pub infer_macro_enums: Vec<String>,
+    pub typedef_enums_from_macros: Vec<[String; 3]>,
+    pub typedef_enums_from_constants: bool,
+    pub bit_enums_are_flags: bool,
+    pub c_enums: bool,
+    pub typed_enums: bool,
+    pub enum_constants: bool,
+    pub enum_prefixes: Vec<[String; 2]>,
+    pub typed_enum_constants: Vec<String>,
+    pub paired_enums: bool,
+    pub strip_enum_values_with_suffix: String,
+    pub string_pair_overloads: bool,
+    pub parameter_types: Vec<[String; 3]>,
+    pub result_types: Vec<[String; 2]>,
+    pub pointer_parameter_types: Vec<[String; 3]>,
+    pub member_types: Vec<[String; 3]>,
+    pub typedef_types: Vec<[String; 2]>,
+    pub typedef_overrides: Vec<[String; 2]>,
+    pub typedef_from: Vec<TypedefFrom>,
+    pub unwrap: Vec<String>,
+    pub bound_paths: Vec<String>,
+    pub bind_referenced_types: bool,
+    pub cplusplus: bool,
+    pub com_interfaces: bool,
+    pub objective_c: bool,
+    pub objc_methods_only: bool,
+    pub objc_methods: Vec<ObjcMethods>,
+    pub flatten: Vec<String>,
+    pub strip_prefix: Vec<String>,
+    pub omit_bitfield_helpers: bool,
+    pub renames: Vec<[String; 2]>,
+    pub rename_functions: Vec<[String; 2]>,
+    pub record_aliases: Vec<[String; 2]>,
+    pub record_constants: Vec<String>,
+    pub printf_wrappers: bool,
+    pub function_macros: bool,
+    pub function_macro_types: Vec<MacroTypes>,
+    pub function_macro_parameter_types: Vec<[String; 2]>,
+    pub member_defaults: bool,
+    pub wrapper_prefix: String,
+    pub wrapper_specifiers: String,
+    pub wrapper_convention: String,
+    pub groups: Vec<Group>,
+    pub remainder: String,
+    pub no_layout_checks: bool,
+}

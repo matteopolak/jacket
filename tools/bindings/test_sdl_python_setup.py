@@ -13,16 +13,6 @@ from toolkit.upstream import Manifest
 
 
 class SdlPythonSetup(unittest.TestCase):
-    def test_owned_tests_do_not_force_repository_artifact_scratch(self):
-        root = Path(os.environ.get("SDL_SETUP_TEST_ROOT", support.repository_root()))
-        for name in (
-            "test_sdl3_native.py",
-        ):
-            with self.subTest(name=name):
-                self.assertNotIn(
-                    "target/sdl3/tmp", (root / "tools/bindings" / name).read_text(encoding="utf-8")
-                )
-
     def test_scratch_parent_is_created_only_under_explicit_root(self):
         with support.temporary_directory() as outer:
             root = Path(outer) / "new parent" / "nested"

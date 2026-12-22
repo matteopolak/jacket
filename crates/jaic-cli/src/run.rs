@@ -559,6 +559,11 @@ fn enter_main_directory(cli: &mut Cli) -> Result<(PathBuf, PathBuf), ExitCode> {
         .iter()
         .map(|(package, dir)| (absolute(package), absolute(dir)))
         .collect();
+
+    for (_, dir) in &mut cli.shared.binding_dirs {
+        *dir = absolute(dir);
+    }
+
     cli.output_path = cli.output_path.as_ref().map(absolute);
     cli.intermediate_path = cli.intermediate_path.as_ref().map(absolute);
     cli.sysroot = cli.sysroot.as_ref().map(absolute);
@@ -615,6 +620,11 @@ fn host_options(cli: &Cli, stdlib: &Path, main: &Path) -> Options {
 
     inputs.extra.extend(cli.shared.imports.iter().cloned());
     inputs.packages = jaic::sema::PackageImports::grouped(&cli.shared.package_imports);
+    inputs.bindings.built.clone_from(&cli.shared.binding_dirs);
+    inputs
+        .bindings
+        .pinned
+        .clone_from(&cli.shared.pinned_bindings);
     let mut options = Options::for_program(&NativeFs, main, &inputs);
 
     if cli.no_dce {

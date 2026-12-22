@@ -86,9 +86,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `generator/comment_survey.py` | Counts the comment styles of the C headers the bindings are generated from. | - |
 | `generator/generate.py` | Generate stdlib binding modules from pinned C headers with Bindings_Generator. | CI, tools |
 | `prepare_sdl_python_tests.py` | Prepare hash-pinned public C header inputs and explicit SDL test scratch. | CI, tools |
-| `run_sdl3.py` | Audit a packaged SDL3 runtime, then compile/run its Jai ABI and headless tests. | CI |
 | `run_webgpu_native.py` | Run the native WebGPU tests: `headless` and `window` (stdlib/Extensions/WebGPU/tests/driven), `ui-images` | CI |
-| `sdl3_native.py` | Pinned SDL3 native build; also called by build_native_libs.py. Never consults another checkout. | CI, tools |
 | `sources.py` | The upstream sources the generated bindings are read from: check them for newer releases, bump them, fetch them. | tools |
 | `webgpu_gen.py` | Generate what the browser playground needs of the WebGPU bindings, from webgpu-headers' machine-readable spec. | - |
 

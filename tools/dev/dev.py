@@ -230,10 +230,6 @@ def missing_dependencies(native: bool) -> list[str]:
     if absent:
         problems.append(f"{' and '.join(absent)} not found: the native libraries need a C and C++ compiler "
                         "(macOS: `xcode-select --install`; Debian/Ubuntu: `apt install build-essential`)")
-    from native_libs import build_native_libs
-    if "SDL3" in build_native_libs.missing() and not shutil.which("cmake"):
-        problems.append("`cmake` not found: SDL3 builds with CMake (`brew install cmake`, `apt install cmake`), "
-                        "or skip the native libraries with `just build --native=false`")
     clang = DEVELOPER_TOOLS / "clang-bindings"
     if (prefix and sys.platform != "win32" and stale(clang / "developer-tools-clang", clang / "main.c")
             and not os.environ.get("DEVELOPER_TOOLS_LLVM_PREFIX")

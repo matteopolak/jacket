@@ -2,28 +2,6 @@
   "format": 2,
   "description": "Every upstream source the repository pins, and the native libraries built from them. A source holds its repository and revision, the archive (url, sha256, root) or the files (a sha256 each) it is read from, the license files it ships, and how to find its newest release: `latest`, or `why` it has none. `url` and `root` may use {revision} and {version} (the revision cut by `version`). `libraries` are the recipes tools/native_libs/build_native_libs.py builds. Read it through tools/toolkit/upstream.py. Docs: docs/maintainers/tools/native-bindings.md#header-sources.",
   "sources": {
-    "sdl3": {
-      "repository": "libsdl-org/SDL",
-      "revision": "release-3.4.22",
-      "version": "^release-(.+)$",
-      "archive": {
-        "url": "https://github.com/libsdl-org/SDL/releases/download/{revision}/SDL3-{version}.tar.gz",
-        "sha256": "60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427",
-        "root": "SDL3-{version}"
-      },
-      "license": [
-        "LICENSE.txt",
-        {"file": "src/hidapi/LICENSE.txt", "as": "hidapi-LICENSE.txt"},
-        "src/hidapi/LICENSE-bsd.txt",
-        "src/hidapi/LICENSE-orig.txt",
-        "src/hidapi/LICENSE-gpl3.txt",
-        {"file": "src/video/yuv2rgb/LICENSE", "as": "yuv2rgb-LICENSE.txt"}
-      ],
-      "latest": {
-        "git": "https://github.com/libsdl-org/SDL.git",
-        "tag": "^release-3\\.\\d+\\.\\d+$"
-      }
-    },
     "sdl2-runtime-headers": {
       "repository": "libsdl-org/sdl2-compat",
       "revision": "release-2.32.76",
@@ -183,20 +161,6 @@
       "latest": {
         "git": "https://github.com/harfbuzz/harfbuzz.git",
         "tag": "^\\d+\\.\\d+\\.\\d+$"
-      }
-    },
-    "raylib": {
-      "repository": "raysan5/raylib",
-      "revision": "6.2",
-      "archive": {
-        "url": "https://github.com/raysan5/raylib/archive/refs/tags/{revision}.tar.gz",
-        "sha256": "df7a13129b1bec9e73a6962efff170beba310ee6eab8f94cd000b7316b4db5ee",
-        "root": "raylib-{revision}"
-      },
-      "license": ["LICENSE"],
-      "latest": {
-        "git": "https://github.com/raysan5/raylib.git",
-        "tag": "^\\d+\\.\\d+(\\.\\d+)?$"
       }
     },
     "imgui": {
@@ -675,11 +639,6 @@
     }
   },
   "libraries": {
-    "SDL3": {
-      "source": "sdl3",
-      "builder": "sdl3",
-      "except": ["windows-x64-mingw", "windows-arm64-mingw"]
-    },
     "SDL2": {
       "prebuilt": {
         "windows-x64": {
@@ -910,44 +869,6 @@
         "profiles/mojoshader_profile_hlsl.c",
         "profiles/mojoshader_profile_metal.c",
         "profiles/mojoshader_profile_spirv.c"
-      ]
-    },
-    "raylib": {
-      "source": "raylib",
-      "platforms": ["macos", "linux", "windows"],
-      "except": ["windows-x64-mingw", "windows-arm64-mingw"],
-      "include": ["src", "src/external/glfw/include"],
-      "defines": ["PLATFORM_DESKTOP", "GRAPHICS_API_OPENGL_33"],
-      "unit_cflags": {
-        "src/rglfw.c": {
-          "macos": ["-x", "objective-c"],
-          "linux": ["-D_GLFW_X11"]
-        }
-      },
-      "link": {
-        "macos": [
-          "-framework",
-          "Cocoa",
-          "-framework",
-          "IOKit",
-          "-framework",
-          "CoreFoundation",
-          "-framework",
-          "CoreVideo",
-          "-framework",
-          "QuartzCore"
-        ],
-        "linux": ["-ldl", "-lpthread"],
-        "windows": ["-luser32", "-lgdi32", "-lwinmm", "-lshell32"]
-      },
-      "units": [
-        "src/rcore.c",
-        "src/rshapes.c",
-        "src/rtextures.c",
-        "src/rtext.c",
-        "src/rmodels.c",
-        "src/raudio.c",
-        "src/rglfw.c"
       ]
     },
     "mimalloc": {

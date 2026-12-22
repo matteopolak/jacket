@@ -3,38 +3,9 @@
 //! any case.
 use std::path::Path;
 
-use sha2::{Digest, Sha256};
-
-/// The lower-case hex SHA-256 of `bytes`.
 #[cfg(test)]
-pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
-    hex(Sha256::digest(bytes).as_slice())
-}
-
-/// The lower-case hex SHA-256 of a file, read in chunks.
-pub(crate) fn sha256_file(path: &Path) -> std::io::Result<String> {
-    use std::io::Read;
-    let mut file = std::fs::File::open(path)?;
-    let mut hash = Sha256::new();
-    let mut chunk = vec![0; 1 << 16];
-
-    loop {
-        let read = file.read(&mut chunk)?;
-
-        if read == 0 {
-            break;
-        }
-
-        hash.update(&chunk[..read]);
-    }
-
-    Ok(hex(hash.finalize().as_slice()))
-}
-
-/// `bytes` as lower-case hex, two digits each.
-pub(crate) fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
-}
+pub(crate) use jacket_dep::sha256::hex_of as sha256_hex;
+pub(crate) use jacket_dep::sha256::{hex, of_file as sha256_file};
 
 /// The hash `sums` (a `SHA256SUMS` file) lists for `asset`, lower-cased. The last entry wins.
 pub(crate) fn expected(sums: &str, asset: &str) -> Option<String> {
@@ -91,19 +62,6 @@ mod tests {
             sha256_hex(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
             "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
         );
-    }
-
-    #[test]
-    fn a_file_hashes_like_its_bytes() {
-        let dir = std::env::temp_dir().join(format!("jacket-sha-{}", std::process::id()));
-
-        std::fs::create_dir_all(&dir).unwrap();
-        let data: Vec<u8> = (0..200_000u32).map(|i| (i % 251) as u8).collect();
-        let path = dir.join("blob");
-
-        std::fs::write(&path, &data).unwrap();
-        assert_eq!(sha256_file(&path).unwrap(), sha256_hex(&data));
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     const HASH: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";

@@ -86,6 +86,8 @@ pub enum Need {
     Lld,
     /// `clang`.
     Clang,
+    /// libclang, which the bindings generator loads.
+    Libclang,
     /// The archiver (`ar`).
     Archiver,
     /// A GNU cross driver and C library for a Linux target, or its sysroot from the cache.
@@ -100,6 +102,11 @@ pub enum Need {
     },
     /// The MSVC linker (Visual Studio build tools) or an LLVM that can stand in for it.
     Msvc,
+    /// Microsoft's C compiler, librarian and linker with the Windows SDK, which building a C
+    /// library on Windows needs.
+    BuildTools,
+    /// `cmake`, which builds the libraries of recipes that use it.
+    CMake,
     /// Apple's SDK, which cannot be redistributed: only a Mac has it.
     AppleSdk,
     /// compiler-rt builtins (or `libgcc.a`) for a freestanding target.
@@ -190,6 +197,15 @@ impl Need {
                 winget: Some("LLVM.LLVM"),
                 elsewhere: "download LLVM from https://github.com/llvm/llvm-project/releases",
             },
+            Need::Libclang => Row {
+                label: "libclang",
+                brew: Some("llvm"),
+                apt: Some("clang libclang-dev"),
+                dnf: Some("clang clang-devel"),
+                pacman: Some("clang"),
+                winget: Some("LLVM.LLVM"),
+                elsewhere: "download LLVM from https://github.com/llvm/llvm-project/releases",
+            },
             Need::Archiver => Row {
                 label: "an archiver",
                 apt: Some("binutils"),
@@ -236,6 +252,23 @@ impl Need {
                 winget: Some("LLVM.LLVM"),
                 elsewhere: "install the \"Desktop development with C++\" workload of the Visual Studio build tools, or LLVM",
                 ..NONE
+            },
+            Need::BuildTools => Row {
+                label: "the Visual Studio build tools",
+                elsewhere: "run `winget install Microsoft.VisualStudio.2022.BuildTools --override \"--add \
+                            Microsoft.VisualStudio.Workload.VCTools --includeRecommended --passive\"`, or install \
+                            the \"Desktop development with C++\" workload from \
+                            https://visualstudio.microsoft.com/downloads/",
+                ..NONE
+            },
+            Need::CMake => Row {
+                label: "CMake",
+                brew: Some("cmake"),
+                apt: Some("cmake"),
+                dnf: Some("cmake"),
+                pacman: Some("cmake"),
+                winget: Some("Kitware.CMake"),
+                elsewhere: "download it from https://cmake.org/download/",
             },
             Need::AppleSdk => Row {
                 label: "Apple's SDK",
@@ -384,6 +417,10 @@ impl Need {
                 program,
             } => return format!("install `{program}`"),
             Need::CDriver if os == Os::MacOs => {
+                return "install the Xcode command line tools with `xcode-select --install`".into();
+            }
+            // The Command Line Tools carry libclang, and jacket looks nowhere else on a Mac.
+            Need::Libclang if os == Os::MacOs => {
                 return "install the Xcode command line tools with `xcode-select --install`".into();
             }
             // Homebrew's `llvm` is keg-only, so installing it would not put `dsymutil` on PATH;
@@ -595,6 +632,7 @@ mod tests {
             Need::CDriver,
             Need::Lld,
             Need::Clang,
+            Need::Libclang,
             Need::Archiver,
             Need::CrossLinux {
                 target,
@@ -606,6 +644,8 @@ mod tests {
                 aarch64: true,
             },
             Need::Msvc,
+            Need::BuildTools,
+            Need::CMake,
             Need::AppleSdk,
             Need::Builtins {
                 target,
@@ -635,6 +675,7 @@ mod tests {
                 Need::CDriver
                 | Need::Lld
                 | Need::Clang
+                | Need::Libclang
                 | Need::Archiver
                 | Need::CrossLinux {
                     ..
@@ -643,6 +684,8 @@ mod tests {
                     ..
                 }
                 | Need::Msvc
+                | Need::BuildTools
+                | Need::CMake
                 | Need::AppleSdk
                 | Need::Builtins {
                     ..

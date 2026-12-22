@@ -200,9 +200,16 @@ impl Host for FakeHost {
             .cloned()
     }
 
-    /// `path` with `.` and `..` folded away, when it names a file or folder of the host. The
-    /// fake host has no links of folders, so that is its canonical form.
+    /// `path` with its own links followed and `.` and `..` folded away, when it names a file or
+    /// folder of the host. The fake host has no links of folders, so that is its canonical form.
     fn canonicalize(&self, path: &Path) -> Option<PathBuf> {
+        // A link names its target from its own folder, or from the root.
+        if let Some(target) = self.links.get(path) {
+            let folder = path.parent().unwrap_or(path);
+
+            return self.canonicalize(&folder.join(target));
+        }
+
         let mut folded = PathBuf::new();
 
         for part in path.components() {

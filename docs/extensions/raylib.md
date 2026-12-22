@@ -1,9 +1,18 @@
 # Raylib
 
-`#import "Extensions/Raylib"` binds raylib 6.2 with its C names: windows, input, 2D and 3D drawing, text, images, models, shaders and audio. The declarations of `raylib.h` and `rlgl.h` are in `stdlib/Extensions/Raylib/declarations.jai`. Targets are macOS, Linux and Windows on x64 and arm64. raylib's zlib license is in `stdlib/Extensions/Raylib/LICENSE.txt`.
+jacket builds raylib for your project. Add it, then import it:
 
-```jai,no_run
-#import "Extensions/Raylib";
+```sh
+jacket dep add raylib        # the default version
+jacket dep add raylib@=5.5   # one version
+jacket dep add raylib@^5     # the newest 5
+jacket dep sync              # fetch and build what the programs import
+```
+
+The binding is of `raylib.h` and `rlgl.h`, with C names, for macOS, Linux and Windows: windows, input, 2D and 3D drawing, text, images, models, shaders and audio. `jacket dep search raylib` lists the tested versions; [library dependencies](../tools/dependencies.md#libraries-jacket-builds) covers version ranges and updates. raylib's zlib license is written beside the built module.
+
+```jai,ignore
+#import "Extensions/Bindings/Raylib";
 
 main :: () {
     InitWindow(800, 450, "raylib");
@@ -26,22 +35,6 @@ main :: () {
 - `raymath.h` and `rcamera.h` are header-only C code with no symbols in the library, so they are not bound. `Extensions/Linear` covers vector and matrix math.
 - `TraceLogCallback` is declared as `*void`: its C type takes a `va_list`, which Jai cannot declare.
 
-## Native library
+## Building
 
-`jaic` links a static `libraylib` built from the pinned source (`raylib` in `tools/bindings/sources.json`) with OpenGL 3.3 and the bundled GLFW. It finds the archive through `JAIC_NATIVE_LIBS` or `target/native-libs/<platform>`. Release archives ship it in `native-libs/`. Build it for the host with:
-
-```sh
-python3 tools/native_libs/build_native_libs.py raylib
-```
-
-On Linux the build needs the X11 development packages (`libx11-dev`, `libxrandr-dev`, `libxcursor-dev`, `libxi-dev`, `libxinerama-dev`); GLFW loads X11 and OpenGL when the program starts. `link-<os>.jai` names the system libraries and frameworks the archive needs.
-
-## Regenerating
-
-`declarations.jai` is generated with Bindings_Generator from the headers of the pinned release and is never edited by hand:
-
-```sh
-python3 tools/bindings/generator/generate.py --module Raylib
-```
-
-`--check` fails when the committed file is stale. The color constants are `#define RED CLITERAL(Color){ ... }` macros, which Bindings_Generator does not bind, so `tools/bindings/generator/function_macros.py` writes them from the header. The structs have the same layout on every target, so one file serves all of them, and it carries size and offset `#assert`s.
+raylib is built with its bundled GLFW and OpenGL 3.3, by the C compiler of the system. On Linux the build needs the X11 and OpenGL development files ([library recipes](../tools/recipes.md)); GLFW loads X11 and OpenGL when the program starts.

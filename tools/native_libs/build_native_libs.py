@@ -10,7 +10,7 @@ or llvm-mingw on the build host; `jaic` links from that folder for a MinGW targe
 `--platform wasm-<wasm32|wasm64>` with the pinned Clang, for the libraries whose manifest entry has
 a `wasm` section.
 
-The stdlib binds libraries that no system ships: stb, pl_mpeg, lz4, meshoptimizer, FreeType, HarfBuzz, Dear ImGui, MojoShader, mbedTLS, SDL3, xxHash, mimalloc, rpmalloc 2 and a few of our own. This script builds them from pinned, hash-checked sources into `target/native-libs/<os>-<arch>/`. Release archives ship the libraries for their platform, with licences under `licenses/<source>/`. SDL3 needs CMake 3.24 or newer (its consumer check uses `$<LINK_LIBRARY:...>`); the build stops before it starts, naming the CMake it found, when the one on `PATH` is older, as on Ubuntu 22.04.
+The stdlib binds libraries that no system ships: stb, pl_mpeg, lz4, meshoptimizer, FreeType, HarfBuzz, Dear ImGui, MojoShader, mbedTLS, xxHash, mimalloc, rpmalloc 2 and a few of our own. This script builds them from pinned, hash-checked sources into `target/native-libs/<os>-<arch>/`. Release archives ship the libraries for their platform, with licences under `licenses/<source>/`.
 
 The pins and build recipes of the libraries are in `tools/bindings/sources.json`, the one file that pins every upstream source. The generated bindings read the headers of these libraries too, so each library's source is listed there with the other header sources, and `tools/bindings/sources.py update` moves a pin as it moves any other. Scripts read the file through `tools/toolkit/upstream.py`.
 
@@ -185,7 +185,6 @@ TOOLS = ROOT / 'tools'
 THIS_SCRIPT = 'native_libs/build_native_libs.py'
 BUILDER_SCRIPTS = {
     'rpmalloc': 'binding_providers/build_rpmalloc.py',
-    'sdl3': 'bindings/sdl3_native.py',
 }
 # The modules one library's build imports inside a function of this script, which the closure does not follow.
 LIBRARY_SCRIPTS = {'rpmalloc2': 'binding_providers/prepare_rpmalloc.py'}
@@ -193,7 +192,6 @@ LIBRARY_SCRIPTS = {'rpmalloc2': 'binding_providers/prepare_rpmalloc.py'}
 BUILDER_INPUTS = {
     'rpmalloc': ['tools/binding_providers/ci-rpmalloc-profiles.json', 'stdlib/internal/bindings/rpmalloc-heaps',
                  'stdlib/internal/bindings/rpmalloc-callbacks', 'stdlib/internal/bindings/rpmalloc-sdk/provenance.json'],
-    'sdl3': ['tools/native_libs/sdl3', 'stdlib/Extensions/SDL3', 'stdlib/Bindings_Generator/compatibility-names.jai'],
 }
 # Per library of an output folder: the key it was built under, and the files it put there.
 KEYS = '.keys'
@@ -272,8 +270,6 @@ def toolchain(lib: dict, plat: str) -> list[str]:
     windows = plat.startswith('windows')
     if 'prebuilt' in lib:
         commands = []
-    elif lib.get('builder') == 'sdl3':
-        commands = [os.environ.get('CC') or 'cc', os.environ.get('CXX') or 'c++', 'cmake']
     elif lib.get('builder') == 'rpmalloc':
         commands = [os.environ.get('CC') or ('clang' if windows else 'cc')]
     elif plat in WASM_TARGETS:
@@ -670,7 +666,7 @@ def compile_units(name: str, lib: dict, src: Path, tmp: Path, plat: str) -> list
         obj = tmp / f'{unit.stem}.{suffix}'
         # C++ units (meshoptimizer) need no exceptions or RTTI, so no C++ runtime library links in.
         command = [*cxx, *cxx_flags] if unit.suffix in ('.cpp', '.cc') else compiler
-        # Flags one unit needs on one OS: raylib's GLFW unit is Objective-C on macOS.
+        # Flags one unit needs on one OS.
         unit_flags = lib.get('unit_cflags', {}).get(unit.relative_to(src).as_posix() if unit.is_relative_to(src) else '', {}).get(plat.split('-')[0], [])
         subprocess.run([*command, *flags, *unit_flags, '-c', str(unit), '-o', str(obj)], check=True)
         objects.append(obj)
@@ -768,10 +764,6 @@ def build(name: str, lib: dict, src: Path, out: Path, plat: str) -> None:
     if lib.get('builder') == 'rpmalloc':
         build_rpmalloc(src, out, plat)
         return
-    if lib.get('builder') == 'sdl3':
-        from bindings import sdl3_native
-        sdl3_native.build(out, plat)
-        return
     with tempfile.TemporaryDirectory() as tmp_name:
         tmp = Path(tmp_name)
         objects = compile_units(name, lib, src, tmp, plat)
@@ -834,14 +826,9 @@ def shipped_files(manifest: dict, plat: str) -> list[str]:
         files.append(static_name(name, plat))
         if plat.startswith('windows') and plat not in MINGW_PREFIXES:
             files.append(f'{name}.dll')
-            if lib.get('builder') != 'sdl3':
-                files.append(f'dynamic-imports/{name}.lib')
+            files.append(f'dynamic-imports/{name}.lib')
         elif not is_cross_platform(plat):
             files.append(f'lib{name}.{"dylib" if plat.startswith("macos") else "so"}')
-        if lib.get('builder') == 'sdl3':
-            files += ['sdl3/build.json', 'sdl3/static-link-libraries.txt', 'sdl3/SDL_build_config.h', 'sdl3/installed-headers.json', 'sdl3/sdk/include/SDL3/SDL.h', 'licenses/sdl3/THIRD-PARTY-NOTICES.txt']
-            if plat.startswith('windows'):
-                files.append('SDL3-import.lib')
         if lib['source'] != 'repo':
             sources.add(lib['source'])
     for source in sorted(sources):
@@ -936,19 +923,15 @@ def main() -> None:
     names = [n for n in names if n not in fetched]
     if args.missing:
         fetched = [n for n in fetched if n in missing_fetched(plat)]
-    sdl3_only = args.names == ['SDL3']  # SDL3's clean-room cache stays in this checkout
     out = (args.out or output_dir(plat)).resolve()
     out.mkdir(parents=True, exist_ok=True)
     # Downloaded sources stay in the shared cache, never in --out (which may be a package).
-    cache = repo_output_dir('sdl3') if sdl3_only else sources_dir()
+    cache = sources_dir()
     # Only this checkout's own folder takes builds from the store and keeps keys, which `missing()` reads;
     # a package (`--out`) is built directly and ships none.
     shared = out == output_dir(plat).resolve()
 
     def build_into(name: str, lib: dict, target: Path, licensed: set) -> None:
-        if lib.get('builder') == 'sdl3':
-            build(name, lib, ROOT, target, plat)
-            return
         # A library with official binaries (`prebuilt`) names its source per platform.
         source_name = lib['prebuilt'][plat]['source'] if 'prebuilt' in lib else lib['source']
         if source_name == 'repo':

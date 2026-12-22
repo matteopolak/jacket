@@ -8,7 +8,7 @@
 
 ```sh
 python3 tools/bindings/sources.py fetch
-python3 tools/bindings/generator/comment_survey.py SDL3 Vulkan
+python3 tools/bindings/generator/comment_survey.py SDL2 Vulkan
 ```
 
 It counts every comment of every header of the library, not only those above a bound declaration, so license blocks and file banners weigh more than they do in the output. A count is the number of comments with the feature, so one comment with three `\param` lines counts once.

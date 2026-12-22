@@ -27,30 +27,33 @@ impl Files for Through<'_> {
     }
 }
 
-/// What each dependency of the project above `root` adds for its own files, spelled as the
-/// compiler reaches them through `fs`. A project file or a dependency's `jacket.toml` that does
+/// What the dependencies of the project above `root` add to a compile: the folders each one's own
+/// files search, spelled as the compiler reaches them through `fs`, and the builds of the
+/// libraries built from recipes. A project file or a dependency's `jacket.toml` that does
 /// not read is an error naming it.
-pub(crate) fn package_imports(
+pub(crate) fn package_roots(
     fs: &dyn FileSystem,
     root: &Path,
-) -> Result<Vec<PackageImports>, ConfigError> {
+) -> Result<(Vec<PackageImports>, jacket_config::bindings::Roots), ConfigError> {
     let files = Through(fs);
     let Some(location) = root
         .parent()
         .and_then(|dir| jacket_config::locate(&files, dir))
     else {
-        return Ok(Vec::new());
+        return Ok(Default::default());
     };
     let loaded = jacket_config::load_at(&files, location)?;
     let identity = |path: &Path| jaic::paths::file_identity(fs, path);
     let roots = jacket_config::packages::dependency_roots(&files, loaded.dir(), &loaded.config)?;
 
-    Ok(roots
+    let packages = roots
         .packages
         .into_iter()
         .map(|(dir, paths)| PackageImports {
             dir: identity(&dir),
             import_paths: paths.iter().map(|p| identity(p)).collect(),
         })
-        .collect())
+        .collect();
+
+    Ok((packages, roots.bindings))
 }

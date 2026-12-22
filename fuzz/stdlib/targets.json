@@ -146,9 +146,6 @@
   "SDL": {
     "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
   },
-  "Extensions/SDL3": {
-    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
-  },
   "Vulkan": {
     "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
   },

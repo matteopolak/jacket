@@ -64,23 +64,6 @@ class Merge(unittest.TestCase):
         self.assertEqual(merged, head + '#if OS == .WINDOWS {\n    #assert(size_of(B) == 4);\n} else {\n'
                          '    #assert(size_of(B) == 8);\n}\n\n#assert(size_of(C) == 4);\n')
 
-    def test_c_source_is_selected_with_the_preprocessor(self):
-        merged = merge_systems.merge({
-            'linux': 'int a(void);\nint b(void);\n',
-            'macos': 'int a(void);\nint b(void);\n',
-            'windows': 'int a(void);\nint c(void);\n',
-        }, conditions=merge_systems.C_CONDITIONS)
-        self.assertEqual(merged, 'int a(void);\n#if defined(_WIN32)\nint c(void);\n#else\nint b(void);\n#endif\n')
-
-    def test_a_c_branch_for_no_system_is_a_negated_condition(self):
-        merged = merge_systems.merge({
-            'linux': 'int a(void);\nint b(void);\n',
-            'macos': 'int a(void);\nint b(void);\n',
-            'windows': 'int a(void);\n',
-        }, conditions=merge_systems.C_CONDITIONS)
-        self.assertEqual(merged, 'int a(void);\n#if !(defined(_WIN32))\nint b(void);\n#endif\n')
-
-
 CPUS = {'x64': 'CPU == .X64', 'arm64': 'CPU == .ARM64', 'x86': 'ARCHITECTURE == .X86'}
 
 

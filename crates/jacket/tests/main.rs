@@ -30,6 +30,8 @@ mod crash_output;
 #[cfg(unix)]
 #[path = "debug_meta.rs"]
 mod debug_meta;
+#[path = "dep_bindings.rs"]
+mod dep_bindings;
 #[path = "dep_dedupe.rs"]
 mod dep_dedupe;
 #[path = "dep_direct.rs"]

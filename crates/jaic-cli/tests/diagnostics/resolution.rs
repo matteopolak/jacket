@@ -286,13 +286,13 @@ fn extension_modules_hint() -> String {
 }
 
 /// jaic's own modules live in stdlib/Extensions and are imported by that path: a bare name
-/// (or the folder) says which import to write, and a removed `long double` module names the
-/// built-in types that replace it.
+/// (or the folder) says which import to write, a removed `long double` module names the built-in
+/// types that replace it, and a library jacket now builds names the command that adds it.
 #[test]
 fn an_extension_module_without_its_path_names_the_extensions_import() {
     let dir = TempDir::new("extension-module-path");
     let folder = extension_modules_hint();
-    let cases: [(&str, &str); 4] = [
+    let cases: [(&str, &str); 6] = [
         (
             "Csv",
             "help: `Csv` is a jaic extension (not part of the base library), imported by its path: `#import \"Extensions/Csv\";`",
@@ -306,6 +306,14 @@ fn an_extension_module_without_its_path_names_the_extensions_import() {
             "help: `Extensions/Long_Double` was removed: use the built-in `float128`",
         ),
         ("Extensions", &folder),
+        (
+            "Extensions/SDL3",
+            "help: `Extensions/SDL3` is now a library jacket builds: run `jacket dep add sdl3`, then import `Extensions/Bindings/SDL3`",
+        ),
+        (
+            "Raylib",
+            "help: `Raylib` is now a library jacket builds: run `jacket dep add raylib`, then import `Extensions/Bindings/Raylib`",
+        ),
     ];
 
     for (i, (name, help)) in cases.iter().enumerate() {
@@ -633,4 +641,107 @@ fn a_main_inserted_by_compile_time_code_is_the_entry_point() {
 
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert_eq!(String::from_utf8_lossy(&output.stdout), "late\n");
+}
+
+/// A library the installation ships built (`bindings/<os>-<cpu>` beside the standard library) is
+/// imported with no entry, and nothing in the project.
+#[cfg(unix)]
+#[test]
+fn a_library_shipped_beside_the_stdlib_is_imported() {
+    let install = test_support::TempDir::new("shipped-library");
+    let os = if cfg!(target_os = "macos") {
+        "macos"
+    } else {
+        "linux"
+    };
+    let cpu = if cfg!(target_arch = "aarch64") {
+        "arm64"
+    } else {
+        "x64"
+    };
+    let module = install
+        .path()
+        .join(format!("bindings/{os}-{cpu}/Extensions/Bindings/Tiny"));
+
+    std::fs::create_dir_all(&module).unwrap();
+    std::fs::write(
+        module.join("module.jai"),
+        "tiny_answer :: () -> int { return 42; }\n",
+    )
+    .unwrap();
+    std::os::unix::fs::symlink(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stdlib"),
+        install.path().join("stdlib"),
+    )
+    .unwrap();
+
+    let program = install.path().join("main.jai");
+
+    std::fs::write(
+        &program,
+        "#import \"Basic\";\n#import \"Extensions/Bindings/Tiny\";\nmain :: () { print(\"%\\n\", tiny_answer()); }\n",
+    )
+    .unwrap();
+
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_jaic"))
+        .arg(&program)
+        .arg("-interp")
+        .env("JAIC_STDLIB", install.path().join("stdlib"))
+        .output()
+        .unwrap();
+
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "42\n",
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// Each target has its own build of a library: the project's for it, else the shipped one,
+/// which never stands for a version the project pins.
+#[test]
+fn a_build_of_a_library_serves_only_its_own_target() {
+    let dir = test_support::TempDir::new("bindings-per-target");
+    let tiny = |folder: &str, value: &str| {
+        let module = dir.path().join(folder).join("Extensions/Bindings/Tiny");
+
+        std::fs::create_dir_all(&module).unwrap();
+        std::fs::write(module.join("module.jai"), format!("WHICH :: {value};\n")).unwrap();
+        dir.path().join(folder)
+    };
+    let arm = format!("linux-arm64={}", tiny("arm", "1").display());
+    let x64 = format!("linux-x64={}", tiny("x64", "2").display());
+    let program = dir.path().join("main.jai");
+
+    std::fs::write(
+        &program,
+        "#import \"Extensions/Bindings/Tiny\";\n#assert WHICH == ifx CPU == .ARM64 then 1 else 2;\nmain :: () {}\n",
+    )
+    .unwrap();
+
+    let check = |target: &str, extra: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_jaic"))
+            .arg(&program)
+            .args(["-check", "-target", target])
+            .args(extra)
+            .output()
+            .unwrap()
+    };
+    let both = ["-bindings_dir", &arm, "-bindings_dir", &x64];
+
+    for target in ["aarch64-unknown-linux-gnu", "x86_64-unknown-linux-gnu"] {
+        let output = check(target, &both);
+
+        assert!(output.status.success(), "{target}: {}", stderr(&output));
+    }
+
+    let output = check("x86_64-unknown-linux-gnu", &both[..2]);
+    let said = stderr(&output);
+
+    assert!(!output.status.success(), "{said}");
+    assert!(
+        said.contains("jacket dep sync --target x86_64-unknown-linux-gnu"),
+        "{said}"
+    );
 }

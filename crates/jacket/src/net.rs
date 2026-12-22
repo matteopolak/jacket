@@ -296,6 +296,61 @@ fn system_tar(root: Option<std::ffi::OsString>) -> Result<PathBuf, String> {
     Ok(Path::new(&root).join("System32").join("tar.exe"))
 }
 
+/// Saves `url` as `dest` for `command` and returns its sha256, unless `dest` already holds a file
+/// with the hash `sha256`. A download whose hash differs from `sha256` is deleted and is an error;
+/// without one the hash is for the caller to record. Only https, or a server on this machine.
+pub fn download(
+    url: &str,
+    sha256: Option<&str>,
+    dest: &Path,
+    command: &str,
+) -> Result<String, String> {
+    if let Some(pinned) = sha256
+        && dest.is_file()
+        && crate::sha256::of_file(dest).is_ok_and(|hash| hash == pinned)
+    {
+        return Ok(pinned.to_string());
+    }
+
+    let mut curl = Curl::get(url, command).retry(3);
+
+    if url.starts_with("http://127.0.0.1:") {
+        curl = curl.allow_http();
+    }
+
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    }
+
+    // Appended, not swapped: `llvm-18.1` would otherwise download to `llvm-18.part`.
+    let mut partial = dest.as_os_str().to_os_string();
+
+    partial.push(".part");
+    let partial = PathBuf::from(partial);
+
+    if let Err(error) = curl.output(&partial).run() {
+        let _ = std::fs::remove_file(&partial);
+        return Err(error);
+    }
+
+    let hash =
+        crate::sha256::of_file(&partial).map_err(|e| format!("{}: {e}", partial.display()))?;
+
+    if let Some(pinned) = sha256
+        && hash != pinned
+    {
+        let _ = std::fs::remove_file(&partial);
+
+        return Err(format!(
+            "{url} has the sha256 {hash}, not the pinned {pinned}; nothing was installed"
+        ));
+    }
+
+    std::fs::rename(&partial, dest).map_err(|e| format!("{}: {e}", dest.display()))?;
+
+    Ok(hash)
+}
+
 /// Unpacks `archive` (`.tar`, `.tar.gz`, `.tar.xz`, and `.zip` on Windows) into the existing
 /// folder `dest`, for `command`.
 pub fn untar(archive: &Path, dest: &Path, command: &str) -> Result<(), String> {

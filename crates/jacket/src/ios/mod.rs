@@ -12,11 +12,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use jacket_config::env::{IOS_IDENTITY, IOS_PROFILE};
+use jacket_dep::target_triples;
 
 use crate::compile::{self, Context};
-
-/// The iOS release apps are built to run on: jaic's `IOS_MIN_VERSION`.
-const MIN_OS: &str = jaic::target::IOS_MIN_VERSION;
 
 /// What the app is built to run on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,17 +57,9 @@ pub(crate) fn for_check(args: &[OsString]) -> Vec<OsString> {
     crate::target_words::replace(args, kind.word(), &["-os", "ios"])
 }
 
-/// The LLVM triple of an app for `kind`: the simulator runs the CPU of this Mac.
+/// The LLVM triple of an app for `kind`.
 fn triple(kind: Kind) -> String {
-    let arch = match (kind, std::env::consts::ARCH) {
-        (Kind::Device, _) | (Kind::Simulator, "aarch64") => "arm64",
-        (Kind::Simulator, other) => other,
-    };
-
-    match kind {
-        Kind::Device => format!("{arch}-apple-ios{MIN_OS}"),
-        Kind::Simulator => format!("{arch}-apple-ios{MIN_OS}-simulator"),
-    }
+    target_triples::ios(matches!(kind, Kind::Simulator))
 }
 
 /// `jacket build --target ios`.
@@ -239,7 +229,7 @@ fn try_build(args: &[OsString], ctx: &Context) -> Result<PathBuf, String> {
                 bundle_id: &bundle_id,
                 name: &name,
                 executable: &executable,
-                minimum_os: MIN_OS,
+                minimum_os: jaic::target::IOS_MIN_VERSION,
                 simulator: kind == Kind::Simulator,
             }),
         )

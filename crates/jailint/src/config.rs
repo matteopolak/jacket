@@ -81,6 +81,8 @@ pub struct Config {
     pub import_dirs: Vec<PathBuf>,
     /// The folders each dependency's own files search: its package folder and `import-path`.
     pub package_imports: Vec<(PathBuf, Vec<PathBuf>)>,
+    /// The builds of the project's libraries, per target.
+    pub bindings: jacket_config::bindings::Roots,
 }
 
 /// The settings of every file in a run: each file uses the nearest `jacket.toml` above it,
@@ -457,6 +459,7 @@ impl Config {
 
         config.import_dirs.extend(roots.modules);
         config.package_imports = roots.packages;
+        config.bindings = roots.bindings;
         Ok(config)
     }
 

@@ -212,13 +212,6 @@ class RealWorkflow(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(ci_changes.matches(patterns, [path], workflow=False))
 
-    def test_sdl3_ignores_the_workflow_and_actions_but_not_its_own_inputs(self):
-        self.assertTrue(selects("sdl3", "stdlib/Extensions/SDL3/module.jai"))
-        self.assertTrue(selects("sdl3", "tools/bindings/sdl3_native.py"))
-        self.assertFalse(selects("sdl3", ".github/workflows/ci.yml"))
-        self.assertFalse(selects("sdl3", ".github/actions/setup-unix/action.yml"))
-        self.assertFalse(selects("sdl3", "stdlib/Sound_Player/module.jai"))
-
     def test_the_workflow_runs_every_other_area(self):
         for area in ci_changes.input_areas():
             with self.subTest(area=area):
@@ -322,7 +315,7 @@ class RealWorkflow(unittest.TestCase):
 JOBS_WORKFLOW = textwrap.dedent(
     """\
     jobs:
-      sdl3:
+      grpc-interop:
         steps:
           - run: target/debug/jaic app/main.jai
       windows-stdlib:
@@ -409,16 +402,16 @@ class FakeWorkflow(unittest.TestCase):
         )
 
     def test_stdlib_closure_follows_imports(self):
-        self.assertTrue(self.runs("sdl3", "stdlib/Dep/module.jai"))
-        self.assertTrue(self.runs("sdl3", "stdlib/prelude/module.jai"))
-        self.assertFalse(self.runs("sdl3", "stdlib/Other/module.jai"))
+        self.assertTrue(self.runs("grpc", "stdlib/Dep/module.jai"))
+        self.assertTrue(self.runs("grpc", "stdlib/prelude/module.jai"))
+        self.assertFalse(self.runs("grpc", "stdlib/Other/module.jai"))
 
     def test_a_new_import_needs_no_edit(self):
         (Path(self.tmp.name) / "stdlib/Dep/module.jai").write_text('#import "Other";\n', encoding="utf-8")
         repo = job_inputs.Repo(self.tmp.name, files=list(FAKE))
-        patterns = ci_changes.area_patterns("sdl3", repo, JOBS_WORKFLOW, self.graph)
+        patterns = ci_changes.area_patterns("grpc", repo, JOBS_WORKFLOW, self.graph)
         self.assertTrue(
-            ci_changes.area_changed("sdl3", patterns, ["stdlib/Other/module.jai"])
+            ci_changes.area_changed("grpc", patterns, ["stdlib/Other/module.jai"])
         )
 
     def test_crate_closure_follows_path_dependencies(self):
@@ -445,7 +438,7 @@ class FakeWorkflow(unittest.TestCase):
 
     def test_the_workflow_runs_every_area_but_the_own_paths_only_ones(self):
         self.assertTrue(self.runs("nix", ".github/workflows/ci.yml"))
-        self.assertFalse(self.runs("sdl3", ".github/workflows/ci.yml"))
+        self.assertFalse(self.runs("bindings", ".github/workflows/ci.yml"))
 
     def test_inputs_that_cannot_be_computed_run_every_area(self):
         original = job_inputs.Repo
@@ -461,11 +454,11 @@ class Matching(unittest.TestCase):
     def test_globs(self):
         self.assertTrue(
             ci_changes.matches(
-                ["stdlib/Extensions/SDL3/**"], ["stdlib/Extensions/SDL3/a/b.jai"]
+                ["stdlib/Extensions/UI/**"], ["stdlib/Extensions/UI/a/b.jai"]
             )
         )
         self.assertFalse(
-            ci_changes.matches(["tools/sdl3*.py"], ["tools/native_libs/sdl3/x.py"])
+            ci_changes.matches(["tools/nix*.py"], ["tools/native_libs/nix/x.py"])
         )
         self.assertTrue(ci_changes.matches(["nix/**"], [".github/workflows/ci.yml"]))
         self.assertFalse(ci_changes.matches(["nix/**"], ["stdlib/Basic/module.jai"]))
@@ -661,7 +654,7 @@ class SanitizerModes(unittest.TestCase):
 
     def test_workflow_modes_keep_commands_limits_and_unique_names(self):
         text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-        job = text[text.index("\n  sanitizers:\n"):text.index("\n  sdl3:\n")]
+        job = text[text.index("\n  sanitizers:\n"):text.index("\n  clipboard-linux:\n")]
         self.assertIn("timeout-minutes: 45", job)
         self.assertIn("${{ matrix.mode && format(', {0}', matrix.mode) || '' }}", job)
         steps = {}

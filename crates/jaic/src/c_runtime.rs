@@ -53,6 +53,9 @@ mod wasm;
 mod windows_gnu;
 mod windows_msvc;
 
+/// Microsoft's static C runtime, which a DLL of code compiled with `/MT` links.
+pub const MSVC_STATIC_RUNTIME: &str = "libcmt.lib";
+
 /// The linker family a target uses.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Linker {

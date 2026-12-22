@@ -35,6 +35,10 @@ pub const FIELDS: &[(&str, Kind)] = &[
         Kind::Ignored("its effect is the resolved path of each import, recorded as probes"),
     ),
     (
+        "bindings",
+        Kind::Ignored("its effect is the resolved path of each import, recorded as probes"),
+    ),
+    (
         "package_imports",
         Kind::Ignored("its effect is the resolved path of each import, recorded as probes"),
     ),
@@ -57,6 +61,7 @@ pub const FIELDS: &[(&str, Kind)] = &[
     ("long_double", Kind::Target),
     ("own_long_double", Kind::Target),
     ("msvc", Kind::Target),
+    ("abi", Kind::Target),
     ("dead_code", Kind::Observed),
     ("module_entry", Kind::Observed),
     ("entry_point", Kind::Observed),
@@ -123,6 +128,8 @@ pub fn classified(options: &Options) -> &'static [(&'static str, Kind)] {
         long_double: _,
         own_long_double: _,
         msvc: _,
+        abi: _,
+        bindings: _,
         dead_code: _,
         module_entry: _,
         entry_point: _,
@@ -274,6 +281,7 @@ impl Options {
         long_double: Option<WideFloat>,
         own_long_double: bool,
         msvc: bool,
+        abi: crate::target::TargetAbi,
         eval_step_limit: Option<u64>,
         eval_step_flag: Option<&'static str>,
         defer_library_bodies: bool,
@@ -299,6 +307,7 @@ impl Options {
     by_reference! {
         import_paths: Vec<PathBuf>,
         package_imports: Vec<PackageImports>,
+        bindings: jacket_config::bindings::Roots,
         preload: Option<PathBuf>,
         preload_stdlib: Option<PathBuf>,
     }

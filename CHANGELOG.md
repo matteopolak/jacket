@@ -110,6 +110,11 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 
 #### Standard library
 
+- SDL3 and raylib come from `jacket dep add`, at any version, imported as `Extensions/Bindings/<Name>`.
+- Releases ship lz4, raylib and SDL3 already built, at their default versions.
+- `jacket dep sync --target` builds a library's bindings for another system or CPU.
+- Generating bindings uses the machine's libclang and says how to install a missing one.
+- Releases ship `jaibindgen`, so other library versions and targets build without a checkout.
 - Windows `Socket` declarations follow MinGW-w64: wide strings are `*u16`, not `*s16`.
 - `Extensions/Pty` is merged into `Extensions/Terminal`; `start_session` starts a shell, optionally in a folder.
 - `MojoShader` has no HLSL compiler, assembler or preprocessor: `MOJOSHADER_compile`, `_assemble`, `_preprocess` and `_parseAst` are gone.

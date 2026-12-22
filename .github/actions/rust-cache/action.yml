@@ -14,7 +14,7 @@ runs:
   steps:
     # rust-cache treats every directory under target/ as cargo's: it saves all of them trimmed to
     # their cargo parts, and on a partial key match it also trims them before restoring. The tools
-    # keep their own state there (target/cache/upstream, target/sdl3...), which would come back
+    # keep their own state there (target/cache/upstream...), which would come back
     # half-deleted, so move the job's non-cargo entries aside, restore, delete the non-cargo
     # entries the cache brought back and move the job's own back. Cargo's entries are the
     # profile directories, which hold .fingerprint directly or under a target triple.

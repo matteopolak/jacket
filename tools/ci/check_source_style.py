@@ -65,7 +65,6 @@ HOST_PATH_ALLOWED = {
     "stdlib/Extensions/File/places.jai": "doc examples of home folders",
     "stdlib/Extensions/File/tests/places.jai": "made-up home folders as input",
     "stdlib/Extensions/Postgres/tests/managed.jai": "per-OS cache folder for fake homes",
-    "stdlib/Extensions/SDL3/declarations.jai": "SDL's own documentation comments show example home folders",
     "stdlib/SDL/declarations.jai": "SDL's own documentation comments show example home folders",
     "stdlib/SDL/declarations/linux.jai": "SDL's own documentation comments show example home folders",
     "stdlib/macOS/declarations.jai": "the SDK's own documentation comments show example volume paths",

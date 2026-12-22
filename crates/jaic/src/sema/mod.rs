@@ -463,6 +463,11 @@ pub struct Options {
     /// The target's C and C++ toolchain is Microsoft's (Windows, not MinGW): a `#cpp_method`
     /// then returns a struct of any size through a hidden pointer passed after `this`.
     pub msvc: bool,
+    /// The C environment a target triple named, which `os` and `cpu` do not tell (musl, the
+    /// iOS simulator); see [`Options::target`].
+    pub abi: crate::target::TargetAbi,
+    /// The builds of the libraries jacket builds for the program's project, per target.
+    pub bindings: jacket_config::bindings::Roots,
     /// `Build_Options.dead_code_elimination`.
     pub dead_code: DeadCode,
     /// The main file is a module's `module.jai`, compiled by itself to check it: its
@@ -566,6 +571,25 @@ mod long_double_tests {
 }
 
 impl Options {
+    /// The target the program is built for.
+    pub fn target(&self) -> crate::target::Target {
+        use crate::target::{Target, TargetAbi};
+
+        let mut target = Target::new(self.os, self.cpu);
+
+        match (self.os, self.abi) {
+            (TargetOs::Windows, _) if !self.msvc => target.abi = TargetAbi::Gnu,
+            (TargetOs::Linux, TargetAbi::Musl) | (TargetOs::IOS, TargetAbi::AppleSimulator) => {
+                target.abi = self.abi;
+            }
+            _ => {}
+        }
+
+        target.memory32 = self.os == TargetOs::Wasm && self.layout.pointer_size == 4;
+
+        target
+    }
+
     /// Whether `Runtime_Support` defines the system entry point (`main`): not on a freestanding
     /// target, which has no system to call it, whatever `runtime_support_definitions` says.
     pub fn defines_system_entry_point(&self) -> bool {
@@ -606,6 +630,7 @@ impl Options {
             &inputs.stdlib,
         );
         options.package_imports.clone_from(&inputs.packages);
+        options.bindings.clone_from(&inputs.bindings);
         options.set_stdlib(fs, &inputs.stdlib);
         options
     }
@@ -615,6 +640,7 @@ impl Options {
     pub fn use_program(&mut self, fs: &dyn FileSystem, program: &crate::project::Program) {
         self.import_paths.clone_from(&program.import_dirs);
         self.package_imports.clone_from(&program.packages);
+        self.bindings.clone_from(&program.bindings);
 
         if self.preload.is_none() {
             self.set_stdlib(fs, &program.stdlib);
@@ -654,6 +680,8 @@ impl Options {
             long_double: long_double_for(os, cpu, cfg!(target_env = "gnu")),
             own_long_double: false,
             msvc: cfg!(target_env = "msvc"),
+            abi: crate::target::Target::host_abi(os, cpu),
+            bindings: jacket_config::bindings::Roots::default(),
             dead_code: DeadCode::default(),
             module_entry: false,
             entry_point: "main".into(),

@@ -211,6 +211,7 @@ impl Checker {
             configured: Vec::new(),
             extra: self.import_dirs.clone(),
             packages: Vec::new(),
+            bindings: jacket_config::bindings::Roots::default(),
             stdlib: self.stdlib.clone(),
         };
         let mut options = Options::for_program(&*fs, Path::new("main.jai"), &inputs);

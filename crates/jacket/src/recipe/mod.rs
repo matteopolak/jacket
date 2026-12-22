@@ -1,0 +1,580 @@
+//! Recipes: a C library described as data, so that any version of it can be fetched, bound and
+//! built on the user's machine (docs/tools/recipes.md).
+//!
+//! [`Recipe::resolve`] gives the options of one version on one system, [`Cache::fetch`] downloads
+//! its source, and [`Cache::build`] generates the declarations with the compiled generator and
+//! compiles the library. Only `fetch` uses the network.
+//!
+//! ```no_run
+//! use jacket_dep::recipe::{Cache, Recipe, System, Tools};
+//!
+//! # fn main() -> Result<(), String> {
+//! let recipe = Recipe::shipped("lz4")?;
+//! let cache = Cache::user()?;
+//!
+//! cache.fetch(&recipe.resolve("1.11.1", System::host())?, None)?;
+//! let built = cache.build(
+//!     &recipe,
+//!     "1.11.1",
+//!     &Tools::new("/opt/jacket/jaibindgen".into()),
+//! )?;
+//! println!("{}", built.dir.join("module.jai").display());
+//! # Ok(())
+//! # }
+//! ```
+mod build;
+mod cmake;
+mod compile;
+mod fetch;
+pub mod format;
+mod notices;
+mod target;
+use std::path::Path;
+
+pub(crate) use build::holds;
+pub use build::{Built, KeyInputs, Tools};
+pub use fetch::{Cache, Fetched};
+use format::{Bindings, Build, Source};
+use jacket_config::version::{Scheme, Version, parse_range, parse_tag};
+use serde::{Deserialize, Serialize};
+pub(crate) use target::{host, system_of};
+use toml::{Table, Value};
+
+/// A shipped recipe: its name, its text and the helper files beside it, as (name, text).
+type Shipped = (
+    &'static str,
+    &'static str,
+    &'static [(&'static str, &'static str)],
+);
+
+/// The recipes jacket ships.
+const SHIPPED: &[Shipped] = &[
+    (
+        "lz4",
+        include_str!("../../../../tools/bindings/recipes/lz4.toml"),
+        &[],
+    ),
+    (
+        "raylib",
+        include_str!("../../../../tools/bindings/recipes/raylib.toml"),
+        &[],
+    ),
+    (
+        "sdl3",
+        include_str!("../../../../tools/bindings/recipes/sdl3.toml"),
+        &[
+            (
+                "sdl3.cmake",
+                include_str!("../../../../tools/bindings/recipes/sdl3.cmake"),
+            ),
+            (
+                "sdl3.helpers.jai",
+                include_str!("../../../../tools/bindings/recipes/sdl3.helpers.jai"),
+            ),
+            (
+                "sdl3.linux.jai",
+                include_str!("../../../../tools/bindings/recipes/sdl3.linux.jai"),
+            ),
+            (
+                "sdl3.macos.jai",
+                include_str!("../../../../tools/bindings/recipes/sdl3.macos.jai"),
+            ),
+            (
+                "sdl3.macros.c",
+                include_str!("../../../../tools/bindings/recipes/sdl3.macros.c"),
+            ),
+            (
+                "sdl3.windows.jai",
+                include_str!("../../../../tools/bindings/recipes/sdl3.windows.jai"),
+            ),
+        ],
+    ),
+];
+
+/// A system a recipe has options for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum System {
+    Macos,
+    Linux,
+    Windows,
+    Ios,
+    Android,
+    Wasm,
+}
+
+impl System {
+    const ALL: [System; 6] = [
+        System::Macos,
+        System::Linux,
+        System::Windows,
+        System::Ios,
+        System::Android,
+        System::Wasm,
+    ];
+
+    /// The system jacket runs on.
+    #[must_use]
+    pub fn host() -> System {
+        if cfg!(target_os = "macos") {
+            System::Macos
+        } else if cfg!(windows) {
+            System::Windows
+        } else {
+            System::Linux
+        }
+    }
+
+    /// The name of its table in a recipe.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            System::Macos => "macos",
+            System::Linux => "linux",
+            System::Windows => "windows",
+            System::Ios => "ios",
+            System::Android => "android",
+            System::Wasm => "wasm",
+        }
+    }
+}
+
+/// The top level of a recipe file.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct File {
+    /// One line on what the library does, for `jacket dep search`.
+    #[serde(default)]
+    description: String,
+    /// The `<Name>` of `Extensions/Bindings/<Name>`, the import of the built module.
+    module: String,
+    /// The version jacket ships, which an entry with no version means.
+    #[serde(default)]
+    default: String,
+    /// The systems its library builds for.
+    #[serde(default = "desktop")]
+    systems: Vec<String>,
+    source: Table,
+    #[serde(default)]
+    versions: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
+    bindings: Table,
+    #[serde(default)]
+    build: Table,
+    #[serde(default)]
+    when: Vec<When>,
+}
+
+/// What a recipe with no `systems` builds for.
+fn desktop() -> Vec<String> {
+    [System::Macos, System::Linux, System::Windows]
+        .map(|system| system.name().to_string())
+        .to_vec()
+}
+
+/// `[[when]]`: values that replace the recipe's for the versions in a range.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct When {
+    versions: String,
+    #[serde(default)]
+    source: Table,
+    #[serde(default)]
+    bindings: Table,
+    #[serde(default)]
+    build: Table,
+}
+
+/// One library's recipe.
+#[derive(Debug)]
+pub struct Recipe {
+    name: String,
+    file: File,
+    helpers: Vec<(String, String)>,
+}
+
+/// What a recipe says about one version on one system.
+#[derive(Debug, Serialize)]
+pub struct Resolved {
+    pub name: String,
+    pub module: String,
+    pub version: String,
+    pub tag: String,
+    pub url: String,
+    pub root: String,
+    /// The hash of the source archive, when the version is one the recipe was tested with.
+    pub sha256: Option<String>,
+    pub source: Source,
+    pub bindings: Bindings,
+    pub build: Build,
+    /// The helper files `bindings.helpers` names, as (name, text).
+    pub helpers: Vec<(String, String)>,
+    /// The C files of `build.sources`, then the `CMake` script, as (name, text).
+    pub files: Vec<(String, String)>,
+}
+
+impl Recipe {
+    /// Reads the recipe `text` of the library `name`, with the helper files that are beside it.
+    /// An unknown key anywhere in it is an error, whatever version or system would read it.
+    ///
+    /// ```
+    /// use jacket_dep::recipe::Recipe;
+    ///
+    /// let error = Recipe::parse("x", "[source]\ntags = 1", &[]).err().unwrap();
+    /// assert!(error.contains("`tags`"));
+    /// ```
+    pub fn parse(name: &str, text: &str, helpers: &[(&str, &str)]) -> Result<Recipe, String> {
+        let file: File = toml::from_str(text).map_err(|e| format!("recipe `{name}`: {e}"))?;
+        let recipe = Recipe {
+            name: name.to_string(),
+            file,
+            helpers: helpers
+                .iter()
+                .map(|(name, text)| ((*name).to_string(), (*text).to_string()))
+                .collect(),
+        };
+
+        let module = &recipe.file.module;
+
+        if !module.starts_with(|c: char| c.is_ascii_alphabetic())
+            || !module
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_')
+        {
+            return Err(format!("recipe `{name}`: `{module}` is not a module name"));
+        }
+
+        if let Some(unknown) = recipe
+            .file
+            .systems
+            .iter()
+            .find(|wanted| System::ALL.iter().all(|system| system.name() != *wanted))
+        {
+            return Err(format!("recipe `{name}`: `{unknown}` is not a system"));
+        }
+
+        for system in System::ALL {
+            let none = std::iter::once(None);
+
+            for when in none.chain(recipe.file.when.iter().map(Some)) {
+                recipe.options(when.into_iter(), system).map_err(|e| {
+                    let range = when.map_or(String::new(), |w| format!(" for `{}`", w.versions));
+                    format!("recipe `{name}`{range} on {}: {e}", system.name())
+                })?;
+            }
+        }
+
+        Ok(recipe)
+    }
+
+    /// The recipe of `name`: one of the folder `JACKET_RECIPES` names, else the shipped one.
+    pub fn find(name: &str) -> Result<Recipe, String> {
+        if let Some(folder) = jacket_config::env::RECIPES.non_empty() {
+            let file = Path::new(&folder).join(format!("{name}.toml"));
+
+            match std::fs::read_to_string(&file) {
+                Ok(text) => {
+                    let helpers = files_beside(Path::new(&folder))?;
+                    let helpers: Vec<(&str, &str)> = helpers
+                        .iter()
+                        .map(|(name, text)| (name.as_str(), text.as_str()))
+                        .collect();
+
+                    return Recipe::parse(name, &text, &helpers);
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(format!("{}: {e}", file.display())),
+            }
+        }
+
+        Recipe::shipped(name)
+    }
+
+    /// Every recipe there is, by name.
+    pub fn all() -> Result<Vec<Recipe>, String> {
+        let mut names: std::collections::BTreeSet<String> =
+            Recipe::shipped_names().map(str::to_string).collect();
+
+        if let Some(folder) = jacket_config::env::RECIPES.non_empty() {
+            let entries = std::fs::read_dir(&folder)
+                .map_err(|e| format!("{}: {e}", folder.to_string_lossy()))?;
+
+            for entry in entries.flatten() {
+                let path = entry.path();
+
+                if path.extension().is_some_and(|e| e == "toml")
+                    && let Some(name) = path.file_stem().and_then(|n| n.to_str())
+                {
+                    names.insert(name.to_string());
+                }
+            }
+        }
+
+        names.iter().map(|name| Recipe::find(name)).collect()
+    }
+
+    /// The version jacket ships.
+    #[must_use]
+    pub fn shipped_version(&self) -> &str {
+        &self.file.default
+    }
+
+    /// The git repository whose tags are the releases.
+    #[must_use]
+    pub fn repository(&self) -> Option<&str> {
+        self.file.source.get("repository").and_then(Value::as_str)
+    }
+
+    /// The version the upstream tag `tag` releases; `None` for a tag that is not a release.
+    ///
+    /// ```
+    /// use jacket_dep::recipe::Recipe;
+    ///
+    /// let raylib = Recipe::shipped("raylib").unwrap();
+    ///
+    /// assert_eq!(raylib.version_of_tag("5.5").as_deref(), Some("5.5"));
+    /// assert_eq!(raylib.version_of_tag("nightly"), None);
+    /// ```
+    #[must_use]
+    pub fn version_of_tag(&self, tag: &str) -> Option<String> {
+        let system = System::host();
+
+        std::iter::once(None)
+            .chain(self.file.when.iter().map(Some))
+            .find_map(|when| {
+                let source = self.options(when.into_iter(), system).ok()?.0;
+                let (prefix, suffix) = source.tag.split_once("{version}")?;
+                let numbers = tag.strip_prefix(prefix)?.strip_suffix(suffix)?;
+                let version = if source.separator.is_empty() {
+                    numbers.to_string()
+                } else {
+                    numbers.replace(&source.separator, ".")
+                };
+
+                if !version.starts_with(|c: char| c.is_ascii_digit()) {
+                    return None;
+                }
+
+                (self.resolve(&version, system).ok()?.tag == tag).then_some(version)
+            })
+    }
+
+    /// The names of the recipes jacket ships.
+    pub fn shipped_names() -> impl Iterator<Item = &'static str> {
+        SHIPPED.iter().map(|(name, ..)| *name)
+    }
+
+    /// The recipe jacket ships for `name`.
+    pub fn shipped(name: &str) -> Result<Recipe, String> {
+        let (name, text, helpers) = SHIPPED
+            .iter()
+            .find(|(known, ..)| *known == name)
+            .ok_or_else(|| {
+                let known: Vec<&str> = Recipe::shipped_names().collect();
+                format!("no recipe `{name}`; the recipes are {}", known.join(", "))
+            })?;
+
+        Recipe::parse(name, text, helpers)
+    }
+
+    /// The library's name, as a `[dependencies]` entry writes it.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// What a program imports: `Extensions/Bindings/<Name>`.
+    #[must_use]
+    pub fn import(&self) -> String {
+        format!("Extensions/Bindings/{}", self.file.module)
+    }
+
+    /// Refuses a system the recipe's library does not build for.
+    pub(crate) fn builds_for(&self, system: System) -> Result<(), String> {
+        if self.file.systems.iter().any(|s| s == system.name()) {
+            return Ok(());
+        }
+
+        Err(format!(
+            "the {} recipe does not build for {}; it builds for {}",
+            self.name,
+            system.name(),
+            self.file.systems.join(", ")
+        ))
+    }
+
+    /// One line on what the library does.
+    #[must_use]
+    pub fn description(&self) -> &str {
+        &self.file.description
+    }
+
+    /// The versions the recipe pins the source hash of, with the hash.
+    pub fn tested(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.file
+            .versions
+            .iter()
+            .map(|(version, hash)| (version.as_str(), hash.as_str()))
+    }
+
+    /// The options of `version`, spelled as upstream writes it, on `system`: the recipe's own,
+    /// replaced by each `[[when]]` whose range holds the version, then extended by the system's
+    /// tables.
+    pub fn resolve(&self, version: &str, system: System) -> Result<Resolved, String> {
+        let name = &self.name;
+        let plain = |e: String| format!("recipe `{name}`: {e}");
+        let scheme = self.scheme().map_err(plain)?;
+        let parsed: Version = parse_tag(scheme, None, version)
+            .ok_or_else(|| plain(format!("`{version}` is not a {} version", scheme.name())))?;
+        let mut matching = Vec::new();
+
+        for when in &self.file.when {
+            if parse_range(scheme, &when.versions)
+                .map_err(plain)?
+                .matches(&parsed)
+            {
+                matching.push(when);
+            }
+        }
+
+        let (source, bindings, build) =
+            self.options(matching.into_iter(), system).map_err(plain)?;
+        let numbers = if source.separator.is_empty() {
+            version.to_string()
+        } else {
+            version.replace('.', &source.separator)
+        };
+        let tag = source.tag.replace("{version}", &numbers);
+        let fill = |text: &str| text.replace("{tag}", &tag).replace("{version}", version);
+        let beside = |wanted: &String| {
+            self.helpers
+                .iter()
+                .find(|(name, _)| name == wanted)
+                .cloned()
+                .ok_or_else(|| plain(format!("the helper `{wanted}` is not beside it")))
+        };
+        let helpers = bindings
+            .helpers
+            .iter()
+            .map(beside)
+            .collect::<Result<_, _>>()?;
+        let script = build.cmake.as_ref().and_then(|c| c.script.as_ref());
+        let files = build
+            .sources
+            .iter()
+            .chain(script)
+            .map(beside)
+            .collect::<Result<_, _>>()?;
+
+        Ok(Resolved {
+            name: name.clone(),
+            module: self.file.module.clone(),
+            version: version.to_string(),
+            url: fill(&source.url),
+            root: fill(&source.root),
+            tag,
+            sha256: self.file.versions.get(version).cloned(),
+            source,
+            bindings,
+            build,
+            helpers,
+            files,
+        })
+    }
+
+    /// How its versions order.
+    pub fn scheme(&self) -> Result<Scheme, String> {
+        match self.file.source.get("scheme").and_then(Value::as_str) {
+            Some(name) => Scheme::parse(name),
+            None => Ok(Scheme::Semver),
+        }
+    }
+
+    /// The three tables with the overrides of `whens` and the tables of `system` applied.
+    fn options<'a>(
+        &self,
+        whens: impl Iterator<Item = &'a When>,
+        system: System,
+    ) -> Result<(Source, Bindings, Build), String> {
+        let mut source = self.file.source.clone();
+        let mut bindings = self.file.bindings.clone();
+        let mut build = self.file.build.clone();
+
+        for when in whens {
+            parse_range(self.scheme()?, &when.versions)?;
+            replace(&mut source, &when.source);
+            replace(&mut bindings, &when.bindings);
+            replace(&mut build, &when.build);
+        }
+
+        for table in [&mut bindings, &mut build] {
+            for other in System::ALL {
+                let Some(overlay) = table.remove(other.name()) else {
+                    continue;
+                };
+                let Value::Table(overlay) = overlay else {
+                    return Err(format!("`{}` is not a table", other.name()));
+                };
+
+                if other == system {
+                    extend(table, overlay);
+                }
+            }
+        }
+
+        Ok((typed(source)?, typed(bindings)?, typed(build)?))
+    }
+}
+
+/// The files of a recipe folder that its recipes can name, as (name, text): Jai helpers, C
+/// sources and `CMake` scripts.
+fn files_beside(folder: &Path) -> Result<Vec<(String, String)>, String> {
+    let entries = std::fs::read_dir(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+    let mut found = Vec::new();
+
+    for path in entries.flatten().map(|entry| entry.path()) {
+        if path
+            .extension()
+            .is_some_and(|e| e == "jai" || e == "c" || e == "cmake")
+            && let Some(name) = path.file_name().and_then(|n| n.to_str())
+        {
+            let text =
+                std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+
+            found.push((name.to_string(), text));
+        }
+    }
+
+    Ok(found)
+}
+
+fn typed<T: serde::de::DeserializeOwned>(table: Table) -> Result<T, String> {
+    T::deserialize(Value::Table(table)).map_err(|e| e.to_string())
+}
+
+/// `[[when]]`: a value replaces the one of the same key, and a table is replaced key by key.
+fn replace(base: &mut Table, with: &Table) {
+    for (key, value) in with {
+        match (base.get_mut(key), value) {
+            (Some(Value::Table(base)), Value::Table(value)) => replace(base, value),
+            _ => {
+                base.insert(key.clone(), value.clone());
+            }
+        }
+    }
+}
+
+/// A system's table: lists are added to the end, tables are merged, other values replace.
+fn extend(base: &mut Table, with: Table) {
+    for (key, value) in with {
+        match (base.get_mut(&key), value) {
+            (Some(Value::Array(base)), Value::Array(value)) => base.extend(value),
+            (Some(Value::Table(base)), Value::Table(value)) => extend(base, value),
+            (_, value) => {
+                base.insert(key, value);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

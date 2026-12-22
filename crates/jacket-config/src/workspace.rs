@@ -378,6 +378,9 @@ fn resolve_dependency(
     };
     let repins = [
         ("git", !own.git.is_empty()),
+        ("bindings", own.bindings.is_some()),
+        ("resolved", own.resolved.is_some()),
+        ("sha256", own.sha256.is_some()),
         ("tag", own.tag.is_some()),
         ("rev", own.rev.is_some()),
         ("path", own.path.is_some()),
@@ -419,7 +422,7 @@ fn resolve_dependency(
         entry.version = Some(range.clone());
     }
 
-    if depth > 0 {
+    if depth > 0 && entry.bindings.is_none() {
         let path = entry
             .path
             .clone()
@@ -481,7 +484,11 @@ pub(crate) fn inherit(
                 .map_err(|message| fail(&file, message))?;
 
             merged.dependencies.insert(name.clone(), resolved);
-        } else if workspace.dependencies.contains_key(name) {
+        } else if let Some(pinned) = workspace.dependencies.get(name)
+            // What `jacket dep` writes for the workspace (`shared`) is the one version the
+            // members' own entries of a library are solved to, not a pin they repeat.
+            && !(pinned.shared && pinned.bindings.is_some() && entry.bindings.is_some())
+        {
             return Err(fail(
                 &file,
                 format!(

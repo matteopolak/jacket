@@ -11,9 +11,8 @@ Docs: docs/maintainers/tools/native-bindings.md.
 
 import re
 
-# What selects a system, in Jai and in C.
+# What selects a system.
 JAI_CONDITIONS = {'macos': 'OS == .MACOS', 'linux': 'OS == .LINUX', 'windows': 'OS == .WINDOWS'}
-C_CONDITIONS = {'macos': 'defined(__APPLE__)', 'linux': 'defined(__linux__)', 'windows': 'defined(_WIN32)'}
 
 
 def pieces(text):
@@ -65,14 +64,6 @@ def variants(segments, order, conditions):
         if systems is not fallback:
             branches.append((' || '.join(conditions[system] for system in systems), text))
     last = texts[fallback[0]]
-    if conditions is C_CONDITIONS:
-        if len(branches) == 1 and not branches[0][1]:
-            return f'#if !({branches[0][0]})\n{last}\n#endif\n\n'
-        text = ''.join(f'#{"elif" if index else "if"} {condition}\n' + (text + '\n' if text else '')
-                       for index, (condition, text) in enumerate(branches))
-        if last:
-            text += f'#else\n{last}\n'
-        return text + '#endif\n\n'
     if len(branches) == 1 and not branches[0][1]:
         return f'#if !({branches[0][0]}) {{\n{indented(last)}\n}}\n\n'
     text = ' else '.join(f'#if {condition} {{\n{indented(text)}\n}}' if text else f'#if {condition} {{\n}}'
@@ -157,15 +148,13 @@ def merge(texts, order=None, conditions=JAI_CONDITIONS):
     A declaration is the same on two systems only when its whole text is the same. What every system declares alike
     is written once, where the first system has it. The declarations that differ, or that only some systems have, are
     written in one block for each way the systems split between their texts, in the place of the first of them and in
-    the order they have there: a declaration never leaves its scope. C source (`C_CONDITIONS`) keeps its order, so a
-    block there holds only declarations that sit side by side.
+    the order they have there: a declaration never leaves its scope.
 
     >>> merge({'x64': 'A :: 1;\\nB :: 2;\\n', 'x86': 'A :: 1;\\nB :: 3;\\n'}, ['x64', 'x86'], {'x64': 'CPU == .X64', 'x86': 'CPU == .X86'})
     'A :: 1;\\n#if CPU == .X64 {\\n    B :: 2;\\n} else {\\n    B :: 3;\\n}\\n'
     """
     order = order or sorted(texts)
     declarations = slots({system: pieces(texts[system]) for system in order}, order)
-    movable = conditions is not C_CONDITIONS
     items = []
     chains = {}
     for (scope, name, _), found in declarations:
@@ -181,7 +170,7 @@ def merge(texts, order=None, conditions=JAI_CONDITIONS):
             continue
         # The ways the systems split between texts: the systems that have the same text are one group.
         shape = frozenset(frozenset(systems) for systems in distinct.values())
-        if movable and not name.startswith('#scope_'):
+        if not name.startswith('#scope_'):
             if (scope, shape) not in chains:
                 chains[(scope, shape)] = [found]
                 items.append(chains[(scope, shape)])

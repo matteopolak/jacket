@@ -144,6 +144,7 @@ fn gather(ctx: &Ctx, project: &Project) -> Result<(BTreeMap<String, Vec<Need>>, 
     for (by, dependencies) in manifests {
         for (name, entry) in dependencies {
             if name != import_name(&by)
+                && entry.bindings.is_none()
                 && let Ok(need) = Need::new(by.clone(), entry)
             {
                 needs.entry(name).or_default().push(need);
@@ -154,17 +155,17 @@ fn gather(ctx: &Ctx, project: &Project) -> Result<(BTreeMap<String, Vec<Need>>, 
     Ok((needs, unread))
 }
 
+/// Each entry's name with what its manifests require.
+pub(super) type Required = Vec<(String, BTreeMap<String, Dependency>)>;
+
 /// What the manifests of each checked-out entry require, by entry, and whether some entry is not
 /// checked out. A module taken from a workspace repository has the requirements of its
 /// repository's root and of its own member, whose entry wins a name both have.
-pub(super) fn manifests(
-    ctx: &Ctx,
-    project: &Project,
-) -> Result<(Vec<(String, BTreeMap<String, Dependency>)>, bool)> {
+pub(super) fn manifests(ctx: &Ctx, project: &Project) -> Result<(Required, bool)> {
     let mut found = Vec::new();
     let mut unread = false;
 
-    for (by, entry) in &project.config.dependencies {
+    for (by, entry) in project.submodule_entries() {
         let path = path_of(by, entry)?;
 
         if !ctx.git.initialised(&project.dir, &path)? {
@@ -211,7 +212,7 @@ fn copies_of<'a>(project: &'a Project, name: &str) -> Vec<(&'a String, &'a Depen
         .config
         .dependencies
         .iter()
-        .filter(|(key, _)| import_name(key) == name)
+        .filter(|(key, e)| e.bindings.is_none() && import_name(key) == name)
         .collect()
 }
 
@@ -573,7 +574,9 @@ fn round(ctx: &mut Ctx, project: &mut Project, fresh: bool) -> Result<bool> {
                 .config
                 .dependencies
                 .iter()
-                .filter(|(key, e)| e.shared && !needs.contains_key(import_name(key)))
+                .filter(|(key, e)| {
+                    e.shared && e.bindings.is_none() && !needs.contains_key(import_name(key))
+                })
                 .map(|(key, _)| key.clone()),
         );
     }
@@ -824,7 +827,7 @@ pub(super) fn covered(project: &Project, path: &SubPath) -> Result<Vec<SubPath>>
     manifest
         .dependencies
         .iter()
-        .filter(|(name, _)| !copies_of(project, name).is_empty())
+        .filter(|(name, wanted)| wanted.bindings.is_none() && !copies_of(project, name).is_empty())
         .map(|(name, wanted)| path_of(name, wanted))
         .collect()
 }
@@ -832,7 +835,7 @@ pub(super) fn covered(project: &Project, path: &SubPath) -> Result<Vec<SubPath>>
 /// Checks out what is nested inside every dependency, leaving out the copies the project
 /// shares.
 pub(super) fn checkout_nested(ctx: &mut Ctx, project: &Project) -> Result<()> {
-    for (name, entry) in &project.config.dependencies {
+    for (name, entry) in project.submodule_entries() {
         let path = path_of(name, entry)?;
         let skip = covered(project, &path)?;
 
@@ -844,7 +847,7 @@ pub(super) fn checkout_nested(ctx: &mut Ctx, project: &Project) -> Result<()> {
 
 /// Nested copies that cannot be shared because they are files in the package, not submodules.
 fn report_vendored(ctx: &mut Ctx, project: &Project) -> Result<()> {
-    for (by, entry) in &project.config.dependencies {
+    for (by, entry) in project.submodule_entries() {
         let path = path_of(by, entry)?;
         let Some(manifest) = package::read(&path.under(&project.dir)).map_err(DepError::new)?
         else {
@@ -852,7 +855,11 @@ fn report_vendored(ctx: &mut Ctx, project: &Project) -> Result<()> {
         };
         let nested = ctx.git.submodules(&path.under(&project.dir))?;
 
-        for (name, wanted) in &manifest.dependencies {
+        for (name, wanted) in manifest
+            .dependencies
+            .iter()
+            .filter(|(_, e)| e.bindings.is_none())
+        {
             let inner = path_of(name, wanted)?;
             let vendored = path
                 .join(&inner)

@@ -24,7 +24,7 @@ Each dev command has one name, and CI's format and lint steps call the same reci
 
 Every script runs as `python3 tools/<folder>/x.py` from any folder, with or without `just` (module path).
 
-`just build` gives a checkout what a release archive has beside `stdlib/`: it builds the third-party libraries the stdlib binds into `target/native-libs/<platform>` (native libraries; the first run is slow, SDL3 alone takes minutes) and the `Bindings_Generator` helpers. Both need the LLVM SDK ([LLVM setup](llvm-setup.md)). A plain `cargo build` only makes the Rust binaries.
+`just build` gives a checkout what a release archive has beside `stdlib/`: it builds the third-party libraries the stdlib binds into `target/native-libs/<platform>` (native libraries; the first run is slow) and the `Bindings_Generator` helpers. Both need the LLVM SDK ([LLVM setup](llvm-setup.md)). A plain `cargo build` only makes the Rust binaries.
 
 To add a recipe, give it a doc comment and a `[group(...)]`, keep the body to one command, and put logic in `dev.py`. Needs just 1.58. `JAI_JOBS` sets the default `--jobs` (3).
 

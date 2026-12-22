@@ -1,0 +1,79 @@
+# SDL3, windows, input, audio and the GPU API. docs/tools/recipes.md describes the format.
+description = "Windows, input, audio and the GPU API"
+module = "SDL3"
+default = "3.4.22"
+
+[source]
+repository = "https://github.com/libsdl-org/SDL"
+tag = "release-{version}"
+url = "https://github.com/libsdl-org/SDL/releases/download/{tag}/SDL3-{version}.tar.gz"
+root = "SDL3-{version}"
+license = ["LICENSE.txt", "src/hidapi/LICENSE.txt", "src/hidapi/LICENSE-bsd.txt", "src/video/yuv2rgb/LICENSE"]
+# What the compiled sources say in comments and ask a binary's distributor to repeat: fdlibm
+# (libm), the X11 code of the Linux backend, and the Wayland protocols the Linux build compiles.
+notices = [
+    "src/libm/*.c",
+    "src/events/imKStoUCS.c",
+    "src/video/x11/edid-parse.c",
+    "src/video/x11/xsettings-client.c",
+    "wayland-protocols/*.xml",
+]
+
+# Tested versions and the sha256 of their source archives.
+[versions]
+"3.2.0" = "bf308f92c5688b1479faf5cfe24af72f3cd4ce08d0c0670d6ce55bc2ec1e9a5e"
+"3.2.30" = "4c3b09330d866dc52eb65b66259a6684ad387252ca8c57901b3a2b534eb42e3d"
+"3.4.0" = "082cbf5f429e0d80820f68dc2b507a94d4cc1b4e70817b119bbb8ec6a69584b8"
+"3.4.22" = "60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427"
+
+[bindings]
+folder = "include"
+# The macros are bound through the wrappers of `sdl3.macros.c`, which SDL's library is built with.
+headers = ["SDL3/SDL.h", "SDL3/SDL_main.h", "SDL3/SDL_vulkan.h"]
+includes = ["include"]
+library = "SDL3"
+helpers = ["sdl3.helpers.jai"]
+enum-constants = true
+defines = ["SDL_MAIN_HANDLED=1", "SDL_DISABLE_OLD_NAMES=1", "SDL_DISABLE_ALLOCA=1", "SDL_DISABLE_ANALYZE_MACROS=1"]
+# The application's own entry point, which SDL calls; the library does not export it.
+omit-functions = ["SDL_main"]
+# Functions the headers define `static inline` are bound through C wrappers the generator writes.
+wrapper-prefix = "JAI_SDL3_"
+wrapper-specifiers = "SDL_DECLSPEC"
+wrapper-convention = "SDLCALL"
+
+# The library is built with MSVC, which has no `__builtin_*` helpers, so its headers are read as if
+# Clang had none. `SDL_endian.h` then writes its own `_m_prefetch`, which Clang has built in: the
+# second define is the include guard that leaves it out. MSVC's `__forceinline` helpers are not
+# `static`, so the last one spells them as the other systems do, for their wrappers to be bound.
+[bindings.windows]
+windows-defines = ["SDL_HAS_BUILTIN(x)=0", "__PRFCHWINTRIN_H", "SDL_FORCE_INLINE=static __inline__"]
+helpers = ["sdl3.windows.jai"]
+
+[bindings.macos]
+helpers = ["sdl3.macos.jai"]
+
+[bindings.linux]
+helpers = ["sdl3.linux.jai"]
+
+# SDL's configuration is found by CMake's checks (on Linux, the window and audio systems the
+# machine has development files for), so CMake builds it.
+[build]
+include = ["include"]
+sources = ["sdl3.macros.c"]
+
+[build.cmake]
+static = "SDL3-static"
+shared = "SDL3-shared"
+script = "sdl3.cmake"
+options = ["-DSDL_STATIC=ON", "-DSDL_SHARED=ON", "-DSDL_TEST_LIBRARY=OFF"]
+
+[build.macos.cmake]
+options = [
+    "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0",
+    # Homebrew's libiconv is not on every machine, and SDL has a conversion of its own.
+    "-DSDL_LIBICONV=OFF",
+]
+
+[build.windows.cmake]
+options = ["-DSDL_LIBC=ON"]

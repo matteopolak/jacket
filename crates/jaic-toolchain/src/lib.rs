@@ -9,6 +9,7 @@ pub mod builtins;
 pub mod cache;
 pub mod found;
 pub mod host;
+pub mod libclang;
 pub mod linker;
 pub mod linker_name;
 pub mod lookup;

@@ -22,7 +22,6 @@ CACHE = ROOT / '.work/bindings'
 
 # Library -> header globs below the cache.
 LIBRARIES = {
-    'SDL3': ['sdl3/*/include/SDL3/*.h'],
     'SDL2': ['sdl2-runtime-headers/*/include/SDL2/*.h'],
     'WebGPU': ['webgpu_headers/*/webgpu.h'],
     'Vulkan': ['vulkan_headers/*/include/vulkan/vulkan_core.h'],
@@ -34,7 +33,6 @@ LIBRARIES = {
     'POSIX/Linux': ['debian_sysroot/x64/usr/include/*.h', 'debian_sysroot/x64/usr/include/sys/*.h',
                     'debian_sysroot/x64/usr/include/linux/*.h', 'debian_sysroot/x64/usr/include/bits/*.h'],
     'MinGW': ['mingw_w64/*/mingw-w64-headers/include/*.h', 'mingw_w64/*/mingw-w64-headers/crt/*.h'],
-    'Raylib': ['raylib/*/src/raylib.h'],
     'FreeType': ['freetype/*/include/freetype/*.h'],
     'stb': ['stb/*/*.h'],
     'lz4': ['lz4/*/lib/lz4.h', 'lz4/*/lib/lz4hc.h', 'lz4/*/lib/lz4frame.h'],

@@ -51,9 +51,10 @@ gm_comment_space :: (byte: u8) -> bool {
     return byte == #char " " || byte == #char "\t" || byte == #char "\r" || byte == #char "\n";
 }
 
-// The comment of the macro at `cur`, read from its header: the comment that ends right before the macro's line and
-// starts its own line, as a block or as lines of `//`, else the comment that follows the macro on its line. A libclang
-// that does not attach comments to macros, as the one in Xcode does not, gives none. `offset` is where the comment starts.
+// The comment of the macro at `cur`, read from its header: the comment that follows the macro on its line, else the
+// one that ends right before the macro's line and starts its own, as a block or as lines of `//`. A libclang that does
+// not attach comments to macros, as the one in Xcode does not, gives none; the order is that of one that does, so the
+// output does not depend on which libclang generated it. `offset` is where the comment starts.
 gm_macro_source_comment :: (cur: CXCursor) -> text: string, file: CXFile, offset: u32 {
     generator := gm_active_generator();
     if !generator || !generator.translation_unit return "", null, 0;
@@ -73,6 +74,23 @@ gm_macro_source_comment :: (cur: CXCursor) -> text: string, file: CXFile, offset
     line_start := cast(s64) start;
 
     while line_start > 0 && source[line_start - 1] != #char "\n" line_start -= 1;
+
+    index := cast(s64) end;
+
+    while index < source.count && (source[index] == #char " " || source[index] == #char "\t") index += 1;
+
+    if index + 1 < source.count && source[index] == #char "/" {
+        finish := index + 2;
+
+        if source[index + 1] == #char "*" {
+            while finish + 1 < source.count && !(source[finish] == #char "*" && source[finish + 1] == #char "/") finish += 1;
+            if finish + 1 < source.count return gm_text_slice(source, index, finish + 2 - index), file, cast(u32) index;
+        } else if source[index + 1] == #char "/" {
+            while finish < source.count && source[finish] != #char "\n" finish += 1;
+
+            return gm_text_slice(source, index, finish - index), file, cast(u32) index;
+        }
+    }
 
     stop := line_start;
 
@@ -115,24 +133,7 @@ gm_macro_source_comment :: (cur: CXCursor) -> text: string, file: CXFile, offset
 
     if first >= 0 return gm_text_slice(source, first, last - first), file, cast(u32) first;
 
-    index := cast(s64) end;
-
-    while index < source.count && (source[index] == #char " " || source[index] == #char "\t") index += 1;
-
-    if index + 1 >= source.count || source[index] != #char "/" return "", null, 0;
-
-    finish := index + 2;
-
-    if source[index + 1] == #char "*" {
-        while finish + 1 < source.count && !(source[finish] == #char "*" && source[finish + 1] == #char "/") finish += 1;
-        if finish + 1 >= source.count return "", null, 0;
-
-        finish += 2;
-    } else if source[index + 1] == #char "/" {
-        while finish < source.count && source[finish] != #char "\n" finish += 1;
-    } else return "", null, 0;
-
-    return gm_text_slice(source, index, finish - index), file, cast(u32) index;
+    return "", null, 0;
 }
 
 // The `count` bytes of `text` from `from`.

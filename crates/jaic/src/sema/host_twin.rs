@@ -263,6 +263,7 @@ impl Compiler {
         options.own_long_double = host.long_double != options.long_double();
         options.long_double = host.long_double;
         options.msvc = host.msvc;
+        options.abi = crate::target::Target::host_abi(os, cpu);
         options.layout = host.layout;
         let layout = options.layout();
         let mut twin = Box::new(Compiler::new(options, self.src.fs.clone()));

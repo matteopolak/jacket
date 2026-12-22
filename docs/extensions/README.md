@@ -59,8 +59,6 @@
 | `Text_Buffer` | piece-table text buffer with lines, undo and redo, grapheme and word movement | [text-buffer](text-buffer.md) |
 | `UI` | native windows with our own WebGPU rendering, text from `Font`, layout and a retained widget tree built once and updated by signals, with `for` containers; headless for tests | [ui](ui.md), [editor example](../../examples/editor/README.md) |
 | `Desktop` | native menus, file dialogs and IME composition for `Window_Creation` windows on macOS and Windows; `@experimental` | [desktop](desktop.md) |
-| `SDL3` | the SDL3 C API (`SDL` stays SDL2) | [sdl3](sdl3.md) |
-| `Raylib` | raylib 6.2: windows, input, 2D and 3D drawing, text, models, shaders and audio, with raylib's C names | [raylib](raylib.md) |
 | `Io` | fibers, channels, TCP, files, deadlines over a completion engine | [io-engine](io-engine.md) |
 | `Io_Uring` | Linux io_uring bindings and a `Ring` helper | [io-uring](io-uring.md) |
 | `Tls` | TLS 1.2/1.3 on vendored mbedTLS over any `Io.Reader`/`Io.Writer` | [tls](tls.md) |
@@ -68,6 +66,8 @@
 | `Postgres` | PostgreSQL client on fibers: TLS, SCRAM(-PLUS)/MD5 auth, extended and simple queries, text and binary codecs | [postgres](postgres.md) |
 | `Web` | static sites: compile-time HTML templates, components, a parallel page writer and link check; `jacket doc`'s theme | [web](web.md) |
 | `String_Literal` | the source location of a byte of a string literal's value, for exact compile-time error spans | [string-literal](string-literal.md) |
+
+C libraries that `jacket dep` fetches and builds are imported as `Extensions/Bindings/<Name>`: [SDL3](sdl3.md) and [raylib](raylib.md) are two of them ([library dependencies](../tools/dependencies.md#libraries-jacket-builds)).
 
 Compiler behaviour that goes beyond the language: [untyped float constants are float64, and variables declared from one are float32](float-locals.md); [distinct types that take other integers as their own bits with `#from`](distinct-from.md).
 

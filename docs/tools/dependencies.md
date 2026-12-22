@@ -1,6 +1,6 @@
 # Dependencies (`jacket dep`)
 
-`jacket dep` manages the modules your project uses as git submodules under `modules/`. Each one is pinned in `jacket.toml`, with version ranges, version schemes and a release-age policy. The submodule's commit (its gitlink) is the lock, so there is no lockfile.
+`jacket dep` manages the modules your project uses as git submodules under `modules/`, and the [C libraries jacket builds](#libraries-jacket-builds). Each one is pinned in `jacket.toml`, with version ranges, version schemes and a release-age policy. The submodule's commit (its gitlink) is the lock, so there is no lockfile.
 
 ## Using dependencies
 
@@ -11,7 +11,7 @@ jacket dep add someone/library          # pin the newest stable version
 jacket dep add someone/library@^1.2     # pin the newest version in a range
 jacket dep list                         # what is pinned, and what is newer
 jacket dep update                       # move to the newest version the range allows
-jacket dep sync                         # after a fresh clone: check out every pin
+jacket dep sync                         # after a fresh clone: check out every pin, build imported libraries
 jacket dep check                        # in CI: confirm everything agrees
 ```
 
@@ -21,11 +21,12 @@ Commit the changes to `jacket.toml`, `.gitmodules` and the submodules yourself. 
 
 | Command | Does |
 | --- | --- |
-| `jacket dep add <spec> [--name N] [--module P] [--scheme S] [--tag-prefix T] [--min-release-age AGE]` | Adds a submodule and an entry. `<spec>` is `user/repo`, a host path or a URL, with an optional `#Module` and an optional `@<version-or-range>`, `@<tag>` or `@<rev>`. See below for how the version is chosen. `#Module` takes one of several modules in a repository; see [Several modules in one repository](#several-modules-in-one-repository). |
+| `jacket dep add <spec> [--name N] [--module P] [--scheme S] [--tag-prefix T] [--min-release-age AGE]` | Adds a submodule and an entry, or the entry of a [library](#libraries-jacket-builds). `<spec>` is `user/repo`, a host path or a URL, with an optional `#Module` and an optional `@<version-or-range>`, `@<tag>` or `@<rev>`. See below for how the version is chosen. `#Module` takes one of several modules in a repository; see [Several modules in one repository](#several-modules-in-one-repository). |
 | `jacket dep remove <name>` | Deinits the submodule and removes its folder and entry. |
 | `jacket dep list [--all-tags] [--offline]` | Shows each dependency: name, asked-for version, resolved tag and commit, path, and the newer version the range allows. Then it shows a line per requirement in a dependency's own `[dependencies]`; see [Shared dependencies](#shared-dependencies-dedupe) for how those read with dedupe on. |
 | `jacket dep update [name] [--to <tag>] [--min-release-age AGE]` | Moves the submodule and the entry to the newest version the range and policy allow. |
-| `jacket dep sync` | Checks out every pinned commit, like `git submodule update --init` for the managed submodules. Use it on a fresh clone. |
+| `jacket dep sync` | Checks out every pinned commit, like `git submodule update --init` for the managed submodules, and fetches and builds the libraries the program imports. Use it on a fresh clone. |
+| `jacket dep search [text]` | Lists the libraries jacket can build, with their tested versions. Needs no project. |
 | `jacket dep check [--offline]` | For CI. Checks that `jacket.toml` and the gitlinks agree, that every tag still points at its pinned commit (here and on the remote), and that every submodule is initialised. |
 | `jacket dep init [--reseed]` | Adopts existing submodules under the module folders into `[dependencies]`, and writes `[resolver] seed`. |
 
@@ -50,9 +51,43 @@ A build that finds a managed submodule uninitialised fails with the note `run ja
 - **Vendored copies** (folders with no remote) are listed as `vendored` rows marked "not managed" and left alone. `jacket dep add <spec> --name <folder>` replaces one with a pinned submodule from a source you name.
 - **The policy applies.** An adopted version that is too new, or whose age can't be checked, is listed with the override note.
 
+## Libraries jacket builds
+
+Jacket can fetch a C library's source, write its Jai declarations and compile it on your machine. Each one is imported as `Extensions/Bindings/<Name>`:
+
+```jai
+raylib :: #import "Extensions/Bindings/Raylib";
+```
+
+```sh
+jacket dep search raylib      # the libraries, their import names and tested versions
+jacket dep add raylib@^5      # accept version 5
+jacket dep sync               # fetch and build what the program imports
+jacket build
+```
+
+An entry says which versions are accepted:
+
+```toml
+[dependencies]
+raylib = { bindings = "raylib", version = "^5", resolved = "5.5", sha256 = "..." }
+lz4 = { bindings = "lz4" }
+```
+
+- With a `version`, `jacket dep` records the release it chose (`resolved`) and the hash of its source (`sha256`). Every later fetch must match the hash. For a version jacket has tested the hash is the recipe's; for any other it is that of the first download, and `add` says the version is untested.
+- With no `version` (`jacket dep add lz4`), the entry means the version jacket ships, and moves with jacket. A program that wants only that needs no entry at all. A release ships that version [built](recipes.md#libraries-a-release-ships-built), so using it needs no download or build.
+- Versions are the upstream project's tags, chosen by the same ranges and [release-age policy](#release-age-policy) as git dependencies.
+- A program holds one version of a C library. A package that needs a certain version says so in its own `[dependencies]`: a git dependency, or a workspace member, whether with its own entry or by narrowing a `{ workspace = true }` one. The ranges are solved together; a library only packages ask for is recorded as a `shared = true` entry. Ranges that no version satisfies are an error naming the packages.
+
+`sync` follows the `#import` and `#load` lines from the files in `[project] entry` and `tests` (every file of the project when there is no `entry`), through the modules they import, the standard library's included, and builds only the libraries they reach. It does not see an import that `#insert` makes. A build that reaches a library that is not built fails and names `jacket dep sync`. Run `sync` again after an update of jacket.
+
+To build for another system or CPU, sync its target first (`jacket dep sync --target <target>`); [Other targets](recipes.md#other-targets) says what each needs.
+
+Building needs a C and C++ compiler, [libclang](recipes.md#libclang) and the bindings generator; [Library recipes](recipes.md#the-generator) has the steps. The builds are kept in the user's cache and shared between projects; `modules/.bindings` records where they are and is not committed.
+
 ## What `dep` guarantees
 
-- **Builds never touch the network.** `dep add`, `update` and `init` fetch, and only when you run them. `dep check` also asks each remote for its tags (to find moved ones) unless you pass `--offline`. Builds use the pinned commits. An uninitialised submodule is an error, never a fetch.
+- **Builds never touch the network.** `dep add`, `update`, `sync` and `init` fetch, and only when you run them. `dep check` also asks each remote for its tags (to find moved ones) unless you pass `--offline`. Builds use the pinned commits and the libraries `sync` built. A missing one is an error, never a fetch.
 - **Nothing is committed for you.** `dep` edits `jacket.toml` and the submodules. You commit them.
 - **Nothing is accepted quietly.** A version that fails the policy, or whose age can't be checked, is an error with a note giving the override. This holds even when you named the version.
 - **A dependency's `jacket.toml` is data.** `dep` reads its `[package]` and `[dependencies]` tables, and the member list of its `[workspace]`, and nothing else. A dependency can never change how the program that uses it builds. A dependency's `jacket.toml` that cannot be read or parsed, or that has an unknown key in `[package]`, is an error naming the file. A dependency with no `jacket.toml` adds nothing.

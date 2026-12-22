@@ -15,6 +15,7 @@ on:
       - float corpus
       - fuzzing
       - fuzzing (weekly)
+      - library recipes
       - lsp-compare
       - mutants
       - protobuf conformance

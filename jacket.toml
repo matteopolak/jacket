@@ -598,8 +598,8 @@ modules = [
     "stdlib/GL", "stdlib/Simp", "stdlib/GetRect", "stdlib/GetRect_LeftHanded",
     "stdlib/Window_Creation", "stdlib/Window_Type", "stdlib/Input", "stdlib/Keymap",
     "stdlib/Gamepad", "stdlib/Gamepad/SDL_Input_Map", "stdlib/Icon", "stdlib/Ico_File",
-    "stdlib/ImGui", "stdlib/SDL", "stdlib/Extensions/SDL3", "stdlib/Extensions/UI", "stdlib/Extensions/Desktop", "stdlib/Extensions/Android_App", "stdlib/Extensions/iOS_App",
-    "stdlib/Extensions/Image", "stdlib/Extensions/WebGPU", "stdlib/Extensions/Gltf", "stdlib/Extensions/Raylib",
+    "stdlib/ImGui", "stdlib/SDL", "stdlib/Extensions/UI", "stdlib/Extensions/Desktop", "stdlib/Extensions/Android_App", "stdlib/Extensions/iOS_App",
+    "stdlib/Extensions/Image", "stdlib/Extensions/WebGPU", "stdlib/Extensions/Gltf",
 ]
 
 [[doc.group]]

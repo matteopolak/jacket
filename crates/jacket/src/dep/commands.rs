@@ -6,6 +6,7 @@ use jacket_config::Dependency;
 use jaic::progress::view::{Glyph, NARROW, count};
 
 use super::adopt::{fresh_seed, init};
+use super::bindings;
 use super::check;
 use super::dedupe;
 use super::forge::{self, Repo};
@@ -72,6 +73,21 @@ pub(super) struct Pin {
 }
 
 pub(super) fn dispatch(action: Action, cwd: &Path, ctx: &mut Ctx) -> Result<bool> {
+    // The recipes are jacket's own, so no project is needed.
+    if let Action::Search {
+        text,
+    } = &action
+    {
+        return bindings::search(ctx, text.as_deref()).map(|()| true);
+    }
+
+    if let Action::Fill {
+        out,
+    } = &action
+    {
+        return bindings::fill(ctx, &cwd.join(out)).map(|()| true);
+    }
+
     let mut project = Project::open(cwd)?;
 
     ctx.git.preflight(&project.dir)?;
@@ -88,20 +104,21 @@ pub(super) fn dispatch(action: Action, cwd: &Path, ctx: &mut Ctx) -> Result<bool
             scheme,
             tag_prefix,
             min_release_age,
-        } => add(
-            ctx,
-            &mut project,
-            cwd,
-            spec,
-            AddOptions {
+        } => {
+            let options = AddOptions {
                 name,
                 module,
                 scheme,
                 tag_prefix,
                 min_release_age,
-            },
-        )
-        .map(|()| true),
+            };
+
+            match bindings::named(&spec)? {
+                Some(library) => bindings::add(ctx, &mut project, &library, spec, options),
+                None => add(ctx, &mut project, cwd, spec, options),
+            }
+            .map(|()| true)
+        }
         Action::Remove {
             name,
         } => remove(ctx, &mut project, &name).map(|()| true),
@@ -114,7 +131,15 @@ pub(super) fn dispatch(action: Action, cwd: &Path, ctx: &mut Ctx) -> Result<bool
             to,
             min_release_age,
         } => update(ctx, &mut project, name.as_deref(), to, min_release_age).map(|()| true),
-        Action::Sync => sync(ctx, &project).map(|()| true),
+        Action::Sync {
+            targets,
+        } => sync(ctx, &mut project, &targets).map(|()| true),
+        Action::Search {
+            ..
+        }
+        | Action::Fill {
+            ..
+        } => unreachable!("answered before the project is read"),
         Action::Check {
             offline,
         } => check::check(ctx, &project, offline),
@@ -130,8 +155,11 @@ fn asks_forges(action: &Action, project: &Project) -> bool {
     match action {
         Action::Remove {
             ..
-        }
-        | Action::Sync => return false,
+        } => return false,
+        // Only a library's entry can need a version chosen.
+        Action::Sync {
+            ..
+        } if !project.config.dependencies.values().any(bindings::is) => return false,
         Action::List {
             offline: true, ..
         }
@@ -546,12 +574,12 @@ fn scheme_name(reading: &Reading) -> &'static str {
     }
 }
 
-struct AddOptions {
-    name: Option<String>,
-    module: Option<String>,
-    scheme: Option<Scheme>,
-    tag_prefix: Option<String>,
-    min_release_age: Option<String>,
+pub(super) struct AddOptions {
+    pub name: Option<String>,
+    pub module: Option<String>,
+    pub scheme: Option<Scheme>,
+    pub tag_prefix: Option<String>,
+    pub min_release_age: Option<String>,
 }
 
 fn add(
@@ -791,8 +819,9 @@ fn add(
         .unwrap_or_else(|| format!("rev {}", short(&head)));
 
     // Sharing can add or move other copies; all of them go if it fails.
-    if let Err(error) =
-        dedupe::run(ctx, project, false).and_then(|()| dedupe::checkout_nested(ctx, project))
+    if let Err(error) = dedupe::run(ctx, project, false)
+        .and_then(|()| dedupe::checkout_nested(ctx, project))
+        .and_then(|()| bindings::solve(ctx, project, false))
     {
         return Err(undone(ctx, project, &undo, vendored, error));
     }
@@ -847,6 +876,10 @@ fn remove(ctx: &mut Ctx, project: &mut Project, name: &str) -> Result<()> {
         );
     }
 
+    if bindings::is(entry) {
+        return bindings::remove(ctx, project, name);
+    }
+
     let path = path_of(name, entry)?;
     let known = ctx.git.submodules(&project.dir)?;
     // Other modules of the same repository keep using the submodule.
@@ -854,6 +887,7 @@ fn remove(ctx: &mut Ctx, project: &mut Project, name: &str) -> Result<()> {
         .config
         .dependencies
         .iter()
+        .filter(|(_, e)| !bindings::is(e))
         .filter(|(other, e)| other.as_str() != name && path_of(other, e).is_ok_and(|p| p == path))
         .count();
     let before = Snapshot::take(ctx, project)?;
@@ -867,7 +901,8 @@ fn remove(ctx: &mut Ctx, project: &mut Project, name: &str) -> Result<()> {
             ctx.git.remove(&project.dir, &path)?;
         }
 
-        dedupe::run(ctx, project, false)
+        dedupe::run(ctx, project, false)?;
+        bindings::solve(ctx, project, false)
     })();
 
     if let Err(error) = result {
@@ -1002,13 +1037,15 @@ fn update(
         return Err(DepError::new("--to needs one dependency name"));
     }
 
+    let (libraries, mut names): (Vec<String>, Vec<String>) = names
+        .into_iter()
+        .partition(|name| bindings::is(&project.config.dependencies[name]));
     // Modules of one repository share a checkout, so they move together.
-    let mut names = names;
 
     for name in names.clone() {
         let path = path_of(&name, &project.config.dependencies[&name])?;
 
-        for (other, entry) in &project.config.dependencies {
+        for (other, entry) in project.submodule_entries() {
             if !entry.shared && !names.contains(other) && path_of(other, entry)? == path {
                 names.push(other.clone());
             }
@@ -1215,8 +1252,17 @@ fn update(
             ));
         }
 
+        for name in &libraries {
+            let (text, changed) =
+                bindings::update(ctx, project, name, to.as_ref(), min_release_age.as_deref())?;
+
+            outcomes.push((name.clone(), text));
+            moved += usize::from(changed);
+        }
+
         dedupe::run(ctx, project, only.is_none())?;
-        dedupe::checkout_nested(ctx, project)
+        dedupe::checkout_nested(ctx, project)?;
+        bindings::solve(ctx, project, only.is_none())
     })();
 
     if let Err(error) = result {
@@ -1261,11 +1307,11 @@ fn update(
     Ok(())
 }
 
-fn sync(ctx: &mut Ctx, project: &Project) -> Result<()> {
+fn sync(ctx: &mut Ctx, project: &mut Project, targets: &[String]) -> Result<()> {
     let known = ctx.git.submodules(&project.dir)?;
     let mut paths = Vec::new();
 
-    for (name, entry) in &project.config.dependencies {
+    for (name, entry) in project.submodule_entries() {
         let path = path_of(name, entry)?;
 
         if !known.iter().any(|s| s.path == path) {
@@ -1280,9 +1326,16 @@ fn sync(ctx: &mut Ctx, project: &Project) -> Result<()> {
         }
     }
 
-    let view = ctx.view;
+    if !paths.is_empty() {
+        ctx.git.sync(&project.dir, &paths)?;
+        dedupe::checkout_nested(ctx, project)?;
+    }
 
-    if paths.is_empty() {
+    let libraries = bindings::sync(ctx, project, targets)?;
+    let view = ctx.view;
+    let total = paths.len() + libraries.len();
+
+    if total == 0 {
         show(
             ctx,
             &[view.header("sync", "none"), view.ok("no dependencies")],
@@ -1290,16 +1343,26 @@ fn sync(ctx: &mut Ctx, project: &Project) -> Result<()> {
         return Ok(());
     }
 
-    ctx.git.sync(&project.dir, &paths)?;
-    dedupe::checkout_nested(ctx, project)?;
-    let mut lines = vec![view.header("sync", &count(paths.len(), "dependency", "dependencies"))];
+    let mut lines = vec![view.header("sync", &count(total, "dependency", "dependencies"))];
 
     lines.extend(paths.iter().map(|path| view.info("path", path.as_str())));
+    lines.extend(libraries.iter().map(|(name, how)| view.info(name, how)));
     lines.extend(extras(ctx, NARROW));
-    lines.push(view.ok(&format!(
-        "checked out {}",
-        count(paths.len(), "dependency", "dependencies")
-    )));
+
+    if !paths.is_empty() {
+        lines.push(view.ok(&format!(
+            "checked out {}",
+            count(paths.len(), "dependency", "dependencies")
+        )));
+    }
+
+    if !libraries.is_empty() {
+        lines.push(view.ok(&format!(
+            "{} ready",
+            count(libraries.len(), "library", "libraries")
+        )));
+    }
+
     show(ctx, &lines);
     Ok(())
 }

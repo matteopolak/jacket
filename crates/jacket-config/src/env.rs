@@ -187,6 +187,16 @@ vars! {
         default: "unset: no report",
         summary: "A file a program built with `Extensions/UI` writes its clickable and focusable widgets to, each time it settles; `tools/gui_smoke` reads it.",
     }
+    BINDGEN {
+        name: "JACKET_BINDGEN", group: Settings, readers: [Jacket],
+        default: "the `jaibindgen` beside `jacket`",
+        summary: "The compiled bindings generator `jacket dep sync` builds libraries with.",
+    }
+    RECIPES {
+        name: "JACKET_RECIPES", group: Settings, readers: [Jacket],
+        default: "unset: only the recipes jacket ships",
+        summary: "A folder of recipe files (`<name>.toml`) that add to or replace the recipes jacket ships.",
+    }
     INSTALL_VERSION {
         name: "JAI_VERSION", group: Settings, readers: [Installer],
         default: "unset: the latest release",
@@ -235,7 +245,7 @@ vars! {
     NATIVE_LIBS {
         name: "JAIC_NATIVE_LIBS", group: Settings, readers: [Jaic],
         default: "`native-libs/<os>-<cpu>` beside the library, else under `target/`",
-        summary: "A path list of directories holding the prebuilt third-party native libraries (SDL3, FreeType, ...), replacing the default search. A folder that does not exist is an error.",
+        summary: "A path list of directories holding the prebuilt third-party native libraries (FreeType, mbedTLS, ...), replacing the default search. A folder that does not exist is an error.",
     }
     LINKER {
         name: "JAIC_LINKER", group: Settings, readers: [Jaic],
@@ -467,6 +477,11 @@ vars! {
         default: "unset",
         summary: "Passes `-codegen_units N` to the native build tests, to run them split into several modules.",
     }
+    TEST_BINDGEN {
+        name: "JACKET_TEST_BINDGEN", group: Testing, readers: [Tests],
+        default: "unset: the end-to-end recipe test is not run",
+        summary: "A compiled `jaibindgen` (`tools/bindings/generator/jaibindgen.jai`) for the test that fetches, generates and compiles a recipe's library.",
+    }
     TEST_BACKEND {
         name: "JACKET_TEST_BACKEND", group: Testing, readers: [Tests],
         default: "unset: each build uses the backend `jaic` chooses",
@@ -622,6 +637,11 @@ vars! {
         name: "LOCALAPPDATA", group: Standard, readers: [Jacket],
         default: "unset",
         summary: "The Windows user cache root; jacket caches its compiled documentation theme here.",
+    }
+    CMAKE_GENERATOR {
+        name: "CMAKE_GENERATOR", group: Standard, readers: [Jacket],
+        default: "CMake's own choice",
+        summary: "The build system CMake writes, for a library `jacket dep sync` builds with it.",
     }
     CI {
         name: "CI", group: Standard, readers: [Jaic, Jacket, Jailsp, Tests],

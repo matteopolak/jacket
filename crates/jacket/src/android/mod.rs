@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use jacket_config::Loaded;
+use jacket_dep::target_triples::ANDROID_ABIS;
 pub(crate) use manifest::identifiers;
 
 use crate::compile::{self, Context};
@@ -24,8 +25,6 @@ use crate::compile::{self, Context};
 /// The API level apps are built to run on: jaic's `ANDROID_API_LEVEL`.
 const MIN_SDK: u32 = jaic::target::ANDROID_API_LEVEL;
 
-/// What a built app is called on Android and where its CPUs' libraries go in the APK.
-const ABIS: [(&str, &str); 2] = [("arm64-v8a", "arm64"), ("x86_64", "x64")];
 
 /// Whether `args` ask for the Android target (`--target android`, `-target android`).
 pub(crate) fn selected(args: &[OsString]) -> bool {
@@ -133,7 +132,7 @@ fn try_build(args: &[OsString], bundle: bool, ctx: &Context) -> Result<Made, Str
 
     let mut libraries = Vec::new();
 
-    for (abi, cpu) in ABIS {
+    for (abi, cpu) in ANDROID_ABIS {
         let lib_dir = stage.join("lib").join(abi);
         let file = format!("lib{library}.so");
         let mut argv = compile::jaic_argv(false, &rest, ctx)?;

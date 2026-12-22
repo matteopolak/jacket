@@ -1,0 +1,563 @@
+//! Generates the declarations of a fetched source for one target and compiles its library. No
+//! network.
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use jaic::target::Target;
+use jaic_toolchain::libclang::{self, Libclang};
+use jaic_toolchain::package::Need;
+use jaic_toolchain::{Host, Overrides, System as ThisMachine};
+use serde::Serialize;
+
+use super::cmake;
+use super::compile::{Compilers, is_cxx, version_of};
+use super::fetch::{Staging, publish, remove};
+use super::format::SourceKind;
+use super::notices;
+use super::target::{self, Headers};
+use super::{Cache, Fetched, Recipe, Resolved, System};
+
+/// Raise when the files a build writes change for the same inputs.
+const FORMAT: u32 = 2;
+
+/// The C source the generator writes for the functions that headers define `static`.
+const WRAPPERS: &str = "wrappers.c";
+
+/// The command errors name.
+const COMMAND: &str = "jacket dep sync";
+
+/// The programs a build runs, besides the system's C compiler.
+#[derive(Debug)]
+pub struct Tools {
+    /// The compiled bindings generator (tools/bindings/generator/jaibindgen.jai).
+    pub generator: PathBuf,
+}
+
+impl Tools {
+    /// The generator at `generator`.
+    #[must_use]
+    pub fn new(generator: PathBuf) -> Tools {
+        Tools {
+            generator,
+        }
+    }
+}
+
+/// A module in the cache.
+#[derive(Debug)]
+pub struct Built {
+    /// The import folder: it holds `Extensions/Bindings/<Module>/` with `module.jai`, the
+    /// declarations and the libraries.
+    pub dir: PathBuf,
+    /// The cache already had it.
+    pub reused: bool,
+}
+
+/// What a build depends on besides the recipe.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct KeyInputs<'a> {
+    /// The source archive's sha256.
+    pub source: &'a str,
+    /// The generator executable's sha256.
+    pub generator: &'a str,
+    pub target: &'a str,
+    /// What the C and C++ compilers say their versions are.
+    pub compiler: &'a str,
+    /// What the clang that comes with libclang says its version is, then the arguments and
+    /// folders it reads the target's headers with.
+    pub headers_compiler: &'a str,
+}
+
+impl Resolved {
+    /// The name of the cache folder of a build of these options with `inputs`.
+    #[must_use]
+    pub fn key(&self, inputs: &KeyInputs) -> String {
+        // Strings, numbers and maps with string keys always serialize.
+        let text = serde_json::to_string(&(FORMAT, self, inputs)).unwrap_or_default();
+
+        crate::sha256::hex_of(text.as_bytes())[..24].to_string()
+    }
+}
+
+/// The LLVM install the user named for libclang, with the variable that named it.
+fn configured_llvm() -> Result<Option<(PathBuf, &'static str)>, String> {
+    use jacket_config::env::{LLVM_PREFIX, LLVM_SYS_PREFIX};
+
+    jacket_config::llvm::check_configured()?;
+
+    Ok([&LLVM_SYS_PREFIX, &LLVM_PREFIX]
+        .into_iter()
+        .find_map(|var| {
+            var.non_empty()
+                .map(|value| (PathBuf::from(value), var.name))
+        }))
+}
+
+/// The machine's libclang.
+fn find_libclang() -> Result<Libclang, String> {
+    let configured = configured_llvm()?;
+    let named = configured
+        .as_ref()
+        .map(|(prefix, from)| (prefix.as_path(), *from));
+
+    libclang::find(&target::lookup(), named)
+        .map_err(|missing| format!("`{COMMAND}` needs libclang to generate bindings\n{missing}"))
+}
+
+impl Cache {
+    /// The import folder of `version` for `target`: generated and compiled from the fetched
+    /// source, or the one built before from the same inputs. `sha256` is the recorded hash of a
+    /// version the recipe does not pin.
+    pub fn build(
+        &self,
+        recipe: &Recipe,
+        version: &str,
+        sha256: Option<&str>,
+        tools: &Tools,
+        target: Target,
+    ) -> Result<Built, String> {
+        let system = target::system_of(target)?;
+
+        recipe.builds_for(system)?;
+        let resolved = recipe.resolve(version, system)?;
+        let source = self.fetched(&resolved, sha256)?;
+
+        if resolved.source.kind != SourceKind::Archive {
+            return Err(format!(
+                "the {} recipe takes its headers from an SDK, which jacket cannot build yet",
+                resolved.name
+            ));
+        }
+
+        let platform = target
+            .bindings_platform()
+            .ok_or_else(|| format!("jacket builds no libraries for {target}"))?;
+        let native = target::host().bindings_platform().as_ref() == Some(&platform);
+        let generator = crate::sha256::of_file(&tools.generator).map_err(|e| {
+            format!(
+                "the bindings generator {} cannot be read: {e}",
+                tools.generator.display()
+            )
+        })?;
+        let libclang = find_libclang()?;
+        let overrides = Overrides::from_env();
+        let headers = target::headers(&libclang, target, &overrides, &self.root)?;
+        let compilers = if native {
+            Compilers::find(system)?
+        } else {
+            target::cross_compilers(target, &headers, &overrides)?
+        };
+        // CMake asks for both of its languages' compilers itself.
+        let cpp = resolved.build.units.iter().any(|unit| is_cxx(unit));
+        let mut compiler = compilers.version(cpp)?;
+        let cmake = resolved
+            .build
+            .cmake
+            .as_ref()
+            .map(|_| cmake::Tool::find(&compilers))
+            .transpose()?;
+
+        if let Some(tool) = &cmake {
+            compiler.push_str(&tool.version);
+        }
+
+        let headers_compiler = format!(
+            "{}{}\n{}",
+            version_of(&libclang.clang.to_string_lossy())?,
+            headers.args.join(" "),
+            headers.include.join("\n")
+        );
+        let key = resolved.key(&KeyInputs {
+            source: &source.sha256,
+            generator: &generator,
+            target: &platform,
+            compiler: &compiler,
+            headers_compiler: &headers_compiler,
+        });
+        let parent = self
+            .root
+            .join("builds")
+            .join(&resolved.name)
+            .join(&resolved.version)
+            .join(&platform);
+        let dir = parent.join(&key);
+
+        if dir.is_dir() {
+            return Ok(Built {
+                dir,
+                reused: true,
+            });
+        }
+
+        let staging = Staging::new(&parent, &key)?;
+        let module = staging
+            .path()
+            .join("Extensions")
+            .join("Bindings")
+            .join(&resolved.module);
+
+        std::fs::create_dir_all(&module).map_err(|e| format!("{}: {e}", module.display()))?;
+
+        for (name, text) in &resolved.files {
+            let file = module.join(name);
+
+            std::fs::write(&file, text).map_err(|e| format!("{}: {e}", file.display()))?;
+        }
+
+        generate(
+            &resolved, system, &source, tools, &libclang, &headers, &module,
+        )?;
+        // The recipe's C files, and the wrappers the generator wrote.
+        let extra: Vec<PathBuf> = resolved
+            .build
+            .sources
+            .iter()
+            .map(|name| module.join(name))
+            .chain(Some(module.join(WRAPPERS)).filter(|file| file.is_file()))
+            .collect();
+        let built = match (&resolved.build.cmake, &cmake) {
+            (Some(options), Some(tool)) => {
+                let cross = (!native).then(|| cmake::cross_arguments(target, &compilers));
+
+                cmake::build(&cmake::Job {
+                    tool,
+                    resolved: &resolved,
+                    cmake: options,
+                    system,
+                    tree: &source.tree,
+                    sources: &extra,
+                    folder: &module,
+                    cross: cross.as_deref(),
+                })
+            }
+            _ => compilers.build(&resolved, &source.tree, &extra, system, &module, native),
+        };
+
+        // A header the target's system lacks here is the usual reason another target fails.
+        built.map_err(|error| {
+            if native {
+                return error;
+            }
+
+            format!(
+                "{error}\nnote: the {} library is built for {target} with the headers and \
+                 libraries of that system on this machine; install the development files it \
+                 needs there, or run `{COMMAND}` on a {} machine",
+                resolved.name,
+                system.name()
+            )
+        })?;
+
+        finish(&resolved, &source, &module)?;
+        publish(staging.path(), &dir)?;
+
+        Ok(Built {
+            dir,
+            reused: false,
+        })
+    }
+}
+
+/// Whether the import folder `dir` holds the module `resolved` names, at its version.
+pub(crate) fn holds(dir: &Path, resolved: &Resolved) -> bool {
+    let module = dir
+        .join("Extensions")
+        .join("Bindings")
+        .join(&resolved.module)
+        .join("module.jai");
+
+    std::fs::read_to_string(module).is_ok_and(|text| text.starts_with(&header(resolved)))
+}
+
+/// The first words of a built module's `module.jai`.
+fn header(resolved: &Resolved) -> String {
+    format!(
+        "// {} {}, written by jacket",
+        resolved.name, resolved.version
+    )
+}
+
+/// Copies a built module's folder.
+fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
+    let fail = |path: &Path, e: std::io::Error| format!("{}: {e}", path.display());
+
+    std::fs::create_dir_all(to).map_err(|e| fail(to, e))?;
+
+    for entry in std::fs::read_dir(from).map_err(|e| fail(from, e))? {
+        let entry = entry.map_err(|e| fail(from, e))?;
+        let (path, target) = (entry.path(), to.join(entry.file_name()));
+
+        if path.is_dir() {
+            copy_tree(&path, &target)?;
+        } else {
+            std::fs::copy(&path, &target).map_err(|e| fail(&path, e))?;
+        }
+    }
+
+    Ok(())
+}
+
+impl Cache {
+    /// Fills `out` with the default version of every recipe, built for this machine, as an
+    /// installation ships them: `<out>/<os>-<cpu>/Extensions/Bindings/<Module>`. A module that
+    /// is there already is replaced.
+    ///
+    /// ```ignore
+    /// let built = Cache::user()?.fill(&Recipe::all()?, Path::new("dist/bindings"), &tools)?;
+    /// ```
+    pub fn fill(
+        &self,
+        recipes: &[Recipe],
+        out: &Path,
+        tools: &Tools,
+    ) -> Result<Vec<(String, String)>, String> {
+        let host = target::host();
+        let platform = host
+            .bindings_platform()
+            .ok_or_else(|| format!("jacket builds no libraries for {host}"))?;
+        let dir = out.join(platform);
+        let mut filled = Vec::new();
+
+        for recipe in recipes {
+            let version = recipe.shipped_version();
+            let resolved = recipe.resolve(version, System::host())?;
+            let fetched = self.fetch(&resolved, resolved.sha256.as_deref())?;
+            let built = self.build(recipe, version, Some(&fetched.sha256), tools, host)?;
+            let relative = Path::new("Extensions/Bindings").join(&resolved.module);
+            let module = dir.join(&relative);
+
+            if module.exists() {
+                remove(&module)?;
+            }
+
+            copy_tree(&built.dir.join(&relative), &module)?;
+            filled.push((recipe.name().to_string(), version.to_string()));
+        }
+
+        Ok(filled)
+    }
+}
+
+fn cannot_run(tools: &Tools, error: &std::io::Error) -> String {
+    format!(
+        "could not run the bindings generator {}: {error}",
+        tools.generator.display()
+    )
+}
+
+fn said(output: &std::process::Output) -> String {
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    )
+}
+
+/// The text before the declarations: the imports, the library they bind, the system libraries it
+/// needs and the recipe's own.
+fn preamble(resolved: &Resolved) -> String {
+    let bindings = &resolved.bindings;
+    let mut lines: Vec<String> = bindings
+        .imports
+        .iter()
+        .map(|module| format!("#import \"{module}\";"))
+        .collect();
+
+    lines.push(format!(
+        "{} :: #library \"lib{}\";",
+        bindings.library, resolved.name
+    ));
+
+    let system = resolved
+        .build
+        .libraries
+        .iter()
+        .chain(&resolved.build.frameworks);
+
+    for library in system {
+        lines.push(format!(
+            "link_{} :: #library,system,link_always \"{library}\"; @native(external)",
+            library.to_lowercase()
+        ));
+    }
+
+    if !bindings.preamble.is_empty() {
+        lines.push(bindings.preamble.clone());
+    }
+
+    lines.join("\n")
+}
+
+/// What the generator reads (tools/bindings/generator/jaibindgen.jai).
+fn request(
+    resolved: &Resolved,
+    system: System,
+    source: &Fetched,
+    headers: &Headers,
+    out: &Path,
+) -> serde_json::Value {
+    let mut bindings = resolved.bindings.clone();
+    let inside = |paths: &mut Vec<String>| {
+        for path in paths {
+            *path = format!("source/{path}");
+        }
+    };
+
+    bindings.name.clone_from(&resolved.name);
+    bindings.preamble = preamble(resolved);
+
+    if bindings.folder.is_empty() {
+        inside(&mut bindings.headers);
+    } else {
+        bindings.folder = format!("source/{}", bindings.folder);
+    }
+
+    // A header that starts with `@` is in a pinned folder of its own.
+    bindings.headers.extend(
+        resolved
+            .build
+            .sources
+            .iter()
+            .map(|name| format!("@recipe/{name}")),
+    );
+    let folder = out.parent().unwrap_or(out);
+    let wrappers = if bindings.wrapper_prefix.is_empty() {
+        String::new()
+    } else {
+        folder.join(WRAPPERS).to_string_lossy().into_owned()
+    };
+
+    inside(&mut bindings.includes);
+    inside(&mut bindings.system_includes);
+    inside(&mut bindings.record_constants);
+
+    let header = format!(
+        "// From {0} {1}, by the `{0}` recipe. Do not edit.\n",
+        resolved.name, resolved.version
+    );
+
+    serde_json::json!({
+        "os": system.name(),
+        "system_include_paths": headers.include,
+        "clang_arguments": headers.args,
+        "module": bindings,
+        "pins": [
+            ["source", source.tree.to_string_lossy()],
+            ["recipe", folder.to_string_lossy()],
+        ],
+        "header": header,
+        "output": out.to_string_lossy(),
+        "wrappers": wrappers,
+    })
+}
+
+/// The variable that has the loader find libraries in `dir`.
+///
+/// On a Mac it is the fallback path, which is searched for what is found nowhere else: the generator
+/// names libclang by `@rpath` alone, and a folder searched first would also replace system libraries
+/// (conda's LLVM holds its own `libiconv`) in the generator and in `xcrun`, which it runs.
+fn loader_path(dir: &Path) -> Result<(&'static str, OsString), String> {
+    let name = if cfg!(target_os = "macos") {
+        "DYLD_FALLBACK_LIBRARY_PATH"
+    } else if cfg!(windows) {
+        "PATH"
+    } else {
+        "LD_LIBRARY_PATH"
+    };
+    let mut folders = vec![dir.to_path_buf()];
+
+    if cfg!(windows) {
+        folders.extend(ThisMachine.path_dirs());
+    }
+
+    let joined = std::env::join_paths(folders).map_err(|e| format!("{}: {e}", dir.display()))?;
+
+    Ok((name, joined))
+}
+
+fn generate(
+    resolved: &Resolved,
+    system: System,
+    source: &Fetched,
+    tools: &Tools,
+    libclang: &Libclang,
+    headers: &Headers,
+    staging: &Path,
+) -> Result<(), String> {
+    let file = staging.join("request.json");
+    let out = staging.join("declarations.jai");
+    let text = request(resolved, system, source, headers, &out).to_string();
+
+    std::fs::write(&file, text).map_err(|e| format!("{}: {e}", file.display()))?;
+    let (variable, folders) = loader_path(&libclang.dir)?;
+    let output = Command::new(&tools.generator)
+        .arg(&file)
+        .env(variable, folders)
+        .output()
+        .map_err(|e| cannot_run(tools, &e))?;
+
+    std::fs::remove_file(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+
+    if output.status.success() && out.is_file() {
+        return Ok(());
+    }
+
+    Err(generator_failure(resolved, &said(&output)))
+}
+
+/// The error for a generator that failed saying `said`.
+fn generator_failure(resolved: &Resolved, said: &str) -> String {
+    // What dyld and ld.so print when a library the program links is not there.
+    let unloaded = said.contains("Library not loaded") || said.contains("shared libraries");
+
+    if unloaded && said.contains("libclang") {
+        let missing = crate::prerequisite::missing(&Need::Libclang, "libclang", COMMAND);
+
+        return format!("{missing}\n{}", said.trim());
+    }
+
+    format!(
+        "generating the {} {} bindings failed\n{}",
+        resolved.name,
+        resolved.version,
+        said.trim()
+    )
+}
+
+/// Writes `module.jai`, the helpers and the licenses.
+fn finish(resolved: &Resolved, source: &Fetched, staging: &Path) -> Result<(), String> {
+    let write = |name: &str, text: &str| {
+        let path = staging.join(name);
+
+        std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))
+    };
+    let mut module = format!(
+        "{} from its recipe. Do not edit.\n\n#load \"declarations.jai\";\n",
+        header(resolved)
+    );
+
+    for (name, text) in &resolved.helpers {
+        write(name, text)?;
+        module.push_str("#load \"");
+        module.push_str(name);
+        module.push_str("\";\n");
+    }
+
+    write("module.jai", &module)?;
+
+    for license in &resolved.source.license {
+        let from = source.tree.join(license);
+        let to = staging.join(license.replace('/', "-"));
+
+        std::fs::copy(&from, to).map_err(|e| format!("{}: {e}", from.display()))?;
+    }
+
+    if !resolved.source.notices.is_empty() {
+        let gathered = notices::gather(&source.tree, &resolved.source.notices)?;
+
+        write(notices::FILE, &gathered)?;
+    }
+
+    Ok(())
+}

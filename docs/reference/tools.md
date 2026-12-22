@@ -411,11 +411,12 @@ jacket dep <COMMAND>
 
 | Command | Meaning |
 | --- | --- |
-| `add` | Add a git dependency as a submodule and an entry in `[dependencies]` |
+| `add` | Add a dependency: a git repository as a submodule, or a library jacket builds, and its entry in `[dependencies]` |
 | `remove` | Remove a dependency: its submodule, folder and entry |
 | `list` | Show each dependency's pin and whether it is checked out |
 | `update` | Move dependencies to what their entries now allow |
-| `sync` | Check out every pinned commit, as after a fresh clone |
+| `sync` | Check out every pinned commit, as after a fresh clone, and fetch and build the libraries the program imports |
+| `search` | List the libraries jacket can build, with their tested versions |
 | `check` | Verify `jacket.toml` and the gitlinks agree and no tag has moved (for CI) |
 | `init` | Adopt the submodules already under the module folders |
 
@@ -662,11 +663,13 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `ANDROID_NDK_HOME` | The root folder of the Android NDK (the one with `toolchains/llvm`), whose clang and lld link programs built for Android. | `ANDROID_NDK_ROOT`, else no NDK: an Android build stops and says how to get one | jaic, jacket |
 | `ANDROID_NDK_ROOT` | The older name of `ANDROID_NDK_HOME`, read when that one is not set. | unset | jaic, jacket |
 | `ANDROID_SDK_ROOT` | The older name of `ANDROID_HOME`, read when that one is not set. | unset | jacket |
+| `JACKET_BINDGEN` | The compiled bindings generator `jacket dep sync` builds libraries with. | the `jaibindgen` beside `jacket` | jacket |
 | `JACKET_CHECK_TIME_LIMIT` | Seconds one program check may take when the linter or language server runs compile-time code (`0`: no limit). CI sets it to `0`. | none | jailint, jailsp |
 | `JACKET_IOS_IDENTITY` | The code-signing identity (a name such as `Apple Development: Your Name (TEAMID)`, or its SHA-1) that signs an app built for an iOS device. Jacket never makes certificates. | unset: `jacket build --target ios` stops and says how to name one (the simulator app is signed ad hoc and needs none) | jacket |
 | `JACKET_IOS_PROFILE` | The provisioning profile (`.mobileprovision`) an app built for an iOS device carries and is signed with. The profile names the app's bundle identifier, the devices and the entitlements; download it from your Apple developer account. | `ios/embedded.mobileprovision` beside `jacket.toml` | jacket |
 | `JACKET_NO_UPDATE_CHECK` | Any non-empty value stops `jacket` and `jailsp` from looking for a newer release in the background and from telling you about one (docs/tools/update-notice.md). | unset | jacket, jailsp |
 | `JACKET_OUTPUT_DIR` | Relocates the build output directory (the `native-libs/` lookup and `jacket test --coverage` reports follow it). A relative path is below the checkout the tools and standard library are in, not the working directory. | `target/` in the project | jaic, jacket |
+| `JACKET_RECIPES` | A folder of recipe files (`<name>.toml`) that add to or replace the recipes jacket ships. | unset: only the recipes jacket ships | jacket |
 | `JACKET_TARGET_DIR` | The project output folder `jacket build`, `run`, `test`, `bench` and `doc` write to (docs/tools/output-folder.md). A relative path is from the working directory. | `[output] dir`, else `target/` beside `jacket.toml` | jacket |
 | `JACKET_TARGET_MAX_SIZE` | The size the output folder is kept under (`5 GiB`, `500 MB`; `0`: no limit). Least recently used entries go first. | `[output] max-size`, else `5 GiB` | jacket |
 | `JACKET_TEST_DEPS_DIR` | The folder where `jacket test` keeps the source files each test program read, which `--changed` consults instead of compiling programs again. Point it at a cached folder in CI. | `jacket/test-deps` in the user cache folder | jacket |
@@ -681,7 +684,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JAIC_LINKER` | The program that links executables and libraries. Empty counts as unset. Also the `-linker` flag. | the linker found for the target | jaic |
 | `JAIC_MEMORY_LIMIT` | Stop with exit status 120 once this much memory is allocated: bytes, or a number with a `K`, `M` or `G` suffix; `0` turns every limit off. Child processes inherit it. | unset: the program's own `malloc` calls stop at the machine's physical memory | jaic |
 | `JAIC_MOVE_REALLOC` | With the `move-realloc` build feature: make every `realloc` after the first `n` move its block and fill the old one with `0xDD`, to find code that keeps a pointer across a growth. `0` moves them all. | unset: a block grows in place when the allocator can | jaic |
-| `JAIC_NATIVE_LIBS` | A path list of directories holding the prebuilt third-party native libraries (SDL3, FreeType, ...), replacing the default search. A folder that does not exist is an error. | `native-libs/<os>-<cpu>` beside the library, else under `target/` | jaic |
+| `JAIC_NATIVE_LIBS` | A path list of directories holding the prebuilt third-party native libraries (FreeType, mbedTLS, ...), replacing the default search. A folder that does not exist is an error. | `native-libs/<os>-<cpu>` beside the library, else under `target/` | jaic |
 | `JAIC_PRELUDE` | The prelude file to load instead of the library's own, as a path (relative paths are taken from the library root). | the library's `prelude/module.jai`, else `Preload.jai` | jaic, jailint, jailsp |
 | `JAIC_PROC_SCRAMBLE` | A seed that makes the compiler leave gaps between the procedure ids it hands out, so output that depends on procedure order rather than on the procedures changes (`tools/differential/determinism.py`). | unset | jaic |
 | `JAIC_PROGRESS` | The build status lines: `off`, `plain` or `live`, whatever stderr is (`-quiet` still wins). | by terminal: a live status line on one, nothing otherwise | jaic, jacket |
@@ -722,6 +725,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JACKET_NEEDS` | The capabilities this machine has, as a comma-separated list (`gpu,audio_device,display`): added to `jacket test --needs`, over `[test] needs`, and given to every program `jacket test` runs, so a smoke program that finds a promised device missing fails instead of skipping (`needs_declared` in `Extensions/System`). | unset | jacket, tests |
 | `JACKET_STDLIB_TARGETS_PART` | `K/N`: the stdlib-by-target check takes every Nth module and target pair from the Kth, so CI can split it. | `1/1` | tests |
 | `JACKET_TEST_BACKEND` | Starts every `jaic` the `jaic-cli` tests run with `-unoptimized_backend NAME`: NAME writes the unoptimized builds whose test names no `-backend`, and optimized ones stay with LLVM. `jaic` itself never reads it. The `direct-default` CI job sets `direct`. | unset: each build uses the backend `jaic` chooses | tests |
+| `JACKET_TEST_BINDGEN` | A compiled `jaibindgen` (`tools/bindings/generator/jaibindgen.jai`) for the test that fetches, generates and compiles a recipe's library. | unset: the end-to-end recipe test is not run | tests |
 | `JACKET_TEST_CHANGED` | A JSON list of changed paths for the CI test-selection helper (`tools/ci/select_tests.py`); narrows stdlib tests before partitioning. | unset: the full test catalogue | tests |
 | `JACKET_TEST_CODEGEN_UNITS` | Passes `-codegen_units N` to the native build tests, to run them split into several modules. | unset | tests |
 | `JACKET_TEST_REQUIRE_DATABASE` | When set, a Postgres test fails instead of skipping when `JACKET_DATABASE_URL` is unset or empty. Only the CI job that starts a database sets it. | unset: a Postgres test without `JACKET_DATABASE_URL` skips | tests |
@@ -761,6 +765,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `CC` | The C compiler the native tests build their helper libraries with. | `cc` | tests |
 | `CI` | Set by CI services: the build status lines are plain, no update notice is shown, and a missing test tool fails instead of skipping. | unset | jaic, jacket, jailsp, tests |
 | `CLICOLOR_FORCE` | The same as `FORCE_COLOR`. | unset | jaic, jailint |
+| `CMAKE_GENERATOR` | The build system CMake writes, for a library `jacket dep sync` builds with it. | CMake's own choice | jacket |
 | `COLUMNS` | The width the live status line is fitted to. | the terminal's width | jaic |
 | `ConEmuANSI` | `ON` marks a Windows console that takes ANSI control codes. | unset | jaic, jacket, jailint |
 | `DEVELOPER_DIR` | The Xcode installation whose SDK and libclang jaic uses. | `xcode-select -p` | jaic |

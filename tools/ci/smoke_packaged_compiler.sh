@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the packaged compiler (PACKAGE_DIR) outside the checkout: formatter, interpreter, linter, bindings
-# generator, WebGPU, SDL3, the shipped native libraries and, on a static-LLVM build, built executables.
+# generator, WebGPU, the shipped native libraries and, on a static-LLVM build, built executables.
 # Needs NAME (the matrix leg), LLVM (the matrix's LLVM archive; empty for none), PACKAGE_DIR.
 set -eo pipefail
 exe=""
@@ -11,6 +11,8 @@ cp examples/compile-time-record/main.jai "$work/main.jai"
 jaic="$PWD/$PACKAGE_DIR/jaic$exe"
 jailint="$PWD/$PACKAGE_DIR/jailint$exe"
 jaifmt="$PWD/$PACKAGE_DIR/jaifmt$exe"
+# jacket runs the bindings generator from beside itself.
+test -x "$PWD/$PACKAGE_DIR/jaibindgen$exe" || { echo "the archive has no jaibindgen" >&2; exit 1; }
 jacket="$PWD/$PACKAGE_DIR/jacket$exe"
 cd "$work"
 # `jacket debugger` finds the archive's debugger visualizers (docs/targets/debugger-visualizers.md).
@@ -81,12 +83,6 @@ set +e
 status=$?
 set -e
 test "$status" = 0 || test "$status" = 77
-# SDL3 is source-built and packaged on all six current release targets. Audit every
-# declared runtime export and artifact hash, then compile/run ABI + headless tests
-# with the packaged static archive, outside the checkout and without system SDL3.
-python3 "$GITHUB_WORKSPACE/tools/bindings/run_sdl3.py" --jaic "$jaic" \
-  --native "$GITHUB_WORKSPACE/$PACKAGE_DIR/native-libs/$NAME" \
-  --platform "$NAME" --work "$work/sdl3"
 # Simp and the stb libraries need nothing beyond the archive either: `jaic -interp` loads
 # the packaged shared libraries, and the built executable links the static ones.
 cp "$GITHUB_WORKSPACE/stdlib/Simp/tests/image.jai" simp-image.jai

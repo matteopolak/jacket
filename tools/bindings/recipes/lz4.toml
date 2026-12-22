@@ -1,0 +1,36 @@
+# LZ4, a fast block compressor. docs/tools/recipes.md describes the format.
+description = "Fast block and frame compression"
+module = "LZ4"
+default = "1.11.1"
+systems = ["macos", "linux", "windows", "ios", "android", "wasm"]
+
+[source]
+repository = "https://github.com/lz4/lz4"
+tag = "v{version}"
+url = "https://github.com/lz4/lz4/releases/download/{tag}/lz4-{version}.tar.gz"
+root = "lz4-{version}"
+license = ["lib/LICENSE"]
+
+# Tested versions and the sha256 of their source archives.
+[versions]
+"1.8.3" = "33af5936ac06536805f9745e0b6d61da606a1f8b4cc5c04dd3cbaca3b9b4fc43"
+"1.9.4" = "0b0e3aa07c8c063ddf40b082bdf7e37a1562bda40a0ff5272957f3e987e0e54b"
+"1.10.0" = "537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b"
+"1.11.1" = "683fed08a844ad012196381e40badf80c0bbe4962959761416d41c9e67d77ec7"
+
+[bindings]
+headers = ["lib/lz4.h", "lib/lz4hc.h"]
+library = "liblz4"
+
+[build]
+include = ["lib"]
+units = ["lib/lz4.c", "lib/lz4hc.c", "lib/lz4frame.c", "lib/xxhash.c"]
+
+# Exports the API from the DLL.
+[build.windows]
+defines = ["LZ4_DLL_EXPORT=1"]
+
+# 1.8 has no release asset.
+[[when]]
+versions = "<1.9"
+source.url = "https://github.com/lz4/lz4/archive/refs/tags/{tag}.tar.gz"

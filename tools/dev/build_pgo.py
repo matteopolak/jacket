@@ -454,7 +454,7 @@ LINT_TRAINING_FLAGS = ("--color", "never", "--check-time-limit", "0")
 # are the modules the linter's hot paths run on: generic containers and macros (`Basic`, `Math`,
 # `Hash_Table`), metaprogramming-heavy format code (`Json`, `Toml`, `Csv`, `Args`, `Regex`,
 # `Jai_Format`) and time and compression code with heavy arithmetic and bit twiddling (`Time`,
-# `Deflate`). Bindings and generated code (`Postgres`, `SDL3`, `Vulkan`, `POSIX`) add volume, not
+# `Deflate`). Bindings and generated code (`Postgres`, `Vulkan`, `POSIX`) add volume, not
 # coverage. Paths are relative to the repository root.
 LINT_TRAINING_PATHS = (
     "stdlib/Basic",

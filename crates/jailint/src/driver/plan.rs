@@ -149,6 +149,7 @@ fn program_inputs(options: &Options, configs: &Configs, path: &Path) -> ProgramI
             import_paths: paths.clone(),
         })
         .collect();
+    inputs.bindings.clone_from(&configs.at(path).bindings);
     inputs.extra.extend(options.import_dirs.iter().cloned());
     inputs
 }
