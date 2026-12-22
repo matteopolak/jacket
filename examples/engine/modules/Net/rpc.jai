@@ -36,9 +36,9 @@ rpc_send :: (net: *Net, name: string, value: $T, target: u32 = RPC_SERVER, relia
 
     payload: Byte_Writer;
     payload.data.allocator = temp;
-    entity_map = net_entity_map(net);
+    wire_map = net_wire_map(net);
     encode_struct(*payload, entry.codec, cast(*u8) *value);
-    entity_map = .{};
+    wire_map = .{};
 
     sender: u32 = net.client_id;
 
@@ -106,10 +106,10 @@ dispatch_rpc :: (net: *Net, id: u32, sender: u32, payload: [] u8) {
     if entry.codec.info.initializer entry.codec.info.initializer(memory);
     else memset(memory, 0, size);
 
-    entity_map = net_entity_map(net);
+    wire_map = net_wire_map(net);
     ok := decode_struct(payload, entry.codec, memory);
 
-    entity_map = .{};
+    wire_map = .{};
     if !ok return;
 
     entry.handler(net.game, sender, memory);

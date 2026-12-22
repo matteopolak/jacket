@@ -188,6 +188,24 @@ load_asset_file :: (assets: *Assets, type: *Asset_Type, path: string) -> bool {
     return type.load_file != null && type.load_file(assets, type, path);
 }
 
+// The two numbers of the handle to the asset called `name`, loading the file of that name if the
+// pool has none. When there is no such asset the handle waits for it (`reserve_missing`), keeping the
+// name, and `loaded` is false. Without `load_files` no file is read, now or later.
+asset_handle_by_name :: (assets: *Assets, type: *Asset_Type, name: string, load_files := true) -> index: u32, generation: u32, loaded: bool {
+    pool := type.pool(assets, type);
+    index := find_slot(pool, name);
+    file := load_files && asset_type_for_file(name) == type;
+
+    if index < 0 && file && load_asset_file(assets, type, name) index = find_slot(pool, name);
+
+    if index >= 0 return cast(u32) index, pool.generations[index], true;
+
+    waiting, generation := type.reserve(pool, name);
+    if file pool.sources[waiting].path = intern(name);
+
+    return waiting, generation, false;
+}
+
 // The index of the live asset in `pool` with this name, or -1.
 find_slot :: (pool: *Pool_Base, name: string) -> s64 {
     for pool.names if it == name && pool.alive[it_index] return it_index;

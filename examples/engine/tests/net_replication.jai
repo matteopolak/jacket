@@ -74,6 +74,84 @@ entities_and_components_reach_every_client :: (t: *Test) {
     for client: rig.clients assert(net_remote_count(client.net) == 4);
 } @test
 
+Net_Look :: struct @Replicated {
+    paint: Material_Handle;
+    trim: [2] Material_Handle;
+}
+
+Net_Paint :: struct {
+    material: Material_Handle;
+}
+
+// Each side loads its assets in an order of its own, so their handles differ.
+net_paint_game :: (game: *Game, names: ..string) {
+    for names add_material(*game.assets, .{}, it);
+}
+
+painted_by_rpc: string;
+
+assets_arrive_as_the_assets_with_the_same_names :: (t: *Test) {
+    net_replicate(Net_Look);
+
+    rig := net_rig(1, .{ latency = 0.02 });
+
+    defer net_rig_free(rig);
+    client := net_rig_client(rig);
+    server := rig.server.game;
+
+    net_paint_game(server, "red", "green", "blue");
+    net_paint_game(client.game, "blue", "red", "green");
+
+    red := find(*server.assets.materials, "red");
+    green := find(*server.assets.materials, "green");
+    blue := find(*server.assets.materials, "blue");
+    thing := spawn_with(*server.world, Transform.{}, Net_Look.{ paint = red, trim = .[green, .{}] }, Networked.{});
+
+    net_rig_run(rig, 60);
+
+    copy := net_remote_entity(client.net, net_id_of(server, thing));
+
+    expect_look(client.game, copy, "red", "green", "");
+
+    get(*server.world, thing, Net_Look).paint = blue;
+    net_rig_run(rig, 60);
+    expect_look(client.game, copy, "blue", "green", "");
+
+    // An asset the client does not have yet is waited for.
+    add_material(*server.assets, .{}, "gold");
+    get(*server.world, thing, Net_Look).paint = find(*server.assets.materials, "gold");
+    net_rig_run(rig, 60);
+    expect_look(client.game, copy, "gold", "green", "");
+    waiting := get(*client.game.world, copy, Net_Look).paint;
+
+    expect(get(*client.game.assets.materials, waiting) == null);
+    add_material(*client.game.assets, .{}, "gold");
+    expect(get(*client.game.assets.materials, waiting) != null);
+
+    // An RPC carries the name too.
+    handler :: (game: *Game, sender: u32, message: *Net_Paint) {
+        painted_by_rpc = name_of(*game.assets.materials, message.material);
+    }
+
+    rpc_register(rig.server.net, "paint", Net_Paint, handler);
+    rpc_register(client.net, "paint", Net_Paint, handler);
+    rpc_send(client.net, "paint", Net_Paint.{ find(*client.game.assets.materials, "green") });
+    net_rig_run(rig, 30);
+    expect(painted_by_rpc == "green", painted_by_rpc);
+} @test
+
+expect_look :: (game: *Game, e: Entity, paint: string, first: string, second: string, loc := #caller_location) {
+    look := get(*game.world, e, Net_Look);
+
+    assert(look != null, "no look", loc = loc);
+
+    materials := *game.assets.materials;
+    seen := tprint("%, %, %", name_of(materials, look.paint), name_of(materials, look.trim[0]), name_of(materials, look.trim[1]));
+    wanted := tprint("%, %, %", paint, first, second);
+
+    assert(seen == wanted, "the client shows %, not %", seen, wanted, loc = loc);
+}
+
 Net_Follow :: struct @Replicated {
     target: Entity;
 }

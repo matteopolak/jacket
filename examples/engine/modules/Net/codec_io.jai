@@ -42,17 +42,25 @@ put_scalar :: (w: *Byte_Writer, f: *Field_Codec, kind: Wire_Kind, p: *u8) {
         case .QUAT3; put_fixed32(w, pack_quaternion(<<cast(*Quat) p));
         case .ENTITY;
             id: u32;
-            if entity_map.to_wire id = entity_map.to_wire(entity_map.user, <<cast(*Entity) p);
+            if wire_map.entity_to_wire id = wire_map.entity_to_wire(wire_map.user, <<cast(*Entity) p);
 
             put_varint(w, cast(u64) id);
         case .STRING;
-            text := <<cast(*string) p;
+            put_text(w, <<cast(*string) p);
+        case .ASSET;
+            name: string;
+            if wire_map.asset_to_wire name = wire_map.asset_to_wire(wire_map.user, f.handle, p);
 
-            put_varint(w, cast(u64) text.count);
-            put_bytes(w, cast([] u8) text);
+            put_text(w, name);
         case .STRUCT; encode_struct(w, f.nested, p, null);
         case .ARRAY; assert(false, "arrays do not nest");
     }
+}
+
+// Writes a string as its length and bytes.
+put_text :: (w: *Byte_Writer, text: string) {
+    put_varint(w, cast(u64) text.count);
+    put_bytes(w, cast([] u8) text);
 }
 
 // Reads a value of `kind` (no tag) into memory.
@@ -71,7 +79,7 @@ get_scalar :: (r: *Byte_Reader, f: *Field_Codec, kind: Wire_Kind, p: *u8) {
             id := cast(u32) get_varint(r);
             entity: Entity;
 
-            if entity_map.from_wire entity = entity_map.from_wire(entity_map.user, id);
+            if wire_map.entity_from_wire entity = wire_map.entity_from_wire(wire_map.user, id);
 
             (<<cast(*Entity) p) = entity;
         case .STRING;
@@ -81,6 +89,13 @@ get_scalar :: (r: *Byte_Reader, f: *Field_Codec, kind: Wire_Kind, p: *u8) {
                 target := cast(*string) p;
                 target.* = intern(cast(string) bytes);
             }
+        case .ASSET;
+            name := cast(string) get_block(r);
+
+            if r.failed return;
+
+            if wire_map.asset_from_wire wire_map.asset_from_wire(wire_map.user, f.handle, name, p);
+            else memset(p, 0, f.size);
         case .STRUCT;
             block := get_block(r);
             sub := reader_of(block);
@@ -142,12 +157,12 @@ encode_field :: (w: *Byte_Writer, f: *Field_Codec, value: *u8, baseline: *u8) {
 
 // Writes a repeated field.
 encode_array :: (w: *Byte_Writer, f: *Field_Codec, p: *u8) {
-    if f.element == .STRUCT || f.element == .STRING {
+    if f.element == .STRUCT || f.element == .STRING || f.element == .ASSET {
         for 0..f.count - 1 {
             put_tag(w, f.number, .LENGTH);
 
-            if f.element == .STRING {
-                put_scalar(w, f, .STRING, p + it * f.element_stride);
+            if f.element != .STRUCT {
+                put_scalar(w, f, f.element, p + it * f.element_stride);
             } else {
                 mark := begin_block(w);
                 encode_struct(w, f.nested, p + it * f.element_stride, null);
@@ -205,7 +220,7 @@ decode_array_element :: (r: *Byte_Reader, f: *Field_Codec, p: *u8, type: Wire_Ty
         return;
     }
 
-    if type == .LENGTH && f.element != .STRUCT && f.element != .STRING {
+    if type == .LENGTH && f.element != .STRUCT && f.element != .STRING && f.element != .ASSET {
         // A packed run of scalars.
         block := get_block(r);
         sub := reader_of(block);
@@ -252,6 +267,7 @@ proto_type :: (f: *Field_Codec, kind: Wire_Kind) -> string {
         case .QFLOAT; return "sint64";
         case .QUAT3; return "fixed32";
         case .ENTITY; return "uint32";
+        case .ASSET; return "string";
         case .STRUCT; return f.nested.name;
         case .ARRAY; return "bytes";
     }

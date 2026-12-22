@@ -188,6 +188,7 @@ Scenes saved with the old `Text_Label` component load as `Text`.
 - **Net:**
   - Components marked `@Replicated` reach clients without hand-written messages. Their protobuf schema is generated
     from type info.
+  - Asset handles travel as the asset's name, as in scenes, so give assets the same names on both ends.
   - Clients predict their own player and reconcile with the server. They interpolate everyone else.
   - Interest management limits what each client receives.
   - Transport is UDP natively and WebSocket in the browser. Tests run a server and several clients in one process

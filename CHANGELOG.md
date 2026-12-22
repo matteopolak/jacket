@@ -118,6 +118,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - Adding a timeline track during a preview no longer makes the previewed values permanent.
 - Engine scenes warn once about each component member they cannot save.
 - Entity references in replicated engine components reach clients instead of arriving empty.
+- Engine asset handles replicate by name, so a client no longer shows a different asset.
 - The editor no longer overwrites a settings file it cannot read or parse, and says why.
 - Engine games play sound again after the audio device goes away and returns.
 - Engine scenes save animation clips, skeletons and graphs by name, so reopening keeps them.

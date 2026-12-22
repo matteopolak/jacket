@@ -666,8 +666,8 @@ send_snapshot :: (net: *Net, client: *Net_Client) {
     sent := 0;
     budget := config.bandwidth_budget;
 
-    entity_map = net_entity_map(net);
-    defer entity_map = .{};
+    wire_map = net_wire_map(net);
+    defer wire_map = .{};
 
     for candidates {
         entry := *net.entities[it.slot];
@@ -716,8 +716,8 @@ send_spawn :: (net: *Net, client: *Net_Client, entry: *Server_Entity, state: *En
     put_varint_field(*w, 2, entry.owner);
     put_varint_field(*w, 3, tick);
 
-    entity_map = net_entity_map(net);
-    defer entity_map = .{};
+    wire_map = net_wire_map(net);
+    defer wire_map = .{};
 
     for net.schema.components {
         if !state_has(state, it_index) continue;

@@ -1204,23 +1204,12 @@ read_handle :: (reader: *Reader, type: *Asset_Type, data: *u8, value: *Value, pa
         return true;
     }
 
-    pool := type.pool(reader.assets, type);
-    index := find_slot(pool, name);
+    loaded: bool;
+    raw[0], raw[1], loaded = asset_handle_by_name(reader.assets, type, name);
 
-    if index < 0 && asset_type_for_file(name) == type && load_asset_file(reader.assets, type, name) index = find_slot(pool, name);
+    if !loaded warn(reader, "% names the % '%', which is not loaded", path, type.name, name);
 
-    if index >= 0 {
-        raw[0], raw[1] = cast(u32) index, pool.generations[index];
-        return true;
-    }
-
-    // Keep the reference: a handle that waits for the asset, and saves its name again.
-    raw[0], raw[1] = type.reserve(pool, name);
-    if asset_type_for_file(name) == type pool.sources[raw[0]].path = intern(name);
-
-    warn(reader, "% names the % '%', which is not loaded", path, type.name, name);
-
-    return false;
+    return loaded;
 }
 
 // --- TOML ---

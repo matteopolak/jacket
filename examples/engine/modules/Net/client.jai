@@ -305,9 +305,9 @@ apply_component_updates :: (net: *Net, state: *Entity_State, base: *Entity_State
             init_default(*schema.components[i], target);
         }
 
-        entity_map = net_entity_map(net);
+        wire_map = net_wire_map(net);
         decode_struct(data, schema.components[i].codec, target);
-        entity_map = .{};
+        wire_map = .{};
         state_set(state, i, true);
     }
 }
@@ -772,8 +772,75 @@ send_connect :: (net: *Net) {
 }
 
 // The map `net` encodes and decodes with.
-net_entity_map :: (net: *Net) -> Entity_Map {
-    return .{ net, entity_to_wire, wire_to_entity };
+net_wire_map :: (net: *Net) -> Wire_Map {
+    return .{ net, entity_to_wire, wire_to_entity, asset_to_wire, wire_to_asset };
+}
+
+// Asset handles travel as the asset's name, as scenes hold them.
+asset_to_wire :: (user: *void, handle: *Type_Info_Struct, value: *u8) -> string {
+    net := cast(*Net) user;
+    raw := cast(*u32) value;
+
+    if !raw[1] return "";
+
+    type := asset_type_of(handle);
+
+    if !type {
+        warn_unsent_asset(handle, "is not a registered asset type");
+        return "";
+    }
+
+    name := slot_name(type.pool(*net.game.assets, type), raw[0], raw[1]);
+    if !name.count warn_unsent_asset(handle, "has no name or was removed");
+
+    return name;
+}
+
+// The handle here of the asset the other side named. A client loads or waits for one it does not
+// have, as a scene does. A server only takes what it already has, so that a client cannot make it
+// read files or fill its pools.
+wire_to_asset :: (user: *void, handle: *Type_Info_Struct, name: string, value: *u8) {
+    net := cast(*Net) user;
+    raw := cast(*u32) value;
+    raw[0], raw[1] = 0, 0;
+
+    type := asset_type_of(handle);
+    if !type || !name.count return;
+
+    pool := type.pool(*net.game.assets, type);
+    index := find_slot(pool, name);
+
+    if index < 0 index = find_missing(pool, name);
+
+    if index >= 0 {
+        raw[0], raw[1] = cast(u32) index, pool.generations[index];
+        return;
+    }
+
+    if net.role == .SERVER return;
+
+    loaded: bool;
+    raw[0], raw[1], loaded = asset_handle_by_name(*net.game.assets, type, name, load_files = is_inside_root(name));
+
+    if !loaded log("Net: the % '%' is not loaded", type.name, name, level = .WARNING);
+}
+
+// Whether a path someone else sent stays under the asset root.
+is_inside_root :: (path: string) -> bool {
+    if path.count == 0 || path[0] == #char "/" || path[0] == #char "\\" return false;
+    if path.count > 1 && path[1] == #char ":" return false;
+
+    return !contains(path, "..");
+}
+
+// The handle types whose unsent values have been reported.
+unsent_assets: [..] *Type_Info_Struct;
+
+warn_unsent_asset :: (handle: *Type_Info_Struct, why: string) {
+    for unsent_assets if it == handle return;
+    array_add(*unsent_assets, handle,, context.default_allocator);
+
+    log("Net: a handle to '%' that % is sent empty", handle_target(handle).name, why, level = .WARNING);
 }
 
 // Entity handles inside components travel as network ids.
