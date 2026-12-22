@@ -107,7 +107,10 @@ binding_normalize_options :: (state: *Binding_Options_Normalization) -> bool {
     if options.os != .WINDOWS && !options.static_library_suffix options.static_library_suffix = ".a";
     if options.os == .ANDROID && !options.shared_library_suffix options.shared_library_suffix = ".so";
 
-    needs_system_roots := options.system_library_search_paths.count == 0;
+    // The folders of the target's SDK are only for finding the libraries the options name.
+    names_system_libraries := options.system_libraries.count > 0 || options.system_library_names.count > 0;
+    needs_system_roots := names_system_libraries && options.system_library_search_paths.count == 0;
+
     if needs_system_roots && (options.os == .MACOS || options.os == .IOS || options.os == .ANDROID) {
         generic, platform, found := gp_libc_paths(options.os, options.cpu, triple);
         if !found return false;
