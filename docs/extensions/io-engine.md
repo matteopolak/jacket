@@ -1,14 +1,9 @@
 # Io
 
-`Extensions/Io` provides cooperative fibers on a per-thread scheduler, and blocking-style IO on a completion engine.
-
-- Fibers: `io_run`, `spawn`, `sleep`, `cancel`, `Channel(T)`, `Wait_Group`, `Fiber_Mutex`, `Condition` and `with_grace`.
-- IO: TCP, Unix sockets, files, name lookups, deadlines and cancellation.
-- Engines: io_uring and epoll on Linux, kqueue on macOS, and completion ports with optional IoRing for files on Windows.
-
-A common `Reader` and `Writer` cover files, TCP and pipes. The module is built on the fiber intrinsics and is a compile error on wasm. Shared rules are in the [README](README.md#conventions-of-io-tls-http-and-json).
+`Extensions/Io` runs cooperative fibers on a per-thread scheduler and gives them IO that reads like blocking calls on top of a completion engine: TCP, Unix sockets, files, name lookups, deadlines and cancellation, with `Channel(T)`, `Wait_Group`, `Fiber_Mutex`, `Condition` and `with_grace` for the fibers, and a common `Reader` and `Writer` over files, TCP and pipes. The engine is io_uring or epoll on Linux, kqueue on macOS and completion ports on Windows, with IoRing for files where it exists. The module uses fiber intrinsics and is a compile error on wasm, and the rules it shares with TLS, HTTP and Json are in the [README](README.md#conventions-of-io-tls-http-and-json).
 
 ```jai
+#import "Basic";
 Io :: #import "Extensions/Io";
 
 handle :: (conn: Io.Tcp_Stream) {
@@ -17,56 +12,52 @@ handle :: (conn: Io.Tcp_Stream) {
     while true {
         count, error := Io.read(conn, buffer);
         if error != .NONE || count == 0 return;       // 0 is the peer closing
-        Io.write(conn, .{ count, buffer.data });       // sends all of it
+        Io.write(conn, array_view(buffer, 0, count)); // sends all of it
     }
 }
 
 main :: () {
     Io.io_run(() {
-        listener, error := Io.tcp_listen(":8080");
-        while true {
-            conn, error := Io.accept(listener);
-            if error != .NONE break;
-            Io.spawn(handle, conn);
-        }
+        listener, error := Io.tcp_listen("127.0.0.1:0");
+        assert(error == .NONE);
+        defer Io.close(listener);
+        Io.spawn(serve, listener);
+
+        address, _ := Io.local_address(listener);
+        client, failure := Io.connect(address);
+        assert(failure == .NONE);
+        defer Io.close(client);
+
+        Io.write(client, cast([] u8) "ping");
+        buffer: [4] u8;
+        count, _ := Io.read_full(client, buffer);
+        print("got %\n", string.{ count, buffer.data });
     });
+}
+
+serve :: (listener: Io.Tcp_Listener) {
+    conn, error := Io.accept(listener);
+    if error == .NONE handle(conn);
 }
 ```
 
-Everything that waits must run on a fiber inside `io_run`. A wait blocks only that fiber and returns its result plus an `Io_Error`.
+```text
+got ping
+```
+
+Everything that waits has to run on a fiber inside `io_run`. A wait blocks only that fiber and returns its result with an `Io_Error`.
 
 ## Fibers
 
-- `io_run(proc)` returns when the root fiber returns, canceling and draining the rest. The scheduler lives in `context.io_scheduler` and runs on the thread's own stack. Fibers never move between threads.
-- `io_run_threads(n, proc)` runs one scheduler per thread. Listen with `reuse_port = true` in each.
-- With nothing ready, the thread waits in the engine until the next timer. With nothing ready, no timers and nothing pending, the program prints a deadlock message and exits 1.
-- `.CANCELED` after `cancel(handle)` is sticky for that fiber. `.CLOSED` is a closed channel. A stale `Fiber_Handle` is ignored.
-- Each fiber gets a copy of the spawner's `context` with its own temporary storage. `in_scheduler()` tells code whether it runs on a fiber.
-- `make_pipe()` returns two connected in-memory `*Pipe_Stream` ends, which lets the [HTTP test client](http-server.md#testing) run without a socket.
-- `release_unused_stack()` returns the pages below the running frames to the system. Call it for a fiber about to wait a long time.
+`io_run(proc)` returns when the root fiber does, canceling and draining the rest. The scheduler lives in `context.io_scheduler` and runs on the thread's own stack, fibers never moving between threads, and `io_run_threads(n, proc)` runs one per thread (listen with `reuse_port = true` in each). With nothing ready the thread waits in the engine until the next timer, and with nothing ready, no timers and nothing pending the program prints a deadlock message and exits 1. `cancel(handle)` gives that fiber `.CANCELED` from then on, a closed channel is `.CLOSED` and a stale `Fiber_Handle` is ignored. Each fiber gets a copy of the spawner's `context` with its own temporary storage, and `in_scheduler()` says whether code is on one. `make_pipe()` returns two connected in-memory `*Pipe_Stream` ends, which is how the [HTTP test client](http-server.md#testing) runs without a socket, and `release_unused_stack()` gives the pages below the running frames back to the system, for a fiber about to wait a long time.
 
-### Stack overflow
-
-Each fiber has its own stack with a guard region. A fiber that overflows its stack ends the program with `fatal: fiber stack overflow` (exit code 139).
-
-- On POSIX, a signal handler on an alternate stack reports it.
-- On Windows, the exception is delivered on the overflowing stack, so the guard region holds 128 KiB of ordinary memory for the dispatcher below a `PAGE_GUARD` page, and a vectored exception handler (`overflow.jai`) reports it. Without that room the process ends with a bare `0xC0000005`.
+Each fiber's stack has a guard region, and overflowing it ends the program with `fatal: fiber stack overflow` (exit code 139), reported on POSIX by a signal handler on an alternate stack. Windows delivers the exception on the overflowing stack, so the guard holds 128 KiB of ordinary memory for the dispatcher below a `PAGE_GUARD` page and a vectored handler (`overflow.jai`) reports it; without that room the process ends with a bare `0xC0000005`.
 
 ## Readers, writers and deadlines
 
-`Reader` and `Writer` are small vtables, so you can add sources. A TLS stream is one. `reader_of(x)` and `writer_of(x)` wrap `*Io_File`, `Tcp_Stream` and `*Pipe_Stream`.
+`Reader` and `Writer` are small vtables, so sources can be added, a TLS stream being one, and `reader_of` and `writer_of` wrap `*Io_File`, `Tcp_Stream` and `*Pipe_Stream`. They offer `read` (0 is the end), `read_full`, `write` (all of it), `write_some`, `close`, `wait_readable` (returns when a read wouldn't wait, which the HTTP server uses to keep idle connections without buffers), `read_all`, `read_file`, `write_file` and `read_json`. A reader and writer over one TCP stream share the connection, so close only one.
 
-Operations:
-
-- `read` (0 is the end), `read_full`
-- `write` (all of it), `write_some`
-- `close`
-- `wait_readable`, which returns when a read would not wait. The HTTP server uses it to keep idle connections bufferless.
-- `read_all`, `read_file`, `write_file`, `read_json`
-
-A reader and writer over one TCP stream share the connection, so close only one.
-
-```jai
+```jai fragment
 file, error := Io.open_file("log.txt", .READ);
 defer Io.close(*file);
 source := Io.reader_of(*file);
@@ -74,45 +65,18 @@ rest, error = Io.read_all(source);
 Io.with_deadline(2000, #code { count, error = Io.read(source, buffer); });   // .TIMED_OUT
 ```
 
-`open_stream_file(path)` opens a terminal, FIFO or `/dev/stdin` for non-blocking reads from the current position (no `pread`), so a fiber can wait on a line without stalling the others. It is POSIX only; Windows returns `.UNSUPPORTED`. The descriptor stays non-blocking while open, so nothing else should read it meanwhile. Closing a duplicated stdin restores its flags.
+`open_stream_file(path)` opens a terminal, FIFO or `/dev/stdin` for non-blocking reads from the current position, so a fiber can wait for a line without stalling others. It's POSIX only (`.UNSUPPORTED` on Windows) and the descriptor stays non-blocking while open, so nothing else should read it meanwhile; closing a duplicated stdin restores its flags.
 
-### Deadlines, cancellation and conditions
+`with_deadline` limits every IO call and `sleep` in its block, the earlier one winning when they nest, and an expired deadline fails a call before it starts. The body is a `#code` argument, so assign to variables declared before it and don't `return` inside. Blocking channel, wait group, mutex and `Condition` operations return `.TIMED_OUT` when their budget expires, though one that's ready completes without waiting. `cancel(fiber)` ends the fiber's current IO with `.CANCELED` and fails later IO the same way, `with_grace(ms, #code {...})` runs cleanup after a deadline or cancel with its own limit, a cancel arriving meanwhile applying when the outermost grace ends, and a `notify_one` or `notify_all` with no waiter is lost, so loop on your own state. A budget too large for the scheduler's nanosecond clock saturates rather than wrapping.
 
-- `with_deadline` limits every IO call and `sleep` in the block. When deadlines nest, the earlier one wins. An expired deadline fails a call before it starts. The body is a `#code` argument: assign to variables declared before it, and do not `return` inside.
-- Blocking channel, wait-group and mutex operations also return `.TIMED_OUT` when their enclosing budget expires. An immediately ready synchronization operation can complete without waiting.
-- `cancel(fiber)` ends the fiber's current IO with `.CANCELED` and fails later IO the same way.
-- `with_grace(ms, #code {...})` runs cleanup after a deadline or cancel has fired, with its own limit. A cancel that arrives meanwhile applies when the outermost grace block ends.
-- `Condition` (`wait`, `notify_one`, `notify_all`) follows the same deadline rules as other blocking synchronization. A notify with no waiter is lost, so loop on your own state.
+## Sockets and files
 
-### Sockets and files
+`connect_unix(path)` and `unix_listen(path, backlog, replace)` return the same `Tcp_Stream` and `Tcp_Listener`, the listen failing with `.ADDRESS_IN_USE` if the file exists unless `replace`, and closing never removes it; Windows doesn't support them. `resolve_all(host, port)` resolves with `getaddrinfo` on helper threads (up to 8), returning up to 16 addresses with IPv6 and IPv4 alternating (RFC 8305), lookups of one name sharing a job, and `resolve` gives one, IPv4 preferred. `connect("host:port")` and `connect(host, port)` try the first address at once and the next after 250 ms or when an attempt fails, the first connection winning and the others closed, and if all fail you get the last error; `with_deadline` and `cancel` end the whole call. io_uring and Windows do file IO in the kernel, while epoll and kqueue can't tell when a regular file would block, so reads and writes over 32 KiB go to a file thread pool and shorter ones run inline.
 
-- **Unix sockets.** `connect_unix(path)` and `unix_listen(path, backlog, replace)` return the same `Tcp_Stream` and `Tcp_Listener`. `unix_listen` fails with `.ADDRESS_IN_USE` if the file exists, unless `replace = true`. The file is never removed on close. Not supported on Windows.
-- **Names.** `resolve_all(host, port)` resolves names with `getaddrinfo` on helper threads (up to 8) and returns up to 16 addresses, IPv6 and IPv4 alternating (RFC 8305). Lookups of one name share a job. `resolve` gives one address, IPv4 preferred.
-- **Connecting to a host.** `connect("host:port")` and `connect(host, port)` use `connect_any` over `resolve_all`: the first address is tried at once, the next after 250 ms or when an attempt fails, the first connection wins and the others are closed. If every address fails, the last error is returned. `with_deadline` and `cancel` end the call and its attempts.
-- **Files.** io_uring and Windows do file IO in the kernel. epoll and kqueue cannot report a regular file as not ready, so reads and writes over 32 KiB go to a file thread pool and shorter ones run inline.
+## Backends and tuning
 
-`with_deadline`, `with_grace` and `sleep` share one checked conversion from milliseconds to the scheduler's absolute nanosecond clock. A positive budget beyond that clock's range saturates at its largest timestamp instead of wrapping into an expired budget. Nested deadlines still choose the earlier limit, grace still restores the outer cancellation and deadline state, and negative no-budget arguments keep their meaning.
-
-## Backend selection and tuning
-
-- `JAI_IO_BACKEND=io_uring|epoll|kqueue|iocp|ioring` asks for a backend before `io_run`. A backend the system cannot give, or an unknown name, stops the program with the reason (`tests/backend-refused.jai`, `backend-unknown.jai`). Unset, the best backend is chosen, and `backend_reason()` says why it is not io_uring (or ioring).
-- `JAI_IO_FILE_THREADS` (default 4, max 16, 0 = all inline) and `JAI_IO_FILE_INLINE` (default 32768 bytes) tune the epoll and kqueue file pool.
-- Module parameters: `STACK_BYTES` (256 KiB), `POOL_LIMIT` (1024) and `TEMPORARY_BYTES` (2048). For example: `#import "Extensions/Io"(STACK_BYTES = 64 * 1024)`.
-- Introspection: `backend()`, `backend_name()`, `backend_reason()`, `capabilities()` and `io_statistics()`.
-
-Not supported yet: UDP, provided buffers, zero-copy send and DNS timeout.
+`JAI_IO_BACKEND=io_uring|epoll|kqueue|iocp|ioring` asks for a backend before `io_run`, an unknown name or one the system can't give stopping the program with the reason; unset, the best is chosen and `backend_reason()` says why it isn't io_uring (or ioring). `JAI_IO_FILE_THREADS` (4, at most 16, 0 for all inline) and `JAI_IO_FILE_INLINE` (32768 bytes) tune the file pool of epoll and kqueue, the module parameters `STACK_BYTES` (256 KiB), `POOL_LIMIT` (1024) and `TEMPORARY_BYTES` (2048) set fiber sizes, as in `#import "Extensions/Io"(STACK_BYTES = 64 * 1024)`, and `backend()`, `backend_name()`, `capabilities()` and `io_statistics()` report. UDP (see [Udp](udp.md)), provided buffers, zero-copy send and a DNS timeout aren't supported.
 
 ## The engine
 
-A fiber fills an `Op`, calls `engine_submit` and parks. The engine completes the operation inline or later through `finish_op`, which wakes the fiber. Buffers and addresses belong to an operation until its completion arrives, even after a cancel. A missing feature is a fallback, never an error. Deadlines are timers that cancel the operation with cause `TIMED_OUT`.
-
-- **io_uring** (Linux 6.1 floor, on [Io_Uring](io-uring.md)): one ring per scheduler thread. A denial (old kernel, seccomp, `kernel.io_uring_disabled`) falls back to epoll and records why in `backend_reason()`. `accept` is one multishot request per listener.
-- **epoll and kqueue** (`engine_poll.jai`): try the operation at once, and on `EAGAIN` queue it on the descriptor. epoll is edge-triggered and remembers per direction that the last try found nothing, so a keep-alive request costs no `epoll_ctl`.
-- **Windows:** one completion port per thread with overlapped socket and file calls. IoRing (Windows 11 22H2 and later) is for files only, and is probed at start. There is no `SO_REUSEPORT`: `reuse_port` shares the port without balancing.
-- Helper threads (resolver, file pool) wake the scheduler through a pipe, `eventfd`, `EVFILT_USER` or a completion packet.
-
-### Timers and waits
-
-The reactor bounds each kernel wait to the signed 32-bit millisecond polling range, which keeps large budgets representable for kqueue and millisecond-based polling backends. The logical timer keeps its original absolute deadline, and a kernel wait that returns without events does not expire it.
-
-Synchronization waits share deadline registration in `sync.jai`'s `wait_on`. The scheduler removes expired waiters before making them runnable, so a later channel handoff or unlock cannot consume an expired waiter. Actual completion removes its timer.
+A fiber fills an `Op`, calls `engine_submit` and parks, and the engine completes it inline or later through `finish_op`, which wakes the fiber. Buffers and addresses belong to an operation until its completion arrives, even after a cancel, a missing feature is a fallback rather than an error, and deadlines are timers that cancel with `TIMED_OUT`. io_uring (Linux 6.1 or later, over [Io_Uring](io-uring.md)) is one ring per scheduler thread with one multishot accept per listener, falling back to epoll when denied (an old kernel, seccomp, `kernel.io_uring_disabled`) and saying so. epoll and kqueue (`engine_poll.jai`) try at once and queue on the descriptor after `EAGAIN`, epoll being edge-triggered and remembering per direction that the last try found nothing, so a keep-alive request costs no `epoll_ctl`. Windows uses a completion port per thread with overlapped socket and file calls, IoRing (Windows 11 22H2 and later) for files only, probed at start, and has no `SO_REUSEPORT`, so `reuse_port` shares the port without balancing. Helper threads wake the scheduler through a pipe, `eventfd`, `EVFILT_USER` or a completion packet. Each kernel wait is bounded to the signed 32-bit millisecond range while the logical timer keeps its absolute deadline, and waits on channels and locks register deadlines in `sync.jai`'s `wait_on`, where the scheduler removes expired waiters before making them runnable, so a later handoff can't consume one.
