@@ -389,6 +389,9 @@ sync_native_window :: (owner: *UI_State, native: Window_Type) {
     // A size is whole system points divided by the zoom: a difference under a thousandth is rounding.
     zoom := target.zoom;
 
+    // Only a size that still differs waits: one that went back before the GPU finished must not stop the drawing.
+    win.resize_pending = false;
+
     if pixel_w != win.renderer.width || pixel_h != win.renderer.height || abs(cast(float) point_w / zoom - target.size.x) > 0.001 || abs(cast(float) point_h / zoom - target.size.y) > 0.001 {
         // Configuring the surface waits for the GPU's frames: do it when it has none.
         win.resize_pending = win.renderer.frames.in_flight > 0 && pixel_w > 0 && pixel_h > 0 && (pixel_w != win.renderer.width || pixel_h != win.renderer.height);
