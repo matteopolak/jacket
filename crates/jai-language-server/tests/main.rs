@@ -254,6 +254,8 @@ mod poly_struct_constants;
 mod polymorph_instances;
 #[path = "polymorph_summary_retry.rs"]
 mod polymorph_summary_retry;
+#[path = "polymorph_type_argument.rs"]
+mod polymorph_type_argument;
 #[path = "prelude_entry.rs"]
 mod prelude_entry;
 #[path = "print_like.rs"]

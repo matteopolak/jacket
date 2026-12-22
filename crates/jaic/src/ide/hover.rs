@@ -202,6 +202,70 @@ impl Compiler {
             && x.name == y.name
     }
 
+    /// Every record of the name `r` at `offset`: one for each instance or expansion that
+    /// checked it, in the order they were made.
+    pub(super) fn ide_records_of(&self, file: FileId, offset: u32, r: &IdeRef) -> Vec<IdeRef> {
+        let Some(facts) = self.ed.facts() else {
+            return vec![r.clone()];
+        };
+        let mut here = facts.refs_at(file, offset);
+
+        if here.iter().any(|o| !facts.sketched(o)) {
+            here.retain(|o| !facts.sketched(o));
+        }
+
+        self.ide_prefer_own_parameters(&mut here);
+        here.retain(|o| o.span == r.span && o.what.rank() == r.what.rank());
+
+        if here.is_empty() {
+            return vec![r.clone()];
+        }
+
+        here.into_iter().cloned().collect()
+    }
+
+    /// Where what a record names is written, to order the records of one name by.
+    fn ide_written_at(&self, what: &IdeWhat) -> Span {
+        let nowhere = Span {
+            file: FileId(0),
+            start: 0,
+            end: 0,
+        };
+
+        match what {
+            IdeWhat::Entity(e) => self.entity(*e).span,
+            IdeWhat::Procs(ps) => ps.first().map_or(nowhere, |&p| self.proc(p).span),
+            IdeWhat::Type(t) => match self.ty.types.kind(*t) {
+                TypeKind::Struct(s) => self.ty.types.struct_info(*s).span,
+                TypeKind::Enum(e) => self.ty.types.enum_info(*e).span,
+                _ => nowhere,
+            },
+            IdeWhat::Member(_) | IdeWhat::Module(_) => nowhere,
+        }
+    }
+
+    /// What one record of the name `name` says it is.
+    fn ide_record_text(&mut self, name: &str, r: &IdeRef) -> String {
+        match &r.what {
+            IdeWhat::Entity(e) => self.ide_entity_hover(*e, Some(r.ty)),
+            IdeWhat::Member(_) => format!("{name}: {}", self.ide_value_type(r.ty)),
+            IdeWhat::Type(t) => self.ide_type_hover(name, *t),
+            // An overload set may include aliases (`print :: print_to_builder;`): show each
+            // under the name used.
+            IdeWhat::Procs(ps) => ps
+                .iter()
+                .map(|&p| format!("{name} :: {}", one_line(&self.ide_header_text(p))))
+                .collect::<Vec<_>>()
+                .join("\n"),
+            IdeWhat::Module(m) => {
+                format!(
+                    "{name} :: #import \"{}\"",
+                    self.ns.modules[m.0 as usize].name
+                )
+            }
+        }
+    }
+
     /// Describes what is at byte `offset` of `file` for a hover, or `None` when there is nothing to
     /// show.
     pub fn ide_hover(&mut self, file: FileId, offset: u32) -> Option<IdeHover> {
@@ -296,33 +360,21 @@ impl Compiler {
                     .collect::<Vec<_>>()
                     .join("\n")
             }
-            // A macro's body can mean a different declaration at each call site: show each.
-            IdeWhat::Entity(_)
-                if !same
-                    && let entities = self.ide_name_entities(file, offset, &r)
-                    && entities.len() > 1 =>
-            {
-                let types: Vec<(EntityId, TypeId)> = self.ed.facts().map_or_default(|f| {
-                    f.refs_at(file, offset)
-                        .into_iter()
-                        .filter(|o| o.span == r.span)
-                        .filter_map(|o| match o.what {
-                            IdeWhat::Entity(e) => Some((e, o.ty)),
-                            _ => None,
-                        })
-                        .collect()
-                });
-                // In the order the declarations are written, then by what each says: the
-                // facts come in the order the check recorded them, which an edit changes (the
-                // instances of a polymorph each declare their `$T` at the same place).
+            // A macro's body can mean a different declaration at each call site, and a
+            // polymorph's `$T` a different type in each instance: show each.
+            _ => {
+                let records = if same {
+                    vec![r.clone()]
+                } else {
+                    self.ide_records_of(file, offset, &r)
+                };
                 let mut lines: Vec<((u32, u32, u32), String)> = Vec::new();
 
-                for e in entities {
-                    let ty = types.iter().find(|(id, _)| *id == e).map(|&(_, ty)| ty);
-                    let span = self.entity(e).span;
+                for o in &records {
+                    let span = self.ide_written_at(&o.what);
                     let line = (
                         (span.file.0, span.start, span.end),
-                        self.ide_entity_hover(e, ty),
+                        self.ide_record_text(&name, o),
                     );
 
                     if !lines.contains(&line) {
@@ -330,28 +382,15 @@ impl Compiler {
                     }
                 }
 
+                // In the order the declarations are written, then by what each says: the
+                // records come in the order the check made them, which an edit (or an
+                // earlier request) changes.
                 lines.sort();
                 lines
                     .into_iter()
                     .map(|(_, line)| line)
                     .collect::<Vec<_>>()
                     .join("\n")
-            }
-            IdeWhat::Entity(e) => self.ide_entity_hover(*e, Some(r.ty)),
-            IdeWhat::Member(_) => format!("{name}: {}", self.ide_value_type(r.ty)),
-            IdeWhat::Type(t) => self.ide_type_hover(&name, *t),
-            // An overload set may include aliases (`print :: print_to_builder;`): show each
-            // under the name used.
-            IdeWhat::Procs(ps) => ps
-                .iter()
-                .map(|&p| format!("{name} :: {}", one_line(&self.ide_header_text(p))))
-                .collect::<Vec<_>>()
-                .join("\n"),
-            IdeWhat::Module(m) => {
-                format!(
-                    "{name} :: #import \"{}\"",
-                    self.ns.modules[m.0 as usize].name
-                )
             }
         };
         let layout = if same {
@@ -416,7 +455,46 @@ impl Compiler {
             }
         }
 
-        let procs: Vec<ProcId> = match &r.what {
+        // One list per instance or expansion, in the order of the hover's lines.
+        let mut lists: Vec<Vec<ProcId>> = Vec::new();
+
+        for o in self.ide_records_of(file, offset, &r) {
+            let list = self.ide_record_procs(&o.what);
+
+            if !list.is_empty() && !lists.contains(&list) {
+                lists.push(list);
+            }
+        }
+
+        lists.sort_by_key(|ps| {
+            let span = self.proc(ps[0]).span;
+
+            (span.file.0, span.start, span.end)
+        });
+
+        let mut procs: Vec<ProcId> = Vec::new();
+
+        for p in lists.into_iter().flatten() {
+            if !procs.contains(&p) {
+                procs.push(p);
+            }
+        }
+
+        // Docs are read where the declaration is, generated text included.
+        if procs.is_empty() {
+            return self.ide_definition_in_sources(file, offset);
+        }
+
+        let spans = procs
+            .iter()
+            .map(|&p| (self.proc(p).span, self.proc(p).name.to_string()))
+            .collect();
+        self.ide_narrow_decls(spans)
+    }
+
+    /// The procedures a record names, itself or through a constant bound to them.
+    fn ide_record_procs(&mut self, what: &IdeWhat) -> Vec<ProcId> {
+        match what {
             IdeWhat::Procs(ps) => ps.clone(),
             IdeWhat::Entity(e) => match self.entity(*e).kind {
                 EntityKind::Decl {
@@ -436,18 +514,7 @@ impl Compiler {
                 _ => Vec::new(),
             },
             _ => Vec::new(),
-        };
-
-        // Docs are read where the declaration is, generated text included.
-        if procs.is_empty() {
-            return self.ide_definition_in_sources(file, offset);
         }
-
-        let spans = procs
-            .iter()
-            .map(|&p| (self.proc(p).span, self.proc(p).name.to_string()))
-            .collect();
-        self.ide_narrow_decls(spans)
     }
 
     /// The name of a field where its struct declares it. A field laid out in several structs

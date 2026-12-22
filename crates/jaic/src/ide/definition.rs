@@ -328,7 +328,43 @@ impl Compiler {
         }
 
         let name = self.src.sources.snippet(r.span).to_string();
-        let spans: Vec<(Span, String)> = match &r.what {
+        // The instances of a polymorph can each mean another declaration by one name (`$T`):
+        // every one is listed, and in the order they are written, as the records come in the
+        // order the check made them, which an edit (or an earlier request) changes.
+        let mut lists: Vec<Vec<(Span, String)>> = Vec::new();
+
+        for o in self.ide_records_of(file, offset, &r) {
+            let list = self.ide_record_declarations(file, offset, &o, &name);
+
+            if !lists.contains(&list) {
+                lists.push(list);
+            }
+        }
+
+        let spans = if lists.len() == 1 {
+            lists.swap_remove(0)
+        } else {
+            let mut spans: Vec<(Span, String)> = lists.into_iter().flatten().collect();
+
+            spans.sort_by_key(|(s, _)| (s.file.0, s.start, s.end));
+            spans.dedup();
+            spans
+        };
+
+        self.ide_narrow_decls(spans)
+    }
+
+    /// Where one record of the name `name` says it is declared.
+    fn ide_record_declarations(
+        &self,
+        file: FileId,
+        offset: u32,
+        r: &IdeRef,
+        name: &str,
+    ) -> Vec<(Span, String)> {
+        let name = name.to_string();
+
+        match &r.what {
             // A name bound to another declaration (`half :: half_fast;`) is declared where it
             // is bound; the line's own use of the target goes on to the target.
             _ if let Some(alias) = r.alias => {
@@ -340,7 +376,7 @@ impl Compiler {
             // declarations are listed in the order they are written.
             IdeWhat::Entity(_) => {
                 let mut spans: Vec<Span> = self
-                    .ide_name_entities(file, offset, &r)
+                    .ide_name_entities(file, offset, r)
                     .into_iter()
                     .map(|e| self.entity(e).span)
                     .collect();
@@ -383,9 +419,7 @@ impl Compiler {
                 },
             },
             IdeWhat::Member(_) | IdeWhat::Module(_) => Vec::new(),
-        };
-
-        self.ide_narrow_decls(spans)
+        }
     }
 
     /// The module the identifier at `offset` names through an alias in scope (`W :: #import
