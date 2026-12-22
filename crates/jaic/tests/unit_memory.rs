@@ -89,7 +89,7 @@ fn run_in(
         .err()
         .map_or_default(|e| e.message.clone());
 
-    compiler.fill_unit_cache();
+    compiler.fill_unit_cache(&[]);
 
     Run {
         uses: compiler.unit_uses,

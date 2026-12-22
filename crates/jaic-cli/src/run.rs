@@ -368,7 +368,7 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         let cache = std::sync::Arc::new(jaic::sema::unit_cache::UnitCache::default());
 
         compiler.options.unit_cache = Some(cache.clone());
-        compiler.fill_unit_cache();
+        compiler.fill_unit_cache(&[]);
 
         let stats = cache.stats();
 

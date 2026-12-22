@@ -121,7 +121,16 @@ impl Compiler {
     /// Makes the records of the library units this compile declared from source, from this
     /// compile: its modules are declared already, with what they load, so nothing is loaded
     /// again (a compile of each unit alone loads what the unit imports once more).
-    pub fn fill_unit_cache(&mut self) {
+    ///
+    /// `errors` are those of a compile that went on past them, as the editor's does: a module
+    /// with one is not kept, since a compile replaying its records would not fail again.
+    ///
+    /// ```text
+    /// let errors = check(&mut compiler);
+    /// compiler.fill_unit_cache(&errors);
+    /// ```
+    pub fn fill_unit_cache(&mut self, errors: &[Diagnostic]) {
+        self.mark_failed_units(errors);
         self.fill_units(true, None);
     }
 
@@ -148,6 +157,27 @@ impl Compiler {
             .into_iter()
             .filter_map(|f| self.src.sources.try_get(f).map(|s| s.text.len()))
             .sum()
+    }
+
+    /// Mark each module one of `errors` is in, for [`Self::cache_report`].
+    fn mark_failed_units(&mut self, errors: &[Diagnostic]) {
+        if errors.is_empty() {
+            return;
+        }
+
+        let failed: Vec<ModuleId> = self
+            .src
+            .files
+            .iter()
+            .filter(|f| errors.iter().any(|e| e.span.file == f.id))
+            .map(|f| f.module)
+            .collect();
+
+        for module in failed {
+            self.meta
+                .cache
+                .mark(module, Reason::RunTrap, "the module has an error".into());
+        }
     }
 
     fn fill_units(&mut self, complete: bool, mut budget: Option<usize>) {

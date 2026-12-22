@@ -72,7 +72,7 @@ impl Job {
         compiled.compiler.ide_prepare_name_suggestions();
         // The library's units this compile read from source are kept for the next one, made from
         // this compile, which has declared them with what they load: no compile of their own.
-        compiled.compiler.fill_unit_cache();
+        compiled.compiler.fill_unit_cache(&compiled.errors);
         super::units::note(compiled.compiler.unit_uses);
 
         compiled.calls = open_calls(&compiled, open.keys());

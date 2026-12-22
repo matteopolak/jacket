@@ -52,7 +52,7 @@ fn compile(fs: &Arc<Epoch>, cache: Option<&Arc<UnitCache>>, stdlib: &Path, progr
         .expect("the program compiles");
 
     if cache.is_some() {
-        compiler.fill_unit_cache();
+        compiler.fill_unit_cache(&[]);
     }
 
     eprintln!("units: {:?}", compiler.unit_uses);

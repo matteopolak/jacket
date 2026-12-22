@@ -188,7 +188,7 @@ fn compile_facts(
     // did not ask for; nothing reaches them, so what a backend is given leaves them out. It also
     // leaves out the code only compile-time code ran (the blocks of `#modify`), which a body
     // kept from an earlier compile does not make again.
-    compiler.fill_unit_cache();
+    compiler.fill_unit_cache(&[]);
     compiler
         .prepare_compiled_output()
         .expect("the output is prepared");
@@ -1061,7 +1061,7 @@ fn debug_listing(
         .begin_sources(&[ProgramSource::File(entry.to_path_buf())])
         .and_then(|()| compiler.finish_program())
         .expect("the program compiles");
-    compiler.fill_unit_cache();
+    compiler.fill_unit_cache(&[]);
     compiler
         .prepare_compiled_output()
         .expect("the output is prepared");
