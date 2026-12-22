@@ -80,7 +80,7 @@ CRATES = {
     "windows-native": ["jaic", "jaic-cli", "jailint"],
     "windows-stdlib": ["jaic-cli", "jacket"],
     "windows-smoke": ["jaic-cli"],
-    "windows-gui": ["jaic-cli"],
+    "windows-gui": ["jaic-cli", "jacket"],
     "linux-gui": ["jaic-cli"],
 }
 # Files every job that builds a crate reads.
