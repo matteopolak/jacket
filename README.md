@@ -14,7 +14,7 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-Jacket is a toolchain for the [Jai](https://en.wikipedia.org/wiki/Jai_(programming_language)) programming language, written from scratch. It has a compiler (`jaic`), a language server (`jailsp`), a formatter (`jaifmt`), a linter (`jailint`), and `jacket`, which runs all of them from one `jacket.toml` and adds tests, benchmarks, API docs and git dependencies. Its standard library is written in Jai and adds [extension modules](docs/extensions/README.md) such as JSON, HTTP, Postgres, Regex, TOML and WebGPU.
+Jacket is a toolchain for the [Jai](https://en.wikipedia.org/wiki/Jai_(programming_language)) programming language, written from scratch. There is a compiler (`jaic`), a language server (`jailsp`), a formatter (`jaifmt`) and a linter (`jailint`). The `jacket` command runs them for a project, configured by one `jacket.toml`, and also handles tests, benchmarks, API docs and git dependencies. The standard library is written in Jai, with [extension modules](docs/extensions/README.md) for things like JSON, HTTP, Postgres, Regex, TOML and WebGPU.
 
 > [!WARNING]
 > Jacket is unofficial and is not affiliated with or endorsed by Thekla, Inc. or the official Jai project. It is built solely from public Jai code and public videos and talks about Jai ([sources](docs/sources)). It aims to be as compatible as possible, but it will almost certainly differ from Jai in small and large ways. Please [report a difference](https://github.com/matteopolak/jacket/issues/new/choose) when public code or a talk shows what the behaviour should be, and link to it. Jacket will keep being maintained and improved after Jai is released.
@@ -25,9 +25,10 @@ Jacket is a toolchain for the [Jai](https://en.wikipedia.org/wiki/Jai_(programmi
 - [Guides](docs/README.md#tools-and-editors): testing, benchmarking, documenting a library, memory safety, other targets, dependencies
 - [Command-line reference](docs/reference/tools.md) and [lint rules](docs/reference/lint-rules.md)
 - [Features](docs/features.md): what works and what is missing
-- [Playground](https://jacket.matteopolak.com/playground), [chat on Zulip](https://jacket.zulipchat.com/register/) and [changelog](CHANGELOG.md)
 
 ### Example
+
+This program reads JSON into a struct, then writes another struct out as JSON:
 
 ```jai
 #import "Basic";
@@ -75,17 +76,17 @@ scoop bucket add jacket https://github.com/matteopolak/scoop-bucket
 scoop install jacket/jacket
 ```
 
-`jacket upgrade` updates an installation, or `scoop update jacket` one from Scoop. Nix, prebuilt archives and CI setup are in [install channels](docs/tools/install.md).
+To update later, run `jacket upgrade`, or `scoop update jacket` if you installed with Scoop. For Nix, prebuilt archives and CI setup, see [install channels](docs/tools/install.md).
 
-Start a project and run it:
+`jacket new` creates a project:
 
 ![Output of jacket new hello](docs/assets/readme/new.svg)
 
-Then build and run it from the new folder:
+Inside the new folder, `jacket run` builds the program and starts it:
 
 ![Output of jacket run: Hello from hello!](docs/assets/readme/run.svg)
 
-Tests are procedures with a `@test` note, in files under `tests/`:
+A test is a procedure marked `@test`, in a file under `tests/`. `jacket test` finds the tests and runs them:
 
 ```jai
 // hello/tests/greeting.jai
@@ -100,7 +101,7 @@ greets_by_name :: () {
 
 ![Output of jacket test: 1 test run, 1 passed](docs/assets/readme/test.svg)
 
-`jacket.toml` holds the settings of every tool, so the editor, the build and CI agree:
+Every tool reads its settings from `jacket.toml`, so your editor, your build and CI all behave the same way:
 
 ```toml
 [project]
@@ -122,7 +123,7 @@ triple = "armv7-unknown-linux-gnueabihf"
 runner = "qemu-arm -L {sysroot} {exe}"
 ```
 
-For editors, install the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=matteopolak.jacket) (also on Open VSX) or [jacket.nvim](editors/nvim/README.md) for Neovim 0.11+. Any other editor can run `jailsp` over stdio.
+VS Code has the [Jacket extension](https://marketplace.visualstudio.com/items?itemName=matteopolak.jacket), also on Open VSX, and Neovim 0.11+ has [jacket.nvim](editors/nvim/README.md). Any other editor can run `jailsp` over stdio.
 
 ### Tools
 
@@ -132,11 +133,11 @@ For editors, install the [VS Code extension](https://marketplace.visualstudio.co
 | `jailsp` | Language server: errors and lints as you type, hover with types and layout, completion with auto-import, go to definition, rename, inlay hints, code actions. |
 | `jailint` | Reports mistakes, [memory bugs](docs/book/memory-safety.md) and performance pitfalls; `jacket lint --fix` applies the safe fixes. |
 | `jaifmt` | Formats Jai code ([rules](docs/tools/jaifmt-rules.md)). |
-| `jacket` | Runs the tools, [tests](docs/book/testing.md), [benchmarks](docs/book/benchmarking.md), [API docs](docs/book/documenting.md), [dependencies](docs/book/dependencies.md) and `migrate` for older Jai code. |
+| `jacket` | Runs the tools above, plus [tests](docs/book/testing.md), [benchmarks](docs/book/benchmarking.md), [API docs](docs/book/documenting.md) and [dependencies](docs/book/dependencies.md). `jacket migrate` updates older Jai code. |
 
 ### Platform support
 
-Jacket runs on macOS (arm64, x86-64), Linux (x86-64, arm64) and Windows (x86-64, arm64). Programs build for those, for WebAssembly, for 32-bit and big-endian Linux, and for boards with no operating system down to the 8-bit AVR ([other targets](docs/book/other-targets.md)). Cross targets are experimental.
+Jacket runs on macOS, Linux and Windows, on both x86-64 and arm64. It can build programs for any of those, and also for WebAssembly, 32-bit and big-endian Linux, and boards with no operating system, down to the 8-bit AVR ([other targets](docs/book/other-targets.md)). Cross targets are experimental.
 
 ### Contributing
 

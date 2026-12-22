@@ -1,10 +1,10 @@
 # Installation and a first program
 
-Jacket is a set of tools for the Jai language: a compiler (`jaic`), a formatter, a linter, a language server for editors, and `jacket`, which runs them all for a project.
+Jacket is a toolchain for the Jai language. At its center is the compiler, `jaic`, and around that are a formatter, a linter and a language server for your editor. The command you will type most is `jacket`, which runs the others on a project.
 
 ## Installing
 
-On macOS and Linux, install with Homebrew or the install script:
+On macOS or Linux, use Homebrew or the install script:
 
 ```sh
 brew install matteopolak/tap/jacket
@@ -25,9 +25,9 @@ scoop bucket add jacket https://github.com/matteopolak/scoop-bucket
 scoop install jacket/jacket
 ```
 
-Building a native program also needs a linker and the system libraries, which most development machines already have. [Prerequisites](../tools/prerequisites.md) lists them per system, and [install channels](../tools/install.md) lists every other way to install, Nix and the editor extensions among them.
+To build native programs you also need a linker and your system's libraries. A machine that is already used for development usually has them. If yours doesn't, [Prerequisites](../tools/prerequisites.md) says what to install on each system. For other ways to install Jacket, such as Nix, and for the editor extensions, see [install channels](../tools/install.md).
 
-Check that the tools are on your `PATH`:
+To check that the install worked, ask for the version:
 
 ```sh
 jacket --version
@@ -35,7 +35,7 @@ jacket --version
 
 ## Hello, world
 
-Here is a whole Jai program. Press Run to compile and run it in your browser, then change the text and run it again.
+A complete program is only a few lines long. Press Run to compile and run it here in your browser, then change the text and run it again.
 
 ```jai
 #import "Basic";
@@ -45,11 +45,11 @@ main :: () {
 }
 ```
 
-`#import "Basic"` imports the `Basic` module, which has `print` and most of what everyday programs need. `main :: () { ... }` declares the procedure `main`, which takes no arguments; the program starts there. `print` writes its text to standard output.
+The first line imports the `Basic` module. That is where `print` comes from, along with most of what an everyday program needs. The program starts at `main`, a procedure that takes no arguments, and `print` writes to standard output.
 
-In Jai, `name :: value` declares a constant, and a procedure is a constant whose value is a block of code. The same `::` declares numbers, types and modules.
+Jai declares a constant with `name :: value`. A procedure is a constant too, one whose value is a block of code, so `main` is declared the same way as a number, a type or a module.
 
-`print` also fills in values. Each `%` in the text is replaced by the next argument, whatever its type:
+`print` can also put values into the text. It replaces each `%` with the next argument, of any type:
 
 ```jai
 #import "Basic";
@@ -62,7 +62,7 @@ main :: () {
 
 ## A project
 
-A single file is enough to try something. A program you keep grows into a project: a folder with a `jacket.toml` that says how to build it. `jacket new` makes one:
+One file is enough for trying something out. For a program you mean to keep, make a project: a folder with a `jacket.toml` that records how to build it. `jacket new` sets one up:
 
 ```console cwd=../examples/getting-started/new
 $ jacket new hello
@@ -74,7 +74,7 @@ $ jacket new hello
 ✓ created hello
 ```
 
-`main.jai` is the program:
+The program itself is in `main.jai`:
 
 ```jai fragment program=../examples/getting-started/hello/main.jai
 #import "Basic";
@@ -84,18 +84,18 @@ main :: () {
 }
 ```
 
-`jacket.toml` sets the file to build first:
+`jacket.toml` names the file to build first:
 
 ```toml
 [project]
 entry = ["build.jai"]
 ```
 
-That file, `build.jai`, is itself a small Jai program, which the compiler runs while it compiles. It sets the name of the executable and the options `main.jai` is built with. Most projects leave it alone until they need something special; [Build programs](build-programs.md) explains how it works.
+`build.jai` is a small Jai program too, but it runs during compilation, and its job is to say how `main.jai` gets built: what the executable is called and which compiler options to use. You can leave it alone until you need something unusual. [Build programs](build-programs.md) explains how it works.
 
 ## Building and running
 
-`jacket run` builds the project and starts the program:
+Inside the project folder, `jacket run` builds the program and starts it:
 
 ```console cwd=../examples/getting-started/hello
 $ jacket run
@@ -114,9 +114,11 @@ $ jacket run
 Hello from hello!
 ```
 
-`jacket build` builds without running. Both write into `target/` inside the project: the executable goes to `target/out/<platform>/debug/`. `debug` is the build profile, an unoptimized build with the safety checks on, which is what you want while writing code. `jacket build --release` makes an optimized one; [Build profiles and the output folder](build-profiles.md) covers both.
+If you only want the executable, run `jacket build`. Either way, it ends up in `target/out/<platform>/debug/` inside the project. `debug` is the build profile: not optimized, with the safety checks on, which is what you want while you are writing code. `jacket build --release` makes an optimized build instead. [Build profiles and the output folder](build-profiles.md) covers both.
 
-When the compiler finds a mistake, it says where and why. Run this one:
+## When it doesn't compile
+
+The compiler tells you where a mistake is and why it is one. This program tries to put text in a number:
 
 ```jai compile_fail
 #import "Basic";
@@ -127,7 +129,7 @@ main :: () {
 }
 ```
 
-`count: int` declares a variable of type `int`, and `"three"` is a `string`. The message points at the value it could not use, then at the type that made it wrong. Change `"three"` to `3` and Run again.
+`count: int` declares a variable of type `int`, but `"three"` is a `string`. The error points at two places: first the value that doesn't fit, then the `int` that it was expected to match. Change `"three"` to `3` and run it again.
 
 ## Commands so far
 
@@ -138,4 +140,4 @@ main :: () {
 | `jacket run` | builds, then runs the program |
 | `jacket run -- ARGS` | passes `ARGS` to the program |
 
-Every command and flag is in the [tools reference](../reference/tools.md).
+The [tools reference](../reference/tools.md) lists every command and flag.
