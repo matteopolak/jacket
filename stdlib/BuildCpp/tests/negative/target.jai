@@ -4,7 +4,7 @@ B :: #import "BuildCpp";
 F :: #import "File";
 #import "Extensions/System";
 
-#run {
+#run,host {
     directory := output_path("portable-tests/cpp-wrong-target");
 
     assert(F.make_directory_if_it_does_not_exist(directory, true));
@@ -29,6 +29,6 @@ main :: () {}
 //|         assert(!B.build_cpp_executable(output, source, compiler_executable_path = "clang", extra = flags));
 //|                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 //| target.jai:7:1: note: while running compile-time code started here
-//|     #run {
-//|     ^^^^^^
+//|     #run,host {
+//|     ^^^^^^^^^^^
 //|
