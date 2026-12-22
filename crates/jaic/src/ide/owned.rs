@@ -606,7 +606,7 @@ in_no_file!(
 );
 
 /// The keys of one file, each with its contributions.
-type Keys<K, V> = HashMap<K, Few<(Owner, V)>>;
+type Keys<K, V> = HashMap<K, Owners<V>>;
 
 /// One fact per key and owner, merged by the caller as the owner records the key again. A key
 /// recorded by several owners (a polymorphic body checked once per instance) has one
@@ -641,7 +641,7 @@ impl<K: Keyed, V> Contributions<K, V> {
     pub fn record(&mut self, owner: Owner, key: K, new: V, merge: impl FnOnce(&mut V, V)) {
         match self.by_file.entry(key.file()).or_default().entry(key) {
             Entry::Vacant(at) => {
-                at.insert(Few::One((owner, new)));
+                at.insert(Owners::One((owner, new)));
                 self.len += 1;
 
                 if let Some(file) = key.also() {
@@ -651,8 +651,8 @@ impl<K: Keyed, V> Contributions<K, V> {
             Entry::Occupied(mut at) => {
                 let list = at.get_mut();
 
-                if let Some((_, old)) = list.as_mut_slice().iter_mut().find(|(o, _)| *o == owner) {
-                    merge(old, new);
+                if let Some(i) = list.position(owner) {
+                    merge(&mut list.as_mut_slice()[i].1, new);
                     return;
                 }
 
@@ -708,14 +708,7 @@ impl<K: Keyed, V> Contributions<K, V> {
             let Some(keys) = self.by_file.get_mut(&key.file()) else {
                 continue;
             };
-            let gone = match keys.get_mut(&key) {
-                None => false,
-                Some(Few::One((o, _))) => *o == owner,
-                Some(Few::Many(list)) => {
-                    list.retain(|(o, _)| *o != owner);
-                    list.is_empty()
-                }
-            };
+            let gone = keys.get_mut(&key).is_some_and(|list| list.remove(owner));
 
             if gone {
                 keys.remove(&key);
@@ -761,7 +754,7 @@ impl<K: Keyed, V> Contributions<K, V> {
     ) {
         // Each key that changed: where it goes, `None` when it is dropped.
         let mut moved: HashMap<K, Option<K>> = HashMap::default();
-        let mut each = |cx: &mut C, old: &K, list: &mut Few<(Owner, V)>| {
+        let mut each = |cx: &mut C, old: &K, list: &mut Owners<V>| {
             let mut new = *old;
             let changed = key(cx, &mut new);
 
@@ -861,38 +854,103 @@ impl<K: Keyed, V> Contributions<K, V> {
     }
 }
 
-/// The contributions to one key: nearly always one owner's, kept in place rather than in a
-/// list of its own, which would cost an allocation for each key.
+/// The contributions to one key, one of each owner, in the order the owners began to. Nearly
+/// always there is one owner's, kept in place rather than in a list of its own, which would cost
+/// an allocation for each key.
 #[derive(Debug)]
-enum Few<T> {
-    One(T),
-    Many(Vec<T>),
+enum Owners<V> {
+    One((Owner, V)),
+    Few(Vec<(Owner, V)>),
+    /// A key that more than `LISTED` owners recorded, as a popular declaration's is by the
+    /// bodies that name it. Every record looks for its owner, so reading the list for it would
+    /// cost the square of their number.
+    Many(Box<Indexed<V>>),
 }
 
-impl<T> Few<T> {
-    fn as_slice(&self) -> &[T] {
+/// The most owners a key finds by reading them.
+const LISTED: usize = 16;
+
+#[derive(Debug)]
+struct Indexed<V> {
+    list: Vec<(Owner, V)>,
+    /// Each owner's place in `list`.
+    at: HashMap<Owner, usize>,
+}
+
+impl<V> Owners<V> {
+    fn as_slice(&self) -> &[(Owner, V)] {
         match self {
             Self::One(one) => std::slice::from_ref(one),
-            Self::Many(many) => many,
+            Self::Few(list) => list,
+            Self::Many(many) => &many.list,
         }
     }
 
-    fn as_mut_slice(&mut self) -> &mut [T] {
+    /// The contributions, to change what was contributed: not by whom.
+    fn as_mut_slice(&mut self) -> &mut [(Owner, V)] {
         match self {
             Self::One(one) => std::slice::from_mut(one),
-            Self::Many(many) => many,
+            Self::Few(list) => list,
+            Self::Many(many) => &mut many.list,
         }
     }
 
-    fn push(&mut self, item: T) {
+    /// Where `owner`'s contribution is in `as_slice`.
+    fn position(&self, owner: Owner) -> Option<usize> {
         match self {
-            Self::Many(many) => many.push(item),
+            Self::Many(many) => many.at.get(&owner).copied(),
+            _ => self.as_slice().iter().position(|(o, _)| *o == owner),
+        }
+    }
+
+    /// Adds the contribution of an owner that has none.
+    fn push(&mut self, item: (Owner, V)) {
+        match self {
+            Self::Many(many) => {
+                many.at.insert(item.0, many.list.len());
+                many.list.push(item);
+            }
+            Self::Few(list) => {
+                list.push(item);
+
+                if list.len() > LISTED {
+                    let list = std::mem::take(list);
+                    let at = list.iter().enumerate().map(|(i, (o, _))| (*o, i)).collect();
+
+                    *self = Self::Many(Box::new(Indexed {
+                        list,
+                        at,
+                    }));
+                }
+            }
             Self::One(_) => {
-                let Self::One(first) = std::mem::replace(self, Self::Many(Vec::new())) else {
+                let Self::One(first) = std::mem::replace(self, Self::Few(Vec::new())) else {
                     unreachable!("matched above")
                 };
 
-                *self = Self::Many(vec![first, item]);
+                *self = Self::Few(vec![first, item]);
+            }
+        }
+    }
+
+    /// Takes `owner`'s contribution out; whether none is left.
+    fn remove(&mut self, owner: Owner) -> bool {
+        match self {
+            Self::One((o, _)) => *o == owner,
+            Self::Few(list) => {
+                list.retain(|(o, _)| *o != owner);
+                list.is_empty()
+            }
+            Self::Many(many) => {
+                if let Some(gone) = many.at.remove(&owner) {
+                    many.list.remove(gone);
+
+                    for at in many.at.values_mut().filter(|at| **at > gone) {
+                        *at -= 1;
+                    }
+                }
+
+                many.list.is_empty()
             }
         }
     }
@@ -959,7 +1017,7 @@ impl<T: Keyed> OwnedSet<T> {
             .by_file
             .get(&item.file())
             .and_then(|keys| keys.get(item))
-            .is_some_and(|list| list.as_slice().iter().any(|(o, ())| *o == owner))
+            .is_some_and(|list| list.position(owner).is_some())
     }
 
     /// How many distinct things are noted.
@@ -1014,6 +1072,51 @@ mod tests {
         fn location(&self) -> Option<Span> {
             None
         }
+    }
+
+    #[test]
+    fn a_key_many_owners_record_keeps_one_contribution_of_each_in_order() {
+        let key = Span {
+            file: FileId(0),
+            start: 1,
+            end: 2,
+        };
+        let mut notes = Contributions::default();
+        let add = |notes: &mut Contributions<Span, u32>, owner, n| {
+            notes.record(body(owner), key, n, |old, new| *old += new);
+        };
+
+        for owner in 0..200 {
+            add(&mut notes, owner, owner);
+        }
+
+        // An owner that recorded the key before, early or late, adds to what it had.
+        add(&mut notes, 3, 1000);
+        add(&mut notes, 199, 1000);
+
+        for owner in (0..200).filter(|owner| owner % 2 == 0) {
+            notes.retract(body(owner));
+        }
+
+        // A retracted owner starts again, at the end.
+        add(&mut notes, 4, 4);
+        add(&mut notes, 3, 1);
+
+        let mut expected: Vec<u32> = (0..200).filter(|owner| owner % 2 == 1).collect();
+
+        expected[1] = 1004;
+        *expected.last_mut().unwrap() = 1199;
+        expected.push(4);
+        assert_eq!(
+            notes.contributions(&key).copied().collect::<Vec<_>>(),
+            expected
+        );
+
+        for owner in 0..200 {
+            notes.retract(body(owner));
+        }
+
+        assert!(notes.is_empty());
     }
 
     #[test]
