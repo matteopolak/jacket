@@ -27,8 +27,8 @@
 //! ```
 //!
 //! - **Created on demand** by the first `#run,host` (`build_twin`); a cross build makes one. It loads bootstrap modules and the program sources the target was given, which runs the program's top-level `#insert #run`s again, with the host's view. It keeps the result of every constant `#run` written at a file's top level, by file scope and place in the file (`run_once_in_twin`), so a run made during the load is not repeated. A load that fails after compile-time code trapped reports that error; any other failure is reported at the `#run,host` with the reason.
-//! - **Scope mapping**: a run is checked in the twin's copy of its file, matched by canonical path and module instance. In a file or module only the target loads, the run sees the module's declarations (or the main module's). A run written inside a `using`, an `#insert` or a type is refused.
-//! - **Names**: the twin records the names it looks up during the check (so names an `#insert` makes count, and words in comments do not). The run is refused when it names something a block or procedure around it declares, something the target's copy of the file declares and the host's lacks, or when it makes a `#code` value.
+//! - **Scope mapping**: a run is checked in the twin's copy of its file, matched by canonical path and module instance, wherever in the file it is written (a procedure, struct, macro, block with `using`, inserted text). In a file or module only the target loads, the run sees the module's declarations (or the main module's).
+//! - **Names**: the twin records the names it looks up during the check (so names an `#insert` makes count, and words in comments do not). The run is refused when it names something that means otherwise where it is written than in the file (a declaration of a procedure, struct or block around it, or a `using`'s member), something the target's copy of the file declares and the host's lacks, or when it makes a `#code` value.
 //! - **Shared state**: both compilers share the workspace registry, so `add_build_string`, `compiler_wait_for_message` and friends act on the real workspaces. They also share one append-only source table, but each loads its own copy of a file, so the same file has a different `FileId` in each.
 //! - **Results** (`import_host_results` in `sema/host_import.rs`) are converted to the target:
 //!   - Types match by declaration (file path, span, name). A type crosses by value only if its layout is identical on both sides; otherwise it is an error naming the type. Return its fields instead.
@@ -57,7 +57,7 @@
 //!
 //! `sema/host_import.rs`, `build/registry.rs`, `interp` (`Host::isolated_host`).
 use super::lower::Operand;
-use super::scope::ScopeKind;
+use super::scope::{Found, ScopeKind, UsingEntry};
 use super::{
     Compiler, Diagnostic, FileInfo, HashMap, HashSet, ModuleId, Options, ProgramSource, Result,
     ScopeId, Span, Sym, TypeId, ast, ir,
@@ -99,8 +99,11 @@ struct TwinMapping {
     twin_scope: ScopeId,
     /// The run's file scope here.
     file_scope: ScopeId,
-    /// The blocks and procedures between the run and its file scope here.
-    local: Vec<ScopeId>,
+    /// Where the run is written here.
+    run_scope: ScopeId,
+    /// The struct bodies between the run and its file scope, whose fields are not names of
+    /// their scopes.
+    structs: Vec<ScopeId>,
 }
 
 /// A top-level constant `#run`: the file scope it is written in and its byte range there.
@@ -110,11 +113,23 @@ type RunKey = (ScopeId, u32, u32);
 pub(super) type RunGate<'a> = dyn FnMut(&mut Compiler, TypeId) -> bool + 'a;
 
 const OTHER_NAMES: &str = "it names a declaration the program compiled for this machine does not have at \
-     file or module scope (a local of the procedure around it, or one in a branch only the target takes), \
-     or makes `#code`";
+     file or module scope (a local of the procedure around it, a member of a struct or `using` around it, or \
+     one in a branch only the target takes), or makes `#code`";
 
 const FOREIGN_TYPE: &str = "its result's type cannot be brought back to the target";
 const LOST: &str = "the host compiler was lost in an earlier failure";
+
+/// Which `using` a name came through: the variable, type or module it brings the members of.
+fn using_source(entry: &UsingEntry) -> (u8, u32) {
+    match entry {
+        UsingEntry::Place {
+            entity, ..
+        } => (0, entity.0),
+        UsingEntry::Type(ty) => (1, ty.0),
+        UsingEntry::Module(module, _) => (2, module.0),
+        UsingEntry::Filtered(inner, _) => using_source(inner),
+    }
+}
 
 fn host_run_failed<T>(span: Span, reason: &str) -> Result<T> {
     err(
@@ -387,7 +402,7 @@ impl Compiler {
         let Some(mapping) = self.map_scope_to_twin(twin, scope, span) else {
             return host_run_failed(
                 span,
-                "it is written inside a `using`, an `#insert` or a type, which the host compiler does not see",
+                "it is written in a scope that lies in no file, which the host compiler does not see",
             );
         };
         let twin_scope = mapping.twin_scope;
@@ -663,8 +678,8 @@ impl Compiler {
         Ok(true)
     }
 
-    /// The twin's scope that stands for `scope`, which must be a file scope or lie inside
-    /// procedures and blocks whose declarations the run may not use (`references_agree`).
+    /// The twin's scope that stands for `scope`: that of its file. What the scopes between them
+    /// declare or bring in, the run may not use (`references_agree`).
     fn map_scope_to_twin(
         &mut self,
         twin: &mut Compiler,
@@ -672,25 +687,21 @@ impl Compiler {
         span: Span,
     ) -> Option<TwinMapping> {
         let mut current = scope;
-        let mut local = Vec::new();
+        let mut structs = Vec::new();
 
         loop {
             let found = self.scope(current);
 
             match found.kind {
                 ScopeKind::File => break,
-                ScopeKind::Block | ScopeKind::Proc => {
-                    if !found.usings.is_empty()
-                        || !found.fallbacks.is_empty()
-                        || found.inserted_into.is_some()
-                    {
-                        return None;
-                    }
-
-                    local.push(current);
+                ScopeKind::Block | ScopeKind::Proc | ScopeKind::Macro | ScopeKind::StructParams => {
                     current = found.parent?;
                 }
-                _ => return None,
+                ScopeKind::Struct(_) => {
+                    structs.push(current);
+                    current = found.parent?;
+                }
+                ScopeKind::Module | ScopeKind::Root => return None,
             }
         }
 
@@ -725,23 +736,38 @@ impl Compiler {
         Some(TwinMapping {
             twin_scope,
             file_scope: current,
-            local,
+            run_scope: scope,
+            structs,
         })
     }
 
-    /// Whether the run the twin just checked means the same here. It does when it names nothing
-    /// a procedure or block around it declares (the twin sees only the file), nothing the
+    /// Whether the run the twin just checked means the same here. It does when each name means
+    /// here what it means in the file (the twin sees only that, so nothing a procedure, struct or
+    /// `using` around the run declares or brings in), it names nothing the
     /// target's copy of the file or its modules declares and the host's copy lacks (an `#if`
     /// branch only the target takes), and makes no `#code`, which names a scope of this program.
     /// The names are the lookups the twin made while checking, so names an `#insert` made count
     /// and a word in a comment does not.
     fn references_agree(
-        &self,
+        &mut self,
         twin: &Compiler,
         mapping: &TwinMapping,
         codes_before: usize,
     ) -> bool {
         if twin.pr.codes.len() != codes_before {
+            return false;
+        }
+
+        let shadowed = twin.ct.twin.references.iter().any(|&name| {
+            mapping.structs.iter().any(|scope| {
+                self.ty
+                    .field_declarations
+                    .get(scope)
+                    .is_some_and(|fields| fields.contains_key(&name))
+            }) || !self.means_the_same(mapping.run_scope, mapping.file_scope, name)
+        });
+
+        if shadowed {
             return false;
         }
 
@@ -767,13 +793,29 @@ impl Compiler {
         };
 
         twin.ct.twin.references.iter().all(|&name| {
-            !mapping
-                .local
-                .iter()
-                .any(|&scope| self.scope_names(scope, name).is_some())
-                && (!declared(self, mapping.file_scope, name)
-                    || declared(twin, mapping.twin_scope, name))
+            !declared(self, mapping.file_scope, name) || declared(twin, mapping.twin_scope, name)
         })
+    }
+
+    /// Whether `name` looked up from `inner` finds what it finds from `outer`. Nothing pending
+    /// is expanded for the question: that could run code.
+    fn means_the_same(&mut self, inner: ScopeId, outer: ScopeId, name: Sym) -> bool {
+        if inner == outer {
+            return true;
+        }
+
+        let expansion = std::mem::replace(&mut self.epochs.lookup_without_expansion, true);
+        let found = (self.lookup_full(inner, name), self.lookup_full(outer, name));
+
+        self.epochs.lookup_without_expansion = expansion;
+
+        match found {
+            (Ok(Found::Entities(a)), Ok(Found::Entities(b))) => a[..] == b[..],
+            (Ok(Found::Using(a, x)), Ok(Found::Using(b, y))) => {
+                x == y && using_source(&a) == using_source(&b)
+            }
+            _ => false,
+        }
     }
 
     /// The twin's instance of `module`: the same entry file with the same arguments.

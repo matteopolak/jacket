@@ -133,6 +133,38 @@ fn a_host_run_sees_the_host_when_cross_compiling() {
 }
 
 #[test]
+fn a_host_run_is_written_in_a_struct_a_using_block_inserted_text_or_a_macro() {
+    check_for_foreign_targets(&host_run_fixture(
+        "cross-target-compile-time-host-scopes.jai",
+    ));
+}
+
+/// The host compiler sees the file, so a name that the struct around a run declares is refused
+/// there, not answered with the file's declaration of the same name.
+#[test]
+fn a_host_run_does_not_read_the_files_declaration_for_a_structs_own() {
+    let dir = test_support::TempDir::new("host-run-shadowed-name");
+    let source = "N :: 1;\nsame :: (n: int) -> int { return n; }\n\
+                  S :: struct { N :: 2; M :: #run,host same(N); }\n\
+                  main :: () { x := S.M; }\n";
+
+    std::fs::write(dir.join("t.jai"), source).unwrap();
+    let os = if cfg!(windows) {
+        "linux"
+    } else {
+        "windows"
+    };
+    let output = test_support::jaic!()
+        .args(["-check", "-os", os, "t.jai"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(stderr.contains("run-host-unsupported"), "{stderr}");
+}
+
+#[test]
 fn results_of_a_run_convert_to_the_target_program() {
     check_for_foreign_targets(
         &PathBuf::from(env!("CARGO_MANIFEST_DIR"))
