@@ -433,6 +433,8 @@ fn ends_declaration(src: &[u8], from: usize) -> bool {
             src.get(name).copied().is_some_and(is_ident_start)
                 && newline
                 && !src[name..].starts_with(b"string")
+                // A struct's `#modify` may be written after its body.
+                && !src[name..].starts_with(b"modify")
         }
         _ => false,
     }

@@ -627,6 +627,8 @@ impl Parser<'_> {
             let next = &self.toks[(last + 1).min(self.toks.len() - 1)];
             let ends = match &next.tok {
                 Tok::Punct(P::Semi | P::RBrace) | Tok::Eof | Tok::Note(_) => true,
+                // A struct's `#modify` may be written after its body.
+                Tok::Directive(name) if name.as_str() == "modify" => false,
                 Tok::Ident(_) | Tok::Directive(_) => next.newline_before,
                 _ => false,
             };
