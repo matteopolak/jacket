@@ -1,22 +1,22 @@
-# Native debug information
+# Debug information
 
-`jaic` emits DWARF (CodeView for `-windows-msvc` triples), so lldb and gdb can debug compiled Jai: breakpoints by `file.jai:line` or procedure name, stepping, backtraces with Jai names, and locals, parameters and globals with Jai types. It is on by default at every optimisation level.
+The programs jacket builds carry DWARF, or CodeView in a PDB for `-windows-msvc` targets, so lldb, gdb and the Visual Studio debuggers work on them. You can set breakpoints by `file.jai:line` or by procedure name, step, read a backtrace in Jai names, and print locals, parameters and globals with their Jai types. It is written at every optimization level.
 
+```sh
+jaic main.jai -exe prog
+lldb --batch -o 'b main.jai:19' -o run -o bt -o 'frame variable' ./prog
 ```
-$ jacket build main.jai -exe prog
-$ lldb --batch -o 'b helper.jai:23' -o run -o bt -o 'frame variable' ./prog
-```
+
+A debugger on its own shows a `string` as the struct it is, a count and a pointer. The [visualizers](debugger-visualizers.md) make it show the text, and do the same for arrays, `Any`, `Table` and the rest.
+
+`-no_debug_info` turns debug information off, as does `options.emit_debug_info = .NONE` in a build program.
 
 ## Editors
 
-To see strings, arrays, `Any`, enums, `Table` and `String_Builder` as Jai values, load the [debugger visualizers](debugger-visualizers.md) (`jacket debugger` prints how).
+In VS Code, with CodeLLDB installed, a launch configuration of type `jai` builds the file and runs it under lldb; [the extension's page](../../editors/vscode/README.md) has its settings. Neovim uses `lldb-dap` through nvim-dap, configured as in [its page](../../editors/nvim/README.md#debugging).
 
-VS Code: with CodeLLDB installed, a launch configuration of type `jai` builds the file with `jaic -O0` and starts it under lldb (`file`, `program`, `args`, `cwd`; [the extension's README](../../editors/vscode/README.md)). Neovim: the nvim-dap configuration is in [its README](../../editors/nvim/README.md#debugging).
+## Where it ends up
 
-## Options and format details
+On Linux the DWARF is in the executable. macOS linkers leave it in the object files: an unoptimized build keeps them in a `.build` folder beside the program, where lldb finds them (add `.build/` to `.gitignore`), and an optimized build collects it into a `.dSYM` bundle with `dsymutil`. Setting `JAIC_DSYM` writes the bundle at any level.
 
-- Off with `-no_debug_info` or `options.emit_debug_info = .NONE` in a metaprogram.
-- The compile unit's file is named by its whole path. DWARF 5 (not Apple) keeps that file as line table entry 0 and LLVM folds every later file with the same name into it, so without a unique name the lines of every `module.jai` would read as the main file's and a coverage run would count none of them.
-- A function's file is the one it is written in. Compiler-made functions name a file themselves (`FnCtx::new`); a `#modify` body is in the file of its block, not in the first file the compiler read.
-- DWARF 4 on Apple, 5 elsewhere (Cranelift writes 4 everywhere). The compile unit language is C99, so lldb expressions use C syntax (`p xs.data[1]`).
-- `JAIC_DSYM=1`.
+The DWARF is version 4 on Apple targets and 5 elsewhere, except that the Cranelift backend writes 4 everywhere. The compile unit calls its language C99, so the expressions you give lldb are C expressions: the second element of an array view is `p xs.data[1]`.
