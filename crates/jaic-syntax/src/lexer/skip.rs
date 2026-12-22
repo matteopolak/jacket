@@ -545,6 +545,12 @@ pub fn identifier_counts(text: &str) -> Option<Vec<(&str, usize)>> {
                 continue;
             }
 
+            // A no-break space (U+00A0) before a word is a space, as the lexer reads it.
+            if src[at..to].starts_with(&[0xc2, 0xa0]) {
+                at += 2;
+                continue;
+            }
+
             let end = at
                 + src[at..to]
                     .iter()

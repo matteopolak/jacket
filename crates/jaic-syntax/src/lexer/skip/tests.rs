@@ -296,6 +296,17 @@ fn identifiers_are_counted_outside_what_the_lexer_reads_whole() {
     );
 }
 
+/// A no-break space before a name is a space, so the name is counted without it.
+#[test]
+fn identifiers_after_a_no_break_space_are_counted() {
+    let text = "a :: 1;\n\u{a0}\u{a0}a + b;";
+
+    let mut counts = identifier_counts(text).unwrap();
+
+    counts.sort_unstable();
+    assert_eq!(counts, [("a", 2), ("b", 1)]);
+}
+
 #[test]
 fn identifiers_are_not_counted_in_text_the_scan_cannot_follow() {
     for text in ["a := \"open;", "a /* open", "a\\_b := 1;", "a := @\"open"] {
