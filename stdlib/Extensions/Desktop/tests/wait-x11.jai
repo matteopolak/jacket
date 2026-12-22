@@ -1,6 +1,7 @@
-// test: only(.LINUX)
+// test: only(.LINUX) serial
 // Ours: on X11 wait_for_events sleeps on the display connection. It reports a timeout when nothing came, and an event sent
 // to the window ends the wait at once, with or without the pointer being watched.
+// Serial: a wait ends by its time only when no other test's window covers this one and sends it an Expose.
 #load "../module.jai";
 WC :: #import "Window_Creation";
 X :: #import "X11";
