@@ -651,10 +651,11 @@ pub(super) fn declares_polymorph(decl: &ast::Decl) -> bool {
     )
 }
 
-/// Whether `decl` declares a struct, union or enum.
+/// Whether `decl` declares a struct, union or enum. A value a cached module left for later is
+/// parsed to tell.
 pub(super) fn declares_type(decl: &ast::Decl) -> bool {
     matches!(
-        decl.value.get_parsed().map(|v| &v.kind),
+        decl.value.get().map(|v| &v.kind),
         Some(ast::ExprKind::Struct(_) | ast::ExprKind::Enum(_))
     )
 }
@@ -662,7 +663,7 @@ pub(super) fn declares_type(decl: &ast::Decl) -> bool {
 /// Whether `decl` is a procedure (not a macro) or a constant or variable that is not a type: its
 /// name is all it adds to what a name's help reads.
 pub(super) fn plain_declaration(decl: &ast::Decl) -> bool {
-    match decl.value.get_parsed().map(|v| &v.kind) {
+    match decl.value.get().map(|v| &v.kind) {
         Some(ast::ExprKind::Proc(lit)) => !lit.header.flags.expand(),
         Some(ast::ExprKind::Struct(_) | ast::ExprKind::Enum(_)) => false,
         _ => true,

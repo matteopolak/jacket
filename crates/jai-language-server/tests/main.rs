@@ -30,6 +30,8 @@ mod build_metaprograms;
 mod build_report_recovery;
 #[path = "build_script_exit.rs"]
 mod build_script_exit;
+#[path = "cached_declaration_edit.rs"]
+mod cached_declaration_edit;
 #[path = "call_mismatch_anchor.rs"]
 mod call_mismatch_anchor;
 #[path = "call_snippets.rs"]
