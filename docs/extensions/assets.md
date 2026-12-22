@@ -1,39 +1,46 @@
 # Assets
 
-`load_asset(path)` loads a file that a program ships with, such as a texture, sound or level, by relative path. It works natively, in `-os wasm` programs and in the browser playground, where the page fetches the file. Usage is in the module's doc comment; this page covers the host protocol.
+`Extensions/Assets` loads a file that a program ships with, such as a texture, sound or level, by relative path: from disk natively, and by `fetch` in the browser playground and in `-os wasm` programs on a page that serves assets.
 
-## Paths and loading
+```jai
+#import "Basic";
+#import "File";
+#import "Extensions/Assets";
 
-- Only relative paths are accepted: no leading `/`, `..`, empty component, `\`, `:` or NUL, so behaviour is the same everywhere.
-- Natively, the file is read from the working directory first, then from next to the executable.
-- Without an asset host (no `assets` option, or a WASI command), the module falls back to `read_entire_file`.
-- Playground bundles list an example's `assets/` folder in the `"assets"` key of its `<name>.json` index.
+main :: () {
+    write_entire_file("greeting.txt", "hello from disk");
 
-## Browser setup
+    bytes, ok := load_asset("greeting.txt");
+    defer array_free(bytes);
+    print("% %\n", ok, cast(string) bytes);
 
-Configure the browser side with `createEngine(bytes, { assets: { base, limit } })`.
+    missing, found := load_asset("no/such/file.png");
+    print("% %\n", found, missing.count);
 
-In the playground, the module calls the host procedure `jai_asset_fetch`, which suspends the program while the page fetches the file and so needs JSPI. `engine.mjs`:
+    _, absolute := load_asset("/etc/hosts");
+    print("%\n", absolute);
+    file_delete("greeting.txt");
+}
+```
 
-- resolves the path under `assets.base` and refuses results outside it,
-- fetches with `credentials: "same-origin"` and `redirect: "follow"`, so a host that authenticates by cookie or redirects (GitHub Codespaces port forwarding) still serves the files,
-- refuses a response whose final URL, after redirects, is on another origin or outside `assets.base`,
-- caps the size at `assets.limit` (16 MiB by default).
+```text
+true hello from disk
+false 0
+false
+```
+
+The bytes come from `context.allocator`. Only relative paths are accepted, with no leading `/`, no `..`, empty component, `\`, `:` or NUL, so a program behaves the same everywhere. Natively the path is tried from the working directory first and then next to the executable. Without an asset host, as on a page with no `assets` option or in a WASI command, the module falls back to `read_entire_file`.
+
+## In the browser
+
+The page configures it with `createEngine(bytes, { assets: { base, limit } })`, and the module then calls the host procedure `jai_asset_fetch`, which suspends the program while the page fetches the file and so needs JSPI. `engine.mjs` resolves the path under `assets.base`, refusing results outside it, fetches with `credentials: "same-origin"` and `redirect: "follow"`, so a host that authenticates by cookie or redirects (GitHub Codespaces port forwarding) still works, refuses a response whose final URL is on another origin or outside the base, and caps the size at `assets.limit`, 16 MiB by default. Playground bundles list an example's `assets/` folder in the `"assets"` key of its `<name>.json` index.
 
 ## Packages
 
-`free_package(*pack)` releases a package read with `Simple_Package`, which has no deinitializer for a `Load_Package`:
+`free_package(*pack)` releases what reading a package with `Simple_Package` allocated, since a `Load_Package` has no deinitializer: the entries, the lookup table and, for a package read by `init_from_file`, the file's bytes in `package.data`. Bytes you passed to `init_from_memory` stay yours, which the reader records in `owns_data`, and a new reader that allocates `data` has to set it. Entry names and payload views point into `package.data` and dangle afterwards.
 
-```jai
-#import "Simple_Package";
-#import "Extensions/Assets";
-
+```jai fragment
 pack: Load_Package;
 assert(init_from_file(*pack, "assets.pack"));
 free_package(*pack);
 ```
-
-- It releases the entries and the lookup table, and leaves the package empty.
-- For a package read by `init_from_file`, it also releases the file bytes in `package.data`. Bytes handed to `init_from_memory` stay yours; the reader records that it did not allocate them (`owns_data`).
-- Entry names and payload views point into `package.data` and dangle after the call.
-- The readers in `stdlib/Simple_Package` set `Load_Package.owns_data`. A new reader that allocates `data` must set it.
