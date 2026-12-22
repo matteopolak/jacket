@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "ca0d167e25138c600a4c02ab22fbc198c2a6d8da437a3f7bef02c44f223e6f9a",
+  "sql": "select count(*) as n from books",
+  "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",
+  "server_major": 16,
+  "search_path": "",
+  "deps": {
+    "r:public.books": "8f37e263b94ad070561cb0175ff7af894729686d696921854f20d40212ab48fd"
+  },
+  "deps_complete": true,
+  "params": [],
+  "columns": [
+    {
+      "name": "n",
+      "type": "bigint",
+      "base": "int8",
+      "nullable": false
+    }
+  ]
+}

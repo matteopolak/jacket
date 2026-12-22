@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "id": "66638e0402eb7b4f5c763ab4f4cb69e8a0596ab1df109834cff3c7c71a1d32f9",
+  "sql": "update loans set due = due + 7 where returned is null",
+  "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",
+  "server_major": 16,
+  "search_path": "",
+  "deps": {
+    "r:public.loans": "ceefc5e64c23cec25fb580679bcec6afc9fb2901a873439a951b4e4314deb963"
+  },
+  "deps_complete": true,
+  "params": [],
+  "columns": []
+}

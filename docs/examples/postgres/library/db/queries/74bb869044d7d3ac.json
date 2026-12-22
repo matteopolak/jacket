@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "id": "74bb869044d7d3ac5814ff7bf8f7d04c354462a938d7721afa165b3aa747ce53",
+  "sql": "insert into loans (book_id, member_id, due) values ($1, $2, $3) returning id",
+  "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",
+  "server_major": 16,
+  "search_path": "",
+  "deps": {
+    "r:public.loans": "ceefc5e64c23cec25fb580679bcec6afc9fb2901a873439a951b4e4314deb963"
+  },
+  "deps_complete": true,
+  "params": [
+    {
+      "type": "bigint",
+      "base": "int8"
+    },
+    {
+      "type": "bigint",
+      "base": "int8"
+    },
+    {
+      "type": "date",
+      "base": "date"
+    }
+  ],
+  "columns": [
+    {
+      "name": "id",
+      "type": "bigint",
+      "base": "int8",
+      "nullable": false,
+      "origin": "public.loans.id"
+    }
+  ]
+}

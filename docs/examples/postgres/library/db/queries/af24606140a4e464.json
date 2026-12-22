@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "id": "af24606140a4e46488585a3da4d297b1e73344dd7f8f247273f55c2110c719ab",
+  "sql": "        select b.title, m.name as borrower, l.due\n          from books b\n          left join loans l on l.book_id = b.id and l.returned is null\n          left join members m on m.id = l.member_id\n         order by b.id\n",
+  "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",
+  "server_major": 16,
+  "search_path": "",
+  "deps": {
+    "r:public.books": "8f37e263b94ad070561cb0175ff7af894729686d696921854f20d40212ab48fd",
+    "r:public.loans": "ceefc5e64c23cec25fb580679bcec6afc9fb2901a873439a951b4e4314deb963",
+    "r:public.members": "da53999ff773160e6e22878fa7aede9d81ec1a5eae8abf27853ca06cfc296f63"
+  },
+  "deps_complete": true,
+  "params": [],
+  "columns": [
+    {
+      "name": "title",
+      "type": "text",
+      "base": "text",
+      "nullable": false,
+      "origin": "public.books.title"
+    },
+    {
+      "name": "borrower",
+      "type": "text",
+      "base": "text",
+      "nullable": true,
+      "origin": "public.members.name"
+    },
+    {
+      "name": "due",
+      "type": "date",
+      "base": "date",
+      "nullable": true,
+      "origin": "public.loans.due"
+    }
+  ]
+}

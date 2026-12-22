@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "74bd9186b0ebf831bea5d56151f96c9a863297ab968f03eb8b60df4139fe1fc3",
+  "sql": "select title from books",
+  "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",
+  "server_major": 16,
+  "search_path": "",
+  "deps": {
+    "r:public.books": "8f37e263b94ad070561cb0175ff7af894729686d696921854f20d40212ab48fd"
+  },
+  "deps_complete": true,
+  "params": [],
+  "columns": [
+    {
+      "name": "title",
+      "type": "text",
+      "base": "text",
+      "nullable": false,
+      "origin": "public.books.title"
+    }
+  ]
+}

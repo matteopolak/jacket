@@ -1,0 +1,16 @@
+{
+  "blocks": [
+    [
+      {
+        "command": "jacket run",
+        "output": "\u001b[1m❯ library\u001b[0m  \u001b[2mx86_64-unknown-linux-gnu · jaic 0.47.0\u001b[0m\n  \u001b[2mfront end             \u001b[0m   391 ms  \u001b[2m 59%\u001b[0m\n  \u001b[2mcompile-time code     \u001b[0m    58 ms  \u001b[2m  9%\u001b[0m\n  \u001b[2mprepare output        \u001b[0m    29 ms  \u001b[2m  4%\u001b[0m\n  \u001b[2mcodegen               \u001b[0m   121 ms  \u001b[2m 18%\u001b[0m  cranelift 0.134.4 \u001b[2m·\u001b[0m 4 threads\n  \u001b[2mlink                  \u001b[0m    33 ms  \u001b[2m  5%\u001b[0m  lld 23.1.8 via cc 13.3.0\n  \u001b[2munaccounted           \u001b[0m    35 ms  \u001b[2m  5%\u001b[0m\n  \u001b[2moutput                \u001b[0m target/out/host/debug/queries\n\u001b[32m✓\u001b[0m built \u001b[1mdebug\u001b[0m \u001b[2m[unoptimized]\u001b[0m in \u001b[1m0.67 s\u001b[0m\n  \u001b[2mrunning   \u001b[0m target/out/host/debug/queries\nThe Dispossessed: An Ambiguous Utopia\nloan 2 created\nKindred is on the shelf\nThe Dispossessed is with Ada until 2026-11-30\nPiranesi is with Grace until 2027-01-15\nThe Dispossessed (hardback), 387 pages\nKindred: [\"time travel\"]\nThe Dispossessed: [\"anarchism\"]\n31 bytes of titles\n3 books, 2 members renamed\n2 loans extended, the last is due 2027-01-22"
+      }
+    ],
+    [
+      {
+        "command": "jacket check",
+        "output": "\u001b[1m❯ library\u001b[0m  \u001b[2mx86_64-unknown-linux-gnu · jaic 0.47.0\u001b[0m\n  \u001b[2mfront end             \u001b[0m   350 ms  \u001b[2m 86%\u001b[0m\n  \u001b[2mcompile-time code     \u001b[0m    59 ms  \u001b[2m 14%\u001b[0m\n\u001b[32m✓\u001b[0m checked in \u001b[1m0.41 s\u001b[0m"
+      }
+    ]
+  ]
+}

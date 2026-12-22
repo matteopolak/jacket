@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "d7a5ffcc9d34fa883e93337988ab34e3ba26521b700f16e49835c4ea8d14ffef",
+  "sql": "select max(due) from loans",
+  "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",
+  "server_major": 16,
+  "search_path": "",
+  "deps": {
+    "r:public.loans": "ceefc5e64c23cec25fb580679bcec6afc9fb2901a873439a951b4e4314deb963"
+  },
+  "deps_complete": true,
+  "params": [],
+  "columns": [
+    {
+      "name": "max",
+      "type": "date",
+      "base": "date",
+      "nullable": true
+    }
+  ]
+}

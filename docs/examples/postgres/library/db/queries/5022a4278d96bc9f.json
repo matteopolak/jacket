@@ -1,0 +1,34 @@
+{
+  "format": 1,
+  "id": "5022a4278d96bc9f049fa29d3c27ca15d2f1e376834c2f605506e640fa4dc2c2",
+  "sql": "select title, subtitle from books where author like $1",
+  "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",
+  "server_major": 16,
+  "search_path": "",
+  "deps": {
+    "r:public.books": "8f37e263b94ad070561cb0175ff7af894729686d696921854f20d40212ab48fd"
+  },
+  "deps_complete": true,
+  "params": [
+    {
+      "type": "text",
+      "base": "text"
+    }
+  ],
+  "columns": [
+    {
+      "name": "title",
+      "type": "text",
+      "base": "text",
+      "nullable": false,
+      "origin": "public.books.title"
+    },
+    {
+      "name": "subtitle",
+      "type": "text",
+      "base": "text",
+      "nullable": true,
+      "origin": "public.books.subtitle"
+    }
+  ]
+}
