@@ -9,6 +9,8 @@ all-features = true
 version = 2
 # A yanked crate is an error: the lock file pins exact versions, so a yank is an actionable signal.
 yanked = "deny"
+# Unmaintained crates anywhere in the graph, not only direct dependencies.
+unmaintained = "all"
 
 [licenses]
 version = 2

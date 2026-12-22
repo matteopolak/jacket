@@ -55,13 +55,13 @@ env:
   # one; the block budget still stops runaway compile-time code.
   JACKET_CHECK_TIME_LIMIT: '0'
   # llvm-mingw (https://github.com/mstorsjo/llvm-mingw): the MinGW-w64 toolchain for Windows arm64.
-  LLVM_MINGW_VERSION: '20260922'
+  LLVM_MINGW_VERSION: '20261202'
   # Mesa's llvmpipe software OpenGL for the Windows window tests (the runners only have GDI's
   # OpenGL 1.1): the prebuilt https://github.com/mmozeiko/build-mesa release, one opengl32.dll per
   # CPU. It goes next to the programs, which Windows searches before System32.
-  MESA_VERSION: 26.2.5
-  MESA_SHA256_X64: d1b713ca2a7fba47a50c058099f13c435ddb76a16a422c334e4d787f9755a31d
-  MESA_SHA256_ARM64: e7df75398d50e07a68bbffa5cff2ece4c85e5f8ef8bda497f560dd04fe60cbbd
+  MESA_VERSION: 26.3.1
+  MESA_SHA256_X64: 08145a3717e0c1be0d97b74b53070f14eb39cb2f7de22f84fe20d1a581299c12
+  MESA_SHA256_ARM64: c74c960c0416f3fa7f55dd877c34bbb1408f097cdf20a5638cd10ac1c90ae3c5
   GALLIUM_DRIVER: llvmpipe
 # A newer push to a pull request or branch cancels the older run there. On main a started run
 # finishes and only the newest waiting push is kept, so each run covers every commit since the last.
@@ -160,10 +160,10 @@ jobs:
       # Every skip and deny in the stdlib fuzz targets has a reason, and every crate is fuzzed or exempt with one.
       - name: Fuzz targets and coverage list
         run: python3 tools/fuzz/check_targets.py
-      # ruff's default rules over the Python tooling (ruff.toml; the version is pinned in .github/pins.json).
+      # The lint rules of ruff.toml over the Python tooling (ruff.toml; the version is pinned in .github/pins.json).
       - name: Python lint
         run: |
-          python3 -m pip install ruff==0.14.14
+          python3 -m pip install ruff==0.17.6
           ruff check tools .github
       # Python text I/O names its encoding: ruff's PLW1514 plus the calls it cannot see (ruff.toml).
       - name: Python text encoding
@@ -905,8 +905,8 @@ jobs:
     timeout-minutes: 30
     env:
       CARGO_INCREMENTAL: '0'
-      NVIM_VERSION: v0.12.4
-      NVIM_SHA256: 012bf3fcac5ade43914df3f174668bf64d05e049a4f032a388c027b1ebd78628
+      NVIM_VERSION: v0.12.7
+      NVIM_SHA256: bb488a65a18b75c4bf35f128ac91b962eab845ba0e89685f33609b70f6090a12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
@@ -1880,7 +1880,7 @@ jobs:
       - name: Install the X11 build and display dependencies
         run: |
           bash tools/ci/apt_install.sh libx11-dev xvfb xauth clang-format
-          python3 -m pip install ruff==0.14.14
+          python3 -m pip install ruff==0.17.6
           cargo fetch --locked
       - name: X11 clients, the Jai runtime and the relocated package
         # A failed first check must stop the step: its last output line is the receipt the second one reads.
