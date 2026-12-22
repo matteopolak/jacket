@@ -34,7 +34,8 @@ JAI
 // The libraries the compiler hands the linker for a program of this source, in one string. The compiler only lists them
 // for a custom link command, which here links nothing.
 linked_libraries :: (name: string, source: string) -> string {
-    output := output_path(tprint("rpmalloc2-link/%", name));
+    // Its own folder for each compile: under `--interp` every test process builds this, at the same time as the others.
+    output := output_path(tprint("rpmalloc2-link/%-%", name, process_id()));
 
     assert(F.make_directory_if_it_does_not_exist(output, true));
 
