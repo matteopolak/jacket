@@ -201,6 +201,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 
 #### Language and compiler
 
+- Inserting code that names a local into a constant is an error, not a crash.
 - `#modify check(T)` rejects the call when the `bool` procedure returns false.
 - `push_context .{...} { }` takes the literal as a `Context`.
 - The values of a variable's anonymous enum can be written by bare name.

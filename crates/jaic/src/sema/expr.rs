@@ -956,58 +956,7 @@ impl Compiler {
                     origin: Origin::Computed,
                 })
             }
-            E::Insert(boxed) => {
-                let crate::ast::InsertExpr {
-                    value,
-                    flags,
-                    scope: target,
-                    ..
-                } = &**boxed;
-                let (inserted, at) = self.eval_insert_expr(scope, value)?;
-                // `#insert,scope() code` resolves names at the insertion site,
-                // `,scope(other_code)` where that code was written and `,scope(s)` in a `Scope`.
-                let at = match target {
-                    Some(t) => match self.eval_const(scope, t, None)? {
-                        Operand::Const {
-                            value: Value::Code(other),
-                            ..
-                        } => {
-                            // Names that code's scope lacks come from the code itself (a
-                            // `compiler_get_code` result names the polymorphic constants of
-                            // the procedure inserting it).
-                            let target = self.pr.code_scopes[other.0 as usize];
-                            let hidden = self.new_hidden_scope(target);
-                            let proc_depth = self.scope(scope).proc_depth;
-                            let hidden_scope = &mut self.ns.scopes[hidden.0 as usize];
-
-                            hidden_scope.fallbacks = vec![at];
-                            hidden_scope.proc_depth = proc_depth;
-                            hidden
-                        }
-                        Operand::Const {
-                            value: Value::Scope(named),
-                            ..
-                        } => {
-                            let hidden = self.new_hidden_scope(named);
-
-                            self.ns.scopes[hidden.0 as usize].proc_depth =
-                                self.scope(scope).proc_depth;
-                            hidden
-                        }
-                        _ => {
-                            return err(
-                                Code::InsertScope,
-                                t.span,
-                                "#insert,scope(...) needs a Code or a Scope value",
-                            );
-                        }
-                    },
-                    None if flags.iter().any(|fl| fl.name.as_str() == "scope") => scope,
-                    None => at,
-                };
-
-                self.check_expr(f, at, &inserted, expected)
-            }
+            E::Insert(insert) => self.check_insert_expr(f, scope, insert, expected),
             E::Location(target) => {
                 let loc_span = match target {
                     Some(e) => e.span,

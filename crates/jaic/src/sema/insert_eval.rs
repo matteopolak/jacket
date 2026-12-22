@@ -2,11 +2,85 @@
 use std::sync::Arc;
 
 use super::Value;
-use super::lower::Operand;
-use super::{Compiler, Result, ScopeId, Span, ast, err};
+use super::lower::{FnCtx, Operand};
+use super::{Compiler, Result, ScopeId, Span, TypeId, ast, err};
 use crate::diagnostics::Code;
 
 impl Compiler {
+    /// `#insert` where an expression stands: checks the inserted expression in the scope whose
+    /// names it sees.
+    pub(super) fn check_insert_expr(
+        &mut self,
+        f: &mut FnCtx,
+        scope: ScopeId,
+        insert: &ast::InsertExpr,
+        expected: Option<TypeId>,
+    ) -> Result<Operand> {
+        let crate::ast::InsertExpr {
+            value,
+            flags,
+            scope: target,
+            ..
+        } = insert;
+        let (inserted, at) = self.eval_insert_expr(scope, value)?;
+        // `#insert,scope() code` resolves names at the insertion site,
+        // `,scope(other_code)` where that code was written and `,scope(s)` in a `Scope`.
+        let at = match target {
+            Some(t) => match self.eval_const(scope, t, None)? {
+                Operand::Const {
+                    value: Value::Code(other),
+                    ..
+                } => {
+                    // Names that code's scope lacks come from the code itself (a
+                    // `compiler_get_code` result names the polymorphic constants of
+                    // the procedure inserting it).
+                    let target = self.pr.code_scopes[other.0 as usize];
+                    let hidden = self.new_hidden_scope(target);
+                    let proc_depth = self.scope(scope).proc_depth;
+                    let hidden_scope = &mut self.ns.scopes[hidden.0 as usize];
+
+                    hidden_scope.fallbacks = vec![at];
+                    hidden_scope.proc_depth = proc_depth;
+                    hidden
+                }
+                Operand::Const {
+                    value: Value::Scope(named),
+                    ..
+                } => {
+                    let hidden = self.new_hidden_scope(named);
+
+                    self.ns.scopes[hidden.0 as usize].proc_depth = self.scope(scope).proc_depth;
+                    hidden
+                }
+                _ => {
+                    return err(
+                        Code::InsertScope,
+                        t.span,
+                        "#insert,scope(...) needs a Code or a Scope value",
+                    );
+                }
+            },
+            None if flags.iter().any(|fl| fl.name.as_str() == "scope") => scope,
+            None => {
+                let proc_depth = self.scope(scope).proc_depth;
+
+                // As for an inserted statement: a local where the code was written is
+                // out of reach of code that runs at compile time, or in another
+                // procedure.
+                if self.scope(at).proc_depth == proc_depth {
+                    at
+                } else {
+                    let hidden = self.new_hidden_scope(at);
+
+                    self.ns.scopes[hidden.0 as usize].proc_depth = proc_depth;
+                    hidden
+                }
+            }
+        };
+
+        self.check_expr(f, at, &inserted, expected)
+    }
+
     /// Evaluate the operand of `#insert`. `#insert -> string { ... }` (or `-> Code`) is a
     /// procedure without parameters that runs at compile time; its result is inserted.
     pub fn eval_insert_operand(&mut self, scope: ScopeId, value: &ast::Expr) -> Result<Operand> {
