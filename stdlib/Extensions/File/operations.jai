@@ -145,7 +145,8 @@ remove_tree :: (path: string) -> Fs_Failure {
     return first;
 }
 
-// Copies the content of the file `from` to `to`. With `overwrite` false it fails with `EXISTS` when `to` is there.
+// Copies the content of the file `from` to `to`. With `overwrite` false it fails with `EXISTS` when `to` is there; with
+// it true a symbolic link at `to` stays and the file it leads to is replaced.
 // Only the bytes are copied: the new file has the usual permissions and a new modification time. A failure leaves no
 // half-written `to` that did not exist before.
 //
@@ -164,6 +165,13 @@ remove_tree :: (path: string) -> Fs_Failure {
 // assert(text == "data");
 // ```
 copy :: (from: string, to: string, overwrite := false) -> Fs_Failure {
+    return copy_file(from, to, overwrite, through_link = true);
+}
+
+#scope_file
+
+// `copy`. With `through_link` false a link at `to` is itself replaced: what `move` and `copy_tree` need.
+copy_file :: (from: string, to: string, overwrite: bool, through_link: bool) -> Fs_Failure {
     // Asked before opening: Windows refuses to open a folder as a file, with a failure that says nothing of folders.
     info, stat_failure := sys_stat(from, true);
 
@@ -175,12 +183,29 @@ copy :: (from: string, to: string, overwrite := false) -> Fs_Failure {
 
     defer close(*source);
 
+    final := to;
+
+    if overwrite && through_link {
+        resolved, link_failure := resolve_links(to);
+
+        if failed(link_failure) {
+            link_failure.path = to;
+            return link_failure;
+        }
+
+        final = resolved;
+    }
+
     // Over an existing file the copy goes beside it first, so a failure leaves the old file alone.
-    target := to;
+    target := final;
 
-    if overwrite && exists(to) target = tprint("%.part%", to, temp_suffix());
+    if overwrite {
+        _, missing := sys_stat(final, false);
 
-    destination, open_failure := open(target, ifx overwrite && target == to then Open_Mode.REPLACE else Open_Mode.CREATE_NEW);
+        if !failed(missing) target = tprint("%.part%", final, temp_suffix());
+    }
+
+    destination, open_failure := open(target, ifx overwrite && target == final then Open_Mode.REPLACE else Open_Mode.CREATE_NEW);
 
     if failed(open_failure) return open_failure;
 
@@ -219,17 +244,19 @@ copy :: (from: string, to: string, overwrite := false) -> Fs_Failure {
         if !failed(problem) && !failed(stat_failure) problem = sys_set_permissions(target, info.permissions);
     }
 
-    if !failed(problem) && target != to problem = sys_rename(target, to);
+    if !failed(problem) && target != final problem = sys_rename(target, final);
 
     if failed(problem) {
         // Only a file this call made is removed.
-        if target != to || !overwrite sys_remove_file(target);
+        if target != final || !overwrite sys_remove_file(target);
 
         return problem;
     }
 
     return .{};
 }
+
+#scope_export
 
 // Copies the folder `from` and everything in it to `to`, which is created (with its parents) and may already exist. Files
 // that are already in `to` fail with `EXISTS` unless `overwrite` is true. Links and special files are skipped. Copying a
@@ -282,7 +309,8 @@ copy_tree :: (from: string, to: string, overwrite := false) -> Fs_Failure {
 
             if problem.error == .EXISTS && is_directory(target) problem = .{};
         } else if entry.kind == .FILE {
-            problem = copy(join(state.from, entry.path), target, state.overwrite);
+            // Never through a link in the destination, which could lead out of it.
+            problem = copy_file(join(state.from, entry.path), target, state.overwrite, through_link = false);
         }
 
         if failed(problem) && !failed(state.first) state.first = problem;
@@ -298,7 +326,7 @@ copy_tree :: (from: string, to: string, overwrite := false) -> Fs_Failure {
 }
 
 // Moves `from` to `to`. With `overwrite` false it fails with `EXISTS` when `to` is there (checked first, so another
-// program can still create it in between). A file moved across volumes is copied and then removed; a folder cannot be,
+// program can still create it in between). Like a rename, it takes the place of a symbolic link at `to`. A file moved across volumes is copied and then removed; a folder cannot be,
 // and fails with `CROSS_DEVICE`.
 //
 // ```jai
@@ -330,7 +358,7 @@ move :: (from: string, to: string, overwrite := false) -> Fs_Failure {
 
     if info.kind != .FILE return failure;
 
-    copied := copy(from, to, overwrite);
+    copied := copy_file(from, to, overwrite, through_link = false);
 
     if failed(copied) return copied;
 
@@ -658,6 +686,35 @@ trash :: (path: string, trash_folder := "") -> Fs_Failure {
     }
 
     return move(path, target);
+}
+
+#scope_module
+
+// Where a write to `path` lands: `path`, or what the symbolic links there lead to, which may not exist. A path read
+// from a link is in temporary storage.
+resolve_links :: (path: string) -> string, Fs_Failure {
+    #if OS != .WASM {
+        current := path;
+
+        // As many links as Linux follows in one path.
+        for 0..40 {
+            info, failure := sys_stat(current, false);
+
+            if failed(failure) || info.kind != .LINK return current, .{};
+
+            target, read_failure := sys_read_link(current,, temp);
+
+            // A Windows reparse point that is not a link, such as a file kept in the cloud, is written itself.
+            if read_failure.error == .INVALID return current, .{};
+            if failed(read_failure) return "", read_failure;
+
+            current = sys_link_destination(current, target);
+        }
+
+        return "", .{ .LOOP, 0, path };
+    } else {
+        return path, .{};
+    }
 }
 
 #scope_file

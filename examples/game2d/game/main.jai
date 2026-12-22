@@ -34,6 +34,7 @@ Zip :: #import "Extensions/Archive";
 #import "xxHash";
 #import "Extensions/System";
 Args :: #import "Extensions/Args";
+Fs :: #import "Extensions/File";
 SP :: #import "Sound_Player";
 #import,dir "../shared";
 #import,dir "../sheet";

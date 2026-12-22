@@ -370,6 +370,9 @@ free_lines :: (lines: [] string) {
 // Writes the bytes `data` to the file `path`. `mode` says how: the default replaces the file atomically (see
 // `Write_Mode`). With `.REPLACE` a failure leaves the old file as it was.
 //
+// A symbolic link at `path` stays in every mode, and the file it leads to is written, created when nothing is there.
+// Links that lead back to themselves fail with `LOOP`.
+//
 // ```jai
 // folder := make_temp_dir("jai-doc-write-all-");
 // defer remove_temp_dir(*folder);
@@ -444,17 +447,27 @@ store_bytes :: (path: string, data: *void, count: s64, mode: Write_Mode) -> Fs_F
     return close_failure;
 }
 
-// Writes `path.partN` beside the target, syncs it and renames it over. The partial file is removed on failure.
+// Writes `target.partN` beside the target, syncs it and renames it over. The partial file is removed on failure. The
+// target is `path`, or what the links at `path` lead to: renaming over a link would put a file in its place.
 write_replacing :: (path: string, data: *void, count: s64) -> Fs_Failure {
-    // An existing target keeps its place if it is a link or a folder: do not rename over those.
-    info, stat_failure := sys_stat(path, false);
+    target, link_failure := resolve_links(path);
+
+    if failed(link_failure) {
+        link_failure.path = path;
+        return link_failure;
+    }
+
+    info, stat_failure := sys_stat(target, true);
 
     if !failed(stat_failure) && info.kind == .DIRECTORY return .{ .IS_A_DIRECTORY, 0, path };
 
-    beside := tprint("%.part%", path, temp_suffix());
+    beside := tprint("%.part%", target, temp_suffix());
     handle, failure := sys_create_exclusive(beside, false);
 
-    if failed(failure) return failure;
+    if failed(failure) {
+        failure.path = path;
+        return failure;
+    }
 
     stream: Stream;
     stream.handle = handle;
@@ -468,7 +481,7 @@ write_replacing :: (path: string, data: *void, count: s64) -> Fs_Failure {
 
     if !failed(problem) problem = close_problem;
 
-    if !failed(problem) problem = sys_rename(beside, path);
+    if !failed(problem) problem = sys_rename(beside, target);
 
     if failed(problem) {
         sys_remove_file(beside);

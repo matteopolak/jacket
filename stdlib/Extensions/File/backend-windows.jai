@@ -27,6 +27,7 @@ W_PRIVILEGE_NOT_HELD :: 1314;
 W_FILE_APPEND_DATA: u32 : 0x0004;
 W_FILE_WRITE_ATTRIBUTES: u32 : 0x0100;
 W_DIRECTORY_NAME_INVALID :: 267;
+W_CANT_RESOLVE_FILENAME :: 1921;
 
 classify :: (code: s32) -> Fs_Error {
     if code == {
@@ -42,6 +43,7 @@ classify :: (code: s32) -> Fs_Error {
         case W_DIRECTORY; return .NOT_A_DIRECTORY;
         case W_FILENAME_EXCED_RANGE; return .TOO_LONG;
         case W_INVALID_PARAMETER; return .INVALID;
+        case W_CANT_RESOLVE_FILENAME; return .LOOP;
     }
 
     return .OTHER;
@@ -664,6 +666,62 @@ sys_make_link :: (path: string, target: string) -> Fs_Failure {
     if Windows_Api.CreateSymbolicLinkW(name, destination, flags) == 0 return system_failure(path);
 
     return .{};
+}
+
+// The path a link's text names. A relative one is read from the folder the link is really in, and `..` is taken out of
+// a path before Windows follows the links in it, so that folder is asked for first.
+sys_link_destination :: (link: string, target: string) -> string {
+    folder := parent(link);
+
+    if !folder.count folder = ".";
+
+    real, found := final_path(folder);
+
+    if found folder = real;
+
+    // `\x` is on the drive of the link.
+    rooted := target.count > 0 && target[0] == #char "/" && !(target.count > 1 && target[1] == #char "/");
+
+    if rooted && folder.count > 1 && folder[1] == #char ":" return tprint("%1%2", string.{ 2, folder.data }, target);
+
+    return join(folder, target);
+}
+
+// The path of the folder `path` with every link followed, in temporary storage.
+final_path :: (path: string) -> string, bool {
+    name := wide(path);
+
+    if !name return "", false;
+
+    defer free(name);
+
+    sharing: u32 = Windows_Api.FILE_SHARE_READ | Windows_Api.FILE_SHARE_WRITE | Windows_Api.FILE_SHARE_DELETE;
+    handle := Windows_Api.CreateFileW(name, Windows_Api.FILE_READ_ATTRIBUTES, sharing, null, Windows_Api.OPEN_EXISTING, Windows_Api.FILE_FLAG_BACKUP_SEMANTICS, null);
+
+    if handle == Windows_Api.INVALID_HANDLE_VALUE return "", false;
+
+    defer Windows_Api.CloseHandle(handle);
+
+    // The longest path Windows has, in UTF-16.
+    capacity: u32 = 32768;
+    buffer := cast(*u16) alloc(capacity * 2,, temp);
+    length := Windows_Api.GetFinalPathNameByHandleW(handle, buffer, capacity, .VOLUME_NAME_DOS);
+
+    if !length || length >= capacity return "", false;
+
+    text, converted := Text.utf8_text(buffer, length,, temp);
+
+    if !converted return "", false;
+
+    for *text {
+        if it.* == #char "\\" it.* = #char "/";
+    }
+
+    // `//?/C:/x` is `C:/x`, and `//?/UNC/host/x` is `//host/x`.
+    if text.count > 8 && string.{ 8, text.data } == "//?/UNC/" return tprint("//%", string.{ text.count - 8, text.data + 8 }), true;
+    if text.count > 4 && string.{ 4, text.data } == "//?/" return string.{ text.count - 4, text.data + 4 }, true;
+
+    return text, true;
 }
 
 // The text of a link, from `context.allocator`: the print name in the reparse data (`/` for `\`).

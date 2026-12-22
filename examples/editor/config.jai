@@ -68,27 +68,9 @@ save_config :: (config: Config, path: string) -> problem: string {
 
     defer free(text.data);
 
-    failure := Fs.write_text(link_target(path), text);
+    failure := Fs.write_text(path, text);
 
     if Fs.failed(failure) return Fs.describe(failure);
 
     return "";
-}
-
-#scope_file
-
-// Where a write to `path` has to go: what the symbolic links at `path` lead to, so that replacing the file keeps them.
-link_target :: (path: string) -> string {
-    target := path;
-
-    // A chain longer than this is a loop, which `load_config` has already refused.
-    for 1..16 {
-        next, failure := Fs.read_link(target,, temp);
-
-        if Fs.failed(failure) break;
-
-        target = ifx Fs.is_absolute(next) then next else Fs.join(Fs.parent(target), next,, temp);
-    }
-
-    return target;
 }

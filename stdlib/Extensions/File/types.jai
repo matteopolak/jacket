@@ -95,9 +95,9 @@ Open_Mode :: enum u8 {
 // How `write_all` and `write_text` put the bytes down.
 Write_Mode :: enum u8 {
     // Write a new file beside the target, sync it, and rename it over the target. A reader finds the old content or the
-    // new. The folder of the target must be writable.
+    // new. The folder of the target must be writable. The target of a symbolic link is what the link leads to.
     REPLACE;
-    // Empty the target and write into it. A crash can leave it short; links and permissions of the target stay.
+    // Empty the target and write into it. A crash can leave it short; hard links and permissions of the target stay.
     IN_PLACE;
     // Add to the end, creating the file when missing.
     APPEND;

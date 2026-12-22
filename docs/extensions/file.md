@@ -33,7 +33,7 @@ Every call that can fail returns an `Fs_Failure`: `error` says why (`NOT_FOUND`,
 
 ## What each one promises
 
-- `write_all` and `write_text` write a new file beside the target, sync it and rename it over the target, so a reader finds the old content or the new. `Write_Mode` also has `IN_PLACE`, `APPEND` and `CREATE_NEW`.
+- `write_all` and `write_text` write a new file beside the target, sync it and rename it over the target, so a reader finds the old content or the new. A symbolic link at the path stays: the file it leads to is replaced, or created when nothing is there, and links that loop fail with `LOOP`. `copy` with `overwrite` does the same; `move`, `replace` and `copy_tree` replace the link itself. `Write_Mode` also has `IN_PLACE`, `APPEND` and `CREATE_NEW`.
 - `flush` only lets other readers see the bytes. `sync` asks the device to keep them (`fsync`, or `FlushFileBuffers` on Windows). A new file needs `sync_directory` on its folder for the name to survive. On macOS `fsync` does not wait for the drive's cache.
 - `replace` moves a file over another in one step. Both paths must be on one volume. A missing source fails and leaves the target alone.
 - `truncate` cuts or zero-extends; the position does not move.

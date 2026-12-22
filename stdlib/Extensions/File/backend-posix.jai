@@ -459,6 +459,11 @@ sys_sync_dir :: (path: string) -> Fs_Failure {
         return "", .{};
     }
 
+    // The path a link's text names: a relative one is read from the folder of the link, which the system finds.
+    sys_link_destination :: (link: string, target: string) -> string {
+        return join(parent(link), target);
+    }
+
     // Which file a path names: the device and the number on it. Two paths with the same pair are one file.
     sys_identity :: (path: string) -> device: u64, number: u64, Fs_Failure {
         status: P.stat_t;

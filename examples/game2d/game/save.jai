@@ -198,12 +198,8 @@ save_decode :: (bytes: string) -> Save_Data, bool, string {
 save_to_file :: (path: string, save: Save_Data) -> bool {
     bytes := save_encode(save);
 
-    // Write beside the file and rename, so a crash never leaves half a save.
-    temporary := tprint("%.tmp", path);
-
-    if !write_entire_file(temporary, bytes) return false;
-
-    return file_move(temporary, path);
+    // Replaced in one step, so a crash never leaves half a save.
+    return !Fs.failed(Fs.write_text(path, bytes));
 }
 
 save_from_file :: (path: string) -> Save_Data, bool, string {
