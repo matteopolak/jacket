@@ -179,6 +179,9 @@ pub(super) enum Reach {
     /// By `posix::native`, in the target's ABI over the host's files.
     #[cfg(unix)]
     Answered(posix::native::PosixFn),
+    /// A variable the host's library lacks, whose storage `posix::native` holds.
+    #[cfg(unix)]
+    Data,
     /// Not at all: the host's library does not provide it the same way.
     Refused,
 }
@@ -234,8 +237,8 @@ pub(super) fn reach(program: &Program, foreign: &ir::Foreign) -> Option<Reach> {
     let symbol = foreign.symbol.as_str();
 
     #[cfg(unix)]
-    if symbol == "mach_task_self_" && host != TargetOs::MacOS {
-        return Some(Reach::Answered(posix::native::PosixFn::ErrnoAddress));
+    if foreign.is_data && symbol == "mach_task_self_" && host != TargetOs::MacOS {
+        return Some(Reach::Data);
     }
 
     if SAME_IN_EVERY_C_LIBRARY.contains(&symbol) {
@@ -262,7 +265,9 @@ pub(super) fn reach(program: &Program, foreign: &ir::Foreign) -> Option<Reach> {
     }
 
     #[cfg(unix)]
-    if let Some(fun) = posix::native::PosixFn::from_name(symbol) {
+    if !foreign.is_data
+        && let Some(fun) = posix::native::PosixFn::from_name(symbol)
+    {
         return Some(Reach::Answered(fun));
     }
 
@@ -352,5 +357,33 @@ mod tests {
             reach(&program, &foreign),
             Some(Reach::Answered(_))
         ));
+    }
+
+    #[test]
+    fn a_variable_is_never_answered_as_a_procedure() {
+        let (os, cpu) = crate::sema::compiler_host();
+        let (mut program, mut foreign) = program(cpu);
+        let other = if os == crate::target::TargetOs::MacOS {
+            crate::target::TargetOs::Linux
+        } else {
+            crate::target::TargetOs::MacOS
+        };
+
+        program.target_os = Some(other);
+        assert!(matches!(
+            reach(&program, &foreign),
+            Some(Reach::Answered(_))
+        ));
+        foreign.is_data = true;
+        assert_eq!(reach(&program, &foreign), Some(Reach::Refused));
+
+        // `mach_task_self_` is the variable only the answered Mach calls receive.
+        foreign.symbol = "mach_task_self_".into();
+
+        if os != crate::target::TargetOs::MacOS {
+            assert_eq!(reach(&program, &foreign), Some(Reach::Data));
+            foreign.is_data = false;
+            assert_eq!(reach(&program, &foreign), Some(Reach::Refused));
+        }
     }
 }

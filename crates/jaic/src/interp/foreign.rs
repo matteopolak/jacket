@@ -237,10 +237,8 @@ impl Interp {
         if self.compile_time && self.host.native_linking() {
             match reach(program, foreign) {
                 Some(Reach::Refused) => return self.foreign_c_library_trap(program, id),
-                // Its address stays the procedure's tag, so a call through it reaches
-                // `call_foreign`, which answers it.
                 #[cfg(unix)]
-                Some(Reach::Answered(_)) if foreign.is_data => {
+                Some(Reach::Data) => {
                     let window = self.window.clone();
 
                     return match self.posix.data(window.as_ref(), &foreign.symbol) {
@@ -248,6 +246,8 @@ impl Interp {
                         None => self.foreign_c_library_trap(program, id),
                     };
                 }
+                // Its address stays the procedure's tag, so a call through it reaches
+                // `call_foreign`, which answers it.
                 #[cfg(unix)]
                 Some(Reach::Answered(_)) => {
                     let tag = proc_addr::foreign_word(self.proc_width(), id);
