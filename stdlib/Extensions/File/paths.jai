@@ -306,7 +306,7 @@ is_within :: (path: string, base: string) -> bool {
 absolute :: (path: string) -> string, Fs_Failure {
     if is_absolute(path) return normalize(path), .{};
 
-    folder, failure := working_directory();
+    folder, failure := working_directory(,, temp);
 
     if failed(failure) return "", failure;
 
