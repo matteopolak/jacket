@@ -465,3 +465,17 @@ fn tagged_unions() {
     assert!(decl(&lit.body[1]).union_tag().is_none());
     assert!(decl(&lit.body[2]).union_tag().is_some());
 }
+
+#[test]
+fn every_name_of_a_parameter_group_gets_what_the_group_writes() {
+    let value = value("f :: (using a, b, c: *Thing = null #deprecated \"old\" @note) {}");
+    let params = &proc_of(&value).header.params;
+
+    assert_eq!(params.len(), 3);
+
+    for param in params {
+        assert!(param.using && param.ty.is_some() && param.default.is_some());
+        assert_eq!(param.deprecated, Some(Some(b"old".as_slice().into())));
+        assert_eq!(param.notes.len(), 1);
+    }
+}

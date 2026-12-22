@@ -391,7 +391,7 @@ impl Parser<'_> {
 
         // `existing` and `backticks` hold one entry per name, but stay empty (no allocation for
         // the usual single plain name) until some name needs an entry that is not the default.
-        let (mut names, mut existing, mut backticks) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut names, mut existing, mut backticks) = (Few::new(), Vec::new(), Vec::new());
         let mut targets: Vec<Option<Expr>> = Vec::new();
         let (mut any_assigned, mut any_declared_marker) = (false, false);
 
@@ -499,9 +499,13 @@ impl Parser<'_> {
             }
         }
 
+        // A list that grew by pushes is collected again for its exact size.
+        if names.len() > 2 {
+            names = names.iter().copied().collect();
+        }
+
         Ok(DeclNames {
-            // Collected again for its exact size.
-            names: names.iter().copied().collect(),
+            names,
             existing,
             targets,
             backticks,

@@ -9,6 +9,7 @@ use crate::ast::{
 };
 use crate::diagnostics::Code;
 use crate::diagnostics::Diagnostic;
+use crate::few::Few;
 use crate::lexer::{P, Tok};
 use crate::lexicon::{is_cast_flag, is_using_filter};
 use crate::macros::raw_enum;
@@ -537,7 +538,7 @@ impl Parser<'_> {
             return Ok(());
         }
 
-        let mut names = Vec::new();
+        let mut names = Few::new();
 
         loop {
             // `$$x` bakes only constant arguments (decided per call in sema).
@@ -577,7 +578,7 @@ impl Parser<'_> {
             }
         }
 
-        let deprecated = if self.at_directive("deprecated") {
+        let mut deprecated = if self.at_directive("deprecated") {
             self.bump();
 
             Some(match self.tok() {
@@ -592,23 +593,42 @@ impl Parser<'_> {
         } else {
             None
         };
-        let notes = self.parse_notes();
+        let mut notes = self.parse_notes();
         let end = self.prev_span();
 
-        for (name, baked, auto_bake) in names {
-            let (ty, default, notes) = (ty.clone(), default.clone(), notes.clone());
+        let last = names.len() - 1;
+
+        for (i, &(name, baked, auto_bake)) in names.iter().enumerate() {
+            // Each name gets a copy of what the group shares; the last takes the originals.
+            let (ty, default, using_filter, deprecated, notes) = if i < last {
+                (
+                    ty.clone(),
+                    default.clone(),
+                    using_filter.clone(),
+                    deprecated.clone(),
+                    notes.clone(),
+                )
+            } else {
+                (
+                    ty.take(),
+                    default.take(),
+                    using_filter.take(),
+                    deprecated.take(),
+                    std::mem::take(&mut notes),
+                )
+            };
 
             self.item(Param {
                 name: Some(name),
                 baked,
                 auto_bake,
                 using,
-                using_filter: using_filter.clone(),
+                using_filter,
                 discard,
                 variadic,
                 ty,
                 default,
-                deprecated: deprecated.clone(),
+                deprecated,
                 notes,
                 span: start.to(end),
             });
