@@ -205,6 +205,12 @@ class MacEventTests(unittest.TestCase):
 
 
 class InventoryTests(unittest.TestCase):
+    def test_metal_is_not_asked_for_a_software_adapter(self):
+        game = next(app for app in apps.APPS if app.name == "game3d")
+        self.assertEqual(apps.arguments(game, "linux"), ["--fallback-adapter"])
+        self.assertEqual(apps.arguments(game, "windows"), ["--fallback-adapter"])
+        self.assertEqual(apps.arguments(game, "macos"), [])
+
     def test_every_app_source_exists(self):
         for app in apps.APPS:
             self.assertTrue(apps.exists(ROOT, app), app.source)

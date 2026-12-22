@@ -21,11 +21,17 @@ class App:
     prepare: str = ""  # a function of `Prepare` below that builds fixtures and returns extra arguments
     platforms: tuple = ALL_OS
     gpu: bool = False  # needs a WebGPU adapter (WARP on Windows, lavapipe elsewhere)
+    software: tuple = ()  # arguments that ask for a software adapter; Metal has none
     gl: bool = False  # needs OpenGL 3.3 (Mesa's software driver on a Windows runner)
     ignore: tuple = ()  # stderr lines that match one of these are not failures
     settle: float = 4.0  # seconds before the window is expected
     timed: bool = False  # ends by itself after a fixed time, so exiting with 0 before the plan ends is a pass
     reason: str = ""  # why a platform is left out
+
+
+def arguments(app, platform):
+    """What to start `app` with on `platform`, before `{work}` and `{repo}` are filled in."""
+    return [*app.args, *(app.software if platform != "macos" else ())]
 
 
 APPS = [
@@ -39,7 +45,7 @@ APPS = [
     App("chip8", "examples/chip8/main.jai", args=["--no-audio"], prepare="chip8_rom", gl=True),
     App("game2d", "examples/game2d/game/main.jai", args=["--no-audio", "--no-hot-reload", "--seed", "7"],
         cwd="examples/game2d/game", gl=True),
-    App("game3d", "examples/game3d/game/main.jai", args=["--fallback-adapter"], gpu=True),
+    App("game3d", "examples/game3d/game/main.jai", software=("--fallback-adapter",), gpu=True),
     App("textured-cube", "examples/textured-cube/main.jai", cwd="examples/textured-cube", gpu=True),
     App("webgpu-triangle", "examples/webgpu-triangle/main.jai", gpu=True),
     App("webgpu-raymarch", "examples/webgpu-raymarch/main.jai", gpu=True),

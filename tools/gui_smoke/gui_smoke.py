@@ -165,7 +165,7 @@ class Run:
 
     def start(self, exe):
         extra = prepare(self.app, self.args, self.work)
-        arguments = [a.format(work=self.work, repo=ROOT) for a in self.app.args]
+        arguments = [a.format(work=self.work, repo=ROOT) for a in apps.arguments(self.app, PLATFORM)]
         cwd = ROOT / self.app.cwd if self.app.cwd else self.work
         self.out = open(self.work / "stdout.log", "wb")
         self.err = open(self.work / "stderr.log", "wb")
