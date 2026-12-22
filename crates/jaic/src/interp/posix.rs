@@ -292,7 +292,7 @@ impl PosixAbi {
         }
     }
 
-    #[cfg(any(unix, test))]
+    #[cfg(unix)]
     pub(super) fn bionic(self) -> bool {
         self.bionic
     }
