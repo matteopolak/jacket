@@ -1,17 +1,32 @@
-# Sanitizers for native builds
+# Sanitizers
 
-`jaic -sanitize address,undefined` instruments a native build with AddressSanitizer and the UBSan checks that exist at the LLVM IR level, and links the matching runtime. It catches native-codegen bugs that happen to run fine (wrong layout, ABI marshalling that writes past a temporary, slots that are too small) and ordinary memory errors.
+`-sanitize address,undefined` builds a program with LLVM's AddressSanitizer and the undefined behaviour checks that work on LLVM IR (chiefly out-of-bounds accesses), and links the matching runtime. It finds ordinary memory errors, and also code generation mistakes that happen to run correctly, such as a wrong layout or an argument written past the end of a temporary. This program reads an array it has freed:
 
+```jai fragment
+#import "Basic";
+
+main :: () {
+    numbers := NewArray(4, int);
+    array_free(numbers);
+    print("%\n", numbers[0]);
+}
 ```
-$ jacket run uaf.jai -sanitize address
-==58208==ERROR: AddressSanitizer: heap-use-after-free on address 0x603000001010 ...
-    #5 0x000102bff350 in main.7 uaf.jai:7
+
+```sh
+jacket run uaf.jai -sanitize address
 ```
 
-## Flags and environment variables
+It stops at the read, with a report that begins like this and goes on to say where the memory was freed and allocated:
 
-`-sanitize address|undefined|fuzzer` or a comma list. `JAIC_LINKER`, `LLVM_PREFIX`, `ASAN_OPTIONS`, `UBSAN_OPTIONS`. Sweep: `--sanitize`, `--native`, `--opt`, `--jobs` (ASan roughly doubles memory; keep jobs low on small machines).
+```text
+==22343==ERROR: AddressSanitizer: heap-use-after-free on address 0x7c1217fe0040 ...
+READ of size 8 at 0x7c1217fe0040 thread T0
+    ...
+    #5 0x55be6459a7ed in main uaf.jai:6:5
+```
 
-## Requirements
+`-sanitize` takes `address`, `undefined`, `fuzzer` or a list of them. `fuzzer` links libFuzzer, for a program that starts the engine itself, as [`Extensions/Fuzz`](../extensions/fuzz.md) does. The sanitizers read `ASAN_OPTIONS` and `UBSAN_OPTIONS` when the program runs.
 
-LLVM's `asan` and `bounds-checking` passes through `inkwell`, and compiler-rt runtimes of the same LLVM. CI runs the sweep under ASan and UBSan on Linux and macOS at `-O0` and `-O2` (`.github/workflows/ci.yml`).
+A sanitized build is linked by `clang`, and the runtimes are compiler-rt's, both of which have to come from the same LLVM release as jacket's code generator. On Debian and Ubuntu the runtimes are in `libclang-rt-23-dev`, and `JAIC_LINKER` names a `clang` that jacket doesn't find itself.
+
+jacket's own CI builds its test programs and the standard library's tests with both sanitizers on Linux and macOS, unoptimized and with `-O2`: without optimization every value stays in memory, where AddressSanitizer sees each access, and optimization is where undefined behaviour gets acted on. `tools/differential/jaic_sweep.py --sanitize address,undefined` runs the same sweep by hand. AddressSanitizer roughly doubles the memory a test takes, so keep `--jobs` low on a small machine.
