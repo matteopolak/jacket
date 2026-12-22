@@ -38,7 +38,7 @@ The compiler's C call interface handles several calling conventions, including S
 
 ### Passing and returning values
 
-A non-struct value of eight bytes or less is passed by value in registers. A struct or any value larger than eight bytes is passed in a register that holds a pointer to it. On Windows, the compiler aligns the copy it makes of a struct argument to a `#c_call` function to 16 bytes. On System V, the compiler does not create an extra stack copy of such a struct argument. The C calling convention supports only one return value, so a foreign procedure cannot return multiple values.[16][17][18][19]
+A non-struct value of eight bytes or less is passed by value in registers. A struct or any value larger than eight bytes is passed in a register that holds a pointer to it. On Windows, the compiler aligns the copy it makes of a struct argument to a `#c_call` function to 16 bytes. On System V, the compiler does not create an extra stack copy of such a struct argument. The C calling convention supports only one return value, so a foreign procedure cannot return multiple values. A `#c_call` procedure and a `#c_call` procedure type cannot either.[16][17][18][19]
 
 ### Procedure arguments
 

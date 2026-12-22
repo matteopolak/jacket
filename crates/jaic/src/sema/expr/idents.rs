@@ -1244,6 +1244,17 @@ impl Compiler {
             }
         }
 
+        if c_call && returns.len() > 1 {
+            return err(
+                Code::ProcMust,
+                header.span,
+                format!(
+                    "a C procedure returns {} values, but the C calling convention returns one",
+                    returns.len()
+                ),
+            );
+        }
+
         let ty = self.ty.types.intern(TypeKind::Proc(Arc::new(ProcType {
             params,
             returns,

@@ -104,18 +104,24 @@ impl Compiler {
             return Ok(target);
         }
 
-        let target = if let Some(foreign) = &header.foreign {
-            if sig.returns.len() > 1 {
-                return err(
-                    Code::ProcMust,
-                    self.proc(id).span,
-                    format!(
-                        "foreign procedure `{name}` returns {} values, but the C calling convention returns one",
-                        sig.returns.len()
-                    ),
-                );
-            }
+        if header.uses_c_abi() && sig.returns.len() > 1 {
+            let kind = if header.foreign.is_some() {
+                "foreign"
+            } else {
+                "C"
+            };
 
+            return err(
+                Code::ProcMust,
+                self.proc(id).span,
+                format!(
+                    "{kind} procedure `{name}` returns {} values, but the C calling convention returns one",
+                    sig.returns.len()
+                ),
+            );
+        }
+
+        let target = if let Some(foreign) = &header.foreign {
             let scope = self.proc(id).scope;
             let library = match &foreign.library {
                 Some(lib_ident) => self.resolve_library(scope, lib_ident)?,
