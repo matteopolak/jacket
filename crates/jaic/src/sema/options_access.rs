@@ -82,6 +82,10 @@ pub const FIELDS: &[(&str, Kind)] = &[
     ),
     ("keep_expression_types", Kind::Observed),
     (
+        "names_without_positions",
+        Kind::Ignored("renames the functions of a finished program, after anything is kept"),
+    ),
+    (
         "unit_cache",
         Kind::Ignored("where stored units are read from; a stored unit stands for its source"),
     ),
@@ -128,6 +132,7 @@ pub fn classified(options: &Options) -> &'static [(&'static str, Kind)] {
         defer_library_bodies: _,
         verify_stored_bodies: _,
         keep_expression_types: _,
+        names_without_positions: _,
         unit_store: _,
         unit_cache: _,
         library_state: _,

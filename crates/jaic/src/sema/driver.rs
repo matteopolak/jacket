@@ -1079,6 +1079,11 @@ impl Compiler {
         }
 
         self.out.drop_unreferenced_code(reachable);
+
+        if self.options.names_without_positions {
+            self.name_functions_without_positions();
+        }
+
         // What is left is what uses the globals that are alike: name them by it, not by the
         // code that was lowered and dropped.
         self.out.program.settle_global_keys();

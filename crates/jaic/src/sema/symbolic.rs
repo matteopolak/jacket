@@ -6,6 +6,10 @@
 //! written in (relative to the module's entry folder, so a checkout moved elsewhere builds the
 //! same names), its position in that file, its name and, for a polymorphic instance, its
 //! number among the instances of the same procedure.
+//!
+//! A position moves with every edit above it. A build whose objects are kept from one edit to the
+//! next names its functions again without positions once the program is whole
+//! (`name_functions_without_positions`).
 use std::hash::Hasher;
 
 use super::{Compiler, InstanceKeyValue, ProcId, TypeId, Value};
@@ -59,6 +63,11 @@ impl Compiler {
             return key;
         }
 
+        // A type or procedure the compiler makes is written in no file.
+        if self.src.sources.try_get(file).is_none() {
+            return KeyBuilder::new("no file").finish();
+        }
+
         let info = self.src.file_info(file);
         let module = info.map(|f| &self.ns.modules[f.module.0 as usize]);
         let path = self
@@ -93,10 +102,15 @@ impl Compiler {
     /// thunks, compiler-made initializers.
     pub(in crate::sema) fn span_key(&mut self, tag: &str, span: Span) -> u64 {
         let file = self.file_key(span.file);
+        let start = if self.meta.without_positions {
+            0
+        } else {
+            span.start
+        };
 
         KeyBuilder::new(tag)
             .number(file)
-            .number(u64::from(span.start))
+            .number(u64::from(start))
             .finish()
     }
 
@@ -303,11 +317,12 @@ impl Compiler {
 
     /// The key of procedure `id`'s function.
     pub(in crate::sema) fn proc_key(&mut self, id: ProcId) -> u64 {
-        let (span, name, instance, generic) = {
+        let (span, name, generic) = {
             let p = self.proc(id);
 
-            (p.span, p.name, p.instance_hash, p.generic)
+            (p.span, p.name, p.generic)
         };
+        let instance = self.instance_of(id);
         let mut key = KeyBuilder::new("proc");
 
         key.number(self.span_key("at", span))
@@ -321,5 +336,101 @@ impl Compiler {
         }
 
         key.finish()
+    }
+
+    /// `ProcInfo::instance_hash`, made again without source positions while keys are made that
+    /// way.
+    fn instance_of(&mut self, id: ProcId) -> u64 {
+        let p = self.proc(id);
+        let recorded = p.instance_hash;
+
+        if !self.meta.without_positions {
+            return recorded;
+        }
+
+        let arguments = p.generic.and_then(|generic| {
+            self.proc(generic)
+                .instances
+                .iter()
+                .find_map(|(key, &made)| (made == id).then(|| key.clone()))
+        });
+
+        arguments.map_or(recorded, |key| self.instance_hash(&key))
+    }
+
+    /// Names the program's functions by what they are and not where in their file they are
+    /// written, so an edit that moves a declaration renames neither it nor what is below it: the
+    /// object of a module that only calls them stays what it was (`jaic-llvm`'s module units).
+    /// The globals that point at functions are named again after them.
+    ///
+    /// Functions alike in all of that (overloads, local procedures of one name in one file) are
+    /// numbered in the order they are written in. Call it once only the code the program keeps is
+    /// left: a function that is dropped later would have counted.
+    pub(in crate::sema) fn name_functions_without_positions(&mut self) {
+        // Types' keys are kept, and the ones made here are others.
+        let keys = std::mem::take(&mut self.meta.type_keys);
+
+        self.meta.without_positions = true;
+
+        let initializers: super::HashMap<crate::ir::FuncId, TypeId> = self
+            .ty
+            .initializers
+            .iter()
+            .map(|(&ty, &func)| (func, ty))
+            .collect();
+        // Each function's key without its position, what orders the ones that share it, and it.
+        let mut named: Vec<(u64, (u32, u64), usize)> = Vec::new();
+
+        for i in 0..self.out.program.funcs.len() {
+            let Some(func) = &self.out.program.funcs[i] else {
+                continue;
+            };
+            let id = crate::ir::FuncId(i as u32);
+            let old = self.out.program.func_keys[i];
+            let (key, at) = if let Some(&proc) = self.pr.func_procs.get(&id) {
+                let p = self.proc(proc);
+                let (name, at) = (p.name, p.span.start);
+
+                if p.bindings.is_some() {
+                    let hash = self.instance_of(proc);
+
+                    if let Some(func) = &mut self.out.program.funcs[i] {
+                        func.name = format!("{name}#{}", hash as u32);
+                    }
+                }
+
+                (self.proc_key(proc), at)
+            } else {
+                let mut b = KeyBuilder::new("made");
+
+                b.text(func.display_name());
+
+                if let Some(&ty) = initializers.get(&id) {
+                    let ty = self.type_key(ty);
+
+                    b.number(ty);
+                }
+
+                (b.finish(), 0)
+            };
+
+            named.push((key, (at, old), i));
+        }
+
+        self.meta.without_positions = false;
+        self.meta.type_keys = keys;
+        named.sort_unstable();
+        self.out.program.rename_funcs(
+            named
+                .chunk_by(|a, b| a.0 == b.0)
+                .flat_map(|alike| {
+                    alike.iter().enumerate().map(|(n, &(key, _, i))| {
+                        let key = KeyBuilder::new("nth").number(key).number(n as u64).finish();
+
+                        (i, key)
+                    })
+                })
+                .collect(),
+        );
     }
 }

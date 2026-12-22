@@ -205,6 +205,22 @@ impl Program {
         self.alike_globals = crate::fxhash::HashMap::default();
     }
 
+    /// Gives each function in `keys` (its number and its new key) that key, and names every global
+    /// again after the functions it points at. The keys must differ from each other; a key that a
+    /// function not in the list has is taken from it, so list every function that has code.
+    pub fn rename_funcs(&mut self, keys: Vec<(usize, u64)>) {
+        self.used_func_keys = keys.iter().map(|&(_, key)| key).collect();
+
+        for (i, key) in keys {
+            self.func_keys[i] = key;
+        }
+
+        let globals: Vec<GlobalId> = (0..self.globals.len() as u32).map(GlobalId).collect();
+
+        self.alike_globals.clear();
+        self.rekey_globals(&globals);
+    }
+
     /// Reserves an id and a name for a function whose body is lowered later, with no signature
     /// recorded. `key` says what the function is (`func_keys`); a key another function has is
     /// mixed again until it is free, which only a hash collision causes.

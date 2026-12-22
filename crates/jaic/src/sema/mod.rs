@@ -488,6 +488,10 @@ pub struct Options {
     /// Lower a body taken from the unit cache as well and fail when the two differ: a test of
     /// the cache, not for use.
     pub verify_stored_bodies: bool,
+    /// Name the functions of a program written as objects by what they are and not where they are
+    /// written (`Compiler::name_functions_without_positions`): for a build that keeps objects
+    /// from one edit to the next.
+    pub names_without_positions: bool,
     /// Record the type of every checked expression, for a caller that exports typed code
     /// itself (`export_typechecked`). Without it the types are recorded only when the build's
     /// sources can ask for them (`SourceMap::may_export_typed_code`).
@@ -656,6 +660,7 @@ impl Options {
             eval_step_flag: None,
             defer_library_bodies: false,
             verify_stored_bodies: false,
+            names_without_positions: false,
             keep_expression_types: false,
         }
     }
