@@ -703,6 +703,11 @@ impl Interp {
         let forks = effects & FORKS != 0;
         let plan = self.foreign_plan(program, id, addr, sig, forks);
         let scheduling = plan.scheduling;
+        // Only a library that is not the system's may have been built from Jai, and know how
+        // to call a Jai procedure it finds in the program's memory.
+        let reaches_jai = program.foreigns[id.0 as usize]
+            .library
+            .is_some_and(|l| !program.libraries[l].system);
 
         #[cfg(unix)]
         if let Some(libraries) = translated {
@@ -720,6 +725,7 @@ impl Interp {
                     Some(symbol),
                     scheduling,
                     Some(&plan.native),
+                    reaches_jai,
                 )
             })
         } else {
@@ -731,6 +737,7 @@ impl Interp {
                 Some(symbol),
                 scheduling,
                 Some(&plan.native),
+                reaches_jai,
             )
         };
         #[cfg(not(target_os = "macos"))]
@@ -742,6 +749,7 @@ impl Interp {
             Some(symbol),
             scheduling,
             Some(&plan.native),
+            reaches_jai,
         );
 
         #[cfg(unix)]
@@ -890,7 +898,19 @@ impl Interp {
         symbol: Option<&str>,
         scheduling: NativeScheduling,
     ) -> Res<Rets> {
-        self.call_native_planned(program, addr, args, sig, symbol, scheduling, None)
+        // A procedure pointer may name native code built from Jai.
+        let reaches_jai = symbol.is_none();
+
+        self.call_native_planned(
+            program,
+            addr,
+            args,
+            sig,
+            symbol,
+            scheduling,
+            None,
+            reaches_jai,
+        )
     }
 
     /// `call_native`, with the call plan of the procedure when it has been made.
@@ -904,6 +924,7 @@ impl Interp {
         symbol: Option<&str>,
         scheduling: NativeScheduling,
         plan: Option<&native::Plan>,
+        reaches_jai: bool,
     ) -> Res<Rets> {
         self.read_only.seal();
 
@@ -913,37 +934,22 @@ impl Interp {
             probe::invalidate();
         }
 
-        // A `#c_call` procedure handed to C is a native thunk already (`proc_value`), unless C
-        // cannot call it: that stayed tagged, and asking for its thunk again says why.
-        let mut thunked: Vec<u64>;
-        let narrow = self.proc_width();
-        let func_of = |v: u64| match proc_addr::proc_of(narrow, v) {
-            Some(proc_addr::Proc::Func(id)) => Some(id),
-            _ => None,
-        };
-        let argv = if args.iter().any(|&v| func_of(v).is_some()) {
-            thunked = args.to_vec();
+        // A procedure value is native code's to call already (`proc_value`), unless it cannot
+        // be: passing such a one says why.
+        for &v in args {
+            if let Some(id) = self.func_of(v)
+                && let Some(why) = self.uncallable(program, id, v)
+            {
+                let name = program
+                    .func_names
+                    .get(id.0 as usize)
+                    .map_or("", String::as_str);
 
-            for v in &mut thunked {
-                let Some(id) = func_of(*v) else {
-                    continue;
-                };
-                let Some(sig) = program.func_sig(id).filter(|s| s.conv == ir::Conv::C) else {
-                    continue;
-                };
-                let sig = sig.clone();
-
-                *v = self
-                    .thunk(program, id, &sig)
-                    .map_err(|m| Trap::new(m).at(self.loc))?;
+                return Err(Trap::new(format!("`{name}`: {why}")).at(self.loc));
             }
+        }
 
-            thunked.as_slice()
-        } else {
-            args
-        };
-
-        self.hand_thunks_to_c(program, argv)?;
+        self.hand_thunks_to_c(program, args, reaches_jai)?;
 
         // While C runs this thread may be inside a wait; a debugger lists where it is.
         let parked = self.debug_park_current();
@@ -951,7 +957,7 @@ impl Interp {
         let loc = mine.loc;
         // A crash in C names `symbol` and this thread's interpreted call stack.
         let crash_report = CallGuard::enter(symbol, &mine, program, self.addresses);
-        let result = self.call_unlocked(addr, argv, sig, scheduling, plan);
+        let result = self.call_unlocked(addr, args, sig, scheduling, plan);
 
         drop(crash_report);
         self.put_exec_state(mine);
@@ -963,11 +969,17 @@ impl Interp {
         result.map_err(|m| Trap::new(m).at(loc))
     }
 
-    /// The value of procedure `id` in interpreted code (`FuncAddr`, relocations). A `#c_call`
-    /// procedure is a native thunk wherever the host links natively, so C can call it
-    /// wherever the program stores it (struct fields, globals, arrays); interpreted calls
-    /// through a thunk address are mapped back to the procedure. Anything else is a tagged
-    /// id. A procedure keeps one value for the interpreter's lifetime.
+    /// Whether procedure values are native addresses (stubs). A program with narrow pointers
+    /// calls no native code, and a stub's address would not fit its pointers.
+    pub(super) fn native_procs(&self) -> bool {
+        self.host.native_linking() && !self.layout.is_narrow()
+    }
+
+    /// The value of procedure `id` in interpreted code (`FuncAddr`, relocations). It is a
+    /// native address wherever the host links natively, so native code can call it wherever
+    /// the program stores it (struct fields, globals, arrays); interpreted calls through it
+    /// are mapped back to the procedure. Otherwise it is a tagged id. A procedure keeps one
+    /// value for the interpreter's lifetime.
     pub(super) fn proc_value(&mut self, program: &Program, id: FuncId) -> u64 {
         let i = id.0 as usize;
 
@@ -980,16 +992,10 @@ impl Interp {
         let tagged = proc_addr::func_word(self.proc_width(), id);
         // The signature is known from the moment the procedure is reserved, so the value is
         // the same whether it is taken before or after the body is lowered.
-        // A program with narrow pointers calls no C function, and a thunk's address would not
-        // fit its pointers: its procedure values are all tags.
         let value = match program.func_sig(id) {
-            Some(sig)
-                if sig.conv == ir::Conv::C
-                    && self.host.native_linking()
-                    && !self.layout.is_narrow() =>
-            {
-                // A procedure C cannot call (variadic, `long double`, out of thunks) stays
-                // tagged; passing it to C directly reports why.
+            Some(sig) if self.native_procs() => {
+                // A host that gives no executable memory leaves the value tagged; passing it
+                // to native code directly reports that.
                 let sig = sig.clone();
                 self.thunk(program, id, &sig).unwrap_or(tagged)
             }

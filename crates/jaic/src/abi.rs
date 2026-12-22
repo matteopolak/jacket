@@ -24,7 +24,7 @@
 //! - An aggregate needing more registers than remain goes entirely on the stack. On x86-64 `abi::RegBudget` counts registers in `lower_sig`; on `AArch64` a multi-piece aggregate is one array parameter (`ParamPlan::AggArray`) that gets all its registers or none.
 //! - Variadic calls (`args: ..Any` on a `#foreign` procedure) follow the platform's variadic rules (`classify_vararg`): Apple arm64 puts variadic arguments on the stack, Win64 duplicates doubles into integer registers. A struct passed through `...` travels by value.
 //! - `sema/procs/abi.rs` attaches a `CAbi` (`params`, `ret`, `ret_indirect`) to each `Conv::C` signature. The IR passes aggregates by pointer, so the boundary converts: `interp/native.rs` (interpreter) and `bind_params` plus call lowering in the LLVM backend.
-//! - Callback thunks in the interpreter are fixed-prototype `extern "C"` functions behind a naked entry stub. Results over 512 bytes pass their pointer explicitly.
+//! - Callback thunks in the interpreter are generated stubs over one assembly routine per CPU (`interp/native/stubs.rs`), which stores the argument registers for `callbacks.rs` to decode.
 //!
 //! ### `long double`
 //!

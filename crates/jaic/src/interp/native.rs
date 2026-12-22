@@ -16,9 +16,12 @@
 )]
 use crate::abi::{self, Arch, Passing, Piece, PieceTy};
 use crate::interp::Rets;
-use crate::ir::{AggLayout, Sig, Ty};
+use crate::ir::{AggLayout, Conv, Sig, Ty};
 
 mod callbacks;
+mod jai;
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+mod stubs;
 pub(super) mod waits;
 pub(super) use callbacks::{
     Gate, Reenter, callback_addr, caller, calling_out, release as release_callbacks,
@@ -882,6 +885,11 @@ fn call_with_unkept(addr: u64, args: &[u64], sig: &Sig, plan: &Plan) -> Result<R
         .ok_or("native foreign calls are not available on this CPU")?;
     // A foreign call follows the host's C ABI, whatever the program's own layout.
     let host = &plan.host;
+
+    // Several results come back where no C prototype can read them.
+    if sig.conv == Conv::Jai && sig.returns.len() > 1 {
+        return jai::call(arch, addr, args, sig);
+    }
 
     // The register model below is System V / AAPCS64 (Windows on arm64 included); the
     // Microsoft x64 convention has its own (`windows.rs`).

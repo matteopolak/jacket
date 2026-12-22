@@ -27,6 +27,12 @@ mod native_host {
         /// that starts a Jai thread leaves the list, since the scheduler runs it; the next
         /// foreign call hands the rest to C (`hand_thunks_to_c`).
         pub(in crate::interp) unseen_thunks: Vec<u64>,
+        /// Whether a Jai-convention procedure has a thunk, and whether native code that knows
+        /// the convention has run since (`hand_thunks_to_c`). These are not in `thunk_list`.
+        pub(in crate::interp) jai_thunks: bool,
+        pub(in crate::interp) jai_exposed: bool,
+        /// Why native code cannot call the procedures it cannot.
+        pub(in crate::interp) refused: crate::interp::HashMap<FuncId, String>,
         /// Value stacks for procedures C calls back, reused.
         pub(in crate::interp) callback_stacks: Vec<ValueStack>,
     }

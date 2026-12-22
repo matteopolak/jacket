@@ -634,11 +634,7 @@ impl Interp {
             (at.path + data, word, path_data),
             (at.line, 8, info.line as u64),
             (at.column, 8, info.col as u64),
-            (
-                at.procedure_address,
-                word,
-                super::proc_addr::func_word(self.proc_width(), id),
-            ),
+            (at.procedure_address, word, self.proc_value(program, id)),
         ] {
             // `addr` is a block of `at.size` bytes and every offset written lies within the
             // `Stack_Trace_Procedure_Info` layout.

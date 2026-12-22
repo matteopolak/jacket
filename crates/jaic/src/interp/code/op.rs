@@ -1,5 +1,5 @@
 //! The compact op set the interpreter runs and the code built from it for one procedure.
-use crate::ir::{self, BinOp, CmpOp, ConvOp, ForeignId, GlobalId, Inst, Ty, UnOp};
+use crate::ir::{self, BinOp, CmpOp, ConvOp, ForeignId, FuncId, GlobalId, Inst, Ty, UnOp};
 
 /// The location of an op that has none (`Op::Call::at`, `Op::Ir::loc`).
 pub(in crate::interp) const NO_LOC: u32 = u32::MAX;
@@ -148,6 +148,12 @@ pub(in crate::interp) enum Op {
     ForeignAddr {
         dst: u32,
         foreign: ForeignId,
+    },
+    /// `dst =` the value of procedure `func`, a native address made when first taken
+    /// (`Interp::proc_value`).
+    ProcAddr {
+        dst: u32,
+        func: FuncId,
     },
     /// `dst = *(base + off)`
     Load {

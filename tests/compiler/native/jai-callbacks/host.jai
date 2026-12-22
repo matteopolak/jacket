@@ -1,3 +1,4 @@
+// Ours: procedure values crossing between jaic-built programs, libraries and the interpreter
 // Procedure values crossing between a program and a library both built from Jai: the program's
 // procedures called by the library (from a struct, the context and another thread), and the
 // library's called by the program. The output is the same under `jaic -interp` and natively.
@@ -26,15 +27,21 @@ global_ops: Ops;
 
 main :: () {
     mine: Ops;
+
     fill(*mine);
     theirs: Ops;
+
     plugin_fill(*theirs);
 
     program_context := context;
     out: string;
+
     plugin_check(*mine, *program_context, *out);
     print("the library calls the program\n%", out);
-    print("the program calls the library\n%", check(*theirs));
+    called := check(*theirs);
+
+    defer free(called.data);
+    print("the program calls the library\n%", called);
     plugin_check_on_thread(*mine, *program_context, *out);
     print("a thread of the library calls the program\n%", out);
 
@@ -47,5 +54,6 @@ main :: () {
 
     echoed := cast(type_of(mine.pair)) plugin_echo(cast(*void) mine.pair);
     half, rest := echoed(9);
+
     print("echo % % %\n", echoed == mine.pair, half, rest);
 }

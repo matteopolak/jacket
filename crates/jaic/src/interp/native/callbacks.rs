@@ -1,22 +1,34 @@
-//! Native entry points for interpreted `#c_call` procedures handed to C code (`qsort`
-//! comparators, GLFW and SDL callbacks...).
+//! Native entry points for interpreted procedures handed to native code (`qsort` comparators,
+//! GLFW and SDL callbacks, a plugin's allocator).
 //!
-//! The value of a `#c_call` procedure is a thunk (`Interp::proc_value`): a real C function with
-//! the same fixed prototype `call_as` uses (8 integer and 8 float registers, then stack slots)
-//! that unpacks its arguments the way `call` packs them and re-enters the interpreter through
-//! its `Gate` (the thread scheduler), from whichever thread C calls it on. Thunks come in one family per return
-//! shape, each with `SLOTS` entries assigned to procedures on first use.
-//! Windows x64 passes arguments by position instead, which needs its own thunks (`win64.rs`).
+//! The value of a procedure is a stub (`stubs.rs`, `Interp::proc_value`): an address native
+//! code calls with the procedure's own ABI, the platform's C one for `#c_call` and the Jai one
+//! (`jai.rs`) otherwise. There is no limit on how many there are. A call unpacks its arguments
+//! the way `call` packs them and re-enters the interpreter through its `Gate` (the thread
+//! scheduler), from whichever thread native code calls it on.
 use std::cell::Cell;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 
-use super::{
-    FF, FFF, FFFF, FI, IF, II, X86_64, read_bytes, skips_register, stack_aligned, write_bytes,
-};
-use crate::abi::{self, Arch, Passing, Piece, PieceTy};
+use super::X86_64;
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+use super::jai;
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+use super::stubs::Frame;
+#[cfg(not(all(windows, target_arch = "x86_64")))]
+use super::{read_bytes, skips_register, stack_aligned, write_bytes};
+use crate::abi::Arch;
+#[cfg(not(all(windows, target_arch = "x86_64")))]
+use crate::abi::{self, Passing};
+#[cfg(not(all(windows, target_arch = "x86_64")))]
+use crate::abi::{Piece, PieceTy};
+use crate::fxhash::HashMap;
 use crate::interp::Trap;
+#[cfg(not(all(windows, target_arch = "x86_64")))]
 use crate::interp::word_or_zero;
-use crate::ir::{AggLayout, FuncId, Sig};
+#[cfg(not(all(windows, target_arch = "x86_64")))]
+use crate::ir::AggLayout;
+use crate::ir::{Conv, FuncId, Sig, Ty};
+use crate::layout::DataLayout;
 
 #[cfg(all(windows, target_arch = "x86_64"))]
 mod win64;
@@ -89,390 +101,145 @@ fn same_gate(a: &Arc<dyn Gate>, b: &Arc<dyn Gate>) -> bool {
 
 /// Free every thunk made for `gate`'s interpreter.
 pub(crate) fn release(gate: &Arc<dyn Gate>) {
-    let mut table = TABLE
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut table = table();
+    let Table {
+        records,
+        free,
+        numbers,
+    } = &mut *table;
 
-    for family in table.iter_mut() {
-        free_slots(family, |s| same_gate(&s.gate, gate));
-    }
+    for (number, record) in records.iter_mut().enumerate() {
+        if record.as_ref().is_some_and(|r| same_gate(&r.gate, gate)) {
+            let gone = record.take().expect("just matched");
 
-    drop(table);
-    #[cfg(all(windows, target_arch = "x86_64"))]
-    win64::release(gate);
-}
-
-/// The slot of a thunk family for a procedure: the one already serving it (`serves`), else a
-/// free one, else a new one while there are fewer than `limit`.
-fn slot_for<S>(
-    slots: &mut Vec<Option<S>>,
-    limit: usize,
-    serves: impl Fn(&S) -> bool,
-) -> Option<usize> {
-    let reused = slots
-        .iter()
-        .position(|s| s.as_ref().is_some_and(&serves))
-        .or_else(|| slots.iter().position(Option::is_none));
-
-    if reused.is_some() {
-        return reused;
-    }
-
-    if slots.len() == limit {
-        return None;
-    }
-
-    slots.push(None);
-    Some(slots.len() - 1)
-}
-
-/// Empty the slots `owned` picks.
-fn free_slots<S>(slots: &mut [Option<S>], owned: impl Fn(&S) -> bool) {
-    for slot in slots {
-        if slot.as_ref().is_some_and(&owned) {
-            *slot = None;
+            numbers.remove(&(gone.program, gone.func));
+            free.push(number);
         }
     }
 }
 
-/// Thunks per return shape.
-const SLOTS: usize = 64;
-
-/// Return shapes, in the order of `thunk_addr`'s families.
-const INT: usize = 0;
-
-const FLOAT: usize = 1;
-
-/// `AArch64` `sret`: the caller's result address arrives in `x8`, which the entry stubs pass on
-/// to every thunk and only this family uses.
-const A64_SRET: usize = 8;
-
-const SHAPES: usize = 9;
-
-struct Slot {
+/// What the stub of one number runs.
+struct Record {
     program: u64,
     gate: Arc<dyn Gate>,
     func: FuncId,
     sig: Sig,
-    /// x86-64 hidden result pointer: the first integer argument, returned in `rax`.
-    sret: bool,
+    name: String,
+    /// Why native code cannot run this procedure; calling it ends the process with that.
+    refused: Option<String>,
 }
 
-/// The slots behind the thunks, one list per return shape.
-///
-/// This has to be a process-wide table: a thunk is a fixed code address that C may call from any
-/// thread at any time, and the only state it can reach is a static. The Win64 thunks have their
-/// own table (`win64::TABLE`) because they are different stubs with a different slot index.
-static TABLE: Mutex<[Vec<Option<Slot>>; SHAPES]> = Mutex::new([const { Vec::new() }; SHAPES]);
+#[derive(Default)]
+struct Table {
+    records: Vec<Option<Arc<Record>>>,
+    free: Vec<usize>,
+    numbers: HashMap<(u64, FuncId), usize>,
+}
 
-/// The C-callable address for interpreted procedure `func` of `program` (an identity for the
-/// program whose function ids these are), run by the interpreter behind `gate`. The same
-/// procedure always gets the same address while that interpreter lives.
+/// The records behind the stubs, by stub number.
+///
+/// This has to be a process-wide table: a stub is a fixed code address that native code may
+/// call from any thread at any time, and the only state it can reach is a static.
+static TABLE: LazyLock<Mutex<Table>> = LazyLock::new(Mutex::default);
+
+fn table() -> MutexGuard<'static, Table> {
+    TABLE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Why native code cannot run a procedure of `sig`, when it cannot.
+fn refusal(sig: &Sig) -> Option<String> {
+    if sig.c_varargs {
+        return Some("a variadic procedure cannot be called from C in the interpreter".into());
+    }
+
+    // The stubs receive 64-bit float registers and cannot return a `long double` in `st(0)`.
+    let wide = |l: &crate::ir::AggLayout| {
+        l.fields
+            .iter()
+            .any(|&(_, t)| matches!(t, Ty::F80 | Ty::F128))
+    };
+    let cabi = sig.c_abi.as_deref();
+
+    cabi.is_some_and(|c| c.ret.iter().chain(c.params.iter().flatten()).any(wide)).then(|| {
+        "a procedure passing a long double wider than float64 cannot be called from C in the interpreter (it works in a native build)"
+            .into()
+    })
+}
+
+/// The native address of interpreted procedure `func` (`name`) of `program` (an identity for
+/// the program whose function ids these are), run by the interpreter behind `gate`, and why
+/// calling it fails, when it does. The same procedure always gets the same address while that
+/// interpreter lives. An error when this host can make no such address.
 pub(crate) fn callback_addr(
     gate: &Arc<dyn Gate>,
     program: u64,
     func: FuncId,
     sig: &Sig,
-) -> Result<u64, String> {
-    let arch = Arch::host().ok_or("native callbacks are not available on this CPU")?;
-    let host = crate::layout::DataLayout::host();
-
-    if sig.c_varargs {
-        return Err("a variadic procedure cannot be called from C in the interpreter".into());
-    }
-
-    // The thunks below receive System V / AAPCS64 registers; Microsoft x64 has its own.
-    if arch == Arch::Win64 {
-        #[cfg(all(windows, target_arch = "x86_64"))]
-        return win64::callback_addr(gate, program, func, sig);
-        #[cfg(not(all(windows, target_arch = "x86_64")))]
-        return Err("Microsoft x64 callbacks need a Windows x64 host".into());
-    }
-
-    let cabi = sig.c_abi.as_deref();
-    // The thunks receive 64-bit float registers and cannot return in `st(0)`.
-    let wide = |l: &crate::ir::AggLayout| {
-        l.fields
-            .iter()
-            .any(|&(_, t)| matches!(t, crate::ir::Ty::F80 | crate::ir::Ty::F128))
-    };
-
-    if cabi.is_some_and(|c| c.ret.iter().chain(c.params.iter().flatten()).any(wide)) {
-        return Err(
-            "a procedure passing a long double wider than float64 cannot be called from C in the interpreter (it works in a native build)"
-                .into(),
-        );
-    }
-
-    let forced_sret = cabi.is_some_and(|c| c.ret_indirect);
-    let (shape, sret) = match cabi.and_then(|c| c.ret.as_ref()) {
-        None if sig.returns.first().is_some_and(|t| t.is_float()) => (FLOAT, false),
-        None => (INT, false),
-        Some(layout) => match (!forced_sret)
-            .then(|| abi::classify_ret(arch, layout, &host))
-            .flatten()
-        {
-            Some(pieces) => (shape_of(&pieces)?, false),
-            None if X86_64 => (INT, true),
-            // MSVC on arm64 passes a non-POD result's address in x0, like the first argument,
-            // and a member function's in x1, after its object.
-            None if arch == Arch::Win64Arm && forced_sret => (INT, true),
-            None if cfg!(target_arch = "aarch64") => (A64_SRET, true),
-            None => {
-                return Err(
-                    "a procedure returning a large struct cannot be called from C in the interpreter on this CPU"
-                        .into(),
-                );
-            }
-        },
-    };
-    let mut table = TABLE
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let slots = &mut table[shape];
-    let k = slot_for(slots, SLOTS, |s| {
-        s.program == program && s.func == func && s.sig == *sig
-    })
-    .ok_or_else(|| {
-        format!("more than {SLOTS} interpreted procedures of one shape were passed to C")
-    })?;
-
-    // A later interpreter running the same program takes the thunk over.
-    slots[k] = Some(Slot {
+    name: &str,
+) -> Result<(u64, Option<String>), String> {
+    Arch::host().ok_or("native callbacks are not available on this CPU")?;
+    let mut table = table();
+    let known = table.numbers.get(&(program, func)).copied();
+    let number = known
+        .or_else(|| table.free.pop())
+        .unwrap_or(table.records.len());
+    let addr = stub_address(number)
+        .ok_or("the host gives the interpreter no executable memory for a callback")?;
+    let record = Record {
         program,
+        // A later interpreter running the same program takes the stub over.
         gate: gate.clone(),
         func,
         sig: sig.clone(),
-        sret,
-    });
-    Ok(thunk_addr(shape, k) as u64)
-}
+        name: name.to_string(),
+        refused: refusal(sig),
+    };
+    let refused = record.refused.clone();
 
-fn shape_of(pieces: &[Piece]) -> Result<usize, String> {
-    let int = |p: &Piece| p.ty == PieceTy::I64;
-
-    Ok(match pieces {
-        [] => INT,
-        [a] if int(a) => INT,
-        [_] => FLOAT,
-        [a, b] => match (int(a), int(b)) {
-            (true, true) => 2,
-            (true, false) => 3,
-            (false, true) => 4,
-            (false, false) => 5,
-        },
-        [_, _, _] => 6,
-        [_, _, _, _] => 7,
-        _ => return Err("unsupported C aggregate return shape".into()),
-    })
-}
-
-/// A thunk's result, built from the words `invoke` returns.
-trait Ret {
-    const SHAPE: usize;
-    fn from_words(w: &[u64]) -> Self;
-}
-
-fn float(w: &[u64], i: usize) -> f64 {
-    f64::from_bits(word_or_zero(w, i))
-}
-
-impl Ret for u64 {
-    const SHAPE: usize = INT;
-
-    fn from_words(w: &[u64]) -> Self {
-        word_or_zero(w, 0)
-    }
-}
-
-impl Ret for f64 {
-    const SHAPE: usize = FLOAT;
-
-    fn from_words(w: &[u64]) -> Self {
-        float(w, 0)
-    }
-}
-
-impl Ret for II {
-    const SHAPE: usize = 2;
-
-    fn from_words(w: &[u64]) -> Self {
-        II(word_or_zero(w, 0), word_or_zero(w, 1))
-    }
-}
-
-impl Ret for IF {
-    const SHAPE: usize = 3;
-
-    fn from_words(w: &[u64]) -> Self {
-        IF(word_or_zero(w, 0), float(w, 1))
-    }
-}
-
-impl Ret for FI {
-    const SHAPE: usize = 4;
-
-    fn from_words(w: &[u64]) -> Self {
-        FI(float(w, 0), word_or_zero(w, 1))
-    }
-}
-
-impl Ret for FF {
-    const SHAPE: usize = 5;
-
-    fn from_words(w: &[u64]) -> Self {
-        FF(float(w, 0), float(w, 1))
-    }
-}
-
-impl Ret for FFF {
-    const SHAPE: usize = 6;
-
-    fn from_words(w: &[u64]) -> Self {
-        FFF(float(w, 0), float(w, 1), float(w, 2))
-    }
-}
-
-/// The `AArch64` `sret` family's result: the caller's buffer, already written through `x8`.
-#[repr(transparent)]
-struct Sret(u64);
-
-impl Ret for Sret {
-    const SHAPE: usize = A64_SRET;
-
-    fn from_words(_: &[u64]) -> Self {
-        Sret(0)
-    }
-}
-
-impl Ret for FFFF {
-    const SHAPE: usize = 7;
-
-    fn from_words(w: &[u64]) -> Self {
-        FFFF(float(w, 0), float(w, 1), float(w, 2), float(w, 3))
-    }
-}
-
-#[cfg(target_arch = "aarch64")]
-mod cpu {
-    use super::{Ret, dispatch};
-
-    /// Thunk `K` of the family returning `R`, entered from its stub (`entry`). `args` is where the
-    /// caller's stack arguments start: only the slots the procedure's signature uses are read, since
-    /// a caller near the top of its thread's stack has nothing mapped past them. `x8` is the
-    /// `AArch64` result address (the `sret` family's), which no prototype parameter sees.
-    #[rustfmt::skip]
-    extern "C" fn thunk<R: Ret, const K: usize>(
-        i0: u64, i1: u64, i2: u64, i3: u64, i4: u64, i5: u64, i6: u64, i7: u64,
-        f0: f64, f1: f64, f2: f64, f3: f64, f4: f64, f5: f64, f6: f64, f7: f64,
-        args: *const u64, x8: u64,
-    ) -> R {
-        let ints = [i0, i1, i2, i3, i4, i5, i6, i7];
-        let floats = [f0, f1, f2, f3, f4, f5, f6, f7].map(f64::to_bits);
-
-        R::from_words(&dispatch(R::SHAPE, K, ints, floats, args, x8))
+    if number == table.records.len() {
+        table.records.push(None);
     }
 
-    /// The C-callable entry of thunk `K` returning `R`: passes the address of the caller's stack
-    /// arguments, and `x8`, as the thunk's two stack parameters and leaves the argument and result
-    /// registers untouched.
-    #[unsafe(naked)]
-    pub(super) extern "C" fn entry<R: Ret, const K: usize>() {
-        std::arch::naked_asm!(
-            "sub sp, sp, #32",
-            "stp x29, x30, [sp, #16]",
-            "add x29, sp, #16",
-            "add x9, sp, #32",
-            "stp x9, x8, [sp]",
-            "bl {thunk}",
-            "ldp x29, x30, [sp, #16]",
-            "add sp, sp, #32",
-            "ret",
-            thunk = sym thunk::<R, K>,
-        )
-    }
-}
-
-#[cfg(target_arch = "x86_64")]
-mod cpu {
-    use super::{Ret, dispatch};
-
-    /// As the `AArch64` `thunk`, with System V's six integer argument registers.
-    #[rustfmt::skip]
-    extern "C" fn thunk<R: Ret, const K: usize>(
-        i0: u64, i1: u64, i2: u64, i3: u64, i4: u64, i5: u64,
-        f0: f64, f1: f64, f2: f64, f3: f64, f4: f64, f5: f64, f6: f64, f7: f64,
-        args: *const u64, x8: u64,
-    ) -> R {
-        let ints = [i0, i1, i2, i3, i4, i5, 0, 0];
-        let floats = [f0, f1, f2, f3, f4, f5, f6, f7].map(f64::to_bits);
-
-        R::from_words(&dispatch(R::SHAPE, K, ints, floats, args, x8))
-    }
-
-    /// As the `AArch64` `entry`: the stack arguments start above the return address.
-    #[unsafe(naked)]
-    pub(super) extern "C" fn entry<R: Ret, const K: usize>() {
-        std::arch::naked_asm!(
-            "push rbp",
-            "mov rbp, rsp",
-            "lea r11, [rbp + 16]",
-            "sub rsp, 16",
-            "mov [rsp], r11",
-            "mov qword ptr [rsp + 8], 0",
-            "call {thunk}",
-            "leave",
-            "ret",
-            thunk = sym thunk::<R, K>,
-        )
-    }
+    table.records[number] = Some(Arc::new(record));
+    table.numbers.insert((program, func), number);
+    Ok((addr, refused))
 }
 
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
-macro_rules! family {
-    ($r:ty; $($k:literal)*) => {
-        [$(cpu::entry::<$r, $k> as *const () as usize),*]
-    };
+fn stub_address(number: usize) -> Option<u64> {
+    super::stubs::address(number)
 }
 
-#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
-fn thunk_addr(shape: usize, k: usize) -> usize {
-    let family: [usize; SLOTS] = match shape {
-        INT => {
-            family!(u64; 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63)
-        }
-        FLOAT => {
-            family!(f64; 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63)
-        }
-        2 => {
-            family!(II; 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63)
-        }
-        3 => {
-            family!(IF; 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63)
-        }
-        4 => {
-            family!(FI; 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63)
-        }
-        5 => {
-            family!(FF; 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63)
-        }
-        6 => {
-            family!(FFF; 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63)
-        }
-        7 => {
-            family!(FFFF; 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63)
-        }
-        _ => {
-            family!(Sret; 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63)
-        }
-    };
-    family[k]
-}
-
-/// `callback_addr` makes no thunks on other CPUs.
 #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
-fn thunk_addr(_: usize, _: usize) -> usize {
-    unreachable!("callback thunks on an unknown CPU")
+fn stub_address(_: usize) -> Option<u64> {
+    None
+}
+
+/// Run the procedure of stub `number` with the arguments in `frame`, and leave its results there.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+pub(super) extern "C" fn dispatch(number: u64, frame: &mut Frame) {
+    let record = {
+        let table = table();
+
+        table.records.get(number as usize).cloned().flatten()
+    };
+    let Some(record) = record else {
+        fatal("C called a procedure of an interpreter that has finished")
+    };
+
+    if let Some(why) = &record.refused {
+        fatal(&format!("`{}`: {why}", record.name))
+    }
+
+    (frame.out_ints, frame.out_floats) = ([0; 2], [0; 4]);
+    enter(&*record.gate, record.program, |reenter| {
+        match record.sig.conv {
+            Conv::Jai => jai_callback(reenter, record.func, &record.sig, frame),
+            Conv::C => c_callback(reenter, record.func, &record.sig, frame),
+        }
+    });
 }
 
 /// Abandon the process: an error inside a callback cannot unwind through C frames.
@@ -480,38 +247,6 @@ fn fatal(message: &str) -> ! {
     crate::progress::release();
     eprintln!("error: in a procedure called from C: {message}");
     std::process::exit(1)
-}
-
-fn dispatch(
-    shape: usize,
-    k: usize,
-    ints: [u64; 8],
-    floats: [u64; 8],
-    args: *const u64,
-    x8: u64,
-) -> Vec<u64> {
-    let x8 = (shape == A64_SRET).then_some(x8);
-    let (gate, program, func, sig, sret) = {
-        let table = TABLE
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let Some(slot) = &table[shape][k] else {
-            drop(table);
-            fatal("C called a procedure of an interpreter that has finished")
-        };
-
-        (
-            slot.gate.clone(),
-            slot.program,
-            slot.func,
-            slot.sig.clone(),
-            slot.sret,
-        )
-    };
-
-    enter(&*gate, program, |reenter| {
-        invoke(reenter, func, &sig, sret, x8, ints, floats, args)
-    })
 }
 
 /// Arguments in the order the C ABI assigns them, consumed like `Regs` fills them.
@@ -578,6 +313,26 @@ impl Incoming {
         self.floats[self.nf - 1]
     }
 
+    /// The next scalar argument of type `ty`.
+    fn scalar(&mut self, ty: Ty, host: &DataLayout) -> u64 {
+        let full = if ty.is_float() {
+            self.nf == 8
+        } else {
+            self.ni == self.ints.len()
+        };
+
+        if full && super::PACKED_STACK && ty.size(host) < 8 {
+            return self.packed(ty.size(host) as usize);
+        }
+
+        if ty.is_float() {
+            self.float()
+        } else {
+            self.int()
+        }
+    }
+
+    #[cfg(not(all(windows, target_arch = "x86_64")))]
     fn fits(&self, pieces: &[Piece], layout: &AggLayout) -> bool {
         let ints = pieces.iter().filter(|p| p.ty == PieceTy::I64).count();
         let first = self.ni + usize::from(skips_register(self.ni, pieces, layout));
@@ -586,17 +341,20 @@ impl Incoming {
     }
 
     /// As `Regs::skip_to_even`.
+    #[cfg(not(all(windows, target_arch = "x86_64")))]
     fn skip_to_even(&mut self, pieces: &[Piece], layout: &AggLayout) {
         self.ni += usize::from(skips_register(self.ni, pieces, layout));
     }
 
     /// As `Regs::align_stack`: the next stack argument is at an even slot.
+    #[cfg(not(all(windows, target_arch = "x86_64")))]
     fn align_stack(&mut self) {
         self.tail = 0;
         self.ns = self.ns.next_multiple_of(2);
     }
 
     /// As `Regs::exhaust`.
+    #[cfg(not(all(windows, target_arch = "x86_64")))]
     fn exhaust(&mut self, pieces: &[Piece]) {
         if X86_64 {
             return;
@@ -610,6 +368,7 @@ impl Incoming {
     }
 }
 
+#[cfg(not(all(windows, target_arch = "x86_64")))]
 fn piece_size(p: &Piece, size: u64) -> u64 {
     let width = if p.ty == PieceTy::F32 {
         4
@@ -619,6 +378,137 @@ fn piece_size(p: &Piece, size: u64) -> u64 {
     width.min(size - p.offset)
 }
 
+/// Run a Jai-convention procedure: scalar arguments, and results in the next integer or float
+/// result register of their class (`native/jai.rs`).
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+fn jai_callback(
+    reenter: &mut Reenter<'_>,
+    func: FuncId,
+    sig: &Sig,
+    frame: &mut Frame,
+) -> Result<(), Trap> {
+    let host = DataLayout::host();
+    let mut args = Vec::with_capacity(sig.params.len());
+
+    if cfg!(all(windows, target_arch = "x86_64")) {
+        // Positional slots; the first four floats are in the XMM registers.
+        for (i, &ty) in sig.params.iter().enumerate() {
+            let word = if ty.is_float() && i < 4 {
+                frame.floats[i]
+            } else {
+                // SAFETY: the caller passed every slot the signature has.
+                unsafe { frame.stack.add(i).read() }
+            };
+
+            args.push(jai::narrow(ty, word));
+        }
+    } else {
+        let int_regs = if X86_64 {
+            6
+        } else {
+            8
+        };
+        let mut incoming = Incoming {
+            ints: frame.ints[..int_regs].to_vec(),
+            floats: frame.floats,
+            stack: frame.stack,
+            ni: 0,
+            nf: 0,
+            ns: 0,
+            tail: 0,
+        };
+
+        for &ty in &sig.params {
+            args.push(jai::narrow(ty, incoming.scalar(ty, &host)));
+        }
+    }
+
+    let returned = reenter(func, &args)?;
+
+    let (mut ni, mut nf) = (0, 0);
+
+    for (&ty, word) in sig.returns.iter().zip(returned) {
+        if ty.is_float() {
+            frame.out_floats[nf] = word;
+            nf += 1;
+        } else {
+            frame.out_ints[ni] = word;
+            ni += 1;
+        }
+    }
+
+    Ok(())
+}
+
+/// Run a `#c_call` procedure under System V or AAPCS64.
+#[cfg(all(
+    any(target_arch = "x86_64", target_arch = "aarch64"),
+    not(all(windows, target_arch = "x86_64"))
+))]
+fn c_callback(
+    reenter: &mut Reenter<'_>,
+    func: FuncId,
+    sig: &Sig,
+    frame: &mut Frame,
+) -> Result<(), Trap> {
+    // `callback_addr` makes stubs only on CPUs it knows.
+    let arch = Arch::host().expect("a stub on an unknown CPU");
+    let host = DataLayout::host();
+    let cabi = sig.c_abi.as_deref();
+    let ret_layout = cabi.and_then(|c| c.ret.as_ref());
+    let forced_sret = cabi.is_some_and(|c| c.ret_indirect);
+    let pieces = ret_layout
+        .filter(|_| !forced_sret)
+        .and_then(|l| abi::classify_ret(arch, l, &host));
+    let sret = ret_layout.is_some() && pieces.is_none();
+    // MSVC on arm64 passes a non-POD result's address in x0, like the first argument, and a
+    // member function's in x1, after its object.
+    let in_register = sret && (X86_64 || arch == Arch::Win64Arm && forced_sret);
+    let x8 = (sret && !in_register).then_some(frame.x8);
+    let words = invoke(
+        reenter,
+        func,
+        sig,
+        sret,
+        x8,
+        frame.ints,
+        frame.floats,
+        frame.stack,
+    )?;
+
+    if sret {
+        // The result is written; x86-64 and arm64 Windows also return the pointer.
+        if in_register {
+            frame.out_ints[0] = word_or_zero(&words, 0);
+        }
+    } else if let Some(pieces) = pieces {
+        let (mut ni, mut nf) = (0, 0);
+
+        for (piece, word) in pieces.iter().zip(words) {
+            if piece.ty == PieceTy::I64 {
+                frame.out_ints[ni] = word;
+                ni += 1;
+            } else {
+                frame.out_floats[nf] = word;
+                nf += 1;
+            }
+        }
+    } else if sig.returns.first().is_some_and(|t| t.is_float()) {
+        frame.out_floats[0] = word_or_zero(&words, 0);
+    } else {
+        frame.out_ints[0] = word_or_zero(&words, 0);
+    }
+
+    Ok(())
+}
+
+#[cfg(all(windows, target_arch = "x86_64"))]
+use win64::c_callback;
+
+#[cfg(all(
+    any(target_arch = "x86_64", target_arch = "aarch64"),
+    not(all(windows, target_arch = "x86_64"))
+))]
 #[expect(
     clippy::too_many_arguments,
     reason = "the register and stack slots a native callback was entered with, plus the interpreter state"
@@ -636,7 +526,7 @@ fn invoke(
     // `callback_addr` makes thunks only on CPUs it knows.
     let arch = Arch::host().expect("a thunk on an unknown CPU");
     // A callback from C follows the host's C ABI, whatever the program's own layout.
-    let host = crate::layout::DataLayout::host();
+    let host = DataLayout::host();
     let cabi = sig.c_abi.as_deref();
     let ret_layout = cabi.and_then(|c| c.ret.as_ref());
     // x86-64 has six integer argument registers (the hidden result pointer takes the first).
@@ -671,23 +561,7 @@ fn invoke(
 
     for (i, param) in sig.params[..count].iter().enumerate() {
         let Some(layout) = cabi.and_then(|c| c.params.get(i)).and_then(Option::as_ref) else {
-            let full = if param.is_float() {
-                incoming.nf == 8
-            } else {
-                incoming.ni == incoming.ints.len()
-            };
-
-            if full && super::PACKED_STACK && param.size(&host) < 8 {
-                args.push(incoming.packed(param.size(&host) as usize));
-                continue;
-            }
-
-            args.push(if param.is_float() {
-                incoming.float()
-            } else {
-                incoming.int()
-            });
-
+            args.push(jai::narrow(*param, incoming.scalar(*param, &host)));
             continue;
         };
         let mut buffer = vec![0u64; layout.size.div_ceil(8).max(1) as usize];

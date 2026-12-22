@@ -45,6 +45,9 @@ pub(super) fn visit(op: &mut Op, pool: &mut [u32], f: &mut impl FnMut(Use, &mut 
         | Op::ForeignAddr {
             dst, ..
         }
+        | Op::ProcAddr {
+            dst, ..
+        }
         | Op::LoadFrame {
             dst, ..
         }
@@ -378,6 +381,7 @@ fn pure(op: &Op) -> bool {
             | Op::Add { .. }
             | Op::AddScaled { .. }
             | Op::GlobalAddr { .. }
+            | Op::ProcAddr { .. }
             | Op::AddImm { .. }
             | Op::Sub { .. }
             | Op::Mul { .. }

@@ -316,20 +316,12 @@ impl Interp {
             size += slot.size.max(1);
         }
 
-        // `#c_call` procedures may be thunks (`proc_value`).
-        let native = self.host.native_linking();
-        let late_value = |f: FuncId| {
-            native
-                && program
-                    .funcs
-                    .get(f.0 as usize)
-                    .is_none_or(|g| g.as_ref().is_none_or(|g| g.sig.conv == ir::Conv::C))
-        };
+        let native_procs = self.native_procs();
         // Straightened control flow skips some block entries, which `-profile` and `-coverage` count.
         let mut code = code::build(
             func,
             &offsets,
-            &late_value,
+            native_procs,
             &|g| {
                 program
                     .globals

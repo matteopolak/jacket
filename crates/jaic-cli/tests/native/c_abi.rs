@@ -281,14 +281,22 @@ fn c_call_procedures_stored_in_memory() {
     direct_runs(&dir, &[("stored", expected)]);
 }
 
-/// A library and a program built by different backends call each other's Jai-convention
-/// procedures: scalars, aggregates, several results, the context, and the library's threads.
+/// Procedure values of either convention passed between a program and a library built by jaic:
+/// scalars, aggregates, several results, the context, and calls on the library's threads. The two
+/// are built by different backends, and `jaic -interp` calls each build of the library. A
+/// procedure the interpreter cannot run for native code is named, where it is passed or called.
 #[test]
 fn jai_procedures_cross_a_library_boundary() {
     let fixture = repo_root().join("tests/compiler/native/jai-callbacks");
     let dir = TempDir::new("native-jai-callbacks");
 
-    for name in ["shared.jai", "plugin.jai", "host.jai"] {
+    for name in [
+        "shared.jai",
+        "plugin.jai",
+        "host.jai",
+        "uncallable_argument.jai",
+        "uncallable_stored.jai",
+    ] {
         std::fs::copy(fixture.join(name), dir.join(name)).unwrap();
     }
 
@@ -299,14 +307,16 @@ fn jai_procedures_cross_a_library_boundary() {
     } else {
         "libplugin.so"
     };
+    let run = |args: &[&str]| jaic!().args(args).current_dir(&dir).output().unwrap();
     let succeeded = |args: &[&str]| {
-        let output = jaic!().args(args).current_dir(&dir).output().unwrap();
+        let output = run(args);
 
         assert!(
             output.status.success(),
             "{args:?}\n{}",
             String::from_utf8_lossy(&output.stderr)
         );
+        String::from_utf8(output.stdout).unwrap()
     };
     let exe = exe_path(&dir, "host");
     let mut expected = None;
@@ -320,22 +330,43 @@ fn jai_procedures_cross_a_library_boundary() {
             "-exe",
             exe.to_str().unwrap(),
         ]);
-        let output = Command::new(&exe).current_dir(&dir).output().unwrap();
-        let output = String::from_utf8(output.stdout).unwrap();
-        let expected = expected.get_or_insert_with(|| output.clone());
+        let native = Command::new(&exe).current_dir(&dir).output().unwrap();
+        let native = String::from_utf8(native.stdout).unwrap();
+        let expected = expected.get_or_insert_with(|| native.clone());
 
-        assert_eq!(&output, expected, "{library} library, {program} program");
+        assert_eq!(&native, expected, "{library} library, {program} program");
+        assert_eq!(
+            &succeeded(&["-interp", "host.jai"]),
+            expected,
+            "interpreted, {library} library"
+        );
+    }
 
-        // Each part calls every procedure of a table, so all of them print the same results.
-        for part in [
-            "the library calls the program\n",
-            "the program calls the library\n",
-            "a thread of the library calls the program\n",
-            "three floats 11 12 13\n",
-            "context tag 41\n",
-            "notified 99\necho true 4 1\n",
-        ] {
-            assert!(output.contains(part), "{part:?} not in\n{output}");
+    let expected = expected.unwrap();
+
+    // Each part calls every procedure of a table, so all of them print the same results.
+    for part in [
+        "the library calls the program\n",
+        "the program calls the library\n",
+        "a thread of the library calls the program\n",
+        "three floats 11 12 13\n",
+        "context tag 41\n",
+        "notified 99\necho true 4 1\n",
+    ] {
+        assert!(expected.contains(part), "{part:?} not in\n{expected}");
+    }
+
+    // `long double` is wider than `float64` on these hosts only.
+    if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        for program in ["uncallable_argument.jai", "uncallable_stored.jai"] {
+            let output = run(&["-interp", program]);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+
+            assert_eq!(String::from_utf8_lossy(&output.stdout), "before\n");
+            assert!(
+                stderr.contains("`takes_long_double`: a procedure passing a long double"),
+                "{stderr}"
+            );
         }
     }
 }

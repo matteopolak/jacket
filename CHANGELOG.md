@@ -215,6 +215,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - Code after a `switch` whose last case ends in `#through` is no longer faded as unreachable.
 - `jaifmt` writes a named return inside a list as `-> a: int`, not `-> a : int`.
 - The language server no longer leaves code faded after a call once the callee can return.
+- `jaic -interp` can pass any procedure to native code; libraries calling one no longer crash.
 - `jacket test --os android` runs the test of `Extensions/Android_App`.
 - A doc example that imports its module under a name no longer gets a second, default import.
 - `jailsp` no longer reports an ambiguous overload on a call with an argument of unknown type.

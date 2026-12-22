@@ -1,3 +1,4 @@
+// Ours: procedure values crossing between jaic-built programs, libraries and the interpreter
 // The library side of host.jai, built natively.
 #import "Basic";
 #import "Thread";
@@ -23,7 +24,8 @@ plugin_check :: (ops: *Ops, caller: *#Context, out: *string) #c_call {
 plugin_check_on_thread :: (ops: *Ops, caller: *#Context, out: *string) #c_call {
     push_context caller.* {
         thread: Thread;
-        job := Job.{ops, context, out};
+        job := Job.{ ops, context, out };
+
         thread_init(*thread, run_job);
         thread.data = *job;
         thread_start(*thread);
@@ -56,9 +58,11 @@ plugin_notify_later :: (done: (value: s64), caller: *#Context) #c_call {
         later.caller = context;
         thread_init(*later_thread, (thread: *Thread) -> s64 {
             sleep_milliseconds(20);
+
             push_context later.caller {
                 later.done(99);
             }
+
             return 0;
         });
         thread_start(*later_thread);
@@ -85,3 +89,9 @@ later: struct {
 };
 
 later_thread: Thread;
+
+// Calls the procedure stored at `slot`.
+#program_export "plugin_call"
+plugin_call :: (slot: *((x: s64) #c_call)) #c_call {
+    slot.*(1);
+}

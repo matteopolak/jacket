@@ -16,8 +16,8 @@ use crate::ir::{self, FuncId, Program};
 #[cfg(not(target_arch = "wasm32"))]
 mod native_host {
     use super::{FuncId, Interp, NativeScheduling, Program, Res, Rets, ir, native};
-    use crate::interp::crash;
     pub(in crate::interp) use crate::interp::threads::win32_handles;
+    use crate::interp::{crash, proc_addr};
 
     /// Names the foreign procedure a crash in C happened in, for as long as it is held.
     pub(in crate::interp) struct CallGuard {
@@ -96,19 +96,49 @@ mod native_host {
             sig: &ir::Sig,
         ) -> Result<u64, String> {
             let gate: std::sync::Arc<dyn native::Gate> = self.shared();
-            let addr = native::callback_addr(
+            let (addr, refused) = native::callback_addr(
                 &gate,
                 std::ptr::from_ref::<Program>(program) as u64,
                 id,
                 sig,
+                program
+                    .func_names
+                    .get(id.0 as usize)
+                    .map_or("", String::as_str),
             )?;
 
+            if let Some(why) = refused {
+                self.native.refused.insert(id, why);
+            }
+
             if self.thunk_funcs.insert(addr, id).is_none() {
-                self.native.unseen_thunks.push(addr);
-                self.native.thunk_list.push(id);
+                if sig.conv == ir::Conv::C {
+                    self.native.unseen_thunks.push(addr);
+                    self.native.thunk_list.push(id);
+                } else {
+                    self.native.jai_thunks = true;
+                }
             }
 
             Ok(addr)
+        }
+
+        /// Why native code cannot call the procedure `value` of `id`, when it cannot.
+        pub(in crate::interp) fn uncallable(
+            &mut self,
+            program: &Program,
+            id: FuncId,
+            value: u64,
+        ) -> Option<String> {
+            if let Some(why) = self.native.refused.get(&id) {
+                return Some(why.clone());
+            }
+
+            // A value left tagged has no address: say why one cannot be made.
+            proc_addr::proc_of(self.proc_width(), value)?;
+            let sig = program.func_sig(id)?.clone();
+
+            self.thunk(program, id, &sig).err()
         }
 
         /// A foreign call is about to run: C can reach every thunk made so far (as an argument, or
@@ -118,6 +148,7 @@ mod native_host {
             &mut self,
             program: &Program,
             arguments: &[u64],
+            reaches_jai: bool,
         ) -> Res<()> {
             // A retained procedure value is not itself an exposure to C. Require
             // readiness for callbacks actually passed at this native boundary.
@@ -147,7 +178,15 @@ mod native_host {
                 }
             }
 
-            if !self.native.unseen_thunks.is_empty() {
+            // Every procedure the program took the address of is in reach of code that knows
+            // the Jai convention, without being an argument.
+            let jai = self.native.jai_thunks
+                && !self.native.jai_exposed
+                && (reaches_jai || passes_callback);
+
+            self.native.jai_exposed |= jai;
+
+            if jai || !self.native.unseen_thunks.is_empty() {
                 self.native.unseen_thunks.clear();
                 self.shared().callbacks_possible();
             }
@@ -182,6 +221,16 @@ mod wasm_host {
     }
 
     impl Interp {
+        /// No native code runs here to call a procedure value.
+        pub(in crate::interp) fn uncallable(
+            &mut self,
+            _program: &Program,
+            _id: FuncId,
+            _value: u64,
+        ) -> Option<String> {
+            None
+        }
+
         /// `native::call`; a build for the browser has one thread and no callbacks.
         pub(in crate::interp) fn call_unlocked(
             &mut self,
@@ -199,6 +248,7 @@ mod wasm_host {
             &mut self,
             _program: &Program,
             _arguments: &[u64],
+            _reaches_jai: bool,
         ) -> Res<()> {
             Ok(())
         }

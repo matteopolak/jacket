@@ -3,10 +3,10 @@
 //!
 //! Memory is real: pointers are host addresses, globals and stack slots live
 //! in host allocations, and foreign procedures are called natively (or
-//! through `Host` shims where no dynamic linker exists, e.g. wasm). Procedure
-//! values are tagged non-canonical addresses that only the interpreter can
-//! call, except `#c_call` procedures under native linking, whose values are
-//! C-callable thunks (`native/callbacks.rs`).
+//! through `Host` shims where no dynamic linker exists, e.g. wasm). Where native
+//! code can reach them (native linking on x86-64 and arm64), procedure values
+//! are stubs native code can call (`native/callbacks.rs`); elsewhere they are
+//! tagged non-canonical addresses that only the interpreter can call.
 //!
 //! The interpreter (`crates/jaic/src/interp`) runs IR: `#run` and other compile-time code, `jaic -interp` programs, and the browser playground. Memory is real host memory. Foreign procedures are called natively (`native.rs`) or through a `Host` shim where there is no dynamic linker (wasm).
 //!
@@ -77,7 +77,8 @@
 //! Every call in `native.rs` goes through one C prototype with 8 integer and 8 `double` register arguments plus 16 stack slots. Arguments are classified with `jaic::abi` (shared with `jaic-llvm`).
 //!
 //! - A foreign procedure's call plan (`native::Plan`, kept in `ForeignPlan`) is made on its first call: the C ABI classification of its result and aggregate arguments, its scheduling kind and, on macOS, whether the callee needs the main thread. Later calls only marshal arguments. `foreign_flags` also records once per symbol whether `call_foreign` must look at its name (thread, process-ending and executable-path calls: `is_special`), so an ordinary C call does no name matching, and a `Host` whose `answers_foreign` is false (`NativeHost`) is not asked. A call whose arguments and result are all scalars that fit the registers (`Plan::scalar`) skips the stack slots and takes `register_call`. Change how a signature is classified in `Plan::new`, not in the call path; `native::call` makes a throwaway plan for calls through a procedure pointer.
-//! - A `#c_call` procedure's value is a real C thunk (`native/callbacks.rs`): 64 per return shape, freed with the interpreter. Any other procedure value stays a tagged id that native code cannot call, so an interpreted program cannot hand such values to a library it loads: the engine's hot-reload and editor-plugin tests, which pass the program's allocator and callbacks to a built library, run natively only.
+//! - A procedure's value is the address of a stub made at run time (`native/stubs.rs`), with the procedure's own ABI: the platform's C one for `#c_call`, and otherwise the Jai one, context pointer first, as native builds pass it. So an interpreted program can hand any procedure to a library: in a struct, in the context's allocator, or as an argument, to be called from any thread. Stubs come in blocks of 4096 as they are needed and are never unmapped; a finished interpreter's stubs are reused. A block is written, then made executable, so no page is writable and executable at once. A variadic `#c_call` procedure, or one passing a `long double` wider than `float64`, cannot be run for native code: passing it to a foreign procedure is a runtime error naming it, and a call of one stored in memory ends the run with its name.
+//! - A library's procedure that the interpreted program calls is called by the same rules (`native.rs`; `native/jai.rs` for a Jai-convention one with several results).
 //! - On macOS `jaic` parks the main thread and runs the compiler on a 1 GiB worker. Foreign calls into a system framework, the Objective-C runtime or a library that links one of them or a UI framework (`AppKit`, `Cocoa`, `UIKit`, `Carbon`, `WebKit`, `MetalKit`) go to the main thread; libc calls and other libraries stay on the worker, so a callback from them can park its fiber.
 //! - A fault in native code is caught and reported.
 //!
@@ -104,7 +105,7 @@
 //!
 //! - New IR instruction: add it to `inst_vals` in `ir/analysis.rs` (definitions and uses; a missing use lets a needed definition be dropped), then translate it to an `Op` or fall back to `Op::Ir`.
 //! - New op: keep `Op` at 16 bytes. An op that folds a register away calls `fold`; one reading an uncounted register adds to `uses`.
-//! - Native call shapes: `call_as` in `native.rs` and the matching thunk family in `native/callbacks.rs` must stay mirror images.
+//! - Native call shapes: `call_as` in `native.rs` and `native/jai.rs` call what `native/callbacks.rs` receives, and must stay mirror images. A change to how a backend returns Jai results shows up in `Compiler::results_in_memory`.
 //! - Threads: anything touching `Interp` from a thread holds the baton; never hold the `Shared` lock across a native call. A new blocking primitive needs a `Block` variant and a case in `Sched::expire_waits`.
 //! - Extend known native waits only with host SDK identity checks and a system-library binding; keep unknown calls conservative. Preserve caller identity before handing the baton on, and cover no-peer, cancellation, native return values and nested callbacks.
 //! - New compiler operation: an `Operation` in `build/public_api/mod.rs`, a handler, the engine call in `build/engine.rs`, and a bodiless `#compiler` declaration in `stdlib/Compiler`.

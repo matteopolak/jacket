@@ -51,7 +51,7 @@ impl Builder<'_> {
             }
             | Inst::Conv {
                 ..
-            } => self.inst_values(bi, ii, inst),
+            } => self.inst_values(inst),
             Inst::Loc {
                 ..
             }
@@ -211,13 +211,7 @@ impl Builder<'_> {
         }
     }
 
-    pub(super) fn inst_values(&mut self, bi: usize, ii: usize, inst: &Inst) {
-        let slow = Op::Ir {
-            block: bi as u32,
-            inst: ii as u32,
-            loc: NO_LOC,
-        };
-
+    pub(super) fn inst_values(&mut self, inst: &Inst) {
         match *inst {
             Inst::IConst {
                 dst,
@@ -252,8 +246,15 @@ impl Builder<'_> {
                 );
             }
             Inst::FuncAddr {
-                func, ..
-            } if (self.late_value)(func) => self.push(slow, None),
+                dst,
+                func,
+            } if self.native_procs => self.push(
+                Op::ProcAddr {
+                    dst: self.v(dst),
+                    func,
+                },
+                None,
+            ),
             Inst::FuncAddr {
                 dst,
                 func,

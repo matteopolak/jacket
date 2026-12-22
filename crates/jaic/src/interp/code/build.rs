@@ -200,9 +200,9 @@ pub(super) struct Offset {
 
 pub(super) struct Builder<'a> {
     func: &'a ir::Func,
-    /// Whether a procedure's value is decided at run time (`Interp::proc_value`), so its
-    /// `FuncAddr` cannot become a constant.
-    pub(super) late_value: &'a dyn Fn(ir::FuncId) -> bool,
+    /// Whether procedure values are native addresses, decided at run time
+    /// (`Interp::proc_value`), so a `FuncAddr` cannot become a constant.
+    pub(super) native_procs: bool,
     /// How the program's data is laid out.
     pub(super) layout: &'a DataLayout,
     /// How wide the program's addresses are, which its pointer arithmetic wraps at.
@@ -236,7 +236,7 @@ pub(in crate::interp) struct Form {
 pub(in crate::interp) fn build(
     func: &ir::Func,
     frame_offsets: &[u64],
-    late_value: &dyn Fn(ir::FuncId) -> bool,
+    native_procs: bool,
     read_only: &dyn Fn(GlobalId) -> bool,
     form: Form,
     layout: &DataLayout,
@@ -321,7 +321,7 @@ pub(in crate::interp) fn build(
 
     let mut b = Builder {
         func,
-        late_value,
+        native_procs,
         layout,
         addresses,
         defs,
@@ -955,6 +955,9 @@ pub(super) fn op_dst(op: &Op) -> Option<u32> {
             dst, ..
         }
         | Op::ForeignAddr {
+            dst, ..
+        }
+        | Op::ProcAddr {
             dst, ..
         }
         | Op::Load {

@@ -662,6 +662,10 @@ impl Interp {
                     dst,
                     foreign,
                 } => set(dst, tri!(self.foreign_addr(program, foreign))),
+                Op::ProcAddr {
+                    dst,
+                    func,
+                } => set(dst, self.proc_value(program, func)),
                 Op::Load {
                     ty,
                     dst,
