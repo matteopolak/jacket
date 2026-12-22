@@ -99,6 +99,7 @@ const SAME_IN_POSIX_C_LIBRARIES: &[&str] = &[
     "getdelim",
     // Strings, numbers and sorting beyond the C standard's.
     "strdup",
+    "memmem",
     "strndup",
     "strcat",
     "strncat",
@@ -256,6 +257,12 @@ pub(super) fn reach(program: &Program, foreign: &ir::Foreign) -> Option<Reach> {
         return Some(Reach::Refused);
     }
 
+    // Darwin's plain `realpath` is the old one, which reads every directory above the path
+    // and fails where one of them may not be read.
+    if symbol == "realpath" && matches!(host, TargetOs::MacOS) {
+        return Some(Reach::Renamed("realpath$DARWIN_EXTSN"));
+    }
+
     if SAME_IN_POSIX_C_LIBRARIES.contains(&symbol) {
         return Some(Reach::Native);
     }
@@ -385,5 +392,19 @@ mod tests {
             foreign.is_data = false;
             assert_eq!(reach(&program, &foreign), Some(Reach::Refused));
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn another_librarys_realpath_is_darwins_current_one() {
+        let (_, cpu) = crate::sema::compiler_host();
+        let (mut program, mut foreign) = program(cpu);
+
+        program.target_os = Some(crate::target::TargetOs::Linux);
+        foreign.symbol = "realpath".into();
+        assert_eq!(
+            reach(&program, &foreign),
+            Some(Reach::Renamed("realpath$DARWIN_EXTSN"))
+        );
     }
 }

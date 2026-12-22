@@ -262,3 +262,24 @@ fn sysconf_settings_translate_between_the_two_libraries() {
     assert_eq!(darwin.sysconf_setting(85), None);
     assert_eq!(linux.sysconf_setting(-1), None);
 }
+
+#[cfg(unix)]
+#[test]
+fn mapping_flags_and_advice_are_translated() {
+    use super::memory::{advice, map_flags, sync_flags};
+
+    let linux = PosixAbi::new(false, None);
+    let darwin = PosixAbi::new(true, None);
+
+    // MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_STACK
+    assert_eq!(map_flags(linux, darwin, 0x24022), Some(0x1042));
+    assert_eq!(map_flags(darwin, linux, 0x1042), Some(0x4022));
+    assert_eq!(map_flags(linux, linux, 0x22), Some(0x22));
+    // MAP_HUGETLB and MAP_JIT have no counterpart.
+    assert_eq!(map_flags(linux, darwin, 0x40022), None);
+    assert_eq!(map_flags(darwin, linux, 0x1802), None);
+    assert_eq!(sync_flags(linux, darwin, 4), Some(0x10));
+    assert_eq!(sync_flags(darwin, linux, 0x11), Some(5));
+    assert_eq!(advice(linux, darwin, 8), Some(5));
+    assert_eq!(advice(linux, darwin, 4), None);
+}

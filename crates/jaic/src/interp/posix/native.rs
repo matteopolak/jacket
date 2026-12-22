@@ -13,6 +13,7 @@ use std::os::unix::fs::{FileTypeExt, MetadataExt};
 use std::sync::Arc;
 use std::{fs, io};
 
+use super::memory::MemoryFn;
 use super::process::{ProcessFn, Spawns};
 use super::records::{self, DirEntry, FileStat};
 use super::signals::SignalFn;
@@ -44,6 +45,7 @@ pub(in crate::interp) enum PosixFn {
     Time(TimeFn),
     Signal(SignalFn),
     Process(ProcessFn),
+    Memory(MemoryFn),
     /// Answered by the thread scheduler (`threads/posix_sync.rs`), which may have to block.
     Sync(SyncFn),
 }
@@ -73,6 +75,7 @@ impl PosixFn {
                     .map(PosixFn::Time)
                     .or_else(|| SignalFn::from_name(name).map(PosixFn::Signal))
                     .or_else(|| ProcessFn::from_name(name).map(PosixFn::Process))
+                    .or_else(|| MemoryFn::from_name(name).map(PosixFn::Memory))
                     .or_else(|| SyncFn::from_name(name).map(PosixFn::Sync));
             }
         })
@@ -212,6 +215,10 @@ impl NativePosix {
             PosixFn::Time(fun) => self.time(libraries, fun, args)?,
             PosixFn::Signal(fun) => self.signal(libraries, fun, args)?,
             PosixFn::Process(fun) => self.process(libraries, window, fun, args)?,
+            // A 32-bit program's addresses are offsets into its window, which the host does
+            // not map into.
+            PosixFn::Memory(_) if window.is_some() => return None,
+            PosixFn::Memory(fun) => self.memory(libraries, fun, args)?,
             PosixFn::Sync(_) => return None,
             PosixFn::ErrnoAddress => self.errno_address(window)?,
             PosixFn::Stat => self.stat(libraries, arg(0), arg(1), false),

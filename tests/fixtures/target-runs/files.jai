@@ -18,6 +18,9 @@ check :: () -> bool {
     }
 
     visit_files("probe_sub", true, *count, visit);
+    full, found := get_absolute_path("probe_sub");
+
+    assert(found && full.count > "probe_sub".count);
     assert(count >= 1);
     assert(file_delete("probe_sub/a"));
     assert(file_delete("probe_dir.txt"));

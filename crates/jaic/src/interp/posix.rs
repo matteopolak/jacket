@@ -9,6 +9,8 @@
 //! declarations for every target and checks each one.
 
 #[cfg(unix)]
+mod memory;
+#[cfg(unix)]
 pub(super) mod native;
 #[cfg(unix)]
 mod process;

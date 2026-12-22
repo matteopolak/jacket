@@ -38,6 +38,11 @@ mod posix {
     }
 
     #[test]
+    fn mapped_memory() {
+        run_for("memory.jai", TARGETS);
+    }
+
+    #[test]
     fn clocks() {
         run_for("time.jai", TARGETS);
     }

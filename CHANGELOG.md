@@ -170,6 +170,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 #### Language and compiler
 
 - Android programs whose compile-time code reads a file, such as an HTML template, compile again.
+- Compile-time code for another OS maps memory, and resolves paths where parent folders are unreadable.
 - A compile error in a cross build no longer crashes jaic.
 - A function whose last `case` ends in `#through` gets the warning about paths without a return value.
 - The unused import lint counts a name written after a no-break space.
