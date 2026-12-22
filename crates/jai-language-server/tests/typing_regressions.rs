@@ -1159,3 +1159,28 @@ fn a_procedure_inside_a_method_is_checked_after_its_header_changes() {
         );
     });
 }
+
+#[test]
+fn hover_on_a_foreign_library_name_keeps_its_scope_directive_after_typing() {
+    on_big_stack(|| {
+        let mut text = "release :: (p: *void) #foreign lib \"release\";\n\nmain :: () {\n    release(null);\n}\n\nlib :: #library \"c\";\n"
+            .to_string();
+        let mut session = open(&text);
+        let at = text.find("lib \"").unwrap();
+        let hover = |session: &Session, text: &str| {
+            session
+                .hover(&uri(), position(text, at))
+                .unwrap()
+                .map(|h| h.contents.value)
+        };
+        let before = hover(&session, &text);
+        let end = text.len();
+        let mut version = 1;
+
+        type_in(&mut session, &mut text, end, "// a comm", &mut version);
+
+        assert_eq!(before.as_deref(), Some("#scope_export lib :: #library"));
+        assert_eq!(hover(&session, &text), hover(&open(&text), &text));
+        assert_eq!(hover(&session, &text), before);
+    });
+}
