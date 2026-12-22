@@ -196,7 +196,7 @@ fn a_constant_read_only_by_an_if_condition_is_used() {
         "if-condition",
         &[(
             "main.jai",
-            "ENABLED :: true;\nunused :: () {}\n#if ENABLED { visible :: () {} }\nmain :: () {}\n",
+            "ENABLED :: true;\nunused :: () {}\n#if ENABLED { visible :: () {} }\nmain :: () { visible(); }\n",
         )],
     );
 

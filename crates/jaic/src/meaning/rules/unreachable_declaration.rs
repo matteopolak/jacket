@@ -44,6 +44,7 @@ use crate::ast::walk::Node;
 use crate::fxhash::{HashMap, HashSet};
 use crate::lexer::Tok;
 use crate::lints::{Edit, Fix};
+use crate::meaning::site::{FileItem, file_scope};
 use crate::meaning::{Finding, Site, State};
 use crate::sema::Compiler;
 use crate::source::{FileId, Span};
@@ -70,21 +71,27 @@ pub fn check(site: &Site, state: &State, out: &mut Vec<Finding>) {
 
     for dead in reach.dead.iter().filter(|d| d.file == site.file) {
         // The declaration's statement: the one whose name is this.
-        let fix = site.stmts.iter().find_map(|stmt| match &stmt.kind {
-            S::Decl(decl) if decl.names.iter().any(|n| n.span == dead.name) => {
-                let (start, end) = site.declaration_removal(stmt.span);
+        let fix = file_scope(site.stmts).into_iter().find_map(|item| {
+            let FileItem::Stmt(stmt) = item else {
+                return None;
+            };
 
-                Some(Fix {
-                    title: format!("delete the unreachable `{}`", dead.text),
-                    edits: vec![Edit {
-                        start,
-                        end,
-                        text: String::new(),
-                    }],
-                    machine_applicable: false,
-                })
+            match &stmt.kind {
+                S::Decl(decl) if decl.names.iter().any(|n| n.span == dead.name) => {
+                    let (start, end) = site.declaration_removal(stmt.span);
+
+                    Some(Fix {
+                        title: format!("delete the unreachable `{}`", dead.text),
+                        edits: vec![Edit {
+                            start,
+                            end,
+                            text: String::new(),
+                        }],
+                        machine_applicable: false,
+                    })
+                }
+                _ => None,
             }
-            _ => None,
         });
 
         out.push(Finding {
@@ -176,10 +183,21 @@ pub fn analyze(
                         .starts_with("internal/")
             });
         let mut scope = crate::ast::ScopeKind::Export;
-        let list = ast
-            .stmts
-            .iter()
-            .map(|stmt| {
+        let list = file_scope(&ast.stmts)
+            .into_iter()
+            .map(|item| {
+                let stmt = match item {
+                    FileItem::Stmt(stmt) => stmt,
+                    // What a condition names is used.
+                    FileItem::Condition(cond) => {
+                        return Item {
+                            span: cond.span,
+                            judged: None,
+                        };
+                    }
+                };
+
+
                 if let S::Scope(kind) = &stmt.kind {
                     scope = *kind;
                 }

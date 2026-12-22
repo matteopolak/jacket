@@ -666,6 +666,42 @@ impl<'a> Site<'a> {
 }
 
 /// Is the header polymorphic (`$T` binders, baked parameters)?
+/// One piece of a file's top level, in source order.
+pub enum FileItem<'a> {
+    /// A statement that declares (or does) something at file scope.
+    Stmt(&'a Stmt),
+    /// The condition of a file-scope `#if`, whose branches' statements follow.
+    Condition(&'a Expr),
+}
+
+/// The top level of a file as it declares: what an `#if` holds is at file scope too.
+pub fn file_scope(stmts: &[Stmt]) -> Vec<FileItem<'_>> {
+    fn add<'a>(stmts: &'a [Stmt], out: &mut Vec<FileItem<'a>>) {
+        for stmt in stmts {
+            match &stmt.kind {
+                S::StaticIf(s) => {
+                    out.push(FileItem::Condition(&s.cond));
+                    add(&s.then_branch, out);
+                    add(&s.else_branch, out);
+                }
+                S::StaticSwitch(s) => {
+                    out.push(FileItem::Condition(&s.value));
+
+                    for case in &s.cases {
+                        add(&case.body, out);
+                    }
+                }
+                _ => out.push(FileItem::Stmt(stmt)),
+            }
+        }
+    }
+
+    let mut out = Vec::new();
+
+    add(stmts, &mut out);
+    out
+}
+
 pub fn header_is_poly(h: &ProcHeader) -> bool {
     h.params
         .iter()

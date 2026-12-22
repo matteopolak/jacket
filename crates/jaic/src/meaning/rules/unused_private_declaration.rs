@@ -36,6 +36,7 @@
 //! declaration changes scope.
 use crate::ast::{Decl, DeclKind, ExprKind as E, ScopeKind, Stmt, StmtKind as S};
 use crate::lints::{Edit, Fix};
+use crate::meaning::site::{FileItem, file_scope};
 use crate::meaning::{Finding, Site, State};
 use crate::source::Span;
 
@@ -49,7 +50,10 @@ pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
 
     let mut scope = ScopeKind::Export;
 
-    for (i, stmt) in cx.stmts.iter().enumerate() {
+    for item in file_scope(cx.stmts) {
+        let FileItem::Stmt(stmt) = item else {
+            continue;
+        };
         let decl = match &stmt.kind {
             S::Scope(kind) => {
                 scope = *kind;
@@ -86,7 +90,14 @@ pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
             help: Some(
                 "delete it, or put it under `#scope_export` if another file should use it".into(),
             ),
-            alternatives: vec![export(cx, i, text)],
+            // Under an `#if` a scope directive would change what follows the block too.
+            alternatives: cx
+                .stmts
+                .iter()
+                .position(|s| s.span == stmt.span)
+                .map(|i| export(cx, i, text))
+                .into_iter()
+                .collect(),
             fix: Some(Fix {
                 title: format!("delete the unused `{text}`"),
                 edits: vec![Edit {

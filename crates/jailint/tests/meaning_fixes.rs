@@ -274,3 +274,35 @@ fn a_comment_that_trails_code_leaves_the_code_and_a_reason_stays() {
     // The words explain the comment: nothing offers to throw them away.
     assert!(with_reason.fix.is_none());
 }
+
+#[test]
+fn a_private_declaration_under_a_static_if_is_judged_like_one_beside_it() {
+    let text = "#scope_file
+
+#if true {
+    #if true {
+        LIMIT :: 64;
+    } else {
+        OTHER :: 1;
+    }
+}
+
+main :: () { }
+";
+    let lints = lint_one("unused_private_declaration", text);
+
+    assert_eq!(lints.len(), 2, "{lints:?}");
+}
+
+#[test]
+fn an_unreachable_declaration_under_a_static_if_is_reported() {
+    let text = "#if true {
+    unused :: () { }
+}
+
+main :: () { }
+";
+    let lints = lint_one("unreachable_declaration", text);
+
+    assert_eq!(lints.len(), 1, "{lints:?}");
+}
