@@ -56,7 +56,7 @@ The built-in `is_constant(expression)` yields true when an expression is a compi
 
 ## Errors
 
-Every constant declaration requires a value that is itself constant; when the expression on the right is not constant, the compiler reports an error for that declaration. The same error is reported wherever a constant is expected and a non-constant declaration is found instead.[24][25][26]
+Every constant declaration requires a value that is itself constant; when the expression on the right is not constant, the compiler reports an error for that declaration. The same error is reported wherever a constant is expected and a non-constant declaration is found instead.[24][25][26] A constant declared in a procedure body is checked even when nothing uses it.
 
 [1]: @jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship 7:37:34
 [2]: @jblow-stream-2022-03-13-ui-situation 2:16:42

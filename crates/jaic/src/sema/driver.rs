@@ -623,7 +623,11 @@ impl Compiler {
                         self.layout_struct(s, span)?;
                     }
 
-                    self.resolve_entity(id)?;
+                    let resolved = self.resolve_entity(id)?;
+
+                    if matches!(self.scope(scope).kind, ScopeKind::Proc | ScopeKind::Block) {
+                        self.check_body_struct(id, &resolved)?;
+                    }
                 }
             }
 
@@ -686,14 +690,8 @@ impl Compiler {
             ScopeKind::Module | ScopeKind::File => true,
             // Struct constants; members are checked by laying the struct out.
             ScopeKind::Struct(_) => is_const,
-            // A procedure declared in a body; the body's other constants are checked where used.
-            ScopeKind::Proc | ScopeKind::Block => {
-                is_const
-                    && matches!(
-                        decl.value.get().map(|v| &v.kind),
-                        Some(ast::ExprKind::Proc(_))
-                    )
-            }
+            // A body's constants, used or not; its variables are checked as statements.
+            ScopeKind::Proc | ScopeKind::Block => is_const,
             ScopeKind::Root | ScopeKind::StructParams | ScopeKind::Macro => false,
         }
     }
@@ -844,31 +842,59 @@ impl Compiler {
                 continue;
             };
             // A library file's parse leaves the value for later; it is read now.
-            let (scope, span) = (e.scope, e.span);
+            let scope = e.scope;
             let decl = decl.clone();
 
             self.parse_decl_value(scope, &decl)?;
 
-            let is_plain_struct = decl.kind == ast::DeclKind::Const
-                && matches!(
-                    decl.value.get_parsed().map(|v| &v.kind),
-                    Some(ast::ExprKind::Struct(lit)) if lit.params.is_empty()
-                );
-
-            if !is_plain_struct {
+            if !Self::declares_plain_struct(&decl) {
                 continue;
             }
 
-            if let Resolved::Const {
-                value: Value::Type(t),
-                ..
-            } = self.resolve_entity(id)?
-                && let TypeKind::Struct(s) = self.ty.types.kind(t).clone()
-            {
-                self.layout_struct(s, span)?;
-                // Member defaults are otherwise evaluated when a value is first made.
-                self.default_initializer(t, span)?;
-            }
+            let resolved = self.resolve_entity(id)?;
+
+            self.check_struct_constant(id, &resolved)?;
+        }
+
+        Ok(())
+    }
+
+    fn declares_plain_struct(decl: &ast::Decl) -> bool {
+        decl.kind == ast::DeclKind::Const
+            && matches!(
+                decl.value.get_parsed().map(|v| &v.kind),
+                Some(ast::ExprKind::Struct(lit)) if lit.params.is_empty()
+            )
+    }
+
+    /// Lay out the struct that the body constant `id` declares, though nothing may name it.
+    fn check_body_struct(&mut self, id: EntityId, resolved: &Resolved) -> Result<()> {
+        let EntityKind::Decl {
+            decl, ..
+        } = &self.entity(id).kind
+        else {
+            return Ok(());
+        };
+
+        if Self::declares_plain_struct(decl) {
+            self.check_struct_constant(id, resolved)?;
+        }
+
+        Ok(())
+    }
+
+    fn check_struct_constant(&mut self, id: EntityId, resolved: &Resolved) -> Result<()> {
+        if let Resolved::Const {
+            value: Value::Type(t),
+            ..
+        } = resolved
+            && let TypeKind::Struct(s) = self.ty.types.kind(*t).clone()
+        {
+            let span = self.entity(id).span;
+
+            self.layout_struct(s, span)?;
+            // Member defaults are otherwise evaluated when a value is first made.
+            self.default_initializer(*t, span)?;
         }
 
         Ok(())

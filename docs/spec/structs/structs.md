@@ -6,6 +6,8 @@ Struct declarations, members, nesting, pointers to structs and comparison.
 
 A struct type is introduced by a name, then `::`, then the keyword `struct`, followed by a braced body that holds the members. Structs take compile-time arguments. A semicolon after a struct declaration is accepted and has no effect. The word `struct` cannot serve as a variable name.[1][2][3][4][5][6]
 
+A struct declared in a procedure body is checked even when nothing uses it.
+
 ## Members
 
 Each member is written as a name, a colon, a type, and a semicolon. Several members of one type can be declared in a single declaration by separating their names with commas. The following struct has one member, `slides`, whose type is an array of pointers to `Slide`.[7][8]
