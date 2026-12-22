@@ -16,6 +16,8 @@ mod bad_import_argument_edit;
 mod baked_default_names;
 #[path = "bare_enum_members.rs"]
 mod bare_enum_members;
+#[path = "bare_polymorph_after_edit.rs"]
+mod bare_polymorph_after_edit;
 #[path = "body_edit_in_built_program.rs"]
 mod body_edit_in_built_program;
 #[path = "build_facts.rs"]

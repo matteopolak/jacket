@@ -255,10 +255,21 @@ impl Compiler {
             return Ok(Replaced::default());
         };
 
+        // An error in the new text can belong to a declaration the body asked for, which failed
+        // (a polymorphic procedure named without arguments): it stays that declaration's, and
+        // the program reports it.
+        let elsewhere: Vec<Diagnostic> = ide
+            .errors
+            .iter_owned()
+            .filter(|(owner, error)| error.span.file == seg && !ours.contains(owner))
+            .map(|(_, error)| error.clone())
+            .collect();
+
         Ok(Replaced {
             errors: ours
                 .into_iter()
                 .flat_map(|owner| ide.errors.retract(owner))
+                .chain(elsewhere)
                 .collect(),
             taken_back,
             reaches_beyond,
