@@ -601,3 +601,20 @@ builtin_components_include_the_physics_character_2d_bodies_and_animation :: (t: 
         expect(find_component(name) != null, tprint("% is not registered for scenes", name));
     }
 } @test
+
+// Adding the copy's components can grow the table the original's are in.
+scene_copy_of_an_entity_in_a_full_table_keeps_its_values :: (t: *Test) {
+    world: World;
+
+    defer free(*world);
+
+    // A table starts with room for 16 entities.
+    originals: [16] Entity;
+    for *originals it.* = spawn_with(*world, Spin.{ speed = cast(float) it_index }, Stats.{ health = 50, armor = 7 });
+
+    copy := copy_entity(*world, originals[15]);
+
+    expect(get(*world, copy, Spin).speed == 15);
+    expect(get(*world, copy, Stats).armor == 7);
+    expect(get(*world, copy, Stats).health == 50);
+} @test

@@ -112,6 +112,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 
 #### Examples
 
+- Duplicating an engine entity no longer reads freed memory when its component table grows.
 - The editor no longer overwrites a settings file it cannot read or parse, and says why.
 - Engine games play sound again after the audio device goes away and returns.
 - Engine scenes save animation clips, skeletons and graphs by name, so reopening keeps them.

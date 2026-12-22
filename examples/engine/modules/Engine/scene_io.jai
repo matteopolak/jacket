@@ -211,7 +211,12 @@ copy_entity :: (world: *World, e: Entity) -> Entity {
         for ref: components_of(world, original) {
             if ref.info.flags & .TRANSIENT continue;
 
-            add_raw(world, copies[n], ref.info.id, ref.data);
+            add_raw(world, copies[n], ref.info.id, null);
+
+            // Adding can grow the table the original is in, so its data is found afterwards.
+            if ref.info.size {
+                memcpy(component_pointer(world, copies[n], ref.info.id), component_pointer(world, original, ref.info.id), ref.info.size);
+            }
         }
     }
 
