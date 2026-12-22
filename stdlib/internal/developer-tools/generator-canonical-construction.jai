@@ -1109,6 +1109,10 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
     kind := gm_cursor_kind(cur);
     if only_structs && (kind == .FUNCTION || kind == .DECLARATION || kind == .MACRO_DEFINITION) return null;
 
+    // The templates of an ignored system header are built when a declaration names an instance.
+    is_template := cur.kind == .ClassTemplate || (kind == .STRUCT && clang_Cursor_isNull(clang_getSpecializedCursorTemplate(cur)) == 0);
+    if is_template && only_structs return null;
+
     if kind == .STRUCT && clang_Cursor_isNull(clang_getSpecializedCursorTemplate(cur)) == 0 {
         log_error("Bindings_Generator: unsupported native record specialization\n");
         return null;
@@ -1344,7 +1348,9 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
         }
     }
 
+    options := gm_active_options();
     children: [..] CXCursor;
+
     if kind == .NAMESPACE children = gm_namespace_children(cur);
     else children = native_children(cur);
 
@@ -1379,7 +1385,10 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
         // A static data member lives outside the record, so it adds no field to the layout.
         if kind == .STRUCT && child.kind == .VarDecl continue;
 
-        child_types_only := only_structs && kind == .NAMESPACE;
+        // A header can reopen a namespace of a system header, as `std` is reopened to specialize `std::hash`; what the system
+        // header declares in it stays out unless the options ask for the namespace.
+        ignored_system := kind == .NAMESPACE && options != null && !array_find(options.system_types_to_include, declaration.name) && gr_system_ignored(child, options);
+        child_types_only := (only_structs || ignored_system) && kind == .NAMESPACE;
         errors_before := session.model_errors;
         child_declaration := create_declaration(child, cur, child_types_only);
 
@@ -1404,6 +1413,8 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
 
             return null;
         }
+
+        if ignored_system gr_mark_system(child, child_declaration, options);
 
         if kind == .STRUCT && !gm_c_file_scope_tag(child, cur) {
             st := cast(*Struct) declaration;
