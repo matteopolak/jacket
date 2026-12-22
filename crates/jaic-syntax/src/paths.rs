@@ -139,6 +139,21 @@ pub fn canonicalize(path: impl AsRef<Path>) -> io::Result<PathBuf> {
     Ok(strip_verbatim(&real.to_string_lossy()).map_or(real, Into::into))
 }
 
+/// `resolved`, or the absolute spelling of a `path` that is there but could not be resolved
+/// (Windows cannot name a file's real path inside an AppContainer). A program's `#filepath` is
+/// taken from this, so it must not stay relative. `None` when there is nothing at `path`.
+pub fn real_or_absolute(path: &Path, resolved: io::Result<PathBuf>) -> Option<PathBuf> {
+    if let Ok(real) = resolved {
+        return Some(real);
+    }
+
+    if !path.exists() {
+        return None;
+    }
+
+    std::path::absolute(path).ok().map(|full| normalize(&full))
+}
+
 /// The plain form of a verbatim Windows path (see [`canonicalize`]), or `None` when `path` is not
 /// verbatim or has no plain form (a component that Win32 path parsing would change).
 pub fn strip_verbatim(path: &str) -> Option<String> {
@@ -681,6 +696,17 @@ mod tests {
             strip_verbatim(&format!(r"\\?\C:\{}", "x".repeat(300))),
             None
         );
+    }
+
+    #[test]
+    fn an_unresolvable_file_is_still_named_absolutely() {
+        let denied = || Err(io::Error::from(io::ErrorKind::PermissionDenied));
+        // Relative to the package folder the test runs in.
+        let found = real_or_absolute(Path::new("Cargo.toml"), denied()).unwrap();
+
+        assert!(found.is_absolute());
+        assert!(found.ends_with("Cargo.toml"));
+        assert_eq!(real_or_absolute(Path::new("not-here.jai"), denied()), None);
     }
 
     #[test]

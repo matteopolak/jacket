@@ -139,7 +139,7 @@ impl FileSystem for NativeFs {
     }
 
     fn canonical_exact(&self, path: &Path) -> Option<PathBuf> {
-        crate::paths::canonicalize(path).ok()
+        crate::paths::real_or_absolute(path, crate::paths::canonicalize(path))
     }
 
     fn plain_files(&self, dir: &Path) -> Option<Vec<std::ffi::OsString>> {
