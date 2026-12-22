@@ -477,6 +477,8 @@ deliver_to_focus :: (ui: *UI_State, event: Input_Event) {
 
     if ui.on_key.proc && ui.on_key.proc(ui.on_key.data, ui, event) return;
 
+    if event.kind == .KEY && event.key == .TAB && move_focus(ui, event.mods) return;
+
     node := ui.focus;
 
     if !node return;
@@ -486,6 +488,83 @@ deliver_to_focus :: (ui: *UI_State, event: Input_Event) {
     } else if event.kind == .KEY && !event.repeat && (event.key == .ENTER || event.key == .SPACEBAR) && node.on_click.proc {
         node.on_click.proc(node.on_click.data);
     }
+}
+
+// Tab moves the keyboard focus to the next widget in the tree, Shift+Tab to the one before, around the ends. Inside an
+// open popup it stays among the popup's widgets. A widget that types a tab keeps it: a text editor, or a custom one
+// with `on_input` such as a terminal. Returns whether the key was used.
+move_focus :: (ui: *UI_State, mods: Modifiers) -> bool {
+    if mods.ctrl || mods.alt || mods.super return false;
+
+    focused := ui.focus;
+
+    if focused && focused.on_input.proc && (focused.role == .TEXT_EDITOR || focused.role == .CUSTOM) return false;
+
+    top := top_dismissible(ui);
+    nodes: [..] *Node;
+    nodes.allocator = temp;
+
+    collect_focusable(ifx top then top.node else ui.root, *nodes);
+
+    if !nodes.count return false;
+
+    found := -1;
+
+    for nodes if it == focused found = it_index;
+
+    next: int;
+
+    if found < 0 {
+        next = ifx mods.shift then nodes.count - 1 else 0;
+    } else {
+        next = (found + (ifx mods.shift then nodes.count - 1 else 1)) % nodes.count;
+    }
+
+    set_focus(ui, nodes[next]);
+    bring_into_view(nodes[next]);
+
+    return true;
+}
+
+// The focusable nodes under `node`, in tree order.
+collect_focusable :: (node: *Node, into: *[..] *Node) {
+    if !node return;
+
+    if node.focusable array_add(into, node);
+
+    for node.children collect_focusable(it, into);
+}
+
+// Scroll each scroll area around `node` just far enough to show it, as the last layout placed it.
+bring_into_view :: (node: *Node) {
+    rect := node.rect;
+    area := node.parent;
+
+    while area {
+        if area.scrolls {
+            style := area.style;
+            inner := inset(area.rect, style.padding);
+            dx := shift_to_show(rect.x, rect.w, inner.x, inner.w);
+            dy := shift_to_show(rect.y, rect.h, inner.y, inner.h);
+
+            // jailint: allow(float_equality): zero is exactly what `shift_to_show` gives when it is on show
+            if dx != 0 || dy != 0 {
+                scroll_by(area, dx, dy);
+                rect.x -= dx;
+                rect.y -= dy;
+            }
+        }
+
+        area = area.parent;
+    }
+}
+
+// How far to scroll so that `at .. at + size` shows in `from .. from + room`; the start wins when it cannot all show.
+shift_to_show :: (at: float, size: float, from: float, room: float) -> float {
+    if at < from return at - from;
+    if at + size > from + room return min(at + size - (from + room), at - from);
+
+    return 0;
 }
 
 hit_test :: (ui: *UI_State, x: float, y: float) -> *Node {

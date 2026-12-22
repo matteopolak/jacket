@@ -79,6 +79,10 @@ expect_snapshot(t, layout_dump(*ui));   // the tree with roles, text and rectang
 
 Run the module's own tests with `jacket test --path stdlib/Extensions/UI`. They use synthetic fonts and no GPU.
 
+## Keyboard focus
+
+Tab moves the focus to the next focusable widget and Shift+Tab to the one before, scrolling it into view. An open popup keeps it among its own widgets. A text editor, and a custom widget with `on_input` such as a terminal, keep Tab for themselves.
+
 ## Rendering and images
 
 The renderer builds a display list (`draw.jai`) of rectangles, glyph quads and clips, with one instance per entry and one draw per clip. A single WGSL pipeline draws rounded rectangles as signed distances and samples the atlas for glyphs. Glyph coverage is adjusted by the text colour before it blends, so light text on a dark background keeps the weight it has in linear light; a target that encodes on write (an sRGB surface) already blends that way and is left alone. `render_to_image` and `write_screenshot` draw offscreen.
