@@ -602,16 +602,19 @@ ellipsize :: (ui: *UI_State, text: string, style: Text_Style, room: float) -> st
 
     if left <= 0 return ellipsis;
 
-    // The longest prefix, cut on a character boundary, that fits.
+    // The longest prefix, cut on a character boundary, that fits. The whole text does not.
     low := 0;
-    high := text.count;
+    high := text.count - 1;
 
     while low < high {
         mid := (low + high + 1) / 2;
-        while mid > 0 && (text[mid] & 0xC0) == 0x80 mid -= 1;
+        while mid > low && (text[mid] & 0xC0) == 0x80 mid -= 1;
 
-        if mid <= low {
-            break;
+        if mid == low {
+            // The middle is inside the character after `low`: try the prefix that ends with it.
+            mid += 1;
+            while mid <= high && (text[mid] & 0xC0) == 0x80 mid += 1;
+            if mid > high break;
         }
 
         if shaped_width(*ui.text, string.{ mid, text.data }, style) <= left low = mid;
