@@ -1,14 +1,14 @@
 # iOS_App
 
-`#import "Extensions/iOS_App"` is for an iPhone or iPad app (`jacket build --target ios-simulator`, `--target ios`). It starts UIKit, makes a window with a Metal layer, and writes to the unified log. It builds only for iOS.
+`Extensions/iOS_App` is for an iPhone or iPad app, built with `jacket build --target ios-simulator` or `--target ios`. It starts UIKit, makes a window with a Metal layer and writes to the unified log, and it builds only for iOS.
 
-Import the module without a name and give it the app's procedure as `MAIN`. The module defines the program's `main`, which hands the main thread to UIKit (`UIApplicationMain`); UIKit makes the window and calls the module back, and the module runs `MAIN` on its own thread, so the app never blocks the main thread's run loop. When `MAIN` returns, the app exits.
+You import it without a name and give it your app's procedure as `MAIN`. The module defines the program's `main`, which hands the main thread to UIKit (`UIApplicationMain`); UIKit makes the window and calls back into the module, which runs `MAIN` on a thread of its own so the main thread's run loop is never blocked, and exits the app when `MAIN` returns.
 
-```jai
+```jai no_run
 #import "Basic";
 #import "Extensions/iOS_App"(MAIN = app_main);
 
-// An example needs a `main` of its own to build; an app that imports the module as above gets the module's.
+// An example needs a `main` to build by itself; an app importing the module as above gets the module's.
 main :: () {}
 
 app_main :: () {
@@ -21,11 +21,9 @@ app_main :: () {
 
 | Procedure | What it does |
 | --- | --- |
-| `metal_layer()` | The `CAMetalLayer` that fills the screen. Give it a device with `Metal`, then draw into `nextDrawable`. |
-| `drawable_size()` | The size of the layer's drawables in pixels. |
-| `push_autorelease_pool()`, `pop_autorelease_pool(pool)` | An autorelease pool for a frame: the thread running `MAIN` has none of its own, so objects such as drawables are freed when you pop one. |
-| `log_write(level, category, text)` | Writes a line to the unified log (`log stream --predicate 'category == "game"'`). |
+| `metal_layer()` | the `CAMetalLayer` filling the screen; give it a device with `Metal` and draw into `nextDrawable` |
+| `drawable_size()` | the size of its drawables in pixels |
+| `push_autorelease_pool()`, `pop_autorelease_pool(pool)` | a pool per frame, since the thread running `MAIN` has none, so that drawables and other objects are freed when you pop it |
+| `log_write(level, category, text)` | a line in the unified log, read with `log stream --predicate 'category == "game"'` |
 
-The app has one window scene, and its `Info.plist` declares it: `jacket build` writes the plist, and an `ios/Info.plist` of your own must keep `UIApplicationSceneManifest` with `JaiSceneDelegate` as the scene's delegate class (UIKit refuses an app built with a current SDK that has none).
-
-The module does not declare UIKit: it sends messages to its classes through the Objective-C runtime. Touch input, rotation and the app's other lifecycle events are not handled yet.
+The app has one window scene, declared in `Info.plist`. `jacket build` writes that file, and if you keep your own `ios/Info.plist` it has to keep `UIApplicationSceneManifest` with `JaiSceneDelegate` as the scene delegate, since UIKit refuses an app built with a current SDK that has none. The module doesn't declare UIKit but sends messages to its classes through the Objective-C runtime, and touch input, rotation and other lifecycle events aren't handled yet.
