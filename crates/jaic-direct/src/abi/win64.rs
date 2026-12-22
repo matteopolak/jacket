@@ -20,8 +20,9 @@
 //!   integer register of that slot, where the callee's `va_arg` looks: its location is the
 //!   `xmmN` register and the caller must copy it to `[rcx, rdx, r8, r9][N]` too.
 //!
-//! A `Conv::Jai` signature has only scalars and the same slots; results past the first of each
-//! class come back in 8-byte slots after the arguments, from `RetPlan::Scalars::spill`.
+//! A `Conv::Jai` signature has only scalars and the same slots. Two integer results are in
+//! `rax:rdx` and one float in `xmm0`, as LLVM and Cranelift return them; later results come back
+//! in 8-byte slots after the arguments, from `RetPlan::Scalars::spill`.
 use jaic::abi::{ParamPlan, Passing, RetPlan as CRet, SigPlan};
 use jaic::ir::{AggLayout, Sig, Ty};
 
@@ -40,6 +41,8 @@ const FLOATS: [PReg; 4] = [
 ];
 
 const RET_INT: PReg = PReg::int(0);
+/// The registers of a Jai signature's integer results (`rax:rdx`).
+const RET_INTS: [PReg; 2] = [RET_INT, PReg::int(2)];
 const RET_FLOAT: PReg = PReg::float(0);
 
 /// The bytes the caller reserves below the stack arguments.
@@ -177,24 +180,22 @@ impl CallConv for Win64 {
     }
 }
 
-/// Scalar results: `rax` and `xmm0`; the first result of each class, in order, until one does
-/// not fit, and then the rest in 8-byte slots after the arguments.
+/// Scalar results: `rax:rdx` and `xmm0`, in order until one does not fit, and then the rest in
+/// 8-byte slots after the arguments.
 fn scalar_ret(cur: &mut Cursor, tys: &[Ty]) -> RetPlan {
-    let (mut int, mut float) = (false, false);
+    let (mut ints, mut float) = (RET_INTS.iter(), Some(RET_FLOAT));
     let mut in_regs = Vec::new();
 
     for &ty in tys {
-        let (used, reg) = if ty.is_float() {
-            (&mut float, RET_FLOAT)
+        let reg = if ty.is_float() {
+            float.take()
         } else {
-            (&mut int, RET_INT)
+            ints.next().copied()
+        };
+        let Some(reg) = reg else {
+            break;
         };
 
-        if *used {
-            break;
-        }
-
-        *used = true;
         in_regs.push(reg);
     }
 
