@@ -1,0 +1,197 @@
+Fixes to the heaps of rpmalloc 2.0.1, applied when the library is built (tools/native_libs/build_native_libs.py).
+Each is a defect in the release as it ships. First class heaps:
+
+- A heap kept a list of its huge (over 2 MiB) blocks but never took a freed one off it, so
+  releasing the heap after freeing such a block read or unmapped freed memory.
+- A heap had no owner thread, so a free on another thread changed its free lists without
+  synchronization. The acquiring thread now stays the owner and other frees are deferred to it.
+- A released heap was never acquired again, so every acquire after a release took a new one.
+- rpmalloc_heap_acquire wrote through a null pointer when the system was out of memory.
+
+Thread exit:
+
+- The thread that set the library up was taken for the main thread, so it never handed its heap back, nor
+  did any later thread given the same id. When that was a worker, every such thread leaked a heap. Only
+  process exit on Windows now skips it.
+- A heap handed back kept its owner's id, so a new thread given that id freed the old blocks as its
+  own, racing the thread that took the heap over.
+- On macOS no exiting thread handed its heap back: the thread local naming the heap is torn down before the
+  exit destructor runs. The destructor now releases the heap it is handed.
+
+--- a/rpmalloc/rpmalloc.c
++++ b/rpmalloc/rpmalloc.c
+@@ -75,6 +75,9 @@
+ //! VirtualAlloc2 (Windows 10+), resolved dynamically; null on older systems
+ typedef PVOID(WINAPI* virtualalloc2_fn)(HANDLE, PVOID, SIZE_T, ULONG, ULONG, MEM_EXTENDED_PARAMETER*, ULONG);
+ static virtualalloc2_fn os_virtualalloc2;
++//! Set while the process exits, when the other threads are gone, perhaps holding the heap lock
++typedef BOOLEAN(NTAPI* shutdown_in_progress_fn)(void);
++static shutdown_in_progress_fn os_shutdown_in_progress;
+ #endif
+ #if PLATFORM_POSIX
+ #include <sys/mman.h>
+@@ -620,6 +623,10 @@
+ 	uint32_t offset;
+ 	//! Memory map size
+ 	size_t mapped_size;
++	//! Set while a first class heap: its huge spans are listed so that free_all can unmap them
++	uint32_t first_class;
++	//! Lock for the huge span list, which a free on any thread changes
++	atomic_uint huge_lock;
+ #if RPMALLOC_HEAP_STATISTICS
+ 	struct rpmalloc_heap_statistics_t stats;
+ #endif
+@@ -679,7 +686,6 @@
+ //! Current configuration
+ static rpmalloc_config_t global_config = {0};
+ //! Main thread ID
+-static uintptr_t global_main_thread_id;
+ 
+ //! Size classes
+ #define SCLASS(n) \
+@@ -1732,6 +1738,35 @@
+ 
+ #endif
+ 
++static inline void
++heap_huge_lock_acquire(heap_t* heap) {
++	unsigned int lock = 0;
++	uint32_t spin = 0;
++	while (!atomic_compare_exchange_weak_explicit(&heap->huge_lock, &lock, 1, memory_order_acquire,
++	                                              memory_order_relaxed)) {
++		lock = 0;
++		wait_spin(&spin);
++	}
++}
++
++static inline void
++heap_huge_lock_release(heap_t* heap) {
++	atomic_store_explicit(&heap->huge_lock, 0, memory_order_release);
++}
++
++//! Take a freed huge span off the list of its first class heap
++static void
++heap_huge_unlink(heap_t* heap, span_t* span) {
++	heap_huge_lock_acquire(heap);
++	for (span_t** link = &heap->span_used[PAGE_HUGE]; *link; link = &(*link)->next) {
++		if (*link == span) {
++			*link = span->next;
++			break;
++		}
++	}
++	heap_huge_lock_release(heap);
++}
++
+ static NOINLINE void
+ span_deallocate_block(span_t* span, page_t* page, void* block) {
+ 	if (UNEXPECTED(page->page_type == PAGE_HUGE)) {
+@@ -1748,6 +1783,8 @@
+ #endif
+ 		}
+ #endif
++		if (span->heap && span->heap->first_class)
++			heap_huge_unlink(span->heap, span);
+ #if HUGE_CACHE_SLOT_COUNT
+ 		if (huge_cache_push(span))
+ 			return;
+@@ -1988,14 +2025,25 @@
+ 	statistics_sub_saturating(&global_statistics.heap_count, 1);
+ #endif
+ 	heap_lock_acquire();
++	heap->owner_thread = (uintptr_t)-1;
+ 	if (heap->prev)
+ 		heap->prev->next = heap->next;
+ 	if (heap->next)
+ 		heap->next->prev = heap->prev;
+ 	if (global_heap_used == heap)
+ 		global_heap_used = heap->next;
+-	heap->next = global_heap_queue;
+-	global_heap_queue = heap;
++	// A first class heap that holds no memory can serve as a first class heap again
++	int empty = heap->first_class;
++	for (int itype = 0; empty && (itype < 5); ++itype)
++		empty = !heap->span_used[itype] && ((itype == PAGE_HUGE) || !heap->span_partial[itype]);
++	if (empty) {
++		heap->first_class = 0;
++		heap->next = global_heap_pristine;
++		global_heap_pristine = heap;
++	} else {
++		heap->next = global_heap_queue;
++		global_heap_queue = heap;
++	}
+ 	heap_lock_release();
+ }
+ 
+@@ -2286,9 +2334,11 @@
+ 		}
+ #endif
+ 		// Keep track of span if first class heap
+-		if (!heap->owner_thread) {
++		if (heap->first_class) {
++			heap_huge_lock_acquire(heap);
+ 			span->next = heap->span_used[PAGE_HUGE];
+ 			heap->span_used[PAGE_HUGE] = span;
++			heap_huge_lock_release(heap);
+ 		}
+ 		void* ptr = pointer_offset(block, SPAN_HEADER_SIZE);
+ 		if (zero)
+@@ -2666,12 +2716,18 @@
+ 
+ static void
+ rpmalloc_thread_destructor(void* value) {
+-	// If this is called on main thread assume it means rpmalloc_finalize
+-	// has not been called and shutdown is forced (through _exit) or unclean
+-	if (get_thread_id() == global_main_thread_id)
++#ifdef _WIN32
++	// At process exit the heap is left to the system: taking the heap lock could deadlock
++	if (os_shutdown_in_progress && os_shutdown_in_progress())
+ 		return;
+-	if (value)
+-		rpmalloc_thread_finalize();
++#endif
++	// The value is the heap of the exiting thread. The thread local holding it may already have been torn down, as
++	// on macOS, where reading it then gives its initial value and the heap would never be handed back
++	heap_t* heap = (heap_t*)value;
++	if (heap && (heap != global_heap_default)) {
++		heap_release(heap);
++		set_thread_heap(global_heap_default);
++	}
+ }
+ 
+ #if defined(__linux__) || defined(__ANDROID__)
+@@ -2949,13 +3005,13 @@
+ 	}
+ 
+ #ifdef _WIN32
++	os_shutdown_in_progress = (shutdown_in_progress_fn)(void*)GetProcAddress(GetModuleHandleW(L"ntdll.dll"),
++	                                                                          "RtlDllShutdownInProgress");
+ 	fls_key = FlsAlloc(&rpmalloc_thread_destructor);
+ #else
+ 	pthread_key_create(&pthread_key, rpmalloc_thread_destructor);
+ #endif
+ 
+-	global_main_thread_id = get_thread_id();
+-
+ 	atomic_store_explicit(&global_rpmalloc_init_state, RPMALLOC_INIT_DONE, memory_order_release);
+ 
+ 	rpmalloc_thread_initialize();
+@@ -3104,7 +3160,6 @@
+ #endif
+ 
+ 	global_heap_creating = 0;
+-	global_main_thread_id = 0;
+ 	atomic_store_explicit(&global_rpmalloc_init_state, RPMALLOC_INIT_UNINIT, memory_order_release);
+ }
+ 
+@@ -3262,8 +3317,9 @@
+ 	// heap_allocate(1) returns either a never-used heap carved from a shared block (whether that
+ 	// block was mapped for an ordinary heap or a prior first-class heap) or a freshly mapped one.
+ 	heap_t* heap = heap_allocate(1);
+-	rpmalloc_assume(heap != 0);
+-	heap->owner_thread = 0;
++	// The acquiring thread stays the owner, so a free on any other thread is deferred to it
++	if (heap)
++		heap->first_class = 1;
+ 	return heap;
+ }
+ 

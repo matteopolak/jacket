@@ -1206,6 +1206,19 @@ MODULES :: Module.[
         library = "libmimalloc",
         preamble = "libmimalloc :: #library,system \"mimalloc\";",
     },
+    // The allocator `Extensions/Allocators` binds beside mimalloc, renamed so that it links with `rpmalloc`'s 1.4.
+    .{
+        name = "rpmalloc2",
+        folder = "rpmalloc2/rpmalloc",
+        headers = .["rpmalloc.h"],
+        system_includes = .["repo/stdlib/internal/bindings/rpmalloc2"],
+        forced_includes = .["symbols.h"],
+        defines = .["RPMALLOC_FIRST_CLASS_HEAPS=1"],
+        // The configuration record differs by system, and nothing configures the library.
+        omit = .["rp2_rpmalloc_initialize_config", "rp2_rpmalloc_config", "rpmalloc_config_t"],
+        library = "librpmalloc2",
+        preamble = "librpmalloc2 :: #library,system \"rpmalloc2\";\n#if OS == .WINDOWS {\n    link_advapi32 :: #library,system,link_always \"advapi32\"; @native(external)\n}",
+    },
     .{
         name = "Curl",
         enum_prefixes = .[.["CURLcode", "CURLE_"]],

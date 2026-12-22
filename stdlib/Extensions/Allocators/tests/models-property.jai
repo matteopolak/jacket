@@ -13,3 +13,9 @@ handle_pool_matches_its_model :: (ops: string) {
 offset_allocator_matches_its_model :: (ops: string) {
     model_offset_allocator(ops);
 } @test @property
+
+#if (OS == .LINUX || OS == .MACOS || OS == .WINDOWS) && (CPU == .X64 || CPU == .ARM64) {
+    rpmalloc2_matches_its_model :: (ops: string) {
+        model_rpmalloc2(ops);
+    } @test @property
+}

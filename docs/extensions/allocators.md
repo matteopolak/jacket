@@ -1,6 +1,6 @@
 # Allocators
 
-`#import "Extensions/Allocators"` has seven allocators for memory you size yourself:
+`#import "Extensions/Allocators"` has these allocators:
 
 - `Frame_Arena` and `Double_Frame_Arena`: fixed-capacity bump allocators for per-frame data.
 - `Stack_Allocator`: last in, first out, with `mark` and `rewind`.
@@ -9,8 +9,9 @@
 - `Handle_Pool(T)`: a pool that hands out `Handle(T)`s instead of pointers, so a stale handle is detected rather than dangling.
 - `Offset_Allocator`: carves a range, such as a GPU buffer, into aligned sub-ranges and returns offsets.
 - `mimalloc_allocator` and `make_heap`: the mimalloc C library as an `Allocator`, on macOS and Linux.
+- `rpmalloc2_allocator` and `Rpmalloc2_Heap`: the rpmalloc 2.0 C library as an `Allocator`, on Linux, macOS and Windows.
 
-Each is set up with `init` (memory from a backing allocator, default `context.allocator`) or `init_in_memory` (memory you own), handed to `context.allocator` with `as_allocator` (not the handle pool or the offset allocator, which hand out handles and offsets), and given back with `free`. `statistics` reports use. The module depends on `Basic`; the benchmarks run with `jacket bench --path stdlib/Extensions/Allocators`.
+The first six take memory you size yourself. Each of them is set up with `init` (memory from a backing allocator, default `context.allocator`) or `init_in_memory` (memory you own), handed to `context.allocator` with `as_allocator` (not the handle pool or the offset allocator, which hand out handles and offsets), and given back with `free`. `statistics` reports use. The module depends on `Basic`; the benchmarks run with `jacket bench --path stdlib/Extensions/Allocators`.
 
 ## Frame arenas
 
@@ -195,3 +196,43 @@ free(heap);                   // frees `text` and everything else in it
 mimalloc is not faster than the default allocator for single-threaded small blocks; its advantages are private heaps and cross-thread frees.
 
 mimalloc reads `MIMALLOC_*` environment variables at startup, for example `MIMALLOC_VERBOSE=1`. The library is built into `target/native-libs/<os>-<arch>/`, where `jaic` finds it, from `tools/bindings/sources.json`; release archives ship it.
+
+## rpmalloc 2.0
+
+Binds [rpmalloc](https://github.com/mjansson/rpmalloc) 2.0.1 (public domain or MIT) as an `Allocator`. It works on Linux, macOS and Windows (MSVC), on x64 and ARM64; on other targets the names are not there. 2.0 is a rewrite of the allocator, so its names all carry the `2`: the `rpmalloc` module, and `Default_Allocator` with it, stay on a patched 1.4. A program can use both, and links 2.0 only if it uses one of these names.
+
+```jai,only(linux, macos, windows)
+#import "Extensions/Allocators";
+
+context.allocator = rpmalloc2_allocator;
+numbers := NewArray(1000, int);
+array_free(numbers);
+
+level: Rpmalloc2_Heap;        // a private heap
+assert(init(*level));
+text := copy_string("scratch",, as_allocator(*level));
+free(*level);                 // frees `text` and everything else in it
+```
+
+### When to choose it
+
+- `Default_Allocator` is what `context.allocator` starts as. It works on every target and refuses pointers it did not hand out. Keep it unless a measurement of your program says otherwise.
+- rpmalloc 2.0 and mimalloc are both general allocators with private heaps and cross-thread frees. Which is faster depends on the program, so measure both.
+- Only rpmalloc 2.0 works on Windows here, and it counts heaps and mapped bytes.
+- mimalloc has `collect` and `MIMALLOC_*` settings. Choose it when address space is limited (`ulimit -v`, a container that caps virtual memory): rpmalloc 2.0 reserves 256 MiB at a time, though it commits only what it uses.
+
+### Use
+
+- `rpmalloc2_allocator` is safe from every thread, and any thread can free or resize any block.
+- Threads need no setup or teardown. A thread's heap is made at its first allocation and handed back when the thread exits.
+- Blocks outlive the thread that made them: free or resize them later from any thread. An `Rpmalloc2_Heap` does too, and once its thread has exited any thread may `free(*heap)`.
+- `init(*heap)` gives an `Rpmalloc2_Heap` to the calling thread. Only that thread allocates from `as_allocator(*heap)`; any other use of it asserts. `free(*heap)` releases all its blocks at once, so no other thread may still be using them.
+- Another thread frees or resizes a private heap's blocks through `rpmalloc2_allocator`. A block that such a resize has to move leaves the heap and must be freed on its own.
+- Blocks are 16-byte aligned. `rpmalloc2_allocate_aligned(size, alignment, heap)` takes a power of two below 256 KiB; a resize keeps only 16.
+- A negative size, or one the system can not provide, returns null and leaves the old block as it was.
+- `rpmalloc2_usable_size(block)` is at least the size requested.
+- `rpmalloc2_statistics()` counts heaps in use, mapped address space and blocks over 2 MiB, for the whole process. The library's count of committed memory is wrong after a heap is released, so it is not reported.
+- `free` of a pointer that did not come from rpmalloc 2.0 is undefined.
+
+The library is built with fixes to 2.0.1, without which releasing a private heap can crash, freeing its blocks from another thread races, and exiting threads can leak their heaps. `stdlib/internal/bindings/rpmalloc2/first-class-heaps.patch` describes them.
+

@@ -306,3 +306,138 @@ model_offset_allocator :: (text: string) {
 
     assert(stats.used == 0 && stats.free_blocks == 1 && stats.largest_free == SIZE, "freeing everything leaves one free block");
 }
+
+#if (OS == .LINUX || OS == .MACOS || OS == .WINDOWS) && (CPU == .X64 || CPU == .ARM64) {
+    // A block of the rpmalloc 2.0 model: `owner` is 0 for the thread's own heap, else a private heap.
+    Model_Block :: struct {
+        data: *u8;
+        size: s64;
+        tag: u8;
+        owner: s64;
+    }
+
+    // A size over every kind of block, from empty to mapped on its own.
+    model_block_size :: (byte: u8) -> s64 {
+        value := cast(s64) byte;
+
+        if value < 128 return value;
+        if value < 200 return (value - 127) * 97;
+        if value < 248 return (value - 199) * 20000;
+
+        return 2 * 1024 * 1024 + (value - 248) * 300000;
+    }
+
+    model_block_holds :: (block: Model_Block) -> bool {
+        step := ifx block.size > 4096 then cast(s64) 509 else 1;
+        index: s64;
+
+        while index < block.size {
+            if block.data[index] != block.tag return false;
+            index += step;
+        }
+
+        return block.size == 0 || block.data[block.size - 1] == block.tag;
+    }
+
+    // Allocation, aligned allocation, resizing, freeing and heap release on rpmalloc 2.0 and two private heaps: live
+    // blocks never overlap and keep their contents, and releasing a heap leaves every other block alone.
+    model_rpmalloc2 :: (text: string) {
+        heaps: [2] Rpmalloc2_Heap;
+        live: [..] Model_Block;
+
+        defer {
+            for live if it.owner == 0 rpmalloc2_proc(.FREE, 0, 0, it.data, null);
+            for *heaps free(it);
+            array_free(live);
+        }
+
+        ops := Model_Ops.{ text = text };
+        tag: u8;
+
+        while ops_more(*ops) {
+            byte := ops_take(*ops);
+            kind := byte % 8;
+            owner := cast(s64) (byte / 8) % 3;
+            data: *void;
+
+            if owner > 0 {
+                heap := *heaps[owner - 1];
+
+                if heap.handle == null assert(init(heap), "a heap sets up");
+                data = heap;
+            }
+
+            if kind <= 3 {
+                size := model_block_size(ops_take(*ops));
+                alignment: s64 = 16;
+                block: *u8;
+
+                if kind == 3 {
+                    alignment = cast(s64) 1 << cast(u64) ((byte / 24) % 11); // 1 to 1024
+                    block = rpmalloc2_allocate_aligned(size, alignment, cast(*Rpmalloc2_Heap) data);
+                } else {
+                    block = rpmalloc2_proc(.ALLOCATE, size, 0, null, data);
+                }
+
+                assert(block != null, "allocation succeeds");
+                assert((cast(u64) block) % cast(u64) alignment == 0, "a block is aligned");
+                assert(rpmalloc2_usable_size(block) >= size, "a block holds what was asked for");
+
+                for live assert(block + max(size, 1) <= it.data || it.data + max(it.size, 1) <= block, "blocks do not overlap");
+
+                tag += 1;
+                memset(block, tag, size);
+                array_add(*live, .{ block, size, tag, owner });
+            } else if kind <= 5 {
+                if live.count > 0 {
+                    index := (byte / 8) % cast(u8) live.count;
+                    block := live[index];
+
+                    assert(model_block_holds(block), "a live block keeps its contents");
+
+                    // Any allocator frees any block.
+                    rpmalloc2_proc(.FREE, 0, 0, block.data, null);
+                    live[index] = live[live.count - 1];
+                    live.count -= 1;
+                }
+            } else if kind == 6 {
+                if live.count > 0 {
+                    block := *live[(byte / 8) % cast(u8) live.count];
+                    size := model_block_size(ops_take(*ops));
+                    old := cast(*void) null;
+
+                    // Resized by the heap it came from, so that releasing that heap still covers it.
+                    if block.owner > 0 old = *heaps[block.owner - 1];
+
+                    moved := cast(*u8) rpmalloc2_proc(.RESIZE, size, block.size, block.data, old);
+
+                    assert(moved != null, "a resize succeeds");
+
+                    kept := block.*;
+                    kept.data = moved;
+                    kept.size = min(size, block.size);
+                    assert(model_block_holds(kept), "a resize keeps the contents");
+
+                    block.data = moved;
+                    block.size = size;
+                    memset(moved, block.tag, size);
+                }
+            } else if owner > 0 && byte >= 128 {
+                free(*heaps[owner - 1]);
+
+                index := 0;
+
+                while index < live.count {
+                    if live[index].owner == owner {
+                        live[index] = live[live.count - 1];
+                        live.count -= 1;
+                    } else {
+                        index += 1;
+                    }
+                }
+            }
+
+            for live assert(model_block_holds(it), "every live block keeps its contents");
+        }
+    }
+}

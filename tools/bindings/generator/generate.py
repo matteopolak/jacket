@@ -131,6 +131,7 @@ MODULES = {
     'ImGui': ['imgui', 'debian_sysroot'],
     'Raylib': ['raylib'],
     'mimalloc': ['mimalloc'],
+    'rpmalloc2': ['rpmalloc2'],
     'SDL3': ['sdl3'],
     'WebGPU': ['webgpu_headers'],
     # Our own C libraries: the header beside the source (a library of sources.json, not a source).
@@ -140,7 +141,8 @@ MODULES = {
 }
 
 # Modules written below another folder of the stdlib than their own name.
-FOLDERS = {'Raylib': 'Extensions/Raylib', 'mimalloc': 'internal/bindings/mimalloc', 'SDL3': 'Extensions/SDL3', 'WebGPU': 'Extensions/WebGPU',
+FOLDERS = {'Raylib': 'Extensions/Raylib', 'mimalloc': 'internal/bindings/mimalloc', 'rpmalloc2': 'internal/bindings/rpmalloc2',
+           'SDL3': 'Extensions/SDL3', 'WebGPU': 'Extensions/WebGPU',
            'Audio_Output': 'internal/bindings/audio-output', 'Portable_Watch': 'internal/bindings/portable-watch', 'Callback_Context': 'internal/bindings/callback-context'}
 
 # The clang arguments that read SDL_syswm.h for the Mac.
@@ -305,7 +307,7 @@ MERGED = {'SDL3'}
 WRAPPERS = {'SDL3': 'tools/native_libs/sdl3/inline.c'}
 
 # Modules that read a header of this repository besides their pinned ones (named `@repo/...`).
-REPO_HEADERS = {'mbedtls'}
+REPO_HEADERS = {'mbedtls', 'rpmalloc2'}
 
 # The Linux CPUs `Extensions/Tls` runs on (mbedTLS has no 32-bit build). One `declarations.jai` serves every system and
 # CPU, so the generator also reads the library's headers for each of them and stops when a reading differs from the
@@ -1091,7 +1093,7 @@ def main():
             if module == 'mbedtls':
                 folder = 'internal/bindings/mbedtls'
                 outputs = [('module.jai', 'OS', [macos_target()] if sys.platform == 'darwin' else [])]
-            if module == 'mimalloc':
+            if module in ('mimalloc', 'rpmalloc2'):
                 outputs = [('module.jai', 'OS', [])]
             if module == 'rpmalloc':
                 folder = 'internal/bindings/rpmalloc-sdk'

@@ -10,7 +10,7 @@ or llvm-mingw on the build host; `jaic` links from that folder for a MinGW targe
 `--platform wasm-<wasm32|wasm64>` with the pinned Clang, for the libraries whose manifest entry has
 a `wasm` section.
 
-The stdlib binds libraries that no system ships: stb, pl_mpeg, lz4, meshoptimizer, FreeType, HarfBuzz, Dear ImGui, MojoShader, mbedTLS, SDL3, xxHash, mimalloc and a few of our own. This script builds them from pinned, hash-checked sources into `target/native-libs/<os>-<arch>/`. Release archives ship the libraries for their platform, with licences under `licenses/<source>/`. SDL3 needs CMake 3.24 or newer (its consumer check uses `$<LINK_LIBRARY:...>`); the build stops before it starts, naming the CMake it found, when the one on `PATH` is older, as on Ubuntu 22.04.
+The stdlib binds libraries that no system ships: stb, pl_mpeg, lz4, meshoptimizer, FreeType, HarfBuzz, Dear ImGui, MojoShader, mbedTLS, SDL3, xxHash, mimalloc, rpmalloc 2 and a few of our own. This script builds them from pinned, hash-checked sources into `target/native-libs/<os>-<arch>/`. Release archives ship the libraries for their platform, with licences under `licenses/<source>/`. SDL3 needs CMake 3.24 or newer (its consumer check uses `$<LINK_LIBRARY:...>`); the build stops before it starts, naming the CMake it found, when the one on `PATH` is older, as on Ubuntu 22.04.
 
 The pins and build recipes of the libraries are in `tools/bindings/sources.json`, the one file that pins every upstream source. The generated bindings read the headers of these libraries too, so each library's source is listed there with the other header sources, and `tools/bindings/sources.py update` moves a pin as it moves any other. Scripts read the file through `tools/toolkit/upstream.py`.
 
@@ -419,10 +419,25 @@ def prepare_mbedtls_pkparse(src: Path, tmp: Path) -> Path:
     return out / 'pkparse.c'
 
 
+def prepare_rpmalloc2(src: Path, tmp: Path) -> Path:
+    """Build copy of rpmalloc 2.0 with the heap and thread exit fixes in
+    stdlib/internal/bindings/rpmalloc2/first-class-heaps.patch, which says what each one is for."""
+    from binding_providers.prepare_rpmalloc import patch_command
+    staged = tmp / 'rpmalloc2-patched'
+    (staged / 'rpmalloc').mkdir(parents=True)
+    for name in ('rpmalloc.c', 'rpmalloc.h', 'malloc.c'):
+        shutil.copyfile(src / 'rpmalloc' / name, staged / 'rpmalloc' / name)
+    patch = ROOT / 'stdlib/internal/bindings/rpmalloc2/first-class-heaps.patch'
+    subprocess.run(patch_command(), input=patch.read_bytes(), cwd=staged, check=True, capture_output=True)
+    return staged
+
+
 def compile_units(name: str, lib: dict, src: Path, tmp: Path, plat: str) -> list[Path]:
     """Object files of one library: its one-line `code` unit, or the `units` of its source."""
     if name == 'xxhash070' and plat == 'windows-arm64':
         src = prepare_xxhash_arm64_source(src, tmp)
+    if name == 'rpmalloc2':
+        src = prepare_rpmalloc2(src, tmp)
     if 'code' in lib:
         unit = tmp / f'jai_{name}_unit.c'
         unit.write_text(lib['code'], encoding='utf-8')

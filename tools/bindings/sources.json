@@ -228,6 +228,19 @@
       "latest": null,
       "why": "held: the SDK's reviewed patches in stdlib/internal/bindings/rpmalloc-heaps are written against this revision and do not apply to newer ones"
     },
+    "rpmalloc2": {
+      "repository": "mjansson/rpmalloc",
+      "revision": "beef233c176b235587c0145f765e4316e5ca60d1",
+      "files": {
+        "rpmalloc/rpmalloc.c": "5adf196dc8114ff35bf544134816bcf5cce8b404baff06036f4b489e69b17574",
+        "rpmalloc/rpmalloc.h": "a41a4ed1411b5b7a638b3a43ed2f96a503f629866e20ab766d8751d146d4331d",
+        "rpmalloc/malloc.c": "dfa7f6918a8a33038ee88e357f927035a955d6220f39e645f7a67adc4e3bccf3",
+        "LICENSE": "0100518799526908a06f4ba93b97a438362b589124c0081ba57dd4bfd7998a84"
+      },
+      "license": ["LICENSE"],
+      "latest": null,
+      "why": "held: release 2.0.1; stdlib/internal/bindings/rpmalloc2/first-class-heaps.patch is written against it"
+    },
     "curl": {
       "repository": "curl/curl",
       "revision": "curl-8_24_0",
@@ -921,6 +934,18 @@
       "platforms": ["macos", "linux", "windows"],
       "except": ["windows-x64-mingw", "windows-arm64-mingw"],
       "builder": "rpmalloc"
+    },
+    "rpmalloc2": {
+      "source": "rpmalloc2",
+      "platforms": ["macos", "linux", "windows"],
+      "except": ["windows-x64-mingw", "windows-arm64-mingw", "linux-x86", "linux-arm", "linux-s390x", "linux-ppc64"],
+      "local": "stdlib/internal/bindings/rpmalloc2",
+      "units": ["rpmalloc/rpmalloc.c"],
+      "defines": ["RPMALLOC_FIRST_CLASS_HEAPS=1", "ENABLE_OVERRIDE=0", "ENABLE_STATISTICS=1"],
+      "cflags": ["-include", "symbols.h"],
+      "link": {
+        "windows": ["-ladvapi32"]
+      }
     },
     "binding_callback_context": {
       "source": "repo",

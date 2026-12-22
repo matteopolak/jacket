@@ -55,6 +55,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - `Extensions/Allocators` has `Object_Pool`, a fixed-capacity pool with constant-time allocate and free, usable as a `context.allocator`.
 - `Extensions/Allocators` has `Handle_Pool`: dense items behind generational handles that reject stale ones and retire worn slots.
 - `Extensions/Allocators` has `Offset_Allocator`, which hands out aligned sub-ranges of a GPU buffer as offsets in constant time.
+- `Extensions/Allocators` has `rpmalloc2_allocator` and `Rpmalloc2_Heap`: rpmalloc 2.0 on Linux, macOS and Windows.
 
 #### Tools and editors
 

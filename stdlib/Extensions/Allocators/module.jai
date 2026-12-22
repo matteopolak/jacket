@@ -1,5 +1,5 @@
 // Allocators for memory you size yourself: per-frame arenas, a stack, a constant-time general allocator, pools for game
-// objects, an offset allocator for GPU buffers, and mimalloc.
+// objects, an offset allocator for GPU buffers, mimalloc and rpmalloc 2.0.
 //
 // - `Frame_Arena` and `Double_Frame_Arena` hand out a fixed block by bumping a cursor, and `reset` rewinds it, so data
 //   that lives for one frame of a loop costs a pointer move. A double arena keeps the previous frame's data valid for the
@@ -15,8 +15,15 @@
 //   is a separate table, so the range itself can be memory the CPU can not address.
 // - `mimalloc_allocator` is the mimalloc C library as a `context.allocator` (macOS and Linux only), and `make_heap`
 //   creates a private heap that one `free` releases.
+// - `rpmalloc2_allocator` is the rpmalloc 2.0 C library as a `context.allocator` on Linux, macOS and Windows, and an
+//   `Rpmalloc2_Heap` is a private heap that one `free` releases. It is not the `rpmalloc` module, which binds the older,
+//   patched 1.4 behind `Default_Allocator`; a program can use both.
 //
-// All but mimalloc have a fixed capacity: when it is used up, allocation returns null (a null handle, or false, for the
+// Keep `Default_Allocator`, what `context.allocator` starts as, unless a measurement of your program says otherwise. Of
+// the two libraries here, choose rpmalloc 2.0 when you need Windows or the current rpmalloc, and mimalloc when its
+// options and `collect` matter or address space is limited, since rpmalloc 2.0 reserves it 256 MiB at a time.
+//
+// All but mimalloc and rpmalloc 2.0 have a fixed capacity: when it is used up, allocation returns null (a null handle, or false, for the
 // pool of handles and the offset allocator). None locks, except a `Tlsf` made with `thread_safe`: use one allocator per
 // thread. Each is set up with `init` (memory from a backing allocator) or `init_in_memory` (memory you own), reads back
 // its use with `statistics`, and, where it hands out memory, is given to `context.allocator` with `as_allocator`.
@@ -102,3 +109,4 @@
 #load "handle-pool.jai";
 #load "offset-allocator.jai";
 #load "mimalloc.jai";
+#load "rpmalloc2.jai";

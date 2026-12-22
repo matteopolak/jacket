@@ -1,0 +1,46 @@
+/* Every external symbol of rpmalloc 2.0 under an `rp2_` prefix, so that a program can also link the 1.4 allocator the
+ * `rpmalloc` module binds. The library is built and its bindings are generated with this header included first.
+ * stdlib/Extensions/Allocators/tests/rpmalloc2-link.jai links both, so it fails when a symbol both releases have is missing here. */
+#ifndef JAI_RPMALLOC2_SYMBOLS_H
+#define JAI_RPMALLOC2_SYMBOLS_H
+
+#define rpaligned_alloc rp2_rpaligned_alloc
+#define rpaligned_calloc rp2_rpaligned_calloc
+#define rpaligned_realloc rp2_rpaligned_realloc
+#define rpaligned_zalloc rp2_rpaligned_zalloc
+#define rpcalloc rp2_rpcalloc
+#define rpfree rp2_rpfree
+#define rpmalloc rp2_rpmalloc
+#define rpmalloc_config rp2_rpmalloc_config
+#define rpmalloc_dump_statistics rp2_rpmalloc_dump_statistics
+#define rpmalloc_finalize rp2_rpmalloc_finalize
+#define rpmalloc_get_heap_for_ptr rp2_rpmalloc_get_heap_for_ptr
+#define rpmalloc_global_statistics rp2_rpmalloc_global_statistics
+#define rpmalloc_heap_acquire rp2_rpmalloc_heap_acquire
+#define rpmalloc_heap_aligned_alloc rp2_rpmalloc_heap_aligned_alloc
+#define rpmalloc_heap_aligned_calloc rp2_rpmalloc_heap_aligned_calloc
+#define rpmalloc_heap_aligned_realloc rp2_rpmalloc_heap_aligned_realloc
+#define rpmalloc_heap_aligned_zalloc rp2_rpmalloc_heap_aligned_zalloc
+#define rpmalloc_heap_alloc rp2_rpmalloc_heap_alloc
+#define rpmalloc_heap_calloc rp2_rpmalloc_heap_calloc
+#define rpmalloc_heap_free rp2_rpmalloc_heap_free
+#define rpmalloc_heap_free_all rp2_rpmalloc_heap_free_all
+#define rpmalloc_heap_realloc rp2_rpmalloc_heap_realloc
+#define rpmalloc_heap_release rp2_rpmalloc_heap_release
+#define rpmalloc_heap_statistics rp2_rpmalloc_heap_statistics
+#define rpmalloc_heap_thread_set_current rp2_rpmalloc_heap_thread_set_current
+#define rpmalloc_initialize rp2_rpmalloc_initialize
+#define rpmalloc_initialize_config rp2_rpmalloc_initialize_config
+#define rpmalloc_is_thread_initialized rp2_rpmalloc_is_thread_initialized
+#define rpmalloc_linker_reference rp2_rpmalloc_linker_reference
+#define rpmalloc_thread_collect rp2_rpmalloc_thread_collect
+#define rpmalloc_thread_finalize rp2_rpmalloc_thread_finalize
+#define rpmalloc_thread_initialize rp2_rpmalloc_thread_initialize
+#define rpmalloc_thread_statistics rp2_rpmalloc_thread_statistics
+#define rpmalloc_usable_size rp2_rpmalloc_usable_size
+#define rpmemalign rp2_rpmemalign
+#define rpposix_memalign rp2_rpposix_memalign
+#define rprealloc rp2_rprealloc
+#define rpzalloc rp2_rpzalloc
+
+#endif

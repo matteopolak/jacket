@@ -52,3 +52,4 @@
 /crates/jaic-direct/tests/snapshots/* text eol=lf
 /crates/jaic-direct/tests/abi_sysv_rows/* text eol=lf
 /crates/jaic-direct/tests/abi_aapcs64_rows/* text eol=lf
+/stdlib/internal/bindings/rpmalloc2/*.patch text eol=lf
