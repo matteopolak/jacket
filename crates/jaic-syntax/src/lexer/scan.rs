@@ -591,7 +591,8 @@ impl<'a> Lexer<'a> {
         !after_operand
     }
 
-    /// True if the `)` at `close` ends a `cast(...)` prefix, which takes an operand after it.
+    /// True if the `)` at `close` ends a `cast(...)` or `cast,flag(...)` prefix, which takes an
+    /// operand after it.
     fn closes_cast(&self, close: usize) -> bool {
         let mut depth = 0usize;
         let mut at = close;
@@ -616,15 +617,37 @@ impl<'a> Lexer<'a> {
             at -= 1;
         }
 
-        let mut end = at;
+        // Back over the flags, each a name after a comma, to the first name.
+        let mut end = self.before_blanks(at);
 
+        loop {
+            let mut start = end;
+
+            while start > 0 && is_ident_char(self.src[start - 1]) {
+                start -= 1;
+            }
+
+            if start == end || &self.src[start..end] == b"cast" {
+                return start < end;
+            }
+
+            let comma = self.before_blanks(start);
+
+            if comma == 0 || self.src[comma - 1] != b',' {
+                return false;
+            }
+
+            end = self.before_blanks(comma - 1);
+        }
+    }
+
+    /// Where the spaces and tabs that end at `end` start.
+    fn before_blanks(&self, mut end: usize) -> usize {
         while end > 0 && matches!(self.src[end - 1], b' ' | b'\t') {
             end -= 1;
         }
 
-        end >= 4
-            && &self.src[end - 4..end] == b"cast"
-            && (end == 4 || !is_ident_char(self.src[end - 5]))
+        end
     }
 
     fn ident(&mut self) -> &'a str {

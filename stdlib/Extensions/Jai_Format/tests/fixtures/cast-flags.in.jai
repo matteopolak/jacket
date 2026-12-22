@@ -6,4 +6,6 @@ main :: () {
     d := cast,no_check(T) - 1;
     e := cast(u8) (x & 1);
     f := cast(T) - 1;
+    g := cast,no_check(float).5;
+    h := cast, trunc, no_check (float).25;
 }

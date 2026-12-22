@@ -358,7 +358,8 @@ at_leading_dot_float :: (src: string, at: s64) -> bool {
     return !(is_ident_char(prev) || prev == #char "]" || prev == #char "." || prev == #char "\"");
 }
 
-// Whether the `)` at `close` ends a `cast(...)` prefix, which takes an operand after it.
+// Whether the `)` at `close` ends a `cast(...)` or `cast,flag(...)` prefix, which takes an operand
+// after it.
 closes_cast :: (src: string, close: s64) -> bool {
     depth := 0;
     at := close;
@@ -376,16 +377,31 @@ closes_cast :: (src: string, close: s64) -> bool {
         at -= 1;
     }
 
-    end := at;
-    while end > 0 && (src[end - 1] == #char " " || src[end - 1] == #char "\t") end -= 1;
+    // Back over the flags, each a name after a comma, to the first name.
+    end := before_blanks(src, at);
 
-    keyword :: "cast";
-    if end < keyword.count return false;
+    while true {
+        start := end;
+        while start > 0 && is_ident_char(src[start - 1]) start -= 1;
 
-    before := end - keyword.count;
-    if string.{ keyword.count, src.data + before } != keyword return false;
+        if start == end return false;
+        if string.{ end - start, src.data + start } == "cast" return true;
 
-    return before == 0 || !is_ident_char(src[before - 1]);
+        comma := before_blanks(src, start);
+        if comma == 0 || src[comma - 1] != #char "," return false;
+
+        end = before_blanks(src, comma - 1);
+    }
+
+    return false;
+}
+
+// Where the spaces and tabs that end at `end` start.
+before_blanks :: (src: string, end: s64) -> s64 {
+    start := end;
+    while start > 0 && (src[start - 1] == #char " " || src[start - 1] == #char "\t") start -= 1;
+
+    return start;
 }
 
 lex_number :: (src: string, at: *s64) {

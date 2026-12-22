@@ -173,6 +173,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - A compile error in a cross build no longer crashes jaic.
 - A function whose last `case` ends in `#through` gets the warning about paths without a return value.
 - The unused import lint counts a name written after a no-break space.
+- `cast,no_check(float64).25` compiles: a literal may start with a dot after a cast with flags.
 - A rebuild with a warm cache no longer crashes with `struct not laid out`.
 - macOS arm64 programs with over 8 MiB of constants, such as a font, no longer crash or fail to build.
 - `structs` and `subexpressions` of a typechecked message are complete when a build program reads nothing else of it.
