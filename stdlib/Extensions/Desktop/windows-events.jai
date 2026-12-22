@@ -56,6 +56,15 @@ pump_windows :: () {
     }
 }
 
+// Blocks until a message is waiting for the thread or `seconds` have passed. Returns whether one is.
+wait_windows :: (seconds: float64) -> bool {
+    QS_ALLINPUT :: 0x04FF;
+    MWMO_INPUTAVAILABLE :: 0x0004;
+    WAIT_OBJECT_0 :: 0;
+
+    return W.MsgWaitForMultipleObjectsEx(0, null, cast(u32) clamp(seconds * 1000 + 0.999, 1, 1000), QS_ALLINPUT, MWMO_INPUTAVAILABLE) == WAIT_OBJECT_0;
+}
+
 desktop_window_proc :: (window: W.HWND, message: u32, wparam: W.WPARAM, lparam: W.LPARAM) -> s64 #c_call {
     push_context,defer_pop;
     previous: W.WNDPROC;
@@ -102,7 +111,7 @@ desktop_window_proc :: (window: W.HWND, message: u32, wparam: W.WPARAM, lparam: 
 
         // WM_NCLBUTTONDOWN and WM_NCLBUTTONUP on the maximize button: the program's own button takes the press.
         if (message == 0x00A1 || message == 0x00A2) && wparam == 9 {
-            I.emit_windows_button(window, .MOUSE_BUTTON_LEFT, message == 0x00A1, false);
+            if Input_Hooks.left_button Input_Hooks.left_button(window, message == 0x00A1);
             return 0;
         }
     }

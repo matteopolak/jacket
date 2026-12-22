@@ -152,7 +152,7 @@ compact_lines :: (text: string, js: bool) -> string {
 }
 
 regex_prefix :: (c: u8) -> bool {
-    for byte: "=(:,[!&|?;{}" if c == byte return true;
+    for byte: "=(:,[!&|?;{}>" if c == byte return true;
     return false;
 }
 

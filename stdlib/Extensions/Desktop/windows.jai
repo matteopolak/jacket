@@ -1,5 +1,5 @@
 // Installs a menu on a native window; null for unsupported, invalid or failed creation.
-create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item) -> *Native_Menu {
+create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item, name := "") -> *Native_Menu {
     if !window || !items.count || !valid_menu(items) return null;
     for installed: menus if installed.window == window return null;
 
@@ -165,7 +165,7 @@ menu_command :: (window: W.HWND, command: u64, control: s64) -> bool {
     if control != 0 return false;
 
     for menu: menus if menu.window == window {
-        queue_action(menu, cast(u16) (command & 0xffff));
+        queue_action(menu, cast(u16) Native_Fields.low_word(command));
         return true;
     }
 
@@ -243,10 +243,13 @@ native_file_dialog :: (window: WT.Window_Type, kind: Dialog_Kind, directory: str
 
 #scope_module
 W :: #import "internal/bindings/windows-api/user";
+Native_Fields :: #import "internal/input/native-fields";
+Input_Hooks :: #import "internal/input/windows-hooks";
 Text :: #import "internal/files/windows-text";
 
-ole32 :: #library,system "ole32"; @native(external)
-win_free_task :: (memory: *void) #foreign ole32 "CoTaskMemFree";
+Windows_Profile :: #import "internal/bindings/windows-api/profile";
+
+win_free_task :: Windows_Profile.CoTaskMemFree;
 
 // The folder browser's callback: when the dialog opens, select the folder `data` points to (UTF-16, zero ended).
 select_start_folder :: (window: W.HWND, message: u32, parameter: W.LPARAM, data: W.LPARAM) -> s32 #c_call {

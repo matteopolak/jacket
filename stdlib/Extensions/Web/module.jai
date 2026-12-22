@@ -1,6 +1,8 @@
 // Compile-time HTML components and a concurrent static-site writer.
 // @experimental
-// Templates preserve literal bytes and escape value holes for their HTML context.
+// Templates preserve literal bytes and escape value holes for their HTML context. In an attribute that holds a URL
+// (`href`, `src`, `action` and the like), a value that would make a `javascript:`, `vbscript:` or script-carrying
+// `data:` URL is replaced by `about:invalid` when the page is written, and logged; an `Html` value is taken as safe.
 //
 // ```jai
 // out: Out;
@@ -209,6 +211,8 @@ Link_Recorder :: struct {
     bytes: [..] u8;
     start: int;
     offsets: [..] Link_Offset;
+    url_start: int; // where the URL attribute being written began in the page
+    url_holed: bool; // a value that is not `Html` went into it
 }
 
 // Offsets remain valid when the owning byte array grows; links are rebased after growth.

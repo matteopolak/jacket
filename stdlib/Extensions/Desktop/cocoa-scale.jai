@@ -9,7 +9,9 @@ install_scale_observer :: () {
     cls := Objc_Api.objc_allocateClassPair(Objc_Api.objc_getClass("NSObject"), "JacketDesktopScaleObserver", 0);
 
     assert(cls != null, "scale observer class allocation failed");
-    assert(Objc_Api.class_addMethod(cls, Objc_Api.selector("scaleChanged:"), cast(Objc_Api.IMP) scale_notification, "v@:@") != 0, "scale observer registration failed");
+    added := Objc_Api.class_addMethod(cls, Objc_Api.selector("scaleChanged:"), cast(Objc_Api.IMP) scale_notification, "v@:@");
+
+    assert(added != 0, "scale observer registration failed");
     Objc_Api.objc_registerClassPair(cls);
     scale_observer = Cocoa_Window.result_message(cls, "new", *void);
     assert(scale_observer != null, "scale observer allocation failed");

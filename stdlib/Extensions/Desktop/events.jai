@@ -32,6 +32,47 @@ update_events :: () {
     else pump_x11();
 }
 
+// Makes pointer movement into, over and out of `window` wake `wait_for_events`, so a program need not look at the pointer
+// again and again. Returns whether this system can: macOS and Linux (X11) can, and elsewhere the program keeps looking.
+//
+// - window: a window made by `Window_Creation`.
+//
+// ```jai,no_run
+// #import "Window_Creation";
+// window := create_window(800, 600, "pointer");
+// if !watch_pointer(window) wait_for_events(0.016);
+// ```
+watch_pointer :: (window: WT.Window_Type) -> bool {
+    if window == WT.INVALID_WINDOW return false;
+
+    #if OS == .MACOS return watch_pointer_cocoa(window);
+    else #if OS == .LINUX return watch_pointer_x11(window);
+    else return false;
+}
+
+// Waits until the system has an event for the program or `seconds` have passed, whichever comes first, so a program with
+// nothing to draw sleeps instead of asking again and again. Call it on the window thread instead of pumping when there
+// is nothing to do; the event stays queued for the next `update_events`.
+//
+// - seconds: the longest to wait, such as the time to the next timer.
+//
+// Returns whether an event is waiting, false when the time ran out.
+//
+// - macOS: blocks in the application's event queue and wakes for any event.
+// - Windows: waits for a message of the thread.
+// - Linux: waits for the X11 connection to become readable.
+//
+// ```jai,no_run
+// #import "Window_Creation";
+// window := create_window(800, 600, "wait");
+// if wait_for_events(0.25) update_events();
+// ```
+wait_for_events :: (seconds: float64) -> bool {
+    #if OS == .MACOS return wait_cocoa(seconds);
+    else #if OS == .WINDOWS return wait_windows(seconds);
+    else return wait_x11(seconds);
+}
+
 // Starts reporting scale changes of `window` through `scale_events`. Returns false for no window or one that is already
 // watched. Call it on the window thread, and only pump with `update_events`: the plain `Input` pump never sees the
 // change. `close_window` ends the watch.
@@ -81,7 +122,9 @@ Mouse_Cursor :: enum u8 {
 }
 
 // Shows `cursor` over the content of `window` from now on. The system keeps the shape across pointer moves, so call it
-// when the wanted shape changes. Call it on the window thread; `close_window` forgets the setting.
+// when the wanted shape changes. Asking for the shape already set does nothing unless `force` is true, which sets it
+// again; use that after the system may have reset it (the app was deactivated, the pointer left the window). Call it on
+// the window thread; `close_window` forgets the setting.
 //
 // - macOS: a cursor rectangle over the content view, which AppKit re-applies as the pointer moves.
 // - Windows: the window answers WM_SETCURSOR over its client area.
@@ -93,11 +136,11 @@ Mouse_Cursor :: enum u8 {
 // set_mouse_cursor(window, .HAND);
 // assert(get_mouse_cursor(window) == .HAND);
 // ```
-set_mouse_cursor :: (window: WT.Window_Type, cursor: Mouse_Cursor) {
+set_mouse_cursor :: (window: WT.Window_Type, cursor: Mouse_Cursor, force := false) {
     if window == WT.INVALID_WINDOW return;
 
     for *window_cursors if it.window == window {
-        if it.cursor == cursor return;
+        if it.cursor == cursor && !force return;
 
         it.cursor = cursor;
         apply_cursor(window, cursor);
@@ -118,43 +161,21 @@ get_mouse_cursor :: (window: WT.Window_Type) -> Mouse_Cursor {
 }
 
 // What a point of a window is, for dragging and resizing a window that draws its own title bar.
-Window_Hit :: enum u8 {
-    CLIENT; // the window's own content takes the pointer
-    CAPTION; // dragging moves the window and a double click maximizes it
-    MINIMIZE; // the program draws these three buttons; they act as clicks on the content
-    MAXIMIZE; // on Windows 11 this is what shows the snap layouts
-    CLOSE;
-    LEFT;
-    RIGHT;
-    TOP;
-    BOTTOM;
-    TOP_LEFT;
-    TOP_RIGHT;
-    BOTTOM_LEFT;
-    BOTTOM_RIGHT;
-}
+Window_Hit :: Title.Window_Hit;
 
 // Answers what lies at a point of the window, in the units `Input` reports the mouse in with the origin at the top
 // left of the content. Called on the window thread whenever the system asks.
-Window_Hit_Proc :: #type (window: WT.Window_Type, x: float, y: float) -> Window_Hit;
+Window_Hit_Proc :: Title.Window_Hit_Proc;
 
 // Space a window's own title bar leaves for the system's controls, in points.
 //
 // - height: the title bar's height.
 // - left: width at the left edge taken by the close, minimize and zoom buttons (macOS).
 // - right: width at the right edge for the program to draw its minimize, maximize and close buttons (Windows).
-Title_Insets :: struct {
-    height: float;
-    left: float;
-    right: float;
-}
+Title_Insets :: Title.Title_Insets;
 
 // The things a title bar's buttons ask of the window.
-Window_Action :: enum u8 {
-    MINIMIZE;
-    TOGGLE_MAXIMIZE; // maximizes, or restores a maximized window (zooms on macOS)
-    CLOSE;
-}
+Window_Action :: Title.Window_Action;
 
 // Makes the title bar part of the window's content, and returns the space the system's controls need. Call it right after
 // creating the window, on the window thread, before sizing anything to the content.

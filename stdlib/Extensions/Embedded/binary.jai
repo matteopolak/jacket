@@ -58,17 +58,26 @@ elf_segments :: (elf: [] u8) -> [] Segment, u64, string {
     if elf[4] != 1 && elf[4] != 2 return none, 0, "not a 32-bit or 64-bit ELF file";
 
     wide := elf[4] == 2;
+    if wide && elf.count < 64 return none, 0, "the ELF header is cut off";
+
     word := ifx wide then 8 else 4;
     entry := read_le(elf, 24, word);
-    table := cast(s64) read_le(elf, ifx wide then 32 else 28, word);
+    table := read_le(elf, ifx wide then 32 else 28, word);
     entry_size := cast(s64) read_le(elf, ifx wide then 54 else 42, 2);
     count := cast(s64) read_le(elf, ifx wide then 56 else 44, 2);
+
+    size_of_file := cast(u64) elf.count;
+
+    if count {
+        if entry_size < ifx wide then 56 else 32 return none, 0, "the ELF program headers are too small";
+        // Compared by subtraction: the table's offset is whatever the file says.
+        if table > size_of_file || cast(u64) (count * entry_size) > size_of_file - table return none, 0, "the ELF program header table is cut off";
+    }
 
     segments: [..] Segment;
 
     for index: 0..count - 1 {
-        header := table + index * entry_size;
-        if header + entry_size > elf.count return none, 0, "the ELF program header table is cut off";
+        header := cast(s64) table + index * entry_size;
         if read_le(elf, header, 4) != 1 continue; // PT_LOAD
 
         offset, address, size: u64;
@@ -84,7 +93,8 @@ elf_segments :: (elf: [] u8) -> [] Segment, u64, string {
         }
 
         if size == 0 continue;
-        if offset + size > cast(u64) elf.count return none, 0, "an ELF segment runs past the end of the file";
+        if offset > size_of_file || size > size_of_file - offset return none, 0, "an ELF segment runs past the end of the file";
+        if address > 0xffff_ffff_ffff_ffff - size return none, 0, "an ELF segment runs past the last address";
 
         array_add(*segments, .{ address, .{ cast(s64) size, elf.data + offset } });
     }

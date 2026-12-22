@@ -1,6 +1,6 @@
 // Returns the app's window without waiting: null before the system makes one and after it takes it away (the app was
-// sent to the background, or is closing). The window is the app's only until the system takes it, so do not keep the
-// pointer across a frame in which the app could have lost the window.
+// sent to the background, or is closing). Ask again each frame: the system can take the window away at any time, after
+// which calls on it fail. The pointer stays valid until the app is given a different window or the activity ends.
 //
 // ```jai,no_run,only(android)
 // #import "Basic";
@@ -24,6 +24,7 @@ current_window :: () -> *Android.ANativeWindow {
 
     pthread_mutex_lock(*app.mutex);
     window := app.window;
+    if window hold_window(window);
 
     pthread_mutex_unlock(*app.mutex);
 
@@ -56,6 +57,7 @@ wait_for_window :: () -> *Android.ANativeWindow {
     while app.window == null && app.destroyRequested == 0 pthread_cond_wait(*app.cond, *app.mutex);
 
     window := app.window;
+    if window hold_window(window);
 
     pthread_mutex_unlock(*app.mutex);
 

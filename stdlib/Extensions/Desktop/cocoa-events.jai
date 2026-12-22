@@ -4,13 +4,29 @@
 Next_Event :: #type (receiver: *void, selector: Objc_Api.Selector, mask: u64, until: *void, mode: *void, dequeue: s8) -> *void #c_call;
 previous_next: Next_Event;
 
-pump_cocoa :: () {
-    cls := Objc_Api.objc_getClass("NSApplication");
-    method := get_instance_method(cls, Objc_Api.selector("nextEventMatchingMask:untilDate:inMode:dequeue:"));
+// The application's event method is replaced once; the replacement only acts while `update_events` pumps.
+intercepting: bool;
 
-    previous_next = cast(Next_Event) replace_implementation(method, cast(Objc_Api.IMP) desktop_next_event);
-    defer replace_implementation(method, cast(Objc_Api.IMP) previous_next);
+pump_cocoa :: () {
+    if !intercepting {
+        cls := Objc_Api.objc_getClass("NSApplication");
+        method := get_instance_method(cls, Objc_Api.selector("nextEventMatchingMask:untilDate:inMode:dequeue:"));
+
+        previous_next = cast(Next_Event) replace_implementation(method, cast(Objc_Api.IMP) desktop_next_event);
+        intercepting = true;
+    }
+
     I.update_window_events();
+}
+
+watch_pointer_cocoa :: (window: WT.Window_Type) -> bool {
+    Cocoa_Window.watch_pointer(window);
+
+    return true;
+}
+
+wait_cocoa :: (seconds: float64) -> bool {
+    return Cocoa_Window.wait_for_event(seconds);
 }
 
 desktop_next_event :: (receiver: *void, selector: Objc_Api.Selector, mask: u64, until: *void, mode: *void, dequeue: s8) -> *void #c_call {
@@ -18,7 +34,7 @@ desktop_next_event :: (receiver: *void, selector: Objc_Api.Selector, mask: u64, 
 
     while true {
         event := previous_next(receiver, selector, mask, until, mode, dequeue);
-        if !event || !dequeue return event;
+        if !pumping_events || !event || !dequeue return event;
         if result_message(event, "type", u64) != 10 return event;
 
         window := result_message(event, "window", *void);
@@ -39,8 +55,13 @@ desktop_next_event :: (receiver: *void, selector: Objc_Api.Selector, mask: u64, 
     }
 }
 
-get_instance_method :: (class: Objc_Api.Class, selector: Objc_Api.Selector) -> *void #foreign objc "class_getInstanceMethod";
-replace_implementation :: (method: *void, implementation: Objc_Api.IMP) -> Objc_Api.IMP #foreign objc "method_setImplementation";
+get_instance_method :: (class: Objc_Api.Class, selector: Objc_Api.Selector) -> *void #c_call {
+    return cast(*void) Objc_Api.class_getInstanceMethod(class, cast(Objc_Api.SEL) selector);
+}
+
+replace_implementation :: (method: *void, implementation: Objc_Api.IMP) -> Objc_Api.IMP #c_call {
+    return Objc_Api.method_setImplementation(cast(Objc_Api.Method) method, implementation);
+}
 
 // Input's lifecycle observer announces the close from NSWindowWillCloseNotification.
 close_native_window :: (window: WT.Window_Type) {

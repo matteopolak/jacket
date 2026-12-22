@@ -74,23 +74,25 @@ webgpu_wasm_next_frame :: () {
     webgpu_dispatch(null, 0, .SPONTANEOUS);
 }
 
+Wasm_Host :: #import "internal/bindings/wasm-host";
+
 // Host procedures (no library: the sandbox resolves them by name).
 // Whether the page provides the host procedure `name` (0 when it has no host at all).
-jai_host_provides :: (name: *u8, count: u64) -> u32 #foreign;
+jai_host_provides :: Wasm_Host.jai_host_provides;
 // Whether the page has WebGPU.
-jai_webgpu_available :: () -> u32 #foreign;
+jai_webgpu_available :: Wasm_Host.jai_webgpu_available;
 // Write the next finished callback that `how` allows into `record`; 0 when none is ready. Also
 // marks which of `futures` completed.
-jai_webgpu_poll :: (record: *Webgpu_Callback_Record, futures: *WGPUFutureWaitInfo, count: u64, how: u32) -> u32 #foreign;
+jai_webgpu_poll :: Wasm_Host.jai_webgpu_poll;
 // Suspend until one of `futures` completed or `timeout_ns` passed (count 0: one turn of the page).
-jai_webgpu_wait :: (futures: *WGPUFutureWaitInfo, count: u64, timeout_ns: u64) -> u32 #foreign;
+jai_webgpu_wait :: Wasm_Host.jai_webgpu_wait;
 // A future that completes at the page's next animation frame.
-jai_webgpu_request_frame :: () -> u64 #foreign;
+jai_webgpu_request_frame :: Wasm_Host.jai_webgpu_request_frame;
 // The canvas size in pixels.
-jai_canvas_size :: (width: *u32, height: *u32) #foreign;
+jai_canvas_size :: Wasm_Host.jai_canvas_size;
 // The interpreter's thread scheduler (not the page): let the other threads that can run now run
 // first; returns whether any other thread may still run, so the caller should wait in slices.
-jai_sched_yield_for_wait :: () -> u32 #foreign;
+jai_sched_yield_for_wait :: Wasm_Host.jai_sched_yield_for_wait;
 
 // Memory for the page. A program compiled to WebAssembly exports these two so the page can hand it
 // strings, mapped buffer ranges and callback messages (the interpreter answers the same calls itself).

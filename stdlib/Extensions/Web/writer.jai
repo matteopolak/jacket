@@ -116,7 +116,9 @@ Link_Check :: enum u8 {
     SHAPE; // only the shape of the link: it must not end in `.html` or `/`
 }
 
-// Reports sorted, unique internal-link problems with the API site's resolution rules. The list
+// Reports sorted, unique internal-link problems with the API site's resolution rules. A link with
+// a scheme (`https:`, `mailto:`) or starting with `//` leaves the site and isn't checked, and a
+// relative link starts at its page's folder, as in a browser. The list
 // and its strings are in temporary storage: print or copy them before the next reset.
 // ```jai
 // w: Site_Writer;
@@ -146,9 +148,12 @@ check_links :: (w: *Site_Writer, check := Link_Check.RESOLVE) -> [] string {
         if !ends_with(path, ".html") continue;
 
         for link: links {
+            absolute := w.base_url.count > 0 && begins_with(link, w.base_url);
+            if begins_with(link, "//") && !(absolute && begins_with(w.base_url, "//")) continue;
+
             inside := link;
-            if begins_with(link, w.base_url) inside = advance(link, w.base_url.count);
-            else if link.count == 0 || begins_with(link, "#") || contains(link, "://") || begins_with(link, "/") continue;
+            if absolute inside = advance(link, w.base_url.count);
+            else if link.count == 0 || link[0] == #char "#" || link[0] == #char "?" || link[0] == #char "/" || has_scheme(link) continue;
 
             end := inside.count;
 
@@ -164,8 +169,15 @@ check_links :: (w: *Site_Writer, check := Link_Check.RESOLVE) -> [] string {
             else if ends_with(target, "/") message = tprint("%: link `%` ends in /", path, link);
             else if check == .RESOLVE {
                 file := target;
-                if target.count == 0 file = "index.html";
-                else if !Maps.find(*w.files, file) file = tprint("%.html", target);
+
+                if !absolute {
+                    inside_site: bool;
+                    file, inside_site = from_folder_of(path, target);
+                    if !inside_site continue;
+                }
+
+                if file.count == 0 file = "index.html";
+                else if !Maps.find(*w.files, file) file = tprint("%.html", file);
                 if !Maps.find(*w.files, file) message = tprint("%: link `%` leads to no written file", path, link);
             }
 
@@ -186,6 +198,42 @@ Maps :: #import "Extensions/Hash_Map";
 Threads :: #import "Thread";
 Files :: #import "File";
 Sorting :: #import "Sort";
+
+// `scheme:` before any `/`, `?` or `#`: a URL of its own, not a path in the site.
+has_scheme :: (link: string) -> bool {
+    for c, i: link {
+        if c == #char ":" return i > 0;
+
+        letter := (c | 32) >= #char "a" && (c | 32) <= #char "z";
+        if letter continue;
+        if i == 0 || !(c >= #char "0" && c <= #char "9" || c == #char "+" || c == #char "-" || c == #char ".") break;
+    }
+
+    return false;
+}
+
+// The path `link` names from the page at `page`, in temporary storage; false when `..` climbs out
+// of the site.
+from_folder_of :: (page: string, link: string) -> string, bool {
+    parts: [..] string;
+    parts.allocator = temp;
+    slash := find_index_from_right(page, #char "/");
+
+    if slash >= 0 {
+        folders := split(slice(page, 0, slash), "/",, temp);
+        for folders array_add(*parts, it);
+    }
+
+    names := split(link, "/",, temp);
+    for names {
+        if it == ".." {
+            if parts.count == 0 return "", false;
+            parts.count -= 1;
+        } else if it != "." array_add(*parts, it);
+    }
+
+    return join(..parts, separator = "/",, temp), true;
+}
 
 writer_error :: (w: *Site_Writer, what: string, path: string) -> bool {
     Threads.lock(*w.mutex);
@@ -254,65 +302,112 @@ ensure_folder :: (w: *Site_Writer, directory: string) -> bool {
     return true;
 }
 
-// Attributes in trusted fragments count too, with case-insensitive HTML names.
+// The `href` and `src` values of the page's tags, those of trusted fragments among them; HTML names are
+// case-insensitive. Text, comments and what `script`, `style`, `textarea` and `title` hold are not tags.
 collect_page_links :: (html: string, links: *[..] string) {
     i := 0;
+
     while i < html.count {
-        if !html_space(html[i]) {
+        if html[i] != #char "<" {
             i += 1;
             continue;
         }
 
-        start := i + 1;
-        count := 0;
+        i += 1;
 
-        if attribute_at(html, start, "href") count = 4;
-        else if attribute_at(html, start, "src") count = 3;
+        if begins_with(slice(html, i, html.count - i), "!--") {
+            end := find_index_from_left(html, "-->", i + 3);
+            if end < 0 return;
 
-        if count == 0 {
-            i += 1;
+            i = end + 3;
             continue;
         }
 
-        at := start + count;
-        while at < html.count && html_space(html[at]) at += 1;
+        if i >= html.count || !letter(html[i]) continue; // an end tag, a doctype or a stray `<`
 
-        if at >= html.count || html[at] != #char "=" {
+        tag_start := i;
+
+        while i < html.count && !html_space(html[i]) && html[i] != #char "/" && html[i] != #char ">" i += 1;
+
+        tag := slice(html, tag_start, i - tag_start);
+
+        while i < html.count && html[i] != #char ">" {
+            if html_space(html[i]) || html[i] == #char "/" {
+                i += 1;
+                continue;
+            }
+
+            name_start := i;
+
             i += 1;
-            continue;
-        }
 
-        at += 1;
-        while at < html.count && html_space(html[at]) at += 1;
+            while i < html.count && !html_space(html[i]) && html[i] != #char "/" && html[i] != #char ">" && html[i] != #char "=" i += 1;
 
-        if at >= html.count || (html[at] != #char "\"" && html[at] != #char "'") {
+            name := slice(html, name_start, i - name_start);
+
+            while i < html.count && html_space(html[i]) i += 1;
+
+            if i >= html.count || html[i] != #char "=" continue;
+
             i += 1;
-            continue;
+
+            while i < html.count && html_space(html[i]) i += 1;
+
+            if i >= html.count return;
+
+            quote := html[i];
+
+            if quote != #char "\"" && quote != #char "'" {
+                while i < html.count && !html_space(html[i]) && html[i] != #char ">" i += 1;
+
+                continue;
+            }
+
+            i += 1;
+            end := find_index_from_left(html, quote, i);
+            if end < 0 return;
+
+            if equal_nocase(name, "href") || equal_nocase(name, "src") array_add(links, unescaped(slice(html, i, end - i)));
+
+            i = end + 1;
         }
 
-        quote := html[at];
+        for string.["script", "style", "textarea", "title"] {
+            if !equal_nocase(tag, it) continue;
 
-        at += 1;
-        end := find_index_from_left(html, quote, at);
-        if end < 0 break;
+            while i < html.count {
+                if html[i] == #char "<" && i + it.count + 1 < html.count && html[i + 1] == #char "/" && equal_nocase(slice(html, i + 2, it.count), it) break;
 
-        link := slice(html, at, end - at);
-        if contains(link, "&amp;") {
-            replaced, _ := replace(link, "&amp;", "&");
-            link = copy_temporary_string(replaced);
-            free(replaced);
+                i += 1;
+            }
+
+            break;
         }
-
-        array_add(links, link);
-        i = end + 1;
     }
 }
 
-attribute_at :: (html: string, at: int, name: string) -> bool {
-    if at + name.count >= html.count return false;
-    for c, n: name if (html[at + n] | 32) != c return false;
-    next := html[at + name.count];
-    return next == #char "=" || html_space(next);
+letter :: (c: u8) -> bool {
+    return (c | 32) >= #char "a" && (c | 32) <= #char "z";
+}
+
+// The entities attribute escaping writes, as the characters they stand for. `&amp;` goes last, so what it
+// yields is not read again.
+unescaped :: (value: string) -> string {
+    if !contains(value, "&") return value;
+
+    result := value;
+
+    names := string.["&#39;", "&quot;", "&lt;", "&gt;", "&amp;"];
+    characters := string.["'", "\"", "<", ">", "&"];
+
+    for names {
+        replaced, _ := replace(result, it, characters[it_index]);
+
+        result = copy_temporary_string(replaced);
+        free(replaced);
+    }
+
+    return result;
 }
 
 html_space :: (c: u8) -> bool {

@@ -1,13 +1,14 @@
 // Native menus, file dialogs and opt-in text services for desktop windows.
 // @experimental
 
-// test: skip_on(.WASM, .ANDROID, reason = "Extensions/Desktop drives native windows, nor an Android one")
+// test: skip_on(.WASM, .ANDROID, .IOS, reason = "Extensions/Desktop drives native windows on macOS, Windows and Linux only")
 
 #assert OS == .MACOS || OS == .WINDOWS || OS == .LINUX "Extensions/Desktop drives native windows on macOS, Windows and Linux";
 
 #import "Basic";
 WT :: #import "Window_Type";
 Scale :: #import "internal/window/pixel-scale";
+Title :: #import "internal/window/title-bar";
 
 // Whether an item can be chosen right now. It runs when the user opens the menu or presses the item's shortcut, so the
 // answer is always current. Keep it quick and do not touch menus from it.
@@ -160,7 +161,7 @@ poll_native_menu :: (menu: *Native_Menu) -> u16 {
     #load "x11-titlebar.jai";
 
     // Linux has no native menu backend; returns null.
-    create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item) -> *Native_Menu {
+    create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item, name := "") -> *Native_Menu {
         return null;
     }
 

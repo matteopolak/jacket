@@ -104,6 +104,42 @@ binary_test :: () {
     check(contains(bad, "little-endian"), "big-endian is refused");
 }
 
+// Ours: a cut off or broken file gives a reason, never a crash or bytes from outside the file.
+broken_elf_test :: () {
+    data: [6] u8 = .[0xde, 0xad, 0xbe, 0xef, 0x01, 0x02];
+
+    refused :: (elf: [] u8, what: string) {
+        segments, _, reason := Embedded.elf_segments(elf);
+
+        check(reason != "" && !segments.count, what);
+    }
+
+    elf := make_elf(0x800_0000, data);
+
+    refused(.{ 52, elf.data }, "a 64-bit header cut off");
+    refused(.{ 100, elf.data }, "a cut off program header table");
+
+    far := make_elf(0x800_0000, data);
+
+    put(far, 32, 0xffff_ffff_ffff_0000, 8); // program headers
+    refused(far, "a table far outside the file");
+
+    small := make_elf(0x800_0000, data);
+
+    put(small, 54, 8, 2); // program header size
+    refused(small, "program headers too small to hold one");
+
+    wrapping := make_elf(0x800_0000, data);
+
+    put(wrapping, 64 + 8, 0xffff_ffff_ffff_fff0, 8); // offset
+    put(wrapping, 64 + 32, 0x20, 8); // size
+    refused(wrapping, "a segment whose end wraps around");
+
+    high := make_elf(0xffff_ffff_ffff_fffc, data);
+
+    refused(high, "a segment past the last address");
+}
+
 hex_test :: () {
     data: [6] u8 = .[0xde, 0xad, 0xbe, 0xef, 0x01, 0x02];
     segments := Embedded.elf_segments(make_elf(0x800_0000, data));
@@ -175,6 +211,7 @@ write_binary_test :: () {
 main :: () {
     linker_script_test();
     binary_test();
+    broken_elf_test();
     hex_test();
     uf2_test();
     write_binary_test();

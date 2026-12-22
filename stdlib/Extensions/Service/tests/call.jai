@@ -18,6 +18,8 @@ GREETING :: #run ask("hello");
 AGAIN :: #run ask("again"); // the same worker answers
 FAILED :: #run ask("fail:no table");
 GONE :: #run ask("gone:no database");
+CHILDREN :: #run ask("children"); // a program the service starts does not get the answers pipe
+AFTER :: #run ask("after");
 
 MISSING :: #run -> string {
     status := Service.call(tprint("%missing.jai", #filepath), "x");
@@ -26,8 +28,10 @@ MISSING :: #run -> string {
 
 main :: () {
     print("%\n%\n%\n%\n%\n", GREETING, AGAIN, FAILED, GONE, MISSING);
+    print("%\n%\n", CHILDREN, AFTER);
     // Not at compile time: no service is asked.
     status := Service.call(UPPER, "runtime");
+
     print("%\n", status);
 }
 
@@ -37,4 +41,6 @@ main :: () {
 //| FAILED no table
 //| UNAVAILABLE no database
 //| FAILED
+//| OK ran
+//| OK AFTER
 //| UNAVAILABLE

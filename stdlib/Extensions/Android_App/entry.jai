@@ -4,16 +4,36 @@
 // What the thread knows lives in `native_app`: the activity, the current window (null until the system makes one and
 // again after it takes it away), the activity's state and whether it is being destroyed. The window and state change
 // under a lock; the procedures of this module read them. When `MAIN` returns the activity is finished.
+//
+// The system can destroy the activity and make a new one in the same process, for example when the font scale or the
+// dark mode changes. The new activity starts a new thread that runs `MAIN` again. The program's globals keep what the
+// last run left in them.
 
 #scope_file
 
 // The temporary storage of the app's thread.
 app_temporary_memory: [1048576] u8;
 
-// The state the system's callbacks leave for the app's thread. There is one activity per process.
+// The state the system's callbacks leave for the app's thread. There is one activity at a time in the process.
 native_app: Android.Android_App;
 
+// The window the app's thread was last given.
+held_window: *Android.ANativeWindow;
+
 #scope_module
+
+// Holds a reference to `window`, which the app's thread is about to be given, and drops the one held before. The
+// system can take a window away while the thread still uses it; the reference keeps the pointer valid, so those
+// calls fail instead of reading freed memory. Called under the state's lock, or once the thread has ended.
+hold_window :: (window: *Android.ANativeWindow) #c_call {
+    if window == held_window return;
+
+    if held_window Android.ANativeWindow_release(held_window);
+
+    if window Android.ANativeWindow_acquire(window);
+
+    held_window = window;
+}
 
 // The state the activity's callbacks keep for the app's thread, read under its lock.
 app_state :: () -> *Android.Android_App {
@@ -24,9 +44,12 @@ app_state :: () -> *Android.Android_App {
 
 #program_export "ANativeActivity_onCreate"
 activity_created :: (activity: *Android.ANativeActivity, saved_state: *void, saved_state_size: u64) #c_call {
+    // The last activity's thread was joined when it was destroyed. Nothing it left holds for this one.
+    native_app = .{};
     app := *native_app;
 
     app.activity = activity;
+    App_Files.set_app_files_directory(activity.internalDataPath);
     app.savedState = saved_state;
     app.savedStateSize = saved_state_size;
     pthread_mutex_init(*app.mutex, null);
@@ -88,6 +111,8 @@ activity_destroyed :: (activity: *Android.ANativeActivity) #c_call {
     pthread_cond_broadcast(*app.cond);
     pthread_mutex_unlock(*app.mutex);
     pthread_join(app.thread, null);
+
+    hold_window(null);
 }
 
 window_created :: (activity: *Android.ANativeActivity, window: *Android.ANativeWindow) #c_call {
@@ -99,7 +124,7 @@ window_created :: (activity: *Android.ANativeActivity, window: *Android.ANativeW
     pthread_mutex_unlock(*app.mutex);
 }
 
-// The window is the app's until this returns, so the thread must have let go of it first.
+// The thread may still be using the window: the reference `hold_window` took keeps it valid.
 window_destroyed :: (activity: *Android.ANativeActivity, window: *Android.ANativeWindow) #c_call {
     app := cast(*Android.Android_App) activity.instance;
 

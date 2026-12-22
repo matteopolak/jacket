@@ -43,6 +43,15 @@ contexts_and_types :: () {
 
     html(*out, "<p>{s}{safe}{n}/{u}/{1 + 2}/{label(1)}</p><a title=\"{s}\" data-x='{s}'></a><script>{cast(Html) (\"x < 2\")}</script><style>{cast(Html) (\"a > b {}\")}</style>");
     expect_equal(as_string(*out), "<p>&lt;&amp;&gt;\"'<b>safe</b>-12/18446744073709551615/3/A &amp; B</p><a title=\"&lt;&amp;&gt;&quot;&#39;\" data-x='&lt;&amp;&gt;&quot;&#39;'></a><script>x < 2</script><style>a > b {}</style>");
+
+    // `srcdoc` is parsed as a document after the attribute is decoded, so markup is escaped into it; other
+    // attributes of `meta` stay plain text.
+    reset(*out);
+
+    frame := cast(Html) "<p class=\"x\">a &amp; b</p>";
+
+    html(*out, "<iframe srcdoc=\"{frame}\"></iframe><meta name=\"d\" content=\"{s}\">");
+    expect_equal(as_string(*out), "<iframe srcdoc=\"&lt;p class=&quot;x&quot;&gt;a &amp;amp; b&lt;/p&gt;\"></iframe><meta name=\"d\" content=\"&lt;&amp;&gt;&quot;&#39;\">");
     reset(*out);
     a: s16 = -32768;
     b: s32 = -123;
@@ -138,6 +147,33 @@ html_and_dangling_links_are_reported :: () {
     expect_equal(partial.count, 2);
 } @test
 
+// Links are what tags say, not what the page's text, comments or scripts look like, and their entities are decoded.
+only_attributes_are_links :: () {
+    w: Site_Writer;
+
+    init(*w, "unused", "/d/", true);
+
+    defer free(*w);
+    out: Out;
+
+    defer free(*out);
+
+    sample := "write href=\"/nope\" here, then a src='";
+
+    html(*out, "<pre>{sample}</pre><!-- <a href=\"/commented\"> --><script>var s = ' href=\"/scripted\"';</script><a title=\"a > b\" href=\"/d/broken\">x</a>");
+    write_page(*w, "", *out);
+    reset(*out);
+
+    name := "/d/it's";
+
+    html(*out, "<a href=\"{name}\">x</a>");
+    write_page(*w, "it's", *out);
+    problems := check_links(*w);
+
+    expect_equal(problems.count, 1);
+    expect_equal(problems[0], "index.html: link `/d/broken` leads to no written file");
+} @test
+
 link_rules_and_assets :: () {
     w: Site_Writer;
 
@@ -155,6 +191,27 @@ link_rules_and_assets :: () {
     expect_equal(problems.count, 0);
     write_file(*w, "../escape", "");
     expect_equal(w.errors.count, 1);
+} @test
+
+links_out_of_the_site_are_left_alone_and_relative_ones_start_at_the_page :: () {
+    w: Site_Writer;
+
+    init(*w, "unused", "/", true);
+
+    defer free(*w);
+    out: Out;
+
+    defer free(*out);
+    html(*out, "<a href=\"mailto:a@b.c\"></a><a href=\"tel:1\"></a><img src=\"data:image/png;base64,AA==\"><script src=\"//cdn.test/x.js\"></script>");
+    html(*out, "<a href=\"setup\"></a><a href=\"./setup\"></a><a href=\"../top\"></a><a href=\"?q=1\"></a><a href=\"top\"></a>");
+    write_page(*w, "guide/intro", *out);
+    write_file(*w, "guide/setup.html", "");
+    write_file(*w, "top.html", "");
+
+    problems := check_links(*w);
+
+    expect_equal(problems.count, 1);
+    expect_equal(problems[0], "guide/intro.html: link `top` leads to no written file");
 } @test
 
 render_page :: (out: *Out, n: *int, w: *Site_Writer) {
@@ -212,6 +269,10 @@ compact_assets :: () {
     expect_equal(compact_css("a/**/b {}"), "a b {}\n");
     expect_equal(compact_js("  // drop\n\n  let u = 'https://x//y'; // keep\n  let r = /a\\/\\/b/;\n"), "let u = 'https://x//y'; // keep\nlet r = /a\\/\\/b/;\n");
     expect_equal(compact_js("let s = `a\n  // keep\n  b`;\n"), "let s = `a\n  // keep\n  b`;\n");
+    // A regex after an arrow holds its backtick, and the template literal after it keeps its lines.
+    arrow := "f(x => /`/.test(x));\nlet t = `a\n  // keep me\n  b`;\n";
+
+    expect_equal(compact_js(arrow), arrow);
 } @test
 
 branch_states_and_tokenizer :: () {

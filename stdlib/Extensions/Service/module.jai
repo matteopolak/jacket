@@ -124,9 +124,12 @@ compile_time_unknown :: (message: string) #compiler #no_context {}
 
     answers: Windows.HANDLE;
 
-    // Keeps stdout for the answers and points the process's stdout at stderr.
+    // Keeps stdout for the answers and points the process's stdout at stderr. Programs the service
+    // starts must not get the answers pipe: they could write into it, or keep it open.
     take_stdout :: () -> bool {
         answers = Windows.GetStdHandle(Windows.STD_OUTPUT_HANDLE);
+        if !Windows.SetHandleInformation(answers, Windows.HANDLE_FLAG_INHERIT, 0) return false;
+
         return Windows.SetStdHandle(Windows.STD_OUTPUT_HANDLE, Windows.GetStdHandle(Windows.STD_ERROR_HANDLE)) != 0;
     }
 
@@ -144,19 +147,33 @@ compile_time_unknown :: (message: string) #compiler #no_context {}
         return true;
     }
 } else {
-    libc :: #system_library "libc"; @native(external)
-
     #import "internal/libc";
 
-    c_dup :: (fd: s32) -> s32 #foreign libc "dup";
-    c_dup2 :: (fd: s32, to: s32) -> s32 #foreign libc "dup2";
+    #if OS == .WASM {
+        // wasi-libc's `unistd.h` leaves both out for WASI, so no header declares them; Wasi_Runtime answers them.
+        libc :: #system_library "libc"; @native(external)
+        c_dup :: (fd: s32) -> s32 #foreign libc "dup";
+        c_dup2 :: (fd: s32, to: s32) -> s32 #foreign libc "dup2";
+    } else {
+        Posix_Files :: #import "internal/bindings/posix/files";
+
+        c_dup :: Posix_Files.dup;
+        c_dup2 :: Posix_Files.dup2;
+    }
 
     answers: s32 = 1;
 
-    // Keeps stdout for the answers and points file descriptor 1 at stderr.
+    // Keeps stdout for the answers and points file descriptor 1 at stderr. Programs the service
+    // starts must not get the answers pipe: they could write into it, or keep it open.
     take_stdout :: () -> bool {
         answers = c_dup(1);
-        return answers >= 0 && c_dup2(2, 1) == 1;
+        if answers < 0 return false;
+
+        #if OS != .WASM {
+            if Posix_Files.fcntl(answers, Posix_Files.F_SETFD, Posix_Files.FD_CLOEXEC) < 0 return false;
+        }
+
+        return c_dup2(2, 1) == 1;
     }
 
     read_exactly :: (data: *u8, count: s64) -> bool {

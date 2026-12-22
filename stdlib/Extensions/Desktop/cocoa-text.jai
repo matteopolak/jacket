@@ -70,7 +70,9 @@ create_text_input_view :: (base: Objc_Api.Class = null) -> *void {
         add_text_method(cls, "firstRectForCharacterRange:actualRange:", cast(Objc_Api.IMP) text_first_rect, "{CGRect={CGPoint=dd}{CGSize=dd}}@:{_NSRange=QQ}^{_NSRange=QQ}");
         protocol := get_text_protocol("NSTextInputClient");
 
-        Basic.assert(protocol != null && add_text_protocol(cls, protocol) != 0);
+        added := protocol != null && add_text_protocol(cls, protocol) != 0;
+
+        Basic.assert(added);
         Objc_Api.objc_registerClassPair(cls);
         text_view_class = cls;
     }
@@ -112,7 +114,8 @@ install_text_view :: (window: *void) {
 }
 
 add_text_method :: (cls: Objc_Api.Class, name: string, method: Objc_Api.IMP, encoding: string) {
-    Basic.assert(Objc_Api.class_addMethod(cls, Objc_Api.selector(name), method, Basic.temp_c_string(encoding)) != 0);
+    added := Objc_Api.class_addMethod(cls, Objc_Api.selector(name), method, Basic.temp_c_string(encoding));
+    Basic.assert(added != 0);
 }
 
 text_accepts :: (view: *void, selector: *void) -> s8 #c_call {
@@ -187,7 +190,9 @@ text_insert :: (view: *void, selector: *void, value: *void, replacement: Text_Ra
 text_command :: (view: *void, selector: *void, command: *void) #c_call {
     push_context,defer_pop;
 
-    if command == Objc_Api.selector("cancelOperation:") {
+    // Escape cancels a composition. With none it must reach the program as a key, so nothing is queued:
+    // a queued event would consume the press.
+    if command == Objc_Api.selector("cancelOperation:") && get_association(view, *text_marked_key) != null {
         set_association(view, *text_marked_key, null, 1);
         queue_text_message(view, null, 2);
     }
@@ -220,13 +225,28 @@ text_first_rect :: (view: *void, selector: *void, range: Text_Range, actual: *Te
     return argument_result_message(window, "convertRectToScreen:", rect, Objc_Api.NSRect);
 }
 
-get_text_protocol :: (name: *u8) -> *void #foreign objc "objc_getProtocol";
-add_text_protocol :: (class: Objc_Api.Class, protocol: *void) -> s8 #foreign objc "class_addProtocol";
+get_text_protocol :: (name: *u8) -> *void #c_call {
+    return cast(*void) Objc_Api.objc_getProtocol(name);
+}
 
-set_association :: (object: *void, key: *void, value: *void, policy: u64) #foreign objc "objc_setAssociatedObject";
-get_association :: (object: *void, key: *void) -> *void #foreign objc "objc_getAssociatedObject";
+add_text_protocol :: (class: Objc_Api.Class, protocol: *void) -> s8 #c_call {
+    return Objc_Api.class_addProtocol(class, cast(*Objc_Api.Protocol) protocol);
+}
+
+set_association :: (object: *void, key: *void, value: *void, policy: u64) #c_call {
+    Objc_Api.objc_setAssociatedObject(cast(Objc_Api.id) object, key, cast(Objc_Api.id) value, cast(Objc_Api.objc_AssociationPolicy) policy);
+}
+
+get_association :: (object: *void, key: *void) -> *void #c_call {
+    return cast(*void) Objc_Api.objc_getAssociatedObject(cast(Objc_Api.id) object, key);
+}
 
 original_class_key: u64;
-object_set_class :: (object: *void, class: Objc_Api.Class) -> Objc_Api.Class #foreign objc "object_setClass";
 
-object_get_class :: (object: *void) -> Objc_Api.Class #foreign objc "object_getClass";
+object_set_class :: (object: *void, class: Objc_Api.Class) -> Objc_Api.Class #c_call {
+    return Objc_Api.object_setClass(cast(Objc_Api.id) object, class);
+}
+
+object_get_class :: (object: *void) -> Objc_Api.Class #c_call {
+    return Objc_Api.object_getClass(cast(Objc_Api.id) object);
+}

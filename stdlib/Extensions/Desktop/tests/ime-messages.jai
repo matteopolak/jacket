@@ -25,6 +25,9 @@ main :: () {
     text_set_marked(view, null, native_string(""), .{}, .{});
     assert(text_has_marked(view, null) == 0);
     assert(composition_events[1].cancel);
+    // Escape with nothing to cancel is left for the program as a key press.
+    text_command(view, null, Objc_Api.selector("cancelOperation:"));
+    assert(composition_events.count == 2);
     text_set_marked(view, null, native_string("marked"), .{}, .{});
     text_insert(view, null, native_string("仮名"), .{});
     assert(text_has_marked(view, null) == 0);

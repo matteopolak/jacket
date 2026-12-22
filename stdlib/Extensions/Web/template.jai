@@ -28,14 +28,46 @@ Template :: struct {
         array_add(*out.recorder.offsets, .{ out.recorder.start, count });
         array_add(*out.links, string.{ count, out.recorder.bytes.data + out.recorder.start });
     }
-    // Appends a typed template hole; unsupported types report at location.
-    value :: (out: *Out, v: $T, $attribute: bool, $raw: bool, $link: bool, $hole: string, $location: Source_Code_Location = #caller_location) {
+    // Starts the value of an attribute that holds a URL.
+    url_begin :: (out: *Out) {
+        out.recorder.url_start = out.data.count;
+        out.recorder.url_holed = false;
+    }
+    // Ends it. A URL that a hole took part in and that would run a script becomes `about:invalid`.
+    url_end :: (out: *Out, attribute: string) {
+        if !out.recorder.url_holed return;
+
+        url := slice(as_string(out), out.recorder.url_start, out.data.count - out.recorder.url_start);
+
+        if !runs_script(url) return;
+
+        log_error("Extensions/Web: a script URL in `%` was replaced with about:invalid", attribute);
+
+        out.data.count = out.recorder.url_start;
+        append(out, "about:invalid");
+
+        if out.record_links && (attribute == "href" || attribute == "src") {
+            out.recorder.bytes.count = out.recorder.start;
+            piece(out, "about:invalid");
+        }
+    }
+    // Appends a typed template hole. An unsupported type is reported at byte `offset` of the
+    // template `source`, which starts at `start`.
+    value :: (out: *Out, v: $T, $attribute: bool, $raw: bool, $parsed: string, $link: bool, $hole: string, $source: string, $offset: int, $start: Source_Code_Location) {
+        // `parsed` names an attribute whose value the browser reads again as script, markup, a style sheet or an
+        // instruction, so that escaping protects nothing; "" for any other place.
         #if T == Html {
-            append_html(out, v);
+            // A whole document: escaped here, and the browser gets back exactly this markup.
+            #if parsed == "`srcdoc`" escape_attribute(out, cast(string) v);
+            else append_html(out, v);
             #if link piece(out, cast(string) v);
         } else #if raw {
-            #run compiler_report(tprint("Web: hole `{%}` has type %; script/style holes require Html", hole, T), location);
+            #run report_hole(tprint("Web: hole `{%}` has type %; script/style holes require Html", hole, T), start, source, offset);
+        } else #if parsed.count && T == string {
+            #run report_hole(tprint("Web: hole `{%}` has type %; % attributes require Html", hole, T, parsed), start, source, offset);
         } else #if T == string {
+            // `Html` is the caller's word that the value is safe; anything else is checked.
+            #if attribute out.recorder.url_holed = true;
             #if attribute escape_attribute(out, v);
             else escape_text(out, v);
             #if link piece(out, v);
@@ -44,9 +76,104 @@ Template :: struct {
             append(out, text);
             #if link piece(out, text);
         } else {
-            #run compiler_report(tprint("Web: hole `{%}` has unsupported type %", hole, T), location);
+            #run report_hole(tprint("Web: hole `{%}` has unsupported type %", hole, T), start, source, offset);
         }
     }
+}
+
+// Whether a browser would run script for the URL `url`, read as it reads one: leading spaces and control characters
+// are dropped, tabs and line breaks are ignored anywhere, and the scheme's case does not matter. `data:` URLs are
+// refused unless they are a picture (not SVG), sound, video or a font.
+runs_script :: (url: string) -> bool {
+    start := 0;
+
+    while start < url.count && url[start] <= 32 start += 1;
+
+    scheme: [16] u8;
+    count := 0;
+    i := start;
+
+    while i < url.count {
+        c := url[i];
+
+        i += 1;
+
+        if c == 9 || c == 10 || c == 13 continue;
+        if c == #char ":" break;
+        if !word(c) && c != #char "+" && c != #char "." return false;
+        if count == scheme.count return false;
+
+        if c >= #char "A" && c <= #char "Z" c += 32;
+
+        scheme[count] = c;
+        count += 1;
+    }
+
+    name := string.{ count, scheme.data };
+
+    if name == "javascript" || name == "vbscript" return true;
+    if name != "data" return false;
+
+    // Tabs and line breaks are ignored in the media type as they are in the scheme.
+    head: [32] u8;
+    length := 0;
+
+    while i < url.count && length < head.count {
+        if url[i] != 9 && url[i] != 10 && url[i] != 13 {
+            head[length] = url[i];
+            length += 1;
+        }
+
+        i += 1;
+    }
+
+    media := lower(string.{ length, head.data });
+
+    for string.["image/", "audio/", "video/", "font/"] if begins_with(media, it) return begins_with(media, "image/svg");
+
+    return true;
+}
+
+// What an attribute's value is when the browser reads it a second time, after decoding it; "" when it is only text or
+// a URL. `tag_text` is the whole start tag, as the template has it.
+parsed_again :: (tag: string, attribute: string, tag_text: string) -> string {
+    if begins_with(attribute, "on") return "event handler";
+    if attribute == "srcdoc" return "`srcdoc`";
+    if attribute == "style" return "`style`";
+
+    // A refresh goes somewhere and a policy or cookie takes effect.
+    if tag == "meta" && attribute == "content" && contains(lower(tag_text), "http-equiv") return "`http-equiv` `content`";
+
+    // SVG animation writes these into another attribute, a link's address among them.
+    if (tag == "set" || tag == "animate") && (attribute == "to" || attribute == "from" || attribute == "by" || attribute == "values") return "SVG animation value";
+
+    return "";
+}
+
+// The start tag that begins at `start`, up to the first `>` outside quotes.
+start_tag :: (t: string, start: int) -> string {
+    quote: u8;
+
+    for start..t.count - 1 {
+        c := t[it];
+
+        if quote {
+            if c == quote quote = 0;
+        } else if c == #char "\"" || c == #char "'" {
+            quote = c;
+        } else if c == #char ">" {
+            return slice(t, start, it - start);
+        }
+    }
+
+    return slice(t, start, t.count - start);
+}
+
+// Attributes whose value a browser loads or follows as a URL.
+url_attribute :: (name: string) -> bool {
+    for string.["href", "src", "xlink:href", "action", "formaction", "data", "poster", "cite", "background", "ping", "manifest", "icon", "codebase"] if it == name return true;
+
+    return false;
 }
 
 Mode :: enum {
@@ -71,6 +198,8 @@ Scan :: struct {
     closing: bool;
     self_closing: bool;
     link: bool;
+    url: bool; // inside the value of an attribute that holds a URL
+    tag_start: int; // where the current start tag begins in the template
     tags: [..] string;
 }
 
@@ -112,6 +241,13 @@ quoted :: (s: string) -> string {
     B.append(*b, #char "\"");
 
     return builder_to_string(*b,, temp);
+}
+
+// Reports a problem at one byte of a template. Finding the byte reads the source file, so this
+// is only called once there is an error to report.
+report_hole :: (message: string, start: Source_Code_Location, source: string, offset: int) {
+    location, _ := Literal.location_of_byte(start, source, offset);
+    compiler_report(message, location);
 }
 
 fail :: (g: *Generator, offset: int, message: string) {
@@ -193,7 +329,10 @@ scan_byte :: (g: *Generator, text: string, i: int) {
     if s.mode == .TEXT {
         if c == #char "<" {
             if begins_with(advance(text, i), "<!--") s.mode = .COMMENT;
-            else s.mode = .TAG;
+            else {
+                s.mode = .TAG;
+                s.tag_start = i;
+            }
         }
     } else if s.mode == .TAG {
         if c == #char "/" s.closing = true;
@@ -231,23 +370,29 @@ scan_byte :: (g: *Generator, text: string, i: int) {
         if c == #char "\"" || c == #char "'" {
             s.quote = c;
             s.mode = .QUOTED;
-            recording := s.attribute == "href" || s.attribute == "src";
-            if recording {
+            if url_attribute(s.attribute) {
                 B.append(*g.literal, c);
                 flush(g);
-                s.link = true;
-                print_to_builder(*g.code, "%.Template.begin(%);\n", g.module_name, g.output);
+                s.url = true;
+                print_to_builder(*g.code, "%.Template.url_begin(%);\n", g.module_name, g.output);
+
+                if s.attribute == "href" || s.attribute == "src" {
+                    s.link = true;
+                    print_to_builder(*g.code, "%.Template.begin(%);\n", g.module_name, g.output);
+                }
 
                 return;
             }
         } else if !space(c) s.mode = .UNQUOTED;
     } else if s.mode == .QUOTED {
         if c == s.quote {
-            if s.link {
+            if s.url {
                 flush(g);
-                print_to_builder(*g.code, "%.Template.finish(%);\n", g.module_name, g.output);
+                print_to_builder(*g.code, "%.Template.url_end(%, %);\n", g.module_name, g.output, quoted(s.attribute));
+                if s.link print_to_builder(*g.code, "%.Template.finish(%);\n", g.module_name, g.output);
             }
 
+            s.url = false;
             s.link = false;
             s.quote = 0;
             s.attribute = "";
@@ -359,14 +504,14 @@ compile_template :: (t: string, loc: Code) -> string {
 
     g.location = .{ fully_pathed_filename = root.enclosing_load.fully_pathed_filename, line_number = root.l0, character_number = root.c0 };
     call := cast(*Code_Procedure_Call) root;
-    args := call.arguments_sorted;
+    args := call.arguments_unsorted;
 
     if args.count < 2 {
         fail(*g, 0, "cannot inspect html arguments");
         return "";
     }
 
-    dest := args[0];
+    dest := args[0].expression;
     output := "";
 
     if dest.kind == .IDENT output = (cast(*Code_Ident) dest).name;
@@ -380,13 +525,13 @@ compile_template :: (t: string, loc: Code) -> string {
         return "";
     }
 
-    if args[1].kind == .LITERAL g.node = cast(*Code_Literal) args[1];
+    if args[1].expression.kind == .LITERAL g.node = cast(*Code_Literal) args[1].expression;
 
     g.output = output;
     g.module_name = "__web";
     while contains(t, g.module_name) || contains(output, g.module_name) g.module_name = tprint("%_", g.module_name);
 
-    print_to_builder(*g.code, "{ % :: #import \"Extensions/Web\";\n", g.module_name);
+    print_to_builder(*g.code, "{ % :: #import \"Extensions/Web\";\n%_source :: %;\n", g.module_name, g.module_name, quoted(t));
     i := 0;
     while i < t.count && !g.failed {
         if t[i] != #char "{" {
@@ -433,10 +578,20 @@ compile_template :: (t: string, loc: Code) -> string {
                     break;
                 }
 
-                location := g.location;
-                if g.node location, _ = Literal.location_of_byte(g.node, i);
+                // The hole's place in the source is only looked up to report a type error: it
+                // reads the file, which not every machine can do for every target.
+                start := g.location;
 
-                print_to_builder(*g.code, "%.Template.value(%, (%), %, %, %, %, .{fully_pathed_filename = %, line_number = %, character_number = %});\n", g.module_name, g.output, h, mode == .QUOTED, mode == .RAW, g.scan.link, quoted(h), quoted(location.fully_pathed_filename), location.line_number, location.character_number);
+                if g.node {
+                    start.line_number = g.node.l0;
+                    start.character_number = g.node.c0;
+                }
+
+                parsed := "";
+
+                if mode == .QUOTED parsed = parsed_again(g.scan.name, g.scan.attribute, start_tag(t, g.scan.tag_start));
+
+                print_to_builder(*g.code, "%.Template.value(%, (%), %, %, %, %, %, %_source, %, .{fully_pathed_filename = %, line_number = %, character_number = %});\n", g.module_name, g.output, h, mode == .QUOTED, mode == .RAW, quoted(parsed), g.scan.link, quoted(h), g.module_name, i, quoted(start.fully_pathed_filename), start.line_number, start.character_number);
             }
         }
 
