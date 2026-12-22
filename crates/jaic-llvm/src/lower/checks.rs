@@ -70,23 +70,22 @@ impl<'ctx> Backend<'ctx, '_> {
             return p;
         }
 
-        let name = format!("__jaic_check_file.{file}");
-        let pointer = if let Some(g) = self.module.get_global(&name) {
-            g.as_pointer_value()
-        } else {
-            let path = self
-                .program
-                .file_paths
-                .get(file as usize)
-                .map_or_default(|p| jaic::display_path(std::path::Path::new(p)));
-            let text = self.ctx.const_string(path.as_bytes(), true);
-            let g = self.module.add_global(text.get_type(), None, &name);
+        let path = self
+            .program
+            .file_paths
+            .get(file as usize)
+            .map_or_default(|p| jaic::display_path(std::path::Path::new(p)));
+        let text = self.ctx.const_string(path.as_bytes(), true);
+        // The file's number is no part of the name: it follows the order files were loaded in.
+        // LLVM numbers the names in the order the module uses them.
+        let g = self
+            .module
+            .add_global(text.get_type(), None, "__jaic_check_file");
 
-            g.set_initializer(&text);
-            g.set_constant(true);
-            g.set_linkage(Linkage::Private);
-            g.as_pointer_value()
-        };
+        g.set_initializer(&text);
+        g.set_constant(true);
+        g.set_linkage(Linkage::Private);
+        let pointer = g.as_pointer_value();
 
         self.check_files.borrow_mut().insert(file, pointer);
         pointer

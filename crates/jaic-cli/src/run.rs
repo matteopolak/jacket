@@ -629,6 +629,8 @@ fn host_options(cli: &Cli, stdlib: &Path, main: &Path) -> Options {
     // Native output and a compile-time debugger have a use for variable and type descriptions.
     options.debug_info = cli.mode == Mode::Build || cli.tuning.debug_compile_time.is_some();
 
+    options.names_without_positions = cli.tuning.module_units;
+
     if cli.backtrace_on_crash && options.os != TargetOs::Wasm {
         options.backtrace_on_crash = true;
     }

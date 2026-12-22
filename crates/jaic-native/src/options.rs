@@ -81,6 +81,46 @@ pub struct Options {
     pub codegen: Codegen,
     /// Where a backend that can keep compiled functions between builds keeps them.
     pub code_store: Option<CodeStore>,
+    /// Where the objects of `Codegen::module_units` are kept between builds.
+    pub object_cache: Option<ObjectCache>,
+}
+
+/// A folder LLVM's objects are kept in between builds, each by a key made from all of what it is
+/// compiled from (`jaic-llvm`'s `object_cache.rs`).
+///
+/// The backend may be a library with an allocator of its own (`backend.rs`), so it is told where
+/// the folder is and opens it itself; only the counts are shared.
+#[derive(Clone, Debug)]
+pub struct ObjectCache {
+    pub root: PathBuf,
+    /// Names the build of the code generator: a hash of the file it is in.
+    pub build: u64,
+    counts: std::sync::Arc<[std::sync::atomic::AtomicU64; 2]>,
+}
+
+impl ObjectCache {
+    /// The objects the code generator `build` keeps under `root`.
+    #[must_use]
+    pub fn new(root: PathBuf, build: u64) -> ObjectCache {
+        ObjectCache {
+            root,
+            build,
+            counts: std::sync::Arc::default(),
+        }
+    }
+
+    /// Notes that an object was found, or that it was not and is made.
+    pub fn count(&self, found: bool) {
+        self.counts[usize::from(!found)].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// How many objects were found and how many were made, since this cache was opened.
+    #[must_use]
+    pub fn counts(&self) -> (u64, u64) {
+        let read = |i: usize| self.counts[i].load(std::sync::atomic::Ordering::Relaxed);
+
+        (read(0), read(1))
+    }
 }
 
 /// A place compiled functions are kept between builds, by a key the backend makes from
@@ -173,6 +213,9 @@ pub struct Codegen {
     pub single_unit: bool,
     /// `-codegen_units N` (`[experimental] codegen_units`): exactly this many code modules.
     pub units: Option<usize>,
+    /// `-module_units`: an optimized build is divided by source folder and not by size, so an edit
+    /// changes few of the modules (`jaic-llvm`'s `module_units.rs`).
+    pub module_units: bool,
     /// `-dev_split_units N`: split an optimized module into this many objects however small it
     /// is (tests force a split of programs far below the threshold).
     pub split_units: Option<usize>,

@@ -90,9 +90,6 @@ By default jaic builds a native executable. Options may come before or after the
 | `-emit_references <file>` | with -check, write one JSON line to the file for each use, in the program's own files, of a standard library declaration (its module, name, kind and where it is declared and used) |
 | `-no_workspace_output` | (-interp only) do not write what a metaprogram's workspaces ask for |
 | `-codegen_units <n>` | generate code as exactly &lt;n&gt; modules (1 is -no_split; only a build uses it) |
-| `-threads <n>` | threads in the pool that code generation and other parallel work share (default: one per core) |
-| `-parse_threads <n>` | threads that parse files ahead of the checker (0 parses serially) |
-| `-serial_parse` | parse every file on the checking thread |
 
 ##### Plugins
 
@@ -139,6 +136,10 @@ By default jaic builds a native executable. Options may come before or after the
 
 | Option | Meaning |
 | --- | --- |
+| `-module_units` | divide an optimized build into one code module per source folder, so that with -cache the next build only optimizes the modules an edit changed |
+| `-threads <n>` | threads in the pool that code generation and other parallel work share (default: one per core) |
+| `-parse_threads <n>` | threads that parse files ahead of the checker (0 parses serially) |
+| `-serial_parse` | parse every file on the checking thread |
 | `-cache <dir>` | keep what the compiler learns about the library in this folder between runs, so the next compile of a program that uses it starts from it (removed with `jacket clean`) |
 
 ##### Environment

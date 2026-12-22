@@ -25,7 +25,7 @@ use inkwell::module::{Linkage, Module};
 use inkwell::values::{FunctionValue, GlobalValue, IntValue, PointerValue};
 use jaic::abi::Arch;
 use jaic::fxhash::HashMap;
-use jaic::ir::Program;
+use jaic::ir::{Callee, Inst, Program};
 
 pub(crate) use self::error::Error;
 pub(crate) use self::plan::{LowerOptions, Plan, Shard, lower_program};
@@ -97,11 +97,10 @@ impl<'ctx> Backend<'ctx, '_> {
         }
 
         // Intrinsics are declared by name as lowering meets them; a program symbol of the same
-        // name has to exist first, or LLVM would rename it.
-        for (&symbol, &id) in &self.foreign_ids {
-            if symbol.starts_with("llvm.") {
-                self.foreign(id);
-            }
+        // name has to exist first, or LLVM would rename it. By name, and only those this module
+        // uses: what another module calls is no part of this one.
+        for id in self.intrinsics_used() {
+            self.foreign(id);
         }
 
         self.init_globals()?;
@@ -133,8 +132,10 @@ impl<'ctx> Backend<'ctx, '_> {
             }
         }
 
-        for (i, &import) in self.imported.iter().enumerate() {
-            if import && let Some(func) = &self.program.funcs[i] {
+        for i in self.funcs_in_key_order() {
+            if self.imported.get(i).copied().unwrap_or(false)
+                && let Some(func) = &self.program.funcs[i]
+            {
                 let f = self.func(i).expect("declared");
 
                 self.define_function(func, f)
@@ -160,6 +161,46 @@ impl<'ctx> Backend<'ctx, '_> {
 
         order.sort_by_key(|&i| (keys.get(i).copied().unwrap_or(0), i));
         order
+    }
+
+    /// The LLVM intrinsics the program names (`#intrinsic "llvm.x"`) that the functions this
+    /// module lowers refer to, one id for each, in the order of their names.
+    fn intrinsics_used(&self) -> Vec<usize> {
+        let mut used: Vec<(&str, usize)> = Vec::new();
+
+        for (i, func) in self.program.funcs.iter().enumerate() {
+            let Some(func) = func else {
+                continue;
+            };
+
+            if !self.owns_func(i) && !self.imported.get(i).copied().unwrap_or(false) {
+                continue;
+            }
+
+            for inst in func.blocks.iter().flat_map(|b| &b.insts) {
+                let id = match inst {
+                    Inst::ForeignAddr {
+                        foreign, ..
+                    } => foreign,
+                    Inst::Call(call) => match &call.callee {
+                        Callee::Foreign(id) => id,
+                        _ => continue,
+                    },
+                    _ => continue,
+                };
+                let symbol = self.program.foreigns[id.0 as usize].symbol.as_str();
+
+                if symbol.starts_with("llvm.")
+                    && let Some(&first) = self.foreign_ids.get(symbol)
+                {
+                    used.push((symbol, first));
+                }
+            }
+        }
+
+        used.sort_unstable();
+        used.dedup();
+        used.into_iter().map(|(_, id)| id).collect()
     }
 
     /// compiler-rt's `__multi3` (128-bit multiply), as a weak definition. wasm has no

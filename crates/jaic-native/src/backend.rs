@@ -132,6 +132,7 @@ pub unsafe fn serve(
 pub struct Backend {
     emit: EmitFn,
     version: String,
+    path: PathBuf,
     /// Keeps `emit` loaded.
     _library: libloading::Library,
 }
@@ -239,6 +240,7 @@ pub fn load_from(path: &Path) -> Result<Backend, String> {
     Ok(Backend {
         emit,
         version,
+        path: path.to_path_buf(),
         _library: library,
     })
 }
@@ -247,6 +249,11 @@ impl Backend {
     /// The version of the LLVM the library links (`23.1.0`).
     pub fn version(&self) -> &str {
         &self.version
+    }
+
+    /// The file the library was opened from.
+    pub fn path(&self) -> &Path {
+        &self.path
     }
 
     fn run(

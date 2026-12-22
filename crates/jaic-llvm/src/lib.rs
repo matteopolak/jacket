@@ -33,6 +33,12 @@
 //! - A small function of another module (at most 200 IR instructions, plus a budget of 12% of the module) is copied as `available_externally` for inlining. `inline` functions are copied everywhere. Small read-only globals are copied too.
 //! - `inline_cuts` stops one driver function (`main`, a test runner) from absorbing the program: past `INLINE_CAP` (4,000 estimated instructions) its largest inlinable callees are marked `noinline`.
 //!
+//! **Dividing by source folder** (`module_units.rs`, `-module_units`). For building again after an edit: a unit is a folder, not a size, so an edit leaves most units as they were. A function whose callers are all in one other unit joins it, and a function of at most 100 IR instructions (`COPY_MAX`, halved for each copy it is reached through) is copied into the units that call it. The names of the functions do not hold where in a file they are written (`Options::names_without_positions`). A build with more than one folder may run about 1% more instructions than one module. Not for `-codegen_units`, sanitizers, wasm or `output_*` options.
+//!
+//! - With `-cache` the objects are kept (`object_cache.rs` lists what their key holds and why nothing else matters). Each unit is optimized from its bitcode read back, with or without a cache, so both give the same bytes. `-verbose` prints how many objects were kept and made.
+//! - A line added to a file moves the line numbers of what follows it in checks and debug information, so it makes the units that hold that code again; an edit within a line does not.
+//! - `COPY_MAX` is a balance: 50 loses the inlining of `Byte_Search.find` into the regex loop of `examples/seek`, and 200 lets a line added to `Basic` make over a quarter of the units again.
+//!
 //! **Dead and cold code** (`partition::classify`). Code reached from the entry points (`main`, `#program_export`s and the check reporter) is live; the rest (procedures only compile-time code ran) is not lowered at all. Live code reached only through a procedure with the `@Cold` note, or through the check reporter every failed check calls, is cold. Cold code goes to a module of its own, written at `-O0` (no passes, `FastISel`) while the others run the pipeline; calls into it are never inlined, and the `@Cold` procedures and the check reporter are marked `cold` so the optimizer moves the calling branches out of line. A program with less than `COLD_MIN` (2,000) cold instructions keeps them in the optimised modules. This applies when the build would be split anyway: not for `-codegen_units 1`, sanitizers, IR output or wasm.
 //!
 //! **Splitting after the optimizer** (`split.rs`). A program too small to divide is optimised as one module, then machine code generation runs in parallel (one unit per 3,500 LLVM instructions, `INSTS_PER_UNIT`, at most 8, `MAX_UNITS`). The code is the same whatever the count. `strip_body` must delete whole blocks, not instructions one at a time, or debug records land on the wrong function and LLVM crashes.
@@ -85,8 +91,8 @@
 //!
 //! ## Options and constants
 //!
-//! - `-dev_verify_ir`, `-codegen_units N` (`-no_split` is 1, for whole-program optimisation), `-dev_split_units N`, `[experimental] codegen_units` in `jacket.toml`.
-//! - Constants: `INSTS_PER_UNIT`, `UNITS_PER_CORE`, `OPT_INSTS_PER_UNIT`, `MAX_OPT_UNITS`, `COLD_MIN` (`emit.rs`), `INSTS_PER_UNIT`, `MAX_UNITS` (`split.rs`), `IMPORT_MAX`, `IMPORT_BUDGET_PERCENT`, `INLINE_CAP`, `INLINE_SMALL` (`partition.rs`).
+//! - `-dev_verify_ir`, `-codegen_units N` (`-no_split` is 1, for whole-program optimisation), `-dev_split_units N`, `-module_units`, `[experimental] codegen_units` in `jacket.toml`.
+//! - Constants: `INSTS_PER_UNIT`, `UNITS_PER_CORE`, `OPT_INSTS_PER_UNIT`, `MAX_OPT_UNITS`, `COLD_MIN` (`emit.rs`), `INSTS_PER_UNIT`, `MAX_UNITS` (`split.rs`), `IMPORT_MAX`, `IMPORT_BUDGET_PERCENT`, `INLINE_CAP`, `INLINE_SMALL` (`partition.rs`), `COPY_MAX`, `COPY_DEPTH` (`module_units.rs`).
 //! - `-O0..-O3`, `-emit_ir file.ll`, `-no_debug_info`, `-sanitize`, `-os`, `-target triple`.
 //! - Building needs `llvm-sys` (or `LLVM_PREFIX`) pointing at the pinned LLVM.
 //!
@@ -98,14 +104,16 @@ mod emit;
 mod llvm_c;
 mod lower;
 mod machine;
+mod module_units;
+mod object_cache;
 mod partition;
 mod simd;
 mod split;
 
 pub use jaic_native::{
-    Codegen, LinkInputs, LinkRequest, OptLevel, Options, SANCOV_PASS, Sanitize, WasmLink, archive,
-    check_sanitizer_target, fix_malloc_zone_for_fork, link, link_failure, link_inputs, link_wasm,
-    linker_not_run, used_libraries, write_dsym,
+    Codegen, LinkInputs, LinkRequest, ObjectCache, OptLevel, Options, SANCOV_PASS, Sanitize,
+    WasmLink, archive, check_sanitizer_target, fix_malloc_zone_for_fork, link, link_failure,
+    link_inputs, link_wasm, linker_not_run, used_libraries, write_dsym,
 };
 
 pub use self::emit::{emit_object, emit_objects};

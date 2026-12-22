@@ -61,6 +61,7 @@ fn object(source: &str, target: &str, debug_info: bool, store: Option<&CodeStore
         target: Some(target.parse().unwrap()),
         debug_info,
         code_store: store.cloned(),
+        object_cache: None,
         ..Default::default()
     };
 

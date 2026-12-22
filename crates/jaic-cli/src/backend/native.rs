@@ -70,6 +70,26 @@ mod generate {
         Ok(objects)
     }
 
+    /// The objects this build's LLVM code generator keeps under `root`. They are its own: it is
+    /// named by the contents of the file it is in.
+    #[cfg_attr(not(feature = "lazy-llvm"), expect(clippy::unnecessary_wraps))]
+    pub(super) fn object_cache(root: PathBuf) -> Result<jaic_native::ObjectCache, String> {
+        use jaic::sema::unit_cache::disk;
+
+        let folder = jacket_config::jaic_cache_dir().ok();
+        let build = disk::build_stamp(folder.as_deref());
+        #[cfg(feature = "lazy-llvm")]
+        let build = {
+            let library = backend()?.path();
+            let stamp = disk::remembered_stamp(folder.as_deref().unwrap_or(&root), library)
+                .ok_or_else(|| format!("could not read `{}`", library.display()))?;
+
+            build.rotate_left(32) ^ stamp
+        };
+
+        Ok(jaic_native::ObjectCache::new(root, build))
+    }
+
     /// Cranelift's objects, or (inner `Err`) why it cannot write this build.
     fn cranelift(
         program: &mut Program,
@@ -189,6 +209,7 @@ pub(crate) fn native_backend(
 ) -> NativeBackend {
     NativeBackend {
         code_store: cache.map(jaic_native::CodeStore::new),
+        objects: cli.tuning.cache.clone().filter(|_| cli.tuning.module_units),
         codegen: cli.backend,
         unoptimized_codegen: cli.unoptimized_backend,
         emit_ir: cli.emit_ir.clone(),
@@ -215,6 +236,7 @@ pub(crate) fn native_backend(
 #[derive(Clone, Default)]
 struct CodegenSwitches {
     units: Option<usize>,
+    module_units: bool,
     split_units: Option<usize>,
     verify_ir: bool,
     o0_passes: Option<String>,
@@ -225,6 +247,7 @@ impl CodegenSwitches {
     fn codegen(&self) -> jaic_native::Codegen {
         jaic_native::Codegen {
             units: self.units,
+            module_units: self.module_units,
             split_units: self.split_units,
             verify_ir: self.verify_ir.then_some(true),
             o0_passes: self.o0_passes.clone(),
@@ -236,6 +259,7 @@ impl CodegenSwitches {
 fn codegen_switches(tuning: &jaic_cli_args::tuning::Tuning) -> CodegenSwitches {
     CodegenSwitches {
         units: tuning.codegen_units,
+        module_units: tuning.module_units,
         split_units: tuning.split_units,
         verify_ir: tuning.verify_ir,
         o0_passes: tuning.o0_passes.clone(),
@@ -246,6 +270,8 @@ fn codegen_switches(tuning: &jaic_cli_args::tuning::Tuning) -> CodegenSwitches {
 pub(crate) struct NativeBackend {
     /// Where compiled functions are kept between builds, when the build has a cache folder.
     code_store: Option<jaic_native::CodeStore>,
+    /// The cache folder, where the objects of a `-module_units` build are kept as well.
+    objects: Option<PathBuf>,
     /// `-backend`: which code generator writes the objects; `None` picks by optimization level.
     codegen: Option<jaic_cli_args::cli::CodegenBackend>,
     /// `-unoptimized_backend`: the code generator of an unoptimized build `-backend` leaves open.
@@ -455,6 +481,12 @@ impl NativeBackend {
             features: non_empty(&settings.llvm_features),
             codegen,
             code_store: self.code_store.clone(),
+            object_cache: self
+                .objects
+                .clone()
+                .filter(|_| opt_level != OptLevel::O0)
+                .map(generate::object_cache)
+                .transpose()?,
         };
         // An unoptimized macOS executable or library keeps its objects, in `.build/` beside the
         // output (or in the intermediate directory): the debugger reads the DWARF from them
@@ -679,6 +711,12 @@ impl OutputBackend for NativeBackend {
 
         if let Some(store) = &options.code_store {
             store.flush();
+        }
+
+        if let Some(cache) = &options.object_cache {
+            let (kept, made) = cache.counts();
+
+            jaic::progress::tool("Objects", &format!("{kept} kept, {made} made"), true);
         }
 
         if whole {

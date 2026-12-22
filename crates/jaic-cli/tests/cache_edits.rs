@@ -1,7 +1,9 @@
 //! Ours: a build with `-cache` after an edit gives the functions, the output and the diagnostics
 //! a build without a cache gives, whatever kind of declaration was edited, and what it kept
 //! before the edit does not show in it. The data of the two is not compared: a build that took
-//! an answer from the cache does not make the constants that computing it made.
+//! an answer from the cache does not make the constants that computing it made. With
+//! `-module_units` nothing of that reaches the code generator, and the whole executables are
+//! compared.
 use std::path::{Path, PathBuf};
 
 /// A variable every C library of the OS exports: Windows's has no `environ` to link.
@@ -95,6 +97,12 @@ const EDITS: &[Edit] = &[
         "return a + 1;\n}\n\nsmall",
         "return a + 100;\n}\n\nsmall",
         "103 8 2",
+    ),
+    (
+        "a longer body",
+        "return a + 1;\n}\n\nsmall",
+        "b := a;\n    return b + 200;\n}\n\nsmall",
+        "203 8 2",
     ),
     (
         "a signature",
@@ -201,6 +209,8 @@ struct Built {
     /// The executable's functions in the order they are placed, when there is one that lists
     /// them ([`lists_functions`]).
     functions: Vec<String>,
+    /// The executable, for a build whose bytes do not depend on what was cached.
+    bytes: Vec<u8>,
     /// What the compiler wrote, and what the program printed.
     text: String,
 }
@@ -238,6 +248,7 @@ fn build(dir: &Path, library: &Path, cache: Option<&Path>, flags: &[&str]) -> Bu
     if !output.status.success() {
         return Built {
             functions: Vec::new(),
+            bytes: Vec::new(),
             text: format!("error\n{text}"),
         };
     }
@@ -248,6 +259,11 @@ fn build(dir: &Path, library: &Path, cache: Option<&Path>, flags: &[&str]) -> Bu
     Built {
         functions: if lists_functions(flags) {
             test_support::toolchain::function_symbols(&exe)
+        } else {
+            Vec::new()
+        },
+        bytes: if flags.contains(&"-module_units") && flags.iter().any(|f| f.starts_with("-O")) {
+            std::fs::read(&exe).unwrap()
         } else {
             Vec::new()
         },
@@ -320,7 +336,7 @@ fn edits_agree(edits: &[Edit], flags: &[&str]) {
 
         assert_eq!(kept.text, clean.text);
         assert!(
-            kept.functions == clean.functions,
+            kept.functions == clean.functions && kept.bytes == clean.bytes,
             "{flags:?}: a cached build differs"
         );
     }
@@ -345,7 +361,7 @@ fn edits_agree(edits: &[Edit], flags: &[&str]) {
         );
         assert_eq!(cached.text, alone.text, "{flags:?}: {what}");
         assert!(
-            cached.functions == alone.functions,
+            cached.functions == alone.functions && cached.bytes == alone.bytes,
             "{flags:?}: {what}: the functions differ"
         );
 
@@ -354,7 +370,7 @@ fn edits_agree(edits: &[Edit], flags: &[&str]) {
 
         assert_eq!(back.text, clean.text, "{flags:?}: {what} taken back");
         assert!(
-            back.functions == clean.functions,
+            back.functions == clean.functions && back.bytes == clean.bytes,
             "{flags:?}: {what} taken back differs"
         );
     }
@@ -428,6 +444,143 @@ fn a_cached_optimized_build_after_a_late_edit_is_the_clean_build() {
     edits_agree(&EDITS[EDITS.len() / 2..], &["-O2"]);
 }
 
+#[test]
+fn module_units_after_an_early_edit_are_the_clean_build() {
+    edits_agree(&EDITS[..EDITS.len() / 2], &["-O2", "-module_units"]);
+}
+
+#[test]
+fn module_units_after_a_late_edit_are_the_clean_build() {
+    edits_agree(&EDITS[EDITS.len() / 2..], &["-O2", "-module_units"]);
+}
+
+/// How many objects a `-module_units` build took from the cache and how many it made.
+fn objects(dir: &Path, library: &Path, cache: &Path, scramble: Option<&str>) -> (u64, u64) {
+    let mut command = test_support::jaic!();
+
+    command
+        .env("JAIC_STDLIB", library)
+        .args(["-O2", "-module_units", "-verbose", "-exe"])
+        .arg(dir.join("program"))
+        .arg("-cache")
+        .arg(cache)
+        .arg(dir.join("program.jai"))
+        .current_dir(dir);
+
+    if let Some(seed) = scramble {
+        command.env("JAIC_PROC_SCRAMBLE", seed);
+    }
+
+    let output = command.output().unwrap();
+    let text = String::from_utf8_lossy(&output.stderr).into_owned()
+        + &String::from_utf8_lossy(&output.stdout);
+    let line = text
+        .lines()
+        .find(|line| line.contains(" kept, "))
+        .unwrap_or_else(|| panic!("no count of objects in {text}"));
+    let numbers: Vec<u64> = line
+        .split_whitespace()
+        .filter_map(|word| word.parse().ok())
+        .collect();
+
+    assert_eq!(numbers.len(), 2, "{line}");
+    (numbers[0], numbers[1])
+}
+
+/// An object is made again only when its own module changed: not for an edit elsewhere, for the
+/// numbers the compiler gave the procedures, or for a line that moved.
+#[test]
+fn an_edit_makes_the_objects_it_changes() {
+    let dir = test_support::TempDir::new("cache-objects");
+    let dir = std::fs::canonicalize(dir.path()).unwrap();
+    let library = library(&dir);
+    let cache = dir.join("cache");
+    let write = |text: &str| std::fs::write(library.join("Edited/module.jai"), text).unwrap();
+    let count = |scramble| objects(&dir, &library, &cache, scramble);
+
+    std::fs::write(dir.join("program.jai"), PROGRAM).unwrap();
+    write(MODULE);
+
+    let (kept, all) = count(None);
+
+    assert_eq!(kept, 0);
+    assert!(all >= 5, "{all} modules");
+    assert_eq!(count(None), (all, 0), "nothing changed");
+    assert_eq!(count(Some("7")), (all, 0), "other procedure numbers");
+
+    // The edited body is small: it is in its caller's module, and in no other.
+    write(&MODULE.replace("return a + 1;\n}\n\nsmall", "return a + 9;\n}\n\nsmall"));
+    let (_, made) = count(None);
+
+    assert!((1..=2).contains(&made), "a body: {made} of {all} made");
+
+    // Lines the program does not name in its messages.
+    write(&format!("// A line.\n// Another.\n{MODULE}"));
+    let (_, made) = count(None);
+
+    assert!(made <= 2, "moved lines: {made} of {all} made");
+
+    write(MODULE);
+    assert_eq!(count(None), (all, 0), "the edits taken back");
+}
+
+/// A body that is copied into other modules is part of each: all of them are made again when it
+/// changes. So is a module whose function stops being called from outside it.
+#[test]
+fn a_changed_import_or_export_makes_every_module_it_reaches() {
+    const FLAGS: &[&str] = &["-O2", "-module_units"];
+
+    let dir = test_support::TempDir::new("cache-imports");
+    let dir = std::fs::canonicalize(dir.path()).unwrap();
+    let library = library(&dir);
+    let cache = dir.join("cache");
+    let module = library.join("Edited/module.jai");
+    let more = dir.join("more/more.jai");
+    let shared = "shared :: (a: s64) -> s64 { return a * 7 + 1; }\n";
+    // Data points at `more`, so it stays in its own module and does not move to its caller's.
+    let calls = "#scope_export\ntable := more;\n\
+                 more :: (a: s64) -> s64 { return shared(a) ^ 5; }\n";
+    let same = |what: &str| {
+        let cached = build(&dir, &library, Some(&cache), FLAGS);
+        let alone = build(&dir, &library, None, FLAGS);
+
+        assert_eq!(cached.text, alone.text, "{what}");
+        assert!(
+            cached.bytes == alone.bytes,
+            "{what}: a cached build differs"
+        );
+        cached.text
+    };
+
+    std::fs::create_dir_all(dir.join("more")).unwrap();
+    std::fs::write(
+        dir.join("program.jai"),
+        "#import \"Basic\";\n#import \"Edited\";\n#load \"more/more.jai\";\n\
+         main :: () { n := get_command_line_arguments().count; print(\"% %\\n\", shared(n), table(n)); }\n",
+    )
+    .unwrap();
+    std::fs::write(&module, shared).unwrap();
+    std::fs::write(&more, calls).unwrap();
+
+    let (_, all) = objects(&dir, &library, &cache, None);
+
+    assert!(same("nothing changed").contains("8 13"));
+
+    // The function's own module, the program's and `more`'s.
+    std::fs::write(&module, shared.replace("+ 1", "+ 2")).unwrap();
+    assert_eq!(objects(&dir, &library, &cache, None), (all - 3, 3));
+    assert!(same("a copied body").contains("9 12"));
+
+    // Only the program calls it now, so it is the program's own and its module has nothing.
+    std::fs::write(&module, shared).unwrap();
+    std::fs::write(&more, calls.replace("shared(a)", "(a + 1)")).unwrap();
+
+    let (_, made) = objects(&dir, &library, &cache, None);
+
+    assert_eq!(made, 2, "the program and `more`");
+    assert!(same("a function no longer exported").contains("8 7"));
+}
+
 /// One cache serves builds with different flags, and none takes what another's flags made.
 #[test]
 fn builds_with_other_flags_over_one_cache_are_the_clean_builds() {
@@ -438,13 +591,17 @@ fn builds_with_other_flags_over_one_cache_are_the_clean_builds() {
     std::fs::write(dir.path().join("program.jai"), PROGRAM).unwrap();
     std::fs::write(library.join("Edited/module.jai"), MODULE).unwrap();
 
-    let flags: [&[&str]; 6] = [
+    let flags: [&[&str]; 10] = [
         &[],
         &["-no_debug_info"],
         &["-O1"],
         &["-O2"],
         &["-O2", "-no_debug_info"],
         &["-O2", "-codegen_units", "3"],
+        &["-module_units"],
+        &["-O1", "-module_units"],
+        &["-O2", "-module_units"],
+        &["-O2", "-module_units", "-no_debug_info"],
     ];
     let clean: Vec<Built> = flags
         .iter()
@@ -462,7 +619,7 @@ fn builds_with_other_flags_over_one_cache_are_the_clean_builds() {
             );
             assert_eq!(cached.text, clean.text, "{flags:?}");
             assert!(
-                cached.functions == clean.functions,
+                cached.functions == clean.functions && cached.bytes == clean.bytes,
                 "{flags:?}: the functions differ"
             );
         }

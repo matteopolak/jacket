@@ -11,6 +11,7 @@ description = "LLVM backend for the jaic compiler core: lowers jaic IR to native
 jaic = { path = "../jaic" }
 jaic-native = { path = "../jaic-native" }
 inkwell.workspace = true
+sha2 = "=0.11.3"
 # Linked through inkwell; a direct dependency so build.rs sees `DEP_LLVM_23_CONFIG_PATH`.
 llvm-sys.workspace = true
 

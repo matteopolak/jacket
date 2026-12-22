@@ -15,6 +15,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 pub(crate) mod debuginfo;
+mod loaded_file;
 pub(crate) mod modules;
 
 use inkwell::builder::{Builder, BuilderError};
@@ -22,6 +23,29 @@ use inkwell::context::{AsContextRef, Context};
 use inkwell::module::Module;
 use inkwell::targets::TargetMachine;
 use inkwell::values::{AsValueRef, IntValue, PointerValue};
+
+pub(crate) use self::loaded_file::shared_library;
+
+/// Where the code of the LLVM this process calls is.
+pub(crate) enum Llvm {
+    /// Linked into the file that holds this crate.
+    InThisFile,
+    /// In this shared library.
+    File(std::path::PathBuf),
+    /// It cannot be told.
+    Unknown,
+}
+
+/// The version of the LLVM that is loaded: major, minor and patch.
+pub(crate) fn version() -> (u32, u32, u32) {
+    let (mut major, mut minor, mut patch) = (0, 0, 0);
+
+    // SAFETY: LLVM writes one number through each pointer.
+    unsafe {
+        inkwell::llvm_sys::core::LLVMGetVersion(&raw mut major, &raw mut minor, &raw mut patch);
+    }
+    (major, minor, patch)
+}
 
 /// `base + offset` bytes: an `i8` GEP, which is plain pointer arithmetic.
 pub(crate) fn byte_gep<'ctx>(

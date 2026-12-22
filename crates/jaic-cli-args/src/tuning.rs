@@ -20,6 +20,9 @@ pub struct Tuning {
         section = "Output (building only)"
     )]
     pub codegen_units: Option<usize>,
+    /// divide an optimized build into one code module per source folder, so that with -cache the next build only optimizes the modules an edit changed
+    #[arg(name = "-module_units", section = "Compile speed")]
+    pub module_units: bool,
     // The size of the shared thread pool, which `-j` sets as well (`-j 0` leaves it at one thread
     // per core).
     /// threads in the pool that code generation and other parallel work share (default: one per core)

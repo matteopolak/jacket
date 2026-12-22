@@ -7,6 +7,8 @@
 //! - **Compile-time answers:** the value a `#run` gave and what a `#modify` block did (`runs.rs`).
 //! - **Compiled functions:** the machine code of one function (`jaic-cranelift/src/record.rs`).
 //!
+//! The objects of a `-module_units` build are kept below the same folder, in `objects`, by the LLVM backend itself (`jaic-llvm/src/object_cache.rs`): their key says all they were made from, so they belong to no state of the library.
+//!
 //! They are held in memory by a [`UnitCache`], which every compile given the same cache shares, as `jailsp`'s workers do (bounded in bytes, 64 MiB by default, least recently used first), and, when a disk store is attached, in files that outlive the process. `jaic -cache DIR` attaches the store `DIR`; `jacket build`, `run` and `test` pass `<output folder>/cache/units`.
 //!
 //! The rule that shapes everything: a hit must give exactly what a compile without the cache gives, so any doubt is a miss. What cannot be replayed is declared from source every time.
