@@ -19,6 +19,17 @@ pub(super) enum Marked {
     Nowhere,
 }
 
+impl Marked {
+    /// The system the file is compiled for when `host` is asked for, if it runs on any.
+    pub(super) fn system(&self, host: (TargetOs, TargetCpu)) -> Option<(TargetOs, TargetCpu)> {
+        match *self {
+            Marked::Host => Some(host),
+            Marked::Other(os, cpu) => Some((os, cpu)),
+            Marked::Nowhere => None,
+        }
+    }
+}
+
 /// Where to compile a program given the notes in its header: the host's OS before others, the
 /// host's CPU before others.
 pub(super) fn marked_target(notes: &TargetNotes, host_os: TargetOs, host_cpu: TargetCpu) -> Marked {

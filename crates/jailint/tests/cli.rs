@@ -576,3 +576,81 @@ fn unit_test_files_of_a_folder_are_compiled_together() {
 
     assert!(!err.contains("did not compile completely"), "{err}");
 }
+
+/// What jailint finds in `args` run in `dir`: the findings, then the summary.
+fn findings(dir: &Path, args: &[&str]) -> String {
+    let output = Command::new(env!("CARGO_BIN_EXE_jailint"))
+        .args(args)
+        .current_dir(dir)
+        .env_remove("NO_COLOR")
+        .env_remove("FORCE_COLOR")
+        .env_remove("CLICOLOR_FORCE")
+        .output()
+        .unwrap();
+
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    )
+}
+
+/// A unit test file restricted to another system does not decide what its neighbours are
+/// compiled for: each is linted for the target asked for when it runs there.
+#[test]
+fn a_unit_test_of_another_system_leaves_its_neighbours_on_the_target() {
+    let dir = TempDir::new("unit-tests-of-two-systems");
+
+    std::fs::create_dir(dir.join("tests")).unwrap();
+    std::fs::write(
+        dir.join("tests/queries.jai"),
+        "query :: () {\n    #if OS == .WINDOWS { windows_only := 1; }\n    #if OS == .LINUX { linux_only := 2; }\n} @test\n",
+    )
+    .unwrap();
+    let windows = ["-os", "windows", "tests"];
+    let alone = findings(&dir, &windows);
+
+    assert!(alone.contains("unused variable `windows_only`"), "{alone}");
+    // `basics.jai` sorts first, and runs on Linux only.
+    std::fs::write(
+        dir.join("tests/basics.jai"),
+        "// test: only(.LINUX)\nbasic :: () { linux_basic := 1; query(); } @test\n",
+    )
+    .unwrap();
+
+    for args in [&windows[..], &["-os", "windows", "tests/queries.jai"][..]] {
+        let text = findings(&dir, args);
+
+        assert!(
+            text.contains("unused variable `windows_only`"),
+            "{args:?}: {text}"
+        );
+        assert!(
+            !text.contains("unused variable `linux_only`"),
+            "{args:?}: {text}"
+        );
+    }
+
+    // The Linux file is still compiled for Linux, with its neighbour's declarations.
+    let text = findings(&dir, &windows);
+
+    assert!(text.contains("unused variable `linux_basic`"), "{text}");
+    assert!(!text.contains("did not compile"), "{text}");
+}
+
+/// A unit test file named alone is linted even when a sibling sorts before it.
+#[test]
+fn a_later_unit_test_file_can_be_linted_alone() {
+    let dir = TempDir::new("unit-test-alone");
+
+    std::fs::create_dir(dir.join("tests")).unwrap();
+    std::fs::write(dir.join("tests/a.jai"), "a :: () {} @test\n").unwrap();
+    std::fs::write(
+        dir.join("tests/b.jai"),
+        "b :: () { never_read := 1; a(); } @test\n",
+    )
+    .unwrap();
+    let text = findings(&dir, &["tests/b.jai"]);
+
+    assert!(text.contains("unused variable `never_read`"), "{text}");
+}

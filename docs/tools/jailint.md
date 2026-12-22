@@ -55,6 +55,8 @@ A file passed on its own is linted inside what loads it, the first of these that
 
 The pre-commit hook lints staged files this way.
 
+A file whose `// test:` notes leave out the system linted for (`only(.LINUX)` under `-os windows`) is compiled for the nearest system they allow. The unit test files of a `tests/` folder that run on a system are one program there, as in [`jacket test`](jacket-test.md), so a file restricted to another system does not change how its neighbours are linted. A file several programs compile is reported from one compiled for the system asked for.
+
 `--context <program>` checks a module inside a real enclosing program, so module parameters are real. It reports only the requested paths.
 
 `--library` with `--context` judges the requested files as library code for `unreachable_declaration`. Give a program that imports the whole library as the context and the library's private folder as the path: a declaration is reported unless a file the compile loaded outside the requested ones uses it, or a name in a file of the standard library folder that the compile did not load spells it. What the files of a module outside `internal` export is that module's API and is never reported.

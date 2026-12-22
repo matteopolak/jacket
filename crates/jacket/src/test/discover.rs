@@ -276,16 +276,9 @@ fn owning_library(file: &Path, root: &Path) -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
-/// Whether `source` ends with expected output (a block that does not read counts, so the
-/// run reports it), or says in its header what the diagnostics contain
-/// (`compile_fail("text")`), which needs none.
+/// Whether the file is a golden test (see [`jaic::test_notes::is_golden`]).
 pub(super) fn is_golden(source: &Path) -> bool {
-    let text = std::fs::read_to_string(source).unwrap_or_default();
-
-    jaic::test_expectations::Expectations::is_present(&text)
-        || super::options::header_notes(&text)
-            .iter()
-            .any(|n| n.starts_with("compile_fail("))
+    jaic::test_notes::is_golden(&std::fs::read_to_string(source).unwrap_or_default())
 }
 
 /// Gives every doc test of the library in `dir` the notes of the `// test:` lines that open its
@@ -428,7 +421,9 @@ impl Root {
             let notes = super::options::header_notes(&source);
             let (options, _) = super::options::TestOptions::default().with_notes(&notes);
 
-            options.skip_reason(target, have).is_none()
+            // `needs` asks what the machine has, which only a run knows.
+            jaic::test_notes::file_skip_reason(&source, target).is_none()
+                && options.needs.iter().all(|need| have.contains(need))
         };
 
         self.unit.retain(&runs);

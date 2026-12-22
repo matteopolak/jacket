@@ -95,7 +95,8 @@ pub(super) fn compile_root(
     copts.use_program(&jaic::sema::NativeFs, &anchored);
     let mut overlay: BTreeMap<PathBuf, Arc<[u8]>> = options.overlay.clone();
 
-    // A unit test file stands for the folder's unit tests, as `jacket test` builds them.
+    // A unit test file stands for the folder's unit tests that run on the system it is compiled
+    // for, as `jacket test` builds them.
     if let Root::Program(entry) = root {
         let host = (
             os.unwrap_or(options.compiler_options.os),

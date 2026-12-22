@@ -194,6 +194,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 
 - `jacket check` no longer warns that it writes no output, so a new project checks cleanly.
 - `unused_parameter` no longer reports a `using` parameter whose members are used.
+- `jailint` no longer misses findings in unit test files beside another system's, or named alone.
 - `jacket` and `jaic` no longer replace a symbolic link with a file when rewriting it.
 - Linting or editing for macOS on Linux checks programs whose compile-time code reads files.
 - Code after a `switch` whose last case ends in `#through` is no longer faded as unreachable.
