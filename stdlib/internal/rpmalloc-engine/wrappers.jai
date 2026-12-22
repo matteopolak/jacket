@@ -402,7 +402,7 @@ callback_map :: (size: u64, offset: *u64) -> *void #c_call {
     defer HeapBridge.resume(paused);
     caller := cast(*#Context) NativeContext.current();
     if caller {
-        push_context caller.* {
+        push_context caller {
             return invoke_map(size, offset);
         }
     }
@@ -436,7 +436,7 @@ callback_unmap :: (address: *void, size: u64, offset: u64, full: u64) #c_call {
     defer HeapBridge.resume(paused);
     caller := cast(*#Context) NativeContext.current();
     if caller {
-        push_context caller.* {
+        push_context caller {
             invoke_unmap(address, size, offset, full);
         }
 
@@ -460,7 +460,7 @@ callback_failure :: (size: u64) -> s32 #c_call {
     defer HeapBridge.resume(paused);
     caller := cast(*#Context) NativeContext.current();
     if caller {
-        push_context caller.* {
+        push_context caller {
             return invoke_failure(size);
         }
     }
@@ -486,7 +486,7 @@ callback_error :: (text: *u8) #c_call {
     defer HeapBridge.resume(paused);
     caller := cast(*#Context) NativeContext.current();
     if caller {
-        push_context caller.* {
+        push_context caller {
             invoke_error(text);
         }
 

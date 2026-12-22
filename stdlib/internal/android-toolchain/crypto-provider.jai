@@ -56,7 +56,7 @@ crypto_expect_ok :: (result: s32, loc := #caller_location) #expand {
 crypto_error_sink :: (str: *u8, len: u64, u: *void) -> s32 #c_call {
     // The native call runs this synchronously, so the context behind `u` is still alive.
     caller_context := cast(*#Context) u;
-    push_context caller_context.* {
+    push_context caller_context {
         context.logger(.{ cast(s64) len, str }, context.logger_data, Log_Info.{ common_flags = .ERROR });
     }
 
