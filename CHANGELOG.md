@@ -215,6 +215,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - A rebuild with a warm cache no longer crashes with `struct not laid out`.
 - `jaic -interp` passes Apple arm64 float structs on the stack to C correctly.
 - Jai libraries and programs built by different backends now agree on procedures with many results.
+- An operator mismatch suggests an imported alias only when its overloads take those operands.
 - macOS arm64 programs with over 8 MiB of constants, such as a font, no longer crash or fail to build.
 - On Windows, relative source paths and `#filepath` work where real paths cannot be resolved, as in sandboxes.
 - `structs` and `subexpressions` of a typechecked message are complete when a build program reads nothing else of it.

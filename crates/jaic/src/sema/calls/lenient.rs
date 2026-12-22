@@ -4,9 +4,10 @@
 //! Each leniency has its own diagnostic code and is recorded with `Compiler::reject`: the compile
 //! carries on, so one run reports every such construct, and `finish_program` fails with the first.
 
-use super::operators::binop_text;
+use super::operators::{binop_text, operand_arg};
 use super::{
-    Compiler, Diagnostic, Operand, ProcId, Result, ScopeId, Span, Sym, TypeId, TypeKind, scope,
+    CallArg, Compiler, Diagnostic, Operand, ProcId, Result, ScopeId, Span, Sym, TypeId, TypeKind,
+    scope,
 };
 use crate::diagnostics::Code;
 use crate::sema::ModuleId;
@@ -444,23 +445,51 @@ impl Compiler {
             d,
             text,
             &[lhs.ty(), rhs.ty()],
+            &[lhs, rhs].map(|op| operand_arg(scope, span, op)),
             &[],
             Some(rewrite),
         )))
     }
 
+    /// Whether an `operator <text>` of `scope` takes `args`, as written or, for a `#symmetric`
+    /// one, exchanged. Nothing is emitted.
+    fn takes_operands(&mut self, scope: ScopeId, text: &str, args: &[CallArg]) -> bool {
+        let Ok(procs) = self.operator_candidates(scope, text) else {
+            return false;
+        };
+        let Some(span) = args.first().map(|a| a.span) else {
+            return false;
+        };
+
+        if self.any_accepts(&procs, args, span) {
+            return true;
+        }
+
+        let symmetric: Vec<ProcId> = procs
+            .into_iter()
+            .filter(|&p| self.proc(p).lit.header.flags.symmetric())
+            .collect();
+        let swapped: Vec<CallArg> = args.iter().rev().cloned().collect();
+
+        self.any_accepts(&symmetric, &swapped, span)
+    }
+
     /// Help for `operator <text>` on `tys` that nothing reaches: a namespaced import that
     /// declares it (call it through the alias, or `using` the alias), else a module to import.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the parts of one failed operator use"
+    )]
     pub(in crate::sema) fn with_missing_operator_help(
         &mut self,
         scope: ScopeId,
         mut d: Diagnostic,
         text: &str,
         tys: &[TypeId],
+        args: &[CallArg],
         declared: &[ProcId],
         rewrite: Option<Rewrite>,
     ) -> Diagnostic {
-        let name = Sym::intern(&format!("operator{text}"));
         let mut aliases = Vec::new();
         // Modules whose overloads were already tried: importing or aliasing them again helps
         // nothing, the overloads turned the operands down.
@@ -472,11 +501,8 @@ impl Compiler {
         for (alias, module) in self.namespace_aliases(scope) {
             let module_scope = self.ns.modules[module.0 as usize].scope;
 
-            if !tried.contains(&module)
-                && self
-                    .lookup(module_scope, name)
-                    .is_ok_and(|ids| !ids.is_empty())
-            {
+            // An alias whose overloads take other types is no help either.
+            if !tried.contains(&module) && self.takes_operands(module_scope, text, args) {
                 aliases.push(alias.as_str().to_string());
             }
         }

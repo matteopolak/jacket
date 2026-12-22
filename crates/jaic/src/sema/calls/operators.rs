@@ -24,7 +24,7 @@ struct OperatorAttempt {
 }
 
 /// An already checked operand as a call argument.
-fn operand_arg(scope: ScopeId, span: Span, op: &Operand) -> CallArg {
+pub(super) fn operand_arg(scope: ScopeId, span: Span, op: &Operand) -> CallArg {
     CallArg {
         name: None,
         spread: false,
@@ -748,6 +748,7 @@ impl Compiler {
                 d,
                 text,
                 &tys,
+                &args,
                 &procs,
                 Some(rewrite),
             )));
@@ -842,19 +843,13 @@ impl Compiler {
                 d,
                 text,
                 &[operand.ty()],
+                &[operand_arg(scope, span, operand)],
                 &[],
                 Some(rewrite),
             )));
         }
 
-        let args = vec![CallArg {
-            name: None,
-            spread: false,
-            expr: None,
-            op: Some(operand.clone()),
-            span,
-            scope,
-        }];
+        let args = vec![operand_arg(scope, span, operand)];
 
         let r = self.call_operator_procs(f, scope, &procs, args, span)?;
         let before = Span::new(span.file, span.start as usize, operand_span.start as usize);

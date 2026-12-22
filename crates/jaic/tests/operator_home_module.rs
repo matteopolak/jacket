@@ -209,6 +209,19 @@ fn a_namespaced_alias_that_has_the_operator_is_suggested_when_the_type_module_la
 }
 
 #[test]
+fn an_alias_whose_overloads_take_other_types_is_not_suggested() {
+    let (result, _, compiler) = compile(
+        "V :: #import \"Vec\";
+        Plain :: struct { x: int; }
+        main :: () { a, b: Plain; c := a + b; }",
+    );
+    let error = result.expect_err("`Vec`'s overloads take only its own types");
+    let text = error.render(&compiler.src.sources);
+
+    assert!(!text.contains("declares `operator +`"), "{text}");
+}
+
+#[test]
 fn an_operator_no_import_has_still_fails_without_a_guess() {
     let (result, _, compiler) = compile(
         "T :: #import \"Other\";
