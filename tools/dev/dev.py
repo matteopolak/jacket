@@ -921,6 +921,19 @@ def negative_fixture(path: str) -> bool:
     return False
 
 
+def format_ignored(config: Path, path: str) -> bool:
+    """Whether the `[format] ignore` of `config` (a jacket.toml) leaves `path` unformatted. jaifmt takes the settings
+    of the jacket.toml nearest a file, so one inside a project of its own (a book example) would miss the root's list.
+
+    >>> format_ignored(ROOT / "jacket.toml", "tests/lint/double_free/bad.fixed.jai")
+    True
+    """
+    if not config.is_file():
+        return False
+    fmt = tomllib.loads(config.read_text(encoding="utf-8")).get("format", {})
+    return any(path_glob.matches(pattern, path) for pattern in fmt.get("ignore", []))
+
+
 def lint_excluded(config: Path, path: str) -> bool:
     """Whether the `[lint] exclude` of `config` (a jacket.toml) leaves `path` out of a lint run: the files a folder
     scan skips, such as the lint rules' deliberately bad cases. jailint lints a file named on its command line even
@@ -938,10 +951,11 @@ def lint_excluded(config: Path, path: str) -> bool:
 def check_jai(hook: Hook, jai: list[str]) -> None:
     if not hook.skipped("jaifmt"):
         jaifmt = hook_jaifmt(hook)
-        if jaifmt is not None:
+        formatted = [f for f in jai if not format_ignored(hook.tmp / "jacket.toml", f)]
+        if jaifmt is not None and formatted:
             hook.say("jaifmt --check")
             # The export of the staged blobs, as it will be committed.
-            status, output = run_captured([jaifmt, "--check", *jai], cwd=hook.tmp)
+            status, output = run_captured([jaifmt, "--check", *formatted], cwd=hook.tmp)
             if status:
                 hook.fail("jaifmt <files>", output)
     if not hook.skipped("jailint"):
