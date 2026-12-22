@@ -170,6 +170,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 
 #### Language and compiler
 
+- `#no_padding` drops only trailing padding; members stay aligned unless they say `#align`.
 - Android programs whose compile-time code reads a file, such as an HTML template, compile again.
 - Compile-time code for another OS maps memory, and resolves paths where parent folders are unreadable.
 - A compile error in a cross build no longer crashes jaic.

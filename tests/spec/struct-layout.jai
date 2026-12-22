@@ -24,8 +24,20 @@ Small_Pack :: struct {
 
 // Compiler directives control padding and alignment.
 Tight :: struct #no_padding {
+    a: s64;
+    b: u8;
+}
+
+Gapped :: struct #no_padding {
+    a: bool;
+    b: bool;
+    c: s32;
+    d: u8;
+}
+
+Squeezed :: struct #no_padding {
     a: u8;
-    b: s64;
+    b: s64 #align 1;
 }
 
 Aligned :: struct {
@@ -66,7 +78,9 @@ main :: () {
     assert(fi.members[1].offset_in_bytes == 2 && fi.members[2].offset_in_bytes == 4 && size_of(Filled) == 6, "C-style padding");
 
     // #no_padding and #align.
-    assert(size_of(Tight) == 9 && type_info(Tight).members[1].offset_in_bytes == 1, "#no_padding packs members");
+    assert(size_of(Tight) == 9, "#no_padding drops the trailing padding");
+    assert(type_info(Gapped).members[2].offset_in_bytes == 4 && size_of(Gapped) == 9, "#no_padding keeps members aligned");
+    assert(type_info(Squeezed).members[1].offset_in_bytes == 1 && size_of(Squeezed) == 9, "#align 1 packs a member");
     assert(size_of(Aligned) == 16 && type_info(Aligned).members[1].offset_in_bytes == 4, "#align raises the alignment and so the rounded size");
 
     // Size is the members plus padding.

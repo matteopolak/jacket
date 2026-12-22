@@ -188,7 +188,7 @@ fn forward_layouts_keep_filters_alignment_conditionals_and_cursor_semantics() {
         Inserted :: struct { #overlay(anchor) alias:type_of(anchor); #insert "anchor:u64;"; tail:u8; }
         Qualified :: struct { #overlay(anchor) alias:Qualified.anchor; anchor:u64; tail:u8; }
         Zero :: struct { anchor:[0]u8; #overlay(anchor) alias:u64; tail:u8; }
-        Packed :: struct #no_padding { #overlay(anchor) alias:u32; lead:u8; anchor:u32; tail:u8; }
+        Packed :: struct #no_padding { #overlay(anchor) alias:u32; lead:u8; anchor:u32 #align 1; tail:u8; }
         Placed :: struct { base:u64; #place alias; value:u32; #overlay(base) alias:u64; }
         #assert offset_of(R,"alias")==0 && offset_of(R,"tail")==16;
         #assert size_of(PromotedType)==16;

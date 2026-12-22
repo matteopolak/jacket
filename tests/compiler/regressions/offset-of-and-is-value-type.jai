@@ -23,7 +23,7 @@ Un :: union {
 
 Packed :: struct #no_padding {
     a: u8;
-    b: s32;
+    b: s32 #align 1;
 }
 
 Strs :: struct {

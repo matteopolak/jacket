@@ -35,9 +35,9 @@ Local_Entry_Header :: struct #no_padding {
     method: Entry_Method;
     mod_time: u16;
     mod_date: u16;
-    crc: u32;
-    compressed_size: u32;
-    uncompressed_size: u32;
+    crc: u32 #align 1;
+    compressed_size: u32 #align 1;
+    uncompressed_size: u32 #align 1;
     name_length: u16;
     extra_length: u16;
 }
@@ -61,8 +61,8 @@ Central_Entry_Header :: struct #no_padding {
     comment_length: u16;
     first_disk: u16;
     internal_attributes: u16;
-    external_attributes: u32;
-    local_header_offset: u32;
+    external_attributes: u32 #align 1;
+    local_header_offset: u32 #align 1;
 }
 
 // The last record of the file; the archive comment follows it.

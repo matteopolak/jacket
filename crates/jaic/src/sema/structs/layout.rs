@@ -477,7 +477,7 @@ impl Compiler {
                             cursor
                         })),
                         addend: 0,
-                        align: if field.overlay || no_padding || is_union {
+                        align: if field.overlay || is_union {
                             1
                         } else {
                             field.align

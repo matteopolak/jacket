@@ -83,7 +83,7 @@ SHAPES = [
     ("nf32", S(S("f32", "f32"), S("f32", "f32")), False),
     ("nsmall", S(S("i8"), S("i16"), S("i32")), False),
     ("nbig", S(S("i64", "i64"), S("f64", "f64")), False),
-    # Packed (#no_padding, or a member `#align 1`): C's __attribute__((packed)). System V puts
+    # Packed (every member `#align 1`, with or without `#no_padding`): C's __attribute__((packed)). System V puts
     # a struct with an unaligned member in memory, however small.
     ("pk_i8i32", S("i8", "i32", pack="nopad"), False),
     ("pk_i8i32a", S("i8", "i32", pack="align1"), False),
@@ -117,7 +117,8 @@ def build(ty, name, c_decls, jai_decls):
     kind, members, pack = ty
     c_fields, j_fields, leaves = [], [], []
     for i, m in enumerate(members):
-        align = " #align 1" if pack == "align1" else " #align 16" if pack == "member16" and i == 0 else ""
+        # `#no_padding` alone only drops trailing padding, so a packed member says `#align 1`.
+        align = " #align 1" if pack in ("nopad", "align1") else " #align 16" if pack == "member16" and i == 0 else ""
         c_align = " __attribute__((aligned(16)))" if pack == "member16" and i == 0 else ""
         if isinstance(m, tuple) and m[0] == "arr":
             c, j, inner = build(m[1], f"{name}_f{i}", c_decls, jai_decls)
