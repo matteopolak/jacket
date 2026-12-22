@@ -415,8 +415,32 @@ append_link_arguments :: (args: *[..] string, compiler: string, staged: string, 
     return true;
 }
 
+// Says whether another process has the file `path` open, by asking for it with no sharing. Empty for a
+// path that names no file. A virus scanner or indexer that reads a new file shows up here.
+describe_held :: (path: string) -> string {
+    wide, converted := Wide.utf8_to_wide(path);
+
+    defer free(wide);
+    if !converted return "";
+
+    attributes := Windows_Api.GetFileAttributesW(wide);
+    if attributes == Windows_Api.INVALID_FILE_ATTRIBUTES || attributes & Windows_Api.FILE_ATTRIBUTE_DIRECTORY return "";
+
+    handle := Windows_Api.CreateFileW(wide, Windows_Api.GENERIC_READ, 0);
+    if handle != Windows_Api.INVALID_HANDLE_VALUE {
+        Windows_Api.CloseHandle(handle);
+        return tprint("\n'%' could be opened with no sharing just after the failure", path);
+    }
+
+    error := cast(u32) Windows_Api.GetLastError();
+    if error == WIN32_SHARING_VIOLATION return tprint("\n'%' is open in another process", path);
+
+    return tprint("\n'%' cannot be opened (error %)", path, error);
+}
+
 #scope_file
 WIN32_ALREADY_EXISTS :: 183;
+WIN32_SHARING_VIOLATION :: 32;
 
 Windows_Crypto :: #import "internal/bindings/windows-api/crypto";
 

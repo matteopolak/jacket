@@ -70,6 +70,11 @@ append_link_arguments :: (args: *[..] string, compiler: string, staged: string, 
     return true;
 }
 
+// Unix moves a file that is open elsewhere, so a failed move has nothing to add.
+describe_held :: (_path: string) -> string {
+    return "";
+}
+
 #scope_file
 #import "Basic";
 Posix_Api_Errno :: #import "internal/bindings/posix/errno";
