@@ -111,6 +111,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - `Build_Options.Os_Version` names the type of `minimum_os_version`.
 - `Android/Toolchain` takes `SDK_LEVEL` and `ENABLE_ARM_LSE` as program parameters.
 - Freeing an `Extensions/UI` `Text_Edit` that shares another's text no longer empties the owner's.
+- A program using `Gamepad` closes again on Ctrl+C and `SIGTERM`.
 - On Linux, a missing graphics adapter error now says to install a Vulkan driver.
 - Engine games and `run_app` windows fill the screen under gamescope, as on the Steam Deck.
 - The `SDL`, `lz4`, `stb_vorbis`, `pl_mpeg`, `meshoptimizer` and `MojoShader` bindings compile for 32-bit Linux and WebAssembly.

@@ -5,6 +5,10 @@ init_gamepad :: () {
 
     owns_event_queue := SDL.SDL_WasInit(SDL.SDL_INIT_EVENTS) == 0;
 
+    // SDL would catch SIGINT and SIGTERM and wait for an event queue that nothing here reads. A caller
+    // with its own queue has already chosen.
+    if owns_event_queue SDL.SDL_SetHint(SDL.SDL_HINT_NO_SIGNAL_HANDLERS, "1");
+
     SDL.SDL_SetMainReady();
     result := SDL.SDL_InitSubSystem(SDL.SDL_INIT_GAMECONTROLLER);
 
