@@ -1508,9 +1508,9 @@
     },
     {
       "repository": "Stuart-Mouse/jai-utils",
-      "revision": "d899f762e009f4811535d98c728ff35c7081de4c",
-      "latest_jai_change": "2026-12-17T10:26:25-06:00",
-      "source_of_truth": "https://github.com/Stuart-Mouse/jai-utils/tree/d899f762e009f4811535d98c728ff35c7081de4c",
+      "revision": "100ad1de476058ad71a30ef60f834fa036749368",
+      "latest_jai_change": "2026-12-20T21:32:21-06:00",
+      "source_of_truth": "https://github.com/Stuart-Mouse/jai-utils/tree/100ad1de476058ad71a30ef60f834fa036749368",
       "selection": "recent-source",
       "file_count": 16,
       "cases": [
@@ -3093,9 +3093,9 @@
     },
     {
       "repository": "colinbellino/sokol-jai",
-      "revision": "ab0bdb6b553670e0cc74231996e7b1273d6bdc77",
-      "latest_jai_change": "2026-12-20T14:15:18Z",
-      "source_of_truth": "https://github.com/colinbellino/sokol-jai/tree/ab0bdb6b553670e0cc74231996e7b1273d6bdc77",
+      "revision": "67546f9a44b52953eae0342f24bbcddaab8018c4",
+      "latest_jai_change": "2026-12-21T10:50:04Z",
+      "source_of_truth": "https://github.com/colinbellino/sokol-jai/tree/67546f9a44b52953eae0342f24bbcddaab8018c4",
       "selection": "recent-source",
       "file_count": 88,
       "cases": [
@@ -3751,11 +3751,11 @@
     },
     {
       "repository": "creikey/fastcord",
-      "revision": "7ae035e0cfecdf401addf0abea04f0489c73c00d",
-      "latest_jai_change": "2026-12-20T12:46:30+01:00",
-      "source_of_truth": "https://github.com/creikey/fastcord/tree/7ae035e0cfecdf401addf0abea04f0489c73c00d",
+      "revision": "d5df559022228cb1b3b6c4522a25af9eb7ab0209",
+      "latest_jai_change": "2026-12-21T02:04:55+04:00",
+      "source_of_truth": "https://github.com/creikey/fastcord/tree/d5df559022228cb1b3b6c4522a25af9eb7ab0209",
       "selection": "recent-source",
-      "file_count": 4756,
+      "file_count": 4757,
       "cases": [
         {"id": "recent-fastcord-build", "disabled": "upstream-broken: build.jai downloads a cross compiler from github.com with `curl`, so it cannot run offline", "path": "creikey--fastcord/build.jai", "mode": "check", "review": "pending"}
       ]
@@ -7757,11 +7757,11 @@
     },
     {
       "repository": "Kyn21kx/Total-Chaos-Remastered",
-      "revision": "40716018d82e7df8a81a9996ee508b23db98cf85",
-      "latest_jai_change": "2026-12-18T11:29:12-06:00",
-      "source_of_truth": "https://github.com/Kyn21kx/Total-Chaos-Remastered/tree/40716018d82e7df8a81a9996ee508b23db98cf85",
+      "revision": "5e123042bab9414be52371b7c7311cf3ded4fda3",
+      "latest_jai_change": "2026-12-21T14:49:14-06:00",
+      "source_of_truth": "https://github.com/Kyn21kx/Total-Chaos-Remastered/tree/5e123042bab9414be52371b7c7311cf3ded4fda3",
       "selection": "recent-source",
-      "file_count": 97
+      "file_count": 98
     },
     {
       "repository": "LainLayer/debugging-jai-bullshit",
@@ -8162,11 +8162,11 @@
     },
     {
       "repository": "NullDonut/tm",
-      "revision": "2745c3a602f1a879eb9631ce0356d0e2ed78c171",
-      "latest_jai_change": "2026-12-19T18:07:08Z",
-      "source_of_truth": "https://github.com/NullDonut/tm/tree/2745c3a602f1a879eb9631ce0356d0e2ed78c171",
+      "revision": "99a4369df52815a234d4dd4e0d24cbfb57c1779e",
+      "latest_jai_change": "2026-12-21T08:42:03Z",
+      "source_of_truth": "https://github.com/NullDonut/tm/tree/99a4369df52815a234d4dd4e0d24cbfb57c1779e",
       "selection": "recent-source",
-      "file_count": 19,
+      "file_count": 20,
       "cases": [
         {"id": "inventory-nulldonut-tm-main", "path": "NullDonut--tm/main.jai", "mode": "check", "review": "pending"}
       ]
@@ -8910,9 +8910,9 @@
     },
     {
       "repository": "Grouflon/pluebrint",
-      "revision": "614330deebcbd15e61a302bac3316e0b5a05d41e",
-      "latest_jai_change": "2026-12-20T15:41:54+01:00",
-      "source_of_truth": "https://github.com/Grouflon/pluebrint/tree/614330deebcbd15e61a302bac3316e0b5a05d41e",
+      "revision": "ce16f50486d12bcaee62a0a48617d7b8879765f8",
+      "latest_jai_change": "2026-12-21T12:55:33+01:00",
+      "source_of_truth": "https://github.com/Grouflon/pluebrint/tree/ce16f50486d12bcaee62a0a48617d7b8879765f8",
       "selection": "recent-source",
       "file_count": 24
     },
