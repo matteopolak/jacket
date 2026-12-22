@@ -129,6 +129,7 @@ MODULES = {
     'Libc_ios': [],
     'Libc_windows': ['mingw_w64'],
     'Libc_wasm': ['wasi_sysroot'],
+    'Io_Uring': ['linux_io_uring', 'debian_sysroot'],
     'GL_Stdio_linux': ['debian_sysroot'],
     'GL_Stdio_macos': [],
     'GL_Stdio_windows': ['mingw_w64'],
@@ -169,7 +170,7 @@ FOLDERS = {'Raylib': 'Extensions/Raylib', 'mimalloc': 'internal/bindings/mimallo
            'Clipboard_X11': 'internal/bindings/clipboard-x11', 'Crash_Posix': 'internal/bindings/crash-posix',
            'Crash_Windows': 'internal/bindings/crash-windows', 'C_Runtime_Windows': 'internal/bindings/c-runtime-windows', 'Winsock': 'internal/bindings/winsock',
            'Generator_Platform': 'internal/bindings/generator-platform', 'WASI_Libc': 'internal/files/wasi-libc',
-           'WASI_Socket_Libc': 'internal/net'}
+           'WASI_Socket_Libc': 'internal/net', 'Io_Uring': 'Extensions/Io_Uring'}
 
 # The clang arguments that read SDL_syswm.h for the Mac.
 SYSWM_MACOS_ARGUMENTS = [macos_target(), '-DSDL_VIDEO_DRIVER_COCOA']
@@ -221,6 +222,37 @@ OS_MERGED = {name: 'declarations/windows' for name in ('Vulkan', 'ImGui', 'nvidi
 OS_ORDER = ['windows', *(f'linux-{cpu}' for cpu in CPU_ORDER), 'other']
 OS_CONDITIONS = {'windows': 'OS == .WINDOWS', 'other': '(OS != .WINDOWS && OS != .LINUX)',
                  **{f'linux-{cpu}': f'(OS == .LINUX && {condition})' for cpu, condition in CPU_CONDITIONS.items()}}
+
+
+def io_uring_enums(text):
+    """`text` with io_uring.h's unnamed enums as constants, as C programs use them, and `io_uring_op` a byte wide, as
+    the `opcode` of a submission entry holds it."""
+    def constants(match):
+        lines = []
+        for line in match.group(1).splitlines():
+            value = re.fullmatch(r'    (\w+) :: cast\(u32\) \((\w+)\);', line)
+            if value:
+                name, number = value.groups()
+                # A value written without its prefix is followed by the C name, which is the one to keep.
+                lines.append((name, number))
+            elif alias := re.fullmatch(r'    (\w+) :: (\w+);', line):
+                lines[lines.index(next(v for v in lines if v[0] == alias.group(2)))] = (alias.group(1), number)
+            elif line.strip():
+                lines.append(line[4:])
+        return ''.join(f'{v}\n' if isinstance(v, str) else f'{v[0]} :: {v[1]};\n' for v in lines)
+
+    text, count = re.subn(r'^(?:anon_enum(?:_\d+)?|IORING_REGISTER) :: enum u32 \{\n(.*?)^\}\n', constants, text,
+                          flags=re.M | re.S)
+    if count != 4:
+        sys.exit(f'io_uring.h: expected 4 unnamed enums, found {count}; update io_uring_enums')
+
+    def narrow(match):
+        return match.group(0).replace('enum u32', 'enum u8', 1).replace('cast(u32)', 'cast(u8)')
+
+    text, count = re.subn(r'^io_uring_op :: enum u32 \{\n.*?^\}\n', narrow, text, flags=re.M | re.S)
+    if count != 1:
+        sys.exit('io_uring.h: `enum io_uring_op` is gone; update io_uring_enums')
+    return text
 
 
 def without_unused_basic(text):
@@ -1124,6 +1156,13 @@ def main():
                 outputs = [('evdev.jai', 'Operating_System_Tag.LINUX',
                             [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines])]
                 sysroots['evdev.jai'] = root
+            if module == 'Io_Uring':
+                # The kernel's records are the same on every CPU; x64 stands for them, as for `Linux`.
+                triple, multiarch, defines = LINUX_CPUS['x64']
+                root = debian_sysroot(MANIFEST.pin('debian_sysroot'), 'x64', multiarch)
+                outputs = [('bindings.jai', 'Operating_System_Tag.LINUX',
+                            [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines])]
+                sysroots['bindings.jai'] = root
             if module == 'Linux':
                 # The kernel records and constants are the same on every CPU the stdlib supports; x64 stands for them.
                 source = MANIFEST.pin('debian_sysroot')
@@ -1248,6 +1287,8 @@ def main():
                 for file, content in files.items():
                     # A file imports the parts of the Windows declarations that declare what it names, not all of them.
                     content = windows_imports.narrow(content)
+                    if module == 'Io_Uring':
+                        content = io_uring_enums(content)
                     if module in SYSTEM_PARTS:
                         content = without_unused_basic(content)
                     out = ROOT / 'stdlib' / folder / file

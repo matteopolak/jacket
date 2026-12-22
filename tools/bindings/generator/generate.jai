@@ -873,6 +873,18 @@ MODULES :: Module.[
         preamble = "#import \"Math\";\n// The 128-bit vector registers of the ARM saved contexts.\nU128 :: [2] u64;\n// The compiler's variadic argument list, which the C library's `va_list` names: its layout depends on the CPU.\n#if CPU == .X64 {\n    __va_list_tag :: struct {\n        gp_offset: u32;\n        fp_offset: u32;\n        overflow_arg_area: *void;\n        reg_save_area: *void;\n    }\n\n    __gnuc_va_list :: [1] __va_list_tag;\n} else #if CPU == .ARM64 {\n    __gnuc_va_list :: struct {\n        stack: *void;\n        gr_top: *void;\n        vr_top: *void;\n        gr_offs: s32;\n        vr_offs: s32;\n    }\n} else #if ARCHITECTURE == .ARM {\n    __gnuc_va_list :: struct {\n        ap: *void;\n    }\n} else #if ARCHITECTURE == .S390X {\n    __va_list_tag :: struct {\n        gpr: s64;\n        fpr: s64;\n        overflow_arg_area: *void;\n        reg_save_area: *void;\n    }\n\n    __gnuc_va_list :: [1] __va_list_tag;\n} else {\n    __gnuc_va_list :: *void;\n}\nlibc :: #library,system \"c\"; @native(external)\nlibdl :: #library,system \"dl\"; @native(external)\nlibpthread :: #library,system \"pthread\"; @native(external)\nlibrt :: #library,system \"rt\"; @native(external)",
     },
     .{
+        name = "Io_Uring",
+        headers = .["linux_io_uring/include/uapi/linux/io_uring.h"],
+        bound_paths = .["/include/uapi/linux/io_uring.h", "/linux/time_types.h"],
+        omit_prefixes = .["__kernel_old_", "__kernel_itimerspec", "__kernel_sock_"],
+        bit_enums_are_flags = false,
+        omit_bitfield_helpers = true,
+        // Each drops a prefix the generator cannot find from one value, or that is not the one all values share.
+        enum_prefixes = .[.["io_uring_zcrx_area_flags", "IORING_ZCRX_AREA_"], .["zcrx_reg_flags", "ZCRX_REG_"], .["zcrx_features", "ZCRX_FEATURE_"], .["zcrx_ctrl_op", "ZCRX_CTRL_"], .["zcrx_ctrl_op", "__ZCRX_CTRL_"]],
+        library = "libc",
+        preamble = "",
+    },
+    .{
         name = "Linux",
         host_sdk = true,
         bit_enums_are_flags = true,

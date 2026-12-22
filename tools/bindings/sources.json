@@ -509,6 +509,18 @@
       "latest": null,
       "why": "manual: Google publishes the NDK on its download page, with no tag to read"
     },
+    "linux_io_uring": {
+      "repository": "torvalds/linux",
+      "revision": "v7.0",
+      "files": {
+        "include/uapi/linux/io_uring.h": "dd09db3c165c95d24cd1cf0229b94ea9ab06e0764e7c67e0b047148d053f5e36"
+      },
+      "usage": "The kernel's io_uring interface, which Extensions/Io_Uring is generated from; (GPL-2.0 WITH Linux-syscall-note) OR MIT, as the file says. The headers it includes come from debian_sysroot",
+      "latest": {
+        "git": "https://github.com/torvalds/linux.git",
+        "tag": "^v\\d+\\.\\d+$"
+      }
+    },
     "wasi_sysroot": {
       "repository": "WebAssembly/wasi-sdk",
       "revision": "wasi-sdk-27",

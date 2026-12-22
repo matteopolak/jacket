@@ -420,10 +420,13 @@ munmap :: (address: *void, length: u64) -> s32 {
 
 close :: Posix_Files.close;
 
-PROT_READ_WRITE :: 3;
-MAP_SHARED :: 0x01;
-MAP_POPULATE :: 0x8000;
-MAP_FAILED :: cast(*void) -1;
+PROT_READ_WRITE :: Posix_Memory.PROT_READ | Posix_Memory.PROT_WRITE;
+MAP_SHARED :: Posix_Memory.MAP_SHARED;
+MAP_FAILED :: Posix_Memory.MAP_FAILED;
+
+// Only Linux has it; tests/protocol.jai loads this file on other systems for the queues alone.
+#if OS == .LINUX MAP_POPULATE :: Posix_Memory.MAP_POPULATE;
+else MAP_POPULATE: s32 : 0;
 
 errno_value :: () -> s32 {
     return c_errno_address().*;

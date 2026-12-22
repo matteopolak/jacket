@@ -31,6 +31,6 @@ Io_Uring.cqe_seen(*ring, cqe);
 
 ## What is in the module
 
-- `bindings.jai` is generated from `linux/io_uring.h`. Macros become constants, enums drop their shared prefix (`io_uring_op.WRITE`), structs keep the kernel layout, and `#assert`s pin sizes and offsets.
+- `bindings.jai` is generated from the pinned `linux/io_uring.h` (`python3 tools/bindings/generator/generate.py --module Io_Uring`). Macros become constants, enums drop their shared prefix (`io_uring_op.WRITE`), unnamed records inside a record are reached with `using`, structs keep the kernel layout, and `#assert`s pin sizes and offsets.
 - `syscalls.jai` has the raw calls. They return a negative errno on failure.
 - `ring.jai` has `Ring`.
