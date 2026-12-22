@@ -44,13 +44,10 @@ using Posix_Types :: #import "internal/bindings/posix/types";
 FD_SETSIZE :: __FD_SETSIZE;
 // Number of bits per word of `fd_set` (some code assumes this is 32).
 NFDBITS :: __NFDBITS;
-// Event types that can be polled for. These bits may be set in `events` to indicate the interesting
-// event types; they will appear in `revents` to indicate the status of the file descriptor.
-POLLIN :: 0x001;
+POLLIN :: 0x001; // There is data to read.
 POLLPRI :: 0x002; // There is urgent data to read.
 POLLOUT :: 0x004; // Writing now will not block.
-// These values are defined in XPG4.2.
-POLLRDNORM :: 0x040;
+POLLRDNORM :: 0x040; // Normal data may be read.
 POLLRDBAND :: 0x080; // Priority data may be read.
 POLLWRNORM :: 0x100; // Writing now will not block.
 POLLWRBAND :: 0x200; // Priority data may be written.
@@ -58,9 +55,7 @@ POLLWRBAND :: 0x200; // Priority data may be written.
 POLLMSG :: 0x400;
 POLLREMOVE :: 0x1000;
 POLLRDHUP :: 0x2000;
-// Event types always implicitly polled for. These bits need not be set in `events`, but they will
-// appear in `revents` to indicate the status of the file descriptor.
-POLLERR :: 0x008;
+POLLERR :: 0x008; // Error condition.
 POLLHUP :: 0x010; // Hung up.
 POLLNVAL :: 0x020; // Invalid polling request.
 EPOLL_CLOEXEC :: 524288;
@@ -120,8 +115,7 @@ TFD_CLOEXEC :: 524288;
 TFD_NONBLOCK :: 2048;
 TFD_TIMER_ABSTIME :: 1;
 TFD_TIMER_CANCEL_ON_SET :: 2;
-// the following events that user-space can register for
-FAN_ACCESS :: 0x00000001;
+FAN_ACCESS :: 0x00000001; // File was accessed
 FAN_MODIFY :: 0x00000002; // File was modified
 FAN_ATTRIB :: 0x00000004; // Metadata changed
 FAN_CLOSE_WRITE :: 0x00000008; // Writtable file closed
@@ -142,8 +136,7 @@ FAN_OPEN_EXEC_PERM :: 0x00040000; // File open/exec in perm check
 FAN_EVENT_ON_CHILD :: 0x08000000; // Interested in child events
 FAN_RENAME :: 0x10000000; // File was renamed
 FAN_ONDIR :: 0x40000000; // Event occurred against dir
-// helper events
-FAN_CLOSE :: FAN_CLOSE_WRITE | FAN_CLOSE_NOWRITE;
+FAN_CLOSE :: FAN_CLOSE_WRITE | FAN_CLOSE_NOWRITE; // close
 FAN_MOVE :: FAN_MOVED_FROM | FAN_MOVED_TO; // moves
 // flags used for `fanotify_init`
 FAN_CLOEXEC :: 0x00000001;
@@ -157,8 +150,7 @@ FAN_ALL_CLASS_BITS :: 12;
 FAN_UNLIMITED_QUEUE :: 0x00000010;
 FAN_UNLIMITED_MARKS :: 0x00000020;
 FAN_ENABLE_AUDIT :: 0x00000040;
-// Flags to determine fanotify event format
-FAN_REPORT_PIDFD :: 0x00000080;
+FAN_REPORT_PIDFD :: 0x00000080; // Report pidfd for event->pid
 FAN_REPORT_TID :: 0x00000100; // event->pid is thread id
 FAN_REPORT_FID :: 0x00000200; // Report unique file id
 FAN_REPORT_DIR_FID :: 0x00000400; // Report unique directory id

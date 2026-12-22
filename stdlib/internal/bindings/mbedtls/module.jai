@@ -103,8 +103,7 @@ MBEDTLS_ERR_X509_FILE_IO_ERROR :: -0x2900;
 MBEDTLS_ERR_X509_BUFFER_TOO_SMALL :: -0x2980;
 // A fatal error occurred, eg the chain is too long or the vrfy callback failed.
 MBEDTLS_ERR_X509_FATAL_ERROR :: -0x3000;
-// Reminder: update `x509_crt_verify_strings`[] in library/x509_crt.c
-MBEDTLS_X509_BADCERT_EXPIRED :: 0x01;
+MBEDTLS_X509_BADCERT_EXPIRED :: 0x01; // The certificate validity has expired.
 MBEDTLS_X509_BADCERT_REVOKED :: 0x02; // The certificate has been revoked (is on a CRL).
 MBEDTLS_X509_BADCERT_CN_MISMATCH :: 0x04; // The certificate Common Name (CN) does not match with the expected CN.
 MBEDTLS_X509_BADCERT_NOT_TRUSTED :: 0x08; // The certificate is not correctly signed by the trusted CA.
@@ -137,9 +136,7 @@ MBEDTLS_X509_SAN_EDI_PARTY_NAME :: 5;
 MBEDTLS_X509_SAN_UNIFORM_RESOURCE_IDENTIFIER :: 6;
 MBEDTLS_X509_SAN_IP_ADDRESS :: 7;
 MBEDTLS_X509_SAN_REGISTERED_ID :: 8;
-// X.509 v3 Key Usage Extension flags Reminder: update `mbedtls_x509_info_key_usage()` when adding
-// new flags.
-MBEDTLS_X509_KU_DIGITAL_SIGNATURE :: 0x80;
+MBEDTLS_X509_KU_DIGITAL_SIGNATURE :: 0x80; // bit 0
 MBEDTLS_X509_KU_NON_REPUDIATION :: 0x40; // bit 1
 MBEDTLS_X509_KU_KEY_ENCIPHERMENT :: 0x20; // bit 2
 MBEDTLS_X509_KU_DATA_ENCIPHERMENT :: 0x10; // bit 3
@@ -148,8 +145,7 @@ MBEDTLS_X509_KU_KEY_CERT_SIGN :: 0x04; // bit 5
 MBEDTLS_X509_KU_CRL_SIGN :: 0x02; // bit 6
 MBEDTLS_X509_KU_ENCIPHER_ONLY :: 0x01; // bit 7
 MBEDTLS_X509_KU_DECIPHER_ONLY :: 0x8000; // bit 8
-// Netscape certificate types (http://www.mozilla.org/projects/security/pki/nss/tech-notes/tn3.html)
-MBEDTLS_X509_NS_CERT_TYPE_SSL_CLIENT :: 0x80;
+MBEDTLS_X509_NS_CERT_TYPE_SSL_CLIENT :: 0x80; // bit 0
 MBEDTLS_X509_NS_CERT_TYPE_SSL_SERVER :: 0x40; // bit 1
 MBEDTLS_X509_NS_CERT_TYPE_EMAIL :: 0x20; // bit 2
 MBEDTLS_X509_NS_CERT_TYPE_OBJECT_SIGNING :: 0x10; // bit 3

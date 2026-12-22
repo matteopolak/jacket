@@ -9,8 +9,7 @@ libdl :: #library,system "dl"; @native(external)
 
 #scope_export
 
-// The MODE argument to `dlopen` contains one of the following:
-RTLD_LAZY :: 0x00001;
+RTLD_LAZY :: 0x00001; // Lazy function call binding.
 RTLD_NOW :: 0x00002; // Immediate function call binding.
 RTLD_BINDING_MASK :: 0x3; // Mask of binding time value.
 RTLD_NOLOAD :: 0x00004; // Do not load the object.

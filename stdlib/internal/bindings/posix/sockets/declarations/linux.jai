@@ -20,8 +20,7 @@ SOCK_DCCP :: 6;
 SOCK_PACKET :: 10;
 SOCK_CLOEXEC :: 524288;
 SOCK_NONBLOCK :: 2048;
-// Protocol families.
-PF_UNSPEC :: 0x0;
+PF_UNSPEC :: 0x0; // Unspecified.
 PF_LOCAL :: 1; // Local to host (pipes and file-domain).
 PF_UNIX :: PF_LOCAL; // POSIX name for `PF_LOCAL`.
 PF_FILE :: PF_LOCAL; // Another non-standard name for `PF_LOCAL`.
@@ -1293,15 +1292,12 @@ SHUT_RD :: 0;
 SHUT_WR :: 1;
 SHUT_RDWR :: 2;
 __USE_KERNEL_IPV6_DEFS :: 0x0;
-// Options for use with `getsockopt` and `setsockopt` at the IP level. The first word in the comment
-// at the right is the data type used; "bool" means a boolean value stored in an `int`.
-IP_OPTIONS :: 4;
+IP_OPTIONS :: 4; // `ip_opts`; IP per-packet options.
 IP_HDRINCL :: 3; // int; Header is included with data.
 IP_TOS :: 1; // int; IP type of service and precedence.
 IP_TTL :: 2; // int; IP time to live.
 IP_RECVOPTS :: 6; // bool; Receive all IP options w/datagram.
-// For BSD compatibility.
-IP_RECVRETOPTS :: IP_RETOPTS;
+IP_RECVRETOPTS :: IP_RETOPTS; // bool; Receive IP options for response.
 IP_RETOPTS :: 7; // `ip_opts`; Set/get IP per-packet options.
 IP_MULTICAST_IF :: 32; // `in_addr`; set/get IP multicast i/f
 IP_MULTICAST_TTL :: 33; // unsigned char; set/get IP multicast ttl
@@ -1347,8 +1343,7 @@ IP_CHECKSUM :: 23;
 IP_BIND_ADDRESS_NO_PORT :: 24;
 IP_RECVFRAGSIZE :: 25;
 IP_RECVERR_RFC4884 :: 26;
-// `IP_MTU_DISCOVER` arguments.
-IP_PMTUDISC_DONT :: 0x0;
+IP_PMTUDISC_DONT :: 0x0; // Never send DF frames.
 IP_PMTUDISC_WANT :: 1; // Use per route hints.
 IP_PMTUDISC_DO :: 2; // Always DF.
 IP_PMTUDISC_PROBE :: 3; // Ignore dst pmtu.
@@ -1426,8 +1421,7 @@ IPV6_ADD_MEMBERSHIP :: IPV6_JOIN_GROUP;
 IPV6_DROP_MEMBERSHIP :: IPV6_LEAVE_GROUP;
 IPV6_RXHOPOPTS :: IPV6_HOPOPTS;
 IPV6_RXDSTOPTS :: IPV6_DSTOPTS;
-// `IPV6_MTU_DISCOVER` values.
-IPV6_PMTUDISC_DONT :: 0x0;
+IPV6_PMTUDISC_DONT :: 0x0; // Never send DF frames.
 IPV6_PMTUDISC_WANT :: 1; // Use per route hints.
 IPV6_PMTUDISC_DO :: 2; // Always DF.
 IPV6_PMTUDISC_PROBE :: 3; // Ignore dst pmtu.
@@ -1436,8 +1430,7 @@ IPV6_PMTUDISC_OMIT :: 5; // See `IP_PMTUDISC_OMIT`.
 // Socket level values for IPv6.
 SOL_IPV6 :: 41;
 SOL_ICMPV6 :: 58;
-// Routing header options for IPv6.
-IPV6_RTHDR_LOOSE :: 0x0;
+IPV6_RTHDR_LOOSE :: 0x0; // Hop doesn't need to be neighbour.
 IPV6_RTHDR_STRICT :: 1; // Hop must be a neighbour.
 IPV6_RTHDR_TYPE_0 :: 0x0; // IPv6 Routing header type 0.
 IPPROTO_IP :: 0;
@@ -2543,11 +2536,7 @@ IP6OPT_TUNNEL_LIMIT :: 0x04;
 IP6OPT_ROUTER_ALERT :: 0x05;
 IP6OPT_JUMBO_LEN :: 6;
 IP6_ALERT_MLD :: 0x0000;
-// ```text
-// 	IEEE 802.3 Ethernet magic constants.  The frame sizes omit the preamble
-// 	and FCS/CRC (frame check sequence).
-// ```
-ETH_ALEN :: 6;
+ETH_ALEN :: 6; // Octets in one ethernet addr
 ETH_TLEN :: 2; // Octets in ethernet type field
 ETH_HLEN :: 14; // Total octets in header.
 ETH_ZLEN :: 60; // Min. octets in frame sans FCS
@@ -2556,8 +2545,7 @@ ETH_FRAME_LEN :: 1514; // Max. octets in frame sans FCS
 ETH_FCS_LEN :: 4; // Octets in the FCS
 ETH_MIN_MTU :: 68; // Min IPv4 MTU per RFC791
 ETH_MAX_MTU :: 0xFFFF; // 65535, same as `IP_MAX_MTU`
-// These are the defined Ethernet Protocol ID's.
-ETH_P_LOOP :: 0x0060;
+ETH_P_LOOP :: 0x0060; // Ethernet Loopback packet
 ETH_P_PUP :: 0x0200; // Xerox PUP packet
 ETH_P_PUPAT :: 0x0201; // Xerox PUP Addr Trans packet
 ETH_P_TSN :: 0x22F0; // TSN (IEEE 1722) packet
@@ -2634,8 +2622,7 @@ ETH_P_AF_IUCV :: 0xFBFB; // IBM `af_iucv` \[ NOT AN OFFICIALLY REGISTERED ID ]
 // If the value in the ethernet type is more than this value then the frame is Ethernet II. Else it
 // is 802.3
 ETH_P_802_3_MIN :: 0x0600;
-// Non DIX types. Won't clash for 1500 types.
-ETH_P_802_3 :: 0x0001;
+ETH_P_802_3 :: 0x0001; // Dummy type for 802.3 frames
 ETH_P_AX25 :: 0x0002; // Dummy protocol id for AX.25
 ETH_P_ALL :: 0x0003; // Every packet (be careful!!!)
 ETH_P_802_2 :: 0x0004; // 802.2 frames
@@ -2891,8 +2878,7 @@ PACKET_MR_MULTICAST :: 0x0;
 PACKET_MR_PROMISC :: 1;
 PACKET_MR_ALLMULTI :: 2;
 PACKET_MR_UNICAST :: 3;
-// Define constants based on RFC 883, RFC 1034, RFC 1035
-NS_PACKETSZ :: 512;
+NS_PACKETSZ :: 512; // %< default UDP packet size
 NS_MAXDNAME :: 1025; // %< maximum domain name
 NS_MAXMSG :: 65535; // %< maximum message size
 NS_MAXCDNAME :: 255; // %< maximum compressed domain name
@@ -3043,8 +3029,7 @@ C_HS :: 4;
 // `BIND_UPDATE`
 C_NONE :: 254;
 C_ANY :: 255;
-// `res_state`: the global state used by the resolver stub.
-MAXNS :: 3;
+MAXNS :: 3; // max # name servers we'll track
 MAXDFLSRCH :: 3; // # default domain levels to try
 MAXDNSRCH :: 6; // max # domains in search path
 MAXRESOLVSORT :: 10; // number of net to sort on
@@ -4895,10 +4880,8 @@ res_nmkquery :: (unknown0: res_state, unknown1: s32, unknown2: *u8, unknown3: s3
 res_nsend :: (unknown0: res_state, unknown1: *u8, unknown2: s32, unknown3: *u8, unknown4: s32) -> s32 #c_call #foreign libc;
 __res_nclose :: (unknown0: res_state) -> void #c_call #foreign libc;
 
-// Protocol families.
 PF :: enum u32 {
-    // Protocol families.
-    UNSPEC :: cast(u32) (0x0);
+    UNSPEC :: cast(u32) (0x0); // Unspecified.
     PF_UNSPEC :: UNSPEC;
     LOCAL :: cast(u32) (1); // Local to host (pipes and file-domain).
     PF_LOCAL :: LOCAL;
@@ -5824,12 +5807,8 @@ SCM_1 :: enum u32 {
     SCM_TIMESTAMPING :: TIMESTAMPING;
 }
 
-// Options for use with `getsockopt` and `setsockopt` at the IP level. The first word in the comment
-// at the right is the data type used; "bool" means a boolean value stored in an `int`.
 IP :: enum u32 {
-    // Options for use with `getsockopt` and `setsockopt` at the IP level. The first word in the
-    // comment at the right is the data type used; "bool" means a boolean value stored in an `int`.
-    OPTIONS :: cast(u32) (4);
+    OPTIONS :: cast(u32) (4); // `ip_opts`; IP per-packet options.
     IP_OPTIONS :: OPTIONS;
     HDRINCL :: cast(u32) (3); // int; Header is included with data.
     IP_HDRINCL :: HDRINCL;
@@ -5839,8 +5818,7 @@ IP :: enum u32 {
     IP_TTL :: TTL;
     RECVOPTS :: cast(u32) (6); // bool; Receive all IP options w/datagram.
     IP_RECVOPTS :: RECVOPTS;
-    // For BSD compatibility.
-    RECVRETOPTS :: cast(u32) (RETOPTS);
+    RECVRETOPTS :: cast(u32) (RETOPTS); // bool; Receive IP options for response.
     IP_RECVRETOPTS :: RECVRETOPTS;
     RETOPTS :: cast(u32) (7); // `ip_opts`; Set/get IP per-packet options.
     IP_RETOPTS :: RETOPTS;
@@ -5917,8 +5895,7 @@ IP :: enum u32 {
     RECVERR_RFC4884 :: cast(u32) (26);
     IP_RECVERR_RFC4884 :: RECVERR_RFC4884;
 
-    // `IP_MTU_DISCOVER` arguments.
-    PMTUDISC_DONT :: cast(u32) (0x0);
+    PMTUDISC_DONT :: cast(u32) (0x0); // Never send DF frames.
     IP_PMTUDISC_DONT :: PMTUDISC_DONT;
     PMTUDISC_WANT :: cast(u32) (1); // Use per route hints.
     IP_PMTUDISC_WANT :: PMTUDISC_WANT;
@@ -6112,8 +6089,7 @@ IPV6 :: enum u32 {
     RXDSTOPTS :: cast(u32) (DSTOPTS);
     IPV6_RXDSTOPTS :: RXDSTOPTS;
 
-    // `IPV6_MTU_DISCOVER` values.
-    PMTUDISC_DONT :: cast(u32) (0x0);
+    PMTUDISC_DONT :: cast(u32) (0x0); // Never send DF frames.
     IPV6_PMTUDISC_DONT :: PMTUDISC_DONT;
     PMTUDISC_WANT :: cast(u32) (1); // Use per route hints.
     IPV6_PMTUDISC_WANT :: PMTUDISC_WANT;
@@ -6126,8 +6102,7 @@ IPV6 :: enum u32 {
     PMTUDISC_OMIT :: cast(u32) (5); // See `IP_PMTUDISC_OMIT`.
     IPV6_PMTUDISC_OMIT :: PMTUDISC_OMIT;
 
-    // Routing header options for IPv6.
-    RTHDR_LOOSE :: cast(u32) (0x0);
+    RTHDR_LOOSE :: cast(u32) (0x0); // Hop doesn't need to be neighbour.
     IPV6_RTHDR_LOOSE :: RTHDR_LOOSE;
     RTHDR_STRICT :: cast(u32) (1); // Hop must be a neighbour.
     IPV6_RTHDR_STRICT :: RTHDR_STRICT;
@@ -7343,10 +7318,8 @@ IGMP :: enum u32 {
     IGMP_HOST_LEAVE_MESSAGE :: HOST_LEAVE_MESSAGE;
 }
 
-// Define constants based on RFC 883, RFC 1034, RFC 1035
 NS :: enum s32 {
-    // Define constants based on RFC 883, RFC 1034, RFC 1035
-    PACKETSZ :: cast(s32) (512);
+    PACKETSZ :: cast(s32) (512); // %< default UDP packet size
     NS_PACKETSZ :: PACKETSZ;
     MAXDNAME :: cast(s32) (1025); // %< maximum domain name
     NS_MAXDNAME :: MAXDNAME;

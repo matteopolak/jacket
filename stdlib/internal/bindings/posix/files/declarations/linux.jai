@@ -841,8 +841,7 @@ F_TEST :: 3; // Test a region for other processes locks.
 }
 
 #if CPU == .X64 || ARCHITECTURE == .S390X {
-    // Not necessary, we always have 64-bit offsets.
-    F_GETLK64 :: 5;
+    F_GETLK64 :: 5; // Get record locking info.
     F_SETLK64 :: 6; // Set record locking info (non-blocking).
     F_SETLKW64 :: 7; // Set record locking info (blocking).
 } else #if CPU == .ARM64 {
@@ -922,8 +921,7 @@ O_PATH :: __O_PATH; // Resolve pathname but do not open file.
 O_TMPFILE :: __O_TMPFILE; // Atomically create nameless file.
 O_DSYNC :: __O_DSYNC; // Synchronize data.
 O_RSYNC :: O_SYNC; // Synchronize read operations.
-// Values for the second argument to `fcntl`.
-F_DUPFD :: 0x0;
+F_DUPFD :: 0x0; // Duplicate file descriptor.
 F_GETFD :: 1; // Get file descriptor flags.
 F_SETFD :: 2; // Set file descriptor flags.
 F_GETFL :: 3; // Get file status flags.
@@ -954,16 +952,13 @@ F_GET_FILE_RW_HINT :: 1037;
 F_SET_FILE_RW_HINT :: 1038;
 // Duplicate file descriptor with close-on-exit set.
 F_DUPFD_CLOEXEC :: 1030;
-// For F_[GET|SET]FD.
-FD_CLOEXEC :: 1;
-// For posix `fcntl` and `l_type` field of a `struct flock` for `lockf`.
-F_RDLCK :: 0x0;
+FD_CLOEXEC :: 1; // Actually anything with low bit set goes
+F_RDLCK :: 0x0; // Read lock.
 F_WRLCK :: 1; // Write lock.
 F_UNLCK :: 2; // Remove lock.
 F_EXLCK :: 4; // or 3
 F_SHLCK :: 8; // or 4
-// Operations for BSD flock, also used by the kernel implementation.
-LOCK_SH :: 1;
+LOCK_SH :: 1; // Shared lock.
 LOCK_EX :: 2; // Exclusive lock.
 // Or'd with one of the above to prevent blocking.
 LOCK_NB :: 4;
@@ -972,16 +967,14 @@ LOCK_MAND :: 32; // This is a mandatory flock:
 LOCK_READ :: 64; // ... which allows concurrent read operations.
 LOCK_WRITE :: 128; // ... which allows concurrent write operations.
 LOCK_RW :: 192; // ... Which allows concurrent read & write operations.
-// Types of directory notifications that may be requested with `F_NOTIFY`.
-DN_ACCESS :: 0x00000001;
+DN_ACCESS :: 0x00000001; // File accessed.
 DN_MODIFY :: 0x00000002; // File modified.
 DN_CREATE :: 0x00000004; // File created.
 DN_DELETE :: 0x00000008; // File removed.
 DN_RENAME :: 0x00000010; // File renamed.
 DN_ATTRIB :: 0x00000020; // File changed attributes.
 DN_MULTISHOT :: cast(u32) (0x80000000); // Don't remove notifier.
-// Types of seals.
-F_SEAL_SEAL :: 0x0001;
+F_SEAL_SEAL :: 0x0001; // Prevent further seals from being set.
 F_SEAL_SHRINK :: 0x0002; // Prevent file from shrinking.
 F_SEAL_GROW :: 0x0004; // Prevent file from growing.
 F_SEAL_WRITE :: 0x0008; // Prevent writes.
@@ -1015,7 +1008,7 @@ POSIX_FADV_SEQUENTIAL :: 2; // Expect sequential page references.
 POSIX_FADV_WILLNEED :: 3; // Will need these pages.
 POSIX_FADV_DONTNEED :: __POSIX_FADV_DONTNEED; // Don't need these pages.
 POSIX_FADV_NOREUSE :: __POSIX_FADV_NOREUSE; // Data will be accessed once.
-// Flags for `SYNC_FILE_RANGE`.
+// Wait upon writeout of all pages in the range before performing the write.
 SYNC_FILE_RANGE_WAIT_BEFORE :: 1;
 // Initiate writeout of all those dirty pages in the range which are not presently under writeback.
 SYNC_FILE_RANGE_WRITE :: 2;
@@ -1024,8 +1017,7 @@ SYNC_FILE_RANGE_WAIT_AFTER :: 4;
 // `SYNC_FILE_RANGE_WRITE_AND_WAIT` ensures all pages in the range are written to disk before
 // returning.
 SYNC_FILE_RANGE_WRITE_AND_WAIT :: 7;
-// Flags for SPLICE and VMSPLICE.
-SPLICE_F_MOVE :: 1;
+SPLICE_F_MOVE :: 1; // Move pages instead of copying.
 // Don't block on the pipe splicing (but we may still block on the fd we splice from/to).
 SPLICE_F_NONBLOCK :: 2;
 SPLICE_F_MORE :: 4; // Expect more data.
@@ -1048,18 +1040,15 @@ AT_STATX_DONT_SYNC :: 0x4000;
 AT_RECURSIVE :: 0x8000; // Apply to the entire subtree.
 // Test access permitted for effective IDs, not real IDs.
 AT_EACCESS :: 0x200;
-// Encoding of the file mode.
-__S_IFMT :: 0xf000;
-// File types.
-__S_IFDIR :: 0x4000;
+__S_IFMT :: 0xf000; // These bits determine file type.
+__S_IFDIR :: 0x4000; // Directory.
 __S_IFCHR :: 0x2000; // Character device.
 __S_IFBLK :: 0x6000; // Block device.
 __S_IFREG :: 0x8000; // Regular file.
 __S_IFIFO :: 0x1000; // FIFO.
 __S_IFLNK :: 0xa000; // Symbolic link.
 __S_IFSOCK :: 0xc000; // Socket.
-// Protection bits.
-__S_ISUID :: 0x800;
+__S_ISUID :: 0x800; // Set user ID on execution.
 __S_ISGID :: 0x400; // Set group ID on execution.
 __S_ISVTX :: 0x200; // Save swapped text after use (sticky).
 __S_IREAD :: 0x100; // Read by owner.
@@ -1101,13 +1090,7 @@ ACCESSPERMS :: S_IRWXU | S_IRWXG | S_IRWXO; // 0777
 ALLPERMS :: S_ISUID | S_ISGID | S_ISVTX | S_IRWXU | S_IRWXG | S_IRWXO; // 07777
 DEFFILEMODE :: S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP | S_IROTH | S_IWOTH; // 0666
 S_BLKSIZE :: 512; // Block size for `st_blocks`.
-// Flags to be `stx_mask`
-//
-// Query request/result mask for `statx_t` and struct statx::`stx_mask`.
-//
-// These bits should be set in the mask argument of `statx_t` to request particular items when
-// calling `statx_t`.
-STATX_TYPE :: 0x00000001;
+STATX_TYPE :: 0x00000001; // Want/got `stx_mode` & `S_IFMT`
 STATX_MODE :: 0x00000002; // Want/got `stx_mode` & ~`S_IFMT`
 STATX_NLINK :: 0x00000004; // Want/got `stx_nlink`
 STATX_UID :: 0x00000008; // Want/got `stx_uid`
@@ -1126,16 +1109,7 @@ STATX__RESERVED :: cast(u32) (0x80000000); // Reserved for future struct statx e
 // This is deprecated, and shall remain the same value in the future. To avoid confusion please use
 // the equivalent (`STATX_BASIC_STATS` | `STATX_BTIME`) instead.
 STATX_ALL :: 0x00000fff;
-// Attributes to be found in `stx_attributes` and masked in `stx_attributes_mask`.
-//
-// These give information about the features or the state of a file that might be of use to ordinary
-// userspace programs such as GUIs or ls rather than specialised tools.
-//
-// Note that the flags marked ``I`` correspond to the `FS_IOC_SETFLAGS` flags semantically. Where
-// possible, the numerical value is picked to correspond also. Note that the DAX attribute indicates
-// that the file is in the CPU direct access state. It does not correspond to the per-inode flag
-// that some filesystems support.
-STATX_ATTR_COMPRESSED :: 0x00000004;
+STATX_ATTR_COMPRESSED :: 0x00000004; // ``I`` File is compressed by the fs
 STATX_ATTR_IMMUTABLE :: 0x00000010; // ``I`` File is marked immutable
 STATX_ATTR_APPEND :: 0x00000020; // ``I`` File is append-only
 STATX_ATTR_NODUMP :: 0x00000040; // ``I`` File is not to be dumped

@@ -16,12 +16,7 @@ libc :: #library,system "c"; @native(external)
 
 using Posix_Types :: #import "internal/bindings/posix/types";
 
-// The following three definitions are for ANSI C, which took them from System V, which brilliantly
-// took internal interface macros and made them official arguments to [setvbuf], without renaming
-// them. Hence, these ugly _IOxxx names are *supposed* to appear in user code.
-//
-// Although numbered as their counterparts above, the implementation does not rely on this.
-_IOFBF :: 0x0;
+_IOFBF :: 0x0; // setvbuf should set fully buffered
 _IOLBF :: 1; // setvbuf should set line buffered
 _IONBF :: 2; // setvbuf should set unbuffered
 BUFSIZ :: 1024; // size of buffer used by setbuf

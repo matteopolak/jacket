@@ -22,8 +22,7 @@ SCHED_ISO :: 4;
 SCHED_IDLE :: 5;
 SCHED_DEADLINE :: 6;
 SCHED_RESET_ON_FORK :: 0x40000000;
-// Cloning flags.
-CSIGNAL :: 0x000000ff;
+CSIGNAL :: 0x000000ff; // Signal mask to be sent at exit.
 CLONE_VM :: 0x00000100; // Set if VM shared between processes.
 CLONE_FS :: 0x00000200; // Set if fs info shared between processes.
 CLONE_FILES :: 0x00000400; // Set if open files shared between processes.
@@ -55,8 +54,7 @@ CLONE_NEWUSER :: 0x10000000; // New user namespace.
 CLONE_NEWPID :: 0x20000000; // New pid namespace.
 CLONE_NEWNET :: 0x40000000; // New network namespace.
 CLONE_IO :: cast(u32) (0x80000000); // Clone I/O context.
-// cloning flags intersect with CSIGNAL so can be used only with unshare and clone3 syscalls.
-CLONE_NEWTIME :: 0x00000080;
+CLONE_NEWTIME :: 0x00000080; // New time namespace
 // Size definition for CPU sets.
 __CPU_SETSIZE :: 1024;
 

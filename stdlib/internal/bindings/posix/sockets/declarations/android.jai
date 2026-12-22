@@ -1636,13 +1636,8 @@ ICMP6_RR_RESULT_FLAGS_FORBIDDEN :: 0x0100;
 // BEGIN android-changed Linux and *BSD kernels use opposite values to indicate pass/block in ICMPv6
 // filters, and assign a different value to the `ICMP6_FILTER` sockopt.
 ICMP6_FILTER :: 1;
-// Revision information. This is the release date in YYYYMMDD format. It can change every day so the
-// right thing to do with it is use it in preprocessor commands such as "#if (`__NAMESER` >
-// 19931104)". Do not compare for equality; rather, use it to determine whether your libbind.a
-// contains a new enough lib/nameser/ to support the feature you need.
-__NAMESER :: 20090302;
-// Define constants based on RFC0883, RFC1034, RFC 1035
-NS_PACKETSZ :: 512;
+__NAMESER :: 20090302; // %< New interface version stamp.
+NS_PACKETSZ :: 512; // default UDP packet size
 NS_MAXDNAME :: 1025; // maximum domain name (presentation format)
 NS_MAXMSG :: 65535; // maximum message size
 NS_MAXCDNAME :: 255; // maximum compressed domain name
@@ -1666,14 +1661,12 @@ NS_TSIG_ALG_HMAC_MD5 :: "HMAC-MD5.SIG-ALG.REG.INT";
 NS_TSIG_ERROR_NO_TSIG :: -10;
 NS_TSIG_ERROR_NO_SPACE :: -11;
 NS_TSIG_ERROR_FORMERR :: -12;
-// Flags field of the KEY RR rdata.
-NS_KEY_TYPEMASK :: 0xC000;
+NS_KEY_TYPEMASK :: 0xC000; // Mask for "type" bits
 NS_KEY_TYPE_AUTH_CONF :: 0x0000; // Key usable for both
 NS_KEY_TYPE_CONF_ONLY :: 0x8000; // Key usable for confidentiality
 NS_KEY_TYPE_AUTH_ONLY :: 0x4000; // Key usable for authentication
 NS_KEY_TYPE_NO_KEY :: 0xC000; // No key usable for either; no key
-// The type bits can also be interpreted independently, as single bits:
-NS_KEY_NO_AUTH :: 0x8000;
+NS_KEY_NO_AUTH :: 0x8000; // Key unusable for authentication
 NS_KEY_NO_CONF :: 0x4000; // Key unusable for confidentiality
 NS_KEY_RESERVED2 :: 0x2000; // Security is *mandatory* if bit=0
 NS_KEY_EXTENDED_FLAGS :: 0x1000; // reserved - must be zero
@@ -1691,8 +1684,7 @@ NS_KEY_RESERVED11 :: 0x0010; // reserved - must be zero
 NS_KEY_SIGNATORYMASK :: 0x000F; // key can sign RR's of same name
 NS_KEY_RESERVED_BITMASK :: 11504;
 NS_KEY_RESERVED_BITMASK2 :: 0xFFFF; // no bits defined here
-// The Algorithm field of the KEY and SIG RR's is an integer, {1..254}
-NS_ALG_MD5RSA :: 1;
+NS_ALG_MD5RSA :: 1; // MD5 with RSA
 NS_ALG_DH :: 2; // Diffie Hellman KEY
 NS_ALG_DSA :: 3; // DSA KEY
 NS_ALG_DSS :: NS_ALG_DSA;
@@ -1704,8 +1696,7 @@ NS_KEY_PROT_EMAIL :: 2;
 NS_KEY_PROT_DNSSEC :: 3;
 NS_KEY_PROT_IPSEC :: 4;
 NS_KEY_PROT_ANY :: 255;
-// Signatures
-NS_MD5RSA_MIN_BITS :: 512;
+NS_MD5RSA_MIN_BITS :: 512; // Size of a mod or exp in bits
 NS_MD5RSA_MAX_BITS :: 4096;
 // Total of binary mod and exp
 NS_MD5RSA_MAX_BYTES :: (NS_MD5RSA_MAX_BITS + 7 / 8) * 2 + 3;
@@ -1716,8 +1707,7 @@ NS_MD5RSA_MAX_SIZE :: (NS_MD5RSA_MAX_BITS + 7) / 8;
 NS_DSA_SIG_SIZE :: 41;
 NS_DSA_MIN_SIZE :: 213;
 NS_DSA_MAX_BYTES :: 405;
-// Offsets into SIG record rdata to find various values
-NS_SIG_TYPE :: 0x0;
+NS_SIG_TYPE :: 0x0; // Type flags
 NS_SIG_ALG :: 2; // Algorithm
 NS_SIG_LABELS :: 3; // How many labels in name
 NS_SIG_OTTL :: 4; // Original TTL
@@ -6945,10 +6935,8 @@ RPM :: enum u32 {
     RPM_PCO_MAX :: PCO_MAX;
 }
 
-// Define constants based on RFC0883, RFC1034, RFC 1035
 NS :: enum s32 {
-    // Define constants based on RFC0883, RFC1034, RFC 1035
-    PACKETSZ :: cast(s32) (512);
+    PACKETSZ :: cast(s32) (512); // default UDP packet size
     NS_PACKETSZ :: PACKETSZ;
     MAXDNAME :: cast(s32) (1025); // maximum domain name (presentation format)
     NS_MAXDNAME :: MAXDNAME;
@@ -6997,8 +6985,7 @@ NS :: enum s32 {
     TSIG_ERROR_FORMERR :: cast(s32) (-12);
     NS_TSIG_ERROR_FORMERR :: TSIG_ERROR_FORMERR;
 
-    // Flags field of the KEY RR rdata.
-    KEY_TYPEMASK :: cast(s32) (0xC000);
+    KEY_TYPEMASK :: cast(s32) (0xC000); // Mask for "type" bits
     NS_KEY_TYPEMASK :: KEY_TYPEMASK;
     KEY_TYPE_AUTH_CONF :: cast(s32) (0x0000); // Key usable for both
     NS_KEY_TYPE_AUTH_CONF :: KEY_TYPE_AUTH_CONF;
@@ -7008,8 +6995,7 @@ NS :: enum s32 {
     NS_KEY_TYPE_AUTH_ONLY :: KEY_TYPE_AUTH_ONLY;
     KEY_TYPE_NO_KEY :: cast(s32) (0xC000); // No key usable for either; no key
     NS_KEY_TYPE_NO_KEY :: KEY_TYPE_NO_KEY;
-    // The type bits can also be interpreted independently, as single bits:
-    KEY_NO_AUTH :: cast(s32) (0x8000);
+    KEY_NO_AUTH :: cast(s32) (0x8000); // Key unusable for authentication
     NS_KEY_NO_AUTH :: KEY_NO_AUTH;
     KEY_NO_CONF :: cast(s32) (0x4000); // Key unusable for confidentiality
     NS_KEY_NO_CONF :: KEY_NO_CONF;
@@ -7046,8 +7032,7 @@ NS :: enum s32 {
     KEY_RESERVED_BITMASK2 :: cast(s32) (0xFFFF); // no bits defined here
     NS_KEY_RESERVED_BITMASK2 :: KEY_RESERVED_BITMASK2;
 
-    // The Algorithm field of the KEY and SIG RR's is an integer, {1..254}
-    ALG_MD5RSA :: cast(s32) (1);
+    ALG_MD5RSA :: cast(s32) (1); // MD5 with RSA
     NS_ALG_MD5RSA :: ALG_MD5RSA;
     ALG_DH :: cast(s32) (2); // Diffie Hellman KEY
     NS_ALG_DH :: ALG_DH;
@@ -7072,8 +7057,7 @@ NS :: enum s32 {
     KEY_PROT_ANY :: cast(s32) (255);
     NS_KEY_PROT_ANY :: KEY_PROT_ANY;
 
-    // Signatures
-    MD5RSA_MIN_BITS :: cast(s32) (512);
+    MD5RSA_MIN_BITS :: cast(s32) (512); // Size of a mod or exp in bits
     NS_MD5RSA_MIN_BITS :: MD5RSA_MIN_BITS;
     MD5RSA_MAX_BITS :: cast(s32) (4096);
     NS_MD5RSA_MAX_BITS :: MD5RSA_MAX_BITS;
@@ -7085,8 +7069,7 @@ NS :: enum s32 {
     DSA_MAX_BYTES :: cast(s32) (405);
     NS_DSA_MAX_BYTES :: DSA_MAX_BYTES;
 
-    // Offsets into SIG record rdata to find various values
-    SIG_TYPE :: cast(s32) (0x0);
+    SIG_TYPE :: cast(s32) (0x0); // Type flags
     NS_SIG_TYPE :: SIG_TYPE;
     SIG_ALG :: cast(s32) (2); // Algorithm
     NS_SIG_ALG :: SIG_ALG;

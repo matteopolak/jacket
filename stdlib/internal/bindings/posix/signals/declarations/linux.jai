@@ -70,8 +70,7 @@ libpthread :: #library,system "pthread"; @native(external)
     PT_VR0 :: 82; // each Vector reg occupies 2 slots in 64-bit
     PT_VSCR :: PT_VR0 + 32 * 2 + 1;
     PT_VRSAVE :: PT_VR0 + 33 * 2;
-    // Only store first 32 VSRs here. The second 32 VSRs in VR0-31
-    PT_VSR0 :: 150;
+    PT_VSR0 :: 150; // each VSR reg occupies 2 slots in 64-bit
     PT_VSR31 :: PT_VSR0 + 2 * 31;
     // Get/set all the altivec registers v0..v31, vscr, vrsave, in one go. The transfer totals 34
     // quadword. Quadwords 0-31 contain the corresponding vector registers. Quadword 32 contains the
@@ -204,37 +203,30 @@ libpthread :: #library,system "pthread"; @native(external)
 
 using Posix_Types :: #import "internal/bindings/posix/types";
 
-// Fake signal functions.
-SIG_ERR :: cast,trunc(__sighandler_t) -1;
+SIG_ERR :: cast,trunc(__sighandler_t) -1; // Error return.
 SIG_DFL :: cast(__sighandler_t) 0x0; // Default action.
 SIG_IGN :: cast(__sighandler_t) 1; // Ignore signal.
 SIG_HOLD :: cast(__sighandler_t) 2; // Add signal to hold mask.
-// ISO C99 signals.
-SIGINT :: 2;
+SIGINT :: 2; // Interactive attention signal.
 SIGILL :: 4; // Illegal instruction.
 SIGABRT :: 6; // Abnormal termination.
 SIGFPE :: 8; // Erroneous arithmetic operation.
 SIGSEGV :: 11; // Invalid access to storage.
 SIGTERM :: 15; // Termination request.
-// Historical signals specified by POSIX.
-SIGHUP :: 1;
+SIGHUP :: 1; // Hangup.
 SIGQUIT :: 3; // Quit.
 SIGTRAP :: 5; // Trace/breakpoint trap.
 SIGKILL :: 9; // Killed.
 SIGPIPE :: 13; // Broken pipe.
 SIGALRM :: 14; // Alarm clock.
-// Archaic names for compatibility.
-SIGIO :: SIGPOLL;
+SIGIO :: SIGPOLL; // I/O now possible (4.2 BSD).
 SIGIOT :: SIGABRT; // IOT instruction, `abort()` on a PDP-11.
 SIGCLD :: SIGCHLD; // Old System V name
-// Adjustments and additions to the signal number constants for most Linux systems.
-SIGSTKFLT :: 16;
+SIGSTKFLT :: 16; // Stack fault (obsolete).
 SIGPWR :: 30; // Power failure imminent.
-// Historical signals specified by POSIX.
-SIGBUS :: 7;
+SIGBUS :: 7; // Bus error.
 SIGSYS :: 31; // Bad system call.
-// New(er) POSIX signals (1003.1-2008, 1003.1-2013).
-SIGURG :: 23;
+SIGURG :: 23; // Urgent data is available at a socket.
 SIGSTOP :: 19; // Stop, unblockable.
 SIGTSTP :: 20; // Keyboard stop.
 SIGCONT :: 18; // Continue.
@@ -248,8 +240,7 @@ SIGVTALRM :: 26; // Virtual timer expired.
 SIGPROF :: 27; // Profiling timer expired.
 SIGUSR1 :: 10; // User-defined signal 1.
 SIGUSR2 :: 12; // User-defined signal 2.
-// Nonstandard signals found in all modern POSIX systems (including both BSD and Linux).
-SIGWINCH :: 28;
+SIGWINCH :: 28; // Window size change (4.3 BSD, Sun).
 __SIGRTMIN :: 32;
 __SIGRTMAX :: 64;
 // Biggest signal number + 1 (including real-time signals).
@@ -320,8 +311,7 @@ SIGEV_NONE :: 1;
 SIGEV_THREAD :: 2;
 SIGEV_THREAD_ID :: 4;
 NSIG :: _NSIG;
-// Bits in `sa_flags`.
-SA_NOCLDSTOP :: 1;
+SA_NOCLDSTOP :: 1; // Don't send SIGCHLD when children stop.
 SA_NOCLDWAIT :: 2; // Don't create zombie on child death.
 // Invoke signal-catching function with three arguments instead of one.
 SA_SIGINFO :: 4;
@@ -335,8 +325,7 @@ SA_INTERRUPT :: 0x20000000; // Historical no-op.
 SA_NOMASK :: SA_NODEFER;
 SA_ONESHOT :: cast(u32) (0x80000000);
 SA_STACK :: SA_ONSTACK;
-// Values for the HOW argument to `sigprocmask`.
-SIG_BLOCK :: 0x0;
+SIG_BLOCK :: 0x0; // Block signals.
 SIG_UNBLOCK :: 1; // Unblock signals.
 SIG_SETMASK :: 2; // Set the set of blocked signals.
 
@@ -376,11 +365,7 @@ SIG_SETMASK :: 2; // Set the set of blocked signals.
     __SVE_NUM_ZREGS :: 32;
     __SVE_NUM_PREGS :: 16;
     __SVE_ZREGS_OFFSET :: 0x0;
-    // The SVE architecture leaves space for future expansion of the vector length beyond its initial
-    // architectural limit of 2048 bits (16 quadwords).
-    //
-    // See linux/Documentation/arm64/sve.rst for a description of the VL/VQ terminology.
-    SVE_VQ_BYTES :: __SVE_VQ_BYTES;
+    SVE_VQ_BYTES :: __SVE_VQ_BYTES; // bytes per quadword
     SVE_VQ_MIN :: __SVE_VQ_MIN;
     SVE_VQ_MAX :: __SVE_VQ_MAX;
     SVE_VL_MIN :: __SVE_VL_MIN;
@@ -670,8 +655,7 @@ SIG_SETMASK :: 2; // Set the set of blocked signals.
     // Number of general registers.
     __NGREG :: 19;
 } else #if ARCHITECTURE == .POWERPC64 {
-    // Number of general registers.
-    __NGREG :: 48;
+    __NGREG :: 48; // includes r0-r31, nip, msr, lr, etc.
 } else #if ARCHITECTURE == .S390X {
     __NGREG :: 27;
 }

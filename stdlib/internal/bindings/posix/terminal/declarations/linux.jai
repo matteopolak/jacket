@@ -61,8 +61,6 @@ _IOC_TYPEBITS :: 8;
     TIOCSETC :: 2147906577;
     TIOCGETC :: 1074164754;
     TIOCPKT_DATA :: 0x0;
-    // ioctl (fd, TIOCSERGETLSR, &result) where result may be as below
-    TIOCSER_TEMT :: 0x01;
     NCC :: 10;
     TIOCM_LE :: 0x001;
     TIOCM_OUT1 :: 0x2000;
@@ -79,6 +77,8 @@ _IOC_TYPEBITS :: 8;
     VDISCARD :: 16;
     VWERASE :: 10;
     VEOL2 :: 8;
+    // `c_iflag` bits
+    IGNBRK :: 0x1;
     BRKINT :: 0x2;
     IGNPAR :: 0x4;
     PARMRK :: 0x8;
@@ -93,6 +93,8 @@ _IOC_TYPEBITS :: 8;
     IXOFF :: 0x400;
     IMAXBEL :: 0x2000;
     IUTF8 :: 0x4000;
+    // `c_oflag` bits
+    OPOST :: 0x1;
     OLCUC :: 0x4;
     ONLCR :: 0x2;
     OCRNL :: 0x8;
@@ -260,7 +262,6 @@ _IOC_TYPEBITS :: 8;
     FIOASYNC :: 0x5452;
     // Used for packet mode
     TIOCPKT_DATA :: 0x0;
-    TIOCSER_TEMT :: 0x01; // Transmitter physically empty
     NCC :: 8;
     // modem lines
     TIOCM_LE :: 0x001;
@@ -275,6 +276,7 @@ _IOC_TYPEBITS :: 8;
     VDISCARD :: 13;
     VWERASE :: 14;
     VEOL2 :: 16;
+    IGNBRK :: 0x1; // Ignore break condition.
     BRKINT :: 0x2; // Signal interrupt on break.
     IGNPAR :: 0x4; // Ignore characters with parity errors.
     PARMRK :: 0x8; // Mark parity and framing errors.
@@ -291,6 +293,7 @@ _IOC_TYPEBITS :: 8;
     // Ring bell when input queue is full (not in POSIX).
     IMAXBEL :: 0x2000;
     IUTF8 :: 0x4000; // Input is UTF8 (not in POSIX).
+    OPOST :: 0x1; // Post-process output.
     // Map lowercase characters to uppercase on output. (not in POSIX).
     OLCUC :: 0x2;
     ONLCR :: 0x4; // Map NL to CR-NL on output.
@@ -355,8 +358,7 @@ _IOC_TYPEBITS :: 8;
     PARODD :: 0x200;
     HUPCL :: 0x400;
     CLOCAL :: 0x800;
-    // `c_lflag` bits
-    ISIG :: 0x1;
+    ISIG :: 0x1; // Enable signals.
     ICANON :: 0x2; // Canonical input (erase and kill processing).
     XCASE :: 0x4;
     ECHO :: 0x8; // Enable echo.
@@ -481,12 +483,11 @@ TIOCPKT_START :: 8;
 TIOCPKT_NOSTOP :: 16;
 TIOCPKT_DOSTOP :: 32;
 TIOCPKT_IOCTL :: 64;
-// Routing table calls.
-SIOCADDRT :: 0x890B;
+TIOCSER_TEMT :: 0x01; // Transmitter physically empty
+SIOCADDRT :: 0x890B; // add routing table entry
 SIOCDELRT :: 0x890C; // delete routing table entry
 SIOCRTMSG :: 0x890D; // call to routing system
-// Socket configuration controls.
-SIOCGIFNAME :: 0x8910;
+SIOCGIFNAME :: 0x8910; // get iface name
 SIOCSIFLINK :: 0x8911; // set iface channel
 SIOCGIFCONF :: 0x8912; // get iface list
 SIOCGIFFLAGS :: 0x8913; // get flags
@@ -525,26 +526,18 @@ SIOCGIFBR :: 0x8940; // Bridging support
 SIOCSIFBR :: 0x8941; // Set bridging options
 SIOCGIFTXQLEN :: 0x8942; // Get the tx queue length
 SIOCSIFTXQLEN :: 0x8943; // Set the tx queue length
-// 0x8950 - 0x8952 * obsolete calls, don't re-use
-SIOCDARP :: 0x8953;
+SIOCDARP :: 0x8953; // delete ARP table entry
 SIOCGARP :: 0x8954; // get ARP table entry
 SIOCSARP :: 0x8955; // set ARP table entry
-// RARP cache control calls.
-SIOCDRARP :: 0x8960;
+SIOCDRARP :: 0x8960; // delete RARP table entry
 SIOCGRARP :: 0x8961; // get RARP table entry
 SIOCSRARP :: 0x8962; // set RARP table entry
-// Driver configuration calls
-SIOCGIFMAP :: 0x8970;
+SIOCGIFMAP :: 0x8970; // Get device parameters
 SIOCSIFMAP :: 0x8971; // Set device parameters
-// DLCI configuration calls
-SIOCADDDLCI :: 0x8980;
+SIOCADDDLCI :: 0x8980; // Create new DLCI device
 SIOCDELDLCI :: 0x8981; // Delete DLCI device
-// These 16 ioctls are available to devices via the `do_ioctl()` device vector. Each device should
-// include this file and redefine these names as their own. Because these are device dependent it is
-// a good idea _NOT_ to issue them to random objects and hope.
-SIOCDEVPRIVATE :: 0x89F0;
-// These 16 ioctl calls are protocol private
-SIOCPROTOPRIVATE :: 0x89E0;
+SIOCDEVPRIVATE :: 0x89F0; // to 89FF
+SIOCPROTOPRIVATE :: 0x89E0; // to 89EF
 TIOCM_DTR :: 0x002;
 TIOCM_RTS :: 0x004;
 TIOCM_ST :: 0x008;
@@ -610,12 +603,7 @@ VERASE :: 2;
 VKILL :: 3;
 VEOF :: 4;
 VLNEXT :: 15;
-// `c_iflag` bits
-IGNBRK :: 0x1;
-// `c_oflag` bits
-OPOST :: 0x1;
-// `c_cflag` bit meaning
-B0 :: 0x0;
+B0 :: 0x0; // hang up
 B50 :: 0x1;
 B75 :: 0x2;
 B110 :: 0x3;
@@ -648,11 +636,9 @@ TCIOFLUSH :: 2;
 TCSANOW :: 0x0;
 TCSADRAIN :: 1;
 TCSAFLUSH :: 2;
-// These constants are also useful for user-level apps (e.g., VC resizing).
-MIN_NR_CONSOLES :: 1;
+MIN_NR_CONSOLES :: 1; // must be at least 1
 MAX_NR_CONSOLES :: 63; // serial lines start at 64
-// 0x56 is 'V', to avoid collision with termios and kd
-VT_OPENQRY :: 0x5600;
+VT_OPENQRY :: 0x5600; // find available vt
 VT_GETMODE :: 0x5601; // get mode of active vt
 VT_SETMODE :: 0x5602; // set mode of active vt
 VT_AUTO :: 0x00; // auto vt switching
@@ -676,8 +662,7 @@ VT_EVENT_RESIZE :: 0x0008; // Resize display
 VT_MAX_EVENT :: 0x000F;
 VT_WAITEVENT :: 0x560E; // Wait for an event
 VT_SETACTIVATE :: 0x560F; // Activate and set the mode of a console
-// 0x4B is 'K', to avoid collision with termios and vt
-GIO_FONT :: 0x4B60;
+GIO_FONT :: 0x4B60; // gets font in expanded form
 PIO_FONT :: 0x4B61; // use font in expanded form
 GIO_FONTX :: 0x4B6B; // get font using struct consolefontdesc
 PIO_FONTX :: 0x4B6C; // set font using struct consolefontdesc

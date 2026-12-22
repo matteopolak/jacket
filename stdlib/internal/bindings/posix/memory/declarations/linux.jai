@@ -18,14 +18,11 @@ using Posix_Types :: #import "internal/bindings/posix/types";
 }
 
 #if ARCHITECTURE == .POWERPC64 {
-    // The following definitions basically come from the kernel headers. But the kernel header is not
-    // namespace clean.
-    PROT_SAO :: 0x10;
+    PROT_SAO :: 0x10; // Strong Access Ordering.
     MAP_DENYWRITE :: 0x00800; // ETXTBSY
     MAP_LOCKED :: 0x00080; // Lock the mapping.
     MAP_NORESERVE :: 0x00040; // Don't check for reservations.
-    // Flags for `mlockall`.
-    MCL_CURRENT :: 0x2000;
+    MCL_CURRENT :: 0x2000; // Lock all currently mapped pages.
     // Lock all additions to address space.
     MCL_FUTURE :: 0x4000;
     // Lock all pages that are faulted in.
@@ -55,10 +52,7 @@ MAP_HUGETLB :: 0x40000; // Create huge page mapping.
 MAP_SYNC :: 0x80000;
 // `MAP_FIXED` but do not unmap underlying mapping.
 MAP_FIXED_NOREPLACE :: 0x100000;
-// Protections are chosen from these bits, OR'd together. The implementation does not necessarily
-// support `PROT_EXEC` or `PROT_WRITE` without `PROT_READ`. The only guarantees are that no writing
-// will be allowed without `PROT_WRITE` and no access will be allowed for `PROT_NONE`.
-PROT_READ :: 0x1;
+PROT_READ :: 0x1; // Page can be read.
 PROT_WRITE :: 0x2; // Page can be written.
 PROT_EXEC :: 0x4; // Page can be executed.
 PROT_NONE :: 0x0; // Page can not be accessed.
@@ -66,22 +60,19 @@ PROT_NONE :: 0x0; // Page can not be accessed.
 PROT_GROWSDOWN :: 0x01000000;
 // Extend change to start of growsup vma (mprotect only).
 PROT_GROWSUP :: 0x02000000;
-// Sharing types (must choose one and only one of these).
-MAP_SHARED :: 0x01;
+MAP_SHARED :: 0x01; // Share changes.
 MAP_PRIVATE :: 0x02; // Changes are private.
 // Share changes and validate extension flags.
 MAP_SHARED_VALIDATE :: 0x03;
 MAP_TYPE :: 0x0f; // Mask for type of mapping.
-// Other flags.
-MAP_FIXED :: 0x10;
+MAP_FIXED :: 0x10; // Interpret addr exactly.
 MAP_FILE :: 0x0;
 MAP_ANONYMOUS :: 0x20; // Don't use a file.
 MAP_ANON :: MAP_ANONYMOUS;
 // When `MAP_HUGETLB` is set bits [26:31] encode the log2 of the huge page size.
 MAP_HUGE_SHIFT :: 26;
 MAP_HUGE_MASK :: 0x3f;
-// Flags to `msync`.
-MS_ASYNC :: 1;
+MS_ASYNC :: 1; // Sync memory asynchronously.
 MS_SYNC :: 4; // Synchronous memory sync.
 MS_INVALIDATE :: 2; // Invalidate the caches.
 MADV_NORMAL :: 0x0; // No further special treatment.

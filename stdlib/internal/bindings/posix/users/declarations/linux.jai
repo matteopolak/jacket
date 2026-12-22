@@ -57,8 +57,7 @@ _PATH_WTMPX :: _PATH_WTMP;
 __UT_LINESIZE :: 32;
 __UT_NAMESIZE :: 32;
 __UT_HOSTSIZE :: 256;
-// Values for the `ut_type` field of a `struct utmpx`.
-EMPTY :: 0x0;
+EMPTY :: 0x0; // No valid user accounting information.
 RUN_LVL :: 1; // The system's runlevel.
 BOOT_TIME :: 2; // Time of system boot.
 NEW_TIME :: 3; // Time after system clock changed.

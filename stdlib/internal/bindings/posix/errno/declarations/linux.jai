@@ -45,11 +45,7 @@ ERANGE :: 34; // Math result not representable
 EDEADLK :: 35; // Resource deadlock would occur
 ENAMETOOLONG :: 36; // File name too long
 ENOLCK :: 37; // No record locks available
-// This error code is special: arch syscall entry code will return -ENOSYS if users try to call a
-// syscall that doesn't exist. To keep failures of syscalls that really do exist distinguishable
-// from failures due to attempts to use a nonexistent syscall, syscall implementations should
-// refrain from returning -ENOSYS.
-ENOSYS :: 38;
+ENOSYS :: 38; // Invalid system call number
 ENOTEMPTY :: 39; // Directory not empty
 ELOOP :: 40; // Too many symbolic links encountered
 EWOULDBLOCK :: EAGAIN; // Operation would block
@@ -147,8 +143,7 @@ ENOKEY :: 126; // Required key not available
 EKEYEXPIRED :: 127; // Key has expired
 EKEYREVOKED :: 128; // Key has been revoked
 EKEYREJECTED :: 129; // Key was rejected by service
-// for robust mutexes
-EOWNERDEAD :: 130;
+EOWNERDEAD :: 130; // Owner died
 ENOTRECOVERABLE :: 131; // State not recoverable
 ERFKILL :: 132; // Operation not possible due to RF-kill
 EHWPOISON :: 133; // Memory page has hardware error

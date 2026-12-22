@@ -123,8 +123,7 @@ CLOCK_BOOTTIME_ALARM :: 9;
 CLOCK_TAI :: 11;
 // Flag to indicate time is absolute.
 TIMER_ABSTIME :: 1;
-// Mode codes (timex.mode)
-ADJ_OFFSET :: 0x0001;
+ADJ_OFFSET :: 0x0001; // time offset
 ADJ_FREQUENCY :: 0x0002; // frequency offset
 ADJ_MAXERROR :: 0x0004; // maximum time error
 ADJ_ESTERROR :: 0x0008; // estimated time error
@@ -149,8 +148,7 @@ MOD_CLKA :: ADJ_OFFSET_SINGLESHOT; // 0x8000 in original
 MOD_TAI :: ADJ_TAI;
 MOD_MICRO :: ADJ_MICRO;
 MOD_NANO :: ADJ_NANO;
-// Status codes (timex.status)
-STA_PLL :: 0x0001;
+STA_PLL :: 0x0001; // enable PLL updates (rw)
 STA_PPSFREQ :: 0x0002; // enable PPS freq discipline (rw)
 STA_PPSTIME :: 0x0004; // enable PPS time discipline (rw)
 STA_FLL :: 0x0008; // select frequency-lock mode (rw)

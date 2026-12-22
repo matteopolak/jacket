@@ -13,7 +13,7 @@ glx :: #library,system "GLX"; @native(external)
 #scope_export
 
 XlibSpecificationRelease :: 6;
-X_PROTOCOL :: 11;
+X_PROTOCOL :: 11; // current protocol version
 X_PROTOCOL_REVISION :: 0x0; // current minor version
 None :: 0x0; // universal null resource or null atom
 // background pixmap in CreateWindow and ChangeWindowAttributes
@@ -152,8 +152,7 @@ VisibilityFullyObscured :: 2;
 // Circulation request
 PlaceOnTop :: 0x0;
 PlaceOnBottom :: 1;
-// protocol families
-FamilyInternet :: 0x0;
+FamilyInternet :: 0x0; // IPv4
 FamilyDECnet :: 1;
 FamilyChaos :: 2;
 FamilyInternet6 :: 6; // IPv6
@@ -187,8 +186,7 @@ SyncBoth :: 7;
 RevertToNone :: cast(s32) None;
 RevertToPointerRoot :: cast(s32) PointerRoot;
 RevertToParent :: 2;
-// ERROR CODES
-Success :: 0x0;
+Success :: 0x0; // everything's okay
 BadRequest :: 1; // bad request code
 BadValue :: 2; // int parameter out of range
 BadWindow :: 3; // parameter not a Window
@@ -283,8 +281,7 @@ LowerHighest :: 1;
 PropModeReplace :: 0x0;
 PropModePrepend :: 1;
 PropModeAppend :: 2;
-// graphics functions, as in GC.alu
-GXclear :: 0x0;
+GXclear :: 0x0; // 0
 GXand :: 0x1; // src AND dst
 GXandReverse :: 0x2; // src AND NOT dst
 GXcopy :: 0x3; // src
@@ -329,15 +326,12 @@ Unsorted :: 0x0;
 YSorted :: 1;
 YXSorted :: 2;
 YXBanded :: 3;
-// CoordinateMode for drawing routines
-CoordModeOrigin :: 0x0;
+CoordModeOrigin :: 0x0; // relative to the origin
 CoordModePrevious :: 1; // relative to previous point
-// Polygon shapes
-Complex :: 0x0;
+Complex :: 0x0; // paths may intersect
 Nonconvex :: 1; // no paths intersect, but not convex
 Convex :: 2; // wholly convex
-// Arc modes for PolyFillArc
-ArcChord :: 0x0;
+ArcChord :: 0x0; // join endpoints of arc
 ArcPieSlice :: 1; // join endpoints to center of arc
 // GC components: masks used in CreateGC, CopyGC, ChangeGC, OR'ed into GC.stateChanges
 GCFunction :: 1 << 0x0;
@@ -368,19 +362,16 @@ GCLastBit :: 22;
 FontLeftToRight :: 0x0;
 FontRightToLeft :: 1;
 FontChange :: 255;
-// ImageFormat -- PutImage, GetImage
-XYBitmap :: 0x0;
+XYBitmap :: 0x0; // depth 1, XYFormat
 XYPixmap :: 1; // depth == drawable depth
 ZPixmap :: 2; // depth == drawable depth
-// For CreateColormap
-AllocNone :: 0x0;
+AllocNone :: 0x0; // create map with no entries
 AllocAll :: 1; // allocate entire map writeable
 // Flags used in StoreNamedColor, StoreColors
 DoRed :: 1 << 0x0;
 DoGreen :: 1 << 1;
 DoBlue :: 1 << 2;
-// QueryBestSize Class
-CursorShape :: 0x0;
+CursorShape :: 0x0; // largest size that can be displayed
 TileShape :: 1; // size tiled fastest
 StippleShape :: 2; // size stippled fastest
 // KEYBOARD/POINTER STUFF
@@ -3708,137 +3699,8 @@ NULLQUARK :: cast(s32) 0x0;
 NULLSTRING :: cast(*u8) 0x0;
 XrmEnumAllLevels :: 0x0;
 XrmEnumOneLevel :: 1;
-// The "X11 Window System Protocol" standard defines in Appendix A the keysym codes. These 29-bit
-// integer values identify characters or functions associated with each key (e.g., via the visible
-// engraving) of a keyboard layout. This file assigns mnemonic macro names for these keysyms.
-//
-// This file is also compiled (by src/util/makekeys.c in libX11) into hash tables that can be
-// accessed with X11 library functions such as [XStringToKeysym] and [XKeysymToString].
-//
-// Where a keysym corresponds one-to-one to an ISO 10646 / Unicode character, this is noted in a
-// comment that provides both the U+xxxx Unicode position, as well as the official Unicode name of
-// the character.
-//
-// Some keysyms map to a character already mapped by another keysym, with compatible but more
-// precise semantics, such as the keypad- related keysyms. In this case, none of the keysym are
-// deprecated. The most generic keysym is annotated as previously and more specific keysyms have the
-// same annotation between angle brackets:
-//
-// ```c
-//     #define XK_space                 0x0020  // U+0020 SPACE
-//     #define XK_KP_Space              0xff80  //<U+0020 SPACE>
-// ```
-//
-// Where the correspondence is either not one-to-one or semantically unclear, the Unicode position
-// and name are enclosed in parentheses. Such legacy keysyms should be considered deprecated and are
-// not recommended for use in future keyboard mappings.
-//
-// For any future extension of the keysyms with characters already found in ISO 10646 / Unicode, the
-// following algorithm shall be used. The new keysym code position will simply be the character's
-// Unicode number plus 0x01000000. The keysym values in the range 0x01000100 to 0x0110ffff are
-// reserved to represent Unicode characters in the range U+0100 to U+10FFFF.
-//
-// While most newer Unicode-based X11 clients do already accept Unicode-mapped keysyms in the range
-// 0x01000100 to 0x0110ffff, it will remain necessary for clients -- in the interest of
-// compatibility with existing servers -- to also understand the existing legacy keysym values in
-// the range 0x0100 to 0x20ff.
-//
-// Where several mnemonic names are defined for the same keysym in this file, the first one listed
-// is considered the "canonical" name. This is the name that should be used when retrieving a keysym
-// name from its code. The next names are considered "aliases" to the canonical name.
-//
-// Aliases are made explicit by writing in their comment "alias for", followed by the corresponding
-// canonical name. Example:
-//
-// ```c
-//     #define XK_dead_tilde            0xfe53
-//     #define XK_dead_perispomeni      0xfe53 // alias for dead_tilde
-// ```
-//
-// The rules to consider a keysym mnemonic name deprecated are:
-//
-//   1. A legacy keysym with its Unicode mapping in parentheses is deprecated (see above).
-//
-//   2. A keysym name is *explicitly* deprecated by starting its comment with "deprecated".
-//      Examples:
-//
-// ```c
-//        #define XK_L1           0xffc8  // deprecated alias for F11
-//        #define XK_quoteleft    0x0060  // deprecated
-// ```
-//
-//   3. A keysym name is *explicitly* *not* deprecated by starting its comment with "non-deprecated
-//      alias". Examples:
-//
-// ```c
-//       #define XK_dead_tilde       0xfe53
-//       #define XK_dead_perispomeni 0xfe53 // non-deprecated alias for dead_tilde
-// ```
-//
-//   4. If none of the previous rules apply, an alias is *implicitly* deprecated if there is at
-//      least one previous name for the corresponding keysym that is *not* explicitly deprecated.
-//
-// ```c
-//      Examples:
-//
-//        // SingleCandidate is the canonical name
-//        #define XK_SingleCandidate        0xff3c
-//        // Hangul_SingleCandidate is deprecated because it is an alias
-//        // and it does not start with "non-deprecated alias"
-//        #define XK_Hangul_SingleCandidate 0xff3c // Single candidate
-//
-//        // guillemotleft is the canonical name, but it is deprecated
-//        #define XK_guillemotleft  0x00ab // deprecated alias for guillemetleft (misspelling)
-//        // guillemetleft is not deprecated, because the keysym has no endorsed name before it.
-//        #define XK_guillemetleft  0x00ab // U+00AB LEFT-POINTING DOUBLE ANGLE QUOTATION MARK
-//        // The following hypothetical name is deprecated because guillemetleft come before.
-//        #define XK_guillemetleft2 0x00ab
-// ```
-//
-// Mnemonic names for keysyms are defined in this file with lines that match one of these Perl
-// regular expressions:
-//
-// /^#define XK_([a-zA-Z_0-9]+)\s+0x([0-9a-f]+)\s*\/\* U\+([0-9A-F]{4,6}) (.*) \*\/\s*$/ /^#define
-// XK_([a-zA-Z_0-9]+)\s+0x([0-9a-f]+)\s*\/\*<U\+([0-9A-F]{4,6}) (.*)>\*\/\s*$/ /^#define
-// XK_([a-zA-Z_0-9]+)\s+0x([0-9a-f]+)\s*\/\*\(U\+([0-9A-F]{4,6}) (.*)\)\*\/\s*$/ /^#define
-// XK_([a-zA-Z_0-9]+)\s+0x([0-9a-f]+)\s*(\/\*\s*(.*)\s*\*\/)?\s*$/
-//
-// Before adding new keysyms, please do consider the following: In addition to the keysym names
-// defined in this file, the [XStringToKeysym] and [XKeysymToString] functions will also handle any
-// keysym string of the form "U0020" to "U007E" and "U00A0" to "U10FFFF" for all possible Unicode
-// characters. In other words, every possible Unicode character has already a keysym string defined
-// algorithmically, even if it is not listed here. Therefore, defining an additional keysym macro is
-// only necessary where a non-hexadecimal mnemonic name is needed, or where the new keysym does not
-// represent any existing Unicode character.
-//
-// When adding new keysyms to this file, do not forget to also update the following as needed:
-//
-//   - the mappings in src/KeyBind.c in the libX11 repo
-//     https://gitlab.freedesktop.org/xorg/lib/libx11
-//
-//   - the protocol specification in specs/keysyms.xml in this repo
-//     https://gitlab.freedesktop.org/xorg/proto/xorgproto
-//
-// Before removing or changing the order of the keysyms, please consider the following: it is very
-// difficult to know what keysyms are used and how.
-//
-//   - A sandboxed application may have incompatibilities with the host system. For example, if new
-//     keysym name is introduced and is made the canonical name, then an application with an older
-//     keysym parser will not be able to parse the new name.
-//   - Customization of keyboard layout and Compose files are two popular use cases. Checking the
-//     standard keyboard layout database xkeyboard-config
-//     https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config and the standard Compose
-//     files in libx11 https://gitlab.freedesktop.org/xorg/lib/libx11 is a mandatory step, but may
-//     *not* be enough for a proper impact assessment for e.g. keysyms removals.
-//
-// Therefore, it is advised to proceed to no removal and to make a new name canonical only 10 years
-// after its introduction. This means that some keysyms may have their first listed name deprecated
-// during the period of transition. Once this period is over, the deprecated name should be moved
-// after the new canonical name.
-XK_VoidSymbol :: 0xffffff;
-// TTY function keys, cleverly chosen to map to ASCII, for convenience of programming, but could
-// have been arbitrary (at the cost of lookup tables in client code).
-XK_BackSpace :: 0xff08;
+XK_VoidSymbol :: 0xffffff; // Void symbol
+XK_BackSpace :: 0xff08; // U+0008 BACKSPACE
 XK_Tab :: 0xff09; // U+0009 CHARACTER TABULATION
 XK_Linefeed :: 0xff0a; // U+000A LINE FEED
 XK_Clear :: 0xff0b; // U+000B LINE TABULATION
@@ -3848,14 +3710,12 @@ XK_Scroll_Lock :: 0xff14;
 XK_Sys_Req :: 0xff15;
 XK_Escape :: 0xff1b; // U+001B ESCAPE
 XK_Delete :: 0xffff; // U+007F DELETE
-// International & multi-key character composition
-XK_Multi_key :: 0xff20;
+XK_Multi_key :: 0xff20; // Multi-key character compose
 XK_Codeinput :: 0xff37;
 XK_SingleCandidate :: 0xff3c;
 XK_MultipleCandidate :: 0xff3d;
 XK_PreviousCandidate :: 0xff3e;
-// Japanese keyboard support
-XK_Kanji :: 0xff21;
+XK_Kanji :: 0xff21; // Kanji, Kanji convert
 XK_Muhenkan :: 0xff22; // Cancel Conversion
 XK_Henkan_Mode :: 0xff23; // Start/Stop Conversion
 XK_Henkan :: 0xff23; // non-deprecated alias for `Henkan_Mode`
@@ -3887,8 +3747,7 @@ XK_Next :: 0xff56; // Next
 XK_Page_Down :: 0xff56; // deprecated alias for Next
 XK_End :: 0xff57; // EOL
 XK_Begin :: 0xff58; // BOL
-// Misc functions
-XK_Select :: 0xff60;
+XK_Select :: 0xff60; // Select, mark
 XK_Print :: 0xff61;
 XK_Execute :: 0xff62; // Execute, run, do
 XK_Insert :: 0xff63; // Insert, insert here
@@ -3903,8 +3762,7 @@ XK_ISO_Group_Shift :: 0xff7e;
 XK_Mode_switch :: 0xff7e; // non-deprecated alias for `ISO_Group_Shift`
 XK_script_switch :: 0xff7e; // non-deprecated alias for `ISO_Group_Shift`
 XK_Num_Lock :: 0xff7f;
-// Keypad functions, keypad numbers cleverly chosen to map to ASCII
-XK_KP_Space :: 0xff80;
+XK_KP_Space :: 0xff80; // <U+0020 SPACE>
 XK_KP_Tab :: 0xff89; // <U+0009 CHARACTER TABULATION>
 XK_KP_Enter :: 0xff8d; // <U+000D CARRIAGE RETURN>
 XK_KP_F1 :: 0xff91; // PF1, `KP_A`, ...
@@ -4004,8 +3862,7 @@ XK_F34 :: 0xffdf;
 XK_R14 :: 0xffdf; // deprecated alias for F34
 XK_F35 :: 0xffe0;
 XK_R15 :: 0xffe0; // deprecated alias for F35
-// Modifiers
-XK_Shift_L :: 0xffe1;
+XK_Shift_L :: 0xffe1; // Left shift
 XK_Shift_R :: 0xffe2; // Right shift
 XK_Control_L :: 0xffe3; // Left control
 XK_Control_R :: 0xffe4; // Right control
@@ -5031,8 +4888,7 @@ XK_Hangul_MultipleCandidate :: 0xff3d; // Multiple candidate
 XK_Hangul_PreviousCandidate :: 0xff3e; // Previous candidate
 XK_Hangul_Special :: 0xff3f; // Special symbols
 XK_Hangul_switch :: 0xff7e; // non-deprecated alias for `ISO_Group_Shift`
-// Hangul Consonant Characters
-XK_Hangul_Kiyeog :: 0x0ea1;
+XK_Hangul_Kiyeog :: 0x0ea1; // U+3131 HANGUL LETTER KIYEOK
 XK_Hangul_SsangKiyeog :: 0x0ea2; // U+3132 HANGUL LETTER SSANGKIYEOK
 XK_Hangul_KiyeogSios :: 0x0ea3; // U+3133 HANGUL LETTER KIYEOK-SIOS
 XK_Hangul_Nieun :: 0x0ea4; // U+3134 HANGUL LETTER NIEUN
@@ -5062,8 +4918,7 @@ XK_Hangul_Khieuq :: 0x0ebb; // U+314B HANGUL LETTER KHIEUKH
 XK_Hangul_Tieut :: 0x0ebc; // U+314C HANGUL LETTER THIEUTH
 XK_Hangul_Phieuf :: 0x0ebd; // U+314D HANGUL LETTER PHIEUPH
 XK_Hangul_Hieuh :: 0x0ebe; // U+314E HANGUL LETTER HIEUH
-// Hangul Vowel Characters
-XK_Hangul_A :: 0x0ebf;
+XK_Hangul_A :: 0x0ebf; // U+314F HANGUL LETTER A
 XK_Hangul_AE :: 0x0ec0; // U+3150 HANGUL LETTER AE
 XK_Hangul_YA :: 0x0ec1; // U+3151 HANGUL LETTER YA
 XK_Hangul_YAE :: 0x0ec2; // U+3152 HANGUL LETTER YAE
@@ -5084,8 +4939,7 @@ XK_Hangul_YU :: 0x0ed0; // U+3160 HANGUL LETTER YU
 XK_Hangul_EU :: 0x0ed1; // U+3161 HANGUL LETTER EU
 XK_Hangul_YI :: 0x0ed2; // U+3162 HANGUL LETTER YI
 XK_Hangul_I :: 0x0ed3; // U+3163 HANGUL LETTER I
-// Hangul syllable-final (JongSeong) Characters
-XK_Hangul_J_Kiyeog :: 0x0ed4;
+XK_Hangul_J_Kiyeog :: 0x0ed4; // U+11A8 HANGUL JONGSEONG KIYEOK
 XK_Hangul_J_SsangKiyeog :: 0x0ed5; // U+11A9 HANGUL JONGSEONG SSANGKIYEOK
 XK_Hangul_J_KiyeogSios :: 0x0ed6; // U+11AA HANGUL JONGSEONG KIYEOK-SIOS
 XK_Hangul_J_Nieun :: 0x0ed7; // U+11AB HANGUL JONGSEONG NIEUN
@@ -5112,23 +4966,19 @@ XK_Hangul_J_Khieuq :: 0x0eeb; // U+11BF HANGUL JONGSEONG KHIEUKH
 XK_Hangul_J_Tieut :: 0x0eec; // U+11C0 HANGUL JONGSEONG THIEUTH
 XK_Hangul_J_Phieuf :: 0x0eed; // U+11C1 HANGUL JONGSEONG PHIEUPH
 XK_Hangul_J_Hieuh :: 0x0eee; // U+11C2 HANGUL JONGSEONG HIEUH
-// Ancient Hangul Consonant Characters
-XK_Hangul_RieulYeorinHieuh :: 0x0eef;
+XK_Hangul_RieulYeorinHieuh :: 0x0eef; // U+316D HANGUL LETTER RIEUL-YEORINHIEUH
 XK_Hangul_SunkyeongeumMieum :: 0x0ef0; // U+3171 HANGUL LETTER KAPYEOUNMIEUM
 XK_Hangul_SunkyeongeumPieub :: 0x0ef1; // U+3178 HANGUL LETTER KAPYEOUNPIEUP
 XK_Hangul_PanSios :: 0x0ef2; // U+317F HANGUL LETTER PANSIOS
 XK_Hangul_KkogjiDalrinIeung :: 0x0ef3; // U+3181 HANGUL LETTER YESIEUNG
 XK_Hangul_SunkyeongeumPhieuf :: 0x0ef4; // U+3184 HANGUL LETTER KAPYEOUNPHIEUPH
 XK_Hangul_YeorinHieuh :: 0x0ef5; // U+3186 HANGUL LETTER YEORINHIEUH
-// Ancient Hangul Vowel Characters
-XK_Hangul_AraeA :: 0x0ef6;
+XK_Hangul_AraeA :: 0x0ef6; // U+318D HANGUL LETTER ARAEA
 XK_Hangul_AraeAE :: 0x0ef7; // U+318E HANGUL LETTER ARAEAE
-// Ancient Hangul syllable-final (JongSeong) Characters
-XK_Hangul_J_PanSios :: 0x0ef8;
+XK_Hangul_J_PanSios :: 0x0ef8; // U+11EB HANGUL JONGSEONG PANSIOS
 XK_Hangul_J_KkogjiDalrinIeung :: 0x0ef9; // U+11F0 HANGUL JONGSEONG YESIEUNG
 XK_Hangul_J_YeorinHieuh :: 0x0efa; // U+11F9 HANGUL JONGSEONG YEORINHIEUH
-// Korean currency symbol
-XK_Korean_Won :: 0x0eff;
+XK_Korean_Won :: 0x0eff; // (U+20A9 WON SIGN)
 XK_Armenian_ligature_ew :: 0x1000587; // U+0587 ARMENIAN SMALL LIGATURE ECH YIWN
 XK_Armenian_full_stop :: 0x1000589; // U+0589 ARMENIAN FULL STOP
 XK_Armenian_verjaket :: 0x1000589; // deprecated alias for `Armenian_full_stop`
@@ -5258,8 +5108,7 @@ XK_Georgian_we :: 0x10010f3; // U+10F3 GEORGIAN LETTER WE
 XK_Georgian_har :: 0x10010f4; // U+10F4 GEORGIAN LETTER HAR
 XK_Georgian_hoe :: 0x10010f5; // U+10F5 GEORGIAN LETTER HOE
 XK_Georgian_fi :: 0x10010f6; // U+10F6 GEORGIAN LETTER FI
-// latin
-XK_Xabovedot :: 0x1001e8a;
+XK_Xabovedot :: 0x1001e8a; // U+1E8A LATIN CAPITAL LETTER X WITH DOT ABOVE
 XK_Ibreve :: 0x100012c; // U+012C LATIN CAPITAL LETTER I WITH BREVE
 XK_Zstroke :: 0x10001b5; // U+01B5 LATIN CAPITAL LETTER Z WITH STROKE
 XK_Gcaron :: 0x10001e6; // U+01E6 LATIN CAPITAL LETTER G WITH CARON
@@ -5275,8 +5124,7 @@ XK_SCHWA :: 0x100018f; // U+018F LATIN CAPITAL LETTER SCHWA
 XK_schwa :: 0x1000259; // U+0259 LATIN SMALL LETTER SCHWA
 XK_EZH :: 0x10001b7; // U+01B7 LATIN CAPITAL LETTER EZH
 XK_ezh :: 0x1000292; // U+0292 LATIN SMALL LETTER EZH
-// For Inupiak
-XK_Lbelowdot :: 0x1001e36;
+XK_Lbelowdot :: 0x1001e36; // U+1E36 LATIN CAPITAL LETTER L WITH DOT BELOW
 XK_lbelowdot :: 0x1001e37; // U+1E37 LATIN SMALL LETTER L WITH DOT BELOW
 XK_Abelowdot :: 0x1001ea0; // U+1EA0 LATIN CAPITAL LETTER A WITH DOT BELOW
 XK_abelowdot :: 0x1001ea1; // U+1EA1 LATIN SMALL LETTER A WITH DOT BELOW
@@ -5388,8 +5236,7 @@ XK_WonSign :: 0x10020a9; // U+20A9 WON SIGN
 XK_NewSheqelSign :: 0x10020aa; // U+20AA NEW SHEQEL SIGN
 XK_DongSign :: 0x10020ab; // U+20AB DONG SIGN
 XK_EuroSign :: 0x20ac; // U+20AC EURO SIGN
-// one, two and three are defined above.
-XK_zerosuperior :: 0x1002070;
+XK_zerosuperior :: 0x1002070; // U+2070 SUPERSCRIPT ZERO
 XK_foursuperior :: 0x1002074; // U+2074 SUPERSCRIPT FOUR
 XK_fivesuperior :: 0x1002075; // U+2075 SUPERSCRIPT FIVE
 XK_sixsuperior :: 0x1002076; // U+2076 SUPERSCRIPT SIX
