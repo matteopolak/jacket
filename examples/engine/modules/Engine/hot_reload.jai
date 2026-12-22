@@ -69,6 +69,14 @@ hot_state_of :: (game: *Game) -> *Hot_State {
 
         for *state.slots {
             if scripts && it.generation discard_scripts(scripts, it.generation);
+
+            // The registry outlives the game: what it knows of this library's components must not point into it.
+            owner := it.owner;
+
+            for *component: component_registry {
+                if component.owner == owner && !component.retired stub_component(component);
+            }
+
             close_slot(it);
         }
 
@@ -666,6 +674,13 @@ retire_component :: (world: *World, entry: *Component_Info) -> string {
         then tprint("%: removed from % entities, its library no longer declares it", entry.name, holders.count)
         else tprint("%: removed, its library no longer declares it", entry.name);
 
+    stub_component(entry);
+
+    return note;
+}
+
+// Makes a library's registry entry a stub that keeps its name and id, leaving the world alone.
+stub_component :: (entry: *Component_Info) {
     // The stub is the program's own memory, like interned strings kept for the whole run: the library that described the
     // component is about to go.
     stub := New(Type_Info_Struct,, context.default_allocator);
@@ -678,6 +693,4 @@ retire_component :: (world: *World, entry: *Component_Info) -> string {
     entry.size = 0;
     entry.flags = .TAG | .HIDDEN;
     entry.retired = true;
-
-    return note;
 }
