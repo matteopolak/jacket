@@ -1,6 +1,7 @@
 // test: skip_on(.ANDROID, .WASM, reason = "native desktop services")
 
 #load "../module.jai";
+#if OS == .LINUX #import "POSIX";
 
 main :: () {
     monitors := Monitor.[
@@ -36,6 +37,23 @@ main :: () {
     for found assert(it.width > 0 && it.height > 0 && it.work_width > 0 && it.scale >= 1);
     if found.count assert(found[0].primary);
     for found if it_index > 0 assert(!it.primary);
+
+    // A window the screen holds opens at the size asked for; a larger one is cut down to the work
+    // area. Without a display there is nothing to fit to.
+    width, height := fit_window_size(100, 80);
+
+    assert(width == 100 && height == 80);
+    width, height = fit_window_size(100000, 100000);
+    if found.count assert(width == found[0].work_width && height == found[0].work_height);
+    else assert(width == 100000 && height == 100000);
+
+    // Under gamescope (the Steam Deck's game mode) one window fills the screen, whatever its size.
+    #if OS == .LINUX {
+        setenv("GAMESCOPE_WAYLAND_DISPLAY", "gamescope-0", 1);
+        width, height = fit_window_size(100, 80);
+        if found.count assert(width == found[0].width && height == found[0].height);
+        else assert(width == 100 && height == 80);
+    }
 
     // A null window does nothing.
     set_window_rect(WT.INVALID_WINDOW, 1, 2, 3, 4);

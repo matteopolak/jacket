@@ -100,7 +100,9 @@ open_platform :: (game: *Game) -> bool {
 
         platform.surface = wgpuInstanceCreateSurface(instance, *surface_desc);
     } else {
-        platform.window = WC.create_window(o.width, o.height, o.title);
+        wide, high := Desktop.fit_window_size(o.width, o.height);
+
+        platform.window = WC.create_window(wide, high, o.title);
         if !platform.window {
             log("platform: could not open a window", level = .ERROR);
             Basic.free(platform);

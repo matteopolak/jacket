@@ -70,6 +70,31 @@ monitor_at :: (monitors: [] Monitor, x: int, y: int) -> *Monitor {
     return null;
 }
 
+// The size to open a window at when the program would like `width` by `height`. Under gamescope,
+// which the Steam Deck's game mode runs programs in, it is the whole screen: one window shows at a
+// time, and any other size is scaled to fit. Elsewhere it is the wanted size, cut down to the
+// primary monitor's work area. Without a display it is the wanted size.
+//
+// ```jai,no_run
+// #import "Window_Creation";
+//
+// width, height := fit_window_size(1600, 900);
+// window := create_window(width, height, "Editor");
+// ```
+fit_window_size :: (width: int, height: int) -> width: int, height: int {
+    monitors := get_monitors();
+
+    defer array_free(monitors);
+
+    if !monitors.count return width, height;
+
+    screen := monitors[0];
+
+    if under_gamescope() return screen.width, screen.height;
+
+    return min(width, screen.work_width), min(height, screen.work_height);
+}
+
 // Where a window's drawing area is on the screen: `x, y, width, height, ok`.
 //
 // - window: a window made by `Window_Creation`.
@@ -108,6 +133,18 @@ set_window_rect :: (window: WT.Window_Type, x: int, y: int, width: int, height: 
 
 #scope_module
 Window_Queries :: #import "Window_Creation";
+
+under_gamescope :: () -> bool {
+    #if OS == .LINUX {
+        return System.environment_variable("GAMESCOPE_WAYLAND_DISPLAY").count > 0;
+    } else {
+        return false;
+    }
+}
+
+#if OS == .LINUX {
+    System :: #import "Extensions/System";
+}
 
 // A work area that is the whole monitor, for a system that does not say otherwise.
 whole_work_area :: (monitor: *Monitor) {

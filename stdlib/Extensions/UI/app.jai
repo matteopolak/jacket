@@ -74,7 +74,9 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
 
     defer if owned release(ui);
 
-    window := create_window(options.width, options.height, options.title);
+    width, height := fit_window_size(options.width, options.height);
+    window := create_window(width, height, options.title);
+
     if !window return false;
 
     // The window goes when the loop ends, after the renderer and the menu that use it: a program that goes on
