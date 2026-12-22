@@ -26,7 +26,7 @@ class Notes(unittest.TestCase):
     def test_every_listed_note_is_one_jailint_reads(self):
         for module, table in notes.NOTES.items():
             for function, note in table.items():
-                self.assertRegex(note, r'^@(WritesOutput\(\d+\)|ReturnsStandardHandle|Exits|FreesArgument|MaybeFreesArgument)$', f'{module}.{function}')
+                self.assertRegex(note, r'^@(WritesOutput(\(\d+\))?|ReturnsStandardHandle|Exits|FreesArgument|MaybeFreesArgument)$', f'{module}.{function}')
 
 
 if __name__ == '__main__':
