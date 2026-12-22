@@ -67,16 +67,29 @@ impl<E: Emit> X64Lower<'_, E> {
             _ => unreachable!("the first three scalar arguments are in registers"),
         };
 
-        cx.use_reg_in(self, dst, reg(0));
-
-        if let Some(src) = src {
-            cx.use_reg_in(self, src, reg(1));
-        } else {
-            cx.take_reg(self, reg(1));
-            self.e.alu_rr(Alu::Xor, Size::B4, gpr(reg(1)), gpr(reg(1)));
+        // All three are taken before any operand is read: what lives in one moves out while every
+        // value this instruction reads is still there, not after another operand has used it.
+        for i in 0..3 {
+            cx.take_reg(self, reg(i));
         }
 
-        cx.take_reg(self, reg(2));
+        let kind = if src.is_some() {
+            jaic::ir::NULL_COPY
+        } else {
+            jaic::ir::NULL_FILL
+        };
+
+        cx.use_reg_in(self, dst, reg(0));
+        self.null_check(cx, dst, gpr(reg(0)), kind);
+
+        match src {
+            Some(src) => {
+                cx.use_reg_in(self, src, reg(1));
+                self.null_check(cx, src, gpr(reg(1)), kind);
+            }
+            None => self.e.alu_rr(Alu::Xor, Size::B4, gpr(reg(1)), gpr(reg(1))),
+        }
+
         self.e.mov_ri(Size::B8, gpr(reg(2)), size as i64);
         cx.clobber(self, plan.clobbers);
         self.call(

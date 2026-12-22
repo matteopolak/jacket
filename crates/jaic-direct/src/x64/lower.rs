@@ -1328,17 +1328,18 @@ impl<E: Emit> X64Lower<'_, E> {
                 src,
                 size,
             } => {
-                let d = self.int_use(cx, *dst);
-                let s = self.int_use(cx, *src);
-
-                if *size > 0 {
-                    self.null_check(cx, *dst, d, jaic::ir::NULL_COPY);
-                    self.null_check(cx, *src, s, jaic::ir::NULL_COPY);
-                }
-
+                // A large one is a call, which places its operands itself.
                 if *size > UNROLL {
                     self.bulk_call(cx, *dst, Some(*src), *size);
                 } else {
+                    let d = self.int_use(cx, *dst);
+                    let s = self.int_use(cx, *src);
+
+                    if *size > 0 {
+                        self.null_check(cx, *dst, d, jaic::ir::NULL_COPY);
+                        self.null_check(cx, *src, s, jaic::ir::NULL_COPY);
+                    }
+
                     self.copy_mem(&Self::at(d), &Self::at(s), *size);
                 }
             }
@@ -1346,15 +1347,15 @@ impl<E: Emit> X64Lower<'_, E> {
                 dst,
                 size,
             } => {
-                let d = self.int_use(cx, *dst);
-
-                if *size > 0 {
-                    self.null_check(cx, *dst, d, jaic::ir::NULL_FILL);
-                }
-
                 if *size > UNROLL {
                     self.bulk_call(cx, *dst, None, *size);
                 } else {
+                    let d = self.int_use(cx, *dst);
+
+                    if *size > 0 {
+                        self.null_check(cx, *dst, d, jaic::ir::NULL_FILL);
+                    }
+
                     self.zero_mem(&Self::at(d), *size);
                 }
             }
