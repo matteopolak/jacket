@@ -715,7 +715,7 @@ def add_unused(program: Program, rng: random.Random, modules=UNUSED_MODULES) -> 
     files = program.project_files()
     rel = rng.choice(files)
     layout = analyze(program.read(rel))
-    gaps = [0] + [c.hi + 1 for c in layout.chunks]
+    gaps = [at for at in [0] + [c.hi + 1 for c in layout.chunks] if at >= first_free_line(layout)]
     at = rng.choice(gaps)
     text_all = "\n".join(program.read(f) for f in files)
     new = unused_declarations(rng, text_all, modules, rng.randint(1, 3))
@@ -730,6 +730,11 @@ def add_unused(program: Program, rng: random.Random, modules=UNUSED_MODULES) -> 
     return program.with_file(rel, text, origin, applied=program.applied + ("add_unused",), moves_lines=True)
 
 
+def first_free_line(layout) -> int:
+    """The first line a new one may go above: a `#!` line is only one while it is first."""
+    return 1 if layout.lines and layout.lines[0].startswith("#!") else 0
+
+
 @transform("comments")
 def comments(program: Program, rng: random.Random) -> Program | None:
     """Insert blank lines and comments between lines, anywhere a token does not span the line break."""
@@ -739,7 +744,7 @@ def comments(program: Program, rng: random.Random) -> Program | None:
     if "#asm" in text or not layout.lines:
         return None
     origins = source_origin(program, rel, layout)
-    spots = [i for i in range(len(layout.lines) + 1) if i not in layout.inside]
+    spots = [i for i in range(first_free_line(layout), len(layout.lines) + 1) if i not in layout.inside]
     count = rng.randint(1, min(8, len(spots)))
     at = sorted(rng.sample(spots, count))
     lines, origin, prev = [], [], 0
@@ -929,7 +934,8 @@ def fresh_name(old: str, taken: set[str], rng: random.Random) -> str:
     """A name of the same length as `old` that is not taken, so columns in diagnostics stay put."""
     for _ in range(100):
         body = hashlib.sha1(f"{old}{rng.random()}".encode()).hexdigest()
-        candidate = ("_m" + body)[:len(old)]
+        # A leading underscore says a local is unused, so only a name that had one gets one.
+        candidate = (("_m" if old.startswith("_") else "m") + body)[:len(old)]
         if candidate not in taken:
             return candidate
     raise ValueError("no fresh name")
@@ -1058,7 +1064,7 @@ HARNESS_FILE = "__meta_harness.jai"
 
 # Diagnostics
 
-DIAGNOSTIC = re.compile(r"^(?P<file><added string \d+>|<scratch>[^:\n]*?|[^\s:<][^:\n]*?):(?P<line>\d+):(?P<col>\d+): (?P<sev>error|warning|note)(?:\[(?P<code>[^\]]*)\])?: (?P<msg>.*)$")
+DIAGNOSTIC = re.compile(r"^(?P<file><added string \d+>|<(?:scratch|stdlib)>[^:\n]*?|[^\s:<][^:\n]*?):(?P<line>\d+):(?P<col>\d+): (?P<sev>error|warning|note)(?:\[(?P<code>[^\]]*)\])?: (?P<msg>.*)$")
 # The lints the compiler runs (`unused_import`, say) are drawn with a header line and then ` --> file:line:col`.
 HEADER = re.compile(r"^(?P<sev>error|warning|note)(?:\[(?P<code>[^\]]*)\])?: (?P<msg>.*)$")
 # A line of source in that drawing, which shows the transformed text.
@@ -1086,6 +1092,8 @@ def locate(program: Program, normal: str, line: int):
         if harness and 0 < line <= len(harness.origin):
             return harness.origin[line - 1]
         return None
+    if normal.startswith("<stdlib>"):
+        return normal, line  # no transformation changes the standard library
     return program.line_origin(normal, line)
 
 

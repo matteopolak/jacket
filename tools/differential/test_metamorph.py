@@ -361,6 +361,23 @@ class TransformTests(unittest.TestCase):
         self.assertIsNone(meta.apply(program("a :: 1;\n"), ["shuffle", "split"], random.Random(1)))
 
 
+class ShebangAndNameTests(unittest.TestCase):
+    def test_a_renamed_local_does_not_start_with_an_underscore(self):
+        # `_name` is how a program says a local is unused: renaming to it silences the lint.
+        for old in ("c", "cli", "a_long_name"):
+            name = meta.fresh_name(old, set(), random.Random(1))
+            self.assertEqual((len(name), name[0] != "_"), (len(old), True), name)
+        self.assertEqual(meta.fresh_name("_old", set(), random.Random(1))[0], "_")
+
+    def test_no_transformation_puts_a_line_above_a_shebang(self):
+        source = "#!/usr/bin/env jaic\nmain :: () {\n    x := 1;\n}\nb :: 2;\n"
+        for name in meta.TRANSFORMS:
+            for seed in range(40):
+                v = meta.apply(program(source), [name], random.Random(seed))
+                if v is not None:
+                    self.assertTrue(v.read("main.jai").startswith("#!"), (name, seed, v.read("main.jai")))
+
+
 class DiagnosticTests(unittest.TestCase):
     ERROR = (
         "main.jai:7:12: error[type-mismatch]: type mismatch: expected `s64`, found `string`\n"
@@ -422,6 +439,13 @@ class DiagnosticTests(unittest.TestCase):
                   "12 ~     _ := 1;\n13 +     x;\n14 -     y;\n   |\n")
         d = meta.parse_diagnostics(program("a :: 1;\n"), stderr, lambda f: f)
         self.assertEqual(d[0].text, "unused variable `c`\nhelp: name it `_` if the value is not needed")
+
+    def test_a_diagnostic_in_the_standard_library_is_a_diagnostic_of_its_own(self):
+        # Otherwise its lines join whichever diagnostic happened to be printed before it.
+        stderr = "main.jai:1:1: warning[w]: one\n\n<stdlib>/Basic/x.jai:60:5: error[e]: two\n"
+        d = meta.parse_diagnostics(program("a :: 1;\n"), stderr, lambda f: f)
+        self.assertEqual([(x.file, x.line, x.text) for x in d],
+                         [("main.jai", 1, "one"), ("<stdlib>/Basic/x.jai", 60, "two")])
 
     def test_a_diagnostic_drawn_with_an_arrow_is_a_diagnostic_of_its_own(self):
         p = program("x :: 1;\n")
