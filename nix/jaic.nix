@@ -59,6 +59,10 @@ rustPlatform.buildRustPackage {
       ../docs/sources/videos.md
       ../docs/sources/posts.md
       ../docs/sources/specs.md
+      # jacket embeds the recipes of the libraries it binds, and the C headers a WebAssembly
+      # build of one compiles against.
+      ../tools/bindings/recipes
+      ../tools/native_libs/wasm/cxx
       # jailint embeds each rule's `bad.jai` to show on its documentation page.
       (lib.fileset.fileFilter (file: file.name == "bad.jai") ../tests/lint)
     ];
