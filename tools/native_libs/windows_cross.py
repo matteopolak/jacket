@@ -51,22 +51,6 @@ WINDOWS_PROGRAMS = [
 WINDOWS_BUILD_HOST_CASES = frozenset({"spec/compile-time-execution"})
 
 
-# In a cross build plain `#run` executes on the host twin (crates/jaic/src/sema/host_twin.rs).
-# These programs assert that `OS` names the target from compile-time code, name Windows-only
-# declarations there, or build child workspaces and plugin initialization whose compile-time
-# environment the twin does not reproduce. They remain required in the native Windows build jobs,
-# where no twin is involved.
-WINDOWS_HOST_TWIN_CASES = frozenset(
-    {
-        "compiler/build-options-main-defaults",
-        "compiler/compiler-performance-and-dump-messages",
-        "compiler/compiler-resolved-nodes",
-        "compiler/rules-compiler-module",
-        "compiler/unrun-plugin-initialization",
-    }
-)
-
-
 def locates_files_by_source_path(case):
     """Whether the program (or a file it loads or imports next to it) builds a path from `#file` or
     `#filepath`: a cross-built executable then holds the build machine's path."""
@@ -128,12 +112,6 @@ def fixture_unavailable_reason(case, platform, build_host):
         and not build_host.startswith("windows-")
     ):
         return "target Win32 File/Process calls during ordinary #run require a Windows build host; native Windows coverage remains required"
-    if (
-        case["id"] in WINDOWS_HOST_TWIN_CASES
-        and platform.startswith("windows-")
-        and not build_host.startswith("windows-")
-    ):
-        return "its compile-time code needs the target environment, which a cross build's host twin does not reproduce; native Windows coverage remains required"
     if platform.startswith("windows-") and not build_host.startswith("windows-"):
         if case.get("source_check_only") is True:
             return "compile-only fixture: its source check runs in the stdlib runtime jobs, and it is never executed"

@@ -169,7 +169,6 @@ mod flow;
 mod format_check;
 mod freeze;
 mod host_import;
-mod host_run;
 mod host_twin;
 mod import_trace;
 mod insert_eval;

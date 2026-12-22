@@ -1,32 +1,34 @@
-//! The host twin: a second compiler, with the host `OS` and `CPU`, that runs plain `#run` code
+//! The host twin: a second compiler, with the host `OS` and `CPU`, that runs `#run,host` code
 //! when this one cross-compiles.
 //!
-//! When `jaic` cross-compiles (`-os linux` on a Mac, `-cpu x64` on arm64), compile-time code runs on the machine doing the compiling. A plain `#run` that moves to the twin sees the host: `OS` and `CPU` name the machine running `jaic`, stdlib `#if OS` branches pick host variants, and struct layouts are the host's.
-//!
-//! Native builds (target equals host) take none of this path.
+//! In a cross build (`-os linux` on a Mac, `-cpu x64` on arm64) a plain `#run` describes the
+//! target: `OS`, `CPU`, `#if`, layouts and `#import`s are the program's own, and the calls its
+//! code makes are answered in the target's ABI (`interp/posix.rs`, `interp/windows.rs`).
+//! `#run,host` describes the machine compiling. Native builds (target equals host) take none of
+//! this path.
 //!
 //! ## Host and target
 //!
 //! | Question | Answered by |
 //! |---|---|
-//! | `OS`, `CPU`, `size_of`, `#if`, `#assert`, layouts and codegen of the program | the target: `Options::os`, `cpu`, `long_double` |
-//! | `OS`, `CPU` and layouts seen by `#run`, `BUILD_OS`, `BUILD_CPU`, `IS_CROSS_COMPILING` | the host: `Options::host` |
+//! | `OS`, `CPU`, `size_of`, `#if`, `#assert`, plain `#run`, layouts and codegen | the target: `Options::os`, `cpu`, `long_double` |
+//! | `OS`, `CPU` and layouts seen by `#run,host`, `BUILD_OS`, `BUILD_CPU`, `IS_CROSS_COMPILING` | the host: `Options::host` |
 //!
 //! Sema never asks the operating system what the host is; it reads `Options::host`. A test can replace it.
 //!
 //! ## The host twin
 //!
-//! A cross build keeps a second compiler, the **host twin**: the same `Compiler` type with the host `OS`/`CPU`, its own type table, modules, IR and interpreter. It never generates code.
+//! A cross build with a `#run,host` keeps a second compiler, the **host twin**: the same `Compiler` type with the host `OS`/`CPU`, its own type table, modules, IR and interpreter. It never generates code.
 //!
 //! ```text
 //! target Compiler                          host twin Compiler (host OS/CPU)
 //!   check_run / eval_const_all  --scope-->   check_run_inner_all(mapped scope)
 //!   import_host_results <--Operand::Const---  results read back in host layout
 //! ```
-//! - **Created on demand** by the first plain `#run` of a cross build (`build_twin`); a cross build makes one. A plain `#run` that the target meets during another run's execution stays on the target. When a run adds sources, the twin is back in its slot as the target loads them, so runs those sources bring use it. It loads bootstrap modules and the program sources the target was given. Loading runs the program's top-level `#insert #run`s. If one of them fails, that error is the program's: the target compiler does not run the code again. If it succeeds, the target's request for the same run imports that result instead of running it a second time. The twin keeps the result of every constant `#run` written at a file's top level, by file scope and place in the file (`run_once_in_twin`), so a run it made for the target is not repeated when its own code reaches the same constant, and the reverse. A run inside a procedure is not kept: it may run once for each instance of the procedure. A load that fails before any compile-time code traps means the program does not load on the host, and runs stay on the target.
-//! - **Where it applies**: `check_run` and the `#run` arm of `eval_const_all`. A run stays on the target compiler when any loaded source mentions `#no_reset`, when its text names `compiler_set_type_info_flags`, `add_data_segment`, `add_global_data`, `get_runtime_info` or `get_type_table`, or when the twin reaches one of those operations while running. In that last case the twin is dropped and every later run stays on the target.
-//! - **Which scope a run means**: the twin checks the run in its copy of the run's file, and records the names it looks up while checking (so names an `#insert` makes count, and words in comments do not). The run stays on the target when it names something a block or procedure around it declares, something the target's copy of the file declares and the host's lacks, or when it makes a `#code` value. A run in a block with `using` or in a scope made by `#insert` stays on the target without the check.
-//! - **Scope mapping**: a run is evaluated in the twin's scope for the same file, matched by canonical path and module instance.
+//!
+//! - **Created on demand** by the first `#run,host` (`build_twin`); a cross build makes one. It loads bootstrap modules and the program sources the target was given, which runs the program's top-level `#insert #run`s again, with the host's view. It keeps the result of every constant `#run` written at a file's top level, by file scope and place in the file (`run_once_in_twin`), so a run made during the load is not repeated. A load that fails after compile-time code trapped reports that error; any other failure is reported at the `#run,host` with the reason.
+//! - **Scope mapping**: a run is checked in the twin's copy of its file, matched by canonical path and module instance. In a file or module only the target loads, the run sees the module's declarations (or the main module's). A run written inside a `using`, an `#insert` or a type is refused.
+//! - **Names**: the twin records the names it looks up during the check (so names an `#insert` makes count, and words in comments do not). The run is refused when it names something a block or procedure around it declares, something the target's copy of the file declares and the host's lacks, or when it makes a `#code` value.
 //! - **Shared state**: both compilers share the workspace registry, so `add_build_string`, `compiler_wait_for_message` and friends act on the real workspaces. They also share one append-only source table, but each loads its own copy of a file, so the same file has a different `FileId` in each.
 //! - **Results** (`import_host_results` in `sema/host_import.rs`) are converted to the target:
 //!   - Types match by declaration (file path, span, name). A type crosses by value only if its layout is identical on both sides; otherwise it is an error naming the type. Return its fields instead.
@@ -35,33 +37,25 @@
 //!   - Numbers, strings, arrays and user structs without OS-dependent members flow freely.
 //! - Executions, traps and placeholder misses the twin saw are added to the target's counters.
 //!
-//! ## Limits
-//!
-//! - Code that inspects the target program through the interpreter (`Type_Info` of target types, `Code` values, `#modify`, `#insert` of `Code`) is not moved; it runs on the target compiler.
-//! - `#assert`, `#if` and constant folding without `#run` run on the target, so `size_of` and `OS` there describe the target.
-//! - A run that stays on the target and calls the target's C library on a host with another one: between Linux and macOS its file, directory and `errno` calls are answered in the target's ABI. Calls with no answer, and Windows C runtime calls that differ from the host's library, fail with `unavailable` (interpreter).
-//! - `Code`-valued results, procedures without a file-level declaration, and results with differing layouts are errors.
-//!
 //! ## Changing the host twin
 //!
-//! - Entry point: `Compiler::run_on_host_twin` (`sema/host_twin.rs`), called from `check_run` and `eval_const_all`. To make another kind of compile-time execution see the host, call it where the thunk is built and import with `import_host_results`.
+//! - Entry point: `Compiler::run_on_host_twin`, called from `check_run` and `eval_const_all`.
 //! - To widen what crosses back, extend `ty`, `value` and `operand` in `sema/host_import.rs`.
 //! - The twin is a separate type universe: a `TypeId`, `ProcId`, `ScopeId` or `FileId` from one compiler means nothing in the other. Keep `host_twin.rs` and `host_import.rs` the only places that move values across.
-//! - State written by `#run` code lives in the compiler that ran it. Anything compile-time code writes that the program must see belongs on the target.
+//! - State written by `#run` code lives in the compiler that ran it. Anything compile-time code writes that the program must see belongs in a plain `#run`.
 //! - Test a cross build without running it with `-interp -os linux`; `crates/jaic-cli/tests/host_runs.rs` does this.
-//! - `#run,host` (`sema/host_run.rs`) is the older strict form: a fresh compiler with no program, primitives only.
 //!
 //! ## Flags and environment
 //!
-//! No flags. `IS_CROSS_COMPILING` is true when the target `OS` or `CPU` differs from the host's. `JAIC_NO_HOST_TWIN=1` turns it off. When a twin cannot be made, jaic warns (`host-twin-unavailable`) with the reason and runs compile-time code on the target compiler.
+//! No flags. `IS_CROSS_COMPILING` is true when the target `OS` or `CPU` differs from the host's. A `#run,host` the twin cannot run is an error (`run-host-unsupported`) that says why.
 //!
 //! ## Cost
 //!
-//! A native build pays nothing. In a cross build the twin costs a front end (bootstrap modules, the program's imports, bodies reached by `#run`) and no codegen. It parses its own copies of files, since library syntax trees are platform-specific.
+//! A build without `#run,host` pays nothing. With it, the twin costs a front end (bootstrap modules, the program's imports, bodies reached by `#run`) and no codegen. It parses its own copies of files, since library syntax trees are platform-specific.
 //!
 //! ## Related code
 //!
-//! `sema/host_run.rs`, `build/registry.rs`, `interp` (`Host::native_linking`).
+//! `sema/host_import.rs`, `build/registry.rs`, `interp` (`Host::isolated_host`).
 use super::lower::Operand;
 use super::scope::ScopeKind;
 use super::{
@@ -76,18 +70,13 @@ use crate::sema::err;
 #[derive(Default)]
 pub(crate) struct TwinSlot {
     compiler: Option<Box<Compiler>>,
-    /// The twin could not be built (or the program does not load on the host); plain `#run`
-    /// then executes on the target compiler.
-    unavailable: bool,
-    /// How many files of the source table were searched for `#no_reset`, and whether one has it.
-    scanned: u32,
-    no_reset_declared: bool,
+    /// Why a source added after the twin was made does not load on the host.
+    broken: Option<String>,
     /// In the twin: what each constant `#run` it ran gave, by where it is written.
     /// A run the twin made while loading the program (an `#insert #run`) or for the target is
     /// not run again when the other asks for it.
     results: HashMap<RunKey, Vec<Operand>>,
-    /// A run is in progress and the twin is out of its slot: a plain `#run` the target meets
-    /// meanwhile runs on the target.
+    /// A run is in progress and the twin is out of its slot.
     lent: bool,
     /// In the twin, while it checks a run for the target: every name looked up.
     recording: bool,
@@ -117,35 +106,22 @@ struct TwinMapping {
 /// A top-level constant `#run`: the file scope it is written in and its byte range there.
 type RunKey = (ScopeId, u32, u32);
 
-/// `Compiler`-module procedures that read or change state the target program owns; a run that
-/// names one stays on the target compiler (`Operation::needs_target` catches the calls a
-/// procedure makes on the way).
-const TARGET_STATE_OPERATIONS: [&str; 5] = [
-    "compiler_set_type_info_flags",
-    "add_data_segment",
-    "add_global_data",
-    "get_runtime_info",
-    "get_type_table",
-];
-
 /// Decides from the type of a run expression whether it runs; see `check_run_gated`.
 pub(super) type RunGate<'a> = dyn FnMut(&mut Compiler, TypeId) -> bool + 'a;
 
-/// `JAIC_NO_HOST_TWIN=1` turns the twin off, for timing and bisecting.
-fn disabled_by_environment() -> bool {
-    static DISABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *DISABLED.get_or_init(|| {
-        jacket_config::env::NO_HOST_TWIN
-            .os()
-            .is_some_and(|v| v != "0")
-    })
-}
+const OTHER_NAMES: &str = "it names a declaration the program compiled for this machine does not have at \
+     file or module scope (a local of the procedure around it, or one in a branch only the target takes), \
+     or makes `#code`";
 
-/// The identifier-like words of `text`.
-fn words(text: &str) -> HashSet<&str> {
-    text.split(|c: char| !(c.is_alphanumeric() || c == '_'))
-        .filter(|word| !word.is_empty())
-        .collect()
+const FOREIGN_TYPE: &str = "its result's type cannot be brought back to the target";
+const LOST: &str = "the host compiler was lost in an earlier failure";
+
+fn host_run_failed<T>(span: Span, reason: &str) -> Result<T> {
+    err(
+        Code::RunHostUnsupported,
+        span,
+        format!("`#run,host` cannot run here: {reason}"),
+    )
 }
 
 impl Compiler {
@@ -246,31 +222,15 @@ impl Compiler {
         if let Some(twin) = self.ct.twin.compiler.as_mut()
             && let Err(reason) = twin.add_source(source).and_then(|()| twin.expand_all())
         {
-            self.ct.twin.unavailable = true;
-            self.warn_twin_unavailable(Span::NONE, &reason);
+            self.ct.twin.broken = Some(reason.message);
         }
     }
 
-    /// Say that compile-time code now runs on the target compiler, and why.
-    fn warn_twin_unavailable(&mut self, span: Span, reason: &Diagnostic) {
-        self.warn(Diagnostic::new(
-            Code::HostTwinUnavailable,
-            span,
-            format!(
-                "compile-time code runs on the target compiler: the host compiler could not be made: {}",
-                reason.message
-            ),
-        ));
-    }
-
-    fn host_twin_wanted(&self, flags: &[ast::Ident]) -> bool {
+    /// Is this a `#run,host` that has to run apart from the target's compile-time code?
+    fn needs_host_twin(&self, flags: &[ast::Ident]) -> bool {
         !self.meta.twin
-            && !self.ct.twin.unavailable
             && self.is_cross_build()
-            && !self.ed.is_live()
-            && !flags.iter().any(|flag| flag.name.as_str() == "host")
-            && self.ct.interp.host.native_linking()
-            && !disabled_by_environment()
+            && flags.iter().any(|flag| flag.name.as_str() == "host")
     }
 
     /// Make the twin: bootstrap modules and the program's declarations in a compiler with the
@@ -332,8 +292,8 @@ impl Compiler {
         }
     }
 
-    /// Run a plain `#run` in the twin. `None`: this run stays on the target compiler (not a
-    /// cross build, or its scope has no counterpart in the host program).
+    /// Run a `#run,host` of a cross build in the twin. `None`: not one, so the run is this
+    /// compiler's own.
     pub(super) fn run_on_host_twin(
         &mut self,
         scope: ScopeId,
@@ -341,23 +301,12 @@ impl Compiler {
         flags: &[ast::Ident],
         span: Span,
     ) -> Result<Option<Vec<Operand>>> {
-        if !self.host_twin_wanted(flags) {
+        if !self.needs_host_twin(flags) {
             return Ok(None);
         }
 
-        if self.runs_need_target(span) {
-            self.note_unit(
-                span,
-                super::Reason::HostTwin,
-                "works on state the target program owns".into(),
-            );
-
-            return Ok(None);
-        }
-
-        // `#run () { ... }` without a call evaluates to the procedure itself and runs nothing:
-        // the result is a procedure of the host program, which cannot cross, and there is
-        // nothing to execute on the host either.
+        // `#run,host () { ... }` without a call evaluates to the procedure itself and runs
+        // nothing.
         if matches!(body, ast::RunBody::Expr(expr) if matches!(expr.kind, ast::ExprKind::Proc(_))) {
             return Ok(None);
         }
@@ -370,26 +319,33 @@ impl Compiler {
             );
         }
 
+        if let Some(reason) = &self.ct.twin.broken {
+            return host_run_failed(
+                span,
+                &format!("the program does not load for this machine: {reason}"),
+            );
+        }
+
         let twin = match self.ct.twin.compiler.take() {
             Some(twin) => twin,
             None if self.ct.twin.lent => {
-                // The twin is in the middle of a run. Another twin would repeat the whole
-                // program load for each such request.
-                return Ok(None);
+                return host_run_failed(
+                    span,
+                    "it is reached while another `#run,host` of this program is running",
+                );
             }
             None => match self.build_twin() {
                 Ok(twin) => twin,
-                // Compile-time code of the program failed on the host, where a cross build runs
-                // it. Running it again on the target would repeat what it did before failing.
-                Err((reason, true)) => {
-                    self.ct.twin.unavailable = true;
-                    return Err(reason);
-                }
+                // Compile-time code of the program failed while loading for this machine.
+                Err((reason, true)) => return Err(reason),
                 Err((reason, false)) => {
-                    self.ct.twin.unavailable = true;
-                    self.warn_twin_unavailable(span, &reason);
-
-                    return Ok(None);
+                    return host_run_failed(
+                        span,
+                        &format!(
+                            "the program does not load for this machine: {}",
+                            reason.message
+                        ),
+                    );
                 }
             },
         };
@@ -406,50 +362,16 @@ impl Compiler {
 
         if twin
             .as_ref()
-            .is_none_or(|twin| twin.ct.interp.twin_declined)
+            .is_some_and(|twin| twin.ct.interp.twin_declined)
         {
-            // The run needed state of the target program, which the twin holds its own copy
-            // of; whatever it wrote there is meaningless. Every later run stays on the target,
-            // so none of them sees the twin's copy.
-            self.ct.twin.unavailable = true;
-            self.note_unit(
+            return host_run_failed(
                 span,
-                super::Reason::HostTwin,
-                "needs the target program".into(),
+                "it calls a metaprogram procedure that needs the program being built",
             );
-
-            return Ok(None);
         }
 
         self.ct.twin.compiler = twin;
-        result
-    }
-
-    /// Whether the run at `span` must execute on this compiler because it works on state the
-    /// program being built owns, and the twin would change only its own copy:
-    /// - a `#no_reset` global anywhere in the program (compiled output starts from what
-    ///   compile-time code stored in it, and later runs read it back);
-    /// - a direct call of a `Compiler` operation on the program's type table or global data
-    ///   (a call inside a procedure is caught when the twin's interpreter makes it).
-    fn runs_need_target(&mut self, span: Span) -> bool {
-        let sources = &self.src.sources;
-
-        while (self.ct.twin.scanned as usize) < sources.len() {
-            let file = sources.get(crate::source::FileId(self.ct.twin.scanned));
-
-            self.ct.twin.no_reset_declared |= file.text.contains("#no_reset");
-            self.ct.twin.scanned += 1;
-        }
-
-        if self.ct.twin.no_reset_declared {
-            return true;
-        }
-
-        let text = self.src.sources.snippet(span);
-
-        words(text)
-            .iter()
-            .any(|word| TARGET_STATE_OPERATIONS.contains(word))
+        result.map(Some)
     }
 
     fn run_in_twin(
@@ -458,12 +380,15 @@ impl Compiler {
         scope: ScopeId,
         body: &ast::RunBody,
         span: Span,
-    ) -> Result<Option<Vec<Operand>>> {
+    ) -> Result<Vec<Operand>> {
         let Some(twin) = slot.as_deref_mut() else {
-            return Ok(None);
+            return host_run_failed(span, LOST);
         };
-        let Some(mapping) = self.map_scope_to_twin(twin, scope) else {
-            return Ok(None);
+        let Some(mapping) = self.map_scope_to_twin(twin, scope, span) else {
+            return host_run_failed(
+                span,
+                "it is written inside a `using`, an `#insert` or a type, which the host compiler does not see",
+            );
         };
         let twin_scope = mapping.twin_scope;
         // A top-level run maps to the twin's copy of its file, where the twin keeps its result.
@@ -477,16 +402,16 @@ impl Compiler {
                 .iter()
                 .all(|operand| self.can_import_host_type(twin, operand.ty(), span))
             {
-                return Ok(None);
+                return host_run_failed(span, FOREIGN_TYPE);
             }
 
             self.load_twin_sources(slot)?;
 
             let Some(twin) = slot.as_deref_mut() else {
-                return Ok(None);
+                return host_run_failed(span, LOST);
             };
 
-            return self.import_host_results(twin, found, span).map(Some);
+            return self.import_host_results(twin, found, span);
         }
 
         let nested = self.meta.perf.running();
@@ -497,7 +422,7 @@ impl Compiler {
             twin.ct.traps,
             twin.epochs.placeholder_misses,
         );
-        let mut declined = false;
+        let mut declined = None;
         let mut gated = false;
         let codes_before = twin.pr.codes.len();
 
@@ -511,10 +436,15 @@ impl Compiler {
                 twin.ct.twin.recording = false;
 
                 let agrees = self.references_agree(twin, &mapping, codes_before);
-                let importable = agrees && self.can_import_host_type(twin, ty, span);
 
-                declined = !importable;
-                importable
+                declined = if !agrees {
+                    Some(OTHER_NAMES)
+                } else if !self.can_import_host_type(twin, ty, span) {
+                    Some(FOREIGN_TYPE)
+                } else {
+                    None
+                };
+                declined.is_none()
             };
             twin.check_run_gated(twin_scope, body, None, span, Some(&mut gate))
         };
@@ -522,19 +452,12 @@ impl Compiler {
         twin.ct.twin.recording = false;
 
         // A run that needed no execution (a constant, a type) has no gate to ask.
-        declined |=
-            !gated && result.is_ok() && !self.references_agree(twin, &mapping, codes_before);
-
-        if declined {
-            // Nothing ran: the target compiler runs it.
-            return Ok(None);
+        if !gated && result.is_ok() && !self.references_agree(twin, &mapping, codes_before) {
+            declined = Some(OTHER_NAMES);
         }
 
-        if result.is_err() && twin.ct.executions == before.0 {
-            // The run failed to check before anything ran: it names something the host program
-            // does not have (a member a module exports only for the target's OS, say). The
-            // target compiler checks it against the target and reports what is really wrong.
-            return Ok(None);
+        if let Some(reason) = declined {
+            return host_run_failed(span, reason);
         }
 
         self.ct.interp.take_back_budget(&twin.ct.interp);
@@ -545,7 +468,7 @@ impl Compiler {
         self.load_twin_sources(slot)?;
 
         let Some(twin) = slot.as_deref_mut() else {
-            return Ok(None);
+            return host_run_failed(span, LOST);
         };
 
         match result {
@@ -556,7 +479,7 @@ impl Compiler {
                     twin.ct.twin.results.insert(key, operands.clone());
                 }
 
-                self.import_host_results(twin, operands, span).map(Some)
+                self.import_host_results(twin, operands, span)
             }
             Err(mut diagnostic) => {
                 twin.hand_back(&mut diagnostic);
@@ -656,7 +579,7 @@ impl Compiler {
                     return super::err(
                         Code::BuildStringScopeInvalid,
                         Span::NONE,
-                        "add_build_string: a module scope cannot be named from a plain #run on the host",
+                        "add_build_string: a module scope cannot be named from a `#run,host`",
                     );
                 }
                 _ => loads.push((String::new(), None, source)),
@@ -742,7 +665,12 @@ impl Compiler {
 
     /// The twin's scope that stands for `scope`, which must be a file scope or lie inside
     /// procedures and blocks whose declarations the run may not use (`references_agree`).
-    fn map_scope_to_twin(&mut self, twin: &mut Compiler, scope: ScopeId) -> Option<TwinMapping> {
+    fn map_scope_to_twin(
+        &mut self,
+        twin: &mut Compiler,
+        scope: ScopeId,
+        span: Span,
+    ) -> Option<TwinMapping> {
         let mut current = scope;
         let mut local = Vec::new();
 
@@ -770,16 +698,29 @@ impl Compiler {
             let info = self.src.file_of_scope(current)?;
             (info.path.clone(), info.module)
         };
-        let twin_module = self.map_module_to_twin(twin, module)?;
-        // A file the twin did not load itself is one the host program does not have: an OS- or
-        // CPU-specific file the `#if` chain left out. Loading it would hand the twin the target's
-        // libraries and declarations, so the run stays on the target compiler.
-        let twin_scope = twin
+        // A module only the target imports has no counterpart either.
+        let twin_module = self
+            .map_module_to_twin(twin, module)
+            .or(twin.ns.main_module)?;
+        let loaded = twin
             .src
             .files
             .iter()
             .find(|file: &&FileInfo| file.module == twin_module && file.path == path)
-            .map(|file| file.scope)?;
+            .map(|file| file.scope);
+        // A file the twin did not load is one the host program does not have, such as an
+        // OS-specific file behind an `#if`. Loading it would hand the twin the target's
+        // libraries and declarations, so the run sees the module's declarations only.
+        let twin_scope = loaded.unwrap_or_else(|| {
+            let module_scope = twin.ns.modules[twin_module.0 as usize].scope;
+
+            twin.new_scope(
+                ScopeKind::File,
+                Some(module_scope),
+                twin_module,
+                Some(span.file),
+            )
+        });
 
         Some(TwinMapping {
             twin_scope,

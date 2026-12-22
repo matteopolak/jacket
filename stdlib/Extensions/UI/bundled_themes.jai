@@ -2,13 +2,13 @@
 
 // The bundled themes made from upstream palettes, with the theme file of each.
 BUNDLED_DATA_THEMES :: Bundled_Data.[
-    .{ "catppuccin-mocha", "Catppuccin Mocha", true, #run theme_file(tprint("%themes/catppuccin-mocha.json", #filepath)) },
-    .{ "catppuccin-latte", "Catppuccin Latte", false, #run theme_file(tprint("%themes/catppuccin-latte.json", #filepath)) },
-    .{ "dracula", "Dracula", true, #run theme_file(tprint("%themes/dracula.json", #filepath)) },
-    .{ "nord", "Nord", true, #run theme_file(tprint("%themes/nord.json", #filepath)) },
-    .{ "gruvbox-dark", "Gruvbox Dark", true, #run theme_file(tprint("%themes/gruvbox-dark.json", #filepath)) },
-    .{ "tokyo-night", "Tokyo Night", true, #run theme_file(tprint("%themes/tokyo-night.json", #filepath)) },
-    .{ "one-dark", "One Dark", true, #run theme_file(tprint("%themes/one-dark.json", #filepath)) },
-    .{ "solarized-dark", "Solarized Dark", true, #run theme_file(tprint("%themes/solarized-dark.json", #filepath)) },
-    .{ "solarized-light", "Solarized Light", false, #run theme_file(tprint("%themes/solarized-light.json", #filepath)) },
+    .{ "catppuccin-mocha", "Catppuccin Mocha", true, #run,host theme_file(tprint("%themes/catppuccin-mocha.json", #filepath)) },
+    .{ "catppuccin-latte", "Catppuccin Latte", false, #run,host theme_file(tprint("%themes/catppuccin-latte.json", #filepath)) },
+    .{ "dracula", "Dracula", true, #run,host theme_file(tprint("%themes/dracula.json", #filepath)) },
+    .{ "nord", "Nord", true, #run,host theme_file(tprint("%themes/nord.json", #filepath)) },
+    .{ "gruvbox-dark", "Gruvbox Dark", true, #run,host theme_file(tprint("%themes/gruvbox-dark.json", #filepath)) },
+    .{ "tokyo-night", "Tokyo Night", true, #run,host theme_file(tprint("%themes/tokyo-night.json", #filepath)) },
+    .{ "one-dark", "One Dark", true, #run,host theme_file(tprint("%themes/one-dark.json", #filepath)) },
+    .{ "solarized-dark", "Solarized Dark", true, #run,host theme_file(tprint("%themes/solarized-dark.json", #filepath)) },
+    .{ "solarized-light", "Solarized Light", false, #run,host theme_file(tprint("%themes/solarized-light.json", #filepath)) },
 ];

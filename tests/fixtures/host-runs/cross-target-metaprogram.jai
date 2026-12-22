@@ -30,6 +30,6 @@ build :: () {
     compiler_end_intercept(w);
 }
 
-#run build();
+#run,host build();
 
 main :: () {}

@@ -4,7 +4,7 @@
 #import "Compiler";
 #import,dir "../../../modules/Script_Build";
 
-#run {
+#run,host {
     set_build_options_dc(.{ do_output = false });
 
     args := get_build_options().compile_time_command_line;

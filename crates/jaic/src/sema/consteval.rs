@@ -791,11 +791,6 @@ impl Compiler {
             );
         }
 
-        if flags.iter().any(|flag| flag.name.as_str() == "host") && self.options.is_cross_build() {
-            let results = self.check_isolated_host_run_all(body, span)?;
-            return Ok(results.into_iter().next().unwrap_or(Operand::Void));
-        }
-
         if let Some(results) = self.run_on_host_twin(scope, body, flags, span)? {
             return Ok(results.into_iter().next().unwrap_or(Operand::Void));
         }

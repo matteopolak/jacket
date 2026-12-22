@@ -394,8 +394,12 @@ impl Interp {
             self.layout,
             || {
                 // Make the cell first, so a program that asks for it later reads the error.
-                self.posix.host_errno(libraries, window.as_ref());
-                self.posix.set_from_host_errno(libraries, host as u32);
+                self.foreign_host
+                    .posix
+                    .host_errno(libraries, window.as_ref());
+                self.foreign_host
+                    .posix
+                    .set_from_host_errno(libraries, host as u32);
             },
         );
         Ok(u64::MAX)

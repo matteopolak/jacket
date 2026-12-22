@@ -1,7 +1,0 @@
----
-source: crates/jaic/tests/diagnostic_messages_sema.rs
----
-<added string 1>:2:1: error[isolated-run-host]: an isolated #run,host procedure must take no arguments
-    #run,host f(1);
-    ^^^^^^^^^^^^^^
-help: call a procedure that takes no arguments, or write the code in a `#run,host { ... }` block

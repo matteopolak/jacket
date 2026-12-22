@@ -2,7 +2,7 @@
 //! the host twin does for one `#run` does not grow with how many files the program has loaded.
 use std::{fs, path::Path};
 
-/// A target other than the machine running the test, so a cross build uses the host twin.
+/// A target other than the machine running the test, so `#run,host` uses the host twin.
 fn foreign_os() -> &'static str {
     ["linux", "macos", "windows"]
         .into_iter()
@@ -22,7 +22,8 @@ fn stats(dir: &Path, copies: usize) -> String {
         );
     }
 
-    text += "main :: () {}\n";
+    // The twin is made for the first `#run,host`.
+    text += "HOST :: #run,host 1;\nmain :: () {}\n";
     let main = dir.join(format!("main_{copies}.jai"));
 
     fs::write(&main, text).unwrap();

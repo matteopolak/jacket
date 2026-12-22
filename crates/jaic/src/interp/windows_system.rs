@@ -1,14 +1,15 @@
 //! The process, lock and console calls a Windows program's compile-time code makes on another
 //! host that need no handles: critical sections (the scheduler keeps their state,
-//! `threads/win32.rs`), `Sleep`, the process id, the console's size and long path names.
+//! `threads/win32.rs`), `Sleep`, the process id, the console's size and the C library's
+//! `getenv`.
 //! Starting a Windows process is not answered.
+use std::collections::BTreeSet;
 use std::io::IsTerminal;
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
+use super::foreign::SystemCall;
 use super::sandbox::guest::{fill, read_uint, write_uint};
-
-/// `ERROR_FILE_NOT_FOUND`.
-const NOT_FOUND: u32 = 2;
 
 /// A call's result, and the last error it leaves when it fails.
 pub(super) struct Answer {
@@ -32,6 +33,18 @@ fn wide(addr: u64) -> Vec<u16> {
     (0..u64::MAX)
         .map(|i| read_uint(addr + i * 2, 2) as u16)
         .take_while(|&unit| unit != 0)
+        .collect()
+}
+
+/// The zero-terminated bytes at `addr`, the terminator left out.
+fn narrow(addr: u64) -> Vec<u8> {
+    if addr == 0 {
+        return Vec::new();
+    }
+
+    (0..u64::MAX)
+        .map(|i| read_uint(addr + i, 1) as u8)
+        .take_while(|&byte| byte != 0)
         .collect()
 }
 
@@ -60,29 +73,50 @@ fn console_info(out: u64) -> bool {
     true
 }
 
-/// `GetLongPathNameW`: no host here has short names, so an existing path is its own long one.
-fn long_path(path: u64, out: u64, capacity: u64) -> Option<Answer> {
-    let mut units = wide(path);
-    let text = String::from_utf16_lossy(&units).replace('\\', "/");
+/// The address of `value` for as long as the compiler runs, as a C library keeps the strings
+/// `getenv` returns. The same string is kept once.
+fn kept<T: Ord>(strings: &Mutex<BTreeSet<&'static [T]>>, value: Vec<T>) -> u64 {
+    let mut strings = strings.lock().unwrap_or_else(PoisonError::into_inner);
 
-    if std::fs::metadata(text).is_err() {
-        return Some(Answer {
-            value: 0,
-            error: Some(NOT_FOUND),
-        });
+    if let Some(&old) = strings.get(value.as_slice()) {
+        return old.as_ptr() as u64;
     }
 
-    units.push(0);
+    let new: &'static [T] = value.leak();
 
-    if out == 0 || capacity < units.len() as u64 {
-        return done(units.len() as u64);
+    strings.insert(new);
+    new.as_ptr() as u64
+}
+
+/// The compiler's environment, `None` for a variable it does not have.
+pub(super) fn environment(name: &str) -> Option<String> {
+    // `std::env` refuses these rather than saying the variable is missing.
+    if name.is_empty() || name.contains(['=', '\0']) {
+        return None;
     }
 
-    for (i, &unit) in units.iter().enumerate() {
-        write_uint(out + i as u64 * 2, 2, u64::from(unit));
-    }
+    jacket_config::env::for_program(name)
+}
 
-    done(units.len() as u64 - 1)
+/// `getenv`, or `_wgetenv` when `utf16`: null for a missing variable.
+fn variable(name: u64, utf16: bool) -> u64 {
+    static NARROW: Mutex<BTreeSet<&'static [u8]>> = Mutex::new(BTreeSet::new());
+    static WIDE: Mutex<BTreeSet<&'static [u16]>> = Mutex::new(BTreeSet::new());
+
+    let name = if utf16 {
+        String::from_utf16_lossy(&wide(name))
+    } else {
+        String::from_utf8_lossy(&narrow(name)).into_owned()
+    };
+    let Some(value) = environment(&name) else {
+        return 0;
+    };
+
+    if utf16 {
+        kept(&WIDE, value.encode_utf16().chain([0]).collect())
+    } else {
+        kept(&NARROW, value.bytes().chain([0]).collect())
+    }
 }
 
 /// Answer `symbol`, or `None` when it is not one of these calls. Runs inside
@@ -90,24 +124,19 @@ fn long_path(path: u64, out: u64, capacity: u64) -> Option<Answer> {
 pub(super) fn answer(symbol: &str, args: &[u64]) -> Option<Answer> {
     let arg = |i: usize| args.get(i).copied().unwrap_or(0);
 
-    match symbol {
-        "InitializeCriticalSection"
-        | "InitializeCriticalSectionAndSpinCount"
-        | "InitializeCriticalSectionEx"
-        | "InitializeSRWLock"
-        | "DeleteCriticalSection"
-        | "SetThreadStackGuarantee" => done(1),
-        "Sleep" => {
+    match SystemCall::from_name(symbol)? {
+        SystemCall::InitCriticalSection => done(1),
+        SystemCall::Sleep => {
             std::thread::sleep(Duration::from_millis(arg(0) as u32 as u64));
             done(0)
         }
         // A crash in compile-time code is the compiler's to report.
-        "platform_io_windows_crash_attach_thread" => done(0),
-        "GetCurrentProcessId" => done(u64::from(std::process::id())),
-        "GetConsoleScreenBufferInfo" => done(u64::from(console_info(arg(1)))),
+        SystemCall::CrashAttach => done(0),
+        SystemCall::ProcessId => done(u64::from(std::process::id())),
+        SystemCall::ConsoleInfo => done(u64::from(console_info(arg(1)))),
         // Text attributes are not applied: the call succeeds only for a terminal.
-        "SetConsoleTextAttribute" => done(u64::from(std::io::stdout().is_terminal())),
-        "GetLongPathNameW" => long_path(arg(0), arg(1), arg(2) as u32 as u64),
-        _ => None,
+        SystemCall::ConsoleAttribute => done(u64::from(std::io::stdout().is_terminal())),
+        SystemCall::Variable => done(variable(arg(0), false)),
+        SystemCall::WideVariable => done(variable(arg(0), true)),
     }
 }

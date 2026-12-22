@@ -200,7 +200,9 @@ Notarizing it with Apple is left to you.
 
 ## Another operating system
 
-Setting `os_target` and `cpu_target` cross-compiles, while the build program itself keeps running on your machine. That also means `OS` inside a build program is the host:
+Setting `os_target` and `cpu_target` cross-compiles, while the build program itself keeps running on your machine. That also means `OS` inside a build program is still the host. `-os` on the build itself, which `jacket build --target web` and `android` pass, makes it describe that system instead.
+
+The options name the program's target:
 
 ```jai fragment program=../examples/build-recipes/cross/build.jai
     // A Linux program for 64-bit ARM, built from any host.

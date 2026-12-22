@@ -25,6 +25,7 @@ mod memory;
 mod numeric;
 mod objc;
 mod process;
+pub(super) use process::host_entropy;
 mod sockets;
 mod stdin;
 mod streams;

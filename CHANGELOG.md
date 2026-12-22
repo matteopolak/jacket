@@ -102,6 +102,10 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 #### Language and compiler
 
 - Build programs that read only part of `Message_Typechecked` run with fewer instructions and less memory.
+- **Breaking:** in a cross build a plain `#run` describes the target, and `#run,host` this machine.
+- **Breaking:** a `#run,host` that cannot run is an error, and `JAIC_NO_HOST_TWIN` is gone.
+- Compile-time code for another OS reads files and clocks, takes locks and starts processes.
+- A Windows machine cross-building lets a plain `#run` use time, memory and environment, not files.
 
 #### Standard library
 

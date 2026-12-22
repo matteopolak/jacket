@@ -44,6 +44,14 @@ impl SandboxHost {
 }
 
 impl WindowsBackend for SandboxHost {
+    fn variable(&mut self, name: &str) -> Option<String> {
+        self.environment_value(name)
+    }
+
+    fn random(&mut self, len: usize) -> Option<Vec<u8>> {
+        super::host_entropy(len)
+    }
+
     fn details(&self, path: &str) -> Option<FileDetails> {
         let dir = self.fs.is_dir(path);
 

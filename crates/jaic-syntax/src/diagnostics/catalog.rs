@@ -447,13 +447,9 @@ catalog! {
         DirectiveNotSupported = "directive-not-supported", Error,
             "directive `#<…>` is not supported in this position";
         RunHostUnsupported = "run-host-unsupported", Error,
-            "`#run,host` used where the compiler host cannot run it or move its result";
-        HostTwinUnavailable = "host-twin-unavailable", Warning,
-            "a cross build could not make the host compiler that runs compile-time code, so that code runs on the target compiler",
-            explain = "A cross build normally runs `#run` in a second compiler for the machine it is running on. When that compiler cannot be made (the program fails to load for the host, or the host cannot run it), compile-time code runs on the target compiler instead, where code that depends on the host (files, the OS, native libraries) can give different results. The message says why the host compiler could not be made. Set `JAIC_NO_HOST_TWIN=1` to run on the target compiler on purpose.",
-            example = "#if OS == BUILD_OS { #assert false; }   // the host program does not load\nX :: #run 6 * 7;";
-        IsolatedRunHost = "isolated-run-host", Error,
-            "an isolated #run,host procedure must take no arguments";
+            "`#run,host` that cannot run on this machine or bring its result back",
+            explain = "In a cross build `#run,host` runs in a second compiler, made for the machine that is compiling. The message says why it could not: the program does not load for this machine, the code names a local of the procedure around it or a declaration only the target has, or its result's type differs between the two machines. Declare what it needs at file scope, outside `#if OS` branches only the target takes, or use a plain `#run`, which describes the target.",
+            example = "X :: #run,host 6 * 7;";
         InsertNeedsString = "insert-needs-string", Error,
             "#insert needs a string or Code, found <…>";
         InsertStatementExpression = "insert-statement-expression", Error,

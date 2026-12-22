@@ -21,7 +21,7 @@ mod signals;
 pub(super) mod time;
 
 use crate::target::TargetCpu;
-#[cfg(any(unix, test))]
+#[cfg(any(unix, windows, test))]
 use crate::target::TargetOs;
 
 /// Whose C library a POSIX program calls: macOS's, or Linux's on one CPU.
@@ -64,6 +64,45 @@ impl Libraries {
         }
 
         self.host.errno(self.target.linux_errno(code))
+    }
+}
+
+/// A clock: its name, then Linux's (and bionic's) and macOS's numbers for it, `None` where a
+/// library has no such clock.
+#[cfg(any(unix, windows, test))]
+pub(super) const CLOCKS: &[(&str, Option<u64>, Option<u64>)] = &[
+    ("CLOCK_REALTIME", Some(0), Some(0)),
+    ("CLOCK_MONOTONIC", Some(1), Some(6)),
+    ("CLOCK_PROCESS_CPUTIME_ID", Some(2), Some(12)),
+    ("CLOCK_THREAD_CPUTIME_ID", Some(3), Some(16)),
+    ("CLOCK_MONOTONIC_RAW", Some(4), Some(4)),
+    ("CLOCK_REALTIME_COARSE", Some(5), None),
+    ("CLOCK_MONOTONIC_COARSE", Some(6), None),
+    ("CLOCK_BOOTTIME", Some(7), None),
+    ("CLOCK_MONOTONIC_RAW_APPROX", None, Some(5)),
+    ("CLOCK_UPTIME_RAW", None, Some(8)),
+    ("CLOCK_UPTIME_RAW_APPROX", None, Some(9)),
+];
+
+/// The clock of another library a clock without a counterpart is closest to.
+#[cfg(unix)]
+pub(super) const CLOSEST: &[(&str, &str)] = &[
+    ("CLOCK_REALTIME_COARSE", "CLOCK_REALTIME"),
+    ("CLOCK_MONOTONIC_COARSE", "CLOCK_MONOTONIC"),
+    ("CLOCK_BOOTTIME", "CLOCK_MONOTONIC"),
+    ("CLOCK_MONOTONIC_RAW_APPROX", "CLOCK_MONOTONIC_RAW"),
+    ("CLOCK_UPTIME_RAW", "CLOCK_MONOTONIC_RAW"),
+    ("CLOCK_UPTIME_RAW_APPROX", "CLOCK_MONOTONIC_RAW"),
+];
+
+impl PosixAbi {
+    #[cfg(any(unix, windows, test))]
+    pub(super) fn clock_number(self, clock: &(&str, Option<u64>, Option<u64>)) -> Option<u64> {
+        if self.darwin() {
+            clock.2
+        } else {
+            clock.1
+        }
     }
 }
 
@@ -241,7 +280,7 @@ const ERRORS: &[(&str, u64, u64)] = &[
 
 /// `sysconf` names both C libraries declare, without the `_SC_` prefix, with their Linux and
 /// macOS numbers: the limits compile-time code asks the machine it runs on.
-#[cfg(any(unix, test))]
+#[cfg(any(unix, windows, test))]
 const SYSCONF: &[Setting] = &[
     ("ARG_MAX", 0, 1, 0),
     ("CLK_TCK", 2, 3, 6),
@@ -254,7 +293,7 @@ const SYSCONF: &[Setting] = &[
 ];
 
 /// A `sysconf` setting: its name, then glibc's, macOS's and bionic's numbers for it.
-#[cfg(any(unix, test))]
+#[cfg(any(unix, windows, test))]
 type Setting = (&'static str, u64, u64, u64);
 
 /// What an error only one of the two declares becomes on the other.
@@ -263,7 +302,7 @@ const EIO: u64 = 5;
 impl PosixAbi {
     /// The ABI of a program built for `os` on `cpu`; `None` when `os` is not a POSIX OS whose
     /// C library is answered here.
-    #[cfg(any(unix, test))]
+    #[cfg(any(unix, windows, test))]
     pub(super) fn of(os: TargetOs, cpu: TargetCpu) -> Option<PosixAbi> {
         match os {
             TargetOs::MacOS | TargetOs::IOS => Some(PosixAbi::new(true, Some(cpu))),
@@ -284,7 +323,7 @@ impl PosixAbi {
     }
 
     /// Android's ABI on `cpu`.
-    #[cfg(any(unix, test))]
+    #[cfg(any(unix, windows, test))]
     pub(super) fn android(cpu: Option<TargetCpu>) -> PosixAbi {
         PosixAbi {
             bionic: true,
@@ -410,7 +449,7 @@ impl PosixAbi {
     }
 
     /// The index in `SYSCONF` of the setting this ABI numbers `number`, if it is one of them.
-    #[cfg(any(unix, test))]
+    #[cfg(any(unix, windows, test))]
     pub(super) fn sysconf_setting(self, number: i32) -> Option<usize> {
         let number = u64::try_from(number).ok()?;
 
@@ -418,7 +457,7 @@ impl PosixAbi {
     }
 
     /// This ABI's number for the `sysconf` setting at `index` in `SYSCONF`.
-    #[cfg(any(unix, test))]
+    #[cfg(any(unix, windows, test))]
     pub(super) fn sysconf_name(self, index: usize) -> u64 {
         let (_, linux, darwin, bionic) = SYSCONF[index];
 
@@ -427,6 +466,12 @@ impl PosixAbi {
             (_, true) => bionic,
             _ => linux,
         }
+    }
+
+    /// The name, without `_SC_`, of the `sysconf` setting this ABI numbers `number`.
+    #[cfg(windows)]
+    pub(super) fn sysconf_label(self, number: i32) -> Option<&'static str> {
+        Some(SYSCONF[self.sysconf_setting(number)?].0)
     }
 
     /// `AT_FDCWD`: the directory argument of an `*at` call that means the working directory.

@@ -1,6 +1,6 @@
-// Plain `#run` code of a cross build sees the host: `OS`/`CPU` name the machine running the
-// compiler, library code takes its host branches (process creation, file queries), and results
-// flow into the target program as constants, strings and structs.
+// `#run,host` in a cross build sees the host: `OS`/`CPU` name the machine running the compiler,
+// library code takes its host branches (process creation, file queries), and results flow into
+// the target program as constants, strings and structs.
 #import "Basic";
 #import "Process";
 #import "File";
@@ -56,10 +56,10 @@ exists :: (path: string) -> bool {
     return file_exists(path);
 }
 
-HOST_NATIVE :: #run host_is_native();
-ECHOED, ECHO_RESULT :: #run echo("compile-time");
-HERE :: #run exists(".");
-DESCRIBED :: #run describe();
+HOST_NATIVE :: #run,host host_is_native();
+ECHOED, ECHO_RESULT :: #run,host echo("compile-time");
+HERE :: #run,host exists(".");
+DESCRIBED :: #run,host describe();
 
 #assert HOST_NATIVE;
 #assert HERE;

@@ -259,16 +259,6 @@ impl Compiler {
             body,
             flags,
         } = &expr.kind
-            && flags.iter().any(|flag| flag.name.as_str() == "host")
-            && self.options.is_cross_build()
-        {
-            return self.check_isolated_host_run_all(body, expr.span);
-        }
-
-        if let ast::ExprKind::Run {
-            body,
-            flags,
-        } = &expr.kind
             && let Some(results) = self.run_on_host_twin(scope, body, flags, expr.span)?
         {
             return Ok(results);

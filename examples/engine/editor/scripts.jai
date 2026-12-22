@@ -172,7 +172,7 @@ scripts_tick :: (ed: *Editor) {
 }
 
 // The compiler that built this editor and the standard library it was given, fixed when the editor was compiled.
-SCRIPT_COMPILER :: #run Native_Sys.get_path_of_running_executable();
+SCRIPT_COMPILER :: #run,host Native_Sys.get_path_of_running_executable();
 SCRIPT_STDLIB :: #run tprint("%stdlib", Compiler.compiler_get_base_path());
 
 // What starts the script build: the compiler, variables for the compiler alone (in temporary storage), and the reason there is

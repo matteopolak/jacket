@@ -33,7 +33,7 @@ inspect :: (count: s64) -> s64 {
     return total;
 }
 
-TOTAL :: #run inspect(3);
+TOTAL :: #run,host inspect(3);
 
 main :: () {
     print("%\n", TOTAL);

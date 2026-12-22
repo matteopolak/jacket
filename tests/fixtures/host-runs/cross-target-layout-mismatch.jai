@@ -1,5 +1,4 @@
-// A struct whose layout depends on the OS cannot cross from compile-time code (compiled for the
-// host) into a program for another OS: `jaic -check -os windows` on a Mac reports the two sizes.
+// A struct whose layout depends on the OS cannot cross from a `#run,host` into a program for another OS: `jaic -check -os windows` on a Mac reports the two sizes.
 
 Odd :: struct {
     a: s32;
@@ -16,6 +15,6 @@ make_odd :: () -> Odd {
     return odd;
 }
 
-ODD :: #run make_odd();
+ODD :: #run,host make_odd();
 
 main :: () {}

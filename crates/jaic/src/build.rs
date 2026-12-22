@@ -38,9 +38,7 @@ pub use self::registry::{
     entry_point_setting, import_rules, take_live_requests, take_own_sources, wants_wasi_runtime,
     wasi_runtime_import,
 };
-pub(crate) use self::registry::{
-    host_provider, isolated_host_environment, runtime_storage_setting,
-};
+pub(crate) use self::registry::{host_provider, runtime_storage_setting};
 pub use self::settings::{
     BuildEnv, BuildSettings, LinkObjects, OutputBackend, ReportSeverity, ReportSink, Reported,
     UnwrittenOutputHint, WorkspaceObserver,

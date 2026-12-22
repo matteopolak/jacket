@@ -195,6 +195,9 @@ pub fn lints() -> &'static [LintInfo] {
     TABLE
 }
 
+/// Published names of rules that are gone: a setting may still name them, and they set nothing.
+pub const RETIRED: &[&str] = &["host-twin-unavailable"];
+
 /// The rule called `name` (its current name; see [`resolve`] for a former one).
 pub fn lint(name: &str) -> Option<&'static LintInfo> {
     let table = lints();
@@ -379,7 +382,6 @@ const TABLE: &[LintInfo] = &[
         Category::Restriction,
         "code that cannot work, or misbehaves, with no operating system or on a microcontroller",
     ),
-    LintInfo::warning("host-twin-unavailable", "a cross build could not make the host compiler that runs compile-time code, so that code runs on the target compiler"),
     LintInfo::jailint(
         "identical_branches",
         Category::Suspicious,
@@ -797,7 +799,7 @@ mod tests {
     use super::*;
 
     /// Every name the registry has published, one per line. A name leaves the table only as a
-    /// `former` name of another entry; a new rule adds its line here.
+    /// `former` name of another entry or in `RETIRED`; a new rule adds its line here.
     const PUBLISHED: &str = include_str!("lints/published.txt");
 
     #[test]
@@ -821,7 +823,7 @@ mod tests {
     fn a_published_name_is_still_accepted() {
         for name in PUBLISHED.lines() {
             assert!(
-                resolve(name).is_some(),
+                resolve(name).is_some() || RETIRED.contains(&name),
                 "`{name}` was published and left the table; list it in `former` of its successor"
             );
         }

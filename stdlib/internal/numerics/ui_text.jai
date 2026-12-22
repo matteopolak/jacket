@@ -823,7 +823,7 @@ encode_utf8 :: (cp: u32, buffer: *[4] u8) -> int {
 DEFAULT_FONT_HEIGHT_FRACTION :: 0.6;
 
 // The font file shipped beside the standard library (`internal/fonts`, under its own OFL licence).
-BUNDLED_FONT :: #run read_bundled_font();
+BUNDLED_FONT :: #run,host read_bundled_font();
 
 read_bundled_font :: () -> string {
     path := tprint("%../fonts/NotoSans-Regular.ttf", #filepath);

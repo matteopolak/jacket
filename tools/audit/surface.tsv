@@ -687,8 +687,7 @@ compiler_report / message_loop semantics (wait_for_message)	compiler-api	crates/
 [scope-expected]	diagnostic	crates/jaic/src/sema/expr/scopes.rs:44	n/a	0		0		0		0		Error; area=checker
 [scope-not-open]	diagnostic	crates/jaic/src/sema/stmt/block.rs:148	n/a	0		0		0		0		Error; area=checker
 [directive-not-supported]	diagnostic	crates/jaic/src/sema/expr.rs:1093	n/a	0		0		0		0		Error; area=checker
-[run-host-unsupported]	diagnostic	crates/jaic/src/sema/host_run.rs:47	n/a	0		0		0		0		Error; area=checker
-[isolated-run-host]	diagnostic	crates/jaic/src/sema/host_run.rs:83	n/a	0		0		0		0		Error; area=checker
+[run-host-unsupported]	diagnostic	crates/jaic/src/sema/host_twin.rs:121	n/a	0		0		0		0		Error; area=checker
 [insert-needs-string]	diagnostic	crates/jaic/src/sema/insert_eval.rs:68	n/a	0		0		0		0		Error; area=checker
 [insert-statement-expression]	diagnostic	crates/jaic/src/sema/insert_eval.rs:117	n/a	0		0		0		0		Error; area=checker
 [insert-statement-block]	diagnostic	crates/jaic/src/sema/insert_eval.rs:129	n/a	0		0		0		0		Error; area=checker

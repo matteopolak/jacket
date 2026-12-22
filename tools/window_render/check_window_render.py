@@ -129,9 +129,8 @@ def main():
             if os_name == "windows":
                 run([compiler, ROOT / "stdlib/Simp/tests/font-public.jai", "-check", "-no_dce",
                      "-os", os_name, "-cpu", cpu, "-I", args.stdlib])
-    # The packet assertions of windows-device-decoding run natively in the Windows stdlib runtime shards. A
-    # cross build's `#run` executes on the host twin, which sees the host's Windows module, so the cross
-    # builds above only type-check it.
+    # The packet assertions of windows-device-decoding run natively in the Windows stdlib runtime shards. The cross
+    # builds above only type-check it: its compile-time calls into Win32 are answered on Windows.
     for case, member in [("private-helper-negative", "pack_bitmap"), ("private-atlas-negative", "atlas_create_page")]:
         visibility = subprocess.run([str(compiler), str(ROOT / WINDOW_RENDER_TESTS[case]),
                                      "-check", "-os", "linux", "-I", str(args.stdlib)],

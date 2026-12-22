@@ -452,7 +452,7 @@ fn a_unit_store_is_refused_because_it_would_skip_the_runs_to_stop_in() {
 }
 
 #[test]
-fn a_cross_build_runs_its_code_in_the_host_twin_and_stops_in_it() {
+fn a_cross_build_stops_in_a_host_run_in_the_host_twin() {
     let (child, mut client) = stdio_with("values.jai", &["-os", "windows"]);
 
     client.ok("initialize", json!({"adapterID": "jai"}));

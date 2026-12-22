@@ -1,20 +1,110 @@
-//! Which procedures of a target's C library compile-time code may call on a host whose OS
+//! Which procedures of a target's libraries compile-time code may call on a machine whose OS
 //! differs, and how: natively, by another name, answered in the target's ABI, or not at all.
+//!
+//! Nothing in the table depends on the OS this file is compiled for, so it can be asked about
+//! any machine (`reach_on`).
 use super::super::native;
 #[cfg(unix)]
 use super::super::posix;
 use crate::ir::{self, Program};
+use crate::target::{TargetCpu, TargetOs};
 
 /// C library procedures whose arguments, results and effects mean the same in every C library
 /// the compiler meets (Linux's, macOS's and the Windows C runtime): memory, strings, numbers
 /// of types they all size alike, the environment and process exit. Their failures show only
 /// through `errno`, which each library numbers its own way.
 const SAME_IN_EVERY_C_LIBRARY: &[&str] = &[
-    "malloc", "calloc", "realloc", "free", "memcpy", "memmove", "memset", "memcmp", "memchr",
-    "strlen", "strcmp", "strncmp", "strchr", "strrchr", "strstr", "strcpy", "strncpy", "strtod",
-    "strtof", "strtoll", "strtoull", "atof", "atoi", "atoll", "getenv", "exit", "_exit", "abort",
-    "abs", "sqrt", "sqrtf", "sin", "sinf", "cos", "cosf", "tan", "tanf", "atan2", "atan2f", "pow",
-    "powf", "floor", "ceil", "fmod", "log", "exp",
+    "malloc",
+    "calloc",
+    "realloc",
+    "free",
+    "memcpy",
+    "memmove",
+    "memset",
+    "memcmp",
+    "memchr",
+    "strlen",
+    "strcmp",
+    "strncmp",
+    "strchr",
+    "strrchr",
+    "strstr",
+    "strcpy",
+    "strncpy",
+    "strtod",
+    "strtof",
+    "strtoll",
+    "strtoull",
+    "atof",
+    "atoi",
+    "atoll",
+    "getenv",
+    "exit",
+    "_exit",
+    "abort",
+    "abs",
+    "sqrt",
+    "sqrtf",
+    "sin",
+    "sinf",
+    "cos",
+    "cosf",
+    "tan",
+    "tanf",
+    "atan2",
+    "atan2f",
+    "pow",
+    "powf",
+    "floor",
+    "ceil",
+    "fmod",
+    "log",
+    "exp",
+    "strcat",
+    "strncat",
+    "strtok",
+    "qsort",
+    "bsearch",
+    "acos",
+    "acosf",
+    "asin",
+    "asinf",
+    "atan",
+    "atanf",
+    "sinh",
+    "sinhf",
+    "cosh",
+    "coshf",
+    "tanh",
+    "tanhf",
+    "logf",
+    "expf",
+    "log2",
+    "log2f",
+    "log10",
+    "log10f",
+    "exp2",
+    "exp2f",
+    "fabs",
+    "fabsf",
+    "round",
+    "roundf",
+    "trunc",
+    "truncf",
+    "floorf",
+    "ceilf",
+    "fmodf",
+    "copysign",
+    "copysignf",
+    "cbrt",
+    "cbrtf",
+    "hypot",
+    "hypotf",
+    "fma",
+    "fmaf",
+    "ldexp",
+    "frexp",
+    "modf",
 ];
 
 /// Procedures that mean the same in the Linux and macOS C libraries but not in the Windows C
@@ -101,17 +191,12 @@ const SAME_IN_POSIX_C_LIBRARIES: &[&str] = &[
     "strdup",
     "memmem",
     "strndup",
-    "strcat",
-    "strncat",
-    "strtok",
     "strtok_r",
     "snprintf",
     "sprintf",
     "printf",
     "fprintf",
     "sscanf",
-    "qsort",
-    "bsearch",
     "rand",
     "srand",
     // The environment and the machine.
@@ -138,6 +223,7 @@ const SAME_IN_POSIX_C_LIBRARIES: &[&str] = &[
     "nanosleep",
     "usleep",
     "sleep",
+    "getentropy",
     // Processes: polled descriptors, `wait` statuses and `/bin/sh` commands mean the same.
     "fork",
     "vfork",
@@ -169,76 +255,285 @@ const POSIX_RENAMED: &[(&str, &str)] = &[
     ("__stderrp", "stderr"),
 ];
 
+/// The procedures `posix::native` answers on a macOS or Linux machine for the C library of
+/// another POSIX OS, by every name a library gives them. Darwin's x86-64 `$INODE64` spellings
+/// are the same procedures.
+const POSIX_ANSWERED: &[&str] = &[
+    // `errno`, files and directories, `strerror`, system calls.
+    "__errno_location",
+    "__error",
+    "__errno",
+    "stat",
+    "stat64",
+    "__stat64_time64",
+    "lstat",
+    "lstat64",
+    "__lstat64_time64",
+    "fstat",
+    "fstat64",
+    "__fstat64_time64",
+    "fstatat",
+    "fstatat64",
+    "__fstatat64_time64",
+    "open",
+    "open64",
+    "openat",
+    "openat64",
+    "opendir",
+    "readdir",
+    "readdir64",
+    "closedir",
+    "strerror",
+    "syscall",
+    "sysconf",
+    // Clocks.
+    "clock_gettime",
+    "__clock_gettime64",
+    "clock_getres",
+    "__clock_getres64",
+    "gettimeofday",
+    "__gettimeofday64",
+    "mach_absolute_time",
+    "mach_timebase_info",
+    // Signals.
+    "sigemptyset",
+    "sigfillset",
+    "sigaddset",
+    "sigdelset",
+    "sigismember",
+    "pthread_sigmask",
+    "sigprocmask",
+    "sigpending",
+    "sigwait",
+    "kill",
+    "raise",
+    // Processes.
+    "fcntl",
+    "fcntl64",
+    "__fcntl_time64",
+    "pipe2",
+    "posix_spawn",
+    "posix_spawnp",
+    "posix_spawn_file_actions_init",
+    "posix_spawn_file_actions_destroy",
+    "posix_spawn_file_actions_addopen",
+    "posix_spawn_file_actions_adddup2",
+    "posix_spawn_file_actions_addclose",
+    "posix_spawn_file_actions_addchdir_np",
+    "posix_spawn_file_actions_addchdir",
+    "posix_spawnattr_init",
+    "posix_spawnattr_destroy",
+    "posix_spawnattr_setflags",
+    "posix_spawnattr_setpgroup",
+    "posix_spawnattr_setsigmask",
+    "posix_spawnattr_setsigdefault",
+    "_NSGetEnviron",
+    // Mapped memory.
+    "mmap",
+    "mmap64",
+    "munmap",
+    "mprotect",
+    "msync",
+    "madvise",
+    "posix_madvise",
+    "mlock",
+    "munlock",
+    // Semaphores, attributes, read-write locks and thread keys.
+    "sem_init",
+    "sem_destroy",
+    "sem_post",
+    "sem_wait",
+    "sem_trywait",
+    "sem_timedwait",
+    "__sem_timedwait64",
+    "sem_getvalue",
+    "semaphore_create",
+    "semaphore_destroy",
+    "semaphore_signal",
+    "semaphore_wait",
+    "semaphore_timedwait",
+    "pthread_mutexattr_init",
+    "pthread_mutexattr_settype",
+    "pthread_mutexattr_gettype",
+    "pthread_condattr_init",
+    "pthread_attr_init",
+    "pthread_attr_setstacksize",
+    "pthread_attr_getstacksize",
+    "pthread_attr_setdetachstate",
+    "pthread_attr_getdetachstate",
+    "pthread_attr_setguardsize",
+    "pthread_attr_destroy",
+    "pthread_mutexattr_destroy",
+    "pthread_condattr_destroy",
+    "pthread_rwlock_destroy",
+    "pthread_rwlock_init",
+    "pthread_rwlock_rdlock",
+    "pthread_rwlock_wrlock",
+    "pthread_rwlock_tryrdlock",
+    "pthread_rwlock_trywrlock",
+    "pthread_rwlock_unlock",
+    "pthread_key_create",
+    "pthread_key_delete",
+    "pthread_setspecific",
+    "pthread_getspecific",
+    "pthread_equal",
+    "clock_nanosleep",
+    "__clock_nanosleep_time64",
+];
+
+macro_rules! call_table {
+    ($(#[$doc:meta])* $table:ident: $($variant:ident = $($name:literal)|+,)*) => {
+        $(#[$doc])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub(in crate::interp) enum $table {
+            $($variant,)*
+        }
+
+        impl $table {
+            pub(in crate::interp) fn from_name(symbol: &str) -> Option<$table> {
+                Some(match symbol {
+                    $($($name)|+ => $table::$variant,)*
+                    _ => return None,
+                })
+            }
+        }
+    };
+}
+
+call_table! {
+    /// What a Windows machine answers for a POSIX program (`foreign/answers/windows_host.rs`): the
+    /// clock, the calendar, the environment, memory, the process and its output. Files, directories
+    /// and other processes are not among them: that code takes `#run,host`.
+    HostCall:
+    Errno = "__errno_location" | "__error" | "__errno",
+    Write = "write",
+    IsTerminal = "isatty",
+    ProcessId = "getpid",
+    SetVariable = "setenv",
+    UnsetVariable = "unsetenv",
+    ClockRead = "clock_gettime" | "__clock_gettime64",
+    ClockResolution = "clock_getres" | "__clock_getres64",
+    TimeOfDay = "gettimeofday" | "__gettimeofday64",
+    MachTicks = "mach_absolute_time",
+    MachTimebase = "mach_timebase_info",
+    Time = "time",
+    UtcTime = "gmtime_r",
+    LocalTime = "localtime_r",
+    SharedUtcTime = "gmtime",
+    SharedLocalTime = "localtime",
+    Nanosleep = "nanosleep",
+    MicroSleep = "usleep",
+    Sleep = "sleep",
+    Map = "mmap" | "mmap64",
+    Unmap = "munmap",
+    Protect = "mprotect",
+    Entropy = "getentropy",
+    SystemSetting = "sysconf",
+}
+
+call_table! {
+    /// What a macOS or Linux machine answers for a Windows program without handles
+    /// (`windows_system`), beside the file calls of `sandbox::symbols::WinFn`.
+    SystemCall:
+    InitCriticalSection = "InitializeCriticalSection" | "InitializeCriticalSectionAndSpinCount"
+        | "InitializeCriticalSectionEx" | "InitializeSRWLock" | "DeleteCriticalSection"
+        | "SetThreadStackGuarantee",
+    Sleep = "Sleep",
+    CrashAttach = "platform_io_windows_crash_attach_thread",
+    ProcessId = "GetCurrentProcessId",
+    ConsoleInfo = "GetConsoleScreenBufferInfo",
+    ConsoleAttribute = "SetConsoleTextAttribute",
+    Variable = "getenv",
+    WideVariable = "_wgetenv",
+}
+
 /// How compile-time code reaches a procedure of its target's C library, when the target's OS
-/// is not the host's (`reach`).
+/// is not the machine's (`reach`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Reach {
     /// Natively: the procedure means the same in both libraries.
     Native,
-    /// Natively, by the host library's name for the same procedure.
+    /// Natively, by the machine's library's name for the same procedure.
     Renamed(&'static str),
-    /// By `posix::native`, in the target's ABI over the host's files.
-    #[cfg(unix)]
-    Answered(posix::native::PosixFn),
-    /// A variable the host's library lacks, whose storage `posix::native` holds.
-    #[cfg(unix)]
+    /// In the target's ABI: by `posix::native` on macOS and Linux, by `windows_host` on Windows.
+    Answered,
+    /// A variable the machine's library lacks, whose storage `posix::native` holds.
     Data,
-    /// Not at all: the host's library does not provide it the same way.
+    /// Not at all: the machine's library does not provide it the same way.
     Refused,
 }
 
-/// The C libraries of the target of `program` and of the host, when the target's OS is not
-/// the host's and both are POSIX ones: then `errno` and the answered calls translate.
+/// A machine that compiles a program.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Machine {
+    pub os: TargetOs,
+    pub cpu: TargetCpu,
+}
+
+impl Machine {
+    pub(super) fn host() -> Machine {
+        let (os, cpu) = crate::sema::compiler_host();
+
+        Machine {
+            os,
+            cpu,
+        }
+    }
+}
+
+fn is_posix(os: TargetOs) -> bool {
+    matches!(
+        os,
+        TargetOs::Linux | TargetOs::Android | TargetOs::MacOS | TargetOs::IOS
+    )
+}
+
+/// Whether a program for `os` on `cpu` calls the C library `machine` runs on. A POSIX library
+/// also differs by CPU: Linux's system call numbers, open flags and `struct stat`, and macOS's
+/// `$INODE64` spellings, are not the machine's when only the CPU is another.
+fn is_own_library(machine: Machine, os: TargetOs, cpu: Option<TargetCpu>) -> bool {
+    os == machine.os && (!is_posix(os) || cpu.is_none_or(|cpu| cpu == machine.cpu))
+}
+
+/// The C libraries of the target of `program` and of this machine, when the target's OS is not
+/// this one and both are POSIX ones: then `errno` and the answered calls translate.
 #[cfg(unix)]
 pub(super) fn other_posix_library(program: &Program) -> Option<posix::Libraries> {
     let (os, cpu) = (program.target_os?, program.target_cpu?);
     let target = posix::PosixAbi::of(os, cpu)?;
     let host = posix::PosixAbi::host()?;
 
-    (!is_host_library(os, Some(cpu))).then_some(posix::Libraries {
+    (!is_own_library(Machine::host(), os, Some(cpu))).then_some(posix::Libraries {
         target,
         host,
     })
 }
 
-/// Whether a program for `os` on `cpu` calls the C library the compiler runs on. A POSIX
-/// library also differs by CPU: Linux's system call numbers, open flags and `struct stat`, and
-/// macOS's `$INODE64` spellings, are not the host's when only the CPU is another.
-fn is_host_library(os: crate::target::TargetOs, cpu: Option<crate::target::TargetCpu>) -> bool {
-    let (host_os, host_cpu) = crate::sema::compiler_host();
-    let posix = |os| {
-        matches!(
-            os,
-            crate::target::TargetOs::Linux
-                | crate::target::TargetOs::Android
-                | crate::target::TargetOs::MacOS
-                | crate::target::TargetOs::IOS
-        )
-    };
-
-    os == host_os && (!posix(os) || cpu.is_none_or(|cpu| cpu == host_cpu))
-}
-
-/// How compile-time code of `program` reaches `foreign` on this host: `None` when it is not a
-/// procedure of the C library, or the target's OS is the host's, so its call is native.
-/// Other libraries keep their native lookup, which names a library the host lacks. Windows
+/// How compile-time code of `program` reaches `foreign` on this machine: `None` when it is not a
+/// procedure of the C library, or the target's OS is the machine's, so its call is native.
+/// Other libraries keep their native lookup, which names a library the machine lacks. Windows
 /// targets reach their system API through `windows_native` instead.
 pub(super) fn reach(program: &Program, foreign: &ir::Foreign) -> Option<Reach> {
-    use crate::target::TargetOs;
+    reach_on(Machine::host(), program, foreign)
+}
+
+/// [`reach`], on any machine.
+fn reach_on(machine: Machine, program: &Program, foreign: &ir::Foreign) -> Option<Reach> {
     let library = &program.libraries[foreign.library?];
     let target = program.target_os?;
-    let host = crate::sema::compiler_host().0;
 
     if !native::is_c_library(&library.name, library.system)
-        || is_host_library(target, program.target_cpu)
+        || is_own_library(machine, target, program.target_cpu)
     {
         return None;
     }
 
     let symbol = foreign.symbol.as_str();
+    let symbol = symbol.strip_suffix("$INODE64").unwrap_or(symbol);
+    let posix_both = is_posix(target) && is_posix(machine.os);
 
-    #[cfg(unix)]
-    if foreign.is_data && symbol == "mach_task_self_" && host != TargetOs::MacOS {
+    if foreign.is_data && symbol == "mach_task_self_" && posix_both && machine.os != TargetOs::MacOS
+    {
         return Some(Reach::Data);
     }
 
@@ -246,21 +541,27 @@ pub(super) fn reach(program: &Program, foreign: &ir::Foreign) -> Option<Reach> {
         return Some(Reach::Native);
     }
 
-    let posix = |os| {
-        matches!(
-            os,
-            TargetOs::Linux | TargetOs::Android | TargetOs::MacOS | TargetOs::IOS
-        )
-    };
+    if !posix_both {
+        let answered = machine.os == TargetOs::Windows
+            && is_posix(target)
+            && !foreign.is_data
+            && HostCall::from_name(symbol).is_some();
 
-    if !(posix(target) && posix(host)) {
-        return Some(Reach::Refused);
+        return Some(if answered {
+            Reach::Answered
+        } else {
+            Reach::Refused
+        });
     }
 
-    // Darwin's plain `realpath` is the old one, which reads every directory above the path
-    // and fails where one of them may not be read.
-    if symbol == "realpath" && matches!(host, TargetOs::MacOS) {
-        return Some(Reach::Renamed("realpath$DARWIN_EXTSN"));
+    if machine.os == TargetOs::MacOS {
+        // Darwin's plain `realpath` is the old one, which reads every directory above the path
+        // and fails where one of them may not be read; the current one is native here.
+        match symbol {
+            "realpath" => return Some(Reach::Renamed("realpath$DARWIN_EXTSN")),
+            "realpath$DARWIN_EXTSN" => return Some(Reach::Native),
+            _ => {}
+        }
     }
 
     if SAME_IN_POSIX_C_LIBRARIES.contains(&symbol) {
@@ -271,21 +572,17 @@ pub(super) fn reach(program: &Program, foreign: &ir::Foreign) -> Option<Reach> {
         return Some(Reach::Renamed(name));
     }
 
-    #[cfg(unix)]
-    if !foreign.is_data
-        && let Some(fun) = posix::native::PosixFn::from_name(symbol)
-    {
-        return Some(Reach::Answered(fun));
+    if !foreign.is_data && POSIX_ANSWERED.contains(&symbol) {
+        return Some(Reach::Answered);
     }
 
     Some(Reach::Refused)
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::ir::{Foreign, Library, Sig};
-    use crate::target::TargetCpu;
 
     fn program(cpu: TargetCpu) -> (Program, Foreign) {
         let (os, _) = crate::sema::compiler_host();
@@ -319,6 +616,7 @@ mod tests {
         (program, foreign)
     }
 
+    #[cfg(unix)]
     fn other_cpu() -> TargetCpu {
         match crate::sema::compiler_host().1 {
             TargetCpu::X64 => TargetCpu::Arm64,
@@ -326,17 +624,16 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_host_os_on_another_cpu_is_another_c_library() {
         let (program, foreign) = program(other_cpu());
 
-        assert!(matches!(
-            reach(&program, &foreign),
-            Some(Reach::Answered(_))
-        ));
+        assert!(matches!(reach(&program, &foreign), Some(Reach::Answered)));
         assert!(other_posix_library(&program).is_some());
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_host_os_on_the_host_cpu_is_called_natively() {
         let (program, foreign) = program(crate::sema::compiler_host().1);
@@ -345,6 +642,7 @@ mod tests {
         assert!(other_posix_library(&program).is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn android_streams_and_paths_are_called_natively_on_a_linux_host() {
         let (mut program, mut foreign) = program(crate::sema::compiler_host().1);
@@ -360,12 +658,10 @@ mod tests {
 
         assert_eq!(reach(&program, &foreign), expected);
         foreign.symbol = "stat".into();
-        assert!(matches!(
-            reach(&program, &foreign),
-            Some(Reach::Answered(_))
-        ));
+        assert!(matches!(reach(&program, &foreign), Some(Reach::Answered)));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_variable_is_never_answered_as_a_procedure() {
         let (os, cpu) = crate::sema::compiler_host();
@@ -377,10 +673,7 @@ mod tests {
         };
 
         program.target_os = Some(other);
-        assert!(matches!(
-            reach(&program, &foreign),
-            Some(Reach::Answered(_))
-        ));
+        assert!(matches!(reach(&program, &foreign), Some(Reach::Answered)));
         foreign.is_data = true;
         assert_eq!(reach(&program, &foreign), Some(Reach::Refused));
 
@@ -406,5 +699,74 @@ mod tests {
             reach(&program, &foreign),
             Some(Reach::Renamed("realpath$DARWIN_EXTSN"))
         );
+    }
+
+    fn on(os: TargetOs, symbol: &str, target: TargetOs) -> Option<Reach> {
+        let cpu = TargetCpu::X64;
+        let (mut program, mut foreign) = program(cpu);
+
+        program.target_os = Some(target);
+        foreign.symbol = symbol.into();
+
+        let machine = Machine {
+            os,
+            cpu,
+        };
+
+        reach_on(machine, &program, &foreign)
+    }
+
+    #[test]
+    fn a_windows_host_answers_clock_memory_and_environment_calls_only() {
+        use TargetOs::{Linux, MacOS, Windows};
+
+        for symbol in ["clock_gettime", "gmtime_r", "mmap", "setenv", "write"] {
+            assert_eq!(
+                on(Windows, symbol, Linux),
+                Some(Reach::Answered),
+                "{symbol}"
+            );
+        }
+
+        for symbol in ["malloc", "getenv", "acos"] {
+            assert_eq!(on(Windows, symbol, MacOS), Some(Reach::Native), "{symbol}");
+        }
+
+        for symbol in ["fopen", "stat$INODE64", "posix_spawnp", "opendir"] {
+            assert_eq!(on(Windows, symbol, MacOS), Some(Reach::Refused), "{symbol}");
+        }
+
+        // A POSIX host has no answers for a Windows program's C library beyond the common one.
+        assert_eq!(on(Linux, "_wfopen", Windows), Some(Reach::Refused));
+    }
+
+    #[test]
+    fn a_macos_host_keeps_the_current_realpath_of_another_cpus_program() {
+        let (mut program, mut foreign) = program(TargetCpu::X64);
+
+        program.target_os = Some(TargetOs::MacOS);
+        foreign.symbol = "realpath$DARWIN_EXTSN".into();
+
+        let arm = Machine {
+            os: TargetOs::MacOS,
+            cpu: TargetCpu::Arm64,
+        };
+
+        assert_eq!(reach_on(arm, &program, &foreign), Some(Reach::Native));
+        assert_eq!(
+            on(TargetOs::Linux, "realpath$DARWIN_EXTSN", TargetOs::MacOS),
+            Some(Reach::Renamed("realpath"))
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn every_listed_answer_has_an_implementation() {
+        for symbol in POSIX_ANSWERED {
+            assert!(
+                posix::native::PosixFn::from_name(symbol).is_some(),
+                "{symbol}"
+            );
+        }
     }
 }

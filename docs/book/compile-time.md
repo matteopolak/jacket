@@ -41,6 +41,8 @@ main :: () {
 
 The second form takes a block with a return type, for when the computation doesn't deserve a name. And `#run` standing on its own at the top level, as with that `print`, does something during the build without producing a value. Compile-time code can call nearly anything, including procedures that read files, so a build can depend on whatever you like, for better or worse.
 
+When you build for another system, a plain `#run` describes that system and can call less. `#run,host` describes and uses your machine instead ([compile-time code in a cross build](other-targets.md#compile-time-code-in-a-cross-build)).
+
 ## `#assert`
 
 `#assert` stops the build when a constant condition is false, with an optional message:

@@ -35,16 +35,30 @@ location_of_byte :: (literal: *Code_Literal, byte: int) -> Source_Code_Location,
     if !literal.enclosing_load || literal.value_type != .STRING return start, false;
 
     start.fully_pathed_filename = literal.enclosing_load.fully_pathed_filename;
-    if byte < 0 || byte > literal._string.count return start, false;
+    location, ok := location_of_byte(start, literal._string, byte);
+
+    return location, ok;
+}
+
+// The same for a literal known by where it starts and its value, for code that only reports
+// once it has the two, not the node.
+//
+// ```jai,ignore
+// location := String_Literal.location_of_byte(start, "SELECT 1 FORM t", 9);
+// ```
+//
+// Not run: it reads the source file the literal was written in.
+location_of_byte :: (start: Source_Code_Location, value: string, byte: int) -> Source_Code_Location, ok: bool {
+    if byte < 0 || byte > value.count return start, false;
 
     text, read := read_entire_file(start.fully_pathed_filename,, temp);
     if !read return start, false;
 
-    at := offset_of(text, literal.l0, literal.c0);
+    at := offset_of(text, start.line_number, start.character_number);
     if at < 0 return start, false;
 
-    value, sources, decoded := decode(text, at);
-    if !decoded || value != literal._string return start, false;
+    decoded_value, sources, decoded := decode(text, at);
+    if !decoded || decoded_value != value return start, false;
 
     offset := ifx byte < sources.count then sources[byte] else end_offset(text, at, sources);
     line, column := line_and_column(text, offset);

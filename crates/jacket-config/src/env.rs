@@ -327,11 +327,6 @@ vars! {
         default: "unset: macOS debug builds keep their object files for the debugger",
         summary: "When set, a macOS debug build writes a `.dSYM` bundle instead of keeping its object files.",
     }
-    NO_HOST_TWIN {
-        name: "JAIC_NO_HOST_TWIN", group: Settings, readers: [Jaic],
-        default: "unset: compile-time code that needs the host's types gets a host twin",
-        summary: "Any value but `0` turns the host twin off, which makes compile-time code with foreign calls fail the way it would without one.",
-    }
     SYM_SCRAMBLE {
         name: "JAIC_SYM_SCRAMBLE", group: Settings, readers: [Jaic],
         default: "unset",

@@ -163,6 +163,26 @@ freestanding = "warn"      # heap use, OS-only imports and deep stacks on a boar
 
 `jacket test` accepts `--target` too and runs each test through that target's runner. On a board only unit tests run, so keep those in a folder of their own ([Tests on a board](../tools/jacket-test.md#tests-on-a-board)).
 
+## Compile-time code in a cross build
+
+A `#run` describes the target you are building for: `OS`, `CPU`, `#if`, `size_of`, and the files and processes of that OS. jaic answers the target's system calls on your machine where it can. When it can't, the error names the call.
+
+What your machine can answer depends on it:
+
+| Machine compiling | A plain `#run` for another OS can use |
+|---|---|
+| macOS, Linux | For a macOS or Linux target: files, processes, clocks, memory, locks. For Windows: files, clocks, memory, threads and environment variables. |
+| Windows | For a macOS or Linux target: the clock and calendar, sleeping, environment variables, memory, the page size, a Linux target's processor count, threads and mutexes, and output. Not files, other processes or semaphores. |
+
+Write `#run,host` for code that needs the machine doing the compiling, such as reading a file to embed or running a tool installed on it. Code that does this works from every machine:
+
+```jai fragment
+TARGET_OS :: #run OS;       // the target's
+BUILDER   :: #run,host OS;  // this machine's
+```
+
+A `#run,host` sees the file's declarations, not the locals of the procedure around it, and hands back values: numbers, strings, arrays, enums and structs of them.
+
 ## Toolchains
 
 Besides itself, `jaic` needs a linker for the target, the C library for a Linux target and the builtins for a chip. Jacket looks for them on your machine, by asking each tool what it can build for, so there's normally nothing to configure. `jacket toolchain` shows what it found:

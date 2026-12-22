@@ -11,45 +11,9 @@ use std::ffi::c_int;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::native::NativePosix;
-use super::{Libraries, PosixAbi};
+use super::{CLOCKS, CLOSEST, Libraries};
 use crate::interp::errno::EINVAL;
 use crate::interp::sandbox::guest::write_uint;
-
-/// A clock: its name, then Linux's (and bionic's) and macOS's numbers for it, `None` where a
-/// library has no such clock.
-pub(super) const CLOCKS: &[(&str, Option<u64>, Option<u64>)] = &[
-    ("CLOCK_REALTIME", Some(0), Some(0)),
-    ("CLOCK_MONOTONIC", Some(1), Some(6)),
-    ("CLOCK_PROCESS_CPUTIME_ID", Some(2), Some(12)),
-    ("CLOCK_THREAD_CPUTIME_ID", Some(3), Some(16)),
-    ("CLOCK_MONOTONIC_RAW", Some(4), Some(4)),
-    ("CLOCK_REALTIME_COARSE", Some(5), None),
-    ("CLOCK_MONOTONIC_COARSE", Some(6), None),
-    ("CLOCK_BOOTTIME", Some(7), None),
-    ("CLOCK_MONOTONIC_RAW_APPROX", None, Some(5)),
-    ("CLOCK_UPTIME_RAW", None, Some(8)),
-    ("CLOCK_UPTIME_RAW_APPROX", None, Some(9)),
-];
-
-/// The clock of another library a clock without a counterpart is closest to.
-const CLOSEST: &[(&str, &str)] = &[
-    ("CLOCK_REALTIME_COARSE", "CLOCK_REALTIME"),
-    ("CLOCK_MONOTONIC_COARSE", "CLOCK_MONOTONIC"),
-    ("CLOCK_BOOTTIME", "CLOCK_MONOTONIC"),
-    ("CLOCK_MONOTONIC_RAW_APPROX", "CLOCK_MONOTONIC_RAW"),
-    ("CLOCK_UPTIME_RAW", "CLOCK_MONOTONIC_RAW"),
-    ("CLOCK_UPTIME_RAW_APPROX", "CLOCK_MONOTONIC_RAW"),
-];
-
-impl PosixAbi {
-    fn clock_number(self, clock: &(&str, Option<u64>, Option<u64>)) -> Option<u64> {
-        if self.darwin() {
-            clock.2
-        } else {
-            clock.1
-        }
-    }
-}
 
 impl Libraries {
     /// The host's number for the program's clock `id`.

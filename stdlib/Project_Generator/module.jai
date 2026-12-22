@@ -16,7 +16,7 @@ Project_Generator: struct {
     debug_command := "";
     working_directory := "";
     run_arguments := "";
-    build_cmd := #run PG_System.get_path_of_running_executable();
+    build_cmd := PG_COMPILER;
     build_args := "";
     module_path := #filepath;
     project_files: [..] string;
@@ -51,3 +51,6 @@ PG_Sort :: #import "Sort";
 Digest :: #import "Extensions/Digest";
 #load "project-collection.jai";
 #load "project-documents.jai";
+
+// The compiler building the program, which the project's build command runs on the build machine.
+PG_COMPILER :: #run,host PG_System.get_path_of_running_executable();

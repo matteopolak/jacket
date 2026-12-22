@@ -52,6 +52,12 @@ pub(super) trait WindowsBackend {
     fn write(&mut self, bytes: &[u8], stderr: bool);
     fn wall_ns(&mut self) -> u64;
     fn monotonic_ns(&mut self) -> u64;
+
+    /// The program's environment variable `name`.
+    fn variable(&mut self, name: &str) -> Option<String>;
+
+    /// `len` bytes from a secure random source, when this backend has one.
+    fn random(&mut self, len: usize) -> Option<Vec<u8>>;
 }
 
 #[derive(Default)]
@@ -71,6 +77,7 @@ const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
 const FILE_ATTRIBUTE_NORMAL: u32 = 0x80;
 const GENERIC_READ: u64 = 0x8000_0000;
 const GENERIC_WRITE: u64 = 0x4000_0000;
+const ERROR_ENVVAR_NOT_FOUND: u64 = 203;
 const ERROR_FILE_NOT_FOUND: u64 = 2;
 const ERROR_PATH_NOT_FOUND: u64 = 3;
 const ERROR_ACCESS_DENIED: u64 = 5;
@@ -178,6 +185,26 @@ impl WindowsCalls {
         absolute(&backend.cwd(), &path)
     }
 
+    /// `GetEnvironmentVariable` of a value of `width`-byte units: its length once it is in
+    /// `out`, or the room it needs, terminator included, when `capacity` is too small.
+    fn put_variable(&mut self, value: Option<Vec<u8>>, out: u64, capacity: u64, width: u64) -> u64 {
+        let Some(mut bytes) = value else {
+            self.last_error = ERROR_ENVVAR_NOT_FOUND;
+            return 0;
+        };
+        let length = bytes.len() as u64 / width;
+
+        if out == 0 || capacity as u32 as u64 <= length {
+            return length + 1;
+        }
+
+        bytes.resize(bytes.len() + width as usize, 0);
+        super::sandbox::guest::write_bytes(out, &bytes);
+        // An empty value also returns 0: the last error tells it from a missing one.
+        self.last_error = 0;
+        length
+    }
+
     fn fail(&mut self, error: u64) -> u64 {
         self.last_error = error;
         0
@@ -283,6 +310,26 @@ impl WindowsCalls {
                 self.last_error = arg(0) as u32 as u64;
                 0
             }
+            // Unanswered where this machine's generator cannot be read.
+            WinFn::BCryptGenRandom => {
+                let bytes = backend.random(arg(2) as u32 as usize)?;
+
+                super::sandbox::guest::write_bytes(arg(1), &bytes);
+                0
+            }
+            WinFn::GetEnvironmentVariableA => {
+                let name = counted(arg(0), -1, 1);
+                let name = String::from_utf8_lossy(&name);
+                let value = backend.variable(name.trim_end_matches('\0'));
+
+                self.put_variable(value.map(String::into_bytes), arg(1), arg(2), 1)
+            }
+            WinFn::GetEnvironmentVariableW => {
+                let value = backend.variable(&wide_string(arg(0)));
+                let units = value.map(|v| v.encode_utf16().flat_map(u16::to_le_bytes).collect());
+
+                self.put_variable(units, arg(1), arg(2), 2)
+            }
             // Every code page is taken as UTF-8.
             WinFn::MultiByteToWideChar => {
                 let text = counted(arg(2), arg(3) as i32 as i64, 1);
@@ -375,6 +422,16 @@ impl WindowsCalls {
                 }
 
                 put_wide_path(&path, arg(2), arg(1) as u32 as u64)
+            }
+            // No path here has a short name, so an existing one is its own long one.
+            WinFn::GetLongPathNameW => {
+                let path = self.wide_path(backend, arg(0));
+
+                if backend.details(&path).is_none() {
+                    return Some(self.fail(ERROR_FILE_NOT_FOUND));
+                }
+
+                put_wide_path(&wide_string(arg(0)), arg(1), arg(2) as u32 as u64)
             }
             WinFn::GetFileAttributesW => {
                 let path = self.wide_path(backend, arg(0));

@@ -572,23 +572,14 @@ fn cross_compiled(source: &str) -> (Compiler, jaic::sema::Result<()>) {
 }
 
 #[test]
-fn an_isolated_host_run_that_takes_arguments() {
-    assert_snapshot!(
-        "isolated-run-host",
-        rendered(
-            Code::IsolatedRunHost,
-            cross_compiled("f :: (a: int) {}\n#run,host f(1);\nmain :: () {}")
-        )
-    );
-}
-
-#[test]
-fn a_host_run_that_returns_a_procedure() {
+fn a_host_run_that_names_a_local_of_its_procedure() {
     assert_snapshot!(
         "run-host-unsupported",
         rendered(
             Code::RunHostUnsupported,
-            cross_compiled("x :: #run,host (a: int) { };\nmain :: () {}")
+            cross_compiled(
+                "x :: 5;\nf :: () { x :: 6; y :: #run,host x; #assert y == 6; }\nmain :: () { f(); }"
+            )
         )
     );
 }
@@ -600,7 +591,7 @@ fn a_run_result_of_a_distinct_type_in_a_cross_build() {
         rendered(
             Code::HostImportUnsupported,
             cross_compiled(
-                "Money :: #type,distinct int;\nx : Money : #run cast(Money) 5;\nmain :: () {}"
+                "Money :: #type,distinct int;\nx : Money : #run,host cast(Money) 5;\nmain :: () {}"
             )
         )
     );

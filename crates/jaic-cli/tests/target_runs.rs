@@ -18,10 +18,7 @@ fn run_for(fixture: &str, targets: &[&str]) {
     std::fs::copy(source, &copy).expect("copying the program");
 
     for os in targets {
-        run(test_support::jaic!()
-            .env("JAIC_NO_HOST_TWIN", "1")
-            .arg(&copy)
-            .args(["-check", "-os", os]));
+        run(test_support::jaic!().arg(&copy).args(["-check", "-os", os]));
     }
 }
 

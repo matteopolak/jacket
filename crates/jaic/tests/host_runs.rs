@@ -1,4 +1,5 @@
-//! Isolated host evaluation transfers values, never target lexical bindings.
+//! In a cross build a plain `#run` describes the target and `#run,host` the machine compiling,
+//! whose results come back as values.
 //!
 //! Ours: how jaic targets, hosts and links platforms, and its native runtime
 use std::path::Path;
@@ -29,6 +30,11 @@ fn compile_configured(
 /// `cross`.
 fn compiler_for(source: &str, cross: bool) -> Compiler {
     let mut fs = VirtualFs::default();
+
+    fs.insert(
+        "/target_only.jai",
+        "ONLY :: #run,host 6 * 7;\n#assert ONLY == 42;\n".as_bytes(),
+    );
 
     fs.insert("/main.jai", source.as_bytes());
     fs.insert("/prelude/module.jai", "Operating_System_Tag :: enum u32 { WINDOWS; LINUX; MACOS; WASM; } CPU_Tag :: enum u32 { X64; ARM64; CUSTOM; }".as_bytes());
@@ -66,8 +72,27 @@ fn cross_target_host_constants_are_independent_of_target_constants() {
 }
 
 #[test]
-fn host_imports_are_resolved_in_the_isolated_procedure() {
-    // No bootstrap or native functions are needed to establish host isolation.
+fn a_plain_run_describes_the_target() {
+    let source = "\
+        TARGET :: #run -> bool { return OS != BUILD_OS && CPU != BUILD_CPU; };\n\
+        SAME :: #run OS;\n\
+        #assert TARGET; #assert SAME == OS; #assert OS != #run,host OS;\n\
+        main :: () {}";
+
+    compile(source, true).unwrap();
+}
+
+#[test]
+fn a_host_run_works_in_a_file_only_the_target_loads() {
+    compile(
+        "#if OS != BUILD_OS { #load \"target_only.jai\"; }\nmain :: () {}",
+        true,
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_host_run_has_the_hosts_imports() {
     compile("ANSWER :: #run,host -> int {return 6*7;}; TEXT :: #run,host -> string {return \"host value\";}; #assert ANSWER==42; #assert TEXT==\"host value\"; main :: () {}", true).unwrap();
     compile("Target :: #import \"Probe\"; HOST :: #run,host -> bool {Local :: #import \"Probe\"; return Local.IS_HOST;} #assert HOST; #assert !Target.IS_HOST; main :: () {}", true).unwrap();
 }
@@ -82,42 +107,54 @@ fn host_result_lists_keep_every_primitive_value_at_both_binding_sites() {
     compile("N, OK :: #run,host -> int, bool {return 23, OS==BUILD_OS;} #assert N==23 && OK; exercise :: ()->int {n,ok:=#run,host -> int,bool {return 31, CPU==BUILD_CPU;} if !ok return -1; return n;} #assert exercise()==31; main :: () {}",true).unwrap();
 }
 
-#[test]
-fn host_procedure_cannot_have_even_defaulted_parameters() {
-    let error = compile(
-        "N :: #run,host (arg:int=3)->int {return arg;}(); main :: () {}",
-        true,
-    )
-    .expect_err("host entry procedure must have no parameters");
+/// Why `source`, cross-compiled, cannot run its `#run,host`.
+fn refused(source: &str) -> String {
+    let error = compile(source, true).expect_err("the `#run,host` cannot run");
 
-    assert!(error.contains("must take no arguments"), "{error}");
+    assert!(error.contains("`#run,host` cannot run here"), "{error}");
+    error
 }
 
 #[test]
-fn unsupported_host_result_domains_keep_explicit_diagnostics() {
-    for source in [
-        "N :: #run,host -> *int {return null;}; main :: () {}",
-        "N :: #run,host -> Type {return int;}; main :: () {}",
-    ] {
-        let error =
-            compile(source, true).expect_err("host pointers and types cannot escape isolation");
-
-        assert!(error.contains("#run,host"), "{error}");
-    }
-}
-
-#[test]
-fn cross_target_host_run_rejects_target_capture() {
-    let error = compile(
-        "target_only :: 17; ANSWER :: #run,host -> int {return target_only;}; main :: () {}",
-        true,
-    )
-    .expect_err("isolated host evaluation cannot capture target declarations");
+fn a_host_run_naming_a_local_constant_says_so() {
+    // The twin sees only the file's `x`; the procedure's own `x` is what the run means.
+    let error = refused(
+        "x :: 5; f :: () { x :: 6; y :: #run,host x; #assert y == 6; } main :: () { f(); }",
+    );
 
     assert!(
-        error.contains("unknown identifier") && error.contains("target_only"),
+        error.contains("a local of the procedure around it"),
         "{error}"
     );
+}
+
+#[test]
+fn a_host_run_naming_what_only_the_target_declares_says_so() {
+    let error = compile(
+        "#if OS != BUILD_OS { only :: 17; } f :: () { y :: #run,host only; #assert y == 17; } main :: () { f(); }",
+        true,
+    )
+    .expect_err("the program as compiled for this machine has no `only`");
+
+    assert!(error.contains("unknown identifier `only`"), "{error}");
+}
+
+#[test]
+fn a_host_run_that_makes_code_says_so() {
+    let error =
+        refused("x :: 5; f :: () { c :: #run,host #code x; #insert c; } main :: () { f(); }");
+
+    assert!(error.contains("#code"), "{error}");
+}
+
+#[test]
+fn a_host_run_in_a_program_that_does_not_load_on_the_host_says_why() {
+    // `OS == BUILD_OS` holds only in the host compiler, so only the twin fails to load.
+    let error = refused(
+        "#if OS == BUILD_OS { #import \"Not_There\"; }\nX :: #run,host 6 * 7;\nmain :: () {}",
+    );
+
+    assert!(error.contains("Not_There"), "{error}");
 }
 
 #[test]
@@ -208,10 +245,7 @@ fn custom_provider_without_isolation_cannot_fall_back_to_native_execution() {
     })
     .expect_err("an unsupported isolation provider must be diagnosed");
 
-    assert!(
-        error.contains("does not provide isolated #run,host"),
-        "{error}"
-    );
+    assert!(error.contains("provides no host interpreter"), "{error}");
 }
 
 #[test]
@@ -235,13 +269,13 @@ fn a_top_level_insert_run_runs_once_in_a_cross_build() {
 }
 
 #[test]
-fn a_plain_run_in_a_cross_build_ignores_libraries_only_the_target_has() {
+fn a_host_run_ignores_libraries_only_the_target_has() {
     // The twin loads every import of the program, including a framework of the target's OS.
     let source = "\
         framework :: #library,system,link_always \"absent_target_framework_64\";\n\
         libc :: #library,system \"c\";\n\
         malloc :: (size: u64) -> *void #foreign libc;\n\
-        #run malloc(8);\n\
+        #run,host malloc(8);\n\
         main :: () {}";
 
     if let Err(error) = compile(source, true) {
@@ -253,31 +287,6 @@ fn a_plain_run_in_a_cross_build_ignores_libraries_only_the_target_has() {
 fn a_discarded_procedure_literal_run_compiles_in_a_cross_build() {
     // `#run () { ... }` without a call evaluates to the procedure and runs nothing.
     compile("#run () { x := 1; }; main :: () {}", true).unwrap();
-}
-
-#[test]
-fn a_host_twin_that_cannot_be_made_is_reported_as_a_warning() {
-    // `OS == BUILD_OS` holds only in the host compiler, so only the twin fails to load.
-    let mut compiler = compiler_for(
-        "#if OS == BUILD_OS { #import \"Not_There\"; }\nX :: #run 6 * 7;\n#assert X == 42;\nmain :: () {}",
-        true,
-    );
-
-    compiler.compile_program(Path::new("/main.jai")).unwrap();
-
-    let warnings: Vec<_> = compiler
-        .diag
-        .warnings
-        .iter()
-        .filter(|w| w.code == jaic::diagnostics::Code::HostTwinUnavailable)
-        .collect();
-
-    assert_eq!(warnings.len(), 1, "{:?}", compiler.diag.warnings);
-    assert!(
-        warnings[0].message.contains("Not_There"),
-        "{}",
-        warnings[0].message
-    );
 }
 
 /// How many `#run`s the host twin ran when `source` compiled for another target.
@@ -292,41 +301,12 @@ fn twin_runs(source: &str) -> u64 {
 }
 
 #[test]
-fn a_name_in_a_comment_does_not_keep_a_run_off_the_twin() {
-    let source = "\
-        f :: () -> int { x := 1; y :: #run /* x */ 2 + 5; return y + x; }\n\
-        main :: () { f(); }";
-
-    assert_eq!(twin_runs(source), 1);
-}
-
-#[test]
-fn a_run_naming_a_local_constant_stays_on_the_target() {
-    // The twin sees only the file's `x`; the procedure's own `x` is what the run means.
-    let source = "\
-        x :: 5;\n\
-        f :: () { x :: 6; y :: #run x; #assert y == 6; }\n\
-        main :: () { f(); }";
-
-    assert_eq!(twin_runs(source), 0);
-}
-
-#[test]
-fn a_run_naming_only_the_files_names_runs_on_the_twin() {
-    let source = "\
-        x :: 5;\n\
-        f :: () { z := 1; y :: #run x; #assert y == 5; }\n\
-        main :: () { f(); }";
-
-    assert_eq!(twin_runs(source), 1);
-}
-
-#[test]
-fn a_run_that_makes_code_stays_on_the_target() {
-    let source = "\
-        x :: 5;\n\
-        f :: () { c :: #run #code x; }\n\
-        main :: () { f(); }";
-
-    assert_eq!(twin_runs(source), 0);
+fn only_a_host_run_uses_the_twin() {
+    assert_eq!(twin_runs("X :: #run 2 + 5; main :: () {}"), 0);
+    assert_eq!(
+        twin_runs(
+            "x :: 5; f :: () { z := 1; y :: #run,host /* z */ x; #assert y == 5; } main :: () { f(); }"
+        ),
+        1
+    );
 }

@@ -34,8 +34,10 @@ impl NativeWindows {
             return Some(answer.value);
         }
 
-        self.calls
-            .foreign(&mut self.backend, WinFn::from_name(symbol)?, args, sig)
+        // Refusing a process call would be a silent failure here: the compile reports it.
+        let fun = WinFn::from_name(symbol).filter(|fun| fun.answered_on_posix())?;
+
+        self.calls.foreign(&mut self.backend, fun, args, sig)
     }
 }
 
@@ -93,6 +95,18 @@ fn file_details(metadata: &fs::Metadata) -> FileDetails {
 }
 
 impl WindowsBackend for NativeFiles {
+    fn variable(&mut self, name: &str) -> Option<String> {
+        #[cfg(unix)]
+        return super::windows_system::environment(name);
+        // Windows compiles its own programs natively: this backend is not asked there.
+        #[cfg(not(unix))]
+        jacket_config::env::for_program(name)
+    }
+
+    fn random(&mut self, len: usize) -> Option<Vec<u8>> {
+        super::sandbox::host_entropy(len)
+    }
+
     fn details(&self, path: &str) -> Option<FileDetails> {
         let mut details = file_details(&fs::metadata(path).ok()?);
 

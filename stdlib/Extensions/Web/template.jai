@@ -28,13 +28,14 @@ Template :: struct {
         array_add(*out.recorder.offsets, .{ out.recorder.start, count });
         array_add(*out.links, string.{ count, out.recorder.bytes.data + out.recorder.start });
     }
-    // Appends a typed template hole; unsupported types report at location.
-    value :: (out: *Out, v: $T, $attribute: bool, $raw: bool, $link: bool, $hole: string, $location: Source_Code_Location = #caller_location) {
+    // Appends a typed template hole. An unsupported type is reported at byte `offset` of the
+    // template `source`, which starts at `start`.
+    value :: (out: *Out, v: $T, $attribute: bool, $raw: bool, $link: bool, $hole: string, $source: string, $offset: int, $start: Source_Code_Location) {
         #if T == Html {
             append_html(out, v);
             #if link piece(out, cast(string) v);
         } else #if raw {
-            #run compiler_report(tprint("Web: hole `{%}` has type %; script/style holes require Html", hole, T), location);
+            #run report_hole(tprint("Web: hole `{%}` has type %; script/style holes require Html", hole, T), start, source, offset);
         } else #if T == string {
             #if attribute escape_attribute(out, v);
             else escape_text(out, v);
@@ -44,7 +45,7 @@ Template :: struct {
             append(out, text);
             #if link piece(out, text);
         } else {
-            #run compiler_report(tprint("Web: hole `{%}` has unsupported type %", hole, T), location);
+            #run report_hole(tprint("Web: hole `{%}` has unsupported type %", hole, T), start, source, offset);
         }
     }
 }
@@ -112,6 +113,13 @@ quoted :: (s: string) -> string {
     B.append(*b, #char "\"");
 
     return builder_to_string(*b,, temp);
+}
+
+// Reports a problem at one byte of a template. Finding the byte reads the source file, so this
+// is only called once there is an error to report.
+report_hole :: (message: string, start: Source_Code_Location, source: string, offset: int) {
+    location, _ := Literal.location_of_byte(start, source, offset);
+    compiler_report(message, location);
 }
 
 fail :: (g: *Generator, offset: int, message: string) {
@@ -386,7 +394,7 @@ compile_template :: (t: string, loc: Code) -> string {
     g.module_name = "__web";
     while contains(t, g.module_name) || contains(output, g.module_name) g.module_name = tprint("%_", g.module_name);
 
-    print_to_builder(*g.code, "{ % :: #import \"Extensions/Web\";\n", g.module_name);
+    print_to_builder(*g.code, "{ % :: #import \"Extensions/Web\";\n%_source :: %;\n", g.module_name, g.module_name, quoted(t));
     i := 0;
     while i < t.count && !g.failed {
         if t[i] != #char "{" {
@@ -433,10 +441,16 @@ compile_template :: (t: string, loc: Code) -> string {
                     break;
                 }
 
-                location := g.location;
-                if g.node location, _ = Literal.location_of_byte(g.node, i);
+                // The hole's place in the source is only looked up to report a type error: it
+                // reads the file, which not every machine can do for every target.
+                start := g.location;
 
-                print_to_builder(*g.code, "%.Template.value(%, (%), %, %, %, %, .{fully_pathed_filename = %, line_number = %, character_number = %});\n", g.module_name, g.output, h, mode == .QUOTED, mode == .RAW, g.scan.link, quoted(h), quoted(location.fully_pathed_filename), location.line_number, location.character_number);
+                if g.node {
+                    start.line_number = g.node.l0;
+                    start.character_number = g.node.c0;
+                }
+
+                print_to_builder(*g.code, "%.Template.value(%, (%), %, %, %, %, %_source, %, .{fully_pathed_filename = %, line_number = %, character_number = %});\n", g.module_name, g.output, h, mode == .QUOTED, mode == .RAW, g.scan.link, quoted(h), g.module_name, i, quoted(start.fully_pathed_filename), start.line_number, start.character_number);
             }
         }
 

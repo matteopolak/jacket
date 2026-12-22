@@ -13,7 +13,7 @@ use crate::builtin_keys::{
 };
 use crate::interp::Host;
 use crate::records::Records;
-use crate::sema::{Compiler, DeadCode, Options, ProgramSource, ProvidedImport, SharedFs};
+use crate::sema::{Compiler, DeadCode, ProgramSource, ProvidedImport};
 use crate::shared::Shared;
 use crate::target::{TargetCpu, TargetOs};
 
@@ -433,33 +433,6 @@ pub const WEB_RUNTIME_IMPORT: &str =
 /// (`sema::host_twin`), which shares `parent`'s workspaces instead of owning a registry.
 pub(crate) fn host_provider(parent: &SharedWorkspaces, os: TargetOs) -> Box<dyn Host> {
     (parent.borrow().env.make_host)(os, false)
-}
-
-/// A host evaluation owns a fresh registry, preserving the embedder's real host
-/// provider and reporting without inheriting the target workspace's settings.
-pub(crate) fn isolated_host_environment(
-    parent: &SharedWorkspaces,
-    options: Options,
-    fs: SharedFs,
-) -> (SharedWorkspaces, Box<dyn Host>) {
-    let host = (parent.borrow().env.make_host)(options.os(), options.layout().is_foreign_memory());
-    let factory_parent = parent.clone();
-    let report_parent = parent.clone();
-    let command_line = parent.borrow().env.command_line.clone();
-    let shared = Workspaces::new(BuildEnv {
-        fs,
-        options,
-        backend: None,
-        unwritten_output_hint: None,
-        command_line,
-        make_host: Box::new(move |os, narrow| (factory_parent.borrow().env.make_host)(os, narrow)),
-        report: Box::new(move |severity, message| {
-            (report_parent.borrow_mut().env.report)(severity, message);
-        }),
-        observer: None,
-    });
-
-    (shared, host)
 }
 
 /// Whether a build for `target` is a WASI program or a web page's, which gets the runtime added to

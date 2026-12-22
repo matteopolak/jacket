@@ -654,7 +654,7 @@ def outputs():
         files[f"{FOLDER}/{theme_id}.json"] = render_theme(spec)
         files[f"{FOLDER}/{theme_id}.LICENSE"] = repo_file(entry, LICENSE_FILES[entry]).decode().rstrip("\n") + "\n"
     rows = [
-        f'    .{{ "{i}", "{THEMES[i][0]}", {str(dark_flags[i]).lower()}, #run theme_file(tprint("%themes/{i}.json", #filepath)) }},'
+        f'    .{{ "{i}", "{THEMES[i][0]}", {str(dark_flags[i]).lower()}, #run,host theme_file(tprint("%themes/{i}.json", #filepath)) }},'
         for i in IDS
     ]
     files[LIST] = (

@@ -76,7 +76,7 @@ Bundled_Data :: struct {
 
 #load "bundled_themes.jai";
 
-// The text of a theme file, read at compile time.
+// The text of a theme file, read at compile time (`#run,host`: the file is on this machine).
 theme_file :: (path: string) -> string {
     text, ok := read_entire_file(path);
 

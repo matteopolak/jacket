@@ -1,7 +1,6 @@
 ---
 source: crates/jaic/tests/diagnostic_messages_sema.rs
 ---
-<added string 1>:1:6: error[run-host-unsupported]: #run,host must return a built-in primitive, string or primitive array
-    x :: #run,host (a: int) { };
-         ^^^^^^^^^^^^^^^^^^^^^^
-help: return a number, a bool, a string or an array of numbers or bools from `#run,host`
+<added string 1>:2:24: error[run-host-unsupported]: `#run,host` cannot run here: it names a declaration the program compiled for this machine does not have at file or module scope (a local of the procedure around it, or one in a branch only the target takes), or makes `#code`
+    f :: () { x :: 6; y :: #run,host x; #assert y == 6; }
+                           ^^^^^^^^^^^

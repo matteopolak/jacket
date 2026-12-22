@@ -167,7 +167,7 @@ fn assertions(abi: PosixAbi) -> String {
             check(name, pick(linux, darwin) as i64);
         }
 
-        for &(name, linux, darwin) in super::time::CLOCKS {
+        for &(name, linux, darwin) in super::CLOCKS {
             if let Some(number) = if abi.darwin {
                 darwin
             } else {

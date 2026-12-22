@@ -1,18 +1,20 @@
 //! Calls out to foreign symbols and native code, and the thunks that let C call back in.
 use platform::{CallGuard, before_abort, win32_handles};
-#[cfg(unix)]
-use reach::other_posix_library;
 use reach::{Reach, reach};
 
-#[cfg(unix)]
-use super::posix;
 use super::rets::Rets;
 use super::trap::{Trap, TrapKind};
 use super::{Interp, Res, native, probe, proc_addr, sandbox};
 use crate::ir::{self, ForeignId, FuncId, Program};
 
+mod answers;
 mod platform;
 mod reach;
+
+#[cfg(any(unix, windows))]
+pub(in crate::interp) use answers::HostState;
+#[cfg(unix)]
+pub(in crate::interp) use reach::SystemCall;
 
 /// C functions whose calls leave nothing observable outside the interpreter's memory, so a
 /// compile-time run that made only these can be repeated (see `Interp::effects`).
@@ -119,14 +121,12 @@ const SPECIAL: u8 = 16;
 /// The call is `fork` or `vfork`.
 const FORKS: u8 = 32;
 
-/// The call is to the target's C library, of another POSIX OS than the host's, and
-/// `posix::native` answers it in compile-time code (`Reach::Answered`).
-#[cfg(unix)]
+/// The call is to the target's C library, of another OS than the host's, and the host
+/// answers it in compile-time code (`Reach::Answered`, `answers`).
 const ANSWERED: u8 = 64;
 
 /// The call is to the target's C library, of another POSIX OS than the host's, and runs
 /// natively in compile-time code: `errno` passes through the program's own cell.
-#[cfg(unix)]
 const TRANSLATES_ERRNO: u8 = 128;
 
 /// Is `symbol` one `call_foreign` treats specially by name, before native code runs: the
@@ -237,19 +237,15 @@ impl Interp {
         if self.compile_time && self.host.native_linking() {
             match reach(program, foreign) {
                 Some(Reach::Refused) => return self.foreign_c_library_trap(program, id),
-                #[cfg(unix)]
                 Some(Reach::Data) => {
-                    let window = self.window.clone();
-
-                    return match self.posix.data(window.as_ref(), &foreign.symbol) {
+                    return match self.library_data(&foreign.symbol) {
                         Some(addr) => Ok(addr),
                         None => self.foreign_c_library_trap(program, id),
                     };
                 }
                 // Its address stays the procedure's tag, so a call through it reaches
                 // `call_foreign`, which answers it.
-                #[cfg(unix)]
-                Some(Reach::Answered(_)) => {
+                Some(Reach::Answered) => {
                     let tag = proc_addr::foreign_word(self.proc_width(), id);
 
                     if self.foreign_addrs.len() <= id.0 as usize {
@@ -377,13 +373,10 @@ impl Interp {
             flags |= FORKS;
         }
 
-        #[cfg(unix)]
-        if other_posix_library(program).is_some() {
-            match reach(program, &program.foreigns[id.0 as usize]) {
-                Some(Reach::Answered(_)) => flags |= ANSWERED,
-                Some(Reach::Native | Reach::Renamed(_)) => flags |= TRANSLATES_ERRNO,
-                _ => {}
-            }
+        match reach(program, &program.foreigns[id.0 as usize]) {
+            Some(Reach::Answered) => flags |= ANSWERED,
+            Some(Reach::Native | Reach::Renamed(_)) => flags |= TRANSLATES_ERRNO,
+            _ => {}
         }
 
         if self.foreign_flags.len() <= id.0 as usize {
@@ -630,23 +623,15 @@ impl Interp {
             return Ok(Rets::from(vec![result]));
         }
 
-        // Compile-time code built for another POSIX OS: what its C library does differently
-        // is answered in its ABI, and `errno` passes through its own cell.
-        #[cfg(unix)]
-        let translated = match other_posix_library(program) {
-            Some(libraries)
-                if effects & (ANSWERED | TRANSLATES_ERRNO) != 0
-                    && self.compile_time
-                    && self.host.native_linking() =>
-            {
-                if effects & ANSWERED != 0 {
-                    return self.answer_other_posix(program, id, libraries, args);
-                }
+        // Compile-time code built for another OS: what its C library does differently is
+        // answered in its ABI, and `errno` passes through its own cell (`answers`).
+        let translated = effects & (ANSWERED | TRANSLATES_ERRNO) != 0
+            && self.compile_time
+            && self.host.native_linking();
 
-                Some(libraries)
-            }
-            _ => None,
-        };
+        if translated && effects & ANSWERED != 0 {
+            return self.answer_library_call(program, id, args);
+        }
 
         // What the call prints reaches the terminal through the build status's relay, which
         // takes the status line down for it; where there is none, the line goes down first.
@@ -690,7 +675,8 @@ impl Interp {
                 });
             let mut trap = self
                 .trap::<()>(format!(
-                    "foreign procedure `{symbol}` is not available here{from}"
+                    "foreign procedure `{symbol}` is not available here{from}{}",
+                    self.host_run_hint(program, foreign_is_system(program, id))
                 ))
                 .unwrap_err();
 
@@ -709,9 +695,8 @@ impl Interp {
             .library
             .is_some_and(|l| !program.libraries[l].system);
 
-        #[cfg(unix)]
-        if let Some(libraries) = translated {
-            self.hand_errno_to_host(libraries);
+        if translated {
+            self.hand_errno_to_host(program);
         }
 
         #[cfg(target_os = "macos")]
@@ -752,9 +737,8 @@ impl Interp {
             reaches_jai,
         );
 
-        #[cfg(unix)]
-        if let Some(libraries) = translated {
-            self.take_errno_from_host(libraries);
+        if translated {
+            self.take_errno_from_host(program);
         }
 
         let result = result?;
@@ -768,8 +752,19 @@ impl Interp {
         Ok(result)
     }
 
-    /// Compile-time code called a procedure of the target's C library, which the host's does
-    /// not implement the same way (`reach`).
+    /// What to add to the error for a call that cannot be answered in a cross build:
+    /// `#run,host` is compiled for this machine, where a call of the target's system
+    /// libraries (`system`) takes its host branches.
+    fn host_run_hint(&self, program: &Program, system: bool) -> &'static str {
+        if system && program.cross_target && self.compile_time {
+            "; `#run,host` runs the code on this machine"
+        } else {
+            ""
+        }
+    }
+
+    /// Compile-time code called a procedure of the target's C library, which this machine
+    /// does not provide the same way (`reach`).
     #[cold]
     fn foreign_c_library_trap(&mut self, program: &Program, id: ForeignId) -> Res<u64> {
         let name = |os| match os {
@@ -789,64 +784,11 @@ impl Interp {
             program.target_os.map_or("Linux", name),
             foreign.symbol,
             name(crate::sema::compiler_host().0),
-        );
+        ) + self.host_run_hint(program, true);
         let mut trap = self.trap::<()>(message).unwrap_err();
 
         trap.kind = Some(TrapKind::Unavailable);
         Err(trap)
-    }
-
-    /// Answer compile-time code's call of `id`, a procedure of its target's C library that
-    /// `posix::native` answers, or refuse it when it has no answer for these arguments.
-    #[cfg(unix)]
-    #[cold]
-    fn answer_other_posix(
-        &mut self,
-        program: &Program,
-        id: ForeignId,
-        libraries: posix::Libraries,
-        args: &[u64],
-    ) -> Res<Rets> {
-        let symbol = program.foreigns[id.0 as usize].symbol.as_str();
-        let answer = match posix::native::PosixFn::from_name(symbol) {
-            Some(posix::native::PosixFn::Sync(fun)) => self.posix_sync(libraries, fun, args)?,
-            Some(fun) => {
-                let window = self.window.clone();
-
-                sandbox::guest::with_memory(self.memory, self.addresses, self.layout, || {
-                    self.posix.foreign(libraries, window.as_ref(), fun, args)
-                })
-            }
-            None => None,
-        };
-
-        match answer {
-            Some(value) => Ok(Rets::from(vec![value])),
-            None => self
-                .foreign_c_library_trap(program, id)
-                .map(|_| Rets::from(vec![])),
-        }
-    }
-
-    /// The next native call starts with the program's `errno`, in the host's numbers.
-    #[cfg(unix)]
-    fn hand_errno_to_host(&mut self, libraries: posix::Libraries) {
-        let window = self.window.clone();
-        let code = sandbox::guest::with_memory(self.memory, self.addresses, self.layout, || {
-            self.posix.host_errno(libraries, window.as_ref())
-        });
-
-        super::last_error::program::translate_next(code);
-    }
-
-    /// The native call is over: the program reads the `errno` it left as its own.
-    #[cfg(unix)]
-    fn take_errno_from_host(&mut self, libraries: posix::Libraries) {
-        if let Some(code) = super::last_error::program::take_translated() {
-            sandbox::guest::with_memory(self.memory, self.addresses, self.layout, || {
-                self.posix.set_from_host_errno(libraries, code);
-            });
-        }
     }
 
     /// The call plan of foreign procedure `id` (resolved to `addr`), made on its first call.
@@ -1225,6 +1167,13 @@ mod native_handoff_tests {
             assert!(interp.holds_baton());
         }
     }
+}
+
+/// Whether the library of foreign procedure `id` is one of the system's.
+fn foreign_is_system(program: &Program, id: ForeignId) -> bool {
+    program.foreigns[id.0 as usize]
+        .library
+        .is_some_and(|library| program.libraries[library].system)
 }
 
 #[cfg(test)]

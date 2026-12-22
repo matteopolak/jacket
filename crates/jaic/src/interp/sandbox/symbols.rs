@@ -203,6 +203,7 @@ raw_enum! {
         GetCurrentDirectoryW = "GetCurrentDirectoryW",
         SetCurrentDirectoryW = "SetCurrentDirectoryW",
         GetFullPathNameW = "GetFullPathNameW",
+        GetLongPathNameW = "GetLongPathNameW",
         GetFileAttributesW = "GetFileAttributesW",
         CreateDirectoryW = "CreateDirectoryW",
         RemoveDirectoryW = "RemoveDirectoryW",
@@ -220,6 +221,9 @@ raw_enum! {
         FindFirstFileExW = "FindFirstFileExW",
         FindNextFileW = "FindNextFileW",
         FindClose = "FindClose",
+        BCryptGenRandom = "BCryptGenRandom",
+        GetEnvironmentVariableA = "GetEnvironmentVariableA",
+        GetEnvironmentVariableW = "GetEnvironmentVariableW",
         CreatePipe = "CreatePipe",
         CreateProcessW = "CreateProcessW",
         CreateProcessA = "CreateProcessA",
@@ -275,6 +279,40 @@ raw_enum! {
         MsgSendSuper2 = "objc_msgSendSuper2",
         Dlopen = "dlopen",
         Dlclose = "dlclose",
+    }
+}
+
+impl WinFn {
+    /// Whether a macOS or Linux machine answers it for a compile of a Windows program. The rest
+    /// are answered by the sandbox alone: processes, their pipes, jobs and events, and memory
+    /// shared between processes.
+    pub(in crate::interp) fn answered_on_posix(self) -> bool {
+        !matches!(
+            self,
+            Self::CreatePipe
+                | Self::CreateProcessW
+                | Self::CreateProcessA
+                | Self::CreateNamedPipeW
+                | Self::ConnectNamedPipe
+                | Self::CreateEventW
+                | Self::ResetEvent
+                | Self::GetOverlappedResult
+                | Self::CancelIoEx
+                | Self::InitializeProcThreadAttributeList
+                | Self::UpdateProcThreadAttribute
+                | Self::DeleteProcThreadAttributeList
+                | Self::CreateJobObjectA
+                | Self::SetInformationJobObject
+                | Self::AssignProcessToJobObject
+                | Self::ResumeThread
+                | Self::GetExitCodeProcess
+                | Self::TerminateProcess
+                | Self::WaitForSingleObject
+                | Self::WaitForMultipleObjects
+                | Self::CreateFileMappingA
+                | Self::OpenFileMappingW
+                | Self::OpenFileMappingA
+        )
     }
 }
 
