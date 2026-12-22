@@ -63,13 +63,66 @@ controller input yet.
   test checks that.
 - **Jobs** run culling, animation and physics islands across cores. The browser build has no threads, so they run
   inline.
-- **Assets** (meshes, textures, materials, skeletons, clips) are pooled behind handles. They load from glTF and images
-  and reload when their files change.
+- **Assets** (meshes, textures, materials, audio, prefabs, skeletons, clips) are pooled behind handles. They load
+  from their files and reload when those change. A scene holds them by name; see [Asset types](#asset-types).
 - **Scenes** save and load as JSON or TOML text, through type info. The editor's undo keeps deleted entities as scene
   text too, so undoing a delete brings them back whole. A `Color` is saved as sRGB hex (`"#ff8800ff"`); a list of
   linear floats still loads.
 - **Colours** are `Extensions/Color`'s `Color`: linear floats with straight alpha. Brightness above 1 goes in a separate
   field (`intensity`, `emissive_strength`), not in the colour.
+
+## Asset types
+
+One table lists every kind of asset. Saving, loading, copy and paste, undo, hot reload, the inspector and the asset
+browser read it. A game adds its own kind with one call, before it uses a component that holds one:
+
+```jai
+Dialogue :: struct {
+    text: string;
+}
+
+Speaker :: struct {
+    dialogue: Handle(Dialogue);
+}
+
+release_dialogue :: (dialogue: *Dialogue) {
+    free(dialogue.text);
+}
+
+load_dialogue :: (bytes: string, dialogue: *Dialogue) -> bool {
+    dialogue.text = copy_string(bytes);
+    return true;
+}
+
+register_asset_type(Dialogue, "dialogue", release_dialogue, extensions = .["dialogue"], load = load_dialogue);
+register_components(.[Speaker]);
+```
+
+Now `Speaker.dialogue` is saved as `"intro.dialogue"`, and loading a scene reads that file from the asset root. The
+browser lists a "dialogues" folder, and the inspector's slot takes a dialogue dropped on it.
+
+- `release` frees what a value owns. Pass `null` if it owns nothing.
+- Optional: `label`, `icon`, `badge`, `describe`, `picture`, `waveform`, `preview`, `color`, `copy`, `reload_keeps`,
+  and `import_file` for a file that holds several assets. `register_asset_type` documents each.
+- A component with a handle to an unregistered type stops the program when the component is first used, naming the
+  component, the member and the fix. Note a member `@transient` to keep it out of scenes.
+- A name that cannot be loaded is warned about and kept, so saving again does not lose the reference.
+- A script library under hot reload cannot register types. Register them in the program.
+
+### Property clips
+
+A property clip is a `.anim` file, JSON like a material. The editor's timeline writes one with **Save clip**, to
+`animations/<entity>.anim`, and gives the entity a `Property_Animator`. Scenes name the clip by that path.
+
+```json
+{ "format": "jacket-animation", "version": 1, "duration": 2, "looping": true,
+  "tracks": [ { "target": "Light.intensity", "keys": [
+    { "time": 0, "value": 1, "in_tangent": 0, "out_tangent": 0, "interpolation": "LINEAR" },
+    { "time": 2, "value": 9, "in_tangent": 0, "out_tangent": 0, "interpolation": "LINEAR" } ] } ] }
+```
+
+A game plays it after `enable_animation`. Scenes saved before clips had names still load; their clip slot is empty
+and a warning says so.
 
 ## Rendering
 
@@ -126,7 +179,8 @@ Scenes saved with the old `Text_Label` component load as `Text`.
 - **Animation:**
   - Clips are compressed; blend trees, state machines and additive layers mix them.
   - Two-bone and FABRIK IK, and root motion.
-  - A property track can animate any component field. The editor's timeline edits these tracks.
+  - A property track can animate any component field. The editor's timeline edits these tracks and saves them as
+    [property clips](#property-clips).
 - **Audio:** a mixer with 3D sources, buses and reverb, feeding `Extensions/Audio_Output`.
 - **Net:**
   - Components marked `@Replicated` reach clients without hand-written messages. Their protobuf schema is generated
@@ -218,7 +272,7 @@ onto the dock to put it back. Drag a divider to resize. The layout is saved to `
   a field that would refuse the drop is outlined in red:
   - an entity from the hierarchy onto an `Entity` field, or onto a `Component_Handle(T)` field, which takes only an
     entity that has a `T`;
-  - an asset from the browser onto a mesh, material, texture or sound slot of the same kind;
+  - an asset from the browser onto a slot of the same [asset type](#asset-types);
   - a swatch onto another `Color` field copies the colour;
   - a string field's label onto another string field copies the text.
 - **Assets and console.** Under the viewport. The browser shows a folder tree, tiles with thumbnails, and file
