@@ -122,6 +122,12 @@ grant :: (g: Grant) -> int {
     return cast(int) g;
 }
 
+// The values of a variable's anonymous enum enter the variable's scope.
+global_state: enum {
+    ASLEEP;
+    AWAKE;
+};
+
 set_cursor :: (c: Cursor, a: Access = READ) -> int {
     return cast(int) c * 10 + cast(int) a;
 }
@@ -210,6 +216,18 @@ main :: () {
     assert(h.kind == .LARGE && h.kind != .SMALL);
 
     assert(grant(GIVE | TAKE) == 3, "bare flags for a parameter nothing else names");
+
+    local_state: enum {
+        IDLE;
+        BUSY;
+    };
+
+    local_state = BUSY;
+    global_state = AWAKE;
+    copied := BUSY;
+
+    assert(copied == local_state && local_state != IDLE, "anonymous enum values by name");
+    assert(global_state == AWAKE && type_of(ASLEEP) == type_of(global_state));
 
     // Bare member names work in declarations, arguments, defaults, comparisons, case labels
     // and array literals, including flag enums.

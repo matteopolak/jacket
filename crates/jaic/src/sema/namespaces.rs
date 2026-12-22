@@ -52,6 +52,9 @@ pub struct Namespaces {
     pub runtime_support: Option<ModuleId>,
     /// `__jaic_check_failed` was looked up (`note_check_handler`).
     pub check_handler_resolved: bool,
+    /// The variables of each scope whose type is an enum of no name, which are few: the
+    /// lookup of a bare name of their values reads only these.
+    pub(in crate::sema) anonymous_enum_variables: HashMap<ScopeId, Vec<EntityId>>,
     /// The procedure `__jaic_check_failed` names, for the owners that use it after the first.
     pub check_handler: Option<ProcId>,
     /// The module named `main`, which holds the program's own sources.
@@ -114,6 +117,7 @@ impl Default for Namespaces {
             preload: None,
             runtime_support: None,
             check_handler_resolved: false,
+            anonymous_enum_variables: HashMap::default(),
             check_handler: None,
             main_module: None,
             add_contexts: Vec::default(),

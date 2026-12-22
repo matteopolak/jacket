@@ -207,7 +207,10 @@ impl Compiler {
             Some(op) => Ok(op),
             // The older spelling of `#Context`. A `Context` declared in scope was found above.
             None if name.as_str() == "Context" => Ok(Operand::Type(self.context_type(span)?)),
-            None => Err(self.unknown_identifier(scope, name, span).into()),
+            None => match self.anonymous_enum_with_member(scope, name)? {
+                Some(t) => self.member_access(f, ScopeId(0), Operand::Type(t), name, span),
+                None => Err(self.unknown_identifier(scope, name, span).into()),
+            },
         }
     }
 
@@ -347,7 +350,10 @@ impl Compiler {
                 .any(|info| info.members.iter().any(|(n, _)| n == name)),
         };
 
-        if !member {
+        // A member of an anonymous enum variable's type is a name of its own
+        // (`anonymous_enum_with_member`) where nothing says which enum is wanted.
+        if !member || (wanted.is_none() && self.anonymous_enum_with_member(scope, *name)?.is_some())
+        {
             return Ok(None);
         }
 

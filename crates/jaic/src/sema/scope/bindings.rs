@@ -82,6 +82,8 @@ impl Compiler {
 
     /// Bind `name` in `scope` to `id` as well.
     pub(in crate::sema) fn bind_name(&mut self, scope: ScopeId, name: Sym, id: EntityId) {
+        self.note_anonymous_enum_variable(scope, id);
+
         let ids = self
             .scope_mut(scope)
             .names_all_mut()

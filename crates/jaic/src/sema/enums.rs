@@ -476,3 +476,98 @@ impl Compiler {
         }
     }
 }
+
+impl Compiler {
+    /// The type of the variable declared as `x: enum { ... };` in `scope` or around it whose
+    /// enum has the member `name`: such an enum's values enter the variable's scope. `None`
+    /// when no scope has one, or the nearest one has two.
+    pub(in crate::sema) fn anonymous_enum_with_member(
+        &mut self,
+        scope: ScopeId,
+        name: Sym,
+    ) -> Result<Option<TypeId>> {
+        if self.ns.anonymous_enum_variables.is_empty() {
+            return Ok(None);
+        }
+
+        let mut at = Some(scope);
+
+        while let Some(scope) = at {
+            let mut found = Vec::new();
+            let variables = self.ns.anonymous_enum_variables.get(&scope);
+
+            for id in variables.cloned().unwrap_or_default() {
+                let Some(ty) = self.anonymous_enum_variable(id)? else {
+                    continue;
+                };
+
+                if self.type_has_member(ty, name)? && !found.contains(&ty) {
+                    found.push(ty);
+                }
+            }
+
+            if !found.is_empty() {
+                return Ok(match found[..] {
+                    [ty] => Some(ty),
+                    _ => None,
+                });
+            }
+
+            at = self.scope(scope).parent;
+        }
+
+        Ok(None)
+    }
+
+    /// Remember `id`, bound in `scope`, if it may be a variable with an enum of no name.
+    pub(in crate::sema) fn note_anonymous_enum_variable(&mut self, scope: ScopeId, id: EntityId) {
+        let may_be = match &self.entity(id).kind {
+            EntityKind::Local {
+                ty, ..
+            } => self.is_anonymous_enum(*ty),
+            EntityKind::Decl {
+                decl, ..
+            } => {
+                decl.kind != ast::DeclKind::Const
+                    && matches!(
+                        decl.ty.as_ref().map(|t| &t.kind),
+                        Some(ast::ExprKind::Enum(_))
+                    )
+            }
+            _ => false,
+        };
+
+        if may_be {
+            self.ns
+                .anonymous_enum_variables
+                .entry(scope)
+                .or_default()
+                .push(id);
+        }
+    }
+
+    fn is_anonymous_enum(&self, ty: TypeId) -> bool {
+        matches!(*self.ty.types.kind(ty), TypeKind::Enum(e)
+            if self.ty.types.enum_info(e).name.as_str() == "enum")
+    }
+
+    /// The type of the entity `id` when it is a variable with an enum of no name.
+    fn anonymous_enum_variable(&mut self, id: EntityId) -> Result<Option<TypeId>> {
+        let ty = match &self.entity(id).kind {
+            EntityKind::Local {
+                ty, ..
+            } => *ty,
+            EntityKind::Decl {
+                ..
+            } => match self.resolve_entity(id)? {
+                Resolved::Global {
+                    ty, ..
+                } => ty,
+                _ => return Ok(None),
+            },
+            _ => return Ok(None),
+        };
+
+        Ok(self.is_anonymous_enum(ty).then_some(ty))
+    }
+}
