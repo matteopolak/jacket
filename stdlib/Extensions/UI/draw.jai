@@ -300,13 +300,16 @@ record_node :: (ui: *UI_State, node: *Node) {
         pad := style.padding;
         x := node.rect.x + pad + style.padding_x;
         y := node.rect.y + pad + style.padding_y + optical_shift(ui, node.text_style);
+        line_height := font_metrics(*ui.text, node.text_style.font, node.text_style.size).line_height;
+        lines: [] string;
+
+        if node.wrap_width > 0 lines = wrapped_lines(ui, node);
+
+        // A button made taller than its label, as by the row it is in, keeps the label in its middle.
+        if node.role == .BUTTON y += max(0, (node.rect.h - line_height * max(lines.count, 1)) / 2 - pad - style.padding_y);
 
         if node.wrap_width > 0 {
-            line_height := font_metrics(*ui.text, node.text_style.font, node.text_style.size).line_height;
-
-            for wrapped_lines(ui, node) {
-                draw_text(ui, x, y + line_height * it_index, it, node.text_style);
-            }
+            for lines draw_text(ui, x, y + line_height * it_index, it, node.text_style);
         } else {
             shown := node.text;
             if !node.no_elide shown = fit_text(ui, node, node.text);

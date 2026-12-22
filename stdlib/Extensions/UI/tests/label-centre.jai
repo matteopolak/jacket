@@ -1,4 +1,5 @@
 // A label beside an icon in a centre-aligned row: the middle of its letters, between capital and lowercase height, sits on the middle of the icon.
+// A button taller than its label keeps those letters where a button of its own height has them, about the middle.
 #if OS != .WASM {
     #import "Basic";
     #import "Extensions/Testing";
@@ -71,6 +72,51 @@
                 // Within one device pixel.
                 expect(abs(text_middle - icon_middle) <= 1.0 / scale + 0.01, tprint("scale %, icon %: text middle % against icon middle %", scale, size, text_middle, icon_middle));
             }
+        }
+    } @test @needs(.TEST_FONT)
+
+    build_tall_row :: (pair: *Pair) {
+        for column(.{ padding = 10 }) {
+            for row(.{ gap = 6, height = 60 }) {
+                button("Hx");
+            }
+
+            for row(.{ gap = 6 }) {
+                button("Hx");
+            }
+        }
+    }
+
+    a_button_stretched_by_its_row_keeps_its_label_in_the_middle :: () {
+        path := environment_variable("JAIC_TEST_FONT_PATH");
+        if !path.count path = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
+
+        for scale: float.[1, 2, 3] {
+            ui := headless(.{ width = 200, height = 200, scale = scale });
+
+            defer free(*ui);
+
+            font, ok := load_font(*ui.text, path);
+
+            expect(ok, "the test font loads");
+            set_default_font(*ui.text, .SANS, font);
+
+            pair: Pair;
+
+            mount(*ui, *pair, build_tall_row);
+            frame(*ui);
+
+            tall := find_role(*ui, .BUTTON, 0);
+            natural := find_role(*ui, .BUTTON, 1);
+
+            require(tall != null && natural != null);
+            require(tall.rect.h > natural.rect.h);
+
+            // Where the middle of the letters is, from the middle of the button.
+            tall_offset := ink_middle(tall) - (tall.rect.y + tall.rect.h / 2);
+            natural_offset := ink_middle(natural) - (natural.rect.y + natural.rect.h / 2);
+
+            expect(abs(tall_offset - natural_offset) <= 1.0 / scale + 0.01, tprint("scale %: % in the tall button against % in the other", scale, tall_offset, natural_offset));
         }
     } @test @needs(.TEST_FONT)
 }
