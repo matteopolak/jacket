@@ -1,57 +1,38 @@
 # Games for the Steam Deck
 
-The Steam Deck is an x86-64 Linux machine, so `jacket build` for Linux is the build. There is no Deck target.
+A Steam Deck is an x86-64 Linux machine, so there is no Deck target: you ship a Linux build. What takes care is the set of libraries it runs against, and what a player holding one expects of a game.
 
-None of this has been tried on a real Deck. It was checked in a stand-in: the runtime container Valve publishes,
-gamescope at 1280x800, software Vulkan, a PulseAudio null sink and a virtual controller.
+None of this has been tried on a real Deck. It is checked in a stand-in made of the runtime container Valve publishes, gamescope at 1280x800, software Vulkan, a PulseAudio null sink and a virtual controller.
 
-## Build
+## Building
 
-Target [Steam Linux Runtime 4.0](https://github.com/ValveSoftware/steam-runtime), which Valve recommends for new
-native games. It has glibc 2.41.
+Valve recommends [Steam Linux Runtime 4.0](https://github.com/ValveSoftware/steam-runtime) for new native games. It has glibc 2.41, and programs can count on its X11, Vulkan, PulseAudio, ALSA and SDL2.
 
-- **Your machine has glibc 2.41 or older** (`ldd --version`): a normal `jacket build` is enough.
-- **Newer:** build inside Valve's SDK container, with your installed toolchain mounted into it:
+If `ldd --version` on your machine says 2.41 or older, `jacket build` is all you need. A newer machine can build a program that asks for symbols the runtime doesn't have, so there you build inside Valve's SDK container, with your installed toolchain mounted into it (put your version in place of `VERSION`):
 
-  ```sh
-  docker run --rm -v "$PWD:/game" -w /game -v "$HOME/.local/share/jai/VERSION:/opt/jacket:ro" \
-      registry.gitlab.steamos.cloud/steamrt/steamrt4/sdk /opt/jacket/jacket build
-  ```
+```sh
+docker run --rm -v "$PWD:/game" -w /game -v "$HOME/.local/share/jai/VERSION:/opt/jacket:ro" \
+    registry.gitlab.steamos.cloud/steamrt/steamrt4/sdk /opt/jacket/jacket build
+```
 
-The older runtime 3.0 (`sniper`) has glibc 2.31 and cannot run programs built with the released toolchain.
-
-Programs use libraries the runtime has: X11, Vulkan, PulseAudio or ALSA, SDL2 for controllers.
+The older runtime, 3.0 (`sniper`), has glibc 2.31, which is too old for programs built with the released toolchain.
 
 ## In the game
 
-- **Screen:** `run_game` and `Extensions/UI` `run_app` open at the screen's size under gamescope. A program that
-  makes its own window asks `fit_window_size` (`Extensions/Desktop`).
-- **Text:** Valve asks that the smallest text be at least 9 pixels high at 1280x800, and recommends 12. The engine's
-  default text is 16. The engine editor's small labels are under this: it is a desktop tool.
-- **Controller:** the engine reads it ([controllers](../engine.md#controllers)), and `Gamepad` does for other
-  programs. `Extensions/UI` has no controller navigation: a UI program on a Deck needs Steam's mouse and keyboard
-  layout.
-- **Text entry:** nothing opens the on-screen keyboard. The player opens it with Steam + X.
-- **Graphics:** with no Vulkan driver, start-up fails with an error that says what to install.
-- **Sound:** the engine reopens the output device when it goes away and comes back.
+Game mode runs one window at a time under gamescope. The engine's `run_game` and `run_app` from `Extensions/UI` open at the size of the screen there, and a program that makes its own window gets the same size from `fit_window_size` in `Extensions/Desktop`. If there is no Vulkan driver, start-up fails with an error naming what to install.
 
-## Check a build
+The engine reads the first [controller](../engine.md#controllers), and other programs can use the `Gamepad` module. `Extensions/UI` has no controller navigation, so a program built with it needs Steam's mouse and keyboard layout. Nothing opens the on-screen keyboard either; the player brings it up with Steam + X.
 
-`tools/deck/run.py` builds the engine and UI examples and runs them in the stand-in, with a screenshot of each. It
-needs Docker. The `Steam Deck` workflow runs it weekly and on changes to what it checks.
+Valve asks for text at least 9 pixels high at 1280x800, and recommends 12. The engine's text is 16 by default. The small labels of the engine editor are under the minimum, since it is meant for a desktop.
+
+The engine reopens the sound output if the device goes away and comes back.
+
+## Checking a build
 
 ```sh
 python3 tools/deck/run.py --jacket target/debug/jacket --jaic target/debug/jaic
 ```
 
-It does not cover `uinput` or Steam Input: the controller is a virtual SDL device inside the program. The gamescope it
-uses is patched to run without a GPU.
+This needs Docker. It builds the engine and UI examples, runs them in the stand-in and takes a screenshot of each, checking that every library they load is in the runtime and that controller input, resizes, focus changes, `SIGTERM` and a restarted sound server reach them. The `Steam Deck` workflow runs it weekly and when what it covers changes.
 
-## To check on a Deck
-
-- The GPU driver, and frame rate.
-- Steam's controller layout, button glyphs, rumble and trackpads.
-- Gyro, which nothing here reads.
-- The on-screen keyboard.
-- Suspend and resume, above all sound and the GPU afterwards.
-- Battery use.
+The controller is a virtual SDL device inside the program, so `uinput` and Steam Input are not covered, and the gamescope used is patched to run without a GPU. On a real Deck there is still the GPU driver and frame rate to check, along with Steam's controller layout, button glyphs, rumble and trackpads, the gyro (which nothing here reads), the on-screen keyboard, suspend and resume (above all whether sound and graphics come back) and battery use.
