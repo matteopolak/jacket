@@ -668,9 +668,27 @@ def compile_units(name: str, lib: dict, src: Path, tmp: Path, plat: str) -> list
         command = [*cxx, *cxx_flags] if unit.suffix in ('.cpp', '.cc') else compiler
         # Flags one unit needs on one OS.
         unit_flags = lib.get('unit_cflags', {}).get(unit.relative_to(src).as_posix() if unit.is_relative_to(src) else '', {}).get(plat.split('-')[0], [])
-        subprocess.run([*command, *flags, *unit_flags, '-c', str(unit), '-o', str(obj)], check=True)
+        compile_unit([*command, *flags, *unit_flags, '-c', str(unit), '-o', str(obj)])
         objects.append(obj)
     return objects
+
+
+def compile_unit(command: list[str]) -> None:
+    """Run one compile. A header the system lacks ends the build with the command that installs it.
+
+    ```
+    compile_unit(['cc', '-c', 'output.c', '-o', 'output.o'])
+    ```
+    """
+    try:
+        subprocess.run(command, check=True, stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='replace')
+    except subprocess.CalledProcessError as failed:
+        sys.stderr.write(failed.stderr)
+        missing = re.search(r"fatal error: '?([\w/.+-]+)'?(?:: No such file| file not found)", failed.stderr)
+        if missing and sys.platform.startswith('linux'):
+            sys.exit(f'build_native_libs: the header {missing[1]} is missing; '
+                     'on Ubuntu run `bash tools/ci/install_ci_native_linux.sh`')
+        raise
 
 
 def windows_exports(objects: list[Path], tmp: Path, name: str, cxx: bool = False) -> Path:
