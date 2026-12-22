@@ -355,7 +355,7 @@ impl Compiler {
         let ids = self.scope_names(scope, name)?;
 
         ids.iter()
-            .find(|&&e| matches!(self.entity(e).kind, EntityKind::Local { .. }))
+            .find(|&&e| takes_name(&self.entity(e).kind))
             .map(|&e| self.entity(e).span)
     }
 
@@ -417,10 +417,8 @@ impl Compiler {
 
     /// Whether `scope` itself already holds a runtime local called `name`.
     pub(crate) fn declares_local(&self, scope: ScopeId, name: Sym) -> bool {
-        self.scope_names(scope, name).is_some_and(|ids| {
-            ids.iter()
-                .any(|&e| matches!(self.entity(e).kind, EntityKind::Local { .. }))
-        })
+        self.scope_names(scope, name)
+            .is_some_and(|ids| ids.iter().any(|&e| takes_name(&self.entity(e).kind)))
     }
 
     /// The initializer operands of a declaration, one per name where the declaration gives
@@ -779,4 +777,13 @@ impl TypeState {
             ),
         )
     }
+}
+
+/// Whether an entity of this kind keeps a variable of the same scope from taking its name:
+/// another variable, a constant (a procedure too) or a named import.
+fn takes_name(kind: &EntityKind) -> bool {
+    matches!(
+        kind,
+        EntityKind::Local { .. } | EntityKind::Decl { .. } | EntityKind::Import(_)
+    )
 }
