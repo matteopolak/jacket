@@ -1,19 +1,133 @@
 # Hash_Map
 
-`Extensions/Hash_Map` is an opt-in hash map in the SwissTable design: one byte of metadata per slot, sixteen slots checked per step with one vector compare, and each key stored once.
+`Extensions/Hash_Map` is a second hash map beside `Hash_Table`, for programs where the map is big or busy enough to matter. It follows the SwissTable design: each slot has one byte of metadata, a lookup compares sixteen of those bytes with a single vector instruction, and each key is stored only once.
 
-## Compared with other libraries
+Import it under a name, since its procedures have short names such as `insert`, `find` and `free`:
 
-| | Hash_Map | Hash_Table | [666rayen999 hash_map](https://github.com/666rayen999/hash_map) |
-| --- | --- | --- | --- |
-| Layout | one allocation: control bytes, then entries; 16 slots per compare | one array of `hash, key, value` entries, linear probing | three arrays inside the struct, Robin Hood probing |
-| Grows | at 7/8 load | at 70% load | no; `insert` fails when full |
-| Keys | any type, optional hash and equality | any type, optional hash and equality | enums, integers and strings |
-| Lookup after inserts | correct | correct | misses keys moved by a swap |
-| Removed slots reused | yes | yes | no |
-| Remove while iterating | `remove it` | yes | no |
-| Entry created on first use | `entry` | `find_or_add` | no |
-| Reserve, clear, custom allocator | yes | yes | no |
+```jai
+#import "Basic";
+#import "String";
+Map :: #import "Extensions/Hash_Map";
+using,only(for_expansion) Map;
+
+TEXT :: "the cat sat on the mat and the dog sat on the log";
+
+main :: () {
+    counts: Map.Map(string, int);
+    defer Map.free(*counts);
+
+    for split(TEXT, " ",, temp) Map.entry(*counts, it).* += 1;
+
+    print("% different words\n", counts.count);
+    print("the: %, cow: %\n", Map.get(*counts, "the"), Map.get(*counts, "cow"));
+
+    for n, word: counts if n == 1 remove n;
+
+    print("% of them appear more than once\n", counts.count);
+}
+```
+
+```text
+8 different words
+the: 4, cow: 0
+3 of them appear more than once
+```
+
+A zeroed `Map.Map(Key, Value)` is an empty map. It allocates on the first insert, with the allocator that's in the context at that moment, keeps using that allocator afterwards, and gives everything back in `free`.
+
+## Looking things up
+
+`entry` returns a pointer to the value of a key, adding a zeroed value if the key is new, which is why the word count above is one line. The second result says whether it was added. The other procedures cover the cases where you don't want that:
+
+```jai
+#import "Basic";
+Map :: #import "Extensions/Hash_Map";
+
+main :: () {
+    ages: Map.Map(string, int);
+    defer Map.free(*ages);
+
+    Map.insert(*ages, "ada", 36);
+    previous, replaced := Map.insert(*ages, "ada", 37);
+    print("% %\n", previous, replaced);
+
+    found := Map.find(*ages, "ada");
+    found.* += 1;
+
+    print("%\n", Map.get(*ages, "grace", default = -1));
+
+    age, removed := Map.delete(*ages, "ada");
+    print("% % %\n", age, removed, Map.contains(*ages, "ada"));
+}
+```
+
+```text
+36 true
+-1
+38 true false
+```
+
+`find` returns null for a missing key, `get` a copy of the value or the `default` you pass, and `contains` only the answer. A pointer from `find` or `entry` is good until an insert or `entry` rebuilds the map, so don't hold one across adding keys.
+
+## Loops
+
+`for` over a map is a `for_expansion` declared by the module, and a namespaced import doesn't bring it into scope, hence the `using,only(for_expansion) Map;` line in the first program. `it` is the value and `it_index` the key, or you name them as in `for n, word: counts`, and `for *` gives a pointer to the value. `remove` takes the current entry out without disturbing the walk. Adding or deleting by any other route inside the loop isn't supported. The order of the entries is whatever the layout happens to give, and it changes when the map grows.
+
+`reserve(*map, n)` makes room for `n` entries at once, so that filling an empty map that far never rebuilds it, and `clear` empties a map but keeps its memory.
+
+## Keys
+
+Integers, enums, `bool`, pointers, strings and floats work as they are. Any other key is hashed as its bytes and compared with `==`, so a struct needs an `operator ==` or an `equal` argument:
+
+```jai
+#import "Basic";
+Map :: #import "Extensions/Hash_Map";
+
+Cell :: struct {
+    x, y: s32;
+}
+
+same_cell :: (a: Cell, b: Cell) -> bool {
+    return a.x == b.x && a.y == b.y;
+}
+
+main :: () {
+    walls: Map.Map(Cell, bool, equal = same_cell);
+    defer Map.free(*walls);
+
+    Map.insert(*walls, .{ 2, 5 }, true);
+    print("% %\n", Map.contains(*walls, .{ 2, 5 }), Map.contains(*walls, .{ 5, 2 }));
+}
+```
+
+Hashing bytes is only right when equal keys have equal bytes. For a struct that holds a string, a view, a resizable array or a float, or that has padding, the program doesn't compile until you also pass `hash`, a `(Key) -> u64`. The map uses all 64 bits of it, the low ones to choose where to start looking and the top seven as the tag it compares, so a hash that's weak at either end still gives right answers, only slowly. The fast hashes in [`Extensions/Digest`](digest.md) work, both as a whole (`hash = Digest.fnv1a` for string keys) and inside one of your own with `Digest.combine`. The defaults are `fx_hash` for integers, enums, `bool`, pointers, floats and byte-hashed structs, and `xxh3` for strings.
+
+## Inside the map
+
+The map is a single allocation: one control byte per slot, followed by the entries. A control byte is `EMPTY` (`0xFF`), `DELETED` (`0x80`) or the top seven bits of the key's hash. A lookup starts at the group of sixteen slots picked by the low bits of the hash and compares all sixteen control bytes with the tag at once, then compares keys only where the tag matched. A group with an empty slot ends the search, because no key ever had to probe past it, and otherwise the search moves on by triangular steps.
+
+The map grows when it is seven eighths full. Removing a key marks its slot `EMPTY` if the group already has an empty slot and `DELETED` if not, since a probe may have passed through a full group. When the free slots run out, a map with fewer than half its limit live is rebuilt at the same size, which clears the deleted ones, and a fuller map doubles.
+
+The vector compare has a plain-loop twin with the same layout, used on wasm and when you ask for it, and `tests/agreement.jai` checks both against `Hash_Table`:
+
+```jai
+#import "Basic";
+Map :: #import "Extensions/Hash_Map"(SCALAR_GROUPS = true);
+
+main :: () {
+    squares: Map.Map(int, int);
+    defer Map.free(*squares);
+
+    for 1..100 Map.insert(*squares, it, it * it);
+    print("% % %\n", squares.count, squares.capacity, Map.get(*squares, 12));
+}
+```
+
+## Compared with `Hash_Table`
+
+`Hash_Table` keeps each entry's hash beside its key and value and probes one slot at a time, growing at 70% full, and `table_add` will keep several entries for one key. `Hash_Map` stores a key once, and `insert` replaces.
+
+`benchmarks/compare/hash-map` times inserts, hits, misses, churn (removing the oldest key and inserting a new one) and iteration over random `s64` keys, and inserts and hits over string keys, at 1,000, 100,000 and 1,000,000 entries:
 
 <!-- bench-results:hash-map -->
 | Workload | hash_map | hash_table |
@@ -43,46 +157,7 @@
 Time per item; the ratio is to hash_map, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-02; jacket f93816aee; `library_compare.py hash-map --libraries hash_map,hash_table --per-item`.
 <!-- /bench-results:hash-map -->
 
-`benchmarks/compare/hash-map` measures insert, hit, miss, churn (remove the oldest key, insert a new one) and iterate over random `s64` keys, and insert and hit over string keys, at 1,000, 100,000 and 1,000,000 entries. The community map is not measured because it returns wrong answers. Hash_Map wins most once the map outgrows the cache: a miss ends after one group, removed slots are reused, and iteration skips empty groups. Hash_Table is faster at inserting into and churning small maps, because a small Hash_Map rebuilds several times on the way up and rehashes every key, where Hash_Table keeps the hash in its entries. See library comparisons.
-
-## Using it
-
-Import it namespaced:
-
-```jai
-Map :: #import "Extensions/Hash_Map";
-
-ages: Map.Map(string, int);
-defer Map.free(*ages);
-
-previous, replaced := Map.insert(*ages, "ada", 36);  // 0, false
-value := Map.find(*ages, "ada");                     // *int, null when missing
-age := Map.get(*ages, "ada", default = 0);
-slot, added := Map.entry(*ages, "grace");            // *int to a new zeroed value
-old, removed := Map.delete(*ages, "ada");
-
-for value, name: ages print("% is %\n", name, value);   // `it_index` is the key
-for ages if it < 18 remove it;                          // removal inside the loop is supported
-```
-
-`Map.Map(Key, Value, hash, equal)` takes an optional hash `(Key) -> u64` and an optional equality `(Key, Key) -> bool`. Without them, integers, enums, bools and pointers use `fx_hash` of `Extensions/Digest`, strings use `xxh3`, floats hash by value, and any other key (a struct) is hashed as its bytes, so a struct key needs an `equal` and no padding that differs between equal keys. The map uses the whole 64-bit hash as it comes: the low bits pick the first group and the top seven bits are the tag, so a custom hash should mix well at both ends. The fast hashes of Digest (`fx_hash`, `xxh3`, `xxh64`, `fnv1a`, `meow`) can be named directly (`hash = Digest.fnv1a`); the doc comment of `Map` shows a custom key.
-
-- A map is zero-initialized and allocates on first insert.
-- Iteration order is not stable.
-- An insert that rebuilds the map invalidates pointers from `find` and `entry`.
-- `remove it` inside a `for` loop never rebuilds, so the loop stays valid. Adding inside the loop is not supported.
-
-## Layout and probing
-
-- One allocation holds `capacity` control bytes, then `capacity` entries. A control byte is `EMPTY` (`0xFF`), `DELETED` (`0x80`) or the top seven bits of the hash.
-- Lookup starts at the group chosen by the low hash bits and compares its 16 control bytes against the tag in one SIMD compare; keys are compared only for those candidates. A group with an `EMPTY` slot ends the search; otherwise probing moves by triangular offsets.
-- The load limit is 7/8. Removing marks a slot `EMPTY` if its group already has an empty slot, `DELETED` otherwise. When `growth_left` reaches zero the map is rebuilt at the same size (dropping tombstones) if at most half the limit is live, and doubled otherwise.
-- `for` walks groups by occupied-slot bits and skips empty groups.
-- Group compares have SIMD and scalar versions with identical layouts. The scalar one is used with `SCALAR_GROUPS = true` or `OS == .WASM`. `tests/agreement.jai` runs both against `Hash_Table`.
-
-```jai
-Plain :: #import "Extensions/Hash_Map"(SCALAR_GROUPS = true);
-```
+`Hash_Map` gains most when the map no longer fits in cache: a miss usually ends after one group, removed slots are reused and iteration skips empty groups. `Hash_Table` is faster at inserting into and churning small maps, where `Hash_Map` rebuilds several times on the way up and has to hash every key again, while `Hash_Table` has kept the hashes.
 
 ## Credits
 
