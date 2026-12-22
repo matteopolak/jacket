@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "id": "fb9e04981c9737421573f73c8617d7cd456389ff4ee5fe3c9a1d63e27acdefc8",
+  "sql": "select \"id\", \"name\" from \"public\".\"members\" order by \"id\"",
+  "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",
+  "server_major": 16,
+  "search_path": "",
+  "deps": {
+    "r:public.members": "da53999ff773160e6e22878fa7aede9d81ec1a5eae8abf27853ca06cfc296f63"
+  },
+  "deps_complete": true,
+  "params": [],
+  "columns": [
+    {
+      "name": "id",
+      "type": "bigint",
+      "base": "int8",
+      "nullable": false,
+      "origin": "public.members.id"
+    },
+    {
+      "name": "name",
+      "type": "text",
+      "base": "text",
+      "nullable": false,
+      "origin": "public.members.name"
+    }
+  ]
+}

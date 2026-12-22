@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "id": "16ffd18bb5385f4c3217b7acc7eaafa018fceafc5287be82b74a23311bb0ab98",
+  "sql": "delete from \"public\".\"members\" where (\"name\" = 'Nobody')",
+  "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",
+  "server_major": 16,
+  "search_path": "",
+  "deps": {
+    "r:public.members": "da53999ff773160e6e22878fa7aede9d81ec1a5eae8abf27853ca06cfc296f63"
+  },
+  "deps_complete": true,
+  "params": [],
+  "columns": []
+}

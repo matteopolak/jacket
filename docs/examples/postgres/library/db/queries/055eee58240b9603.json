@@ -1,0 +1,67 @@
+{
+  "format": 1,
+  "id": "055eee58240b9603fda51648c8f9a6eaea552b7c5dfb3df95431161d8b466204",
+  "sql": "insert into \"public\".\"loans\" (\"book_id\", \"member_id\", \"due\", \"returned\") values ($1::int8, $2::int8, $3::date, $4::date) returning \"id\", \"book_id\", \"member_id\", \"due\", \"returned\"",
+  "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",
+  "server_major": 16,
+  "search_path": "",
+  "deps": {
+    "r:public.loans": "ceefc5e64c23cec25fb580679bcec6afc9fb2901a873439a951b4e4314deb963"
+  },
+  "deps_complete": true,
+  "params": [
+    {
+      "type": "bigint",
+      "base": "int8"
+    },
+    {
+      "type": "bigint",
+      "base": "int8"
+    },
+    {
+      "type": "date",
+      "base": "date"
+    },
+    {
+      "type": "date",
+      "base": "date"
+    }
+  ],
+  "columns": [
+    {
+      "name": "id",
+      "type": "bigint",
+      "base": "int8",
+      "nullable": false,
+      "origin": "public.loans.id"
+    },
+    {
+      "name": "book_id",
+      "type": "bigint",
+      "base": "int8",
+      "nullable": false,
+      "origin": "public.loans.book_id"
+    },
+    {
+      "name": "member_id",
+      "type": "bigint",
+      "base": "int8",
+      "nullable": false,
+      "origin": "public.loans.member_id"
+    },
+    {
+      "name": "due",
+      "type": "date",
+      "base": "date",
+      "nullable": false,
+      "origin": "public.loans.due"
+    },
+    {
+      "name": "returned",
+      "type": "date",
+      "base": "date",
+      "nullable": true,
+      "origin": "public.loans.returned"
+    }
+  ]
+}

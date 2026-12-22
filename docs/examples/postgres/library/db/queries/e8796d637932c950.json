@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "id": "e8796d637932c9504c9dd9d3de44e68f409f52fa8aa769c2a050d366f7c004a8",
+  "sql": "update \"public\".\"loans\" set \"due\" = (\"due\" + 14) where (\"id\" = $1 ::int8 )",
+  "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",
+  "server_major": 16,
+  "search_path": "",
+  "deps": {
+    "r:public.loans": "ceefc5e64c23cec25fb580679bcec6afc9fb2901a873439a951b4e4314deb963"
+  },
+  "deps_complete": true,
+  "params": [
+    {
+      "type": "bigint",
+      "base": "int8"
+    }
+  ],
+  "columns": []
+}

@@ -1,0 +1,63 @@
+{
+  "format": 1,
+  "id": "bd2f6aca2f1df0a434a838c3ccaf37ecb3b3ce26a9c64ee23b97e6355fbd3707",
+  "sql": "select \"id\", \"title\", \"author\", \"format\", \"subtitle\", \"details\" from \"public\".\"books\" where \"id\" = any($1 ::int8[])",
+  "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",
+  "server_major": 16,
+  "search_path": "",
+  "deps": {
+    "r:public.books": "8f37e263b94ad070561cb0175ff7af894729686d696921854f20d40212ab48fd",
+    "t:public.format": "c3fb3f464cf743b26d96ffdeb8b86bb9c7fada6ab8660b6748fc0207a93d99b5"
+  },
+  "deps_complete": true,
+  "params": [
+    {
+      "type": "bigint[]",
+      "base": "int8[]"
+    }
+  ],
+  "columns": [
+    {
+      "name": "id",
+      "type": "bigint",
+      "base": "int8",
+      "nullable": false,
+      "origin": "public.books.id"
+    },
+    {
+      "name": "title",
+      "type": "text",
+      "base": "text",
+      "nullable": false,
+      "origin": "public.books.title"
+    },
+    {
+      "name": "author",
+      "type": "text",
+      "base": "text",
+      "nullable": false,
+      "origin": "public.books.author"
+    },
+    {
+      "name": "format",
+      "type": "format",
+      "base": "enum",
+      "nullable": false,
+      "origin": "public.books.format"
+    },
+    {
+      "name": "subtitle",
+      "type": "text",
+      "base": "text",
+      "nullable": true,
+      "origin": "public.books.subtitle"
+    },
+    {
+      "name": "details",
+      "type": "jsonb",
+      "base": "jsonb",
+      "nullable": true,
+      "origin": "public.books.details"
+    }
+  ]
+}
