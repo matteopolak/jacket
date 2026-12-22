@@ -171,6 +171,7 @@ JOBS = {
     "windows-smoke": "windows",
     "windows-gui": "windows",
     "linux-gui": "linux-gui",
+    "macos-gui": "macos-gui",
 }
 
 # Focused acceptance jobs require an explicit jobs= request, never default push/PR work.

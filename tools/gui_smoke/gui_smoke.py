@@ -47,7 +47,7 @@ A hung window's message says what state the window is in, how much processor tim
 | OS | Input | Windows of the program | Needs |
 | --- | --- | --- | --- |
 | Windows | `SendInput` (mouse, keys, Unicode text), hit-tests the frame with `WM_NCHITTEST`; input-method messages are posted | `EnumWindows` by process | An interactive desktop session of the user that runs it |
-| macOS | `CGEventPost` to the HID tap | `CGWindowListCopyWindowInfo` | Accessibility permission, an unlocked session |
+| macOS | `CGEventPost` to the HID tap (mouse, keys, Unicode text) | `CGWindowListCopyWindowInfo` | Accessibility permission, an unlocked session |
 | Linux | XTest on `$DISPLAY` | `_NET_WM_PID` | An X server (`xvfb-run`) |
 
 Each driver is one module that fills in `desktop.Desktop`; `plan.py` and `gui_smoke.py` do not know the OS. Limits: only Windows detects a hung window; a bare Xvfb has no window manager, so maximise and close are sent the way a manager sends them; the input-method steps post the messages without an input method behind them; a DPI change needs a second monitor or a changed setting and is not driven.
@@ -62,7 +62,7 @@ To add an example, add an `App` to `apps.py` with the arguments that make it ope
 
 ## CI
 
-The `windows-gui` job of `ci.yml` builds `jaic` on `windows-2025`, installs Mesa's OpenGL for the OpenGL examples (the GPU ones use the D3D12 software adapter) and runs the harness over every Windows example with `--budget 40` and the run number as the seed. It first runs `Extensions/Desktop`'s tests, which open real menus and windows. The `linux-gui` job does the same on `ubuntu-24.04` under Xvfb, with Mesa's lavapipe as the GPU and the packages `setup-unix` installs for every Linux job (libSDL2 among them, which `game2d`'s gamepad code links). Each is selected by the changes that can affect it, like `windows-smoke`, and uploads each program's logs. Run one by hand with `gh workflow run ci.yml -f jobs=windows-gui` or `-f jobs=linux-gui`.
+The `windows-gui` job of `ci.yml` builds `jaic` on `windows-2025`, installs Mesa's OpenGL for the OpenGL examples (the GPU ones use the D3D12 software adapter) and runs the harness over every Windows example with `--budget 40` and the run number as the seed. It first runs `Extensions/Desktop`'s tests, which open real menus and windows. The `linux-gui` job does the same on `ubuntu-24.04` under Xvfb, with Mesa's lavapipe as the GPU and the packages `setup-unix` installs for every Linux job (libSDL2 among them, which `game2d`'s gamepad code links). Each is selected by the changes that can affect it, like `windows-smoke`, and uploads each program's logs. The `macos-gui` job does the same on `macos-15`, on Metal and with no software adapter (the hosted runner lets the process post input). Run one by hand with `gh workflow run ci.yml -f jobs=windows-gui`, `linux-gui` or `macos-gui`.
 """
 
 import argparse

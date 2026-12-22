@@ -2737,6 +2737,56 @@ jobs:
             ${{ runner.temp }}/gui-smoke/*/build.log
           if-no-files-found: ignore
           retention-days: 14
+  macos-gui:
+    # The same on a hosted Mac's desktop: CGEvent posts the input to the HID tap, which the runner
+    # lets a process do. The GPU examples render on Metal.
+    name: windowed examples under real input (macOS arm64)
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'macos-gui')
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-unix
+        with:
+          leg: ${{ strategy.job-index }}
+          # `game2d` links the installed SDL2.
+          brew: sdl2
+      - name: Build jaic
+        run: cargo build --release --locked -p jaic-cli
+      - uses: ./.github/actions/native-libs-cache
+      - name: Build the native libraries
+        run: python3 tools/native_libs/build_native_libs.py --missing
+      - name: Unit tests of the harness
+        run: python3 -u tools/gui_smoke/test_gui_smoke.py
+      - name: Drive the windowed examples
+        # The same plan as the Windows job. The seed is the run number; replay a failure with the same
+        # `--seed` and `--app`.
+        env:
+          SEED: ${{ github.run_number }}
+        run: |
+          ulimit -c 0
+          mkdir -p "$RUNNER_TEMP/gui-smoke"
+          libs="$(python3 tools/native_libs/build_native_libs.py --print-out-dir)"
+          export JAIC_NATIVE_LIBS="$libs"
+          python3 -u tools/gui_smoke/gui_smoke.py --jaic target/release/jaic --seed "$SEED" --budget 40 \
+            --work "$RUNNER_TEMP/gui-smoke" --json "$RUNNER_TEMP/gui-smoke/result.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() && !cancelled() }}
+        with:
+          name: gui-smoke-logs-macos-arm64
+          path: |
+            ${{ runner.temp }}/gui-smoke/result.json
+            ${{ runner.temp }}/gui-smoke/*/steps.log
+            ${{ runner.temp }}/gui-smoke/*/stderr.log
+            ${{ runner.temp }}/gui-smoke/*/stdout.log
+            ${{ runner.temp }}/gui-smoke/*/build.log
+          if-no-files-found: ignore
+          retention-days: 14
   windows-gui:
     # Every windowed example built and driven with real input on the runner's interactive desktop:
     # SendInput moves, clicks, drags, wheel turns, keys, text, resizes, focus changes and a close, from a
