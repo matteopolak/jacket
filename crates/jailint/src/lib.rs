@@ -174,7 +174,8 @@ pub struct RunLint {
 /// files it is given; this is for a caller that shows the calls on the way in other files.
 ///
 /// ```
-/// let compiler = jaic::sema::Compiler::new(jaic::sema::Options::host());
+/// let fs = std::sync::Arc::new(jaic::sema::NativeFs);
+/// let compiler = jaic::sema::Compiler::new(jaic::sema::Options::host(), fs);
 /// let configs = jailint::config::Configs::new(&jailint::Config::default());
 /// assert!(jailint::unportable_runs(&compiler, &configs).is_empty());
 /// ```
