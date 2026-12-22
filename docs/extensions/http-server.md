@@ -1,6 +1,319 @@
 # Http server and test client
 
-A routing HTTP/1.1 server on fibers. Handlers are plain functions that declare what they need as parameter types; the module checks them against the route at compile time and generates the request-reading code. It sits on the [codec](http-codec.md) and [Io](io-engine.md), with the [client](http-client.md) as the other half. It is not available on wasm. Shared rules are in the [README](README.md#conventions-of-io-tls-http-and-json), and runnable examples are in `examples/http/`.
+`Extensions/Http` serves HTTP/1.1 and HTTP/2 on fibers. A handler is an ordinary procedure whose parameter types say what it needs from the request, and the module checks those against the route while compiling and generates the code that reads the request. It sits on the [codec](http-codec.md) and [Io](io-engine.md), has the [client](http-client.md) as its other half, and isn't available on wasm. Runnable servers are in `examples/http/`.
+
+The program below is a small user API, driven by a test client so that it runs to the end without listening anywhere:
+
+```jai
+#import "Basic";
+#import "Extensions/Http";
+
+User :: struct { id: int; name: string; }
+New_User :: struct { name: string; }
+Store :: struct { users: [..] User; }
+
+get_user :: (id: Path("id", int), store: *State(Store)) -> User, Http_Error {
+    for store.users if it.id == id.value return it, .{};
+    return .{}, not_found("No user with id %", id.value);
+}
+
+create_user :: (body: Json(New_User), store: *State(Store)) -> Response {
+    user := User.{ store.users.count + 1, copy_string(body.temporary.name) };
+    array_add(*store.users, user);
+    return created(user, tprint("/users/%", user.id));
+}
+
+store: Store;
+app: App;
+
+show :: (response: Client_Response) {
+    body, _ := read_text(*response);
+    defer free(body);
+    print("% %\n", response.status, body);
+    close(*response);
+}
+
+main :: () {
+    app.state = *store;
+    get(*app, "/users/{id}", get_user);
+    post(*app, "/users", create_user);
+
+    api := test_client(*app);
+    show(post(api, "/users", New_User.{ "Ada" }));
+    show(get(api, "/users/1"));
+    show(get(api, "/users/2"));
+    show(get(api, "/users/two"));
+    show(send(api, .{ method = .POST, url = "/users", body = xx "not json" }));
+    show(send(api, .{ method = .PUT, url = "/users/1" }));
+    show(options(api, "/users"));
+}
+```
+
+```text
+201 {"id":1,"name":"Ada"}
+200 {"id":1,"name":"Ada"}
+404 {"type":"about:blank","title":"Not Found","status":404,"detail":"No user with id 2","instance":"/users/2"}
+400 {"type":"about:blank","title":"Bad Request","status":400,"detail":"invalid path parameter `id`: invalid type: expected an integer, found a string","instance":"/users/two","location":"path","field":"id"}
+415 {"type":"about:blank","title":"Unsupported Media Type","status":415,"detail":"expected a JSON body (Content-Type: application/json), but there was no Content-Type header","instance":"/users","location":"body"}
+405 {"type":"about:blank","title":"Method Not Allowed","status":405,"detail":"PUT is not allowed for /users/1; use GET, HEAD, OPTIONS","instance":"/users/1"}
+204 
+```
+
+To serve it instead, call `error := serve(*app);` in place of the client, which listens on `:8080` with one scheduler per core until Ctrl-C.
+
+The last four lines of that output are the server doing its own work. A path parameter that doesn't parse, a body that isn't JSON and a method a path doesn't have are answered before any handler runs, as RFC 9457 `application/problem+json`, and so are the 404, 408, 413, 414 and 431 the server produces itself. `app.on_error` replaces the format.
+
+## Routes
+
+`get`, `post`, `put`, `patch`, `delete`, `head` and `options` register a route, as `(app or group, template, handler, max_body = 0)`. The template is read at compile time, so a mistake in it is reported on the call, in terms of the route. `{id}` stands for one segment and `{path...}` for the rest of the path, which has to come last. A fixed segment beats `{param}`, which beats `{rest...}`, and the router backtracks. Two routes that match the same requests make `serve` return `.INVALID_ROUTES`. `HEAD` runs the `GET` handler, `OPTIONS` answers 204 and a path with the wrong method gets 405 with `Allow`.
+
+Middleware is a procedure `(request, next) -> Response` added with `use`, which wraps everything including 404s, or to a `group`, which adds a path prefix, with parameters of its own, to the routes registered on it. Groups nest.
+
+```jai
+#import "Basic";
+#import "Extensions/Http";
+
+Search :: struct @json(default) { q: string; limit := 10; }
+
+require_token :: (request: *Request, next: Next) -> Response {
+    token, found := header(request, "Authorization");
+    if !found return error_response(request, unauthorized("send an Authorization header"));
+    if token != "Bearer letmein" return error_response(request, forbidden("that token is not accepted"));
+    return next(request);
+}
+
+served_by :: (request: *Request, next: Next) -> Response {
+    return with_header(next(request), "X-Served-By", "docs");
+}
+
+member :: (team: Path("team", int), id: Path("id", int)) -> string {
+    return tprint("member % of team %", id.value, team.value);
+}
+
+search :: (query: Query(Search)) -> string {
+    return tprint("% %", query.temporary.q, query.temporary.limit);
+}
+
+file :: (rest: Rest("path")) -> string { return tprint("file %", rest.value); }
+readme :: () -> string { return "the readme"; }
+
+app: App;
+
+main :: () {
+    use(*app, served_by);
+    get(*app, "/search", search);
+    get(*app, "/files/{path...}", file);
+    get(*app, "/files/readme", readme);
+
+    teams := group(*app, "/teams/{team}", require_token);
+    get(teams, "/members/{id}", member);
+
+    api := test_client(*app);
+
+    for string.["/search?q=jai&limit=3", "/search", "/files/a/b.txt", "/files/readme", "/teams/7/members/3"] {
+        response, _ := get(api, it);
+        body, _ := read_text(*response);
+        print("% %\n", response.status, ifx response.status == 200 then body else "");
+        if response.status == 200 print("  %\n", header(*response, "X-Served-By"));
+        close(*response);
+    }
+
+    set_header(api, "Authorization", "Bearer letmein");
+    response, _ := get(api, "/teams/7/members/3");
+    body, _ := read_text(*response);
+    print("% %\n", response.status, body);
+    close(*response);
+}
+```
+
+```text
+200 jai 3
+  docs
+200  10
+  docs
+200 file a/b.txt
+  docs
+200 the readme
+  docs
+401 
+200 member 3 of team 7
+```
+
+## What a handler can ask for
+
+| Parameter type | Gives |
+| --- | --- |
+| `Path("id", T)`, `Rest("path")`, `Header("n", T)`, `Header_Optional` | one value, in `value` |
+| `Params(T)`, `Query(T)`, `Form(T)`, `Json(T)` | a decoded struct, in `temporary` |
+| `*Body` | the body, to read in pieces |
+| `*Request` | method, target, path, query, headers and peer |
+| `*State(T)` | `app.state` |
+
+A parameter that can't be read is answered with 400, 413, 415 or 422. The decoded structs follow [Json](json.md)'s notes and rules, and they live in temporary storage, which resets after each response. That's why the field is called `temporary` and isn't `using`ed: `store.users[0] = body.temporary` ought to look wrong in review. A handler that keeps a string or an array must copy it, as `create_user` does. `Path`, `Rest` and `Header` keep theirs in `value`, which lasts until the response is written.
+
+What a handler returns becomes the response:
+
+| Returns | Response |
+| --- | --- |
+| nothing | 204 |
+| a struct, array or number | JSON |
+| `string` | `text/plain` |
+| `[] u8` | octet-stream |
+| `Response` | as it is |
+
+A second `Http_Error` result replaces the first when its `kind` isn't `.NONE`, and `not_found`, `bad_request` and `http_error(status, detail)` build one. A `POST` that returns a value answers 200, so say `created(value)` for 201. The other builders are `json`, `text`, `html`, `bytes_response`, `redirect`, `status_only`, `with_header`, `file_response` and `stream_response`.
+
+## Request bodies
+
+The server doesn't read a body before the handler runs. `Json(T)` and `Form(T)` take a whole one, and `*Body` streams it, with `read`, `read_all`, `read_json` and `content_length`. A route reads at most its `max_body` bytes, where 0 means `config.max_body_size` and -1 no limit. An oversized `Content-Length` is a 413 before anything is read, and chunked bodies are counted as they arrive.
+
+A body sent with `Transfer-Encoding: gzip, chunked` (or `deflate`, `x-gzip`, several in a row) is decoded before your handler reads it, and `max_body` then counts decoded bytes, so a small compressed body that expands past it is a 413. Data that isn't in the coding it names is a 400, a coding other than `gzip`, `deflate` and `chunked` is a 501, and `content_length` is -1 for these. After a handler returns, up to 64 KiB of unread body is thrown away so the connection can carry on, and more closes it. `Expect: 100-continue` is answered only when the handler first asks for body bytes, so one that refuses a request unread never triggers the upload.
+
+## Streaming responses
+
+`stream_response(produce, data, content_type)` calls `produce(stream, data)` after the head has gone out, and the producer calls `send_chunk` as data turns up (`false` means the client has left), waiting between calls if it likes, which is all server-sent events take. `file_response(path)` sends a file in 64 KiB pieces, with a type taken from the extension and 404 for a missing file. It doesn't do ranges or caching. Headers, the status and `data` must stay valid until the producer returns.
+
+```jai
+#import "Basic";
+#import "Extensions/Http";
+
+upload :: (body: *Body) -> string, Http_Error {
+    buffer: [8] u8;
+    total := 0;
+    while true {
+        count, error := read(body, buffer);
+        if error.kind != .NONE return "", error;
+        if count == 0 break;
+        total += count;
+    }
+    return tprint("% bytes", total), .{};
+}
+
+events :: () -> Response {
+    return stream_response((stream: *Stream, data: *void) {
+        for 1..3 send_chunk(stream, tprint("data: tick %\n\n", it));
+    }, null, "text/event-stream");
+}
+
+app: App;
+
+main :: () {
+    post(*app, "/upload", upload, max_body = 32);
+    get(*app, "/events", events);
+    api := test_client(*app);
+
+    ok, _ := send(api, .{ method = .POST, url = "/upload", body = xx "twenty bytes of text" });
+    a, _ := read_text(*ok);
+    print("% %\n", ok.status, a);
+    close(*ok);
+
+    big, _ := send(api, .{ method = .POST, url = "/upload", body = xx "this is rather more than thirty-two bytes long" });
+    print("%\n", big.status);
+    close(*big);
+
+    live, _ := get(api, "/events");
+    text, _ := read_text(*live);
+    print("%", text);
+    close(*live);
+}
+```
+
+```text
+200 20 bytes
+413
+data: tick 1
+
+data: tick 2
+
+data: tick 3
+
+```
+
+## Testing
+
+`test_client(*app)` is the ordinary [client](http-client.md) connected to the app through a pipe in memory. Parsing, framing, keep-alive, limits, middleware and error mapping are the same code a real connection runs, and the client and server fibers share one thread, so no test needs to sleep. The expectations (`expect_status`, `expect_json`, `expect_problem`, `expect_header`, `expect_text`, `expect_redirect`, `expect_equal` and others) record a failure with the request and body and carry on, and `run_tests` exits 1 if any failed.
+
+```jai
+#import "Basic";
+#import "Extensions/Http";
+
+Note :: struct { id: int; title: string; }
+New_Note :: struct { title: string; }
+notes: [..] Note;
+
+add :: (body: Json(New_Note)) -> Response, Http_Error {
+    title := body.temporary.title;
+    if !title return .{}, http_error(422, "title must not be empty");
+    note := Note.{ notes.count + 1, copy_string(title) };
+    array_add(*notes, note);
+    return created(note, tprint("/notes/%", note.id)), .{};
+}
+
+creates_and_reads :: () {
+    app: App;
+    post(*app, "/notes", add);
+    api := test_client(*app);
+
+    note := expect_json(post(api, "/notes", New_Note.{ "milk" }), Note, status = 201);
+    expect_equal(note.title, "milk");
+    expect_problem(post(api, "/notes", New_Note.{ "" }), 422, "title must not be empty");
+}
+
+main :: () {
+    run_tests(.[.{ "creates a note and refuses an empty one", creates_and_reads }]);
+}
+```
+
+Outside `Io.io_run`, each request runs a scheduler of its own, so temporary strings a handler recorded are gone afterwards unless you `copy_string` them. Relative URLs go to `base_url` or `http://localhost`, redirects aren't followed unless `Test_Options.follow_redirects` is set, the default timeout is 10 seconds and a request that fails has `status` 0 with `reason` saying why. `test_client(*app, .{ over_tcp = true })` serves on a free loopback port and uses the real socket client.
+
+## Serving
+
+`serve` runs `config.threads` schedulers, each with its own `SO_REUSEPORT` listener, one fiber per connection, and handlers on a connection in order. It returns a `Serve_Error` (`.INVALID_ROUTES`, `.INVALID_TLS` or `.CANNOT_LISTEN`), or kind `.NONE` after a clean stop, and prints nothing. SIGINT, SIGTERM and `shutdown(*app)` close the listener, let requests in flight finish with `Connection: close` and cut off the rest after `shutdown_timeout`. A crashing handler isn't caught, so report problems with `Http_Error`.
+
+An idle keep-alive connection returns its read buffer to a per-scheduler pool and waits with `Io.wait_readable`, and after a request it releases the stack pages the handler touched, so don't keep pointers into the read buffer across a wait. `bench/idle_bench.jai` measures the cost of an idle connection.
+
+`app.config` is a `Server_Config`, with times in milliseconds, where 0 or less means no limit except for `shutdown_timeout`, where it means cut at once. `app.state`, `app.on_error` and `app.json_options` sit beside it.
+
+| Field | Default |
+| --- | --- |
+| `address` | `":8080"` (port 0 picks a free one) |
+| `threads` | 0 (one per processor) |
+| `header_timeout` / `body_timeout` | 10000 / 30000 |
+| `idle_timeout` / `write_timeout` | 60000 / 30000 |
+| `shutdown_timeout` | 10000 |
+| `max_body_size` | 1 MiB |
+| `max_head_size`, `max_headers`, `max_line_size` | 64 KiB, 100, 8 KiB |
+| `max_requests_per_connection` | 10000 |
+| `read_buffer_size` | 16 KiB |
+| `server_name`, `log_requests`, `handle_signals`, `tls` | `"jaic"`, false, true, null |
+
+## HTTPS and HTTP/2
+
+Set `app.config.tls = *config` to a `Tls_Config` that has been through `tls_config_init` and outlives the server. A client offering `http/1.1` or no ALPN is served as HTTP/1.1, `h2` is served as HTTP/2 when `tls.alpn` lists it (`string.["h2", "http/1.1"]`), and anything else drops the connection.
+
+Handlers, middleware and streaming responses are the same for both protocols, and a handler can't tell which carried a request. `config.http2 = false` turns HTTP/2 off, dropping `h2` from the accepted list (on a copy of `tls`), and `h2_max_streams` (100), `h2_window` (256 KiB a stream) and `h2_connection_window` (1 MiB) set the advertised limits. A violation gets GOAWAY or RST_STREAM with the RFC 9113 code. Cleartext h2c, server push and priorities (parsed, then ignored) aren't supported.
+
+## Callbacks with their own state
+
+`register_handler(app, method, path, callback, data)` registers a procedure `(*Request, *T) -> Response` with the `*T` you give it and no extractors, behind the same router and middleware as typed routes. That lets several generated services hold their own state without replacing `App.state`:
+
+```jai fragment
+register_handler(*app, .POST, "/example.Service/Method", dispatch, *service);
+```
+
+The route borrows `data`, so keep it alive while the registration stands and while any handler runs. There's no way to unregister or replace a route, so register before serving. A duplicate or invalid path records an error and leaves the first route as it was, a null callback is reported before the path is checked, errors pile up in order and server startup reports them before listening. Paths are copied, and freeing the app releases the route records but not your state.
+
+`start(*app)`, inside `Io.io_run`, returns a `Server` handle you own, which `server_url` turns into an address. `stop` begins shutting down, `wait` waits for connections and internal fibers to let go of the server and keeps the handle for diagnostics, and `close(*server)` does both, frees the handle and clears the pointer, so closing again is harmless but other copies of the pointer mustn't be used. Keep the `App`, route state and TLS configurations alive until `close` returns. Close can't interrupt work that never yields, so handlers should watch for cancellation. The accept, drain and watch fibers and every HTTP/2 connection count until their last reference goes, and a change to that accounting needs tests where callbacks finish after shutdown has begun, not only a wait for the listener to close. `serve` owns and closes its handles itself.
+
+## Upgrades
+
+`upgrade_response(protocol, handler, data)` answers 101 with `Upgrade` and `Connection` headers:
+
+```jai fragment
+return upgrade_response("example", run_protocol, state);
+```
+
+The handler receives `(Link, pending_bytes, data)` on the connection's fiber, after the whole response head has been written, and middleware has had its chance to replace the response. The request must offer that protocol with HTTP/1.1 upgrade headers and no body, or it gets 400, which HTTP/2 always does. The server owns the link and closes it when the callback returns, so don't close it yourself, and it's the TLS link under HTTPS. The pending bytes are borrowed from the read buffer, so use them before reading the link, and keep `data` alive until the callback returns, across any waits. Shutdown counts the fiber as an active connection. New protocols go through this callback, `upgrade_connection` in `server.jai` being the shared ownership boundary and no protocol dispatcher; [WebSocket](websocket.md) is one.
 
 ## Compared with other servers
 
@@ -19,6 +332,8 @@ A routing HTTP/1.1 server on fibers. Handlers are plain functions that declare w
 | Test client without a socket | yes | no | no | no |
 | Errors as values | yes | no | `HTTPServerError` | no |
 | Threads | schedulers | a thread per request | single-threaded | epoll threads |
+
+`benchmarks/compare/http` serves the same JSON API (`GET /items/{id}` over 1,000 items) from each server and drives it with 1, 64 and 1,024 keep-alive loopback connections in the bench sandbox. The second table is the server's resident memory at rest and with 1,024 idle connections. Compare ratios on one machine rather than absolute numbers.
 
 <!-- bench-results:http -->
 | Server | Connections | Requests/s | p50 | p99 | p99.9 | Connect errors | Request errors | Timeouts |
@@ -57,236 +372,3 @@ simplehttp at 1024 connections, first failed request: write: BROKEN_PIPE
 
 Median of 3 runs of 5 s over loopback, 4 server threads, 2 load threads. Apple M5, 16 GB, macOS 27.2; 2026-12-02; jacket f93816aee; `http_compare.py --servers jacket,hyperserve,simplehttp --connections 1,64,1024`.
 <!-- /bench-results:http -->
-
-`benchmarks/compare/http` serves the same JSON API (`GET /items/{id}` over 1,000 items) from each server and drives it with 1, 64 and 1,024 keep-alive loopback connections, in the bench sandbox. The second table is the server's resident memory at rest and with 1,024 idle connections. Compare ratios on one machine, not absolute numbers. See library comparisons.
-
-## A first server
-
-```jai
-#import "Extensions/Http";
-
-User :: struct { id: int; name: string; }
-New_User :: struct { name: string; }
-
-get_user :: (id: Path("id", int), store: *State(Store)) -> User, Http_Error {
-    for store.users if it.id == id.value return it, .{};
-    return .{}, not_found("No user with id %", id.value);
-}
-
-create_user :: (body: Json(New_User), store: *State(Store)) -> Response {
-    user := User.{ store.users.count + 1, copy_string(body.temporary.name) };
-    array_add(*store.users, user);
-    return created(user, tprint("/users/%", user.id));     // 201 with a Location header
-}
-
-main :: () {
-    store: Store;
-    app: App;
-    app.state = *store;
-    get(*app, "/users/{id}", get_user);
-    post(*app, "/users", create_user);
-
-    error := serve(*app);       // :8080, one scheduler per core, Ctrl-C drains and exits
-    if error.kind != .NONE { print("%\n", error_text(error)); exit(1); }
-}
-```
-
-## Routes
-
-Register a route with `get`, `post`, `put`, `patch`, `delete`, `head` or `options`, called as `(app or group, template, handler, max_body = 0)`.
-
-- The template is parsed at compile time. `/users/{id}` has a parameter, and `/files/{path...}` takes the rest of the path and must be last.
-- Route mistakes are reported on the `get(...)` call, in route terms.
-- Two routes that match the same requests make `serve` return `.INVALID_ROUTES`.
-- Routing uses a segment trie. A static segment beats `{param}`, which beats `{rest...}`, with backtracking.
-- A path with the wrong method gets 405 with `Allow`. `HEAD` runs `GET`. `OPTIONS` answers 204.
-- `use(*app, mw)` adds middleware `(request, next) -> Response`.
-- `group(*app, "/admin", mw)` adds a prefix and middleware. Groups nest.
-
-## Handler parameters
-
-Handler parameters are extractors:
-
-| Extractor | Gives you |
-| --- | --- |
-| `Path("id", T)`, `Rest("path")`, `Header("n", T)`, `Header_Optional` | One scalar in `value` |
-| `Params(T)`, `Query(T)`, `Form(T)`, `Json(T)` | A decoded struct in `temporary` |
-| `*Body` | A streaming body |
-| `*Request` | Method, target, path, query, headers and peer |
-| `*State(T)` | `app.state` |
-
-Failures become 400, 413, 415 or 422 problem responses.
-
-## Return values
-
-| A handler returns | Response |
-| --- | --- |
-| Nothing | 204 |
-| A struct, array or number | JSON |
-| `string` | text/plain |
-| `[] u8` | octet-stream |
-| `Response` | As is |
-
-- A second `Http_Error` return replaces the first when `kind != .NONE`.
-- Builders: `json`, `created`, `text`, `html`, `bytes_response`, `redirect`, `status_only`, `with_header`, `file_response` and `stream_response`.
-- A POST that returns a value is a 200. Say `created(value)` for 201.
-
-## Errors
-
-`bad_request`, `not_found`, `http_error(status, detail)`, extractor failures, and the server's own 404, 405, 408, 413, 414 and 431 are RFC 9457 `application/problem+json`. `app.on_error` replaces the format.
-
-## Serving
-
-- **Connections.** There is one fiber per connection, and handlers run in order. Temporary storage resets after each response. A crashing handler is not caught, so return `Http_Error` instead.
-- **Memory.** An idle keep-alive connection gives its read buffer back to a per-scheduler pool and waits with `Io.wait_readable`. A connection that has served a request also releases the stack pages its handler touched. Do not hold pointers into the read buffer across a wait. `bench/idle_bench.jai` measures the cost per idle connection.
-- **Starting.** `serve(*app)` runs `config.threads` schedulers, each with its own `SO_REUSEPORT` listener. It returns a `Serve_Error` (`.INVALID_ROUTES`, `.INVALID_TLS` or `.CANNOT_LISTEN`), or kind `.NONE` after a clean stop. It prints nothing. `start(*app)` inside `Io.io_run` returns a `Server` for tests.
-- **Stopping.** SIGINT, SIGTERM or `shutdown(*app)` close the listener. In-flight requests finish with `Connection: close`, and the rest are cut after `shutdown_timeout`.
-
-### HTTPS
-
-Set `app.config.tls = *config`. The config is a `Tls_Config` that went through `tls_config_init` and outlives the server.
-
-- ALPN of none or `http/1.1` is served as HTTP/1.1.
-- `h2` is served as HTTP/2 when `tls.alpn` lists it: `string.["h2", "http/1.1"]`.
-- Anything else drops the connection.
-
-### HTTP/2
-
-HTTP/2 uses the same handlers, middleware and streaming responses as HTTP/1.1. A handler cannot tell which protocol carried the request.
-
-- To turn it off, set `config.http2 = false`. The server then drops `h2` from the ALPN list it accepts (it uses a copy of `tls`), and clients fall back to HTTP/1.1.
-- `h2_max_streams` (100), `h2_window` (256 KiB per stream) and `h2_connection_window` (1 MiB) set the advertised limits.
-- Violations get GOAWAY or RST_STREAM with the RFC 9113 code.
-- Not supported: cleartext h2c, server push, and priorities (parsed, ignored).
-
-## Request bodies
-
-The server does not read a body before the handler runs. Take `Json(T)` or `Form(T)` for a whole body, or `*Body` (`read`, `read_all`, `read_json`, `content_length`) to stream:
-
-```jai
-upload :: (name: Path("name", string), body: *Body) -> Http_Error {
-    file, _ := Io.open_file(name.value, .WRITE);
-    buffer: [16 * 1024] u8;
-    while true {
-        count, error := read(body, buffer);
-        if error.kind != .NONE return error;      // 413, or 408 when the client stalls
-        if count == 0 break;
-        Io.write(*file, .{ count, buffer.data });
-    }
-    return .{};
-}
-
-post(*app, "/files/{name}", upload, max_body = 1 << 30);
-```
-
-- A route reads at most `max_body` bytes. 0 means `config.max_body_size`, and -1 means no limit. The parser itself has no body limit.
-- An oversize `Content-Length` is a 413 before anything is read. Chunked bodies are counted as they arrive.
-- A body sent as `Transfer-Encoding: gzip, chunked` (or `deflate`, `x-gzip`, several in a row) is decoded for the handler, which reads the decoded bytes. `max_body` counts decoded bytes and the bytes collected before decoding, so a small compressed body that expands past it is a 413. Data that is not in the coding it names is a 400, and a coding other than `deflate`, `gzip` and `chunked` is a 501 before the body is read. `content_length` is -1 for these bodies.
-- After the handler returns, an unread body up to 64 KiB is dropped so the connection can continue. A larger one closes the connection.
-- `Expect: 100-continue` is answered when the handler first asks for body bytes, so a handler that refuses without reading never triggers the upload.
-
-### Temporary storage
-
-`Query`, `Params`, `Form`, `Json` and `read_json` build their `T` in temporary storage, which resets after each response. A handler that keeps a string or array must copy it.
-
-For this reason these extractors keep the value in a member called `temporary` instead of using it with `using`. `store.users[0] = body.temporary` looks wrong in review. `Path`, `Rest` and `Header` keep `value`, which also lives until the response is written.
-
-## Streaming responses
-
-- `file_response(path, content_type = "", status = 200)` sends a file in 64 KiB pieces. The type comes from the extension. A missing file is 404. There is no range or caching support.
-- `stream_response(produce, data, content_type, status = 200)` calls `produce(stream, data)` after the head. The producer calls `send_chunk` as data appears (false means the client left) and may wait between calls. Server-sent events are a producer writing `data: ...\n\n`.
-
-Headers, status and `data` must stay valid until the producer returns.
-
-## Testing
-
-`test_client(*app)` returns the ordinary [`Client`](http-client.md) wired to the app through an in-memory pipe. Parsing, framing, keep-alive, limits, middleware and error mapping are production code. Only the socket differs. Client and server fibers share one thread, so no test needs a sleep.
-
-```jai
-creates_and_reads :: () {
-    store: Store;
-    app: App;
-    notes_routes(*app, *store);
-    api := test_client(*app);
-
-    created := expect_json(post(api, "/notes", New_Note.{ title = "milk" }), Note, status = 201);
-    expect_equal(created.title, "milk");
-    expect_problem(post(api, "/notes", New_Note.{ title = "" }), 422, "title must not be empty");
-}
-
-main :: () { run_tests(.[ .{ "creates a note and reads it back", creates_and_reads } ]); }
-```
-
-- Outside `Io.io_run`, `send` runs a scheduler per call, so temporary strings a handler recorded are gone afterwards. `copy_string` them.
-- Relative URLs go to `base_url` or `http://localhost`.
-- Redirects are not followed unless `Test_Options.follow_redirects` is set.
-- The default timeout is 10 s.
-- A failed call returns `status` 0 with `reason` set.
-- Expectations (`expect_status`, `expect_json`, `expect_problem`, `expect_header`, `expect_text`, `expect_redirect`, `expect_equal` and others) record a failure with the request and body and continue. `run_tests` exits 1 on any failure.
-- `.{ over_tcp = true }` serves on a free loopback port with the real socket client.
-
-## Server settings
-
-`app.config` is a `Server_Config`. Times are in milliseconds. 0 or less means no limit, except for `shutdown_timeout`, where it means cut at once.
-
-| Field | Default |
-| --- | --- |
-| `address` | `":8080"` (port 0 picks a free one) |
-| `threads` | 0 (one per processor) |
-| `header_timeout` / `body_timeout` | 10000 / 30000 |
-| `idle_timeout` / `write_timeout` | 60000 / 30000 |
-| `shutdown_timeout` | 10000 |
-| `max_body_size` | 1 MiB |
-| `max_head_size`, `max_headers`, `max_line_size` | 64 KiB, 100, 8 KiB |
-| `max_requests_per_connection` | 10000 |
-| `read_buffer_size` | 16 KiB |
-| `server_name`, `log_requests`, `handle_signals`, `tls` | `"jaic"`, false, true, null |
-
-The app also has `app.state`, `app.on_error` and `app.json_options`.
-
-## Route callbacks with independent state
-
-`register_handler(app, method, path, callback, data)` registers a callback taking `(*Request, *T) -> Response`, with the `*T` you pass, without extractors. It uses the same router and app middleware as typed routes. The route stores a borrowed `data` pointer. This lets several generated services carry independent state without replacing `App.state`.
-
-```jai,ignore
-register_handler(*app, .POST, "/example.Service/Method", dispatch, *service);
-```
-
-- Keep the state alive for the registration lifetime and every in-flight handler.
-- There is no unregister or replacement operation. Register before serving, and keep the app's routing table fixed while handlers run.
-- A duplicate route records a setup error and leaves the first route intact. Invalid paths record setup errors too. A null callback is diagnosed before path validation.
-- Errors accumulate in registration order, and server startup reports setup errors before opening a listener.
-- Paths are copied at registration, so the caller's path storage can be released immediately.
-- Freeing the app releases route records, not caller state. First stop the server and wait for its handlers before releasing either.
-
-### Releasing a server handle
-
-`start` returns an owned heap handle.
-
-- `stop` begins shutdown.
-- `wait` waits for connections and internal fibers to release their server references. It keeps the handle available for diagnostics.
-- `close(*server)` performs stop and wait, frees the handle and clears the pointer. Repeating `close` on the cleared pointer is safe. Other aliases must not be used afterwards.
-- Keep the caller-owned App, route state and TLS configurations alive until close returns.
-- Cooperative handlers must observe cancellation. Close cannot preempt CPU work that does not yield.
-- The ordinary `serve` convenience owns and closes its handles.
-
-The completion group includes the accept, drain and watch fibers and each HTTP/2 connection through its final reference. Changing this accounting requires lifetime tests where callbacks finish after shutdown begins, not just waiting for the listener to close.
-
-### Routed protocol upgrades
-
-`upgrade_response(protocol, handler, data)` returns a 101 response with `Upgrade` and `Connection` headers:
-
-```jai,ignore
-return upgrade_response("example", run_protocol, state);
-```
-
-The `Upgrade_Handler` receives `(Link, pending_bytes, data)` on the connection fiber, only after the complete response head has been written. Middleware still sees the response and may replace it.
-
-- The request must offer that protocol with HTTP/1.1 upgrade headers and no body. Invalid handoffs return 400.
-- HTTP/2 returns 400 for this response. Cleartext h2c remains unsupported.
-- The server owns the link and closes it after the callback returns. Do not close it again in the callback.
-- Pending bytes are borrowed from the read buffer. Consume them before reading the link.
-- For HTTPS, the active TLS link is handed out.
-- Keep callback data alive until the callback returns, including across fiber waits.
-- Shutdown counts this fiber as an active connection.
-- Implement new protocols through this callback. `upgrade_connection` in `server.jai` is the shared ownership boundary, not a protocol dispatcher. See [WebSocket](websocket.md) for one implementation.
