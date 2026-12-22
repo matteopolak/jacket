@@ -289,8 +289,11 @@ pub(in crate::interp) enum SandboxFn {
 }
 
 impl SandboxFn {
-    /// The implementation of the foreign symbol `name`.
+    /// The implementation of the foreign symbol `name`; macOS's x86-64 names
+    /// (`stat$INODE64`) are those of the 64-bit-inode records, the only ones answered.
     pub(in crate::interp) fn lookup(name: &str) -> Option<Self> {
+        let name = name.strip_suffix("$INODE64").unwrap_or(name);
+
         WinFn::from_name(name)
             .map(Self::Windows)
             .or_else(|| ObjcFn::from_name(name).map(Self::Objc))
@@ -301,6 +304,16 @@ impl SandboxFn {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn darwins_x86_64_names_are_answered() {
+        for symbol in ["stat", "lstat", "fstat", "opendir", "readdir"] {
+            let darwin = format!("{symbol}$INODE64");
+
+            assert_eq!(SandboxFn::lookup(&darwin), SandboxFn::lookup(symbol));
+            assert!(SandboxFn::lookup(&darwin).is_some(), "{darwin}");
+        }
+    }
 
     #[test]
     fn no_symbol_is_claimed_by_two_apis() {

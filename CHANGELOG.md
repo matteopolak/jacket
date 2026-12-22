@@ -176,6 +176,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 #### Tools and editors
 
 - `jacket` and `jaic` no longer replace a symbolic link with a file when rewriting it.
+- Linting or editing for macOS on Linux checks programs whose compile-time code reads files.
 - `jaifmt` writes a named return inside a list as `-> a: int`, not `-> a : int`.
 - `jacket test --os android` runs the test of `Extensions/Android_App`.
 - A doc example that imports its module under a name no longer gets a second, default import.
