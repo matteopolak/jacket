@@ -1184,3 +1184,35 @@ fn hover_on_a_foreign_library_name_keeps_its_scope_directive_after_typing() {
         assert_eq!(hover(&session, &text), before);
     });
 }
+
+/// Every import of a module that is not there has its own error, used or not. An import a body no
+/// longer uses keeps it, as in a session that opened the text.
+#[test]
+fn every_missing_module_is_reported() {
+    on_big_stack(|| {
+        let text = |body: &str| {
+            format!(
+                "#import \"Gone_1\";\n#import \"Gone_2\";\nA :: #import \"Gone_3\";\nB :: #import \"Gone_4\";\nmain :: () {{ {body} }}\n"
+            )
+        };
+        let mut edited = open(&text("B.f();"));
+
+        let _ = messages(&edited);
+
+        replace(&mut edited, 2, &text(""));
+
+        for session in [&edited, &open(&text("")), &open(&text("B.f();"))] {
+            let messages = messages(session);
+
+            for n in 1..=4 {
+                let name = format!("module `Gone_{n}` not found");
+
+                assert_eq!(
+                    messages.iter().filter(|m| m.contains(&name)).count(),
+                    1,
+                    "{name}: {messages:#?}"
+                );
+            }
+        }
+    });
+}

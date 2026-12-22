@@ -95,7 +95,7 @@ impl Compiler {
     /// A failed import still contributes its diagnostic in editor analysis, but
     /// cannot hide independent names from the imports that did resolve. Direct
     /// import admission and normal compilation remain strict.
-    pub(in crate::sema) fn lookup_import(
+    pub(crate) fn lookup_import(
         &mut self,
         scope: ScopeId,
         index: usize,

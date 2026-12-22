@@ -156,6 +156,8 @@ impl Compiler {
             errors,
             ..Declared::default()
         };
+
+        self.ide_audit_imports();
         let mut declared = self.ns.entities.len();
 
         if !self.ide_audit_entities(0..declared, &mut audit) {
@@ -283,7 +285,7 @@ impl Compiler {
             let e = self.entity(id);
             let (scope, span) = (e.scope, e.span);
 
-            if !matches!(e.kind, EntityKind::Decl { .. })
+            if !matches!(e.kind, EntityKind::Decl { .. } | EntityKind::Import(_))
                 || !matches!(e.state, EntityState::Unresolved)
                 || !self.ide_wants(span.file)
                 || self.in_probed_expansion(scope)
@@ -339,6 +341,18 @@ impl Compiler {
         }
 
         true
+    }
+
+    /// Loads the imports the compile did not reach: it stops at the first that fails, and each of
+    /// the others has its own error to report.
+    fn ide_audit_imports(&mut self) {
+        for scope in (0..self.ns.scopes.len()).map(|i| ScopeId(i as u32)) {
+            for index in 0..self.scope(scope).imports.len() {
+                if self.ide_wants(self.scope(scope).imports[index].import.span.file) {
+                    let _ = self.lookup_import(scope, index);
+                }
+            }
+        }
     }
 
     /// Queues the bodies of the procedures numbered `next` and up that nothing has used, and moves
