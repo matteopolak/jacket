@@ -419,3 +419,31 @@ editor_inspector_wheel_reaches_the_last_component :: (t: *Test) {
 
     expect(add.rect.y + add.rect.h <= page.rect.y + page.rect.h);
 } @test
+
+// A slow frame hands over Enter and the press that followed it together. Enter picks and closes
+// the list, so the press must find no list to pick from: the request it read is freed.
+editor_inspector_add_component_picks_once_from_queued_input :: (t: *Test) {
+    rig: Editor_Rig;
+
+    editor_ui_start(*rig);
+    defer editor_ui_stop(*rig);
+    defer reset_inspector_state();
+    inspector_select(*rig, "Floor");
+
+    ui := *rig.ui;
+    floor := find_entity(*rig.game.world, "Floor");
+
+    click(ui, inspector_add_button(*rig));
+    chrome_settle(*rig);
+
+    row := inspector_field_node(*rig, "Audio Listener");
+
+    send_key(ui, .ENTER);
+    send_mouse_move(ui, row.rect.x + row.rect.w / 2, row.rect.y + row.rect.h / 2);
+    send_mouse_down(ui);
+    send_mouse_up(ui);
+    chrome_settle(*rig);
+
+    expect(!has(*rig.game.world, floor, Audio_Listener));
+    expect(find_label(ui, "Audio Listener") == null);
+} @test

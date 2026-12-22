@@ -330,6 +330,9 @@ process_input :: (ui: *UI_State) {
     if root.report root.report.events += events.count;
 
     for event: events {
+        // A popup an earlier event closed is gone for this one, so it cannot be clicked or typed into again.
+        update_overlays(ui);
+
         if event.kind == {
             case .MOUSE_MOVE;
                 input.mouse_x = event.x;

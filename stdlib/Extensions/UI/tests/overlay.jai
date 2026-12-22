@@ -215,4 +215,33 @@
         expect(!is_open(probe.popup));
         expect(find_label(*probe.ui, "Done") == null);
     } @test
+
+    // Input waiting in one frame follows the close: nothing reaches a popup an earlier event closed.
+    a_closed_popup_gets_none_of_the_input_queued_after_it :: () {
+        probe: Overlay_Probe;
+
+        overlay_start(*probe);
+        defer free(*probe.ui);
+
+        probe.popup = popup(*probe.ui, .{ 150, 100, 10, 10 }, *probe, (p: *Overlay_Probe) {
+            button("Done", .{ on_click = handler(p, (p: *Overlay_Probe) {
+                p.closes += 1;
+                close_popup(p.popup);
+            }) });
+        });
+        frame(*probe.ui);
+
+        node := find_label(*probe.ui, "Done");
+
+        send_mouse_move(*probe.ui, node.rect.x + node.rect.w / 2, node.rect.y + node.rect.h / 2);
+        send_mouse_down(*probe.ui);
+        send_mouse_up(*probe.ui);
+        send_mouse_down(*probe.ui);
+        send_mouse_up(*probe.ui);
+        send_key(*probe.ui, .ENTER);
+        frame(*probe.ui);
+
+        expect_equal(probe.closes, 1);
+        expect(!is_open(probe.popup));
+    } @test
 }
