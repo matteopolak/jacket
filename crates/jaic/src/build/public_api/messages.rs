@@ -56,13 +56,14 @@ pub(super) fn call(cx: &Call, interp: &mut Interp) -> Result<Rets, Trap> {
 
         if event.kind == crate::build::EVENT_COMPLETE {
             interp.public_api_state.finished.push(ws);
-            interp.public_api_state.last_complete = pointer;
         }
 
         return Ok(Rets::one(pointer));
     }
 
-    Ok(Rets::one(interp.public_api_state.last_complete))
+    // Every intercepted workspace has sent its `COMPLETE`: null, so a loop that waits
+    // `while message` ends.
+    Ok(Rets::one(0))
 }
 
 fn allocate(

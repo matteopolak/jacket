@@ -129,11 +129,8 @@ check_messages :: () -> bool {
         if message.kind == .COMPLETE break;
     }
 
-    // compiler.8: once everything finished, waiting again keeps returning COMPLETE.
-    again := compiler_wait_for_message();
-
-    assert(again.kind == .COMPLETE, "compiler.8: COMPLETE repeats");
-    assert((cast(*Message_Complete) again).error_code == .NONE, "compiler.8: with the last error code");
+    // compiler.8: once everything finished, there are no messages left.
+    assert(!compiler_wait_for_message(), "compiler.8: null after the last COMPLETE");
     compiler_end_intercept(w);
 
     return true;

@@ -195,6 +195,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 
 #### Language and compiler
 
+- `compiler_wait_for_message` returns null after the last `.COMPLETE` instead of repeating it forever.
 - A variable and a constant of one scope sharing a name is a redeclaration error, not a crash.
 - Every `#modify` block of a procedure or struct runs, and `#modify name` calls `name`.
 - `push_context` copies a context given by value, so the block no longer changes the caller's.

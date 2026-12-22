@@ -22,7 +22,6 @@ pub(crate) struct State {
     pub intercepted: Vec<i64>,
     pub cursor: usize,
     pub finished: Vec<i64>,
-    pub last_complete: u64,
     pub link_phases: HashMap<i64, (u64, TypeId, Arc<Schema>)>,
     pub schemas: Vec<super::binding::Shared>,
 }
