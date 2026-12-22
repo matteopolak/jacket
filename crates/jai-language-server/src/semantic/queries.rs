@@ -445,9 +445,10 @@ impl Analysis {
             return None;
         }
 
-        let found = jailint::lint_files(
+        let found = jailint::lint_meaning(
             &mut self.compiler,
-            jailint::Pass::new(&self.summaries, self.complete).meaning_only(),
+            self.summaries.imports(),
+            self.complete,
             &[file],
             &jailint::config::Configs::new(config),
         );

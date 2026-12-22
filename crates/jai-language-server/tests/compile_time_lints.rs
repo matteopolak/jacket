@@ -1,6 +1,6 @@
 //! The lifetime lints know which procedures only compile-time code runs, as the command line
 //! does, although the editor's compile releases the lowered code once it is checked.
-use jai_language_server::{DiagnosticCode, Range, TextChange};
+use jai_language_server::{DiagnosticCode, Range, Stage, TextChange};
 use test_support::lsp::{open_file, position, project};
 
 /// `make` returns a boxed value that points at its own frame; only `#run` calls it, and a
@@ -214,4 +214,48 @@ fn an_edit_before_a_procedure_keeps_the_chains_of_its_summary_in_place() {
     let (fresh, fresh_uri, _) = open_file(&dir, "main.jai");
 
     assert_eq!(edited, lint_details(&fresh, &fresh_uri));
+}
+
+/// The editor's own route after an edit: the quick pass publishes what it can at once, and the
+/// full pass follows. The quick one leaves what the last full pass kept, so the full one still
+/// reuses it, after every edit.
+#[test]
+fn the_quick_pass_leaves_what_the_full_pass_reuses() {
+    let dir = project("quick-pass-reuse", &[("main.jai", CALLED)]);
+    let (mut s, uri, _) = open_file(&dir, "main.jai");
+
+    assert!(s.diagnostics(&uri).is_ok());
+    let at = position(CALLED, CALLED.find("_ = value;").unwrap());
+
+    for version in 2..5 {
+        s.change(
+            &uri,
+            version,
+            &[TextChange {
+                range: Some(Range {
+                    start: at,
+                    end: at,
+                }),
+                range_length: None,
+                text: format!("v{version} := 2;\n_ = v{version};\n"),
+            }],
+        )
+        .unwrap();
+        let quick = s.publications_staged(Stage::Compile);
+
+        assert!(
+            quick[0]
+                .2
+                .iter()
+                .any(|d| d.message.contains("returns the address")),
+            "{quick:#?}"
+        );
+        let before = jailint::statements_reused();
+
+        assert!(s.diagnostics(&uri).is_ok());
+        assert!(
+            jailint::statements_reused() > before,
+            "the full pass after edit {version} reused nothing"
+        );
+    }
 }

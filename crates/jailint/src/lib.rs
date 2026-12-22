@@ -13,18 +13,19 @@ pub mod driver;
 pub mod facts;
 pub mod fix;
 pub mod migrate;
+mod quick;
 pub mod render;
 mod reuse;
 mod rules;
 pub mod syntax;
 
 pub use config::{Config, Level};
+pub use quick::{ImportFacts, lint_meaning};
 
 /// The page of `rule` on the documentation site. Findings and editor diagnostics link to it.
 pub fn rule_url(rule: &str) -> String {
     jaic::lints::rule_url(rule)
 }
-
 
 pub use jaic::lints::{Edit, Fix, Lint, SecondaryLabel};
 pub use jaic::meaning::rules::unused_note::{LINT_NOTES, TOOL_NOTES};
@@ -84,7 +85,6 @@ pub struct Pass<'a> {
     complete: bool,
     entry: Option<FileId>,
     reach: Option<jaic::meaning::rules::unreachable_declaration::Reach>,
-    meaning_only: bool,
 }
 
 impl<'a> Pass<'a> {
@@ -97,17 +97,6 @@ impl<'a> Pass<'a> {
             complete,
             entry: None,
             reach: None,
-            meaning_only: false,
-        }
-    }
-
-    /// Run only the rules `jaic` owns. They read what the compile recorded and nothing the lint
-    /// pass builds, so an editor can publish them as soon as the compile is in.
-    #[must_use]
-    pub fn meaning_only(self) -> Self {
-        Self {
-            meaning_only: true,
-            ..self
         }
     }
 
@@ -150,9 +139,87 @@ pub fn lint_files(
         return Vec::new();
     }
 
+    sort_lints(&mut out);
+    out
+}
+
+/// In the order lints are reported, each finding once.
+fn sort_lints(out: &mut Vec<Lint>) {
     out.sort_by(|a, b| (&a.path, a.start, a.rule).cmp(&(&b.path, b.start, b.rule)));
     out.dedup_by(|a, b| a.path == b.path && a.start == b.start && a.rule == b.rule);
-    out
+}
+
+/// A file as both passes read it.
+struct Source {
+    path: String,
+    text: std::sync::Arc<str>,
+    tokens: jaic::lexer::TokenList,
+    comments: Vec<jaic::lexer::Comment>,
+    ast: jaic::ast::File,
+}
+
+impl Source {
+    /// `file` of `compiler`'s program; `None` when its text does not lex or parse, which leaves
+    /// nothing to lint. Lexes once: the parser hands the tokens back for the rules and
+    /// suppressions.
+    fn read(compiler: &Compiler, file: FileId) -> Option<Self> {
+        let path = compiler.src.sources.get(file).path.to_string();
+        let text = compiler.src.sources.get(file).text.clone();
+        let (tokens, comments, lex_errors) = jaic::lexer::lex_with_trivia(file, &text);
+
+        if !lex_errors.is_empty() {
+            return None;
+        }
+
+        let (ast, tokens) = jaic::parser::parse_tokens(file, &text, tokens);
+
+        Some(Self {
+            path,
+            tokens,
+            comments,
+            ast: ast.ok()?,
+            text,
+        })
+    }
+}
+
+/// The rules `jaic` owns that are on for the file at `at`: the same checks `jaic` runs, over the
+/// facts this pass recorded.
+fn meaning_levels(
+    config: &config::Config,
+    at: &std::path::Path,
+) -> Vec<(&'static jaic::lints::LintInfo, Level)> {
+    jaic::meaning::rules::RULES
+        .iter()
+        .filter_map(|r| jaic::lints::lint(r.name))
+        .map(|info| (info, config.levels.level(info, Some(at))))
+        .filter(|(_, level)| *level != Level::Allow)
+        .collect()
+}
+
+/// What the rules in `meaning` need worked out while the compiler may still change: the
+/// program's unreachable declarations into `state`, and the unused imports of the file.
+fn prepare_meaning(
+    compiler: &mut Compiler,
+    meaning: &[(&'static jaic::lints::LintInfo, Level)],
+    state: &jaic::meaning::State,
+    module_facts: &mut jaic::meaning::rules::unused_import::ModuleFacts,
+    (file, ast, tokens): (FileId, &jaic::ast::File, &jaic::lexer::TokenList),
+    complete: bool,
+) -> Vec<jaic::meaning::rules::unused_import::Unused> {
+    let on = |name| meaning.iter().any(|(info, _)| info.name == name);
+
+    if on("unreachable_declaration") {
+        state.reach.get_or_init(|| {
+            jaic::meaning::rules::unreachable_declaration::analyze(compiler, complete, None)
+        });
+    }
+
+    if !on("unused_import") {
+        return Vec::new();
+    }
+
+    jaic::meaning::rules::unused_import::prepare(compiler, module_facts, file, ast, tokens)
 }
 
 /// [`lint_files`], one file at a time: `sink` receives each file's lints (sorted) as soon as
@@ -173,12 +240,11 @@ pub fn lint_each(
         complete,
         entry,
         reach,
-        meaning_only,
     } = pass;
 
     let mut state = FileState {
         module_facts: jaic::meaning::rules::unused_import::ModuleFacts::new(
-            summaries.take_imports(),
+            summaries.imports().take(),
         ),
         branches: rules::broken_doc_link::Branches::new(compiler.options.stdlib_root()),
         run: rules::RunState::new(
@@ -195,7 +261,6 @@ pub fn lint_each(
         summaries,
         complete,
         entry,
-        meaning_only,
     };
 
     state.run.lifetime_files.extend(files.iter().copied());
@@ -209,7 +274,7 @@ pub fn lint_each(
             sink(file, Vec::new());
         }
 
-        summaries.keep_imports(state.module_facts.kept);
+        summaries.imports().keep(state.module_facts.kept);
 
         return true;
     }
@@ -228,7 +293,7 @@ pub fn lint_each(
         sink(file, out);
     }
 
-    summaries.keep_imports(state.module_facts.kept);
+    summaries.imports().keep(state.module_facts.kept);
     done
 }
 
@@ -240,13 +305,8 @@ struct FileState<'a> {
     summaries: &'a ProgramSummaries,
     complete: bool,
     entry: Option<FileId>,
-    /// Only the rules `jaic` owns run.
-    meaning_only: bool,
 }
 
-/// The lints of `file`, sorted; `None` when `jaic::interrupt` stopped the pass. With `reuse`,
-/// findings the last pass over the file kept are reused where they cannot have changed
-/// (`reuse`); debug builds check the result against a pass that reuses nothing.
 /// The rules `jaic` owns, run over `site`: what they find, minus what a comment silences.
 fn run_meaning_rules(
     meaning: &[(&'static jaic::lints::LintInfo, Level)],
@@ -290,6 +350,51 @@ fn run_meaning_rules(
     }
 }
 
+/// The names in `suppressions` that nothing used, once every rule has had its say: those of
+/// `meaning` and `others`, the other rules that ran.
+fn judge_suppressions(
+    meaning: &[(&'static jaic::lints::LintInfo, Level)],
+    suppressions: &jaic::suppress::Suppressions,
+    others: impl Iterator<Item = &'static str>,
+    complete: bool,
+    path: &str,
+    out: &mut Vec<Lint>,
+) {
+    let Some(&(rule, level)) = meaning.iter().find(|(i, _)| i.name == "unused_suppression") else {
+        return;
+    };
+
+    if !complete {
+        return;
+    }
+
+    let ran: Vec<&str> = others.chain(meaning.iter().map(|(i, _)| i.name)).collect();
+
+    for stale in suppressions.unused(&|name| jaic::suppress::could_judge(name, &ran)) {
+        if suppressions.allows_rule(rule, stale.start) {
+            continue;
+        }
+
+        out.push(Lint {
+            rule: rule.name,
+            level,
+            path: path.to_string(),
+            start: stale.start,
+            end: stale.end,
+            message: format!("`{}` allows nothing here", stale.name),
+            label: None,
+            help: Some("nothing it covers is reported any more; remove it".into()),
+            notes: Vec::new(),
+            secondary: Vec::new(),
+            fix: stale.fix(),
+            alternatives: Vec::new(),
+        });
+    }
+}
+
+/// The lints of `file`, sorted; `None` when `jaic::interrupt` stopped the pass. With `reuse`,
+/// findings the last pass over the file kept are reused where they cannot have changed
+/// (`reuse`); debug builds check the result against a pass that reuses nothing.
 fn lint_file(
     compiler: &mut Compiler,
     state: &mut FileState,
@@ -300,19 +405,16 @@ fn lint_file(
     let complete = state.complete;
     let time_lifetimes = jacket_config::env::LIFETIME_STATS.is_set();
     let mut out = Vec::new();
-    let path = compiler.src.sources.get(file).path.to_string();
-    let text = compiler.src.sources.get(file).text.clone();
-    // Lex once; the parser hands the tokens back for the rules and suppressions.
-    let (tokens, comments, lex_errors) = jaic::lexer::lex_with_trivia(file, &text);
-
-    if !lex_errors.is_empty() {
-        return Some(Vec::new());
-    }
-
-    let (ast, tokens) = jaic::parser::parse_tokens(file, &text, tokens);
-    let Ok(ast) = ast else {
+    let Some(source) = Source::read(compiler, file) else {
         return Some(Vec::new());
     };
+    let Source {
+        path,
+        text,
+        tokens,
+        comments,
+        ast,
+    } = source;
     // Override globs are matched against the canonical path, as `exclude` is. The
     // compiler's file system remembers the answer from when it read the file.
     let at = compiler.src.fs.canonical(std::path::Path::new(&path));
@@ -322,41 +424,22 @@ fn lint_file(
     let wanted: Vec<(&RuleInfo, Level)> = RULES
         .iter()
         .map(|r| (r, config.level_at(r, at)))
-        .filter(|(_, level)| *level != Level::Allow && !state.meaning_only)
-        .collect();
-
-    // The rules `jaic` owns: the same checks `jaic` runs, over the facts this pass recorded.
-    let meaning: Vec<(&'static jaic::lints::LintInfo, Level)> = jaic::meaning::rules::RULES
-        .iter()
-        .filter_map(|r| jaic::lints::lint(r.name))
-        .map(|info| (info, config.levels.level(info, Some(at))))
         .filter(|(_, level)| *level != Level::Allow)
         .collect();
+    let meaning = meaning_levels(config, at);
 
     if wanted.is_empty() && meaning.is_empty() {
         return Some(Vec::new());
     }
 
-    if meaning
-        .iter()
-        .any(|(info, _)| info.name == "unreachable_declaration")
-    {
-        state.run.meaning.reach.get_or_init(|| {
-            jaic::meaning::rules::unreachable_declaration::analyze(compiler, complete, None)
-        });
-    }
-
-    let imports = if meaning.iter().any(|(info, _)| info.name == "unused_import") {
-        jaic::meaning::rules::unused_import::prepare(
-            compiler,
-            &mut state.module_facts,
-            file,
-            &ast,
-            &tokens,
-        )
-    } else {
-        Vec::new()
-    };
+    let imports = prepare_meaning(
+        compiler,
+        &meaning,
+        &state.run.meaning,
+        &mut state.module_facts,
+        (file, &ast, &tokens),
+        complete,
+    );
     let doc_links = if complete && wanted.iter().any(|(r, _)| r.name == "broken_doc_link") {
         rules::broken_doc_link::prepare(compiler, &mut state.branches, file, at, &text)
     } else {
@@ -509,45 +592,16 @@ fn lint_file(
         &mut out,
     );
 
-    // After every other rule has had its say: what no finding used is stale.
-    if complete
-        && let Some(&(rule, level)) = meaning.iter().find(|(i, _)| i.name == "unused_suppression")
-    {
-        let ran: Vec<&str> = wanted
-            .iter()
-            .map(|(r, _)| r.name)
-            .chain(meaning.iter().map(|(i, _)| i.name))
-            .collect();
+    let ran = wanted.iter().map(|(r, _)| r.name);
 
-        for stale in suppressions.unused(&|name| jaic::suppress::could_judge(name, &ran)) {
-            if suppressions.allows_rule(rule, stale.start) {
-                continue;
-            }
-
-            out.push(Lint {
-                rule: rule.name,
-                level,
-                path: path.clone(),
-                start: stale.start,
-                end: stale.end,
-                message: format!("`{}` allows nothing here", stale.name),
-                label: None,
-                help: Some("nothing it covers is reported any more; remove it".into()),
-                notes: Vec::new(),
-                secondary: Vec::new(),
-                fix: stale.fix(),
-                alternatives: Vec::new(),
-            });
-        }
-    }
+    judge_suppressions(&meaning, &suppressions, ran, complete, &path, &mut out);
 
     // A rule that was stopped reported only part of its findings.
     if jaic::interrupt::fired() {
         return None;
     }
 
-    out.sort_by(|a, b| (&a.path, a.start, a.rule).cmp(&(&b.path, b.start, b.rule)));
-    out.dedup_by(|a, b| a.path == b.path && a.start == b.start && a.rule == b.rule);
+    sort_lints(&mut out);
     let (version, _) = run.summary_changes(c);
     let was_reused = reused.is_some();
 

@@ -287,7 +287,7 @@ struct Shared {
     /// What the last pass over each file kept for the next (whole program only).
     findings: Lock<HashMap<jaic::source::FileId, crate::reuse::Kept>>,
     /// What `unused_import` learned of the program's files.
-    imports: Lock<jaic::meaning::rules::unused_import::Kept>,
+    imports: crate::ImportFacts,
 }
 
 /// What the summaries held were built from.
@@ -305,7 +305,7 @@ impl ProgramSummaries {
             held: Lock::default(),
             moved: Lock::default(),
             findings: Lock::default(),
-            imports: Lock::default(),
+            imports: crate::ImportFacts::default(),
         }))
     }
 
@@ -316,7 +316,7 @@ impl ProgramSummaries {
             held: Lock::default(),
             moved: Lock::default(),
             findings: Lock::default(),
-            imports: Lock::default(),
+            imports: crate::ImportFacts::default(),
         }))
     }
 
@@ -420,16 +420,10 @@ impl ProgramSummaries {
         }
     }
 
-    /// What `unused_import` learned of the program's files, taken.
-    pub(crate) fn take_imports(&self) -> jaic::meaning::rules::unused_import::Kept {
-        std::mem::take(&mut *self.0.imports.borrow_mut())
-    }
-
-    /// Keep what `unused_import` learned of the program's files for the next pass.
-    pub(crate) fn keep_imports(&self, kept: jaic::meaning::rules::unused_import::Kept) {
-        if self.0.whole {
-            *self.0.imports.borrow_mut() = kept;
-        }
+    /// What `unused_import` learned of the program's files, which the quick pass
+    /// (`crate::lint_meaning`) shares with the full one.
+    pub fn imports(&self) -> &crate::ImportFacts {
+        &self.0.imports
     }
 
     /// The summaries if a rule already built them.
