@@ -591,7 +591,7 @@ impl JsonSession {
         }
 
         let started = self.session.compile_work().started;
-        let (reports, complete) = self.session.publications_at(stage);
+        let (reports, complete) = self.session.pull_reports(stage);
 
         // A compile made on the way may change a report made before it.
         if complete && self.session.compile_work().started == started {

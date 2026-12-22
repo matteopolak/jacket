@@ -477,7 +477,7 @@ impl Session {
         self.publications_at(Stage::Full).0
     }
 
-    pub(crate) fn publications_at(&self, stage: Stage) -> (Publications, bool) {
+    fn publications_at(&self, stage: Stage) -> (Publications, bool) {
         let _background = self.background();
         let configs = self.lint_configs.iter().map(|(uri, doc)| {
             (
@@ -690,6 +690,35 @@ impl Session {
         self.add_semantic_diagnostics(uri, &mut diagnostics, stage)?;
         diagnostics.sort_by_key(|d| (d.range.start.line, d.range.start.character));
         Ok(diagnostics)
+    }
+
+    /// What a pull of each open document would answer at `stage`, for the reports that ride
+    /// along with another's: one that has a different answer from the file's own pull shows
+    /// errors the file does not have. False when a check did not finish.
+    pub(crate) fn pull_reports(&self, stage: Stage) -> (Publications, bool) {
+        let mut complete = true;
+        let manifests = self.lint_configs.iter().map(|(uri, doc)| {
+            (
+                uri.as_str().to_string(),
+                doc.version,
+                self.manifest_diagnostics(uri),
+            )
+        });
+        let all = self
+            .documents
+            .iter()
+            .filter_map(|(uri, doc)| {
+                if let Ok(diagnostics) = self.diagnostics_at(uri, stage) {
+                    Some((uri.as_str().into(), doc.version, diagnostics))
+                } else {
+                    complete = false;
+                    None
+                }
+            })
+            .chain(manifests)
+            .collect();
+
+        (all, complete)
     }
 
     /// The diagnostics of every open document at `stage`; one whose check did not finish is

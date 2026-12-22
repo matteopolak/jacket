@@ -248,6 +248,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - The editor example no longer redraws on every poll of the language server.
 - Language server hover and go to definition on a polymorph's `$T` list every instance's type.
 - A program of many open files no longer makes the language server recompute them all on each pull.
+- Language server diagnostics of related files match what pulling each file itself reports.
 - The editor example's Problems pane no longer opens by itself when diagnostics appear.
 - The language server reports an error typed into a build program that ran before, and drops it when removed.
 - Errors from `jacket build` and `jacket run` suggest `jacket` commands, such as `jacket run -- ...`, not `jaic` ones.

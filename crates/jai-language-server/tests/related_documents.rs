@@ -142,3 +142,69 @@ fn the_related_files_are_reported_again_only_after_a_change() {
 
     assert!(edited["relatedDocuments"][&main].is_object(), "{edited}");
 }
+
+const ONE: &str = "#load \"shared.jai\";\nflag :: () {}\nmain :: () { use(); }\n";
+const TWO: &str = "#load \"shared.jai\";\nmain :: () { use(); }\n";
+const SHARED: &str = "use :: () {\n    flag();\n}\n";
+
+/// A file of two programs has the errors of both, which a pull of it says. The report that
+/// rides along with a pull of another file must say the same.
+#[test]
+fn a_related_report_says_what_a_pull_of_that_file_says() {
+    let manifest = "[project]\nentry = [\"one.jai\", \"two.jai\"]\n";
+    let files = [("one.jai", ONE), ("two.jai", TWO), ("shared.jai", SHARED)];
+    let mut all = vec![("jacket.toml", manifest)];
+
+    all.extend(files);
+    let dir = project("related-shared", &all);
+    let uri = |name: &str| uri_of(&dir.path().join(name)).as_str().to_string();
+    let mut json = JsonSession::new(Limits::default(), environment());
+
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "capabilities": {"textDocument": {"diagnostic": {"relatedDocumentSupport": true}}},
+            "workspaceFolders": [{"uri": uri_of(dir.path()).as_str(), "name": "w"}]}}),
+    );
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+    );
+
+    for (name, text) in files {
+        send(
+            &mut json,
+            &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+                "textDocument": {"uri": uri(name), "languageId": "jai", "version": 1, "text": text}}}),
+        );
+    }
+
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "id": 2, "method": "workspace/diagnostic",
+            "params": {"previousResultIds": []}}),
+    );
+
+    while json.has_background_work() {
+        json.background_work().unwrap();
+    }
+
+    let pull = |json: &mut JsonSession, id: u64, name: &str| {
+        let answers = send(
+            json,
+            &json!({"jsonrpc": "2.0", "id": id, "method": "textDocument/diagnostic", "params": {
+                "textDocument": {"uri": uri(name)}}}),
+        );
+
+        answers
+            .iter()
+            .find(|m| m["id"] == id)
+            .unwrap_or_else(|| panic!("the pull was not answered: {answers:?}"))["result"]
+            .clone()
+    };
+    let related =
+        pull(&mut json, 3, "one.jai")["relatedDocuments"][uri("shared.jai")]["items"].clone();
+    let direct = pull(&mut json, 4, "shared.jai")["items"].clone();
+
+    assert_eq!(related, direct);
+}
