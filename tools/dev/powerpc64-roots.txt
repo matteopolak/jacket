@@ -1,6 +1,6 @@
 # Stdlib roots whose tests all pass on powerpc64 Linux under qemu-user; CI runs them.
-# Extensions/Desktop is left out: Ubuntu has no big-endian powerpc64 packages (its ppc64el port is little-endian),
-# and the Debian Ports Xlib and Mesa build links and loads under qemu-ppc64 but glXChooseFBConfig returns null.
+# Extensions/Desktop is not listed: it links a Debian Ports root, so CI runs it in a step of its own
+# (tools/ci/ppc64_desktop_root.sh).
 Adpcm
 Atomics
 Base64

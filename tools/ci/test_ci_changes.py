@@ -848,7 +848,7 @@ class Tiers(unittest.TestCase):
         self.assertFalse(parts & {"wasm32", "cross"})
         text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         job = text[text.index("\n  test:\n") : text.index("\n  vscode-extension:\n")]
-        self.assertEqual(job.count("contains(matrix.parts, ',cross,')"), 6)
+        self.assertEqual(job.count("contains(matrix.parts, ',cross,')"), 7)
         self.assertEqual(job.count("contains(matrix.parts, ',wasm32,')"), 1)
 
     def test_the_test_job_selects_steps_by_parts(self):

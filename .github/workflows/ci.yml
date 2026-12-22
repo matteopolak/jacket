@@ -784,6 +784,20 @@ jobs:
           cargo build --locked -p jaic-cli -p jacket
           cd stdlib
           bash ../tools/ci/cross_roots.sh ../tools/dev/powerpc64-roots.txt "qemu-ppc64 -L /usr/powerpc64-linux-gnu" powerpc64-unknown-linux-gnu
+      - name: Linux powerpc64 Desktop
+        id: powerpc64-desktop
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
+        # Extensions/Desktop needs Xlib, GLX and Mesa for big-endian powerpc64, which Ubuntu does not
+        # package: a root from a pinned Debian Ports snapshot, linked against with the cross gcc and
+        # run under qemu-user, against an X server on the runner.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-user gcc-powerpc64-linux-gnu xvfb xauth
+          cargo build --locked -p jaic-cli -p jacket
+          bash tools/ci/ppc64_desktop_root.sh "$RUNNER_TEMP/ppc64-desktop"
+          cd stdlib/Extensions/Desktop
+          JAIC_LINKER="$RUNNER_TEMP/ppc64-desktop/cc" xvfb-run -a "$GITHUB_WORKSPACE/target/debug/jacket" test \
+            --runner "qemu-ppc64 -L $RUNNER_TEMP/ppc64-desktop/root" -- -target powerpc64-unknown-linux-gnu
   vscode-extension:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'vscode-extension')
