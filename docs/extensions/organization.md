@@ -1,15 +1,10 @@
 # How Extensions are organized
 
-`stdlib/Extensions/` holds the replacements for areas of the public stdlib that jaic builds its own way. New public API goes here and nowhere else; the public stdlib keeps its names and signatures. The modules are imported by path (`#import "Extensions/File";`), so the import says which `File` you get.
+`stdlib/Extensions/` holds what jaic builds its own way, including replacements for areas of the public stdlib, and new public API goes there and nowhere else, since the public stdlib keeps its names and signatures. Modules are imported by path (`#import "Extensions/File";`), so the import says which `File` you get.
 
 ## Rules for a module
 
-- **One module per area, complete.** If the area needs a path join, a temp folder or a byte search, the module has it. Code using it does not also import the public `File`, `File_Utilities`, `String` and the like for the same job.
-- **Our own names and shapes.** The public names, signatures and layout are not copied.
-- **Small and safe.** Few entry points; defaults that are correct (whole-file writes replace atomically, listings are sorted, text is UTF-8); failures returned as values.
-- **Built on the platform.** A module uses the operating system or `Basic` primitives and does not wrap the public `File` or `String`.
-- **Names for ending a lifetime.** `free` releases memory now; `close` shuts down a live or reusable resource.
-- **Tests that need a scratch folder** make it with `Extensions/File`'s temp folders and delete it.
+A module covers its area completely, so that code using it doesn't also import the public `File`, `File_Utilities` or `String` for the same job: if the area needs a path join, a temp folder or a byte search, the module has it. Names, signatures and layout are our own rather than copied. It offers few entry points with defaults that are right (whole-file writes replace atomically, listings are sorted, text is UTF-8), returns failures as values and is built on the operating system or `Basic` rather than wrapping the public `File` or `String`. `free` releases memory now and `close` shuts down a live or reusable resource, and tests that need a scratch folder take one from `Extensions/File`'s temp folders and delete it.
 
 ## The area replacements
 
@@ -30,7 +25,7 @@
 
 ## Modules that stand alone
 
-A format, a protocol or a library is not part of a regrouping: `Archive`, `Assets`, `Args`, `Csv`, `Deflate`, `Gltf`, `Grpc`, `Http`, `Image`, `Json`, `Postgres`, `Protobuf`, `Regex`, `Toml`, `Tls`, `Uuid`, `Variant`, `Vt`, `WebSocket`, `Web`, `Jai_Format`, `Raylib`, `SDL3`, `WebGPU`, `Wasi_Runtime`, `Embedded`, `Service`. The same goes for the math and layout family (`Linear`, `Geometry`, `Color`, `Ease`, `Noise`, `Spatial`, `Pack`, `SIMD`), the allocators (`Allocators`: arenas, a stack, `Tlsf` and mimalloc), the audio modules (`Audio`: output, device and file decoding), `Unicode` (large, with its own tables), `Pty`, `UI`, `Desktop` and `Bindings_Generator`.
+A format, a protocol or a library isn't part of a regrouping: `Archive`, `Assets`, `Args`, `Csv`, `Deflate`, `Font`, `Gltf`, `Grpc`, `Http`, `Image`, `Json`, `Postgres`, `Protobuf`, `Regex`, `Toml`, `Tls`, `Udp`, `Uuid`, `Variant`, `Vt`, `WebSocket`, `Web`, `WebGPU`, `Jai_Format`, `Embedded` and `Service`. The same goes for the math and layout family (`Linear`, `Geometry`, `Color`, `Ease`, `Noise`, `Spatial`, `Pack`, `SIMD`), the allocators (`Allocators`: arenas, a stack, `Tlsf` and mimalloc), `Audio` (output, device and file decoding), `Unicode` (large, with its own tables), `Terminal`, `UI` and `Text_Buffer`, `Desktop`, the mobile app modules (`Android_App`, `iOS_App`), the build and tooling ones (`Build_Profile`, `Testing`, `Fuzz`, `Iprof_Trace`, `String_Literal`) and the low-level `Io_Uring`.
 
 ## Not built
 
@@ -41,4 +36,4 @@ A format, a protocol or a library is not part of a regrouping: `Archive`, `Asset
 
 ## Moving an area
 
-A move deletes the old module and moves every example, doc, test and doc comment that used it. It removes the deleted names from `crates/jacket/src/doc/since.tsv`, updates `stdlib/Extensions/README.md` and adds one CHANGELOG line.
+A move deletes the old module and moves every example, doc, test and doc comment that used it, removes the deleted names from `crates/jacket/src/doc/since.tsv`, updates `stdlib/Extensions/README.md` and adds a CHANGELOG line.
