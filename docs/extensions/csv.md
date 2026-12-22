@@ -1,8 +1,99 @@
 # Csv
 
-`#import "Extensions/Csv";` reads and writes RFC 4180 records with bounded memory, and generates codecs for structs at compile time. Delimiter and quote are single ASCII bytes. Input may use LF, CRLF or CR line endings, and an initial UTF-8 BOM is skipped.
+`Extensions/Csv` reads and writes RFC 4180 records in bounded memory and generates codecs for your structs at compile time. `from_csv` decodes a whole document into structs and `to_csv` writes them, while a `Csv_Reader` goes record by record for documents that shouldn't be held in full:
 
-## Compared with other libraries
+```jai
+#import "Basic";
+#import "Extensions/Csv";
+
+Person :: struct {
+    name: string; @csv(name=full-name)
+    age: int;
+    nickname: *string;
+}
+
+main :: () {
+    text := "full-name,age,nickname\r\n\"Lovelace, Ada\",36,\r\n";
+
+    people, error := from_csv(Person, text, .{ header = true });
+    assert(error.kind == .NONE);
+    print("% % %\n", people[0].name, people[0].age, people[0].nickname);
+
+    output, _ := to_csv(people, .{ line_ending = .LF });
+    print("%", output);
+    free(output);
+    free_csv(*people);
+
+    reader := csv_reader(cast([] u8) "a,b\n1,\"2\n3\"\nx,\"y", .{});
+    defer free(*reader);
+    while true {
+        fields, present, failure := next(*reader);
+        if !present {
+            print("% at line %, column %\n", failure.kind, failure.line, failure.column);
+            break;
+        }
+        print("% %\n", fields.count, fields);
+    }
+}
+```
+
+```text
+Lovelace, Ada 36 null
+full-name,age,nickname
+"Lovelace, Ada",36,
+2 ["a", "b"]
+2 ["1", "2\n3"]
+QUOTE at line 4, column 5
+```
+
+Delimiter and quote are single ASCII bytes, input may end lines with LF, CRLF or CR, and a leading UTF-8 BOM is skipped. Text is bytes, with no conversion or normalisation.
+
+## Reading records
+
+`csv_reader(bytes, options)` borrows the input and keeps one decoded record in storage it reuses, so the fields and their array are only valid until the next `next`, which returns the fields, whether there was a record and a `Csv_Error`. `copy(fields)` makes an owned `Csv_Record`, released by `free_csv(*record)`. A final newline doesn't make another record and a blank line is one empty field. In header mode the first record is kept in `reader.header` and duplicate names are rejected. The reader's own storage comes from the allocator current when it was made and `free(*reader)` releases it, while `next(*reader,, temp)` only moves the decoded row elsewhere. A reader is also iterable, `for person, index: reader`, and `reader.error` afterwards says why the loop ended, `.NONE` being the end of the input.
+
+For input that arrives in pieces, pass a `Csv_Source`, which is Json's source type: `fill(data, buffer)` writes into the buffer and returns the byte count, zero at the end, with an empty error string. A nonempty error, a negative count or one larger than the buffer is `SOURCE`.
+
+```jai fragment
+reader := csv_reader(Csv_Source.{ *state, fill }, .{ header = true });
+```
+
+Tokens may be split at any byte. The reader reads into a window of its own, 8192 bytes at first and larger once a record needs it, allocated at the first read, and it neither closes nor frees the source, so memory stays bounded by one record, its field metadata, the header and one window.
+
+## Typed rows
+
+`csv_reader(Person, input_or_source, options)` makes a `Csv_Reader(Person)` whose `next` returns a `Person`, and `from_csv` and `write_csv(*builder, rows, options)` use the same mapping. Without a header, fields follow declaration order, skipping constants and `@csv(skip)` members. With one, each member is found by name (or `@csv(name=...)`) on the first row and later rows read by column number, so a missing column fails with `HEADER` on the first row rather than on a document with only a header, and extra columns are allowed.
+
+Integers are range-checked, floats keep round-trip precision when written, booleans are `true` and `false` and strings are owned. A pointer to one of these is optional, an empty cell becoming null, while an empty cell for a plain number fails. Declared initializers survive a failure before their field is read. `free_csv(*row)` releases decoded values and optional pointers and leaves skipped fields to you.
+
+Plain integers of up to 18 digits and short decimals without an exponent are parsed in place, and anything else goes through `string_to_int` or `string_to_float`, with the same result.
+
+## Options
+
+`Csv_Options` defaults to a comma, a double quote, no header, no trimming, strict quotes, any row width and CRLF output.
+
+- `lax_quotes` takes quotes inside an unquoted field literally, as Python's `csv` does, though text after a closing quote is still an error.
+- `trim` strips spaces and tabs from unquoted fields and accepts them after a closing quote; quoted whitespace is data.
+- `require_equal_width` holds every record, the header included, to the first one's width.
+- `borrow` makes a typed row's strings slices of the input where the field needed no unquoting, saving an allocation per string. The input must be a slice (a source fails with `OPTIONS`) and outlive the rows, which must not go through `free_csv(*row)`; decode into `temp` or an arena and reset it, or use `free_csv(*reader, *row)`, which frees only the copies and optional pointers. Untyped records are borrowed already.
+
+| Limit | Default | Counts |
+| --- | --- | --- |
+| `max_field_bytes` | 1 MiB | decoded bytes |
+| `max_fields` | 16384 | fields per record |
+| `max_record_bytes` | 16 MiB | bytes as written, delimiters, quotes and line ending included, the BOM not |
+
+Limits are nonnegative, with a positive field count and record size. Trimming may discard leading whitespace before the field limit applies, though the record limit still bounds it. Delimiter and quote must differ and can't be NUL, CR, LF or non-ASCII.
+
+## Errors
+
+A `Csv_Error` has a kind, a static message, a byte offset, and a line and byte column from 1, with CRLF counting once, also inside quotes; typed errors add `column_name`. The kinds are `OPTIONS`, `QUOTE`, `FIELD_LIMIT`, `FIELD_COUNT`, `RECORD_LIMIT`, `WIDTH`, `SOURCE`, `TYPE` and `HEADER`. No error owns storage, names from the header last until the reader is freed and the end of input is `present = false` with `NONE`. A failure ends that reader.
+
+## Writing
+
+`write_csv(*builder, fields, options)` validates before appending, quotes fields containing the delimiter, a quote, CR or LF (and surrounding space when `trim` is on), doubles quotes and ends lines with `line_ending`, `CRLF`, `LF` or `CR`. An empty record array is rejected and one empty field is an empty line. Writing typed rows emits a header then each struct, so a failure can leave earlier records in the builder.
+
+## Compared with rluba/jai-csv
 
 | | Csv | [rluba/jai-csv](https://github.com/rluba/jai-csv) |
 | --- | --- | --- |
@@ -28,124 +119,4 @@
 Time per iteration; the ratio is to jacket, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-02; jacket f93816aee; `library_compare.py csv --libraries jacket,jacket_borrow,jaicsv`.
 <!-- /bench-results:csv -->
 
-`benchmarks/compare/csv` reads two files of about 50 MB and a million rows, and writes 100,000 records. "Quoted" repeats one row with a quoted comma and doubled quotes; "plain" has varied ids, names, numbers and notes, with a quoted comma in one row of twenty. The files use LF endings so jai-csv can read them, and both libraries must produce the same counts, rows and bytes before the timer starts. jai-csv "records" calls `csv_consume_col` per field; "typed" uses `csv_parse` into the same struct without the `bool` column. `jacket_borrow` is Csv with `borrow = true`. See library comparisons.
-
-## Reading records
-
-```jai
-r := csv_reader(cast([] u8) "name,age\r\nAda,36\r\n", .{header = true});
-defer free(*r);
-fields, present, error := next(*r);
-assert(present && error.kind == .NONE && fields[0] == "Ada");
-```
-
-- The reader keeps one decoded record in reusable storage. Fields and their array are views valid until the next call; `copy(fields)` makes an owned `Csv_Record`, released with `free_csv(*record)`.
-- The input slice stays borrowed.
-- A final newline does not produce another record. A blank line is one empty field.
-- Header mode keeps a copy of the first record in `reader.header` and rejects duplicate names.
-- The reader's own storage (header, column map, buffers) comes from the allocator current at creation and is released by `free(*reader)`. `next(*r,, temp)` only moves the decoded row to another allocator.
-
-### Chunked input
-
-`Csv_Source` is Json's source type: `fill(data: *void, buffer: [] u8) -> s64, string`. Fill the buffer and return the byte count (zero for EOF) and an empty error string. A nonempty error, a negative count or a count larger than the buffer gives `SOURCE`.
-
-```jai,ignore
-r := csv_reader(Csv_Source.{*state, fill}, .{header = true});
-```
-
-- Tokens may be split at any byte boundary.
-- The reader reads into its own window: 8192 bytes at first, larger once a record needs more. The window is allocated at the first read and released by `free(*reader)`.
-- It neither closes nor frees the source.
-- Memory is bounded by one record, field metadata, the optional header and one window; the input is never gathered.
-
-## Options
-
-`Csv_Options` defaults to a comma, a double quote, no header, no trimming, strict quotes, any row width and CRLF output.
-
-- **`lax_quotes = true`** takes quotes inside unquoted fields literally, as Python csv does. Text after a closing quote is an error either way.
-- **`trim = true`** strips ASCII spaces and tabs from unquoted fields and accepts them after a closing quote. Quoted whitespace stays data.
-- **`require_equal_width`** compares every record, the header included, with the first.
-- **`borrow = true`** makes a typed row's strings (and the strings behind its `*string` members) slices of the input when the field needed no unquoting, saving one allocation per string field.
-  - It needs a slice input; `csv_reader(Row, source, ...)` with `borrow` fails with `OPTIONS`.
-  - Untyped records are borrowed already.
-  - The input must outlive the rows. Do not pass a borrowed row to `free_csv(*row)`: decode into `temp` or an arena and reset that, or use `free_csv(*reader, *row)`, which frees the optional pointers and the strings that were copied (a field with doubled quotes), and leaves the slices.
-
-```jai
-reader := csv_reader(Person, input, .{header = true, borrow = true});
-defer free(*reader);
-person, present, error := next(*reader,, temp);
-// person.name points into `input`
-reset_temporary_storage();
-```
-
-### Limits
-
-| Limit | Default | Counts |
-| --- | --- | --- |
-| `max_field_bytes` | `1 << 20` | Decoded bytes |
-| `max_fields` | `16384` | Fields per record |
-| `max_record_bytes` | `16 << 20` | Wire bytes, including delimiters, quotes and the line ending, excluding the initial BOM |
-
-- Limits must be nonnegative, with a positive field count and record size.
-- Trimming can discard leading whitespace before the field limit applies; the record limit still bounds that work.
-- Delimiter and quote must differ and cannot be NUL, CR, LF or non-ASCII.
-- Input is UTF-8 bytes, with no encoding conversion or normalization.
-
-## Errors
-
-`Csv_Error` holds a kind, a static message, a zero-based byte offset, and a one-based line and byte column. CRLF counts as one line break, also inside quotes. Typed errors also name the column. Kinds are `OPTIONS`, `QUOTE`, `FIELD_LIMIT`, `FIELD_COUNT`, `RECORD_LIMIT`, `WIDTH`, `SOURCE`, `TYPE` and `HEADER`.
-
-- No error owns storage. Column names from the header last until the reader is freed.
-- EOF is `present = false` with `NONE`.
-- A failure is terminal for that reader.
-
-## Writing records
-
-`write_csv(*builder, fields, options)` validates before appending. It quotes fields that contain the delimiter, quote, CR or LF, doubles quotes, and protects surrounding whitespace when trimming is on. `line_ending` selects `CRLF`, `LF` or `CR`. An empty record array is rejected; one empty field is written as an empty line.
-
-## Typed rows
-
-```jai
-Person :: struct {
-    name: string; @csv(name=full-name)
-    age: int;
-    nickname: *string;
-    local: int; @csv(skip)
-}
-r := csv_reader(Person, cast([] u8) "full-name,age,nickname\nAda,36,\n", .{header = true});
-defer free(*r);
-person, present, error := next(*r);
-assert(present && error.kind == .NONE && person.nickname == null);
-free_csv(*person);
-```
-
-`csv_reader(Row, input_or_source, options)` makes a `Csv_Reader(Row)`, whose `next(*r)` returns `Row, bool, Csv_Error`. A reader without a row type (`Csv_Reader`, which is `Csv_Reader(void)`) returns `[] string, bool, Csv_Error`. `free(*reader)` and the writers work for both. `Csv_Reader(Row)` wraps the untyped state (`Csv_Core`) through `#as using`, so `error`, `header` and `options` read the same on both.
-
-A reader is iterable; `reader.error` says afterwards why the loop ended (`.NONE` at the end of the input):
-
-```jai
-for person, index: r {
-    defer free_csv(*person);
-    print("%: %\n", index, person.name);
-}
-if r.error.kind != .NONE print("%\n", r.error.message);
-```
-
-### Matching fields to columns
-
-- Without a header, fields follow declaration order, excluding constants and skipped members.
-- With a header, each member is looked up once, on the first row; later rows read by column number.
-- A member missing from the header fails with `HEADER` on the first row, not on a header-only document.
-- Extra columns are allowed.
-
-### Field types
-
-- Integers are range-checked. Floats keep round-trip precision when written. Booleans are `true` and `false`. Decoded strings are owned.
-- Pointers to these scalar types are optional: an empty cell becomes null. An empty cell for a nonoptional number fails.
-- Declared initializers stay when a failure comes before a field is read. `free_csv(*row)` leaves default storage alone and resets decoded members.
-
-`read_cell` parses plain integers (up to 18 digits) and short plain decimals (up to 15 digits for `float64`, 7 for `float32`, no exponent) in place. Anything else (white space, values near the type's limits, exponents, `inf`) goes to `string_to_int` or `string_to_float`. Both give the same result; `numbers_read_like_the_general_readers` checks it.
-
-### Writing rows
-
-`write_csv(*builder, rows, options)` emits a header, then the structs, one record at a time, so a failure can leave earlier records in the builder. Release typed values and optional pointers with `free_csv(*row)`; skipped fields stay with the caller.
+`benchmarks/compare/csv` reads two files of about 50 MB and a million rows and writes 100,000 records, "quoted" repeating a row with a quoted comma and doubled quotes and "plain" having varied ids, names, numbers and notes with a quoted comma in one row of twenty. The files end lines with LF so jai-csv can read them, and both libraries have to give the same counts, rows and bytes before timing starts. jai-csv "records" calls `csv_consume_col` per field and "typed" uses `csv_parse` into the same struct without the `bool` column, and `jacket_borrow` is Csv with `borrow = true`.
