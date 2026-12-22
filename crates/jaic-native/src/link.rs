@@ -110,7 +110,7 @@ fn library_group(
 }
 
 /// The folder whose `<name>.framework` folders are the Apple frameworks a build for `target` (`None`:
-/// the host) links: the Mac's own, or the iOS SDK's for an iOS target. `None` when there are none to
+/// the host) links: the Mac's own for either of its CPUs, or the iOS SDK's for an iOS target. `None` when there are none to
 /// link (another OS, or an iOS target whose SDK is missing, which the linker lookup reports).
 fn framework_dir(target: Option<BuildTarget>) -> Option<PathBuf> {
     let target = target.unwrap_or_else(BuildTarget::host);
@@ -124,7 +124,7 @@ fn framework_dir(target: Option<BuildTarget>) -> Option<PathBuf> {
         .map(|sdk| sdk.join("System/Library/Frameworks"));
     }
 
-    (cfg!(target_os = "macos") && target == BuildTarget::host())
+    (cfg!(target_os = "macos") && target.is_macos())
         .then(|| PathBuf::from("/System/Library/Frameworks"))
 }
 
@@ -796,6 +796,16 @@ mod coverage_runtime_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_build_for_either_mac_cpu_links_the_macs_frameworks() {
+        for triple in ["x86_64-apple-darwin", "aarch64-apple-darwin"] {
+            let target = BuildTarget::parse(triple).unwrap();
+
+            assert!(framework_dir(Some(target)).is_some(), "{triple}");
+        }
+    }
 
     /// The crash runtime is declared by three modules, each with its own relative path.
     #[test]
