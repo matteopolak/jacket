@@ -198,6 +198,8 @@ mod meaning_gate;
 mod meaning_variants;
 #[path = "meta_op_names.rs"]
 mod meta_op_names;
+#[path = "metaprogram_reports.rs"]
+mod metaprogram_reports;
 #[path = "mixed_comparisons.rs"]
 mod mixed_comparisons;
 #[path = "module_this.rs"]
