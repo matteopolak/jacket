@@ -8,16 +8,17 @@ values_equal :: (left: Any, right: Any) -> bool {
     ta := a.type;
     tb := b.type;
 
-    if ta.type == .INTEGER || ta.type == .ENUM {
-        if tb.type != .INTEGER && tb.type != .ENUM return false;
-        return integers_equal(a, b);
+    if is_integral(a) && is_integral(b) return integers_equal(a, b);
+
+    // An enum is a number beside an integer, not beside a float.
+    if is_number(a) && is_number(b) && ta.type != .ENUM && tb.type != .ENUM {
+        comparable, order := number_order(a, b);
+        return comparable && order == 0;
     }
 
     if ta.type != tb.type return false;
 
     if ta.type == {
-        case .FLOAT;
-            return float_value(a) == float_value(b); // jailint: allow(float_equality) equal means exactly equal
         case .BOOL;
             return (cast(*bool) a.value_pointer).* == (cast(*bool) b.value_pointer).*;
         case .STRING;
@@ -68,7 +69,7 @@ describe_difference :: (got: Any, want: Any) -> string {
 
     if g.type.type == .ARRAY && w.type.type == .ARRAY return array_difference(g, w);
 
-    if g.type.type != w.type.type && !(is_integral(g) && is_integral(w)) {
+    if g.type.type != w.type.type && !(is_number(g) && is_number(w)) {
         return tprint("got a % (%), want a % (%)", type_name(g), g, type_name(w), w);
     }
 
@@ -98,6 +99,10 @@ underlying :: (original: Any) -> Any {
 
 is_integral :: (value: Any) -> bool {
     return value.type.type == .INTEGER || value.type.type == .ENUM;
+}
+
+is_number :: (value: Any) -> bool {
+    return is_integral(value) || value.type.type == .FLOAT;
 }
 
 type_name :: (value: Any) -> string {
@@ -154,6 +159,59 @@ integers_equal :: (a: Any, b: Any) -> bool {
 float_value :: (value: Any) -> float64 {
     if value.type.runtime_size == 4 return (cast(*float32) value.value_pointer).*;
     return (cast(*float64) value.value_pointer).*;
+}
+
+// -1, 0 or 1 for the number `a` below, equal to or above the number `b`, comparing the values themselves: neither is
+// converted to the other's type, so no two different numbers come out equal. NaN is not comparable.
+number_order :: (a: Any, b: Any) -> (comparable: bool, order: s64) {
+    if is_integral(a) && is_integral(b) {
+        x := integer_value(a);
+        y := integer_value(b);
+
+        if x.negative != y.negative return true, ifx x.negative then -1 else 1;
+        if x.magnitude == y.magnitude return true, 0;
+
+        return true, ifx (x.magnitude < y.magnitude) != x.negative then -1 else 1;
+    }
+
+    if is_integral(b) {
+        comparable, order := number_order(b, a);
+        return comparable, -order;
+    }
+
+    if is_integral(a) return integer_float_order(integer_value(a), float_value(b));
+
+    x := float_value(a);
+    y := float_value(b);
+
+    if x < y return true, -1;
+    if x > y return true, 1;
+
+    return x <= y && x >= y, 0;
+}
+
+integer_float_order :: (x: Integer, y: float64) -> (comparable: bool, order: s64) {
+    negative := y < 0;
+
+    if y != y return false, 0; // NaN.
+    if x.negative != negative return true, ifx x.negative then -1 else 1;
+
+    // Same sign: compare the magnitudes, the whole part of `y` first. From 2^64 up it is above every integer.
+    size := ifx negative then -y else y;
+    order: s64 = -1;
+
+    if size < 18446744073709551616.0 {
+        whole := cast,no_check(u64) size;
+
+        if x.magnitude > whole {
+            order = 1;
+        } else if x.magnitude == whole {
+            // A float with a fraction is below 2^53, where `whole` converts back exactly.
+            order = ifx size > cast(float64) whole then -1 else 0;
+        }
+    }
+
+    return true, ifx negative then -order else order;
 }
 
 memory_equal :: (a: *void, b: *void, count: s64) -> bool {

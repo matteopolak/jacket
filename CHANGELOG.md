@@ -146,6 +146,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 
 #### Standard library
 
+- `Extensions/Testing` compares integers with floats by value, without rounding.
 - `Regex` no longer breaks on later calls after one that was given `,, temp`.
 - `Build_Options.Os_Version` names the type of `minimum_os_version`.
 - `Android/Toolchain` takes `SDK_LEVEL` and `ENABLE_ARM_LSE` as program parameters.

@@ -29,7 +29,7 @@ Further notes set options for `jacket test`: `@timeout(5)`, `@only(.LINUX,.MACOS
 
 Checks report at the line they are written on and return whether they held: `expect`, `expect_equal`, `expect_near`, `expect_null`, `expect_not_null`, `assert_that` and `expect_snapshot`. Each `require_` form also returns from the calling procedure.
 
-`expect_equal` compares numbers by value, strings by bytes, arrays and structs element by element, and pointers by address. A failure shows the first differing byte, a line diff for multi-line strings, the differing indexes, or the path of the first differing member.
+`expect_equal` compares numbers by value (an integer and a float without rounding either), strings by bytes, arrays and structs element by element, and pointers by address. A failure shows the first differing byte, a line diff for multi-line strings, the differing indexes, or the path of the first differing member.
 
 ### Subtests with `*Test`
 

@@ -21,6 +21,46 @@ numbers_of_any_width_compare_by_value :: () {
     expect_equal(2.5, 2.5);
 } @test
 
+integers_and_floats_compare_by_value :: () {
+    fourteen: float64 = 14;
+
+    expect_equal(fourteen, 14);
+    expect_equal(14, cast(float32) 14);
+    expect_equal(cast(u8) 3, 3.0);
+    expect_equal(-2, -2.0);
+    expect_equal(0, -0.0);
+    expect_equal(float64.[1, 2], s64.[1, 2]);
+    expect_equal(cast(u64) 9223372036854775808, 9223372036854775808.0);
+    assert_that(fourteen, is(14));
+    assert_that(cast(float32) 0.5, is(cast(float64) 0.5));
+} @test
+
+a_comparison_of_an_integer_and_a_float_loses_no_precision :: () {
+    // 2^53 + 1 has no float64, and rounding it would make these equal.
+    two_to_53 := cast(float64) 9007199254740992;
+
+    assert_that(9007199254740993, not(is(two_to_53)));
+    assert_that(9007199254740993, greater_than(two_to_53));
+    assert_that(two_to_53, less_than(9007199254740993));
+    assert_that(cast(u64) 0xFFFF_FFFF_FFFF_FFFF, less_than(18446744073709551616.0));
+    assert_that(cast(s64) 0x8000_0000_0000_0000, is(-9223372036854775808.0));
+    assert_that(3, not(is(3.5)));
+    assert_that(3, less_than(3.5));
+    assert_that(-3, greater_than(-3.5));
+    assert_that(0, greater_than(-0.5));
+    assert_that(-1, not(is(cast(u64) 0xFFFF_FFFF_FFFF_FFFF)));
+
+    zero := 0.0;
+    nan := zero / zero;
+
+    assert_that(0, not(is(nan)));
+    assert_that(0, not(less_than(nan)));
+} @test
+
+a_fraction_is_not_the_integer_below_it :: () {
+    expect_equal(14.5, 14);
+} @test @should_fail(want:)
+
 strings_arrays_and_structs_compare_by_value :: () {
     expect_equal(tprint("a%", "b"), "ab");
     expect_equal(s32.[1, 2, 3], s32.[1, 2, 3]);
