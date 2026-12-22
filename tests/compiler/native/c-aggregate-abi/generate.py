@@ -148,6 +148,13 @@ def value(k, scalar, c):
     return f"(({SCALARS[scalar][0]}) ({expr}))" if c else f"cast({j}) ({expr})"
 
 
+# A `float` on the stack before the struct and one after it, where Apple's arm64 packs them.
+_DOUBLES = [(f"d{i}", i) for i in range(1, 9)]
+_C_DOUBLES = ", ".join(f"double {p}" for p, _ in _DOUBLES)
+_J_DOUBLES = ", ".join(f"{p}: float64" for p, _ in _DOUBLES)
+_NARROW_OK = " && ".join(f"{p} == {v}" for p, v in _DOUBLES + [("f", 9), ("g", 10)])
+
+
 def emit(shape):
     name, ty, big = shape
     decls = ([], [])
@@ -181,6 +188,13 @@ def emit(shape):
             f"int passd_{name}(int (*cb)(double, double, double, double, double, double, double, double, {T}, int), int seed) {{\n"
             f"    return cb(1, 2, 3, 4, 5, 6, 7, 8, ret_{name}(seed), seed);\n}}"
         )
+    if not big:
+        c.append(f"int checknarrow_{name}({_C_DOUBLES}, float f, {T} s, float g, int seed) {{\n    return {_NARROW_OK} && check_{name}(s, seed);\n}}")
+        ds = ", ".join(["double"] * 8)
+        c.append(
+            f"int passnarrow_{name}(int (*cb)({ds}, float, {T}, float, int), int seed) {{\n"
+            f"    return cb(1, 2, 3, 4, 5, 6, 7, 8, 9, ret_{name}(seed), 10, seed);\n}}"
+        )
     j = []
     j += decls[1]
     j.append(f"ret_{name} :: (seed: s32) -> {T} #foreign shapes;")
@@ -195,6 +209,14 @@ def emit(shape):
         j.append(f"passfar_{name} :: (cb: ({longs_j}, r: {T}, d: float64, seed: s32) -> s32 #c_call, seed: s32) -> s32 #foreign shapes;")
         ds = ", ".join(f"d{i}: float64" for i in range(1, 9))
         j.append(f"passd_{name} :: (cb: ({ds}, r: {T}, seed: s32) -> s32 #c_call, seed: s32) -> s32 #foreign shapes;")
+    if not big:
+        params = f"{_J_DOUBLES}, f: float32, r: {T}, g: float32, seed: s32"
+        j.append(f"checknarrow_{name} :: ({params}) -> s32 #foreign shapes;")
+        j.append(f"passnarrow_{name} :: (cb: ({params}) -> s32 #c_call, seed: s32) -> s32 #foreign shapes;")
+        j.append(
+            f"\ncb_narrow_{name} :: ({params}) -> s32 #c_call {{\n"
+            f"    return cast(s32) ifx {_NARROW_OK} && is_{name}(r, seed) then 1 else 0;\n}}"
+        )
     j.append(f"\nmake_{name} :: (seed: s32) -> {T} #c_call {{\n    r: {T};\n{j_sets}\n    return r;\n}}")
     j.append(f"\nis_{name} :: (r: {T}, seed: s32) -> bool #c_call {{\n    return {j_checks};\n}}")
     if not big:
@@ -229,6 +251,8 @@ def emit(shape):
             f'    if !passtail_{name}(cb_tail_{name}, 7) fail("{name}: callback argument after five integers");',
             f'    if !passfar_{name}(cb_far_{name}, 7) fail("{name}: callback argument after seven integers");',
             f'    if !passd_{name}(cb_dbl_{name}, 7) fail("{name}: callback argument after eight doubles");',
+            f'    if !passnarrow_{name}(cb_narrow_{name}, 7) fail("{name}: callback argument after a float on the stack");',
+            f'    if !checknarrow_{name}(1, 2, 3, 4, 5, 6, 7, 8, 9, make_{name}(7), 10, 7) fail("{name}: argument after a float on the stack");',
         ]
     if name in dict(ALIGNED_SHAPES):
         # The aggregate after an odd number of integers, with one integer register left, and on the

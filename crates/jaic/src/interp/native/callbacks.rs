@@ -590,12 +590,21 @@ fn invoke(
             Passing::Registers(pieces) => {
                 incoming.exhaust(&pieces);
 
-                if stack_aligned(&pieces, layout) {
-                    incoming.align_stack();
-                }
+                if super::packed_floats(&pieces) {
+                    for p in &pieces {
+                        let v = incoming.packed(4);
 
-                for w in &mut buffer {
-                    *w = incoming.stack();
+                        // SAFETY: the buffer holds `layout.size` bytes.
+                        unsafe { write_bytes(base + p.offset, v, 4) };
+                    }
+                } else {
+                    if stack_aligned(&pieces, layout) {
+                        incoming.align_stack();
+                    }
+
+                    for w in &mut buffer {
+                        *w = incoming.stack();
+                    }
                 }
             }
             Passing::ByVal => {

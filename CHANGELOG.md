@@ -197,6 +197,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - The unused import lint counts a name written after a no-break space.
 - `cast,no_check(float64).25` compiles: a literal may start with a dot after a cast with flags.
 - A rebuild with a warm cache no longer crashes with `struct not laid out`.
+- `jaic -interp` passes Apple arm64 float structs on the stack to C correctly.
 - Jai libraries and programs built by different backends now agree on procedures with many results.
 - macOS arm64 programs with over 8 MiB of constants, such as a font, no longer crash or fail to build.
 - On Windows, relative source paths and `#filepath` work where real paths cannot be resolved, as in sandboxes.

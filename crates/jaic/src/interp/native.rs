@@ -571,6 +571,12 @@ fn stack_aligned(pieces: &[Piece], layout: &AggLayout) -> bool {
 /// ABI packs those smaller than 8 bytes at their own size and alignment (`Regs::packed`).
 const PACKED_STACK: bool = VARARGS_ON_STACK;
 
+/// Whether an aggregate that went to the stack lies there as its `float`s packed, not in 8-byte
+/// slots: a struct of `float`s on Apple's arm64.
+fn packed_floats(pieces: &[Piece]) -> bool {
+    PACKED_STACK && pieces.iter().all(|p| p.ty == PieceTy::F32)
+}
+
 /// The arguments of one call: integer and floating-point registers, then 8-byte stack slots
 /// in argument order.
 struct Regs {
@@ -1029,6 +1035,17 @@ fn call_with_unkept(addr: u64, args: &[u64], sig: &Sig, plan: &Plan) -> Result<R
             }
             Passing::Registers(pieces) if !regs.fits(pieces, layout) => {
                 regs.exhaust(pieces);
+
+                if packed_floats(pieces) {
+                    for p in pieces {
+                        // SAFETY: `a` points at the aggregate, `layout.size` bytes long.
+                        let v = unsafe { read_bytes(a + p.offset, 4) };
+
+                        regs.packed(v, 4)?;
+                    }
+
+                    continue;
+                }
 
                 if stack_aligned(pieces, layout) {
                     regs.align_stack()?;
