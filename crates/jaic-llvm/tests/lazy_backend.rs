@@ -1,39 +1,14 @@
 //! The code generation library (`jaic-backend`) writes the same object a direct `jaic-llvm` call
 //! does, and the loader refuses what is not that library.
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::path::PathBuf;
 
 use jaic_native::backend;
-use test_support::{TempDir, backend as support};
+use test_support::{TempDir, backend as support, toolchain};
 
 /// `libjaic_backend` of this build, built here when the test run did not (`cargo test` builds a
-/// cdylib crate's tests, not its library). It goes to this test's target directory, which a
-/// runner such as `cargo llvm-cov` passes as an argument rather than through `CARGO_TARGET_DIR`.
+/// cdylib crate's tests, not its library).
 fn library() -> PathBuf {
-    let target = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .parent()
-        .expect("the scratch directory is inside the target directory");
-    let status = Command::new(env!("CARGO"))
-        .args([
-            "build",
-            "--quiet",
-            "--locked",
-            "-p",
-            "jaic-backend",
-            "--target-dir",
-        ])
-        .arg(target)
-        .status()
-        .expect("run cargo");
-
-    assert!(status.success(), "cargo build -p jaic-backend failed");
-    let exe = std::env::current_exe().expect("test executable");
-
-    // The profile directory (`target/debug`) is an ancestor of the test executable.
-    exe.ancestors()
-        .map(|dir| dir.join(backend::library_name()))
-        .find(|library| library.is_file())
-        .unwrap_or_else(|| panic!("no {} above {}", backend::library_name(), exe.display()))
+    toolchain::workspace_file("jaic-backend", &[], backend::library_name())
 }
 
 #[test]

@@ -446,9 +446,32 @@ pub fn workspace_bin(package: &str, bin: &str) -> PathBuf {
 }
 
 /// Runs `cargo build` for the binary `bin` of `package` in the target directory and profile of
-/// the running test and returns its path. Test processes that run at once take turns on a lock
-/// file in the target directory, and the build leaves a binary that is up to date as it was.
+/// the running test and returns its path.
 fn build_workspace_bin(package: &str, bin: &str) -> PathBuf {
+    workspace_file(
+        package,
+        &["--bin", bin],
+        &format!("{bin}{}", std::env::consts::EXE_SUFFIX),
+    )
+}
+
+/// The file `file_name` that `cargo build -p package <args>` writes in the target directory and
+/// profile of the running test, built now. Test processes that run at once take turns on a lock
+/// file in the target directory, and a build that is up to date leaves the file as it was.
+///
+/// The path is the one cargo reports: with `CARGO_BUILD_TARGET` set, it is a folder per triple
+/// deeper than the target directory suggests.
+///
+/// ```no_run
+/// let name = jaic_native::backend::library_name();
+/// let library = test_support::toolchain::workspace_file("jaic-backend", &[], name);
+/// ```
+///
+/// # Panics
+///
+/// When the build fails or reports no such file, naming the command.
+#[must_use]
+pub fn workspace_file(package: &str, args: &[&str], file_name: &str) -> PathBuf {
     let profile_dir = profile_dir();
     let target = profile_dir
         .parent()
@@ -463,7 +486,8 @@ fn build_workspace_bin(package: &str, bin: &str) -> PathBuf {
         folder
     };
     let command = format!(
-        "cargo build --locked -p {package} --bin {bin} --profile {profile} --target-dir {}",
+        "cargo build --locked -p {package} {} --profile {profile} --target-dir {}",
+        args.join(" "),
         target.display()
     );
     let lock = std::fs::OpenOptions::new()
@@ -476,24 +500,26 @@ fn build_workspace_bin(package: &str, bin: &str) -> PathBuf {
     lock.lock()
         .unwrap_or_else(|e| panic!("cannot take the build lock in {}: {e}", target.display()));
 
-    let status = unsanitized(Command::new("cargo").args([
+    let output = unsanitized(Command::new("cargo").args([
         "build",
         "--quiet",
         "--locked",
+        "--message-format=json-render-diagnostics",
         "-p",
         package,
-        "--bin",
-        bin,
         "--profile",
         profile,
     ]))
+    .args(args)
     .arg("--target-dir")
     .arg(target)
-    .status()
+    .stderr(std::process::Stdio::inherit())
+    .output()
     .unwrap_or_else(|e| panic!("cannot run `{command}`: {e}"));
 
-    assert!(status.success(), "`{command}` failed");
-    let path = profile_dir.join(format!("{bin}{}", std::env::consts::EXE_SUFFIX));
+    assert!(output.status.success(), "`{command}` failed");
+    let path = artifact_named(&String::from_utf8_lossy(&output.stdout), file_name)
+        .unwrap_or_else(|| panic!("`{command}` did not report a `{file_name}`"));
 
     assert!(
         path.is_file(),
@@ -501,6 +527,18 @@ fn build_workspace_bin(package: &str, bin: &str) -> PathBuf {
         path.display()
     );
     path
+}
+
+/// The file called `file_name` among those cargo's JSON `messages` report as built.
+fn artifact_named(messages: &str, file_name: &str) -> Option<PathBuf> {
+    messages
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .filter(|message| message["reason"] == "compiler-artifact")
+        .filter_map(|message| message["filenames"].as_array().cloned())
+        .flatten()
+        .filter_map(|file| file.as_str().map(PathBuf::from))
+        .find(|path| path.file_name().is_some_and(|name| name == file_name))
 }
 
 /// The C compiler for host builds: `CC`, else `clang` on Windows (MSVC hosts have no `cc`)
@@ -776,6 +814,25 @@ mod tests {
             Some(profile.to_path_buf())
         );
         assert_eq!(profile_dir_of(Path::new("/elsewhere/x")), None);
+    }
+
+    #[test]
+    fn a_built_file_is_taken_from_what_cargo_reports() {
+        // With `CARGO_BUILD_TARGET` set, the build lands a folder per triple deeper than its
+        // target directory suggests.
+        let messages = concat!(
+            r#"{"reason":"compiler-artifact","filenames":["/t/x/debug/deps/libother.rlib"]}"#,
+            "\n",
+            r#"{"reason":"compiler-artifact","filenames":["/t/x/debug/jaic_backend.dll.lib","/t/x/debug/jaic_backend.dll"]}"#,
+            "\n",
+            r#"{"reason":"build-finished","success":true}"#,
+        );
+
+        assert_eq!(
+            artifact_named(messages, "jaic_backend.dll"),
+            Some(PathBuf::from("/t/x/debug/jaic_backend.dll"))
+        );
+        assert_eq!(artifact_named(messages, "jaic"), None);
     }
 
     #[test]
