@@ -88,10 +88,13 @@ class Runner:
         if not args.no_sandbox:
             why = Sandbox.available()
             if why:
-                print(f'warning: running without a sandbox ({why})', file=sys.stderr)
-            else:
-                self.sandbox = Sandbox(reads=[ROOT, self.stdlib, self.jaic.parent, *LLVM_READS],
-                                       writes=[self.scratch, *(Path(p) for p in (args.corpus, args.artifacts))])
+                raise SystemExit(f'stdlib_fuzz: cannot sandbox the fuzzed code ({why}). On Ubuntu: `sudo apt-get install bubblewrap` '
+                                 'and `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`; `--no-sandbox` runs it unconfined.')
+            writes = [self.scratch, Path(args.corpus).resolve(), Path(args.artifacts).resolve()]
+            # bwrap can only mount folders that exist.
+            for folder in writes:
+                folder.mkdir(parents=True, exist_ok=True)
+            self.sandbox = Sandbox(reads=[ROOT, self.stdlib, self.jaic.parent, *LLVM_READS], writes=writes)
         self.env = environment(self.scratch) if self.sandbox else None
         self.config = load_config()
 

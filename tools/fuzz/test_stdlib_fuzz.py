@@ -1,7 +1,9 @@
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import stdlib_fuzz as sf
 class SignatureTests(unittest.TestCase):
@@ -91,6 +93,24 @@ class ReplayTests(unittest.TestCase):
     def test_a_replay_that_ends_reports_its_output(self):
         done = sf.replay_artifact(['sh', '-c', 'echo out; echo err >&2; exit 3'], {}, Path('.'), 5)
         self.assertEqual(done, (3, 'out\n', 'err\n'))
+
+
+class SandboxTests(unittest.TestCase):
+    def arguments(self, scratch, **given):
+        import argparse
+        return argparse.Namespace(jaic='jaic', stdlib='stdlib', scratch=scratch, corpus=f'{scratch}/corpus',
+                                  artifacts=f'{scratch}/artifacts', **given)
+
+    def test_a_missing_sandbox_stops_the_run_with_the_install_command(self):
+        with tempfile.TemporaryDirectory() as scratch, mock.patch.object(sf.Sandbox, 'available', return_value='bwrap (bubblewrap) is not installed'):
+            with self.assertRaisesRegex(SystemExit, 'bwrap .* is not installed.*apt-get install bubblewrap.*--no-sandbox'):
+                sf.Runner(self.arguments(scratch, no_sandbox=False))
+
+    def test_the_folders_a_sandboxed_run_writes_exist_before_it_starts(self):
+        with tempfile.TemporaryDirectory() as scratch, mock.patch.object(sf.Sandbox, 'available', return_value=''):
+            sf.Runner(self.arguments(scratch, no_sandbox=False))
+            self.assertTrue(Path(scratch, 'corpus').is_dir())
+            self.assertTrue(Path(scratch, 'artifacts').is_dir())
 
 
 class EngineLogTests(unittest.TestCase):

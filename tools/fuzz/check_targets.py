@@ -32,7 +32,7 @@ Exit status is 1 when a finding is not listed as `known` for its module.
 - **Reproducing.** The harness prints `CASE <proc> <seed> <max_len>` before each call. The driver restarts after a crash, minimizes by retrying the seed with smaller length bounds, and with `--write-regressions` stores `fuzz/regressions/stdlib/<proc>.<seed>.json`. `--replay` prints `fixed` or `STILL FAILS`. Commit the file with the fix.
 - **Engine mode.** Builds `engine-<Module>` with `jaic -O0 -sanitize address,fuzzer` (`--opt` changes the level). Corpus is in `fuzz/corpus/stdlib/<Module>/` and crashes in `fuzz/artifacts/stdlib/<Module>/` (both gitignored). Replay a crash with `engine-<Module> --trace --only <case> <file>`. ASan reserves a lot of address space, so run one module at a time on a small machine.
 - **Postgres.** Its exports need a connection, so `properties/Postgres.jai` builds one whose reader serves the case's bytes as the server reply and whose writer keeps what the client sends. Hooks cover random, truncated and mutated replies, value decoding, round trips and COPY.
-- **Sandbox.** Every `jaic` run goes through `tools/bench/sandbox.py` (no network, writes to scratch). Use `--no-sandbox` when the driver already runs inside a sandbox.
+- **Sandbox.** Every `jaic` run goes through `tools/bench/sandbox.py` (no network, writes to scratch). A machine with no sandbox stops the run; on Ubuntu, `sudo apt-get install bubblewrap` installs one. Use `--no-sandbox` when the driver already runs inside a sandbox.
 
 ## Opting out
 

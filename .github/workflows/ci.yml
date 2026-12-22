@@ -1219,7 +1219,12 @@ jobs:
         # Every case under fuzz/regressions/stdlib, interpreted, so a fixed bug stays fixed
         # (tools/fuzz/check_targets.py; the nightly fuzzing is fuzz.yml).
         if: ${{ always() && !cancelled() && matrix.shard == 'suites' && matrix.platform == 'linux-x64' }}
-        run: python3 tools/fuzz/fuzz.py replay --kind stdlib --jaic target/release/jaic --no-sandbox
+        # The cases run in a sandbox (tools/bench/sandbox.py); Ubuntu 24.04 restricts the unprivileged
+        # user namespaces bubblewrap needs.
+        run: |
+          bash tools/ci/apt_install.sh bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          python3 tools/fuzz/fuzz.py replay --kind stdlib --jaic target/release/jaic
       - name: Keep the seconds each stdlib test took
         # The input of tools/ci/test_times.py, which `record-test-times` turns into the table for `time:K/N` partitions.
         if: ${{ always() && matrix.jacket_test }}

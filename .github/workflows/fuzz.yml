@@ -136,6 +136,12 @@ jobs:
         with:
           name: fuzz-stdlib-${{ matrix.name }}
           path: fuzz/corpus/stdlib
+      - name: Install bubblewrap
+        # The fuzzed calls run in a sandbox (tools/bench/sandbox.py); Ubuntu 24.04 restricts the
+        # unprivileged user namespaces bubblewrap needs.
+        run: |
+          bash tools/ci/apt_install.sh bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Fuzz the modules with ASan
         # Each module gets its own engine run: --time is seconds per module.
         run: python3 tools/fuzz/stdlib_fuzz.py ${{ matrix.modules }} --jaic target/debug/jaic --engine --opt O2 --time "${{ inputs.stdlib_seconds || '120' }}" --engine-max-len 4096 --scratch "$RUNNER_TEMP/stdlib-fuzz"
