@@ -819,6 +819,9 @@ cached_engine :: (pattern: string, full: bool) -> *Engine {
 
     if found return engine;
 
+    // The cache outlives the call that first needed the pattern, and so its allocator.
+    push_allocator(context.default_allocator);
+
     key = copy_string(key);
     engine, _, _ = build_engine(key, .{});
     table_add(*engine_cache, key, engine);

@@ -23,6 +23,7 @@ Dfa :: struct {
     skips: [START_COUNT] Skip; // per unanchored start: how to jump over bytes that stay in it
 
     // Only while building:
+    allocator: Allocator; // for everything below: a search adds states whatever the caller's allocator is
     rows: [..] u32;
     lists: [..] u32; // every state's instructions, back to back
     list_start: [..] u32; // per state
@@ -118,6 +119,7 @@ FINGERPRINT_DEPTH :: 8;
 // Sets up an empty DFA over `program`, which builds states as searches need them, up to
 // `state_limit`.
 dfa_init :: (d: *Dfa, program: *Program, reverse: bool, state_limit := DEFAULT_STATE_LIMIT) {
+    d.allocator = context.allocator;
     d.program = program;
     d.reverse = reverse;
     d.match_all = reverse;
@@ -143,6 +145,8 @@ dfa_init :: (d: *Dfa, program: *Program, reverse: bool, state_limit := DEFAULT_S
 // Frees the states a lazy DFA built; a DFA built at compile time owns nothing.
 dfa_free :: (d: *Dfa) {
     if !d.program return;
+
+    push_allocator(d.allocator);
 
     array_free(d.rows);
     array_free(d.lists);
@@ -222,6 +226,8 @@ dfa_start :: (d: *Dfa, side: int, anchored: bool) -> u32 {
     s := d.starts[index];
 
     if s != UNKNOWN || !d.program return s;
+
+    push_allocator(d.allocator);
 
     d.next.count = 0;
     array_add(*d.next, ifx anchored then d.program.start else d.program.start_unanchored);
@@ -830,6 +836,8 @@ state_for :: (d: *Dfa, side: int) -> u32 {
 }
 
 dfa_compute :: (d: *Dfa, s: u32, cls: int) -> u32 {
+    push_allocator(d.allocator);
+
     program := d.program;
     insts := program.insts;
     state := s / cast(u32) d.stride;
