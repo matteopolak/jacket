@@ -385,6 +385,28 @@ class MacDriverTests(unittest.TestCase):
         self.assertEqual(origin(desktop, None, 684), (10, 25))  # an integrated title bar: the content is the window
         self.assertEqual(origin(desktop, None, 656), (10, 53))  # the system's title bar above the content
 
+    def test_a_press_on_the_title_bar_misses_the_window_buttons(self):
+        import macos
+
+        class Window:
+            width = 720.0
+
+            def bounds(self, window):
+                return 799.0, 79.0, self.width, 468.0
+
+            def resize(self, window, width, height):
+                self.width = width
+
+        desktop = Window()
+        title_point = macos.MacDesktop.title_point
+        self.assertEqual(title_point(desktop, None, 0.5), (1159, 93))
+        self.assertEqual(title_point(desktop, None, 0.1), (799 + macos.TRAFFIC_LIGHTS, 93))
+        # At 73 points the buttons fill the bar, and a double click in its middle minimises the window.
+        desktop.width = 73.0
+        x, _ = title_point(desktop, None, 0.5)
+        self.assertGreater(desktop.width, 73.0)
+        self.assertGreaterEqual(x - 799, macos.TRAFFIC_LIGHTS)
+
 
 class SandboxTests(unittest.TestCase):
     @unittest.skipIf(os.name == "nt", "the stand-ins are shell scripts")

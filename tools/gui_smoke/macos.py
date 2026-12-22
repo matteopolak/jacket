@@ -17,6 +17,7 @@ import subprocess
 import time
 
 from desktop import Desktop
+from plan import FRAME_SPOTS
 
 cg = ctypes.CDLL(ctypes.util.find_library("CoreGraphics"))
 cf = ctypes.CDLL(ctypes.util.find_library("CoreFoundation"))
@@ -70,6 +71,7 @@ FLAGS = {"shift": 0x20000, "ctrl": 0x40000, "alt": 0x80000, "cmd": 0x100000}
 TITLE_BAR = 28  # points a system title bar takes at the top of a window's bounds
 MENU_BAR = 30  # points at the top of the screen that belong to the menu bar
 EDGE = 5  # points outside a window where its resize border still takes a press
+TRAFFIC_LIGHTS = 76  # points from a window's left that its close, minimise and zoom buttons take
 # Ctrl with these switches spaces, opens Mission Control or changes the input source.
 SYSTEM_WITH_CTRL = ("left", "right", "up", "down", "space")
 
@@ -247,9 +249,26 @@ class MacDesktop(Desktop):
             cg.CGEventKeyboardSetUnicodeString(event, len(codes), codes)
             self.post(event)
 
+    def title_point(self, window, fraction):
+        """A point of the title bar, about `fraction` of the way across, that is not on one of the window's buttons.
+        A window too narrow to have one is widened first."""
+        x, y, w, h = self.bounds(window)
+        if w < TRAFFIC_LIGHTS * 2:
+            self.resize(window, TRAFFIC_LIGHTS * 3, h)
+            for _ in range(100):  # the window server applies the size later
+                x, y, w, h = self.bounds(window)
+                if w >= TRAFFIC_LIGHTS * 2:
+                    break
+                time.sleep(0.05)
+        return round(x + min(max(w * fraction, TRAFFIC_LIGHTS), w - EDGE)), round(y + TITLE_BAR / 2)
+
+    def frame_point(self, window, spot):
+        if spot in ("title", "title_left"):
+            return self.title_point(window, FRAME_SPOTS[spot][0])
+        return super().frame_point(window, spot)
+
     def maximize(self, window):
-        x, y, w, _ = self.bounds(window)
-        self.move(x + w / 2, y + TITLE_BAR / 2)
+        self.move(*self.title_point(window, 0.5))
         for _ in range(2):  # a double click on the title bar zooms the window
             self.button("left", True)
             self.button("left", False)
