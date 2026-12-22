@@ -122,13 +122,15 @@ fn new_block(first: usize) -> Option<usize> {
 #[cfg(target_arch = "x86_64")]
 #[unsafe(naked)]
 extern "C" fn built_in() {
+    // The symbol's name must not start with `n` or a digit: in a repetition Apple's assembler
+    // reads `$n` and `$0` as macro arguments.
     std::arch::naked_asm!(
-        ".set number, 0",
+        ".set stub, 0",
         ".rept {count}",
         ".balign {stride}",
-        "movl $number, %r11d",
+        "movl $stub, %r11d",
         "jmp {common}",
-        ".set number, number + 1",
+        ".set stub, stub + 1",
         ".endr",
         count = const PER_BLOCK,
         stride = const STRIDE,
