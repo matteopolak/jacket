@@ -3,7 +3,7 @@ C :: #import "Compiler";
 P :: #import "Program_Print";
 F :: #import "File";
 
-#run {
+#run,host {
     w := C.compiler_create_workspace("print contract");
     options := C.get_build_options(w);
     options.output_type = .NO_OUTPUT;

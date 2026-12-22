@@ -219,6 +219,11 @@ impl Compiler {
             return None;
         }
 
+        if let Some(mut call) = kept.unportable.clone() {
+            call.run = self.ct.plain_runs.get(&span).copied().unwrap_or(call.run);
+            self.ct.interp.run_calls.found.push(call);
+        }
+
         self.ed.replayed = Some(IdeEffects {
             clock_at: kept.clock_at,
             ran: kept.ran.clone(),
@@ -270,6 +275,16 @@ impl Compiler {
         };
         let effects = IdeEffects::between(before, after, self.ct.interp.host.last_command());
 
+        let written = self.ct.plain_runs.get(&span);
+        let unportable = self
+            .ct
+            .interp
+            .run_calls
+            .found
+            .iter()
+            .find(|call| Some(&call.run) == written)
+            .cloned();
+
         cache.put_snapshot(
             key,
             RunSnapshot {
@@ -277,6 +292,7 @@ impl Compiler {
                 values: stored,
                 ran: effects.ran,
                 clock_at: effects.clock_at,
+                unportable,
             },
         );
     }

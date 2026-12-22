@@ -23,7 +23,7 @@ Lane_Data :: struct($T: Type, $B: Type) {
     lt_count, lt_first, lt_last: [] int;
 }
 
-#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("simd-conformance/expected.jai"));
+#insert #run,host Env_Output_File.read_entire_file(Env_Output.output_path("simd-conformance/expected.jai"));
 
 float_lanes :: ($T: Type) -> bool {
     return (cast(*Type_Info) T).type == .FLOAT;

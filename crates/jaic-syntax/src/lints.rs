@@ -709,6 +709,11 @@ const TABLE: &[LintInfo] = &[
         Category::Suspicious,
         "a `@Locks` call with a path that returns or ends without a matching `@Unlocks`",
     ),
+    LintInfo::jailint(
+        "unportable_run",
+        Category::Restriction,
+        "a `#run` that makes a call some machine building the program cannot make; `#run,host` can",
+    ),
     LintInfo::meaning(
         "unreachable_declaration",
         Category::Pedantic,

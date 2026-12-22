@@ -111,6 +111,7 @@ unknown_allow
 unnecessary_force_cast
 unnecessary_semicolon
 unpaired_lock
+unportable_run
 unreachable-statements
 unreachable_declaration
 unreachable_statements

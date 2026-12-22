@@ -8,7 +8,7 @@
 Env_Output :: #import "Extensions/System";
 Env_Output_File :: #import "File";
 
-#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("geometry-conformance/expected.jai"));
+#insert #run,host Env_Output_File.read_entire_file(Env_Output.output_path("geometry-conformance/expected.jai"));
 
 v3 :: (a: [3] float64) -> Vec3 {
     return .{ cast(float) a[0], cast(float) a[1], cast(float) a[2] };

@@ -271,6 +271,7 @@ rules! {
     unconditional_recursion,
     uninit_read,
     union_read,
+    pub(crate) unportable_run,
     unnecessary_force_cast,
     unnecessary_semicolon,
     unpaired_lock,

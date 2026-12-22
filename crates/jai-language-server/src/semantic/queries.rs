@@ -388,6 +388,20 @@ impl Analysis {
         self.answer_from(at);
     }
 
+    /// The `unportable_run` findings of the program and of the programs its metaprogram built,
+    /// in whatever file.
+    pub(crate) fn unportable_runs(
+        &self,
+        config: &jailint::config::Config,
+    ) -> Vec<jailint::RunLint> {
+        let configs = jailint::config::Configs::new(config);
+
+        std::iter::once(&self.compiler)
+            .chain(self.others.iter().map(|o| &o.compiler))
+            .flat_map(|compiler| jailint::unportable_runs(compiler, &configs))
+            .collect()
+    }
+
     /// jailint's findings in `path` (computed once per compile).
     pub(crate) fn lints(
         &mut self,

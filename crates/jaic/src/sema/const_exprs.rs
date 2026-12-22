@@ -264,6 +264,19 @@ impl Compiler {
             return Ok(results);
         }
 
+        if let ast::ExprKind::Run {
+            body,
+            flags,
+        } = &expr.kind
+        {
+            let executed = match &**body {
+                ast::RunBody::Expr(e) => e.span,
+                ast::RunBody::Block(_) => expr.span,
+            };
+
+            self.note_plain_run(executed, expr.span, flags);
+        }
+
         if self.meta.twin
             && let ast::ExprKind::Run {
                 body, ..

@@ -18,7 +18,7 @@ Env_Output_File :: #import "File";
 #import "Extensions/Linear";
 #import "Extensions/Pack";
 
-#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("pack-conformance/expected.jai"));
+#insert #run,host Env_Output_File.read_entire_file(Env_Output.output_path("pack-conformance/expected.jai"));
 
 // The numbers in a table of hexadecimal words separated by white space.
 hex_words :: (text: string) -> [..] u64 {

@@ -16,7 +16,7 @@ JPEG_FIXTURE_NAMES :: string.[
     "header_short_jfif_adobe", "header_rgb", "header_rgb_ids", "header_cmyk_plain", "header_cmyk_adobe",
 ];
 
-jpeg_fixtures :: #run jpeg_load_fixtures();
+jpeg_fixtures :: #run,host jpeg_load_fixtures();
 
 jpeg_load_fixtures :: () -> [] Jpeg_Fixture {
     fixtures: [..] Jpeg_Fixture;

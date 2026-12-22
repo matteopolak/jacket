@@ -55,7 +55,7 @@ Env_Output :: #import "Extensions/System";
 Env_Output_File :: #import "File";
 
 // The tables, written by tools/conformance/ease/generate.py into the output directory when the tests run.
-#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("ease-conformance/cases.jai"));
+#insert #run,host Env_Output_File.read_entire_file(Env_Output.output_path("ease-conformance/cases.jai"));
 
 curves_match_reference_values :: () {
     for GENERATED_CURVES {

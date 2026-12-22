@@ -207,7 +207,7 @@
 // The test font's bytes, read while compiling, so the test below runs where the program cannot read
 // the font's folder (WebAssembly): `JAIC_TEST_FONT_PATH`'s, else DejaVu Sans where Linux keeps it.
 // Empty when the font is missing.
-TEST_FONT_BYTES :: #run read_test_font();
+TEST_FONT_BYTES :: #run,host read_test_font();
 
 read_test_font :: () -> string {
     path := environment_variable("JAIC_TEST_FONT_PATH");

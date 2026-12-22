@@ -181,6 +181,13 @@ TARGET_OS :: #run OS;       // the target's
 BUILDER   :: #run,host OS;  // this machine's
 ```
 
+The lint rule `unportable_run` warns about a `#run` that not every machine can make, on whichever machine you run it:
+
+```toml
+[lint.rules]
+unportable_run = "warn"
+```
+
 A `#run,host` sees the file's declarations, not the locals of the procedure around it, and hands back values: numbers, strings, arrays, enums and structs of them.
 
 ## Toolchains

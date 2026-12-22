@@ -690,6 +690,18 @@ An empty statement in a block, a `case`, a procedure body or at the top level of
 ### unpaired_lock
 A statement-level call of a `@Locks` procedure with an argument (`lock(*state.mutex);`) at the top level of a procedure body, followed by a path that reaches a `return` or the end of the body without an `@Unlocks` call on the same first argument or a `defer` of one.
 
+### unportable_run
+A plain `#run` that makes a call some machine building the program cannot make, such as reading a file: in a cross build it describes the target, and the compiler answers only some of the target's calls on another system. The finding names the call and the machines, with a note for each call on the way. Calls under an `#if` or a branch the target does not take, and `#run,host`, are not reported.
+
+`#run,host` describes and uses the build machine, so it works everywhere. It changes the result only when the code reads `OS`, `CPU` and the like; the finding says so.
+
+With the rule on, each file is compiled for every system of `[lint.portability]` `targets`. In the editor, the calls on the way are also marked in the project's files. Off by default:
+
+```toml
+[lint.rules]
+unportable_run = "warn"
+```
+
 ### unreachable_declaration
 Off by default. Judges a program's own top-level declarations by following uses from its roots, the programs `jailint` compiles (entries, tests, benches, build files, examples). A file several programs share is reported only when none uses the name. Quiet when the program did not compile cleanly. A module's exported names are never reported. `#run`, `#if`, notes, `#program_export` and the entry point are roots.
 

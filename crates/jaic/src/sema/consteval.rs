@@ -388,6 +388,13 @@ impl Compiler {
             .interp
             .workspaces()
             .map_or(0, |w| crate::build::Workspaces::reported_count(&w));
+        // Calls are recorded for the `#run` executing, not for other code evaluated inside it.
+        let plain_run = self
+            .ct
+            .plain_runs
+            .get(&span)
+            .map(|&run| (run, self.ct.interp.call_depth()));
+        let outer_run = std::mem::replace(&mut self.ct.interp.run_calls.run, plain_run);
         let mut result = self.call_with_dependencies(id, &[ctx], &mut deferred);
 
         elapsed += self.meta.perf.finish_run(clock);
@@ -489,6 +496,7 @@ impl Compiler {
         self.ct.interp.export_request = None;
         self.ct.interp.missing_func = None;
         self.ct.interp.run_effects = outer;
+        self.ct.interp.run_calls.run = outer_run;
         self.ide_note_reads();
 
         let mut batch = Vec::new();
@@ -794,6 +802,8 @@ impl Compiler {
         if let Some(results) = self.run_on_host_twin(scope, body, flags, span)? {
             return Ok(results.into_iter().next().unwrap_or(Operand::Void));
         }
+
+        self.note_plain_run(span, span, flags);
 
         if self.meta.twin {
             let results = self.run_once_in_twin(scope, body, span, |c| {

@@ -75,8 +75,8 @@ linked_libraries :: (name: string, source: string) -> string {
     return join(..libraries, "\n");
 }
 
-LIBRARIES_WITHOUT :: #run linked_libraries("other-allocators", OTHER_ALLOCATORS);
-LIBRARIES_WITH :: #run linked_libraries("with-rpmalloc2", WITH_RPMALLOC2);
+LIBRARIES_WITHOUT :: #run,host linked_libraries("other-allocators", OTHER_ALLOCATORS);
+LIBRARIES_WITH :: #run,host linked_libraries("with-rpmalloc2", WITH_RPMALLOC2);
 
 only_users_link_rpmalloc2 :: () {
     expect(contains(LIBRARIES_WITH, "rpmalloc2"), LIBRARIES_WITH);

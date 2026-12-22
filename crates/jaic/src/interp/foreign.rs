@@ -13,8 +13,10 @@ mod reach;
 
 #[cfg(any(unix, windows))]
 pub(in crate::interp) use answers::HostState;
+pub use reach::Machine;
 #[cfg(unix)]
 pub(in crate::interp) use reach::SystemCall;
+pub(in crate::interp) use reach::machines_without;
 
 /// C functions whose calls leave nothing observable outside the interpreter's memory, so a
 /// compile-time run that made only these can be repeated (see `Interp::effects`).
@@ -584,6 +586,11 @@ impl Interp {
             if symbol == "abort" {
                 before_abort();
             }
+        }
+
+        // Everything answered above, every machine answers.
+        if self.run_calls.run.is_some() {
+            self.note_run_call(program, id);
         }
 
         if self.host.answers_foreign() {

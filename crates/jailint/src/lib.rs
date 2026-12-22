@@ -161,6 +161,56 @@ fn sort_lints(out: &mut Vec<Lint>) {
     out.dedup_by(|a, b| a.path == b.path && a.start == b.start && a.rule == b.rule);
 }
 
+/// An `unportable_run` finding and the text of the file it is in.
+pub struct RunLint {
+    pub lint: Lint,
+    /// The machines that cannot build the program for the target of this compile.
+    pub machines: Vec<jaic::interp::portability::Machine>,
+    pub text: std::sync::Arc<str>,
+}
+
+/// The `unportable_run` findings of every `#run` `compiler` executed, in whatever file, with
+/// the levels of `configs` and `allow` comments applied. [`lint_files`] reports those of the
+/// files it is given; this is for a caller that shows the calls on the way in other files.
+///
+/// ```
+/// let compiler = jaic::sema::Compiler::new(jaic::sema::Options::host());
+/// let configs = jailint::config::Configs::new(&jailint::Config::default());
+/// assert!(jailint::unportable_runs(&compiler, &configs).is_empty());
+/// ```
+pub fn unportable_runs(compiler: &Compiler, configs: &config::Configs) -> Vec<RunLint> {
+    let Some(rule) = RULES.iter().find(|r| r.name == "unportable_run") else {
+        return Vec::new();
+    };
+
+    rules::unportable_run::findings(compiler)
+        .into_iter()
+        .filter_map(|(file, finding, machines)| {
+            let source = compiler.src.sources.get(file);
+            let at = compiler.src.fs.canonical(&source.path.to_path());
+            let level = configs.at(&at).level_at(rule, &at);
+
+            if level == Level::Allow {
+                return None;
+            }
+
+            let (tokens, comments, errors) = jaic::lexer::lex_with_trivia(file, &source.text);
+            let (ast, tokens) = jaic::parser::parse_tokens(file, &source.text, tokens);
+            let allowed = errors.is_empty()
+                && ast.is_ok_and(|ast| {
+                    jaic::suppress::Suppressions::new(&source.text, &tokens, &comments, &ast)
+                        .allows_rule(rule.lint(), finding.start)
+                });
+
+            (!allowed).then(|| RunLint {
+                lint: lint_of(compiler, finding, rule, level, &source.path.to_string()),
+                text: source.text.clone(),
+                machines,
+            })
+        })
+        .collect()
+}
+
 /// A file as both passes read it.
 struct Source {
     path: String,
@@ -192,6 +242,51 @@ impl Source {
             ast: ast.ok()?,
             text,
         })
+    }
+}
+
+/// `f` of `rule` as the lint reported in the file at `path`.
+pub(crate) fn lint_of(
+    c: &Compiler,
+    f: Finding,
+    rule: &'static RuleInfo,
+    level: Level,
+    path: &str,
+) -> Lint {
+    Lint {
+        rule: rule.name,
+        level,
+        path: path.to_string(),
+        start: f.start,
+        end: f.end,
+        message: f.message,
+        label: f.label,
+        help: f.help,
+        notes: Vec::new(),
+        secondary: f
+            .secondary
+            .iter()
+            .filter_map(|(span, message)| {
+                // Generated inserts are explained at their writable source site.
+                let mut span = *span;
+
+                while let Some(site) = c.src.insert_sites.get(&span.file) {
+                    span = *site;
+                }
+
+                let source = c.src.sources.try_get(span.file)?;
+
+                Some(SecondaryLabel {
+                    path: source.path.to_string(),
+                    text: source.text.clone(),
+                    start: span.start as usize,
+                    end: span.end as usize,
+                    message: message.clone(),
+                })
+            })
+            .collect(),
+        fix: f.fix,
+        alternatives: Vec::new(),
     }
 }
 
@@ -562,41 +657,7 @@ fn lint_file(
                 continue;
             }
 
-            out.push(Lint {
-                rule: rule.name,
-                level,
-                path: path.clone(),
-                start: f.start,
-                end: f.end,
-                message: f.message,
-                label: f.label,
-                help: f.help,
-                notes: Vec::new(),
-                secondary: f
-                    .secondary
-                    .iter()
-                    .filter_map(|(span, message)| {
-                        // Generated inserts are explained at their writable source site.
-                        let mut span = *span;
-
-                        while let Some(site) = c.src.insert_sites.get(&span.file) {
-                            span = *site;
-                        }
-
-                        let source = c.src.sources.try_get(span.file)?;
-
-                        Some(SecondaryLabel {
-                            path: source.path.to_string(),
-                            text: source.text.clone(),
-                            start: span.start as usize,
-                            end: span.end as usize,
-                            message: message.clone(),
-                        })
-                    })
-                    .collect(),
-                fix: f.fix,
-                alternatives: Vec::new(),
-            });
+            out.push(lint_of(c, f, rule, level, &path));
         }
     }
 

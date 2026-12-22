@@ -7,8 +7,8 @@
 Io :: #import "Extensions/Io";
 Pg :: #import "Extensions/Postgres";
 
-MIGRATIONS :: #run Pg.load_migrations("migrations");
-BAD :: #run Pg.load_migrations("migrations_bad");
+MIGRATIONS :: #run,host Pg.load_migrations("migrations");
+BAD :: #run,host Pg.load_migrations("migrations_bad");
 
 port: u16;
 

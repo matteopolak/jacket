@@ -1,10 +1,12 @@
-//! The `platform_leak` pass: compile portable roots once per target system.
+//! The passes that compile once per target system: `platform_leak` over portable roots, and
+//! `unportable_run` over every root, whose findings are then the same on every machine.
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::Mutex;
 
-use jaic::fxhash::HashSet;
+use jaic::fxhash::{HashMap, HashSet};
+use jaic::interp::portability::Machine;
 use jaic::paths::CanonCache;
 use jaic::project::Program;
 use jaic::sema::ImportEdge;
@@ -16,12 +18,22 @@ use super::compile::{Compiled, RunCaches, compile_root};
 use crate::config::Configs;
 use crate::{Level, Lint};
 
-/// What one portable root's compile for one system found.
-type LeakRun = (usize, TargetOs, Vec<ImportEdge>, Vec<AssertFailure>);
+/// What one root's compile for one system found.
+type LeakRun = (
+    usize,
+    TargetOs,
+    Vec<ImportEdge>,
+    Vec<AssertFailure>,
+    Vec<crate::RunLint>,
+);
 
-/// `platform_leak`: compile each root whose entry file is portable once per target system, with
-/// failing `#assert`s recorded rather than stopping the compile, and report the imports (or
-/// files) that portable code should not have, as [`rules::platform_leak`] explains.
+/// Compile roots once per target system, with failing `#assert`s recorded rather than
+/// stopping the compile.
+///
+/// For `platform_leak`, the roots whose entry file is portable: report the imports (or files)
+/// that portable code should not have, as [`rules::platform_leak`] explains. For
+/// `unportable_run`, every root when a reported file has a `#run`: report the runs that call
+/// what some machine cannot (`rules::unportable_run`).
 pub(super) fn leak_pass(
     (roots, report): (&[Program], &BTreeSet<PathBuf>),
     options: &Options,
@@ -33,16 +45,29 @@ pub(super) fn leak_pass(
 ) {
     use crate::rules::platform_leak::{Leak, Probe, analyze};
     let config = &options.config;
-    let Some(rule) = crate::RULES.iter().find(|r| r.name == "platform_leak") else {
-        return;
-    };
-
-    if config.portability.portable.is_empty()
-        || !report
+    let find = |name| crate::RULES.iter().find(|r| r.name == name);
+    let on = |rule: &'static crate::RuleInfo| {
+        report
             .iter()
             .any(|f| configs.at(f).level_at(rule, f) != Level::Allow)
-    {
+    };
+    let (Some(rule), Some(runs_rule)) = (find("platform_leak"), find("unportable_run")) else {
         return;
+    };
+    let leaks = !config.portability.portable.is_empty() && on(rule);
+    let unportable = on(runs_rule)
+        && report
+            .iter()
+            .any(|f| std::fs::read_to_string(f).is_ok_and(|text| text.contains("#run")));
+
+    if !leaks && !unportable {
+        return;
+    }
+
+    // The pass compiles every target, the machine's own among them: what the first compile
+    // found for that one alone would differ between machines.
+    if unportable {
+        lints.retain(|l| l.rule != runs_rule.name);
     }
 
     let probe = Probe::new(config);
@@ -50,13 +75,10 @@ pub(super) fn leak_pass(
 
     for (i, root) in roots.iter().enumerate() {
         let entry = root.path();
-
-        if configs.at(entry).level_at(rule, entry) == Level::Allow {
-            continue;
-        }
+        let portable = leaks && configs.at(entry).level_at(rule, entry) != Level::Allow;
 
         for &os in config.portability.targets() {
-            if probe.portable(entry, os) {
+            if unportable || (portable && probe.portable(entry, os)) {
                 jobs.push((i, os));
             }
         }
@@ -115,16 +137,22 @@ pub(super) fn leak_pass(
                     let mut edges = Vec::new();
                     let mut failures = Vec::new();
 
+                    let mut found = Vec::new();
+
                     for (compiler, _) in &compilers {
                         edges.extend(compiler.import_edges());
                         failures.extend(failures_of(compiler, root.path()));
+
+                        if unportable {
+                            found.extend(run_lints(compiler, report, configs));
+                        }
                     }
 
                     drop(compilers);
                     collected
                         .lock()
                         .expect("no thread panicked holding the lock")
-                        .push((index, os, edges, failures));
+                        .push((index, os, edges, failures, found));
                 }
             });
         }
@@ -145,7 +173,23 @@ pub(super) fn leak_pass(
     };
     let mut seen = HashSet::default();
 
-    for (_, os, edges, failures) in runs {
+    // One finding a `#run`, from the first system in name order that has one.
+    let mut reported = HashMap::default();
+
+    for (index, os, edges, failures, found) in runs {
+        for found in found {
+            add_run(lints, &mut reported, found);
+        }
+
+        let entry = roots[index].path();
+
+        if !leaks
+            || configs.at(entry).level_at(rule, entry) == Level::Allow
+            || !probe.portable(entry, os)
+        {
+            continue;
+        }
+
         let asserts: Vec<_> = failures
             .iter()
             .filter(|f| f.about_os)
@@ -198,6 +242,67 @@ pub(super) fn leak_pass(
 
         failed_asserts.extend(failures);
     }
+}
+
+/// Report the `#run` of `found`, or add to its report what another system's compile found:
+/// machines the report does not name yet, with the calls on the way there.
+fn add_run(
+    lints: &mut Vec<Lint>,
+    reported: &mut HashMap<(String, usize), (usize, Vec<Machine>)>,
+    found: crate::RunLint,
+) {
+    let at = (found.lint.path.clone(), found.lint.start);
+    let Some((index, machines)) = reported.get_mut(&at) else {
+        reported.insert(at, (lints.len(), found.machines));
+        lints.push(found.lint);
+
+        return;
+    };
+    let added: Vec<Machine> = found
+        .machines
+        .into_iter()
+        .filter(|machine| !machines.contains(machine))
+        .collect();
+
+    if added.is_empty() {
+        return;
+    }
+
+    machines.extend(added);
+    let lint = &mut lints[*index];
+    let message = found.lint.message;
+
+    lint.notes.push(format!(
+        "also {}",
+        message.strip_prefix("this `#run` ").unwrap_or(&message)
+    ));
+
+    for label in found.lint.secondary {
+        let known = lint
+            .secondary
+            .iter()
+            .any(|old| old.path == label.path && old.start == label.start);
+
+        if !known {
+            lint.secondary.push(label);
+        }
+    }
+}
+
+/// `unportable_run`'s findings in the reported files of one compile.
+fn run_lints(
+    compiler: &jaic::sema::Compiler,
+    report: &BTreeSet<PathBuf>,
+    configs: &Configs,
+) -> Vec<crate::RunLint> {
+    crate::unportable_runs(compiler, configs)
+        .into_iter()
+        .filter(|found| {
+            let path = Path::new(&found.lint.path);
+
+            report.contains(&compiler.src.fs.canonical(path))
+        })
+        .collect()
 }
 
 /// Whether a `// jailint: allow(platform_leak)` (or the category, or `all`) covers `offset`.

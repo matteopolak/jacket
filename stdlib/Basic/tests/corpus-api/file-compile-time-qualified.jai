@@ -1,7 +1,7 @@
 #import "Basic";
 F :: #import "File";
 
-#run {
+#run,host {
     path, ok := F.get_absolute_path(".");
     assert(ok);
     free(path);

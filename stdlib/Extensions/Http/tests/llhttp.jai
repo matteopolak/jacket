@@ -13,7 +13,7 @@
 Env_Output :: #import "Extensions/System";
 Env_Output_File :: #import "File";
 
-#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("llhttp-conformance/cases.jai"));
+#insert #run,host Env_Output_File.read_entire_file(Env_Output.output_path("llhttp-conformance/cases.jai"));
 
 // The expected log in the form `observe` writes: body runs merged, error reasons dropped, and
 // for the llhttp_finish cases the outcome of ending the input.

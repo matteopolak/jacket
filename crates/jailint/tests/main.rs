@@ -40,5 +40,7 @@ fn every_test_file_is_built() {
     test_support::layout::assert_every_test_file_is_built(env!("CARGO_MANIFEST_DIR"));
 }
 
+#[path = "unportable_run.rs"]
+mod unportable_run;
 #[path = "unreachable_declaration.rs"]
 mod unreachable_declaration;

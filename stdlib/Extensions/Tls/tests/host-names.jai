@@ -24,7 +24,7 @@ Name_Case :: struct {
     matches: bool;
 }
 
-#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("tls-conformance/expected.jai"));
+#insert #run,host Env_Output_File.read_entire_file(Env_Output.output_path("tls-conformance/expected.jai"));
 
 Verdict :: struct {
     kind: Tls.Tls_Error_Kind;

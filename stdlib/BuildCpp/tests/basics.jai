@@ -10,7 +10,7 @@ Native :: #import "POSIX";
 
 Answer :: #type () -> s32 #c_call;
 
-#run {
+#run,host {
     root := output_path("portable-tests/cpp build");
 
     assert(F.make_directory_if_it_does_not_exist(root, true));

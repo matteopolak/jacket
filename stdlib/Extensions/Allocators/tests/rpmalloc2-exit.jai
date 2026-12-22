@@ -82,7 +82,7 @@ build_program :: (name: string, source: string) -> string {
     return copy_string(tprint("%/%%", output, name, suffix));
 }
 
-PROGRAM :: #run build_program("exits-while-busy", EXITS_WHILE_BUSY);
+PROGRAM :: #run,host build_program("exits-while-busy", EXITS_WHILE_BUSY);
 
 exits_while_other_threads_allocate :: () {
     for 0..49 {

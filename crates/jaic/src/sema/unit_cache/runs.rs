@@ -62,6 +62,8 @@ pub struct RunSnapshot {
     /// The last program it started as a command line, and when (seconds since 1970).
     pub ran: Option<(String, u64)>,
     pub clock_at: Option<u64>,
+    /// The call it made that not every machine can, when those are recorded.
+    pub unportable: Option<crate::interp::portability::UnportableCall>,
 }
 
 /// What the cache holds for a run about to start.

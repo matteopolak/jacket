@@ -6,6 +6,8 @@
 use super::super::native;
 #[cfg(unix)]
 use super::super::posix;
+use super::super::sandbox::symbols::WinFn;
+use super::super::threads_inline::ThreadFn;
 use crate::ir::{self, Program};
 use crate::target::{TargetCpu, TargetOs};
 
@@ -447,6 +449,25 @@ call_table! {
     WideVariable = "_wgetenv",
 }
 
+/// The machines jaic runs on.
+const MACHINES: [Machine; 6] = {
+    const fn on(os: TargetOs, cpu: TargetCpu) -> Machine {
+        Machine {
+            os,
+            cpu,
+        }
+    }
+
+    [
+        on(TargetOs::MacOS, TargetCpu::Arm64),
+        on(TargetOs::MacOS, TargetCpu::X64),
+        on(TargetOs::Linux, TargetCpu::X64),
+        on(TargetOs::Linux, TargetCpu::Arm64),
+        on(TargetOs::Windows, TargetCpu::X64),
+        on(TargetOs::Windows, TargetCpu::Arm64),
+    ]
+};
+
 /// How compile-time code reaches a procedure of its target's C library, when the target's OS
 /// is not the machine's (`reach`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -465,7 +486,7 @@ pub(super) enum Reach {
 
 /// A machine that compiles a program.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Machine {
+pub struct Machine {
     pub os: TargetOs,
     pub cpu: TargetCpu,
 }
@@ -577,6 +598,52 @@ fn reach_on(machine: Machine, program: &Program, foreign: &ir::Foreign) -> Optio
     }
 
     Some(Reach::Refused)
+}
+
+/// Whether compile-time code of `program` can call `foreign` on `machine`.
+fn answers(machine: Machine, program: &Program, foreign: &ir::Foreign) -> bool {
+    let (Some(target), Some(library)) = (program.target_os, foreign.library) else {
+        return true;
+    };
+    let library = &program.libraries[library];
+    let symbol = foreign.symbol.as_str();
+
+    // The interpreter runs threads and locks and ends the process itself, on every machine. A
+    // library of the program's own is loaded from the machine's build of it.
+    if is_own_library(machine, target, program.target_cpu)
+        || !library.system
+        || ThreadFn::from_name(symbol).is_some()
+        || matches!(
+            symbol,
+            "exit" | "_exit" | "ExitProcess" | "abort" | "atexit"
+        )
+    {
+        return true;
+    }
+
+    if target == TargetOs::Windows
+        && is_posix(machine.os)
+        && (WinFn::from_name(symbol).is_some_and(WinFn::answered_on_posix)
+            || SystemCall::from_name(symbol).is_some())
+    {
+        return true;
+    }
+
+    match reach_on(machine, program, foreign) {
+        Some(reach) => reach != Reach::Refused,
+        // A system library of the target's own: there on the same OS only.
+        None => machine.os == target,
+    }
+}
+
+/// The machines whose compile-time code cannot call foreign procedure `id` of `program`.
+pub(in crate::interp) fn machines_without(program: &Program, id: ir::ForeignId) -> Vec<Machine> {
+    let foreign = &program.foreigns[id.0 as usize];
+
+    MACHINES
+        .into_iter()
+        .filter(|&machine| !answers(machine, program, foreign))
+        .collect()
 }
 
 #[cfg(test)]
@@ -738,6 +805,43 @@ mod tests {
 
         // A POSIX host has no answers for a Windows program's C library beyond the common one.
         assert_eq!(on(Linux, "_wfopen", Windows), Some(Reach::Refused));
+    }
+
+    /// The systems of the machines that cannot call `symbol` of a program for `target`.
+    fn lacking(symbol: &str, target: TargetOs) -> Vec<TargetOs> {
+        let (mut program, mut foreign) = program(TargetCpu::X64);
+
+        program.target_os = Some(target);
+        foreign.symbol = symbol.into();
+
+        let mut systems: Vec<TargetOs> = MACHINES
+            .into_iter()
+            .filter(|&machine| !answers(machine, &program, &foreign))
+            .map(|machine| machine.os)
+            .collect();
+
+        systems.dedup();
+        systems
+    }
+
+    #[test]
+    fn the_machines_lacking_a_call_do_not_depend_on_this_one() {
+        use TargetOs::{Linux, MacOS, Windows};
+
+        assert_eq!(lacking("fopen", Linux), [Windows]);
+        assert_eq!(lacking("stat", MacOS), [Windows]);
+        assert_eq!(lacking("malloc", Linux), []);
+        assert_eq!(lacking("getentropy", Linux), []);
+        assert_eq!(lacking("sysconf", Linux), []);
+        assert_eq!(lacking("localtime", Linux), []);
+        assert_eq!(lacking("pthread_create", Linux), []);
+        assert_eq!(lacking("fopen", Windows), [MacOS, Linux]);
+        assert_eq!(lacking("_wgetenv", Windows), []);
+        assert_eq!(lacking("CreateFileW", Windows), []);
+        assert_eq!(lacking("CreateProcessW", Windows), [MacOS, Linux]);
+        assert_eq!(lacking("CreateNamedPipeW", Windows), [MacOS, Linux]);
+        assert_eq!(lacking("CreateJobObjectA", Windows), [MacOS, Linux]);
+        assert_eq!(lacking("GetEnvironmentVariableW", Windows), []);
     }
 
     #[test]

@@ -45,7 +45,7 @@ Env_Output :: #import "Extensions/System";
 Env_Output_File :: #import "File";
 
 // The tables, written by tools/conformance/color/generate.py into the output directory when the tests run.
-#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("color-conformance/cases.jai"));
+#insert #run,host Env_Output_File.read_entire_file(Env_Output.output_path("color-conformance/cases.jai"));
 
 decodes_to_linear_light :: () {
     for GENERATED_CASES {

@@ -7,7 +7,7 @@ Env_Output_File :: #import "File";
 
 using,only(.["<", ">", ">=", "=="]) B;
 
-#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("word-boundary-conformance/expected.jai"));
+#insert #run,host Env_Output_File.read_entire_file(Env_Output.output_path("word-boundary-conformance/expected.jai"));
 
 verify :: (a: B.S128, b: B.S128, comparison: s32, az: bool, bz: bool) {
     B.assert((a < b) == (comparison < 0));

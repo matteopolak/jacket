@@ -254,12 +254,77 @@ impl Session {
             self.published_lints.borrow_mut().insert(key.clone(), found);
         }
 
-        Some(
-            lints
-                .iter()
-                .filter_map(|l| self.lint_diagnostic(uri, l))
-                .collect(),
-        )
+        let mut diagnostics: Vec<Diagnostic> = lints
+            .iter()
+            .filter_map(|l| self.lint_diagnostic(uri, l))
+            .collect();
+
+        diagnostics.extend(self.run_path_diagnostics(uri));
+        Some(diagnostics)
+    }
+
+    /// An Information diagnostic on each call of `uri` that is on the way from a `#run` to a
+    /// call some machine cannot make (`unportable_run`), linked to the warning on the `#run`.
+    /// Only in the project's own files.
+    fn run_path_diagnostics(&self, uri: &DocumentUri) -> Vec<Diagnostic> {
+        let path = Path::new(uri.path());
+        let Some(config) = self.lint_config(path) else {
+            return Vec::new();
+        };
+        let Ok(doc) = self.document(uri) else {
+            return Vec::new();
+        };
+        let outside = !path.starts_with(&config.root)
+            || jaic::sema::Options::host()
+                .stdlib_root()
+                .is_some_and(|stdlib| path.starts_with(stdlib) && !config.root.starts_with(stdlib));
+
+        if outside {
+            return Vec::new();
+        }
+
+        let found = self.run_semantic(uri, &doc.text, |analysis, _| {
+            Some(analysis.unportable_runs(&config))
+        });
+        let mut out: Vec<Diagnostic> = Vec::new();
+
+        for jailint::RunLint {
+            lint,
+            text,
+            ..
+        } in known(found).flatten().unwrap_or_default()
+        {
+            let warning = self.location_in(&lint.path, &text, lint.start, lint.end);
+
+            for label in &lint.secondary {
+                let Some(at) = self.location_in(&label.path, &label.text, label.start, label.end)
+                else {
+                    continue;
+                };
+
+                if at.uri != uri.as_str() || out.iter().any(|d| d.range == at.range) {
+                    continue;
+                }
+
+                out.push(Diagnostic {
+                    compiler_code: None,
+                    range: at.range,
+                    severity: DiagnosticSeverity::Information,
+                    code: DiagnosticCode::rule(lint.rule),
+                    message: format!("on the way from a `#run`: {}", label.message),
+                    related: warning
+                        .iter()
+                        .map(|w| crate::model::RelatedInformation {
+                            uri: w.uri.clone(),
+                            range: w.range,
+                            message: lint.message.clone(),
+                        })
+                        .collect(),
+                });
+            }
+        }
+
+        out
     }
 
     /// The findings of the rules `jaic` owns in the text of `uri` now, as soon as its compile is

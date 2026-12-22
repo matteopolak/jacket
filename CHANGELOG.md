@@ -62,6 +62,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 
 #### Tools and editors
 
+- jailint's `unportable_run` warns about a `#run` that some machine building the program cannot make.
 - A guide to building games for the Steam Deck, checked in a stand-in for the device.
 - The engine registers a game's asset types in one call; its editor saves timeline clips as `.anim` files.
 - `jaic -module_units -cache <dir>` rebuilds an optimized program after an edit by optimizing only the folders the edit changed.

@@ -1,0 +1,15 @@
+---
+source: crates/jailint/tests/rules.rs
+---
+warning[unportable_run]: this `#run` calls `fopen`, which a build for linux cannot make on windows
+  --> tests/lint/unportable_run/example.jai:11:21
+   |
+ 6 |     file := fopen(path.data, "r".data);
+   |             ----- calls `fopen`
+   ...
+11 | HAS_VERSION_FILE :: #run exists("version.txt");
+   |                     ^^^^ describes the target
+   |
+   = help: write `#run,host`, which runs on and describes the build machine
+   = note: also calls `fopen`, which a build for windows cannot make on macos and linux
+   = note: see https://jacket.matteopolak.com/lint-rules/unportable_run

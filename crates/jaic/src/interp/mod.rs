@@ -225,6 +225,7 @@ mod native;
 pub(crate) use native::archive_has_no_dll;
 pub mod note_watch;
 mod platform;
+pub mod portability;
 mod posix;
 mod probe;
 mod proc_addr;
@@ -378,6 +379,8 @@ pub struct Interp {
     /// What compile-time calls to the C library of another OS than the host's keep.
     #[cfg(any(unix, windows))]
     foreign_host: foreign::HostState,
+    /// What plain `#run`s call that not every machine can.
+    pub(crate) run_calls: portability::RunCalls,
     /// `#compiler` procedures handled by the compiler, indexed by `FuncId` (checked on every call).
     pub hooks: Vec<Option<Hook>>,
     pub(crate) public_bindings: Vec<crate::build::public_api::Binding>,
@@ -700,6 +703,7 @@ impl Interp {
             windows: windows_native::NativeWindows::default(),
             #[cfg(any(unix, windows))]
             foreign_host: foreign::HostState::default(),
+            run_calls: portability::RunCalls::default(),
             hooks: Vec::new(),
             public_bindings: Vec::new(),
             public_api_state: crate::build::public_api::State::default(),

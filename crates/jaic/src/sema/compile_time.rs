@@ -17,6 +17,8 @@ pub(super) type TopLevelAssert = (std::sync::Arc<ast::AssertStmt>, ScopeId);
 pub struct CompileTime {
     /// The interpreter compile-time code runs in.
     pub interp: Interp,
+    /// While run calls are recorded: the span each `#run` executes under, to the `#run`'s own.
+    pub(crate) plain_runs: crate::fxhash::HashMap<crate::source::Span, crate::source::Span>,
     /// Interpreter address of the compile-time `#Context`.
     pub context: Option<u64>,
     /// The global behind `context`, which has room for `#add_context`s met after it was made.
@@ -59,6 +61,7 @@ impl CompileTime {
     pub fn new(layout: crate::layout::DataLayout) -> Self {
         Self {
             interp: (Interp::native(layout)),
+            plain_runs: crate::fxhash::HashMap::default(),
             context: None,
             context_global: None,
             context_building: false,

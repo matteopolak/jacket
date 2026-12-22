@@ -43,6 +43,7 @@ impl WorkspaceObserver for Collect {
             crate::facts::enable(compiler, self.roots.clone());
         } else {
             compiler.keep_going_past_asserts();
+            compiler.record_run_calls();
         }
     }
 
@@ -158,6 +159,7 @@ pub(super) fn compile_root(
         started.compiler.ed.parse_reuse = Some((shared.parses.clone(), shared.parses.begin()));
     } else {
         started.compiler.keep_going_past_asserts();
+        started.compiler.record_run_calls();
     }
 
     let extra: Vec<_> = options

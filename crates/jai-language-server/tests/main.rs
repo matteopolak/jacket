@@ -312,6 +312,8 @@ mod retired_instance;
 mod run_hints;
 #[path = "run_lenses.rs"]
 mod run_lenses;
+#[path = "run_path_diagnostics.rs"]
+mod run_path_diagnostics;
 #[path = "run_processes.rs"]
 mod run_processes;
 #[path = "sandbox_unavailable.rs"]

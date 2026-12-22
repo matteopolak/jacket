@@ -55,7 +55,7 @@ main :: () {
 #if OS == .WINDOWS {
     Win :: #import "Windows";
 
-    #run Compiler_Output.compiler_add_library_search_directory(Env_Output.output_path("platform-io-tests"));
+    #run,host Compiler_Output.compiler_add_library_search_directory(Env_Output.output_path("platform-io-tests"));
 
     sdk :: #library "platform_io_section_sdk";
 }

@@ -688,6 +688,7 @@ impl UnitCache {
         // command line and the table's growth are made apart from this compile's blocks.
         crate::placement::long_lived(|| {
             let kept = super::RunSnapshot {
+                unportable: snapshot.unportable.clone(),
                 ran: snapshot.ran.clone(),
                 ..snapshot
             };
