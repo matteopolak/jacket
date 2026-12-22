@@ -10,8 +10,6 @@ ws2_32 :: #system_library "ws2_32"; @native(external)
 BOOLEAN :: Windows_Api.BOOLEAN;
 GUID :: Windows_Api.GUID;
 HANDLE :: Windows_Api.HANDLE;
-HWND :: Windows_Api.HWND;
-OS_Error_Code :: Windows_Api.OS_Error_Code;
 OVERLAPPED :: Windows_Api.OVERLAPPED;
 
 #scope_export

@@ -204,8 +204,7 @@ to_sockaddr :: (address: Udp_Address) -> sockaddr_in {
     bits := htonl(address.ip);
 
     #if OS == .MACOS || OS == .IOS result.sin_len = size_of(sockaddr_in);
-    #if OS == .WINDOWS result.sin_addr.S_un.S_addr = bits;
-    else result.sin_addr.s_addr = bits;
+    result.sin_addr.s_addr = bits;
 
     return result;
 }
@@ -214,8 +213,7 @@ from_sockaddr :: (address: sockaddr_in) -> Udp_Address {
     result: Udp_Address;
     result.port = ntohs(address.sin_port);
 
-    #if OS == .WINDOWS result.ip = ntohl(address.sin_addr.S_un.S_addr);
-    else result.ip = ntohl(address.sin_addr.s_addr);
+    result.ip = ntohl(address.sin_addr.s_addr);
 
     return result;
 }

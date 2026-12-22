@@ -51,8 +51,7 @@ ipv4 :: (a: u8, b: u8, c: u8, d: u8, port: u16) -> sockaddr_in {
     address.sin_port = htons(port);
     bits := htonl(((cast(u32) a) << 24) | ((cast(u32) b) << 16) | ((cast(u32) c) << 8) | d);
 
-    #if OS == .WINDOWS address.sin_addr.S_un.S_addr = bits;
-    else address.sin_addr.s_addr = bits;
+    address.sin_addr.s_addr = bits;
 
     return address;
 }
@@ -64,8 +63,7 @@ check_ipv4_formatting :: () {
     assert(to_string(ipv4(10, 200, 3, 45, 7)) == "10.200.3.45:7");
     loopback := ipv4(127, 0, 0, 1, 0);
 
-    #if OS == .WINDOWS assert(loopback.sin_addr.S_un.S_addr == htonl(0x7f000001));
-    else assert(loopback.sin_addr.s_addr == htonl(0x7f000001));
+    assert(loopback.sin_addr.s_addr == htonl(0x7f000001));
 }
 
 ipv6 :: (words: [8] u16, port: u16) -> sockaddr_in6 {
