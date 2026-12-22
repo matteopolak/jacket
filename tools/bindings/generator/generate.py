@@ -144,6 +144,7 @@ MODULES = {
     'Clipboard_X11': ['portable_clipboard'],
     'Crash_Posix': ['crash_native'],
     'Crash_Windows': ['crash_native'],
+    'C_Runtime_Windows': ['mingw_w64'],
     'Generator_Platform': ['developer_tools'],
 }
 
@@ -152,7 +153,8 @@ FOLDERS = {'Raylib': 'Extensions/Raylib', 'mimalloc': 'internal/bindings/mimallo
            'Audio_Output': 'internal/bindings/audio-output', 'Portable_Watch': 'internal/bindings/portable-watch', 'Callback_Context': 'internal/bindings/callback-context',
            'Debug_Native': 'internal/bindings/debug-native', 'Check_Native': 'internal/bindings/check-native',
            'Clipboard_X11': 'internal/bindings/clipboard-x11', 'Crash_Posix': 'internal/bindings/crash-posix',
-           'Crash_Windows': 'internal/bindings/crash-windows', 'Generator_Platform': 'internal/bindings/generator-platform'}
+           'Crash_Windows': 'internal/bindings/crash-windows', 'C_Runtime_Windows': 'internal/bindings/c-runtime-windows',
+           'Generator_Platform': 'internal/bindings/generator-platform'}
 
 # The clang arguments that read SDL_syswm.h for the Mac.
 SYSWM_MACOS_ARGUMENTS = [macos_target(), '-DSDL_VIDEO_DRIVER_COCOA']
@@ -310,7 +312,7 @@ IOS_SDK = {'IOS_Symbols', 'Os_Log', 'POSIX_ios'}
 IOS_SIMULATOR_SDK = {'POSIX_ios'}
 
 # Modules that exist only on Windows: one `declarations.jai`, generated against the MinGW-w64 headers.
-WINDOWS_ONLY = {'dxgi', 'd3d_common', 'd3d11_shader', 'd3d12_shader', 'd3d_compiler', 'd3d11', 'd3d12', 'Windows', 'dxc_compiler', 'Crash_Windows'}
+WINDOWS_ONLY = {'dxgi', 'd3d_common', 'd3d11_shader', 'd3d12_shader', 'd3d_compiler', 'd3d11', 'd3d12', 'Windows', 'dxc_compiler', 'Crash_Windows', 'C_Runtime_Windows'}
 
 # Modules read once for each system and written as one file: what the systems read alike once, and each difference in
 # an `#if OS` block (`merge_systems.py`).
@@ -522,6 +524,17 @@ def header_comment(sources, ios=False, simulator=False):
                       else f'{source["repository"]} {source["revision"]}' for source in sources)
     return (f'// From the headers of {names}, pinned in {SOURCES.relative_to(ROOT).as_posix()}.\n'
             '// Regenerate with tools/bindings/generator/generate.py; do not edit.\n')
+
+
+def mingw_header(pinned, scratch):
+    """A folder holding the `_mingw.h` of the pinned MinGW-w64 headers, filled in from their template with the
+    defaults `configure.ac` gives (Windows 10 and the Universal C Runtime)."""
+    template = (pinned / 'mingw-w64-headers/crt/_mingw.h.in').read_text(encoding='utf-8')
+    folder = scratch / 'mingw'
+    folder.mkdir(exist_ok=True)
+    text = template.replace('@DEFAULT_WIN32_WINNT@', '0xa00').replace('@DEFAULT_MSVCRT_VERSION@', '0xE00')
+    (folder / '_mingw.h').write_text(text, encoding='utf-8')
+    return folder
 
 
 def require(path, hint):
@@ -793,6 +806,8 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         staged.mkdir(exist_ok=True)
         (staged / 'SDL_syswm.h').write_text((Path(folders[0].split('=', 1)[1]) / 'include/SDL2/SDL_syswm.h').read_text(encoding='utf-8'), encoding='utf-8')
         folders.append(f'sdl_syswm={staged}')
+    if module == 'C_Runtime_Windows':
+        folders.append(f'mingw={mingw_header(Path(folders[0].split("=", 1)[1]), scratch)}')
     if module == 'Windows':
         (CACHE / 'windows-libraries.txt').write_text(windows_libraries(Path(folders[0].split('=', 1)[1])), encoding='utf-8')
         (CACHE / 'windows-optional-arguments.txt').write_text(

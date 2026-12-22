@@ -136,9 +136,10 @@ output_path :: (relative: string) -> string {
 }
 
 #if OS == .WINDOWS {
-    // The C runtime's wide environment lookup, declared here so that the program does not load every Windows declaration for it.
-    _wgetenv :: (name: *u16) -> *u16 #c_call #foreign Crt;
-    Crt :: #library,system "ucrt"; @native(external)
+    // The C runtime's wide environment lookup, from a module of its own so that the program does not load every Windows declaration for it.
+    Crt_Api :: #import "internal/bindings/c-runtime-windows";
+
+    _wgetenv :: Crt_Api._wgetenv;
 }
 
 read_variable :: (name: string) -> value: string, set: bool {

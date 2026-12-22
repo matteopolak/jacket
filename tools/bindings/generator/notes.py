@@ -30,6 +30,7 @@ NOTES = {
         'WriteConsoleA': '@WritesOutput(0)',
         'WriteConsoleW': '@WritesOutput(0)',
     },
+    'C_Runtime_Windows': {'_write': '@WritesOutput(0)'},
 }
 
 

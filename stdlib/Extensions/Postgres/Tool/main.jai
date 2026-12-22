@@ -34,8 +34,9 @@ Pg :: #import "Extensions/Postgres";
 #import "Extensions/System";
 
 #if OS == .WINDOWS {
-    crt :: #system_library "libc"; @native(external)
-    system :: (command: *u8) -> s32 #foreign crt;
+    Crt_Api :: #import "internal/bindings/c-runtime-windows";
+
+    system :: Crt_Api.system;
 } else {
     Posix_Stdlib :: #import "internal/bindings/posix/stdlib";
 

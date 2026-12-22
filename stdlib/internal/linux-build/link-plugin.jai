@@ -7,8 +7,9 @@ P :: #import "Process";
 
 #if OS == .WINDOWS {
     // The C runtime's environment lookup, declared here so that the plugin does not load the Windows declarations for it.
-    host_getenv :: (name: *u8) -> *u8 #c_call #foreign Crt "getenv";
-    Crt :: #library,system "ucrt"; @native(external)
+    Crt_Api :: #import "internal/bindings/c-runtime-windows";
+
+    host_getenv :: Crt_Api.getenv;
 } else {
     Host_Api :: #import "internal/bindings/posix/stdlib";
 

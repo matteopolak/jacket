@@ -111,11 +111,11 @@ create :: (window: Windows_Api.HWND, share: Windows_Api.HGLRC, major: s32, minor
 Windows_Api :: #import "internal/bindings/windows-api/user";
 Wgl_Format :: #import "internal/bindings/wgl-format";
 
-libc :: #library,system "c"; @native(external)
+Crt_Api :: #import "internal/bindings/c-runtime-windows";
 
 #import "internal/libc";
 
-strlen :: (text: *u8) -> u64 #foreign libc;
+strlen :: Crt_Api.strlen;
 Choose :: #type (dc: Windows_Api.HDC, integers: *s32, floats: *float, limit: u32, formats: *s32, count: *u32) -> s32 #c_call;
 Query :: #type (dc: Windows_Api.HDC, format: s32, layer: s32, count: u32, attributes: *s32, values: *s32) -> s32 #c_call;
 Construct :: #type (dc: Windows_Api.HDC, share: Windows_Api.HGLRC, attributes: *s32) -> Windows_Api.HGLRC #c_call;
