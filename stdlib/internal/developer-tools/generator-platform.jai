@@ -556,5 +556,4 @@ GP_Native :: #import "internal/bindings/generator-platform";
 gp_write_temp :: GP_Native.gp_write_temp;
 gp_library_open :: GP_Native.gp_library_open;
 gp_library_symbol :: GP_Native.gp_library_symbol;
-gp_library_close :: GP_Native.gp_library_close;
 gp_environment :: GP_Native.gp_environment;
