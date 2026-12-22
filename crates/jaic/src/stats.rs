@@ -16,6 +16,11 @@ impl Counter {
         self.0.fetch_add(1, Ordering::Relaxed);
     }
 
+    /// Count `n` more.
+    pub fn add(&self, n: u64) {
+        self.0.fetch_add(n, Ordering::Relaxed);
+    }
+
     /// The count so far.
     pub fn get(&self) -> u64 {
         self.0.load(Ordering::Relaxed)
@@ -74,8 +79,12 @@ pub static CACHE_NAME_SCANS: Counter = Counter::new();
 /// build program.
 pub static MESSAGE_RECORDS: Counter = Counter::new();
 
+/// Elements of tables of integer literals written as bytes, without checking each as an
+/// expression.
+pub static LITERAL_TABLE_ELEMENTS: Counter = Counter::new();
+
 /// `jaic-stat: <name> <count>` lines' contents, in the order they print.
-pub fn all() -> [(&'static str, u64); 19] {
+pub fn all() -> [(&'static str, u64); 20] {
     [
         ("pending-expansions", PENDING_EXPANSIONS.get()),
         ("type-table-passes", TYPE_TABLE_PASSES.get()),
@@ -96,5 +105,6 @@ pub fn all() -> [(&'static str, u64); 19] {
         ("cache-name-scans", CACHE_NAME_SCANS.get()),
         ("lexed-bytes", crate::lexer::lexed_bytes()),
         ("message-records", MESSAGE_RECORDS.get()),
+        ("literal-table-elements", LITERAL_TABLE_ELEMENTS.get()),
     ]
 }

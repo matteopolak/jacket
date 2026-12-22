@@ -374,6 +374,8 @@ fn every_test_file_is_built() {
 mod ir_codec;
 #[path = "negated_literals.rs"]
 mod negated_literals;
+#[path = "number_tables.rs"]
+mod number_tables;
 #[path = "table_memory.rs"]
 mod table_memory;
 #[path = "unit_bodies.rs"]

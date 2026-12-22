@@ -4,7 +4,9 @@ use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
 use crate::few::Few;
 use crate::ide::Recorder;
+use crate::sema::code_export::Expression;
 use crate::sema::err_help;
+use crate::sema::expr::EXPR_POLL_INTERVAL;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::value::Aggregate;
 use crate::sema::{Arc, Compiler, Result, ScopeId, Span, Sym, TypeId, Value, ast, err, ir, procs};
@@ -423,6 +425,20 @@ impl Compiler {
                 _ => None,
             },
         };
+
+        if let Some(elem) = elem_ty
+            && let Some(agg) = self.literal_int_table(f, elem, elems, span)?
+        {
+            let ty = self.array_literal_type(elem, elems.len() as u64, ty_expr, expected);
+
+            return Ok(Operand::Const {
+                ty,
+                value: Value::Bytes(Arc::new(agg)),
+                untyped: false,
+                origin: Origin::Computed,
+            });
+        }
+
         let mut ops = Vec::new();
         let mut elem_ty = elem_ty;
 
@@ -455,17 +471,7 @@ impl Compiler {
             );
         };
         let n = ops.len() as u64;
-        let mut ty = self.ty.types.array(elem, ArrayKind::Fixed(n));
-
-        // `g: Grid3i = .[1, 4, 9]`: a literal takes a `#type,distinct` variant of its own type.
-        if ty_expr.is_none()
-            && let Some(e) = expected
-            && matches!(self.ty.types.kind(e), TypeKind::Distinct(_))
-            && self.ty.types.repr(e) == ty
-        {
-            ty = e;
-        }
-
+        let ty = self.array_literal_type(elem, n, ty_expr, expected);
         let esize = self.size_of(elem, span)?;
 
         if ops
@@ -505,6 +511,88 @@ impl Compiler {
             ty,
             val: tmp,
         })
+    }
+
+    /// The type of a literal of `n` elements of type `elem`.
+    fn array_literal_type(
+        &mut self,
+        elem: TypeId,
+        n: u64,
+        ty_expr: Option<&ast::Expr>,
+        expected: Option<TypeId>,
+    ) -> TypeId {
+        let ty = self.ty.types.array(elem, ArrayKind::Fixed(n));
+
+        // `g: Grid3i = .[1, 4, 9]`: a literal takes a `#type,distinct` variant of its own type.
+        match expected {
+            Some(e)
+                if ty_expr.is_none()
+                    && matches!(self.ty.types.kind(e), TypeKind::Distinct(_))
+                    && self.ty.types.repr(e) == ty =>
+            {
+                e
+            }
+            _ => ty,
+        }
+    }
+
+    /// A table of integer literals, `u16.[0, 1, ...]`, that all fit the element type, written
+    /// as bytes. Checking each as an expression costs far more than the table does, and finds
+    /// nothing here: no error, no warning, and no fact anything asks for. `None` leaves the
+    /// table to that check, as when an element is anything else, or an editor or typed code
+    /// wants each element.
+    fn literal_int_table(
+        &mut self,
+        f: &FnCtx,
+        elem: TypeId,
+        elems: &[ast::Expr],
+        span: Span,
+    ) -> Result<Option<Aggregate>> {
+        let TypeKind::Int {
+            bits: bits @ ..=64,
+            signed,
+        } = *self.ty.types.kind(elem)
+        else {
+            return Ok(None);
+        };
+        let at = Expression {
+            code: f.expression_code,
+            proc: f.proc,
+            scope: f.expression_scope,
+            type_only: f.type_only,
+        };
+
+        if self.ed.is_live() || self.expression_types_wanted(at) {
+            return Ok(None);
+        }
+
+        let (min, max) = if signed {
+            (-1i128 << (bits - 1), (1i128 << (bits - 1)) - 1)
+        } else {
+            (0, (1i128 << bits) - 1)
+        };
+        let size = usize::from(bits / 8);
+        let count = elems.len() as u64;
+        let mut table = Aggregate::zeroed((size as u64).saturating_mul(count), span)?;
+
+        for (chunk, images) in elems.chunks(usize::from(EXPR_POLL_INTERVAL)).zip(
+            table
+                .bytes
+                .chunks_mut(size * usize::from(EXPR_POLL_INTERVAL)),
+        ) {
+            self.check_not_stopped(chunk[0].span)?;
+
+            for (element, image) in chunk.iter().zip(images.chunks_mut(size)) {
+                let Some(value) = int_literal(element).filter(|v| (min..=max).contains(v)) else {
+                    return Ok(None);
+                };
+
+                self.options.layout.write_uint(image, value as u64);
+            }
+        }
+
+        crate::stats::LITERAL_TABLE_ELEMENTS.add(count);
+        Ok(Some(table))
     }
 
     // Constant images
@@ -614,6 +702,19 @@ impl Compiler {
         }
 
         Ok(())
+    }
+}
+
+/// The value of `element` when it is an integer literal, or one negated.
+fn int_literal(element: &ast::Expr) -> Option<i128> {
+    let literal = |e: &ast::Expr| match &e.kind {
+        E::Int(v, _) => i128::try_from(v.get()).ok(),
+        _ => None,
+    };
+
+    match &element.kind {
+        E::Unary(ast::UnOp::Neg, inner) => literal(inner).map(|v| -v),
+        _ => literal(element),
     }
 }
 

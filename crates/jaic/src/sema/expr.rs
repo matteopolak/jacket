@@ -71,7 +71,7 @@ fn implicit_then_expr(cond: &ast::Expr) -> Option<&ast::Expr> {
 }
 
 /// Expressions checked between two questions to the check's time limit.
-const EXPR_POLL_INTERVAL: u8 = 63;
+pub(in crate::sema) const EXPR_POLL_INTERVAL: u8 = 63;
 
 impl Compiler {
     /// What an expression that checked to `op` has for typed code: its type, or for a name that

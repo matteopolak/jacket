@@ -108,6 +108,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 
 - Default lints cost less: they no longer lex your program files a second time.
 - The editor lints far faster after each edit and keeps reusing findings from unchanged procedures.
+- Checking a program with large integer tables is faster.
 
 ### Fixed
 
