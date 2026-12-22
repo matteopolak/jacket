@@ -474,7 +474,8 @@ pipe_pair :: (stream: *Process.Pipe, is_input: bool) -> bool, Windows_Api.HANDLE
         serial = old;
     }
 
-    name := Text.utf16_path(tprint("\\\\.\\pipe\\cleanroom-io-%-%", Windows_Api.GetCurrentProcessId(), serial));
+    // Under `LOCAL\`: the only pipe names a process in an AppContainer may create.
+    name := Text.utf16_path(tprint("\\\\.\\pipe\\LOCAL\\cleanroom-io-%-%", Windows_Api.GetCurrentProcessId(), serial));
 
     defer free(name);
     access: u32 = 1; // PIPE_ACCESS_INBOUND: parent reads child's output.
