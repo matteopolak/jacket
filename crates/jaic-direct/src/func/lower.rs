@@ -30,6 +30,8 @@ pub struct Env<'p> {
     pub plans: PlanCache,
     /// Whether to keep what the debug information needs ([`Debug`]).
     pub debug: bool,
+    /// The functions of earlier builds, when the build keeps them.
+    pub(crate) cache: Option<&'p crate::cache::CodeCache>,
 }
 
 /// What lowering one function learned for its debug information; the caller adds the function's

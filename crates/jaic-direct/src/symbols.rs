@@ -129,6 +129,20 @@ impl Helper {
     }
 }
 
+/// What a symbol stands for, numbered as this compile numbers it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Entity<'a> {
+    /// A function or global with no exported name, by id.
+    Func(u32),
+    Global(u32),
+    /// The name of a source file, by id.
+    File(u32),
+    /// `jaic_fiber_prepare` (`true`) or `jaic_fiber_switch`.
+    Fiber(bool),
+    /// An export, a foreign symbol or a helper.
+    Named(&'a str),
+}
+
 /// The linker names of the program's functions and globals, taken before the bodies and the
 /// globals are released.
 pub struct NameTable {
@@ -462,6 +476,59 @@ impl<'n> Symbols<'n> {
     /// program switches fibers: local functions whose code `data` writes.
     pub fn fiber(&self, prepare: bool) -> Option<SymId> {
         self.fibers.map(|f| SymId(f.0 + u32::from(prepare)))
+    }
+
+    /// What `sym` is, in the program's own numbering (`cache`).
+    pub(crate) fn entity(&self, sym: SymId) -> Option<Entity<'_>> {
+        let within = |(first, count): (u32, u32)| {
+            (first..first + count)
+                .contains(&sym.0)
+                .then(|| sym.0 - first)
+        };
+
+        if let Some(i) = within(self.local_funcs).filter(|&i| self.funcs[i as usize] == sym) {
+            Some(Entity::Func(i))
+        } else if let Some(i) =
+            within(self.local_globals).filter(|&i| self.globals[i as usize] == sym)
+        {
+            Some(Entity::Global(i))
+        } else if let Some(i) = within(self.files) {
+            Some(Entity::File(i))
+        } else if let Some(f) = self.fibers.filter(|f| (f.0..f.0 + 2).contains(&sym.0)) {
+            Some(Entity::Fiber(sym.0 != f.0))
+        } else {
+            self.name_of(sym).map(Entity::Named)
+        }
+    }
+
+    /// The source-level name `sym` was declared by: an export, a foreign symbol or a helper.
+    fn name_of(&self, sym: SymId) -> Option<&str> {
+        let at = self
+            .named
+            .binary_search_by_key(&sym.0, |(id, _)| id.0)
+            .ok()?;
+
+        Some(&self.named[at].1)
+    }
+
+    /// The symbols declared by name, to find one again from its name.
+    pub(crate) fn named(&self) -> impl Iterator<Item = (SymId, &str)> {
+        self.named.iter().map(|(id, name)| (*id, name.as_str()))
+    }
+
+    /// The name function `id` is exported as, if it is.
+    pub(crate) fn func_export(&self, id: u32) -> Option<&str> {
+        self.name_of(*self.funcs.get(id as usize)?)
+    }
+
+    /// The name global `id` is exported as, if it is.
+    pub(crate) fn global_export(&self, id: u32) -> Option<&str> {
+        self.name_of(*self.globals.get(id as usize)?)
+    }
+
+    /// The symbol and access of foreign `id`, `None` for one the program does not use.
+    pub(crate) fn used_foreign(&self, id: u32) -> Option<(SymId, SymAccess)> {
+        *self.foreigns.get(id as usize)?
     }
 
     /// Writes the name of `sym` as assembly text spells it.

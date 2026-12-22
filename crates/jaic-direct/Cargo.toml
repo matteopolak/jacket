@@ -15,6 +15,7 @@ jaic-dwarf = { path = "../jaic-dwarf" }
 jaic-codeview = { path = "../jaic-codeview" }
 jaic-object = { path = "../jaic-object" }
 jaic-asm = { path = "../jaic-asm" }
+jaic-codec = { path = "../jaic-codec" }
 
 [lints]
 workspace = true

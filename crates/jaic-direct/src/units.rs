@@ -112,31 +112,56 @@ fn lower_unit<T: TargetLower>(
             env.program.soft_float_routines.get(name).copied()
         });
         let sym = env.symbols.func(FuncId(i as u32));
-        let (frame, parts) = lower_func_debug(
-            t,
-            env,
-            &mut analysis,
-            &func,
-            sym,
-            env.debug.then_some(&body),
-        )?;
-        let (code, relocs) = match t.code().product() {
-            Product::Text(text) => {
-                let at = out.text.len();
+        let original = env.debug.then_some(&body);
+        let keyed = env.cache.and_then(|cache| {
+            // Borrowed when legalization changed nothing: the key then hashes it once.
+            let original = original.map(|o| match &func {
+                std::borrow::Cow::Borrowed(same) => *same,
+                std::borrow::Cow::Owned(_) => o,
+            });
 
-                out.text.push_str(text);
-                (at..out.text.len(), 0..0)
-            }
-            Product::Bytes {
-                bytes,
-                relocs,
-            } => {
-                let (at, r) = (out.bytes.len(), out.relocs.len());
+            Some((cache, cache.key(env, &func, original)?))
+        });
+        let hit = keyed
+            .as_ref()
+            .and_then(|(cache, key)| cache.hit(env, key, sym));
+        let (frame, parts, code, relocs) = if let Some(hit) = hit {
+            let (at, r) = (out.bytes.len(), out.relocs.len());
 
-                out.bytes.extend_from_slice(bytes);
-                out.relocs.extend_from_slice(relocs);
-                (at..out.bytes.len(), r..out.relocs.len())
-            }
+            out.bytes.extend_from_slice(&hit.code);
+            out.relocs.extend(hit.relocs);
+            (
+                hit.frame,
+                hit.debug,
+                at..out.bytes.len(),
+                r..out.relocs.len(),
+            )
+        } else {
+            let (frame, parts) = lower_func_debug(t, env, &mut analysis, &func, sym, original)?;
+            let (code, relocs) = match t.code().product() {
+                Product::Text(text) => {
+                    let at = out.text.len();
+
+                    out.text.push_str(text);
+                    (at..out.text.len(), 0..0)
+                }
+                Product::Bytes {
+                    bytes,
+                    relocs,
+                } => {
+                    if let Some((cache, key)) = &keyed {
+                        cache.keep(env, key, bytes, relocs, &frame, parts.as_ref());
+                    }
+
+                    let (at, r) = (out.bytes.len(), out.relocs.len());
+
+                    out.bytes.extend_from_slice(bytes);
+                    out.relocs.extend_from_slice(relocs);
+                    (at..out.bytes.len(), r..out.relocs.len())
+                }
+            };
+
+            (frame, parts, code, relocs)
         };
 
         let debug = parts.map(|parts| {

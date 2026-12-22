@@ -126,6 +126,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - Checking a program with large integer tables is faster.
 - The compiler and language server hold large programs in less memory.
 - Compiling and editing use less memory.
+- `-backend direct` x86-64 and arm64 builds with `-cache` keep unchanged functions between builds.
 - `-unoptimized_backend direct` now has LLVM write builds `direct` cannot, instead of failing.
 - `-backend direct` builds for arm64 Android.
 - `-backend direct` copies and zeroes large values with `memcpy` and `memset`.

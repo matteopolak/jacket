@@ -5,7 +5,7 @@
 //! - **Units:** the records of a standard library module (`records.rs`), so declaring it does not parse it.
 //! - **Bodies:** a lowered library procedure, with the effects its lowering had (`bodies.rs`), and the same for the procedures of the program's own files (`program_files.rs`).
 //! - **Compile-time answers:** the value a `#run` gave and what a `#modify` block did (`runs.rs`).
-//! - **Compiled functions:** the machine code of one function (`jaic-cranelift/src/record.rs`).
+//! - **Compiled functions:** the machine code of one function (`jaic-cranelift/src/record.rs`, `jaic-direct/src/cache.rs`).
 //!
 //! The objects of a `-module_units` build are kept below the same folder, in `objects`, by the LLVM backend itself (`jaic-llvm/src/object_cache.rs`): their key says all they were made from, so they belong to no state of the library.
 //!
@@ -69,7 +69,9 @@
 //!
 //! ## Compiled functions
 //!
-//! `CodeCache::key` hashes a function's IR with the numbers of functions, globals, foreign symbols and files replaced by what they stand for, so two compiles that numbered the program differently make the same key, together with a session key: the code generator's version, the target, `debug_info`, function sections, frame pointers, the macOS version and the ISA flags. What a hit gives is a `Stored` record: the code bytes, the relocations with each target named by what it is, the source positions with files as paths, and the unwind information. It is put into the object as a function that was just compiled, with the targets resolved to this compile's ids. Records are entries of kind `Code` in the same segment files. Only the Cranelift back end uses it; a function it cannot key is compiled each time.
+//! `CodeCache::key` hashes a function's IR with the numbers of functions, globals, foreign symbols and files replaced by what they stand for, so two compiles that numbered the program differently make the same key, together with a session key: the code generator's version, the target, `debug_info`, function sections, frame pointers, the macOS version and the ISA flags. What a hit gives is a `Stored` record: the code bytes, the relocations with each target named by what it is, the source positions with files as paths, and the unwind information. It is put into the object as a function that was just compiled, with the targets resolved to this compile's ids. Records are entries of kind `Code` in the same segment files. A function a backend cannot key is compiled each time.
+//!
+//! The above is Cranelift's. `-backend direct` keys the same way for x86-64 and arm64 (not wasm), with its own session key and record (`jaic-direct/src/cache.rs`).
 mod bodies;
 pub mod codec;
 mod debug;

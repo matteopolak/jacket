@@ -36,6 +36,13 @@
 //! Lowering and encoding run in parallel over runs of functions (`units`), and the object is the same
 //! whatever the number of threads.
 //!
+//! ## Function cache
+//!
+//! A build with a cache folder (`-cache`, or `jacket`'s) keeps each x86-64 and arm64 function's
+//! code and lowers only what changed (`cache.rs`, which says what a key holds). The object is the
+//! one a build that lowers everything writes (`tests/function_cache.rs`). wasm and assembly text
+//! are lowered every time.
+//!
 //! ## Targets
 //!
 //! x86-64 and arm64: Linux (System V, AAPCS64), macOS, Windows (Microsoft x64, arm64 Windows),
@@ -191,6 +198,7 @@ use jaic_native::Options;
 
 pub mod a64;
 pub mod abi;
+mod cache;
 pub mod check;
 pub mod data;
 pub mod debug;
@@ -422,8 +430,16 @@ fn compile_text(
     let names = symbols::NameTable::of(program);
     let mut sink = jaic_object::text::AsmSink::new(spec);
 
-    lower_into(program, &names, target, &mut sink, allocator, false, None)?;
+    lower_into(program, &names, target, &mut sink, allocator, None)?;
     Ok(sink.text())
+}
+
+/// What only the binary path does.
+struct Binary<'p> {
+    /// The producer of the debug information, when the build has it.
+    debug_info: Option<&'p str>,
+    /// Where compiled functions are kept between builds.
+    store: Option<jaic_native::CodeStore>,
 }
 
 /// Lowers `program` (already checked for the x86-64 or arm64 `target`) into `sink`: the symbols,
@@ -435,8 +451,7 @@ fn lower_into<'a>(
     target: Target,
     sink: &mut dyn jaic_object::ObjectSink<'a>,
     allocator: func::alloc::Choice,
-    binary: bool,
-    debug_info: Option<&str>,
+    binary: Option<Binary<'_>>,
 ) -> Result<Vec<jaic_object::FrameRows>, Error> {
     // Calls look signatures up after the bodies are taken: keep each one.
     for (i, f) in program.funcs.iter().enumerate() {
@@ -449,10 +464,23 @@ fn lower_into<'a>(
 
     let symbols = symbols::Symbols::declare(sink, program, names, target);
     let arch = target.arch().expect("`prepare` checked the architecture");
+    let debug_info = binary.as_ref().and_then(|b| b.debug_info);
+    let is_binary = binary.is_some();
+    // Made while the program still has its functions and globals, which its keys name.
+    let cache = binary.and_then(|b| b.store).map(|store| {
+        cache::CodeCache::new(
+            store,
+            program,
+            &symbols,
+            target,
+            allocator,
+            debug_info.is_some(),
+        )
+    });
     let funcs = program.take_funcs();
     let units = units::plan_units(&funcs, &program.func_keys);
     // Only the binary path writes debug information.
-    let mut writer = match debug_info.filter(|_| binary) {
+    let mut writer = match debug_info {
         Some(producer) => Some(debug::debug_writer(target, producer)?),
         None => None,
     };
@@ -462,7 +490,7 @@ fn lower_into<'a>(
     data::define_data(sink, program, &symbols)?;
     program.release_globals();
 
-    if binary && sink.spec().format == jaic_object::Format::Coff {
+    if is_binary && sink.spec().format == jaic_object::Format::Coff {
         data::define_exports(sink, &funcs, target);
     }
 
@@ -477,9 +505,10 @@ fn lower_into<'a>(
         allocator,
         plans: func::lower::PlanCache::default(),
         debug: writer.is_some(),
+        cache: cache.as_ref(),
     };
 
-    let frames = if binary {
+    let frames = if is_binary {
         units::compile_bin(&env, &bodies, &units, CAPABILITIES, sink, writer.as_mut())?
     } else if target.cpu == TargetCpu::Arm64 {
         units::compile_a64_text(&env, &bodies, &units, CAPABILITIES, sink)?
@@ -525,7 +554,7 @@ fn compile_binary(
     spec: jaic_object::ObjectSpec,
     path: &Path,
     scratch: &Path,
-    debug_info: bool,
+    options: &Options,
 ) -> Result<(), Error> {
     std::fs::create_dir_all(scratch)?;
 
@@ -538,8 +567,10 @@ fn compile_binary(
         target,
         &mut *sink,
         func::alloc::Choice::Greedy,
-        true,
-        debug_info.then_some(PRODUCER),
+        Some(Binary {
+            debug_info: options.debug_info.then_some(PRODUCER),
+            store: options.code_store.clone(),
+        }),
     )?;
 
     if let Some(mut unwind) = unwind {
@@ -657,7 +688,7 @@ pub fn emit_objects(
                 options.debug_info.then_some(PRODUCER),
             )
         } else {
-            compile_binary(program, target, spec, path, scratch, options.debug_info)
+            compile_binary(program, target, spec, path, scratch, options)
         }
     })?;
 

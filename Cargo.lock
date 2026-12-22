@@ -796,6 +796,7 @@ dependencies = [
  "jacket-config",
  "jaic",
  "jaic-asm",
+ "jaic-codec",
  "jaic-codeview",
  "jaic-cranelift",
  "jaic-dwarf",
@@ -842,6 +843,7 @@ name = "jaic-object"
 version = "0.47.0"
 dependencies = [
  "gimli",
+ "jaic-codec",
  "jaic-native",
  "object",
  "test-support",
