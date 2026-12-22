@@ -594,6 +594,64 @@ fn c_callbacks_from_the_top_of_a_stack() {
     );
 }
 
+/// More `#c_call` procedures than the interpreter has entry points built in (4096): C reaches each
+/// one, those past them through entry points made at run time.
+#[test]
+fn every_one_of_thousands_of_callbacks_is_the_one_c_calls() {
+    use std::fmt::Write as _;
+
+    const COUNT: usize = 4200;
+
+    let dir = TempDir::new("native-many-callbacks");
+    let mut source = String::from(
+        "#import \"Basic\";\n\
+         libc :: #system_library \"libc\";\n\
+         Compare :: #type (a: *void, b: *void) -> s32 #c_call;\n\
+         qsort :: (base: *void, count: u64, size: u64, compare: Compare) #foreign libc;\n\
+         called: s64;\n",
+    );
+
+    for i in 0..COUNT {
+        writeln!(
+            source,
+            "f{i} :: (a: *void, b: *void) -> s32 #c_call {{ called = {i}; return 0; }}"
+        )
+        .unwrap();
+    }
+
+    let names: Vec<String> = (0..COUNT).map(|i| format!("f{i}")).collect();
+
+    write!(
+        source,
+        "all :: Compare.[{}];\n\
+         main :: () {{\n\
+             pair := s64.[1, 2];\n\
+             for f, i: all {{\n\
+                 called = -1;\n\
+                 qsort(pair.data, 2, 8, f);\n\
+                 assert(called == i, \"% ran for %\", called, i);\n\
+             }}\n\
+             print(\"%\\n\", all.count);\n\
+         }}\n",
+        names.join(", ")
+    )
+    .unwrap();
+    std::fs::write(dir.join("many.jai"), source).unwrap();
+
+    let output = jaic!()
+        .args(["-interp", "many.jai"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        format!("{COUNT}\n"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
 /// The interpreter's crash report on Windows (its vectored exception handler; see
 /// `crash_in_native_code_names_the_foreign_call` in diagnostics.rs for Unix). It is here because
 /// this suite is the one that runs on native Windows hosts. A crash on a thread C started is

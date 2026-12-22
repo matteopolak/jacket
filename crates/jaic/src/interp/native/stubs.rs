@@ -1,10 +1,14 @@
-//! The addresses native code calls: stubs made at run time, and the assembly they enter.
+//! The addresses native code calls: stubs, and the assembly they enter.
 //!
-//! A block is 64 KiB of code followed by 64 KiB of data. Stub `k` of the block (16 bytes) loads
-//! its own number and the address of `common` from the same offset in the data half, and jumps.
-//! A block is written once, then its code is made executable and its data read-only, so no page
-//! is ever writable and executable at once (arm64 macOS refuses that). Blocks are never freed,
-//! and a new one is mapped whenever the others are used up.
+//! The first `PER_BLOCK` stubs are part of this program (`built_in`), so only a program with
+//! more procedure values than that needs executable memory from the host. Windows needs them there
+//! too: `SetUnhandledExceptionFilter` ignores a filter that is not in a loaded program or library.
+//!
+//! The others are made at run time in blocks of 64 KiB of code followed by 64 KiB of data. Stub `k`
+//! of a block (16 bytes) loads its own number and the address of `common` from the same offset in
+//! the data half, and jumps. A block is written once, then its code is made executable and its data
+//! read-only, so no page is ever writable and executable at once (arm64 macOS refuses that). Blocks
+//! are never freed, and a new one is mapped whenever the others are used up.
 //!
 //! `common` saves the argument registers in a `Frame`, calls `callbacks::dispatch` with it and
 //! the stub's number, and returns with the result registers the frame then holds.
@@ -38,11 +42,11 @@ const SPAN: usize = 64 * 1024;
 
 const PER_BLOCK: usize = SPAN / STRIDE;
 
-/// The start of each block. A static because a stub's address is fixed and may be called from
-/// any thread at any time.
+/// The start of each block made at run time. A static because a stub's address is fixed and may
+/// be called from any thread at any time.
 static BLOCKS: Mutex<Vec<usize>> = Mutex::new(Vec::new());
 
-/// The code of every stub: all of them are the same bytes.
+/// The code of every stub made at run time: all of them are the same bytes.
 #[cfg(target_arch = "x86_64")]
 #[allow(
     clippy::disallowed_methods,
@@ -113,19 +117,64 @@ fn new_block(first: usize) -> Option<usize> {
     Some(base)
 }
 
+/// The stubs that are part of this program, `STRIDE` bytes each, from the first multiple of that
+/// on.
+#[cfg(target_arch = "x86_64")]
+#[unsafe(naked)]
+extern "C" fn built_in() {
+    std::arch::naked_asm!(
+        ".set number, 0",
+        ".rept {count}",
+        ".balign {stride}",
+        "movl $number, %r11d",
+        "jmp {common}",
+        ".set number, number + 1",
+        ".endr",
+        count = const PER_BLOCK,
+        stride = const STRIDE,
+        common = sym cpu::common,
+        options(att_syntax),
+    )
+}
+
+/// The stubs that are part of this program, `STRIDE` bytes each, from the first multiple of that
+/// on.
+#[cfg(target_arch = "aarch64")]
+#[unsafe(naked)]
+extern "C" fn built_in() {
+    std::arch::naked_asm!(
+        ".set number, 0",
+        ".rept {count}",
+        ".balign {stride}",
+        "mov w17, #number",
+        "b {common}",
+        ".set number, number + 1",
+        ".endr",
+        count = const PER_BLOCK,
+        stride = const STRIDE,
+        common = sym cpu::common,
+    )
+}
+
 /// The address of stub `number`, or `None` when the host gives no executable memory.
 pub(super) fn address(number: usize) -> Option<u64> {
+    let Some(mapped) = number.checked_sub(PER_BLOCK) else {
+        // The assembly aligns the first stub, not the function that holds them.
+        let first = (built_in as *const () as usize).next_multiple_of(STRIDE);
+
+        return Some((first + number * STRIDE) as u64);
+    };
     let mut blocks = BLOCKS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
 
-    while blocks.len() <= number / PER_BLOCK {
-        let block = new_block(blocks.len() * PER_BLOCK)?;
+    while blocks.len() <= mapped / PER_BLOCK {
+        let block = new_block((blocks.len() + 1) * PER_BLOCK)?;
 
         blocks.push(block);
     }
 
-    Some((blocks[number / PER_BLOCK] + number % PER_BLOCK * STRIDE) as u64)
+    Some((blocks[mapped / PER_BLOCK] + mapped % PER_BLOCK * STRIDE) as u64)
 }
 
 /// Entered from a stub with its number in `r11`, the stack as the caller left it.
@@ -305,10 +354,47 @@ mod cpu {
     }
 }
 
-#[cfg(all(test, windows, any(target_arch = "x86_64", target_arch = "aarch64")))]
+#[cfg(all(test, any(target_arch = "x86_64", target_arch = "aarch64")))]
 mod tests {
+    use super::{PER_BLOCK, STRIDE};
+
+    /// Windows ignores an exception filter that is in no loaded image.
+    #[cfg(windows)]
+    #[test]
+    fn the_first_stubs_are_part_of_this_program() {
+        unsafe extern "system" {
+            fn RtlPcToFileHeader(pc: *const u8, image: *mut *const u8) -> *const u8;
+        }
+
+        for number in [0, PER_BLOCK - 1] {
+            let stub = super::address(number).unwrap() as *const u8;
+            let mut image = std::ptr::null();
+
+            // SAFETY: a lookup in the loaded images; `image` takes the base address.
+            assert!(!unsafe { RtlPcToFileHeader(stub, &raw mut image) }.is_null());
+        }
+    }
+
+    #[test]
+    fn stubs_are_evenly_spaced_and_only_later_ones_are_mapped() {
+        let first = super::address(0).unwrap();
+
+        for number in [1, 2, PER_BLOCK - 1] {
+            assert_eq!(
+                super::address(number),
+                Some(first + (number * STRIDE) as u64)
+            );
+        }
+
+        let mapped = super::address(PER_BLOCK).unwrap();
+
+        assert_ne!(mapped, first + (PER_BLOCK * STRIDE) as u64);
+        assert_eq!(super::address(PER_BLOCK + 1), Some(mapped + STRIDE as u64));
+    }
+
     /// Windows unwinds a function it has no data for as a leaf, which `common` is not: an
     /// exception or a debugger could not get from a callback back to its C caller.
+    #[cfg(windows)]
     #[test]
     fn the_entry_the_stubs_jump_to_has_unwind_data() {
         unsafe extern "system" {
