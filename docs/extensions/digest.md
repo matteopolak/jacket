@@ -1,24 +1,36 @@
 # Digest
 
-`#import "Extensions/Digest"` computes digests, checksums and fast hashes in one shape. It replaces `Md5` and `Meow_Portable`.
+`Extensions/Digest` computes cryptographic digests, checksums and fast hashes through one interface, and replaces the older `Md5` and `Meow_Portable`. `digest(.SHA256, data)` returns a result of exactly the right size, `begin`, `update` and `finish` compute it in pieces, and `checksum` gives a checksum as an integer:
 
 ```jai
+#import "Basic";
 #import "Extensions/Digest";
 
-sum := digest(.SHA256, "abc");               // a Sha256_Sum: exactly 32 bytes
-text := to_hex(sum);                          // "ba7816bf..."
+main :: () {
+    print("%\n", to_hex(digest(.SHA256, "abc")));
 
-h := begin(.SHA1);                            // the same in pieces
-update(*h, "a");
-update(*h, "bc");
-sum1 := finish(*h);
+    hasher := begin(.SHA1);
+    update(*hasher, "a");
+    update(*hasher, "bc");
+    print("%\n", to_hex(finish(*hasher)));
 
-crc := checksum(.CRC32, "123456789");         // 0xCBF43926, as an integer
+    print("%\n", checksum(.CRC32, "123456789"));
+
+    code := hmac(.SHA256, "key", "message");
+    print("%\n", equal(code, hmac(.SHA256, "key", "message")));
+}
 ```
 
-MD5, SHA-1 and the SHA-2 family are written in Jai. They run on every target (wasm and the interpreter too) and have no data-dependent branch or lookup. Three warnings, repeated in the docs of each: MD5 and SHA-1 are broken, so use them only for formats and protocols that ask for them; no digest here is for storing passwords; and a digest is not a message authentication code.
+```text
+ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+a9993e364706816aba3e25717850c26c9cd0d89d
+3421780262
+true
+```
 
-| Algorithm | Result | Notes |
+MD5, SHA-1 and the SHA-2 family are written in Jai and run on every target, the interpreter and wasm included, with no branch or lookup that depends on the data. MD5 and SHA-1 are broken, so use them only where a format or protocol asks for them.
+
+| Algorithm | Result | |
 | --- | --- | --- |
 | `MD5`, `SHA1` | 16, 20 bytes | weak |
 | `SHA224`, `SHA256`, `SHA384`, `SHA512`, `SHA512_256` | 28, 32, 48, 64, 32 bytes | FIPS 180-4 |
@@ -26,48 +38,39 @@ MD5, SHA-1 and the SHA-2 family are written in Jai. They run on every target (wa
 | `CRC64` | 8 bytes | checksum (CRC-64/WE) |
 | `XXH32`, `XXH64`, `FNV1A_32`, `FNV1A_64` | 4, 8, 4, 8 bytes | fast hashes |
 
-| Procedure | What it does |
-| --- | --- |
-| `digest(A, data)` | the result of `A` over a `string` or `[] u8` |
-| `begin(A, seed)`, `update`, `finish`, `reset`, `copy` | the same in pieces; any split gives the same result; using a finished hasher is an error until `reset` |
-| `digest_file(A, path)` | streams a file through the hasher in blocks (uses `Extensions/File`) |
-| `checksum(A, data, seed)` | a 32- or 64-bit algorithm's result as an integer; `seed` continues an earlier value (CRC, Adler, FNV) or seeds xxHash |
-| `crc32(data, value)`, `adler32(data, value)` | the same checksums as `checksum`, as `u32`, without a hasher: a program that only takes these checks less code |
-| `to_hex`, `write_hex`, `from_hex` | hex text and back, strictly |
-| `hmac(A, key, data)` | a message authentication code (HMAC, RFC 2104) with MD5, SHA-1 or a SHA-2 algorithm |
-| `hkdf(A, ikm, salt, info, output)`, `hkdf_extract`, `hkdf_expand` | HKDF (RFC 5869): key material of up to 255 digests derived from a secret; `false` when `output` is longer |
-| `pbkdf2_hmac(A, password, salt, iterations, output)` | PBKDF2 (RFC 8018): a key of any length derived from a password; `false` for fewer than one iteration |
-| `equal` | whether two results, strings or byte slices are the same, in time that does not depend on where they differ |
-| `equal_bytes` | whether two results are the same bytes (stops at the first difference; not for secrets) |
-| `digest_size`, `block_size`, `is_cryptographic` | facts about an algorithm |
+Results are `Sum(N)` values with `bytes: [N] u8`, such as `Sha256_Sum`, and checksums hold their number big-endian, the way it's usually written.
 
-Results are `Sum(N)` values with `bytes: [N] u8` (`Md5_Sum`, `Sha256_Sum`, ...). Checksums hold their number big-endian, the way it is usually written.
+## The procedures
+
+`digest(A, data)` takes a `string` or `[] u8`. With `begin(A, seed)`, `update`, `finish`, `reset` and `copy` any split of the data gives the same result, and using a finished hasher is an error until `reset`. `digest_file(A, path)` streams a file through in blocks, using `Extensions/File`. `checksum(A, data, seed)` returns a 32- or 64-bit result as an integer, where `seed` continues an earlier value for CRC, Adler and FNV or seeds xxHash, and `crc32(data, value)` and `adler32(data, value)` do the same as `u32` without a hasher, which leaves less code to check in a program that only needs these. `to_hex`, `write_hex` and `from_hex` convert strictly between results and hex text, and `digest_size`, `block_size` and `is_cryptographic` describe an algorithm.
+
+`equal` compares two results, strings or byte slices in time that doesn't depend on where they differ, while `equal_bytes` stops at the first difference and isn't for secrets.
 
 ## Keys, codes and passwords
 
-The plain hashes are not message authentication codes: a digest of a key and data does not authenticate the data. Use `hmac`, and compare codes with `equal`, never `==` or `equal_bytes`. `hmac` and `hkdf` are written in Jai on the digests above, run on every target and need no library. No digest here is for storing passwords: a fast hash lets an attacker try billions of guesses a second, so derive keys from passwords with `pbkdf2_hmac`, a random salt and many iterations, or with a password hash from a library built for it.
+A digest of a key and some data doesn't authenticate the data, so a message authentication code is `hmac(A, key, data)` (RFC 2104, with MD5, SHA-1 or SHA-2), compared with `equal` and never `==`. `hkdf(A, secret, salt, info, output)` (RFC 5869) derives key material of up to 255 digests from a secret, returning false when `output` is longer, with `hkdf_extract` and `hkdf_expand` as its two halves.
+
+No digest here is for storing passwords, since a fast hash lets an attacker try billions of guesses a second. `pbkdf2_hmac(A, password, salt, iterations, output)` (RFC 8018) derives a key of any length from a password, with a random salt and many iterations, returning false for fewer than one; a password hash built for the purpose in a library is the other choice.
 
 ```jai
+#import "Basic";
 #import "Extensions/Digest";
 
-code := hmac(.SHA256, key, message);          // a Sha256_Sum
-ok := equal(code, received_code);             // constant-time
+main :: () {
+    session: [32] u8;
+    assert(hkdf(.SHA256, "shared secret", "salt", "session keys", session));
 
-session: [32] u8;
-assert(hkdf(.SHA256, shared_secret, salt, "session keys", session));
-
-verifier: [32] u8;
-assert(pbkdf2_hmac(.SHA256, password, random_salt, 600000, verifier));
+    verifier: [32] u8;
+    assert(pbkdf2_hmac(.SHA256, "correct horse", "a random salt", 600000, verifier));
+}
 ```
 
-## Fast hashes for tables
+## Hashes for tables
 
-`fx_hash`, `xxh3`, `xxh64`, `fnv1a` and `meow` each take a key (an integer, enum, `bool`, pointer, `string` or `[] u8`) and return a `u64`, so they can be named where a hash is wanted (`hash = fx_hash`). `combine(a, b)` mixes two hashes for a key with several parts. `meow_lanes(bytes, seed)` gives the two published 64-bit lanes of Meow hash 0.5; the code follows Meow's zlib-licensed scalar algorithm (the license is `LICENSE-meow_hash` in the module).
+`fx_hash`, `xxh3`, `xxh64`, `fnv1a` and `meow` take a key (an integer, enum, `bool`, pointer, `string` or `[] u8`) and return a `u64`, so they can be passed where a hash is wanted, as in `hash = fx_hash`, and `combine(a, b)` mixes two for a key with several parts. `xxh3` is the 64-bit form with seed 0 over whole bytes. `meow_lanes(bytes, seed)` gives the two published 64-bit lanes of Meow hash 0.5, following its zlib-licensed scalar algorithm (`LICENSE-meow_hash` in the module).
 
-## Moved
+## Coming from `Md5` and `Meow_Portable`
 
-`Md5`'s `md5_begin`, `md5_update`, `md5_finish`, `md5_digest` and `md5_hex` are `begin(.MD5)`, `update`, `finish`, `digest(.MD5, ...)` and `to_hex`. `Meow_Portable.hash_bytes` is `meow_lanes`. The RFC 1321 vectors and the Meow tests moved with them.
+`md5_begin`, `md5_update`, `md5_finish`, `md5_digest` and `md5_hex` are now `begin(.MD5)`, `update`, `finish`, `digest(.MD5, ...)` and `to_hex`, and `Meow_Portable.hash_bytes` is `meow_lanes`.
 
-## Not built yet
-
-A streaming HMAC, the SHA-NI and Arm SHA instruction paths, BLAKE2/BLAKE3. `xxh3` is the 64-bit form with seed 0, as a one-shot on whole bytes; there is no streaming XXH3 `Algorithm` yet. The area map is in [organization](organization.md).
+There's no streaming HMAC or XXH3, no SHA-NI or Arm SHA path and no BLAKE2 or BLAKE3. The area map is in [organization](organization.md).
