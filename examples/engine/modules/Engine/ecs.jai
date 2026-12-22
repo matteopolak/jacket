@@ -339,14 +339,15 @@ spawn_with :: (world: *World, values: ..Any) -> Entity {
 despawn :: (world: *World, e: Entity) {
     if !alive(world, e) return;
 
-    record := *world.records[e.index];
+    index := e.index; // `e` may be the handle stored in the row that is about to be reused
+    record := *world.records[index];
 
     remove_row(world, world.archetypes[record.archetype], record.row);
     record.archetype = -1;
     record.generation += 1;
     if record.generation == 0 record.generation = 1;
 
-    array_add(*world.free_slots, e.index);
+    array_add(*world.free_slots, index);
     world.alive_count -= 1;
     world.stats.despawned += 1;
 }
@@ -391,16 +392,29 @@ add_any :: (world: *World, e: Entity, value: Any) {
 add_raw :: (world: *World, e: Entity, id: s32, source: *void) {
     if !alive(world, e) return;
 
-    record := *world.records[e.index];
+    auto_release_temp();
+
+    // `e` is the caller's value, read in place, and `source` may point anywhere: moving the entity
+    // rewrites table rows and replaces columns that grow, so both are copied first.
+    entity := e;
+    size := component_registry[id].size;
+    record := *world.records[entity.index];
     from := world.archetypes[record.archetype];
 
     if !has(from.mask, id) {
+        if source && size {
+            copy := cast(*u8) talloc(size);
+
+            memcpy(copy, source, size);
+            source = copy;
+        }
+
         to := archetype_after_add(world, from, id);
-        move_entity(world, e, from, to);
+
+        move_entity(world, entity, from, to);
     }
 
-    destination := component_pointer(world, e, id);
-    size := component_registry[id].size;
+    destination := component_pointer(world, entity, id);
 
     if source memcpy(destination, source, size);
     else default_component(id, destination);

@@ -85,3 +85,48 @@ ecs_deferred_commands :: (t: *Test) {
     flush(*world);
     assert(entity_count(*world) == 5);
 } @test
+
+// An add moves rows and may replace a table's memory, and its arguments can name either.
+ecs_add_takes_arguments_that_live_in_the_tables_it_moves :: (t: *Test) {
+    world: World;
+
+    defer free(*world);
+
+    // The handle read from the table the entity is leaving, where the last row takes its place.
+    first := spawn_with(*world, Pos.{ 1, 0 });
+    last := spawn_with(*world, Pos.{ 2, 0 });
+
+    for view: query(*world, .[Pos], .[Vel]) {
+        list := entities(view);
+        stored := *list[0];
+        vel := component_id(Vel);
+        add_raw(*world, stored.*, vel, null);
+    }
+
+    expect(has(*world, first, Vel) && !has(*world, last, Vel));
+
+    for view: query(*world, .[Pos, Vel]) remove_component(*world, entities(view)[0], Vel);
+
+    expect(!has(*world, first, Vel) && alive(*world, last));
+
+    // Despawning through a stored handle frees that entity's slot, not the one that took its row.
+    for view: query(*world, .[Pos]) {
+        stored := *entities(view)[0];
+        gone := stored.*;
+
+        despawn(*world, stored.*);
+        next := spawn(*world);
+
+        expect_equal(next.index, gone.index);
+    }
+
+    // A value read from the table the entity is joining, which is full and grows.
+    table: [16] Entity;
+
+    for *table it.* = spawn_with(*world, Hit_Points.{ 100 + cast(float) it_index });
+
+    extra := spawn(*world);
+
+    add(*world, extra, get(*world, table[0], Hit_Points).*);
+    expect_equal(get(*world, extra, Hit_Points).hp, 100.0);
+} @test

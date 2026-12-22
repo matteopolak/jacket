@@ -143,6 +143,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - The engine editor no longer aborts when closing after a network error message.
 - The engine editor answers input promptly on a slow GPU, skipping light probes during interaction.
 - Input queued behind a popup's close no longer reaches it, which crashed the engine editor.
+- Adding or despawning with an `Entity` read from the engine's own tables no longer hits the wrong entity.
 - On macOS, Escape reaches a focused text field again, so it closes command palettes.
 - The engine editor on Windows can rebuild its scripts after it has reloaded once.
 - The engine no longer crashes after destroying a game that had loaded a hot library.
