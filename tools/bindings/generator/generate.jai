@@ -457,6 +457,14 @@ SOCKET_PARAMETERS_ANDROID :: [3] string.[
     .["recv", "__flags", "MSG"], .["recvfrom", "__flags", "MSG"], .["recvmsg", "__flags", "MSG"], .["recvmmsg", "__flags", "MSG"],
 ];
 
+// Winsock's headers name the parameters as the documentation does.
+SOCKET_PARAMETERS_WINDOWS :: [3] string.[
+    .["socket", "type", "SOCK"], .["socket", "protocol", "IPPROTO"],
+    .["WSASocketA", "type", "SOCK"], .["WSASocketA", "protocol", "IPPROTO"],
+    .["WSASocketW", "type", "SOCK"], .["WSASocketW", "protocol", "IPPROTO"],
+    .["send", "flags", "MSG"], .["sendto", "flags", "MSG"], .["recv", "flags", "MSG"], .["recvfrom", "flags", "MSG"],
+];
+
 // The headers of the macOS declarations. The iPhoneOS SDK lacks some of the kernel and process headers (`POSIX_IOS_HEADERS`).
 POSIX_MACOS_HEADERS :: string.["@sdk/usr/include/stdlib.h", "@sdk/usr/include/stdio.h", "@sdk/usr/include/string.h", "@sdk/usr/include/strings.h", "@sdk/usr/include/unistd.h", "@sdk/usr/include/fcntl.h", "@sdk/usr/include/sys/stat.h", "@sdk/usr/include/sys/types.h", "@sdk/usr/include/sys/mman.h", "@sdk/usr/include/dirent.h", "@sdk/usr/include/signal.h", "@sdk/usr/include/pthread.h", "@sdk/usr/include/dlfcn.h", "@sdk/usr/include/errno.h", "@sdk/usr/include/time.h", "@sdk/usr/include/sys/time.h", "@sdk/usr/include/sys/socket.h", "@sdk/usr/include/netinet/in.h", "@sdk/usr/include/netinet/tcp.h", "@sdk/usr/include/arpa/inet.h", "@sdk/usr/include/netdb.h", "@sdk/usr/include/poll.h", "@sdk/usr/include/sys/select.h", "@sdk/usr/include/sys/wait.h", "@sdk/usr/include/sys/resource.h", "@sdk/usr/include/sys/ioctl.h", "@sdk/usr/include/termios.h", "@sdk/usr/include/sys/event.h", "@sdk/usr/include/sys/sysctl.h", "@sdk/usr/include/crt_externs.h", "@sdk/usr/include/mach-o/dyld.h", "@sdk/usr/include/mach/mach_init.h", "@sdk/usr/include/mach/semaphore.h", "@sdk/usr/include/sys/uio.h", "@sdk/usr/include/sys/un.h", "@sdk/usr/include/semaphore.h", "@sdk/usr/include/spawn.h", "@sdk/usr/include/sched.h", "@sdk/usr/include/locale.h", "@sdk/usr/include/wchar.h", "@sdk/usr/include/ctype.h", "@sdk/usr/include/setjmp.h", "@sdk/usr/include/sys/syscall.h", "@sdk/usr/include/sys/attr.h", "@sdk/usr/include/sys/utsname.h", "@sdk/usr/include/sys/param.h", "@sdk/usr/include/libgen.h", "@sdk/usr/include/glob.h", "@sdk/usr/include/fnmatch.h", "@sdk/usr/include/ifaddrs.h", "@sdk/usr/include/net/if.h", "@sdk/usr/include/sys/mount.h", "@sdk/usr/include/sys/statvfs.h", "@sdk/usr/include/utime.h", "@sdk/usr/include/wordexp.h", "@sdk/usr/include/regex.h", "@sdk/usr/include/fts.h", "@sdk/usr/include/sys/file.h", "@sdk/usr/include/sys/ttycom.h", "@sdk/usr/include/sys/fcntl.h", "@sdk/usr/include/sys/signal.h", "@sdk/usr/include/sys/clonefile.h", "@sdk/usr/include/copyfile.h", "@sdk/usr/include/sys/proc_info.h", "@sdk/usr/include/libproc.h", "@sdk/usr/include/mach/mach.h", "@sdk/usr/include/mach/mach_time.h", "@sdk/usr/include/sys/kdebug.h", "@sdk/usr/include/sys/random.h", "@sdk/usr/include/sys/sem.h", "@sdk/usr/include/sys/shm.h", "@sdk/usr/include/sys/msg.h", "@sdk/usr/include/sys/ipc.h", "@sdk/usr/include/sys/lock.h", "@sdk/usr/include/sys/sockio.h", "@sdk/usr/include/net/route.h", "@sdk/usr/include/netinet/ip.h", "@sdk/usr/include/netinet/udp.h", "@sdk/usr/include/netinet/ip_icmp.h", "@sdk/usr/include/netinet/in_systm.h", "@sdk/usr/include/netinet/ip6.h", "@sdk/usr/include/sys/cdefs.h", "@sdk/usr/include/sys/timeb.h", "@sdk/usr/include/sys/times.h", "@sdk/usr/include/pwd.h", "@sdk/usr/include/grp.h", "@sdk/usr/include/langinfo.h", "@sdk/usr/include/iconv.h", "@sdk/usr/include/inttypes.h", "@sdk/usr/include/stdint.h", "@sdk/usr/include/stddef.h", "@sdk/usr/include/limits.h", "@sdk/usr/include/float.h", "@sdk/usr/include/math.h", "@sdk/usr/include/complex.h", "@sdk/usr/include/fenv.h", "@sdk/usr/include/assert.h", "@sdk/usr/include/getopt.h", "@sdk/usr/include/monetary.h", "@sdk/usr/include/nl_types.h", "@sdk/usr/include/paths.h", "@sdk/usr/include/pthread/pthread_spis.h", "@sdk/usr/include/pthread/qos.h", "@sdk/usr/include/os/lock.h", "@sdk/usr/include/libkern/OSAtomic.h", "@sdk/usr/include/malloc/malloc.h", "@sdk/usr/include/sys/disk.h", "@sdk/usr/include/sys/vnode.h", "@sdk/usr/include/sys/acl.h", "@sdk/usr/include/sys/xattr.h", "@sdk/usr/include/sys/vm.h", "@sdk/usr/include/sys/queue.h", "@sdk/usr/include/sys/reboot.h", "@sdk/usr/include/sys/ptrace.h", "@sdk/usr/include/sys/utfconv.h", "@sdk/usr/include/sys/dtrace.h", "@sdk/usr/include/xlocale.h", "@sdk/usr/include/uuid/uuid.h", "@sdk/usr/include/utmpx.h", "@sdk/usr/include/syslog.h", "@sdk/usr/include/ulimit.h", "@sdk/usr/include/tzfile.h", "@sdk/usr/include/search.h", "@sdk/usr/include/stringlist.h", "@sdk/usr/include/err.h", "@sdk/usr/include/sysexits.h", "@sdk/usr/include/ar.h", "@sdk/usr/include/aio.h", "@sdk/usr/include/tar.h", "@sdk/usr/include/cpio.h", "@sdk/usr/include/fmtmsg.h", "@sdk/usr/include/ftw.h", "@sdk/usr/include/sys/ucred.h"];
 
@@ -1200,6 +1208,30 @@ MODULES :: Module.[
         prefix_libraries = .[.["getenv", "ucrt"], .["_wgetenv", "ucrt"], .["_beginthreadex", "ucrt"], .["_endthreadex", "ucrt"]],
         preamble = "libc :: #library,system \"c\"; @native(external)\nucrt :: #library,system \"ucrt\"; @native(external)",
     },
+    .{
+        name = "Winsock",
+        folder = "mingw_w64/mingw-w64-headers/include",
+        headers = .["winsock2.h", "ws2tcpip.h", "mswsock.h"],
+        system_includes = .["mingw", "mingw_w64/mingw-w64-headers/crt", "mingw_w64/mingw-w64-headers/include"],
+        defines = .["_WIN32_WINNT=0x0A00", "WIN32_LEAN_AND_MEAN"],
+        // The flags, type and protocol of the address records and of the socket calls hold the values of the enums the
+        // headers' macros give, as on the other systems.
+        member_types = .[
+            .["addrinfo*", "ai_flags", "AI"], .["addrinfo*", "ai_socktype", "SOCK"], .["addrinfo*", "ai_protocol", "IPPROTO"],
+        ],
+        parameter_types = SOCKET_PARAMETERS_WINDOWS,
+        result_types = .[.["WSAGetLastError", "OS_Error_Code"]],
+        infer_macro_enums = .["/winsock2.h", "/ws2def.h", "/ws2tcpip.h", "/psdk_inc/_socket_types.h", "/psdk_inc/_ip_types.h"],
+        bit_enums_are_flags = true,
+        // Written in the module's `types.jai`, with the members the headers lack.
+        omit = .[
+            "AI", "IPPROTO", "MSG", "SOCKET_PRIORITY_HINT", "INET_PORT_RESERVATION_INSTANCE", "SCOPE_ID", "_SCOPE_ID",
+            "SCOPE_LEVEL", "_SCOPE_LEVEL", "WSAEcomparator", "_WSAEcomparator",
+        ],
+        bound_paths = .["/winsock2.h", "/ws2tcpip.h", "/mswsock.h", "/ws2def.h", "/ws2ipdef.h", "/inaddr.h", "/in6addr.h", "/psdk_inc/_socket_types.h", "/psdk_inc/_fd_types.h", "/psdk_inc/_ip_types.h", "/psdk_inc/_wsadata.h", "/psdk_inc/_ws1_undef.h", "/psdk_inc/_ip_mreq1.h", "/psdk_inc/_wsa_errnos.h", "/_timeval.h", "/psdk_inc/_xmitfile.h", "/nsemail.h", "/qos.h", "/mstcpip.h"],
+        library = "ws2_32",
+        preamble = "#import \"internal/bindings/windows-api/types\";\nws2_32 :: #library,system \"ws2_32\"; @native(external)",
+    },
     // Bindings_Generator's own helper library (stdlib/internal/developer-tools).
     .{
         name = "Generator_Platform",
@@ -1379,6 +1411,7 @@ apply_module_options :: (options: *B.Generate_Bindings_Options, module: *Module,
     options.generate_printf_wrappers = module.printf_wrappers;
     options.generate_library_declarations = false;
     if module.no_layout_checks options.generate_compile_time_struct_checks = false;
+
     // Constants such as `VK_API_VERSION_1_0` are written through function-like macros and are bound by value.
     options.bind_function_like_macro_uses = true;
 

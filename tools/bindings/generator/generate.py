@@ -145,6 +145,7 @@ MODULES = {
     'Crash_Posix': ['crash_native'],
     'Crash_Windows': ['crash_native'],
     'C_Runtime_Windows': ['mingw_w64'],
+    'Winsock': ['mingw_w64'],
     'Generator_Platform': ['developer_tools'],
 }
 
@@ -153,7 +154,7 @@ FOLDERS = {'Raylib': 'Extensions/Raylib', 'mimalloc': 'internal/bindings/mimallo
            'Audio_Output': 'internal/bindings/audio-output', 'Portable_Watch': 'internal/bindings/portable-watch', 'Callback_Context': 'internal/bindings/callback-context',
            'Debug_Native': 'internal/bindings/debug-native', 'Check_Native': 'internal/bindings/check-native',
            'Clipboard_X11': 'internal/bindings/clipboard-x11', 'Crash_Posix': 'internal/bindings/crash-posix',
-           'Crash_Windows': 'internal/bindings/crash-windows', 'C_Runtime_Windows': 'internal/bindings/c-runtime-windows',
+           'Crash_Windows': 'internal/bindings/crash-windows', 'C_Runtime_Windows': 'internal/bindings/c-runtime-windows', 'Winsock': 'internal/bindings/winsock',
            'Generator_Platform': 'internal/bindings/generator-platform'}
 
 # The clang arguments that read SDL_syswm.h for the Mac.
@@ -312,7 +313,7 @@ IOS_SDK = {'IOS_Symbols', 'Os_Log', 'POSIX_ios'}
 IOS_SIMULATOR_SDK = {'POSIX_ios'}
 
 # Modules that exist only on Windows: one `declarations.jai`, generated against the MinGW-w64 headers.
-WINDOWS_ONLY = {'dxgi', 'd3d_common', 'd3d11_shader', 'd3d12_shader', 'd3d_compiler', 'd3d11', 'd3d12', 'Windows', 'dxc_compiler', 'Crash_Windows', 'C_Runtime_Windows'}
+WINDOWS_ONLY = {'dxgi', 'd3d_common', 'd3d11_shader', 'd3d12_shader', 'd3d_compiler', 'd3d11', 'd3d12', 'Windows', 'dxc_compiler', 'Crash_Windows', 'C_Runtime_Windows', 'Winsock'}
 
 # Modules read once for each system and written as one file: what the systems read alike once, and each difference in
 # an `#if OS` block (`merge_systems.py`).
@@ -806,7 +807,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         staged.mkdir(exist_ok=True)
         (staged / 'SDL_syswm.h').write_text((Path(folders[0].split('=', 1)[1]) / 'include/SDL2/SDL_syswm.h').read_text(encoding='utf-8'), encoding='utf-8')
         folders.append(f'sdl_syswm={staged}')
-    if module == 'C_Runtime_Windows':
+    if module in ('C_Runtime_Windows', 'Winsock'):
         folders.append(f'mingw={mingw_header(Path(folders[0].split("=", 1)[1]), scratch)}')
     if module == 'Windows':
         (CACHE / 'windows-libraries.txt').write_text(windows_libraries(Path(folders[0].split('=', 1)[1])), encoding='utf-8')

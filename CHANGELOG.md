@@ -103,6 +103,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 
 #### Standard library
 
+- Windows `Socket` declarations follow MinGW-w64: wide strings are `*u16`, not `*s16`.
 - `Extensions/Pty` is merged into `Extensions/Terminal`; `start_session` starts a shell, optionally in a folder.
 - `MojoShader` has no HLSL compiler, assembler or preprocessor: `MOJOSHADER_compile`, `_assemble`, `_preprocess` and `_parseAst` are gone.
 

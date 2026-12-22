@@ -415,11 +415,9 @@ report_error :: () {
 }
 
 read_ipv4 :: (address: *in_addr) -> u32 {
-    #if OS == .WINDOWS return address.S_un.S_addr;
-    else return address.s_addr;
+    return address.s_addr;
 }
 
 write_ipv4 :: (address: *in_addr, value: u32) {
-    #if OS == .WINDOWS address.S_un.S_addr = value;
-    else address.s_addr = value;
+    address.s_addr = value;
 }

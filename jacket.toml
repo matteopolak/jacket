@@ -212,6 +212,7 @@ portable = ["stdlib/**"]
 "stdlib/internal/bindings/wgl/**" = ["windows"]
 "stdlib/internal/bindings/dxc-wide/**" = ["windows"]
 "stdlib/internal/bindings/windows-api/**" = ["windows"]
+"stdlib/internal/bindings/winsock/**" = ["windows"]
 # Windows.
 "stdlib/Windows/**" = ["windows"]
 "stdlib/d3d11/**" = ["windows"]

@@ -1,29 +1,22 @@
-// Native socket declarations for windows.
+// Binding names written by hand beside the generated declarations: the socket names of Windows, each the declaration
+// in internal/bindings/winsock where MinGW-w64's headers have it. The rest is written here: what those headers do
+// not declare and the enums with the short member names the module offers.
 #scope_file
 Windows_Api :: #import "internal/bindings/windows-api/types";
+Errors :: #import "internal/bindings/windows-api/errors";
+Winsock :: #import "internal/bindings/winsock";
 
-BOOL :: Windows_Api.BOOL;
+ws2_32 :: #system_library "ws2_32"; @native(external)
 BOOLEAN :: Windows_Api.BOOLEAN;
 GUID :: Windows_Api.GUID;
 HANDLE :: Windows_Api.HANDLE;
 HWND :: Windows_Api.HWND;
 OS_Error_Code :: Windows_Api.OS_Error_Code;
 OVERLAPPED :: Windows_Api.OVERLAPPED;
-SIZE_T :: Windows_Api.SIZE_T;
-WPARAM :: Windows_Api.WPARAM;
-ws2_32 :: #system_library "ws2_32"; @native(external)
+
 #scope_export
 
-addrinfo :: struct {
-    ai_flags: AI;
-    ai_family: s32;
-    ai_socktype: SOCK;
-    ai_protocol: IPPROTO;
-    ai_addrlen: u64;
-    ai_canonname: *u8;
-    ai_addr: *sockaddr;
-    ai_next: *addrinfo;
-}
+addrinfo :: Winsock.addrinfo;
 
 addrinfo_dns_server :: struct {
     ai_servertype: u32;
@@ -169,201 +162,23 @@ addrinfoex7 :: struct {
     ai_extraflags: u64;
 }
 
-addrinfoexA :: struct {
-    ai_flags: AI;
-    ai_family: s32;
-    ai_socktype: SOCK;
-    ai_protocol: IPPROTO;
-    ai_addrlen: u64;
-    ai_canonname: *u8;
-    ai_addr: *sockaddr;
-    ai_blob: *void;
-    ai_bloblen: u64;
-    ai_provider: *GUID;
-    ai_next: *addrinfoexA;
-}
-
-addrinfoexW :: struct {
-    ai_flags: AI;
-    ai_family: s32;
-    ai_socktype: SOCK;
-    ai_protocol: IPPROTO;
-    ai_addrlen: u64;
-    ai_canonname: *s16;
-    ai_addr: *sockaddr;
-    ai_blob: *void;
-    ai_bloblen: u64;
-    ai_provider: *GUID;
-    ai_next: *addrinfoexW;
-}
-
-addrinfoW :: struct {
-    ai_flags: AI;
-    ai_family: s32;
-    ai_socktype: SOCK;
-    ai_protocol: IPPROTO;
-    ai_addrlen: u64;
-    ai_canonname: *s16;
-    ai_addr: *sockaddr;
-    ai_next: *addrinfoW;
-}
-
-AFPROTOCOLS :: struct {
-    iAddressFamily: s32;
-    iProtocol: s32;
-}
-
-AI :: enum_flags s32 {
-    PASSIVE :: 0x00000001;
-    CANONNAME :: 0x00000002;
-    NUMERICHOST :: 0x00000004;
-    NUMERICSERV :: 0x00000008;
-    DNS_ONLY :: 0x00000010;
-    FORCE_CLEAR_TEXT :: 0x00000020;
-    BYPASS_DNS_CACHE :: 0x00000040;
-    RETURN_TTL :: 0x00000080;
-    ALL :: 0x00000100;
-    ADDRCONFIG :: 0x00000400;
-    V4MAPPED :: 0x00000800;
-    NON_AUTHORITATIVE :: 0x00004000;
-    SECURE :: 0x00008000;
-    RETURN_PREFERRED_NAMES :: 0x00010000;
-    FQDN :: 0x00020000;
-    FILESERVER :: 0x00040000;
-    DISABLE_IDN_ENCODING :: 0x00080000;
-    SECURE_WITH_FALLBACK :: 0x00100000;
-    EXCLUSIVE_CUSTOM_SERVERS :: 0x00200000;
-    RETURN_RESPONSE_FLAGS :: 0x10000000;
-    REQUIRE_SECURE :: 0x20000000;
-    RESOLUTION_HANDLE :: 0x40000000;
-    EXTENDED :: 0x80000000;
-    DNS_SERVER_TYPE_UDP :: 0x1;
-    DNS_SERVER_TYPE_DOH :: 0x2;
-    DNS_SERVER_TYPE_DOT :: 0x3;
-    DNS_SERVER_UDP_FALLBACK :: 0x1;
-    DNS_RESPONSE_SECURE :: 0x1;
-    DNS_RESPONSE_HOSTFILE :: 0x2;
-    EXTRA_DNSSEC_REQUIRED :: 0x0000000000000001;
-
-    AI_PASSIVE :: PASSIVE;
-    AI_CANONNAME :: CANONNAME;
-    AI_NUMERICHOST :: NUMERICHOST;
-    AI_NUMERICSERV :: NUMERICSERV;
-    AI_DNS_ONLY :: DNS_ONLY;
-    AI_FORCE_CLEAR_TEXT :: FORCE_CLEAR_TEXT;
-    AI_BYPASS_DNS_CACHE :: BYPASS_DNS_CACHE;
-    AI_RETURN_TTL :: RETURN_TTL;
-    AI_ALL :: ALL;
-    AI_ADDRCONFIG :: ADDRCONFIG;
-    AI_V4MAPPED :: V4MAPPED;
-    AI_NON_AUTHORITATIVE :: NON_AUTHORITATIVE;
-    AI_SECURE :: SECURE;
-    AI_RETURN_PREFERRED_NAMES :: RETURN_PREFERRED_NAMES;
-    AI_FQDN :: FQDN;
-    AI_FILESERVER :: FILESERVER;
-    AI_DISABLE_IDN_ENCODING :: DISABLE_IDN_ENCODING;
-    AI_SECURE_WITH_FALLBACK :: SECURE_WITH_FALLBACK;
-    AI_EXCLUSIVE_CUSTOM_SERVERS :: EXCLUSIVE_CUSTOM_SERVERS;
-    AI_RETURN_RESPONSE_FLAGS :: RETURN_RESPONSE_FLAGS;
-    AI_REQUIRE_SECURE :: REQUIRE_SECURE;
-    AI_RESOLUTION_HANDLE :: RESOLUTION_HANDLE;
-    AI_EXTENDED :: EXTENDED;
-    AI_DNS_SERVER_TYPE_UDP :: DNS_SERVER_TYPE_UDP;
-    AI_DNS_SERVER_TYPE_DOH :: DNS_SERVER_TYPE_DOH;
-    AI_DNS_SERVER_TYPE_DOT :: DNS_SERVER_TYPE_DOT;
-    AI_DNS_SERVER_UDP_FALLBACK :: DNS_SERVER_UDP_FALLBACK;
-    AI_DNS_RESPONSE_SECURE :: DNS_RESPONSE_SECURE;
-    AI_DNS_RESPONSE_HOSTFILE :: DNS_RESPONSE_HOSTFILE;
-    AI_EXTRA_DNSSEC_REQUIRED :: EXTRA_DNSSEC_REQUIRED;
-}
-
-ASSOCIATE_NAMERES_CONTEXT_INPUT :: struct {
-    TransportSettingId: TRANSPORT_SETTING_ID;
-
-    Handle: u64;
-}
-
-BLOB :: struct {
-    cbSize: u32;
-
-    pBlobData: *u8;
-}
-
-cmsghdr :: struct {
-    cmsg_len: SIZE_T;
-    cmsg_level: s32;
-    cmsg_type: s32;
-}
-
-CONTROL_CHANNEL_TRIGGER_STATUS :: enum s32 {
-    INVALID :: 0;
-    SOFTWARE_SLOT_ALLOCATED :: 1;
-    HARDWARE_SLOT_ALLOCATED :: 2;
-    POLICY_ERROR :: 3;
-    SYSTEM_ERROR :: 4;
-    TRANSPORT_DISCONNECTED :: 5;
-    SERVICE_UNAVAILABLE :: 6;
-
-    CONTROL_CHANNEL_TRIGGER_STATUS_INVALID :: INVALID;
-    CONTROL_CHANNEL_TRIGGER_STATUS_SOFTWARE_SLOT_ALLOCATED :: SOFTWARE_SLOT_ALLOCATED;
-    CONTROL_CHANNEL_TRIGGER_STATUS_HARDWARE_SLOT_ALLOCATED :: HARDWARE_SLOT_ALLOCATED;
-    CONTROL_CHANNEL_TRIGGER_STATUS_POLICY_ERROR :: POLICY_ERROR;
-    CONTROL_CHANNEL_TRIGGER_STATUS_SYSTEM_ERROR :: SYSTEM_ERROR;
-    CONTROL_CHANNEL_TRIGGER_STATUS_TRANSPORT_DISCONNECTED :: TRANSPORT_DISCONNECTED;
-    CONTROL_CHANNEL_TRIGGER_STATUS_SERVICE_UNAVAILABLE :: SERVICE_UNAVAILABLE;
-}
-
-CSADDR_INFO :: struct {
-    LocalAddr: SOCKET_ADDRESS;
-    RemoteAddr: SOCKET_ADDRESS;
-    iSocketType: s32;
-    iProtocol: s32;
-}
-
+addrinfoexA :: Winsock.addrinfoexA;
+addrinfoexW :: Winsock.addrinfoexW;
+addrinfoW :: Winsock.addrinfoW;
+AFPROTOCOLS :: Winsock._AFPROTOCOLS;
+AI :: Winsock.AI;
+ASSOCIATE_NAMERES_CONTEXT_INPUT :: Winsock._ASSOCIATE_NAMERES_CONTEXT_INPUT;
+BLOB :: Winsock._BLOB;
+cmsghdr :: Winsock.cmsghdr;
+CONTROL_CHANNEL_TRIGGER_STATUS :: Winsock.CONTROL_CHANNEL_TRIGGER_STATUS;
+CSADDR_INFO :: Winsock._CSADDR_INFO;
 DL_EUI48 :: struct {}
-
-fd_set :: struct {
-    fd_count: u32;
-    fd_array: [64] SOCKET;
-}
-
-flowspec :: struct {
-    TokenRate: u32;
-    TokenBucketSize: u32;
-    PeakBandwidth: u32;
-    Latency: u32;
-    DelayVariation: u32;
-    ServiceType: SERVICETYPE;
-    MaxSduSize: u32;
-    MinimumPolicedSize: u32;
-}
-
-group_filter :: struct {
-    gf_interface: u32;
-    gf_group: SOCKADDR_STORAGE;
-    gf_fmode: MULTICAST_MODE_TYPE;
-    gf_numsrc: u32;
-    gf_slist: [1] SOCKADDR_STORAGE;
-}
-
-group_req :: struct {
-    gr_interface: u32;
-    gr_group: SOCKADDR_STORAGE;
-}
-
-group_source_req :: struct {
-    gsr_interface: u32;
-    gsr_group: SOCKADDR_STORAGE;
-    gsr_source: SOCKADDR_STORAGE;
-}
-
-hostent :: struct {
-    h_name: *u8;
-    h_aliases: **u8;
-    h_addrtype: s16;
-    h_length: s16;
-    h_addr_list: **u8;
-}
+fd_set :: Winsock.fd_set;
+flowspec :: Winsock._flowspec;
+group_filter :: Winsock.group_filter;
+group_req :: Winsock.group_req;
+group_source_req :: Winsock.group_source_req;
+hostent :: Winsock.hostent;
 
 icmp_error_info :: struct {
     srcaddress: SOCKADDR_INET;
@@ -372,45 +187,16 @@ icmp_error_info :: struct {
     code: u8;
 }
 
-in6_addr :: struct {
-    u: struct {
-        Byte: [16] u8;
-
-        #overlay (Byte) Word: [8] u16;
-    };
-}
-
-in6_pktinfo :: struct {
-    ipi6_addr: IN6_ADDR;
-    ipi6_ifindex: u32;
-}
+in6_addr :: Winsock.in6_addr;
+in6_pktinfo :: Winsock.in6_pktinfo;
 
 in6_pktinfo_ex :: struct {
     pkt_info: IN6_PKTINFO;
     scope_id: SCOPE_ID;
 }
 
-in_addr :: struct {
-    S_un: struct {
-        S_un_b: struct {
-            s_b1: u8;
-            s_b2: u8;
-            s_b3: u8;
-            s_b4: u8;
-        };
-
-        #overlay (S_un_b) S_un_w: struct {
-            s_w1: u16;
-            s_w2: u16;
-        };
-        #overlay (S_un_b) S_addr: u32;
-    };
-}
-
-in_pktinfo :: struct {
-    ipi_addr: IN_ADDR;
-    ipi_ifindex: u32;
-}
+in_addr :: Winsock.in_addr;
+in_pktinfo :: Winsock.in_pktinfo;
 
 in_pktinfo_ex :: struct {
     pkt_info: IN_PKTINFO;
@@ -424,347 +210,48 @@ in_recverr :: struct {
     code: u8;
 }
 
-INET_PORT_RANGE :: struct {
-    StartPort: u16;
-    NumberOfPorts: u16;
-}
-
-INET_PORT_RESERVATION_INFORMATION :: struct {
-    OwningPid: u32;
-}
-
-INET_PORT_RESERVATION_INSTANCE :: struct {
-    Reservation: INET_PORT_RESERVATION;
-    Token: INET_PORT_RESERVATION_TOKEN;
-}
-
-INET_PORT_RESERVATION_TOKEN :: struct {
-    Token: u64;
-}
-
-INTERFACE_INFO :: struct {
-    iiFlags: u32;
-    iiAddress: sockaddr_gen;
-    iiBroadcastAddress: sockaddr_gen;
-    iiNetmask: sockaddr_gen;
-}
-
-INTERFACE_INFO_EX :: struct {
-    iiFlags: u32;
-    iiAddress: SOCKET_ADDRESS;
-    iiBroadcastAddress: SOCKET_ADDRESS;
-    iiNetmask: SOCKET_ADDRESS;
-}
-
-ip_mreq :: struct {
-    imr_multiaddr: IN_ADDR;
-    imr_interface: IN_ADDR;
-}
-
-ip_mreq_source :: struct {
-    imr_multiaddr: IN_ADDR;
-    imr_sourceaddr: IN_ADDR;
-    imr_interface: IN_ADDR;
-}
-
-ip_msfilter :: struct {
-    imsf_multiaddr: IN_ADDR;
-    imsf_interface: IN_ADDR;
-    imsf_fmode: MULTICAST_MODE_TYPE;
-    imsf_numsrc: u32;
-    imsf_slist: [1] IN_ADDR;
-}
-
-IPPROTO :: enum s32 {
-    HOPOPTS :: 0;
-    ICMP :: 1;
-    IGMP :: 2;
-    GGP :: 3;
-    IPV4 :: 4;
-    ST :: 5;
-    TCP :: 6;
-    CBT :: 7;
-    EGP :: 8;
-    IGP :: 9;
-    PUP :: 12;
-    UDP :: 17;
-    IDP :: 22;
-    RDP :: 27;
-    IPV6 :: 41;
-    ROUTING :: 43;
-    FRAGMENT :: 44;
-    ESP :: 50;
-    AH :: 51;
-    ICMPV6 :: 58;
-    NONE :: 59;
-    DSTOPTS :: 60;
-    ND :: 77;
-    ICLFXBM :: 78;
-    PIM :: 103;
-    PGM :: 113;
-    L2TP :: 115;
-    SCTP :: 132;
-    RAW :: 255;
-    MAX :: 256;
-    RESERVED_RAW :: 257;
-    RESERVED_IPSEC :: 258;
-    RESERVED_IPSECOFFLOAD :: 259;
-    RESERVED_WNV :: 260;
-    RESERVED_MAX :: 261;
-
-    IPPROTO_HOPOPTS :: HOPOPTS;
-    IPPROTO_ICMP :: ICMP;
-    IPPROTO_IGMP :: IGMP;
-    IPPROTO_GGP :: GGP;
-    IPPROTO_IPV4 :: IPV4;
-    IPPROTO_ST :: ST;
-    IPPROTO_TCP :: TCP;
-    IPPROTO_CBT :: CBT;
-    IPPROTO_EGP :: EGP;
-    IPPROTO_IGP :: IGP;
-    IPPROTO_PUP :: PUP;
-    IPPROTO_UDP :: UDP;
-    IPPROTO_IDP :: IDP;
-    IPPROTO_RDP :: RDP;
-    IPPROTO_IPV6 :: IPV6;
-    IPPROTO_ROUTING :: ROUTING;
-    IPPROTO_FRAGMENT :: FRAGMENT;
-    IPPROTO_ESP :: ESP;
-    IPPROTO_AH :: AH;
-    IPPROTO_ICMPV6 :: ICMPV6;
-    IPPROTO_NONE :: NONE;
-    IPPROTO_DSTOPTS :: DSTOPTS;
-    IPPROTO_ND :: ND;
-    IPPROTO_ICLFXBM :: ICLFXBM;
-    IPPROTO_PIM :: PIM;
-    IPPROTO_PGM :: PGM;
-    IPPROTO_L2TP :: L2TP;
-    IPPROTO_SCTP :: SCTP;
-    IPPROTO_RAW :: RAW;
-    IPPROTO_MAX :: MAX;
-    IPPROTO_RESERVED_RAW :: RESERVED_RAW;
-    IPPROTO_RESERVED_IPSEC :: RESERVED_IPSEC;
-    IPPROTO_RESERVED_IPSECOFFLOAD :: RESERVED_IPSECOFFLOAD;
-    IPPROTO_RESERVED_WNV :: RESERVED_WNV;
-    IPPROTO_RESERVED_MAX :: RESERVED_MAX;
-}
-
-ipv6_mreq :: struct {
-    ipv6mr_multiaddr: IN6_ADDR;
-    ipv6mr_interface: u32;
-}
-
-linger :: struct {
-    l_onoff: u16;
-    l_linger: u16;
-}
-
-LPCONDITIONPROC :: #type (lpCallerId: *WSABUF, lpCallerData: *WSABUF, lpSQOS: *QualityOfService, lpGQOS: *QualityOfService, lpCalleeId: *WSABUF, lpCalleeData: *WSABUF, g: *GROUP, dwCallbackData: u64) -> s32 #c_call;
-
-LPLOOKUPSERVICE_COMPLETION_ROUTINE :: #type (dwError: u32, dwBytes: u32, lpOverlapped: *OVERLAPPED) -> void #c_call;
-
-LPWSAOVERLAPPED_COMPLETION_ROUTINE :: #type (dwError: u32, cbTransferred: u32, lpOverlapped: *OVERLAPPED, dwFlags: u32) -> void #c_call;
-
-MSG :: enum_flags s32 {
-    TRUNC :: 0x0100;
-    CTRUNC :: 0x0200;
-    BCAST :: 0x0400;
-    MCAST :: 0x0800;
-    ERRQUEUE :: 0x1000;
-    OOB :: 0x1;
-    PEEK :: 0x2;
-    DONTROUTE :: 0x4;
-    WAITALL :: 0x8;
-    PUSH_IMMEDIATE :: 0x20;
-    PARTIAL :: 0x8000;
-    INTERRUPT :: 0x10;
-    MAXIOVLEN :: 16;
-
-    MSG_TRUNC :: TRUNC;
-    MSG_CTRUNC :: CTRUNC;
-    MSG_BCAST :: BCAST;
-    MSG_MCAST :: MCAST;
-    MSG_ERRQUEUE :: ERRQUEUE;
-    MSG_OOB :: OOB;
-    MSG_PEEK :: PEEK;
-    MSG_DONTROUTE :: DONTROUTE;
-    MSG_WAITALL :: WAITALL;
-    MSG_PUSH_IMMEDIATE :: PUSH_IMMEDIATE;
-    MSG_PARTIAL :: PARTIAL;
-    MSG_INTERRUPT :: INTERRUPT;
-    MSG_MAXIOVLEN :: MAXIOVLEN;
-}
-
-MULTICAST_MODE_TYPE :: enum s32 {
-    INCLUDE :: 0;
-    EXCLUDE :: 1;
-
-    MCAST_INCLUDE :: INCLUDE;
-    MCAST_EXCLUDE :: EXCLUDE;
-}
-
-netent :: struct {
-    n_name: *u8;
-    n_aliases: **u8;
-    n_addrtype: s16;
-    n_net: u32;
-}
-
-PMTUD_STATE :: enum s32 {
-    NOT_SET :: 0;
-    DO :: 1;
-    DONT :: 2;
-    PROBE :: 3;
-    MAX :: 4;
-
-    IP_PMTUDISC_NOT_SET :: NOT_SET;
-    IP_PMTUDISC_DO :: DO;
-    IP_PMTUDISC_DONT :: DONT;
-    IP_PMTUDISC_PROBE :: PROBE;
-    IP_PMTUDISC_MAX :: MAX;
-}
-
-pollfd :: struct {
-    fd: SOCKET;
-    events: s16;
-    revents: s16;
-}
-
-PRIORITY_STATUS :: struct {
-    Sender: SOCKET_PRIORITY_HINT;
-    Receiver: SOCKET_PRIORITY_HINT;
-}
-
-protoent :: struct {
-    p_name: *u8;
-    p_aliases: **u8;
-    p_proto: s16;
-}
-
-QOS_OBJECT_HDR :: struct {
-    ObjectType: u32;
-    ObjectLength: u32;
-}
-
-QOS_SD_MODE :: struct {
-    ObjectHdr: QOS_OBJECT_HDR;
-    ShapeDiscardMode: u32;
-}
-
-QOS_SHAPING_RATE :: struct {
-    ObjectHdr: QOS_OBJECT_HDR;
-    ShapingRate: u32;
-}
-
-QualityOfService :: struct {
-    SendingFlowspec: FLOWSPEC;
-    ReceivingFlowspec: FLOWSPEC;
-    ProviderSpecific: WSABUF;
-}
-
-RCVALL_IF :: struct {
-    Mode: RCVALL_VALUE;
-    Interface: u32;
-}
-
-RCVALL_VALUE :: enum s32 {
-    OFF :: 0;
-    ON :: 1;
-    SOCKETLEVELONLY :: 2;
-    IPLEVEL :: 3;
-
-    RCVALL_OFF :: OFF;
-    RCVALL_ON :: ON;
-    RCVALL_SOCKETLEVELONLY :: SOCKETLEVELONLY;
-    RCVALL_IPLEVEL :: IPLEVEL;
-}
-
-REAL_TIME_NOTIFICATION_SETTING_INPUT :: struct {
-    TransportSettingId: TRANSPORT_SETTING_ID;
-    BrokerEventGuid: GUID;
-}
-
-REAL_TIME_NOTIFICATION_SETTING_INPUT_EX :: struct {
-    TransportSettingId: TRANSPORT_SETTING_ID;
-    BrokerEventGuid: GUID;
-    Unmark: BOOLEAN;
-}
-
-REAL_TIME_NOTIFICATION_SETTING_OUTPUT :: struct {
-    ChannelStatus: CONTROL_CHANNEL_TRIGGER_STATUS;
-}
+INET_PORT_RANGE :: Winsock._INET_PORT_RANGE;
+INET_PORT_RESERVATION_INFORMATION :: Winsock.INET_PORT_RESERVATION_INFORMATION;
+INET_PORT_RESERVATION_INSTANCE :: Winsock.INET_PORT_RESERVATION_INSTANCE;
+INET_PORT_RESERVATION_TOKEN :: Winsock.INET_PORT_RESERVATION_TOKEN;
+INTERFACE_INFO :: Winsock._INTERFACE_INFO;
+INTERFACE_INFO_EX :: Winsock._INTERFACE_INFO_EX;
+ip_mreq :: Winsock.ip_mreq;
+ip_mreq_source :: Winsock.ip_mreq_source;
+ip_msfilter :: Winsock.ip_msfilter;
+IPPROTO :: Winsock.IPPROTO;
+ipv6_mreq :: Winsock.ipv6_mreq;
+linger :: Winsock.linger;
+LPCONDITIONPROC :: Winsock.LPCONDITIONPROC;
+LPLOOKUPSERVICE_COMPLETION_ROUTINE :: Winsock.LPLOOKUPSERVICE_COMPLETION_ROUTINE;
+LPWSAOVERLAPPED_COMPLETION_ROUTINE :: Winsock.LPWSAOVERLAPPED_COMPLETION_ROUTINE;
+MSG :: Winsock.MSG;
+MULTICAST_MODE_TYPE :: Winsock.MULTICAST_MODE_TYPE;
+netent :: Winsock.netent;
+PMTUD_STATE :: Winsock.PMTUD_STATE;
+pollfd :: Winsock.pollfd;
+PRIORITY_STATUS :: Winsock._PRIORITY_STATUS;
+protoent :: Winsock.protoent;
+QOS_OBJECT_HDR :: Winsock._QOS_OBJECT_HDR;
+QOS_SD_MODE :: Winsock._QOS_SD_MODE;
+QOS_SHAPING_RATE :: Winsock._QOS_SHAPING_RATE;
+QualityOfService :: Winsock._QualityOfService;
+RCVALL_IF :: Winsock.RCVALL_IF;
+RCVALL_VALUE :: Winsock.RCVALL_VALUE;
+REAL_TIME_NOTIFICATION_SETTING_INPUT :: Winsock._REAL_TIME_NOTIFICATION_SETTING_INPUT;
+REAL_TIME_NOTIFICATION_SETTING_INPUT_EX :: Winsock._REAL_TIME_NOTIFICATION_SETTING_INPUT_EX;
+REAL_TIME_NOTIFICATION_SETTING_OUTPUT :: Winsock._REAL_TIME_NOTIFICATION_SETTING_OUTPUT;
 
 RSS_SCALABILITY_INFO :: struct {
     RssEnabled: BOOLEAN;
 }
 
-SCOPE_ID :: struct {
-    struct {
-        using anon_struct: struct {
-            __bitfield: u32;
-
-        };
-
-        #overlay (anon_struct) Value: u32;
-    }
-}
-
-SCOPE_LEVEL :: enum s32 {
-    Interface :: 1;
-    Link :: 2;
-    Subnet :: 3;
-    Admin :: 4;
-    Site :: 5;
-    Organization :: 8;
-    Global :: 14;
-    Count :: 16;
-
-    ScopeLevelInterface :: Interface;
-    ScopeLevelLink :: Link;
-    ScopeLevelSubnet :: Subnet;
-    ScopeLevelAdmin :: Admin;
-    ScopeLevelSite :: Site;
-    ScopeLevelOrganization :: Organization;
-    ScopeLevelGlobal :: Global;
-    ScopeLevelCount :: Count;
-}
-
-servent :: struct {
-    s_name: *u8;
-    s_aliases: **u8;
-
-    s_proto: *u8;
-    s_port: s16;
-}
-
-SOCK :: enum s32 {
-    STREAM :: 1;
-    DGRAM :: 2;
-    RAW :: 3;
-    RDM :: 4;
-    SEQPACKET :: 5;
-
-    SOCK_STREAM :: STREAM;
-    SOCK_DGRAM :: DGRAM;
-    SOCK_RAW :: RAW;
-    SOCK_RDM :: RDM;
-    SOCK_SEQPACKET :: SEQPACKET;
-}
-
-SOCK_NOTIFY_REGISTRATION :: struct {
-    socket: SOCKET;
-    completionKey: *void;
-    eventFilter: u16;
-    operation: u8;
-    triggerFlags: u8;
-    registrationResult: u32;
-}
-
-sockaddr :: struct {
-    sa_family: ADDRESS_FAMILY;
-
-    sa_data: [14] u8;
-}
+SCOPE_ID :: Winsock.SCOPE_ID;
+SCOPE_LEVEL :: Winsock.SCOPE_LEVEL;
+servent :: Winsock.servent;
+SOCK :: Winsock.SOCK;
+SOCK_NOTIFY_REGISTRATION :: Winsock.SOCK_NOTIFY_REGISTRATION;
+sockaddr :: Winsock.sockaddr;
 
 sockaddr_dl :: struct {
     sdl_family: ADDRESS_FAMILY;
@@ -772,44 +259,11 @@ sockaddr_dl :: struct {
     sdl_zero: [4] u8;
 }
 
-sockaddr_gen :: struct {
-    AddressIn6: sockaddr_in6_old;
-
-    #overlay (AddressIn6) Address: sockaddr;
-    #overlay (AddressIn6) AddressIn: sockaddr_in;
-}
-
-sockaddr_in :: struct {
-    sin_family: ADDRESS_FAMILY;
-
-    sin_port: u16;
-    sin_addr: IN_ADDR;
-    sin_zero: [8] u8;
-}
-
-sockaddr_in6 :: struct {
-    sin6_family: ADDRESS_FAMILY;
-    sin6_port: u16;
-    sin6_flowinfo: u32;
-    sin6_addr: IN6_ADDR;
-    struct {
-        sin6_scope_id: u32;
-
-        #overlay (sin6_scope_id) sin6_scope_struct: SCOPE_ID;
-    }
-}
-
-sockaddr_in6_old :: struct {
-    sin6_family: s16;
-    sin6_port: u16;
-    sin6_flowinfo: u32;
-    sin6_addr: IN6_ADDR;
-}
-
-sockaddr_in6_pair :: struct {
-    SourceAddress: *SOCKADDR_IN6_LH;
-    DestinationAddress: *SOCKADDR_IN6_LH;
-}
+sockaddr_gen :: Winsock.sockaddr_gen;
+sockaddr_in :: Winsock.sockaddr_in;
+sockaddr_in6 :: Winsock.sockaddr_in6;
+sockaddr_in6_old :: Winsock.sockaddr_in6_old;
+sockaddr_in6_pair :: Winsock._sockaddr_in6_pair;
 
 sockaddr_in6_w2ksp1 :: struct {
     sin6_family: s16;
@@ -819,21 +273,8 @@ sockaddr_in6_w2ksp1 :: struct {
     sin6_scope_id: u32;
 }
 
-SOCKADDR_INET :: struct {
-    Ipv6: SOCKADDR_IN6;
-
-    #overlay (Ipv6) Ipv4: SOCKADDR_IN;
-    #overlay (Ipv6) si_family: ADDRESS_FAMILY;
-}
-
-sockaddr_storage :: struct {
-    ss_family: ADDRESS_FAMILY;
-
-    __ss_pad1: [6] u8;
-
-    __ss_align: s64;
-    __ss_pad2: [112] u8;
-}
+SOCKADDR_INET :: Winsock._SOCKADDR_INET;
+sockaddr_storage :: Winsock.sockaddr_storage;
 
 sockaddr_storage_xp :: struct {
     ss_family: s16;
@@ -844,58 +285,12 @@ sockaddr_storage_xp :: struct {
     __ss_pad2: [112] u8;
 }
 
-SOCKET_ADDRESS :: struct {
-    lpSockaddr: *sockaddr;
-
-    iSockaddrLength: s32;
-}
-
-SOCKET_ADDRESS_LIST :: struct {
-    iAddressCount: s32;
-    Address: [1] SOCKET_ADDRESS;
-}
-
-SOCKET_PEER_TARGET_NAME :: struct {
-    SecurityProtocol: SOCKET_SECURITY_PROTOCOL;
-    PeerAddress: SOCKADDR_STORAGE;
-    PeerTargetNameStringLen: u32;
-    AllStrings: [0] s16;
-}
-
-SOCKET_PRIORITY_HINT :: enum s32 {
-    PriorityHintVeryLow :: 0;
-    PriorityHintLow :: 1;
-    PriorityHintNormal :: 2;
-    MaximumPriorityHintType :: 3;
-
-    SocketPriorityHintVeryLow :: PriorityHintVeryLow;
-    SocketPriorityHintLow :: PriorityHintLow;
-    SocketPriorityHintNormal :: PriorityHintNormal;
-    SocketMaximumPriorityHintType :: MaximumPriorityHintType;
-}
-
-SOCKET_SECURITY_PROTOCOL :: enum s32 {
-    DEFAULT :: 0;
-    IPSEC :: 1;
-
-    IPSEC2 :: 2;
-
-    INVALID :: 3;
-
-    SOCKET_SECURITY_PROTOCOL_DEFAULT :: DEFAULT;
-    SOCKET_SECURITY_PROTOCOL_IPSEC :: IPSEC;
-
-    SOCKET_SECURITY_PROTOCOL_IPSEC2 :: IPSEC2;
-
-    SOCKET_SECURITY_PROTOCOL_INVALID :: INVALID;
-}
-
-SOCKET_SECURITY_QUERY_INFO :: struct {
-    SecurityProtocol: SOCKET_SECURITY_PROTOCOL;
-    Flags: u32;
-    PeerApplicationAccessTokenHandle: u64;
-    PeerMachineAccessTokenHandle: u64;
-}
+SOCKET_ADDRESS :: Winsock._SOCKET_ADDRESS;
+SOCKET_ADDRESS_LIST :: Winsock._SOCKET_ADDRESS_LIST;
+SOCKET_PEER_TARGET_NAME :: Winsock._SOCKET_PEER_TARGET_NAME;
+SOCKET_PRIORITY_HINT :: Winsock.SOCKET_PRIORITY_HINT;
+SOCKET_SECURITY_PROTOCOL :: Winsock.SOCKET_SECURITY_PROTOCOL;
+SOCKET_SECURITY_QUERY_INFO :: Winsock._SOCKET_SECURITY_QUERY_INFO;
 
 SOCKET_SECURITY_QUERY_INFO_IPSEC2 :: struct {
     SecurityProtocol: SOCKET_SECURITY_PROTOCOL;
@@ -908,11 +303,7 @@ SOCKET_SECURITY_QUERY_INFO_IPSEC2 :: struct {
     SaLookupContext: GUID;
 }
 
-SOCKET_SECURITY_QUERY_TEMPLATE :: struct {
-    SecurityProtocol: SOCKET_SECURITY_PROTOCOL;
-    PeerAddress: SOCKADDR_STORAGE;
-    PeerTokenAccessMask: u32;
-}
+SOCKET_SECURITY_QUERY_TEMPLATE :: Winsock._SOCKET_SECURITY_QUERY_TEMPLATE;
 
 SOCKET_SECURITY_QUERY_TEMPLATE_IPSEC2 :: struct {
     SecurityProtocol: SOCKET_SECURITY_PROTOCOL;
@@ -922,113 +313,15 @@ SOCKET_SECURITY_QUERY_TEMPLATE_IPSEC2 :: struct {
     FieldMask: u32;
 }
 
-SOCKET_SECURITY_SETTINGS :: struct {
-    SecurityProtocol: SOCKET_SECURITY_PROTOCOL;
-    SecurityFlags: u32;
-}
-
-SOCKET_SECURITY_SETTINGS_IPSEC :: struct {
-    SecurityProtocol: SOCKET_SECURITY_PROTOCOL;
-    SecurityFlags: u32;
-    IpsecFlags: u32;
-    AuthipMMPolicyKey: GUID;
-    AuthipQMPolicyKey: GUID;
-    Reserved: GUID;
-    Reserved2: u64;
-    UserNameStringLen: u32;
-    DomainNameStringLen: u32;
-    PasswordStringLen: u32;
-    AllStrings: [0] s16;
-}
-
-SOCKET_USAGE_TYPE :: enum s32 {
-    SYSTEM_CRITICAL_SOCKET :: 1;
-}
-
-sockproto :: struct {
-    sp_family: u16;
-    sp_protocol: u16;
-}
-
-TCP_ACK_FREQUENCY_PARAMETERS :: struct {
-    TcpDelayedAckFrequency: u8;
-}
-
-TCP_ICW_LEVEL :: enum s32 {
-    DEFAULT :: 0;
-    HIGH :: 1;
-    VERY_HIGH :: 2;
-    AGGRESSIVE :: 3;
-    EXPERIMENTAL :: 4;
-    COMPAT :: 254;
-    MAX :: 255;
-
-    TCP_ICW_LEVEL_DEFAULT :: DEFAULT;
-    TCP_ICW_LEVEL_HIGH :: HIGH;
-    TCP_ICW_LEVEL_VERY_HIGH :: VERY_HIGH;
-    TCP_ICW_LEVEL_AGGRESSIVE :: AGGRESSIVE;
-    TCP_ICW_LEVEL_EXPERIMENTAL :: EXPERIMENTAL;
-    TCP_ICW_LEVEL_COMPAT :: COMPAT;
-    TCP_ICW_LEVEL_MAX :: MAX;
-}
-
-TCP_ICW_PARAMETERS :: struct {
-    Level: TCP_ICW_LEVEL;
-}
-
-TCP_INFO_v0 :: struct {
-    State: TCPSTATE;
-    Mss: u32;
-    ConnectionTimeMs: u64;
-    TimestampsEnabled: BOOLEAN;
-    RttUs: u32;
-    MinRttUs: u32;
-    BytesInFlight: u32;
-    Cwnd: u32;
-    SndWnd: u32;
-    RcvWnd: u32;
-    RcvBuf: u32;
-    BytesOut: u64;
-    BytesIn: u64;
-    BytesReordered: u32;
-    BytesRetrans: u32;
-    FastRetrans: u32;
-    DupAcksIn: u32;
-    TimeoutEpisodes: u32;
-    SynRetrans: u8;
-}
-
-TCP_INFO_v1 :: struct {
-    State: TCPSTATE;
-    Mss: u32;
-    ConnectionTimeMs: u64;
-    TimestampsEnabled: BOOLEAN;
-    RttUs: u32;
-    MinRttUs: u32;
-    BytesInFlight: u32;
-    Cwnd: u32;
-    SndWnd: u32;
-    RcvWnd: u32;
-    RcvBuf: u32;
-    BytesOut: u64;
-    BytesIn: u64;
-    BytesReordered: u32;
-    BytesRetrans: u32;
-    FastRetrans: u32;
-    DupAcksIn: u32;
-    TimeoutEpisodes: u32;
-    SynRetrans: u8;
-
-    SndLimTransRwin: u32;
-    SndLimTimeRwin: u32;
-    SndLimBytesRwin: u64;
-    SndLimTransCwnd: u32;
-    SndLimTimeCwnd: u32;
-    SndLimBytesCwnd: u64;
-    SndLimTransSnd: u32;
-    SndLimTimeSnd: u32;
-    SndLimBytesSnd: u64;
-}
+SOCKET_SECURITY_SETTINGS :: Winsock._SOCKET_SECURITY_SETTINGS;
+SOCKET_SECURITY_SETTINGS_IPSEC :: Winsock._SOCKET_SECURITY_SETTINGS_IPSEC;
+SOCKET_USAGE_TYPE :: Winsock.SOCKET_USAGE_TYPE;
+sockproto :: Winsock.sockproto;
+TCP_ACK_FREQUENCY_PARAMETERS :: Winsock._TCP_ACK_FREQUENCY_PARAMETERS;
+TCP_ICW_LEVEL :: Winsock.TCP_ICW_LEVEL;
+TCP_ICW_PARAMETERS :: Winsock._TCP_ICW_PARAMETERS;
+TCP_INFO_v0 :: Winsock._TCP_INFO_v0;
+TCP_INFO_v1 :: Winsock._TCP_INFO_v1;
 
 TCP_INFO_v2 :: struct {
     State: TCPSTATE;
@@ -1069,1976 +362,898 @@ TCP_INFO_v2 :: struct {
     PtoEpisodes: u32;
 }
 
-TCP_INITIAL_RTO_PARAMETERS :: struct {
-    Rtt: u16;
-
-    MaxSynRetransmissions: u8;
-}
-
-tcp_keepalive :: struct {
-    onoff: u32;
-    keepalivetime: u32;
-    keepaliveinterval: u32;
-}
-
-TCPSTATE :: enum s32 {
-    CLOSED :: 0;
-    LISTEN :: 1;
-    SYN_SENT :: 2;
-    SYN_RCVD :: 3;
-    ESTABLISHED :: 4;
-    FIN_WAIT_1 :: 5;
-    FIN_WAIT_2 :: 6;
-    CLOSE_WAIT :: 7;
-    CLOSING :: 8;
-    LAST_ACK :: 9;
-    TIME_WAIT :: 10;
-    MAX :: 11;
-
-    TCPSTATE_CLOSED :: CLOSED;
-    TCPSTATE_LISTEN :: LISTEN;
-    TCPSTATE_SYN_SENT :: SYN_SENT;
-    TCPSTATE_SYN_RCVD :: SYN_RCVD;
-    TCPSTATE_ESTABLISHED :: ESTABLISHED;
-    TCPSTATE_FIN_WAIT_1 :: FIN_WAIT_1;
-    TCPSTATE_FIN_WAIT_2 :: FIN_WAIT_2;
-    TCPSTATE_CLOSE_WAIT :: CLOSE_WAIT;
-    TCPSTATE_CLOSING :: CLOSING;
-    TCPSTATE_LAST_ACK :: LAST_ACK;
-    TCPSTATE_TIME_WAIT :: TIME_WAIT;
-    TCPSTATE_MAX :: MAX;
-}
-
-TIMESTAMPING_CONFIG :: struct {
-    Flags: u32;
-    TxTimestampsBuffered: u16;
-}
-
-timeval :: struct {
-    tv_sec: s32;
-    tv_usec: s32;
-}
-
-TRANSPORT_SETTING_ID :: struct {
-    Guid: GUID;
-}
-
-WSABUF :: struct {
-    len: u32;
-    buf: *u8;
-}
-
-WSACOMPLETION :: struct {
-    Type: WSACOMPLETIONTYPE;
-    Parameters: struct {
-        WindowMessage: struct {
-            hWnd: HWND;
-            uMsg: u32;
-            _context: WPARAM;
-        };
-
-        #overlay (WindowMessage) Event: struct {
-            lpOverlapped: *OVERLAPPED;
-        };
-        #overlay (WindowMessage) Apc: struct {
-            lpOverlapped: *OVERLAPPED;
-            lpfnCompletionProc: LPWSAOVERLAPPED_COMPLETION_ROUTINE;
-        };
-        #overlay (WindowMessage) Port: struct {
-            lpOverlapped: *OVERLAPPED;
-            hPort: HANDLE;
-            Key: u64;
-        };
-    };
-}
-
-WSACOMPLETIONTYPE :: enum s32 {
-    IMMEDIATELY :: 0;
-    HWND :: 1;
-    EVENT :: 2;
-    PORT :: 3;
-    APC :: 4;
-
-    NSP_NOTIFY_IMMEDIATELY :: IMMEDIATELY;
-    NSP_NOTIFY_HWND :: HWND;
-    NSP_NOTIFY_EVENT :: EVENT;
-    NSP_NOTIFY_PORT :: PORT;
-    NSP_NOTIFY_APC :: APC;
-}
-
-WSAData :: struct {
-    wVersion: u16;
-    wHighVersion: u16;
-
-    iMaxSockets: u16;
-    iMaxUdpDg: u16;
-    lpVendorInfo: *u8;
-    szDescription: [257] u8;
-    szSystemStatus: [129] u8;
-}
-
-WSAEcomparator :: enum s32 {
-    EQUAL :: 0;
-    NOTLESS :: 1;
-
-    COMP_EQUAL :: EQUAL;
-    COMP_NOTLESS :: NOTLESS;
-}
-
-WSAESETSERVICEOP :: enum s32 {
-    REGISTER :: 0;
-    DEREGISTER :: 1;
-    DELETE :: 2;
-
-    RNRSERVICE_REGISTER :: REGISTER;
-    RNRSERVICE_DEREGISTER :: DEREGISTER;
-    RNRSERVICE_DELETE :: DELETE;
-}
-
-WSAMSG :: struct {
-    name: *sockaddr;
-    namelen: s32;
-    lpBuffers: *WSABUF;
-
-    dwBufferCount: u32;
-
-    Control: WSABUF;
-
-    dwFlags: u32;
-}
-
-WSANETWORKEVENTS :: struct {
-    lNetworkEvents: s32;
-    iErrorCode: [10] s32;
-}
-
-WSANSClassInfoA :: struct {
-    lpszName: *u8;
-    dwNameSpace: u32;
-    dwValueType: u32;
-    dwValueSize: u32;
-    lpValue: *void;
-}
-
-WSANSClassInfoW :: struct {
-    lpszName: *s16;
-    dwNameSpace: u32;
-    dwValueType: u32;
-    dwValueSize: u32;
-    lpValue: *void;
-}
-
-WSAPROTOCOL_INFOA :: struct {
-    dwServiceFlags1: u32;
-    dwServiceFlags2: u32;
-    dwServiceFlags3: u32;
-    dwServiceFlags4: u32;
-    dwProviderFlags: u32;
-    ProviderId: GUID;
-    dwCatalogEntryId: u32;
-    ProtocolChain: WSAPROTOCOLCHAIN;
-    iVersion: s32;
-    iAddressFamily: s32;
-    iMaxSockAddr: s32;
-    iMinSockAddr: s32;
-    iSocketType: s32;
-    iProtocol: s32;
-    iProtocolMaxOffset: s32;
-    iNetworkByteOrder: s32;
-    iSecurityScheme: s32;
-    dwMessageSize: u32;
-    dwProviderReserved: u32;
-    szProtocol: [256] u8;
-}
-
-WSAPROTOCOL_INFOW :: struct {
-    dwServiceFlags1: u32;
-    dwServiceFlags2: u32;
-    dwServiceFlags3: u32;
-    dwServiceFlags4: u32;
-    dwProviderFlags: u32;
-    ProviderId: GUID;
-    dwCatalogEntryId: u32;
-    ProtocolChain: WSAPROTOCOLCHAIN;
-    iVersion: s32;
-    iAddressFamily: s32;
-    iMaxSockAddr: s32;
-    iMinSockAddr: s32;
-    iSocketType: s32;
-    iProtocol: s32;
-    iProtocolMaxOffset: s32;
-    iNetworkByteOrder: s32;
-    iSecurityScheme: s32;
-    dwMessageSize: u32;
-    dwProviderReserved: u32;
-    szProtocol: [256] s16;
-}
-
-WSAPROTOCOLCHAIN :: struct {
-    ChainLen: s32;
-
-    ChainEntries: [7] u32;
-}
-
-WSAServiceClassInfoA :: struct {
-    lpServiceClassId: *GUID;
-    lpszServiceClassName: *u8;
-    dwCount: u32;
-    lpClassInfos: *WSANSClassInfoA;
-}
-
-WSAServiceClassInfoW :: struct {
-    lpServiceClassId: *GUID;
-    lpszServiceClassName: *s16;
-    dwCount: u32;
-    lpClassInfos: *WSANSClassInfoW;
-}
-
-WSAVersion :: struct {
-    dwVersion: u32;
-    ecHow: WSAECOMPARATOR;
-}
-
-__WSAFDIsSet :: (fd: SOCKET, unknown0: *fd_set) -> s32 #foreign ws2_32;
-
-accept :: (s: SOCKET, addr: *sockaddr, addrlen: *s32) -> SOCKET #foreign ws2_32;
-
-bind :: (s: SOCKET, name: *sockaddr, namelen: s32) -> s32 #foreign ws2_32;
-
-closesocket :: (s: SOCKET) -> s32 #foreign ws2_32; @FreesArgument
-
-connect :: (s: SOCKET, name: *sockaddr, namelen: s32) -> s32 #foreign ws2_32;
-
-freeaddrinfo :: (pAddrInfo: *addrinfo) -> void #foreign ws2_32; @FreesArgument
-
-FreeAddrInfoEx :: (pAddrInfoEx: *addrinfoexA) -> void #foreign ws2_32;
-
-FreeAddrInfoExW :: (pAddrInfoEx: *ADDRINFOEXW) -> void #foreign ws2_32;
-
-FreeAddrInfoW :: (pAddrInfo: *ADDRINFOW) -> void #foreign ws2_32;
-
-getaddrinfo :: (pNodeName: *u8, pServiceName: *u8, pHints: *ADDRINFOA, ppResult: **addrinfo) -> s32 #foreign ws2_32;
-
-GetAddrInfoExA :: (pName: *u8, pServiceName: *u8, dwNameSpace: u32, lpNspId: *GUID, hints: *ADDRINFOEXA, ppResult: **addrinfoexA, timeout: *TIMEVAL, lpOverlapped: *OVERLAPPED, lpCompletionRoutine: LPLOOKUPSERVICE_COMPLETION_ROUTINE, lpNameHandle: *HANDLE) -> s32 #foreign ws2_32;
-
+TCP_INITIAL_RTO_PARAMETERS :: Winsock._TCP_INITIAL_RTO_PARAMETERS;
+tcp_keepalive :: Winsock.tcp_keepalive;
+TCPSTATE :: Winsock.TCPSTATE;
+TIMESTAMPING_CONFIG :: Winsock._TIMESTAMPING_CONFIG;
+timeval :: Winsock.timeval;
+TRANSPORT_SETTING_ID :: Winsock.TRANSPORT_SETTING_ID;
+WSABUF :: Winsock._WSABUF;
+WSACOMPLETION :: Winsock._WSACOMPLETION;
+WSACOMPLETIONTYPE :: Winsock.WSACOMPLETIONTYPE;
+WSAData :: Winsock.WSAData;
+WSAEcomparator :: Winsock.WSAEcomparator;
+WSAESETSERVICEOP :: Winsock.WSAESETSERVICEOP;
+WSAMSG :: Winsock._WSAMSG;
+WSANETWORKEVENTS :: Winsock._WSANETWORKEVENTS;
+WSANSClassInfoA :: Winsock._WSANSClassInfoA;
+WSANSClassInfoW :: Winsock._WSANSClassInfoW;
+WSAPROTOCOL_INFOA :: Winsock._WSAPROTOCOL_INFOA;
+WSAPROTOCOL_INFOW :: Winsock._WSAPROTOCOL_INFOW;
+WSAPROTOCOLCHAIN :: Winsock._WSAPROTOCOLCHAIN;
+WSAServiceClassInfoA :: Winsock._WSAServiceClassInfoA;
+WSAServiceClassInfoW :: Winsock._WSAServiceClassInfoW;
+WSAVersion :: Winsock._WSAVersion;
+__WSAFDIsSet :: Winsock.__WSAFDIsSet;
+accept :: Winsock.accept;
+bind :: Winsock.bind;
+closesocket :: Winsock.closesocket;
+connect :: Winsock.connect;
+freeaddrinfo :: Winsock.freeaddrinfo;
+FreeAddrInfoEx :: Winsock.FreeAddrInfoEx;
+FreeAddrInfoExW :: Winsock.FreeAddrInfoExW;
+FreeAddrInfoW :: Winsock.FreeAddrInfoW;
+getaddrinfo :: Winsock.getaddrinfo;
+GetAddrInfoExA :: Winsock.GetAddrInfoExA;
 GetAddrInfoExCancel :: (lpHandle: *HANDLE) -> s32 #foreign ws2_32;
-
 GetAddrInfoExOverlappedResult :: (lpOverlapped: *OVERLAPPED) -> s32 #foreign ws2_32;
-
-GetAddrInfoExW :: (pName: *s16, pServiceName: *s16, dwNameSpace: u32, lpNspId: *GUID, hints: *ADDRINFOEXW, ppResult: **ADDRINFOEXW, timeout: *TIMEVAL, lpOverlapped: *OVERLAPPED, lpCompletionRoutine: LPLOOKUPSERVICE_COMPLETION_ROUTINE, lpHandle: *HANDLE) -> s32 #foreign ws2_32;
-
-GetAddrInfoW :: (pNodeName: *s16, pServiceName: *s16, pHints: *ADDRINFOW, ppResult: **ADDRINFOW) -> s32 #foreign ws2_32;
-
-gethostbyaddr :: (addr: *u8, len: s32, type: s32) -> *hostent #foreign ws2_32;
-
-gethostbyname :: (name: *u8) -> *hostent #foreign ws2_32;
-
-gethostname :: (name: *u8, namelen: s32) -> s32 #foreign ws2_32;
-
-GetHostNameW :: (name: *s16, namelen: s32) -> s32 #foreign ws2_32;
-
-getnameinfo :: (pSockaddr: *SOCKADDR, SockaddrLength: socklen_t, pNodeBuffer: *u8, NodeBufferSize: u32, pServiceBuffer: *u8, ServiceBufferSize: u32, Flags: s32) -> s32 #foreign ws2_32;
-
-GetNameInfoW :: (pSockaddr: *SOCKADDR, SockaddrLength: socklen_t, pNodeBuffer: *s16, NodeBufferSize: u32, pServiceBuffer: *s16, ServiceBufferSize: u32, Flags: s32) -> s32 #foreign ws2_32;
-
-getpeername :: (s: SOCKET, name: *sockaddr, namelen: *s32) -> s32 #foreign ws2_32;
-
-getprotobyname :: (name: *u8) -> *protoent #foreign ws2_32;
-
-getprotobynumber :: (number: s32) -> *protoent #foreign ws2_32;
-
-getservbyname :: (name: *u8, proto: *u8) -> *servent #foreign ws2_32;
-
-getservbyport :: (port: s32, proto: *u8) -> *servent #foreign ws2_32;
-
-getsockname :: (s: SOCKET, name: *sockaddr, namelen: *s32) -> s32 #foreign ws2_32;
-
-getsockopt :: (s: SOCKET, level: s32, optname: s32, optval: *u8, optlen: *s32) -> s32 #foreign ws2_32;
-
-htonl :: (hostlong: u32) -> u32 #foreign ws2_32;
-
-htons :: (hostshort: u16) -> u16 #foreign ws2_32;
-
-inet_addr :: (cp: *u8) -> u32 #foreign ws2_32;
-
-inet_ntoa :: (in: in_addr) -> *u8 #foreign ws2_32;
-
-inet_ntop :: (Family: s32, pAddr: *void, pStringBuf: *u8, StringBufSize: u64) -> *u8 #foreign ws2_32;
-
-inet_pton :: (Family: s32, pszAddrString: *u8, pAddrBuf: *void) -> s32 #foreign ws2_32;
-
-InetNtopW :: (Family: s32, pAddr: *void, pStringBuf: *s16, StringBufSize: u64) -> *s16 #foreign ws2_32;
-
-InetPtonW :: (Family: s32, pszAddrString: *s16, pAddrBuf: *void) -> s32 #foreign ws2_32;
-
-ioctlsocket :: (s: SOCKET, cmd: s32, argp: *u32) -> s32 #foreign ws2_32;
-
-listen :: (s: SOCKET, backlog: s32) -> s32 #foreign ws2_32;
-
-ntohl :: (netlong: u32) -> u32 #foreign ws2_32;
-
-ntohs :: (netshort: u16) -> u16 #foreign ws2_32;
-
-recv :: (s: SOCKET, buf: *u8, len: s32, flags: MSG) -> s32 #foreign ws2_32;
-
-recvfrom :: (s: SOCKET, buf: *u8, len: s32, flags: MSG, from: *sockaddr, fromlen: *s32) -> s32 #foreign ws2_32;
-
-select :: (nfds: s32, readfds: *fd_set, writefds: *fd_set, exceptfds: *fd_set, timeout: *TIMEVAL) -> s32 #foreign ws2_32;
-
-send :: (s: SOCKET, buf: *u8, len: s32, flags: MSG) -> s32 #foreign ws2_32;
-
-sendto :: (s: SOCKET, buf: *u8, len: s32, flags: MSG, to: *sockaddr, tolen: s32) -> s32 #foreign ws2_32;
-
-SetAddrInfoExA :: (pName: *u8, pServiceName: *u8, pAddresses: *SOCKET_ADDRESS, dwAddressCount: u32, lpBlob: *BLOB, dwFlags: u32, dwNameSpace: u32, lpNspId: *GUID, timeout: *TIMEVAL, lpOverlapped: *OVERLAPPED, lpCompletionRoutine: LPLOOKUPSERVICE_COMPLETION_ROUTINE, lpNameHandle: *HANDLE) -> s32 #foreign ws2_32;
-
-SetAddrInfoExW :: (pName: *s16, pServiceName: *s16, pAddresses: *SOCKET_ADDRESS, dwAddressCount: u32, lpBlob: *BLOB, dwFlags: u32, dwNameSpace: u32, lpNspId: *GUID, timeout: *TIMEVAL, lpOverlapped: *OVERLAPPED, lpCompletionRoutine: LPLOOKUPSERVICE_COMPLETION_ROUTINE, lpNameHandle: *HANDLE) -> s32 #foreign ws2_32;
-
-setsockopt :: (s: SOCKET, level: s32, optname: s32, optval: *u8, optlen: s32) -> s32 #foreign ws2_32;
-
-shutdown :: (s: SOCKET, how: s32) -> s32 #foreign ws2_32;
-
-socket :: (af: s32, type: SOCK, protocol: IPPROTO) -> SOCKET #foreign ws2_32;
-
-WSAAccept :: (s: SOCKET, addr: *sockaddr, addrlen: *s32, lpfnCondition: LPCONDITIONPROC, dwCallbackData: u64) -> SOCKET #foreign ws2_32;
-
-WSAAddressToStringA :: (lpsaAddress: *sockaddr, dwAddressLength: u32, lpProtocolInfo: *WSAPROTOCOL_INFO, lpszAddressString: *u8, lpdwAddressStringLength: *u32) -> s32 #foreign ws2_32;
-
-WSAAddressToStringW :: (lpsaAddress: *sockaddr, dwAddressLength: u32, lpProtocolInfo: *WSAPROTOCOL_INFOW, lpszAddressString: *s16, lpdwAddressStringLength: *u32) -> s32 #foreign ws2_32;
-
-WSAAsyncGetHostByAddr :: (hWnd: HWND, wMsg: u32, addr: *u8, len: s32, type: s32, buf: *u8, buflen: s32) -> HANDLE #foreign ws2_32;
-
-WSAAsyncGetHostByName :: (hWnd: HWND, wMsg: u32, name: *u8, buf: *u8, buflen: s32) -> HANDLE #foreign ws2_32;
-
-WSAAsyncGetProtoByName :: (hWnd: HWND, wMsg: u32, name: *u8, buf: *u8, buflen: s32) -> HANDLE #foreign ws2_32;
-
-WSAAsyncGetProtoByNumber :: (hWnd: HWND, wMsg: u32, number: s32, buf: *u8, buflen: s32) -> HANDLE #foreign ws2_32;
-
-WSAAsyncGetServByName :: (hWnd: HWND, wMsg: u32, name: *u8, proto: *u8, buf: *u8, buflen: s32) -> HANDLE #foreign ws2_32;
-
-WSAAsyncGetServByPort :: (hWnd: HWND, wMsg: u32, port: s32, proto: *u8, buf: *u8, buflen: s32) -> HANDLE #foreign ws2_32;
-
-WSAAsyncSelect :: (s: SOCKET, hWnd: HWND, wMsg: u32, lEvent: s32) -> s32 #foreign ws2_32;
-
-WSACancelAsyncRequest :: (hAsyncTaskHandle: HANDLE) -> s32 #foreign ws2_32;
-
-WSACancelBlockingCall :: () -> s32 #foreign ws2_32;
-
-WSACleanup :: () -> s32 #foreign ws2_32;
-
-WSACloseEvent :: (hEvent: HANDLE) -> BOOL #foreign ws2_32;
-
-WSAConnect :: (s: SOCKET, name: *sockaddr, namelen: s32, lpCallerData: *WSABUF, lpCalleeData: *WSABUF, lpSQOS: *QOS, lpGQOS: *QOS) -> s32 #foreign ws2_32;
-
-WSAConnectByList :: (s: SOCKET, SocketAddress: *SOCKET_ADDRESS_LIST, LocalAddressLength: *u32, LocalAddress: *sockaddr, RemoteAddressLength: *u32, RemoteAddress: *sockaddr, timeout: *TIMEVAL, Reserved: *OVERLAPPED) -> BOOL #foreign ws2_32;
-
-WSAConnectByNameA :: (s: SOCKET, nodename: *u8, servicename: *u8, LocalAddressLength: *u32, LocalAddress: *sockaddr, RemoteAddressLength: *u32, RemoteAddress: *sockaddr, timeout: *TIMEVAL, Reserved: *OVERLAPPED) -> BOOL #foreign ws2_32;
-
-WSAConnectByNameW :: (s: SOCKET, nodename: *s16, servicename: *s16, LocalAddressLength: *u32, LocalAddress: *sockaddr, RemoteAddressLength: *u32, RemoteAddress: *sockaddr, timeout: *TIMEVAL, Reserved: *OVERLAPPED) -> BOOL #foreign ws2_32;
-
-WSACreateEvent :: () -> HANDLE #foreign ws2_32;
-
-WSADuplicateSocketA :: (s: SOCKET, dwProcessId: u32, lpProtocolInfo: *WSAPROTOCOL_INFO) -> s32 #foreign ws2_32;
-
-WSADuplicateSocketW :: (s: SOCKET, dwProcessId: u32, lpProtocolInfo: *WSAPROTOCOL_INFOW) -> s32 #foreign ws2_32;
-
-WSAEnumNetworkEvents :: (s: SOCKET, hEventObject: HANDLE, lpNetworkEvents: *WSANETWORKEVENTS) -> s32 #foreign ws2_32;
-
-WSAEnumProtocolsA :: (lpiProtocols: *s32, lpProtocolBuffer: *WSAPROTOCOL_INFO, lpdwBufferLength: *u32) -> s32 #foreign ws2_32;
-
-WSAEnumProtocolsW :: (lpiProtocols: *s32, lpProtocolBuffer: *WSAPROTOCOL_INFOW, lpdwBufferLength: *u32) -> s32 #foreign ws2_32;
-
-WSAEventSelect :: (s: SOCKET, hEventObject: HANDLE, lNetworkEvents: s32) -> s32 #foreign ws2_32;
-
-WSAGetLastError :: () -> OS_Error_Code #foreign ws2_32;
-
-WSAGetOverlappedResult :: (s: SOCKET, lpOverlapped: *OVERLAPPED, lpcbTransfer: *u32, fWait: BOOL, lpdwFlags: *u32) -> BOOL #foreign ws2_32;
-
-WSAGetQOSByName :: (s: SOCKET, lpQOSName: *WSABUF, lpQOS: *QOS) -> BOOL #foreign ws2_32;
-
-WSAGetServiceClassInfoA :: (lpProviderId: *GUID, lpServiceClassId: *GUID, lpdwBufSize: *u32, lpServiceClassInfo: *WSAServiceClassInfoA) -> s32 #foreign ws2_32;
-
-WSAGetServiceClassInfoW :: (lpProviderId: *GUID, lpServiceClassId: *GUID, lpdwBufSize: *u32, lpServiceClassInfo: *WSAServiceClassInfoW) -> s32 #foreign ws2_32;
-
-WSAGetServiceClassNameByClassIdA :: (lpServiceClassId: *GUID, lpszServiceClassName: *u8, lpdwBufferLength: *u32) -> s32 #foreign ws2_32;
-
-WSAGetServiceClassNameByClassIdW :: (lpServiceClassId: *GUID, lpszServiceClassName: *s16, lpdwBufferLength: *u32) -> s32 #foreign ws2_32;
-
-WSAHtonl :: (s: SOCKET, hostlong: u32, lpnetlong: *u32) -> s32 #foreign ws2_32;
-
-WSAHtons :: (s: SOCKET, hostshort: u16, lpnetshort: *u16) -> s32 #foreign ws2_32;
-
-WSAInstallServiceClassA :: (lpServiceClassInfo: *WSAServiceClassInfoA) -> s32 #foreign ws2_32;
-
-WSAInstallServiceClassW :: (lpServiceClassInfo: *WSAServiceClassInfoW) -> s32 #foreign ws2_32;
-
-WSAIoctl :: (s: SOCKET, dwIoControlCode: u32, lpvInBuffer: *void, cbInBuffer: u32, lpvOutBuffer: *void, cbOutBuffer: u32, lpcbBytesReturned: *u32, lpOverlapped: *OVERLAPPED, lpCompletionRoutine: LPWSAOVERLAPPED_COMPLETION_ROUTINE) -> s32 #foreign ws2_32;
-
-WSAIsBlocking :: () -> BOOL #foreign ws2_32;
-
-WSAJoinLeaf :: (s: SOCKET, name: *sockaddr, namelen: s32, lpCallerData: *WSABUF, lpCalleeData: *WSABUF, lpSQOS: *QOS, lpGQOS: *QOS, dwFlags: u32) -> SOCKET #foreign ws2_32;
-
-WSANSPIoctl :: (hLookup: HANDLE, dwControlCode: u32, lpvInBuffer: *void, cbInBuffer: u32, lpvOutBuffer: *void, cbOutBuffer: u32, lpcbBytesReturned: *u32, lpCompletion: *WSACOMPLETION) -> s32 #foreign ws2_32;
-
-WSANtohl :: (s: SOCKET, netlong: u32, lphostlong: *u32) -> s32 #foreign ws2_32;
-
-WSANtohs :: (s: SOCKET, netshort: u16, lphostshort: *u16) -> s32 #foreign ws2_32;
-
-WSAPoll :: (fdArray: *WSAPOLLFD, fds: u32, timeout: s32) -> s32 #foreign ws2_32;
-
-WSAProviderConfigChange :: (lpNotificationHandle: *HANDLE, lpOverlapped: *OVERLAPPED, lpCompletionRoutine: LPWSAOVERLAPPED_COMPLETION_ROUTINE) -> s32 #foreign ws2_32;
-
-WSARecv :: (s: SOCKET, lpBuffers: *WSABUF, dwBufferCount: u32, lpNumberOfBytesRecvd: *u32, lpFlags: *u32, lpOverlapped: *OVERLAPPED, lpCompletionRoutine: LPWSAOVERLAPPED_COMPLETION_ROUTINE) -> s32 #foreign ws2_32;
-
-WSARecvDisconnect :: (s: SOCKET, lpInboundDisconnectData: *WSABUF) -> s32 #foreign ws2_32;
-
-WSARecvFrom :: (s: SOCKET, lpBuffers: *WSABUF, dwBufferCount: u32, lpNumberOfBytesRecvd: *u32, lpFlags: *u32, lpFrom: *sockaddr, lpFromlen: *s32, lpOverlapped: *OVERLAPPED, lpCompletionRoutine: LPWSAOVERLAPPED_COMPLETION_ROUTINE) -> s32 #foreign ws2_32;
-
-WSARemoveServiceClass :: (lpServiceClassId: *GUID) -> s32 #foreign ws2_32;
-
-WSAResetEvent :: (hEvent: HANDLE) -> BOOL #foreign ws2_32;
-
-WSASend :: (s: SOCKET, lpBuffers: *WSABUF, dwBufferCount: u32, lpNumberOfBytesSent: *u32, dwFlags: u32, lpOverlapped: *OVERLAPPED, lpCompletionRoutine: LPWSAOVERLAPPED_COMPLETION_ROUTINE) -> s32 #foreign ws2_32;
-
-WSASendDisconnect :: (s: SOCKET, lpOutboundDisconnectData: *WSABUF) -> s32 #foreign ws2_32;
-
-WSASendMsg :: (Handle: SOCKET, lpMsg: *WSAMSG, dwFlags: u32, lpNumberOfBytesSent: *u32, lpOverlapped: *OVERLAPPED, lpCompletionRoutine: LPWSAOVERLAPPED_COMPLETION_ROUTINE) -> s32 #foreign ws2_32;
-
-WSASendTo :: (s: SOCKET, lpBuffers: *WSABUF, dwBufferCount: u32, lpNumberOfBytesSent: *u32, dwFlags: u32, lpTo: *sockaddr, iTolen: s32, lpOverlapped: *OVERLAPPED, lpCompletionRoutine: LPWSAOVERLAPPED_COMPLETION_ROUTINE) -> s32 #foreign ws2_32;
-
-WSASetBlockingHook :: (lpBlockFunc: #type () -> s64 #c_call) -> (() -> s64 #c_call) #foreign ws2_32;
-
-WSASetEvent :: (hEvent: HANDLE) -> BOOL #foreign ws2_32;
-
-WSASetLastError :: (iError: s32) -> void #foreign ws2_32;
-
-WSASocketA :: (af: s32, type: SOCK, protocol: IPPROTO, lpProtocolInfo: *WSAPROTOCOL_INFO, g: GROUP, dwFlags: u32) -> SOCKET #foreign ws2_32;
-
-WSASocketW :: (af: s32, type: SOCK, protocol: IPPROTO, lpProtocolInfo: *WSAPROTOCOL_INFOW, g: GROUP, dwFlags: u32) -> SOCKET #foreign ws2_32;
-
-WSAStartup :: (wVersionRequested: u16, lpWSAData: *WSADATA) -> s32 #foreign ws2_32;
-
-WSAStringToAddressA :: (AddressString: *u8, AddressFamily: s32, lpProtocolInfo: *WSAPROTOCOL_INFO, lpAddress: *sockaddr, lpAddressLength: *s32) -> s32 #foreign ws2_32;
-
-WSAStringToAddressW :: (AddressString: *s16, AddressFamily: s32, lpProtocolInfo: *WSAPROTOCOL_INFOW, lpAddress: *sockaddr, lpAddressLength: *s32) -> s32 #foreign ws2_32;
-
-WSAUnhookBlockingHook :: () -> s32 #foreign ws2_32;
-
-WSAWaitForMultipleEvents :: (cEvents: u32, lphEvents: *HANDLE, fWaitAll: BOOL, dwTimeout: u32, fAlertable: BOOL) -> u32 #foreign ws2_32;
-
-WINSOCK_VERSION: u16 : 0x0202;
-
-_SS_MAXSIZE :: 128;
-
+GetAddrInfoExW :: Winsock.GetAddrInfoExW;
+GetAddrInfoW :: Winsock.GetAddrInfoW;
+gethostbyaddr :: Winsock.gethostbyaddr;
+gethostbyname :: Winsock.gethostbyname;
+gethostname :: Winsock.gethostname;
+GetHostNameW :: Winsock.GetHostNameW;
+getnameinfo :: Winsock.getnameinfo;
+GetNameInfoW :: Winsock.GetNameInfoW;
+getpeername :: Winsock.getpeername;
+getprotobyname :: Winsock.getprotobyname;
+getprotobynumber :: Winsock.getprotobynumber;
+getservbyname :: Winsock.getservbyname;
+getservbyport :: Winsock.getservbyport;
+getsockname :: Winsock.getsockname;
+getsockopt :: Winsock.getsockopt;
+htonl :: Winsock.htonl;
+htons :: Winsock.htons;
+inet_addr :: Winsock.inet_addr;
+inet_ntoa :: Winsock.inet_ntoa;
+inet_ntop :: Winsock.inet_ntop;
+inet_pton :: Winsock.inet_pton;
+InetNtopW :: Winsock.InetNtopW;
+InetPtonW :: Winsock.InetPtonW;
+ioctlsocket :: Winsock.ioctlsocket;
+listen :: Winsock.listen;
+ntohl :: Winsock.ntohl;
+ntohs :: Winsock.ntohs;
+recv :: Winsock.recv;
+recvfrom :: Winsock.recvfrom;
+select :: Winsock.select;
+send :: Winsock.send;
+sendto :: Winsock.sendto;
+SetAddrInfoExA :: Winsock.SetAddrInfoExA;
+SetAddrInfoExW :: Winsock.SetAddrInfoExW;
+setsockopt :: Winsock.setsockopt;
+shutdown :: Winsock.shutdown;
+socket :: Winsock.socket;
+WSAAccept :: Winsock.WSAAccept;
+WSAAddressToStringA :: Winsock.WSAAddressToStringA;
+WSAAddressToStringW :: Winsock.WSAAddressToStringW;
+WSAAsyncGetHostByAddr :: Winsock.WSAAsyncGetHostByAddr;
+WSAAsyncGetHostByName :: Winsock.WSAAsyncGetHostByName;
+WSAAsyncGetProtoByName :: Winsock.WSAAsyncGetProtoByName;
+WSAAsyncGetProtoByNumber :: Winsock.WSAAsyncGetProtoByNumber;
+WSAAsyncGetServByName :: Winsock.WSAAsyncGetServByName;
+WSAAsyncGetServByPort :: Winsock.WSAAsyncGetServByPort;
+WSAAsyncSelect :: Winsock.WSAAsyncSelect;
+WSACancelAsyncRequest :: Winsock.WSACancelAsyncRequest;
+WSACancelBlockingCall :: Winsock.WSACancelBlockingCall;
+WSACleanup :: Winsock.WSACleanup;
+WSACloseEvent :: Winsock.WSACloseEvent;
+WSAConnect :: Winsock.WSAConnect;
+WSAConnectByList :: Winsock.WSAConnectByList;
+WSAConnectByNameA :: Winsock.WSAConnectByNameA;
+WSAConnectByNameW :: Winsock.WSAConnectByNameW;
+WSACreateEvent :: Winsock.WSACreateEvent;
+WSADuplicateSocketA :: Winsock.WSADuplicateSocketA;
+WSADuplicateSocketW :: Winsock.WSADuplicateSocketW;
+WSAEnumNetworkEvents :: Winsock.WSAEnumNetworkEvents;
+WSAEnumProtocolsA :: Winsock.WSAEnumProtocolsA;
+WSAEnumProtocolsW :: Winsock.WSAEnumProtocolsW;
+WSAEventSelect :: Winsock.WSAEventSelect;
+WSAGetLastError :: Winsock.WSAGetLastError;
+WSAGetOverlappedResult :: Winsock.WSAGetOverlappedResult;
+WSAGetQOSByName :: Winsock.WSAGetQOSByName;
+WSAGetServiceClassInfoA :: Winsock.WSAGetServiceClassInfoA;
+WSAGetServiceClassInfoW :: Winsock.WSAGetServiceClassInfoW;
+WSAGetServiceClassNameByClassIdA :: Winsock.WSAGetServiceClassNameByClassIdA;
+WSAGetServiceClassNameByClassIdW :: Winsock.WSAGetServiceClassNameByClassIdW;
+WSAHtonl :: Winsock.WSAHtonl;
+WSAHtons :: Winsock.WSAHtons;
+WSAInstallServiceClassA :: Winsock.WSAInstallServiceClassA;
+WSAInstallServiceClassW :: Winsock.WSAInstallServiceClassW;
+WSAIoctl :: Winsock.WSAIoctl;
+WSAIsBlocking :: Winsock.WSAIsBlocking;
+WSAJoinLeaf :: Winsock.WSAJoinLeaf;
+WSANSPIoctl :: Winsock.WSANSPIoctl;
+WSANtohl :: Winsock.WSANtohl;
+WSANtohs :: Winsock.WSANtohs;
+WSAPoll :: Winsock.WSAPoll;
+WSAProviderConfigChange :: Winsock.WSAProviderConfigChange;
+WSARecv :: Winsock.WSARecv;
+WSARecvDisconnect :: Winsock.WSARecvDisconnect;
+WSARecvFrom :: Winsock.WSARecvFrom;
+WSARemoveServiceClass :: Winsock.WSARemoveServiceClass;
+WSAResetEvent :: Winsock.WSAResetEvent;
+WSASend :: Winsock.WSASend;
+WSASendDisconnect :: Winsock.WSASendDisconnect;
+WSASendMsg :: Winsock.WSASendMsg;
+WSASendTo :: Winsock.WSASendTo;
+WSASetBlockingHook :: Winsock.WSASetBlockingHook;
+WSASetEvent :: Winsock.WSASetEvent;
+WSASetLastError :: Winsock.WSASetLastError;
+WSASocketA :: Winsock.WSASocketA;
+WSASocketW :: Winsock.WSASocketW;
+WSAStartup :: Winsock.WSAStartup;
+WSAStringToAddressA :: Winsock.WSAStringToAddressA;
+WSAStringToAddressW :: Winsock.WSAStringToAddressW;
+WSAUnhookBlockingHook :: Winsock.WSAUnhookBlockingHook;
+WSAWaitForMultipleEvents :: Winsock.WSAWaitForMultipleEvents;
+_SS_MAXSIZE :: Winsock._SS_MAXSIZE;
 _WSACMSGHDR :: cmsghdr;
-
-ADDR_ANY :: INADDR_ANY;
-
-ADDRESS_FAMILY :: u16;
-
-ADDRINFO :: ADDRINFOA;
-
+ADDR_ANY :: Winsock.ADDR_ANY;
+ADDRESS_FAMILY :: Winsock.ADDRESS_FAMILY;
+ADDRINFO :: Winsock.ADDRINFO;
 ADDRINFO_DNS_SERVER :: addrinfo_dns_server;
-
-ADDRINFOA :: addrinfo;
-
+ADDRINFOA :: Winsock.ADDRINFOA;
 ADDRINFOEX :: ADDRINFOEXA;
-
 ADDRINFOEX2A :: addrinfoex2A;
-
 ADDRINFOEX2W :: addrinfoex2W;
-
 ADDRINFOEX3 :: addrinfoex3;
-
 ADDRINFOEX4 :: addrinfoex4;
-
 ADDRINFOEX5 :: addrinfoex5;
-
 ADDRINFOEX6 :: addrinfoex6;
-
 ADDRINFOEX7 :: addrinfoex7;
-
 ADDRINFOEX_VERSION_2 :: 2;
-
 ADDRINFOEX_VERSION_3 :: 3;
-
 ADDRINFOEX_VERSION_4 :: 4;
-
 ADDRINFOEX_VERSION_5 :: 5;
-
 ADDRINFOEX_VERSION_6 :: 6;
-
 ADDRINFOEX_VERSION_7 :: 7;
-
-ADDRINFOEXA :: addrinfoexA;
-
-ADDRINFOEXW :: addrinfoexW;
-
-ADDRINFOT :: ADDRINFOA;
-
-ADDRINFOW :: addrinfoW;
-
-AF_12844 :: 25;
-
-AF_APPLETALK :: 16;
-
-AF_ATM :: 22;
-
-AF_BAN :: 21;
-
-AF_BTH :: 32;
-
-AF_CCITT :: 10;
-
-AF_CHAOS :: 5;
-
-AF_CLUSTER :: 24;
-
-AF_DATAKIT :: 9;
-
-AF_DECnet :: 12;
-
-AF_DLI :: 13;
-
-AF_ECMA :: 8;
-
-AF_FIREFOX :: 19;
-
-AF_HYLINK :: 15;
-
+ADDRINFOEXA :: Winsock.ADDRINFOEXA;
+ADDRINFOEXW :: Winsock.ADDRINFOEXW;
+ADDRINFOT :: Winsock.ADDRINFOT;
+ADDRINFOW :: Winsock.ADDRINFOW;
+AF_12844 :: Winsock.AF_12844;
+AF_APPLETALK :: Winsock.AF_APPLETALK;
+AF_ATM :: Winsock.AF_ATM;
+AF_BAN :: Winsock.AF_BAN;
+AF_BTH :: Winsock.AF_BTH;
+AF_CCITT :: Winsock.AF_CCITT;
+AF_CHAOS :: Winsock.AF_CHAOS;
+AF_CLUSTER :: Winsock.AF_CLUSTER;
+AF_DATAKIT :: Winsock.AF_DATAKIT;
+AF_DECnet :: Winsock.AF_DECnet;
+AF_DLI :: Winsock.AF_DLI;
+AF_ECMA :: Winsock.AF_ECMA;
+AF_FIREFOX :: Winsock.AF_FIREFOX;
+AF_HYLINK :: Winsock.AF_HYLINK;
 AF_HYPERV :: 34;
-
-AF_ICLFXBM :: 31;
-
-AF_IMPLINK :: 3;
-
-AF_INET :: 2;
-
-AF_INET6 :: 23;
-
-AF_IPX :: AF_NS;
-
-AF_IRDA :: 26;
-
-AF_ISO :: 7;
-
-AF_LAT :: 14;
-
+AF_ICLFXBM :: Winsock.AF_ICLFXBM;
+AF_IMPLINK :: Winsock.AF_IMPLINK;
+AF_INET :: Winsock.AF_INET;
+AF_INET6 :: Winsock.AF_INET6;
+AF_IPX :: Winsock.AF_IPX;
+AF_IRDA :: Winsock.AF_IRDA;
+AF_ISO :: Winsock.AF_ISO;
+AF_LAT :: Winsock.AF_LAT;
 AF_LINK :: 33;
-
 AF_MAX :: 35;
-
-AF_NETBIOS :: 17;
-
-AF_NETDES :: 28;
-
-AF_NS :: 6;
-
-AF_OSI :: AF_ISO;
-
-AF_PUP :: 4;
-
-AF_SNA :: 11;
-
-AF_TCNMESSAGE :: 30;
-
-AF_TCNPROCESS :: 29;
-
-AF_UNIX :: 1;
-
-AF_UNKNOWN1 :: 20;
-
-AF_UNSPEC :: 0;
-
-AF_VOICEVIEW :: 18;
-
-BASE_PROTOCOL :: 1;
-
-BIGENDIAN :: 0x0000;
-
-CF_ACCEPT :: 0x0000;
-
-CF_DEFER :: 0x0002;
-
-CF_REJECT :: 0x0001;
-
-CMSGHDR :: WSACMSGHDR;
-
-FD_ACCEPT :: 1 << FD_ACCEPT_BIT;
-
-FD_ACCEPT_BIT :: 3;
-
-FD_ADDRESS_LIST_CHANGE :: 1 << FD_ADDRESS_LIST_CHANGE_BIT;
-
-FD_ADDRESS_LIST_CHANGE_BIT :: 9;
-
-FD_ALL_EVENTS :: (1 << FD_MAX_EVENTS) - 1;
-
-FD_CLOSE :: 1 << FD_CLOSE_BIT;
-
-FD_CLOSE_BIT :: 5;
-
-FD_CONNECT :: 1 << FD_CONNECT_BIT;
-
-FD_CONNECT_BIT :: 4;
-
-FD_GROUP_QOS :: 1 << FD_GROUP_QOS_BIT;
-
-FD_GROUP_QOS_BIT :: 7;
-
-FD_MAX_EVENTS :: 10;
-
-FD_OOB :: 1 << FD_OOB_BIT;
-
-FD_OOB_BIT :: 2;
-
-FD_QOS :: 1 << FD_QOS_BIT;
-
-FD_QOS_BIT :: 6;
-
-FD_READ :: 1 << FD_READ_BIT;
-
-FD_READ_BIT :: 0;
-
-FD_ROUTING_INTERFACE_CHANGE :: 1 << FD_ROUTING_INTERFACE_CHANGE_BIT;
-
-FD_ROUTING_INTERFACE_CHANGE_BIT :: 8;
-
-FD_SETSIZE :: 64;
-
-FD_WRITE :: 1 << FD_WRITE_BIT;
-
-FD_WRITE_BIT :: 1;
-
-FLOWSPEC :: flowspec;
-
+AF_NETBIOS :: Winsock.AF_NETBIOS;
+AF_NETDES :: Winsock.AF_NETDES;
+AF_NS :: Winsock.AF_NS;
+AF_OSI :: Winsock.AF_OSI;
+AF_PUP :: Winsock.AF_PUP;
+AF_SNA :: Winsock.AF_SNA;
+AF_TCNMESSAGE :: Winsock.AF_TCNMESSAGE;
+AF_TCNPROCESS :: Winsock.AF_TCNPROCESS;
+AF_UNIX :: Winsock.AF_UNIX;
+AF_UNKNOWN1 :: Winsock.AF_UNKNOWN1;
+AF_UNSPEC :: Winsock.AF_UNSPEC;
+AF_VOICEVIEW :: Winsock.AF_VOICEVIEW;
+BASE_PROTOCOL :: Winsock.BASE_PROTOCOL;
+BIGENDIAN :: Winsock.BIGENDIAN;
+CF_ACCEPT :: Winsock.CF_ACCEPT;
+CF_DEFER :: Winsock.CF_DEFER;
+CF_REJECT :: Winsock.CF_REJECT;
+CMSGHDR :: Winsock.CMSGHDR;
+FD_ACCEPT :: Winsock.FD_ACCEPT;
+FD_ACCEPT_BIT :: Winsock.FD_ACCEPT_BIT;
+FD_ADDRESS_LIST_CHANGE :: Winsock.FD_ADDRESS_LIST_CHANGE;
+FD_ADDRESS_LIST_CHANGE_BIT :: Winsock.FD_ADDRESS_LIST_CHANGE_BIT;
+FD_ALL_EVENTS :: Winsock.FD_ALL_EVENTS;
+FD_CLOSE :: Winsock.FD_CLOSE;
+FD_CLOSE_BIT :: Winsock.FD_CLOSE_BIT;
+FD_CONNECT :: Winsock.FD_CONNECT;
+FD_CONNECT_BIT :: Winsock.FD_CONNECT_BIT;
+FD_GROUP_QOS :: Winsock.FD_GROUP_QOS;
+FD_GROUP_QOS_BIT :: Winsock.FD_GROUP_QOS_BIT;
+FD_MAX_EVENTS :: Winsock.FD_MAX_EVENTS;
+FD_OOB :: Winsock.FD_OOB;
+FD_OOB_BIT :: Winsock.FD_OOB_BIT;
+FD_QOS :: Winsock.FD_QOS;
+FD_QOS_BIT :: Winsock.FD_QOS_BIT;
+FD_READ :: Winsock.FD_READ;
+FD_READ_BIT :: Winsock.FD_READ_BIT;
+FD_ROUTING_INTERFACE_CHANGE :: Winsock.FD_ROUTING_INTERFACE_CHANGE;
+FD_ROUTING_INTERFACE_CHANGE_BIT :: Winsock.FD_ROUTING_INTERFACE_CHANGE_BIT;
+FD_SETSIZE :: Winsock.FD_SETSIZE;
+FD_WRITE :: Winsock.FD_WRITE;
+FD_WRITE_BIT :: Winsock.FD_WRITE_BIT;
+FLOWSPEC :: Winsock.FLOWSPEC;
 FreeAddrInfo :: FreeAddrInfoA;
-
 FreeAddrInfoA :: freeaddrinfo;
-
 FreeAddrInfoExA :: FreeAddrInfoEx;
-
-FROM_PROTOCOL_INFO :: -1;
-
-GAI_STRERROR_BUFFER_SIZE :: 1024;
-
+FROM_PROTOCOL_INFO :: Winsock.FROM_PROTOCOL_INFO;
+GAI_STRERROR_BUFFER_SIZE :: Winsock.GAI_STRERROR_BUFFER_SIZE;
 GetAddrInfo :: GetAddrInfoA;
-
 GetAddrInfoA :: getaddrinfo;
-
 GetAddrInfoEx :: GetAddrInfoExA;
-
 GetNameInfo :: GetNameInfoA;
-
 GetNameInfoA :: getnameinfo;
-
-GROUP :: u32;
-
-GROUP_FILTER :: group_filter;
-
-GROUP_REQ :: group_req;
-
-GROUP_SOURCE_REQ :: group_source_req;
-
-HOSTENT :: hostent;
-
+GROUP :: Winsock.GROUP;
+GROUP_FILTER :: Winsock.GROUP_FILTER;
+GROUP_REQ :: Winsock.GROUP_REQ;
+GROUP_SOURCE_REQ :: Winsock.GROUP_SOURCE_REQ;
+HOSTENT :: Winsock.HOSTENT;
 ICMP_ERROR_INFO :: icmp_error_info;
-
-IFF_BROADCAST :: 0x00000002;
-
-IFF_LOOPBACK :: 0x00000004;
-
-IFF_MULTICAST :: 0x00000010;
-
-IFF_POINTTOPOINT :: 0x00000008;
-
-IFF_UP :: 0x00000001;
-
-IMPLINK_HIGHEXPER :: 158;
-
-IMPLINK_IP :: 155;
-
-IMPLINK_LOWEXPER :: 156;
-
+IFF_BROADCAST :: Winsock.IFF_BROADCAST;
+IFF_LOOPBACK :: Winsock.IFF_LOOPBACK;
+IFF_MULTICAST :: Winsock.IFF_MULTICAST;
+IFF_POINTTOPOINT :: Winsock.IFF_POINTTOPOINT;
+IFF_UP :: Winsock.IFF_UP;
+IMPLINK_HIGHEXPER :: Winsock.IMPLINK_HIGHEXPER;
+IMPLINK_IP :: Winsock.IMPLINK_IP;
+IMPLINK_LOWEXPER :: Winsock.IMPLINK_LOWEXPER;
 IN4ADDR_ANY :: INADDR_ANY;
-
 IN4ADDR_BROADCAST :: INADDR_BROADCAST;
-
 IN4ADDR_LINKLOCALPREFIX_LENGTH :: 16;
-
 IN4ADDR_LOOPBACK :: 0x0100007f;
-
 IN4ADDR_LOOPBACKPREFIX_LENGTH :: 8;
-
 IN4ADDR_MULTICASTPREFIX_LENGTH :: 4;
-
 IN4ADDR_NONE :: INADDR_NONE;
-
-IN6_ADDR :: in6_addr;
-
-IN6_PKTINFO :: in6_pktinfo;
-
+IN6_ADDR :: Winsock.IN6_ADDR;
+IN6_PKTINFO :: Winsock.IN6_PKTINFO;
 IN6_PKTINFO_EX :: in6_pktinfo_ex;
-
 IN6ADDR_6TO4PREFIX_LENGTH :: 16;
-
 IN6ADDR_LINKLOCALPREFIX_LENGTH :: 64;
-
 IN6ADDR_MULTICASTPREFIX_LENGTH :: 8;
-
 IN6ADDR_SOLICITEDNODEMULTICASTPREFIX_LENGTH :: 104;
-
 IN6ADDR_TEREDOPREFIX_LENGTH :: 32;
-
 IN6ADDR_V4MAPPEDPREFIX_LENGTH :: 96;
-
-IN_ADDR :: in_addr;
-
+IN_ADDR :: Winsock.IN_ADDR;
 in_addr6 :: in6_addr;
-
-IN_CLASSA_HOST :: 0x00ffffff;
-
-IN_CLASSA_MAX :: 128;
-
-IN_CLASSA_NET :: 0xff000000;
-
-IN_CLASSA_NSHIFT :: 24;
-
-IN_CLASSB_HOST :: 0x0000ffff;
-
-IN_CLASSB_MAX :: 65536;
-
-IN_CLASSB_NET :: 0xffff0000;
-
-IN_CLASSB_NSHIFT :: 16;
-
-IN_CLASSC_HOST :: 0x000000ff;
-
-IN_CLASSC_NET :: 0xffffff00;
-
-IN_CLASSC_NSHIFT :: 8;
-
-IN_CLASSD_HOST :: 0x0fffffff;
-
-IN_CLASSD_NET :: 0xf0000000;
-
-IN_CLASSD_NSHIFT :: 28;
-
-IN_PKTINFO :: in_pktinfo;
-
+IN_CLASSA_HOST :: Winsock.IN_CLASSA_HOST;
+IN_CLASSA_MAX :: Winsock.IN_CLASSA_MAX;
+IN_CLASSA_NET :: Winsock.IN_CLASSA_NET;
+IN_CLASSA_NSHIFT :: Winsock.IN_CLASSA_NSHIFT;
+IN_CLASSB_HOST :: Winsock.IN_CLASSB_HOST;
+IN_CLASSB_MAX :: Winsock.IN_CLASSB_MAX;
+IN_CLASSB_NET :: Winsock.IN_CLASSB_NET;
+IN_CLASSB_NSHIFT :: Winsock.IN_CLASSB_NSHIFT;
+IN_CLASSC_HOST :: Winsock.IN_CLASSC_HOST;
+IN_CLASSC_NET :: Winsock.IN_CLASSC_NET;
+IN_CLASSC_NSHIFT :: Winsock.IN_CLASSC_NSHIFT;
+IN_CLASSD_HOST :: Winsock.IN_CLASSD_HOST;
+IN_CLASSD_NET :: Winsock.IN_CLASSD_NET;
+IN_CLASSD_NSHIFT :: Winsock.IN_CLASSD_NSHIFT;
+IN_PKTINFO :: Winsock.IN_PKTINFO;
 IN_PKTINFO_EX :: in_pktinfo_ex;
-
 IN_RECVERR :: in_recverr;
-
-INADDR_ANY :: cast(u32) 0x00000000;
-
-INADDR_BROADCAST :: cast(u32) 0xffffffff;
-
-INADDR_LOOPBACK :: 0x7f000001;
-
-INADDR_NONE :: 0xffffffff;
-
+INADDR_ANY :: Winsock.INADDR_ANY;
+INADDR_BROADCAST :: Winsock.INADDR_BROADCAST;
+INADDR_LOOPBACK :: Winsock.INADDR_LOOPBACK;
+INADDR_NONE :: Winsock.INADDR_NONE;
 INCL_WINSOCK_API_PROTOTYPES :: 1;
-
-INCL_WINSOCK_API_TYPEDEFS :: 0;
-
-INET6_ADDRSTRLEN :: 65;
-
-INET_ADDRSTRLEN :: 22;
-
-INET_PORT_RESERVATION :: INET_PORT_RANGE;
-
+INCL_WINSOCK_API_TYPEDEFS :: Winsock.INCL_WINSOCK_API_TYPEDEFS;
+INET6_ADDRSTRLEN :: Winsock.INET6_ADDRSTRLEN;
+INET_ADDRSTRLEN :: Winsock.INET_ADDRSTRLEN;
+INET_PORT_RESERVATION :: Winsock.INET_PORT_RESERVATION;
 InetNtop :: InetNtopA;
-
 InetNtopA :: inet_ntop;
-
 InetPton :: InetPtonA;
-
 InetPtonA :: inet_pton;
-
-INVALID_PORT_RESERVATION_TOKEN :: cast(u64) 0;
-
-IOC_IN :: 0x80000000;
-
-IOC_INOUT :: IOC_IN | IOC_OUT;
-
-IOC_OUT :: 0x40000000;
-
-IOC_PROTOCOL :: 0x10000000;
-
-IOC_UNIX :: 0x00000000;
-
-IOC_VENDOR :: 0x18000000;
-
-IOC_VOID :: 0x20000000;
-
-IOC_WS2 :: 0x08000000;
-
+INVALID_PORT_RESERVATION_TOKEN :: Winsock.INVALID_PORT_RESERVATION_TOKEN;
+IOC_IN :: Winsock.IOC_IN;
+IOC_INOUT :: Winsock.IOC_INOUT;
+IOC_OUT :: Winsock.IOC_OUT;
+IOC_PROTOCOL :: Winsock.IOC_PROTOCOL;
+IOC_UNIX :: Winsock.IOC_UNIX;
+IOC_VENDOR :: Winsock.IOC_VENDOR;
+IOC_VOID :: Winsock.IOC_VOID;
+IOC_WS2 :: Winsock.IOC_WS2;
 IOC_WSK :: IOC_WS2 | 0x07000000;
-
-IOCPARM_MASK :: 0x7f;
-
+IOCPARM_MASK :: Winsock.IOCPARM_MASK;
 IP6T_SO_ORIGINAL_DST :: SO_ORIGINAL_DST;
-
-IP_ADD_IFLIST :: 29;
-
-IP_ADD_MEMBERSHIP :: 12;
-
-IP_ADD_SOURCE_MEMBERSHIP :: 15;
-
-IP_BLOCK_SOURCE :: 17;
-
-IP_DEL_IFLIST :: 30;
-
-IP_DONTFRAGMENT :: 14;
-
-IP_DROP_MEMBERSHIP :: 13;
-
-IP_DROP_SOURCE_MEMBERSHIP :: 16;
-
-IP_ECN :: 50;
-
-IP_GET_IFLIST :: 33;
-
-IP_HDRINCL :: 2;
-
-IP_HOPLIMIT :: 21;
-
-IP_IFLIST :: 28;
-
-IP_MREQ :: ip_mreq;
-
-IP_MREQ_SOURCE :: ip_mreq_source;
-
-IP_MSFILTER :: ip_msfilter;
-
-IP_MTU :: 73;
-
-IP_MTU_DISCOVER :: 71;
-
-IP_MULTICAST_IF :: 9;
-
-IP_MULTICAST_LOOP :: 11;
-
-IP_MULTICAST_TTL :: 10;
-
-IP_NRT_INTERFACE :: 74;
-
-IP_OPTIONS :: 1;
-
-IP_ORIGINAL_ARRIVAL_IF :: 47;
-
-IP_PKTINFO :: 19;
-
-IP_PKTINFO_EX :: 51;
-
-IP_PROTECTION_LEVEL :: IPV6_PROTECTION_LEVEL;
-
-IP_RECEIVE_BROADCAST :: 22;
-
-IP_RECVDSTADDR :: 25;
-
+IP_ADD_IFLIST :: Winsock.IP_ADD_IFLIST;
+IP_ADD_MEMBERSHIP :: Winsock.IP_ADD_MEMBERSHIP;
+IP_ADD_SOURCE_MEMBERSHIP :: Winsock.IP_ADD_SOURCE_MEMBERSHIP;
+IP_BLOCK_SOURCE :: Winsock.IP_BLOCK_SOURCE;
+IP_DEL_IFLIST :: Winsock.IP_DEL_IFLIST;
+IP_DONTFRAGMENT :: Winsock.IP_DONTFRAGMENT;
+IP_DROP_MEMBERSHIP :: Winsock.IP_DROP_MEMBERSHIP;
+IP_DROP_SOURCE_MEMBERSHIP :: Winsock.IP_DROP_SOURCE_MEMBERSHIP;
+IP_ECN :: Winsock.IP_ECN;
+IP_GET_IFLIST :: Winsock.IP_GET_IFLIST;
+IP_HDRINCL :: Winsock.IP_HDRINCL;
+IP_HOPLIMIT :: Winsock.IP_HOPLIMIT;
+IP_IFLIST :: Winsock.IP_IFLIST;
+IP_MREQ :: Winsock.IP_MREQ;
+IP_MREQ_SOURCE :: Winsock.IP_MREQ_SOURCE;
+IP_MSFILTER :: Winsock.IP_MSFILTER;
+IP_MTU :: Winsock.IP_MTU;
+IP_MTU_DISCOVER :: Winsock.IP_MTU_DISCOVER;
+IP_MULTICAST_IF :: Winsock.IP_MULTICAST_IF;
+IP_MULTICAST_LOOP :: Winsock.IP_MULTICAST_LOOP;
+IP_MULTICAST_TTL :: Winsock.IP_MULTICAST_TTL;
+IP_NRT_INTERFACE :: Winsock.IP_NRT_INTERFACE;
+IP_OPTIONS :: Winsock.IP_OPTIONS;
+IP_ORIGINAL_ARRIVAL_IF :: Winsock.IP_ORIGINAL_ARRIVAL_IF;
+IP_PKTINFO :: Winsock.IP_PKTINFO;
+IP_PKTINFO_EX :: Winsock.IP_PKTINFO_EX;
+IP_PROTECTION_LEVEL :: Winsock.IP_PROTECTION_LEVEL;
+IP_RECEIVE_BROADCAST :: Winsock.IP_RECEIVE_BROADCAST;
+IP_RECVDSTADDR :: Winsock.IP_RECVDSTADDR;
 IP_RECVECN :: 50;
-
-IP_RECVERR :: 75;
-
-IP_RECVIF :: 24;
-
-IP_RECVRTHDR :: 38;
-
-IP_RECVTCLASS :: 40;
-
-IP_RECVTOS :: 40;
-
-IP_RECVTTL :: 21;
-
-IP_RTHDR :: 32;
-
-IP_TCLASS :: 39;
-
-IP_TOS :: 3;
-
-IP_TTL :: 4;
-
-IP_UNBLOCK_SOURCE :: 18;
-
-IP_UNICAST_IF :: 31;
-
-IP_UNSPECIFIED_HOP_LIMIT :: -1;
-
-IP_UNSPECIFIED_TYPE_OF_SERVICE :: -1;
-
-IP_USER_MTU :: 76;
-
-IP_WFP_REDIRECT_CONTEXT :: 70;
-
-IP_WFP_REDIRECT_RECORDS :: 60;
-
-IPPORT_BIFFUDP :: 512;
-
+IP_RECVERR :: Winsock.IP_RECVERR;
+IP_RECVIF :: Winsock.IP_RECVIF;
+IP_RECVRTHDR :: Winsock.IP_RECVRTHDR;
+IP_RECVTCLASS :: Winsock.IP_RECVTCLASS;
+IP_RECVTOS :: Winsock.IP_RECVTOS;
+IP_RECVTTL :: Winsock.IP_RECVTTL;
+IP_RTHDR :: Winsock.IP_RTHDR;
+IP_TCLASS :: Winsock.IP_TCLASS;
+IP_TOS :: Winsock.IP_TOS;
+IP_TTL :: Winsock.IP_TTL;
+IP_UNBLOCK_SOURCE :: Winsock.IP_UNBLOCK_SOURCE;
+IP_UNICAST_IF :: Winsock.IP_UNICAST_IF;
+IP_UNSPECIFIED_HOP_LIMIT :: Winsock.IP_UNSPECIFIED_HOP_LIMIT;
+IP_UNSPECIFIED_TYPE_OF_SERVICE :: Winsock.IP_UNSPECIFIED_TYPE_OF_SERVICE;
+IP_USER_MTU :: Winsock.IP_USER_MTU;
+IP_WFP_REDIRECT_CONTEXT :: Winsock.IP_WFP_REDIRECT_CONTEXT;
+IP_WFP_REDIRECT_RECORDS :: Winsock.IP_WFP_REDIRECT_RECORDS;
+IPPORT_BIFFUDP :: Winsock.IPPORT_BIFFUDP;
 IPPORT_CHARGEN :: 19;
-
-IPPORT_CMDSERVER :: 514;
-
-IPPORT_DAYTIME :: 13;
-
-IPPORT_DISCARD :: 9;
-
+IPPORT_CMDSERVER :: Winsock.IPPORT_CMDSERVER;
+IPPORT_DAYTIME :: Winsock.IPPORT_DAYTIME;
+IPPORT_DISCARD :: Winsock.IPPORT_DISCARD;
 IPPORT_DYNAMIC_MAX :: 0xffff;
-
 IPPORT_DYNAMIC_MIN :: 0xc000;
-
-IPPORT_ECHO :: 7;
-
-IPPORT_EFSSERVER :: 520;
-
+IPPORT_ECHO :: Winsock.IPPORT_ECHO;
+IPPORT_EFSSERVER :: Winsock.IPPORT_EFSSERVER;
 IPPORT_EPMAP :: 135;
-
-IPPORT_EXECSERVER :: 512;
-
-IPPORT_FINGER :: 79;
-
-IPPORT_FTP :: 21;
-
+IPPORT_EXECSERVER :: Winsock.IPPORT_EXECSERVER;
+IPPORT_FINGER :: Winsock.IPPORT_FINGER;
+IPPORT_FTP :: Winsock.IPPORT_FTP;
 IPPORT_FTP_DATA :: 20;
-
 IPPORT_HTTPS :: 443;
-
 IPPORT_IMAP :: 143;
-
 IPPORT_IMAP3 :: 220;
-
 IPPORT_LDAP :: 389;
-
-IPPORT_LOGINSERVER :: 513;
-
+IPPORT_LOGINSERVER :: Winsock.IPPORT_LOGINSERVER;
 IPPORT_MICROSOFT_DS :: 445;
-
 IPPORT_MSP :: 18;
-
-IPPORT_MTP :: 57;
-
-IPPORT_NAMESERVER :: 42;
-
+IPPORT_MTP :: Winsock.IPPORT_MTP;
+IPPORT_NAMESERVER :: Winsock.IPPORT_NAMESERVER;
 IPPORT_NETBIOS_DGM :: 138;
-
 IPPORT_NETBIOS_NS :: 137;
-
 IPPORT_NETBIOS_SSN :: 139;
-
-IPPORT_NETSTAT :: 15;
-
+IPPORT_NETSTAT :: Winsock.IPPORT_NETSTAT;
 IPPORT_NTP :: 123;
-
 IPPORT_POP3 :: 110;
-
 IPPORT_QOTD :: 17;
-
 IPPORT_REGISTERED_MAX :: 0xbfff;
-
 IPPORT_REGISTERED_MIN :: IPPORT_RESERVED;
-
-IPPORT_RESERVED :: 1024;
-
-IPPORT_RJE :: 77;
-
-IPPORT_ROUTESERVER :: 520;
-
-IPPORT_SMTP :: 25;
-
+IPPORT_RESERVED :: Winsock.IPPORT_RESERVED;
+IPPORT_RJE :: Winsock.IPPORT_RJE;
+IPPORT_ROUTESERVER :: Winsock.IPPORT_ROUTESERVER;
+IPPORT_SMTP :: Winsock.IPPORT_SMTP;
 IPPORT_SNMP :: 161;
-
 IPPORT_SNMP_TRAP :: 162;
-
-IPPORT_SUPDUP :: 95;
-
-IPPORT_SYSTAT :: 11;
-
+IPPORT_SUPDUP :: Winsock.IPPORT_SUPDUP;
+IPPORT_SYSTAT :: Winsock.IPPORT_SYSTAT;
 IPPORT_TCPMUX :: 1;
-
-IPPORT_TELNET :: 23;
-
-IPPORT_TFTP :: 69;
-
-IPPORT_TIMESERVER :: 37;
-
-IPPORT_TTYLINK :: 87;
-
-IPPORT_WHOIS :: 43;
-
-IPPORT_WHOSERVER :: 513;
-
-IPPROTO_IP :: 0;
-
-IPV6_ADD_IFLIST :: 29;
-
-IPV6_ADD_MEMBERSHIP :: 12;
-
-IPV6_CHECKSUM :: 26;
-
-IPV6_DEL_IFLIST :: 30;
-
-IPV6_DONTFRAG :: 14;
-
-IPV6_DROP_MEMBERSHIP :: 13;
-
-IPV6_ECN :: 50;
-
-IPV6_GET_IFLIST :: 33;
-
-IPV6_HDRINCL :: 2;
-
-IPV6_HOPLIMIT :: 21;
-
-IPV6_HOPOPTS :: 1;
-
-IPV6_IFLIST :: 28;
-
-IPV6_JOIN_GROUP :: IPV6_ADD_MEMBERSHIP;
-
-IPV6_LEAVE_GROUP :: IPV6_DROP_MEMBERSHIP;
-
-IPV6_MREQ :: ipv6_mreq;
-
-IPV6_MTU :: 72;
-
-IPV6_MTU_DISCOVER :: 71;
-
-IPV6_MULTICAST_HOPS :: 10;
-
-IPV6_MULTICAST_IF :: 9;
-
-IPV6_MULTICAST_LOOP :: 11;
-
-IPV6_NRT_INTERFACE :: 74;
-
-IPV6_PKTINFO :: 19;
-
-IPV6_PKTINFO_EX :: 51;
-
-IPV6_PROTECTION_LEVEL :: 23;
-
-IPV6_RECVDSTADDR :: 25;
-
+IPPORT_TELNET :: Winsock.IPPORT_TELNET;
+IPPORT_TFTP :: Winsock.IPPORT_TFTP;
+IPPORT_TIMESERVER :: Winsock.IPPORT_TIMESERVER;
+IPPORT_TTYLINK :: Winsock.IPPORT_TTYLINK;
+IPPORT_WHOIS :: Winsock.IPPORT_WHOIS;
+IPPORT_WHOSERVER :: Winsock.IPPORT_WHOSERVER;
+IPPROTO_IP :: Winsock.IPPROTO_IP;
+IPV6_ADD_IFLIST :: Winsock.IPV6_ADD_IFLIST;
+IPV6_ADD_MEMBERSHIP :: Winsock.IPV6_ADD_MEMBERSHIP;
+IPV6_CHECKSUM :: Winsock.IPV6_CHECKSUM;
+IPV6_DEL_IFLIST :: Winsock.IPV6_DEL_IFLIST;
+IPV6_DONTFRAG :: Winsock.IPV6_DONTFRAG;
+IPV6_DROP_MEMBERSHIP :: Winsock.IPV6_DROP_MEMBERSHIP;
+IPV6_ECN :: Winsock.IPV6_ECN;
+IPV6_GET_IFLIST :: Winsock.IPV6_GET_IFLIST;
+IPV6_HDRINCL :: Winsock.IPV6_HDRINCL;
+IPV6_HOPLIMIT :: Winsock.IPV6_HOPLIMIT;
+IPV6_HOPOPTS :: Winsock.IPV6_HOPOPTS;
+IPV6_IFLIST :: Winsock.IPV6_IFLIST;
+IPV6_JOIN_GROUP :: Winsock.IPV6_JOIN_GROUP;
+IPV6_LEAVE_GROUP :: Winsock.IPV6_LEAVE_GROUP;
+IPV6_MREQ :: Winsock.IPV6_MREQ;
+IPV6_MTU :: Winsock.IPV6_MTU;
+IPV6_MTU_DISCOVER :: Winsock.IPV6_MTU_DISCOVER;
+IPV6_MULTICAST_HOPS :: Winsock.IPV6_MULTICAST_HOPS;
+IPV6_MULTICAST_IF :: Winsock.IPV6_MULTICAST_IF;
+IPV6_MULTICAST_LOOP :: Winsock.IPV6_MULTICAST_LOOP;
+IPV6_NRT_INTERFACE :: Winsock.IPV6_NRT_INTERFACE;
+IPV6_PKTINFO :: Winsock.IPV6_PKTINFO;
+IPV6_PKTINFO_EX :: Winsock.IPV6_PKTINFO_EX;
+IPV6_PROTECTION_LEVEL :: Winsock.IPV6_PROTECTION_LEVEL;
+IPV6_RECVDSTADDR :: Winsock.IPV6_RECVDSTADDR;
 IPV6_RECVECN :: 50;
-
-IPV6_RECVERR :: 75;
-
-IPV6_RECVIF :: 24;
-
-IPV6_RECVRTHDR :: 38;
-
-IPV6_RECVTCLASS :: 40;
-
-IPV6_RTHDR :: 32;
-
-IPV6_TCLASS :: 39;
-
-IPV6_UNICAST_HOPS :: 4;
-
-IPV6_UNICAST_IF :: 31;
-
-IPV6_USER_MTU :: 76;
-
-IPV6_V6ONLY :: 27;
-
-IPV6_WFP_REDIRECT_CONTEXT :: 70;
-
-IPV6_WFP_REDIRECT_RECORDS :: 60;
-
-JL_BOTH :: 0x04;
-
-JL_RECEIVER_ONLY :: 0x02;
-
-JL_SENDER_ONLY :: 0x01;
-
-LAYERED_PROTOCOL :: 0;
-
-LINGER :: linger;
-
-LITTLEENDIAN :: 0x0001;
-
-LUP_ADDRCONFIG :: 0x00100000;
-
-LUP_API_ANSI :: 0x01000000;
-
-LUP_CONTAINERS :: 0x00000002;
-
-LUP_DEEP :: 0x00000001;
-
-LUP_DISABLE_IDN_ENCODING :: 0x00800000;
-
-LUP_DNS_ONLY :: 0x00020000;
-
-LUP_DUAL_ADDR :: 0x00200000;
-
+IPV6_RECVERR :: Winsock.IPV6_RECVERR;
+IPV6_RECVIF :: Winsock.IPV6_RECVIF;
+IPV6_RECVRTHDR :: Winsock.IPV6_RECVRTHDR;
+IPV6_RECVTCLASS :: Winsock.IPV6_RECVTCLASS;
+IPV6_RTHDR :: Winsock.IPV6_RTHDR;
+IPV6_TCLASS :: Winsock.IPV6_TCLASS;
+IPV6_UNICAST_HOPS :: Winsock.IPV6_UNICAST_HOPS;
+IPV6_UNICAST_IF :: Winsock.IPV6_UNICAST_IF;
+IPV6_USER_MTU :: Winsock.IPV6_USER_MTU;
+IPV6_V6ONLY :: Winsock.IPV6_V6ONLY;
+IPV6_WFP_REDIRECT_CONTEXT :: Winsock.IPV6_WFP_REDIRECT_CONTEXT;
+IPV6_WFP_REDIRECT_RECORDS :: Winsock.IPV6_WFP_REDIRECT_RECORDS;
+JL_BOTH :: Winsock.JL_BOTH;
+JL_RECEIVER_ONLY :: Winsock.JL_RECEIVER_ONLY;
+JL_SENDER_ONLY :: Winsock.JL_SENDER_ONLY;
+LAYERED_PROTOCOL :: Winsock.LAYERED_PROTOCOL;
+LINGER :: Winsock.LINGER;
+LITTLEENDIAN :: Winsock.LITTLEENDIAN;
+LUP_ADDRCONFIG :: Winsock.LUP_ADDRCONFIG;
+LUP_API_ANSI :: Winsock.LUP_API_ANSI;
+LUP_CONTAINERS :: Winsock.LUP_CONTAINERS;
+LUP_DEEP :: Winsock.LUP_DEEP;
+LUP_DISABLE_IDN_ENCODING :: Winsock.LUP_DISABLE_IDN_ENCODING;
+LUP_DNS_ONLY :: Winsock.LUP_DNS_ONLY;
+LUP_DUAL_ADDR :: Winsock.LUP_DUAL_ADDR;
 LUP_EXCLUSIVE_CUSTOM_SERVERS :: 0x08000000;
-
 LUP_EXTENDED_QUERYSET :: 0x02000000;
-
-LUP_FILESERVER :: 0x00400000;
-
-LUP_FLUSHCACHE :: 0x00001000;
-
-LUP_FLUSHPREVIOUS :: 0x00002000;
-
+LUP_FILESERVER :: Winsock.LUP_FILESERVER;
+LUP_FLUSHCACHE :: Winsock.LUP_FLUSHCACHE;
+LUP_FLUSHPREVIOUS :: Winsock.LUP_FLUSHPREVIOUS;
 LUP_FORCE_CLEAR_TEXT :: 0x40000000;
-
-LUP_NEAREST :: 0x00000008;
-
-LUP_NOCONTAINERS :: 0x00000004;
-
-LUP_NON_AUTHORITATIVE :: 0x00004000;
-
+LUP_NEAREST :: Winsock.LUP_NEAREST;
+LUP_NOCONTAINERS :: Winsock.LUP_NOCONTAINERS;
+LUP_NON_AUTHORITATIVE :: Winsock.LUP_NON_AUTHORITATIVE;
 LUP_REQUIRE_SECURE :: 0x10000000;
-
-LUP_RES_SERVICE :: 0x00008000;
-
+LUP_RES_SERVICE :: Winsock.LUP_RES_SERVICE;
 LUP_RESERVED_UNUSED :: 0x00080000;
-
-LUP_RESOLUTION_HANDLE :: 0x80000000;
-
-LUP_RETURN_ADDR :: 0x00000100;
-
-LUP_RETURN_ALIASES :: 0x00000400;
-
-LUP_RETURN_ALL :: 0x00000FF0;
-
-LUP_RETURN_BLOB :: 0x00000200;
-
-LUP_RETURN_COMMENT :: 0x00000080;
-
-LUP_RETURN_NAME :: 0x00000010;
-
-LUP_RETURN_PREFERRED_NAMES :: 0x00010000;
-
-LUP_RETURN_QUERY_STRING :: 0x00000800;
-
+LUP_RESOLUTION_HANDLE :: Winsock.LUP_RESOLUTION_HANDLE;
+LUP_RETURN_ADDR :: Winsock.LUP_RETURN_ADDR;
+LUP_RETURN_ALIASES :: Winsock.LUP_RETURN_ALIASES;
+LUP_RETURN_ALL :: Winsock.LUP_RETURN_ALL;
+LUP_RETURN_BLOB :: Winsock.LUP_RETURN_BLOB;
+LUP_RETURN_COMMENT :: Winsock.LUP_RETURN_COMMENT;
+LUP_RETURN_NAME :: Winsock.LUP_RETURN_NAME;
+LUP_RETURN_PREFERRED_NAMES :: Winsock.LUP_RETURN_PREFERRED_NAMES;
+LUP_RETURN_QUERY_STRING :: Winsock.LUP_RETURN_QUERY_STRING;
 LUP_RETURN_RESPONSE_FLAGS :: 0x00040000;
-
 LUP_RETURN_TTL :: 0x20000000;
-
-LUP_RETURN_TYPE :: 0x00000020;
-
-LUP_RETURN_VERSION :: 0x00000040;
-
-LUP_SECURE :: 0x00008000;
-
+LUP_RETURN_TYPE :: Winsock.LUP_RETURN_TYPE;
+LUP_RETURN_VERSION :: Winsock.LUP_RETURN_VERSION;
+LUP_SECURE :: Winsock.LUP_SECURE;
 LUP_SECURE_WITH_FALLBACK :: 0x04000000;
-
-MAX_PROTOCOL_CHAIN :: 7;
-
-MAXGETHOSTSTRUCT :: 1024;
-
-MCAST_BLOCK_SOURCE :: 43;
-
-MCAST_JOIN_GROUP :: 41;
-
-MCAST_JOIN_SOURCE_GROUP :: 45;
-
-MCAST_LEAVE_GROUP :: 42;
-
-MCAST_LEAVE_SOURCE_GROUP :: 46;
-
-MCAST_UNBLOCK_SOURCE :: 44;
-
-NI_DGRAM :: 0x10;
-
-NI_MAXHOST :: 1025;
-
-NI_MAXSERV :: 32;
-
-NI_NAMEREQD :: 0x04;
-
-NI_NOFQDN :: 0x01;
-
-NI_NUMERICHOST :: 0x02;
-
-NI_NUMERICSERV :: 0x08;
-
-NS_ALL :: 0;
-
-NS_BTH :: 16;
-
-NS_DHCP :: 6;
-
-NS_DNS :: 12;
-
-NS_EMAIL :: 37;
-
+MAX_PROTOCOL_CHAIN :: Winsock.MAX_PROTOCOL_CHAIN;
+MAXGETHOSTSTRUCT :: Winsock.MAXGETHOSTSTRUCT;
+MCAST_BLOCK_SOURCE :: Winsock.MCAST_BLOCK_SOURCE;
+MCAST_JOIN_GROUP :: Winsock.MCAST_JOIN_GROUP;
+MCAST_JOIN_SOURCE_GROUP :: Winsock.MCAST_JOIN_SOURCE_GROUP;
+MCAST_LEAVE_GROUP :: Winsock.MCAST_LEAVE_GROUP;
+MCAST_LEAVE_SOURCE_GROUP :: Winsock.MCAST_LEAVE_SOURCE_GROUP;
+MCAST_UNBLOCK_SOURCE :: Winsock.MCAST_UNBLOCK_SOURCE;
+NI_DGRAM :: Winsock.NI_DGRAM;
+NI_MAXHOST :: Winsock.NI_MAXHOST;
+NI_MAXSERV :: Winsock.NI_MAXSERV;
+NI_NAMEREQD :: Winsock.NI_NAMEREQD;
+NI_NOFQDN :: Winsock.NI_NOFQDN;
+NI_NUMERICHOST :: Winsock.NI_NUMERICHOST;
+NI_NUMERICSERV :: Winsock.NI_NUMERICSERV;
+NS_ALL :: Winsock.NS_ALL;
+NS_BTH :: Winsock.NS_BTH;
+NS_DHCP :: Winsock.NS_DHCP;
+NS_DNS :: Winsock.NS_DNS;
+NS_EMAIL :: Winsock.NS_EMAIL;
 NS_LOCALNAME :: 19;
-
-NS_MS :: 30;
-
-NS_NBP :: 20;
-
-NS_NDS :: 2;
-
-NS_NETBT :: 13;
-
-NS_NETDES :: 60;
-
-NS_NIS :: 41;
-
-NS_NISPLUS :: 42;
-
-NS_NLA :: 15;
-
-NS_NTDS :: 32;
-
-NS_PEER_BROWSE :: 3;
-
-NS_PNRPCLOUD :: 39;
-
-NS_PNRPNAME :: 38;
-
-NS_SAP :: 1;
-
-NS_SLP :: 5;
-
-NS_STDA :: 31;
-
-NS_TCPIP_HOSTS :: 11;
-
-NS_TCPIP_LOCAL :: 10;
-
-NS_WINS :: 14;
-
-NS_WRQ :: 50;
-
-NS_X500 :: 40;
-
-PF_APPLETALK :: AF_APPLETALK;
-
-PF_ATM :: AF_ATM;
-
-PF_BAN :: AF_BAN;
-
-PF_BTH :: AF_BTH;
-
-PF_CCITT :: AF_CCITT;
-
-PF_CHAOS :: AF_CHAOS;
-
-PF_DATAKIT :: AF_DATAKIT;
-
-PF_DECnet :: AF_DECnet;
-
-PF_DLI :: AF_DLI;
-
-PF_ECMA :: AF_ECMA;
-
-PF_FIREFOX :: AF_FIREFOX;
-
-PF_HYLINK :: AF_HYLINK;
-
-PF_IMPLINK :: AF_IMPLINK;
-
-PF_INET :: AF_INET;
-
-PF_INET6 :: AF_INET6;
-
-PF_IPX :: AF_IPX;
-
-PF_ISO :: AF_ISO;
-
-PF_LAT :: AF_LAT;
-
+NS_MS :: Winsock.NS_MS;
+NS_NBP :: Winsock.NS_NBP;
+NS_NDS :: Winsock.NS_NDS;
+NS_NETBT :: Winsock.NS_NETBT;
+NS_NETDES :: Winsock.NS_NETDES;
+NS_NIS :: Winsock.NS_NIS;
+NS_NISPLUS :: Winsock.NS_NISPLUS;
+NS_NLA :: Winsock.NS_NLA;
+NS_NTDS :: Winsock.NS_NTDS;
+NS_PEER_BROWSE :: Winsock.NS_PEER_BROWSE;
+NS_PNRPCLOUD :: Winsock.NS_PNRPCLOUD;
+NS_PNRPNAME :: Winsock.NS_PNRPNAME;
+NS_SAP :: Winsock.NS_SAP;
+NS_SLP :: Winsock.NS_SLP;
+NS_STDA :: Winsock.NS_STDA;
+NS_TCPIP_HOSTS :: Winsock.NS_TCPIP_HOSTS;
+NS_TCPIP_LOCAL :: Winsock.NS_TCPIP_LOCAL;
+NS_WINS :: Winsock.NS_WINS;
+NS_WRQ :: Winsock.NS_WRQ;
+NS_X500 :: Winsock.NS_X500;
+PF_APPLETALK :: Winsock.PF_APPLETALK;
+PF_ATM :: Winsock.PF_ATM;
+PF_BAN :: Winsock.PF_BAN;
+PF_BTH :: Winsock.PF_BTH;
+PF_CCITT :: Winsock.PF_CCITT;
+PF_CHAOS :: Winsock.PF_CHAOS;
+PF_DATAKIT :: Winsock.PF_DATAKIT;
+PF_DECnet :: Winsock.PF_DECnet;
+PF_DLI :: Winsock.PF_DLI;
+PF_ECMA :: Winsock.PF_ECMA;
+PF_FIREFOX :: Winsock.PF_FIREFOX;
+PF_HYLINK :: Winsock.PF_HYLINK;
+PF_IMPLINK :: Winsock.PF_IMPLINK;
+PF_INET :: Winsock.PF_INET;
+PF_INET6 :: Winsock.PF_INET6;
+PF_IPX :: Winsock.PF_IPX;
+PF_ISO :: Winsock.PF_ISO;
+PF_LAT :: Winsock.PF_LAT;
 PF_MAX :: AF_MAX;
-
-PF_NS :: AF_NS;
-
-PF_OSI :: AF_OSI;
-
-PF_PUP :: AF_PUP;
-
-PF_SNA :: AF_SNA;
-
-PF_UNIX :: AF_UNIX;
-
-PF_UNKNOWN1 :: AF_UNKNOWN1;
-
-PF_UNSPEC :: AF_UNSPEC;
-
-PF_VOICEVIEW :: AF_VOICEVIEW;
-
-PFL_HIDDEN :: 0x00000004;
-
-PFL_MATCHES_PROTOCOL_ZERO :: 0x00000008;
-
-PFL_MULTIPLE_PROTO_ENTRIES :: 0x00000001;
-
-PFL_NETWORKDIRECT_PROVIDER :: 0x00000010;
-
-PFL_RECOMMENDED_PROTO_ENTRY :: 0x00000002;
-
-POLLERR :: 0x0001;
-
-POLLHUP :: 0x0002;
-
-POLLIN :: POLLRDNORM | POLLRDBAND;
-
-POLLNVAL :: 0x0004;
-
-POLLOUT :: POLLWRNORM;
-
-POLLPRI :: 0x0400;
-
-POLLRDBAND :: 0x0200;
-
-POLLRDNORM :: 0x0100;
-
-POLLWRBAND :: 0x0020;
-
-POLLWRNORM :: 0x0010;
-
-POSITIVE_INFINITY_RATE :: 0xFFFFFFFE;
-
-PROTECTION_LEVEL_DEFAULT :: cast,trunc(u32) -1;
-
-PROTECTION_LEVEL_EDGERESTRICTED :: 20;
-
-PROTECTION_LEVEL_RESTRICTED :: 30;
-
-PROTECTION_LEVEL_UNRESTRICTED :: 10;
-
-PROTOENT :: protoent;
-
-PVD_CONFIG :: 0x3001;
-
-QOS :: QualityOfService;
-
-QOS_GENERAL_ID_BASE :: 2000;
-
-QOS_NOT_SPECIFIED :: 0xFFFFFFFF;
-
-QOS_OBJECT_DESTADDR :: 0x00000004 + QOS_GENERAL_ID_BASE;
-
-QOS_OBJECT_END_OF_LIST :: 0x00000001 + QOS_GENERAL_ID_BASE;
-
-QOS_OBJECT_SD_MODE :: 0x00000002 + QOS_GENERAL_ID_BASE;
-
-QOS_OBJECT_SHAPING_RATE :: 0x00000003 + QOS_GENERAL_ID_BASE;
-
-RES_FLUSH_CACHE :: 0x00000002;
-
-RES_SERVICE :: 0x00000004;
-
-RES_UNUSED_1 :: 0x00000001;
-
-RESULT_IS_ADDED :: 0x0010;
-
-RESULT_IS_ALIAS :: 0x0001;
-
-RESULT_IS_CHANGED :: 0x0020;
-
-RESULT_IS_DELETED :: 0x0040;
-
-SD_BOTH :: 0x02;
-
-SD_RECEIVE :: 0x00;
-
-SD_SEND :: 0x01;
-
-SECURITY_PROTOCOL_NONE :: 0x0000;
-
-SERVENT :: servent;
-
-SERVICE_BESTEFFORT :: 0x80010000;
-
-SERVICE_CONTROLLEDLOAD :: 0x80020000;
-
-SERVICE_GUARANTEED :: 0x80040000;
-
-SERVICE_MULTIPLE :: 0x00000001;
-
-SERVICE_NO_QOS_SIGNALING :: 0x40000000;
-
-SERVICE_NO_TRAFFIC_CONTROL :: 0x81000000;
-
-SERVICE_QUALITATIVE :: 0x80200000;
-
-SERVICE_TYPE_VALUE_IPXPORTA :: "IpxSocket";
-
+PF_NS :: Winsock.PF_NS;
+PF_OSI :: Winsock.PF_OSI;
+PF_PUP :: Winsock.PF_PUP;
+PF_SNA :: Winsock.PF_SNA;
+PF_UNIX :: Winsock.PF_UNIX;
+PF_UNKNOWN1 :: Winsock.PF_UNKNOWN1;
+PF_UNSPEC :: Winsock.PF_UNSPEC;
+PF_VOICEVIEW :: Winsock.PF_VOICEVIEW;
+PFL_HIDDEN :: Winsock.PFL_HIDDEN;
+PFL_MATCHES_PROTOCOL_ZERO :: Winsock.PFL_MATCHES_PROTOCOL_ZERO;
+PFL_MULTIPLE_PROTO_ENTRIES :: Winsock.PFL_MULTIPLE_PROTO_ENTRIES;
+PFL_NETWORKDIRECT_PROVIDER :: Winsock.PFL_NETWORKDIRECT_PROVIDER;
+PFL_RECOMMENDED_PROTO_ENTRY :: Winsock.PFL_RECOMMENDED_PROTO_ENTRY;
+POLLERR :: Winsock.POLLERR;
+POLLHUP :: Winsock.POLLHUP;
+POLLIN :: Winsock.POLLIN;
+POLLNVAL :: Winsock.POLLNVAL;
+POLLOUT :: Winsock.POLLOUT;
+POLLPRI :: Winsock.POLLPRI;
+POLLRDBAND :: Winsock.POLLRDBAND;
+POLLRDNORM :: Winsock.POLLRDNORM;
+POLLWRBAND :: Winsock.POLLWRBAND;
+POLLWRNORM :: Winsock.POLLWRNORM;
+POSITIVE_INFINITY_RATE :: Winsock.POSITIVE_INFINITY_RATE;
+PROTECTION_LEVEL_DEFAULT :: Winsock.PROTECTION_LEVEL_DEFAULT;
+PROTECTION_LEVEL_EDGERESTRICTED :: Winsock.PROTECTION_LEVEL_EDGERESTRICTED;
+PROTECTION_LEVEL_RESTRICTED :: Winsock.PROTECTION_LEVEL_RESTRICTED;
+PROTECTION_LEVEL_UNRESTRICTED :: Winsock.PROTECTION_LEVEL_UNRESTRICTED;
+PROTOENT :: Winsock.PROTOENT;
+PVD_CONFIG :: Winsock.PVD_CONFIG;
+QOS :: Winsock.QOS;
+QOS_GENERAL_ID_BASE :: Winsock.QOS_GENERAL_ID_BASE;
+QOS_NOT_SPECIFIED :: Winsock.QOS_NOT_SPECIFIED;
+QOS_OBJECT_DESTADDR :: Winsock.QOS_OBJECT_DESTADDR;
+QOS_OBJECT_END_OF_LIST :: Winsock.QOS_OBJECT_END_OF_LIST;
+QOS_OBJECT_SD_MODE :: Winsock.QOS_OBJECT_SD_MODE;
+QOS_OBJECT_SHAPING_RATE :: Winsock.QOS_OBJECT_SHAPING_RATE;
+RES_FLUSH_CACHE :: Winsock.RES_FLUSH_CACHE;
+RES_SERVICE :: Winsock.RES_SERVICE;
+RES_UNUSED_1 :: Winsock.RES_UNUSED_1;
+RESULT_IS_ADDED :: Winsock.RESULT_IS_ADDED;
+RESULT_IS_ALIAS :: Winsock.RESULT_IS_ALIAS;
+RESULT_IS_CHANGED :: Winsock.RESULT_IS_CHANGED;
+RESULT_IS_DELETED :: Winsock.RESULT_IS_DELETED;
+SD_BOTH :: Winsock.SD_BOTH;
+SD_RECEIVE :: Winsock.SD_RECEIVE;
+SD_SEND :: Winsock.SD_SEND;
+SECURITY_PROTOCOL_NONE :: Winsock.SECURITY_PROTOCOL_NONE;
+SERVENT :: Winsock.SERVENT;
+SERVICE_BESTEFFORT :: Winsock.SERVICE_BESTEFFORT;
+SERVICE_CONTROLLEDLOAD :: Winsock.SERVICE_CONTROLLEDLOAD;
+SERVICE_GUARANTEED :: Winsock.SERVICE_GUARANTEED;
+SERVICE_MULTIPLE :: Winsock.SERVICE_MULTIPLE;
+SERVICE_NO_QOS_SIGNALING :: Winsock.SERVICE_NO_QOS_SIGNALING;
+SERVICE_NO_TRAFFIC_CONTROL :: Winsock.SERVICE_NO_TRAFFIC_CONTROL;
+SERVICE_QUALITATIVE :: Winsock.SERVICE_QUALITATIVE;
+SERVICE_TYPE_VALUE_IPXPORTA :: Winsock.SERVICE_TYPE_VALUE_IPXPORTA;
 SERVICE_TYPE_VALUE_OBJECTID :: SERVICE_TYPE_VALUE_OBJECTIDA;
-
-SERVICE_TYPE_VALUE_OBJECTIDA :: "ObjectId";
-
+SERVICE_TYPE_VALUE_OBJECTIDA :: Winsock.SERVICE_TYPE_VALUE_OBJECTIDA;
 SERVICE_TYPE_VALUE_SAPID :: SERVICE_TYPE_VALUE_SAPIDA;
-
-SERVICE_TYPE_VALUE_SAPIDA :: "SapId";
-
+SERVICE_TYPE_VALUE_SAPIDA :: Winsock.SERVICE_TYPE_VALUE_SAPIDA;
 SERVICE_TYPE_VALUE_TCPPORT :: SERVICE_TYPE_VALUE_TCPPORTA;
-
-SERVICE_TYPE_VALUE_TCPPORTA :: "TcpPort";
-
+SERVICE_TYPE_VALUE_TCPPORTA :: Winsock.SERVICE_TYPE_VALUE_TCPPORTA;
 SERVICE_TYPE_VALUE_UDPPORT :: SERVICE_TYPE_VALUE_UDPPORTA;
-
-SERVICE_TYPE_VALUE_UDPPORTA :: "UdpPort";
-
-SERVICETYPE :: u32;
-
-SERVICETYPE_BESTEFFORT :: 0x00000001;
-
-SERVICETYPE_CONTROLLEDLOAD :: 0x00000002;
-
-SERVICETYPE_GENERAL_INFORMATION :: 0x00000005;
-
-SERVICETYPE_GUARANTEED :: 0x00000003;
-
-SERVICETYPE_NETWORK_CONTROL :: 0x0000000A;
-
-SERVICETYPE_NETWORK_UNAVAILABLE :: 0x00000004;
-
-SERVICETYPE_NOCHANGE :: 0x00000006;
-
-SERVICETYPE_NONCONFORMING :: 0x00000009;
-
-SERVICETYPE_NOTRAFFIC :: 0x00000000;
-
-SERVICETYPE_QUALITATIVE :: 0x0000000D;
-
+SERVICE_TYPE_VALUE_UDPPORTA :: Winsock.SERVICE_TYPE_VALUE_UDPPORTA;
+SERVICETYPE :: Winsock.SERVICETYPE;
+SERVICETYPE_BESTEFFORT :: Winsock.SERVICETYPE_BESTEFFORT;
+SERVICETYPE_CONTROLLEDLOAD :: Winsock.SERVICETYPE_CONTROLLEDLOAD;
+SERVICETYPE_GENERAL_INFORMATION :: Winsock.SERVICETYPE_GENERAL_INFORMATION;
+SERVICETYPE_GUARANTEED :: Winsock.SERVICETYPE_GUARANTEED;
+SERVICETYPE_NETWORK_CONTROL :: Winsock.SERVICETYPE_NETWORK_CONTROL;
+SERVICETYPE_NETWORK_UNAVAILABLE :: Winsock.SERVICETYPE_NETWORK_UNAVAILABLE;
+SERVICETYPE_NOCHANGE :: Winsock.SERVICETYPE_NOCHANGE;
+SERVICETYPE_NONCONFORMING :: Winsock.SERVICETYPE_NONCONFORMING;
+SERVICETYPE_NOTRAFFIC :: Winsock.SERVICETYPE_NOTRAFFIC;
+SERVICETYPE_QUALITATIVE :: Winsock.SERVICETYPE_QUALITATIVE;
 SetAddrInfoEx :: SetAddrInfoExA;
-
-SG_CONSTRAINED_GROUP :: 0x02;
-
-SG_UNCONSTRAINED_GROUP :: 0x01;
-
-SIO_KEEPALIVE_VALS :: 0x98000004;
-
-SO_ACCEPTCONN :: 0x0002;
-
-SO_BROADCAST :: 0x0020;
-
+SG_CONSTRAINED_GROUP :: Winsock.SG_CONSTRAINED_GROUP;
+SG_UNCONSTRAINED_GROUP :: Winsock.SG_UNCONSTRAINED_GROUP;
+SIO_KEEPALIVE_VALS :: Winsock.SIO_KEEPALIVE_VALS;
+SO_ACCEPTCONN :: Winsock.SO_ACCEPTCONN;
+SO_BROADCAST :: Winsock.SO_BROADCAST;
 SO_BSP_STATE :: 0x1009;
-
 SO_COMPARTMENT_ID :: 0x3004;
-
-SO_CONDITIONAL_ACCEPT :: 0x3002;
-
-SO_DEBUG :: 0x0001;
-
-SO_DONTLINGER :: cast,trunc(s32) (~SO_LINGER);
-
-SO_DONTROUTE :: 0x0010;
-
-SO_ERROR :: 0x1007;
-
-SO_EXCLUSIVEADDRUSE :: cast,trunc(s32) (~SO_REUSEADDR);
-
-SO_GROUP_ID :: 0x2001;
-
-SO_GROUP_PRIORITY :: 0x2002;
-
-SO_KEEPALIVE :: 0x0008;
-
-SO_LINGER :: 0x0080;
-
-SO_MAX_MSG_SIZE :: 0x2003;
-
-SO_OOBINLINE :: 0x0100;
-
+SO_CONDITIONAL_ACCEPT :: Winsock.SO_CONDITIONAL_ACCEPT;
+SO_DEBUG :: Winsock.SO_DEBUG;
+SO_DONTLINGER :: Winsock.SO_DONTLINGER;
+SO_DONTROUTE :: Winsock.SO_DONTROUTE;
+SO_ERROR :: Winsock.SO_ERROR;
+SO_EXCLUSIVEADDRUSE :: Winsock.SO_EXCLUSIVEADDRUSE;
+SO_GROUP_ID :: Winsock.SO_GROUP_ID;
+SO_GROUP_PRIORITY :: Winsock.SO_GROUP_PRIORITY;
+SO_KEEPALIVE :: Winsock.SO_KEEPALIVE;
+SO_LINGER :: Winsock.SO_LINGER;
+SO_MAX_MSG_SIZE :: Winsock.SO_MAX_MSG_SIZE;
+SO_OOBINLINE :: Winsock.SO_OOBINLINE;
 SO_ORIGINAL_DST :: 0x300F;
-
 SO_PAUSE_ACCEPT :: 0x3003;
-
 SO_PORT_SCALABILITY :: 0x3006;
-
-SO_PROTOCOL_INFO :: SO_PROTOCOL_INFOA;
-
-SO_PROTOCOL_INFOA :: 0x2004;
-
-SO_PROTOCOL_INFOW :: 0x2005;
-
+SO_PROTOCOL_INFO :: Winsock.SO_PROTOCOL_INFO;
+SO_PROTOCOL_INFOA :: Winsock.SO_PROTOCOL_INFOA;
+SO_PROTOCOL_INFOW :: Winsock.SO_PROTOCOL_INFOW;
 SO_RANDOMIZE_PORT :: 0x3005;
-
-SO_RCVBUF :: 0x1002;
-
-SO_RCVLOWAT :: 0x1004;
-
-SO_RCVTIMEO :: 0x1006;
-
+SO_RCVBUF :: Winsock.SO_RCVBUF;
+SO_RCVLOWAT :: Winsock.SO_RCVLOWAT;
+SO_RCVTIMEO :: Winsock.SO_RCVTIMEO;
 SO_RECEIVED_HOPLIMIT :: 0x3010;
-
 SO_RECEIVED_PROCESSOR :: 0x3011;
-
 SO_REUSE_MULTICASTPORT :: 0x3008;
-
 SO_REUSE_UNICASTPORT :: 0x3007;
-
-SO_REUSEADDR :: 0x0004;
-
-SO_SNDBUF :: 0x1001;
-
-SO_SNDLOWAT :: 0x1003;
-
-SO_SNDTIMEO :: 0x1005;
-
-SO_TIMESTAMP :: 0x300A;
-
-SO_TIMESTAMP_ID :: 0x300B;
-
-SO_TYPE :: 0x1008;
-
-SO_USELOOPBACK :: 0x0040;
-
-SOCK_NOTIFY_EVENT_ERR :: 0x40;
-
-SOCK_NOTIFY_EVENT_HANGUP :: SOCK_NOTIFY_REGISTER_EVENT_HANGUP;
-
-SOCK_NOTIFY_EVENT_IN :: SOCK_NOTIFY_REGISTER_EVENT_IN;
-
-SOCK_NOTIFY_EVENT_OUT :: SOCK_NOTIFY_REGISTER_EVENT_OUT;
-
-SOCK_NOTIFY_EVENT_REMOVE :: 0x80;
-
-SOCK_NOTIFY_EVENTS_ALL :: SOCK_NOTIFY_REGISTER_EVENTS_ALL | SOCK_NOTIFY_EVENT_ERR | SOCK_NOTIFY_EVENT_REMOVE;
-
-SOCK_NOTIFY_OP_DISABLE :: 0x02;
-
-SOCK_NOTIFY_OP_ENABLE :: 0x01;
-
-SOCK_NOTIFY_OP_NONE :: 0x00;
-
-SOCK_NOTIFY_OP_REMOVE :: 0x04;
-
-SOCK_NOTIFY_REGISTER_EVENT_HANGUP :: 0x04;
-
-SOCK_NOTIFY_REGISTER_EVENT_IN :: 0x01;
-
-SOCK_NOTIFY_REGISTER_EVENT_NONE :: 0x00;
-
-SOCK_NOTIFY_REGISTER_EVENT_OUT :: 0x02;
-
-SOCK_NOTIFY_REGISTER_EVENTS_ALL :: SOCK_NOTIFY_REGISTER_EVENT_IN | SOCK_NOTIFY_REGISTER_EVENT_OUT | SOCK_NOTIFY_REGISTER_EVENT_HANGUP;
-
-SOCK_NOTIFY_TRIGGER_ALL :: SOCK_NOTIFY_TRIGGER_ONESHOT | SOCK_NOTIFY_TRIGGER_PERSISTENT | SOCK_NOTIFY_TRIGGER_LEVEL | SOCK_NOTIFY_TRIGGER_EDGE;
-
-SOCK_NOTIFY_TRIGGER_EDGE :: 0x08;
-
-SOCK_NOTIFY_TRIGGER_LEVEL :: 0x04;
-
-SOCK_NOTIFY_TRIGGER_ONESHOT :: 0x01;
-
-SOCK_NOTIFY_TRIGGER_PERSISTENT :: 0x02;
-
-SOCKADDR :: sockaddr;
-
+SO_REUSEADDR :: Winsock.SO_REUSEADDR;
+SO_SNDBUF :: Winsock.SO_SNDBUF;
+SO_SNDLOWAT :: Winsock.SO_SNDLOWAT;
+SO_SNDTIMEO :: Winsock.SO_SNDTIMEO;
+SO_TIMESTAMP :: Winsock.SO_TIMESTAMP;
+SO_TIMESTAMP_ID :: Winsock.SO_TIMESTAMP_ID;
+SO_TYPE :: Winsock.SO_TYPE;
+SO_USELOOPBACK :: Winsock.SO_USELOOPBACK;
+SOCK_NOTIFY_EVENT_ERR :: Winsock.SOCK_NOTIFY_EVENT_ERR;
+SOCK_NOTIFY_EVENT_HANGUP :: Winsock.SOCK_NOTIFY_EVENT_HANGUP;
+SOCK_NOTIFY_EVENT_IN :: Winsock.SOCK_NOTIFY_EVENT_IN;
+SOCK_NOTIFY_EVENT_OUT :: Winsock.SOCK_NOTIFY_EVENT_OUT;
+SOCK_NOTIFY_EVENT_REMOVE :: Winsock.SOCK_NOTIFY_EVENT_REMOVE;
+SOCK_NOTIFY_EVENTS_ALL :: Winsock.SOCK_NOTIFY_EVENTS_ALL;
+SOCK_NOTIFY_OP_DISABLE :: Winsock.SOCK_NOTIFY_OP_DISABLE;
+SOCK_NOTIFY_OP_ENABLE :: Winsock.SOCK_NOTIFY_OP_ENABLE;
+SOCK_NOTIFY_OP_NONE :: Winsock.SOCK_NOTIFY_OP_NONE;
+SOCK_NOTIFY_OP_REMOVE :: Winsock.SOCK_NOTIFY_OP_REMOVE;
+SOCK_NOTIFY_REGISTER_EVENT_HANGUP :: Winsock.SOCK_NOTIFY_REGISTER_EVENT_HANGUP;
+SOCK_NOTIFY_REGISTER_EVENT_IN :: Winsock.SOCK_NOTIFY_REGISTER_EVENT_IN;
+SOCK_NOTIFY_REGISTER_EVENT_NONE :: Winsock.SOCK_NOTIFY_REGISTER_EVENT_NONE;
+SOCK_NOTIFY_REGISTER_EVENT_OUT :: Winsock.SOCK_NOTIFY_REGISTER_EVENT_OUT;
+SOCK_NOTIFY_REGISTER_EVENTS_ALL :: Winsock.SOCK_NOTIFY_REGISTER_EVENTS_ALL;
+SOCK_NOTIFY_TRIGGER_ALL :: Winsock.SOCK_NOTIFY_TRIGGER_ALL;
+SOCK_NOTIFY_TRIGGER_EDGE :: Winsock.SOCK_NOTIFY_TRIGGER_EDGE;
+SOCK_NOTIFY_TRIGGER_LEVEL :: Winsock.SOCK_NOTIFY_TRIGGER_LEVEL;
+SOCK_NOTIFY_TRIGGER_ONESHOT :: Winsock.SOCK_NOTIFY_TRIGGER_ONESHOT;
+SOCK_NOTIFY_TRIGGER_PERSISTENT :: Winsock.SOCK_NOTIFY_TRIGGER_PERSISTENT;
+SOCKADDR :: Winsock.SOCKADDR;
 SOCKADDR_DL :: sockaddr_dl;
-
-SOCKADDR_IN :: sockaddr_in;
-
-SOCKADDR_IN6 :: SOCKADDR_IN6_LH;
-
+SOCKADDR_IN :: Winsock.SOCKADDR_IN;
+SOCKADDR_IN6 :: Winsock.SOCKADDR_IN6;
 SOCKADDR_IN6_LH :: sockaddr_in6;
-
-SOCKADDR_IN6_PAIR :: sockaddr_in6_pair;
-
+SOCKADDR_IN6_PAIR :: Winsock.SOCKADDR_IN6_PAIR;
 SOCKADDR_IN6_W2KSP1 :: sockaddr_in6_w2ksp1;
-
-SOCKADDR_STORAGE :: SOCKADDR_STORAGE_LH;
-
+SOCKADDR_STORAGE :: Winsock.SOCKADDR_STORAGE;
 SOCKADDR_STORAGE_LH :: sockaddr_storage;
-
 SOCKADDR_STORAGE_XP :: sockaddr_storage_xp;
-
-SOCKET :: u64;
-
-SOCKET_INFO_CONNECTION_ENCRYPTED :: 0x2;
-
-SOCKET_INFO_CONNECTION_IMPERSONATED :: 0x4;
-
-SOCKET_INFO_CONNECTION_SECURED :: 0x1;
-
+SOCKET :: Winsock.SOCKET;
+SOCKET_INFO_CONNECTION_ENCRYPTED :: Winsock.SOCKET_INFO_CONNECTION_ENCRYPTED;
+SOCKET_INFO_CONNECTION_IMPERSONATED :: Winsock.SOCKET_INFO_CONNECTION_IMPERSONATED;
+SOCKET_INFO_CONNECTION_SECURED :: Winsock.SOCKET_INFO_CONNECTION_SECURED;
 SOCKET_QUERY_IPSEC2_ABORT_CONNECTION_ON_FIELD_CHANGE :: 0x1;
-
 SOCKET_QUERY_IPSEC2_FIELD_MASK_MM_SA_ID :: 0x1;
-
 SOCKET_QUERY_IPSEC2_FIELD_MASK_QM_SA_ID :: 0x2;
-
-SOCKET_SETTINGS_ALLOW_INSECURE :: 0x2;
-
-SOCKET_SETTINGS_GUARANTEE_ENCRYPTION :: 0x1;
-
+SOCKET_SETTINGS_ALLOW_INSECURE :: Winsock.SOCKET_SETTINGS_ALLOW_INSECURE;
+SOCKET_SETTINGS_GUARANTEE_ENCRYPTION :: Winsock.SOCKET_SETTINGS_GUARANTEE_ENCRYPTION;
 SOCKET_SETTINGS_IPSEC_ALLOW_FIRST_INBOUND_PKT_UNENCRYPTED :: 0x4;
-
 SOCKET_SETTINGS_IPSEC_OPTIONAL_PEER_NAME_VERIFICATION :: 0x2;
-
 SOCKET_SETTINGS_IPSEC_PEER_NAME_IS_RAW_FORMAT :: 0x8;
-
-SOCKET_SETTINGS_IPSEC_SKIP_FILTER_INSTANTIATION :: 0x1;
-
-socklen_t :: s32;
-
+SOCKET_SETTINGS_IPSEC_SKIP_FILTER_INSTANTIATION :: Winsock.SOCKET_SETTINGS_IPSEC_SKIP_FILTER_INSTANTIATION;
+socklen_t :: Winsock.socklen_t;
 SOL_IP :: SOL_SOCKET - 4;
-
 SOL_IPV6 :: SOL_SOCKET - 5;
-
-SOL_SOCKET :: 0xffff;
-
-SOMAXCONN :: 0x7fffffff;
-
-TC_NONCONF_BORROW :: 0;
-
-TC_NONCONF_BORROW_PLUS :: 3;
-
-TC_NONCONF_DISCARD :: 2;
-
-TC_NONCONF_SHAPE :: 1;
-
-TCP_ATMARK :: 8;
-
-TCP_CONGESTION_ALGORITHM :: 12;
-
-TCP_DELAY_FIN_ACK :: 13;
-
-TCP_EXPEDITED_1122 :: 0x0002;
-
-TCP_FAIL_CONNECT_ON_ICMP_ERROR :: 18;
-
-TCP_FASTOPEN :: 15;
-
-TCP_ICMP_ERROR_INFO :: 19;
-
-TCP_INITIAL_RTO_DEFAULT_MAX_SYN_RETRANSMISSIONS :: 0;
-
-TCP_INITIAL_RTO_DEFAULT_RTT :: 0;
-
-TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS :: cast,trunc(u8) -2;
-
-TCP_INITIAL_RTO_UNSPECIFIED_MAX_SYN_RETRANSMISSIONS :: cast,trunc(u8) -1;
-
-TCP_INITIAL_RTO_UNSPECIFIED_RTT :: cast,trunc(u16) -1;
-
-TCP_KEEPALIVE :: 3;
-
-TCP_KEEPCNT :: 16;
-
-TCP_KEEPIDLE :: TCP_KEEPALIVE;
-
-TCP_KEEPINTVL :: 17;
-
-TCP_MAXRT :: 5;
-
-TCP_MAXRTMS :: 14;
-
-TCP_MAXSEG :: 4;
-
-TCP_NODELAY :: 0x0001;
-
-TCP_NOSYNRETRIES :: 9;
-
-TCP_NOURG :: 7;
-
-TCP_OFFLOAD_NO_PREFERENCE :: 0;
-
-TCP_OFFLOAD_NOT_PREFERRED :: 1;
-
-TCP_OFFLOAD_PREFERENCE :: 11;
-
-TCP_OFFLOAD_PREFERRED :: 2;
-
-TCP_STDURG :: 6;
-
-TCP_TIMESTAMPS :: 10;
-
-TH_NETDEV :: 0x00000001;
-
-TH_TAPI :: 0x00000002;
-
-TIMESTAMPING_FLAG_RX :: 0x1;
-
-TIMESTAMPING_FLAG_TX :: 0x2;
-
-TIMEVAL :: timeval;
-
+SOL_SOCKET :: Winsock.SOL_SOCKET;
+SOMAXCONN :: Winsock.SOMAXCONN;
+TC_NONCONF_BORROW :: Winsock.TC_NONCONF_BORROW;
+TC_NONCONF_BORROW_PLUS :: Winsock.TC_NONCONF_BORROW_PLUS;
+TC_NONCONF_DISCARD :: Winsock.TC_NONCONF_DISCARD;
+TC_NONCONF_SHAPE :: Winsock.TC_NONCONF_SHAPE;
+TCP_ATMARK :: Winsock.TCP_ATMARK;
+TCP_CONGESTION_ALGORITHM :: Winsock.TCP_CONGESTION_ALGORITHM;
+TCP_DELAY_FIN_ACK :: Winsock.TCP_DELAY_FIN_ACK;
+TCP_EXPEDITED_1122 :: Winsock.TCP_EXPEDITED_1122;
+TCP_FAIL_CONNECT_ON_ICMP_ERROR :: Winsock.TCP_FAIL_CONNECT_ON_ICMP_ERROR;
+TCP_FASTOPEN :: Winsock.TCP_FASTOPEN;
+TCP_ICMP_ERROR_INFO :: Winsock.TCP_ICMP_ERROR_INFO;
+TCP_INITIAL_RTO_DEFAULT_MAX_SYN_RETRANSMISSIONS :: Winsock.TCP_INITIAL_RTO_DEFAULT_MAX_SYN_RETRANSMISSIONS;
+TCP_INITIAL_RTO_DEFAULT_RTT :: Winsock.TCP_INITIAL_RTO_DEFAULT_RTT;
+TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS :: Winsock.TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS;
+TCP_INITIAL_RTO_UNSPECIFIED_MAX_SYN_RETRANSMISSIONS :: Winsock.TCP_INITIAL_RTO_UNSPECIFIED_MAX_SYN_RETRANSMISSIONS;
+TCP_INITIAL_RTO_UNSPECIFIED_RTT :: Winsock.TCP_INITIAL_RTO_UNSPECIFIED_RTT;
+TCP_KEEPALIVE :: Winsock.TCP_KEEPALIVE;
+TCP_KEEPCNT :: Winsock.TCP_KEEPCNT;
+TCP_KEEPIDLE :: Winsock.TCP_KEEPIDLE;
+TCP_KEEPINTVL :: Winsock.TCP_KEEPINTVL;
+TCP_MAXRT :: Winsock.TCP_MAXRT;
+TCP_MAXRTMS :: Winsock.TCP_MAXRTMS;
+TCP_MAXSEG :: Winsock.TCP_MAXSEG;
+TCP_NODELAY :: Winsock.TCP_NODELAY;
+TCP_NOSYNRETRIES :: Winsock.TCP_NOSYNRETRIES;
+TCP_NOURG :: Winsock.TCP_NOURG;
+TCP_OFFLOAD_NO_PREFERENCE :: Winsock.TCP_OFFLOAD_NO_PREFERENCE;
+TCP_OFFLOAD_NOT_PREFERRED :: Winsock.TCP_OFFLOAD_NOT_PREFERRED;
+TCP_OFFLOAD_PREFERENCE :: Winsock.TCP_OFFLOAD_PREFERENCE;
+TCP_OFFLOAD_PREFERRED :: Winsock.TCP_OFFLOAD_PREFERRED;
+TCP_STDURG :: Winsock.TCP_STDURG;
+TCP_TIMESTAMPS :: Winsock.TCP_TIMESTAMPS;
+TH_NETDEV :: Winsock.TH_NETDEV;
+TH_TAPI :: Winsock.TH_TAPI;
+TIMESTAMPING_FLAG_RX :: Winsock.TIMESTAMPING_FLAG_RX;
+TIMESTAMPING_FLAG_TX :: Winsock.TIMESTAMPING_FLAG_TX;
+TIMEVAL :: Winsock.TIMEVAL;
 u_int64 :: u64;
-
-UDP_CHECKSUM_COVERAGE :: 20;
-
+UDP_CHECKSUM_COVERAGE :: Winsock.UDP_CHECKSUM_COVERAGE;
 UDP_COALESCED_INFO :: 3;
-
-UDP_NOCHECKSUM :: 1;
-
+UDP_NOCHECKSUM :: Winsock.UDP_NOCHECKSUM;
 UDP_RECV_MAX_COALESCED_SIZE :: 3;
-
 UDP_SEND_MSG_SIZE :: 2;
-
-WSA_E_CANCELLED :: (WSABASEERR + 111);
-
-WSA_E_NO_MORE :: (WSABASEERR + 110);
-
-WSA_FLAG_ACCESS_SYSTEM_SECURITY :: 0x40;
-
-WSA_FLAG_MULTIPOINT_C_LEAF :: 0x04;
-
-WSA_FLAG_MULTIPOINT_C_ROOT :: 0x02;
-
-WSA_FLAG_MULTIPOINT_D_LEAF :: 0x10;
-
-WSA_FLAG_MULTIPOINT_D_ROOT :: 0x08;
-
-WSA_FLAG_NO_HANDLE_INHERIT :: 0x80;
-
-WSA_FLAG_OVERLAPPED :: 0x01;
-
-WSA_FLAG_REGISTERED_IO :: 0x100;
-
-WSA_QOS_ADMISSION_FAILURE :: (WSABASEERR + 1010);
-
-WSA_QOS_BAD_OBJECT :: (WSABASEERR + 1013);
-
-WSA_QOS_BAD_STYLE :: (WSABASEERR + 1012);
-
-WSA_QOS_EFILTERCOUNT :: (WSABASEERR + 1021);
-
-WSA_QOS_EFILTERSTYLE :: (WSABASEERR + 1019);
-
-WSA_QOS_EFILTERTYPE :: (WSABASEERR + 1020);
-
-WSA_QOS_EFLOWCOUNT :: (WSABASEERR + 1023);
-
-WSA_QOS_EFLOWDESC :: (WSABASEERR + 1026);
-
-WSA_QOS_EFLOWSPEC :: (WSABASEERR + 1017);
-
-WSA_QOS_EOBJLENGTH :: (WSABASEERR + 1022);
-
-WSA_QOS_EPOLICYOBJ :: (WSABASEERR + 1025);
-
-WSA_QOS_EPROVSPECBUF :: (WSABASEERR + 1018);
-
-WSA_QOS_EPSFILTERSPEC :: (WSABASEERR + 1028);
-
-WSA_QOS_EPSFLOWSPEC :: (WSABASEERR + 1027);
-
-WSA_QOS_ESDMODEOBJ :: (WSABASEERR + 1029);
-
-WSA_QOS_ESERVICETYPE :: (WSABASEERR + 1016);
-
-WSA_QOS_ESHAPERATEOBJ :: (WSABASEERR + 1030);
-
-WSA_QOS_EUNKOWNPSOBJ :: (WSABASEERR + 1024);
-
-WSA_QOS_GENERIC_ERROR :: (WSABASEERR + 1015);
-
-WSA_QOS_NO_RECEIVERS :: (WSABASEERR + 1008);
-
-WSA_QOS_NO_SENDERS :: (WSABASEERR + 1007);
-
-WSA_QOS_POLICY_FAILURE :: (WSABASEERR + 1011);
-
-WSA_QOS_RECEIVERS :: (WSABASEERR + 1005);
-
-WSA_QOS_REQUEST_CONFIRMED :: (WSABASEERR + 1009);
-
-WSA_QOS_RESERVED_PETYPE :: (WSABASEERR + 1031);
-
-WSA_QOS_SENDERS :: (WSABASEERR + 1006);
-
-WSA_QOS_TRAFFIC_CTRL_ERROR :: (WSABASEERR + 1014);
-
+WSA_E_CANCELLED :: Errors.WSA_E_CANCELLED;
+WSA_E_NO_MORE :: Errors.WSA_E_NO_MORE;
+WSA_FLAG_ACCESS_SYSTEM_SECURITY :: Winsock.WSA_FLAG_ACCESS_SYSTEM_SECURITY;
+WSA_FLAG_MULTIPOINT_C_LEAF :: Winsock.WSA_FLAG_MULTIPOINT_C_LEAF;
+WSA_FLAG_MULTIPOINT_C_ROOT :: Winsock.WSA_FLAG_MULTIPOINT_C_ROOT;
+WSA_FLAG_MULTIPOINT_D_LEAF :: Winsock.WSA_FLAG_MULTIPOINT_D_LEAF;
+WSA_FLAG_MULTIPOINT_D_ROOT :: Winsock.WSA_FLAG_MULTIPOINT_D_ROOT;
+WSA_FLAG_NO_HANDLE_INHERIT :: Winsock.WSA_FLAG_NO_HANDLE_INHERIT;
+WSA_FLAG_OVERLAPPED :: Winsock.WSA_FLAG_OVERLAPPED;
+WSA_FLAG_REGISTERED_IO :: Winsock.WSA_FLAG_REGISTERED_IO;
+WSA_QOS_ADMISSION_FAILURE :: Errors.WSA_QOS_ADMISSION_FAILURE;
+WSA_QOS_BAD_OBJECT :: Errors.WSA_QOS_BAD_OBJECT;
+WSA_QOS_BAD_STYLE :: Errors.WSA_QOS_BAD_STYLE;
+WSA_QOS_EFILTERCOUNT :: Errors.WSA_QOS_EFILTERCOUNT;
+WSA_QOS_EFILTERSTYLE :: Errors.WSA_QOS_EFILTERSTYLE;
+WSA_QOS_EFILTERTYPE :: Errors.WSA_QOS_EFILTERTYPE;
+WSA_QOS_EFLOWCOUNT :: Errors.WSA_QOS_EFLOWCOUNT;
+WSA_QOS_EFLOWDESC :: Errors.WSA_QOS_EFLOWDESC;
+WSA_QOS_EFLOWSPEC :: Errors.WSA_QOS_EFLOWSPEC;
+WSA_QOS_EOBJLENGTH :: Errors.WSA_QOS_EOBJLENGTH;
+WSA_QOS_EPOLICYOBJ :: Errors.WSA_QOS_EPOLICYOBJ;
+WSA_QOS_EPROVSPECBUF :: Errors.WSA_QOS_EPROVSPECBUF;
+WSA_QOS_EPSFILTERSPEC :: Errors.WSA_QOS_EPSFILTERSPEC;
+WSA_QOS_EPSFLOWSPEC :: Errors.WSA_QOS_EPSFLOWSPEC;
+WSA_QOS_ESDMODEOBJ :: Errors.WSA_QOS_ESDMODEOBJ;
+WSA_QOS_ESERVICETYPE :: Errors.WSA_QOS_ESERVICETYPE;
+WSA_QOS_ESHAPERATEOBJ :: Errors.WSA_QOS_ESHAPERATEOBJ;
+WSA_QOS_EUNKOWNPSOBJ :: Errors.WSA_QOS_EUNKOWNPSOBJ;
+WSA_QOS_GENERIC_ERROR :: Errors.WSA_QOS_GENERIC_ERROR;
+WSA_QOS_NO_RECEIVERS :: Errors.WSA_QOS_NO_RECEIVERS;
+WSA_QOS_NO_SENDERS :: Errors.WSA_QOS_NO_SENDERS;
+WSA_QOS_POLICY_FAILURE :: Errors.WSA_QOS_POLICY_FAILURE;
+WSA_QOS_RECEIVERS :: Errors.WSA_QOS_RECEIVERS;
+WSA_QOS_REQUEST_CONFIRMED :: Errors.WSA_QOS_REQUEST_CONFIRMED;
+WSA_QOS_RESERVED_PETYPE :: Errors.WSA_QOS_RESERVED_PETYPE;
+WSA_QOS_SENDERS :: Errors.WSA_QOS_SENDERS;
+WSA_QOS_TRAFFIC_CTRL_ERROR :: Errors.WSA_QOS_TRAFFIC_CTRL_ERROR;
 WSAAddressToString :: WSAAddressToStringA;
-
-WSABASEERR :: 10000;
-
-WSACMSGHDR :: cmsghdr;
-
+WSABASEERR :: Errors.WSABASEERR;
+WSACMSGHDR :: Winsock.WSACMSGHDR;
 WSAConnectByName :: WSAConnectByNameA;
-
-WSADATA :: WSAData;
-
-WSADESCRIPTION_LEN :: 256;
-
+WSADATA :: Winsock.WSADATA;
+WSADESCRIPTION_LEN :: Winsock.WSADESCRIPTION_LEN;
 WSADuplicateSocket :: WSADuplicateSocketA;
-
-WSAEACCES :: (WSABASEERR + 13);
-
-WSAEADDRINUSE :: (WSABASEERR + 48);
-
-WSAEADDRNOTAVAIL :: (WSABASEERR + 49);
-
-WSAEAFNOSUPPORT :: (WSABASEERR + 47);
-
-WSAEALREADY :: (WSABASEERR + 37);
-
-WSAEBADF :: (WSABASEERR + 9);
-
-WSAECANCELLED :: (WSABASEERR + 103);
-
-WSAECOMPARATOR :: WSAEcomparator;
-
-WSAECONNABORTED :: (WSABASEERR + 53);
-
-WSAECONNREFUSED :: (WSABASEERR + 61);
-
-WSAECONNRESET :: (WSABASEERR + 54);
-
-WSAEDESTADDRREQ :: (WSABASEERR + 39);
-
-WSAEDISCON :: (WSABASEERR + 101);
-
-WSAEDQUOT :: (WSABASEERR + 69);
-
-WSAEFAULT :: (WSABASEERR + 14);
-
-WSAEHOSTDOWN :: (WSABASEERR + 64);
-
-WSAEHOSTUNREACH :: (WSABASEERR + 65);
-
-WSAEINPROGRESS :: (WSABASEERR + 36);
-
-WSAEINTR :: (WSABASEERR + 4);
-
-WSAEINVAL :: (WSABASEERR + 22);
-
-WSAEINVALIDPROCTABLE :: (WSABASEERR + 104);
-
-WSAEINVALIDPROVIDER :: (WSABASEERR + 105);
-
-WSAEISCONN :: (WSABASEERR + 56);
-
-WSAELOOP :: (WSABASEERR + 62);
-
-WSAEMFILE :: (WSABASEERR + 24);
-
-WSAEMSGSIZE :: (WSABASEERR + 40);
-
-WSAENAMETOOLONG :: (WSABASEERR + 63);
-
-WSAENETDOWN :: (WSABASEERR + 50);
-
-WSAENETRESET :: (WSABASEERR + 52);
-
-WSAENETUNREACH :: (WSABASEERR + 51);
-
-WSAENOBUFS :: (WSABASEERR + 55);
-
-WSAENOMORE :: (WSABASEERR + 102);
-
-WSAENOPROTOOPT :: (WSABASEERR + 42);
-
-WSAENOTCONN :: (WSABASEERR + 57);
-
-WSAENOTEMPTY :: (WSABASEERR + 66);
-
-WSAENOTSOCK :: (WSABASEERR + 38);
-
+WSAEACCES :: Errors.WSAEACCES;
+WSAEADDRINUSE :: Errors.WSAEADDRINUSE;
+WSAEADDRNOTAVAIL :: Errors.WSAEADDRNOTAVAIL;
+WSAEAFNOSUPPORT :: Errors.WSAEAFNOSUPPORT;
+WSAEALREADY :: Errors.WSAEALREADY;
+WSAEBADF :: Errors.WSAEBADF;
+WSAECANCELLED :: Errors.WSAECANCELLED;
+WSAECOMPARATOR :: Winsock.WSAECOMPARATOR;
+WSAECONNABORTED :: Errors.WSAECONNABORTED;
+WSAECONNREFUSED :: Errors.WSAECONNREFUSED;
+WSAECONNRESET :: Errors.WSAECONNRESET;
+WSAEDESTADDRREQ :: Errors.WSAEDESTADDRREQ;
+WSAEDISCON :: Errors.WSAEDISCON;
+WSAEDQUOT :: Errors.WSAEDQUOT;
+WSAEFAULT :: Errors.WSAEFAULT;
+WSAEHOSTDOWN :: Errors.WSAEHOSTDOWN;
+WSAEHOSTUNREACH :: Errors.WSAEHOSTUNREACH;
+WSAEINPROGRESS :: Errors.WSAEINPROGRESS;
+WSAEINTR :: Errors.WSAEINTR;
+WSAEINVAL :: Errors.WSAEINVAL;
+WSAEINVALIDPROCTABLE :: Errors.WSAEINVALIDPROCTABLE;
+WSAEINVALIDPROVIDER :: Errors.WSAEINVALIDPROVIDER;
+WSAEISCONN :: Errors.WSAEISCONN;
+WSAELOOP :: Errors.WSAELOOP;
+WSAEMFILE :: Errors.WSAEMFILE;
+WSAEMSGSIZE :: Errors.WSAEMSGSIZE;
+WSAENAMETOOLONG :: Errors.WSAENAMETOOLONG;
+WSAENETDOWN :: Errors.WSAENETDOWN;
+WSAENETRESET :: Errors.WSAENETRESET;
+WSAENETUNREACH :: Errors.WSAENETUNREACH;
+WSAENOBUFS :: Errors.WSAENOBUFS;
+WSAENOMORE :: Errors.WSAENOMORE;
+WSAENOPROTOOPT :: Errors.WSAENOPROTOOPT;
+WSAENOTCONN :: Errors.WSAENOTCONN;
+WSAENOTEMPTY :: Errors.WSAENOTEMPTY;
+WSAENOTSOCK :: Errors.WSAENOTSOCK;
 WSAEnumProtocols :: WSAEnumProtocolsA;
-
-WSAEOPNOTSUPP :: (WSABASEERR + 45);
-
-WSAEPFNOSUPPORT :: (WSABASEERR + 46);
-
-WSAEPROCLIM :: (WSABASEERR + 67);
-
-WSAEPROTONOSUPPORT :: (WSABASEERR + 43);
-
-WSAEPROTOTYPE :: (WSABASEERR + 41);
-
-WSAEPROVIDERFAILEDINIT :: (WSABASEERR + 106);
-
-WSAEREFUSED :: (WSABASEERR + 112);
-
-WSAEREMOTE :: (WSABASEERR + 71);
-
-WSAESHUTDOWN :: (WSABASEERR + 58);
-
-WSAESOCKTNOSUPPORT :: (WSABASEERR + 44);
-
-WSAESTALE :: (WSABASEERR + 70);
-
-WSAETIMEDOUT :: (WSABASEERR + 60);
-
-WSAETOOMANYREFS :: (WSABASEERR + 59);
-
-WSAEUSERS :: (WSABASEERR + 68);
-
-WSAEWOULDBLOCK :: (WSABASEERR + 35);
-
+WSAEOPNOTSUPP :: Errors.WSAEOPNOTSUPP;
+WSAEPFNOSUPPORT :: Errors.WSAEPFNOSUPPORT;
+WSAEPROCLIM :: Errors.WSAEPROCLIM;
+WSAEPROTONOSUPPORT :: Errors.WSAEPROTONOSUPPORT;
+WSAEPROTOTYPE :: Errors.WSAEPROTOTYPE;
+WSAEPROVIDERFAILEDINIT :: Errors.WSAEPROVIDERFAILEDINIT;
+WSAEREFUSED :: Errors.WSAEREFUSED;
+WSAEREMOTE :: Errors.WSAEREMOTE;
+WSAESHUTDOWN :: Errors.WSAESHUTDOWN;
+WSAESOCKTNOSUPPORT :: Errors.WSAESOCKTNOSUPPORT;
+WSAESTALE :: Errors.WSAESTALE;
+WSAETIMEDOUT :: Errors.WSAETIMEDOUT;
+WSAETOOMANYREFS :: Errors.WSAETOOMANYREFS;
+WSAEUSERS :: Errors.WSAEUSERS;
+WSAEWOULDBLOCK :: Errors.WSAEWOULDBLOCK;
 WSAGetServiceClassInfo :: WSAGetServiceClassInfoA;
-
 WSAGetServiceClassNameByClassId :: WSAGetServiceClassNameByClassIdA;
-
-WSAHOST_NOT_FOUND :: (WSABASEERR + 1001);
-
+WSAHOST_NOT_FOUND :: Errors.WSAHOST_NOT_FOUND;
 WSAInstallServiceClass :: WSAInstallServiceClassA;
-
-WSANO_DATA :: (WSABASEERR + 1004);
-
-WSANO_RECOVERY :: (WSABASEERR + 1003);
-
-WSANOTINITIALISED :: (WSABASEERR + 93);
-
-WSANSCLASSINFO :: WSANSCLASSINFOA;
-
-WSANSCLASSINFOA :: WSANSClassInfoA;
-
-WSANSCLASSINFOW :: WSANSClassInfoW;
-
-WSAPOLLFD :: pollfd;
-
-WSAPROTOCOL_INFO :: WSAPROTOCOL_INFOA;
-
-WSAPROTOCOL_LEN :: 255;
-
-WSASERVICE_NOT_FOUND :: (WSABASEERR + 108);
-
+WSANO_DATA :: Errors.WSANO_DATA;
+WSANO_RECOVERY :: Errors.WSANO_RECOVERY;
+WSANOTINITIALISED :: Errors.WSANOTINITIALISED;
+WSANSCLASSINFO :: Winsock.WSANSCLASSINFO;
+WSANSCLASSINFOA :: Winsock.WSANSCLASSINFOA;
+WSANSCLASSINFOW :: Winsock.WSANSCLASSINFOW;
+WSAPOLLFD :: Winsock.WSAPOLLFD;
+WSAPROTOCOL_INFO :: Winsock.WSAPROTOCOL_INFO;
+WSAPROTOCOL_LEN :: Winsock.WSAPROTOCOL_LEN;
+WSASERVICE_NOT_FOUND :: Errors.WSASERVICE_NOT_FOUND;
 WSASocket :: WSASocketA;
-
 WSAStringToAddress :: WSAStringToAddressA;
-
-WSASYS_STATUS_LEN :: 128;
-
-WSASYSCALLFAILURE :: (WSABASEERR + 107);
-
-WSASYSNOTREADY :: (WSABASEERR + 91);
-
-WSATRY_AGAIN :: (WSABASEERR + 1002);
-
-WSATYPE_NOT_FOUND :: (WSABASEERR + 109);
-
-WSAVERNOTSUPPORTED :: (WSABASEERR + 92);
-
-WSAVERSION :: WSAVersion;
-
+WSASYS_STATUS_LEN :: Winsock.WSASYS_STATUS_LEN;
+WSASYSCALLFAILURE :: Errors.WSASYSCALLFAILURE;
+WSASYSNOTREADY :: Errors.WSASYSNOTREADY;
+WSATRY_AGAIN :: Errors.WSATRY_AGAIN;
+WSATYPE_NOT_FOUND :: Errors.WSATYPE_NOT_FOUND;
+WSAVERNOTSUPPORTED :: Errors.WSAVERNOTSUPPORTED;
+WSAVERSION :: Winsock.WSAVERSION;
 WSK_SO_BASE :: 0x4000;
+XP1_CONNECT_DATA :: Winsock.XP1_CONNECT_DATA;
+XP1_CONNECTIONLESS :: Winsock.XP1_CONNECTIONLESS;
+XP1_DISCONNECT_DATA :: Winsock.XP1_DISCONNECT_DATA;
+XP1_EXPEDITED_DATA :: Winsock.XP1_EXPEDITED_DATA;
+XP1_GRACEFUL_CLOSE :: Winsock.XP1_GRACEFUL_CLOSE;
+XP1_GUARANTEED_DELIVERY :: Winsock.XP1_GUARANTEED_DELIVERY;
+XP1_GUARANTEED_ORDER :: Winsock.XP1_GUARANTEED_ORDER;
+XP1_IFS_HANDLES :: Winsock.XP1_IFS_HANDLES;
+XP1_INTERRUPT :: Winsock.XP1_INTERRUPT;
+XP1_MESSAGE_ORIENTED :: Winsock.XP1_MESSAGE_ORIENTED;
+XP1_MULTIPOINT_CONTROL_PLANE :: Winsock.XP1_MULTIPOINT_CONTROL_PLANE;
+XP1_MULTIPOINT_DATA_PLANE :: Winsock.XP1_MULTIPOINT_DATA_PLANE;
+XP1_PARTIAL_MESSAGE :: Winsock.XP1_PARTIAL_MESSAGE;
+XP1_PSEUDO_STREAM :: Winsock.XP1_PSEUDO_STREAM;
+XP1_QOS_SUPPORTED :: Winsock.XP1_QOS_SUPPORTED;
+XP1_SAN_SUPPORT_SDP :: Winsock.XP1_SAN_SUPPORT_SDP;
+XP1_SUPPORT_BROADCAST :: Winsock.XP1_SUPPORT_BROADCAST;
+XP1_SUPPORT_MULTIPOINT :: Winsock.XP1_SUPPORT_MULTIPOINT;
+XP1_UNI_RECV :: Winsock.XP1_UNI_RECV;
+XP1_UNI_SEND :: Winsock.XP1_UNI_SEND;
 
-XP1_CONNECT_DATA :: 0x00000080;
-
-XP1_CONNECTIONLESS :: 0x00000001;
-
-XP1_DISCONNECT_DATA :: 0x00000100;
-
-XP1_EXPEDITED_DATA :: 0x00000040;
-
-XP1_GRACEFUL_CLOSE :: 0x00000020;
-
-XP1_GUARANTEED_DELIVERY :: 0x00000002;
-
-XP1_GUARANTEED_ORDER :: 0x00000004;
-
-XP1_IFS_HANDLES :: 0x00020000;
-
-XP1_INTERRUPT :: 0x00004000;
-
-XP1_MESSAGE_ORIENTED :: 0x00000008;
-
-XP1_MULTIPOINT_CONTROL_PLANE :: 0x00000800;
-
-XP1_MULTIPOINT_DATA_PLANE :: 0x00001000;
-
-XP1_PARTIAL_MESSAGE :: 0x00040000;
-
-XP1_PSEUDO_STREAM :: 0x00000010;
-
-XP1_QOS_SUPPORTED :: 0x00002000;
-
-XP1_SAN_SUPPORT_SDP :: 0x00080000;
-
-XP1_SUPPORT_BROADCAST :: 0x00000200;
-
-XP1_SUPPORT_MULTIPOINT :: 0x00000400;
-
-XP1_UNI_RECV :: 0x00010000;
-
-XP1_UNI_SEND :: 0x00008000;
+WINSOCK_VERSION: u16 : Winsock.WINSOCK_VERSION;
