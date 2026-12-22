@@ -4,6 +4,8 @@
 //! compile an open document waits for is not made in a region.
 //!
 //! A test binary of its own: it installs the region allocator and counts the whole process.
+// Regions are Unix-only (`region.rs`).
+#![cfg(unix)]
 use std::alloc::System;
 
 use jai_language_server::region::{RegionAlloc, stats};

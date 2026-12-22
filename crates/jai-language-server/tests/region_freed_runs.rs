@@ -4,6 +4,8 @@
 //! program that does all of that, no region block is left.
 //!
 //! A test binary of its own: it installs the region allocator and counts the whole process.
+// Regions are Unix-only (`region.rs`).
+#![cfg(unix)]
 use std::alloc::System;
 
 use jai_language_server::region::{RegionAlloc, stats};
