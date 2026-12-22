@@ -26,8 +26,8 @@ static_engine :: (pattern: string, full: bool) -> Engine {
 
     ok: bool;
     message: string;
-    engine.program, ok, message = compile_program(*parsed, false);
-    if ok engine.reverse, ok, message = compile_program(*parsed, true);
+    engine.program, ok, message = compile_program(*parsed, false, context.allocator);
+    if ok engine.reverse, ok, message = compile_program(*parsed, true, context.allocator);
 
     if !ok {
         report_pattern_error(pattern, message, 0);

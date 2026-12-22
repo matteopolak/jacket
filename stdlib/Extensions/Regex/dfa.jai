@@ -372,6 +372,9 @@ dfa_skip :: (d: *Dfa, index: int) -> *Skip {
     skip := *d.skips[index];
     if skip.computed || !d.program return skip;
 
+    // The analysis is as large as the program, many times over: none of it stays in temporary storage.
+    auto_release_temp();
+
     skip.computed = true;
     s := d.starts[index];
     if s == UNKNOWN || s == DEAD || d.reverse return skip;
@@ -657,6 +660,9 @@ REQUIRED_SHARE_LIMIT :: 0.03;
 // The bytes a match can consume before its first byte from `required`; not ok if a match can
 // do without one.
 bytes_before :: (program: *Program, required: [256] bool) -> [256] bool, ok: bool {
+    // Called once per candidate byte, each call walking the whole program.
+    auto_release_temp();
+
     before: [256] bool;
     insts := program.insts;
     seen := NewArray(insts.count, bool,, temp);

@@ -51,6 +51,8 @@ build_engine :: (pattern: string, options: Regex_Options) -> *Engine, bool, Rege
 
 // Parses the pattern and compiles both programs into an engine, allocating all of it from `pool`.
 build_programs :: (pool: *Memory_Pool.Pool, pattern: string, options: Regex_Options) -> *Engine, bool, Regex_Error {
+    scratch := context.allocator;
+
     push_allocator(Memory_Pool.pool_allocator_proc, pool);
 
     parsed := parse_pattern(pattern, options);
@@ -60,10 +62,10 @@ build_programs :: (pool: *Memory_Pool.Pool, pattern: string, options: Regex_Opti
     engine.pattern = pattern;
     ok: bool;
     message: string;
-    engine.program, ok, message = compile_program(*parsed, false);
+    engine.program, ok, message = compile_program(*parsed, false, scratch);
     if !ok return null, false, .{ .TOO_LARGE, message, 0 };
 
-    engine.reverse, ok, message = compile_program(*parsed, true);
+    engine.reverse, ok, message = compile_program(*parsed, true, scratch);
     if !ok return null, false, .{ .TOO_LARGE, message, 0 };
 
     return engine, true, .{};

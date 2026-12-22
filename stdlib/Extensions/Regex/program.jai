@@ -49,9 +49,32 @@ Program :: struct {
 MAX_INSTS :: 1_000_000;
 
 // Compiles `root`. `reverse` builds the program that reads the text backwards (no captures
-// and no unanchored start: it is only run back from the end of a match).
-compile_program :: (parsed: *Parsed, reverse: bool) -> Program, ok: bool, error: string {
+// and no unanchored start: it is only run back from the end of a match). The program comes from
+// the context's allocator; what building it needs on the way (growing arrays, byte tries, the
+// table of emitted nodes) comes from `scratch` and goes back before this returns. A pool as the
+// context's allocator would keep all of that, many times the program's size.
+//
+//     program, ok, message := compile_program(*parsed, false, heap);
+compile_program :: (parsed: *Parsed, reverse: bool, scratch: Allocator) -> Program, ok: bool, error: string {
+    kept := context.allocator;
+
+    push_allocator(scratch);
+
     c: Compiler;
+
+    defer {
+        for c.shared free(it_index);
+
+        deinit(*c.shared);
+
+        for c.tries free_trie(it);
+
+        deinit(*c.tries);
+
+        array_free(c.insts);
+        array_free(c.transitions);
+    }
+
     c.reverse = reverse;
     expand(*c.shared, 64);
     match := emit(*c, .{ kind = .MATCH });
@@ -65,9 +88,6 @@ compile_program :: (parsed: *Parsed, reverse: bool) -> Program, ok: bool, error:
         entry = emit(*c, .{ kind = .SAVE, next = body, alt = 0 });
     }
 
-    for c.shared free(it_index);
-
-    deinit(*c.shared);
     out: Program;
     if c.too_big return out, false, "pattern compiles to too large a program";
 
@@ -88,8 +108,10 @@ compile_program :: (parsed: *Parsed, reverse: bool) -> Program, ok: bool, error:
         out.start_unanchored = loop;
     }
 
-    out.insts = c.insts;
-    out.transitions = c.transitions;
+    out.insts = NewArray(c.insts.count, Inst,, kept);
+    memcpy(out.insts.data, c.insts.data, c.insts.count * size_of(Inst));
+    out.transitions = NewArray(c.transitions.count, Transition,, kept);
+    memcpy(out.transitions.data, c.transitions.data, c.transitions.count * size_of(Transition));
     out.slot_count = 2 * (parsed.groups + 1);
     out.names = parsed.names;
     out.anchored = starts_with_text_start(parsed.root);
@@ -169,6 +191,7 @@ Compiler :: struct {
     insts: [..] Inst;
     transitions: [..] Transition;
     shared: Table(string, u32); // byte trie nodes already emitted, by their transitions
+    tries: Table(*Node, *Trie_Node); // the UTF-8 paths of each class compiled so far
     too_big: bool;
 }
 
@@ -313,12 +336,15 @@ compile_class :: (c: *Compiler, node: *Node, next: u32) -> u32 {
         return emit_ranges(c, list);
     }
 
-    root := New(Trie_Node);
+    // A repeated class is compiled once per copy, from one trie.
+    found, root := table_find(*c.tries, node);
 
-    defer free_trie(root);
+    if !found {
+        root = New(Trie_Node);
 
-    for node.ranges {
-        for_utf8_sequences(it.lo, it.hi, root, c.reverse);
+        for node.ranges for_utf8_sequences(it.lo, it.hi, root, c.reverse);
+
+        table_add(*c.tries, node, root);
     }
 
     return emit_trie(c, root, next);
