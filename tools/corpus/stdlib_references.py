@@ -32,7 +32,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
@@ -238,7 +237,7 @@ def main() -> int:
     sandboxed = usb.policy(args.no_sandbox)
     jaic = str(Path(args.jaic).resolve())  # each check runs in the folder of its entry file
     stdlib = args.stdlib.resolve()
-    reads = usb.jaic_reads(jaic, stdlib, corpus) + [Path(tempfile.gettempdir())]
+    reads = usb.jaic_reads(jaic, stdlib, corpus)
     repos = discover_repos(ROOT, args.sources, corpus)
     by_id = {r.id: r for r in repos}
     units = plan(repos, upstream_manifest.cases(args.cases), corpus, args.per_repo, args.filter)

@@ -2,6 +2,7 @@ import json
 import io
 import contextlib
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -98,6 +99,32 @@ class CaseFilesTests(unittest.TestCase):
 
         self.assertFalse(jaic_sweep.copy_before_setup(plain))
         self.assertTrue(jaic_sweep.copy_before_setup(with_setup))
+
+
+class CaseSandboxTests(unittest.TestCase):
+    def test_a_case_reads_its_own_temporary_folders_and_no_other(self):
+        with tempfile.TemporaryDirectory() as other, tempfile.TemporaryDirectory() as copy:
+            (Path(other) / "file").write_text("other", encoding="utf-8")
+            (Path(copy) / "file").write_text("own", encoding="utf-8")
+            sandbox = {"reads": jaic_sweep.sandbox_reads("/b/target/debug/jaic", Path("/r/stdlib"), Path("/r/up"))}
+            with mock.patch.object(jaic_sweep, "SANDBOX", sandbox), mock.patch.object(jaic_sweep, "UPSTREAM_IDS", {"a"}), \
+                    mock.patch.dict(jaic_sweep.WORKDIRS, {"a": Path(copy)}), mock.patch.object(jaic_sweep, "CASE_SCRATCH", []):
+                box, scratch = jaic_sweep.case_box("a")
+                try:
+                    allowed = [Path(p).resolve() for p in box.reads]
+                    self.assertFalse([p for p in allowed if Path(other).resolve().is_relative_to(p)])
+                    if not Sandbox.available():
+                        box.reads = [p for p in box.reads if Path(p).exists()]
+
+                        def read(folder):
+                            command, env = jaic_sweep.usb.confine(box, scratch, ["/bin/cat", str(Path(folder) / "file")], {})
+                            return subprocess.run(command, env=env, capture_output=True, text=True, encoding="utf-8")
+
+                        self.assertEqual(read(copy).stdout, "own")
+                        self.assertNotEqual(read(other).returncode, 0)
+                finally:
+                    box.close()
+                    scratch.rmdir() if not any(scratch.iterdir()) else jaic_sweep.shutil.rmtree(scratch)
 
 
 class SetNameTests(unittest.TestCase):

@@ -217,7 +217,7 @@ def upstream_inputs(count: int, seed: int, jaic: Path):
         sys.exit(f"jaic_meta: {error}")
     if confined:
         os.environ.setdefault("JAIC_STDLIB", str(ROOT / "stdlib"))
-        sweep.SANDBOX = {"reads": usb.jaic_reads(str(jaic), Path(os.environ["JAIC_STDLIB"]), root) + [Path(tempfile.gettempdir())]}
+        sweep.SANDBOX = {"reads": sweep.sandbox_reads(jaic, os.environ["JAIC_STDLIB"], root)}
     sweep.UPSTREAM = root
     cases = [c for c in upstream_manifest.cases(sweep.UPSTREAM_CASES)
              if "disabled" not in c and not select_upstream_cases.pending(c) and c["mode"] in ("check", "run")

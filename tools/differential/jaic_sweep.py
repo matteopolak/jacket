@@ -134,6 +134,12 @@ def setup_command(command, jaic, env):
     return [str(jacket) if part == "{jacket}" else part for part in command], env
 
 
+def sandbox_reads(jaic, stdlib, upstream):
+    """What every upstream case may read. A case adds its own scratch folder and copy (`case_box`): the
+    temporary folder as a whole would show it the other cases' folders."""
+    return usb.jaic_reads(str(jaic), Path(stdlib), Path(upstream))
+
+
 def case_box(cid):
     """(sandbox, scratch) confining the commands of upstream case `cid`, or None."""
     if not SANDBOX or cid not in UPSTREAM_IDS:
@@ -774,7 +780,7 @@ def main():
         else:
             # Absolute: the default lookup goes through `crates/jaic/..`, which a sandbox does not mount.
             os.environ.setdefault("JAIC_STDLIB", str(ROOT / "stdlib"))
-            SANDBOX = {"reads": usb.jaic_reads(a.jaic, Path(os.environ["JAIC_STDLIB"]), UPSTREAM) + [Path(tempfile.gettempdir())]}
+            SANDBOX = {"reads": sandbox_reads(a.jaic, os.environ["JAIC_STDLIB"], UPSTREAM)}
         for c in upstream_manifest.cases(UPSTREAM_CASES):
             UPSTREAM_IDS.add(c["id"])
         for c in upstream_manifest.cases(UPSTREAM_CASES):
