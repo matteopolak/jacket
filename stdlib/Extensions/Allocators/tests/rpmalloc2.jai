@@ -213,7 +213,7 @@ many_threads :: () {
         }
 
         for *threads {
-            require(Rp2_Thread.thread_is_done(it, -1));
+            assert(Rp2_Thread.thread_is_done(it, -1));
             Rp2_Thread.thread_deinit(it);
         }
 
@@ -272,7 +272,7 @@ hand_over :: (shared: *Handed_Over, allocator: Allocator) {
     // The owner keeps allocating while the other thread frees.
     for 0..1999 free(alloc(48,, allocator),, allocator);
 
-    require(Rp2_Thread.thread_is_done(*thread, -1));
+    assert(Rp2_Thread.thread_is_done(*thread, -1));
     Rp2_Thread.thread_deinit(*thread);
 }
 
@@ -393,7 +393,7 @@ run_on_thread :: (data: *void, procedure: Rp2_Thread.Thread_Proc) {
     thread.data = data;
     require(Rp2_Thread.thread_init(*thread, procedure));
     Rp2_Thread.thread_start(*thread);
-    require(Rp2_Thread.thread_is_done(*thread, -1));
+    assert(Rp2_Thread.thread_is_done(*thread, -1));
     Rp2_Thread.thread_deinit(*thread);
 }
 
@@ -492,8 +492,8 @@ release_while_others_allocate :: (left: *Left_Behind) {
     Rp2_Thread.thread_start(*releaser);
     Rp2_Thread.thread_start(*allocating);
 
-    require(Rp2_Thread.thread_is_done(*releaser, -1));
-    require(Rp2_Thread.thread_is_done(*allocating, -1));
+    assert(Rp2_Thread.thread_is_done(*releaser, -1));
+    assert(Rp2_Thread.thread_is_done(*allocating, -1));
     Rp2_Thread.thread_deinit(*releaser);
     Rp2_Thread.thread_deinit(*allocating);
 
