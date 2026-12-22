@@ -14,7 +14,7 @@ terminate_process :: (status: s32) {
     else exit(status);
 }
 
-Env :: #import "Extensions/System";
+Env :: #import "internal/environment";
 
 #if OS == .WINDOWS {
     Windows :: #import "internal/bindings/windows-api/kernel";
@@ -25,15 +25,19 @@ Env :: #import "Extensions/System";
 }
 
 forced :: (name: string) -> bool {
-    value := Env.environment_variable(name);
+    value, _ := Env.read_variable(name);
     return value.count > 0 && value != "0";
 }
 
 is_terminal :: (stream: Stream) -> bool {
     #if OS == .WINDOWS {
-        ansi := Env.has_environment_variable("WT_SESSION") || Env.has_environment_variable("ANSICON") || Env.environment_variable("ConEmuANSI") == "ON" || Env.has_environment_variable("TERM");
+        _, windows_terminal := Env.read_variable("WT_SESSION");
+        _, ansicon := Env.read_variable("ANSICON");
+        _, term := Env.read_variable("TERM");
+        ansi := windows_terminal || ansicon || Env.read_variable("ConEmuANSI") == "ON" || term;
         mode: u32;
         handle := Windows.GetStdHandle(ifx stream == .ERROR then Windows.STD_ERROR_HANDLE else Windows.STD_OUTPUT_HANDLE);
+
         return ansi && Windows.GetConsoleMode(handle, *mode) != 0;
     } else #if OS == .WASM {
         return false;

@@ -64,9 +64,12 @@ Stream :: enum u8 {
 color_enabled :: (stream: Stream) -> bool {
     if color_mode == .ALWAYS return true;
     if color_mode == .NEVER return false;
-    if Env.has_environment_variable("NO_COLOR") return false;
+
+    _, no_color := Env.read_variable("NO_COLOR");
+
+    if no_color return false;
     if forced("FORCE_COLOR") || forced("CLICOLOR_FORCE") return true;
-    if Env.environment_variable("TERM") == "dumb" return false;
+    if Env.read_variable("TERM") == "dumb" return false;
 
     return is_terminal(stream);
 }

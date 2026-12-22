@@ -26,7 +26,7 @@
 Files :: #import "Extensions/File";
 #import "freetype";
 #import "harfbuzz";
-#import "Extensions/System";
+Env :: #import "internal/environment";
 using,only(decode_at, previous_code_point) #import "Extensions/Text_Buffer";
 using,only(next_grapheme) #import "Extensions/Unicode";
 Unicode_Text :: #import "Extensions/Unicode";

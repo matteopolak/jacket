@@ -167,8 +167,8 @@ system_font_folders :: () -> [] string {
     }
 
     #if OS == .WINDOWS || OS == .WASM {
-        windows := environment_variable("WINDIR");
-        local := environment_variable("LOCALAPPDATA");
+        windows, _ := Env.read_variable("WINDIR");
+        local, _ := Env.read_variable("LOCALAPPDATA");
 
         if windows.count array_add(*folders, Files.join(windows, "Fonts"));
         if local.count array_add(*folders, Files.join(local, "Microsoft/Windows/Fonts"));

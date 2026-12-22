@@ -33,14 +33,14 @@
 // assert(kept.count > 0);
 // ```
 environment_variable :: (name: string) -> string {
-    value, _ := read_variable(name);
+    value, _ := Environment.read_variable(name);
     return value;
 }
 
 // Whether `name` is set at all, which `environment_variable` does not say for a variable set to
 // the empty string.
 has_environment_variable :: (name: string) -> bool {
-    _, set := read_variable(name);
+    _, set := Environment.read_variable(name);
     return set;
 }
 
@@ -128,38 +128,7 @@ output_path :: (relative: string) -> string {
 
 #import "String";
 #import "Basic";
-
-#if OS == .WINDOWS {
-    #import "Windows_Utf8";
-} else {
-    #import "internal/libc";
-}
-
-#if OS == .WINDOWS {
-    // The C runtime's wide environment lookup, from a module of its own so that the program does not load every Windows declaration for it.
-    Crt_Api :: #import "internal/bindings/c-runtime-windows";
-
-    _wgetenv :: Crt_Api._wgetenv;
-}
-
-read_variable :: (name: string) -> value: string, set: bool {
-    #if OS == .WINDOWS {
-        wide_name, ok := utf8_to_wide(name,, temp);
-        if !ok return "", false;
-
-        wide_value := _wgetenv(cast(*u16) wide_name);
-        if !wide_value return "", false;
-
-        value, converted := wide_to_utf8(cast(*u16) wide_value,, temp);
-
-        return value, converted;
-    } else {
-        value := c_getenv(temp_c_string(name));
-        if !value return "", false;
-
-        return copy_string(to_string(value),, temp), true;
-    }
-}
+Environment :: #import "internal/environment";
 
 // Whether `name` is one of the comma-separated names in `list`, ignoring spaces around each.
 needs_listed :: (list: string, name: string) -> bool {

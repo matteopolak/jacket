@@ -395,5 +395,5 @@ environment_lookup :: (state: *Parse_State, name: string) -> string {
         }
     }
 
-    return Env.environment_variable(name);
+    return Env.read_variable(name);
 }

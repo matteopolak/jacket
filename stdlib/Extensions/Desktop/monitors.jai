@@ -136,14 +136,16 @@ Window_Queries :: #import "Window_Creation";
 
 under_gamescope :: () -> bool {
     #if OS == .LINUX {
-        return System.environment_variable("GAMESCOPE_WAYLAND_DISPLAY").count > 0;
+        value, _ := Env.read_variable("GAMESCOPE_WAYLAND_DISPLAY");
+
+        return value.count > 0;
     } else {
         return false;
     }
 }
 
 #if OS == .LINUX {
-    System :: #import "Extensions/System";
+    Env :: #import "internal/environment";
 }
 
 // A work area that is the whole monitor, for a system that does not say otherwise.

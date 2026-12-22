@@ -635,7 +635,7 @@ trash :: (path: string, trash_folder := "") -> Fs_Failure {
 
             folder = join(home_directory(), ".Trash");
         } else {
-            data := Env.environment_variable("XDG_DATA_HOME");
+            data, _ := Env.read_variable("XDG_DATA_HOME");
 
             if !data.count || data[0] != #char "/" {
                 if !home_directory().count return .{ .NOT_FOUND, 0, path };

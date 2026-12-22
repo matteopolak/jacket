@@ -6,8 +6,8 @@
 // assert(home_directory().count >= 0);
 // ```
 home_directory :: () -> string {
-    #if OS == .WINDOWS return resolve_places(.HOME, Env.environment_variable("USERPROFILE"), "", "");
-    else return resolve_places(.HOME, Env.environment_variable("HOME"), "", "");
+    #if OS == .WINDOWS return resolve_places(.HOME, Env.read_variable("USERPROFILE"), "", "");
+    else return resolve_places(.HOME, Env.read_variable("HOME"), "", "");
 }
 
 // The folder for the user's settings, in temporary storage, or "" when there is no home to put it in.
@@ -22,8 +22,8 @@ home_directory :: () -> string {
 // assert(config_directory().count >= 0);
 // ```
 config_directory :: () -> string {
-    #if OS == .WINDOWS return resolve_places(.CONFIG, home_directory(), Env.environment_variable("APPDATA"), "");
-    else return resolve_places(.CONFIG, home_directory(), "", Env.environment_variable("XDG_CONFIG_HOME"));
+    #if OS == .WINDOWS return resolve_places(.CONFIG, home_directory(), Env.read_variable("APPDATA"), "");
+    else return resolve_places(.CONFIG, home_directory(), "", Env.read_variable("XDG_CONFIG_HOME"));
 }
 
 // The folder for the user's caches, in temporary storage, or "" when there is no home to put it in.
@@ -36,8 +36,8 @@ config_directory :: () -> string {
 // assert(cache_directory().count >= 0);
 // ```
 cache_directory :: () -> string {
-    #if OS == .WINDOWS return resolve_places(.CACHE, home_directory(), Env.environment_variable("LOCALAPPDATA"), "");
-    else return resolve_places(.CACHE, home_directory(), "", Env.environment_variable("XDG_CACHE_HOME"));
+    #if OS == .WINDOWS return resolve_places(.CACHE, home_directory(), Env.read_variable("LOCALAPPDATA"), "");
+    else return resolve_places(.CACHE, home_directory(), "", Env.read_variable("XDG_CACHE_HOME"));
 }
 
 // Which place `resolve_places` is asked for.

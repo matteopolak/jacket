@@ -34,7 +34,7 @@ time_zone_get :: (name: string, options: Time_Options = .{}, directory: string =
     if !valid_options(options) || name.count == 0 || name.count > options.max_text return .{}, .{ .INVALID_VALUE, "invalid zone name", -1 };
 
     dir := directory;
-    if dir.count == 0 dir = Env.environment_variable("TZDIR");
+    if dir.count == 0 dir, _ = Env.read_variable("TZDIR");
 
     if dir.count == 0 {
         #if OS != .WINDOWS dir = "/usr/share/zoneinfo";
@@ -91,8 +91,8 @@ time_zone_get :: (name: string, options: Time_Options = .{}, directory: string =
 // }
 // ```
 time_zone_system :: (options: Time_Options = .{}) -> Time_Zone, Time_Error {
-    text := Env.environment_variable("TZ");
-    if text.count == 0 && Env.has_environment_variable("TZ") return time_zone_utc(), .{};
+    text, set := Env.read_variable("TZ");
+    if text.count == 0 && set return time_zone_utc(), .{};
 
     if text.count != 0 {
         if text[0] == 58 return time_zone_get(slice(text, 1, text.count - 1), options);
@@ -317,7 +317,7 @@ Atomics :: #import "Atomics";
 
 Files :: #import "File";
 
-Env :: #import "Extensions/System";
+Env :: #import "internal/environment";
 
 String :: #import "String";
 

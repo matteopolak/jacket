@@ -333,8 +333,8 @@ system_font_files :: () -> sans: [] string, mono: [] string, fallback: [] string
     mono_paths.allocator = temp;
     fallback_paths.allocator = temp;
 
-    sans := environment_variable("JAI_UI_FONT");
-    mono := environment_variable("JAI_UI_MONO_FONT");
+    sans, _ := Env.read_variable("JAI_UI_FONT");
+    mono, _ := Env.read_variable("JAI_UI_MONO_FONT");
 
     if sans.count array_add(*sans_paths, sans);
     if mono.count array_add(*mono_paths, mono);
