@@ -440,8 +440,26 @@ static PHASE: std::sync::LazyLock<regex_lite::Regex> = std::sync::LazyLock::new(
     .expect("valid pattern")
 });
 
+/// `text` with each run of `jacket test` result rows (`  + name   12 ms`) sorted: tests run at
+/// once and their rows come in the order they finish, which differs from run to run.
+fn settled(text: &str) -> String {
+    static ROW: std::sync::LazyLock<regex_lite::Regex> = std::sync::LazyLock::new(|| {
+        regex_lite::Regex::new(r"^  \S (.*?) +[0-9]+(\.[0-9]+)? (ms|s)\b").expect("valid pattern")
+    });
+
+    let name = |line: &str| ROW.captures(&strip(line)).map(|row| row[1].to_string());
+    let mut lines: Vec<&str> = text.lines().collect();
+
+    for run in lines.chunk_by_mut(|a, b| name(a).is_some() && name(b).is_some()) {
+        run.sort_by_cached_key(|line| name(line));
+    }
+
+    lines.join("\n")
+}
+
 /// What two outputs are compared as: line breaks as `\n`, no spaces at line ends, and times
-/// (`12 ms`, `0.31 s`) as `[time]`, since they differ from run to run. A status header keeps
+/// (`12 ms`, `0.31 s`) as `[time]`, since they differ from run to run, as does the order of the
+/// rows [`settled`] sorts. A status header keeps
 /// only its name (`> hello  [machine]`): the rest names the target and versions of the machine
 /// that ran it. The rows of a build's phases (`front end`, `codegen`, `link`, a group's row such
 /// as `build.jai` or `hello`, and the rows under them) and its `toolchain` row are left out, since which of them show depends on how long
@@ -456,7 +474,7 @@ pub(super) fn normal(text: &str) -> String {
         regex_lite::Regex::new(r"^ +[0-9]+\.[0-9]+s ").expect("valid pattern")
     });
 
-    let text = text.replace("\r\n", "\n");
+    let text = settled(&text.replace("\r\n", "\n"));
     let mut in_slowest = false;
     let lines: Vec<String> = text
         .lines()
@@ -970,6 +988,7 @@ pub(super) fn current(text: &str) -> String {
 /// and machine details in plain text do not.
 fn colours(text: &str) -> Vec<(Pen, String)> {
     // Phase rows and a header's machine details are left out here as `normal` leaves them out.
+    let text = settled(text);
     let text: Vec<&str> = text
         .lines()
         .filter(|line| !PHASE.is_match(&strip(line)))

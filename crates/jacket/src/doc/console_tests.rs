@@ -677,3 +677,24 @@ fn a_seeded_file_is_there_for_the_commands_and_gone_afterwards() {
     assert!(err.contains("nothing.txt"), "{err}");
     assert!(!dir.join("ex/copy.txt").exists());
 }
+
+#[test]
+fn tests_match_in_whatever_order_they_finish() {
+    let first = "> calc  x\n  + adds  12 ms\n  + doc: calc#1  9 ms\n+ 2 passed in 0.1 s";
+    let second = "> calc  x\n  + doc: calc#1  8 ms\n  + adds  11 ms\n+ 2 passed in 0.1 s";
+
+    assert_eq!(normal(first), normal(second));
+    assert_ne!(normal(first), normal(&second.replace("+ adds", "x adds")));
+    assert_ne!(normal(first), normal(&second.replace("adds", "adds_two")));
+
+    // Lines that are not results stay where they are.
+    assert_ne!(normal("  one\n  two"), normal("  two\n  one"));
+
+    let green = |text: &str| text.replace("  + ", "  \x1b[32m+\x1b[0m ");
+
+    assert_eq!(colours(&green(first)), colours(&green(second)));
+    assert_ne!(
+        colours(&green(first)),
+        colours(&green(second).replacen("[32m", "[31m", 1))
+    );
+}
