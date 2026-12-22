@@ -12,7 +12,7 @@
 #import,dir "../../modules/Net";
 
 main :: () {
-    run_game(.{ title = "Jacket showcase", asset_root = "assets" }, (game: *Game) {
+    if !run_game(.{ title = "Jacket showcase", asset_root = "assets" }, (game: *Game) {
         register_builtin_components();
         register_components(.[Networked]);
 
@@ -42,5 +42,5 @@ main :: () {
         add_system(game, "quit", .UPDATE, (game: *Game) {
             if key_pressed(*game.input, .ESCAPE) || key_pressed(*game.input, .PAD_BACK) game.quit = true;
         });
-    });
+    }) exit(1);
 }

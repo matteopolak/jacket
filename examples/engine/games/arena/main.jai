@@ -27,7 +27,7 @@ client_setup :: (game: *Game) {
     main :: () {
         arena_register();
         client_address = "ws://localhost:7777/net";
-        run_game(.{ title = "Arena" }, client_setup);
+        if !run_game(.{ title = "Arena" }, client_setup) exit(1);
     }
 } else {
     main :: () {
@@ -82,7 +82,7 @@ client_setup :: (game: *Game) {
             client_address = tprint("127.0.0.1:%", port);
             run_hosted(port);
         } else {
-            run_game(.{ title = "Arena" }, client_setup);
+            if !run_game(.{ title = "Arena" }, client_setup) exit(1);
         }
     }
 
@@ -119,6 +119,6 @@ client_setup :: (game: *Game) {
 
     run_hosted :: (port: u16) {
         hosted_port = port;
-        run_game(.{ title = "Arena (hosting)" }, hosted_setup);
+        if !run_game(.{ title = "Arena (hosting)" }, hosted_setup) exit(1);
     }
 }

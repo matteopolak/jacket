@@ -331,8 +331,8 @@ def main(argv=None):
         if not options.only:
             check("controller, resize, focus and SIGTERM", lambda: deck.input_and_window(programs[PROBE.name]))
             check("sound after a restart", lambda: deck.sound_comes_back(programs[SHOWCASE.name]))
-            ui = apps.by_name("ui-gallery")
-            check("no Vulkan driver", lambda: deck.no_vulkan_driver(ui, programs[ui.name]))
+            for app in (apps.by_name("ui-gallery"), apps.by_name("engine-hello")):
+                check(f"{app.name} without a Vulkan driver", lambda app=app: deck.no_vulkan_driver(app, programs[app.name]))
     finally:
         deck.stop_device()
     print(f"screenshots and logs are in {deck.work}")

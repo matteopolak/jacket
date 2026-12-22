@@ -283,18 +283,19 @@ step_once :: (game: *Game) {
 }
 
 // Runs a game in a window (or headless with `window = false`) until it quits. `setup` runs once to
-// add systems and spawn the scene.
+// add systems and spawn the scene. Returns false, with the reason logged, when the window or its
+// graphics device cannot be opened.
 //
 // ```jai,no_run
 // main :: () {
-//     run_game(.{ title = "Hello" }, (game: *Game) {
+//     if !run_game(.{ title = "Hello" }, (game: *Game) {
 //         spawn_camera(game, .{ 0, 2, 6 });
 //         spawn_sun(game);
 //         spawn_shape(game, .BOX, .{ 0, 0.5, 0 });
-//     });
+//     }) exit(1);
 // }
 // ```
-run_game :: (options: Game_Options, setup: (game: *Game)) -> bool {
+run_game :: (options: Game_Options, setup: (game: *Game)) -> bool #must {
     game := create_game(options);
 
     defer destroy_game(game);

@@ -7,7 +7,7 @@
 #import,dir "../../modules/Engine_Math";
 
 main :: () {
-    run_game(.{ title = "Web demo", asset_root = "assets" }, (game: *Game) {
+    if !run_game(.{ title = "Web demo", asset_root = "assets" }, (game: *Game) {
         spawn_camera(game, .{ 0, 2, 6 }, look_at = .{ 0, 0.5, 0 });
         spawn_sun(game);
         spawn_shape(game, .PLANE, color = .{ 0.35, 0.4, 0.35, 1 }, roughness = 0.9);
@@ -49,7 +49,7 @@ main :: () {
                 print("second % frame %\n", seconds, game.time.frame);
             }
         });
-    });
+    }) exit(1);
 }
 
 // What the game keeps between frames.

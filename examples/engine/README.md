@@ -9,13 +9,13 @@ mixing and the editor UI. It is also a large program for benchmarking the compil
 #import,dir "../../modules/Engine_Math";
 
 main :: () {
-    run_game(.{ title = "Hello, engine" }, (game: *Game) {
+    if !run_game(.{ title = "Hello, engine" }, (game: *Game) {
         spawn_camera(game, .{ 0, 2.5, 6 }, look_at = .{ 0, 0.5, 0 });
         spawn_sun(game);
         spawn_shape(game, .PLANE);
         box := spawn_shape(game, .BOX, .{ 0, 0.5, 0 }, color = .{ 0.85, 0.2, 0.2, 1 });
         add(*game.world, box, Spin.{ speed = 1 });
-    });
+    }) exit(1);
 }
 ```
 

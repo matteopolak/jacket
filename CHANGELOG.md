@@ -111,6 +111,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - The editor no longer overwrites a settings file it cannot read or parse, and says why.
 - Engine games play sound again after the audio device goes away and returns.
 - Engine scenes save animation clips, skeletons and graphs by name, so reopening keeps them.
+- Engine games exit with an error when they cannot open a window or find a graphics device.
 - The editor's mouse hover shows the server's answer for words without diagnostics, drawn as highlighted code and lists.
 - Each editor group is a rounded panel with its tabs above it and an outline on all four sides.
 

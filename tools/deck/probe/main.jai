@@ -10,14 +10,14 @@ SDL :: #import "SDL"; // for its types: the functions are looked up, as the engi
 Posix :: #import "POSIX";
 
 main :: () {
-    run_game(.{ title = "Deck probe" }, (game: *Game) {
+    if !run_game(.{ title = "Deck probe" }, (game: *Game) {
         spawn_camera(game, .{ 0, 2.5, 6 }, look_at = .{ 0, 0.5, 0 });
         spawn_sun(game);
         spawn_shape(game, .PLANE, color = .{ 0.35, 0.4, 0.35, 1 });
         spawn_shape(game, .BOX, .{ 0, 0.5, 0 }, color = .{ 0.85, 0.2, 0.2, 1 });
         label = spawn_text(game, "Deck probe: waiting for the controller", .{ 16, 16, 0 });
         add_system(game, "probe", .UPDATE, probe);
-    });
+    }) exit(1);
 
     exit(exit_code);
 }

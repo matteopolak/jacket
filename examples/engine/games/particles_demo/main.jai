@@ -10,7 +10,7 @@
 demo: Demo;
 
 main :: () {
-    run_game(.{ title = "Particles" }, (game: *Game) {
+    if !run_game(.{ title = "Particles" }, (game: *Game) {
         demo = build_particles_demo(game);
 
         add_system(game, "demo", .UPDATE, (game: *Game) {
@@ -26,5 +26,5 @@ main :: () {
             camera.rotation = quat_axis_angle(.{ 0, 1, 0 }, -turn * game.time.dt) * camera.rotation;
             camera.position += camera.rotation * .{ move.x, 0, -move.y } * (4 * game.time.dt);
         }, edit_mode = true);
-    });
+    }) exit(1);
 }

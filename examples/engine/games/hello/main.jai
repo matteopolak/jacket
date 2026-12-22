@@ -6,7 +6,7 @@
 #import "Extensions/Linear";
 
 main :: () {
-    run_game(.{ title = "Hello, engine" }, (game: *Game) {
+    if !run_game(.{ title = "Hello, engine" }, (game: *Game) {
         spawn_camera(game, .{ 0, 2.5, 6 }, look_at = .{ 0, 0.5, 0 });
         spawn_sun(game);
         spawn_light(game, .{ 2, 1.5, 1 }, color = .{ 1, 0.5, 0.2, 1 });
@@ -30,5 +30,5 @@ main :: () {
             camera.rotation = quat_axis_angle(.{ 0, 1, 0 }, -turn * game.time.dt) * camera.rotation;
             camera.position += camera.rotation * .{ move.x, 0, -move.y } * (4 * game.time.dt);
         });
-    });
+    }) exit(1);
 }

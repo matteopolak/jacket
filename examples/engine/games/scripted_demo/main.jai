@@ -13,7 +13,7 @@
 SCENE :: "assets/main.scene.json";
 
 main :: () {
-    run_game(.{ title = "Scripted demo" }, (game: *Game) {
+    if !run_game(.{ title = "Scripted demo" }, (game: *Game) {
         register_scripts(game);
 
         loaded := load_scene_file(game, SCENE);
@@ -26,5 +26,5 @@ main :: () {
         add_system(game, "quit", .UPDATE, (game: *Game) {
             if key_pressed(*game.input, .ESCAPE) || key_pressed(*game.input, .PAD_BACK) game.quit = true;
         });
-    });
+    }) exit(1);
 }
