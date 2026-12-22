@@ -1,97 +1,77 @@
 # Unicode
 
-`Extensions/Unicode` implements NFC, NFD, NFKC and NFKD normalization, the default extended grapheme, word and sentence rules, line breaking and the bidirectional algorithm, for UCD 17.0.0. It follows the [normalization](https://www.unicode.org/reports/tr15/tr15-57.html), [segmentation](https://www.unicode.org/reports/tr29/tr29-47.html), [line breaking](https://www.unicode.org/reports/tr14/) and [bidirectional](https://www.unicode.org/reports/tr9/) specifications.
-
-Locale tailoring, dictionary segmentation, collation, case folding and IDNA are outside this module.
+`Extensions/Unicode` does NFC, NFD, NFKC and NFKD normalization, the default extended grapheme, word and sentence rules, line breaking and the bidirectional algorithm, for UCD 17.0.0, following [normalization](https://www.unicode.org/reports/tr15/tr15-57.html), [segmentation](https://www.unicode.org/reports/tr29/tr29-47.html), [line breaking](https://www.unicode.org/reports/tr14/) and [bidirectional text](https://www.unicode.org/reports/tr9/). Locale tailoring, dictionary segmentation, collation, case folding and IDNA are outside it.
 
 ```jai
 #import "Basic";
+#import "String";
 #import "Extensions/Unicode";
 
-builder: String_Builder;
-defer free_buffers(*builder);
-error := normalize("é", .NFC, *builder);
-assert(error.kind == .NONE);
-text := builder_to_string(*builder);
-defer free(text);
-assert(text == "é");
+main :: () {
+    builder: String_Builder;
+    defer free_buffers(*builder);
+    error := normalize("e\u0301", .NFC, *builder);    // e followed by a combining acute
+    text := builder_to_string(*builder);
+    defer free(text);
+    print("% % bytes\n", error.kind, text.count);
 
-iter := segments("hello world", .WORD);
-while true {
-    start, end, more := next_segment(*iter);
-    if !more break;
-    print("%..%\n", start, end); // 0..5, 5..6, 6..11
+    words := segments("hello world", .WORD);
+    while true {
+        start, end, more := next_segment(*words);
+        if !more break;
+        print("%..% ", start, end);
+    }
+    print("\n");
+
+    sentence := "Hello, world!\nBye";
+    lines := segments(sentence, .LINE);
+    while true {
+        start, end, more := next_segment(*lines);
+        if !more break;
+        piece := trim_right(string.{ end - start, sentence.data + start });
+        print("[%]% ", piece, ifx lines.mandatory then "!" else "");
+    }
+    print("\n");
+
+    levels := bidi_levels("abc \xd7\x90\xd7\x91", .AUTO);
+    defer free(*levels);
+    runs: [..] Bidi_Run;
+    defer array_free(runs);
+    bidi_runs(levels, 0, levels.text.count, *runs);
+    for runs  print("%..% level %\n", it.start, it.end, it.level);
+
+    width, problem := string_width("a\u4f60");
+    print("% %\n", width, problem.kind);
 }
-assert(iter.error.kind == .NONE);
+```
+
+```text
+NONE 2 bytes
+0..5 5..6 6..11 
+[Hello,] [world!]! [Bye] 
+0..4 level 0
+4..8 level 1
+3 NONE
 ```
 
 ## Normalizing
 
-`normalize(text, form, *builder)` appends the normalized text to the builder. `is_normalized` checks a text against a form using the form's quick-check bits and canonical ordering, and falls back to exact normalization and comparison for `Maybe` cases.
+`normalize(text, form, *builder)` appends the result, only after validating input and output, so malformed input and limits leave the builder unchanged, though a failed builder allocation can leave partial output. `is_normalized` checks the form's quick-check bits and canonical ordering and normalizes and compares only for `Maybe` cases. The builder's buffers and strings taken from them are yours to free, and errors are a kind, a static message and a byte offset that need no freeing.
 
-Normalization appends only after input and output validation, so malformed input and limit errors leave the destination unchanged. A builder allocation failure is reported and can leave partial output. Builder buffers, and strings taken from them, remain yours to free.
+`Unicode_Options` defaults to 16 MiB of input and 64 MiB of output, `max_output` bounding both the decomposed scalar count and the final bytes, excluding what's already in the builder, and negative limits or bad enum values give `INVALID_ARGUMENT`. Normalization preserves canonical equivalence, long combining sequences included, within those limits. `stream_safe = true` produces UAX #15 Stream-Safe Text Format by inserting U+034F CGJ before a scalar's NFKD expansion would exceed 30 consecutive nonstarters, which changes canonical equivalence on purpose.
 
-Errors contain a kind, a static message and a byte offset, and need no freeing.
+## Segmenting and bidirectional text
 
-### Limits and stream-safe output
+`segments(text, kind)` borrows the input and allocates nothing, and `next_segment` returns half-open byte offsets. Check the iterator's `error` after the end, since malformed UTF-8 may be found in lookahead. Word segments include spaces and punctuation; sentences include closing punctuation and trailing space without interpreting abbreviations; and `.LINE` segments end where a line may break, after any spaces, with `mandatory` true at a hard break. Scripts written without spaces, such as Thai, break only at spaces, there being no dictionary.
 
-`Unicode_Options` defaults to 16 MiB of input and 64 MiB of output. `max_output` bounds both the intermediate decomposed scalar count and the final byte count, excluding bytes already in the builder. Negative limits and invalid enum values return `INVALID_ARGUMENT`.
+`bidi_levels(text, direction)` resolves the embedding level of every byte, splitting paragraphs at separators, and you free the result. A line of one paragraph, once you know where it ends, goes to `bidi_runs`, which appends its runs in the order they show from left to right, odd levels reading right to left. `bidi_class(cp)` gives a character's class, and mirroring glyphs is the shaper's job. `layout_data.jai` comes from the table generator, and the tests run `LineBreakTest.txt`, `BidiTest.txt` and `BidiCharacterTest.txt` in full.
 
-Ordinary normalization preserves canonical equivalence, including arbitrarily long combining sequences within those limits.
+## Graphemes and width
 
-`stream_safe = true` on `normalize` produces UAX #15 Stream-Safe Text Format: before a scalar's NFKD expansion would exceed 30 consecutive nonstarters, it inserts U+034F CGJ. This intentionally changes the text's canonical equivalence. `is_normalized` checks the selected form regardless of `stream_safe`.
+`next_grapheme` takes a known boundary and `previous_grapheme` backs up to a guaranteed one and uses the forward rules, regional indicator runs needing context back to their start; both return an offset and an error. [Text_Buffer](text-buffer.md) re-exports them with `grapheme_count`, which UI shares, hit testing keeping replacement bytes for malformed text.
 
-## Segmenting
+`code_point_width(cp)` is a code point's terminal columns: 0 for marks, format and control characters, line and paragraph separators and Hangul vowel and final jamo, 2 for East Asian Wide and Fullwidth and emoji presented as emoji, and 1 for the rest, ambiguous ones included as most terminals draw them, and 1 for non-scalar values. `string_width` sums them like `wcswidth`, so every part of a joined emoji or flag counts, and fails on invalid UTF-8 or text over `max_size`. `width_data.jai` is generated from `EastAsianWidth.txt`, the emoji data, `UnicodeData.txt` and the grapheme break property, and `width_conformance` recomputes every code point from those.
 
-`segments(text, kind)` borrows the input and allocates nothing. `next_segment` returns half-open byte offsets. Check the iterator's `error` after the end of input, because malformed UTF-8 may be detected during lookahead, before the current segment is returned.
+## Cost and requirements
 
-- Word segments include whitespace and punctuation.
-- Sentence rules include closing punctuation and trailing whitespace. They do not interpret abbreviations semantically.
-- `.LINE` segments end where a line may break, after any spaces. The iterator's `mandatory` is true when a segment ends at a hard line break. Scripts written without spaces, such as Thai, break only at spaces, since the module has no dictionary.
-
-```jai
-text := "Hello, world!\nBye";
-iter := segments(text, .LINE);
-while true {
-    start, end, more := next_segment(*iter);
-    if !more break;
-    // "Hello, " then "world!\n" (iter.mandatory is true) then "Bye"
-}
-```
-
-## Bidirectional text
-
-`bidi_levels(text, direction)` resolves the embedding level of every byte, splitting the text into paragraphs at paragraph separators; free the result with `free`. A line of one paragraph, once you know where it ends, goes to `bidi_runs`, which appends the line's runs in the order they show from left to right. A run with an odd level reads right to left.
-
-```jai
-levels, error := bidi_levels("abc \xd7\x90\xd7\x91", .AUTO);
-defer free(*levels);
-runs: [..] Bidi_Run;
-defer array_free(runs);
-bidi_runs(levels, 0, levels.text.count, *runs); // 0..4 at level 0, then 4..8 at level 1
-```
-
-`bidi_class(cp)` gives a character's class. Mirrored glyphs are the shaper's job.
-
-The line break and bidi table, `layout_data.jai`, comes from the same generator. The conformance tests run `LineBreakTest.txt`, `BidiTest.txt` and `BidiCharacterTest.txt` in full.
-
-## Graphemes
-
-`next_grapheme` accepts a known boundary. `previous_grapheme` backs up to a guaranteed boundary and uses the same forward rules; regional-indicator runs can require context back to their start. Both return an offset and an error.
-
-`Text_Buffer` re-exports these helpers and `grapheme_count`, and UI uses that shared implementation. UI hit testing keeps replacement-byte rendering for malformed text.
-
-## Column width
-
-`code_point_width(cp)` is how many terminal columns a code point takes: 0 for marks, format and control characters, line and paragraph separators and the Hangul vowel and final jamo; 2 for East Asian Wide and Fullwidth characters and emoji with emoji presentation; 1 for everything else (Ambiguous included, as most terminals draw it). Values that are not scalar values take 1, like the replacement character. `string_width(text)` adds them up like `wcswidth`, so a joined emoji sequence or a flag counts every part; it fails on invalid UTF-8 or text over `max_size`. The table, `width_data.jai`, comes from `EastAsianWidth.txt`, the emoji data, `UnicodeData.txt` and the grapheme break property by the same generator, and `width_conformance` recomputes every code point from those files.
-
-## Requirements
-
-The runtime uses `Basic` for builders, arrays and allocation, and `Unicode` for strict UTF-8 decoding and encoding into caller storage. It needs no external runtime libraries.
-
-Table generation and suite extraction use Python's standard library, `tools/toolkit/download.py` through the Regex generator, and the pinned UCD archive. Unicode data notices are in `stdlib/Extensions/Unicode/LICENSE.txt`. Downloads live in the toolkit cache (`XDG_CACHE_HOME`); the suites live under `target/`, or `JACKET_OUTPUT_DIR`.
-
-## Normalization and segmentation cost
-
-- Normalization expands generated recursive decompositions, handles Hangul algorithmically, stably orders combining runs with counting sort, then composes eligible pairs. A disordered run of thousands of marks takes linear work.
-- Sentence lookahead is cached, so long whitespace and punctuation runs stay linear.
+Normalizing expands generated recursive decompositions, handles Hangul algorithmically, orders combining runs stably by counting sort and composes eligible pairs, so a disordered run of thousands of marks is linear, and sentence lookahead is cached, so long runs of spaces and punctuation are too. The runtime uses `Basic` and `Unicode` (strict UTF-8 into your storage) and no external libraries. Generating the tables and extracting the suites use Python's standard library, `tools/toolkit/download.py` through the Regex generator and the pinned UCD archive, downloads going to the toolkit cache (`XDG_CACHE_HOME`) and suites under `target/` or `JACKET_OUTPUT_DIR`. Data notices are in `stdlib/Extensions/Unicode/LICENSE.txt`.
