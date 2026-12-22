@@ -322,7 +322,7 @@ Foo = { git = "github.com/someone/repo", version = "^1.2.0", path = "modules/rep
 - The module is imported as `Foo`, the name of its folder, or by its path below its module root when it is nested. A workspace member whose package name differs from its folder's name is refused. Without `#Module`, a repository with a module at its root, or only one under `modules/`, is added as before; one with several and none at its root fails and lists them.
 - Modules from one repository share one submodule, under `modules/<repo>`, and so share one commit. `repo#Bar` joins the checkout only if a release of it is tagged on the checkout's commit. A repository that tags the whole repository (`v1.2.0`) satisfies this for every module. A repository that tags each module (`Foo-v1.2.0`, `Bar-v0.3.0`) is read by that prefix, which `add` sets as `tag-prefix` when it sees such tags; tag lockstep releases of several modules on the same commit.
 - `update` moves every module of a repository together, and fails naming both if their newest versions are on different commits. `remove` deletes the submodule with the last module that uses it.
-- [Sharing](#shared-dependencies-dedupe) treats each module as a dependency of its own, so a module needed by two packages is one copy. What a module's workspace member requires in its own `[dependencies]` is not shared; the repository root's `[dependencies]` are.
+- [Sharing](#shared-dependencies-dedupe) treats each module as a dependency of its own, so a module needed by two packages is one copy. A module's requirements are those of the repository root's `[dependencies]` and of its own workspace member's; the member's entry wins a name both have.
 
 ## Settings and environment variables
 

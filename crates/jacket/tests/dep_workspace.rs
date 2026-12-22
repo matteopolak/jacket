@@ -424,3 +424,46 @@ fn a_module_root_outside_the_repository_is_refused_naming_the_file() {
         run.err
     );
 }
+
+/// A module taken alone from a repository brings what its own member requires, not only what the
+/// repository's root does.
+#[test]
+fn a_members_dependencies_reach_a_program_that_takes_only_that_module() {
+    let project = project();
+    let bar = Origin::new(
+        project.root.path(),
+        "needed",
+        &[("module.jai", "needed :: 3;\n")],
+    );
+
+    bar.tag("v1.2.0");
+    let origin = Origin::new(
+        project.root.path(),
+        "parts",
+        &[("jacket.toml", "[workspace]\nmembers = [\"modules/*\"]\n")],
+    );
+    let manifest = format!(
+        "[package]\nname = \"Foo\"\n\n[dependencies]\nneeded = {{ git = \"{}\", version = \"^1\" }}\n",
+        bar.url()
+    );
+
+    origin.release(
+        "v1.0.0",
+        &[
+            ("modules/Foo/jacket.toml", &manifest),
+            (
+                "modules/Foo/module.jai",
+                "#import \"needed\";\nfoo :: needed;\n",
+            ),
+        ],
+    );
+
+    let run = project.jacket(&["dep", "add", &format!("{}#Foo", origin.url())]);
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    let toml = project.toml();
+
+    assert!(toml.contains("needed = { git = "), "{toml}");
+    assert!(toml.contains("shared = true"), "{toml}");
+    assert!(project.dir.join("modules/needed/module.jai").is_file());
+}

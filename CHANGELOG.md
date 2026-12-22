@@ -236,6 +236,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 #### Tools and editors
 
 - `jacket check` accepts a library whose `module.jai` has `#module_parameters`.
+- `jacket dep` shares what a workspace member's own `[dependencies]` require when a program takes only that module.
 - `jacket check` no longer warns that it writes no output, so a new project checks cleanly.
 - `unused_parameter` no longer reports a `using` parameter whose members are used.
 - `jailint` no longer misses findings in unit test files beside another system's, or named alone.

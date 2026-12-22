@@ -139,6 +139,29 @@ pub(super) fn candidates(reading: &Reading, needs: &[Need], tags: &[RemoteTag]) 
 /// checked out, so what it asks for is unknown.
 fn gather(ctx: &Ctx, project: &Project) -> Result<(BTreeMap<String, Vec<Need>>, bool)> {
     let mut needs: BTreeMap<String, Vec<Need>> = BTreeMap::new();
+    let (manifests, unread) = manifests(ctx, project)?;
+
+    for (by, dependencies) in manifests {
+        for (name, entry) in dependencies {
+            if name != import_name(&by)
+                && let Ok(need) = Need::new(by.clone(), entry)
+            {
+                needs.entry(name).or_default().push(need);
+            }
+        }
+    }
+
+    Ok((needs, unread))
+}
+
+/// What the manifests of each checked-out entry require, by entry, and whether some entry is not
+/// checked out. A module taken from a workspace repository has the requirements of its
+/// repository's root and of its own member, whose entry wins a name both have.
+pub(super) fn manifests(
+    ctx: &Ctx,
+    project: &Project,
+) -> Result<(Vec<(String, BTreeMap<String, Dependency>)>, bool)> {
+    let mut found = Vec::new();
     let mut unread = false;
 
     for (by, entry) in &project.config.dependencies {
@@ -149,21 +172,27 @@ fn gather(ctx: &Ctx, project: &Project) -> Result<(BTreeMap<String, Vec<Need>>, 
             continue;
         }
 
-        let Some(manifest) = package::read(&path.under(&project.dir)).map_err(DepError::new)?
-        else {
-            continue;
-        };
+        let checkout = path.under(&project.dir);
+        let mut dependencies = package::read(&checkout)
+            .map_err(DepError::new)?
+            .unwrap_or_default()
+            .dependencies;
+        let member = entry.module.as_deref().and_then(|module| {
+            jacket_config::workspace::member_of(&jacket_config::Disk, &checkout, module)
+        });
 
-        for (name, entry) in manifest.dependencies {
-            if name != import_name(by)
-                && let Ok(need) = Need::new(by.clone(), entry)
-            {
-                needs.entry(name).or_default().push(need);
-            }
+        if let Some(member) = member {
+            dependencies.extend(
+                package::read_member(&member)
+                    .map_err(|why| DepError::new(format!("{by}: {why}")))?
+                    .dependencies,
+            );
         }
+
+        found.push((by.clone(), dependencies));
     }
 
-    Ok((needs, unread))
+    Ok((found, unread))
 }
 
 /// The project's commit for each submodule path.
