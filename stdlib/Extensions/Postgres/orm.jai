@@ -156,7 +156,7 @@ copy_many :: (db: $D, values: [] $T) -> s64, Pg_Error {
 // - parents: the rows to load for.
 // - relation: the name of the `@pg_has_many` relation.
 // - call: the code of the call, which lets the query text be checked while compiling. Leave the default.
-load_many :: (db: $D, parents: [] $T, $relation: string, $call := #caller_code) -> Loaded_Many(#insert,scope(call) #run orm_relation_target(T, relation, .HAS_MANY)), Pg_Error #expand {
+load_many :: (db: $D, parents: [] $T, $relation: string, $call := #caller_code) -> Loaded_Many(#insert,scope(call) #run orm_relation_target(T, relation, .HAS_MANY, call)), Pg_Error #expand {
     #insert #run orm_load_code(T, relation, .HAS_MANY, "", orm_project_argument(call));
 }
 
@@ -166,7 +166,7 @@ load_many :: (db: $D, parents: [] $T, $relation: string, $call := #caller_code) 
 // - parents: the rows to load for.
 // - relation: the name of the `@pg_belongs_to` relation.
 // - call: the code of the call, which lets the query text be checked while compiling. Leave the default.
-load_one :: (db: $D, parents: [] $T, $relation: string, $call := #caller_code) -> Loaded_One(#insert,scope(call) #run orm_relation_target(T, relation, .BELONGS_TO)), Pg_Error #expand {
+load_one :: (db: $D, parents: [] $T, $relation: string, $call := #caller_code) -> Loaded_One(#insert,scope(call) #run orm_relation_target(T, relation, .BELONGS_TO, call)), Pg_Error #expand {
     #insert #run orm_load_code(T, relation, .BELONGS_TO, "", orm_project_argument(call));
 }
 
@@ -483,7 +483,7 @@ orm_parameter :: (sql: *Orm_Sql, node: *Code_Node, wrap := "") {
 }
 
 // The struct a relation leads to, as text to insert where the call was written.
-orm_relation_target :: (T: Type, name: string, kind: Orm_Relation_Kind) -> string {
+orm_relation_target :: (T: Type, name: string, kind: Orm_Relation_Kind, call: Code) -> string {
     relation, problem := orm_relation(T, name);
 
     if !problem && relation.kind == .NONE problem = tprint("% has no relation \"%\"", T, name);
@@ -495,7 +495,7 @@ orm_relation_target :: (T: Type, name: string, kind: Orm_Relation_Kind) -> strin
     if !problem && relation.own_columns.count != relation.target_columns.count problem = tprint("%.%: the relation note pairs % columns with %", T, name, relation.own_columns.count, relation.target_columns.count);
 
     if problem {
-        compiler_report(problem);
+        compiler_report(problem, node_location(call_of(call)));
         return "void";
     }
 
