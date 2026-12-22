@@ -59,6 +59,15 @@ is_ident_char :: inline (c: u8) -> bool {
     return is_ident_start(c) || is_digit(c);
 }
 
+// U+00A0, the no-break space: a blank, though its bytes are otherwise read as a name's.
+is_no_break_space :: inline (src: string, at: s64) -> bool {
+    return at >= 0 && at + 1 < src.count && src[at] == 0xc2 && src[at + 1] == 0xa0;
+}
+
+name_continues :: inline (src: string, at: s64) -> bool {
+    return is_ident_char(src[at]) && !is_no_break_space(src, at);
+}
+
 is_digit :: inline (c: u8) -> bool {
     return c >= #char "0" && c <= #char "9";
 }
@@ -109,7 +118,7 @@ lex :: (src: string) -> Lex_Result { // jailint: allow(cognitive_complexity)
             } else if c == #char "\t" {
                 column += 4;
                 at += 1;
-            } else if c == 0xc2 && peek(1) == 0xa0 {
+            } else if is_no_break_space(src, at) {
                 column += 1;
                 at += 2;
             } else {
@@ -167,7 +176,7 @@ lex :: (src: string) -> Lex_Result { // jailint: allow(cognitive_complexity)
             while at < src.count && src[at] == #char "\\" {
                 skip := 1;
                 while at + skip < src.count && (src[at + skip] == #char " " || src[at + skip] == #char "\t") skip += 1;
-                if at + skip >= src.count || !is_ident_char(src[at + skip]) break;
+                if at + skip >= src.count || !name_continues(src, at + skip) break;
 
                 at += skip;
                 lex_ident(src, *at);
@@ -338,13 +347,13 @@ block_comment_end :: (src: string, start: s64) -> s64 {
 #scope_file
 
 lex_ident :: (src: string, at: *s64) {
-    while at.* < src.count && is_ident_char(src[at.*]) at.* += 1;
+    while at.* < src.count && name_continues(src, at.*) at.* += 1;
 }
 
 directive_follows :: (src: string, at: s64) -> bool {
     skip := at + 1;
     while skip < src.count && (src[skip] == #char " " || src[skip] == #char "\t") skip += 1;
-    return skip < src.count && is_ident_start(src[skip]);
+    return skip < src.count && is_ident_start(src[skip]) && !is_no_break_space(src, skip);
 }
 
 // `.5` is a float literal unless the dot continues an expression (`x.5`, `1..5`).
@@ -354,6 +363,8 @@ at_leading_dot_float :: (src: string, at: s64) -> bool {
 
     prev := src[at - 1];
     if prev == #char ")" return closes_cast(src, at - 1);
+
+    if is_no_break_space(src, at - 2) return true;
 
     return !(is_ident_char(prev) || prev == #char "]" || prev == #char "." || prev == #char "\"");
 }
@@ -382,7 +393,7 @@ closes_cast :: (src: string, close: s64) -> bool {
 
     while true {
         start := end;
-        while start > 0 && is_ident_char(src[start - 1]) start -= 1;
+        while start > 0 && is_ident_char(src[start - 1]) && !is_no_break_space(src, start - 2) start -= 1;
 
         if start == end return false;
         if string.{ end - start, src.data + start } == "cast" return true;
@@ -399,7 +410,16 @@ closes_cast :: (src: string, close: s64) -> bool {
 // Where the spaces and tabs that end at `end` start.
 before_blanks :: (src: string, end: s64) -> s64 {
     start := end;
-    while start > 0 && (src[start - 1] == #char " " || src[start - 1] == #char "\t") start -= 1;
+
+    for 0..end {
+        if start > 0 && (src[start - 1] == #char " " || src[start - 1] == #char "\t") {
+            start -= 1;
+        } else if is_no_break_space(src, start - 2) {
+            start -= 2;
+        } else {
+            break;
+        }
+    }
 
     return start;
 }
@@ -431,7 +451,7 @@ lex_number :: (src: string, at: *s64) {
         } else if c == #char "." && !is_float && is_digit(peek(1)) {
             is_float = true;
             i += 1;
-        } else if c == #char "." && !is_float && peek(1) != #char "." && !is_ident_start(peek(1)) {
+        } else if c == #char "." && !is_float && peek(1) != #char "." && (!is_ident_start(peek(1)) || is_no_break_space(src, i + 1)) {
             is_float = true;
             i += 1;
         } else if (c == #char "e" || c == #char "E") && (is_digit(peek(1)) || ((peek(1) == #char "-" || peek(1) == #char "+") && is_digit(peek(2)))) {
@@ -461,13 +481,13 @@ lex_here_string :: (src: string, at: *s64) -> ok: bool, body: s64 {
         if i < src.count && src[i] == #char "\\" {
             i += 2;
         } else {
-            while i < src.count && is_ident_char(src[i]) i += 1;
+            while i < src.count && name_continues(src, i) i += 1;
         }
     }
 
     tag_start := i;
 
-    while i < src.count && is_ident_char(src[i]) i += 1;
+    while i < src.count && name_continues(src, i) i += 1;
 
     tag := slice(src, tag_start, i - tag_start);
     if !tag.count return false, 0;
@@ -484,7 +504,7 @@ lex_here_string :: (src: string, at: *s64) -> ok: bool, body: s64 {
         while indent < line_end && (src[indent] == #char " " || src[indent] == #char "\t") indent += 1;
 
         rest := slice(src, indent, line_end - indent);
-        if begins_with(rest, tag) && (rest.count == tag.count || !is_ident_char(rest[tag.count])) {
+        if begins_with(rest, tag) && (rest.count == tag.count || !name_continues(rest, tag.count)) {
             at.* = indent + tag.count;
             return true, body;
         }

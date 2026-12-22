@@ -339,9 +339,10 @@ pub fn is_reserved(name: &str) -> bool {
     RESERVED.get_or_init(|| reserved().collect()).contains(name)
 }
 
-/// Whether `c` can continue an identifier: the lexer takes every non-ASCII character as one.
+/// Whether `c` can continue an identifier: the lexer takes every non-ASCII character as one,
+/// but the no-break space, which is a blank.
 pub fn is_identifier_char(c: char) -> bool {
-    c.is_ascii_alphanumeric() || c == '_' || !c.is_ascii()
+    c.is_ascii_alphanumeric() || c == '_' || !c.is_ascii() && c != '\u{a0}'
 }
 
 /// Whether `name` lexes as one identifier (it may still be a reserved word).

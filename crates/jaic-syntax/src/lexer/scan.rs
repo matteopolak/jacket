@@ -143,6 +143,46 @@ static IDENT_CHAR: [bool; 256] = {
     table
 };
 
+/// `IDENT_CHAR` without `0xC2`, the first byte of a no-break space, so that the one-lookup run
+/// over a name stops there too.
+static IDENT_RUN: [bool; 256] = {
+    let mut table = IDENT_CHAR;
+
+    table[0xc2] = false;
+    table
+};
+
+/// Whether the bytes of `src` at `at` are U+00A0, the no-break space, which is a blank.
+pub(super) fn is_no_break_space(src: &[u8], at: usize) -> bool {
+    src.get(at) == Some(&0xc2) && src.get(at + 1) == Some(&0xa0)
+}
+
+/// Where the name that reaches `at` ends: at the first byte that cannot continue one, or at a
+/// no-break space.
+#[inline]
+pub(super) fn word_end(src: &[u8], mut at: usize) -> usize {
+    loop {
+        let rest = &src[at..];
+
+        at += rest
+            .iter()
+            .position(|&c| !IDENT_RUN[c as usize])
+            .unwrap_or(rest.len());
+
+        // `µ` and the rest of U+0080 to U+00BF start with that byte too.
+        if src.get(at) != Some(&0xc2) || is_no_break_space(src, at) {
+            return at;
+        }
+
+        at += 2;
+    }
+}
+
+/// Whether a name can start at `at`.
+pub(super) fn starts_name(src: &[u8], at: usize) -> bool {
+    src.get(at).copied().is_some_and(is_ident_start) && !is_no_break_space(src, at)
+}
+
 /// `Sym::intern`, through the thread's cache when the lexer holds it.
 #[inline(always)]
 fn intern(local: &mut Option<&mut Local<'_>>, text: &str) -> Sym {
@@ -581,7 +621,7 @@ impl<'a> Lexer<'a> {
             return false;
         }
 
-        let after_operand = self.at > 0 && {
+        let after_operand = self.at > 0 && !self.src[..self.at].ends_with(&[0xc2, 0xa0]) && {
             let prev = self.src[self.at - 1];
 
             is_ident_char(prev)
@@ -623,7 +663,10 @@ impl<'a> Lexer<'a> {
         loop {
             let mut start = end;
 
-            while start > 0 && is_ident_char(self.src[start - 1]) {
+            while start > 0
+                && is_ident_char(self.src[start - 1])
+                && !self.src[..start].ends_with(&[0xc2, 0xa0])
+            {
                 start -= 1;
             }
 
@@ -641,24 +684,24 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    /// Where the spaces and tabs that end at `end` start.
+    /// Where the blanks that end at `end` start.
     fn before_blanks(&self, mut end: usize) -> usize {
-        while end > 0 && matches!(self.src[end - 1], b' ' | b'\t') {
-            end -= 1;
+        loop {
+            if end > 0 && matches!(self.src[end - 1], b' ' | b'\t') {
+                end -= 1;
+            } else if self.src[..end].ends_with(&[0xc2, 0xa0]) {
+                end -= 2;
+            } else {
+                return end;
+            }
         }
-
-        end
     }
 
     fn ident(&mut self) -> &'a str {
         let s = self.at;
-        let rest = &self.src[s..];
 
-        self.at += rest
-            .iter()
-            .position(|&c| !is_ident_char(c))
-            .unwrap_or(rest.len());
-        // Identifiers end at an ASCII byte (or the end), so this is a char boundary.
+        self.at = word_end(self.src, s);
+        // Identifiers end at an ASCII byte, a no-break space or the end: a char boundary.
         self.text.get(s..self.at).unwrap_or("?")
     }
 
@@ -683,7 +726,7 @@ impl<'a> Lexer<'a> {
 
             self.at += skip;
 
-            if !is_ident_char(self.peek(0)) {
+            if word_end(self.src, self.at) == self.at {
                 break;
             }
 
@@ -964,7 +1007,7 @@ impl<'a> Lexer<'a> {
             } else if ch == b'.'
                 && !is_float
                 && self.peek(1) != b'.'
-                && !is_ident_start(self.peek(1))
+                && !starts_name(self.src, self.at + 1)
             {
                 // `1.` is a float literal; `1..2` is a range; `1.foo` is a member access.
                 is_float = true;
@@ -1276,8 +1319,7 @@ impl<'a> Lexer<'a> {
                 .count();
             let trimmed = &line[indent..];
 
-            if trimmed.starts_with(tag) && trimmed.get(tag.len()).is_none_or(|&c| !is_ident_char(c))
-            {
+            if trimmed.starts_with(tag) && word_end(trimmed, tag.len()) == tag.len() {
                 // Every line ending, including the one before the terminator line, is part of
                 // the string, normalized to `\n` (`\r\n` with `#string,cr`).
                 let mut body = Vec::with_capacity(self.at - body_start);

@@ -11,7 +11,7 @@ use std::ops::Range;
 
 use super::here;
 use super::punct::{P, match_punct};
-use super::scan::{is_ident_char, is_ident_start, note_end};
+use super::scan::{is_ident_char, is_ident_start, note_end, word_end};
 
 /// A table of the bytes a scan stops at.
 const fn stops(bytes: &[u8]) -> [bool; 256] {
@@ -197,11 +197,7 @@ impl<'a> Scan<'a> {
                         continue;
                     }
 
-                    let mut end = name;
-
-                    while src.get(end).copied().is_some_and(is_ident_char) {
-                        end += 1;
-                    }
+                    let end = word_end(src, name);
 
                     if &src[name..end] == b"string" {
                         self.token(here_string_end(src, end)?);
@@ -314,7 +310,7 @@ fn here_string_end(src: &[u8], from: usize) -> Option<usize> {
             .count();
         let trimmed = &line[indent..];
 
-        if trimmed.starts_with(tag) && trimmed.get(tag.len()).is_none_or(|&c| !is_ident_char(c)) {
+        if trimmed.starts_with(tag) && word_end(trimmed, tag.len()) == tag.len() {
             return Some(at + indent + tag.len());
         }
 
@@ -553,11 +549,7 @@ pub fn identifier_counts(text: &str) -> Option<Vec<(&str, usize)>> {
                 continue;
             }
 
-            let end = at
-                + src[at..to]
-                    .iter()
-                    .take_while(|&&b| is_ident_char(b))
-                    .count();
+            let end = word_end(&src[..to], at);
 
             // A word that starts with a digit is a number.
             if !src[at].is_ascii_digit() {
@@ -638,11 +630,7 @@ pub fn identifier_counts(text: &str) -> Option<Vec<(&str, usize)>> {
                 }
 
                 words(plain, stop);
-                let mut end = name;
-
-                while src.get(end).copied().is_some_and(is_ident_char) {
-                    end += 1;
-                }
+                let end = word_end(src, name);
 
                 at = if &src[name..end] == b"string" {
                     here_string_end(src, end)?

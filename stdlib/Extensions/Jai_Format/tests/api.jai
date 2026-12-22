@@ -51,6 +51,11 @@ main :: () {
     assert(again_ok && again == formatted);
     assert(tokens_equivalent(SOURCE, formatted), "the formatted text has other tokens");
 
+    // A no-break space right after a name ends it, as before a token.
+    spaced, spaced_failure := format_source("main :: () {\n    z\xc2\xa0:= 1;\n}\n");
+
+    assert(spaced_failure.kind == .NONE && spaced == "main :: () {\n    z := 1;\n}\n", spaced);
+
     config, failure_config_ok := parse_config("[format]\nindent-width = 2 # browser setting\n");
     config_ok := failure_config_ok.kind == .NONE;
     config_error := error_text(failure_config_ok);

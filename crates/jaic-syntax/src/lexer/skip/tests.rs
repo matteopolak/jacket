@@ -318,6 +318,17 @@ fn identifiers_after_a_no_break_space_are_counted() {
     assert_eq!(counts, [("a", 2), ("b", 1)]);
 }
 
+/// A no-break space after a name ends it, while `µ`, whose first byte is the same, does not.
+#[test]
+fn a_no_break_space_ends_a_name() {
+    let text = "a\u{a0}:= µs\u{a0}+ a\u{a0};";
+
+    let mut counts = identifier_counts(text).unwrap();
+
+    counts.sort_unstable();
+    assert_eq!(counts, [("a", 2), ("µs", 1)]);
+}
+
 #[test]
 fn identifiers_are_not_counted_in_text_the_scan_cannot_follow() {
     for text in ["a := \"open;", "a /* open", "a\\_b := 1;", "a := @\"open"] {

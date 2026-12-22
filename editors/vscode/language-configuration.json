@@ -34,7 +34,7 @@
       "end": "^\\s*//\\s*#?endregion\\b"
     }
   },
-  "wordPattern": "(\\d[\\d_]*(?:\\.[\\d_]+)?(?:[eE][+-]?\\d+)?)|([A-Za-z_\\u0080-\\uFFFF][A-Za-z0-9_\\u0080-\\uFFFF]*)|(#[A-Za-z_][A-Za-z0-9_]*)",
+  "wordPattern": "(\\d[\\d_]*(?:\\.[\\d_]+)?(?:[eE][+-]?\\d+)?)|([A-Za-z_\\u0080-\\u009F\\u00A1-\\uFFFF][A-Za-z0-9_\\u0080-\\u009F\\u00A1-\\uFFFF]*)|(#[A-Za-z_][A-Za-z0-9_]*)",
   "indentationRules": {
     "increaseIndentPattern": "^((?!//).)*(\\{[^}\"'`]*|\\([^)\"'`]*|\\[[^\\]\"'`]*)$",
     "decreaseIndentPattern": "^\\s*[}\\])]"
