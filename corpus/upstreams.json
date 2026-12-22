@@ -9471,6 +9471,31 @@
       "cases": [
         {"id": "recent-jai-closure-main", "path": "Stuart-Mouse--jai-closure/closure.jai", "mode": "check", "review": "pending"}
       ]
+    },
+    {
+      "repository": "weirdcodingdude/auto-youtube-downloader-thingy",
+      "revision": "c98153da3189ffe6ce1bd7cada62968bc6e390df",
+      "latest_jai_change": "2026-12-21T17:30:29-05:00",
+      "source_of_truth": "https://github.com/weirdcodingdude/auto-youtube-downloader-thingy/tree/c98153da3189ffe6ce1bd7cada62968bc6e390df",
+      "selection": "recent-source",
+      "file_count": 13,
+      "cases": [
+        {"id": "recent-auto-youtube-downloader-first", "path": "weirdcodingdude--auto-youtube-downloader-thingy/src/first.jai", "mode": "check", "args": ["-os", "windows"], "review": "pending", "why_check": "a Windows program that opens a window"},
+        {"id": "recent-auto-youtube-downloader-build", "disabled": "needs-platform: src/build.jai:79 runs Windows_Resources procedures at compile time, so it only builds on Windows", "path": "weirdcodingdude--auto-youtube-downloader-thingy/src/build.jai", "mode": "check", "review": "pending"}
+      ]
+    },
+    {
+      "repository": "yasinkaraaslan/sdk.jai",
+      "revision": "e881474e858358808f52151d38b10206ad8dd034",
+      "latest_jai_change": "2026-12-21T13:51:20+03:00",
+      "source_of_truth": "https://github.com/yasinkaraaslan/sdk.jai/tree/e881474e858358808f52151d38b10206ad8dd034",
+      "selection": "recent-source",
+      "file_count": 7,
+      "cases": [
+        {"id": "recent-sdk-jai-example-build", "path": "yasinkaraaslan--sdk.jai/example/build.jai", "mode": "check", "review": "pending", "why_check": "its #run cross-builds with SDKs that sdk.jai downloads"},
+        {"id": "recent-sdk-jai-example-main", "path": "yasinkaraaslan--sdk.jai/example/main.jai", "mode": "check", "review": "pending"},
+        {"id": "recent-sdk-jai-installer", "disabled": "needs-data: sdk.jai's top-level #run is the installer: it exits 1 without a target, and with one it downloads SDKs", "path": "yasinkaraaslan--sdk.jai/sdk.jai", "mode": "check", "review": "pending"}
+      ]
     }
   ]
 }
