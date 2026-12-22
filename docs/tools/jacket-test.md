@@ -106,7 +106,7 @@ Notes go after the body. A golden or compile-fail file, or every test of a unit 
 | `@allow_leaks` | the tracking allocator reports no leaks |
 | `@args("a", "b $TEMP/x")` | golden: program arguments. `$TEMP` is a fresh folder, `$DIR` the test file's folder, `${NAME}` an environment variable (must be set, so a missing input is never a silent pass) |
 | `@warns("text")` | golden: the compiler must warn with this text |
-| `@check_only` | golden: only type-check |
+| `@check_only` | golden: only type-check, so another target needs no runner for it |
 | `@compile_fail` | file header only: the file is a compile-fail test |
 
 `--needs` and the `JACKET_NEEDS` variable, a comma-separated list, name the capabilities the machine has; a run has both together, and `[test] needs` applies when neither is given. Every program the run starts gets the list in `JACKET_NEEDS`, so a program can ask `needs_declared("gpu")` (`Extensions/System`) and fail, not skip, when a device the run promised is missing.

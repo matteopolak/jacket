@@ -100,8 +100,8 @@ impl Case {
             .then_some("it runs a host program; a board target runs unit tests only")
     }
 
-    /// Whether it only compiles, so it runs on any target (compile-fail tests, `no_run` and
-    /// `compile_fail` doc tests).
+    /// Whether it only compiles, so it runs on any target (compile-fail tests, golden tests
+    /// marked `check_only`, `no_run` and `compile_fail` doc tests).
     fn compiles_only(&self, roots: &[discover::Root], check_only: bool) -> bool {
         match self.doc {
             Some(doc) => {
@@ -111,7 +111,7 @@ impl Case {
                         doctest::Mode::Run | doctest::Mode::ShouldFail
                     )
             }
-            None => check_only || self.kind == Kind::CompileFail,
+            None => check_only || self.options.check_only || self.kind == Kind::CompileFail,
         }
     }
 }
