@@ -54,7 +54,7 @@ Using `context` in a construct that has no context is a compile error. Taking th
 
 ## Pushing a context
 
-`push_context` makes the given context current. A context passed to it is taken by value. The pushed context is in effect inside the braces that follow, and when that scope closes, the prior context becomes current again.[42][43][44]
+`push_context` makes the given context current. A context passed to it is taken by value, so what the block changes is not written back; a pointer to a context is used as it is. The pushed context is in effect inside the braces that follow, and when that scope closes, the prior context becomes current again.[42][43][44]
 
 A `#context` scope makes the selected context the global context while the scope lasts, and it applies on that thread. A custom context may hold members that are set before it is pushed. Code in the pushed scope can read such a member through the context rather than through a global variable. The following sets `current_level_set` on `new_context` and then pushes it.[45][46]
 

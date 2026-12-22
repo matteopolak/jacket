@@ -119,6 +119,30 @@ main :: () {
 
     assert(read_depth() == 7, "popped at the end of the block");
 
+    // ctx.8: a context value is copied when pushed; a pointer to one is used as it is.
+    {
+        ctx := context;
+        ctx.depth = 20;
+        push_context ctx {
+            context.depth = 21;
+        }
+
+        assert(ctx.depth == 20, "the block changed its own copy");
+
+        push_context *ctx {
+            context.depth = 22;
+        }
+
+        assert(ctx.depth == 22, "the block changed the context pointed to");
+
+        {
+            push_context,defer_pop ctx;
+            context.depth = 23;
+        }
+
+        assert(ctx.depth == 22, "defer_pop copies too");
+    }
+
     // ctx.10: a #c_call body can establish a context with push_context.
     assert(c_side() == 7, "#Context defaults inside #c_call");
 

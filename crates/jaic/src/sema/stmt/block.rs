@@ -4,7 +4,7 @@ use crate::diagnostics::Code;
 use crate::ide::Recorder;
 use crate::ide::StmtRecovery;
 use crate::ir::Ty;
-use crate::sema::lower::{DeferAction, DeferEntry, FnCtx, Operand};
+use crate::sema::lower::{DeferAction, DeferEntry, FnCtx};
 use crate::sema::scope::{EntityKind, ScopeKind};
 use crate::sema::{Arc, Compiler, Diagnostic, Result, ScopeId, Span, ast, err, scope};
 
@@ -277,64 +277,46 @@ impl Compiler {
         f: &mut FnCtx,
         scope: ScopeId,
         context: &ast::Expr,
-        bare: bool,
         span: Span,
     ) -> Result<crate::ir::Val> {
         let ctx_ty = self.context_type(span)?;
-        let op = if matches!(context.kind, E::Context) && f.context_binding().is_none() {
+        let size = self.size_of(ctx_ty, span)?;
+        let align = self.align_of(ctx_ty, span)?;
+
+        if matches!(context.kind, E::Context) && f.context_binding().is_none() {
             // `push_context { }` in #c_call code: a fresh default context.
-            let size = self.size_of(ctx_ty, span)?;
-            let align = self.align_of(ctx_ty, span)?;
             let addr = f.b.alloca(size, align);
 
             self.init_default(f, ctx_ty, addr, span)?;
-            Operand::Place {
-                ty: ctx_ty,
-                addr,
-            }
-        } else if bare {
-            // No context named: push a copy of the current one, so what the block changes
-            // stays inside it.
-            let current = self.check_expr(f, scope, context, None)?;
-            let size = self.size_of(ctx_ty, span)?;
-            let align = self.align_of(ctx_ty, span)?;
-            let addr = f.b.alloca(size, align);
-            let (_, from) = self.address_of(f, current, span)?;
 
-            f.b.copy(addr, from, size);
-            f.lifetime_store(addr, from, ctx_ty, span);
-            Operand::Place {
-                ty: ctx_ty,
-                addr,
-            }
-        } else {
-            self.check_expr(f, scope, context, None)?
-        };
-        let op = match op.ty() {
-            t if t == ctx_ty => op,
-            t if self.ty.types.pointee(t) == Some(ctx_ty) => {
-                let (_, p) = self.rvalue(f, op, span)?;
+            return Ok(addr);
+        }
 
-                Operand::Place {
-                    ty: ctx_ty,
-                    addr: p,
-                }
-            }
-            t => {
-                return crate::sema::err_help(
-                    Code::PushContext,
-                    context.span,
-                    format!(
-                        "push_context needs a Context, found {}",
-                        self.ty.types.name(t)
-                    ),
-                    "pass a `Context` value or a pointer to one, such as a modified copy of `context`",
-                );
-            }
-        };
-        let (_, addr) = self.address_of(f, op, span)?;
+        let op = self.check_expr(f, scope, context, None)?;
 
-        Ok(addr)
+        match op.ty() {
+            // A context given by value is copied, so what the block changes stays inside it.
+            // With none named, the copy is of the current one.
+            t if t == ctx_ty => {
+                let addr = f.b.alloca(size, align);
+                let (_, from) = self.address_of(f, op, span)?;
+
+                f.b.copy(addr, from, size);
+                f.lifetime_store(addr, from, ctx_ty, span);
+                Ok(addr)
+            }
+            // A pointer names the context to use.
+            t if self.ty.types.pointee(t) == Some(ctx_ty) => Ok(self.rvalue(f, op, span)?.1),
+            t => crate::sema::err_help(
+                Code::PushContext,
+                context.span,
+                format!(
+                    "push_context needs a Context, found {}",
+                    self.ty.types.name(t)
+                ),
+                "pass a `Context` value or a pointer to one, such as a modified copy of `context`",
+            ),
+        }
     }
 
     /// Declare the names of a local constant declaration in `target` (and `scope`).
@@ -725,7 +707,7 @@ impl Compiler {
             Some(target) => self.scope_cleanup_owner(f, scope, target)?,
             None => Self::caller_cleanup_owner(f, defer.backtick),
         };
-        let addr = self.push_context_addr(f, scope, &defer.context, defer.bare, span)?;
+        let addr = self.push_context_addr(f, scope, &defer.context, span)?;
         let previous = f.lifetime_current_context();
         let saved_slot = f.b.entry_slot(Ty::Ptr, 8, 8, None);
         let saved = previous.unwrap_or_else(|| f.b.iconst(Ty::Ptr, 0));
@@ -758,11 +740,10 @@ impl Compiler {
         let crate::ast::PushContextStmt {
             context,
             body,
-            bare,
             ..
         } = boxed;
         let depth = f.mark_defers(None);
-        let addr = self.push_context_addr(f, scope, context, *bare, span)?;
+        let addr = self.push_context_addr(f, scope, context, span)?;
         let saved = f.lifetime_current_context();
         let saved_slot = f.b.entry_slot(Ty::Ptr, 8, 8, None);
         let previous = saved.unwrap_or_else(|| f.b.iconst(Ty::Ptr, 0));
