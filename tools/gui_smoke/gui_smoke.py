@@ -62,7 +62,7 @@ To add an example, add an `App` to `apps.py` with the arguments that make it ope
 
 ## CI
 
-The `windows-gui` job of `ci.yml` builds `jaic` on `windows-2025`, installs Mesa's OpenGL for the OpenGL examples (the GPU ones use the D3D12 software adapter) and runs the harness over every Windows example with `--budget 40` and the run number as the seed. The `linux-gui` job does the same on `ubuntu-24.04` under Xvfb, with Mesa's lavapipe as the GPU and the packages `setup-unix` installs for every Linux job (libSDL2 among them, which `game2d`'s gamepad code links). Each is selected by the changes that can affect it, like `windows-smoke`, and uploads each program's logs. Run one by hand with `gh workflow run ci.yml -f jobs=windows-gui` or `-f jobs=linux-gui`.
+The `windows-gui` job of `ci.yml` builds `jaic` on `windows-2025`, installs Mesa's OpenGL for the OpenGL examples (the GPU ones use the D3D12 software adapter) and runs the harness over every Windows example with `--budget 40` and the run number as the seed. It first runs `Extensions/Desktop`'s tests, which open real menus and windows. The `linux-gui` job does the same on `ubuntu-24.04` under Xvfb, with Mesa's lavapipe as the GPU and the packages `setup-unix` installs for every Linux job (libSDL2 among them, which `game2d`'s gamepad code links). Each is selected by the changes that can affect it, like `windows-smoke`, and uploads each program's logs. Run one by hand with `gh workflow run ci.yml -f jobs=windows-gui` or `-f jobs=linux-gui`.
 """
 
 import argparse

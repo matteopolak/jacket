@@ -2762,8 +2762,8 @@ jobs:
           cpu: x64
           triple: x86_64-pc-windows-msvc
       - uses: ./.github/actions/native-libs-cache
-      - name: Build jaic with the LLVM backend
-        run: cargo build --release --locked -p jaic-cli --no-default-features --features static-llvm
+      - name: Build jaic with the LLVM backend, and jacket
+        run: cargo build --release --locked -p jaic-cli -p jacket --no-default-features --features static-llvm
       - uses: ./.github/actions/windows-provider
         with:
           cpu: x64
@@ -2774,6 +2774,10 @@ jobs:
         run: python3 tools/native_libs/build_native_libs.py --missing
       - name: Unit tests of the harness
         run: python -u tools/gui_smoke/test_gui_smoke.py
+      - name: Native menus, scale events and closing a window
+        # Extensions/Desktop's tests on the interactive desktop: Windows opens a nested menu itself, the keyboard picks
+        # from it, and real windows close.
+        run: target/x86_64-pc-windows-msvc/release/jacket.exe test --path stdlib/Extensions/Desktop
       - name: Drive the windowed examples
         # A short plan per example: a pointer sweep, a click in each cell of a grid, a visit to each part of the
         # window frame and 40 random steps. The seed is the run number; replay a failure with the same
