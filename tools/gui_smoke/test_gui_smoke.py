@@ -375,6 +375,17 @@ class ExplorerTests(unittest.TestCase):
         self.assertEqual(widgets.Action.from_record(json.loads(json.dumps(action.record()))), action)
 
 
+@unittest.skipUnless(sys.platform == "darwin", "the macOS driver loads Apple's frameworks")
+class MacDriverTests(unittest.TestCase):
+    def test_widgets_are_reached_in_a_window_that_draws_its_own_title_bar(self):
+        import macos
+
+        desktop = type("Window", (), {"bounds": lambda self, window: (10.0, 25.0, 800.0, 684.0)})()
+        origin = macos.MacDesktop.content_origin
+        self.assertEqual(origin(desktop, None, 684), (10, 25))  # an integrated title bar: the content is the window
+        self.assertEqual(origin(desktop, None, 656), (10, 53))  # the system's title bar above the content
+
+
 class SandboxTests(unittest.TestCase):
     @unittest.skipIf(os.name == "nt", "the stand-ins are shell scripts")
     def test_the_terminal_shell_runs_nothing_and_openers_only_record(self):
@@ -420,6 +431,9 @@ class ScreenDesktop(FakeDesktop):
 
     def client_rect(self, window):
         return 100, 50, 200, 100
+
+    def content_origin(self, window, content_height):
+        return 100, 50
 
     def frame_point(self, window, spot):
         return 0, 0

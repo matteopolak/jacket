@@ -349,7 +349,7 @@ class Run:
 
     def screen_point(self, widget):
         window = widget.window if widget.window in self.desktop.windows_of(self.process.pid) else self.window
-        left, top, _, _ = self.desktop.client_rect(window)
+        left, top = self.desktop.content_origin(window, self.report.size[widget.window][1])
         self.desktop.focus(window)
         return left + widget.point[0], top + widget.point[1]
 

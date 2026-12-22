@@ -24,6 +24,11 @@ class Desktop:
         """The drawable area of `window` in screen pixels, as `(x, y, width, height)`."""
         raise NotImplementedError
 
+    def content_origin(self, window, content_height):
+        """The screen point the program's own coordinates start at, given the height it reports for `window`."""
+        x, y, _, _ = self.client_rect(window)
+        return x, y
+
     def frame_point(self, window, spot):
         """A screen point on the part of the frame named by `spot` (a key of `FRAME_SPOTS`)."""
         x, y, w, h = self.client_rect(window)

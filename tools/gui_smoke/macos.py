@@ -180,6 +180,12 @@ class MacDesktop(Desktop):
         x, y, w, h = self.bounds(window)
         return round(x), round(y + TITLE_BAR), round(w), max(round(h - TITLE_BAR), 1)
 
+    def content_origin(self, window, content_height):
+        # A program that draws its own title bar covers the whole window, one with the system's does not: in both, its
+        # content ends at the window's bottom.
+        x, y, _, height = self.bounds(window)
+        return round(x), round(y + height - content_height)
+
     def responsive(self, window, timeout):
         return any(w == window for w in self.windows_of(window[1]))
 
