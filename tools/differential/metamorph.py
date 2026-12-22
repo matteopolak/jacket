@@ -254,6 +254,22 @@ def line_starts(text: str) -> list[int]:
     return starts
 
 
+# What makes the compiler take a file's leading comments to say a tool wrote it, so its lints are off
+# (`Site::generated`).
+GENERATED = re.compile(r"automatically generated|auto-generated|generated (?:by|from|with|only from)|regenerate with|"
+                       r"do not (?:hand-)?edit", re.I)
+
+
+def header_length(lines: list[str]) -> int:
+    """The leading lines that only mean what they do at the top of a file: a `#!` line, and the comments
+    saying the file was generated."""
+    shebang = 1 if lines and lines[0].startswith("#!") else 0
+    end = shebang
+    while end < min(len(lines), 10) and lines[end].lstrip().startswith("//") and "jailint:" not in lines[end]:
+        end += 1
+    return end if any(GENERATED.search(line) for line in lines[shebang:end]) else shebang
+
+
 def analyze(text: str) -> Layout:
     """The lines of `text` and the line ranges its top-level statements occupy.
 
@@ -274,7 +290,7 @@ def analyze(text: str) -> Layout:
     for item in split_items(text, sig):
         lo = bisect.bisect_right(starts, item.start) - 1
         hi = bisect.bisect_right(starts, max(item.start, item.end - 1)) - 1
-        floor = chunks[-1].hi + 1 if chunks else 0
+        floor = chunks[-1].hi + 1 if chunks else header_length(lines)
         while lo - 1 >= floor and lines[lo - 1].lstrip().startswith("//"):
             lo -= 1
         if item.kind == "scope":
@@ -512,6 +528,9 @@ def split(program: Program, rng: random.Random) -> Program | None:
         assignment[rng.choice(movable)] = 1
     origins = source_origin(program, rel, layout)
     stem = rel[:-4] if rel.endswith(".jai") else rel
+    # What makes a generated file one goes with what moves out of it.
+    start = 1 if layout.lines[0].startswith("#!") else 0
+    header = layout.lines[start:header_length(layout.lines)]
     new_files: dict[int, tuple[list[str], list]] = {p: ([], []) for p in range(1, parts + 1)}
     lines, origin, cursor = [], [], 0
     for k, c in enumerate(layout.chunks):
@@ -530,7 +549,7 @@ def split(program: Program, rng: random.Random) -> Program | None:
         if not plines:
             continue
         name = f"{stem}__meta_part{part}.jai"
-        ptext, porigin = join_lines(plines, porigin)
+        ptext, porigin = join_lines(header + plines, origins[start:start + len(header)] + porigin)
         result = result.with_file(name, ptext, porigin)
         loads.append(f'#load "{name.rsplit("/", 1)[-1]}";\n')
     if not loads:
@@ -753,8 +772,8 @@ def add_unused(program: Program, rng: random.Random, modules=UNUSED_MODULES) -> 
 
 
 def first_free_line(layout) -> int:
-    """The first line a new one may go above: a `#!` line is only one while it is first."""
-    return 1 if layout.lines and layout.lines[0].startswith("#!") else 0
+    """The first line a new one may go above: the file's header stays first."""
+    return header_length(layout.lines)
 
 
 @transform("comments")
