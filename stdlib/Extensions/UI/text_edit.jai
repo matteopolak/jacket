@@ -115,9 +115,11 @@ Editor_Options :: struct {
     single_line: bool; // behave as a field: Enter submits and line breaks are refused; `text_field` sets it
 }
 
-// Release the text and its history.
+// Release the edit: its caret, marks and signals, and its text and history when the text is its own. Freeing a view made
+// by `share_text` leaves the shared text alone. Freeing the view that owns a text turns the others into empty edits of
+// their own, so the two may be freed in either order.
 //
-// - edit: the text to release. It is reset to empty.
+// - edit: the edit to release. It is reset to empty.
 //
 // ```jai
 // edit: Text_Edit;
@@ -125,11 +127,15 @@ Editor_Options :: struct {
 // free(*edit);
 // ```
 free :: (edit: *Text_Edit) {
-    if edit.source stop_watching(text_buffer(edit), edit);
+    if edit.source {
+        stop_watching(text_buffer(edit), edit);
+    } else {
+        detach_views(edit);
+        free_buffer(*edit.buffer);
+    }
 
     free(edit.scope);
     free(edit.composition.data);
-    free_buffer(text_buffer(edit));
     array_free(edit.marks);
     edit.* = .{};
 }
@@ -162,7 +168,7 @@ set_contents :: (edit: *Text_Edit, text: string) {
 // its own caret, selection, marks and scroll position. When either one changes the text the other's caret and
 // selection move with it, and its widget repaints. Undo and redo from either view act on the shared history.
 //
-// Free every view that shares a text before the view that owns it.
+// The view and the owner may be freed in either order (see `free`).
 //
 // - view: the view that shows the shared text. Its own text is dropped.
 // - owner: the view that holds the text.
@@ -1343,6 +1349,20 @@ text_range_rect :: (ui: *UI_State, node: *Node, start: int, end: int) -> UI_Rect
 }
 
 #scope_module
+
+// The views that show the text of `owner`, which is about to be freed, go on with an empty text of their own.
+detach_views :: (owner: *Text_Edit) {
+    for owner.buffer.watchers {
+        if it.changed != text_changed || it.data == owner continue;
+
+        view := cast(*Text_Edit) it.data;
+
+        view.source = null;
+        view.cursor = 0;
+        view.anchor = 0;
+        touch(view);
+    }
+}
 
 Editor_Data :: struct {
     edit: *Text_Edit;

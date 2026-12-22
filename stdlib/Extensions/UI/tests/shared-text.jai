@@ -2,6 +2,7 @@
 // its own caret, selection and scroll position, and its caret moves through the other views' edits.
 // The widgets need Window_Type, which has no wasm target.
 #if OS != .WASM {
+    Basic :: #import "Basic";
     #import "Basic";
     #import "Input";
     #import "Extensions/Testing";
@@ -41,6 +42,39 @@
         expect_equal(contents(*app.left), "hello, world");
         expect(text_buffer(*app.left).version > 0);
         expect(text_buffer(*app.right) == *app.left.buffer);
+    } @test
+
+    freeing_a_view_leaves_the_owners_text :: () {
+        app: Two_Views;
+
+        defer free(*app.left);
+
+        views_of(*app, "kept");
+        free(*app.right);
+
+        expect_equal(contents(*app.left), "kept");
+        move_caret(*app.left, 0);
+        insert_text(*app.left, "still ");
+        expect_equal(contents(*app.left), "still kept");
+        expect_equal(contents(*app.right), "");
+    } @test
+
+    freeing_the_owner_first_leaves_its_views_empty_and_their_own :: () {
+        owner := New(Text_Edit);
+        view: Text_Edit;
+
+        defer free(*view);
+
+        set_contents(owner, "gone");
+        share_text(*view, owner);
+        move_caret(*view, 4);
+        free(owner);
+        Basic.free(cast(*void) owner);
+
+        expect_equal(contents(*view), "");
+        expect_equal(view.cursor, 0);
+        insert_text(*view, "mine");
+        expect_equal(contents(*view), "mine");
     } @test
 
     carets_move_through_the_other_views_edits :: () {
