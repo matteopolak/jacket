@@ -273,7 +273,7 @@ impl Compiler {
             Operand::Procs(procs) => {
                 let interpolated = self.expand_interpolation(&procs, args, span)?;
                 let args = interpolated.as_deref().unwrap_or(args);
-                let spelled = self.bare_member_args(scope, args)?;
+                let spelled = self.bare_member_args(scope, &procs, args)?;
                 let args = spelled.as_deref().unwrap_or(args);
                 let set = self.overload_set(&procs);
                 let set = set.as_deref();

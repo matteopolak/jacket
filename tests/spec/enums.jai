@@ -112,6 +112,16 @@ Access :: enum_flags {
 }
 
 // Bare member names: where the context fixes the enum type, the dot can be left off.
+// Only the parameter names this enum: bare members find it all the same.
+Grant :: enum_flags {
+    GIVE;
+    TAKE;
+}
+
+grant :: (g: Grant) -> int {
+    return cast(int) g;
+}
+
 set_cursor :: (c: Cursor, a: Access = READ) -> int {
     return cast(int) c * 10 + cast(int) a;
 }
@@ -198,6 +208,8 @@ main :: () {
     h: Holder;
     h.kind = .LARGE;
     assert(h.kind == .LARGE && h.kind != .SMALL);
+
+    assert(grant(GIVE | TAKE) == 3, "bare flags for a parameter nothing else names");
 
     // Bare member names work in declarations, arguments, defaults, comparisons, case labels
     // and array literals, including flag enums.

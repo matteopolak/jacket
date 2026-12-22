@@ -7,8 +7,8 @@ use crate::sema::calls::LARGE_OVERLOAD_SET;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::scope::{EntityKind, Found, Resolved, ScopeKind};
 use crate::sema::{
-    Arc, Compiler, Diagnostic, EntityId, PreludeType, Result, ScopeId, Span, Sym, TypeId, Value,
-    ast, err, procs, scope,
+    Arc, Compiler, Diagnostic, EntityId, PreludeType, ProcId, Result, ScopeId, Span, Sym, TypeId,
+    Value, ast, err, procs, scope,
 };
 use crate::types::{ArrayKind, ProcType, TypeKind};
 
@@ -225,11 +225,16 @@ impl Compiler {
     /// `e` with its bare member names written as `.NAME`, when it is one (`READ`) or flag
     /// arithmetic on them only (`READ | ~WRITE`), the shape of `.READ | ~.WRITE`, which
     /// overloads take as one deferred argument.
-    fn bare_flags_expr(&mut self, scope: ScopeId, e: &ast::Expr) -> Result<Option<ast::Expr>> {
+    fn bare_flags_expr(
+        &mut self,
+        scope: ScopeId,
+        e: &ast::Expr,
+        procs: &[ProcId],
+    ) -> Result<Option<ast::Expr>> {
         match &e.kind {
-            E::Ident(_) => self.bare_member_expr(scope, e, None),
+            E::Ident(_) => self.bare_argument(scope, e, None, procs),
             E::Unary(ast::UnOp::BitNot, x) => {
-                let Some(x) = self.bare_flags_expr(scope, x)? else {
+                let Some(x) = self.bare_flags_expr(scope, x, procs)? else {
                     return Ok(None);
                 };
 
@@ -240,8 +245,8 @@ impl Compiler {
             }
             E::Binary(op @ (ast::BinOp::BitOr | ast::BinOp::BitAnd | ast::BinOp::BitXor), a, b) => {
                 let (Some(a), Some(b)) = (
-                    self.bare_flags_expr(scope, a)?,
-                    self.bare_flags_expr(scope, b)?,
+                    self.bare_flags_expr(scope, a, procs)?,
+                    self.bare_flags_expr(scope, b, procs)?,
                 ) else {
                     return Ok(None);
                 };
@@ -256,21 +261,37 @@ impl Compiler {
     }
 
     /// `args` with each bare member name (see `bare_member_expr`) written as `.NAME`, or `None`
-    /// when no argument is one.
+    /// when no argument is one. `procs` are the procedures called.
     pub(in crate::sema) fn bare_member_args(
         &mut self,
         scope: ScopeId,
+        procs: &[ProcId],
         args: &[ast::Arg],
     ) -> Result<Option<Vec<ast::Arg>>> {
         let mut spelled: Option<Vec<ast::Arg>> = None;
 
         for (i, arg) in args.iter().enumerate() {
-            if let Some(value) = self.bare_flags_expr(scope, &arg.value)? {
+            if let Some(value) = self.bare_flags_expr(scope, &arg.value, procs)? {
                 spelled.get_or_insert_with(|| args.to_vec())[i].value = value;
             }
         }
 
         Ok(spelled)
+    }
+
+    /// Evaluate the parameter types of `procs` that are written as a name (`m: Mode`).
+    fn evaluate_named_param_types(&mut self, procs: &[ProcId]) {
+        for &proc in procs {
+            let scope = self.proc(proc).scope;
+            let header = self.proc(proc).lit.header.clone();
+
+            for ty in header.params.iter().filter_map(|p| p.ty.as_ref()) {
+                if matches!(ty.kind, E::Ident(_) | E::Member(..)) {
+                    // A name that is no type here is reported when the call is checked.
+                    let _ = self.eval_type(scope, ty);
+                }
+            }
+        }
     }
 
     /// Whether `ty`, when it is an enum, has a member `name`.
@@ -294,6 +315,18 @@ impl Compiler {
         e: &ast::Expr,
         wanted: Option<TypeId>,
     ) -> Result<Option<ast::Expr>> {
+        self.bare_argument(scope, e, wanted, &[])
+    }
+
+    /// `bare_member_expr` for an argument of a call to `procs`. An enum that only their
+    /// parameters name may not have been made yet, so an undeclared name makes those types first.
+    fn bare_argument(
+        &mut self,
+        scope: ScopeId,
+        e: &ast::Expr,
+        wanted: Option<TypeId>,
+        procs: &[ProcId],
+    ) -> Result<Option<ast::Expr>> {
         let E::Ident(name) = &e.kind else {
             return Ok(None);
         };
@@ -301,6 +334,8 @@ impl Compiler {
         if !matches!(self.lookup_full(scope, *name)?, Found::Entities(ids) if ids.is_empty()) {
             return Ok(None);
         }
+
+        self.evaluate_named_param_types(procs);
 
         let member = match wanted {
             Some(t) => self.enum_with_member(Some(t), *name)?,

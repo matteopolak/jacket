@@ -195,6 +195,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 
 #### Language and compiler
 
+- A bare flags member is found for a parameter whose enum nothing else had named yet.
 - A lambda with a block body, such as `x => { return 2; }`, gets its result type from `return`.
 - `compiler_wait_for_message` returns null after the last `.COMPLETE` instead of repeating it forever.
 - A variable and a constant of one scope sharing a name is a redeclaration error, not a crash.
