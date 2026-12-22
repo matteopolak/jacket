@@ -32,6 +32,9 @@ NOTES = {
     },
     'Winsock': {'closesocket': '@FreesArgument', 'freeaddrinfo': '@FreesArgument'},
     'C_Runtime_Windows': {'_write': '@WritesOutput(0)'},
+    **{module: {'free': '@FreesArgument', 'abort': '@Exits', 'exit': '@Exits', 'close': '@FreesArgument', 'write': '@WritesOutput(0)'}
+       for module in ('Libc_linux', 'Libc_android', 'Libc_macos', 'Libc_ios', 'Libc_wasm')},
+    'Libc_windows': {'free': '@FreesArgument', 'abort': '@Exits', 'exit': '@Exits'},
     'WASI_Libc': {'close': '@FreesArgument', 'fclose': '@FreesArgument', 'exit': '@Exits'},
 }
 

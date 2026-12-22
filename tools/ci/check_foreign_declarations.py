@@ -49,7 +49,7 @@ ALLOWED: dict[str, str] = {
     "Bindings_Generator/native-extended-api.jai": "libclang: tools/developer_checks/generate_developer_binding_model.py still writes it; the clang-c headers are not pinned",
     "Bindings_Generator/native-parser-api.jai": "libclang: tools/developer_checks/generate_developer_binding_model.py still writes it; the clang-c headers are not pinned",
     "Extensions/Fuzz/runner.jai": "libFuzzer's `LLVMFuzzerRunDriver`: no header declares it, compiler-rt's `FuzzerInterface.h` included",
-    "internal/libc/module.jai": "the C library facade: no module generates `malloc`, `free`, `abort` and `exit` for every system yet (POSIX leaves them out for Basic)",
+    "internal/libc/module.jai": "`__errno_location` on WebAssembly: wasi-libc declares no such function (its `errno` is a variable)",
     "GL/wrappers.jai": "`printf`, `sscanf`, `fflush` and `strlen` on every system: " + CRT,
     # WebAssembly
     "Extensions/Args/platform.jai": WASI_IMPORT,

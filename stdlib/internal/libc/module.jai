@@ -12,7 +12,7 @@
 //
 // - **Socket.** `Socket/module.jai` loads `internal/net/socket.jai`. That file `#load`s a generated ABI file per OS (`socket-abi-{macos,linux,android,windows}.jai`), the shared `socket-posix.jai` and `socket-cmsg.jai`.
 // - **rpmalloc.** `internal/bindings/rpmalloc-{heaps,sdk,callbacks}` have one `#if` block per (OS, CPU, profile). Library and symbol names must be string literals, so they cannot be computed. Unsupported combinations hit `#assert false`.
-// - **libc.** `internal/libc` declares the C calls the runtime makes directly (`c_malloc`, `c_realloc`, `c_free`, `c_memmove`, `c_abort`, `c_exit`, `c_strerror`, `c_getenv`, `c_read`, `c_write`, ...) once. Declare a further C call there, not in the file that needs it.
+// - **libc.** `internal/libc` declares the C calls the runtime makes directly (`c_malloc`, `c_realloc`, `c_free`, `c_memmove`, `c_abort`, `c_exit`, `c_strerror`, `c_getenv`, `c_read`, `c_write`, ...) once. Their declarations are generated in `internal/bindings/libc-core`; name a further C call here, not in the file that needs it.
 // - **Other shared files.** `internal/files/windows-text.jai` holds UTF-8 and UTF-16 conversions. `internal/numerics/ui_types.jai` serves `GetRect` and `GetRect_LeftHanded`.
 // - **Import names.** Import internal code under a descriptive module name, such as `Windows_Api`, `Posix_Api` or `Event_Records`, never a letter or `Native`.
 //
@@ -33,21 +33,19 @@
 }
 
 #scope_file
-libc :: #system_library "libc"; @native(external)
+// The declarations themselves are generated from each system's headers; this file names them.
+Libc_Core :: #import "internal/bindings/libc-core";
 
-malloc :: (size: C_Size) -> *void #foreign libc;
-realloc :: (memory: *void, size: C_Size) -> *void #foreign libc;
-memmove :: (destination: *void, source: *void, count: C_Size) -> *void #foreign libc;
+malloc :: Libc_Core.malloc;
+realloc :: Libc_Core.realloc;
+memmove :: Libc_Core.memmove;
 
 #if OS != .WINDOWS {
-    read :: (fd: s32, data: *void, count: C_Size) -> C_Signed_Size #foreign libc;
-    write :: (fd: s32, data: *void, count: C_Size) -> C_Signed_Size #foreign libc; @WritesOutput(0)
+    read :: Libc_Core.read;
+    write :: Libc_Core.write;
 }
 
-#if OS == .ANDROID {
-    liblog :: #system_library "liblog"; @native(external)
-    android_log_write :: (priority: s32, tag: *u8, text: *u8) -> s32 #foreign liblog "__android_log_write";
-}
+#if OS == .ANDROID android_log_write :: Libc_Core.__android_log_write;
 
 #scope_export
 c_malloc :: inline (size: u64) -> *void #no_context {
@@ -58,7 +56,7 @@ c_realloc :: inline (memory: *void, size: u64) -> *void #no_context {
     return realloc(memory, cast,trunc(C_Size) size);
 }
 
-c_free :: (memory: *void) #foreign libc "free"; @FreesArgument
+c_free :: Libc_Core.free;
 
 c_memmove :: inline (destination: *void, source: *void, count: u64) -> *void #no_context {
     return memmove(destination, source, cast,trunc(C_Size) count);
@@ -68,33 +66,37 @@ c_memmove :: inline (destination: *void, source: *void, count: u64) -> *void #no
 // Interior pointers may be reported as foreign. With [c_malloc_size] this is how a pointer is checked against the
 // C allocator without reading it.
 #if OS == .MACOS || OS == .IOS {
-    c_malloc_zone_from_ptr :: (memory: *void) -> *void #foreign libc "malloc_zone_from_ptr";
+    c_malloc_zone_from_ptr :: Libc_Core.malloc_zone_from_ptr;
 
     // The size of the malloc block starting at `memory`, or 0 when `memory` does not start a live block.
-    c_malloc_size :: (memory: *void) -> C_Size #foreign libc "malloc_size";
+    c_malloc_size :: Libc_Core.malloc_size;
 }
 
-c_abort :: () #foreign libc "abort"; @Exits
+c_abort :: Libc_Core.abort;
 
 // Ends the process with `status` after the C library's exit handlers run.
-c_exit :: (status: s32) #foreign libc "exit"; @Exits
+c_exit :: Libc_Core.exit;
 
 // The text for an `errno` value, in storage the C library owns.
-c_strerror :: (error: s32) -> *u8 #foreign libc "strerror";
+c_strerror :: Libc_Core.strerror;
 
 // The value of the environment variable `name` (a zero-terminated string), or null when it is not set.
-c_getenv :: (name: *u8) -> *u8 #foreign libc "getenv";
+c_getenv :: Libc_Core.getenv;
 
 // The calling thread's `errno`; read or set it through the pointer.
 #if OS == .MACOS || OS == .IOS {
-    c_errno_address :: () -> *s32 #foreign libc "__error";
+    c_errno_address :: Libc_Core.__error;
 } else #if OS == .ANDROID {
     // Bionic has no `__errno_location`.
-    c_errno_address :: () -> *s32 #foreign libc "__errno";
+    c_errno_address :: Libc_Core.__errno;
 } else #if OS == .WINDOWS {
-    c_errno_address :: () -> *s32 #foreign libc "_errno";
-} else {
+    c_errno_address :: Libc_Core._errno;
+} else #if OS == .WASM {
+    // wasi-libc declares `errno` as a thread-local variable, not a function: Wasi_Runtime and the sandbox answer this.
+    libc :: #system_library "libc"; @native(external)
     c_errno_address :: () -> *s32 #foreign libc "__errno_location";
+} else {
+    c_errno_address :: Libc_Core.__errno_location;
 }
 
 #if OS != .WINDOWS {
@@ -104,7 +106,7 @@ c_getenv :: (name: *u8) -> *u8 #foreign libc "getenv";
     }
 
     // Close `fd`; 0, or -1 with `errno` set.
-    c_close :: (fd: s32) -> s32 #foreign libc "close"; @FreesArgument
+    c_close :: Libc_Core.close;
 
     // Write up to `count` bytes of `data` to `fd`; the count written, or -1.
     c_write :: inline (fd: s32, data: *void, count: u64) -> s64 #no_context {

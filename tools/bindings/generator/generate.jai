@@ -968,6 +968,73 @@ MODULES :: Module.[
         library = "libc",
         preamble = "libc :: #system_library \"libc\"; @native(external)",
     },
+    // The C library calls of `internal/libc`, which the runtime makes before any context exists: one small module for each
+    // system, so that nothing more is loaded with them.
+    .{
+        name = "Libc_linux",
+        host_sdk = true,
+        bound_paths = .["/usr/include/"],
+        headers = .["@sdk/usr/include/stdlib.h", "@sdk/usr/include/string.h", "@sdk/usr/include/unistd.h", "@sdk/usr/include/errno.h"],
+        only = .["malloc", "realloc", "free", "memmove", "abort", "exit", "strerror", "getenv", "read", "write", "close", "__errno_location"],
+        library = "libc",
+        preamble = "libc :: #system_library \"libc\"; @native(external)",
+    },
+    .{
+        name = "Libc_android",
+        host_sdk = true,
+        bound_paths = .["/usr/include/"],
+        headers = .["@sdk/usr/include/stdlib.h", "@sdk/usr/include/string.h", "@sdk/usr/include/unistd.h", "@sdk/usr/include/errno.h"],
+        only = .["malloc", "realloc", "free", "memmove", "abort", "exit", "strerror", "getenv", "read", "write", "close", "__errno"],
+        library = "libc",
+        preamble = "libc :: #system_library \"libc\"; @native(external)",
+    },
+    .{
+        name = "Libc_android_log",
+        host_sdk = true,
+        headers = .["@sdk/usr/include/android/log.h"],
+        only = .["__android_log_write"],
+        library = "liblog",
+        preamble = "liblog :: #system_library \"liblog\"; @native(external)",
+    },
+    .{
+        name = "Libc_macos",
+        host_sdk = true,
+        bound_paths = .["/usr/include/"],
+        headers = .["@sdk/usr/include/stdlib.h", "@sdk/usr/include/string.h", "@sdk/usr/include/unistd.h", "@sdk/usr/include/errno.h", "@sdk/usr/include/malloc/malloc.h"],
+        only = .["malloc", "realloc", "free", "memmove", "abort", "exit", "strerror", "getenv", "read", "write", "close", "__error", "malloc_zone_from_ptr", "malloc_size"],
+        library = "libc",
+        // The zone is opaque here: `internal/libc` returns it as an address.
+        preamble = "malloc_zone_t :: void;\nlibc :: #system_library \"libc\"; @native(external)",
+    },
+    .{
+        name = "Libc_ios",
+        host_sdk = true,
+        bound_paths = .["/usr/include/"],
+        headers = .["@sdk/usr/include/stdlib.h", "@sdk/usr/include/string.h", "@sdk/usr/include/unistd.h", "@sdk/usr/include/errno.h", "@sdk/usr/include/malloc/malloc.h"],
+        only = .["malloc", "realloc", "free", "memmove", "abort", "exit", "strerror", "getenv", "read", "write", "close", "__error", "malloc_zone_from_ptr", "malloc_size"],
+        library = "libc",
+        // The zone is opaque here: `internal/libc` returns it as an address.
+        preamble = "malloc_zone_t :: void;\nlibc :: #system_library \"libc\"; @native(external)",
+    },
+    .{
+        name = "Libc_windows",
+        system_includes = .["mingw", "mingw_w64/mingw-w64-headers/crt", "mingw_w64/mingw-w64-headers/include"],
+        bound_paths = .["/mingw-w64-headers/crt/"],
+        headers = .["mingw_w64/mingw-w64-headers/crt/stdlib.h", "mingw_w64/mingw-w64-headers/crt/string.h", "mingw_w64/mingw-w64-headers/crt/errno.h"],
+        only = .["malloc", "realloc", "free", "memmove", "abort", "exit", "strerror", "getenv", "_errno"],
+        library = "libc",
+        preamble = "libc :: #system_library \"libc\"; @native(external)",
+    },
+    .{
+        name = "Libc_wasm",
+        // `unistd.h` names `intptr_t`, which only the raw interface header includes (`WASI_DEFINES`).
+        forced_includes = .["stdint.h"],
+        bound_paths = .["/include/wasm32-wasip1/"],
+        headers = .["wasi_sysroot/include/wasm32-wasip1/stdlib.h", "wasi_sysroot/include/wasm32-wasip1/string.h", "wasi_sysroot/include/wasm32-wasip1/unistd.h"],
+        only = .["malloc", "realloc", "free", "memmove", "abort", "exit", "strerror", "getenv", "read", "write", "close"],
+        library = "libc",
+        preamble = "libc :: #system_library \"libc\"; @native(external)",
+    },
     .{
         name = "Android_Random",
         host_sdk = true,
