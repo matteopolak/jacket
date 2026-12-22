@@ -195,6 +195,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 
 #### Language and compiler
 
+- `push_context .{...} { }` takes the literal as a `Context`.
 - The values of a variable's anonymous enum can be written by bare name.
 - A bare flags member is found for a parameter whose enum nothing else had named yet.
 - A lambda with a block body, such as `x => { return 2; }`, gets its result type from `return`.

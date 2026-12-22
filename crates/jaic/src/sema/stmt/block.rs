@@ -292,7 +292,16 @@ impl Compiler {
             return Ok(addr);
         }
 
-        let op = self.check_expr(f, scope, context, None)?;
+        // `push_context .{value = 1} { }`: a literal with no type is a `Context`.
+        let expected = matches!(
+            context.kind,
+            E::StructLit {
+                ty: None,
+                ..
+            }
+        )
+        .then_some(ctx_ty);
+        let op = self.check_expr(f, scope, context, expected)?;
 
         match op.ty() {
             // A context given by value is copied, so what the block changes stays inside it.
