@@ -621,6 +621,8 @@ fn host_options(cli: &Cli, stdlib: &Path, main: &Path) -> Options {
         options.dead_code = DeadCode::None;
     }
 
+    options.module_entry = cli.module_entry;
+
     // A `#run` that never ends must not hang a build: 0 asks for no limit.
     options.eval_step_limit = match cli.tuning.run_budget {
         Some(0) => None,

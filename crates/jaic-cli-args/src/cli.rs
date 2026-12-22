@@ -442,6 +442,9 @@ pub struct Cli {
     /// type-check unreferenced module code too
     #[arg(name = "-no_dce", section = "Program")]
     pub no_dce: bool,
+    /// the file is a module's entry: its `#module_parameters` take their defaults
+    #[arg(name = "-module_entry")]
+    pub module_entry: bool,
     // Check is not run unless asked for, so there is nothing to turn off.
     /// accepted and ignored: jaic does not run the Check plugin unless asked
     #[arg(name = "-no_check")]

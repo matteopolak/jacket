@@ -55,6 +55,15 @@ pub(crate) fn entry(ctx: &Context) -> Option<PathBuf> {
         })
 }
 
+/// Whether what is compiled is a library's `module.jai`, which jaic is told about so that the
+/// module's `#module_parameters` take their defaults.
+fn compiles_module_entry(args: &[OsString], ctx: &Context) -> bool {
+    named_input(args)
+        .map(PathBuf::from)
+        .or_else(|| entry(ctx))
+        .is_some_and(|input| jaic::paths::is_module_entry(&input))
+}
+
 /// A flag the project supplies.
 struct Supplied {
     flag: String,
@@ -263,6 +272,11 @@ pub(crate) fn jaic_argv(
     }
 
     argv.extend(project_flags(args, ctx.loaded, ctx.profile)?);
+
+    if compiles_module_entry(args, ctx) && !Compiler::read(args).has("-module_entry") {
+        argv.push("-module_entry".into());
+    }
+
     argv.extend(debug_meta(args));
     Ok(argv)
 }

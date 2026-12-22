@@ -570,7 +570,7 @@ impl Compiler {
                 } = &**boxed;
                 let module = self.scope(scope).module;
 
-                if self.ns.main_module == Some(module) {
+                if self.ns.main_module == Some(module) && !self.options.module_entry {
                     return err(
                         Code::ModuleParameters,
                         stmt.span,

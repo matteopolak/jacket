@@ -86,3 +86,46 @@ fn errors_keep_their_text_and_colour_only_the_label() {
         "\x1b[1;31merror:\x1b[0m `taken` already exists\n"
     );
 }
+
+/// A library's `module.jai` is checked as a module that is imported, so it may take parameters:
+/// they have their defaults, and every declaration is still type-checked.
+#[test]
+fn a_library_with_module_parameters_checks_and_builds_as_a_module() {
+    let _ = toolchain::paired_jaic(Path::new(env!("CARGO_BIN_EXE_jacket")));
+    let root = TempDir::new("jacket-new-output-params");
+    let made = jacket(&root, &["new", "slugs", "--lib"], false);
+
+    assert!(made.status.success(), "{made:?}");
+    let library = root.join("slugs");
+    let run = |command: &str, text: &str| {
+        std::fs::write(library.join("module.jai"), text).unwrap();
+        let out = jacket(&library, &[command], false);
+
+        (
+            out.status.success(),
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+        )
+    };
+    let parameters = "#module_parameters(SHOUT := false);\n";
+
+    let (ok, text) = run(
+        "check",
+        &format!("{parameters}loud :: () -> bool {{ return SHOUT; }}\n"),
+    );
+
+    assert!(ok, "{text}");
+
+    let (ok, text) = run(
+        "check",
+        &format!("{parameters}unused :: () {{ x: int = SHOUT; }}\n"),
+    );
+
+    assert!(!ok && text.contains("type-mismatch"), "{text}");
+
+    let (ok, text) = run(
+        "build",
+        &format!("{parameters}loud :: () -> bool {{ return SHOUT; }}\n"),
+    );
+
+    assert!(!ok && text.contains("has no `main` procedure"), "{text}");
+}

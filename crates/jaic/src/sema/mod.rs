@@ -465,6 +465,9 @@ pub struct Options {
     pub msvc: bool,
     /// `Build_Options.dead_code_elimination`.
     pub dead_code: DeadCode,
+    /// The main file is a module's `module.jai`, compiled by itself to check it: its
+    /// `#module_parameters` take their defaults instead of being an error.
+    pub module_entry: bool,
     /// `Build_Options.entry_point_name`: the procedure the program starts in (`main`).
     pub entry_point: String,
     /// `Build_Options.runtime_support_definitions`: whether `Runtime_Support` defines the
@@ -652,6 +655,7 @@ impl Options {
             own_long_double: false,
             msvc: cfg!(target_env = "msvc"),
             dead_code: DeadCode::default(),
+            module_entry: false,
             entry_point: "main".into(),
             runtime_entry_point: true,
             runtime_initialization: true,

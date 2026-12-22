@@ -49,6 +49,7 @@ By default jaic builds a native executable. Options may come before or after the
 | --- | --- |
 | `-run "code"` | run the code at compile time, as a `#run` (repeatable) |
 | `-no_dce` | type-check unreferenced module code too |
+| `-module_entry` | the file is a module's entry: its `#module_parameters` take their defaults |
 | `-no_check` | accepted and ignored: jaic does not run the Check plugin unless asked |
 | `-no_check_bindings` | set CHECK_BINDINGS=false on a +Check plugin, if there is one |
 | `-os <os>` | target OS: linux, windows, macos, ios, wasm or android |

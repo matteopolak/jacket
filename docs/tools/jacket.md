@@ -26,6 +26,7 @@ jacket upgrade                  # install the latest release
 Inside a project, `jacket` adds the project's settings to the command:
 
 - With no `.jai` file named, it passes the entry file first. The entry is `[project] entry`, else the first of `build.jai`, `first.jai`, `main.jai`, `src/main.jai`, `module.jai`.
+- A `module.jai` entry is a library: `jaic` gets `-module_entry`, so its `#module_parameters` take their defaults.
 - `[project] import_path` becomes `-import_dir`, before your own flags.
 - `[experimental]` settings become the matching jaic flags, unless you passed them yourself.
 - The [build profile](build-profiles.md) becomes jaic flags. Choose it with `--profile NAME` or `--release`; the default is `debug`. Each setting applies unless you passed a flag that chooses it. `--print-profile` prints the profile instead of building.

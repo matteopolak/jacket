@@ -141,6 +141,8 @@ impl Analysis {
                         .path
                         .as_file()
                         .filter(|path| folders.iter().any(|dir| path.starts_with(dir)))
+                        // The stub that imports a module root is the server's, not a file.
+                        .filter(|path| !path.ends_with(jaic::project::MODULE_ROOT_STUB))
                         .map(|path| (path.to_path_buf(), source.text.clone()))
                 })
             })
