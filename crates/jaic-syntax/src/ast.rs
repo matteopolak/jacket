@@ -8,6 +8,7 @@
 //! side tables (polymorphic procedures are checked once per instantiation).
 use structeq::StructEq;
 
+use crate::few::Few;
 use crate::intern::Sym;
 use crate::source::Span;
 mod asm;
@@ -756,7 +757,7 @@ pub enum DeclKind {
 /// `f :: () {}`). Fields that few declarations use are in [`DeclRare`].
 pub struct Decl {
     pub id: AstId,
-    pub names: Vec<Ident>,
+    pub names: Few<Ident>,
     pub kind: DeclKind,
     pub ty: Option<Expr>,
     /// `None` = default-initialize. `Some(Uninit)` = `---`.

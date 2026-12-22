@@ -239,7 +239,7 @@ impl Compiler {
             .map(|(_, v, ty)| (v.clone(), *ty));
         let decl = Arc::new(ast::Decl {
             id: ast::AstId::fresh(),
-            names: vec![name],
+            names: crate::few::Few::one(name),
             kind: ast::DeclKind::Const,
             // `X: $I/interface T = v` takes its type from the value.
             ty: param

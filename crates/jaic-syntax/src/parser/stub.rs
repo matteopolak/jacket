@@ -11,6 +11,7 @@ use std::sync::Arc;
 use super::deferred::{BodySource, DeferredValue};
 use super::{PlatformTarget, stmt::stmt};
 use crate::ast::{AstId, Decl, DeclKind, DeclValue, ExprKind, Ident, Notes, Stmt, StmtKind};
+use crate::few::Few;
 use crate::intern::Sym;
 use crate::source::{FileId, Span};
 
@@ -137,14 +138,14 @@ pub fn stub_stmt(source: &StubSource, shape: &StubShape) -> Stmt {
     );
     let decl = Decl {
         id: AstId::fresh(),
-        names: vec![Ident {
+        names: Few::one(Ident {
             name: Sym::intern(&shape.name),
             span: Span {
                 file,
                 start: shape.name_start,
                 end: shape.name_end,
             },
-        }],
+        }),
         kind: DeclKind::Const,
         ty: None,
         value: DeclValue::stubbed(value),

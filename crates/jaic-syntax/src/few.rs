@@ -1,11 +1,11 @@
 //! [`Few`]: a list of `Copy` items that holds one item without allocating.
 //!
 //! Most lists the checker builds per name or per expression hold exactly one item: the entity
-//! a name is bound to, the one step to a struct field. A `Vec` allocates for that one item;
-//! `Few` keeps it inline and allocates only from the second item on.
+//! a name is bound to, the one step to a struct field. So do the names of a declaration. A `Vec`
+//! allocates for that one item; `Few` keeps it inline and allocates only from the second item on.
 //!
 //! ```
-//! use jaic::few::Few;
+//! use jaic_syntax::few::Few;
 //!
 //! let mut ids = Few::one(3);
 //!
@@ -118,6 +118,12 @@ impl<T: Copy + PartialEq> PartialEq for Few<T> {
 }
 
 impl<T: Copy + Eq> Eq for Few<T> {
+}
+
+impl<T: Copy + structeq::StructEq<Cx>, Cx: ?Sized> structeq::StructEq<Cx> for Few<T> {
+    fn struct_eq(&self, other: &Self, cx: &Cx) -> bool {
+        self.len() == other.len() && std::iter::zip(self, other).all(|(a, b)| a.struct_eq(b, cx))
+    }
 }
 
 impl<T: Copy> From<Vec<T>> for Few<T> {

@@ -1003,7 +1003,7 @@ pub(in crate::sema) fn file_scope_for_eval(
 fn const_alias(name: ast::Ident, value: ast::Expr) -> Arc<ast::Decl> {
     Arc::new(ast::Decl {
         id: ast::AstId::fresh(),
-        names: vec![name],
+        names: crate::few::Few::one(name),
         kind: ast::DeclKind::Const,
         ty: None,
         span: value.span,

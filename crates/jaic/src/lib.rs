@@ -72,7 +72,7 @@ pub mod c_runtime;
 pub(crate) mod console_text;
 pub mod debugger;
 pub mod doc_inserts;
-pub mod few;
+pub use jaic_syntax::few;
 pub mod fiber;
 pub mod fingerprint;
 pub mod format_string;

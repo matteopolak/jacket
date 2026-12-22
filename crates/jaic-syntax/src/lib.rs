@@ -12,6 +12,7 @@ pub mod citations;
 pub mod diagnostics;
 pub mod doc_comments;
 pub mod docs;
+pub mod few;
 pub mod filesystem;
 pub mod fxhash;
 pub mod highlight;

@@ -130,7 +130,7 @@ impl Convert<'_, '_> {
             };
         let mut decl = Decl {
             id: AstId::fresh(),
-            names,
+            names: names.into(),
             kind,
             ty: declared_type,
             value: value.into(),
@@ -208,7 +208,7 @@ impl Convert<'_, '_> {
         let mut decl = if properties == 0 {
             Decl {
                 id: AstId::fresh(),
-                names: Vec::new(),
+                names: jaic_syntax::few::Few::new(),
                 kind: DeclKind::Var,
                 ty: None,
                 value: None.into(),
@@ -226,7 +226,7 @@ impl Convert<'_, '_> {
         let any_target = targets.iter().any(Option::is_some);
         let later_backtick = backticks.iter().skip(1).any(|&backtick| backtick);
 
-        decl.names = names;
+        decl.names = names.into();
         decl.kind = if constant && decl.value.is_some() {
             DeclKind::Const
         } else {

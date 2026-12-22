@@ -110,6 +110,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - The editor lints far faster after each edit and keeps reusing findings from unchanged procedures.
 - Checking a program with large integer tables is faster.
 - The compiler and language server hold large programs in less memory.
+- Compiling and editing use less memory.
 
 ### Fixed
 

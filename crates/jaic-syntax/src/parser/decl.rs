@@ -9,13 +9,14 @@ use crate::ast::{
 };
 use crate::diagnostics::Code;
 use crate::diagnostics::Diagnostic;
+use crate::few::Few;
 use crate::intern::Sym;
 use crate::lexer::{P, Tok};
 use crate::lexicon::is_using_filter;
 
 /// Directives that may trail a declaration (`x: int #align 16;`).
 struct DeclNames {
-    names: Vec<Ident>,
+    names: Few<Ident>,
     existing: Vec<bool>,
     targets: Vec<Option<Expr>>,
     backticks: Vec<bool>,
@@ -381,7 +382,7 @@ impl Parser<'_> {
             self.pending_operator = Some(text.into());
 
             return Ok(DeclNames {
-                names: vec![name],
+                names: Few::one(name),
                 existing: Vec::new(),
                 targets: Vec::new(),
                 backticks: Vec::new(),
@@ -499,7 +500,8 @@ impl Parser<'_> {
         }
 
         Ok(DeclNames {
-            names,
+            // Collected again for its exact size.
+            names: names.iter().copied().collect(),
             existing,
             targets,
             backticks,
