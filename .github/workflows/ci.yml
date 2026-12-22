@@ -2719,12 +2719,14 @@ jobs:
         # `--seed` and `--app`.
         env:
           SEED: ${{ github.run_number }}
+          # A short run on each push, whose seed picks other widgets every time; the app's own budget once a day.
+          ACTIONS: ${{ github.event_name == 'schedule' && '0' || '200' }}
         run: |
           ulimit -c 0
           mkdir -p "$RUNNER_TEMP/gui-smoke"
           libs="$(python3 tools/native_libs/build_native_libs.py --print-out-dir)"
           export JAIC_NATIVE_LIBS="$libs"
-          xvfb-run -a -s "-screen 0 1920x1080x24" python3 -u tools/gui_smoke/gui_smoke.py --jaic target/release/jaic --seed "$SEED" --budget 40 \
+          xvfb-run -a -s "-screen 0 1920x1080x24" python3 -u tools/gui_smoke/gui_smoke.py --jaic target/release/jaic --seed "$SEED" --budget 40 --actions "$ACTIONS" \
             --work "$RUNNER_TEMP/gui-smoke" --json "$RUNNER_TEMP/gui-smoke/result.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() && !cancelled() }}
@@ -2772,12 +2774,14 @@ jobs:
         # `--seed` and `--app`.
         env:
           SEED: ${{ github.run_number }}
+          # A short run on each push, whose seed picks other widgets every time; the app's own budget once a day.
+          ACTIONS: ${{ github.event_name == 'schedule' && '0' || '200' }}
         run: |
           ulimit -c 0
           mkdir -p "$RUNNER_TEMP/gui-smoke"
           libs="$(python3 tools/native_libs/build_native_libs.py --print-out-dir)"
           export JAIC_NATIVE_LIBS="$libs"
-          python3 -u tools/gui_smoke/gui_smoke.py --jaic target/release/jaic --seed "$SEED" --budget 40 \
+          python3 -u tools/gui_smoke/gui_smoke.py --jaic target/release/jaic --seed "$SEED" --budget 40 --actions "$ACTIONS" \
             --work "$RUNNER_TEMP/gui-smoke" --json "$RUNNER_TEMP/gui-smoke/result.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() && !cancelled() }}
@@ -2838,11 +2842,13 @@ jobs:
         # run number; replay a failure with the same `--seed` and `--app`.
         env:
           SEED: ${{ github.run_number }}
+          # A short run on each push, whose seed picks other widgets every time; the app's own budget once a day.
+          ACTIONS: ${{ github.event_name == 'schedule' && '0' || '200' }}
         run: |
           PATH="$PATH:$(cygpath -u "$LLVM_PREFIX")/bin"
           libs="$(python3 tools/native_libs/build_native_libs.py --print-out-dir)"
           export JAIC_NATIVE_LIBS="$libs"
-          python -u tools/gui_smoke/gui_smoke.py --jaic target/x86_64-pc-windows-msvc/release/jaic.exe --seed "$SEED" --budget 40 \
+          python -u tools/gui_smoke/gui_smoke.py --jaic target/x86_64-pc-windows-msvc/release/jaic.exe --seed "$SEED" --budget 40 --actions "$ACTIONS" \
             --dlls "$RUNNER_TEMP/mesa" --dlls "$libs" --work "$RUNNER_TEMP/gui-smoke" --json "$RUNNER_TEMP/gui-smoke/result.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() && !cancelled() }}
