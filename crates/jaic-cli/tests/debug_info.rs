@@ -4,8 +4,10 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use test_support::TempDir;
 use test_support::jaic;
-use test_support::{TempDir, toolchain};
+#[cfg(not(windows))]
+use test_support::toolchain;
 
 /// Fails, naming the install command, when a tool the `direct` tests need is missing: those
 /// tests are never skipped for lack of one.
@@ -820,6 +822,7 @@ fn direct_dwarf_of_a_large_program_has_several_valid_units() {
 }
 
 /// How long lldb gets to run the debug session; without permission to debug it can wait forever.
+#[cfg(not(windows))]
 const LLDB_LIMIT: std::time::Duration = std::time::Duration::from_secs(120);
 
 #[cfg(not(windows))]
