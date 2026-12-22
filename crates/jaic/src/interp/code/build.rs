@@ -62,6 +62,9 @@ fn lower_locs(
                 }
                 Op::Call {
                     at, ..
+                }
+                | Op::CallPointer {
+                    at, ..
                 } => {
                     pool[at as usize] = current;
                     kept.push(op);

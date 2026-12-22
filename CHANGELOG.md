@@ -215,6 +215,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - `jacket` and `jaic` no longer replace a symbolic link with a file when rewriting it.
 - Linting or editing for macOS on Linux checks programs whose compile-time code reads files.
 - Code after a `switch` whose last case ends in `#through` is no longer faded as unreachable.
+- `jaic -interp` calls through procedure values with fewer instructions.
 - `jaic -interp` runs multithreaded programs with fewer instructions.
 - `jaifmt` writes a named return inside a list as `-> a: int`, not `-> a : int`.
 - The language server no longer leaves code faded after a call once the callee can return.

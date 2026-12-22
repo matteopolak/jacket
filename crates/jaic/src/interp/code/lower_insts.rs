@@ -429,6 +429,24 @@ impl Builder<'_> {
                             nrets: call.results.len() as u16,
                         }
                     }
+                    Inst::Call(call)
+                        if let ir::Callee::Indirect(target, _) = call.callee
+                            && u16::try_from(call.args.len()).is_ok()
+                            && u16::try_from(call.results.len()).is_ok() =>
+                    {
+                        let at = self.pool.len() as u32;
+
+                        self.pool.push(NO_LOC);
+                        self.pool.extend(call.args.iter().map(|v| v.0));
+                        self.pool.extend(call.results.iter().map(|v| v.0));
+                        self.pool.extend([bi as u32, ii as u32]);
+                        Op::CallPointer {
+                            target: target.0,
+                            at,
+                            nargs: call.args.len() as u16,
+                            nrets: call.results.len() as u16,
+                        }
+                    }
                     Inst::Intrinsic(call)
                         if call.op == ir::Intrinsic::BoundsCheck
                             && call.args.len() == 2

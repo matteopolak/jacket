@@ -5,7 +5,7 @@
 //! is the fallback of the op loop and not a second interpreter.
 use super::arith::{bin_total, cmp, conv, divide_64, divides, mask};
 use super::frames::Frame;
-use super::{Interp, Res, proc_addr};
+use super::{Interp, Res};
 use crate::ir::{self, BinOp, Callee, Inst, Program, Ty, UnOp};
 
 impl Interp {
@@ -194,31 +194,9 @@ impl Interp {
                     Callee::Indirect(target, sig) => {
                         let addr = vals[target.0 as usize];
 
-                        match proc_addr::proc_of(self.proc_width(), addr) {
-                            Some(proc_addr::Proc::Func(id)) => self.exec(program, id, argv)?,
-                            Some(proc_addr::Proc::Foreign(id)) => {
-                                self.call_foreign(program, id, argv, sig)?
-                            }
-                            None if addr < 4096 => {
-                                return self.null_trap("call through a null procedure pointer");
-                            }
-                            _ => {
-                                // A thunk this interpreter made needs no trip through C.
-                                if let Some(&f) = self.thunk_funcs.get(&addr) {
-                                    self.exec(program, f, argv)?
-                                } else {
-                                    // Native code of unknown purpose may print.
-                                    crate::progress::before_foreign_call();
-                                    self.call_native(
-                                        program,
-                                        addr,
-                                        argv,
-                                        sig,
-                                        None,
-                                        super::foreign::NativeScheduling::Short,
-                                    )?
-                                }
-                            }
+                        match self.func_of(addr) {
+                            Some(id) => self.exec(program, id, argv)?,
+                            None => self.call_address(program, addr, argv, sig)?,
                         }
                     }
                 };

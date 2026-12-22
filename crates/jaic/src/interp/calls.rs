@@ -351,6 +351,71 @@ impl Interp {
         Ok(())
     }
 
+    /// Call through the procedure value `address`: arguments and results as for `call_by_name`,
+    /// followed in `pool` by the block and index of the call in `func`.
+    #[inline(never)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "`call_by_name`'s, and the procedure that has the call's signature"
+    )]
+    pub(super) fn call_pointer(
+        &mut self,
+        program: &Program,
+        func: &ir::Func,
+        regs: Registers,
+        pool: &[u32],
+        address: u64,
+        nargs: usize,
+        nrets: usize,
+    ) -> Res<()> {
+        if let Some(id) = self.func_of(address) {
+            return self.call_by_name(program, regs, pool, id.0, nargs, nrets);
+        }
+
+        let [block, inst] = [pool[nargs + nrets], pool[nargs + nrets + 1]];
+        let ir::Inst::Call(call) = &func.blocks[block as usize].insts[inst as usize] else {
+            unreachable!("`code::build` names the call")
+        };
+        let ir::Callee::Indirect(_, sig) = &call.callee else {
+            unreachable!("`code::build` names an indirect call")
+        };
+        let argv: Vec<u64> = pool[..nargs].iter().map(|&a| regs.get(a)).collect();
+        let out = self.call_address(program, address, &argv, sig)?;
+
+        for (&r, &v) in pool[nargs..nargs + nrets].iter().zip(out.iter()) {
+            regs.set(r, v);
+        }
+
+        Ok(())
+    }
+
+    /// Call the address `address`, which names no interpreted procedure: a foreign one, or
+    /// native code.
+    pub(super) fn call_address(
+        &mut self,
+        program: &Program,
+        address: u64,
+        args: &[u64],
+        sig: &ir::Sig,
+    ) -> Res<Rets> {
+        match super::proc_addr::proc_of(self.proc_width(), address) {
+            Some(super::proc_addr::Proc::Foreign(id)) => self.call_foreign(program, id, args, sig),
+            _ if address < 4096 => self.null_trap("call through a null procedure pointer"),
+            _ => {
+                // Native code of unknown purpose may print.
+                crate::progress::before_foreign_call();
+                self.call_native(
+                    program,
+                    address,
+                    args,
+                    sig,
+                    None,
+                    super::foreign::NativeScheduling::Short,
+                )
+            }
+        }
+    }
+
     /// Call the hooked procedure `id`: arguments from the registers `args` of `regs`, results into
     /// the registers `rets`. Out of line, so the dispatch loop that `call_by_name` is expanded in
     /// holds only the check that a procedure is hooked, and the code of the hooks cannot change how

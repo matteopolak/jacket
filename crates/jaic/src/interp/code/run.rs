@@ -974,6 +974,40 @@ impl Interp {
                         return Ok(Flow::Switch(cursor.index()));
                     }
                 }
+                Op::CallPointer {
+                    target,
+                    at,
+                    nargs,
+                    nrets,
+                } => {
+                    let pool = &code.pool[at as usize..];
+
+                    if pool[0] != NO_LOC {
+                        self.loc = Some(code.locs[pool[0] as usize]);
+                    }
+
+                    let result = self.call_pointer(
+                        program,
+                        func,
+                        regs,
+                        &pool[1..],
+                        get(target),
+                        nargs as usize,
+                        nrets as usize,
+                    );
+
+                    if let Err(trap) = result {
+                        if trap.suspends_frames() {
+                            self.suspend_at = Some(here!());
+                        }
+
+                        return Err(trap);
+                    }
+
+                    if self.watches_blocks() != WATCH {
+                        return Ok(Flow::Switch(cursor.index()));
+                    }
+                }
                 Op::BoundsCheck {
                     index,
                     count,

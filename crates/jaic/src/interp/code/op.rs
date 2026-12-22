@@ -282,6 +282,14 @@ pub(in crate::interp) enum Op {
         nargs: u16,
         nrets: u16,
     },
+    /// Call through the procedure value in `target`. `at` is as for `Call`, followed by the
+    /// block and index of the IR call, which has the signature.
+    CallPointer {
+        target: u32,
+        at: u32,
+        nargs: u16,
+        nrets: u16,
+    },
     /// An `s128` or `u128` operation that works on the numbers in memory without a call to the
     /// intrinsic: its operands are `nargs` registers at `at` of the pool, then the result's when
     /// `has_result`.
@@ -520,11 +528,17 @@ impl Code {
         Some(self.locs[loc as usize])
     }
 
-    /// The registers that take the results of the call at `op` (an `Op::Call`, or an
-    /// `Op::Ir` running a call instruction of `func`).
+    /// The registers that take the results of the call at `op` (an `Op::Call` or
+    /// `Op::CallPointer`, or an `Op::Ir` running a call instruction of `func`).
     pub(in crate::interp) fn call_results(&self, func: &ir::Func, op: usize) -> Vec<u32> {
         match self.ops[op] {
             Op::Call {
+                at,
+                nargs,
+                nrets,
+                ..
+            }
+            | Op::CallPointer {
                 at,
                 nargs,
                 nrets,

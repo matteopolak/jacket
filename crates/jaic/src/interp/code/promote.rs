@@ -24,6 +24,28 @@ pub(super) enum Use {
     Write,
 }
 
+/// The registers of a call's list in `pool`: after its location come its arguments, then its
+/// results.
+fn visit_call(
+    at: u32,
+    nargs: u16,
+    nrets: u16,
+    pool: &mut [u32],
+    f: &mut impl FnMut(Use, &mut u32),
+) {
+    use Use::{Read, Write};
+
+    let (at, nargs, nrets) = (at as usize + 1, nargs as usize, nrets as usize);
+
+    for r in &mut pool[at..at + nargs] {
+        f(Read, r);
+    }
+
+    for r in &mut pool[at + nargs..at + nargs + nrets] {
+        f(Write, r);
+    }
+}
+
 /// Calls `f` for each register `op` reads and writes, reads first.
 #[expect(
     clippy::too_many_lines,
@@ -264,17 +286,15 @@ pub(super) fn visit(op: &mut Op, pool: &mut [u32], f: &mut impl FnMut(Use, &mut 
             nargs,
             nrets,
             ..
+        } => visit_call(*at, *nargs, *nrets, pool, f),
+        Op::CallPointer {
+            target,
+            at,
+            nargs,
+            nrets,
         } => {
-            // After the call's location come its arguments, then its results.
-            let (at, nargs, nrets) = (*at as usize + 1, *nargs as usize, *nrets as usize);
-
-            for r in &mut pool[at..at + nargs] {
-                f(Read, r);
-            }
-
-            for r in &mut pool[at + nargs..at + nargs + nrets] {
-                f(Write, r);
-            }
+            f(Read, target);
+            visit_call(*at, *nargs, *nrets, pool, f);
         }
         Op::WideInt {
             has_result,
