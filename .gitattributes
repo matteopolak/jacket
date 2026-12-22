@@ -12,6 +12,9 @@
 # The glob table is read by Rust and Jai tests that split on "\n".
 /tests/glob/cases.txt text eol=lf
 
+# The unit cache gaps are compared with LF text the test builds.
+/crates/jaic/tests/unit_gaps.*.txt text eol=lf
+
 # Postgres schema goldens are compared with generated LF text.
 /stdlib/Extensions/Postgres/tests/schema/* text eol=lf
 
