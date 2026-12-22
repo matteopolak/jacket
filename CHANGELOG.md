@@ -6,6 +6,10 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 
 ### Added
 
+#### Examples
+
+- The engine reads game controllers on Linux, with rumble, and the example games play with one.
+
 #### Standard library
 
 - `Extensions/Radix_Sort` sorts integers and floats in linear time, replacing the `RadixSort` module.

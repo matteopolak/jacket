@@ -139,7 +139,12 @@ open_platform :: (game: *Game) -> bool {
 // Pumps window events into the game's input and returns the seconds since the last frame.
 platform_frame :: (game: *Game) -> float {
     platform := platform_of(game);
-    if !platform return game.time.fixed_dt;
+
+    if !platform {
+        poll_gamepad(game);
+
+        return game.time.fixed_dt;
+    }
 
     IN.update_window_events();
     input := *game.input;
@@ -180,6 +185,9 @@ platform_frame :: (game: *Game) -> float {
         for IN.get_window_resizes() if it.window == platform.window resize(game, platform, it.width, it.height);
 
     }
+
+    // After the window's events, which say whether the game has focus.
+    poll_gamepad(game);
 
     x, y, ok := WC.get_mouse_pointer_position(platform.window, false);
     if ok mouse_move(input, cast(float) x, cast(float) y);
@@ -232,7 +240,8 @@ engine_key :: (code: IN.Key_Code) -> Key {
     if code == .CMD return .SUPER;
 
     value := cast(u32) code;
-    if value >= cast(u32) Key.COUNT return .NONE;
+    // The engine's numbers from here on are its controller buttons.
+    if value >= cast(u32) Key.PAD_A return .NONE;
 
     // Lower-case letters come as their upper-case keys.
     if value >= #char "a" && value <= #char "z" value -= 32;

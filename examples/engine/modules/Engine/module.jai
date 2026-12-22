@@ -22,6 +22,7 @@ Instructions :: #import "Extensions/System";
 #load "assets.jai";
 #load "procedural.jai";
 #load "input.jai";
+#load "gamepad.jai";
 #load "hierarchy.jai";
 #load "debug_draw.jai";
 #load "game.jai";

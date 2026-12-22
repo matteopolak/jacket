@@ -42,6 +42,19 @@ Frames are paced without any setup. With `vsync` (the default) a frame waits for
 and `background_fps` (10 by default) takes over while the window is out of focus or minimised. A minimised window
 never spins. `set_vsync` changes vsync while the game runs.
 
+## Controllers
+
+A window's game reads the first controller on Linux; a headless one asks with `attach_gamepad`. SDL2 is loaded while
+the game runs (`libSDL2-2.0.so.0`), and a warning says so when it is missing. Windows, macOS and the browser have no
+controller input yet.
+
+- Buttons are keys (`PAD_A`, `PAD_START`, `PAD_LEFT_SHOULDER`), so `key_pressed` and `bind` work with them.
+- `game.input.pad` has the sticks and triggers. Sticks have a dead zone.
+- `wasd` includes the left stick.
+- A pad can be plugged in or pulled out while the game runs. Its buttons are let go when it goes or the game loses
+  focus.
+- `rumble(game, low, high, seconds)` returns false when there is nothing to rumble.
+
 ## Data
 
 - **Entities** are generational handles. Components live in archetype tables, one array per component (SoA), and
@@ -513,5 +526,5 @@ These were checked headlessly or on a virtual display only:
 - The editor's feel with real input, and detaching panes across monitors.
 - Real GPUs, including macOS.
 - Audio devices on macOS (CoreAudio) and Windows (WASAPI). Linux was checked against a PulseAudio null sink.
-- Gamepads.
+- Controllers. They were checked with SDL virtual joysticks only, so no real pad, rumble motor or Steam Input.
 - The instruction counter, which needs a PMU.

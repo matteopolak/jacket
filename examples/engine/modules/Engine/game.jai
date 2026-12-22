@@ -308,6 +308,7 @@ run_game :: (options: Game_Options, setup: (game: *Game)) -> bool {
         if !open_platform(game) return false;
         enable_audio(game);
         enable_hot_reload(game);
+        #if OS == .LINUX attach_gamepad(game);
     }
 
     setup(game);
