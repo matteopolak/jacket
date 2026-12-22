@@ -909,7 +909,7 @@
     "screenshots": "pnpm run generate && rolldown -c && pnpm run build:tests && node out/test/screenshots/run.cjs"
   },
   "dependencies": {
-    "vscode-languageclient": "11.0.0"
+    "vscode-languageclient": "12.0.0"
   },
   "devDependencies": {
     "@resvg/resvg-js": "2.6.2",
@@ -917,14 +917,14 @@
     "@types/node": "22.20.4",
     "@types/vscode": "1.91.0",
     "@vscode/test-electron": "3.1.0",
-    "@vscode/vsce": "4.0.0",
-    "mocha": "12.0.2",
-    "ovsx": "1.2.0",
-    "oxlint": "1.85.0",
-    "rolldown": "1.2.10",
-    "typescript": "6.0.3",
+    "@vscode/vsce": "4.1.1",
+    "mocha": "12.0.3",
+    "ovsx": "1.4.0",
+    "oxlint": "1.97.0",
+    "rolldown": "1.4.0",
+    "typescript": "7.0.2",
     "vscode-oniguruma": "2.0.1",
-    "vscode-textmate": "9.3.2",
+    "vscode-textmate": "9.4.1",
     "vscode-tmgrammar-test": "0.1.3"
   }
 }
