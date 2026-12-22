@@ -1,5 +1,9 @@
 """The macOS driver: CGEvent posted to the HID event tap, so AppKit sees the events of a real mouse and keyboard.
 
+Events posted this way go wherever a person's would, so the driver only presses a button over the
+program under test, only types while that program is frontmost, and leaves out the system's own
+shortcuts: a random plan on a small screen would otherwise reach the Apple menu or another program.
+
 The process that runs it needs the Accessibility permission (System Settings > Privacy & Security),
 and the session must be logged in with the screen unlocked. Windows are found with
 `CGWindowListCopyWindowInfo` (no Screen Recording permission is needed for window bounds). Standard
@@ -56,6 +60,10 @@ MOUSE_MOVED = 5
 CLICK_STATE, SCROLL_UNIT_LINE = 1, 1
 FLAGS = {"shift": 0x20000, "ctrl": 0x40000, "alt": 0x80000, "cmd": 0x100000}
 TITLE_BAR = 28  # points a system title bar takes at the top of a window's bounds
+MENU_BAR = 30  # points at the top of the screen that belong to the menu bar
+EDGE = 5  # points outside a window where its resize border still takes a press
+# Ctrl with these switches spaces, opens Mission Control or changes the input source.
+SYSTEM_WITH_CTRL = ("left", "right", "up", "down", "space")
 
 KEY_CODES = {
     "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11, "q": 12, "w": 13,
@@ -91,6 +99,48 @@ class MacDesktop(Desktop):
         self.flags = 0
         self.position = (0.0, 0.0)
         self.down = None
+        self.target = None  # the pid of the program under test
+        self.held = set()  # keys and buttons whose press was let through
+
+    def on_screen(self):
+        """`(pid, layer, bounds)` of the windows on screen, front to back."""
+        info = cg.CGWindowListCopyWindowInfo(ON_SCREEN_ONLY | EXCLUDE_DESKTOP, 0)
+        found = []
+        for index in range(cf.CFArrayGetCount(info)):
+            entry = cf.CFArrayGetValueAtIndex(info, index)
+            bounds = cf.CFDictionaryGetValue(entry, key_string("kCGWindowBounds"))
+            box = tuple(dict_number(bounds, key, NUMBER_DOUBLE) for key in ("X", "Y", "Width", "Height"))
+            found.append((dict_number(entry, "kCGWindowOwnerPID"), dict_number(entry, "kCGWindowLayer"), box))
+        cf.CFRelease(info)
+        return found
+
+    def over_target(self):
+        """Whether the pointer is over the program under test: its window is the frontmost ordinary one there."""
+        x, y = self.position
+        if y < MENU_BAR:
+            return False
+        for pid, layer, (left, top, width, height) in self.on_screen():
+            edge = EDGE if pid == self.target else 0
+            if layer == 0 and left - edge <= x < left + width + edge and top - edge <= y < top + height + edge:
+                return pid == self.target
+        return False
+
+    def target_in_front(self):
+        """Whether the keyboard goes to the program under test: the frontmost ordinary window is its own."""
+        return next((pid for pid, layer, _ in self.on_screen() if layer == 0), None) == self.target
+
+    def let_through(self, held, down, allowed):
+        """A press goes through when `allowed`; a release only when its press did."""
+        if down:
+            if allowed:
+                self.held.add(held)
+                return True
+            print(f"macos: not sent, the program under test would not receive it: {held}")
+            return False
+        if held in self.held:
+            self.held.discard(held)
+            return True
+        return False
 
     def windows_of(self, pid):
         info = cg.CGWindowListCopyWindowInfo(ON_SCREEN_ONLY | EXCLUDE_DESKTOP, 0)
@@ -126,6 +176,7 @@ class MacDesktop(Desktop):
         return any(w == window for w in self.windows_of(window[1]))
 
     def focus(self, window):
+        self.target = window[1]
         script = f'tell application "System Events" to set frontmost of (first process whose unix id is {window[1]}) to true'
         subprocess.run(["osascript", "-e", script], capture_output=True, timeout=10)
 
@@ -150,6 +201,8 @@ class MacDesktop(Desktop):
         self.post(cg.CGEventCreateMouseEvent(None, kind, (ctypes.c_double * 2)(*self.position), MOUSE[self.down or "left"][3]))
 
     def button(self, name, down):
+        if not self.let_through(name, down, down and self.over_target()):
+            return
         kind = MOUSE[name][0 if down else 1]
         event = cg.CGEventCreateMouseEvent(None, kind, (ctypes.c_double * 2)(*self.position), MOUSE[name][3])
         cg.CGEventSetIntegerValueField(event, 1, CLICK_STATE)
@@ -157,14 +210,22 @@ class MacDesktop(Desktop):
         self.post(event)
 
     def wheel(self, dx, dy):
+        if not self.over_target():
+            return
         self.post(cg.CGEventCreateScrollWheelEvent(None, SCROLL_UNIT_LINE, 2, dy, dx))
 
     def key(self, name, down):
+        system = self.flags & FLAGS["ctrl"] and name in SYSTEM_WITH_CTRL
+        if not self.let_through(name, down, down and not system and self.target_in_front()):
+            return
         if name in FLAGS:
             self.flags = self.flags | FLAGS[name] if down else self.flags & ~FLAGS[name]
         self.post(cg.CGEventCreateKeyboardEvent(None, KEY_CODES[name], down))
 
     def text(self, text):
+        if not self.target_in_front():
+            print("macos: text not sent, the program under test is not in front")
+            return
         units = text.encode("utf-16-le")
         codes = (ctypes.c_uint16 * (len(units) // 2)).from_buffer_copy(units)
         for pair in (True, False):
@@ -197,11 +258,12 @@ class MacDesktop(Desktop):
         self.button("left", False)
 
     def request_close(self, window):
+        # The close button: every titled window has one, while Cmd+Q needs an application menu.
         self.focus(window)
-        self.key("cmd", True)
-        self.key("q", True)
-        self.key("q", False)
-        self.key("cmd", False)
+        x, y, _, _ = self.bounds(window)
+        self.move(x + 14, y + TITLE_BAR / 2)
+        self.button("left", True)
+        self.button("left", False)
 
     def force_close(self, window):
         subprocess.run(["kill", "-TERM", str(window[1])], capture_output=True)
