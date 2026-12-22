@@ -180,6 +180,20 @@ class RunExpect(unittest.TestCase):
             self.assertTrue(result.stdout.startswith("v "))
 
 
+class ConformanceFetch(unittest.TestCase):
+    def test_every_suite_can_be_imported_from_the_command_line(self):
+        script = ROOT / "tools/conformance/fetch.py"
+        code = (
+            "import importlib, runpy, sys\n"
+            f"sys.path[0] = {str(script.parent)!r}\n"
+            f"suites = runpy.run_path({str(script)!r})['SUITES']\n"
+            "for module, function in suites.values():\n"
+            "    assert callable(getattr(importlib.import_module(module), function)), module\n"
+        )
+        done = subprocess.run([sys.executable, "-B", "-c", code], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+
 class PinnedDownloadTests(unittest.TestCase):
     DATA = b"pinned bytes"
 

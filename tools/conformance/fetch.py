@@ -14,6 +14,9 @@ from __future__ import annotations
 import argparse
 import importlib
 import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 
 # suite: (module, function). The functions take no arguments and write under target/.
 SUITES = {
