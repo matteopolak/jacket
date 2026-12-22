@@ -22,9 +22,18 @@ grows_an_array_and_forgets :: () {
     items: [..] int;
     array_add(*items, 1);
 } @test
+
+forgets_on_six_lines :: () {
+    alloc(1);
+    alloc(2);
+    alloc(3);
+    alloc(4);
+    alloc(5);
+    alloc(6);
+} @test
 "#;
 
-/// What `jacket test -q` must show for those three tests. The line after each "made here" is the source line.
+/// What `jacket test -q` must show for the first three tests. The line after each "made here" is the source line.
 const GOLDEN: &str = include_str!("golden/leak_report.txt");
 
 #[test]
@@ -55,4 +64,24 @@ fn golden_a_leak_is_reported_where_the_test_allocated() {
     for block in GOLDEN.split("\n\n").filter(|block| !block.is_empty()) {
         assert!(text.contains(block), "missing:\n{block}\n\nin:\n{text}");
     }
+
+    // The leaks of one test follow the lines that made them, not the addresses they got.
+    let lines: Vec<&str> = text
+        .lines()
+        .filter(|line| line.ends_with("made here in forgets_on_six_lines"))
+        .map(|line| line.trim_start().split(" in ").next().unwrap_or(line))
+        .collect();
+
+    assert_eq!(
+        lines,
+        [
+            "leaked 1 bytes",
+            "leaked 2 bytes",
+            "leaked 3 bytes",
+            "leaked 4 bytes",
+            "leaked 5 bytes",
+            "leaked 6 bytes",
+        ],
+        "{text}"
+    );
 }

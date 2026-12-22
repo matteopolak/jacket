@@ -67,7 +67,8 @@ finish_tracking :: (tracker: *Tracker, test_location: Source_Code_Location, repo
     unlock(tracker);
     if !report_leaks || !tracker.live_count return;
 
-    // Group the leaks by the line that asked for the memory.
+    // Group the leaks by the line that asked for the memory, in the order of the lines: the table is in the order of
+    // the addresses, which differ from run to run.
     Site :: struct {
         location: Source_Code_Location;
         procedure: string;
@@ -95,7 +96,11 @@ finish_tracking :: (tracker: *Tracker, test_location: Source_Code_Location, repo
             }
         }
 
-        if !found array_add(*sites, .{ location, procedure, 1, it.size });
+        if !found {
+            at := sites.count;
+            while at > 0 && is_before(location, sites[at - 1].location) at -= 1;
+            array_insert_at(*sites, .{ location, procedure, 1, it.size }, at);
+        }
     }
 
     for sites {
@@ -106,6 +111,8 @@ finish_tracking :: (tracker: *Tracker, test_location: Source_Code_Location, repo
 }
 
 #scope_file
+
+Strings :: #import "String";
 
 lock :: (tracker: *Tracker) {
     while true {
@@ -167,6 +174,13 @@ site_of :: (allocation: Live_Allocation) -> (Source_Code_Location, string) {
     if !frame.info return .{}, "";
 
     return .{ frame.info.location.fully_pathed_filename, frame.line, 0 }, frame.info.name;
+}
+
+is_before :: (a: Source_Code_Location, b: Source_Code_Location) -> bool {
+    order := Strings.compare(a.fully_pathed_filename, b.fully_pathed_filename);
+    if order return order < 0;
+
+    return a.line_number < b.line_number;
 }
 
 hash_pointer :: (memory: *void) -> u64 {
