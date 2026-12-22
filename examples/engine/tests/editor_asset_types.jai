@@ -94,6 +94,64 @@ clip_survives_stopping_play :: (t: *Test) {
     expect_equal(animator_clip(game), "fade");
 } @test
 
+// A clip made in the timeline is a file: the scene names it, and another run of the editor reads both.
+clip_saved_from_the_timeline_is_read_again :: (t: *Test) {
+    dir, failure := Fs.make_temp_dir("jacket-clip-");
+
+    assert(!Fs.failed(failure), "no temporary folder");
+    defer Fs.remove_temp_dir(*dir);
+
+    scene: string;
+
+    defer free(scene);
+
+    {
+        game, ed := editor_at(dir.path);
+
+        defer destroy_game(game);
+        defer close_editor(ed);
+
+        e := spawn_with(*game.world, Name.{ intern("lamp") }, Transform.{}, Light.{});
+
+        select_only(ed, e);
+        timeline_set_entity(ed, e);
+        track := timeline_add_track(ed, "Light.intensity");
+
+        timeline_add_key(ed, track, 0, 1);
+        timeline_add_key(ed, track, 2, 9);
+
+        expect(timeline_commit(ed));
+        expect(Fs.exists(Fs.join(dir.path, "animations/lamp.anim")));
+        expect(!ed.timeline.dirty);
+        expect(undo(ed));
+        expect(!has(*game.world, e, Property_Animator));
+        expect(redo(ed));
+
+        // Saving again writes the same file, and the animator keeps its clip.
+        timeline_add_key(ed, track, 3, 4);
+        expect(timeline_commit(ed));
+        expect_equal(asset_entries(game, asset_type(Property_Clip)).count, 1);
+
+        scene = scene_to_string(*game.world, *game.assets);
+    }
+
+    game, ed := editor_at(dir.path);
+
+    defer destroy_game(game);
+    defer close_editor(ed);
+
+    result := load_scene(game, scene);
+
+    expect(result.ok && result.warnings == 0);
+
+    e := find_entity(*game.world, "lamp");
+
+    timeline_set_entity(ed, e);
+
+    expect_equal(ed.timeline.clip.tracks.count, 1);
+    expect_equal(timeline_value(ed, 0, 2), 9.0);
+} @test
+
 // A missing or unreadable clip is reported, and saving the scene again keeps the reference.
 clip_that_cannot_be_read_is_kept :: (t: *Test) {
     dir, failure := Fs.make_temp_dir("jacket-clip-");
