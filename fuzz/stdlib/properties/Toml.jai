@@ -82,7 +82,10 @@ fuzz_toml_mutated_documents :: (r: *Rng) {
 
     defer Target.free_toml(*doc);
     if error.kind == .NONE toml_round_trip(doc);
-    else assert(doc.root == null, "mutated parse failure is atomic");
+    else {
+        assert(doc.root == null, "mutated parse failure is atomic");
+        assert(Target.error_text(error).count > 0, "an error has a line of text");
+    }
 }
 
 fuzz_toml_constructed_values :: (r: *Rng) {

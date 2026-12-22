@@ -89,6 +89,7 @@
   "Extensions/Toml": {
     "deny": {
       "parse_toml": "lifecycle hook pairs accepted documents with writer checks and destruction",
+      "error_text": "reads an error path of the length the parser recorded, so a made-up error points past it; the parse hooks print the parser's errors",
       "free_toml": "requires an owned document, covered by lifecycle hooks",
       "get": "requires a valid document-owned node and segment view, covered by semantic comparison and lookup tests",
       "toml_statement_path": "requires a parsed statement and caller buffer, covered by projection tests",
