@@ -487,7 +487,12 @@ mod tests {
 
         let error = dependency_roots(&Denied, Path::new("/p"), &config()).unwrap_err();
 
-        assert!(error.to_string().contains("modules/dep/jacket.toml"));
+        assert_eq!(error.path, PathBuf::from("/p/modules/dep/jacket.toml"));
+        assert!(
+            error
+                .to_string()
+                .contains(&error.path.display().to_string())
+        );
         assert!(error.message.contains("could not be read"));
     }
 
