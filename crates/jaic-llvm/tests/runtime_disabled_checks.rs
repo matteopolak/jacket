@@ -55,7 +55,14 @@ fn null_guards_trap_without_a_runtime_reporter() {
         );
         let output = process::output(&mut Command::new(executable));
 
-        assert_eq!(output.stdout, b"valid\n");
+        // C writes standard output in text mode, so Windows ends the line with CR LF.
+        let line: &[u8] = if cfg!(windows) {
+            b"valid\r\n"
+        } else {
+            b"valid\n"
+        };
+
+        assert_eq!(output.stdout, line);
         assert!(!output.status.success(), "null access returned normally");
     }
 }

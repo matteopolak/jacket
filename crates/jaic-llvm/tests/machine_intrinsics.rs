@@ -722,7 +722,10 @@ mod string_compare {
                 &dir.join(format!("{target}.o")),
             )
             .unwrap();
-            let ir = std::fs::read_to_string(&ir_path).unwrap();
+            // LLVM writes the IR file in text mode, so its lines end with CR LF on Windows.
+            let ir = std::fs::read_to_string(&ir_path)
+                .unwrap()
+                .replace("\r\n", "\n");
             let definitions = ir
                 .lines()
                 .filter(|l| l.starts_with("define") && l.contains("@jaic.string_compare"))
