@@ -9,6 +9,7 @@
     #import "Extensions/UI";
     #import "Extensions/Font";
     #import "Extensions/WebGPU";
+    #import "Window_Creation";
 
     Pane_Probe :: struct {
         view: *Signal(WGPUTextureView);
@@ -194,5 +195,29 @@
         expect_equal(probe.events.count, count + 2);
         expect(probe.events[count].kind == .KEY && probe.events[count].key == .ARROW_UP);
         expect(probe.events[count + 1].kind == .TEXT && probe.events[count + 1].character == #char "w");
+
+        // And so do releases.
+        send_key_up(*ui, .ARROW_UP);
+        frame(*ui);
+        expect_equal(probe.events.count, count + 3);
+        expect(probe.events[count + 2].kind == .KEY_UP && probe.events[count + 2].key == .ARROW_UP);
+    } @test
+
+    window_key_releases_are_queued :: () {
+        ui := headless();
+
+        defer free(*ui);
+
+        native := cast(Window_Type) 77;
+        id := open_window(*ui, .{ native = native });
+        release := Event.{ type = .KEYBOARD, key_code = .ARROW_UP };
+
+        release.window = native;
+        expect(route_event(*ui, release));
+
+        queued := window_ui(*ui, id).input.events;
+
+        expect_equal(queued.count, 1);
+        expect(queued[0].kind == .KEY_UP && queued[0].key == .ARROW_UP);
     } @test
 }

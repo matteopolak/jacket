@@ -514,6 +514,32 @@
         expect(contains_text(found[0].message, "second"));
     } @test
 
+    // Ours: the new value of a string signal, or the new text of a node, may be part of the old one.
+    a_string_may_be_set_to_a_slice_of_itself :: () {
+        r := start();
+
+        defer free(*r);
+
+        push_reactive(*r);
+        defer pop_reactive();
+
+        value := signal("> keep this, all of it");
+        text := peek(value);
+
+        set(value, string.{ text.count - 2, text.data + 2 });
+        expect_equal(peek(value), "keep this, all of it");
+
+        ui := headless();
+
+        defer free(*ui);
+        push_ui(*ui);
+        node := label("> keep this, all of it");
+
+        set_text(node, .{ node.text.count - 2, node.text.data + 2 });
+        expect_equal(node.text, "keep this, all of it");
+        pop_ui();
+    } @test
+
     setting_a_signal_inside_a_memo_is_reported_and_dropped :: () {
         r := start();
 

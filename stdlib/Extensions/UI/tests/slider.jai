@@ -91,6 +91,9 @@
             }
         });
         frame(*ui);
+        send_mouse_move(*ui, 20, 20);
+        send_scroll(*ui, 0, 5);
+        frame(*ui);
 
         thumbs := 0;
         for cmd: ui.draw.cmds if cmd.kind == .RECT && cmd.rect.w == 4 thumbs += 1;
@@ -108,6 +111,9 @@
                 }
             }
         });
+        frame(*ui2);
+        send_mouse_move(*ui2, 20, 20);
+        send_scroll(*ui2, 0, 5);
         frame(*ui2);
 
         thumbs = 0;

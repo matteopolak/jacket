@@ -37,6 +37,7 @@ Renderer :: struct {
     frame_id: int;
     stats: Renderer_Stats;
     vsync := true; // a surface waits for the display before showing a frame; see `set_vsync`
+    frames: Frame_Queue; // frames `present` submitted that the GPU has not finished
 }
 
 // What the renderer did, counted since the last `reset_stats`. Tests assert on these; they count
@@ -102,7 +103,7 @@ Rendered_Image :: struct {
 //   renderer owns and releases. A shared one must outlive the renderer.
 // - vsync: wait for the display before showing each frame (see `set_vsync`).
 //
-// ```jai,no_run
+// ```jai,no_run,skip_on(android, ios)
 // #import "Window_Creation";
 //
 // window := create_window(800, 600, "ui");
@@ -178,6 +179,9 @@ create_offscreen_renderer :: (width: int, height: int, adapter_options: *WGPUReq
 // close(renderer);
 // ```
 close :: (r: *Renderer) {
+    // The GPU's callbacks write to `r.frames`: let them finish first.
+    webgpu_frames_drain(*r.frames, r.instance);
+
     drop_cached(r);
 
     if r.target_view wgpuTextureViewRelease(r.target_view);
@@ -277,7 +281,7 @@ set_vsync :: (r: *Renderer, on: bool) {
 // - ui: the UI whose display list to draw.
 // - clear: the colour the window is cleared to first.
 //
-// ```jai,no_run
+// ```jai,no_run,skip_on(android, ios)
 // #import "Window_Creation";
 //
 // ui := headless();
@@ -301,6 +305,7 @@ present :: (r: *Renderer, ui: *UI_State, clear: Color) -> bool {
     view := wgpuTextureCreateView(frame.texture, null);
 
     encode(r, ui, view, clear);
+    webgpu_frame_submitted(*r.frames, r.queue);
     webgpu_present(r.surface);
     wgpuTextureViewRelease(view);
     wgpuTextureRelease(frame.texture);
@@ -375,7 +380,7 @@ write_screenshot :: (ui: *UI_State, path: string) -> bool {
 #scope_module
 
 SHADER :: #string WGSL
-struct Globals { size: vec2f, pad: vec2f }
+struct Globals { size: vec2f, linear_target: f32, pad: f32 }
 struct Inst { rect: vec4f, uv: vec4f, color: vec4f, border_color: vec4f, params: vec4f, color2: vec4f }
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -528,18 +533,19 @@ fn shape_distance(inst: Inst, idx: u32, p: vec2f) -> f32 {
     }
 
     if (inst.params.z > 2.5) {
-        // A texture the app rendered: opaque, filtered.
+        // A texture the app rendered: opaque but for its node's opacity, filtered.
         let c = textureSampleLevel(atlas, samp, in.uv, 0.0);
-        return vec4f(c.rgb, 1.0);
+        return vec4f(c.rgb, 1.0) * inst.color.a;
     }
 
     if (inst.params.z > 1.5) {
         let c = textureSampleLevel(atlas, samp, in.uv, 0.0);
-        return vec4f(c.rgb * c.a, c.a);
+        let a = c.a * inst.color.a;
+        return vec4f(c.rgb * a, a);
     }
 
     if (inst.params.z > 0.5) {
-        let a = textureSampleLevel(atlas, samp, in.uv, 0.0).r * inst.color.a;
+        let a = text_coverage(textureSampleLevel(atlas, samp, in.uv, 0.0).r, inst.color.rgb) * inst.color.a;
         return vec4f(inst.color.rgb * a, a);
     }
 
@@ -559,6 +565,24 @@ fn shape_distance(inst: Inst, idx: u32, p: vec2f) -> f32 {
     }
 
     return fill * outer;
+}
+
+// Glyph coverage as the blend wants it. Light text on a dark background blended by encoded value looks
+// thin, because a half-covered pixel is darker than half the light. The coverage becomes the one whose
+// encoded blend equals the blend done in linear light, against the background of opposite brightness;
+// dark text keeps its coverage. A target that encodes on write (`linear_target`) already blends in linear light.
+fn text_coverage(coverage: f32, color: vec3f) -> f32 {
+    if (g.linear_target > 0.5) {
+        return coverage;
+    }
+
+    let l = clamp(dot(color, vec3f(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
+    let t = clamp((l - 0.5) * 2.0, 0.0, 1.0);
+    let bg = 1.0 - l;
+    let blended = pow(coverage * pow(l, 2.2) + (1.0 - coverage) * pow(bg, 2.2), 1.0 / 2.2);
+    let linear = clamp((blended - bg) / max(l - bg, 0.01), 0.0, 1.0);
+
+    return mix(coverage, linear, t);
 }
 
 fn premultiply(c: vec4f) -> vec4f {
@@ -842,16 +866,16 @@ encode :: (r: *Renderer, ui: *UI_State, view: WGPUTextureView, clear: Color) {
         layout.rowsPerImage = ATLAS_SIZE;
         extent := WGPUExtent3D.{ ATLAS_SIZE, ATLAS_SIZE, 1 };
 
-        wgpuQueueWriteTexture(r.queue, *destination, ui.text.atlas.pixels.data, cast(u64) ui.text.atlas.pixels.count, *layout, *extent);
+        wgpuQueueWriteTexture(r.queue, *destination, ui.text.atlas.pixels.data, cast(Native_Size) ui.text.atlas.pixels.count, *layout, *extent);
         r.atlas_version = ui.text.atlas.version;
     }
 
-    globals := Vec4.{ cast(float) r.width, cast(float) r.height, 0, 0 };
+    globals := Vec4.{ cast(float) r.width, cast(float) r.height, ifx srgb then 1.0 else 0.0, 0 };
 
     wgpuQueueWriteBuffer(r.queue, r.uniforms, 0, *globals, 16);
 
     if r.staged.count {
-        wgpuQueueWriteBuffer(r.queue, r.instances, 0, r.staged.data, cast(u64) (r.staged.count * size_of(Instance_Data)));
+        wgpuQueueWriteBuffer(r.queue, r.instances, 0, r.staged.data, cast(Native_Size) (r.staged.count * size_of(Instance_Data)));
     }
 
     color: WGPURenderPassColorAttachment;
@@ -933,7 +957,7 @@ image_group :: (r: *Renderer, source: *Source_Ref) -> WGPUBindGroup {
         layout.rowsPerImage = cast(u32) picture.height;
         extent := WGPUExtent3D.{ cast(u32) picture.width, cast(u32) picture.height, 1 };
 
-        wgpuQueueWriteTexture(r.queue, *destination, picture.pixels.data, cast(u64) picture.pixels.count, *layout, *extent);
+        wgpuQueueWriteTexture(r.queue, *destination, picture.pixels.data, cast(Native_Size) picture.pixels.count, *layout, *extent);
         entry.uploaded = true;
         entry.stamp = stamp;
         r.stats.image_uploads += 1;

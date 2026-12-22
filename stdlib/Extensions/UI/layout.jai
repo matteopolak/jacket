@@ -35,6 +35,8 @@ layout_tree :: (ui: *UI_State) {
     }
 
     ui.layout_pending = !settled;
+
+    if settled for ui.virtuals it.list.revealing = false;
 }
 
 #scope_file
@@ -105,8 +107,18 @@ natural_size :: (ui: *UI_State, node: *Node) -> Vec2 {
 
     if node.kind == .TEXT {
         metrics := font_metrics(*ui.text, node.text_style.font, node.text_style.size);
-        size.x = shaped_width(*ui.text, node.text, node.text_style) + pad_x(style);
-        size.y = metrics.line_height + pad_y(style);
+
+        if node.wrap_width > 0 {
+            lines := wrapped_lines(ui, node);
+
+            for lines size.x = max(size.x, shaped_width(*ui.text, it, node.text_style));
+
+            size.x += pad_x(style);
+            size.y = metrics.line_height * max(lines.count, 1) + pad_y(style);
+        } else {
+            size.x = shaped_width(*ui.text, node.text, node.text_style) + pad_x(style);
+            size.y = metrics.line_height + pad_y(style);
+        }
     } else if node.kind == .LEAF {
         size = node.paint_size;
 
@@ -146,6 +158,12 @@ natural_size :: (ui: *UI_State, node: *Node) -> Vec2 {
             }
 
             if count > 1 size.y += style.gap * (count - 1);
+        }
+
+        // A proportional split asks for no more than its divider along its axis: its panes take whatever room it is given.
+        if node.split_ratio > 0 && count == 3 {
+            if node.axis == .HORIZONTAL size.x = children[1].natural.x;
+            else size.y = children[1].natural.y;
         }
 
         node.content = size;
@@ -194,7 +212,7 @@ arrange :: (ui: *UI_State, node: *Node, rect: UI_Rect, clip: UI_Rect) {
 
     if moved || node.arrange_dirty {
         ui.stats.nodes_arranged += 1;
-        #if DEBUG_WARNINGS warn_zero_size(node);
+        #if DEBUG_WARNINGS warn_zero_size(ui, node);
         arrange_children(ui, node);
     } else {
         // Only a descendant needs placing: visit the children that say so.
@@ -220,8 +238,10 @@ child_clip_of :: (node: *Node) -> UI_Rect {
     return node.clip;
 }
 
-warn_zero_size :: (node: *Node) {
+warn_zero_size :: (ui: *UI_State, node: *Node) {
     if !node.focusable || node.warned_zero_size return;
+    // A minimized window has no room for anything, which says nothing about the layout.
+    if ui.size.x <= 0 || ui.size.y <= 0 return;
     if node.rect.w > 0 && node.rect.h > 0 return;
 
     node.warned_zero_size = true;
@@ -260,6 +280,11 @@ arrange_children :: (ui: *UI_State, node: *Node) {
 
     horizontal := node.axis == .HORIZONTAL;
 
+    if node.split_ratio > 0 && count == 3 {
+        arrange_proportional(ui, node, inner, children, child_clip);
+        return;
+    }
+
     space := inner;
     scroll_offset := 0.0;
 
@@ -284,7 +309,7 @@ arrange_children :: (ui: *UI_State, node: *Node) {
     }
 
     if node.list {
-        arrange_virtual(ui, node, space, child_clip);
+        arrange_virtual(ui, node, inner, space, child_clip);
         return;
     }
 
@@ -320,7 +345,8 @@ arrange_children :: (ui: *UI_State, node: *Node) {
         }
 
         if free < 0 && child.style.grow > 0 && total_grow > 0 {
-            main = max(main + free * child.style.grow / total_grow, 0);
+            minimum := ifx horizontal then child.style.min_width else child.style.min_height;
+            main = max(main + free * child.style.grow / total_grow, minimum);
         }
 
         cross_natural := cross_size(node.axis, child.natural);
@@ -347,12 +373,34 @@ arrange_children :: (ui: *UI_State, node: *Node) {
     }
 }
 
-// Place the rows built. `space` is the rectangle of the content, already moved up by the scroll.
-arrange_virtual :: (ui: *UI_State, node: *Node, space: UI_Rect, clip: UI_Rect) {
+// Place the first pane, the divider and the second pane of a proportional split: the panes share what the divider leaves
+// in the proportion `split_ratio`, whatever size their content asks for.
+arrange_proportional :: (ui: *UI_State, node: *Node, inner: UI_Rect, children: [] *Node, clip: UI_Rect) {
+    horizontal := node.axis == .HORIZONTAL;
+    bar := main_size(node.axis, children[1].natural);
+    extent := ifx horizontal then inner.w else inner.h;
+    first := floor(max(extent - bar, 0) * clamp(node.split_ratio, 0, 1) + 0.5);
+    second := max(extent - bar - first, 0);
+    sizes := float.[first, bar, second];
+    position := ifx horizontal then inner.x else inner.y;
+
+    for child, index: children {
+        rect := ifx horizontal then UI_Rect.{ position, inner.y, sizes[index], inner.h } else UI_Rect.{ inner.x, position, inner.w, sizes[index] };
+
+        arrange(ui, child, rect, clip);
+        position += sizes[index];
+    }
+}
+
+// Place the rows built. `space` is the rectangle of the content; a row's place in the view is worked out from `inner`
+// in 64 bits, since the offsets of a long list and the scroll are far larger than the difference between them.
+arrange_virtual :: (ui: *UI_State, node: *Node, inner: UI_Rect, space: UI_Rect, clip: UI_Rect) {
     v := node.list;
+    top := cast(float64) inner.y - node.scroll_y;
 
     for v.rows {
-        rect := UI_Rect.{ space.x, space.y + offset_of(v, peek(it.item.index)), space.w, it.node.natural.y };
+        y := cast(float) (top + offset_of(v, peek(it.item.index)));
+        rect := UI_Rect.{ space.x, y, space.w, it.node.natural.y };
         arrange(ui, it.node, rect, clip);
     }
 }

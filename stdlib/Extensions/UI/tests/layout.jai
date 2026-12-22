@@ -129,6 +129,34 @@
         expect_near(text.rect.x, 70.25, 0.01);
     } @test
 
+    a_child_that_grows_shrinks_no_further_than_its_minimum :: () {
+        ui := headless(.{ width = 100, height = 40 });
+
+        defer free(*ui);
+
+        build :: (app: *int) {
+            for column() {
+                for column(.{ height = 30 }) {}
+
+                for column(.{ grow = 1, min_height = 16 }) {
+                    for 1..5 label("row", .{});
+                }
+
+                for column(.{ height = 10 }) {}
+            }
+        }
+
+        dummy := 0;
+
+        mount(*ui, *dummy, build);
+        frame(*ui);
+
+        rows := find_role(*ui, .TEXT, 0).parent;
+
+        // Five rows are higher than the 40 there are; the column of them gives way down to its minimum.
+        expect_equal(rows.rect.h, 16.0);
+    } @test
+
     scroll_containers_clip_and_scroll :: () {
         ui := headless(.{ width = 200, height = 100 });
 
@@ -361,5 +389,37 @@
         expect_equal(warnings.messages.count, 1);
         expect(S.contains(warnings.messages[0], "main-editor"));
         expect(S.contains(warnings.messages[0], "zero-size"));
+    } @test
+
+    a_window_with_no_room_reports_nothing :: () {
+        app: Squeezed;
+        warnings: Warnings;
+        ui := headless(.{ width = 400, height = 300 });
+
+        defer {
+            free(*ui);
+            free(*app.edit);
+            for warnings.messages free(it);
+            array_free(warnings.messages);
+        }
+
+        captured := context;
+        captured.logger = collect_warning;
+        captured.logger_data = *warnings;
+
+        push_context captured {
+            mount(*ui, *app, squeezed_build);
+            resize(*ui, 0, 0); // a minimized window
+            frame(*ui);
+            frame(*ui);
+            expect_equal(warnings.messages.count, 0);
+
+            // Back at a real size, the widget that has no room there is still reported.
+            resize(*ui, 400, 300);
+            frame(*ui);
+            frame(*ui);
+        }
+
+        expect_equal(warnings.messages.count, 1);
     } @test
 }

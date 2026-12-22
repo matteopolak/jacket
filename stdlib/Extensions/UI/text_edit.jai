@@ -16,7 +16,8 @@
 // assert(contents(*edit) == "hello world");
 // ```
 Text_Edit :: struct {
-    buffer: Text_Buffer;
+    buffer: Text_Buffer; // the text, unless another view's is shared: use `text_buffer`
+    source: *Text_Edit; // the view whose text this one shows, set by `share_text`
     composition: string; // transient marked text, outside the document and undo history
     composing: bool;
     composition_cursor: int; // byte position inside the marked text
@@ -29,8 +30,10 @@ Text_Edit :: struct {
     dragging: bool; // a mouse drag is selecting
     follow_version: int; // the buffer version and caret the view last scrolled to show
     follow_cursor: int = -1;
+    caret_rect: UI_Rect; // where the caret was last painted, in window points: anchor a popup to it; zero until painted
     caret_time: float64; // the last time the caret moved, so it is solid while moving
     marks: [..] Text_Mark; // ranges drawn with a background or an underline: see `set_marks`
+    widths: *Line_Widths; // the width of each line, for the horizontal scroll range; null until one was needed
     scope: *Scope; // owns the signals below; made when a widget or a reader first watches this edit
     revision: *Signal(int); // bumped by every change; null until watched
     caret: *Signal(int);
@@ -47,7 +50,7 @@ Selection_Span :: struct {
 // A coloured range of one line, produced by an editor's highlight procedure.
 //
 // ```jai,no_run
-// paint_comments :: (line: string, spans: *[..] Highlight_Span) {
+// paint_comments :: (line: string, line_start: int, data: *void, spans: *[..] Highlight_Span) {
 //     if line.count >= 2 && line[0] == #char "/" && line[1] == #char "/" {
 //         array_add(spans, .{ 0, line.count, rgb(120, 140, 120) });
 //     }
@@ -59,10 +62,12 @@ Highlight_Span :: struct {
     color: Color;
 }
 
-// A procedure that colours one line of text by appending spans (unlisted text uses the default colour).
+// A procedure that colours one line of text by appending spans (unlisted text uses the default colour). Where spans
+// overlap, the first one appended wins. It gets the byte offset of the line in the whole text and the
+// `Editor_Options.highlight_data` pointer, so a highlighter can look the line up in what it knows of the text.
 //
 // ```jai,no_run
-// paint_comments :: (line: string, spans: *[..] Highlight_Span) {
+// paint_comments :: (line: string, line_start: int, data: *void, spans: *[..] Highlight_Span) {
 //     if line.count >= 2 && line[0] == #char "/" && line[1] == #char "/" {
 //         array_add(spans, .{ 0, line.count, rgb(120, 140, 120) });
 //     }
@@ -70,7 +75,7 @@ Highlight_Span :: struct {
 //
 // options := Editor_Options.{ highlight = paint_comments };
 // ```
-Highlight_Proc :: #type (line: string, spans: *[..] Highlight_Span);
+Highlight_Proc :: #type (line: string, line_start: int, data: *void, spans: *[..] Highlight_Span);
 
 // A range of the text drawn with a background: search results, diagnostics, matching brackets.
 //
@@ -96,18 +101,22 @@ Editor_Options :: struct {
     size: float; // 0: the theme's code size
     line_numbers: bool;
     highlight: Highlight_Proc;
+    highlight_data: *void; // given to `highlight` with each line
     read_only: bool;
     placeholder: string; // shown in an empty field
     grow: float = -1; // share of spare space; -1 takes the widget's own: 1 for an editor, 0 for a field
     tab_width: int = 4;
     on_change: Handler; // runs after the user's typing, pasting or undo changed the text
     on_submit: Handler; // runs when Enter is pressed in a text field
+    compact: bool; // a field for a row of a list: a little padding, as tall as the row
     single_line: bool; // behave as a field: Enter submits and line breaks are refused; `text_field` sets it
 }
 
-// Release the text and its history.
+// Release the edit: its caret, marks and signals, and its text and history when the text is its own. Freeing a view made
+// by `share_text` leaves the shared text alone. Freeing the view that owns a text turns the others into empty edits of
+// their own, so the two may be freed in either order.
 //
-// - edit: the text to release. It is reset to empty.
+// - edit: the edit to release. It is reset to empty.
 //
 // ```jai
 // edit: Text_Edit;
@@ -115,9 +124,17 @@ Editor_Options :: struct {
 // free(*edit);
 // ```
 free :: (edit: *Text_Edit) {
+    drop_line_widths(edit);
+
+    if edit.source {
+        stop_watching(text_buffer(edit), edit);
+    } else {
+        detach_views(edit);
+        free_buffer(*edit.buffer);
+    }
+
     free(edit.scope);
     free(edit.composition.data);
-    free_buffer(*edit.buffer);
     array_free(edit.marks);
     edit.* = .{};
 }
@@ -138,12 +155,110 @@ set_contents :: (edit: *Text_Edit, text: string) {
     free(edit.composition.data);
     edit.composition = "";
     edit.composing = false;
-    set_text(*edit.buffer, text);
+    set_text(changing(edit), text);
     edit.cursor = 0;
     edit.anchor = 0;
     edit.goal_x = -1;
     edit.scroll_x = 0;
     edit.scroll_y = 0;
+}
+
+// Show the text of `owner` in `view` too. The two share the text, its undo history and its version, but each keeps
+// its own caret, selection, marks and scroll position. When either one changes the text the other's caret and
+// selection move with it, and its widget repaints. Undo and redo from either view act on the shared history.
+//
+// The view and the owner may be freed in either order (see `free`).
+//
+// A view whose own text other views show takes them with it: they all show the owner's text afterwards. Sharing with a
+// view of `view`'s own text changes nothing. A caret or selection end that falls outside the new text, or inside one of
+// its characters, moves back to the nearest place it can be.
+//
+// - view: the view that shows the shared text. Its own text and undo history are dropped.
+// - owner: the view that holds the text, or one that shows it.
+//
+// ```jai
+// owner: Text_Edit;
+// view: Text_Edit;
+// defer free(*owner);
+// defer free(*view);
+// set_contents(*owner, "hello world");
+// share_text(*view, *owner);
+// move_caret(*view, 6);
+// move_caret(*owner, 0);
+// insert_text(*owner, "oh, ");
+// assert(contents(*view) == "oh, hello world");
+// assert(view.cursor == 10); // still before "world"
+// ```
+share_text :: (view: *Text_Edit, owner: *Text_Edit) {
+    assert(view != owner, "a Text_Edit cannot share its own text");
+
+    root := owner;
+
+    if root.source root = root.source;
+
+    // `view` owns the text that `owner` shows.
+    if root == view return;
+
+    watch_changes(*root.buffer, root, text_changed);
+
+    if view.source {
+        stop_watching(text_buffer(view), view);
+    } else {
+        for views_on(view) move_view(it, root);
+
+        free_buffer(*view.buffer);
+    }
+
+    move_view(view, root);
+
+    // Told only now, when none of them is on the dropped text.
+    for root.buffer.watchers {
+        if it.changed == text_changed touch(cast(*Text_Edit) it.data);
+    }
+}
+
+// The text a view shows: its own, or the one it shares.
+//
+// - edit: the view.
+//
+// ```jai
+// owner: Text_Edit;
+// view: Text_Edit;
+// defer free(*owner);
+// defer free(*view);
+// share_text(*view, *owner);
+// assert(text_buffer(*view) == text_buffer(*owner));
+// ```
+text_buffer :: (edit: *Text_Edit) -> *Text_Buffer {
+    if edit.source return *edit.source.buffer;
+
+    return *edit.buffer;
+}
+
+// The view that is making the change being reported to the views of a shared text.
+editing: *Text_Edit;
+
+// The text of `edit`, about to be changed through it.
+changing :: (edit: *Text_Edit) -> *Text_Buffer {
+    editing = edit;
+
+    return text_buffer(edit);
+}
+
+// A change to the shared text: keep this view's caret and selection on the same text, and tell its widget.
+text_changed :: (data: *void, offset: int, removed: int, inserted: int) {
+    edit := cast(*Text_Edit) data;
+
+    edit.cursor = moved_offset(edit.cursor, offset, removed, inserted);
+    edit.anchor = moved_offset(edit.anchor, offset, removed, inserted);
+
+    // A view that did not make the change does not scroll to its caret because of it.
+    if edit != editing {
+        edit.follow_version = text_buffer(edit).version;
+        edit.follow_cursor = edit.cursor;
+    }
+
+    refresh(edit);
 }
 
 // The whole text, as a copy in temporary storage.
@@ -157,7 +272,7 @@ set_contents :: (edit: *Text_Edit, text: string) {
 // assert(contents(*edit) == "abc");
 // ```
 contents :: (edit: *Text_Edit) -> string {
-    return buffer_to_string(*edit.buffer,, temp);
+    return buffer_to_string(text_buffer(edit),, temp);
 }
 
 // Whether any text is selected.
@@ -281,7 +396,7 @@ has_selection_of :: (edit: *Text_Edit) -> bool {
 // ```
 selected_text :: (edit: *Text_Edit) -> string {
     start, end := selection_range(edit);
-    return text_range(*edit.buffer, start, end);
+    return text_range(text_buffer(edit), start, end);
 }
 
 // Where the caret is, as a zero-based line and a byte column within it.
@@ -297,8 +412,8 @@ selected_text :: (edit: *Text_Edit) -> string {
 // assert(line == 1 && column == 1);
 // ```
 caret_position :: (edit: *Text_Edit) -> line: int, column: int {
-    line := line_of_offset(*edit.buffer, edit.cursor);
-    return line, edit.cursor - line_start(*edit.buffer, line);
+    line := line_of_offset(text_buffer(edit), edit.cursor);
+    return line, edit.cursor - line_start(text_buffer(edit), line);
 }
 
 // Put the caret at `offset` (clamped), selecting from the old anchor when `extend` is set.
@@ -311,16 +426,31 @@ caret_position :: (edit: *Text_Edit) -> line: int, column: int {
 // edit: Text_Edit;
 // defer free(*edit);
 // set_contents(*edit, "abc");
-// move_caret(*edit, 100); // clamped
+// move_caret(*edit, 100); // clamped; an offset inside a character goes back to its start
 // assert(edit.cursor == 3);
 // ```
 move_caret :: (edit: *Text_Edit, offset: int, extend: bool = false) {
     defer touch(edit);
-    edit.cursor = clamp(offset, 0, edit.buffer.length);
+    text := contents(edit);
+    at := clamp(offset, 0, text.count);
+    start := at;
+
+    // Back over at most three continuation bytes (10xxxxxx) to what may lead them.
+    while start > 0 && at - start < 3 && start < text.count && text[start] & 0xC0 == 0x80 start -= 1;
+
+    // It holds `at` only when it promises that many bytes; a byte that is no UTF-8 is a character of its own.
+    if start < at {
+        lead := text[start];
+        length := ifx lead >= 0xF0 then 4 else ifx lead >= 0xE0 then 3 else ifx lead >= 0xC0 then 2 else 1;
+
+        if start + length > at at = start;
+    }
+
+    edit.cursor = at;
     if !extend edit.anchor = edit.cursor;
 
     edit.goal_x = -1;
-    seal_undo(*edit.buffer);
+    seal_undo(text_buffer(edit));
 }
 
 // Select all the text.
@@ -337,8 +467,8 @@ move_caret :: (edit: *Text_Edit, offset: int, extend: bool = false) {
 select_all :: (edit: *Text_Edit) {
     defer touch(edit);
     edit.anchor = 0;
-    edit.cursor = edit.buffer.length;
-    seal_undo(*edit.buffer);
+    edit.cursor = text_buffer(edit).length;
+    seal_undo(text_buffer(edit));
 }
 
 // Replace the selection (or insert at the caret) with `text`.
@@ -369,9 +499,9 @@ insert_filtered :: (edit: *Text_Edit, text: string, single_line: bool) {
     if single_line insertion = without_breaks(text);
 
     if end > start {
-        replace(*edit.buffer, start, end - start, insertion);
+        replace(changing(edit), start, end - start, insertion);
     } else {
-        insert(*edit.buffer, start, insertion);
+        insert(changing(edit), start, insertion);
     }
 
     edit.cursor = start + insertion.count;
@@ -400,7 +530,7 @@ delete_selection :: (edit: *Text_Edit) -> bool {
 
     start, end := selection_range(edit);
 
-    erase(*edit.buffer, start, end - start);
+    erase(changing(edit), start, end - start);
     edit.cursor = start;
     edit.anchor = start;
     edit.goal_x = -1;
@@ -439,7 +569,7 @@ Edit_Unit :: enum u8 {
 // assert(offset_by(*edit, 5, .WORD, -1) == 3);
 // ```
 offset_by :: (edit: *Text_Edit, from: int, unit: Edit_Unit, direction: int) -> int {
-    buffer := *edit.buffer;
+    buffer := text_buffer(edit);
 
     if unit == .DOCUMENT return ifx direction < 0 then 0 else buffer.length;
 
@@ -471,9 +601,9 @@ offset_by :: (edit: *Text_Edit, from: int, unit: Edit_Unit, direction: int) -> i
         text := text_range(buffer, start, end);
         local := from - start;
 
-        if unit == .WORD return start + previous_word(text, local);
+        if unit == .WORD return start + min(previous_word(text, local), local - 1);
 
-        return start + previous_grapheme(text, local);
+        return start + cluster_before(text, local);
     }
 
     if from >= end {
@@ -484,9 +614,9 @@ offset_by :: (edit: *Text_Edit, from: int, unit: Edit_Unit, direction: int) -> i
     text := text_range(buffer, start, end);
     local := from - start;
 
-    if unit == .WORD return start + next_word(text, local);
+    if unit == .WORD return start + max(next_word(text, local), local + 1);
 
-    return start + next_grapheme(text, local);
+    return start + cluster_after(text, local);
 }
 
 // Move the caret one `unit` left or right.
@@ -542,7 +672,7 @@ delete_by :: (edit: *Text_Edit, unit: Edit_Unit, direction: int) {
 
     if end == start return;
 
-    erase(*edit.buffer, start, end - start);
+    erase(changing(edit), start, end - start);
     edit.cursor = start;
     edit.anchor = start;
     edit.goal_x = -1;
@@ -570,7 +700,7 @@ delete_by :: (edit: *Text_Edit, unit: Edit_Unit, direction: int) {
 // ```
 move_vertically :: (ui: *UI_State, edit: *Text_Edit, lines: int, style: Text_Style, extend: bool = false) {
     defer touch(edit);
-    buffer := *edit.buffer;
+    buffer := text_buffer(edit);
     line := line_of_offset(buffer, edit.cursor);
     start := line_start(buffer, line);
 
@@ -591,7 +721,7 @@ move_vertically :: (ui: *UI_State, edit: *Text_Edit, lines: int, style: Text_Sty
 
     if !extend edit.anchor = edit.cursor;
 
-    seal_undo(*edit.buffer);
+    seal_undo(text_buffer(edit));
 }
 
 // Move the caret one place left (`direction` -1) or right (1) as the line shows it, so in right-to-left
@@ -617,7 +747,7 @@ move_vertically :: (ui: *UI_State, edit: *Text_Edit, lines: int, style: Text_Sty
 // ```
 move_visually :: (ui: *UI_State, edit: *Text_Edit, direction: int, style: Text_Style, extend: bool = false) {
     defer touch(edit);
-    buffer := *edit.buffer;
+    buffer := text_buffer(edit);
 
     if !extend && has_selection(edit) {
         start, end := selection_range(edit);
@@ -672,7 +802,7 @@ move_visually :: (ui: *UI_State, edit: *Text_Edit, direction: int, style: Text_S
 // ```
 select_word_at :: (edit: *Text_Edit, offset: int) {
     defer touch(edit);
-    buffer := *edit.buffer;
+    buffer := text_buffer(edit);
     line := line_of_offset(buffer, offset);
     start := line_start(buffer, line);
     text := text_range(buffer, start, line_end(buffer, line));
@@ -699,7 +829,7 @@ select_word_at :: (edit: *Text_Edit, offset: int) {
 // ```
 select_line_at :: (edit: *Text_Edit, offset: int) {
     defer touch(edit);
-    buffer := *edit.buffer;
+    buffer := text_buffer(edit);
     line := line_of_offset(buffer, offset);
 
     edit.anchor = line_start(buffer, line);
@@ -720,9 +850,10 @@ select_line_at :: (edit: *Text_Edit, offset: int) {
 // ```
 undo_edit :: (edit: *Text_Edit) -> bool {
     defer touch(edit);
-    ok, cursor := undo(*edit.buffer);
+    ok, cursor := undo(changing(edit));
     if ok {
-        edit.cursor = min(cursor, edit.buffer.length);
+        edit.goal_x = -1;
+        edit.cursor = min(cursor, text_buffer(edit).length);
         edit.anchor = edit.cursor;
     }
 
@@ -743,9 +874,10 @@ undo_edit :: (edit: *Text_Edit) -> bool {
 // ```
 redo_edit :: (edit: *Text_Edit) -> bool {
     defer touch(edit);
-    ok, cursor := redo(*edit.buffer);
+    ok, cursor := redo(changing(edit));
     if ok {
-        edit.cursor = min(cursor, edit.buffer.length);
+        edit.goal_x = -1;
+        edit.cursor = min(cursor, text_buffer(edit).length);
         edit.anchor = edit.cursor;
     }
 
@@ -766,8 +898,8 @@ redo_edit :: (edit: *Text_Edit) -> bool {
 // ```
 insert_newline :: (edit: *Text_Edit) {
     defer touch(edit);
-    line := line_of_offset(*edit.buffer, min(edit.cursor, edit.anchor));
-    text := line_text(*edit.buffer, line);
+    line := line_of_offset(text_buffer(edit), min(edit.cursor, edit.anchor));
+    text := line_text(text_buffer(edit), line);
     blank := 0;
 
     while blank < text.count && (text.data[blank] == #char " " || text.data[blank] == #char "\t") blank += 1;
@@ -795,7 +927,20 @@ insert_newline :: (edit: *Text_Edit) {
 // ```
 insert_tab :: (edit: *Text_Edit, width: int) {
     defer touch(edit);
-    _, column := caret_position(edit);
+    // The spaces replace a selection, so the stop is counted from its start, in characters.
+    from := min(edit.cursor, edit.anchor);
+    buffer := text_buffer(edit);
+    line := line_of_offset(buffer, from);
+    text := line_text(buffer, line);
+    offset := from - line_start(buffer, line);
+    column := 0;
+    at := 0;
+
+    while at < offset {
+        at = cluster_after(text, at);
+        column += 1;
+    }
+
     count := width - column % max(width, 1);
     spaces := "        ";
 
@@ -838,7 +983,7 @@ Key_Result :: struct {
 // ```
 handle_key :: (ui: *UI_State, edit: *Text_Edit, event: Input_Event, style: Text_Style, options: Editor_Options, page_lines: int) -> Key_Result {
     result: Key_Result;
-    version := edit.buffer.version;
+    version := text_buffer(edit).version;
     single := edit.single_line || options.single_line;
 
     if event.kind == .COMPOSITION {
@@ -852,15 +997,15 @@ handle_key :: (ui: *UI_State, edit: *Text_Edit, event: Input_Event, style: Text_
         edit.composing = !event.commit && !event.cancel && event.composition.count > 0;
 
         if event.commit {
-            if was_composing begin_group(*edit.buffer);
+            if was_composing begin_group(text_buffer(edit));
             insert_filtered(edit, event.composition, single);
-            if was_composing end_group(*edit.buffer);
+            if was_composing end_group(text_buffer(edit));
         } else if !event.cancel {
             edit.composition = copy_string(event.composition);
             edit.composition_cursor = ifx event.composition_cursor < 0 then edit.composition.count else clamp(event.composition_cursor, 0, edit.composition.count);
         }
 
-        result.changed = edit.buffer.version != version;
+        result.changed = text_buffer(edit).version != version;
 
         return result;
     }
@@ -886,7 +1031,7 @@ handle_key :: (ui: *UI_State, edit: *Text_Edit, event: Input_Event, style: Text_
 
         insert_filtered(edit, string.{ n, buffer.data }, single);
         result.handled = true;
-        result.changed = edit.buffer.version != version;
+        result.changed = text_buffer(edit).version != version;
 
         return result;
     }
@@ -896,7 +1041,7 @@ handle_key :: (ui: *UI_State, edit: *Text_Edit, event: Input_Event, style: Text_
     mac := OS == .MACOS;
     word := ifx mac then mods.alt else mods.ctrl;
     line_unit := mac && mods.super;
-    command := primary_held(mods);
+    command := command_held(mods);
 
     result.handled = true;
 
@@ -957,16 +1102,14 @@ handle_key :: (ui: *UI_State, edit: *Text_Edit, event: Input_Event, style: Text_
                     case cast(Key_Code) #char "C"; copy_selection(ui, edit);
                     case cast(Key_Code) #char "X"; if !options.read_only cut_selection(ui, edit);
                     case cast(Key_Code) #char "V"; if !options.read_only paste_clipboard(ui, edit, single);
-                    case cast(Key_Code) #char "Z";
-                        if mods.shift redo_edit(edit);
-                        else undo_edit(edit);
-                    case cast(Key_Code) #char "Y"; if !mac redo_edit(edit);
+                    case cast(Key_Code) #char "Z"; if !options.read_only step_history(edit, again = mods.shift);
+                    case cast(Key_Code) #char "Y"; if !mac && !options.read_only redo_edit(edit);
                     case; result.handled = false;
                 }
             }
     }
 
-    result.changed = edit.buffer.version != version;
+    result.changed = text_buffer(edit).version != version;
 
     return result;
 }
@@ -1122,22 +1265,222 @@ visible_lines :: (ui: *UI_State, edit: *Text_Edit, node: *Node, options: Editor_
     style := editor_text_style(ui, options);
     line_height := font_metrics(*ui.text, style.font, style.size).line_height;
     first := max(cast(int) (edit.scroll_y / line_height), 0);
-    last := min(cast(int) ((edit.scroll_y + node.rect.h) / line_height), line_count(*edit.buffer) - 1);
+    last := min(cast(int) ((edit.scroll_y + node.rect.h) / line_height), line_count(text_buffer(edit)) - 1);
 
     return first, last, line_height;
 }
 
+// A popup anchored at the caret of `edit`: hover text, a completion list. It opens below the caret and flips above it when
+// there is no room under it, and it stays where it opened (close it when the caret moves). The caret is where it was last
+// painted, so open it after a frame has shown the editor.
+//
+// - ui: the UI to open it in.
+// - edit: the text whose caret it hangs from; it must be shown by a `text_editor`.
+// - data: passed to `build`. It must outlive the popup.
+// - build: declares the popup's widgets.
+// - options: dismissal; placement is always at the caret.
+//
+// ```jai
+// ui := headless(.{ width = 300, height = 200 });
+// defer free(*ui);
+// edit: Text_Edit;
+// defer free(*edit);
+// set_contents(*edit, "one\ntwo");
+// mount(*ui, *edit, (e: *Text_Edit) {
+//     text_editor(e);
+// });
+// frame(*ui);
+// shown := caret_popup(*ui, *edit, *ui, (u: *UI_State) {
+//     label("a hint");
+// });
+// frame(*ui);
+// assert(is_open(shown) && find_label(*ui, "a hint").rect.y >= edit.caret_rect.y + edit.caret_rect.h);
+// ```
+caret_popup :: (ui: *UI_State, edit: *Text_Edit, data: *$D, build: (*D), options: Popup_Options = .{}) -> Popup {
+    opened := options;
+
+    opened.placement = .BELOW;
+
+    return popup(ui, edit.caret_rect, data, build, opened);
+}
+
+// The byte offset of the text under a point of a `text_editor`, and whether the point is over text: inside the widget, right of
+// the line numbers and not past the end of its line. Hover popups use it to find the word under the pointer.
+//
+// - ui: the UI the editor is shown in.
+// - node: the node `text_editor` made.
+// - x: the horizontal position in window points.
+// - y: the vertical position in window points.
+//
+// ```jai
+// ui := headless(.{ width = 300, height = 100, system_fonts = true });
+// defer free(*ui);
+// edit: Text_Edit;
+// defer free(*edit);
+// set_contents(*edit, "hello world");
+// mount(*ui, *edit, (e: *Text_Edit) {
+//     text_editor(e);
+// });
+// frame(*ui);
+// node := find_role(*ui, .TEXT_EDITOR);
+// at := text_range_rect(*ui, node, 6, 11);
+// offset, over := text_offset_at(*ui, node, at.x + at.w / 2, at.y + at.h / 2);
+// assert(over && offset >= 6 && offset <= 11);
+// _, past := text_offset_at(*ui, node, 290, at.y + 2);
+// assert(!past);
+// ```
+text_offset_at :: (ui: *UI_State, node: *Node, x: float, y: float) -> offset: int, over_text: bool {
+    push_ui(ui);
+    defer pop_ui();
+
+    data := cast(*Editor_Data) node.paint_data;
+    edit := data.edit;
+    style := editor_text_style(ui, data.options);
+    metrics := font_metrics(*ui.text, style.font, style.size);
+    inner, gutter := editor_inner(ui, data, node);
+
+    text_x := x - inner.x - gutter + edit.scroll_x;
+    text_y := y - inner.y + edit.scroll_y;
+    line := clamp(cast(int) floor(text_y / metrics.line_height), 0, line_count(text_buffer(edit)) - 1);
+    text := line_text(text_buffer(edit), line);
+    offset := line_start(text_buffer(edit), line) + index_at_x(*ui.text, text, style, text_x);
+
+    over := contains(node.rect, x, y) && x >= inner.x + gutter && text_y >= 0 && text_x >= 0 && text_x <= text_width(*ui.text, text, style);
+
+    return offset, over;
+}
+
+// Where bytes `start` to `end` of one line of a `text_editor` are drawn, in window points; the rectangle of a word for a popup
+// to hang from. A range over several lines gives the first line's part.
+//
+// ```jai
+// ui := headless(.{ width = 300, height = 100, system_fonts = true });
+// defer free(*ui);
+// edit: Text_Edit;
+// defer free(*edit);
+// set_contents(*edit, "one\ntwo");
+// mount(*ui, *edit, (e: *Text_Edit) {
+//     text_editor(e);
+// });
+// frame(*ui);
+// first := text_range_rect(*ui, find_role(*ui, .TEXT_EDITOR), 0, 3);
+// second := text_range_rect(*ui, find_role(*ui, .TEXT_EDITOR), 4, 7);
+// assert(first.w > 0 && second.y > first.y);
+// ```
+text_range_rect :: (ui: *UI_State, node: *Node, start: int, end: int) -> UI_Rect {
+    push_ui(ui);
+    defer pop_ui();
+
+    data := cast(*Editor_Data) node.paint_data;
+    edit := data.edit;
+    style := editor_text_style(ui, data.options);
+    metrics := font_metrics(*ui.text, style.font, style.size);
+    inner, gutter := editor_inner(ui, data, node);
+
+    line := line_of_offset(text_buffer(edit), start);
+    ls := line_start(text_buffer(edit), line);
+    text := line_text(text_buffer(edit), line);
+    last := min(end, ls + text.count);
+    left := text_offset_x(*ui.text, text, start - ls, style);
+    right := text_offset_x(*ui.text, text, max(last - ls, start - ls), style);
+
+    return .{ inner.x + gutter - edit.scroll_x + left, inner.y + line * metrics.line_height - edit.scroll_y, right - left, metrics.line_height };
+}
+
 #scope_module
+
+// The end of the grapheme cluster at `at`. A byte that is no UTF-8 is a cluster of its own.
+cluster_after :: (text: string, at: int) -> int {
+    end := next_grapheme(text, at);
+
+    return max(end, min(at + 1, text.count));
+}
+
+// The start of the grapheme cluster before `at`.
+cluster_before :: (text: string, at: int) -> int {
+    start, error := previous_grapheme(text, at);
+
+    if error.kind == .NONE return start;
+
+    // Backing up past bytes that are no UTF-8 cannot tell where clusters start: walk there from the front.
+    next := 0;
+
+    while next < at {
+        start = next;
+        next = cluster_after(text, next);
+    }
+
+    return start;
+}
+
+// Undo, or redo `again`.
+step_history :: (edit: *Text_Edit, again: bool) {
+    if again redo_edit(edit);
+    else undo_edit(edit);
+}
+
+// Point `view` at the text `root` owns.
+move_view :: (view: *Text_Edit, root: *Text_Edit) {
+    drop_line_widths(view);
+    view.source = root;
+    view.cursor = character_start(*root.buffer, view.cursor);
+    view.anchor = character_start(*root.buffer, view.anchor);
+    view.goal_x = -1;
+
+    watch_changes(*root.buffer, view, text_changed);
+}
+
+// `offset` kept inside the text and moved back off the middle of a UTF-8 character.
+character_start :: (buffer: *Text_Buffer, offset: int) -> int {
+    at := clamp(offset, 0, buffer.length);
+
+    while at > 0 && at < buffer.length && byte_at(buffer, at) & 0xC0 == 0x80 at -= 1;
+
+    return at;
+}
+
+// The views that show the text of `owner`, which is about to be freed, go on with an empty text of their own.
+detach_views :: (owner: *Text_Edit) {
+    for view: views_on(owner) {
+        drop_line_widths(view);
+        view.source = null;
+        view.cursor = 0;
+        view.anchor = 0;
+        touch(view);
+    }
+}
+
+// The views that show the text `owner` holds, besides `owner`, in temporary storage: a copy, because a view that
+// leaves the text changes the list of its watchers.
+views_on :: (owner: *Text_Edit) -> [] *Text_Edit {
+    views: [..] *Text_Edit;
+
+    views.allocator = temp;
+
+    for owner.buffer.watchers {
+        if it.changed == text_changed && it.data != owner array_add(*views, cast(*Text_Edit) it.data);
+    }
+
+    return views;
+}
 
 Editor_Data :: struct {
     edit: *Text_Edit;
     options: Editor_Options;
     field: bool;
     blink: *Signal(int);
+    bar_rev: *Signal(int); // the scrollbars changed: drawn again, and timed while they fade
+    bars: [2] Scrollbar; // vertical, horizontal
+    watch_until: float64; // keep checking for a scroll until this time
 }
 
 // Tell the editor showing `edit`, if any, that it changed.
 touch :: (edit: *Text_Edit) {
+    refresh(edit);
+}
+
+// Tell the widgets of `edit` what its text, caret and selection are now.
+refresh :: (edit: *Text_Edit) {
     if !edit.scope return;
 
     start, end := selection_range(edit);
@@ -1200,14 +1543,17 @@ edit_widget :: (edit: *Text_Edit, options: Editor_Options, role: Node_Role) -> *
     data.options = options;
     data.field = role == .TEXT_FIELD;
     data.blink = signal(0);
+    data.bar_rev = signal(0);
 
     node.paint_data = data;
     node.on_input = .{ editor_input, data };
     node.takes_wheel = !data.field;
+    node.wants_hover = !data.field;
 
     bind(node, data, editor_look);
     bind(node, data, editor_value);
     bind(node, data, editor_blink);
+    if !data.field bind(node, data, editor_bars);
 
     return node;
 }
@@ -1219,6 +1565,8 @@ editor_look :: (data: *Editor_Data, node: *Node) {
     style := editor_text_style(ui, data.options);
     metrics := font_metrics(*ui.text, style.font, style.size);
 
+    node.line_height = metrics.line_height;
+
     // A field has the shared input look, with its ring while it is being edited.
     layout: Node_Style;
 
@@ -1226,11 +1574,13 @@ editor_look :: (data: *Editor_Data, node: *Node) {
         node.animated = true;
         layout = input_appearance(node, editing = true);
         layout.padding_x = t.padding;
-        layout.padding_y = t.field_padding;
-        layout.height = metrics.line_height + 2 * t.field_padding;
+        pad := ifx data.options.compact then 3.0 else t.field_padding;
+
+        layout.padding_y = pad;
+        layout.height = metrics.line_height + 2 * pad;
         layout.min_width = FIELD_MIN_WIDTH;
     } else {
-        layout.background = t.background;
+        layout.background = t.editor_surface;
     }
 
     layout.grow = data.options.grow;
@@ -1271,6 +1621,307 @@ editor_inner :: (ui: *UI_State, data: *Editor_Data, node: *Node) -> inner: UI_Re
     return inner, editor_gutter(ui, data.edit, data.options, style);
 }
 
+// The width of one line of an editor's text.
+Line_Width :: struct {
+    width: float = -1; // -1 until measured
+    shaped: bool; // `width` is the shaped line's; otherwise the sum of its characters' advances
+}
+
+// The widths of the lines of one edit's text, kept in step with the text so that typing measures only the changed line.
+// It has its own block, which a text's watcher list can point at however the `Text_Edit` is moved.
+Line_Widths :: struct {
+    buffer: *Text_Buffer;
+    lines: [..] Line_Width;
+    font: Font_Id;
+    size: float;
+    widest: float;
+    unmeasured: bool; // some line has no width
+    stale: bool; // `widest` is to be found again
+}
+
+line_widths_changed :: (data: *void, offset: int, removed: int, inserted: int) {
+    cache := cast(*Line_Widths) data;
+    first := line_of_offset(cache.buffer, offset);
+    now := line_of_offset(cache.buffer, offset + inserted) - first + 1;
+    was := now - (line_count(cache.buffer) - cache.lines.count);
+    count := cache.lines.count - was + now;
+
+    // Move the lines after the change to where they are now.
+    if now > was {
+        array_resize(*cache.lines, count);
+
+        for < first + now..count - 1 cache.lines[it] = cache.lines[it - now + was];
+    } else if now < was {
+        for first + now..count - 1 cache.lines[it] = cache.lines[it + was - now];
+
+        cache.lines.count = count;
+    }
+
+    for first..first + now - 1 cache.lines[it] = .{};
+
+    cache.unmeasured = true;
+    cache.stale = true;
+}
+
+drop_line_widths :: (edit: *Text_Edit) {
+    if !edit.widths return;
+
+    stop_watching(text_buffer(edit), edit.widths);
+    array_free(edit.widths.lines);
+    free(edit.widths);
+    edit.widths = null;
+}
+
+// Give each line without a width the sum of its characters' advances: close to the shaped width, and much cheaper for
+// the lines that are never shown.
+estimate_line_widths :: (ui: *UI_State, cache: *Line_Widths, style: Text_Style) {
+    first := -1;
+    last := -1;
+
+    for cache.lines {
+        if it.width >= 0 continue;
+        if first < 0 first = it_index;
+
+        last = it_index;
+    }
+
+    cache.unmeasured = false;
+
+    if first < 0 return;
+
+    ascii: [128] float;
+
+    for *ascii it.* = -1;
+
+    // One copy of the whole stretch: fetching it line by line searches the buffer's pieces once per line.
+    start := line_start(cache.buffer, first);
+    text := text_range(cache.buffer, start, line_end(cache.buffer, last));
+    at := 0;
+
+    for line: first..last {
+        next := ifx line < last then line_start(cache.buffer, line + 1) - start else text.count;
+
+        if cache.lines[line].width < 0 {
+            width := 0.0;
+            i := at;
+
+            while i < next {
+                code: u32 = text[i];
+                size := 1;
+
+                if code >= 128 code, size = decode_at(text, i);
+
+                i += size;
+
+                if code == #char "\n" || code == #char "\r" continue;
+
+                if code < 128 {
+                    if ascii[code] < 0 ascii[code] = glyph_advance(*ui.text, code, style);
+
+                    width += ascii[code];
+                } else {
+                    width += glyph_advance(*ui.text, code, style);
+                }
+            }
+
+            cache.lines[line].width = width;
+        }
+
+        at = next;
+    }
+}
+
+// The width of the widest line of `edit` in `style`. Lines `first` to `last`, the ones on show, are measured as they
+// are drawn; the others by their characters' advances, once until they change.
+editor_text_width :: (ui: *UI_State, edit: *Text_Edit, style: Text_Style, first: int, last: int) -> float {
+    buffer := text_buffer(edit);
+    cache := edit.widths;
+
+    if !cache {
+        cache = New(Line_Widths);
+        cache.buffer = buffer;
+        edit.widths = cache;
+        watch_changes(buffer, cache, line_widths_changed);
+    }
+
+    if cache.lines.count != line_count(buffer) || cache.font != style.font || abs(cache.size - style.size) >= 0.001 {
+        cache.font = style.font;
+        cache.size = style.size;
+        array_reset_keeping_memory(*cache.lines);
+        array_resize(*cache.lines, line_count(buffer));
+
+        for *cache.lines it.* = .{};
+
+        cache.unmeasured = true;
+        cache.stale = true;
+    }
+
+    if cache.unmeasured estimate_line_widths(ui, cache, style);
+
+    for line: max(first, 0)..min(last, cache.lines.count - 1) {
+        entry := *cache.lines[line];
+
+        if entry.shaped continue;
+
+        entry.width = text_width(*ui.text, line_text(buffer, line), style);
+        entry.shaped = true;
+        cache.stale = true;
+    }
+
+    if cache.stale {
+        cache.widest = 0;
+
+        for cache.lines cache.widest = max(cache.widest, it.width);
+
+        cache.stale = false;
+    }
+
+    return cache.widest;
+}
+
+// The size of everything an editor scrolls through, in a view `view_height` high: the width of the gutter and the widest
+// line, and the height of all lines.
+editor_content :: (ui: *UI_State, edit: *Text_Edit, gutter: float, style: Text_Style, metrics: Font_Metrics, view_height: float) -> width: float, height: float {
+    first := cast(int) (edit.scroll_y / metrics.line_height);
+    last := cast(int) ((edit.scroll_y + view_height) / metrics.line_height);
+
+    return gutter + editor_text_width(ui, edit, style, first, last) + SCROLL_MARGIN, line_count(text_buffer(edit)) * metrics.line_height;
+}
+
+// The two scrollbars of an editor over `inner`, the vertical one first. The vertical bar leaves the corner free when the
+// horizontal one shows.
+editor_bar_rects :: (data: *Editor_Data, inner: UI_Rect, content_w: float, content_h: float) -> vertical: Scrollbar_Rects, horizontal: Scrollbar_Rects {
+    return scrollbar_pair_rects(*data.bars, inner, content_w, content_h, data.edit.scroll_x, data.edit.scroll_y);
+}
+
+// Show the scrollbars again and keep them timed for a while: a key or the wheel may be about to scroll.
+editor_watch_scroll :: (ui: *UI_State, data: *Editor_Data) {
+    data.watch_until = ui.now + 0.5;
+    set(data.bar_rev, peek(data.bar_rev) + 1);
+}
+
+// Presses, drags and hovering on the scrollbars. Returns whether the event was theirs, so the text does not see it.
+editor_bar_input :: (ui: *UI_State, data: *Editor_Data, event: Input_Event, inner: UI_Rect, gutter: float, style: Text_Style, metrics: Font_Metrics) -> bool {
+    edit := data.edit;
+
+    // Only the pointer meets the bars. Measuring the longest line for each key would shape it again for every
+    // character typed.
+    if event.kind != .MOUSE_DOWN && event.kind != .MOUSE_MOVE && event.kind != .MOUSE_UP return false;
+
+    content_w, content_h := editor_content(ui, edit, gutter, style, metrics, inner.h);
+    vertical, horizontal := editor_bar_rects(data, inner, content_w, content_h);
+    x := ui.input.mouse_x;
+    y := ui.input.mouse_y;
+
+    if event.kind == {
+        case .MOUSE_DOWN;
+            if event.button != .LEFT return false;
+
+            page_y := max(inner.h - metrics.line_height, metrics.line_height);
+            page_x := max(inner.w - gutter, 1.0);
+            taken := scrollbar_press(*data.bars[0], vertical, true, x, y, content_h, inner.h, page_y, *edit.scroll_y) || scrollbar_press(*data.bars[1], horizontal, false, x, y, content_w, inner.w, page_x, *edit.scroll_x);
+
+            if !taken return false;
+
+            edit.dragging = false;
+            for *data.bars scrollbar_wake(it, ui.now);
+
+            editor_watch_scroll(ui, data);
+            touch(edit);
+
+            return true;
+        case .MOUSE_MOVE;
+            if scrollbar_pair_drag(*data.bars, vertical, horizontal, x, y, inner, content_w, content_h, ui.now, *edit.scroll_x, *edit.scroll_y) {
+                // a held thumb moved the view
+            } else if !ui.input.mouse_down {
+                hot_v := scrollbar_part(vertical, true, x, y) != .NONE;
+                hot_h := scrollbar_part(horizontal, false, x, y) != .NONE;
+
+                if hot_v != data.bars[0].hot || hot_h != data.bars[1].hot set(data.bar_rev, peek(data.bar_rev) + 1);
+
+                return false;
+            } else {
+                return false;
+            }
+
+            editor_watch_scroll(ui, data);
+            touch(edit);
+
+            return true;
+        case .MOUSE_UP;
+            released := data.bars[0].dragging || data.bars[1].dragging;
+
+            for *data.bars it.dragging = false;
+            if released set(data.bar_rev, peek(data.bar_rev) + 1);
+
+            return released;
+        case;
+            return false;
+    }
+}
+
+// Draws the scrollbars over the text, and a tick on the vertical one for each diagnostic.
+editor_draw_bars :: (ui: *UI_State, data: *Editor_Data, node: *Node, inner: UI_Rect, gutter: float, style: Text_Style, metrics: Font_Metrics) {
+    edit := data.edit;
+    content_w, content_h := editor_content(ui, edit, gutter, style, metrics, inner.h);
+    hovered := interaction_of(node).hovered;
+    offsets := float.[edit.scroll_y, edit.scroll_x];
+
+    // Pass one finds which bar the pointer is on; the thickness it was given decides the strip, so look again with it.
+    vertical, horizontal := editor_bar_rects(data, inner, content_w, content_h);
+
+    data.bars[0].hot = hovered && scrollbar_part(vertical, true, ui.input.mouse_x, ui.input.mouse_y) != .NONE;
+    data.bars[1].hot = hovered && scrollbar_part(horizontal, false, ui.input.mouse_x, ui.input.mouse_y) != .NONE;
+    vertical, horizontal = editor_bar_rects(data, inner, content_w, content_h);
+
+    for *bar, i: data.bars {
+        if abs(offsets[i] - bar.seen) > 0.001 {
+            bar.seen = offsets[i];
+            scrollbar_wake(bar, ui.now);
+        }
+
+        if bar.hot || bar.dragging scrollbar_wake(bar, ui.now);
+    }
+
+    if vertical.shown {
+        along := vertical.track.h - 2 * SCROLLBAR_END;
+        edge := inner.x + inner.w - SCROLLBAR_MARGIN - 3;
+        last := -1000.0;
+
+        // Diagnostics stay on the bar when it has faded: they are the reason to look at it.
+        for mark: edit.marks {
+            if !mark.underline continue;
+
+            y := vertical.track.y + SCROLLBAR_END + along * line_of_offset(text_buffer(edit), mark.start) * metrics.line_height / content_h;
+            if y - last < 2 continue;
+
+            last = y;
+            color := mark.color;
+            color.a = 1;
+            draw_rect(ui, .{ edge, y, 3, 2 }, color);
+        }
+    }
+
+    draw_scrollbar(ui, vertical, data.bars[0].hot, scrollbar_strength(*data.bars[0], ui.now));
+    draw_scrollbar(ui, horizontal, data.bars[1].hot, scrollbar_strength(*data.bars[1], ui.now));
+}
+
+// While a scrollbar is showing or fading, or a scroll may be coming, draw again every few frames; then stop.
+editor_bars :: (data: *Editor_Data, node: *Node) {
+    ui := node.ui;
+
+    get(data.bar_rev);
+
+    live := max(data.watch_until, max(scrollbar_done(*data.bars[0]), scrollbar_done(*data.bars[1])));
+    if data.bars[0].hot || data.bars[1].hot || data.bars[0].dragging || data.bars[1].dragging live = ui.now + 1;
+
+    if ui.now >= live return;
+
+    after(0.033, handler(data, (data: *Editor_Data) {
+        set(data.bar_rev, peek(data.bar_rev) + 1);
+    }));
+}
+
 editor_input :: (raw: *void, ui: *UI_State, node: *Node, event: Input_Event) {
     data := cast(*Editor_Data) raw;
     edit := data.edit;
@@ -1278,6 +1929,11 @@ editor_input :: (raw: *void, ui: *UI_State, node: *Node, event: Input_Event) {
     style := editor_text_style(ui, options);
     metrics := font_metrics(*ui.text, style.font, style.size);
     inner, gutter := editor_inner(ui, data, node);
+
+    if !data.field {
+        if editor_bar_input(ui, data, event, inner, gutter, style, metrics) return;
+        if event.kind == .KEY || event.kind == .TEXT || event.kind == .COMMAND editor_watch_scroll(ui, data);
+    }
 
     if event.kind == {
         case .KEY; #through;
@@ -1297,8 +1953,8 @@ editor_input :: (raw: *void, ui: *UI_State, node: *Node, event: Input_Event) {
         case .MOUSE_MOVE;
             text_x := ui.input.mouse_x - inner.x - gutter + edit.scroll_x;
             text_y := ui.input.mouse_y - inner.y + edit.scroll_y;
-            line := clamp(cast(int) floor(text_y / metrics.line_height), 0, line_count(*edit.buffer) - 1);
-            offset := line_start(*edit.buffer, line) + index_at_x(*ui.text, line_text(*edit.buffer, line), style, text_x);
+            line := clamp(cast(int) floor(text_y / metrics.line_height), 0, line_count(text_buffer(edit)) - 1);
+            offset := line_start(text_buffer(edit), line) + index_at_x(*ui.text, line_text(text_buffer(edit), line), style, text_x);
 
             if event.kind == .MOUSE_DOWN {
                 edit.dragging = true;
@@ -1308,7 +1964,7 @@ editor_input :: (raw: *void, ui: *UI_State, node: *Node, event: Input_Event) {
                 } else if ui.click_count == 2 {
                     select_word_at(edit, offset);
                 } else {
-                    move_caret(edit, offset, ui.input.mods.shift);
+                    move_caret(edit, offset, event.mods.shift);
                 }
             } else if edit.dragging && ui.click_count == 1 {
                 edit.cursor = offset;
@@ -1321,10 +1977,14 @@ editor_input :: (raw: *void, ui: *UI_State, node: *Node, event: Input_Event) {
             edit.dragging = false;
         case .SCROLL;
             if !data.field {
-                edit.scroll_y = max(edit.scroll_y + event.dy, 0);
-                edit.scroll_x = max(edit.scroll_x + event.dx, 0);
+                content_w, content_h := editor_content(ui, edit, gutter, style, metrics, inner.h);
+
+                edit.scroll_y = clamp(edit.scroll_y + event.dy, 0, max(content_h - inner.h, 0));
+                edit.scroll_x = clamp(edit.scroll_x + event.dx, 0, max(content_w - inner.w, 0));
+                editor_watch_scroll(ui, data);
                 touch(edit);
             }
+        case .KEY_UP; // only for a node that asks for it with `wants_key_up`
         case .FOCUS_LOST;
             if edit.composing {
                 free(edit.composition.data);
@@ -1341,7 +2001,7 @@ editor_gutter :: (ui: *UI_State, edit: *Text_Edit, options: Editor_Options, styl
     if !options.line_numbers return 0;
 
     digits := 2;
-    lines := line_count(*edit.buffer);
+    lines := line_count(text_buffer(edit));
 
     while lines >= 100 {
         lines /= 10;
@@ -1354,25 +2014,25 @@ editor_gutter :: (ui: *UI_State, edit: *Text_Edit, options: Editor_Options, styl
 keep_caret_visible :: (ui: *UI_State, edit: *Text_Edit, inner: UI_Rect, gutter: float, style: Text_Style, metrics: Font_Metrics, field: bool) {
     if inner.w <= 0 || inner.h <= 0 return;
 
-    line := line_of_offset(*edit.buffer, edit.cursor);
+    line := line_of_offset(text_buffer(edit), edit.cursor);
     top := line * metrics.line_height;
     view_h := inner.h;
 
-    max_y := max(line_count(*edit.buffer) * metrics.line_height - view_h, 0);
+    max_y := max(line_count(text_buffer(edit)) * metrics.line_height - view_h, 0);
 
     // Follow the caret only when it or the text moved, so wheel scrolling is not undone.
-    if edit.follow_version == edit.buffer.version && edit.follow_cursor == edit.cursor {
+    if edit.follow_version == text_buffer(edit).version && edit.follow_cursor == edit.cursor {
         edit.scroll_y = clamp(edit.scroll_y, 0, max_y);
         return;
     }
 
-    edit.follow_version = edit.buffer.version;
+    edit.follow_version = text_buffer(edit).version;
     edit.follow_cursor = edit.cursor;
 
     if top < edit.scroll_y edit.scroll_y = top;
     if top + metrics.line_height > edit.scroll_y + view_h edit.scroll_y = top + metrics.line_height - view_h;
 
-    x := text_offset_x(*ui.text, line_text(*edit.buffer, line), edit.cursor - line_start(*edit.buffer, line), style);
+    x := text_offset_x(*ui.text, line_text(text_buffer(edit), line), edit.cursor - line_start(text_buffer(edit), line), style);
     view_w := inner.w - gutter - 8;
 
     if x < edit.scroll_x edit.scroll_x = max(x - SCROLL_MARGIN, 0);
@@ -1390,6 +2050,7 @@ editor_paint :: (ui: *UI_State, node: *Node) {
 
     get(edit.revision);
     get(paint.blink);
+    get(paint.bar_rev);
     style := editor_text_style(ui, options);
     metrics := font_metrics(*ui.text, style.font, style.size);
     rect := node.rect;
@@ -1405,7 +2066,7 @@ editor_paint :: (ui: *UI_State, node: *Node) {
     defer pop_clip(ui);
 
     first := max(cast(int) (edit.scroll_y / metrics.line_height), 0);
-    last := min(cast(int) ((edit.scroll_y + inner.h) / metrics.line_height), line_count(*edit.buffer) - 1);
+    last := min(cast(int) ((edit.scroll_y + inner.h) / metrics.line_height), line_count(text_buffer(edit)) - 1);
     sel_start, sel_end := selection_range(edit);
     text_left := inner.x + gutter - edit.scroll_x;
     spans: [..] Highlight_Span;
@@ -1413,13 +2074,13 @@ editor_paint :: (ui: *UI_State, node: *Node) {
     extents: [..] Text_Extent;
     extents.allocator = temp;
 
-    caret_line := line_of_offset(*edit.buffer, edit.cursor);
+    caret_line := line_of_offset(text_buffer(edit), edit.cursor);
 
     for line: first..last {
         y := inner.y + line * metrics.line_height - edit.scroll_y;
-        ls := line_start(*edit.buffer, line);
-        le := line_end(*edit.buffer, line);
-        text := line_text(*edit.buffer, line);
+        ls := line_start(text_buffer(edit), line);
+        le := line_end(text_buffer(edit), line);
+        text := line_text(text_buffer(edit), line);
 
         if !paint.field && line == caret_line && !has_selection(edit) && focused {
             draw_rect(ui, .{ inner.x + gutter, y, inner.w - gutter, metrics.line_height }, with_alpha(t.text, 0.05));
@@ -1481,7 +2142,7 @@ editor_paint :: (ui: *UI_State, node: *Node) {
         // The line's text, in runs of one colour.
         if options.highlight {
             array_reset_keeping_memory(*spans);
-            options.highlight(text, *spans);
+            options.highlight(text, ls, options.highlight_data, *spans);
         }
 
         // The line is shaped whole, so colours never split a ligature or reorder right-to-left text.
@@ -1496,48 +2157,51 @@ editor_paint :: (ui: *UI_State, node: *Node) {
         }
     }
 
+    if !paint.field editor_draw_bars(ui, paint, node, inner, gutter, style, metrics);
+
     // The placeholder of an empty field.
-    if paint.field && edit.buffer.length == 0 && !focused && options.placeholder.count {
+    if paint.field && text_buffer(edit).length == 0 && !focused && options.placeholder.count {
         muted := style;
         muted.color = t.text_muted;
         draw_text(ui, inner.x, inner.y, options.placeholder, muted);
     }
 
-    if focused && !options.read_only {
+    {
         offset := edit.cursor;
         if edit.composing offset = min(edit.cursor, edit.anchor);
 
-        line := line_of_offset(*edit.buffer, offset);
-        x := text_left + text_offset_x(*ui.text, line_text(*edit.buffer, line), offset - line_start(*edit.buffer, line), style);
+        line := line_of_offset(text_buffer(edit), offset);
+        x := text_left + text_offset_x(*ui.text, line_text(text_buffer(edit), line), offset - line_start(text_buffer(edit), line), style);
 
         if edit.composing x += text_offset_x(*ui.text, edit.composition, edit.composition_cursor, style);
 
-        ui.ime_active = true;
-        ui.ime_rect = .{ x, inner.y + line * metrics.line_height - edit.scroll_y, 1, metrics.line_height };
+        edit.caret_rect = .{ x, inner.y + line * metrics.line_height - edit.scroll_y, 1, metrics.line_height };
+
+        if focused && !ui.window_blurred && !options.read_only {
+            ui.ime_active = true;
+            ui.ime_rect = edit.caret_rect;
+        }
     }
 
     // Preedit overlays the caret without changing the document, selection or undo history.
     if focused && edit.composing {
         offset := min(edit.cursor, edit.anchor);
-        line := line_of_offset(*edit.buffer, offset);
-        ls := line_start(*edit.buffer, line);
-        x := text_left + text_offset_x(*ui.text, line_text(*edit.buffer, line), offset - ls, style);
+        line := line_of_offset(text_buffer(edit), offset);
+        ls := line_start(text_buffer(edit), line);
+        x := text_left + text_offset_x(*ui.text, line_text(text_buffer(edit), line), offset - ls, style);
         y := inner.y + line * metrics.line_height - edit.scroll_y;
         width := text_width(*ui.text, edit.composition, style);
 
-        draw_rect(ui, .{ x, y, max(width, 2), metrics.line_height }, t.background);
+        draw_rect(ui, .{ x, y, max(width, 2), metrics.line_height }, t.editor_surface);
         draw_text(ui, x, y, edit.composition, style);
         draw_rect(ui, .{ x, y + metrics.line_height - 2, max(width, 2), 1 }, t.accent);
     }
 
     // The caret, blinking while the editor has focus.
-    if focused {
-        phase := cast(int) ((ui.now - edit.caret_time) / CARET_BLINK_SECONDS);
-        solid := ui.now - edit.caret_time < CARET_BLINK_SECONDS;
-
-        if solid || phase % 2 == 0 {
-            ls := line_start(*edit.buffer, caret_line);
-            x := text_left + text_offset_x(*ui.text, line_text(*edit.buffer, caret_line), edit.cursor - ls, style);
+    if focused && !ui.window_blurred {
+        if blink_shown(ui.now, edit.caret_time) {
+            ls := line_start(text_buffer(edit), caret_line);
+            x := text_left + text_offset_x(*ui.text, line_text(text_buffer(edit), caret_line), edit.cursor - ls, style);
             y := inner.y + caret_line * metrics.line_height - edit.scroll_y;
 
             if edit.composing {
@@ -1547,11 +2211,6 @@ editor_paint :: (ui: *UI_State, node: *Node) {
 
             draw_rect(ui, .{ x, y, 1.5, metrics.line_height }, t.caret);
         }
-    }
-
-    // The gutter's edge.
-    if gutter > 0 {
-        draw_rect(ui, .{ inner.x + gutter - 4, inner.y, 1, inner.h }, with_alpha(t.outline, 0.6));
     }
 
     if focused && paint.field {
@@ -1598,3 +2257,11 @@ FIELD_MIN_WIDTH :: 120;
 GUTTER_PADDING :: 20;
 SCROLL_MARGIN :: 20;
 CARET_BLINK_SECONDS :: 0.53;
+
+// Whether a blinking caret or cursor that was last moved or typed at `since` is shown at `now`: solid for one blink period,
+// then hidden and shown in turn. The editor's caret and the terminal's cursor share it.
+blink_shown :: (now: float64, since: float64) -> bool {
+    if now < since return true;
+
+    return cast(int) ((now - since) / CARET_BLINK_SECONDS) % 2 == 0;
+}

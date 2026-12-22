@@ -3,7 +3,7 @@
 
 // Options for `run_app`.
 //
-// ```jai,no_run
+// ```jai,no_run,skip_on(android, ios)
 // options := App_Options.{ title = "Notes", width = 900, height = 600 };
 // ```
 App_Options :: struct {
@@ -29,7 +29,7 @@ App_Options :: struct {
 // - custom_ui: a UI the caller owns, to set the theme or hooks first or to inspect it after. It is
 //   not freed on return. When null, `run_app` makes one and releases it.
 //
-// ```jai,no_run
+// ```jai,no_run,skip_on(android, ios)
 // #import "Basic";
 // #import "Extensions/UI";
 //
@@ -57,7 +57,7 @@ App_Options :: struct {
 //
 // With a UI of your own:
 //
-// ```jai,no_run
+// ```jai,no_run,skip_on(android, ios)
 // main :: () {
 //     ui := headless();
 //     app: int;
@@ -74,10 +74,14 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
 
     defer if owned release(ui);
 
-    window := create_window(options.width, options.height, options.title);
+    width, height := fit_window_size(options.width, options.height);
+    window := create_window(width, height, options.title);
+
     if !window return false;
 
-    defer detach_text_input(window);
+    // The window goes when the loop ends, after the renderer and the menu that use it: a program that goes on
+    // after `run_app` (the engine editor restarts into a new build) must not leave it on the screen.
+    defer close_window(window);
     ui.native_window = window;
 
     if options.title_bar == .INTEGRATED {
@@ -87,7 +91,7 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
 
     defer integrated_ui = null;
     defer ui.native_window = NO_WINDOW;
-    menu := create_native_menu(window, options.menus);
+    menu := create_native_menu(window, options.menus, options.title);
 
     defer destroy_native_menu(menu);
 
@@ -157,6 +161,7 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
     first.native = window;
     first.renderer = renderer;
     first.scale = scale;
+    hold_native_close(first);
 
     // The renderers go before the GPU they borrow, the extra windows before the first one.
     defer {
@@ -169,6 +174,7 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
     defer release_other_windows(ui);
 
     watch_pixel_scale(window);
+    first.pointer_events = watch_pointer(window);
     refresh_geometry(first);
 
     frames := 0;
@@ -191,8 +197,13 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
             send_menu_action(ui, options.menus, action);
         }
 
+        for win: ui.windows if win.renderer webgpu_frames_update(*win.renderer.frames, win.renderer.instance);
+
         // A window that moved or changed size may also have a new monitor and so a new scale.
         for get_window_resizes() sync_native_window(ui, it.window);
+
+        // A surface follows its window once the GPU holds no frame: configuring it waits for them.
+        for win: ui.windows if win.resize_pending && win.renderer.frames.in_flight == 0 sync_native_window(ui, win.native);
 
         for get_window_moves() {
             refresh_geometry(window_for_native(ui, it.window));
@@ -227,14 +238,15 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
         if !work {
             reap_windows(ui);
 
-            // Look for input often while the user is here; behind another app, a few times a frame.
-            sleep_milliseconds(ifx app_focused(ui) then IDLE_WAIT_MS else BACKGROUND_WAIT_MS);
+            // Sleep until an event, the next timer or the next look at the pointer.
+            wait_for_events(idle_wait_seconds(ui, seconds_since_init()));
             continue;
         }
 
         reset_temporary_storage();
 
         index := 0;
+        gpu_behind := false;
 
         while index < ui.windows.count {
             win := ui.windows[index];
@@ -242,6 +254,13 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
             index += 1;
 
             if win.closing || !win.renderer continue;
+
+            // A GPU with frames queued (a software one, a large window) is given time to catch up: a window
+            // that drew on top of them would only make the next resize or close wait longer.
+            if win.resize_pending || !webgpu_frames_have_room(*win.renderer.frames) {
+                gpu_behind = true;
+                continue;
+            }
 
             target := win.ui;
 
@@ -268,6 +287,8 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
 
         reap_windows(ui);
 
+        if gpu_behind sleep_milliseconds(1);
+
         if options.frame_limit > 0 && frames >= options.frame_limit break;
     }
 
@@ -277,7 +298,7 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
 // Queues a native menu selection through the same input path as its shortcut. Items without
 // a key produce COMMAND events. Unknown IDs are ignored. Useful for headless menu tests too.
 //
-// ```jai
+// ```jai,skip_on(android, ios)
 // ui := headless();
 // defer free(*ui);
 // #import "Extensions/Desktop";
@@ -336,9 +357,11 @@ open_native :: (owner: *UI_State, win: *UI_Window, options: Window_Options) -> b
     win.ui.size = .{ cast(float) point_w / win.ui.zoom, cast(float) point_h / win.ui.zoom };
     win.last_x = -1;
     win.last_y = -1;
+    hold_native_close(win);
     win.must_draw = true;
     refresh_geometry(win);
     watch_pixel_scale(native);
+    win.pointer_events = watch_pointer(native);
 
     return true;
 }
@@ -368,10 +391,18 @@ sync_native_window :: (owner: *UI_State, native: Window_Type) {
     // A size is whole system points divided by the zoom: a difference under a thousandth is rounding.
     zoom := target.zoom;
 
+    // Only a size that still differs waits: one that went back before the GPU finished must not stop the drawing.
+    win.resize_pending = false;
+
     if pixel_w != win.renderer.width || pixel_h != win.renderer.height || abs(cast(float) point_w / zoom - target.size.x) > 0.001 || abs(cast(float) point_h / zoom - target.size.y) > 0.001 {
+        // Configuring the surface waits for the GPU's frames: do it when it has none.
+        win.resize_pending = win.renderer.frames.in_flight > 0 && pixel_w > 0 && pixel_h > 0 && (pixel_w != win.renderer.width || pixel_h != win.renderer.height);
+        if win.resize_pending return;
+
         resize_target(win.renderer, pixel_w, pixel_h);
         resize(target, cast(float) point_w / zoom, cast(float) point_h / zoom);
         if target.root invalidate_all_paint(target.root);
+
         win.must_draw = true;
     }
 
@@ -400,6 +431,8 @@ poll_pointers :: (owner: *UI_State) {
             send_mouse_move(target, win.last_x / zoom, win.last_y / zoom);
         }
 
+        if inside && !win.pointer_inside refresh_cursor(target);
+
         win.pointer_inside = inside;
     }
 }
@@ -414,47 +447,6 @@ window_points :: (window: Window_Type) -> width: s32, height: s32 {
     _, _, w, h, ok := get_dimensions(window, false);
     if !ok return 0, 0;
     return w, h;
-}
-
-translate_event :: (ui: *UI_State, event: Event) {
-    mods: Modifiers;
-    mods.shift = event.shift_pressed;
-    mods.ctrl = event.ctrl_pressed;
-    mods.alt = event.alt_pressed;
-    mods.super = event.cmd_meta_pressed;
-
-    if event.type == {
-        case .QUIT;
-            ui.quit = true;
-        case .KEYBOARD;
-            if event.key_code == .MOUSE_BUTTON_LEFT || event.key_code == .MOUSE_BUTTON_RIGHT || event.key_code == .MOUSE_BUTTON_MIDDLE {
-                button := Mouse_Button.LEFT;
-                if event.key_code == .MOUSE_BUTTON_RIGHT button = .RIGHT;
-                if event.key_code == .MOUSE_BUTTON_MIDDLE button = .MIDDLE;
-
-                if event.key_pressed send_mouse_down(ui, button);
-                else send_mouse_up(ui, button);
-            } else if event.key_pressed {
-                send_key(ui, event.key_code, mods, event.repeat);
-            }
-        case .TEXT_INPUT;
-            // Shortcuts (Cmd+C, Ctrl+V) arrive as text too; they are keys, not typing.
-            if primary_held(mods) && !mods.alt return;
-
-            array_add(*ui.input.events, .{ kind = .TEXT, character = event.utf32, mods = mods });
-        case .WINDOW;
-            if event.window_event_type == .LOST_FOCUS set_focus(ui, null);
-        case .MOUSE_WHEEL;
-            #if OS == .MACOS {
-                amount := -cast(float) event.wheel_delta;
-            } else {
-                amount := -cast(float) event.wheel_delta * WHEEL_NOTCH_POINTS / WHEEL_NOTCH_UNITS;
-            }
-
-            if event.key_code == .UNKNOWN send_scroll(ui, amount, 0);
-            else send_scroll(ui, 0, amount);
-        case; // Other members deliberately do nothing.
-    }
 }
 
 platform_create_window :: (width: int, height: int, title: string, x: int, y: int) -> Window_Type {
@@ -481,7 +473,7 @@ platform_set_cursor :: (window: Window_Type, kind: Cursor_Kind) {
         case .HAND; cursor = .HAND;
     }
 
-    set_mouse_cursor(window, cursor);
+    set_mouse_cursor(window, cursor, force = true);
 }
 
 platform_clipboard_get :: () -> string {
@@ -507,10 +499,3 @@ platform_clipboard_set :: (text: string) {
 copy_string_to_temp :: (text: string) -> string {
     return copy_string(text,, temp);
 }
-
-// A wheel notch is 120 units on Windows and Linux; it scrolls this many points.
-IDLE_WAIT_MS: s32 : 4;
-BACKGROUND_WAIT_MS: s32 : 25;
-
-WHEEL_NOTCH_UNITS :: 120.0;
-WHEEL_NOTCH_POINTS :: 40.0;

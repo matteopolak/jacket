@@ -1,4 +1,4 @@
-// Signals, memos, effects and scopes: the reactive core under the UI. See docs/stdlib/ui-reactive.md.
+// Signals, memos, effects and scopes: the reactive core under the UI. See docs/extensions/ui-reactive.md.
 //
 // Everything is one heap allocation owned by the scope that was current when it was made. `set`
 // marks readers stale; `flush` runs the stale effects.
@@ -773,8 +773,10 @@ owner_of :: (r: *Reactive) -> *Cell {
 
 assign :: (target: *$T, value: T) {
     #if T == string {
-        free(target.data);
-        target.* = copy_string(value);
+        old := target.data;
+
+        target.* = copy_string(value); // before the free: `value` may be a part of the old string
+        free(old);
     } else {
         target.* = value;
     }

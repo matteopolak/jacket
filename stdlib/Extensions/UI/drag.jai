@@ -35,6 +35,73 @@ Drop_Info :: struct {
     fy: float; // 0 at its top, 1 at its bottom: a tree row reads it as before, onto or after
 }
 
+// How a drop target shows that it would take the payload under the pointer.
+//
+// ```jai
+// assert(Drop_Mark.INSERTION != Drop_Mark.WHOLE);
+// ```
+Drop_Mark :: enum {
+    WHOLE; // the whole target is tinted
+    INSERTION; // a line at the edge of the target nearest the pointer: between the items of a list or strip
+    HALF; // the half of the target the pointer is in, left or right
+    ZONES; // the zone the pointer is in, see `drop_zone_in`: the half beside an edge, or the whole target in the middle
+}
+
+// Where in a target a drop lands: the middle, or one of the four edges. Panes and editors read it to put the payload
+// into the target or to split the target and put it beside.
+//
+// ```jai
+// assert(Drop_Zone.LEFT != Drop_Zone.CENTER);
+// ```
+Drop_Zone :: enum u8 {
+    CENTER; // into the target
+    LEFT; // beside it: the payload takes the left half
+    RIGHT;
+    TOP;
+    BOTTOM;
+}
+
+// The zone of `rect` that a point is in, and the part of `rect` a payload dropped there takes. A point within a quarter of
+// the width or height of an edge is on that edge; the left and right edges win in the corners.
+//
+// - rect: the target.
+// - x: the point.
+// - y: the point.
+//
+// ```jai
+// zone, taken := drop_zone_in(.{ 0, 0, 200, 100 }, 10, 50);
+// assert(zone == .LEFT && taken.w == 100);
+// zone, taken = drop_zone_in(.{ 0, 0, 200, 100 }, 100, 50);
+// assert(zone == .CENTER && taken.w == 200);
+// ```
+drop_zone_in :: (rect: UI_Rect, x: float, y: float) -> Drop_Zone, UI_Rect {
+    if rect.w <= 0 || rect.h <= 0 return .CENTER, rect;
+
+    fx := (x - rect.x) / rect.w;
+    fy := (y - rect.y) / rect.h;
+
+    if fx < DROP_EDGE return .LEFT, .{ rect.x, rect.y, rect.w / 2, rect.h };
+    if fx > 1 - DROP_EDGE return .RIGHT, .{ rect.x + rect.w / 2, rect.y, rect.w / 2, rect.h };
+    if fy < DROP_EDGE return .TOP, .{ rect.x, rect.y, rect.w, rect.h / 2 };
+    if fy > 1 - DROP_EDGE return .BOTTOM, .{ rect.x, rect.y + rect.h / 2, rect.w, rect.h / 2 };
+
+    return .CENTER, rect;
+}
+
+// The zone of the target that a drop or a hover is at.
+//
+// - info: what the handler was given.
+//
+// ```jai
+// info := Drop_Info.{ fx = 0.9, fy = 0.5 };
+// assert(drop_zone(info) == .RIGHT);
+// ```
+drop_zone :: (info: Drop_Info) -> Drop_Zone {
+    zone, _ := drop_zone_in(.{ 0, 0, 1, 1 }, info.fx, info.fy);
+
+    return zone;
+}
+
 // A procedure that is told about a drag over or onto a target. Make one with `drop_handler`.
 Drop_Handler :: struct {
     proc: (data: *void, payload: *Drag_Payload, info: Drop_Info);
@@ -164,8 +231,9 @@ update_drag_source :: (node: *Node, label: string, id: s64) {
 // frame(*ui);
 // assert(find_label(*ui, "Folder").drop_target != null);
 // ```
-drop_target :: (node: *Node, accepts: string, on_drop: Drop_Handler, on_hover: Drop_Handler = .{}, can_drop: Drop_Check = .{}) -> *Node {
+drop_target :: (node: *Node, accepts: string, on_drop: Drop_Handler, on_hover: Drop_Handler = .{}, can_drop: Drop_Check = .{}, mark: Drop_Mark = .WHOLE) -> *Node {
     target := scoped_new(Drop_Target);
+    target.mark = mark;
     target.accepts = copy_string(accepts);
     target.on_drop = on_drop;
     target.on_hover = on_hover;
@@ -247,6 +315,7 @@ Drop_Target :: struct {
     on_drop: Drop_Handler;
     on_hover: Drop_Handler;
     can_drop: Drop_Check;
+    mark: Drop_Mark;
 }
 
 // The drag in progress. Internal.
@@ -262,6 +331,8 @@ Drag_State :: struct {
 }
 
 #scope_module
+
+DROP_EDGE :: 0.25; // the part of a target's width or height at each edge that is that edge's zone
 
 DRAG_START_DISTANCE :: 5.0; // points the pointer moves with the button down before a drag starts
 
@@ -461,7 +532,26 @@ ghost_paint :: (ui: *UI_State, node: *Node) {
     marked := ifx drag.target then drag.target else drag.refused;
 
     if marked {
-        draw_rect(ui, marked.rect, with_alpha(colour, 0.18), t.radius_small, t.border_width * 2, colour);
+        r := marked.rect;
+        mark := ifx drag.target then marked.drop_target.mark else Drop_Mark.WHOLE;
+        after := ui.input.mouse_x >= r.x + r.w / 2;
+
+        if mark == .INSERTION {
+            width := 2 * t.border_width;
+            x := ifx after then r.x + r.w - width / 2 else r.x - width / 2;
+
+            draw_rect(ui, .{ x, r.y + 2, width, max(r.h - 4, 0) }, colour, width / 2);
+        } else if mark == .ZONES {
+            _, taken := drop_zone_in(r, ui.input.mouse_x, ui.input.mouse_y);
+
+            draw_rect(ui, taken, with_alpha(colour, 0.18), t.radius_small, t.border_width * 2, colour);
+        } else if mark == .HALF {
+            half := UI_Rect.{ ifx after then r.x + r.w / 2 else r.x, r.y, r.w / 2, r.h };
+
+            draw_rect(ui, half, with_alpha(colour, 0.18), t.radius_small, t.border_width * 2, colour);
+        } else {
+            draw_rect(ui, r, with_alpha(colour, 0.18), t.radius_small, t.border_width * 2, colour);
+        }
     }
 
     style := Text_Style.{ size = t.font_size, color = t.accent_text };

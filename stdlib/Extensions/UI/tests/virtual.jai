@@ -297,6 +297,29 @@
         }
     }
 
+    // Where a row lies is only an estimate until the rows before it are measured.
+    scroll_to_shows_a_row_far_past_the_measured_ones :: () {
+        t: Tall;
+        ui := headless(.{ width = 300, height = 200 });
+
+        defer free(*ui);
+        defer array_free(t.lines);
+
+        for 0..999 array_add(*t.lines, ifx it < 40 then 1 else 5);
+
+        mount(*ui, *t, tall_build);
+        frame(*ui);
+
+        for target: u64.[50, 700, 999, 3] {
+            expect(scroll_to(t.list, target));
+            frame(*ui);
+            row := find_label(*ui, tprint("row % line 0", target));
+
+            require(row != null);
+            expect(row.rect.y >= t.list.rect.y && row.rect.y + row.rect.h <= t.list.rect.y + t.list.rect.h);
+        }
+    } @test
+
     measured_rows_give_the_list_an_estimated_extent_that_settles :: () {
         t: Tall;
         ui := headless(.{ width = 300, height = 200 });
@@ -482,5 +505,71 @@
         resize(*ui, 300, 220);
         frame(*ui);
         expect(find_label(*ui, "row 30") == null);
+    } @test
+
+    // The rows built are one under the other, none over another, and the last row is at the bottom of the view. A list
+    // this long has offsets that 32-bit floats only tell apart to 8 points.
+    expect_rows_stacked :: (ui: *UI_State, list: *Node, count: int) {
+        expect(list.children.count > 3);
+
+        for 1..list.children.count - 1 {
+            above := list.children[it - 1].rect;
+
+            expect_near(list.children[it].rect.y, above.y + above.h, 0.01);
+        }
+
+        last := find_label(ui, tprint("row %", count - 1));
+
+        require(last != null);
+        expect(last.rect.y >= 0 && last.rect.y < list.rect.h);
+    }
+
+    Long_List :: struct {
+        count: int;
+        list: *Node;
+    }
+
+    rows_of_a_list_with_millions_of_rows_do_not_overlap :: () {
+        long: Long_List;
+        long.count = 5_000_000;
+
+        ui := headless(.{ width = 300, height = 110 });
+
+        defer free(*ui);
+
+        mount(*ui, *long, (l: *Long_List) {
+            l.list = virtual_list(l, (l: *Long_List) -> int {
+                return l.count;
+            }, (l: *Long_List, item: *Each_Item) {
+                label(tprint("row %", item.key));
+            }, .{ row_height = 22 });
+        });
+        frame(*ui);
+        scroll_to_index(long.list, long.count - 1);
+        frame(*ui);
+
+        expect_rows_stacked(*ui, long.list, long.count);
+    } @test
+
+    measured_rows_of_a_list_with_millions_of_rows_do_not_overlap :: () {
+        long: Long_List;
+        long.count = 2_000_000;
+
+        ui := headless(.{ width = 300, height = 110 });
+
+        defer free(*ui);
+
+        mount(*ui, *long, (l: *Long_List) {
+            l.list = virtual_list(l, (l: *Long_List) -> int {
+                return l.count;
+            }, (l: *Long_List, item: *Each_Item) {
+                label(tprint("row %", item.key), .{ size = ifx item.key % 2 then 16.0 else 13.0 });
+            });
+        });
+        frame(*ui);
+        scroll_to_index(long.list, long.count - 1);
+        frame(*ui);
+
+        expect_rows_stacked(*ui, long.list, long.count);
     } @test
 }

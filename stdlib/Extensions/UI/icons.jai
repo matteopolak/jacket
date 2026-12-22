@@ -83,6 +83,18 @@ Icon :: enum u8 {
     DECAL;
     REFLECTION_PROBE;
     TERRAIN;
+    // Code symbols, for completions and outlines.
+    SYMBOL_VARIABLE; // square brackets around a dot
+    SYMBOL_FIELD; // a cell in a row
+    SYMBOL_STRUCT; // a box holding a box
+    SYMBOL_INTERFACE; // a ring on a stem
+    SYMBOL_CONSTANT; // an equals sign
+    SYMBOL_ENUM; // a list of bullets
+    SYMBOL_ENUM_MEMBER; // one bullet in a frame
+    SYMBOL_KEYWORD; // a key
+    SYMBOL_SNIPPET; // a dashed frame
+    SYMBOL_EVENT; // a bolt
+    SYMBOL_OPERATOR; // a plus and a minus
     // File types.
     FOLDER_OPEN;
     SCENE; // a clapperboard
@@ -94,6 +106,7 @@ Icon :: enum u8 {
     ANIMATION_CLIP;
     FONT;
     FILE_BLANK; // an unknown file
+    JAI_FILE; // the hand-drawn J of the Jai logo
     // Actions.
     MORE; // a vertical kebab
     MORE_HORIZONTAL;
@@ -116,7 +129,139 @@ Icon :: enum u8 {
     RECORD;
     DEBUG; // a bug
     KEYBOARD;
+    TERMINAL; // a prompt in a window
 }
+
+// The colour the editors give an icon of a kind of file or thing: folders gold, scripts violet, images orange. Other icons
+// get the theme's muted text colour.
+//
+// ```jai
+// ui := headless();
+// defer free(*ui);
+// push_ui(*ui);
+// assert(icon_tint(.FOLDER) == icon_tint(.FOLDER_OPEN));
+// assert(icon_tint(.FILE) == theme().text_muted);
+// pop_ui();
+// ```
+icon_tint :: (kind: Icon) -> Color {
+    if kind == {
+        case .FOLDER; #through;
+        case .FOLDER_OPEN; return to_linear(hex(0xE9C46AFF));
+        case .SCENE; return to_linear(hex(0x9AB8FFFF));
+        case .PREFAB; return to_linear(hex(0x5B9BFFFF));
+        case .MESH; #through;
+        case .MATERIAL; return to_linear(hex(0x8FD3FFFF));
+        case .IMAGE; return to_linear(hex(0xFF9F6BFF));
+        case .SHADER; return to_linear(hex(0x6BE3D2FF));
+        case .WAVEFORM; return to_linear(hex(0xF29CD0FF));
+        case .ANIMATION_CLIP; return to_linear(hex(0xFFC857FF));
+        case .SCRIPT; return to_linear(hex(0xC9A0FFFF));
+        case .JAI_FILE; return to_linear(hex(0xD9A441FF));
+        case; return theme().text_muted;
+    }
+}
+
+// The colour of the icon for a file or folder by its name: `icon_tint` of its icon, with the data and markup formats
+// told apart (JSON, Markdown, configuration and web files each have their own), and a few languages their own.
+//
+// - name: the file's name or path; only the extension counts.
+// - directory: the name is a folder.
+//
+// ```jai
+// ui := headless();
+// defer free(*ui);
+// push_ui(*ui);
+// assert(file_tint("a.json") != file_tint("a.md"));
+// assert(file_tint("src", true) == icon_tint(.FOLDER));
+// assert(file_tint("a.bin") == icon_tint(.FILE_BLANK));
+// pop_ui();
+// ```
+file_tint :: (name: string, directory := false) -> Color {
+    if directory return icon_tint(.FOLDER);
+
+    lowered: [8] u8;
+    kind, found := lowered_extension(name, *lowered);
+
+    if found {
+        if kind == "rs" return to_linear(hex(0xE8926BFF));
+        if kind == "py" return to_linear(hex(0x6FB1E8FF));
+        if kind == "js" || kind == "ts" || kind == "tsx" || kind == "jsx" return to_linear(hex(0xE8D26BFF));
+        if kind == "json" return to_linear(hex(0xE8C26BFF));
+        if kind == "md" return to_linear(hex(0x6FB1E8FF));
+        if kind == "toml" || kind == "yaml" || kind == "yml" || kind == "ini" || kind == "cfg" return to_linear(hex(0xE8926BFF));
+        if kind == "html" || kind == "css" || kind == "xml" return to_linear(hex(0x6BCFE3FF));
+    }
+
+    return icon_tint(file_icon(name));
+}
+
+// The icon for a file or folder by its name: Jai source is the Jai logo, other source code braces, images a texture, audio a waveform, fonts a glyph,
+// shaders a shader, other text and data a page, anything else a blank page.
+//
+// - name: the file's name or path; only the extension counts.
+// - directory: the name is a folder.
+// - open: with `directory`, show it open.
+//
+// ```jai
+// assert(file_icon("main.jai") == .JAI_FILE);
+// assert(file_icon("main.rs") == .SCRIPT);
+// assert(file_icon("logo.PNG") == .IMAGE);
+// assert(file_icon("notes.txt") == .FILE);
+// assert(file_icon("a.bin") == .FILE_BLANK);
+// assert(file_icon("src", true) == .FOLDER);
+// assert(file_icon("src", true, true) == .FOLDER_OPEN);
+// ```
+file_icon :: (name: string, directory := false, open := false) -> Icon {
+    if directory return ifx open then Icon.FOLDER_OPEN else .FOLDER;
+
+    lowered: [8] u8;
+    kind, found := lowered_extension(name, *lowered);
+
+    if !found return .FILE_BLANK;
+
+    if kind == "jai" return .JAI_FILE;
+
+    for SCRIPT_EXTENSIONS if kind == it return .SCRIPT;
+    for IMAGE_EXTENSIONS if kind == it return .IMAGE;
+    for AUDIO_EXTENSIONS if kind == it return .WAVEFORM;
+    for FONT_EXTENSIONS if kind == it return .FONT;
+    for SHADER_EXTENSIONS if kind == it return .SHADER;
+    for TEXT_EXTENSIONS if kind == it return .FILE;
+
+    return .FILE_BLANK;
+}
+
+// The extension of `name` in lower case, written into `buffer`. False for a name with no extension or one longer than
+// the buffer.
+lowered_extension :: (name: string, buffer: *[8] u8) -> string, bool {
+    dot := -1;
+
+    for < name {
+        if it == #char "." || it == #char "/" || it == #char "\\" {
+            dot = it_index;
+            break;
+        }
+    }
+
+    if dot < 0 || name[dot] != #char "." return "", false;
+
+    extension := string.{ name.count - dot - 1, name.data + dot + 1 };
+
+    if extension.count > buffer.count return "", false;
+
+    for extension {
+        buffer.*[it_index] = ifx it >= #char "A" && it <= #char "Z" then it + 32 else it;
+    }
+
+    return .{ extension.count, buffer.data }, true;
+}
+
+SCRIPT_EXTENSIONS :: string.["jai", "rs", "c", "h", "cc", "cpp", "hpp", "cs", "go", "py", "js", "ts", "tsx", "jsx", "java", "kt", "swift", "rb", "lua", "sh", "zig", "ps1"];
+IMAGE_EXTENSIONS :: string.["png", "jpg", "jpeg", "gif", "bmp", "tga", "webp", "ico", "svg", "hdr"];
+AUDIO_EXTENSIONS :: string.["wav", "mp3", "ogg", "flac", "aac", "m4a"];
+FONT_EXTENSIONS :: string.["ttf", "otf", "woff", "woff2"];
+SHADER_EXTENSIONS :: string.["wgsl", "glsl", "hlsl", "vert", "frag", "comp", "metal"];
+TEXT_EXTENSIONS :: string.["txt", "md", "json", "toml", "yaml", "yml", "xml", "html", "css", "csv", "ini", "cfg", "lock", "log"];
 
 // Options for the `icon` widget.
 //
@@ -128,6 +273,7 @@ Icon_Options :: struct {
     size: float; // points, square; 0 is the theme's `control_size`
     color: Color; // alpha 0 is the theme's text colour
     muted: bool; // use the theme's muted text colour
+    accent: bool; // use the theme's accent colour
 }
 
 // A small icon.
@@ -158,6 +304,7 @@ icon :: (kind: Icon, options: Icon_Options = .{}) -> *Node {
         color := t.text;
 
         if data.options.color.a > 0 color = data.options.color;
+        else if data.options.accent color = t.accent;
         else if data.options.muted color = t.text_muted;
 
         draw_icon(ui, data.kind, node.rect, color);
@@ -302,6 +449,27 @@ pen_poly :: (p: *Icon_Pen, points: [] Vec2) {
     view.count = count;
     view.data = mapped.data;
     draw_polygon(p.ui, view, p.color);
+}
+
+// Fills a shape made of convex pieces: `sizes` holds the corner count of each piece and `corners` all their corners in
+// order, in design units.
+pen_pieces :: (p: *Icon_Pen, sizes: [] u8, corners: [] Vec2) {
+    mapped: [32] Vec2;
+    first := 0;
+
+    for size: sizes {
+        count := cast(int) size;
+
+        assert(count <= mapped.count);
+
+        for 0..count - 1 mapped[it] = pen_point(p, corners[first + it].x, corners[first + it].y);
+
+        view: [] Vec2;
+        view.count = count;
+        view.data = mapped.data;
+        draw_polygon(p.ui, view, p.color);
+        first += count;
+    }
 }
 
 pen_tri :: (p: *Icon_Pen, ax: float, ay: float, bx: float, by: float, cx: float, cy: float) {
@@ -627,6 +795,8 @@ paint_icon :: (p: *Icon_Pen, kind: Icon) {
             pen_poly(p, .[.{ 3.5, 8.8 }, .{ 5.7, 11 }, .{ 3.5, 13.2 }, .{ 1.3, 11 }]);
             pen_poly(p, .[.{ 8, 2.3 }, .{ 10.2, 4.5 }, .{ 8, 6.7 }, .{ 5.8, 4.5 }]);
             pen_poly(p, .[.{ 12.5, 7.3 }, .{ 14.7, 9.5 }, .{ 12.5, 11.7 }, .{ 10.3, 9.5 }]);
+        case .JAI_FILE;
+            pen_pieces(p, JAI_ICON_SIZES, JAI_ICON_CORNERS);
         case .SCRIPT;
             pen_path(p, .[.{ 6.2, 2.5 }, .{ 4.7, 3.2 }, .{ 4.7, 6.8 }, .{ 2.8, 8 }, .{ 4.7, 9.2 }, .{ 4.7, 12.8 }, .{ 6.2, 13.5 }]);
             pen_path(p, .[.{ 9.8, 2.5 }, .{ 11.3, 3.2 }, .{ 11.3, 6.8 }, .{ 13.2, 8 }, .{ 11.3, 9.2 }, .{ 11.3, 12.8 }, .{ 9.8, 13.5 }]);
@@ -660,6 +830,49 @@ paint_icon :: (p: *Icon_Pen, kind: Icon) {
         case .TERRAIN;
             pen_tri(p, 1, 13.5, 6, 4, 11, 13.5);
             pen_tri(p, 7.5, 13.5, 11.5, 6.5, 15, 13.5);
+        case .SYMBOL_VARIABLE;
+            pen_path(p, .[.{ 6, 3.5 }, .{ 3, 3.5 }, .{ 3, 12.5 }, .{ 6, 12.5 }]);
+            pen_path(p, .[.{ 10, 3.5 }, .{ 13, 3.5 }, .{ 13, 12.5 }, .{ 10, 12.5 }]);
+            pen_disc(p, 8, 8, 1.4);
+        case .SYMBOL_FIELD;
+            pen_frame(p, 1.5, 4.5, 13, 7, 1.2);
+            pen_line(p, 6, 4.5, 6, 11.5, 0.9);
+        case .SYMBOL_STRUCT;
+            pen_frame(p, 2, 2, 12, 12, 1.5);
+            pen_fill(p, 5, 5, 6, 6, 1);
+        case .SYMBOL_INTERFACE;
+            pen_ring(p, 10, 8, 3.2);
+            pen_line(p, 2, 8, 6.8, 8);
+        case .SYMBOL_CONSTANT;
+            pen_line(p, 3.5, 6, 12.5, 6);
+            pen_line(p, 3.5, 10, 12.5, 10);
+        case .SYMBOL_ENUM;
+            for row: 0..2 {
+                pen_fill(p, 2, 2.9 + row * 4.4, 3, 2.4, 0.6);
+                pen_line(p, 7, 4.1 + row * 4.4, 14, 4.1 + row * 4.4, 0.9);
+            }
+        case .SYMBOL_ENUM_MEMBER;
+            pen_frame(p, 1.5, 4.5, 13, 7, 1.2);
+            pen_disc(p, 5, 8, 1.3);
+            pen_line(p, 8, 8, 11.5, 8, 0.9);
+        case .SYMBOL_KEYWORD;
+            pen_ring(p, 4.8, 8, 2.6);
+            pen_line(p, 7.4, 8, 14, 8);
+            pen_line(p, 11, 8, 11, 11, 0.9);
+            pen_line(p, 13.5, 8, 13.5, 11, 0.9);
+        case .SYMBOL_SNIPPET;
+            pen_path(p, .[.{ 2.5, 6 }, .{ 2.5, 2.5 }, .{ 6, 2.5 }]);
+            pen_path(p, .[.{ 10, 2.5 }, .{ 13.5, 2.5 }, .{ 13.5, 6 }]);
+            pen_path(p, .[.{ 13.5, 10 }, .{ 13.5, 13.5 }, .{ 10, 13.5 }]);
+            pen_path(p, .[.{ 6, 13.5 }, .{ 2.5, 13.5 }, .{ 2.5, 10 }]);
+        case .SYMBOL_EVENT;
+            pen_tri(p, 9.5, 1.5, 4, 9, 8.5, 9);
+            pen_tri(p, 7.5, 7, 12, 7, 6.5, 14.5);
+        case .SYMBOL_OPERATOR;
+            pen_line(p, 2.5, 5, 7.5, 5);
+            pen_line(p, 5, 2.5, 5, 7.5);
+            pen_line(p, 8.5, 11, 13.5, 11);
+            pen_line(p, 13, 3, 3, 13, 0.8);
         case .FOLDER_OPEN;
             pen_fill(p, 1.5, 2.5, 5.5, 4, 1);
             pen_poly(p, .[.{ 3.6, 6.5 }, .{ 15, 6.5 }, .{ 12.6, 13.5 }, .{ 1.2, 13.5 }]);
@@ -791,5 +1004,9 @@ paint_icon :: (p: *Icon_Pen, kind: Icon) {
             for col: 0..2 pen_fill(p, 3.75 + col * 3.25, 5.25, 2, 2, 0.4);
 
             pen_line(p, 5, 10, 11, 10);
+        case .TERMINAL;
+            pen_frame(p, 1, 2.5, 14, 11, 2);
+            pen_path(p, .[.{ 4.5, 5.5 }, .{ 7, 8 }, .{ 4.5, 10.5 }]);
+            pen_line(p, 8.5, 10.5, 11.5, 10.5);
     }
 }

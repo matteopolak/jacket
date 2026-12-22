@@ -241,6 +241,65 @@
         expect(ui.quit);
     } @test
 
+    the_first_window_asks_before_the_app_ends :: () {
+        ui := headless();
+
+        defer free(*ui);
+
+        asked := 0;
+        fake := cast(Window_Type) 1001;
+
+        ui.native_window = fake;
+        set_close_handler(*ui, MAIN_WINDOW, close_handler(*asked, (n: *int, owner: *UI_State, window: Window_Id) -> bool {
+            n.* += 1;
+            return n.* > 1;
+        }));
+        frame_all(*ui);
+
+        quit: Event;
+        quit.type = .QUIT;
+        quit.window = fake;
+
+        route_event(*ui, quit);
+        expect_equal(asked, 1);
+        expect(!ui.quit);
+
+        route_event(*ui, quit);
+        expect_equal(asked, 2);
+        expect(ui.quit);
+    } @test
+
+    // Ours: a menu left open would cover the question the handler asks.
+    closing_a_window_closes_its_open_menu_first :: () {
+        ui := headless(.{ width = 300, height = 200 });
+
+        defer free(*ui);
+
+        fake := cast(Window_Type) 1001;
+
+        ui.native_window = fake;
+        set_close_handler(*ui, MAIN_WINDOW, close_handler(*ui, (u: *UI_State, owner: *UI_State, window: Window_Id) -> bool {
+            return false;
+        }));
+        frame_all(*ui);
+
+        menu := popup(*ui, .{ 10, 10, 40, 10 }, *ui, (u: *UI_State) {
+            label("Cut");
+        });
+
+        frame_all(*ui);
+        expect(is_open(menu));
+
+        quit: Event;
+        quit.type = .QUIT;
+        quit.window = fake;
+
+        route_event(*ui, quit);
+        frame_all(*ui);
+        expect(!is_open(menu));
+        expect(!ui.quit);
+    } @test
+
     closing_a_window_frees_its_widgets :: () {
         ui := headless();
 
@@ -442,5 +501,56 @@
 
         focus(*ui, fake, .GAINED_FOCUS);
         expect(app_focused(*ui));
+    } @test
+
+    screen_positions_allow_for_the_zoom :: () {
+        ui := headless(.{ width = 800, height = 600 });
+
+        defer free(*ui);
+
+        set_zoom(*ui, 2);
+        side := open_window(*ui, .{ width = 100, height = 100, x = 900, y = 10, positioned = true });
+
+        // The first window still covers 800 by 600 system points, the second 200 by 200.
+        expect_equal(window_at(*ui, 600, 500), MAIN_WINDOW);
+        expect_equal(window_at(*ui, 1050, 150), side);
+
+        point := screen_point(window_ui(*ui, side), 10, 5);
+
+        expect_equal(point.x, 920.0);
+        expect_equal(point.y, 20.0);
+    } @test
+
+    closing_a_window_frees_the_popups_open_in_it :: () {
+        freed := 0;
+        ui := headless(.{ width = 800, height = 600 });
+
+        frame(*ui);
+        side := open_window(*ui, .{ width = 200, height = 120 });
+
+        frame_all(*ui);
+        popup(window_ui(*ui, side), .{ 10, 10, 10, 10 }, *freed, (freed: *int) {
+            on_cleanup(freed, (freed: *int) {
+                freed.* += 1;
+            });
+            label("in popup");
+        });
+        frame_all(*ui);
+
+        close(*ui, side);
+        frame_all(*ui);
+        expect_equal(freed, 1);
+
+        // A palette open in a window, and one over the first window when the whole UI goes.
+        commands: [1] Palette_Command = .[.{ label = "Save" }];
+
+        side = open_window(*ui, .{ width = 400, height = 300 });
+        frame_all(*ui);
+        command_palette(window_ui(*ui, side), commands);
+        command_palette(*ui, commands);
+        frame_all(*ui);
+        close(*ui, side);
+        frame_all(*ui);
+        free(*ui);
     } @test
 }

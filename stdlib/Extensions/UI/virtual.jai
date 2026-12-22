@@ -4,7 +4,7 @@
 // app is built. Each frame that scrolls, resizes or changes the list works out which rows are in
 // view (plus a few more on each side), keeps the rows it has for those keys, disposes the rest and
 // builds the missing ones. The cost of a frame follows the number of rows in view, never the
-// number of rows in the list. See docs/stdlib/ui-reactive.md.
+// number of rows in the list. See docs/extensions/ui-reactive.md.
 
 // How a `virtual_list` sizes and builds its rows.
 //
@@ -80,6 +80,8 @@ virtual_list :: (data: *$D, count: (*D) -> int, key: (*D, int) -> u64, row: (*D,
     node := begin_container(.VERTICAL, .SCROLL, style);
     node.scrolls = true;
     node.pointer = true;
+    make_scrollbars(node);
+    node.line_height = options.row_height;
     node.list = v;
     end_container(context.ui);
 
@@ -201,20 +203,32 @@ scroll_to_index :: (list: *Node, index: int) {
     v := list.list;
     if !v || index < 0 || index >= v.rows_total return;
 
-    top := offset_of(v, index);
-    bottom := top + height_of(v, index);
-    view := viewport_height(v);
-
-    if top < list.scroll_y {
-        list.scroll_y = top;
-    } else if bottom > list.scroll_y + view {
-        list.scroll_y = bottom - view;
-    }
-
+    // Rows not measured yet are only estimated, so the layout asks again once it has measured what this shows.
+    v.reveal = index;
+    v.revealing = true;
+    keep_in_view(v, index);
     mark_arrange(list);
 }
 
 #scope_module
+
+// Scroll as little as brings row `index` into view, its top first when it is taller than the view. Returns whether that
+// moved the list.
+keep_in_view :: (v: *Virtual, index: int) -> bool {
+    list := v.node;
+    before := list.scroll_y;
+    top := offset_of(v, index);
+    height := height_of(v, index);
+    view := viewport_height(v);
+
+    if top < list.scroll_y || height > view {
+        list.scroll_y = cast(float) top;
+    } else if top + height > cast(float64) list.scroll_y + view {
+        list.scroll_y = cast(float) (top + height - view);
+    }
+
+    return list.scroll_y != before; // jailint: allow(float_equality) any change at all moves the list
+}
 
 // How many passes of build rows, measure, arrange a layout makes at most. A pass after the first
 // only runs when the rows it built moved the window.
@@ -246,13 +260,18 @@ Virtual :: struct {
 
     // Measured rows. `heights[i]` is row i's height once it was measured, else 0; `tree` is a
     // Fenwick tree over `heights[i] - estimate` for the measured rows, so the offset of any row
-    // and the row at any offset cost a few steps, not a walk over the list.
+    // and the row at any offset cost a few steps, not a walk over the list. Offsets and their sums
+    // are 64-bit: 32-bit floats tell positions apart only to whole points past 16 million.
     rows_total: int; // how many rows the list has now
     heights: [..] float; // only for rows that are measured
-    tree: [..] float;
+    tree: [..] float64;
     estimate: float;
     measured_any: bool; // the first measured row has set `estimate`, unless the options did
-    total_delta: float;
+    total_delta: float64;
+
+    // The row `scroll_to_index` asked for, until the layout that follows has shown it.
+    reveal: int;
+    revealing: bool;
 
     // The row that had the keyboard focus when it left the view, so the row that comes back for the
     // same key gets it again: the key, and which of its focusable nodes it was.
@@ -314,7 +333,7 @@ rebuild_tree :: (v: *Virtual) {
     }
 }
 
-add_delta :: (v: *Virtual, index: int, delta: float) {
+add_delta :: (v: *Virtual, index: int, delta: float64) {
     v.total_delta += delta;
 
     i := index + 1;
@@ -326,8 +345,8 @@ add_delta :: (v: *Virtual, index: int, delta: float) {
 }
 
 // The sum of `height - estimate` over the first `count` rows.
-delta_before :: (v: *Virtual, count: int) -> float {
-    sum := 0.0;
+delta_before :: (v: *Virtual, count: int) -> float64 {
+    sum: float64;
     i := count;
 
     while i > 0 {
@@ -339,9 +358,9 @@ delta_before :: (v: *Virtual, count: int) -> float {
 }
 
 // Where row `index` starts, from the top of the content.
-offset_of :: (v: *Virtual, index: int) -> float {
-    if fixed_height(v) return index * v.options.row_height;
-    return index * v.estimate + delta_before(v, index);
+offset_of :: (v: *Virtual, index: int) -> float64 {
+    if fixed_height(v) return index * cast(float64) v.options.row_height;
+    return index * cast(float64) v.estimate + delta_before(v, index);
 }
 
 height_of :: (v: *Virtual, index: int) -> float {
@@ -351,15 +370,15 @@ height_of :: (v: *Virtual, index: int) -> float {
 }
 
 // The height of everything the list scrolls through.
-extent_of :: (v: *Virtual) -> float {
+extent_of :: (v: *Virtual) -> float64 {
     count := v.rows_total;
 
-    if fixed_height(v) return count * v.options.row_height;
-    return count * v.estimate + v.total_delta;
+    if fixed_height(v) return count * cast(float64) v.options.row_height;
+    return count * cast(float64) v.estimate + v.total_delta;
 }
 
 // The row that contains `offset`: the last row that starts at or before it.
-index_at :: (v: *Virtual, offset: float) -> int {
+index_at :: (v: *Virtual, offset: float64) -> int {
     count := v.rows_total;
 
     if count == 0 || offset <= 0 return 0;
@@ -368,7 +387,7 @@ index_at :: (v: *Virtual, offset: float) -> int {
 
     // Walk down the Fenwick tree to the largest `pos` whose rows end at or before `offset`.
     pos := 0;
-    sum := 0.0;
+    sum: float64;
     step := 1;
 
     while step * 2 <= count step *= 2;
@@ -392,7 +411,7 @@ index_at :: (v: *Virtual, offset: float) -> int {
 }
 
 // How many rows start before `offset`: the end of the rows that are in view when the view ends there.
-index_after :: (v: *Virtual, offset: float) -> int {
+index_after :: (v: *Virtual, offset: float64) -> int {
     index := index_at(v, offset);
     if offset_of(v, index) < offset return index + 1;
 
@@ -401,7 +420,7 @@ index_after :: (v: *Virtual, offset: float) -> int {
 
 // The scroll offset the list will have after layout clamps it.
 clamped_scroll :: (v: *Virtual) -> float {
-    return clamp(v.node.scroll_y, 0, max(extent_of(v) - viewport_height(v), 0));
+    return cast(float) clamp(cast(float64) v.node.scroll_y, 0, max(extent_of(v) - viewport_height(v), 0));
 }
 
 // Record the heights of the rows that were measured, for the extent and the offsets. A row that
@@ -422,6 +441,8 @@ virtual_content :: (node: *Node) -> Vec2 {
                     v.estimate = height;
                     rebuild_tree(v);
                 }
+
+                node.line_height = v.estimate; // a wheel notch scrolls three of the rows as built
             }
 
             index := peek(it.item.index);
@@ -443,7 +464,7 @@ virtual_content :: (node: *Node) -> Vec2 {
 
     for v.rows size.x = max(size.x, it.node.natural.x);
 
-    size.y = extent_of(v);
+    size.y = cast(float) extent_of(v);
 
     return size;
 }
@@ -464,6 +485,10 @@ sync_virtual :: (ui: *UI_State, node: *Node) -> bool {
     v := node.list;
     count := v.rows_total;
 
+    moved := false;
+
+    if v.revealing && v.reveal < count moved = keep_in_view(v, v.reveal);
+
     scroll := clamped_scroll(v);
 
     node.scroll_y = scroll;
@@ -474,10 +499,10 @@ sync_virtual :: (ui: *UI_State, node: *Node) -> bool {
     if count > 0 {
         view := viewport_height(v);
         first = max(index_at(v, scroll) - v.options.overscan, 0);
-        last = min(index_after(v, scroll + view) + v.options.overscan, count);
+        last = min(index_after(v, cast(float64) scroll + view) + v.options.overscan, count);
     }
 
-    if !v.stale && first == v.first && last == v.last return false;
+    if !v.stale && first == v.first && last == v.last return moved;
 
     v.stale = false;
     v.first = first;

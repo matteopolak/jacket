@@ -191,8 +191,8 @@ Node_Style :: struct {
     grow: float; // share of the space left over in the parent's axis
     width: float; // fixed width (0: from content)
     height: float; // fixed height (0: from content)
-    min_width: float;
-    min_height: float;
+    min_width: float; // no narrower, from content or when a row has too little room for what grows
+    min_height: float; // no lower, in the same way
     align: Layout_Align; // placement of children across the axis
     justify: Layout_Justify; // placement of children along the axis
     background: Color; // alpha 0: none
@@ -208,6 +208,7 @@ Node_Style :: struct {
     outline_width: float;
     outline_offset: float; // the gap between the rectangle and the ring
     opacity: float; // 0 is opaque (1); the node and everything below it are drawn this strong
+    highlight_width: float; // points; 0 is one. How thick the `highlight` line is
 }
 
 // A soft shadow behind a node. See `draw_shadow`.

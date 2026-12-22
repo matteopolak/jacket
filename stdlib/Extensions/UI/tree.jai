@@ -3,7 +3,7 @@
 // A widget is declared once, by a call in the app's build procedure or in a branch of `show` or
 // `each`. Its node lives until the scope it was made in is disposed. After that only bindings
 // (`bind`, `label(data, proc)`) and tracked paint and measure procedures run again, when a signal they
-// read changes. See docs/stdlib/ui-reactive.md.
+// read changes. See docs/extensions/ui-reactive.md.
 
 // How a node lays out and paints.
 Node_Kind :: enum u8 {
@@ -102,6 +102,7 @@ Node :: struct {
     style: Node_Style;
     text: string; // owned: set with `set_text`
     text_style: Text_Style;
+    wrap_width: float; // a TEXT node breaks its text into lines no wider than this; 0: one line
     no_elide: bool; // a TEXT node draws all of its text, even past its cell, instead of ending in "…"
     tooltip: string; // owned: set with `tooltip`; shown after the pointer rests on the node
     label: string; // owned: names the widget to tests and a later accessibility export
@@ -110,9 +111,13 @@ Node :: struct {
     animated: bool; // its hover, press and focus ease in and out; see `UI_State.transition_seconds`
     animating: bool; // queued in `UI_State.animating`
     pointer: bool; // takes mouse input (hover, press)
+    disabled: bool; // shown, but it does nothing: a button or menu row with `enabled = false`
     wants_hover: bool; // its `on_input` also sees pointer moves while no button is held
     all_buttons: bool; // its `on_input` also sees the right and middle buttons
+    wants_key_up: bool; // its `on_input` also sees keys let go
     scrolls: bool; // a scroll container
+    bars: *[2] Scrollbar; // a scroll container's scrollbars, vertical then horizontal; their state, not their size
+    line_height: float; // points one line of its content takes, which a mouse wheel notch scrolls three of; 0: a line of the interface font
     list: *Virtual; // set on a `virtual_list`: the rows it builds and where they go
     cursor: Cursor_Kind;
     title_inset: bool; // the leading inset of a title bar row, measured from `UI_State.title_insets`
@@ -136,6 +141,7 @@ Node :: struct {
     scroll_y: float;
     split_min: float; // a split's limits on its first pane; see `first_pane_size`
     split_max: float;
+    split_ratio: float; // a split of two panes and a divider that share the room in this proportion: the first pane's share (0: not proportional)
     split_second_fixed: bool; // a split: the second pane keeps its size and the first takes the rest
     split_floor: float; // a split: the smallest its flexible side goes
     split_give: float; // a split: what the fixed sides inside its flexible side can still give up
@@ -163,6 +169,7 @@ Node :: struct {
     cmds: [..] Draw_Cmd; // this node's own drawing, in absolute points
     cmd_start: int; // where those commands sit in the frame's display list
     placed_len: int; // how many of them the list holds
+    edge_cmds: [..] Draw_Cmd; // the outline of a clipping node, drawn after its children so they cannot cover it
     paint_watch: *Watch;
     measure_watch: *Watch;
 }
@@ -196,6 +203,7 @@ UI_State :: struct {
     native_window: Window_Type; // valid only during run_app; zero for headless UIs
     vsync := true; // the windows wait for the display before showing a frame; see `set_vsync`
     ime_active: bool;
+    window_blurred: bool; // the window does not have the system's keyboard focus
     ime_rect: UI_Rect; // focused editable caret in logical window points
     text: Text_System;
     text_pool: Small_Pool; // where the text system's shaped runs live
@@ -232,6 +240,7 @@ UI_State :: struct {
     pressed_button: Mouse_Button;
     click_count: int;
     last_click_time: float64;
+    last_input_time: float64; // on the first window's UI: `now` when input was last applied to any window; 0 before
     last_click_x: float;
     last_click_y: float;
     now: float64; // seconds, set by the platform loop
@@ -243,7 +252,12 @@ UI_State :: struct {
     draw_size: Vec2; // the window size the display list was made for
     dirty_paint: [..] *Node;
     timers: [..] *Timer;
+    timers_armed: u64; // how many `after` has made, which numbers each
     virtuals: [..] *Node; // the `virtual_list`s, which build their rows during layout
+    bar_live: [..] *Node; // scroll containers whose scrollbar is showing or fading, drawn again every few frames
+    bar_due: float64; // when they are next drawn again
+    bar_hot: *Node; // the container whose scrollbar the pointer is on
+    bar_drag: *Node; // the container whose thumb is held
     layout_hooks: [..] Handler; // called after every layout, to fix what depends on the rectangles laid out
     gpu_views: [..] *Node; // the `gpu_view` panes, which are told their size after layout
     quit: bool;
@@ -261,6 +275,7 @@ UI_State :: struct {
     gpu: *Gpu; // shared by the windows' renderers while `run_app` runs
     live: bool; // `run_app` is running, so new windows are OS windows
     system_fonts: bool; // new windows load the platform's fonts instead of synthetic ones
+    report: *Report_State; // the widget report, when `JAI_UI_REPORT` names a file; see report.jai
 }
 
 // Platform services the library needs but does not own, set by `run_app`. Tests leave them null.
@@ -321,6 +336,7 @@ free :: (ui: *UI_State) {
         while ui.windows.count > 1 release_window(ui, ui.windows[ui.windows.count - 1]);
         if ui.windows.count release_window_record(ui.windows[0]);
         array_free(ui.windows);
+        ui.windows.count = 0; // cleanups below may still ask after a window
     }
 
     if ui.initialized && !ui.owner {
@@ -330,11 +346,13 @@ free :: (ui: *UI_State) {
         pop_ui();
     }
 
+    free_report(ui);
     free_drag(ui);
     free_overlays(ui);
     array_free(ui.animating);
     array_free(ui.timers);
     array_free(ui.virtuals);
+    array_free(ui.bar_live);
     array_free(ui.stack);
     array_free(ui.dirty_paint);
     array_free(ui.local_clips);
@@ -443,6 +461,8 @@ mount :: (ui: *UI_State, app: *$T, build: (app: *T)) {
     push_ui(ui);
     defer pop_ui();
 
+    start_report(ui);
+
     // A window opened by `open_window` owns what its widgets make, so that closing it frees them.
     if ui.window && ui.window.scope push_scope(ui.window.scope);
 
@@ -472,6 +492,7 @@ frame :: (ui: *UI_State) -> bool {
 
     process_input(ui);
     run_timers(ui);
+    update_scrollbars(ui);
     update_tooltip(ui);
     update_animations(ui);
     update_overlays(ui);
@@ -492,6 +513,8 @@ frame :: (ui: *UI_State) -> bool {
 
     finish_input(ui);
     ui.stats.computations = reactive_of(ui).computations;
+
+    if root_ui(ui).report write_report_when_settled(ui);
 
     return drew;
 }
@@ -527,6 +550,7 @@ next_wake :: (ui: *UI_State) -> float64 {
 
     due := tooltip_due(ui);
     if due > 0 && (wake == 0 || due < wake) wake = due;
+    if ui.bar_live.count && (wake == 0 || ui.bar_due < wake) wake = ui.bar_due;
 
     return wake;
 }
@@ -543,6 +567,8 @@ reset_stats :: (ui: *UI_State) {
 //
 // - seconds: how long to wait.
 // - handler: what to run.
+//
+// A delay of 0 means the next frame, so a handler that re-arms itself runs once a frame.
 //
 // ```jai
 // ui := headless();
@@ -566,6 +592,8 @@ after :: (seconds: float64, handler: Handler) {
     timer.due = ui.now + seconds;
     timer.handler = handler;
     timer.ui = ui;
+    ui.timers_armed += 1;
+    timer.serial = ui.timers_armed;
     timer.owner = owner_of(context.reactive);
     array_add(*ui.timers, timer);
 
@@ -770,6 +798,7 @@ Timer :: struct {
     handler: Handler;
     ui: *UI_State;
     owner: *Cell;
+    serial: u64;
 }
 
 #scope_module
@@ -794,6 +823,7 @@ create_node :: (ui: *UI_State, kind: Node_Kind, role: Node_Role, style: Node_Sty
     node.children.allocator = allocator;
     node.layout_children.allocator = allocator;
     node.cmds.allocator = allocator;
+    node.edge_cmds.allocator = allocator;
     node.pending_measure.allocator = allocator;
     node.pending_arrange.allocator = allocator;
 
@@ -836,8 +866,17 @@ destroy_node :: (node: *Node) {
     if ui.hover == node ui.hover = null;
     if ui.pressed == node ui.pressed = null;
     if ui.other_pressed == node ui.other_pressed = null;
-    if ui.focus == node ui.focus = null;
-    if ui.tooltip.node == node ui.tooltip.node = null;
+
+    if ui.focus == node {
+        ui.focus = null;
+        ui.ime_active = false; // no FOCUS_LOST reaches a node that is going
+    }
+
+    // Its tooltip goes too: the popup reads the node's text.
+    if ui.tooltip.node == node {
+        ui.tooltip.node = null;
+        hide_tooltip(ui);
+    }
 
     drag_forget(ui, node);
     if node.animating remove_value(*ui.animating, node);
@@ -858,6 +897,7 @@ destroy_node :: (node: *Node) {
     array_free(node.children);
     array_free(node.layout_children);
     array_free(node.cmds);
+    array_free(node.edge_cmds);
 
     ui.stats.nodes_destroyed += 1;
     ui.draw_stale = true;
@@ -888,7 +928,10 @@ remove_value :: (array: *[..] *Node, item: *Node) {
 
 // Keep a copy of `text` in `target`, a string of `node`'s, made from the pool the node came from.
 replace_string :: (node: *Node, target: *string, text: string) {
-    pool_free(target.data);
+    old := target.data;
+
+    // The old block goes back after the copy: `text` may be a part of it.
+    defer pool_free(old);
 
     if !text.count {
         target.* = .{};
@@ -1015,6 +1058,10 @@ touch_structure :: (node: *Node) {
 set_focus :: (ui: *UI_State, node: *Node) {
     if ui.focus == node return;
 
+    // Also reached between frames: the signals set below, and the handler's, belong to this UI's graph.
+    push_ui(ui);
+    defer pop_ui();
+
     old := ui.focus;
 
     ui.focus = node;
@@ -1071,6 +1118,16 @@ set_hover :: (ui: *UI_State, node: *Node) {
     tooltip_hover(ui, node);
 }
 
+// Sends the shape under the pointer to the platform again, whether or not it changed. The system forgets the shape when
+// the app is deactivated or the pointer leaves the window, so a remembered shape cannot be trusted after either.
+refresh_cursor :: (ui: *UI_State) {
+    wanted := cursor_for(ui.hover);
+
+    ui.input.cursor = wanted;
+    ui.applied_cursor = wanted;
+    if ui.hooks.set_cursor ui.hooks.set_cursor(ui.native_window, wanted);
+}
+
 // The shape the pointer shows over `node`: the one the node asks for, else a hand for anything
 // that reacts to a click, else the arrow.
 cursor_for :: (node: *Node) -> Cursor_Kind {
@@ -1112,12 +1169,16 @@ cancel_timer :: (ui: *UI_State, timer: *Timer) {
     }
 }
 
+// Runs the timers that are due, earliest first. One that a handler arms waits for the next frame even
+// when it is already due, so a timer that re-arms itself with no delay leaves the frame to finish.
 run_timers :: (ui: *UI_State) {
+    armed := ui.timers_armed;
+
     while true {
         due: *Timer;
 
         for ui.timers {
-            if it.due <= ui.now && (!due || it.due < due.due) due = it;
+            if it.due <= ui.now && it.serial <= armed && (!due || it.due < due.due) due = it;
         }
 
         if !due break;

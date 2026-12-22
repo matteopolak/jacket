@@ -18,9 +18,10 @@ END
         scene_builds: int;
     }
 
-    start_editor :: (editor: *Editor) {
+    start_editor :: (editor: *Editor, panels := false) {
         editor.ui = headless(.{ width = 800, height = 600 });
         editor.dock = create_dock(*editor.ui);
+        dock_panels(editor.dock, panels);
 
         dock_pane(editor.dock, "scene", "Scene", editor, (e: *Editor) {
             e.scene_builds += 1;
@@ -660,4 +661,308 @@ END
         expect(dock_is_open(editor.dock, "assets"));
         expect(shows(*editor.ui, "assets body"));
     } @test
+
+    a_pane_without_a_header_shows_its_header_when_another_joins :: () {
+        editor: Editor;
+
+        start_editor(*editor);
+        defer free(*editor.ui);
+
+        dock_load(editor.dock, LAYOUT);
+        dock_hide_header(editor.dock, "viewport");
+        frame_all(*editor.ui);
+
+        // Alone in its group, the viewport has no tab; the scene and assets group keeps its tabs.
+        expect(find_tab_named(*editor.ui, "Viewport") == null);
+        expect(find_tab_named(*editor.ui, "Scene") != null);
+        expect(shows(*editor.ui, "viewport body"));
+
+        dock_move(editor.dock, "console", "viewport", .CENTER);
+        frame_all(*editor.ui);
+
+        expect(find_tab_named(*editor.ui, "Viewport") != null);
+        expect(find_tab_named(*editor.ui, "Console") != null);
+    } @test
+
+    find_tab_named :: (ui: *UI_State, name: string) -> *Node {
+        for 0..31 {
+            node := find_role(ui, .TAB, it);
+
+            if !node return null;
+            if node.label == name return node;
+        }
+
+        return null;
+    }
+
+    moving_a_closed_pane_opens_it_beside_the_target :: () {
+        editor: Editor;
+
+        start_editor(*editor);
+        defer free(*editor.ui);
+
+        dock_load(editor.dock, LAYOUT);
+        dock_close_pane(editor.dock, "console");
+        frame_all(*editor.ui);
+        expect(!dock_is_open(editor.dock, "console"));
+
+        dock_move(editor.dock, "console", "viewport", .BOTTOM);
+        frame_all(*editor.ui);
+
+        expect(dock_is_open(editor.dock, "console"));
+        expect(shows(*editor.ui, "console body"));
+        expect(find_label(*editor.ui, "console body").rect.y > find_label(*editor.ui, "viewport body").rect.y);
+    } @test
+
+    a_panel_has_a_hairline_a_radius_and_a_small_gap :: () {
+        editor: Editor;
+
+        start_editor(*editor, true);
+        defer free(*editor.ui);
+
+        t := theme_of(*editor.ui);
+        body := find_label(*editor.ui, "scene body");
+
+        require(body != null);
+
+        panel := body.parent;
+
+        for 0..8 {
+            if !panel || panel.style.border > 0 break;
+
+            panel = panel.parent;
+        }
+
+        require(panel != null && panel.style.border > 0);
+        expect(panel.style.radius == t.panel_radius);
+        expect(panel.style.border_color == t.panel_outline);
+        expect(panel.style.border <= 1);
+
+        // One panel's edge to the window's is the gap and no more.
+        expect(panel.rect.x >= t.panel_gap && panel.rect.x < t.panel_gap + 2);
+        expect_equal(t.panel_gap, 3.0);
+    } @test
+
+    a_headed_panel_is_rounded_on_every_side_with_its_tabs_above :: () {
+        editor: Editor;
+
+        start_editor(*editor, true);
+        defer free(*editor.ui);
+
+        t := theme_of(*editor.ui);
+        body := find_label(*editor.ui, "scene body");
+        tab := find_label(*editor.ui, "Scene");
+
+        require(body != null && tab != null);
+
+        panel := body.parent;
+
+        for 0..8 {
+            if !panel || panel.style.border > 0 break;
+
+            panel = panel.parent;
+        }
+
+        require(panel != null && panel.style.border > 0);
+
+        // The tab row is above the panel rect and paints nothing behind the tabs, so the window shows around them.
+        expect(tab.rect.y + tab.rect.h <= panel.rect.y, "the tabs sit above the panel");
+        expect(tab.parent.rect.y + tab.parent.rect.h <= panel.rect.y + 0.01);
+        expect(tab.parent.style.background.a == 0, "the tab row has no surface of its own");
+
+        // The panel is the one rounded rectangle, so all four corners are rounded, and nothing around it is.
+        expect(panel.style.radius == t.panel_radius);
+        expect(panel.parent.style.radius == 0 && panel.parent.style.border == 0 && panel.parent.style.background.a == 0, "the group itself is not drawn");
+
+        drawn := 0;
+
+        // Drawn rectangles are snapped to whole pixels.
+        for editor.ui.draw.cmds {
+            if it.kind == .RECT && abs(it.rect.x - panel.rect.x) <= 0.5 && abs(it.rect.y - panel.rect.y) <= 0.5 && abs(it.rect.w - panel.rect.w) <= 0.5 && abs(it.rect.h - panel.rect.h) <= 0.5 {
+                drawn += 1;
+                expect(it.radius == t.panel_radius);
+            }
+        }
+
+        expect(drawn > 0, "the panel is drawn at its own rect");
+    } @test
+
+    // Press on a tab of the main window and move to a point, keeping the button held.
+    hold_tab :: (editor: *Editor, name: string, to_x: float, to_y: float) {
+        x, y := center(find_label(*editor.ui, name));
+
+        send_mouse_move(*editor.ui, x, y);
+        send_mouse_down(*editor.ui);
+        frame_all(*editor.ui);
+        send_mouse_move(*editor.ui, to_x, to_y);
+        frame_all(*editor.ui);
+    }
+
+    release :: (editor: *Editor) {
+        send_mouse_move(*editor.ui, 400, 300);
+        frame_all(*editor.ui);
+        send_mouse_up(*editor.ui);
+        frame_all(*editor.ui);
+    }
+
+    rebuilding_the_dragged_tab_cancels_its_drag :: () {
+        editor: Editor;
+
+        start_editor(*editor);
+        defer free(*editor.ui);
+
+        hold_tab(*editor, "Assets", 2000, 2000);
+        expect_equal(window_count(*editor.ui), 2); // the ghost
+
+        dock_pane(editor.dock, "log", "Log", *editor, (e: *Editor) {
+            label("log body");
+        });
+        frame_all(*editor.ui);
+        expect_equal(window_count(*editor.ui), 1);
+
+        release(*editor);
+        expect_equal(window_count(*editor.ui), 1);
+        expect(layout_has(*editor, "\"tabs\":[\"scene\",\"assets\",\"log\"]"));
+
+        // The next drag works.
+        drag_tab(*editor, "Assets", 900, 200);
+        expect(dock_window(editor.dock, "assets") != MAIN_WINDOW);
+    } @test
+
+    removing_the_dragged_pane_cancels_its_drag :: () {
+        editor: Editor;
+
+        start_editor(*editor);
+        defer free(*editor.ui);
+
+        hold_tab(*editor, "Assets", 400, 300);
+        dock_remove_pane(editor.dock, "assets");
+        resize(*editor.ui, 640, 480);
+        frame_all(*editor.ui);
+        release(*editor);
+
+        expect_equal(window_count(*editor.ui), 1);
+        expect(!dock_is_open(editor.dock, "assets"));
+        expect(dock_window(editor.dock, "scene") == MAIN_WINDOW);
+    } @test
+
+    closing_the_window_under_a_drag_cancels_it :: () {
+        editor: Editor;
+
+        start_editor(*editor);
+        defer free(*editor.ui);
+
+        window := dock_detach(editor.dock, "assets", 900, 0);
+
+        frame_all(*editor.ui);
+
+        over := window_rect(*editor.ui, window);
+
+        hold_tab(*editor, "Console", over.x + over.w / 2, over.h / 2);
+        dock_close_pane(editor.dock, "assets"); // the window under the pointer goes away
+        frame_all(*editor.ui);
+        dock_select(editor.dock, "scene"); // frees the closed window's layout
+        send_mouse_up(*editor.ui);
+        frame_all(*editor.ui);
+
+        expect_equal(window_count(*editor.ui), 1);
+        expect(dock_window(editor.dock, "console") == MAIN_WINDOW);
+    } @test
+
+    freeing_the_ui_while_a_tab_is_dragged_releases_everything :: () {
+        editor: Editor;
+
+        start_editor(*editor);
+        defer free(*editor.ui);
+
+        hold_tab(*editor, "Console", 2000, 2000);
+        expect_equal(window_count(*editor.ui), 2);
+    } @test
+
+    dragging_between_windows_works_when_zoomed :: () {
+        editor: Editor;
+
+        start_editor(*editor);
+        defer free(*editor.ui);
+
+        set_zoom(*editor.ui, 2);
+        window := dock_detach(editor.dock, "assets", 900, 0);
+
+        frame_all(*editor.ui);
+
+        // The centre of the second window on the screen, in the main window's UI points.
+        rect := window_rect(*editor.ui, window);
+        x := (rect.x + rect.w * 2 / 2) / 2;
+        y := (rect.y + rect.h * 2 / 2) / 2;
+
+        hold_tab(*editor, "Console", x, y);
+
+        // The preview and the tab's ghost are drawn inside the second window.
+        found := false;
+
+        for window_ui(*editor.ui, window).draw.cmds {
+            if is_preview(it) found = it.rect.x >= 0 && it.rect.x + it.rect.w <= rect.w && it.rect.y + it.rect.h <= rect.h;
+        }
+
+        expect(found);
+
+        send_mouse_up(*editor.ui);
+        frame_all(*editor.ui);
+
+        expect(dock_window(editor.dock, "console") == window);
+        expect_equal(window_count(*editor.ui), 2);
+    } @test
+
+    popping_out_when_zoomed_opens_beside_the_button :: () {
+        editor: Editor;
+
+        start_editor(*editor);
+        defer free(*editor.ui);
+
+        set_zoom(*editor.ui, 2);
+        frame_all(*editor.ui);
+
+        group := find_label(*editor.ui, "viewport body").parent.parent;
+        // The main window's content starts at the screen's corner; a UI point is two of its points.
+        corner := Vec2.{ (group.rect.x + 30) * 2, (group.rect.y + 30) * 2 };
+        button := find(*editor.ui, .{ label = "Pop out", index = 1 });
+
+        click(*editor.ui, button);
+        frame_all(*editor.ui);
+
+        rect := window_rect(*editor.ui, dock_window(editor.dock, "viewport"));
+
+        expect_near(rect.x, corner.x, 1);
+        expect_near(rect.y, corner.y, 1);
+    } @test
+
+    // A floating window can lose both its panes before anything is shown again.
+    closing_both_panes_of_a_floating_window_in_one_handler :: () {
+        editor: Editor;
+
+        start_editor(*editor);
+        defer free(*editor.ui);
+        dock_pane(editor.dock, "tools", "Tools", *editor, (e: *Editor) {
+            button("drop", .{ on_click = handler(e, (e: *Editor) {
+                dock_close_pane(e.dock, "console");
+                dock_close_pane(e.dock, "assets");
+            }) });
+        });
+        dock_select(editor.dock, "tools");
+        dock_detach(editor.dock, "console", 900, 40);
+        dock_move(editor.dock, "assets", "console", .CENTER);
+        frame_all(*editor.ui);
+
+        click(*editor.ui, find_label(*editor.ui, "drop"));
+        frame_all(*editor.ui);
+        expect(!dock_is_open(editor.dock, "console"));
+        expect(!dock_is_open(editor.dock, "assets"));
+    } @test
+
+    theme_of :: (ui: *UI_State) -> Theme {
+        push_ui(ui);
+        defer pop_ui();
+
+        return theme();
+    }
 }

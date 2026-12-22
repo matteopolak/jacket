@@ -34,6 +34,8 @@ Popup_Options :: struct {
     style: Node_Style; // of the popup's container; a zero background gets the theme's raised surface
     dismiss_outside: bool = true; // a click outside, or Escape, closes it
     captures_keys: bool; // swallows every key and text event while it is the newest popup
+    keeps_focus: bool; // a press inside it leaves the keyboard focus where it was, for a popup that the text beneath keeps typing into
+    click_through: bool; // a click outside closes it and then reaches what is under it, instead of only closing it
     on_close: Handler; // runs once, when it is closed, whichever way
 }
 
@@ -157,8 +159,11 @@ close_popup :: (popup: Popup) {
 // close_all_popups(*ui);
 // ```
 close_all_popups :: (ui: *UI_State) {
-    for ui.overlays {
-        if it.kind == .POPUP || it.kind == .MENU close_overlay(it);
+    // Only those open now: an `on_close` may open another.
+    for 0..ui.overlays.count - 1 {
+        overlay := ui.overlays[it];
+
+        if overlay.kind == .POPUP || overlay.kind == .MENU close_overlay(overlay);
     }
 }
 
@@ -328,11 +333,45 @@ overlay_mouse_down :: (ui: *UI_State, button: Mouse_Button) -> bool {
         if it.keeps_open_over && pressed_inside(ui, it.keeps_open_over) return false;
     }
 
-    for ui.overlays {
-        if !it.closing && (it.kind == .POPUP || it.kind == .MENU) && it.options.dismiss_outside close_overlay(it);
+    closed, through := dismiss_overlays(ui);
+
+    return button == .LEFT && !(closed && through);
+}
+
+// Close every popup and menu that something outside them closes. Returns whether one was open, and whether all of them
+// let a click through.
+dismiss_overlays :: (ui: *UI_State) -> (closed: bool, through: bool) {
+    closed := false;
+    through := true;
+
+    // Only those open now, not one an `on_close` opens.
+    for 0..ui.overlays.count - 1 {
+        overlay := ui.overlays[it];
+
+        if !overlay.closing && (overlay.kind == .POPUP || overlay.kind == .MENU) && overlay.options.dismiss_outside {
+            closed = true;
+            if !overlay.options.click_through through = false;
+
+            close_overlay(overlay);
+        }
     }
 
-    return button == .LEFT;
+    return closed, through;
+}
+
+// Whether a press on `node` leaves the keyboard focus alone: it is inside a popup that asked for that.
+presses_keep_focus :: (ui: *UI_State, node: *Node) -> bool {
+    for ui.overlays {
+        if it.closing || !it.options.keeps_focus continue;
+
+        inside := node;
+
+        while inside && inside != it.node inside = inside.parent;
+
+        if inside return true;
+    }
+
+    return false;
 }
 
 // Whether the pointer is on something that takes clicks inside `node`, not on its bare background.

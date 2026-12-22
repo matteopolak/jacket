@@ -136,12 +136,6 @@ menu_bar :: (menus: [] Menu_Bar_Menu) -> *Node {
 
     defer end_container(context.ui);
 
-    bind(node, node, (node: *Node, bound: *Node) {
-        s := node.style;
-        s.background = theme().surface;
-        set_style(node, s);
-    });
-
     bar := scoped_new(Menu_Bar_State);
     bar.ui = context.ui;
     bar.node = node;
@@ -155,6 +149,8 @@ menu_bar :: (menus: [] Menu_Bar_Menu) -> *Node {
     }
 
     on_cleanup(bar, (bar: *Menu_Bar_State) {
+        abandon_menu(bar.open);
+
         for bar.menus {
             free(it.label.data);
             free_items(it.items);
@@ -280,6 +276,8 @@ dropdown :: (choices: [] string, selected: *Signal(int), options: Dropdown_Optio
     for choices array_add(*state.choices, copy_string(it));
 
     on_cleanup(state, (state: *Dropdown_State) {
+        abandon_menu(state.popup);
+
         for state.choices free(it.data);
         array_free(state.choices);
         array_free(state.picks);
@@ -437,6 +435,7 @@ build_menu :: (data: *void, overlay: *Overlay) {
         row := begin_container(.HORIZONTAL, .MENU_ITEM, row_style);
         row.pointer = true;
         row.wants_hover = true;
+        row.disabled = !it.enabled;
         set_label(row, it.label);
 
         ref := scoped_new(Menu_Row);
@@ -451,7 +450,7 @@ build_menu :: (data: *void, overlay: *Overlay) {
             item := ref.state.items[ref.index];
             active := get(ref.state.active) == ref.index && item.enabled;
             s := row.style;
-            s.background = ifx active then with_alpha(theme().accent, 0.14) else Color.{};
+            s.background = ifx active then theme().accent_soft else Color.{};
             set_style(row, s);
             set_value(row, ifx item.checked then "checked" else "");
         });
@@ -473,7 +472,7 @@ build_menu :: (data: *void, overlay: *Overlay) {
         };
 
         label(it.label, .{ grow = 1, muted = !it.enabled });
-        if it.shortcut.count label(it.shortcut, .{ muted = true });
+        if it.shortcut.count label(it.shortcut, .{ muted = true, size = small_size() });
         if it.submenu.count icon(.CHEVRON_RIGHT, .{ size = 12, muted = true });
 
         end_container(context.ui);
@@ -593,6 +592,18 @@ menu_key :: (data: *void, overlay: *Overlay, event: Input_Event) -> bool {
     }
 
     return true;
+}
+
+// The widget that a menu's handlers point into is going away: close the menu and its submenus without telling it.
+abandon_menu :: (popup: Popup) {
+    if !popup.ui return;
+
+    overlay := find_overlay(popup.ui, popup.id);
+
+    if !overlay return;
+
+    overlay.options.on_close = .{};
+    close_overlay(overlay);
 }
 
 // ---- menu bar ----

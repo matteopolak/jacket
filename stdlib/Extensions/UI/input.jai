@@ -56,10 +56,11 @@ Input_Kind :: enum u8 {
     MOUSE_UP;
     SCROLL;
     KEY; // a key press or auto-repeat, with the key in `key`
+    KEY_UP; // the key in `key` was let go; only a node with `wants_key_up` gets it
     TEXT; // typed text, as one code point in `character`
     COMMAND; // a native menu item without a shortcut; its ID is in `action`
     COMPOSITION; // marked UTF-8 text, or its commit/cancellation
-    FOCUS_LOST; // sent to a node's `on_input` when it loses focus
+    FOCUS_LOST; // sent to a node's `on_input` when it loses focus, or its window does
 }
 
 // A queued input event. Keys use the `Input` module's `Key_Code` (letters are their upper case ASCII).
@@ -73,8 +74,9 @@ Input_Event :: struct {
     repeat: bool;
     character: u32;
     mods: Modifiers;
-    dx: float; // scroll amount in points
+    dx: float; // scroll amount in points, or in wheel notches when `notches` is set
     dy: float;
+    notches: bool; // a SCROLL counts notches of a mouse wheel; a handler never sees this, it gets points
     composition: string; // owned by the input queue
     composition_cursor: int = -1;
     commit: bool;
@@ -124,6 +126,7 @@ send_mouse_move :: (ui: *UI_State, x: float, y: float) {
 //
 // - ui: the UI to queue the event on.
 // - button: which button went down.
+// - mods: the modifiers held, so Shift+click extends a selection.
 //
 // ```jai
 // ui := headless(.{ width = 320, height = 200 });
@@ -144,14 +147,15 @@ send_mouse_move :: (ui: *UI_State, x: float, y: float) {
 // frame(*ui);
 // assert(count == 1);
 // ```
-send_mouse_down :: (ui: *UI_State, button: Mouse_Button = .LEFT) {
-    array_add(*ui.input.events, .{ kind = .MOUSE_DOWN, button = button });
+send_mouse_down :: (ui: *UI_State, button: Mouse_Button = .LEFT, mods: Modifiers = .{}) {
+    array_add(*ui.input.events, .{ kind = .MOUSE_DOWN, button = button, mods = mods });
 }
 
 // Queue a button release at the position of the last queued move.
 //
 // - ui: the UI to queue the event on.
 // - button: which button was released.
+// - mods: the modifiers held.
 //
 // ```jai
 // ui := headless(.{ width = 320, height = 200 });
@@ -172,8 +176,8 @@ send_mouse_down :: (ui: *UI_State, button: Mouse_Button = .LEFT) {
 // frame(*ui);
 // assert(count == 1);
 // ```
-send_mouse_up :: (ui: *UI_State, button: Mouse_Button = .LEFT) {
-    array_add(*ui.input.events, .{ kind = .MOUSE_UP, button = button });
+send_mouse_up :: (ui: *UI_State, button: Mouse_Button = .LEFT, mods: Modifiers = .{}) {
+    array_add(*ui.input.events, .{ kind = .MOUSE_UP, button = button, mods = mods });
 }
 
 // Queue wheel or trackpad scrolling; positive `dy` scrolls the content up (towards its end).
@@ -198,6 +202,31 @@ send_mouse_up :: (ui: *UI_State, button: Mouse_Button = .LEFT) {
 // ```
 send_scroll :: (ui: *UI_State, dx: float, dy: float) {
     array_add(*ui.input.events, .{ kind = .SCROLL, dx = dx, dy = dy });
+}
+
+// Queue turns of a notched mouse wheel. Each notch scrolls `WHEEL_NOTCH_LINES` lines of the widget under the pointer: a text
+// editor's line, a terminal's row, a list's row. Precise deltas from a trackpad go through `send_scroll`.
+//
+// - ui: the UI to queue the event on.
+// - dx: horizontal notches.
+// - dy: vertical notches; positive scrolls the content up (towards its end).
+//
+// ```jai
+// ui := headless(.{ width = 200, height = 100 });
+// defer free(*ui);
+// mount(*ui, *ui, (u: *UI_State) {
+//     for scroll(.{ height = 100 }) {
+//         for 0..29 label(tprint("line %", it));
+//     }
+// });
+// frame(*ui);
+// send_mouse_move(*ui, 50, 50);
+// send_wheel(*ui, 0, 1);
+// frame(*ui);
+// assert(find_role(*ui, .SCROLL).scroll_y > 0);
+// ```
+send_wheel :: (ui: *UI_State, dx: float, dy: float) {
+    array_add(*ui.input.events, .{ kind = .SCROLL, dx = dx, dy = dy, notches = true });
 }
 
 // Queue a key press.
@@ -228,6 +257,36 @@ send_scroll :: (ui: *UI_State, dx: float, dy: float) {
 // ```
 send_key :: (ui: *UI_State, key: Key_Code, mods: Modifiers = .{}, repeat: bool = false) {
     array_add(*ui.input.events, .{ kind = .KEY, key = key, mods = mods, repeat = repeat });
+}
+
+// Queue the release of a key. Only a widget that follows held keys, such as `gpu_view`, gets it, while it has focus.
+//
+// - ui: the UI to queue the event on.
+// - key: the key let go.
+// - mods: the modifiers still held.
+//
+// ```jai
+// #import "Extensions/WebGPU";
+// ui := headless();
+// defer free(*ui);
+// held := 0;
+// mount(*ui, *held, (held: *int) {
+//     gpu_view(signal(cast(WGPUTextureView) null), .{ on_input = gpu_input_handler(held, (held: *int, event: Gpu_View_Event) {
+//         if event.kind == .KEY held.* += 1;
+//         if event.kind == .KEY_UP held.* -= 1;
+//     }) });
+// });
+// frame(*ui);
+// focus_node(*ui, find_role(*ui, .CUSTOM));
+// send_key(*ui, .SPACEBAR);
+// frame(*ui);
+// assert(held == 1);
+// send_key_up(*ui, .SPACEBAR);
+// frame(*ui);
+// assert(held == 0);
+// ```
+send_key_up :: (ui: *UI_State, key: Key_Code, mods: Modifiers = .{}) {
+    array_add(*ui.input.events, .{ kind = .KEY_UP, key = key, mods = mods });
 }
 
 // Queue typed text, one event per code point.
@@ -283,6 +342,16 @@ send_composition :: (ui: *UI_State, text: string, commit: bool = false, cancel: 
 
 #scope_module
 
+// Whether `mods` make a key a shortcut of the widget that has the keyboard. Windows reports AltGr as Ctrl+Alt, and that
+// pair types characters, so it is none.
+command_held :: (mods: Modifiers) -> bool {
+    #if OS != .MACOS {
+        if mods.alt return false;
+    }
+
+    return primary_held(mods);
+}
+
 free_input :: (input: *Input_State) {
     for input.events free(it.composition.data);
     array_free(input.events);
@@ -299,14 +368,29 @@ process_input :: (ui: *UI_State) {
 
     input.events = empty;
 
+    root := root_ui(ui);
+    if events.count root.last_input_time = ui.now;
+    if root.report root.report.events += events.count;
+
     for event: events {
+        // A popup an earlier event closed is gone for this one, so it cannot be clicked or typed into again.
+        update_overlays(ui);
+
         if event.kind == {
             case .MOUSE_MOVE;
                 input.mouse_x = event.x;
                 input.mouse_y = event.y;
                 set_hover(ui, hit_test(ui, event.x, event.y));
 
-                if drag_update(ui) {
+                if drag_scrollbar(ui) {
+                    // a held thumb owns the pointer
+                } else if !input.mouse_down && !ui.pressed {
+                    hover_scrollbars(ui);
+                }
+
+                if ui.bar_drag {
+                    // the thumb moved the view
+                } else if drag_update(ui) {
                     // a drag owns the pointer
                 } else if ui.pressed {
                     route_to_pressed(ui, event);
@@ -317,6 +401,7 @@ process_input :: (ui: *UI_State) {
                 }
             case .MOUSE_DOWN;
                 set_keyboard_mode(ui, false);
+                input.mods = event.mods;
                 if overlay_mouse_down(ui, event.button) continue;
 
                 if event.button != .LEFT {
@@ -328,18 +413,29 @@ process_input :: (ui: *UI_State) {
                 input.drag_start_x = input.mouse_x;
                 input.drag_start_y = input.mouse_y;
                 set_hover(ui, hit_test(ui, input.mouse_x, input.mouse_y));
+
+                if press_scrollbar(ui) continue;
+
                 set_pressed(ui, ui.hover);
                 drag_press(ui);
                 count_clicks(ui, input.mouse_x, input.mouse_y);
-                set_focus(ui, focusable_at(ui.hover));
+                if !presses_keep_focus(ui, ui.hover) set_focus(ui, focusable_at(ui.hover));
+
                 route_to_pressed(ui, event);
             case .MOUSE_UP;
+                input.mods = event.mods;
+
                 if event.button != .LEFT {
                     release_other_button(ui, event);
                     continue;
                 }
 
                 set_hover(ui, hit_test(ui, input.mouse_x, input.mouse_y));
+
+                if release_scrollbar(ui) {
+                    input.mouse_down = false;
+                    continue;
+                }
 
                 if drag_release(ui) {
                     input.mouse_down = false;
@@ -367,6 +463,9 @@ process_input :: (ui: *UI_State) {
                 set_keyboard_mode(ui, true);
                 input.mods = event.mods;
                 deliver_to_focus(ui, event);
+            case .KEY_UP;
+                input.mods = event.mods;
+                if ui.focus && ui.focus.wants_key_up route_to_node(ui, ui.focus, event);
             case .COMMAND; #through;
             case .TEXT; #through;
             case .COMPOSITION;
@@ -434,6 +533,8 @@ deliver_to_focus :: (ui: *UI_State, event: Input_Event) {
 
     if ui.on_key.proc && ui.on_key.proc(ui.on_key.data, ui, event) return;
 
+    if event.kind == .KEY && event.key == .TAB && move_focus(ui, event.mods) return;
+
     node := ui.focus;
 
     if !node return;
@@ -443,6 +544,83 @@ deliver_to_focus :: (ui: *UI_State, event: Input_Event) {
     } else if event.kind == .KEY && !event.repeat && (event.key == .ENTER || event.key == .SPACEBAR) && node.on_click.proc {
         node.on_click.proc(node.on_click.data);
     }
+}
+
+// Tab moves the keyboard focus to the next widget in the tree, Shift+Tab to the one before, around the ends. Inside an
+// open popup it stays among the popup's widgets. A widget that types a tab keeps it: a text editor, or a custom one
+// with `on_input` such as a terminal. Returns whether the key was used.
+move_focus :: (ui: *UI_State, mods: Modifiers) -> bool {
+    if mods.ctrl || mods.alt || mods.super return false;
+
+    focused := ui.focus;
+
+    if focused && focused.on_input.proc && (focused.role == .TEXT_EDITOR || focused.role == .CUSTOM) return false;
+
+    top := top_dismissible(ui);
+    nodes: [..] *Node;
+    nodes.allocator = temp;
+
+    collect_focusable(ifx top then top.node else ui.root, *nodes);
+
+    if !nodes.count return false;
+
+    found := -1;
+
+    for nodes if it == focused found = it_index;
+
+    next: int;
+
+    if found < 0 {
+        next = ifx mods.shift then nodes.count - 1 else 0;
+    } else {
+        next = (found + (ifx mods.shift then nodes.count - 1 else 1)) % nodes.count;
+    }
+
+    set_focus(ui, nodes[next]);
+    bring_into_view(nodes[next]);
+
+    return true;
+}
+
+// The focusable nodes under `node`, in tree order.
+collect_focusable :: (node: *Node, into: *[..] *Node) {
+    if !node return;
+
+    if node.focusable array_add(into, node);
+
+    for node.children collect_focusable(it, into);
+}
+
+// Scroll each scroll area around `node` just far enough to show it, as the last layout placed it.
+bring_into_view :: (node: *Node) {
+    rect := node.rect;
+    area := node.parent;
+
+    while area {
+        if area.scrolls {
+            style := area.style;
+            inner := inset(area.rect, style.padding);
+            dx := shift_to_show(rect.x, rect.w, inner.x, inner.w);
+            dy := shift_to_show(rect.y, rect.h, inner.y, inner.h);
+
+            // jailint: allow(float_equality): zero is exactly what `shift_to_show` gives when it is on show
+            if dx != 0 || dy != 0 {
+                scroll_by(area, dx, dy);
+                rect.x -= dx;
+                rect.y -= dy;
+            }
+        }
+
+        area = area.parent;
+    }
+}
+
+// How far to scroll so that `at .. at + size` shows in `from .. from + room`; the start wins when it cannot all show.
+shift_to_show :: (at: float, size: float, from: float, room: float) -> float {
+    if at < from return at - from;
+    if at + size > from + room return min(at + size - (from + room), at - from);
+
+    return 0;
 }
 
 hit_test :: (ui: *UI_State, x: float, y: float) -> *Node {
@@ -486,18 +664,39 @@ scroll_at_pointer :: (ui: *UI_State, event: Input_Event) {
     node := hit_test(ui, ui.input.mouse_x, ui.input.mouse_y);
 
     while node {
+        // Notches become points here, by the line height of the node that takes them: the one rule every scroller shares.
+        points := event;
+
+        if event.notches {
+            line := wheel_line_height(ui, node);
+
+            points.dx = event.dx * WHEEL_NOTCH_LINES * line;
+            points.dy = event.dy * WHEEL_NOTCH_LINES * line;
+            points.notches = false;
+        }
+
         if node.on_input.proc && node.takes_wheel {
-            node.on_input.proc(node.on_input.data, ui, node, event);
+            node.on_input.proc(node.on_input.data, ui, node, points);
             return;
         }
 
-        if node.scrolls && can_scroll(node, event.dx, event.dy) {
-            scroll_by(node, event.dx, event.dy);
+        if node.scrolls && can_scroll(node, points.dx, points.dy) {
+            scroll_by(node, points.dx, points.dy);
             return;
         }
 
         node = node.parent;
     }
+}
+
+// Lines one notch of a mouse wheel scrolls.
+WHEEL_NOTCH_LINES :: 3.0;
+
+// The points one line of `node`'s content takes: its own `line_height`, else a line of the interface font.
+wheel_line_height :: (ui: *UI_State, node: *Node) -> float {
+    if node.line_height > 0 return node.line_height;
+
+    return font_metrics(*ui.text, .SANS, theme().font_size).line_height;
 }
 
 // Whether scrolling `node` by (`dx`, `dy`) would move its content.
@@ -518,6 +717,7 @@ scroll_by :: (node: *Node, dx: float, dy: float) {
     node.scroll_x += dx;
     node.scroll_y += dy;
     mark_arrange(node);
+    wake_scrollbar(node);
 }
 
 DOUBLE_CLICK_SECONDS :: 0.4;

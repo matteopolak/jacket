@@ -8,18 +8,29 @@
 //
 // A structure change builds the panes of the dock's windows again; picking another tab builds only
 // that group. Keep what a pane must remember in the app's own signals, not in its widgets.
+//
+// A tab drag is cancelled, and the dock stays as it is, when the dragged tab is built again (a pane
+// added, retitled or selected in its group) or closed, or a window or group the drag is over goes away.
 
 // Where a pane goes relative to a group: into its tabs, or beside it.
+//
+// It is `Drop_Zone`: `.CENTER` joins the group's tabs, the edges split it.
 //
 // ```jai
 // assert(Dock_Zone.LEFT != Dock_Zone.CENTER);
 // ```
-Dock_Zone :: enum u8 {
-    CENTER; // join the group's tabs
-    LEFT; // split: the pane takes the left half
-    RIGHT;
-    TOP;
-    BOTTOM;
+Dock_Zone :: Drop_Zone;
+
+// Which theme colour a docked panel is drawn in, when the dock shows its groups as panels.
+//
+// ```jai
+// assert(Dock_Surface.SIDEBAR != Dock_Surface.EDITOR);
+// ```
+Dock_Surface :: enum u8 {
+    PANEL; // `Theme.panel`: the terminal, the problems list and other docked views
+    SIDEBAR; // `Theme.sidebar`
+    EDITOR; // `Theme.editor_surface`
+    NONE; // no panel for the group: the pane draws its own with `begin_panel`
 }
 
 // The docking layout of a UI. Make it with `create_dock`; it lives as long as the UI.
@@ -34,8 +45,10 @@ Dock :: struct {
     ui: *UI_State; // the first window's UI
     panes: [..] *Dock_Pane;
     areas: [..] *Dock_Area; // the first is the main window's
-    dead: [..] *Dock_Area; // closed areas, freed on the next change
+    dead: [..] *Dock_Area; // closed areas, freed once nothing is left to run that could read them
+    dead_nodes: [..] *Dock_Node; // groups and splits taken out of their trees, freed with them
     drag: Dock_Drag;
+    panels: bool; // each group is a rounded panel on the window, with a gap around it; see `dock_panels`
 }
 
 // Make the dock of a UI. Register panes with `dock_pane`, place them with `dock_load` (or leave
@@ -121,6 +134,90 @@ dock_pane :: (dock: *Dock, id: string, title: string, app: *$T, build: (app: *T)
     } else {
         touch_pane(dock, pane);
     }
+}
+
+// Draw every group of the dock as a rounded panel on the window: a background of its pane's `dock_surface` colour, the
+// corners of `Theme.panel_radius`, and `Theme.panel_gap` around and between the panels, so the window's own background
+// shows in the gaps. Call it before `dock_view`. Without it a dock draws flat, as the engine editor's does.
+//
+// - dock: the dock.
+// - on: whether to draw panels.
+//
+// ```jai
+// ui := headless(.{ width = 400, height = 300 });
+// defer free(*ui);
+// dock := create_dock(*ui);
+// dock_pane(dock, "scene", "Scene", *ui, (u: *UI_State) {
+//     label("a scene");
+// });
+// dock_panels(dock, true);
+// mount(*ui, dock, (d: *Dock) {
+//     dock_view(d);
+// });
+// frame_all(*ui);
+// assert(find_label(*ui, "a scene").rect.x >= default_theme().panel_gap);
+// ```
+dock_panels :: (dock: *Dock, on := true) {
+    dock.panels = on;
+}
+
+// Choose the theme colour of a pane's panel (see `dock_panels`). A group takes the colour of its selected pane. It is not
+// saved; call it after `dock_pane`.
+//
+// - dock: the dock.
+// - id: the pane. An id with no pane changes nothing.
+// - surface: which colour.
+//
+// ```jai
+// ui := headless(.{ width = 400, height = 300 });
+// defer free(*ui);
+// dock := create_dock(*ui);
+// dock_pane(dock, "files", "Files", *ui, (u: *UI_State) {});
+// dock_surface(dock, "files", .SIDEBAR);
+// ```
+dock_surface :: (dock: *Dock, id: string, surface: Dock_Surface) {
+    pane := find_pane(dock, id);
+
+    if !pane return;
+
+    pane.surface = surface;
+
+    group := locate(dock, pane);
+
+    if group touch_group(group);
+}
+
+// Show a pane with no tab header when it is alone in its group, the way an editor area shows only its own
+// document tabs. The header comes back when another pane joins the group, so the tabs can still be dragged apart.
+// It is not saved; call it after `dock_pane`.
+//
+// - dock: the dock.
+// - id: the pane. An id with no pane changes nothing.
+//
+// ```jai
+// ui := headless(.{ width = 400, height = 300 });
+// defer free(*ui);
+// dock := create_dock(*ui);
+// dock_pane(dock, "scene", "Scene", *ui, (u: *UI_State) {
+//     label("a scene");
+// });
+// dock_hide_header(dock, "scene");
+// mount(*ui, dock, (d: *Dock) {
+//     dock_view(d);
+// });
+// frame_all(*ui);
+// assert(find_label(*ui, "Scene") == null && find_label(*ui, "a scene") != null);
+// ```
+dock_hide_header :: (dock: *Dock, id: string) {
+    pane := find_pane(dock, id);
+
+    if !pane return;
+
+    pane.headerless = true;
+
+    group := locate(dock, pane);
+
+    if group touch_group(group);
 }
 
 // Mark the pane that takes the space a window gains or gives up, the scene or game view of an editor.
@@ -311,7 +408,7 @@ dock_remove_pane :: (dock: *Dock, id: string) {
     }
 }
 
-// Move a pane next to another pane's group: into its tabs, or splitting it on one side.
+// Move a pane next to another pane's group: into its tabs, or splitting it on one side. A closed pane is opened there.
 //
 // - dock: the dock.
 // - id: the pane to move.
@@ -339,6 +436,9 @@ dock_move :: (dock: *Dock, id: string, beside: string, zone: Dock_Zone, index: i
     target := locate(dock, other);
 
     if !target return;
+
+    // A closed pane is opened where it can be taken from, then placed.
+    if !locate(dock, pane) append_to_main(dock, pane);
 
     move_pane(dock, pane, target, zone, index);
 }
@@ -526,6 +626,8 @@ dock_load :: (dock: *Dock, text: string) -> string {
     }
 
     // Everything parsed: now replace what is there.
+    cancel_drag(dock);
+
     for dock.areas {
         if it != dock.areas[0] retire_area(dock, it);
     }
@@ -534,7 +636,7 @@ dock_load :: (dock: *Dock, text: string) -> string {
 
     main := dock.areas[0];
 
-    free_tree(main.root);
+    bury_tree(dock, main.root);
     main.root = loaded[0].root;
     clear_views(main);
     touch_area(main);
@@ -552,12 +654,52 @@ dock_load :: (dock: *Dock, text: string) -> string {
     return "";
 }
 
+// Start a rounded panel like a docked one: the colour of `surface`, `Theme.panel_radius` corners and the thin outline on
+// all four sides, drawn above what the panel holds. Put the content inside and end it with `end_panel`. A pane that holds
+// several panels, such as split editors, makes one of these for each, with `dock_surface(.., .NONE)` on the pane itself.
+//
+// - surface: which colour.
+// - style: layout and the rest of the node's look; the colour, corners and outline are the panel's.
+//
+// ```jai
+// ui := headless(.{ width = 300, height = 200 });
+// defer free(*ui);
+// mount(*ui, *ui, (ui: *UI_State) {
+//     begin_panel(.EDITOR, .{ grow = 1 });
+//     label("inside");
+//     end_panel();
+// });
+// frame(*ui);
+// inside := find_label(*ui, "inside");
+// assert(inside.parent.style.border > 0 && inside.parent.style.radius == default_theme().panel_radius);
+// ```
+begin_panel :: (surface: Dock_Surface = .PANEL, style: Node_Style = .{}) -> *Node {
+    s := style;
+    s.clip = true;
+
+    node := begin_container(.VERTICAL, .GROUP, s);
+
+    look := scoped_new(Panel_Look);
+    look.surface = surface;
+
+    bind(node, look, (look: *Panel_Look, node: *Node) {
+        node.style = surface_style(node.style, look.surface, true);
+        set_style(node, node.style);
+    });
+
+    return node;
+}
+
+// End the panel `begin_panel` started.
+end_panel :: () {
+    end_container(context.ui);
+}
+
 #scope_module
 
 DRAG_THRESHOLD :: 5.0; // points the pointer travels before a press on a tab is a drag
 MIN_PANE :: 60.0;
 CENTER_MIN :: 200.0; // the smallest the central pane gets before the side panes shrink
-EDGE_ZONE :: 0.25; // the part of a group's size at each edge that splits it
 GHOST_SIZE :: Vec2.{ 260, 150 }; // the window that shows where a pane dropped outside every window opens
 PREVIEW_ALPHA :: 0.14; // the fill of the drop preview, over the accent
 MAX_NESTING :: 64;
@@ -570,6 +712,8 @@ Dock_Pane :: struct {
     build: (data: *void);
     mark: bool; // scratch for `dock_load`
     central: bool; // the pane that takes the space a window gains; see `dock_central`
+    headerless: bool; // alone in its group it shows no tab header; see `dock_hide_header`
+    surface: Dock_Surface; // the panel colour of a group whose selected pane this is; see `dock_surface`
 }
 
 // One node of a window's layout: a split of two nodes, or a group of tabs.
@@ -595,6 +739,7 @@ Group_View :: struct {
     group: *Dock_Node;
     node: *Node; // the whole group
     header: *Node; // its tab bar
+    panel: *Node; // the rounded panel; with panels on and a header, the header floats above it
     tabs: [..] *Node;
 }
 
@@ -613,6 +758,7 @@ Dock_Drag :: struct {
     pane: *Dock_Pane;
     pressed: bool;
     active: bool;
+    tab: *Tab_Ref; // the pressed tab; the drag ends with its widgets
     press: Vec2; // where the press was, on the screen
     target_area: *Dock_Area;
     target: *Dock_Node;
@@ -641,6 +787,12 @@ Group_Data :: struct {
     dock: *Dock;
     area: *Dock_Area;
     group: *Dock_Node;
+    node: *Node;
+}
+
+Built_Overlay :: struct {
+    dock: *Dock;
+    area: *Dock_Area;
     node: *Node;
 }
 
@@ -733,6 +885,14 @@ settle_area :: (erased: *void) {
     data := cast(*Area_Data) erased;
     area := data.area;
     room := data.content.rect;
+
+    // The panels' margin is not room for the splits.
+    if area.dock.panels {
+        margin := theme().panel_gap;
+
+        room.w -= 2 * margin;
+        room.h -= 2 * margin;
+    }
 
     if !area.estimated || !area.root || room.w <= 0 || room.h <= 0 return;
 
@@ -877,6 +1037,8 @@ append_to_main :: (dock: *Dock, pane: *Dock_Pane) {
 
 // Take a pane out of its group. Returns whether the tree changed shape: its group went away.
 take_pane :: (dock: *Dock, pane: *Dock_Pane) -> bool {
+    if dock.drag.pane == pane cancel_drag(dock);
+
     group := locate(dock, pane);
 
     if !group return false;
@@ -903,6 +1065,8 @@ take_pane :: (dock: *Dock, pane: *Dock_Pane) -> bool {
 
 // Cut an empty group out of its tree: its sibling takes the place of their split.
 unlink_group :: (area: *Dock_Area, group: *Dock_Node) {
+    if area.dock.drag.target == group cancel_drag(area.dock);
+
     split := group.parent;
 
     if !split {
@@ -917,10 +1081,10 @@ unlink_group :: (area: *Dock_Area, group: *Dock_Node) {
         else if outer.first == split outer.first = sibling;
         else outer.second = sibling;
 
-        free_node(split);
+        bury_node(area.dock, split);
     }
 
-    free_node(group);
+    bury_node(area.dock, group);
 }
 
 // After `take_pane`: show the change, and close a window that is left empty.
@@ -1084,12 +1248,14 @@ open_area :: (dock: *Dock, root: *Dock_Node, rect: UI_Rect) -> Window_Id {
 
 // The user closed a window of the dock: its panes go back to the main window.
 redock_area :: (dock: *Dock, area: *Dock_Area) {
+    cancel_drag_over(dock, area);
+
     panes: [..] *Dock_Pane;
 
     defer array_free(panes);
 
     collect_panes(area.root, *panes);
-    free_tree(area.root);
+    bury_tree(dock, area.root);
     area.root = null;
 
     array_ordered_remove_by_value(*dock.areas, area);
@@ -1100,7 +1266,8 @@ redock_area :: (dock: *Dock, area: *Dock_Area) {
 
 // A window that is going away: its area waits to be freed until nothing can touch it.
 retire_area :: (dock: *Dock, area: *Dock_Area) {
-    free_tree(area.root);
+    cancel_drag_over(dock, area);
+    bury_tree(dock, area.root);
     area.root = null;
     clear_views(area);
 
@@ -1108,10 +1275,32 @@ retire_area :: (dock: *Dock, area: *Dock_Area) {
     array_add(*dock.dead, area);
 }
 
+// Free what earlier changes took out. An effect waiting to run may still read it, as when a handler changes the dock
+// twice before anything is shown, and then it waits for a later change.
 reap_dead :: (dock: *Dock) {
+    r := reactive_of(dock.ui);
+
+    if r.flushing || r.queue.count return;
+
     for dock.dead free_area(it);
+    for dock.dead_nodes free_node(it);
 
     dock.dead.count = 0;
+    dock.dead_nodes.count = 0;
+}
+
+// A node no longer in any tree. Effects that still hold it find no panes there.
+bury_node :: (dock: *Dock, node: *Dock_Node) {
+    node.panes.count = 0;
+    array_add(*dock.dead_nodes, node);
+}
+
+bury_tree :: (dock: *Dock, node: *Dock_Node) {
+    if !node return;
+
+    bury_tree(dock, node.first);
+    bury_tree(dock, node.second);
+    bury_node(dock, node);
 }
 
 collect_panes :: (node: *Dock_Node, into: *[..] *Dock_Pane) {
@@ -1148,6 +1337,7 @@ free_area :: (area: *Dock_Area) {
 free_dock :: (dock: *Dock) {
     for dock.areas free_area(it);
     for dock.dead free_area(it);
+    for dock.dead_nodes free_node(it);
 
     for dock.panes {
         free(it.id.data);
@@ -1157,6 +1347,7 @@ free_dock :: (dock: *Dock) {
 
     array_free(dock.areas);
     array_free(dock.dead);
+    array_free(dock.dead_nodes);
     array_free(dock.panes);
     free(dock);
 }
@@ -1193,7 +1384,7 @@ build_area :: (area: *Dock_Area) -> *Node {
     data := scoped_new(Area_Data);
     data.area = area;
     data.host = host;
-    data.content = begin_container(.VERTICAL, .GROUP, .{ grow = 1 });
+    data.content = begin_container(.VERTICAL, .GROUP, .{ grow = 1, padding = ifx area.dock.panels then theme().panel_gap else 0 });
     end_container(context.ui);
 
     array_add(*context.ui.layout_hooks, Handler.{ settle_area, data });
@@ -1214,6 +1405,17 @@ build_area :: (area: *Dock_Area) -> *Node {
     overlay.paint_data = area;
     overlay.paint_size = .{ 1, 1 };
     area.overlay = overlay;
+
+    // Cleanups run newest first: the area lets go of the overlay before the node is freed. A closed
+    // area may already be gone, so it is looked for among the dock's.
+    built := scoped_new(Built_Overlay);
+    built.dock = area.dock;
+    built.area = area;
+    built.node = overlay;
+
+    on_cleanup(built, (built: *Built_Overlay) {
+        for built.dock.areas if it == built.area && it.overlay == built.node it.overlay = null;
+    });
 
     effect(data, (data: *Area_Data) {
         area := data.area;
@@ -1353,8 +1555,23 @@ build_group :: (area: *Dock_Area, group: *Dock_Node) {
 
     group.version = signal(0);
 
+    // A group with a tab header floats the header on the window and makes the pane's body the panel; one without
+    // is a panel as a whole.
+    if area.dock.panels {
+        bind(node, data, (data: *Group_Data, node: *Node) {
+            get(data.group.version);
+
+            if !data.group.panes.count return;
+
+            node.style = panel_style(node.style, data.group, !floats_header(data.group));
+            set_style(node, node.style);
+        });
+    }
+
     effect(data, (data: *Group_Data) {
         get(data.group.version);
+
+        if !data.group.panes.count return; // taken out; the area is about to be built again
 
         view := find_view(data.area, data.group);
 
@@ -1371,11 +1588,51 @@ build_group :: (area: *Dock_Area, group: *Dock_Node) {
     });
 }
 
-build_group_body :: (data: *Group_Data) {
-    group := data.group;
-    view := find_view(data.area, group);
+// Whether a group in a dock with panels shows its tab bar above its panel, not inside it.
+floats_header :: (group: *Dock_Node) -> bool {
+    return !(group.panes.count == 1 && group.panes[0].headerless);
+}
 
-    bar := tab_bar();
+Panel_Look :: struct {
+    surface: Dock_Surface;
+}
+
+// `style` with the look of a docked panel (the pane's surface, the rounded corners and the thin outline), or with none of it.
+panel_style :: (style: Node_Style, group: *Dock_Node, on: bool) -> Node_Style {
+    pane := group.panes[min(group.active, group.panes.count - 1)];
+
+    return surface_style(style, pane.surface, on);
+}
+
+// `style` as a panel of `surface`: its colour, the corners of `Theme.panel_radius` and the thin outline on all four sides.
+// With `on` false, or with `.NONE`, it has none of that.
+surface_style :: (style: Node_Style, surface: Dock_Surface, on: bool) -> Node_Style {
+    t := theme();
+    result := style;
+
+    result.background = .{};
+    result.radius = 0;
+    result.border = 0;
+
+    if !on return result;
+
+    if #complete surface == {
+        case .PANEL; result.background = t.panel;
+        case .SIDEBAR; result.background = t.sidebar;
+        case .EDITOR; result.background = t.editor_surface;
+        case .NONE; return result;
+    }
+
+    result.radius = t.panel_radius;
+    result.border = 1 / max(context.ui.text.scale, 1);
+    result.border_color = t.panel_outline;
+
+    return result;
+}
+
+// The tab bar of a group: a tab for each pane and the button that pops the selected one out.
+build_group_header :: (data: *Group_Data, group: *Dock_Node, view: *Group_View) {
+    bar := make_tab_bar(.{}, data.dock.panels);
 
     view.header = bar.node;
 
@@ -1383,6 +1640,11 @@ build_group_body :: (data: *Group_Data) {
         ref := scoped_new(Tab_Ref);
         ref.dock = data.dock;
         ref.pane = pane;
+
+        // A freed tab gets no release, so its drag ends here.
+        on_cleanup(ref, (ref: *Tab_Ref) {
+            if ref.dock.drag.tab == ref cancel_drag(ref.dock);
+        });
 
         tab_node := tab(pane.title, index == group.active, .{
             closable = true,
@@ -1399,7 +1661,7 @@ build_group_body :: (data: *Group_Data) {
             ui := context.ui;
             point := screen_point(ui, ui.input.mouse_x, ui.input.mouse_y);
 
-            corner := detach_corner(point);
+            corner := detach_corner(ref.dock, point);
             detach_pane(ref.dock, ref.pane, corner.x, corner.y);
         });
 
@@ -1419,17 +1681,41 @@ build_group_body :: (data: *Group_Data) {
 
         area := area_of(ref.dock, group);
         view := find_view(area, group);
-        corner := window_rect(ref.dock.ui, area.window);
+        corner := screen_point(window_ui(ref.dock.ui, area.window), view.node.rect.x + 30, view.node.rect.y + 30);
 
-        detach_pane(ref.dock, ref.pane, corner.x + view.node.rect.x + 30, corner.y + view.node.rect.y + 30);
+        detach_pane(ref.dock, ref.pane, corner.x, corner.y);
     }) });
 
     set_label(pop, "Pop out");
 
     end_container(context.ui);
+}
 
-    begin_container(.VERTICAL, .GROUP, .{ grow = 1, clip = true });
+build_group_body :: (data: *Group_Data) {
+    group := data.group;
+    view := find_view(data.area, group);
+
+    if group.panes.count == 1 && group.panes[0].headerless {
+        view.header = null;
+    } else {
+        build_group_header(data, group, view);
+    }
+
+    body := begin_container(.VERTICAL, .GROUP, .{ grow = 1, clip = true });
     pane := group.panes[group.active];
+
+    view.panel = body;
+
+    if data.dock.panels && view.header {
+        bind(body, data, (data: *Group_Data, body: *Node) {
+            get(data.group.version);
+
+            if !data.group.panes.count return;
+
+            body.style = panel_style(body.style, data.group, true);
+            set_style(body, body.style);
+        });
+    }
 
     pane.build(pane.app);
     end_container(context.ui);
@@ -1444,7 +1730,8 @@ tab_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
 
     if event.kind == {
         case .MOUSE_DOWN;
-            drag.* = .{};
+            cancel_drag(dock);
+            drag.tab = ref;
             drag.pane = ref.pane;
             drag.pressed = true;
             drag.press = screen_point(ui, ui.input.mouse_x, ui.input.mouse_y);
@@ -1489,9 +1776,7 @@ aim :: (dock: *Dock, point: Vec2) {
 
     if area {
         drag.pointer_area = area;
-        origin := window_rect(dock.ui, window);
-        x := point.x - origin.x;
-        y := point.y - origin.y;
+        x, y := window_point(dock, window, point);
 
         for area.groups {
             if !it.node || !contains(it.node.rect, x, y) continue;
@@ -1512,27 +1797,40 @@ aim :: (dock: *Dock, point: Vec2) {
     else hide_ghost(dock);
 }
 
+// A screen point in the UI points of a window, the reverse of `screen_point`.
+window_point :: (dock: *Dock, window: Window_Id, point: Vec2) -> float, float {
+    origin := window_rect(dock.ui, window);
+    zoom := ui_zoom(dock.ui);
+
+    return (point.x - origin.x) / zoom, (point.y - origin.y) / zoom;
+}
+
 // The window under a screen point, leaving out the drag's ghost window.
 window_under :: (dock: *Dock, point: Vec2) -> Window_Id {
     ids := window_ids(dock.ui);
 
     for < ids {
         if it == dock.drag.ghost continue;
-        if contains(window_rect(dock.ui, it), point.x, point.y) return it;
+        rect := window_rect(dock.ui, it);
+        x, y := window_point(dock, it, point);
+
+        if contains(.{ 0, 0, rect.w, rect.h }, x, y) return it;
     }
 
     return .{};
 }
 
 // Where a pane dropped at a screen point opens its window: the pointer rests on its tab.
-detach_corner :: (point: Vec2) -> Vec2 {
-    return .{ point.x - 40, point.y - 12 };
+detach_corner :: (dock: *Dock, point: Vec2) -> Vec2 {
+    zoom := ui_zoom(dock.ui);
+
+    return .{ point.x - 40 * zoom, point.y - 12 * zoom };
 }
 
 // Open the ghost window, or move it to follow the pointer.
 show_ghost :: (dock: *Dock, point: Vec2) {
     drag := *dock.drag;
-    corner := detach_corner(point);
+    corner := detach_corner(dock, point);
     rect := UI_Rect.{ corner.x, corner.y, GHOST_SIZE.x, GHOST_SIZE.y };
 
     if drag.ghost != .{} && window_ui(dock.ui, drag.ghost) {
@@ -1586,18 +1884,13 @@ zone_at :: (view: Group_View, x: float, y: float) -> Dock_Zone, int, UI_Rect {
         return .CENTER, index, r;
     }
 
-    fx := (x - r.x) / r.w;
-    fy := (y - r.y) / r.h;
+    zone, taken := drop_zone_in(r, x, y);
 
-    if fx < EDGE_ZONE return .LEFT, -1, .{ r.x, r.y, r.w / 2, r.h };
-    if fx > 1 - EDGE_ZONE return .RIGHT, -1, .{ r.x + r.w / 2, r.y, r.w / 2, r.h };
-    if fy < EDGE_ZONE return .TOP, -1, .{ r.x, r.y, r.w, r.h / 2 };
-    if fy > 1 - EDGE_ZONE return .BOTTOM, -1, .{ r.x, r.y + r.h / 2, r.w, r.h / 2 };
-
-    return .CENTER, -1, r;
+    return zone, -1, taken;
 }
 
-finish_drag :: (dock: *Dock, point: Vec2) {
+// Forget the drag: close its ghost window and take its preview off the screen.
+cancel_drag :: (dock: *Dock) {
     hide_ghost(dock);
 
     drag := dock.drag;
@@ -1606,13 +1899,24 @@ finish_drag :: (dock: *Dock, point: Vec2) {
 
     if drag.target_area invalidate_overlay(drag.target_area);
     if drag.pointer_area invalidate_overlay(drag.pointer_area);
+}
+
+// Cancel a drag that is over an area that is going away.
+cancel_drag_over :: (dock: *Dock, area: *Dock_Area) {
+    if dock.drag.target_area == area || dock.drag.pointer_area == area cancel_drag(dock);
+}
+
+finish_drag :: (dock: *Dock, point: Vec2) {
+    drag := dock.drag;
+
+    cancel_drag(dock);
 
     if !drag.active return;
 
     if drag.target {
         move_pane(dock, drag.pane, drag.target, drag.zone, drag.index);
     } else if window_under(dock, point) == .{} {
-        corner := detach_corner(point);
+        corner := detach_corner(dock, point);
         detach_pane(dock, drag.pane, corner.x, corner.y);
     }
 }
@@ -1633,11 +1937,11 @@ dock_overlay_paint :: (ui: *UI_State, node: *Node) {
     }
 
     if drag.pointer_area == area {
-        origin := window_rect(area.dock.ui, area.window);
+        x, y := window_point(area.dock, area.window, drag.point);
         style := Text_Style.{ size = t.font_size, color = t.text };
         width := shaped_width(*ui.text, drag.pane.title, style);
         height := font_metrics(*ui.text, .SANS, t.font_size).line_height;
-        pill := UI_Rect.{ drag.point.x - origin.x + 12, drag.point.y - origin.y + 10, width + 2 * t.padding, height + 2 * t.tab_padding };
+        pill := UI_Rect.{ x + 12, y + 10, width + 2 * t.padding, height + 2 * t.tab_padding };
 
         draw_shadow(ui, pill, t.radius_small + 1, 10, t.shadow, 0, 3);
         draw_rect(ui, pill, with_alpha(t.surface_overlay, 0.92), t.radius_small + 1, 1, t.outline);

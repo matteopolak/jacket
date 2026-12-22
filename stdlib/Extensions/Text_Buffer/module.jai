@@ -43,6 +43,70 @@ Text_Buffer :: struct {
     line_starts: [..] int; // offset of the start of each line; line 0 starts at 0 (empty until first use)
     version: int; // counts edits, so caches keyed on the text know when it changed
     history: History;
+    watchers: [..] Watcher; // told of every change: see `watch_changes`
+}
+
+// A procedure told that `removed` bytes at `offset` were replaced by `inserted` bytes. Undo and redo report
+// each step they apply the same way.
+Change_Proc :: #type (data: *void, offset: int, removed: int, inserted: int);
+
+// One registered change callback and the `data` it is called with; see `watch_changes`.
+Watcher :: struct {
+    data: *void;
+    changed: Change_Proc;
+}
+
+// Have `changed` called, with `data`, after every change to the text. Views of one buffer use it to keep
+// their carets in place when another view edits. A watcher stays on the buffer till `stop_watching`.
+//
+// ```jai
+// Seen :: struct {
+//     offset: int;
+//     removed: int;
+//     inserted: int;
+// }
+//
+// buffer: Text_Buffer;
+// defer free_buffer(*buffer);
+// seen: Seen;
+// watch_changes(*buffer, *seen, (data: *void, offset: int, removed: int, inserted: int) {
+//     (cast(*Seen) data).* = .{ offset, removed, inserted };
+// });
+// set_text(*buffer, "hello");
+// insert(*buffer, 5, "!");
+// assert(seen.offset == 5 && seen.removed == 0 && seen.inserted == 1);
+// erase(*buffer, 0, 2);
+// assert(seen.offset == 0 && seen.removed == 2 && seen.inserted == 0);
+// ```
+watch_changes :: (buffer: *Text_Buffer, data: *void, changed: Change_Proc) {
+    stop_watching(buffer, data);
+    array_add(*buffer.watchers, .{ data, changed });
+}
+
+// Stop calling the watcher that was given `data`.
+stop_watching :: (buffer: *Text_Buffer, data: *void) {
+    for buffer.watchers {
+        if it.data == data {
+            array_unordered_remove_by_index(*buffer.watchers, it_index);
+            return;
+        }
+    }
+}
+
+// Where `position` is after `removed` bytes at `offset` were replaced by `inserted` bytes. A position inside
+// the removed bytes moves to `offset`, and one at `offset` stays before the new text.
+//
+// ```jai
+// assert(moved_offset(10, 4, 0, 3) == 13); // text inserted before it
+// assert(moved_offset(10, 4, 2, 0) == 8); // text removed before it
+// assert(moved_offset(5, 4, 3, 0) == 4); // inside the removed text
+// assert(moved_offset(4, 4, 0, 3) == 4); // at the insertion
+// ```
+moved_offset :: (position: int, offset: int, removed: int, inserted: int) -> int {
+    if position <= offset return position;
+    if position < offset + removed return offset;
+
+    return position - removed + inserted;
 }
 
 // Frees everything the buffer owns and leaves it empty.
@@ -51,6 +115,7 @@ free_buffer :: (buffer: *Text_Buffer) {
     array_free(buffer.added);
     array_free(buffer.pieces);
     array_free(buffer.line_starts);
+    array_free(buffer.watchers);
     free_history(*buffer.history);
     buffer.* = .{};
 }
@@ -64,19 +129,26 @@ free_buffer :: (buffer: *Text_Buffer) {
 // assert(line_count(*buffer) == 2);
 // ```
 set_text :: (buffer: *Text_Buffer, text: string) {
+    // `text` may be a view of this buffer, so it is copied before the old bytes are freed.
+    original: [..] u8;
+    original.allocator = buffer.original.allocator;
+    array_resize(*original, text.count);
+    if text.count memcpy(original.data, text.data, text.count);
+
     array_reset(*buffer.original);
     array_reset(*buffer.added);
+    buffer.original = original;
     array_reset(*buffer.pieces);
     free_history(*buffer.history);
 
-    array_resize(*buffer.original, text.count);
-    if text.count memcpy(buffer.original.data, text.data, text.count);
+    replaced := buffer.length;
 
     if text.count array_add(*buffer.pieces, .{ false, 0, text.count });
 
     buffer.length = text.count;
     buffer.version += 1;
     rebuild_lines(buffer);
+    notify_watchers(buffer, 0, replaced, text.count);
 }
 
 // The number of lines: one more than the newlines, so an empty buffer has one empty line.
@@ -300,7 +372,9 @@ insert :: (buffer: *Text_Buffer, offset: int, text: string) {
 // ```
 erase :: (buffer: *Text_Buffer, offset: int, count: int) {
     start := clamp(offset, 0, buffer.length);
-    end := clamp(offset + count, start, buffer.length);
+    // A huge `count` ("the rest of the text") would overflow the sum with a positive `offset`.
+    sum := ifx offset > 0 && count > buffer.length then buffer.length else offset + max(count, 0);
+    end := clamp(sum, start, buffer.length);
 
     if start == end return;
 
@@ -365,6 +439,10 @@ find_text :: (buffer: *Text_Buffer, needle: string, from: int = 0) -> int {
 
 #scope_module
 
+notify_watchers :: (buffer: *Text_Buffer, offset: int, removed: int, inserted: int) {
+    for buffer.watchers it.changed(it.data, offset, removed, inserted);
+}
+
 piece_data :: (buffer: *Text_Buffer, piece: Piece) -> *u8 {
     if piece.from_added return buffer.added.data + piece.start;
     return buffer.original.data + piece.start;
@@ -420,8 +498,15 @@ apply_insert :: (buffer: *Text_Buffer, offset: int, text: string) {
 
     added_at := buffer.added.count;
 
+    // `text` may be a view of the added bytes, which growing them moves.
+    source := text;
+    from := text.data - buffer.added.data;
+    inside := text.data >= buffer.added.data && text.data < buffer.added.data + added_at;
+
     array_resize(*buffer.added, added_at + text.count);
-    memcpy(buffer.added.data + added_at, text.data, text.count);
+    if inside source.data = buffer.added.data + from;
+
+    memcpy(buffer.added.data + added_at, source.data, source.count);
 
     index := split_at(buffer, offset);
 
@@ -443,8 +528,8 @@ apply_insert :: (buffer: *Text_Buffer, offset: int, text: string) {
 
     at := line + 1;
 
-    for i: 0..text.count - 1 {
-        if text.data[i] == #char "\n" {
+    for i: 0..source.count - 1 {
+        if source.data[i] == #char "\n" {
             array_insert_at(*buffer.line_starts, offset + i + 1, at);
             at += 1;
         }
@@ -452,6 +537,7 @@ apply_insert :: (buffer: *Text_Buffer, offset: int, text: string) {
 
     buffer.length += text.count;
     buffer.version += 1;
+    notify_watchers(buffer, offset, 0, text.count);
 }
 
 apply_erase :: (buffer: *Text_Buffer, offset: int, count: int) {
@@ -480,4 +566,5 @@ apply_erase :: (buffer: *Text_Buffer, offset: int, count: int) {
     buffer.line_starts.count = keep;
     buffer.length -= count;
     buffer.version += 1;
+    notify_watchers(buffer, offset, count, 0);
 }

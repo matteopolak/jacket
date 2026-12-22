@@ -148,6 +148,8 @@ scroll :: (style: Node_Style = .{}, axis: Layout_Axis = .VERTICAL) -> Widget_Con
     node := begin_container(axis, .SCROLL, style);
     node.scrolls = true;
     node.pointer = true;
+    make_scrollbars(node);
+
     return .{ node };
 }
 
@@ -161,16 +163,71 @@ Text_Options :: struct {
     size: float; // points; 0 is the theme's size
     color: Color; // alpha 0 is the theme's text colour
     font: Font_Id;
+    weight: Font_Weight; // `.SEMIBOLD` for titles and emphasis
     grow: float;
     muted: bool; // use the theme's muted text colour
+    strong: bool; // use the theme's strong text colour, for a title or what is current
+    accent: bool; // use the theme's accent colour, for a link or a current choice
+    secondary: bool; // use the theme's secondary text colour: less than body text, more than muted
     padding: float;
     no_elide: bool; // draw all of the text even when it does not fit, instead of ending in "…"
+    wrap_width: float; // points; above 0 the text wraps at spaces (and at newlines) into lines no wider than this, and the label is as wide as its longest line. 0 is one line
 }
 
-// One line of text. When the cell it sits in is too narrow it ends in "…" (see `fit_text`).
+// A keyboard shortcut as a small keycap: caption-sized secondary text on a faint plate. Menus, palettes and empty states
+// show their shortcuts with it.
+//
+// - text: the shortcut as text, such as "Cmd+P". It is copied.
+//
+// ```jai
+// ui := headless();
+// defer free(*ui);
+// mount(*ui, *ui, (u: *UI_State) {
+//     shortcut_chip("Cmd+P");
+// });
+// frame(*ui);
+// assert(find_label(*ui, "Cmd+P") != null);
+// ```
+shortcut_chip :: (text: string, quiet: bool = false) -> *Node {
+    chip := begin_container(.HORIZONTAL, .GROUP, .{ padding_x = 5, padding_y = 1, align = .CENTER });
+
+    defer end_container(context.ui);
+
+    if quiet {
+        bind(chip, chip, (chip: *Node, node: *Node) {
+            t := theme();
+            style := node.style;
+
+            style.radius = t.radius_small;
+            style.background = with_alpha(t.text, 0.035);
+            style.border = t.border_width;
+            style.border_color = with_alpha(t.text, 0.06);
+            set_style(node, style);
+        });
+    } else {
+        bind(chip, chip, (chip: *Node, node: *Node) {
+            t := theme();
+            style := node.style;
+
+            style.radius = t.radius_small;
+            style.background = with_alpha(t.text, 0.07);
+            style.border = t.border_width;
+            style.border_color = t.outline;
+            set_style(node, style);
+        });
+    }
+
+    label(text, .{ size = caption_size(), secondary = !quiet, muted = quiet });
+
+    return chip;
+}
+
+// One line of text. When the cell it sits in is too narrow it ends in "…" (see `fit_text`). With
+// `wrap_width` set it is a paragraph instead: the text breaks into lines no wider than that, and a short
+// text keeps the width it needs.
 //
 // - text: the text. It is copied.
-// - options: size, colour and font.
+// - options: size, colour, font and `wrap_width`.
 //
 // ```jai
 // ui := headless();
@@ -188,6 +245,7 @@ label :: (text: string, options: Text_Options = .{}) -> *Node {
 
     node := widget(.TEXT, .TEXT, style);
     node.no_elide = options.no_elide;
+    node.wrap_width = options.wrap_width;
 
     // Its text names it, so it keeps no copy as a label (see `label_of`).
     set_text(node, text);
@@ -300,6 +358,7 @@ button :: (text: string, options: Button_Options = .{}) -> *Node {
     node.focusable = options.enabled;
     node.animated = true;
     node.pointer = options.enabled;
+    node.disabled = !options.enabled;
     if options.enabled node.on_click = options.on_click;
 
     look := scoped_new(Button_Look);
@@ -385,6 +444,77 @@ checkbox :: (value: *Signal(bool), text: string = "", on_change: Handler = .{}) 
 List_Item_Options :: struct {
     indent: float;
     on_click: Handler;
+    icon: Icon; // drawn before the caption (a file, a folder)
+    icon_color: Color; // alpha 0 is the theme's muted text colour
+    disclosure: Disclosure; // a chevron before the icon, for the rows of a tree
+}
+
+// The chevron of a tree row. `LEAF` keeps its room, so rows with and without children line up.
+//
+// ```jai
+// options := List_Item_Options.{ icon = .FOLDER, disclosure = .CLOSED };
+// assert(options.disclosure == .CLOSED);
+// ```
+Disclosure :: enum u8 {
+    NONE; // no chevron and no room for one
+    LEAF;
+    CLOSED;
+    OPEN;
+}
+
+// Shows another chevron on a row made with `List_Item_Options.disclosure`, such as when its folder opens.
+//
+// ```jai
+// ui := headless(.{ width = 200, height = 100 });
+// defer free(*ui);
+// mount(*ui, *ui, (u: *UI_State) {
+//     list_item("src", .{ icon = .FOLDER, disclosure = .CLOSED });
+// });
+// frame(*ui);
+// row := find_label(*ui, "src");
+// set_disclosure(row, .OPEN);
+// frame(*ui);
+// assert(find_label(*ui, "CHEVRON_DOWN") != null);
+// ```
+set_disclosure :: (item: *Node, state: Disclosure) {
+    parts := cast(*List_Item_Parts) item.paint_data;
+    if !parts || !parts.chevron return;
+
+    data := cast(*Icon_Data) parts.chevron.paint_data;
+    kind := disclosure_icon(state);
+
+    if data.kind == kind return;
+
+    data.kind = kind;
+    set_label(parts.chevron, tprint("%", kind));
+    invalidate_paint(parts.chevron);
+}
+
+// Shows another icon (and colour; alpha 0 is the muted text colour) on a row made with `List_Item_Options.icon`,
+// such as an open folder.
+//
+// ```jai
+// ui := headless(.{ width = 200, height = 100 });
+// defer free(*ui);
+// mount(*ui, *ui, (u: *UI_State) {
+//     list_item("src", .{ icon = .FOLDER });
+// });
+// frame(*ui);
+// set_item_icon(find_label(*ui, "src"), .FOLDER_OPEN, icon_tint(.FOLDER_OPEN));
+// frame(*ui);
+// assert(find_label(*ui, "FOLDER_OPEN") != null);
+// ```
+set_item_icon :: (item: *Node, kind: Icon, color: Color = .{}) {
+    parts := cast(*List_Item_Parts) item.paint_data;
+    if !parts || !parts.icon return;
+
+    data := cast(*Icon_Data) parts.icon.paint_data;
+
+    data.kind = kind;
+    data.options.color = color;
+    data.options.muted = color.a == 0;
+    set_label(parts.icon, tprint("%", kind));
+    invalidate_paint(parts.icon);
 }
 
 // A row of text that is never selected.
@@ -543,6 +673,12 @@ spacer :: (grow: float = 1) {
 // assert(find_label(*ui, "One").value == "selected");
 // ```
 tab_bar :: (style: Node_Style = .{}) -> Widget_Container {
+    return make_tab_bar(style, false);
+}
+
+// A tab bar on the window rather than on the editor surface: with `floating`, nothing is painted behind the tabs, so a
+// panel below them shows with its own edge.
+make_tab_bar :: (style: Node_Style, floating: bool) -> Widget_Container {
     s := style;
     s.clip = true;
 
@@ -557,10 +693,10 @@ tab_bar :: (style: Node_Style = .{}) -> Widget_Container {
 
     node := begin_container(.HORIZONTAL, .TAB_LIST, s);
 
-    if style.background.a == 0 {
+    if style.background.a == 0 && !floating {
         bind(node, node, (node: *Node, bound: *Node) {
             s := node.style;
-            s.background = theme().background;
+            s.background = theme().editor_surface;
             set_style(node, s);
         });
     }
@@ -577,6 +713,7 @@ tab_bar :: (style: Node_Style = .{}) -> Widget_Container {
 Tab_Options :: struct {
     closable: bool;
     icon: Icon; // drawn before the caption
+    icon_color: Color; // alpha 0 follows the caption's colour
     on_select: Handler; // the tab was clicked
     on_close: Handler; // its close button was clicked
 }
@@ -906,6 +1043,26 @@ draw_input_box :: (ui: *UI_State, rect: UI_Rect, hover: float = 0, ring: float =
     paint_box(ui, rect, input_look(hover, ring));
 }
 
+// The colour a fraction `t` of the way from `a` to `b`, mixed the way the eye does (in sRGB, not in the linear values the
+// theme holds). `t` 0 is `a` and 1 is `b`; alpha mixes straight.
+//
+// ```jai
+// white := Color.{ 1, 1, 1, 1 };
+// black := Color.{ 0, 0, 0, 1 };
+// assert(mix_color(black, white, 0) == black);
+// assert(mix_color(black, white, 1) == white);
+// middle := mix_color(black, white, 0.5);
+// assert(middle.r > 0.2 && middle.r < 0.3); // sRGB 50% grey is about 21% in linear light
+// ```
+mix_color :: (a: Color, b: Color, t: float) -> Color {
+    channel :: (x: float, y: float) -> float #expand {
+        from := srgb_encode(x);
+        return srgb_decode(from + (srgb_encode(y) - from) * t);
+    }
+
+    return .{ channel(a.r, b.r), channel(a.g, b.g), channel(a.b, b.b), a.a + (b.a - a.a) * t };
+}
+
 #scope_module
 
 // The height of a one-line input: a line of body text and the field padding above and below.
@@ -987,7 +1144,67 @@ Text_Bind :: struct {
     text: (data: *void) -> string;
 }
 
+List_Item_Parts :: struct {
+    chevron: *Node;
+    icon: *Node;
+}
+
+disclosure_icon :: (state: Disclosure) -> Icon {
+    if state == {
+        case .CLOSED; return .CHEVRON_RIGHT;
+        case .OPEN; return .CHEVRON_DOWN;
+        case; return .NONE;
+    }
+}
+
+// A row with an icon: the row is a container of the chevron, the icon and the caption.
+icon_list_item :: (text: string, selected: Flag, options: List_Item_Options) -> *Node {
+    node := begin_container(.HORIZONTAL, .LIST_ITEM, .{ align = .CENTER });
+
+    defer end_container(context.ui);
+
+    node.pointer = true;
+    node.animated = true;
+    node.on_click = options.on_click;
+    set_label(node, text);
+
+    look := scoped_new(List_Item_Look);
+    look.selected = selected;
+    look.indent = options.indent;
+    look.container = true;
+    bind(node, look, list_item_look);
+
+    parts := scoped_new(List_Item_Parts);
+
+    node.paint_data = parts;
+
+    if options.disclosure != .NONE {
+        parts.chevron = icon(disclosure_icon(options.disclosure), .{ size = theme().icon_size, muted = true });
+    }
+
+    if options.icon != .NONE {
+        parts.icon = icon(options.icon, .{ size = theme().control_size - 1, color = options.icon_color, muted = options.icon_color.a == 0 });
+    }
+
+    caption := label(text);
+
+    // A selected row reads strongest; folders and files share one weight and colour.
+    bind(caption, look, (look: *List_Item_Look, caption: *Node) {
+        t := theme();
+        style := caption.text_style;
+        selected := read_flag(look.selected);
+
+        style.color = ifx selected then t.text_strong else t.text;
+        style.font = weighted(.SANS, .REGULAR);
+        set_text_style(caption, style);
+    });
+
+    return node;
+}
+
 list_item_node :: (text: string, selected: Flag, options: List_Item_Options) -> *Node {
+    if options.icon != .NONE || options.disclosure != .NONE return icon_list_item(text, selected, options);
+
     node := widget(.TEXT, .LIST_ITEM, .{});
 
     set_text(node, text);
@@ -1020,6 +1237,7 @@ tab_node :: (text: string, active: Flag, dirty: Flag, options: Tab_Options) -> *
     look.active = active;
     look.dirty = dirty;
     look.tab = node;
+    look.icon_color = options.icon_color;
     bind(node, look, tab_look);
 
     if options.icon != .NONE {
@@ -1027,7 +1245,7 @@ tab_node :: (text: string, active: Flag, dirty: Flag, options: Tab_Options) -> *
 
         bind(tab_icon, look, (look: *Tab_Look, tab_icon: *Node) {
             data := cast(*Icon_Data) tab_icon.paint_data;
-            data.options.color = tab_text_color(look);
+            data.options.color = ifx look.icon_color.a > 0 then look.icon_color else tab_text_color(look);
             invalidate_paint(tab_icon);
         });
     }
@@ -1037,6 +1255,7 @@ tab_node :: (text: string, active: Flag, dirty: Flag, options: Tab_Options) -> *
     bind(caption, look, (look: *Tab_Look, caption: *Node) {
         style := caption.text_style;
         style.color = tab_text_color(look);
+        style.font = weighted(.SANS, ifx read_flag(look.active) then Font_Weight.SEMIBOLD else .REGULAR);
         set_text_style(caption, style);
     });
 
@@ -1081,6 +1300,7 @@ Button_Look :: struct {
 List_Item_Look :: struct {
     selected: Flag;
     indent: float;
+    container: bool; // an icon row: the caption is its own node
 }
 
 Tab_Look :: struct {
@@ -1088,6 +1308,7 @@ Tab_Look :: struct {
     dirty: Flag;
     tab: *Node; // the tab a close button belongs to
     closable: bool;
+    icon_color: Color; // alpha 0 follows the caption's colour
 }
 
 Split_Look :: struct {
@@ -1111,7 +1332,7 @@ Divider_Data :: struct {
 resolve_text :: (options: Text_Options) -> Text_Style {
     t := theme();
     style: Text_Style;
-    style.font = options.font;
+    style.font = weighted(options.font, options.weight);
     style.size = options.size;
 
     if style.size == 0 style.size = ifx options.font == .MONO then t.mono_size else t.font_size;
@@ -1120,6 +1341,12 @@ resolve_text :: (options: Text_Options) -> Text_Style {
         style.color = options.color;
     } else if options.muted {
         style.color = t.text_muted;
+    } else if options.strong {
+        style.color = t.text_strong;
+    } else if options.accent {
+        style.color = t.accent;
+    } else if options.secondary {
+        style.color = t.text_secondary;
     } else {
         style.color = t.text;
     }
@@ -1159,6 +1386,7 @@ button_appearance :: (options: Button_Options, node: *Node) -> Node_Style, Text_
 
     if options.variant == .PRIMARY {
         text_style.color = t.accent_text;
+        text_style.font = .SANS_SEMIBOLD;
 
         top := mix_color(mix_color(t.accent, t.accent_text, 0.06 - 0.06 * hover), t.accent_text, 0.14 * press);
         bottom := mix_color(top, t.accent_text, 0.08);
@@ -1213,6 +1441,7 @@ icon_button :: (text: string, options: Button_Options) -> *Node {
     node.focusable = options.enabled;
     node.animated = true;
     node.pointer = options.enabled;
+    node.disabled = !options.enabled;
     if options.enabled node.on_click = options.on_click;
 
     set_label(node, ifx text.count then text else tprint("%", options.icon));
@@ -1260,7 +1489,7 @@ list_item_look :: (look: *List_Item_Look, node: *Node) {
     style.radius = t.radius_small;
 
     if selected {
-        style.background = with_alpha(t.accent, 0.11 + 0.04 * interaction.hover_t);
+        style.background = mix_color(t.accent_soft, t.accent, 0.1 * interaction.hover_t);
     } else {
         style.background = with_alpha(t.surface_hover, 0.9 * interaction.hover_t);
     }
@@ -1271,12 +1500,15 @@ list_item_look :: (look: *List_Item_Look, node: *Node) {
         style.outline_offset = 0;
     }
 
+    if look.container style.gap = t.gap - 2;
+
     set_style(node, style);
-    set_text_style(node, .{ size = t.font_size, color = t.text });
+    if !look.container set_text_style(node, .{ size = t.font_size, color = ifx selected then t.text_strong else t.text });
+
     set_value(node, ifx selected then "selected" else "");
 }
 
-// A tab is its caption with room around it. The active one sits on a soft pill and has the text
+// A tab is its caption with room around it. The active one sits on a soft pill and has the strong text
 // colour; the others are muted, and the pointer lifts their text and shows a fainter pill.
 tab_look :: (look: *Tab_Look, node: *Node) {
     t := theme();
@@ -1288,19 +1520,18 @@ tab_look :: (look: *Tab_Look, node: *Node) {
     style.padding_y = t.tab_padding - 3; // with the bar's own padding, as tall as a plain tab row
     style.gap = t.tab_padding - 2;
     style.radius = t.radius_small + 1;
-    style.highlight = .{};
-    style.background = with_alpha(t.text, ifx active then 0.075 else 0.04 * hover);
+    style.background = ifx active then with_alpha(t.text, 0.075) else with_alpha(t.text, 0.04 * hover);
 
     set_style(node, style);
     set_value(node, ifx active then "selected" else "");
 }
 
-// The text colour of a tab: full when active, muted otherwise and lifted by the pointer.
+// The text colour of a tab: strong when active, secondary otherwise and lifted by the pointer.
 tab_text_color :: (look: *Tab_Look) -> Color {
     t := theme();
-    if read_flag(look.active) return t.text;
+    if read_flag(look.active) return t.text_strong;
 
-    return mix_color(t.text_muted, t.text, 0.7 * interaction_of(look.tab).hover_t);
+    return mix_color(t.text_secondary, t.text, 0.7 * interaction_of(look.tab).hover_t);
 }
 
 // The close button of a tab: a small cross shown on the active or hovered tab, on a faint disc
@@ -1408,11 +1639,3 @@ fixed_pane_size :: (node: *Node, size: float, extent: float, bar: float) -> floa
 
 // The colour `t` of the way from `a` to `b`, mixed on the encoded sRGB values as a CSS gradient
 // does, so the in-between shades of the theme stay the ones it was designed with.
-mix_color :: (a: Color, b: Color, t: float) -> Color {
-    channel :: (x: float, y: float) -> float #expand {
-        from := srgb_encode(x);
-        return srgb_decode(from + (srgb_encode(y) - from) * t);
-    }
-
-    return .{ channel(a.r, b.r), channel(a.g, b.g), channel(a.b, b.b), a.a + (b.a - a.a) * t };
-}

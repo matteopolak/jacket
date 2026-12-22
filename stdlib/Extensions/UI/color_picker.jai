@@ -316,6 +316,11 @@ picker_follow :: (p: *Picker) {
         p.emitted = c;
     }
 
+    picker_fill(p, c, keep_focused = true);
+}
+
+// Writes `c` into the fields. The one being typed in is left alone while `keep_focused` is set.
+picker_fill :: (p: *Picker, c: Color, keep_focused: bool) {
     texts: [PICKER_FIELDS] string;
     texts[0] = ifx p.options.alpha then color_hex(c) else string.{ 7, color_hex(with_alpha(c, 1)).data };
     bytes := to_srgba8(c);
@@ -326,7 +331,7 @@ picker_follow :: (p: *Picker) {
     texts[4] = tprint("%", bytes.a);
 
     for 0..PICKER_FIELDS - 1 {
-        if p.fields[it] && context.ui.focus == p.fields[it] continue;
+        if keep_focused && p.fields[it] && context.ui.focus == p.fields[it] continue;
         if contents(*p.edits[it]) != texts[it] set_contents(*p.edits[it], texts[it]);
     }
 }
@@ -334,7 +339,7 @@ picker_follow :: (p: *Picker) {
 picker_hex_submit :: (p: *Picker) {
     c, ok := parse_hex_color(contents(*p.edits[0]));
     if !ok {
-        picker_follow(p);
+        picker_fill(p, peek(p.value), keep_focused = false);
         return;
     }
 
@@ -344,6 +349,7 @@ picker_hex_submit :: (p: *Picker) {
     if typed.count == 6 || !p.options.alpha c.a = p.alpha;
 
     picker_set(p, c);
+    picker_fill(p, peek(p.value), keep_focused = false);
 }
 
 picker_channel_submit :: (p: *Picker) {
@@ -361,7 +367,10 @@ picker_channel_submit :: (p: *Picker) {
         else (cast(*float) *c)[it] = srgb_decode_u8(byte);
     }
 
-    picker_set(p, c);
+    // Text that is no number changes nothing, and is no change to report.
+    if c != picker_color(p) picker_set(p, c);
+
+    picker_fill(p, peek(p.value), keep_focused = false);
 }
 
 // Takes a colour typed in, keeping the hue when the colour has none.

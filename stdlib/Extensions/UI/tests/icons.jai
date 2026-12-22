@@ -17,7 +17,7 @@
 
         count := 0;
 
-        for kind: 1..cast(int) Icon.KEYBOARD {
+        for kind: 1..cast(int) Icon.TERMINAL {
             before := ui.draw.cmds.count;
 
             draw_icon(*ui, cast(Icon) kind, .{ 0, 0, 16, 16 }, rgb(255, 255, 255));
@@ -37,7 +37,7 @@
 
             defer free(*ui);
 
-            for kind: 1..cast(int) Icon.KEYBOARD {
+            for kind: 1..cast(int) Icon.TERMINAL {
                 reset_draw_list(*ui.draw);
                 draw_icon(*ui, cast(Icon) kind, .{ 10, 10, size, size }, rgb(255, 255, 255));
 
@@ -53,6 +53,56 @@
 
                     expect(ok);
                 }
+            }
+        }
+    } @test
+
+    jai_files_get_the_jai_logo :: () {
+        expect(file_icon("a.jai") == .JAI_FILE);
+        expect(file_icon("src/Main.JAI") == .JAI_FILE);
+        expect(file_icon("a.rs") == .SCRIPT);
+
+        ui := headless();
+
+        defer free(*ui);
+        push_ui(*ui);
+        defer pop_ui();
+
+        expect(file_tint("a.jai") == icon_tint(.JAI_FILE));
+        expect(file_tint("a.jai") != icon_tint(.SCRIPT));
+    } @test
+
+    the_jai_logo_fills_its_box_at_every_size :: () {
+        for scale: float.[1, 2, 3] {
+            for size: float.[13, 16, 20, 24] {
+                ui := headless(.{ scale = scale });
+
+                defer free(*ui);
+
+                draw_icon(*ui, .JAI_FILE, .{ 10, 10, size, size }, rgb(255, 255, 255));
+
+                left := 1000.0;
+                top := 1000.0;
+                right := -1000.0;
+                bottom := -1000.0;
+                polygons := 0;
+
+                for cmd: ui.draw.cmds {
+                    if cmd.kind != .POLYGON continue;
+
+                    polygons += 1;
+                    left = min(left, cmd.rect.x);
+                    top = min(top, cmd.rect.y);
+                    right = max(right, cmd.rect.x + cmd.rect.w);
+                    bottom = max(bottom, cmd.rect.y + cmd.rect.h);
+                }
+
+                expect(polygons > 3);
+
+                // The pieces cover most of the height, inside the box (a point of anti-aliasing padding each side).
+                expect(top >= 10 - 1.5 && bottom <= 10 + size + 1.5 && left >= 10 - 1.5 && right <= 10 + size + 1.5);
+                expect(bottom - top > size * 0.8);
+                expect(right - left > size * 0.4);
             }
         }
     } @test
@@ -237,5 +287,51 @@
         // The icon is one more child before the caption.
         expect_equal(find_label(*ui, "Scene").children.count, find_label(*ui, "Plain").children.count + 1);
         expect(find_label(*ui, "Scene").children[0].role == .ICON);
+    } @test
+
+    list_items_can_carry_an_icon_and_a_chevron :: () {
+        ui := headless(.{ width = 300, height = 100 });
+
+        defer free(*ui);
+
+        mount(*ui, *ui, (u: *UI_State) {
+            list_item("src", true, .{ icon = .FOLDER, icon_color = icon_tint(.FOLDER), disclosure = .CLOSED });
+            list_item("main.jai", false, .{ icon = .SCRIPT, disclosure = .LEAF });
+            list_item("plain");
+        });
+        frame(*ui);
+
+        row := find_label(*ui, "src");
+
+        expect_equal(row.value, "selected");
+        expect_equal(row.children.count, 3);
+        expect(row.children[0].role == .ICON);
+        expect_equal(find_label(*ui, "main.jai").value, "");
+        expect_equal(find_label(*ui, "plain").children.count, 0);
+
+        // Both rows have a chevron's room, so their captions line up.
+        expect_equal(find_label(*ui, "main.jai").children[2].rect.x, row.children[2].rect.x);
+
+        set_disclosure(row, .OPEN);
+        set_item_icon(row, .FOLDER_OPEN, icon_tint(.FOLDER_OPEN));
+        frame(*ui);
+
+        expect(find_label(*ui, "CHEVRON_DOWN") != null);
+        expect(find_label(*ui, "FOLDER_OPEN") != null);
+    } @test
+
+    file_icons_follow_the_extension :: () {
+        expect(file_icon("main.jai") == .JAI_FILE);
+        expect(file_icon("dir/Logo.PNG") == .IMAGE);
+        expect(file_icon("a.wav") == .WAVEFORM);
+        expect(file_icon("a.ttf") == .FONT);
+        expect(file_icon("a.wgsl") == .SHADER);
+        expect(file_icon("notes.txt") == .FILE);
+        expect(file_icon("Makefile") == .FILE_BLANK);
+        expect(file_icon("dir.d/Makefile") == .FILE_BLANK);
+        expect(file_icon("a.verylongextension") == .FILE_BLANK);
+        expect(file_icon("") == .FILE_BLANK);
+        expect(file_icon("src", true) == .FOLDER);
+        expect(file_icon("src", true, true) == .FOLDER_OPEN);
     } @test
 }

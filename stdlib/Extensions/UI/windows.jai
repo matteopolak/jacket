@@ -27,9 +27,10 @@ operator == :: (a: Window_Id, b: Window_Id) -> bool {
 // The window a UI starts with.
 MAIN_WINDOW :: Window_Id.{ 1 };
 
-// What to do when the user closes a window with its OS frame. It returns true to let the window
-// close, or false when the app handled it (for example by docking the window's panes back into the
-// main window and closing it itself). Make one with `close_handler`.
+// What to do when the user closes a window with its OS frame (see `set_close_handler` for the first
+// window). It returns true to let the window close, or false when the app handled it (for example by
+// docking the window's panes back into the main window and closing it itself). Make one with
+// `close_handler`.
 Close_Handler :: struct {
     proc: (data: *void, ui: *UI_State, window: Window_Id) -> bool;
     data: *void;
@@ -89,7 +90,9 @@ UI_Window :: struct {
     last_x: float; // where the pointer was last seen in it, in the system's points (an OS window)
     last_y: float;
     pointer_inside: bool;
+    pointer_events: bool; // the system announces the pointer, so an idle app need not look at it
     focused := true; // the OS window has keyboard focus (until the system says otherwise)
+    resize_pending: bool; // the OS window changed size while the GPU still held frames: match the surface once it has none
 }
 
 // Open another window on `ui`, and build its widgets with `build(app)`. Returns its id, or
@@ -213,6 +216,9 @@ open_window :: (ui: *UI_State, options: Window_Options) -> Window_Id {
 // ```
 close :: (ui: *UI_State, window: Window_Id) {
     owner := root_ui(ui);
+
+    if window == MAIN_WINDOW ensure_first_window(owner);
+
     win := find_window(owner, window);
 
     if !win || win.closing return;
@@ -223,6 +229,35 @@ close :: (ui: *UI_State, window: Window_Id) {
     }
 
     win.closing = true;
+}
+
+// Ask `handler` when the user closes a window with its OS frame, in place of the handler it had.
+// For `MAIN_WINDOW` a refusal keeps the app running: keep what would be lost, then call
+// `close(ui, MAIN_WINDOW)`, which does not ask again.
+//
+// - ui: the UI of the first window.
+// - window: an open window; an unknown or closed one does nothing.
+// - handler: from `close_handler`; `.{}` closes without asking.
+//
+// ```jai
+// ui := headless();
+// defer free(*ui);
+// unsaved := true;
+// set_close_handler(*ui, MAIN_WINDOW, close_handler(*unsaved, (unsaved: *bool, ui: *UI_State, window: Window_Id) -> bool {
+//     return !unsaved.*;
+// }));
+// ```
+set_close_handler :: (ui: *UI_State, window: Window_Id, handler: Close_Handler) {
+    owner := root_ui(ui);
+
+    if window == MAIN_WINDOW ensure_first_window(owner);
+
+    win := find_window(owner, window);
+
+    if win {
+        win.on_close = handler;
+        hold_native_close(win);
+    }
 }
 
 // The UI that draws `window`: queue input on it and run its frames. Null for an unknown or closing window.
@@ -304,7 +339,9 @@ window_ids :: (ui: *UI_State) -> [] Window_Id {
     return ids;
 }
 
-// Where a window's content is on the screen and how big it is, in points.
+// Where a window's content is on the screen and how big it is. The two halves are in different
+// units when the UI is zoomed: `x` and `y` are screen positions in the system's points, `w` and `h`
+// are the window's size in its own UI points, which cover `ui_zoom` system points each.
 //
 // - ui: the UI of the first window.
 // - window: which window.
@@ -407,6 +444,63 @@ ui_zoom :: (ui: *UI_State) -> float {
     return root_ui(ui).zoom;
 }
 
+// The zooms Zoom In and Zoom Out step through, smallest first.
+ZOOM_STEPS :: float.[0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
+
+// The step after `zoom`: the nearest one above it (`bigger`) or below it. The largest and smallest
+// steps stay where they are, and a zoom between two steps goes to the one in the chosen direction.
+//
+// - zoom: the current zoom.
+// - bigger: true for Zoom In, false for Zoom Out.
+//
+// ```jai
+// assert(stepped_zoom(1.0, true) == 1.1);
+// assert(stepped_zoom(1.0, false) == 0.9);
+// assert(stepped_zoom(2.0, true) == 2.0);
+// ```
+stepped_zoom :: (zoom: float, bigger: bool) -> float {
+    // Steps closer than this to the zoom are the zoom itself.
+    EPSILON :: 0.001;
+
+    if bigger {
+        for ZOOM_STEPS if it > zoom + EPSILON return it;
+        return ZOOM_STEPS[ZOOM_STEPS.count - 1];
+    }
+
+    for < ZOOM_STEPS if it < zoom - EPSILON return it;
+
+    return ZOOM_STEPS[0];
+}
+
+// The zoom a key press asks for, if it is a zoom shortcut: the primary key (Cmd on macOS, Ctrl
+// elsewhere) with `+` or `=` to zoom in, `-` to zoom out, `0` for the normal size. A key with Alt held
+// is not one. The caller applies the result (with `set_zoom`) and saves it if it keeps one.
+//
+// - zoom: the current zoom.
+// - key, mods: the key event, from `Input_Event`.
+//
+// Returns the new zoom and whether the key was a zoom shortcut; when it was not, the zoom is unchanged.
+//
+// ```jai
+// zoom, was_zoom := zoom_after_key(1.0, xx #char "=", .{ ctrl = true, super = true });
+// assert(was_zoom && zoom == 1.1);
+// _, was_zoom = zoom_after_key(1.0, xx #char "A", .{ ctrl = true, super = true });
+// assert(!was_zoom);
+// ```
+zoom_after_key :: (zoom: float, key: Key_Code, mods: Modifiers) -> float, bool {
+    if !primary_held(mods) || mods.alt return zoom, false;
+
+    if key == {
+        case cast(Key_Code) #char "="; #through;
+        case cast(Key_Code) #char "+"; return stepped_zoom(zoom, true), true;
+        case cast(Key_Code) #char "-"; #through;
+        case cast(Key_Code) #char "_"; return stepped_zoom(zoom, false), true;
+        case cast(Key_Code) #char "0"; return 1, true;
+    }
+
+    return zoom, false;
+}
+
 // Give a window another pixel scale, as when it moves to a monitor with a different one. Its
 // text is laid out and drawn again at the new scale, times the zoom. The app loop calls this when
 // the desktop reports a change; tests call it to simulate one.
@@ -474,10 +568,10 @@ place_window :: (ui: *UI_State, window: Window_Id, rect: UI_Rect) {
     }
 }
 
-// The screen position of a point in a window's content.
+// The screen position, in the system's points, of a point in a window's content.
 //
 // - ui: the UI of any window.
-// - x: horizontal position in the window, in points.
+// - x: horizontal position in the window, in UI points.
 // - y: vertical position in the window.
 //
 // ```jai
@@ -489,14 +583,14 @@ place_window :: (ui: *UI_State, window: Window_Id, rect: UI_Rect) {
 // ```
 screen_point :: (ui: *UI_State, x: float, y: float) -> Vec2 {
     win := window_record(ui);
-    return .{ win.x + x, win.y + y };
+    return .{ win.x + x * ui.zoom, win.y + y * ui.zoom };
 }
 
 // The window whose content covers a screen position, preferring the one opened last, or
 // `Window_Id.{}` when none does.
 //
 // - ui: the UI of any window.
-// - x: horizontal screen position in points.
+// - x: horizontal screen position, in the system's points (see `screen_point`).
 // - y: vertical screen position.
 //
 // ```jai
@@ -515,7 +609,7 @@ window_at :: (ui: *UI_State, x: float, y: float) -> Window_Id {
     for < owner.windows {
         if it.closing continue;
 
-        rect := UI_Rect.{ it.x, it.y, it.ui.size.x, it.ui.size.y };
+        rect := UI_Rect.{ it.x, it.y, it.ui.size.x * it.ui.zoom, it.ui.size.y * it.ui.zoom };
 
         if contains(rect, x, y) return it.id;
     }
@@ -725,12 +819,17 @@ window_record :: (ui: *UI_State) -> *UI_Window {
     return ui.window;
 }
 
-// The user closed an OS frame: ask the app, then close.
-request_close :: (owner: *UI_State, win: *UI_Window) {
-    if win.ui == owner {
-        owner.quit = true;
-        return;
+// Lets the handler answer before the OS window goes. Only AppKit needs telling.
+hold_native_close :: (win: *UI_Window) {
+    #if OS == .MACOS {
+        // Outside `run_app` there is no OS window to tell, whatever a test put in `native`.
+        if win.on_close.proc && win.native != NO_WINDOW && root_ui(win.ui).live Close_Request.ask_before_close(win.native);
     }
+}
+
+// The user closed an OS frame: ask the app, then close. An open menu goes first, as it would cover what the app asks.
+request_close :: (owner: *UI_State, win: *UI_Window) {
+    dismiss_overlays(win.ui);
 
     if win.on_close.proc && !win.on_close.proc(win.on_close.data, owner, win.id) return;
 
@@ -764,8 +863,16 @@ release_window :: (owner: *UI_State, win: *UI_Window) {
         if win.owns_native close_window(win.native);
     }
 
-    // Nodes unlink from the UI as they are freed, so the UI must still stand while its scope goes.
+    // Nodes unlink from the UI as they are freed, so the UI must still stand while its scopes go. A popup
+    // still open has a scope of its own in the first window's graph, which nothing else would free.
     push_ui(owner);
+
+    for child.overlays {
+        free(it.scope);
+        free(it);
+    }
+
+    child.overlays.count = 0;
     free(win.scope);
     pop_ui();
 

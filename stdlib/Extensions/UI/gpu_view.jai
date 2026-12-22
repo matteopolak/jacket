@@ -14,8 +14,9 @@ Gpu_View_Event_Kind :: enum u8 {
     UP; // a button that went down on the pane came up, wherever the pointer is
     WHEEL; // the wheel turned over the pane
     KEY; // a key went down while the pane has focus
+    KEY_UP; // a key was let go while the pane has focus; on FOCUS_LOST treat every key as let go
     TEXT; // a character was typed while the pane has focus
-    FOCUS_LOST; // another widget took the keyboard focus
+    FOCUS_LOST; // another widget, or another window, took the keyboard focus
 }
 
 // One input event for a `gpu_view` pane. Positions are in physical pixels from the pane's top
@@ -33,7 +34,7 @@ Gpu_View_Event :: struct {
     dx: float; // MOVE: how far the pointer moved since the last event; WHEEL: the amount scrolled
     dy: float;
     button: Mouse_Button; // DOWN and UP
-    key: Key_Code; // KEY
+    key: Key_Code; // KEY and KEY_UP
     repeat: bool; // KEY: an auto-repeat
     character: u32; // TEXT: one code point
     mods: Modifiers;
@@ -138,6 +139,7 @@ gpu_view :: (view: *Signal(WGPUTextureView), options: Gpu_View_Options = .{}) ->
     node.focusable = true;
     node.wants_hover = true;
     node.all_buttons = true;
+    node.wants_key_up = true;
     node.cursor = .ARROW;
     node.paint = gpu_view_paint;
 
@@ -273,6 +275,10 @@ gpu_view_input :: (erased: *void, ui: *UI_State, node: *Node, event: Input_Event
             out.kind = .KEY;
             out.key = event.key;
             out.repeat = event.repeat;
+            out.mods = event.mods;
+        case .KEY_UP;
+            out.kind = .KEY_UP;
+            out.key = event.key;
             out.mods = event.mods;
         case .TEXT;
             out.kind = .TEXT;

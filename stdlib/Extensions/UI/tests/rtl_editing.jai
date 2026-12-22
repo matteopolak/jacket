@@ -128,7 +128,7 @@
 
         build :: (edit: *Text_Edit) {
             // Alef red, in the middle of the text but at the right end of the line.
-            mark_alef :: (line: string, spans: *[..] Highlight_Span) {
+            mark_alef :: (line: string, line_start: int, data: *void, spans: *[..] Highlight_Span) {
                 array_add(spans, .{ start = 3, end = 5, color = RED });
             }
 
