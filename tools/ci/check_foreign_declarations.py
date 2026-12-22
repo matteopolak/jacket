@@ -42,7 +42,7 @@ ALLOWED: dict[str, str] = {
     # Libraries without a generator module yet
     "Bindings_Generator/native-extended-api.jai": "libclang: tools/developer_checks/generate_developer_binding_model.py still writes it; the clang-c headers are not pinned",
     "Bindings_Generator/native-parser-api.jai": "libclang: tools/developer_checks/generate_developer_binding_model.py still writes it; the clang-c headers are not pinned",
-    "Extensions/Fuzz/runner.jai": "libFuzzer's `LLVMFuzzerRunDriver`: no pinned header declares it",
+    "Extensions/Fuzz/runner.jai": "libFuzzer's `LLVMFuzzerRunDriver`: no header declares it, compiler-rt's `FuzzerInterface.h` included",
     "internal/libc/module.jai": "the C library facade: no module generates `malloc`, `free`, `abort` and `exit` for every system yet (POSIX leaves them out for Basic)",
     "GL/wrappers.jai": "`printf`, `sscanf`, `fflush` and `strlen` on every system: " + CRT,
     # WebAssembly
