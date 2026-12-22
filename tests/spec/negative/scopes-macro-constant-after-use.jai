@@ -14,4 +14,4 @@ main :: () {
 }
 
 // test.mode: "check-fail"
-// test.diagnostic_contains: "`K` already means the outer declaration in this block"
+// test.diagnostic_contains: "error[declared-after-outer-use]: `K` already means the outer declaration in this block"
