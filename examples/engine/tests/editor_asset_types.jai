@@ -36,7 +36,7 @@ animator_clip :: (game: *Game) -> string {
 
 // Reopening: another game, whose clips were added in another order.
 clip_survives_save_and_reload :: (t: *Test) {
-    game, ed, e := clip_scene();
+    game, ed := clip_scene();
 
     defer destroy_game(game);
     defer close_editor(ed);
@@ -84,7 +84,7 @@ clip_survives_undoing_a_delete :: (t: *Test) {
 } @test
 
 clip_survives_stopping_play :: (t: *Test) {
-    game, ed, e := clip_scene();
+    game, ed := clip_scene();
 
     defer destroy_game(game);
     defer close_editor(ed);
@@ -223,7 +223,6 @@ Large :: struct {
 }
 
 editor_at :: (root: string) -> *Game, *Editor {
-    game := create_game(.{ window = false, threads = 0 });
-    game.assets.root = copy_string(root,, temp);
+    game := create_game(.{ window = false, threads = 0, asset_root = root });
     return game, create_editor(game, null, null, .{ demo_scene = false });
 }

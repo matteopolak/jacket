@@ -182,8 +182,7 @@ speech_register :: () {
 
 // A headless game and editor whose assets are read from `root`.
 speech_editor :: (root: string) -> *Game, *Editor {
-    game := create_game(.{ window = false, threads = 0 });
-    game.assets.root = copy_string(root,, temp);
+    game := create_game(.{ window = false, threads = 0, asset_root = root });
     return game, create_editor(game, null, null, .{ demo_scene = false });
 }
 
