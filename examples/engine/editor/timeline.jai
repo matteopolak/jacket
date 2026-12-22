@@ -164,16 +164,50 @@ timeline_restore :: (ed: *Editor) {
     timeline := *ed.timeline;
     if !timeline.captured return;
 
-    if alive(*ed.game.world, timeline.entity) {
-        for track, index: timeline.clip.tracks {
-            if index >= timeline.rest.count break;
-            write_property(*ed.game.world, timeline.entity, resolve_property(track.target), timeline.rest[index]);
-        }
-    }
+    if alive(*ed.game.world, timeline.entity) write_rest(ed);
 
     timeline_release_capture(timeline);
     update_world_matrices(*ed.game.world);
     bump_values(ed);
+}
+
+// An animated component as the preview showed it.
+Previewed_Component :: struct {
+    component: s32;
+    bytes: [] u8;
+}
+
+// Takes the preview off the entity so that what is saved or copied has the values from before the
+// timeline moved them. `timeline_resume_preview` puts the preview back; the list is in temporary storage.
+timeline_suspend_preview :: (ed: *Editor) -> [] Previewed_Component {
+    timeline := *ed.timeline;
+    world := *ed.game.world;
+    previewed: [..] Previewed_Component;
+    previewed.allocator = temp;
+
+    if !timeline.captured || !alive(world, timeline.entity) return previewed;
+
+    for track: timeline.clip.tracks {
+        component := resolve_property(track.target).component;
+        pointer := component_pointer(world, timeline.entity, component);
+        if !pointer continue;
+
+        bytes := NewArray(component_registry[component].size, u8,, temp);
+        memcpy(bytes.data, pointer, bytes.count);
+        array_add(*previewed, .{ component, bytes });
+    }
+
+    write_rest(ed);
+
+    return previewed;
+}
+
+// Puts back what `timeline_suspend_preview` took off.
+timeline_resume_preview :: (ed: *Editor, previewed: [] Previewed_Component) {
+    for previewed {
+        pointer := component_pointer(*ed.game.world, ed.timeline.entity, it.component);
+        if pointer memcpy(pointer, it.bytes.data, it.bytes.count);
+    }
 }
 
 // Moves the playhead and writes every track's value at that time into the entity. Returns how many
@@ -360,6 +394,16 @@ timeline_commit :: (ed: *Editor, path := "") -> bool {
 }
 
 #scope_file
+
+// Writes the captured values into the entity.
+write_rest :: (ed: *Editor) {
+    timeline := *ed.timeline;
+
+    for track, index: timeline.clip.tracks {
+        if index >= timeline.rest.count break;
+        write_property(*ed.game.world, timeline.entity, resolve_property(track.target), timeline.rest[index]);
+    }
+}
 
 // Appends a copy of every track of `from` to `to`.
 copy_tracks :: (from: *Property_Clip, to: *Property_Clip) {

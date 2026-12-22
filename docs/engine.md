@@ -121,6 +121,8 @@ A property clip is a `.anim` file, JSON like a material. The editor's timeline w
     { "time": 2, "value": 9, "in_tangent": 0, "out_tangent": 0, "interpolation": "LINEAR" } ] } ] }
 ```
 
+Scrubbing is a preview. Saving a scene or prefab and duplicating use the values from before it.
+
 A game plays it after `enable_animation`. Scenes saved before clips had names still load; their clip slot is empty
 and a warning says so.
 

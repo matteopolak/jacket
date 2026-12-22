@@ -503,7 +503,9 @@ duplicate_selection :: (ed: *Editor) -> int {
 // Duplicates an entity and everything under it; the copy's name gets a numeric suffix. Returns the copy.
 duplicate_entity :: (ed: *Editor, e: Entity) -> Entity {
     world := *ed.game.world;
+    preview := timeline_suspend_preview(ed);
     copy := copy_entity(world, e);
+    timeline_resume_preview(ed, preview);
 
     if !is_valid(copy) return NO_ENTITY;
 

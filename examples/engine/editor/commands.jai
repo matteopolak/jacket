@@ -313,7 +313,9 @@ set_subtree_present :: (ed: *Editor, command: *Command, present: bool) {
         command.list.count = 0;
         for list array_add(*command.list, it);
 
+        preview := timeline_suspend_preview(ed);
         text := serialize_entity(world, *game.assets, command.entity);
+        timeline_resume_preview(ed, preview);
 
         Basic.free(command.text.data);
         command.text = text;

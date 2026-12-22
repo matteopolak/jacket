@@ -28,7 +28,9 @@ editor_open_scene :: (ed: *Editor, path: string) -> bool {
     if is_playing(ed) editor_stop(ed);
 
     // Parse into the live world only once the old scene is saved, so a bad file can be undone.
+    preview := timeline_suspend_preview(ed);
     backup := scene_to_string(*ed.game.world, *ed.game.assets);
+    timeline_resume_preview(ed, preview);
 
     defer Basic.free(backup.data);
 
@@ -58,7 +60,11 @@ editor_open_scene :: (ed: *Editor, path: string) -> bool {
 editor_save_scene :: (ed: *Editor, path: string) -> bool {
     if !path.count return false;
 
-    if !save_scene(*ed.game.world, *ed.game.assets, path) {
+    preview := timeline_suspend_preview(ed);
+    written := save_scene(*ed.game.world, *ed.game.assets, path);
+    timeline_resume_preview(ed, preview);
+
+    if !written {
         log("Cannot write the scene %", path, level = .ERROR);
         return false;
     }
@@ -436,7 +442,10 @@ save_selection_as_prefab :: (ed: *Editor, path: string) -> bool {
     e := ed.primary;
     if !is_valid(e) || !alive(*ed.game.world, e) return false;
 
+    preview := timeline_suspend_preview(ed);
     prefab := save_prefab(ed.game, e, path);
+    timeline_resume_preview(ed, preview);
+
     if !is_valid(prefab) {
         log("Cannot save the prefab %", path, level = .ERROR);
         return false;
@@ -454,6 +463,9 @@ prefab_action :: (ed: *Editor, apply: bool) {
     if !is_valid(root) return;
 
     if apply {
+        preview := timeline_suspend_preview(ed);
+        defer timeline_resume_preview(ed, preview);
+
         record_overrides(ed.game, root);
         if apply_to_prefab(ed.game, root) log("Applied % to its prefab", display_name(*ed.game.world, root));
     } else {
