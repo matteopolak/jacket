@@ -53,8 +53,6 @@ MAX_INSTS :: 1_000_000;
 // the context's allocator; what building it needs on the way (growing arrays, byte tries, the
 // table of emitted nodes) comes from `scratch` and goes back before this returns. A pool as the
 // context's allocator would keep all of that, many times the program's size.
-//
-//     program, ok, message := compile_program(*parsed, false, heap);
 compile_program :: (parsed: *Parsed, reverse: bool, scratch: Allocator) -> Program, ok: bool, error: string {
     kept := context.allocator;
 
