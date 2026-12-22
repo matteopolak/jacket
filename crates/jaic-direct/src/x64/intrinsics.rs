@@ -198,11 +198,19 @@ impl<E: Emit> X64Lower<'_, E> {
                 None => self.e.ud2(),
             },
             Intrinsic::BoundsCheck => {
+                // Fails unless 0 <= index < count, as signed numbers. An unsigned compare says
+                // that whenever the count is not negative.
                 let i = self.int_use(cx, args[0]);
                 let n = self.int_use(cx, args[1]);
+                let label = self.stub(CheckReason::Bounds as u64, Opnd::Reg(i), Opnd::Reg(n));
 
                 self.e.alu_rr(Alu::Cmp, Size::B8, i, n);
-                self.check(Cond::Ae, CheckReason::Bounds, Opnd::Reg(i), Opnd::Reg(n));
+                self.e.jcc(Cond::Ae, label);
+
+                if self.konst(args[1]).is_none_or(|n| (n as i64) < 0) {
+                    self.e.test_rr(Size::B8, n, n);
+                    self.e.jcc(Cond::S, label);
+                }
             }
             Intrinsic::CheckFailed => {
                 let reason = self.constant(args[0]);

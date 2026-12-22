@@ -117,7 +117,12 @@ impl<E: Emit> Lower<'_, '_, E> {
 
                 self.e.local_get(i);
                 self.e.local_get(n);
+                // Signed `0 <= index < count`: unsigned says that unless the count is negative.
                 self.e.op(Op::I64GeU);
+                self.e.local_get(n);
+                self.e.i64_const(0);
+                self.e.op(Op::I64LtS);
+                self.e.op(Op::I32Or);
                 self.e.if_(None);
                 self.report(
                     CheckReason::Bounds as u64,

@@ -118,6 +118,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - `-backend direct` builds for arm64 Android.
 - `-backend direct` copies and zeroes large values with `memcpy` and `memset`.
 - `-backend direct` now refuses build options it silently ignored, such as `output_llvm_ir`.
+- `-backend direct` on x86-64 and wasm now traps indexing a view with a negative count.
 
 ### Fixed
 
