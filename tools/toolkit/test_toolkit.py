@@ -311,6 +311,14 @@ class Fetch(unittest.TestCase):
                 download.fetch("https://example.invalid/f")
         sleep.assert_not_called()
 
+    def test_a_host_that_cannot_be_reached_is_named(self):
+        import urllib.error
+
+        down = urllib.error.URLError("Name or service not known")
+        with mock.patch("urllib.request.urlopen", side_effect=down), mock.patch("time.sleep"):
+            with self.assertRaisesRegex(urllib.error.URLError, "cannot reach example.invalid .*/f: .*not known"):
+                download.fetch("https://example.invalid/f", attempts=2)
+
     def test_an_expired_signed_download_link_is_retried(self):
         import urllib.error
 
