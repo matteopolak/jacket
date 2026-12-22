@@ -20,7 +20,7 @@ runs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.XDG_CACHE_HOME }}
-        key: pinned-downloads-${{ runner.os }}-${{ github.job }}-${{ inputs.leg }}-${{ hashFiles('tools/generators/gen_*.py', 'tools/*_conformance/fetch.py', 'tools/test-data.toml') }}
+        key: pinned-downloads-${{ runner.os }}-${{ github.job }}-${{ inputs.leg }}-${{ hashFiles('tools/generators/gen_*.py', 'tools/conformance/**/*.py', 'tools/test-data.toml') }}
         restore-keys: |
           pinned-downloads-${{ runner.os }}-${{ github.job }}-${{ inputs.leg }}-
           pinned-downloads-${{ runner.os }}-${{ github.job }}-
@@ -28,7 +28,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.XDG_CACHE_HOME }}
-        key: pinned-downloads-${{ runner.os }}-${{ github.job }}-${{ inputs.leg }}-${{ hashFiles('tools/generators/gen_*.py', 'tools/*_conformance/fetch.py', 'tools/test-data.toml') }}
+        key: pinned-downloads-${{ runner.os }}-${{ github.job }}-${{ inputs.leg }}-${{ hashFiles('tools/generators/gen_*.py', 'tools/conformance/**/*.py', 'tools/test-data.toml') }}
         restore-keys: |
           pinned-downloads-${{ runner.os }}-${{ github.job }}-${{ inputs.leg }}-
           pinned-downloads-${{ runner.os }}-${{ github.job }}-

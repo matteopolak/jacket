@@ -52,8 +52,12 @@ def run(command, **kwargs):
     subprocess.run([str(part) for part in command], check=True, **kwargs)
 
 
-def build_tools(work):
-    """Builds cjpeg and djpeg at the pinned commit and returns the folder holding them."""
+def fetch(work=None):
+    """Fetches libjpeg-turbo at the pinned commit into `work/src` (by default the build folder under `target/`).
+
+    Example: `python3 tools/conformance/fetch.py libjpeg-turbo`.
+    """
+    work = work or output_dir("image-conformance", "libjpeg-turbo-build")
     pin = test_data.source("libjpeg-turbo")
     checkout = work / "src"
     head = ""
@@ -68,6 +72,12 @@ def build_tools(work):
             sys.exit(f"generate_jpeg.py: could not fetch libjpeg-turbo {pin.tag} from github.com/{pin.repo} "
                      "(the build needs network access to github.com).")
         run(["git", "-C", checkout, "checkout", "-q", "FETCH_HEAD"])
+    return checkout
+
+
+def build_tools(work):
+    """Builds cjpeg and djpeg at the pinned commit and returns the folder holding them."""
+    checkout = fetch(work)
     build = work / "build"
     generator = ["-G", "Ninja"] if shutil.which("ninja") else []
     run(["cmake", "-S", checkout, "-B", build, *generator, "-DCMAKE_BUILD_TYPE=Release", "-DENABLE_SHARED=OFF",

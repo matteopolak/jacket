@@ -1,0 +1,11 @@
+name: Fetch the pinned test data
+description: Downloads every published test suite the stdlib tests read (tools/conformance/fetch.py all) before any test runs, and fails naming the host it cannot reach.
+runs:
+  using: composite
+  steps:
+    # pinned-downloads-cache (part of setup-unix and setup-windows) keeps the files, so this mostly reads the cache.
+    - name: Fetch the pinned test data
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      run: python3 -B tools/conformance/fetch.py all

@@ -1141,6 +1141,8 @@ jobs:
       - uses: ./.github/actions/native-libs-cache
         with:
           helpers: 'true'
+      - uses: ./.github/actions/pinned-test-data
+        if: ${{ matrix.jacket_test || matrix.coverage }}
       - name: Build private native dependencies from source
         run: bash tools/native_libs/ci_native_deps.sh full
       - name: Run reviewed contracts and retained regressions
@@ -1620,6 +1622,8 @@ jobs:
           # stdlib/SDL/tests/geometry-timer.jai links the installed SDL2.
           brew: sdl2 freetype
           alsa: 'true'
+      - uses: ./.github/actions/pinned-test-data
+        if: ${{ needs.changes.outputs.full == 'true' }}
       - uses: ./.github/actions/native-libs-cache
         with:
           helpers: 'true'
@@ -2409,6 +2413,7 @@ jobs:
           leg: ${{ strategy.job-index }}
           cpu: ${{ matrix.cpu }}
           triple: ${{ matrix.triple }}
+      - uses: ./.github/actions/pinned-test-data
       - uses: ./.github/actions/native-libs-cache
       - name: Fetch the pinned test font
         # The font of the tests that draw text (`--needs test_font`), as on Linux and macOS.

@@ -7,7 +7,7 @@
 
 Each suite's pin is in `tools/test-data.toml`; the module named below turns the download into the files the tests
 read under `target/`. `tools/portable/build_portable.py data` fetches `all`. Suites with their own options (`gltf`
-samples, `http`, `pg`) are not part of `all`; run their `fetch.py` directly.
+samples, `pg`) are not part of `all`; run their `fetch.py` directly.
 """
 from __future__ import annotations
 
@@ -33,6 +33,9 @@ SUITES = {
     "time_text": ("conformance.time.text_suite", "fetch"),
     "json": ("conformance.json.fetch", "fetch"),
     "pl_mpeg": ("conformance.pl_mpeg.fetch", "fetch"),
+    "llhttp": ("conformance.http.fetch", "main"),
+    # The source tree `generate_jpeg.py` builds its reference programs from.
+    "libjpeg-turbo": ("conformance.image.generate_jpeg", "fetch"),
 }
 
 

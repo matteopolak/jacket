@@ -84,6 +84,8 @@ For the last two, `--update` replaces the version in the `url`, downloads the fi
 
 ## In CI
 
+The jobs that run the stdlib tests fetch every suite in a step of their own (`.github/actions/pinned-test-data`, `fetch.py all`) before any test runs. A host that cannot be reached fails that step, and the error names it.
+
 The pinned-downloads cache (`.github/actions/pinned-downloads-cache`) keeps `~/.cache/jaic` between runs, keyed by the job, its matrix leg, the fetch scripts and `tools/test-data.toml`, saved from `main` only. A leg with no entry of its own restores the newest entry of any leg of the same job, and the downloader fetches only the files missing from it. Small texts a test reads (the RFCs) are committed as `file` entries instead, so a cold cache never needs their host.
 """
 
