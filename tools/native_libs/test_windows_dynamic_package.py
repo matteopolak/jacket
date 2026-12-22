@@ -95,7 +95,9 @@ class DynamicPackage(unittest.TestCase):
             imports.mkdir()
             (imports / "unit.lib").write_bytes(b"independent import cache control")
             # What the build would note beside them: the sources it was built from.
-            builder.record_key("unit", self.root)
+            (self.root / builder.KEYS).mkdir()
+            (self.root / builder.KEYS / "unit").write_text(
+                builder.library_key("unit", builder.load_manifest(), "windows-x64"), encoding="utf-8")
             self.assertEqual(builder.missing("windows-x64"), [])
         self.assertEqual(
             runtime.windows_library_dirs([self.root]), [imports, self.root]

@@ -27,7 +27,9 @@ Building needs `cc`, `c++` and `ar` on macOS and Linux, and `clang`, `llvm-lib` 
 
 `--platform wasm-wasm32` and `--platform wasm-wasm64` build static archives with the pinned LLVM's `clang` and `llvm-ar`, on any host, for the libraries whose entry in `sources.json` has a `wasm` section (FreeType and HarfBuzz). A wasm build has no C library headers: it compiles freestanding against `tools/native_libs/wasm/`, whose C functions jaic's wasm runtime (`stdlib/internal/wasi-runtime`) defines, plus the `defines` and `units` of the `wasm` section. A C++ library names `cxx` in the section's `include`: those headers are the small part of the C and C++ standard libraries HarfBuzz uses, with the few C functions the runtime lacks (`snprintf`, `strchr`, `hypot`) defined inline. Setjmp and longjmp become WebAssembly exceptions (C libraries), so a library that uses them adds `sjlj.c` as a unit.
 
-Every checkout has its own `target/native-libs/<os>-<arch>/`, which `jaic` links from. Each finished library is also kept once in the main checkout's `target/native-libs-store/<os>-<arch>/<library>/<key>/`, where the key hashes everything the library is built from (its manifest entry, pinned sources, local sources and build scripts). The checkout's folder holds hard links into the store. Checkouts at different revisions therefore build side by side without overwriting one another, and a revision built once is reused by every checkout. Downloaded sources are shared in the main checkout's `target/native-libs/sources/`.
+CI restores the folder from a cache of an earlier revision when its own key has none (`.github/actions/native-libs-cache`), runs `--prune`, then builds with `--missing`. `--prune` deletes, from every platform's folder, the files of libraries that are gone or built from other inputs, and the downloaded sources no longer pinned.
+
+Every checkout has its own `target/native-libs/<os>-<arch>/`, which `jaic` links from. Each finished library is also kept once in the main checkout's `target/native-libs-store/<os>-<arch>/<library>/<key>/`, where the key hashes everything the library is built from: its manifest entry, pinned sources, local sources, the build scripts with every module they import, the other files its builder reads (`BUILDER_INPUTS`) and the version of each compiler. The checkout's folder holds hard links into the store. Checkouts at different revisions therefore build side by side without overwriting one another, and a revision built once is reused by every checkout. Downloaded sources are shared in the main checkout's `target/native-libs/sources/`.
 
 After switching revisions, run `build_native_libs.py --missing`: it relinks a library from the store when a build for these sources exists and builds it otherwise. Downloaded libraries (wgpu-native) are completed the same way: the pinned release is downloaded once into the store, keyed by its pin, and hard-linked into each checkout. The final `checked: all N files` count includes them. `dev.py build` runs it with `--missing`, and the pre-push check names this command when a library is absent. `jaic` itself does not check.
 
@@ -76,7 +78,10 @@ The Windows crash provider (`tools/stdlib/build_platform_io_runtime.py`) writes 
 from __future__ import annotations
 
 import argparse
+import ast
+import functools
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -175,18 +180,118 @@ def wanted(lib: dict, plat: str) -> bool:
     return plat.split('-')[0] in lib.get('platforms', [plat.split('-')[0]])
 
 
-# The scripts a `builder` library is built by, besides this one.
+TOOLS = ROOT / 'tools'
+# This script, and the script a `builder` library is built by besides it, relative to `TOOLS`.
+THIS_SCRIPT = 'native_libs/build_native_libs.py'
 BUILDER_SCRIPTS = {
-    'rpmalloc': Path(__file__).resolve().parent.parent / 'binding_providers' / 'build_rpmalloc.py',
-    'sdl3': Path(__file__).resolve().parent.parent / 'bindings' / 'sdl3_native.py',
+    'rpmalloc': 'binding_providers/build_rpmalloc.py',
+    'sdl3': 'bindings/sdl3_native.py',
 }
+# The modules one library's build imports inside a function of this script, which the closure does not follow.
+LIBRARY_SCRIPTS = {'rpmalloc2': 'binding_providers/prepare_rpmalloc.py'}
+# The files and folders a builder reads that are not modules it imports, relative to `ROOT`.
+BUILDER_INPUTS = {
+    'rpmalloc': ['tools/binding_providers/ci-rpmalloc-profiles.json', 'stdlib/internal/bindings/rpmalloc-heaps',
+                 'stdlib/internal/bindings/rpmalloc-callbacks', 'stdlib/internal/bindings/rpmalloc-sdk/provenance.json'],
+    'sdl3': ['tools/native_libs/sdl3', 'stdlib/Extensions/SDL3', 'stdlib/Bindings_Generator/compatibility-names.jai'],
+}
+# Per library of an output folder: the key it was built under, and the files it put there.
 KEYS = '.keys'
+FILES = '.files'
 
 
-def library_key(name: str, manifest: dict) -> str:
-    """A hash of everything library `name` is built from: its manifest entry, its pinned source, the
-    repository files of a `local` folder, and the build scripts. Worktrees share one output folder
-    (tools/repo_output.py), so one at another revision must not take another's build for its own."""
+@functools.cache
+def imports(source: str, deferred: bool) -> tuple[str, ...]:
+    """The dotted names the module text `source` imports: at its top level and, with `deferred`, inside its
+    functions too.
+
+    >>> imports("from toolkit import llvm\ndef f():\n    import repo_output", False)
+    ('toolkit', 'toolkit.llvm')
+    >>> imports("from toolkit import llvm\ndef f():\n    import repo_output", True)
+    ('repo_output', 'toolkit', 'toolkit.llvm')
+    """
+    names, nodes = set(), [ast.parse(source)]
+    while nodes:
+        node = nodes.pop()
+        if isinstance(node, ast.Import):
+            names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            names.update([node.module, *(f'{node.module}.{alias.name}' for alias in node.names)])
+        if deferred or not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            nodes.extend(ast.iter_child_nodes(node))
+    return tuple(sorted(names))
+
+
+def script_closure(script: str, deferred: bool) -> set[str]:
+    """`script` and every module of `TOOLS` it imports, directly or through others, relative to `TOOLS`.
+    `deferred` follows imports inside functions. This script's are never followed: they load one
+    builder each, which that builder's libraries count (`BUILDER_SCRIPTS`)."""
+    seen, todo = set(), [script]
+    while todo:
+        current = todo.pop()
+        if current in seen:
+            continue
+        seen.add(current)
+        source = (TOOLS / current).read_text(encoding='utf-8')
+        for dotted in imports(source, deferred and current != THIS_SCRIPT):
+            parts = dotted.split('.')
+            for depth in range(1, len(parts) + 1):
+                stem = '/'.join(parts[:depth])
+                todo += [path for path in (f'{stem}.py', f'{stem}/__init__.py') if (TOOLS / path).is_file()]
+    return seen
+
+
+def script_hashes(name: str, builder: str | None) -> dict[str, str]:
+    """The hash of every script that builds library `name`, `builder` naming its own (`BUILDER_SCRIPTS`)."""
+    scripts = script_closure(THIS_SCRIPT, deferred=False)
+    for own in (BUILDER_SCRIPTS.get(builder), LIBRARY_SCRIPTS.get(name)):
+        if own:
+            scripts |= script_closure(own, deferred=True)
+    return {script: sha256_file(TOOLS / script) for script in sorted(scripts)}
+
+
+def file_hashes(path: Path) -> dict[str, str]:
+    """The hash of the file `path`, or of every file under that folder, by path relative to `ROOT`."""
+    files = [path] if path.is_file() else sorted(path.rglob('*'))
+    return {file.relative_to(ROOT).as_posix(): sha256_file(file)
+            for file in files if file.is_file() and '__pycache__' not in file.parts}
+
+
+@functools.cache
+def compiler_version(command: str) -> str:
+    """The first line `command --version` prints, which names the compiler's release."""
+    try:
+        out = subprocess.run([command, '--version'], capture_output=True, text=True, encoding='utf-8', check=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return f'{command}: not installed'
+    return out.strip().split('\n')[0]
+
+
+def toolchain(lib: dict, plat: str) -> list[str]:
+    """The version of each compiler `build` runs for `lib` on `plat`."""
+    windows = plat.startswith('windows')
+    if 'prebuilt' in lib:
+        commands = []
+    elif lib.get('builder') == 'sdl3':
+        commands = [os.environ.get('CC') or 'cc', os.environ.get('CXX') or 'c++', 'cmake']
+    elif lib.get('builder') == 'rpmalloc':
+        commands = [os.environ.get('CC') or ('clang' if windows else 'cc')]
+    elif plat in WASM_TARGETS:
+        commands = [llvm.tool('clang') or 'clang']
+    elif plat in CROSS_PREFIXES:
+        commands = [f'{CROSS_PREFIXES[plat]}-gcc', f'{CROSS_PREFIXES[plat]}-g++']
+    elif windows:
+        commands = ['clang']
+    else:
+        commands = ['cc', 'c++']
+    return [compiler_version(command) for command in commands]
+
+
+def library_key(name: str, manifest: dict, plat: str) -> str:
+    """A hash of everything library `name` is built from for `plat`: its manifest entry, its pinned
+    source, the repository files of a `local` folder, the build scripts with what they import, the other
+    files a builder reads and the compilers. Worktrees share one store of builds (`store_dir`) and CI
+    restores older output folders, so a build from anything else must not pass for this one."""
     lib = manifest['libraries'][name]
     sources = sorted({*([lib['source']] if 'source' in lib else []),
                       *(p['source'] for p in lib.get('prebuilt', {}).values())})
@@ -195,9 +300,10 @@ def library_key(name: str, manifest: dict) -> str:
         folder = ROOT / lib['local']
         local = {path.relative_to(folder).as_posix(): sha256_file(path)
                  for path in sorted(folder.rglob('*')) if path.is_file()}
-    scripts = [Path(__file__).resolve(), *([BUILDER_SCRIPTS[lib['builder']]] if 'builder' in lib else [])]
+    builder = lib.get('builder')
     record = {'library': lib, 'sources': {s: manifest['sources'].get(s) for s in sources}, 'local': local,
-              'scripts': [sha256_file(script) for script in scripts]}
+              'scripts': script_hashes(name, builder), 'toolchain': toolchain(lib, plat),
+              'inputs': [file_hashes(ROOT / path) for path in BUILDER_INPUTS.get(builder, [])]}
     if 'wasm' in lib:
         record['wasm'] = {path.relative_to(WASM_SUPPORT).as_posix(): sha256_file(path)
                           for path in sorted(WASM_SUPPORT.rglob('*')) if path.is_file() and '__pycache__' not in path.parts}
@@ -218,11 +324,12 @@ def fetched_files(name: str, plat: str) -> list[str]:
 
 
 def fetched_key(name: str, plat: str) -> str:
-    """A hash of what downloaded library `name` is: its pin, the pinned headers it must match, and its script."""
-    from bindings import fetch_wgpu_native
+    """A hash of what downloaded library `name` is: its pin, the pinned headers it must match, and its script
+    with what it imports."""
     manifest = load_manifest()
     record = {'pins': {n: manifest['sources'][n] for n in ('wgpu_native', 'webgpu_headers')}, 'platform': plat,
-              'script': sha256_file(Path(fetch_wgpu_native.__file__))}
+              'scripts': {s: sha256_file(TOOLS / s)
+                          for s in sorted(script_closure('bindings/fetch_wgpu_native.py', deferred=False))}}
     return sha256_bytes(json.dumps(record, sort_keys=True).encode())
 
 
@@ -259,16 +366,80 @@ def complete_fetched(name: str, plat: str) -> None:
         print(f'fetched {name} -> {store}')
     out = output_dir(plat)
     out.mkdir(parents=True, exist_ok=True)
+    install(store, name, key, out)
+
+
+def recorded(out: Path) -> set[str]:
+    """The libraries the output folder `out` has a key or a file list of."""
+    return {path.name for folder in (KEYS, FILES) if (out / folder).is_dir() for path in (out / folder).iterdir()}
+
+
+def recorded_files(out: Path, name: str) -> set[str]:
+    record = out / FILES / name
+    return set(record.read_text(encoding='utf-8').splitlines()) if record.is_file() else set()
+
+
+def forget(name: str, out: Path) -> None:
+    """Delete from `out` the files library `name` put there, except those another library shares (the
+    licences of one source), and its records."""
+    shared = set().union(*(recorded_files(out, other) for other in recorded(out) - {name}))
+    (out / KEYS / name).unlink(missing_ok=True)  # first: an interrupted removal is not a build
+    for file in recorded_files(out, name) - shared:
+        (out / file).unlink(missing_ok=True)
+    (out / FILES / name).unlink(missing_ok=True)
+
+
+def install(store: Path, name: str, key: str, out: Path) -> None:
+    """Replace library `name` in `out` with the finished build `store`. The file list is written before
+    the files and the key after them, so an interrupted install is rebuilt and can still be removed."""
+    forget(name, out)
+    files = [path.relative_to(store).as_posix() for path in sorted(store.rglob('*'))
+             if path.is_file() and path.name != COMPLETE]
+    for folder in (KEYS, FILES):
+        (out / folder).mkdir(exist_ok=True)
+    (out / FILES / name).write_text('\n'.join(files), encoding='utf-8')
     link_store(store, out)
-    (out / KEYS).mkdir(exist_ok=True)
-    (out / KEYS / name).write_text(key, encoding="utf-8")
+    (out / KEYS / name).write_text(key, encoding='utf-8')
 
 
-def record_key(name: str, out: Path) -> None:
-    """Note in `out` what library `name` was just built from (`library_key`)."""
-    keys = out / KEYS
-    keys.mkdir(exist_ok=True)
-    (keys / name).write_text(library_key(name, load_manifest()), encoding="utf-8")
+def native_libs_dir() -> Path:
+    """The folder holding this checkout's output folders, one per platform."""
+    return repo_output_dir('native-libs')
+
+
+def prune() -> None:
+    """Delete what a restored older output holds that is not this checkout's: the files of a library that
+    is gone, not for the platform or built from other inputs, and downloaded sources no longer pinned."""
+    manifest = load_manifest()
+    folders = sorted(native_libs_dir().glob('*')) if native_libs_dir().is_dir() else []
+    for out in folders:
+        plat = out.name
+        for name in sorted(recorded(out)):
+            key = out / KEYS / name
+            lib = manifest['libraries'].get(name)
+            if name in fetched_libraries(plat):
+                current = fetched_key(name, plat)
+            elif lib and wanted(lib, plat):
+                current = library_key(name, manifest, plat)
+            else:
+                current = None
+            if current is None or not key.is_file() or key.read_text(encoding='utf-8') != current:
+                print(f'pruned {name} from {out}')
+                forget(name, out)
+    sources = sorted(sources_dir().glob('*/*')) if sources_dir().is_dir() else []
+    for folder in sources:
+        pin = manifest['sources'].get(folder.parent.name)
+        if folder.is_dir() and (not pin or folder.name != pin.get('revision')):
+            print(f'pruned {folder}')
+            shutil.rmtree(folder)
+
+
+def cache_key(plat: str) -> str:
+    """One hash over every library's key and every download's: the CI cache saves a new entry when any changes."""
+    manifest = load_manifest()
+    keys = {name: library_key(name, manifest, plat) for name in manifest['libraries']}
+    keys.update({name: fetched_key(name, plat) for name in fetched_libraries(plat)})
+    return sha256_bytes(json.dumps(keys, sort_keys=True).encode())
 
 
 def missing(plat: str | None = None) -> list[str]:
@@ -283,7 +454,7 @@ def missing(plat: str | None = None) -> list[str]:
         if any(not (out / file).is_file() for file in files):
             return True
         key = out / KEYS / name
-        return not key.is_file() or key.read_text(encoding="utf-8") != library_key(name, manifest)
+        return not key.is_file() or key.read_text(encoding="utf-8") != library_key(name, manifest, plat)
 
     return sorted(name for name, lib in manifest['libraries'].items() if wanted(lib, plat) and stale(name, lib))
 
@@ -724,11 +895,21 @@ def main() -> None:
                         help='print this checkout\'s output directory for the platform (what `jaic` links from), and stop')
     parser.add_argument('--missing', action='store_true',
                         help='build only the libraries missing from the default output directory '
-                             '(CI restores it from a cache keyed on this manifest)')
+                             '(CI restores it from a cache)')
+    parser.add_argument('--prune', action='store_true',
+                        help='delete from the output folders what this checkout would not build there, and stop')
+    parser.add_argument('--print-cache-key', action='store_true',
+                        help='print the hash of every library\'s inputs (the CI cache\'s key), and stop')
     args = parser.parse_args()
     plat = args.platform or host_platform()
     if args.print_out_dir:
         print(output_dir(plat))
+        return
+    if args.print_cache_key:
+        print(cache_key(plat))
+        return
+    if args.prune:
+        prune()
         return
     if not is_cross_platform(plat) and plat.split('-')[0] != host_platform().split('-')[0]:
         sys.exit(f'{plat}: libraries are built on the platform they are for '
@@ -746,7 +927,8 @@ def main() -> None:
     if args.missing:
         if args.out:
             sys.exit('--missing looks in the default output directory; it cannot be used with --out')
-        names = [name for name in names if name in missing(plat)]
+        absent = set(missing(plat))
+        names = [name for name in names if name in absent]
     # Downloaded libraries are completed with the built ones in the checkout's folder; a package (`--out`) gets
     # them from their recipe (tools/native_libs/provided_libs.py).
     fetched = [] if args.out else (fetched_libraries(plat) if not args.names else
@@ -788,7 +970,8 @@ def main() -> None:
             build_into(name, lib, out, licensed)
             print(f'built {name} -> {out}')
             continue
-        store = store_dir(plat, name, library_key(name, manifest))
+        key = library_key(name, manifest, plat)
+        store = store_dir(plat, name, key)
         if (store / COMPLETE).is_file():
             print(f'reused {name} from {store}')
         else:
@@ -797,8 +980,7 @@ def main() -> None:
             build_into(name, lib, store, set())
             (store / COMPLETE).write_text('', encoding='utf-8')
             print(f'built {name} -> {store}')
-        link_store(store, out)
-        record_key(name, out)
+        install(store, name, key, out)
     for name in fetched:
         complete_fetched(name, plat)
     if not args.names:

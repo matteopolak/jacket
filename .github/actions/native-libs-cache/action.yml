@@ -1,7 +1,8 @@
 name: Cache the native libraries
 description: >-
   Restores target/native-libs (tools/native_libs/build_native_libs.py) for this runner; on main a new key is
-  also saved when the job succeeds. tools/native_libs/build_native_libs.py builds only the libraries missing there.
+  also saved when the job succeeds. A new key restores the newest older entry, without the libraries whose inputs
+  changed, and tools/native_libs/build_native_libs.py --missing builds only those.
   The pinned wgpu-native (tools/bindings/fetch_wgpu_native.py) is fetched into the same folder, so every job
   that links WebGPU or the UI module finds it.
   With `helpers`, the helper libraries tools/native_libs/ci_native_deps.sh full builds are kept in a second entry
@@ -17,27 +18,35 @@ inputs:
 runs:
   using: composite
   steps:
-    # The key covers everything that decides the libraries' contents: the manifest (hash-pinned
-    # sources, compile flags), the local sources (every `local` folder of the manifest;
-    # tools/native_libs/test_native_libs_cache_key.py checks) and the scripts that build them. There are no
-    # restore-keys: the build script only looks for missing libraries, so an older set would be
-    # reused as it is.
+    # The key is a hash over every library's inputs (`library_key` in build_native_libs.py). Without an
+    # entry for it, the newest older one is restored: `--prune` below drops what these inputs would
+    # not build, and each build rebuilds only what is then missing. `v2`: entries with file lists.
     - id: key
       shell: bash
       run: |
-        prefix="native-libs-$RUNNER_OS-$RUNNER_ARCH-${{ inputs.variant }}-llvm$(python3 tools/ci/pins.py get llvm)"
-        echo "key=$prefix-${{ hashFiles('tools/bindings/sources.json', 'tools/native_libs/**', '!tools/native_libs/test_*.py', '!tools/native_libs/windows_cross.py', '!tools/native_libs/provided_libs.py', '!tools/native_libs/package_native_libs.py', 'tools/native_libs/build_native_libs.py', 'tools/bindings/sdl3_native.py', 'tools/repo_output.py', 'stdlib/internal/bindings/callback-context/**', 'stdlib/internal/bindings/rpmalloc2/**', 'stdlib/internal/audio/native/**', 'stdlib/internal/clipboard/native/**') }}" >> "$GITHUB_OUTPUT"
+        platform=()
+        if [ "$RUNNER_OS" = Windows ]; then
+          platform=(--platform "windows-$([ "$RUNNER_ARCH" = ARM64 ] && echo arm64 || echo x64)")
+        fi
+        prefix="native-libs-v2-$RUNNER_OS-$RUNNER_ARCH-${{ inputs.variant }}-llvm$(python3 tools/ci/pins.py get llvm)"
+        echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
+        inputs=$(python3 tools/native_libs/build_native_libs.py --print-cache-key "${platform[@]}")
+        echo "key=$prefix-$inputs" >> "$GITHUB_OUTPUT"
         echo "helpers=helpers-$RUNNER_OS-$RUNNER_ARCH-llvm$(python3 tools/ci/pins.py get llvm)" >> "$GITHUB_OUTPUT"
     - if: github.ref == 'refs/heads/main'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: target/native-libs
         key: ${{ steps.key.outputs.key }}
+        restore-keys: ${{ steps.key.outputs.prefix }}-
     - if: github.ref != 'refs/heads/main'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: target/native-libs
         key: ${{ steps.key.outputs.key }}
+        restore-keys: ${{ steps.key.outputs.prefix }}-
+    - shell: bash
+      run: python3 tools/native_libs/build_native_libs.py --prune
     # The helper libraries are entries of their own, so a job that does not build them never saves an
     # incomplete one. Their stamps, not this key, decide whether each is reused (ci_native_deps.sh),
     # so a changed input restores the newest entry and rebuilds only the helper it affects.

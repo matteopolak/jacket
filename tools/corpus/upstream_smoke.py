@@ -761,6 +761,7 @@ def main():
                 [
                     sys.executable,
                     str(ROOT / "tools/native_libs/build_native_libs.py"),
+                    "--missing",
                     *(["--platform", plat] if plat else []),
                 ],
                 check=True,

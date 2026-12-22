@@ -112,7 +112,7 @@ def use_native_libs(plat):
     from native_libs import build_native_libs
 
     if build_native_libs.missing(plat):
-        extra = ["--platform", plat] if plat else []
+        extra = ["--missing", *(["--platform", plat] if plat else [])]
         subprocess.run(
             [sys.executable, str(ROOT / "tools/native_libs/build_native_libs.py"), *extra],
             check=True,

@@ -37,7 +37,9 @@ class Keys(unittest.TestCase):
         for name in names:
             for file in ('lib%s.a' % name, 'lib%s.so' % name):
                 (self.out / file).write_text('built', encoding='utf-8')
-            builder.record_key(name, self.out)
+            key = builder.library_key(name, builder.load_manifest(), 'linux-x64')
+            (self.out / builder.KEYS).mkdir(exist_ok=True)
+            (self.out / builder.KEYS / name).write_text(key, encoding='utf-8')
 
     def test_a_library_built_from_these_sources_is_not_missing(self):
         self.built('zlib', 'glue')
@@ -62,9 +64,105 @@ class Keys(unittest.TestCase):
     def test_a_prebuilt_only_library_has_a_key(self):
         manifest = {'sources': {'sdl2': {'revision': '1'}},
                     'libraries': {'sdl2': {'prebuilt': {'windows-x64': {'source': 'sdl2', 'files': {}}}}}}
-        key = builder.library_key('sdl2', manifest)
+        key = builder.library_key('sdl2', manifest, 'windows-x64')
         manifest['sources']['sdl2']['revision'] = '2'
-        self.assertNotEqual(builder.library_key('sdl2', manifest), key)
+        self.assertNotEqual(builder.library_key('sdl2', manifest, 'windows-x64'), key)
+
+
+class Restored(unittest.TestCase):
+    """An output folder restored from an older CI cache: `--missing` rebuilds only what changed and `--prune`
+    leaves nothing of another build behind."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        (self.root / 'native').mkdir()
+        self.manifest = self.root / 'sources.json'
+        self.out = self.root / 'target' / 'native-libs' / 'linux-x64'
+        self.sources = self.root / 'target' / 'native-libs' / 'sources'
+        self.built = []
+        self.extra = {}
+        for patch in (mock.patch.object(builder, 'MANIFEST', self.manifest),
+                      mock.patch.object(builder, 'ROOT', self.root),
+                      mock.patch.object(builder, 'host_platform', return_value='linux-x64'),
+                      mock.patch.object(builder, 'output_dir', return_value=self.out),
+                      mock.patch.object(builder, 'native_libs_dir', return_value=self.out.parent),
+                      mock.patch.object(builder, 'sources_dir', return_value=self.sources),
+                      mock.patch.object(builder, 'store_dir', side_effect=lambda plat, name, key: self.store / name / key),
+                      mock.patch.object(builder, 'build', side_effect=self.build)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.store = self.root / 'store'
+        self.libraries('one', 'two')
+
+    def libraries(self, *names):
+        for name in names:
+            source = self.root / 'native' / f'{name}.c'
+            if not source.exists():
+                source.write_text('1', encoding='utf-8')
+        self.manifest.write_text(json.dumps({'sources': {'zlib': {'revision': '2'}}, 'libraries': {
+            name: {'source': 'repo', 'local': 'native', 'units': [], 'local_units': [f'{name}.c']} for name in names
+        }}), encoding='utf-8')
+
+    def build(self, name, lib, src, out, plat):
+        self.built.append(name)
+        for file in ('lib%s.a' % name, 'lib%s.so' % name, *self.extra.get(name, [])):
+            (out / file).write_text('built', encoding='utf-8')
+
+    def run_builder(self, *args):
+        self.built = []
+        with mock.patch('sys.argv', ['build_native_libs.py', *args]):
+            builder.main()
+        return self.built
+
+    def restore(self):
+        """A new runner: the output folder comes from the cache, the store does not."""
+        self.store = self.root / 'fresh-store'
+
+    def files(self):
+        return sorted(p.name for p in self.out.iterdir() if p.is_file())
+
+    def test_a_changed_source_rebuilds_only_its_own_library(self):
+        for name in ('one', 'two'):
+            (self.root / name).mkdir()
+            (self.root / name / f'{name}.c').write_text('1', encoding='utf-8')
+        self.manifest.write_text(json.dumps({'sources': {}, 'libraries': {
+            name: {'source': 'repo', 'local': name, 'units': [], 'local_units': [f'{name}.c']} for name in ('one', 'two')
+        }}), encoding='utf-8')
+        self.assertEqual(self.run_builder('--missing'), ['one', 'two'])
+        self.restore()
+        (self.root / 'two' / 'two.c').write_text('2', encoding='utf-8')
+        self.assertEqual(self.run_builder('--missing'), ['two'])
+
+    def test_a_rebuild_drops_the_files_only_the_older_build_had(self):
+        self.extra['one'] = ['libone.so.1']
+        self.run_builder('--missing')
+        self.restore()
+        (self.root / 'native' / 'one.c').write_text('2', encoding='utf-8')
+        self.extra['one'] = ['libone.so.2']
+        self.run_builder('--missing')
+        self.assertIn('libone.so.2', self.files())
+        self.assertNotIn('libone.so.1', self.files())
+
+    def test_prune_removes_removed_and_changed_libraries_and_old_sources(self):
+        self.run_builder('--missing')
+        self.restore()
+        for revision in ('1', '2'):
+            (self.sources / 'zlib' / revision).mkdir(parents=True)
+        (self.out / 'helper-of-another-script').write_text('kept', encoding='utf-8')
+        (self.root / 'native' / 'two.c').write_text('2', encoding='utf-8')
+        self.libraries('two')  # `one` is gone from the manifest
+        self.run_builder('--prune')
+        self.assertEqual(self.files(), ['helper-of-another-script'])
+        self.assertEqual([p.name for p in (self.sources / 'zlib').iterdir()], ['2'])
+
+    def test_prune_keeps_what_is_current(self):
+        self.run_builder('--missing')
+        before = self.files()
+        self.run_builder('--prune')
+        self.assertEqual(self.files(), before)
+        self.assertEqual(builder.missing('linux-x64'), [])
 
 
 class Checkouts(unittest.TestCase):

@@ -24,11 +24,11 @@ class WasmNativeLibs(unittest.TestCase):
 
     def test_a_change_to_the_wasm_support_rebuilds_a_wasm_library(self):
         manifest = builder.load_manifest()
-        key = builder.library_key("freetype", manifest)
+        key = builder.library_key("freetype", manifest, "wasm-wasm32")
         original = builder.WASM_SUPPORT
         try:
             builder.WASM_SUPPORT = original.parent  # another folder: other files, other hashes
-            self.assertNotEqual(builder.library_key("freetype", manifest), key)
+            self.assertNotEqual(builder.library_key("freetype", manifest, "wasm-wasm32"), key)
         finally:
             builder.WASM_SUPPORT = original
 
