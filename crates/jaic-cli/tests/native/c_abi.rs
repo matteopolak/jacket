@@ -684,6 +684,60 @@ fn fuzzer_engine_runs_a_case_of_the_program() {
     assert!(stderr.contains("Done 20 runs"), "{stderr}");
 }
 
+/// Each engine input has temporary storage, emptied after it: without it `talloc` falls back to
+/// the heap, which nothing frees, and a long run dies out of memory between inputs.
+#[test]
+fn fuzzer_engine_inputs_have_temporary_storage() {
+    if cfg!(windows) {
+        return;
+    }
+
+    let dir = TempDir::new("native-fuzzer-temp");
+
+    std::fs::write(
+        dir.join("engine.jai"),
+        "#import \"Basic\";\n\
+         #import \"Extensions/Fuzz\";\n\
+         touch :: (r: *Rng) {\n\
+             assert(context.temporary_storage != null, \"an input without temporary storage\");\n\
+             assert(context.temporary_storage.total_bytes_occupied == 0, \"storage of the input before\");\n\
+             talloc(4096);\n\
+         }\n\
+         main :: () {\n\
+             cases := Case.[.{ name = \"touch\", run = touch }];\n\
+             tprint(\"main's own\");\n\
+             exit(run_engine(cases));\n\
+         }\n",
+    )
+    .unwrap();
+    let exe = exe_path(&dir, "engine");
+    let built = jaic!()
+        .args(["-backend", "llvm"])
+        .args(["engine.jai", "-sanitize", "address,fuzzer", "-exe"])
+        .arg(&exe)
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+
+    let run = Command::new(&exe)
+        .args(["-runs=20", "-max_len=16"])
+        .env("ASAN_OPTIONS", "detect_leaks=0")
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    let stdout = String::from_utf8_lossy(&run.stdout);
+
+    assert!(run.status.success(), "{stdout}{stderr}");
+    assert!(stderr.contains("Done 20 runs"), "{stderr}");
+}
+
 /// An engine run with no cases says so and exits, instead of picking a case from an empty table
 /// (a division by zero that libFuzzer reports as "fuzz target exited").
 #[test]

@@ -104,6 +104,13 @@ run_engine :: (cases: [] Case) -> s32 {
     engine_cases = cases;
     engine_only = -1;
 
+    // The engine calls back from C, where a plain `push_context` has no temporary storage: `talloc`
+    // would take from the heap and no case's end would give it back. The inputs get storage of
+    // their own, so emptying it leaves what the caller keeps in its temporary storage.
+    set_initial_data(*engine_temporary, engine_temporary_data.count, engine_temporary_data.data);
+    engine_context = context;
+    engine_context.temporary_storage = *engine_temporary;
+
     arguments := get_command_line_arguments();
     forwarded: [..] *u8;
     i := 0;
@@ -149,13 +156,16 @@ engine_cases: [] Case;
 engine_only: s64;
 engine_trace: bool;
 engine_rng: Rng;
+engine_context: #Context;
+engine_temporary: Temporary_Storage;
+engine_temporary_data: [65536] u8;
 
 engine_print_name :: (name: string) {
     print("CASE %\n", name);
 }
 
 engine_input :: (data: *u8, size: u64) -> s32 #c_call {
-    push_context {
+    push_context engine_context {
         r := *engine_rng;
         r.from_input = true;
         r.data = data;
