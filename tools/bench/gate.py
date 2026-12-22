@@ -21,6 +21,7 @@ Fixed single-threaded compiles (`-serial_parse -threads 1`):
 - hello world, `-check`, a native build and a build with `-backend direct`;
 - corpus-shaped `tools/bench/benchgen.py` programs (`tools/bench/corpus-shape.json`): 2,000 and 10,000 lines (`-check`, a native build and a `-backend direct` build each), and 60,000 lines in one file and in eight (`-check`);
 - `gen-2k/meta`, a metaprogram that reads every `Message_Typechecked` (guards the export of code trees to metaprograms);
+- `unused-*`, an empty `main` with one import (`Basic`, `File`, `Extensions/Hash_Map`, `Extensions/Http`, `Extensions/UI`) or none (`unused-none`), `-check`: what a program pays for a module it imports and does not use;
 - the examples `game2d/game`, `editor`, `sitegen` and `kvdb` with `-check`, for what generated code lacks: modules, polymorphs and compile-time code. A change to these examples moves their numbers, so it updates the baseline too;
 - the reviewed upstream projects listed in `tools/bench/gate-corpus.json`, `-check`, one entry file each, from Jails and generated-code libraries down to small examples. `focus-editor--focus/first.jai` is a build program that reads every `Message_Typechecked`, which no other workload does, so a slowdown of the export of typed code shows there.
 
@@ -142,6 +143,15 @@ THRESHOLDS = {"alloc_blocks": 2.0, "alloc_bytes": 3.0, "instructions": 4.0}
 IMPROVED = 5.0
 
 HELLO = '#import "Basic";\nmain :: () { print("hello\\n"); }\n'
+# Modules imported by a program that uses nothing of them; "none" imports nothing, the floor of the others.
+UNUSED_IMPORTS = {
+    "none": None,
+    "basic": "Basic",
+    "file": "File",
+    "hash-map": "Extensions/Hash_Map",
+    "http": "Extensions/Http",
+    "ui": "Extensions/UI",
+}
 # A build metaprogram that reads every TYPECHECKED message: counts what it holds and walks the nodes, so the
 # export of the code trees shows up in the counts (a metaprogram that never names the message skips it).
 READER = '''#import "Basic";
@@ -236,6 +246,18 @@ def corpus_workloads(scratch: Path, entries):
     return out
 
 
+def unused_import_workloads(scratch: Path):
+    """(name, directory, jaic arguments) of a program for each of `UNUSED_IMPORTS`."""
+    out = []
+    for key, module in UNUSED_IMPORTS.items():
+        directory = scratch / f"unused-{key}" / "program"
+        directory.mkdir(parents=True)
+        line = f'#import "{module}";\n' if module else ""
+        (directory / "main.jai").write_text(f"{line}main :: () {{}}\n", encoding="utf-8")
+        out.append((f"unused-{key}/check", directory, ["-check"]))
+    return out
+
+
 def workloads(scratch: Path):
     """(name, directory of the program, entry file, extra jaic arguments, whether it runs sandboxed).
 
@@ -272,6 +294,7 @@ def workloads(scratch: Path):
         ("gen-60k/check", gens[60000, 1], ["-check"]),
         ("gen-60k-8files/check", gens[60000, 8], ["-check"]),
         ("gen-2k/meta", meta, []),
+        *unused_import_workloads(scratch),
         # Real programs: the shapes a generator misses (modules, polymorphs, compile-time code).
         *((name, ROOT / "examples" / program, ["-check"]) for name, program in zip(REAL_PROGRAM_NAMES, REAL_PROGRAMS)),
     ]

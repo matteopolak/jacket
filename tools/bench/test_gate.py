@@ -97,6 +97,22 @@ class WorkloadFolders(unittest.TestCase):
                                  name)
 
 
+class UnusedImports(unittest.TestCase):
+    def test_each_imports_one_module_and_uses_nothing_of_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            found = gate.unused_import_workloads(Path(folder))
+            texts = {name: (directory / "main.jai").read_text(encoding="utf-8") for name, directory, _ in found}
+        self.assertEqual(texts, {
+            "unused-none/check": "main :: () {}\n",
+            "unused-basic/check": '#import "Basic";\nmain :: () {}\n',
+            "unused-file/check": '#import "File";\nmain :: () {}\n',
+            "unused-hash-map/check": '#import "Extensions/Hash_Map";\nmain :: () {}\n',
+            "unused-http/check": '#import "Extensions/Http";\nmain :: () {}\n',
+            "unused-ui/check": '#import "Extensions/UI";\nmain :: () {}\n',
+        })
+        self.assertEqual({tuple(args) for *_, args in found}, {("-check",)})
+
+
 class ExpectedFailure(unittest.TestCase):
     expected = {"reason": "why", "output_contains": "overflows"}
 
