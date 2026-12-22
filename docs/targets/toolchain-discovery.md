@@ -1,85 +1,60 @@
-# Toolchain discovery and `jacket toolchain`
+# Toolchain discovery
 
-Cross and bare-metal builds need tools beyond `jaic`: a linker for the target, the target's C library (a sysroot) for hosted targets, and the compiler builtins for freestanding ones. Jacket finds them from the host and the triple, with no configuration. `jacket toolchain` shows what was found and fetches the pieces no package manager provides.
+Building for another system or for a bare board takes more than `jaic`: a linker for the target, the target's C library if it has an operating system, and compiler builtins if it has none. Jacket works out which tools to use from your machine and the target's triple, with nothing to configure. `jacket toolchain` lists what it found for each target, and [Other targets](../book/other-targets.md#toolchains) shows its output.
 
-## Principles
+Jacket ships no linker and installs no system packages. It uses what you have (`cc`, `ld.lld`, `lld-link`, `link.exe`, `wasm-ld`, a GNU cross compiler), and when something is missing the error has a `note:` with the command for your package manager, or the `jacket toolchain add` command that fetches it. `jacket toolchain check` says the same without building.
 
-- **`jacket.toml` never names a machine's tools.** It holds `triple`, `board`, `runner` (tool names with placeholders) and link settings written by meaning. Never a linker, archiver, sysroot or builtins path.
-- **The system's tools come first.** Jacket ships no linker. It uses the installed `cc`, `ld`, `ld.lld`, `lld-link`, `link.exe`, `wasm-ld` or a GNU cross driver.
-- **Builds never touch the network.** Only `jacket toolchain add` downloads. Every download is pinned, sha256-checked and written only to jacket's cache.
-- **Jacket never installs system packages.** A missing tool is an error whose `note:` gives the package-manager command for the detected OS, or the `jacket toolchain add` command.
-- **No silent fallbacks.** The order below is fixed. Each step finds the tool or ends in the error.
+## Where it looks
 
-## Lookup order
+1. A flag, `-linker`, `-sysroot` or `-compiler_rt`, or else the variable `JAIC_LINKER`, `JAIC_SYSROOT` or `JAIC_COMPILER_RT`. A path that doesn't exist is an error. These are for CI and scripts, not for `jacket.toml`.
+2. The system tool that handles the triple. jacket asks a candidate what it targets (`ld.lld --version`, `cc -dumpmachine`) without trusting its name.
+3. Another installed tool that does, such as `clang --target=<triple>` with `ld.lld`, or a GNU driver like `arm-linux-gnueabihf-gcc`, `arm-none-eabi-gcc` or `avr-gcc`.
+4. jacket's cache, filled by `jacket toolchain add`.
 
-1. An override: the `-linker`, `-sysroot` or `-compiler_rt` flag, else `JAIC_LINKER`, `JAIC_SYSROOT` or `JAIC_COMPILER_RT`. These are for CI and scripts, never for `jacket.toml`. A named path that does not exist is an error.
-2. The system tool that handles the triple. A candidate is asked (`ld.lld --version`, `cc -dumpmachine`), not judged by name.
-3. Another installed tool that handles it: `clang --target=<triple>` with an `ld.lld`, or the GNU driver for the triple (`arm-linux-gnueabihf-gcc`, `arm-none-eabi-gcc`, `avr-gcc`).
-4. The jacket cache, filled by `jacket toolchain add`.
-5. An error with a note.
+The order is fixed, and if none of these has the piece the build stops.
 
 | Target | Linker | Libraries |
 | --- | --- | --- |
-| Host | macOS: `cc`; Linux: `cc`; Windows: `link.exe` | the system's |
-| Cross Linux | `cc --target=T --ld-path=<ld.lld>`, or the GNU cross driver | the system sysroot (`/usr/<gnu-triple>`), else the cached one |
-| Windows from macOS or Linux | `lld-link` or the MinGW driver | MinGW import libraries |
-| Android | the NDK's `clang` with `lld`, found by `ANDROID_NDK_HOME` or `ANDROID_NDK_ROOT` | the NDK's sysroot, API level 24 (see [Android](android.md)) |
-| wasm32, wasm64 | `wasm-ld` | none |
-| Bare metal and boards | `ld.lld` | builtins, below; the board's linker script |
+| The machine itself | `cc` on macOS and Linux, `link.exe` on Windows | the system's |
+| Another Linux | `cc --target=T` with `ld.lld`, or the GNU cross compiler | `/usr/<gnu-triple>`, or else the cached sysroot |
+| Windows from macOS or Linux | `lld-link` or MinGW | MinGW's import libraries |
+| [Android](android.md) | the NDK's `clang` and `lld`, found through `ANDROID_NDK_HOME` or `ANDROID_NDK_ROOT` | the NDK's, at API level 24 |
+| wasm32 and wasm64 | `wasm-ld` | none |
+| Bare boards | `ld.lld` | builtins, and the board's linker script |
 
-Builtins for a freestanding target, in order: the override file; the LLVM install's `libclang_rt.builtins.a` for the triple; `libgcc.a` from an installed `arm-none-eabi-gcc` or `avr-gcc` (asked with `-print-libgcc-file-name`); the cached compiler-rt build. Thumb-1 (`thumbv6m`) has no backend and is reported as a missing linker.
+For a board, the builtins are your override, or the LLVM installation's `libclang_rt.builtins.a` for the triple, or the `libgcc.a` of an installed `arm-none-eabi-gcc` or `avr-gcc`, or the cached build. Cortex-M0 and its Thumb-1 siblings (`thumbv6m`) are not supported.
 
-## Error notes and status lines
+A cross build in a terminal says which linker, sysroot and builtins it used. `-verbose` makes a build for your own machine say it too.
 
-A missing tool is an error whose `note:` names the package for the detected manager (`brew`, `apt`, `dnf`, `pacman`, `winget`), or the package and its download page when none is detected, or the `jacket toolchain add` command. The table is `Need` in `crates/jaic-toolchain/src/package.rs`; a test checks that every row has text for every manager.
+On a Mac, the linker, SDK and libclang all come from the one developer folder that `xcode-select` selects (`DEVELOPER_DIR` overrides it). If that folder lacks a piece you're told so, and it isn't taken from another installation.
 
-Cross and bare-metal builds print where each tool came from (`Linker`, `Builtins`, `Sysroot`, `Script`) in the style of `Compiling` and `Finished`. Host builds print them only with `-v`. An override is labelled; `-quiet` hides them. See [toolchains](../book/other-targets.md#toolchains) for the output.
+## What `jacket toolchain add` fetches
 
-## `jacket toolchain add`
+Every download is a fixed version checked against its SHA-256, goes only into jacket's cache (`XDG_CACHE_HOME` moves it), and happens only for this command: a build never touches the network. `jacket toolchain list` shows the cache and `jacket toolchain remove` deletes from it.
 
-The commands are in [toolchains](../book/other-targets.md#toolchains). What `add` fetches:
+- For a Linux triple (ARMv7, AArch64, x86, x86-64 or s390x), a sysroot made from Debian bookworm's C library and kernel header packages.
+- For a board's triple (`aarch64-none-elf`, `thumbv7em-none-eabihf`, `thumbv8m.main-none-eabihf`, `avr-none-elf`), compiler-rt's source, built with your `clang` and `llvm-ar`. It needs no cmake or shell, so it works on Windows too.
 
-- **Sysroot** (`armv7-unknown-linux-gnueabihf`, `aarch64-unknown-linux-gnu`, `i686-...`, `x86_64-...`, `s390x-...`): a pinned set of Debian bookworm packages (`libc6`, `libc6-dev`, `linux-libc-dev`, `libcrypt`, `libgcc`) unpacked into `<cache>/jacket/toolchains/<triple>/sysroot`.
-- **Builtins** (`aarch64-none-elf`, `thumbv7em-none-eabihf`, `thumbv8m.main-none-eabihf`, `avr-none-elf`): compiler-rt's pinned source, compiled file by file with the installed `clang` and archived with `llvm-ar`. No cmake, ninja, git or bash, so it works on Windows. A build made from an older source list is rebuilt.
+## Targets in `jacket.toml`
 
-`remove` deletes only entries `add` made. `check --tool NAME` checks a program on `PATH`.
-
-## `jacket.toml`
+`jacket.toml` can name a target of your own. It says what to build and how to run it, never where a tool is:
 
 ```toml
 [target.pi]
 triple = "armv7-unknown-linux-gnueabihf"
 runner = "qemu-arm -L {sysroot} {exe}"
-stack-size = 8192
-entry = "main"
+stack-size = 8388608
 gc-sections = true
 ```
 
-- `runner` words may use `{exe}`, `{args}` and `{sysroot}`. `{sysroot}` is the system's cross sysroot, else the cached one; none found is an error with the `add` note. It is looked up only when running.
-- `stack-size`, `entry` and `gc-sections` are written by meaning. jaic renders them for the linker it uses:
+With that, `jacket run --target pi` builds the program and runs it under QEMU. In `runner`, `{exe}` is the program, `{args}` the arguments for tests and `{sysroot}` whichever C library was found, which is only looked for when something runs.
 
-| Meaning | `ld.lld` | MSVC / lld-link | Apple `ld` | GNU driver |
+The last two keys say what you want from the linker, and there is a third, `entry`, which names the symbol a program starts at. That one is for bare boards: a program with a C library has to start at the library's own entry point, and crashes if it is moved. jacket spells all three for whichever linker is in use:
+
+| Key | `ld.lld` | MSVC and `lld-link` | Apple's `ld` | GNU compiler |
 | --- | --- | --- | --- | --- |
 | `gc-sections` | `--gc-sections` | `/OPT:REF` | `-Wl,-dead_strip` | `-Wl,--gc-sections` |
 | `entry = S` | `--entry=S` | `/ENTRY:S` | `-Wl,-e,S` | `-Wl,--entry=S` |
-| `stack_size = N` | `-z stack-size=N` | `/STACK:N` | `-Wl,-stack_size,0xN` | `-Wl,-z,stack-size=N` (MinGW: `-Wl,--stack,N`) |
+| `stack-size = N` | `-z stack-size=N` | `/STACK:N` | `-Wl,-stack_size,0xN` | `-Wl,-z,stack-size=N` (`--stack,N` for MinGW) |
 
-- On a Mac only the developer folder `xcode-select` selects (`DEVELOPER_DIR`, the saved selection, `/Applications/Xcode.app`, then the Command Line Tools) is used for `ld`, the SDK and libclang. A folder missing a piece is reported, never completed from another install.
-- Raw linker arguments (`-link_arg`, `additional_linker_arguments`) use `ld.lld`'s spelling and go through the same translation. They are OS strings: bytes that are not UTF-8 reach the linker unchanged.
-- Flashing takes the port from `--port` or `JACKET_PORT`, never from the file.
-
-## Overrides and environment variables
-
-| Name | Effect |
-| --- | --- |
-| `-linker`, `JAIC_LINKER` | the linker or driver to use |
-| `-sysroot`, `JAIC_SYSROOT` | the sysroot folder for a Linux target |
-| `-compiler_rt`, `JAIC_COMPILER_RT` | one builtins archive for a freestanding target |
-| `JAIC_AR` | the archiver |
-| `XDG_CACHE_HOME` | moves jacket's cache |
-
-## Crates that use it
-
-`jaic-toolchain` depends on `jaic` (for `Target`). `jaic-native` links with it, `jaic` (the binary) takes the interpreter's library folders from it, `jacket` lists and fills the cache with it, and `test-support` finds tools with it. Downloads use `curl`; `.deb` files are read by a small `ar` parser, then unpacked with `tar`.
-
-Related: [embedded and freestanding targets](embedded.md), linking, targets.
+Arguments you pass with `-link_arg` or `additional_linker_arguments` are written the way `ld.lld` spells them and translated the same way. `JAIC_AR` names the archiver for static libraries.
