@@ -16,7 +16,7 @@ use std::sync::Arc;
 use crate::ast::{File, Import, ImportSource, StmtKind as S};
 use crate::fxhash::{HashMap, HashSet};
 use crate::intern::Sym;
-use crate::lexer::Tok;
+use crate::lexer::{Comment, Tok};
 use crate::lints::{Edit, Fix};
 use crate::meaning::{Finding, Recorded, Site, State};
 use crate::project::{self, LinkSource};
@@ -170,14 +170,20 @@ fn same_facts(a: Option<&Arc<FileFacts>>, b: Option<&Arc<FileFacts>>) -> bool {
 }
 
 /// Find the unused imports of `file` (needs the compiler mutably: module lookups may load).
+/// `complete` says the compile finished without errors. An unnamed import is judged only where
+/// the rule could report it, or a `jailint` comment's staleness depends on it: the judgement
+/// reads every file of the module.
 pub fn prepare(
     compiler: &mut Compiler,
     cache: &mut ModuleFacts,
     file: FileId,
     ast: &File,
-    tokens: &crate::lexer::TokenList,
+    (tokens, comments): (&crate::lexer::TokenList, &[Comment]),
+    complete: bool,
 ) -> Vec<Unused> {
     let mut out = Vec::new();
+    // Asked at most once, by the first import that no lookup went through.
+    let mut unnamed_matter = None;
     let Some(info) = compiler.src.files.iter().find(|f| f.id == file) else {
         return out;
     };
@@ -248,6 +254,14 @@ pub fn prepare(
             .is_some_and(|i| i.used_imports.contains(&(scope, index)))
             || compiler.has_marks() && compiler.marked_import_used(scope, index)
             || shares_a_used_import(compiler, &[file_scope, module_scope], m)
+            || !*unnamed_matter.get_or_insert_with(|| {
+                let text = &compiler.src.sources.get(file).text;
+
+                text.contains("jailint")
+                    || complete
+                        && !crate::meaning::site::generated(text, tokens, comments)
+                        && crate::meaning::site::all_bodies_clean(compiler, ast)
+            })
             || exports_entry_points(compiler, cache, m)
         {
             continue;
@@ -533,7 +547,7 @@ fn follow(
 /// A compile that stopped early (a failed `#assert`, an error), or a polymorphic procedure
 /// nothing calls, left code unchecked.
 fn all_checked(cx: &Site) -> bool {
-    cx.complete && cx.procs.iter().all(|p| p.clean || p.is_macro)
+    cx.complete && crate::meaning::site::all_clean(&cx.procs)
 }
 
 /// Whether the rule keeps quiet about an import that looks unused, so that nothing can be said

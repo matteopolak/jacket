@@ -150,7 +150,14 @@ pub fn check(
             .has_overrides()
             .then(|| compiler.src.fs.canonical(&path));
         let imports = if rules.iter().any(|r| r.name == "unused_import") {
-            unused_import::prepare(compiler, &mut modules, file, &ast, tokens)
+            unused_import::prepare(
+                compiler,
+                &mut modules,
+                file,
+                &ast,
+                (tokens, comments),
+                complete,
+            )
         } else {
             Vec::new()
         };

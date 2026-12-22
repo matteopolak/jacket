@@ -311,7 +311,7 @@ fn prepare_meaning(
     meaning: &[(&'static jaic::lints::LintInfo, Level)],
     state: &jaic::meaning::State,
     module_facts: &mut jaic::meaning::rules::unused_import::ModuleFacts,
-    (file, ast, tokens): (FileId, &jaic::ast::File, &jaic::lexer::TokenList),
+    source: (FileId, &Source),
     complete: bool,
 ) -> Vec<jaic::meaning::rules::unused_import::Unused> {
     let on = |name| meaning.iter().any(|(info, _)| info.name == name);
@@ -326,7 +326,16 @@ fn prepare_meaning(
         return Vec::new();
     }
 
-    jaic::meaning::rules::unused_import::prepare(compiler, module_facts, file, ast, tokens)
+    let (file, source) = source;
+
+    jaic::meaning::rules::unused_import::prepare(
+        compiler,
+        module_facts,
+        file,
+        &source.ast,
+        (&source.tokens, &source.comments),
+        complete,
+    )
 }
 
 /// [`lint_files`], one file at a time: `sink` receives each file's lints (sorted) as soon as
@@ -520,13 +529,7 @@ fn lint_file(
     let Some(source) = Source::read(compiler, file) else {
         return Some(Vec::new());
     };
-    let Source {
-        path,
-        text,
-        tokens,
-        comments,
-        ast,
-    } = source;
+    let path = source.path.clone();
     // Override globs are matched against the canonical path, as `exclude` is. The
     // compiler's file system remembers the answer from when it read the file.
     let at = compiler.src.fs.canonical(std::path::Path::new(&path));
@@ -549,9 +552,16 @@ fn lint_file(
         &meaning,
         &state.run.meaning,
         &mut state.module_facts,
-        (file, &ast, &tokens),
+        (file, &source),
         complete,
     );
+    let Source {
+        path,
+        text,
+        tokens,
+        comments,
+        ast,
+    } = source;
     let doc_links = if complete && wanted.iter().any(|(r, _)| r.name == "broken_doc_link") {
         rules::broken_doc_link::prepare(compiler, &mut state.branches, file, at, &text)
     } else {

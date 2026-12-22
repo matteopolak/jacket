@@ -75,3 +75,62 @@ fn marks_follow_the_programs_own_code_and_not_the_libraries() {
         "no variable is declared, so no file is read again"
     );
 }
+
+/// How many imports of `source` `unused_import` analyses and finds unused.
+fn unused_imports_found(name: &str, source: &str) -> usize {
+    use jaic::meaning::rules::unused_import::{self, ModuleFacts};
+
+    let stdlib = test_support::repo::stdlib();
+    let dir = std::env::temp_dir().join(format!("jaic-meaning-{name}-{}", std::process::id()));
+    let file = dir.join("main.jai");
+
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(&file, source).unwrap();
+
+    let mut options = Options::host();
+
+    options.import_paths = vec![stdlib.clone()];
+    options.set_stdlib(&NativeFs, &stdlib);
+    let mut compiler = Compiler::new(options, std::sync::Arc::new(NativeFs));
+
+    jaic::meaning::enable(&mut compiler, &LintSet::of(&["unused_import"]));
+    let result = compiler.compile_sources(&[ProgramSource::File(file)]);
+
+    std::fs::remove_dir_all(&dir).ok();
+    result.expect("the program compiles");
+    let id = compiler
+        .src
+        .files
+        .iter()
+        .map(|f| f.id)
+        .find(|&f| compiler.marked_tree(f).is_some())
+        .unwrap();
+    let ast = compiler.marked_tree(id).unwrap();
+    let lexed = compiler.marked_lexed(id).unwrap();
+
+    unused_import::prepare(
+        &mut compiler,
+        &mut ModuleFacts::default(),
+        id,
+        &ast,
+        (&lexed.tokens, &lexed.comments),
+        true,
+    )
+    .len()
+}
+
+/// An unnamed import is not reported where some body went unchecked (here a polymorphic
+/// procedure nothing calls), nor in a generated file, so it is not analysed there, unless a
+/// suppression's staleness depends on the answer.
+#[test]
+fn an_import_the_rule_cannot_report_is_not_analysed() {
+    let checked = "#import \"Math\";\nmain :: () {}\n";
+    let unchecked = "#import \"Math\";\nnever :: (x: $T) {}\nmain :: () {}\n";
+    let generated = format!("// Automatically generated.\n{checked}");
+    let judged = format!("// jailint: allow-file(unused_import)\n{unchecked}");
+
+    assert_eq!(unused_imports_found("checked", checked), 1);
+    assert_eq!(unused_imports_found("unchecked", unchecked), 0);
+    assert_eq!(unused_imports_found("generated", &generated), 0);
+    assert_eq!(unused_imports_found("judged", &judged), 1);
+}

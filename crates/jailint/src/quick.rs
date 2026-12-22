@@ -95,7 +95,7 @@ fn lint_file(
         &meaning,
         state,
         module_facts,
-        (file, &source.ast, &source.tokens),
+        (file, &source),
         complete,
     );
     let suppressions = jaic::suppress::Suppressions::new(
