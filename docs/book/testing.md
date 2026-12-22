@@ -83,7 +83,7 @@ forgets_to_free  tests/wrong.jai:10 (FAIL)
   rerun: jacket test --exact 'forgets_to_free'
 ```
 
-The arithmetic in the second test is right. It fails because the tokens and nodes are never freed, and the report names the lines that allocated them, which is the leak from [the memory chapter](memory.md) caught by a tool this time. Note that the literal is `3.0`: comparing a `float64` with an integer literal reports a mismatch.
+The arithmetic in the second test is right. It fails because the tokens and nodes are never freed, and the report names the lines that allocated them, which is the leak from [the memory chapter](memory.md) caught by a tool this time.
 
 ## Many inputs
 

@@ -41,7 +41,7 @@ $ jacket check
 ✓ checked in 0.02 s
 ```
 
-One thing a library can't currently do under `jacket check` is declare `#module_parameters`, which the compiler only accepts in a module that's being imported, so the token listing is left out of this copy.
+This copy leaves out the token listing and its `#module_parameters` to keep the library small. If yours has module parameters, `jacket check` uses their default values.
 
 ## Using it from another program
 
