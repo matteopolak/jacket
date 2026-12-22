@@ -359,7 +359,8 @@ impl Compiler {
             }
         }
 
-        completes
+        // A `#through` in the last case leaves the switch.
+        completes || falls_in
     }
 
     /// Whether `cond` always has one truth value where the walk is.

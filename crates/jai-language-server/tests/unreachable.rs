@@ -488,6 +488,20 @@ fn a_through_case_flows_into_the_next() {
 }
 
 #[test]
+fn a_through_in_the_last_case_leaves_the_switch() {
+    let source = r"main :: (x: s64) {
+    if x == {
+        case; return;
+        case 3; #through;
+    }
+    reached := 1;
+}
+";
+
+    assert_eq!(faded(source), Vec::<String>::new());
+}
+
+#[test]
 fn a_polymorphic_body_fades_only_what_every_instance_rules_out() {
     let source = r"check :: (v: $T) {
     if v >= 0 { positive := 1; } else { negative := 2; }
