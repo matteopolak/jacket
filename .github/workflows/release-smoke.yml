@@ -101,6 +101,9 @@ jobs:
       - name: Bindings_Generator
         shell: bash
         run: python tools/ci/release_smoke.py bindings --bin "${{ steps.fetch.outputs.bin }}"
+      - name: Shipped libraries, with no generator or download
+        shell: bash
+        run: python tools/ci/release_smoke.py shipped --bin "${{ steps.fetch.outputs.bin }}"
   install-sh:
     needs: meta
     name: install.sh (${{ matrix.runner }})

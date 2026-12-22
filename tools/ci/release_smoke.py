@@ -9,6 +9,9 @@ Usage:
   release_smoke.py version --tag vX.Y.Z --bin DIR      every tool in DIR reports the release's version
   release_smoke.py bindings --bin DIR                  `generate_bindings` on a C header and on a C++ class with the tools in DIR
   release_smoke.py backend --bin DIR                   `-check` and `-interp` never open the code generation library; a build does
+  release_smoke.py shipped --bin DIR                    the libraries DIR ships built: notices there, and their programs
+                                                        build and run with no generator, download or network
+  release_smoke.py archive --archive FILE               unpack FILE, then `project` and `shipped` on what is inside
   release_smoke.py published --run ID                  whether the release run published (its `publish` job succeeded)
 
 `fetch` and `vsix` use `gh release download` (GH_TOKEN in the environment).
@@ -23,6 +26,8 @@ A release run that publishes nothing (a forced tag update, or a tag that is not 
 
 - `version`: `jacket version` lists jacket and each tool it fronts, all at the release's version.
 - `bindings`: `B.generate_bindings` through `jaic -interp` on a C header, and on a C++ class with and without `-x c`.
+- `shipped`: every recipe's licences and notices are beside its built library, and the recipe's test programs
+  build and run with the generator, the cache and the network out of reach.
 - `project`: `jacket new smoke`, `jacket build`, `jacket run` (prints `Hello from smoke!`), then `jailsp` is initialized, given the project's `main.jai` and asked for a hover on `main`.
 - `backend`: `-check` and `-interp` never load the backend library (lazy backend) and work with `JAIC_BACKEND` pointing at nothing; where an unoptimized build takes Cranelift, which is in `jaic`, it still works there; a `-backend llvm` build with that setting fails naming the code generation library, and without it loads the library and runs. An archive with no backend library beside `jaic` skips the check.
 
@@ -60,10 +65,12 @@ import sys
 import tarfile
 import tempfile
 import time
+import tomllib
 import zipfile
 from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+from bindings import recipe_tests
 from toolkit.download import fetch as http_fetch
 from toolkit.hashing import sha256_file
 from toolkit.host import exe_name
@@ -148,8 +155,12 @@ def verified(tag: str, pattern: str, dest: Path) -> Path:
 
 def fetch(tag: str, dest: Path) -> Path:
     archive = verified(tag, asset_name(platform_name()), dest)
-    unpacked = dest / "unpacked"
-    unpacked.mkdir()
+    return unpack(archive, dest / "unpacked")
+
+
+def unpack(archive: Path, unpacked: Path) -> Path:
+    """The single folder `archive` holds, unpacked into the new folder `unpacked`."""
+    unpacked.mkdir(parents=True)
     if archive.suffix == ".zip":
         with zipfile.ZipFile(archive) as z:
             z.extractall(unpacked)
@@ -220,6 +231,82 @@ def project(bin_dir: Path) -> None:
         print("new, build, run: ok")
         hover(bin_dir / exe("jailsp"), app / "main.jai", None)
     backend(bin_dir)
+
+
+def notice_names(recipe: str) -> list[str]:
+    """The files a recipe's built library carries its licences and notices in, as `jacket dep fill` names them.
+
+    >>> notice_names("lz4")
+    ['lib-LICENSE']
+    """
+    data = tomllib.loads((recipe_tests.RECIPES / f"{recipe}.toml").read_text(encoding="utf-8"))
+    source = data["source"]
+    names = [path.replace("/", "-") for path in source.get("license", [])]
+    return names + (["THIRD-PARTY-NOTICES.txt"] if source.get("notices") else [])
+
+
+def module_name(recipe: str) -> str:
+    return tomllib.loads((recipe_tests.RECIPES / f"{recipe}.toml").read_text(encoding="utf-8"))["module"]
+
+
+def missing_notices(bin_dir: Path, platform_dir: str) -> list[str]:
+    """The shipped libraries' licence and notice files that are absent or empty."""
+    found = []
+    for recipe in recipe_tests.names():
+        folder = bin_dir / "bindings" / platform_dir / "Extensions" / "Bindings" / module_name(recipe)
+        for name in ["module.jai", *notice_names(recipe)]:
+            path = folder / name
+            if not path.is_file() or not path.stat().st_size:
+                found.append(str(path.relative_to(bin_dir)))
+    return found
+
+
+def offline_environment(folder: Path) -> dict[str, str]:
+    """An environment where jacket can reach no generator, cache or network."""
+    cache = folder / "cache"
+    dead = "http://127.0.0.1:9"
+    environment = dict(os.environ, JACKET_BINDGEN=str(folder / "no-generator"), XDG_CACHE_HOME=str(cache),
+                       LOCALAPPDATA=str(cache), HTTP_PROXY=dead, HTTPS_PROXY=dead, http_proxy=dead,
+                       https_proxy=dead, ALL_PROXY=dead)
+    for name in ("JACKET_RECIPES", "NO_PROXY", "no_proxy"):
+        environment.pop(name, None)
+    return environment
+
+
+def shipped(bin_dir: Path) -> None:
+    """Every library `bin_dir` ships built is complete and usable as a user with nothing else gets it."""
+    bin_dir = bin_dir.resolve()
+    absent = missing_notices(bin_dir, platform_name())
+    if absent:
+        raise SystemExit("the archive lacks: " + ", ".join(absent))
+    jacket = bin_dir / exe("jacket")
+    with tempfile.TemporaryDirectory(prefix="shipped-") as work:
+        work = Path(work)
+        environment = offline_environment(work)
+        project = work / "project"
+        project.mkdir()
+        (project / "jacket.toml").write_text("", encoding="utf-8")
+        need(run(["git", "init", "-q", project]), "git init")
+        for recipe in recipe_tests.names():
+            for program in recipe_tests.programs(recipe):
+                (project / "main.jai").write_bytes(program.read_bytes())
+                said = need(run([jacket, "dep", "sync"], cwd=project, env=environment), f"{program.name}: dep sync")
+                if "shipped" not in said:
+                    raise SystemExit(f"{program.name}: `jacket dep sync` did not use the shipped library:\n{said}")
+                for arguments in (["run", "main.jai"], ["run", "-interp", "main.jai"]):
+                    what = f"{program.name}: jacket {' '.join(arguments)}"
+                    output = need(run([jacket, *arguments], cwd=project, env=environment), what)
+                    if "ok" not in output.split():
+                        raise SystemExit(f"{what} printed:\n{output}")
+                print(f"{program.name}: ok", flush=True)
+
+
+def archive(path: Path) -> None:
+    """The checks of a release archive that no earlier step made: it unpacks, and what is inside works."""
+    with tempfile.TemporaryDirectory(prefix="archive-") as work:
+        root = unpack(path.resolve(), Path(work) / "unpacked")
+        project(root)
+        shipped(root)
 
 
 def backend(bin_dir: Path) -> None:
@@ -518,9 +605,11 @@ def main() -> int:
         p = sub.add_parser(name)
         p.add_argument("--tag", required=True)
         p.add_argument("--dest", type=Path, required=True)
-    for name in ("project", "bindings", "backend"):
+    for name in ("project", "bindings", "backend", "shipped"):
         p = sub.add_parser(name)
         p.add_argument("--bin", type=Path, required=True)
+    p = sub.add_parser("archive")
+    p.add_argument("--archive", type=Path, required=True)
     p = sub.add_parser("published")
     p.add_argument("--run", required=True)
     p = sub.add_parser("version")
@@ -533,6 +622,10 @@ def main() -> int:
         project(args.bin)
     elif args.command == "bindings":
         bindings(args.bin)
+    elif args.command == "shipped":
+        shipped(args.bin)
+    elif args.command == "archive":
+        archive(args.archive)
     elif args.command == "backend":
         backend(args.bin)
     elif args.command == "published":

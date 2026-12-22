@@ -255,14 +255,15 @@ jobs:
           NAME: ${{ matrix.name }}
           LLVM: ${{ matrix.llvm }}
         run: bash tools/ci/smoke_packaged_compiler.sh
-      # What a user does first, on the archive that is about to be published: `jacket new`,
+      # What a user does first, on the archive that is about to be published: unpack it, `jacket new`,
       # `build`, `run` and a language-server hover (the post-release smoke test's project check),
-      # then that `-check` and `-interp` never open the code generation library and a build does
-      # (crates/jaic-backend/src/lib.rs). Catches a tool or library the archive lacks before the
+      # that `-check` and `-interp` never open the code generation library and a build does
+      # (crates/jaic-backend/src/lib.rs), and that the shipped libraries build and run with no
+      # generator, download or network. Catches a tool or library the archive lacks before the
       # release exists.
-      - name: Smoke test a new project with the packaged tools
+      - name: Smoke test the packaged tools and libraries from the archive
         shell: bash
-        run: python3 tools/ci/release_smoke.py project --bin "$PWD/$PACKAGE_DIR"
+        run: python3 tools/ci/release_smoke.py archive --archive "$ARCHIVE"
       # generate_bindings on a C header and on the C++ class of issue 26, with the packaged tools
       # outside the checkout: a helper library the archive lacks fails here.
       - name: Smoke test Bindings_Generator with the packaged tools

@@ -1,4 +1,6 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 import release_smoke as smoke
 
@@ -16,6 +18,26 @@ class Names(unittest.TestCase):
     def test_archive_names_follow_the_platform(self):
         self.assertEqual(smoke.asset_name("windows-arm64"), "jacket-windows-arm64.zip")
         self.assertEqual(smoke.asset_name("macos-x64"), "jacket-macos-x64.tar.gz")
+
+
+class ShippedNotices(unittest.TestCase):
+    def test_each_recipe_names_its_licences_and_gathered_notices(self):
+        self.assertEqual(smoke.notice_names("lz4"), ["lib-LICENSE"])
+        self.assertIn("THIRD-PARTY-NOTICES.txt", smoke.notice_names("sdl3"))
+        self.assertIn("src-hidapi-LICENSE.txt", smoke.notice_names("sdl3"))
+
+    def test_an_absent_or_empty_licence_is_reported(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            for recipe in smoke.recipe_tests.names():
+                folder = root / "bindings" / "linux-x64" / "Extensions" / "Bindings" / smoke.module_name(recipe)
+                folder.mkdir(parents=True)
+                for name in ["module.jai", *smoke.notice_names(recipe)]:
+                    (folder / name).write_text("x", encoding="utf-8")
+            self.assertEqual(smoke.missing_notices(root, "linux-x64"), [])
+            licence = root / "bindings" / "linux-x64" / "Extensions" / "Bindings" / "LZ4" / "lib-LICENSE"
+            licence.write_text("", encoding="utf-8")
+            self.assertEqual(smoke.missing_notices(root, "linux-x64"), [str(licence.relative_to(root))])
 
 
 class Published(unittest.TestCase):
