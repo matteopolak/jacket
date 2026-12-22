@@ -26,7 +26,7 @@
         return <<cast(*Color) (cast(*u8) theme + member.offset_in_bytes);
     }
 
-    ratio :: (a: Color, b: Color, background: Color) -> float {
+    ratio :: (a: Color, background: Color) -> float {
         floor := over(background, Color.{ 0, 0, 0, 1 });
 
         return contrast_ratio(without_alpha(over(a, floor)), without_alpha(floor));
@@ -80,10 +80,10 @@
             bg := t.editor_surface;
 
             // Strong text is at least as readable as body text, which is more readable than secondary, then muted.
-            expect(ratio(t.text_strong, bg, bg) >= ratio(t.text, bg, bg), tprint("% strong text", id));
-            expect(ratio(t.text, bg, bg) > ratio(t.text_secondary, bg, bg), tprint("% secondary text", id));
-            expect(ratio(t.text_secondary, bg, bg) >= ratio(t.text_muted, bg, bg), tprint("% muted text", id));
-            expect(ratio(t.text_secondary, bg, bg) >= MUTED_CONTRAST, tprint("% secondary text contrast", id));
+            expect(ratio(t.text_strong, bg) >= ratio(t.text, bg), tprint("% strong text", id));
+            expect(ratio(t.text, bg) > ratio(t.text_secondary, bg), tprint("% secondary text", id));
+            expect(ratio(t.text_secondary, bg) >= ratio(t.text_muted, bg), tprint("% muted text", id));
+            expect(ratio(t.text_secondary, bg) >= MUTED_CONTRAST, tprint("% secondary text contrast", id));
 
             // The accent wash is the accent colour made faint.
             expect(t.accent_soft.a > 0 && t.accent_soft.a < 0.5, id);
@@ -110,22 +110,22 @@
             expect(found, id);
 
             for surface: Color.[t.editor_surface, t.sidebar, t.panel, t.surface, t.surface_raised, t.background] {
-                expect(ratio(t.text, surface, surface) >= TEXT_CONTRAST, tprint("% text on a surface: %", id, ratio(t.text, surface, surface)));
+                expect(ratio(t.text, surface) >= TEXT_CONTRAST, tprint("% text on a surface: %", id, ratio(t.text, surface)));
             }
 
             bg := t.editor_surface;
 
-            expect(ratio(t.text_muted, bg, bg) >= MUTED_CONTRAST, tprint("% muted text: %", id, ratio(t.text_muted, bg, bg)));
-            expect(ratio(t.accent_text, t.accent, t.accent) >= TEXT_CONTRAST, tprint("% text on the accent: %", id, ratio(t.accent_text, t.accent, t.accent)));
+            expect(ratio(t.text_muted, bg) >= MUTED_CONTRAST, tprint("% muted text: %", id, ratio(t.text_muted, bg)));
+            expect(ratio(t.accent_text, t.accent) >= TEXT_CONTRAST, tprint("% text on the accent: %", id, ratio(t.accent_text, t.accent)));
 
             for status: Color.[t.error, t.warning, t.success, t.info] {
-                expect(ratio(status, bg, bg) >= CODE_CONTRAST, tprint("% a status colour: %", id, ratio(status, bg, bg)));
+                expect(ratio(status, bg) >= CODE_CONTRAST, tprint("% a status colour: %", id, ratio(status, bg)));
             }
 
             for role: 0..cast(int) Syntax_Role.FORMAT_SPECIFIER {
                 color := syntax_color(*t, cast(Syntax_Role) role);
 
-                expect(ratio(color, bg, bg) >= CODE_CONTRAST, tprint("% code role %: %", id, role, ratio(color, bg, bg)));
+                expect(ratio(color, bg) >= CODE_CONTRAST, tprint("% code role %: %", id, role, ratio(color, bg)));
             }
         }
     } @test

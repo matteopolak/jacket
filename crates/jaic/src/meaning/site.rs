@@ -674,7 +674,8 @@ pub enum FileItem<'a> {
     Condition(&'a Expr),
 }
 
-/// The top level of a file as it declares: what an `#if` holds is at file scope too.
+/// The declarations of a statement list as they are made: what an `#if` holds is in the list's scope
+/// too.
 pub fn file_scope(stmts: &[Stmt]) -> Vec<FileItem<'_>> {
     fn add<'a>(stmts: &'a [Stmt], out: &mut Vec<FileItem<'a>>) {
         for stmt in stmts {
@@ -829,13 +830,17 @@ fn collect_procs<'a>(
     compiler: &Compiler,
     out: &mut Vec<ProcSite<'a>>,
 ) {
-    for s in list {
-        let decl = match &s.kind {
-            S::Decl(d) => Some(&**d),
-            _ => None,
+    // A static if has no scope of its own: what its branches declare is named as its neighbours are.
+    for item in file_scope(list) {
+        let (node, decl) = match item {
+            FileItem::Stmt(s) => match &s.kind {
+                S::Decl(d) => (Node::Stmt(s), Some(&**d)),
+                _ => (Node::Stmt(s), None),
+            },
+            FileItem::Condition(e) => (Node::Expr(e), None),
         };
 
-        find_procs(Node::Stmt(s), owner, decl, poly, is_macro, compiler, out);
+        find_procs(node, owner, decl, poly, is_macro, compiler, out);
     }
 }
 

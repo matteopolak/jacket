@@ -341,3 +341,23 @@ main :: () { show(1); outer(); }
 
     assert_eq!(lints.len(), 1, "{lints:?}");
 }
+
+#[test]
+fn a_procedure_under_a_static_if_has_its_parameters_judged() {
+    let text = "#if true {
+    f :: (a: int, b: int) -> int { return a; }
+}
+
+g :: () {
+    #if true {
+        h :: (c: int, d: int) -> int { return c; }
+    }
+    h(1, 2);
+}
+
+main :: () { f(1, 2); g(); }
+";
+    let lints = lint_one("unused_parameter", text);
+
+    assert_eq!(lints.len(), 2, "{lints:?}");
+}

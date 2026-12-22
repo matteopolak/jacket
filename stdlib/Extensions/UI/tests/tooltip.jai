@@ -116,7 +116,7 @@
         frame(*ui);
         frame(*ui);
         expect(find_label(*ui, "Start the game") != null);
-        expect(hit_pointer(*ui, find_label(*ui, "Play")) == find_label(*ui, "Play"));
+        expect(hit_pointer(*ui) == find_label(*ui, "Play"));
     } @test
 
     show_tip :: (ui: *UI_State, text: string) {
@@ -170,7 +170,7 @@
         expect(begins_with(text, first.text));
     } @test
 
-    hit_pointer :: (ui: *UI_State, node: *Node) -> *Node {
+    hit_pointer :: (ui: *UI_State) -> *Node {
         return ui.hover;
     }
 }
