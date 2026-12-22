@@ -1,5 +1,6 @@
-import unittest
 import re
+import sys
+import unittest
 from pathlib import Path
 
 import stdlib_fuzz as sf
@@ -93,6 +94,12 @@ class ReplayTests(unittest.TestCase):
 
 
 class EngineLogTests(unittest.TestCase):
+    def test_a_noisy_engine_keeps_only_the_end_of_its_log(self):
+        noisy = 'import sys\nfor _ in range(200): sys.stderr.write("x" * 99_999 + "\\n")\nprint("out")\nsys.stderr.write("SUMMARY: end\\n")'
+        log = sf.engine_log([sys.executable, '-c', noisy], None, Path('.'), limit=1 << 20)
+        self.assertTrue(log.endswith('SUMMARY: end\n'))
+        self.assertLessEqual(len(log), 1 << 20)
+
     def test_the_lines_that_report_a_stop_are_kept(self):
         log = 'INFO: x\n==1== ERROR: libFuzzer: deadly signal\n#5: cov: 1 ft: 2 corp: 3\nSUMMARY: libFuzzer: deadly signal\n'
         self.assertEqual(sf.engine_errors(log), ['==1== ERROR: libFuzzer: deadly signal', 'SUMMARY: libFuzzer: deadly signal'])

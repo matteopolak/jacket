@@ -402,6 +402,21 @@ def build_engine(runner: Runner, module: str, harness: Path, opt: str) -> Path |
     return binary
 
 
+def engine_log(command: list[str], env: dict | None, cwd: Path, limit: int = 4 << 20) -> str:
+    """Run the engine and return the last `limit` bytes of its stderr, where its statistics and any report are.
+
+    A module that logs its bad inputs writes hundreds of megabytes. Held here they would raise this process's peak
+    memory, which Linux hands on to every process it starts, and libFuzzer compares that peak with its own limit.
+    """
+    tail = b''
+    with subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=env, cwd=cwd) as engine:
+        while chunk := engine.stderr.read(1 << 16):
+            tail += chunk
+            if len(tail) > 2 * limit:
+                tail = tail[-limit:]
+    return tail[-limit:].decode('utf-8', 'replace')
+
+
 def replay_artifact(command: list[str], env: dict, cwd: Path, timeout: float) -> tuple[int | None, str, str]:
     """Run the engine binary on one stored input: (exit code, stdout, stderr). The code is None when
     the replay does not end within `timeout` seconds; the output is what it printed until then."""
@@ -463,9 +478,7 @@ def engine_module(runner: Runner, module: str) -> Report:
         flags = [f'-max_total_time={remaining}', f'-max_len={args.engine_max_len}', f'-timeout={int(args.timeout)}',
                  f'-artifact_prefix={artifacts}/', '-print_final_stats=1']
         command = [str(binary), str(corpus), *flags, *only]
-        done = subprocess.run(runner.sandbox.wrap(command) if runner.sandbox else command,
-                              capture_output=True, env=env, cwd=runner.scratch)
-        return done.stderr.decode('utf-8', 'replace')
+        return engine_log(runner.sandbox.wrap(command) if runner.sandbox else command, env, runner.scratch)
 
     rounds = engine_rounds(run_engine, artifacts, args.time)
     log = '\n'.join(text for text, _ in rounds)
