@@ -264,9 +264,9 @@ impl JsonSession {
     /// what a panic there does.
     ///
     /// ```
-    /// # use jai_language_server::{JsonSession, Limits};
-    /// # let mut json = JsonSession::new(Limits::default(), Default::default());
+    /// # fn before_the_next_job(json: &mut jai_language_server::JsonSession) {
     /// json.debug_panic_in_next_background_job();
+    /// # }
     /// ```
     #[doc(hidden)]
     pub fn debug_panic_in_next_background_job(&mut self) {
