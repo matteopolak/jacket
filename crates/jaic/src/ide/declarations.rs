@@ -28,12 +28,11 @@ use crate::diagnostics::{Code, Diagnostic};
 use crate::fxhash::{HashMap, HashSet};
 use crate::ide::Owner;
 use crate::intern::Sym;
+use crate::sema::Compiler;
 use crate::sema::procs::BodyState;
-use crate::sema::scope::{EntityId, EntityKind, EntityState, Resolved, ScopeId, ScopeKind};
+use crate::sema::scope::{EntityId, EntityKind, EntityState, Resolved, ScopeId};
 use crate::sema::value::ProcId;
-use crate::sema::{Compiler, Value};
 use crate::source::{FileId, Span};
-use crate::types::TypeKind;
 
 /// One change to the top-level declarations of a file.
 #[derive(Clone, Debug)]
@@ -143,7 +142,6 @@ impl DeclarationRefused {
 /// Where what a declaration brings is noted.
 struct Arrived<'a> {
     touched: &'a mut Vec<(ScopeId, Sym)>,
-    made: &'a mut Vec<EntityId>,
     errors: &'a mut Vec<Diagnostic>,
 }
 
@@ -235,13 +233,7 @@ impl Compiler {
 
         self.ide_failed_sync();
 
-        let mut failed_bodies: Vec<ProcId> = Vec::new();
-
-        for id in self.ide_failed_mentioning(&all_names) {
-            if self.ide_failed_partway(id) && self.ide_failed_names_beyond(id, &changed_names) {
-                failed_bodies.push(id);
-            }
-        }
+        let mut failed_bodies = self.ide_failed_bodies_naming(&all_names, &changed_names);
 
         // What lowering the library's bodies asks of compile-time code is not the edit's doing:
         // let it settle before counting what the edit asks.
@@ -251,17 +243,18 @@ impl Compiler {
         let refused_before = self.ct.interp.refused_calls();
         let mut touched: Vec<(ScopeId, Sym)> = Vec::new();
         let mut declare_errors: Vec<Diagnostic> = Vec::new();
-        // What the edits declared, which a fresh check would resolve though nothing uses it.
-        let mut made: Vec<EntityId> = Vec::new();
         // The procedures from here on are the edit's: a check of what looked a name up may make
         // the one the name now means before the audit.
         let procs_before = self.pr.procs.len();
+        let entities_before = self.ns.entities.len();
 
         // The errors of what the edits take away, which the compile no longer has.
         let mut gone_errors: Vec<Diagnostic> = Vec::new();
         // Where those were, which a caller that keeps the errors drops what lies in.
         let mut gone_spans: Vec<Span> = Vec::new();
         let mut redone_names: Vec<String> = Vec::new();
+        // The bodies that declare something the edits change, which the body itself may never name.
+        let mut around: Vec<ProcId> = Vec::new();
         // What the procedures that go used, which a check of the new text may not reach.
         let mut dropped_uses: Vec<ProcId> = Vec::new();
         // The errors of names taken twice, as they stand now, and the ones they had.
@@ -346,7 +339,6 @@ impl Compiler {
                     [file_scope, module_scope],
                     &mut Arrived {
                         touched: &mut touched,
-                        made: &mut made,
                         errors: &mut declare_errors,
                     },
                 );
@@ -401,12 +393,16 @@ impl Compiler {
                     _ => None,
                 };
 
-                if let Some(id) = id
-                    && let Some(redo) = self.ide_redo_edit(id, &mut redone)
-                {
+                let Some(id) = id else {
+                    continue;
+                };
+
+                if let Some(redo) = self.ide_redo_edit(id, &mut redone) {
                     redone_names.push(self.entity(id).name.as_str().to_string());
                     edits.push(redo);
                     redeclared += 1;
+                } else {
+                    around.extend(self.ide_bodies_around(id));
                 }
             }
 
@@ -425,14 +421,7 @@ impl Compiler {
 
         // What was made again may be named in a body that failed partway: it is checked again,
         // as above. (A procedure whose signature failed was made again with the names it holds.)
-        for id in self.ide_failed_mentioning(&redone_names) {
-            if !self.ide_gone(id)
-                && self.ide_failed_partway(id)
-                && self.ide_failed_names_beyond(id, &redone_names)
-            {
-                failed_bodies.push(id);
-            }
-        }
+        failed_bodies.extend(self.ide_failed_bodies_naming(&redone_names, &redone_names));
 
         let mut out = DeclarationsEdited {
             redeclared,
@@ -443,6 +432,7 @@ impl Compiler {
         let mut looking = self.ide_bodies_looking_up_any(&touched);
 
         looking.extend(failed_bodies);
+        looking.extend(around);
 
         for body in looking {
             if seen.insert(body) && self.body_was_checked(body) {
@@ -476,7 +466,7 @@ impl Compiler {
             .extend(out_errors.errors.into_iter().map(|(_, error)| error));
         out.taken_back.extend(out_errors.taken_back);
         out.errors
-            .extend(self.ide_audit_declared(&made, procs_before));
+            .extend(self.ide_audit_declared(procs_before, entities_before));
 
         // A polymorphic procedure the edit's checks instantiated is no longer one nothing calls:
         // its sketch, made while nothing did, is taken back.
@@ -647,68 +637,30 @@ impl Compiler {
             let e = &self.ns.entities[i];
 
             arrived.touched.push((e.scope, e.name));
-            arrived.made.push(EntityId(i as u32));
         }
     }
 
     /// Resolves what the edits declared and checks the bodies of the procedures they made, as the
     /// audit of a whole program does for what nothing reaches. Returns the errors found.
-    fn ide_audit_declared(&mut self, made: &[EntityId], procs_before: usize) -> Vec<Diagnostic> {
+    fn ide_audit_declared(
+        &mut self,
+        procs_before: usize,
+        entities_before: usize,
+    ) -> Vec<Diagnostic> {
         // What the program already had recorded is not this audit's to answer.
         let kept = self
             .ed
             .facts_mut()
             .map_or_else(Vec::new, |ide| ide.errors.take_all());
         let frame = self.ide_enter(Owner::Audit);
-        let mut errors = Vec::new();
+        let mut audit = super::audit::Declared::default();
         let mut checked = Vec::new();
         let queued = self.pr.body_queue.len();
 
-        for &id in made {
-            let e = self.entity(id);
-            let (scope, span) = (e.scope, e.span);
+        // The declarations the edits made, and those in the bodies checked again for them.
+        let mut declared = self.ns.entities.len();
 
-            if !matches!(e.kind, EntityKind::Decl { .. })
-                || !matches!(e.state, EntityState::Unresolved)
-                || !self.ide_wants(span.file)
-            {
-                continue;
-            }
-
-            let result = if let ScopeKind::Struct(t) = self.scope(scope).kind
-                && let TypeKind::Struct(s) = self.ty.types.kind(t).clone()
-            {
-                self.layout_struct(s, span)
-                    .and_then(|()| self.resolve_entity(id))
-            } else {
-                self.resolve_entity(id)
-            };
-
-            if let Err(e) = result {
-                errors.push(*e);
-            }
-        }
-
-        for &id in made {
-            let e = self.entity(id);
-            let span = e.span;
-            let ty = match &e.state {
-                EntityState::Done(Resolved::Const {
-                    value: Value::Type(t),
-                    ..
-                }) => Some(*t),
-                _ => None,
-            };
-
-            if let Some(t) = ty
-                && let TypeKind::Struct(s) = *self.ty.types.kind(t)
-                && self.ty.types.struct_info(s).poly_args.is_empty()
-                && self.ide_wants(span.file)
-                && let Err(e) = self.layout_struct(s, span)
-            {
-                errors.push(*e);
-            }
-        }
+        self.ide_audit_entities(entities_before..declared, &mut audit);
 
         for i in 0..self.pr.procs.len() {
             let id = ProcId(i as u32);
@@ -740,7 +692,7 @@ impl Compiler {
             let span = p.span;
 
             if let Err(e) = self.proc_func(id, span) {
-                errors.push(*e);
+                audit.errors.push(*e);
             }
 
             checked.push(id);
@@ -750,20 +702,34 @@ impl Compiler {
         // its signature, as a check of the whole program does.
         self.ide_note_bodiless(procs_before);
 
-        // The bodies the checks above queued are lowered now, as the end of a check does.
-        while self.pr.body_queue.len() > queued {
-            let Some(next) = self.pr.body_queue.pop() else {
-                break;
-            };
+        // The bodies the checks above queued are lowered now, as the end of a check does. They
+        // declare names of their own, and resolving one can ask for more bodies.
+        loop {
+            while self.pr.body_queue.len() > queued {
+                let Some(next) = self.pr.body_queue.pop() else {
+                    break;
+                };
 
-            if self.proc(next).body_state == BodyState::Queued {
-                let _ = self.ide_recheck_body(next);
+                if self.proc(next).body_state == BodyState::Queued {
+                    let _ = self.ide_recheck_body(next);
 
-                checked.push(next);
+                    checked.push(next);
+                }
             }
+
+            let made = declared..self.ns.entities.len();
+
+            if made.is_empty() {
+                break;
+            }
+
+            declared = made.end;
+
+            self.ide_audit_entities(made, &mut audit);
         }
 
         self.ide_leave(frame);
+        let mut errors = audit.errors;
 
         if let Some(ide) = self.ed.facts_mut() {
             errors.extend(ide.take_errors());
@@ -897,6 +863,39 @@ impl Compiler {
         made
     }
 
+    /// The bodies that failed partway, mention one of `mentioned` and name one of `names` other
+    /// than by a lookup made before the failure.
+    fn ide_failed_bodies_naming(&self, mentioned: &[String], names: &[String]) -> Vec<ProcId> {
+        self.ide_failed_mentioning(mentioned)
+            .into_iter()
+            .filter(|&id| {
+                !self.ide_gone(id)
+                    && self.ide_failed_partway(id)
+                    && self.ide_failed_names_beyond(id, names)
+            })
+            .collect()
+    }
+
+    /// The innermost procedure bodies the declaration of entity `id` is written in, one for each
+    /// instance that shares the text: they make it again when they are checked again.
+    fn ide_bodies_around(&self, id: EntityId) -> Vec<ProcId> {
+        let span = self.entity(id).span;
+        let holding: Vec<(ProcId, u32)> = self
+            .pr
+            .iter()
+            .filter_map(|(id, p)| Some((id, p.lit.body_span()?)))
+            .filter(|(_, b)| b.file == span.file && b.start < span.start && span.end < b.end)
+            .map(|(id, b)| (id, b.end - b.start))
+            .collect();
+        let innermost = holding.iter().map(|&(_, size)| size).min();
+
+        holding
+            .into_iter()
+            .filter(|&(_, size)| Some(size) == innermost)
+            .map(|(id, _)| id)
+            .collect()
+    }
+
     /// The edit that makes entity `id` again from its own declaration, unless that was done, or
     /// the declaration is not one a tree holds.
     fn ide_redo_edit(&self, id: EntityId, redone: &mut HashSet<Span>) -> Option<DeclarationEdit> {
@@ -961,8 +960,8 @@ impl Compiler {
     pub(in crate::ide) fn ide_origin_file(&self, file: FileId) -> FileId {
         self.src
             .sources
-            .get(file)
-            .segment_of()
+            .try_get(file)
+            .and_then(crate::source::SourceFile::segment_of)
             .map_or(file, |segment| segment.of)
     }
 

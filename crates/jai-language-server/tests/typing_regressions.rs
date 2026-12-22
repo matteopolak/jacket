@@ -1054,3 +1054,76 @@ fn an_error_typed_away_and_back_is_reported_where_it_is() {
         );
     });
 }
+
+/// An unknown name in a constant typed into a body whose statement is not finished yet is
+/// reported after each keystroke, as in a session that opened the text.
+#[test]
+fn an_unknown_name_in_an_unfinished_constant_is_reported_at_every_keystroke() {
+    for before in ["    return 1;\n", "    x := 1;\n"] {
+        let head = format!("value :: () -> int {{\n{before}");
+        let tail = "\n    return 2;\n}\nmain :: () {\n    value();\n}\n";
+        let typed = "    __ty1 :: st";
+        let mut s = open(&format!("{head}{tail}"));
+        let _ = messages(&s);
+
+        for end in 1..=typed.len() {
+            let text = format!("{head}{}{tail}", &typed[..end]);
+
+            s.change(
+                &uri(),
+                end as i32 + 1,
+                &[TextChange {
+                    range: None,
+                    range_length: None,
+                    text: text.clone(),
+                }],
+            )
+            .unwrap();
+            assert_eq!(messages(&s), messages(&open(&text)), "{text}");
+        }
+    }
+}
+
+/// A constant in a procedure body that names nothing is reported whether or not anything calls the
+/// procedure, and after an edit takes away what the constant named.
+#[test]
+fn an_unused_constant_in_a_body_is_resolved_with_or_without_a_caller() {
+    let text = "helper :: 1;\nlone :: () {\n    a :: helper;\n    b :: missing;\n}\nmain :: () {\n    c :: helper;\n}\n";
+    let mut s = open(text);
+    let found = messages(&s);
+
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].contains("unknown identifier `missing`"),
+        "{found:?}"
+    );
+
+    let renamed = text.replace("helper :: 1", "other :: 1");
+
+    replace(&mut s, 2, &renamed);
+    assert_eq!(messages(&s), messages(&open(&renamed)));
+    assert_eq!(messages(&s).len(), 3, "{:?}", messages(&s));
+}
+
+/// A struct in a procedure body is laid out again when the type of its field goes, whether or not
+/// the body uses the struct.
+#[test]
+fn a_struct_in_a_body_follows_the_type_its_field_names() {
+    for used in ["", "    s: Local;\n"] {
+        let text = format!(
+            "Thing :: struct {{\n    x: int;\n}}\nmain :: () {{\n    Local :: struct {{\n        thing: Thing;\n    }}\n{used}}}\n"
+        );
+        let mut s = open(&text);
+
+        let _ = messages(&s);
+        let renamed = text.replace("Thing :: struct", "Other :: struct");
+
+        replace(&mut s, 2, &renamed);
+        assert_eq!(messages(&s), messages(&open(&renamed)), "{renamed}");
+        assert!(
+            messages(&s).iter().any(|m| m.contains("`Thing`")),
+            "{:?}",
+            messages(&s)
+        );
+    }
+}

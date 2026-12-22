@@ -96,7 +96,7 @@ struct Members {
 impl Members {
     fn extend(&mut self, c: &Compiler) {
         for (i, e) in c.ns.entities.iter().enumerate().skip(self.entities) {
-            let doc = c.ide_doc(e.span.file);
+            let doc = c.ide_origin_file(e.span.file);
 
             self.of.entry(doc).or_default().0.push(EntityId(i as u32));
         }
@@ -113,8 +113,8 @@ impl Members {
 
 /// The documents of a procedure's header and body.
 fn proc_docs(c: &Compiler, p: &ProcInfo) -> impl Iterator<Item = FileId> {
-    let header = c.ide_doc(p.lit.header.span.file);
-    let body = p.lit.body_span().map(|span| c.ide_doc(span.file));
+    let header = c.ide_origin_file(p.lit.header.span.file);
+    let body = p.lit.body_span().map(|span| c.ide_origin_file(span.file));
 
     std::iter::once(header).chain(body.filter(|&body| body != header))
 }
@@ -258,15 +258,6 @@ impl Sketched {
 }
 
 impl Compiler {
-    /// The document `file` is part of: the file a segment is of, or `file` itself.
-    fn ide_doc(&self, file: FileId) -> FileId {
-        self.src
-            .sources
-            .try_get(file)
-            .and_then(crate::source::SourceFile::segment_of)
-            .map_or(file, |segment| segment.of)
-    }
-
     /// The state of the record, with what sketches recorded (an empty range at the end of the
     /// record when none has run). `None` when nothing is being recorded.
     fn ide_index_key(&self) -> Option<(Key, Sketched)> {
@@ -311,7 +302,7 @@ impl Compiler {
     /// The maps of the document of `file`.
     fn ide_sections(&self, file: FileId) -> Option<(Arc<Sections>, Sketched)> {
         let (mut index, mark) = self.ide_index()?;
-        let doc = self.ide_doc(file);
+        let doc = self.ide_origin_file(file);
         let SpanIndex {
             docs,
             members,
@@ -336,7 +327,7 @@ impl Compiler {
         let (entities, procs) = members.of.get(&doc).cloned().unwrap_or_default();
         let segments = (0..self.src.sources.len() as u32)
             .map(FileId)
-            .filter(|&id| id != doc && self.ide_doc(id) == doc);
+            .filter(|&id| id != doc && self.ide_origin_file(id) == doc);
 
         Sections {
             files: std::iter::once(doc).chain(segments).collect(),
@@ -368,7 +359,7 @@ impl Compiler {
         if let (Some(owner), Some(ide)) = (owner, self.ed.facts()) {
             for r in ide.refs.of(owner) {
                 mark.stays -= 1;
-                mark.docs.insert(self.ide_doc(r.span.file));
+                mark.docs.insert(self.ide_origin_file(r.span.file));
             }
         }
 
@@ -394,9 +385,9 @@ impl Compiler {
             return;
         };
         let mut touched = mark.docs;
-        let doc = |span: Span| self.ide_doc(span.file);
+        let doc = |span: Span| self.ide_origin_file(span.file);
 
-        touched.extend(docs.into_iter().map(|file| self.ide_doc(file)));
+        touched.extend(docs.into_iter().map(|file| self.ide_origin_file(file)));
         touched.extend(ide.refs[mark.stays..].iter().map(|r| doc(r.span)));
         touched.extend(
             self.ns
@@ -576,7 +567,7 @@ impl Compiler {
         let fresh = uses.fresh.get_or_init(|| {
             let refs = ide
                 .refs
-                .in_files(|file| uses.stale.contains(&self.ide_doc(file)))
+                .in_files(|file| uses.stale.contains(&self.ide_origin_file(file)))
                 .filter(|&(at, _)| !mark.holds_ref(at))
                 .map(|(_, r)| r);
 
@@ -585,7 +576,7 @@ impl Compiler {
         let kept = base.get(&proc);
         let kept = kept
             .iter()
-            .filter(|span| !uses.stale.contains(&self.ide_doc(span.file)));
+            .filter(|span| !uses.stale.contains(&self.ide_origin_file(span.file)));
 
         kept.chain(&*fresh.get(&proc)).copied().collect()
     }

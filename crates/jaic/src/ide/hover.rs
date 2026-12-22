@@ -12,7 +12,8 @@ use crate::types::TypeId;
 use crate::types::{StructId, TypeKind};
 
 impl Compiler {
-    /// The innermost recorded scope at `offset` of `file` (else the file's own scope).
+    /// The innermost recorded scope at `offset` of `file`, else the file's own scope: for a segment
+    /// (text typed into a kept compile), the scope of the file it was cut from.
     pub fn ide_scope_at(&self, file: FileId, offset: u32) -> Option<ScopeId> {
         let inner = self.ed.facts().and_then(|ide| {
             ide.scopes
@@ -23,6 +24,8 @@ impl Compiler {
         });
 
         inner.or_else(|| {
+            let file = self.ide_origin_file(file);
+
             (0..self.ns.scopes.len())
                 .map(|i| ScopeId(i as u32))
                 .find(|&s| {

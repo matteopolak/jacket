@@ -619,6 +619,17 @@ impl Compiler {
             .filter(|&id| self.proc(id).body_state == BodyState::Deferred)
             .collect();
 
+        // The bodies that failed before wait in the queue. Nothing a library body declares can
+        // help them, and checking one again would record what it declares twice.
+        self.pr.unpark_bodies();
+
+        let failures = &self.pr.lenient_failures;
+        let failed: Vec<ProcId> = self
+            .pr
+            .body_queue
+            .extract_if(.., |id| failures.contains_key(id))
+            .collect();
+
         for &id in &pending {
             self.pr.procs[id.0 as usize].body_state = BodyState::Queued;
             self.pr.promoted_bodies += 1;
@@ -653,6 +664,7 @@ impl Compiler {
             }
         }
 
+        self.pr.body_queue.extend(failed);
         self.options.defer_library_bodies = was;
         self.ide_index_follow(index, []);
     }

@@ -12,6 +12,16 @@ use crate::source::Span;
 use crate::types::TypeId;
 use crate::types::TypeKind;
 
+/// What an audit of declarations found (`Compiler::ide_audit_entities`).
+#[derive(Default)]
+pub(super) struct Declared {
+    pub(super) errors: Vec<Diagnostic>,
+    /// The structs it tried to lay out.
+    laid_out: crate::fxhash::HashSet<crate::types::StructId>,
+    /// Those it did lay out, and where they are declared.
+    types: Vec<(TypeId, Span)>,
+}
+
 impl Compiler {
     /// After compiling for an editor: check every procedure body and top-level declaration of
     /// the recorded files, not just what the program reaches. Returns errors from declarations
@@ -140,78 +150,14 @@ impl Compiler {
         // generator cannot stay speculative and recreate nested procedures forever.
         self.epochs.placeholders_final = true;
 
-        for i in 0..self.ns.entities.len() {
-            let id = EntityId(i as u32);
+        let mut audit = Declared {
+            errors,
+            ..Declared::default()
+        };
+        let mut declared = self.ns.entities.len();
 
-            if let Err(stop) = self.check_not_stopped(self.entity(id).span) {
-                errors.push(*stop);
-                return errors;
-            }
-
-            let e = self.entity(id);
-            let (scope, span) = (e.scope, e.span);
-
-            if matches!(e.kind, EntityKind::Decl { .. })
-                && matches!(e.state, EntityState::Unresolved)
-                && self.ide_wants(span.file)
-                && !self.in_probed_expansion(scope)
-            {
-                // A record constant may depend on type_of of an earlier field.
-                // Match ordinary unreferenced checking: establish the containing
-                // record's fields before resolving its member constants.
-                let result = if let ScopeKind::Struct(t) = self.scope(scope).kind
-                    && let TypeKind::Struct(s) = self.ty.types.kind(t).clone()
-                {
-                    self.layout_struct(s, span)
-                        .and_then(|()| self.resolve_entity(id))
-                } else {
-                    self.resolve_entity(id)
-                };
-
-                if let Err(e) = result {
-                    errors.push(*e);
-                }
-            }
-        }
-
-        // A struct with a member of an unknown type fails when it is laid out. Each struct is
-        // tried once: a layout that fails re-evaluates its member types, and what that
-        // creates (instances, bound constants) would otherwise be laid out in turn without end.
-        let mut laid_out = crate::fxhash::HashSet::default();
-        let mut unused_defaults = Vec::new();
-        let mut i = 0;
-
-        while i < self.ns.entities.len() {
-            let id = EntityId(i as u32);
-
-            i += 1;
-
-            if let Err(stop) = self.check_not_stopped(self.entity(id).span) {
-                errors.push(*stop);
-                return errors;
-            }
-
-            let e = self.entity(id);
-            let span = e.span;
-            let ty = match &e.state {
-                EntityState::Done(Resolved::Const {
-                    value: Value::Type(t),
-                    ..
-                }) => Some(*t),
-                _ => None,
-            };
-
-            if let Some(t) = ty
-                && let TypeKind::Struct(s) = *self.ty.types.kind(t)
-                && self.ty.types.struct_info(s).poly_args.is_empty()
-                && self.ide_wants(span.file)
-                && laid_out.insert(s)
-            {
-                match self.layout_struct(s, span) {
-                    Ok(()) => unused_defaults.push((t, span)),
-                    Err(e) => errors.push(*e),
-                }
-            }
+        if !self.ide_audit_entities(0..declared, &mut audit) {
+            return audit.errors;
         }
 
         // The members `#add_context` declares are laid out with the context, which a program
@@ -225,10 +171,10 @@ impl Compiler {
             .filter(|span| self.ide_wants(span.file))
             && let Ok(t) = self.context_type(span)
             && let TypeKind::Struct(s) = *self.ty.types.kind(t)
-            && laid_out.insert(s)
+            && audit.laid_out.insert(s)
             && let Err(e) = self.layout_struct(s, span)
         {
-            errors.push(*e);
+            audit.errors.push(*e);
         }
 
         // The instances of polymorphic structs the program made are laid out when something needs
@@ -240,7 +186,7 @@ impl Compiler {
             .filter(|&s| {
                 let info = self.ty.types.struct_info(s);
 
-                !info.poly_args.is_empty() && !laid_out.contains(&s)
+                !info.poly_args.is_empty() && !audit.laid_out.contains(&s)
             })
             .map(|s| (s, self.ty.types.struct_info(s).span))
             .collect();
@@ -251,7 +197,7 @@ impl Compiler {
         );
 
         for (s, span) in instances {
-            if self.ide_wants(span.file) && laid_out.insert(s) {
+            if self.ide_wants(span.file) && audit.laid_out.insert(s) {
                 let _ = self.layout_struct(s, span);
             }
         }
@@ -263,32 +209,13 @@ impl Compiler {
         self.diag.warnings.truncate(before.1);
         self.diag.deferred_errors.truncate(before.2);
 
-        // Field defaults are evaluated when a value of the struct is first made, so a struct
-        // nothing uses has none: evaluate them for their facts (`void` in `t: Type = void` is a
-        // type either way), keeping quiet about their errors as compilation does.
-        unused_defaults.retain(|(t, _)| !self.ty.default_images.contains_key(t));
-        let quiet = (
-            self.ed.facts().map_or(0, |ide| ide.errors.len()),
-            self.diag.warnings.len(),
-            self.diag.deferred_errors.len(),
-        );
-
-        for (t, span) in unused_defaults {
-            let _ = self.default_initializer(t, span);
-        }
-
-        if let Some(ide) = self.ed.facts_mut() {
-            ide.errors.truncate(quiet.0);
-        }
-
-        self.diag.warnings.truncate(quiet.1);
-        self.diag.deferred_errors.truncate(quiet.2);
+        self.ide_evaluate_defaults(std::mem::take(&mut audit.types));
         let mut i = 0;
 
         while let Some(id) = self.pr.next_from(&mut i) {
             if let Err(stop) = self.check_not_stopped(self.proc(id).span) {
-                errors.push(*stop);
-                return errors;
+                audit.errors.push(*stop);
+                return audit.errors;
             }
 
             // Header classification resolves names and can run compile-time code. Apply
@@ -321,11 +248,27 @@ impl Compiler {
             }
 
             if let Err(e) = self.proc_func(id, span) {
-                errors.push(*e);
+                audit.errors.push(*e);
             }
         }
 
-        errors.extend(self.drain_bodies_lenient().map(|e| *e));
+        audit.errors.extend(self.drain_bodies_lenient().map(|e| *e));
+
+        // The bodies checked just now declare names of their own, and resolving one can ask
+        // for more bodies.
+        while declared < self.ns.entities.len() {
+            let made = declared..self.ns.entities.len();
+
+            declared = made.end;
+
+            if !self.ide_audit_entities(made, &mut audit) {
+                return audit.errors;
+            }
+
+            self.ide_evaluate_defaults(std::mem::take(&mut audit.types));
+            audit.errors.extend(self.drain_bodies_lenient().map(|e| *e));
+        }
+
         self.ide_note_bodiless(0);
         let mut failed: Vec<_> = self
             .pr
@@ -335,14 +278,116 @@ impl Compiler {
             .collect();
 
         failed.sort_by_key(|e| (e.span.file.0, e.span.start));
-        errors.extend(failed);
+        audit.errors.extend(failed);
 
         if let Some(ide) = self.ed.facts_mut() {
-            errors.append(&mut ide.take_errors());
+            audit.errors.append(&mut ide.take_errors());
         }
 
         let _ = self.ide_note_never_returns();
-        errors
+        audit.errors
+    }
+
+    /// Resolves the declarations among the entities numbered `ids` that nothing has used, those in
+    /// procedure bodies too, then lays out the structs they declare. `false` when the check was
+    /// stopped, whose error is then the last one.
+    pub(super) fn ide_audit_entities(
+        &mut self,
+        ids: std::ops::Range<usize>,
+        audit: &mut Declared,
+    ) -> bool {
+        for i in ids.clone() {
+            let id = EntityId(i as u32);
+
+            if let Err(stop) = self.check_not_stopped(self.entity(id).span) {
+                audit.errors.push(*stop);
+                return false;
+            }
+
+            let e = self.entity(id);
+            let (scope, span) = (e.scope, e.span);
+
+            if !matches!(e.kind, EntityKind::Decl { .. })
+                || !matches!(e.state, EntityState::Unresolved)
+                || !self.ide_wants(span.file)
+                || self.in_probed_expansion(scope)
+            {
+                continue;
+            }
+
+            // A record constant may depend on type_of of an earlier field.
+            // Match ordinary unreferenced checking: establish the containing
+            // record's fields before resolving its member constants.
+            let result = if let ScopeKind::Struct(t) = self.scope(scope).kind
+                && let TypeKind::Struct(s) = self.ty.types.kind(t).clone()
+            {
+                self.layout_struct(s, span)
+                    .and_then(|()| self.resolve_entity(id))
+            } else {
+                self.resolve_entity(id)
+            };
+
+            if let Err(e) = result {
+                audit.errors.push(*e);
+            }
+        }
+
+        // A struct with a member of an unknown type fails when it is laid out. Each struct is
+        // tried once: a layout that fails re-evaluates its member types, and what that
+        // creates (instances, bound constants) would otherwise be laid out in turn without end.
+        for i in ids {
+            let id = EntityId(i as u32);
+
+            if let Err(stop) = self.check_not_stopped(self.entity(id).span) {
+                audit.errors.push(*stop);
+                return false;
+            }
+
+            let e = self.entity(id);
+            let span = e.span;
+
+            if let EntityState::Done(Resolved::Const {
+                value: Value::Type(t),
+                ..
+            }) = e.state
+                && let TypeKind::Struct(s) = *self.ty.types.kind(t)
+                && self.ty.types.struct_info(s).poly_args.is_empty()
+                && self.ide_wants(span.file)
+                && audit.laid_out.insert(s)
+            {
+                match self.layout_struct(s, span) {
+                    Ok(()) => audit.types.push((t, span)),
+                    Err(e) => audit.errors.push(*e),
+                }
+            }
+        }
+
+        true
+    }
+
+    /// Field defaults are evaluated when a value of the struct is first made, so a struct
+    /// nothing uses has none: evaluates those of `types` for their facts (`void` in
+    /// `t: Type = void` is a type either way), keeping quiet about their errors as compilation
+    /// does.
+    fn ide_evaluate_defaults(&mut self, types: Vec<(TypeId, Span)>) {
+        let quiet = (
+            self.ed.facts().map_or(0, |ide| ide.errors.len()),
+            self.diag.warnings.len(),
+            self.diag.deferred_errors.len(),
+        );
+
+        for (t, span) in types {
+            if !self.ty.default_images.contains_key(&t) {
+                let _ = self.default_initializer(t, span);
+            }
+        }
+
+        if let Some(ide) = self.ed.facts_mut() {
+            ide.errors.truncate(quiet.0);
+        }
+
+        self.diag.warnings.truncate(quiet.1);
+        self.diag.deferred_errors.truncate(quiet.2);
     }
 
     /// Procedures without a body (`#foreign`, `#elsewhere`, `#compiler`): no body declares

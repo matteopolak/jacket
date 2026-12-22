@@ -146,3 +146,26 @@ fn the_types_a_polymorphic_parameter_stands_for_are_listed_in_one_order_whicheve
         );
     }
 }
+
+const ENUM_ALONE: &str = "Shared :: enum u32 {\n    IMPORTED :: 3;\n}\n";
+
+#[test]
+fn a_type_called_outside_any_body_is_colored_as_a_type_right_after_it_is_typed() {
+    let called = format!("{ENUM_ALONE}\n    Shared()");
+    let dir = project("called-type", &[("main.jai", ENUM_ALONE)]);
+    let (mut s, uri, _) = open_file(&dir, "main.jai");
+    let _ = s.diagnostics(&uri);
+    let _ = s.semantic_tokens(&uri);
+
+    replace(&mut s, &uri, 2, &called);
+
+    let fresh_dir = project("called-type-fresh", &[("main.jai", &called)]);
+    let (fresh, fresh_uri, _) = open_file(&fresh_dir, "main.jai");
+    let edited = kinds_on_line(&s, &uri, &called, "Shared()");
+
+    assert_eq!(
+        edited,
+        kinds_on_line(&fresh, &fresh_uri, &called, "Shared()")
+    );
+    assert!(edited.contains(&"4:Type".to_string()), "{edited:?}");
+}
