@@ -186,6 +186,60 @@ fn digests_of_one_program_agree_and_include_answers() {
     });
 }
 
+/// Each table the snapshots' programs leave empty is listed once a program fills it.
+#[test]
+fn a_digest_lists_the_rarely_filled_tables() {
+    big_stack(|| {
+        let dir = test_support::tmp::TempDir::new("ide-digest");
+        let entry = dir.path().join("main.jai");
+
+        std::fs::write(
+            dir.path().join("backing.jai"),
+            "pick :: (x: int) {}\npick :: (x: float) {}\n\
+             V :: struct { x: int; }\n\
+             operator + :: (a: V, b: V) -> V { return .{a.x + b.x}; }\n",
+        )
+        .unwrap();
+        std::fs::write(
+            &entry,
+            "using,only(pick) #import,file \"backing.jai\";\n\
+             #import \"Nowhere_To_Be_Found\";\n\
+             Color :: enum { RED; }\n\
+             B :: #import,file \"backing.jai\";\n\
+             broken :: () { local: int = missing(); local += 1; }\n\
+             main :: () { c: Color = .RED; v: B.V; v = v + v; pick(1); }\n",
+        )
+        .unwrap();
+        let digest = verify::facts_digest(
+            &compile(&entry, dir.path()).0,
+            &Naming {
+                root: dir.path().to_path_buf(),
+                library: Some(repo().join("stdlib")),
+                placed: false,
+            },
+            Vec::new(),
+        );
+
+        for name in [
+            "operator_homes",
+            "passed",
+            "failed_locals",
+            "inferred_expected",
+            "enum_decls",
+            "filter_targets",
+            "missing_modules",
+        ] {
+            let lines = digest.sections.iter().find(|(n, _)| n == name);
+
+            assert!(
+                lines.is_some_and(|(_, lines)| !lines.is_empty()),
+                "{name}: {}",
+                digest.render()
+            );
+        }
+    });
+}
+
 /// Writes the digest of every example and compiler regression program to `JAIC_DIGEST_DIR`, one
 /// file each, so two builds of the compiler can be compared with `diff -r`: a change that only
 /// reorganizes how facts are stored must leave every file as it was.

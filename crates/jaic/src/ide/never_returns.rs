@@ -208,12 +208,14 @@ impl Compiler {
 
     /// Compute the procedures that never return from what the analysis checked, and record the
     /// code after a call to one as dead in the bodies analysed. See the module documentation.
-    /// What was recorded by the last run is taken back first. Returns whether the set differs
-    /// from that run's, so that what is dead elsewhere may differ too.
+    /// What was recorded by the last run is taken back first. Returns whether what is dead
+    /// differs from before, so that it may differ outside what was edited.
     pub(crate) fn ide_note_never_returns(&mut self) -> bool {
         let Some(mut ide) = self.ed.stop() else {
             return false;
         };
+
+        let before: HashSet<_> = ide.dead_run_sites().collect();
 
         ide.dead_runs.retract(Owner::Exits);
 
@@ -280,13 +282,8 @@ impl Compiler {
         self.record_dead_after_exits(&mut ide, &candidates, &never);
         ide.owner = owner;
 
-        let mut found: Vec<ProcId> = never.into_iter().collect();
+        let changed = before != ide.dead_run_sites().collect();
 
-        found.sort_unstable_by_key(|id| id.0);
-
-        let changed = ide.never_returns != found;
-
-        ide.never_returns = found;
         self.ed.resume(ide);
         changed
     }

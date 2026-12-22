@@ -494,11 +494,125 @@ fn accumulator_sections<'a>(
     ]
 }
 
+/// Each field of the facts is named, so that one added to them does not compile until
+/// `facts_digest` lists it or it is said here to have nothing to compare.
+fn compared_or_not(facts: &crate::ide::IdeFacts) {
+    let crate::ide::IdeFacts {
+        // Listed above and below, through what reads them.
+        refs: _,
+        scopes: _,
+        calls: _,
+        call_spans: _,
+        visible_calls: _,
+        expansion_notes: _,
+        expansion_clock: _,
+        insert_sources: _,
+        interpolation_notes: _,
+        note_reader_notes: _,
+        skipped: _,
+        static_branches: _,
+        body_evals: _,
+        dead_runs: _,
+        exprs: _,
+        casts: _,
+        used: _,
+        used_imports: _,
+        receivers: _,
+        instances: _,
+        fields: _,
+        member_uses: _,
+        members_by_position: _,
+        refused: _,
+        receiver_sets: _,
+        callees: _,
+        for_expansions: _,
+        loop_hints: _,
+        expanded_macros: _,
+        macro_returners: _,
+        selected_polymorphs: _,
+        type_names: _,
+        param_names: _,
+        failed_runs: _,
+        stand_ins: _,
+        stand_in_members: _,
+        sketch_signatures: _,
+        lifetime_bodies: _,
+        addr_taken: _,
+        operator_homes: _,
+        passed: _,
+        failed_locals: _,
+        inferred_expected: _,
+        enum_decls: _,
+        filter_targets: _,
+        missing_modules: _,
+        // The errors the caller passes in, which a caller of an audit or an edit keeps itself.
+        errors: _,
+        audited: _,
+        provisional_errors: _,
+        parse_errors: _,
+        forgotten_errors: _,
+        shadowed: _,
+        // What the facts were asked to record, and how.
+        under: _,
+        virtual_root: _,
+        outside: _,
+        files: _,
+        wanted: _,
+        keep_insert_text: _,
+        output: _,
+        lint: _,
+        untrusted: _,
+        trees: _,
+        rebase_runs: _,
+        // How a check or an edit keeps its own books: they differ with the order things were done in,
+        // and what they decide shows in the facts above.
+        failed_body_lits: _,
+        failed_index: _,
+        failed_dirty: _,
+        failures: _,
+        probes: _,
+        probed_by: _,
+        lookups: _,
+        gone: _,
+        forgotten_uses: _,
+        polymorph_summaries: _,
+        failed_exprs: _,
+        failed_entities: _,
+        closed_calls: _,
+        ran_funcs: _,
+        ran_procs: _,
+        run_failed: _,
+        tried_instances: _,
+        needed_bodies: _,
+        untracked_duplicates: _,
+        sketch_runs: _,
+        sketched: _,
+        assigned: _,
+        ainfo_notes: _,
+        ainfo_clock: _,
+        // Only set while something is checked.
+        owner: _,
+        last_entity: _,
+        last_using_member: _,
+        sketch_root: _,
+        sketching: _,
+        sketch_types: _,
+        sketch_tried: _,
+        // Recorded for lints, whose findings are compared themselves.
+        lifetime_globals: _,
+        lifetime_procedure_globals: _,
+        lifetime_reach: _,
+        lifetime_files: _,
+    } = facts;
+}
+
 /// The sorted facts `compiler` recorded, and the `errors` given.
 pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Digest {
     let Some(ide) = c.ed.facts() else {
         return Digest::default();
     };
+
+    compared_or_not(ide);
     let scopes = scope_spans(c);
     let span = |s: &Span| span_name(c, naming, *s);
     let ty = |t: &TypeId| c.ty.types.name(*t);
@@ -626,6 +740,59 @@ pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Diges
             ide.member_uses
                 .iter()
                 .map(|(a, b)| format!("{} {}", span(a), span(b)))
+                .collect(),
+        ),
+        (
+            "operator_homes",
+            ide.operator_home_spans()
+                .filter_map(|s| ide.operator_home(s).map(|h| (s, h)))
+                .map(|(s, h)| format!("{} {h:?}", span(&s)))
+                .collect(),
+        ),
+        (
+            "passed",
+            ide.passed_sites()
+                .filter_map(|s| ide.passed_params(s).map(|p| (s, p)))
+                .map(|(s, p)| format!("{} {p:?}", span(&s)))
+                .collect(),
+        ),
+        (
+            "failed_locals",
+            ide.failed_locals.iter().map(|e| format!("{e:?}")).collect(),
+        ),
+        (
+            "inferred_expected",
+            ide.inferred_expected
+                .iter()
+                .map(|(s, types)| {
+                    let types: Vec<String> = types.iter().map(ty).collect();
+
+                    format!("{} {}", span(s), types.join(" "))
+                })
+                .collect(),
+        ),
+        // A library's type declaration restored from the cache records none (the query falls
+        // back to the member's entity), so only the recorded files' are compared.
+        (
+            "enum_decls",
+            ide.enum_decls
+                .iter()
+                .filter(|(_, s)| c.ide_wants_now(s.file))
+                .map(|((_, name), s)| format!("{} {}", span(s), name.as_str()))
+                .collect(),
+        ),
+        (
+            "filter_targets",
+            ide.filter_targets
+                .iter()
+                .map(|(s, ids)| format!("{} {ids:?}", span(s)))
+                .collect(),
+        ),
+        (
+            "missing_modules",
+            ide.missing_modules
+                .iter()
+                .map(|((_, s), m)| format!("{} {}", span(s), m.error.message))
                 .collect(),
         ),
         ("refused", ide.refused.iter().map(span).collect()),

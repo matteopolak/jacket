@@ -5,7 +5,7 @@ use crate::source::{FileId, Span};
 
 /// `member_uses` by the file of the use, sorted by start, with the longest use's length.
 #[derive(Default)]
-pub(super) struct MemberIndex {
+pub(in crate::ide) struct MemberIndex {
     /// How many of `member_uses` are in the index: uses are only added, so a different count
     /// means it is rebuilt.
     pub(super) built: usize,

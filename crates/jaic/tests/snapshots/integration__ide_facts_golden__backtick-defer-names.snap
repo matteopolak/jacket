@@ -97,6 +97,19 @@ tests/compiler/regressions/backtick-defer-names.jai:270..275 [..] s64
 ## instances (0)
 ## fields (0)
 ## member_uses (0)
+## operator_homes (0)
+## passed (6)
+tests/compiler/regressions/backtick-defer-names.jai:126..152 ["array", "item"]
+tests/compiler/regressions/backtick-defer-names.jai:162..174 ["memory"]
+tests/compiler/regressions/backtick-defer-names.jai:212..224 []
+tests/compiler/regressions/backtick-defer-names.jai:258..297 ["arg"]
+tests/compiler/regressions/backtick-defer-names.jai:303..316 ["format_string"]
+tests/compiler/regressions/backtick-defer-names.jai:76..84 ["T"]
+## failed_locals (0)
+## inferred_expected (0)
+## enum_decls (0)
+## filter_targets (0)
+## missing_modules (0)
 ## refused (0)
 ## receiver_sets (1)
 tests/compiler/regressions/backtick-defer-names.jai:270..275 [Value(T([..] s64))]

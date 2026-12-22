@@ -217,6 +217,32 @@ tests/compiler/regressions/dead-code-elimination.jai:1798..1802 stdlib/Compiler/
 tests/compiler/regressions/dead-code-elimination.jai:1928..1949 stdlib/Compiler/contract-records.jai
 tests/compiler/regressions/dead-code-elimination.jai:1954..1966 stdlib/Compiler/contract-records.jai
 tests/compiler/regressions/dead-code-elimination.jai:2061..2064 stdlib/Compiler/contract-records.jai
+## operator_homes (0)
+## passed (14)
+tests/compiler/regressions/dead-code-elimination.jai:1358..1390 ["name"]
+tests/compiler/regressions/dead-code-elimination.jai:1407..1427 ["w"]
+tests/compiler/regressions/dead-code-elimination.jai:1513..1542 ["options", "w"]
+tests/compiler/regressions/dead-code-elimination.jai:1548..1575 ["w"]
+tests/compiler/regressions/dead-code-elimination.jai:1581..1608 ["data", "w"]
+tests/compiler/regressions/dead-code-elimination.jai:1664..1691 []
+tests/compiler/regressions/dead-code-elimination.jai:1844..1869 ["w"]
+tests/compiler/regressions/dead-code-elimination.jai:1901..1967 ["arg"]
+tests/compiler/regressions/dead-code-elimination.jai:1908..1927 []
+tests/compiler/regressions/dead-code-elimination.jai:2031..2066 ["arg"]
+tests/compiler/regressions/dead-code-elimination.jai:2038..2065 ["source", "mode"]
+tests/compiler/regressions/dead-code-elimination.jai:2088..2111 ["arg"]
+tests/compiler/regressions/dead-code-elimination.jai:2095..2104 ["x"]
+tests/compiler/regressions/dead-code-elimination.jai:2117..2130 ["format_string"]
+## failed_locals (0)
+## inferred_expected (5)
+tests/compiler/regressions/dead-code-elimination.jai:1456..1465 Output_Type
+tests/compiler/regressions/dead-code-elimination.jai:1721..1729 Kind
+tests/compiler/regressions/dead-code-elimination.jai:1798..1802 Completion_Error_Code
+tests/compiler/regressions/dead-code-elimination.jai:1954..1966 enum
+tests/compiler/regressions/dead-code-elimination.jai:2061..2064 enum
+## enum_decls (0)
+## filter_targets (0)
+## missing_modules (0)
 ## refused (0)
 ## receiver_sets (5)
 tests/compiler/regressions/dead-code-elimination.jai:1441..1452 [Value(T(Build_Options))]

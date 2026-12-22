@@ -453,7 +453,36 @@ impl super::lifetimes::LifetimeBody {
                             f(deferred);
                         }
                     }
-                    _ => {}
+                    // The header a call contract names moves with the syntax (`facts_syntax`);
+                    // the others hold no place in the source.
+                    E::CallContract {
+                        ..
+                    }
+                    | E::EmptyDescriptor {
+                        ..
+                    }
+                    | E::ContextSet {
+                        ..
+                    }
+                    | E::ContextRead {
+                        ..
+                    }
+                    | E::ContextAlias {
+                        ..
+                    }
+                    | E::Copy {
+                        ..
+                    }
+                    | E::IntegerBinary {
+                        ..
+                    }
+                    | E::Index {
+                        ..
+                    }
+                    | E::Indirect {
+                        ..
+                    }
+                    | E::Barrier => {}
                 }
             }
         }
