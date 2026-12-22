@@ -42,6 +42,10 @@ pub(super) struct ReadState {
     type_table: bool,
     /// Checked code has a description of a record, so it can have an untyped pointer to one.
     described: bool,
+    /// The types `Compiler::record_reach` has seen and still has to look at. Kept between calls,
+    /// as it is asked about every type that is converted or reflected.
+    seen: HashSet<TypeId>,
+    next: Vec<TypeId>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -461,8 +465,12 @@ impl Compiler {
 
     fn record_reach(&mut self, ty: TypeId) -> Reach {
         let mut reach = Reach::default();
-        let mut seen = HashSet::default();
-        let mut next = vec![ty];
+        let reads = &mut self.meta.export.record_reads;
+        let mut seen = std::mem::take(&mut reads.seen);
+        let mut next = std::mem::take(&mut reads.next);
+
+        seen.clear();
+        next.push(ty);
 
         while let Some(ty) = next.pop() {
             if !seen.insert(ty) {
@@ -496,6 +504,10 @@ impl Compiler {
             }
         }
 
+        let reads = &mut self.meta.export.record_reads;
+
+        reads.seen = seen;
+        reads.next = next;
         reach
     }
 
