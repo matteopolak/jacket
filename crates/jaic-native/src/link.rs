@@ -8,6 +8,7 @@ use jaic::target::Target as BuildTarget;
 use jaic_toolchain::Overrides;
 use jaic_toolchain::linker::{find_linker, find_sanitizer_driver};
 
+use super::c_libraries;
 use super::link_options;
 use super::linker::{
     check_sanitizer_target, library_args, link_failure, linker_not_run, pdb_args, remove_old_pdb,
@@ -434,7 +435,7 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
             return if out.status.success() {
                 Ok(())
             } else {
-                Err(link_failure(&ld.program, &out))
+                Err(with_library_notes(link_failure(&ld.program, &out), request))
             };
         }
     }
@@ -457,7 +458,30 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
 
         Ok(())
     } else {
-        Err(link_failure(&linker_found.program, &out))
+        Err(with_library_notes(
+            link_failure(&linker_found.program, &out),
+            request,
+        ))
+    }
+}
+
+/// A cross link's failure, with what is known about the libraries it did not find.
+fn with_library_notes(failure: String, request: &LinkRequest) -> String {
+    match request
+        .target
+        .filter(|target| *target != BuildTarget::host())
+    {
+        Some(target) => {
+            let notes = c_libraries::missing_note(
+                &failure,
+                request.libraries,
+                target,
+                request.cross_library_dirs,
+            );
+
+            failure + &notes
+        }
+        None => failure,
     }
 }
 

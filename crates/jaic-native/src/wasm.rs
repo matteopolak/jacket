@@ -18,7 +18,7 @@ const STACK_SIZE: u64 = 8 << 20;
 
 /// The libraries `tools/bindings/sources.json` builds from source. A wasm program links each from an archive: no
 /// page or WASI runtime provides one as a host import.
-const BUILT_FROM_SOURCE: &[&str] = &[
+pub(crate) const BUILT_FROM_SOURCE: &[&str] = &[
     "SDL2",
     "binding_callback_context",
     "freetype",

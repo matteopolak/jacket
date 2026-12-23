@@ -35,6 +35,8 @@ A build never uses another target's declarations: without a build for its own ta
 | no recipe writes it | ``jacket has no recipe for `Tiny`, so no jacket command builds it`` |
 | no shipped recipe writes it, and `JACKET_RECIPES` is set | ``if a recipe in JACKET_RECIPES writes `Tiny`, run `jacket dep sync <file> --target <target>` `` |
 
+A C library of a standard library module (`stb_image`, `SDL2`, ...) has no recipe. When a cross link does not find one, the linker's error is followed by ``jacket has no build of `stb_image` for <target> and no recipe for it, so no jacket command builds it`` and how to supply it.
+
 `jacket dep sync <file>` builds only what that program imports and needs no `jacket.toml`; `jaic <file>` reads what it built. Under `jacket build` in a project the command has no `<file>`.
 
 ```sh

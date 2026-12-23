@@ -49,6 +49,7 @@ mod allocator;
 #[cfg(target_os = "macos")]
 mod apple_ld;
 pub mod backend;
+mod c_libraries;
 pub mod codeview_names;
 mod faster_link;
 mod freestanding;
