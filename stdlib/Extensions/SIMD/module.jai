@@ -91,7 +91,7 @@ f64x4 :: Vector(float64, 4);
 // Making and moving vectors
 
 // Every lane set to `value`.
-splat :: ($V: Type, value: V.T) -> V #modify {
+splat :: inline ($V: Type, value: V.T) -> V #modify {
     return is_vector(V);
 } {
     result: V = ---;
