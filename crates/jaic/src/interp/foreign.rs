@@ -674,6 +674,15 @@ impl Interp {
             }
 
             let foreign = &program.foreigns[id.0 as usize];
+
+            if let Some(message) = self.one_system_library(program, foreign) {
+                let mut trap = self.trap::<()>(message).unwrap_err();
+
+                trap.kind = Some(TrapKind::Unavailable);
+
+                return Err(trap);
+            }
+
             let from = foreign
                 .library
                 .map(|l| &program.libraries[l])
@@ -778,6 +787,31 @@ impl Interp {
         }
 
         Ok(result)
+    }
+
+    /// The message for a call, in code built for another system, of a library that only
+    /// that system has ([`ONE_SYSTEM_LIBRARIES`]).
+    #[cold]
+    fn one_system_library(&self, program: &Program, foreign: &ir::Foreign) -> Option<String> {
+        if !self.compile_time || !program.cross_target {
+            return None;
+        }
+
+        let library = &program.libraries[foreign.library?].name;
+        let (_, module, system, name, machine) = ONE_SYSTEM_LIBRARIES
+            .iter()
+            .find(|(one, ..)| one == library)?;
+
+        (program.target_os == Some(*system) && crate::sema::compiler_host().0 != *system).then(
+            || {
+                format!(
+                    "foreign procedure `{}` is not available here: `{module}` for {name} uses a \
+                 library that only {machine} has, and this `#run` is compiled for {name}; \
+                 `#run,host` runs the code on this machine, with its own `{module}`",
+                    foreign.symbol
+                )
+            },
+        )
     }
 
     /// What to add to the error for a call that cannot be answered in a cross build:
@@ -1201,6 +1235,16 @@ mod native_handoff_tests {
         }
     }
 }
+
+/// The libraries of the standard library that exist on one system only, and that compile-time
+/// code can reach through a module: library, module, system, its name, the machine that has it.
+const ONE_SYSTEM_LIBRARIES: [(&str, &str, crate::target::TargetOs, &str, &str); 1] = [(
+    "native/portable_watch",
+    "File_Watcher",
+    crate::target::TargetOs::MacOS,
+    "macOS",
+    "a Mac",
+)];
 
 /// Whether the library of foreign procedure `id` is one of the system's.
 fn foreign_is_system(program: &Program, id: ForeignId) -> bool {

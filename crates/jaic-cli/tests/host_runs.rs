@@ -428,6 +428,50 @@ fn a_target_only_foreign_procedure_is_unavailable_at_compile_time() {
     }
 }
 
+/// The library behind `File_Watcher` on macOS is built on Macs only: a plain `#run` elsewhere
+/// says so and names `#run,host`, which watches with this machine's own `File_Watcher`.
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn a_watch_in_a_run_built_for_macos_points_to_run_host() {
+    let directory = TempDir::new("host-watch");
+    let check = |run: &str| {
+        std::fs::write(
+            directory.join("watch.jai"),
+            format!(
+                "#import \"Basic\";\n#import \"File_Watcher\";\n\
+                 changed :: (w: *File_Watcher(void), c: *File_Change, d: *void) {{}}\n\
+                 {run} {{\n    w: File_Watcher(void);\n    assert(init(*w, changed));\n    \
+                 assert(add_directories(*w, \".\"));\n    deinit(*w);\n}}\nmain :: () {{}}\n"
+            ),
+        )
+        .unwrap();
+
+        test_support::jaic!()
+            .args(["-check", "watch.jai", "-os", "macos"])
+            .current_dir(directory.path())
+            .output()
+            .unwrap()
+    };
+    let plain = check("#run");
+    let stderr = String::from_utf8_lossy(&plain.stderr);
+
+    assert!(!plain.status.success(), "{stderr}");
+    assert!(
+        stderr.contains("`File_Watcher` for macOS uses a library that only a Mac has")
+            && stderr.contains("`#run,host`")
+            && !stderr.contains("just build"),
+        "{stderr}"
+    );
+
+    let host = check("#run,host");
+
+    assert!(
+        host.status.success(),
+        "{}",
+        String::from_utf8_lossy(&host.stderr)
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn starting_a_windows_process_is_unavailable_at_compile_time_elsewhere() {
