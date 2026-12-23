@@ -164,7 +164,15 @@ impl Compiler {
         );
 
         // A library jacket builds is absent until it has been fetched and built.
-        if name.starts_with(&format!("{}/Bindings/", crate::STDLIB_EXTENSIONS_DIR)) {
+        if let Some(library) = name.strip_prefix("Extensions/Bindings/") {
+            if let Some(bindings) = self.unfilled_bindings(library, from_dir) {
+                return d.with_help(format!(
+                    "this installation lacks the library its own module imports; run `jacket dep fill {} --out {}`",
+                    library.to_lowercase(),
+                    bindings.display()
+                ));
+            }
+
             let target = self.options.target();
             let flag = if self.options.is_cross_build() {
                 format!(" --target {target}")
@@ -198,6 +206,20 @@ impl Compiler {
         d.with_help(
             "a module of your own goes in a `modules` folder next to the main file, or in a directory passed with `-import_dir`",
         )
+    }
+
+    /// The folder of shipped libraries that should hold `library`: when a module of the standard library in `from_dir`
+    /// imports it and the project asks for no version of its own. A checkout holds it only once it has been filled.
+    fn unfilled_bindings(&self, library: &str, from_dir: &Path) -> Option<PathBuf> {
+        let stdlib = self.options.stdlib_root()?;
+        let own = self.src.canon(from_dir).starts_with(self.src.canon(stdlib));
+        let pinned = &self.options.bindings().pinned;
+
+        if !own || pinned.iter().any(|name| name.eq_ignore_ascii_case(library)) {
+            return None;
+        }
+
+        Some(stdlib.parent()?.join("bindings"))
     }
 
     /// A directory near `from_dir` (it, its parents up to three levels, and their immediate

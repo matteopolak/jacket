@@ -716,6 +716,52 @@ fn a_library_shipped_beside_the_stdlib_is_imported() {
     );
 }
 
+/// A module of the standard library imports a library the installation ships, which a checkout holds only once it has
+/// been filled: the help is the command that fills it. A project's own import is built by the project.
+#[cfg(unix)]
+#[test]
+fn a_shipped_library_a_checkout_lacks_names_the_command_that_builds_it() {
+    let install = test_support::TempDir::new("unfilled-checkout");
+
+    std::os::unix::fs::symlink(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stdlib"),
+        install.path().join("stdlib"),
+    )
+    .unwrap();
+
+    let said = |module: &str| {
+        let program = install.path().join("main.jai");
+
+        std::fs::write(
+            &program,
+            format!("#import \"{module}\";\nmain :: () {{}}\n"),
+        )
+        .unwrap();
+
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_jaic"))
+            .arg(&program)
+            .args(["-check", "-target", "aarch64-apple-macosx11.0"])
+            .env("JAIC_STDLIB", install.path().join("stdlib"))
+            .output()
+            .unwrap();
+
+        assert!(!output.status.success());
+        stderr(&output)
+    };
+    let fill = format!(
+        "jacket dep fill metal --out {}",
+        install.path().join("bindings").display()
+    );
+    let imported = said("Metal");
+
+    assert!(imported.contains(&fill), "{imported}");
+    assert!(!imported.contains("jacket dep sync"), "{imported}");
+
+    let direct = said("Extensions/Bindings/Metal");
+
+    assert!(direct.contains("jacket dep sync"), "{direct}");
+}
+
 /// Each target has its own build of a library: the project's for it, else the shipped one,
 /// which never stands for a version the project pins.
 #[test]
