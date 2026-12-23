@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-import benchgen
+from bench import benchgen
 
 TYPE_ERROR = 'BENCH_WRONG : int : "not an int";\n'
 ERROR_NAME = 'BENCH_WRONG'

@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-import jaistats
+from bench import jaistats
 
 
 @dataclass(frozen=True)

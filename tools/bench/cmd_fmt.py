@@ -9,7 +9,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-import benchgen
+from bench import benchgen
 from bench import common
 from bench.common import Defaults
 from bench.results import ROOT, Report, Result, checkout_info

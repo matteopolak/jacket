@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
-import scalegen
+from bench import scalegen
 from bench.gate import FLAGS, IREFS
 from toolkit.cli import add_jaic_argument
 from toolkit.repo import ROOT, cargo_binary

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-import benchgen
+from bench import benchgen
 from bench.results import ROOT
 from repo_output import upstream_root
 

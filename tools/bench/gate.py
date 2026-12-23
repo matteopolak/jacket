@@ -125,7 +125,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
-import benchgen
+from bench import benchgen
 from bench.sandbox import Sandbox
 from bench.workloads import native_libs_dir
 from bench.sandbox import environment as sandbox_environment

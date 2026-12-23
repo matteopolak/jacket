@@ -1,10 +1,13 @@
 import json
 import os
+import sys
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
+from toolkit.repo import ROOT
 from bench import workloads
 
 
@@ -136,6 +139,14 @@ class NativeLibsDirTests(unittest.TestCase):
             self.assertEqual(library_compare.native_libraries({})['JAIC_NATIVE_LIBS'], str(built))
             compiler = mock.Mock(path=Path(tmp) / 'bin' / 'jaic')
             self.assertIn(built.parent, cmd_compile.install_reads(compiler))
+
+
+class SandboxedCompilerTests(unittest.TestCase):
+    def test_the_compile_benchmark_imports_with_only_tools_on_the_path(self):
+        done = subprocess.run([sys.executable, '-c', 'import bench.cmd_compile'], cwd=ROOT / 'tools',
+                              capture_output=True, text=True, encoding='utf-8')
+
+        self.assertEqual(done.returncode, 0, done.stderr)
 
 
 if __name__ == '__main__':

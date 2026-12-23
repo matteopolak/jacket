@@ -11,7 +11,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Protocol
 
-import benchgen
+from bench import benchgen
 from corpus import upstream_manifest
 from bench.dialects import Mode
 from repo_output import host_platform, output_dir, upstream_root
