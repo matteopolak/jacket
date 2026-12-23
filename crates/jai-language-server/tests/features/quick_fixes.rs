@@ -139,7 +139,10 @@ fn an_open_jailint_toml_configures_the_lints() {
     );
 
     assert!(
-        published.iter().all(|m| m["params"]["uri"] == settings),
+        published
+            .iter()
+            .filter(|m| m["method"] == "textDocument/publishDiagnostics")
+            .all(|m| m["params"]["uri"] == settings),
         "typing must not apply settings: {published:?}"
     );
     let published = notify(
