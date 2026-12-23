@@ -49,6 +49,8 @@ Session :: struct {
     target_os: Operating_System_Tag;
     allocator: Allocator;
     allocations: [..] Owned_Allocation;
+    // The `u8` of the arrays that stand in for a `long double` wider than 8 bytes; an array of it is one.
+    extended_float_byte: *void;
     arrays: [..] Owned_Array;
     scope_states: [..] Scope_State;
     // Records that C aligns beyond their members with an attribute on the whole record.

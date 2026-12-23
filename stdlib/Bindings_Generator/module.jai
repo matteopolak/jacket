@@ -68,6 +68,12 @@
 // the alignment on a member, which does. The generator warns about each function, method and
 // callback type that takes such a record by value on an Arm target; pass it by pointer through C code.
 //
+// ## `long double`
+//
+// Where the target's `long double` is wider than 8 bytes, a record member or pointee of it is `[size] u8` with
+// the C alignment on the member, so the record's layout is C's. A function that passes one by value is left
+// out and reported: C passes it in registers or stack slots of its own.
+//
 // ## Changing the generator
 //
 // Change metadata construction and its tests together. Declarations come from the constructed table, and optional helpers call the same slots. Methods flagged `.VIRTUAL` get `virtual_`-prefixed foreign labels in `stdlib/internal/developer-tools/binding-declaration-emission.jai`. Add native C++ fixtures under `stdlib/Bindings_Generator/tests/driven/` that call the generated slots, not only check the text.

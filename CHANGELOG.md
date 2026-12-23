@@ -189,6 +189,10 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - The memory debugger's leak report no longer hides leaks behind false pointers on 32-bit targets.
 - `BuildCpp` output move failures name both files and say whether another process holds them.
 
+#### Bindings
+
+- `Bindings_Generator` binds a wide `long double` in records and pointers instead of stopping.
+
 #### Tools and editors
 
 - `jacket test` reports a broken declaration that nothing in a doc example calls.

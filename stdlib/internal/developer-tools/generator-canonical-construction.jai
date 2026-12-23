@@ -801,6 +801,8 @@ gm_build_type :: (native: CXType, cur: CXCursor, accurate: bool, depth: int, sup
         return result;
     }
 
+    if native.kind == .LongDouble return gm_apply_qualifiers(gm_extended_float_storage(native), native);
+
     spelling := clang_getTypeSpelling(native);
 
     defer clang_disposeString(spelling);
@@ -824,13 +826,10 @@ gm_build_function_type :: (cur: CXCursor, native: CXType, function: *Function, a
     if !session return null;
 
     objc := accurate && (cur.kind == .ObjCInstanceMethodDecl || cur.kind == .ObjCClassMethodDecl);
-    if native.kind != .FunctionProto && native.kind != .FunctionNoProto && !objc {
-        gm_construction_error("function type construction needs a native function type");
-        return null;
-    }
-
     result := Generator_Session.new_owned(session, Function_Type);
     return_native := ifx objc then clang_getCursorResultType(cur) else clang_getResultType(native);
+
+    if gm_refuses_signature(cur, native, return_native, objc) return null;
 
     result.return_type = gm_build_type(return_native, cur, true, depth + 1, supplied, use_supplied, return_array_dimension);
     if !result.return_type return null;

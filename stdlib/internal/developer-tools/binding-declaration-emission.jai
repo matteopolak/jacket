@@ -193,6 +193,10 @@ binding_ordinary_declaration :: (builder: *String_Builder, declaration: *Declara
         }
     }
 
+    if field_alignment == 0 && declaration.field_alignment > 0 && scope && scope.kind == .STRUCT && gm_is_extended_float_storage(type) {
+        field_alignment = declaration.field_alignment;
+    }
+
     if field_alignment > 0 print_to_builder(builder, " #align %", field_alignment);
     if declaration.bitfield_width > 0 print_to_builder(builder, " /* % bits */", declaration.bitfield_width);
 
