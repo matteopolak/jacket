@@ -245,11 +245,35 @@ pub fn check_sanitizer_target(target: Option<BuildTarget>) -> Result<(), String>
     Ok(())
 }
 
+/// The folders libraries are looked up in by name. [`SearchDirs::current`] reads the process's
+/// registry once; a caller that must not depend on it builds its own.
+///
+/// ```ignore
+/// let dirs = SearchDirs::current();
+/// ```
+#[derive(Clone, Debug, Default)]
+pub(super) struct SearchDirs {
+    /// Those a metaprogram added, which the linker is told of too.
+    pub added: Vec<PathBuf>,
+    /// The added ones, then the driver's.
+    pub all: Vec<PathBuf>,
+}
+
+impl SearchDirs {
+    pub(super) fn current() -> Self {
+        Self {
+            added: jaic::interp::extra_library_dirs(),
+            all: jaic::interp::library_dirs(),
+        }
+    }
+}
+
 /// Linker inputs for one Jai library reference. `cross`: the target is not the host, so the
 /// host's library directories (Homebrew, native-libs builds, frameworks) do not apply.
 /// `helpers`: the compiler's own helper libraries do ([`uses_compiler_helpers`]). `cross_dirs`:
 /// where libraries built for the target are. `frameworks`: the folder of the Apple frameworks the
-/// target links (the host's, or an iOS SDK's), whose names link with `-framework`.
+/// target links (the host's, or an iOS SDK's), whose names link with `-framework`. `dirs`: the
+/// folders names are looked up in.
 ///
 /// [`uses_compiler_helpers`]: crate::link::uses_compiler_helpers
 pub(super) fn library_args(
@@ -259,6 +283,7 @@ pub(super) fn library_args(
     helpers: bool,
     cross_dirs: &[PathBuf],
     frameworks: Option<&Path>,
+    dirs: &SearchDirs,
 ) -> Result<Vec<LinkArg>, String> {
     let name = lib.name.as_str();
 
@@ -340,7 +365,7 @@ pub(super) fn library_args(
         // Not beside the source: a helper the compiler provides (the crash runtime) is found
         // by file name in the library directories, as the interpreter does.
         if name.contains('/') && helpers {
-            for lib_dir in jaic::interp::library_dirs() {
+            for lib_dir in &dirs.all {
                 for candidate in &candidates {
                     let full = lib_dir.join(candidate);
 
@@ -361,7 +386,7 @@ pub(super) fn library_args(
 
         // A path is never a system library name: report it instead of a confusing `-l`.
         if name.contains('/') {
-            let searched = jaic::interp::library_dirs();
+            let searched = &dirs.all;
             let elsewhere = if searched.is_empty() {
                 String::new()
             } else {
@@ -393,7 +418,7 @@ pub(super) fn library_args(
     if linker == Linker::Msvc && !cross {
         let bare = name.strip_prefix("lib").unwrap_or(name);
 
-        for dir in jaic::interp::library_dirs() {
+        for dir in &dirs.all {
             let archive = dir.join(format!("{bare}.lib"));
 
             if archive.exists() {
@@ -421,7 +446,8 @@ pub(super) fn library_args(
         // Import libraries of system DLLs (`kernel32`, `user32`...) come with the toolchain.
         // Windows file names ignore case, but a MinGW toolchain on Linux or macOS has
         // `libgdi32.a`, not `libGdi32.a`, and its names are all lowercase.
-        let mut args: Vec<LinkArg> = jaic::interp::extra_library_dirs()
+        let mut args: Vec<LinkArg> = dirs
+            .added
             .iter()
             .map(|d| LinkArg::SearchDir(d.display().to_string()))
             .collect();
@@ -442,7 +468,7 @@ pub(super) fn library_args(
 
     // Built third-party libraries link statically, so the executable is self-contained.
     if !cross {
-        for dir in jaic::interp::library_dirs() {
+        for dir in &dirs.all {
             let archive = dir.join(format!("lib{name}.a"));
 
             if archive.exists() {
@@ -453,14 +479,15 @@ pub(super) fn library_args(
 
     // Directories a metaprogram added (`compiler_add_library_search_directory`). A shared library
     // found there is loaded from there at run time too, so the program records them as rpaths.
-    let mut args: Vec<LinkArg> = jaic::interp::extra_library_dirs()
+    let mut args: Vec<LinkArg> = dirs
+        .added
         .iter()
         .map(|d| LinkArg::SearchDir(d.display().to_string()))
         .collect();
 
     if linker == Linker::Unix && !cross {
         args.extend(
-            jaic::interp::extra_library_dirs()
+            dirs.added
                 .iter()
                 .map(|d| LinkArg::Rpath(d.display().to_string())),
         );

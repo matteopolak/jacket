@@ -12,8 +12,8 @@ use jaic_toolchain::linker::{find_linker, find_sanitizer_driver};
 use super::c_libraries;
 use super::link_options;
 use super::linker::{
-    check_sanitizer_target, library_args, link_failure, linker_not_run, pdb_args, remove_old_pdb,
-    render_link_arg,
+    SearchDirs, check_sanitizer_target, library_args, link_failure, linker_not_run, pdb_args,
+    remove_old_pdb, render_link_arg,
 };
 use super::options::Sanitize;
 use super::toolchain::{command, lookup};
@@ -98,7 +98,15 @@ fn library_group(
     cross_dirs: &[PathBuf],
     frameworks: Option<&Path>,
 ) -> Result<Vec<LinkArg>, String> {
-    let mut args = library_args(lib, toolchain, cross, helpers, cross_dirs, frameworks)?;
+    let mut args = library_args(
+        lib,
+        toolchain,
+        cross,
+        helpers,
+        cross_dirs,
+        frameworks,
+        &SearchDirs::current(),
+    )?;
 
     if lib.link_always
         && toolchain.linker == Linker::Unix

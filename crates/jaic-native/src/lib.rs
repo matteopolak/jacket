@@ -126,7 +126,7 @@ mod tests {
 
     use super::*;
     use crate::link::{LinkArg, order_link_groups, toolchain_for, uses_compiler_helpers};
-    use crate::linker::{library_args, render_link_arg};
+    use crate::linker::{SearchDirs, library_args, render_link_arg};
 
     #[test]
     fn stamp_names_the_sources_and_layouts() {
@@ -223,12 +223,17 @@ mod tests {
         };
         let msvc = BuildTarget::windows(TargetCpu::X64, true).toolchain();
         let mingw = BuildTarget::windows(TargetCpu::X64, false).toolchain();
-        // The search folders are the process's, which other tests add to.
         let args = |name: &str, toolchain| {
-            let mut args = library_args(&lib(name), toolchain, true, false, &[], None).unwrap();
-
-            args.retain(|arg| !matches!(arg, LinkArg::SearchDir(_)));
-            args
+            library_args(
+                &lib(name),
+                toolchain,
+                true,
+                false,
+                &[],
+                None,
+                &SearchDirs::default(),
+            )
+            .unwrap()
         };
 
         assert_eq!(
@@ -273,7 +278,10 @@ mod tests {
 
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("libhelperprobe.lib"), "").unwrap();
-        jaic::interp::add_library_dir(dir.clone());
+        let dirs = SearchDirs {
+            added: vec![dir.clone()],
+            all: vec![dir.clone()],
+        };
 
         let lib = Library {
             name: "bindings/helperprobe".into(),
@@ -283,7 +291,7 @@ mod tests {
             base_dir: dir.join("elsewhere").display().to_string(),
         };
         let msvc = BuildTarget::windows(TargetCpu::X64, true).toolchain();
-        let args = library_args(&lib, msvc, false, true, &[], None).unwrap();
+        let args = library_args(&lib, msvc, false, true, &[], None, &dirs).unwrap();
 
         assert_eq!(
             args,
@@ -292,7 +300,7 @@ mod tests {
             )]
         );
         // A target other than the host does not use the host's helpers.
-        assert!(library_args(&lib, msvc, true, false, &[], None).is_err());
+        assert!(library_args(&lib, msvc, true, false, &[], None, &dirs).is_err());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -310,7 +318,16 @@ mod tests {
         let toolchain = BuildTarget::parse("i686-unknown-linux-gnu")
             .unwrap()
             .toolchain();
-        let args = library_args(&lib, toolchain, true, false, &[], None).unwrap();
+        let args = library_args(
+            &lib,
+            toolchain,
+            true,
+            false,
+            &[],
+            None,
+            &SearchDirs::default(),
+        )
+        .unwrap();
         // ARM's EABI unwinder finds no frame in code built without unwind tables, so the
         // runtime's own `backtrace` call would come back empty.
         let [LinkArg::Option(flag), LinkArg::File(source)] = args.as_slice() else {
