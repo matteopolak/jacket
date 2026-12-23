@@ -21,7 +21,7 @@
 // free(err);
 // ```
 
-#assert OS == .WINDOWS || OS == .MACOS || OS == .LINUX || OS == .ANDROID;
+#assert OS == .WINDOWS || OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID;
 
 #load "arguments.jai";
 #load "run.jai";
@@ -39,6 +39,7 @@
 #scope_module
 #import "Basic";
 #import "internal/process-environment";
+System :: #import "System";
 
 #if OS == .WINDOWS {
     Windows_Api :: #import "internal/bindings/windows-api/kernel";
@@ -51,6 +52,7 @@
     Posix_Api_Process :: #import "internal/bindings/posix/process";
     Posix_Api_Signals :: #import "internal/bindings/posix/signals";
     Posix_Api_Stdlib :: #import "internal/bindings/posix/stdlib";
+    #if OS == .MACOS || OS == .IOS Posix_Api_Platform :: #import "internal/bindings/posix/platform";
     Posix_Api_Time :: #import "internal/bindings/posix/time";
     Posix_Api_Types :: #import "internal/bindings/posix/types";
 }

@@ -703,7 +703,6 @@ khronos_boolean_enum_t :: enum u32 {
     KHRONOS_BOOLEAN_ENUM_FORCE_SIZE :: BOOLEAN_ENUM_FORCE_SIZE;
 }
 
-ANativeWindow :: struct {} // Native incomplete type; pointers only.
 egl_native_pixmap_t :: struct {} // Native incomplete type; pointers only.
 EGLNativeWindowType :: *ANativeWindow;
 EGLNativePixmapType :: *egl_native_pixmap_t;
@@ -824,7 +823,6 @@ PFNEGLGETCOMPOSITORTIMINGANDROIDPROC :: #type (dpy: EGLDisplay, surface: EGLSurf
 PFNEGLGETNEXTFRAMEIDANDROIDPROC :: #type (dpy: EGLDisplay, surface: EGLSurface, frameId: *EGLuint64KHR) -> EGLBoolean #c_call;
 PFNEGLGETFRAMETIMESTAMPSUPPORTEDANDROIDPROC :: #type (dpy: EGLDisplay, surface: EGLSurface, timestamp: EGLint) -> EGLBoolean #c_call;
 PFNEGLGETFRAMETIMESTAMPSANDROIDPROC :: #type (dpy: EGLDisplay, surface: EGLSurface, frameId: EGLuint64KHR, numTimestamps: EGLint, timestamps: *EGLint, values: *EGLnsecsANDROID) -> EGLBoolean #c_call;
-AHardwareBuffer :: struct {} // Native incomplete type; pointers only.
 PFNEGLGETNATIVECLIENTBUFFERANDROIDPROC :: #type (buffer: *AHardwareBuffer) -> EGLClientBuffer #c_call;
 PFNEGLDUPNATIVEFENCEFDANDROIDPROC :: #type (dpy: EGLDisplay, sync: EGLSyncKHR) -> EGLint #c_call;
 PFNEGLPRESENTATIONTIMEANDROIDPROC :: #type (dpy: EGLDisplay, surface: EGLSurface, time: EGLnsecsANDROID) -> EGLBoolean #c_call;

@@ -21,10 +21,8 @@ main :: () {
 
         assert(P.create_process(*process, "/bin/sh", "-c", tprint("echo $$ > %.part; mv %.part %; exec sleep 60", MARKER, MARKER, MARKER)));
 
-        for 0..499 {
-            if file_exists(MARKER) break;
-            sleep_milliseconds(10);
-        }
+        // The caller's timeout bounds the wait.
+        while !file_exists(MARKER) sleep_milliseconds(10);
 
         Posix_Api_Signals.kill(Posix_Api_Files.getpid(), Posix_Api_Signals.SIGKILL);
 

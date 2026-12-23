@@ -3,10 +3,13 @@
 
 #module_parameters(
     // Defines the program's system entry point.
+    // Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:08:48]
     DEFINE_SYSTEM_ENTRY_POINT: bool,
     // Defines the initialization that runs before `main`.
+    // Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:08:48]
     DEFINE_INITIALIZATION: bool,
     // Installs the crash handler that prints a backtrace.
+    // Sources: [@jblow-stream-2023-10-22-delivering-value-people, 0:24:19]
     ENABLE_BACKTRACE_ON_CRASH: bool
 );
 
@@ -15,7 +18,7 @@
 OS_IS_UNIX :: OS == .MACOS || OS == .LINUX || OS == .PS5 || OS == .IOS || OS == .ANDROID;
 
 // The fields every context has. Modules add more with `#add_context`.
-// Sources: [@tsoding/markut, jai/modules/jaison/generic.jai:64], [@kujukuju/kodajai, input_poll_tests.jai:6], [@nulldonut/mewip, main.jai:21]
+// Sources: [@sogocze/jai_yyjson, wrapper.jai:806], [@tsoding/markut, jai/modules/jaison/generic.jai:64], [@kujukuju/kodajai, input_poll_tests.jai:6]
 Context_Base :: struct {
     context_info: *Type_Info_Struct;
     thread_index: u32;
@@ -62,7 +65,7 @@ else #load "hosted.jai";
     // Allocates and sets up the context the program runs on, with temporary storage and the command
     // line in `__command_line_arguments`. Returns null when memory runs out. Free it with
     // [__jai_runtime_fini].
-    // Sources: [@commrade-goad/jai-wasm-dom, modules/Web/context.jai:8]
+    // Sources: [@stvff/miv, plugins/qoi.jai:18], [@dstasio/vulkan_sandbox, source/main.jai:580], [@kujukuju/jaiwasmgl, jai/filled.jai:27]
     __jai_runtime_init :: (argc: s32, argv: **u8) -> *#Context #c_call {
         return make_runtime_context(argc, argv);
     }

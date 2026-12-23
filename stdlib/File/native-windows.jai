@@ -28,7 +28,9 @@ File :: struct {
 //
 // ```jai,only(windows)
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-file-open.txt", base);
 // defer file_delete(path);
 //
@@ -91,7 +93,9 @@ is_valid :: (file: File) -> bool {
 //
 // ```jai,only(windows)
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-close.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "x"));
@@ -121,7 +125,9 @@ file_close :: (file: *File) {
 //
 // ```jai,only(windows)
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-file-read.bin", base);
 // defer file_delete(path);
 //
@@ -159,7 +165,8 @@ file_read :: (f: File, vdata: *void, bytes_to_read: s64) -> (success: bool, tota
             return false, total;
         }
 
-        if received < chunk break;
+        // A pipe or a console gives what it has; only nothing at all is the end.
+        if received == 0 break;
     }
 
     return true, total;
@@ -170,7 +177,9 @@ file_read :: (f: File, vdata: *void, bytes_to_read: s64) -> (success: bool, tota
 //
 // ```jai,only(windows)
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-write-bytes.bin", base);
 // defer file_delete(path);
 // file, ok := file_open(path, for_writing = true);
@@ -203,7 +212,9 @@ file_write :: (file: *File, data: *void, length: s64) -> bool {
 //
 // ```jai,only(windows)
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-flush.bin", base);
 // defer file_delete(path);
 // file, ok := file_open(path, for_writing = true);
@@ -224,7 +235,9 @@ file_flush :: (file: File) -> bool {
 //
 // ```jai,only(windows)
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-length.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "abcdef"));
@@ -247,7 +260,9 @@ file_length :: (file: File) -> s64, bool {
 //
 // ```jai,only(windows)
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-position.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "abcdef"));
@@ -275,7 +290,9 @@ file_current_position :: (f: File) -> s64, bool {
 //
 // ```jai,only(windows)
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-file-seek.bin", base);
 // defer file_delete(path);
 //
@@ -314,7 +331,9 @@ file_seek :: (file: File, pos: s64, type: Seek_Type) -> (success: bool) {
 //
 // ```jai,only(windows)
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-set-position.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "abcdef"));
@@ -336,7 +355,9 @@ file_set_position :: (f: File, pos: s64) -> bool {
 //
 // ```jai,only(windows)
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-delete.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "x"));
@@ -356,7 +377,9 @@ file_delete :: (filename: string) -> bool {
 //
 // ```jai,only(windows)
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-move.bin", base);
 // defer file_delete(path);
 // to := tprint("%.moved", path);
@@ -386,7 +409,9 @@ file_move :: (name_old: string, name_new: string) -> bool {
 //
 // ```jai,only(windows)
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-link.bin", base);
 // defer file_delete(path);
 // other := tprint("%.link", path);
@@ -414,7 +439,9 @@ file_link :: (link: string, filepath: string) -> bool {
 //
 // ```jai,only(windows)
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-rmdir.bin", base);
 // defer file_delete(path);
 // directory := tprint("%.dir", path);
@@ -435,7 +462,9 @@ delete_directory :: (dirname: string) -> bool {
 //
 // ```jai,only(windows)
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // root := tprint("%/jai-doc-make-directory", base);
 // leaf := tprint("%/a/b", root);
 // defer {
@@ -474,7 +503,8 @@ make_directory_if_it_does_not_exist :: (name: string, recursive := false) -> dir
 
 // The absolute form of `relative_path`, in a new string from `context.allocator` that the caller frees, and whether it worked.
 //
-// The path need not exist and links are not followed; `.` and `..` are resolved textually. The result uses `/` as separator,
+// The path need not exist and links are not followed; `.` and `..` are resolved textually, and a path that exists has its
+// 8.3 short names replaced by the long ones. The result uses `/` as separator,
 // as on other targets, so it can go into a string literal or a `#load`.
 //
 // ```jai,only(windows)
@@ -484,7 +514,7 @@ make_directory_if_it_does_not_exist :: (name: string, recursive := false) -> dir
 // ```
 // Sources: [@valigo-2026-06-16-power-simplicity-jai, 0:01:06], [@valigo-2025-10-22-advanced-jai-metaprogramming, 0:31:30], [@jblow-stream-2025-07-14-compiler-game-programming, 1:02:01]
 get_absolute_path :: inline (relative_path: string) -> string, success: bool {
-    path := Text.utf16_path(relative_path);
+    path := Text.to_utf16(relative_path); // the result is the caller's, without a `\\?\` prefix
 
     defer free(path);
     if !path return "", false;
@@ -498,7 +528,27 @@ get_absolute_path :: inline (relative_path: string) -> string, success: bool {
         if count == 0 return "", false;
 
         if count < capacity {
-            result, ok := Text.utf8_text(buffer, count);
+            // A path that exists is given with its long names, not the 8.3 ones it may have been written with.
+            source := buffer;
+            length := count;
+            long: *u16;
+
+            defer free(long);
+
+            long_capacity := Windows_Api.GetLongPathNameW(buffer, null, 0);
+
+            if long_capacity > 0 {
+                long = cast(*u16) alloc(cast(s64) long_capacity * 2);
+
+                long_count := Windows_Api.GetLongPathNameW(buffer, long, long_capacity);
+
+                if long_count > 0 && long_count < long_capacity {
+                    source = long;
+                    length = long_count;
+                }
+            }
+
+            result, ok := Text.utf8_text(source, length);
 
             // `/` as on every other target, so a path can go into a string literal or a `#load`.
             if ok {
@@ -582,13 +632,10 @@ ERROR_HANDLE_EOF :: 38;
 
 Text :: #import "internal/files/windows-text";
 
-ole32 :: #system_library "ole32"; @native(external)
-CoTaskMemFree :: (memory: *void) #foreign ole32;
+Windows_Api_Profile :: #import "internal/bindings/windows-api/profile";
 
-// shlobj.h: declared here, because its Windows declarations sit in the part with the windowing declarations that most
-// programs do not use.
-shell32 :: #system_library "shell32"; @native(external)
-SHGetKnownFolderPath :: (rfid: *Windows_Api.GUID, dwFlags: u32, hToken: Windows_Api.HANDLE = null, ppszPath: *Windows_Api.PWSTR) -> Windows_Api.HRESULT #c_call #foreign shell32;
+CoTaskMemFree :: Windows_Api_Profile.CoTaskMemFree;
+SHGetKnownFolderPath :: Windows_Api_Profile.SHGetKnownFolderPath;
 
 known_folder_path :: (id: *Windows_Api.GUID) -> string {
     path: *u16;

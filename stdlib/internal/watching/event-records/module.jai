@@ -47,11 +47,11 @@ range_valid :: (data: [] u8, cursor: s64, bytes: s64) -> bool {
     return data.count >= 0 && cursor >= 0 && cursor <= data.count && bytes <= data.count - cursor && (data.count == 0 || data.data != null);
 }
 
+// The kernel of this machine wrote the record, in its own byte order.
 read_u32 :: (data: [] u8, cursor: s64) -> u32 {
-    a := cast(u32) data[cursor];
-    b := cast(u32) data[cursor + 1];
-    c := cast(u32) data[cursor + 2];
-    d := cast(u32) data[cursor + 3];
+    value: u32 = ---;
 
-    return a | (b << 8) | (c << 16) | (d << 24);
+    memcpy(*value, data.data + cursor, size_of(u32));
+
+    return value;
 }

@@ -971,7 +971,7 @@ IORING_SETUP_SINGLE_ISSUER :: 1 << 12;
 // Defer running task work to get events. Rather than running bits of task work whenever the task
 // transitions try to do it just before it is needed.
 IORING_SETUP_DEFER_TASKRUN :: 1 << 13;
-// sqe->`uring_cmd_flags` `IORING_URING_CMD_FIXED`	use registered buffer; pass this flag along with
+// sqe->`uring_cmd_flags` `IORING_URING_CMD_FIXED` use registered buffer; pass this flag along with
 // setting sqe->`buf_index`.
 IORING_URING_CMD_FIXED :: 1 << 0x0;
 // sqe->`fsync_flags`
@@ -989,24 +989,24 @@ SPLICE_F_FD_IN_FIXED :: cast(u32) (0x80000000); // the last bit of `__u32`
 // `POLL_ADD` flags. Note that since sqe->`poll_events` is the flag space, the command flags for
 // `POLL_ADD` are stored in sqe->len.
 //
-// `IORING_POLL_ADD_MULTI`	Multishot poll. Sets [IORING_CQE_F_MORE] if the poll handler will
+// `IORING_POLL_ADD_MULTI` Multishot poll. Sets [IORING_CQE_F_MORE] if the poll handler will
 // continue to report CQEs on behalf of the same SQE.
 //
-// `IORING_POLL_UPDATE`		Update existing poll request, matching sqe->addr as the old `user_data`
+// `IORING_POLL_UPDATE` Update existing poll request, matching sqe->addr as the old `user_data`
 // field.
 //
-// `IORING_POLL_LEVEL`		Level triggered poll.
+// `IORING_POLL_LEVEL` Level triggered poll.
 IORING_POLL_ADD_MULTI :: 1 << 0x0;
 IORING_POLL_UPDATE_EVENTS :: 1 << 1;
 IORING_POLL_UPDATE_USER_DATA :: 1 << 2;
 IORING_POLL_ADD_LEVEL :: 1 << 3;
 // `ASYNC_CANCEL` flags.
 //
-// `IORING_ASYNC_CANCEL_ALL`	Cancel all requests that match the given key
-// [IORING_ASYNC_CANCEL_FD]	Key off 'fd' for cancelation rather than the request '`user_data`'
-// [IORING_ASYNC_CANCEL_ANY]	Match any request [IORING_ASYNC_CANCEL_FD_FIXED]	'fd' passed in is a
-// fixed descriptor [IORING_ASYNC_CANCEL_USERDATA]	Match on `user_data`, default for no other key
-// [IORING_ASYNC_CANCEL_OP]	Match request based on opcode
+// `IORING_ASYNC_CANCEL_ALL` Cancel all requests that match the given key [IORING_ASYNC_CANCEL_FD]
+// Key off 'fd' for cancelation rather than the request '`user_data`' [IORING_ASYNC_CANCEL_ANY]
+// Match any request [IORING_ASYNC_CANCEL_FD_FIXED] 'fd' passed in is a fixed descriptor
+// [IORING_ASYNC_CANCEL_USERDATA] Match on `user_data`, default for no other key
+// [IORING_ASYNC_CANCEL_OP] Match request based on opcode
 IORING_ASYNC_CANCEL_ALL :: 1 << 0x0;
 IORING_ASYNC_CANCEL_FD :: 1 << 1;
 IORING_ASYNC_CANCEL_ANY :: 1 << 2;
@@ -1015,13 +1015,13 @@ IORING_ASYNC_CANCEL_USERDATA :: 1 << 4;
 IORING_ASYNC_CANCEL_OP :: 1 << 5;
 // send/sendmsg and recv/recvmsg flags (sqe->ioprio)
 //
-// `IORING_RECVSEND_POLL_FIRST`	If set, instead of first attempting to send or receive and arm poll
+// `IORING_RECVSEND_POLL_FIRST` If set, instead of first attempting to send or receive and arm poll
 // if that yields an -EAGAIN result, arm poll upfront and skip the initial transfer attempt.
 //
-// [IORING_RECV_MULTISHOT]	Multishot recv. Sets [IORING_CQE_F_MORE] if the handler will continue to
+// [IORING_RECV_MULTISHOT] Multishot recv. Sets [IORING_CQE_F_MORE] if the handler will continue to
 // report CQEs on behalf of the same SQE.
 //
-// [IORING_RECVSEND_FIXED_BUF]	Use registered buffers, the index is stored in the `buf_index` field.
+// [IORING_RECVSEND_FIXED_BUF] Use registered buffers, the index is stored in the `buf_index` field.
 //
 // [IORING_SEND_ZC_REPORT_USAGE] If set, SEND[MSG]_ZC should report the zerocopy usage in cqe.res
 // for the [IORING_CQE_F_NOTIF] cqe. 0 is reported if zerocopy was actually possible.
@@ -1038,14 +1038,14 @@ IORING_NOTIF_USAGE_ZC_COPIED :: cast(u32) (0x80000000);
 IORING_ACCEPT_MULTISHOT :: 1 << 0x0;
 // `IORING_OP_MSG_RING` flags (sqe->`msg_ring_flags`)
 //
-// `IORING_MSG_RING_CQE_SKIP`	Don't post a CQE to the target ring. Not applicable for
+// `IORING_MSG_RING_CQE_SKIP` Don't post a CQE to the target ring. Not applicable for
 // `IORING_MSG_DATA`, obviously.
 IORING_MSG_RING_CQE_SKIP :: 1 << 0x0;
 // cqe->flags
 //
-// `IORING_CQE_F_BUFFER`	If set, the upper 16 bits are the buffer ID [IORING_CQE_F_MORE]	If set,
-// parent SQE will generate more CQE entries [IORING_CQE_F_SOCK_NONEMPTY]	If set, more data to read
-// after socket recv [IORING_CQE_F_NOTIF]	Set for notification CQEs. Can be used to distinct them
+// `IORING_CQE_F_BUFFER` If set, the upper 16 bits are the buffer ID [IORING_CQE_F_MORE] If set,
+// parent SQE will generate more CQE entries [IORING_CQE_F_SOCK_NONEMPTY] If set, more data to read
+// after socket recv [IORING_CQE_F_NOTIF] Set for notification CQEs. Can be used to distinct them
 // from sends.
 IORING_CQE_F_BUFFER :: 1 << 0x0;
 IORING_CQE_F_MORE :: 1 << 1;

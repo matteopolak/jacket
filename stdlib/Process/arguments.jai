@@ -103,3 +103,19 @@ get_quoted_command_string :: (args: [] string) -> string {
 
     return builder_to_string(*builder);
 }
+
+#scope_module
+
+// Whether some text for a new program holds a zero byte. The system ends each text at the first one, so it would get the text cut short.
+holds_zero_byte :: (arguments: [] string, working_directory: string, environment: [] string) -> bool {
+    holds :: (text: string) -> bool {
+        for text if it == 0 return true;
+
+        return false;
+    }
+
+    for arguments if holds(it) return true;
+    for environment if holds(it) return true;
+
+    return holds(working_directory);
+}

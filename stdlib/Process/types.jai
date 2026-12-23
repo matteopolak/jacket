@@ -75,7 +75,7 @@ Process :: struct {
     error: Pipe;
     // The child's process id: `0` before `create_process`.
     pid: Posix_Api_Types.pid_t;
-    #if OS == .MACOS kevent_queue: s32 = -1;
+    #if OS == .MACOS || OS == .IOS kevent_queue: s32 = -1;
     Pipe :: struct {
         // The file descriptor of the pipe to or from the child, `-1` when there is none. Read it, but let the procedures of this
         // module do the closing.

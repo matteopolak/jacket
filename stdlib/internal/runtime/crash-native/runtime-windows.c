@@ -15,6 +15,8 @@
 #include <stddef.h>
 #include <string.h>
 #include "stack-iteration.h"
+#include "crash-windows.h"
+#include "windows-symbol-folders.h"
 
 #if defined(_M_ARM64) || defined(__aarch64__)
 _Static_assert(sizeof(CONTEXT) == 912, "public ARM64 context ABI");
@@ -240,6 +242,8 @@ static void walk_stack(const void *source, int skips, HANDLE process) {
     // a thread that loads a library, which makes `SymInitialize` fail, and a library loaded after
     // start-up would otherwise be missing from the report.
     SymRefreshModuleList(process);
+    if (!add_module_folders_to_symbol_path(process))
+        WRITE_TEXT("symbol search path not set; frames may be unnamed\n");
     native_walk walk = {0};
     // Public byte-shaped contexts need not have the SDK's alignment. Copy into
     // aligned native storage; never modify or reinterpret a foreign record.
@@ -284,7 +288,7 @@ static void walk_stack(const void *source, int skips, HANDLE process) {
     if (result == PLATFORM_STACK_LIMIT) WRITE_TEXT("native stack truncated at 64 frames\n");
 }
 
-__declspec(dllexport) void platform_io_windows_crash_backtrace(const void *source, int skips, HANDLE process) {
+__declspec(dllexport) void platform_io_windows_crash_backtrace(const void *source, int skips, void *process) {
     AcquireSRWLockExclusive(&symbol_lock);
     if (initialization == 2 && process == requested_process)
         walk_stack(source, skips, symbol_process);
@@ -293,7 +297,8 @@ __declspec(dllexport) void platform_io_windows_crash_backtrace(const void *sourc
     ReleaseSRWLockExclusive(&symbol_lock);
 }
 
-__declspec(dllexport) LONG platform_io_windows_crash_handle(EXCEPTION_POINTERS *exception, void *snapshot, HANDLE process) {
+__declspec(dllexport) LONG platform_io_windows_crash_handle(void *pointers, void *snapshot, void *process) {
+    EXCEPTION_POINTERS *exception = pointers;
     if (exception == NULL || exception->ExceptionRecord == NULL || exception->ContextRecord == NULL)
         return EXCEPTION_CONTINUE_SEARCH;
     if (InterlockedCompareExchange(&reporting, 1, 0) != 0) return EXCEPTION_CONTINUE_SEARCH;
@@ -332,7 +337,7 @@ __declspec(dllexport) void platform_io_windows_crash_attach_thread(void) {
     if (initialization == 2) reserve_handler_stack();
 }
 
-__declspec(dllexport) DWORD platform_io_windows_crash_prepare(HANDLE process) {
+__declspec(dllexport) DWORD platform_io_windows_crash_prepare(void *process) {
     AcquireSRWLockExclusive(&lifecycle_lock);
     if (initialization == 2) {
         DWORD error = process == requested_process ? ERROR_SUCCESS : ERROR_INVALID_PARAMETER;
@@ -379,7 +384,8 @@ __declspec(dllexport) DWORD platform_io_windows_crash_prepare(HANDLE process) {
     return error;
 }
 
-__declspec(dllexport) void platform_io_windows_crash_install(LPTOP_LEVEL_EXCEPTION_FILTER handler) {
+__declspec(dllexport) void platform_io_windows_crash_install(void *filter) {
+    LPTOP_LEVEL_EXCEPTION_FILTER handler = (LPTOP_LEVEL_EXCEPTION_FILTER)filter;
     AcquireSRWLockExclusive(&lifecycle_lock);
     LPTOP_LEVEL_EXCEPTION_FILTER current = SetUnhandledExceptionFilter(handler);
     if (current != installed_filter) previous_filter = current;

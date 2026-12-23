@@ -14,7 +14,7 @@
 
 // test: skip_on(.WASM, reason = "System has no wasm target")
 
-#assert OS == .WINDOWS || OS == .MACOS || OS == .LINUX || OS == .ANDROID;
+#assert OS == .WINDOWS || OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID;
 
 #if CPU == .X64 M64 :: #import "Machine_X64";
 

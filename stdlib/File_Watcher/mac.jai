@@ -159,7 +159,7 @@ process_changes :: (watcher: *File_Watcher) -> changed: bool, needs_wait: bool, 
             text: string = .{ cast(s64) bytes, path };
 
             queue_change(state, root.path, text, flags, time);
-            c_free(path);
+            free_path(path);
         }
 
         root = root.next;
@@ -294,16 +294,17 @@ B :: #import "Basic";
 Pool :: #import "Pool";
 Math :: #import "Math";
 
-backend :: #library "native/portable_watch"; @native(embedded)
-c_create :: (path: *u8, latency: float64, limit: u64) -> *void #foreign backend "portable_watch_create";
-c_stream :: (handle: *void) -> *void #foreign backend "portable_watch_stream";
-c_root :: (handle: *void, bytes: *u64) -> *u8 #foreign backend "portable_watch_root";
-c_pop :: (handle: *void, path: **u8, bytes: *u64, flags: *u32, time: *float64) -> s32 #foreign backend "portable_watch_pop";
-c_close :: (handle: *void, released: *s32) -> s32 #foreign backend "portable_watch_close_v2";
-c_free :: (path: *void) #foreign backend "portable_watch_free";
-c_time :: () -> float64 #foreign backend "portable_watch_time";
-c_error :: (handle: *void) -> s32 #foreign backend "portable_watch_error";
-c_classify :: (flags: u32) -> u32 #foreign backend "portable_watch_classify";
+Native :: #import "internal/bindings/portable-watch";
+
+c_create :: Native.portable_watch_create;
+c_stream :: Native.portable_watch_stream;
+c_root :: Native.portable_watch_root;
+c_pop :: Native.portable_watch_pop;
+c_close :: Native.portable_watch_close_v2;
+free_path :: Native.portable_watch_free;
+c_time :: Native.portable_watch_time;
+c_error :: Native.portable_watch_error;
+c_classify :: Native.portable_watch_classify;
 
 #import "internal/libc";
 

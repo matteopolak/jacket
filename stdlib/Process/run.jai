@@ -11,6 +11,8 @@
 // - With `print_captured_output` the captured text is also written out as it arrives.
 // - With `timeout_ms` of `0` or more the program is killed when that time has passed, and `timeout_reached` is `true`; the
 //   result then says how the kill ended it (`SIGNALED` with `9` on Unix targets). `-1` waits for ever.
+// - A program that ends in time is not a timeout, even when something it started keeps its output open: the call reads until
+//   the time is up and returns what it has, with `timeout_reached` `false`.
 // - Output is read while the program runs, so a program that writes more than a pipe holds does not block.
 //
 // `arg_quoting` is for Windows, see `Process_Argument_Quoting`.
@@ -28,6 +30,9 @@
 // result, out, err, timed_out = run_command("/jai-doc-no-such-program");
 // assert(result.type == .FAILED_TO_LAUNCH);
 // ```
+// Where the system cannot say how the program ended, as on Unix in a program that ignores `SIGCHLD`, an error is logged
+// and the result is empty (`UNSTARTED`); the output is still returned.
+//
 // Sources: [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him-xjpdfu7zjyy, 1:40:21], [@corruptmemory/jai-wayland, first.jai:355], [@gabrielmfern/forbear, build.jai:480]
 run_command :: (args: ..string, working_directory := "", capture_and_return_output := false, print_captured_output := false, timeout_ms := -1, arg_quoting := Process_Argument_Quoting.QUOTE_IF_NEEDED) -> (process_result: Process_Result, output_string := "", error_string := "", timeout_reached := false) {
     process: Process;
@@ -57,20 +62,27 @@ run_command :: (args: ..string, working_directory := "", capture_and_return_outp
 
     timed_out := false;
     result: Process_Result;
+    // Reads left once the program has ended and the time is up: 1 MiB from each pipe, the most one holds by default.
+    last_reads := 64;
+    // The system could not say how the program ended: its number may be another program's now, so it is left alone.
+    lost := false;
 
     while true {
-        success, current := get_process_result(*process, 0);
-        if !success {
-            context.logger("process result read failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
-            cancel_or_report(*process);
-            break;
+        if !lost {
+            success, current := get_process_result(*process, 0);
+
+            if success result = current;
+            else {
+                lost = true;
+                context.logger("process result read failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
+            }
         }
 
-        result = current;
-        finished := result.type == .EXITED || result.type == .SIGNALED;
+        finished := lost || result.type == .EXITED || result.type == .SIGNALED;
         if finished && (!capture_and_return_output || (process.output.eof && process.error.eof)) break;
 
         wait_time: s64 = 20;
+        time_up := false;
 
         if timeout_ms >= 0 {
             now, ok := clock_milliseconds();
@@ -80,20 +92,27 @@ run_command :: (args: ..string, working_directory := "", capture_and_return_outp
             }
 
             remaining := deadline - now;
-            if remaining <= 0 {
-                timed_out = true;
 
+            time_up = remaining <= 0;
+
+            if time_up {
                 if !finished {
+                    timed_out = true;
                     cancel_or_report(*process);
+                    break;
                 }
 
-                break;
+                // Something the program started still holds a pipe. Take what is already there and stop.
+                if last_reads == 0 break;
+
+                last_reads -= 1;
             }
 
-            wait_time = min(wait_time, remaining);
+            wait_time = clamp(remaining, 0, wait_time);
         }
 
-        if capture_and_return_output {
+        // With both pipes at their end there is only the program itself to wait for.
+        if capture_and_return_output && !(process.output.eof && process.error.eof) {
             stdout: [16384] u8;
             stderr: [16384] u8;
             read_ok, out_count, error_count := read_from_process(*process, stdout, stderr, wait_time);
@@ -116,21 +135,22 @@ run_command :: (args: ..string, working_directory := "", capture_and_return_outp
                 cancel_or_report(*process);
                 break;
             }
+
+            if time_up && out_count == 0 && error_count == 0 break;
         } else {
-            success, current = get_process_result(*process, wait_time);
-            if !success {
-                cancel_or_report(*process);
+            success, current := get_process_result(*process, wait_time);
+            if success result = current;
+            else {
+                context.logger("process result read failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
+                lost = true;
                 break;
             }
-
-            result = current;
         }
     }
 
     success, terminal := get_process_result(*process, -1);
 
-    assert(success, "process final status unavailable");
-    result = terminal;
+    result = ifx success then terminal else Process_Result.{};
     if capture_and_return_output return result, builder_to_string(*output), builder_to_string(*errors), timed_out;
 
     return result, "", "", timed_out;

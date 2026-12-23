@@ -139,3 +139,14 @@ log_create_failure :: (call: string) {
     code := Posix_Api_Errno.errno();
     context.logger(tprint("shared-memory channel create failed: % (errno %)\n", call, code), context.logger_data, Log_Info.{ common_flags = .ERROR });
 }
+
+#if OS == .LINUX {
+    // Gives the first `bytes` of `fd` their storage. On failure the error number is in `errno`.
+    reserve_pages :: (fd: s32, bytes: s64) -> bool {
+        while Posix_Api_Files.fallocate(fd, 0, 0, bytes) != 0 {
+            if Posix_Api_Errno.errno() != Posix_Api_Errno.EINTR return false;
+        }
+
+        return true;
+    }
+}

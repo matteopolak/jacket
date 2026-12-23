@@ -9,7 +9,6 @@ report_native_check :: (reason: s64, a: s64, b: s64, fatal: bool, line: s64, fil
     else write_string(": warning: ", true);
 
     if reason == CHECK_MISSING_RETURN write_string("reached the end of a procedure that must return a value", true);
-    else if reason == CHECK_ASM_DIVISION write_string("#asm division fault: the divisor is zero or the quotient does not fit", true);
     else if reason == CHECK_ARRAY_BOUNDS {
         write_string("array bounds check failed: index ", true);
         write_number(a, 10, true);
@@ -20,7 +19,7 @@ report_native_check :: (reason: s64, a: s64, b: s64, fatal: bool, line: s64, fil
     } else if reason == CHECK_CAST_OVERFLOW {
         write_string("cast of ", true);
         if (b & 0x200) != 0 write_number(a, 10, true);
-        else write_nonnegative_number(cast(u64) a, 10, true);
+        else write_nonnegative_number(cast,no_check(u64) a, 10, true);
 
         write_string(" to `", true);
         if (b & 0x100) != 0 write_string("s", true);
@@ -42,20 +41,20 @@ report_native_check :: (reason: s64, a: s64, b: s64, fatal: bool, line: s64, fil
         if b == 0 write_string(" through a null pointer", true);
         else {
             write_string(" at address 0x", true);
-            write_nonnegative_number(cast(u64) b, 16, true);
+            write_nonnegative_number(cast,no_check(u64) b, 16, true);
             write_string(", just past null (a member of a null struct pointer?)", true);
         }
     } else if reason == CHECK_ATOMIC_ALIGNMENT {
         write_string("atomic address 0x", true);
-        write_nonnegative_number(cast(u64) a, 16, true);
+        write_nonnegative_number(cast,no_check(u64) a, 16, true);
         write_string(" must be aligned to ", true);
-        write_nonnegative_number(cast(u64) b, 10, true);
+        write_nonnegative_number(cast,no_check(u64) b, 10, true);
         write_string(" bytes", true);
     } else if reason == CHECK_VARIADIC_CAPACITY {
         write_string("variadic segment count ", true);
-        write_nonnegative_number(cast(u64) a, 10, true);
+        write_nonnegative_number(cast,no_check(u64) a, 10, true);
         write_string(" exceeds the remaining pack capacity ", true);
-        write_nonnegative_number(cast(u64) b, 10, true);
+        write_nonnegative_number(cast,no_check(u64) b, 10, true);
     } else write_string("runtime check failed", true);
 
     write_string("\n", true);
@@ -70,7 +69,6 @@ report_native_check :: (reason: s64, a: s64, b: s64, fatal: bool, line: s64, fil
 #scope_file
 
 CHECK_MISSING_RETURN :: 1;
-CHECK_ASM_DIVISION :: 2;
 CHECK_ARRAY_BOUNDS :: 3;
 CHECK_CAST_OVERFLOW :: 4;
 CHECK_INCOMPLETE_SWITCH :: 5;

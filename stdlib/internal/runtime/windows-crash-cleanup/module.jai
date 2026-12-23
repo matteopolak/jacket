@@ -11,5 +11,6 @@ fini :: () {
 #import "Basic";
 State :: #import "internal/runtime/crash-state";
 
-native_runtime :: #library "../crash-native/platform_io_windows_crash"; @native(runtime,windows)
-native_finish :: () -> u32 #foreign native_runtime "platform_io_windows_crash_finish";
+Crash_Windows :: #import "internal/bindings/crash-windows";
+
+native_finish :: Crash_Windows.platform_io_windows_crash_finish;

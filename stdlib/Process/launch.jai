@@ -14,6 +14,10 @@
 //
 // A child that fills an output pipe nobody reads blocks until someone does, so read with `read_from_process` while it runs.
 //
+// An argument, folder or variable with a zero byte in it is refused, since the program would get it cut short there.
+//
+// A program the system cannot start gives `false`, after logging its name and the system's reason with the `.ERROR` flag.
+//
 // ```jai,only(linux, macos)
 // process: Process;
 // assert(create_process(*process, "/bin/sh", "-c", "printf ready", capture_and_return_output = true));
@@ -35,12 +39,19 @@ create_process :: (process: *Process, args: ..string, working_directory := "", c
 
     if !valid_overrides(environment) return false;
 
+    if holds_zero_byte(args, working_directory, environment) {
+        report_launch_failure(args[0], Posix_Api_Errno.EINVAL);
+        return false;
+    }
+
     handles: Launch_Handles;
 
     defer cleanup_handles(*handles);
-    if !new_pipe(*handles.input) return false;
 
-    if capture_and_return_output && (!new_pipe(*handles.output) || !new_pipe(*handles.error)) return false;
+    if !new_pipe(*handles.input) || (capture_and_return_output && (!new_pipe(*handles.output) || !new_pipe(*handles.error))) {
+        report_launch_failure(args[0], Posix_Api_Errno.errno());
+        return false;
+    }
 
     argv: [..] *u8;
 
@@ -61,7 +72,7 @@ create_process :: (process: *Process, args: ..string, working_directory := "", c
     pid, code := spawn_child(handles, argv.data, envp.entries.data, directory, working_directory.count > 0);
 
     if code != 0 {
-        Posix_Api_Set_Errno.set_errno(cast(Posix_Api_Errno.OS_Error_Code) code);
+        report_launch_failure(args[0], cast(Posix_Api_Errno.OS_Error_Code) code);
         return false;
     }
 
@@ -173,7 +184,7 @@ deinit :: (process: *Process) {
     close_pipe(*process.output);
     close_pipe(*process.error);
     process.pid = 0;
-    #if OS == .MACOS close_fd(*process.kevent_queue);
+    #if OS == .MACOS || OS == .IOS close_fd(*process.kevent_queue);
 }
 
 // Closes one pipe of a process, for instance `process.input` so that a child reading its standard input sees the end of the file
@@ -207,6 +218,15 @@ deinit :: (pipe: *Process.Pipe) {
 }
 
 #scope_module
+
+// Logs why `program` could not be started, and leaves `code` as the error number for the caller.
+report_launch_failure :: (program: string, code: Posix_Api_Errno.OS_Error_Code) {
+    message := tprint("cannot run %: %\n", program, System.get_error_string(code));
+
+    context.logger(message, context.logger_data, Log_Info.{ common_flags = .ERROR });
+    Posix_Api_Set_Errno.set_errno(code);
+}
+
 cancel_or_report :: (process: *Process) {
     if kill_process(process) return;
     success, result := get_process_result(process, 0);
@@ -400,9 +420,39 @@ kill_watched_children :: () #c_call {
     }
 }
 
+// Neither end is passed on to a program started later, one that another thread starts meanwhile included. Linux makes
+// the pipe that way. Elsewhere it is marked afterwards, so `spawn_lock` keeps this module's starts out between the two;
+// a program that other code starts just then still gets the ends.
 new_pipe :: (pair: *[2] s32) -> bool {
-    if Posix_Api_Files.pipe(pair) != 0 return false;
-    return Posix_Api_Files.fcntl(pair.*[0], Posix_Api_Files.F_SETFD, Posix_Api_Files.FD_CLOEXEC) == 0 && Posix_Api_Files.fcntl(pair.*[1], Posix_Api_Files.F_SETFD, Posix_Api_Files.FD_CLOEXEC) == 0;
+    #if OS == .LINUX {
+        return Posix_Api_Files.pipe2(pair, Posix_Api_Files.O_CLOEXEC) == 0;
+    } else {
+        spawn_acquire();
+        defer spawn_release();
+
+        if Posix_Api_Files.pipe(pair) != 0 return false;
+
+        return Posix_Api_Files.fcntl(pair.*[0], Posix_Api_Files.F_SETFD, Posix_Api_Files.FD_CLOEXEC) == 0 && Posix_Api_Files.fcntl(pair.*[1], Posix_Api_Files.F_SETFD, Posix_Api_Files.FD_CLOEXEC) == 0;
+    }
+}
+
+// Held while a pipe is made and marked, and while a program is started, where the two are not one step.
+spawn_lock: s32;
+
+spawn_acquire :: () {
+    #if OS != .LINUX {
+        acquired, old := compare_and_swap(*spawn_lock, cast(s32) 0, cast(s32) 1);
+
+        while !acquired acquired, old = compare_and_swap(*spawn_lock, cast(s32) 0, cast(s32) 1);
+    }
+}
+
+spawn_release :: () {
+    #if OS != .LINUX {
+        released := compare_and_swap(*spawn_lock, cast(s32) 1, cast(s32) 0);
+
+        assert(released);
+    }
 }
 
 cleanup_handles :: (handles: *Launch_Handles) {
@@ -453,17 +503,20 @@ register_watch :: (pid: Posix_Api_Types.pid_t) -> bool {
 
 #if OS != .ANDROID {
     // Starts the shell that watches for this program's death, with the pipe it listens on and nothing else of this program's.
+    // Returns once the shell runs: until then it holds the files this program has open. `posix_spawn` alone returns earlier under an
+    // emulator that runs the child as a plain `fork`, so a second pipe, which closes when the shell replaces the copy, tells.
     start_watcher :: () -> bool {
         if watcher_pipe >= 0 return true;
         if watcher_failed return false;
 
         pair: [2] s32 = .[-1, -1];
+        running: [2] s32 = .[-1, -1];
         actions: Posix_Api_Process.posix_spawn_file_actions_t;
         actions_ready := false;
         code: s32 = 1;
         pid: Posix_Api_Types.pid_t;
 
-        if new_pipe(*pair) {
+        if new_pipe(*pair) && new_pipe(*running) {
             // Where the read end already is descriptor 3, duplicating it onto itself would leave it closing on `exec`.
             moved := Posix_Api_Files.fcntl(pair[0], Posix_Api_Files.F_DUPFD_CLOEXEC, 10);
 
@@ -486,9 +539,25 @@ register_watch :: (pid: Posix_Api_Types.pid_t) -> bool {
         if code == 0 code = Posix_Api_Process.posix_spawn_file_actions_addopen(*actions, 1, nothing, Posix_Api_Files.O_RDWR, 0);
         if code == 0 code = Posix_Api_Process.posix_spawn_file_actions_addopen(*actions, 2, nothing, Posix_Api_Files.O_RDWR, 0);
         if code == 0 code = Posix_Api_Process.posix_spawn_file_actions_adddup2(*actions, pair[0], WATCHER_INPUT);
-        if code == 0 code = Posix_Api_Process.posix_spawn(*pid, shell, *actions, null, argv.data, current_environment());
+
+        if code == 0 {
+            spawn_acquire();
+            code = Posix_Api_Process.posix_spawn(*pid, shell, *actions, null, argv.data, current_environment());
+            spawn_release();
+        }
 
         if actions_ready Posix_Api_Process.posix_spawn_file_actions_destroy(*actions);
+
+        if running[1] >= 0 Posix_Api_Files.close(running[1]);
+
+        if running[0] >= 0 {
+            byte: u8;
+
+            // Nothing is written: this ends when the last write end closes.
+            while Posix_Api_Files.read(running[0], *byte, 1) < 0 && Posix_Api_Errno.errno() == Posix_Api_Errno.EINTR {}
+
+            Posix_Api_Files.close(running[0]);
+        }
 
         free(nothing);
         free(shell);
@@ -514,11 +583,11 @@ register_watch :: (pid: Posix_Api_Types.pid_t) -> bool {
 
 // The environment a child starts with when it is given none of its own: this program's own.
 current_environment :: () -> **u8 {
-    #if OS == .MACOS return c_environment_location().*;
+    #if OS == .MACOS || OS == .IOS return c_environment_location().*;
     else return Posix_Api_Files.environ;
 }
 
-#if OS != .MACOS {
+#if OS != .MACOS && OS != .IOS {
     // The program is started by a copy of this one that sets up its descriptors and replaces itself. The copy reports a failure to
     // start through a pipe that closes on `exec`, so `exec` working is the pipe closing with nothing in it. `posix_spawn` could not
     // say: it reports a failed `exec` through memory the child shares with its parent, which an emulator that runs the child as a
@@ -528,7 +597,12 @@ current_environment :: () -> **u8 {
 
         if !new_pipe(*report) return 0, cast(s32) Posix_Api_Errno.errno();
 
+        spawn_acquire();
+
         pid := Posix_Api_Files.fork();
+
+        // The copy does not use the lock.
+        if pid != 0 spawn_release();
 
         if pid < 0 {
             code := cast(s32) Posix_Api_Errno.errno();
@@ -619,7 +693,9 @@ current_environment :: () -> **u8 {
 
         pid: Posix_Api_Types.pid_t;
 
+        spawn_acquire();
         code = Posix_Api_Process.posix_spawnp(*pid, argv[0], *actions, null, argv, envp);
+        spawn_release();
 
         return pid, code;
     }
@@ -628,7 +704,7 @@ current_environment :: () -> **u8 {
 // Starts the program with the pipes as its standard streams, in `directory` when asked, and returns its id and `0`, or `0` and the
 // error number. Compile-time code runs under an interpreter that answers `posix_spawn` and cannot make a copy of itself.
 spawn_child :: (handles: Launch_Handles, argv: **u8, envp: **u8, directory: *u8, change_directory: bool) -> Posix_Api_Types.pid_t, s32 {
-    #if OS == .MACOS return spawn_by_system(handles, argv, envp, directory, change_directory);
+    #if OS == .MACOS || OS == .IOS return spawn_by_system(handles, argv, envp, directory, change_directory);
     else #if OS == .ANDROID return spawn_by_copy(handles, argv, envp, directory, change_directory);
     else {
         if #compile_time return spawn_by_system(handles, argv, envp, directory, change_directory);
@@ -637,7 +713,6 @@ spawn_child :: (handles: Launch_Handles, argv: **u8, envp: **u8, directory: *u8,
     }
 }
 
-#if OS == .MACOS {
-    libc :: #library,system "c";
-    c_environment_location :: () -> ***u8 #foreign libc "_NSGetEnviron";
+#if OS == .MACOS || OS == .IOS {
+    c_environment_location :: Posix_Api_Platform._NSGetEnviron;
 }

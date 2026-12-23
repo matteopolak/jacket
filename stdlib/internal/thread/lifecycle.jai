@@ -40,9 +40,11 @@ prepare_thread :: (thread: *Thread, proc: Thread_Proc, temporary_storage_size: s
         state.initial_mark = get_temporary_storage_mark();
     }
 
-    #if SET_THREAD_NAMES && OS != .WINDOWS {
+    #if OS != .WINDOWS {
         if name.count > 0 {
-            state.name = cast(*u8) state.allocator.proc(.ALLOCATE, name.count + 1, 0, null, state.allocator.data);
+            kept := kept_name_length(name);
+
+            state.name = cast(*u8) state.allocator.proc(.ALLOCATE, kept + 1, 0, null, state.allocator.data);
             if !state.name {
                 if thread.allocator_used_for_temporary_storage.proc thread.allocator_used_for_temporary_storage.proc(.FREE, 0, thread.starting_temporary_storage.size, thread.starting_temporary_storage.data, thread.allocator_used_for_temporary_storage.data);
                 state.allocator.proc(.FREE, 0, size_of(Thread_State), state, state.allocator.data);
@@ -50,9 +52,9 @@ prepare_thread :: (thread: *Thread, proc: Thread_Proc, temporary_storage_size: s
                 return false;
             }
 
-            memcpy(state.name, name.data, name.count);
-            state.name[name.count] = 0;
-            state.name_size = name.count + 1;
+            memcpy(state.name, name.data, kept);
+            state.name[kept] = 0;
+            state.name_size = kept + 1;
         }
 
         #if Naming.SELF_NAMED thread.c_name = state.name;
@@ -94,16 +96,28 @@ prepare_thread :: (thread: *Thread, proc: Thread_Proc, temporary_storage_size: s
     state.native_created = true;
     retain_thread_state(state);
 
-    #if OS == .WINDOWS && SET_THREAD_NAMES {
+    #if OS == .WINDOWS {
         if name.count > 0 set_windows_thread_name(thread, name);
     }
 
-    #if OS != .WINDOWS && SET_THREAD_NAMES && !Naming.SELF_NAMED {
+    #if OS != .WINDOWS && !Naming.SELF_NAMED {
         if state.name && Posix_Api_Threads.pthread_setname_np(thread.thread_handle, state.name) != 0
             context.logger("thread name could not be set\n", context.logger_data, Log_Info.{ common_flags = .WARNING });
     }
 
     return true;
+}
+
+// How much of a thread's name the system takes: longer ones are refused, not cut. Not through a UTF-8 character.
+#if OS != .WINDOWS kept_name_length :: (name: string) -> s64 {
+    LIMIT :: #ifx OS == .MACOS || OS == .IOS then 63 else 15;
+
+    if name.count <= LIMIT return name.count;
+
+    length: s64 = LIMIT;
+    while length > 0 && name[length] & 0xC0 == 0x80 length -= 1;
+
+    return length;
 }
 
 retain_thread_state :: (state: *Thread_State) {
@@ -170,20 +184,32 @@ thread_is_done :: (thread: *Thread, milliseconds: s32 = 0) -> bool {
         return false;
     } else {
         if read_done(thread) return true;
+
         status := wait_for(*thread.is_alive_semaphore, milliseconds);
+        // The thread posts once. Passing the post on wakes the next waiter.
+        if status == .SUCCESS signal(*thread.is_alive_semaphore);
         if status == .ERROR context.logger("thread completion wait failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
+
         return status == .SUCCESS && read_done(thread);
     }
 } @CompletesBorrower(0)
 
-// Cleans up after a thread that has finished. Wait for it first with `thread_is_done(*thread, -1)`; after this the `Thread`
-// can be reused or dropped.
+// Cleans up after a thread that has finished, or one that was never started, whose procedure then never runs. Wait for a
+// started thread first with `thread_is_done(*thread, -1)`; after this the `Thread` can be reused or dropped.
 // Sources: [@electro593/just-an-idea, server/src/modules/Json_Rpc.jai:64], [@arjenwitteveen/jai-midi, platforms/linux.jai:151], [@ivo-balbaert/the_way_to_jai, examples/31/31.1_basic_threads.jai:14]
 thread_deinit :: (thread: *Thread) {
-    // What is reported when the thread is still running or was never started.
+    // What is reported when the thread is still running or was never set up.
     UNFINISHED :: "thread_deinit needs a thread that has finished: wait for it first with thread_is_done(*thread, -1), which blocks until it ends";
 
     state := lookup_thread(thread);
+
+    // The system thread exists from `thread_init` on and waits to be started, so it is let go to end by itself.
+    if state && state.native_created && !state.started {
+        state.dropped = true;
+        thread_start(thread);
+
+        if state.started thread_is_done(thread, -1);
+    }
 
     #if OS == .WINDOWS {
         if !windows_thread_check(state != null && read_done(thread), UNFINISHED) return;
@@ -226,7 +252,7 @@ thread_deinit :: (thread: *Thread) {
     unlock_registry();
     release_thread_state(state);
     thread.index = 0;
-    #if SET_THREAD_NAMES && Naming.SELF_NAMED thread.c_name = null;
+    #if Naming.SELF_NAMED thread.c_name = null;
 } @EndsBorrower(0)
 
 #scope_module
@@ -245,6 +271,8 @@ Thread_State :: struct {
     allocator: Allocator;
     initial_mark: Temporary_Storage_State;
     started: bool;
+    // Released by `thread_deinit` without ever being started: it ends without running its procedure.
+    dropped: bool;
     native_created: bool;
     joined: bool;
     alive_initialized: bool;
@@ -336,12 +364,15 @@ release_thread_state :: (state: *Thread_State) {
     push_context thread.starting_context {
         status := wait_for(*thread.suspended_semaphore, -1);
         if status == .SUCCESS {
-            #if SET_THREAD_NAMES && Naming.SELF_NAMED {
+            #if Naming.SELF_NAMED {
                 if state.name && Posix_Api_Threads.pthread_setname_np(state.name) != 0
                     context.logger("thread name could not be set\n", context.logger_data, Log_Info.{ common_flags = .WARNING });
             }
 
-            result := thread.proc(thread);
+            result: s64;
+
+            if !state.dropped result = thread.proc(thread);
+
             completed := compare_and_swap(*thread.is_done, false, true);
 
             assert(completed, "thread completion was already recorded");

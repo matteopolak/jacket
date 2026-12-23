@@ -3,7 +3,7 @@
 Event_Records :: #import "internal/watching/event-records";
 
 put :: (data: [] u8, index: int, value: u32) {
-    for shift: 0..3 data[index + shift] = cast,trunc(u8) (value >> (shift * 8));
+    memcpy(data.data + index, *value, size_of(u32));
 }
 
 main :: () {

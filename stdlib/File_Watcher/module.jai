@@ -13,7 +13,7 @@
 // assert(!init(*watcher, on_change, merge_window_seconds = -1)); // refused, nothing to release
 // ```
 
-// test: skip_on(.ANDROID, reason = "File_Watcher has no Android backend")
+// test: skip_on(.ANDROID, .IOS, reason = "File_Watcher has no Android or iOS backend")
 
 #if OS == .MACOS || OS == .LINUX || OS == .WINDOWS #load "model.jai";
 

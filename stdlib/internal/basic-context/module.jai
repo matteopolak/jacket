@@ -21,6 +21,8 @@ Debug_Hooks :: struct {
     released: #type (owner: Allocator, memory: *void);
     // `owner` gave back every range it handed out.
     released_everything: #type (owner: Allocator);
+    // `owner` took back one range it handed out, without the caller going through `free`.
+    released_range: #type (owner: Allocator, memory: *void);
     next: *Debug_Hooks;
     linked: bool;
 }
@@ -60,6 +62,24 @@ allocator_acquired :: (owner: Allocator, memory: *void, size: s64) {
 
     while hooks {
         hooks.acquired(owner, memory, size);
+        hooks = hooks.next;
+    }
+}
+
+// Whether any memory debugger is tracking, for a caller that would have to walk to find what to report.
+is_tracked :: inline () -> bool {
+    return atomic_load(*hooks_head) != null;
+}
+
+// Tells every memory debugger that is tracking, if any, that `owner` took back the range at `memory` that a caller got
+// from it. A debugger that has no such range for `owner` ignores it.
+allocator_released_range :: (owner: Allocator, memory: *void) {
+    if is_active() return;
+
+    hooks := atomic_load(*hooks_head);
+
+    while hooks {
+        hooks.released_range(owner, memory);
         hooks = hooks.next;
     }
 }

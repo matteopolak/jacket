@@ -21,19 +21,17 @@ main :: () {
 
         for 0..2 assert(P.create_process(*processes[it], "/bin/sh", "-c", tprint("echo $$ >> %; exec sleep 60", WATCHED)));
 
-        assert(P.create_process(*processes[3], "/bin/sh", "-c", tprint("echo $$ >> %; exec sleep 60", FREE), kill_process_if_parent_exits = false));
+        // Slow to say its PID, and with the runner's output closed: it outlives a failed check, which must not keep the
+        // runner waiting.
+        assert(P.create_process(*processes[3], "/bin/sh", "-c", tprint("sleep 0.3; echo $$ >> %; exec sleep 60 >/dev/null 2>&1", FREE), kill_process_if_parent_exits = false));
         assert(P.create_process(*processes[4], "/bin/sh", "-c", "exit 0"));
 
         ok, result := P.get_process_result(*processes[4], 5000);
 
         assert(ok && result.type == .EXITED);
 
-        for 0..499 {
-            text, found := read_entire_file(WATCHED);
-
-            if found && split(text, "\n").count >= 4 break;
-            sleep_milliseconds(10);
-        }
+        // Every child has said its PID before the parent dies; the caller's timeout bounds the wait.
+        while lines(WATCHED) < 3 || lines(FREE) < 1 sleep_milliseconds(10);
 
         Posix_Api_Signals.kill(Posix_Api_Files.getpid(), Posix_Api_Signals.SIGKILL);
 
@@ -65,6 +63,8 @@ main :: () {
     assert(ok);
     free_pid := cast(s32) string_to_int(trim(text));
 
+    assert(free_pid > 1); // `kill` of 0 signals the whole process group.
+
     for 0..99 {
         alive := 0;
 
@@ -84,6 +84,16 @@ main :: () {
     file_delete(FREE);
     assert(left, "a child that is not watched was killed");
     print("ok\n");
+}
+
+// The complete lines of `path`, 0 while there is no such file.
+lines :: (path: string) -> int {
+    text, found := read_entire_file(path,, temp);
+    count := 0;
+
+    if found for text if it == #char "\n" count += 1;
+
+    return count;
 }
 
 // Ours: several watched children end with a killed parent, and one that is not watched does not.

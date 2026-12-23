@@ -16,7 +16,7 @@ main :: () {
     print("ok\n");
 }
 
-// Cites: [@commrade-goad/jai-wasm-dom, modules/Web/context.jai:8], [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 0:10:14]
+// Cites: [@dstasio/vulkan_sandbox, source/main.jai:580], [@stvff/miv, plugins/qoi.jai:18], [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 0:10:14]
 //= stdout
 //| ok
 //= stderr

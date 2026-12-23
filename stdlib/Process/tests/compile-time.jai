@@ -15,7 +15,7 @@ start_during_compilation :: () {
     assert(!timed && result.type == .FAILED_TO_LAUNCH);
 }
 
-#run start_during_compilation();
+#run,host start_during_compilation();
 
 main :: () {
     start_during_compilation();

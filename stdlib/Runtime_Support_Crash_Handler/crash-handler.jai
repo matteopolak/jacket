@@ -7,5 +7,6 @@ handle_signal :: (sig: s32, info: *siginfo_t, secret: *void) #c_call {
 
 #scope_file
 
-native_runtime :: #library "../internal/runtime/crash-native/portable_crash"; @native(embedded)
-native_handle :: (sig: s32, info: *void, secret: *void) #foreign native_runtime "portable_crash_handle";
+Crash_Posix :: #import "internal/bindings/crash-posix";
+
+native_handle :: Crash_Posix.portable_crash_handle;

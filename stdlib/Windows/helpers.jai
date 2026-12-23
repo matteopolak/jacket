@@ -1,7 +1,7 @@
-// Written by hand beside the generated declarations: the timeout constant, GUID parsing, the success tests of an
-// `HRESULT`, and the C runtime and ntdll entry points that no pinned header declares. The names for built-in types, the
-// cursor identifiers and the device interface GUIDs sit in the parts that use them (`types/extras.jai`,
-// `user/extras.jai`).
+// Binding names written by hand beside the generated declarations: the timeout constant, GUID parsing, the success
+// tests of an `HRESULT`, and the C runtime and ntdll entry points under the names this module has always given them.
+// The names for built-in types, the cursor identifiers and the device interface GUIDs sit in the parts that use them
+// (`types/extras.jai`, `user/extras.jai`).
 
 // `WIN_TIMEOUT_INFINITE` is the timeout that never ends, `INFINITE`, for waits such as `GetQueuedCompletionStatus`.
 //
@@ -70,14 +70,19 @@ Msvc_Destructor_Flags :: enum_flags u32 {
 }
 
 // process.h
-_beginthreadex :: (_Security: *void, _StackSize: u32, _StartAddress: *void, _ArgList: *void, _InitFlag: u32, _ThrdAddr: *s32) -> *u32 #foreign Crt;
+_beginthreadex :: inline (_Security: *void, _StackSize: u32, _StartAddress: *void, _ArgList: *void, _InitFlag: u32, _ThrdAddr: *s32) -> *u32 #c_call {
+    handle := Crt_Api._beginthreadex(_Security, _StackSize, cast(Crt_Api._beginthreadex_proc_type) _StartAddress, _ArgList, _InitFlag, cast(*u32) _ThrdAddr);
+    return cast(*u32) handle;
+}
 
-_endthreadex :: (return_code: u32) #foreign Crt;
+_endthreadex :: inline (return_code: u32) #c_call {
+    Crt_Api._endthreadex(return_code);
+}
 
 // stdlib.h
-getenv :: (_VarName: *u8) -> *u8 #c_call #foreign Crt;
+getenv :: Crt_Api.getenv;
 
-_wgetenv :: (_VarName: *u16) -> *u16 #c_call #foreign Crt;
+_wgetenv :: Crt_Api._wgetenv;
 
 #scope_file
-Crt :: #library,system "ucrt"; @native(external)
+Crt_Api :: #import "internal/bindings/c-runtime-windows";

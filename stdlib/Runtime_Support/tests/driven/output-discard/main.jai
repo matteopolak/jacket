@@ -1,7 +1,7 @@
 // Runtime-owned private buffering: discard removes pending bytes without I/O.
 // This is host kernel verification, not claimed Android SDK/device execution.
 using #import "Basic";
-Output :: #import "internal/runtime/android-output";
+Output :: #import "internal/runtime/system-log-output";
 
 main :: () {
     write_string("desktop immediate\n");

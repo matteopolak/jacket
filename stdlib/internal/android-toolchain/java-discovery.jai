@@ -48,6 +48,7 @@ env_value :: (variable: string) -> string {
 #if OS == .WINDOWS {
     Windows_Api :: #import "internal/bindings/windows-api/kernel";
 } else {
-    env_library :: #system_library "libc"; @native(external)
-    os_getenv :: (name: *u8) -> *u8 #foreign env_library "getenv";
+    Posix_Stdlib :: #import "internal/bindings/posix/stdlib";
+
+    os_getenv :: Posix_Stdlib.getenv;
 }

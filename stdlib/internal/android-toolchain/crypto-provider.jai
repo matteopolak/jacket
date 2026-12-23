@@ -56,7 +56,7 @@ crypto_expect_ok :: (result: s32, loc := #caller_location) #expand {
 crypto_error_sink :: (str: *u8, len: u64, u: *void) -> s32 #c_call {
     // The native call runs this synchronously, so the context behind `u` is still alive.
     caller_context := cast(*#Context) u;
-    push_context caller_context.* {
+    push_context caller_context {
         context.logger(.{ cast(s64) len, str }, context.logger_data, Log_Info.{ common_flags = .ERROR });
     }
 
@@ -281,16 +281,17 @@ else C_Long :: s64;
     #if OS == .MACOS {
         LIBCRYPTO_FILE :: "libcrypto.3.dylib";
         LIBCRYPTO_INSTALL_HINT :: "Install OpenSSL 3 (`brew install openssl@3`) and add its `lib` folder to DYLD_FALLBACK_LIBRARY_PATH.";
-        dl_library :: #system_library "libc"; @native(external)
     } else {
         LIBCRYPTO_FILE :: "libcrypto.so.3";
         LIBCRYPTO_INSTALL_HINT :: "Install OpenSSL 3 (for example `apt install libssl3`) or add the folder that holds it to LD_LIBRARY_PATH.";
-        dl_library :: #system_library "libdl"; @native(external)
     }
 
     DL_NOW :: 2;
-    c_dlopen :: (path: *u8, mode: s32) -> *void #foreign dl_library "dlopen";
-    c_dlsym :: (handle: *void, name: *u8) -> *void #foreign dl_library "dlsym";
+
+    Posix_Dynamic_Loading :: #import "internal/bindings/posix/dynamic-loading";
+
+    c_dlopen :: Posix_Dynamic_Loading.dlopen;
+    c_dlsym :: Posix_Dynamic_Loading.dlsym;
 
     libcrypto_open :: (name: string) -> *void {
         return c_dlopen(temp_c_string(name), DL_NOW);

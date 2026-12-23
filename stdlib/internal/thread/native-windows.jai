@@ -150,7 +150,7 @@ CREATE_SUSPENDED :: 0x4;
 STACK_SIZE_IS_RESERVATION :: 0x10000;
 
 create_windows_thread :: (state: *Thread_State) -> Windows_Api.HANDLE {
-    return cast(Windows_Api.HANDLE) begin_thread(null, WORKER_STACK_BYTES, cast(*void) windows_thread_entry, state, CREATE_SUSPENDED | STACK_SIZE_IS_RESERVATION, *state.thread.windows_thread_id);
+    return cast(Windows_Api.HANDLE) Crt_Api._beginthreadex(null, WORKER_STACK_BYTES, cast(Crt_Api._beginthreadex_proc_type) cast(*void) windows_thread_entry, state, CREATE_SUSPENDED | STACK_SIZE_IS_RESERVATION, cast(*u32) *state.thread.windows_thread_id);
 }
 
 monotonic_milliseconds :: () -> s64, bool #no_context {
@@ -167,13 +167,16 @@ windows_thread_entry :: (data: *void) -> u32 #c_call {
     Crash.attach_crash_stack();
 
     push_context thread.starting_context {
-        result := thread.proc(thread);
+        result: s64;
+
+        if !state.dropped result = thread.proc(thread);
+
         return cast,no_check(u32) result;
     }
 }
 
 set_windows_thread_name :: (thread: *Thread, name: string) {
-    wide := Text.utf16_path(name);
+    wide := Text.to_utf16(name);
     defer free(wide);
     if !wide || Windows_Api.SetThreadDescription(thread.windows_thread, wide) < 0
         context.logger("thread name could not be set\n", context.logger_data, Log_Info.{ common_flags = .WARNING });
@@ -185,5 +188,4 @@ WAIT_RESULT_TIMEOUT :: 258;
 
 Text :: #import "internal/files/windows-text";
 
-libc :: #system_library "libc"; @native(external)
-begin_thread :: (security: *void, stack_size: u32, entry: *void, argument: *void, flags: u32, id: *s32) -> u64 #foreign libc "_beginthreadex";
+Crt_Api :: #import "internal/bindings/c-runtime-windows";

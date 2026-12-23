@@ -105,7 +105,7 @@ get_machinename :: () -> string {
 // ```
 // Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 2:18:32], [@konnortimmons1297/code_searcher, code_search.jai:465], [@orangelightning219/jai-modules, assimp/generate.jai:22]
 get_path_of_running_executable :: () -> string {
-    #if OS == .MACOS {
+    #if OS == .MACOS || OS == .IOS {
         required: u32 = 1;
         initial: u8;
 
@@ -158,7 +158,8 @@ get_path_of_running_executable :: () -> string {
     return "";
 }
 
-// How many processors of a kind the machine has.
+// How many processors of a kind the machine has. Linux tells the kinds apart in `/sys`: where that is missing, as in some
+// containers or when code for Linux runs at compile time on another system, every online processor counts.
 //
 // ```jai
 // logical := get_number_of_processors(.ALL_LOGICAL);
@@ -166,7 +167,7 @@ get_path_of_running_executable :: () -> string {
 // ```
 // Sources: [@davidcolson/photon, source/async.jai:228], [@kujukuju/jaiparallel, module.jai:10], [@ivo-balbaert/the_way_to_jai, examples/31/31.5_num_threads.jai:5]
 get_number_of_processors :: ($type: Processors.Processor_Kind = .PERFORMANCE_LOGICAL) -> count: s32 {
-    #if OS == .MACOS {
+    #if OS == .MACOS || OS == .IOS {
         name := "hw.logicalcpu";
 
         #if type == .ALL_PHYSICAL || type == .PERFORMANCE_PHYSICAL name = "hw.physicalcpu";
@@ -185,13 +186,19 @@ get_number_of_processors :: ($type: Processors.Processor_Kind = .PERFORMANCE_LOG
 
         return 0;
     } else {
-        count := Posix_Api_Files.sysconf(Posix_Api_Files._SC_NPROCESSORS_ONLN);
-        if count <= 0 || count > 0x7fffffff {
+        #if type != .ALL_LOGICAL {
+            count, success := Linux_Processors.count_processors("/sys", type);
+            if success return count;
+        }
+
+        online := Posix_Api_Files.sysconf(Posix_Api_Files._SC_NPROCESSORS_ONLN);
+
+        if online <= 0 || online > 0x7fffffff {
             native_failure("processor-count lookup failed\n");
             return 0;
         }
 
-        return cast(s32) count;
+        return cast(s32) online;
     }
 }
 
@@ -256,6 +263,7 @@ Posix_Api_Files :: #import "internal/bindings/posix/files";
 Posix_Api_Time :: #import "internal/bindings/posix/time";
 Posix_Api_Types :: #import "internal/bindings/posix/types";
 Posix_Api_Users :: #import "internal/bindings/posix/users";
+#if OS == .LINUX || OS == .ANDROID Linux_Processors :: #import "internal/system-info/linux-processors";
 
 libc :: #system_library "libc"; @native(external)
 
@@ -269,9 +277,11 @@ temporary_copy :: (source: string) -> string {
     return result;
 }
 
-#if OS == .MACOS {
-    c_executable_path :: (buffer: *u8, size: *u32) -> s32 #foreign libc "_NSGetExecutablePath";
-    c_sysctlbyname :: (name: *u8, old: *void, old_size: *u64, new: *void, new_size: u64) -> s32 #foreign libc "sysctlbyname";
+#if OS == .MACOS || OS == .IOS {
+    Posix_Api_Platform :: #import "internal/bindings/posix/platform";
+
+    c_executable_path :: Posix_Api_Platform._NSGetExecutablePath;
+    c_sysctlbyname :: Posix_Api_Platform.sysctlbyname;
 
     query_count :: (name: string) -> s32, bool {
         value: s32;

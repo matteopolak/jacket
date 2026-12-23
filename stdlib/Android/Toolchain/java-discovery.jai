@@ -43,6 +43,7 @@ tool_environment :: (variable: string) -> string {
 #if OS == .WINDOWS {
     Windows_Api :: #import "internal/bindings/windows-api/kernel";
 } else {
-    java_environment_library :: #system_library "libc"; @native(external)
-    java_get_environment :: (name: *u8) -> *u8 #foreign java_environment_library "getenv";
+    Posix_Stdlib :: #import "internal/bindings/posix/stdlib";
+
+    java_get_environment :: Posix_Stdlib.getenv;
 }

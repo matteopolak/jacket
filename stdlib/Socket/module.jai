@@ -13,6 +13,9 @@
 // Windows. Ports in `sockaddr_in` are in network order (`htons`); the `bind` helpers take host order.
 // `to_string` allocates with `context.allocator`.
 //
+// On Unix a program started while a socket is open does not inherit it, so closing the socket frees its port. To pass
+// one on, clear the flag: `fcntl(s, F_SETFD, 0)`.
+//
 // ```jai,skip_on(wasm)
 // assert(socket_init());
 //

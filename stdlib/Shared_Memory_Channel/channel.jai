@@ -10,7 +10,7 @@
 //
 // An overlong macOS name is rejected before allocation and logged through `context.logger`, including for a quiet writer.
 // It fails if the name is taken (only one reader per name), the size is too small, or the system refuses; nothing is left behind
-// then. A refusal is logged through `context.logger` with the call that failed and its `errno` (the Windows error code on Windows). Uses `context.allocator` for a small record that `reader_release_channel` frees.
+// then. On Linux the whole region is reserved here, so a size the shared-memory file system cannot hold fails now. A refusal is logged through `context.logger` with the call that failed and its `errno` (the Windows error code on Windows). Uses `context.allocator` for a small record that `reader_release_channel` frees.
 //
 // ```jai,skip_on(wasm)
 // name := tprint("jai-doc-%", to_nanoseconds(current_time_monotonic()));
@@ -134,6 +134,14 @@ reader_create_channel :: (name: string, bytes: s64) -> (success: bool, channel: 
             return false, .{ os_specific = .{ shm = -1 } };
         }
 
+        // `ftruncate` only sets the size. Without the pages reserved, a full file system kills the first write with SIGBUS.
+        #if OS == .LINUX {
+            if !reserve_pages(fd, bytes) {
+                log_create_failure("fallocate");
+                return false, .{ os_specific = .{ shm = -1 } };
+            }
+        }
+
         stat: Posix_Api_Files.stat_t;
         if Posix_Api_Files.fstat(fd, *stat) != 0 {
             log_create_failure("fstat");
@@ -150,7 +158,7 @@ reader_create_channel :: (name: string, bytes: s64) -> (success: bool, channel: 
             return false, .{ os_specific = .{ shm = -1 } };
         }
 
-        memset(mapping, 0, bytes);
+        // A new object reads as zeros, so only the header needs writing.
         header := cast(*Region_Header) mapping;
         header.version = LAYOUT_REVISION;
         header.reader_status = .ACTIVELY_READING;

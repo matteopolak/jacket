@@ -184,6 +184,71 @@ wasi_debug_break :: () #c_call {
         return 0;
     }
 
+    // Extensions/Storage declares these page procedures and calls them only in a page, so a WASI
+    // command, which saves to its file system, never does.
+    #program_export "jai_storage_save"
+    wasi_storage_save :: (program: *u8, program_count: u64, name: *u8, name_count: u64, data: *u8, count: u64) -> s32 #c_call {
+        return 4;
+    }
+
+    #program_export "jai_storage_load"
+    wasi_storage_load :: (program: *u8, program_count: u64, name: *u8, name_count: u64) -> s64 #c_call {
+        return -4;
+    }
+
+    #program_export "jai_storage_delete"
+    wasi_storage_delete :: (program: *u8, program_count: u64, name: *u8, name_count: u64) -> s32 #c_call {
+        return 4;
+    }
+
+    #program_export "jai_storage_list"
+    wasi_storage_list :: (program: *u8, program_count: u64) -> s64 #c_call {
+        return -4;
+    }
+
+    #program_export "jai_storage_size"
+    wasi_storage_size :: (handle: s64) -> s64 #c_call {
+        return 0;
+    }
+
+    #program_export "jai_storage_take"
+    wasi_storage_take :: (handle: s64, buffer: *u8, count: u64) -> u32 #c_call {
+        return 0;
+    }
+
+    // Extensions/Http declares these page procedures; jai_host_provides says they are absent, so a
+    // request fails as unsupported and they are never called.
+    #program_export "jai_http_open"
+    wasi_http_open :: (method: *u8, method_count: u64, url: *u8, url_count: u64, headers: *u8, headers_count: u64, body: *u8, body_count: u64, timeout_ms: s64, follow: u32) -> s64 #c_call {
+        return -12;
+    }
+
+    #program_export "jai_http_status"
+    wasi_http_status :: (handle: s64) -> s32 #c_call {
+        return 0;
+    }
+
+    #program_export "jai_http_head_size"
+    wasi_http_head_size :: (handle: s64) -> s64 #c_call {
+        return 0;
+    }
+
+    #program_export "jai_http_head"
+    wasi_http_head :: (handle: s64, buffer: *u8, count: u64) #c_call {}
+
+    #program_export "jai_http_read"
+    wasi_http_read :: (handle: s64, buffer: *u8, capacity: u64) -> s64 #c_call {
+        return -12;
+    }
+
+    #program_export "jai_http_error"
+    wasi_http_error :: (buffer: *u8, capacity: u64) -> u64 #c_call {
+        return 0;
+    }
+
+    #program_export "jai_http_close"
+    wasi_http_close :: (handle: s64) #c_call {}
+
     // Extensions/WebSocket declares these page procedures; jai_host_provides says they are absent, so
     // ws_client_connect fails cleanly and they are never called.
     #program_export "jai_websocket_open"

@@ -3,7 +3,9 @@
 // ```jai,only(windows)
 // Files :: #import "Extensions/File";
 // #import "File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-exists.txt", base);
 // defer file_delete(path);
 // assert(!file_exists(path));
@@ -20,7 +22,7 @@ file_exists :: (file_path: string) -> bool {
 // UTF-8) gives `(false, false)`, so `success` tells a file from nothing at all.
 // Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:04:12], [@jblow-stream-2023-07-12-fix-compiler-bug-then-ship, 1:51:04], [@jblow-stream-2021-03-21-programming-smaller-compiler-fixes-just-hanging, 1:05:55]
 is_directory :: (path: string) -> bool, success: bool {
-    name := Text.to_utf16(path);
+    name := Text.utf16_path(path);
     if !name return false, false;
 
     defer free(name);
@@ -35,7 +37,7 @@ is_directory :: (path: string) -> bool, success: bool {
 // resolution (100 ns ticks); compare two with `compare_apollo_times`.
 // Sources: [@jblow-stream-2025-04-06-delivering-value-playtesters, 0:15:36], [@jblow-stream-2023-07-12-fix-compiler-bug-then-ship, 2:00:11], [@jblow-stream-2022-03-18-undo-situation, 2:27:12]
 file_modtime_and_size :: (file_path: string) -> (modtime: Apollo_Time, size: s64, success: bool) {
-    name := Text.to_utf16(file_path);
+    name := Text.utf16_path(file_path);
     if !name return APOLLO_TIME_INVALID, 0, false;
 
     defer free(name);
@@ -53,7 +55,9 @@ file_modtime_and_size :: (file_path: string) -> (modtime: Apollo_Time, size: s64
 // ```jai,only(windows)
 // Files :: #import "Extensions/File";
 // #import "File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-file-modtime.txt", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "x"));
@@ -73,11 +77,11 @@ file_modtime :: (file_path: string) -> (modtime: Apollo_Time, success: bool) {
 // `context.logger` when `silent` is `false`.
 // Sources: [@jblow-stream-2025-04-24-late-night-codeimprovementing, 0:00:00], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 2:36:09], [@jblow-stream-2022-07-31-value-go-brrrrrrr, 0:13:52]
 copy_file :: (source: string, dest: string, silent := true) -> bool {
-    from := Text.to_utf16(source);
+    from := Text.utf16_path(source);
     if !from return false;
 
     defer free(from);
-    to := Text.to_utf16(dest);
+    to := Text.utf16_path(dest);
     if !to return false;
 
     defer free(to);
@@ -92,11 +96,11 @@ copy_file :: (source: string, dest: string, silent := true) -> bool {
 // to a second file in the same folder and move it over the old one.
 // Sources: [@jblow-stream-2023-07-12-fix-compiler-bug-then-ship, 2:00:11], [@jblow-stream-2022-03-15-woke-up-way-too-early, 0:20:21], [@creikey/fastcord, src/discord/cookies.jai:243]
 atomic_file_replace_or_just_rename_if_destination_file_does_not_exist :: (old_filename: string, new_filename: string) -> bool {
-    from := Text.to_utf16(old_filename);
+    from := Text.utf16_path(old_filename);
     if !from return false;
 
     defer free(from);
-    to := Text.to_utf16(new_filename);
+    to := Text.utf16_path(new_filename);
     if !to return false;
 
     defer free(to);
@@ -176,6 +180,14 @@ copy_directory :: (source: string, dest: string) -> bool {
 
     defer array_free(ancestors);
 
+    if !make_directory(destination) return false;
+
+    // A link in `source` can lead to a folder that holds `dest`, and the copy must not copy itself.
+    dest_id, made := directory_identity(destination);
+    if !made return false;
+
+    array_add(*ancestors, dest_id);
+
     return copy_tree(source, destination, *ancestors);
 }
 
@@ -228,7 +240,7 @@ directory_identity :: (path: string) -> Windows_Api.FILE_ID_INFO, bool {
     directory, exists := is_directory(path);
     if !directory || !exists return .{}, false;
 
-    name := Text.to_utf16(path);
+    name := Text.utf16_path(path);
     if !name return .{}, false;
 
     defer free(name);
@@ -238,10 +250,68 @@ directory_identity :: (path: string) -> Windows_Api.FILE_ID_INFO, bool {
     identity: Windows_Api.FILE_ID_INFO;
     success := Windows_Api.GetFileInformationByHandleEx(handle, .FileIdInfo, *identity, size_of(Windows_Api.FILE_ID_INFO)) != 0;
 
+    // FAT32 and exFAT have no `FileIdInfo`; the older volume serial and file index tell folders apart there.
+    if !success {
+        information: Windows_Api.BY_HANDLE_FILE_INFORMATION;
+
+        success = Windows_Api.GetFileInformationByHandle(handle, *information) != 0;
+
+        if success {
+            identity = .{};
+            identity.VolumeSerialNumber = information.dwVolumeSerialNumber;
+            index := ((cast(u64) information.nFileIndexHigh) << 32) | cast(u64) information.nFileIndexLow;
+
+            for 0..7 identity.FileId.Identifier[it] = cast(u8) ((index >> (8 * it)) & 0xff);
+        }
+    }
+
     if Windows_Api.CloseHandle(handle) == 0 success = false;
 
     return identity, success;
 }
+
+// Whether the link at `path` names a folder that is not there. There is nothing below such a link to visit.
+leads_nowhere :: (path: string) -> bool {
+    name := Text.utf16_path(path);
+    if !name return false;
+
+    defer free(name);
+
+    handle := Windows_Api.CreateFileW(name, 0, Windows_Api.FILE_SHARE_READ | Windows_Api.FILE_SHARE_WRITE | Windows_Api.FILE_SHARE_DELETE, null, Windows_Api.OPEN_EXISTING, Windows_Api.FILE_FLAG_BACKUP_SEMANTICS, null);
+    error := Windows_Api.GetLastError();
+
+    if handle != Windows_Api.INVALID_HANDLE_VALUE {
+        Windows_Api.CloseHandle(handle);
+        return false;
+    }
+
+    return error == Windows_Api_Errors.ERROR_FILE_NOT_FOUND || error == Windows_Api_Errors.ERROR_PATH_NOT_FOUND;
+}
+
+#scope_module
+
+// Whether `path` is itself a symbolic link or a junction. It asks the path, so it holds however the name is
+// spelled, also when the folder above cannot be listed.
+path_is_link :: (path: string) -> bool {
+    name := Text.utf16_path(path);
+    if !name return false;
+
+    defer free(name);
+
+    flags: u32 = Windows_Api.FILE_FLAG_BACKUP_SEMANTICS | Windows_Api.FILE_FLAG_OPEN_REPARSE_POINT;
+    handle := Windows_Api.CreateFileW(name, 0, Windows_Api.FILE_SHARE_READ | Windows_Api.FILE_SHARE_WRITE | Windows_Api.FILE_SHARE_DELETE, null, Windows_Api.OPEN_EXISTING, flags, null);
+
+    if handle == Windows_Api.INVALID_HANDLE_VALUE return false;
+
+    defer Windows_Api.CloseHandle(handle);
+
+    tag: Windows_Api.FILE_ATTRIBUTE_TAG_INFO;
+    if Windows_Api.GetFileInformationByHandleEx(handle, .FileAttributeTagInfo, *tag, size_of(Windows_Api.FILE_ATTRIBUTE_TAG_INFO)) == 0 return false;
+
+    return (tag.FileAttributes & Windows_Api.FILE_ATTRIBUTE_REPARSE_POINT) != 0 && (tag.ReparseTag == 0xa000000c || tag.ReparseTag == 0xa0000003);
+}
+
+#scope_file
 
 walk_directory :: (path: string, recursive: bool, user_data: $T, proc: (info: *File_Visit_Info, user_data: T), options: Visit_Options, ancestors: *[..] Windows_Api.FILE_ID_INFO) -> bool {
     identity, valid := directory_identity(path);
@@ -253,7 +323,7 @@ walk_directory :: (path: string, recursive: bool, user_data: $T, proc: (info: *F
     pattern := S.path_join(path, "*");
 
     defer free(pattern);
-    name := Text.to_utf16(pattern);
+    name := Text.utf16_path(pattern);
     if !name return false;
 
     defer free(name);
@@ -287,7 +357,7 @@ walk_directory :: (path: string, recursive: bool, user_data: $T, proc: (info: *F
                 info.is_directory = (entry.dwFileAttributes & Windows_Api.FILE_ATTRIBUTE_DIRECTORY) != 0;
                 // Reparse points also include non-link facilities; recognize link/junction tags.
                 info.is_symlink = entry.dwReserved0 == 0xa000000c || entry.dwReserved0 == 0xa0000003;
-                can_descend := recursive && info.is_directory && (!info.is_symlink || options.follow);
+                can_descend := recursive && info.is_directory && (!info.is_symlink || options.follow && !leads_nowhere(full));
 
                 info.descend_into_directory = can_descend;
                 selected := ifx info.is_symlink then options.symlinks else ifx info.is_directory then options.directories else options.files;
@@ -361,7 +431,7 @@ make_directory :: (path: string) -> bool {
         if !make_directory(parent) return false;
     }
 
-    name := Text.to_utf16(path);
+    name := Text.utf16_path(path);
     if !name return false;
 
     defer free(name);
@@ -381,7 +451,8 @@ Copy_State :: struct {
 copy_tree :: (source: string, dest: string, ancestors: *[..] Windows_Api.FILE_ID_INFO) -> bool {
     identity, valid := directory_identity(source);
     if !valid return false;
-    for ancestor: ancestors.* if same_identity(identity, ancestor) return false;
+    // A link back up is left out, as `visit_files` leaves it out.
+    for ancestor: ancestors.* if same_identity(identity, ancestor) return true;
 
     array_add(ancestors, identity);
     defer ancestors.count -= 1;

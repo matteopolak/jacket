@@ -173,6 +173,8 @@ path_to_string :: (path: Path, max_words := -1) -> string {
 
     if path.trailing_slash && count > 0 append(*builder, S.PATH_SEPARATOR);
 
+    assert(!builder.failed, "path_to_string: out of memory");
+
     return builder_to_string(*builder);
 }
 

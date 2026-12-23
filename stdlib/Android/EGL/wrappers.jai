@@ -42,7 +42,7 @@ egl_create_context :: (window: *ANativeWindow, wanted_msaa: s32 = 0) -> Egl_Wind
     visual: EGLint;
     current := false;
 
-    if eglGetConfigAttrib(info.display, info.config, EGL_NATIVE_VISUAL_ID, *visual) != EGL_FALSE && binding_window_geometry(window, 0, 0, visual) == 0 {
+    if eglGetConfigAttrib(info.display, info.config, EGL_NATIVE_VISUAL_ID, *visual) != EGL_FALSE && ANativeWindow_setBuffersGeometry(window, 0, 0, visual) == 0 {
         surface := eglCreateWindowSurface(info.display, info.config, window, null);
 
         if surface != EGL_NO_SURFACE {
@@ -65,8 +65,3 @@ egl_create_context :: (window: *ANativeWindow, wanted_msaa: s32 = 0) -> Egl_Wind
 
 #scope_file
 #import "Android";
-
-binding_android :: #library,system "android"; @native(external)
-// Official NDK C signature; the public Android facade's camera-context alias
-// and enum spelling are not required by this private native operation.
-binding_window_geometry :: (window: *ANativeWindow, width: s32, height: s32, format: s32) -> s32 #foreign binding_android "ANativeWindow_setBuffersGeometry";

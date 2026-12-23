@@ -1,4 +1,4 @@
-#assert OS == .MACOS || OS == .LINUX || OS == .ANDROID;
+#assert OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID;
 
 // Returns the first control message of `message`, or null when its control buffer is smaller than one header.
 //
@@ -74,5 +74,5 @@ CMSG_SIZE :: (size: int) -> u32 {
 #scope_file
 B :: #import "Basic";
 
-#if OS == .MACOS BOUNDARY :: 4;
+#if OS == .MACOS || OS == .IOS BOUNDARY :: 4;
 else BOUNDARY :: size_of(*void);

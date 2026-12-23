@@ -178,7 +178,8 @@ read_cpu_counter :: inline () -> u64 {
     #if CPU == .X64 return rdtsc();
     else {
         value: s64;
-        assert(Windows_Api.QueryPerformanceCounter(*value) != 0, "performance counter query failed");
+        counted := Windows_Api.QueryPerformanceCounter(*value);
+        assert(counted != 0, "performance counter query failed");
         return cast(u64) value;
     }
 }
@@ -270,12 +271,12 @@ ERROR_BUFFER_OVERFLOW :: 111;
 Windows_Api :: #import "internal/bindings/windows-api/kernel";
 Text :: #import "internal/files/windows-text";
 
-advapi32 :: #system_library "advapi32"; @native(external)
-userenv :: #system_library "userenv"; @native(external)
+Windows_Api_Profile :: #import "internal/bindings/windows-api/profile";
+
 #if CPU == .X64 rdtsc :: () -> u64 #intrinsic;
 
-GetUserProfileDirectoryW :: (token: Windows_Api.HANDLE, path: *u16, count: *u32) -> s32 #foreign userenv;
-ConvertSidToStringSidW :: (sid: *void, text: **u16) -> s32 #foreign advapi32;
+GetUserProfileDirectoryW :: Windows_Api_Profile.GetUserProfileDirectoryW;
+ConvertSidToStringSidW :: Windows_Api.ConvertSidToStringSidW;
 
 temporary_text :: (text: *u16, count: s64) -> string, bool {
     result, ok := Text.utf8_text(text, count);
@@ -285,15 +286,17 @@ temporary_text :: (text: *u16, count: s64) -> string, bool {
 }
 
 close_native_handle :: (handle: Windows_Api.HANDLE) {
-    assert(Windows_Api.CloseHandle(handle) != 0, "native handle cleanup failed");
+    closed := Windows_Api.CloseHandle(handle);
+    assert(closed != 0, "native handle cleanup failed");
 }
 
 release_local_memory :: (memory: *void) {
-    assert(Windows_Api.LocalFree(memory) == null, "native memory cleanup failed");
+    left := Windows_Api.LocalFree(memory);
+    assert(left == null, "native memory cleanup failed");
 }
 
 account_profile :: (username: string) -> string, bool {
-    name := Text.utf16_path(username);
+    name := Text.to_utf16(username);
 
     defer free(name);
     if !name return "", false;
@@ -324,14 +327,18 @@ account_profile :: (username: string) -> string, bool {
     if !encoded return "", false;
 
     defer free(sid_utf8);
-    key_name := Text.utf16_path(tprint("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList\\%", sid_utf8));
+    key_name := Text.to_utf16(tprint("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList\\%", sid_utf8));
 
     defer free(key_name);
     key: Windows_Api.HKEY;
     if Windows_Api.RegOpenKeyExW(Windows_Api.HKEY_LOCAL_MACHINE, key_name, 0, Windows_Api.KEY_READ, *key) != 0 return "", false;
 
-    defer assert(Windows_Api.RegCloseKey(key) == 0, "profile registry cleanup failed");
-    value_name := Text.utf16_path("ProfileImagePath");
+    defer {
+        closed := Windows_Api.RegCloseKey(key);
+        assert(closed == 0, "profile registry cleanup failed");
+    }
+
+    value_name := Text.to_utf16("ProfileImagePath");
 
     defer free(value_name);
     bytes: u32;

@@ -2,13 +2,17 @@
 #import "Basic";
 P :: #import "Process";
 
+// On macOS `/bin/sh` replaces itself with bash, and the system may close the first one's streams a little later.
+#if OS == .MACOS SHELL :: "/bin/bash";
+else SHELL :: "/bin/sh";
+
 // The shell that watches a child holds none of its streams once the child runs: a child that closes its input is seen to have done so
 // at once, and its output ends with it.
 main :: () {
     for 1..40 {
         process: P.Process;
 
-        assert(P.create_process(*process, "/bin/sh", "-c", "exec 0<&-; printf ready", capture_and_return_output = true));
+        assert(P.create_process(*process, SHELL, "-c", "exec 0<&-; printf ready", capture_and_return_output = true));
         bytes: [64] u8;
         errors: [64] u8;
         success, count := P.read_from_process(*process, bytes, errors, 5000);

@@ -52,7 +52,8 @@ set_env_var :: (name: *u8, value: *u8) -> bool {
 #if OS == .WINDOWS {
     Windows_Api :: #import "internal/bindings/windows-api/kernel";
 } else {
-    env_libc :: #system_library "libc"; @native(external)
-    c_setenv :: (name: *u8, value: *u8, overwrite: s32) -> s32 #foreign env_libc "setenv";
-    c_unsetenv :: (name: *u8) -> s32 #foreign env_libc "unsetenv";
+    Posix_Stdlib :: #import "internal/bindings/posix/stdlib";
+
+    c_setenv :: Posix_Stdlib.setenv;
+    c_unsetenv :: Posix_Stdlib.unsetenv;
 }

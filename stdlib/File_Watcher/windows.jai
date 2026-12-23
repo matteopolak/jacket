@@ -20,6 +20,7 @@ Directory_Info :: struct {
 // WinError.h values and signature are verified against official Microsoft SDK
 // documentation; these private bindings do not extend the Windows facade.
 ERROR_OPERATION_ABORTED :: 995;
+ERROR_ACCESS_DENIED :: 5;
 ERROR_IO_INCOMPLETE :: 996;
 ERROR_NOTIFY_ENUM_DIR :: 1022;
 ERROR_NOT_FOUND :: 1168;
@@ -71,7 +72,8 @@ retire_directory :: (info: *Directory_Info) -> bool {
                 return false;
             }
 
-            if error != ERROR_OPERATION_ABORTED report_windows("GetOverlappedResult canceled operation", error);
+            // A deleted folder's read has failed already, with access denied.
+            if error != ERROR_OPERATION_ABORTED && error != ERROR_ACCESS_DENIED report_windows("GetOverlappedResult canceled operation", error);
         }
 
         info.pending = false;
@@ -106,7 +108,7 @@ backend_add_directory :: (watcher: *$T/File_Watcher, state: *State, path: string
     for *byte: absolute if byte.* == #char "\\" byte.* = #char "/";
     for existing: watcher.directories if existing.path == absolute return true;
 
-    native := Text.to_utf16(absolute);
+    native := Text.utf16_path(absolute);
     if !native return false;
 
     defer B.free(native);
@@ -129,28 +131,28 @@ backend_add_directory :: (watcher: *$T/File_Watcher, state: *State, path: string
     info.capacity = watcher.buffer_size;
     info.buffer = cast(*u8) state.owner.proc(.ALLOCATE, info.capacity, 0, null, state.owner.data);
     if !info.buffer {
-        release_failed_directory(watcher, state, info);
+        release_directory(watcher, state, info);
         return false;
     }
 
     info.handle = Windows_Api.CreateFileW(native, Windows_Api.FILE_LIST_DIRECTORY, Windows_Api.FILE_SHARE_READ | Windows_Api.FILE_SHARE_WRITE | Windows_Api.FILE_SHARE_DELETE, null, Windows_Api.OPEN_EXISTING, Windows_Api.FILE_FLAG_BACKUP_SEMANTICS | Windows_Api.FILE_FLAG_OVERLAPPED, null);
     if info.handle == Windows_Api.INVALID_HANDLE_VALUE {
         report_windows("CreateFileW directory", cast(u32) Windows_Api.GetLastError());
-        release_failed_directory(watcher, state, info);
+        release_directory(watcher, state, info);
         return false;
     }
 
     info.event = Windows_Api.CreateEventW(null, 1, 0, null);
     if !info.event || !arm_directory(watcher, info) {
         if !info.event report_windows("CreateEventW", cast(u32) Windows_Api.GetLastError());
-        release_failed_directory(watcher, state, info);
+        release_directory(watcher, state, info);
         return false;
     }
 
     return true;
 }
 
-release_failed_directory :: (watcher: *$T/File_Watcher, state: *State, info: *Directory_Info) {
+release_directory :: (watcher: *$T/File_Watcher, state: *State, info: *Directory_Info) {
     if !retire_directory(info) {
         state.failed = true;
         return;
@@ -161,10 +163,23 @@ release_failed_directory :: (watcher: *$T/File_Watcher, state: *State, info: *Di
     info.buffer = null;
     B.free(info.path);
     info.path = "";
-    B.assert(watcher.directories.count > 0 && watcher.directories[watcher.directories.count - 1] == info);
-    watcher.directories.count -= 1;
+
+    for watcher.directories if it == info {
+        B.array_ordered_remove_by_index(*watcher.directories, it_index);
+        break;
+    }
+
     info.next = state.spare_directory;
     state.spare_directory = info;
+}
+
+// Whether the folder `info` reads has been deleted: its reads then fail for good.
+directory_is_deleted :: (info: *Directory_Info) -> bool {
+    standard: Windows_Api.FILE_STANDARD_INFO;
+    if !Windows_Api.GetFileInformationByHandleEx(info.handle, .FileStandardInfo, *standard, size_of(Windows_Api.FILE_STANDARD_INFO)) return true;
+
+    // Windows deletes a folder by name at once where it can, leaving it without a link instead of pending.
+    return standard.DeletePending != 0 || standard.NumberOfLinks == 0;
 }
 
 classify_windows :: (action: u32) -> File_Change_Event {
@@ -178,10 +193,28 @@ classify_windows :: (action: u32) -> File_Change_Event {
 }
 
 backend_drain :: (watcher: *$T/File_Watcher, state: *State) -> bool {
-    for info: watcher.directories {
+    index := 0;
+
+    while index < watcher.directories.count {
+        info := watcher.directories[index];
+
+        index += 1;
+
         if !info.pending {
             report_error("File_Watcher directory has no active read");
             return false;
+        }
+
+        // A deleted folder is reported and let go; the other folders are still watched. Its read may never complete.
+        if directory_is_deleted(info) {
+            if !queue_event(state, info.path, .REMOVED) return false;
+
+            index -= 1;
+            release_directory(watcher, state, info);
+
+            if state.failed return false;
+
+            continue;
         }
 
         transferred: u32;

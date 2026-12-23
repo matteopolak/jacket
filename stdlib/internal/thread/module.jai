@@ -1,13 +1,14 @@
 #module_parameters(
     // Includes `Thread_Group`.
+    // Sources: [@jblow-stream-2023-10-22-delivering-value-people, 0:25:35], [@gufnz/jaimodules-jai_parser, service/module.jai:54], [@maojiaxing/juice, tests/declaration_paths_tests.jai:4]
     LOAD_THREAD_GROUP := true
 )(
     // The cache line size in bytes, which pads the records of workers.
+    // Sources: [@jblow-stream-2023-10-22-delivering-value-people, 0:25:35], [@jblow-stream-2021-07-02-making-thing, 2:48:37], [@jblow-stream-2021-05-15-bugsnax-from-mailbag, 1:04:21]
     CACHE_LINE_SIZE: s32 = 64,
     // Reserved for a race detector; it must stay `false`.
-    DO_RACE_DETECTOR := false,
-    // Gives each thread's name to the operating system.
-    SET_THREAD_NAMES := true
+    // Sources: [@jblow-stream-2023-10-22-delivering-value-people, 0:25:35]
+    DO_RACE_DETECTOR := false
 );
 
 #assert !DO_RACE_DETECTOR;
@@ -30,7 +31,7 @@ else #load "synchronization.jai";
     Posix_Api_Types :: #import "internal/bindings/posix/types";
 }
 
-#if OS == .MACOS M :: #import "internal/thread/native-macos";
+#if OS == .MACOS || OS == .IOS M :: #import "internal/thread/native-macos";
 
 Crash :: #import "internal/runtime/crash-report";
 Naming :: #import "internal/thread-naming";

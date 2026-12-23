@@ -37,7 +37,7 @@ find_windows_kit_root :: () -> (root: string, windows_version: s32) {
 // - linker_path: the directory that holds the linker.
 // Sources: [@jblow-stream-2019-01-29-compiler-programming-finishing-visual-studio, 0:22:59], [@gufnz/jai, oldModules/BuildCpp.jai:45], [@davidcolson/photon, source/language.jai:939]
 find_visual_studio_in_a_ridiculous_garbage_way :: () -> (library_path := "", linker_path := "") {
-    toolset := Strings.trim_right(Environment.environment_variable("VCToolsInstallDir"), "\\/");
+    toolset := Strings.trim_right(Environment.read_variable("VCToolsInstallDir"), "\\/");
     if toolset.count > 0 {
         library := B.tprint("%/lib/x64", toolset);
         if has_runtime_library(library) return library, B.tprint("%/bin/Hostx64/x64", toolset);
@@ -60,7 +60,7 @@ find_visual_studio_in_a_ridiculous_garbage_way :: () -> (library_path := "", lin
 }
 
 #scope_file
-Environment :: #import "Extensions/System";
+Environment :: #import "internal/environment";
 Files :: #import "File";
 Utilities :: #import "File_Utilities";
 Strings :: #import "String";

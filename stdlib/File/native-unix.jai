@@ -26,12 +26,14 @@ File :: struct {
 //   between reading and writing on one file.
 //
 // `name` is a path in bytes: the C library takes them as they are. A name with a NUL byte in it is refused. A failure
-// (a missing directory, no permission, a directory where a file is wanted for writing) is returned and, when `log_errors`
+// (a missing directory, no permission, a folder where a file is wanted) is returned and, when `log_errors`
 // is `true`, also logged as an error through `context.logger`.
 //
 // ```jai
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-file-open.txt", base);
 // defer file_delete(path);
 //
@@ -68,15 +70,16 @@ file_open :: (name: string, for_writing := false, keep_existing_content := false
         else mode = "wb";
     }
 
-    cmode := to_c_string(mode);
-
-    defer free(cmode);
-    handle := Posix_Api_Files.fopen(cname, cmode);
+    handle := Streams.open_stream(cname, mode.data);
     if !handle && for_writing && keep_existing_content {
         // The file does not exist yet: update mode cannot create it, so create it empty.
-        create_mode := to_c_string("w+b");
-        defer free(create_mode);
-        handle = Posix_Api_Files.fopen(cname, create_mode);
+        handle = Streams.open_stream(cname, "w+b".data);
+    }
+
+    // Some C libraries open a folder for reading, and report its length as the largest integer.
+    if handle && !for_writing && is_folder(cname) {
+        Posix_Api_Files.fclose(handle);
+        handle = null;
     }
 
     if !handle && log_errors context.logger("file_open failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
@@ -89,7 +92,9 @@ file_open :: (name: string, for_writing := false, keep_existing_content := false
 //
 // ```jai
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-close.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "x"));
@@ -128,7 +133,9 @@ is_valid :: (file: File) -> bool {
 //
 // ```jai
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-file-read.bin", base);
 // defer file_delete(path);
 //
@@ -148,8 +155,15 @@ is_valid :: (file: File) -> bool {
 // Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:02:23], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:10], [@jblow-stream-2022-07-06-bananas-resurrections, 0:31:04]
 file_read :: (f: File, vdata: *void, bytes_to_read: s64) -> (success: bool, total_read: s64) {
     if bytes_to_read <= 0 || !vdata || !f.handle return false, 0;
+
     count := Posix_Api_Files.fread(vdata, 1, cast(Posix_Api_Types.size_t) bytes_to_read, f.handle);
-    return Posix_Api_Files.ferror(f.handle) == 0, cast(s64) count;
+    success := Posix_Api_Files.ferror(f.handle) == 0;
+
+    // The C library remembers the end it met and reads no further. A file can grow after that: moving to
+    // where it stands makes it look again. This fails on a pipe or a terminal, whose end stays one.
+    if success && cast(s64) count < bytes_to_read Posix_Api_Files.fseeko(f.handle, 0, Posix_Api_Files.SEEK_CUR);
+
+    return success, cast(s64) count;
 }
 
 // The position of the next read or write, in bytes from the start of the file, and whether it could be read.
@@ -157,7 +171,9 @@ file_read :: (f: File, vdata: *void, bytes_to_read: s64) -> (success: bool, tota
 //
 // ```jai
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-position.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "abcdef"));
@@ -181,7 +197,9 @@ file_current_position :: (f: File) -> s64, bool {
 //
 // ```jai
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-set-position.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "abcdef"));
@@ -203,7 +221,9 @@ file_set_position :: (f: File, pos: s64) -> bool {
 //
 // ```jai
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-file-seek.bin", base);
 // defer file_delete(path);
 //
@@ -240,7 +260,9 @@ file_seek :: (file: File, pos: s64, type: Seek_Type) -> (success: bool) {
 //
 // ```jai
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-length.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "abcdef"));
@@ -267,7 +289,9 @@ file_length :: (file: File) -> (length: s64, success: bool) {
 //
 // ```jai
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-flush.bin", base);
 // defer file_delete(path);
 // file, ok := file_open(path, for_writing = true);
@@ -290,7 +314,9 @@ file_flush :: (file: File) -> bool {
 //
 // ```jai
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-write-bytes.bin", base);
 // defer file_delete(path);
 // file, ok := file_open(path, for_writing = true);
@@ -318,7 +344,9 @@ file_write :: (file: *File, data: *void, length: s64) -> bool {
 //
 // ```jai
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-move.bin", base);
 // defer file_delete(path);
 // to := tprint("%.moved", path);
@@ -350,7 +378,9 @@ file_move :: (name_old: string, name_new: string) -> bool {
 //
 // ```jai
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-delete.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "x"));
@@ -371,7 +401,9 @@ file_delete :: (filename: string) -> bool {
 //
 // ```jai
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-link.bin", base);
 // defer file_delete(path);
 // other := tprint("%.link", path);
@@ -401,7 +433,9 @@ file_link :: (linkpath: string, filepath: string) -> bool {
 //
 // ```jai
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-rmdir.bin", base);
 // defer file_delete(path);
 // directory := tprint("%.dir", path);
@@ -427,7 +461,9 @@ delete_directory :: (dirname: string) -> bool {
 //
 // ```jai
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // root := tprint("%/jai-doc-make-directory", base);
 // leaf := tprint("%/a/b", root);
 // defer {
@@ -446,12 +482,14 @@ make_directory_if_it_does_not_exist :: (name: string, recursive := false) -> dir
 
     if recursive {
         // `a/b/` names the same folder as `a/b`, and its parent is `a`.
-        folder := Strings.trim_right(name, "/\\");
+        folder := Strings.trim_right(name, "/");
         if folder.count == 0 folder = name;
 
-        parent := Strings.path_strip_filename(folder);
+        parent := folder;
+        while parent.count > 0 && parent[parent.count - 1] != 47 parent.count -= 1;
+
         if parent.count > 1 && parent != folder {
-            parent = Strings.trim_right(parent, "/\\");
+            parent = Strings.trim_right(parent, "/");
             if parent.count > 0 && !make_directory_if_it_does_not_exist(parent, true) return false;
         }
     }
@@ -461,6 +499,13 @@ make_directory_if_it_does_not_exist :: (name: string, recursive := false) -> dir
     defer free(cname);
     if Posix_Api_Files.mkdir(cname, cast(Posix_Api_Types.mode_t) 511) == 0 return true;
 
+    return is_folder(cname);
+}
+
+#scope_file
+
+// Whether `cname` names a folder, or a link to one.
+is_folder :: (cname: *u8) -> bool {
     #if OS == .WASM {
         directory := Posix_Api_Files.opendir(cname);
         if !directory return false;
@@ -470,6 +515,8 @@ make_directory_if_it_does_not_exist :: (name: string, recursive := false) -> dir
         return Posix_Api_Files.stat(cname, *stat) == 0 && Posix_Api_Files.S_ISDIR(stat.st_mode);
     }
 }
+
+#scope_export
 
 // The absolute form of `relative_path`, in a new string from `context.allocator` that the caller frees, and whether it worked.
 //
@@ -543,6 +590,8 @@ lexical_absolute_path :: (path: string) -> string, bool {
 
     if parts.count == 0 append(*builder, "/");
 
+    assert(!builder.failed, "get_absolute_path: out of memory");
+
     return builder_to_string(*builder), true;
 }
 
@@ -579,3 +628,5 @@ add_path_parts :: (parts: *[..] string, path: string) {
     Posix_Api_Stdlib :: #import "internal/bindings/posix/stdlib";
     Posix_Api_Types :: #import "internal/bindings/posix/types";
 }
+
+Streams :: #import "internal/files/open-stream";

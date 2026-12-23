@@ -11,7 +11,7 @@ Socket :: s32;
 // Sources: [@dinkelspiel/prairie, prairie.jai:75], [@rluba/jai-redis, module.jai:2], [@rytc/enet-jai, enet.jai:270]
 INVALID_SOCKET: Socket : -1;
 // The value a socket call returns when it fails.
-// Sources: [@commrade-goad/jai-wasm-dom, modules/HTTP_Server/modules/mysocket/module.jai:82], [@dinkelspiel/prairie, prairie.jai:80], [@rytc/enet-jai, enet.jai:1376]
+// Sources: [@dinkelspiel/prairie, prairie.jai:80], [@dbechrd/jai-netcode, module.jai:1219], [@rytc/enet-jai, enet.jai:1376]
 SOCKET_ERROR :: -1;
 // The error `get_last_socket_error()` reports when a non-blocking call has nothing to do yet (`EWOULDBLOCK`). On Linux,
 // macOS and Android `EAGAIN` has the same value for the sockets here.
@@ -125,7 +125,7 @@ set_keepalive :: (s: Socket, keepalive: bool, idle_seconds_before_keepalive: s32
     if !keepalive return true;
 
     if idle_seconds_before_keepalive > 0 {
-        #if OS == .MACOS {
+        #if OS == .MACOS || OS == .IOS {
             option :: TCP_KEEPALIVE;
         } else {
             option :: TCP_KEEPIDLE;

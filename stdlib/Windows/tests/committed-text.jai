@@ -9,8 +9,9 @@ main :: () {
     assert(I.events_this_frame.count == 0);
     I.MyWindowProc(null, W.WM_CHAR, 0xd83d, 0);
     I.MyWindowProc(null, W.WM_CHAR, 0xde00, 0);
-    assert(I.events_this_frame.count == 2);
-    assert(I.events_this_frame[0].utf32 == 0xd83d && I.events_this_frame[1].utf32 == 0xde00);
+    // The two halves of U+1F600 are one character.
+    assert(I.events_this_frame.count == 1);
+    assert(I.events_this_frame[0].utf32 == 0x1f600);
     assert(I.events_this_frame[0].text_input_count == 0);
     print("ok\n");
 }
