@@ -140,7 +140,7 @@ impl Compiler {
             // The instance a plain `#import` gets: one with ordinary parameters set is another.
             .filter(|id| {
                 let m = &self.ns.modules[id.0 as usize];
-                m.params.iter().all(|(n, ..)| m.program_params.contains(n))
+                sets_only(&m.params, &m.program_params)
             })
             .min_by_key(|id| id.0)
         else {
@@ -148,10 +148,7 @@ impl Compiler {
         };
         let module = &self.ns.modules[id.0 as usize];
 
-        if !params
-            .iter()
-            .all(|(n, ..)| module.program_params.contains(n))
-        {
+        if !sets_only(params, &module.program_params) {
             return Ok(None);
         }
 
@@ -236,7 +233,16 @@ impl Compiler {
             .params
             .iter()
             .find(|(n, ..)| *n == name.name || n.as_str() == format!("${position}"))
-            .map(|(_, v, ty)| (v.clone(), *ty));
+            .map(|(n, v, ty)| (*n, v.clone(), *ty));
+        let own_type = provided.as_ref().is_some_and(|&(n, ..)| {
+            let mark = own_type_mark(n);
+
+            self.ns.modules[module.0 as usize]
+                .params
+                .iter()
+                .any(|&(m, ..)| m == mark)
+        });
+        let provided = provided.map(|(_, v, ty)| (v, ty));
         let decl = Arc::new(ast::Decl {
             id: ast::AstId::fresh(),
             names: crate::few::Few::one(name),
@@ -369,8 +375,8 @@ impl Compiler {
                 };
                 // Only a number the import gives without a type converts as a literal would:
                 // any other value already has the type it shows (`#code main` is `Code`).
-                let untyped =
-                    ty == TypeId::VOID && matches!(value, Value::Int(_) | Value::Float(_, _));
+                let untyped = own_type
+                    || ty == TypeId::VOID && matches!(value, Value::Int(_) | Value::Float(_, _));
                 let mut f = self.thunk_ctx(ir::FuncOrigin::ConstInit, self.scope_file(eval_scope));
                 let op = self.convert(
                     &mut f,
@@ -378,7 +384,11 @@ impl Compiler {
                         ty: actual,
                         value,
                         untyped,
-                        origin: Origin::Computed,
+                        origin: if own_type {
+                            Origin::Run
+                        } else {
+                            Origin::Computed
+                        },
                     },
                     expected,
                     Site::opaque(param.span),
@@ -406,9 +416,11 @@ impl Compiler {
 
             // A parameter without a written type is a constant like `NAME :: value`: given an
             // untyped number it stays untyped, so `MAX_FRAMES := 3` passes to a `u64`.
-            let untyped = ty == TypeId::VOID
-                && param.ty.is_none()
-                && matches!(value, Value::Int(_) | Value::Float(_, _));
+            let own_type = own_type && param.ty.is_none();
+            let untyped = own_type
+                || ty == TypeId::VOID
+                    && param.ty.is_none()
+                    && matches!(value, Value::Int(_) | Value::Float(_, _));
             let entity = self.entity_mut(id);
 
             entity.kind = EntityKind::Const {
@@ -416,6 +428,7 @@ impl Compiler {
                 ty,
             };
             entity.untyped_const = untyped;
+            entity.own_type = own_type;
         }
 
         Ok(())
@@ -679,4 +692,22 @@ fn literal_sized_type(param: &ast::Param) -> Option<ast::Expr> {
         span: *span,
         parens: None,
     })
+}
+
+/// The entry that follows a module argument whose integer has a type of its own.
+pub(super) fn own_type_mark(name: Sym) -> Sym {
+    Sym::intern(&format!("{OWN_TYPE}{name}"))
+}
+
+pub(super) fn is_own_type_mark(name: Sym) -> bool {
+    name.as_str().starts_with(OWN_TYPE)
+}
+
+const OWN_TYPE: &str = "$own:";
+
+/// Whether `params` set nothing but the module's program parameters.
+pub(super) fn sets_only(params: &[(Sym, Value, TypeId)], program_params: &[Sym]) -> bool {
+    params
+        .iter()
+        .all(|(n, ..)| is_own_type_mark(*n) || program_params.contains(n))
 }

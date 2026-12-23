@@ -2,7 +2,7 @@
 use std::path::Path;
 
 use super::filesystem::import_entry;
-use super::parameters::INFERRED_PARAM;
+use super::parameters::{INFERRED_PARAM, own_type_mark};
 use crate::diagnostics::Code;
 use crate::ide::Recorder;
 use crate::sema::{
@@ -137,6 +137,7 @@ impl Compiler {
         for (position, arg) in import.params.iter().enumerate() {
             // `.Member` (or `.A | .B`) needs the parameter's type, known only once the module is
             // read.
+            let mut own_type = false;
             let (value, ty) = if let Some(members) = inferred_members(&arg.value) {
                 (
                     Value::String(format!("{INFERRED_PARAM}{members}").as_bytes().into()),
@@ -145,9 +146,14 @@ impl Compiler {
             } else {
                 // Aggregates (`.[...]`), enums and typed numbers (`cast(u8) 3`) carry
                 // their type along. Untyped numbers (`3`, `N` for `N :: 3`) and other
-                // scalars get `VOID` and take their type from the value.
-                let (value, ty, untyped) = self.eval_const_literal(from_scope, &arg.value)?;
-                let typed = matches!(value, Value::Bytes(_))
+                // scalars get `VOID` and take their type from the value. An integer with a
+                // type of its own (`N :: #run -> u32 ...`) stays untyped but keeps it.
+                let (value, ty, untyped, own) = self.eval_const_literal(from_scope, &arg.value)?;
+
+                own_type = own;
+
+                let typed = own
+                    || matches!(value, Value::Bytes(_))
                     || matches!(self.ty.types.kind(ty), crate::types::TypeKind::Enum(_))
                     || (!untyped && matches!(value, Value::Int(_) | Value::Float(_, _)));
 
@@ -165,6 +171,11 @@ impl Compiler {
                 .map_or_else(|| Sym::intern(&format!("${position}")), |n| n.name);
 
             params.push((name, value, ty));
+
+            if own_type {
+                // Part of the instance's identity, as it changes what the module computes.
+                params.push((own_type_mark(name), Value::Bool(true), TypeId::BOOL));
+            }
         }
 
         match &import.source {

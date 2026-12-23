@@ -2,6 +2,7 @@
 use std::path::Path;
 
 use super::filesystem::find_module_in;
+use super::parameters::{is_own_type_mark, sets_only};
 use crate::diagnostics::Code;
 use crate::ide::Recorder;
 use crate::sema::Namespaces;
@@ -315,7 +316,7 @@ impl Compiler {
                 .map(|(_, &id)| id)
                 .filter(|id| {
                     let m = &self.ns.modules[id.0 as usize];
-                    m.params.iter().all(|(n, ..)| m.program_params.contains(n))
+                    sets_only(&m.params, &m.program_params)
                 })
                 .min_by_key(|id| id.0)
         {
@@ -397,6 +398,10 @@ impl Compiler {
         let mut used = HashSet::default();
 
         for (name, ..) in &module.params {
+            if is_own_type_mark(*name) {
+                continue;
+            }
+
             let position = if let Some(position) = name.as_str().strip_prefix('$') {
                 position
                     .parse::<usize>()

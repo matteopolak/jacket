@@ -49,6 +49,10 @@ expanded_baked :: ($v: u32) #expand {
     expect(type_of(0 + v), u32);
 }
 
+// An import's argument keeps the type too, and is told from a literal of the same value.
+Counted :: #import,string "#module_parameters(COUNT := 3); kind :: () -> Type { return type_of(0 + COUNT); }"(COUNT = RU32);
+Plain :: #import,string "#module_parameters(COUNT := 3); kind :: () -> Type { return type_of(0 + COUNT); }"(COUNT = 1);
+
 R200 :: #run -> u8 {
     return 200;
 }
@@ -98,6 +102,9 @@ main :: () {
     expect(type_of(100 + R200), s64);
     expect(type_of(R200 + 100), s64);
     assert(100 + R200 == 300 && R200 + 100 == 300);
+
+    expect(Counted.kind(), u32);
+    expect(Plain.kind(), s64);
 
     small: u8 = 0 + RU32;
     wide: u64 = BIG + SMALL;

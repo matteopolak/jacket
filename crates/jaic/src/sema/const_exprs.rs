@@ -40,7 +40,7 @@ impl Compiler {
         scope: ScopeId,
         expr: &ast::Expr,
     ) -> Result<(Value, TypeId)> {
-        let (value, ty, _) = self.eval_const_literal(scope, expr)?;
+        let (value, ty, ..) = self.eval_const_literal(scope, expr)?;
         Ok((value, ty))
     }
 
@@ -50,18 +50,30 @@ impl Compiler {
         &mut self,
         scope: ScopeId,
         expr: &ast::Expr,
-    ) -> Result<(Value, TypeId, bool)> {
+    ) -> Result<(Value, TypeId, bool, bool)> {
         let op = self.eval_const_or_run(scope, expr, None)?;
 
         match op {
-            Operand::Type(t) => Ok((Value::Type(t), TypeId::VOID, false)),
-            Operand::Const {
-                value,
-                ty,
-                untyped,
+            Operand::Type(t) => Ok((Value::Type(t), TypeId::VOID, false, false)),
+            constant @ Operand::Const {
                 ..
-            } => Ok((value, ty, untyped)),
-            Operand::Procs(p) if p.len() == 1 => Ok((Value::Proc(p[0]), TypeId::VOID, false)),
+            } => {
+                let own = constant.has_own_type();
+                let Operand::Const {
+                    value,
+                    ty,
+                    untyped,
+                    ..
+                } = constant
+                else {
+                    unreachable!("matched as a constant")
+                };
+
+                Ok((value, ty, untyped, own))
+            }
+            Operand::Procs(p) if p.len() == 1 => {
+                Ok((Value::Proc(p[0]), TypeId::VOID, false, false))
+            }
             other => err(
                 Code::InternalError,
                 expr.span,
