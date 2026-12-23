@@ -79,7 +79,7 @@ if [ "$RUNNER_OS" = "macOS" ]; then
   if [ "$NAME" = macos-x64 ]; then export MACOSX_DEPLOYMENT_TARGET=10.12; fi
 fi
 LLVM_PREFIX="$sdk" JACKET_BINDGEN="$PWD/$dir/jaibindgen$exe" \
-  python3 tools/bindings/recipe_tests.py --fill "$dir/bindings" --jacket "$dir/jacket$exe"
+  python3 tools/ci/recipe_licences.py --fill "$dir/bindings" --jacket "$dir/jacket$exe"
 if [ -z "$MACOSX_DEPLOYMENT_TARGET_SAVED" ]; then unset MACOSX_DEPLOYMENT_TARGET; fi
 ls "$dir/bindings"/*/Extensions/Bindings
 # jaifmt is a Jai program: built by the packaged jaic against the packaged stdlib, -O2

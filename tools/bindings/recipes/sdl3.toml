@@ -11,7 +11,8 @@ root = "SDL3-{version}"
 license = ["LICENSE.txt", "src/hidapi/LICENSE.txt", "src/hidapi/LICENSE-bsd.txt", "src/video/yuv2rgb/LICENSE"]
 # What the compiled sources say in comments and ask a binary's distributor to repeat: fdlibm
 # (libm), the folders of the Linux backend that come from Red Hat, its X11 code, and the Wayland
-# protocols the Linux build compiles, and the Khronos and OpenVR headers the backends include.
+# protocols the Linux build compiles, and the Khronos, OpenVR and Mesa
+# headers the backends include.
 notices = [
     "src/libm/*.c",
     "src/events/imKStoUCS.c",
@@ -26,6 +27,7 @@ notices = [
     "src/video/khronos/vk_video/*.h",
     "src/video/khronos/vulkan/*.h",
     "src/video/openvr/openvr_capi.h",
+    "include/SDL3/SDL_opengl.h",
 ]
 
 # Tested versions and the sha256 of their source archives.

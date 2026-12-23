@@ -121,7 +121,7 @@ python3 tools/bindings/build_generator.py --jaic target/debug/jaic --out target/
 
 Sources and builds are under `jacket/recipes` in the user's cache folder and are shared by every project. A build's folder name is a hash of the resolved recipe, the source's sha256, the generator executable, the target, what the compilers and libclang's `clang` report as their versions, and the headers' folders; the same inputs reuse it.
 
-`python3 tools/ci/recipe_licences.py` reads every file a default version can compile and fails when one asks for a notice that `license` and `notices` do not carry; `tools/ci/test_recipe_licences.py` runs it with the other tool tests. `--all-versions` checks each pinned version.
+`python3 tools/ci/recipe_licences.py` reads every file a default version can compile and fails when one asks for a notice that `license` and `notices` do not carry; `tools/ci/test_recipe_licences.py` runs it with the other tool tests. `--all-versions` checks each pinned version. `--fill DIR --jacket JACKET` builds them as a release does and checks the files the compilers really read, on the system it runs on; `package_release.sh` fills every platform this way, so a release fails on a notice nobody ships.
 
 ## Test a version
 

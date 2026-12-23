@@ -1,3 +1,6 @@
+import os
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -38,6 +41,29 @@ class Compiled(unittest.TestCase):
     def test_a_cmake_build_compiles_everything_under_src(self):
         tree = self.tree({"src/video/x.h": MIT, "test/y.c": MIT.replace("Ann", "Dee")})
         self.assertEqual(licences.uncovered(tree, {}, {"cmake": {}}), {"src/video/x.h": ["ann"]})
+
+
+@unittest.skipIf(os.name == "nt" or not shutil.which("cc"), "`cl` writes its own lists; needs `cc`")
+class Wrapped(unittest.TestCase):
+    def test_what_a_wrapped_compiler_reads_is_noted(self):
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder).resolve()
+            (work / "log").mkdir()
+            (work / "h.h").write_text("/* Copyright (c) 2020 Ann B.\n Permission is hereby granted */\n",
+                                      encoding="utf-8")
+            (work / "a.c").write_text('#include "h.h"\nint a;\n', encoding="utf-8")
+            environment = dict(os.environ, **licences.wrappers(work / "bin", work / "log"))
+            # With a dependency file of its own, as CMake asks for one, and without.
+            for name, listing in (("a.o", ["-MD", "-MF", "a.d"]), ("b.o", [])):
+                shutil.rmtree(work / "log")
+                (work / "log").mkdir()
+                subprocess.run([environment["CC"], *listing, "-c", "a.c", "-o", name], cwd=work,
+                               env=environment, check=True)
+                read = licences.read_log(work / "log", work / "none")
+
+                self.assertTrue((work / name).is_file())
+                self.assertEqual(read[(work / "h.h").as_posix()], {"ann b"}, listing)
+            self.assertIn("h.h", (work / "a.d").read_text(encoding="utf-8"))
 
 
 class Recipes(unittest.TestCase):

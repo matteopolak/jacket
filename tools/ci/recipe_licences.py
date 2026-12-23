@@ -3,23 +3,38 @@
 
 For each recipe's default version, the pinned source is fetched and every file that can be compiled
 into the library is read: the recipe's units and every file they include, under any condition, so
-that every system is covered at once; for a CMake build, every source under `src/`. A comment that
+that every system is covered at once; for a CMake build, every source under `src/`.
+
+`--fill` builds the libraries as `jacket dep fill` does and checks the files the compilers really
+read, so it holds for this system whatever the recipe's globs say: `cc` and `c++` are wrapped to list
+each unit's dependencies, and `cl` is told to write them (`/sourceDependencies`). A release is filled
+this way on every platform (tools/ci/package_release.sh).
+
+In both, a comment that
 asks a binary's distributor to repeat its notice (MIT, BSD, ISC and the like) must have its
 holders named in the recipe's `license` files or in a file its `notices` gather.
 
     python3 tools/ci/recipe_licences.py [--all-versions]
+    python3 tools/ci/recipe_licences.py --fill DIR --jacket target/release/jacket
 """
 
 import argparse
+import html
+import json
+import os
 import re
+import shutil
+import subprocess
 import sys
 import tarfile
-import tomllib
+import tempfile
 from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.download import cache_dir, pinned
 from toolkit.repo import ROOT
+
+import tomllib
 
 RECIPES = ROOT / "tools/bindings/recipes"
 SOURCE_ENDINGS = {".c", ".h", ".m", ".cc", ".cpp", ".hpp", ".inl"}
@@ -116,19 +131,25 @@ def matching(tree: Path, entries: list[str]) -> list[Path]:
     return found
 
 
-def uncovered(tree: Path, source: dict, build: dict) -> dict[str, list[str]]:
-    """For each compiled file, the holders it asks to be named that the recipe's licences and
-    notices do not name."""
+def shipped_holders(tree: Path, source: dict) -> set[str]:
+    """The holders the `license` files and gathered notices of a recipe's `source` name."""
     shipped: set[str] = set()
     for name in source.get("license", []):
         shipped |= holders(read(tree / name))
     for path in matching(tree, source.get("notices", [])):
         text = read(path)
         if path.suffix == ".xml":
-            shipped |= holders("\n".join(re.findall(r"<copyright>(.*?)</copyright>", text, re.S)))
+            shipped |= holders(html.unescape("\n".join(re.findall(r"<copyright>(.*?)</copyright>", text, re.S))))
         else:
             for comment in comments(text):
                 shipped |= holders(comment)
+    return shipped
+
+
+def uncovered(tree: Path, source: dict, build: dict) -> dict[str, list[str]]:
+    """For each compiled file, the holders it asks to be named that the recipe's licences and
+    notices do not name."""
+    shipped = shipped_holders(tree, source)
     found = {}
     for path in compiled(tree, build):
         missing = required(path) - shipped
@@ -165,10 +186,133 @@ def names() -> list[str]:
     return sorted(path.stem for path in RECIPES.glob("*.toml"))
 
 
+def dependencies(rule: str) -> list[str]:
+    r"""The files of a make rule, as a compiler writes its dependencies.
+
+    >>> dependencies("a.o: a.c \\\n /x/b\\ c.h /x/d.h\n")
+    ['a.c', '/x/b c.h', '/x/d.h']
+    """
+    _, _, files = rule.replace("\\\n", " ").partition(": ")
+    return [name.replace("\\ ", " ") for name in re.split(r"(?<!\\)\s+", files.strip()) if name]
+
+
+def note(log: Path, files: list[str]) -> None:
+    """Records, for each file a unit read, who it asks to be named: at once, as a build deletes the
+    headers it generated."""
+    with open(log / f"{os.getpid()}.jsonl", "a", encoding="utf-8") as out:
+        for name in files:
+            path = Path(name).resolve()
+            if path.is_file():
+                out.write(json.dumps([path.as_posix(), sorted(required(path))]) + "\n")
+
+
+def wrapped(compiler: str, log: str, arguments: list[str]) -> int:
+    """Runs `compiler`, and after a unit that compiled, notes what it read: from the dependency file the
+    compile writes itself, or one it is asked for. Compiling once matters: a precompiled header's flags
+    make a second, listing run emit the header."""
+    if "-c" not in arguments:
+        return subprocess.call([compiler, *arguments])
+    with tempfile.TemporaryDirectory() as folder:
+        if "-MF" in arguments:
+            listed, extra = Path(arguments[arguments.index("-MF") + 1]), []
+        else:
+            listed = Path(folder) / "read.d"
+            extra = ["-MD", "-MF", str(listed)]
+        code = subprocess.call([compiler, *arguments, *extra])
+        if code == 0:
+            note(Path(log), dependencies(listed.read_text(encoding="utf-8", errors="replace")))
+    return code
+
+
+def wrappers(folder: Path, log: Path) -> dict[str, str]:
+    """The environment in which every compile of a build notes what it read into `log`."""
+    if os.name == "nt":
+        # `cl` reads options from `CL`; a folder gets one file per unit.
+        folder.mkdir(exist_ok=True)
+        return {"CL": f'/sourceDependencies "{folder}\\\\"'}
+    folder.mkdir(exist_ok=True)
+    for name in ("cc", "c++"):
+        real = shutil.which(name)
+        if real is None:
+            raise SystemExit(f"`{name}` is not on PATH")
+        script = folder / name
+        script.write_text(f"#!{sys.executable}\nimport sys\nsys.path.insert(0, {str(Path(__file__).parent)!r})\n"
+                          f"import recipe_licences\nsys.exit(recipe_licences.wrapped({real!r}, {str(log)!r}, sys.argv[1:]))\n",
+                          encoding="utf-8")
+        script.chmod(0o755)
+    return {"PATH": f"{folder}{os.pathsep}{os.environ['PATH']}", "CC": str(folder / "cc"), "CXX": str(folder / "c++")}
+
+
+def read_log(log: Path, listed: Path) -> dict[str, set[str]]:
+    """What the units of a build read, and who each file asks to be named."""
+    found: dict[str, set[str]] = {}
+    for path in log.glob("*.jsonl"):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            name, names_ = json.loads(line)
+            found.setdefault(name, set()).update(names_)
+    for path in listed.glob("*.json"):
+        data = json.loads(path.read_text(encoding="utf-8-sig"))["Data"]
+        for name in [data["Source"], *data["Includes"]]:
+            file = Path(name)
+            if file.is_file():
+                # `cl` writes these paths in lower case.
+                real = file.resolve()
+                found.setdefault(real.as_posix(), set()).update(required(real))
+    return found
+
+
+def unshipped_of_build(read_files: dict[str, set[str]], sources: Path) -> dict[str, list[str]]:
+    """The files of a fill that ask for a notice their recipe does not ship. `sources` is the cache's
+    folder of fetched sources. A recipe none of whose files was read is an error: the check saw nothing."""
+    failures: dict[str, list[str]] = {}
+    for recipe in names():
+        table = tomllib.loads((RECIPES / f"{recipe}.toml").read_text(encoding="utf-8"))
+        version = table["default"]
+        tree = sources / recipe / version / table["versions"][version]
+        inside = tree.resolve().as_posix().lower() + "/"
+        # What the build itself generates from the source, in its work folder.
+        generated = f"/jacket-{recipe}-{version}-".lower()
+        mine = {name: who for name, who in read_files.items()
+                if name.lower().startswith(inside) or generated in name.lower()}
+        if not any(name.lower().startswith(inside) for name in mine):
+            raise SystemExit(f"{recipe} {version}: no compile of its source was seen, so nothing was checked")
+        shipped = shipped_holders(tree, table["source"])
+        print(f"{recipe} {version}: {len(mine)} files compiled")
+        for name, who in sorted(mine.items()):
+            if who - shipped:
+                failures[f"{recipe} {version}: {name}"] = sorted(who - shipped)
+    return failures
+
+
+def fill(jacket: Path, out: Path) -> int:
+    """Builds every recipe's default version into `out` from an empty cache, then checks what was read."""
+    with tempfile.TemporaryDirectory(prefix="recipe-licences-") as folder:
+        work = Path(folder).resolve()
+        log, cache = work / "log", work / "cache"
+        log.mkdir()
+        listed = work / "compilers"
+        environment = dict(os.environ, **wrappers(listed, log), XDG_CACHE_HOME=str(cache), LOCALAPPDATA=str(cache))
+        subprocess.run([sys.executable, str(ROOT / "tools/bindings/recipe_tests.py"), "--fill", str(out),
+                        "--jacket", str(jacket)], env=environment, check=True)
+        sources = next(cache.rglob("recipes/sources"), None)
+        if sources is None:
+            raise SystemExit(f"the fill kept no sources below {cache}")
+        failures = unshipped_of_build(read_log(log, listed), sources)
+    for name, who in failures.items():
+        print(f"error: {name} is compiled into the library, and no shipped licence or notice names: {'; '.join(who)}")
+    return int(bool(failures))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--all-versions", action="store_true", help="every pinned version, not only the default")
+    parser.add_argument("--fill", metavar="DIR", type=Path, help="build every default version into DIR and check it")
+    parser.add_argument("--jacket", type=Path, help="the jacket that builds, with --fill")
     args = parser.parse_args()
+    if args.fill:
+        if not args.jacket:
+            parser.error("--fill needs --jacket")
+        return fill(args.jacket.resolve(), args.fill)
     failed = 0
     for recipe in names():
         table = tomllib.loads((RECIPES / f"{recipe}.toml").read_text(encoding="utf-8"))
