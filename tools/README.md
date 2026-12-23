@@ -134,6 +134,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `direct_default.py` | The suite built with `-backend direct`: what passes, what fails, and what direct declines. | CI, tools |
 | `install_android_sdk.py` | Install the Android SDK, NDK, emulator image and bundletool at the versions .github/pins.json pins. | CI, tools |
 | `install_pinned.py` | Install a tool at the version .github/pins.json pins, verifying what it downloads. | CI, tools |
+| `ios_main_screen.py` | Print the `--display` of `simctl io` that is an iPhone simulator's main screen. | CI |
 | `job_inputs.py` | The files each CI job reads, computed from the workflow instead of listed by hand. | tools |
 | `package_bindings_helpers.py` | Put the native helpers Bindings_Generator needs into a release archive's native-libs/<platform>. | CI, tools |
 | `pins.py` | Keep the tool versions that the workflows spell out equal to .github/pins.json. | CI, tools |

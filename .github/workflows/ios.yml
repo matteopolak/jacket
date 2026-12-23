@@ -14,6 +14,7 @@ on:
       - 'crates/jacket/tests/ios_*.rs'
       - 'crates/jaic-toolchain/src/apple.rs'
       - 'crates/jaic/src/target.rs'
+      - 'tools/ci/ios_main_screen.py'
       - 'tools/ci/ios_simulator_smoke.sh'
       - '.github/pins.json'
       - '.github/workflows/ios.yml'
@@ -66,7 +67,7 @@ jobs:
           JAIC_STDLIB: ${{ github.workspace }}/stdlib
         run: |
           export PATH="$GITHUB_WORKSPACE/target/debug:$PATH"
-          jacket test --check-only --os ios iOS_App
+          jacket test --check-only --os ios --path stdlib/Extensions/iOS_App
       - name: Run the sample and keep its screenshot
         env:
           IOS_SMOKE_OUT: ${{ runner.temp }}/ios-smoke

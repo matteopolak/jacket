@@ -124,8 +124,9 @@ echo "ok: the app logged every line it should"
 
 screenshot=$out/ios-hello.png
 sleep 2
-# A folding phone has a second screen; the app is on the one named `primary`, which every iPhone has.
-xcrun simctl io "$udid" screenshot --display=primary "$screenshot" >"$work/screenshot.txt" 2>&1 || {
+# A folding phone has a second screen; the app is on the main one.
+display=$(xcrun simctl io "$udid" enumerate | python3 "$(dirname "$0")/ios_main_screen.py")
+xcrun simctl io "$udid" screenshot "--display=$display" "$screenshot" >"$work/screenshot.txt" 2>&1 || {
   echo "error: the simulator's screen could not be captured:" >&2
   cat "$work/screenshot.txt" >&2
   exit 1
