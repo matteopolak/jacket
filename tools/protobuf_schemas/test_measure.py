@@ -1,6 +1,7 @@
 import argparse
 import re
 import unittest
+from unittest import mock
 from pathlib import Path, PureWindowsPath
 
 import measure
@@ -29,6 +30,13 @@ class ProgramTests(unittest.TestCase):
 
         for name in set(re.findall(r"Proto\.(\w+)\(", measure.PROGRAM)):
             self.assertRegex(module, rf"(?m)^{name} :: ", name)
+
+
+class ExecutableTests(unittest.TestCase):
+    def test_the_built_program_is_looked_for_under_the_name_the_host_gives_it(self):
+        for host, name in (("windows", "prog.exe"), ("linux", "prog")):
+            with mock.patch("toolkit.host.host_os", return_value=host):
+                self.assertEqual(measure.executable(Path("work")), Path("work") / name, host)
 
 
 if __name__ == "__main__":

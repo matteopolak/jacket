@@ -31,6 +31,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir  # noqa: E402
+from toolkit.host import exe_name  # noqa: E402
 DEFAULT_CACHE = str(output_dir("protobuf-schemas"))
 DEFAULT_OUT = str(output_dir("protobuf-schemas-out"))
 TIMEOUT = 900
@@ -62,6 +63,11 @@ main :: () {
 def jai_string(path) -> str:
     """`path` as a Jai string literal; forward slashes, since a backslash starts an escape."""
     return json.dumps(str(path).replace("\\", "/"))
+
+
+def executable(work: Path) -> Path:
+    """Where `-exe work/prog` leaves the program: Windows adds `.exe`."""
+    return work / exe_name("prog")
 
 
 @contextlib.contextmanager
@@ -143,7 +149,7 @@ def measure_variant(variant: dict, arguments, cache: Path, out: Path) -> dict:
 
     if arguments.check_only:
         return result
-    exe = work / "prog"
+    exe = executable(work)
     wall, done = run([jaic, *threads, "-O2", str(program), "-exe", str(exe)], arguments.lock, work)
     result["o2_s"] = round(wall, 2)
     if done.returncode != 0 or not exe.exists():

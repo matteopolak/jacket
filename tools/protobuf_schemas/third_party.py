@@ -171,7 +171,7 @@ def measure_jai_protobuf(variant: dict, arguments, cache: Path, work: Path) -> d
         errors = [line.split("error[", 1)[1] for line in (done.stdout + done.stderr).splitlines() if "error[" in line]
         result["jp_error"] = "; ".join(dict.fromkeys(errors))[:400] or measure.tail(done, 6)
         return result
-    exe = jp / "prog"
+    exe = measure.executable(jp)
     wall, done = run_boxed(wrap, [jaic, *threads, "-O2", str(jp / "prog.jai"), "-exe", str(exe)], arguments.lock, jp, env)
     result["jp_o2_s"] = round(wall, 2)
     if done.returncode != 0 or not exe.exists():
