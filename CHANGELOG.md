@@ -225,6 +225,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - The engine editor no longer crashes when a popup or a network error message closes.
 - The engine no longer crashes after destroying a game that had loaded a hot library.
 - The engine editor answers input promptly on a slow GPU, and on Windows it can rebuild scripts after a reload.
+- The engine editor no longer freezes when VSync is off with no frame limit.
 - Engine games play sound again after the audio device goes away and returns.
 - Engine games exit with an error when they cannot open a window or find a graphics device.
 - Moving the camera in an engine scene no longer makes its global illumination converge again.

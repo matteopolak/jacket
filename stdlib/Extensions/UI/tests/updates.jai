@@ -816,6 +816,34 @@
         expect_equal(ticks.fired, 1); // the timers of the last two branches never fire
     } @test
 
+    // The editor's frame timer is `after(0)` when nothing paces it: each frame runs it once, and
+    // returns to read input.
+    a_timer_armed_by_a_timer_waits_for_the_next_frame :: () {
+        ui := headless(.{ width = 200, height = 100 });
+
+        defer free(*ui);
+
+        Beat :: struct {
+            fired: int;
+        }
+
+        arm :: (b: *Beat) {
+            after(0, handler(b, (b: *Beat) {
+                b.fired += 1;
+                // Bounded, so that a failure is a wrong count and not a test that never ends.
+                if b.fired < 100 arm(b);
+            }));
+        }
+
+        beat: Beat;
+
+        mount(*ui, *beat, arm);
+        frame(*ui);
+        expect_equal(beat.fired, 1);
+        frame(*ui);
+        expect_equal(beat.fired, 2);
+    } @test
+
     a_timer_that_rearms_itself_does_not_pile_up :: () {
         ui := headless(.{ width = 200, height = 100 });
 

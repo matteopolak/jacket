@@ -250,6 +250,7 @@ UI_State :: struct {
     draw_size: Vec2; // the window size the display list was made for
     dirty_paint: [..] *Node;
     timers: [..] *Timer;
+    timers_armed: u64; // how many `after` has made, which numbers each
     virtuals: [..] *Node; // the `virtual_list`s, which build their rows during layout
     bar_live: [..] *Node; // scroll containers whose scrollbar is showing or fading, drawn again every few frames
     bar_due: float64; // when they are next drawn again
@@ -564,6 +565,8 @@ reset_stats :: (ui: *UI_State) {
 // - seconds: how long to wait.
 // - handler: what to run.
 //
+// A delay of 0 means the next frame, so a handler that re-arms itself runs once a frame.
+//
 // ```jai
 // ui := headless();
 // defer free(*ui);
@@ -586,6 +589,8 @@ after :: (seconds: float64, handler: Handler) {
     timer.due = ui.now + seconds;
     timer.handler = handler;
     timer.ui = ui;
+    ui.timers_armed += 1;
+    timer.serial = ui.timers_armed;
     timer.owner = owner_of(context.reactive);
     array_add(*ui.timers, timer);
 
@@ -790,6 +795,7 @@ Timer :: struct {
     handler: Handler;
     ui: *UI_State;
     owner: *Cell;
+    serial: u64;
 }
 
 #scope_module
@@ -1144,12 +1150,16 @@ cancel_timer :: (ui: *UI_State, timer: *Timer) {
     }
 }
 
+// Runs the timers that are due, earliest first. One that a handler arms waits for the next frame even
+// when it is already due, so a timer that re-arms itself with no delay leaves the frame to finish.
 run_timers :: (ui: *UI_State) {
+    armed := ui.timers_armed;
+
     while true {
         due: *Timer;
 
         for ui.timers {
-            if it.due <= ui.now && (!due || it.due < due.due) due = it;
+            if it.due <= ui.now && it.serial <= armed && (!due || it.due < due.due) due = it;
         }
 
         if !due break;
