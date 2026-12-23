@@ -25,6 +25,7 @@
 #load "md5.jai";
 #load "sha.jai";
 #load "checksums.jai";
+#load "crc_hardware.jai";
 #load "xxh3.jai";
 #load "engine.jai";
 #load "meow.jai";

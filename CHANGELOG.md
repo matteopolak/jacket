@@ -22,6 +22,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
+- `Extensions/Digest` computes CRC-32C with the processor's `crc32` instruction on x86-64 processors that have it.
 - `Extensions/SIMD` has `carryless_multiply` and `aes_decrypt_round`, which use the processor's instruction where it has one.
 - `Extensions/UI` has `tree_view`, `tab_strip`, `suggest_list`, `split_view`, `empty_state` and `command_palette`.
 - `Extensions/UI` has type sizes, semibold text (`Text_Options.weight`), wrapping labels (`Text_Options.wrap_width`) and file icons.

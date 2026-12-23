@@ -28,6 +28,8 @@ a9993e364706816aba3e25717850c26c9cd0d89d
 true
 ```
 
+`CRC32C` runs the `crc32` instruction on x86-64 processors with SSE4.2 and reads tables elsewhere and at compile time; the result is the same.
+
 MD5, SHA-1 and the SHA-2 family are written in Jai and run on every target, the interpreter and wasm included, with no branch or lookup that depends on the data. MD5 and SHA-1 are broken, so use them only where a format or protocol asks for them.
 
 | Algorithm | Result | |
