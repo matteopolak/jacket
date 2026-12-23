@@ -1,7 +1,7 @@
 # Dear ImGui, an immediate mode UI library. docs/tools/recipes.md describes the format.
 description = "Immediate mode UI, in C++"
 module = "ImGui"
-default = "1.93.1"
+default = "1.93.2-0774d981"
 
 [source]
 repository = "https://github.com/ocornut/imgui"
@@ -20,6 +20,13 @@ notices = ["imgui_draw.cpp"]
 "1.92.5" = "0eb50fe9aeba1a51f96b5843c7f630a32ed2e9362d693c61b87e4fa870cf826d"
 "1.92.8" = "fecb33d33930e12ff53a34064e9d3a06c8f7c3e04408f14cd36c80e3faac863b"
 "1.93.1" = "ab054563b427b32d3096a1bd975813d355aaabecfeb537f13cfda9d1dedfe2af"
+
+# The commit after 1.93.1 with `ImGuiTextFilter::SetFilter`.
+[versions."1.93.2-0774d981"]
+commit = "0774d9816289a6e1dbf635b4f246a4fd3376b52f"
+sha256 = "7f3b17f76c0238135675c8287163429a2448e50e4ca72b53e791395454520787"
+url = "https://github.com/ocornut/imgui/archive/0774d9816289a6e1dbf635b4f246a4fd3376b52f.tar.gz"
+root = "imgui-0774d9816289a6e1dbf635b4f246a4fd3376b52f"
 
 [bindings]
 headers = ["imgui.h"]

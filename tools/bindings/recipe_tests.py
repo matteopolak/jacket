@@ -144,14 +144,24 @@ def newest_release(recipe: Recipe, lookup=git_lookup) -> str:
 
 
 def printed_version_matches(output: str, version: str) -> bool:
-    """Whether the test program's `version` line names `version`; a header may leave out a zero patch.
+    """Whether the test program's `version` line names `version`; a header may leave out a zero patch. The headers of a
+    commit name the release before it or the next one.
 
     >>> printed_version_matches("version 4.5\\nok\\n", "4.5.0")
     True
     >>> printed_version_matches("version 1.9.4\\nok\\n", "1.9.3")
     False
+    >>> printed_version_matches("version 2.15.0\\nok\\n", "2.15.1-d23519ac")
+    True
+    >>> [printed_version_matches(f"version {said}\\nok\\n", "1.93.2-0774d981") for said in ("1.93.2 WIP", "1.93.0")]
+    [True, False]
     """
     said = re.search(r"^version (\S+)", output, re.MULTILINE)
+    release, commit, _ = version.partition("-")
+    if commit:
+        *start, last = release.split(".")
+        before = ".".join([*start, str(int(last) - 1)])
+        return any(printed_version_matches(output, named) for named in (release, before))
     return bool(said) and (version == said[1] or version == said[1] + ".0")
 
 
