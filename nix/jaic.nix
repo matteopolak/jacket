@@ -1,26 +1,85 @@
-# jaic (with its code generation library), jacket, jailsp and jailint, built with the LLVM 23 backend and
-# installed next to `stdlib/` the way the release archives lay them out (see docs/maintainers/tools/releases.md).
+# What a release archive holds, built from source: the toolchain of nix/toolchain.nix, the bindings
+# generator `jaibindgen`, and the libraries jacket builds at their default versions, in
+# bindings/<platform>/ beside stdlib/ (docs/tools/recipes.md#libraries-a-release-ships-built).
 {
   lib,
   stdenv,
-  makeRustPlatform,
+  callPackage,
+  runCommand,
+  fetchurl,
   makeWrapper,
+  python3,
+  cmake,
+  darwin,
+  patchelf,
+  pkg-config,
   rustToolchain,
   llvmPackages_23,
-  libffi,
-  libxml2,
-  ncurses,
-  zlib,
-  zstd,
+  alsa-lib,
+  libdecor,
+  libdrm,
+  libgbm,
+  libglvnd,
+  libpulseaudio,
+  libusb1,
+  libxkbcommon,
+  pipewire,
+  udev,
+  wayland,
+  wayland-protocols,
+  wayland-scanner,
+  libx11,
+  libxcb,
+  libxcursor,
+  libxext,
+  libxfixes,
+  libxi,
+  libxinerama,
+  libxrandr,
+  libxscrnsaver,
+  libxtst,
 }:
 let
   llvmPackages = llvmPackages_23;
-  # llvm-sys reads LLVM_SYS_<major><minor>_PREFIX.
-  llvmSysVar = "LLVM_SYS_${lib.versions.major llvmPackages.llvm.version}${lib.versions.minor llvmPackages.llvm.version}_PREFIX";
-  rustPlatform = makeRustPlatform {
-    cargo = rustToolchain;
-    rustc = rustToolchain;
-  };
+  toolchain = callPackage ./toolchain.nix { inherit rustToolchain; };
+  sharedLibrary = stdenv.hostPlatform.extensions.sharedLibrary;
+  # An LLVM install as jacket and the generator's build script read one: clang, its builtin
+  # headers, libclang and llvm-nm under one prefix. Used while building only.
+  sdk = runCommand "jaic-llvm-sdk" { } ''
+    mkdir -p $out/bin $out/include $out/lib/clang
+    ln -s ${llvmPackages.clang}/bin/clang $out/bin/clang
+    ln -s ${llvmPackages.llvm}/bin/llvm-nm $out/bin/llvm-nm
+    ln -s ${lib.getDev llvmPackages.libclang}/include/clang-c $out/include/clang-c
+    ln -s ${lib.getLib llvmPackages.libclang}/lib/libclang${sharedLibrary}* $out/lib/
+    ln -s ${llvmPackages.clang}/resource-root $out/lib/clang/${lib.versions.major llvmPackages.llvm.version}
+  '';
+  sources = import ./recipe-sources.nix { inherit lib fetchurl; };
+  # What raylib and SDL3 are built against on Linux; both load the libraries of the running
+  # system at run time.
+  windowLibraries = lib.optionals stdenv.hostPlatform.isLinux [
+    alsa-lib
+    libdecor
+    libdrm
+    libgbm
+    libglvnd
+    libpulseaudio
+    libusb1
+    libxkbcommon
+    pipewire
+    udev
+    wayland
+    wayland-protocols
+    libx11
+    libxcb
+    libxcursor
+    libxext
+    libxfixes
+    libxi
+    libxinerama
+    libxrandr
+    libxscrnsaver
+    libxtst
+  ];
   # What `jaic` runs: `cc` as the linker driver, `ar` for static libraries and, on
   # macOS, `dsymutil` for debug information. Appended to PATH so a user's own `cc` wins.
   # On macOS the wrapper also sets `JAIC_LINKER` to that `cc`: without it jaic runs the `ld` of the
@@ -32,115 +91,92 @@ let
     ]
     ++ lib.optional stdenv.hostPlatform.isDarwin llvmPackages.llvm
   );
-  libclang = "${lib.getLib llvmPackages.libclang}/lib/libclang${stdenv.hostPlatform.extensions.sharedLibrary}";
 in
-rustPlatform.buildRustPackage {
+stdenv.mkDerivation {
   pname = "jaic";
-  version = (lib.importTOML ../Cargo.toml).workspace.package.version;
+  inherit (toolchain) version;
 
-  # Only what the build and the smoke test read. `.cargo/config.toml` is left out: its
-  # crate publish-age policy guards dependency updates and needs crates.io, while this
-  # build is offline against the locked, vendored crates.
+  # The generator, the scripts that build it and what they read, and the programs the check
+  # compiles.
   src = lib.fileset.toSource {
     root = ../.;
     fileset = lib.fileset.unions [
-      ../Cargo.toml
-      ../Cargo.lock
-      ../crates
       ../stdlib
-      ../examples
-      # A workspace member: cargo reads its manifest even though no build here uses it.
-      ../tools/rust-spacing
-      # jaic-native embeds the natvis file in every PDB it links; the archives also ship the
-      # debugger visualizers, which `jacket debugger` points at.
-      ../editors/debugger
-      # jaic-syntax embeds the source catalogues that `Sources:` lines link to.
-      ../docs/sources/code.md
-      ../docs/sources/videos.md
-      ../docs/sources/posts.md
-      ../docs/sources/specs.md
-      # jacket embeds the recipes of the libraries it binds, and the C headers a WebAssembly
-      # build of one compiles against.
-      ../tools/bindings/recipes
-      ../tools/native_libs/wasm/cxx
-      # jailint embeds each rule's `bad.jai` to show on its documentation page.
-      (lib.fileset.fileFilter (file: file.name == "bad.jai") ../tests/lint)
+      ../examples/compile-time-record
+      ../tools/bindings
+      ../tools/developer_checks
+      ../tools/native_libs
+      ../tools/toolkit
+      ../tools/repo_output.py
+      # The pinned LLVM version the scripts check the install against.
+      ../.github/pins.json
     ];
   };
 
-  cargoLock.lockFile = ../Cargo.lock;
-  # jaic writes native code through `libjaic_backend`, a library it opens on the first build
-  # that needs it, so `-check`, `-interp` and the other tools never load LLVM
-  # (crates/jaic-backend/src/lib.rs). `--no-default-features` turns off jaic's in-process LLVM;
-  # jailint keeps the feature its binary needs.
-  cargoBuildFlags = [
-    "-p"
-    "jaic-cli"
-    "-p"
-    "jaic-backend"
-    "-p"
-    "jacket"
-    "-p"
-    "jai-language-server"
-    "-p"
-    "jailint"
-    "--no-default-features"
-    "--features"
-    "jaic-cli/lazy-llvm,jaic-backend/dynamic,jailint/cli"
-  ];
-  # The workspace tests need the repository's test corpus and host tools; the install
-  # check below exercises the packaged compiler instead.
-  doCheck = false;
-  # cargo-auditable is built for nixpkgs' stable Cargo, not the pinned toolchain.
-  auditable = false;
-
   nativeBuildInputs = [
-    llvmPackages.llvm.dev
     makeWrapper
-  ];
-  buildInputs = [
-    llvmPackages.llvm
-    libffi
-    libxml2
-    ncurses
-    zlib
-    zstd
-  ];
-  # llvm-sys runs `$<llvm-sys variable>/bin/llvm-config`.
-  env = {
-    ${llvmSysVar} = "${llvmPackages.llvm.dev}";
-    LLVM_PREFIX = "${llvmPackages.llvm.dev}";
-  };
+    python3
+    cmake
+    pkg-config
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [
+    patchelf
+    wayland-scanner
+  ]
+  # `codesign`, which making the generator move re-signs it with.
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [ darwin.sigtool ];
+  buildInputs = windowLibraries;
+  # CMake builds SDL3 from `jacket dep fill`; this package itself has nothing to configure.
+  dontUseCmakeConfigure = true;
+  dontBuild = true;
 
-  # jaic looks for its standard library in `stdlib/` next to the executable, and
-  # its bootstrap is `stdlib/prelude/module.jai`, so binaries live beside the library.
-  # bin/ holds wrappers, which exec the real path, so that lookup still works.
-  postInstall = ''
+  installPhase = ''
+    runHook preInstall
     dir=$out/libexec/jaic
-    mkdir -p $dir
-    mv $out/bin/jaic $out/bin/jacket $out/bin/jailsp $out/bin/jailint $dir/
-    # jaic opens the code generation library from beside its executable.
-    mv $out/lib/libjaic_backend* $dir/
-    cp -R stdlib $dir/
-    # The stdlib's own tests and fixtures (stdlib/**/tests) are not part of a module.
-    find $dir/stdlib -type d -name tests -prune -exec rm -rf {} +
-    # `jacket debugger` prints the paths of the visualizers beside the real executable.
-    cp -R editors/debugger $dir/debugger
-    rm -rf $dir/debugger/__pycache__
+    mkdir -p $dir $out/bin
+    cp -R ${toolchain}/libexec/jaic/. $dir/
+    chmod -R u+w $dir
+
+    # jaic unpacks its crash runtime into a cache folder on first use; the build's HOME is read-only.
+    export XDG_CACHE_HOME=$TMPDIR/cache JAIC_CACHE_DIR=$TMPDIR/jaic-cache
+    ${lib.optionalString stdenv.hostPlatform.isDarwin ''
+      # No Xcode in the build: link with the toolchain's compiler, as the installed jaic does.
+      export JAIC_LINKER=${stdenv.cc}/bin/cc
+      # jacket reads the SDK through a developer folder with an `ld` and a `libclang`, which nixpkgs'
+      # SDK lacks. A copy of it with both, as the compiler wrapper finds its SDK there too.
+      cp -as "''${DEVELOPER_DIR:?}" $TMPDIR/developer
+      chmod -R u+w $TMPDIR/developer
+      export DEVELOPER_DIR=$TMPDIR/developer
+      usr=$DEVELOPER_DIR/Toolchains/XcodeDefault.xctoolchain/usr
+      mkdir -p $usr/lib
+      ln -s ${stdenv.cc}/bin/ld $usr/bin/ld
+      ln -s ${lib.getLib llvmPackages.libclang}/lib/libclang${sharedLibrary} $usr/lib/
+    ''}
+    ${lib.concatMapStrings (source: ''
+      tree=$XDG_CACHE_HOME/jacket/recipes/sources/${source.name}/${source.version}/${source.sha256}
+      mkdir -p "$(dirname "$tree")" $TMPDIR/unpack/${source.name}
+      tar -xf ${source.archive} -C $TMPDIR/unpack/${source.name}
+      mv $TMPDIR/unpack/${source.name}/${source.root} "$tree"
+    '') sources}
+    # The build script links against the developer copy of libclang it puts into the source
+    # tree's stdlib/.
+    JAIC_STDLIB=$PWD/stdlib LLVM_PREFIX=${sdk} \
+      python3 tools/bindings/build_generator.py --jaic $dir/jaic --out $dir --release
+    LLVM_PREFIX=${sdk} JACKET_BINDGEN=$dir/jaibindgen $dir/jacket dep fill --out $dir/bindings
+
     makeWrapper $dir/jaic $out/bin/jaic \
-      --set-default JAI_LIBCLANG ${libclang} \
       ${lib.optionalString stdenv.hostPlatform.isDarwin "--set-default JAIC_LINKER ${stdenv.cc}/bin/cc"} \
       --suffix PATH : ${toolPath}
     makeWrapper $dir/jacket $out/bin/jacket
     makeWrapper $dir/jailsp $out/bin/jailsp
     makeWrapper $dir/jailint $out/bin/jailint
+    runHook postInstall
   '';
 
-  # Run and natively build two programs with the installed wrapper, outside the source tree.
+  # Run and natively build programs with the installed wrappers, outside the source tree.
   doInstallCheck = true;
   installCheckPhase = ''
     runHook preInstallCheck
-    # jaic unpacks its crash runtime into a cache folder on first use; the build's HOME is read-only.
     export JAIC_CACHE_DIR=$TMPDIR/jaic-cache
     work=$(mktemp -d)
     cp examples/compile-time-record/main.jai $work/record.jai
@@ -158,10 +194,18 @@ rustPlatform.buildRustPackage {
     status=0; ./record || status=$?
     test "$status" = 42
     popd
+    # A shipped library is used with no generator, download or cache.
+    test -x $out/libexec/jaic/jaibindgen
+    mkdir $work/shipped && pushd $work/shipped
+    printf '[package]\nname = "shipped"\n' > jacket.toml
+    printf '#import "Basic";\n#import "Extensions/Bindings/LZ4";\nmain :: () { print("%%\\n", to_string(LZ4_versionString())); }\n' > main.jai
+    export XDG_CACHE_HOME=$PWD/cache
+    JACKET_BINDGEN=$PWD/no-generator $out/bin/jacket run main.jai | grep -q '^1\.'
+    popd
     runHook postInstallCheck
   '';
 
-  passthru = { inherit llvmPackages; };
+  passthru = { inherit llvmPackages toolchain; };
 
   meta = {
     description = "Independent compiler for the Jai programming language";

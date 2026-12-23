@@ -107,7 +107,6 @@
             ];
             ${llvmSysVar} = "${llvmPackages.llvm.dev}";
             LLVM_PREFIX = "${llvmPackages.llvm.dev}";
-            JAI_LIBCLANG = "${lib.getLib llvmPackages.libclang}/lib/libclang${pkgs.stdenv.hostPlatform.extensions.sharedLibrary}";
           };
         }
       );
