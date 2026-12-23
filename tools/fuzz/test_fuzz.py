@@ -1,8 +1,12 @@
 # Ours: the fuzz runner's listing and the coverage list that names what each area is fuzzed by.
+import argparse
+import tempfile
 import unittest
+from pathlib import Path
 
 import check_targets as ct
 import fuzz
+import seed_corpus
 
 
 class CoverageList(unittest.TestCase):
@@ -42,6 +46,33 @@ class Build(unittest.TestCase):
         self.assertEqual(flags[:3], ["--sanitizer", "address", "--debug-assertions"])
         self.assertEqual(flags[3], "--target")
         self.assertEqual(fuzz.build_command("check", "address"), ["build", *flags, "check"])
+
+
+class Shard(unittest.TestCase):
+    NAMES = [f"input-{index}" for index in range(100)]
+
+    def kept(self, shard):
+        with tempfile.TemporaryDirectory() as folder:
+            for name in self.NAMES:
+                Path(folder, name).write_text(name, encoding="utf-8")
+            seed_corpus.shard_corpus(Path(folder), shard)
+            return sorted(path.name for path in Path(folder).iterdir())
+
+    def test_the_shards_share_out_every_file_once(self):
+        parts = [self.kept((index, 4)) for index in range(1, 5)]
+        self.assertEqual(sorted(sum(parts, [])), sorted(self.NAMES))
+        self.assertTrue(all(10 < len(part) < 40 for part in parts), [len(part) for part in parts])
+
+    def test_a_file_stays_in_its_shard_whatever_else_the_corpus_holds(self):
+        before = self.kept((2, 4))
+        self.NAMES = self.NAMES[::2]
+        self.assertEqual(self.kept((2, 4)), sorted(set(before) & set(self.NAMES)))
+
+    def test_a_shard_is_written_as_k_of_n(self):
+        self.assertEqual(fuzz.shard_of("2/6"), (2, 6))
+        for wrong in ("0/6", "7/6", "6", "a/b"):
+            with self.assertRaises(argparse.ArgumentTypeError, msg=wrong):
+                fuzz.shard_of(wrong)
 
 
 if __name__ == "__main__":

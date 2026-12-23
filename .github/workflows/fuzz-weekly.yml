@@ -36,13 +36,29 @@ jobs:
         id: list
         run: echo "matrix=$(python3 tools/fuzz/fuzz.py matrix compiler)" >> "$GITHUB_OUTPUT"
   asan:
-    name: fuzz ${{ matrix.target }} (AddressSanitizer)
+    name: fuzz ${{ matrix.target }} ${{ matrix.shard }} (AddressSanitizer)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        target: [interp, check, metaprogram, generated]
+        # The fork mode of libFuzzer replays the whole corpus before its clock starts, and under
+        # AddressSanitizer `interp` and `check` run a few inputs a second: each job takes a sixth.
+        include:
+          - {target: interp, shard: 1/6}
+          - {target: interp, shard: 2/6}
+          - {target: interp, shard: 3/6}
+          - {target: interp, shard: 4/6}
+          - {target: interp, shard: 5/6}
+          - {target: interp, shard: 6/6}
+          - {target: check, shard: 1/6}
+          - {target: check, shard: 2/6}
+          - {target: check, shard: 3/6}
+          - {target: check, shard: 4/6}
+          - {target: check, shard: 5/6}
+          - {target: check, shard: 6/6}
+          - {target: metaprogram, shard: 1/1}
+          - {target: generated, shard: 1/1}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
@@ -71,7 +87,7 @@ jobs:
         timeout-minutes: 45
         env:
           FUZZ_SANITIZER: address
-        run: python3 tools/fuzz/fuzz.py run ${{ matrix.target }} --seconds "${{ inputs.seconds || '1800' }}" --workers "$(nproc)"
+        run: python3 tools/fuzz/fuzz.py run ${{ matrix.target }} --seconds "${{ inputs.seconds || '1800' }}" --workers "$(nproc)" --shard ${{ matrix.shard }}
       - name: Summarize the findings
         # A panic replays without the sanitizer; an ASan report is in the uploaded fuzz log.
         if: ${{ failure() }}
@@ -82,7 +98,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: fuzz-asan-${{ matrix.target }}
+          name: fuzz-asan-${{ matrix.target }}-${{ strategy.job-index }}
           path: |
             fuzz/artifacts/${{ matrix.target }}
             fuzz/fuzz-*.log

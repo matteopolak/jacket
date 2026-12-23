@@ -90,7 +90,7 @@ To add a target: `pub fn <name>(data: &[u8])` in `harness/src/lib.rs`, a file in
 | `ci.yml`, `stdlib-runtime` | `fuzz.py replay --kind stdlib`: the stored stdlib cases |
 | `ci.yml`, step "Fuzz targets and coverage list" | `check_targets.py`: the coverage list and the stdlib opt-outs |
 | `fuzz.yml` | nightly: one job per compiler target and per group of ten stdlib modules, from `fuzz.py matrix`; Sundays also minimize each corpus (`fuzz.py cmin`) |
-| `fuzz-weekly.yml` | `interp`, `check`, `metaprogram` and `generated` under AddressSanitizer (`--sanitizer address`), and a coverage table of each compiler target's corpus (`fuzz.py coverage`, summarized by `coverage_summary.py`; the full per-file report is an artifact) |
+| `fuzz-weekly.yml` | `interp`, `check`, `metaprogram` and `generated` under AddressSanitizer (`--sanitizer address`), `interp` and `check` in six jobs that each take a share of the corpus (`--shard K/6`), and a coverage table of each compiler target's corpus (`fuzz.py coverage`, summarized by `coverage_summary.py`; the full per-file report is an artifact) |
 
 CI keeps each nightly corpus as a two-week artifact of `fuzz.yml` (`.github/actions/fuzz-corpus` restores the newest), not as a cache entry, so the corpora never use up the cache budget. The matrices come from the manifests, so a new target or stdlib module is fuzzed nightly with no workflow edit.
 
@@ -203,6 +203,8 @@ def run_compiler(target: str, args) -> int:
         seed_corpus.seed([target])
     # Slow targets run a bounded sample of the corpus: fork mode replays all of it before it starts
     # the clock (seed_corpus.trim_corpus).
+    if args.shard:
+        seed_corpus.shard_corpus(corpus, args.shard)
     seed_corpus.trim_corpus(corpus, settings.get("corpus_max"))
     timeout = settings["timeout"]
     # Each fork-mode worker and the parent get an equal share of the machine's memory, up to 4 GiB.
@@ -242,6 +244,14 @@ def run_session(target: str, args) -> int:
 def run_stdlib(target: str, args) -> int:
     command = [sys.executable, str(ROOT / "tools/fuzz/stdlib_fuzz.py"), target, "--engine", "--time", str(args.seconds), *args.rest]
     return subprocess.run(command, cwd=ROOT).returncode
+
+
+def shard_of(text: str) -> tuple[int, int]:
+    """`K/N` as (K, N), with 1 <= K <= N."""
+    index, _, count = text.partition("/")
+    if not (index.isdigit() and count.isdigit() and 1 <= int(index) <= int(count)):
+        raise argparse.ArgumentTypeError(f"`{text}` is not a shard such as 2/6")
+    return int(index), int(count)
 
 
 def command_run(args) -> int:
@@ -312,6 +322,7 @@ def main() -> int:
     p.add_argument("target")
     p.add_argument("--seconds", type=int, default=600, help="libFuzzer time, per target (stdlib: per module)")
     p.add_argument("--workers", type=int, default=1, help="fork-mode workers (compiler targets)")
+    p.add_argument("--shard", type=shard_of, help="K/N: keep only this share of the corpus (compiler targets)")
     p.add_argument("--sanitizer", choices=("none", "address"), default=os.environ.get("FUZZ_SANITIZER", "none"))
     p.set_defaults(run=command_run)
     p = sub.add_parser("build", help="build one compiler target for `run`, without running it")

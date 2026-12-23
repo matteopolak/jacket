@@ -13,6 +13,7 @@ import json
 import random
 
 import sys
+import zlib
 from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
@@ -266,6 +267,23 @@ def trim_corpus(directory, limit):
     for path in random.sample(files, len(files) - limit):
         path.unlink()
     print(f"{directory.name}: kept {limit} of {len(files)} corpus files")
+
+
+def shard_corpus(directory, shard):
+    """Delete the files of `directory` that belong to another shard than `shard`, a pair (K, N).
+
+    A file's name alone picks its shard, so the N shards together cover every input. Jobs that
+    replay a corpus under AddressSanitizer split it this way: libFuzzer's fork mode replays all of it
+    before its clock starts, at a few inputs a second.
+
+    Example: `shard_corpus(FUZZ / "corpus" / "check", (2, 6))`.
+    """
+    index, count = shard
+    files = [path for path in directory.iterdir() if path.is_file()]
+    other = [path for path in files if zlib.crc32(path.name.encode()) % count != index - 1]
+    for path in other:
+        path.unlink()
+    print(f"{directory.name}: shard {index}/{count} has {len(files) - len(other)} of {len(files)} corpus files")
 
 
 def seed(targets):
