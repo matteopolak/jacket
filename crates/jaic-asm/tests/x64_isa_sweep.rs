@@ -49,6 +49,7 @@ impl Rng {
             base,
             index,
             disp,
+            rip: false,
         }
     }
 }
@@ -65,6 +66,7 @@ fn special_addresses() -> Vec<Address> {
                     base,
                     index,
                     disp,
+                    rip: false,
                 });
             }
         }
@@ -527,6 +529,7 @@ fn questions() -> Vec<Question> {
                                     base: Some(0),
                                     index: None,
                                     disp: 0,
+                                    rip: false,
                                 };
 
                                 match arg {

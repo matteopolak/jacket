@@ -99,6 +99,7 @@ const AT_RAX: Operand = Operand::Mem(Address {
     base: Some(0),
     index: None,
     disp: 0,
+    rip: false,
 });
 
 #[test]

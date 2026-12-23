@@ -238,6 +238,7 @@ fn choose(shape: &[Arg]) -> Vec<Operand> {
         base: Some(6),
         index: None,
         disp: 0,
+        rip: false,
     };
     let mut vector = 0;
     let gprs = [0, 2, 8];

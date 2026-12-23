@@ -7,6 +7,7 @@ fn memory(base: u8, index: Option<(u8, u8)>) -> Operand {
         base: Some(base),
         index,
         disp: 0,
+        rip: false,
     })
 }
 

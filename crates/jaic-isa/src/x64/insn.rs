@@ -2,12 +2,28 @@
 use super::row::Enc;
 use super::{Arg, Instruction, operands};
 
-/// A memory operand: `base + index * scale + disp`. The index of a gather is a vector register.
+/// A memory operand: `base + index * scale + disp`, or `rip + disp`. The index of a gather is a
+/// vector register.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct Address {
     pub base: Option<u8>,
     pub index: Option<(u8, u8)>,
     pub disp: i32,
+    /// Relative to the instruction pointer, with no base or index.
+    pub rip: bool,
+}
+
+impl Address {
+    /// `[rip + disp]`. An encoder writes `disp` as it stands: it is relative to the end of the
+    /// instruction there, and whoever writes a relocation for it accounts for the distance.
+    #[must_use]
+    pub fn relative(disp: i32) -> Self {
+        Address {
+            disp,
+            rip: true,
+            ..Address::default()
+        }
+    }
 }
 
 /// An operand, with its register by hardware number.

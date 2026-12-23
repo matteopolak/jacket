@@ -669,6 +669,7 @@ impl Builder<'_> {
                         base: Some(base),
                         index: None,
                         disp: i32::try_from(offset).unwrap_or(0),
+                        rip: false,
                     }),
                     _ => self.register_operand(self.variables[v].bank, at[v]),
                 },
@@ -975,6 +976,7 @@ impl Builder<'_> {
             base,
             index,
             disp: memory.disp,
+            rip: false,
         })
     }
 
@@ -1084,6 +1086,7 @@ impl Builder<'_> {
                 base: Some(base),
                 index: None,
                 disp: i32::try_from(offset).unwrap_or(0),
+                rip: false,
             });
             let (name, register, size, length) = match slot.bank {
                 Bank::Mask => ("kmovq", Operand::Mask(slot.register), 4, 16),

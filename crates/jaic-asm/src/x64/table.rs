@@ -131,13 +131,23 @@ fn rm_bits(rm: Option<Operand>) -> (u8, u8) {
 
 /// Writes `ModRM`, `SIB` and the displacement. `short` allows a one-byte displacement (EVEX
 /// scales it by the operand's size, which this encoder avoids by writing four bytes).
-fn modrm(out: &mut Vec<u8>, reg: u8, rm: Operand, short: bool) {
+fn modrm(out: &mut Vec<u8>, reg: u8, rm: Operand, short: bool) -> Option<usize> {
     let reg = (reg & 7) << 3;
 
     let Operand::Mem(address) = rm else {
         out.push(0xc0 | reg | (number(rm) & 7));
-        return;
+        return None;
     };
+
+    if address.rip {
+        out.push(reg | 5);
+
+        let at = out.len();
+
+        out.extend(address.disp.to_le_bytes());
+
+        return Some(at);
+    }
 
     let sib = |base: u8| {
         let (index, scale) = address.index.unwrap_or((4, 1));
@@ -154,7 +164,7 @@ fn modrm(out: &mut Vec<u8>, reg: u8, rm: Operand, short: bool) {
         out.extend([reg | 4, sib(5)]);
         out.extend(address.disp.to_le_bytes());
 
-        return;
+        return None;
     };
 
     let needs_sib = address.index.is_some() || base & 7 == 4;
@@ -185,6 +195,8 @@ fn modrm(out: &mut Vec<u8>, reg: u8, rm: Operand, short: bool) {
         2 => out.extend(address.disp.to_le_bytes()),
         _ => {}
     }
+
+    None
 }
 
 fn pp_bits(pp: Pp) -> u8 {
@@ -219,9 +231,29 @@ fn wide(insn: &Insn<'_>) -> bool {
     }
 }
 
+/// Where [`encode_into`] put an instruction.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Encoded {
+    /// The offset in the buffer of the four displacement bytes of an [`Address::relative`]
+    /// operand.
+    pub rip_disp32: Option<usize>,
+    /// The offset just past the instruction, which the processor takes a relative
+    /// displacement from: an immediate may follow the displacement.
+    pub end: usize,
+}
+
 /// The instruction's bytes.
 #[must_use]
 pub fn encode(insn: &Insn<'_>) -> Vec<u8> {
+    let mut out = Vec::new();
+
+    encode_into(insn, &mut out);
+    out
+}
+
+/// [`encode`], appended to `out`. Pick the encoding once with [`select`] and keep it: nothing
+/// is looked up here.
+pub fn encode_into(insn: &Insn<'_>, out: &mut Vec<u8>) -> Encoded {
     let enc = insn.enc;
     let sem = insn.instruction.sem();
     let (places, immediates) = split(insn);
@@ -232,7 +264,7 @@ pub fn encode(insn: &Insn<'_>) -> Vec<u8> {
     let b = b | (p.opcode >> 3);
     let byte_form = insn.size == 1 && enc.byte;
     let opcode = (enc.op - u8::from(byte_form)) + (p.opcode & 7);
-    let mut out = Vec::new();
+    let mut rip_disp32 = None;
 
     match enc.space {
         Space::Legacy => {
@@ -314,7 +346,7 @@ pub fn encode(insn: &Insn<'_>) -> Vec<u8> {
     }
 
     if let Some(rm) = p.rm {
-        modrm(&mut out, p.reg, rm, enc.space != Space::Evex);
+        rip_disp32 = modrm(out, p.reg, rm, enc.space != Space::Evex);
     }
 
     if let Some(register) = p.is4 {
@@ -325,7 +357,10 @@ pub fn encode(insn: &Insn<'_>) -> Vec<u8> {
         out.extend(&value.to_le_bytes()[..usize::from(bytes)]);
     }
 
-    out
+    Encoded {
+        rip_disp32,
+        end: out.len(),
+    }
 }
 
 /// `spl`, `bpl`, `sil` and `dil` need a `REX` prefix.
@@ -408,6 +443,10 @@ fn named_vector(names: &Names<'_>, register: u8, bytes: u16, mmx: bool) -> Strin
 
 fn address_text(address: Address, index_bytes: Option<u16>, names: &Names<'_>) -> String {
     let mut parts = Vec::new();
+
+    if address.rip {
+        parts.push("rip".to_owned());
+    }
 
     if let Some(base) = address.base {
         parts.push(named_gpr(names, base, 8));

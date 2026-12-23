@@ -516,6 +516,7 @@ fn case(
             base: Some(base),
             index,
             disp,
+            rip: false,
         }
     };
     let mut ops: Vec<Operand> = shape
