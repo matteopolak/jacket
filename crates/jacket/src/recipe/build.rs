@@ -568,6 +568,13 @@ fn request(
             .into_owned()
     };
 
+    if !resolved.build.headers.is_empty() {
+        bindings.includes.insert(0, "@recipe".into());
+    }
+
+    bindings
+        .forced_includes
+        .splice(0..0, resolved.build.forced_includes.iter().cloned());
     inside(&mut bindings.includes);
     inside(&mut bindings.system_includes);
     inside(&mut bindings.record_constants);

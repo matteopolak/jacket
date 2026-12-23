@@ -202,6 +202,11 @@ impl Compilers {
             command.args(&build.cxxflags);
         }
 
+        // First, so that a header of the recipe's can stand for one of the library's.
+        if !build.headers.is_empty() {
+            command.arg(include).arg(source.place("@recipe"));
+        }
+
         command.arg(include).arg(&source.tree);
 
         for folder in &build.include {
@@ -209,6 +214,18 @@ impl Compilers {
         }
 
         command.args(build.defines.iter().map(|d| format!("{define}{d}")));
+
+        for header in &build.forced_includes {
+            match self {
+                Compilers::Cc {
+                    ..
+                } => command.arg("-include").arg(header),
+                Compilers::Msvc {
+                    ..
+                } => command.arg(format!("/FI{header}")),
+            };
+        }
+
         command.args(&build.cflags);
 
         if let Some(flags) = build.unit_flags.get(unit) {

@@ -740,6 +740,15 @@ impl Recipe {
 
         check_exports(&build)?;
 
+        if build.cmake.is_some() && !(build.headers.is_empty() && build.forced_includes.is_empty())
+        {
+            return Err(
+                "`headers` and `forced-includes` are for `units`: a CMake `script` sets them for \
+                 its targets"
+                    .into(),
+            );
+        }
+
         let script = build.cmake.as_ref().and_then(|c| c.script.as_deref());
         let headers = bindings.system_headers.as_ref().map(|h| h.file.as_str());
 

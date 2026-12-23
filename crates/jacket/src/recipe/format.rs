@@ -94,14 +94,20 @@ pub struct Build {
     pub unit_flags: BTreeMap<String, Vec<String>>,
     /// C files beside the recipe, built into the library and read for their declarations.
     pub sources: Vec<String>,
+    /// Headers beside the recipe, in the first include folder of the build and of the generator.
+    pub headers: Vec<String>,
+    /// Headers that every unit, and the generator, includes before anything else.
+    pub forced_includes: Vec<String>,
     /// Builds the library with `CMake` instead of compiling `units`.
     pub cmake: Option<CMake>,
 }
 
 impl Build {
-    /// The files beside the recipe that the build compiles, by name.
+    /// The files beside the recipe that the build reads, by name.
     pub(super) fn beside(&self) -> impl Iterator<Item = &str> {
-        self.sources.iter().map(String::as_str).chain(
+        let own = self.sources.iter().chain(&self.headers);
+
+        own.map(String::as_str).chain(
             self.units
                 .iter()
                 .filter_map(|unit| unit.strip_prefix("@recipe/")),

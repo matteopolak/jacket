@@ -55,6 +55,8 @@ fn a_recipe_with_windows_line_ends_reads_the_same() {
 #[test]
 fn a_recipe_that_names_a_missing_file_is_refused_when_it_is_read() {
     for (table, line) in [
+        ("small.c", "@recipe/gone.cpp"),
+        ("[build]", "[build]\nheaders = [\"gone.h\"]"),
         ("[build]", "helpers = [\"gone.jai\"]\n\n[build]"),
         ("[build]", "[build]\nsources = [\"gone.c\"]"),
         (
@@ -559,6 +561,75 @@ fn a_unit_beside_the_recipe_is_compiled_and_not_bound() {
 
     assert!(declarations.contains("small_answer"), "{declarations}");
     assert!(!declarations.contains("small_hidden"), "{declarations}");
+}
+
+/// `CMake` is not told of the recipe's headers, so a recipe that names some for it is refused.
+#[test]
+fn a_cmake_recipe_with_headers_is_refused() {
+    for line in ["headers = [\"own.h\"]", "forced-includes = [\"own.h\"]"] {
+        let build = format!("[build]\n{line}\ncmake.static = \"a\"\ncmake.shared = \"b\"");
+        let text = SMALL
+            .replace("units = [\"small.c\"]", "")
+            .replace("[build]", &build);
+        let error = Recipe::parse("small", &text, &[("own.h", "")])
+            .err()
+            .unwrap();
+
+        assert!(error.contains("`headers` and `forced-includes`"), "{error}");
+    }
+}
+
+/// The build and the generator both read the recipe's headers before the library's, and a forced one first of all.
+#[test]
+#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
+fn headers_beside_the_recipe_configure_the_build_and_the_declarations() {
+    let dir = TempDir::new("recipe-headers");
+    let cache = Cache::new(dir.path().join("cache"));
+
+    dir.write("in/small-1.0.0/config.h", "#error the library's own\n");
+    dir.write(
+        "in/small-1.0.0/small.h",
+        "#include <config.h>\ntypedef struct { char bytes[SIZE]; } Small;\nint small_answer(void);\n",
+    );
+    dir.write(
+        "in/small-1.0.0/small.c",
+        "#include <small.h>\nint small_answer(void) { return sizeof(Small); }\n",
+    );
+    let address = served_at(archive_of(&dir), 1);
+    let text = SMALL.replace("https://example.com", &address).replace(
+        "[build]",
+        "[build]\nheaders = [\"config.h\", \"names.h\"]\nforced-includes = [\"names.h\"]",
+    );
+    let recipe = Recipe::parse(
+        "small",
+        &text,
+        &[
+            ("config.h", "#define SIZE 7\n"),
+            ("names.h", "#define small_answer own_answer\n"),
+        ],
+    )
+    .unwrap();
+    let generator = jacket_config::env::TEST_BINDGEN
+        .os()
+        .expect("JACKET_TEST_BINDGEN");
+    let fetched = cache
+        .fetch(&recipe.resolve("1.0.0", System::host()).unwrap(), None)
+        .unwrap();
+    let built = cache
+        .build(
+            &recipe,
+            "1.0.0",
+            Some(&fetched.sha256),
+            &Tools::new(generator.into()),
+            super::host(),
+        )
+        .unwrap();
+    let declarations =
+        std::fs::read_to_string(built.dir.join("Extensions/Bindings/Small/declarations.jai"))
+            .unwrap();
+
+    assert!(declarations.contains("own_answer ::"), "{declarations}");
+    assert!(declarations.contains("[7]"), "{declarations}");
 }
 
 /// The folders of `system-includes` come before the machine's own, which may hold another version of a header.
