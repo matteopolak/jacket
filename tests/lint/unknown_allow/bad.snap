@@ -33,3 +33,23 @@ warning[unknown_allow]: `everything` is not a jailint rule, so this comment allo
    = help: `--list` shows every rule; `all` and the category names also work
    = note: `unknown_allow` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/unknown_allow
+
+warning[unknown_allow]: jailint does not read block comments, so this one does nothing
+  --> tests/lint/unknown_allow/bad.jai:11:1
+   |
+11 | /* jailint: allow(unused_variable) */
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write it as a line comment: `// jailint: ...`
+   = note: `unknown_allow` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/unknown_allow
+
+warning[unknown_allow]: jailint does not read block comments, so this one does nothing
+  --> tests/lint/unknown_allow/bad.jai:13:13
+   |
+13 |     y := 2; /* jailint: allow-file(all) */
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write it as a line comment: `// jailint: ...`
+   = note: `unknown_allow` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/unknown_allow

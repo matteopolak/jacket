@@ -11,6 +11,7 @@
 //! result (`n = it; break;`, `if found n = it; break;`).
 use jaic::ast::walk::walk;
 use jaic::ast::{Expr, ExprKind as E, ForOver, Stmt, StmtKind as S, UnOp};
+use jaic::fxhash::HashSet;
 use jaic::sema::EntityId;
 use jaic::sema::scope::EntityKind;
 use jaic::source::Span;
@@ -28,27 +29,34 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     for p in cx.checked_procs() {
-        if !p.clean || p.is_macro {
+        if p.is_macro || !(p.clean || p.checked_until.is_some()) {
             continue;
         }
 
         // Statements with a `break` or `return` after them in the same block.
-        let mut stopping: Vec<Span> = Vec::new();
+        let mut stopping: HashSet<Span> = HashSet::default();
 
         statement_lists(&p.body.stmts, &mut |list: &[Stmt]| {
-            for (k, s) in list.iter().enumerate() {
-                if list[k + 1..]
-                    .iter()
-                    .any(|t| matches!(t.kind, S::Break(_) | S::Return { .. }))
-                {
-                    stopping.push(s.span);
-                }
+            let last_stop = list
+                .iter()
+                .rposition(|t| matches!(t.kind, S::Break(_) | S::Return { .. }));
+
+            if let Some(at) = last_stop {
+                stopping.extend(list[..at].iter().map(|s| s.span));
             }
         });
         walk(&p.body.stmts, &mut |n, _| {
-            let Some(S::For(f)) = n.stmt().map(|s| &s.kind) else {
+            let Some(for_stmt) = n.stmt() else {
                 return true;
             };
+            let S::For(f) = &for_stmt.kind else {
+                return true;
+            };
+
+            if !p.checked(for_stmt.span) {
+                return true;
+            }
+
             let ForOver::Range(lo, hi) = &f.over else {
                 return true;
             };

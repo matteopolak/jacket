@@ -43,6 +43,24 @@ both :: (values: [..] u8, wanted: u8) -> bool, int {
     return found, where;
 }
 
+value_of :: (values: [] int) -> int {
+    found := 0;
+
+    for values if it == 3 {
+        found = it;
+        break;
+    }
+
+    for v: values {
+        if v == 4 {
+            found = v;
+            break;
+        }
+    }
+
+    return found;
+}
+
 main :: () {
     print("%\n", has(.["a", "b"], "b"));
 }

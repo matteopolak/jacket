@@ -30,3 +30,23 @@ warning[manual_array_find]: this loop looks for `wanted` in `values` by hand
    = help: `found, index := array_find(values, wanted);` returns whether it was found and where
    = note: `manual_array_find` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/manual_array_find
+
+warning[manual_array_find]: this loop looks for `3` in `values` by hand
+  --> tests/lint/manual_array_find/bad.jai:49:5
+   |
+49 |     for values if it == 3 {
+   |     ^^^^^^^^^^
+   |
+   = help: `array_find(values, 3)` returns whether it was found, and the index after that
+   = note: `manual_array_find` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/manual_array_find
+
+warning[manual_array_find]: this loop looks for `4` in `values` by hand
+  --> tests/lint/manual_array_find/bad.jai:54:5
+   |
+54 |     for v: values {
+   |     ^^^^^^^^^^^^^
+   |
+   = help: `array_find(values, 4)` returns whether it was found, and the index after that
+   = note: `manual_array_find` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/manual_array_find

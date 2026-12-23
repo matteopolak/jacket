@@ -34,13 +34,15 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
         walk(&p.body.stmts, &mut |n, _| {
             match n {
                 jaic::ast::walk::Node::Expr(e) => {
-                    if let E::Binary(BinOp::Shl | BinOp::Shr, value, count) = &e.kind {
+                    if let E::Binary(BinOp::Shl | BinOp::Shr | BinOp::ShrLogical, value, count) =
+                        &e.kind
+                    {
                         examine(cx, e.span, value, count, out);
                     }
                 }
                 jaic::ast::walk::Node::Stmt(s) => {
                     if let S::Assign {
-                        op: AssignOp::Op(BinOp::Shl | BinOp::Shr),
+                        op: AssignOp::Op(BinOp::Shl | BinOp::Shr | BinOp::ShrLogical),
                         lhs,
                         rhs,
                     } = &s.kind

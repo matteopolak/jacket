@@ -27,7 +27,13 @@ as_bytes :: (slot: **Node) -> *u8 {
     return cast(*u8) slot;
 }
 
+// A small negative number is a sentinel at any width.
+failed :: () -> *void {
+    return cast(*void) -1;
+}
+
 main :: () {
     node: Node;
     print("%\n", low_bits(*node) + mix(1));
+    assert(failed() != null);
 }

@@ -24,7 +24,7 @@ jaic = { path = "../jaic" }
 jacket-config = { path = "../jacket-config" }
 argdef = { path = "../argdef", optional = true }
 jaic-cli-args = { path = "../jaic-cli-args", optional = true }
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 # The binary runs roots on several threads; the system allocator serialises them.
 mimalloc = { version = "=0.1.52", optional = true, default-features = false }
 
@@ -42,6 +42,11 @@ path = "tests/main.rs"
 [[test]]
 name = "lint_each"
 path = "tests/lint_each.rs"
+
+# Reads process-wide work counters, so no other test may share its process.
+[[test]]
+name = "name_scan_scaling"
+path = "tests/name_scan_scaling.rs"
 
 # Installs a counting allocator for the whole process, so no other test may share its binary.
 [[test]]

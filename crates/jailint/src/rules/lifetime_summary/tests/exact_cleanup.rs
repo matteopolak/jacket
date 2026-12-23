@@ -1,4 +1,5 @@
 //! Whole-pointer releases whose inferred must effect matches the removed contract.
+use std::path::Path;
 use std::sync::Arc;
 
 use super::*;
@@ -20,7 +21,7 @@ const CARRIERS: &[(&str, &str)] = &[
 #[test]
 fn whole_pointer_cleanup_contracts_match_checked_bodies_on_host_and_windows() {
     for windows in [false, true] {
-        let stdlib = test_support::repo::stdlib().canonicalize().unwrap();
+        let stdlib = jaic::canonicalize(test_support::repo::stdlib()).unwrap();
         let mut options = Options::host();
 
         options.import_paths = vec![stdlib.clone()];
@@ -73,10 +74,9 @@ fn whole_pointer_cleanup_contracts_match_checked_bodies_on_host_and_windows() {
 
             let path = c.src.sources.get(p.lit.header.span.file).path.to_string();
 
-            if let Some(index) = CARRIERS
-                .iter()
-                .position(|(file, name)| path.ends_with(file) && p.name.as_str() == *name)
-            {
+            if let Some(index) = CARRIERS.iter().position(|(file, name)| {
+                Path::new(&path).ends_with(file) && p.name.as_str() == *name
+            }) {
                 seen[index] += 1;
                 ids.push((ProcId(i as u32), index));
             }

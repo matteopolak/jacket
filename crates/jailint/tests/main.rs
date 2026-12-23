@@ -10,8 +10,12 @@ mod cli;
 mod compile_time_limits;
 #[path = "declaration_notes.rs"]
 mod declaration_notes;
+#[path = "fix_safety.rs"]
+mod fix_safety;
 #[path = "generator_context_roots.rs"]
 mod generator_context_roots;
+#[path = "host_run_reach.rs"]
+mod host_run_reach;
 #[path = "library_roots.rs"]
 mod library_roots;
 #[path = "lifetime_scaling.rs"]
@@ -34,11 +38,15 @@ mod shared_parses;
 mod storage_aliases;
 #[path = "targets.rs"]
 mod targets;
+#[path = "unportable_asm.rs"]
+mod unportable_asm;
 
 #[test]
 fn every_test_file_is_built() {
     test_support::layout::assert_every_test_file_is_built(env!("CARGO_MANIFEST_DIR"));
 }
 
+#[path = "unportable_run.rs"]
+mod unportable_run;
 #[path = "unreachable_declaration.rs"]
 mod unreachable_declaration;

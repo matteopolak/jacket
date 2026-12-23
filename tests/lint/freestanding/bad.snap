@@ -1,7 +1,7 @@
 ---
 source: crates/jailint/tests/rules.rs
 ---
-warning[freestanding]: `Thread` needs an operating system: it builds only for WINDOWS, MACOS, LINUX and ANDROID
+warning[freestanding]: `Thread` needs an operating system: it builds only for WINDOWS, MACOS, IOS, LINUX and ANDROID
   --> tests/lint/freestanding/bad.jai:2:1
    |
  2 | #import "Thread";
@@ -79,7 +79,7 @@ warning[freestanding]: `buffer_work` keeps 4 KiB of locals on the stack, past th
 40 | buffer_work :: () {
    | ^^^^^^^^^^^
    |
-   = help: keep the large locals in globals or a fixed pool, or raise `[lint.freestanding] max_frame_bytes`
+   = help: keep the large locals in globals or a fixed pool, or raise `[lint.freestanding] max-frame-bytes`
    = note: see https://jacket.matteopolak.com/lint-rules/freestanding
 
 warning[freestanding]: `print` writes to the console, in an interrupt handler

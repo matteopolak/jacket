@@ -276,17 +276,19 @@ fn branches(cx: &Cx, s: &Stmt, chain: &[Node<'_>], out: &mut Vec<Finding>) {
 
 /// `if c return true; return false;` as two statements of one block.
 fn sequence(cx: &Cx, stmts: &[Stmt], out: &mut Vec<Finding>) {
+    // The last of a series of guards (`if a return false; x := f(); if b return false;
+    // return true;`) reads better kept like the others.
+    let first_guard = stmts.iter().position(|s| {
+        matches!(&s.kind, S::If { then_branch, else_branch: None, .. }
+            if returned(then_branch).is_some())
+    });
+
     for (i, pair) in stmts.windows(2).enumerate() {
         let [first, second] = pair else {
             continue;
         };
 
-        // The last of a series of guards (`if a return false; x := f(); if b return false;
-        // return true;`) reads better kept like the others.
-        if stmts[..i].iter().any(|s| {
-            matches!(&s.kind, S::If { then_branch, else_branch: None, .. }
-                if returned(then_branch).is_some())
-        }) {
+        if first_guard.is_some_and(|guard| guard < i) {
             continue;
         }
 

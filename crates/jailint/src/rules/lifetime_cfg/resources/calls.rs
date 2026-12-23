@@ -56,6 +56,7 @@ impl Builder<'_> {
                 span: *span,
                 callee: *callee,
                 contents: false,
+                data: false,
                 fields: None,
             });
         }
@@ -72,6 +73,7 @@ impl Builder<'_> {
                         span: *span,
                         callee: *callee,
                         contents: false,
+                        data: false,
                         fields: None,
                     });
                 }
@@ -100,6 +102,7 @@ impl Builder<'_> {
                         span: *span,
                         callee: *callee,
                         contents: true,
+                        data: false,
                         fields: contents.fields,
                     });
                 }
@@ -324,6 +327,7 @@ impl Builder<'_> {
                 span: *span,
                 callee: jaic::sema::ProcId(u32::MAX),
                 contents: false,
+                data: false,
                 fields: None,
             });
         }

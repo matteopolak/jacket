@@ -139,7 +139,7 @@ impl<'a> Facts<'a> {
                         stride,
                         offset,
                         ..
-                    } => this.def(value, Def::Offset(source, offset, stride)),
+                    } => this.def(value, Def::Offset(source, offset.map(i128::from), stride)),
                     Event::IntegerBinary {
                         value,
                         left,
@@ -168,7 +168,10 @@ impl<'a> Facts<'a> {
                     } => {
                         let p = this.places.place(base, base_ty);
 
-                        this.def(result, Def::Index(p, subscript, index, result_ty, site));
+                        this.def(
+                            result,
+                            Def::Index(p, subscript, index.map(i128::from), result_ty, site),
+                        );
                     }
                     Event::Field {
                         base: LifetimeOperand::Place(base),

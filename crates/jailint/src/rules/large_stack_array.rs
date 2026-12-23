@@ -1,4 +1,4 @@
-//! `large_stack_array`: a local fixed array bigger than `[lint] max_stack_array_bytes`.
+//! `large_stack_array`: a local fixed array bigger than `[lint] max-stack-array-bytes`.
 //!
 //! ```jai
 //! work :: () {
@@ -50,6 +50,11 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                     ..
                 }
             ) {
+                return;
+            }
+
+            // A struct whose layout failed has no size to measure; its error is reported.
+            if !types.is_laid_out(ty) {
                 return;
             }
 

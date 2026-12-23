@@ -42,19 +42,24 @@ fn enabled(extra: &str) -> String {
     format!("[lint.rules]\nplatform_leak = \"warn\"\n\n{UNIX_ONLY}{extra}")
 }
 
-/// Run `jailint -A all -W platform_leak` on `path`: standard output and the exit code.
+/// Run `jailint -A all -W platform_leak` on `path`: standard output, with `/` in its paths, and the exit
+/// code. The program compiles for Linux on every host: most of these projects import a Unix module.
 fn lint(root: &Path, path: &str) -> (String, i32) {
     let output = Command::new(env!("CARGO_BIN_EXE_jailint"))
         .current_dir(root)
         .env("JAIC_STDLIB", root.join("stdlib"))
-        .args(["--color", "never", "-A", "all", "-W", "platform_leak", path])
+        .args(["--color", "never", "-os", "linux"])
+        .args(["-A", "all", "-W", "platform_leak", path])
         .output()
         .unwrap();
     let stderr = String::from_utf8(output.stderr).unwrap();
     let code = output.status.code().unwrap();
 
     assert!(code == 0 || code == 1, "{stderr}");
-    (String::from_utf8(output.stdout).unwrap(), code)
+    (
+        String::from_utf8(output.stdout).unwrap().replace('\\', "/"),
+        code,
+    )
 }
 
 fn write(root: &Path, path: &str, text: &str) {
@@ -103,7 +108,8 @@ fn the_rule_is_off_unless_it_is_turned_on() {
     let output = Command::new(env!("CARGO_BIN_EXE_jailint"))
         .current_dir(&root)
         .env("JAIC_STDLIB", root.join("stdlib"))
-        .args(["--color", "never", "-A", "unused_import", "lib/a.jai"])
+        .args(["--color", "never", "-os", "linux"])
+        .args(["-A", "unused_import", "lib/a.jai"])
         .output()
         .unwrap();
     let out = String::from_utf8(output.stdout).unwrap();

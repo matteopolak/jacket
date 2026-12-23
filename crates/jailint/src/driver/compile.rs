@@ -42,7 +42,8 @@ impl WorkspaceObserver for Collect {
         if self.lint {
             crate::facts::enable(compiler, self.roots.clone());
         } else {
-            compiler.keep_going_past_asserts();
+            compiler.keep_going_past_failures();
+            compiler.record_run_calls();
         }
     }
 
@@ -63,6 +64,9 @@ pub(super) struct Compiled {
     pub(super) stopping: Option<Box<jaic::diagnostics::Diagnostic>>,
     /// The host of every compiler of the root, which knows when the wall-clock limit passed.
     pub(super) host: Shared<SandboxHost>,
+    /// A unit test file that was compiled with `#load`s of its siblings appended, and the
+    /// length of its own text: the compiler's text of the file is longer than the file.
+    pub(super) appended: Option<(PathBuf, usize)>,
 }
 
 /// Compile `root` for `os` and `cpu` (the options' own when `None`). With a
@@ -72,11 +76,12 @@ pub(super) struct Compiled {
 pub(super) fn compile_root(
     program: &Program,
     options: &Options,
-    os: Option<TargetOs>,
-    cpu: Option<TargetCpu>,
+    (os, cpu): (Option<TargetOs>, Option<TargetCpu>),
     report: Option<&BTreeSet<PathBuf>>,
     canon: &CanonCache,
     shared: &RunCaches,
+    // Also type-check what nothing in a module root uses, as a compile with `report` does.
+    whole: bool,
 ) -> Compiled {
     let root = &program.root;
     let main_dir = root.main_dir();
@@ -93,9 +98,28 @@ pub(super) fn compile_root(
     }
 
     copts.use_program(&jaic::sema::NativeFs, &anchored);
+
+    if whole
+        && let Root::Module {
+            entry, ..
+        } = root
+    {
+        let folder = entry.file_name().is_some_and(|name| name == "module.jai");
+        let checked = if folder {
+            entry.parent().unwrap_or(entry)
+        } else {
+            entry
+        };
+
+        copts.check_unused_in = Some(canonical(checked));
+    }
+
     let mut overlay: BTreeMap<PathBuf, Arc<[u8]>> = options.overlay.clone();
 
-    // A unit test file stands for the folder's unit tests, as `jacket test` builds them.
+    let mut appended = None;
+
+    // A unit test file stands for the folder's unit tests that run on the system it is compiled
+    // for, as `jacket test` builds them.
     if let Root::Program(entry) = root {
         let host = (
             os.unwrap_or(options.compiler_options.os),
@@ -109,6 +133,7 @@ pub(super) fn compile_root(
                 |text| String::from_utf8_lossy(text).into_owned(),
             );
 
+            appended = Some((entry.clone(), text.len()));
             text.push('\n');
 
             for sibling in group.iter().filter(|sibling| *sibling != entry) {
@@ -154,9 +179,15 @@ pub(super) fn compile_root(
 
     if lint {
         crate::facts::enable(&mut started.compiler, roots);
+
+        if let Some(facts) = started.compiler.ed.facts_mut() {
+            facts.keep_lexed = true;
+        }
+
         started.compiler.ed.parse_reuse = Some((shared.parses.clone(), shared.parses.begin()));
     } else {
-        started.compiler.keep_going_past_asserts();
+        started.compiler.keep_going_past_failures();
+        started.compiler.record_run_calls();
     }
 
     let extra: Vec<_> = options
@@ -188,6 +219,7 @@ pub(super) fn compile_root(
         error: result.as_ref().err().map(|e| stopping_error(e)),
         stopping: result.err(),
         host: started.host.clone(),
+        appended,
     }
 }
 

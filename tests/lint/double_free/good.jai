@@ -43,6 +43,49 @@ release_owned :: (memory: *void, owner: Allocator) {
     free(memory);
 }
 
+Slot :: struct {
+    memory: *int;
+}
+
+// May leave a new allocation in the field.
+refill :: (slot: *Slot, again: bool) {
+    if again slot.memory = New(int);
+}
+
+// The pointers loaded before and after the field is stored into are different allocations.
+old_and_new_of_a_field :: () {
+    slot: Slot;
+
+    slot.memory = New(int);
+    old := slot.memory;
+
+    slot.memory = New(int);
+    new := slot.memory;
+
+    free(old);
+    free(new);
+
+    array: [1] *int;
+
+    array[0] = New(int);
+    first := array[0];
+
+    array[0] = New(int);
+    free(first);
+    free(array[0]);
+
+    refilled: Slot;
+
+    refilled.memory = New(int);
+    before := refilled.memory;
+
+    defer free(before);
+    refill(*refilled, true);
+    after := refilled.memory;
+
+    defer free(after);
+}
+
 Engine :: struct {
     pool: *Link;
 }
@@ -105,6 +148,8 @@ main_repeats :: (really: bool) {
 }
 
 main :: () {
+    old_and_new_of_a_field();
+
     // A new value in between.
     node := New(Node);
 

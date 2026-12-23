@@ -28,6 +28,7 @@
 //!
 //! Macros, files that say they are generated and bodies that did not check are skipped.
 use jaic::ast::{Decl, DeclKind, Expr, ExprKind as E, Stmt, StmtKind as S};
+use jaic::intern::Sym;
 use jaic::sema::EntityId;
 use jaic::sema::scope::EntityKind;
 use jaic::source::Span;
@@ -50,7 +51,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     }
 
     for p in cx.checked_procs() {
-        if !p.clean || p.is_macro {
+        if p.is_macro || !(p.clean || p.checked_until.is_some()) {
             continue;
         }
 
@@ -61,13 +62,23 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             for pair in list.windows(2) {
                 let (first, next) = (&pair[0], &pair[1]);
 
-                if cx.in_code_operand(first.span) || cx.in_code_operand(next.span) {
+                if !p.checked(next.span)
+                    || cx.in_code_operand(first.span)
+                    || cx.in_code_operand(next.span)
+                {
                     continue;
                 }
 
                 let S::Decl(a) = &first.kind else {
                     continue;
                 };
+
+                // Only a use of the name right after the declaration is worth the search of
+                // the body for its other uses.
+                if !a.names.first().is_some_and(|n| reads_first(next, n.name)) {
+                    continue;
+                }
+
                 let Some(a) = alias_candidate(cx, first, a, next, body) else {
                     continue;
                 };
@@ -93,6 +104,19 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             }
         });
     }
+}
+
+/// `next` is `b := name;` or `return name;`.
+fn reads_first(next: &Stmt, name: Sym) -> bool {
+    let value = match &next.kind {
+        S::Decl(b) => b.value.get(),
+        S::Return {
+            values, ..
+        } => values.first().map(|v| &v.value),
+        _ => None,
+    };
+
+    matches!(value, Some(Expr { kind: E::Ident(n), .. }) if *n == name)
 }
 
 struct Candidate<'a> {

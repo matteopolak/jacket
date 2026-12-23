@@ -15,7 +15,7 @@ fn unknown_names(name: &str, source: &str) -> Vec<String> {
     let file = dir.join("main.jai");
 
     std::fs::write(&file, source).unwrap();
-    let file = std::fs::canonicalize(file).unwrap();
+    let file = jaic::canonicalize(file).unwrap();
     let found = run(&Options {
         compiler_options: jaic::sema::Options::host(),
         source: None,

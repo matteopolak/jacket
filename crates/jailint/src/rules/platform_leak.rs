@@ -68,7 +68,7 @@ impl<'a> Probe<'a> {
         let mut comments = self.comments.borrow_mut();
         let listed = comments.entry(path.to_path_buf()).or_insert_with(|| {
             let text = std::fs::read_to_string(path).ok()?;
-            file_platforms(&text)
+            file_platforms(&text).map(|listed| listed.systems)
         });
 
         listed.as_ref().is_none_or(|systems| systems.contains(&os))
@@ -212,8 +212,7 @@ pub(crate) fn display_name(path: &Path) -> String {
         Some("module.jai") => path
             .parent()
             .and_then(Path::file_name)
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default(),
+            .map_or_default(|n| n.to_string_lossy().into_owned()),
         Some(name) => name.to_string(),
         None => path.to_string_lossy().into_owned(),
     }

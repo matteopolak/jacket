@@ -7,3 +7,8 @@ main :: () {
 }
 
 // jailint: allow-file(everything)
+
+/* jailint: allow(unused_variable) */
+b :: () {
+    y := 2; /* jailint: allow-file(all) */
+}

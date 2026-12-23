@@ -214,3 +214,31 @@ released_by_macro :: () {
     release_later(value);
     print("%\n", value.*);
 }
+
+// Loading the data again after the release gets the same released storage.
+data_read_after_array_free :: () {
+    values: [..] int;
+    array_add(*values, 1);
+
+    array_free(values);
+    print("%\n", values.data.*);
+}
+
+data_read_after_freeing_it :: () {
+    values: [..] int;
+    array_add(*values, 1);
+
+    free(values.data);
+    print("%\n", values.data.*);
+}
+
+element_address_taken_after_array_free :: () {
+    values: [..] int;
+
+    array_add(*values, 1);
+
+    array_free(values);
+    first := *values[0];
+
+    print("%\n", first.*);
+}

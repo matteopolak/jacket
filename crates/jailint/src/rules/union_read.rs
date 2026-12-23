@@ -25,7 +25,7 @@
 //!   with the same fields, as C event unions do (`event.type`, `event.xany.window`). Such a
 //!   member also serves as the tag.
 //!
-//! Writes, `*v.member` and compound assignments are not reads. Only bodies the compiler fully
+//! Writes, `*v.member`, compound assignments and `type_of(v.member)` are not reads. Only bodies the compiler fully
 //! checked, outside polymorphs and macros, are looked at. The rule only sees the shape of the
 //! code. A check `v.kind == .X` does not count for a member when another member has the name `X`
 //! (ignoring case and `_`); a tag value no member is named after counts for any. Where the caller checks the
@@ -62,7 +62,10 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 return true;
             };
 
-            if super::place_use(e, chain) != super::PlaceUse::Read || !super::pure(base) {
+            if super::place_use(e, chain) != super::PlaceUse::Read
+                || !super::pure(base)
+                || super::in_builtin(cx, chain)
+            {
                 return true;
             }
 

@@ -122,13 +122,11 @@ impl Resolver<'_> {
             return Vec::new();
         }
 
-        let mut result: HashMap<_, _> = interface
-            .map(|s| {
-                self.summary_effects(s, args, all, guaranteed)
-                    .into_iter()
-                    .collect()
-            })
-            .unwrap_or_default();
+        let mut result: HashMap<_, _> = interface.map_or_default(|s| {
+            self.summary_effects(s, args, all, guaranteed)
+                .into_iter()
+                .collect()
+        });
 
         for (index, callee) in targets.ordered().into_iter().enumerate() {
             let current: HashMap<_, _> = self

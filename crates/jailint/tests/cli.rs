@@ -130,10 +130,13 @@ fn config_mistakes_name_the_line_and_the_fix() {
     let (text, code) = jailint(&dir, &["--config", "missing.toml", "game.jai"]);
 
     assert_eq!(code, Some(2));
+    // The reason is the system's own words.
+    let reason = jaic::io_reason(&std::fs::read(dir.join("missing.toml")).unwrap_err());
+
     assert!(
-        text.contains(
-            "error[cli-failure]: could not read config `missing.toml`: no such file or directory"
-        ),
+        text.contains(&format!(
+            "error[cli-failure]: could not read config `missing.toml`: {reason}"
+        )),
         "{text}"
     );
 }
@@ -310,6 +313,27 @@ fn a_program_that_does_not_compile_fails_the_run_unless_incomplete_is_allowed() 
     );
     assert!(err.contains("help: -v lists them"), "{err}");
     assert_eq!(code, Some(0), "{err}");
+}
+
+/// The procedure fails until a build program defines the name, and checking it declares `x` each time:
+/// one check for each round of new declarations never ended.
+#[test]
+fn a_module_procedure_that_waits_for_a_placeholder_is_checked_once() {
+    let dir = scratch("waits");
+
+    std::fs::create_dir(dir.join("Waits")).unwrap();
+    std::fs::write(
+        dir.join("Waits/module.jai"),
+        "#placeholder GENERATED;\nwaits :: (x: int) -> bool { #insert GENERATED; }\n",
+    )
+    .unwrap();
+    let (err, code) = jailint(&dir, &["Waits/module.jai"]);
+
+    assert!(
+        err.contains("`GENERATED` is a #placeholder that was never defined"),
+        "{err}"
+    );
+    assert_eq!(code, Some(1), "{err}");
 }
 
 #[test]
@@ -575,4 +599,213 @@ fn unit_test_files_of_a_folder_are_compiled_together() {
     let (err, _) = jailint(dir.path(), &["tests"]);
 
     assert!(!err.contains("did not compile completely"), "{err}");
+}
+
+#[test]
+fn fix_writes_only_the_fixes_into_unit_test_files_compiled_together() {
+    let dir = TempDir::new("unit-tests-fix");
+    let source = |name: &str, body: &str| {
+        format!(
+            "#import \"Basic\";\n\n{name} :: () {{\n    x := 0;\n    {body}\n    print(\"%\\n\", x);\n}} @test\n"
+        )
+    };
+
+    std::fs::create_dir_all(dir.join("tests")).unwrap();
+    std::fs::write(dir.join("tests/a.jai"), source("first", "x = x + 1;")).unwrap();
+    std::fs::write(dir.join("tests/b.jai"), source("second", "x = x * 3;")).unwrap();
+
+    jailint(dir.path(), &["--fix", "tests"]);
+    let read = |file| std::fs::read_to_string(dir.join(file)).unwrap();
+
+    assert_eq!(read("tests/a.jai"), source("first", "x += 1;"));
+    assert_eq!(read("tests/b.jai"), source("second", "x *= 3;"));
+}
+
+/// What jailint finds in `args` run in `dir`: the findings, then the summary.
+fn findings(dir: &Path, args: &[&str]) -> String {
+    let output = Command::new(env!("CARGO_BIN_EXE_jailint"))
+        .args(args)
+        .current_dir(dir)
+        .env_remove("NO_COLOR")
+        .env_remove("FORCE_COLOR")
+        .env_remove("CLICOLOR_FORCE")
+        .output()
+        .unwrap();
+
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    )
+}
+
+/// A unit test file restricted to another system does not decide what its neighbours are
+/// compiled for: each is linted for the target asked for when it runs there.
+#[test]
+fn a_unit_test_of_another_system_leaves_its_neighbours_on_the_target() {
+    let dir = TempDir::new("unit-tests-of-two-systems");
+
+    std::fs::create_dir(dir.join("tests")).unwrap();
+    std::fs::write(
+        dir.join("tests/queries.jai"),
+        "query :: () {\n    #if OS == .WINDOWS { windows_only := 1; }\n    #if OS == .LINUX { linux_only := 2; }\n} @test\n",
+    )
+    .unwrap();
+    let windows = ["-os", "windows", "tests"];
+    let alone = findings(&dir, &windows);
+
+    assert!(alone.contains("unused variable `windows_only`"), "{alone}");
+    // `basics.jai` sorts first, and runs on Linux only.
+    std::fs::write(
+        dir.join("tests/basics.jai"),
+        "// test: only(.LINUX)\nbasic :: () { linux_basic := 1; query(); } @test\n",
+    )
+    .unwrap();
+
+    for args in [&windows[..], &["-os", "windows", "tests/queries.jai"][..]] {
+        let text = findings(&dir, args);
+
+        assert!(
+            text.contains("unused variable `windows_only`"),
+            "{args:?}: {text}"
+        );
+        assert!(
+            !text.contains("unused variable `linux_only`"),
+            "{args:?}: {text}"
+        );
+    }
+
+    // The Linux file is still compiled for Linux, with its neighbour's declarations.
+    let text = findings(&dir, &windows);
+
+    assert!(text.contains("unused variable `linux_basic`"), "{text}");
+    assert!(!text.contains("did not compile"), "{text}");
+}
+
+/// A unit test file named alone is linted even when a sibling sorts before it.
+#[test]
+fn a_later_unit_test_file_can_be_linted_alone() {
+    let dir = TempDir::new("unit-test-alone");
+
+    std::fs::create_dir(dir.join("tests")).unwrap();
+    std::fs::write(dir.join("tests/a.jai"), "a :: () {} @test\n").unwrap();
+    std::fs::write(
+        dir.join("tests/b.jai"),
+        "b :: () { never_read := 1; a(); } @test\n",
+    )
+    .unwrap();
+    let text = findings(&dir, &["tests/b.jai"]);
+
+    assert!(text.contains("unused variable `never_read`"), "{text}");
+}
+
+#[test]
+fn the_list_holds_every_rule_that_takes_a_level() {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_jailint"))
+        .arg("--list")
+        .output()
+        .unwrap();
+    let list = String::from_utf8(output.stdout).unwrap();
+    let mut listed: Vec<_> = list
+        .lines()
+        .filter_map(|line| line.split_whitespace().next())
+        .collect();
+    let mut rules: Vec<_> = jaic::lints::lints().iter().map(|lint| lint.name).collect();
+
+    listed.sort_unstable();
+    rules.sort_unstable();
+
+    assert_eq!(listed, rules);
+    assert!(listed.contains(&"unused_result"), "{list}");
+}
+
+/// A listing piped into a reader that leaves early (`| head`) is not a crash; a write that fails
+/// for any other reason, such as a full disk, is an error.
+#[cfg(unix)]
+#[test]
+fn a_listing_fails_only_when_the_write_itself_does() {
+    use std::process::{Command, Stdio};
+
+    for args in [["--list"], ["--version"], ["--help"]] {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_jailint"))
+            .args(args)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+
+        drop(child.stdout.take());
+
+        let closed = child.wait_with_output().unwrap();
+        let stderr = String::from_utf8_lossy(&closed.stderr);
+
+        assert!(closed.status.success(), "{args:?}: {stderr}");
+        assert!(!stderr.contains("panicked"), "{args:?}: {stderr}");
+
+        if cfg!(target_os = "linux") {
+            let full = std::fs::OpenOptions::new()
+                .write(true)
+                .open("/dev/full")
+                .unwrap();
+            let output = Command::new(env!("CARGO_BIN_EXE_jailint"))
+                .args(args)
+                .stdout(full)
+                .output()
+                .unwrap();
+            let stderr = String::from_utf8_lossy(&output.stderr);
+
+            assert_eq!(output.status.code(), Some(2), "{args:?}: {stderr}");
+            assert!(
+                stderr.contains("cannot write to standard output"),
+                "{args:?}: {stderr}"
+            );
+        }
+    }
+}
+
+/// A path that is not UTF-8 is refused by name, whether it is an argument, a file a walk finds
+/// (in a git work tree or not) or the folder jailint runs in.
+#[cfg(unix)]
+#[test]
+fn a_path_that_is_not_utf8_is_refused_by_name() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt as _;
+
+    let dir = TempDir::new("non-utf8");
+    let run = |dir: &Path, args: &[&OsStr]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_jailint"))
+            .args(args)
+            .current_dir(dir)
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&output.stderr).into_owned();
+
+        assert_eq!(output.status.code(), Some(2), "{said}");
+        assert!(said.contains("not valid UTF-8"), "{said}");
+    };
+    let name = OsStr::from_bytes(b"a\xff.jai");
+
+    run(dir.path(), &[name]);
+
+    // Some file systems refuse such a name.
+    if std::fs::write(dir.path().join(name), "main :: () {}\n").is_err() {
+        return;
+    }
+
+    run(dir.path(), &[OsStr::new(".")]);
+
+    if Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(dir.path())
+        .status()
+        .is_ok_and(|s| s.success())
+    {
+        run(dir.path(), &[OsStr::new(".")]);
+    }
+
+    let folder = dir.path().join(OsStr::from_bytes(b"d\xff"));
+
+    std::fs::create_dir(&folder).unwrap();
+    std::fs::write(folder.join("main.jai"), "main :: () {}\n").unwrap();
+    run(&folder, &[OsStr::new("--fix"), OsStr::new("main.jai")]);
 }

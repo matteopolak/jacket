@@ -21,7 +21,7 @@ use jaic::intern::Sym;
 use jaic::types::{TypeId, TypeKind};
 
 use super::{PlaceUse, place_use};
-use crate::syntax::Cx;
+use crate::syntax::{Cx, ProcSite};
 use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
@@ -33,26 +33,26 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     for p in cx.checked_procs() {
-        if !p.clean || p.is_macro {
+        if p.is_macro || !(p.clean || p.checked_until.is_some()) {
             continue;
         }
 
-        examine_block(cx, &p.body.stmts, p.body.span.end, out);
+        examine_block(cx, p, &p.body.stmts, p.body.span.end, out);
         walk(&p.body.stmts, &mut |n, _| {
             if let Some(s) = n.stmt() {
                 match &s.kind {
-                    S::Block(b) => examine_block(cx, &b.stmts, b.span.end, out),
+                    S::Block(b) => examine_block(cx, p, &b.stmts, b.span.end, out),
                     // A `case` body and the arms of a `#if` are statement lists of their own.
                     S::Switch(sw) | S::StaticSwitch(sw) => {
                         for c in &sw.cases {
-                            examine_block(cx, &c.body, c.span.end, out);
+                            examine_block(cx, p, &c.body, c.span.end, out);
                         }
                     }
                     S::StaticIf(si) => {
-                        examine_block(cx, &si.then_branch, si.then_arm.end, out);
+                        examine_block(cx, p, &si.then_branch, si.then_arm.end, out);
 
                         if let Some(arm) = si.else_arm {
-                            examine_block(cx, &si.else_branch, arm.end, out);
+                            examine_block(cx, p, &si.else_branch, arm.end, out);
                         }
                     }
                     _ => {}
@@ -94,11 +94,15 @@ fn is_increment(s: &Stmt, n: Sym) -> bool {
             && matches!(rhs[0].kind, E::Int(n, ..) if n.get() == 1))
 }
 
-fn examine_block(cx: &Cx, stmts: &[Stmt], block_end: u32, out: &mut Vec<Finding>) {
+fn examine_block(cx: &Cx, p: &ProcSite, stmts: &[Stmt], block_end: u32, out: &mut Vec<Finding>) {
     for (k, s) in stmts.iter().enumerate() {
         let S::For(f) = &s.kind else {
             continue;
         };
+
+        if !p.checked(s.span) {
+            continue;
+        }
 
         if f.reverse || f.reverse_if.is_some() || f.iterator.is_some() || f.declares_in_caller() {
             continue;
@@ -132,8 +136,14 @@ fn examine_block(cx: &Cx, stmts: &[Stmt], block_end: u32, out: &mut Vec<Finding>
             _ => continue,
         };
 
-        // Nothing between the declaration and the loop, nor after it, mentions the counter.
-        if cx.mentions(name, decl_stmt.span.end, s.span.start, decl_name_span)
+        // Inserted code can name the counter without it being written here.
+        if cx.has_insert(s.span.start, s.span.end) {
+            continue;
+        }
+
+        // Nothing between the declaration and the loop's body, nor after the loop, mentions
+        // the counter.
+        if cx.mentions(name, decl_stmt.span.end, f.body.span.start, decl_name_span)
             || cx.mentions(name, s.span.end, block_end, decl_name_span)
         {
             continue;
@@ -163,6 +173,23 @@ fn examine_block(cx: &Cx, stmts: &[Stmt], block_end: u32, out: &mut Vec<Finding>
         let mut ok = true;
         let mut rebinding: Vec<jaic::source::Span> = Vec::new();
         let mut stack = Vec::new();
+        let counter_entities = cx.locals(decl_name_span);
+        let is_counter = |at| cx.entities(at).iter().any(|x| counter_entities.contains(x));
+
+        // `n += 1` of an `n` declared in the body counts something else.
+        if let Some(st) = body.stmts.iter().find(|st| st.span == increment)
+            && let S::Assign {
+                lhs, ..
+            } = match &st.kind {
+                S::Defer {
+                    body, ..
+                } => &body.kind,
+                kind => kind,
+            }
+            && !is_counter(lhs[0].span)
+        {
+            continue;
+        }
 
         walk_node(Node::Stmt(&f.body), &mut stack, &mut |n, chain| {
             if !ok {
@@ -195,10 +222,18 @@ fn examine_block(cx: &Cx, stmts: &[Stmt], block_end: u32, out: &mut Vec<Finding>
                             }
                         }
                         S::For(inner)
-                            if f.index.is_none()
-                                && inner.index.is_none_or(|i| i.name.as_str() == "it_index") =>
+                            if inner.it.map_or("it", |i| i.name.as_str()) == index_name
+                                || inner.index.map_or("it_index", |i| i.name.as_str())
+                                    == index_name =>
                         {
                             rebinding.push(st.span);
+                        }
+                        // The index's name may mean something else from here on.
+                        S::Using(_) => ok = false,
+                        S::Decl(d)
+                            if d.using || d.names.iter().any(|n| n.name.as_str() == index_name) =>
+                        {
+                            ok = false;
                         }
                         _ => {}
                     }
@@ -213,7 +248,23 @@ fn examine_block(cx: &Cx, stmts: &[Stmt], block_end: u32, out: &mut Vec<Finding>
                             .iter()
                             .any(|r| r.start <= e.span.start && e.span.end <= r.end);
 
-                        if inside || place_use(e, chain) != PlaceUse::Read {
+                        // A `defer` runs after the increment the counter's value counts.
+                        let deferred = chain.iter().any(|a| {
+                            matches!(
+                                a,
+                                Node::Stmt(Stmt {
+                                    kind: S::Defer { .. },
+                                    ..
+                                })
+                            )
+                        });
+
+                        if cx.entities(e.span).is_empty() {
+                            // Not checked: cannot tell which `n` this is.
+                            ok = false;
+                        } else if !is_counter(e.span) {
+                            // A variable of the same name declared in the body.
+                        } else if inside || deferred || place_use(e, chain) != PlaceUse::Read {
                             ok = false;
                         } else {
                             uses.push(e.span);

@@ -33,20 +33,17 @@ pub(super) fn summary<'a>(c: &Compiler, all: &'a Summaries, name: &str) -> &'a S
 
 fn contents(c: &Compiler, all: &Summaries, name: &str) -> Option<(Vec<String>, bool)> {
     let released = summary(c, all, name).released_contents(0)?;
-    let fields = released
-        .fields
-        .map(|f| {
-            f.iter()
-                .map(|chain| {
-                    chain
-                        .iter()
-                        .map(|n| n.as_str())
-                        .collect::<Vec<_>>()
-                        .join(".")
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let fields = released.fields.map_or_default(|f| {
+        f.iter()
+            .map(|chain| {
+                chain
+                    .iter()
+                    .map(|n| n.as_str())
+                    .collect::<Vec<_>>()
+                    .join(".")
+            })
+            .collect()
+    });
 
     Some((fields, released.reset))
 }

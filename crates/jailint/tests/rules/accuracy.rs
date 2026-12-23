@@ -623,3 +623,115 @@ fn unused_variable_leaves_a_declaration_that_failed_to_check_alone() {
     assert_eq!(lints.len(), 1, "{}", rendered(&lints, &text, &path));
     assert_eq!(&text[lints[0].start..lints[0].end], "fine");
 }
+
+#[test]
+fn lifetime_a_stored_argument_is_not_freed_with_the_storage_it_is_stored_in() {
+    let path = repo().join("tests/lint/pointer_lifetime/strict/stored-argument-frees.jai");
+    let (lints, text) = lint(
+        &path,
+        &[
+            ("double_free", Level::Warn),
+            ("use_after_free", Level::Warn),
+        ],
+    );
+    let first_real = text.find("freed_by_the_callee ::").unwrap();
+
+    assert_eq!(lints.len(), 2, "{}", rendered(&lints, &text, &path));
+    assert!(
+        lints.iter().all(|l| l.start > first_real),
+        "{}",
+        rendered(&lints, &text, &path)
+    );
+}
+
+#[test]
+fn lifetime_loop_elements_are_new_on_every_run() {
+    let path = repo().join("tests/lint/pointer_lifetime/strict/loop-elements.jai");
+    let lint = |mode| {
+        lint_with(
+            &path,
+            &[
+                ("use_after_free", Level::Warn),
+                ("double_free", Level::Warn),
+            ],
+            Config {
+                lifetime_mode: mode,
+                ..Config::default()
+            },
+        )
+    };
+    let (lints, text) = lint(Some(jacket_config::LifetimeMode::Strict));
+    let (by_default, _) = lint(None);
+    let bad = text.find("bad_twice_in_one_run ::").unwrap();
+
+    for lints in [&lints, &by_default] {
+        assert!(
+            lints.iter().all(|l| l.start > bad),
+            "{}",
+            rendered(lints, &text, &path)
+        );
+    }
+
+    for name in [
+        "bad_twice_in_one_run ::",
+        "bad_same_pointer_every_run ::",
+        "bad_kept_from_an_earlier_run ::",
+        "bad_copy_and_element ::",
+        "bad_same_subscript_every_run ::",
+        "bad_twice_under_a_moving_subscript ::",
+        "bad_element_twice ::",
+    ] {
+        let from = text.find(name).unwrap();
+        let to = text[from..].find("\n}\n").unwrap() + from;
+
+        assert!(
+            lints.iter().any(|l| l.start > from && l.start < to),
+            "{name} not reported:\n{}",
+            rendered(&lints, &text, &path)
+        );
+    }
+}
+
+#[test]
+fn a_deferred_free_of_a_returned_value_is_reported_once() {
+    let path = repo().join("tests/lint/defer_frees_returned/both-rules.jai");
+    let both = [
+        ("defer_frees_returned", Level::Deny),
+        ("use_after_free", Level::Deny),
+    ];
+    let reported = |levels: &[(&str, Level)]| {
+        let (lints, _) = lint(&path, levels);
+
+        lints.iter().map(|l| l.rule).collect::<Vec<_>>()
+    };
+
+    assert_eq!(reported(&both), ["defer_frees_returned"; 2]);
+    assert_eq!(reported(&both[1..]), ["use_after_free"; 2]);
+    // A lower level does not stand in for a higher one: the run must still fail.
+    assert_eq!(
+        reported(&[
+            ("defer_frees_returned", Level::Warn),
+            ("use_after_free", Level::Deny),
+        ]),
+        [
+            "defer_frees_returned",
+            "use_after_free",
+            "defer_frees_returned",
+            "use_after_free"
+        ]
+    );
+}
+
+#[test]
+fn a_suppression_in_a_block_comment_is_reported() {
+    let path = repo().join("tests/lint/unknown_allow/bad.jai");
+    let (lints, _) = lint(&path, &[("unknown_allow", Level::Warn)]);
+
+    assert_eq!(
+        lints
+            .iter()
+            .filter(|l| l.message.contains("block comment"))
+            .count(),
+        2
+    );
+}

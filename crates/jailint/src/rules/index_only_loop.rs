@@ -19,7 +19,7 @@
 //! call) make the suggestion `for *xs`. Constant arrays (`xs :: T.[...]`) are reported too, except where the
 //! suggestion would be `for *xs`.
 use jaic::ast::walk::{Node, walk_node};
-use jaic::ast::{BinOp, Expr, ExprKind as E, For, ForOver, Stmt, StmtKind as S};
+use jaic::ast::{AssignOp, BinOp, Expr, ExprKind as E, For, ForOver, Stmt, StmtKind as S, UnOp};
 use jaic::intern::Sym;
 use jaic::types::TypeKind;
 
@@ -36,13 +36,14 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     for p in cx.checked_procs() {
-        if !p.clean || p.is_macro {
+        if p.is_macro || !(p.clean || p.checked_until.is_some()) {
             continue;
         }
 
         jaic::ast::walk::walk(&p.body.stmts, &mut |n, _| {
             if let Some(s) = n.stmt()
                 && let S::For(f) = &s.kind
+                && p.checked(s.span)
                 && let Some(found) = examine(cx, s, f)
             {
                 out.push(found);
@@ -95,8 +96,23 @@ enum Replace {
     Element,
     /// Replace `node` (an address-of `*arr[i]`) with `it`.
     Address,
-    /// `arr[i].member`: `it` serves both ways.
-    Member,
+    /// `arr[i].member`: `it` serves both ways, except where the element is itself a pointer: a pointer to it reaches
+    /// the member as `it.*.member`.
+    Member {
+        behind_pointer: bool,
+    },
+}
+
+/// Whether `for` over `arr` gives what indexing it gives: arrays and strings (which iterate their
+/// bytes as `u8`, like `str[i]` reads them). A struct with `for_expansion` iterates differently,
+/// and a pointer to an array is not iterable at all.
+fn iterates_as_indexed(cx: &Cx, arr: &Expr) -> bool {
+    cx.ty(arr).is_some_and(|ty| {
+        matches!(
+            cx.compiler.ty.types.kind(ty),
+            TypeKind::Array { .. } | TypeKind::String
+        )
+    })
 }
 
 fn examine(cx: &Cx, stmt: &Stmt, f: &For) -> Option<Finding> {
@@ -112,15 +128,13 @@ fn examine(cx: &Cx, stmt: &Stmt, f: &For) -> Option<Finding> {
     }
 
     let (arr, lo, hi) = counted_array(f)?;
-    // Arrays and strings (which iterate their bytes as `u8`, like `str[i]` reads them); a
-    // struct with `for_expansion` iterates differently, and a pointer to an array is not
-    // iterable at all.
-    let arr_ty = cx.ty(arr)?;
 
-    if !matches!(
-        cx.compiler.ty.types.kind(arr_ty),
-        TypeKind::Array { .. } | TypeKind::String
-    ) {
+    // Inserted code can name the index and the array without them being written here.
+    if cx.has_insert(stmt.span.start, stmt.span.end) {
+        return None;
+    }
+
+    if !iterates_as_indexed(cx, arr) {
         return None;
     }
 
@@ -151,6 +165,8 @@ fn examine(cx: &Cx, stmt: &Stmt, f: &For) -> Option<Finding> {
     let it = Sym::intern("it");
     let it_index = Sym::intern("it_index");
     let mut bail = false;
+    // `break i` / `continue i` name the loop by its index, which the rewritten loop drops.
+    let mut names_loop = false;
     // Spans of nested loops that rebind `it` / `it_index`.
     let mut rebinds_it: Vec<jaic::source::Span> = Vec::new();
     let mut rebinds_index: Vec<jaic::source::Span> = Vec::new();
@@ -167,6 +183,9 @@ fn examine(cx: &Cx, stmt: &Stmt, f: &For) -> Option<Finding> {
             Node::Stmt(s) => {
                 match &s.kind {
                     S::Remove(_) => bail = true,
+                    S::Break(label) | S::Continue(label) => {
+                        names_loop |= var != it && label.is_some_and(|l| l.name == var);
+                    }
                     S::For(inner) => {
                         if inner.it.is_none_or(|i| i.name == it) {
                             rebinds_it.push(s.span);
@@ -301,7 +320,13 @@ fn examine(cx: &Cx, stmt: &Stmt, f: &For) -> Option<Finding> {
         }
     });
 
-    if bail || uses.elements.is_empty() || (constant && uses.by_pointer) {
+    // The new loop reads each element and the count as it goes, and by value keeps a copy:
+    // only code that cannot reach the array leaves that the same as indexing it.
+    if bail
+        || uses.elements.is_empty()
+        || (constant && uses.by_pointer)
+        || (!constant && may_reach(cx, &f.body, arr, var))
+    {
         return None;
     }
 
@@ -346,7 +371,7 @@ fn examine(cx: &Cx, stmt: &Stmt, f: &For) -> Option<Finding> {
         );
     }
 
-    let fixable = !uses.captures_it && (only || !uses.captures_it_index);
+    let fixable = !names_loop && !uses.captures_it && (only || !uses.captures_it_index);
     let fix = fixable.then(|| {
         let mut edits = vec![Edit {
             start: header_start,
@@ -356,7 +381,13 @@ fn examine(cx: &Cx, stmt: &Stmt, f: &For) -> Option<Finding> {
 
         for (span, how) in &uses.elements {
             let text = match (how, uses.by_pointer) {
-                (Replace::Element, true) => "it.*",
+                (
+                    Replace::Element
+                    | Replace::Member {
+                        behind_pointer: true,
+                    },
+                    true,
+                ) => "it.*",
                 _ => "it",
             };
 
@@ -394,6 +425,85 @@ fn examine(cx: &Cx, stmt: &Stmt, f: &For) -> Option<Finding> {
     })
 }
 
+/// The body does something that could change `arr` other than through `arr[var]`: a call
+/// that may write what it did not allocate, or a store through a pointer or to a global.
+fn may_reach(cx: &Cx, body: &Stmt, arr: &Expr, var: Sym) -> bool {
+    let mut found = false;
+    let mut stack = Vec::new();
+
+    walk_node(Node::Stmt(body), &mut stack, &mut |n, _| {
+        match n {
+            Node::Stmt(s) => match &s.kind {
+                S::Assign {
+                    lhs,
+                    op,
+                    ..
+                } => {
+                    found |= !lhs
+                        .iter()
+                        .all(|l| super::effects::frame_place(cx, l) || element_of(cx, l, arr, var));
+                    // `+=` on a struct is the program's operator.
+                    found |=
+                        !matches!(op, AssignOp::Assign) && lhs.iter().any(|l| is_struct(cx, l));
+                }
+                // Another type's `for_expansion` is code like a call's.
+                S::For(inner) => {
+                    if let ForOver::Collection(c) = &inner.over {
+                        found |= !cx.ty(c).is_some_and(|t| {
+                            matches!(
+                                cx.compiler.ty.types.kind(t),
+                                TypeKind::Array { .. } | TypeKind::String
+                            )
+                        });
+                    }
+                }
+                _ => {}
+            },
+            Node::Expr(e) => match &e.kind {
+                E::Call {
+                    callee,
+                    args,
+                    ..
+                } => {
+                    found |= !super::effects::leaves_the_caller(cx, callee, args);
+                }
+                E::Asm(_) | E::Backtick(_) => found = true,
+                // So is an operator on a struct.
+                E::Binary(_, a, b) => found |= is_struct(cx, a) || is_struct(cx, b),
+                E::Unary(op, a) => {
+                    found |= !matches!(op, UnOp::Star | UnOp::Deref) && is_struct(cx, a);
+                }
+                _ => {}
+            },
+        }
+
+        !found
+    });
+    found
+}
+
+fn is_struct(cx: &Cx, e: &Expr) -> bool {
+    cx.ty(e)
+        .is_some_and(|t| matches!(cx.compiler.ty.types.kind(t), TypeKind::Struct(_)))
+}
+
+/// `e` is `arr[var]` or a part of it, and not something behind a pointer in it.
+fn element_of(cx: &Cx, e: &Expr, arr: &Expr, var: Sym) -> bool {
+    match &e.kind {
+        E::Index(base, idx) => {
+            matches!(idx.kind, E::Ident(v) if v == var) && cx.same_tokens(base, arr)
+                || element_of(cx, base, arr, var)
+        }
+        E::Member(base, _) => !is_pointer(cx, base) && element_of(cx, base, arr, var),
+        _ => false,
+    }
+}
+
+fn is_pointer(cx: &Cx, e: &Expr) -> bool {
+    cx.ty(e)
+        .is_some_and(|t| matches!(cx.compiler.ty.types.kind(t), TypeKind::Pointer(_)))
+}
+
 /// When the loop variable `e` is the index of `arr[e]`: the span to replace, how, and
 /// whether the element is written.
 fn element_access(
@@ -424,7 +534,17 @@ fn element_access(
         Some(Node::Expr(Expr {
             kind: E::Member(b, _),
             ..
-        })) if b.span == index.span => (index.span, Replace::Member, written),
+        })) if b.span == index.span => {
+            let behind_pointer = is_pointer(cx, index);
+
+            (
+                index.span,
+                Replace::Member {
+                    behind_pointer,
+                },
+                written && !behind_pointer,
+            )
+        }
         _ => (index.span, Replace::Element, written),
     })
 }

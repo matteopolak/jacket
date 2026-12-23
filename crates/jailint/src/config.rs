@@ -31,7 +31,7 @@ pub use jaic::diagnostics::Level;
 use jaic::diagnostics::{Code, Severity};
 use jaic::fxhash::HashMap;
 pub use jaic::lints::{COMPILER, Category, LintLevels, Override};
-use jaic::target::TargetOs;
+use jaic::target::{TargetCpu, TargetOs};
 
 /// The linter's settings for one `jacket.toml` (or none), merged with the command-line flags.
 ///
@@ -81,6 +81,8 @@ pub struct Config {
     pub import_dirs: Vec<PathBuf>,
     /// The folders each dependency's own files search: its package folder and `import-path`.
     pub package_imports: Vec<(PathBuf, Vec<PathBuf>)>,
+    /// The builds of the project's libraries, per target.
+    pub bindings: jacket_config::bindings::Roots,
 }
 
 /// The settings of every file in a run: each file uses the nearest `jacket.toml` above it,
@@ -190,11 +192,22 @@ pub struct Portability {
     pub targets: Vec<TargetOs>,
     /// Patterns relative to `Config::root` of the code that must build on every target.
     pub portable: Vec<PathPattern>,
-    /// Patterns of files that build only on the listed systems.
-    pub platforms: Vec<(PathPattern, Vec<TargetOs>)>,
+    /// The CPUs the code is built for; empty means [`DEFAULT_PORTABILITY_CPUS`].
+    pub cpus: Vec<TargetCpu>,
+    /// Patterns of files that build only on the listed systems and CPUs.
+    pub platforms: Vec<(PathPattern, Platforms)>,
 }
 
 impl Portability {
+    /// The CPUs the code is checked on.
+    pub fn cpus(&self) -> &[TargetCpu] {
+        if self.cpus.is_empty() {
+            &DEFAULT_PORTABILITY_CPUS
+        } else {
+            &self.cpus
+        }
+    }
+
     /// The systems portable code is checked on.
     pub fn targets(&self) -> &[TargetOs] {
         if self.targets.is_empty() {
@@ -205,15 +218,66 @@ impl Portability {
     }
 }
 
-/// The systems a `// jailint: platforms(linux, macos)` comment in the first lines of a file (before
-/// any code) restricts it to; names that are not a system are ignored.
-pub fn file_platforms(text: &str) -> Option<Vec<TargetOs>> {
-    for line in text.lines() {
-        let line = line.trim();
+/// The CPUs `unportable_asm` checks when `cpus` is left out.
+pub const DEFAULT_PORTABILITY_CPUS: [TargetCpu; 2] = [TargetCpu::X64, TargetCpu::Arm64];
 
-        if line.is_empty() {
+/// Where a file builds: an entry of `[lint.portability.platforms]` or a `platforms(...)` comment.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Platforms {
+    /// The systems; none for a file no target builds.
+    pub systems: Vec<TargetOs>,
+    /// The CPUs; empty means every CPU.
+    pub cpus: Vec<TargetCpu>,
+}
+
+impl Platforms {
+    /// The list `names` states. One that names only CPUs builds on every system.
+    fn of(names: impl IntoIterator<Item = Result<Platform, String>>) -> Result<Self, String> {
+        let mut listed = Platforms::default();
+
+        for name in names {
+            match name? {
+                Platform::Os(os) => listed.systems.push(os),
+                Platform::Cpu(cpu) => listed.cpus.push(cpu),
+            }
+        }
+
+        if listed.systems.is_empty() && !listed.cpus.is_empty() {
+            listed.systems = DEFAULT_PORTABILITY_TARGETS.to_vec();
+        }
+
+        Ok(listed)
+    }
+
+    /// Whether the file builds for `cpu`.
+    pub fn builds_for(&self, cpu: TargetCpu) -> bool {
+        !self.systems.is_empty() && (self.cpus.is_empty() || self.cpus.contains(&cpu))
+    }
+}
+
+/// One name of a list.
+enum Platform {
+    Os(TargetOs),
+    Cpu(TargetCpu),
+}
+
+/// Where a `// jailint: platforms(linux, x64)` comment in the first lines of a file (before any
+/// code) restricts it to; names that are neither a system nor a CPU are ignored.
+pub fn file_platforms(text: &str) -> Option<Platforms> {
+    let mut rest = text;
+
+    loop {
+        rest = rest.trim_start();
+
+        // A licence in a block comment may come first.
+        if let Some(inside) = rest.strip_prefix("/*") {
+            rest = after_block_comment(inside)?;
             continue;
         }
+
+        let (line, following) = rest.split_once('\n').unwrap_or((rest, ""));
+
+        rest = following;
 
         let comment = line.strip_prefix("//")?;
         let Some(rest) = comment.trim().strip_prefix("jailint:") else {
@@ -224,23 +288,66 @@ pub fn file_platforms(text: &str) -> Option<Vec<TargetOs>> {
         };
         let inner = list.trim().strip_prefix('(')?;
         let inner = &inner[..inner.find(')')?];
+        let names = inner
+            .split(',')
+            .filter_map(|name| platform(name.trim()))
+            .map(Ok);
 
-        return Some(
-            inner
-                .split(',')
-                .filter_map(|name| platform(name.trim()))
-                .collect(),
-        );
+        return Platforms::of(names).ok();
+    }
+}
+
+/// What follows the block comment `inside` is the rest of; `None` when nothing closes it. Block
+/// comments nest.
+fn after_block_comment(inside: &str) -> Option<&str> {
+    let mut open = 1;
+    let mut at = 0;
+
+    while open > 0 {
+        let next = at
+            + inside[at..]
+                .find("/*")
+                .unwrap_or(usize::MAX - at)
+                .min(inside[at..].find("*/")?);
+
+        open = if inside[next..].starts_with("/*") {
+            open + 1
+        } else {
+            open - 1
+        };
+        at = next + 2;
     }
 
-    None
+    Some(&inside[at..])
+}
+
+/// The operating system or CPU a portability setting names.
+fn platform(name: &str) -> Option<Platform> {
+    system(name)
+        .map(Platform::Os)
+        .or_else(|| cpu(name).map(Platform::Cpu))
 }
 
 /// The operating system a `platform_leak` setting names.
-fn platform(name: &str) -> Option<TargetOs> {
+fn system(name: &str) -> Option<TargetOs> {
     DEFAULT_PORTABILITY_TARGETS
         .into_iter()
         .find(|os| jaic::target::os_name(*os) == name)
+}
+
+/// The name of a CPU in a portability setting.
+pub(crate) fn cpu_name(cpu: TargetCpu) -> &'static str {
+    match cpu {
+        TargetCpu::X64 => "x64",
+        TargetCpu::Arm64 => "arm64",
+        _ => "wasm32",
+    }
+}
+
+fn cpu(name: &str) -> Option<TargetCpu> {
+    [TargetCpu::X64, TargetCpu::Arm64, TargetCpu::Wasm]
+        .into_iter()
+        .find(|&cpu| cpu_name(cpu) == name)
 }
 
 /// The nesting depth `excessive_nesting` allows when nothing sets it.
@@ -380,7 +487,24 @@ impl Config {
 
         matching()
             .filter(|(pattern, _)| Some(pattern.specificity()) == best)
-            .all(|(_, systems)| systems.contains(&os))
+            .all(|(_, listed)| listed.systems.contains(&os))
+    }
+
+    /// Whether the file at `path` is built for `cpu` as the configuration says, by the same
+    /// globs as [`Config::builds_on`].
+    pub fn builds_for(&self, path: &Path, cpu: TargetCpu) -> bool {
+        let text = self.relative(path);
+        let matching = || {
+            self.portability
+                .platforms
+                .iter()
+                .filter(|(pattern, _)| pattern.is_match(&text))
+        };
+        let best = matching().map(|(pattern, _)| pattern.specificity()).max();
+
+        matching()
+            .filter(|(pattern, _)| Some(pattern.specificity()) == best)
+            .all(|(_, listed)| listed.builds_for(cpu))
     }
 
     /// The settings of the nearest config directory above `start`; `Ok(None)` when there is
@@ -400,7 +524,7 @@ impl Config {
             Some(dir) if !dir.as_os_str().is_empty() => dir,
             _ => Path::new("."),
         };
-        let dir = &dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
+        let dir = &jaic::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
         let text = std::fs::read_to_string(path).map_err(|e| {
             format!(
                 "could not read config `{}`: {}",
@@ -457,6 +581,7 @@ impl Config {
 
         config.import_dirs.extend(roots.modules);
         config.package_imports = roots.packages;
+        config.bindings = roots.bindings;
         Ok(config)
     }
 
@@ -488,29 +613,40 @@ pub const CHECKS: &[jacket_config::Check] = &[check_lint];
 
 /// Checked `[lint.portability]` settings.
 fn portability(settings: &jacket_config::Portability) -> Result<Portability, String> {
-    let systems = |names: &[String], key: &str| -> Result<Vec<TargetOs>, String> {
-        names
-            .iter()
-            .map(|name| {
-                platform(name).ok_or_else(|| {
-                    format!(
-                        "unknown operating system \"{name}\" in `{key}`\nhelp: use \"linux\", \"macos\" or \"windows\""
-                    )
-                })
-            })
-            .collect()
+    let unknown_system = |name: &str, key: &str| {
+        format!(
+            "unknown operating system \"{name}\" in `{key}`\nhelp: use \"linux\", \"macos\" or \"windows\""
+        )
+    };
+    let unknown_cpu = |name: &str, key: &str| {
+        format!("unknown CPU \"{name}\" in `{key}`\nhelp: use \"x64\", \"arm64\" or \"wasm32\"")
     };
     let mut out = Portability {
-        targets: systems(&settings.targets, "lint.portability.targets")?,
+        targets: settings
+            .targets
+            .iter()
+            .map(|name| {
+                system(name).ok_or_else(|| unknown_system(name, "lint.portability.targets"))
+            })
+            .collect::<Result<_, _>>()?,
+        cpus: settings
+            .cpus
+            .iter()
+            .map(|name| cpu(name).ok_or_else(|| unknown_cpu(name, "lint.portability.cpus")))
+            .collect::<Result<_, _>>()?,
         portable: settings.portable.clone(),
         platforms: Vec::new(),
     };
 
     for (pattern, names) in &settings.platforms {
-        out.platforms.push((
-            pattern.clone(),
-            systems(names, &format!("lint.portability.platforms.\"{pattern}\""))?,
-        ));
+        let key = format!("lint.portability.platforms.\"{pattern}\"");
+        let listed = Platforms::of(
+            names
+                .iter()
+                .map(|name| platform(name).ok_or_else(|| unknown_system(name, &key))),
+        )?;
+
+        out.platforms.push((pattern.clone(), listed));
     }
 
     Ok(out)
@@ -684,20 +820,43 @@ mod tests {
             parse("[lint.portability]\ntargets = [\"beos\"]\n").is_err_and(|e| e.contains("beos"))
         );
         assert!(parse("[lint.portability.platforms]\n\"a\" = [\"wasm\"]\n").is_err());
+        assert!(parse("[lint.portability]\ncpus = [\"x86\"]\n").is_err());
     }
 
     #[test]
     fn platforms_comment_must_come_before_code() {
         assert_eq!(
-            file_platforms("// notes\n// jailint: platforms(linux, macos, beos)\nx :: 1;\n"),
+            file_platforms("// notes\n// jailint: platforms(linux, macos, beos)\nx :: 1;\n")
+                .map(|listed| listed.systems),
             Some(vec![TargetOs::Linux, TargetOs::MacOS])
         );
-        assert_eq!(file_platforms("// jailint: platforms()\n"), Some(vec![]));
+        assert_eq!(
+            file_platforms("// jailint: platforms()\n"),
+            Some(Platforms::default())
+        );
+        assert_eq!(
+            file_platforms("// jailint: platforms(x64)\n"),
+            Some(Platforms {
+                systems: DEFAULT_PORTABILITY_TARGETS.to_vec(),
+                cpus: vec![TargetCpu::X64],
+            })
+        );
         assert_eq!(
             file_platforms("x :: 1;\n// jailint: platforms(linux)\n"),
             None
         );
         assert_eq!(file_platforms("// jailint: allow(a)\n"), None);
+        assert_eq!(
+            file_platforms(
+                "/* licence\n /* nested */\n */\n// jailint: platforms(linux)\nx :: 1;\n"
+            )
+            .map(|listed| listed.systems),
+            Some(vec![TargetOs::Linux])
+        );
+        assert_eq!(
+            file_platforms("/* never closed\n// jailint: platforms(linux)\n"),
+            None
+        );
     }
 
     #[test]

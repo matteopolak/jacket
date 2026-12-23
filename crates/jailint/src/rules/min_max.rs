@@ -26,7 +26,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     for p in cx.checked_procs() {
-        if !p.clean {
+        if !(p.clean || p.checked_until.is_some()) {
             continue;
         }
 
@@ -34,6 +34,11 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             let Some(e) = n.expr() else {
                 return true;
             };
+
+            if !p.checked(e.span) {
+                return true;
+            }
+
             let Some((outer, [x, y])) = two_arg_call(cx, e) else {
                 return true;
             };

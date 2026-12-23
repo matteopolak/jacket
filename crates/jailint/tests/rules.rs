@@ -24,9 +24,8 @@ use jailint::{Lint, RULES};
 use test_support::TempDir;
 
 fn repo() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
+    // Spelled as the compiler spells paths: std's `canonicalize` adds `\\?\` on Windows.
+    jaic::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
         .expect("the repository root exists")
 }
 
@@ -45,7 +44,14 @@ fn lint(file: &Path, levels: &[(&str, Level)]) -> (Vec<Lint>, String) {
 
 /// [`lint`] with other settings in `config`.
 fn lint_with(file: &Path, levels: &[(&str, Level)], config: Config) -> (Vec<Lint>, String) {
-    lint_target(file, levels, config, jaic::sema::Options::host())
+    let mut options = jaic::sema::Options::host();
+
+    // `unportable_asm`'s cases are x86-64 programs: only there do their blocks compile.
+    if levels.iter().any(|&(rule, _)| rule == "unportable_asm") {
+        jaic::target::select_os_cpu(&mut options, None, Some(jaic::target::TargetCpu::X64));
+    }
+
+    lint_target(file, levels, config, options)
 }
 
 fn lint_target(
@@ -84,13 +90,28 @@ fn lint_outcome(
     compiler_options: jaic::sema::Options,
 ) -> (Vec<Lint>, String, Vec<(PathBuf, String)>) {
     config.root = repo();
+    // These rules compile for the other systems themselves. Their cases import Unix code, so the
+    // program's own compile is for Linux on every host.
+    let mut compiler_options = compiler_options;
+
+    if levels
+        .iter()
+        .any(|(rule, _)| ["platform_leak", "unportable_run"].contains(rule))
+    {
+        compiler_options.os = jaic::target::TargetOs::Linux;
+    }
+
     // `platform_leak`'s cases: their folder is held to every system, and POSIX is Unix only.
     config.portability = jailint::config::Portability {
         targets: Vec::new(),
+        cpus: Vec::new(),
         portable: vec!["tests/lint/platform_leak/**".parse().unwrap()],
         platforms: vec![(
             "stdlib/POSIX/**".parse().unwrap(),
-            vec![jaic::target::TargetOs::Linux, jaic::target::TargetOs::MacOS],
+            jailint::config::Platforms {
+                systems: vec![jaic::target::TargetOs::Linux, jaic::target::TargetOs::MacOS],
+                cpus: Vec::new(),
+            },
         )],
     };
 
@@ -408,6 +429,19 @@ fn generated_files_are_skipped_by_unused_rules() {
 }
 
 #[test]
+fn an_ignored_lock_result_is_reported() {
+    let file = repo().join("tests/lint/unused_result/locks.jai");
+    let (lints, text) = lint(&file, &[("unused_result", Level::Warn)]);
+    let shown = rendered(&lints, &text, &file);
+
+    assert_eq!(lints.len(), 1, "{shown}");
+    assert!(
+        shown.contains("the lock may not have been taken"),
+        "{shown}"
+    );
+}
+
+#[test]
 fn private_declarations_in_files_with_insert_are_left_alone() {
     let file = repo().join("tests/lint/unused_private_declaration/insert.jai");
     let (lints, text) = lint(&file, &[("unused_private_declaration", Level::Warn)]);
@@ -416,9 +450,27 @@ fn private_declarations_in_files_with_insert_are_left_alone() {
 }
 
 #[test]
+fn privacy_is_what_the_compiler_decided_around_static_ifs() {
+    let file = repo().join("tests/lint/unused_private_declaration/scope-in-if.jai");
+    let (lints, text) = lint(&file, &[("unused_private_declaration", Level::Warn)]);
+    let shown = rendered(&lints, &text, &file);
+
+    assert!(shown.contains("`kept_private`"), "{shown}");
+    assert!(!shown.contains("`visible_elsewhere`"), "{shown}");
+}
+
+#[test]
 fn files_generated_with_a_tool_are_skipped_by_enum_member_prefix() {
     let file = repo().join("tests/lint/enum_member_prefix/generated.jai");
     let (lints, text) = lint(&file, &[("enum_member_prefix", Level::Warn)]);
+
+    assert!(lints.is_empty(), "{}", rendered(&lints, &text, &file));
+}
+
+#[test]
+fn comments_a_generator_copied_from_a_header_hold_no_links() {
+    let file = repo().join("tests/lint/broken_doc_link/generated.jai");
+    let (lints, text) = lint(&file, &[("broken_doc_link", Level::Warn)]);
 
     assert!(lints.is_empty(), "{}", rendered(&lints, &text, &file));
 }
@@ -669,7 +721,7 @@ fn lifetime_resource_migration_preserves_existing_cases() {
     let mut failures = Vec::new();
 
     for (rule, expected) in [
-        ("use_after_free", 14),
+        ("use_after_free", 17),
         ("double_free", 6),
         ("returned_local_address", 5),
         ("temp_storage_escape", 3),
@@ -1279,70 +1331,20 @@ fn lifetime_pushed_context_copy_does_not_outlive_its_scoped_borrow() {
     assert!(findings[2].start > text.find("bad_qualified_global_container ::").unwrap());
 }
 
-#[test]
-fn lifetime_loop_declarations_clear_old_header_aliases_without_extending_borrows() {
-    let path = repo().join("tests/lint/pointer_lifetime/strict/loop-locals.jai");
-    let (findings, text) = lint_with(
-        &path,
-        &[("returned_local_address", Level::Warn)],
-        Config {
-            lifetime_mode: Some(jacket_config::LifetimeMode::Strict),
-            ..Config::default()
-        },
-    );
-
-    assert_eq!(findings.len(), 1, "{}", rendered(&findings, &text, &path));
-    assert!(findings[0].start > text.find("bad ::").unwrap());
-}
-
 #[path = "rules/return_contracts.rs"]
 mod return_contracts;
-
-#[test]
-fn lifetime_branch_feasibility_preserves_only_possible_releases() {
-    let path = repo().join("tests/lint/pointer_lifetime/strict/feasible-branches.jai");
-    let (lints, text) = lint_with(
-        &path,
-        &[("use_after_free", Level::Warn)],
-        Config {
-            lifetime_mode: Some(jacket_config::LifetimeMode::Strict),
-            ..Config::default()
-        },
-    );
-
-    assert_eq!(lints.len(), 2, "{}", rendered(&lints, &text, &path));
-    assert!(
-        lints
-            .iter()
-            .all(|l| l.start > text.find("changed_condition").unwrap())
-    );
-}
-
-#[test]
-fn lifetime_array_capacity_separates_possible_from_required_growth() {
-    let path = repo().join("tests/lint/pointer_lifetime/strict/array-capacity.jai");
-    let levels = [("pointer_lifetime", Level::Warn)];
-    let (must, text) = lint(&path, &levels);
-
-    assert_eq!(must.len(), 1, "{}", rendered(&must, &text, &path));
-    assert!(must[0].start > text.find("count_changed").unwrap());
-    let (strict, text) = lint_with(
-        &path,
-        &levels,
-        Config {
-            lifetime_mode: Some(jacket_config::LifetimeMode::Strict),
-            ..Config::default()
-        },
-    );
-
-    assert_eq!(strict.len(), 3, "{}", rendered(&strict, &text, &path));
-}
 
 #[path = "rules/accuracy.rs"]
 mod accuracy;
 
 #[path = "rules/diagnostic_ranges.rs"]
 mod diagnostic_ranges;
+
+#[path = "rules/failed_bodies.rs"]
+mod failed_bodies;
+
+#[path = "rules/lifetime_flow.rs"]
+mod lifetime_flow;
 
 #[path = "rules/lifetime_returns.rs"]
 mod lifetime_returns;

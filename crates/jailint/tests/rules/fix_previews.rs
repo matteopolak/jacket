@@ -1,6 +1,14 @@
 //! Statement-removal edits and their shared CLI previews.
 use super::*;
 
+/// The changed lines without where in each the change is.
+fn marked_lines(text: &str, edits: &[(usize, usize, String)]) -> Vec<(String, char, String)> {
+    jaic::render::changed_lines(text, &jaic::source::LineIndex::new(text), edits)
+        .into_iter()
+        .map(|(n, mark, code, _)| (n, mark, code))
+        .collect()
+}
+
 /// Removing a statement that owns its line previews as that one removed line.
 #[test]
 fn self_assignment_preview_is_one_removed_line() {
@@ -24,7 +32,7 @@ fn self_assignment_preview_is_one_removed_line() {
             .collect();
 
         assert_eq!(
-            jaic::render::changed_lines(&text, &jaic::source::LineIndex::new(&text), &edits),
+            marked_lines(&text, &edits),
             vec![("3".into(), '-', "    x = x;".into())]
         );
     }
@@ -48,9 +56,8 @@ fn duplicate_condition_preview_only_removes_dead_branch() {
         text.replace("    else if key == 1 print(\"uno\\n\");\n", "")
     );
     assert_eq!(
-        jaic::render::changed_lines(
+        marked_lines(
             &text,
-            &jaic::source::LineIndex::new(&text),
             &fix.edits
                 .iter()
                 .map(|e| (e.start, e.end, e.text.clone()))

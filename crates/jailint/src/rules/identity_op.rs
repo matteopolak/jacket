@@ -202,6 +202,7 @@ fn is_identity(op: BinOp, operand: &Expr) -> bool {
         | BinOp::BitXor
         | BinOp::Shl
         | BinOp::Shr
+        | BinOp::ShrLogical
         | BinOp::Rotl
         | BinOp::Rotr => int_literal(operand) == Some(0),
         BinOp::Mul | BinOp::Div => int_literal(operand) == Some(1),

@@ -222,7 +222,7 @@ fn calls(cx: &Cx, me: jaic::sema::ProcId, e: &Expr, at: &mut Option<Span>) -> bo
             | E::Run {
                 ..
             }
-            | E::Code(_)
+            | E::Code(..)
             | E::Block(_)
             | E::Insert(_)
             | E::Asm(_)

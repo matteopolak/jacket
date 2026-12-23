@@ -37,7 +37,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             continue;
         }
 
-        let (start, end) = cx.statement_removal(c.span);
+        let edit = removal(cx.text, c.span.start as usize, c.span.end as usize);
 
         out.push(Finding {
             secondary: Vec::new(),
@@ -51,15 +51,45 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             ),
             fix: Some(Fix {
                 title: "remove the comment".into(),
-                edits: vec![Edit {
-                    start,
-                    end,
-                    text: String::new(),
-                }],
+                edits: vec![edit],
                 machine_applicable: true,
             }),
             strict: false,
         });
+    }
+}
+
+/// Takes the comment at `start..end` out of `text`: its whole line when it stands alone, else only the comment, with
+/// one space left where the code on both sides needs it.
+fn removal(text: &str, start: usize, end: usize) -> Edit {
+    let blank = [' ', '\t', '\r'];
+    let line = jaic::source::line_start(text, start);
+    let line_end = text[end..].find('\n').map_or(text.len(), |n| end + n);
+    let before = text[line..start].trim_end_matches(blank);
+    let after = text[end..line_end].trim_start_matches(blank);
+    let from = line + before.len();
+    let to = line_end - after.len();
+
+    let (start, end, space) = match (before.is_empty(), after.is_empty()) {
+        (true, true) => (line, (line_end + 1).min(text.len()), false),
+        (true, false) => (start, to, false),
+        // The line keeps its own ending.
+        (false, true) => (
+            from,
+            end + text[end..line_end].trim_end_matches('\r').len(),
+            false,
+        ),
+        (false, false) => (from, to, !after.starts_with([';', ',', ')', ']'])),
+    };
+
+    Edit {
+        start,
+        end,
+        text: if space {
+            " ".into()
+        } else {
+            String::new()
+        },
     }
 }
 

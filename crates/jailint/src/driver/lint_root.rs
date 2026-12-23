@@ -2,6 +2,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use jaic::fxhash::HashSet;
 use jaic::meaning::rules::unreachable_declaration as unreachable;
 use jaic::paths::CanonCache;
 use jaic::project::Program;
@@ -47,6 +48,19 @@ pub(super) struct Shared<'a> {
     pub(super) lints: bool,
 }
 
+/// Frees the tokens kept for the files another program reports.
+fn forget_unowned(
+    compiler: &mut Compiler,
+    files: &[(jaic::source::FileId, PathBuf)],
+    owned: &HashSet<PathBuf>,
+) {
+    compiler.ide_forget_lexed_sources(|file| {
+        !files
+            .iter()
+            .any(|(id, path)| *id == file && owned.contains(path))
+    });
+}
+
 /// Compile `root` with lint facts and lint the files in `report` it compiled, following the
 /// workspaces its metaprogram creates (`build.jai` compiling the real program).
 pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootResult {
@@ -84,7 +98,8 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
         error,
         stopping,
         host,
-    } = compile_root(root, options, os, cpu, Some(report), canon, caches);
+        appended,
+    } = compile_root(root, options, (os, cpu), Some(report), canon, caches, false);
     let mut error = error;
     let top_complete = error.is_none();
 
@@ -142,8 +157,11 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
             error = Some(diagnostic.message.clone());
         }
 
+        // A cross build's source table also holds the copies its `#run,host` compiler loaded,
+        // which this compiler knows nothing about.
         let files = (0..compiler.src.sources.len() as u32)
             .map(jaic::source::FileId)
+            .filter(|&f| compiler.src.file_info(f).is_some())
             .filter_map(|f| {
                 let file = compiler.src.sources.get(f).path.as_file()?;
                 let path = canon.get_or_insert_with(file, canonical);
@@ -196,6 +214,7 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
         diagnostics,
     } in checked
     {
+        forget_unowned(&mut compiler, &files, &owned);
         // Deprecation warnings go to the migrations, which answer them with a rewrite.
         let deprecations: Vec<jaic::diagnostics::Diagnostic> = compiler
             .diag
@@ -243,10 +262,9 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
 
         for (f, path) in &files {
             if owned.contains(path) {
-                texts.insert(
-                    path.to_string_lossy().into_owned(),
-                    compiler.src.sources.get(*f).text.to_string(),
-                );
+                let text = own_text(&compiler, (*f, path), appended.as_ref(), canon);
+
+                texts.insert(path.to_string_lossy().into_owned(), text);
             }
         }
 
@@ -461,6 +479,25 @@ fn compiler_warnings(
     }
 
     lints
+}
+
+/// The text of `file` as it is on disk (or in the overlay), which `--fix` writes back: without
+/// the `#load`s `compile_root` added to a unit test file.
+fn own_text(
+    compiler: &Compiler,
+    (file, path): (jaic::source::FileId, &Path),
+    appended: Option<&(PathBuf, usize)>,
+    canon: &CanonCache,
+) -> String {
+    let mut text = compiler.src.sources.get(file).text.to_string();
+
+    if let Some((entry, len)) = appended
+        && canon.get_or_insert_with(entry, canonical) == canon.get_or_insert_with(path, canonical)
+    {
+        text.truncate(*len);
+    }
+
+    text
 }
 
 /// The text of every Jai file under `dir` that `loaded` does not have, in path order.

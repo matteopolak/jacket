@@ -25,7 +25,7 @@
 //!   it calls: allocation (even with an allocator pushed), `print`, `write_string`, `log`,
 //!   locks and calls that may block (`sleep_milliseconds`, `wait`, `wait_for`).
 //! - **Unbounded stack.** A procedure that is part of a call cycle, and a procedure whose
-//!   locals add up to more than `[lint.freestanding] max_frame_bytes` (1024 by default).
+//!   locals add up to more than `[lint.freestanding] max-frame-bytes` (1024 by default).
 //! - **Work the CPU cannot do.** `float64` arithmetic, or `s64` and `u64` division in a loop,
 //!   when the linted target is freestanding and its CPU has no double-precision float unit or
 //!   no 64-bit divide: the Cortex-M and AVR targets. `AArch64` has both.
@@ -195,7 +195,7 @@ impl<'a, 'c> Graph<'a, 'c> {
                 .options
                 .preload_stdlib
                 .as_deref()
-                .map(|dir| std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf())),
+                .map(|dir| jaic::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf())),
             edges: RefCell::default(),
         }
     }
@@ -634,10 +634,7 @@ fn imports(cx: &Cx, report: &mut Report) {
         .path
         .to_path()
         .into_owned();
-    let dir = path
-        .parent()
-        .map(std::path::Path::to_path_buf)
-        .unwrap_or_default();
+    let dir = path.parent().map_or_default(std::path::Path::to_path_buf);
 
     for stmt in cx.stmts {
         let S::Import(import) = &stmt.kind else {
@@ -666,12 +663,10 @@ fn imports(cx: &Cx, report: &mut Report) {
             let folder = blocker
                 .parent()
                 .and_then(std::path::Path::file_name)
-                .map(|f| f.to_string_lossy().into_owned())
-                .unwrap_or_default();
+                .map_or_default(|f| f.to_string_lossy().into_owned());
             let file = blocker
                 .file_name()
-                .map(|f| f.to_string_lossy().into_owned())
-                .unwrap_or_default();
+                .map_or_default(|f| f.to_string_lossy().into_owned());
 
             format!("it needs `{folder}/{file}`, which does not build with `OS == .NONE`")
         } else {
@@ -753,7 +748,7 @@ fn frames(cx: &Cx, report: &mut Report) {
                 large_stack_array::size(bytes),
                 large_stack_array::size(cx.max_frame_bytes as u64)
             ),
-            "keep the large locals in globals or a fixed pool, or raise `[lint.freestanding] max_frame_bytes`",
+            "keep the large locals in globals or a fixed pool, or raise `[lint.freestanding] max-frame-bytes`",
         );
     }
 }

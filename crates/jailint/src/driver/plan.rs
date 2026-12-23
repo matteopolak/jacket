@@ -6,8 +6,10 @@ use jaic::project::{
     self, DiskFs, LoadCache, Program, ProgramInputs, ProjectFs, Root, RootOptions, program_for,
     resolve_program,
 };
-use jaic::target::{TargetCpu, TargetOs};
-use jaic::test_notes::{TargetNotes, header_notes, header_target_notes, in_compile_fail_folder};
+use jaic::target::{TargetCpu, TargetOs, cpu_name, os_name};
+use jaic::test_notes::{
+    TargetNotes, file_runs_on, header_notes, header_target_notes, in_compile_fail_folder, is_golden,
+};
 
 use super::Options;
 use super::marked_target::{Marked, marked_target};
@@ -57,11 +59,11 @@ impl FileNotes {
     }
 }
 
-/// The unit test files `jacket test` builds as one program with `file`: those directly in the
-/// same `tests` folder that state no expected output and run on `host`, sorted. Empty when
-/// `file` is not one of them. They share one scope, so a test file may use what a sibling
+/// The unit test files `jacket test` builds as one program with `file` for `system`: those
+/// directly in the same `tests` folder that are not golden tests and run there, sorted. Empty
+/// when `file` is not one of them. They share one scope, so a test file may use what a sibling
 /// imports or defines.
-pub(super) fn unit_group(file: &Path, host: (TargetOs, TargetCpu)) -> Vec<PathBuf> {
+pub(super) fn unit_group(file: &Path, system: (TargetOs, TargetCpu)) -> Vec<PathBuf> {
     let Some(dir) = file.parent() else {
         return Vec::new();
     };
@@ -72,12 +74,10 @@ pub(super) fn unit_group(file: &Path, host: (TargetOs, TargetCpu)) -> Vec<PathBu
 
     let unit = |path: &Path| {
         let text = std::fs::read_to_string(path).unwrap_or_default();
-        let golden = jaic::test_expectations::Expectations::is_present(&text)
-            || header_notes(&text)
-                .iter()
-                .any(|note| note.starts_with("compile_fail("));
 
-        !golden && !FileNotes::read(path).left_out(host)
+        !is_golden(&text)
+            && !FileNotes::read(path).negative
+            && file_runs_on(&text, os_name(system.0), cpu_name(system.1))
     };
     let mut group: Vec<PathBuf> = jaic::paths::jai_files_under(dir, &mut |_: &Path| false)
         .into_iter()
@@ -121,6 +121,11 @@ fn expand(
 
         for file in &files {
             let file = canonical(file);
+
+            if !utf8(&file, config) {
+                continue;
+            }
+
             let read = notes
                 .entry(file.clone())
                 .or_insert_with(|| FileNotes::read(&file));
@@ -130,8 +135,27 @@ fn expand(
             }
         }
     } else if path.is_file() {
-        out.insert(canonical(path));
+        let file = canonical(path);
+
+        if utf8(&file, config) {
+            out.insert(file);
+        }
     }
+}
+
+/// Whether `file` can be linted: findings and fixes name their files as text, so a path that is
+/// not UTF-8 is refused rather than skipped or written under another name.
+fn utf8(file: &Path, config: &Configs) -> bool {
+    let valid = file.to_str().is_some();
+
+    if !valid {
+        config.fail(format!(
+            "the path `{}` is not valid UTF-8, so jailint cannot lint it\nhelp: rename it, or leave it out with `exclude`",
+            file.display()
+        ));
+    }
+
+    valid
 }
 
 /// What the import folders of a program rooted at `path` are made of: the `import-path` of the
@@ -149,6 +173,7 @@ fn program_inputs(options: &Options, configs: &Configs, path: &Path) -> ProgramI
             import_paths: paths.clone(),
         })
         .collect();
+    inputs.bindings.clone_from(&configs.at(path).bindings);
     inputs.extra.extend(options.import_dirs.iter().cloned());
     inputs
 }
@@ -196,6 +221,19 @@ pub fn root_import_paths(options: &Options, file: &Path) -> Vec<PathBuf> {
     .import_dirs
 }
 
+/// The system `file` is compiled for when `host` is asked for; `None` if it runs nowhere.
+fn system_of(
+    file: &Path,
+    host: (TargetOs, TargetCpu),
+    notes: &mut Notes,
+) -> Option<(TargetOs, TargetCpu)> {
+    let read = notes
+        .entry(file.to_path_buf())
+        .or_insert_with(|| FileNotes::read(file));
+
+    marked_target(&read.target, host.0, host.1).system(host)
+}
+
 /// Roots to compile and the files to report on.
 pub(super) fn plan(
     options: &Options,
@@ -204,15 +242,10 @@ pub(super) fn plan(
 ) -> (Vec<Program>, BTreeSet<PathBuf>, Notes) {
     let mut listed = BTreeSet::new();
     let mut notes = Notes::new();
+    let host = (options.compiler_options.os, options.compiler_options.cpu);
 
     for p in &options.paths {
-        expand(
-            p,
-            configs,
-            (options.compiler_options.os, options.compiler_options.cpu),
-            &mut notes,
-            &mut listed,
-        );
+        expand(p, configs, host, &mut notes, &mut listed);
     }
 
     let loaded_by_listed =
@@ -243,24 +276,28 @@ pub(super) fn plan(
 
         vec![program_for(Root::Program(source), &inputs)]
     } else {
-        listed
-            .iter()
-            .filter(|f| !loaded_by_listed.contains(*f))
-            .filter(|f| {
-                // One program stands for all the unit tests of a folder: the first.
-                let group = unit_group(
-                    f,
-                    (options.compiler_options.os, options.compiler_options.cpu),
-                );
+        let candidates: BTreeSet<&PathBuf> = listed.difference(&loaded_by_listed).collect();
 
-                group.first().is_none_or(|first| first == *f)
+        candidates
+            .iter()
+            .filter(|f| {
+                // One program stands for the unit tests of a folder that are compiled for one
+                // system: the first of them.
+                let Some(system) = system_of(f, host, &mut notes) else {
+                    return true;
+                };
+
+                unit_group(f, system)
+                    .iter()
+                    .find(|g| {
+                        candidates.contains(g) && system_of(g, host, &mut notes) == Some(system)
+                    })
+                    .is_none_or(|first| first == **f)
             })
             .map(|f| program_of(options, configs, f, &mut loader_cache))
             .collect()
     };
 
-    roots.sort_by(|a, b| a.root.cmp(&b.root));
-    roots.dedup_by(|a, b| a.root == b.root);
     let mut report = listed;
 
     report.extend(loaded_by_listed);
@@ -282,6 +319,16 @@ pub(super) fn plan(
             .or_insert_with(|| FileNotes::read(file));
     }
 
+    // A file two programs compile is reported from the earlier one, so the programs compiled for
+    // the system asked for come first.
+    let elsewhere = |root: &Program| {
+        let system = marked_target(&notes[root.path()].target, host.0, host.1);
+
+        matches!(system, Marked::Other(..))
+    };
+
+    roots.sort_by(|a, b| (elsewhere(a), &a.root).cmp(&(elsewhere(b), &b.root)));
+    roots.dedup_by(|a, b| a.root == b.root);
     // A file the scan left out is not reported, so its notes are not either.
     notes.retain(|file, _| report.contains(file) || roots.iter().any(|r| r.path() == file));
     (roots, report, notes)

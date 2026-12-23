@@ -274,3 +274,103 @@ fn a_comment_that_trails_code_leaves_the_code_and_a_reason_stays() {
     // The words explain the comment: nothing offers to throw them away.
     assert!(with_reason.fix.is_none());
 }
+
+#[test]
+fn a_private_declaration_under_a_static_if_is_judged_like_one_beside_it() {
+    let text = "#scope_file
+
+#if true {
+    #if true {
+        LIMIT :: 64;
+    } else {
+        OTHER :: 1;
+    }
+}
+
+main :: () { }
+";
+    let lints = lint_one("unused_private_declaration", text);
+
+    assert_eq!(lints.len(), 2, "{lints:?}");
+}
+
+#[test]
+fn an_unreachable_declaration_under_a_static_if_is_reported() {
+    let text = "#if true {
+    unused :: () { }
+}
+
+main :: () { }
+";
+    let lints = lint_one("unreachable_declaration", text);
+
+    assert_eq!(lints.len(), 1, "{lints:?}");
+}
+
+#[test]
+fn a_parameter_a_local_shadows_is_unused() {
+    let text = "f :: (dest: int, value: int) -> int {
+    dest := value + 1;
+    return dest;
+}
+
+g :: (seed: int) -> int {
+    seed := seed + 1;
+    return seed;
+}
+
+main :: () { f(1, 2); g(1); }
+";
+    let lints = lint_one("unused_parameter", text);
+
+    assert_eq!(lints.len(), 1, "{lints:?}");
+}
+
+#[test]
+fn a_procedure_nested_in_another_is_no_variant_of_one_at_file_scope() {
+    let text = "show :: (a: int) -> int { return 0; }
+
+outer :: () -> int {
+    show :: (a: string) -> int { return a.count; }
+    return show(\"x\");
+}
+
+main :: () { show(1); outer(); }
+";
+    let lints = lint_one("unused_parameter", text);
+
+    assert_eq!(lints.len(), 1, "{lints:?}");
+}
+
+#[test]
+fn a_procedure_under_a_static_if_has_its_parameters_judged() {
+    let text = "#if true {
+    f :: (a: int, b: int) -> int { return a; }
+}
+
+g :: () {
+    #if true {
+        h :: (c: int, d: int) -> int { return c; }
+    }
+    h(1, 2);
+}
+
+main :: () { f(1, 2); g(); }
+";
+    let lints = lint_one("unused_parameter", text);
+
+    assert_eq!(lints.len(), 2, "{lints:?}");
+}
+
+#[test]
+fn a_suppression_is_not_stale_where_the_unused_import_rule_could_not_judge() {
+    let text = "#import \"Sort\"; // jailint: allow(unused_import)
+
+never_called :: (x: $T) -> T { return x; }
+
+main :: () {}
+";
+    let lints = lint_one("unused_suppression", text);
+
+    assert!(lints.is_empty(), "{lints:?}");
+}

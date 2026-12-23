@@ -86,6 +86,14 @@ pub(super) fn strict_path(
 
                     origin = true;
                 }
+                Op::Resource(Resource::Inherit {
+                    target,
+                    source,
+                }) if relevant.get(target) == Some(&before.cell)
+                    && relevant.contains_key(source) =>
+                {
+                    before.cell = relevant[source];
+                }
                 Op::PointerLoad(target, source, ..)
                     if relevant.get(target) == Some(&before.cell) =>
                 {
@@ -102,6 +110,12 @@ pub(super) fn strict_path(
                         && (borrowed_region(model, candidate)
                             .is_some_and(|r| model.places.contains(*region, r))
                             || model.places.unresolved(*region)) =>
+                {
+                    continue;
+                }
+                Op::Select(place)
+                    if super::resources::selected(model, *place)
+                        .any(|c| relevant.get(&c) == Some(&before.cell)) =>
                 {
                     continue;
                 }

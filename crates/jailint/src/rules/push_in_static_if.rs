@@ -32,14 +32,14 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     for p in cx.checked_procs() {
-        if !p.clean || p.is_macro {
+        if p.is_macro || !(p.clean || p.checked_until.is_some()) {
             continue;
         }
 
         walk(&p.body.stmts, &mut |n, _| {
             if let Some(S::StaticIf(arm)) = n.stmt().map(|s| &s.kind) {
                 for s in arm.then_branch.iter().chain(&arm.else_branch) {
-                    if pushes(cx, s) {
+                    if p.checked(s.span) && pushes(cx, s) {
                         out.push(Finding {
                             start: s.span.start as usize,
                             end: s.span.end as usize,

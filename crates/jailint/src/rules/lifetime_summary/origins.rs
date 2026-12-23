@@ -1,5 +1,8 @@
 //! Storage provenance of checked values and selected allocation results.
-use super::{ArrayKind, Def, Path, Procs, Projection, Resolver, Root, Step, TypeKind, Val, value};
+use super::{
+    ArrayKind, Def, Event, Kind, Path, Procs, Projection, Resolver, Root, Step, TypeKind, Val,
+    value,
+};
 use crate::rules::lifetime_summary::Seen;
 
 impl Resolver<'_> {
@@ -111,6 +114,10 @@ impl Resolver<'_> {
                         self.trace(*source, summaries, visiting, depth + 1)?
                     } else if let Some(source) = self.stored_load(v, summaries) {
                         self.trace(source, summaries, visiting, depth + 1)?
+                    } else if self.rewritten_local_field(*p, summaries) {
+                        // What was loaded may be any of the values stored there, not what the
+                        // field holds now.
+                        return None;
                     } else if !self.places.paths[*p].1.is_empty() {
                         self.location(*p, summaries, visiting, depth + 1)?
                             .append(&[Step::Deref])?
@@ -207,6 +214,71 @@ impl Resolver<'_> {
 }
 
 impl Resolver<'_> {
+    /// A field or element of a local that is stored into more than once, by this body or by a
+    /// procedure it hands the local's address to.
+    fn rewritten_local_field(&self, place: usize, summaries: &Procs) -> bool {
+        if !self.owned.contains(&self.places.root_of(place))
+            || self.places.paths[place].1.is_empty()
+        {
+            return false;
+        }
+
+        self.writes.get(&place).is_some_and(|w| w.len() > 1)
+            || self.writes.contains_key(&place) && self.rewritten_by_call(place, summaries)
+    }
+
+    fn rewritten_by_call(&self, place: usize, summaries: &Procs) -> bool {
+        let events = self.body.blocks.iter().flat_map(|b| &b.events);
+
+        events.into_iter().any(|event| {
+            let Event::Call {
+                callee,
+                args,
+                ..
+            } = event
+            else {
+                return false;
+            };
+            let Some(summary) = summaries.get(callee) else {
+                return false;
+            };
+
+            args.iter().any(|arg| {
+                let Some(defs) = value(arg).and_then(|v| self.values.get(&v)) else {
+                    return false;
+                };
+
+                defs.iter().any(|def| {
+                    let Def::Address(holder) = *def else {
+                        return false;
+                    };
+
+                    if !self.places.contains(holder, place) {
+                        return false;
+                    }
+
+                    let below = &self.places.paths[place].1[self.places.paths[holder].1.len()..];
+                    let written: Option<Vec<_>> = below
+                        .iter()
+                        .map(|p| match p {
+                            Projection::Field(name) => Some(Step::Field(*name)),
+                            Projection::Element(i) => Some(Step::Element(*i)),
+                            _ => None,
+                        })
+                        .collect();
+
+                    written.is_some_and(|written| {
+                        summary.may.keys().any(|e| {
+                            e.kind == Kind::Write
+                                && e.target.root == Root::Parameter(arg.formal)
+                                && written.starts_with(&e.target.steps)
+                        })
+                    })
+                })
+            })
+        })
+    }
+
     /// The value a load of caller-owned memory yields because this body stored it there, found on
     /// first use so the calls in between can be judged by the summaries solved by then.
     pub(super) fn stored_load(&self, load: Val, summaries: &Procs) -> Option<Val> {

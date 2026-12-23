@@ -209,3 +209,40 @@ error[use_after_free]: `value` is used after the call above freed it
     = help: free it after its last use, or give it a new value before using it again
     = note: `use_after_free` is `deny` by default
     = note: see https://jacket.matteopolak.com/lint-rules/use_after_free
+
+error[use_after_free]: `values.data` is used after the call above freed it
+   --> tests/lint/use_after_free/bad.jai:224:18
+    |
+223 |     array_free(values);
+    |     ------------------ storage invalidated here
+224 |     print("%\n", values.data.*);
+    |                  ^^^^^^^^^^^
+    |
+    = help: free it after its last use, or give it a new value before using it again
+    = note: `use_after_free` is `deny` by default
+    = note: see https://jacket.matteopolak.com/lint-rules/use_after_free
+
+error[use_after_free]: `values.data` is used after the call above freed it
+   --> tests/lint/use_after_free/bad.jai:232:18
+    |
+231 |     free(values.data);
+    |     ----------------- storage invalidated here
+232 |     print("%\n", values.data.*);
+    |                  ^^^^^^^^^^^
+    |
+    = help: free it after its last use, or give it a new value before using it again
+    = note: `use_after_free` is `deny` by default
+    = note: see https://jacket.matteopolak.com/lint-rules/use_after_free
+
+error[use_after_free]: `first` is used after the call above freed it
+   --> tests/lint/use_after_free/bad.jai:243:18
+    |
+240 |     array_free(values);
+    |     ------------------ storage invalidated here
+    ...
+243 |     print("%\n", first.*);
+    |                  ^^^^^
+    |
+    = help: free it after its last use, or give it a new value before using it again
+    = note: `use_after_free` is `deny` by default
+    = note: see https://jacket.matteopolak.com/lint-rules/use_after_free

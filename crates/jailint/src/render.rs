@@ -38,8 +38,11 @@ pub fn render(
     let path = SourcePath::from(path);
     // A compiler warning is named by its code, and the notes about rule levels and pages are
     // not about it.
-    let compiler =
-        Code::parse(lint.rule).filter(|_| crate::RULES.iter().all(|r| r.name != lint.rule));
+    let compiler = crate::RULES
+        .iter()
+        .all(|r| r.name != lint.rule)
+        .then(|| Code::parse(lint.rule))
+        .flatten();
     let mut report = Report::new(compiler.unwrap_or(Code::LintFinding), lint.message.clone());
 
     if compiler.is_none() {
@@ -63,7 +66,8 @@ pub fn render(
         .secondary
         .iter()
         .map(|label| {
-            if label.path == lint.path {
+            // As paths, not text: Windows spells one file with either separator.
+            if std::path::Path::new(&label.path) == std::path::Path::new(&lint.path) {
                 path.clone()
             } else {
                 SourcePath::from(label.path.as_str())

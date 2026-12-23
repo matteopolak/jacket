@@ -287,7 +287,7 @@ struct Shared {
     /// What the last pass over each file kept for the next (whole program only).
     findings: Lock<HashMap<jaic::source::FileId, crate::reuse::Kept>>,
     /// What `unused_import` learned of the program's files.
-    imports: Lock<jaic::meaning::rules::unused_import::Kept>,
+    imports: crate::ImportFacts,
 }
 
 /// What the summaries held were built from.
@@ -305,7 +305,7 @@ impl ProgramSummaries {
             held: Lock::default(),
             moved: Lock::default(),
             findings: Lock::default(),
-            imports: Lock::default(),
+            imports: crate::ImportFacts::default(),
         }))
     }
 
@@ -316,7 +316,7 @@ impl ProgramSummaries {
             held: Lock::default(),
             moved: Lock::default(),
             findings: Lock::default(),
-            imports: Lock::default(),
+            imports: crate::ImportFacts::default(),
         }))
     }
 
@@ -367,7 +367,9 @@ impl ProgramSummaries {
         if let Some(updated) = &updated
             && !jaic::interrupt::fired()
         {
-            let built = Summaries::build_for(compiler, &HashSet::default(), entry_module);
+            let built = crate::rules::lifetime_targets::uncounted(|| {
+                Summaries::build_for(compiler, &HashSet::default(), entry_module)
+            });
 
             if !jaic::interrupt::fired() {
                 assert!(
@@ -420,16 +422,10 @@ impl ProgramSummaries {
         }
     }
 
-    /// What `unused_import` learned of the program's files, taken.
-    pub(crate) fn take_imports(&self) -> jaic::meaning::rules::unused_import::Kept {
-        std::mem::take(&mut *self.0.imports.borrow_mut())
-    }
-
-    /// Keep what `unused_import` learned of the program's files for the next pass.
-    pub(crate) fn keep_imports(&self, kept: jaic::meaning::rules::unused_import::Kept) {
-        if self.0.whole {
-            *self.0.imports.borrow_mut() = kept;
-        }
+    /// What `unused_import` learned of the program's files, which the quick pass
+    /// (`crate::lint_meaning`) shares with the full one.
+    pub fn imports(&self) -> &crate::ImportFacts {
+        &self.0.imports
     }
 
     /// The summaries if a rule already built them.
@@ -497,12 +493,34 @@ impl Summaries {
         last: Option<(&Self, &HashSet<ProcId>)>,
         globals: Option<crate::rules::lifetime_targets::globals::Globals>,
     ) {
-        self.targets = match last {
-            Some((last, edited)) if last.targets.still(compiler, valid, edited) => {
-                last.targets.clone()
+        let kept = last.and_then(|(last, edited)| {
+            if last.targets.still(compiler, valid, edited) {
+                return Some(last.targets.clone());
             }
-            _ => Universe::build(compiler, valid, entry_module, globals).into(),
-        };
+
+            let updated = last
+                .targets
+                .updated(compiler, valid, edited, entry_module)?;
+
+            // An update finds what a build would: checked in every debug run that updates.
+            #[cfg(debug_assertions)]
+            {
+                let same = updated.same(&Universe::build(compiler, valid, entry_module, None));
+
+                // A stop cuts the build short, also one that arrives during it.
+                assert!(
+                    same || jaic::interrupt::fired(),
+                    "updated call targets differ from a build"
+                );
+            }
+
+            Some(updated.into())
+        });
+
+        self.targets = kept.unwrap_or_else(|| {
+            crate::rules::lifetime_targets::count_build();
+            Universe::build(compiler, valid, entry_module, globals).into()
+        });
         self.compile_time = match last {
             Some((last, edited))
                 if Arc::ptr_eq(&self.targets, &last.targets)

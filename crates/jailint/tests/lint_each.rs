@@ -1,5 +1,5 @@
 //! `lint_each` hands over each file's lints as the file finishes, so a stopped pass keeps what
-//! it completed. The interrupt state is process-wide: one test, run in order.
+//! it completed.
 use std::sync::Arc;
 
 use jaic::ide::{IdeFacts, IdeRoot};
@@ -40,6 +40,9 @@ fn compile() -> (Compiler, jaic::source::FileId) {
 
 #[test]
 fn each_file_is_handed_over_when_done_and_a_stop_hands_over_nothing_partial() {
+    // The process's stop would reach the other test's pass too.
+    jaic::interrupt::install(Some(Arc::default()));
+
     let (mut c, file) = compile();
     let configs = jailint::config::Configs::new(&jailint::config::Config::default());
     let summaries = jailint::ProgramSummaries::new();

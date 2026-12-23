@@ -13,7 +13,6 @@
 use jaic::ast::walk::{Node, walk_node};
 use jaic::ast::{AssignOp, DeclKind, Expr, ExprKind as E, Stmt, StmtKind as S};
 use jaic::sema::EntityId;
-use jaic::sema::scope::EntityKind;
 use jaic::types::{ArrayKind, TypeKind};
 
 use super::frees::{local_of, opaque};
@@ -105,6 +104,9 @@ fn uninitialized<'a>(cx: &'a Cx, s: &Stmt) -> Option<(EntityId, &'a str)> {
 
 /// The first mention of `var` in `rest`, when it reads the variable.
 fn first_read<'a>(cx: &Cx, var: EntityId, rest: &'a [Stmt]) -> Option<&'a Expr> {
+    // A deferred read runs after the statements that follow it.
+    let mut deferred = None;
+
     for s in rest {
         if opaque(cx, s) {
             return None;
@@ -136,12 +138,14 @@ fn first_read<'a>(cx: &Cx, var: EntityId, rest: &'a [Stmt]) -> Option<&'a Expr> 
             false
         });
 
-        if let Some(found) = decided {
-            return found;
+        match decided {
+            Some(found) if matches!(s.kind, S::Defer { .. }) => deferred = deferred.or(found),
+            Some(found) => return found,
+            None => {}
         }
     }
 
-    None
+    deferred
 }
 
 /// `x += 1;` with `x` itself as the target: it reads `x` first.
@@ -162,13 +166,7 @@ fn not_a_read(cx: &Cx, e: &Expr, chain: &[Node<'_>]) -> bool {
         return true;
     }
 
-    chain.iter().any(|n| {
-        matches!(n, Node::Expr(Expr { kind: E::Call { callee, .. }, .. })
-        if matches!(callee.kind, E::Ident(_))
-            && cx.entities(callee.span).iter().any(|&c| {
-                matches!(cx.compiler.entity(c).kind, EntityKind::Builtin(_))
-            }))
-    })
+    super::in_builtin(cx, chain)
 }
 
 fn fixed_array(cx: &Cx, e: &Expr) -> bool {

@@ -1,5 +1,6 @@
 //! `jailint`'s command line: its own flags are declared here, and the ones it shares with `jaic`
 //! (`-os`, `-I`, `-j`, ...) come from `jaic_cli_args::shared::SharedFlags`.
+use std::ffi::OsString;
 use std::path::PathBuf;
 
 use argdef::{Args as _, Error, ErrorKind};
@@ -124,8 +125,8 @@ struct Own {
     #[arg(name = "--compile-time-budget", value = "steps", needs = "a number of steps", parse = read_budget)]
     compile_time_budget: Option<u64>,
     /// Seconds each program may take to check before its check stops with partial results;
-    /// every program gets the whole limit, and the run as a whole has none (default: 10; 0: no
-    /// limit)
+    /// every program gets the whole limit, and the run as a whole has none (default: no limit; 0:
+    /// no limit)
     #[arg(name = "--check-time-limit", value = "seconds", needs = "a number of seconds", parse = read_seconds)]
     check_time_limit: Option<f64>,
     /// Write JSON source-check coverage and actual target contexts
@@ -213,30 +214,41 @@ fn describe(error: Error) -> String {
 }
 
 /// Parse `argv` (without the program name). `None` when a flag answered by itself.
-pub(crate) fn parse(argv: impl IntoIterator<Item = String>) -> Result<Option<Args>, String> {
-    let argv: Vec<String> = argv.into_iter().collect();
+pub(crate) fn parse(argv: impl IntoIterator<Item = OsString>) -> Result<Option<Args>, String> {
+    let argv: Vec<OsString> = argv.into_iter().collect();
     let own = Own::parse(&argv).map_err(describe)?;
 
     if own.help {
-        print!("{}", help());
+        jaic::stdout::write_or_exit(&help(), 2);
         return Ok(None);
     }
 
     if own.version {
-        println!("jailint {}", env!("CARGO_PKG_VERSION"));
+        jaic::stdout::write_or_exit(concat!("jailint ", env!("CARGO_PKG_VERSION"), "\n"), 2);
         return Ok(None);
     }
 
     if own.list {
-        for r in RULES {
-            println!(
-                "{:<26} {:<11} {:<5}  {}",
-                r.name,
-                r.category().as_str(),
-                r.default().as_str(),
-                r.summary()
-            );
-        }
+        // The rules `jaic` owns take the same levels and are reported here too.
+        let compiler = jaic::lints::lints()
+            .iter()
+            .filter(|lint| RULES.iter().all(|rule| rule.name != lint.name));
+        let list: String = RULES
+            .iter()
+            .map(jailint::RuleInfo::lint)
+            .chain(compiler)
+            .map(|lint| {
+                format!(
+                    "{:<26} {:<11} {:<5}  {}\n",
+                    lint.name,
+                    lint.category.as_str(),
+                    lint.default.as_str(),
+                    lint.summary
+                )
+            })
+            .collect();
+
+        jaic::stdout::write_or_exit(&list, 2);
 
         return Ok(None);
     }
@@ -273,7 +285,7 @@ mod tests {
     use super::*;
 
     fn parse_all(args: &[&str]) -> Result<Option<Args>, String> {
-        parse(args.iter().map(ToString::to_string))
+        parse(args.iter().map(OsString::from))
     }
 
     #[test]

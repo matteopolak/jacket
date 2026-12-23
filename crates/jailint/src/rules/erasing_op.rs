@@ -39,7 +39,11 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 BinOp::Mul | BinOp::BitAnd if lb == Some(0) => a,
                 BinOp::Mul | BinOp::BitAnd if la == Some(0) => b,
                 BinOp::Rem if lb == Some(1) => a,
-                BinOp::Rem | BinOp::Div | BinOp::Shl | BinOp::Shr if la == Some(0) => b,
+                BinOp::Rem | BinOp::Div | BinOp::Shl | BinOp::Shr | BinOp::ShrLogical
+                    if la == Some(0) =>
+                {
+                    b
+                }
                 _ => return true,
             };
             let types = &cx.compiler.ty.types;
