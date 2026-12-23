@@ -8,7 +8,8 @@
 //!
 //! Storing fails closed: a body whose lowering did anything that is not one of those effects
 //! (it made a procedure or a type, reported something, ran compile-time code, added a global
-//! that is not a string) is not stored, and is checked every time.
+//! that is not a string) is not stored, and is checked every time. Nor is one that holds a `Code`
+//! value, which is a number only its own compile gives a meaning.
 use std::sync::Arc;
 
 use super::debug::StoredDebug;

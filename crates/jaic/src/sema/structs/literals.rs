@@ -694,10 +694,13 @@ impl Compiler {
                 });
             }
             Value::Bytes(inner) => write_agg(agg, offset, inner),
-            Value::Code(c) => self
-                .options
-                .layout
-                .write_ptr(&mut agg.bytes[o..], c.0 as u64),
+            Value::Code(c) => {
+                // The number is this compile's: the body cannot be kept for another.
+                self.effects_taint();
+                self.options
+                    .layout
+                    .write_ptr(&mut agg.bytes[o..], c.0 as u64);
+            }
             Value::Scope(_) => return crate::sema::lower::scope_at_runtime(span),
         }
 

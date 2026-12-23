@@ -1053,7 +1053,12 @@ impl Compiler {
 
                 Ok(address)
             }
-            Value::Code(c) => Ok(f.b.iconst(Ty::Ptr, c.0 as u64)),
+            Value::Code(c) => {
+                // The number is this compile's: the body cannot be kept for another.
+                self.effects_taint();
+
+                Ok(f.b.iconst(Ty::Ptr, c.0 as u64))
+            }
             Value::Scope(_) => scope_at_runtime(span),
             Value::Void => crate::sema::err_help(
                 Code::ExpressionNoValue,

@@ -500,3 +500,94 @@ fn a_body_that_reads_a_note_through_type_info_is_checked_again() {
     assert!(hits > 100, "{hits} bodies taken");
     assert!(checked > hits, "{checked} bodies checked, {hits} taken");
 }
+
+/// Compiles `program`, with `held` as the `held.jai` beside it, three times over one cache; each
+/// time its `#run`s have to succeed.
+fn runs_alike_from_the_cache(program: &str, held: &str) {
+    let dir = test_support::TempDir::new("body-cache-code");
+    let cache = dir.join("cache");
+
+    std::fs::write(dir.join("program.jai"), program).unwrap();
+    std::fs::write(dir.join("held.jai"), held).unwrap();
+
+    for _ in 0..3 {
+        run(&dir, &cache);
+    }
+}
+
+/// A body that holds a `Code` value holds its number among the codes of one compile. A compile
+/// that takes other bodies from the cache makes fewer, so the number names none there, or another.
+#[test]
+fn a_body_that_passes_a_code_value_is_checked_again() {
+    // Each call passes the `Code` default of `add_build_string`.
+    runs_alike_from_the_cache(
+        r#"
+#import "Basic";
+#import "Compiler";
+
+add :: (name: string) -> Workspace {
+    w := compiler_create_workspace(name);
+    options := get_build_options(w);
+    options.output_type = .NO_OUTPUT;
+    set_build_options(options, w);
+    return w;
+}
+
+first :: () {
+    w := add("first");
+    add_build_string("main :: () {}", w);
+}
+
+second :: () {
+    w := add("second");
+    add_build_string("main :: () {}", w);
+}
+
+#run first();
+#run second();
+main :: () {}
+"#,
+        "",
+    );
+}
+
+/// The same for a `Code` value in the data of a constant. The constants are in another file: a
+/// body of a file with `#code` in it is always checked again.
+#[test]
+fn a_body_with_a_code_value_in_its_data_is_checked_again() {
+    runs_alike_from_the_cache(
+        r#"
+#import "Basic";
+#import "Compiler";
+#load "held.jai";
+
+add :: (name: string) -> Workspace {
+    w := compiler_create_workspace(name);
+    options := get_build_options(w);
+    options.output_type = .NO_OUTPUT;
+    set_build_options(options, w);
+    return w;
+}
+
+first :: () {
+    held := FIRST;
+    w := add("first");
+    add_build_string("main :: () {}", w, held[1].code);
+}
+
+second :: () {
+    held := SECOND;
+    w := add("second");
+    add_build_string("main :: () {}", w, held[1].code);
+}
+
+#run first();
+#run second();
+main :: () {}
+"#,
+        "Held :: struct { code: Code; }
+FIRST :: Held.[.{#code,null}, .{#code,null}];
+SECOND :: Held.[.{#code,null}, .{#code,null}];
+",
+    );
+}
