@@ -10,7 +10,7 @@
 // reset :: () #c_call #no_context {
 //     init_runtime(); // .data, .bss, the static Context
 //     set_console_hook(uart_write);
-//     push_context static_context().* {
+//     push_context static_context() {
 //         main();
 //     }
 // }

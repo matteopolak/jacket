@@ -96,7 +96,7 @@ describe_context :: () #c_call #no_context {
     context_storage.context_info = type_info(#Context);
 }
 
-// The context `init_runtime` set up: `push_context static_context().* { ... }`. Copy it
+// The context `init_runtime` set up: `push_context static_context() { ... }` runs in it, without a copy. Copy it
 // before `push_context` to give a board its own allocator or logger.
 static_context :: () -> *#Context #no_context {
     return *context_storage;

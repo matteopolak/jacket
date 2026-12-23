@@ -79,7 +79,7 @@ Without a board you start it yourself. `init_runtime()` copies `.data` from its 
 reset :: () #c_call #no_context {
     init_runtime();
     set_console_hook(uart_write);
-    push_context static_context().* { main(); }
+    push_context static_context() { main(); }
 }
 ```
 
