@@ -814,9 +814,8 @@ impl<'a> Lexer<'a> {
                 self.at += 2;
             } else if c == b'/' && self.peek(1) == b'/' {
                 let start = self.at;
-                let rest = &self.src[start..];
 
-                self.at += rest.iter().position(|&c| c == b'\n').unwrap_or(rest.len());
+                self.at = super::skip::line_end(self.src, start);
 
                 if let Some(regions) = self.regions.as_mut() {
                     regions.push(Span::new(self.file, start, self.at));

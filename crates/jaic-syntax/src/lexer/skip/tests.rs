@@ -404,3 +404,26 @@ fn a_literal_of_a_type_whose_name_ends_in_a_digit_is_stepped_over() {
         assert_eq!(value(text), None, "{text}");
     }
 }
+
+#[test]
+fn a_line_ends_at_its_first_newline_wherever_that_is() {
+    for len in 0..100 {
+        for at in 0..=len {
+            let mut text = vec![b'x'; len];
+
+            assert_eq!(line_end(&text, at), len, "{len} from {at}");
+
+            for newline in at..len {
+                text[newline] = b'\n';
+                assert_eq!(line_end(&text, at), newline, "{len} from {at}");
+                text[newline] = b'x';
+            }
+
+            // One before the start is not this line's.
+            if at > 0 {
+                text[at - 1] = b'\n';
+                assert_eq!(line_end(&text, at), len, "{len} from {at}");
+            }
+        }
+    }
+}

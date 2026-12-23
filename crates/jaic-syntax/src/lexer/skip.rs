@@ -172,12 +172,7 @@ impl<'a> Scan<'a> {
                     return Some(Hit::Note);
                 }
                 b'/' if src.get(at + 1) == Some(&b'/') => {
-                    let end = src[at..]
-                        .iter()
-                        .position(|&b| b == b'\n')
-                        .map_or(src.len(), |i| at + i);
-
-                    self.comment(end, false);
+                    self.comment(line_end(src, at), false);
                 }
                 b'/' if src.get(at + 1) == Some(&b'*') => {
                     let end = block_comment_end(src, at)?;
@@ -235,6 +230,31 @@ impl<'a> Scan<'a> {
             }
         }
     }
+}
+
+/// The offset of the first `\n` of `src` from `at` on, or the end of the text. Comments are a third
+/// of the library's text, so it looks at a chunk of bytes at a time: a loop over one with no early
+/// exit is compiled to vector instructions.
+pub(super) fn line_end(src: &[u8], at: usize) -> usize {
+    let (chunks, _) = src[at..].as_chunks::<32>();
+    let mut from = at;
+
+    for chunk in chunks {
+        if chunk
+            .iter()
+            .fold(0, |found, &b| found | u8::from(b == b'\n'))
+            != 0
+        {
+            break;
+        }
+
+        from += chunk.len();
+    }
+
+    src[from..]
+        .iter()
+        .position(|&b| b == b'\n')
+        .map_or(src.len(), |found| from + found)
 }
 
 /// Whether the word that `src` ends with is a number: `1`, but not `Vector4`.
@@ -407,10 +427,7 @@ fn trivia_end(src: &[u8], mut at: usize) -> (usize, bool) {
             Some(&b) if blank(b) => at += 1,
             Some(0xc2) if src.get(at + 1) == Some(&0xa0) => at += 2,
             Some(b'/') if src.get(at + 1) == Some(&b'/') => {
-                at = src[at..]
-                    .iter()
-                    .position(|&b| b == b'\n')
-                    .map_or(src.len(), |i| at + i);
+                at = line_end(src, at);
             }
             Some(b'/') if src.get(at + 1) == Some(&b'*') => {
                 let Some(end) = block_comment_end(src, at) else {
