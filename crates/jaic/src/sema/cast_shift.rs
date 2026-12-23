@@ -17,9 +17,11 @@ pub(super) fn starts_with_shift(e: &ast::Expr) -> bool {
 
     match &e.kind {
         E::Binary(BinOp::Shl, ..) => true,
-        E::Binary(BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor | BinOp::Shr, left, _) => {
-            starts_with_shift(left)
-        }
+        E::Binary(
+            BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor | BinOp::Shr | BinOp::ShrLogical,
+            left,
+            _,
+        ) => starts_with_shift(left),
         _ => false,
     }
 }

@@ -8,4 +8,6 @@ main :: () {
     f := cast(T) - 1;
     g := cast,no_check(float).5;
     h := cast, trunc, no_check (float).25;
+    i >>=, logical 1;
+    j := k >>, logical -1;
 }

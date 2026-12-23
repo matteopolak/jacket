@@ -1,4 +1,5 @@
 //! Exporting expressions.
+use super::SHIFT_MARKED_AS_LOGICAL;
 use super::constants::node;
 use super::{Exporter, bin_op};
 use crate::builtin_keys::SyntaxKey;
@@ -256,6 +257,11 @@ impl Exporter<'_> {
                 rec.int("operator_type", bin_op(*op))
                     .ptr("left", a)
                     .ptr("right", b);
+
+                if *op == ast::BinOp::ShrLogical {
+                    rec.int("flags", SHIFT_MARKED_AS_LOGICAL);
+                }
+
                 rec
             }
             // Jai folds a negated number literal into one literal (`#code case -1` is a

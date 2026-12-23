@@ -1,6 +1,7 @@
 //! Exporting blocks, statements and switches.
 use std::sync::Arc;
 
+use super::SHIFT_MARKED_AS_LOGICAL;
 use super::constants::{decl_flags, node};
 use super::{Exporter, assign_op};
 use crate::builtin_keys::SyntaxKey;
@@ -24,6 +25,10 @@ impl Exporter<'_> {
         rec.int("operator_type", assign_op(op))
             .ptr("left", l)
             .ptr("right", r);
+
+        if op == ast::AssignOp::Op(ast::BinOp::ShrLogical) {
+            rec.int("flags", SHIFT_MARKED_AS_LOGICAL);
+        }
 
         if let Some(FieldRef::Ref(ty)) = places.first().and_then(|&p| self.r.field(p, "type")) {
             rec.ptr("type", ty);

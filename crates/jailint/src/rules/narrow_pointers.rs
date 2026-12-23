@@ -98,7 +98,7 @@ fn tagged(cx: &Cx, e: &Expr, op: BinOp, a: &Expr, b: &Expr) -> Option<Finding> {
     let types = &cx.compiler.ty.types;
     let (value, k) = match (super::int_literal(b), super::int_literal(a)) {
         (Some(k), _) => (a, k),
-        (None, Some(k)) if op != BinOp::Shl && op != BinOp::Shr => (b, k),
+        (None, Some(k)) if !matches!(op, BinOp::Shl | BinOp::Shr | BinOp::ShrLogical) => (b, k),
         _ => return None,
     };
     let reaches = match op {

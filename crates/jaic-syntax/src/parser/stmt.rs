@@ -332,6 +332,10 @@ impl Parser<'_> {
         };
 
         self.bump();
+        let op = match op {
+            AssignOp::Op(op) => AssignOp::Op(self.shift_modifier(op)),
+            AssignOp::Assign => AssignOp::Assign,
+        };
         let rhs = self.list(|p| {
             let value = p.parse_value_expr()?;
             let mut second = true;

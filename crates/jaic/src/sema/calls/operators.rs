@@ -939,7 +939,7 @@ impl Compiler {
 pub(crate) fn binop_text(op: ast::BinOp) -> &'static str {
     use ast::BinOp::{
         Add, And, BitAnd, BitOr, BitXor, Div, Eq, Ge, Gt, Le, Lt, Mul, Ne, Or, Rem, Rotl, Rotr,
-        Shl, Shr, Sub,
+        Shl, Shr, ShrLogical, Sub,
     };
 
     match op {
@@ -953,6 +953,7 @@ pub(crate) fn binop_text(op: ast::BinOp) -> &'static str {
         BitXor => "^",
         Shl => "<<",
         Shr => ">>",
+        ShrLogical => ">>,logical",
         Rotl => "<<<",
         Rotr => ">>>",
         Eq => "==",

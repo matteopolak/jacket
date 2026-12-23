@@ -1,6 +1,7 @@
 // Checks the rules of docs/spec/expressions/bit-operators.md.
 #import "Basic";
 #import "Math";
+#import "Compiler";
 
 shift_left :: (value: u64, amount: u64) -> u64 {
     return value << amount;
@@ -8,6 +9,21 @@ shift_left :: (value: u64, amount: u64) -> u64 {
 
 shift_right_small :: (value: u32, amount: u32) -> u32 {
     return value >> amount;
+}
+
+is_logical :: (code: Code) -> bool #compile_time {
+    root := cast(*Code_Binary_Operator) compiler_get_nodes(code);
+    return (root.flags & .SHIFT_MARKED_AS_LOGICAL) != 0;
+}
+
+// The code is rebuilt from its records, which have to keep the modifier.
+rebuilt :: (code: Code) -> Code #compile_time {
+    return compiler_get_code(compiler_get_nodes(code));
+}
+
+show :: (code: Code) #expand {
+    copy :: #run rebuilt(code);
+    #insert copy;
 }
 
 main :: () {
@@ -43,12 +59,21 @@ main :: () {
     negative: s32 = -16;
 
     assert(negative >> 2 == -4);
-    // COMPILER: `,logical` on `>>` and `>>=` and `,small` on a shift do not parse yet. The checks would be
-    //     assert(negative >>,logical 28 == 0xf);
-    //     signed_value >>=,logical 1;  (-1 becomes 0x7fff_ffff)
-    //     assert(base <<,small variable == 48);
-    // so a signed value is shifted in its unsigned type here.
-    assert((cast,no_check(u32) negative) >> 28 == 0xf);
+    assert(negative >>,logical 28 == 0xf);
+    #assert (cast(s32) -16) >>,logical 28 == 0xf;
+    #assert (cast(s32) -16) >>,logical 0 == -16;
+    all_ones: s32 = -1;
+    all_ones >>=,logical 1;
+    assert(all_ones == 0x7fff_ffff);
+
+    // A count of at least the width leaves nothing, and the modifier reaches metaprograms.
+    wide := 32;
+
+    assert(negative >>,logical wide == 0);
+    #assert is_logical(#code a >>,logical 1) && !is_logical(#code a >> 1);
+    show(#code assert(negative >>,logical 28 == 0xf));
+
+    // COMPILER: `,small` on a shift does not parse yet: `assert(base <<,small variable == 48);`.
     unsigned: u32 = 0x8000_0000;
 
     assert(unsigned >> 31 == 1);

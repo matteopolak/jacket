@@ -648,6 +648,12 @@ impl Convert<'_, '_> {
         }
 
         let (op, symbol) = bin_op(op)?;
+        let (op, symbol) =
+            if op == BinOp::Shr && self.has(at, ty, "flags", "SHIFT_MARKED_AS_LOGICAL")? {
+                (BinOp::ShrLogical, ">>,logical")
+            } else {
+                (op, symbol)
+            };
 
         self.word(symbol);
         let right = self.child(at, ty, "right")?;

@@ -653,6 +653,7 @@ pub(crate) fn op_text(op: BinOp) -> &'static str {
         BinOp::Mul => "*",
         BinOp::Shl => "<<",
         BinOp::Shr => ">>",
+        BinOp::ShrLogical => ">>,logical",
         BinOp::Rotl => "<<<",
         BinOp::Rotr => ">>>",
     }

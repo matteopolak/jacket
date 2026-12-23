@@ -126,11 +126,14 @@ fn bin_op(op: ast::BinOp) -> i64 {
         B::Le => 135,
         B::Ge => 136,
         B::Shl => 137,
-        B::Shr => 138,
+        B::Shr | B::ShrLogical => 138,
         B::Rotl => 139,
         B::Rotr => 140,
     }
 }
+
+/// `Code_Binary_Operator.Flags.SHIFT_MARKED_AS_LOGICAL`.
+const SHIFT_MARKED_AS_LOGICAL: i64 = 0x1;
 
 fn assign_op(op: ast::AssignOp) -> i64 {
     use ast::BinOp as B;
@@ -144,7 +147,7 @@ fn assign_op(op: ast::AssignOp) -> i64 {
             B::Div => 148,
             B::Rem => 149,
             B::Shl => 150,
-            B::Shr => 151,
+            B::Shr | B::ShrLogical => 151,
             B::Rotl => 152,
             B::Rotr => 153,
             B::BitAnd => 154,

@@ -161,7 +161,7 @@ fn fits(value: &Expr, bits: u8) -> bool {
                 || matches!(a.kind, E::Int(m, ..) if m.get() < limit)
         }
         E::Binary(BinOp::Rem, _, b) => matches!(b.kind, E::Int(m, ..) if m.get() <= limit),
-        E::Binary(BinOp::Shr, _, b) => {
+        E::Binary(BinOp::Shr | BinOp::ShrLogical, _, b) => {
             matches!(b.kind, E::Int(s, ..) if 64 - s.get().min(64) <= bits as u128)
         }
         _ => false,

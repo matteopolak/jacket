@@ -1883,10 +1883,12 @@ context_before :: (f: *Formatter, i: int) -> Context_Kind {
 // A comma that attaches a flag to a keyword: `cast,no_check`, `xx,force`, `using,except(x)`,
 // `return,invoker`, `defer,scope(s)`, `push_context,defer_pop(s)`. Such a comma is written tight
 // whatever spacing the source had: after one of these keywords a comma can only start a flag.
+// `>>,logical` and `>>=,logical` attach their flag to an operator.
 // (Directive flags never get here: they are handled by `directive_zone`.)
 is_flag_comma :: (f: *Formatter, comma: int) -> bool {
     next := comma + 1;
     if f.tokens[next].kind != .IDENT || f.tokens[next].newlines > 0 || f.tokens[comma].newlines > 0 return false;
+    if is_shift_flag_comma(f, comma) return true;
 
     // Back over earlier flags (`cast,no_check,trunc`) to the keyword they belong to.
     p := comma - 1;
@@ -1894,6 +1896,10 @@ is_flag_comma :: (f: *Formatter, comma: int) -> bool {
         && f.tokens[p].newlines == 0 && f.tokens[p - 1].newlines == 0 p -= 2;
 
     return p >= 0 && f.tokens[p].kind == .IDENT && is_flag_keyword(f, p);
+}
+
+is_shift_flag_comma :: (f: *Formatter, comma: int) -> bool {
+    return comma > 0 && (is_punct(f, comma - 1, ">>") || is_punct(f, comma - 1, ">>=")) && text_of(f, comma + 1) == "logical";
 }
 
 is_flag_keyword :: (f: *Formatter, i: int) -> bool {

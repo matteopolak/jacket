@@ -277,6 +277,7 @@ is_cast_comma :: (f: *Formatter, comma: int) -> bool {
     before := previous_code(f, comma);
     after := next_code(f, comma);
 
+    if before >= 0 && (is_punct(f, before, ">>") || is_punct(f, before, ">>=")) return is_ident(f, after, "logical");
     if before < 0 || !is_name(f, before) || !is_name(f, after) return false;
 
     word := text_of(f, before);

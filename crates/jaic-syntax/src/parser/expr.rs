@@ -83,6 +83,7 @@ impl Parser<'_> {
 
             self.deepen()?;
             self.bump();
+            let op = self.shift_modifier(op);
             let rhs = self.parse_binary(prec)?;
             let span = lhs.span.to(rhs.span);
 
@@ -99,6 +100,18 @@ impl Parser<'_> {
     fn parse_cast_value(&mut self) -> PResult<Expr> {
         let first = self.parse_unary()?;
         self.parse_binary_after(first, CAST_PREC)
+    }
+
+    /// `,logical` after `>>` or `>>=`. No operand can start with a comma, so it is unambiguous.
+    pub(super) fn shift_modifier(&mut self, op: BinOp) -> BinOp {
+        if op == BinOp::Shr && self.at(P::Comma) && self.kw_at(1) == Some("logical") {
+            self.bump();
+            self.bump();
+
+            return BinOp::ShrLogical;
+        }
+
+        op
     }
 
     fn peek_binary_op(&self) -> Option<(u8, BinOp)> {

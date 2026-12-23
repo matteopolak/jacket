@@ -266,6 +266,7 @@ fn arith_op(op: BinOp, float: bool, signed: bool) -> Option<ir::BinOp> {
                 I::LShr
             }
         }
+        (BinOp::ShrLogical, _) => I::LShr,
         (BinOp::Rotl, _) => I::Rotl,
         (BinOp::Rotr, _) => I::Rotr,
         _ => return None,
@@ -310,7 +311,10 @@ fn is_comparison(op: BinOp) -> bool {
 }
 
 fn is_shift(op: BinOp) -> bool {
-    matches!(op, BinOp::Shl | BinOp::Shr | BinOp::Rotl | BinOp::Rotr)
+    matches!(
+        op,
+        BinOp::Shl | BinOp::Shr | BinOp::ShrLogical | BinOp::Rotl | BinOp::Rotr
+    )
 }
 
 fn is_bitwise(op: BinOp) -> bool {

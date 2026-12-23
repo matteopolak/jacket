@@ -231,6 +231,8 @@ pub enum BinOp {
     BitXor,
     Shl,
     Shr,
+    /// `>>,logical`: a right shift that fills with zeros whatever the type's sign.
+    ShrLogical,
     Rotl,
     Rotr,
     Eq,

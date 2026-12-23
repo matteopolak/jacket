@@ -77,7 +77,7 @@ fn arithmetic(op: BinOp) -> bool {
 /// C's precedence among the bitwise operators (higher binds tighter); `None` for others.
 fn c_bitwise_level(op: BinOp) -> Option<u8> {
     Some(match op {
-        BinOp::Shl | BinOp::Shr | BinOp::Rotl | BinOp::Rotr => 4,
+        BinOp::Shl | BinOp::Shr | BinOp::ShrLogical | BinOp::Rotl | BinOp::Rotr => 4,
         BinOp::BitAnd => 3,
         BinOp::BitXor => 2,
         BinOp::BitOr => 1,

@@ -79,6 +79,15 @@ impl Convert<'_, '_> {
                 let Some(op) = assign_op(self.num(at, ty, "operator_type")?) else {
                     return Ok(StmtKind::Expr(self.expr_node(at, name, ty)?));
                 };
+                let op = if op == AssignOp::Op(BinOp::Shr)
+                    && self.has(at, ty, "flags", "SHIFT_MARKED_AS_LOGICAL")?
+                {
+                    self.word(",logical");
+
+                    AssignOp::Op(BinOp::ShrLogical)
+                } else {
+                    op
+                };
                 let child = self.ptr(at, ty, "left")?;
                 let lhs = self.comma_exprs(child)?;
 

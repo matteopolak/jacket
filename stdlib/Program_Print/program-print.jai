@@ -262,6 +262,7 @@ expression_inner :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: b
             else {
                 Basic.append(builder, " ");
                 Basic.append(builder, op);
+                if n.flags & .SHIFT_MARKED_AS_LOGICAL Basic.append(builder, ",logical");
                 Basic.append(builder, " ");
             }
 
