@@ -439,15 +439,15 @@ DELETED: u8 : 0x80;
     }
 } else {
     match_tag :: inline (group: *u8, tag: u8) -> u32 {
-        return cast(u32) SIMD.to_bits(SIMD.eq(SIMD.load(SIMD.u8x16, group), tag));
+        return cast,no_check(u32) SIMD.to_bits(SIMD.eq(SIMD.load(SIMD.u8x16, group), tag));
     }
 
     match_empty :: inline (group: *u8) -> u32 {
-        return cast(u32) SIMD.to_bits(SIMD.eq(SIMD.load(SIMD.u8x16, group), EMPTY));
+        return cast,no_check(u32) SIMD.to_bits(SIMD.eq(SIMD.load(SIMD.u8x16, group), EMPTY));
     }
 
     match_free :: inline (group: *u8) -> u32 {
-        return cast(u32) SIMD.to_bits(SIMD.ge(SIMD.load(SIMD.u8x16, group), DELETED));
+        return cast,no_check(u32) SIMD.to_bits(SIMD.ge(SIMD.load(SIMD.u8x16, group), DELETED));
     }
 }
 
