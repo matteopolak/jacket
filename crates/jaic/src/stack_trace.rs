@@ -23,6 +23,9 @@ const HASH_PRIME: u64 = 0x0100_0000_01b3;
 /// The most blocks `instrument_func` adds to a procedure.
 const ADDED_BLOCKS: usize = 12;
 
+/// The fewest functions worth handing to another thread at once.
+const MIN_FUNCS: usize = 64;
+
 /// Instrument every function that has `trace` info; the info is then cleared, so running the
 /// result in the interpreter does not push a second node.
 pub fn instrument(program: &mut Program, layout: &TraceLayout, data: &DataLayout) {
@@ -33,43 +36,70 @@ pub fn instrument(program: &mut Program, layout: &TraceLayout, data: &DataLayout
 
     order.sort_by_key(|&i| (program.func_keys[i], i));
 
+    let mut infos: Vec<Option<(TraceInfo, GlobalId)>> = Vec::new();
+
+    infos.resize_with(program.funcs.len(), || None);
+
     for i in order {
-        let Some(info) = program.funcs[i].as_ref().and_then(|f| f.trace.clone()) else {
+        let Some(info) = program.funcs[i].as_mut().and_then(|f| f.trace.take()) else {
             continue;
         };
 
-        if quiet[i] {
-            // Nothing can read the stack from a procedure that only calls procedures like
-            // itself, so it needs no node: the small helpers a hot loop calls cost nothing.
-            program.funcs[i].as_mut().unwrap().trace = None;
-            continue;
+        // Nothing can read the stack from a quiet procedure, which only calls procedures like
+        // itself, so it needs no node: the small helpers a hot loop calls cost nothing.
+        if !quiet[i] {
+            let global = info_global(program, FuncId(i as u32), &info, &layout.info, data);
+
+            infos[i] = Some((info, global));
         }
-
-        let key = program.func_keys[i];
-        let info_global = info_global(program, FuncId(i as u32), &info, &layout.info, data);
-        let func = program.funcs[i].as_mut().unwrap();
-
-        func.trace = None;
-        // The pass adds a fixed handful of blocks: one growth to fit them, not a doubling of the
-        // whole list, which would leave room for as many again in every procedure.
-        func.blocks.reserve_exact(ADDED_BLOCKS);
-        let before = func.blocks.len();
-
-        instrument_func(func, key, &info, info_global, layout);
-
-        let added = before.min(func.blocks.len());
-
-        for block in &mut func.blocks[added..] {
-            block.insts.shrink_to_fit();
-        }
-
-        if let Some(entry) = func.blocks.first_mut() {
-            entry.insts.shrink_to_fit();
-        }
-
-        // The builder fitted the list; the pass added blocks to it.
-        crate::ir::fit(&mut func.blocks);
     }
+
+    // Each function is changed by itself, so which thread does it, and when, shows nowhere.
+    let push_node = |((func, info), &key): ((&mut Option<Func>, Option<_>), &u64)| {
+        if let (Some(func), Some((info, global))) = (func, info) {
+            push_node(func, key, &info, global, layout);
+        }
+    };
+    let funcs = &mut program.funcs;
+    let keys = &program.func_keys;
+
+    if crate::pool::threads() <= 1 {
+        funcs.iter_mut().zip(infos).zip(keys).for_each(push_node);
+    } else {
+        use rayon::prelude::*;
+
+        crate::pool::get().install(|| {
+            funcs
+                .par_iter_mut()
+                .zip(infos)
+                .zip(keys)
+                .with_min_len(MIN_FUNCS)
+                .for_each(push_node);
+        });
+    }
+}
+
+/// Makes `func` push a node on entry and pop it on return.
+fn push_node(func: &mut Func, key: u64, info: &TraceInfo, global: GlobalId, layout: &TraceLayout) {
+    // The pass adds a fixed handful of blocks: one growth to fit them, not a doubling of the
+    // whole list, which would leave room for as many again in every procedure.
+    func.blocks.reserve_exact(ADDED_BLOCKS);
+    let before = func.blocks.len();
+
+    instrument_func(func, key, info, global, layout);
+
+    let added = before.min(func.blocks.len());
+
+    for block in &mut func.blocks[added..] {
+        block.insts.shrink_to_fit();
+    }
+
+    if let Some(entry) = func.blocks.first_mut() {
+        entry.insts.shrink_to_fit();
+    }
+
+    // The builder fitted the list; the pass added blocks to it.
+    crate::ir::fit(&mut func.blocks);
 }
 
 /// [`quiet_but_for_callees`] of every function, scanned on the shared thread pool.
