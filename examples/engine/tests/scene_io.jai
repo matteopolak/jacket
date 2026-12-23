@@ -228,6 +228,7 @@ scene_custom_components_round_trip :: (t: *Test) {
 
     array_add(*value.history, 5, -6, 7);
     add(w, hero, value);
+    array_free(value.history);
     add(w, hero, Marker.{});
     add(w, hero, Scratch.{ value = 99 });
     add(w, hero, Name.{ intern("hero") });
@@ -259,9 +260,6 @@ scene_custom_components_round_trip :: (t: *Test) {
     assert(got.history.count == 3 && got.history[0] == 5 && got.history[1] == -6 && got.history[2] == 7);
     assert(got.secret == 7 && got.cache == 9); // not saved: defaults
     assert(has(b, loaded, Marker) && !has(b, loaded, Scratch));
-
-    array_free(got.history);
-    array_free(get(w, hero, Hero).history);
 } @test
 
 // A component reference to a component of another entity.
@@ -530,7 +528,6 @@ scene_toml_round_trips :: (t: *Test) {
     result := load_scene_toml(target, toml);
 
     assert(result.ok && result.warnings == 0 && result.entities.count == 6);
-    array_free(get(*target.world, find_entity(*target.world, "hero"), Hero).history);
 
     // The same scene as JSON: saving what was loaded gives the same document either way.
     fresh := scene_game();
@@ -553,9 +550,6 @@ scene_toml_round_trips :: (t: *Test) {
     hero := get(*fresh.world, find_entity(*fresh.world, "hero"), Hero);
 
     assert(hero.level == 18446744073709551615 && hero.stats.mood == .ANGRY && hero.stats.perks == (Perk.FAST | .LUCKY));
-    array_free(hero.history);
-    array_free(get(*source.world, find_entity(*source.world, "hero"), Hero).history);
-
     assert(!load_scene_toml(fresh, "this is = = not toml").ok);
 } @test
 
@@ -631,6 +625,7 @@ scene_copy_gives_resizable_arrays_their_own_storage :: (t: *Test) {
     array_add(*route.legs, leg);
     array_add(*route.gates[1].samples, 2);
     add(*world, root, route);
+    free_route(*route);
 
     copy := copy_entity(*world, root);
     original := get(*world, root, Route);
@@ -649,9 +644,6 @@ scene_copy_gives_resizable_arrays_their_own_storage :: (t: *Test) {
     expect_equal(original.legs.count, 1);
     expect_equal(original.legs[0].samples[0], 1);
     expect_equal(original.gates[1].samples[0], 2);
-
-    free_route(original);
-    free_route(copied);
 } @test
 
 free_route :: (route: *Route) {

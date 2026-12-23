@@ -87,6 +87,7 @@ Component_Info :: struct {
     name: string;
     size: s64;
     alignment: s64;
+    holds_arrays: bool; // it has `[..]` members, which the world owns (component_arrays.jai)
     flags: Component_Flags;
     owner: s32; // 0: the program itself; otherwise the hot-reload slot whose library declares it (hot.jai)
     retired: bool; // its library no longer declares it: it holds no data and keeps its id
@@ -158,6 +159,7 @@ describe_component :: (type: Type) -> Component_Info {
     entry.info = struct_info;
     entry.name = struct_info.name;
     entry.size = info.runtime_size;
+    entry.holds_arrays = holds_arrays(info);
     entry.alignment = max(struct_info.alignment, 1);
 
     for note: struct_info.notes {
@@ -342,7 +344,10 @@ despawn :: (world: *World, e: Entity) {
     index := e.index; // `e` may be the handle stored in the row that is about to be reused
     record := *world.records[index];
 
-    remove_row(world, world.archetypes[record.archetype], record.row);
+    archetype := world.archetypes[record.archetype];
+
+    free_row_arrays(archetype, record.row);
+    remove_row(world, archetype, record.row);
     record.archetype = -1;
     record.generation += 1;
     if record.generation == 0 record.generation = 1;
@@ -397,27 +402,18 @@ add_raw :: (world: *World, e: Entity, id: s32, source: *void) {
     // `e` is the caller's value, read in place, and `source` may point anywhere: moving the entity
     // rewrites table rows and replaces columns that grow, so both are copied first.
     entity := e;
-    size := component_registry[id].size;
-    record := *world.records[entity.index];
-    from := world.archetypes[record.archetype];
+    info := *component_registry[id];
+    size := info.size;
 
-    if !has(from.mask, id) {
-        if source && size {
-            copy := cast(*u8) talloc(size);
+    if source && size {
+        copy := cast(*u8) talloc(size);
 
-            memcpy(copy, source, size);
-            source = copy;
-        }
-
-        to := archetype_after_add(world, from, id);
-
-        move_entity(world, entity, from, to);
+        memcpy(copy, source, size);
+        if info.holds_arrays own_arrays(info.info, copy, world.allocator, keep_allocators = false);
+        source = copy;
     }
 
-    destination := component_pointer(world, entity, id);
-
-    if source memcpy(destination, source, size);
-    else default_component(id, destination);
+    move_in_raw(world, entity, id, source);
 }
 
 // Removes component `T` from the entity, if it has it.
@@ -433,6 +429,8 @@ remove_raw :: (world: *World, e: Entity, id: s32) {
     from := world.archetypes[record.archetype];
 
     if !has(from.mask, id) return;
+
+    if component_registry[id].holds_arrays free_arrays(component_registry[id].info, component_pointer(world, e, id));
 
     to := archetype_after_remove(world, from, id);
 
@@ -508,11 +506,14 @@ queue_despawn :: (world: *World, e: Entity) {
 
 // Queues adding (or overwriting) a component for the next `flush`.
 queue_add :: (world: *World, e: Entity, value: $T) {
+    init_if_needed(world);
     info := component_info_of(T);
     offset := world.commands.values.count;
 
     array_resize(*world.commands.values, offset + info.size, initialize = false);
     memcpy(world.commands.values.data + offset, *value, info.size);
+    if info.holds_arrays own_arrays(info.info, world.commands.values.data + offset, world.allocator, keep_allocators = false);
+
     array_add(*world.commands.list, .{ kind = .ADD, entity = e, component = info.id, value_offset = offset });
 }
 
@@ -526,7 +527,7 @@ flush :: (world: *World) {
     for world.commands.list {
         if it.kind == {
             case .DESPAWN; despawn(world, it.entity);
-            case .ADD; add_raw(world, it.entity, it.component, world.commands.values.data + it.value_offset);
+            case .ADD; move_in_raw(world, it.entity, it.component, world.commands.values.data + it.value_offset);
             case .REMOVE; remove_raw(world, it.entity, it.component);
             case .SPAWN;
         }
@@ -647,6 +648,8 @@ first :: (q: Query) -> Entity {
 
 // Releases every table and record.
 free :: (world: *World) {
+    free_all_arrays(world);
+
     for world.archetypes {
         for c: it.columns Basic.free(c.data,, world.allocator);
         array_free(it.columns);
@@ -664,6 +667,8 @@ free :: (world: *World) {
 
 // Removes every entity but keeps the tables, so a level can be reloaded without reallocating.
 clear :: (world: *World) {
+    free_all_arrays(world);
+
     for world.archetypes it.count = 0;
 
     for *world.records {
@@ -705,6 +710,33 @@ Component_Ref :: struct {
 }
 
 #scope_module
+
+// `add_raw` for a value whose arrays are handed to the world, which frees them if `e` is dead.
+// `source` must not point into one of the world's tables.
+move_in_raw :: (world: *World, e: Entity, id: s32, source: *void) {
+    info := *component_registry[id];
+
+    if !alive(world, e) {
+        if source && info.holds_arrays free_arrays(info.info, source);
+        return;
+    }
+
+    from := world.archetypes[world.records[e.index].archetype];
+
+    if !has(from.mask, id) {
+        to := archetype_after_add(world, from, id);
+
+        move_entity(world, e, from, to);
+    }
+
+    destination := component_pointer(world, e, id);
+
+    info = *component_registry[id];
+    if info.holds_arrays free_arrays(info.info, destination);
+
+    if source memcpy(destination, source, info.size);
+    else default_component(id, destination);
+}
 
 init_if_needed :: (world: *World) {
     if world.archetypes.count return;
@@ -823,6 +855,28 @@ place :: (world: *World, e: Entity, archetype_id: s32) {
     record := *world.records[e.index];
     record.archetype = archetype_id;
     record.row = cast(s32) row;
+}
+
+// Frees the arrays that the components in one row own.
+free_row_arrays :: (archetype: *Archetype, row: s64) {
+    for archetype.columns {
+        info := *component_registry[it.component];
+        if info.holds_arrays free_arrays(info.info, it.data + row * it.size);
+    }
+}
+
+// Frees the arrays of every component, stored and queued.
+free_all_arrays :: (world: *World) {
+    for archetype: world.archetypes {
+        for 0..archetype.count - 1 free_row_arrays(archetype, it);
+    }
+
+    for world.commands.list {
+        if it.kind != .ADD continue;
+
+        info := *component_registry[it.component];
+        if info.holds_arrays free_arrays(info.info, world.commands.values.data + it.value_offset);
+    }
 }
 
 // Removes a row by moving the last row into it.

@@ -141,6 +141,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 
 - Duplicating an engine entity no longer reads freed memory when its component table grows.
 - A duplicated engine entity gets its own copy of resizable arrays instead of sharing them.
+- The engine frees component `[..]` arrays it used to leak; `add` now copies them.
 - The editor saves and duplicates the values from before a timeline preview, not the previewed ones.
 - Adding a timeline track during a preview no longer makes the previewed values permanent.
 - Engine scenes warn once about each component member they cannot save.

@@ -819,7 +819,7 @@ entity_of :: (e: Saved_Entity) -> Entity {
 save_command :: (command: *Command) -> Saved_Command {
     result: Saved_Command;
     result.kind = cast(s32) command.kind;
-    result.keepable = command.raw == null;
+    result.keepable = command.raw == null && !command.layout; // arrays do not survive the process
     result.label = command.label;
     result.group = command.group;
     result.entity = saved(command.entity);

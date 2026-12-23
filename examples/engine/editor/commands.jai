@@ -29,6 +29,7 @@ Command :: struct {
     offset: s64;
     before: [..] u8; // FIELD: the bytes before; REMOVE_COMPONENT: the whole component
     after: [..] u8; // FIELD: the bytes after; ADD_COMPONENT: the whole component
+    layout: u64; // REMOVE_COMPONENT: of a component whose arrays `before` owns, else 0
     merge_token: u64; // FIELD: edits with the same token and target merge into one entry (a drag)
 
     // SUBTREE: the entity and its descendants in scene order; `exists_after` says whether the
@@ -60,6 +61,12 @@ Undo_Stack :: struct {
 free_command :: (command: *Command) {
     Basic.free(command.label.data);
     Basic.free(command.text.data);
+    // The removed component's arrays are the command's own, unless its layout has changed since.
+    if command.kind == .REMOVE_COMPONENT && command.layout && command.before.count {
+        info := *component_registry[command.component];
+        if component_layout(info) == command.layout free_arrays(info.info, command.before.data);
+    }
+
     array_free(command.before);
     array_free(command.after);
     array_free(command.list);

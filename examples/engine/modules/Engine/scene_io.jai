@@ -277,7 +277,7 @@ patch_component :: (world: *World, assets: *Assets, e: Entity, info: *Component_
 
     default_component(info.id, buffer);
     read_value(*reader, cast(*Type_Info) info.info, buffer, value, info.name);
-    add_raw(world, e, info.id, buffer);
+    move_in_raw(world, e, info.id, buffer);
 
     return reader.warnings;
 }
@@ -314,62 +314,6 @@ remap_entities :: (info: *Type_Info, data: *u8, from: [] Entity, to: [] Entity) 
             remap_entities((cast(*Type_Info_Variant) info).variant_of, data, from, to);
         case; // other types hold no entities
     }
-}
-
-// Gives every resizable array inside a value that was copied byte for byte storage of its own.
-// `fallback` is for an array that names no allocator.
-own_arrays :: (info: *Type_Info, data: *u8, fallback: Allocator) {
-    if info.type == {
-        case .STRUCT;
-            struct_info := cast(*Type_Info_Struct) info;
-            for member: struct_info.members {
-                if member.flags & .CONSTANT || member.flags & .OVERLAY || !member.type continue;
-                own_arrays(member.type, data + member.offset_in_bytes, fallback);
-            }
-        case .ARRAY;
-            array_info := cast(*Type_Info_Array) info;
-            if array_info.array_type == .VIEW return; // a slice borrows its elements
-
-            element := array_info.element_type;
-            count := array_info.array_count;
-            first := data;
-
-            if array_info.array_type != .FIXED {
-                raw := cast(*Raw_Resizable) data;
-                size := raw.count * element.runtime_size;
-                memory: *u8;
-
-                if size {
-                    if !raw.allocator.proc raw.allocator = fallback;
-                    memory = alloc(size,, raw.allocator);
-                    memcpy(memory, raw.data, size);
-                }
-
-                raw.data = memory;
-                raw.allocated = raw.count;
-                count = raw.count;
-                first = memory;
-            }
-
-            for 0..count - 1 own_arrays(element, first + it * element.runtime_size, fallback);
-        case .VARIANT;
-            own_arrays((cast(*Type_Info_Variant) info).variant_of, data, fallback);
-        case; // other types hold no arrays
-    }
-}
-
-// The memory of a `[] T` (and the start of a `[..] T`).
-Raw_Array :: struct {
-    count: s64;
-    data: *u8;
-}
-
-// The memory of a `[..] T`.
-Raw_Resizable :: struct {
-    count: s64;
-    data: *u8;
-    allocated: s64;
-    allocator: Allocator;
 }
 
 #scope_file
@@ -864,7 +808,7 @@ add_component_from_json :: (world: *World, reader: *Reader, e: Entity, info: *Co
 
     if info.size > 0 read_value(reader, cast(*Type_Info) info.info, buffer, value, info.name);
 
-    add_raw(world, e, info.id, buffer);
+    move_in_raw(world, e, info.id, buffer);
 }
 
 // Reads `value` into the memory at `data` as a value of type `info`. Mismatches are warned about
@@ -1058,6 +1002,7 @@ read_array :: (reader: *Reader, info: *Type_Info_Array, data: *u8, value: *Value
     }
 
     // A resizable array: allocate the elements with the current allocator, initialised to their defaults.
+    free_arrays(cast(*Type_Info) info, data); // the value may hold an earlier load
     raw := cast(*Raw_Resizable) data;
     count := value.items.count;
 

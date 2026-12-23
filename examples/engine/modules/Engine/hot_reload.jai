@@ -581,7 +581,7 @@ retarget_component :: (world: *World, entry: *Component_Info, type: Type, report
     line: string;
 
     if !plan.same || entry.retired || entry.size != updated.size {
-        migrate_columns(world, entry.id, updated.info, plan);
+        migrate_columns(world, entry.id, entry.info, updated.info, plan);
         report.migrated += 1;
 
         line = tprint("%: layout changed", updated.name);
@@ -623,7 +623,7 @@ join_names :: (names: [] string) -> string {
 
 // Rewrites each table's column of component `id` for the layout `new`: every row gets the new default, then the fields
 // the plan keeps are copied over from the old row.
-migrate_columns :: (world: *World, id: s32, new: *Type_Info_Struct, plan: Layout_Plan) {
+migrate_columns :: (world: *World, id: s32, old: *Type_Info_Struct, new: *Type_Info_Struct, plan: Layout_Plan) {
     new_size := new.runtime_size;
 
     for archetype: world.archetypes {
@@ -646,7 +646,13 @@ migrate_columns :: (world: *World, id: s32, new: *Type_Info_Struct, plan: Layout
                 if !old_data continue;
 
                 source := old_data + row * old_size;
-                for move: plan.moves memcpy(target + move.to, source + move.from, move.size);
+
+                for move: plan.moves {
+                    memcpy(target + move.to, source + move.from, move.size);
+                    memset(source + move.from, 0, move.size);
+                }
+
+                free_arrays(old, source); // those of the members that were dropped or retyped
             }
         }
 
@@ -691,6 +697,7 @@ stub_component :: (entry: *Component_Info) {
     entry.info = stub;
     entry.name = stub.name;
     entry.size = 0;
+    entry.holds_arrays = false;
     entry.flags = .TAG | .HIDDEN;
     entry.retired = true;
 }

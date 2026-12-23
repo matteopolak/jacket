@@ -59,6 +59,9 @@ controller input yet.
 
 - **Entities** are generational handles. Components live in archetype tables, one array per component (SoA), and
   queries walk whole tables in batches.
+- **Component arrays** (`[..]` members) belong to the world. `add` stores copies, so free your own. The world frees
+  its copies when the component is removed or replaced and when the entity or world goes. Change one through the
+  pointer `get` returns, not through a copy of the component.
 - **Per-frame memory** comes from frame arenas that reset each frame. A steady frame makes no heap allocation, and a
   test checks that.
 - **Jobs** run culling, animation and physics islands across cores. The browser build has no threads, so they run

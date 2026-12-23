@@ -14,6 +14,7 @@
 Instructions :: #import "Extensions/System";
 
 #load "ecs.jai";
+#load "component_arrays.jai";
 #load "jobs.jai";
 #load "memory.jai";
 #load "profiler.jai";

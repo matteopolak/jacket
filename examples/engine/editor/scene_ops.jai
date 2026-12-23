@@ -289,6 +289,11 @@ remove_component_cmd :: (ed: *Editor, e: Entity, info: *Component_Info) -> bool 
     pointer := component_pointer(world, e, info.id);
     if info.size memcpy(command.before.data, pointer, info.size);
 
+    if info.holds_arrays {
+        own_arrays(info.info, command.before.data, world.allocator);
+        command.layout = component_layout(info);
+    }
+
     remove_raw(world, e, info.id);
     push_command(ed, command);
 

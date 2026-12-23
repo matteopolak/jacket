@@ -805,3 +805,34 @@ editor_adding_a_track_during_a_preview_keeps_the_values_from_before_it :: (t: *T
     expect(get(world, e, Light).intensity == 3);
     expect(get(world, e, Transform).position.y == 0);
 } @test
+
+Editor_Trail :: struct {
+    points: [..] s32;
+}
+
+editor_undo_restores_a_removed_components_arrays :: (t: *Test) {
+    game := editor_test_game();
+
+    defer destroy_game(game);
+    ed := editor_test_editor(game);
+
+    defer close_editor(ed);
+
+    e := spawn(*game.world);
+
+    add(*game.world, e, Editor_Trail.{});
+    array_add(*get(*game.world, e, Editor_Trail).points, 4, 5);
+
+    // The removed values are kept by the undo step, and come back every time it is undone.
+    expect(remove_component_cmd(ed, e, component_info(Editor_Trail)));
+
+    for 1..2 {
+        undo(ed);
+        points := get(*game.world, e, Editor_Trail).points;
+
+        expect_equal(points.count, 2);
+        expect_equal(points[0] + points[1], 9);
+        redo(ed);
+        expect(!has(*game.world, e, Editor_Trail));
+    }
+} @test
