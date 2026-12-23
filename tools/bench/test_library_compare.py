@@ -82,12 +82,39 @@ class RelaxedUnicodeTests(unittest.TestCase):
 class UpdateDocsTests(unittest.TestCase):
     def test_a_failed_benchmark_leaves_the_docs_page_alone(self):
         document = {'results': [result('decode__jacket', 100)]}
-        with mock.patch.object(library_compare, 'run', return_value=(document, True)), \
+        with mock.patch.object(library_compare, 'run_repeatedly', return_value=([document], True)), \
                 mock.patch.object(library_compare, 'update_docs') as update, \
                 mock.patch('builtins.print'):
             with self.assertRaisesRegex(SystemExit, 'docs page was left'):
-                library_compare.main(['json', '--update-docs'])
+                library_compare.main(['json', '--update-docs', '--runs', '10'])
         update.assert_not_called()
+
+
+class RatioTableTests(unittest.TestCase):
+    def documents(self):
+        runs = ((100, 50), (100, 80), (200, 120))
+        return [{'results': [result('find__jacket', base), result('find__other', other)]} for base, other in runs]
+
+    def test_the_cells_are_the_median_ratio_within_each_run_and_its_range_and_hold_no_times(self):
+        table = library_compare.ratio_table(self.documents(), ['jacket', 'other'])
+
+        self.assertEqual(table.splitlines()[-1], '| find | 1x | 0.6x (0.5 to 0.8) |')
+
+    def test_a_library_that_lacks_a_workload_or_a_baseline_is_marked(self):
+        documents = [{'results': [result('compile__other', 10)]}]
+
+        self.assertIn('| compile | n/a | n/a |', library_compare.ratio_table(documents, ['jacket', 'other']))
+
+    def test_per_item_compares_the_time_of_one_item(self):
+        documents = [{'results': [result('get__a', 100, items=10), result('get__b', 100, items=20)]}]
+
+        self.assertIn('| get | 1x | 0.5x |', library_compare.ratio_table(documents, ['a', 'b'], per_item=True))
+
+    def test_the_docs_take_a_table_only_after_ten_runs(self):
+        with mock.patch.object(library_compare, 'run_repeatedly') as run, mock.patch('builtins.print'):
+            with self.assertRaisesRegex(SystemExit, '--runs 10'):
+                library_compare.main(['json', '--update-docs'])
+        run.assert_not_called()
 
 
 class NativeLibrariesTests(unittest.TestCase):

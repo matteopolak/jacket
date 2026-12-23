@@ -12,7 +12,7 @@ results by workload, one column per library.
 
     python3 tools/bench/library_compare.py json --out target/compare/json.md
     python3 tools/bench/library_compare.py regex --bench-arguments 'log_'
-    python3 tools/bench/library_compare.py csv --libraries jacket,jaicsv --update-docs
+    python3 tools/bench/library_compare.py csv --libraries jacket,jaicsv --runs 10 --update-docs
 
 `--update-docs` rewrites the results block of the comparison's page (see `bench/doc_results.py`).
 
@@ -27,17 +27,17 @@ The results table on each page sits between two markers, named after the compari
 ...generated table and caption...
 <!-- /bench-results:json -->
 ```
-`--update-docs` rewrites what is between them after a run in which every benchmark succeeded, and leaves the rest of the page byte-identical. A run without it touches no docs. The runner finds the page by its opening marker and stops with an error when the marker is missing, appears twice, or the closing marker is missing or comes first. The caption under the table gives the units, the machine and OS, the date, the jacket commit (`+changes` when files outside `docs/` had uncommitted edits) and the command. The docs table leaves out the 95% intervals that `--out` keeps.
+`--update-docs` needs `--runs 10` or more, rewrites what is between them when every benchmark succeeded in every run, and leaves the rest of the page byte-identical. A run without it touches no docs. The runner finds the page by its opening marker and stops with an error when the marker is missing, appears twice, or the closing marker is missing or comes first. A cell is a ratio to the first library, taken inside each run: the median over the runs, then the lowest and highest. The pages hold no times. Run on an idle machine, and first compare the same build with itself (two `--runs 10` of `--libraries jacket`, then the ratios of the two `--json` files) to see how far a ratio moves by chance. The caption under the table gives the machine and OS, the date, the jacket commit (`+changes` when files outside `docs/` had uncommitted edits) and the command. The docs table leaves out the 95% intervals that `--out` keeps.
 
 The commands that fill every page:
 
 ```sh
-python3 tools/bench/library_compare.py json --libraries jacket,borrow,jaison,contiguous --update-docs
-python3 tools/bench/library_compare.py regex --libraries jacket_static,jacket,uniform,rematch,rust,rust_dfa,re2,pcre2,ctre,hyperscan --update-docs
-python3 tools/bench/library_compare.py hash-map --libraries hash_map,hash_table --per-item --update-docs
-python3 tools/bench/library_compare.py csv --libraries jacket,jacket_borrow,jaicsv --update-docs
-python3 tools/bench/library_compare.py protobuf --libraries jacket,borrow,unchecked,jai_protobuf --update-docs
-python3 tools/bench/library_compare.py postgres --libraries jacket,libpq --update-docs
+python3 tools/bench/library_compare.py json --libraries jacket,borrow,jaison,contiguous --runs 10 --update-docs
+python3 tools/bench/library_compare.py regex --libraries jacket_static,jacket,uniform,rematch,rust,rust_dfa,re2,pcre2,ctre,hyperscan --runs 10 --update-docs
+python3 tools/bench/library_compare.py hash-map --libraries hash_map,hash_table --per-item --runs 10 --update-docs
+python3 tools/bench/library_compare.py csv --libraries jacket,jacket_borrow,jaicsv --runs 10 --update-docs
+python3 tools/bench/library_compare.py protobuf --libraries jacket,borrow,unchecked,jai_protobuf --runs 10 --update-docs
+python3 tools/bench/library_compare.py postgres --libraries jacket,libpq --runs 10 --update-docs
 python3 tools/bench/http_compare.py --servers jacket,hyperserve,simplehttp --update-docs
 ```
 Commit the pages with the change that moved the numbers.
@@ -67,7 +67,7 @@ psql -h 127.0.0.1 -p 54329 -U postgres bench -f benchmarks/compare/postgres/setu
 
 ## Options and environment
 
-- `--jacket` (default: the release build in the cargo target directory), `--upstream` (default `corpus/upstream`), `--libraries` (default `jacket`), `--per-item`, `--throughput`, `--bench-arguments`, `--compiler-flags`, `--json`, `--out`, `--update-docs`.
+- `--runs` (default 1), `--jacket` (default: the release build in the cargo target directory), `--upstream` (default `corpus/upstream`), `--libraries` (default `jacket`), `--per-item`, `--throughput`, `--bench-arguments`, `--compiler-flags`, `--json`, `--out`, `--update-docs`.
 - `PG_BENCH_URL`, `LIBPQ_DIR` for the Postgres comparison; `JAIC_NATIVE_LIBS` defaults to the checkout's native-libs output folder when it exists.
 - Windows is not supported: the benchmarks would run outside the sandbox.
 
@@ -83,6 +83,7 @@ import os
 import platform
 import shlex
 import shutil
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -174,8 +175,9 @@ def build_natives(source: Path, wanted: list[str], folder: Path) -> list[str]:
     return ['-link_arg', f'-L{folder}', '-link_arg', f'-Wl,-rpath,{folder}']
 
 
-def run(name: str, args: argparse.Namespace) -> tuple[dict, bool]:
-    """Run `benchmarks/compare/NAME`; return the `jacket bench --format json` document and whether a benchmark failed."""
+def run_repeatedly(name: str, args: argparse.Namespace) -> tuple[list[dict], bool]:
+    """Run `benchmarks/compare/NAME` `--runs` times; return a `jacket bench --format json` document per run and whether
+    a benchmark failed. A run goes through every library, so the libraries take turns. The shims are built once."""
     source = COMPARE / name
     if not (source / 'benches').is_dir():
         sys.exit(f'library_compare: {source}/benches does not exist')
@@ -195,13 +197,19 @@ def run(name: str, args: argparse.Namespace) -> tuple[dict, bool]:
                    *(['-import_dir', str(shims)] if shims else []), '-import_dir', str(upstream),
                    *[flag for directory in libpq for flag in ('-link_arg', f'-L{directory}')], *native_flags, *args.compiler_flags]
         env = native_libraries(environment(scratch))
-        result = subprocess.run(sandbox.wrap(command), cwd=project, env=env,
-                                stdout=subprocess.PIPE, stderr=None, text=True, encoding="utf-8")
-        if result.returncode not in (0, 1):
-            sys.exit(f'library_compare: jacket bench exited with {result.returncode}')
-        document = json.loads(result.stdout)
-        collect_side_files(project, document)
-        return document, result.returncode == 1
+        documents, failed = [], False
+        for index in range(args.runs):
+            if args.runs > 1:
+                print(f'library_compare: run {index + 1} of {args.runs}', file=sys.stderr, flush=True)
+            result = subprocess.run(sandbox.wrap(command), cwd=project, env=env,
+                                    stdout=subprocess.PIPE, stderr=None, text=True, encoding="utf-8")
+            if result.returncode not in (0, 1):
+                sys.exit(f'library_compare: jacket bench exited with {result.returncode}')
+            document = json.loads(result.stdout)
+            collect_side_files(project, document)
+            documents.append(document)
+            failed |= result.returncode == 1
+        return documents, failed
 
 
 def collect_side_files(project: Path, document: dict) -> None:
@@ -258,6 +266,9 @@ def libpq_directory() -> str:
                  'for example `export LIBPQ_DIR="$(brew --prefix libpq)/lib"` or /usr/lib/x86_64-linux-gnu')
     return folder
 
+
+# The fewest runs a docs table is made from.
+DOC_RUNS = 10
 
 # Comparisons that talk over the loopback interface (the sandbox allows nothing else).
 LOOPBACK = {'postgres', 'http'}
@@ -325,6 +336,45 @@ def report(document: dict, libraries: list[str], per_item: bool = False, with_th
     return '\n'.join(lines)
 
 
+def rows_of(document: dict) -> dict[str, dict[str, dict]]:
+    """The results of one run by workload, then library."""
+    rows: dict[str, dict[str, dict]] = {}
+    for result in document['results']:
+        workload, _, library = result['name'].rpartition(SEPARATOR)
+        rows.setdefault(workload, {})[library] = result
+    return rows
+
+
+def ratio_table(documents: list[dict], libraries: list[str], per_item: bool = False) -> str:
+    """Each library's time as a ratio to the first library's in the same run: the median over the runs, then the
+    lowest and highest. It holds no times, so it says nothing about the machine's speed. `n/a` where the library
+    or the first library has no result for the workload.
+
+        ratio_table(documents, ['jacket', 'uniform'])   # '| log_parse | 1x | 12.5x (12.1 to 13) |'
+    """
+    runs = [rows_of(document) for document in documents]
+
+    def time(result: dict) -> float:
+        return result['time_ns']['estimate'] / (per_item and result.get('items_per_iteration') or 1)
+
+    lines = ['| Workload | ' + ' | '.join(libraries) + ' |', '| --- |' + ' --- |' * len(libraries)]
+    for workload in runs[0]:
+        cells = []
+        for library in libraries:
+            ratios = [time(row[workload][library]) / time(row[workload][libraries[0]])
+                      for row in runs if library in row[workload] and libraries[0] in row[workload]]
+            if not ratios:
+                cells.append('n/a')
+            elif library == libraries[0]:
+                cells.append('1x')
+            elif len(ratios) == 1:
+                cells.append(f'{ratios[0]:.3g}x')
+            else:
+                cells.append(f'{statistics.median(ratios):.3g}x ({min(ratios):.3g} to {max(ratios):.3g})')
+        lines.append(f'| {workload} | ' + ' | '.join(cells) + ' |')
+    return '\n'.join(lines)
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('name', help='a folder of benchmarks/compare')
@@ -333,7 +383,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument('--libraries', default='jacket', help='comma-separated, first is the baseline of the ratios')
     parser.add_argument('--per-item', action='store_true', help='divide each time by the items one iteration handles')
     parser.add_argument('--throughput', action='store_true', help='add MB/s (benchmarks that call set_bytes) to each cell')
-    parser.add_argument('--json', help='also write the jacket bench document here')
+    parser.add_argument('--runs', type=int, default=1, help='whole runs, one after another; the docs need at least 10')
+    parser.add_argument('--json', help='also write the jacket bench documents here, a list with one per run')
     parser.add_argument('--out', help='write the Markdown table here')
     parser.add_argument('--bench-arguments', default='', help='more arguments for jacket bench, as one quoted string (a filter, --samples)')
     parser.add_argument('--compiler-flags', default='', help='more flags for jaic, as one quoted string')
@@ -342,11 +393,14 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     args.bench_arguments = shlex.split(args.bench_arguments)
     args.compiler_flags = shlex.split(args.compiler_flags)
-    document, failed = run(args.name, args)
+    if args.update_docs and args.runs < DOC_RUNS:
+        sys.exit(f'library_compare: a docs table needs --runs {DOC_RUNS} or more')
+    documents, failed = run_repeatedly(args.name, args)
     if args.json:
-        Path(args.json).write_text(json.dumps(document, indent=1), encoding='utf-8')
+        Path(args.json).write_text(json.dumps(documents, indent=1), encoding='utf-8')
     libraries = args.libraries.split(',')
-    text = report(document, libraries, args.per_item, args.throughput)
+    document = documents[-1]
+    text = ratio_table(documents, libraries, args.per_item) if len(documents) > 1 else report(document, libraries, args.per_item, args.throughput)
     if document.get('allocations'):
         text += '\n\n' + allocation_report(document, libraries)
     if document.get('notes'):
@@ -359,28 +413,28 @@ def main(argv: list[str]) -> int:
     if args.update_docs and failed:
         sys.exit('library_compare: a benchmark failed, so the docs page was left as it was')
     if args.update_docs:
-        page = update_docs(args.name, doc_table(document, libraries, args), doc_caption(args, libraries))
+        page = update_docs(args.name, doc_table(documents, libraries, args.per_item), doc_caption(args, libraries))
         print(f'updated {page.relative_to(ROOT)}')
     return 0
 
 
-def doc_table(document: dict, libraries: list[str], args: argparse.Namespace) -> str:
-    """The results as they go into the docs: the timing table without intervals, then allocations."""
-    text = report(document, libraries, args.per_item, args.throughput, interval=False)
-    if document.get('allocations'):
-        text += '\n\n' + allocation_report(document, libraries)
+def doc_table(documents: list[dict], libraries: list[str], per_item: bool = False) -> str:
+    """The results as they go into the docs: the ratios over the runs, then allocations."""
+    text = ratio_table(documents, libraries, per_item)
+    if documents[-1].get('allocations'):
+        text += '\n\n' + allocation_report(documents[-1], libraries)
     return text
 
 
 def doc_caption(args: argparse.Namespace, libraries: list[str]) -> str:
-    """The line under the docs table: units, machine, date, commit and the command that made it."""
-    unit = 'Time per item' if args.per_item else 'Time per iteration'
-    ratio = f'; the ratio is to {libraries[0]}, lower is faster.' if len(libraries) > 1 else '.'
-    command = ['library_compare.py', args.name, '--libraries', ','.join(libraries)]
-    command += [flag for flag, on in (('--per-item', args.per_item), ('--throughput', args.throughput)) if on]
+    """The line under the docs table: what a cell is, machine, date, commit and the command that made it."""
+    what = (f'Time as a ratio to {libraries[0]}, lower is faster: the median of {args.runs} runs, '
+            'then the lowest and highest.')
+    command = ['library_compare.py', args.name, '--libraries', ','.join(libraries), '--runs', str(args.runs)]
+    command += ['--per-item'] if args.per_item else []
     if args.bench_arguments:
         command += ['--bench-arguments', shlex.join(args.bench_arguments)]
-    return caption(f'{unit}{ratio}', shlex.join(command), machine())
+    return caption(what, shlex.join(command), machine())
 
 
 if __name__ == '__main__':
