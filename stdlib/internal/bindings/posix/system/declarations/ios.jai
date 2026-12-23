@@ -696,6 +696,8 @@ CTL_DEBUG_MAXID :: 20;
         xsu_pagesize: u32;
         xsu_encrypted: u32;
     }
+
+    max_align_t :: [16] u8;
 } else {
     TARGET_CPU_X86_64 :: 0x0;
     TARGET_CPU_ARM64 :: 1;

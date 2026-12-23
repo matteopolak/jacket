@@ -734,6 +734,7 @@ CTL_DEBUG_MAXID :: 20;
     getmntinfo64 :: (unknown0: **statfs64, unknown1: s32) -> s32 #c_call #foreign libc;
     statfs_ :: (unknown0: *u8, unknown1: *statfs) -> s32 #c_call #foreign libc "statfs$INODE64";
     statfs64_ :: (unknown0: *u8, unknown1: *statfs64) -> s32 #c_call #foreign libc "statfs64";
+    max_align_t :: [16] u8;
 } else {
     TARGET_CPU_X86_64 :: 0x0;
     TARGET_CPU_ARM64 :: 1;
