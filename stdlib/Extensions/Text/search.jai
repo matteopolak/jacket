@@ -186,11 +186,10 @@ contains :: inline (set: *Byte_Set, byte: u8) -> bool {
 }
 
 // The first byte of the set at or after `start`, or -1.
-find :: no_inline (set: *Byte_Set, text: string, start := 0) -> int {
+find :: (set: *Byte_Set, text: string, start := 0) -> int {
     if set.wide return find_wide(set, text, start);
-    low := set.low[0];
-    high := set.high[0];
-    #insert #run forward_search("in_set(chunk, low, high)", "contains(set, c)");
+
+    return find_in_set(set, text, start);
 }
 
 // The first i at or after `start` where text[i] is in `first` and text[i + gap] is in `second`,
@@ -440,20 +439,191 @@ find_last_finder_body :: inline ($V: Type, finder: *Finder, text: string, end :=
 #insert #run dispatch("find_last_three", "text: string, a: u8, b: u8, c: u8, end := -1", "text, a, b, c, end", "int", "third := c;", backward_search("eq(chunk, a) | eq(chunk, b) | eq(chunk, third)", "c == a || c == b || c == third"), "(ifx end < 0 || end > text.count then text.count else end) < 64");
 #insert #run dispatch("count_byte", "text: string, byte: u8", "text, byte", "int", "", count_loop(), "text.count < 64");
 
-pair_search :: no_inline (text: string, first: *Byte_Set, second: *Byte_Set, gap: int, start: int) -> int {
+// The searches for sets look bytes up in tables, which the x86 baseline has no instruction for, so
+// they come in three versions: SSE4.2, AVX2, and the baseline's, which on x86 tests one bit per
+// byte instead. Elsewhere the baseline has the instruction. They are written out, not generated like
+// the searches above: `String` imports this module, so what runs at compile time here runs in most
+// programs.
+find_in_set_body :: inline ($V: Type, set: *Byte_Set, text: string, start: int) -> int {
+    Bytes :: V;
+    LANES :: V.N;
+    low, high := set.low[0], set.high[0];
+    #insert #run forward_search("in_set(chunk, low, high)", "contains(set, c)");
+}
+
+find_in_set_baseline :: no_inline (set: *Byte_Set, text: string, start: int) -> int {
+    #if X86 {
+        i := max(start, 0);
+
+        while i < text.count {
+            c := text[i];
+            if contains(set, c) return i;
+            i += 1;
+        }
+
+        return -1;
+    } else {
+        return find_in_set_body(u8x16, set, text, start);
+    }
+}
+
+find_in_set_sse42 :: no_inline (set: *Byte_Set, text: string, start: int) -> int #target_features "sse4.2" {
+    return find_in_set_body(u8x16, set, text, start);
+}
+
+find_in_set_avx2 :: no_inline (set: *Byte_Set, text: string, start: int) -> int #target_features "avx2" {
+    if text.count - max(start, 0) < 64 return find_in_set_sse42(set, text, start);
+    return find_in_set_body(u8x32, set, text, start);
+}
+
+find_in_set_table: type_of(find_in_set_baseline) = find_in_set_first;
+
+find_in_set_first :: (set: *Byte_Set, text: string, start: int) -> int {
+    find_in_set_table = pick_target(find_in_set_baseline, sse42 = find_in_set_sse42, avx2 = find_in_set_avx2);
+    return find_in_set_table(set, text, start);
+}
+
+find_in_set :: (set: *Byte_Set, text: string, start: int) -> int {
+    return find_in_set_table(set, text, start);
+}
+
+pair_search_body :: inline ($V: Type, text: string, first: *Byte_Set, second: *Byte_Set, gap: int, start: int) -> int {
+    Bytes :: V;
+    LANES :: V.N;
     low_a, high_a := first.low[0], first.high[0];
     low_b, high_b := second.low[0], second.high[0];
+
     #insert #run forward_search("in_set(chunk, low_a, high_a) & in_set(load(Bytes, at + gap), low_b, high_b)", "contains(first, c) && contains(second, text.data[i + gap])");
 }
 
-triple_search :: no_inline (text: string, first: *Byte_Set, second: *Byte_Set, third: *Byte_Set, gap_2: int, gap_3: int, start: int) -> int {
+pair_search_baseline :: no_inline (text: string, first: *Byte_Set, second: *Byte_Set, gap: int, start: int) -> int {
+    #if X86 {
+        i := max(start, 0);
+
+        while i < text.count {
+            c := text[i];
+            if contains(first, c) && contains(second, text.data[i + gap]) return i;
+            i += 1;
+        }
+
+        return -1;
+    } else {
+        return pair_search_body(u8x16, text, first, second, gap, start);
+    }
+}
+
+pair_search_sse42 :: no_inline (text: string, first: *Byte_Set, second: *Byte_Set, gap: int, start: int) -> int #target_features "sse4.2" {
+    return pair_search_body(u8x16, text, first, second, gap, start);
+}
+
+pair_search_avx2 :: no_inline (text: string, first: *Byte_Set, second: *Byte_Set, gap: int, start: int) -> int #target_features "avx2" {
+    if text.count - max(start, 0) < 64 return pair_search_sse42(text, first, second, gap, start);
+    return pair_search_body(u8x32, text, first, second, gap, start);
+}
+
+pair_search_table: type_of(pair_search_baseline) = pair_search_first;
+
+pair_search_first :: (text: string, first: *Byte_Set, second: *Byte_Set, gap: int, start: int) -> int {
+    pair_search_table = pick_target(pair_search_baseline, sse42 = pair_search_sse42, avx2 = pair_search_avx2);
+    return pair_search_table(text, first, second, gap, start);
+}
+
+pair_search :: (text: string, first: *Byte_Set, second: *Byte_Set, gap: int, start: int) -> int {
+    return pair_search_table(text, first, second, gap, start);
+}
+
+triple_search_body :: inline ($V: Type, text: string, first: *Byte_Set, second: *Byte_Set, third: *Byte_Set, gap_2: int, gap_3: int, start: int) -> int {
+    Bytes :: V;
+    LANES :: V.N;
     low_a, high_a := first.low[0], first.high[0];
     low_b, high_b := second.low[0], second.high[0];
     low_c, high_c := third.low[0], third.high[0];
+
     #insert #run forward_search("in_set(chunk, low_a, high_a) & in_set(load(Bytes, at + gap_2), low_b, high_b) & in_set(load(Bytes, at + gap_3), low_c, high_c)", "contains(first, c) && contains(second, text.data[i + gap_2]) && contains(third, text.data[i + gap_3])");
 }
 
-in_set :: inline (chunk: Bytes, low: Bytes, high: Bytes) -> Mask(u8, LANES) {
+triple_search_baseline :: no_inline (text: string, first: *Byte_Set, second: *Byte_Set, third: *Byte_Set, gap_2: int, gap_3: int, start: int) -> int {
+    #if X86 {
+        i := max(start, 0);
+
+        while i < text.count {
+            c := text[i];
+            if contains(first, c) && contains(second, text.data[i + gap_2]) && contains(third, text.data[i + gap_3]) return i;
+            i += 1;
+        }
+
+        return -1;
+    } else {
+        return triple_search_body(u8x16, text, first, second, third, gap_2, gap_3, start);
+    }
+}
+
+triple_search_sse42 :: no_inline (text: string, first: *Byte_Set, second: *Byte_Set, third: *Byte_Set, gap_2: int, gap_3: int, start: int) -> int #target_features "sse4.2" {
+    return triple_search_body(u8x16, text, first, second, third, gap_2, gap_3, start);
+}
+
+triple_search_avx2 :: no_inline (text: string, first: *Byte_Set, second: *Byte_Set, third: *Byte_Set, gap_2: int, gap_3: int, start: int) -> int #target_features "avx2" {
+    if text.count - max(start, 0) < 64 return triple_search_sse42(text, first, second, third, gap_2, gap_3, start);
+    return triple_search_body(u8x32, text, first, second, third, gap_2, gap_3, start);
+}
+
+triple_search_table: type_of(triple_search_baseline) = triple_search_first;
+
+triple_search_first :: (text: string, first: *Byte_Set, second: *Byte_Set, third: *Byte_Set, gap_2: int, gap_3: int, start: int) -> int {
+    triple_search_table = pick_target(triple_search_baseline, sse42 = triple_search_sse42, avx2 = triple_search_avx2);
+    return triple_search_table(text, first, second, third, gap_2, gap_3, start);
+}
+
+triple_search :: (text: string, first: *Byte_Set, second: *Byte_Set, third: *Byte_Set, gap_2: int, gap_3: int, start: int) -> int {
+    return triple_search_table(text, first, second, third, gap_2, gap_3, start);
+}
+
+find_wide_body :: inline ($V: Type, set: *Byte_Set, text: string, start: int) -> int {
+    Bytes :: V;
+    LANES :: V.N;
+    low0, low1 := set.low[0], set.low[1];
+    high0, high1 := set.high[0], set.high[1];
+
+    #insert #run forward_search("ne((lookup(low0, chunk & 15) & lookup(high0, chunk >> 4)) | (lookup(low1, chunk & 15) & lookup(high1, chunk >> 4)), 0)", "contains(set, c)");
+}
+
+find_wide_baseline :: no_inline (set: *Byte_Set, text: string, start: int) -> int {
+    #if X86 {
+        i := max(start, 0);
+
+        while i < text.count {
+            c := text[i];
+            if contains(set, c) return i;
+            i += 1;
+        }
+
+        return -1;
+    } else {
+        return find_wide_body(u8x16, set, text, start);
+    }
+}
+
+find_wide_sse42 :: no_inline (set: *Byte_Set, text: string, start: int) -> int #target_features "sse4.2" {
+    return find_wide_body(u8x16, set, text, start);
+}
+
+find_wide_avx2 :: no_inline (set: *Byte_Set, text: string, start: int) -> int #target_features "avx2" {
+    if text.count - max(start, 0) < 64 return find_wide_sse42(set, text, start);
+    return find_wide_body(u8x32, set, text, start);
+}
+
+find_wide_table: type_of(find_wide_baseline) = find_wide_first;
+
+find_wide_first :: (set: *Byte_Set, text: string, start: int) -> int {
+    find_wide_table = pick_target(find_wide_baseline, sse42 = find_wide_sse42, avx2 = find_wide_avx2);
+    return find_wide_table(set, text, start);
+}
+
+find_wide :: (set: *Byte_Set, text: string, start: int) -> int {
+    return find_wide_table(set, text, start);
+}
+
+in_set :: inline (chunk: Vector(u8, $N), low: u8x16, high: u8x16) -> Mask(u8, N) {
     return ne(lookup(low, chunk & 15) & lookup(high, chunk >> 4), 0);
 }
 
@@ -466,17 +636,13 @@ triple_bytes_search :: no_inline (text: string, a: u8, b: u8, c3: u8, gap_2: int
     #insert #run forward_search("eq(chunk, a) & eq(load(Bytes, at + gap_2), b) & eq(load(Bytes, at + gap_3), c3)", "c == a && text.data[i + gap_2] == b && text.data[i + gap_3] == c3");
 }
 
-find_wide :: (set: *Byte_Set, text: string, start: int) -> int {
-    low0, low1 := set.low[0], set.low[1];
-    high0, high1 := set.high[0], set.high[1];
-    #insert #run forward_search("ne((lookup(low0, chunk & 15) & lookup(high0, chunk >> 4)) | (lookup(low1, chunk & 15) & lookup(high1, chunk >> 4)), 0)", "(set.bits[c >> 3] & (1 << (c & 7))) != 0");
-}
-
 #import "Basic";
 #import "Extensions/SIMD";
 
 Bytes :: u8x16;
 LANES :: 16;
+
+X86 :: CPU == .X64 || ARCHITECTURE == .X86;
 
 // The chunked loop shared by the forward byte searches: `test` makes a Mask from `chunk` (which
 // was loaded from `at`), and `scalar` tests one byte `c` (text[i]). The last partial chunk is read again overlapping the one before.

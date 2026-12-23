@@ -115,6 +115,94 @@ bytes :: () {
     }
 }
 
+// Random bytes, half of them from a small pool so that matches are common; the pool reaches both
+// halves of the byte range.
+set_bytes :: (count: int, pool: [] u8) -> [] u8 {
+    bytes := NewArray(count, u8,, temp);
+
+    for *bytes {
+        roll := random_get();
+        it.* = ifx roll % 2 then pool[(roll >> 8) % cast(u64) pool.count] else cast,trunc(u8) (roll >> 16);
+    }
+
+    return bytes;
+}
+
+// The three versions of each search over sets, and the public procedures, against the plain loop
+// over the same random input.
+sets :: () {
+    avx2 := CPU != .X64 || cpu_features().avx2;
+    sse42 := CPU != .X64 || cpu_features().sse42;
+
+    for round: 0..400 {
+        pool := set_bytes(1 + cast(int) (random_get() % 24), .[0]);
+        // Few members, or enough high nibbles for the two-table form.
+        members := ifx round % 4 == 0 then set_bytes(12 + cast(int) (random_get() % 40), pool) else set_bytes(1 + cast(int) (random_get() % 6), pool);
+        first := make_byte_set(members);
+        second := make_byte_set(set_bytes(1 + cast(int) (random_get() % 5), pool));
+        third := make_byte_set(set_bytes(2 + cast(int) (random_get() % 5), pool));
+        size := cast(int) (random_get() % 400);
+        text := cast(string) set_bytes(size, pool);
+        gap := 1 + cast(int) (random_get() % 3);
+        gap_3 := gap + 1 + cast(int) (random_get() % 3);
+
+        start := 0;
+
+        while start <= size + 1 {
+            what := tprint("round %, % bytes from %", round, size, start);
+
+            naive :: (text: string, sets: [] *Byte_Set, gaps: [] int, start: int) -> int {
+                for i: max(start, 0)..text.count - 1 - gaps[gaps.count - 1] {
+                    hit := true;
+                    for sets if !contains(it, text[i + gaps[it_index]]) hit = false;
+                    if hit return i;
+                }
+
+                return -1;
+            }
+
+            one := naive(text, .[*first], .[0], start);
+
+            check(find(*first, text, start) == one, tprint("set find %", what));
+
+            if first.wide {
+                check(find_wide_baseline(*first, text, start) == one, tprint("wide baseline %", what));
+                check(!sse42 || find_wide_sse42(*first, text, start) == one, tprint("wide sse42 %", what));
+                check(!avx2 || find_wide_avx2(*first, text, start) == one, tprint("wide avx2 %", what));
+            } else {
+                check(find_in_set_baseline(*first, text, start) == one, tprint("set baseline %", what));
+                check(!sse42 || find_in_set_sse42(*first, text, start) == one, tprint("set sse42 %", what));
+                check(!avx2 || find_in_set_avx2(*first, text, start) == one, tprint("set avx2 %", what));
+            }
+
+            two := naive(text, .[*first, *second], .[0, gap], start);
+
+            check(find_pair(*first, *second, gap, text, start) == two, tprint("pair %", what));
+
+            three := naive(text, .[*first, *second, *third], .[0, gap, gap_3], start);
+
+            check(find_triple(*first, *second, *third, gap, gap_3, text, start) == three, tprint("triple %", what));
+
+            if !first.wide {
+                bounded := text;
+                bounded.count = max(size - gap, 0);
+                check(pair_search_baseline(bounded, *first, *second, gap, start) == two, tprint("pair baseline %", what));
+                check(!sse42 || pair_search_sse42(bounded, *first, *second, gap, start) == two, tprint("pair sse42 %", what));
+                check(!avx2 || pair_search_avx2(bounded, *first, *second, gap, start) == two, tprint("pair avx2 %", what));
+
+                bounded.count = max(size - gap_3, 0);
+                check(triple_search_baseline(bounded, *first, *second, *third, gap, gap_3, start) == three, tprint("triple baseline %", what));
+                check(!sse42 || triple_search_sse42(bounded, *first, *second, *third, gap, gap_3, start) == three, tprint("triple sse42 %", what));
+                check(!avx2 || triple_search_avx2(bounded, *first, *second, *third, gap, gap_3, start) == three, tprint("triple avx2 %", what));
+            }
+
+            start += ifx start < 70 then 1 else 13;
+        }
+
+        reset_temporary_storage();
+    }
+}
+
 // A run of more than 255 chunks of the same byte fills the u8 counters of the count kernels.
 long_runs :: () {
     for size: s64.[255 * 32 + 5, 255 * 16 * 3, 70_000] {
@@ -170,6 +258,7 @@ main :: () {
     bytes();
     long_runs();
     substrings();
+    sets();
 
     if failures {
         print("% failures\n", failures);

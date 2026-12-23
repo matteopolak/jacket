@@ -106,6 +106,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - **Breaking:** `GLhandleARB` of `GL` is a `u32` on Linux and Windows, as in the OpenGL headers.
 - **Breaking:** `CAMetalLayer`'s `presentsWithTransaction`, `EDRMetadata`, `developerHUDProperties` and `preferredDevice` are procedures of `Metal` that take the layer.
 - `Bindings_Generator` leaves out the comments of Apple SDK headers unless `keep_apple_sdk_comments` is set.
+- Byte-set and regex searches on x86-64 use SSE4.2 or AVX2 when the processor has them.
 
 #### Tools and editors
 
@@ -164,6 +165,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Indexing a view with a negative count fails the bounds check on every backend.
 - On Apple arm64, `-backend direct` passes packed float structs on the stack as C does.
 - On Windows, relative source paths and `#filepath` work where real paths cannot be resolved, as in sandboxes.
+- `#target_features` procedures now get SIMD table lookups and SHA instructions from inline procedures.
 
 #### Standard library
 
