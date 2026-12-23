@@ -5,7 +5,6 @@
 //! command, the packaging and signing), not bionic, which only a real NDK has. The SDK tools
 //! are the real ones from `ANDROID_HOME`.
 #![cfg(unix)]
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::Command;
 
@@ -39,8 +38,7 @@ fn fake_ndk(root: &Path) {
 
     std::fs::create_dir_all(&bin).unwrap();
     std::fs::create_dir_all(llvm.join("sysroot")).unwrap();
-    std::fs::write(bin.join("clang"), CLANG).unwrap();
-    std::fs::set_permissions(bin.join("clang"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    test_support::program::write(bin.join("clang"), CLANG);
 }
 
 /// The Android SDK `ANDROID_HOME` names. Without one the test says it is skipped, and on a host

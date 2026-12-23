@@ -1,6 +1,5 @@
 //! Declared golden deadlines reach the actual runner, including interpreter execution.
 #![cfg(unix)]
-use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
 
 use test_support::TempDir;
@@ -45,11 +44,10 @@ fn declared_golden_timeout_is_enforced_in_native_and_interpreter_modes() {
 
         let compiler = project.join("jaic");
 
-        std::fs::write(&compiler, COMPILER).unwrap();
-        std::fs::set_permissions(&compiler, std::fs::Permissions::from_mode(0o755)).unwrap();
+        test_support::program::write(&compiler, COMPILER);
         let jacket = project.join("jacket");
 
-        std::fs::copy(env!("CARGO_BIN_EXE_jacket"), &jacket).unwrap();
+        test_support::program::copy(env!("CARGO_BIN_EXE_jacket"), &jacket);
         let mut command = Command::new(jacket);
 
         command

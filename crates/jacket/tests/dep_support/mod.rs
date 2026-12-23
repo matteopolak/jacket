@@ -286,7 +286,6 @@ pub(crate) fn run_in(dir: &Path, root: &Path, args: &[&str], env: &[(&str, &str)
 /// first on `PATH`; returns that `PATH` for `jacket_env`.
 #[cfg(unix)]
 pub(crate) fn git_shim(root: &Path, before: &str) -> String {
-    use std::os::unix::fs::PermissionsExt;
     let real = Command::new("sh")
         .args(["-c", "command -v git"])
         .output()
@@ -297,15 +296,13 @@ pub(crate) fn git_shim(root: &Path, before: &str) -> String {
     std::fs::create_dir_all(&bin).unwrap();
     let script = bin.join("git");
 
-    std::fs::write(
+    test_support::program::write(
         &script,
         format!(
             "#!/bin/sh\nREAL={real}\nSHIM_DIR={}\n{before}\nexec \"$REAL\" \"$@\"\n",
             bin.display()
         ),
-    )
-    .unwrap();
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    );
     let real_dir = Path::new(&real)
         .parent()
         .map_or(String::new(), |p| p.display().to_string());

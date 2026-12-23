@@ -1,7 +1,6 @@
 //! `jacket fmt` starts `jaifmt` with the arguments as written and its exit status, and reads no
 //! configuration itself.
 #![cfg(unix)]
-use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
 
 use test_support::TempDir;
@@ -14,17 +13,14 @@ fn fmt_forwards_every_argument_and_the_exit_status() {
     std::fs::create_dir_all(&bin).expect("create the archive directory");
     let jacket = bin.join("jacket");
 
-    std::fs::copy(env!("CARGO_BIN_EXE_jacket"), &jacket).expect("copy jacket");
+    test_support::program::copy(env!("CARGO_BIN_EXE_jacket"), &jacket);
     let stand_in = bin.join("jaifmt");
 
     // Prints its arguments one per line and the working directory, then exits with 1.
-    std::fs::write(
+    test_support::program::write(
         &stand_in,
         "#!/bin/sh\nfor a in \"$@\"; do echo \"arg:$a\"; done\npwd\nexit 1\n",
-    )
-    .expect("write the stand-in");
-    std::fs::set_permissions(&stand_in, std::fs::Permissions::from_mode(0o755))
-        .expect("make it run");
+    );
     let project = root.join("project");
 
     std::fs::create_dir_all(project.join("src")).expect("create the project");

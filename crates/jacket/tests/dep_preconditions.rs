@@ -328,13 +328,10 @@ fn a_refused_login_says_so_and_names_the_address() {
     let (project, _) = released();
     let ssh = project.root.join("fake-ssh");
 
-    std::fs::write(
+    test_support::program::write(
         &ssh,
         "#!/bin/sh\necho 'git@example.invalid: Permission denied (publickey).' >&2\nexit 255\n",
-    )
-    .unwrap();
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(&ssh, std::fs::Permissions::from_mode(0o755)).unwrap();
+    );
     let url = "git@example.invalid:someone/lib.git";
     let run = project.jacket_env(
         &["dep", "add", &format!("{url}@v1")],
@@ -366,16 +363,13 @@ fn ssh_from_the_projects_git_config_runs_without_prompting() {
     let log = project.root.join("ssh-args");
     let ssh = project.root.join("logging-ssh");
 
-    std::fs::write(
+    test_support::program::write(
         &ssh,
         format!(
             "#!/bin/sh\necho \"$@\" > {}\necho 'denied: Permission denied (publickey).' >&2\nexit 255\n",
             log.display()
         ),
-    )
-    .unwrap();
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(&ssh, std::fs::Permissions::from_mode(0o755)).unwrap();
+    );
     dep_support::git(
         &project.dir,
         &["config", "core.sshCommand", ssh.to_str().unwrap()],

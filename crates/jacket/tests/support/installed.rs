@@ -24,10 +24,10 @@ pub(crate) fn archive(root: &Path) -> PathBuf {
     let bin = root.join("archive");
 
     std::fs::create_dir_all(&bin).expect("create the archive directory");
-    std::fs::copy(&jaic, bin.join(format!("jaic{suffix}"))).expect("copy jaic");
+    test_support::program::copy(&jaic, bin.join(format!("jaic{suffix}")));
     let jacket = bin.join(format!("jacket{suffix}"));
 
-    std::fs::copy(env!("CARGO_BIN_EXE_jacket"), &jacket).expect("copy jacket");
+    test_support::program::copy(env!("CARGO_BIN_EXE_jacket"), &jacket);
     jacket
 }
 

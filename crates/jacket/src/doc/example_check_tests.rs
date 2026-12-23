@@ -221,8 +221,6 @@ fn an_example_without_a_timeout_gets_the_default() {
 #[cfg(unix)]
 #[test]
 fn a_shard_that_hangs_outside_its_programs_is_stopped() {
-    use std::os::unix::fs::PermissionsExt;
-
     let Some(runtime) = runtime() else {
         return;
     };
@@ -230,8 +228,7 @@ fn a_shard_that_hangs_outside_its_programs_is_stopped() {
     // A `node` that never answers: the bound is the programs' limits and one second.
     let node = work.join("node");
 
-    std::fs::write(&node, "#!/bin/sh\nexec sleep 30\n").unwrap();
-    std::fs::set_permissions(&node, std::fs::Permissions::from_mode(0o755)).unwrap();
+    test_support::program::write(&node, "#!/bin/sh\nexec sleep 30\n");
     let error = browser(
         &node,
         &runtime,

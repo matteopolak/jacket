@@ -20,7 +20,7 @@ impl Machine {
             .join("bin")
             .join(format!("jacket{}", std::env::consts::EXE_SUFFIX));
 
-        std::fs::copy(env!("CARGO_BIN_EXE_jacket"), exe).unwrap();
+        test_support::program::copy(env!("CARGO_BIN_EXE_jacket"), exe);
         Machine {
             dir,
         }
@@ -104,13 +104,11 @@ fn toolchain_add_with_an_unwritable_cache_names_the_folder_and_the_variable() {
     let machine = Machine::new("cache");
 
     // A file where the cache folder should be.
-    use std::os::unix::fs::PermissionsExt;
 
     for tool in ["curl", "tar"] {
         let stub = machine.path().join(tool);
 
-        std::fs::write(&stub, "#!/bin/sh\nexit 0\n").unwrap();
-        std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+        test_support::program::write(&stub, "#!/bin/sh\nexit 0\n");
     }
 
     let blocker = machine.dir.join("blocker");
@@ -174,11 +172,9 @@ fn test_with_a_runner_that_is_not_installed_stops_before_building() {
 
 #[cfg(unix)]
 fn stub(machine: &Machine, tool: &str) {
-    use std::os::unix::fs::PermissionsExt;
     let path = machine.path().join(tool);
 
-    std::fs::write(&path, "#!/bin/sh\nexit 0\n").unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    test_support::program::write(&path, "#!/bin/sh\nexit 0\n");
 }
 
 /// A `jaifmt` on `PATH` is not used when none sits beside `jacket`: the command fails with the

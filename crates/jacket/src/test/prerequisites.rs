@@ -820,8 +820,6 @@ mod local_prerequisite_tests {
     #[cfg(unix)]
     #[test]
     fn a_failed_setup_skips_the_tests_that_need_it_only_when_allowed() {
-        use std::os::unix::fs::PermissionsExt;
-
         let root = std::env::temp_dir().join(format!("jacket-refused-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let stdlib = root.join("stdlib");
@@ -831,8 +829,7 @@ mod local_prerequisite_tests {
 
         let program = root.join("tools/download.sh");
 
-        std::fs::write(&program, "#!/bin/sh\necho 'HTTP Error 403' >&2\nexit 1\n").unwrap();
-        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        test_support::program::write(&program, "#!/bin/sh\necho 'HTTP Error 403' >&2\nexit 1\n");
         let setups = jacket_config::parse(
             "[[test.setup]]\nname = \"the downloaded cases\"\nrun = \"tools/download.sh\"\n\
              mentions = [\"downloaded/\"]\noutputs = [\"downloaded/cases\"]\n",

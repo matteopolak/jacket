@@ -1224,16 +1224,13 @@ mod tests {
     /// A compiler that prints `discovered` and, told to wait for arguments, does not end.
     #[cfg(unix)]
     fn waiting_jaic(dir: &Path) -> PathBuf {
-        use std::os::unix::fs::PermissionsExt;
         std::fs::create_dir_all(dir).unwrap();
         let jaic = dir.join("jaic");
 
-        std::fs::write(
+        test_support::program::write(
             &jaic,
             "#!/bin/sh\nprintf '\\002discovered\\003'\ncase \"$*\" in *--args-from*) exec sleep 30;; esac\n",
-        )
-        .unwrap();
-        std::fs::set_permissions(&jaic, std::fs::Permissions::from_mode(0o755)).unwrap();
+        );
         jaic
     }
 

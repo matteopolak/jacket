@@ -1,7 +1,6 @@
 //! The doc examples and golden programs of a library are built as one program, run one case per
 //! process, and a case that does not compile is built alone without hiding the others.
 #![cfg(unix)]
-use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
 
 use test_support::TempDir;
@@ -51,11 +50,10 @@ fn run(mode: &[&str]) -> (Vec<serde_json::Value>, Vec<Vec<String>>, String) {
     std::fs::write(&module, "// documented\n").unwrap();
     let compiler = root.join("jaic");
 
-    std::fs::write(&compiler, COMPILER).unwrap();
-    std::fs::set_permissions(&compiler, std::fs::Permissions::from_mode(0o755)).unwrap();
+    test_support::program::write(&compiler, COMPILER);
     let jacket = root.join("jacket");
 
-    std::fs::copy(env!("CARGO_BIN_EXE_jacket"), &jacket).unwrap();
+    test_support::program::copy(env!("CARGO_BIN_EXE_jacket"), &jacket);
     let fence = |body: &str| format!("```jai\\n{body}\\n```\\n");
     let record = format!(
         "{}\t3\tone\tOne.\\n{}\n{}\t9\ttwo\tTwo.\\n{}\n{}\t15\tthree\tThree.\\n{}\n{}\t21\tfour\tFour.\\n{}\n",
@@ -198,11 +196,10 @@ fn golden_programs_share_one_build_and_each_checks_its_own_output() {
 
     let compiler = root.join("jaic");
 
-    std::fs::write(&compiler, COMPILER).unwrap();
-    std::fs::set_permissions(&compiler, std::fs::Permissions::from_mode(0o755)).unwrap();
+    test_support::program::write(&compiler, COMPILER);
     let jacket = root.join("jacket");
 
-    std::fs::copy(env!("CARGO_BIN_EXE_jacket"), &jacket).unwrap();
+    test_support::program::copy(env!("CARGO_BIN_EXE_jacket"), &jacket);
     let log = root.join("args.jsonl");
     let libraries = root.join("libraries");
 

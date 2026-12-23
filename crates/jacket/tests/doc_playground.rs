@@ -19,9 +19,9 @@ fn install(temp: &TempDir) -> PathBuf {
         let to = dir.join(tool.file_name().unwrap());
 
         // A link to the file would make `jacket` find its real folder, not this one.
-        std::fs::hard_link(tool, &to)
-            .or_else(|_| std::fs::copy(tool, &to).map(|_| ()))
-            .unwrap();
+        if std::fs::hard_link(tool, &to).is_err() {
+            test_support::program::copy(tool, &to);
+        }
     }
 
     dir

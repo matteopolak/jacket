@@ -2,7 +2,6 @@
 //! first root that fails.
 #![cfg(unix)]
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::Command;
 
@@ -14,15 +13,13 @@ fn run(roots: &str) -> (bool, String) {
     let stub = dir.join("jacket");
     let log = dir.join("calls.txt");
 
-    std::fs::write(
+    test_support::program::write(
         &stub,
         format!(
             "#!/bin/sh\nprintf '%s|' \"$(basename \"$PWD\")\" >> '{log}'\nprintf '[%s]' \"$@\" >> '{log}'\necho >> '{log}'\n[ \"$FAIL_ROOT\" != \"$(basename \"$PWD\")\" ]\n",
             log = log.display()
         ),
-    )
-    .unwrap();
-    std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+    );
     std::fs::write(dir.join("roots.txt"), roots).unwrap();
 
     for root in ["Alpha", "Beta", "Gamma"] {

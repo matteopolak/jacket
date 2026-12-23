@@ -1,7 +1,6 @@
 //! A controlled compiler fixture proves selection, build arguments and execution routing
 //! together, without compiling or executing a foreign native binary.
 #![cfg(unix)]
-use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
 
 use test_support::TempDir;
@@ -51,11 +50,10 @@ fn fixture() -> (TempDir, std::path::PathBuf) {
     std::fs::write(root.join("stdlib/prelude/module.jai"), "").unwrap();
     let compiler = root.join("jaic");
 
-    std::fs::write(&compiler, COMPILER).unwrap();
-    std::fs::set_permissions(&compiler, std::fs::Permissions::from_mode(0o755)).unwrap();
+    test_support::program::write(&compiler, COMPILER);
     let jacket = root.join("jacket");
 
-    std::fs::copy(env!("CARGO_BIN_EXE_jacket"), &jacket).unwrap();
+    test_support::program::copy(env!("CARGO_BIN_EXE_jacket"), &jacket);
     (root, jacket)
 }
 

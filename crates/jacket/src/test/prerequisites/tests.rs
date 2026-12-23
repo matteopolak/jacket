@@ -361,8 +361,6 @@ fn a_test_file_is_read_once_for_every_setup_and_phase() {
 #[cfg(unix)]
 #[test]
 fn a_program_that_is_not_a_python_script_runs_as_it_is() {
-    use std::os::unix::fs::PermissionsExt;
-
     let root = std::env::temp_dir().join(format!("jacket-program-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let stdlib = root.join("stdlib");
@@ -372,12 +370,10 @@ fn a_program_that_is_not_a_python_script_runs_as_it_is() {
 
     let program = root.join("tools/make.sh");
 
-    std::fs::write(
+    test_support::program::write(
         &program,
         "#!/bin/sh\nmkdir -p target/made && echo \"$1 $MADE_BY\" > target/made/out\n",
-    )
-    .unwrap();
-    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    );
     let setups = setup(
         "[[test.setup]]\nname = \"made data\"\nrun = \"tools/make.sh\"\nargs = [\"hello\"]\n\
          mentions = [\"made/\"]\noutputs = [\"made/out\"]\nenv = { MADE_BY = \"{project}\" }\n",

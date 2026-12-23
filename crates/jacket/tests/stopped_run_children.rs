@@ -1,7 +1,6 @@
 //! Stopping `jacket test` stops the compiler and the programs it started, not only itself.
 // Ours: a run that is interrupted or killed must not leave a compiler allocating in the background.
 #![cfg(unix)]
-use std::os::unix::fs::PermissionsExt;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -59,9 +58,8 @@ fn run_and_stop(command: &[&str], signal: &str) {
     let jacket = project.join("jacket");
     let pid_file = project.join("compiler.pid");
 
-    std::fs::write(&compiler, COMPILER).unwrap();
-    std::fs::set_permissions(&compiler, std::fs::Permissions::from_mode(0o755)).unwrap();
-    std::fs::copy(env!("CARGO_BIN_EXE_jacket"), &jacket).unwrap();
+    test_support::program::write(&compiler, COMPILER);
+    test_support::program::copy(env!("CARGO_BIN_EXE_jacket"), &jacket);
 
     let mut run = Command::new(&jacket)
         .args(command)

@@ -224,15 +224,13 @@ fn a_range_in_the_middle_of_a_statement_formats_only_that_statement() {
 /// A stand-in `jaifmt` that records its arguments in `args` next to it, then runs `body`.
 #[cfg(unix)]
 fn stand_in(dir: &Path, body: &str) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt;
     let path = dir.join("fake-jaifmt");
     let script = format!(
         "#!/bin/sh\nif [ \"$1\" = \"--is-ignored\" ]; then exit 1; fi\necho \"$@\" > \"{}\"\n{body}\n",
         dir.join("args").display()
     );
 
-    std::fs::write(&path, script).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    test_support::program::write(&path, script);
     path
 }
 

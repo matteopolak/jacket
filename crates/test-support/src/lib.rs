@@ -4,6 +4,7 @@
 //! - [`dap`]: a Debug Adapter Protocol client for tests of `-debug_compile_time`.
 //! - [`determinism`]: run `jaic` under several symbol-number scrambles and compare.
 //! - [`no_access`]: address space that faults on every access, for wild-pointer tests.
+//! - [`program`]: put a program in place and run it at once.
 //! - [`process`]: run a child process and fail with its output unless it succeeds.
 //! - [`toolchain`]: find clang, `wasm-ld`, `node` and MinGW, and skip a test when one is absent.
 //! - [`repo`]: paths inside the repository.
@@ -80,6 +81,7 @@ pub mod layout;
 pub mod no_access;
 pub mod plugin;
 pub mod process;
+pub mod program;
 pub mod repo;
 pub mod snapshot;
 pub mod status;

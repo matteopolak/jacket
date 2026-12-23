@@ -72,12 +72,9 @@ fn tool(name: &str, args: &[&std::ffi::OsStr]) -> String {
 }
 
 fn script(dir: &Path, name: &str, text: &str) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt;
-
     let path = dir.join(name);
 
-    std::fs::write(&path, text).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    test_support::program::write(&path, text);
     path
 }
 

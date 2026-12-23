@@ -846,12 +846,10 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_node_older_than_24_is_skipped_with_a_note() {
-        use std::os::unix::fs::PermissionsExt;
-
         let dir = crate::tmp::TempDir::new("toolchain-old-node");
-        let node = dir.write("node", "#!/bin/sh\necho v22.23.1\n");
+        let node = dir.join("node");
 
-        std::fs::set_permissions(&node, std::fs::Permissions::from_mode(0o755)).unwrap();
+        crate::program::write(&node, "#!/bin/sh\necho v22.23.1\n");
         assert!(!node_is_new_enough(&node, false));
         assert!(std::panic::catch_unwind(|| node_is_new_enough(&node, true)).is_err());
     }
