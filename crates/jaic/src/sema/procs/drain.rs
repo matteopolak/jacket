@@ -165,8 +165,19 @@ impl Compiler {
             else {
                 continue;
             };
-            let (decl, index, scope) = (decl.clone(), *index, entity.scope);
-            let is_proc = index == 0
+            let scope = self.scope(entity.scope);
+
+            // Asked first: reading the value of a module's declaration would parse it.
+            if Some(scope.module) != self.ns.main_module
+                || !matches!(
+                    scope.kind,
+                    crate::sema::scope::ScopeKind::Module | crate::sema::scope::ScopeKind::File
+                )
+            {
+                continue;
+            }
+
+            let is_proc = *index == 0
                 && decl.names.len() == 1
                 && decl.value.get().is_some_and(|value| {
                     matches!(
@@ -175,16 +186,7 @@ impl Compiler {
                     )
                 });
 
-            if !is_proc
-                || !matches!(
-                    self.scope(scope).kind,
-                    crate::sema::scope::ScopeKind::Module | crate::sema::scope::ScopeKind::File
-                )
-            {
-                continue;
-            }
-
-            if Some(self.scope(scope).module) != self.ns.main_module {
+            if !is_proc {
                 continue;
             }
 

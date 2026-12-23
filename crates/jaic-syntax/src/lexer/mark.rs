@@ -1,7 +1,8 @@
-//! Where a lazily lexed file can go back to: just after each `{`, to step over its body.
-use super::Tok;
+//! Where a lazily lexed file can go back to: just after each `{`, to step over its body. Also
+//! the values it steps over.
 use super::punct::P;
 use super::scan::Lexer;
+use super::{Tok, Token};
 
 /// How many of the innermost entries of `braces` a [`Mark`] keeps: the most `}` that can
 /// be lexed after a `{` for the lexer to go back to it.
@@ -120,5 +121,30 @@ impl Lexer<'_> {
         }
 
         Some(end)
+    }
+
+    /// Steps over what is left of the value whose first tokens are `made`, the last ones lexed,
+    /// up to the `;` that ends it, which is not made: where the value ends. `None`, with nothing
+    /// changed, when that is not one a scan can find (`skip::skip_rest_of_value`).
+    pub(super) fn skip_rest_of_value(
+        &mut self,
+        made: &[Token],
+        depth: usize,
+        reject: &[&str],
+        suffix: &[&str],
+    ) -> Option<usize> {
+        self.at = super::skip::skip_rest_of_value(self.src, self.at, depth, reject, suffix)?;
+
+        // `track_brace` follows the braces of the tokens made, whose `}` are stepped over.
+        let count = |p| made.iter().filter(|t| t.tok == Tok::Punct(p)).count();
+        let open = count(P::LBrace) + count(P::DotBrace) - count(P::RBrace);
+
+        for _ in 0..open {
+            self.track_brace(P::RBrace);
+        }
+
+        self.chain = super::platform_skip::Chain::None;
+
+        Some(self.at)
     }
 }

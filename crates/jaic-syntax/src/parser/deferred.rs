@@ -3,8 +3,8 @@
 //! `parse_file_for_target` reads the standard library, which is tested to parse on every
 //! platform, and most of whose declarations a program never uses. It steps over each procedure
 //! body from its `{` to the matching `}` in the token list, and over the value of each constant
-//! declared at file level (`name :: value;`), and keeps where they are in the text. The body or
-//! value is lexed again and parsed the first time anything asks for it
+//! and variable declared at file level (`name :: value;`, `name: Type = value;`), and keeps
+//! where they are in the text. The body or value is lexed again and parsed the first time anything asks for it
 //! ([`crate::ast::ProcLit::body`], [`crate::ast::DeclValue::get`]), with the parser state the
 //! file's parse had there, so the tree is the one a full parse builds (apart from `AstId`s,
 //! which are numbered in creation order). Keeping the text rather than the file's tokens costs
@@ -15,7 +15,7 @@ use std::sync::{Arc, OnceLock};
 use super::{PResult, Parser, PlatformTarget};
 use crate::ast::{Block, CheckBits, Decl, DeclKind, Expr, ParsedLeniency};
 use crate::diagnostics::Diagnostic;
-use crate::lexer::{P, Tok};
+use crate::lexer::{P, Tok, Token};
 use crate::source::{FileId, Span};
 
 /// The text of a file whose bodies and values are parsed on first use, shared by them.
@@ -266,14 +266,16 @@ impl DeferredBody {
     }
 }
 
-/// The value of a constant stepped over while its file was parsed.
+/// The value of a declaration stepped over while its file was parsed.
 #[derive(Clone)]
 pub(crate) struct DeferredValue {
-    /// From the token after `::` to the last before the `;`.
+    /// From the token after the `::`, `:=` or `=` to the last before the `;`.
     range: DeferredRange,
     /// Whether the procedure bodies inside the value are deferred when it is parsed: a value
     /// made by [`super::stub`] is a whole procedure, where one the parser steps over has none.
     defer_inner: bool,
+    /// The kind of the declaration it is the value of.
+    kind: DeclKind,
     /// Boxed, so that a value nothing reads costs a declaration little.
     parsed: OnceLock<Box<ParsedValue>>,
 }
@@ -290,7 +292,9 @@ pub(crate) struct ParsedValue {
 impl DeferredValue {
     /// Whether `self` and `other` read the same without parsing either (see `DeferredRange::reads_as`).
     pub(crate) fn reads_as(&self, other: &Self) -> bool {
-        self.defer_inner == other.defer_inner && self.range.reads_as(&other.range)
+        self.defer_inner == other.defer_inner
+            && self.kind == other.kind
+            && self.range.reads_as(&other.range)
     }
 
     /// Where the value is, and the parser state it is read in.
@@ -327,6 +331,7 @@ impl DeferredValue {
                 },
             },
             defer_inner,
+            kind: DeclKind::Const,
             parsed: OnceLock::new(),
         }
     }
@@ -373,7 +378,7 @@ impl DeferredValue {
         let (value, lenient) =
             self.range
                 .parse("`;` after the value", self.defer_inner, |parser| {
-                    parser.parse_decl_value(DeclKind::Const)
+                    parser.parse_decl_value(self.kind)
                 });
 
         match value {
@@ -384,10 +389,27 @@ impl DeferredValue {
             },
             Err(error) => ParsedValue {
                 value: None,
-                error: Some(Box::new(error)),
+                error: Some(Box::new(self.error_with_its_end().unwrap_or(error))),
                 lenient,
             },
         }
+    }
+
+    /// The error of a value that does not parse as the file's parse words it: that one reads the
+    /// `;` after the value too, and may find the mistake there.
+    fn error_with_its_end(&self) -> Option<Diagnostic> {
+        let text = self.range.source.text.as_bytes();
+        let end = crate::lexer::skip::semicolon_end(text, self.range.end as usize)?;
+        let statement = DeferredRange {
+            end: u32::try_from(end).ok()?,
+            ..self.range.clone()
+        };
+        let (parsed, _) = statement.parse("the end of the value", self.defer_inner, |parser| {
+            parser.parse_decl_value(self.kind)?;
+            parser.end_stmt("after statement")
+        });
+
+        parsed.err()
     }
 }
 
@@ -409,14 +431,13 @@ const DECL_SUFFIX: &[&str] = &[
 ];
 
 impl Parser<'_> {
-    /// Whether this parse defers the value of `decl`, a constant it has read up to the `::`: it
-    /// defers, `decl` declares one plain name at file level, and nothing else reads the value.
+    /// Whether this parse defers the value of `decl`: it defers, `decl` declares one plain name at
+    /// file level, and nothing else reads the value.
     fn may_defer_value(&self, decl: &Decl) -> bool {
         self.deferred.is_some()
             && self.recovery.is_none()
             && !self.in_code_stmt
             && self.depth == self.file_level_depth
-            && decl.kind == DeclKind::Const
             && decl.names.len() == 1
             && !decl.using
             && !decl.as_
@@ -425,12 +446,18 @@ impl Parser<'_> {
             && self.pending_operator.is_none()
     }
 
+    /// Whether `decl`, read up to its value, is the plain constant `name :: value;`.
+    fn is_plain_constant(decl: &Decl) -> bool {
+        decl.kind == DeclKind::Const && decl.ty.is_none()
+    }
+
     /// At the `::` of `decl`, which the lexer stopped after: steps over the value that follows
     /// in the text, without making its tokens, as [`Parser::defer_value`] does with the tokens,
     /// and passes the `::` and the value. `None` leaves everything as it was, for `defer_value`
     /// to look again after the `::` is passed.
     pub(super) fn defer_value_in_text(&mut self, decl: &Decl) -> Option<DeferredValue> {
-        if !self.may_defer_value(decl)
+        if !Self::is_plain_constant(decl)
+            || !self.may_defer_value(decl)
             || self.feed.is_none()
             || self.pos + 1 != self.toks.len()
             || !self.at(P::ColonColon)
@@ -457,6 +484,7 @@ impl Parser<'_> {
         Some(DeferredValue {
             range,
             defer_inner: false,
+            kind: decl.kind,
             parsed: OnceLock::new(),
         })
     }
@@ -562,7 +590,7 @@ impl Parser<'_> {
     /// procedure's is deferred by itself), several values, a here-string, or a token
     /// `parse_decl_suffix` would read.
     pub(super) fn defer_value(&mut self, decl: &Decl) -> Option<DeferredValue> {
-        if !self.may_defer_value(decl) {
+        if !Self::is_plain_constant(decl) || !self.may_defer_value(decl) {
             return None;
         }
 
@@ -576,42 +604,14 @@ impl Parser<'_> {
         while self.reach(at) {
             crate::work::visit(1);
 
-            let token = &self.toks[at];
+            if self.ends_value(&self.toks[at], aggregate, &mut depth)? {
+                last = if aggregate {
+                    Some(at)
+                } else {
+                    at.checked_sub(1).filter(|&l| l >= first)
+                };
 
-            match &token.tok {
-                Tok::Punct(P::LParen | P::LBracket | P::DotBracket | P::DotBrace) => {
-                    depth += 1;
-                }
-                Tok::Punct(P::LBrace) if depth == 0 && !aggregate => return None,
-                Tok::Punct(P::LBrace) => depth += 1,
-                Tok::Punct(P::RParen | P::RBracket) => depth = depth.checked_sub(1)?,
-                Tok::Punct(P::RBrace) => {
-                    depth = depth.checked_sub(1)?;
-
-                    if depth == 0 && aggregate {
-                        last = Some(at);
-                        break;
-                    }
-                }
-                Tok::Punct(P::Semi) if depth == 0 => {
-                    last = Some(at.checked_sub(1).filter(|&l| l >= first)?);
-                    break;
-                }
-                Tok::Punct(P::Comma) if depth == 0 => return None,
-                Tok::Note(_) if depth == 0 => return None,
-                Tok::Directive(name)
-                    if READ_AT_LOAD.contains(&name.as_str())
-                        || (depth == 0 && DECL_SUFFIX.contains(&name.as_str())) =>
-                {
-                    return None;
-                }
-                Tok::Str(_)
-                    if self.src.as_bytes().get(token.span.start as usize) == Some(&b'#') =>
-                {
-                    return None;
-                }
-                Tok::Eof => return None,
-                _ => {}
+                break;
             }
 
             at += 1;
@@ -641,11 +641,100 @@ impl Parser<'_> {
         let value = DeferredValue {
             range: DeferredRange::new(self, first, last)?,
             defer_inner: false,
+            kind: decl.kind,
             parsed: OnceLock::new(),
         };
 
         self.pos = last + 1;
         self.fill_ahead();
         Some(value)
+    }
+
+    /// Whether `token`, `depth` brackets into a value, ends it: the `;` after it, or the `}` that
+    /// closes an `aggregate`. `None` when the value is one to parse now (see `defer_value`).
+    fn ends_value(&self, token: &Token, aggregate: bool, depth: &mut usize) -> Option<bool> {
+        match &token.tok {
+            Tok::Punct(P::LParen | P::LBracket | P::DotBracket | P::DotBrace) => *depth += 1,
+            Tok::Punct(P::LBrace) if *depth == 0 && !aggregate => return None,
+            Tok::Punct(P::LBrace) => *depth += 1,
+            Tok::Punct(P::RParen | P::RBracket) => *depth = depth.checked_sub(1)?,
+            Tok::Punct(P::RBrace) => {
+                *depth = depth.checked_sub(1)?;
+
+                return Some(*depth == 0 && aggregate);
+            }
+            Tok::Punct(P::Semi) if *depth == 0 => return (!aggregate).then_some(true),
+            Tok::Punct(P::Comma) if *depth == 0 => return None,
+            Tok::Note(_) if *depth == 0 => return None,
+            Tok::Directive(name)
+                if READ_AT_LOAD.contains(&name.as_str())
+                    || (*depth == 0 && DECL_SUFFIX.contains(&name.as_str())) =>
+            {
+                return None;
+            }
+            Tok::Str(_) if self.src.as_bytes().get(token.span.start as usize) == Some(&b'#') => {
+                return None;
+            }
+            Tok::Eof => return None,
+            _ => {}
+        }
+
+        Some(false)
+    }
+
+    /// At the value of `decl`, a variable or a constant with its type written: steps over it and
+    /// returns it deferred, when this parse defers, `decl` declares one plain name at file level,
+    /// and nothing reads the value unless the program uses it. The tokens made already are
+    /// looked at, and what follows them is stepped over in the text: a table of numbers costs
+    /// neither tokens nor a tree. A value [`Parser::defer_value`] would parse now is parsed now.
+    pub(super) fn defer_initializer(&mut self, decl: &Decl) -> Option<DeferredValue> {
+        if Self::is_plain_constant(decl) || !self.may_defer_value(decl) {
+            return None;
+        }
+
+        let first = self.pos;
+        let (start, newline) = (
+            self.toks[first].span.start as usize,
+            self.toks[first].newline_before,
+        );
+        let mut depth = 0usize;
+        let mut last = None;
+
+        ParseContext::of(self)?;
+
+        for at in first..self.toks.len() {
+            crate::work::visit(1);
+
+            if self.ends_value(&self.toks[at], false, &mut depth)? {
+                last = Some(at.checked_sub(1).filter(|&l| l >= first)?);
+                break;
+            }
+        }
+
+        let (end, next) = if let Some(last) = last {
+            (self.toks[last].span.end as usize, last + 1)
+        } else {
+            let made = &self.toks[first..];
+            let end =
+                self.feed
+                    .as_mut()?
+                    .skip_rest_of_value(made, depth, READ_AT_LOAD, DECL_SUFFIX)?;
+
+            (end, self.toks.len())
+        };
+        let range = DeferredRange::of_text(self, start, end, newline)?;
+
+        self.paren_closes.take();
+        // The `;` is made now when the value ran past the tokens there were.
+        self.reach(next);
+        self.pos = next;
+        self.fill_ahead();
+
+        Some(DeferredValue {
+            range,
+            defer_inner: false,
+            kind: decl.kind,
+            parsed: OnceLock::new(),
+        })
     }
 }

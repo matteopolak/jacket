@@ -216,8 +216,7 @@ impl<'a> Scan<'a> {
                     // `1.{` is the number `1.` and a brace: leave it to the lexer.
                     if b == b'.'
                         && matches!(p, P::DotBrace | P::DotBracket)
-                        && at > 0
-                        && src[at - 1].is_ascii_digit()
+                        && ends_number(&src[..at])
                     {
                         return None;
                     }
@@ -236,6 +235,17 @@ impl<'a> Scan<'a> {
             }
         }
     }
+}
+
+/// Whether the word that `src` ends with is a number: `1`, but not `Vector4`.
+fn ends_number(src: &[u8]) -> bool {
+    src.last().is_some_and(u8::is_ascii_digit)
+        && src
+            .iter()
+            .rev()
+            .take_while(|&&b| is_ident_char(b))
+            .last()
+            .is_some_and(u8::is_ascii_digit)
 }
 
 /// The offset just past the closing quote of a string whose body starts at `from`.
@@ -376,6 +386,13 @@ pub(crate) struct ValueEnd {
     pub close_newline: bool,
 }
 
+/// Just past the `;` that is the next token after `at`, if one is.
+pub(crate) fn semicolon_end(src: &[u8], at: usize) -> Option<usize> {
+    let (next, _) = trivia_end(src, at);
+
+    (src.get(next) == Some(&b';')).then_some(next + 1)
+}
+
 /// Steps over blanks and comments from `at` and returns where the next token starts and whether
 /// a line ended on the way.
 fn trivia_end(src: &[u8], mut at: usize) -> (usize, bool) {
@@ -454,8 +471,39 @@ pub(crate) fn skip_value(
     suffix: &[&str],
 ) -> Option<ValueEnd> {
     let (start, newline) = trivia_end(src, from);
-    let mut scan = Scan::new(src, start);
-    let mut depth = 0usize;
+    let (end, close_newline) = value_end(src, start, 0, aggregate, reject, suffix)?;
+
+    (end > start).then_some(ValueEnd {
+        start,
+        end,
+        newline,
+        close_newline,
+    })
+}
+
+/// [`skip_value`] for a value that is not an aggregate, `depth` brackets into it: where it ends,
+/// when what is left of it starts at `from`, just past a token.
+pub(crate) fn skip_rest_of_value(
+    src: &[u8],
+    from: usize,
+    depth: usize,
+    reject: &[&str],
+    suffix: &[&str],
+) -> Option<usize> {
+    value_end(src, from, depth, false, reject, suffix).map(|(end, _)| end)
+}
+
+/// The end of the value whose text from `from` is `depth` brackets deep, and for an aggregate
+/// whether a line ends before its `}`.
+fn value_end(
+    src: &[u8],
+    from: usize,
+    mut depth: usize,
+    aggregate: bool,
+    reject: &[&str],
+    suffix: &[&str],
+) -> Option<(usize, bool)> {
+    let mut scan = Scan::new(src, from);
 
     loop {
         match scan.next(&VALUE_STOPS)? {
@@ -485,22 +533,10 @@ pub(crate) fn skip_value(
                     depth = depth.checked_sub(1)?;
 
                     if depth == 0 && aggregate {
-                        return ends_declaration(src, at + 1).then_some(ValueEnd {
-                            start,
-                            end: at + 1,
-                            newline,
-                            close_newline,
-                        });
+                        return ends_declaration(src, at + 1).then_some((at + 1, close_newline));
                     }
                 }
-                P::Semi if depth == 0 => {
-                    return (before > start).then_some(ValueEnd {
-                        start,
-                        end: before,
-                        newline,
-                        close_newline: false,
-                    });
-                }
+                P::Semi if depth == 0 => return (!aggregate).then_some((before, false)),
                 P::Comma if depth == 0 => return None,
                 _ => {}
             },

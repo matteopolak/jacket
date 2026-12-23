@@ -534,6 +534,11 @@ impl Parser<'_> {
 
     /// One value, or several for `a, b := 1, 2;`.
     fn parse_decl_values(&mut self, decl: &mut Decl) -> PResult<()> {
+        if let Some(value) = self.defer_initializer(decl) {
+            decl.value = DeclValue::deferred(value);
+            return Ok(());
+        }
+
         decl.value = self.parse_decl_value(decl.kind)?.into();
 
         while decl.names.len() > 1 && self.eat(P::Comma) {

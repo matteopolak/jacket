@@ -2,7 +2,7 @@
 use super::{BodyFindings, EnumItem, Expr, ExprKind, Ident, Span};
 
 /// The value of a declaration: `None` to default-initialize, `Some(Uninit)` for `---`. A
-/// library file's parse may leave a constant's value to be parsed the first time it is read
+/// library file's parse may leave a value to be parsed the first time it is read
 /// (`parser::parse_file_for_target`); it then reads the same as a full parse's.
 #[derive(Clone)]
 pub struct DeclValue(Value);

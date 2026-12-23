@@ -377,3 +377,17 @@ fn identifier_counts_equal_the_counts_of_the_tokens_of_the_standard_library() {
 
     assert!(cfg!(miri) || compared > 400, "compared {compared} files");
 }
+
+/// `1.{` is the number `1.` and a brace; `Vector4.{` is a name and a literal.
+#[test]
+fn a_literal_of_a_type_whose_name_ends_in_a_digit_is_stepped_over() {
+    let value = |text: &str| super::skip_value(text.as_bytes(), 0, false, &[], &[]);
+
+    for text in ["Vector4.{ 1, 2 };", "v2.[1, 2];", "a.b1.{ };"] {
+        assert_eq!(value(text).map(|v| v.end), Some(text.len() - 1), "{text}");
+    }
+
+    for text in ["1.{ 1, 2 };", "0x1f1.{ };"] {
+        assert_eq!(value(text), None, "{text}");
+    }
+}

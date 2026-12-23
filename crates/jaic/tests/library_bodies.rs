@@ -8,7 +8,7 @@ use std::sync::Arc;
 use jaic::ast::ExprKind;
 use jaic::sema::procs::BodyState;
 use jaic::sema::scope::EntityKind;
-use jaic::sema::{Compiler, FileSystem, NativeFs, Options, ProgramSource, SharedFs};
+use jaic::sema::{Compiler, DeadCode, FileSystem, NativeFs, Options, ProgramSource, SharedFs};
 
 /// The standard library, with one more module whose file is in memory.
 struct WithModule {
@@ -105,6 +105,37 @@ fn a_syntax_error_in_a_library_value_is_reported_where_it_is_used() {
     assert!(error.contains("broken :: 3 + ;"), "{error}");
 }
 
+const BROKEN_VARIABLES: &str = "fine := 1 + 2;\nbroken: [] int = int.[1, 2 3];\n";
+
+#[test]
+fn a_syntax_error_in_an_unused_library_variable_is_not_reported() {
+    let error = compile_with_module(
+        BROKEN_VARIABLES,
+        "#import \"Lazy_Values\";\nmain :: () { x := fine; }\n",
+    );
+
+    assert_eq!(error, None);
+}
+
+#[test]
+fn a_syntax_error_in_a_library_variable_is_reported_as_in_the_programs_own() {
+    let used = compile_with_module(
+        BROKEN_VARIABLES,
+        "#import \"Lazy_Values\";\nmain :: () { x := broken; }\n",
+    )
+    .expect("the value does not parse");
+    let mut own = compiler(Arc::new(NativeFs));
+    let own = own
+        .compile_sources(&[ProgramSource::String(format!(
+            "{BROKEN_VARIABLES}main :: () {{ x := broken; }}\n"
+        ))])
+        .expect_err("the program does not parse");
+
+    assert!(used.contains(&own.message), "{used}\n{}", own.message);
+    assert!(used.contains("module.jai:2:28"), "{used}");
+    assert!(used.contains("broken: [] int = int.[1, 2 3];"), "{used}");
+}
+
 #[test]
 fn only_the_library_values_a_program_uses_are_parsed() {
     let compiler = compile("#import \"Basic\";\nmain :: () { print(\"%\\n\", 1); }\n");
@@ -142,6 +173,39 @@ fn only_the_library_values_a_program_uses_are_parsed() {
             "{unused} is not used and must stay unparsed"
         );
     }
+}
+
+/// A build that keeps the program's unused procedures looks at every declaration for the
+/// program's own, which leaves the library's values unparsed.
+#[test]
+fn looking_for_the_programs_own_procedures_parses_no_library_value() {
+    let pending = |dead_code: DeadCode| {
+        let mut compiler = compiler(Arc::new(NativeFs));
+
+        compiler.options.dead_code = dead_code;
+        compiler
+            .compile_sources(&[ProgramSource::String(
+                "#import \"Basic\";\nmain :: () { }\nunused :: () { }\n".into(),
+            )])
+            .unwrap_or_else(|error| panic!("{}", error.render(&compiler.src.sources)));
+        compiler.lower_source_bodies();
+        compiler
+            .ns
+            .entities
+            .iter()
+            .filter(|entity| match &entity.kind {
+                EntityKind::Decl {
+                    decl, ..
+                } => decl.value.is_pending(),
+                _ => false,
+            })
+            .count()
+    };
+    let all = pending(DeadCode::All);
+    let modules = pending(DeadCode::ModulesOnly);
+
+    assert!(all > 1000, "{all} values are left for later");
+    assert_eq!(modules, all);
 }
 
 #[test]

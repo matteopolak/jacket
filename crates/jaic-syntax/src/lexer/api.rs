@@ -447,6 +447,23 @@ impl<'a> LazyLexer<'a> {
         end
     }
 
+    /// Steps over what is left of the value whose first tokens are `made`, the last this lexer
+    /// made, `depth` brackets into it: where the value ends, just before its `;`, which is the
+    /// next token. `None`, with nothing changed, when a scan cannot find the end.
+    pub(crate) fn skip_rest_of_value(
+        &mut self,
+        made: &[Token],
+        depth: usize,
+        reject: &[&str],
+        suffix: &[&str],
+    ) -> Option<usize> {
+        if self.done {
+            return None;
+        }
+
+        self.lexer.skip_rest_of_value(made, depth, reject, suffix)
+    }
+
     /// At the `{` that is `toks[open]`: drops the tokens after it and steps over the body to
     /// its matching `}`, which becomes `toks[open + 1]`. False, with nothing changed, when the
     /// body is one the lexer reads itself (`skip::skip_body`), holds a directive in `reject`, or the

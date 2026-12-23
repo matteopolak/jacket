@@ -178,6 +178,85 @@ fn a_syntax_error_in_a_deferred_value_is_found_when_it_is_read() {
     assert!(super::super::parse_file(FileId(0), src).is_err());
 }
 
+#[test]
+fn a_variables_initializer_is_parsed_when_first_read() {
+    let table = "0x10, ".repeat(100);
+    let src = format!(
+        "a := 1 + 2;
+b: int = 3;
+c: [] u32 = u32.[{table}];
+d := .{{ x = .{{ {table} }}, y = \";}}\" }};
+#if OS == .LINUX {{ e := .[ .{{ {table} }}, {table} ]; f := 5; }}
+g : int : 4;
+h := (s32) -> s32;
+unused: int = this is not [ parsed ];
+last := 1;
+"
+    );
+    let text: Arc<str> = src.as_str().into();
+    let file = parse_file_for_target(FileId(3), &text, TARGET).expect("parses");
+    let all = decls(&file);
+    let names: Vec<_> = all.iter().map(|d| d.names[0].name.as_str()).collect();
+
+    assert_eq!(
+        names,
+        ["a", "b", "c", "d", "e", "f", "g", "h", "unused", "last"]
+    );
+
+    for decl in &all {
+        let name = decl.names[0].name;
+
+        assert!(decl.value.is_pending(), "`{name}` is parsed with the file");
+        assert_eq!(
+            src.as_bytes()[decl.value.span().unwrap().end as usize],
+            b';'
+        );
+    }
+
+    assert!(all[8].value.findings().error.is_some());
+    assert!(all[7].value.findings().lenient.is_empty());
+
+    let sound = src.replace("this is not [ parsed ]", "0").into();
+    let full = parse_library_file(FileId(1), &sound, TARGET, false).expect("parses");
+    let lazy = parse_library_file(FileId(1), &sound, TARGET, true).expect("parses");
+
+    assert_eq!(full.lenient, lazy.lenient);
+    assert!(shape(&full) == shape(&lazy), "the same tree either way");
+}
+
+#[test]
+fn a_syntax_error_in_a_deferred_initializer_is_the_one_a_full_parse_gives() {
+    let table = "1, ".repeat(100);
+
+    for src in [
+        "a := 1 + ;\n".to_string(),
+        "a: int = 1 2;\n".to_string(),
+        "a: [] int = int.[1, 2 3];\n".to_string(),
+        format!("a := int.[{table}, 4];\n"),
+        format!("a := int.[{table} \"\\q\"];\n"),
+        "a: int = ;\n".to_string(),
+        format!("a := int.[{table};\nb := 1;\n"),
+        format!("a := int.[{table} \"];\nb := 1;\n"),
+        format!("a := int.[{table}"),
+    ] {
+        let text: Arc<str> = src.as_str().into();
+        let full = parse_library_file(FileId(0), &text, TARGET, false).unwrap_err();
+        let lazy = match parse_library_file(FileId(0), &text, TARGET, true) {
+            Ok(file) => decls(&file)
+                .iter()
+                .find_map(|decl| decl.value.findings().error.cloned())
+                .unwrap_or_else(|| panic!("{src:?} parsed")),
+            Err(error) => error,
+        };
+
+        assert_eq!(
+            (&lazy.message, lazy.code, lazy.span),
+            (&full.message, full.code, full.span),
+            "{src:?}"
+        );
+    }
+}
+
 /// Values that loading the file reads, that every compile reads, or whose end only a full parse
 /// finds, are parsed with the file.
 #[test]
@@ -202,7 +281,14 @@ fn values_read_when_the_file_loads_are_parsed_with_it() {
 ",
         "Q :: 2; @note\n",
         "P :: struct { y: int; } #no_padding\n",
-        "T : int : 3;\n",
+        "a_, b_ := f();\n",
+        "c := #string END\ntext\nEND\n",
+        "d := 1; @note\n",
+        "e := 1 @note\n;\n",
+        "g_ := (x: int) -> int { return x; };\n",
+        "k := #run { return 1; };\n",
+        "l: int;\n",
+        "m: int #elsewhere;\n",
     );
     let file = parse_file_for_target(FileId(0), &src.into(), TARGET).expect("parses");
     let decls = decls(&file);
@@ -214,8 +300,8 @@ fn values_read_when_the_file_loads_are_parsed_with_it() {
 
     assert_eq!(
         pending,
-        ["S", "U", "Q"],
-        "`S`, `U` and `Q` are plain; the rest are read at load or have more after the body"
+        ["S", "U", "Q", "d"],
+        "`S`, `U`, `Q` and `d` are plain; the rest are read at load or have more after the body"
     );
 }
 
@@ -269,9 +355,28 @@ fn jai_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Every standard library and example file reads the same with its bodies and values parsed on first use as
-/// parsed with the file, for each platform: the same tree and the same lenient constructs, none
-/// of them inside a deferred body or value.
+/// Why `text` does not read the same for `target` with its parts parsed on first use as parsed
+/// with the file: the same tree and the same lenient constructs, none of them inside a part left
+/// for later. A text that does not parse is an error too: loading the file would not report it.
+fn reads_differently(text: &Arc<str>, target: PlatformTarget) -> Option<String> {
+    let full = match parse_library_file(FileId(1), text, target, false) {
+        Ok(full) => full,
+        Err(error) => return Some(format!("does not parse: {}", error.message)),
+    };
+    let deferred = match parse_library_file(FileId(1), text, target, true) {
+        Ok(deferred) => deferred,
+        Err(error) => return Some(format!("parses only as a whole: {}", error.message)),
+    };
+
+    if full.lenient != deferred.lenient {
+        return Some("reads other lenient constructs with parts left for later".into());
+    }
+
+    (shape(&full) != shape(&deferred)).then(|| "reads differently with parts left for later".into())
+}
+
+/// Every standard library and example file reads the same with its bodies and values parsed on
+/// first use as parsed with the file, for each platform.
 #[test]
 fn deferred_parts_of_the_standard_library_match_a_full_parse() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -287,7 +392,7 @@ fn deferred_parts_of_the_standard_library_match_a_full_parse() {
         ("WINDOWS", "X64", "X64"),
         ("WASM", "CUSTOM", "WASM32"),
     ];
-    let mut compared = 0;
+    let mut wrong = Vec::new();
 
     for path in &files {
         let text: Arc<str> = std::fs::read_to_string(path).unwrap().into();
@@ -298,23 +403,43 @@ fn deferred_parts_of_the_standard_library_match_a_full_parse() {
                 cpu,
                 architecture,
             };
-            let Ok(full) = parse_library_file(FileId(1), &text, target, false) else {
-                continue;
-            };
-            let deferred = parse_library_file(FileId(1), &text, target, true)
-                .unwrap_or_else(|e| panic!("{}: {}", path.display(), e.message));
 
-            assert_eq!(full.lenient, deferred.lenient, "{}", path.display());
-            assert!(
-                shape(&full) == shape(&deferred),
-                "{} ({os}, {cpu}) reads differently with deferred bodies and values",
-                path.display()
-            );
-            compared += 1;
+            // A tool's test input may be text that does not parse: no program loads it.
+            if path.components().any(|c| c.as_os_str() == "fixtures")
+                && parse_library_file(FileId(1), &text, target, false).is_err()
+            {
+                continue;
+            }
+
+            if let Some(why) = reads_differently(&text, target) {
+                wrong.push(format!("{} ({os}, {cpu}) {why}", path.display()));
+            }
         }
     }
 
-    assert!(compared > 400, "compared {compared} parses");
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The comparison above finds a mistake in each part that is left for later.
+#[test]
+fn a_syntax_error_in_a_part_left_for_later_is_found_by_the_library_comparison() {
+    let sound: Arc<str> = "a: [] int = int.[1, 2];\nb :: 1;\nf :: () { x := 1; }\n".into();
+
+    assert_eq!(reads_differently(&sound, TARGET), None);
+
+    for (part, broken) in [
+        ("[1, 2]", "[1 2]"),
+        (":: 1", ":: 1 +"),
+        ("x := 1", "x := 1 1"),
+    ] {
+        let text: Arc<str> = sound.replace(part, broken).into();
+
+        assert!(
+            parse_library_file(FileId(1), &text, TARGET, true).is_ok(),
+            "{broken} is left for later"
+        );
+        assert!(reads_differently(&text, TARGET).is_some(), "{broken}");
+    }
 }
 
 /// Skipping a body in the text, as the parse of a library file does, must give what lexing it
