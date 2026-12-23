@@ -18,6 +18,9 @@ define :: () -> s64 {
 
 #run {
     w := compiler_create_workspace("child");
+    options := get_build_options(w);
+    options.output_type = .NO_OUTPUT;
+    set_build_options(options, w);
 
     compiler_begin_intercept(w);
     add_build_string("main :: () {}", w);
