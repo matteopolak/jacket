@@ -122,6 +122,9 @@ def bench(jaic: Path, env: dict, scratch: Path) -> tuple[bool, str, list[str]]:
         (work / "out").mkdir(parents=True, exist_ok=True)
         # The third-party libraries a program links, when the run points jaic at them.
         libraries = [Path(p) for p in env.get("JAIC_NATIVE_LIBS", "").split(os.pathsep) if p]
+        # jaic checks that the LLVM it is pointed at is there, and links with it on Windows.
+        if llvm := env.get("LLVM_SYS_231_PREFIX"):
+            libraries.append(Path(llvm))
         sandbox = Sandbox(reads=[jaic.parent, Path(env["JAIC_STDLIB"]), *libraries], writes=[work])
         box_env = {**sandbox_environment(work / "sandbox"), "JAIC_STDLIB": env["JAIC_STDLIB"]}
         command = [str(jaic), Path(entry).name, "-backend", "direct", "-exe", str(work / "out" / "program"),
