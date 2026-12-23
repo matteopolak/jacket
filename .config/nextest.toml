@@ -5,7 +5,7 @@
 fail-fast = false
 
 # CI: every failure is reported, and the tests that need the separately supplied reference
-# sources, or run in their own CI step (stdlib targets and Objective-C selectors), are left out.
+# sources, or run in their own CI step (stdlib targets, Objective-C selectors, the real Android SDK and the real Xcode), are left out.
 # Run them with `cargo nextest run --ignore-default-filter -E 'test(name)'`.
 [profile.ci]
 fail-fast = false
@@ -21,13 +21,21 @@ not (
   | test(every_stdlib_module_checks_for_every_target)
   | test(selectors_take_the_arguments_they_are_sent_with)
   | test(selectors_exist_in_the_objective_c_runtime)
+  | test(/^android_real::/)
+  | test(/^ios_real::/)
 )
 """
 
+# These build every program there is on as many threads as the machine has. Side by side they take turns at the
+# processors, and each is slow; alone, each has them all.
+[[profile.ci.overrides]]
+filter = "test(/^cache_reports::every_program_/)"
+threads-required = "num-test-threads"
+
 # CI's `Compiler on an i686 host` step: `jaic` built as a 32-bit program. Its interpreter runs
 # every program in the address window with no native C calls (a program with 4-byte pointers
-# since 5b66d75, docs/maintainers/compiler/interpreter.md), and it cannot run a program with 8-byte pointers
-# at compile time (docs/maintainers/compiler/targets.md). Left out are the tests of what only those can do:
+# since 5b66d75, crates/jaic/src/interp/mod.rs), and it cannot run a program with 8-byte pointers
+# at compile time (crates/jaic/src/target.rs). Left out are the tests of what only those can do:
 # native C calls from the interpreter, which compile-time allocation (`malloc`), C library calls,
 # foreign variables and native thread hand-off are, and a 64-bit target's `#run` results.
 #
@@ -37,8 +45,11 @@ not (
 #   host_runs::a_plain_run_in_a_cross_build_...: the program's `#run` calls `malloc`.
 #   modules::import_arguments_may_depend_on_a_run_that_allocates: the `#run` allocates with `malloc`.
 #   unit_bodies::a_program_using_linear_and_simd_...: building Linear and SIMD calls `malloc` at compile time.
+#   unit_runs::a_run_that_reads_the_default_allocators_..., a_run_that_uses_an_allocation_...,
+#     a_run_whose_temporary_storage_does_not_fit_... and each_run_starts_with_empty_temporary_...:
+#     what they test is memory that a `#run` gets from `malloc`.
 #   unit_gaps and unit_roundtrip: they count the library's units that compile, a list for 64-bit hosts;
-#     a 32-bit host loses those whose library has no 32-bit build (mbedTLS, SDL3, Raylib).
+#     a 32-bit host loses those whose library has no 32-bit build (mbedTLS).
 [profile.i686-host]
 fail-fast = false
 default-filter = """
@@ -62,6 +73,10 @@ not (
   | test(=host_runs::a_plain_run_in_a_cross_build_ignores_libraries_only_the_target_has)
   | test(=modules::import_arguments_may_depend_on_a_run_that_allocates)
   | test(=unit_bodies::a_program_using_linear_and_simd_lists_the_same_code_from_kept_bodies)
+  | test(=unit_runs::a_run_that_reads_the_default_allocators_variables_is_run_each_time)
+  | test(=unit_runs::a_run_that_uses_an_allocation_an_earlier_one_left_is_run_each_time)
+  | test(=unit_runs::a_run_whose_temporary_storage_does_not_fit_gives_the_same_from_the_cache)
+  | test(=unit_runs::each_run_starts_with_empty_temporary_storage_and_leaves_what_it_wrote)
   | test(=unit_gaps::the_units_of_the_library_that_cannot_be_stored_are_the_ones_listed)
   | test(=unit_roundtrip::an_imported_standard_library_unit_exports_the_records_it_was_made_from)
 )

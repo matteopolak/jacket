@@ -5,7 +5,7 @@
     # Unstable, not a release branch: nixos-26.05 has no cached LLVM 23 for macOS, and
     # building it there fails one of LLVM's own tests (dsymutil codesign).
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
-    # The pinned nightly from rust-toolchain.toml (nixpkgs only ships stable Rust).
+    # The Rust release pinned in rust-toolchain.toml (nixpkgs may not have that exact release).
     rust-overlay = {
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -45,6 +45,8 @@
           inherit jaic;
           jaifmt = pkgs.callPackage ./nix/jaifmt.nix { inherit jaic; };
           default = jaic;
+          # What bindings generation reads; `jaic` on Linux leaves it to the user to install.
+          libclang = pkgs.callPackage ./nix/libclang.nix { };
         }
       );
 
@@ -68,7 +70,7 @@
       );
 
       # `pkgs.jaic` and `pkgs.jaifmt`, built from this flake's pinned nixpkgs (LLVM 23 and the
-      # nightly toolchain are not in every nixpkgs release).
+      # pinned Rust release are not in every nixpkgs release).
       overlays.default = final: _prev: {
         inherit (self.packages.${final.stdenv.hostPlatform.system}) jaic jaifmt;
       };
@@ -89,6 +91,15 @@
           llvmPackages = pkgs.llvmPackages_23;
           # llvm-sys reads LLVM_SYS_<major><minor>_PREFIX.
           llvmSysVar = "LLVM_SYS_${lib.versions.major llvmPackages.llvm.version}${lib.versions.minor llvmPackages.llvm.version}_PREFIX";
+          # The one prefix both llvm-sys and the bindings generator read: LLVM's development
+          # files and, for the generator, libclang with its clang.
+          prefix = pkgs.symlinkJoin {
+            name = "jaic-dev-llvm";
+            paths = [
+              (pkgs.callPackage ./nix/libclang.nix { })
+              llvmPackages.llvm.dev
+            ];
+          };
         in
         {
           default = pkgs.mkShell {
@@ -105,9 +116,8 @@
               pkgs.zlib
               pkgs.zstd
             ];
-            ${llvmSysVar} = "${llvmPackages.llvm.dev}";
-            LLVM_PREFIX = "${llvmPackages.llvm.dev}";
-            JAI_LIBCLANG = "${lib.getLib llvmPackages.libclang}/lib/libclang${pkgs.stdenv.hostPlatform.extensions.sharedLibrary}";
+            ${llvmSysVar} = "${prefix}";
+            LLVM_PREFIX = "${prefix}";
           };
         }
       );

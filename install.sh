@@ -50,7 +50,8 @@ latest_version() {
         url="$(curl --proto '=https' --tlsv1.2 -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest")"
     else
         # shellcheck disable=SC2046
-        url="$(wget -q -S $(wget_tls) --max-redirect=0 -O /dev/null "https://github.com/$REPO/releases/latest" 2>&1 | sed -n 's/^ *[Ll]ocation: *//p' | tail -n 1)"
+        url="$(wget -S $(wget_tls) -O /dev/null "https://github.com/$REPO/releases/latest" 2>&1 |
+            sed -n 's/^ *[Ll]ocation: *\([^ ]*\/tag\/v[^ ]*\).*/\1/p' | head -n 1)"
     fi
     url="$(printf '%s' "$url" | tr -d '\r')"
     case "$url" in
@@ -69,6 +70,20 @@ sha256() {
     fi
 }
 
+# The oldest system the Linux builds run on (tools/ci/check_glibc_floor.py).
+requirement() { # platform
+    case "$1" in
+        linux-*) say "The Linux builds need glibc 2.35 or newer (Ubuntu 22.04, Debian 12); musl systems such as Alpine cannot run them." ;;
+    esac
+}
+
+absolute() { # folder
+    case "$1" in
+        /*) printf '%s\n' "$1" ;;
+        *) printf '%s\n' "$PWD/$1" ;;
+    esac
+}
+
 platform() {
     os="$(uname -s)"
     arch="$(uname -m)"
@@ -82,7 +97,7 @@ platform() {
                 arm64 | aarch64) echo macos-arm64 ;;
                 x86_64 | amd64) echo macos-x64 ;;
                 *) fail "there is no prebuilt Jai toolchain for macOS on $arch: releases ship arm64 and x86-64 builds.
-Build from source instead: https://github.com/$REPO#install (or use the Nix flake)." ;;
+Build from source instead: https://github.com/$REPO/blob/main/docs/tools/install.md (or use the Nix flake)." ;;
             esac
             ;;
         Linux)
@@ -90,13 +105,13 @@ Build from source instead: https://github.com/$REPO#install (or use the Nix flak
                 x86_64 | amd64) echo linux-x64 ;;
                 aarch64 | arm64) echo linux-arm64 ;;
                 *) fail "there is no prebuilt Jai toolchain for Linux on $arch: releases ship x86-64 and arm64 builds.
-Build from source or use the Nix flake instead: https://github.com/$REPO#install" ;;
+Build from source or use the Nix flake instead: https://github.com/$REPO/blob/main/docs/tools/install.md" ;;
             esac
             ;;
         MINGW* | MSYS* | CYGWIN* | Windows_NT)
             fail "on Windows, use install.ps1:
   irm https://raw.githubusercontent.com/$REPO/main/install.ps1 | iex" ;;
-        *) fail "there is no prebuilt Jai toolchain for $os ($arch); see https://github.com/$REPO#install" ;;
+        *) fail "there is no prebuilt Jai toolchain for $os ($arch); see https://github.com/$REPO/blob/main/docs/tools/install.md" ;;
     esac
 }
 
@@ -112,8 +127,9 @@ main() {
     case "$version" in
         *[!0-9A-Za-z.-]* | "") fail "JAI_VERSION '$version' is not a version like 0.4.0" ;;
     esac
-    install_dir="${JAI_INSTALL_DIR:-$HOME/.local/share/jai}"
-    bin_dir="${JAI_BIN_DIR:-$HOME/.local/bin}"
+    # Absolute, since a link's target is read from the link's own folder.
+    install_dir="$(absolute "${JAI_INSTALL_DIR:-$HOME/.local/share/jai}")"
+    bin_dir="$(absolute "${JAI_BIN_DIR:-$HOME/.local/bin}")"
     root="jacket-$plat" # the archive's top folder
     archive="$root.tar.gz"
     base="${base_url%/}/v$version"
@@ -126,7 +142,7 @@ main() {
     download "$base/SHA256SUMS" "$tmp/SHA256SUMS" || fail "could not download $base/SHA256SUMS (is $version a release?)"
     expected="$(awk -v f="$archive" '$2 == f || $2 == "*" f { print $1 }' "$tmp/SHA256SUMS" | tr 'A-F' 'a-f')"
     [ -n "$expected" ] || fail "jai $version has no $archive (SHA256SUMS lists no build for $plat).
-Install a later version, or build from source: https://github.com/$REPO#install"
+Install a later version, or build from source: https://github.com/$REPO/blob/main/docs/tools/install.md"
     download "$base/$archive" "$tmp/$archive" || fail "could not download $base/$archive"
     actual="$(sha256 "$tmp/$archive")"
     [ "$actual" = "$expected" ] || fail "checksum mismatch for $archive: expected $expected, got $actual"
@@ -150,6 +166,13 @@ Install a later version, or build from source: https://github.com/$REPO#install"
     done
     rm -rf "$target.new"
     mv "$tmp/unpack/$root" "$target.new"
+    # Run it before anything points at it or is removed: a system with an older C library cannot.
+    if ! output="$("$target.new/jaic" -version 2>&1)"; then
+        rm -rf "$target.new"
+        fail "the downloaded jaic does not run on this system, so nothing was changed:
+$output
+$(requirement "$plat")"
+    fi
     rm -rf "$target"
     mv "$target.new" "$target"
     linked=""
@@ -167,6 +190,7 @@ Install a later version, or build from source: https://github.com/$REPO#install"
 
     say "Installed jai $version into $target"
     say "Linked$linked into $bin_dir"
+    say "Generating C bindings also needs libclang, LLVM 21 or newer: https://github.com/$REPO/blob/main/docs/tools/recipes.md#libclang"
     case ":${PATH:-}:" in
         *":$bin_dir:"*) say "Try it: jaic hello.jai -interp" ;;
         *)

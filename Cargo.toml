@@ -10,14 +10,12 @@ members = [
     "crates/jaic-native",
     "crates/jaic-toolchain",
     "crates/jaic-llvm",
-    "crates/jaic-cranelift",
     "crates/jaic-codeview",
-    "crates/jaic-tpde",
     "crates/jaic-object",
     "crates/jaic-asm",
+    "crates/jaic-isa",
     "crates/jaic-direct",
     "crates/jaic-dwarf",
-    "crates/tpde-sys",
     "crates/jaic-backend",
     "crates/jaic-cli",
     "crates/jaic-debug",
@@ -39,7 +37,7 @@ exclude = ["fuzz"]
 [workspace.package]
 version = "0.47.0"
 edition = "2024"
-rust-version = "1.95"
+rust-version = "1.100"
 license = "AGPL-3.0-or-later"
 repository = "https://github.com/matteopolak/jacket"
 documentation = "https://jacket.matteopolak.com"
@@ -48,9 +46,9 @@ documentation = "https://jacket.matteopolak.com"
 # The one thread pool for CPU-bound fork-join work (`jaic::pool`).
 rayon = "1.10"
 # Opening shared libraries (`dlopen`, `LoadLibraryExW`) behind a safe handle that closes on drop.
-libloading = "0.8.9"
+libloading = "0.9"
 # System calls on Unix (page mappings, page size, terminal size) without hand-written constants.
-rustix = { version = "=1.1.6", default-features = false, features = ["std"] }
+rustix = { version = "=1.1.6", default-features = false, features = ["std", "use-libc-auxv"] }
 # Win32 declarations.
 windows-sys = "0.61.2"
 find-msvc-tools = "0.1.12"
@@ -65,7 +63,7 @@ llvm-sys = { version = "231.0.2", default-features = false }
 [workspace.lints.rust]
 # Raw pointer and FFI code is confined to a few modules, each opting in with a scoped
 # `#[allow(unsafe_code)]`; `jaic-cli` and `jailint` carry `#![forbid(unsafe_code)]`.
-# See docs/maintainers/tools/unsafe-code.md.
+# See tools/ci/run_miri.py.
 unsafe_code = "deny"
 # The body of an `unsafe fn` still marks each unsafe operation with its own block and `SAFETY` note.
 unsafe_op_in_unsafe_fn = "deny"
@@ -149,72 +147,10 @@ opt-level = 3
 [profile.test.package.libmimalloc-sys]
 opt-level = 3
 
-# Unoptimized builds use Cranelift (docs/maintainers/native/cranelift-backend.md), and its unoptimized build
-# generates code about 17 times slower, so build it optimized in every profile, as LLVM is.
-[profile.dev.package.cranelift-bforest]
-opt-level = 3
-
-[profile.dev.package.cranelift-bitset]
-opt-level = 3
-
-[profile.dev.package.cranelift-codegen]
-opt-level = 3
-
-[profile.dev.package.cranelift-control]
-opt-level = 3
-
-[profile.dev.package.cranelift-entity]
-opt-level = 3
-
-[profile.dev.package.cranelift-frontend]
-opt-level = 3
-
-[profile.dev.package.cranelift-module]
-opt-level = 3
-
-[profile.dev.package.cranelift-object]
-opt-level = 3
-
-[profile.dev.package.regalloc2]
-opt-level = 3
-
-[profile.dev.package.wasmtime-internal-core]
-opt-level = 3
-
 [profile.dev.package.gimli]
 opt-level = 3
 
 [profile.dev.package.object]
-opt-level = 3
-
-[profile.test.package.cranelift-bforest]
-opt-level = 3
-
-[profile.test.package.cranelift-bitset]
-opt-level = 3
-
-[profile.test.package.cranelift-codegen]
-opt-level = 3
-
-[profile.test.package.cranelift-control]
-opt-level = 3
-
-[profile.test.package.cranelift-entity]
-opt-level = 3
-
-[profile.test.package.cranelift-frontend]
-opt-level = 3
-
-[profile.test.package.cranelift-module]
-opt-level = 3
-
-[profile.test.package.cranelift-object]
-opt-level = 3
-
-[profile.test.package.regalloc2]
-opt-level = 3
-
-[profile.test.package.wasmtime-internal-core]
 opt-level = 3
 
 [profile.test.package.gimli]

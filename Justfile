@@ -7,9 +7,6 @@ set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 
 py := if os() == "windows" { "python" } else { "python3" }
 
-# The Python scripts import their cross-folder helpers as `from toolkit.repo import ROOT`; every recipe sees tools/ on the module path.
-export PYTHONPATH := justfile_directory() / "tools"
-
 # Parallel cargo jobs. 3 suits a 16 GiB machine; JAI_JOBS or --jobs overrides it.
 default_jobs := env("JAI_JOBS", "3")
 
@@ -98,7 +95,7 @@ test suite="all" crate="" jobs=default_jobs *filter:
 hooks:
     {{ py }} tools/dev/dev.py hooks
 
-# The text checks CI runs on every push: style (file length, banners), paths (repo paths named in docs), ci-sources (include_str! inputs), guide-files (guide code blocks against docs/examples), stdlib-docs (undocumented public stdlib declarations; builds jaic), stdlib-sources (unknown `Sources:` keys, and how many declarations have none; builds jaic). Names narrow them.
+# The text checks CI runs on every push: style (file length, banners), paths (repo paths named in docs), ci-sources (include_str! inputs), guide-files (guide code blocks against docs/examples), tool-bootstrap (every tool script can import `tools/` code; no mention of the retired import-path variable), stdlib-docs (undocumented public stdlib declarations; builds jaic), stdlib-sources (unknown `Sources:` keys, and how many declarations have none; builds jaic). Names narrow them.
 [group('check')]
 repo-checks *names:
     {{ py }} tools/dev/dev.py repo-checks {{ names }}
@@ -157,12 +154,12 @@ vscode script="lint":
 ui-editor-smoke *args:
     jaic examples/editor/smoke.jai -interp {{ args }}
 
-# Local smoke test of examples/game3d: the job system, meshoptimizer, the intro clip and offscreen WebGPU frames (needs a GPU adapter, no window). Not run by CI; docs/maintainers/tools/dogfood.md.
+# Local smoke test of examples/game3d: the job system, meshoptimizer, the intro clip and offscreen WebGPU frames (needs a GPU adapter, no window). Not run by CI; tools/dev/smoke-common.sh.
 [group('test')]
 dogfood-3d:
     sh examples/game3d/tools/smoke_game.sh
 
-# Local smoke tests of the dogfood apps in examples/game2d, examples/kvdb, examples/sitegen and examples/seek: the backend with a throwaway PostgreSQL, a load test over HTTP and HTTPS, and the game's scripted session. Not run by CI; docs/maintainers/tools/dogfood.md.
+# Local smoke tests of the dogfood apps in examples/game2d, examples/kvdb, examples/sitegen and examples/seek: the backend with a throwaway PostgreSQL, a load test over HTTP and HTTPS, and the game's scripted session. Not run by CI; tools/dev/smoke-common.sh.
 [group('test')]
 dogfood:
     WITH_GAME=1 sh examples/game2d/tools/smoke_server.sh

@@ -10,7 +10,10 @@
         "identifier": "AGPL-3.0-or-later",
         "url": "https://github.com/matteopolak/jacket/blob/v@VERSION@/LICENSE"
     },
-    "notes": "Update with `scoop update jacket`; `jacket upgrade` leaves a Scoop install to Scoop.",
+    "notes": [
+        "Update with `scoop update jacket`; `jacket upgrade` leaves a Scoop install to Scoop.",
+        "Generating C bindings needs libclang, LLVM 21 or newer: winget install LLVM.LLVM"
+    ],
     "architecture": {
         "64bit": {
             "url": "@BASE_URL@/jacket-windows-x64.zip",
