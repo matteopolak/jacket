@@ -6,6 +6,7 @@
 //! A variable is a slot (at its frame offset), or lies at a constant offset from a parameter (an
 //! aggregate passed by pointer): that address is stored in a frame cell in the prologue, which
 //! the record names with "holds its address". Other variables have no home and are left out.
+use jaic::fxhash::HashSet;
 use jaic::ir::{Func, Inst, SlotId, Val};
 use jaic_object::WasmTy;
 
@@ -58,37 +59,20 @@ impl State {
         let mut cells = Vec::new();
 
         if let Some(debug) = original.debug.as_deref() {
-            let mut slot_of: Vec<(u32, SlotId)> = Vec::new();
-
-            for block in &original.blocks {
-                for inst in &block.insts {
-                    if let Inst::SlotAddr {
-                        dst,
-                        slot,
-                    } = inst
-                    {
-                        slot_of.push((dst.0, *slot));
-                    }
-                }
-            }
-
-            slot_of.sort_unstable_by_key(|s| s.0);
-
-            let mut seen: Vec<(&str, u32, u32, u32, u32)> = Vec::new();
+            let defs = Defs::of(original);
+            let mut seen: HashSet<(&str, u32, u32, u32, u32)> = HashSet::default();
 
             for var in &debug.vars {
                 let key = (var.name.as_str(), var.scope, var.line, var.col, var.arg);
 
-                if seen.contains(&key) {
+                if !seen.insert(key) {
                     homes.push(Home::None);
                     continue;
                 }
 
-                seen.push(key);
-
-                let home = match slot_of.binary_search_by_key(&var.addr.0, |s| s.0) {
-                    Ok(at) => Home::Slot(slot_of[at].1),
-                    Err(_) => match from_param(original, var.addr, params) {
+                let home = match defs.get(var.addr) {
+                    Some(Def::Slot(slot)) => Home::Slot(slot),
+                    _ => match defs.offset_from_param(var.addr, params) {
                         Some((param, add)) => {
                             cells.push(Cell {
                                 param,
@@ -114,40 +98,68 @@ impl State {
     }
 }
 
-/// `addr` as a parameter and a constant offset from it, when it is one.
-fn from_param(func: &Func, addr: Val, params: u32) -> Option<(u32, i64)> {
-    let def = |v: Val| {
-        func.blocks.iter().flat_map(|b| &b.insts).find(|i| match i {
-            Inst::PtrAdd {
-                dst, ..
-            }
-            | Inst::IConst {
-                dst, ..
-            } => *dst == v,
-            _ => false,
-        })
-    };
+/// An instruction a variable's address can come from.
+#[derive(Clone, Copy)]
+enum Def {
+    Slot(SlotId),
+    PtrAdd(Val, Val),
+    Const(u64),
+}
 
-    if addr.0 < params {
-        return Some((addr.0, 0));
+/// The function's [`Def`]s by the value they define, gathered once for all its variables.
+struct Defs(Vec<(u32, Def)>);
+
+impl Defs {
+    fn of(func: &Func) -> Defs {
+        let mut defs: Vec<(u32, Def)> = func
+            .blocks
+            .iter()
+            .flat_map(|b| &b.insts)
+            .filter_map(|i| match *i {
+                Inst::SlotAddr {
+                    dst,
+                    slot,
+                } => Some((dst.0, Def::Slot(slot))),
+                Inst::PtrAdd {
+                    dst,
+                    base,
+                    offset,
+                    ..
+                } => Some((dst.0, Def::PtrAdd(base, offset))),
+                Inst::IConst {
+                    dst,
+                    value,
+                    ..
+                } => Some((dst.0, Def::Const(value))),
+                _ => None,
+            })
+            .collect();
+
+        defs.sort_unstable_by_key(|d| d.0);
+        Defs(defs)
     }
 
-    let Some(&Inst::PtrAdd {
-        base,
-        offset,
-        ..
-    }) = def(addr)
-    else {
-        return None;
-    };
-    let Some(&Inst::IConst {
-        value, ..
-    }) = def(offset)
-    else {
-        return None;
-    };
+    fn get(&self, v: Val) -> Option<Def> {
+        let at = self.0.binary_search_by_key(&v.0, |d| d.0).ok()?;
 
-    (base.0 < params).then_some((base.0, value as i64))
+        Some(self.0[at].1)
+    }
+
+    /// `addr` as a parameter and a constant offset from it, when it is one.
+    fn offset_from_param(&self, addr: Val, params: u32) -> Option<(u32, i64)> {
+        if addr.0 < params {
+            return Some((addr.0, 0));
+        }
+
+        let Def::PtrAdd(base, offset) = self.get(addr)? else {
+            return None;
+        };
+        let Def::Const(value) = self.get(offset)? else {
+            return None;
+        };
+
+        (base.0 < params).then_some((base.0, value as i64))
+    }
 }
 
 impl<E: Emit> Lower<'_, '_, E> {
