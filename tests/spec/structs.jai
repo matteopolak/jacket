@@ -104,6 +104,18 @@ Body :: struct {
     #assert size_of(int) == 8;
 }
 
+// `#if ==` chooses members too.
+CHOICE :: 2;
+
+Switched :: struct {
+    #if CHOICE == {
+        case 1;
+            one: int;
+        case 2;
+            two: int = 2;
+    }
+}
+
 // Instances of a polymorphic struct are cached per argument value.
 Holder_Of :: struct(T: Type, N: int) {
     items: [N] T;
@@ -120,6 +132,10 @@ Informed :: struct {
 }
 
 main :: () {
+    switched: Switched;
+
+    assert(switched.two == 2);
+
     // Declaration.
     pl: Plain;
     pl.x = 3;

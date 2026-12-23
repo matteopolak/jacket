@@ -60,7 +60,7 @@ Declaring a struct sets up a scope. The struct itself stands for data that may c
 
 ## Statements in a struct body
 
-Statements in a struct body may assign to members without declaring anything. A `static if` is also accepted as a statement in a struct scope. An `assert` may appear inside a struct. Within a struct declaration, an `if` branch decides which members are added or removed. It is an error when an assignment inside a struct declaration refers to a variable, because the value must be constant.[37][38][39][40]
+Statements in a struct body may assign to members without declaring anything. A `static if` is also accepted as a statement in a struct scope. An `assert` may appear inside a struct. Within a struct declaration, an `#if` branch decides which members are added or removed. It is an error when an assignment inside a struct declaration refers to a variable, because the value must be constant.[37][38][39][40] A statement that only runs, such as an `if`, a loop, a block or a `defer`, is an error in a struct body; `#if` chooses members at compile time.
 
 ## Modifying structs
 

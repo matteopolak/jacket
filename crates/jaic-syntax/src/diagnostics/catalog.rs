@@ -859,6 +859,8 @@ catalog! {
             "#overlay needs a field name";
         StructUnexpectedExpressionBody = "struct-unexpected-expression-body", Error,
             "unexpected expression in struct body";
+        StructUnexpectedStatementBody = "struct-unexpected-statement-body", Error,
+            "a statement in a struct body";
         StructCycleFieldTypes = "struct-cycle-field-types", Error,
             "cycle in struct field types";
         StructContextGottenBigger = "struct-context-gotten-bigger", Error,

@@ -206,6 +206,44 @@ impl Compiler {
                         filter: Some(filter.clone()),
                     }));
                 }
+                ast::StmtKind::StaticSwitch(boxed) => {
+                    let crate::ast::SwitchStmt {
+                        value,
+                        cases,
+                        ..
+                    } = &**boxed;
+                    let taken: Vec<ast::Stmt> = self
+                        .static_switch_cases(scope, value, cases)?
+                        .iter()
+                        .flat_map(|case| case.body.iter().cloned())
+                        .collect();
+
+                    self.collect_fields(scope, &taken, out)?;
+                }
+                ast::StmtKind::Block(_)
+                | ast::StmtKind::If {
+                    ..
+                }
+                | ast::StmtKind::Switch(_)
+                | ast::StmtKind::While(_)
+                | ast::StmtKind::For(_)
+                | ast::StmtKind::Break(_)
+                | ast::StmtKind::Continue(_)
+                | ast::StmtKind::Remove(_)
+                | ast::StmtKind::Return {
+                    ..
+                }
+                | ast::StmtKind::Defer {
+                    ..
+                }
+                | ast::StmtKind::PushContext(_) => {
+                    return err_help(
+                        Code::StructUnexpectedStatementBody,
+                        stmt.span,
+                        "a statement cannot stand in a struct body",
+                        "move it into a procedure; `#if` chooses members at compile time",
+                    );
+                }
                 _ => {}
             }
         }
