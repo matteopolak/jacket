@@ -53,3 +53,6 @@
 
 # The typed-query cache of the example records a hash of the migrations' bytes.
 /docs/examples/postgres/**/*.sql text eol=lf
+
+# The generated editor lexicon is compared byte for byte with what the compiler writes.
+/editors/lexicon.json text eol=lf
