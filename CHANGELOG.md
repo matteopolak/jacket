@@ -126,6 +126,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
+- A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.
 - A macro's `return` that leaves out a result is an error, instead of returning garbage.
 - A macro's named results can be assigned in its body, as a procedure's can.
 - A pinned library's second module (`Vulkan/No_Prototypes`) uses the pinned version too.

@@ -148,6 +148,7 @@ impl Compiler {
         span: Span,
     ) -> Result<()> {
         let mut positional = 0;
+        let mut written = vec![false; frame.result_slots.len()];
 
         for v in values {
             let index = if let Some(n) = v.name {
@@ -187,16 +188,15 @@ impl Compiler {
             let (_, value) = self.rvalue(f, op, v.value.span)?;
 
             self.store_value(f, ty, addr, value, v.value.span)?;
+            written[index] = true;
         }
 
+        let types: Vec<TypeId> = frame.result_slots.iter().map(|s| s.0).collect();
+
+        self.require_unnamed_results(&types, &written, |i| frame.named_results[i].is_some(), span)?;
         self.emit_defers(f, frame.defer_depth.position(), span)?;
-
-        if frame.named_results.iter().all(Option::is_some) {
-            self.store_named_results(f, frame, 0, span)?;
-            f.b.jump(frame.exit_block);
-        } else {
-            self.emit_trap(f, crate::ir::CheckReason::MissingReturn, span)?;
-        }
+        self.store_named_results(f, frame, 0, span)?;
+        f.b.jump(frame.exit_block);
 
         Ok(())
     }
@@ -221,6 +221,7 @@ impl Compiler {
         let names = self.signature(proc, span)?.return_names.clone();
         let types = f.return_types.clone();
         let mut positional = 0;
+        let mut written = vec![false; types.len()];
 
         for v in values {
             let index = if let Some(n) = v.name {
@@ -266,9 +267,33 @@ impl Compiler {
             let (_, val) = self.rvalue(f, op, v.value.span)?;
 
             self.store_value(f, ty, addr, val, v.value.span)?;
+            written[index] = true;
         }
 
+        self.require_unnamed_results(&types, &written, |i| f.named_results[i].is_some(), span)?;
         self.emit_fallthrough_return(f, span)
+    }
+
+    /// A result without a name has no value but the one a `return` writes for it.
+    fn require_unnamed_results(
+        &self,
+        types: &[TypeId],
+        written: &[bool],
+        named: impl Fn(usize) -> bool,
+        span: Span,
+    ) -> Result<()> {
+        let Some(i) = (0..types.len()).find(|&i| !written[i] && !named(i)) else {
+            return Ok(());
+        };
+
+        Err(Box::new(
+            Diagnostic::new(
+                Code::MissingReturnValue,
+                span,
+                format!("missing return value {} of {}", i + 1, types.len()),
+            )
+            .with_help(self.returns_help(types)),
+        ))
     }
 
     /// What the procedure returns, for the help of a `return` with the wrong values.

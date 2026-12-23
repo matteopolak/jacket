@@ -38,7 +38,7 @@ The return list may name each returned value, separated by commas, and the body 
 get_screen_index :: (manager: *Entity_Manager, position: Vector3) -> (screen_index: s32, screen_1: s32 = 0, screen_j: s32 = 0)
 ```
 
-A name in a return list can be assigned in the body, and `return` can also pick a slot by name, as in `return (success = true, value = 3)`. A name that the return list does not have is an error. A named return value that the body does not assign keeps its starting value when the procedure returns early. For a named return value of an entity type, that starting value is `null`.[31][32]
+A name in a return list can be assigned in the body, and `return` can also pick a slot by name, as in `return (success = true, value = 3)`. A name that the return list does not have is an error. A named return value that the body does not assign keeps its starting value when the procedure returns early. A `return` that writes no value for a result without a name is an error, also when it picks the other results by name. For a named return value of an entity type, that starting value is `null`.[31][32]
 
 ## Return statements
 
