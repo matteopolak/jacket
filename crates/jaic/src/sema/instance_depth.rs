@@ -9,8 +9,13 @@
 use crate::diagnostics::Code;
 use crate::sema::{Compiler, HashMap, Result, ScopeId, Span, Sym, err};
 
-/// Most instances that may be nested, each made by the one before.
-pub const MAX_INSTANCE_DEPTH: u32 = 2000;
+/// Most instances that may be nested, each made by the one before. Miri interprets the
+/// compiler too slowly to nest thousands, so its tests reach a lower bound by the same code.
+pub const MAX_INSTANCE_DEPTH: u32 = if cfg!(miri) {
+    16
+} else {
+    2000
+};
 
 #[derive(Default)]
 pub(in crate::sema) struct InstanceDepth {
@@ -120,8 +125,10 @@ mod tests {
 
     #[test]
     fn thousands_of_instances_side_by_side_are_allowed() {
-        let calls: String = (0..2500).map(|n| format!("    x += f({n});\n")).collect();
-        let structs: String = (0..2500).map(|n| format!("    s{n}: S({n});\n")).collect();
+        // More of each than may nest: 2500, or 20 under Miri.
+        let count = super::MAX_INSTANCE_DEPTH + super::MAX_INSTANCE_DEPTH / 4;
+        let calls: String = (0..count).map(|n| format!("    x += f({n});\n")).collect();
+        let structs: String = (0..count).map(|n| format!("    s{n}: S({n});\n")).collect();
         let source = format!(
             "f :: ($n: int) -> int {{ return n; }}\nS :: struct (n: int) {{ x: int; }}\n\
              main :: () {{\n    x: int;\n{calls}{structs}}}\n"
@@ -130,28 +137,54 @@ mod tests {
         assert_eq!(check(&source), Ok(()));
     }
 
+    fn assert_nests_too_deep(program: &str) {
+        let (code, message) = check(program).expect_err(program);
+
+        // A call that fails for it says so as its reason.
+        assert!(
+            matches!(code, Code::TooManyInstances | Code::CallMismatch)
+                && message.contains("polymorphic instances"),
+            "{program}: {code:?}: {message}"
+        );
+    }
+
+    // One test a program, so each has a time limit of its own where compiling is slow (Miri).
     #[test]
-    fn recursion_through_instances_is_an_error() {
-        let programs = [
-            // A body, a struct member, a struct constant, a macro and a nested procedure.
-            "f :: (x: $T) { p := *x; f(*p); }\nmain :: () { f(1); }",
-            "S :: struct (n: int) { inner: S(n + 1); }\nmain :: () { s: S(0); }",
+    fn a_procedure_body_that_recurses_through_instances_is_an_error() {
+        assert_nests_too_deep("f :: (x: $T) { p := *x; f(*p); }\nmain :: () { f(1); }");
+    }
+
+    #[test]
+    fn a_struct_member_that_recurses_through_instances_is_an_error() {
+        assert_nests_too_deep("S :: struct (n: int) { inner: S(n + 1); }\nmain :: () { s: S(0); }");
+    }
+
+    #[test]
+    fn a_struct_constant_that_recurses_through_instances_is_an_error() {
+        assert_nests_too_deep(
             "S :: struct (n: int) { K :: S(n + 1).K; }\nmain :: () { x := S(0).K; }",
+        );
+    }
+
+    #[test]
+    fn a_macro_that_recurses_through_instances_is_an_error() {
+        assert_nests_too_deep(
             "m :: (x: $T) #expand { p := *x; f(p); }\nf :: (x: $T) { m(x); }\nmain :: () { f(1); }",
+        );
+    }
+
+    #[test]
+    fn a_nested_procedure_that_recurses_through_instances_is_an_error() {
+        assert_nests_too_deep(
             "f :: ($n: int) { g :: () { f(n + 1); } g(); }\nmain :: () { f(0); }",
+        );
+    }
+
+    #[test]
+    fn a_struct_in_a_block_that_recurses_through_instances_is_an_error() {
+        assert_nests_too_deep(
             "f :: ($n: int) { if true { x: struct { s: S(n); }; } }\n\
              S :: struct (n: int) { t: struct { u: S(n + 1); }; }\nmain :: () { f(0); }",
-        ];
-
-        for program in programs {
-            let (code, message) = check(program).expect_err(program);
-
-            // A call that fails for it says so as its reason.
-            assert!(
-                matches!(code, Code::TooManyInstances | Code::CallMismatch)
-                    && message.contains("polymorphic instances"),
-                "{program}: {code:?}: {message}"
-            );
-        }
+        );
     }
 }
