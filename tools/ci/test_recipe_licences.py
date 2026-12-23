@@ -41,6 +41,20 @@ class Compiled(unittest.TestCase):
         self.assertEqual(licences.uncovered(tree, source, build, {"more": (other, {})}), {"@more/include/b.h": ["ann"]})
         self.assertEqual(licences.uncovered(tree, source, build, {"more": (other, {"license": ["LICENSE"]})}), {})
 
+    def test_a_file_included_by_a_source_beside_the_recipe_is_compiled(self):
+        tree = self.tree({"LICENSE": "Copyright (c) 2001 Zoe\n", "lib.h": MIT})
+        recipes = self.tree({"a.c": '#define IMPLEMENTATION\n#include "lib.h"\n'})
+        build = {"sources": ["a.c"], "include": ["."]}
+        with mock.patch.object(licences, "RECIPES", recipes):
+            self.assertEqual(licences.uncovered(tree, {"license": ["LICENSE"]}, build), {"lib.h": ["ann"]})
+
+    def test_a_file_included_by_a_unit_beside_the_recipe_is_compiled(self):
+        tree = self.tree({"LICENSE": "Copyright (c) 2001 Zoe\n", "lib.h": MIT})
+        recipes = self.tree({"a.cpp": '#include <lib.h>\n'})
+        build = {"units": ["@recipe/a.cpp"], "include": ["."]}
+        with mock.patch.object(licences, "RECIPES", recipes):
+            self.assertEqual(licences.uncovered(tree, {"license": ["LICENSE"]}, build), {"lib.h": ["ann"]})
+
     def test_a_choice_of_the_public_domain_asks_for_nothing(self):
         dual = MIT.replace("/* ", "/* Choose whichever you prefer: public domain, or\n * ")
         tree = self.tree({"src/a.c": dual})

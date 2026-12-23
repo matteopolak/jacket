@@ -132,8 +132,15 @@ def compiled(tree: Path, build: dict, others: dict[str, Path] | None = None) -> 
         return sorted(p for p in (tree / "src").rglob("*") if p.suffix in SOURCE_ENDINGS and p.is_file())
     tables = [build, *(value for value in build.values() if isinstance(value, dict))]
     folders = [place(tree, others, folder) for table in tables for folder in table.get("include", [])]
-    pending = [place(tree, others, unit) for table in tables for unit in table.get("units", [])]
+    units = [unit for table in tables for unit in table.get("units", [])]
+    pending = [place(tree, others, unit) for unit in units if not unit.startswith("@recipe/")]
     inside = [folder.resolve() for folder in (tree, *others.values())]
+    # A source beside the recipe is this repository's own, but what it includes from the archives is compiled.
+    beside_recipe = [name for table in tables for name in table.get("sources", [])]
+    beside_recipe += [unit.removeprefix("@recipe/") for unit in units if unit.startswith("@recipe/")]
+    for source in (RECIPES / name for name in beside_recipe):
+        pending += [folder / name for _, name in INCLUDE.findall(read(source)) for folder in folders
+                    if (folder / name).is_file()]
     seen: set[Path] = set()
     while pending:
         path = pending.pop().resolve()
