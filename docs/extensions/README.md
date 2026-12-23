@@ -1,6 +1,6 @@
 # Stdlib extensions (`stdlib/Extensions/`)
 
-`stdlib/Extensions/` holds the modules that only Jacket has. Import them with the `Extensions/` prefix:
+`stdlib/Extensions/` holds the modules that only Jacket has, imported with the `Extensions/` prefix, and [organization](organization.md) says how they're laid out:
 
 ```jai
 #import "Extensions/Uuid";
@@ -25,13 +25,13 @@
 | `Json` | `to_json`/`from_json` generated from your types and `@json` notes | [json](json.md) |
 | `Protobuf` | binary protobuf: types, encoders and decoders generated at compile time from a `.proto` schema | [protobuf](protobuf.md) |
 | `Variant` | tagged union with named cases and a `which` tag: `variant`, `set`, `get_pointer`, equality, printing; Json encodes it | [variant](variant.md) |
-| `Image` | decode PNG, JPEG, QOI, BMP, PNM and ICO entries; encode PNG, QOI, BMP and PPM; convert, resize, crop, flip, rotate | [image](image.md) |
+| `Image` | decode PNG, JPEG, QOI, BMP, PNM, GIF and ICO entries; encode PNG, QOI, BMP and PPM; convert, resize, crop, flip, rotate | [image](image.md) |
 | `Deflate` | DEFLATE compression with zlib and gzip framing, CRC-32 and Adler-32 | [deflate](deflate.md) |
 | `Audio` | buffered audio output with pause and seek that take effect at once, an SDL3 playback device, and bounded, seekable decoding of WAV (PCM, IMA ADPCM) and Ogg Vorbis files; `@experimental` | [audio](audio.md) |
 | `Vt` | sans-IO streaming DEC ANSI parser with UTF-8, CSI, OSC and DCS callbacks | [vt](vt.md) |
 | `Iprof_Trace` | records Iprof zones as nested per-frame timelines and saves/loads them in a small binary format (`.jipt`); `@experimental` | [iprof-trace](iprof-trace.md) |
 | `Assets` | `load_asset`: a program's files from disk natively, over `fetch` in the playground | [assets](assets.md) |
-| `Grpc` | TLS HTTP/2 RPC client/server, all four modes and typed generated services | [gRPC](grpc.md), independent interop |
+| `Grpc` | TLS HTTP/2 RPC client/server, all four modes and typed generated services | [grpc](grpc.md) |
 | `WebSocket` | RFC 6455 messages, permessage-deflate and fiber client/server upgrades | [websocket](websocket.md) |
 | `Udp` | non-blocking IPv4 UDP datagram sockets for games and discovery | [udp](udp.md) |
 | `Http` | sans-IO HTTP/1.x codec, plus a fiber server and client | [codec](http-codec.md), [server](http-server.md), [client](http-client.md), [HTTP/2](http2.md) |
@@ -55,9 +55,9 @@
 | `Font` | font files, FreeType glyphs in an atlas, HarfBuzz shaping with bidi and fallback, measuring, scalable SDF glyphs, embedding permissions and system font lists; runs on WebAssembly | [font](font.md) |
 | `Jai_Format` | the formatter behind `jaifmt` and the playground's Format button | [jaifmt](../tools/jaifmt.md) |
 | `WebGPU` | the standard `webgpu.h` API: wgpu-native natively, the page's WebGPU in the playground | [webgpu](webgpu.md) |
-| `Unicode` | UCD 17.0.0 normalization and extended grapheme, word and sentence boundaries | [unicode](unicode.md) |
+| `Unicode` | UCD 17.0.0 normalization, grapheme, word, sentence and line boundaries, bidirectional text and column widths | [unicode](unicode.md) |
 | `Text_Buffer` | piece-table text buffer with lines, undo and redo, grapheme and word movement | [text-buffer](text-buffer.md) |
-| `UI` | native windows with our own WebGPU rendering, text from `Font`, layout and a retained widget tree built once and updated by signals, with `for` containers; headless for tests | [ui](ui.md), [editor example](../../examples/editor/README.md) |
+| `UI` | native windows with our own WebGPU rendering, text from `Font`, layout and a retained widget tree built once and updated by signals, with `for` containers; headless for tests | [ui](ui.md), [reactive](ui-reactive.md), [editor example](../../examples/editor/README.md) |
 | `Desktop` | native menus, file dialogs and IME composition for `Window_Creation` windows on macOS and Windows; `@experimental` | [desktop](desktop.md) |
 | `Io` | fibers, channels, TCP, files, deadlines over a completion engine | [io-engine](io-engine.md) |
 | `Io_Uring` | Linux io_uring bindings and a `Ring` helper | [io-uring](io-uring.md) |
@@ -67,18 +67,10 @@
 | `Web` | static sites: compile-time HTML templates, components, a parallel page writer and link check; `jacket doc`'s theme | [web](web.md) |
 | `String_Literal` | the source location of a byte of a string literal's value, for exact compile-time error spans | [string-literal](string-literal.md) |
 
-C libraries that `jacket dep` fetches and builds are imported as `Extensions/Bindings/<Name>`: [SDL3](sdl3.md) and [raylib](raylib.md) are two of them ([library dependencies](../tools/dependencies.md#libraries-jacket-builds)).
-
-Compiler behaviour that goes beyond the language: [untyped float constants are float64, and variables declared from one are float32](float-locals.md); [distinct types that take other integers as their own bits with `#from`](distinct-from.md).
+C libraries that `jacket dep` fetches and builds are imported as `Extensions/Bindings/<Name>`, [SDL3](sdl3.md) and [raylib](raylib.md) among them ([library dependencies](../tools/dependencies.md#libraries-jacket-builds)). Two pages describe compiler behaviour that goes beyond the language: [float locals](float-locals.md), where untyped float constants are float64 and variables declared from one float32, and [`#from`](distinct-from.md), where distinct types take other integers as their own bits.
 
 ## Conventions of Io, Tls, Http and Json
 
-Procedures in these modules follow the same rules, so code that uses one reads like code that uses the others.
+These modules follow the same rules, so code using one reads like code using the others. Handles such as `Tcp_Stream`, `Tcp_Listener`, `Fiber_Handle`, `Io.Reader` and `Io.Writer` go by value and stateful objects (`*Io_File`, `*Tls_Stream`, `*Channel(T)`, `*Client`, `*Parser`) by pointer. Free decoders take the type first, as in `from_json(T, text)`, and methods the receiver, as in `Io.read_json(reader, T)`. `close(x, now := false)` waits for pending work unless `now`, and `defer close(x)` is always safe.
 
-- **Handles by value, stateful objects by pointer.** By value: `Tcp_Stream`, `Tcp_Listener`, `Fiber_Handle`, `Io.Reader`, `Io.Writer`. By pointer: `*Io_File`, `*Tls_Stream`, `*Channel(T)`, `*Client`, `*Parser`, and the like.
-- **Type first for free decoders, receiver first for methods.** `from_json(T, text)`, but `Io.read_json(reader, T)`.
-- **`close(x, now := false)`.** It waits for pending work. `now = true` closes at once. `defer close(x)` is always safe.
-- **Value plus error.** `value, error := f(...)`. On success the error's `kind` is `.NONE`. On failure the value is zero. `error_text(error)` gives one log line.
-- **Who frees.** Results come from `context.allocator` and belong to you. Text from `error_text` is in temporary storage.
-- **Milliseconds.** Every duration is an integer number of milliseconds. A negative value (`Io.NO_DEADLINE`) means no limit.
-- **Diagnostics.** Each module has at most one `<module>_statistics()`, meant for tests only.
+A call returns a value and an error, `value, error := f(...)`, whose `kind` is `.NONE` on success, the value being zero on failure, and `error_text(error)` gives one log line. Results come from `context.allocator` and are yours, while `error_text`'s text is in temporary storage. Every duration is an integer number of milliseconds, a negative one (`Io.NO_DEADLINE`) meaning no limit, and a module has at most one `<module>_statistics()`, meant for tests only.
