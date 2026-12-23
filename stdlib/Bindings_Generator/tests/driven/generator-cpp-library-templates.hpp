@@ -1,5 +1,6 @@
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <type_traits>
 
 template <class T> struct Handle {
@@ -13,4 +14,6 @@ struct Button {
     std::int32_t width;
     std::uint64_t id;
     int area(int height) const;
+    void on_press(const std::function<void(Button *)> &pressed) const;
+    void keep(const std::unique_ptr<int> &owner) const;
 };

@@ -112,6 +112,9 @@ gm_template_formal :: (cur: CXCursor) -> *Declaration { // jailint: allow(cognit
     defer array_free(children);
     has_default, default_file, default_offset := gm_template_default_location(cur);
 
+    // An instance names every argument, so what the C++ library takes for one left out is not needed.
+    if gm_in_cpp_library(cur) has_default = false;
+
     for child: children {
         if has_default && cur.kind == .NonTypeTemplateParameter && clang_isExpression(child.kind) != 0 {
             file: CXFile;

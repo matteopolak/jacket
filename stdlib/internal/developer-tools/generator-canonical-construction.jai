@@ -1097,6 +1097,24 @@ gm_c_file_scope_tag :: (cur: CXCursor, parent: CXCursor) -> bool {
     return clang_Cursor_isAnonymous(cur) == 0;
 }
 
+// Whether `cur` is in the C++ library's namespace, `std`, read from an ignored system header. `system_types_to_include`
+// with `std` takes it for the headers' own.
+gm_in_cpp_library :: (cur: CXCursor) -> bool {
+    outermost := cur;
+    scope := cur;
+
+    while clang_Cursor_isNull(scope) == 0 && scope.kind != .TranslationUnit && clang_isInvalid(scope.kind) == 0 {
+        if scope.kind == .Namespace outermost = scope;
+        scope = clang_getCursorSemanticParent(scope);
+    }
+
+    if outermost.kind != .Namespace || gm_cursor_name(outermost) != "std" return false;
+
+    options := gm_active_options();
+
+    return options != null && gr_system_ignored(outermost, options);
+}
+
 gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, type_only := false) -> *Declaration { // jailint: allow(cognitive_complexity)
     cur := cur;
     session := gm_current_session();
@@ -1232,7 +1250,9 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
         if !declaration.type return null;
     }
 
-    if type_only && (kind == .STRUCT || kind == .ENUM || kind == .NAMESPACE) {
+    in_cpp_library := (kind == .STRUCT || kind == .NAMESPACE) && gm_in_cpp_library(cur);
+
+    if (type_only && (kind == .STRUCT || kind == .ENUM || kind == .NAMESPACE)) || (in_cpp_library && kind == .NAMESPACE) {
         completed = true;
         return declaration;
     }
@@ -1421,6 +1441,10 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
 
             continue;
         }
+
+        // What a record of the C++ library holds is the library's own: a header that names one needs its name, its
+        // parameters and its size.
+        if in_cpp_library continue;
 
         if kind == .STRUCT && child.kind == .CXXBaseSpecifier {
             if !gm_cpp_base(cast(*Struct) declaration, child) return null;
