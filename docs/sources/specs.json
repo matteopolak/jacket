@@ -144,5 +144,10 @@
   "title": "Metal",
   "publisher": "Apple",
   "url": "https://developer.apple.com/documentation/metal"
+ },
+ "spec-apple-quartzcore": {
+  "title": "Quartz Core",
+  "publisher": "Apple",
+  "url": "https://developer.apple.com/documentation/quartzcore"
  }
 }

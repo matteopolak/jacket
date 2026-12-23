@@ -59,6 +59,8 @@
 {"declaration": "MacOS_Bundler.plist_end", "key": "asmvik/spaced", "locator": "build.jai:90", "tier": "code", "date": "2026-12-01"}
 {"declaration": "MacOS_Bundler.plist_start", "key": "asmvik/spaced", "locator": "build.jai:85", "tier": "code", "date": "2026-12-01"}
 {"declaration": "MacOS_Bundler.plist_write_key_value", "key": "asmvik/spaced", "locator": "build.jai:86", "tier": "code", "date": "2026-12-01"}
+{"declaration": "Metal.CAEDRMetadata", "key": "spec-apple-quartzcore", "locator": "CAEDRMetadata", "tier": "spec", "date": ""}
+{"declaration": "Metal.EDRMetadata", "key": "spec-apple-quartzcore", "locator": "CAMetalLayer.edrMetadata", "tier": "spec", "date": ""}
 {"declaration": "Metal.MTLClearColorMake", "key": "spec-apple-metal", "locator": "MTLClearColorMake", "tier": "spec", "date": ""}
 {"declaration": "Metal.MTLCoordinate2DMake", "key": "spec-apple-metal", "locator": "MTLCoordinate2DMake", "tier": "spec", "date": ""}
 {"declaration": "Metal.MTLIndirectCommandBufferExecutionRangeMake", "key": "spec-apple-metal", "locator": "MTLIndirectCommandBufferExecutionRangeMake", "tier": "spec", "date": ""}
@@ -71,6 +73,12 @@
 {"declaration": "Metal.MTLSamplePositionMake", "key": "spec-apple-metal", "locator": "MTLSamplePositionMake", "tier": "spec", "date": ""}
 {"declaration": "Metal.MTLSizeMake", "key": "spec-apple-metal", "locator": "MTLSizeMake", "tier": "spec", "date": ""}
 {"declaration": "Metal.MTLTextureSwizzleChannelsMake", "key": "spec-apple-metal", "locator": "MTLTextureSwizzleChannelsMake", "tier": "spec", "date": ""}
+{"declaration": "Metal.developerHUDProperties", "key": "spec-apple-quartzcore", "locator": "CAMetalLayer.developerHUDProperties", "tier": "spec", "date": ""}
+{"declaration": "Metal.preferredDevice", "key": "spec-apple-quartzcore", "locator": "CAMetalLayer.preferredDevice", "tier": "spec", "date": ""}
+{"declaration": "Metal.presentsWithTransaction", "key": "spec-apple-quartzcore", "locator": "CAMetalLayer.presentsWithTransaction", "tier": "spec", "date": ""}
+{"declaration": "Metal.setDeveloperHUDProperties", "key": "spec-apple-quartzcore", "locator": "CAMetalLayer.developerHUDProperties", "tier": "spec", "date": ""}
+{"declaration": "Metal.setEDRMetadata", "key": "spec-apple-quartzcore", "locator": "CAMetalLayer.edrMetadata", "tier": "spec", "date": ""}
+{"declaration": "Metal.setPresentsWithTransaction", "key": "spec-apple-quartzcore", "locator": "CAMetalLayer.presentsWithTransaction", "tier": "spec", "date": ""}
 {"declaration": "POSIX.OS_Error_Code", "key": "52gearsent-svg/focus", "locator": "src/build_system_unix.jai:312", "tier": "code", "date": "2026-07-02"}
 {"declaration": "POSIX.accept", "key": "spec-opengroup-posix-accept", "locator": "accept", "tier": "spec", "date": ""}
 {"declaration": "POSIX.socket", "key": "spec-opengroup-posix-socket", "locator": "socket", "tier": "spec", "date": ""}

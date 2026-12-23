@@ -14,6 +14,12 @@ Metal, Apple
 
 https://developer.apple.com/documentation/metal
 
+## spec-apple-quartzcore
+
+Quartz Core, Apple
+
+https://developer.apple.com/documentation/quartzcore
+
 ## spec-dwarfstd-dwarf5
 
 DWARF Debugging Information Format, Version 5, DWARF Debugging Information Format Committee

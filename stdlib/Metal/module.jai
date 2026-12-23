@@ -2,6 +2,7 @@
 //
 // The declarations are `Extensions/Bindings/Metal`, which jacket generates from Apple's metal-cpp headers
 // (docs/tools/recipes.md). This module adds the functions and constants of Metal's own headers that metal-cpp leaves out.
+// The properties of `CAMetalLayer` that metal-cpp leaves out are procedures here: `setPresentsWithTransaction(layer, YES)`.
 //
 // `MTLCreateSystemDefaultDevice` returns the system's default GPU device.
 //
@@ -14,4 +15,5 @@
 
     #load "wrappers.jai";
     #load "makers.jai";
+    #load "layer.jai";
 }
