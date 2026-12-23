@@ -1,17 +1,16 @@
 # Raylib
 
-jacket builds raylib for your project. Add it, then import it:
+jacket builds raylib for your project: add it, sync and import it.
 
 ```sh
-jacket dep add raylib        # the default version
-jacket dep add raylib@=5.5   # one version
-jacket dep add raylib@^5     # the newest 5
+jacket dep add raylib        # the default version, or raylib@=5.5, raylib@^5
 jacket dep sync              # fetch and build what the programs import
 ```
 
-The binding is of `raylib.h` and `rlgl.h`, with C names, for macOS, Linux and Windows: windows, input, 2D and 3D drawing, text, images, models, shaders and audio. `jacket dep search raylib` lists the tested versions; [library dependencies](../tools/dependencies.md#libraries-jacket-builds) covers version ranges and updates. raylib's zlib license is written beside the built module.
+A program that draws thirty frames of text:
 
-```jai,ignore
+```jai fragment
+#import "Basic";
 #import "Extensions/Bindings/Raylib";
 
 main :: () {
@@ -19,22 +18,20 @@ main :: () {
     defer CloseWindow();
     SetTargetFPS(60);
 
-    while !WindowShouldClose() {
+    frames := 0;
+    while !WindowShouldClose() && frames < 30 {
         BeginDrawing();
         ClearBackground(RAYWHITE);
         DrawText("Hello from Jai", 190, 200, 20, LIGHTGRAY);
         EndDrawing();
+        frames += 1;
     }
+    print("% frames\n", frames);
 }
 ```
 
-## Using the bindings
+`jacket run` prints `30 frames`. The binding covers `raylib.h` and `rlgl.h` with C names, for macOS, Linux and Windows: windows, input, 2D and 3D drawing, text, images, models, shaders and audio. `jacket dep search raylib` lists the tested versions, and [library dependencies](../tools/dependencies.md#libraries-jacket-builds) covers ranges and updates. raylib's zlib license is written beside the built module.
 
-- Procedures, structs, enum values and the color constants (`RAYWHITE`, `LIGHTGRAY`, ...) keep raylib's names. Enum values are plain integers, so `SetConfigFlags(FLAG_VSYNC_HINT | FLAG_MSAA_4X_HINT)` works as in C.
-- C strings are `*u8`; string literals convert to them directly.
-- `raymath.h` and `rcamera.h` are header-only C code with no symbols in the library, so they are not bound. `Extensions/Linear` covers vector and matrix math.
-- `TraceLogCallback` is declared as `*void`: its C type takes a `va_list`, which Jai cannot declare.
+Procedures, structs, enum values and colour constants (`RAYWHITE`, `LIGHTGRAY`) keep raylib's names, enum values being plain integers, so `SetConfigFlags(FLAG_VSYNC_HINT | FLAG_MSAA_4X_HINT)` works as in C. C strings are `*u8` and literals convert to them. `raymath.h` and `rcamera.h` are header-only, with no symbols in the library, so they aren't bound; [Linear](linear.md) covers vector and matrix math. `TraceLogCallback` is `*void` since its C type takes a `va_list`, which Jai can't declare.
 
-## Building
-
-raylib is built with its bundled GLFW and OpenGL 3.3, by the C compiler of the system. On Linux the build needs the X11 and OpenGL development files ([library recipes](../tools/recipes.md)); GLFW loads X11 and OpenGL when the program starts.
+raylib is built with its bundled GLFW and OpenGL 3.3 by the system's C compiler. On Linux the build needs the X11 and OpenGL development files ([library recipes](../tools/recipes.md)), and GLFW loads X11 and OpenGL when the program starts.
