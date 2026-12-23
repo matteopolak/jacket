@@ -11,8 +11,8 @@ use inkwell::InlineAsmDialect;
 use inkwell::attributes::{Attribute, AttributeLoc};
 use inkwell::types::{BasicMetadataTypeEnum, BasicType, BasicTypeEnum, IntType};
 use inkwell::values::{BasicMetadataValueEnum, BasicValue, BasicValueEnum, PointerValue};
+use jaic::ir::Val;
 use jaic::ir::asm::{AsmInst, Built};
-use jaic::ir::{Val, X86Sha};
 use jaic_asm::a64::block as a64;
 use jaic_isa::x64::block::{Bank, Block, Slot};
 
@@ -415,45 +415,6 @@ impl<'ctx> Backend<'ctx, '_> {
                 self.asm_clear(address, width, slot.bytes - width)?;
             }
         }
-
-        Ok(())
-    }
-
-    /// A SHA instruction of `Extensions/SIMD` on a procedure without the feature, on the
-    /// 16-byte values at `ptrs` (destination, then the sources).
-    pub(super) fn x86_sha_asm(&self, op: X86Sha, ptrs: &[PointerValue<'ctx>]) -> R<()> {
-        let (text, constraints) = match op {
-            X86Sha::Sha1Rnds4(n) => (format!("sha1rnds4 $${}, $2, $0", n & 3), "=x,0,x"),
-            X86Sha::Sha1Nexte => ("sha1nexte $2, $0".into(), "=x,0,x"),
-            X86Sha::Sha1Msg1 => ("sha1msg1 $2, $0".into(), "=x,0,x"),
-            X86Sha::Sha1Msg2 => ("sha1msg2 $2, $0".into(), "=x,0,x"),
-            // The round keys are the implicit `xmm0`.
-            X86Sha::Sha256Rnds2 => ("sha256rnds2 %xmm0, $2, $0".into(), "=x,0,x,{xmm0}"),
-            X86Sha::Sha256Msg1 => ("sha256msg1 $2, $0".into(), "=x,0,x"),
-            X86Sha::Sha256Msg2 => ("sha256msg2 $2, $0".into(), "=x,0,x"),
-        };
-        let bytes = self.ctx.i8_type().vec_type(16);
-        let mut inputs = Vec::with_capacity(3);
-
-        for &source in &ptrs[1..=op.sources()] {
-            let v = self.builder.build_load(bytes, source, "")?;
-
-            if let Some(load) = v.as_instruction_value() {
-                let _ = load.set_alignment(1);
-            }
-
-            inputs.push(v);
-        }
-
-        let out = self.inline(
-            &text,
-            constraints,
-            &[bytes.into()],
-            &inputs,
-            Effects::default(),
-        )?;
-        let store = self.builder.build_store(ptrs[0], out[0])?;
-        let _ = store.set_alignment(1);
 
         Ok(())
     }

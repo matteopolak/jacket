@@ -5,7 +5,7 @@ use jaic_object::{RelocKind, SymId};
 
 use super::{
     Alu, Base, Cond, Emit, ExtOp, FArith, Fence, Gpr, Mem, Packed, PackedImm, PackedShift,
-    Prefetch, ShaOp, Shift, Size, Xmm,
+    Prefetch, Shift, Size, Xmm,
 };
 use crate::{AsmError, Code, Label, Prec, Product};
 
@@ -945,26 +945,6 @@ impl Emit for Text<'_> {
         };
 
         self.line(format_args!("{name}\t{operands}"));
-    }
-
-    fn sha(&mut self, op: ShaOp, dst: Xmm, src: Xmm) {
-        let (name, imm) = match op {
-            ShaOp::Sha1Rnds4(n) => ("sha1rnds4", Some(n & 3)),
-            ShaOp::Sha1Nexte => ("sha1nexte", None),
-            ShaOp::Sha1Msg1 => ("sha1msg1", None),
-            ShaOp::Sha1Msg2 => ("sha1msg2", None),
-            ShaOp::Sha256Rnds2 => ("sha256rnds2", None),
-            ShaOp::Sha256Msg1 => ("sha256msg1", None),
-            ShaOp::Sha256Msg2 => ("sha256msg2", None),
-        };
-
-        match (imm, op) {
-            (Some(n), _) => self.line(format_args!("{name}\t${n}, %xmm{}, %xmm{}", src.0, dst.0)),
-            (None, ShaOp::Sha256Rnds2) => {
-                self.line(format_args!("{name}\t%xmm0, %xmm{}, %xmm{}", src.0, dst.0));
-            }
-            _ => self.line(format_args!("{name}\t%xmm{}, %xmm{}", src.0, dst.0)),
-        }
     }
 }
 

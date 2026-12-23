@@ -224,25 +224,6 @@ pub enum Barrier {
     IshSt,
 }
 
-/// An Arm SHA instruction on `v` registers; operand shapes follow the Arm ARM.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum ShaOp {
-    Sha1c,
-    Sha1p,
-    Sha1m,
-    Sha1h,
-    Sha1su0,
-    Sha1su1,
-    Sha256h,
-    Sha256h2,
-    Sha256su0,
-    Sha256su1,
-    Sha512h,
-    Sha512h2,
-    Sha512su0,
-    Sha512su1,
-}
-
 /// Whether `imm` is a 12-bit `add`/`sub` immediate, optionally shifted left by 12, and which.
 ///
 /// ```
@@ -658,9 +639,6 @@ pub trait Emit: crate::Code {
     fn cnt_8b(&mut self, dst: Fpr, src: Fpr);
 
     fn addv_8b(&mut self, dst: Fpr, src: Fpr);
-
-    /// `dst`, `a`, `b` as the instruction's `Vd`, `Vn`, `Vm`.
-    fn sha(&mut self, op: ShaOp, dst: Fpr, a: Fpr, b: Fpr);
 }
 
 #[cfg(test)]

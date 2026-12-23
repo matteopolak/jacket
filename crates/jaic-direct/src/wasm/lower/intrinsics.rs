@@ -207,11 +207,6 @@ impl<E: Emit> Lower<'_, '_, E> {
                 self.ptr_const(0);
                 self.result(call, 0);
             }
-            Intrinsic::X86Sha(..) | Intrinsic::ArmSha(_) => {
-                // Not on this machine: the caller computes the result itself.
-                self.e.i32_const(0);
-                self.result(call, 0);
-            }
             Intrinsic::Pause | Intrinsic::BlackBoxMemory => {}
             Intrinsic::BlackBox => {
                 self.push(args[0]);

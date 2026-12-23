@@ -4,8 +4,7 @@ use std::fmt::Write;
 use jaic_object::SymId;
 
 use super::{
-    AddSub, Barrier, Cond, Emit, Extend, FArith, Fpr, Gpr, Logic, Mem, Rint, ShaOp, ShiftOp, Size,
-    Width,
+    AddSub, Barrier, Cond, Emit, Extend, FArith, Fpr, Gpr, Logic, Mem, Rint, ShiftOp, Size, Width,
 };
 use crate::{AsmError, Code, Label, Prec, Product};
 
@@ -895,27 +894,6 @@ impl Emit for Text<'_> {
 
     fn addv_8b(&mut self, dst: Fpr, src: Fpr) {
         self.line(format_args!("addv\tb{}, v{}.8b", dst.0, src.0));
-    }
-
-    fn sha(&mut self, op: ShaOp, d: Fpr, a: Fpr, b: Fpr) {
-        let (d, n, m) = (d.0, a.0, b.0);
-
-        match op {
-            ShaOp::Sha1c => self.line(format_args!("sha1c\tq{d}, s{n}, v{m}.4s")),
-            ShaOp::Sha1p => self.line(format_args!("sha1p\tq{d}, s{n}, v{m}.4s")),
-            ShaOp::Sha1m => self.line(format_args!("sha1m\tq{d}, s{n}, v{m}.4s")),
-            ShaOp::Sha1h => self.line(format_args!("sha1h\ts{d}, s{n}")),
-            ShaOp::Sha1su0 => self.line(format_args!("sha1su0\tv{d}.4s, v{n}.4s, v{m}.4s")),
-            ShaOp::Sha1su1 => self.line(format_args!("sha1su1\tv{d}.4s, v{n}.4s")),
-            ShaOp::Sha256h => self.line(format_args!("sha256h\tq{d}, q{n}, v{m}.4s")),
-            ShaOp::Sha256h2 => self.line(format_args!("sha256h2\tq{d}, q{n}, v{m}.4s")),
-            ShaOp::Sha256su0 => self.line(format_args!("sha256su0\tv{d}.4s, v{n}.4s")),
-            ShaOp::Sha256su1 => self.line(format_args!("sha256su1\tv{d}.4s, v{n}.4s, v{m}.4s")),
-            ShaOp::Sha512h => self.line(format_args!("sha512h\tq{d}, q{n}, v{m}.2d")),
-            ShaOp::Sha512h2 => self.line(format_args!("sha512h2\tq{d}, q{n}, v{m}.2d")),
-            ShaOp::Sha512su0 => self.line(format_args!("sha512su0\tv{d}.2d, v{n}.2d")),
-            ShaOp::Sha512su1 => self.line(format_args!("sha512su1\tv{d}.2d, v{n}.2d, v{m}.2d")),
-        }
     }
 }
 

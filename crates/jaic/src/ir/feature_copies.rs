@@ -1,7 +1,6 @@
 //! Copies of `inline` procedures for the CPU features of the code they are inlined into.
 //!
-//! Some intrinsics (`ByteLookup`, the SHA ones) are lowered to different instructions by what the
-//! function holding them may use. An `inline` procedure is lowered on its own, with the build's
+//! `ByteLookup` is lowered to different instructions by what the function holding it may use. An `inline` procedure is lowered on its own, with the build's
 //! features, before the backend inlines it, so a `#target_features` caller would get the build's
 //! instructions. [`add_feature_copies`] gives each such caller a copy that has its features.
 
@@ -143,7 +142,7 @@ impl Matters {
                     f.blocks.iter().flat_map(|b| &b.insts).any(|inst| {
                         matches!(inst, Inst::Intrinsic(call) if matches!(
                             call.op,
-                            Intrinsic::ByteLookup(_) | Intrinsic::X86Sha(..) | Intrinsic::ArmSha(_)
+                            Intrinsic::ByteLookup(_)
                         ))
                     })
                 })

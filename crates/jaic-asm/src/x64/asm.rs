@@ -9,7 +9,7 @@ use jaic_object::{RelocKind, SymId};
 
 use super::{
     Alu, Base, Cond, Emit, ExtOp, FArith, Fence, Gpr, Mem, Packed, PackedImm, PackedShift,
-    Prefetch, ShaOp, Shift, Size, Xmm,
+    Prefetch, Shift, Size, Xmm,
 };
 use crate::{AsmError, Code, CodeBuf, FixupKind, Label, Prec, Product};
 
@@ -1299,24 +1299,6 @@ impl Emit for Asm {
                     self.buf.put_u8(n);
                 }
             }
-        }
-    }
-
-    fn sha(&mut self, op: ShaOp, dst: Xmm, src: Xmm) {
-        let (code, imm): (&[u8], Option<u8>) = match op {
-            ShaOp::Sha1Rnds4(n) => (&[0x0f, 0x3a, 0xcc], Some(n & 3)),
-            ShaOp::Sha1Nexte => (&[0x0f, 0x38, 0xc8], None),
-            ShaOp::Sha1Msg1 => (&[0x0f, 0x38, 0xc9], None),
-            ShaOp::Sha1Msg2 => (&[0x0f, 0x38, 0xca], None),
-            ShaOp::Sha256Rnds2 => (&[0x0f, 0x38, 0xcb], None),
-            ShaOp::Sha256Msg1 => (&[0x0f, 0x38, 0xcc], None),
-            ShaOp::Sha256Msg2 => (&[0x0f, 0x38, 0xcd], None),
-        };
-
-        self.raw(&[], false, code, dst.0, Rm::Reg(src.0), 0, false);
-
-        if let Some(n) = imm {
-            self.buf.put_u8(n);
         }
     }
 }

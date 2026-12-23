@@ -594,51 +594,6 @@ fn what_stays_refused_says_why() {
     not(target_os = "linux"),
     ignore = "runs arm64 Linux programs, natively or under qemu-aarch64: needs a Linux host"
 )]
-fn sha_instructions_run_under_the_function_features() {
-    // `sha1h` is a rotation by 30, which the test can state; the interpreter answers 0 for every
-    // SHA query (the caller computes), so this is checked against Rust, not the interpreter.
-    let x: u32 = 0x1234_5678;
-    let mut p = main_only(move |b, _| {
-        let s = b.slot(16, 16);
-        let src = b.slot_addr(s);
-        let d = b.slot(16, 16);
-        let dst = b.slot_addr(d);
-        let v = b.iconst(Ty::I32, u64::from(x));
-
-        b.store(Ty::I32, src, v);
-
-        let ran = b
-            .intrinsic(
-                Intrinsic::ArmSha(jaic::ir::ArmSha::Sha1h),
-                vec![dst, src],
-                &[Ty::I8],
-            )
-            .get(0);
-        let out = b.load(Ty::I32, dst);
-        let ran = b.conv(jaic::ir::ConvOp::ZExt, Ty::I8, Ty::I64, ran);
-        let out = b.conv(jaic::ir::ConvOp::ZExt, Ty::I32, Ty::I64, out);
-        let k = b.iconst(Ty::I64, 32);
-        let ran = b.bin(BinOp::Shl, Ty::I64, ran, k);
-        let r = b.bin(BinOp::Or, Ty::I64, ran, out);
-
-        b.ret(vec![r]);
-    });
-
-    for f in p.funcs.iter_mut().flatten() {
-        f.target_features = Some("+sha2".into());
-    }
-
-    let ran = run(Input::Program(p), arm64(), Via::TextAsm).unwrap_or_else(|e| panic!("{e}"));
-    let expected = (1u64 << 32) | u64::from(x.rotate_left(30));
-
-    assert_eq!(ran.stdout, format!("{expected}\n"), "{ran:?}");
-}
-
-#[test]
-#[cfg_attr(
-    not(target_os = "linux"),
-    ignore = "runs arm64 Linux programs, natively or under qemu-aarch64: needs a Linux host"
-)]
 fn wide_product_overflow_checks() {
     let values: [u128; 12] = [
         0,

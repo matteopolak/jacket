@@ -419,40 +419,7 @@ impl Cx<'_, '_> {
                 let src = ptr(self, 0)?;
                 vec![self.sign_mask(width, src)]
             }
-            Intrinsic::X86Sha(..) | Intrinsic::ArmSha(_) => return self.sha(op, args),
         })
-    }
-
-    /// A SHA instruction, through its helper (`data::Helper`): 1 if it ran. It runs only where
-    /// the block or the procedure says so; anywhere else the caller computes it with ordinary
-    /// operations.
-    fn sha(&mut self, op: Intrinsic, args: &[Val]) -> R<Vec<Value>> {
-        let (helper, usable) = match op {
-            Intrinsic::X86Sha(sha, named) => (
-                Helper::Sha(sha),
-                self.sh.arch.is_x86_64()
-                    && (named || crate::data::has_feature(self.func, sha.feature())),
-            ),
-            Intrinsic::ArmSha(sha) => (
-                Helper::ArmSha(sha),
-                self.sh.arch.is_aarch64() && crate::data::has_feature(self.func, sha.feature()),
-            ),
-            _ => unreachable!("matched above"),
-        };
-
-        if !usable {
-            return Ok(vec![self.b.ins().iconst(types::I8, 0)]);
-        }
-
-        let mut call = Vec::with_capacity(4);
-
-        for &a in args {
-            call.push(self.get(a)?);
-        }
-
-        self.call_helper(helper, &call);
-
-        Ok(vec![self.b.ins().iconst(types::I8, 1)])
     }
 
     fn unary(

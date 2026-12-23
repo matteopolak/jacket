@@ -3,10 +3,10 @@
 //! calls, atomics as `lock` instructions.
 use jaic::ir::{
     AtomicOp, CallInst, CheckReason, Conv, Intrinsic, IntrinsicInst, LlvmIntrinsic, ORDER_SEQ_CST,
-    Sig, Ty, Val, X86Sha,
+    Sig, Ty, Val,
 };
 use jaic_asm::Prec;
-use jaic_asm::x64::{Alu, Cond, Emit, FArith, Gpr, Mem, Scale, ShaOp, Shift, Size, Xmm};
+use jaic_asm::x64::{Alu, Cond, Emit, FArith, Gpr, Mem, Scale, Shift, Size, Xmm};
 
 use super::lower::{Opnd, X64Lower, bits_of, gpr, prec, size_of, xmm};
 use crate::abi::{ArgLoc, ArgPlan};
@@ -357,12 +357,6 @@ impl<E: Emit> X64Lower<'_, E> {
             Intrinsic::ByteLookup(width) => self.byte_lookup(cx, width, args),
             Intrinsic::SignMask(width) => {
                 self.sign_mask_of(cx, width, args[0], result.expect("a result"));
-            }
-            Intrinsic::X86Sha(op, named) => self.sha(cx, (op, named), args, result),
-            Intrinsic::ArmSha(_) => {
-                let d = gpr(cx.def_reg(self, result.expect("a result")));
-
-                self.e.alu_rr(Alu::Xor, Size::B4, d, d);
             }
             Intrinsic::WideInt(op, signed) => self.wide_int(cx, op, signed, args, results),
             Intrinsic::Wide(..) => {
@@ -773,61 +767,6 @@ impl<E: Emit> X64Lower<'_, E> {
         self.e.movzx_rr(Size::B1, d, d);
     }
 
-    /// A SHA extension instruction when the function may use it, else 0 and nothing stored.
-    fn sha(
-        &mut self,
-        cx: &mut FuncCx<'_>,
-        (op, named): (X86Sha, bool),
-        args: &[Val],
-        result: Option<Val>,
-    ) {
-        // xmm13 to xmm15 are callee-saved on Windows: the caller computes it there.
-        let usable = !self.windows
-            && (named
-                || cx.func().target_features.as_deref().is_some_and(|f| {
-                    f.split(',')
-                        .any(|f| f.trim().trim_start_matches('+') == op.feature())
-                }));
-        let addrs: Vec<Gpr> = if usable {
-            args.iter().map(|&a| self.int_use(cx, a)).collect()
-        } else {
-            Vec::new()
-        };
-        let d = gpr(cx.def_reg(self, result.expect("a result")));
-
-        if !usable {
-            self.e.alu_rr(Alu::Xor, Size::B4, d, d);
-            return;
-        }
-
-        let (x13, x14) = (Xmm(13), Xmm(14));
-        let shaop = match op {
-            X86Sha::Sha1Rnds4(n) => ShaOp::Sha1Rnds4(n),
-            X86Sha::Sha1Nexte => ShaOp::Sha1Nexte,
-            X86Sha::Sha1Msg1 => ShaOp::Sha1Msg1,
-            X86Sha::Sha1Msg2 => ShaOp::Sha1Msg2,
-            X86Sha::Sha256Rnds2 => ShaOp::Sha256Rnds2,
-            X86Sha::Sha256Msg1 => ShaOp::Sha256Msg1,
-            X86Sha::Sha256Msg2 => ShaOp::Sha256Msg2,
-        };
-
-        self.e.movdqu_rm(self.xs, &Mem::base(addrs[1], 0));
-        self.e.movdqu_rm(x14, &Mem::base(addrs[2], 0));
-
-        if op == X86Sha::Sha256Rnds2 {
-            // The third operand is xmm0, which may hold a value: kept in xmm13 meanwhile.
-            self.e.movdqu_rr_via(x13, Xmm(0));
-            self.e.movdqu_rm(Xmm(0), &Mem::base(addrs[3], 0));
-            self.e.sha(shaop, self.xs, x14);
-            self.e.movdqu_rr_via(Xmm(0), x13);
-        } else {
-            self.e.sha(shaop, self.xs, x14);
-        }
-
-        self.e.movdqu_mr(&Mem::base(addrs[0], 0), self.xs);
-        self.e.mov_ri(Size::B4, d, 1);
-    }
-
     pub(super) fn lower_llvm(&mut self, cx: &mut FuncCx<'_>, op: LlvmIntrinsic, call: &CallInst) {
         let (args, results) = (&call.args[..], &call.results[..]);
 
@@ -867,21 +806,5 @@ impl<E: Emit> X64Lower<'_, E> {
                 }
             }
         }
-    }
-}
-
-/// A 16-byte register move, which the trait has no form for: through the stack.
-trait MovdquVia {
-    fn movdqu_rr_via(&mut self, dst: Xmm, src: Xmm);
-}
-
-impl<E: Emit> MovdquVia for E {
-    fn movdqu_rr_via(&mut self, dst: Xmm, src: Xmm) {
-        let top = Mem::base(Gpr::RSP, 0);
-
-        self.alu_ri(Alu::Sub, Size::B8, Gpr::RSP, 16);
-        self.movdqu_mr(&top, src);
-        self.movdqu_rm(dst, &top);
-        self.alu_ri(Alu::Add, Size::B8, Gpr::RSP, 16);
     }
 }

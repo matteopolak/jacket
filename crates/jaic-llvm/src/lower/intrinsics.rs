@@ -108,32 +108,6 @@ impl<'ctx> Backend<'ctx, '_> {
                 let mask = crate::simd::sign_mask(&self.simd_cx(st), width, ptr_arg(0)?)?;
                 Ok(vec![mask.into()])
             }
-            Intrinsic::X86Sha(..) | Intrinsic::ArmSha(_) => {
-                let ptrs = args
-                    .iter()
-                    .enumerate()
-                    .map(|(i, _)| ptr_arg(i))
-                    .collect::<R<Vec<_>>>()?;
-                let cx = self.simd_cx(st);
-                let done = match op {
-                    Intrinsic::X86Sha(sha, named) => {
-                        let done = crate::simd::x86_sha(&cx, sha, &ptrs)?;
-
-                        if !done && named && self.arch.is_x86_64() {
-                            self.x86_sha_asm(sha, &ptrs)?;
-                            true
-                        } else {
-                            done
-                        }
-                    }
-                    Intrinsic::ArmSha(sha) => crate::simd::arm_sha(&cx, sha, &ptrs)?,
-                    _ => unreachable!("matched above"),
-                };
-
-                Ok(vec![
-                    self.ctx.i8_type().const_int(u64::from(done), false).into(),
-                ])
-            }
             Intrinsic::IsCompileTime => {
                 let ty = want.first().copied().unwrap_or(Ty::I8);
                 Ok(vec![self.ll(ty).into_int_type().const_zero().into()])

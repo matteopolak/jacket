@@ -94,7 +94,6 @@ impl Interp {
                     .to_bits()
             }),
             // The instruction is native-code only: the caller computes it with ordinary operations.
-            I::X86Sha(..) | I::ArmSha(_) => Rets::one(0),
             I::ReturnAddress => Rets::one(0),
             I::CycleCounter => {
                 self.effects += 1;

@@ -46,8 +46,8 @@ fn mnemonics(exe: &std::path::Path) -> Vec<String> {
         .collect()
 }
 
-/// Builds the test for `target` (the host when `None`) with `backend`. Cranelift must write the build
-/// where it supports the target; elsewhere (arm64 Windows) LLVM writes it and the build says so.
+/// Builds the test for `target` (the host when `None`) with `backend`. LLVM writes a Cranelift
+/// build, and the build says so.
 fn build(backend: &str, target: Option<&str>, dir: &TempDir, name: &str) -> std::path::PathBuf {
     let source = repo_root().join("stdlib/Extensions/SIMD/tests/sha.jai");
     let exe = exe_path(dir, name);
@@ -71,15 +71,13 @@ fn build(backend: &str, target: Option<&str>, dir: &TempDir, name: &str) -> std:
     let stderr = String::from_utf8_lossy(&build.stderr);
 
     assert!(build.status.success(), "{backend} {target:?}: {stderr}");
-    // Cranelift leaves a program to LLVM where it cannot build the target, and for the `#asm`
-    // blocks that ask an x86-64 processor what it has.
-    let x86 = target.map_or(cfg!(target_arch = "x86_64"), |t| t.starts_with("x86_64"));
+    // Cranelift leaves a program to LLVM where it cannot build the target, and for `#asm` blocks.
     let refused = if backend != "cranelift" {
         None
     } else if target.is_none() && !cranelift_builds_here() {
         Some("the target")
     } else {
-        x86.then_some("an `#asm` block")
+        Some("an `#asm` block")
     };
 
     match refused {

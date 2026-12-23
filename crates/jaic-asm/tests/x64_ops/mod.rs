@@ -5,7 +5,7 @@
 use jaic_asm::Prec;
 use jaic_asm::x64::{
     Alu, Base, Cond, Emit, ExtOp, FArith, Fence, Gpr, Mem, Packed, PackedImm, PackedShift,
-    Prefetch, Scale, ShaOp, Shift, Size, Xmm,
+    Prefetch, Scale, Shift, Size, Xmm,
 };
 use jaic_object::{RelocKind, SymId};
 
@@ -208,21 +208,6 @@ fn packed_op(name: &str) -> Packed {
         "Maxps" => Packed::Maxps,
         "Maxpd" => Packed::Maxpd,
         other => panic!("unknown packed operation {other}"),
-    }
-}
-
-fn sha_op(s: &str) -> ShaOp {
-    match s {
-        "Sha1Nexte" => ShaOp::Sha1Nexte,
-        "Sha1Msg1" => ShaOp::Sha1Msg1,
-        "Sha1Msg2" => ShaOp::Sha1Msg2,
-        "Sha256Rnds2" => ShaOp::Sha256Rnds2,
-        "Sha256Msg1" => ShaOp::Sha256Msg1,
-        "Sha256Msg2" => ShaOp::Sha256Msg2,
-        _ => match s.strip_prefix("Sha1Rnds4:") {
-            Some(n) => ShaOp::Sha1Rnds4(n.parse().unwrap()),
-            None => panic!("sha operation {s}"),
-        },
     }
 }
 
@@ -452,7 +437,6 @@ pub(crate) fn run<E: Emit>(e: &mut E, call: &str) {
 
             e.packed_shift(op, xmm(a[1]), a[2].parse().unwrap());
         }
-        "sha" => e.sha(sha_op(a[0]), xmm(a[1]), xmm(a[2])),
         "ext" => e.ext(
             ext_op(a[0]),
             size(a[1]),

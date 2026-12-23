@@ -8,7 +8,7 @@ use cranelift_module::{DataDescription, DataId, FuncId, Linkage, Module, ModuleR
 use cranelift_object::ObjectModule;
 use jaic::abi::Arch;
 use jaic::fxhash::HashMap;
-use jaic::ir::{ArmSha, Linkage as IrLinkage, Program, RelocTarget, X86Sha};
+use jaic::ir::{Linkage as IrLinkage, Program, RelocTarget};
 use jaic::target::Target;
 
 use super::abi::{Lowered, lower_sig};
@@ -60,12 +60,6 @@ pub(crate) enum Helper {
     /// after setting `%al`, which System V has a variadic call pass as an upper bound on the
     /// vector registers its arguments use, and which Cranelift does not set.
     VariadicCall,
-    /// x86-64 SHA extension instruction: `jaic.sha256rnds2(dst, a, b, wk)` stores the result on
-    /// the 16-byte values at `a`, `b` (and `wk`) at `dst`.
-    Sha(X86Sha),
-    /// arm64 SHA instruction: `jaic.arm_sha256h(dst, a, b, c)` stores the result on the values at
-    /// `a`, `b` and `c` at `dst`.
-    ArmSha(ArmSha),
     /// `jaic::fiber`'s `jaic_fiber_switch(from, to)`.
     FiberSwitch,
     /// `jaic::fiber`'s `jaic_fiber_prepare(top, entry, arg) -> sp`.
@@ -100,34 +94,6 @@ impl Helper {
             Helper::Pause => "jaic.pause",
             Helper::CpuId => "jaic.cpuid",
             Helper::Xgetbv => "jaic.xgetbv",
-            Helper::Sha(op) => match op {
-                X86Sha::Sha1Rnds4(0) => "jaic.sha1rnds4_0",
-                X86Sha::Sha1Rnds4(1) => "jaic.sha1rnds4_1",
-                X86Sha::Sha1Rnds4(2) => "jaic.sha1rnds4_2",
-                X86Sha::Sha1Rnds4(_) => "jaic.sha1rnds4_3",
-                X86Sha::Sha1Nexte => "jaic.sha1nexte",
-                X86Sha::Sha1Msg1 => "jaic.sha1msg1",
-                X86Sha::Sha1Msg2 => "jaic.sha1msg2",
-                X86Sha::Sha256Rnds2 => "jaic.sha256rnds2",
-                X86Sha::Sha256Msg1 => "jaic.sha256msg1",
-                X86Sha::Sha256Msg2 => "jaic.sha256msg2",
-            },
-            Helper::ArmSha(op) => match op {
-                ArmSha::Sha1c => "jaic.arm_sha1c",
-                ArmSha::Sha1p => "jaic.arm_sha1p",
-                ArmSha::Sha1m => "jaic.arm_sha1m",
-                ArmSha::Sha1h => "jaic.arm_sha1h",
-                ArmSha::Sha1su0 => "jaic.arm_sha1su0",
-                ArmSha::Sha1su1 => "jaic.arm_sha1su1",
-                ArmSha::Sha256h => "jaic.arm_sha256h",
-                ArmSha::Sha256h2 => "jaic.arm_sha256h2",
-                ArmSha::Sha256su0 => "jaic.arm_sha256su0",
-                ArmSha::Sha256su1 => "jaic.arm_sha256su1",
-                ArmSha::Sha512h => "jaic.arm_sha512h",
-                ArmSha::Sha512h2 => "jaic.arm_sha512h2",
-                ArmSha::Sha512su0 => "jaic.arm_sha512su0",
-                ArmSha::Sha512su1 => "jaic.arm_sha512su1",
-            },
             Helper::VariadicCall => "jaic.variadic_call",
             Helper::FiberSwitch => "jaic.fiber_switch",
             Helper::FiberPrepare => "jaic.fiber_prepare",
@@ -161,7 +127,6 @@ impl Helper {
         match self {
             Helper::CycleCounter if aarch64 => Some(Cow::Borrowed(&machine_code::AARCH64_CYCLES)),
             Helper::CycleCounter => Some(Cow::Borrowed(&machine_code::X64_CYCLES)),
-            Helper::ArmSha(op) if aarch64 => Some(Cow::Owned(machine_code::a64_sha(op))),
             Helper::Pause if aarch64 => Some(Cow::Borrowed(&machine_code::AARCH64_YIELD)),
             Helper::Pause => Some(Cow::Borrowed(&machine_code::X64_PAUSE)),
             Helper::CpuId if win64 => Some(Cow::Borrowed(&machine_code::WIN64_CPUID)),
@@ -169,7 +134,6 @@ impl Helper {
             Helper::Xgetbv if win64 => Some(Cow::Borrowed(&machine_code::WIN64_XGETBV)),
             Helper::Xgetbv if !aarch64 => Some(Cow::Borrowed(&machine_code::X64_XGETBV)),
             // Only System V needs `%al` set (`Helper::VariadicCall`).
-            Helper::Sha(op) if !aarch64 => Some(Cow::Owned(machine_code::x64_sha(op, win64))),
             Helper::VariadicCall if arch == Arch::X86_64 => Some(Cow::Borrowed(&X64_VARIADIC_CALL)),
             Helper::FiberSwitch if aarch64 => Some(Cow::Borrowed(&code::AARCH64_SWITCH)),
             Helper::FiberSwitch if win64 => Some(Cow::Borrowed(&code::WIN64_SWITCH)),
@@ -190,8 +154,6 @@ impl Helper {
                 | Helper::Pause
                 | Helper::CpuId
                 | Helper::Xgetbv
-                | Helper::Sha(_)
-                | Helper::ArmSha(_)
                 | Helper::VariadicCall
                 | Helper::FiberSwitch
                 | Helper::FiberPrepare
@@ -210,22 +172,6 @@ impl Helper {
             Helper::CycleCounter => (&[], &[I64]),
             Helper::CpuId => (&[I32, I32, I64], &[]),
             Helper::Xgetbv => (&[I32, I64], &[]),
-            Helper::Sha(op) => (
-                if op.sources() == 3 {
-                    &[I64; 4]
-                } else {
-                    &[I64; 3]
-                },
-                &[],
-            ),
-            Helper::ArmSha(op) => (
-                match op.sources() {
-                    1 => &[I64; 2],
-                    2 => &[I64; 3],
-                    _ => &[I64; 4],
-                },
-                &[],
-            ),
             Helper::FiberSwitch => (&[I64, I64], &[]),
             Helper::FiberPrepare => (&[I64, I64, I64], &[I64]),
             Helper::Divti3 | Helper::Udivti3 | Helper::Modti3 | Helper::Umodti3 => {
@@ -919,14 +865,6 @@ fn helpers_used(program: &Program, arch: Arch) -> Vec<Helper> {
                 }),
                 Intrinsic::CycleCounter => add(Helper::CycleCounter),
                 Intrinsic::Pause => add(Helper::Pause),
-                Intrinsic::X86Sha(op, named)
-                    if arch.is_x86_64() && (named || has_feature(func, op.feature())) =>
-                {
-                    add(Helper::Sha(op));
-                }
-                Intrinsic::ArmSha(op) if arch.is_aarch64() && has_feature(func, op.feature()) => {
-                    add(Helper::ArmSha(op));
-                }
                 Intrinsic::WideInt(..) => {
                     for &helper in super::wide_int::helpers(call.op, arch) {
                         add(helper);
@@ -939,24 +877,6 @@ fn helpers_used(program: &Program, arch: Arch) -> Vec<Helper> {
 
     used.sort_by_cached_key(|h| format!("{h:?}"));
     used
-}
-
-/// Whether `func` may use the instructions of the target feature `name`: its `#target_features`
-/// name it, the last mention deciding. `sha3` includes `sha2`.
-pub(crate) fn has_feature(func: &jaic::ir::Func, name: &str) -> bool {
-    let mentions = |wanted: &str| {
-        func.target_features.as_deref().and_then(|list| {
-            list.split(',')
-                .map(str::trim)
-                .rfind(|f| f.trim_start_matches(['+', '-']) == wanted)
-                .map(|f| !f.starts_with('-'))
-        })
-    };
-
-    match mentions(name) {
-        Some(on) => on,
-        None => name == "sha2" && mentions("sha3") == Some(true),
-    }
 }
 
 /// Whether a call to `callee` is a C-variadic one.

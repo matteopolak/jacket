@@ -519,19 +519,6 @@ def build():
             for n in range(16):
                 r.add(name, [s, f"r{n}"], f"{name}\t{gp(s, n)}")
 
-    r = method("sha")
-    ops = [("Sha1Nexte", "sha1nexte"), ("Sha1Msg1", "sha1msg1"), ("Sha1Msg2", "sha1msg2"),
-           ("Sha256Rnds2", "sha256rnds2"), ("Sha256Msg1", "sha256msg1"), ("Sha256Msg2", "sha256msg2")]
-    for k, (op, text) in enumerate(ops):
-        for d, c in XPAIRS:
-            if op == "Sha256Rnds2":
-                r.add("sha", [op, f"x{d}", f"x{c}"], f"{text}\t%xmm0, {xm(c)}, {xm(d)}")
-            else:
-                r.add("sha", [op, f"x{d}", f"x{c}"], f"{text}\t{xm(c)}, {xm(d)}")
-    for imm in range(4):
-        for d, c in XPAIRS[:6]:
-            r.add("sha", [f"Sha1Rnds4:{imm}", f"x{d}", f"x{c}"], f"sha1rnds4\t${imm}, {xm(c)}, {xm(d)}")
-
     ext_rows(method("ext"))
 
     return out

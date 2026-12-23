@@ -1,8 +1,7 @@
 // The SHA-1, SHA-256 and SHA-512 instructions of x86-64 (SHA-NI) and arm64, as procedures on
-// vectors. A build for a processor that has them, or a procedure that asks for them with
-// `#target_features`, compiles each call to the instruction; everywhere else (compile-time
-// execution, other architectures) the same procedure computes the instruction's result with
-// ordinary operations, so a result never depends on where it was computed.
+// vectors. A program for the instruction's processor holds it in an `#asm` block; compile-time
+// execution computes the block itself, and a program for another processor computes the same
+// result with ordinary operations. A result never depends on where it was computed.
 //
 // The x86 procedures are named after their instructions (`sha256rnds2`) and take the operands in
 // the order of the Intel intrinsics. The arm procedures are named after theirs (`sha256h`) and
@@ -81,15 +80,22 @@ can_call_arm_sha512 :: () -> bool {
 // if can_call_x86_sha() result := sha1rnds4(abcd, we, 0);
 // ```
 sha1rnds4 :: (abcd: u32x4, we: u32x4, function: int) -> u32x4 #target_features "sha" {
-    out: u32x4;
-    ok: bool;
+    out := abcd;
 
-    if function == 0 ok = x86_sha1rnds4_0(*out, *abcd, *we);
-    else if function == 1 ok = x86_sha1rnds4_1(*out, *abcd, *we);
-    else if function == 2 ok = x86_sha1rnds4_2(*out, *abcd, *we);
-    else ok = x86_sha1rnds4_3(*out, *abcd, *we);
-
-    if !ok out = x86_sha1_rounds(abcd, we, function & 3);
+    #if CPU == .X64 {
+        // The round function is part of the instruction.
+        if function & 3 == 0 {
+            #asm SHA { sha1rnds4 out, we, 0; }
+        } else if function & 3 == 1 {
+            #asm SHA { sha1rnds4 out, we, 1; }
+        } else if function & 3 == 2 {
+            #asm SHA { sha1rnds4 out, we, 2; }
+        } else {
+            #asm SHA { sha1rnds4 out, we, 3; }
+        }
+    } else {
+        out = x86_sha1_rounds(abcd, we, function & 3);
+    }
 
     return out;
 }
@@ -106,9 +112,11 @@ sha1rnds4 :: (abcd: u32x4, we: u32x4, function: int) -> u32x4 #target_features "
 // }
 // ```
 sha1nexte :: (a: u32x4, words: u32x4) -> u32x4 #target_features "sha" {
-    out: u32x4;
+    out := a;
 
-    if !x86_sha1nexte(*out, *a, *words) {
+    #if CPU == .X64 {
+        #asm SHA { sha1nexte out, words; }
+    } else {
         out = words;
         out.lanes[3] = words.lanes[3] + rotate_left32(a.lanes[3], 30);
     }
@@ -125,9 +133,11 @@ sha1nexte :: (a: u32x4, words: u32x4) -> u32x4 #target_features "sha" {
 // if can_call_x86_sha() result := sha1msg1(w, v);
 // ```
 sha1msg1 :: (w: u32x4, v: u32x4) -> u32x4 #target_features "sha" {
-    out: u32x4;
+    out := w;
 
-    if !x86_sha1msg1(*out, *w, *v) {
+    #if CPU == .X64 {
+        #asm SHA { sha1msg1 out, v; }
+    } else {
         out.lanes[3] = w.lanes[1] ^ w.lanes[3];
         out.lanes[2] = w.lanes[0] ^ w.lanes[2];
         out.lanes[1] = v.lanes[3] ^ w.lanes[1];
@@ -147,9 +157,11 @@ sha1msg1 :: (w: u32x4, v: u32x4) -> u32x4 #target_features "sha" {
 // if can_call_x86_sha() result := sha1msg2(x, y);
 // ```
 sha1msg2 :: (x: u32x4, y: u32x4) -> u32x4 #target_features "sha" {
-    out: u32x4;
+    out := x;
 
-    if !x86_sha1msg2(*out, *x, *y) {
+    #if CPU == .X64 {
+        #asm SHA { sha1msg2 out, y; }
+    } else {
         out.lanes[3] = rotate_left32(x.lanes[3] ^ y.lanes[2], 1);
         out.lanes[2] = rotate_left32(x.lanes[2] ^ y.lanes[1], 1);
         out.lanes[1] = rotate_left32(x.lanes[1] ^ y.lanes[0], 1);
@@ -171,9 +183,11 @@ sha1msg2 :: (x: u32x4, y: u32x4) -> u32x4 #target_features "sha" {
 // if can_call_x86_sha() result := sha256rnds2(cdgh, abef, wk);
 // ```
 sha256rnds2 :: (cdgh: u32x4, abef: u32x4, wk: u32x4) -> u32x4 #target_features "sha" {
-    out: u32x4;
+    out := cdgh;
 
-    if !x86_sha256rnds2(*out, *cdgh, *abef, *wk) {
+    #if CPU == .X64 {
+        #asm SHA { sha256rnds2 out, abef, wk; }
+    } else {
         out = x86_sha256_rounds2(cdgh, abef, wk);
     }
 
@@ -189,9 +203,11 @@ sha256rnds2 :: (cdgh: u32x4, abef: u32x4, wk: u32x4) -> u32x4 #target_features "
 // if can_call_x86_sha() result := sha256msg1(w, v);
 // ```
 sha256msg1 :: (w: u32x4, v: u32x4) -> u32x4 #target_features "sha" {
-    out: u32x4;
+    out := w;
 
-    if !x86_sha256msg1(*out, *w, *v) {
+    #if CPU == .X64 {
+        #asm SHA { sha256msg1 out, v; }
+    } else {
         next := u32.[w.lanes[1], w.lanes[2], w.lanes[3], v.lanes[0]];
 
         for 0..3 out.lanes[it] = w.lanes[it] + small_sigma0_32(next[it]);
@@ -209,9 +225,11 @@ sha256msg1 :: (w: u32x4, v: u32x4) -> u32x4 #target_features "sha" {
 // if can_call_x86_sha() result := sha256msg2(x, y);
 // ```
 sha256msg2 :: (x: u32x4, y: u32x4) -> u32x4 #target_features "sha" {
-    out: u32x4;
+    out := x;
 
-    if !x86_sha256msg2(*out, *x, *y) {
+    #if CPU == .X64 {
+        #asm SHA { sha256msg2 out, y; }
+    } else {
         w0 := x.lanes[0] + small_sigma1_32(y.lanes[2]);
         w1 := x.lanes[1] + small_sigma1_32(y.lanes[3]);
         w2 := x.lanes[2] + small_sigma1_32(w0);
@@ -238,10 +256,15 @@ sha256msg2 :: (x: u32x4, y: u32x4) -> u32x4 #target_features "sha" {
 // }
 // ```
 sha1c :: (abcd: u32x4, e: u32, wk: u32x4) -> u32x4 #target_features "sha2" {
-    out: u32x4;
-    e_copy := e;
+    out := abcd;
 
-    if !arm_sha1c(*out, *abcd, *e_copy, *wk) out = arm_sha1_rounds(abcd, e, wk, 0);
+    #if CPU == .ARM64 {
+        fifth: u32x4;
+        fifth.lanes[0] = e;
+        #asm ARM64, SHA1 { sha1c.4s out, fifth, wk; }
+    } else {
+        out = arm_sha1_rounds(abcd, e, wk, 0);
+    }
 
     return out;
 }
@@ -254,10 +277,15 @@ sha1c :: (abcd: u32x4, e: u32, wk: u32x4) -> u32x4 #target_features "sha2" {
 // if can_call_arm_sha2() result := sha1p(abcd, 0xc3d2e1f0, wk);
 // ```
 sha1p :: (abcd: u32x4, e: u32, wk: u32x4) -> u32x4 #target_features "sha2" {
-    out: u32x4;
-    e_copy := e;
+    out := abcd;
 
-    if !arm_sha1p(*out, *abcd, *e_copy, *wk) out = arm_sha1_rounds(abcd, e, wk, 1);
+    #if CPU == .ARM64 {
+        fifth: u32x4;
+        fifth.lanes[0] = e;
+        #asm ARM64, SHA1 { sha1p.4s out, fifth, wk; }
+    } else {
+        out = arm_sha1_rounds(abcd, e, wk, 1);
+    }
 
     return out;
 }
@@ -270,10 +298,15 @@ sha1p :: (abcd: u32x4, e: u32, wk: u32x4) -> u32x4 #target_features "sha2" {
 // if can_call_arm_sha2() result := sha1m(abcd, 0xc3d2e1f0, wk);
 // ```
 sha1m :: (abcd: u32x4, e: u32, wk: u32x4) -> u32x4 #target_features "sha2" {
-    out: u32x4;
-    e_copy := e;
+    out := abcd;
 
-    if !arm_sha1m(*out, *abcd, *e_copy, *wk) out = arm_sha1_rounds(abcd, e, wk, 2);
+    #if CPU == .ARM64 {
+        fifth: u32x4;
+        fifth.lanes[0] = e;
+        #asm ARM64, SHA1 { sha1m.4s out, fifth, wk; }
+    } else {
+        out = arm_sha1_rounds(abcd, e, wk, 2);
+    }
 
     return out;
 }
@@ -284,12 +317,15 @@ sha1m :: (abcd: u32x4, e: u32, wk: u32x4) -> u32x4 #target_features "sha2" {
 // if can_call_arm_sha2() assert(sha1h(1) == 1 << 30);
 // ```
 sha1h :: (x: u32) -> u32 #target_features "sha2" {
-    out: u32;
-    copy := x;
+    #if CPU == .ARM64 {
+        value, rotated: u32x4;
+        value.lanes[0] = x;
+        #asm ARM64, SHA1 { sha1h.4s rotated, value; }
 
-    if !arm_sha1h(*out, *copy) out = rotate_left32(x, 30);
-
-    return out;
+        return rotated.lanes[0];
+    } else {
+        return rotate_left32(x, 30);
+    }
 }
 
 // `sha1su0`, the first step of the SHA-1 message schedule: the four words of `w0_3` xor the words
@@ -300,9 +336,11 @@ sha1h :: (x: u32) -> u32 #target_features "sha2" {
 // if can_call_arm_sha2() result := sha1su0(w, w, w);
 // ```
 sha1su0 :: (w0_3: u32x4, w4_7: u32x4, w8_11: u32x4) -> u32x4 #target_features "sha2" {
-    out: u32x4;
+    out := w0_3;
 
-    if !arm_sha1su0(*out, *w0_3, *w4_7, *w8_11) {
+    #if CPU == .ARM64 {
+        #asm ARM64, SHA1 { sha1su0.4s out, w4_7, w8_11; }
+    } else {
         t := u32.[w0_3.lanes[2], w0_3.lanes[3], w4_7.lanes[0], w4_7.lanes[1]];
 
         for 0..3 out.lanes[it] = t[it] ^ w0_3.lanes[it] ^ w8_11.lanes[it];
@@ -319,9 +357,11 @@ sha1su0 :: (w0_3: u32x4, w4_7: u32x4, w8_11: u32x4) -> u32x4 #target_features "s
 // if can_call_arm_sha2() result := sha1su1(w, w);
 // ```
 sha1su1 :: (tw0_3: u32x4, w12_15: u32x4) -> u32x4 #target_features "sha2" {
-    out: u32x4;
+    out := tw0_3;
 
-    if !arm_sha1su1(*out, *tw0_3, *w12_15) {
+    #if CPU == .ARM64 {
+        #asm ARM64, SHA1 { sha1su1.4s out, w12_15; }
+    } else {
         t0 := tw0_3.lanes[0] ^ w12_15.lanes[1];
         t1 := tw0_3.lanes[1] ^ w12_15.lanes[2];
         t2 := tw0_3.lanes[2] ^ w12_15.lanes[3];
@@ -346,9 +386,13 @@ sha1su1 :: (tw0_3: u32x4, w12_15: u32x4) -> u32x4 #target_features "sha2" {
 // if can_call_arm_sha2() result := sha256h(abcd, efgh, wk);
 // ```
 sha256h :: (abcd: u32x4, efgh: u32x4, wk: u32x4) -> u32x4 #target_features "sha2" {
-    out: u32x4;
+    out := abcd;
 
-    if !arm_sha256h(*out, *abcd, *efgh, *wk) out = arm_sha256_rounds(abcd, efgh, wk, true);
+    #if CPU == .ARM64 {
+        #asm ARM64, SHA256 { sha256h.4s out, efgh, wk; }
+    } else {
+        out = arm_sha256_rounds(abcd, efgh, wk, true);
+    }
 
     return out;
 }
@@ -363,9 +407,13 @@ sha256h :: (abcd: u32x4, efgh: u32x4, wk: u32x4) -> u32x4 #target_features "sha2
 // if can_call_arm_sha2() result := sha256h2(efgh, abcd, wk);
 // ```
 sha256h2 :: (efgh: u32x4, abcd: u32x4, wk: u32x4) -> u32x4 #target_features "sha2" {
-    out: u32x4;
+    out := efgh;
 
-    if !arm_sha256h2(*out, *efgh, *abcd, *wk) out = arm_sha256_rounds(abcd, efgh, wk, false);
+    #if CPU == .ARM64 {
+        #asm ARM64, SHA256 { sha256h2.4s out, abcd, wk; }
+    } else {
+        out = arm_sha256_rounds(abcd, efgh, wk, false);
+    }
 
     return out;
 }
@@ -378,9 +426,11 @@ sha256h2 :: (efgh: u32x4, abcd: u32x4, wk: u32x4) -> u32x4 #target_features "sha
 // if can_call_arm_sha2() result := sha256su0(w, w);
 // ```
 sha256su0 :: (w0_3: u32x4, w4_7: u32x4) -> u32x4 #target_features "sha2" {
-    out: u32x4;
+    out := w0_3;
 
-    if !arm_sha256su0(*out, *w0_3, *w4_7) {
+    #if CPU == .ARM64 {
+        #asm ARM64, SHA256 { sha256su0.4s out, w4_7; }
+    } else {
         next := u32.[w0_3.lanes[1], w0_3.lanes[2], w0_3.lanes[3], w4_7.lanes[0]];
 
         for 0..3 out.lanes[it] = w0_3.lanes[it] + small_sigma0_32(next[it]);
@@ -397,9 +447,11 @@ sha256su0 :: (w0_3: u32x4, w4_7: u32x4) -> u32x4 #target_features "sha2" {
 // if can_call_arm_sha2() result := sha256su1(w, w, w);
 // ```
 sha256su1 :: (tw0_3: u32x4, w8_11: u32x4, w12_15: u32x4) -> u32x4 #target_features "sha2" {
-    out: u32x4;
+    out := tw0_3;
 
-    if !arm_sha256su1(*out, *tw0_3, *w8_11, *w12_15) {
+    #if CPU == .ARM64 {
+        #asm ARM64, SHA256 { sha256su1.4s out, w8_11, w12_15; }
+    } else {
         r0 := tw0_3.lanes[0] + small_sigma1_32(w12_15.lanes[2]) + w8_11.lanes[1];
         r1 := tw0_3.lanes[1] + small_sigma1_32(w12_15.lanes[3]) + w8_11.lanes[2];
         r2 := tw0_3.lanes[2] + small_sigma1_32(r0) + w8_11.lanes[3];
@@ -423,9 +475,11 @@ sha256su1 :: (tw0_3: u32x4, w8_11: u32x4, w12_15: u32x4) -> u32x4 #target_featur
 // if can_call_arm_sha512() result := sha512h(x, x, x);
 // ```
 sha512h :: (hw: u64x2, x: u64x2, y: u64x2) -> u64x2 #target_features "sha3" {
-    out: u64x2;
+    out := hw;
 
-    if !arm_sha512h(*out, *hw, *x, *y) {
+    #if CPU == .ARM64 {
+        #asm ARM64, SHA512 { sha512h.2d out, x, y; }
+    } else {
         t_hi := ((y.lanes[1] & x.lanes[0]) ^ (~y.lanes[1] & x.lanes[1]))
             + big_sigma1_64(y.lanes[1]) + hw.lanes[1];
         e := t_hi + y.lanes[0];
@@ -445,9 +499,11 @@ sha512h :: (hw: u64x2, x: u64x2, y: u64x2) -> u64x2 #target_features "sha3" {
 // if can_call_arm_sha512() result := sha512h2(x, x, x);
 // ```
 sha512h2 :: (t: u64x2, x: u64x2, y: u64x2) -> u64x2 #target_features "sha3" {
-    out: u64x2;
+    out := t;
 
-    if !arm_sha512h2(*out, *t, *x, *y) {
+    #if CPU == .ARM64 {
+        #asm ARM64, SHA512 { sha512h2.2d out, x, y; }
+    } else {
         a := y.lanes[0];
         b := y.lanes[1];
         new_hi := ((x.lanes[0] & b) ^ (x.lanes[0] & a) ^ (b & a)) + big_sigma0_64(a) + t.lanes[1];
@@ -467,9 +523,11 @@ sha512h2 :: (t: u64x2, x: u64x2, y: u64x2) -> u64x2 #target_features "sha3" {
 // if can_call_arm_sha512() result := sha512su0(w, w);
 // ```
 sha512su0 :: (w0_1: u64x2, w2_3: u64x2) -> u64x2 #target_features "sha3" {
-    out: u64x2;
+    out := w0_1;
 
-    if !arm_sha512su0(*out, *w0_1, *w2_3) {
+    #if CPU == .ARM64 {
+        #asm ARM64, SHA512 { sha512su0.2d out, w2_3; }
+    } else {
         out.lanes = .[w0_1.lanes[0] + small_sigma0_64(w0_1.lanes[1]), w0_1.lanes[1] + small_sigma0_64(w2_3.lanes[0])];
     }
 
@@ -484,9 +542,11 @@ sha512su0 :: (w0_1: u64x2, w2_3: u64x2) -> u64x2 #target_features "sha3" {
 // if can_call_arm_sha512() result := sha512su1(w, w, w);
 // ```
 sha512su1 :: (s01_02: u64x2, w14_15: u64x2, w9_10: u64x2) -> u64x2 #target_features "sha3" {
-    out: u64x2;
+    out := s01_02;
 
-    if !arm_sha512su1(*out, *s01_02, *w14_15, *w9_10) {
+    #if CPU == .ARM64 {
+        #asm ARM64, SHA512 { sha512su1.2d out, w14_15, w9_10; }
+    } else {
         for 0..1 out.lanes[it] = s01_02.lanes[it] + small_sigma1_64(w14_15.lanes[it]) + w9_10.lanes[it];
     }
 
@@ -494,34 +554,6 @@ sha512su1 :: (s01_02: u64x2, w14_15: u64x2, w9_10: u64x2) -> u64x2 #target_featu
 }
 
 #scope_file
-
-// The instructions themselves, each stores the result at its first address and says whether the
-// backend ran the instruction: it did not in the interpreter, for a procedure without the feature
-// and on the other architecture.
-x86_sha1rnds4_0 :: (dst: *u32x4, a: *u32x4, b: *u32x4) -> bool #intrinsic;
-x86_sha1rnds4_1 :: (dst: *u32x4, a: *u32x4, b: *u32x4) -> bool #intrinsic;
-x86_sha1rnds4_2 :: (dst: *u32x4, a: *u32x4, b: *u32x4) -> bool #intrinsic;
-x86_sha1rnds4_3 :: (dst: *u32x4, a: *u32x4, b: *u32x4) -> bool #intrinsic;
-x86_sha1nexte :: (dst: *u32x4, a: *u32x4, b: *u32x4) -> bool #intrinsic;
-x86_sha1msg1 :: (dst: *u32x4, a: *u32x4, b: *u32x4) -> bool #intrinsic;
-x86_sha1msg2 :: (dst: *u32x4, a: *u32x4, b: *u32x4) -> bool #intrinsic;
-x86_sha256rnds2 :: (dst: *u32x4, a: *u32x4, b: *u32x4, wk: *u32x4) -> bool #intrinsic;
-x86_sha256msg1 :: (dst: *u32x4, a: *u32x4, b: *u32x4) -> bool #intrinsic;
-x86_sha256msg2 :: (dst: *u32x4, a: *u32x4, b: *u32x4) -> bool #intrinsic;
-arm_sha1c :: (dst: *u32x4, abcd: *u32x4, e: *u32, wk: *u32x4) -> bool #intrinsic;
-arm_sha1p :: (dst: *u32x4, abcd: *u32x4, e: *u32, wk: *u32x4) -> bool #intrinsic;
-arm_sha1m :: (dst: *u32x4, abcd: *u32x4, e: *u32, wk: *u32x4) -> bool #intrinsic;
-arm_sha1h :: (dst: *u32, x: *u32) -> bool #intrinsic;
-arm_sha1su0 :: (dst: *u32x4, a: *u32x4, b: *u32x4, c: *u32x4) -> bool #intrinsic;
-arm_sha1su1 :: (dst: *u32x4, a: *u32x4, b: *u32x4) -> bool #intrinsic;
-arm_sha256h :: (dst: *u32x4, a: *u32x4, b: *u32x4, c: *u32x4) -> bool #intrinsic;
-arm_sha256h2 :: (dst: *u32x4, a: *u32x4, b: *u32x4, c: *u32x4) -> bool #intrinsic;
-arm_sha256su0 :: (dst: *u32x4, a: *u32x4, b: *u32x4) -> bool #intrinsic;
-arm_sha256su1 :: (dst: *u32x4, a: *u32x4, b: *u32x4, c: *u32x4) -> bool #intrinsic;
-arm_sha512h :: (dst: *u64x2, a: *u64x2, b: *u64x2, c: *u64x2) -> bool #intrinsic;
-arm_sha512h2 :: (dst: *u64x2, a: *u64x2, b: *u64x2, c: *u64x2) -> bool #intrinsic;
-arm_sha512su0 :: (dst: *u64x2, a: *u64x2, b: *u64x2) -> bool #intrinsic;
-arm_sha512su1 :: (dst: *u64x2, a: *u64x2, b: *u64x2, c: *u64x2) -> bool #intrinsic;
 
 rotate_left32 :: (x: u32, n: u32) -> u32 {
     return (x << n) | (x >> (32 - n));

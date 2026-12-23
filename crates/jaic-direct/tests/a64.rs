@@ -1092,17 +1092,8 @@ fn checks_that_pass_and_queries_that_answer_here() {
 
         let x = b.iconst(Ty::I64, 77);
         let kept = b.intrinsic(Intrinsic::BlackBox, vec![x], &[Ty::I64]).get(0);
-        let s = b.slot(16, 16);
-        let p = b.slot_addr(s);
-        let sha = b
-            .intrinsic(
-                Intrinsic::ArmSha(jaic::ir::ArmSha::Sha256h),
-                vec![p, p, p, p],
-                &[Ty::I8],
-            )
-            .get(0);
 
-        vec![(Ty::I64, kept), (Ty::I8, sha)]
+        vec![(Ty::I64, kept)]
     }));
 }
 
