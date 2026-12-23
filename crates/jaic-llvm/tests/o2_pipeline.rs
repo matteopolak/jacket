@@ -129,7 +129,7 @@ fn the_o2_list_runs_and_still_unrolls_a_fixed_count_loop() {
     let ir = dir.join("after.ll");
 
     emit_object(
-        &c.out.program,
+        &mut c.out.program,
         &jaic_llvm::Options {
             opt_level: OptLevel::O2,
             codegen: jaic_llvm::Codegen {
@@ -179,7 +179,7 @@ fn a_scalar_loop_with_a_run_time_stride_is_not_interleaved() {
         let target: jaic::target::Target = triple.parse().unwrap();
 
         emit_object(
-            &c.out.program,
+            &mut c.out.program,
             &jaic_llvm::Options {
                 opt_level: OptLevel::O2,
                 target: Some(target),

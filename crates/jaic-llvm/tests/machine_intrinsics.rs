@@ -45,7 +45,7 @@ mod cpuid {
             let object = dir.join("cpuid.o");
 
             emit_object(
-                &c.out.program,
+                &mut c.out.program,
                 &jaic_llvm::Options {
                     target: Some(target.parse().unwrap()),
                     opt_level: level,
@@ -107,7 +107,7 @@ mod cpuid {
                 let object = dir.join(format!("{target}-{level:?}.o"));
 
                 emit_object(
-                    &c.out.program,
+                    &mut c.out.program,
                     &jaic_llvm::Options {
                         target: Some(target.parse().unwrap()),
                         opt_level: level,
@@ -147,7 +147,7 @@ mod cpuid {
             "aarch64-pc-windows-msvc",
         ] {
             let error = emit_object(
-                &c.out.program,
+                &mut c.out.program,
                 &jaic_llvm::Options {
                     target: Some(target.parse().unwrap()),
                     ..Default::default()
@@ -210,7 +210,7 @@ mod cpuid_leaf_zero {
             let ir = dir.join("cpuid.ll");
 
             emit_object(
-                &c.out.program,
+                &mut c.out.program,
                 &jaic_llvm::Options {
                     target: Some(target.parse().unwrap()),
                     opt_level: level,
@@ -294,7 +294,7 @@ mod xgetbv {
             return;
         }
 
-        let c = program();
+        let mut c = program();
         let out = out_dir();
         let dir = out.join("metadata");
 
@@ -310,7 +310,7 @@ mod xgetbv {
                 let path = dir.join(format!("{target}-{level:?}.o"));
 
                 emit_object(
-                    &c.out.program,
+                    &mut c.out.program,
                     &jaic_llvm::Options {
                         target: Some(target.parse().unwrap()),
                         opt_level: level,
@@ -340,7 +340,7 @@ mod xgetbv {
             "wasm64-unknown-unknown",
         ] {
             let error = emit_object(
-                &c.out.program,
+                &mut c.out.program,
                 &jaic_llvm::Options {
                     target: Some(target.parse().unwrap()),
                     ..Default::default()
@@ -365,7 +365,7 @@ mod xgetbv {
             return;
         }
 
-        let c = program();
+        let mut c = program();
         let target = if cfg!(target_os = "macos") {
             "x86_64-apple-darwin"
         } else if cfg!(windows) {
@@ -382,7 +382,7 @@ mod xgetbv {
             let object = dir.join("xgetbv.o");
 
             emit_object(
-                &c.out.program,
+                &mut c.out.program,
                 &jaic_llvm::Options {
                     target: Some(target.parse().unwrap()),
                     opt_level: level,
@@ -482,7 +482,7 @@ mod x86_machine {
         let ir = dir.join("parity.ll");
 
         emit_object(
-            &c.out.program,
+            &mut c.out.program,
             &jaic_llvm::Options {
                 target: Some("x86_64-unknown-linux-gnu".parse().unwrap()),
                 opt_level: OptLevel::O2,
@@ -554,7 +554,7 @@ mod x86_machine {
                 let ir = dir.join("machine.ll");
 
                 emit_object(
-                    &c.out.program,
+                    &mut c.out.program,
                     &jaic_llvm::Options {
                         target: Some(target.parse().unwrap()),
                         opt_level: level,
@@ -643,7 +643,7 @@ mod x86_machine {
             "wasm64-unknown-unknown",
         ] {
             let error = emit_object(
-                &c.out.program,
+                &mut c.out.program,
                 &jaic_llvm::Options {
                     target: Some(target.parse().unwrap()),
                     ..Default::default()
@@ -712,7 +712,7 @@ mod string_compare {
             let ir_path = dir.join(format!("{target}.ll"));
 
             emit_object(
-                &c.out.program,
+                &mut c.out.program,
                 &jaic_llvm::Options {
                     target: Some(target.parse().unwrap()),
                     opt_level: OptLevel::O0,

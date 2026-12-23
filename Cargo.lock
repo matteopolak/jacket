@@ -823,6 +823,7 @@ dependencies = [
  "jaic",
  "jaic-native",
  "llvm-sys",
+ "mimalloc",
  "sha2",
  "test-support",
 ]

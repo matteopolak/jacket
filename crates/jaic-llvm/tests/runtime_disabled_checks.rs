@@ -28,7 +28,7 @@ fn null_guards_trap_without_a_runtime_reporter() {
         let ir = directory.join("guard.ll");
 
         emit_object(
-            &compiler.out.program,
+            &mut compiler.out.program,
             &jaic_llvm::Options {
                 opt_level: level,
                 emit_ir: Some(ir.clone()),

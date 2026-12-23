@@ -41,7 +41,7 @@ count_first :: (data: *u8, n: s64) -> s64 {
 count :: (data: *u8, n: s64) -> s64 { return count_table(data, n); }
 ```
 
-The first call fills the table and later ones are one indirect call; keep `count_body` `inline` so each version is vectorized for its own features. At compile time `pick_target` returns the baseline without probing a processor, so macros that inspect the caller's `Code` stay portable when it targets another CPU. An AVX2 version doesn't make `lookup` faster, since it lowers for the build's features; under about 64 bytes the indirect call costs more than it saves; and to test a version, call it directly, AVX2 code only where `cpu_features().avx2`.
+The first call fills the table and later ones are one indirect call; keep `count_body` `inline` so each version is vectorized for its own features. At compile time `pick_target` returns the baseline without probing a processor, so macros that inspect the caller's `Code` stay portable when it targets another CPU. `lookup` and the SHA procedures, being `inline`, use the features of the procedure they are written in, so in an LLVM build a version gets its own instructions, while the direct and Cranelift backends read a `lookup` one byte at a time on x86-64 in every procedure; under about 64 bytes the indirect call costs more than it saves; and to test a version, call it directly, AVX2 code only where `cpu_features().avx2`.
 
 ## SHA instructions
 

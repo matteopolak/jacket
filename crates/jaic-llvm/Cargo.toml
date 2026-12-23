@@ -23,6 +23,7 @@ dynamic = ["inkwell/llvm23-1-prefer-dynamic"]
 static = ["inkwell/llvm23-1-force-static"]
 
 [dev-dependencies]
+mimalloc = { version = "=0.1.52", default-features = false }
 test-support = { path = "../test-support", features = ["backend"] }
 
 [lints]

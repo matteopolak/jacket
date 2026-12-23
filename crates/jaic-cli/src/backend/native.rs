@@ -135,13 +135,13 @@ mod generate {
         };
 
         if !module_asm.is_empty() {
-            let assembly = Program {
+            let mut assembly = Program {
                 module_asm,
                 ..Program::default()
             };
             let asm_path = path.with_extension("module-asm.o");
 
-            object(&assembly, options, &asm_path)?;
+            object(&mut assembly, options, &asm_path)?;
             objects.push(asm_path);
         }
 
@@ -169,25 +169,33 @@ mod generate {
 
     /// Write `program` as the one object file `path`.
     #[cfg(not(feature = "lazy-llvm"))]
-    fn object(program: &Program, options: &Options, path: &Path) -> Result<(), String> {
+    fn object(program: &mut Program, options: &Options, path: &Path) -> Result<(), String> {
         jaic_llvm::emit_object(program, options, path)
     }
 
     /// Write `program` as `path` and the objects of its other codegen units.
     #[cfg(not(feature = "lazy-llvm"))]
-    fn objects(program: &Program, options: &Options, path: &Path) -> Result<Vec<PathBuf>, String> {
+    fn objects(
+        program: &mut Program,
+        options: &Options,
+        path: &Path,
+    ) -> Result<Vec<PathBuf>, String> {
         jaic_llvm::emit_objects(program, options, path)
     }
 
     /// Write `program` as the one object file `path`.
     #[cfg(feature = "lazy-llvm")]
-    fn object(program: &Program, options: &Options, path: &Path) -> Result<(), String> {
+    fn object(program: &mut Program, options: &Options, path: &Path) -> Result<(), String> {
         backend()?.emit_object(program, options, path)
     }
 
     /// Write `program` as `path` and the objects of its other codegen units.
     #[cfg(feature = "lazy-llvm")]
-    fn objects(program: &Program, options: &Options, path: &Path) -> Result<Vec<PathBuf>, String> {
+    fn objects(
+        program: &mut Program,
+        options: &Options,
+        path: &Path,
+    ) -> Result<Vec<PathBuf>, String> {
         backend()?.emit_objects(program, options, path)
     }
 

@@ -9,6 +9,7 @@ use inkwell::passes::PassBuilderOptions;
 use inkwell::targets::{FileType, TargetMachine};
 use jaic::ir::{self, Program};
 use jaic::target::Target as BuildTarget;
+use jaic_native::backend::FeatureCopies;
 use jaic_native::check_sanitizer_target;
 use jaic_native::stages::{self, Stage};
 use jaic_native::{Codegen, OptLevel, Options};
@@ -540,13 +541,71 @@ pub(super) fn apply_codegen_attributes(
     }
 }
 
-/// Translate `program` to a single native object file at `path`.
-pub fn emit_object(program: &Program, options: &Options, path: &Path) -> Result<(), String> {
-    let instrumented = jaic::ir::green::instrument(
+/// The program code generation reads and the pass that may change it: the caller's with the
+/// caller's `copies`, or the green-threads copy made here with this side's own pass, so that each
+/// is changed by the code whose allocator holds it.
+fn owned_by<'a>(
+    program: &'a mut Program,
+    instrumented: Option<&'a mut Program>,
+    copies: FeatureCopies,
+) -> (&'a mut Program, FeatureCopies) {
+    match instrumented {
+        Some(own) => (own, jaic::ir::add_feature_copies),
+        None => (program, copies),
+    }
+}
+
+/// The `#target_features` copies of `inline` procedures that a build with `options` needs
+/// (`jaic::ir::add_feature_copies`), added to `program`.
+fn add_feature_copies(
+    program: &mut Program,
+    options: &Options,
+    copies: FeatureCopies,
+) -> Result<(), String> {
+    if program
+        .funcs
+        .iter()
+        .flatten()
+        .all(|f| f.target_features.is_none())
+    {
+        return Ok(());
+    }
+
+    let (machine, _, _, arch) = target_machine(options)?;
+    let build = simd::Target::resolve(
+        arch,
+        &machine.get_cpu().to_string_lossy(),
+        &machine.get_feature_string().to_string_lossy(),
+    );
+
+    copies(program, &|extra| {
+        simd::function_features(arch, "", extra)
+            .is_some_and(|extra| build.extended(&extra).features != build.features)
+    });
+    Ok(())
+}
+
+/// Translate `program` to a single native object file at `path`. A `#target_features` caller of
+/// an `inline` procedure may be given a copy of it in `program`.
+pub fn emit_object(program: &mut Program, options: &Options, path: &Path) -> Result<(), String> {
+    emit_object_with(program, options, path, jaic::ir::add_feature_copies)
+}
+
+/// [`emit_object`] for the separately loaded library, which changes `program` only through the
+/// driver's `copies` (`jaic_native::backend`).
+pub fn emit_object_with(
+    program: &mut Program,
+    options: &Options,
+    path: &Path,
+    copies: FeatureCopies,
+) -> Result<(), String> {
+    let mut instrumented = jaic::ir::green::instrument(
         program,
         options.target.unwrap_or_else(jaic::target::Target::host),
     );
-    let program = instrumented.as_ref().unwrap_or(program);
+    let (program, copies) = owned_by(program, instrumented.as_mut(), copies);
+
+    add_feature_copies(program, options, copies)?;
 
     emit_module(
         program,
@@ -695,16 +754,28 @@ pub(super) fn inline_cuts(program: &Program, options: &Options) -> Vec<bool> {
 /// Translate `program` to native object files, splitting codegen across threads when it
 /// is large. Returns the objects written: `path` itself, then `path.1.o`, `path.2.o`...
 pub fn emit_objects(
-    program: &Program,
+    program: &mut Program,
     options: &Options,
     path: &Path,
 ) -> Result<Vec<PathBuf>, String> {
+    emit_objects_with(program, options, path, jaic::ir::add_feature_copies)
+}
+
+/// [`emit_objects`] for the separately loaded library, as [`emit_object_with`].
+pub fn emit_objects_with(
+    program: &mut Program,
+    options: &Options,
+    path: &Path,
+    copies: FeatureCopies,
+) -> Result<Vec<PathBuf>, String> {
     // WASI programs that start threads run them as green threads (`jaic::ir::green`).
-    let instrumented = jaic::ir::green::instrument(
+    let mut instrumented = jaic::ir::green::instrument(
         program,
         options.target.unwrap_or_else(jaic::target::Target::host),
     );
-    let program = instrumented.as_ref().unwrap_or(program);
+    let (program, copies) = owned_by(program, instrumented.as_mut(), copies);
+
+    add_feature_copies(program, options, copies)?;
 
     let cuts = inline_cuts(program, options);
     let graph = (options.opt_level != OptLevel::O0)

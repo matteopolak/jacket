@@ -21,7 +21,7 @@ fn traps(name: &str, source: &str) -> usize {
     let ir = directory.join("view.ll");
 
     emit_object(
-        &compiler.out.program,
+        &mut compiler.out.program,
         &jaic_llvm::Options {
             opt_level: OptLevel::O0,
             emit_ir: Some(ir.clone()),

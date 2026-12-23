@@ -82,11 +82,11 @@ fn is(word: &str, name: &str) -> bool {
     }
 }
 
-fn build(c: &Compiler, dir: &TempDir, target: &str, level: OptLevel) -> std::path::PathBuf {
+fn build(c: &mut Compiler, dir: &TempDir, target: &str, level: OptLevel) -> std::path::PathBuf {
     let object = dir.join(format!("{target}-{level:?}.o"));
 
     emit_object(
-        &c.out.program,
+        &mut c.out.program,
         &jaic_llvm::Options {
             target: Some(target.parse().unwrap()),
             opt_level: level,
@@ -113,7 +113,7 @@ fn a_block_emits_the_instruction_it_names() {
         return;
     }
 
-    let c = compile(SOURCE);
+    let mut c = compile(SOURCE);
     let dir = TempDir::new("llvm-x86-inst");
 
     for target in [
@@ -122,7 +122,7 @@ fn a_block_emits_the_instruction_it_names() {
         "x86_64-pc-windows-msvc",
     ] {
         for level in [OptLevel::O0, OptLevel::O2] {
-            let object = build(&c, &dir, target, level);
+            let object = build(&mut c, &dir, target, level);
 
             for (name, instruction) in INSTRUCTIONS {
                 let words = mnemonics(&object, &symbol(target, &format!("{name}_hw")));
@@ -142,10 +142,10 @@ fn a_macro_leaves_its_callers_own_code_alone() {
         return;
     }
 
-    let c = compile(SOURCE);
+    let mut c = compile(SOURCE);
     let dir = TempDir::new("llvm-x86-inst-macro");
     let target = "x86_64-unknown-linux-gnu";
-    let object = build(&c, &dir, target, OptLevel::O2);
+    let object = build(&mut c, &dir, target, OptLevel::O2);
     let words = mnemonics(&object, "macro_caller");
 
     for instruction in ["pext", "popcnt"] {
@@ -172,12 +172,12 @@ fn the_bit_count_intrinsics_use_no_instruction_the_build_cpu_lacks() {
         return;
     }
 
-    let c = compile(SOURCE);
+    let mut c = compile(SOURCE);
     let dir = TempDir::new("llvm-x86-inst-portable");
     let target = "x86_64-unknown-linux-gnu";
 
     for level in [OptLevel::O0, OptLevel::O2] {
-        let words = mnemonics(&build(&c, &dir, target, level), "portable_counts");
+        let words = mnemonics(&build(&mut c, &dir, target, level), "portable_counts");
 
         // LLVM does write `tzcnt` here: it is `bsf` with a prefix that older processors ignore,
         // used with 64 already in the destination, so both give the same count.
@@ -194,11 +194,11 @@ fn the_bit_count_intrinsics_use_no_instruction_the_build_cpu_lacks() {
 /// its register must be no input's.
 #[test]
 fn the_carry_output_of_adcx_and_adox_is_early_clobber() {
-    let c = compile(SOURCE);
+    let mut c = compile(SOURCE);
     let dir = TempDir::new("llvm-x86-inst-carry");
     let target = "x86_64-unknown-linux-gnu";
 
-    build(&c, &dir, target, OptLevel::O0);
+    build(&mut c, &dir, target, OptLevel::O0);
 
     let ir = std::fs::read_to_string(dir.join(format!("{target}-O0.ll"))).unwrap();
 

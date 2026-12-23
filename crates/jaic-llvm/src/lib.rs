@@ -73,6 +73,8 @@
 //!
 //! Turns `ByteLookup` and `SignMask` (intrinsics) into the best instruction the target has, with the same result everywhere. `x86.rs` uses `pshufb` (SSSE3/AVX2/AVX-512BW), `aarch64.rs` uses NEON `tbl1`, `wasm.rs` swizzle, and `generic.rs` is the fallback and reference. Each dispatch tries backends in order; a backend returns `Ok(false)` if it does not apply. `Target::resolve` reads the real CPU name and feature string, so `+x`/`-x` features work. There is no SVE backend.
 //!
+//! An `inline` procedure is lowered on its own, before LLVM inlines it, so `jaic::ir::add_feature_copies` first gives each `#target_features` caller a copy with its features; without it `lookup` would get the build's instructions everywhere.
+//!
 //! `X86Sha` (the x86 SHA instructions of `#asm` and `Extensions/SIMD`) goes to `x86::sha` with the function's own target (an `#asm SHA` block whose procedure lacks the feature gets inline assembly instead): `Target::extended` applies the procedure's `#target_features` to the machine's, so a procedure with `sha` gets `llvm.x86.sha*` and any other gets `0`, which makes the caller compute the result. `ArmSha` (`aarch64.rs`, `llvm.aarch64.crypto.*`) needs the `sha2` or `sha3` feature.
 //!
 //! `StringCompare` (the SSE4.2 string compares of `#asm`) lowers to a call to `jaic.string_compare.<ctl>.<i|e>`, an internal helper made once per module and control byte from lane-wide vector compares. `ir::string_compare` is the reference both the helper and the interpreter follow. It stays a call: expanded at each use, the element compares would make very long blocks.
@@ -116,7 +118,7 @@ pub use jaic_native::{
     link_inputs, link_wasm, linker_not_run, used_libraries, write_dsym,
 };
 
-pub use self::emit::{emit_object, emit_objects};
+pub use self::emit::{emit_object, emit_object_with, emit_objects, emit_objects_with};
 
 /// The version of the LLVM this crate links, for the build's `Backend` line (`23.1.0`).
 pub const VERSION: &str = env!("JAIC_LLVM_VERSION");

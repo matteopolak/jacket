@@ -52,7 +52,7 @@ fn mnemonics(object: &std::path::Path, symbol: &str) -> Vec<String> {
 }
 
 fn build(
-    c: &Compiler,
+    c: &mut Compiler,
     dir: &TempDir,
     target: &str,
     level: OptLevel,
@@ -66,7 +66,7 @@ fn build(
     let object = dir.join(&name);
 
     emit_object(
-        &c.out.program,
+        &mut c.out.program,
         &jaic_llvm::Options {
             target: Some(target.parse().unwrap()),
             opt_level: level,
@@ -93,12 +93,12 @@ fn a_block_that_names_sha_emits_the_instruction() {
         return;
     }
 
-    let c = compile(SOURCE);
+    let mut c = compile(SOURCE);
     let dir = TempDir::new("llvm-x86-sha");
 
     for target in TARGETS {
         for level in [OptLevel::O0, OptLevel::O2] {
-            let object = build(&c, &dir, target, level, None, None);
+            let object = build(&mut c, &dir, target, level, None, None);
 
             for name in INSTRUCTIONS {
                 let symbol = format!("{name}_hw");
@@ -122,11 +122,11 @@ fn a_block_that_names_sha_emits_the_instruction() {
 /// anywhere else in it.
 #[test]
 fn a_block_that_names_sha_adds_no_feature_to_its_procedure() {
-    let c = compile(SOURCE);
+    let mut c = compile(SOURCE);
     let dir = TempDir::new("llvm-x86-sha-ir");
 
     build(
-        &c,
+        &mut c,
         &dir,
         "x86_64-unknown-linux-gnu",
         OptLevel::O0,
@@ -151,11 +151,11 @@ fn a_macro_that_names_sha_does_not_spread_it_to_its_caller() {
         return;
     }
 
-    let c = compile(SOURCE);
+    let mut c = compile(SOURCE);
     let dir = TempDir::new("llvm-x86-sha-macro");
 
     for level in [OptLevel::O0, OptLevel::O2] {
-        let object = build(&c, &dir, "x86_64-unknown-linux-gnu", level, None, None);
+        let object = build(&mut c, &dir, "x86_64-unknown-linux-gnu", level, None, None);
         let words = mnemonics(&object, "sha_macro_caller");
         let count = |name| words.iter().filter(|w| *w == name).count();
 
@@ -170,11 +170,11 @@ fn a_block_that_does_not_name_sha_computes_the_instruction() {
         return;
     }
 
-    let c = compile(SOURCE);
+    let mut c = compile(SOURCE);
     let dir = TempDir::new("llvm-x86-sha-plain");
 
     for level in [OptLevel::O0, OptLevel::O2] {
-        let object = build(&c, &dir, "x86_64-unknown-linux-gnu", level, None, None);
+        let object = build(&mut c, &dir, "x86_64-unknown-linux-gnu", level, None, None);
         let words = mnemonics(&object, "sha256msg1_plain");
 
         assert!(!words.is_empty(), "{level:?}: no code");
@@ -191,12 +191,12 @@ fn a_build_for_a_cpu_with_sha_extensions_uses_them_in_every_block() {
         return;
     }
 
-    let c = compile(SOURCE);
+    let mut c = compile(SOURCE);
     let dir = TempDir::new("llvm-x86-sha-cpu");
 
     for (cpu, features) in [(Some("znver2"), None), (None, Some("+sha"))] {
         let object = build(
-            &c,
+            &mut c,
             &dir,
             "x86_64-unknown-linux-gnu",
             OptLevel::O2,
@@ -214,10 +214,10 @@ fn a_build_for_a_cpu_with_sha_extensions_uses_them_in_every_block() {
 
 #[test]
 fn a_target_without_the_extensions_still_builds() {
-    let c = compile(SOURCE);
+    let mut c = compile(SOURCE);
     let dir = TempDir::new("llvm-x86-sha-arm");
 
     for target in ["aarch64-unknown-linux-gnu", "wasm64-unknown-unknown"] {
-        build(&c, &dir, target, OptLevel::O2, None, None);
+        build(&mut c, &dir, target, OptLevel::O2, None, None);
     }
 }

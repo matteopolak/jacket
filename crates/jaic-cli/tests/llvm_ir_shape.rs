@@ -92,9 +92,13 @@ main :: () {
 "#;
 
 fn emit_ir(opt: &str) -> String {
+    emit_ir_of(SOURCE, opt)
+}
+
+fn emit_ir_of(source: &str, opt: &str) -> String {
     let dir = TempDir::new("llvm-ir-shape");
 
-    std::fs::write(dir.join("main.jai"), SOURCE).unwrap();
+    std::fs::write(dir.join("main.jai"), source).unwrap();
     let output = test_support::jaic!()
         .args(["-backend", "llvm"])
         .args([
@@ -114,6 +118,14 @@ fn emit_ir(opt: &str) -> String {
         output.status.success(),
         "{}",
         String::from_utf8_lossy(&output.stderr)
+    );
+    // The program's own assertions say the copies compute what the originals do.
+    assert!(
+        std::process::Command::new(dir.join("main"))
+            .status()
+            .unwrap()
+            .success(),
+        "{source}"
     );
     std::fs::read_to_string(dir.join("main.ll")).unwrap()
 }
@@ -302,6 +314,134 @@ fn every_lexical_block_in_the_debug_information_declares_a_variable() {
             empty.len(),
             blocks.len(),
             &empty[..empty.len().min(5)]
+        );
+    }
+}
+
+/// `lookup` is `inline`, so its `ByteLookup` must be lowered for the procedure it ends up in: a
+/// `#target_features` one gets `pshufb` through it, and one without the feature does not.
+#[cfg(target_arch = "x86_64")]
+#[test]
+fn an_inline_lookup_is_lowered_with_the_features_of_its_caller() {
+    const SOURCE: &str = r#"
+#import "Basic";
+#import "Extensions/SIMD";
+twice :: inline (table: u8x16, indices: u8x16) -> u8x16 { return lookup(table, lookup(table, indices)); }
+with_ssse3 :: no_inline (table: u8x16, indices: u8x16) -> u8x16 #target_features "ssse3" { return twice(table, indices); }
+without :: no_inline (table: u8x16, indices: u8x16) -> u8x16 { return twice(table, indices); }
+main :: () {
+    table, indices: u8x16;
+    for 0..15 { table.lanes[it] = xx it; indices.lanes[it] = xx (15 - it); }
+    a := with_ssse3(table, indices);
+    b := without(table, indices);
+    for 0..15 assert(a.lanes[it] == b.lanes[it]);
+}
+"#;
+
+    for opt in ["-O0", "-O2"] {
+        let ir = emit_ir_of(SOURCE, opt);
+
+        assert!(
+            with_callees(&ir, "with_ssse3").contains("llvm.x86.ssse3.pshuf.b.128"),
+            "{ir}"
+        );
+        assert!(!with_callees(&ir, "without").contains("pshuf"), "{ir}");
+    }
+}
+
+/// The text of the function `name` and of every function it calls, directly or not: the dump is
+/// taken before LLVM inlines anything.
+#[cfg(target_arch = "x86_64")]
+fn with_callees(ir: &str, name: &str) -> String {
+    let mut text = named(ir, name).to_owned();
+    let mut seen = Vec::new();
+    let mut at = 0;
+
+    while let Some(call) = text[at..].find("call ") {
+        at += call + 5;
+        let line = text[at..].lines().next().unwrap_or_default();
+        let Some(symbol) = line.split_once('@').map(|(_, rest)| {
+            let end = match rest.strip_prefix('"') {
+                Some(quoted) => quoted.find('"').map_or(rest.len(), |n| n + 2),
+                None => rest.find('(').unwrap_or(rest.len()),
+            };
+
+            rest[..end].to_owned()
+        }) else {
+            continue;
+        };
+
+        if !seen.contains(&symbol) {
+            if let Some(body) = test_support::ir::function(ir, &symbol) {
+                text.push_str(body);
+            }
+
+            seen.push(symbol);
+        }
+    }
+
+    text
+}
+
+/// Features the build already has make no copy, a recursive `inline` procedure gets one that
+/// calls itself, and one whose address is taken stays as it is beside the copy.
+#[cfg(target_arch = "x86_64")]
+#[test]
+fn feature_copies_are_made_only_where_they_change_something() {
+    const BUILD_HAS_IT: &str = r#"
+#import "Basic";
+#import "Extensions/SIMD";
+twice :: inline (table: u8x16, indices: u8x16) -> u8x16 { return lookup(table, lookup(table, indices)); }
+with_sse2 :: no_inline (table: u8x16, indices: u8x16) -> u8x16 #target_features "sse2" { return twice(table, indices); }
+without :: no_inline (table: u8x16, indices: u8x16) -> u8x16 { return twice(table, indices); }
+main :: () {
+    table, indices: u8x16;
+    a := with_sse2(table, indices);
+    b := without(table, indices);
+    for 0..15 assert(a.lanes[it] == b.lanes[it]);
+}
+"#;
+
+    const RECURSIVE_AND_TAKEN: &str = r#"
+#import "Basic";
+#import "Extensions/SIMD";
+again :: inline (table: u8x16, indices: u8x16, rounds: int) -> u8x16 {
+    if rounds == 0 return indices;
+    return again(table, lookup(table, indices), rounds - 1);
+}
+once :: inline (table: u8x16, indices: u8x16) -> u8x16 { return lookup(table, indices); }
+with_ssse3 :: no_inline (table: u8x16, indices: u8x16) -> u8x16 #target_features "ssse3" {
+    return once(table, again(table, indices, 3));
+}
+main :: () {
+    table, indices: u8x16;
+    for 0..15 { table.lanes[it] = xx (15 - it); indices.lanes[it] = xx it; }
+    taken := once;
+    a := with_ssse3(table, indices);
+    b := taken(table, again(table, indices, 3));
+    for 0..15 assert(a.lanes[it] == b.lanes[it]);
+}
+"#;
+
+    let definitions = |ir: &str, name: &str| {
+        ir.lines()
+            .filter(|line| line.starts_with("define ") && line.contains(name))
+            .count()
+    };
+
+    for opt in ["-O0", "-O2"] {
+        let ir = emit_ir_of(BUILD_HAS_IT, opt);
+
+        assert_eq!(definitions(&ir, "@twice."), 1, "{ir}");
+        assert!(!with_callees(&ir, "with_sse2").contains("pshuf"), "{ir}");
+
+        let ir = emit_ir_of(RECURSIVE_AND_TAKEN, opt);
+
+        assert_eq!(definitions(&ir, "@again."), 2, "{ir}");
+        assert_eq!(definitions(&ir, "@once."), 2, "{ir}");
+        assert!(
+            with_callees(&ir, "with_ssse3").contains("pshuf.b.128"),
+            "{ir}"
         );
     }
 }

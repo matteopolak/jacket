@@ -108,8 +108,12 @@ impl Variant {
 
     /// Emits `compiler`'s program as the object file `object`.
     pub fn emit(&self, compiler: &Compiler, object: &Path, ir: Option<&Path>) {
-        jaic_llvm::emit_object(&compiler.out.program, &self.emit_options(ir), object)
-            .unwrap_or_else(|error| panic!("{}: emit failed: {error}", self.label()));
+        jaic_llvm::emit_object(
+            &mut compiler.out.program.clone(),
+            &self.emit_options(ir),
+            object,
+        )
+        .unwrap_or_else(|error| panic!("{}: emit failed: {error}", self.label()));
     }
 }
 

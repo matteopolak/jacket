@@ -21,7 +21,7 @@
 //!
 //! **Sharing the IR.** The request holds `&ir::Program` and `&Options`, passed by pointer; nothing is serialized. That is only sound when both sides came from the same sources and compiler, so the library exports a stamp and `load` refuses a library whose stamp differs from the driver's. The stamp is the crate version, the `rustc` release, a hash of `crates/jaic/src/ir*`, `target.rs`, `abi.rs` and the `jaic-native` options and loader, and `size_of` of the shared types. `crates/jaic-native/build.rs` computes it, so both sides get it from the same crate.
 //!
-//! **Memory and panics.** Nothing the library allocates is freed by the driver, or the other way round: object paths and error text come back through a closure in the request, and the driver copies them. A panic inside the library is caught there and returned as an error. The library has its own copy of `jaic` and its own thread pool, sized from the request.
+//! **Memory and panics.** Nothing the library allocates is freed by the driver, or the other way round (a release driver allocates with mimalloc, the library does not): object paths and error text come back through a closure in the request, and the driver copies them. The one change code generation makes to the program, the `#target_features` copies, runs as the driver's own function, passed in the request. A panic inside the library is caught there and returned as an error. The library has its own copy of `jaic` and its own thread pool, sized from the request.
 //!
 //! **Finding the library.** `JAIC_BACKEND` (a file path) if set, else the library's name in the directory of the real `jaic` (symlinks are resolved, so `~/.local/bin/jaic` and Homebrew's `bin/jaic` work). A missing library is an error only when a build needs it:
 //!
@@ -102,5 +102,11 @@ pub unsafe extern "C" fn jaic_backend_version(len: *mut usize) -> *const u8 {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jaic_backend_emit(request: *mut c_void) -> bool {
     // SAFETY: forwarded from the caller.
-    unsafe { jaic_native::backend::serve(request, jaic_llvm::emit_object, jaic_llvm::emit_objects) }
+    unsafe {
+        jaic_native::backend::serve(
+            request,
+            jaic_llvm::emit_object_with,
+            jaic_llvm::emit_objects_with,
+        )
+    }
 }

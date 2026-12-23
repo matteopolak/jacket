@@ -25,7 +25,7 @@ fn disassembly(triple: &str, cpu: TargetCpu) -> String {
     let object = dir.join("multiply.o");
 
     emit_object(
-        &compiler.out.program,
+        &mut compiler.out.program,
         &jaic_llvm::Options {
             target: Some(Target::parse(triple).unwrap()),
             opt_level: OptLevel::O2,

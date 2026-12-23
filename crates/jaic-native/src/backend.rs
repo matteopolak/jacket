@@ -9,8 +9,9 @@
 //! ([`stamp`]: crate version, `rustc` release, a hash of the IR and option sources, the sizes of
 //! the shared types) and [`load`] refuses a library whose stamp differs.
 //!
-//! Nothing that owns memory crosses back: the library reports object paths and errors through the
-//! driver's closure, which copies them, so each side frees only what its own allocator made.
+//! Each side frees only what its own allocator made: the release `jaic` allocates with mimalloc and
+//! the library does not. The library reports object paths and errors through the driver's closure,
+//! which copies them, and it changes the program only through [`FeatureCopies`], the driver's code.
 #![allow(unsafe_code)]
 
 use std::ffi::c_void;
@@ -37,6 +38,17 @@ type StampFn = unsafe extern "C" fn(*mut usize) -> *const u8;
 /// `unsafe extern "C" fn(request: *mut EmitRequest) -> bool`: whether it wrote the objects.
 type EmitFn = unsafe extern "C" fn(*mut c_void) -> bool;
 
+/// `jaic::ir::add_feature_copies`, passed as a function so that the side that owns the program runs
+/// its own copy of it and so allocates what it adds. Only the library knows the predicate.
+pub type FeatureCopies = fn(&mut Program, &dyn Fn(&str) -> bool);
+
+/// An emitter of `jaic-llvm` that writes one object, as [`serve`] calls it.
+pub type EmitOne = fn(&mut Program, &Options, &Path, FeatureCopies) -> Result<(), String>;
+
+/// An emitter of `jaic-llvm` that writes a build's objects, as [`serve`] calls it.
+pub type EmitMany =
+    fn(&mut Program, &Options, &Path, FeatureCopies) -> Result<Vec<PathBuf>, String>;
+
 /// What the driver and the library must agree on, as one string.
 pub fn stamp() -> &'static str {
     static STAMP: OnceLock<String> = OnceLock::new();
@@ -54,7 +66,9 @@ pub fn stamp() -> &'static str {
 /// One request for object files.
 pub struct EmitRequest<'a> {
     /// The program to translate.
-    pub program: &'a Program,
+    pub program: &'a mut Program,
+    /// The driver's pass over `program`.
+    pub feature_copies: FeatureCopies,
     /// How to generate code.
     pub options: &'a Options,
     /// Where the object goes; with `single` unset, the first of the objects goes here and the
@@ -83,11 +97,7 @@ pub enum Reply<'a> {
 ///
 /// # Safety
 /// `request` is the `EmitRequest` the driver passed to the exported entry point.
-pub unsafe fn serve(
-    request: *mut c_void,
-    one: fn(&Program, &Options, &Path) -> Result<(), String>,
-    many: fn(&Program, &Options, &Path) -> Result<Vec<PathBuf>, String>,
-) -> bool {
+pub unsafe fn serve(request: *mut c_void, one: EmitOne, many: EmitMany) -> bool {
     use std::panic::{AssertUnwindSafe, catch_unwind};
     use std::sync::Mutex;
     static PANIC: Mutex<String> = Mutex::new(String::new());
@@ -102,9 +112,20 @@ pub unsafe fn serve(
     jaic::pool::configure(request.threads);
     let outcome = catch_unwind(AssertUnwindSafe(|| {
         if request.single {
-            one(request.program, request.options, request.path).map(|()| vec![request.path.into()])
+            one(
+                request.program,
+                request.options,
+                request.path,
+                request.feature_copies,
+            )
+            .map(|()| vec![request.path.into()])
         } else {
-            many(request.program, request.options, request.path)
+            many(
+                request.program,
+                request.options,
+                request.path,
+                request.feature_copies,
+            )
         }
     }));
 
@@ -258,7 +279,7 @@ impl Backend {
 
     fn run(
         &self,
-        program: &Program,
+        program: &mut Program,
         options: &Options,
         path: &Path,
         single: bool,
@@ -272,6 +293,7 @@ impl Backend {
         let mut stages = crate::stages::Totals::default();
         let mut request = EmitRequest {
             program,
+            feature_copies: jaic::ir::add_feature_copies,
             options,
             path,
             single,
@@ -297,7 +319,7 @@ impl Backend {
     /// The backend's message when code generation fails.
     pub fn emit_object(
         &self,
-        program: &Program,
+        program: &mut Program,
         options: &Options,
         path: &Path,
     ) -> Result<(), String> {
@@ -310,7 +332,7 @@ impl Backend {
     /// The backend's message when code generation fails.
     pub fn emit_objects(
         &self,
-        program: &Program,
+        program: &mut Program,
         options: &Options,
         path: &Path,
     ) -> Result<Vec<PathBuf>, String> {
