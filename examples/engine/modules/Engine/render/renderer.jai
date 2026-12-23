@@ -518,6 +518,7 @@ render_view :: (r: *Renderer, game: *Game, target: Gpu_Texture, view: Render_Vie
 
     if unchanged && r.gi.probes_this_frame == 0 {
         r.stats.frames_reused += 1;
+        submit(gpu);
         poll_readbacks(r);
         return;
     }
@@ -535,7 +536,7 @@ render_view :: (r: *Renderer, game: *Game, target: Gpu_Texture, view: Render_Vie
 
     commands := wgpuCommandEncoderFinish(encoder, null);
 
-    wgpuQueueSubmit(gpu.queue, 1, *commands);
+    submit(gpu, .[commands]);
     wgpuCommandBufferRelease(commands);
     wgpuCommandEncoderRelease(encoder);
 

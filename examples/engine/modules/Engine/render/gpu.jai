@@ -14,18 +14,29 @@ Gpu_Device :: struct {
     adapter_name: string;
     hashing: bool; // `upload_hash` takes in every write to the GPU (see `note_write`)
     upload_hash: u64;
+    // Written since the last `submit`: wgpu holds a staging copy of every write until the next one.
+    unsubmitted_bytes: u64;
 }
 
 // Takes a write of `bytes` at `data` into `gpu.upload_hash`, with where it went, while
 // `gpu.hashing` is on. Every write to a buffer or texture goes through here, so two frames with
 // the same hash wrote the same things.
 note_write :: (gpu: *Gpu_Device, destination: *void, offset: u64, data: *void, bytes: u64) {
+    gpu.unsubmitted_bytes += bytes;
+
     if !gpu.hashing return;
 
     h := gpu.upload_hash;
     h = (h ^ cast(u64) destination) * HASH_PRIME;
     h = (h ^ offset) * HASH_PRIME;
     gpu.upload_hash = hash_bytes(h, data, bytes);
+}
+
+// Submits `commands` to the queue, with every write made since the last call. With no commands it
+// hands over the writes alone, which frees their staging memory once the GPU has copied them.
+submit :: (gpu: *Gpu_Device, commands: [] WGPUCommandBuffer = .[]) {
+    wgpuQueueSubmit(gpu.queue, cast(Native_Size) commands.count, commands.data);
+    gpu.unsubmitted_bytes = 0;
 }
 
 // `h` with `bytes` bytes at `data` folded in, a word at a time.

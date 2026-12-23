@@ -690,6 +690,9 @@ render_reuses_a_frame_that_would_not_change :: (t: *Test) {
 
     expect_equal(f.renderer.stats.frames, drawn);
     expect_equal(f.renderer.stats.frames_reused, 8 - drawn);
+    // A reused frame still writes its uniforms. Left unsubmitted, the staging memory behind them
+    // grows with every frame until the device runs out and is lost.
+    expect_equal(f.renderer.gpu.unsubmitted_bytes, 0);
 
     // Moving the box draws again, as does a change of settings.
     box := get(*f.game.world, Entity.{ 1, 1 }, Transform);
