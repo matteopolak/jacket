@@ -690,7 +690,7 @@ jobs:
         # jaifmt compiled to wasm64 must format every golden case exactly like native jaifmt, and WASI
         # modules must behave like the interpreter (docs/targets/wasm-target.md).
         run: |
-          cargo build --locked -p jaic-cli
+          cargo build --locked -p jaic-cli -p jacket
           target/debug/jaic jaifmt/main.jai -O2 -exe target/jaifmt
           python3 tools/stdlib/check_platform_io.py --jaic target/debug/jaic --stdlib stdlib --wasm --case File/tests/unicode-paths
           target/debug/jaic jaifmt/wasm.jai -os wasm -O2 -no_debug_info -exe target/jaifmt.wasm

@@ -7,12 +7,20 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
-from check_platform_io import CONTRACTS, main, run_wasm_contract, wasm_contract_reason
+from check_platform_io import CONTRACTS, main, run_wasm_contract, wasm_skip_reason
 from toolkit.repo import ROOT
 
 SOURCES = {name: ROOT / "stdlib" / f"{name}.jai" for name in CONTRACTS}
-NATIVE_ONLY = [n for n in CONTRACTS if wasm_contract_reason(SOURCES[n])]
-SUPPORTED = [n for n in CONTRACTS if n not in NATIVE_ONLY]
+
+
+def jacket_events(source, event, reason=None):
+    """What `jacket test --format json` prints for one test."""
+    lines = [
+        {"type": "run", "event": "started", "tests": 1},
+        {"type": "test", "event": "started", "name": source.stem},
+        {"type": "test", "event": event, "file": str(source), "reason": reason},
+    ]
+    return subprocess.CompletedProcess([], 0, "".join(json.dumps(line) + "\n" for line in lines), "")
 
 
 class PlatformCapabilityTests(unittest.TestCase):
@@ -44,6 +52,8 @@ class PlatformCapabilityTests(unittest.TestCase):
                 patch("check_platform_io.os.name", "posix"),
                 patch("check_platform_io.run") as run,
                 patch("check_platform_io.subprocess.run", return_value=rejection),
+                patch("check_platform_io.jacket_binary", return_value=Path("jacket")),
+                patch("check_platform_io.wasm_skip_reason", return_value="skipped on wasm: no threads"),
             ):
                 main()
             commands = [list(map(str, call.args[0])) for call in run.call_args_list]
@@ -68,34 +78,48 @@ class PlatformCapabilityTests(unittest.TestCase):
     def test_every_contract_has_a_source(self):
         for name, path in SOURCES.items():
             self.assertTrue(path.is_file(), name)
-        self.assertTrue(NATIVE_ONLY)
-        self.assertTrue(SUPPORTED)
 
-    def test_native_only_contracts_do_not_invoke_wasm_or_count_passed(self):
-        for name in NATIVE_ONLY:
-            with self.subTest(name=name):
-                attempt = Mock()
-                rows = run_wasm_contract(
-                    "jaic", SOURCES[name], Path("out"), {}, attempt
-                )
-                attempt.assert_not_called()
-                self.assertEqual(
-                    [r["mode"] for r in rows],
-                    ["wasm-check", "wasm-interp", "wasm-native-O0", "wasm-native-O2"],
-                )
-                self.assertTrue(
-                    all(
-                        r["status"] == "platform_unavailable"
-                        and r["passed"] is None
-                        and r["reason"]
-                        for r in rows
-                    )
-                )
+    def test_the_skip_is_what_jacket_test_says(self):
+        source = SOURCES["File/tests/unicode-paths"]
+        for event, reason, expected in [
+            ("skipped", "skipped on wasm: from the module", "skipped on wasm: from the module"),
+            ("passed", None, None),
+            ("failed", None, None),
+        ]:
+            with self.subTest(event=event), patch("check_platform_io.toolkit_run") as run:
+                run.return_value = jacket_events(source, event, reason)
+                self.assertEqual(wasm_skip_reason(Path("jacket"), source, {}), expected)
+                command = run.call_args.args[0]
+                self.assertIn("--check-only", command)
+                self.assertEqual(run.call_args.kwargs["cwd"], source.parent.parent)
+
+    def test_a_test_jacket_does_not_report_is_an_error(self):
+        source = SOURCES["File/tests/unicode-paths"]
+        with patch("check_platform_io.toolkit_run") as run:
+            run.return_value = subprocess.CompletedProcess([], 1, "", "error: no tests match")
+            with self.assertRaisesRegex(RuntimeError, "no tests match"):
+                wasm_skip_reason(Path("jacket"), source, {})
+
+    def test_skipped_contracts_do_not_invoke_wasm_or_count_passed(self):
+        attempt = Mock()
+        source = SOURCES["Thread/tests/synchronization"]
+        rows = run_wasm_contract("jaic", source, Path("out"), {}, attempt, "no threads")
+        attempt.assert_not_called()
+        self.assertEqual(
+            [r["mode"] for r in rows],
+            ["wasm-check", "wasm-interp", "wasm-native-O0", "wasm-native-O2"],
+        )
+        self.assertTrue(
+            all(
+                r["status"] == "platform_unavailable" and r["passed"] is None and r["reason"] == "no threads"
+                for r in rows
+            )
+        )
 
     def test_supported_wasm_fixtures_retain_all_modes(self):
-        for name in SUPPORTED:
+        for name in CONTRACTS:
             attempt = Mock(return_value=True)
-            rows = run_wasm_contract("jaic", SOURCES[name], Path("out"), {}, attempt)
+            rows = run_wasm_contract("jaic", SOURCES[name], Path("out"), {}, attempt, None)
             self.assertEqual(attempt.call_count, 6)
             self.assertTrue(
                 all(r["status"] == "passed" and r["passed"] is True for r in rows)
@@ -109,7 +133,7 @@ class PlatformCapabilityTests(unittest.TestCase):
     def test_real_build_or_execution_failure_remains_failure(self):
         attempt = Mock(side_effect=[True, False, False, True, False])
         rows = run_wasm_contract(
-            "jaic", SOURCES[SUPPORTED[0]], Path("out"), {}, attempt
+            "jaic", SOURCES[CONTRACTS[0]], Path("out"), {}, attempt, None
         )
         self.assertEqual([r["passed"] for r in rows], [True, False, False, False])
         self.assertEqual(attempt.call_count, 5)

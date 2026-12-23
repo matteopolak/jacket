@@ -433,7 +433,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_file_watcher_platforms.py` | File_Watcher source proof, and opt-in real Linux/Windows CI execution. | CI |
 | `check_float_power_sweep.py` | Verify every normal IEEE power-of-two interval using independent exact rationals. | tools |
 | `check_io_burst_diagnostics.py` | Source-only local checks, or one Linux execution with bounded resource evidence. | tools |
-| `check_platform_io.py` | Original platform I/O fixtures; use an explicit source-built compiler. | CI, tools |
+| `check_platform_io.py` | Original platform I/O fixtures; use an explicit source-built compiler. `--wasm` asks the `jacket` beside it which tests skip Wasm. | CI, tools |
 | `check_stdlib_suites.py` | Run the suites that need special flags, fixtures or hosts against the production library. | CI, tools |
 | `h2spec_conformance.py` | Run h2spec, the HTTP/2 conformance tool, against the HTTP/2 server of `Extensions/Http` (docs/extensions/http2.md). | CI, tools |
 | `http_conformance.py` | Runs the HTTP conformance suites: the codec's (docs/extensions/http-codec.md) and the server's | CI |

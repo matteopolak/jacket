@@ -22,6 +22,7 @@ from toolkit.process import run as toolkit_run
 from toolkit.repo import ROOT, cargo_target_dir
 from repo_output import output_dir
 from toolkit.cli import add_jaic_argument, utf8_output
+from stdlib.jacket_tests import jacket_binary
 from toolkit.hashing import sha256_bytes
 
 
@@ -38,14 +39,28 @@ CONTRACTS = (
 )
 
 
-def wasm_contract_reason(source):
-    """Why `source` cannot run under Wasm, from its `jacket test` header."""
-    for line in source.read_text(encoding="utf-8").splitlines():
-        if not line.startswith("//"):
-            break
-        if "skip_on(" in line and ".WASM" in line:
-            return "the test skips Wasm (`skip_on(.WASM)`)"
-    return None
+def wasm_skip_reason(jacket, source, env):
+    """Why `jacket test` skips the contract at `source` on Wasm, or None when it runs there.
+
+    `--check-only` decides the skips without a Wasm runner, so for a test that does not skip it also type-checks it;
+    a failure there is left for the Wasm modes to report.
+    """
+    result = toolkit_run(
+        [jacket, "test", "-os", "wasm", "--check-only", "--format", "json", source.stem],
+        check=False,
+        capture=True,
+        echo=False,
+        cwd=source.parent.parent,
+        env=env,
+        timeout=300,
+    )
+    for line in result.stdout.splitlines():
+        if not line.startswith("{"):
+            continue
+        event = json.loads(line)
+        if event["type"] == "test" and event["event"] != "started" and Path(event["file"]).resolve() == source.resolve():
+            return event["reason"] if event["event"] == "skipped" else None
+    raise RuntimeError(f"`jacket test` reported nothing for {source}:\n{result.stdout}{result.stderr}")
 
 
 def fault_failures(result, enabled, symbols=(), overflow=False):
@@ -259,9 +274,9 @@ def expect_diagnostic(command, env, message):
         raise RuntimeError(f"missing required diagnostic {message!r}: {result}")
 
 
-def run_wasm_contract(compiler, source, output, env, attempt):
-    """Return explicit per-mode results; unavailable is never a successful run."""
-    reason = wasm_contract_reason(source)
+def run_wasm_contract(compiler, source, output, env, attempt, reason):
+    """Return explicit per-mode results; unavailable is never a successful run. `reason` is what `wasm_skip_reason`
+    said of `source`."""
     modes = ["wasm-check", "wasm-interp", "wasm-native-O0", "wasm-native-O2"]
     if reason:
         return [
@@ -379,6 +394,7 @@ def main():
     if not compiler.is_relative_to(args.compiler_build_root.resolve(strict=True)):
         parser.error("use the compiler source-built under --compiler-build-root")
     env = dict(os.environ, JAIC_STDLIB=str(args.stdlib.resolve(strict=True)))
+    jacket = jacket_binary(compiler) if args.wasm else None
     conflict = (
         ROOT
         / "stdlib/Runtime_Support/tests/negative/windows-configuration-conflict.jai"
@@ -597,7 +613,8 @@ def main():
                 if attempt([compiler, source, optimization, "-exe", executable], env):
                     attempt([executable, *fixture_args], env, "ok\n")
         if args.wasm:
-            rows = run_wasm_contract(compiler, source, output, env, attempt)
+            reason = wasm_skip_reason(jacket, source, env)
+            rows = run_wasm_contract(compiler, source, output, env, attempt, reason)
             wasm_results.extend(rows)
             for row in rows:
                 print(
