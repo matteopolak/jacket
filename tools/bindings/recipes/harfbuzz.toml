@@ -1,0 +1,41 @@
+# HarfBuzz, a text shaper. docs/tools/recipes.md describes the format.
+description = "Text shaping"
+module = "HarfBuzz"
+default = "15.2.0"
+
+[source]
+repository = "https://github.com/harfbuzz/harfbuzz"
+tag = "{version}"
+url = "https://github.com/harfbuzz/harfbuzz/archive/refs/tags/{tag}.tar.gz"
+root = "harfbuzz-{version}"
+license = ["COPYING"]
+# Files that others hold the copyright of ask a binary to repeat their notice.
+notices = ["src/*.cc", "src/*.h", "src/*.hh"]
+
+# Tested versions and the sha256 of their source archives.
+[versions]
+"8.5.0" = "7ad8e4e23ce776efb6a322f653978b3eb763128fd56a90252775edb9fd327956"
+"10.4.0" = "0d25a3f74af4e8744700ac19050af5a80ae330378a5802a5cd71e523bb6fda1f"
+"11.5.1" = "624ddaa8211a57b538360555f7358dac9fa7a9e6000b65de06a91dbb392882ca"
+"12.3.2" = "3ca6621821e19266710ec1a0cb6146fdc832a75828f7c55fea5502c2a810c3c8"
+"13.2.1" = "2a5c0351d856bca39626a1217f8c9c7f5e534a3f553717a1988dceebb10b5be7"
+"14.2.0" = "c652d5d94971031654ab3989891a490a895d3e3f2b71171c62692b28e94b1b93"
+"15.2.0" = "4e0a74d85b38a5ade5e4556e00d07fbfb9fa6b0ef24816949d46518fea89e2df"
+
+[bindings]
+headers = ["src/hb.h"]
+library = "libharfbuzz"
+# The allocator the library uses, which nothing outside it needs.
+omit = ["hb_malloc", "hb_calloc", "hb_realloc", "hb_free"]
+
+[build]
+include = ["src"]
+units = ["src/harfbuzz.cc"]
+
+# HarfBuzz needs no C++ runtime library when it is compiled without exceptions and RTTI.
+[build.macos]
+cxxflags = ["-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics"]
+
+[build.linux]
+defines = ["HAVE_PTHREAD"]
+cxxflags = ["-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics"]
