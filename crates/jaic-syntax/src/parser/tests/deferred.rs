@@ -433,10 +433,16 @@ fn a_syntax_error_in_a_layout_check_is_reported_with_its_file() {
 
 #[test]
 fn a_plain_constant_or_layout_check_costs_the_parser_a_few_token_reads() {
-    let constants: String = (0..100)
+    // The share of tokens read does not depend on how many statements there are.
+    let count = if cfg!(miri) {
+        10
+    } else {
+        100
+    };
+    let constants: String = (0..count)
         .map(|n| format!("NAME_{n} :: {n} + {n};\n"))
         .collect();
-    let checks: String = (0..100)
+    let checks: String = (0..count)
         .map(|n| format!("#assert(offset_of(T, \"m{n}\") == {n});\n"))
         .collect();
 

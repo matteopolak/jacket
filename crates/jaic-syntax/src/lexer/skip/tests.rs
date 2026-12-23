@@ -407,7 +407,15 @@ fn a_literal_of_a_type_whose_name_ends_in_a_digit_is_stepped_over() {
 
 #[test]
 fn a_line_ends_at_its_first_newline_wherever_that_is() {
-    for len in 0..100 {
+    // Miri interprets too slowly for every length, so it takes those around the 32 bytes the
+    // scan steps at a time.
+    let lengths: Vec<usize> = if cfg!(miri) {
+        vec![0, 1, 31, 32, 33, 63, 64, 65, 99]
+    } else {
+        (0..100).collect()
+    };
+
+    for len in lengths {
         for at in 0..=len {
             let mut text = vec![b'x'; len];
 
