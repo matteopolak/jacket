@@ -367,10 +367,11 @@ mod tests {
             .err()
             .unwrap_or_default();
 
-        assert!(
-            message.contains("/nowhere/ios/embedded.mobileprovision"),
-            "{message}"
-        );
+        let looked = Path::new("/nowhere")
+            .join("ios")
+            .join("embedded.mobileprovision");
+
+        assert!(message.contains(&looked.display().to_string()), "{message}");
         assert!(message.contains("JACKET_IOS_PROFILE"), "{message}");
 
         let given = device_signing(
