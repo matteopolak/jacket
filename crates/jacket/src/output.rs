@@ -79,7 +79,19 @@ pub(crate) fn platform(target: Option<&crate::target::Target>, args: &[OsString]
             .map(String::from)
     };
     let os = value("-os").unwrap_or_else(|| crate::test::host_os().to_string());
-    let cpu = value("-cpu").unwrap_or_else(|| crate::test::host_cpu().to_string());
+    // jaic's own default for an OS named without a CPU (`jaic::target::select_os_cpu`).
+    let cpu = match os.as_str() {
+        "wasm" => "wasm".to_string(),
+        "ios" | "none" => value("-cpu").unwrap_or_else(|| "arm64".to_string()),
+        _ => value("-cpu").unwrap_or_else(|| {
+            let cpu = if os == crate::test::host_os() {
+                crate::test::host_cpu()
+            } else {
+                "x64"
+            };
+            cpu.to_string()
+        }),
+    };
 
     if os == crate::test::host_os() && cpu == crate::test::host_cpu() {
         "host".to_string()
@@ -373,8 +385,11 @@ mod tests {
 
         assert_eq!(
             platform(None, &os(&["m.jai", "-os", other])),
-            format!("{other}-{}", crate::test::host_cpu())
+            format!("{other}-x64")
         );
+        // The CPU of another OS is the one jaic picks for it, not this machine's.
+        assert_eq!(platform(None, &os(&["m.jai", "-os", "wasm"])), "wasm-wasm");
+        assert_eq!(platform(None, &os(&["m.jai", "-os", "ios"])), "ios-arm64");
         let pico = crate::target::Target {
             name: "pico".into(),
             ..crate::target::Target::default()

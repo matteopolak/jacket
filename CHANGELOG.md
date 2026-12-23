@@ -188,6 +188,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Tools and editors
 
+- `jacket build -os` names the output folder after the CPU being built for, not this machine's.
 - The language server matches a fresh check after an edit: no stale types, faded code, lost hovers or missing errors.
 - `jailsp` no longer reports names a build program adds late, or ambiguous overloads on arguments of unknown type.
 - A script no longer shows its own errors while the build that holds it still runs.
