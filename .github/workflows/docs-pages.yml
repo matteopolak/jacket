@@ -109,8 +109,7 @@ jobs:
           VERSION: ${{ steps.pick.outputs.version }}
           REF: ${{ inputs.source_ref || steps.pick.outputs.ref }}
         run: target/release/jacket doc --base-url / --version "$VERSION" --source-ref "$REF" --runtime target/doc-runtime --out target/doc-site
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: {node-version: '24'}
+      - uses: ./.github/actions/setup-node
       - name: Check documentation validation helpers
         run: |
           python3 tools/discover_tests.py -s tools/dev -p test_doc_palette.py

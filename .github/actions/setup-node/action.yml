@@ -1,0 +1,9 @@
+name: Set up Node
+description: >-
+  The Node every job runs the tools' TypeScript scripts and jaic's WebAssembly modules with. 24 has the
+  64-bit memory and tables of the wasm64 modules `jaic -os wasm` writes without a flag.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with: {node-version: '24'}
