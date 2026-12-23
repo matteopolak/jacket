@@ -905,11 +905,30 @@ fn check_exports(build: &Build) -> Result<(), String> {
     Ok(())
 }
 
-/// Every `@<name>/` path names a source of the recipe's.
+/// Every `@<name>/` path names a source of the recipe's, and a bound header of `@recipe/` is one
+/// that the build writes out.
 fn check_paths(sources: &[Extra], bindings: &Bindings, build: &Build) -> Result<(), String> {
-    let paths = bindings
-        .headers
+    let mut own = Vec::new();
+    let mut headers = Vec::new();
+
+    for header in &bindings.headers {
+        match header.strip_prefix("@recipe/") {
+            Some(name) => own.push(name),
+            None => headers.push(header),
+        }
+    }
+
+    if let Some(name) = own
         .iter()
+        .find(|name| !build.headers.iter().any(|header| header == *name))
+    {
+        return Err(format!(
+            "`@recipe/{name}` is in `bindings.headers` and not in `build.headers`"
+        ));
+    }
+
+    let paths = headers
+        .into_iter()
         .chain(&bindings.includes)
         .chain(&bindings.system_includes)
         .chain(&bindings.record_constants)

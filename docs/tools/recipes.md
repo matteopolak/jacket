@@ -174,6 +174,8 @@ headers = ["mbedtls_settings.h"]
 forced-includes = ["mbedtls_settings.h"]
 ```
 
+`bindings.headers` can name one of them as `@recipe/<file>` to bind its declarations too, such as those of C code beside the recipe.
+
 Neither is for CMake builds, whose `script` can set both.
 
 ### Patches

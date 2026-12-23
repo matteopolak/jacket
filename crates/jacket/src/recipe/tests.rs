@@ -104,6 +104,26 @@ fn a_recipe_with_a_folder_reads_its_files_there() {
     );
 }
 
+/// A header beside the recipe is bound when the build writes it out too, and is refused otherwise.
+#[test]
+fn a_bound_header_beside_the_recipe_is_one_of_the_builds() {
+    let text = SMALL.replace("[\"small.h\"]", "[\"small.h\", \"@recipe/more.h\"]");
+    let error = Recipe::parse("small", &text, &[("more.h", "")])
+        .err()
+        .unwrap();
+
+    assert!(
+        error.contains("`@recipe/more.h` is in `bindings.headers` and not in `build.headers`"),
+        "{error}"
+    );
+
+    let text = text.replace("[build]", "[build]\nheaders = [\"more.h\"]");
+    let recipe = Recipe::parse("small", &text, &[("more.h", "")]).unwrap();
+    let resolved = recipe.resolve("1.0", System::Linux).unwrap();
+
+    assert_eq!(resolved.bindings.headers, ["small.h", "@recipe/more.h"]);
+}
+
 /// A linked library whose name is not a Jai identifier still gets a constant with a valid one.
 #[test]
 fn a_linked_library_gets_a_valid_name() {
