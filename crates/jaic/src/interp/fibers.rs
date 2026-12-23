@@ -16,6 +16,11 @@
 //! started the chain it belongs to, whose `fiber_switch` returns it as an error.
 #![allow(unsafe_code)]
 
+#[cfg(all(
+    any(unix, windows),
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+use super::threads_inline::SuspFrame;
 use super::trap::TrapKind;
 #[cfg(all(
     any(unix, windows),
@@ -111,6 +116,8 @@ pub(super) struct FiberRec {
     key: u64,
     /// The context that first switched to this fiber; 0 for one the thread started on.
     parent: u64,
+    /// The interpreted frames of a fiber that is waiting for the compiler (`run_fiber`).
+    parked: Vec<SuspFrame>,
     started: bool,
     /// The thread the fiber's native stack ran on: frames on it may hold that thread's state
     /// (its crash guards, its thread-locals), so only that thread may switch to it again.
@@ -145,6 +152,7 @@ impl FiberRec {
             data: 0,
             key,
             parent: 0,
+            parked: Vec::new(),
             started: true,
             home: Some(std::thread::current().id()),
         }
@@ -381,6 +389,7 @@ impl Interp {
             data,
             key,
             parent: 0,
+            parked: Vec::new(),
             started: false,
             home: None,
         });
@@ -412,6 +421,10 @@ impl Interp {
         if from < 4096 || to < 4096 {
             return self.null_trap("fiber_switch through a null pointer");
         }
+
+        // Run again after the compiler answered what a fiber further down the chain waited for:
+        // go back into that fiber.
+        let to = self.fiber_resume.take().unwrap_or(to);
 
         if from == to {
             return Ok(());
@@ -464,9 +477,83 @@ impl Interp {
         }
     }
 
-    /// The fiber `key` ended in `trap`: report it from the context the chain of fibers started
-    /// in, and never come back.
-    fn fiber_died(&mut self, key: u64, trap: Trap) -> ! {
+    /// Runs the entry procedure of the fiber `key` until it ends, which is always a failure.
+    /// Code a fiber reaches that the compiler has not built yet (a procedure's body, the struct
+    /// of a `#dynamic_specialize`) does not end it: its frames stay where they are while the
+    /// compiler, which runs below the chain of fibers, does the work.
+    fn run_fiber(&mut self, program: &Program, key: u64, entry: FuncId, data: u64) -> Trap {
+        let mut result = self.exec(program, entry, &[data]);
+
+        loop {
+            let Err(trap) = result else {
+                return Trap::new(
+                    "a fiber's entry procedure returned; it must switch to another fiber for good instead",
+                );
+            };
+
+            if !matches!(
+                trap.kind,
+                Some(TrapKind::CompileDependency(_) | TrapKind::Specialize)
+            ) {
+                return trap;
+            }
+
+            let frames = std::mem::take(&mut self.captured);
+
+            if let Err(trap) = self.wait_for_compiler(key, frames, trap) {
+                return trap;
+            }
+
+            let Some(rec) = self.fibers.get_mut(&key) else {
+                return Trap::new("a fiber was freed while it waited for the compiler");
+            };
+            let frames = std::mem::take(&mut rec.parked);
+
+            // No frames: the entry procedure itself was what was missing.
+            result = if frames.is_empty() {
+                self.exec(program, entry, &[data])
+            } else {
+                self.resume_frames(program, frames)
+            };
+        }
+    }
+
+    /// Hands `trap`, which only the compiler can answer, to the context the chain of fibers
+    /// started in, and returns when that context's `fiber_switch` runs again. `frames` are the
+    /// fiber `key`'s, kept for it until then. Fails with `trap` when there is no such context.
+    fn wait_for_compiler(&mut self, key: u64, frames: Vec<SuspFrame>, trap: Trap) -> Res<()> {
+        let Some(root) = self.root_of(key) else {
+            return Err(trap);
+        };
+        let mine = self.take_exec_state();
+        let rec = self
+            .fibers
+            .get_mut(&key)
+            .expect("a running fiber has a record");
+
+        rec.parked = frames;
+        rec.exec = Some(mine);
+        let my_ctx: *mut Context = &raw mut rec.ctx;
+
+        self.fiber_resume = Some(key);
+        self.fiber_trap = Some(trap);
+        let root = self.fibers.get_mut(&root).expect("root_of found it");
+        let root_ctx: *mut Context = &raw mut root.ctx;
+        let exec = root.exec.take().expect("root_of found it suspended");
+
+        self.put_exec_state(exec);
+        // SAFETY: as in `fiber_switch`; the root is suspended in its own `fiber_switch`, and
+        // switches back here, having installed this fiber's state.
+        unsafe { crate::fiber::host::jaic_fiber_switch(my_ctx, root_ctx) };
+
+        match self.fiber_trap.take() {
+            Some(trap) => Err(trap),
+            None => Ok(()),
+        }
+    }
+
+    /// The suspended context that the chain of switches to the fiber `key` started in.
+    fn root_of(&self, key: u64) -> Option<u64> {
         let mut at = key;
 
         for _ in 0..1_000_000 {
@@ -476,13 +563,17 @@ impl Interp {
             }
         }
 
-        let has_root = at != key && self.fibers.get(&at).is_some_and(|r| r.exec.is_some());
+        (at != key && self.fibers.get(&at).is_some_and(|r| r.exec.is_some())).then_some(at)
+    }
 
-        if !has_root {
+    /// The fiber `key` ended in `trap`: report it from the context the chain of fibers started
+    /// in, and never come back.
+    fn fiber_died(&mut self, key: u64, trap: Trap) -> ! {
+        let Some(at) = self.root_of(key) else {
             crate::progress::release();
             eprintln!("error in a fiber: {}", trap.message);
             std::process::exit(1);
-        }
+        };
 
         self.fiber_trap = Some(trap);
         let mine = self.take_exec_state();
@@ -519,12 +610,7 @@ extern "C" fn fiber_main(rec: u64) -> ! {
     // SAFETY: the interpreter and program outlive every fiber that runs.
     let (interp, program) = unsafe { (&mut *interp, &*program) };
 
-    let trap = match interp.exec(program, entry, &[data]) {
-        Err(trap) => trap,
-        Ok(_) => Trap::new(
-            "a fiber's entry procedure returned; it must switch to another fiber for good instead",
-        ),
-    };
+    let trap = interp.run_fiber(program, key, entry, data);
 
     interp.fiber_died(key, trap)
 }

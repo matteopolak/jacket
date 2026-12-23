@@ -520,6 +520,9 @@ pub struct Interp {
     suspend_at: Option<usize>,
     /// The frames of the suspending thread saved so far, innermost first.
     captured: Vec<threads_inline::SuspFrame>,
+    /// The fiber the next `fiber_switch` goes to instead of the one it names: it is waiting for
+    /// the compiler's answer (`fibers.rs`).
+    fiber_resume: Option<u64>,
     /// Steps left to run before execution traps (editors bound compile-time code).
     pub step_budget: Option<u64>,
     /// When set, each top-level compile-time evaluation starts with this many steps in
@@ -779,6 +782,7 @@ impl Interp {
             call_nesting: 0,
             suspend_at: None,
             captured: Vec::new(),
+            fiber_resume: None,
             step_budget: None,
             eval_steps: None,
             nested_eval: false,

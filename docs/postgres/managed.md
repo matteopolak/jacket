@@ -13,21 +13,7 @@ managed = true
 
 With that and no database URL, [typed queries](typed-queries.md) are described in the managed server, and so are the pg tool's `prepare`, `check`, `generate` and `diff`. An answer already in `db/queries` is still used first, so the server only starts for a query that is new or out of date. It starts empty and gets its schema from `db/migrations`, so a project without migrations gets a compile error. The server is left running for the next build.
 
-A build can't yet download PostgreSQL by itself: on a machine with an empty cache it fails, at present with a confusing `stack overflow` error from inside `Pg.query`. Fetch the release first by running this program once:
-
-```jai fragment
-#import "Basic";
-Pg :: #import "Extensions/Postgres";
-
-main :: () {
-    error := Pg.prepare_managed(.{});
-    if error print("%\n", error);
-}
-```
-
-```sh
-jacket run fetch.jai
-```
+The first build on a machine downloads the release, which takes longer than later ones.
 
 ## In a program
 

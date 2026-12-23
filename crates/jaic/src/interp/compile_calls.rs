@@ -8,6 +8,9 @@ pub(crate) struct CompileContinuation {
     calls: usize,
     loc: Option<(u32, u32, u32)>,
     trace_loc: Option<Option<(u32, u32, u32)>>,
+    /// The waiting fiber (`Interp::fiber_resume`). It goes with the run: compile-time code the
+    /// compiler runs meanwhile switches its own fibers.
+    fiber: Option<u64>,
 }
 
 pub(crate) enum CompileCall {
@@ -176,6 +179,7 @@ impl Interp {
             calls: self.calls.len(),
             loc: self.loc,
             trace_loc: self.trace_loc,
+            fiber: self.fiber_resume.take(),
         }
     }
 
@@ -188,6 +192,7 @@ impl Interp {
         // frames, and must unwind back to this boundary before resumption.
         self.debug_unpark();
         self.restore_compile_boundary(&continuation);
+        self.fiber_resume = continuation.fiber;
         let outer = std::mem::replace(&mut self.defer_missing_bodies, true);
 
         self.call_nesting += 1;
