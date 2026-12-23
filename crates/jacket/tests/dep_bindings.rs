@@ -655,3 +655,105 @@ fn a_recipe_of_two_sources_builds_one_library() {
     ok(&run);
     assert!(run.out.contains("10 30"), "{}{}", run.out, run.err);
 }
+
+/// The file `name` somewhere below `folder`.
+fn find(folder: &Path, name: &str) -> Option<PathBuf> {
+    std::fs::read_dir(folder)
+        .ok()?
+        .flatten()
+        .find_map(|entry| match entry.path() {
+            path if path.is_dir() => find(&path, name),
+            path => (entry.file_name() == name).then_some(path),
+        })
+}
+
+/// Headers that mark nothing still give a DLL its symbols: those of the named prefix, and no
+/// others, on every system.
+#[test]
+#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
+fn a_recipe_s_exports_are_the_named_prefix_alone() {
+    let world = World::new();
+    let generator = jacket_config::env::TEST_BINDGEN
+        .non_empty()
+        .expect("JACKET_TEST_BINDGEN");
+    let env = [("JACKET_BINDGEN", generator.to_str().unwrap())];
+    let root = world.project.root.path();
+    let folder = root.join("archives").join("small-1.0.0");
+
+    std::fs::write(
+        folder.join("small.c"),
+        "int private_count = 3;\nint private_step(void) { return private_count; }\n\
+         int small_answer(void) { return 7 + private_step(); }\n",
+    )
+    .unwrap();
+    let archive = root.join("archives").join("small-1.0.0.tar.gz");
+    let status = Command::new("tar")
+        .arg("-czf")
+        .arg(&archive)
+        .arg("-C")
+        .arg(root.join("archives"))
+        .arg("small-1.0.0")
+        .status()
+        .unwrap();
+
+    assert!(status.success());
+    world.server.files.lock().unwrap().insert(
+        "/small-1.0.0.tar.gz".to_string(),
+        std::fs::read(&archive).unwrap(),
+    );
+
+    let file = world.recipes.join("small.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let pinned = text
+        .lines()
+        .find(|line| line.starts_with("\"1.0.0\" = "))
+        .unwrap()
+        .to_string();
+    let text = text.replace(
+        &pinned,
+        &format!("\"1.0.0\" = \"{}\"", world.hash("small-1.0.0.tar.gz")),
+    ) + "exports = [\"small_\"]\n";
+
+    std::fs::write(&file, &text).unwrap();
+    world.main(
+        "#import \"Basic\";\n#import \"Extensions/Bindings/Small\";\n\nmain :: () {\n    print(\"answer %\\n\", small_answer());\n}\n",
+    );
+    ok(&world.jacket_with(&["dep", "sync"], &env));
+    let run = compiler(&world, &["run", "main.jai"]);
+
+    ok(&run);
+    assert!(run.out.contains("answer 10"), "{}{}", run.out, run.err);
+
+    let shared = if cfg!(windows) {
+        "libsmall.dll"
+    } else if cfg!(target_os = "macos") {
+        "libsmall.dylib"
+    } else {
+        "libsmall.so"
+    };
+    let built = find(world.project.root.path(), shared).expect(shared);
+    let bytes = std::fs::read(built).unwrap();
+    let exported: Vec<String> = object::Object::exports(&object::File::parse(&*bytes).unwrap())
+        .unwrap()
+        .iter()
+        .map(|export| {
+            String::from_utf8_lossy(export.name())
+                .trim_start_matches('_')
+                .to_string()
+        })
+        .collect();
+
+    assert_eq!(exported, ["small_answer"]);
+
+    // A prefix that names nothing is the author's mistake.
+    std::fs::write(&file, text.replace("[\"small_\"]", "[\"smal1_\"]")).unwrap();
+    let run = world.jacket_with(&["dep", "sync"], &env);
+
+    assert_ne!(run.code, 0);
+    assert!(
+        format!("{}{}", run.out, run.err).contains("defines no symbol"),
+        "{}{}",
+        run.out,
+        run.err
+    );
+}

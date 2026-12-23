@@ -86,7 +86,7 @@ An unknown key is an error.
 | `versions` | the tested versions, each with the sha256 of its archive, or with [its own URL](#a-url-for-each-version) |
 | `sources.<name>` | [another pinned archive](#more-than-one-source): `version`, `url`, `root`, `sha256` and `license`, and `notices` |
 | `bindings` | `headers`, `library` (the `#library` constant) and the generator's options, named as the fields of `Module` in `tools/bindings/generator/engine.jai` with `-` for `_`; `imports`, modules the declarations import; `helpers`, hand-written Jai files beside the recipe; `system-library` and `system-headers`, for [a library of the system](#a-library-of-the-system) |
-| `build` | `units`, `include`, `defines`, `cflags`, `cxxflags`, `unit-flags` (arguments for one unit), `libraries` and `frameworks` (linked into the shared library and into programs); `sources`, C files beside the recipe that are built into the library and read for their declarations |
+| `build` | `units`, `include`, `defines`, `cflags`, `cxxflags`, `unit-flags` (arguments for one unit), `libraries` and `frameworks` (linked into the shared library and into programs); `exports`, for [headers that mark no exports](#exports); `sources`, C files beside the recipe that are built into the library and read for their declarations |
 | `build.cmake` | builds with CMake instead of compiling `units`: `static` and `shared`, the targets of the two libraries; `options` of the configure step; `script`, a CMake file beside the recipe, included after the source's targets |
 
 Paths are relative to the source.
@@ -130,6 +130,17 @@ includes = ["@vulkan-headers/include"]
 ```
 
 Its `license` files are copied beside the library as `<name>-<file>`. A source has one version for all versions of the library; a `[[when]]` table can set `sources.<name>.version` and `sources.<name>.sha256`. A name is lower-case letters, digits and `-`, and not `source`, `recipe` or `sdk`.
+
+### Exports
+
+A Windows DLL exports only what is marked. When a library's headers mark nothing, name the prefixes of its functions:
+
+```toml
+[build]
+exports = ["cgltf_"]
+```
+
+The shared library then exports the C symbols with those prefixes, those of `sources` and of the generated wrappers, and no others, on Linux, macOS and Windows alike. A prefix that no symbol starts with is an error. It is not for CMake builds.
 
 ### A library of the system
 

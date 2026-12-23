@@ -12,6 +12,7 @@ use std::process::Command;
 use jaic::c_runtime::discover::{self, Tool};
 use jaic_toolchain::package::Need;
 
+use super::exports;
 use super::fetch::remove;
 use super::{Fetched, Resolved, System};
 use crate::prerequisite::{missing, spawn_error};
@@ -256,6 +257,7 @@ impl Compilers {
         system: System,
         folder: &Path,
         objects: &[PathBuf],
+        exported: Option<&Path>,
     ) -> Command {
         let build = &resolved.build;
         let name = &resolved.name;
@@ -288,6 +290,16 @@ impl Compilers {
                     command.args(["-framework", framework]);
                 }
 
+                if let Some(list) = exported {
+                    let option = if system == System::Macos {
+                        "-Wl,-exported_symbols_list,"
+                    } else {
+                        "-Wl,--version-script="
+                    };
+
+                    command.arg(flag(option, list));
+                }
+
                 if system == System::Macos {
                     // Programs find it through their rpath, not the folder it was built in.
                     command.arg(format!("-Wl,-install_name,@rpath/{shared}"));
@@ -306,6 +318,11 @@ impl Compilers {
                 let import = folder.join("import").join(format!("lib{name}.lib"));
 
                 command.arg(flag("/IMPLIB:", &import));
+
+                if let Some(list) = exported {
+                    command.arg(flag("/DEF:", list));
+                }
+
                 command
                     .args(objects)
                     .arg(jaic::c_runtime::MSVC_STATIC_RUNTIME);
@@ -366,6 +383,9 @@ impl Compilers {
         // A unit is relative to the source; a file of the recipe's has its whole path.
         let extra = extra.iter().map(|path| path.to_string_lossy().into_owned());
 
+        // The objects of the recipe's own C files, which the declarations are read from too.
+        let mut own = Vec::new();
+
         for (number, unit) in resolved
             .build
             .units
@@ -383,6 +403,11 @@ impl Compilers {
                 &mut self.compile(resolved, system, source, &unit, &object),
                 &format!("compiling {unit}"),
             )?;
+
+            if number >= resolved.build.units.len() {
+                own.push(object.clone());
+            }
+
             objects.push(object);
         }
 
@@ -393,8 +418,24 @@ impl Compilers {
 
         // Code that runs at compile time loads it, which only the machine's own target can do.
         if shared {
+            let exported = if resolved.build.exports.is_empty() {
+                None
+            } else {
+                let list = objects_dir.join("exports");
+                let names = exports::names(resolved, &objects, &own)?;
+
+                std::fs::write(&list, exports::list(system, &names))
+                    .map_err(|e| format!("{}: {e}", list.display()))?;
+                // `link` reads a module definition only by this name.
+                let named = list.with_extension("def");
+
+                std::fs::rename(&list, &named).map_err(|e| format!("{}: {e}", named.display()))?;
+
+                Some(named)
+            };
+
             run(
-                &mut self.link(resolved, system, folder, &objects),
+                &mut self.link(resolved, system, folder, &objects, exported.as_deref()),
                 "linking",
             )?;
         }
@@ -518,7 +559,8 @@ mod tests {
         let archive = arguments(&compilers.archive("raylib", Path::new("out"), &[]));
 
         assert_eq!(archive, ["/nologo", "/OUT:out/libraylib.lib"]);
-        let link = arguments(&compilers.link(&raylib, System::Windows, Path::new("out"), &[]));
+        let link =
+            arguments(&compilers.link(&raylib, System::Windows, Path::new("out"), &[], None));
 
         for expected in [
             "/DLL",

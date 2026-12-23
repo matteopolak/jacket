@@ -826,3 +826,21 @@ fn a_mistake_in_a_source_is_an_error_naming_it() {
 
     assert!(error.contains("`@mroe/more.c` names no source"), "{error}");
 }
+
+#[test]
+fn a_mistake_in_exports_is_an_error_naming_it() {
+    let with = |lines: &str| parse(&format!("{SMALL}{lines}\n")).map(drop);
+
+    with("exports = [\"small_\"]").unwrap();
+
+    for prefix in ["small_*", "*", ""] {
+        let error = with(&format!("exports = [\"{prefix}\"]")).unwrap_err();
+
+        assert!(error.contains("name prefixes"), "{error}");
+    }
+
+    let error =
+        with("exports = [\"small_\"]\n[build.cmake]\nstatic = \"a\"\nshared = \"b\"").unwrap_err();
+
+    assert!(error.contains("`exports` is for `units`"), "{error}");
+}

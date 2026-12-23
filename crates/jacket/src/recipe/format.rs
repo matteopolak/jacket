@@ -83,6 +83,9 @@ pub struct Build {
     pub defines: Vec<String>,
     pub cflags: Vec<String>,
     pub cxxflags: Vec<String>,
+    /// Name prefixes of the symbols the shared library exports, for a library whose headers mark
+    /// none. Every system then exports these, what the recipe's own C files define, and no more.
+    pub exports: Vec<String>,
     /// System libraries the library needs, at its own link and at the program's.
     pub libraries: Vec<String>,
     /// The same for Apple frameworks.

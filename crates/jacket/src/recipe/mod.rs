@@ -28,6 +28,7 @@
 mod build;
 mod cmake;
 mod compile;
+mod exports;
 mod fetch;
 pub mod format;
 mod notices;
@@ -657,6 +658,8 @@ impl Recipe {
 
         check_paths(&sources, &bindings, &build)?;
 
+        check_exports(&build)?;
+
         Ok(Options {
             source,
             sources,
@@ -726,6 +729,29 @@ fn extras(tables: &Table) -> Result<Vec<Extra>, String> {
     }
 
     Ok(found)
+}
+
+/// `build.exports` holds prefixes of C names, for a library jacket compiles itself.
+fn check_exports(build: &Build) -> Result<(), String> {
+    if !build.exports.is_empty() && build.cmake.is_some() {
+        return Err(
+            "`exports` is for `units`: CMake's own build says what a library exports".into(),
+        );
+    }
+
+    for prefix in &build.exports {
+        if prefix.is_empty()
+            || !prefix
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        {
+            return Err(format!(
+                "`exports` holds name prefixes such as `cgltf_`, not `{prefix}`"
+            ));
+        }
+    }
+
+    Ok(())
 }
 
 /// Every `@<name>/` path names a source of the recipe's.
