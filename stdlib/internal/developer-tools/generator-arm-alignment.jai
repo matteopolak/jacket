@@ -5,6 +5,8 @@
 // the alignment as `#align` on a member, so a call places it as an over-aligned member would: in an
 // even register pair and an aligned stack slot.
 
+#scope_module
+
 // Whether `cur`, a record with these `children`, has an alignment that only an attribute on the
 // record itself gives it.
 gm_aligned_as_a_whole :: (cur: CXCursor, children: [] CXCursor) -> bool {
