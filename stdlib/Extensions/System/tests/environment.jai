@@ -52,6 +52,13 @@ sees_a_variable_set_while_running :: (t: *Test) {
         set("");
         expect(has_environment_variable("JAI_TEST_SET_LATE"));
         expect_equal(environment_variable("JAI_TEST_SET_LATE"), "");
+        // Longer than the value was a call ago, and than any small buffer.
+        long := NewArray(1000, u8,, temp);
+        for *long it.* = #char "x";
+
+        long[999] = 0;
+        set(long.data);
+        expect_equal(environment_variable("JAI_TEST_SET_LATE").count, 999);
         set(null);
         expect(!has_environment_variable("JAI_TEST_SET_LATE"));
     } else #if OS != .WASM {

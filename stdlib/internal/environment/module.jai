@@ -14,7 +14,12 @@ read_variable :: (name: string) -> value: string, set: bool {
 
         while size {
             buffer := NewArray(cast(s64) size, u16, initialize = false,, temp);
+
+            SetLastError(xx 0);
             length := GetEnvironmentVariableW(wide_name, buffer.data, size);
+
+            // An empty value is 0 long too, so only the error tells it from a variable removed since the size was asked.
+            if !length && GetLastError() == ERROR_ENVVAR_NOT_FOUND return "", false;
 
             if length < size {
                 buffer[length] = 0;
@@ -45,6 +50,12 @@ read_variable :: (name: string) -> value: string, set: bool {
     Kernel :: #import "internal/bindings/windows-api/kernel";
 
     GetEnvironmentVariableW :: Kernel.GetEnvironmentVariableW;
+    GetLastError :: Kernel.GetLastError;
+    SetLastError :: Kernel.SetLastError;
+
+    Errors :: #import "internal/bindings/windows-api/errors";
+
+    ERROR_ENVVAR_NOT_FOUND :: Errors.ERROR_ENVVAR_NOT_FOUND;
 } else {
     #import "internal/libc";
 }
