@@ -8,12 +8,26 @@ read_variable :: (name: string) -> value: string, set: bool {
         wide_name, ok := utf8_to_wide(name,, temp);
         if !ok return "", false;
 
-        wide_value := _wgetenv(cast(*u16) wide_name);
-        if !wide_value return "", false;
+        // The process's own environment: the C runtime's copy misses a `SetEnvironmentVariable`.
+        // The size asked for counts the terminator, so it is 0 only for a name that is not set.
+        size := GetEnvironmentVariableW(wide_name, null, 0);
 
-        value, converted := wide_to_utf8(cast(*u16) wide_value,, temp);
+        while size {
+            buffer := NewArray(cast(s64) size, u16, initialize = false,, temp);
+            length := GetEnvironmentVariableW(wide_name, buffer.data, size);
 
-        return value, converted;
+            if length < size {
+                buffer[length] = 0;
+                value, converted := wide_to_utf8(buffer.data,, temp);
+
+                return value, converted;
+            }
+
+            // Another thread made the value longer between the two calls: this is the size it needs now.
+            size = length;
+        }
+
+        return "", false;
     } else {
         value := c_getenv(temp_c_string(name));
         if !value return "", false;
@@ -28,10 +42,9 @@ read_variable :: (name: string) -> value: string, set: bool {
 #if OS == .WINDOWS {
     #import "Windows_Utf8";
 
-    // The C runtime's wide environment lookup, from a module of its own so that the program does not load every Windows declaration for it.
-    Crt_Api :: #import "internal/bindings/c-runtime-windows";
+    Kernel :: #import "internal/bindings/windows-api/kernel";
 
-    _wgetenv :: Crt_Api._wgetenv;
+    GetEnvironmentVariableW :: Kernel.GetEnvironmentVariableW;
 } else {
     #import "internal/libc";
 }
