@@ -318,53 +318,34 @@ impl Compiler {
         }
 
         let program = &self.out.program;
-        let mut copy = func.clone();
         let mut named: Vec<Named> = Vec::new();
-        let mut index: crate::fxhash::HashMap<(u8, u32), u32> = crate::fxhash::HashMap::default();
-        let mut number = |kind: u8, id: u32, named: &mut Vec<Named>| -> u32 {
-            *index.entry((kind, id)).or_insert_with(|| {
-                named.push(match kind {
-                    0 => Named::Func(id),
-                    1 => Named::Global(id),
-                    _ => Named::Foreign(id),
-                });
-
-                named.len() as u32 - 1
-            })
-        };
-
-        copy.visit_refs(|r| {
-            match r {
-                ir::Ref::Func(f) => f.0 = number(0, f.0, &mut named),
-                ir::Ref::Global(g) => g.0 = number(1, g.0, &mut named),
-                ir::Ref::Foreign(f) => f.0 = number(2, f.0, &mut named),
-                ir::Ref::File(_) => {}
-            }
-
-            true
-        });
-
+        let mut index: crate::fxhash::HashMap<(ir::RefKind, u32), u32> =
+            crate::fxhash::HashMap::default();
         let mut print = Fingerprint::new("run fingerprint");
 
-        copy.display_name().hash(&mut print);
-        copy.sig.params.hash(&mut print);
-        copy.sig.returns.hash(&mut print);
+        func.display_name().hash(&mut print);
+        func.sig.params.hash(&mut print);
+        func.sig.returns.hash(&mut print);
 
-        for slot in &copy.slots {
+        for slot in &func.slots {
             (slot.size, slot.align).hash(&mut print);
         }
 
-        for block in &copy.blocks {
-            for inst in block
-                .insts
-                .iter()
-                .filter(|i| !matches!(i, ir::Inst::Loc { .. }))
-            {
-                inst.hash(&mut print);
-            }
+        func.hash_without_lines(&mut print, |kind, id| {
+            let what = match kind {
+                ir::RefKind::Func => Named::Func(id),
+                ir::RefKind::Global => Named::Global(id),
+                ir::RefKind::Foreign => Named::Foreign(id),
+                // Only line markers name a file, and they are left out.
+                ir::RefKind::File => return id,
+            };
 
-            block.term.hash(&mut print);
-        }
+            *index.entry((kind, id)).or_insert_with(|| {
+                named.push(what);
+
+                named.len() as u32 - 1
+            })
+        });
 
         for what in &named {
             match what {

@@ -182,6 +182,25 @@ impl Func {
     pub fn hash_with_refs<H: std::hash::Hasher>(
         &self,
         state: &mut H,
+        number: impl FnMut(RefKind, u32) -> u32,
+    ) {
+        self.hash_body(state, true, number);
+    }
+
+    /// [`Func::hash_with_refs`] with the line markers left out, so code that only moved in its
+    /// file writes the same bytes.
+    pub fn hash_without_lines<H: std::hash::Hasher>(
+        &self,
+        state: &mut H,
+        number: impl FnMut(RefKind, u32) -> u32,
+    ) {
+        self.hash_body(state, false, number);
+    }
+
+    fn hash_body<H: std::hash::Hasher>(
+        &self,
+        state: &mut H,
+        lines: bool,
         mut number: impl FnMut(RefKind, u32) -> u32,
     ) {
         use std::hash::Hash;
@@ -225,6 +244,9 @@ impl Func {
 
                         call.args.hash(state);
                     }
+                    Inst::Loc {
+                        ..
+                    } if !lines => {}
                     Inst::Loc {
                         line,
                         col,
