@@ -603,6 +603,7 @@ fn call_with<T: TargetLower>(
 
     cx.clobber(t, plan.clobbers);
     t.call(target, plan);
+    cx.release_operands();
 
     match &plan.ret {
         RetPlan::Scalars {

@@ -120,6 +120,10 @@ impl<'f> Allocator<'f> for Reference {
         self.free(class)
     }
 
+    fn release_operands(&mut self) {
+        self.busy = RegSet::EMPTY;
+    }
+
     fn end_inst(&mut self, m: &mut impl Moves, frame: &mut Frame) {
         for (v, ty, r) in std::mem::take(&mut self.pending) {
             let home = self.home(frame, v);

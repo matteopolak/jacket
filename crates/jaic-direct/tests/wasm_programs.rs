@@ -165,6 +165,7 @@ fn a_sample_of_programs_matches() {
         "tests/compiler/regressions/hash-table-operations.jai",
         "tests/compiler/regressions/string-and-array-forms.jai",
         "tests/compiler/regressions/many-results.jai",
+        "tests/compiler/semantics/call-through-held-pointer.jai",
         "tests/compiler/semantics/wide-int-ops.jai",
         "tests/compiler/semantics/wide-int-overflow.jai",
         "tests/compiler/regressions/asm-simd-extended.jai",

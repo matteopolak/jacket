@@ -235,6 +235,11 @@ impl<'f, A: Allocator<'f>> FuncCx<'f, A> {
         self.alloc.temp(m, &mut self.frame, class)
     }
 
+    /// After a call: frees the registers its operands used.
+    pub fn release_operands(&mut self) {
+        self.alloc.release_operands();
+    }
+
     /// Releases this instruction's registers and frees values whose last use it was.
     #[inline(always)]
     pub fn end_inst(&mut self, m: &mut impl Moves) {

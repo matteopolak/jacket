@@ -122,6 +122,11 @@ impl<'f> Allocator<'f> for Active<'f> {
     }
 
     #[inline(always)]
+    fn release_operands(&mut self) {
+        dispatch!(self, a => a.release_operands());
+    }
+
+    #[inline(always)]
     fn end_inst(&mut self, m: &mut impl Moves, frame: &mut Frame) {
         dispatch!(self, a => a.end_inst(m, frame));
     }
@@ -215,6 +220,10 @@ pub trait Allocator<'f>: Sized {
     fn clobber(&mut self, m: &mut impl Moves, frame: &mut Frame, set: RegSet);
 
     fn temp(&mut self, m: &mut impl Moves, frame: &mut Frame, class: RegClass) -> PReg;
+
+    /// After a call: the registers of its operands (the arguments, the callee's address) are
+    /// free for what takes the results.
+    fn release_operands(&mut self);
 
     fn end_inst(&mut self, m: &mut impl Moves, frame: &mut Frame);
 
@@ -1010,6 +1019,11 @@ impl<'f> Allocator<'f> for Greedy<'f> {
 
         self.busy.insert(r);
         r
+    }
+
+    #[inline(always)]
+    fn release_operands(&mut self) {
+        self.busy = RegSet::EMPTY;
     }
 
     #[inline(always)]
