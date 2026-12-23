@@ -1,23 +1,39 @@
 # Distinct types that take other integers: `#from`
 
-`#from` after a `#type,distinct` or `#type,isa` integer type lists the types whose values it takes as its own bits. A value of a listed type goes wherever the distinct type is expected, with no cast and no conversion: the bits are the same, only the type changes.
+`#from` after a `#type,distinct` or `#type,isa` integer type lists types whose values it takes as its own bits: a value of a listed type goes wherever the distinct type is expected, with no cast and no conversion, because only the type changes.
 
 ```jai
-GLsizei :: #type,isa s32 #from(s32, u32);
+#import "Basic";
 
-glViewport :: (x: GLint, y: GLint, width: GLsizei, height: GLsizei) #foreign gl_lib;
+Size :: #type,isa s32 #from(s32, u32);
 
-width: u32 = 800;
-height: s32 = 600;
-glViewport(0, 0, width, height);   // both are GLsizei as they are
+area :: (width: Size, height: Size) -> int {
+    return cast(int) width * height;
+}
+
+main :: () {
+    width: u32 = 800;
+    height: s32 = 600;
+    print("%\n", area(width, height));       // both are Size as they are
+
+    counts := u32.[1, 2, 3];
+    view: [] Size = counts;                  // the same bits, so no cast
+    print("%\n", view);
+
+    big: u32 = 0xffff_fffe;
+    negative: Size = big;
+    print("%\n", negative);
+}
 ```
 
-Because nothing is converted, the relation holds behind pointers and inside arrays of the same shape: a `*u32` goes where a `*GLsizei` is expected, and a `[] u32` or `[4] u32` where a `[] GLsizei` is. A `u32` of 2^31 or more is a negative `GLsizei`, as a cast of its bits would be; a typed constant keeps its bits the same way.
+```text
+480000
+[1, 2, 3]
+-2
+```
 
-- The relation goes one way. `#type,isa` lets the distinct type go where its base is expected; `#from` lets the listed types go where the distinct type is expected. A `GLsizei` does not go where a `u32` is expected.
-- In overload resolution a listed type ranks after ordinary widening, so an overload that takes the listed type itself wins.
-- The base needs listing like any other type: `#type,isa s32 #from(u32)` takes `u32` values and not `s32` ones.
-- Each listed type is an integer of the base's size, and the base is an integer. `#from` on a plain `#type` alias is an error (`distinct-from`), because an alias is the same type as its base and the rule would apply to every value of the base.
-- A metaprogram that reads the declaration as `Code` sees the `#type` directive without its `#from` list.
+Since nothing is converted, the relation holds behind pointers and in arrays of the same shape, so a `*u32` goes where a `*Size` is expected and a `[] u32` or `[4] u32` where a `[] Size` is. A `u32` of 2^31 or more becomes a negative `Size`, as casting its bits would, and a typed constant keeps its bits the same way.
 
-`GL` declares `GLsizei` this way: it is `int` in the C headers, and programs written against an unsigned `GLsizei` keep passing `u32` sizes and `*u32` lengths.
+The relation goes one way: `#type,isa` lets the distinct type go where its base is expected and `#from` lets the listed types go where the distinct type is, so a `Size` doesn't go where a `u32` is wanted. In overload resolution a listed type ranks after ordinary widening, so an overload that takes it directly wins, and the base needs listing like any other (`#type,isa s32 #from(u32)` takes `u32` and not `s32`). Listed types are integers of the base's size, the base being an integer, and `#from` on a plain `#type` alias is an error (`distinct-from`), since an alias is its base and the rule would apply to all its values. A metaprogram reading the declaration as `Code` sees the `#type` directive without the `#from` list.
+
+`GL` declares `GLsizei` this way: it's `int` in the C headers, and programs written against an unsigned `GLsizei` keep passing `u32` sizes and `*u32` lengths.
