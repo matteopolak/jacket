@@ -724,7 +724,7 @@ fn sources(dir: &Path, files: &mut Vec<PathBuf>) {
 
 /// The files the programs of the project start from, with the folders their imports search: each
 /// package's `entry` files and `tests`, else every file of it.
-fn starts(project: &Project) -> Result<(Vec<PathBuf>, Vec<PathBuf>)> {
+fn starts(project: &Project) -> Result<(Vec<PathBuf>, Vec<PathBuf>, Vec<PathBuf>)> {
     let mut folders = vec![project.dir.clone()];
 
     for member in
@@ -736,7 +736,7 @@ fn starts(project: &Project) -> Result<(Vec<PathBuf>, Vec<PathBuf>)> {
     let mut files = Vec::new();
     let mut search = Vec::new();
 
-    for folder in folders {
+    for folder in folders.clone() {
         let location = jacket_config::Location {
             dir: folder.clone(),
         };
@@ -771,7 +771,7 @@ fn starts(project: &Project) -> Result<(Vec<PathBuf>, Vec<PathBuf>)> {
         );
     }
 
-    Ok((files, search))
+    Ok((files, search, folders))
 }
 
 /// The targets the `--target` word `name` stands for.
@@ -823,7 +823,7 @@ pub(super) fn sync(
 ) -> Result<Vec<(String, String)>> {
     solve(ctx, project, false)?;
 
-    let (mut files, mut search) = starts(project)?;
+    let (mut files, mut search, folders) = starts(project)?;
     let stdlib = reach::stdlib(&project.dir).map_err(DepError::new)?;
 
     // Every program loads these two, so what they import counts too.
@@ -834,7 +834,18 @@ pub(super) fn sync(
             .filter(|file| file.is_file()),
     );
     search.push(stdlib.clone());
-    let imported = reach::bindings(&files, &search);
+    let mut reached = reach::bindings(&files, &search);
+
+    // What the build script adds cannot be told from its text: any file of the project could be it.
+    if reached.unfollowed {
+        for folder in &folders {
+            sources(folder, &mut files);
+        }
+
+        reached = reach::bindings(&files, &search);
+    }
+
+    let imported = reached.bindings;
 
     if imported.is_empty() {
         return Ok(Vec::new());

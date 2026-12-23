@@ -12,21 +12,33 @@ use jaic::source::FileId;
 /// What an `#import` of a binding starts with.
 const PREFIX: &str = "Extensions/Bindings/";
 
-/// The `<Name>`s of the `Extensions/Bindings/<Name>` imports reached from `files`. A module is
-/// looked up in the `modules` folder beside the importing file, then in `import_dirs`.
+/// What the walk from the starting files found.
+pub(super) struct Reached {
+    /// The `<Name>`s of the `Extensions/Bindings/<Name>` imports.
+    pub bindings: BTreeSet<String>,
+    /// A starting file, or a file one loads, adds a file to the build whose path only the
+    /// compiler can work out.
+    pub unfollowed: bool,
+}
+
+/// The bindings reached from `files`. A module is looked up in the `modules` folder beside the
+/// importing file, then in `import_dirs`. The files a build script adds with `add_build_file`
+/// are followed as its `#load`s are.
 ///
 /// Every `#if` branch is followed but one: `#if NAME {`, where `NAME` is a parameter of the
 /// module that is `false` by default and that no import passes anything else.
-pub(super) fn bindings(files: &[PathBuf], import_dirs: &[PathBuf]) -> BTreeSet<String> {
+pub(super) fn bindings(files: &[PathBuf], import_dirs: &[PathBuf]) -> Reached {
     let mut found = BTreeSet::new();
+    let mut unfollowed = false;
     let mut seen = BTreeSet::new();
-    let mut left: Vec<(PathBuf, Parameters)> = files
+    // The files still to read, and whether each is the program's own rather than a module's.
+    let mut left: Vec<(PathBuf, Parameters, bool)> = files
         .iter()
-        .map(|file| (file.clone(), Parameters::Off(BTreeSet::new())))
+        .map(|file| (file.clone(), Parameters::Off(BTreeSet::new()), true))
         .collect();
 
     for at in 0.. {
-        let Some((file, parameters)) = left.get(at).cloned() else {
+        let Some((file, parameters, own)) = left.get(at).cloned() else {
             break;
         };
         let Ok(text) = std::fs::read_to_string(&file) else {
@@ -46,11 +58,22 @@ pub(super) fn bindings(files: &[PathBuf], import_dirs: &[PathBuf]) -> BTreeSet<S
 
         for target in targets(&text, &off) {
             match target {
-                Target::Load(path) => left.push((folder.join(path), inherited())),
+                Target::Load(path) => left.push((folder.join(path), inherited(), own)),
+                Target::Added(path) if own => {
+                    match path
+                        .map(|path| folder.join(path))
+                        .filter(|path| path.is_file())
+                    {
+                        Some(path) => left.push((path, inherited(), own)),
+                        None => unfollowed = true,
+                    }
+                }
+                // A module's metaprogram adds to the programs it makes, not to this one.
+                Target::Added(_) => {}
                 Target::Dir(path) => {
                     let module = folder.join(path).join("module.jai");
 
-                    left.push((module, Parameters::Passed(BTreeSet::new())));
+                    left.push((module, Parameters::Passed(BTreeSet::new()), false));
                 }
                 Target::Module(name, on) => {
                     if let Some(binding) = name.strip_prefix(PREFIX) {
@@ -61,13 +84,18 @@ pub(super) fn bindings(files: &[PathBuf], import_dirs: &[PathBuf]) -> BTreeSet<S
                     let dirs =
                         std::iter::once(folder.join("modules")).chain(import_dirs.iter().cloned());
 
-                    left.extend(find(&name, dirs).map(|file| (file, Parameters::Passed(on))));
+                    left.extend(
+                        find(&name, dirs).map(|file| (file, Parameters::Passed(on), false)),
+                    );
                 }
             }
         }
     }
 
-    found
+    Reached {
+        bindings: found,
+        unfollowed,
+    }
 }
 
 /// What a file is read with.
@@ -134,6 +162,8 @@ enum Target {
     Dir(String),
     /// `#load "path"` or `#import,file "path"`.
     Load(String),
+    /// `add_build_file("path", ...)`; `None` when the path is not written out.
+    Added(Option<String>),
 }
 
 /// The pieces between the commas of the parentheses that start `tokens`; none when they do not.
@@ -251,6 +281,27 @@ fn targets(text: &str, off: &BTreeSet<String>) -> Vec<Target> {
             continue;
         }
 
+        if word(token) == Some("add_build_file")
+            && let [open, path, ..] = rest
+            && matches!(open.tok, Tok::Punct(P::LParen))
+        {
+            let written = match path.tok {
+                Tok::Str(value)
+                    if matches!(
+                        rest.get(2).map(|t| t.tok),
+                        Some(Tok::Punct(P::Comma | P::RParen))
+                    ) =>
+                {
+                    Some(String::from_utf8_lossy(literals.str(value)).into_owned())
+                }
+                _ => None,
+            };
+
+            found.push(Target::Added(written));
+
+            continue;
+        }
+
         let Some(directive @ ("import" | "load")) = token.tok.directive() else {
             continue;
         };
@@ -321,7 +372,10 @@ mod tests {
         let found = |main: &str| {
             let file = write("main.jai", main);
 
-            bindings(&[file], &[]).into_iter().collect::<Vec<_>>()
+            bindings(&[file], &[])
+                .bindings
+                .into_iter()
+                .collect::<Vec<_>>()
         };
 
         assert_eq!(found("#import \"Player\";\n"), ["Native"]);

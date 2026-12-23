@@ -317,6 +317,30 @@ fn sync_follows_imports_into_stdlib_modules() {
     assert_eq!(world.server.asked(), ["/small-1.0.0.tar.gz"]);
 }
 
+/// `jacket init` makes `build.jai` the entry and has it add `main.jai`.
+#[test]
+fn sync_follows_the_files_a_build_script_adds() {
+    // As `jacket init` writes it, and with a path only the compiler can work out, which leaves
+    // every file of the project to be read.
+    for added in ["\"main.jai\"", "tprint(\"%main.jai\", #filepath)"] {
+        let world = World::new();
+
+        std::fs::write(
+            world.project.dir.join("jacket.toml"),
+            "[project]\nentry = [\"build.jai\"]\n",
+        )
+        .unwrap();
+        std::fs::write(
+            world.project.dir.join("build.jai"),
+            format!("#import \"Compiler\";\nbuild :: () {{\n    add_build_file({added}, -1);\n}}\n#run build();\n"),
+        )
+        .unwrap();
+        world.main("#import \"Extensions/Bindings/Small\";\nmain :: () {}\n");
+        world.fetch();
+        assert_eq!(world.server.asked(), ["/small-1.0.0.tar.gz"], "{added}");
+    }
+}
+
 /// A workspace of one member, `app`, whose `jacket.toml` has `member` as its dependencies.
 fn workspace(world: &World, root: &str, member: &str) {
     let app = world.project.dir.join("app");

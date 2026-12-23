@@ -79,7 +79,7 @@ lz4 = { bindings = "lz4" }
 - Versions are the upstream project's tags, chosen by the same ranges and [release-age policy](#release-age-policy) as git dependencies.
 - A program holds one version of a C library. A package that needs a certain version says so in its own `[dependencies]`: a git dependency, or a workspace member, whether with its own entry or by narrowing a `{ workspace = true }` one. The ranges are solved together; a library only packages ask for is recorded as a `shared = true` entry. Ranges that no version satisfies are an error naming the packages.
 
-`sync` follows the `#import` and `#load` lines from the files in `[project] entry` and `tests` (every file of the project when there is no `entry`), through the modules they import, the standard library's included, and builds only the libraries they reach. It does not see an import that `#insert` makes. A build that reaches a library that is not built fails and names `jacket dep sync`. Run `sync` again after an update of jacket.
+`sync` follows the `#import` and `#load` lines from the files in `[project] entry` and `tests` (every file of the project when there is no `entry`), through the modules they import, the standard library's included, and builds only the libraries they reach. It also follows a file a build script names in `add_build_file("main.jai", ...)`; when the script computes the path, it reads every file of the project. It does not see an import that `#insert` makes. A build that reaches a library that is not built fails and names `jacket dep sync`. Run `sync` again after an update of jacket.
 
 To build for another system or CPU, sync its target first (`jacket dep sync --target <target>`); [Other targets](recipes.md#other-targets) says what each needs.
 
