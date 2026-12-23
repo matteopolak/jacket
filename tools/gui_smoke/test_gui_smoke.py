@@ -520,6 +520,19 @@ class X11ThreadReportTests(unittest.TestCase):
                 mock.patch.object(x11.subprocess, "run", lambda *a, **k: refused):
             self.assertIn("ptrace_scope=0", x11.thread_report(1))
 
+    def test_a_refusal_gdb_explains_on_stdout_is_reported_with_how_to_allow_it(self):
+        import x11
+
+        # What gdb 15 prints when the kernel refuses the attach: the errno it names is not the reason.
+        out = "Could not attach to process.  Check the setting of /proc/sys/kernel/yama/ptrace_scope.\n"
+        refused = subprocess.CompletedProcess([], 0, out, "ptrace: Inappropriate ioctl for device.\n")
+        with mock.patch.object(x11.shutil, "which", lambda name: "gdb"), \
+                mock.patch.object(x11.subprocess, "run", lambda *a, **k: refused):
+            report = x11.thread_report(1)
+        self.assertIn("Could not attach to process.", report)
+        self.assertIn("Inappropriate ioctl", report)
+        self.assertIn("ptrace_scope=0", report)
+
 
 class SandboxTests(unittest.TestCase):
     @unittest.skipIf(os.name == "nt", "the stand-ins are shell scripts")

@@ -103,8 +103,9 @@ def thread_report(pid):
         return "(no thread report: gdb did not finish)"
     start = gdb.stdout.find("\nThread ")
     if start < 0:
-        reason = gdb.stderr.strip()
-        if "Operation not permitted" in reason:
+        # gdb explains a refused attach on stdout; stderr then names an errno of a later call.
+        reason = "\n".join(part for part in (gdb.stdout.strip(), gdb.stderr.strip()) if part)
+        if "ptrace_scope" in reason or "Operation not permitted" in reason:
             reason += "\nto let gdb attach: `sudo sysctl kernel.yama.ptrace_scope=0`"
         return "(no thread report)\n" + reason
     return "\n".join(gdb.stdout[start:].strip().splitlines()[:120])
