@@ -363,9 +363,11 @@ pub(super) fn library_args(
             // The driver knows why a library it supplies is missing (an unwritable cache).
             let why =
                 jaic::interp::missing_library(name).map_or_default(|note| format!("\n{note}"));
+            let build = jaic::interp::checkout_build_hint(&dir.to_string_lossy())
+                .map_or_default(|hint| format!("\nhelp: {hint}"));
 
             return Err(format!(
-                "library '{name}' not found: looked for {} in {}{elsewhere}{why}",
+                "library '{name}' not found: looked for {} in {}{elsewhere}{why}{build}",
                 candidates.join(", "),
                 dir.display()
             ));

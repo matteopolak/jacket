@@ -88,3 +88,32 @@ fn an_executable_report_that_cannot_be_written_fails_the_build() {
         "{text}"
     );
 }
+
+/// In a source checkout `just build` makes the libraries the standard library binds, so a
+/// link that misses one names it, as a `-interp` run does.
+#[cfg(feature = "llvm")]
+#[test]
+fn a_library_a_checkout_has_not_built_names_the_command_that_builds_it() {
+    let dir = TempDir::new("unbuilt-library");
+    let module = dir.join("stdlib/Unbuilt");
+
+    std::fs::create_dir_all(&module).unwrap();
+    std::fs::write(dir.join("Justfile"), "").unwrap();
+    std::fs::write(
+        module.join("main.jai"),
+        "lib :: #library \"runtime/unbuilt_helper\";\n\
+         unbuilt_helper :: () #foreign lib;\n\
+         main :: () { unbuilt_helper(); }\n",
+    )
+    .unwrap();
+    let output = test_support::jaic!()
+        .args(["main.jai", "-exe", "program"])
+        .current_dir(&module)
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&output.stderr);
+
+    assert!(!output.status.success(), "{text}");
+    assert!(text.contains("unbuilt_helper"), "{text}");
+    assert!(text.contains("`just build`"), "{text}");
+}

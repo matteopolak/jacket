@@ -685,11 +685,8 @@ impl Interp {
                         } else {
                             dirs.join(", ")
                         },
-                        if in_source_checkout(&library.base_dir) {
-                            "; a source checkout builds the libraries the standard library binds with `just build`"
-                        } else {
-                            ""
-                        }
+                        checkout_build_hint(&library.base_dir)
+                            .map_or_default(|hint| format!("; {hint}"))
                     )
                 });
             let mut trap = self
@@ -982,15 +979,20 @@ impl Interp {
     }
 }
 
-/// A library declared in a Jacket source checkout's `stdlib/`, whose native libraries and
-/// helpers are built by `just build` rather than shipped beside it as in a release archive.
-fn in_source_checkout(base_dir: &str) -> bool {
-    std::path::Path::new(base_dir).ancestors().any(|dir| {
+/// What to run when a library declared in `base_dir` is missing and `base_dir` is in a Jacket
+/// source checkout's `stdlib/`, whose native libraries and helpers are built rather than
+/// shipped beside it as in a release archive.
+pub fn checkout_build_hint(base_dir: &str) -> Option<&'static str> {
+    let in_checkout = std::path::Path::new(base_dir).ancestors().any(|dir| {
         dir.file_name().is_some_and(|name| name == "stdlib")
             && dir
                 .parent()
                 .is_some_and(|root| root.join("Justfile").is_file())
-    })
+    });
+
+    in_checkout.then_some(
+        "a source checkout builds the libraries the standard library binds with `just build`",
+    )
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
