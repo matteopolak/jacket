@@ -2,291 +2,191 @@
 
 ## [Unreleased]
 
-Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor example and incremental builds in plain folders.
+Adds an iOS target, C library bindings at any version, a language specification and a rebuilt Jacket editor example.
 
 ### Added
 
-#### Examples
+#### Language and compiler
 
-- The engine reads game controllers on Linux, with rumble, and the example games play with one.
+- `jaic -module_units -cache <dir>` rebuilds an optimized program after an edit by optimizing only the folders the edit changed.
+- Compile-time debugging steps by statement, shows columns, and links frames in `#insert` text to their `#insert`.
+
+#### Targets
+
+- `-os ios` builds for iPhone, iPad and the simulator, and `jacket build --target ios-simulator` or `--target ios` makes an `.app`.
+- `Extensions/iOS_App` starts a UIKit app with a Metal layer; on iOS `print` also writes to the unified log.
+- `POSIX`, `Thread`, `File` and `Time` compile for iOS.
+- `Extensions/UI` compiles for Android, without `run_app`, native menus and the clipboard; `Android/GLES` has the OpenGL ES 2 entry points.
+- `-backend direct` builds for arm64 Android.
+- A guide to building games for the Steam Deck, checked in a stand-in for the device.
 
 #### Standard library
 
-- `Extensions/Build_Profile`'s `Build_Hooks` has an `import` hook.
-- `Extensions/Radix_Sort` sorts integers and floats in linear time, replacing the `RadixSort` module.
-- `Extensions/Digest` has `CRC64`, which replaces the `Crc` module.
-- `Extensions/Desktop` has `fit_window_size`, the size to open a window at on this screen.
-- `Extensions/UI`: Tab and Shift+Tab move keyboard focus between widgets.
-- `Extensions/UI` and its tests compile for Android; `run_app`, native menus and the clipboard stay desktop only.
-- `pl_mpeg` binds the MPEG-1 video and MP2 audio decoder.
-- The `Http` client decodes `gzip` and `deflate` transfer codings and reports one it cannot decode as a `.DECODE` error.
-- `Extensions/iOS_App` starts a UIKit app with a Metal layer; on iOS `print` also writes to the unified log.
-- `POSIX`, `Thread`, `File` and `Time` compile for iOS.
-- The `Http` server decodes `gzip, chunked` and `deflate, chunked` request bodies and answers 501 for other codings.
-- `Extensions/UI` has `suggest_list`: kind icons, matched letters, details and a documentation panel.
-- `Extensions/UI` has a type scale, semibold text (`Text_Options.weight`) and emphasis colours for the editor.
-- `Extensions/UI` has `empty_state` and `empty_note`: a muted title above clickable, keyboard-reachable action rows.
-- `Android/GLES` has the OpenGL ES 2 entry points.
-- `Extensions/UI` has `tree_view` and `tab_strip`.
-- `Extensions/UI` `tree_view` rows can hold a name being typed (`Tree_Item.edit`), with an inline error.
-- `Extensions/UI` labels can wrap (`Text_Options.wrap_width`), and the editor's hover popups wrap long messages.
-- The `Extensions/UI` text editor has scrollbars that fade, drag and page, with ticks for diagnostics.
-- `Extensions/Desktop` has `wait_for_events`, which sleeps until an event or a timeout on macOS, Windows and Linux.
-- `Extensions/Desktop` has `watch_pointer`: on macOS and Linux, an idle program wakes on pointer movement.
-- `Extensions/UI` docks can draw panes as rounded panels (`dock_panels`, `dock_surface`) in new theme roles; `mix_color` is public.
-- `Extensions/Terminal` is a terminal emulator without a window; `Extensions/UI` has `terminal_view` to show a session.
-- `Extensions/Terminal` follows `CSI Ps SP q` for the cursor shape and blink; `terminal_view` draws a blinking block.
-- macOS programs built on `Extensions/UI` have an application menu with About, Hide and Quit (Cmd+Q).
-- `Extensions/UI` docks can hide a lone pane's tab header (`dock_hide_header`), and `dock_move` opens a closed pane.
-- `Extensions/UI` has `editor_theme`, `small_size` and `caption_size`: the scaled theme and text sizes the editors use.
-- `Extensions/UI` themes have roles for surfaces, the sixteen terminal colours and code colours (`syntax_color`, `syntax_role`).
-- `Highlight_Proc` in `Extensions/UI` also gets the line's byte offset and `Editor_Options.highlight_data`.
-- `Extensions/UI` bundles nine colour themes, listed by `bundled_themes` and read with `bundled_theme`.
-- `Palette_Command.on_preview` runs when the command is highlighted, so a palette can preview a choice.
-- `Extensions/File` has `trash`, which moves a file or folder to the user's trash on macOS and Linux.
-- `Extensions/UI` has `command_palette`, tree rows with icons and chevrons (`List_Item_Options.icon`, `disclosure`), `file_icon` and `icon_tint`.
-- `Extensions/UI` has `caret_popup` and `Text_Edit.caret_rect`, for popups that hang from the caret.
-- `Theme.panel_outline` is the border of docked panels; bundled themes share one window and editor colour.
-- `Extensions/UI` has `text_offset_at` and `text_range_rect`, to find the text under the pointer and where a range is drawn.
-- `Extensions/UI` text views can share one text with `share_text`, and `Text_Buffer` has `watch_changes` and `moved_offset`.
-- `tab_strip` tabs drag to reorder or move between strips with `Tab_Strip_Model.drop`; `drop_target` takes a `Drop_Mark`.
-- `Extensions/UI` has `Split_Tree` and `split_view`: nested splits that keep their ratio on resize and save as JSON.
-- `Drop_Mark.ZONES`, `Drop_Zone` and `drop_zone_in` mark and read the middle and four edges of a drop target.
-- `Extensions/UI` has `stepped_zoom` and `zoom_after_key` for the Cmd or Ctrl with `+`, `-`, `0` zoom shortcuts.
+- `Extensions/UI` has `tree_view`, `tab_strip`, `suggest_list`, `split_view`, `empty_state` and `command_palette`.
+- `Extensions/UI` has type sizes, semibold text (`Text_Options.weight`), wrapping labels (`Text_Options.wrap_width`) and file icons.
+- `Extensions/UI` bundles nine colour themes, listed by `bundled_themes`, with roles for surfaces, code and terminal colours.
+- `Extensions/UI` docks can draw panes as rounded panels (`dock_panels`), hide a lone tab (`dock_hide_header`) and move panes (`dock_move`).
+- `Extensions/UI` tabs drag to reorder or move between strips, and `drop_target` marks the edges of a drop.
+- `Extensions/UI` text views can share one text with `share_text`, and `caret_popup` hangs a popup from the caret.
+- The `Extensions/UI` text editor, lists and `scroll` containers have scrollbars that fade, drag and page.
+- `Extensions/UI`: Tab and Shift+Tab move keyboard focus, and `stepped_zoom` and `zoom_after_key` handle the zoom shortcuts.
+- `Extensions/UI` programs on macOS have an application menu with About, Hide and Quit.
+- `Extensions/Terminal` is a terminal emulator without a window, and `terminal_view` in `Extensions/UI` shows a session.
+- `Extensions/Desktop` has `wait_for_events`, `watch_pointer` and `fit_window_size`, the size to open a window at.
+- `Extensions/Allocators` has `Object_Pool`, `Handle_Pool`, `Offset_Allocator` and `rpmalloc2_allocator` ([allocators](docs/extensions/allocators.md)).
 - `Extensions/WebGPU` has `Frame_Queue` and `webgpu_surface_step` to pace frames while a window resizes or minimises.
-- `Extensions/Allocators` has `Object_Pool`, a fixed-capacity pool with constant-time allocate and free, usable as a `context.allocator`.
-- `Extensions/Allocators` has `Handle_Pool`: dense items behind generational handles that reject stale ones and retire worn slots.
-- `Extensions/Allocators` has `Offset_Allocator`, which hands out aligned sub-ranges of a GPU buffer as offsets in constant time.
-- `Extensions/Allocators` has `rpmalloc2_allocator` and `Rpmalloc2_Heap`: rpmalloc 2.0 on Linux, macOS and Windows.
+- `Extensions/Radix_Sort` sorts integers and floats in linear time.
+- `Extensions/File` has `trash`, which moves a file or folder to the user's trash on macOS and Linux.
+- `Extensions/Digest` has `CRC64`, and `Extensions/Build_Profile`'s `Build_Hooks` has an `import` hook.
+- The `Http` client and server decode `gzip` and `deflate` transfer codings and refuse the ones they cannot decode.
 - `Process` can capture a child's output inside a Windows AppContainer.
+
+#### Bindings
+
+- `jacket dep add` adds SDL3, raylib or lz4 at any version, imported as `Extensions/Bindings/<Name>` ([recipes](docs/tools/recipes.md)).
+- Releases ship SDL3, raylib and lz4 already built at their default versions; other versions build on your machine.
+- `jacket dep sync --target` builds a library's bindings for another system or CPU.
+- `pl_mpeg` binds the MPEG-1 video and MP2 audio decoder.
 
 #### Tools and editors
 
-- jailint's `unportable_run` warns about a `#run` that some machine building the program cannot make.
-- A guide to building games for the Steam Deck, checked in a stand-in for the device.
-- The engine registers a game's asset types in one call; its editor saves timeline clips as `.anim` files.
-- `jaic -module_units -cache <dir>` rebuilds an optimized program after an edit by optimizing only the folders the edit changed.
+- The docs have a Specification section: language rules by topic, with keyword, directive and operator indexes.
+- `jacket doc` sites get a working playground with no setup; `--no-playground` leaves it out.
 - `jaifmt` puts a list with a trailing comma on one line per item, and joins one without it. (#114, @sstadick)
-- The docs site and the wiki have a Specification section: language rules by topic, with keyword, directive and operator indexes.
-- Every docs page shows its place as a breadcrumb above its title.
-- `jacket doc` sites get a working playground with no setup: the release archive holds the compiler. `--no-playground` skips it.
-- `-os ios` builds for iPhone, iPad and the simulator, and `jacket build --target ios-simulator` or `--target ios` makes an `.app`.
-- The Jacket editor example's completion list has kind icons and a documentation panel.
-- Compile-time debugging steps by statement, shows columns, and links frames in `#insert` text to their `#insert`.
-- The Jacket editor example and the engine editor switch between bundled colour themes at once.
-- The engine editor remembers the bundled theme chosen in its theme pane.
-- The Jacket editor example paints the language server's semantic tokens in the theme's code colours, by delta and range.
-- The Jacket editor example has an integrated terminal panel.
-- Docks with panels draw a group's tab row above its rounded panel, on the window.
-- The Jacket editor example looks like the engine editor: docked panes, activity bar, file icons, command palette, context menus.
-- The Jacket editor example types new file, folder and rename names in its tree, and shows the Jai logo.
-- `jacket build` and `jacket run` keep the incremental cache in folders without a jacket.toml, beside the entry file.
-- `jacket build` summary groups rows by what was built and names the linker and the programs a build script ran.
+- jailint's `unportable_run` warns about a `#run` that some machine building the program cannot make.
+- `jacket build` and `jacket run` keep the incremental cache in folders without a `jacket.toml`.
+- `jacket build` and `jacket dep` print a summary grouped by what was built or resolved.
 - Lints that check one statement at a time also run on code before a compile failure.
-- The language server adds and replaces procedures in the compile it keeps, also in programs a build script made.
-- Undoing a paste in the language server drops the declaration from the kept compile, as pasting added it.
-- A paste in the language server no longer rechecks help, settings and unreached files.
-- Tools built from a checkout find its `stdlib/` without `JAIC_STDLIB`.
-- The Jacket editor example draws its panes as rounded panels and its sidebar header shows the folder's name.
-- The Jacket editor example shows hover text and completions as popups at the caret.
-- The Jacket editor example renames a symbol with F2 through the language server, in every file that uses it.
-- `jacket dep` prints the summary of `jacket build`: header, aligned rows, held-back releases as muted rows, and a verdict line.
-- The Jacket editor example shows diagnostics and hover text when the mouse rests on a word.
-- The Jacket editor example splits into two editors with Cmd or Ctrl and a backslash, both showing the same text.
-- The Jacket editor example drags tabs to reorder them, move them between groups or split a group on any side.
-- The Jacket editor example splits into nested groups on any side, each keeping its ratio on resize.
-- The Jacket editor example zooms with Cmd or Ctrl and `+`, `-`, `0`, and keeps the zoom.
-- The Jacket editor example reopens the files of each editor group and the split between them on the next start.
+
+#### Examples
+
+- The Jacket editor has docked panes, tabs, nested splits, a file tree, a command palette, a terminal and colour themes.
+- The Jacket editor shows completions, hover text and diagnostics from the language server, and renames symbols with F2.
+- The Jacket editor reopens its files, splits and zoom on the next start.
+- The engine reads game controllers on Linux, with rumble, and the example games play with one.
+- The engine registers a game's asset types in one call; its editor saves timeline clips as `.anim` files.
 
 ### Changed
 
 #### Language and compiler
 
-- Build programs that read only part of `Message_Typechecked` run with fewer instructions and less memory.
 - **Breaking:** mistakes once accepted are now errors, such as `x / 0`, `i = j = 5` and struct `==`.
+- **Breaking:** a name that two `using`s bring in is ambiguous, and `..` spreads only into a variadic parameter.
 - **Breaking:** in a cross build a plain `#run` describes the target, and `#run,host` this machine.
 - **Breaking:** a `#run,host` that cannot run is an error, and `JAIC_NO_HOST_TWIN` is gone.
+- **Breaking:** `-backend tpde` and `Build_Backend.TPDE` are removed; use `-backend direct`.
 - Compile-time code for another OS reads files and clocks, takes locks and starts processes.
 - A Windows machine cross-building lets a plain `#run` use time, memory and environment, not files.
+- `-backend direct` with `-cache` keeps unchanged functions between builds on x86-64 and arm64.
+- `-unoptimized_backend direct` has LLVM write the builds `direct` cannot, and `-backend direct` refuses options it ignored.
+- Checking, compiling and interpreting programs take fewer instructions and less memory.
 
 #### Standard library
 
-- SDL3 and raylib come from `jacket dep add`, at any version, imported as `Extensions/Bindings/<Name>`.
-- Releases ship lz4, raylib and SDL3 already built, at their default versions.
-- `jacket dep sync --target` builds a library's bindings for another system or CPU.
-- Generating bindings uses the machine's libclang and says how to install a missing one.
-- Releases ship `jaibindgen`, so other library versions and targets build without a checkout.
-- Windows `Socket` declarations follow MinGW-w64: wide strings are `*u16`, not `*s16`.
-- `Extensions/Pty` is merged into `Extensions/Terminal`; `start_session` starts a shell, optionally in a folder.
-- `MojoShader` has no HLSL compiler, assembler or preprocessor: `MOJOSHADER_compile`, `_assemble`, `_preprocess` and `_parseAst` are gone.
+- **Breaking:** `Extensions/SDL3` and `Extensions/Raylib` are now `Extensions/Bindings/SDL3` and `Extensions/Bindings/Raylib`.
+- **Breaking:** `Extensions/Pty` is merged into `Extensions/Terminal`; `start_session` starts a shell, optionally in a folder.
+- **Breaking:** `Extensions/Radix_Sort` replaces the `RadixSort` module, and `Extensions/Digest`'s `CRC64` replaces `Crc`.
+- **Breaking:** Windows `Socket` declarations follow MinGW-w64: wide strings are `*u16`, not `*s16`.
+- **Breaking:** `MojoShader` has no HLSL compiler, assembler or preprocessor: `MOJOSHADER_compile`, `_assemble`, `_preprocess` and `_parseAst` are gone.
 
 #### Tools and editors
 
 - Sites made with `jacket doc` can be published under any license: `LICENSE-EXCEPTION` now covers the browser compiler inside them.
-- Default lints cost less: they no longer lex your program files a second time.
-- The editor lints far faster after each edit and keeps reusing findings from unchanged procedures.
-- Checking a program with large integer tables is faster.
-- The compiler and language server hold large programs in less memory.
-- Compiling and editing use less memory.
-- `-backend direct` x86-64 and arm64 builds with `-cache` keep unchanged functions between builds.
-- `-unoptimized_backend direct` now has LLVM write builds `direct` cannot, instead of failing.
-- `-backend direct` builds for arm64 Android.
-- `-backend direct` copies and zeroes large values with `memcpy` and `memset`.
-- `-backend direct` now refuses build options it silently ignored, such as `output_llvm_ir`.
-- `-backend direct` on x86-64 and wasm now traps indexing a view with a negative count.
-- `-backend tpde` and `Build_Backend.TPDE` are removed; use `-backend direct`.
-- The language server updates a half-typed declaration without checking the whole program again.
-- The language server adds, removes and promotes duplicate declarations without checking the whole program again.
+- Generating bindings uses the machine's libclang and says how to install a missing one.
+- The language server rechecks less after an edit, a paste, an undo or a half-typed declaration.
+- Tools built from a checkout find its `stdlib/` without `JAIC_STDLIB`.
 
 ### Fixed
-
-#### Examples
-
-- Duplicating an engine entity no longer reads freed memory when its component table grows.
-- A duplicated engine entity gets its own copy of resizable arrays instead of sharing them.
-- The engine frees component `[..]` arrays it used to leak; `add` now copies them.
-- The editor saves and duplicates the values from before a timeline preview, not the previewed ones.
-- Adding a timeline track during a preview no longer makes the previewed values permanent.
-- Engine scenes warn once about each component member they cannot save.
-- Entity references in replicated engine components reach clients, also when the target arrives later.
-- Engine asset handles replicate by name, so a client no longer shows a different asset.
-- The editor no longer overwrites a settings file it cannot read or parse, and says why.
-- Engine games play sound again after the audio device goes away and returns.
-- Engine scenes save animation clips, skeletons and graphs by name, so reopening keeps them.
-- Engine games exit with an error when they cannot open a window or find a graphics device.
-- The engine editor no longer aborts when closing after a network error message.
-- The engine editor answers input promptly on a slow GPU, skipping light probes during interaction.
-- Input queued behind a popup's close no longer reaches it, which crashed the engine editor.
-- Adding or despawning with an `Entity` read from the engine's own tables no longer hits the wrong entity.
-- On macOS, Escape reaches a focused text field again, so it closes command palettes.
-- Moving the camera in an engine scene no longer makes its global illumination converge again.
-- The engine editor on Windows can rebuild its scripts after it has reloaded once.
-- The engine no longer crashes after destroying a game that had loaded a hot library.
-- The editor's mouse hover shows the server's answer for words without diagnostics, drawn as highlighted code and lists.
-- Each editor group is a rounded panel with its tabs above it and an outline on all four sides.
-
-#### Standard library
-
-- `Extensions/Testing` compares integers with floats by value, without rounding.
-- `Regex` no longer breaks on later calls after one that was given `,, temp`.
-- Threads can search with the same large `Regex.Static` pattern at once; before, results were wrong or the program crashed.
-- `Build_Options.Os_Version` names the type of `minimum_os_version`.
-- `Android/Toolchain` takes `SDK_LEVEL` and `ENABLE_ARM_LSE` as program parameters.
-- Freeing an `Extensions/UI` `Text_Edit` that shares another's text no longer empties the owner's.
-- A program using `Gamepad` closes again on Ctrl+C and `SIGTERM`.
-- A program started while a socket is open no longer inherits it, which kept its port taken.
-- On Linux, a missing graphics adapter error now says to install a Vulkan driver.
-- Engine games and `run_app` windows fill the screen under gamescope, as on the Steam Deck.
-- The memory debugger's leak report no longer hides leaks behind false pointers on 32-bit targets.
-- On arm64, C calls pass 16-byte-aligned structs in the registers and stack slots clang uses.
-- Views of an `Extensions/UI` `Text_Edit` follow it when `share_text` shares it onward.
-- `Extensions/File` atomic writes and overwriting `copy` keep symbolic links and replace their targets.
-- `Extensions/File` atomic writes keep the permissions of the file they replace.
-- `Extensions/UI` windows no longer stop drawing after resizing back to their previous size.
-- A WebSocket server no longer makes clients drop their compression context after every message.
-- The `SDL`, `lz4`, `stb_vorbis`, `pl_mpeg`, `meshoptimizer` and `MojoShader` bindings compile for 32-bit Linux and WebAssembly.
-- On Windows, moving the pointer over a window no longer fails with a cast overflow (#113, @max3a3).
-- In the browser, `load_asset` follows redirects and sends cookies, so it works behind Codespaces port forwarding (#112, @max3a3).
-- In the browser, a resized canvas updates `webgpu_canvas_size` and appears in `get_window_resizes` (#111, @max3a3).
-- An `Http` response whose last transfer coding is not `chunked` ends with the connection.
-- `Http` closes the connection after a message whose `Connection` value holds the word `close` among other words.
-- On Android, `print` and `log` write to logcat.
-- On Android, programs that use `Extensions/Io` load: they asked bionic for a symbol it lacks.
-- `Android/EGL` takes the window type of `Android`, so `egl_create_context` accepts the app's window.
-- A bordered, clipping `Extensions/UI` node draws its border over its children; `begin_panel` makes a docked-style panel.
-- An `Extensions/UI` window sets its mouse cursor again on regaining focus, so macOS no longer keeps the arrow over text.
-- An idle `Extensions/UI` program on macOS sleeps until an event or timer, and a quiet `terminal_view` is polled less.
-- A mouse wheel notch scrolls three rows of a `virtual_list` or `tree_view` whose rows are measured.
-- `scroll` containers and `virtual_list` have the editor's scrollbar: it fades, drags and pages.
-- Scrolling follows one rule: a trackpad moves content by its own points, and a mouse wheel notch scrolls three lines.
-- `terminal_view` selects nothing on a plain click; drag to select, double-click a word, triple-click a row.
-- Text in labels, tabs, menus and rows is centred between capital and lowercase height, lining up with icons.
-- `terminal_view` draws in the theme's colours, with padding around the cells.
-- The line-number gutter of the text editor widget has no bright rule beside it.
-- Labels inside `show` and `each` branches no longer draw as an ellipsis.
-- `Extensions/UI` text is sharper and evenly spaced, and light text on a dark background keeps its weight.
-- A title row marked with `mark_window_drag` zooms the window on a double click; the menu bar has no background.
-- The command palette scrolls through every match, and the arrow and page keys keep the highlight in view.
-- `BuildCpp` output move failures name both files and say whether another process holds them.
 
 #### Language and compiler
 
 - Inserting code that names a local into a constant is an error, not a crash.
-- A struct's procedures see the values of its members' anonymous enums by name.
-- An error in a procedure `#modify` runs is reported at its line, not at the call.
-- A no-break space right after a name ends it, instead of becoming part of it.
-- `compiler_modify_procedure` accepts a procedure whose body uses `#compile_time`, `#this` or `#place`.
-- Cross builds run `#run,host` written in a struct, macro or block with `using`.
+- A variable and a constant of one scope sharing a name is a redeclaration error, not a crash.
 - A macro, `#insert` or `#if` cannot declare a constant whose name its block already used from outside.
-- `#modify check(T)` rejects the call when the `bool` procedure returns false.
-- `push_context .{...} { }` takes the literal as a `Context`.
-- The values of a variable's anonymous enum can be written by bare name.
+- A compile error in a cross build no longer crashes jaic, nor does rebuilding with a warm cache.
+- A variable's or member's anonymous enum values can be written by bare name, also inside the struct's procedures.
 - A bare flags member is found for a parameter whose enum nothing else had named yet.
 - A lambda with a block body, such as `x => { return 2; }`, gets its result type from `return`.
-- `compiler_wait_for_message` returns null after the last `.COMPLETE` instead of repeating it forever.
-- A variable and a constant of one scope sharing a name is a redeclaration error, not a crash.
-- Every `#modify` block of a procedure or struct runs, and `#modify name` calls `name`.
-- `push_context` copies a context given by value, so the block no longer changes the caller's.
+- Every `#modify` block of a procedure or struct runs, `#modify name` calls `name`, and `#modify check(T)` rejects on false.
+- An error in a procedure `#modify` runs is reported at its line, not at the call.
+- `push_context` copies a context given by value and takes the literal `.{...}` as a `Context`.
 - `#no_padding` drops only trailing padding; members stay aligned unless they say `#align`.
-- Android programs whose compile-time code reads a file, such as an HTML template, compile again.
-- Compile-time code for another OS maps memory, and resolves paths where parent folders are unreadable.
-- A compile error in a cross build no longer crashes jaic.
+- `#run,host` runs in a struct, macro or block with `using`.
+- `compiler_modify_procedure` accepts a procedure whose body uses `#compile_time`, `#this` or `#place`.
+- `compiler_wait_for_message` returns null after the last `.COMPLETE` instead of repeating it forever.
+- Build programs read complete `structs`, `subexpressions` and syntax nodes, also with `-cache` and in a later `#run`.
 - A function whose last `case` ends in `#through` gets the warning about paths without a return value.
-- The unused import lint counts a name written after a no-break space.
-- `cast,no_check(float64).25` compiles: a literal may start with a dot after a cast with flags.
-- A rebuild with a warm cache no longer crashes with `struct not laid out`.
-- `jaic -interp` passes Apple arm64 float structs on the stack to C correctly.
-- Jai libraries and programs built by different backends now agree on procedures with many results.
-- An operator mismatch suggests an imported alias only when its overloads take those operands.
+- `cast,no_check(float64).25` compiles, and a no-break space right after a name ends it.
+- An optimized `-shared` build writes a library instead of asking for `main`.
 - macOS arm64 programs with over 8 MiB of constants, such as a font, no longer crash or fail to build.
+- On arm64, C calls pass 16-byte-aligned structs in the registers and stack slots clang uses.
+- `jaic -interp` can pass any procedure to native code and passes Apple arm64 float structs on the stack correctly.
+- Libraries and programs built by different backends agree on procedures with many results.
+- `-backend direct` on x86-64 and wasm traps indexing a view with a negative count.
 - On Windows, relative source paths and `#filepath` work where real paths cannot be resolved, as in sandboxes.
-- `structs` and `subexpressions` of a typechecked message are complete when a build program reads nothing else of it.
-- Syntax nodes a build program keeps are complete when a later `#run` reads them.
-- With `-cache`, repeated builds give build programs the same syntax trees as the first.
+
+#### Standard library
+
+- On Windows, moving the pointer over a window no longer fails with a cast overflow. (#113, @max3a3)
+- In the browser, `load_asset` follows redirects and sends cookies, so it works behind Codespaces port forwarding. (#112, @max3a3)
+- In the browser, a resized canvas updates `webgpu_canvas_size` and appears in `get_window_resizes`. (#111, @max3a3)
+- A program no longer inherits the files, sockets and pipes its parent has open, which kept ports taken.
+- Threads can search with the same large `Regex.Static` pattern at once; before, results were wrong or the program crashed.
+- `Regex` no longer breaks on later calls after one that was given `,, temp`.
+- `Extensions/File` atomic writes and overwriting `copy` keep symbolic links, and atomic writes keep the file's permissions.
+- `Extensions/Testing` compares integers with floats by value, without rounding.
+- `Http` ends a response whose last transfer coding is not `chunked` with the connection, and honours `close` among other words.
+- A WebSocket server no longer makes clients drop their compression context after every message.
+- `Pg.each` fetches every column its loop body can read, whatever the loop variable is called.
+- On Android, `print` and `log` write to logcat, and programs that use `Extensions/Io` load.
+- The `SDL`, `lz4`, `stb_vorbis`, `meshoptimizer` and `MojoShader` bindings compile for 32-bit Linux and WebAssembly.
+- `Extensions/UI` text is sharper and evenly spaced, and labels line up with their icons.
+- `Extensions/UI` windows keep drawing after resizing back to their previous size, and set the mouse cursor on regaining focus.
+- An idle `Extensions/UI` program on macOS sleeps until an event or timer.
+- In `Extensions/UI`, a trackpad scrolls by its own distance, and a mouse wheel notch by three lines.
+- On macOS, Escape reaches a focused text field again.
+- Labels inside `show` and `each` branches no longer draw as an ellipsis.
+- A program using `Gamepad` closes again on Ctrl+C and `SIGTERM`.
+- On Linux, a missing graphics adapter error says to install a Vulkan driver.
+- `run_app` windows and engine games fill the screen under gamescope, as on the Steam Deck.
+- The memory debugger's leak report no longer hides leaks behind false pointers on 32-bit targets.
+- `BuildCpp` output move failures name both files and say whether another process holds them.
 
 #### Tools and editors
 
-- `jacket check` accepts a library whose `module.jai` has `#module_parameters`.
-- `jacket dep` shares what a workspace member's own `[dependencies]` require when a program takes only that module.
-- `jacket check` no longer warns that it writes no output, so a new project checks cleanly.
-- `unused_parameter` no longer reports a `using` parameter whose members are used.
-- `jailint` no longer misses findings in unit test files beside another system's, or named alone.
-- `-backend direct` passes 16-aligned float structs on the arm64 stack as C does on macOS and Windows.
-- `jacket` and `jaic` no longer replace a symbolic link with a file when rewriting it.
-- Linting or editing for macOS on Linux checks programs whose compile-time code reads files.
-- Code after a `switch` whose last case ends in `#through` is no longer faded as unreachable.
-- `jaic -interp` calls through procedure values with fewer instructions.
-- `jaic -interp` runs multithreaded programs with fewer instructions.
-- `jaifmt` writes a named return inside a list as `-> a: int`, not `-> a : int`.
-- The language server no longer leaves code faded after a call once the callee can return.
-- `jaic -interp` can pass any procedure to native code; libraries calling one no longer crash.
-- The language server no longer shows stale generic struct types after their uses change.
-- `jacket test --os android` runs the test of `Extensions/Android_App`.
-- A doc example that imports its module under a name no longer gets a second, default import.
-- `jailsp` no longer reports an ambiguous overload on a call with an argument of unknown type.
-- `jailsp` opens a project of many files faster.
+- The language server matches a fresh check after an edit: no stale types, faded code, lost hovers or missing errors.
+- `jailsp` no longer reports names a build program adds late, or ambiguous overloads on arguments of unknown type.
 - `jailsp` diagnostics and completion no longer stall when an editor sends requests continuously.
-- Completion inside a struct literal no longer comes back without its fields after an edit.
-- Hover no longer loses types after editing a declaration that names another procedure or struct.
-- `jailint` judges declarations under `#if` for the unused and unreachable rules.
-- `jailint` judges the parameters of procedures declared under `#if`.
-- `jailint` no longer calls an `unused_import` suppression stale where the rule could not judge.
-- `jailint` reports unused parameters that a local shadows or a nested procedure repeats.
-- An untrusted workspace runs the shipped standard library's `#run`s, so `Vec2` and structs holding it keep their types.
-- The editor example no longer redraws on every poll of the language server.
-- Language server hover and go to definition on a polymorph's `$T` list every instance's type.
-- A program of many open files no longer makes the language server recompute them all on each pull.
-- Language server diagnostics of related files match what pulling each file itself reports.
-- Language server no longer reports a name a build program adds late as unknown.
-- The editor example's Problems pane no longer opens by itself when diagnostics appear.
-- The language server reports an error typed into a build program that ran before, and drops it when removed.
-- Errors from `jacket build` and `jacket run` suggest `jacket` commands, such as `jacket run -- ...`, not `jaic` ones.
 - The language server recovers its diagnostics and highlighting after a build file that failed at compile time is fixed.
-- A `compiler_report` in a `#run` is an error on the `#run`, with the call as a note.
-- The language server shows the warnings, notes and continuable errors a `#run` reports with `compiler_report` at the place they name.
-- Hovering `#run,flag` shows the directive, and hovering `#char` shows its literal and value.
-- Language server edits give the same errors, hovers and lints as a fresh check of the program.
+- Hover and go to definition on a polymorph's `$T` list every instance's type.
+- `compiler_report` in a `#run` shows its errors, warnings and notes at the place they name.
+- An untrusted workspace runs the shipped standard library's `#run`s, so `Vec2` and structs holding it keep their types.
+- Code after a `switch` whose last case ends in `#through` is no longer faded as unreachable.
+- Checking or linting for another OS runs compile-time code that reads files.
+- `unused_parameter` no longer reports a `using` parameter whose members are used, and reports one that a local shadows.
+- `jailint` judges declarations and parameters under `#if`, and finds more in unit test files.
+- `jaifmt` writes a named return inside a list as `-> a: int`, not `-> a : int`.
+- `jacket check` accepts a library whose `module.jai` has `#module_parameters`, and no longer warns that it writes no output.
+- `jacket dep` shares what a workspace member's own `[dependencies]` require when a program takes only that module.
+- `jacket test --os android` runs the test of `Extensions/Android_App`.
+- `jacket` and `jaic` no longer replace a symbolic link with a file when rewriting it.
+- Errors from `jacket build` and `jacket run` suggest `jacket` commands, not `jaic` ones.
 - A damaged module cache file is no longer read; what it held is compiled again.
+
+#### Examples
+
+- The engine no longer reads freed memory, shares or leaks arrays when duplicating and destroying entities.
+- Adding or despawning with an `Entity` read from the engine's own tables no longer hits the wrong entity.
+- Replicated engine components carry entity references and asset handles to clients correctly.
+- Engine scenes save animation clips, skeletons and graphs by name, and warn once about each member they cannot save.
+- The engine editor saves and duplicates the values from before a timeline preview, not the previewed ones.
+- The engine editor no longer overwrites a settings file it cannot read or parse, and says why.
+- The engine editor no longer crashes when a popup or a network error message closes.
+- The engine no longer crashes after destroying a game that had loaded a hot library.
+- The engine editor answers input promptly on a slow GPU, and on Windows it can rebuild scripts after a reload.
+- Engine games play sound again after the audio device goes away and returns.
+- Engine games exit with an error when they cannot open a window or find a graphics device.
+- Moving the camera in an engine scene no longer makes its global illumination converge again.
 
 ## [0.47.0] - 2026-12-19
 
