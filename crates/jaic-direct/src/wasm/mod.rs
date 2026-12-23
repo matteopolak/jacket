@@ -501,7 +501,7 @@ fn lower_all<'a>(
                                 let record = jaic_dwarf::FuncDebug {
                                     index: i,
                                     name: body.display_name().to_string(),
-                                    first_line: jaic_dwarf::first_line(&body),
+                                    first_line: crate::units::entry_line(&body),
                                     locs: p.locs,
                                     ranges: p.ranges,
                                     vars: p.vars,

@@ -92,8 +92,9 @@ pub struct FuncDebug {
     /// Index into `Program::funcs`.
     pub index: usize,
     pub name: String,
-    /// The line of the function's first statement ([`first_line`]), read when the function is
-    /// compiled so that its body need not stay for the debug information.
+    /// The line of the code at the function's entry: its first statement's ([`first_line`]), or
+    /// its declaration's. Read when the function is compiled, so that its body need not stay
+    /// for the debug information.
     pub first_line: Option<u32>,
     pub locs: Vec<SrcLoc>,
     /// Code ranges `[start, end)` and the `locs` entry each is at, in address order.
@@ -462,8 +463,8 @@ impl<'a, S> Writer<'a, S> {
         }
     }
 
-    /// The function's line table sequence. Its prologue is at the line of the first statement;
-    /// code tagged with no position (stack-trace bookkeeping before the first statement) is
+    /// The function's line table sequence. Its prologue is at the line `first`
+    /// (`FuncDebug::first_line`); code tagged with no position (stack-trace bookkeeping before the first statement) is
     /// line 0, which debuggers step over.
     fn lines(&mut self, f: &FuncDebug, symbol: u32, file: u32, first: u32) {
         let mut files = Vec::with_capacity(f.locs.len());

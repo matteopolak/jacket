@@ -168,7 +168,12 @@ fn lower_unit<T: TargetLower>(
             let record = jaic_dwarf::FuncDebug {
                 index: i,
                 name: body.display_name().to_string(),
-                first_line: jaic_dwarf::first_line(&body),
+                // `CodeView` keeps the first statement's line at the entry.
+                first_line: if env.target.os == jaic::target::TargetOs::Windows {
+                    jaic_dwarf::first_line(&body)
+                } else {
+                    entry_line(&body)
+                },
                 locs: parts.locs,
                 ranges: parts.ranges,
                 vars: parts.vars,
@@ -428,4 +433,14 @@ pub(crate) fn code_padded(code: &[u8], arm64: bool) -> std::borrow::Cow<'_, [u8]
 
     padded.resize(end, 0xcc);
     std::borrow::Cow::Owned(padded)
+}
+
+/// The line a DWARF function's entry is at: its declaration's, as a breakpoint set on that
+/// line expects, else its first statement's.
+pub(crate) fn entry_line(body: &jaic::ir::Func) -> Option<u32> {
+    body.debug
+        .as_ref()
+        .map(|d| d.line)
+        .filter(|&line| line > 0)
+        .or_else(|| jaic_dwarf::first_line(body))
 }

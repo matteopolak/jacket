@@ -660,3 +660,55 @@ fn wasm_division_by_zero_is_reported() {
         assert_eq!(run("direct"), want, "{ty} {op}");
     }
 }
+
+/// A breakpoint set on a procedure's declaration line has code there: its entry's row.
+#[test]
+fn the_declaration_line_is_mapped_at_the_entry() {
+    if !cfg!(all(
+        target_os = "linux",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    )) {
+        return;
+    }
+
+    let dir = TempDir::new("direct-entry-line");
+    let source = dir.write(
+        "p.jai",
+        "#import \"Basic\";\n\
+         twice :: (n: int) -> int { return n * 2; }\n\
+         work :: (n: int) -> int {\n\
+             total := twice(n);\n\
+             return total;\n\
+         }\n\
+         main :: () { print(\"%\\n\", work(4)); }\n",
+    );
+    let exe = dir.path().join("p");
+    let dwarfdump = test_support::toolchain::llvm_tool("llvm-dwarfdump")
+        .unwrap_or_else(|missing| panic!("{missing}"));
+
+    test_support::process::checked(
+        test_support::jaic!()
+            .args(["-backend", "direct", "-quiet", "-exe"])
+            .arg(&exe)
+            .arg(&source),
+    );
+
+    let entry = test_support::process::checked(
+        std::process::Command::new(&dwarfdump)
+            .arg("--name=work")
+            .arg(&exe),
+    );
+    let low = entry
+        .split_once("DW_AT_low_pc\t(0x")
+        .and_then(|(_, rest)| rest.split_once(')'))
+        .and_then(|(hex, _)| u64::from_str_radix(hex, 16).ok())
+        .unwrap_or_else(|| panic!("no `work` in {entry}"));
+    let table = test_support::process::checked(
+        std::process::Command::new(&dwarfdump)
+            .arg("--debug-line")
+            .arg(&exe),
+    );
+    let entry_row = format!("{low:#018x}      3 ");
+
+    assert!(table.lines().any(|l| l.starts_with(&entry_row)), "{table}");
+}
