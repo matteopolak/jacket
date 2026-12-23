@@ -157,6 +157,11 @@ const SHIPPED: &[Shipped] = &[
         &[],
     ),
     (
+        "mojoshader",
+        include_str!("../../../../tools/bindings/recipes/mojoshader.toml"),
+        &[],
+    ),
+    (
         "ogg",
         include_str!("../../../../tools/bindings/recipes/ogg.toml"),
         &[(

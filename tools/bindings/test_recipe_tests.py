@@ -280,6 +280,7 @@ class Newest(unittest.TestCase):
             self.assertEqual(tests.main(), 0)
         self.assertIn("lz4: upstream not read: no route to host", out.getvalue())
         self.assertIn("raylib:", out.getvalue())
+        self.assertIn("mojoshader: upstream tags no releases", out.getvalue())
 
 
 if __name__ == "__main__":

@@ -45,6 +45,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | `meshoptimizer` | zeux/meshoptimizer | MIT |
 | `mimalloc` | microsoft/mimalloc | MIT |
 | `miniaudio` | mackron/miniaudio | public domain or MIT-0 |
+| `mojoshader` | icculus/mojoshader | zlib |
 | `ogg` | xiph/ogg | BSD 3-Clause |
 | `openxr` | KhronosGroup/OpenXR-SDK, with jsoncpp | Apache-2.0 or MIT, with jsoncpp (MIT or public domain) |
 | `opus` | xiph/opus | BSD 3-Clause |

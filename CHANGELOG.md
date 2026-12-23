@@ -69,7 +69,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Bindings
 
 - `Bindings_Generator` reads C++ headers that restate a C or Objective-C library, as metal-cpp does (`namespace_prefixes`, `objc_message_wrappers`).
-- `jacket dep add` adds SDL3, raylib, lz4, xxHash, mimalloc, FreeType, HarfBuzz, ImGui, stb, pl_mpeg or meshoptimizer at any version ([recipes](docs/tools/recipes.md)).
+- `jacket dep add` adds C and C++ libraries such as SDL3, raylib, FreeType and ImGui at any version ([recipes](docs/tools/recipes.md)).
 - Such a library is imported as `Extensions/Bindings/<Name>`.
 - `jacket dep add` also adds game libraries: GLFW, miniaudio, ufbx, ENet, zstd, Box2D, SQLite, cgltf, Opus, SPIRV-Reflect, VMA.
 - `jacket dep add` also adds Lua, SPIRV-Cross, OpenXR, RenderDoc, Tracy, Box3D, KTX, Basis Universal, stb, sokol, Ogg, Vorbis, raygui.
