@@ -3,7 +3,6 @@
 #scope_file
 #import "internal/bindings/posix/types";
 #import "internal/bindings/posix/signals";
-#import "internal/bindings/posix/sockets";
 Posix_Api_Poll :: #import "internal/bindings/posix/poll";
 Close_On_Exec :: #import "internal/net/close-on-exec";
 Posix_Api_Sockets :: #import "internal/bindings/posix/sockets";
@@ -1131,6 +1130,14 @@ SOL_UDP :: Posix_Api_Sockets.SOL_UDP;
 SOL_X25 :: Posix_Api_Sockets.SOL_X25;
 
 SOMAXCONN :: Posix_Api_Sockets.SOMAXCONN;
+
+TCP_KEEPCNT :: Posix_Api_Sockets.TCP_KEEPCNT;
+
+TCP_KEEPIDLE :: Posix_Api_Sockets.TCP_KEEPIDLE;
+
+TCP_KEEPINTVL :: Posix_Api_Sockets.TCP_KEEPINTVL;
+
+TCP_NODELAY :: Posix_Api_Sockets.TCP_NODELAY;
 
 TCPOLEN_MAXSEG :: Posix_Api_Sockets.TCPOLEN_MAXSEG;
 
