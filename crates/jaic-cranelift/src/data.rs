@@ -351,6 +351,12 @@ impl Helper {
     }
 }
 
+/// What `Symbols::globals` holds for a global that output leaves out
+/// (`Program::output_globals`); nothing refers to one.
+pub(crate) fn omitted() -> DataId {
+    DataId::from_u32(u32::MAX - 1)
+}
+
 /// Every symbol of the program, by IR id.
 pub(crate) struct Symbols {
     pub(crate) call_conv: CallConv,
@@ -403,14 +409,17 @@ impl Symbols {
         // lowered from `func_sigs` and `foreign_sigs`, so a declaration carries none.
         let declared = ir::Signature::new(call_conv);
         let mut by_name: HashMap<String, FuncId> = HashMap::default();
-        let mut funcs = Vec::with_capacity(program.funcs.len());
-        let mut func_sigs = Vec::with_capacity(program.funcs.len());
+        let mut funcs = vec![None; program.funcs.len()];
+        let mut func_sigs: Vec<_> = program.funcs.iter().map(|_| None).collect();
+        // Functions, and the file names they mention, are declared in the order of their keys,
+        // for the same bytes from a build that took code from a cache and so numbers them
+        // differently.
+        let mut by_key: Vec<usize> = (0..program.funcs.len()).collect();
 
-        for (number, func) in program.funcs.iter().enumerate() {
-            let Some(func) = func else {
-                funcs.push(None);
-                func_sigs.push(None);
+        by_key.sort_unstable_by_key(|&i| (program.func_keys[i], i));
 
+        for &number in &by_key {
+            let Some(func) = &program.funcs[number] else {
                 continue;
             };
 
@@ -447,8 +456,8 @@ impl Symbols {
                 idents.func(id, Ident::Func(funcs[number]));
             }
 
-            funcs.push(Some(id));
-            func_sigs.push(Some(lowered));
+            funcs[number] = Some(id);
+            func_sigs[number] = Some(lowered);
         }
 
         let mut data_by_name: HashMap<String, DataId> = HashMap::default();
@@ -568,7 +577,6 @@ impl Symbols {
             helpers.insert(helper, id);
         }
 
-        let mut globals = Vec::with_capacity(program.globals.len());
         let mut offsets = vec![None; program.globals.len()];
         let described: jaic::fxhash::HashSet<usize> = program
             .debug_globals
@@ -590,7 +598,13 @@ impl Symbols {
         let mut shared: Vec<DataId> = Vec::new();
         let mut merged: Vec<Vec<u8>> = Vec::new();
 
-        for (i, g) in program.globals.iter().enumerate() {
+        // By global number; one that output leaves out is never declared nor referred to.
+        let order = program.output_globals();
+        let mut globals = vec![omitted(); program.globals.len()];
+
+        for &i in &order {
+            let g = &program.globals[i];
+
             if mergeable(g) && !described.contains(&i) {
                 let align = g.align.max(1) as usize;
                 let fits = merged
@@ -621,7 +635,7 @@ impl Symbols {
                 if offsets[i].is_some() {
                     room = room.saturating_sub(g.init.len() + align - 1);
                     bytes.extend_from_slice(&g.init);
-                    globals.push(*shared.last().expect("an object was just made"));
+                    globals[i] = *shared.last().expect("an object was just made");
 
                     continue;
                 }
@@ -638,12 +652,12 @@ impl Symbols {
                 .declare_data(&name, linkage, !g.read_only, false)
                 .map_err(err)?;
 
-            globals.push(id);
+            globals[i] = id;
         }
 
         let mut check_files = vec![None; program.file_paths.len()];
 
-        for func in program.funcs.iter().flatten() {
+        for func in by_key.iter().filter_map(|&i| program.funcs[i].as_ref()) {
             let locs = func
                 .blocks
                 .iter()
@@ -818,7 +832,7 @@ impl Symbols {
         program: &mut Program,
         macho: bool,
     ) -> R<()> {
-        for i in 0..program.globals.len() {
+        for i in program.output_globals() {
             if self.offsets[i].is_some() {
                 // Its bytes are in the shared object.
                 program.globals[i].init = Vec::new();

@@ -372,15 +372,7 @@ impl<'ctx, 'p> Backend<'ctx, 'p> {
     }
 
     pub(super) fn init_globals(&self) -> R<()> {
-        // By key and not by number, like the functions (`funcs_in_key_order`).
-        let keys = &self.program.global_keys;
-        let mut order: Vec<usize> = (0..self.program.globals.len()).collect();
-
-        if self.shard.is_some() {
-            order.sort_by_key(|&i| (keys.get(i).copied().unwrap_or(0), i));
-        }
-
-        for i in order {
+        for i in self.program.output_globals() {
             let g = &self.program.globals[i];
 
             if self.replicated(g) || !self.owns_global(i) && !self.imported_globals[i] {

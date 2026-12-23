@@ -507,8 +507,10 @@ fn object(
         let globals: Vec<_> = symbols
             .globals
             .iter()
-            .map(|&id| debuginfo::Place {
-                symbol: product.data_symbol(id),
+            .map(|&id| {
+                (id != data::omitted()).then(|| debuginfo::Place {
+                    symbol: product.data_symbol(id),
+                })
             })
             .collect();
 

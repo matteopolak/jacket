@@ -27,7 +27,7 @@ pub(crate) fn emit(
     program: &Program,
     arch: jaic::abi::Arch,
     funcs: Vec<(Place, FuncDebug)>,
-    globals: &[Place],
+    globals: &[Option<Place>],
 ) -> R<()> {
     let machine = match arch {
         jaic::abi::Arch::Aarch64 => Machine::A64,
@@ -52,11 +52,14 @@ pub(crate) fn emit(
         writer.function(symbol.sym, symbol.external, f);
     }
 
-    let globals: Vec<Symbol> = globals.iter().map(|&p| adapter.symbol_of(p)).collect();
+    let globals: Vec<Option<Symbol>> = globals
+        .iter()
+        .map(|p| p.map(|p| adapter.symbol_of(p)))
+        .collect();
 
     writer.finish(
         program,
-        &|id| globals.get(id.0 as usize).copied(),
+        &|id| globals.get(id.0 as usize).copied().flatten(),
         &mut adapter,
     )?;
     Ok(())

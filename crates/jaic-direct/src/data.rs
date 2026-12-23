@@ -53,7 +53,8 @@ fn target_of(symbols: &Symbols<'_>, target: IrTarget) -> jaic_object::SymId {
 fn lay_out<'p>(program: &'p Program, symbols: &Symbols<'_>, pointer: RelocKind) -> Vec<Laid<'p>> {
     let mut laid: Vec<Laid<'p>> = Vec::new();
 
-    for (i, global) in program.globals.iter().enumerate() {
+    for i in program.output_globals() {
+        let global = &program.globals[i];
         let (kind, _) = section_of(global);
         let k = laid.iter().position(|l| l.kind == kind).unwrap_or_else(|| {
             laid.push(Laid {
@@ -202,7 +203,8 @@ fn define_one_by_one(
     symbols: &Symbols<'_>,
     pointer: RelocKind,
 ) {
-    for (i, global) in program.globals.iter().enumerate() {
+    for i in program.output_globals() {
+        let global = &program.globals[i];
         let sym = symbols.global(jaic::ir::GlobalId(i as u32));
         let (kind, zero) = section_of(global);
         let align = global.align.max(1) as u32;

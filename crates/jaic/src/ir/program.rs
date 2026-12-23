@@ -144,6 +144,9 @@ pub struct Program {
     pub used_global_keys: crate::fxhash::HashSet<u64>,
     /// How many globals have been made after the first with the same content key.
     pub alike_globals: crate::fxhash::HashMap<u64, u64>,
+    /// Emptied globals that nothing, debug information included, names: output leaves them out
+    /// (`output_globals`). Compile-time code makes some that a build reading a cache does not.
+    pub omitted_globals: crate::fxhash::HashSet<u32>,
     /// Globals holding the text of one note each, with where the note is written: an editor
     /// compile watches what compile-time code reads them (`interp::note_watch`).
     pub note_globals: crate::fxhash::HashMap<GlobalId, crate::interp::note_watch::NotePlace>,
@@ -778,6 +781,19 @@ impl Program {
     /// The linker name of global `id` unless it is exported: `{name}.{key}`.
     pub fn global_symbol(&self, id: usize) -> String {
         format!("{}.{:016x}", self.globals[id].name, self.global_keys[id])
+    }
+
+    /// The numbers of the globals that output holds, in the order to declare and lay them out:
+    /// by key. A build that takes code from a cache numbers its globals differently from the
+    /// build that made it, but keys them alike, so both write the same bytes.
+    #[must_use]
+    pub fn output_globals(&self) -> Vec<usize> {
+        let mut order: Vec<usize> = (0..self.globals.len())
+            .filter(|&i| !self.omitted_globals.contains(&(i as u32)))
+            .collect();
+
+        order.sort_unstable_by_key(|&i| (self.global_keys.get(i).copied().unwrap_or(0), i));
+        order
     }
 
     /// Appends `foreign` and returns its id.

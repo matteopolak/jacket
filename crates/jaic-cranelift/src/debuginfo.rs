@@ -128,7 +128,7 @@ pub(crate) fn emit(
     program: &Program,
     arch: jaic::abi::Arch,
     funcs: Vec<(Place, FuncDebug)>,
-    globals: &[Place],
+    globals: &[Option<Place>],
     layout: &jaic::layout::DataLayout,
 ) -> R<Vec<Patch>> {
     let symbol = |object: &Object, place: Place| jaic_dwarf::Symbol {
@@ -142,7 +142,10 @@ pub(crate) fn emit(
         .into_iter()
         .map(|(place, f)| (symbol(object, place), f))
         .collect();
-    let globals: Vec<_> = globals.iter().map(|&g| Some(symbol(object, g))).collect();
+    let globals: Vec<_> = globals
+        .iter()
+        .map(|g| g.map(|g| symbol(object, g)))
+        .collect();
     let encoded = jaic_dwarf::describe(program, arch, "jaic (Cranelift)", &funcs, &globals)?;
 
     install(encoded, object, layout)

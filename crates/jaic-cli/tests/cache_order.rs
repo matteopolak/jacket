@@ -56,3 +56,73 @@ fn direct_places_the_functions_of_a_warm_build_as_the_cold_build() {
 fn cranelift_places_the_functions_of_a_warm_build_as_the_cold_build() {
     cold_and_warm_place_functions_alike("cranelift");
 }
+
+/// Programs whose warm build makes their data in another order than the cold build, and has none
+/// of what a `#modify` the cold build ran left behind.
+const DATA_PROGRAMS: [&str; 2] = ["examples/basics/main.jai", "examples/files/main.jai"];
+
+/// Builds each of [`DATA_PROGRAMS`] with `backend` twice over one cache, to the same place, and
+/// fails unless the two executables are the same bytes.
+fn cold_and_warm_write_the_same_bytes(backend: &str) {
+    for program in DATA_PROGRAMS {
+        // Our own code generator writes unoptimized builds only.
+        let levels: &[&str] = if backend == "direct" {
+            &["-O0"]
+        } else {
+            &["-O0", "-O2"]
+        };
+
+        for &optimization in levels {
+            let source = test_support::repo::path(program);
+            let dir = test_support::TempDir::new(&format!("cache-bytes-{backend}"));
+            let cache = dir.path().join("cache");
+            let exe = dir
+                .path()
+                .join(format!("out{}", std::env::consts::EXE_SUFFIX));
+            let build = || {
+                let out = test_support::jaic!()
+                    .args(["-backend", backend, optimization, "-quiet", "-cache"])
+                    .arg(&cache)
+                    .arg("-exe")
+                    .arg(&exe)
+                    .arg(&source)
+                    .current_dir(source.parent().unwrap())
+                    .output()
+                    .expect("jaic runs");
+
+                assert!(
+                    out.status.success(),
+                    "{program}: {}",
+                    String::from_utf8_lossy(&out.stderr)
+                );
+                std::fs::read(&exe).expect("the build wrote it")
+            };
+            let cold = build();
+            let warm = build();
+
+            // Not `assert_eq!`: it would print both executables.
+            assert!(
+                cold == warm,
+                "{program} {optimization}: {} bytes cold, {} warm",
+                cold.len(),
+                warm.len()
+            );
+        }
+    }
+}
+
+#[test]
+fn llvm_writes_a_warm_build_as_the_cold_build() {
+    cold_and_warm_write_the_same_bytes("llvm");
+}
+
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn direct_writes_a_warm_build_as_the_cold_build() {
+    cold_and_warm_write_the_same_bytes("direct");
+}
+
+#[test]
+fn cranelift_writes_a_warm_build_as_the_cold_build() {
+    cold_and_warm_write_the_same_bytes("cranelift");
+}

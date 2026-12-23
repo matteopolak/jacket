@@ -92,7 +92,7 @@ impl<'ctx> Backend<'ctx, '_> {
                 self.foreign(i);
             }
 
-            for i in 0..self.globals.len() {
+            for i in self.program.output_globals() {
                 self.global(i);
             }
         }

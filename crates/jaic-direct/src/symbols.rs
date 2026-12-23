@@ -148,6 +148,10 @@ pub(crate) enum Entity<'a> {
 pub struct NameTable {
     pub funcs: NameList,
     pub globals: NameList,
+    /// The number of the function behind each name of `funcs`.
+    func_order: Vec<usize>,
+    /// The number of the global behind each name of `globals` (`Program::output_globals`).
+    global_order: Vec<usize>,
     /// The symbols of the source file names failed checks report, by file.
     pub files: NameList,
 }
@@ -255,12 +259,22 @@ impl NameTable {
     /// ```
     pub fn of(program: &Program) -> NameTable {
         // Spelled on the pool in runs of names; the runs are joined in order.
-        let funcs = NameList::spelled(program.funcs.len(), |i, text| {
+        // Both kinds in the order of their keys: a build that took code from a cache numbers
+        // them differently.
+        let mut func_order: Vec<usize> = (0..program.funcs.len()).collect();
+
+        func_order.sort_unstable_by_key(|&i| (program.func_keys[i], i));
+        let funcs = NameList::spelled(func_order.len(), |n, text| {
+            let i = func_order[n];
+
             text.push_str(program.funcs[i].as_ref().map_or("", |f| f.name.as_str()));
             text.push('.');
             push_hex(text, program.func_keys[i], 0);
         });
-        let globals = NameList::spelled(program.globals.len(), |i, text| {
+        let global_order = program.output_globals();
+        let globals = NameList::spelled(global_order.len(), |n, text| {
+            let i = global_order[n];
+
             text.push_str(&program.globals[i].name);
             text.push('.');
             push_hex(text, program.global_keys[i], 16);
@@ -279,6 +293,8 @@ impl NameTable {
         NameTable {
             funcs,
             globals,
+            func_order,
+            global_order,
             files,
         }
     }
@@ -334,7 +350,11 @@ impl<'n> Symbols<'n> {
             SymKind::Func,
             Box::new(move |i, out| out.push_str(&names.funcs[i as usize])),
         );
-        let mut funcs: Vec<SymId> = (0..count).map(|i| SymId(first.0 + i)).collect();
+        let mut funcs = vec![SymId(u32::MAX); program.funcs.len()];
+
+        for (n, &i) in names.func_order.iter().enumerate() {
+            funcs[i] = SymId(first.0 + n as u32);
+        }
 
         for (i, f) in program.funcs.iter().enumerate() {
             if let Some(Linkage::Export(name)) = f.as_ref().map(|f| &f.linkage) {
@@ -348,7 +368,12 @@ impl<'n> Symbols<'n> {
             SymKind::Data,
             Box::new(move |i, out| out.push_str(&names.globals[i as usize])),
         );
-        let mut globals: Vec<SymId> = (0..gcount).map(|i| SymId(gfirst.0 + i)).collect();
+        // By global number; one that output leaves out has no symbol, and nothing asks for it.
+        let mut globals = vec![SymId(u32::MAX); program.globals.len()];
+
+        for (n, &i) in names.global_order.iter().enumerate() {
+            globals[i] = SymId(gfirst.0 + n as u32);
+        }
 
         for (i, g) in program.globals.iter().enumerate() {
             if let Some(name) = &g.export {
@@ -486,10 +511,14 @@ impl<'n> Symbols<'n> {
                 .then(|| sym.0 - first)
         };
 
-        if let Some(i) = within(self.local_funcs).filter(|&i| self.funcs[i as usize] == sym) {
+        if let Some(i) = within(self.local_funcs)
+            .map(|n| self.names.func_order[n as usize] as u32)
+            .filter(|&i| self.funcs[i as usize] == sym)
+        {
             Some(Entity::Func(i))
-        } else if let Some(i) =
-            within(self.local_globals).filter(|&i| self.globals[i as usize] == sym)
+        } else if let Some(i) = within(self.local_globals)
+            .map(|n| self.names.global_order[n as usize] as u32)
+            .filter(|&i| self.globals[i as usize] == sym)
         {
             Some(Entity::Global(i))
         } else if let Some(i) = within(self.files) {
