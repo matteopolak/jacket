@@ -339,7 +339,18 @@ impl Compiler {
         }
 
         let frame = self.ide_enter(Owner::Signature(id));
-        let sig = self.make_signature(id, span);
+        // A parameter naming a polymorphic struct bare (`f: *Table`) makes it polymorphic,
+        // which must be known before its types are: `*Table` alone is a type too.
+        let implicit = self.refresh_implicit_poly(id);
+
+        if implicit.is_ok() && self.proc(id).is_poly {
+            self.ide_leave(frame);
+
+            // The asker's error, not the procedure's: replacing the asker must take it back.
+            return Err(Box::new(self.no_one_signature(id, span)));
+        }
+
+        let sig = implicit.and_then(|()| self.make_signature(id, span));
 
         if let Err(error) = &sig {
             self.ed.failed(Owner::Signature(id), error);
@@ -349,26 +360,21 @@ impl Compiler {
         sig
     }
 
+    /// The error of asking the polymorphic `id` for its signature, at `span`.
+    fn no_one_signature(&self, id: ProcId, span: Span) -> Diagnostic {
+        Diagnostic::new(
+            Code::ProcPolymorphicProcedure,
+            span,
+            format!(
+                "polymorphic procedure `{}` needs arguments to determine its types",
+                self.proc(id).name
+            ),
+        )
+        .with_help("call it with arguments, or name the types it takes: `f(int)`")
+    }
+
     /// The part of `signature` that runs once: the procedure has no signature yet.
     fn make_signature(&mut self, id: ProcId, span: Span) -> Result<Arc<Signature>> {
-        // A parameter naming a polymorphic struct bare (`f: *Table`) makes it polymorphic,
-        // which must be known before its types are: `*Table` alone is a type too.
-        self.refresh_implicit_poly(id)?;
-
-        if self.proc(id).is_poly {
-            return Err(Box::new(
-                Diagnostic::new(
-                    Code::ProcPolymorphicProcedure,
-                    span,
-                    format!(
-                        "polymorphic procedure `{}` needs arguments to determine its types",
-                        self.proc(id).name
-                    ),
-                )
-                .with_help("call it with arguments, or name the types it takes: `f(int)`"),
-            ));
-        }
-
         if self.proc(id).sig_resolving {
             self.epochs.in_progress_misses += 1;
 

@@ -100,6 +100,8 @@ mod early_body_checks_in_build;
 mod edit_corpus;
 #[path = "edit_never_returns.rs"]
 mod edit_never_returns;
+#[path = "edit_use_of_polymorph.rs"]
+mod edit_use_of_polymorph;
 #[path = "edited_matches_fresh.rs"]
 mod edited_matches_fresh;
 #[path = "editor_audit.rs"]
