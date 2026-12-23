@@ -22,6 +22,7 @@ sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parent
 from native_libs.build_native_libs import output_dir as native_libs
 from toolkit.host import exe_name, require_tool
 from toolkit.repo import ROOT
+from toolkit import static_runtime
 
 CHECKS = ROOT / "tools/developer_checks"
 
@@ -104,8 +105,9 @@ def build(jaic: Path, out: Path, release: bool = False) -> Path:
         run([sys.executable, CHECKS / "build_generator_platform.py"])
         # The helper just built is in the checkout's stdlib, whichever jaic compiles.
         environment = {**os.environ, "JAIC_STDLIB": str(ROOT / "stdlib")}
-    run([jaic, ROOT / "tools/bindings/generator/jaibindgen.jai", "-O2", "-no_debug_info", "-exe", generator],
-        env=environment)
+    runtime = static_runtime.arguments() if release else []
+    run([jaic, ROOT / "tools/bindings/generator/jaibindgen.jai", "-O2", "-no_debug_info", *runtime, "-exe",
+         generator], env=environment)
     if platform.system() != "Windows" and (release or platform.system() == "Darwin"):
         suffix = "dylib" if platform.system() == "Darwin" else "so"
         relocate(generator, ROOT / f"stdlib/internal/developer-tools/libgenerator_platform.{suffix}")

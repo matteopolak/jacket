@@ -377,6 +377,38 @@ def shipped_libclang(root: Path) -> list[str]:
                   if re.match(r"libclang(-\d+)?\.(so|dylib|dll|lib)", file.name))
 
 
+# Built by upstream and shipped as released, so it cannot be linked again here.
+UPSTREAM_BUILT = ("wgpu_native.dll",)
+
+
+def redistributable_imports(listing: str) -> list[str]:
+    """The DLLs of the Visual C++ redistributable among what `llvm-readobj --coff-imports` lists. Windows itself
+    has the universal C runtime (`api-ms-win-crt-*`), and not these.
+
+    >>> redistributable_imports("Import {\\n  Name: VCRUNTIME140.dll\\n}\\nImport {\\n  Name: KERNEL32.dll\\n}\\n")
+    ['VCRUNTIME140.dll']
+    >>> redistributable_imports("  Name: api-ms-win-crt-heap-l1-1-0.dll\\n  Name: msvcp140_1.dll\\n")
+    ['msvcp140_1.dll']
+    """
+    names = re.findall(r"^\s*Name: (\S+)", listing, re.M)
+    return [name for name in names if re.match(r"(vcruntime|msvcp|concrt|vcomp)\d", name, re.I)]
+
+
+def windows_runtime(root: Path) -> None:
+    """No shipped program or DLL needs the Visual C++ redistributable."""
+    readobj = Path(os.environ.get("LLVM_PREFIX", "")) / "bin" / "llvm-readobj.exe"
+    if not readobj.is_file():
+        raise SystemExit(f"{readobj} does not exist; set LLVM_PREFIX to the LLVM the release is built with")
+    wrong = []
+    for file in sorted([*root.rglob("*.exe"), *root.rglob("*.dll")]):
+        listing = need(run([readobj, "--coff-imports", file]), f"reading the imports of {file.name}")
+        if (found := redistributable_imports(listing)) and file.name not in UPSTREAM_BUILT:
+            wrong.append(f"{file.relative_to(root)} imports {', '.join(found)}")
+    if wrong:
+        raise SystemExit("these need the Visual C++ redistributable:\n" + "\n".join(wrong))
+    print("C runtime: inside every program and DLL built here")
+
+
 def archive(path: Path) -> None:
     """The checks of a release archive that no earlier step made: it unpacks, and what is inside works."""
     with tempfile.TemporaryDirectory(prefix="archive-") as work:
@@ -386,6 +418,8 @@ def archive(path: Path) -> None:
             raise SystemExit("the archive lacks: " + ", ".join(absent))
         if found := shipped_libclang(root):
             raise SystemExit("the archive ships a libclang: " + ", ".join(found))
+        if platform.system() == "Windows":
+            windows_runtime(root)
         project(root)
         shipped(root)
 
