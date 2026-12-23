@@ -17,70 +17,58 @@ RENAME_SWAP :: 0x00000002;
 RENAME_EXCL :: 0x00000004;
 RENAME_RESERVED1 :: 0x00000008;
 RENAME_NOFOLLOW_ANY :: 0x00000010;
-__SLBF :: 0x0001; // line buffered
-__SNBF :: 0x0002; // unbuffered
-__SRD :: 0x0004; // OK to read
-__SWR :: 0x0008; // OK to write
-// RD and WR are never simultaneously asserted
+__SLBF :: 0x0001;
+__SNBF :: 0x0002;
+__SRD :: 0x0004;
+__SWR :: 0x0008;
 __SRW :: 0x0010;
-__SEOF :: 0x0020; // found EOF
-__SERR :: 0x0040; // found error
-__SMBF :: 0x0080; // _buf is from malloc
-__SAPP :: 0x0100; // [fdopen]ed in append mode
-__SSTR :: 0x0200; // this is an sprintf/snprintf string
-__SOPT :: 0x0400; // do [fseek] optimisation
-__SNPT :: 0x0800; // do not do [fseek] optimisation
-__SOFF :: 0x1000; // set iff _offset is in fact correct
-__SMOD :: 0x2000; // true => fgetln modified _p text
-__SALC :: 0x4000; // allocate string space dynamically
-__SIGN :: 0x8000; // ignore this file in _fwalk
-// The following three definitions are for ANSI C, which took them from System V, which brilliantly
-// took internal interface macros and made them official arguments to [setvbuf], without renaming
-// them. Hence, these ugly _IOxxx names are *supposed* to appear in user code.
-//
-// Although numbered as their counterparts above, the implementation does not rely on this.
+__SEOF :: 0x0020;
+__SERR :: 0x0040;
+__SMBF :: 0x0080;
+__SAPP :: 0x0100;
+__SSTR :: 0x0200;
+__SOPT :: 0x0400;
+__SNPT :: 0x0800;
+__SOFF :: 0x1000;
+__SMOD :: 0x2000;
+__SALC :: 0x4000;
+__SIGN :: 0x8000;
 _IOFBF :: 0x0;
-_IOLBF :: 1; // setvbuf should set line buffered
-_IONBF :: 2; // setvbuf should set unbuffered
-BUFSIZ :: 1024; // size of buffer used by setbuf
+_IOLBF :: 1;
+_IONBF :: 2;
+BUFSIZ :: 1024;
 EOF :: -1;
-// must be == `_POSIX_STREAM_MAX` <limits.h>
 FOPEN_MAX :: 20;
-FILENAME_MAX :: 1024; // must be <= `PATH_MAX` <sys/syslimits.h>
+FILENAME_MAX :: 1024;
 P_tmpdir :: "/var/tmp/";
-L_tmpnam :: 1024; // XXX must be == `PATH_MAX`
+L_tmpnam :: 1024;
 TMP_MAX :: 308915776;
 _POSIX_VERSION :: 200112;
 _POSIX2_VERSION :: 200112;
 _POSIX_THREAD_KEYS_MAX :: 128;
-// access function
 F_OK :: 0x0;
-X_OK :: 1 << 0x0; // test for execute or search permission
-W_OK :: 1 << 1; // test for write permission
-R_OK :: 1 << 2; // test for read permission
-// Extended access functions. Note that we depend on these matching the definitions in sys/kauth.h,
-// but with the bits shifted left by 8.
+X_OK :: 1 << 0x0;
+W_OK :: 1 << 1;
+R_OK :: 1 << 2;
 _READ_OK :: 1 << 9;
-_WRITE_OK :: 1 << 10; // write file data / add file to directory
-_EXECUTE_OK :: 1 << 11; // execute file / search in directory
-_DELETE_OK :: 1 << 12; // delete file / delete directory
-_APPEND_OK :: 1 << 13; // append to file / add subdirectory to directory
-_RMFILE_OK :: 1 << 14; // - / remove file from directory
-_RATTR_OK :: 1 << 15; // read basic attributes
-_WATTR_OK :: 1 << 16; // write basic attributes
-_REXT_OK :: 1 << 17; // read extended attributes
-_WEXT_OK :: 1 << 18; // write extended attributes
-_RPERM_OK :: 1 << 19; // read permissions
-_WPERM_OK :: 1 << 20; // write permissions
-_CHOWN_OK :: 1 << 21; // change ownership
+_WRITE_OK :: 1 << 10;
+_EXECUTE_OK :: 1 << 11;
+_DELETE_OK :: 1 << 12;
+_APPEND_OK :: 1 << 13;
+_RMFILE_OK :: 1 << 14;
+_RATTR_OK :: 1 << 15;
+_WATTR_OK :: 1 << 16;
+_REXT_OK :: 1 << 17;
+_WEXT_OK :: 1 << 18;
+_RPERM_OK :: 1 << 19;
+_WPERM_OK :: 1 << 20;
+_CHOWN_OK :: 1 << 21;
 _ACCESS_EXTENDED_MASK :: 4193792;
-// whence values for lseek(2); renamed by POSIX 1003.1
 L_SET :: SEEK_SET;
 L_INCR :: SEEK_CUR;
 L_XTND :: SEEK_END;
 ACCESSX_MAX_DESCRIPTORS :: 100;
 ACCESSX_MAX_TABLESIZE :: 16 * 1024;
-// configurable pathname variables
 _PC_LINK_MAX :: 1;
 _PC_MAX_CANON :: 2;
 _PC_MAX_INPUT :: 3;
@@ -95,79 +83,78 @@ _PC_CASE_SENSITIVE :: 11;
 _PC_CASE_PRESERVING :: 12;
 _PC_EXTENDED_SECURITY_NP :: 13;
 _PC_AUTH_OPAQUE_NP :: 14;
-_PC_2_SYMLINKS :: 15; // Symlink supported in directory
-_PC_ALLOC_SIZE_MIN :: 16; // Minimum storage actually allocated
-_PC_ASYNC_IO :: 17; // Async I/O `[AIO]` supported?
-_PC_FILESIZEBITS :: 18; // # of bits to represent file size
-_PC_PRIO_IO :: 19; // Priority I/O `[PIO]` supported?
-_PC_REC_INCR_XFER_SIZE :: 20; // Recommended increment for next two
-_PC_REC_MAX_XFER_SIZE :: 21; // Recommended max file transfer size
-_PC_REC_MIN_XFER_SIZE :: 22; // Recommended min file transfer size
-_PC_REC_XFER_ALIGN :: 23; // Recommended buffer alignment
-_PC_SYMLINK_MAX :: 24; // Max # of bytes in symlink name
-_PC_SYNC_IO :: 25; // Sync I/O `[SIO]` supported?
-_PC_XATTR_SIZE_BITS :: 26; // # of bits to represent maximum xattr size
-_PC_MIN_HOLE_SIZE :: 27; // Recommended minimum hole size for sparse files
-// configurable system strings
+_PC_2_SYMLINKS :: 15;
+_PC_ALLOC_SIZE_MIN :: 16;
+_PC_ASYNC_IO :: 17;
+_PC_FILESIZEBITS :: 18;
+_PC_PRIO_IO :: 19;
+_PC_REC_INCR_XFER_SIZE :: 20;
+_PC_REC_MAX_XFER_SIZE :: 21;
+_PC_REC_MIN_XFER_SIZE :: 22;
+_PC_REC_XFER_ALIGN :: 23;
+_PC_SYMLINK_MAX :: 24;
+_PC_SYNC_IO :: 25;
+_PC_XATTR_SIZE_BITS :: 26;
+_PC_MIN_HOLE_SIZE :: 27;
 _CS_PATH :: 1;
-STDIN_FILENO :: 0x0; // standard input file descriptor
-STDOUT_FILENO :: 1; // standard output file descriptor
-STDERR_FILENO :: 2; // standard error file descriptor
-_XOPEN_VERSION :: 600; // `[XSI]`
-_XOPEN_XCU_VERSION :: 4; // Older standard
-_POSIX_ADVISORY_INFO :: -1; // `[ADV]`
-_POSIX_ASYNCHRONOUS_IO :: -1; // `[AIO]`
-_POSIX_BARRIERS :: -1; // `[BAR]`
+STDIN_FILENO :: 0x0;
+STDOUT_FILENO :: 1;
+STDERR_FILENO :: 2;
+_XOPEN_VERSION :: 600;
+_XOPEN_XCU_VERSION :: 4;
+_POSIX_ADVISORY_INFO :: -1;
+_POSIX_ASYNCHRONOUS_IO :: -1;
+_POSIX_BARRIERS :: -1;
 _POSIX_CHOWN_RESTRICTED :: 200112;
-_POSIX_CLOCK_SELECTION :: -1; // `[CS]`
-_POSIX_CPUTIME :: -1; // `[CPT]`
-_POSIX_FSYNC :: 200112; // `[FSC]`
+_POSIX_CLOCK_SELECTION :: -1;
+_POSIX_CPUTIME :: -1;
+_POSIX_FSYNC :: 200112;
 _POSIX_IPV6 :: 200112;
 _POSIX_JOB_CONTROL :: 200112;
-_POSIX_MAPPED_FILES :: 200112; // `[MF]`
-_POSIX_MEMLOCK :: -1; // `[ML]`
-_POSIX_MEMLOCK_RANGE :: -1; // `[MR]`
-_POSIX_MEMORY_PROTECTION :: 200112; // `[MPR]`
-_POSIX_MESSAGE_PASSING :: -1; // `[MSG]`
-_POSIX_MONOTONIC_CLOCK :: -1; // `[MON]`
+_POSIX_MAPPED_FILES :: 200112;
+_POSIX_MEMLOCK :: -1;
+_POSIX_MEMLOCK_RANGE :: -1;
+_POSIX_MEMORY_PROTECTION :: 200112;
+_POSIX_MESSAGE_PASSING :: -1;
+_POSIX_MONOTONIC_CLOCK :: -1;
 _POSIX_NO_TRUNC :: 200112;
-_POSIX_PRIORITIZED_IO :: -1; // `[PIO]`
-_POSIX_PRIORITY_SCHEDULING :: -1; // `[PS]`
-_POSIX_RAW_SOCKETS :: -1; // `[RS]`
-_POSIX_READER_WRITER_LOCKS :: 200112; // `[THR]`
-_POSIX_REALTIME_SIGNALS :: -1; // `[RTS]`
+_POSIX_PRIORITIZED_IO :: -1;
+_POSIX_PRIORITY_SCHEDULING :: -1;
+_POSIX_RAW_SOCKETS :: -1;
+_POSIX_READER_WRITER_LOCKS :: 200112;
+_POSIX_REALTIME_SIGNALS :: -1;
 _POSIX_REGEXP :: 200112;
-_POSIX_SAVED_IDS :: 200112; // XXX required
-_POSIX_SEMAPHORES :: -1; // `[SEM]`
-_POSIX_SHARED_MEMORY_OBJECTS :: -1; // `[SHM]`
+_POSIX_SAVED_IDS :: 200112;
+_POSIX_SEMAPHORES :: -1;
+_POSIX_SHARED_MEMORY_OBJECTS :: -1;
 _POSIX_SHELL :: 200112;
-_POSIX_SPAWN :: 200112; // `[SPN]`
-_POSIX_SPIN_LOCKS :: -1; // `[SPI]`
-_POSIX_SPORADIC_SERVER :: -1; // `[SS]`
-_POSIX_SYNCHRONIZED_IO :: -1; // `[SIO]`
-_POSIX_THREAD_ATTR_STACKADDR :: 200112; // `[TSA]`
-_POSIX_THREAD_ATTR_STACKSIZE :: 200112; // `[TSS]`
-_POSIX_THREAD_CPUTIME :: -1; // `[TCT]`
-_POSIX_THREAD_PRIO_INHERIT :: -1; // `[TPI]`
-_POSIX_THREAD_PRIO_PROTECT :: -1; // `[TPP]`
-_POSIX_THREAD_PRIORITY_SCHEDULING :: -1; // `[TPS]`
-_POSIX_THREAD_PROCESS_SHARED :: 200112; // `[TSH]`
-_POSIX_THREAD_SAFE_FUNCTIONS :: 200112; // `[TSF]`
-_POSIX_THREAD_SPORADIC_SERVER :: -1; // `[TSP]`
-_POSIX_THREADS :: 200112; // `[THR]`
-_POSIX_TIMEOUTS :: -1; // `[TMO]`
-_POSIX_TIMERS :: -1; // `[TMR]`
-_POSIX_TRACE :: -1; // `[TRC]`
-_POSIX_TRACE_EVENT_FILTER :: -1; // `[TEF]`
-_POSIX_TRACE_INHERIT :: -1; // `[TRI]`
-_POSIX_TRACE_LOG :: -1; // `[TRL]`
-_POSIX_TYPED_MEMORY_OBJECTS :: -1; // `[TYM]`
+_POSIX_SPAWN :: 200112;
+_POSIX_SPIN_LOCKS :: -1;
+_POSIX_SPORADIC_SERVER :: -1;
+_POSIX_SYNCHRONIZED_IO :: -1;
+_POSIX_THREAD_ATTR_STACKADDR :: 200112;
+_POSIX_THREAD_ATTR_STACKSIZE :: 200112;
+_POSIX_THREAD_CPUTIME :: -1;
+_POSIX_THREAD_PRIO_INHERIT :: -1;
+_POSIX_THREAD_PRIO_PROTECT :: -1;
+_POSIX_THREAD_PRIORITY_SCHEDULING :: -1;
+_POSIX_THREAD_PROCESS_SHARED :: 200112;
+_POSIX_THREAD_SAFE_FUNCTIONS :: 200112;
+_POSIX_THREAD_SPORADIC_SERVER :: -1;
+_POSIX_THREADS :: 200112;
+_POSIX_TIMEOUTS :: -1;
+_POSIX_TIMERS :: -1;
+_POSIX_TRACE :: -1;
+_POSIX_TRACE_EVENT_FILTER :: -1;
+_POSIX_TRACE_INHERIT :: -1;
+_POSIX_TRACE_LOG :: -1;
+_POSIX_TYPED_MEMORY_OBJECTS :: -1;
 _POSIX2_C_BIND :: 200112;
-_POSIX2_C_DEV :: 200112; // c99 command
+_POSIX2_C_DEV :: 200112;
 _POSIX2_CHAR_TERM :: 200112;
-_POSIX2_FORT_DEV :: -1; // fort77 command
+_POSIX2_FORT_DEV :: -1;
 _POSIX2_FORT_RUN :: 200112;
-_POSIX2_LOCALEDEF :: 200112; // localedef command
+_POSIX2_LOCALEDEF :: 200112;
 _POSIX2_PBS :: -1;
 _POSIX2_PBS_ACCOUNTING :: -1;
 _POSIX2_PBS_CHECKPOINT :: -1;
@@ -175,7 +162,7 @@ _POSIX2_PBS_LOCATE :: -1;
 _POSIX2_PBS_MESSAGE :: -1;
 _POSIX2_PBS_TRACK :: -1;
 _POSIX2_SW_DEV :: 200112;
-_POSIX2_UPE :: 200112; // XXXX no fc, newgrp, tabs
+_POSIX2_UPE :: 200112;
 __ILP32_OFF32 :: -1;
 __ILP32_OFFBIG :: -1;
 __LP64_OFF64 :: 1;
@@ -192,20 +179,18 @@ _V6_ILP32_OFF32 :: __ILP32_OFF32;
 _V6_ILP32_OFFBIG :: __ILP32_OFFBIG;
 _V6_LP64_OFF64 :: __LP64_OFF64;
 _V6_LPBIG_OFFBIG :: __LPBIG_OFFBIG;
-// Removed in Issue 7
 _XBS5_ILP32_OFF32 :: __ILP32_OFF32;
 _XBS5_ILP32_OFFBIG :: __ILP32_OFFBIG;
 _XBS5_LP64_OFF64 :: __LP64_OFF64;
 _XBS5_LPBIG_OFFBIG :: __LPBIG_OFFBIG;
 _XOPEN_CRYPT :: 1;
-_XOPEN_ENH_I18N :: 1; // XXX required
-_XOPEN_LEGACY :: -1; // no ftime gcvt, wcswcs
-_XOPEN_REALTIME :: -1; // no q'ed signals, `mq_*`
-_XOPEN_REALTIME_THREADS :: -1; // no `posix_spawn`, et. al.
+_XOPEN_ENH_I18N :: 1;
+_XOPEN_LEGACY :: -1;
+_XOPEN_REALTIME :: -1;
+_XOPEN_REALTIME_THREADS :: -1;
 _XOPEN_SHM :: 1;
-_XOPEN_STREAMS :: -1; // Issue 6
+_XOPEN_STREAMS :: -1;
 _XOPEN_UNIX :: 1;
-// configurable system variables
 _SC_ARG_MAX :: 1;
 _SC_CHILD_MAX :: 2;
 _SC_CLK_TCK :: 3;
@@ -252,7 +237,7 @@ _SC_AIO_MAX :: 43;
 _SC_AIO_PRIO_DELTA_MAX :: 44;
 _SC_DELAYTIMER_MAX :: 45;
 _SC_MQ_OPEN_MAX :: 46;
-_SC_MAPPED_FILES :: 47; // swap [_SC_PAGESIZE] vs. BSD
+_SC_MAPPED_FILES :: 47;
 _SC_RTSIG_MAX :: 48;
 _SC_SEM_NSEMS_MAX :: 49;
 _SC_SEM_VALUE_MAX :: 50;
@@ -316,15 +301,14 @@ _SC_IOV_MAX :: 56;
 _SC_PAGE_SIZE :: _SC_PAGESIZE;
 _SC_XOPEN_CRYPT :: 108;
 _SC_XOPEN_ENH_I18N :: 109;
-_SC_XOPEN_LEGACY :: 110; // Issue 6
-_SC_XOPEN_REALTIME :: 111; // Issue 6
-_SC_XOPEN_REALTIME_THREADS :: 112; // Issue 6
+_SC_XOPEN_LEGACY :: 110;
+_SC_XOPEN_REALTIME :: 111;
+_SC_XOPEN_REALTIME_THREADS :: 112;
 _SC_XOPEN_SHM :: 113;
-_SC_XOPEN_STREAMS :: 114; // Issue 6
+_SC_XOPEN_STREAMS :: 114;
 _SC_XOPEN_UNIX :: 115;
 _SC_XOPEN_VERSION :: 116;
 _SC_XOPEN_XCU_VERSION :: 121;
-// Removed in Issue 7
 _SC_XBS5_ILP32_OFF32 :: 122;
 _SC_XBS5_ILP32_OFFBIG :: 123;
 _SC_XBS5_LP64_OFF64 :: 124;
@@ -334,7 +318,6 @@ _SC_TRACE_EVENT_NAME_MAX :: 127;
 _SC_TRACE_NAME_MAX :: 128;
 _SC_TRACE_SYS_MAX :: 129;
 _SC_TRACE_USER_EVENT_MAX :: 130;
-// Removed in Issue 6
 _SC_PASS_MAX :: 131;
 _SC_PHYS_PAGES :: 200;
 _CS_POSIX_V6_ILP32_OFF32_CFLAGS :: 2;
@@ -350,7 +333,6 @@ _CS_POSIX_V6_LPBIG_OFFBIG_CFLAGS :: 11;
 _CS_POSIX_V6_LPBIG_OFFBIG_LDFLAGS :: 12;
 _CS_POSIX_V6_LPBIG_OFFBIG_LIBS :: 13;
 _CS_POSIX_V6_WIDTH_RESTRICTED_ENVS :: 14;
-// Removed in Issue 7
 _CS_XBS5_ILP32_OFF32_CFLAGS :: 20;
 _CS_XBS5_ILP32_OFF32_LDFLAGS :: 21;
 _CS_XBS5_ILP32_OFF32_LIBS :: 22;
@@ -370,219 +352,181 @@ _CS_XBS5_LPBIG_OFFBIG_LINTFLAGS :: 35;
 _CS_DARWIN_USER_DIR :: 65536;
 _CS_DARWIN_USER_TEMP_DIR :: 65537;
 _CS_DARWIN_USER_CACHE_DIR :: 65538;
-F_ULOCK :: 0x0; // unlock locked section
-F_LOCK :: 1; // lock a section for exclusive use
-F_TLOCK :: 2; // test and lock a section for exclusive use
-F_TEST :: 3; // test a section for locks by other procs
-SYNC_VOLUME_FULLSYNC :: 0x01; // Flush data and metadata to platter, not just to disk cache
-SYNC_VOLUME_WAIT :: 0x02; // Wait for sync to complete
-// open-only flags
+F_ULOCK :: 0x0;
+F_LOCK :: 1;
+F_TLOCK :: 2;
+F_TEST :: 3;
+SYNC_VOLUME_FULLSYNC :: 0x01;
+SYNC_VOLUME_WAIT :: 0x02;
 O_RDONLY :: 0x0000;
-O_WRONLY :: 0x0001; // open for writing only
-O_RDWR :: 0x0002; // open for reading and writing
-O_ACCMODE :: 0x0003; // mask for above modes
+O_WRONLY :: 0x0001;
+O_RDWR :: 0x0002;
+O_ACCMODE :: 0x0003;
 FREAD :: 0x00000001;
 FWRITE :: 0x00000002;
-O_NONBLOCK :: 0x00000004; // no delay
-O_APPEND :: 0x00000008; // set append mode
-O_SHLOCK :: 0x00000010; // open with shared file lock
-O_EXLOCK :: 0x00000020; // open with exclusive file lock
-O_ASYNC :: 0x00000040; // signal pgrp when data ready
-O_FSYNC :: O_SYNC; // source compatibility: do not use
-O_NOFOLLOW :: 0x00000100; // don't follow symlinks
-O_CREAT :: 0x00000200; // create if nonexistant
-O_TRUNC :: 0x00000400; // truncate to zero length
-O_EXCL :: 0x00000800; // error if already exists
-O_RESOLVE_BENEATH :: 0x00001000; // only for open(2), same value as FMARK
-O_EVTONLY :: 0x00008000; // descriptor requested for event notifications only
-O_NOCTTY :: 0x00020000; // don't assign controlling terminal
+O_NONBLOCK :: 0x00000004;
+O_APPEND :: 0x00000008;
+O_SHLOCK :: 0x00000010;
+O_EXLOCK :: 0x00000020;
+O_ASYNC :: 0x00000040;
+O_FSYNC :: O_SYNC;
+O_NOFOLLOW :: 0x00000100;
+O_CREAT :: 0x00000200;
+O_TRUNC :: 0x00000400;
+O_EXCL :: 0x00000800;
+O_RESOLVE_BENEATH :: 0x00001000;
+O_EVTONLY :: 0x00008000;
+O_NOCTTY :: 0x00020000;
 O_DIRECTORY :: 0x00100000;
-O_SYMLINK :: 0x00200000; // allow open of a symlink
-O_CLOEXEC :: 0x01000000; // implicitly set [FD_CLOEXEC]
-O_NOFOLLOW_ANY :: 0x20000000; // no symlinks allowed in path
-O_EXEC :: 0x40000000; // open file for execute only
-O_SEARCH :: O_EXEC | O_DIRECTORY; // open directory for search only
-// Descriptor value for the current working directory
+O_SYMLINK :: 0x00200000;
+O_CLOEXEC :: 0x01000000;
+O_NOFOLLOW_ANY :: 0x20000000;
+O_EXEC :: 0x40000000;
+O_SEARCH :: O_EXEC | O_DIRECTORY;
 AT_FDCWD :: -2;
-// Flags for the at functions
 AT_EACCESS :: 0x0010;
-AT_SYMLINK_NOFOLLOW :: 0x0020; // Act on the symlink itself not the target
-AT_SYMLINK_FOLLOW :: 0x0040; // Act on target of symlink
-AT_REMOVEDIR :: 0x0080; // Path refers to directory
-AT_REALDEV :: 0x0200; // Return real device inodes resides on for fstatat(2)
-AT_FDONLY :: 0x0400; // Use only the fd and Ignore the path for fstatat(2)
-AT_SYMLINK_NOFOLLOW_ANY :: 0x0800; // Path should not contain any symlinks
-// Data Protection Flags
+AT_SYMLINK_NOFOLLOW :: 0x0020;
+AT_SYMLINK_FOLLOW :: 0x0040;
+AT_REMOVEDIR :: 0x0080;
+AT_REALDEV :: 0x0200;
+AT_FDONLY :: 0x0400;
+AT_SYMLINK_NOFOLLOW_ANY :: 0x0800;
 O_DP_GETRAWENCRYPTED :: 0x0001;
 O_DP_GETRAWUNENCRYPTED :: 0x0002;
 O_DP_AUTHENTICATE :: 0x0004;
-// Descriptor value for [openat_authenticated_np] to skip authentication with another fd
 AUTH_OPEN_NOAUTHFD :: -1;
-FAPPEND :: O_APPEND; // kernel/compat
-FASYNC :: O_ASYNC; // kernel/compat
-FFSYNC :: O_FSYNC; // kernel
-FFDSYNC :: O_DSYNC; // kernel
-FNONBLOCK :: O_NONBLOCK; // kernel
-FNDELAY :: O_NONBLOCK; // compat
-O_NDELAY :: O_NONBLOCK; // compat
+FAPPEND :: O_APPEND;
+FASYNC :: O_ASYNC;
+FFSYNC :: O_FSYNC;
+FFDSYNC :: O_DSYNC;
+FNONBLOCK :: O_NONBLOCK;
+FNDELAY :: O_NONBLOCK;
+O_NDELAY :: O_NONBLOCK;
 CPF_OVERWRITE :: 0x0001;
 CPF_IGNORE_MODE :: 0x0002;
 CPF_MASK :: CPF_OVERWRITE | CPF_IGNORE_MODE;
-// command values
 F_DUPFD :: 0x0;
-F_GETFD :: 1; // get file descriptor flags
-F_SETFD :: 2; // set file descriptor flags
-F_GETFL :: 3; // get file status flags
-F_SETFL :: 4; // set file status flags
-F_GETOWN :: 5; // get SIGIO/SIGURG proc/pgrp
-F_SETOWN :: 6; // set SIGIO/SIGURG proc/pgrp
-F_GETLK :: 7; // get record locking information
-F_SETLK :: 8; // set record locking information
-F_SETLKW :: 9; // [F_SETLK]; wait if blocked
-F_SETLKWTIMEOUT :: 10; // [F_SETLK]; wait if blocked, return on timeout
+F_GETFD :: 1;
+F_SETFD :: 2;
+F_GETFL :: 3;
+F_SETFL :: 4;
+F_GETOWN :: 5;
+F_SETOWN :: 6;
+F_GETLK :: 7;
+F_SETLK :: 8;
+F_SETLKW :: 9;
+F_SETLKWTIMEOUT :: 10;
 F_FLUSH_DATA :: 40;
-F_CHKCLEAN :: 41; // Used for regression test
-F_PREALLOCATE :: 42; // Preallocate storage
-F_SETSIZE :: 43; // Truncate a file. Equivalent to calling truncate(2)
-F_RDADVISE :: 44; // Issue an advisory read async with no copy to user
-F_RDAHEAD :: 45; // turn read ahead off/on for this fd
-// 46,47 used to be `F_READBOOTSTRAP` and `F_WRITEBOOTSTRAP`
+F_CHKCLEAN :: 41;
+F_PREALLOCATE :: 42;
+F_SETSIZE :: 43;
+F_RDADVISE :: 44;
+F_RDAHEAD :: 45;
 F_NOCACHE :: 48;
-F_LOG2PHYS :: 49; // file offset to device offset
-F_GETPATH :: 50; // return the full path of the fd
-F_FULLFSYNC :: 51; // fsync + ask the drive to flush to the media
-F_PATHPKG_CHECK :: 52; // find which component (if any) is a package
-F_FREEZE_FS :: 53; // "freeze" all fs operations
-F_THAW_FS :: 54; // "thaw" all fs operations
-F_GLOBAL_NOCACHE :: 55; // turn data caching off/on (globally) for this file
-F_ADDSIGS :: 59; // add detached signatures
-F_ADDFILESIGS :: 61; // add signature from same file (used by dyld for shared libs)
-F_NODIRECT :: 62; // used in conjunction with [F_NOCACHE] to indicate that DIRECT, synchonous writes
-// should not be used (i.e. its ok to temporaily create cached pages)
+F_LOG2PHYS :: 49;
+F_GETPATH :: 50;
+F_FULLFSYNC :: 51;
+F_PATHPKG_CHECK :: 52;
+F_FREEZE_FS :: 53;
+F_THAW_FS :: 54;
+F_GLOBAL_NOCACHE :: 55;
+F_ADDSIGS :: 59;
+F_ADDFILESIGS :: 61;
+F_NODIRECT :: 62;
 F_GETPROTECTIONCLASS :: 63;
-F_SETPROTECTIONCLASS :: 64; // Set the protection class of a file for the EA, requires int
-F_LOG2PHYS_EXT :: 65; // file offset to device offset, extended
-// See man fcntl(2) [F_GETLK] Similar to [F_GETLK] but in addition `l_pid` is treated as an input
-// parameter which is used as a matching value when searching locks on the file so that only locks
-// owned by the process with pid `l_pid` are returned. However, any flock(2) type lock will also be
-// found with the returned value of `l_pid` set to -1 (as with [F_GETLK]).
+F_SETPROTECTIONCLASS :: 64;
+F_LOG2PHYS_EXT :: 65;
 F_GETLKPID :: 66;
-// See [F_DUPFD_CLOEXEC] below for 67
 F_SETBACKINGSTORE :: 70;
-F_GETPATH_MTMINFO :: 71; // return the full path of the FD, but error in specific mtmd circumstances
-F_GETCODEDIR :: 72; // Returns the code directory, with associated hashes, to the caller
-F_SETNOSIGPIPE :: 73; // No SIGPIPE generated on EPIPE
-F_GETNOSIGPIPE :: 74; // Status of SIGPIPE for this fd
-F_TRANSCODEKEY :: 75; // For some cases, we need to rewrap the key for AKS/MKB
-F_SINGLE_WRITER :: 76; // file being written to a by single writer... if throttling enabled, writes
-// may be broken into smaller chunks with throttling in between
+F_GETPATH_MTMINFO :: 71;
+F_GETCODEDIR :: 72;
+F_SETNOSIGPIPE :: 73;
+F_GETNOSIGPIPE :: 74;
+F_TRANSCODEKEY :: 75;
+F_SINGLE_WRITER :: 76;
 F_GETPROTECTIONLEVEL :: 77;
-F_FINDSIGS :: 78; // Add detached code signatures (used by dyld for shared libs)
-F_ADDFILESIGS_FOR_DYLD_SIM :: 83; // Add signature from same file, only if it is signed by Apple (used by dyld for simulator)
-F_BARRIERFSYNC :: 85; // fsync + issue barrier to drive
-F_OFD_SETLK :: 90; // Acquire or release open file description lock
-F_OFD_SETLKW :: 91; // (as [F_OFD_SETLK] but blocking if conflicting lock)
-F_OFD_GETLK :: 92; // Examine OFD lock
-F_OFD_SETLKWTIMEOUT :: 93; // (as [F_OFD_SETLKW] but return if timeout)
-F_ADDFILESIGS_RETURN :: 97; // Add signature from same file, return end offset in structure on success
-F_CHECK_LV :: 98; // Check if Library Validation allows this Mach-O file to be mapped into the calling process
-F_PUNCHHOLE :: 99; // Deallocate a range of the file
-F_TRIM_ACTIVE_FILE :: 100; // Trim an active file
-F_SPECULATIVE_READ :: 101; // Asynchronous advisory read fcntl for regular and compressed file
-F_GETPATH_NOFIRMLINK :: 102; // return the full path without firmlinks of the fd
-F_ADDFILESIGS_INFO :: 103; // Add signature from same file, return information
-F_ADDFILESUPPL :: 104; // Add supplemental signature from same file with fd reference to original
-F_GETSIGSINFO :: 105; // Look up code signature information attached to a file or slice
-F_SETLEASE :: 106; // Acquire or release lease
-F_GETLEASE :: 107; // Retrieve lease information
-F_TRANSFEREXTENTS :: 110; // Transfer allocated extents beyond leof to a different file
-F_ATTRIBUTION_TAG :: 111; // Based on flags, query/set/delete a file's attribution tag
-F_ADDSIGS_MAIN_BINARY :: 113; // add detached signatures for main binary -- development only
-// FS-specific [fcntl]'s numbers begin at 0x00010000 and go up
+F_FINDSIGS :: 78;
+F_ADDFILESIGS_FOR_DYLD_SIM :: 83;
+F_BARRIERFSYNC :: 85;
+F_OFD_SETLK :: 90;
+F_OFD_SETLKW :: 91;
+F_OFD_GETLK :: 92;
+F_OFD_SETLKWTIMEOUT :: 93;
+F_ADDFILESIGS_RETURN :: 97;
+F_CHECK_LV :: 98;
+F_PUNCHHOLE :: 99;
+F_TRIM_ACTIVE_FILE :: 100;
+F_SPECULATIVE_READ :: 101;
+F_GETPATH_NOFIRMLINK :: 102;
+F_ADDFILESIGS_INFO :: 103;
+F_ADDFILESUPPL :: 104;
+F_GETSIGSINFO :: 105;
+F_SETLEASE :: 106;
+F_GETLEASE :: 107;
+F_TRANSFEREXTENTS :: 110;
+F_ATTRIBUTION_TAG :: 111;
+F_ADDSIGS_MAIN_BINARY :: 113;
 FCNTL_FS_SPECIFIC_BASE :: 0x00010000;
-F_DUPFD_CLOEXEC :: 67; // mark the dup with [FD_CLOEXEC]
-// file descriptor flags ([F_GETFD], [F_SETFD])
+F_DUPFD_CLOEXEC :: 67;
 FD_CLOEXEC :: 1;
-// record locking flags ([F_GETLK], [F_SETLK], [F_SETLKW])
 F_RDLCK :: 1;
-F_UNLCK :: 2; // unlock
-F_WRLCK :: 3; // exclusive or write lock
-// allocate flags ([F_PREALLOCATE])
+F_UNLCK :: 2;
+F_WRLCK :: 3;
 F_ALLOCATECONTIG :: 0x00000002;
-F_ALLOCATEALL :: 0x00000004; // allocate all requested space or no space at all
-F_ALLOCATEPERSIST :: 0x00000008; // do not free space upon close(2)
-// Position Modes (`fst_posmode`) for [F_PREALLOCATE]
+F_ALLOCATEALL :: 0x00000004;
+F_ALLOCATEPERSIST :: 0x00000008;
 F_PEOFPOSMODE :: 3;
-// we can keep them in sync should we desire
 F_VOLPOSMODE :: 4;
-// detached code signatures data type - information passed by user to system used by [F_ADDSIGS] and
-// [F_ADDFILESIGS]. [F_ADDFILESIGS] is a shortcut for files that contain their own signature and
-// doesn't require mapping of the file in order to load the signature.
 USER_FSIGNATURES_CDHASH_LEN :: 20;
-// At this time [F_GETSIGSINFO] can only indicate platformness. As additional requestable
-// information is defined, new keys will be added and the [fgetsigsinfo_t] structure will be
-// lengthened to add space for the additional information
 GETSIGSINFO_PLATFORM_BINARY :: 1;
-// lock operations for flock(2)
 LOCK_SH :: 0x01;
-LOCK_EX :: 0x02; // exclusive file lock
-LOCK_NB :: 0x04; // don't block when locking
-LOCK_UN :: 0x08; // unlock file
-// [fattributiontag_t] used by [F_ATTRIBUTION_TAG]
+LOCK_EX :: 0x02;
+LOCK_NB :: 0x04;
+LOCK_UN :: 0x08;
 ATTRIBUTION_NAME_MAX :: 255;
-// `ft_flags` ([F_ATTRIBUTION_TAG])
 F_CREATE_TAG :: 0x00000001;
 F_DELETE_TAG :: 0x00000002;
 F_QUERY_TAG :: 0x00000004;
-O_POPUP :: cast(u32) (0x80000000); // force window to popup on open
-O_ALERT :: 0x20000000; // small, clean popup window
-// XXX backwards compatibility
+O_POPUP :: cast(u32) (0x80000000);
+O_ALERT :: 0x20000000;
 FILESEC_GUID :: 3;
 _FILESEC_UNSET_PROPERTY :: cast(*void) 0x0;
 _FILESEC_REMOVE_ACL :: cast(*void) 1;
-// 0777 7777
 ACCESSPERMS :: S_IRWXU | S_IRWXG | S_IRWXO;
-// 7777
 ALLPERMS :: S_ISUID | S_ISGID | S_ISTXT | S_IRWXU | S_IRWXG | S_IRWXO;
-// 0666
 DEFFILEMODE :: S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP | S_IROTH | S_IWOTH;
-S_BLKSIZE :: 512; // block size used in the stat struct
-UF_SETTABLE :: 0x0000ffff; // mask of owner changeable flags
-UF_NODUMP :: 0x00000001; // do not dump file
-UF_IMMUTABLE :: 0x00000002; // file may not be changed
-UF_APPEND :: 0x00000004; // writes to file may only append
-UF_OPAQUE :: 0x00000008; // directory is opaque wrt. union
-UF_COMPRESSED :: 0x00000020; // file is compressed (some file-systems)
-// `UF_TRACKED` is used for dealing with document IDs. We no longer issue notifications for deletes
-// or renames for files which have `UF_TRACKED` set.
+S_BLKSIZE :: 512;
+UF_SETTABLE :: 0x0000ffff;
+UF_NODUMP :: 0x00000001;
+UF_IMMUTABLE :: 0x00000002;
+UF_APPEND :: 0x00000004;
+UF_OPAQUE :: 0x00000008;
+UF_COMPRESSED :: 0x00000020;
 UF_TRACKED :: 0x00000040;
-// entitlement required for reading and writing
 UF_DATAVAULT :: 0x00000080;
-// hint that this item should not be displayed in a GUI
 UF_HIDDEN :: 0x00008000;
-SF_SUPPORTED :: 0x009f0000; // mask of superuser supported flags
-SF_SETTABLE :: 0x3fff0000; // mask of superuser changeable flags
-SF_SYNTHETIC :: cast(u32) (0xc0000000); // mask of system read-only synthetic flags
-SF_ARCHIVED :: 0x00010000; // file is archived
-SF_IMMUTABLE :: 0x00020000; // file may not be changed
-SF_APPEND :: 0x00040000; // writes to file may only append
-SF_RESTRICTED :: 0x00080000; // entitlement required for writing
-SF_NOUNLINK :: 0x00100000; // Item may not be removed, renamed or mounted on
-SF_FIRMLINK :: 0x00800000; // file is a firmlink
-SF_DATALESS :: 0x40000000; // file is dataless object
-EF_MAY_SHARE_BLOCKS :: 0x00000001; // file may share blocks with another file
-EF_NO_XATTRS :: 0x00000002; // file has no xattrs at all
-EF_IS_SYNC_ROOT :: 0x00000004; // file is a sync root for iCloud
-EF_IS_PURGEABLE :: 0x00000008; // file is purgeable
-EF_IS_SPARSE :: 0x00000010; // file has at least one sparse region
-EF_IS_SYNTHETIC :: 0x00000020; // a synthetic directory/symlink
-EF_SHARES_ALL_BLOCKS :: 0x00000040; // file shares all of its blocks with another file
+SF_SUPPORTED :: 0x009f0000;
+SF_SETTABLE :: 0x3fff0000;
+SF_SYNTHETIC :: cast(u32) (0xc0000000);
+SF_ARCHIVED :: 0x00010000;
+SF_IMMUTABLE :: 0x00020000;
+SF_APPEND :: 0x00040000;
+SF_RESTRICTED :: 0x00080000;
+SF_NOUNLINK :: 0x00100000;
+SF_FIRMLINK :: 0x00800000;
+SF_DATALESS :: 0x40000000;
+EF_MAY_SHARE_BLOCKS :: 0x00000001;
+EF_NO_XATTRS :: 0x00000002;
+EF_IS_SYNC_ROOT :: 0x00000004;
+EF_IS_PURGEABLE :: 0x00000008;
+EF_IS_SPARSE :: 0x00000010;
+EF_IS_SYNTHETIC :: 0x00000020;
+EF_SHARES_ALL_BLOCKS :: 0x00000040;
 UTIME_NOW :: -1;
 UTIME_OMIT :: -2;
 __DARWIN_MAXNAMLEN :: 255;
 __DARWIN_MAXPATHLEN :: 1024;
 MAXNAMLEN :: __DARWIN_MAXNAMLEN;
-// File types
 DT_UNKNOWN :: 0x0;
 DT_FIFO :: 1;
 DT_CHR :: 2;
@@ -592,138 +536,27 @@ DT_REG :: 8;
 DT_LNK :: 10;
 DT_SOCK :: 12;
 DT_WHT :: 14;
-// definitions for library routines operating on directories.
 DIRBLKSIZ :: 1024;
-DTF_HIDEW :: 0x0001; // hide whiteout entries
-DTF_NODUP :: 0x0002; // don't return duplicate names
-DTF_REWIND :: 0x0004; // rewind after reading union stack
-__DTF_READALL :: 0x0008; // everything has been read
-__DTF_SKIPREAD :: 0x0010; // assume internal buffer is populated
-__DTF_ATEND :: 0x0020; // there's nothing more to read in the kernel
+DTF_HIDEW :: 0x0001;
+DTF_NODUP :: 0x0002;
+DTF_REWIND :: 0x0004;
+__DTF_READALL :: 0x0008;
+__DTF_SKIPREAD :: 0x0010;
+__DTF_ATEND :: 0x0020;
 FSOPT_NOFOLLOW :: 0x00000001;
 FSOPT_NOINMEMUPDATE :: 0x00000002;
 FSOPT_REPORT_FULLSIZE :: 0x00000004;
-// The following option only valid when requesting [ATTR_CMN_RETURNED_ATTRS]
 FSOPT_PACK_INVAL_ATTRS :: 0x00000008;
 FSOPT_ATTR_CMN_EXTENDED :: 0x00000020;
 FSOPT_RETURN_REALDEV :: 0x00000200;
 FSOPT_NOFOLLOW_ANY :: 0x00000800;
-// we currently aren't anywhere near this amount for a valid fssearchblock.sizeofsearchparams1 or
-// fssearchblock.sizeofsearchparams2 but we put a sanity check in to avoid abuse of the value passed
-// in from user land.
 SEARCHFS_MAX_SEARCHPARMS :: 4096;
 ATTR_BIT_MAP_COUNT :: 5;
 VOL_CAPABILITIES_FORMAT :: 0x0;
 VOL_CAPABILITIES_INTERFACES :: 1;
 VOL_CAPABILITIES_RESERVED1 :: 2;
 VOL_CAPABILITIES_RESERVED2 :: 3;
-// XXX this value needs to be raised - 3893388
 ATTR_MAX_BUFFER :: 8192;
-// `VOL_CAP_FMT_PERSISTENTOBJECTIDS`: When set, the volume has object IDs that are persistent
-// (retain their values even when the volume is unmounted and remounted), and a file or directory
-// can be looked up by ID. Volumes that support VolFS and can support Carbon File ID references
-// should set this bit.
-//
-// [VOL_CAP_FMT_SYMBOLICLINKS]: When set, the volume supports symbolic links. The [symlink],
-// [readlink], and [lstat] calls all use this symbolic link.
-//
-// [VOL_CAP_FMT_HARDLINKS]: When set, the volume supports hard links. The [link] call creates hard
-// links.
-//
-// [VOL_CAP_FMT_JOURNAL]: When set, the volume is capable of supporting a journal used to speed
-// recovery in case of unplanned shutdown (such as a power outage or crash). This bit does not
-// necessarily mean the volume is actively using a journal for recovery.
-//
-// [VOL_CAP_FMT_JOURNAL_ACTIVE]: When set, the volume is currently using a journal for use in
-// speeding recovery after an unplanned shutdown. This bit can be set only if [VOL_CAP_FMT_JOURNAL]
-// is also set.
-//
-// [VOL_CAP_FMT_NO_ROOT_TIMES]: When set, the volume format does not store reliable times for the
-// root directory, so you should not depend on them to detect changes, etc.
-//
-// [VOL_CAP_FMT_SPARSE_FILES]: When set, the volume supports sparse files. That is, files which can
-// have "holes" that have never been written to, and are not allocated on disk. Sparse files may
-// have an allocated size that is less than the file's logical length.
-//
-// [VOL_CAP_FMT_ZERO_RUNS]: For security reasons, parts of a file (runs) that have never been
-// written to must appear to contain zeroes. When this bit is set, the volume keeps track of
-// allocated but unwritten runs of a file so that it can substitute zeroes without actually writing
-// zeroes to the media. This provides performance similar to sparse files, but not the space
-// savings.
-//
-// [VOL_CAP_FMT_CASE_SENSITIVE]: When set, file and directory names are case sensitive (upper and
-// lower case are different). When clear, an upper case character is equivalent to a lower case
-// character, and you can't have two names that differ solely in the case of the characters.
-//
-// [VOL_CAP_FMT_CASE_PRESERVING]: When set, file and directory names preserve the difference between
-// upper and lower case. If clear, the volume may change the case of some characters (typically
-// making them all upper or all lower case). A volume that sets [VOL_CAP_FMT_CASE_SENSITIVE] should
-// also set [VOL_CAP_FMT_CASE_PRESERVING].
-//
-// [VOL_CAP_FMT_FAST_STATFS]: This bit is used as a hint to upper layers (especially Carbon) that
-// `statfs()` is fast enough that its results need not be cached by those upper layers. A volume
-// that caches the statfs information in its in-memory structures should set this bit. A volume that
-// must always read from disk or always perform a network transaction should not set this bit.
-//
-// [VOL_CAP_FMT_2TB_FILESIZE]: If this bit is set the volume format supports file sizes larger than
-// 4GB, and potentially up to 2TB; it does not indicate whether the filesystem supports files larger
-// than that.
-//
-// [VOL_CAP_FMT_OPENDENYMODES]: When set, the volume supports open deny modes (e.g. "open for read
-// write, deny write"; effectively, mandatory file locking based on open modes).
-//
-// [VOL_CAP_FMT_HIDDEN_FILES]: When set, the volume supports the [UF_HIDDEN] file flag, and the
-// [UF_HIDDEN] flag is mapped to that volume's native "hidden" or "invisible" bit (which may be the
-// invisible bit from the Finder Info extended attribute).
-//
-// [VOL_CAP_FMT_PATH_FROM_ID]: When set, the volume supports the ability to derive a pathname to the
-// root of the file system given only the id of an object. This also implies that object ids on this
-// file system are persistent and not recycled. This is a very specialized capability and it is
-// assumed that most file systems will not support it. Its use is for legacy non-posix APIs like
-// ResolveFileIDRef.
-//
-// [VOL_CAP_FMT_NO_VOLUME_SIZES]: When set, the volume does not support returning values for total
-// data blocks, available blocks, or free blocks (as in `f_blocks`, `f_bavail`, or `f_bfree` in
-// "struct statfs"). Historically, those values were set to 0xFFFFFFFF for volumes that did not
-// support them.
-//
-// [VOL_CAP_FMT_DECMPFS_COMPRESSION]: When set, the volume supports transparent decompression of
-// compressed files using decmpfs.
-//
-// [VOL_CAP_FMT_64BIT_OBJECT_IDS]: When set, the volume uses object IDs that are 64-bit. This means
-// that [ATTR_CMN_FILEID] and [ATTR_CMN_PARENTID] are the only legitimate attributes for obtaining
-// object IDs from this volume and the 32-bit `fid_objno` fields of the `fsobj_id_t` returned by
-// [ATTR_CMN_OBJID], `ATTR_CMN_OBJPERMID`, and [ATTR_CMN_PAROBJID] are undefined.
-//
-// [VOL_CAP_FMT_DIR_HARDLINKS]: When set, the volume supports directory hard links.
-//
-// [VOL_CAP_FMT_DOCUMENT_ID]: When set, the volume supports document IDs (an ID which persists
-// across object ID changes) for document revisions.
-//
-// [VOL_CAP_FMT_WRITE_GENERATION_COUNT]: When set, the volume supports write generation counts (a
-// count of how many times an object has been modified)
-//
-// [VOL_CAP_FMT_NO_IMMUTABLE_FILES]: When set, the volume does not support setting the
-// [UF_IMMUTABLE] flag.
-//
-// [VOL_CAP_FMT_NO_PERMISSIONS]: When set, the volume does not support setting permissions.
-//
-// [VOL_CAP_FMT_SHARED_SPACE]: When set, the volume supports sharing space with other filesystems
-// i.e. multiple logical filesystems can exist in the same "partition". An implication of this is
-// that the filesystem which sets this capability treats waitfor arguments to `VFS_SYNC` as bit
-// flags.
-//
-// [VOL_CAP_FMT_VOL_GROUPS]: When set, this volume is part of a volume-group that implies multiple
-// volumes must be mounted in order to boot and root the operating system. Typically, this means a
-// read-only system volume and a writable data volume.
-//
-// [VOL_CAP_FMT_SEALED]: When set, this volume is cryptographically sealed. Any modifications to
-// volume data or metadata will be detected and may render the volume unusable.
-//
-// [VOL_CAP_FMT_CLONE_MAPPING]: When set, this volume supports full clone tracking. See
-// [ATTR_CMNEXT_CLONE_REFCNT] and [ATTR_CMNEXT_CLONEID] for more details. Other features like
-// extended directory statistics, for fast directory sizing, and attribution tags may be supported
-// as well. See [VOL_CAP_INT_ATTRIBUTION_TAG] for more details related to tagging.
 VOL_CAP_FMT_PERSISTENTOBJECTIDS :: 0x00000001;
 VOL_CAP_FMT_SYMBOLICLINKS :: 0x00000002;
 VOL_CAP_FMT_HARDLINKS :: 0x00000004;
@@ -751,69 +584,6 @@ VOL_CAP_FMT_SHARED_SPACE :: 0x00800000;
 VOL_CAP_FMT_VOL_GROUPS :: 0x01000000;
 VOL_CAP_FMT_SEALED :: 0x02000000;
 VOL_CAP_FMT_CLONE_MAPPING :: 0x04000000;
-// `VOL_CAP_INT_SEARCHFS`: When set, the volume implements the [searchfs] system call (the
-// `vnop_searchfs` vnode operation).
-//
-// [VOL_CAP_INT_ATTRLIST]: When set, the volume implements the [getattrlist] and [setattrlist]
-// system calls (`vnop_getattrlist` and `vnop_setattrlist` vnode operations) for the volume, files,
-// and directories. The volume may or may not implement the `readdirattr()` system call. XXX Is
-// there any minimum set of attributes that should be supported? To determine the set of supported
-// attributes, get the [ATTR_VOL_ATTRIBUTES] attribute of the volume.
-//
-// [VOL_CAP_INT_NFSEXPORT]: When set, the volume implements exporting of NFS volumes.
-//
-// [VOL_CAP_INT_READDIRATTR]: When set, the volume implements the `readdirattr()` system call
-// (`vnop_readdirattr` vnode operation).
-//
-// [VOL_CAP_INT_EXCHANGEDATA]: When set, the volume implements the [exchangedata] system call
-// (`VNOP_EXCHANGE` vnode operation).
-//
-// [VOL_CAP_INT_COPYFILE]: When set, the volume implements the `VOP_COPYFILE` vnode operation. (XXX
-// There should be a `copyfile()` system call in <unistd.h>.)
-//
-// [VOL_CAP_INT_ALLOCATE]: When set, the volume implements the `VNOP_ALLOCATE` vnode operation,
-// which means it implements the [F_PREALLOCATE] selector of fcntl(2).
-//
-// [VOL_CAP_INT_VOL_RENAME]: When set, the volume implements the [ATTR_VOL_NAME] attribute for both
-// [getattrlist] and [setattrlist]. The volume can be renamed by setting [ATTR_VOL_NAME] with
-// [setattrlist].
-//
-// [VOL_CAP_INT_ADVLOCK]: When set, the volume implements POSIX style byte range locks via
-// `vnop_advlock` (accessible from fcntl(2)).
-//
-// [VOL_CAP_INT_FLOCK]: When set, the volume implements whole-file flock(2) style locks via
-// `vnop_advlock`. This includes the [O_EXLOCK] and [O_SHLOCK] flags of the open(2) call.
-//
-// [VOL_CAP_INT_EXTENDED_SECURITY]: When set, the volume implements extended security (ACLs).
-//
-// [VOL_CAP_INT_USERACCESS]: When set, the volume supports the [ATTR_CMN_USERACCESS] attribute (used
-// to get the user's access mode to the file).
-//
-// [VOL_CAP_INT_MANLOCK]: When set, the volume supports AFP-style mandatory byte range locks via an
-// `ioctl()`.
-//
-// [VOL_CAP_INT_EXTENDED_ATTR]: When set, the volume implements native extended attribues.
-//
-// [VOL_CAP_INT_NAMEDSTREAMS]: When set, the volume supports native named streams.
-//
-// [VOL_CAP_INT_CLONE]: When set, the volume supports clones.
-//
-// [VOL_CAP_INT_SNAPSHOT]: When set, the volume supports snapshots.
-//
-// [VOL_CAP_INT_RENAME_SWAP]: When set, the volume supports swapping file system objects.
-//
-// [VOL_CAP_INT_RENAME_EXCL]: When set, the volume supports an exclusive rename operation.
-//
-// [VOL_CAP_INT_RENAME_OPENFAIL]: When set, the volume may fail rename operations on files that are
-// open.
-//
-// [VOL_CAP_INT_RENAME_SECLUDE]: When set, the volume supports a seclude rename operation.
-//
-// [VOL_CAP_INT_ATTRIBUTION_TAG]: When set, the volume supports establishing an owner relationship
-// between a file (excluding small files) and a process on the first read/write/truncate/clone
-// operation.
-//
-// [VOL_CAP_INT_PUNCHHOLE]: When set, the volume supports the [F_PUNCHHOLE] fcntl.
 VOL_CAP_INT_SEARCHFS :: 0x00000001;
 VOL_CAP_INT_ATTRLIST :: 0x00000002;
 VOL_CAP_INT_NFSEXPORT :: 0x00000004;
@@ -856,10 +626,6 @@ ATTR_CMN_OWNERID :: 0x00008000;
 ATTR_CMN_GRPID :: 0x00010000;
 ATTR_CMN_ACCESSMASK :: 0x00020000;
 ATTR_CMN_FLAGS :: 0x00040000;
-// The following were defined as: #define [ATTR_CMN_NAMEDATTRCOUNT] 0x00080000 #define
-// [ATTR_CMN_NAMEDATTRLIST] 0x00100000 These bits have been salvaged for use as: #define
-// `ATTR_CMN_GEN_COUNT` 0x00080000 #define [ATTR_CMN_DOCUMENT_ID] 0x00100000 They can only be used
-// with the [FSOPT_ATTR_CMN_EXTENDED] option flag.
 ATTR_CMN_GEN_COUNT :: 0x00080000;
 ATTR_CMN_DOCUMENT_ID :: 0x00100000;
 ATTR_CMN_USERACCESS :: 0x00200000;
@@ -872,22 +638,8 @@ ATTR_CMN_FULLPATH :: 0x08000000;
 ATTR_CMN_ADDEDTIME :: 0x10000000;
 ATTR_CMN_ERROR :: 0x20000000;
 ATTR_CMN_DATA_PROTECT_FLAGS :: 0x40000000;
-// `ATTR_CMN_RETURNED_ATTRS` is only valid with getattrlist(2) and getattrlistbulk(2). It is always
-// the first attribute in the return buffer.
 ATTR_CMN_RETURNED_ATTRS :: cast(u32) (0x80000000);
 ATTR_CMN_VALIDMASK :: cast(u32) (0xffffffff);
-// The settable `ATTR_CMN_*` attributes include the following: [ATTR_CMN_SCRIPT] [ATTR_CMN_CRTIME]
-// [ATTR_CMN_MODTIME] [ATTR_CMN_CHGTIME]
-//
-// [ATTR_CMN_ACCTIME] [ATTR_CMN_BKUPTIME] [ATTR_CMN_FNDRINFO] [ATTR_CMN_OWNERID]
-//
-// [ATTR_CMN_GRPID] [ATTR_CMN_ACCESSMASK] [ATTR_CMN_FLAGS]
-//
-// [ATTR_CMN_EXTENDED_SECURITY] [ATTR_CMN_UUID]
-//
-// [ATTR_CMN_GRPUUID]
-//
-// [ATTR_CMN_DATA_PROTECT_FLAGS]
 ATTR_CMN_SETMASK :: 0x51C7FF00;
 ATTR_CMN_VOLSETMASK :: 0x00006700;
 ATTR_VOL_FSTYPE :: 0x00000001;
@@ -919,17 +671,13 @@ ATTR_VOL_RESERVED_SIZE :: 0x20000000;
 ATTR_VOL_ATTRIBUTES :: 0x40000000;
 ATTR_VOL_INFO :: cast(u32) (0x80000000);
 ATTR_VOL_VALIDMASK :: cast(u32) (0xf0ffffff);
-// The list of settable `ATTR_VOL_*` attributes include the following: [ATTR_VOL_NAME]
-// [ATTR_VOL_INFO]
 ATTR_VOL_SETMASK :: cast(u32) (0x80002000);
-// File/directory attributes:
 ATTR_DIR_LINKCOUNT :: 0x00000001;
 ATTR_DIR_ENTRYCOUNT :: 0x00000002;
 ATTR_DIR_MOUNTSTATUS :: 0x00000004;
 ATTR_DIR_ALLOCSIZE :: 0x00000008;
 ATTR_DIR_IOBLOCKSIZE :: 0x00000010;
 ATTR_DIR_DATALENGTH :: 0x00000020;
-// [ATTR_DIR_MOUNTSTATUS] Flags:
 DIR_MNTSTATUS_MNTPOINT :: 0x00000001;
 DIR_MNTSTATUS_TRIGGER :: 0x00000002;
 ATTR_DIR_VALIDMASK :: 0x0000003f;
@@ -946,9 +694,7 @@ ATTR_FILE_DATAALLOCSIZE :: 0x00000400;
 ATTR_FILE_RSRCLENGTH :: 0x00001000;
 ATTR_FILE_RSRCALLOCSIZE :: 0x00002000;
 ATTR_FILE_VALIDMASK :: 0x000037FF;
-// Settable `ATTR_FILE_*` attributes include: [ATTR_FILE_DEVTYPE]
 ATTR_FILE_SETMASK :: 0x00000020;
-// CMNEXT attributes extend the common attributes, but in the forkattr field
 ATTR_CMNEXT_RELPATH :: 0x00000004;
 ATTR_CMNEXT_PRIVATESIZE :: 0x00000008;
 ATTR_CMNEXT_LINKID :: 0x00000010;
@@ -962,22 +708,18 @@ ATTR_CMNEXT_ATTRIBUTION_TAG :: 0x00000800;
 ATTR_CMNEXT_CLONE_REFCNT :: 0x00001000;
 ATTR_CMNEXT_VALIDMASK :: 0x00001ffc;
 ATTR_CMNEXT_SETMASK :: 0x00000000;
-// Deprecated fork attributes
 ATTR_FORK_TOTALSIZE :: 0x00000001;
 ATTR_FORK_ALLOCSIZE :: 0x00000002;
 ATTR_FORK_RESERVED :: cast(u32) (0xffffffff);
 ATTR_FORK_VALIDMASK :: 0x00000003;
 ATTR_FORK_SETMASK :: 0x00000000;
-// Obsolete, implemented, not supported
 ATTR_CMN_NAMEDATTRCOUNT :: 0x00080000;
 ATTR_CMN_NAMEDATTRLIST :: 0x00100000;
-ATTR_FILE_CLUMPSIZE :: 0x00000010; // obsolete
-ATTR_FILE_FILETYPE :: 0x00000040; // always zero
-ATTR_FILE_DATAEXTENTS :: 0x00000800; // obsolete, HFS-specific
-ATTR_FILE_RSRCEXTENTS :: 0x00004000; // obsolete, HFS-specific
-// Required attributes for getattrlistbulk(2)
+ATTR_FILE_CLUMPSIZE :: 0x00000010;
+ATTR_FILE_FILETYPE :: 0x00000040;
+ATTR_FILE_DATAEXTENTS :: 0x00000800;
+ATTR_FILE_RSRCEXTENTS :: 0x00004000;
 ATTR_BULK_REQUIRED :: cast(u32) (0x80000001);
-// Searchfs
 SRCHFS_START :: 0x00000001;
 SRCHFS_MATCHPARTIALNAMES :: 0x00000002;
 SRCHFS_MATCHDIRS :: 0x00000004;
@@ -988,7 +730,7 @@ SRCHFS_SKIPPACKAGES :: 0x00000040;
 SRCHFS_SKIPINAPPROPRIATE :: 0x00000080;
 SRCHFS_NEGATEPARAMS :: cast(u32) (0x80000000);
 SRCHFS_VALIDOPTIONSMASK :: cast(u32) (0x800000ff);
-FST_EOF :: -1; // end-of-file offset
+FST_EOF :: -1;
 valloc :: (__size: u64) -> *void #c_call #foreign libc;
 _Exit :: (unknown0: s32) -> void #c_call #foreign libc;
 getsubopt :: (unknown0: **u8, unknown1: **u8, unknown2: **u8) -> s32 #c_call #foreign libc;
@@ -1126,7 +868,6 @@ linkat :: (unknown0: s32, unknown1: *u8, unknown2: s32, unknown3: *u8, unknown4:
 readlinkat :: (unknown0: s32, unknown1: *u8, unknown2: *u8, unknown3: u64) -> s64 #c_call #foreign libc;
 symlinkat :: (unknown0: *u8, unknown1: s32, unknown2: *u8) -> s32 #c_call #foreign libc;
 unlinkat :: (unknown0: s32, unknown1: *u8, unknown2: s32) -> s32 #c_call #foreign libc;
-// POSIX.1-1990
 _exit :: (unknown0: s32) -> void #c_call #foreign libc;
 access :: (unknown0: *u8, unknown1: s32) -> s32 #c_call #foreign libc;
 alarm :: (unknown0: u32) -> u32 #c_call #foreign libc;
@@ -1173,7 +914,7 @@ ttyname_r :: (unknown0: s32, unknown1: *u8, __len: u64) -> s32 #c_call #foreign 
 unlink :: (unknown0: *u8) -> s32 #c_call #foreign libc;
 write :: (__fd: s32, __buf: *void, __nbyte: u64) -> s64 #c_call #foreign libc;
 confstr :: (unknown0: s32, unknown1: *u8, __len: u64) -> u64 #c_call #foreign libc;
-optarg: *u8 #elsewhere libc; // getopt(3) external variables
+optarg: *u8 #elsewhere libc;
 optind: s32 #elsewhere libc;
 opterr: s32 #elsewhere libc;
 optopt: s32 #elsewhere libc;
@@ -1203,7 +944,6 @@ truncate :: (unknown0: *u8, unknown1: s64) -> s32 #c_call #foreign libc;
 ualarm :: (unknown0: useconds_t, unknown1: useconds_t) -> useconds_t #c_call #foreign libc;
 usleep :: (unknown0: useconds_t) -> s32 #c_call #foreign libc;
 vfork :: () -> s32 #c_call #foreign libc;
-// End XSI
 fsync :: (unknown0: s32) -> s32 #c_call #foreign libc;
 ftruncate :: (unknown0: s32, unknown1: s64) -> s32 #c_call #foreign libc;
 getlogin_r :: (unknown0: *u8, __namelen: u64) -> s32 #c_call #foreign libc;
@@ -1235,7 +975,6 @@ mkpathat_np :: (dfd: s32, path: *u8, omode: mode_t) -> s32 #c_call #foreign libc
 mkstemps :: (unknown0: *u8, unknown1: s32) -> s32 #c_call #foreign libc;
 mkostemp :: (path: *u8, oflags: s32) -> s32 #c_call #foreign libc;
 mkostemps :: (path: *u8, slen: s32, oflags: s32) -> s32 #c_call #foreign libc;
-// Non-portable mkstemp that uses [open_dprotected_np]
 mkstemp_dprotected_np :: (path: *u8, dpclass: s32, dpflags: s32) -> s32 #c_call #foreign libc;
 mkdtempat_np :: (dfd: s32, path: *u8) -> *u8 #c_call #foreign libc;
 mkstempsat_np :: (dfd: s32, path: *u8, slen: s32) -> s32 #c_call #foreign libc;
@@ -1291,9 +1030,9 @@ fssearchblock :: struct {
 }
 
 searchstate :: struct #no_padding {
-    ss_union_flags: u32 #align 1; // for [SRCHFS_START]
-    ss_union_layer: u32 #align 1; // 0 = top
-    ss_fsstate: [548] u8; // fs private
+    ss_union_flags: u32 #align 1;
+    ss_union_layer: u32 #align 1;
+    ss_fsstate: [548] u8;
 }
 
 searchfs :: (unknown0: *u8, unknown1: *fssearchblock, unknown2: *u64, unknown3: u32, unknown4: u32, unknown5: *searchstate) -> s32 #c_call #foreign libc;
@@ -1301,7 +1040,6 @@ fsctl :: (unknown0: *u8, unknown1: u64, unknown2: *void, unknown3: u32) -> s32 #
 ffsctl :: (unknown0: s32, unknown1: u64, unknown2: *void, unknown3: u32) -> s32 #c_call #foreign libc;
 fsync_volume_np :: (unknown0: s32, unknown1: s32) -> s32 #c_call #foreign libc;
 sync_volume_np :: (unknown0: *u8, unknown1: s32) -> s32 #c_call #foreign libc;
-// getopt(3) external variable
 optreset: s32 #elsewhere libc;
 
 flock :: struct {
@@ -1444,58 +1182,52 @@ filesec_query_property :: (unknown0: filesec_t, unknown1: filesec_property_t, un
 filesec_set_property :: (unknown0: filesec_t, unknown1: filesec_property_t, unknown2: *void) -> s32 #c_call #foreign libc;
 filesec_unset_property :: (unknown0: filesec_t, unknown1: filesec_property_t) -> s32 #c_call #foreign libc;
 
-// XXX So deprecated, it would make your head spin
-//
-// The old stat structure. In fact, this is not used by the kernel at all, and should not be used by
-// user space, and should be removed from this header file entirely (along with the unused
-// `cvtstat()` prototype in vnode_internal.h).
 ostat :: struct {
-    st_dev: u16 #align 8; // inode's device
-    st_ino: ino_t; // inode's number
-    st_mode: mode_t; // inode protection mode
-    st_nlink: nlink_t; // number of hard links
-    st_uid: u16; // user ID of the file's owner
-    st_gid: u16; // group ID of the file's group
-    st_rdev: u16; // device type
-    st_size: s32; // file size, in bytes
-    st_atimespec: timespec; // time of last access
-    st_mtimespec: timespec; // time of last data modification
-    st_ctimespec: timespec; // time of last file status change
-    st_blksize: s32; // optimal blocksize for I/O
-    st_blocks: s32; // blocks allocated for file
-    st_flags: u32; // user defined flags for file
-    st_gen: u32; // file generation number
+    st_dev: u16 #align 8;
+    st_ino: ino_t;
+    st_mode: mode_t;
+    st_nlink: nlink_t;
+    st_uid: u16;
+    st_gid: u16;
+    st_rdev: u16;
+    st_size: s32;
+    st_atimespec: timespec;
+    st_mtimespec: timespec;
+    st_ctimespec: timespec;
+    st_blksize: s32;
+    st_blocks: s32;
+    st_flags: u32;
+    st_gen: u32;
     #overlay (st_atimespec) st_atime: timespec;
     #overlay (st_mtimespec) st_mtime: timespec;
     #overlay (st_ctimespec) st_ctime: timespec;
 }
 
 stat_t :: struct {
-    st_dev: dev_t #align 8; // `[XSI]` ID of device containing file
-    st_mode: mode_t; // `[XSI]` Mode of file (see below)
-    st_nlink: nlink_t; // `[XSI]` Number of hard links
-    st_ino: u64; // `[XSI]` File serial number
-    st_uid: uid_t; // `[XSI]` User ID of the file
-    st_gid: gid_t; // `[XSI]` Group ID of the file
-    st_rdev: dev_t; // `[XSI]` Device ID
-    st_atimespec: timespec; // time of last access
-    st_mtimespec: timespec; // time of last data modification
-    st_ctimespec: timespec; // time of last status change
-    st_birthtimespec: timespec; // time of file creation(birth)
-    st_size: s64; // `[XSI]` file size, in bytes
-    st_blocks: blkcnt_t; // `[XSI]` blocks allocated for file
-    st_blksize: blksize_t; // `[XSI]` optimal blocksize for I/O
-    st_flags: u32; // user defined flags for file
-    st_gen: u32; // file generation number
-    st_lspare: s32; // RESERVED: DO NOT USE!
-    st_qspare: [2] s64; // RESERVED: DO NOT USE!
+    st_dev: dev_t #align 8;
+    st_mode: mode_t;
+    st_nlink: nlink_t;
+    st_ino: u64;
+    st_uid: uid_t;
+    st_gid: gid_t;
+    st_rdev: dev_t;
+    st_atimespec: timespec;
+    st_mtimespec: timespec;
+    st_ctimespec: timespec;
+    st_birthtimespec: timespec;
+    st_size: s64;
+    st_blocks: blkcnt_t;
+    st_blksize: blksize_t;
+    st_flags: u32;
+    st_gen: u32;
+    st_lspare: s32;
+    st_qspare: [2] s64;
     #overlay (st_atimespec) st_atime: timespec;
     #overlay (st_mtimespec) st_mtime: timespec;
     #overlay (st_ctimespec) st_ctime: timespec;
     #overlay (st_birthtimespec) st_birthtime: timespec;
 }
 
-// `[XSI]`
 chmod :: (unknown0: *u8, unknown1: mode_t) -> s32 #c_call #foreign libc;
 fchmod :: (unknown0: s32, unknown1: mode_t) -> s32 #c_call #foreign libc;
 fstat :: (unknown0: s32, unknown1: *stat_t) -> s32 #c_call #foreign libc;
@@ -1535,18 +1267,17 @@ dirent :: struct {
 
 _telldir :: struct {} // Native incomplete type; pointers only.
 
-// structure describing an open directory.
 DIR :: struct {
-    __dd_fd: s32 #align 8; // file descriptor associated with directory
-    __dd_loc: s64; // offset in current buffer
-    __dd_size: s64; // amount of data returned
-    __dd_buf: *u8; // data buffer
-    __dd_len: s32; // size of data buffer
-    __dd_seek: s64; // magic cookie returned
-    __padding: s64; // (`__dd_rewind` space left for bincompat)
-    __dd_flags: s32; // flags for readdir
-    __dd_lock: _opaque_pthread_mutex_t; // for thread locking
-    __dd_td: *_telldir; // telldir position recording
+    __dd_fd: s32 #align 8;
+    __dd_loc: s64;
+    __dd_size: s64;
+    __dd_buf: *u8;
+    __dd_len: s32;
+    __dd_seek: s64;
+    __padding: s64;
+    __dd_flags: s32;
+    __dd_lock: _opaque_pthread_mutex_t;
+    __dd_td: *_telldir;
 }
 
 closedir :: (unknown0: *DIR) -> s32 #c_call #foreign libc;
@@ -1564,8 +1295,6 @@ scandir_b :: (unknown0: *u8, unknown1: ***dirent, unknown2: Block, unknown3: Blo
 getdirentries :: (unknown0: s32, unknown1: *u8, __nbytes: s32, unknown3: *s64) -> s32 #c_call #foreign libc "getdirentries_is_not_available_when_64_bit_inodes_are_in_effect";
 __opendir2 :: (unknown0: *u8, unknown1: s32) -> *DIR #c_call #foreign libc;
 
-// IO direction for `uio_t`. `UIO_READ` - data moves into iovec(s) associated with `uio_t`
-// `UIO_WRITE` - data moves out of iovec(s) associated with `uio_t`
 uio_rw :: enum u32 {
     READ :: cast(u32) (0);
     UIO_READ :: READ;
@@ -1585,21 +1314,21 @@ fsvolid_t :: u32;
 attrgroup_t :: u32;
 
 attrlist :: struct {
-    bitmapcount: u16 #align 4; // number of attr. bit sets in list (should be 5)
-    reserved: u16; // (to maintain 4-byte alignment)
-    commonattr: attrgroup_t; // common attribute group
-    volattr: attrgroup_t; // Volume attribute group
-    dirattr: attrgroup_t; // directory attribute group
-    fileattr: attrgroup_t; // file attribute group
-    forkattr: attrgroup_t; // fork attribute group
+    bitmapcount: u16 #align 4;
+    reserved: u16;
+    commonattr: attrgroup_t;
+    volattr: attrgroup_t;
+    dirattr: attrgroup_t;
+    fileattr: attrgroup_t;
+    forkattr: attrgroup_t;
 }
 
 attribute_set :: struct {
-    commonattr: attrgroup_t #align 4; // common attribute group
-    volattr: attrgroup_t; // Volume attribute group
-    dirattr: attrgroup_t; // directory attribute group
-    fileattr: attrgroup_t; // file attribute group
-    forkattr: attrgroup_t; // fork attribute group
+    commonattr: attrgroup_t #align 4;
+    volattr: attrgroup_t;
+    dirattr: attrgroup_t;
+    fileattr: attrgroup_t;
+    forkattr: attrgroup_t;
 }
 
 attribute_set_t :: attribute_set;
@@ -1611,10 +1340,9 @@ attrreference :: struct {
 
 attrreference_t :: attrreference;
 
-// XXX PPD This is derived from HFSVolumePriv.h and should perhaps be referenced from there?
 diskextent :: struct {
-    startblock: u32 #align 4; // first block allocated
-    blockcount: u32; // number of blocks allocated
+    startblock: u32 #align 4;
+    blockcount: u32;
 }
 
 extentrecord :: [8] diskextent;
@@ -1634,9 +1362,7 @@ vol_attributes_attr :: struct {
 
 vol_attributes_attr_t :: vol_attributes_attr;
 
-// File types
 DT :: enum u8 {
-    // File types
     UNKNOWN :: cast(u8) (0x0);
     DT_UNKNOWN :: UNKNOWN;
     FIFO :: cast(u8) (1);
@@ -1658,8 +1384,6 @@ DT :: enum u8 {
 }
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(__sbuf) == 16);
 #assert(align_of(__sbuf) == 8);
 #assert(offset_of(__sbuf, "_base") == 0);

@@ -56,7 +56,6 @@ PRIoFAST32 :: PRIo32;
 PRIuFAST32 :: PRIu32;
 PRIxFAST32 :: PRIx32;
 PRIXFAST32 :: PRIX32;
-// `int32_t` is 'int', but `intptr_t` is 'long'.
 PRIdPTR :: "ld";
 PRIiPTR :: "li";
 PRIoPTR :: "lo";
@@ -221,7 +220,7 @@ srandomdev :: () -> void #c_call #foreign libc;
 strtonum :: (__numstr: *u8, __minval: s64, __maxval: s64, __errstrp: **u8) -> s64 #c_call #foreign libc;
 strtoq :: (__str: *u8, __endptr: **u8, __base: s32) -> s64 #c_call #foreign libc;
 strtouq :: (__str: *u8, __endptr: **u8, __base: s32) -> u64 #c_call #foreign libc;
-suboptarg: *u8 #elsewhere libc; // getsubopt(3) external variable
+suboptarg: *u8 #elsewhere libc;
 imaxabs :: (j: intmax_t) -> intmax_t #c_call #foreign libc;
 
 imaxdiv_t :: struct {
@@ -257,8 +256,6 @@ wcstombs_l :: (__restric: *u8, unknown1: *s32, __n: u64, unknown3: locale_t) -> 
 wctomb_l :: (unknown0: *u8, unknown1: s32, unknown2: locale_t) -> s32 #c_call #foreign libc;
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(div_t) == 8);
 #assert(align_of(div_t) == 4);
 #assert(offset_of(div_t, "quot") == 0);

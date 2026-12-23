@@ -6157,8 +6157,6 @@ EV :: enum u32 {
 }
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(utsname) == 390);
 #assert(align_of(utsname) == 1);
 #assert(offset_of(utsname, "sysname") == 0);

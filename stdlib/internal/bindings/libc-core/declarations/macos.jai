@@ -21,10 +21,7 @@ close :: (unknown0: s32) -> s32 #c_call #foreign libc; @FreesArgument
 read :: (unknown0: s32, unknown1: *void, __nbyte: u64) -> s64 #c_call #foreign libc;
 write :: (__fd: s32, __buf: *void, __nbyte: u64) -> s64 #c_call #foreign libc; @WritesOutput(0)
 __error :: () -> *s32 #c_call #foreign libc;
-// Enlarges block if necessary; zone must be non-NULL
 malloc_zone_from_ptr :: (ptr: *void) -> *malloc_zone_t #c_call #foreign libc;
-// Returns the zone for a pointer, or NULL if not in any zone. The ptr must have been returned from
-// a malloc or realloc call.
 malloc_size :: (ptr: *void) -> u64 #c_call #foreign libc;
 
 #scope_file

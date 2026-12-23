@@ -10,10 +10,6 @@ UIKit :: #library,system "UIKit"; @native(external)
 
 #scope_export
 
-// If nil is specified for principalClassName, the value for NSPrincipalClass from the Info.plist is
-// used. If there is no NSPrincipalClass key specified, the UIApplication class is used. The
-// delegate class will be instantiated using init.
 UIApplicationMain :: (argc: s32, argv: **u8, principalClassName: *NSString, delegateClassName: *NSString) -> s32 #c_call #foreign UIKit;
 
 #scope_file
-#import "Basic";

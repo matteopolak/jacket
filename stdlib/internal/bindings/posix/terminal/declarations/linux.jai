@@ -938,8 +938,6 @@ gtty :: (__fd: s32, __params: *sgttyb) -> s32 #c_call #foreign libc;
 stty :: (__fd: s32, __params: *sgttyb) -> s32 #c_call #foreign libc;
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(winsize) == 8);
 #assert(align_of(winsize) == 2);
 #assert(offset_of(winsize, "ws_row") == 0);

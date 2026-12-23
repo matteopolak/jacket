@@ -317,8 +317,6 @@ malloc_stats :: () -> void #c_call #foreign libc;
 malloc_info :: (__options: s32, __fp: *FILE) -> s32 #c_call #foreign libc;
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(mallinfo) == 40);
 #assert(align_of(mallinfo) == 4);
 #assert(offset_of(mallinfo, "arena") == 0);

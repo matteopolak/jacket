@@ -544,8 +544,6 @@ lckpwdf :: () -> s32 #c_call #foreign libc;
 ulckpwdf :: () -> s32 #c_call #foreign libc;
 
 #scope_file
-#import "Basic";
-
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(passwd) == 28);
     #assert(align_of(passwd) == 4);

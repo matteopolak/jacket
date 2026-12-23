@@ -674,8 +674,6 @@ sem_post :: (__sem: *sem_t) -> s32 #c_call #foreign libc;
 sem_getvalue :: (__sem: *sem_t, __sval: *s32) -> s32 #c_call #foreign libc;
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(cpu_set_t) == 128);
 
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {

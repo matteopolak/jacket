@@ -14,196 +14,115 @@ using Posix_Mach_semaphore :: #import "internal/bindings/posix/mach_semaphore";
 using Posix_Process :: #import "internal/bindings/posix/process";
 using Posix_Types :: #import "internal/bindings/posix/types";
 
-// Protection values, defined as bits within the [vm_prot_t] type
-//
-// When making a new `VM_PROT_*`, update tests `vm_parameter_validation_`[user|kern] and their
-// expected results; they deliberately call VM functions with invalid `vm_prot` values and you may
-// be turning one of those invalid protections valid.
 VM_PROT_NONE :: cast(s32) 0x00;
-VM_PROT_READ :: cast(s32) 0x01; // read permission
-VM_PROT_WRITE :: cast(s32) 0x02; // write permission
-VM_PROT_EXECUTE :: cast(s32) 0x04; // execute permission
-// The default protection for newly-created virtual memory
+VM_PROT_READ :: cast(s32) 0x01;
+VM_PROT_WRITE :: cast(s32) 0x02;
+VM_PROT_EXECUTE :: cast(s32) 0x04;
 VM_PROT_DEFAULT :: VM_PROT_READ | VM_PROT_WRITE;
-// The maximum privileges possible, for parameter checking.
 VM_PROT_ALL :: VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE;
-// This is an alias to [VM_PROT_EXECUTE] to identify callers that want to allocate an hardware
-// assisted Read-only/read-write trusted path in userland.
 VM_PROT_RORW_TP :: VM_PROT_EXECUTE;
-// ```text
-// 	An invalid protection value.
-// 	Used only by memory_object_lock_request to indicate no change
-// 	to page locks.  Using -1 here is a bad idea because it
-// 	looks like VM_PROT_ALL and then some.
-// ```
 VM_PROT_NO_CHANGE_LEGACY :: cast(s32) 0x08;
 VM_PROT_NO_CHANGE :: cast(s32) 0x01000000;
-// ```text
-//      When a caller finds that he cannot obtain write permission on a
-//      mapped entry, the following flag can be used.  The entry will
-//      be made "needs copy" effectively copying the object (using COW),
-//      and write permission will be added to the maximum protections
-//      for the associated entry.
-// ```
 VM_PROT_COPY :: cast(s32) 0x10;
-// Another invalid protection value. Used only by `memory_object_data_request` upon an object which
-// has specified a `copy_call` copy strategy. It is used when the kernel wants a page belonging to a
-// copy of the object, and is only asking the object as a result of following a shadow chain. This
-// solves the race between pages being pushed up by the memory manager and the kernel walking down
-// the shadow chain.
 VM_PROT_WANTS_COPY :: cast(s32) 0x10;
-// Another invalid protection value. Indicates that the other protection bits are to be applied as a
-// mask against the actual protection bits of the map entry.
 VM_PROT_IS_MASK :: cast(s32) 0x40;
-// Another invalid protection value to support execute-only protection. `VM_PROT_STRIP_READ` is a
-// special marker that tells mprotect to not set [VM_PROT_READ]. We have to do it this way because
-// existing code expects the system to set [VM_PROT_READ] if [VM_PROT_EXECUTE] is set.
-// [VM_PROT_EXECUTE_ONLY] is just a convenience value to indicate that the memory should be
-// executable and explicitly not readable. It will be ignored on platforms that do not support this
-// type of protection.
 VM_PROT_STRIP_READ :: cast(s32) 0x80;
 VM_PROT_EXECUTE_ONLY :: VM_PROT_EXECUTE | VM_PROT_STRIP_READ;
-// Another invalid protection value to support pager TPRO protection. `VM_PROT_TPRO` is a special
-// marker that tells the a pager to set TPRO flags on a given entry. We do it this way to prevent
-// bloating the pager structures and it allows dyld to pass through this flag in lieue of specifying
-// explicit VM flags, allowing us to handle the final permissions internally.
 VM_PROT_TPRO :: cast(s32) 0x200;
 
 #if CPU == .X64 {
-    // Another invalid protection value to support specifying different execute permissions for user-
-    // and supervisor- modes. When MBE is enabled in a VM, [VM_PROT_EXECUTE] is used to indicate
-    // supervisor-mode execute permission, and `VM_PROT_UEXEC` specifies user-mode execute permission.
-    // Currently only used by the x86 Hypervisor kext.
     VM_PROT_UEXEC :: cast(s32) 0x8;
     VM_PROT_ALLEXEC :: VM_PROT_EXECUTE | VM_PROT_UEXEC;
-    // Size of maximum exported thread state in 32-bit words
     I386_THREAD_STATE_MAX :: 614;
-    // Control register
     FPC_IE :: 0x0001;
     FPC_IM :: FPC_IE;
-    // enable denormalized operation exception
     FPC_DE :: 0x0002;
     FPC_DM :: FPC_DE;
-    FPC_ZE :: 0x0004; // enable zero-divide exception
+    FPC_ZE :: 0x0004;
     FPC_ZM :: FPC_ZE;
-    FPC_OE :: 0x0008; // enable overflow exception
+    FPC_OE :: 0x0008;
     FPC_OM :: FPC_OE;
-    FPC_UE :: 0x0010; // enable underflow exception
-    FPC_PE :: 0x0020; // enable precision exception
-    FPC_PC :: 0x0300; // precision control:
-    FPC_PC_24 :: 0x0000; // 24 bits
-    FPC_PC_53 :: 0x0200; // 53 bits
-    FPC_PC_64 :: 0x0300; // 64 bits
-    FPC_RC :: 0x0c00; // rounding control:
-    FPC_RC_RN :: 0x0000; // round to nearest or even
-    FPC_RC_RD :: 0x0400; // round down
-    FPC_RC_RU :: 0x0800; // round up
-    FPC_RC_CHOP :: 0x0c00; // chop
-    FPC_IC :: 0x1000; // infinity control (obsolete)
-    FPC_IC_PROJ :: 0x0000; // projective infinity
-    FPC_IC_AFF :: 0x1000; // affine infinity (std)
-    // Status register
+    FPC_UE :: 0x0010;
+    FPC_PE :: 0x0020;
+    FPC_PC :: 0x0300;
+    FPC_PC_24 :: 0x0000;
+    FPC_PC_53 :: 0x0200;
+    FPC_PC_64 :: 0x0300;
+    FPC_RC :: 0x0c00;
+    FPC_RC_RN :: 0x0000;
+    FPC_RC_RD :: 0x0400;
+    FPC_RC_RU :: 0x0800;
+    FPC_RC_CHOP :: 0x0c00;
+    FPC_IC :: 0x1000;
+    FPC_IC_PROJ :: 0x0000;
+    FPC_IC_AFF :: 0x1000;
     FPS_IE :: 0x0001;
-    FPS_DE :: 0x0002; // denormalized operand
-    FPS_ZE :: 0x0004; // divide by zero
-    FPS_OE :: 0x0008; // overflow
-    FPS_UE :: 0x0010; // underflow
-    FPS_PE :: 0x0020; // precision
-    FPS_SF :: 0x0040; // stack flag
-    FPS_ES :: 0x0080; // error summary
-    FPS_C0 :: 0x0100; // condition code bit 0
-    FPS_C1 :: 0x0200; // condition code bit 1
-    FPS_C2 :: 0x0400; // condition code bit 2
-    FPS_TOS :: 0x3800; // top-of-stack pointer
+    FPS_DE :: 0x0002;
+    FPS_ZE :: 0x0004;
+    FPS_OE :: 0x0008;
+    FPS_UE :: 0x0010;
+    FPS_PE :: 0x0020;
+    FPS_SF :: 0x0040;
+    FPS_ES :: 0x0080;
+    FPS_C0 :: 0x0100;
+    FPS_C1 :: 0x0200;
+    FPS_C2 :: 0x0400;
+    FPS_TOS :: 0x3800;
     FPS_TOS_SHIFT :: 11;
-    FPS_C3 :: 0x4000; // condition code bit 3
-    FPS_BUSY :: 0x8000; // FPU busy
-    // Kind of floating-point support provided by kernel.
+    FPS_C3 :: 0x4000;
+    FPS_BUSY :: 0x8000;
     FP_NO :: 0x0;
-    FP_SOFT :: 1; // software FP emulator
-    FP_287 :: 2; // 80287
-    FP_387 :: 3; // 80387 or 80486
-    FP_FXSR :: 4; // Fast save/restore SIMD Extension
-    TASK_BASIC_INFO_64 :: 5; // 64-bit capable basic info
+    FP_SOFT :: 1;
+    FP_287 :: 2;
+    FP_387 :: 3;
+    FP_FXSR :: 4;
+    TASK_BASIC_INFO_64 :: 5;
     TASK_BASIC_INFO_64_COUNT :: 10;
     TASK_POWER_INFO_V2_COUNT_OLD :: 20;
     TASK_POWER_INFO_V2_COUNT :: 24;
-    I386_PGBYTES :: 4096; // bytes per 80386 page
-    I386_PGSHIFT :: 12; // bitshift for pages
+    I386_PGBYTES :: 4096;
+    I386_PGSHIFT :: 12;
     PAGE_SHIFT :: I386_PGSHIFT;
     PAGE_SIZE :: I386_PGBYTES;
     PAGE_MASK :: PAGE_SIZE - 1;
     VM_MIN_ADDRESS64 :: cast(u64) 0x0000000000000000;
-    // Default top of user stack, grows down from here. Address chosen to be 1G (3rd level page table
-    // entry) below `SHARED_REGION_BASE_X86_64` minus additional 1Meg (1/2 1st level page table
-    // coverage) to allow a redzone after it.
     VM_USRSTACK64 :: cast(u64) (0x00007FF7C0000000 - (1024 * 1024));
-    // XXX TODO: Obsolete?
     VM_DYLD64 :: cast(u64) 0x00007FFF5FC00000;
     VM_LIB64_SHR_DATA :: cast(u64) 0x00007FFF60000000;
     VM_LIB64_SHR_TEXT :: cast(u64) 0x00007FFF80000000;
-    // the end of the usable user address space , for now about 47 bits. the 64 bit commpage is past the
-    // end of this
     VM_MAX_PAGE_ADDRESS :: cast(u64) 0x00007FFFFFE00000;
-    // canonical end of user address space for limits checking
     VM_MAX_USER_PAGE_ADDRESS :: cast(u64) 0x00007FFFFFFFF000;
-    // system-wide values
     MACH_VM_MIN_ADDRESS :: cast(u64) 0x0;
     MACH_VM_MAX_ADDRESS :: cast(u64) VM_MAX_PAGE_ADDRESS;
-    // process-relative values (all 32-bit legacy only for now)
     VM_MIN_ADDRESS :: cast(u64) 0x0;
-    VM_USRSTACK32 :: cast(u64) 0xC0000000; // ASLR slides stack down by up to 1 MB
+    VM_USRSTACK32 :: cast(u64) 0xC0000000;
     VM_MAX_ADDRESS :: cast(u64) 0xFFE00000;
 
-    // Only zone implementors should depend on the layout of this structure; Regular callers should use
-    // the access functions below
     _malloc_zone_t :: struct {
-        reserved1: *void #align 8; // RESERVED FOR CFAllocator DO NOT USE
-        reserved2: *void; // RESERVED FOR CFAllocator DO NOT USE
-        // Returns the size of a block or 0 if not in this zone; must be fast, especially for negative
-        // answers.
+        reserved1: *void #align 8;
+        reserved2: *void;
         size: (zone: *_malloc_zone_t, ptr: *void) -> u64 #c_call;
         malloc: (zone: *_malloc_zone_t, size: u64) -> *void #c_call;
-        // Same as malloc, but block returned is set to zero
         calloc: (zone: *_malloc_zone_t, num_items: u64, size: u64) -> *void #c_call;
-        // Same as malloc, but block returned is guaranteed to be page-aligned
         valloc: (zone: *_malloc_zone_t, size: u64) -> *void #c_call;
         free: (zone: *_malloc_zone_t, ptr: *void) -> void #c_call;
         realloc: (zone: *_malloc_zone_t, ptr: *void, size: u64) -> *void #c_call;
-        // Zone is destroyed and all memory reclaimed
         destroy: (zone: *_malloc_zone_t) -> void #c_call;
         zone_name: *u8;
-        // Given a size, returns pointers capable of holding that size; returns the number of pointers
-        // allocated (maybe 0 or less than `num_requested`)
         batch_malloc: (zone: *_malloc_zone_t, size: u64, results: **void, num_requested: u32) -> u32 #c_call;
-        // Frees all the pointers in `to_be_freed`; note that `to_be_freed` may be overwritten during the
-        // process
         batch_free: (zone: *_malloc_zone_t, to_be_freed: **void, num_to_be_freed: u32) -> void #c_call;
         introspect: *malloc_introspection_t;
         version: u32;
-        // Aligned memory allocation. May be NULL. Present in version >= 5.
         memalign: (zone: *_malloc_zone_t, alignment: u64, size: u64) -> *void #c_call;
-        // Free a pointer known to be in zone and known to have the given size. May be NULL. Present in
-        // version >= 6.
         free_definite_size: (zone: *_malloc_zone_t, ptr: *void, size: u64) -> void #c_call;
-        // Empty out caches in the face of memory pressure. May be NULL. Present in version >= 8.
         pressure_relief: (zone: *_malloc_zone_t, goal: u64) -> u64 #c_call;
-        // Checks whether an address might belong to the zone. May be NULL. Present in version >= 10. False
-        // positives are allowed (e.g. the pointer was freed, or it's in zone space that has not yet been
-        // allocated. False negatives are not allowed.
         claimed_address: (zone: *_malloc_zone_t, ptr: *void) -> u32 #c_call;
-        // For libmalloc-internal zone 0 implementations only: try to free ptr, promising to call
-        // `find_zone_and_free` if it turns out not to belong to us. May be present in version >= 13.
         try_free_default: (zone: *_malloc_zone_t, ptr: *void) -> void #c_call;
-        // Memory allocation with an extensible binary flags option. Currently for libmalloc-internal zone
-        // implementations only - should be NULL otherwise. Added in version >= 15.
         malloc_with_options: (zone: *_malloc_zone_t, align: u64, size: u64, options: u64) -> *void #c_call;
-        // Typed Memory Operations versions of zone functions. Present in version >= 16.
         malloc_type_malloc: (zone: *_malloc_zone_t, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
         malloc_type_calloc: (zone: *_malloc_zone_t, count: u64, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
         malloc_type_realloc: (zone: *_malloc_zone_t, ptr: *void, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
         malloc_type_memalign: (zone: *_malloc_zone_t, alignment: u64, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
-        // Must be NULL for non-libmalloc zone implementations
         malloc_type_malloc_with_options: (zone: *_malloc_zone_t, align: u64, size: u64, options: u64, type_id: malloc_type_id_t) -> *void #c_call;
     }
 
@@ -817,61 +736,45 @@ VM_PROT_TPRO :: cast(s32) 0x200;
     mach_msg_server_once :: (unknown0: (unknown0: *mach_msg_header_t, unknown1: *mach_msg_header_t) -> u32 #c_call, unknown1: mach_msg_size_t, unknown2: mach_port_t, unknown3: mach_msg_options_t) -> mach_msg_return_t #c_call #foreign libc;
     mach_msg_server :: (unknown0: (unknown0: *mach_msg_header_t, unknown1: *mach_msg_header_t) -> u32 #c_call, unknown1: mach_msg_size_t, unknown2: mach_port_t, unknown3: mach_msg_options_t) -> mach_msg_return_t #c_call #foreign libc;
     mach_msg_server_importance :: (unknown0: (unknown0: *mach_msg_header_t, unknown1: *mach_msg_header_t) -> u32 #c_call, unknown1: mach_msg_size_t, unknown2: mach_port_t, unknown3: mach_msg_options_t) -> mach_msg_return_t #c_call #foreign libc;
-    // Change specified message header to contain current mach voucher with a `COPY_SEND` disposition.
-    // Does not change message if it already has non-zero `MACH_MSGH_BITS_VOUCHER`.
-    //
-    // Borrows reference to current thread voucher so message should be sent immediately (without
-    // intervening calls that might change that voucher).
-    //
-    // - msg: The message to modify.
-    //
-    // Returns True if header was changed.
     voucher_mach_msg_set :: (msg: *mach_msg_header_t) -> u32 #c_call #foreign libc;
 
     malloc_introspection_t :: struct {
-        enumerator: (task: task_t, unknown1: *void, type_mask: u32, zone_address: vm_address_t, reader: memory_reader_t, recorder: vm_range_recorder_t) -> kern_return_t #c_call #align 8; // enumerates all the malloc pointers in use
+        enumerator: (task: task_t, unknown1: *void, type_mask: u32, zone_address: vm_address_t, reader: memory_reader_t, recorder: vm_range_recorder_t) -> kern_return_t #c_call #align 8;
         good_size: (zone: *malloc_zone_t, size: u64) -> u64 #c_call;
-        check: (zone: *malloc_zone_t) -> u32 #c_call; // Consistency checker
-        print: (zone: *malloc_zone_t, verbose: u32) -> void #c_call; // Prints zone
-        log: (zone: *malloc_zone_t, address: *void) -> void #c_call; // Enables logging of activity
-        force_lock: (zone: *malloc_zone_t) -> void #c_call; // Forces locking zone
-        force_unlock: (zone: *malloc_zone_t) -> void #c_call; // Forces unlocking zone
-        statistics: (zone: *malloc_zone_t, stats: *malloc_statistics_t) -> void #c_call; // Fills statistics
-        zone_locked: (zone: *malloc_zone_t) -> u32 #c_call; // Are any zone locks held
-        // Discharge checking. Present in version >= 7.
+        check: (zone: *malloc_zone_t) -> u32 #c_call;
+        print: (zone: *malloc_zone_t, verbose: u32) -> void #c_call;
+        log: (zone: *malloc_zone_t, address: *void) -> void #c_call;
+        force_lock: (zone: *malloc_zone_t) -> void #c_call;
+        force_unlock: (zone: *malloc_zone_t) -> void #c_call;
+        statistics: (zone: *malloc_zone_t, stats: *malloc_statistics_t) -> void #c_call;
+        zone_locked: (zone: *malloc_zone_t) -> u32 #c_call;
         enable_discharge_checking: (zone: *malloc_zone_t) -> u32 #c_call;
         disable_discharge_checking: (zone: *malloc_zone_t) -> void #c_call;
         discharge: (zone: *malloc_zone_t, memory: *void) -> void #c_call;
         enumerate_discharged_pointers: (zone: *malloc_zone_t, report_discharged: Block) -> void #c_call;
-        reinit_lock: (zone: *malloc_zone_t) -> void #c_call; // Reinitialize zone locks, called only from `atfork_child` handler. Present in version >= 9.
-        print_task: (task: task_t, level: u32, zone_address: vm_address_t, reader: memory_reader_t, printer: print_task_printer_t) -> void #c_call; // debug print for another process. Present in version >= 11.
-        task_statistics: (task: task_t, zone_address: vm_address_t, reader: memory_reader_t, stats: *malloc_statistics_t) -> void #c_call; // Present in version >= 12.
-        zone_type: u32; // Identifies the zone type. 0 means unknown/undefined zone type. Present in version >= 14.
+        reinit_lock: (zone: *malloc_zone_t) -> void #c_call;
+        print_task: (task: task_t, level: u32, zone_address: vm_address_t, reader: memory_reader_t, printer: print_task_printer_t) -> void #c_call;
+        task_statistics: (task: task_t, zone_address: vm_address_t, reader: memory_reader_t, stats: *malloc_statistics_t) -> void #c_call;
+        zone_type: u32;
     }
 
-    // print to stdout if this pointer is in the malloc heap, free status, and size
     malloc_zone_check :: (zone: *malloc_zone_t) -> u32 #c_call #foreign libc;
-    // Checks zone is well formed; if !zone, checks all zones
     malloc_zone_print :: (zone: *malloc_zone_t, verbose: u32) -> void #c_call #foreign libc;
     malloc_zone_enable_discharge_checking :: (zone: *malloc_zone_t) -> u32 #c_call #foreign libc;
 } else {
     VM_PROT_ALLEXEC :: VM_PROT_EXECUTE;
-    // Size of maximum exported thread state in words
     ARM_THREAD_STATE_MAX :: 1296;
-    PROCESSOR_CPU_STAT :: 0x10000003; // Low-level CPU statistics
-    PROCESSOR_CPU_STAT64 :: 0x10000004; // Low-level CPU statistics, in full 64-bit
+    PROCESSOR_CPU_STAT :: 0x10000003;
+    PROCESSOR_CPU_STAT64 :: 0x10000004;
     PROCESSOR_CPU_STAT_COUNT :: 9;
     PROCESSOR_CPU_STAT64_COUNT :: 20;
     TASK_BASIC_INFO_64 :: TASK_BASIC_INFO_64_2;
     TASK_BASIC_INFO_64_COUNT :: TASK_BASIC_INFO_64_2_COUNT;
-    // Compatibility for old 32-bit `mach_vm_*`_t
     TASK_BASIC_INFO_64_2 :: 18;
     TASK_BASIC_INFO_64_2_COUNT :: 10;
     TASK_POWER_INFO_V2_COUNT_OLD :: 22;
     TASK_POWER_INFO_V2_COUNT :: 26;
     VM_MAX_PAGE_ADDRESS :: MACH_VM_MAX_ADDRESS;
-    // `MACH_VM_MAX_ADDRESS` is exported to user space, but we don't want this larger value for
-    // `MACH_VM_MAX_ADDRESS` to be exposed outside the kernel.
     MACH_VM_MIN_ADDRESS :: cast(u64) MACH_VM_MIN_ADDRESS_RAW;
     MACH_VM_MAX_ADDRESS :: cast(u64) MACH_VM_MAX_ADDRESS_RAW;
     MACH_VM_MIN_GPU_CARVEOUT_ADDRESS_RAW :: 0x0000001000000000;
@@ -883,59 +786,34 @@ VM_PROT_TPRO :: cast(s32) 0x200;
     SWI_SYSCALL :: 0x80;
     VM_MIN_ADDRESS :: cast(vm_offset_t) 0x0000000000000000;
     VM_MAX_ADDRESS :: cast(vm_offset_t) 0x00000000F0000000;
-    // system-wide values
     MACH_VM_MIN_ADDRESS_RAW :: 0x0;
     MACH_VM_MAX_ADDRESS_RAW :: 0x0000000FC0000000;
 
-    // Only zone implementors should depend on the layout of this structure; Regular callers should use
-    // the access functions below
     _malloc_zone_t :: struct {
-        reserved1: *void #align 8; // RESERVED FOR CFAllocator DO NOT USE
-        reserved2: *void; // RESERVED FOR CFAllocator DO NOT USE
-        // Returns the size of a block or 0 if not in this zone; must be fast, especially for negative
-        // answers.
+        reserved1: *void #align 8;
+        reserved2: *void;
         size: (zone: *_malloc_zone_t, ptr: *void) -> u64 #c_call;
         malloc: (zone: *_malloc_zone_t, size: u64) -> *void #c_call;
-        // Same as malloc, but block returned is set to zero
         calloc: (zone: *_malloc_zone_t, num_items: u64, size: u64) -> *void #c_call;
-        // Same as malloc, but block returned is guaranteed to be page-aligned
         valloc: (zone: *_malloc_zone_t, size: u64) -> *void #c_call;
         free: (zone: *_malloc_zone_t, ptr: *void) -> void #c_call;
         realloc: (zone: *_malloc_zone_t, ptr: *void, size: u64) -> *void #c_call;
-        // Zone is destroyed and all memory reclaimed
         destroy: (zone: *_malloc_zone_t) -> void #c_call;
         zone_name: *u8;
-        // Given a size, returns pointers capable of holding that size; returns the number of pointers
-        // allocated (maybe 0 or less than `num_requested`)
         batch_malloc: (zone: *_malloc_zone_t, size: u64, results: **void, num_requested: u32) -> u32 #c_call;
-        // Frees all the pointers in `to_be_freed`; note that `to_be_freed` may be overwritten during the
-        // process
         batch_free: (zone: *_malloc_zone_t, to_be_freed: **void, num_to_be_freed: u32) -> void #c_call;
         introspect: *malloc_introspection_t;
         version: u32;
-        // Aligned memory allocation. May be NULL. Present in version >= 5.
         memalign: (zone: *_malloc_zone_t, alignment: u64, size: u64) -> *void #c_call;
-        // Free a pointer known to be in zone and known to have the given size. May be NULL. Present in
-        // version >= 6.
         free_definite_size: (zone: *_malloc_zone_t, ptr: *void, size: u64) -> void #c_call;
-        // Empty out caches in the face of memory pressure. May be NULL. Present in version >= 8.
         pressure_relief: (zone: *_malloc_zone_t, goal: u64) -> u64 #c_call;
-        // Checks whether an address might belong to the zone. May be NULL. Present in version >= 10. False
-        // positives are allowed (e.g. the pointer was freed, or it's in zone space that has not yet been
-        // allocated. False negatives are not allowed.
         claimed_address: (zone: *_malloc_zone_t, ptr: *void) -> s32 #c_call;
-        // For libmalloc-internal zone 0 implementations only: try to free ptr, promising to call
-        // `find_zone_and_free` if it turns out not to belong to us. May be present in version >= 13.
         try_free_default: (zone: *_malloc_zone_t, ptr: *void) -> void #c_call;
-        // Memory allocation with an extensible binary flags option. Currently for libmalloc-internal zone
-        // implementations only - should be NULL otherwise. Added in version >= 15.
         malloc_with_options: (zone: *_malloc_zone_t, align: u64, size: u64, options: u64) -> *void #c_call;
-        // Typed Memory Operations versions of zone functions. Present in version >= 16.
         malloc_type_malloc: (zone: *_malloc_zone_t, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
         malloc_type_calloc: (zone: *_malloc_zone_t, count: u64, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
         malloc_type_realloc: (zone: *_malloc_zone_t, ptr: *void, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
         malloc_type_memalign: (zone: *_malloc_zone_t, alignment: u64, size: u64, type_id: malloc_type_id_t) -> *void #c_call;
-        // Must be NULL for non-libmalloc zone implementations
         malloc_type_malloc_with_options: (zone: *_malloc_zone_t, align: u64, size: u64, options: u64, type_id: malloc_type_id_t) -> *void #c_call;
     }
 
@@ -1593,103 +1471,67 @@ VM_PROT_TPRO :: cast(s32) 0x200;
     mach_msg_server_once :: (unknown0: (unknown0: *mach_msg_header_t, unknown1: *mach_msg_header_t) -> s32 #c_call, unknown1: mach_msg_size_t, unknown2: mach_port_t, unknown3: mach_msg_options_t) -> mach_msg_return_t #c_call #foreign libc;
     mach_msg_server :: (unknown0: (unknown0: *mach_msg_header_t, unknown1: *mach_msg_header_t) -> s32 #c_call, unknown1: mach_msg_size_t, unknown2: mach_port_t, unknown3: mach_msg_options_t) -> mach_msg_return_t #c_call #foreign libc;
     mach_msg_server_importance :: (unknown0: (unknown0: *mach_msg_header_t, unknown1: *mach_msg_header_t) -> s32 #c_call, unknown1: mach_msg_size_t, unknown2: mach_port_t, unknown3: mach_msg_options_t) -> mach_msg_return_t #c_call #foreign libc;
-    // Change specified message header to contain current mach voucher with a `COPY_SEND` disposition.
-    // Does not change message if it already has non-zero `MACH_MSGH_BITS_VOUCHER`.
-    //
-    // Borrows reference to current thread voucher so message should be sent immediately (without
-    // intervening calls that might change that voucher).
-    //
-    // - msg: The message to modify.
-    //
-    // Returns True if header was changed.
     voucher_mach_msg_set :: (msg: *mach_msg_header_t) -> s32 #c_call #foreign libc;
 
     malloc_introspection_t :: struct {
-        enumerator: (task: task_t, unknown1: *void, type_mask: u32, zone_address: vm_address_t, reader: memory_reader_t, recorder: vm_range_recorder_t) -> kern_return_t #c_call #align 8; // enumerates all the malloc pointers in use
+        enumerator: (task: task_t, unknown1: *void, type_mask: u32, zone_address: vm_address_t, reader: memory_reader_t, recorder: vm_range_recorder_t) -> kern_return_t #c_call #align 8;
         good_size: (zone: *malloc_zone_t, size: u64) -> u64 #c_call;
-        check: (zone: *malloc_zone_t) -> s32 #c_call; // Consistency checker
-        print: (zone: *malloc_zone_t, verbose: s32) -> void #c_call; // Prints zone
-        log: (zone: *malloc_zone_t, address: *void) -> void #c_call; // Enables logging of activity
-        force_lock: (zone: *malloc_zone_t) -> void #c_call; // Forces locking zone
-        force_unlock: (zone: *malloc_zone_t) -> void #c_call; // Forces unlocking zone
-        statistics: (zone: *malloc_zone_t, stats: *malloc_statistics_t) -> void #c_call; // Fills statistics
-        zone_locked: (zone: *malloc_zone_t) -> s32 #c_call; // Are any zone locks held
-        // Discharge checking. Present in version >= 7.
+        check: (zone: *malloc_zone_t) -> s32 #c_call;
+        print: (zone: *malloc_zone_t, verbose: s32) -> void #c_call;
+        log: (zone: *malloc_zone_t, address: *void) -> void #c_call;
+        force_lock: (zone: *malloc_zone_t) -> void #c_call;
+        force_unlock: (zone: *malloc_zone_t) -> void #c_call;
+        statistics: (zone: *malloc_zone_t, stats: *malloc_statistics_t) -> void #c_call;
+        zone_locked: (zone: *malloc_zone_t) -> s32 #c_call;
         enable_discharge_checking: (zone: *malloc_zone_t) -> s32 #c_call;
         disable_discharge_checking: (zone: *malloc_zone_t) -> void #c_call;
         discharge: (zone: *malloc_zone_t, memory: *void) -> void #c_call;
         enumerate_discharged_pointers: (zone: *malloc_zone_t, report_discharged: Block) -> void #c_call;
-        reinit_lock: (zone: *malloc_zone_t) -> void #c_call; // Reinitialize zone locks, called only from `atfork_child` handler. Present in version >= 9.
-        print_task: (task: task_t, level: u32, zone_address: vm_address_t, reader: memory_reader_t, printer: print_task_printer_t) -> void #c_call; // debug print for another process. Present in version >= 11.
-        task_statistics: (task: task_t, zone_address: vm_address_t, reader: memory_reader_t, stats: *malloc_statistics_t) -> void #c_call; // Present in version >= 12.
-        zone_type: u32; // Identifies the zone type. 0 means unknown/undefined zone type. Present in version >= 14.
+        reinit_lock: (zone: *malloc_zone_t) -> void #c_call;
+        print_task: (task: task_t, level: u32, zone_address: vm_address_t, reader: memory_reader_t, printer: print_task_printer_t) -> void #c_call;
+        task_statistics: (task: task_t, zone_address: vm_address_t, reader: memory_reader_t, stats: *malloc_statistics_t) -> void #c_call;
+        zone_type: u32;
     }
 
-    // print to stdout if this pointer is in the malloc heap, free status, and size
     malloc_zone_check :: (zone: *malloc_zone_t) -> s32 #c_call #foreign libc;
-    // Checks zone is well formed; if !zone, checks all zones
     malloc_zone_print :: (zone: *malloc_zone_t, verbose: s32) -> void #c_call #foreign libc;
     malloc_zone_enable_discharge_checking :: (zone: *malloc_zone_t) -> s32 #c_call #foreign libc;
 }
 
-// The value to be used when there is no timeout. (No MACH_SEND_TIMEOUT/MACH_RCV_TIMEOUT option.)
 MACH_MSG_TIMEOUT_NONE :: cast(u32) 0x0;
-// The kernel uses [MACH_MSGH_BITS_COMPLEX] as a hint. If it isn't on, it assumes the body of the
-// message doesn't contain port rights or OOL data. The field is set in received messages. A user
-// task must use caution in interpreting the body of a message if the bit isn't on, because the
-// `mach_msg_type`'s in the body might "lie" about the contents. If the bit isn't on, but the
-// `mach_msg_types` in the body specify rights or OOL data, the behavior is undefined. (Ie, an error
-// may or may not be produced.)
-//
-// The value of `MACH_MSGH_BITS_REMOTE` determines the interpretation of the `msgh_remote_port`
-// field. It is handled like a `msgt_name`, but must result in a send or send-once type right.
-//
-// The value of `MACH_MSGH_BITS_LOCAL` determines the interpretation of the `msgh_local_port` field.
-// It is handled like a `msgt_name`, and also must result in a send or send-once type right.
-//
-// The value of `MACH_MSGH_BITS_VOUCHER` determines the interpretation of the `msgh_voucher_port`
-// field. It is handled like a `msgt_name`, but must result in a send right (and the
-// `msgh_voucher_port` field must be the name of a send right to a Mach voucher kernel object.
-//
-// `MACH_MSGH_BITS()` combines two `MACH_MSG_TYPE_*` values, for the remote and local fields, into a
-// single value suitable for `msgh_bits`.
-//
-// [MACH_MSGH_BITS_CIRCULAR] should be zero; is is used internally.
-//
-// The unused bits should be zero and are reserved for the kernel or for future interface expansion.
 MACH_MSGH_BITS_ZERO :: 0x00000000;
 MACH_MSGH_BITS_REMOTE_MASK :: 0x0000001f;
 MACH_MSGH_BITS_LOCAL_MASK :: 0x00001f00;
 MACH_MSGH_BITS_VOUCHER_MASK :: 0x001f0000;
 MACH_MSGH_BITS_PORTS_MASK :: 2039583;
-MACH_MSGH_BITS_COMPLEX :: cast(u32) (0x80000000); // message is complex
-MACH_MSGH_BITS_USER :: cast(u32) (0x801f1f1f); // allowed bits user->kernel
-MACH_MSGH_BITS_RAISEIMP :: 0x20000000; // importance raised due to msg
+MACH_MSGH_BITS_COMPLEX :: cast(u32) (0x80000000);
+MACH_MSGH_BITS_USER :: cast(u32) (0x801f1f1f);
+MACH_MSGH_BITS_RAISEIMP :: 0x20000000;
 MACH_MSGH_BITS_DENAP :: MACH_MSGH_BITS_RAISEIMP;
-MACH_MSGH_BITS_IMPHOLDASRT :: 0x10000000; // assertion help, userland private
+MACH_MSGH_BITS_IMPHOLDASRT :: 0x10000000;
 MACH_MSGH_BITS_DENAPHOLDASRT :: MACH_MSGH_BITS_IMPHOLDASRT;
-MACH_MSGH_BITS_CIRCULAR :: 0x10000000; // message circular, kernel private
+MACH_MSGH_BITS_CIRCULAR :: 0x10000000;
 MACH_MSGH_BITS_USED :: cast(u32) (0xb01f1f1f);
 MACH_MSG_SIZE_NULL :: cast(*u32) 0x0;
 MACH_MSG_PRIORITY_UNSPECIFIED :: cast(u32) 0x0;
-MACH_MSG_TYPE_MOVE_RECEIVE :: 16; // Must hold receive right
-MACH_MSG_TYPE_MOVE_SEND :: 17; // Must hold send right(s)
-MACH_MSG_TYPE_MOVE_SEND_ONCE :: 18; // Must hold sendonce right
-MACH_MSG_TYPE_COPY_SEND :: 19; // Must hold send right(s)
-MACH_MSG_TYPE_MAKE_SEND :: 20; // Must hold receive right
-MACH_MSG_TYPE_MAKE_SEND_ONCE :: 21; // Must hold receive right
-MACH_MSG_TYPE_COPY_RECEIVE :: 22; // NOT VALID
-MACH_MSG_TYPE_DISPOSE_RECEIVE :: 24; // must hold receive right
-MACH_MSG_TYPE_DISPOSE_SEND :: 25; // must hold send right(s)
-MACH_MSG_TYPE_DISPOSE_SEND_ONCE :: 26; // must hold sendonce right
+MACH_MSG_TYPE_MOVE_RECEIVE :: 16;
+MACH_MSG_TYPE_MOVE_SEND :: 17;
+MACH_MSG_TYPE_MOVE_SEND_ONCE :: 18;
+MACH_MSG_TYPE_COPY_SEND :: 19;
+MACH_MSG_TYPE_MAKE_SEND :: 20;
+MACH_MSG_TYPE_MAKE_SEND_ONCE :: 21;
+MACH_MSG_TYPE_COPY_RECEIVE :: 22;
+MACH_MSG_TYPE_DISPOSE_RECEIVE :: 24;
+MACH_MSG_TYPE_DISPOSE_SEND :: 25;
+MACH_MSG_TYPE_DISPOSE_SEND_ONCE :: 26;
 MACH_MSG_PHYSICAL_COPY :: 0x0;
 MACH_MSG_VIRTUAL_COPY :: 1;
 MACH_MSG_ALLOCATE :: 2;
-MACH_MSG_OVERWRITE :: 3; // deprecated
+MACH_MSG_OVERWRITE :: 3;
 MACH_MSG_GUARD_FLAGS_NONE :: 0x0000;
-MACH_MSG_GUARD_FLAGS_IMMOVABLE_RECEIVE :: 0x0001; // Move the receive right and mark it as immovable
-MACH_MSG_GUARD_FLAGS_UNGUARDED_ON_SEND :: 0x0002; // Verify that the port is unguarded
-MACH_MSG_GUARD_FLAGS_MASK :: 0x0003; // Valid flag bits
+MACH_MSG_GUARD_FLAGS_IMMOVABLE_RECEIVE :: 0x0001;
+MACH_MSG_GUARD_FLAGS_UNGUARDED_ON_SEND :: 0x0002;
+MACH_MSG_GUARD_FLAGS_MASK :: 0x0003;
 MACH_MSG_PORT_DESCRIPTOR :: 0x0;
 MACH_MSG_OOL_DESCRIPTOR :: 1;
 MACH_MSG_OOL_PORTS_DESCRIPTOR :: 2;
@@ -1703,68 +1545,47 @@ MACH_MSG_TRAILER_FORMAT_0 :: 0x0;
 MACH_MSG_FILTER_POLICY_ALLOW :: cast(s32) 0x0;
 MACH_MSG_TRAILER_MINIMUM_SIZE :: 8;
 MAX_TRAILER_SIZE :: 68;
-// typedef [mach_msg_mac_trailer_t] [mach_msg_format_0_trailer_t];
 MACH_MSG_TRAILER_FORMAT_0_SIZE :: 20;
-// There is no fixed upper bound to the size of Mach messages.
 MACH_MSG_SIZE_MAX :: cast(u32) (0xffffffff);
-// But architectural limits of a given implementation, or temporal conditions may cause
-// unpredictable send failures for messages larger than `MACH_MSG_SIZE_RELIABLE`.
-//
-// In either case, waiting for memory is [currently] outside the scope of send timeout values
-// provided to IPC.
 MACH_MSG_SIZE_RELIABLE :: (cast(u32) 256) * 1024;
-// Compatibility definitions, for code written when there was a `msgh_kind` instead of `msgh_seqno`.
 MACH_MSGH_KIND_NORMAL :: 0x00000000;
 MACH_MSGH_KIND_NOTIFICATION :: 0x00000001;
-// Values received/carried in messages. Tells the receiver what sort of port right he now has.
-//
-// [MACH_MSG_TYPE_PORT_NAME] is used to transfer a port name which should remain uninterpreted by
-// the kernel. (Port rights are not transferred, just the port name.)
 MACH_MSG_TYPE_PORT_NONE :: 0x0;
 MACH_MSG_TYPE_PORT_NAME :: 15;
 MACH_MSG_TYPE_PORT_RECEIVE :: MACH_MSG_TYPE_MOVE_RECEIVE;
 MACH_MSG_TYPE_PORT_SEND :: MACH_MSG_TYPE_MOVE_SEND;
 MACH_MSG_TYPE_PORT_SEND_ONCE :: MACH_MSG_TYPE_MOVE_SEND_ONCE;
-MACH_MSG_TYPE_LAST :: 22; // Last assigned
-// A dummy value. Mostly used to indicate that the actual value will be filled in later,
-// dynamically.
+MACH_MSG_TYPE_LAST :: 22;
 MACH_MSG_TYPE_POLYMORPHIC :: cast(u32) (0xffffffff);
 MACH_MSG_OPTION_NONE :: 0x00000000;
 MACH_SEND_MSG :: 0x00000001;
 MACH_RCV_MSG :: 0x00000002;
-MACH_RCV_LARGE :: 0x00000004; // report large message sizes
-MACH_RCV_LARGE_IDENTITY :: 0x00000008; // identify source of large messages
-MACH_SEND_TIMEOUT :: 0x00000010; // timeout value applies to send
-MACH_SEND_OVERRIDE :: 0x00000020; // priority override for send
-MACH_SEND_INTERRUPT :: 0x00000040; // don't restart interrupted sends
-MACH_SEND_NOTIFY :: 0x00000080; // arm send-possible notify
-MACH_SEND_ALWAYS :: 0x00010000; // ignore qlimits - kernel only
-MACH_SEND_FILTER_NONFATAL :: 0x00010000; // rejection by message filter should return failure - user only
-MACH_SEND_TRAILER :: 0x00020000; // sender-provided trailer
-MACH_SEND_NOIMPORTANCE :: 0x00040000; // msg won't carry importance
+MACH_RCV_LARGE :: 0x00000004;
+MACH_RCV_LARGE_IDENTITY :: 0x00000008;
+MACH_SEND_TIMEOUT :: 0x00000010;
+MACH_SEND_OVERRIDE :: 0x00000020;
+MACH_SEND_INTERRUPT :: 0x00000040;
+MACH_SEND_NOTIFY :: 0x00000080;
+MACH_SEND_ALWAYS :: 0x00010000;
+MACH_SEND_FILTER_NONFATAL :: 0x00010000;
+MACH_SEND_TRAILER :: 0x00020000;
+MACH_SEND_NOIMPORTANCE :: 0x00040000;
 MACH_SEND_NODENAP :: MACH_SEND_NOIMPORTANCE;
-MACH_SEND_IMPORTANCE :: 0x00080000; // msg carries importance - kernel only
-MACH_SEND_SYNC_OVERRIDE :: 0x00100000; // msg should do sync IPC override (on legacy kernels)
-MACH_SEND_PROPAGATE_QOS :: 0x00200000; // IPC should propagate the caller's QoS
-MACH_SEND_SYNC_USE_THRPRI :: MACH_SEND_PROPAGATE_QOS; // obsolete name
-MACH_SEND_KERNEL :: 0x00400000; // full send from kernel space - kernel only
-MACH_SEND_SYNC_BOOTSTRAP_CHECKIN :: 0x00800000; // special reply port should boost thread doing sync bootstrap checkin
-MACH_RCV_TIMEOUT :: 0x00000100; // timeout value applies to receive
-MACH_RCV_NOTIFY :: 0x00000000; // legacy name (value was: 0x00000200)
-MACH_RCV_INTERRUPT :: 0x00000400; // don't restart interrupted receive
-MACH_RCV_VOUCHER :: 0x00000800; // willing to receive voucher port
-MACH_RCV_OVERWRITE :: 0x00000000; // scatter receive (deprecated)
-MACH_RCV_GUARDED_DESC :: 0x00001000; // Can receive new guarded descriptor
-MACH_RCV_SYNC_WAIT :: 0x00004000; // sync waiter waiting for rcv
-MACH_RCV_SYNC_PEEK :: 0x00008000; // sync waiter waiting to peek
-// Enforce specific properties about the reply port, and the context in which a thread replies to a
-// message. This flag must be passed on both the SEND and RCV
+MACH_SEND_IMPORTANCE :: 0x00080000;
+MACH_SEND_SYNC_OVERRIDE :: 0x00100000;
+MACH_SEND_PROPAGATE_QOS :: 0x00200000;
+MACH_SEND_SYNC_USE_THRPRI :: MACH_SEND_PROPAGATE_QOS;
+MACH_SEND_KERNEL :: 0x00400000;
+MACH_SEND_SYNC_BOOTSTRAP_CHECKIN :: 0x00800000;
+MACH_RCV_TIMEOUT :: 0x00000100;
+MACH_RCV_NOTIFY :: 0x00000000;
+MACH_RCV_INTERRUPT :: 0x00000400;
+MACH_RCV_VOUCHER :: 0x00000800;
+MACH_RCV_OVERWRITE :: 0x00000000;
+MACH_RCV_GUARDED_DESC :: 0x00001000;
+MACH_RCV_SYNC_WAIT :: 0x00004000;
+MACH_RCV_SYNC_PEEK :: 0x00008000;
 MACH_MSG_STRICT_REPLY :: 0x00000200;
-// **Note:** a 0x00------ RCV mask implies to ask for a [MACH_MSG_TRAILER_FORMAT_0] with 0 Elements,
-// which is equivalent to a [mach_msg_trailer_t].
-//
-// XXXMAC: unlike the rest of the `MACH_RCV_*` flags, [MACH_RCV_TRAILER_LABELS] needs its own
-// private bit since we only calculate its fields when absolutely required.
 MACH_RCV_TRAILER_NULL :: 0x0;
 MACH_RCV_TRAILER_SEQNO :: 1;
 MACH_RCV_TRAILER_SENDER :: 2;
@@ -1775,97 +1596,51 @@ MACH_RCV_TRAILER_LABELS :: 8;
 MACH_RCV_TRAILER_MASK :: (0xf << 24);
 MACH_MSG_SUCCESS :: 0x00000000;
 MACH_MSG_MASK :: 0x00003e00;
-// All special error code bits defined below.
 MACH_MSG_IPC_SPACE :: 0x00002000;
-// No room in IPC name space for another capability name.
 MACH_MSG_VM_SPACE :: 0x00001000;
-// No room in VM address space for out-of-line memory.
 MACH_MSG_IPC_KERNEL :: 0x00000800;
-// Kernel resource shortage handling an IPC capability.
 MACH_MSG_VM_KERNEL :: 0x00000400;
-// Kernel resource shortage handling out-of-line memory.
 MACH_SEND_IN_PROGRESS :: 0x10000001;
-// Thread is waiting to send. (Internal use only.)
 MACH_SEND_INVALID_DATA :: 0x10000002;
-// Bogus in-line data.
 MACH_SEND_INVALID_DEST :: 0x10000003;
-// Bogus destination port.
 MACH_SEND_TIMED_OUT :: 0x10000004;
-// Message not sent before timeout expired.
 MACH_SEND_INVALID_VOUCHER :: 0x10000005;
-// Bogus voucher port.
 MACH_SEND_INTERRUPTED :: 0x10000007;
-// Software interrupt.
 MACH_SEND_MSG_TOO_SMALL :: 0x10000008;
-// Data doesn't contain a complete message.
 MACH_SEND_INVALID_REPLY :: 0x10000009;
-// Bogus reply port.
 MACH_SEND_INVALID_RIGHT :: 0x1000000a;
-// Bogus port rights in the message body.
 MACH_SEND_INVALID_NOTIFY :: 0x1000000b;
-// Bogus notify port argument.
 MACH_SEND_INVALID_MEMORY :: 0x1000000c;
-// Invalid out-of-line memory pointer.
 MACH_SEND_NO_BUFFER :: 0x1000000d;
-// No message buffer is available.
 MACH_SEND_TOO_LARGE :: 0x1000000e;
-// Send is too large for port
 MACH_SEND_INVALID_TYPE :: 0x1000000f;
-// Invalid msg-type specification.
 MACH_SEND_INVALID_HEADER :: 0x10000010;
-// A field in the header had a bad value.
 MACH_SEND_INVALID_TRAILER :: 0x10000011;
-// The trailer to be sent does not match kernel format.
 MACH_SEND_INVALID_CONTEXT :: 0x10000012;
-// The sending thread context did not match the context on the dest port
 MACH_SEND_INVALID_OPTIONS :: 0x10000013;
-// Send options are invalid.
 MACH_SEND_INVALID_RT_OOL_SIZE :: 0x10000015;
-// compatibility: no longer a returned error
 MACH_SEND_NO_GRANT_DEST :: 0x10000016;
-// The destination port doesn't accept ports in body
 MACH_SEND_MSG_FILTERED :: 0x10000017;
-// Message send was rejected by message filter
 MACH_SEND_AUX_TOO_SMALL :: 0x10000018;
-// Message auxiliary data is too small
 MACH_SEND_AUX_TOO_LARGE :: 0x10000019;
-// Message auxiliary data is too large
 MACH_RCV_IN_PROGRESS :: 0x10004001;
-// Thread is waiting for receive. (Internal use only.)
 MACH_RCV_INVALID_NAME :: 0x10004002;
-// Bogus name for receive port/port-set.
 MACH_RCV_TIMED_OUT :: 0x10004003;
-// Didn't get a message within the timeout value.
 MACH_RCV_TOO_LARGE :: 0x10004004;
-// Message buffer is not large enough for inline data.
 MACH_RCV_INTERRUPTED :: 0x10004005;
-// Software interrupt.
 MACH_RCV_PORT_CHANGED :: 0x10004006;
-// compatibility: no longer a returned error
 MACH_RCV_INVALID_NOTIFY :: 0x10004007;
-// Bogus notify port argument.
 MACH_RCV_INVALID_DATA :: 0x10004008;
-// Bogus message buffer for inline data.
 MACH_RCV_PORT_DIED :: 0x10004009;
-// Port/set was sent away/died during receive.
 MACH_RCV_IN_SET :: 0x1000400a;
-// compatibility: no longer a returned error
 MACH_RCV_HEADER_ERROR :: 0x1000400b;
-// Error receiving message header. See special bits.
 MACH_RCV_BODY_ERROR :: 0x1000400c;
-// Error receiving message body. See special bits.
 MACH_RCV_INVALID_TYPE :: 0x1000400d;
-// Invalid msg-type specification in scatter list.
 MACH_RCV_SCATTER_SMALL :: 0x1000400e;
-// Out-of-line overwrite region is not large enough
 MACH_RCV_INVALID_TRAILER :: 0x1000400f;
-// trailer type or number of trailer elements not supported
 MACH_RCV_IN_PROGRESS_TIMED :: 0x10004011;
-// Waiting for receive with timeout. (Internal use only.)
 MACH_RCV_INVALID_REPLY :: 0x10004012;
-// invalid reply port used in a `STRICT_REPLY` message
 MACH_RCV_INVALID_ARGUMENTS :: 0x10004013;
-// included for the [vm_map_page_query] call
 VM_PAGE_QUERY_PAGE_PRESENT :: 0x1;
 VM_PAGE_QUERY_PAGE_FICTITIOUS :: 0x2;
 VM_PAGE_QUERY_PAGE_REF :: 0x4;
@@ -1878,28 +1653,6 @@ VM_PAGE_QUERY_PAGE_CS_VALIDATED :: 0x100;
 VM_PAGE_QUERY_PAGE_CS_TAINTED :: 0x200;
 VM_PAGE_QUERY_PAGE_CS_NX :: 0x400;
 VM_PAGE_QUERY_PAGE_REUSABLE :: 0x800;
-// VM allocation flags:
-//
-// `VM_FLAGS_FIXED` (really the absence of [VM_FLAGS_ANYWHERE]) Allocate new VM region at the
-// specified virtual address, if possible.
-//
-// [VM_FLAGS_ANYWHERE] Allocate new VM region anywhere it would fit in the address space.
-//
-// [VM_FLAGS_PURGABLE] Create a purgable VM object for that new VM region.
-//
-// [VM_FLAGS_4GB_CHUNK] The new VM region will be chunked up into 4GB sized pieces.
-//
-// `VM_FLAGS_NO_PMAP_CHECK` (for DEBUG kernel config only, ignored for other configs) Do not check
-// that there is no stale pmap mapping for the new VM region. This is useful for kernel memory
-// allocations at bootstrap when building the initial kernel address space while some memory is
-// already in use.
-//
-// [VM_FLAGS_OVERWRITE] The new VM region can replace existing VM regions if necessary (to be used
-// in combination with `VM_FLAGS_FIXED`).
-//
-// [VM_FLAGS_NO_CACHE] Pages brought in to this VM region are placed on the speculative queue
-// instead of the active queue. In other words, they are not cached so that they will be stolen
-// first if memory runs low.
 VM_FLAGS_FIXED :: 0x00000000;
 VM_FLAGS_ANYWHERE :: 0x00000001;
 VM_FLAGS_PURGABLE :: 0x00000002;
@@ -1910,30 +1663,24 @@ VM_FLAGS_RESILIENT_CODESIGN :: 0x00000020;
 VM_FLAGS_RESILIENT_MEDIA :: 0x00000040;
 VM_FLAGS_PERMANENT :: 0x00000080;
 VM_FLAGS_TPRO :: 0x00001000;
-VM_FLAGS_OVERWRITE :: 0x00004000; // delete any existing mappings first
-// `VM_FLAGS_SUPERPAGE_MASK` 3 bits that specify whether large pages should be used instead of base
-// pages (!=0), as well as the requested page size.
+VM_FLAGS_OVERWRITE :: 0x00004000;
 VM_FLAGS_SUPERPAGE_MASK :: 0x00070000;
-VM_FLAGS_RETURN_DATA_ADDR :: 0x00100000; // Return address of target data, rather than base of page
-VM_FLAGS_RETURN_4K_DATA_ADDR :: 0x00800000; // Return 4K aligned address of target data
+VM_FLAGS_RETURN_DATA_ADDR :: 0x00100000;
+VM_FLAGS_RETURN_4K_DATA_ADDR :: 0x00800000;
 VM_FLAGS_ALIAS_MASK :: cast(u32) (0xff000000);
 VM_FLAGS_HW :: VM_FLAGS_TPRO;
-// These are the flags that we accept from user-space
 VM_FLAGS_USER_ALLOCATE :: cast(u32) (0xff07509f);
 VM_FLAGS_USER_MAP :: cast(u32) (0xff97509f);
 VM_FLAGS_USER_REMAP :: 1065065;
 VM_FLAGS_SUPERPAGE_SHIFT :: 16;
-SUPERPAGE_NONE :: 0x0; // no superpages, if all bits are 0
+SUPERPAGE_NONE :: 0x0;
 SUPERPAGE_SIZE_ANY :: 1;
 VM_FLAGS_SUPERPAGE_NONE :: SUPERPAGE_NONE << VM_FLAGS_SUPERPAGE_SHIFT;
 VM_FLAGS_SUPERPAGE_SIZE_ANY :: SUPERPAGE_SIZE_ANY << VM_FLAGS_SUPERPAGE_SHIFT;
 SUPERPAGE_SIZE_2MB :: 2;
 VM_FLAGS_SUPERPAGE_SIZE_2MB :: SUPERPAGE_SIZE_2MB << VM_FLAGS_SUPERPAGE_SHIFT;
-// `EXC_GUARD` definitions for virtual memory.
 GUARD_TYPE_VIRT_MEMORY :: 0x5;
-// current accounting postmark
 __VM_LEDGER_ACCOUNTING_POSTMARK :: 2019032600;
-// discrete values:
 VM_LEDGER_TAG_NONE :: 0x00000000;
 VM_LEDGER_TAG_DEFAULT :: 0x00000001;
 VM_LEDGER_TAG_NETWORK :: 0x00000002;
@@ -1942,7 +1689,6 @@ VM_LEDGER_TAG_GRAPHICS :: 0x00000004;
 VM_LEDGER_TAG_NEURAL :: 0x00000005;
 VM_LEDGER_TAG_MAX :: 0x00000005;
 VM_LEDGER_TAG_UNCHANGED :: cast,trunc(s32) -1;
-// individual bits:
 VM_LEDGER_FLAG_NO_FOOTPRINT :: 1 << 0x0;
 VM_LEDGER_FLAG_NO_FOOTPRINT_FOR_DEBUG :: 1 << 1;
 VM_LEDGER_FLAG_FROM_KERNEL :: 1 << 2;
@@ -1952,7 +1698,7 @@ VM_MEMORY_MALLOC :: 1;
 VM_MEMORY_MALLOC_SMALL :: 2;
 VM_MEMORY_MALLOC_LARGE :: 3;
 VM_MEMORY_MALLOC_HUGE :: 4;
-VM_MEMORY_SBRK :: 5; // uninteresting -- no one should call
+VM_MEMORY_SBRK :: 5;
 VM_MEMORY_REALLOC :: 6;
 VM_MEMORY_MALLOC_TINY :: 7;
 VM_MEMORY_MALLOC_LARGE_REUSABLE :: 8;
@@ -1966,13 +1712,9 @@ VM_MEMORY_IOKIT :: 21;
 VM_MEMORY_STACK :: 30;
 VM_MEMORY_GUARD :: 31;
 VM_MEMORY_SHARED_PMAP :: 32;
-// memory containing a dylib
 VM_MEMORY_DYLIB :: 33;
 VM_MEMORY_OBJC_DISPATCHERS :: 34;
-// Was a nested pmap ([VM_MEMORY_SHARED_PMAP]) which has now been unnested
 VM_MEMORY_UNSHARED_PMAP :: 35;
-// Placeholders for now -- as we analyze the libraries and find how they use memory, we can make
-// these labels more specific.
 VM_MEMORY_APPKIT :: 40;
 VM_MEMORY_FOUNDATION :: 41;
 VM_MEMORY_COREGRAPHICS :: 42;
@@ -1985,103 +1727,59 @@ VM_MEMORY_ATS :: 50;
 VM_MEMORY_LAYERKIT :: 51;
 VM_MEMORY_CGIMAGE :: 52;
 VM_MEMORY_TCMALLOC :: 53;
-// private raster data (i.e. layers, some images, QGL allocator)
 VM_MEMORY_COREGRAPHICS_DATA :: 54;
-// shared image and font caches
 VM_MEMORY_COREGRAPHICS_SHARED :: 55;
-// Memory used for virtual framebuffers, shadowing buffers, etc...
 VM_MEMORY_COREGRAPHICS_FRAMEBUFFERS :: 56;
-// Window backing stores, custom shadow data, and compressed backing stores
 VM_MEMORY_COREGRAPHICS_BACKINGSTORES :: 57;
-// x-alloc'd memory
 VM_MEMORY_COREGRAPHICS_XALLOC :: 58;
-// catch-all for other uses, such as the read-only shared data page
 VM_MEMORY_COREGRAPHICS_MISC :: VM_MEMORY_COREGRAPHICS;
-// memory allocated by the dynamic loader for itself
 VM_MEMORY_DYLD :: 60;
-// malloc'd memory created by dyld
 VM_MEMORY_DYLD_MALLOC :: 61;
-// Used for sqlite page cache
 VM_MEMORY_SQLITE :: 62;
-// JavaScriptCore heaps
 VM_MEMORY_JAVASCRIPT_CORE :: 63;
 VM_MEMORY_WEBASSEMBLY :: VM_MEMORY_JAVASCRIPT_CORE;
-// memory allocated for the JIT
 VM_MEMORY_JAVASCRIPT_JIT_EXECUTABLE_ALLOCATOR :: 64;
 VM_MEMORY_JAVASCRIPT_JIT_REGISTER_FILE :: 65;
-// memory allocated for GLSL
 VM_MEMORY_GLSL :: 66;
-// memory allocated for OpenCL.framework
 VM_MEMORY_OPENCL :: 67;
-// memory allocated for QuartzCore.framework
 VM_MEMORY_COREIMAGE :: 68;
-// memory allocated for WebCore Purgeable Buffers
 VM_MEMORY_WEBCORE_PURGEABLE_BUFFERS :: 69;
-// ImageIO memory
 VM_MEMORY_IMAGEIO :: 70;
-// CoreProfile memory
 VM_MEMORY_COREPROFILE :: 71;
-// assetsd / MobileSlideShow memory
 VM_MEMORY_ASSETSD :: 72;
-// `libsystem_kernel` `os_once_alloc`
 VM_MEMORY_OS_ALLOC_ONCE :: 73;
-// libdispatch internal allocator
 VM_MEMORY_LIBDISPATCH :: 74;
-// Accelerate.framework image backing stores
 VM_MEMORY_ACCELERATE :: 75;
-// CoreUI image block data
 VM_MEMORY_COREUI :: 76;
-// CoreUI image file
 VM_MEMORY_COREUIFILE :: 77;
-// Genealogy buffers
 VM_MEMORY_GENEALOGY :: 78;
-// RawCamera VM allocated memory
 VM_MEMORY_RAWCAMERA :: 79;
-// corpse info for dead process
 VM_MEMORY_CORPSEINFO :: 80;
-// Apple System Logger (ASL) messages
 VM_MEMORY_ASL :: 81;
-// Swift runtime
 VM_MEMORY_SWIFT_RUNTIME :: 82;
-// Swift metadata
 VM_MEMORY_SWIFT_METADATA :: 83;
-// DHMM data
 VM_MEMORY_DHMM :: 84;
-// memory allocated by SceneKit.framework
 VM_MEMORY_SCENEKIT :: 86;
-// memory allocated by skywalk networking
 VM_MEMORY_SKYWALK :: 87;
 VM_MEMORY_IOSURFACE :: 88;
 VM_MEMORY_LIBNETWORK :: 89;
 VM_MEMORY_AUDIO :: 90;
 VM_MEMORY_VIDEOBITSTREAM :: 91;
-// memory allocated by CoreMedia
 VM_MEMORY_CM_XPC :: 92;
 VM_MEMORY_CM_RPC :: 93;
 VM_MEMORY_CM_MEMORYPOOL :: 94;
 VM_MEMORY_CM_READCACHE :: 95;
 VM_MEMORY_CM_CRABS :: 96;
-// memory allocated for QuickLookThumbnailing
 VM_MEMORY_QUICKLOOK_THUMBNAILS :: 97;
-// memory allocated by Accounts framework
 VM_MEMORY_ACCOUNTS :: 98;
-// memory allocated by Sanitizer runtime libraries
 VM_MEMORY_SANITIZER :: 99;
-// Differentiate memory needed by GPU drivers and frameworks from generic IOKit allocations
 VM_MEMORY_IOACCELERATOR :: 100;
-// memory allocated by CoreMedia for global image registration of frames
 VM_MEMORY_CM_REGWARP :: 101;
-// memory allocated by EmbeddedAcousticRecognition for speech decoder
 VM_MEMORY_EAR_DECODER :: 102;
-// CoreUI cached image data
 VM_MEMORY_COREUI_CACHED_IMAGE_DATA :: 103;
-// ColorSync is using mmap for read-only copies of ICC profile data
 VM_MEMORY_COLORSYNC :: 104;
-// backtrace info for simulated crashes
 VM_MEMORY_BTINFO :: 105;
-// memory allocated by CoreMedia
 VM_MEMORY_CM_HLS :: 106;
-// Reserve 230-239 for Rosetta
 VM_MEMORY_ROSETTA :: 230;
 VM_MEMORY_ROSETTA_THREAD_CONTEXT :: 231;
 VM_MEMORY_ROSETTA_INDIRECT_BRANCH_MAP :: 232;
@@ -2090,60 +1788,45 @@ VM_MEMORY_ROSETTA_EXECUTABLE_HEAP :: 234;
 VM_MEMORY_ROSETTA_USER_LDT :: 235;
 VM_MEMORY_ROSETTA_ARENA :: 236;
 VM_MEMORY_ROSETTA_10 :: 239;
-// Reserve 240-255 for application
 VM_MEMORY_APPLICATION_SPECIFIC_1 :: 240;
 VM_MEMORY_APPLICATION_SPECIFIC_16 :: 255;
 VM_MEMORY_COUNT :: 256;
-// ```text
-// 	Macros to manipulate time values.  Assume that time values
-// 	are normalized (microseconds <= 999999).
-// ```
 TIME_MICROS_MAX :: 1000000;
-HOST_INFO_MAX :: 1024; // max array size
+HOST_INFO_MAX :: 1024;
 KERNEL_VERSION_MAX :: 512;
 KERNEL_BOOT_INFO_MAX :: 4096;
-HOST_BASIC_INFO :: 1; // basic info
-HOST_SCHED_INFO :: 3; // scheduling info
-HOST_RESOURCE_SIZES :: 4; // kernel struct sizes
-HOST_PRIORITY_INFO :: 5; // priority information
-HOST_SEMAPHORE_TRAPS :: 7; // Has semaphore traps
-HOST_MACH_MSG_TRAP :: 8; // Has `mach_msg_trap`
-HOST_VM_PURGABLE :: 9; // purg'e'able memory info
-HOST_DEBUG_INFO_INTERNAL :: 10; // Used for kernel internal development tests only
+HOST_BASIC_INFO :: 1;
+HOST_SCHED_INFO :: 3;
+HOST_RESOURCE_SIZES :: 4;
+HOST_PRIORITY_INFO :: 5;
+HOST_SEMAPHORE_TRAPS :: 7;
+HOST_MACH_MSG_TRAP :: 8;
+HOST_VM_PURGABLE :: 9;
+HOST_DEBUG_INFO_INTERNAL :: 10;
 HOST_CAN_HAS_DEBUGGER :: 11;
-HOST_PREFERRED_USER_ARCH :: 12; // Get the preferred user-space architecture
+HOST_PREFERRED_USER_ARCH :: 12;
 HOST_CAN_HAS_DEBUGGER_COUNT :: 1;
 HOST_BASIC_INFO_COUNT :: 12;
 HOST_SCHED_INFO_COUNT :: 2;
 HOST_RESOURCE_SIZES_COUNT :: 5;
 HOST_PRIORITY_INFO_COUNT :: 8;
-// [host_statistics]
 HOST_LOAD_INFO :: 1;
-HOST_VM_INFO :: 2; // Virtual memory stats
-HOST_CPU_LOAD_INFO :: 3; // CPU load stats
-// [host_statistics64]
+HOST_VM_INFO :: 2;
+HOST_CPU_LOAD_INFO :: 3;
 HOST_VM_INFO64 :: 4;
-HOST_EXTMOD_INFO64 :: 5; // External modification stats
-HOST_EXPIRED_TASK_INFO :: 6; // Statistics for expired tasks
+HOST_EXTMOD_INFO64 :: 5;
+HOST_EXPIRED_TASK_INFO :: 6;
 HOST_LOAD_INFO_COUNT :: 6;
 HOST_VM_PURGABLE_COUNT :: 68;
-// [vm_statistics64]
 HOST_VM_INFO64_COUNT :: 38;
-// size of the latest version of the structure
 HOST_VM_INFO64_LATEST_COUNT :: HOST_VM_INFO64_COUNT;
 HOST_VM_INFO64_REV1_COUNT :: HOST_VM_INFO64_LATEST_COUNT;
-// previous versions: adjust the size according to what was added each time
 HOST_VM_INFO64_REV0_COUNT :: 24;
-// [vm_extmod_statistics]
 HOST_EXTMOD_INFO64_COUNT :: 12;
-// size of the latest version of the structure
 HOST_EXTMOD_INFO64_LATEST_COUNT :: HOST_EXTMOD_INFO64_COUNT;
-// [vm_statistics]
 HOST_VM_INFO_COUNT :: 15;
-// size of the latest version of the structure
 HOST_VM_INFO_LATEST_COUNT :: HOST_VM_INFO_COUNT;
 HOST_VM_INFO_REV2_COUNT :: HOST_VM_INFO_LATEST_COUNT;
-// previous versions: adjust the size according to what was added each time
 HOST_VM_INFO_REV1_COUNT :: 14;
 HOST_VM_INFO_REV0_COUNT :: 12;
 HOST_CPU_LOAD_INFO_COUNT :: 4;
@@ -2153,16 +1836,13 @@ HOST_NOTIFY_CALENDAR_SET :: 1;
 HOST_NOTIFY_TYPE_MAX :: 1;
 HOST_CALENDAR_CHANGED_REPLYID :: 950;
 HOST_CALENDAR_SET_REPLYID :: 951;
-// Cannot be set or gotten from user space
 HOST_SECURITY_PORT :: 0x0;
 HOST_MIN_SPECIAL_PORT :: HOST_SECURITY_PORT;
-// Always provided by kernel (cannot be set from user-space).
 HOST_PORT :: 1;
 HOST_PRIV_PORT :: 2;
 HOST_IO_MAIN_PORT :: 3;
-HOST_MAX_SPECIAL_KERNEL_PORT :: 7; // room to grow
+HOST_MAX_SPECIAL_KERNEL_PORT :: 7;
 HOST_LAST_SPECIAL_KERNEL_PORT :: HOST_IO_MAIN_PORT;
-// Not provided by kernel
 HOST_DYNAMIC_PAGER_PORT :: 1 + HOST_MAX_SPECIAL_KERNEL_PORT;
 HOST_AUDIT_CONTROL_PORT :: 2 + HOST_MAX_SPECIAL_KERNEL_PORT;
 HOST_USER_NOTIFICATION_PORT :: 3 + HOST_MAX_SPECIAL_KERNEL_PORT;
@@ -2192,15 +1872,8 @@ HOST_MEMORY_ERROR_PORT :: 26 + HOST_MAX_SPECIAL_KERNEL_PORT;
 HOST_MANAGEDAPPDISTD_PORT :: 27 + HOST_MAX_SPECIAL_KERNEL_PORT;
 HOST_DOUBLEAGENTD_PORT :: 28 + HOST_MAX_SPECIAL_KERNEL_PORT;
 HOST_MAX_SPECIAL_PORT :: HOST_DOUBLEAGENTD_PORT;
-// obsolete name
 HOST_CHUD_PORT :: HOST_LAUNCHCTL_PORT;
-// Special node identifier to always represent the local node.
 HOST_LOCAL_NODE :: -1;
-// Synchronization flags, defined as bits within the [vm_sync_t] type
-//
-// When making a new `VM_SYNC_*`, update tests `vm_parameter_validation_`[user|kern] and their
-// expected results; they deliberately call VM functions with invalid sync values and you may be
-// turning one of those invalid syncs valid.
 VM_SYNC_ASYNCHRONOUS :: cast(u32) 0x01;
 VM_SYNC_SYNCHRONOUS :: cast(u32) 0x02;
 VM_SYNC_INVALIDATE :: cast(u32) 0x04;
@@ -2208,38 +1881,21 @@ VM_SYNC_KILLPAGES :: cast(u32) 0x08;
 VM_SYNC_DEACTIVATE :: cast(u32) 0x10;
 VM_SYNC_CONTIGUOUS :: cast(u32) 0x20;
 VM_SYNC_REUSABLEPAGES :: cast(u32) 0x40;
-// for creating new internal objects
 MEMORY_OBJECT_NULL :: cast(mach_port_t) 0x0;
 MEMORY_OBJECT_CONTROL_NULL :: cast(mach_port_t) 0x0;
 MEMORY_OBJECT_NAME_NULL :: cast(mach_port_t) 0x0;
 MEMORY_OBJECT_DEFAULT_NULL :: cast(mach_port_t) 0x0;
-// How memory manager handles copy:
 MEMORY_OBJECT_COPY_NONE :: 0x0;
-// ... No special support
 MEMORY_OBJECT_COPY_CALL :: 1;
-// ... Make call on memory manager
 MEMORY_OBJECT_COPY_DELAY :: 2;
-// ... Memory manager doesn't change data externally.
 MEMORY_OBJECT_COPY_TEMPORARY :: 3;
-// ... Memory manager doesn't change data externally, and doesn't need to see changes.
 MEMORY_OBJECT_COPY_SYMMETRIC :: 4;
-// ... Memory manager doesn't change data externally, doesn't need to see changes, and object will
-// not be multiply mapped.
-//
-// XXX Not yet safe for non-kernel use.
 MEMORY_OBJECT_COPY_INVALID :: 5;
-// ... An invalid copy strategy, for external objects which have not been initialized. Allows
-// `copy_strategy` to be examined without also examining `pager_ready` and internal.
 MEMORY_OBJECT_COPY_DELAY_FORK :: 6;
-// Which pages to return to manager this time (`lock_request`)
 MEMORY_OBJECT_RETURN_NONE :: 0x0;
-// ... don't return any.
 MEMORY_OBJECT_RETURN_DIRTY :: 1;
-// ... only dirty pages.
 MEMORY_OBJECT_RETURN_ALL :: 2;
-// ... dirty and precious pages.
 MEMORY_OBJECT_RETURN_ANYTHING :: 3;
-// Data lock request flags
 MEMORY_OBJECT_DATA_FLUSH :: 0x1;
 MEMORY_OBJECT_DATA_NO_CHANGE :: 0x2;
 MEMORY_OBJECT_DATA_PURGE :: 0x4;
@@ -2247,7 +1903,6 @@ MEMORY_OBJECT_COPY_SYNC :: 0x8;
 MEMORY_OBJECT_DATA_SYNC :: 0x10;
 MEMORY_OBJECT_IO_SYNC :: 0x20;
 MEMORY_OBJECT_DATA_FLUSH_ALL :: 0x40;
-// Types for the memory object flavor interfaces
 MEMORY_OBJECT_INFO_MAX :: 1024;
 MEMORY_OBJECT_PERFORMANCE_INFO :: 11;
 MEMORY_OBJECT_ATTRIBUTE_INFO :: 14;
@@ -2255,35 +1910,31 @@ MEMORY_OBJECT_BEHAVIOR_INFO :: 15;
 MEMORY_OBJECT_BEHAVE_INFO_COUNT :: 5;
 MEMORY_OBJECT_PERF_INFO_COUNT :: 2;
 MEMORY_OBJECT_ATTR_INFO_COUNT :: 4;
-// Used to support options on `memory_object_release_name` call
 MEMORY_OBJECT_TERMINATE_IDLE :: 0x1;
 MEMORY_OBJECT_RESPECT_CACHE :: 0x2;
 MEMORY_OBJECT_RELEASE_NO_OP :: 0x4;
-// enumerated
 MAP_MEM_NOOP :: 0x0;
 MAP_MEM_COPYBACK :: 1;
 MAP_MEM_IO :: 2;
 MAP_MEM_WTHRU :: 3;
-MAP_MEM_WCOMB :: 4; // Write combining mode
-// aka store gather
+MAP_MEM_WCOMB :: 4;
 MAP_MEM_INNERWBACK :: 5;
 MAP_MEM_POSTED :: 6;
 MAP_MEM_RT :: 7;
 MAP_MEM_POSTED_REORDERED :: 8;
 MAP_MEM_POSTED_COMBINED_REORDERED :: 9;
-// leave room for `vm_prot` bits (0xFF ?)
 MAP_MEM_PROT_MASK :: 0xFF;
-MAP_MEM_LEDGER_TAGGED :: 0x002000; // object owned by a specific task and ledger
-MAP_MEM_PURGABLE_KERNEL_ONLY :: 0x004000; // volatility controlled by kernel
-MAP_MEM_GRAB_SECLUDED :: 0x008000; // can grab secluded pages
-MAP_MEM_ONLY :: 0x010000; // change processor caching
-MAP_MEM_NAMED_CREATE :: 0x020000; // create extant object
-MAP_MEM_PURGABLE :: 0x040000; // create a purgable VM object
-MAP_MEM_NAMED_REUSE :: 0x080000; // reuse provided entry if identical
-MAP_MEM_USE_DATA_ADDR :: 0x100000; // preserve address of data, rather than base of page
-MAP_MEM_VM_COPY :: 0x200000; // make a copy of a VM range
-MAP_MEM_VM_SHARE :: 0x400000; // extract a VM range for remap
-MAP_MEM_4K_DATA_ADDR :: 0x800000; // preserve 4K aligned address of data
+MAP_MEM_LEDGER_TAGGED :: 0x002000;
+MAP_MEM_PURGABLE_KERNEL_ONLY :: 0x004000;
+MAP_MEM_GRAB_SECLUDED :: 0x008000;
+MAP_MEM_ONLY :: 0x010000;
+MAP_MEM_NAMED_CREATE :: 0x020000;
+MAP_MEM_PURGABLE :: 0x040000;
+MAP_MEM_NAMED_REUSE :: 0x080000;
+MAP_MEM_USE_DATA_ADDR :: 0x100000;
+MAP_MEM_VM_COPY :: 0x200000;
+MAP_MEM_VM_SHARE :: 0x400000;
+MAP_MEM_4K_DATA_ADDR :: 0x800000;
 MAP_MEM_FLAGS_MASK :: 0x00FFFF00;
 MAP_MEM_FLAGS_USER :: 16769024;
 MAP_MEM_FLAGS_ALL :: 16769024;
@@ -2295,16 +1946,13 @@ MACH_VOUCHER_SELECTOR_CURRENT :: cast(u32) 0x0;
 MACH_VOUCHER_SELECTOR_EFFECTIVE :: cast(u32) 1;
 MACH_VOUCHER_ATTR_KEY_ALL :: cast(u32) (0xffffffff);
 MACH_VOUCHER_ATTR_KEY_NONE :: cast(u32) 0x0;
-// other well-known-keys will be added here
 MACH_VOUCHER_ATTR_KEY_ATM :: cast(u32) 1;
 MACH_VOUCHER_ATTR_KEY_IMPORTANCE :: cast(u32) 2;
 MACH_VOUCHER_ATTR_KEY_BANK :: cast(u32) 3;
-// following keys have been removed from embedded platforms
 MACH_VOUCHER_ATTR_KEY_PTHPRIORITY :: cast(u32) 4;
 MACH_VOUCHER_ATTR_KEY_USER_DATA :: cast(u32) 7;
 MACH_VOUCHER_ATTR_KEY_BITS :: MACH_VOUCHER_ATTR_KEY_USER_DATA;
 MACH_VOUCHER_ATTR_KEY_TEST :: cast(u32) 8;
-// not used, for compatibility only
 MACH_VOUCHER_ATTR_KEY_NUM_WELL_KNOWN :: MACH_VOUCHER_ATTR_KEY_TEST;
 MACH_VOUCHER_ATTR_NOOP :: cast(u32) 0x0;
 MACH_VOUCHER_ATTR_COPY :: cast(u32) 1;
@@ -2312,14 +1960,10 @@ MACH_VOUCHER_ATTR_REMOVE :: cast(u32) 2;
 MACH_VOUCHER_ATTR_SET_VALUE_HANDLE :: cast(u32) 3;
 MACH_VOUCHER_ATTR_AUTO_REDEEM :: cast(u32) 4;
 MACH_VOUCHER_ATTR_SEND_PREPROCESS :: cast(u32) 5;
-// redeem is on its way out?
 MACH_VOUCHER_ATTR_REDEEM :: cast(u32) 10;
-// recipe command(s) for importance attribute manager
 MACH_VOUCHER_ATTR_IMPORTANCE_SELF :: cast(u32) 200;
-// recipe command(s) for bit-store attribute manager
 MACH_VOUCHER_ATTR_USER_DATA_STORE :: cast(u32) 211;
-MACH_VOUCHER_ATTR_BITS_STORE :: MACH_VOUCHER_ATTR_USER_DATA_STORE; // deprecated
-// recipe command(s) for test attribute manager
+MACH_VOUCHER_ATTR_BITS_STORE :: MACH_VOUCHER_ATTR_USER_DATA_STORE;
 MACH_VOUCHER_ATTR_TEST_STORE :: MACH_VOUCHER_ATTR_USER_DATA_STORE;
 MACH_VOUCHER_ATTR_MAX_RAW_RECIPE_ARRAY_SIZE :: 5120;
 MACH_VOUCHER_TRAP_STACK_LIMIT :: 256;
@@ -2331,38 +1975,26 @@ MACH_VOUCHER_ATTR_VALUE_MAX_NESTED :: cast(mach_msg_type_number_t) 4;
 MACH_VOUCHER_ATTR_VALUE_FLAGS_NONE :: cast(u32) 0x0;
 MACH_VOUCHER_ATTR_VALUE_FLAGS_PERSIST :: cast(u32) 1;
 MACH_VOUCHER_ATTR_CONTROL_FLAGS_NONE :: cast(u32) 0x0;
-// Commands and types for the IPC Importance Attribute Manager
-//
-// These are the valid `mach_voucher_attr_command()` options with the
-// [MACH_VOUCHER_ATTR_KEY_IMPORTANCE] key.
 MACH_VOUCHER_IMPORTANCE_ATTR_ADD_EXTERNAL :: 1;
-MACH_VOUCHER_IMPORTANCE_ATTR_DROP_EXTERNAL :: 2; // Drop some number of external refs
-// Activity id Generation defines
+MACH_VOUCHER_IMPORTANCE_ATTR_DROP_EXTERNAL :: 2;
 MACH_ACTIVITY_ID_COUNT_MAX :: 16;
-PROCESSOR_INFO_MAX :: 1024; // max array size
-PROCESSOR_SET_INFO_MAX :: 1024; // max array size
-PROCESSOR_BASIC_INFO :: 1; // basic information
-PROCESSOR_CPU_LOAD_INFO :: 2; // cpu load information
-PROCESSOR_PM_REGS_INFO :: 0x10000001; // performance monitor register info
-PROCESSOR_TEMPERATURE :: 0x10000002; // Processor core temperature
+PROCESSOR_INFO_MAX :: 1024;
+PROCESSOR_SET_INFO_MAX :: 1024;
+PROCESSOR_BASIC_INFO :: 1;
+PROCESSOR_CPU_LOAD_INFO :: 2;
+PROCESSOR_PM_REGS_INFO :: 0x10000001;
+PROCESSOR_TEMPERATURE :: 0x10000002;
 PROCESSOR_BASIC_INFO_COUNT :: 5;
 PROCESSOR_CPU_LOAD_INFO_COUNT :: 4;
-// Scaling factor for `load_average`, `mach_factor`.
 LOAD_SCALE :: 1000;
-PROCESSOR_SET_BASIC_INFO :: 5; // basic information
+PROCESSOR_SET_BASIC_INFO :: 5;
 PROCESSOR_SET_BASIC_INFO_COUNT :: 2;
-PROCESSOR_SET_LOAD_INFO :: 4; // scheduling statistics
+PROCESSOR_SET_LOAD_INFO :: 4;
 PROCESSOR_SET_LOAD_INFO_COUNT :: 4;
-// ```text
-// 	Policy definitions.  Policies should be powers of 2,
-// 	but cannot be or'd together other than to test for a
-// 	policy 'class'.
-// ```
 POLICY_NULL :: 0x0;
-POLICY_TIMESHARE :: 1; // timesharing
-POLICY_RR :: 2; // fixed round robin
-POLICY_FIFO :: 4; // fixed fifo
-// Check if policy is of 'class' fixed-priority.
+POLICY_TIMESHARE :: 1;
+POLICY_RR :: 2;
+POLICY_FIFO :: 4;
 POLICYCLASS_FIXEDPRI :: POLICY_RR | POLICY_FIFO;
 POLICY_TIMESHARE_BASE_COUNT :: 1;
 POLICY_TIMESHARE_LIMIT_COUNT :: 1;
@@ -2373,17 +2005,14 @@ POLICY_RR_INFO_COUNT :: 5;
 POLICY_FIFO_BASE_COUNT :: 1;
 POLICY_FIFO_LIMIT_COUNT :: 1;
 POLICY_FIFO_INFO_COUNT :: 4;
-// Deprecated, use per structure `_data_t`'s instead
 TASK_INFO_MAX :: 1024;
-// Don't use this, use [MACH_TASK_BASIC_INFO] instead
 TASK_BASIC_INFO_32 :: 4;
 TASK_BASIC2_INFO_32 :: 6;
 TASK_BASIC_INFO_32_COUNT :: 8;
 TASK_BASIC_INFO_COUNT :: 10;
 TASK_BASIC_INFO :: TASK_BASIC_INFO_64;
-TASK_EVENTS_INFO :: 2; // various event counts
+TASK_EVENTS_INFO :: 2;
 TASK_EVENTS_INFO_COUNT :: 8;
-// total times for live threads - only accurate if suspended
 TASK_THREAD_TIMES_INFO :: 3;
 TASK_THREAD_TIMES_INFO_COUNT :: 4;
 TASK_ABSOLUTETIME_INFO :: 1;
@@ -2394,83 +2023,60 @@ TASK_SECURITY_TOKEN :: 13;
 TASK_SECURITY_TOKEN_COUNT :: 2;
 TASK_AUDIT_TOKEN :: 15;
 TASK_AUDIT_TOKEN_COUNT :: 8;
-TASK_AFFINITY_TAG_INFO :: 16; // This is experimental.
+TASK_AFFINITY_TAG_INFO :: 16;
 TASK_AFFINITY_TAG_INFO_COUNT :: 4;
 TASK_DYLD_INFO :: 17;
 TASK_DYLD_INFO_COUNT :: 5;
-TASK_DYLD_ALL_IMAGE_INFO_32 :: 0x0; // format value
-TASK_DYLD_ALL_IMAGE_INFO_64 :: 1; // format value
+TASK_DYLD_ALL_IMAGE_INFO_32 :: 0x0;
+TASK_DYLD_ALL_IMAGE_INFO_64 :: 1;
 TASK_EXTMOD_INFO :: 19;
 TASK_EXTMOD_INFO_COUNT :: 16;
-MACH_TASK_BASIC_INFO :: 20; // always 64-bit basic info
+MACH_TASK_BASIC_INFO :: 20;
 MACH_TASK_BASIC_INFO_COUNT :: 12;
 TASK_POWER_INFO :: 21;
 TASK_POWER_INFO_COUNT :: 12;
 TASK_VM_INFO :: 22;
 TASK_VM_INFO_PURGEABLE :: 23;
 TASK_VM_INFO_COUNT :: 93;
-// The capacity of [task_info_t] in mach_types.defs also needs to be adjusted
 TASK_VM_INFO_REV7_COUNT :: TASK_VM_INFO_COUNT;
-TASK_VM_INFO_REV6_COUNT :: 89;
-TASK_VM_INFO_REV5_COUNT :: 87;
-TASK_VM_INFO_REV4_COUNT :: 86;
-TASK_VM_INFO_REV3_COUNT :: 84;
-TASK_VM_INFO_REV2_COUNT :: 42;
-TASK_VM_INFO_REV1_COUNT :: 38;
-TASK_VM_INFO_REV0_COUNT :: 36;
-TASK_TRACE_MEMORY_INFO :: 24; // no longer supported
+TASK_VM_INFO_REV6_COUNT :: cast(u32) (TASK_VM_INFO_REV7_COUNT - 4);
+TASK_VM_INFO_REV5_COUNT :: cast(u32) (TASK_VM_INFO_REV6_COUNT - 2);
+TASK_VM_INFO_REV4_COUNT :: cast(u32) (TASK_VM_INFO_REV5_COUNT - 1);
+TASK_VM_INFO_REV3_COUNT :: cast(u32) (TASK_VM_INFO_REV4_COUNT - 2);
+TASK_VM_INFO_REV2_COUNT :: cast(u32) (TASK_VM_INFO_REV3_COUNT - 42);
+TASK_VM_INFO_REV1_COUNT :: cast(u32) (TASK_VM_INFO_REV2_COUNT - 4);
+TASK_VM_INFO_REV0_COUNT :: cast(u32) (TASK_VM_INFO_REV1_COUNT - 2);
+TASK_TRACE_MEMORY_INFO :: 24;
 TASK_TRACE_MEMORY_INFO_COUNT :: 6;
-TASK_WAIT_STATE_INFO :: 25; // deprecated.
+TASK_WAIT_STATE_INFO :: 25;
 TASK_WAIT_STATE_INFO_COUNT :: 8;
 TASK_POWER_INFO_V2 :: 26;
-TASK_VM_INFO_PURGEABLE_ACCOUNT :: 27; // Used for xnu purgeable vm unit tests
-TASK_FLAGS_INFO :: 28; // return `t_flags` field
+TASK_VM_INFO_PURGEABLE_ACCOUNT :: 27;
+TASK_FLAGS_INFO :: 28;
 TASK_FLAGS_INFO_COUNT :: 1;
-TF_LP64 :: 0x00000001; // task has 64-bit addressing
-TF_64B_DATA :: 0x00000002; // task has 64-bit data registers
-TASK_DEBUG_INFO_INTERNAL :: 29; // Used for kernel internal development tests.
-TASK_SECURITY_CONFIG_INFO :: 32; // Runtime security mitigations configuration for the task
+TF_LP64 :: 0x00000001;
+TF_64B_DATA :: 0x00000002;
+TASK_DEBUG_INFO_INTERNAL :: 29;
+TASK_SECURITY_CONFIG_INFO :: 32;
 TASK_SECURITY_CONFIG_INFO_COUNT :: 1;
-// `EXC_GUARD` optional delivery settings on a per-task basis
 TASK_EXC_GUARD_NONE :: 0x00;
-TASK_EXC_GUARD_VM_DELIVER :: 0x01; // Deliver virtual memory `EXC_GUARD` exceptions
-TASK_EXC_GUARD_VM_ONCE :: 0x02; // Deliver them only once
-TASK_EXC_GUARD_VM_CORPSE :: 0x04; // Deliver them via a forked corpse
-TASK_EXC_GUARD_VM_FATAL :: 0x08; // Virtual Memory `EXC_GUARD` delivery is fatal
+TASK_EXC_GUARD_VM_DELIVER :: 0x01;
+TASK_EXC_GUARD_VM_ONCE :: 0x02;
+TASK_EXC_GUARD_VM_CORPSE :: 0x04;
+TASK_EXC_GUARD_VM_FATAL :: 0x08;
 TASK_EXC_GUARD_VM_ALL :: 0x0f;
-TASK_EXC_GUARD_MP_DELIVER :: 0x10; // Deliver mach port `EXC_GUARD` exceptions
-TASK_EXC_GUARD_MP_ONCE :: 0x20; // Deliver them only once
-TASK_EXC_GUARD_MP_CORPSE :: 0x40; // Deliver them via a forked corpse
-TASK_EXC_GUARD_MP_FATAL :: 0x80; // mach port `EXC_GUARD` delivery is fatal
+TASK_EXC_GUARD_MP_DELIVER :: 0x10;
+TASK_EXC_GUARD_MP_ONCE :: 0x20;
+TASK_EXC_GUARD_MP_CORPSE :: 0x40;
+TASK_EXC_GUARD_MP_FATAL :: 0x80;
 TASK_EXC_GUARD_MP_ALL :: 0xf0;
-TASK_EXC_GUARD_ALL :: 0xff; // All optional deliver settings
-TASK_CORPSE_FORKING_DISABLED_MEM_DIAG :: 0x01; // Disable corpse forking because the task is running under a diagnostic tool
-// Obsolete interfaces.
+TASK_EXC_GUARD_ALL :: 0xff;
+TASK_CORPSE_FORKING_DISABLED_MEM_DIAG :: 0x01;
 TASK_SCHED_TIMESHARE_INFO :: 10;
 TASK_SCHED_RR_INFO :: 11;
 TASK_SCHED_FIFO_INFO :: 12;
 TASK_SCHED_INFO :: 14;
 TASK_INSPECT_BASIC_COUNTS_COUNT :: 4;
-// This provides information to the kernel about the role of the task in the system.
-//
-// Parameters:
-//
-// role: Enumerated as follows:
-//
-// `TASK_UNSPECIFIED` is the default, since the role is not inherited from the parent.
-//
-// `TASK_FOREGROUND_APPLICATION` should be assigned when the task is a normal UI application in the
-// foreground from the HI point of view. **N.B. There may be more than one of these at a given time.
-//
-// `TASK_BACKGROUND_APPLICATION` should be assigned when the task is a normal UI application in the
-// background from the HI point of view.
-//
-// `TASK_CONTROL_APPLICATION` should be assigned to the unique UI application which implements the
-// pop-up application dialog. There can only be one task at a time with this designation, which is
-// assigned FCFS.
-//
-// `TASK_GRAPHICS_SERVER` should be assigned to the graphics management (window) server. There can
-// only be one task at a time with this designation, which is assigned FCFS.
 TASK_CATEGORY_POLICY :: 1;
 TASK_SUPPRESSION_POLICY :: 3;
 TASK_POLICY_STATE :: 4;
@@ -2482,112 +2088,56 @@ TASK_CATEGORY_POLICY_COUNT :: 1;
 LATENCY_QOS_LAUNCH_DEFAULT_TIER :: 16711684;
 THROUGHPUT_QOS_LAUNCH_DEFAULT_TIER :: 16646148;
 TASK_QOS_POLICY_COUNT :: 2;
-// These should be removed - they belong in proc_info.h
 PROC_FLAG_DARWINBG :: 0x8000;
-PROC_FLAG_EXT_DARWINBG :: 0x10000; // process in darwin background - external enforcement
-PROC_FLAG_IOS_APPLEDAEMON :: 0x20000; // process is apple ios daemon
-PROC_FLAG_IOS_IMPPROMOTION :: 0x80000; // process is able to receive an importance donation
-PROC_FLAG_ADAPTIVE :: 0x100000; // Process is adaptive
-PROC_FLAG_ADAPTIVE_IMPORTANT :: 0x200000; // Process is adaptive, and is currently important
-PROC_FLAG_IMPORTANCE_DONOR :: 0x400000; // Process is marked as an importance donor
-PROC_FLAG_SUPPRESSED :: 0x800000; // Process is suppressed
-PROC_FLAG_APPLICATION :: 0x1000000; // Process is an application
-PROC_FLAG_IOS_APPLICATION :: PROC_FLAG_APPLICATION; // Process is an application
-TASK_KERNEL_PORT :: 1; // The full task port for task.
-TASK_HOST_PORT :: 2; // The host (priv) port for task.
-TASK_NAME_PORT :: 3; // The name port for task.
-TASK_BOOTSTRAP_PORT :: 4; // Bootstrap environment for task.
-TASK_INSPECT_PORT :: 5; // The inspect port for task.
-TASK_READ_PORT :: 6; // The read port for task.
-// Was `TASK_GSSD_PORT` 8 which transformed to a host port
+PROC_FLAG_EXT_DARWINBG :: 0x10000;
+PROC_FLAG_IOS_APPLEDAEMON :: 0x20000;
+PROC_FLAG_IOS_IMPPROMOTION :: 0x80000;
+PROC_FLAG_ADAPTIVE :: 0x100000;
+PROC_FLAG_ADAPTIVE_IMPORTANT :: 0x200000;
+PROC_FLAG_IMPORTANCE_DONOR :: 0x400000;
+PROC_FLAG_SUPPRESSED :: 0x800000;
+PROC_FLAG_APPLICATION :: 0x1000000;
+PROC_FLAG_IOS_APPLICATION :: PROC_FLAG_APPLICATION;
+TASK_KERNEL_PORT :: 1;
+TASK_HOST_PORT :: 2;
+TASK_NAME_PORT :: 3;
+TASK_BOOTSTRAP_PORT :: 4;
+TASK_INSPECT_PORT :: 5;
+TASK_READ_PORT :: 6;
 TASK_ACCESS_PORT :: 9;
-TASK_DEBUG_CONTROL_PORT :: 10; // debug control port
-TASK_RESOURCE_NOTIFY_PORT :: 11; // overrides host special RN port
+TASK_DEBUG_CONTROL_PORT :: 10;
+TASK_RESOURCE_NOTIFY_PORT :: 11;
 TASK_MAX_SPECIAL_PORT :: TASK_RESOURCE_NOTIFY_PORT;
-THREAD_INFO_MAX :: 32; // maximum array size
-// Currently defined information.
+THREAD_INFO_MAX :: 32;
 THREAD_BASIC_INFO :: 3;
 THREAD_BASIC_INFO_COUNT :: 10;
-THREAD_IDENTIFIER_INFO :: 4; // thread id and other information
+THREAD_IDENTIFIER_INFO :: 4;
 THREAD_IDENTIFIER_INFO_COUNT :: 6;
-// Scale factor for usage field.
 TH_USAGE_SCALE :: 1000;
-// Thread run states (state field).
 TH_STATE_RUNNING :: 1;
-TH_STATE_STOPPED :: 2; // thread is stopped
-TH_STATE_WAITING :: 3; // thread is waiting normally
-// thread is in an uninterruptible wait
+TH_STATE_STOPPED :: 2;
+TH_STATE_WAITING :: 3;
 TH_STATE_UNINTERRUPTIBLE :: 4;
-// thread is halted at a clean point
 TH_STATE_HALTED :: 5;
-// Thread flags (flags field).
 TH_FLAGS_SWAPPED :: 0x1;
-TH_FLAGS_IDLE :: 0x2; // thread is an idle thread
-TH_FLAGS_GLOBAL_FORCED_IDLE :: 0x4; // thread performs global forced idle
-// Thread extended info (returns same info as `proc_pidinfo`(...,`PROC_PIDTHREADINFO`,...)
+TH_FLAGS_IDLE :: 0x2;
+TH_FLAGS_GLOBAL_FORCED_IDLE :: 0x4;
 THREAD_EXTENDED_INFO :: 5;
 MAXTHREADNAMESIZE :: 64;
 THREAD_EXTENDED_INFO_COUNT :: 28;
-THREAD_DEBUG_INFO_INTERNAL :: 6; // for kernel development internal info
+THREAD_DEBUG_INFO_INTERNAL :: 6;
 IO_NUM_PRIORITIES :: 4;
-// Obsolete interfaces.
 THREAD_SCHED_TIMESHARE_INFO :: 10;
 THREAD_SCHED_RR_INFO :: 11;
 THREAD_SCHED_FIFO_INFO :: 12;
-// This is the standard (fair) scheduling mode, assigned to new threads. The thread will be given
-// processor time in a manner which apportions approximately equal share to long running
-// computations.
-//
-// Parameters: [none]
 THREAD_STANDARD_POLICY :: 1;
 THREAD_STANDARD_POLICY_COUNT :: 0x0;
-// Extended form of [THREAD_STANDARD_POLICY], which supplies a hint indicating whether this is a
-// long running computation.
-//
-// Parameters:
-//
-// timeshare: TRUE (the default) results in identical scheduling behavior as
-// [THREAD_STANDARD_POLICY].
 THREAD_EXTENDED_POLICY :: 1;
 THREAD_EXTENDED_POLICY_COUNT :: 1;
-// This scheduling mode is for threads which have real time constraints on their execution.
-//
-// Parameters:
-//
-// period: This is the nominal amount of time between separate processing arrivals, specified in
-// absolute time units. A value of 0 indicates that there is no inherent periodicity in the
-// computation.
-//
-// computation: This is the nominal amount of computation time needed during a separate processing
-// arrival, specified in absolute time units. The thread may be preempted after the computation time
-// has elapsed. If (computation < constraint/2) it will be forced to constraint/2 to avoid
-// unintended preemption and associated timer interrupts.
-//
-// constraint: This is the maximum amount of real time that may elapse from the start of a separate
-// processing arrival to the end of computation for logically correct functioning, specified in
-// absolute time units. Must be (>= computation). Note that latency = (constraint - computation).
-//
-// preemptible: IGNORED (This indicates that the computation may be interrupted, subject to the
-// constraint specified above.)
 THREAD_TIME_CONSTRAINT_POLICY :: 2;
 THREAD_TIME_CONSTRAINT_POLICY_COUNT :: 4;
-// This may be used to indicate the relative value of the computation compared to the other threads
-// in the task.
-//
-// Parameters:
-//
-// importance: The importance is specified as a signed value.
 THREAD_PRECEDENCE_POLICY :: 3;
 THREAD_PRECEDENCE_POLICY_COUNT :: 1;
-// This policy is experimental. This may be used to express affinity relationships between threads
-// in the task. Threads with the same affinity tag will be scheduled to share an L2 cache if
-// possible. That is, affinity tags are a hint to the scheduler for thread placement.
-//
-// The namespace of affinity tags is generally local to one task. However, a child task created
-// after the assignment of affinity tags by its parent will share that namespace. In particular, a
-// family of forked processes may be created with a shared affinity namespace.
-//
-// Parameters: tag: The affinity set identifier.
 THREAD_AFFINITY_POLICY :: 4;
 THREAD_AFFINITY_TAG_NULL :: 0x0;
 THREAD_AFFINITY_POLICY_COUNT :: 1;
@@ -2598,54 +2148,31 @@ THREAD_LATENCY_QOS_POLICY :: 7;
 THREAD_LATENCY_QOS_POLICY_COUNT :: 1;
 THREAD_THROUGHPUT_QOS_POLICY :: 8;
 THREAD_THROUGHPUT_QOS_POLICY_COUNT :: 1;
-THREAD_KERNEL_PORT :: 1; // The full thread port for thread.
-THREAD_INSPECT_PORT :: 2; // The inspect port for thread.
-THREAD_READ_PORT :: 3; // The read port for thread.
+THREAD_KERNEL_PORT :: 1;
+THREAD_INSPECT_PORT :: 2;
+THREAD_READ_PORT :: 3;
 THREAD_MAX_SPECIAL_PORT :: THREAD_READ_PORT;
-MATTR_CACHE :: 1; // cachability
-MATTR_MIGRATE :: 2; // migrability
-MATTR_REPLICATE :: 4; // replicability
-MATTR_VAL_OFF :: 0x0; // (generic) turn attribute off
-MATTR_VAL_ON :: 1; // (generic) turn attribute on
-MATTR_VAL_GET :: 2; // (generic) return current value
-MATTR_VAL_CACHE_FLUSH :: 6; // flush from all caches
-MATTR_VAL_DCACHE_FLUSH :: 7; // flush from data caches
-MATTR_VAL_ICACHE_FLUSH :: 8; // flush from instruction caches
-MATTR_VAL_CACHE_SYNC :: 9; // sync I+D caches
-MATTR_VAL_GET_INFO :: 10; // get page info (stats)
-// Enumeration of valid values for [vm_inherit_t].
-//
-// When making a new `VM_INHERIT_*`, update tests `vm_parameter_validation_`[user|kern] and their
-// expected results; they deliberately call VM functions with invalid inherit values and you may be
-// turning one of those invalid inherits valid.
+MATTR_CACHE :: 1;
+MATTR_MIGRATE :: 2;
+MATTR_REPLICATE :: 4;
+MATTR_VAL_OFF :: 0x0;
+MATTR_VAL_ON :: 1;
+MATTR_VAL_GET :: 2;
+MATTR_VAL_CACHE_FLUSH :: 6;
+MATTR_VAL_DCACHE_FLUSH :: 7;
+MATTR_VAL_ICACHE_FLUSH :: 8;
+MATTR_VAL_CACHE_SYNC :: 9;
+MATTR_VAL_GET_INFO :: 10;
 VM_INHERIT_SHARE :: cast(u32) 0x0;
-VM_INHERIT_COPY :: cast(u32) 1; // copy into child
-VM_INHERIT_NONE :: cast(u32) 2; // absent from child
-VM_INHERIT_DONATE_COPY :: cast(u32) 3; // copy and delete
+VM_INHERIT_COPY :: cast(u32) 1;
+VM_INHERIT_NONE :: cast(u32) 2;
+VM_INHERIT_DONATE_COPY :: cast(u32) 3;
 VM_INHERIT_DEFAULT :: VM_INHERIT_COPY;
 VM_INHERIT_LAST_VALID :: VM_INHERIT_NONE;
-// Enumeration of valid values for [vm_purgable_t].
-//
-// When making a new `VM_PURGABLE_*`, update tests `vm_parameter_validation_`[user|kern] and their
-// expected results; they deliberately call VM functions with invalid values and you may be turning
-// one of those invalid bits valid.
 VM_PURGABLE_SET_STATE :: cast(s32) 0x0;
-VM_PURGABLE_GET_STATE :: cast(s32) 1; // get state of purgeable object
-VM_PURGABLE_PURGE_ALL :: cast(s32) 2; // purge all volatile objects now
-VM_PURGABLE_SET_STATE_FROM_KERNEL :: cast(s32) 3; // set state from kernel
-// Purgeable state:
-//
-// 31 15 14 13 12 11 10 8 7 6 5 4 3 2 1 0
-//
-// |     |NA|DEBUG|  | GRP| |B|ORD|   |STA|
-// " ": unused (i.e. reserved) STA: purgeable state
-//
-// - see: [VM_PURGABLE_NONVOLATILE]=0 to [VM_PURGABLE_DENY]=3 ORD: order
-// - see: `VM_VOLATILE_ORDER_*` B: behavior
-// - see: `VM_PURGABLE_BEHAVIOR_*` GRP: group
-// - see: `VM_VOLATILE_GROUP_*` DEBUG: debug
-// - see: `VM_PURGABLE_DEBUG_*` NA: no aging
-// - see: [VM_PURGABLE_NO_AGING]*
+VM_PURGABLE_GET_STATE :: cast(s32) 1;
+VM_PURGABLE_PURGE_ALL :: cast(s32) 2;
+VM_PURGABLE_SET_STATE_FROM_KERNEL :: cast(s32) 3;
 VM_PURGABLE_NO_AGING_SHIFT :: 16;
 VM_PURGABLE_NO_AGING_MASK :: 0x1 << VM_PURGABLE_NO_AGING_SHIFT;
 VM_PURGABLE_NO_AGING :: 0x1 << VM_PURGABLE_NO_AGING_SHIFT;
@@ -2653,9 +2180,6 @@ VM_PURGABLE_DEBUG_SHIFT :: 12;
 VM_PURGABLE_DEBUG_MASK :: 0x3 << VM_PURGABLE_DEBUG_SHIFT;
 VM_PURGABLE_DEBUG_EMPTY :: 0x1 << VM_PURGABLE_DEBUG_SHIFT;
 VM_PURGABLE_DEBUG_FAULT :: 0x2 << VM_PURGABLE_DEBUG_SHIFT;
-// Volatile memory ordering groups (group zero objects are purged before group 1, etc... It is
-// implementation dependent as to whether these groups are global or per-address space. (for the
-// moment, they are global).
 VM_VOLATILE_GROUP_SHIFT :: 8;
 VM_VOLATILE_GROUP_MASK :: 7 << VM_VOLATILE_GROUP_SHIFT;
 VM_VOLATILE_GROUP_DEFAULT :: VM_VOLATILE_GROUP_0;
@@ -2667,69 +2191,50 @@ VM_VOLATILE_GROUP_4 :: 4 << VM_VOLATILE_GROUP_SHIFT;
 VM_VOLATILE_GROUP_5 :: 5 << VM_VOLATILE_GROUP_SHIFT;
 VM_VOLATILE_GROUP_6 :: 6 << VM_VOLATILE_GROUP_SHIFT;
 VM_VOLATILE_GROUP_7 :: 7 << VM_VOLATILE_GROUP_SHIFT;
-// Purgeable behavior Within the same group, FIFO objects will be emptied before objects that are
-// added later. LIFO objects will be emptied after objects that are added later.
-//
-// - Input only, not returned on state queries.
 VM_PURGABLE_BEHAVIOR_SHIFT :: 6;
 VM_PURGABLE_BEHAVIOR_MASK :: 1 << VM_PURGABLE_BEHAVIOR_SHIFT;
 VM_PURGABLE_BEHAVIOR_FIFO :: 0x0 << VM_PURGABLE_BEHAVIOR_SHIFT;
 VM_PURGABLE_BEHAVIOR_LIFO :: 1 << VM_PURGABLE_BEHAVIOR_SHIFT;
-// Obsolete object. Disregard volatile group, and put object into obsolete queue instead, so it is
-// the next object to be purged.
-//
-// - Input only, not returned on state queries.
 VM_PURGABLE_ORDERING_SHIFT :: 5;
 VM_PURGABLE_ORDERING_MASK :: 1 << VM_PURGABLE_ORDERING_SHIFT;
 VM_PURGABLE_ORDERING_OBSOLETE :: 1 << VM_PURGABLE_ORDERING_SHIFT;
 VM_PURGABLE_ORDERING_NORMAL :: 0x0 << VM_PURGABLE_ORDERING_SHIFT;
-// Obsolete parameter - do not use
 VM_VOLATILE_ORDER_SHIFT :: 4;
 VM_VOLATILE_ORDER_MASK :: 1 << VM_VOLATILE_ORDER_SHIFT;
 VM_VOLATILE_MAKE_FIRST_IN_GROUP :: 1 << VM_VOLATILE_ORDER_SHIFT;
 VM_VOLATILE_MAKE_LAST_IN_GROUP :: 0x0 << VM_VOLATILE_ORDER_SHIFT;
-// Valid states of a purgeable object.
 VM_PURGABLE_STATE_MIN :: 0x0;
-VM_PURGABLE_STATE_MAX :: 3; // maximum purgeable object state value
-VM_PURGABLE_STATE_MASK :: 3; // mask to separate state from group
-VM_PURGABLE_NONVOLATILE :: 0x0; // purgeable object is non-volatile
-VM_PURGABLE_VOLATILE :: 1; // purgeable object is volatile
-VM_PURGABLE_EMPTY :: 2; // purgeable object is volatile and empty
-VM_PURGABLE_DENY :: 3; // (mark) object not purgeable
+VM_PURGABLE_STATE_MAX :: 3;
+VM_PURGABLE_STATE_MASK :: 3;
+VM_PURGABLE_NONVOLATILE :: 0x0;
+VM_PURGABLE_VOLATILE :: 1;
+VM_PURGABLE_EMPTY :: 2;
+VM_PURGABLE_DENY :: 3;
 VM_PURGABLE_ALL_MASKS :: 79731;
-// The following behaviors affect the memory region's future behavior and are stored in the VM map
-// entry data structure.
 VM_BEHAVIOR_DEFAULT :: cast(s32) 0x0;
-VM_BEHAVIOR_RANDOM :: cast(s32) 1; // random
-VM_BEHAVIOR_SEQUENTIAL :: cast(s32) 2; // forward sequential
-VM_BEHAVIOR_RSEQNTL :: cast(s32) 3; // reverse sequential
-// The following "behaviors" affect the memory region only at the time of the call and are not
-// stored in the VM map entry.
+VM_BEHAVIOR_RANDOM :: cast(s32) 1;
+VM_BEHAVIOR_SEQUENTIAL :: cast(s32) 2;
+VM_BEHAVIOR_RSEQNTL :: cast(s32) 3;
 VM_BEHAVIOR_WILLNEED :: cast(s32) 4;
-VM_BEHAVIOR_DONTNEED :: cast(s32) 5; // dont need in near future
-VM_BEHAVIOR_FREE :: cast(s32) 6; // free memory without write-back
-VM_BEHAVIOR_ZERO_WIRED_PAGES :: cast(s32) 7; // zero out the wired pages of an entry if it is being deleted without unwiring them first
+VM_BEHAVIOR_DONTNEED :: cast(s32) 5;
+VM_BEHAVIOR_FREE :: cast(s32) 6;
+VM_BEHAVIOR_ZERO_WIRED_PAGES :: cast(s32) 7;
 VM_BEHAVIOR_REUSABLE :: cast(s32) 8;
 VM_BEHAVIOR_REUSE :: cast(s32) 9;
 VM_BEHAVIOR_CAN_REUSE :: cast(s32) 10;
-VM_BEHAVIOR_PAGEOUT :: cast(s32) 11; // force page-out of the pages in range (development only)
-VM_BEHAVIOR_ZERO :: cast(s32) 12; // zero pages without faulting in additional pages
+VM_BEHAVIOR_PAGEOUT :: cast(s32) 11;
+VM_BEHAVIOR_ZERO :: cast(s32) 12;
 VM_BEHAVIOR_LAST_VALID :: VM_BEHAVIOR_ZERO;
-BYTE_SIZE :: 8; // byte size in bits
+BYTE_SIZE :: 8;
 PAGE_MAX_SHIFT :: 14;
 PAGE_MAX_SIZE :: 1 << PAGE_MAX_SHIFT;
 PAGE_MAX_MASK :: PAGE_MAX_SIZE - 1;
 PAGE_MIN_SHIFT :: 12;
 PAGE_MIN_SIZE :: 1 << PAGE_MIN_SHIFT;
 PAGE_MIN_MASK :: PAGE_MIN_SIZE - 1;
-// Types defined:
-//
-// [vm_region_info_t]	memory region attributes
 VM_REGION_INFO_MAX :: 1024;
 VM_REGION_BASIC_INFO_64 :: 9;
 VM_REGION_BASIC_INFO_COUNT_64 :: 9;
-// Passing `VM_REGION_BASIC_INFO` to [vm_region_64] automatically converts it to a
-// [VM_REGION_BASIC_INFO_64]. Please use that explicitly instead.
 VM_REGION_BASIC_INFO :: 10;
 VM_REGION_BASIC_INFO_COUNT :: 8;
 SM_COW :: 1;
@@ -2740,9 +2245,6 @@ SM_TRUESHARED :: 5;
 SM_PRIVATE_ALIASED :: 6;
 SM_SHARED_ALIASED :: 7;
 SM_LARGE_PAGE :: 8;
-// For submap info, the SM flags above are overlayed when a submap is encountered. The field denotes
-// whether or not machine level mapping information is being shared. PTE's etc. When such sharing is
-// taking place the value returned is [SM_TRUESHARED] otherwise [SM_PRIVATE] is passed back.
 VM_REGION_EXTENDED_INFO :: 13;
 VM_REGION_EXTENDED_INFO_COUNT :: 9;
 VM_REGION_TOP_INFO :: 12;
@@ -2754,19 +2256,15 @@ VM_REGION_SUBMAP_INFO_V0_SIZE :: 64;
 VM_REGION_SUBMAP_INFO_V2_COUNT_64 :: 19;
 VM_REGION_SUBMAP_INFO_V1_COUNT_64 :: 17;
 VM_REGION_SUBMAP_INFO_V0_COUNT_64 :: 16;
-// set this to the latest version
 VM_REGION_SUBMAP_INFO_COUNT_64 :: VM_REGION_SUBMAP_INFO_V2_COUNT_64;
 VM_REGION_SUBMAP_SHORT_INFO_COUNT_64 :: 12;
 VM_MAP_ENTRY_MAX :: 256;
 VM_PAGE_INFO_BASIC :: 1;
 VM_PAGE_INFO_BASIC_COUNT :: 8;
-// Basic macros & typedefs
 KMOD_MAX_NAME :: 64;
 KMOD_RETURN_SUCCESS :: KERN_SUCCESS;
 KMOD_RETURN_FAILURE :: KERN_FAILURE;
 KMOD_INFO_VERSION :: 1;
-// Where these ports occur in the "[mach_ports_register]" collection... only servers or the runtime
-// library need know.
 NAME_SERVER_SLOT :: 0x0;
 ENVIRONMENT_SLOT :: 1;
 SERVICE_SLOT :: 2;
@@ -2775,9 +2273,7 @@ SYNC_POLICY_FIXED_PRIORITY :: 0x1;
 SYNC_POLICY_REVERSED :: 0x2;
 SYNC_POLICY_ORDER_MASK :: 0x3;
 SYNC_POLICY_LIFO :: SYNC_POLICY_FIFO | SYNC_POLICY_REVERSED;
-// MIG supported protocols for Network Data Representation
 NDR_PROTOCOL_2_0 :: 0x0;
-// NDR 2.0 format flag type definition and values.
 NDR_INT_BIG_ENDIAN :: 0x0;
 NDR_INT_LITTLE_ENDIAN :: 1;
 NDR_FLOAT_IEEE :: 0x0;
@@ -2790,67 +2286,35 @@ __NDR_convert__ :: 0x0;
 __NDR_convert__int_rep__ :: __NDR_convert__;
 __NDR_convert__char_rep__ :: 0x0;
 __NDR_convert__float_rep__ :: 0x0;
-// An alternative specification of the notification interface may be found in mach/notify.defs.
 MACH_NOTIFY_FIRST :: 0x40;
 MACH_NOTIFY_PORT_DELETED :: MACH_NOTIFY_FIRST + 0x1;
-// A send or send-once right was deleted.
 MACH_NOTIFY_SEND_POSSIBLE :: MACH_NOTIFY_FIRST + 0x2;
-// Now possible to send using specified right
 MACH_NOTIFY_PORT_DESTROYED :: MACH_NOTIFY_FIRST + 0x5;
-// A receive right was (would have been) deallocated
 MACH_NOTIFY_NO_SENDERS :: MACH_NOTIFY_FIRST + 0x6;
-// Receive right has no extant send rights
 MACH_NOTIFY_SEND_ONCE :: MACH_NOTIFY_FIRST + 0x7;
-// An extant send-once right died
 MACH_NOTIFY_DEAD_NAME :: MACH_NOTIFY_FIRST + 0x8;
-// Send or send-once right died, leaving a dead-name
 MACH_NOTIFY_LAST :: MACH_NOTIFY_FIRST + 0xd;
-// default MIG type checking on
 __MigTypeCheck :: 1;
-// Pack MIG message structs. This is an indicator of the need to view shared structs in a
-// binary-compatible format - and MIG message structs are no different.
 __MigPackStructs :: 1;
 MIG_ROUTINE_ARG_DESCRIPTOR_NULL :: cast(*mach_msg_type_descriptor_t) 0x0;
 MIG_ROUTINE_DESCRIPTOR_NULL :: cast(*mig_routine_descriptor) 0x0;
 MIG_SUBSYSTEM_NULL :: cast(*mig_subsystem) 0x0;
-// ```c
-// 	These error codes should be specified as system 4, subsytem 2.
-// 	But alas backwards compatibility makes that impossible.
-// 	The problem is old clients of new servers (eg, the kernel)
-// 	which get strange large error codes when there is a Mig problem
-// 	in the server.  Unfortunately, the IPC system doesn't have
-// 	the knowledge to convert the codes in this situation.
-// ```
 MIG_TYPE_ERROR :: -300;
-MIG_REPLY_MISMATCH :: -301; // wrong reply message ID
-MIG_REMOTE_ERROR :: -302; // server detected error
-MIG_BAD_ID :: -303; // bad request message ID
-MIG_BAD_ARGUMENTS :: -304; // server type check failure
-MIG_NO_REPLY :: -305; // no reply should be send
-MIG_EXCEPTION :: -306; // server raised exception
-MIG_ARRAY_TOO_LARGE :: -307; // array not large enough
-MIG_SERVER_DIED :: -308; // server died
-MIG_TRAILER_ERROR :: -309; // trailer has an unknown format
+MIG_REPLY_MISMATCH :: -301;
+MIG_REMOTE_ERROR :: -302;
+MIG_BAD_ID :: -303;
+MIG_BAD_ARGUMENTS :: -304;
+MIG_NO_REPLY :: -305;
+MIG_EXCEPTION :: -306;
+MIG_ARRAY_TOO_LARGE :: -307;
+MIG_SERVER_DIED :: -308;
+MIG_TRAILER_ERROR :: -309;
 clock_priv_MSG_COUNT :: 2;
 host_priv_MSG_COUNT :: 26;
-// ```text
-// 	Legacy definitions for host_zone_info().  This interface, and
-// 	these definitions have been deprecated in favor of the new
-// 	mach_zone_info() inteface and types below.
-// ```
 ZONE_NAME_MAX_LEN :: 80;
-// Remember to update the mig type definitions in mach_debug_types.defs when adding/removing fields.
 MACH_ZONE_NAME_MAX_LEN :: 80;
 MACH_MEMORY_INFO_NAME_MAX_LEN :: 80;
-// `MAX_ZTRACE_DEPTH` configures how deep of a stack trace is taken on each zalloc in the zone of
-// interest. 15 levels is usually enough to get past all the layers of code in kalloc and IOKit and
-// see who the actual caller is up above these lower levels.
-//
-// This is used both for the zone leak detector and the zone corruption log. Make sure this isn't
-// greater than `BTLOG_MAX_DEPTH` defined in btlog.h. Also make sure to update the definition of
-// [zone_btrecord_t] in mach_debug_types.defs if this changes.
 MAX_ZTRACE_DEPTH :: 15;
-// Opcodes for the btlog operation field:
 ZOP_ALLOC :: 1;
 ZOP_FREE :: 0x0;
 LOCKGROUP_MAX_NAME :: 64;
@@ -2859,16 +2323,14 @@ MACH_CORE_FILEHEADER_SIGNATURE :: 0x0063614d20646152;
 MACH_CORE_FILEHEADER_V2_SIGNATURE :: 0x63614d2073736f42;
 MACH_CORE_FILEHEADER_MAXFILES :: 16;
 MACH_CORE_FILEHEADER_NAMELEN :: 16;
-// The following are defined for [mach_core_fileheader_v2]
 MACH_CORE_FILEHEADER_V2_FLAG_LOG_ENCRYPTED_AEA :: 1 << 0x0;
-MACH_CORE_FILEHEADER_V2_FLAG_EXISTING_COREFILE_KEY_FORMAT_NIST_P256 :: 1 << 8; // The public key is an NIST-P256 ECC key
-MACH_CORE_FILEHEADER_V2_FLAG_NEXT_COREFILE_KEY_FORMAT_NIST_P256 :: 1 << 16; // The next public key is an NIST-P256 ECC key
-MACH_CORE_FILEHEADER_V2_FLAGS_EXISTING_COREFILE_KEY_FORMAT_MASK :: 0x1 << 8; // A bit-mask for all supported key formats
-MACH_CORE_FILEHEADER_V2_FLAGS_NEXT_COREFILE_KEY_FORMAT_MASK :: 0x1 << 16; // A bit-mask for all supported next key formats
-// The following are defined for [mach_core_details_v2]
+MACH_CORE_FILEHEADER_V2_FLAG_EXISTING_COREFILE_KEY_FORMAT_NIST_P256 :: 1 << 8;
+MACH_CORE_FILEHEADER_V2_FLAG_NEXT_COREFILE_KEY_FORMAT_NIST_P256 :: 1 << 16;
+MACH_CORE_FILEHEADER_V2_FLAGS_EXISTING_COREFILE_KEY_FORMAT_MASK :: 0x1 << 8;
+MACH_CORE_FILEHEADER_V2_FLAGS_NEXT_COREFILE_KEY_FORMAT_MASK :: 0x1 << 16;
 MACH_CORE_DETAILS_V2_FLAG_ENCRYPTED_AEA :: 1 << 0x0;
-MACH_CORE_DETAILS_V2_FLAG_COMPRESSED_ZLIB :: 1 << 8; // This core is compressed using ZLib
-MACH_CORE_DETAILS_V2_FLAG_COMPRESSED_LZ4 :: 1 << 9; // This core is compressed using LZ4
+MACH_CORE_DETAILS_V2_FLAG_COMPRESSED_ZLIB :: 1 << 8;
+MACH_CORE_DETAILS_V2_FLAG_COMPRESSED_LZ4 :: 1 << 9;
 KOBJECT_DESCRIPTION_LENGTH :: 512;
 host_security_MSG_COUNT :: 2;
 processor_MSG_COUNT :: 6;
@@ -2878,50 +2340,33 @@ thread_act_MSG_COUNT :: 32;
 vm_map_MSG_COUNT :: 33;
 mach_port_MSG_COUNT :: 43;
 mach_host_MSG_COUNT :: 35;
-// Constant definitions for [thread_switch] trap.
 SWITCH_OPTION_NONE :: 0x0;
 SWITCH_OPTION_DEPRESS :: 1;
 SWITCH_OPTION_WAIT :: 2;
 RPC_SIGBUF_SIZE :: 8;
 RPC_SUBSYSTEM_NULL :: cast(*rpc_subsystem) 0x0;
-// ```text
-// 	error number layout as follows:
-//
-// 	hi		                       lo
-// 	| system(6) | subsystem(12) | code(14) |
-// ```
 err_none :: cast(kern_return_t) 0x0;
 ERR_SUCCESS :: cast(kern_return_t) 0x0;
 ERR_ROUTINE_NIL :: cast(mach_error_fn_t) 0x0;
 system_emask :: -67108864;
 sub_emask :: 67092480;
 code_emask :: 0x3fff;
-// major error systems
 err_kern :: 0;
-err_us :: 67108864; // user space library
-err_server :: 134217728; // user space servers
-err_ipc :: 201326592; // old ipc errors
-err_mach_ipc :: 268435456; // mach-ipc errors
-err_dipc :: 469762048; // distributed ipc
-err_vm :: 536870912; // virtual memory
-// ```text
-//                              err_system(0x38)           iokit
-// ```
+err_us :: 67108864;
+err_server :: 134217728;
+err_ipc :: 201326592;
+err_mach_ipc :: 268435456;
+err_dipc :: 469762048;
+err_vm :: 536870912;
 err_local :: -134217728;
-err_ipc_compat :: -67108864; // (compatibility) mach-ipc errors
+err_ipc_compat :: -67108864;
 err_max_system :: 0x3f;
-// @group `voucher_mach_msg` Prototypes
 VOUCHER_MACH_MSG_API_VERSION :: 20140205;
-// @const `VOUCHER_MACH_MSG_STATE_UNCHANGED`
-//
-// Constant indicating no state change occurred.
 VOUCHER_MACH_MSG_STATE_UNCHANGED :: cast,trunc(*voucher_mach_msg_state_s) ~0x0;
-MALLOC_PTR_IN_USE_RANGE_TYPE :: 1; // for allocated pointers
-MALLOC_PTR_REGION_RANGE_TYPE :: 2; // for region containing pointers
-MALLOC_ADMIN_REGION_RANGE_TYPE :: 4; // for region used internally
-MALLOC_ZONE_SPECIFIC_FLAGS :: 0xff00; // bits reserved for zone-specific purposes
-// The value of "level" when passed to `print_task()` that corresponds to verbose passed to
-// `print()`
+MALLOC_PTR_IN_USE_RANGE_TYPE :: 1;
+MALLOC_PTR_REGION_RANGE_TYPE :: 2;
+MALLOC_ADMIN_REGION_RANGE_TYPE :: 4;
+MALLOC_ZONE_SPECIFIC_FLAGS :: 0xff00;
 MALLOC_VERBOSE_PRINT_LEVEL :: 2;
 malloc_type_id_t :: u64;
 malloc_type_malloc :: (size: u64, type_id: malloc_type_id_t) -> *void #c_call #foreign libc;
@@ -2932,8 +2377,6 @@ malloc_type_valloc :: (size: u64, type_id: malloc_type_id_t) -> *void #c_call #f
 malloc_type_aligned_alloc :: (alignment: u64, size: u64, type_id: malloc_type_id_t) -> *void #c_call #foreign libc;
 malloc_type_posix_memalign :: (memptr: **void, alignment: u64, size: u64, type_id: malloc_type_id_t) -> s32 #c_call #foreign libc;
 
-// Only zone implementors should depend on the layout of this structure; Regular callers should use
-// the access functions below
 malloc_zone_t :: _malloc_zone_t;
 malloc_type_zone_malloc :: (zone: *malloc_zone_t, size: u64, type_id: malloc_type_id_t) -> *void #c_call #foreign libc;
 malloc_type_zone_calloc :: (zone: *malloc_zone_t, count: u64, size: u64, type_id: malloc_type_id_t) -> *void #c_call #foreign libc;
@@ -4060,7 +3503,6 @@ dyld_kernel_image_info :: struct {
 dyld_kernel_image_info_t :: dyld_kernel_image_info;
 dyld_kernel_process_info_t :: dyld_kernel_process_info;
 dyld_kernel_image_info_array_t :: *dyld_kernel_image_info_t;
-// Kernel-related ports; how a task/thread controls itself
 mach_host_self :: () -> mach_port_t #c_call #foreign libc;
 mach_thread_self :: () -> mach_port_t #c_call #foreign libc;
 host_page_size :: (unknown0: host_t, unknown1: *vm_size_t) -> kern_return_t #c_call #foreign libc;
@@ -4096,10 +3538,7 @@ task_for_pid :: (target_tport: mach_port_name_t, pid: s32, t: *mach_port_name_t)
 task_name_for_pid :: (target_tport: mach_port_name_t, pid: s32, tn: *mach_port_name_t) -> kern_return_t #c_call #foreign libc;
 pid_for_task :: (t: mach_port_name_t, x: *s32) -> kern_return_t #c_call #foreign libc;
 debug_control_port_for_pid :: (target_tport: mach_port_name_t, pid: s32, t: *mach_port_name_t) -> kern_return_t #c_call #foreign libc;
-// Other important ports in the Mach user environment
 bootstrap_port: mach_port_t #elsewhere libc;
-// `fprintf_stderr` uses `vprintf_stderr_func` to produce error messages, this can be overridden by
-// a user application to point to a user-specified output function
 vprintf_stderr_func: *void /* function containing va_list omitted by strip policy */ #elsewhere libc;
 sync_policy_t :: s32;
 
@@ -8216,7 +7655,6 @@ mach_error_fn_t :: #type () -> mach_error_t #c_call;
 mach_error_string :: (error_value: mach_error_t) -> *u8 #c_call #foreign libc;
 mach_error :: (str: *u8, error_value: mach_error_t) -> void #c_call #foreign libc;
 mach_error_type :: (error_value: mach_error_t) -> *u8 #c_call #foreign libc;
-// Standard prototypes
 panic_init :: (unknown0: mach_port_t) -> void #c_call #foreign libc;
 panic :: (unknown0: *u8, varargs_0: ..Any) -> void #c_call #foreign libc;
 slot_name :: (unknown0: cpu_type_t, unknown1: cpu_subtype_t, unknown2: **u8, unknown3: **u8) -> void #c_call #foreign libc;
@@ -8224,40 +7662,13 @@ mig_reply_setup :: (unknown0: *mach_msg_header_t, unknown1: *mach_msg_header_t) 
 mach_msg_destroy :: (unknown0: *mach_msg_header_t) -> void #c_call #foreign libc;
 mach_msg_receive :: (unknown0: *mach_msg_header_t) -> mach_msg_return_t #c_call #foreign libc;
 mach_msg_send :: (unknown0: *mach_msg_header_t) -> mach_msg_return_t #c_call #foreign libc;
-// Prototypes for compatibility
 clock_get_res :: (unknown0: mach_port_t, unknown1: *clock_res_t) -> kern_return_t #c_call #foreign libc;
 clock_set_res :: (unknown0: mach_port_t, unknown1: clock_res_t) -> kern_return_t #c_call #foreign libc;
 clock_sleep :: (unknown0: mach_port_t, unknown1: s32, unknown2: mach_timespec_t, unknown3: *mach_timespec_t) -> kern_return_t #c_call #foreign libc;
 voucher_mach_msg_state_s :: struct {} // Native incomplete type; pointers only.
-// Opaque object encapsulating state changed by [voucher_mach_msg_adopt].
 voucher_mach_msg_state_t :: *voucher_mach_msg_state_s;
-// Removes changes made to specified message header by [voucher_mach_msg_set] and any [mach_msg]
-// send operations (successful or not). If the message is not needed further, [mach_msg_destroy]
-// should be called instead.
-//
-// Not intended to be called if [voucher_mach_msg_set] returned false. Releases reference to message
-// mach voucher if an extra reference was acquired due to an unsuccessful send operation
-// (pseudo-receive).
-//
-// - msg: The message to modify.
 voucher_mach_msg_clear :: (msg: *mach_msg_header_t) -> void #c_call #foreign libc;
-// Adopt the voucher contained in the specified message on the current thread and return the
-// previous thread voucher state.
-//
-// Ownership of the mach voucher in the message is transferred to the current thread and the message
-// header voucher fields are cleared.
-//
-// - msg: The message to query and modify.
-//
-// Returns the previous thread voucher state or [VOUCHER_MACH_MSG_STATE_UNCHANGED] if no state
-// change occurred.
 voucher_mach_msg_adopt :: (msg: *mach_msg_header_t) -> voucher_mach_msg_state_t #c_call #foreign libc;
-// Restore thread voucher state previously modified by [voucher_mach_msg_adopt].
-//
-// Current thread voucher reference is released. No change to thread voucher state if passed
-// [VOUCHER_MACH_MSG_STATE_UNCHANGED].
-//
-// - state: The thread voucher state to restore.
 voucher_mach_msg_revert :: (state: voucher_mach_msg_state_t) -> void #c_call #foreign libc;
 
 mach_timebase_info :: struct {
@@ -8271,19 +7682,9 @@ mach_timebase_info_ :: (info: mach_timebase_info_t) -> kern_return_t #c_call #fo
 mach_wait_until :: (deadline: u64) -> kern_return_t #c_call #foreign libc;
 mach_absolute_time :: () -> u64 #c_call #foreign libc;
 mach_approximate_time :: () -> u64 #c_call #foreign libc;
-// like [mach_absolute_time], but advances during sleep
 mach_continuous_time :: () -> u64 #c_call #foreign libc;
-// like [mach_approximate_time], but advances during sleep
 mach_continuous_approximate_time :: () -> u64 #c_call #foreign libc;
 
-// Information about where and how malloc was called
-//
-// @constant `MALLOC_TYPE_CALLSITE_FLAGS_V0_FIXED_SIZE` Set in [malloc_type_summary_v0_t] if the
-// call to malloc was called with a fixed size. Note that, at present, this bit is set in all
-// callsites where the compiler rewrites a call to malloc
-//
-// @constant `MALLOC_TYPE_CALLSITE_FLAGS_V0_ARRAY` Set in [malloc_type_summary_v0_t] if the type
-// being allocated is an array, e.g. allocated via new[] or calloc(count, size)
 malloc_type_callsite_flags_v0_t :: enum u32 {
     NONE :: cast(u32) (0);
     MALLOC_TYPE_CALLSITE_FLAGS_V0_NONE :: NONE;
@@ -8293,13 +7694,6 @@ malloc_type_callsite_flags_v0_t :: enum u32 {
     MALLOC_TYPE_CALLSITE_FLAGS_V0_ARRAY :: ARRAY;
 }
 
-// @constant `MALLOC_TYPE_KIND_V0_OTHER` Default allocation type, used for most calls to malloc
-//
-// @constant `MALLOC_TYPE_KIND_V0_OBJC` Marks a type allocated by libobjc
-//
-// @constant `MALLOC_TYPE_KIND_V0_SWIFT` Marks a type allocated by the Swift runtime
-//
-// @constant `MALLOC_TYPE_KIND_V0_CXX` Marks a type allocated by the C++ runtime's operator new
 malloc_type_kind_v0_t :: enum u32 {
     OTHER :: cast(u32) (0);
     MALLOC_TYPE_KIND_V0_OTHER :: OTHER;
@@ -8311,21 +7705,6 @@ malloc_type_kind_v0_t :: enum u32 {
     MALLOC_TYPE_KIND_V0_CXX :: CXX;
 }
 
-// @field `contains_data_pointer` True if the allocated type or any of its fields is a pointer to a
-// data type (i.e. the pointee contains no pointers)
-//
-// @field `contains_struct_pointer` True if the allocated type or any of its fields is a pointer to
-// a struct or union
-//
-// @field `contains_immutable_pointer` True if the allocated type or any of its fields is a const
-// pointer
-//
-// @field `contains_anonymous_pointer` True if the allocated type or any of its fields is a pointer
-// to something other than a struct or data type
-//
-// @field `is_reference_counted` True if the allocated type is reference counted
-//
-// @field `contains_generic_data` True if the allocated type or any of its fields are not pointers
 malloc_type_layout_semantics_v0_t :: struct {
     __bitfield: u16 #align 2;
     /*
@@ -8340,19 +7719,6 @@ malloc_type_layout_semantics_v0_t :: struct {
     */
 }
 
-// @field version Versioning field of the type summary. Set to 0 for the current verison. New fields
-// can be added where the reserved fields currently are without incrementing the version, as long as
-// they are non-breaking.
-//
-// @field `callsite_flags` Details from the callsite of malloc inferred by the compiler
-//
-// @field `type_kind` Details about the runtime making the allocation
-//
-// @field `layout_semantics` Details about what kinds of data are contained in the type being
-// allocated
-//
-// The reserved fields should not be read from or written to, and may be used for additional fields
-// and information in future versions
 malloc_type_summary_v0_t :: struct {
     __bitfield: u16 #align 4;
     /*
@@ -8365,20 +7731,6 @@ malloc_type_summary_v0_t :: struct {
     layout_semantics: malloc_type_layout_semantics_v0_t;
 }
 
-// @field hash Hash of the type layout of the allocated type, or if type inference failed, the hash
-// of the callsite's file, line and column. The hash allows the allocator to disambiguate between
-// different types with the same summary, e.g. types that have the same fields in different orders.
-//
-// @field summary Details of the type being allocated
-//
-// @field `type_id` opaque type used for punning
-//
-// Use `malloc_type_descriptor_v0_t` to decode the opaque [malloc_type_id_t] with version == 0 into
-// a [malloc_type_summary_v0_t]:
-//
-// ` `malloc_type_descriptor_v0_t` desc = (`malloc_type_descriptor_v0_t`){ .type_id = id }; `
-//
-// See LLVM documentation for more details
 malloc_type_descriptor_v0_t :: union {
     using anonymous_0: struct {
         hash: u32 #align 4;
@@ -8387,46 +7739,26 @@ malloc_type_descriptor_v0_t :: union {
     type_id: malloc_type_id_t;
 }
 
-// Creation and destruction
 malloc_default_zone :: () -> *malloc_zone_t #c_call #foreign libc;
 malloc_create_zone :: (start_size: vm_size_t, flags: u32) -> *malloc_zone_t #c_call #foreign libc;
-// Creates a new zone with default behavior and registers it
 malloc_destroy_zone :: (zone: *malloc_zone_t) -> void #c_call #foreign libc;
-// Block creation and manipulation
 malloc_zone_malloc :: (zone: *malloc_zone_t, size: u64) -> *void #c_call #foreign libc;
-// Allocates a new pointer of size size; zone must be non-NULL
 malloc_zone_calloc :: (zone: *malloc_zone_t, num_items: u64, size: u64) -> *void #c_call #foreign libc;
-// Allocates a new pointer of size `num_items` * size; block is cleared; zone must be non-NULL
 malloc_zone_valloc :: (zone: *malloc_zone_t, size: u64) -> *void #c_call #foreign libc;
-// Allocates a new pointer of size size; zone must be non-NULL; Pointer is guaranteed to be
-// page-aligned and block is cleared
 malloc_zone_free :: (zone: *malloc_zone_t, ptr: *void) -> void #c_call #foreign libc;
-// Frees pointer in zone; zone must be non-NULL
 malloc_zone_realloc :: (zone: *malloc_zone_t, ptr: *void, size: u64) -> *void #c_call #foreign libc;
-// Enlarges block if necessary; zone must be non-NULL
 malloc_zone_from_ptr :: (ptr: *void) -> *malloc_zone_t #c_call #foreign libc;
-// Returns the zone for a pointer, or NULL if not in any zone. The ptr must have been returned from
-// a malloc or realloc call.
 malloc_size :: (ptr: *void) -> u64 #c_call #foreign libc;
-// Returns size of given ptr, including any padding inserted by the allocator
 malloc_good_size :: (size: u64) -> u64 #c_call #foreign libc;
-// Returns number of bytes greater than or equal to size that can be allocated without padding
 malloc_zone_memalign :: (zone: *malloc_zone_t, alignment: u64, size: u64) -> *void #c_call #foreign libc;
 malloc_zone_batch_malloc :: (zone: *malloc_zone_t, size: u64, results: **void, num_requested: u32) -> u32 #c_call #foreign libc;
-// Allocates num blocks of the same size; Returns the number truly allocated (may be 0)
 malloc_zone_batch_free :: (zone: *malloc_zone_t, to_be_freed: **void, num: u32) -> void #c_call #foreign libc;
 malloc_default_purgeable_zone :: () -> *malloc_zone_t #c_call #foreign libc;
-// Returns a pointer to the default `purgeable_zone`.
 malloc_make_purgeable :: (ptr: *void) -> void #c_call #foreign libc;
-// Make an allocation from the purgeable zone purgeable if possible.
 malloc_make_nonpurgeable :: (ptr: *void) -> s32 #c_call #foreign libc;
 malloc_zone_register :: (zone: *malloc_zone_t) -> void #c_call #foreign libc;
-// Registers a custom malloc zone; Should typically be called after a [malloc_zone_t] has been
-// filled in with custom methods by a client. See [malloc_create_zone] for creating additional
-// malloc zones with the default allocation and free behavior.
 malloc_zone_unregister :: (zone: *malloc_zone_t) -> void #c_call #foreign libc;
 malloc_set_zone_name :: (zone: *malloc_zone_t, name: *u8) -> void #c_call #foreign libc;
-// Sets the name of a zone
 malloc_get_zone_name :: (zone: *malloc_zone_t) -> *u8 #c_call #foreign libc;
 malloc_zone_pressure_relief :: (zone: *malloc_zone_t, goal: u64) -> u64 #c_call #foreign libc;
 
@@ -8438,21 +7770,18 @@ vm_range_t :: struct {
 malloc_statistics_t :: struct {
     blocks_in_use: u32 #align 8;
     size_in_use: u64;
-    max_size_in_use: u64; // high water mark of touched memory
-    size_allocated: u64; // reserved in memory
+    max_size_in_use: u64;
+    size_allocated: u64;
 }
 
 memory_reader_t :: #type (remote_task: task_t, remote_address: vm_address_t, size: vm_size_t, local_memory: **void) -> kern_return_t #c_call;
 vm_range_recorder_t :: #type (unknown0: task_t, unknown1: *void, type: u32, unknown3: *vm_range_t, unknown4: u32) -> void #c_call;
-// Print function for the `print_task()` operation.
 print_task_printer_t :: #type (fmt: *u8, varargs_0: ..Any) -> void #c_call;
 
 malloc_printf :: (format: *u8, varargs_0: ..Any) -> void #c_call #foreign libc;
 malloc_get_all_zones :: (task: task_t, reader: memory_reader_t, addresses: **vm_address_t, count: *u32) -> kern_return_t #c_call #foreign libc;
-// Debug helpers
 malloc_zone_print_ptr_info :: (ptr: *void) -> void #c_call #foreign libc;
 malloc_zone_statistics :: (zone: *malloc_zone_t, stats: *malloc_statistics_t) -> void #c_call #foreign libc;
-// Fills statistics for zone; if !zone, sums up all zones
 malloc_zone_log :: (zone: *malloc_zone_t, address: *void) -> void #c_call #foreign libc;
 
 mstats :: struct {
@@ -8464,10 +7793,7 @@ mstats :: struct {
 }
 
 mstats_ :: () -> mstats #c_call #foreign libc "mstats";
-// Increment the discharge checking enabled counter for a zone. Returns true if the zone supports
-// checking, false if it does not.
 malloc_zone_disable_discharge_checking :: (zone: *malloc_zone_t) -> void #c_call #foreign libc;
-// Decrement the discharge checking enabled counter for a zone.
 malloc_zone_discharge :: (zone: *malloc_zone_t, memory: *void) -> void #c_call #foreign libc;
 malloc_zone_enumerate_discharged_pointers :: (zone: *malloc_zone_t, report_discharged: Block) -> void #c_call #foreign libc;
 
@@ -8476,113 +7802,91 @@ mach_msg_return_t :: enum s32 {
     MACH_MSG_SUCCESS :: SUCCESS;
     MASK :: cast(s32) (0x00003e00);
     MACH_MSG_MASK :: MASK;
-    // All special error code bits defined below.
     IPC_SPACE :: cast(s32) (0x00002000);
     MACH_MSG_IPC_SPACE :: IPC_SPACE;
-    // No room in IPC name space for another capability name.
     VM_SPACE :: cast(s32) (0x00001000);
     MACH_MSG_VM_SPACE :: VM_SPACE;
-    // No room in VM address space for out-of-line memory.
     IPC_KERNEL :: cast(s32) (0x00000800);
     MACH_MSG_IPC_KERNEL :: IPC_KERNEL;
-    // Kernel resource shortage handling an IPC capability.
     VM_KERNEL :: cast(s32) (0x00000400);
     MACH_MSG_VM_KERNEL :: VM_KERNEL;
 }
 
 memory_object_copy_strategy_t :: enum s32 {
-    // How memory manager handles copy:
     NONE :: cast(s32) (0x0);
     MEMORY_OBJECT_COPY_NONE :: NONE;
-    // ... No special support
     CALL :: cast(s32) (1);
     MEMORY_OBJECT_COPY_CALL :: CALL;
-    // ... Make call on memory manager
     DELAY :: cast(s32) (2);
     MEMORY_OBJECT_COPY_DELAY :: DELAY;
-    // ... Memory manager doesn't change data externally.
     TEMPORARY :: cast(s32) (3);
     MEMORY_OBJECT_COPY_TEMPORARY :: TEMPORARY;
-    // ... Memory manager doesn't change data externally, and doesn't need to see changes.
     SYMMETRIC :: cast(s32) (4);
     MEMORY_OBJECT_COPY_SYMMETRIC :: SYMMETRIC;
-    // ... Memory manager doesn't change data externally, doesn't need to see changes, and object will
-    // not be multiply mapped.
-    //
-    // XXX Not yet safe for non-kernel use.
     INVALID :: cast(s32) (5);
     MEMORY_OBJECT_COPY_INVALID :: INVALID;
-    // ... An invalid copy strategy, for external objects which have not been initialized. Allows
-    // `copy_strategy` to be examined without also examining `pager_ready` and internal.
     DELAY_FORK :: cast(s32) (6);
     MEMORY_OBJECT_COPY_DELAY_FORK :: DELAY_FORK;
 }
 
 memory_object_return_t :: enum s32 {
-    // Which pages to return to manager this time (`lock_request`)
     NONE :: cast(s32) (0x0);
     MEMORY_OBJECT_RETURN_NONE :: NONE;
-    // ... don't return any.
     DIRTY :: cast(s32) (1);
     MEMORY_OBJECT_RETURN_DIRTY :: DIRTY;
-    // ... only dirty pages.
     ALL :: cast(s32) (2);
     MEMORY_OBJECT_RETURN_ALL :: ALL;
-    // ... dirty and precious pages.
     ANYTHING :: cast(s32) (3);
     MEMORY_OBJECT_RETURN_ANYTHING :: ANYTHING;
 }
 
 task_exc_guard_behavior_t :: enum u32 {
-    // `EXC_GUARD` optional delivery settings on a per-task basis
     NONE :: cast(u32) (0x00);
     TASK_EXC_GUARD_NONE :: NONE;
-    VM_DELIVER :: cast(u32) (0x01); // Deliver virtual memory `EXC_GUARD` exceptions
+    VM_DELIVER :: cast(u32) (0x01);
     TASK_EXC_GUARD_VM_DELIVER :: VM_DELIVER;
-    VM_ONCE :: cast(u32) (0x02); // Deliver them only once
+    VM_ONCE :: cast(u32) (0x02);
     TASK_EXC_GUARD_VM_ONCE :: VM_ONCE;
-    VM_CORPSE :: cast(u32) (0x04); // Deliver them via a forked corpse
+    VM_CORPSE :: cast(u32) (0x04);
     TASK_EXC_GUARD_VM_CORPSE :: VM_CORPSE;
-    VM_FATAL :: cast(u32) (0x08); // Virtual Memory `EXC_GUARD` delivery is fatal
+    VM_FATAL :: cast(u32) (0x08);
     TASK_EXC_GUARD_VM_FATAL :: VM_FATAL;
     VM_ALL :: cast(u32) (0x0f);
     TASK_EXC_GUARD_VM_ALL :: VM_ALL;
-    MP_DELIVER :: cast(u32) (0x10); // Deliver mach port `EXC_GUARD` exceptions
+    MP_DELIVER :: cast(u32) (0x10);
     TASK_EXC_GUARD_MP_DELIVER :: MP_DELIVER;
-    MP_ONCE :: cast(u32) (0x20); // Deliver them only once
+    MP_ONCE :: cast(u32) (0x20);
     TASK_EXC_GUARD_MP_ONCE :: MP_ONCE;
-    MP_CORPSE :: cast(u32) (0x40); // Deliver them via a forked corpse
+    MP_CORPSE :: cast(u32) (0x40);
     TASK_EXC_GUARD_MP_CORPSE :: MP_CORPSE;
-    MP_FATAL :: cast(u32) (0x80); // mach port `EXC_GUARD` delivery is fatal
+    MP_FATAL :: cast(u32) (0x80);
     TASK_EXC_GUARD_MP_FATAL :: MP_FATAL;
     MP_ALL :: cast(u32) (0xf0);
     TASK_EXC_GUARD_MP_ALL :: MP_ALL;
-    ALL :: cast(u32) (0xff); // All optional deliver settings
+    ALL :: cast(u32) (0xff);
     TASK_EXC_GUARD_ALL :: ALL;
 }
 
 vm_machine_attribute_val_t :: enum s32 {
-    OFF :: cast(s32) (0x0); // (generic) turn attribute off
+    OFF :: cast(s32) (0x0);
     MATTR_VAL_OFF :: OFF;
-    ON :: cast(s32) (1); // (generic) turn attribute on
+    ON :: cast(s32) (1);
     MATTR_VAL_ON :: ON;
-    GET :: cast(s32) (2); // (generic) return current value
+    GET :: cast(s32) (2);
     MATTR_VAL_GET :: GET;
-    CACHE_FLUSH :: cast(s32) (6); // flush from all caches
+    CACHE_FLUSH :: cast(s32) (6);
     MATTR_VAL_CACHE_FLUSH :: CACHE_FLUSH;
-    DCACHE_FLUSH :: cast(s32) (7); // flush from data caches
+    DCACHE_FLUSH :: cast(s32) (7);
     MATTR_VAL_DCACHE_FLUSH :: DCACHE_FLUSH;
-    ICACHE_FLUSH :: cast(s32) (8); // flush from instruction caches
+    ICACHE_FLUSH :: cast(s32) (8);
     MATTR_VAL_ICACHE_FLUSH :: ICACHE_FLUSH;
-    CACHE_SYNC :: cast(s32) (9); // sync I+D caches
+    CACHE_SYNC :: cast(s32) (9);
     MATTR_VAL_CACHE_SYNC :: CACHE_SYNC;
-    GET_INFO :: cast(s32) (10); // get page info (stats)
+    GET_INFO :: cast(s32) (10);
     MATTR_VAL_GET_INFO :: GET_INFO;
 }
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(_malloc_zone_t) == 200);
 #assert(align_of(_malloc_zone_t) == 8);
 #assert(offset_of(_malloc_zone_t, "reserved1") == 0);

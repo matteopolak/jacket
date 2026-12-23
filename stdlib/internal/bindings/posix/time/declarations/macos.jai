@@ -10,7 +10,7 @@ libc :: #library,system "c"; @native(external)
 
 using Posix_Types :: #import "internal/bindings/posix/types";
 
-CLOCKS_PER_SEC :: cast(u64) 1000000; // `[XSI]`
+CLOCKS_PER_SEC :: cast(u64) 1000000;
 CLOCK_REALTIME :: 0;
 CLOCK_MONOTONIC :: 6;
 CLOCK_MONOTONIC_RAW :: 4;
@@ -19,28 +19,25 @@ CLOCK_UPTIME_RAW :: 8;
 CLOCK_UPTIME_RAW_APPROX :: 9;
 CLOCK_PROCESS_CPUTIME_ID :: 12;
 CLOCK_THREAD_CPUTIME_ID :: 16;
-// ISO/IEC 9899:201x 7.27.2.5 The [timespec_get] function
 TIME_UTC :: 1;
-// Names of the interval timers, and structure defining a timer setting.
 ITIMER_REAL :: 0x0;
 ITIMER_VIRTUAL :: 1;
 ITIMER_PROF :: 2;
-DST_NONE :: 0x0; // not on dst
-DST_USA :: 1; // USA style dst
-DST_AUST :: 2; // Australian style dst
-DST_WET :: 3; // Western European dst
-DST_MET :: 4; // Middle European dst
-DST_EET :: 5; // Eastern European dst
-DST_CAN :: 6; // Canada
+DST_NONE :: 0x0;
+DST_USA :: 1;
+DST_AUST :: 2;
+DST_WET :: 3;
+DST_MET :: 4;
+DST_EET :: 5;
+DST_CAN :: 6;
 TZDIR :: "/var/db/timezone/zoneinfo";
 TZDEFAULT :: "/etc/localtime";
 TZDEFRULES :: "posixrules";
-// - Each file begins with. . .
 TZ_MAGIC :: "TZif";
 TZ_MAX_TIMES :: 1200;
-TZ_MAX_TYPES :: 256; // Limited by what (unsigned char)'s can hold
-TZ_MAX_CHARS :: 50; // Maximum number of abbreviation characters
-TZ_MAX_LEAPS :: 50; // Maximum number of leap second corrections
+TZ_MAX_TYPES :: 256;
+TZ_MAX_CHARS :: 50;
+TZ_MAX_LEAPS :: 50;
 SECSPERMIN :: 60;
 MINSPERHOUR :: 60;
 HOURSPERDAY :: 24;
@@ -147,24 +144,22 @@ clock_gettime_nsec_np :: (__clock_id: clockid_t) -> u64 #c_call #foreign libc;
 clock_settime :: (__clock_id: clockid_t, __tp: *timespec) -> s32 #c_call #foreign libc;
 timespec_get :: (ts: *timespec, base: s32) -> s32 #c_call #foreign libc;
 
-// Structure used as a parameter by getitimer(2) and setitimer(2) system calls.
 itimerval :: struct {
-    it_interval: timeval #align 8; // timer interval
-    it_value: timeval; // current value
+    it_interval: timeval #align 8;
+    it_value: timeval;
 }
 
 timezone :: struct {
-    tz_minuteswest: s32 #align 4; // minutes west of Greenwich
-    tz_dsttime: s32; // type of dst correction
+    tz_minuteswest: s32 #align 4;
+    tz_dsttime: s32;
 }
 
-// Getkerninfo clock information structure
 clockinfo :: struct {
-    hz: s32 #align 4; // clock frequency
-    tick: s32; // micro-seconds per hz tick
-    tickadj: s32; // clock skew rate for [adjtime]
-    stathz: s32; // statistics clock frequency
-    profhz: s32; // profiling clock frequency
+    hz: s32 #align 4;
+    tick: s32;
+    tickadj: s32;
+    stathz: s32;
+    profhz: s32;
 }
 
 adjtime :: (unknown0: *timeval, unknown1: *timeval) -> s32 #c_call #foreign libc;
@@ -177,29 +172,26 @@ setitimer :: (unknown0: s32, unknown1: *itimerval, unknown2: *itimerval) -> s32 
 utimes :: (unknown0: *u8, unknown1: *timeval) -> s32 #c_call #foreign libc;
 
 utimbuf :: struct {
-    actime: time_t #align 8; // Access time
-    modtime: time_t; // Modification time
+    actime: time_t #align 8;
+    modtime: time_t;
 }
 
 utime :: (unknown0: *u8, unknown1: *utimbuf) -> s32 #c_call #foreign libc;
 
-// `[XSI]` Structure whose address is passed as the first parameter to [ftime]
 timeb :: struct {
-    time: time_t #align 8; // `[XSI]` Seconds since the Epoch
-    millitm: u16; // `[XSI]` Milliseconds since the Epoch
-    timezone: s16; // `[XSI]` Minutes west of CUT
-    dstflag: s16; // `[XSI]` non-zero if DST in effect
+    time: time_t #align 8;
+    millitm: u16;
+    timezone: s16;
+    dstflag: s16;
 }
 
-// `[XSI]` Legacy interface
 ftime :: (unknown0: *timeb) -> s32 #c_call #foreign libc;
 
-// `[XSI]` Structure whose address is passed as the first parameter to [times]
 tms :: struct {
-    tms_utime: clock_t #align 8; // `[XSI]` User CPU time
-    tms_stime: clock_t; // `[XSI]` System CPU time
-    tms_cutime: clock_t; // `[XSI]` Terminated children user CPU time
-    tms_cstime: clock_t; // `[XSI]` Terminated children System CPU time
+    tms_utime: clock_t #align 8;
+    tms_stime: clock_t;
+    tms_cutime: clock_t;
+    tms_cstime: clock_t;
 }
 
 times :: (unknown0: *tms) -> clock_t #c_call #foreign libc;
@@ -207,20 +199,18 @@ strftime_l :: (unknown0: *u8, __n: u64, unknown2: *u8, unknown3: *tm, unknown4: 
 strptime_l :: (unknown0: *u8, unknown1: *u8, unknown2: *tm, unknown3: locale_t) -> *u8 #c_call #foreign libc;
 
 tzhead :: struct {
-    tzh_magic: [4] u8 #align 1; // [TZ_MAGIC]
-    tzh_version: [1] u8; // '\0' or '2' as of 2005
-    tzh_reserved: [15] u8; // reserved--must be zero
-    tzh_ttisgmtcnt: [4] u8; // coded number of trans. time flags
-    tzh_ttisstdcnt: [4] u8; // coded number of trans. time flags
-    tzh_leapcnt: [4] u8; // coded number of leap seconds
-    tzh_timecnt: [4] u8; // coded number of transition times
-    tzh_typecnt: [4] u8; // coded number of local time types
-    tzh_charcnt: [4] u8; // coded number of abbr. chars
+    tzh_magic: [4] u8 #align 1;
+    tzh_version: [1] u8;
+    tzh_reserved: [15] u8;
+    tzh_ttisgmtcnt: [4] u8;
+    tzh_ttisstdcnt: [4] u8;
+    tzh_leapcnt: [4] u8;
+    tzh_timecnt: [4] u8;
+    tzh_typecnt: [4] u8;
+    tzh_charcnt: [4] u8;
 }
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(tm) == 56);
 #assert(align_of(tm) == 8);
 #assert(offset_of(tm, "tm_sec") == 0);

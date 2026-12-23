@@ -5481,8 +5481,6 @@ FT_HAS_COLOR :: inline (face: FT_Face) -> bool {
 }
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(FT_MemoryRec_) == 32);
 #assert(align_of(FT_MemoryRec_) == 8);
 #assert(offset_of(FT_MemoryRec_, "user") == 0);

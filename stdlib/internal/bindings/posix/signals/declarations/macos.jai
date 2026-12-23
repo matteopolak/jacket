@@ -10,129 +10,117 @@ libc :: #library,system "c"; @native(external)
 
 using Posix_Types :: #import "internal/bindings/posix/types";
 
-__DARWIN_NSIG :: 32; // counting 0; could be 33 (mask is 1-32)
+__DARWIN_NSIG :: 32;
 NSIG :: __DARWIN_NSIG;
-SIGHUP :: 1; // hangup
-SIGINT :: 2; // interrupt
-SIGQUIT :: 3; // quit
-SIGILL :: 4; // illegal instruction (not reset when caught)
-SIGTRAP :: 5; // trace trap (not reset when caught)
-SIGABRT :: 6; // `abort()`
-SIGIOT :: SIGABRT; // compatibility
-SIGEMT :: 7; // EMT instruction
-SIGFPE :: 8; // floating point exception
-SIGKILL :: 9; // kill (cannot be caught or ignored)
-SIGBUS :: 10; // bus error
-SIGSEGV :: 11; // segmentation violation
-SIGSYS :: 12; // bad argument to system call
-SIGPIPE :: 13; // write on a pipe with no one to read it
-SIGALRM :: 14; // alarm clock
-SIGTERM :: 15; // software termination signal from kill
-SIGURG :: 16; // urgent condition on IO channel
-SIGSTOP :: 17; // sendable stop signal not from tty
-SIGTSTP :: 18; // stop signal from tty
-SIGCONT :: 19; // continue a stopped process
-SIGCHLD :: 20; // to parent on child stop or exit
-SIGTTIN :: 21; // to readers pgrp upon background tty read
-SIGTTOU :: 22; // like TTIN for output if (tp->`t_local`&LTOSTOP)
-SIGIO :: 23; // input/output possible signal
-SIGXCPU :: 24; // exceeded CPU time limit
-SIGXFSZ :: 25; // exceeded file size limit
-SIGVTALRM :: 26; // virtual time alarm
-SIGPROF :: 27; // profiling time alarm
-SIGWINCH :: 28; // window size changes
-SIGINFO :: 29; // information request
-SIGUSR1 :: 30; // user defined signal 1
-SIGUSR2 :: 31; // user defined signal 2
-// Language spec sez we must list exactly one parameter, even though we actually supply three. Ugh!
-// [SIG_HOLD] is chosen to avoid `KERN_SIG_*` values in <sys/signalvar.h>
+SIGHUP :: 1;
+SIGINT :: 2;
+SIGQUIT :: 3;
+SIGILL :: 4;
+SIGTRAP :: 5;
+SIGABRT :: 6;
+SIGIOT :: SIGABRT;
+SIGEMT :: 7;
+SIGFPE :: 8;
+SIGKILL :: 9;
+SIGBUS :: 10;
+SIGSEGV :: 11;
+SIGSYS :: 12;
+SIGPIPE :: 13;
+SIGALRM :: 14;
+SIGTERM :: 15;
+SIGURG :: 16;
+SIGSTOP :: 17;
+SIGTSTP :: 18;
+SIGCONT :: 19;
+SIGCHLD :: 20;
+SIGTTIN :: 21;
+SIGTTOU :: 22;
+SIGIO :: 23;
+SIGXCPU :: 24;
+SIGXFSZ :: 25;
+SIGVTALRM :: 26;
+SIGPROF :: 27;
+SIGWINCH :: 28;
+SIGINFO :: 29;
+SIGUSR1 :: 30;
+SIGUSR2 :: 31;
 SIG_DFL :: cast(*void) 0x0;
 SIG_IGN :: cast(*void) 1;
 SIG_HOLD :: cast(*void) 5;
 SIG_ERR :: cast,trunc(*void) -1;
-SIGEV_NONE :: 0x0; // No async notification
-SIGEV_SIGNAL :: 1; // aio - completion notification
-SIGEV_THREAD :: 3; // `[NOTIMP]` `[RTS]` call notification function
-ILL_NOOP :: 0x0; // if only I knew...
-ILL_ILLOPC :: 1; // `[XSI]` illegal opcode
-ILL_ILLTRP :: 2; // `[XSI]` illegal trap
-ILL_PRVOPC :: 3; // `[XSI]` privileged opcode
-ILL_ILLOPN :: 4; // `[XSI]` illegal operand -NOTIMP
-ILL_ILLADR :: 5; // `[XSI]` illegal addressing mode -NOTIMP
-ILL_PRVREG :: 6; // `[XSI]` privileged register -NOTIMP
-ILL_COPROC :: 7; // `[XSI]` coprocessor error -NOTIMP
-ILL_BADSTK :: 8; // `[XSI]` internal stack error -NOTIMP
-FPE_NOOP :: 0x0; // if only I knew...
-FPE_FLTDIV :: 1; // `[XSI]` floating point divide by zero
-FPE_FLTOVF :: 2; // `[XSI]` floating point overflow
-FPE_FLTUND :: 3; // `[XSI]` floating point underflow
-FPE_FLTRES :: 4; // `[XSI]` floating point inexact result
-FPE_FLTINV :: 5; // `[XSI]` invalid floating point operation
-FPE_FLTSUB :: 6; // `[XSI]` subscript out of range -NOTIMP
-FPE_INTDIV :: 7; // `[XSI]` integer divide by zero
-FPE_INTOVF :: 8; // `[XSI]` integer overflow
-SEGV_NOOP :: 0x0; // if only I knew...
-SEGV_MAPERR :: 1; // `[XSI]` address not mapped to object
-SEGV_ACCERR :: 2; // `[XSI]` invalid permission for mapped object
-BUS_NOOP :: 0x0; // if only I knew...
-BUS_ADRALN :: 1; // `[XSI]` Invalid address alignment
-BUS_ADRERR :: 2; // `[XSI]` Nonexistent physical address -NOTIMP
-BUS_OBJERR :: 3; // `[XSI]` Object-specific HW error - NOTIMP
-// Codes for SIGTRAP
+SIGEV_NONE :: 0x0;
+SIGEV_SIGNAL :: 1;
+SIGEV_THREAD :: 3;
+ILL_NOOP :: 0x0;
+ILL_ILLOPC :: 1;
+ILL_ILLTRP :: 2;
+ILL_PRVOPC :: 3;
+ILL_ILLOPN :: 4;
+ILL_ILLADR :: 5;
+ILL_PRVREG :: 6;
+ILL_COPROC :: 7;
+ILL_BADSTK :: 8;
+FPE_NOOP :: 0x0;
+FPE_FLTDIV :: 1;
+FPE_FLTOVF :: 2;
+FPE_FLTUND :: 3;
+FPE_FLTRES :: 4;
+FPE_FLTINV :: 5;
+FPE_FLTSUB :: 6;
+FPE_INTDIV :: 7;
+FPE_INTOVF :: 8;
+SEGV_NOOP :: 0x0;
+SEGV_MAPERR :: 1;
+SEGV_ACCERR :: 2;
+BUS_NOOP :: 0x0;
+BUS_ADRALN :: 1;
+BUS_ADRERR :: 2;
+BUS_OBJERR :: 3;
 TRAP_BRKPT :: 1;
-TRAP_TRACE :: 2; // `[XSI]` Process trace trap -NOTIMP
-CLD_NOOP :: 0x0; // if only I knew...
-CLD_EXITED :: 1; // `[XSI]` child has exited
-CLD_KILLED :: 2; // `[XSI]` terminated abnormally, no core file
-CLD_DUMPED :: 3; // `[XSI]` terminated abnormally, core file
-CLD_TRAPPED :: 4; // `[XSI]` traced child has trapped
-CLD_STOPPED :: 5; // `[XSI]` child has stopped
-CLD_CONTINUED :: 6; // `[XSI]` stopped child has continued
-// Codes for SIGPOLL
+TRAP_TRACE :: 2;
+CLD_NOOP :: 0x0;
+CLD_EXITED :: 1;
+CLD_KILLED :: 2;
+CLD_DUMPED :: 3;
+CLD_TRAPPED :: 4;
+CLD_STOPPED :: 5;
+CLD_CONTINUED :: 6;
 POLL_IN :: 1;
-POLL_OUT :: 2; // `[XSR]` Output buffers available
-POLL_MSG :: 3; // `[XSR]` Input message available
-POLL_ERR :: 4; // `[XSR]` I/O error
-POLL_PRI :: 5; // `[XSR]` High priority input available
-POLL_HUP :: 6; // `[XSR]` Device disconnected
-SA_ONSTACK :: 0x0001; // take signal on signal stack
-SA_RESTART :: 0x0002; // restart system on signal return
-SA_RESETHAND :: 0x0004; // reset to [SIG_DFL] when taking signal
-SA_NOCLDSTOP :: 0x0008; // do not generate SIGCHLD on child stop
-SA_NODEFER :: 0x0010; // don't mask the signal we're delivering
-SA_NOCLDWAIT :: 0x0020; // don't keep zombies around
-SA_SIGINFO :: 0x0040; // signal handler with [SA_SIGINFO] args
-SA_USERTRAMP :: 0x0100; // do not bounce off kernel's sigtramp
-// This will provide 64bit register set in a 32bit user address space
+POLL_OUT :: 2;
+POLL_MSG :: 3;
+POLL_ERR :: 4;
+POLL_PRI :: 5;
+POLL_HUP :: 6;
+SA_ONSTACK :: 0x0001;
+SA_RESTART :: 0x0002;
+SA_RESETHAND :: 0x0004;
+SA_NOCLDSTOP :: 0x0008;
+SA_NODEFER :: 0x0010;
+SA_NOCLDWAIT :: 0x0020;
+SA_SIGINFO :: 0x0040;
+SA_USERTRAMP :: 0x0100;
 SA_64REGSET :: 0x0200;
-// the following are the only bits we support from user space, the rest are for kernel use only.
 SA_USERSPACE_MASK :: SA_ONSTACK | SA_RESTART | SA_RESETHAND | SA_NOCLDSTOP | SA_NODEFER | SA_NOCLDWAIT | SA_SIGINFO;
-// Flags for sigprocmask:
 SIG_BLOCK :: 1;
-SIG_UNBLOCK :: 2; // unblock specified signal set
-SIG_SETMASK :: 3; // set specified signal set
-// POSIX 1003.1b required values.
+SIG_UNBLOCK :: 2;
+SIG_SETMASK :: 3;
 SI_USER :: 0x10001;
-SI_QUEUE :: 0x10002; // `[CX]` signal from `sigqueue()`
-SI_TIMER :: 0x10003; // `[CX]` timer expiration
-SI_ASYNCIO :: 0x10004; // `[CX]` aio request completion
-SI_MESGQ :: 0x10005; // `[CX]` from message arrival on empty queue
-// Structure used in sigaltstack call.
+SI_QUEUE :: 0x10002;
+SI_TIMER :: 0x10003;
+SI_ASYNCIO :: 0x10004;
+SI_MESGQ :: 0x10005;
 SS_ONSTACK :: 0x0001;
-SS_DISABLE :: 0x0004; // disable taking signals on alternate stack
-MINSIGSTKSZ :: 32768; // (32K)minimum allowable stack
-SIGSTKSZ :: 131072; // (128K)recommended stack size
+SS_DISABLE :: 0x0004;
+MINSIGSTKSZ :: 32768;
+SIGSTKSZ :: 131072;
 SV_ONSTACK :: SA_ONSTACK;
-SV_INTERRUPT :: SA_RESTART; // same bit, opposite sense
+SV_INTERRUPT :: SA_RESTART;
 SV_RESETHAND :: SA_RESETHAND;
 SV_NODEFER :: SA_NODEFER;
 SV_NOCLDSTOP :: SA_NOCLDSTOP;
 SV_SIGINFO :: SA_SIGINFO;
 
 #if CPU == .X64 {
-    // _JBLEN is number of ints required to save the following: rflags, rip, rbp, rsp, rbx, r12, r13,
-    // r14, r15... these are 8 bytes each mxcsr, fp control word, sigmask... these are 4 bytes each add
-    // 16 ints for future expansion needs...
     _JBLEN :: (9 * 2) + 3 + 16;
 
     __darwin_mcontext32 :: struct {
@@ -192,10 +180,6 @@ SV_SIGINFO :: SA_SIGINFO;
     jmp_buf :: [37] s32;
     sigjmp_buf :: [38] s32;
 } else {
-    // _JBLEN is the number of ints required to save the following: r21-r29, sp, fp, lr == 12 registers,
-    // 8 bytes each. d8-d15 are another 8 registers, each 8 bytes long. (aapcs64 specifies that only
-    // 64-bit versions of FP registers need to be saved). Finally, two 8-byte fields for signal handling
-    // purposes.
     _JBLEN :: (14 + 8 + 2) * 2;
 
     __darwin_mcontext32 :: struct {
@@ -320,7 +304,6 @@ psignal :: (unknown0: s32, unknown1: *u8) -> void #c_call #foreign libc;
 sigblock :: (unknown0: s32) -> s32 #c_call #foreign libc;
 sigsetmask :: (unknown0: s32) -> s32 #c_call #foreign libc;
 sigvec_ :: (unknown0: s32, unknown1: *sigvec, unknown2: *sigvec) -> s32 #c_call #foreign libc "sigvec";
-// List definitions after function declarations, or Reiser cpp gets upset.
 __sigbits :: (__signo: s32) -> s32 #c_call #foreign libc;
 setjmp :: (unknown0: jmp_buf) -> s32 #c_call #foreign libc;
 longjmp :: (unknown0: jmp_buf, unknown1: s32) -> void #c_call #foreign libc;
@@ -331,8 +314,6 @@ siglongjmp :: (unknown0: sigjmp_buf, unknown1: s32) -> void #c_call #foreign lib
 longjmperror :: () -> void #c_call #foreign libc;
 
 #scope_file
-#import "Basic";
-
 #if CPU == .X64 {
     #assert(size_of(__darwin_mcontext32) == 600);
     #assert(offset_of(__darwin_mcontext32, "__fs") == 76);

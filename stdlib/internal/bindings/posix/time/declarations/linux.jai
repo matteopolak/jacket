@@ -597,8 +597,6 @@ clockid_t :: enum s32 {
 }
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(timex) == 208);
 
 #if ARCHITECTURE == .X86 {

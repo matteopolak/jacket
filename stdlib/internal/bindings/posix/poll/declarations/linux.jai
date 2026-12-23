@@ -463,8 +463,6 @@ fanotify_init :: (__flags: u32, __event_f_flags: u32) -> s32 #c_call #foreign li
 fanotify_mark :: (__fanotify_fd: s32, __flags: u32, __mask: u64, __dfd: s32, __pathname: *u8) -> s32 #c_call #foreign libc;
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(fd_set) == 128);
 
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {

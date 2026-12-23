@@ -10,11 +10,9 @@ libc :: #library,system "c"; @native(external)
 
 using Posix_Types :: #import "internal/bindings/posix/types";
 
-// These options define the wait ordering of the synchronizers
 SYNC_POLICY_FIFO :: 0x0;
 mach_task_self_: mach_port_t #elsewhere libc;
 semaphore_create :: (task: task_t, semaphore: *semaphore_t, policy: s32, value: s32) -> kern_return_t #c_call #foreign libc;
 semaphore_destroy :: (task: task_t, semaphore: semaphore_t) -> kern_return_t #c_call #foreign libc;
 
 #scope_file
-#import "Basic";

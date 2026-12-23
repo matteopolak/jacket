@@ -10,183 +10,143 @@ libc :: #library,system "c"; @native(external)
 
 using Posix_Types :: #import "internal/bindings/posix/types";
 
-// Ioctl's have the command encoded in the lower word, and the size of any in or out parameters in
-// the upper word. The high 3 bits of the upper word are used to encode the in/out status of the
-// parameter.
 IOCPARM_MASK :: 0x1fff;
-IOCPARM_MAX :: IOCPARM_MASK + 1; // max size of ioctl args
-// no parameters
+IOCPARM_MAX :: IOCPARM_MASK + 1;
 IOC_VOID :: cast(u32) 0x20000000;
-// copy parameters out
 IOC_OUT :: cast(u32) 0x40000000;
-// copy parameters in
 IOC_IN :: cast(u32) (0x80000000);
-// copy parameters in and out
 IOC_INOUT :: cast(u32) (0xc0000000);
-// mask for IN/OUT/VOID
 IOC_DIRMASK :: cast(u32) (0xe0000000);
-TIOCMODG :: 1074033667; // get modem control state
-TIOCMODS :: 2147775492; // set modem control state
-TIOCM_LE :: 0x1; // line enable
-TIOCM_DTR :: 0x2; // data terminal ready
-TIOCM_RTS :: 0x4; // request to send
-TIOCM_ST :: 0x8; // secondary transmit
-TIOCM_SR :: 0x10; // secondary receive
-TIOCM_CTS :: 0x20; // clear to send
-TIOCM_CAR :: 0x40; // carrier detect
+TIOCMODG :: 1074033667;
+TIOCMODS :: 2147775492;
+TIOCM_LE :: 0x1;
+TIOCM_DTR :: 0x2;
+TIOCM_RTS :: 0x4;
+TIOCM_ST :: 0x8;
+TIOCM_SR :: 0x10;
+TIOCM_CTS :: 0x20;
+TIOCM_CAR :: 0x40;
 TIOCM_CD :: TIOCM_CAR;
-TIOCM_RNG :: 0x80; // ring
+TIOCM_RNG :: 0x80;
 TIOCM_RI :: TIOCM_RNG;
-TIOCM_DSR :: 0x100; // data set ready
-// 8-10 compat
+TIOCM_DSR :: 0x100;
 TIOCEXCL :: 536900621;
-TIOCNXCL :: 536900622; // reset exclusive use of tty
-// 15 unused
+TIOCNXCL :: 536900622;
 TIOCFLUSH :: 2147775504;
-// 17-18 compat
 TIOCGETA :: 1078490131;
-TIOCSETA :: 2152231956; // set termios struct
-TIOCSETAW :: 2152231957; // drain output, set
-TIOCSETAF :: 2152231958; // drn out, fls in, set
-TIOCGETD :: 1074033690; // get line discipline
-TIOCSETD :: 2147775515; // set line discipline
-TIOCIXON :: 536900737; // internal input VSTART
-TIOCIXOFF :: 536900736; // internal input VSTOP
-// 127-124 compat
+TIOCSETA :: 2152231956;
+TIOCSETAW :: 2152231957;
+TIOCSETAF :: 2152231958;
+TIOCGETD :: 1074033690;
+TIOCSETD :: 2147775515;
+TIOCIXON :: 536900737;
+TIOCIXOFF :: 536900736;
 TIOCSBRK :: 536900731;
-TIOCCBRK :: 536900730; // clear break bit
-TIOCSDTR :: 536900729; // set data terminal ready
-TIOCCDTR :: 536900728; // clear data terminal ready
-TIOCGPGRP :: 1074033783; // get pgrp of tty
-TIOCSPGRP :: 2147775606; // set pgrp of tty
-// 117-116 compat
+TIOCCBRK :: 536900730;
+TIOCSDTR :: 536900729;
+TIOCCDTR :: 536900728;
+TIOCGPGRP :: 1074033783;
+TIOCSPGRP :: 2147775606;
 TIOCOUTQ :: 1074033779;
-TIOCSTI :: 2147578994; // simulate terminal input
-TIOCNOTTY :: 536900721; // void tty association
-TIOCPKT :: 2147775600; // pty: set/clear packet mode
-TIOCPKT_DATA :: 0x00; // data packet
-TIOCPKT_FLUSHREAD :: 0x01; // flush packet
-TIOCPKT_FLUSHWRITE :: 0x02; // flush packet
-TIOCPKT_STOP :: 0x04; // stop output
-TIOCPKT_START :: 0x08; // start output
-TIOCPKT_NOSTOP :: 0x10; // no more ^S, ^Q
-TIOCPKT_DOSTOP :: 0x20; // now do ^S ^Q
-TIOCPKT_IOCTL :: 0x40; // state change of pty driver
-TIOCSTOP :: 536900719; // stop output, like ^S
-TIOCSTART :: 536900718; // start output, like ^Q
-TIOCMSET :: 2147775597; // set all modem bits
-TIOCMBIS :: 2147775596; // bis modem bits
-TIOCMBIC :: 2147775595; // bic modem bits
-TIOCMGET :: 1074033770; // get all modem bits
-// 105 unused
+TIOCSTI :: 2147578994;
+TIOCNOTTY :: 536900721;
+TIOCPKT :: 2147775600;
+TIOCPKT_DATA :: 0x00;
+TIOCPKT_FLUSHREAD :: 0x01;
+TIOCPKT_FLUSHWRITE :: 0x02;
+TIOCPKT_STOP :: 0x04;
+TIOCPKT_START :: 0x08;
+TIOCPKT_NOSTOP :: 0x10;
+TIOCPKT_DOSTOP :: 0x20;
+TIOCPKT_IOCTL :: 0x40;
+TIOCSTOP :: 536900719;
+TIOCSTART :: 536900718;
+TIOCMSET :: 2147775597;
+TIOCMBIS :: 2147775596;
+TIOCMBIC :: 2147775595;
+TIOCMGET :: 1074033770;
 TIOCGWINSZ :: 1074295912;
-TIOCSWINSZ :: 2148037735; // set window size
-TIOCUCNTL :: 2147775590; // pty: set/clr usr cntl mode
-TIOCSTAT :: 536900709; // simulate ^T status message
-TIOCSCONS :: 536900707; // 4.2 compatibility
-TIOCCONS :: 2147775586; // become virtual console
-TIOCSCTTY :: 536900705; // become controlling tty
-TIOCEXT :: 2147775584; // pty: external processing
-TIOCSIG :: 536900703; // pty: generate signal
-TIOCDRAIN :: 536900702; // wait till output drained
-TIOCMSDTRWAIT :: 2147775579; // modem: set wait on close
-TIOCMGDTRWAIT :: 1074033754; // modem: get wait on close
-// enable/get timestamp of last input event
+TIOCSWINSZ :: 2148037735;
+TIOCUCNTL :: 2147775590;
+TIOCSTAT :: 536900709;
+TIOCSCONS :: 536900707;
+TIOCCONS :: 2147775586;
+TIOCSCTTY :: 536900705;
+TIOCEXT :: 2147775584;
+TIOCSIG :: 536900703;
+TIOCDRAIN :: 536900702;
+TIOCMSDTRWAIT :: 2147775579;
+TIOCMGDTRWAIT :: 1074033754;
 TIOCTIMESTAMP :: 1074820185;
-// enable/get timestamp of last DCd rise
 TIOCDCDTIMESTAMP :: 1074820184;
-TIOCSDRAINWAIT :: 2147775575; // set ttywait timeout
-TIOCGDRAINWAIT :: 1074033750; // get ttywait timeout
-// download microcode to DSI Softmodem
+TIOCSDRAINWAIT :: 2147775575;
+TIOCGDRAINWAIT :: 1074033750;
 TIOCDSIMICROCODE :: 536900693;
-TIOCPTYGRANT :: 536900692; // grantpt(3)
-TIOCPTYGNAME :: 1082160211; // ptsname(3)
-TIOCPTYUNLK :: 536900690; // unlockpt(3)
-TTYDISC :: 0x0; // termios tty line discipline
-TABLDISC :: 3; // tablet discipline
-SLIPDISC :: 4; // serial IP discipline
-PPPDISC :: 5; // PPP discipline
+TIOCPTYGRANT :: 536900692;
+TIOCPTYGNAME :: 1082160211;
+TIOCPTYUNLK :: 536900690;
+TTYDISC :: 0x0;
+TABLDISC :: 3;
+SLIPDISC :: 4;
+PPPDISC :: 5;
 TIOCGSIZE :: TIOCGWINSZ;
 TIOCSSIZE :: TIOCSWINSZ;
-// Generic file-descriptor ioctl's.
 FIOCLEX :: 536897025;
-FIONCLEX :: 536897026; // remove close on exec
-FIONREAD :: 1074030207; // get # bytes to read
-FIONBIO :: 2147772030; // set/clear non-blocking i/o
-FIOASYNC :: 2147772029; // set/clear async i/o
-FIOSETOWN :: 2147772028; // set owner
-FIOGETOWN :: 1074030203; // get owner
-FIODTYPE :: 1074030202; // get `d_type`
-// Special Control Characters
-//
-// Index into `c_cc`[] character array.
-//
-// ```text
-// 	Name	     Subscript	Enabled by
-// ```
+FIONCLEX :: 536897026;
+FIONREAD :: 1074030207;
+FIONBIO :: 2147772030;
+FIOASYNC :: 2147772029;
+FIOSETOWN :: 2147772028;
+FIOGETOWN :: 1074030203;
+FIODTYPE :: 1074030202;
 VEOF :: 0x0;
-VEOL :: 1; // ICANON
-VEOL2 :: 2; // ICANON together with IEXTEN
-VERASE :: 3; // ICANON
-VWERASE :: 4; // ICANON together with IEXTEN
-VKILL :: 5; // ICANON
-VREPRINT :: 6; // ICANON together with IEXTEN
-// ```text
-// 			7	   spare 1
-// ```
+VEOL :: 1;
+VEOL2 :: 2;
+VERASE :: 3;
+VWERASE :: 4;
+VKILL :: 5;
+VREPRINT :: 6;
 VINTR :: 8;
-VQUIT :: 9; // ISIG
-VSUSP :: 10; // ISIG
-VDSUSP :: 11; // ISIG together with IEXTEN
-VSTART :: 12; // IXON, IXOFF
-VSTOP :: 13; // IXON, IXOFF
-VLNEXT :: 14; // IEXTEN
-VDISCARD :: 15; // IEXTEN
-VMIN :: 16; // !ICANON
-VTIME :: 17; // !ICANON
-VSTATUS :: 18; // ICANON together with IEXTEN
+VQUIT :: 9;
+VSUSP :: 10;
+VDSUSP :: 11;
+VSTART :: 12;
+VSTOP :: 13;
+VLNEXT :: 14;
+VDISCARD :: 15;
+VMIN :: 16;
+VTIME :: 17;
+VSTATUS :: 18;
 NCCS :: 20;
-// Input flags - software input processing
 IGNBRK :: 0x00000001;
-BRKINT :: 0x00000002; // map BREAK to SIGINTR
-IGNPAR :: 0x00000004; // ignore (discard) parity errors
-PARMRK :: 0x00000008; // mark parity and framing errors
-INPCK :: 0x00000010; // enable checking of parity errors
-ISTRIP :: 0x00000020; // strip 8th bit off chars
-INLCR :: 0x00000040; // map NL into CR
-IGNCR :: 0x00000080; // ignore CR
-ICRNL :: 0x00000100; // map CR to NL (ala CRMOD)
-IXON :: 0x00000200; // enable output flow control
-IXOFF :: 0x00000400; // enable input flow control
-IXANY :: 0x00000800; // any char will restart after stop
-IMAXBEL :: 0x00002000; // ring bell on input queue full
-IUTF8 :: 0x00004000; // maintain state for UTF-8 VERASE
-// Output flags - software output processing
+BRKINT :: 0x00000002;
+IGNPAR :: 0x00000004;
+PARMRK :: 0x00000008;
+INPCK :: 0x00000010;
+ISTRIP :: 0x00000020;
+INLCR :: 0x00000040;
+IGNCR :: 0x00000080;
+ICRNL :: 0x00000100;
+IXON :: 0x00000200;
+IXOFF :: 0x00000400;
+IXANY :: 0x00000800;
+IMAXBEL :: 0x00002000;
+IUTF8 :: 0x00004000;
 OPOST :: 0x00000001;
-ONLCR :: 0x00000002; // map NL to CR-NL (ala CRMOD)
-OXTABS :: 0x00000004; // expand tabs to spaces
-ONOEOT :: 0x00000008; // discard EOT's (^D) on output)
-// The following block of features is unimplemented. Use of these flags in programs will currently
-// result in unexpected behaviour.
-//
-// - Begin unimplemented features
+ONLCR :: 0x00000002;
+OXTABS :: 0x00000004;
+ONOEOT :: 0x00000008;
 OCRNL :: 0x00000010;
-ONOCR :: 0x00000020; // no CR output at column 0
-ONLRET :: 0x00000040; // NL performs CR function
-OFILL :: 0x00000080; // use fill characters for delay
-NLDLY :: 0x00000300; // delay
-TABDLY :: 0x00000c04; // horizontal tab delay
-CRDLY :: 0x00003000; // \r delay
-FFDLY :: 0x00004000; // form feed delay
-BSDLY :: 0x00008000; // **delay**
-VTDLY :: 0x00010000; // vertical tab delay
-OFDEL :: 0x00020000; // fill is DEL, else NUL
-// These manifest constants have the same names as those in the header <sys/ioctl_compat.h>, so you
-// are not permitted to have both definitions in scope simultaneously in the same compilation unit.
-// Nevertheless, they are required to be in scope when `_POSIX_C_SOURCE` is requested; this means
-// that including the <sys/ioctl_compat.h> header before this one when `_POSIX_C_SOURCE` is in scope
-// will result in redefintions. We attempt to maintain these as the same values so as to avoid this
-// being an outright error in most compilers.
+ONOCR :: 0x00000020;
+ONLRET :: 0x00000040;
+OFILL :: 0x00000080;
+NLDLY :: 0x00000300;
+TABDLY :: 0x00000c04;
+CRDLY :: 0x00003000;
+FFDLY :: 0x00004000;
+BSDLY :: 0x00008000;
+VTDLY :: 0x00010000;
+OFDEL :: 0x00020000;
 NL0 :: 0x00000000;
 NL1 :: 0x00000100;
 NL2 :: 0x00000200;
@@ -194,7 +154,6 @@ NL3 :: 0x00000300;
 TAB0 :: 0x00000000;
 TAB1 :: 0x00000400;
 TAB2 :: 0x00000800;
-// not in sys/ioctl_compat.h, use OXTABS value
 TAB3 :: 0x00000004;
 CR0 :: 0x00000000;
 CR1 :: 0x00001000;
@@ -206,48 +165,46 @@ BS0 :: 0x00000000;
 BS1 :: 0x00008000;
 VT0 :: 0x00000000;
 VT1 :: 0x00010000;
-CIGNORE :: 0x00000001; // ignore control flags
-CSIZE :: 0x00000300; // character size mask
-CS5 :: 0x00000000; // 5 bits (pseudo)
-CS6 :: 0x00000100; // 6 bits
-CS7 :: 0x00000200; // 7 bits
-CS8 :: 0x00000300; // 8 bits
-CSTOPB :: 0x00000400; // send 2 stop bits
-CREAD :: 0x00000800; // enable receiver
-PARENB :: 0x00001000; // parity enable
-PARODD :: 0x00002000; // odd parity, else even
-HUPCL :: 0x00004000; // hang up on last close
-CLOCAL :: 0x00008000; // ignore modem status lines
-CCTS_OFLOW :: 0x00010000; // CTS flow control of output
+CIGNORE :: 0x00000001;
+CSIZE :: 0x00000300;
+CS5 :: 0x00000000;
+CS6 :: 0x00000100;
+CS7 :: 0x00000200;
+CS8 :: 0x00000300;
+CSTOPB :: 0x00000400;
+CREAD :: 0x00000800;
+PARENB :: 0x00001000;
+PARODD :: 0x00002000;
+HUPCL :: 0x00004000;
+CLOCAL :: 0x00008000;
+CCTS_OFLOW :: 0x00010000;
 CRTSCTS :: CCTS_OFLOW | CRTS_IFLOW;
-CRTS_IFLOW :: 0x00020000; // RTS flow control of input
-CDTR_IFLOW :: 0x00040000; // DTR flow control of input
-CDSR_OFLOW :: 0x00080000; // DSR flow control of output
-CCAR_OFLOW :: 0x00100000; // DCD flow control of output
-MDMBUF :: 0x00100000; // old name for [CCAR_OFLOW]
-ECHOKE :: 0x00000001; // visual erase for line kill
-ECHOE :: 0x00000002; // visually erase chars
-ECHOK :: 0x00000004; // echo NL after line kill
-ECHO :: 0x00000008; // enable echoing
-ECHONL :: 0x00000010; // echo NL even if ECHO is off
-ECHOPRT :: 0x00000020; // visual erase mode for hardcopy
-ECHOCTL :: 0x00000040; // echo control chars as ^(Char)
-ISIG :: 0x00000080; // enable signals INTR, QUIT, [D]SUSP
-ICANON :: 0x00000100; // canonicalize input lines
-ALTWERASE :: 0x00000200; // use alternate WERASE algorithm
-IEXTEN :: 0x00000400; // enable DISCARD and LNEXT
-EXTPROC :: 0x00000800; // external processing
-TOSTOP :: 0x00400000; // stop background jobs from output
-FLUSHO :: 0x00800000; // output being flushed (state)
-NOKERNINFO :: 0x02000000; // no kernel output from VSTATUS
-PENDIN :: 0x20000000; // XXX retype pending input (state)
-NOFLSH :: cast(u32) (0x80000000); // don't flush after interrupt
-// Commands passed to [tcsetattr] for setting the termios structure.
+CRTS_IFLOW :: 0x00020000;
+CDTR_IFLOW :: 0x00040000;
+CDSR_OFLOW :: 0x00080000;
+CCAR_OFLOW :: 0x00100000;
+MDMBUF :: 0x00100000;
+ECHOKE :: 0x00000001;
+ECHOE :: 0x00000002;
+ECHOK :: 0x00000004;
+ECHO :: 0x00000008;
+ECHONL :: 0x00000010;
+ECHOPRT :: 0x00000020;
+ECHOCTL :: 0x00000040;
+ISIG :: 0x00000080;
+ICANON :: 0x00000100;
+ALTWERASE :: 0x00000200;
+IEXTEN :: 0x00000400;
+EXTPROC :: 0x00000800;
+TOSTOP :: 0x00400000;
+FLUSHO :: 0x00800000;
+NOKERNINFO :: 0x02000000;
+PENDIN :: 0x20000000;
+NOFLSH :: cast(u32) (0x80000000);
 TCSANOW :: 0x0;
-TCSADRAIN :: 1; // drain output, then change
-TCSAFLUSH :: 2; // drain output, flush input
-TCSASOFT :: 0x10; // flag - don't alter h.w. state
-// Standard speeds
+TCSADRAIN :: 1;
+TCSAFLUSH :: 2;
+TCSASOFT :: 0x10;
 B0 :: 0x0;
 B50 :: 50;
 B75 :: 75;
@@ -280,20 +237,19 @@ TCOOFF :: 1;
 TCOON :: 2;
 TCIOFF :: 3;
 TCION :: 4;
-// Defaults on "first" open.
 TTYDEF_IFLAG :: BRKINT | ICRNL | IMAXBEL | IXON | IXANY;
 TTYDEF_OFLAG :: OPOST | ONLCR;
 TTYDEF_LFLAG :: ECHO | ICANON | ISIG | IEXTEN | ECHOE | ECHOKE | ECHOCTL;
 TTYDEF_CFLAG :: CREAD | CS8 | HUPCL;
 TTYDEF_SPEED :: B9600;
 CEOF :: 4;
-CEOL :: 0xff; // XXX avoid `_POSIX_VDISABLE`
+CEOL :: 0xff;
 CERASE :: 0x7f;
 CINTR :: 3;
 CSTATUS :: 20;
 CKILL :: 21;
 CMIN :: 1;
-CQUIT :: 0x1c; // FS, ^\
+CQUIT :: 0x1c;
 CSUSP :: 26;
 CTIME :: 0x0;
 CDSUSP :: 25;
@@ -304,7 +260,6 @@ CDISCARD :: 15;
 CWERASE :: 23;
 CREPRINT :: 18;
 CEOT :: CEOF;
-// compat
 CBRK :: CEOL;
 CRPRNT :: CREPRINT;
 CFLUSH :: CDISCARD;
@@ -316,8 +271,6 @@ winsize :: struct {
     ws_ypixel: u16;
 }
 
-// Pun for SunOS prior to 3.2. SunOS 3.2 and later support TIOCGWINSZ and TIOCSWINSZ (yes, even
-// 3.2-3.5, the fact that it wasn't documented nonwithstanding).
 ttysize :: struct {
     ts_lines: u16 #align 2;
     ts_cols: u16;
@@ -355,8 +308,6 @@ cfsetspeed :: (unknown0: *termios, unknown1: speed_t) -> s32 #c_call #foreign li
 tcgetsid :: (unknown0: s32) -> pid_t #c_call #foreign libc;
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(winsize) == 8);
 #assert(align_of(winsize) == 2);
 #assert(offset_of(winsize, "ws_row") == 0);

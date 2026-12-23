@@ -117,8 +117,6 @@ SDL_SysWMmsg :: struct {
 SDL_GetWindowWMInfo :: (window: *SDL_Window, info: *SDL_SysWMinfo) -> SDL_bool #c_call #foreign SDL2;
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(SDL_SysWMinfo) == 72);
 #assert(align_of(SDL_SysWMinfo) == 8);
 #assert(offset_of(SDL_SysWMinfo, "version") == 0);

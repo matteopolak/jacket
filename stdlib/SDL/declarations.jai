@@ -18243,8 +18243,6 @@ SDL_VERSION :: inline (x: *SDL_version) {
 }
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(SDL_AssertData) == 48);
 #assert(align_of(SDL_AssertData) == 8);
 #assert(offset_of(SDL_AssertData, "always_ignore") == 0);

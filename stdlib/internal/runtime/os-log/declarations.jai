@@ -11,39 +11,7 @@ libsystem :: #library,system "System"; @native(external)
 os_log_s :: struct {} // Native incomplete type; pointers only.
 os_log_t :: *os_log_s;
 
-// Supported log message types.
-//
-// @constant `OS_LOG_TYPE_DEFAULT` Equivalent type for "`os_log()`" messages, i.e., default messages
-// that are always captured to memory or disk.
-//
-// @constant `OS_LOG_TYPE_INFO` Equivalent type for "`os_log_info()`" messages, i.e., additional
-// informational messages.
-//
-// @constant `OS_LOG_TYPE_DEBUG` Equivalent type for "`os_log_debug()`" messages, i.e., debug
-// messages.
-//
-// @constant `OS_LOG_TYPE_ERROR` Equivalent type for "`os_log_error()`" messages, i.e., messages
-// indicating error conditions.
-//
-// @constant `OS_LOG_TYPE_FAULT` Equivalent type for "`os_log_fault()`" messages, i.e., messages
-// indicating that an unexpected condition occurred that likely indicates the presence of a bug.
 os_log_type_t :: enum u8 {
-    // Supported log message types.
-    //
-    // @constant `OS_LOG_TYPE_DEFAULT` Equivalent type for "`os_log()`" messages, i.e., default
-    // messages that are always captured to memory or disk.
-    //
-    // @constant `OS_LOG_TYPE_INFO` Equivalent type for "`os_log_info()`" messages, i.e., additional
-    // informational messages.
-    //
-    // @constant `OS_LOG_TYPE_DEBUG` Equivalent type for "`os_log_debug()`" messages, i.e., debug
-    // messages.
-    //
-    // @constant `OS_LOG_TYPE_ERROR` Equivalent type for "`os_log_error()`" messages, i.e., messages
-    // indicating error conditions.
-    //
-    // @constant `OS_LOG_TYPE_FAULT` Equivalent type for "`os_log_fault()`" messages, i.e., messages
-    // indicating that an unexpected condition occurred that likely indicates the presence of a bug.
     DEFAULT :: cast(u8) (0);
     OS_LOG_TYPE_DEFAULT :: DEFAULT;
     INFO :: cast(u8) (1);
@@ -56,28 +24,7 @@ os_log_type_t :: enum u8 {
     OS_LOG_TYPE_FAULT :: FAULT;
 }
 
-// Creates a log object to be used with other log related functions.
-//
-// Creates a log object to be used with other log related functions. The log object serves two
-// purposes: (1) tag related messages by subsystem and category name for easy filtering, and (2)
-// control logging system behavior for messages.
-//
-// - subsystem: The identifier of the given subsystem should be in reverse DNS form (i.e.,
-//   com.company.mysubsystem).
-//
-// - category: The category within the given subsystem that specifies the settings for the log
-//   object.
-//
-// Returns an [os_log_t] value to be passed to other `os_log` API calls. The logging runtime
-// maintains a global collection of all [os_log_t] objects, one per subsystem/category pair. The
-// [os_log_t] for a given subsystem/category is created upon the first call to `os_log_create` and
-// any subsequent calls return the same object. These objects are never deallocated, so dynamic
-// creation (e.g. on a per-operation basis) is generally inappropriate.
-//
-// A value will always be returned to allow for dynamic enablement.
 os_log_create :: (subsystem: *u8, category: *u8) -> os_log_t #c_call #foreign libsystem;
-// Internal function that takes compiler generated encoding and captures the necessary content.
 _os_log_impl :: (dso: *void, log: os_log_t, type: os_log_type_t, format: *u8, buf: *u8, size: u32) -> void #c_call #foreign libsystem;
 
 #scope_file
-#import "Basic";

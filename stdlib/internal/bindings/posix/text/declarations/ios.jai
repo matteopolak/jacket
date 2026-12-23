@@ -32,165 +32,159 @@ LC_MONETARY :: 3;
 LC_NUMERIC :: 4;
 LC_TIME :: 5;
 LC_MESSAGES :: 6;
-_LC_LAST :: 7; // marks end
+_LC_LAST :: 7;
 WEOF :: __DARWIN_WEOF;
-_CACHED_RUNES :: 1 << 8; // Must be a power of 2
+_CACHED_RUNES :: 1 << 8;
 _CRMASK :: ~(_CACHED_RUNES - 1);
-_RUNE_MAGIC_A :: "RuneMagA"; // Indicates version A of RuneLocale
-_CTYPE_A :: 0x00000100; // Alpha
-_CTYPE_C :: 0x00000200; // Control
-_CTYPE_D :: 0x00000400; // Digit
-_CTYPE_G :: 0x00000800; // Graph
-_CTYPE_L :: 0x00001000; // Lower
-_CTYPE_P :: 0x00002000; // Punct
-_CTYPE_S :: 0x00004000; // Space
-_CTYPE_U :: 0x00008000; // Upper
-_CTYPE_X :: 0x00010000; // X digit
-_CTYPE_B :: 0x00020000; // Blank
-_CTYPE_R :: 0x00040000; // Print
-_CTYPE_I :: 0x00080000; // Ideogram
-_CTYPE_T :: 0x00100000; // Special
-_CTYPE_Q :: 0x00200000; // Phonogram
-_CTYPE_SW0 :: 0x20000000; // 0 width character
-_CTYPE_SW1 :: 0x40000000; // 1 width character
-_CTYPE_SW2 :: 0x80000000; // 2 width character
-_CTYPE_SW3 :: 0xc0000000; // 3 width character
-_CTYPE_SWM :: 0xe0000000; // Mask for screen width data
-_CTYPE_SWS :: 30; // Bits to shift to get width
-GLOB_APPEND :: 0x0001; // Append to output from previous call.
-GLOB_DOOFFS :: 0x0002; // Use `gl_offs`.
-GLOB_ERR :: 0x0004; // Return on error.
-GLOB_MARK :: 0x0008; // Append / to matching directories.
-GLOB_NOCHECK :: 0x0010; // Return pattern itself if nothing matches.
-GLOB_NOSORT :: 0x0020; // Don't sort.
-GLOB_NOESCAPE :: 0x2000; // Disable backslash escaping.
-GLOB_NOSPACE :: -1; // Malloc call failed.
-GLOB_ABORTED :: -2; // Unignored error.
-GLOB_NOMATCH :: -3; // No match and [GLOB_NOCHECK] was not set.
-GLOB_NOSYS :: -4; // Obsolete: source comptability only.
-GLOB_ALTDIRFUNC :: 0x0040; // Use alternately specified directory funcs.
-GLOB_BRACE :: 0x0080; // Expand braces ala csh.
-GLOB_MAGCHAR :: 0x0100; // Pattern had globbing characters.
-GLOB_NOMAGIC :: 0x0200; // [GLOB_NOCHECK] without magic chars (csh).
-GLOB_QUOTE :: 0x0400; // Quote special chars with \.
-GLOB_TILDE :: 0x0800; // Expand tilde names from the passwd file.
-GLOB_LIMIT :: 0x1000; // limit number of returned paths
-_GLOB_ERR_BLOCK :: cast(u32) (0x80000000); // (internal) error callback is a block
-// source compatibility, these are the old names
+_RUNE_MAGIC_A :: "RuneMagA";
+_CTYPE_A :: 0x00000100;
+_CTYPE_C :: 0x00000200;
+_CTYPE_D :: 0x00000400;
+_CTYPE_G :: 0x00000800;
+_CTYPE_L :: 0x00001000;
+_CTYPE_P :: 0x00002000;
+_CTYPE_S :: 0x00004000;
+_CTYPE_U :: 0x00008000;
+_CTYPE_X :: 0x00010000;
+_CTYPE_B :: 0x00020000;
+_CTYPE_R :: 0x00040000;
+_CTYPE_I :: 0x00080000;
+_CTYPE_T :: 0x00100000;
+_CTYPE_Q :: 0x00200000;
+_CTYPE_SW0 :: 0x20000000;
+_CTYPE_SW1 :: 0x40000000;
+_CTYPE_SW2 :: 0x80000000;
+_CTYPE_SW3 :: 0xc0000000;
+_CTYPE_SWM :: 0xe0000000;
+_CTYPE_SWS :: 30;
+GLOB_APPEND :: 0x0001;
+GLOB_DOOFFS :: 0x0002;
+GLOB_ERR :: 0x0004;
+GLOB_MARK :: 0x0008;
+GLOB_NOCHECK :: 0x0010;
+GLOB_NOSORT :: 0x0020;
+GLOB_NOESCAPE :: 0x2000;
+GLOB_NOSPACE :: -1;
+GLOB_ABORTED :: -2;
+GLOB_NOMATCH :: -3;
+GLOB_NOSYS :: -4;
+GLOB_ALTDIRFUNC :: 0x0040;
+GLOB_BRACE :: 0x0080;
+GLOB_MAGCHAR :: 0x0100;
+GLOB_NOMAGIC :: 0x0200;
+GLOB_QUOTE :: 0x0400;
+GLOB_TILDE :: 0x0800;
+GLOB_LIMIT :: 0x1000;
+_GLOB_ERR_BLOCK :: cast(u32) (0x80000000);
 GLOB_MAXPATH :: GLOB_LIMIT;
 GLOB_ABEND :: GLOB_ABORTED;
-FNM_NOMATCH :: 1; // Match failed.
-FNM_NOESCAPE :: 0x01; // Disable backslash escaping.
-FNM_PATHNAME :: 0x02; // Slash must be matched by slash.
-FNM_PERIOD :: 0x04; // Period must be matched by period.
-FNM_NOSYS :: -1; // Reserved.
-FNM_LEADING_DIR :: 0x08; // Ignore /<tail> after Imatch.
-FNM_CASEFOLD :: 0x10; // Case insensitive search.
+FNM_NOMATCH :: 1;
+FNM_NOESCAPE :: 0x01;
+FNM_PATHNAME :: 0x02;
+FNM_PERIOD :: 0x04;
+FNM_NOSYS :: -1;
+FNM_LEADING_DIR :: 0x08;
+FNM_CASEFOLD :: 0x10;
 FNM_IGNORECASE :: FNM_CASEFOLD;
 FNM_FILE_NAME :: FNM_PATHNAME;
-// [wordexp] flags Argument
 WRDE_APPEND :: 0x01;
 WRDE_DOOFFS :: 0x02;
 WRDE_NOCMD :: 0x04;
 WRDE_REUSE :: 0x08;
 WRDE_SHOWERR :: 0x10;
 WRDE_UNDEF :: 0x20;
-// [wordexp] Return Values
-//
-// required
 WRDE_BADCHAR :: 1;
 WRDE_BADVAL :: 2;
 WRDE_CMDSUB :: 3;
 WRDE_NOSPACE :: 4;
 WRDE_NOSYS :: 5;
 WRDE_SYNTAX :: 6;
-REG_BASIC :: 0x0; // Basic regular expressions (synonym for 0)
-REG_EXTENDED :: 0x1; // Extended regular expressions
-REG_ICASE :: 0x2; // Compile ignoring upper/lower case
-REG_NOSUB :: 0x4; // Compile only reporting success/failure
-REG_NEWLINE :: 0x8; // Compile for newline-sensitive matching
-REG_NOSPEC :: 0x10; // Compile turning off all special characters
+REG_BASIC :: 0x0;
+REG_EXTENDED :: 0x1;
+REG_ICASE :: 0x2;
+REG_NOSUB :: 0x4;
+REG_NEWLINE :: 0x8;
+REG_NOSPEC :: 0x10;
 REG_LITERAL :: REG_NOSPEC;
-REG_PEND :: 0x20; // Use `re_endp` as end pointer
-REG_MINIMAL :: 0x40; // Compile using minimal repetition
+REG_PEND :: 0x20;
+REG_MINIMAL :: 0x40;
 REG_UNGREEDY :: REG_MINIMAL;
-REG_DUMP :: 0x80; // Unused
-REG_ENHANCED :: 0x100; // Additional (non-POSIX) features
+REG_DUMP :: 0x80;
+REG_ENHANCED :: 0x100;
 REG_ENOSYS :: -1;
-REG_NOMATCH :: 1; // [regexec] function failed to match
-REG_BADPAT :: 2; // invalid regular expression
-REG_ECOLLATE :: 3; // invalid collating element
-REG_ECTYPE :: 4; // invalid character class
-REG_EESCAPE :: 5; // trailing backslash (\)
-REG_ESUBREG :: 6; // invalid backreference number
-REG_EBRACK :: 7; // brackets (\[ ]) not balanced
-REG_EPAREN :: 8; // parentheses not balanced
-REG_EBRACE :: 9; // braces not balanced
-REG_BADBR :: 10; // invalid repetition count(s)
-REG_ERANGE :: 11; // invalid character range
-REG_ESPACE :: 12; // out of memory
-REG_BADRPT :: 13; // repetition-operator operand invalid
-REG_EMPTY :: 14; // Unused
-REG_ASSERT :: 15; // Unused
-REG_INVARG :: 16; // invalid argument to regex routine
-REG_ILLSEQ :: 17; // illegal byte sequence
-REG_ATOI :: 255; // convert name to number (!)
-REG_ITOA :: 0x100; // convert number to name (!)
+REG_NOMATCH :: 1;
+REG_BADPAT :: 2;
+REG_ECOLLATE :: 3;
+REG_ECTYPE :: 4;
+REG_EESCAPE :: 5;
+REG_ESUBREG :: 6;
+REG_EBRACK :: 7;
+REG_EPAREN :: 8;
+REG_EBRACE :: 9;
+REG_BADBR :: 10;
+REG_ERANGE :: 11;
+REG_ESPACE :: 12;
+REG_BADRPT :: 13;
+REG_EMPTY :: 14;
+REG_ASSERT :: 15;
+REG_INVARG :: 16;
+REG_ILLSEQ :: 17;
+REG_ATOI :: 255;
+REG_ITOA :: 0x100;
 REG_NOTBOL :: 0x1;
-REG_NOTEOL :: 0x2; // Last character not at end of line
-REG_STARTEND :: 0x4; // String start/end in pmatch[0]
-REG_TRACE :: 0x100; // Unused
-REG_LARGE :: 0x200; // Unused
-REG_BACKR :: 0x400; // force use of backref code
+REG_NOTEOL :: 0x2;
+REG_STARTEND :: 0x4;
+REG_TRACE :: 0x100;
+REG_LARGE :: 0x200;
+REG_BACKR :: 0x400;
 REG_BACKTRACKING_MATCHER :: REG_BACKR;
-FTS_COMFOLLOW :: 0x001; // follow command line symlinks
-FTS_LOGICAL :: 0x002; // logical walk
-FTS_NOCHDIR :: 0x004; // don't change directories
-FTS_NOSTAT :: 0x008; // don't get stat info
-FTS_PHYSICAL :: 0x010; // physical walk
-FTS_SEEDOT :: 0x020; // return dot and dot-dot
-FTS_XDEV :: 0x040; // don't cross devices
-FTS_WHITEOUT :: 0x080; // (no longer supported) return whiteout information
-FTS_COMFOLLOWDIR :: 0x400; // (non-std) follow command line symlinks for directories only
-FTS_NOSTAT_TYPE :: 0x800; // (non-std) no stat, but use `d_type` in struct dirent when available
-FTS_OPTIONMASK :: 0xcff; // valid user option mask
-FTS_NAMEONLY :: 0x100; // (private) child names only
-FTS_STOP :: 0x200; // (private) unrecoverable error
-FTS_THREAD_FCHDIR :: 0x400; // (private) use `pthread_fchdir_np`
-FTS_BLOCK_COMPAR :: cast(u32) (0x80000000); // `fts_compar` is a block
+FTS_COMFOLLOW :: 0x001;
+FTS_LOGICAL :: 0x002;
+FTS_NOCHDIR :: 0x004;
+FTS_NOSTAT :: 0x008;
+FTS_PHYSICAL :: 0x010;
+FTS_SEEDOT :: 0x020;
+FTS_XDEV :: 0x040;
+FTS_WHITEOUT :: 0x080;
+FTS_COMFOLLOWDIR :: 0x400;
+FTS_NOSTAT_TYPE :: 0x800;
+FTS_OPTIONMASK :: 0xcff;
+FTS_NAMEONLY :: 0x100;
+FTS_STOP :: 0x200;
+FTS_THREAD_FCHDIR :: 0x400;
+FTS_BLOCK_COMPAR :: cast(u32) (0x80000000);
 FTS_ROOTPARENTLEVEL :: -1;
 FTS_ROOTLEVEL :: 0x0;
 FTS_MAXLEVEL :: 0x7fffffff;
-FTS_D :: 1; // preorder directory
-FTS_DC :: 2; // directory that causes cycles
-FTS_DEFAULT :: 3; // none of the above
-FTS_DNR :: 4; // unreadable directory
-FTS_DOT :: 5; // dot or dot-dot
-FTS_DP :: 6; // postorder directory
-FTS_ERR :: 7; // error; errno is set
-FTS_F :: 8; // regular file
-FTS_INIT :: 9; // initialized only
-FTS_NS :: 10; // stat(2) failed
-FTS_NSOK :: 11; // no stat(2) requested
-FTS_SL :: 12; // symbolic link
-FTS_SLNONE :: 13; // symbolic link without target
-FTS_W :: 14; // whiteout object
-FTS_DONTCHDIR :: 0x01; // don't chdir .. to the parent
-FTS_SYMFOLLOW :: 0x02; // followed a symlink to get here
-FTS_ISW :: 0x04; // this is a whiteout object
-FTS_CHDIRFD :: 0x08; // indicates the `fts_symfd` field was set for chdir
-FTS_AGAIN :: 1; // read node again
-FTS_FOLLOW :: 2; // follow symbolic link
-FTS_NOINSTR :: 3; // no instructions
-FTS_SKIP :: 4; // discard node
-CODESET :: 0x0; // codeset name
-D_T_FMT :: 1; // string for formatting date and time
-D_FMT :: 2; // date format string
-T_FMT :: 3; // time format string
-T_FMT_AMPM :: 4; // a.m. or p.m. time formatting string
-AM_STR :: 5; // Ante Meridian affix
-PM_STR :: 6; // Post Meridian affix
-// week day names
+FTS_D :: 1;
+FTS_DC :: 2;
+FTS_DEFAULT :: 3;
+FTS_DNR :: 4;
+FTS_DOT :: 5;
+FTS_DP :: 6;
+FTS_ERR :: 7;
+FTS_F :: 8;
+FTS_INIT :: 9;
+FTS_NS :: 10;
+FTS_NSOK :: 11;
+FTS_SL :: 12;
+FTS_SLNONE :: 13;
+FTS_W :: 14;
+FTS_DONTCHDIR :: 0x01;
+FTS_SYMFOLLOW :: 0x02;
+FTS_ISW :: 0x04;
+FTS_CHDIRFD :: 0x08;
+FTS_AGAIN :: 1;
+FTS_FOLLOW :: 2;
+FTS_NOINSTR :: 3;
+FTS_SKIP :: 4;
+CODESET :: 0x0;
+D_T_FMT :: 1;
+D_FMT :: 2;
+T_FMT :: 3;
+T_FMT_AMPM :: 4;
+AM_STR :: 5;
+PM_STR :: 6;
 DAY_1 :: 7;
 DAY_2 :: 8;
 DAY_3 :: 9;
@@ -198,7 +192,6 @@ DAY_4 :: 10;
 DAY_5 :: 11;
 DAY_6 :: 12;
 DAY_7 :: 13;
-// abbreviated week day names
 ABDAY_1 :: 14;
 ABDAY_2 :: 15;
 ABDAY_3 :: 16;
@@ -206,7 +199,6 @@ ABDAY_4 :: 17;
 ABDAY_5 :: 18;
 ABDAY_6 :: 19;
 ABDAY_7 :: 20;
-// month names
 MON_1 :: 21;
 MON_2 :: 22;
 MON_3 :: 23;
@@ -219,7 +211,6 @@ MON_9 :: 29;
 MON_10 :: 30;
 MON_11 :: 31;
 MON_12 :: 32;
-// abbreviated month names
 ABMON_1 :: 33;
 ABMON_2 :: 34;
 ABMON_3 :: 35;
@@ -232,22 +223,21 @@ ABMON_9 :: 41;
 ABMON_10 :: 42;
 ABMON_11 :: 43;
 ABMON_12 :: 44;
-ERA :: 45; // era description segments
-ERA_D_FMT :: 46; // era date format string
-ERA_D_T_FMT :: 47; // era date and time format string
-ERA_T_FMT :: 48; // era time format string
-ALT_DIGITS :: 49; // alternative symbols for digits
-RADIXCHAR :: 50; // radix char
-THOUSEP :: 51; // separator for thousands
-YESEXPR :: 52; // affirmative response expression
-NOEXPR :: 53; // negative response expression
-YESSTR :: 54; // affirmative response for yes/no queries
-NOSTR :: 55; // negative response for yes/no queries
-CRNCYSTR :: 56; // currency symbol
-D_MD_ORDER :: 57; // month/day order (local extension)
-_LIBICONV_VERSION :: 0x010B; // Compatible
+ERA :: 45;
+ERA_D_FMT :: 46;
+ERA_D_T_FMT :: 47;
+ERA_T_FMT :: 48;
+ALT_DIGITS :: 49;
+RADIXCHAR :: 50;
+THOUSEP :: 51;
+YESEXPR :: 52;
+NOEXPR :: 53;
+YESSTR :: 54;
+NOSTR :: 55;
+CRNCYSTR :: 56;
+D_MD_ORDER :: 57;
+_LIBICONV_VERSION :: 0x010B;
 __ICONV_F_HIDE_INVALID :: 0x0001;
-// [iconvctl] request macros
 ICONV_TRIVIALP :: 0x0;
 ICONV_GET_TRANSLITERATE :: 1;
 ICONV_SET_TRANSLITERATE :: 2;
@@ -257,7 +247,6 @@ ICONV_SET_HOOKS :: 5;
 ICONV_SET_FALLBACKS :: 6;
 ICONV_GET_ILSEQ_INVALID :: 128;
 ICONV_SET_ILSEQ_INVALID :: 129;
-// Characteristics of floating point types, C99 5.2.4.2.2
 FLT_EVAL_METHOD :: 0;
 FLT_RADIX :: 2;
 FLT_MANT_DIG :: 24;
@@ -276,58 +265,31 @@ DBL_MANT_DIG :: 53;
     FE_UNDERFLOW :: 0x0010;
     FE_OVERFLOW :: 0x0008;
     FE_DIVBYZERO :: 0x0004;
-    // `FE_DENORMALOPERAND` An Intel-specific flag that is raised when an operand to a floating-point
-    // arithmetic operation is denormal, or a single- or double-precision denormal value is loaded on
-    // the x87 stack. This flag is not raised by SSE arithmetic when the DAZ control bit is set.
     FE_DENORMALOPERAND :: 0x0002;
     FE_ALL_EXCEPT :: 0x003f;
     FE_TONEAREST :: 0x0000;
     FE_DOWNWARD :: 0x0400;
     FE_UPWARD :: 0x0800;
     FE_TOWARDZERO :: 0x0c00;
-    // Deprecated functions; use the INFINITY and NAN macros instead.
     __inff :: () -> float32 #c_call #foreign libc;
     __inf :: () -> float64 #c_call #foreign libc;
     __nan :: () -> float32 #c_call #foreign libc;
     signgam: s32 #elsewhere libc;
-    // Legacy BSD API; use the C99 `lrint( )` function instead.
     rinttol :: (unknown0: float64) -> s64 #c_call #foreign libc;
-    // Legacy BSD API; use the C99 `lround( )` function instead.
     roundtol :: (unknown0: float64) -> s64 #c_call #foreign libc;
-    // Legacy BSD API; use the C99 `remainder( )` function instead.
     drem :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
-    // Legacy BSD API; use the C99 `isfinite( )` macro instead.
     finite :: (unknown0: float64) -> s32 #c_call #foreign libc;
-    // Legacy BSD API; use the C99 `tgamma( )` function instead.
     gamma :: (unknown0: float64) -> float64 #c_call #foreign libc;
-    // Legacy BSD API; use `2*frexp( )` or `scalbn(x, -ilogb(x))` instead.
     significand :: (unknown0: float64) -> float64 #c_call #foreign libc;
 
     fenv_t :: struct {
-        __control: u16 #align 4; // x87 control word
-        __status: u16; // x87 status word
-        __mxcsr: u32; // SSE status/control register
-        __reserved: [8] u8; // Reserved for future expansion
+        __control: u16 #align 4;
+        __status: u16;
+        __mxcsr: u32;
+        __reserved: [8] u8;
     }
 
     fexcept_t :: u16;
-    // `FE_DFL_DISABLE_SSE_DENORMS_ENV`
-    //
-    // A pointer to a [fenv_t] object with the default floating-point state modifed to set the DAZ and
-    // FZ bits in the SSE status/control register. When using this environment, denormals encountered by
-    // SSE based calculation (which normally should be all single and double precision scalar floating
-    // point calculations, and all SSE/SSE2/SSE3 computation) will be treated as zero. Calculation
-    // results that are denormals will also be truncated to zero. This calculation mode is not IEEE-754
-    // compliant, but may prevent lengthy stalls that occur in code that encounters denormals. It is
-    // suggested that you do not use this mode unless you have established that denormals are causing
-    // trouble for your code. Please use wisely.
-    //
-    // **Caution:** The math library currently is not architected to do the right thing in the face of
-    // DAZ + FZ mode. For example, ceil( +denormal) might return +denormal rather than 1.0 in some
-    // versions of MacOS X. In some circumstances this may lead to unexpected application behavior. Use
-    // at your own risk.
-    //
-    // It is not possible to disable denormal stalls for calculations performed on the x87 FPU
     _FE_DFL_DISABLE_SSE_DENORMS_ENV: fenv_t #elsewhere libc;
 } else {
     LDBL_MANT_DIG :: 53;
@@ -342,8 +304,6 @@ DBL_MANT_DIG :: 53;
     DECIMAL_DIG :: 17;
     LDBL_TRUE_MIN :: cast(float64) (5.0e-324);
     LDBL_DECIMAL_DIG :: 17;
-    // On these architectures, [fma], fmaf( ), and fmal( ) are generally about as fast as (or faster
-    // than) separate multiply and add of the same operands.
     FP_FAST_FMA :: 1;
     FP_FAST_FMAF :: 1;
     FP_FAST_FMAL :: 1;
@@ -351,8 +311,6 @@ DBL_MANT_DIG :: 53;
     FE_UNDERFLOW :: 0x0008;
     FE_OVERFLOW :: 0x0004;
     FE_DIVBYZERO :: 0x0002;
-    // `FE_FLUSHTOZERO` An ARM-specific flag that is raised when a denormal is flushed to zero. This is
-    // also called the "input denormal exception"
     FE_FLUSHTOZERO :: 0x0080;
     FE_ALL_EXCEPT :: 0x009f;
     FE_TONEAREST :: 0x00000000;
@@ -434,8 +392,6 @@ DBL_MANT_DIG :: 53;
 
     fexcept_t :: u16;
 
-    // Masks for values that may be controlled in the FPCR. Modifying any other bits invokes undefined
-    // behavior.
     __fpcr :: enum_flags u32 {
         trap_invalid :: cast(u32) (256);
         __fpcr_trap_invalid :: trap_invalid;
@@ -453,24 +409,11 @@ DBL_MANT_DIG :: 53;
         __fpcr_flush_to_zero :: flush_to_zero;
     }
 
-    // Mask for the QC bit of the FPSR
     anon_enum_text :: enum u32 {
         fpsr_saturation :: cast(u32) (134217728);
         __fpsr_saturation :: fpsr_saturation;
     }
 
-    // `FE_DFL_DISABLE_DENORMS_ENV`
-    //
-    // A pointer to a [fenv_t] object with the default floating-point state modified to set the FZ
-    // (flush to zero) bit in the FPCR. When using this environment denormals encountered by
-    // floating-point calculations will be treated as zero. Denormal results of floating-point
-    // operations will also be treated as zero. This calculation mode is not IEEE-754 compliant, but it
-    // may prevent lengthy stalls that occur in code that encounters denormals. It is suggested that you
-    // do not use this mode unless you have established that denormals are the source of measurable
-    // performance problems.
-    //
-    // Note that the math library, and other system libraries, are not guaranteed to do the right thing
-    // if called in this mode. Edge cases may be incorrect. Use at your own risk.
     _FE_DFL_DISABLE_DENORMS_ENV: fenv_t #elsewhere libc;
     wcstold_l :: (unknown0: *s32, unknown1: **s32, unknown2: locale_t) -> float64 #c_call #foreign libc;
 }
@@ -500,31 +443,29 @@ FLT_DECIMAL_DIG :: 9;
 DBL_DECIMAL_DIG :: 17;
 NAN :: 0h7FC00000;
 INFINITY :: 0h7F800000;
-// Taxonomy of floating point data types
 FP_NAN :: 1;
 FP_INFINITE :: 2;
 FP_ZERO :: 3;
 FP_NORMAL :: 4;
 FP_SUBNORMAL :: 5;
-FP_SUPERNORMAL :: 6; // legacy PowerPC support; this is otherwise unused
-// The values returned by `ilogb` for 0 and NaN respectively.
+FP_SUPERNORMAL :: 6;
 FP_ILOGB0 :: -2147483647 - 1;
 FP_ILOGBNAN :: -2147483647 - 1;
-MATH_ERRNO :: 1; // errno set by math functions.
-MATH_ERREXCEPT :: 2; // Exceptions raised by math functions.
-M_E :: 2.71828182845904523536028747135266250; // e
-M_LOG2E :: 1.44269504088896340735992468100189214; // log2(e)
-M_LOG10E :: 0.434294481903251827651128918916605082; // log10(e)
-M_LN2 :: 0.693147180559945309417232121458176568; // loge(2)
-M_LN10 :: 2.30258509299404568401799145468436421; // loge(10)
-M_PI :: 3.14159265358979323846264338327950288; // pi
-M_PI_2 :: 1.57079632679489661923132169163975144; // pi/2
-M_PI_4 :: 0.785398163397448309615660845819875721; // pi/4
-M_1_PI :: 0.318309886183790671537767526745028724; // 1/pi
-M_2_PI :: 0.636619772367581343075535053490057448; // 2/pi
-M_2_SQRTPI :: 1.12837916709551257389615890312154517; // 2/sqrt(pi)
-M_SQRT2 :: 1.41421356237309504880168872420969808; // sqrt(2)
-M_SQRT1_2 :: 0.707106781186547524400844362104849039; // 1/sqrt(2)
+MATH_ERRNO :: 1;
+MATH_ERREXCEPT :: 2;
+M_E :: 2.71828182845904523536028747135266250;
+M_LOG2E :: 1.44269504088896340735992468100189214;
+M_LOG10E :: 0.434294481903251827651128918916605082;
+M_LN2 :: 0.693147180559945309417232121458176568;
+M_LN10 :: 2.30258509299404568401799145468436421;
+M_PI :: 3.14159265358979323846264338327950288;
+M_PI_2 :: 1.57079632679489661923132169163975144;
+M_PI_4 :: 0.785398163397448309615660845819875721;
+M_1_PI :: 0.318309886183790671537767526745028724;
+M_2_PI :: 0.636619772367581343075535053490057448;
+M_2_SQRTPI :: 1.12837916709551257389615890312154517;
+M_SQRT2 :: 1.41421356237309504880168872420969808;
+M_SQRT1_2 :: 0.707106781186547524400844362104849039;
 FP_SNAN :: FP_NAN;
 FP_QNAN :: FP_NAN;
 HUGE :: cast(float32) (3.4028234663852886e+38);
@@ -536,24 +477,22 @@ UNDERFLOW :: 4;
 TLOSS :: 5;
 PLOSS :: 6;
 FE_INVALID :: 0x0001;
-// GNU-like getopt_long()/getopt_long_only() with 4.4BSD optreset extension. [getopt] is declared
-// here too for GNU programs.
 no_argument :: 0x0;
 required_argument :: 1;
 optional_argument :: 2;
 NL_SETD :: 1;
 NL_CAT_LOCALE :: 1;
-FTW_F :: 0x0; // File.
-FTW_D :: 1; // Directory.
-FTW_DNR :: 2; // Directory without read permission.
-FTW_DP :: 3; // Directory with subdirectories visited.
-FTW_NS :: 4; // Unknown type; `stat()` failed.
-FTW_SL :: 5; // Symbolic link.
-FTW_SLN :: 6; // Sym link that names a nonexistent file.
-FTW_PHYS :: 0x01; // Physical walk, don't follow sym links.
-FTW_MOUNT :: 0x02; // The walk does not cross a mount point.
-FTW_DEPTH :: 0x04; // Subdirs visited before the dir itself.
-FTW_CHDIR :: 0x08; // Change to a directory before reading it.
+FTW_F :: 0x0;
+FTW_D :: 1;
+FTW_DNR :: 2;
+FTW_DP :: 3;
+FTW_NS :: 4;
+FTW_SL :: 5;
+FTW_SLN :: 6;
+FTW_PHYS :: 0x01;
+FTW_MOUNT :: 0x02;
+FTW_DEPTH :: 0x04;
+FTW_CHDIR :: 0x08;
 memchr :: (__s: *void, __c: s32, __n: u64) -> *void #c_call #foreign libc;
 strcat :: (__s1: *u8, __s2: *u8) -> *u8 #c_call #foreign libc;
 strchr :: (__s: *u8, __c: s32) -> *u8 #c_call #foreign libc;
@@ -798,17 +737,15 @@ basename_r :: (unknown0: *u8, unknown1: *u8) -> *u8 #c_call #foreign libc;
 dirname_r :: (unknown0: *u8, unknown1: *u8) -> *u8 #c_call #foreign libc;
 
 glob_t :: struct {
-    gl_pathc: u64 #align 8; // Count of total paths so far.
-    gl_matchc: s32; // Count of paths matching pattern.
-    gl_offs: u64; // Reserved at beginning of `gl_pathv`.
-    gl_flags: s32; // Copy of flags parameter to glob.
-    gl_pathv: **u8; // List of paths matching pattern.
+    gl_pathc: u64 #align 8;
+    gl_matchc: s32;
+    gl_offs: u64;
+    gl_flags: s32;
+    gl_pathv: **u8;
     using anonymous_0: union {
         gl_errfunc: (unknown0: *u8, unknown1: s32) -> s32 #c_call #align 8;
         gl_errblk: Block;
     };
-    // Alternate filesystem access methods for glob; replacement versions of closedir(3), readdir(3),
-    // opendir(3), stat(2) and lstat(2).
     gl_closedir: (unknown0: *void) -> void #c_call;
     gl_readdir: (unknown0: *void) -> *dirent #c_call;
     gl_opendir: (unknown0: *u8) -> *void #c_call;
@@ -855,42 +792,42 @@ regwncomp :: (unknown0: *regex_t, unknown1: *s32, __len: u64, unknown3: s32) -> 
 regwnexec :: (unknown0: *regex_t, unknown1: *s32, __len: u64, __nmatch: u64, __pmatch: *regmatch_t, unknown5: s32) -> s32 #c_call #foreign libc;
 
 FTS :: struct {
-    fts_cur: *_ftsent #align 8; // current node
-    fts_child: *_ftsent; // linked list of children
-    fts_array: **_ftsent; // sort array
-    fts_dev: dev_t; // starting device #
-    fts_path: *u8; // path for this descent
-    fts_rfd: s32; // fd for root
-    fts_pathlen: s32; // sizeof(path)
-    fts_nitems: s32; // elements in the sort array
+    fts_cur: *_ftsent #align 8;
+    fts_child: *_ftsent;
+    fts_array: **_ftsent;
+    fts_dev: dev_t;
+    fts_path: *u8;
+    fts_rfd: s32;
+    fts_pathlen: s32;
+    fts_nitems: s32;
     using anonymous_0: union {
-        fts_compar: (varargs_0: ..Any) -> s32 #c_call #align 8; // compare function
-        fts_compar_b: Block; // compare block
+        fts_compar: (varargs_0: ..Any) -> s32 #c_call #align 8;
+        fts_compar_b: Block;
     };
-    fts_options: s32; // [fts_open] options, global flags
+    fts_options: s32;
 }
 
 _ftsent :: struct {
-    fts_cycle: *_ftsent #align 8; // cycle node
-    fts_parent: *_ftsent; // parent directory
-    fts_link: *_ftsent; // next file in directory
-    fts_number: s64; // local numeric value
-    fts_pointer: *void; // local address value
-    fts_accpath: *u8; // access path
-    fts_path: *u8; // root path
-    fts_errno: s32; // errno for this node
-    fts_symfd: s32; // fd for symlink or chdir
-    fts_pathlen: u16; // strlen(`fts_path`)
-    fts_namelen: u16; // strlen(`fts_name`)
-    fts_ino: ino_t; // inode
-    fts_dev: dev_t; // device
-    fts_nlink: nlink_t; // link count
-    fts_level: s16; // depth (-1 to N)
-    fts_info: u16; // user flags for FTSENT structure
-    fts_flags: u16; // private flags for FTSENT structure
-    fts_instr: u16; // [fts_set] instructions
-    fts_statp: *stat_t; // stat(2) information
-    fts_name: [1] u8; // file name, unsafe with -fbounds-safety
+    fts_cycle: *_ftsent #align 8;
+    fts_parent: *_ftsent;
+    fts_link: *_ftsent;
+    fts_number: s64;
+    fts_pointer: *void;
+    fts_accpath: *u8;
+    fts_path: *u8;
+    fts_errno: s32;
+    fts_symfd: s32;
+    fts_pathlen: u16;
+    fts_namelen: u16;
+    fts_ino: ino_t;
+    fts_dev: dev_t;
+    fts_nlink: nlink_t;
+    fts_level: s16;
+    fts_info: u16;
+    fts_flags: u16;
+    fts_instr: u16;
+    fts_statp: *stat_t;
+    fts_name: [1] u8;
 }
 
 FTSENT :: _ftsent;
@@ -908,12 +845,10 @@ _libiconv_version: s32 #elsewhere libc;
 iconv_open :: (unknown0: *u8, unknown1: *u8) -> iconv_t #c_call #foreign libc;
 iconv :: (unknown0: iconv_t, unknown1: **u8, unknown2: *u64, unknown3: **u8, unknown4: *u64) -> u64 #c_call #foreign libc;
 iconv_close :: (unknown0: iconv_t) -> s32 #c_call #foreign libc;
-// non-portable interfaces for iconv
 __iconv_get_list :: (unknown0: ***u8, unknown1: *u64, unknown2: __iconv_bool) -> s32 #c_call #foreign libc;
 __iconv_free_list :: (unknown0: **u8, unknown1: u64) -> void #c_call #foreign libc;
 __iconv :: (unknown0: iconv_t, unknown1: **u8, unknown2: *u64, unknown3: **u8, unknown4: *u64, unknown5: u32, unknown6: *u64) -> u64 #c_call #foreign libc;
 
-// GNU interfaces for iconv
 iconv_allocation_t :: struct {
     spaceholder: [64] *void #align 8;
 }
@@ -960,7 +895,6 @@ __inline_isnormalf :: (unknown0: float32) -> s32 #c_call #foreign libc;
 __inline_isnormald :: (unknown0: float64) -> s32 #c_call #foreign libc;
 __inline_signbitf :: (unknown0: float32) -> s32 #c_call #foreign libc;
 __inline_signbitd :: (unknown0: float64) -> s32 #c_call #foreign libc;
-// Math Functions
 acosf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 asinf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 atanf :: (unknown0: float32) -> float32 #c_call #foreign libc;
@@ -1017,9 +951,6 @@ erff :: (unknown0: float32) -> float32 #c_call #foreign libc;
 erf :: (unknown0: float64) -> float64 #c_call #foreign libc;
 erfcf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 erfc :: (unknown0: float64) -> float64 #c_call #foreign libc;
-// lgammaf, lgamma, and lgammal are not thread-safe. The thread-safe variants `lgammaf_r`,
-// `lgamma_r`, and `lgammal_r` are made available if you define the _REENTRANT symbol before
-// including <math.h>
 lgammaf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 lgamma :: (unknown0: float64) -> float64 #c_call #foreign libc;
 tgammaf :: (unknown0: float32) -> float32 #c_call #foreign libc;
@@ -1062,41 +993,19 @@ fminf :: (unknown0: float32, unknown1: float32) -> float32 #c_call #foreign libc
 fmin :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
 fmaf :: (unknown0: float32, unknown1: float32, unknown2: float32) -> float32 #c_call #foreign libc;
 fma :: (unknown0: float64, unknown1: float64, unknown2: float64) -> float64 #c_call #foreign libc;
-// `__exp10(x)` returns 10**x. Edge cases match those of exp( ) and exp2( ).
 __exp10f :: (unknown0: float32) -> float32 #c_call #foreign libc;
 __exp10 :: (unknown0: float64) -> float64 #c_call #foreign libc;
-// `__sincos(x,sinp,cosp)` computes the sine and cosine of x with a single function call, storing
-// the sine in the memory pointed to by sinp, and the cosine in the memory pointed to by cosp. Edge
-// cases match those of separate calls to sin( ) and cos( ).
 __sincosf :: (__x: float32, __sinp: *float32, __cosp: *float32) -> void #c_call #foreign libc;
 __sincos :: (__x: float64, __sinp: *float64, __cosp: *float64) -> void #c_call #foreign libc;
-// `__sinpi(x)` returns the sine of pi times x; `__cospi(x)` and `__tanpi(x)` return the cosine and
-// tangent, respectively. These functions can produce a more accurate answer than expressions of the
-// form sin([M_PI] * x) because they avoid any loss of precision that results from rounding the
-// result of the multiplication [M_PI] * x. They may also be significantly more efficient in some
-// cases because the argument reduction for these functions is easier to compute. Consult the man
-// pages for edge case details.
 __cospif :: (unknown0: float32) -> float32 #c_call #foreign libc;
 __cospi :: (unknown0: float64) -> float64 #c_call #foreign libc;
 __sinpif :: (unknown0: float32) -> float32 #c_call #foreign libc;
 __sinpi :: (unknown0: float64) -> float64 #c_call #foreign libc;
 __tanpif :: (unknown0: float32) -> float32 #c_call #foreign libc;
 __tanpi :: (unknown0: float64) -> float64 #c_call #foreign libc;
-// `__sincospi(x,sinp,cosp)` computes the sine and cosine of pi times x with a single function call,
-// storing the sine in the memory pointed to by sinp, and the cosine in the memory pointed to by
-// cosp. Edge cases match those of separate calls to `__sinpi( )` and `__cospi( )`, and are
-// documented in the man pages.
-//
-// These functions were introduced in OSX 10.9 and iOS 7.0. Because they are implemented as header
-// inlines, weak-linking does not function as normal, and they are simply hidden when targeting
-// earlier OS versions.
 __sincospif :: (__x: float32, __sinp: *float32, __cosp: *float32) -> void #c_call #foreign libc;
 __sincospi :: (__x: float64, __sinp: *float64, __cosp: *float64) -> void #c_call #foreign libc;
 
-// Implementation details of [__sincos] and [__sincospi] allowing them to return two results while
-// allowing the compiler to optimize away unnecessary load- store traffic. Although these interfaces
-// are exposed in the math.h header to allow compilers to generate better code, users should call
-// [__sincos][f] and [__sincospi][f] instead and allow the compiler to emit these calls.
 __float2 :: struct {
     __sinval: float32 #align 4;
     __cosval: float32;
@@ -1128,83 +1037,22 @@ exception :: struct {
 }
 
 _FE_DFL_ENV: fenv_t #elsewhere libc;
-// The following functions provide high level access to the exception flags. The "int" input
-// argument can be constructed by bitwise ORs of the exception macros: for example: [FE_OVERFLOW] |
-// [FE_INEXACT].
-//
-// The function "feclearexcept" clears the supported floating point exceptions represented by its
-// argument.
-//
-// The function "fegetexceptflag" stores a implementation-defined representation of the states of
-// the floating-point status flags indicated by its integer argument excepts in the object pointed
-// to by the argument, flagp.
-//
-// The function "feraiseexcept" raises the supported floating-point exceptions represented by its
-// argument. The order in which these floating-point exceptions are raised is unspecified.
-//
-// The function "fesetexceptflag" sets or clears the floating point status flags indicated by the
-// argument excepts to the states stored in the object pointed to by flagp. The value of the *flagp
-// shall have been set by a previous call to fegetexceptflag whose second argument represented at
-// least those floating-point exceptions represented by the argument excepts. This function does not
-// raise floating-point exceptions; it just sets the state of the flags.
-//
-// The function "fetestexcept" determines which of the specified subset of the floating-point
-// exception flags are currently set. The excepts argument specifies the floating-point status flags
-// to be queried. This function returns the value of the bitwise OR of the floating-point exception
-// macros corresponding to the currently set floating-point exceptions included in excepts.
 feclearexcept :: (unknown0: s32) -> s32 #c_call #foreign libc;
 fegetexceptflag :: (unknown0: *fexcept_t, unknown1: s32) -> s32 #c_call #foreign libc;
 feraiseexcept :: (unknown0: s32) -> s32 #c_call #foreign libc;
 fesetexceptflag :: (unknown0: *fexcept_t, unknown1: s32) -> s32 #c_call #foreign libc;
 fetestexcept :: (unknown0: s32) -> s32 #c_call #foreign libc;
-// The following functions provide control of rounding direction modes.
-//
-// The function "fegetround" returns the value of the rounding direction macro which represents the
-// current rounding direction, or a negative if there is no such rounding direction macro or the
-// current rounding direction is not determinable.
-//
-// The function "fesetround" establishes the rounding direction represented by its argument "round".
-// If the argument is not equal to the value of a rounding direction macro, the rounding direction
-// is not changed. It returns zero if and only if the argument is equal to a rounding direction
-// macro.
 fegetround :: () -> s32 #c_call #foreign libc;
 fesetround :: (unknown0: s32) -> s32 #c_call #foreign libc;
-// The following functions manage the floating-point environment, exception flags and dynamic modes,
-// as one entity.
-//
-// The fegetenv function stores the current floating-point enviornment in the object pointed to by
-// envp.
-//
-// The feholdexcept function saves the current floating-point environment in the object pointed to
-// by envp, clears the floating-point status flags, and then installs a non-stop (continue on
-// floating-point exceptions) mode, if available, for all floating-point exceptions. The
-// feholdexcept function returns zero if and only if non-stop floating-point exceptions handling was
-// successfully installed.
-//
-// The fesetnv function establishes the floating-point environment represented by the object pointed
-// to by envp. The argument envp shall point to an object set by a call to fegetenv or feholdexcept,
-// or equal to a floating-point environment macro to be C99 standard compliant and portable to other
-// architectures. Note that fesetnv merely installs the state of the floating-point status flags
-// represented through its argument, and does not raise these floating-point exceptions.
-//
-// The feupdateenv function saves the currently raised floating-point exceptions in its automatic
-// storage, installs the floating-point environment represented by the object pointed to by envp,
-// and then raises the saved floating-point exceptions. The argument envp shall point to an object
-// set by a call to feholdexcept or fegetenv or equal a floating-point environment macro.
 fegetenv :: (unknown0: *fenv_t) -> s32 #c_call #foreign libc;
 feholdexcept :: (unknown0: *fenv_t) -> s32 #c_call #foreign libc;
 fesetenv :: (unknown0: *fenv_t) -> s32 #c_call #foreign libc;
 feupdateenv :: (unknown0: *fenv_t) -> s32 #c_call #foreign libc;
 
 option :: struct {
-    // name of long option
     name: *u8 #align 8;
-    // one of [no_argument], [required_argument], and [optional_argument]: whether option takes an
-    // argument
     has_arg: s32;
-    // if not NULL, set *flag to val when option found
     flag: *s32;
-    // if flag not NULL, value to set *flag to; else return value
     val: s32;
 }
 
@@ -1358,14 +1206,12 @@ tfind :: (unknown0: *void, unknown1: **void, unknown2: (unknown0: *void, unknown
 tsearch :: (unknown0: *void, unknown1: **void, unknown2: (unknown0: *void, unknown1: *void) -> s32 #c_call) -> *void #c_call #foreign libc;
 twalk :: (unknown0: *void, unknown1: (unknown0: *void, unknown1: VISIT, unknown2: s32) -> void #c_call) -> void #c_call #foreign libc;
 
-// Simple string list
 _stringlist :: struct {
     sl_str: **u8 #align 8;
     sl_max: u64;
     sl_cur: u64;
 }
 
-// Simple string list
 StringList :: _stringlist;
 sl_init :: () -> *StringList #c_call #foreign libc;
 sl_add :: (unknown0: *StringList, unknown1: *u8) -> s32 #c_call #foreign libc;
@@ -1382,8 +1228,6 @@ nftw :: (unknown0: *u8, unknown1: (unknown0: *u8, unknown1: *stat_t, unknown2: s
 re_guts :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(lconv) == 96);
 #assert(align_of(lconv) == 8);
 #assert(offset_of(lconv, "decimal_point") == 0);

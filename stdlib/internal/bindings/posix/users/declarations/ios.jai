@@ -15,37 +15,28 @@ MAX_AUDIT_RECORDS :: 20;
 MAXAUDITDATA :: 0x8000 - 1;
 MAX_AUDIT_RECORD_SIZE :: MAXAUDITDATA;
 MIN_AUDIT_FILE_SIZE :: 512 * 1024;
-// Minimum noumber of free blocks on the filesystem containing the audit log necessary to avoid a
-// hard log rotation. DO NOT SET THIS VALUE TO 0 as the kernel does an unsigned compare, plus we
-// want to leave a few blocks free so userspace can terminate the log, etc.
 AUDIT_HARD_LIMIT_FREE_BLOCKS :: 4;
-// Triggers for the audit daemon.
 AUDIT_TRIGGER_MIN :: 1;
-AUDIT_TRIGGER_LOW_SPACE :: 1; // Below low watermark.
-AUDIT_TRIGGER_ROTATE_KERNEL :: 2; // Kernel requests rotate.
-AUDIT_TRIGGER_READ_FILE :: 3; // Re-read config file.
-AUDIT_TRIGGER_CLOSE_AND_DIE :: 4; // Terminate audit.
-AUDIT_TRIGGER_NO_SPACE :: 5; // Below min free space.
-AUDIT_TRIGGER_ROTATE_USER :: 6; // User requests rotate.
-AUDIT_TRIGGER_INITIALIZE :: 7; // User initialize of auditd.
-AUDIT_TRIGGER_EXPIRE_TRAILS :: 8; // User expiration of trails.
+AUDIT_TRIGGER_LOW_SPACE :: 1;
+AUDIT_TRIGGER_ROTATE_KERNEL :: 2;
+AUDIT_TRIGGER_READ_FILE :: 3;
+AUDIT_TRIGGER_CLOSE_AND_DIE :: 4;
+AUDIT_TRIGGER_NO_SPACE :: 5;
+AUDIT_TRIGGER_ROTATE_USER :: 6;
+AUDIT_TRIGGER_INITIALIZE :: 7;
+AUDIT_TRIGGER_EXPIRE_TRAILS :: 8;
 AUDIT_TRIGGER_MAX :: 8;
-// The special device filename (FreeBSD).
 AUDITDEV_FILENAME :: "audit";
-// Pre-defined audit IDs
 AU_DEFAUDITID :: cast(u32) (0xffffffff);
 AU_DEFAUDITSID :: 0x0;
 AU_ASSIGN_ASID :: -1;
-// IPC types.
 AT_IPC_MSG :: 1;
-AT_IPC_SEM :: 2; // Semaphore IPC id.
-AT_IPC_SHM :: 3; // Shared mem IPC id.
-// Audit conditions.
+AT_IPC_SEM :: 2;
+AT_IPC_SHM :: 3;
 AUC_UNSET :: 0x0;
 AUC_AUDITING :: 1;
 AUC_NOAUDIT :: 2;
 AUC_DISABLED :: -1;
-// auditon(2) commands.
 A_OLDGETPOLICY :: 2;
 A_OLDSETPOLICY :: 3;
 A_GETKMASK :: 4;
@@ -83,7 +74,6 @@ A_GETCTLMODE :: 41;
 A_SETCTLMODE :: 42;
 A_GETEXPAFTER :: 43;
 A_SETEXPAFTER :: 44;
-// Audit policy controls.
 AUDIT_CNT :: 0x0001;
 AUDIT_AHLT :: 0x0002;
 AUDIT_ARGV :: 0x0004;
@@ -98,33 +88,24 @@ AUDIT_SCNT :: 0x0400;
 AUDIT_PUBLIC :: 0x0800;
 AUDIT_ZONENAME :: 0x1000;
 AUDIT_PERZONE :: 0x2000;
-// Default audit queue control parameters.
 AQ_HIWATER :: 100;
 AQ_MAXHIGH :: 10000;
 AQ_LOWATER :: 10;
 AQ_BUFSZ :: MAXAUDITDATA;
 AQ_MAXBUFSZ :: 1048576;
-// Default minimum percentage free space on file system.
 AU_FS_MINFREE :: 20;
-// Type definitions used indicating the length of variable length addresses in tokens containing
-// addresses, such as header fields.
 AU_IPv4 :: 4;
 AU_IPv6 :: 16;
-// Reserved audit class mask indicating which classes are unable to have events added or removed by
-// unentitled processes.
 AU_CLASS_MASK_RESERVED :: 0x10000000;
-// Audit control modes
 AUDIT_CTLMODE_NORMAL :: 1;
 AUDIT_CTLMODE_EXTERNAL :: 2;
-// Audit file `expire_after` op modes
 AUDIT_EXPIRE_OP_AND :: 0;
 AUDIT_EXPIRE_OP_OR :: 1;
-// Credential flags that can be set on a credential
 CRF_NOMEMBERD :: 0x00000001;
-CRF_MAC_ENFORCE :: 0x00000002; // force entry through MAC Framework
+CRF_MAC_ENFORCE :: 0x00000002;
 XUCRED_VERSION :: 0x0;
-NOCRED :: cast(*ucred) 0x0; // no credential available
-FSCRED :: cast,trunc(*ucred) -1; // filesystem credential
+NOCRED :: cast(*ucred) 0x0;
+FSCRED :: cast,trunc(*ucred) -1;
 _PATH_PWD :: "/etc";
 _PATH_PASSWD :: "/etc/passwd";
 _PASSWD :: "passwd";
@@ -136,22 +117,19 @@ _MP_DB :: "pwd.db";
 _PATH_SMP_DB :: "/etc/spwd.db";
 _SMP_DB :: "spwd.db";
 _PATH_PWD_MKDB :: "/usr/sbin/pwd_mkdb";
-_PW_KEYBYNAME :: 49; // stored by name
-_PW_KEYBYNUM :: 50; // stored by entry in the "file"
-_PW_KEYBYUID :: 51; // stored by uid
-_PASSWORD_EFMT1 :: 95; // extended encryption format
-_PASSWORD_LEN :: 128; // max length, not counting NULL
-_PASSWORD_NOUID :: 0x01; // flag for no specified uid.
-_PASSWORD_NOGID :: 0x02; // flag for no specified gid.
-_PASSWORD_NOCHG :: 0x04; // flag for no specified change.
-_PASSWORD_NOEXP :: 0x08; // flag for no specified expire.
-_PASSWORD_WARNDAYS :: 14; // days to warn about expiry
-// special day to force password change at next login
+_PW_KEYBYNAME :: 49;
+_PW_KEYBYNUM :: 50;
+_PW_KEYBYUID :: 51;
+_PASSWORD_EFMT1 :: 95;
+_PASSWORD_LEN :: 128;
+_PASSWORD_NOUID :: 0x01;
+_PASSWORD_NOGID :: 0x02;
+_PASSWORD_NOCHG :: 0x04;
+_PASSWORD_NOEXP :: 0x08;
+_PASSWORD_WARNDAYS :: 14;
 _PASSWORD_CHGNOW :: -1;
 _PATH_GROUP :: "/etc/group";
-// Default search path.
 _PATH_DEFPATH :: "/usr/bin:/bin";
-// All standard utilities path.
 _PATH_STDPATH :: "/usr/bin:/bin:/usr/sbin:/sbin";
 _PATH_BSHELL :: "/bin/sh";
 _PATH_CONSOLE :: "/dev/console";
@@ -174,29 +152,25 @@ _PATH_SHELLS :: "/etc/shells";
 _PATH_TTY :: "/dev/tty";
 _PATH_UNIX :: "/mach";
 _PATH_VI :: "/usr/bin/vi";
-// Provide trailing slash, since mostly used for building pathnames.
 _PATH_DEV :: "/dev/";
 _PATH_TMP :: "/tmp/";
 _PATH_UUCPLOCK :: "/var/spool/lock/";
 _PATH_VARDB :: "/var/db/";
 _PATH_VARRUN :: "/var/run/";
 _PATH_VARTMP :: "/var/tmp/";
-// Provides support for system wide forks
 _PATH_FORKSPECIFIER :: "/..namedfork/";
 _PATH_DATANAME :: "data";
 _PATH_RSRCNAME :: "rsrc";
 _PATH_RSRCFORKSPEC :: "/..namedfork/rsrc";
-// Identities.
 KAUTH_UID_NONE :: cast(u32) (0xffffff9b);
-KAUTH_GID_NONE :: cast(u32) (0xffffff9b); // not a valid GID
+KAUTH_GID_NONE :: cast(u32) (0xffffff9b);
 KAUTH_NTSID_MAX_AUTHORITIES :: 16;
-// valid byte count inside a SID structure
 KAUTH_NTSID_HDRSIZE :: 8;
-KAUTH_EXTLOOKUP_SUCCESS :: 0x0; // results here are good
-KAUTH_EXTLOOKUP_BADRQ :: 1; // request badly formatted
-KAUTH_EXTLOOKUP_FAILURE :: 2; // transient failure during lookup
-KAUTH_EXTLOOKUP_FATAL :: 3; // permanent failure during lookup
-KAUTH_EXTLOOKUP_INPROG :: 100; // request in progress
+KAUTH_EXTLOOKUP_SUCCESS :: 0x0;
+KAUTH_EXTLOOKUP_BADRQ :: 1;
+KAUTH_EXTLOOKUP_FAILURE :: 2;
+KAUTH_EXTLOOKUP_FATAL :: 3;
+KAUTH_EXTLOOKUP_INPROG :: 100;
 KAUTH_EXTLOOKUP_VALID_UID :: 1 << 0x0;
 KAUTH_EXTLOOKUP_VALID_UGUID :: 1 << 1;
 KAUTH_EXTLOOKUP_VALID_USID :: 1 << 2;
@@ -229,32 +203,24 @@ IDENTITYSVC_ENTITLEMENT :: "com.apple.private.identitysvc";
 KAUTH_ACE_KINDMASK :: 0xf;
 KAUTH_ACE_PERMIT :: 1;
 KAUTH_ACE_DENY :: 2;
-KAUTH_ACE_AUDIT :: 3; // not implemented
-KAUTH_ACE_ALARM :: 4; // not implemented
+KAUTH_ACE_AUDIT :: 3;
+KAUTH_ACE_ALARM :: 4;
 KAUTH_ACE_INHERITED :: 1 << 4;
 KAUTH_ACE_FILE_INHERIT :: 1 << 5;
 KAUTH_ACE_DIRECTORY_INHERIT :: 1 << 6;
 KAUTH_ACE_LIMIT_INHERIT :: 1 << 7;
 KAUTH_ACE_ONLY_INHERIT :: 1 << 8;
-KAUTH_ACE_SUCCESS :: 1 << 9; // not implemented (AUDIT/ALARM)
-KAUTH_ACE_FAILURE :: 1 << 10; // not implemented (AUDIT/ALARM)
-// All flag bits controlling ACE inheritance
+KAUTH_ACE_SUCCESS :: 1 << 9;
+KAUTH_ACE_FAILURE :: 1 << 10;
 KAUTH_ACE_INHERIT_CONTROL_FLAGS :: 480;
-// These rights are never tested, but may be present in an ACL
 KAUTH_ACE_GENERIC_ALL :: 1 << 21;
 KAUTH_ACE_GENERIC_EXECUTE :: 1 << 22;
 KAUTH_ACE_GENERIC_WRITE :: 1 << 23;
 KAUTH_ACE_GENERIC_READ :: 1 << 24;
-// XXX this value needs to be raised - 3893388
 KAUTH_ACL_MAX_ENTRIES :: 128;
-// The low 16 bits of the flags field are reserved for filesystem internal use and must be preserved
-// by all APIs. This includes round-tripping flags through user-space interfaces.
 KAUTH_ACL_FLAGS_PRIVATE :: 0xffff;
-// inheritance will be deferred until the first rename operation
 KAUTH_ACL_DEFER_INHERIT :: 1 << 16;
-// this ACL must not be overwritten as part of an inheritance operation
 KAUTH_ACL_NO_INHERIT :: 1 << 17;
-// `acl_entrycount` that tells us the ACL is not valid
 KAUTH_FILESEC_NOACL :: cast(u32) (0xffffffff);
 KAUTH_FILESEC_MAGIC :: 0x012cc16d;
 KAUTH_FILESEC_FLAGS_PRIVATE :: KAUTH_ACL_FLAGS_PRIVATE;
@@ -263,9 +229,8 @@ KAUTH_FILESEC_NO_INHERIT :: KAUTH_ACL_NO_INHERIT;
 KAUTH_FILESEC_NONE :: cast(*kauth_filesec) 0x0;
 KAUTH_FILESEC_WANTED :: cast(*kauth_filesec) 1;
 KAUTH_FILESEC_XATTR :: "com.apple.system.Security";
-// Allowable first arguments to `kauth_filesec_acl_setendian()`
 KAUTH_ENDIAN_HOST :: 0x00000001;
-KAUTH_ENDIAN_DISK :: 0x00000002; // set disk endianness
+KAUTH_ENDIAN_DISK :: 0x00000002;
 KAUTH_VNODE_READ_DATA :: 1 << 1;
 KAUTH_VNODE_LIST_DIRECTORY :: KAUTH_VNODE_READ_DATA;
 KAUTH_VNODE_WRITE_DATA :: 1 << 2;
@@ -283,42 +248,21 @@ KAUTH_VNODE_WRITE_EXTATTRIBUTES :: 1 << 10;
 KAUTH_VNODE_READ_SECURITY :: 1 << 11;
 KAUTH_VNODE_WRITE_SECURITY :: 1 << 12;
 KAUTH_VNODE_TAKE_OWNERSHIP :: 1 << 13;
-// backwards compatibility only
 KAUTH_VNODE_CHANGE_OWNER :: KAUTH_VNODE_TAKE_OWNERSHIP;
-// For Windows interoperability only
 KAUTH_VNODE_SYNCHRONIZE :: 1 << 20;
-// Authorizes the vnode as the target of a hard link.
 KAUTH_VNODE_LINKTARGET :: 1 << 25;
-// Indicates that other steps have been taken to authorise the action, but authorisation should be
-// denied for immutable objects.
 KAUTH_VNODE_CHECKIMMUTABLE :: 1 << 26;
-// The `KAUTH_VNODE_ACCESS` bit is passed to the callback if the authorisation request in progress
-// is advisory, rather than authoritative. Listeners performing consequential work (i.e. not
-// strictly checking authorisation) may test this flag to avoid performing unnecessary work.
-//
-// This bit will never be present in an ACE.
 KAUTH_VNODE_ACCESS :: cast(u32) (0x80000000);
-// The `KAUTH_VNODE_NOIMMUTABLE` bit is passed to the callback along with the
-// [KAUTH_VNODE_WRITE_SECURITY] bit (and no others) to indicate that the caller wishes to change one
-// or more of the immutable flags, and the state of these flags should not be considered when
-// authorizing the request. The system immutable flags are only ignored when the system securelevel
-// is low enough to allow their removal.
 KAUTH_VNODE_NOIMMUTABLE :: 1 << 30;
-// fake right that is composed by the following... vnode must have search for owner, group and world
-// allowed plus there must be no deny modes present for SEARCH... this fake right is used by the
-// fast lookup path to avoid checking for an exact match on the last credential to lookup the
-// component being acted on
 KAUTH_VNODE_SEARCHBYANYONE :: 1 << 29;
-// The expansions of the GENERIC bits at evaluation time
 KAUTH_VNODE_GENERIC_READ_BITS :: 2690;
 KAUTH_VNODE_GENERIC_WRITE_BITS :: 5492;
 KAUTH_VNODE_GENERIC_EXECUTE_BITS :: KAUTH_VNODE_EXECUTE;
 KAUTH_VNODE_GENERIC_ALL_BITS :: 8190;
-// Some sets of bits, defined here for convenience.
 KAUTH_VNODE_WRITE_RIGHTS :: 100676980;
 _PATH_UTMPX :: "/var/run/utmpx";
 UTMPX_FILE :: _PATH_UTMPX;
-_UTX_USERSIZE :: 256; // matches MAXLOGNAME
+_UTX_USERSIZE :: 256;
 _UTX_LINESIZE :: 32;
 _UTX_IDSIZE :: 4;
 _UTX_HOSTSIZE :: 256;
@@ -336,7 +280,6 @@ SIGNATURE :: 10;
 SHUTDOWN_TIME :: 11;
 UTMPX_AUTOFILL_MASK :: 0x8000;
 UTMPX_DEAD_IF_CORRESPONDING_MASK :: 0x4000;
-// notify(3) change notification name
 UTMPX_CHANGE_NOTIFICATION :: "com.apple.system.utmpx";
 au_id_t :: uid_t;
 au_asid_t :: pid_t;
@@ -514,16 +457,16 @@ xucred :: struct {
 }
 
 passwd :: struct {
-    pw_name: *u8 #align 8; // user name
-    pw_passwd: *u8; // encrypted password
-    pw_uid: uid_t; // user uid
-    pw_gid: gid_t; // user gid
-    pw_change: s64; // password change time
-    pw_class: *u8; // user access class
-    pw_gecos: *u8; // Honeywell login info
-    pw_dir: *u8; // home directory
-    pw_shell: *u8; // default shell
-    pw_expire: s64; // account expiration
+    pw_name: *u8 #align 8;
+    pw_passwd: *u8;
+    pw_uid: uid_t;
+    pw_gid: gid_t;
+    pw_change: s64;
+    pw_class: *u8;
+    pw_gecos: *u8;
+    pw_dir: *u8;
+    pw_shell: *u8;
+    pw_expire: s64;
 }
 
 getpwuid :: (unknown0: uid_t) -> *passwd #c_call #foreign libc;
@@ -551,19 +494,16 @@ getpwuuid :: (unknown0: uuid_t) -> *passwd #c_call #foreign libc;
 getpwuuid_r :: (unknown0: uuid_t, unknown1: *passwd, unknown2: *u8, unknown3: u64, unknown4: **passwd) -> s32 #c_call #foreign libc;
 
 group :: struct {
-    gr_name: *u8 #align 8; // `[XBD]` group name
-    gr_passwd: *u8; // [???] group password
-    gr_gid: gid_t; // `[XBD]` group id
-    gr_mem: **u8; // `[XBD]` group members
+    gr_name: *u8 #align 8;
+    gr_passwd: *u8;
+    gr_gid: gid_t;
+    gr_mem: **u8;
 }
 
-// `[XBD]`
 getgrgid :: (unknown0: gid_t) -> *group #c_call #foreign libc;
 getgrnam :: (unknown0: *u8) -> *group #c_call #foreign libc;
-// `[TSF]`
 getgrgid_r :: (unknown0: gid_t, unknown1: *group, unknown2: *u8, unknown3: u64, unknown4: **group) -> s32 #c_call #foreign libc;
 getgrnam_r :: (unknown0: *u8, unknown1: *group, unknown2: *u8, unknown3: u64, unknown4: **group) -> s32 #c_call #foreign libc;
-// `[XSI]`
 getgrent :: () -> *group #c_call #foreign libc;
 setgrent :: () -> void #c_call #foreign libc;
 endgrent :: () -> void #c_call #foreign libc;
@@ -638,20 +578,20 @@ kauth_filesec :: struct {
 kauth_filesec_t :: *kauth_filesec;
 
 utmpx :: struct {
-    ut_user: [256] u8 #align 8; // login name
-    ut_id: [4] u8; // id
-    ut_line: [32] u8; // tty name
-    ut_pid: pid_t; // process id creating the entry
-    ut_type: s16; // type of this entry
-    ut_tv: timeval; // time entry was created
-    ut_host: [256] u8; // host name
-    ut_pad: [16] u32; // reserved for future use
+    ut_user: [256] u8 #align 8;
+    ut_id: [4] u8;
+    ut_line: [32] u8;
+    ut_pid: pid_t;
+    ut_type: s16;
+    ut_tv: timeval;
+    ut_host: [256] u8;
+    ut_pad: [16] u32;
 }
 
 lastlogx :: struct {
-    ll_tv: timeval #align 8; // time entry was created
-    ll_line: [32] u8; // tty name
-    ll_host: [256] u8; // host name
+    ll_tv: timeval #align 8;
+    ll_line: [32] u8;
+    ll_host: [256] u8;
 }
 
 endutxent :: () -> void #c_call #foreign libc;
@@ -669,8 +609,6 @@ utmpxname :: (unknown0: *u8) -> s32 #c_call #foreign libc;
 wtmpxname :: (unknown0: *u8) -> s32 #c_call #foreign libc;
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(au_tid) == 8);
 #assert(align_of(au_tid) == 4);
 #assert(offset_of(au_tid, "port") == 0);

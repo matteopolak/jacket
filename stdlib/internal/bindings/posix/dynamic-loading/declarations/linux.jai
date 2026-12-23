@@ -226,8 +226,6 @@ _dl_find_object :: (__address: *void, __result: *dl_find_object) -> s32 #c_call 
 link_map :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
-#import "Basic";
-
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(Dl_info) == 16);
     #assert(align_of(Dl_info) == 4);

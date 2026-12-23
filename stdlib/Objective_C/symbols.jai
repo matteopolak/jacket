@@ -14,4 +14,3 @@ NSHomeDirectory :: () -> *NSString #c_call #foreign Foundation;
 NSHomeDirectoryForUser :: (userName: *NSString) -> *NSString #c_call #foreign Foundation;
 
 #scope_file
-#import "Basic";

@@ -28,7 +28,6 @@ kCFCoreFoundationVersionNumber10_0 :: 196.40;
 kCFCoreFoundationVersionNumber10_0_3 :: 196.50;
 kCFCoreFoundationVersionNumber10_1 :: 226.00;
 kCFCoreFoundationVersionNumber10_1_1 :: 226.00;
-// Note the next three do not follow the usual numbering policy from the base release
 kCFCoreFoundationVersionNumber10_1_2 :: 227.20;
 kCFCoreFoundationVersionNumber10_1_3 :: 227.20;
 kCFCoreFoundationVersionNumber10_1_4 :: 227.30;
@@ -112,37 +111,24 @@ kCFCoreFoundationVersionNumber10_11_3 :: 1256.14;
 kCFCoreFoundationVersionNumber10_11_4 :: 1258.1;
 kCFCoreFoundationVersionNumber10_11_Max :: 1299;
 ISA_PTRAUTH_DISCRIMINATOR :: 0x6AE1;
-// Platform-independent built-in encodings; always available on all platforms. Call
-// [CFStringGetSystemEncoding] to get the default system encoding.
 kCFStringEncodingInvalidId :: cast(u32) (0xffffffff);
-// The next two functions allow fast access to the contents of a string, assuming you are doing
-// sequential or localized accesses. To use, call `CFStringInitInlineBuffer()` with a
-// [CFStringInlineBuffer] (on the stack, say), and a range in the string to look at. Then call
-// `CFStringGetCharacterFromInlineBuffer()` as many times as you want, with a index into that range
-// (relative to the start of that range). These are INLINE functions and will end up calling
-// CFString only once in a while, to fill a buffer. `CFStringGetCharacterFromInlineBuffer()` returns
-// 0 if a location outside the original range is specified.
 __kCFStringInlineBufferLength :: 64;
 CGFLOAT_IS_DOUBLE :: 1;
 CGFLOAT_MIN :: FLOAT64_MIN;
 CGFLOAT_MAX :: FLOAT64_MAX;
 CGFLOAT_EPSILON :: cast(float64) (2.220446049250313e-16);
 CGFLOAT_DEFINED :: 1;
-// Vectors.
 CGVECTOR_DEFINED :: 1;
 COREFOUNDATION_CFPLUGINCOM_SEPARATE :: 1;
 __COREFOUNDATION_CFURLENUMERATOR__ :: 1;
 __COREFOUNDATION_CFFILESECURITY__ :: 1;
 __COREFOUNDATION_CFXMLNODE__ :: 1;
 __COREFOUNDATION_CFXMLPARSER__ :: 1;
-// block above did not fire; set flags to current platform
 SEC_OS_IPHONE :: 0;
 SEC_OS_OSX :: 1;
 SEC_OS_OSX_INCLUDES :: 1;
 SECURITY_TYPE_UNIFICATION :: 1;
-// BER/DER values for ASN.1 identifier octets.
 SEC_ASN1_TAG_MASK :: 0xff;
-// BER/DER universal type tag numbers.
 SEC_ASN1_TAGNUM_MASK :: 0x1f;
 SEC_ASN1_BOOLEAN :: 0x01;
 SEC_ASN1_INTEGER :: 0x02;
@@ -151,12 +137,10 @@ SEC_ASN1_OCTET_STRING :: 0x04;
 SEC_ASN1_NULL :: 0x05;
 SEC_ASN1_OBJECT_ID :: 0x06;
 SEC_ASN1_OBJECT_DESCRIPTOR :: 0x07;
-// External type and instance-of type 0x08
 SEC_ASN1_REAL :: 0x09;
 SEC_ASN1_ENUMERATED :: 0x0a;
 SEC_ASN1_EMBEDDED_PDV :: 0x0b;
 SEC_ASN1_UTF8_STRING :: 0x0c;
-// not used 0x0f
 SEC_ASN1_SEQUENCE :: 0x10;
 SEC_ASN1_SET :: 0x11;
 SEC_ASN1_NUMERIC_STRING :: 0x12;
@@ -170,11 +154,9 @@ SEC_ASN1_GRAPHIC_STRING :: 0x19;
 SEC_ASN1_VISIBLE_STRING :: 0x1a;
 SEC_ASN1_GENERAL_STRING :: 0x1b;
 SEC_ASN1_UNIVERSAL_STRING :: 0x1c;
-// not used 0x1d
 SEC_ASN1_BMP_STRING :: 0x1e;
 SEC_ASN1_HIGH_TAG_NUMBER :: 0x1f;
 SEC_ASN1_TELETEX_STRING :: SEC_ASN1_T61_STRING;
-// Modifiers to type tags. These are also specified by a/the standard, and must not be changed.
 SEC_ASN1_METHOD_MASK :: 0x20;
 SEC_ASN1_PRIMITIVE :: 0x00;
 SEC_ASN1_CONSTRUCTED :: 0x20;
@@ -183,29 +165,19 @@ SEC_ASN1_UNIVERSAL :: 0x00;
 SEC_ASN1_APPLICATION :: 0x40;
 SEC_ASN1_CONTEXT_SPECIFIC :: 0x80;
 SEC_ASN1_PRIVATE :: 0xc0;
-// Our additions, used for templates. These are not defined by any standard; the values are used
-// internally only. Just be careful to keep them out of the low 8 bits.
 SEC_ASN1_OPTIONAL :: 0x00100;
 SEC_ASN1_EXPLICIT :: 0x00200;
 SEC_ASN1_ANY :: 0x00400;
 SEC_ASN1_INLINE :: 0x00800;
 SEC_ASN1_POINTER :: 0x01000;
-// with SET or SEQUENCE means SET OF or SEQUENCE OF
 SEC_ASN1_GROUP :: 0x02000;
-// subtemplate is found by calling a function at runtime
 SEC_ASN1_DYNAMIC :: 0x04000;
-SEC_ASN1_SKIP :: 0x08000; // skip a field; only for decoding
-// with ANY means capture the contents only (not the id, len, or eoc); only for decoding
+SEC_ASN1_SKIP :: 0x08000;
 SEC_ASN1_INNER :: 0x10000;
-// stash away the encoded bytes first; only for decoding
 SEC_ASN1_SAVE :: 0x20000;
-// skip all following fields; only for decoding
 SEC_ASN1_SKIP_REST :: 0x80000;
-SEC_ASN1_CHOICE :: 0x100000; // pick one from a template
-// Indicate that a type [SEC_ASN1_INTEGER] is actually signed. The default is unsigned, which causes
-// a leading zero to be encoded if the MS bit of the source data is 1.
+SEC_ASN1_CHOICE :: 0x100000;
 SEC_ASN1_SIGNED_INT :: 0x800000;
-// Shorthand/Aliases
 SEC_ASN1_SEQUENCE_OF :: SEC_ASN1_GROUP | SEC_ASN1_SEQUENCE;
 SEC_ASN1_SET_OF :: SEC_ASN1_GROUP | SEC_ASN1_SET;
 SEC_ASN1_ANY_CONTENTS :: SEC_ASN1_ANY | SEC_ASN1_INNER;
@@ -220,7 +192,6 @@ BER_TAG_OBJECT_DESCRIPTOR :: 7;
 BER_TAG_EXTERNAL :: 8;
 BER_TAG_REAL :: 9;
 BER_TAG_ENUMERATED :: 10;
-// 12 to 15 are reserved for future versions of the recommendation
 BER_TAG_PKIX_UTF8_STRING :: 12;
 BER_TAG_SEQUENCE :: 16;
 BER_TAG_SET :: 17;
@@ -236,7 +207,6 @@ BER_TAG_GRAPHIC_STRING :: 25;
 BER_TAG_ISO646_STRING :: 26;
 BER_TAG_GENERAL_STRING :: 27;
 BER_TAG_VISIBLE_STRING :: BER_TAG_ISO646_STRING;
-// 28 - are reserved for future versions of the recommendation
 BER_TAG_PKIX_UNIVERSAL_STRING :: 28;
 BER_TAG_PKIX_BMP_STRING :: 30;
 CSSM_X509_OPTION_PRESENT :: 1;
@@ -265,59 +235,28 @@ CE_CD_AffiliationChanged :: 0x10;
 CE_CD_Superseded :: 0x08;
 CE_CD_CessationOfOperation :: 0x04;
 CE_CD_CertificateHold :: 0x02;
-// Options for X509TP's `CSSM_TP_CertGroupVerify` for policy `CSSMOID_APPLE_TP_SSL`. A pointer to,
-// and length of, one of these is optionally placed in
-// CSSM_TP_VERIFY_CONTEXT.Cred->Policy.PolicyIds[n].FieldValue.
 CSSM_APPLE_TP_SSL_OPTS_VERSION :: 1;
-// Values for CSSM_APPLE_TP_SSL_OPTIONS.flags.
-//
-// Set this flag when evaluating a client cert.
 CSSM_APPLE_TP_SSL_CLIENT :: 0x00000001;
-// Options for X509TP's `CSSM_TP_CertGroupVerify` for policy `CSSMOID_APPLE_TP_REVOCATION_CRL`. A
-// pointer to, and length of, one of these is optionally placed in
-// CSSM_TP_VERIFY_CONTEXT.Cred->Policy.PolicyIds[n].FieldValue.
 CSSM_APPLE_TP_CRL_OPTS_VERSION :: 0x0;
-// Options for X509TP's `CSSM_TP_CertGroupVerify` for policy `CSSMOID_APPLE_TP_SMIME`. A pointer to,
-// and length of, one of these is optionally placed in
-// CSSM_TP_VERIFY_CONTEXT.Cred->Policy.PolicyIds[n].FieldValue.
 CSSM_APPLE_TP_SMIME_OPTS_VERSION :: 0x0;
 CSSM_APPLE_TP_ACTION_VERSION :: 0x0;
-// CSSM_TP_VERIFY_CONTEXT_RESULT.Evidence[0], basically defines which version/flavor of remaining
-// evidence is.
 CSSM_TP_APPLE_EVIDENCE_VERSION :: 0x0;
-// Apple-specific [CSSM_EVIDENCE_FORM] values
-//
-// The form of the evidence returns from `CSSM_TP_CertGroupVerify` is:
-//
-// EvidenceForm contents of *Evidence
-// `CSSM_EVIDENCE_FORM_APPLE_HEADER` [CSSM_TP_APPLE_EVIDENCE_HEADER]
-// `CSSM_EVIDENCE_FORM_APPLE_CERTGROUP` [CSSM_CERTGROUP] `CSSM_EVIDENCE_FORM_APPLE_CERT_INFO` array
-// of [CSSM_TP_APPLE_EVIDENCE_INFO], size CSSM_CERTGROUP.NumCerts
 CSSM_EVIDENCE_FORM_APPLE_CUSTOM :: cast(u32) (0x80000000);
-// When a CRL with no NextUpdate field is encountered, we use this time as the NextUpdate attribute
-// when storing in a DB. It represents the virtual end of time in [CSSM_TIMESTRING] form.
 CSSM_APPLE_CRL_END_OF_TIME :: "99991231235959";
-// Default filesystem names and locations for SecurityServer features (included here for lack of a
-// better place)
 kKeychainSuffix :: ".keychain";
 kKeychainDbSuffix :: ".keychain-db";
 kSystemKeychainName :: "System.keychain";
 kSystemKeychainDir :: "/Library/Keychains/";
 kSystemUnlockFile :: "/var/db/SystemKey";
-// CSSM ACL tags used to store partition/integrity data in ACLs
 CSSM_APPLE_ACL_TAG_PARTITION_ID :: "___PARTITION___";
 CSSM_APPLE_ACL_TAG_INTEGRITY :: "___INTEGRITY___";
-// The MacOS [OSStatus] space has an embedding for UNIX errno values, similar to the way we embed
-// [CSSM_RETURN] values in [OSStatus]. These are the base and limit values for this embedding.
 errSecErrnoBase :: 100000;
 errSecErrnoLimit :: 100255;
-// - Buffer modes
 kCGLMonoscopicBit :: 0x00000001;
 kCGLStereoscopicBit :: 0x00000002;
 kCGLSingleBufferBit :: 0x00000004;
 kCGLDoubleBufferBit :: 0x00000008;
 kCGLTripleBufferBit :: 0x00000010;
-// - Depth and stencil buffer depths
 kCGL0Bit :: 0x00000001;
 kCGL1Bit :: 0x00000002;
 kCGL2Bit :: 0x00000004;
@@ -335,35 +274,32 @@ kCGL48Bit :: 0x00002000;
 kCGL64Bit :: 0x00004000;
 kCGL96Bit :: 0x00008000;
 kCGL128Bit :: 0x00010000;
-// - Color and accumulation buffer formats.
 kCGLRGB444Bit :: 0x00000040;
-kCGLARGB4444Bit :: 0x00000080; // 16 argb bit/pixel, A=15:12, R=11:8, G=7:4, B=3:0
-kCGLRGB444A8Bit :: 0x00000100; // 8-16 argb bit/pixel, A=7:0, R=11:8, G=7:4, B=3:0
-kCGLRGB555Bit :: 0x00000200; // 16 rgb bit/pixel, R=14:10, G=9:5, B=4:0
-kCGLARGB1555Bit :: 0x00000400; // 16 argb bit/pixel, A=15, R=14:10, G=9:5, B=4:0
-kCGLRGB555A8Bit :: 0x00000800; // 8-16 argb bit/pixel, A=7:0, R=14:10, G=9:5, B=4:0
-kCGLRGB565Bit :: 0x00001000; // 16 rgb bit/pixel, R=15:11, G=10:5, B=4:0
-kCGLRGB565A8Bit :: 0x00002000; // 8-16 argb bit/pixel, A=7:0, R=15:11, G=10:5, B=4:0
-kCGLRGB888Bit :: 0x00004000; // 32 rgb bit/pixel, R=23:16, G=15:8, B=7:0
-kCGLARGB8888Bit :: 0x00008000; // 32 argb bit/pixel, A=31:24, R=23:16, G=15:8, B=7:0
-kCGLRGB888A8Bit :: 0x00010000; // 8-32 argb bit/pixel, A=7:0, R=23:16, G=15:8, B=7:0
-kCGLRGB101010Bit :: 0x00020000; // 32 rgb bit/pixel, R=29:20, G=19:10, B=9:0
-kCGLARGB2101010Bit :: 0x00040000; // 32 argb bit/pixel, A=31:30 R=29:20, G=19:10, B=9:0
-kCGLRGB101010_A8Bit :: 0x00080000; // 8-32 argb bit/pixel, A=7:0 R=29:20, G=19:10, B=9:0
-kCGLRGB121212Bit :: 0x00100000; // 48 rgb bit/pixel, R=35:24, G=23:12, B=11:0
-kCGLARGB12121212Bit :: 0x00200000; // 48 argb bit/pixel, A=47:36, R=35:24, G=23:12, B=11:0
-kCGLRGB161616Bit :: 0x00400000; // 64 rgb bit/pixel, R=63:48, G=47:32, B=31:16
-kCGLRGBA16161616Bit :: 0x00800000; // 64 argb bit/pixel, R=63:48, G=47:32, B=31:16, A=15:0
-kCGLRGBFloat64Bit :: 0x01000000; // 64 rgb bit/pixel, half float
-kCGLRGBAFloat64Bit :: 0x02000000; // 64 argb bit/pixel, half float
-kCGLRGBFloat128Bit :: 0x04000000; // 128 rgb bit/pixel, ieee float
-kCGLRGBAFloat128Bit :: 0x08000000; // 128 argb bit/pixel, ieee float
-kCGLRGBFloat256Bit :: 0x10000000; // 256 rgb bit/pixel, ieee double
-kCGLRGBAFloat256Bit :: 0x20000000; // 256 argb bit/pixel, ieee double
-// - Sampling modes
+kCGLARGB4444Bit :: 0x00000080;
+kCGLRGB444A8Bit :: 0x00000100;
+kCGLRGB555Bit :: 0x00000200;
+kCGLARGB1555Bit :: 0x00000400;
+kCGLRGB555A8Bit :: 0x00000800;
+kCGLRGB565Bit :: 0x00001000;
+kCGLRGB565A8Bit :: 0x00002000;
+kCGLRGB888Bit :: 0x00004000;
+kCGLARGB8888Bit :: 0x00008000;
+kCGLRGB888A8Bit :: 0x00010000;
+kCGLRGB101010Bit :: 0x00020000;
+kCGLARGB2101010Bit :: 0x00040000;
+kCGLRGB101010_A8Bit :: 0x00080000;
+kCGLRGB121212Bit :: 0x00100000;
+kCGLARGB12121212Bit :: 0x00200000;
+kCGLRGB161616Bit :: 0x00400000;
+kCGLRGBA16161616Bit :: 0x00800000;
+kCGLRGBFloat64Bit :: 0x01000000;
+kCGLRGBAFloat64Bit :: 0x02000000;
+kCGLRGBFloat128Bit :: 0x04000000;
+kCGLRGBAFloat128Bit :: 0x08000000;
+kCGLRGBFloat256Bit :: 0x10000000;
+kCGLRGBAFloat256Bit :: 0x20000000;
 kCGLSupersampleBit :: 0x00000001;
 kCGLMultisampleBit :: 0x00000002;
-// Obsolete
 kCGLARGB16161616Bit :: kCGLRGBA16161616Bit;
 _malloc_zone_t :: struct {} // Native incomplete type; pointers only.
 
@@ -2885,757 +2821,81 @@ kCFXMLTreeErrorDescription: CFStringRef #elsewhere CoreServices;
 kCFXMLTreeErrorLineNumber: CFStringRef #elsewhere CoreServices;
 kCFXMLTreeErrorLocation: CFStringRef #elsewhere CoreServices;
 kCFXMLTreeErrorStatusCode: CFStringRef #elsewhere CoreServices;
-// FSEventStreamCreateFlags
-//
-// Discussion: Flags that can be passed to the [FSEventStreamCreate]...() functions to modify the
-// behavior of the stream being created.
 FSEventStreamCreateFlags :: u32;
-// [FSEventStreamCreateFlags]
-//
-// Discussion: Flags that can be passed to the [FSEventStreamCreate]...() functions to modify the
-// behavior of the stream being created.
 anon_enum_60 :: u32;
-// The default.
 kFSEventStreamCreateFlagNone :: 0;
-// The framework will invoke your callback function with CF types rather than raw C types (i.e., a
-// [CFArrayRef] of CFStringRefs, rather than a raw C array of raw C string pointers). See
-// [FSEventStreamCallback].
 kFSEventStreamCreateFlagUseCFTypes :: 1;
-// Affects the meaning of the latency parameter. If you specify this flag and more than latency
-// seconds have elapsed since the last event, your app will receive the event immediately. The
-// delivery of the event resets the latency timer and any further events will be delivered after
-// latency seconds have elapsed. This flag is useful for apps that are interactive and want to react
-// immediately to changes but avoid getting swamped by notifications when changes are occurringin
-// rapid succession. If you do not specify this flag, then when an event occurs after a period of no
-// events, the latency timer is started. Any events that occur during the next latency seconds will
-// be delivered as one group (including that first event). The delivery of the group of events
-// resets the latency timer and any further events will be delivered after latency seconds. This is
-// the default behavior and is more appropriate for background, daemon or batch processing apps.
 kFSEventStreamCreateFlagNoDefer :: 2;
-// Request notifications of changes along the path to the path(s) you're watching. For example, with
-// this flag, if you watch "/foo/bar" and it is renamed to "/foo/bar.old", you would receive a
-// RootChanged event. The same is true if the directory "/foo" were renamed. The event you receive
-// is a special event: the path for the event is the original path you specified, the flag
-// kFSEventStreamEventFlagRootChanged is set and event ID is zero. RootChanged events are useful to
-// indicate that you should rescan a particular hierarchy because it changed completely (as opposed
-// to the things inside of it changing). If you want to track the current location of a directory,
-// it is best to open the directory before creating the stream so that you have a file descriptor
-// for it and can issue an `F_GETPATH` `fcntl()` to find the current path.
 kFSEventStreamCreateFlagWatchRoot :: 4;
-// Don't send events that were triggered by the current process. This is useful for reducing the
-// volume of events that are sent. It is only useful if your process might modify the file system
-// hierarchy beneath the path(s) being monitored. Note: this has no effect on historical events,
-// i.e., those delivered before the HistoryDone sentinel event. Also, this does not apply to
-// RootChanged events because the WatchRoot feature uses a separate mechanism that is unable to
-// provide information about the responsible process.
 kFSEventStreamCreateFlagIgnoreSelf :: 8;
-// Request file-level notifications. Your stream will receive events about individual files in the
-// hierarchy you're watching instead of only receiving directory level notifications. Use this flag
-// with care as it will generate significantly more events than without it.
 kFSEventStreamCreateFlagFileEvents :: 16;
-// Tag events that were triggered by the current process with the "OwnEvent" flag. This is only
-// useful if your process might modify the file system hierarchy beneath the path(s) being monitored
-// and you wish to know which events were triggered by your process. Note: this has no effect on
-// historical events, i.e., those delivered before the HistoryDone sentinel event.
 kFSEventStreamCreateFlagMarkSelf :: 32;
-// Requires kFSEventStreamCreateFlagUseCFTypes and instructs the framework to invoke your callback
-// function with CF types but, instead of passing it a [CFArrayRef] of CFStringRefs, a [CFArrayRef]
-// of CFDictionaryRefs is passed. Each dictionary will contain the event path and possibly other
-// "extended data" about the event. See the kFSEventStreamEventExtendedData*Key definitions for the
-// set of keys that may be set in the dictionary. (See also [FSEventStreamCallback].)
 kFSEventStreamCreateFlagUseExtendedData :: 64;
-// When requesting historical events it is possible that some events may get skipped due to the way
-// they are stored. With this flag all historical events in a given chunk are returned even if their
-// event-id is less than the sinceWhen id. Put another way, deliver all the events in the first
-// chunk of historical events that contains the sinceWhen id so that none are skipped even if their
-// id is less than the sinceWhen id. This overlap avoids any issue with missing events that happened
-// at/near the time of an unclean restart of the client process.
 kFSEventStreamCreateFlagFullHistory :: 128;
-// Requires kFSEventStreamCreateFlagUseCFTypes, kFSEventStreamCreateFlagUseExtendedData and
-// instructs the framework to invoke your callback function with CF types but, instead of passing it
-// a [CFArrayRef] of CFStringRefs, a [CFArrayRef] of CFDictionaryRefs is passed. Each dictionary
-// will contain the event path, fileID, and docID.
 kFSEventStreamCreateWithDocID :: 256;
-// FSEventStreamEventFlags
-//
-// Discussion: Flags that can be passed to your [FSEventStreamCallback] function.
 FSEventStreamEventFlags :: u32;
-// [FSEventStreamEventFlags]
-//
-// Discussion: Flags that can be passed to your [FSEventStreamCallback] function.
-//
-// It is important to note that event flags are simply hints about the sort of operations that
-// occurred at that path.
-//
-// Furthermore, the FSEvent stream should NOT be treated as a form of historical log that could
-// somehow be replayed to arrive at the current state of the file system.
-//
-// The FSEvent stream simply indicates what paths changed; and clients need to reconcile what is
-// really in the file system with their internal data model - and recognize that what is actually in
-// the file system can change immediately after you check it.
 anon_enum_61 :: u32;
-// There was some change in the directory at the specific path supplied in this event.
 kFSEventStreamEventFlagNone :: 0;
-// Your application must rescan not just the directory given in the event, but all its children,
-// recursively. This can happen if there was a problem whereby events were coalesced hierarchically.
-// For example, an event in /Users/jsmith/Music and an event in /Users/jsmith/Pictures might be
-// coalesced into an event with this flag set and path=/Users/jsmith. If this flag is set you may be
-// able to get an idea of whether the bottleneck happened in the kernel (less likely) or in your
-// client (more likely) by checking for the presence of the informational flags
-// kFSEventStreamEventFlagUserDropped or kFSEventStreamEventFlagKernelDropped.
 kFSEventStreamEventFlagMustScanSubDirs :: 1;
-// The kFSEventStreamEventFlagUserDropped or kFSEventStreamEventFlagKernelDropped flags may be set
-// in addition to the kFSEventStreamEventFlagMustScanSubDirs flag to indicate that a problem
-// occurred in buffering the events (the particular flag set indicates where the problem occurred)
-// and that the client must do a full scan of any directories (and their subdirectories,
-// recursively) being monitored by this stream. If you asked to monitor multiple paths with this
-// stream then you will be notified about all of them. Your code need only check for the
-// kFSEventStreamEventFlagMustScanSubDirs flag; these flags (if present) only provide information to
-// help you diagnose the problem.
 kFSEventStreamEventFlagUserDropped :: 2;
 kFSEventStreamEventFlagKernelDropped :: 4;
-// If kFSEventStreamEventFlagEventIdsWrapped is set, it means the 64-bit event ID counter wrapped
-// around. As a result, previously-issued event ID's are no longer valid arguments for the sinceWhen
-// parameter of the [FSEventStreamCreate]...() functions.
 kFSEventStreamEventFlagEventIdsWrapped :: 8;
-// Denotes a sentinel event sent to mark the end of the "historical" events sent as a result of
-// specifying a sinceWhen value in the [FSEventStreamCreate]...() call that created this event
-// stream. (It will not be sent if kFSEventStreamEventIdSinceNow was passed for sinceWhen.) After
-// invoking the client's callback with all the "historical" events that occurred before now, the
-// client's callback will be invoked with an event where the kFSEventStreamEventFlagHistoryDone flag
-// is set. The client should ignore the path supplied in this callback.
 kFSEventStreamEventFlagHistoryDone :: 16;
-// Denotes a special event sent when there is a change to one of the directories along the path to
-// one of the directories you asked to watch. When this flag is set, the event ID is zero and the
-// path corresponds to one of the paths you asked to watch (specifically, the one that changed). The
-// path may no longer exist because it or one of its parents was deleted or renamed. Events with
-// this flag set will only be sent if you passed the flag kFSEventStreamCreateFlagWatchRoot to
-// [FSEventStreamCreate]...() when you created the stream.
 kFSEventStreamEventFlagRootChanged :: 32;
-// Denotes a special event sent when a volume is mounted underneath one of the paths being
-// monitored. The path in the event is the path to the newly-mounted volume. You will receive one of
-// these notifications for every volume mount event inside the kernel (independent of
-// DiskArbitration). Beware that a newly-mounted volume could contain an arbitrarily large directory
-// hierarchy. Avoid pitfalls like triggering a recursive scan of a non-local filesystem, which you
-// can detect by checking for the absence of the `MNT_LOCAL` flag in the `f_flags` returned by
-// `statfs()`. Also be aware of the `MNT_DONTBROWSE` flag that is set for volumes which should not
-// be displayed by user interface elements.
 kFSEventStreamEventFlagMount :: 64;
-// Denotes a special event sent when a volume is unmounted underneath one of the paths being
-// monitored. The path in the event is the path to the directory from which the volume was
-// unmounted. You will receive one of these notifications for every volume unmount event inside the
-// kernel. This is not a substitute for the notifications provided by the DiskArbitration framework;
-// you only get notified after the unmount has occurred. Beware that unmounting a volume could
-// uncover an arbitrarily large directory hierarchy, although Mac OS X never does that.
 kFSEventStreamEventFlagUnmount :: 128;
-// A file system object was created at the specific path supplied in this event. (This flag is only
-// ever set if you specified the FileEvents flag when creating the stream.)
 kFSEventStreamEventFlagItemCreated :: 256;
-// A file system object was removed at the specific path supplied in this event. (This flag is only
-// ever set if you specified the FileEvents flag when creating the stream.)
 kFSEventStreamEventFlagItemRemoved :: 512;
-// A file system object at the specific path supplied in this event had its metadata modified. (This
-// flag is only ever set if you specified the FileEvents flag when creating the stream.)
 kFSEventStreamEventFlagItemInodeMetaMod :: 1024;
-// A file system object was renamed at the specific path supplied in this event. (This flag is only
-// ever set if you specified the FileEvents flag when creating the stream.)
 kFSEventStreamEventFlagItemRenamed :: 2048;
-// A file system object at the specific path supplied in this event had its data modified. (This
-// flag is only ever set if you specified the FileEvents flag when creating the stream.)
 kFSEventStreamEventFlagItemModified :: 4096;
-// A file system object at the specific path supplied in this event had its FinderInfo data
-// modified. (This flag is only ever set if you specified the FileEvents flag when creating the
-// stream.)
 kFSEventStreamEventFlagItemFinderInfoMod :: 8192;
-// A file system object at the specific path supplied in this event had its ownership changed. (This
-// flag is only ever set if you specified the FileEvents flag when creating the stream.)
 kFSEventStreamEventFlagItemChangeOwner :: 16384;
-// A file system object at the specific path supplied in this event had its extended attributes
-// modified. (This flag is only ever set if you specified the FileEvents flag when creating the
-// stream.)
 kFSEventStreamEventFlagItemXattrMod :: 32768;
-// The file system object at the specific path supplied in this event is a regular file. (This flag
-// is only ever set if you specified the FileEvents flag when creating the stream.)
 kFSEventStreamEventFlagItemIsFile :: 65536;
-// The file system object at the specific path supplied in this event is a directory. (This flag is
-// only ever set if you specified the FileEvents flag when creating the stream.)
 kFSEventStreamEventFlagItemIsDir :: 131072;
-// The file system object at the specific path supplied in this event is a symbolic link. (This flag
-// is only ever set if you specified the FileEvents flag when creating the stream.)
 kFSEventStreamEventFlagItemIsSymlink :: 262144;
-// Indicates the event was triggered by the current process. (This flag is only ever set if you
-// specified the MarkSelf flag when creating the stream.)
 kFSEventStreamEventFlagOwnEvent :: 524288;
-// Indicates the object at the specified path supplied in this event is a hard link. (This flag is
-// only ever set if you specified the FileEvents flag when creating the stream.)
 kFSEventStreamEventFlagItemIsHardlink :: 1048576;
-// Indicates the object at the specific path supplied in this event was the last hard link. (This
-// flag is only ever set if you specified the FileEvents flag when creating the stream.)
 kFSEventStreamEventFlagItemIsLastHardlink :: 2097152;
-// The file system object at the specific path supplied in this event is a clone or was cloned.
-// (This flag is only ever set if you specified the FileEvents flag when creating the stream.)
 kFSEventStreamEventFlagItemCloned :: 4194304;
-// FSEventStreamEventId
-//
-// Discussion: Event IDs that can be passed to the [FSEventStreamCreate]...() functions and
-// [FSEventStreamCallback]. They are monotonically increasing per system, even across reboots and
-// drives coming and going. They bear no relation to any particular clock or timebase.
 FSEventStreamEventId :: u64;
 anon_enum_62 :: u64;
 kFSEventStreamEventIdSinceNow :: 18446744073709551615;
 __FSEventStream :: struct {} // Native incomplete type; pointers only.
-// FSEventStreamRef
-//
-// Discussion: This is the type of a reference to an FSEventStream.
 FSEventStreamRef :: *__FSEventStream;
-// ConstFSEventStreamRef
-//
-// Discussion: This is the type of a reference to a constant FSEventStream.
 ConstFSEventStreamRef :: *__FSEventStream;
 
-// FSEventStreamContext
-//
-// Discussion: Structure containing client-supplied data (and callbacks to manage it) that should be
-// associated with a newly-created stream.
 FSEventStreamContext :: struct #no_padding {
-    // Currently the only valid value is zero.
     version: CFIndex #align 2;
-    // An arbitrary client-defined value (for instance, a pointer) to be associated with the stream and
-    // passed to the callback when it is invoked. If a non-NULL value is supplied for the retain
-    // callback the framework will use it to retain this value. If a non-NULL value is supplied for the
-    // release callback then when the stream is deallocated it will be used to release this value. This
-    // can be NULL.
     info: *void #align 2;
-    // The callback used retain the info pointer. This can be NULL.
     retain: CFAllocatorRetainCallBack #align 2;
-    // The callback used release a retain on the info pointer. This can be NULL.
     release: CFAllocatorReleaseCallBack #align 2;
-    // The callback used to create a descriptive string representation of the info pointer (or the data
-    // pointed to by the info pointer) for debugging purposes. This can be NULL.
     copyDescription: CFAllocatorCopyDescriptionCallBack #align 2;
 }
 
-// FSEventStreamCallback
-//
-// Discussion: This is the type of the callback function supplied by the client when creating a new
-// stream. This callback is invoked by the service from the client's runloop(s) when events occur,
-// per the parameters specified when the stream was created.
-//
-// Parameters:
-//
-// streamRef: The stream for which event(s) occurred.
-//
-// clientCallBackInfo: The info field that was supplied in the context when this stream was created.
-//
-// numEvents: The number of events being reported in this callback. Each of the arrays (eventPaths,
-// eventFlags, eventIds) will have this many elements.
-//
-// eventPaths: An array of paths to the directories in which event(s) occurred. The type of this
-// parameter depends on the flags passed to [FSEventStreamCreate]...().
-//
-// - If kFSEventStreamCreateFlagUseCFTypes was not set, then the framework will pass your callback a
-//   raw C array of raw C strings that will be deallocated by the framework after your callback
-//   returns.
-// - If both kFSEventStreamCreateFlagUseCFTypes and kFSEventStreamCreateFlagUseExtendedData are set,
-//   then this will be a [CFArrayRef] containing [CFDictionaryRef] objects (containing entries as
-//   described by the kFSEventStreamEventExtendedData*Key constants). Ownership follows the Get
-//   rule, and they will be released by the framework after your callback returns.
-// - If kFSEventStreamCreateFlagUseCFTypes was set, then this will be a [CFArrayRef] containing
-//   [CFStringRef] objects (per [CFStringCreateWithFileSystemRepresentation]). Ownership follows the
-//   Get rule, and they will be released by the framework after your callback returns.
-//
-// A path might be "/" if ether of these flags is set for the event:
-// kFSEventStreamEventFlagUserDropped, kFSEventStreamEventFlagKernelDropped.
-//
-// eventFlags: An array of flag words corresponding to the paths in the eventPaths parameter. If no
-// flags are set, then there was some change in the directory at the specific path supplied in this
-// event. See [FSEventStreamEventFlags].
-//
-// eventIds: An array of FSEventStreamEventIds corresponding to the paths in the eventPaths
-// parameter. Each event ID comes from the most recent event being reported in the corresponding
-// directory named in the eventPaths parameter. Event IDs all come from a single global source. They
-// are guaranteed to always be increasing, usually in leaps and bounds, even across system reboots
-// and moving drives from one machine to another. Just before invoking your callback your stream is
-// updated so that calling the accessor [FSEventStreamGetLatestEventId] will return the largest of
-// the values passed in the eventIds parameter; if you were to stop processing events from this
-// stream after this callback and resume processing them later from a newly-created FSEventStream,
-// this is the value you would pass for the sinceWhen parameter to the [FSEventStreamCreate]...()
-// function.
 FSEventStreamCallback :: #type (streamRef: ConstFSEventStreamRef, clientCallBackInfo: *void, numEvents: u64, eventPaths: *void, eventFlags: *FSEventStreamEventFlags, eventIds: *FSEventStreamEventId) -> void #c_call;
-// Create
-//
-// `FSEventStreamCreate()`
-//
-// Discussion: Creates a new FS event stream object with the given parameters. In order to start
-// receiving callbacks you must also call [FSEventStreamScheduleWithRunLoop] and
-// [FSEventStreamStart].
-//
-// Parameters:
-//
-// allocator: The CFAllocator to be used to allocate memory for the stream. Pass NULL or
-// kCFAllocatorDefault to use the current default allocator.
-//
-// callback: An [FSEventStreamCallback] which will be called when FS events occur.
-//
-// context: A pointer to the [FSEventStreamContext] structure the client wants to associate with
-// this stream. Its fields are copied out into the stream itself so its memory can be released after
-// the stream is created. Passing NULL is allowed and has the same effect as passing a structure
-// whose fields are all set to zero.
-//
-// pathsToWatch: A CFArray of CFStringRefs, each specifying a path to a directory, signifying the
-// root of a filesystem hierarchy to be watched for modifications.
-//
-// sinceWhen: The service will supply events that have happened after the given event ID. To ask for
-// events "since now" pass the constant kFSEventStreamEventIdSinceNow. Often, clients will supply
-// the highest-numbered [FSEventStreamEventId] they have received in a callback, which they can
-// obtain via the [FSEventStreamGetLatestEventId] accessor. Do not pass zero for sinceWhen, unless
-// you want to receive events for every directory modified since "the beginning of time" -- an
-// unlikely scenario.
-//
-// latency: The number of seconds the service should wait after hearing about an event from the
-// kernel before passing it along to the client via its callback. Specifying a larger value may
-// result in more effective temporal coalescing, resulting in fewer callbacks and greater overall
-// efficiency.
-//
-// flags: Flags that modify the behavior of the stream being created. See
-// [FSEventStreamCreateFlags].
-//
-// Result: A valid [FSEventStreamRef] or NULL if there was a problem creating the object.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.5 and later in CoreServices.framework
-// - CarbonLib: not available
-// - Non-Carbon CFM: not available
 FSEventStreamCreate :: (allocator: CFAllocatorRef, callback: FSEventStreamCallback, _context: *FSEventStreamContext, pathsToWatch: CFArrayRef, sinceWhen: FSEventStreamEventId, latency: CFTimeInterval, flags: FSEventStreamCreateFlags) -> FSEventStreamRef #c_call #foreign CoreServices;
-// `FSEventStreamCreateRelativeToDevice()`
-//
-// Discussion: Creates a new FS event stream object for a particular device with the given
-// parameters. Note that only one path may be specified. In order to start receiving callbacks you
-// must also call [FSEventStreamScheduleWithRunLoop] and [FSEventStreamStart].
-//
-// Parameters:
-//
-// allocator: The CFAllocator to be used to allocate memory for the stream. Pass NULL or
-// kCFAllocatorDefault to use the current default allocator.
-//
-// callback: An [FSEventStreamCallback] which will be called when FS events occur.
-//
-// context: A pointer to the [FSEventStreamContext] structure the client wants to associate with
-// this stream. Its fields are copied out into the stream itself so its memory can be released after
-// the stream is created.
-//
-// deviceToWatch: A `dev_t` corresponding to the device which you want to receive notifications
-// from. The `dev_t` is the same as the `st_dev` field from a stat structure of a file on that
-// device or the `f_fsid`[0] field of a statfs structure. If the value of dev is zero, it is
-// ignored.
-//
-// pathsToWatchRelativeToDevice: A CFArray of CFStringRefs, each specifying a relative path to a
-// directory on the device identified by the dev parameter. The paths should be relative to the root
-// of the device. For example, if a volume "MyData" is mounted at "/Volumes/MyData" and you want to
-// watch "/Volumes/MyData/Pictures/July", specify a path string of "Pictures/July". To watch the
-// root of a volume pass a path of "" (the empty string). Note that even though this is an array of
-// paths, only one path may be specified.
-//
-// sinceWhen: The service will supply events that have happened after the given event ID. To ask for
-// events "since now" pass the constant kFSEventStreamEventIdSinceNow. Often, clients will supply
-// the highest-numbered [FSEventStreamEventId] they have received in a callback, which they can
-// obtain via the [FSEventStreamGetLatestEventId] accessor. Do not pass zero for sinceWhen, unless
-// you want to receive events for every directory modified since "the beginning of time" -- an
-// unlikely scenario.
-//
-// latency: The number of seconds the service should wait after hearing about an event from the
-// kernel before passing it along to the client via its callback. Specifying a larger value may
-// result in more effective temporal coalescing, resulting in fewer callbacks.
-//
-// flags: Flags that modify the behavior of the stream being created. See
-// [FSEventStreamCreateFlags].
-//
-// Result: A valid [FSEventStreamRef].
-//
-// Availability:
-//
-// - Mac OS X: in version 10.5 and later in CoreServices.framework
-// - CarbonLib: not available
-// - Non-Carbon CFM: not available
 FSEventStreamCreateRelativeToDevice :: (allocator: CFAllocatorRef, callback: FSEventStreamCallback, _context: *FSEventStreamContext, deviceToWatch: dev_t, pathsToWatchRelativeToDevice: CFArrayRef, sinceWhen: FSEventStreamEventId, latency: CFTimeInterval, flags: FSEventStreamCreateFlags) -> FSEventStreamRef #c_call #foreign CoreServices;
-// Accessors
-//
-// `FSEventStreamGetLatestEventId()`
-//
-// Discussion: Fetches the sinceWhen property of the stream. Upon receiving an event (and just
-// before invoking the client's callback) this attribute is updated to the highest-numbered event ID
-// mentioned in the event.
-//
-// Parameters:
-//
-// streamRef: A valid stream.
-//
-// Result: The sinceWhen attribute of the stream.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.5 and later in CoreServices.framework
-// - CarbonLib: not available
-// - Non-Carbon CFM: not available
 FSEventStreamGetLatestEventId :: (streamRef: ConstFSEventStreamRef) -> FSEventStreamEventId #c_call #foreign CoreServices;
-// `FSEventStreamGetDeviceBeingWatched()`
-//
-// Discussion: Fetches the `dev_t` supplied when the stream was created via
-// [FSEventStreamCreateRelativeToDevice], otherwise 0.
-//
-// Parameters:
-//
-// streamRef: A valid stream.
-//
-// Result: The `dev_t` for a device-relative stream, otherwise 0.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.5 and later in CoreServices.framework
-// - CarbonLib: not available
-// - Non-Carbon CFM: not available
 FSEventStreamGetDeviceBeingWatched :: (streamRef: ConstFSEventStreamRef) -> dev_t #c_call #foreign CoreServices;
-// `FSEventStreamCopyPathsBeingWatched()`
-//
-// Discussion: Fetches the paths supplied when the stream was created via one of the
-// [FSEventStreamCreate]...() functions.
-//
-// Parameters:
-//
-// streamRef: A valid stream.
-//
-// Result: A CFArray of CFStringRefs corresponding to those supplied when the stream was created.
-// Ownership follows the Copy rule.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.5 and later in CoreServices.framework
-// - CarbonLib: not available
-// - Non-Carbon CFM: not available
 FSEventStreamCopyPathsBeingWatched :: (streamRef: ConstFSEventStreamRef) -> CFArrayRef #c_call #foreign CoreServices;
-// `FSEventsGetCurrentEventId()`
-//
-// Discussion: Fetches the most recently generated event ID, system-wide (not just for one stream).
-// By thetime it is returned to your application even newer events may have already been generated.
-//
-// Result: The event ID of the most recent event generated by the system.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.5 and later in CoreServices.framework
-// - CarbonLib: not available
-// - Non-Carbon CFM: not available
 FSEventsGetCurrentEventId :: () -> FSEventStreamEventId #c_call #foreign CoreServices;
-// `FSEventsCopyUUIDForDevice()`
-//
-// Discussion: Gets the UUID associated with a device, or NULL if not possible (for example, on
-// read-only device). A (non-NULL) UUID uniquely identifies a given stream of FSEvents. If this
-// (non-NULL) UUID is different than one that you stored from a previous run then the event stream
-// is different (for example, because FSEvents were purged, because the disk was erased, or because
-// the event ID counter wrapped around back to zero). A NULL return value indicates that
-// "historical" events are not available, i.e., you should not supply a "sinceWhen" value to
-// [FSEventStreamCreate]...() other than kFSEventStreamEventIdSinceNow.
-//
-// Parameters:
-//
-// dev: The `dev_t` of the device that you want to get the UUID for.
-//
-// Result: The UUID associated with the stream of events on this device, or NULL if no UUID is
-// available (for example, on a read-only device). The UUID is stored on the device itself and
-// travels with it even when the device is attached to different computers. Ownership follows the
-// Copy Rule.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.5 and later in CoreServices.framework
-// - CarbonLib: not available
-// - Non-Carbon CFM: not available
 FSEventsCopyUUIDForDevice :: (dev: dev_t) -> CFUUIDRef #c_call #foreign CoreServices;
-// `FSEventsGetLastEventIdForDeviceBeforeTime()`
-//
-// Discussion: Gets the last event ID for the given device that was returned before the given time.
-// This is conservative in the sense that if you then use the returned event ID as the sinceWhen
-// parameter of [FSEventStreamCreateRelativeToDevice] that you will not miss any events that
-// happened since that time. On the other hand, you might receive some (harmless) extra events.
-// Beware: there are things that can cause this to fail to be accurate. For example, someone might
-// change the system's clock (either backwards or forwards). Or an external drive might be used on
-// different systems without perfectly synchronized clocks.
-//
-// Parameters:
-//
-// dev: The `dev_t` of the device.
-//
-// time: The time as a [CFAbsoluteTime] whose value is the number of seconds since Jan 1, 1970 (i.e.
-// a posix style `time_t`).
-//
-// Result: The last event ID for the given device that was returned before the given time.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.5 and later in CoreServices.framework
-// - CarbonLib: not available
-// - Non-Carbon CFM: not available
 FSEventsGetLastEventIdForDeviceBeforeTime :: (dev: dev_t, time: CFAbsoluteTime) -> FSEventStreamEventId #c_call #foreign CoreServices;
-// `FSEventsPurgeEventsForDeviceUpToEventId()`
-//
-// Discussion: Purges old events from the persistent per-volume database maintained by the service.
-// Can only be called by the root user.
-//
-// Parameters:
-//
-// dev: The `dev_t` of the device.
-//
-// eventId: The event ID.
-//
-// Result: True if it succeeds, otherwise False if it fails.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.5 and later in CoreServices.framework
-// - CarbonLib: not available
-// - Non-Carbon CFM: not available
 FSEventsPurgeEventsForDeviceUpToEventId :: (dev: dev_t, eventId: FSEventStreamEventId) -> Boolean #c_call #foreign CoreServices;
-// Retain, Release
-//
-// - streamRef: A valid stream.
-//
-// `FSEventStreamRetain()`
-//
-// Availability:
-//
-// - Mac OS X: in version 10.5 and later in CoreServices.framework
-// - CarbonLib: not available
-// - Non-Carbon CFM: not available
 FSEventStreamRetain :: (streamRef: FSEventStreamRef) -> void #c_call #foreign CoreServices;
-// `FSEventStreamRelease()`
-//
-// Discussion: Decrements the stream's refcount. The refcount is initially one and is incremented
-// via [FSEventStreamRetain]. If the refcount reaches zero then the stream is deallocated.
-//
-// Parameters:
-//
-// streamRef: A valid stream.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.5 and later in CoreServices.framework
-// - CarbonLib: not available
-// - Non-Carbon CFM: not available
 FSEventStreamRelease :: (streamRef: FSEventStreamRef) -> void #c_call #foreign CoreServices;
-// ScheduleWithRunLoop, UnscheduleFromRunLoop, Invalidate
-//
-// `FSEventStreamScheduleWithRunLoop()`
-//
-// Discussion: This function schedules the stream on the specified run loop, like
-// [CFRunLoopAddSource] does for a [CFRunLoopSourceRef]. The caller is responsible for ensuring that
-// the stream is scheduled on at least one run loop and that at least one of the run loops on which
-// the stream is scheduled is being run. To start receiving events on the stream, call
-// [FSEventStreamStart]. To remove the stream from the run loops upon which it has been scheduled,
-// call [FSEventStreamUnscheduleFromRunLoop] or [FSEventStreamInvalidate].
-//
-// Parameters:
-//
-// streamRef: A valid stream.
-//
-// runLoop: The run loop on which to schedule the stream.
-//
-// runLoopMode: A run loop mode on which to schedule the stream.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.5 and later in CoreServices.framework
-// - CarbonLib: not available
-// - Non-Carbon CFM: not available
 FSEventStreamScheduleWithRunLoop :: (streamRef: FSEventStreamRef, runLoop: CFRunLoopRef, runLoopMode: CFStringRef) -> void #c_call #foreign CoreServices;
-// `FSEventStreamUnscheduleFromRunLoop()`
-//
-// Discussion: This function removes the stream from the specified run loop, like
-// [CFRunLoopRemoveSource] does for a [CFRunLoopSourceRef].
-//
-// Parameters:
-//
-// streamRef: A valid stream.
-//
-// runLoop: The run loop from which to unschedule the stream.
-//
-// runLoopMode: The run loop mode from which to unschedule the stream.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.5 and later in CoreServices.framework
-// - CarbonLib: not available
-// - Non-Carbon CFM: not available
 FSEventStreamUnscheduleFromRunLoop :: (streamRef: FSEventStreamRef, runLoop: CFRunLoopRef, runLoopMode: CFStringRef) -> void #c_call #foreign CoreServices;
-// `FSEventStreamSetDispatchQueue()`
-//
-// Discussion: This function schedules the stream on the specified dispatch queue. The caller is
-// responsible for ensuring that the stream is scheduled on a dispatch queue and that the queue is
-// started. If there is a problem scheduling the stream on the queue an error will be returned when
-// you try to Start the stream. To start receiving events on the stream, call [FSEventStreamStart].
-// To remove the stream from the queue on which it was scheduled, call
-// `FSEventStreamSetDispatchQueue()` with a NULL queue parameter or call [FSEventStreamInvalidate]
-// which will do the same thing.
-//
-// **Note:** you must eventually call [FSEventStreamInvalidate] and it is an error to call
-// [FSEventStreamInvalidate] without having the stream either scheduled on a runloop or a dispatch
-// queue, so do not set the dispatch queue to NULL before calling [FSEventStreamInvalidate].
-//
-// Parameters:
-//
-// streamRef: A valid stream.
-//
-// q: The dispatch queue to use to receive events (or NULL to to stop receiving events from the
-// stream).
-//
-// Availability:
-//
-// - Mac OS X: in version 10.6 and later in CoreServices.framework
-// - CarbonLib: not available
-// - Non-Carbon CFM: not available
 FSEventStreamSetDispatchQueue :: (streamRef: FSEventStreamRef, q: dispatch_queue_t) -> void #c_call #foreign CoreServices;
-// `FSEventStreamInvalidate()`
-//
-// Discussion: Invalidates the stream, like [CFRunLoopSourceInvalidate] does for a
-// [CFRunLoopSourceRef]. It will be unscheduled from any runloops or dispatch queues upon which it
-// had been scheduled. `FSEventStreamInvalidate()` can only be called on the stream after you have
-// called [FSEventStreamScheduleWithRunLoop] or [FSEventStreamSetDispatchQueue].
-//
-// Parameters:
-//
-// streamRef: A valid stream.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.5 and later in CoreServices.framework
-// - CarbonLib: not available
-// - Non-Carbon CFM: not available
 FSEventStreamInvalidate :: (streamRef: FSEventStreamRef) -> void #c_call #foreign CoreServices;
-// Start, Flush, Stop
-//
-// `FSEventStreamStart()`
-//
-// Discussion: Attempts to register with the FS Events service to receive events per the parameters
-// in the stream. `FSEventStreamStart()` can only be called once the stream has been scheduled on at
-// least one runloop, via [FSEventStreamScheduleWithRunLoop]. Once started, the stream can be
-// stopped via [FSEventStreamStop].
-//
-// Parameters:
-//
-// streamRef: A valid stream.
-//
-// Result: True if it succeeds, otherwise False if it fails. It ought to always succeed, but in the
-// event it does not then your code should fall back to performing recursive scans of the
-// directories of interest as appropriate.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.5 and later in CoreServices.framework
-// - CarbonLib: not available
-// - Non-Carbon CFM: not available
 FSEventStreamStart :: (streamRef: FSEventStreamRef) -> Boolean #c_call #foreign CoreServices;
-// `FSEventStreamFlushAsync()`
-//
-// Discussion: Asks the FS Events service to flush out any events that have occurred but have not
-// yet been delivered, due to the latency parameter that was supplied when the stream was created.
-// This flushing occurs asynchronously -- do not expect the events to have already been delivered by
-// the time this call returns. `FSEventStreamFlushAsync()` can only be called after the stream has
-// been started, via [FSEventStreamStart].
-//
-// Parameters:
-//
-// streamRef: A valid stream.
-//
-// Result: The largest event id of any event ever queued for this stream, otherwise zero if no
-// events have been queued for this stream.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.5 and later in CoreServices.framework
-// - CarbonLib: not available
-// - Non-Carbon CFM: not available
 FSEventStreamFlushAsync :: (streamRef: FSEventStreamRef) -> FSEventStreamEventId #c_call #foreign CoreServices;
-// `FSEventStreamFlushSync()`
-//
-// Discussion: Asks the FS Events service to flush out any events that have occurred but have not
-// yet been delivered, due to the latency parameter that was supplied when the stream was created.
-// This flushing occurs synchronously -- by the time this call returns, your callback will have been
-// invoked for every event that had already occurred at the time you made this call.
-// `FSEventStreamFlushSync()` can only be called after the stream has been started, via
-// [FSEventStreamStart].
-//
-// Parameters:
-//
-// streamRef: A valid stream.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.5 and later in CoreServices.framework
-// - CarbonLib: not available
-// - Non-Carbon CFM: not available
 FSEventStreamFlushSync :: (streamRef: FSEventStreamRef) -> void #c_call #foreign CoreServices;
-// `FSEventStreamStop()`
-//
-// Discussion: Unregisters with the FS Events service. The client callback will not be called for
-// this stream while it is stopped. `FSEventStreamStop()` can only be called if the stream has been
-// started, via [FSEventStreamStart]. Once stopped, the stream can be restarted via
-// [FSEventStreamStart], at which point it will resume receiving events from where it left off
-// ("sinceWhen").
-//
-// Parameters:
-//
-// streamRef: A valid stream.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.5 and later in CoreServices.framework
-// - CarbonLib: not available
-// - Non-Carbon CFM: not available
 FSEventStreamStop :: (streamRef: FSEventStreamRef) -> void #c_call #foreign CoreServices;
-// Debugging
-//
-// `FSEventStreamShow()`
-//
-// Discussion: Prints a description of the supplied stream to stderr. For debugging only.
-//
-// Parameters:
-//
-// streamRef: A valid stream.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.5 and later in CoreServices.framework
-// - CarbonLib: not available
-// - Non-Carbon CFM: not available
 FSEventStreamShow :: (streamRef: ConstFSEventStreamRef) -> void #c_call #foreign CoreServices;
-// `FSEventStreamCopyDescription()`
-//
-// Discussion: Returns a [CFStringRef] containing the description of the supplied stream. For
-// debugging only.
-//
-// Result: A [CFStringRef] containing the description of the supplied stream. Ownership follows the
-// Copy rule.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.5 and later in CoreServices.framework
-// - CarbonLib: not available
-// - Non-Carbon CFM: not available
 FSEventStreamCopyDescription :: (streamRef: ConstFSEventStreamRef) -> CFStringRef #c_call #foreign CoreServices;
-// `FSEventStreamSetExclusionPaths()`
-//
-// Discussion: Sets directories to be filtered from the EventStream. A maximum of 8 directories
-// maybe specified.
-//
-// Result: True if it succeeds, otherwise False if it fails.
-//
-// Availability:
-//
-// ```text
-// Mac OS X:         in version 10.9 and later in CoreServices.framework
-// CarbonLib:        not available
-// Non-Carbon CFM:   not available
-// ```
 FSEventStreamSetExclusionPaths :: (streamRef: FSEventStreamRef, pathsToExclude: CFArrayRef) -> Boolean #c_call #foreign CoreServices;
 __SecCertificate :: struct {} // Native incomplete type; pointers only.
 SecCertificateRef :: *__SecCertificate;
@@ -6257,141 +5517,20 @@ cssm_x509_signed_crl :: struct {
 
 CSSM_X509_SIGNED_CRL :: cssm_x509_signed_crl;
 CSSM_X509_SIGNED_CRL_PTR :: *cssm_x509_signed_crl;
-// Returns the type identifier of SecCertificate instances.
-//
-// Returns the [CFTypeID] of SecCertificate instances.
 SecCertificateGetTypeID :: () -> CFTypeID #c_call #foreign security;
-// Create a certificate given it's DER representation as a CFData.
-//
-// - allocator: CFAllocator to allocate the certificate with.
-// - data: DER encoded X.509 certificate.
-//
-// Return NULL if the passed-in data is not a valid DER-encoded X.509 certificate, return a
-// [SecCertificateRef] otherwise.
 SecCertificateCreateWithData :: (allocator: CFAllocatorRef, data: CFDataRef) -> SecCertificateRef #c_call #foreign security;
-// Return the DER representation of an X.509 certificate.
-//
-// - certificate: SecCertificate object created with [SecCertificateCreateWithData].
-//
-// Returns DER encoded X.509 certificate.
 SecCertificateCopyData :: (certificate: SecCertificateRef) -> CFDataRef #c_call #foreign security;
-// Return a simple string which hopefully represents a human understandable summary.
-//
-// - certificate: A reference to the certificate from which to derive the subject summary string.
-//
-// All the data in this string comes from the certificate itself and thus it's in whatever language
-// the certificate itself is in.
-//
-// Returns a [CFStringRef] which the caller should [CFRelease] once it's no longer needed.
 SecCertificateCopySubjectSummary :: (certificate: SecCertificateRef) -> CFStringRef #c_call #foreign security;
-// Retrieves the common name of the subject of a given certificate.
-//
-// - certificate: A reference to the certificate from which to retrieve the common name.
-// - commonName: On return, a reference to the common name. Your code must release this reference by
-//   calling the [CFRelease] function.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// All the data in this string comes from the certificate itself, and thus it's in whatever language
-// the certificate itself is in. Note that the certificate's common name field may not be present,
-// or may be inadequate to describe the certificate; for display purposes, you should consider using
-// [SecCertificateCopySubjectSummary] instead of this function.
 SecCertificateCopyCommonName :: (certificate: SecCertificateRef, commonName: *CFStringRef) -> OSStatus #c_call #foreign security;
-// Returns an array of zero or more email addresses for the subject of a given certificate.
-//
-// - certificate: A reference to the certificate from which to retrieve the email addresses.
-// - emailAddresses: On return, an array of zero or more [CFStringRef] elements corresponding to
-//   each email address found. Your code must release this array reference by calling the
-//   [CFRelease] function.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
 SecCertificateCopyEmailAddresses :: (certificate: SecCertificateRef, emailAddresses: *CFArrayRef) -> OSStatus #c_call #foreign security;
-// Return the certificate's normalized issuer
-//
-// - certificate: The certificate from which to get values
-//
-// The issuer is a sequence in the format used by SecItemCopyMatching. The content returned is a
-// DER-encoded X.509 distinguished name. For a display version of the issuer, call
-// [SecCertificateCopyValues]. The caller must [CFRelease] the value returned.
 SecCertificateCopyNormalizedIssuerSequence :: (certificate: SecCertificateRef) -> CFDataRef #c_call #foreign security;
-// Return the certificate's normalized subject
-//
-// - certificate: The certificate from which to get values
-//
-// The subject is a sequence in the format used by SecItemCopyMatching. The content returned is a
-// DER-encoded X.509 distinguished name. For a display version of the subject, call
-// [SecCertificateCopyValues]. The caller must [CFRelease] the value returned.
 SecCertificateCopyNormalizedSubjectSequence :: (certificate: SecCertificateRef) -> CFDataRef #c_call #foreign security;
-// Retrieves the public key for a given certificate.
-//
-// - certificate: A reference to the certificate from which to retrieve the public key.
-//
-// Returns a reference to the public key for the specified certificate. Your code must release this
-// reference by calling the [CFRelease] function. If the public key has an encoding issue or uses an
-// unsupported algorithm, the returned reference will be null.
-//
-// RSA and ECDSA public keys are supported. All other public key algorithms are unsupported.
 SecCertificateCopyKey :: (certificate: SecCertificateRef) -> SecKeyRef #c_call #foreign security;
-// Retrieves the public key for a given certificate.
-//
-// - certificate: A reference to the certificate from which to retrieve the public key.
-// - key: On return, a reference to the public key for the specified certificate. Your code must
-//   release this reference by calling the [CFRelease] function.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// NOTE: Deprecated in macOS 10.14; use [SecCertificateCopyKey] instead for cross-platform
-// availability.
 SecCertificateCopyPublicKey :: (certificate: SecCertificateRef, key: *SecKeyRef) -> OSStatus #c_call #foreign security "SecCertificateCopyPublicKey$LEGACYMAC";
-// Return the certificate's serial number.
-//
-// - certificate: The certificate from which to get values.
-// - error: An optional pointer to a [CFErrorRef] which will be set on return from the function if
-//   an error occurred. If not NULL, the caller is responsible for releasing the [CFErrorRef].
-//
-// Return the content of a DER-encoded integer (without the tag and length fields) for this
-// certificate's serial number. The caller must [CFRelease] the value returned.
 SecCertificateCopySerialNumberData :: (certificate: SecCertificateRef, error: *CFErrorRef) -> CFDataRef #c_call #foreign security;
-// Obtain the starting date of the given certificate.
-//
-// - certificate: The certificate from which to get values.
-//
-// Returns the absolute time at which the given certificate becomes valid, or NULL if this value
-// could not be obtained. The caller must [CFRelease] the value returned.
 SecCertificateCopyNotValidBeforeDate :: (certificate: SecCertificateRef) -> CFDateRef #c_call #foreign security;
-// Obtain the expiration date of the given certificate.
-//
-// - certificate: The certificate from which to get values.
-//
-// Returns the absolute time at which the given certificate expires, or NULL if this value could not
-// be obtained. The caller must [CFRelease] the value returned.
 SecCertificateCopyNotValidAfterDate :: (certificate: SecCertificateRef) -> CFDateRef #c_call #foreign security;
-// Return the certificate's serial number.
-//
-// - certificate: The certificate from which to get values.
-// - error: An optional pointer to a [CFErrorRef] which will be set on return from the function if
-//   an error occurred. If not NULL, the caller is responsible for releasing the [CFErrorRef].
-//
-// Return the content of a DER-encoded integer (without the tag and length fields) for this
-// certificate's serial number. The caller must [CFRelease] the value returned. NOTE: Deprecated in
-// macOS 10.13; use [SecCertificateCopySerialNumberData] instead for cross-platform availability.
 SecCertificateCopySerialNumber :: (certificate: SecCertificateRef, error: *CFErrorRef) -> CFDataRef #c_call #foreign security "SecCertificateCopySerialNumber$LEGACYMAC";
-// Indicates the type of a certificate item attribute.
-//
-// @constant kSecSubjectItemAttr Indicates a DER-encoded subject distinguished name.
-//
-// @constant kSecIssuerItemAttr Indicates a DER-encoded issuer distinguished name.
-//
-// @constant kSecSerialNumberItemAttr Indicates a DER-encoded certificate serial number (without the
-// tag and length).
-//
-// @constant kSecPublicKeyHashItemAttr Indicates a public key hash.
-//
-// @constant kSecSubjectKeyIdentifierItemAttr Indicates a subject key identifier.
-//
-// @constant kSecCertTypeItemAttr Indicates a certificate type.
-//
-// @constant kSecCertEncodingItemAttr Indicates a certificate encoding.
 anon_enum_152 :: u32;
 kSecSubjectItemAttr :: 1937072746;
 kSecIssuerItemAttr :: 1769173877;
@@ -6400,225 +5539,19 @@ kSecPublicKeyHashItemAttr :: 1752198009;
 kSecSubjectKeyIdentifierItemAttr :: 1936419172;
 kSecCertTypeItemAttr :: 1668577648;
 kSecCertEncodingItemAttr :: 1667591779;
-// Creates a certificate based on the input data, type, and encoding.
-//
-// - data: A pointer to the certificate data.
-// - type: The certificate type as defined in cssmtype.h.
-// - encoding: The certificate encoding as defined in cssmtype.h.
-// - certificate: On return, a reference to the newly created certificate.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This API is deprecated in 10.7 Please use the [SecCertificateCreateWithData] API instead.
 SecCertificateCreateFromData :: (data: *SecAsn1Item, type: CSSM_CERT_TYPE, encoding: CSSM_CERT_ENCODING, certificate: *SecCertificateRef) -> OSStatus #c_call #foreign security;
-// Adds a certificate to the specified keychain.
-//
-// - certificate: A reference to a certificate.
-// - keychain: A reference to the keychain in which to add the certificate. Pass NULL to add the
-//   certificate to the default keychain.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This function is successful only if the certificate was created using the
-// [SecCertificateCreateFromData] or [SecCertificateCreateWithData] functions, and the certificate
-// has not yet been added to the specified keychain.
 SecCertificateAddToKeychain :: (certificate: SecCertificateRef, keychain: SecKeychainRef) -> OSStatus #c_call #foreign security;
-// Retrieves the data for a given certificate.
-//
-// - certificate: A reference to the certificate from which to retrieve the data.
-// - data: On return, the `CSSM_DATA` structure pointed to by data is filled in. You must allocate
-//   the space for a `CSSM_DATA` structure before calling this function. This data pointer is only
-//   guaranteed to remain valid as long as the certificate remains unchanged and valid.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This API is deprecated in 10.7. Please use the [SecCertificateCopyData] API instead.
 SecCertificateGetData :: (certificate: SecCertificateRef, data: CSSM_DATA_PTR) -> OSStatus #c_call #foreign security;
-// Retrieves the type for a given certificate.
-//
-// - certificate: A reference to the certificate from which to obtain the type.
-// - certificateType: On return, the certificate type of the certificate. Certificate types are
-//   defined in cssmtype.h.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This API is deprecated in 10.7. Please use the [SecCertificateCopyValues] API instead.
 SecCertificateGetType :: (certificate: SecCertificateRef, certificateType: *CSSM_CERT_TYPE) -> OSStatus #c_call #foreign security;
-// Retrieves the subject name for a given certificate.
-//
-// - certificate: A reference to the certificate from which to obtain the subject name.
-// - subject: On return, a pointer to a [CSSM_X509_NAME] struct which contains the subject's X.509
-//   name (x509defs.h). This pointer remains valid until the certificate reference is released. The
-//   caller should not attempt to free this pointer.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// Prior to Mac OS X 10.5, this function did not return any output in the subject parameter. Your
-// code should check the returned pointer value (in addition to the function result) before
-// attempting to use it. For example: const [CSSM_X509_NAME] *subject = NULL; [OSStatus] status =
-// SecCertificateGetSubject(certificate, &subject); if ( (status == errSecSuccess) && (subject !=
-// NULL) ) { subject is valid } This API is deprecated in 10.7. Please use the
-// [SecCertificateCopyValues] API instead.
 SecCertificateGetSubject :: (certificate: SecCertificateRef, subject: **CSSM_X509_NAME) -> OSStatus #c_call #foreign security;
-// Retrieves the issuer name for a given certificate.
-//
-// - certificate: A reference to the certificate from which to obtain the issuer name.
-// - issuer: On return, a pointer to a [CSSM_X509_NAME] struct which contains the issuer's X.509
-//   name (x509defs.h). This pointer remains valid until the certificate reference is released. The
-//   caller should not attempt to free this pointer.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// Prior to Mac OS X 10.5, this function did not return any output in the issuer parameter. Your
-// code should check the returned pointer value (in addition to the function result) before
-// attempting to use it. For example: const [CSSM_X509_NAME] *issuer = NULL; [OSStatus] status =
-// SecCertificateGetIssuer(certificate, &issuer); if ( (status == errSecSuccess) && (issuer != NULL)
-// ) { issuer is valid } This API is deprecated in 10.7. Please use the [SecCertificateCopyValues]
-// API instead.
 SecCertificateGetIssuer :: (certificate: SecCertificateRef, issuer: **CSSM_X509_NAME) -> OSStatus #c_call #foreign security;
-// Retrieves the certificate library handle for a given certificate.
-//
-// - certificate: A reference to the certificate from which to obtain the certificate library
-//   handle.
-// - clHandle: On return, the certificate library handle of the given certificate. This handle
-//   remains valid at least as long as the certificate does.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This API is deprecated in 10.7. Please use the [SecCertificateCopyValues] API instead.
 SecCertificateGetCLHandle :: (certificate: SecCertificateRef, clHandle: *CSSM_CL_HANDLE) -> OSStatus #c_call #foreign security;
-// Retrieves the algorithm identifier for a given certificate.
-//
-// - certificate: A reference to the certificate from which to retrieve the algorithm identifier.
-// - algid: On return, a pointer to a `CSSM_X509_ALGORITHM_IDENTIFIER` struct which identifies the
-//   algorithm for this certificate (x509defs.h). This pointer remains valid until the certificate
-//   reference is released. The caller should not attempt to free this pointer.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h). discussion This API is deprecated
-// in 10.7. Please use the [SecCertificateCopyValues] API instead.
 SecCertificateGetAlgorithmID :: (certificate: SecCertificateRef, algid: **SecAsn1AlgId) -> OSStatus #c_call #foreign security;
-// Returns the preferred certificate for the specified name and key usage. If a preferred
-// certificate does not exist for the specified name and key usage, NULL is returned.
-//
-// - name: A string containing an email address (RFC822) or other name for which a preferred
-//   certificate is requested.
-// - keyUsage: A [CSSM_KEYUSE] key usage value, as defined in cssmtype.h. Pass 0 to ignore this
-//   parameter.
-// - certificate: On return, a reference to the preferred certificate, or NULL if none was found.
-//   You are responsible for releasing this reference by calling the [CFRelease] function.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This function will typically be used to obtain the preferred encryption certificate for an email
-// recipient. This API is deprecated in 10.7. Please use the [SecCertificateCopyPreferred] API
-// instead.
 SecCertificateCopyPreference :: (name: CFStringRef, keyUsage: uint32, certificate: *SecCertificateRef) -> OSStatus #c_call #foreign security;
-// Returns the preferred certificate for the specified name and key usage. If a preferred
-// certificate does not exist for the specified name and key usage, NULL is returned.
-//
-// - name: A string containing an email address (RFC822) or other name for which a preferred
-//   certificate is requested.
-// - keyUsage: A [CFArrayRef] value, containing items defined in SecItem.h Pass NULL to ignore this
-//   parameter. (kSecAttrCanEncrypt, kSecAttrCanDecrypt, kSecAttrCanDerive, kSecAttrCanSign,
-//   kSecAttrCanVerify, kSecAttrCanWrap, kSecAttrCanUnwrap)
-//
-// Returns On return, a reference to the preferred certificate, or NULL if none was found. You are
-// responsible for releasing this reference by calling the [CFRelease] function.
-//
-// This function will typically be used to obtain the preferred encryption certificate for an email
-// recipient. If a preferred certificate has not been set for the supplied name, the returned
-// reference will be NULL. Your code should then perform a search for possible certificates, using
-// the SecItemCopyMatching API.
 SecCertificateCopyPreferred :: (name: CFStringRef, keyUsage: CFArrayRef) -> SecCertificateRef #c_call #foreign security;
-// Sets the preferred certificate for a specified name, key usage, and date.
-//
-// - certificate: A reference to the certificate which will be preferred.
-// - name: A string containing an email address (RFC822) or other name for which a preferred
-//   certificate will be associated.
-// - keyUsage: A [CSSM_KEYUSE] key usage value, as defined in cssmtype.h. Pass 0 to avoid specifying
-//   a particular key usage.
-// - date: (optional) A date reference. If supplied, the preferred certificate will be changed only
-//   if this date is later than the currently saved setting. Pass NULL if this preference should not
-//   be restricted by date.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This function will typically be used to set the preferred encryption certificate for an email
-// recipient, either manually (when encrypting email to a recipient) or automatically upon receipt
-// of encrypted email. This API is deprecated in 10.7. Plese use the [SecCertificateSetPreferred]
-// API instead.
 SecCertificateSetPreference :: (certificate: SecCertificateRef, name: CFStringRef, keyUsage: uint32, date: CFDateRef) -> OSStatus #c_call #foreign security;
-// Sets the preferred certificate for a specified name and optional key usage.
-//
-// - certificate: A reference to the preferred certificate. If NULL is passed, any existing
-//   preference for the specified name is cleared instead.
-// - name: A string containing an email address (RFC822) or other name for which a preferred
-//   certificate will be associated.
-// - keyUsage: A [CFArrayRef] value, containing items defined in SecItem.h Pass NULL to ignore this
-//   parameter. (kSecAttrCanEncrypt, kSecAttrCanDecrypt, kSecAttrCanDerive, kSecAttrCanSign,
-//   kSecAttrCanVerify, kSecAttrCanWrap, kSecAttrCanUnwrap)
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This function will typically be used to set the preferred encryption certificate for an email
-// recipient, either manually (when encrypting email to a recipient) or automatically upon receipt
-// of encrypted email.
 SecCertificateSetPreferred :: (certificate: SecCertificateRef, name: CFStringRef, keyUsage: CFArrayRef) -> OSStatus #c_call #foreign security;
-// Flags to indicate key usages in the KeyUsage extension of a certificate
-//
-// @constant kSecKeyUsageUnspecified No KeyUsage extension in certificate.
-//
-// @constant kSecKeyUsageDigitalSignature DigitalSignature bit set in KeyUsage extension.
-//
-// @constant kSecKeyUsageNonRepudiation NonRepudiation bit set in KeyUsage extension.
-//
-// @constant kSecKeyUsageContentCommitment ContentCommitment bit set in KeyUsage extension.
-//
-// @constant kSecKeyUsageKeyEncipherment KeyEncipherment bit set in KeyUsage extension.
-//
-// @constant kSecKeyUsageDataEncipherment DataEncipherment bit set in KeyUsage extension.
-//
-// @constant kSecKeyUsageKeyAgreement KeyAgreement bit set in KeyUsage extension.
-//
-// @constant kSecKeyUsageKeyCertSign KeyCertSign bit set in KeyUsage extension.
-//
-// @constant kSecKeyUsageCRLSign CRLSign bit set in KeyUsage extension.
-//
-// @constant kSecKeyUsageEncipherOnly EncipherOnly bit set in KeyUsage extension.
-//
-// @constant kSecKeyUsageDecipherOnly DecipherOnly bit set in KeyUsage extension.
-//
-// @constant kSecKeyUsageCritical KeyUsage extension is marked critical.
-//
-// @constant kSecKeyUsageAll For masking purposes, all SecKeyUsage values.
 SecKeyUsage :: u32;
-// Flags to indicate key usages in the KeyUsage extension of a certificate
-//
-// @constant kSecKeyUsageUnspecified No KeyUsage extension in certificate.
-//
-// @constant kSecKeyUsageDigitalSignature DigitalSignature bit set in KeyUsage extension.
-//
-// @constant kSecKeyUsageNonRepudiation NonRepudiation bit set in KeyUsage extension.
-//
-// @constant kSecKeyUsageContentCommitment ContentCommitment bit set in KeyUsage extension.
-//
-// @constant kSecKeyUsageKeyEncipherment KeyEncipherment bit set in KeyUsage extension.
-//
-// @constant kSecKeyUsageDataEncipherment DataEncipherment bit set in KeyUsage extension.
-//
-// @constant kSecKeyUsageKeyAgreement KeyAgreement bit set in KeyUsage extension.
-//
-// @constant kSecKeyUsageKeyCertSign KeyCertSign bit set in KeyUsage extension.
-//
-// @constant kSecKeyUsageCRLSign CRLSign bit set in KeyUsage extension.
-//
-// @constant kSecKeyUsageEncipherOnly EncipherOnly bit set in KeyUsage extension.
-//
-// @constant kSecKeyUsageDecipherOnly DecipherOnly bit set in KeyUsage extension.
-//
-// @constant kSecKeyUsageCritical KeyUsage extension is marked critical.
-//
-// @constant kSecKeyUsageAll For masking purposes, all [SecKeyUsage] values.
 anon_enum_153 :: u32;
 kSecKeyUsageUnspecified :: 0;
 kSecKeyUsageDigitalSignature :: 1;
@@ -6633,22 +5566,10 @@ kSecKeyUsageEncipherOnly :: 128;
 kSecKeyUsageDecipherOnly :: 256;
 kSecKeyUsageCritical :: 2147483648;
 kSecKeyUsageAll :: 2147483647;
-// Constants used to access dictionary entries returned by [SecCertificateCopyValues]
-//
-// @constant kSecPropertyKeyType The type of the entry
-//
-// @constant kSecPropertyKeyLabel The label of the entry
-//
-// @constant kSecPropertyKeyLocalizedLabel The localized label of the entry
-//
-// @constant kSecPropertyKeyValue The value of the entry
 kSecPropertyKeyType: CFStringRef #elsewhere CoreServices;
 kSecPropertyKeyLabel: CFStringRef #elsewhere CoreServices;
 kSecPropertyKeyLocalizedLabel: CFStringRef #elsewhere CoreServices;
 kSecPropertyKeyValue: CFStringRef #elsewhere CoreServices;
-// Public Constants for property list values returned by [SecCertificateCopyValues]
-//
-// Note that kSecPropertyTypeTitle and kSecPropertyTypeError are defined in SecTrust.h
 kSecPropertyTypeWarning: CFStringRef #elsewhere CoreServices;
 kSecPropertyTypeSuccess: CFStringRef #elsewhere CoreServices;
 kSecPropertyTypeSection: CFStringRef #elsewhere CoreServices;
@@ -6658,102 +5579,11 @@ kSecPropertyTypeURL: CFStringRef #elsewhere CoreServices;
 kSecPropertyTypeDate: CFStringRef #elsewhere CoreServices;
 kSecPropertyTypeArray: CFStringRef #elsewhere CoreServices;
 kSecPropertyTypeNumber: CFStringRef #elsewhere CoreServices;
-// Creates a dictionary that represents a certificate's contents.
-//
-// - certificate: The certificate from which to get values
-// - keys: An array of string OID values, or NULL. If present, this is the subset of values from the
-//   certificate to return. If NULL, all values will be returned. Only OIDs that are top level keys
-//   in the returned dictionary can be specified. Unknown OIDs are ignored.
-// - error: An optional pointer to a [CFErrorRef]. This value is set if an error occurred. If not
-//   NULL the caller is responsible for releasing the [CFErrorRef].
-//
-// The keys array will contain all of the keys used in the returned dictionary. The top level keys
-// in the returned dictionary are OIDs, many of which are found in SecCertificateOIDs.h. Each entry
-// that is returned is itself a dictionary with four entries, whose keys are kSecPropertyKeyType,
-// kSecPropertyKeyLabel, kSecPropertyKeyLocalizedLabel, kSecPropertyKeyValue. The label entries may
-// contain a descriptive (localized) string, or an OID string. The kSecPropertyKeyType describes the
-// type in the value entry. The value entry may be any CFType, although it is usually a
-// [CFStringRef], [CFArrayRef] or a [CFDictionaryRef].
 SecCertificateCopyValues :: (certificate: SecCertificateRef, keys: CFArrayRef, error: *CFErrorRef) -> CFDictionaryRef #c_call #foreign security;
-// Return the long description of a certificate
-//
-// - alloc: The CFAllocator which should be used to allocate memory for the dictionary and its
-//   storage for values. This parameter may be NULL in which case the current default CFAllocator is
-//   used. If this reference is not a valid CFAllocator, the behavior is undefined.
-// - certificate: The certificate from which to retrieve the long description
-// - error: An optional pointer to a [CFErrorRef]. This value is set if an error occurred. If not
-//   NULL the caller is responsible for releasing the [CFErrorRef].
-//
-// Returns a [CFStringRef] of the long description or NULL. If NULL and the error parameter is
-// supplied the error will be returned in the error parameter
-//
-// Note that the format of this string may change in the future
 SecCertificateCopyLongDescription :: (alloc: CFAllocatorRef, certificate: SecCertificateRef, error: *CFErrorRef) -> CFStringRef #c_call #foreign security;
-// Return the short description of a certificate
-//
-// - alloc: The CFAllocator which should be used to allocate memory for the dictionary and its
-//   storage for values. This parameter may be NULL in which case the current default CFAllocator is
-//   used. If this reference is not a valid CFAllocator, the behavior is undefined.
-// - certificate: The certificate from which to retrieve the short description
-// - error: An optional pointer to a [CFErrorRef]. This value is set if an error occurred. If not
-//   NULL the caller is responsible for releasing the [CFErrorRef].
-//
-// Returns a [CFStringRef] of the short description or NULL. If NULL and the error parameter is
-// supplied the error will be returned in the error parameter
-//
-// Note that the format of this string may change in the future
 SecCertificateCopyShortDescription :: (alloc: CFAllocatorRef, certificate: SecCertificateRef, error: *CFErrorRef) -> CFStringRef #c_call #foreign security;
-// Return the certificate's normalized issuer
-//
-// - certificate: The certificate from which to get values
-// - error: An optional pointer to a [CFErrorRef]. This value is set if an error occurred. If not
-//   NULL the caller is responsible for releasing the [CFErrorRef].
-//
-// The issuer is a sequence in the format used by SecItemCopyMatching. The content returned is a
-// DER-encoded X.509 distinguished name. For a display version of the issuer, call
-// [SecCertificateCopyValues]. The caller must [CFRelease] the value returned.
 SecCertificateCopyNormalizedIssuerContent :: (certificate: SecCertificateRef, error: *CFErrorRef) -> CFDataRef #c_call #foreign security;
-// Return the certificate's normalized subject
-//
-// - certificate: The certificate from which to get values
-// - error: An optional pointer to a [CFErrorRef]. This value is set if an error occurred. If not
-//   NULL the caller is responsible for releasing the [CFErrorRef].
-//
-// The subject is a sequence in the format used by SecItemCopyMatching. The content returned is a
-// DER-encoded X.509 distinguished name. For a display version of the subject, call
-// [SecCertificateCopyValues]. The caller must [CFRelease] the value returned.
 SecCertificateCopyNormalizedSubjectContent :: (certificate: SecCertificateRef, error: *CFErrorRef) -> CFDataRef #c_call #foreign security;
-// Predefined constants used to specify a policy.
-//
-// @constant kSecPolicyAppleX509Basic
-//
-// @constant kSecPolicyAppleSSL
-//
-// @constant kSecPolicyAppleSMIME
-//
-// @constant kSecPolicyAppleEAP
-//
-// @constant kSecPolicyAppleiChat
-//
-// @constant kSecPolicyAppleIPsec
-//
-// @constant kSecPolicyApplePKINITClient
-//
-// @constant kSecPolicyApplePKINITServer
-//
-// @constant kSecPolicyAppleCodeSigning
-//
-// @constant kSecPolicyMacAppStoreReceipt
-//
-// @constant kSecPolicyAppleIDValidation
-//
-// @constant kSecPolicyAppleTimeStamping
-//
-// @constant kSecPolicyAppleRevocation
-//
-// @constant kSecPolicyApplePassbookSigning
-//
-// @constant kSecPolicyApplePayIssuerEncryption
 kSecPolicyAppleX509Basic: CFStringRef #elsewhere CoreServices;
 kSecPolicyAppleSSL: CFStringRef #elsewhere CoreServices;
 kSecPolicyAppleSMIME: CFStringRef #elsewhere CoreServices;
@@ -6775,98 +5605,15 @@ kSecPolicyAppleEAPServer: CFStringRef #elsewhere CoreServices;
 kSecPolicyAppleEAPClient: CFStringRef #elsewhere CoreServices;
 kSecPolicyAppleIPSecServer: CFStringRef #elsewhere CoreServices;
 kSecPolicyAppleIPSecClient: CFStringRef #elsewhere CoreServices;
-// Predefined property key constants used to get or set values in a dictionary for a policy
-// instance.
-//
-// All policies will have the following read-only value: kSecPolicyOid (the policy object
-// identifier)
-//
-// ```c
-//        Additional policy values which your code can optionally set:
-//            kSecPolicyName      (name which must be matched)
-//            kSecPolicyClient    (evaluate for client, rather than server)
-//            kSecPolicyRevocationFlags   (only valid for a revocation policy)
-//            kSecPolicyTeamIdentifier    (only valid for a Passbook signing policy)
-// ```
-//
-// @constant kSecPolicyOid Specifies the policy OID (value is a [CFStringRef])
-//
-// @constant kSecPolicyName Specifies a [CFStringRef] (or [CFArrayRef] of same) containing a name
-// which must be matched in the certificate to satisfy this policy. For SSL/TLS, EAP, and IPSec
-// policies, this specifies the server name which must match the common name of the certificate. For
-// S/MIME, this specifies the RFC822 email address. For Passbook signing, this specifies the pass
-// signer.
-//
-// @constant kSecPolicyClient Specifies a [CFBooleanRef] value that indicates this evaluation should
-// be for a client certificate. If not set (or false), the policy evaluates the certificate as a
-// server certificate.
-//
-// @constant kSecPolicyRevocationFlags Specifies a [CFNumberRef] that holds a kCFNumberCFIndexType
-// bitmask value. See "Revocation Policy Constants" for a description of individual bits in this
-// value.
-//
-// @constant kSecPolicyTeamIdentifier Specifies a [CFStringRef] containing a team identifier which
-// must be matched in the certificate to satisfy this policy. For the Passbook signing policy, this
-// string must match the Organizational Unit field of the certificate subject.
 kSecPolicyOid: CFStringRef #elsewhere CoreServices;
 kSecPolicyName: CFStringRef #elsewhere CoreServices;
 kSecPolicyClient: CFStringRef #elsewhere CoreServices;
 kSecPolicyRevocationFlags: CFStringRef #elsewhere CoreServices;
 kSecPolicyTeamIdentifier: CFStringRef #elsewhere CoreServices;
-// Returns the type identifier of SecPolicy instances.
-//
-// Returns the [CFTypeID] of SecPolicy instances.
 SecPolicyGetTypeID :: () -> CFTypeID #c_call #foreign security;
-// Returns a dictionary of this policy's properties.
-//
-// - policyRef: A policy reference.
-//
-// Returns a properties dictionary. See "Policy Value Constants" for a list of currently defined
-// property keys. It is the caller's responsibility to [CFRelease] this reference when it is no
-// longer needed.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This function returns the properties for a policy, as set by the policy's construction function
-// or by a prior call to [SecPolicySetProperties].
 SecPolicyCopyProperties :: (policyRef: SecPolicyRef) -> CFDictionaryRef #c_call #foreign security;
-// Returns a policy object for the default X.509 policy.
-//
-// Returns a policy object. The caller is responsible for calling [CFRelease] on this when it is no
-// longer needed.
 SecPolicyCreateBasicX509 :: () -> SecPolicyRef #c_call #foreign security;
-// Returns a policy object for evaluating SSL certificate chains.
-//
-// - server: Passing true for this parameter creates a policy for SSL server certificates.
-// - hostname: (Optional) If present, the policy will require the specified hostname to match the
-//   hostname in the leaf certificate.
-//
-// Returns a policy object. The caller is responsible for calling [CFRelease] on this when it is no
-// longer needed.
 SecPolicyCreateSSL :: (server: Boolean, hostname: CFStringRef) -> SecPolicyRef #c_call #foreign security;
-// Predefined constants which allow you to specify how revocation checking will be performed for a
-// trust evaluation.
-//
-// @constant kSecRevocationOCSPMethod If this flag is set, perform revocation checking using OCSP
-// (Online Certificate Status Protocol).
-//
-// @constant kSecRevocationCRLMethod If this flag is set, perform revocation checking using the CRL
-// (Certificate Revocation List) method.
-//
-// @constant kSecRevocationPreferCRL If this flag is set, then CRL revocation checking will be
-// preferred over OCSP (by default, OCSP is preferred.) Note that this flag only matters if both
-// revocation methods are specified.
-//
-// @constant kSecRevocationRequirePositiveResponse If this flag is set, then the policy will fail
-// unless a verified positive response is obtained. If the flag is not set, revocation checking is
-// done on a "best attempt" basis, where failure to reach the server is not considered fatal.
-//
-// @constant kSecRevocationNetworkAccessDisabled If this flag is set, then no network access is
-// performed; only locally cached replies are consulted. This constant disallows network access for
-// both revocation checks and intermediate CA issuer fetching.
-//
-// @constant kSecRevocationUseAnyAvailableMethod Specifies that either OCSP or CRL may be used,
-// depending on the method(s) specified in the certificate and the value of kSecRevocationPreferCRL.
 anon_enum_154 :: u32;
 kSecRevocationOCSPMethod :: 1;
 kSecRevocationCRLMethod :: 2;
@@ -6874,77 +5621,8 @@ kSecRevocationPreferCRL :: 4;
 kSecRevocationRequirePositiveResponse :: 8;
 kSecRevocationNetworkAccessDisabled :: 16;
 kSecRevocationUseAnyAvailableMethod :: 3;
-// Returns a policy object for checking revocation of certificates.
-//
-// Returns a policy object. The caller is responsible for calling [CFRelease] on this when it is no
-// longer needed.
-//
-// - revocationFlags: Flags to specify revocation checking options.
-//
-// Use this function to create a revocation policy with behavior specified by revocationFlags. See
-// the "Revocation Policy Constants" section for a description of these flags. Note: it is usually
-// not necessary to create a revocation policy yourself unless you wish to override default system
-// behavior (e.g. to force a particular method, or to disable revocation checking entirely.)
 SecPolicyCreateRevocation :: (revocationFlags: CFOptionFlags) -> SecPolicyRef #c_call #foreign security;
-// Returns a policy object based on an object identifier for the policy type. See the "Policy
-// Constants" section for a list of defined policy object identifiers.
-//
-// - policyIdentifier: The identifier for the desired policy type.
-// - properties: (Optional) A properties dictionary. See "Policy Value Constants" for a list of
-//   currently defined property keys.
-//
-// Returns the returned policy reference, or NULL if the policy could not be created.
 SecPolicyCreateWithProperties :: (policyIdentifier: CFTypeRef, properties: CFDictionaryRef) -> SecPolicyRef #c_call #foreign security;
-// Predefined property key constants used to get or set values in a dictionary for a policy
-// instance.
-//
-// Some policy values may specify [CFBooleanRef] key usage constraints:
-// `kSecPolicyKU_DigitalSignature` `kSecPolicyKU_NonRepudiation` `kSecPolicyKU_KeyEncipherment`
-// `kSecPolicyKU_DataEncipherment` `kSecPolicyKU_KeyAgreement` `kSecPolicyKU_KeyCertSign`
-// `kSecPolicyKU_CRLSign` `kSecPolicyKU_EncipherOnly` `kSecPolicyKU_DecipherOnly`
-//
-// kSecPolicyKU policy values define certificate-level key purposes, in contrast to the key-level
-// definitions in SecItem.h
-//
-// For example, a key in a certificate might be acceptable to use for signing a CRL, but not for
-// signing another certificate. In either case, this key would have the ability to sign (i.e.
-// kSecAttrCanSign is true), but may only sign for specific purposes allowed by these policy
-// constants. Similarly, a public key might have the capability to perform encryption or decryption,
-// but the certificate in which it resides might have a decipher-only certificate policy.
-//
-// These constants correspond to values defined in RFC 5280, section 4.2.1.3 (Key Usage) which
-// define the purpose of a key contained in a certificate, in contrast to section 4.1.2.7 which
-// define the uses that a key is capable of.
-//
-// **Note:** these constants are not available on iOS. Your code should avoid direct reliance on
-// these values for making policy decisions and use higher level policies where possible.
-//
-// @constant `kSecPolicyKU_DigitalSignature` Specifies that the certificate must have a key usage
-// that allows it to be used for signing.
-//
-// @constant `kSecPolicyKU_NonRepudiation` Specifies that the certificate must have a key usage that
-// allows it to be used for non-repudiation.
-//
-// @constant `kSecPolicyKU_KeyEncipherment` Specifies that the certificate must have a key usage
-// that allows it to be used for key encipherment.
-//
-// @constant `kSecPolicyKU_DataEncipherment` Specifies that the certificate must have a key usage
-// that allows it to be used for data encipherment.
-//
-// @constant `kSecPolicyKU_KeyAgreement` Specifies that the certificate must have a key usage that
-// allows it to be used for key agreement.
-//
-// @constant `kSecPolicyKU_KeyCertSign` Specifies that the certificate must have a key usage that
-// allows it to be used for signing certificates.
-//
-// @constant `kSecPolicyKU_CRLSign` Specifies that the certificate must have a key usage that allows
-// it to be used for signing CRLs.
-//
-// @constant `kSecPolicyKU_EncipherOnly` Specifies that the certificate must have a key usage that
-// permits it to be used for encryption only.
-//
-// @constant `kSecPolicyKU_DecipherOnly` Specifies that the certificate must have a key usage that
-// permits it to be used for decryption only.
 kSecPolicyKU_DigitalSignature: CFStringRef #elsewhere CoreServices;
 kSecPolicyKU_NonRepudiation: CFStringRef #elsewhere CoreServices;
 kSecPolicyKU_KeyEncipherment: CFStringRef #elsewhere CoreServices;
@@ -6954,67 +5632,11 @@ kSecPolicyKU_KeyCertSign: CFStringRef #elsewhere CoreServices;
 kSecPolicyKU_CRLSign: CFStringRef #elsewhere CoreServices;
 kSecPolicyKU_EncipherOnly: CFStringRef #elsewhere CoreServices;
 kSecPolicyKU_DecipherOnly: CFStringRef #elsewhere CoreServices;
-// Returns a policy object based on an object identifier for the policy type. See the "Policy
-// Constants" section for a list of defined policy object identifiers.
-//
-// - policyOID: The OID of the desired policy.
-//
-// Returns the returned policy reference, or NULL if the policy could not be created.
-//
-// This function is deprecated in Mac OS X 10.9 and later; use [SecPolicyCreateWithProperties] (or a
-// more specific policy creation function) instead.
 SecPolicyCreateWithOID :: (policyOID: CFTypeRef) -> SecPolicyRef #c_call #foreign security;
-// Returns a policy's object identifier.
-//
-// - policyRef: A policy reference.
-// - oid: On return, a pointer to the policy's object identifier.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This function is deprecated in Mac OS X 10.7 and later; use [SecPolicyCopyProperties] instead.
 SecPolicyGetOID :: (policyRef: SecPolicyRef, oid: *SecAsn1Oid) -> OSStatus #c_call #foreign security;
-// Returns a policy's value.
-//
-// - policyRef: A policy reference.
-// - value: On return, a pointer to the policy's value.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This function is deprecated in Mac OS X 10.7 and later; use [SecPolicyCopyProperties] instead.
 SecPolicyGetValue :: (policyRef: SecPolicyRef, value: *SecAsn1Item) -> OSStatus #c_call #foreign security;
-// Sets a policy's value.
-//
-// - policyRef: A policy reference.
-// - value: The value to be set into the policy object, replacing any previous value.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This function is deprecated in Mac OS X 10.7 and later. Policy instances should be considered
-// read-only; in cases where your code would consider changing properties of a policy, it should
-// instead create a new policy instance with the desired properties.
 SecPolicySetValue :: (policyRef: SecPolicyRef, value: *SecAsn1Item) -> OSStatus #c_call #foreign security;
-// Sets a policy's properties.
-//
-// - policyRef: A policy reference.
-// - properties: A properties dictionary. See "Policy Value Constants" for a list of currently
-//   defined property keys. This dictionary replaces the policy's existing properties, if any. Note
-//   that the policy OID (specified by kSecPolicyOid) is a read-only property of the policy and
-//   cannot be set.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This function is deprecated in Mac OS X 10.9 and later. Policy instances should be considered
-// read-only; in cases where your code would consider changing properties of a policy, it should
-// instead create a new policy instance with the desired properties.
 SecPolicySetProperties :: (policyRef: SecPolicyRef, properties: CFDictionaryRef) -> OSStatus #c_call #foreign security;
-// Returns the CSSM trust policy handle for the given policy.
-//
-// - policyRef: A policy reference.
-// - tpHandle: On return, a pointer to a value of type [CSSM_TP_HANDLE].
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This function is deprecated in Mac OS X 10.7 and later.
 SecPolicyGetTPHandle :: (policyRef: SecPolicyRef, tpHandle: *CSSM_TP_HANDLE) -> OSStatus #c_call #foreign security;
 anon_enum_155 :: s32;
 CSSM_BASE_ERROR :: -2147418112;
@@ -8318,87 +6940,7 @@ CSSM_APPLE_CL_CSR_REQUEST :: struct {
 cssmPerror :: (how: *u8, error: CSSM_RETURN) -> void #c_call #foreign CoreServices;
 cssmOidToAlg :: (oid: *SecAsn1Oid, alg: *CSSM_ALGORITHMS) -> bool #c_call #foreign CoreServices;
 cssmAlgToOid :: (algId: CSSM_ALGORITHMS) -> *SecAsn1Oid #c_call #foreign CoreServices;
-// Specifies the trust result type.
-//
-// SecTrustResultType results have two dimensions. They specify both whether evaluation succeeded
-// and whether this is because of a user decision. The commonly expected result is
-// kSecTrustResultUnspecified, which indicates a positive result that wasn't decided by the user.
-// The common failure is kSecTrustResultRecoverableTrustFailure, which means a negative result.
-// kSecTrustResultProceed and kSecTrustResultDeny are the positive and negative result respectively
-// when decided by the user. User decisions are persisted through the use of
-// [SecTrustCopyExceptions] and [SecTrustSetExceptions]. Finally, kSecTrustResultFatalTrustFailure
-// is a negative result that must not be circumvented.
-//
-// @constant kSecTrustResultInvalid Indicates an invalid setting or result. This result usually
-// means that [SecTrustEvaluate] has not yet been called.
-//
-// @constant kSecTrustResultProceed Indicates you may proceed. This value may be returned by the
-// [SecTrustEvaluate] function or stored as part of the user trust settings.
-//
-// @constant kSecTrustResultConfirm Indicates confirmation with the user is required before
-// proceeding. Important: this value is no longer returned or supported by [SecTrustEvaluate] or the
-// SecTrustSettings API starting in OS X 10.5; its use is deprecated in OS X 10.9 and later, as well
-// as in iOS.
-//
-// @constant kSecTrustResultDeny Indicates a user-configured deny; do not proceed. This value may be
-// returned by the [SecTrustEvaluate] function or stored as part of the user trust settings.
-//
-// @constant kSecTrustResultUnspecified Indicates the evaluation succeeded and the certificate is
-// implicitly trusted, but user intent was not explicitly specified. This value may be returned by
-// the [SecTrustEvaluate] function or stored as part of the user trust settings.
-//
-// @constant kSecTrustResultRecoverableTrustFailure Indicates a trust policy failure which can be
-// overridden by the user. This value may be returned by the [SecTrustEvaluate] function but not
-// stored as part of the user trust settings.
-//
-// @constant kSecTrustResultFatalTrustFailure Indicates a trust failure which cannot be overridden
-// by the user. This value may be returned by the [SecTrustEvaluate] function but not stored as part
-// of the user trust settings.
-//
-// @constant kSecTrustResultOtherError Indicates a failure other than that of trust evaluation. This
-// value may be returned by the [SecTrustEvaluate] function but not stored as part of the user trust
-// settings.
 SecTrustResultType :: u32;
-// Specifies the trust result type.
-//
-// [SecTrustResultType] results have two dimensions. They specify both whether evaluation succeeded
-// and whether this is because of a user decision. The commonly expected result is
-// kSecTrustResultUnspecified, which indicates a positive result that wasn't decided by the user.
-// The common failure is kSecTrustResultRecoverableTrustFailure, which means a negative result.
-// kSecTrustResultProceed and kSecTrustResultDeny are the positive and negative result respectively
-// when decided by the user. User decisions are persisted through the use of
-// [SecTrustCopyExceptions] and [SecTrustSetExceptions]. Finally, kSecTrustResultFatalTrustFailure
-// is a negative result that must not be circumvented.
-//
-// @constant kSecTrustResultInvalid Indicates an invalid setting or result. This result usually
-// means that [SecTrustEvaluate] has not yet been called.
-//
-// @constant kSecTrustResultProceed Indicates you may proceed. This value may be returned by the
-// [SecTrustEvaluate] function or stored as part of the user trust settings.
-//
-// @constant kSecTrustResultConfirm Indicates confirmation with the user is required before
-// proceeding. Important: this value is no longer returned or supported by [SecTrustEvaluate] or the
-// SecTrustSettings API starting in OS X 10.5; its use is deprecated in OS X 10.9 and later, as well
-// as in iOS.
-//
-// @constant kSecTrustResultDeny Indicates a user-configured deny; do not proceed. This value may be
-// returned by the [SecTrustEvaluate] function or stored as part of the user trust settings.
-//
-// @constant kSecTrustResultUnspecified Indicates the evaluation succeeded and the certificate is
-// implicitly trusted, but user intent was not explicitly specified. This value may be returned by
-// the [SecTrustEvaluate] function or stored as part of the user trust settings.
-//
-// @constant kSecTrustResultRecoverableTrustFailure Indicates a trust policy failure which can be
-// overridden by the user. This value may be returned by the [SecTrustEvaluate] function but not
-// stored as part of the user trust settings.
-//
-// @constant kSecTrustResultFatalTrustFailure Indicates a trust failure which cannot be overridden
-// by the user. This value may be returned by the [SecTrustEvaluate] function but not stored as part
-// of the user trust settings.
-//
-// @constant kSecTrustResultOtherError Indicates a failure other than that of trust evaluation. This
-// value may be returned by the [SecTrustEvaluate] function but not stored as part of the user trust
-// settings.
 anon_enum_216 :: u32;
 kSecTrustResultInvalid :: 0;
 kSecTrustResultProceed :: 1;
@@ -8409,64 +6951,9 @@ kSecTrustResultRecoverableTrustFailure :: 5;
 kSecTrustResultFatalTrustFailure :: 6;
 kSecTrustResultOtherError :: 7;
 __SecTrust :: struct {} // Native incomplete type; pointers only.
-// CFType used for performing X.509 certificate trust evaluations.
 SecTrustRef :: *__SecTrust;
-// Predefined key constants used to obtain values in a per-certificate dictionary of trust
-// evaluation results, as retrieved from a call to [SecTrustCopyProperties].
-//
-// @constant kSecPropertyTypeTitle Specifies a key whose value is a [CFStringRef] containing the
-// title (display name) of this certificate.
-//
-// @constant kSecPropertyTypeError Specifies a key whose value is a [CFStringRef] containing the
-// reason for a trust evaluation failure.
 kSecPropertyTypeTitle: CFStringRef #elsewhere CoreServices;
 kSecPropertyTypeError: CFStringRef #elsewhere CoreServices;
-// Predefined key constants used to obtain values in a dictionary of trust evaluation results for a
-// certificate chain, as retrieved from a call to [SecTrustCopyResult].
-//
-// @constant kSecTrustEvaluationDate This key will be present if a trust evaluation has been
-// performed and results are available. Its value is a [CFDateRef] representing when the evaluation
-// for this trust object took place.
-//
-// @constant kSecTrustExtendedValidation This key will be present and have a value of kCFBooleanTrue
-// if this chain was validated for EV.
-//
-// @constant kSecTrustOrganizationName Organization name field of subject of leaf certificate. This
-// field is meant to be displayed to the user as the validated name of the company or entity that
-// owns the certificate if the kSecTrustExtendedValidation key is present.
-//
-// @constant kSecTrustQCStatements This key will be present and have a value of [CFStringRef] if the
-// leaf certificate contains qualified certificate statements. The string can be displayed to the
-// user as a representation of a qualified certificate's purpose.
-//
-// @constant kSecTrustQWACValidation This key will be present and have a value of kCFBooleanTrue if
-// this chain was successfully validated as a Qualified Website Authentication Certificate.
-//
-// @constant kSecTrustResultValue This key will be present if a trust evaluation has been performed.
-// Its value is a [CFNumberRef] representing the [SecTrustResultType] result for the evaluation.
-//
-// @constant kSecTrustRevocationChecked This key will be present iff this chain had its revocation
-// checked. The value will be a kCFBooleanTrue if revocation checking was successful and none of the
-// certificates in the chain were revoked. The value will be kCFBooleanFalse if no current
-// revocation status could be obtained for one or more certificates in the chain due to connection
-// problems or timeouts. This is a hint to a client to retry revocation checking at a later time.
-//
-// @constant kSecTrustRevocationValidUntilDate This key will be present iff
-// kSecTrustRevocationChecked has a value of kCFBooleanTrue. The value will be a [CFDateRef]
-// representing the earliest date at which the revocation info for one of the certificates in this
-// chain might change.
-//
-// @constant kSecTrustCertificateTransparency This key will be present and have a value of
-// kCFBooleanTrue if this chain is CT qualified.
-//
-// @constant kSecTrustCertificateTransparencyWhiteList This key will be present and have a value of
-// kCFBooleanTrue if this chain is EV, but not CT qualified, and is permitted as an exception to CT
-// policy requirements.
-//
-// **Note:** in macOS 10.12 and iOS 10, previously-issued EV certificates were considered exempt
-// from the CT requirement. As those certificates expired, exempting them was no longer needed. This
-// key is deprecated in macOS 10.13 and iOS 11, and is no longer returned in the trust results
-// dictionary as of those releases.
 kSecTrustEvaluationDate: CFStringRef #elsewhere CoreServices;
 kSecTrustExtendedValidation: CFStringRef #elsewhere CoreServices;
 kSecTrustOrganizationName: CFStringRef #elsewhere CoreServices;
@@ -8477,380 +6964,37 @@ kSecTrustCertificateTransparency: CFStringRef #elsewhere CoreServices;
 kSecTrustCertificateTransparencyWhiteList: CFStringRef #elsewhere CoreServices;
 kSecTrustQCStatements: CFStringRef #elsewhere CoreServices;
 kSecTrustQWACValidation: CFStringRef #elsewhere CoreServices;
-// Delivers the result from an asynchronous trust evaluation.
-//
-// - trustRef: A reference to the trust object which has been evaluated.
-// - trustResult: The trust result of the evaluation. Additional status information can be obtained
-//   by calling [SecTrustCopyProperties].
 SecTrustCallback :: Block;
-// Returns the type identifier of SecTrust instances.
-//
-// Returns the [CFTypeID] of SecTrust instances.
 SecTrustGetTypeID :: () -> CFTypeID #c_call #foreign security;
-// Creates a trust object based on the given certificates and policies.
-//
-// - certificates: The group of certificates to verify. This can either be a [CFArrayRef] of
-//   [SecCertificateRef] objects or a single [SecCertificateRef]
-// - policies: An array of one or more policies. You may pass a [SecPolicyRef] to represent a single
-//   policy.
-// - trust: On return, a pointer to the trust management reference.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// If multiple policies are passed in, all policies must verify for the chain to be considered
-// valid.
 SecTrustCreateWithCertificates :: (certificates: CFTypeRef, policies: CFTypeRef, trust: *SecTrustRef) -> OSStatus #c_call #foreign security;
-// Set the policies for which trust should be verified.
-//
-// - trust: A trust reference.
-// - policies: An array of one or more policies. You may pass a [SecPolicyRef] to represent a single
-//   policy.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This function will invalidate the existing trust result, requiring a fresh evaluation for the
-// newly-set policies.
 SecTrustSetPolicies :: (trust: SecTrustRef, policies: CFTypeRef) -> OSStatus #c_call #foreign security;
-// Returns an array of policies used for this evaluation.
-//
-// - trust: A reference to a trust object.
-// - policies: On return, an array of policies used by this trust. Call the [CFRelease] function to
-//   release this reference.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
 SecTrustCopyPolicies :: (trust: SecTrustRef, policies: *CFArrayRef) -> OSStatus #c_call #foreign security;
-// Specifies whether a trust evaluation is permitted to fetch missing intermediate certificates from
-// the network.
-//
-// - trust: A trust reference.
-// - allowFetch: If true, and a certificate's issuer is not present in the trust reference but its
-//   network location is known, the evaluation is permitted to attempt to download it automatically.
-//   Pass false to disable network fetch for this trust evaluation.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// By default, network fetch of missing certificates is enabled if the trust evaluation includes the
-// SSL policy, otherwise it is disabled.
 SecTrustSetNetworkFetchAllowed :: (trust: SecTrustRef, allowFetch: Boolean) -> OSStatus #c_call #foreign security;
-// Returns whether a trust evaluation is permitted to fetch missing intermediate certificates from
-// the network.
-//
-// - trust: A trust reference.
-// - allowFetch: On return, the boolean pointed to by this parameter is set to true if the
-//   evaluation is permitted to download missing certificates.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// By default, network fetch of missing certificates is enabled if the trust evaluation includes the
-// SSL policy, otherwise it is disabled.
 SecTrustGetNetworkFetchAllowed :: (trust: SecTrustRef, allowFetch: *Boolean) -> OSStatus #c_call #foreign security;
-// Sets the anchor certificates for a given trust.
-//
-// - trust: A reference to a trust object.
-// - anchorCertificates: An array of anchor certificates. Pass NULL to restore the default set of
-//   anchor certificates.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// Calling this function without also calling [SecTrustSetAnchorCertificatesOnly] will disable
-// trusting any anchors other than the ones in anchorCertificates.
 SecTrustSetAnchorCertificates :: (trust: SecTrustRef, anchorCertificates: CFArrayRef) -> OSStatus #c_call #foreign security;
-// Reenables trusting anchor certificates in addition to those passed in via the
-// [SecTrustSetAnchorCertificates] API.
-//
-// - trust: A reference to a trust object.
-// - anchorCertificatesOnly: If true, disables trusting any anchors other than the ones passed in
-//   via [SecTrustSetAnchorCertificates]. If false, the built in anchor certificates are also
-//   trusted.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
 SecTrustSetAnchorCertificatesOnly :: (trust: SecTrustRef, anchorCertificatesOnly: Boolean) -> OSStatus #c_call #foreign security;
-// Returns an array of custom anchor certificates used by a given trust, as set by a prior call to
-// [SecTrustSetAnchorCertificates], or NULL if no custom anchors have been specified.
-//
-// - trust: A reference to a trust object.
-// - anchors: On return, an array of custom anchor certificates (roots) used by this trust, or NULL
-//   if no custom anchors have been specified. Call the [CFRelease] function to release this
-//   reference.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
 SecTrustCopyCustomAnchorCertificates :: (trust: SecTrustRef, anchors: *CFArrayRef) -> OSStatus #c_call #foreign security;
-// Set the date for which the trust should be verified.
-//
-// - trust: A reference to a trust object.
-// - verifyDate: The date for which to verify trust.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This function lets you evaluate certificate validity for a given date (for example, to determine
-// if a signature was valid on the date it was signed, even if the certificate has since expired.)
-// If this function is not called, the time at which [SecTrustEvaluate] is called is used implicitly
-// as the verification time.
 SecTrustSetVerifyDate :: (trust: SecTrustRef, verifyDate: CFDateRef) -> OSStatus #c_call #foreign security;
-// Returns the verify time.
-//
-// - trust: A reference to the trust object being verified.
-//
-// Returns a [CFAbsoluteTime] value representing the time at which certificates should be checked
-// for validity.
-//
-// This function retrieves the verification time for the given trust reference, as set by a prior
-// call to [SecTrustSetVerifyDate]. If the verification time has not been set, this function returns
-// a value of 0, indicating that the current date/time is implicitly used for verification.
 SecTrustGetVerifyTime :: (trust: SecTrustRef) -> CFAbsoluteTime #c_call #foreign security;
-// Evaluates a trust reference synchronously.
-//
-// - trust: A reference to the trust object to evaluate.
-// - result: A pointer to a result type.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This function will completely evaluate trust before returning, possibly including network access
-// to fetch intermediate certificates or to perform revocation checking. Since this function can
-// block during those operations, you should call it from within a function that is placed on a
-// dispatch queue, or in a separate thread from your application's main run loop. Alternatively, you
-// can use the [SecTrustEvaluateAsync] function.
 SecTrustEvaluate :: (trust: SecTrustRef, result: *SecTrustResultType) -> OSStatus #c_call #foreign security;
-// Evaluates a trust reference asynchronously.
-//
-// - trust: A reference to the trust object to evaluate.
-// - queue: A dispatch queue on which the result callback should be executed. Pass NULL to use the
-//   current dispatch queue.
-// - result: A [SecTrustCallback] block which will be executed when the trust evaluation is
-//   complete.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
 SecTrustEvaluateAsync :: (trust: SecTrustRef, queue: dispatch_queue_t, result: SecTrustCallback) -> OSStatus #c_call #foreign security;
-// Evaluates a trust reference synchronously.
-//
-// - trust: A reference to the trust object to evaluate.
-// - error: A pointer to an error object
-//
-// Returns a boolean value indicating whether the certificate is trusted
-//
-// This function will completely evaluate trust before returning, possibly including network access
-// to fetch intermediate certificates or to perform revocation checking. Since this function can
-// block during those operations, you should call it from within a function that is placed on a
-// dispatch queue, or in a separate thread from your application's main run loop. If the certificate
-// is trusted and the result is true, the error will be set to NULL. If the certificate is not
-// trusted or the evaluation was unable to complete, the result will be false and the error will be
-// set with a description of the failure. The error contains a code for the most serious error
-// encountered (if multiple trust failures occurred). The localized description indicates the
-// certificate with the most serious problem and the type of error. The underlying error contains a
-// localized description of each certificate in the chain that had an error and all errors found
-// with that certificate.
 SecTrustEvaluateWithError :: (trust: SecTrustRef, error: *CFErrorRef) -> bool #c_call #foreign security;
-// Delivers the result from an asynchronous trust evaluation.
-//
-// - trustRef: A reference to the trust object which has been evaluated.
-// - result: A boolean value indicating whether the certificate is trusted.
-// - error: An error if the trust evaluation failed.
 SecTrustWithErrorCallback :: Block;
-// Evaluates a trust reference asynchronously.
-//
-// - trust: A reference to the trust object to evaluate.
-// - queue: A dispatch queue on which the result callback will be executed. Note that this function
-//   MUST be called from that queue.
-// - result: A [SecTrustWithErrorCallback] block which will be executed when the trust evaluation is
-//   complete. The block is guaranteed to be called exactly once when the result code is
-//   errSecSuccess, and not called otherwise. Note that this block may be called synchronously
-//   inline if no asynchronous operations are required.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// If the certificate is trusted, the callback will return a result parameter of true and the error
-// will be set to NULL. If the certificate is not trusted or the evaluation was unable to complete,
-// the result parameter will be false and the error will be set with a description of the failure.
-// The error contains a code for the most serious error encountered (if multiple trust failures
-// occurred). The localized description indicates the certificate with the most serious problem and
-// the type of error. The underlying error contains a localized description of each certificate in
-// the chain that had an error and all errors found with that certificate.
 SecTrustEvaluateAsyncWithError :: (trust: SecTrustRef, queue: dispatch_queue_t, result: SecTrustWithErrorCallback) -> OSStatus #c_call #foreign security;
-// - trust: A reference to a trust object.
-// - result: A pointer to the result from the most recent call to [SecTrustEvaluate] for this trust
-//   reference. If [SecTrustEvaluate] has not been called or trust parameters have changed, the
-//   result is kSecTrustResultInvalid.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This function replaces [SecTrustGetResult] for the purpose of obtaining the current evaluation
-// result of a given trust reference.
 SecTrustGetTrustResult :: (trust: SecTrustRef, result: *SecTrustResultType) -> OSStatus #c_call #foreign security;
-// Return the public key for a leaf certificate after it has been evaluated.
-//
-// - trust: A reference to the trust object which has been evaluated.
-//
-// Returns the certificate's public key, or NULL if it the public key could not be extracted (this
-// can happen if the public key algorithm is not supported). The caller is responsible for calling
-// [CFRelease] on the returned key when it is no longer needed.
 SecTrustCopyPublicKey :: (trust: SecTrustRef) -> SecKeyRef #c_call #foreign security;
-// Return the public key for a leaf certificate after it has been evaluated.
-//
-// - trust: A reference to the trust object which has been evaluated.
-//
-// Returns the certificate's public key, or NULL if it the public key could not be extracted (this
-// can happen if the public key algorithm is not supported). The caller is responsible for calling
-// [CFRelease] on the returned key when it is no longer needed.
-//
-// RSA and ECDSA public keys are supported. All other public key algorithms are unsupported.
 SecTrustCopyKey :: (trust: SecTrustRef) -> SecKeyRef #c_call #foreign security;
-// Returns the number of certificates in an evaluated certificate chain.
-//
-// - trust: A reference to a trust object.
-//
-// Returns the number of certificates in the trust chain, including the anchor.
-//
-// Important: if the trust reference has not yet been evaluated, this function will evaluate it
-// first before returning. If speed is critical, you may want to call [SecTrustGetTrustResult] first
-// to make sure that a result other than kSecTrustResultInvalid is present for the trust object.
 SecTrustGetCertificateCount :: (trust: SecTrustRef) -> CFIndex #c_call #foreign security;
-// Returns a certificate from the trust chain.
-//
-// - trust: Reference to a trust object.
-// - ix: The index of the requested certificate. Indices run from 0 (leaf) to the anchor (or last
-//   certificate found if no anchor was found). The leaf cert (index 0) is always present regardless
-//   of whether the trust reference has been evaluated or not.
-//
-// Returns a [SecCertificateRef] for the requested certificate.
-//
-// This API is fundamentally not thread-safe -- other threads using the same trust object may
-// trigger trust evaluations that release the returned certificate or change the certificate chain
-// as a thread is iterating through the certificate chain. The replacement function
-// [SecTrustCopyCertificateChain] provides thread-safe results.
 SecTrustGetCertificateAtIndex :: (trust: SecTrustRef, ix: CFIndex) -> SecCertificateRef #c_call #foreign security;
-// Returns an opaque cookie which will allow future evaluations of the current certificate to
-// succeed.
-//
-// - trust: A reference to an evaluated trust object.
-//
-// Returns an opaque cookie which when passed to [SecTrustSetExceptions] will cause a call to
-// [SecTrustEvaluate] return kSecTrustResultProceed. This will happen upon subsequent evaluation of
-// the current certificate unless some new error starts happening that wasn't being reported when
-// the cookie was returned from this function (for example, if the certificate expires then
-// evaluation will start failing again until a new cookie is obtained.)
-//
-// Normally this API should only be called once the errors have been presented to the user and the
-// user decided to trust the current certificate chain regardless of the errors being presented, for
-// the current application/server/protocol combination.
 SecTrustCopyExceptions :: (trust: SecTrustRef) -> CFDataRef #c_call #foreign security;
-// Set a trust cookie to be used for evaluating this certificate chain.
-//
-// - trust: A reference to a trust object.
-// - exceptions: An exceptions cookie as returned by a call to [SecTrustCopyExceptions] in the past.
-//   You may pass NULL to clear any exceptions which have been previously set on this trust
-//   reference.
-//
-// Returns Upon calling [SecTrustEvaluate], any failures that were present at the time the
-// exceptions object was created are ignored, and instead of returning
-// kSecTrustResultRecoverableTrustFailure, kSecTrustResultProceed will be returned (if the
-// certificate for which exceptions was created matches the current leaf certificate).
-//
-// Returns true if the exceptions cookies was valid and matches the current leaf certificate, false
-// otherwise. This function will invalidate the existing trust result, requiring a subsequent
-// evaluation for the newly-set exceptions. Note that this function returning true doesn't mean the
-// caller can skip calling [SecTrustEvaluate], as there may be new errors since the exceptions
-// cookie was created (for example, a certificate may have subsequently expired.)
-//
-// Clients of this interface will need to establish the context of this exception to later decide
-// when this exception cookie is to be used. Examples of this context would be the server we are
-// connecting to, the ssid of the wireless network for which this cert is needed, the account for
-// which this cert should be considered valid, and so on.
 SecTrustSetExceptions :: (trust: SecTrustRef, exceptions: CFDataRef) -> bool #c_call #foreign security;
-// Return a property array for this trust evaluation.
-//
-// - trust: A reference to a trust object. If the trust has not been evaluated, the returned
-//   property array will be empty.
-//
-// Returns a property array. It is the caller's responsibility to [CFRelease] the returned array
-// when it is no longer needed.
-//
-// On macOS, this function returns an ordered array of [CFDictionaryRef] instances for each
-// certificate in the chain. Indices run from 0 (leaf) to the anchor (or last certificate found if
-// no anchor was found.) On other platforms, this function returns an unordered array of
-// CFDictionary instances. See the "Trust Property Constants" section for a list of currently
-// defined keys. The error information conveyed via this interface is also conveyed via the returned
-// error of [SecTrustEvaluateWithError].
 SecTrustCopyProperties :: (trust: SecTrustRef) -> CFArrayRef #c_call #foreign security;
-// Returns a dictionary containing information about the evaluated certificate chain for use by
-// clients.
-//
-// - trust: A reference to a trust object.
-//
-// Returns a dictionary with various fields that can be displayed to the user, or NULL if no
-// additional info is available or the trust has not yet been validated. The caller is responsible
-// for calling [CFRelease] on the value returned when it is no longer needed.
-//
-// Returns a dictionary for the overall trust evaluation. See the "Trust Result Constants" section
-// for a list of currently defined keys.
 SecTrustCopyResult :: (trust: SecTrustRef) -> CFDictionaryRef #c_call #foreign security;
-// Attach OCSPResponse data to a trust object.
-//
-// - trust: A reference to a trust object.
-// - responseData: This may be either a CFData object containing a single DER-encoded OCSPResponse
-//   (per RFC 2560), or a CFArray of these.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// Allows the caller to provide OCSPResponse data (which may be obtained during a TLS/SSL handshake,
-// per RFC 3546) as input to a trust evaluation. If this data is available, it can obviate the need
-// to contact an OCSP server for current revocation information.
 SecTrustSetOCSPResponse :: (trust: SecTrustRef, responseData: CFTypeRef) -> OSStatus #c_call #foreign security;
-// Attach SignedCertificateTimestamp data to a trust object.
-//
-// - trust: A reference to a trust object.
-// - sctArray: is a CFArray of CFData objects each containing a SCT (per RFC 6962).
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// Allows the caller to provide SCT data (which may be obtained during a TLS/SSL handshake, per RFC
-// 6962) as input to a trust evaluation.
 SecTrustSetSignedCertificateTimestamps :: (trust: SecTrustRef, sctArray: CFArrayRef) -> OSStatus #c_call #foreign security;
-// Returns the certificate trust chain
-//
-// - trust: Reference to a trust object.
-//
-// Returns a CFArray of the SecCertificateRefs for the resulting certificate chain
 SecTrustCopyCertificateChain :: (trust: SecTrustRef) -> CFArrayRef #c_call #foreign security;
-// Specifies a user-specified trust setting value.
-//
-// Deprecated in OS X 10.9. User trust settings are managed by functions in SecTrustSettings.h
-// (starting with OS X 10.5), and by the [SecTrustCopyExceptions] and [SecTrustSetExceptions]
-// functions (starting with iOS 4 and OS X 10.9). The latter two functions are recommended for both
-// macOS and iOS, as they avoid the need to explicitly specify these values.
 SecTrustUserSetting :: SecTrustResultType;
-// Options for customizing trust evaluation.
-//
-// @constant kSecTrustOptionAllowExpired Allow expired certificates.
-//
-// @constant kSecTrustOptionLeafIsCA Allow CA as leaf certificate.
-//
-// @constant kSecTrustOptionFetchIssuerFromNet Allow network fetch of CA cert.
-//
-// @constant kSecTrustOptionAllowExpiredRoot Allow expired roots.
-//
-// @constant kSecTrustOptionRequireRevPerCert Require positive revocation check per certificate.
-//
-// @constant kSecTrustOptionUseTrustSettings Use TrustSettings instead of anchors.
-//
-// @constant kSecTrustOptionImplicitAnchors Properly self-signed certs are treated as anchors
-// implicitly.
 SecTrustOptionFlags :: u32;
-// Options for customizing trust evaluation.
-//
-// @constant kSecTrustOptionAllowExpired Allow expired certificates.
-//
-// @constant kSecTrustOptionLeafIsCA Allow CA as leaf certificate.
-//
-// @constant kSecTrustOptionFetchIssuerFromNet Allow network fetch of CA cert.
-//
-// @constant kSecTrustOptionAllowExpiredRoot Allow expired roots.
-//
-// @constant kSecTrustOptionRequireRevPerCert Require positive revocation check per certificate.
-//
-// @constant kSecTrustOptionUseTrustSettings Use TrustSettings instead of anchors.
-//
-// @constant kSecTrustOptionImplicitAnchors Properly self-signed certs are treated as anchors
-// implicitly.
 anon_enum_217 :: u32;
 kSecTrustOptionAllowExpired :: 1;
 kSecTrustOptionLeafIsCA :: 2;
@@ -8859,615 +7003,57 @@ kSecTrustOptionAllowExpiredRoot :: 8;
 kSecTrustOptionRequireRevPerCert :: 16;
 kSecTrustOptionUseTrustSettings :: 32;
 kSecTrustOptionImplicitAnchors :: 64;
-// Sets optional flags for customizing a trust evaluation.
-//
-// - trustRef: A trust reference.
-// - options: Flags to change evaluation behavior for this trust.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This function is not available on iOS. Use [SecTrustSetExceptions] and [SecTrustCopyExceptions]
-// to modify default trust results, and [SecTrustSetNetworkFetchAllowed] to specify whether missing
-// CA certificates can be fetched from the network.
 SecTrustSetOptions :: (trustRef: SecTrustRef, options: SecTrustOptionFlags) -> OSStatus #c_call #foreign security;
-// Sets the action and action data for a trust object.
-//
-// - trustRef: The reference to the trust to change.
-// - action: A trust action.
-// - actionData: A reference to data associated with this action.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This function is deprecated in OS X 10.7 and later, where it was replaced by
-// [SecTrustSetOptions], and is not available on iOS. Your code should use [SecTrustSetExceptions]
-// and [SecTrustCopyExceptions] to modify default trust results, and
-// [SecTrustSetNetworkFetchAllowed] to specify whether missing CA certificates can be fetched from
-// the network.
 SecTrustSetParameters :: (trustRef: SecTrustRef, action: CSSM_TP_ACTION, actionData: CFDataRef) -> OSStatus #c_call #foreign security;
-// Sets the keychains for a given trust object.
-//
-// - trust: A reference to a trust object.
-// - keychainOrArray: A reference to an array of keychains to search, a single keychain, or NULL to
-//   use the default keychain search list.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This function is deprecated in macOS 10.13 and later. Beginning in macOS 10.12, this function no
-// longer affected the behavior of the trust
-//
-// - evaluation: the user's keychain search list and the system anchors keychain are searched for
-//   certificates to complete the chain. To change the keychains that are searched, callers must use
-//   SecKeychainSetSearchList to change the user's keychain search list.
-//
-// **Note:** this function was never applicable to iOS.
 SecTrustSetKeychains :: (trust: SecTrustRef, keychainOrArray: CFTypeRef) -> OSStatus #c_call #foreign security;
-// Returns detailed information on the outcome of an evaluation.
-//
-// - trustRef: A reference to a trust object.
-// - result: A pointer to the result from the call to [SecTrustEvaluate].
-// - certChain: On return, a pointer to the certificate chain used to validate the input
-//   certificate. Call the [CFRelease] function to release this pointer.
-// - statusChain: On return, a pointer to the status of the certificate chain. Do not attempt to
-//   free this pointer; it remains valid until the trust is destroyed or the next call to
-//   [SecTrustEvaluate].
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This function is deprecated in OS X 10.7 and later, and is not available on iOS. To get the
-// complete certificate chain, use [SecTrustCopyCertificateChain]. To get detailed status
-// information for each certificate, use [SecTrustCopyProperties]. To get the overall trust result
-// for the evaluation, use [SecTrustGetTrustResult].
 SecTrustGetResult :: (trustRef: SecTrustRef, result: *SecTrustResultType, certChain: *CFArrayRef, statusChain: **CSSM_TP_APPLE_EVIDENCE_INFO) -> OSStatus #c_call #foreign security;
-// Gets the CSSM trust result.
-//
-// - trust: A reference to a trust.
-// - result: On return, a pointer to the CSSM trust result.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This function is deprecated in OS X 10.7 and later, and is not available on iOS. To get detailed
-// status information for each certificate, use [SecTrustCopyProperties]. To get the overall trust
-// result for the evaluation, use [SecTrustGetTrustResult].
 SecTrustGetCssmResult :: (trust: SecTrustRef, result: *CSSM_TP_VERIFY_CONTEXT_RESULT_PTR) -> OSStatus #c_call #foreign security;
-// Gets the result code from the most recent call to [SecTrustEvaluate] for the specified trust.
-//
-// - trust: A reference to a trust.
-// - resultCode: On return, the result code produced by the most recent evaluation of the given
-//   trust (cssmerr.h). The value of resultCode is undefined if [SecTrustEvaluate] has not been
-//   called.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h). Returns errSecTrustNotAvailable if
-// [SecTrustEvaluate] has not been called for the specified trust.
-//
-// This function is deprecated in OS X 10.7 and later, and is not available on iOS. To get detailed
-// status information for each certificate, use [SecTrustCopyProperties]. To get the overall trust
-// result for the evaluation, use [SecTrustGetTrustResult].
 SecTrustGetCssmResultCode :: (trust: SecTrustRef, resultCode: *OSStatus) -> OSStatus #c_call #foreign security;
-// Gets the CSSM trust handle
-//
-// - trust: A reference to a trust.
-// - handle: On return, a CSSM trust handle.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This function is deprecated in OS X 10.7 and later.
 SecTrustGetTPHandle :: (trust: SecTrustRef, handle: *CSSM_TP_HANDLE) -> OSStatus #c_call #foreign security;
-// Returns an array of default anchor (root) certificates used by the system.
-//
-// - anchors: On return, an array containing the system's default anchors (roots). Call the
-//   [CFRelease] function to release this pointer.
-//
-// Returns a result code. See "Security Error Codes" (SecBase.h).
-//
-// This function is not available on iOS, as certificate data for system-trusted roots is currently
-// unavailable on that platform.
 SecTrustCopyAnchorCertificates :: (anchors: *CFArrayRef) -> OSStatus #c_call #foreign security;
 OpaquePasteboardRef :: struct {} // Native incomplete type; pointers only.
-// Pasteboard Manager
-//
-// Discussion: Pasteboard Manager is the replacement of the Scrap and Drag flavor APIs. Like the
-// Scrap Manager, it is a cross process data transport mechanism. Unlike the Drag Manager, it is not
-// bound to particular high level user actions to initiate and resolve the data transport. This
-// allows the Pasteboard Manager to be used as the data transport mechanism for copy and paste, drag
-// and drop, services, as well as generic cross process communication.
-//
-// Like scraps, pasteboards are local references to global, cross process, resources. Although,
-// where scraps exist forever, pasteboard are CFTypes and should be released at the end of their
-// usefulness. Multiple pasteboard references in a single application may point to the same global
-// pasteboard resource. Once the global pasteboard resource has been cleared, all pasteboard
-// references to that global resource in the application share ownership allowing any of them to add
-// data to the pasteboard. Of course, this is not a free for all. Once a flavor has been added it
-// can not be overwritten by another local reference. Calling [CFRelease] on any one of these
-// references will implicitly call in promises, but only those made through the particular
-// pasteboard reference being released. In this way, local pasteboard references in various
-// components of the application can add data, make promises, keep those promises, and release their
-// local pasteboard reference independently of the other components.
-//
-// For long lived pasteboards, like the clipboard or find pasteboards, the suggested usage model is
-// for a component to create a local reference to a pasteboard at the beginning of its life cycle,
-// hold on to it, and release it at the end of its life cycle. As long as a pasteboard reference in
-// any application still points to the global pasteboard resource, the global resource will not be
-// released. When the final reference is released, promises will not be called in as the global
-// pasteboard resource will be released. Only if you want to guarantee a global pasteboard resource
-// continues to exist beyond the life of your application should you refrain from calling
-// [CFRelease]. In this case, be sure to call [PasteboardResolvePromises] to make sure any promises
-// are called in. This is not necessary for the clipboard and find pasteboards as they are retained
-// by the system and never released.
-//
-// Like the Drag Manager, the Pasteboard Manager allows the use of multiple items each with its own
-// set of flavors. When using the clipboard or find pasteboards, it's traditionally been common to
-// only use the first item, but now multiple items can be copied as is the case in the Finder. This
-// also opens up the ability for services to act on multiple items. Another difference from both the
-// Scrap and Drag Managers is the use of Uniform Type Identifier based flavor types rather than four
-// character code OSTypes. These have several advantages. They allow compatibility with Cocoa's
-// NSPasteboard, more accurately describe the data being transported, provide a type inheritance
-// mechanism and allow namespacing with a reverse DNS scheme.
 PasteboardRef :: *OpaquePasteboardRef;
 PasteboardItemID :: *void;
-// Pasteboard Manager error codes
 anon_enum_218 :: s32;
-badPasteboardSyncErr :: -25130; // pasteboard has been modified and must be synchronized
-badPasteboardIndexErr :: -25131; // item index does not exist
-badPasteboardItemErr :: -25132; // item reference does not exist
-badPasteboardFlavorErr :: -25133; // item flavor does not exist
-duplicatePasteboardFlavorErr :: -25134; // item flavor already exists
-notPasteboardOwnerErr :: -25135; // client did not clear the pasteboard
-noPasteboardPromiseKeeperErr :: -25136; // a promise is being added without a promise keeper
-// PasteboardSyncFlags
-//
-// Summary: The following constants are used by the [PasteboardSynchronize] routine to indicate the
-// status of the local pasteboard reference in relation to the global, cross process pasteboard
-// resource.
+badPasteboardSyncErr :: -25130;
+badPasteboardIndexErr :: -25131;
+badPasteboardItemErr :: -25132;
+badPasteboardFlavorErr :: -25133;
+duplicatePasteboardFlavorErr :: -25134;
+notPasteboardOwnerErr :: -25135;
+noPasteboardPromiseKeeperErr :: -25136;
 PasteboardSyncFlags :: OptionBits;
-// [PasteboardSyncFlags]
-//
-// Summary: The following constants are used by the [PasteboardSynchronize] routine to indicate the
-// status of the local pasteboard reference in relation to the global, cross process pasteboard
-// resource.
 anon_enum_219 :: u32;
-// Indicates that the global pasteboard resource has been modified since the last time it was
-// accessed via the local pasteboard reference. The call to [PasteboardSynchronize] has updated the
-// local pasteboard reference to sync it up with the global resource. This is a good time to see
-// what new information has been placed on the pasteboard to determine whether any tasty flavors
-// have been added and possibly enable pasting.
 kPasteboardModified :: 1;
-// Indicates that the global pasteboard resource was most recently cleared by the this application.
-// Any local pasteboard reference in the client application may add data to the global pasteboard
-// resource.
 kPasteboardClientIsOwner :: 2;
-// PasteboardFlavorFlags
-//
-// Summary: Pasteboard Flavor Flags
-//
-// Discussion: The following constants are used to tag pasteboard item flavors with bits of useful
-// information. The first five are settable by the client via [PasteboardPutItemFlavor]. They may
-// all be received via [PasteboardGetItemFlavorFlags].
 PasteboardFlavorFlags :: OptionBits;
-// [PasteboardFlavorFlags]
-//
-// Summary: Pasteboard Flavor Flags
-//
-// Discussion: The following constants are used to tag pasteboard item flavors with bits of useful
-// information. The first five are settable by the client via [PasteboardPutItemFlavor]. They may
-// all be received via [PasteboardGetItemFlavorFlags].
 anon_enum_220 :: u32;
-// No additional information exists for this flavor.
 kPasteboardFlavorNoFlags :: 0;
-// Only the process which has added this flavor can see it. If the process that owns the pasteboard
-// places this flag on a flavor you'll never see it as the receiver so there's no reason to test for
-// it.
 kPasteboardFlavorSenderOnly :: 1;
-// The data for this flavor was translated in some manner by the sender before adding it to the
-// pasteboard. Flavors marked with this flag are not stored by the Finder in clipping files.
 kPasteboardFlavorSenderTranslated :: 2;
-// Set by the sender if the flavor data should not be saved by the receiver. The data contained may
-// become stale after the end of the drag. Flavors marked with this flag are not stored by the
-// Finder in clipping files.
 kPasteboardFlavorNotSaved :: 4;
-// Like kPasteboardFlavorSenderOnly, when the sender adds this flag, the presence of this flavor
-// will not be made known when [PasteboardCopyItemFlavors] is called by the receiver. However, the
-// flavor flags and data can be accessed when explicitly requested via
-// [PasteboardGetItemFlavorFlags] or [PasteboardCopyItemFlavorData]. This allows a suite of
-// applications to communicate without exporting their method of communication.
 kPasteboardFlavorRequestOnly :: 8;
-// The data for this flavor is provided by the Translation Manager as a convenience to receivers.
-// Flavors marked with this flag are not stored by the Finder in clipping files. This flag can not
-// be added by clients. It is automatically added by the Pasteboard Manager when appropriate.
 kPasteboardFlavorSystemTranslated :: 256;
-// The data for this flavor has not yet been added to the pasteboard by the sender. This may have
-// been done as a performance measure if the data is expensive to generate. A request by the
-// receiver to obtain the data will cause the promise to be kept by the sender. This flag can not be
-// added by clients. It is automatically added by the Pasteboard Manager when appropriate.
 kPasteboardFlavorPromised :: 512;
-// PasteboardStandardLocation
-//
-// Summary: Pasteboard Standard Drop Locations
-//
-// Discussion: The following constants define common "meta" paste locations.
 PasteboardStandardLocation :: OSType;
-// [PasteboardStandardLocation]
-//
-// Summary: Pasteboard Standard Drop Locations
-//
-// Discussion: The following constants define common "meta" paste locations.
 anon_enum_221 :: u32;
-// The paste or drop location was in the trash. This is set when a drag is dropped on the trash icon
-// or a paste occurs within the trash. Setting this standard paste location sets the traditional
-// paste location to an alias to the trash folder automatically.
 kPasteboardStandardLocationTrash :: 1953657704;
-// The receiver did not specify a paste location. This is the default.
 kPasteboardStandardLocationUnknown :: 1970170734;
-// `PasteboardGetTypeID()`
-//
-// Summary: Returns the CFType identifier for a pasteboard object.
-//
-// Mac OS X threading: Not thread safe
-//
-// Result: A [CFTypeID] unique to pasteboard instances.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
-// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
-// - Non-Carbon CFM: not available
 PasteboardGetTypeID :: () -> CFTypeID #c_call #foreign application_services;
-// `PasteboardCreate()`
-//
-// Summary: Creates a local pasteboard reference to the global pasteboard resource of the same name.
-//
-// Discussion: If the the global pasteboard resource doesn't yet exist, PasteboardCreate creates a
-// new one with the provided name. Pasteboard names are typically represented in a reverse DNS
-// scheme (i.e., com.apple.pasteboard.clipboard). Multiple local pasteboard references may point to
-// the same global pasteboard resource within an application. An application, window, plug-in, or
-// object may each hold separate references. These should be held and used for the life time of the
-// objects. Pasteboard references are CFTypes. Their memory should be released by calling
-// [CFRelease]. [CFRelease] automatically resolves all promises made to the global pasteboard
-// resource through the reference being released.
-//
-// Mac OS X threading: Not thread safe
-//
-// Parameters:
-//
-// inName: The name of the pasteboard to reference or create. Passing kPasteboardUniqueName, or
-// NULL, will guarantee that a new global pasteboard resource is created. kPasteboardClipboard is
-// the traditional copy and paste pasteboard. kPasteboardFind is compatible with Cocoa's global find
-// pasteboard.
-//
-// outPasteboard: The created pasteboard reference.
-//
-// Result: An operating system result code.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
-// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
-// - Non-Carbon CFM: not available
 PasteboardCreate :: (inName: CFStringRef, outPasteboard: *PasteboardRef) -> OSStatus #c_call #foreign application_services;
-// `PasteboardSynchronize()`
-//
-// Summary: Compares a local pasteboard reference with the global pasteboard resource to which it
-// refers, determining whether the global pasteboard resource has been modified. If so, it updates
-// the local pasteboard reference to reflect the change. The pasteboard reference provided is always
-// brought up to date. This routine is lightweight whether a synchronization is required or not.
-//
-// Mac OS X threading: Not thread safe
-//
-// Parameters:
-//
-// inPasteboard: A local pasteboard reference.
-//
-// Result: A set of pasteboard synchronization flags.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
-// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
-// - Non-Carbon CFM: not available
 PasteboardSynchronize :: (inPasteboard: PasteboardRef) -> PasteboardSyncFlags #c_call #foreign application_services;
-// `PasteboardClear()`
-//
-// Summary: Clears all data from the global pasteboard resource associated with the pasteboard
-// reference provided. The application now owns the pasteboard and data may be placed onto the
-// global pasteboard resource from all local pasteboards in the client application which reference
-// it. PasteboardClear must be called before the pasteboard can be modified.
-//
-// Mac OS X threading: Not thread safe
-//
-// Parameters:
-//
-// inPasteboard: A local pasteboard reference.
-//
-// Result: An operating system result code.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
-// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
-// - Non-Carbon CFM: not available
 PasteboardClear :: (inPasteboard: PasteboardRef) -> OSStatus #c_call #foreign application_services;
-// `PasteboardCopyName()`
-//
-// Summary: Copies the name of the given pasteboard. Useful for discovering the name of a uniquely
-// named pasteboard so other processes may access it.
-//
-// Mac OS X threading: Not thread safe
-//
-// Parameters:
-//
-// inPasteboard: A local pasteboard reference.
-//
-// outName: On return, a CFString reference to the pasteboard's name. This string must be released
-// by the client.
-//
-// Result: An operating system result code.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.4 and later in ApplicationServices.framework
-// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.4 and later
-// - Non-Carbon CFM: not available
 PasteboardCopyName :: (inPasteboard: PasteboardRef, outName: *CFStringRef) -> OSStatus #c_call #foreign application_services;
-// `PasteboardGetItemCount()`
-//
-// Summary: Returns the number of items on the pasteboard.
-//
-// Mac OS X threading: Not thread safe
-//
-// Parameters:
-//
-// inPasteboard: A local pasteboard reference.
-//
-// outItemCount: An [ItemCount] reference which receives number of pasteboard items.
-//
-// Result: An operating system result code.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
-// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
-// - Non-Carbon CFM: not available
 PasteboardGetItemCount :: (inPasteboard: PasteboardRef, outItemCount: *ItemCount) -> OSStatus #c_call #foreign application_services;
-// `PasteboardGetItemIdentifier()`
-//
-// Summary: Returns the item identifier for the nth pasteboard item.
-//
-// Mac OS X threading: Not thread safe
-//
-// Parameters:
-//
-// inPasteboard: A local pasteboard reference.
-//
-// inIndex: A 1-based [CFIndex] requesting the nth pasteboard item reference.
-//
-// outItem: A [PasteboardItemID] which receives the nth pasteboard item reference.
-//
-// Result: An operating system result code.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
-// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
-// - Non-Carbon CFM: not available
 PasteboardGetItemIdentifier :: (inPasteboard: PasteboardRef, inIndex: CFIndex, outItem: *PasteboardItemID) -> OSStatus #c_call #foreign application_services;
-// `PasteboardCopyItemFlavors()`
-//
-// Summary: Returns the array of flavors for the provided pasteboard reference.
-//
-// Mac OS X threading: Not thread safe
-//
-// Parameters:
-//
-// inPasteboard: A local pasteboard reference.
-//
-// inItem: A pasteboard item identifier containing the flavors of interest.
-//
-// outFlavorTypes: A [CFArrayRef] reference which receives the array of Uniform Type Identifier
-// based flavor types. It is the client's responsibility to release the flavor array via
-// [CFRelease].
-//
-// Result: An operating system result code.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
-// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
-// - Non-Carbon CFM: not available
 PasteboardCopyItemFlavors :: (inPasteboard: PasteboardRef, inItem: PasteboardItemID, outFlavorTypes: *CFArrayRef) -> OSStatus #c_call #foreign application_services;
-// `PasteboardGetItemFlavorFlags()`
-//
-// Summary: Returns the array of flags for the provided flavor, including implicit translations
-// included by the system automatically.
-//
-// Mac OS X threading: Not thread safe
-//
-// Parameters:
-//
-// inPasteboard: A local pasteboard reference.
-//
-// inItem: A pasteboard item identifier containing the flavor of interest.
-//
-// inFlavorType: A Uniform Type Identifier based flavor type whose flags are being interrogated.
-//
-// outFlags: A [PasteboardFlavorFlags] reference which receives the flavor flags.
-//
-// Result: An operating system result code.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
-// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
-// - Non-Carbon CFM: not available
 PasteboardGetItemFlavorFlags :: (inPasteboard: PasteboardRef, inItem: PasteboardItemID, inFlavorType: CFStringRef, outFlags: *PasteboardFlavorFlags) -> OSStatus #c_call #foreign application_services;
-// `PasteboardCopyItemFlavorData()`
-//
-// Summary: Returns the data for the provided flavor.
-//
-// Mac OS X threading: Not thread safe
-//
-// Parameters:
-//
-// inPasteboard: A local pasteboard reference.
-//
-// inItem: A pasteboard item identifier containing the flavor of interest.
-//
-// inFlavorType: A Uniform Type Identifier-based flavor type whose data is being retrieved.
-//
-// outData: A [CFDataRef] reference which receives the flavor data. It is the client's
-// responsibility to release the data via [CFRelease].
-//
-// Result: An operating system result code.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
-// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
-// - Non-Carbon CFM: not available
 PasteboardCopyItemFlavorData :: (inPasteboard: PasteboardRef, inItem: PasteboardItemID, inFlavorType: CFStringRef, outData: *CFDataRef) -> OSStatus #c_call #foreign application_services;
-// `PasteboardPutItemFlavor()`
-//
-// Summary: Adds flavor data or a promise to the global pasteboard resource.
-//
-// Mac OS X threading: Not thread safe
-//
-// Parameters:
-//
-// inPasteboard: A local pasteboard reference.
-//
-// inItem: A pasteboard item identifier in which to add the data or promise. Pasteboard item
-// identifiers are unique values created by the owning application when adding pasteboard item
-// flavor information to a drag. Additional flavors may be added to an existing item by using the
-// same item identifier value. Depending on the application, it might be easier to use internal
-// memory addresses as item identifiers (as long as each item being added has a unique item
-// reference number). Pasteboard item identifiers should only be interpreted by the owning
-// application.
-//
-// inFlavorType: A Uniform Type Identifier based flavor type associated with the data. If multiple
-// flavors are to be added to an item, the owning application should add them in order of preference
-// or richness as determined by the owing application. The ordering will be retained when viewed by
-// the receiving application.
-//
-// inData: A [CFDataRef] reference which receives the flavor data. Passing kPasteboardPromisedData,
-// or NULL, indicates the data is promised. This is useful if the data is expensive to generate.
-// Making promises requires the sender to also implement a promise keeper which must be set before
-// the promise is made.
-//
-// inFlags: A [PasteboardFlavorFlags] set of flags to attach to the data.
-//
-// Result: An operating system result code.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
-// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
-// - Non-Carbon CFM: not available
 PasteboardPutItemFlavor :: (inPasteboard: PasteboardRef, inItem: PasteboardItemID, inFlavorType: CFStringRef, inData: CFDataRef, inFlags: PasteboardFlavorFlags) -> OSStatus #c_call #foreign application_services;
-// `PasteboardCopyPasteLocation()`
-//
-// Summary: Called by the owner of a pasteboard while providing promised data to determine the paste
-// location set by the pasteboard receiver.
-//
-// Mac OS X threading: Not thread safe
-//
-// Parameters:
-//
-// inPasteboard: A local pasteboard reference.
-//
-// outPasteLocation: A CFURL reference describing the paste location. It is the client's
-// responsibility to release the data via [CFRelease].
-//
-// Result: An operating system result code.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
-// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
-// - Non-Carbon CFM: not available
 PasteboardCopyPasteLocation :: (inPasteboard: PasteboardRef, outPasteLocation: *CFURLRef) -> OSStatus #c_call #foreign application_services;
-// `PasteboardSetPasteLocation()`
-//
-// Summary: Called by the receiver of a pasteboard before requesting any item flavor data via
-// [PasteboardCopyItemFlavorData]. When a sending application's pasteboard promise keeper is called
-// to provide data to the receiver, PasteboardGetDropLocation can be called to determine the paste
-// location while providing data.
-//
-// Mac OS X threading: Not thread safe
-//
-// Parameters:
-//
-// inPasteboard: A local pasteboard reference.
-//
-// inPasteLocation: A CFURL describing the paste location.
-//
-// Result: An operating system result code.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
-// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
-// - Non-Carbon CFM: not available
 PasteboardSetPasteLocation :: (inPasteboard: PasteboardRef, inPasteLocation: CFURLRef) -> OSStatus #c_call #foreign application_services;
-// PasteboardPromiseKeeperProcPtr
-//
-// Summary: Callback for providing data previously promised on the pasteboard.
-//
-// Parameters:
-//
-// pasteboard: The local pasteboard reference on which the promise was made.
-//
-// item: The pasteboard item identifier containing the promised flavor.
-//
-// flavorType: The Uniform Type Identifier based flavor type for which the promised data is being
-// requested.
-//
-// context: The value passed as the context in [PasteboardSetPromiseKeeper].
-//
-// Result: An operating system result code.
 PasteboardPromiseKeeperProcPtr :: #type (pasteboard: PasteboardRef, item: PasteboardItemID, flavorType: CFStringRef, _context: *void) -> OSStatus #c_call;
-// `PasteboardSetPromiseKeeper()`
-//
-// Summary: Associates a promise keeper callback with a local pasteboard reference. The promise
-// keeper must be set before a promise is made.
-//
-// Mac OS X threading: Not thread safe
-//
-// Parameters:
-//
-// inPasteboard: The local pasteboard reference on which promises will be made.
-//
-// inPromiseKeeper: A [PasteboardPromiseKeeperProcPtr] promise keeper proc.
-//
-// inContext: The value passed in this parameter is passed on to your promise keeper proc when it is
-// called.
-//
-// Result: An operating system result code.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
-// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
-// - Non-Carbon CFM: not available
 PasteboardSetPromiseKeeper :: (inPasteboard: PasteboardRef, inPromiseKeeper: PasteboardPromiseKeeperProcPtr, inContext: *void) -> OSStatus #c_call #foreign application_services;
-// `PasteboardResolvePromises()`
-//
-// Summary: Resolves promises on the provided local pasteboard reference. If multiple local
-// pasteboard references to the same global pasteboard resource exist, only those promises made
-// through the provided reference are resolved.
-//
-// Mac OS X threading: Not thread safe
-//
-// Parameters:
-//
-// inPasteboard: The local pasteboard reference for which promises will be resolved. Passing
-// kPasteboardResolveAllPromises, or NULL, will cause all promises on all global pasteboard
-// resources currently owned by this application to be resolved.
-//
-// Result: An operating system result code.
-//
-// Availability:
-//
-// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
-// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
-// - Non-Carbon CFM: not available
 PasteboardResolvePromises :: (inPasteboard: PasteboardRef) -> OSStatus #c_call #foreign application_services;
 _CGLContextObject :: struct {} // Native incomplete type; pointers only.
 CGLContextObj :: *_CGLContextObject;
@@ -9634,14 +7220,11 @@ kCGLBadCodeModule :: 10015;
 kCGLBadAlloc :: 10016;
 kCGLBadConnection :: 10017;
 CGLError :: _CGLError;
-// - Current context functions
 CGLSetCurrentContext :: (ctx: CGLContextObj) -> CGLError #c_call #foreign opengl;
 CGLGetCurrentContext :: () -> CGLContextObj #c_call #foreign opengl;
 cssm_kr_profile :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(wide) == 8);
 #assert(align_of(wide) == 2);
 #assert(offset_of(wide, "lo") == 0);

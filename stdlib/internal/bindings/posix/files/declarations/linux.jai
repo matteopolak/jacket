@@ -3324,8 +3324,6 @@ obstack_alloc_failed_handler: () -> void #c_call #elsewhere libc;
 obstack_exit_failure: s32 #elsewhere libc;
 
 #scope_file
-#import "Basic";
-
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(obstack) == 44);
     #assert(align_of(obstack) == 4);

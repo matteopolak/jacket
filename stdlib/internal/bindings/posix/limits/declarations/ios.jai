@@ -9,26 +9,18 @@
 #scope_export
 
 __WORDSIZE :: 64;
-// 7.18.2.1 Limits of exact-width integer types
 INT8_MAX :: 127;
 INT16_MAX :: 32767;
 INT32_MAX :: 2147483647;
 INT64_MAX :: 9223372036854775807;
 INT8_MIN :: -128;
 INT16_MIN :: -32768;
-// ```text
-//      Note:  the literal "most negative int" cannot be written in C --
-//      the rules in the standard (section 6.4.4.1 in C99) will give it
-//      an unsigned type, so INT32_MIN (and the most negative member of
-//      any larger signed type) must be written via a constant expression.
-// ```
 INT32_MIN :: -S32_MAX - 1;
 INT64_MIN :: -S64_MAX - 1;
 UINT8_MAX :: 255;
 UINT16_MAX :: 65535;
 UINT32_MAX :: cast(u32) (0xffffffff);
 UINT64_MAX :: cast(u64) (0xffffffffffffffff);
-// 7.18.2.2 Limits of minimum-width integer types
 INT_LEAST8_MIN :: S8_MIN;
 INT_LEAST16_MIN :: S16_MIN;
 INT_LEAST32_MIN :: S32_MIN;
@@ -41,7 +33,6 @@ UINT_LEAST8_MAX :: U8_MAX;
 UINT_LEAST16_MAX :: U16_MAX;
 UINT_LEAST32_MAX :: cast(u32) (0xffffffff);
 UINT_LEAST64_MAX :: cast(u64) (0xffffffffffffffff);
-// 7.18.2.3 Limits of fastest minimum-width integer types
 INT_FAST8_MIN :: S8_MIN;
 INT_FAST16_MIN :: S16_MIN;
 INT_FAST32_MIN :: S32_MIN;
@@ -57,7 +48,6 @@ UINT_FAST64_MAX :: cast(u64) (0xffffffffffffffff);
 INTPTR_MAX :: 9223372036854775807;
 INTPTR_MIN :: -INTPTR_MAX - 1;
 UINTPTR_MAX :: cast(u64) (0xffffffffffffffff);
-// 7.18.2.5 Limits of greatest-width integer types
 INTMAX_MAX :: 9223372036854775807;
 UINTMAX_MAX :: cast(u64) (0xffffffffffffffff);
 INTMAX_MIN :: -INTMAX_MAX - 1;
@@ -71,38 +61,31 @@ WINT_MIN :: S32_MIN;
 WINT_MAX :: S32_MAX;
 SIG_ATOMIC_MIN :: S32_MIN;
 SIG_ATOMIC_MAX :: S32_MAX;
-__DARWIN_CLK_TCK :: 100; // ticks per second
-MB_LEN_MAX :: 6; // Allow 31 bit UTF2
-CLK_TCK :: __DARWIN_CLK_TCK; // ticks per second
-CHAR_BIT :: 8; // number of bits in a char
-// According to ANSI (section 2.2.4.2), the values below must be usable by #if preprocessing
-// directives. Additionally, the expression must have the same type as would an expression that is
-// an object of the corresponding type converted according to the integral promotions. The
-// subtraction for [INT_MIN] and [LONG_MIN] is so the value is not unsigned; 2147483648 is an
-// unsigned int for 32-bit two's complement ANSI compilers (section 3.1.3.2). These numbers work for
-// pcc as well. The [UINT_MAX] and [ULONG_MAX] values are written as hex so that GCC will be quiet
-// about large integer constants.
+__DARWIN_CLK_TCK :: 100;
+MB_LEN_MAX :: 6;
+CLK_TCK :: __DARWIN_CLK_TCK;
+CHAR_BIT :: 8;
 SCHAR_MAX :: 127;
-SCHAR_MIN :: -128; // max value for a signed char
-UCHAR_MAX :: 255; // max value for an unsigned char
-CHAR_MAX :: 127; // max value for a char
-CHAR_MIN :: -128; // min value for a char
-USHRT_MAX :: 65535; // max value for an unsigned short
-SHRT_MAX :: 32767; // max value for a short
-SHRT_MIN :: -32768; // min value for a short
-UINT_MAX :: cast(u32) (0xffffffff); // max value for an unsigned int
-INT_MAX :: 2147483647; // max value for an int
-INT_MIN :: -2147483647 - 1; // min value for an int
-ULONG_MAX :: cast(u64) (0xffffffffffffffff); // max unsigned long
-LONG_MAX :: 0x7fffffffffffffff; // max signed long
-LONG_MIN :: -0x7fffffffffffffff - 1; // min signed long
-ULLONG_MAX :: cast(u64) (0xffffffffffffffff); // max unsigned long long
-LLONG_MAX :: 0x7fffffffffffffff; // max signed long long
-LLONG_MIN :: -0x7fffffffffffffff - 1; // min signed long long
+SCHAR_MIN :: -128;
+UCHAR_MAX :: 255;
+CHAR_MAX :: 127;
+CHAR_MIN :: -128;
+USHRT_MAX :: 65535;
+SHRT_MAX :: 32767;
+SHRT_MIN :: -32768;
+UINT_MAX :: cast(u32) (0xffffffff);
+INT_MAX :: 2147483647;
+INT_MIN :: -2147483647 - 1;
+ULONG_MAX :: cast(u64) (0xffffffffffffffff);
+LONG_MAX :: 0x7fffffffffffffff;
+LONG_MIN :: -0x7fffffffffffffff - 1;
+ULLONG_MAX :: cast(u64) (0xffffffffffffffff);
+LLONG_MAX :: 0x7fffffffffffffff;
+LLONG_MIN :: -0x7fffffffffffffff - 1;
 LONG_BIT :: 64;
-SSIZE_MAX :: S64_MAX; // max value for a `ssize_t`
+SSIZE_MAX :: S64_MAX;
 WORD_BIT :: 32;
-SIZE_T_MAX :: cast(u64) (0xffffffffffffffff); // max value for a `size_t`
+SIZE_T_MAX :: cast(u64) (0xffffffffffffffff);
 UQUAD_MAX :: cast(u64) (0xffffffffffffffff);
 QUAD_MAX :: S64_MAX;
 QUAD_MIN :: S64_MIN;
@@ -162,8 +145,8 @@ _POSIX_TTY_NAME_MAX :: 9;
 _POSIX2_CHARCLASS_NAME_MAX :: 14;
 _POSIX2_COLL_WEIGHTS_MAX :: 2;
 _POSIX_RE_DUP_MAX :: _POSIX2_RE_DUP_MAX;
-OFF_MIN :: S64_MIN; // min value for an `off_t`
-OFF_MAX :: S64_MAX; // max value for an `off_t`
+OFF_MIN :: S64_MIN;
+OFF_MAX :: S64_MAX;
 PASS_MAX :: 128;
 NL_ARGMAX :: 9;
 NL_LANGMAX :: 14;
@@ -193,4 +176,3 @@ uint_fast32_t :: u32;
 uint_fast64_t :: u64;
 
 #scope_file
-#import "Basic";

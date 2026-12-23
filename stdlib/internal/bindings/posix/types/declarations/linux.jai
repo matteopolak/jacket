@@ -1482,8 +1482,6 @@ mbstate_t :: __mbstate_t;
 __locale_data :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
-#import "Basic";
-
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(__locale_struct) == 116);
     #assert(align_of(__locale_struct) == 4);

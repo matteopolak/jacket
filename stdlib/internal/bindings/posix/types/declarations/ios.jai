@@ -30,10 +30,42 @@ libc :: #library,system "c"; @native(external)
 #scope_export
 
 __has_safe_buffers :: 1;
+__DARWIN_ONLY_64_BIT_INO_T :: 1;
+__DARWIN_ONLY_UNIX_CONFORMANCE :: 1;
+__DARWIN_ONLY_VERS_1050 :: 1;
+__DARWIN_UNIX03 :: 1;
+__DARWIN_64_BIT_INO_T :: 1;
+__DARWIN_VERS_1050 :: 1;
+__DARWIN_NON_CANCELABLE :: 0x0;
+__DARWIN_SUF_EXTSN :: "$DARWIN_EXTSN";
+__DARWIN_C_ANSI :: 0x1000;
+__DARWIN_C_FULL :: 900000;
+__DARWIN_C_LEVEL :: __DARWIN_C_FULL;
+__STDC_WANT_LIB_EXT1__ :: 1;
+__DARWIN_NO_LONG_LONG :: 0x0;
+_DARWIN_FEATURE_64_BIT_INODE :: 1;
+_DARWIN_FEATURE_ONLY_64_BIT_INODE :: 1;
+_DARWIN_FEATURE_ONLY_VERS_1050 :: 1;
+_DARWIN_FEATURE_ONLY_UNIX_CONFORMANCE :: 1;
+_DARWIN_FEATURE_UNIX_CONFORMANCE :: 3;
+__has_ptrcheck :: 0x0;
+__DARWIN_NULL :: cast(*void) 0x0;
+__PTHREAD_SIZE__ :: 8176;
+__PTHREAD_ATTR_SIZE__ :: 56;
+__PTHREAD_MUTEXATTR_SIZE__ :: 8;
+__PTHREAD_MUTEX_SIZE__ :: 56;
+__PTHREAD_CONDATTR_SIZE__ :: 8;
+__PTHREAD_COND_SIZE__ :: 40;
+__PTHREAD_ONCE_SIZE__ :: 8;
+__PTHREAD_RWLOCK_SIZE__ :: 192;
+__PTHREAD_RWLOCKATTR_SIZE__ :: 16;
+__DARWIN_WCHAR_MAX :: 2147483647;
+__DARWIN_WCHAR_MIN :: -0x7fffffff - 1;
+__DARWIN_WEOF :: cast,trunc(s32) -1;
+_FORTIFY_SOURCE :: 2;
+USER_ADDR_NULL :: cast(u64) 0x0;
 
 #if CPU == .X64 {
-    // Platform: iPhoneSimulator
-    __DARWIN_ONLY_64_BIT_INO_T :: 1;
     FP_PREC_24B :: 0x0;
     FP_PREC_53B :: 2;
     FP_PREC_64B :: 3;
@@ -41,12 +73,12 @@ __has_safe_buffers :: 1;
     FP_RND_DOWN :: 1;
     FP_RND_UP :: 2;
     FP_CHOP :: 3;
-    FP_STATE_BYTES :: 512; // number of chars worth of data from `fpu_fcw`
+    FP_STATE_BYTES :: 512;
     _X86_INSTRUCTION_STATE_MAX_INSN_BYTES :: 2448 - 64 - 4;
     _X86_INSTRUCTION_STATE_CACHELINE_SIZE :: 64;
     __LASTBRANCH_MAX :: 32;
-    MAXPHYS :: 128 * 1024; // max raw I/O transfer size
-    NMBCLUSTERS :: (1024 * 1024) / MCLBYTES; // cl map size: 1MB
+    MAXPHYS :: 128 * 1024;
+    NMBCLUSTERS :: (1024 * 1024) / MCLBYTES;
 
     __darwin_i386_thread_state :: struct {
         __eax: u32 #align 4;
@@ -602,10 +634,8 @@ __has_safe_buffers :: 1;
 
     kern_return_t :: s32;
 } else {
-    // Platform: iPhoneOS
-    __DARWIN_ONLY_64_BIT_INO_T :: 1;
     __DARWIN_OPAQUE_ARM_THREAD_STATE64 :: 0x0;
-    MAXPHYS :: 64 * 1024; // max raw I/O transfer size
+    MAXPHYS :: 64 * 1024;
 
     __darwin_arm_exception_state :: struct {
         __exception: u32 #align 4;
@@ -755,239 +785,154 @@ __has_safe_buffers :: 1;
     }
 }
 
-__DARWIN_ONLY_UNIX_CONFORMANCE :: 1;
-__DARWIN_ONLY_VERS_1050 :: 1;
-__DARWIN_UNIX03 :: 1;
-__DARWIN_64_BIT_INO_T :: 1;
-__DARWIN_VERS_1050 :: 1;
-__DARWIN_NON_CANCELABLE :: 0x0;
-__DARWIN_SUF_EXTSN :: "$DARWIN_EXTSN";
-// Set a single macro which will always be defined and can be used to determine the appropriate
-// namespace. For POSIX, these values will correspond to `_POSIX_C_SOURCE` value. Currently there
-// are two additional levels corresponding to ANSI (`_ANSI_SOURCE`) and Darwin extensions
-// (`_DARWIN_C_SOURCE`)
-__DARWIN_C_ANSI :: 0x1000;
-__DARWIN_C_FULL :: 900000;
-__DARWIN_C_LEVEL :: __DARWIN_C_FULL;
-__STDC_WANT_LIB_EXT1__ :: 1;
-__DARWIN_NO_LONG_LONG :: 0x0;
-_DARWIN_FEATURE_64_BIT_INODE :: 1;
-_DARWIN_FEATURE_ONLY_64_BIT_INODE :: 1;
-_DARWIN_FEATURE_ONLY_VERS_1050 :: 1;
-_DARWIN_FEATURE_ONLY_UNIX_CONFORMANCE :: 1;
-_DARWIN_FEATURE_UNIX_CONFORMANCE :: 3;
-// We intentionally define to nothing pointer attributes which do not have an impact on the ABI.
-// `__indexable` and `__bidi_indexable` are not defined because of the ABI incompatibility that
-// makes the diagnostic preferable.
-__has_ptrcheck :: 0x0;
-__DARWIN_NULL :: cast(*void) 0x0;
-__PTHREAD_SIZE__ :: 8176;
-__PTHREAD_ATTR_SIZE__ :: 56;
-__PTHREAD_MUTEXATTR_SIZE__ :: 8;
-__PTHREAD_MUTEX_SIZE__ :: 56;
-__PTHREAD_CONDATTR_SIZE__ :: 8;
-__PTHREAD_COND_SIZE__ :: 40;
-__PTHREAD_ONCE_SIZE__ :: 8;
-__PTHREAD_RWLOCK_SIZE__ :: 192;
-__PTHREAD_RWLOCKATTR_SIZE__ :: 16;
-__DARWIN_WCHAR_MAX :: 2147483647;
-__DARWIN_WCHAR_MIN :: -0x7fffffff - 1;
-__DARWIN_WEOF :: cast,trunc(s32) -1;
-_FORTIFY_SOURCE :: 2; // on by default
-USER_ADDR_NULL :: cast(u64) 0x0;
-// Define the order of 32-bit words in 64-bit words.
 _QUAD_HIGHWORD :: 1;
 _QUAD_LOWWORD :: 0x0;
-// Definitions for byte order, according to byte significance from low address to high.
 __DARWIN_LITTLE_ENDIAN :: 1234;
-__DARWIN_BIG_ENDIAN :: 4321; // MSB first: 68000, ibm, net
-__DARWIN_PDP_ENDIAN :: 3412; // LSB first in word, MSW first in long
+__DARWIN_BIG_ENDIAN :: 4321;
+__DARWIN_PDP_ENDIAN :: 3412;
 LITTLE_ENDIAN :: __DARWIN_LITTLE_ENDIAN;
 BIG_ENDIAN :: __DARWIN_BIG_ENDIAN;
 PDP_ENDIAN :: __DARWIN_PDP_ENDIAN;
 __DARWIN_BYTE_ORDER :: __DARWIN_LITTLE_ENDIAN;
 BYTE_ORDER :: __DARWIN_BYTE_ORDER;
-SEEK_SET :: 0x0; // set file offset to offset
-SEEK_CUR :: 1; // set file offset to current plus offset
-SEEK_END :: 2; // set file offset to EOF plus offset
-SEEK_HOLE :: 3; // set file offset to the start of the next hole greater than or equal to the supplied offset
-SEEK_DATA :: 4; // set file offset to the start of the next non-hole file region greater than or equal to the supplied offset
+SEEK_SET :: 0x0;
+SEEK_CUR :: 1;
+SEEK_END :: 2;
+SEEK_HOLE :: 3;
+SEEK_DATA :: 4;
 _POSIX_VDISABLE :: cast(u8) (0xff);
 ARG_MAX :: 256 * 1024;
-CHILD_MAX :: 266; // max simultaneous processes
-GID_MAX :: 2147483647; // max value for a [gid_t] (2^31-2)
-LINK_MAX :: 32767; // max file link count
-MAX_CANON :: 1024; // max bytes in term canon input line
-MAX_INPUT :: 1024; // max bytes in terminal input
-// **Note:** Many filesystems (including HFS & APFS) may support names longer than `NAME_MAX` bytes.
-// See manpage for `getdirentries` and `readdir` for details.
+CHILD_MAX :: 266;
+GID_MAX :: 2147483647;
+LINK_MAX :: 32767;
+MAX_CANON :: 1024;
+MAX_INPUT :: 1024;
 NAME_MAX :: 255;
-NGROUPS_MAX :: 16; // max supplemental group id's
-UID_MAX :: 2147483647; // max value for a [uid_t] (2^31-2)
-OPEN_MAX :: 10240; // max open files per process - todo, make a config option?
-PATH_MAX :: 1024; // max bytes in pathname
-PIPE_BUF :: 512; // max bytes for atomic pipe writes
-BC_BASE_MAX :: 99; // max ibase/obase values in bc(1)
-BC_DIM_MAX :: 2048; // max array elements in bc(1)
-BC_SCALE_MAX :: 99; // max scale value in bc(1)
-BC_STRING_MAX :: 1000; // max const string length in bc(1)
-CHARCLASS_NAME_MAX :: 14; // max character class name size
-COLL_WEIGHTS_MAX :: 2; // max weights for order keyword
+NGROUPS_MAX :: 16;
+UID_MAX :: 2147483647;
+OPEN_MAX :: 10240;
+PATH_MAX :: 1024;
+PIPE_BUF :: 512;
+BC_BASE_MAX :: 99;
+BC_DIM_MAX :: 2048;
+BC_SCALE_MAX :: 99;
+BC_STRING_MAX :: 1000;
+CHARCLASS_NAME_MAX :: 14;
+COLL_WEIGHTS_MAX :: 2;
 EQUIV_CLASS_MAX :: 2;
-EXPR_NEST_MAX :: 32; // max expressions nested in expr(1)
-LINE_MAX :: 2048; // max bytes in an input line
-RE_DUP_MAX :: 255; // max RE's in interval notation
-NZERO :: 20; // default priority `[XSI]`
+EXPR_NEST_MAX :: 32;
+LINE_MAX :: 2048;
+RE_DUP_MAX :: 255;
+NZERO :: 20;
 __DARWIN_FD_SETSIZE :: 1024;
-__DARWIN_NBBY :: 8; // bits in a byte
-__DARWIN_NFDBITS :: 32; // bits per mask
+__DARWIN_NBBY :: 8;
+__DARWIN_NFDBITS :: 32;
 FD_SETSIZE :: __DARWIN_FD_SETSIZE;
-O_SYNC :: 0x0080; // synch I/O file integrity
-O_DSYNC :: 0x400000; // synch I/O data integrity
-// File type
+O_SYNC :: 0x0080;
+O_DSYNC :: 0x400000;
 S_IFMT :: 0xf000;
-S_IFIFO :: 0x1000; // `[XSI]` named pipe (fifo)
-S_IFCHR :: 0x2000; // `[XSI]` character special
-S_IFDIR :: 0x4000; // `[XSI]` directory
-S_IFBLK :: 0x6000; // `[XSI]` block special
-S_IFREG :: 0x8000; // `[XSI]` regular
-S_IFLNK :: 0xa000; // `[XSI]` symbolic link
-S_IFSOCK :: 0xc000; // `[XSI]` socket
-S_IFWHT :: 0xe000; // OBSOLETE: whiteout
-// Read, write, execute/search by owner
+S_IFIFO :: 0x1000;
+S_IFCHR :: 0x2000;
+S_IFDIR :: 0x4000;
+S_IFBLK :: 0x6000;
+S_IFREG :: 0x8000;
+S_IFLNK :: 0xa000;
+S_IFSOCK :: 0xc000;
+S_IFWHT :: 0xe000;
 S_IRWXU :: 0x1c0;
-S_IRUSR :: 0x100; // `[XSI]` R for owner
-S_IWUSR :: 0x80; // `[XSI]` W for owner
-S_IXUSR :: 0x40; // `[XSI]` X for owner
-// Read, write, execute/search by group
+S_IRUSR :: 0x100;
+S_IWUSR :: 0x80;
+S_IXUSR :: 0x40;
 S_IRWXG :: 0x38;
-S_IRGRP :: 0x20; // `[XSI]` R for group
-S_IWGRP :: 0x10; // `[XSI]` W for group
-S_IXGRP :: 0x8; // `[XSI]` X for group
-// Read, write, execute/search by others
+S_IRGRP :: 0x20;
+S_IWGRP :: 0x10;
+S_IXGRP :: 0x8;
 S_IRWXO :: 0x7;
-S_IROTH :: 0x4; // `[XSI]` R for other
-S_IWOTH :: 0x2; // `[XSI]` W for other
-S_IXOTH :: 0x1; // `[XSI]` X for other
-S_ISUID :: 0x800; // `[XSI]` set user id on execution
-S_ISGID :: 0x400; // `[XSI]` set group id on execution
-S_ISVTX :: 0x200; // `[XSI]` directory restrcted delete
-S_ISTXT :: S_ISVTX; // sticky bit: not supported
-S_IREAD :: S_IRUSR; // backward compatability
-S_IWRITE :: S_IWUSR; // backward compatability
-S_IEXEC :: S_IXUSR; // backward compatability
-NBBY :: __DARWIN_NBBY; // bits in a byte
-NFDBITS :: __DARWIN_NFDBITS; // bits per mask
-// Round p (pointer or byte index) up to a correctly-aligned value for all data types (int, long,
-// ...). The result is unsigned int and must be cast to any desired pointer type.
+S_IROTH :: 0x4;
+S_IWOTH :: 0x2;
+S_IXOTH :: 0x1;
+S_ISUID :: 0x800;
+S_ISGID :: 0x400;
+S_ISVTX :: 0x200;
+S_ISTXT :: S_ISVTX;
+S_IREAD :: S_IRUSR;
+S_IWRITE :: S_IWUSR;
+S_IEXEC :: S_IXUSR;
+NBBY :: __DARWIN_NBBY;
+NFDBITS :: __DARWIN_NFDBITS;
 __DARWIN_ALIGNBYTES :: 7;
 __DARWIN_ALIGNBYTES32 :: 3;
-BSD :: 199506; // System version (year & month).
+BSD :: 199506;
 BSD4_3 :: 1;
 BSD4_4 :: 1;
-NeXTBSD :: 1995064; // [NeXTBSD] version (year, month, release)
-NeXTBSD4_0 :: 0x0; // [NeXTBSD] 4.0
-MAXCOMLEN :: 16; // max command name remembered
-MAXINTERP :: 64; // max interpreter file name length
-MAXLOGNAME :: 255; // max login name length
-MAXUPRC :: CHILD_MAX; // max simultaneous processes
-NCARGS :: ARG_MAX; // max bytes for an exec function
-NGROUPS :: NGROUPS_MAX; // max number groups
-NOFILE :: 256; // default max open files per process
-NOGROUP :: 65535; // marker for empty group set member
-MAXHOSTNAMELEN :: 256; // max hostname size
-MAXDOMNAMELEN :: 256; // maximum domain name length
-// Round p (pointer or byte index) up to a correctly-aligned value for all data types (int, long,
-// ...). The result is unsigned int and must be cast to any desired pointer type.
+NeXTBSD :: 1995064;
+NeXTBSD4_0 :: 0x0;
+MAXCOMLEN :: 16;
+MAXINTERP :: 64;
+MAXLOGNAME :: 255;
+MAXUPRC :: CHILD_MAX;
+NCARGS :: ARG_MAX;
+NGROUPS :: NGROUPS_MAX;
+NOFILE :: 256;
+NOGROUP :: 65535;
+MAXHOSTNAMELEN :: 256;
+MAXDOMNAMELEN :: 256;
 ALIGNBYTES :: __DARWIN_ALIGNBYTES;
-NBPG :: 4096; // bytes/page
-PGOFSET :: NBPG - 1; // byte offset into page
-PGSHIFT :: 12; // LOG2(NBPG)
+NBPG :: 4096;
+PGOFSET :: NBPG - 1;
+PGSHIFT :: 12;
 DEV_BSIZE :: 512;
-DEV_BSHIFT :: 9; // log2([DEV_BSIZE])
+DEV_BSHIFT :: 9;
 BLKDEV_IOSIZE :: 2048;
 CLSIZE :: 1;
 CLSIZELOG2 :: 0x0;
-// Constants related to network buffer management. MCLBYTES must be no larger than CLBYTES (the
-// software page size), and, on machines that exchange pages of input or output buffers with mbuf
-// clusters (`MAPPED_MBUFS`), MCLBYTES must also be an integral multiple of the hardware page size.
 MSIZESHIFT :: 8;
-MSIZE :: 1 << MSIZESHIFT; // size of an mbuf
-MCLSHIFT :: 11; // 2048
-MCLBYTES :: 1 << MCLSHIFT; // size of an mbuf cluster
-MBIGCLSHIFT :: 12; // 4096
-MBIGCLBYTES :: 1 << MBIGCLSHIFT; // size of a big cluster
-M16KCLSHIFT :: 14; // 16384
-M16KCLBYTES :: 1 << M16KCLSHIFT; // size of a jumbo cluster
+MSIZE :: 1 << MSIZESHIFT;
+MCLSHIFT :: 11;
+MCLBYTES :: 1 << MCLSHIFT;
+MBIGCLSHIFT :: 12;
+MBIGCLBYTES :: 1 << MBIGCLSHIFT;
+M16KCLSHIFT :: 14;
+M16KCLBYTES :: 1 << M16KCLSHIFT;
 MCLOFSET :: MCLBYTES - 1;
-// Priorities. Note that with 32 run queues, differences less than 4 are insignificant.
 PSWP :: 0x0;
 PVM :: 4;
 PINOD :: 8;
 PRIBIO :: 16;
 PVFS :: 20;
-PZERO :: 22; // No longer magic, shouldn't be here. XXX
+PZERO :: 22;
 PSOCK :: 24;
 PWAIT :: 32;
 PLOCK :: 36;
 PPAUSE :: 40;
 PUSER :: 50;
-MAXPRI :: 127; // Priorities range from 0 through MAXPRI.
+MAXPRI :: 127;
 PRIMASK :: 0x0ff;
-PCATCH :: 0x100; // OR'd with pri for tsleep to check signals
-PTTYBLOCK :: 0x200; // for tty SIGTTOU and SIGTTIN blocking
-PDROP :: 0x400; // OR'd with pri to stop re-aquistion of mutex upon wakeup
-PSPIN :: 0x800; // OR'd with pri to require mutex in spin mode upon wakeup
-NBPW :: 4; // number of bytes per word (integer)
-CMASK :: 0x12; // default file mask: [S_IWGRP]|[S_IWOTH]
-NODEV :: cast,trunc(s32) (-1); // non-existent device
-// Clustering of hardware pages on machines with ridiculously small page sizes is done here. The
-// paging subsystem deals with units of CLSIZE pte's describing NBPG (from machine/param.h) pages
-// each.
+PCATCH :: 0x100;
+PTTYBLOCK :: 0x200;
+PDROP :: 0x400;
+PSPIN :: 0x800;
+NBPW :: 4;
+CMASK :: 0x12;
+NODEV :: cast,trunc(s32) (-1);
 CLBYTES :: CLSIZE * NBPG;
-CLOFSET :: CLSIZE * NBPG - 1; // for clusters, like PGOFSET
+CLOFSET :: CLSIZE * NBPG - 1;
 CLOFF :: CLOFSET;
 CLSHIFT :: PGSHIFT + CLSIZELOG2;
-CBLOCK :: 64; // Clist block size, must be a power of 2.
-CBQSIZE :: CBLOCK / NBBY; // Quote bytes/cblock - can do better.
-// Data chars/clist.
+CBLOCK :: 64;
+CBQSIZE :: CBLOCK / NBBY;
 CBSIZE :: 48;
-CROUND :: CBLOCK - 1; // Clist rounding.
-// File system parameters and macros.
-//
-// The file system is made out of blocks of at most MAXPHYS units, with smaller units (fragments)
-// only in the last direct block. MAXBSIZE primarily determines the size of buffers in the buffer
-// pool. It may be made larger than MAXPHYS without any effect on existing file systems; however
-// making it smaller may make some file systems unmountable. We set this to track the value of
-// `MAX_UPL_TRANSFER_BYTES` from osfmk/mach/memory_object_types.h to bound it at the maximum UPL
-// size.
+CROUND :: CBLOCK - 1;
 MAXBSIZE :: 256 * 4096;
 MAXPHYSIO :: MAXPHYS;
 MAXFRAG :: 8;
 MAXPHYSIO_WIRED :: 16 * 1024 * 1024;
-// MAXPATHLEN defines the longest permissable path length after expanding symbolic links. It is used
-// to allocate a temporary buffer from the buffer pool in which to do the name expansion, hence
-// should be a power of two, and must be less than or equal to MAXBSIZE. MAXSYMLINKS defines the
-// maximum number of symbolic links that may be expanded in a path name. It should be set high
-// enough to allow all legitimate uses, but halt infinite loops reasonably quickly.
 MAXPATHLEN :: PATH_MAX;
 MAXSYMLINKS :: 32;
-// Scale factor for scaled integers used to count %cpu time and load avgs.
-//
-// The number of CPU `tick's that map to a unique `%age' can be expressed by the formula (1 / (2 ^
-// (FSHIFT - 11))). The maximum load average that can be calculated (assuming 32 bits) can be
-// closely approximated using the formula (2 ^ (2 * (16 - FSHIFT))) for (FSHIFT < 15).
-//
-// For the scheduler to maintain a 1:1 mapping of CPU `tick` to `%age`, FSHIFT must be at least 11;
-// this gives us a maximum load avg of ~1024.
 FSHIFT :: 11;
 FSCALE :: 1 << FSHIFT;
 TRUE :: 1;
 FALSE :: 0x0;
-// `MACH_PORT_NULL` is a legal value that can be carried in messages. It indicates the absence of
-// any port or port rights. (A port argument keeps the message from being "simple", even if the
-// value is `MACH_PORT_NULL`.) The value [MACH_PORT_DEAD] is also a legal value that can be carried
-// in messages. It indicates that a port right was present, but it died.
 MACH_PORT_NULL :: 0x0;
 MACH_PORT_DEAD :: cast(u32) (0xffffffff);
 MACH_PORT_RIGHT_SEND :: cast(u32) 0x0;
@@ -995,29 +940,25 @@ MACH_PORT_RIGHT_RECEIVE :: cast(u32) 1;
 MACH_PORT_RIGHT_SEND_ONCE :: cast(u32) 2;
 MACH_PORT_RIGHT_PORT_SET :: cast(u32) 3;
 MACH_PORT_RIGHT_DEAD_NAME :: cast(u32) 4;
-MACH_PORT_RIGHT_LABELH :: cast(u32) 5; // obsolete right
-MACH_PORT_RIGHT_NUMBER :: cast(u32) 6; // right not implemented
+MACH_PORT_RIGHT_LABELH :: cast(u32) 5;
+MACH_PORT_RIGHT_NUMBER :: cast(u32) 6;
 MACH_PORT_TYPE_NONE :: cast(u32) 0x0;
 MACH_PORT_TYPE_SEND :: 65536;
 MACH_PORT_TYPE_RECEIVE :: 131072;
 MACH_PORT_TYPE_SEND_ONCE :: 262144;
 MACH_PORT_TYPE_PORT_SET :: 524288;
 MACH_PORT_TYPE_DEAD_NAME :: 1048576;
-MACH_PORT_TYPE_LABELH :: 2097152; // obsolete
-// Dummy type bits that mach_port_type/mach_port_names can return.
+MACH_PORT_TYPE_LABELH :: 2097152;
 MACH_PORT_TYPE_DNREQUEST :: cast(u32) (0x80000000);
 MACH_PORT_TYPE_SPREQUEST :: 0x40000000;
 MACH_PORT_TYPE_SPREQUEST_DELAYED :: 0x20000000;
-// Convenient combinations.
 MACH_PORT_TYPE_SEND_RECEIVE :: MACH_PORT_TYPE_SEND | MACH_PORT_TYPE_RECEIVE;
 MACH_PORT_TYPE_SEND_RIGHTS :: MACH_PORT_TYPE_SEND | MACH_PORT_TYPE_SEND_ONCE;
 MACH_PORT_TYPE_PORT_RIGHTS :: MACH_PORT_TYPE_SEND_RIGHTS | MACH_PORT_TYPE_RECEIVE;
 MACH_PORT_TYPE_PORT_OR_DEAD :: MACH_PORT_TYPE_PORT_RIGHTS | MACH_PORT_TYPE_DEAD_NAME;
 MACH_PORT_TYPE_ALL_RIGHTS :: MACH_PORT_TYPE_PORT_OR_DEAD | MACH_PORT_TYPE_PORT_SET;
-// Are there outstanding send rights for a given port?
 MACH_PORT_SRIGHTS_NONE :: 0x0;
-MACH_PORT_SRIGHTS_PRESENT :: 1; // srights
-// System-wide values for setting queue limits on a port
+MACH_PORT_SRIGHTS_PRESENT :: 1;
 MACH_PORT_QLIMIT_ZERO :: 0x0;
 MACH_PORT_QLIMIT_BASIC :: 5;
 MACH_PORT_QLIMIT_SMALL :: 16;
@@ -1026,7 +967,6 @@ MACH_PORT_QLIMIT_KERNEL :: 65534;
 MACH_PORT_QLIMIT_MIN :: MACH_PORT_QLIMIT_ZERO;
 MACH_PORT_QLIMIT_DEFAULT :: MACH_PORT_QLIMIT_BASIC;
 MACH_PORT_QLIMIT_MAX :: MACH_PORT_QLIMIT_LARGE;
-// Possible values for `mps_flags` (part of [mach_port_status_t])
 MACH_PORT_STATUS_FLAG_TEMPOWNER :: 0x01;
 MACH_PORT_STATUS_FLAG_GUARDED :: 0x02;
 MACH_PORT_STATUS_FLAG_STRICT_GUARD :: 0x04;
@@ -1035,192 +975,112 @@ MACH_PORT_STATUS_FLAG_REVIVE :: 0x10;
 MACH_PORT_STATUS_FLAG_TASKPTR :: 0x20;
 MACH_PORT_STATUS_FLAG_GUARD_IMMOVABLE_RECEIVE :: 0x40;
 MACH_PORT_STATUS_FLAG_NO_GRANT :: 0x80;
-MACH_PORT_LIMITS_INFO :: 1; // uses [mach_port_limits_t]
-MACH_PORT_RECEIVE_STATUS :: 2; // uses [mach_port_status_t]
-MACH_PORT_DNREQUESTS_SIZE :: 3; // info is int
-MACH_PORT_TEMPOWNER :: 4; // indicates receive right will be reassigned to another task
-MACH_PORT_IMPORTANCE_RECEIVER :: 5; // indicates recieve right accepts priority donation
-MACH_PORT_DENAP_RECEIVER :: 6; // indicates receive right accepts de-nap donation
-MACH_PORT_INFO_EXT :: 7; // uses [mach_port_info_ext_t]
-MACH_PORT_GUARD_INFO :: 8; // asserts if the strict guard value is correct
-MACH_PORT_SERVICE_THROTTLED :: 9; // info is an integer that indicates if service port is throttled or not
+MACH_PORT_LIMITS_INFO :: 1;
+MACH_PORT_RECEIVE_STATUS :: 2;
+MACH_PORT_DNREQUESTS_SIZE :: 3;
+MACH_PORT_TEMPOWNER :: 4;
+MACH_PORT_IMPORTANCE_RECEIVER :: 5;
+MACH_PORT_DENAP_RECEIVER :: 6;
+MACH_PORT_INFO_EXT :: 7;
+MACH_PORT_GUARD_INFO :: 8;
+MACH_PORT_SERVICE_THROTTLED :: 9;
 MACH_PORT_LIMITS_INFO_COUNT :: 1;
 MACH_PORT_RECEIVE_STATUS_COUNT :: 10;
 MACH_PORT_DNREQUESTS_SIZE_COUNT :: 1;
 MACH_PORT_INFO_EXT_COUNT :: 17;
 MACH_PORT_GUARD_INFO_COUNT :: 2;
 MACH_PORT_SERVICE_THROTTLED_COUNT :: 1;
-// Structure used to pass information about the service port
 MACH_SERVICE_PORT_INFO_STRING_NAME_MAX_BUF_LEN :: 255;
 MACH_SERVICE_PORT_INFO_COUNT :: 0;
-// Flags for [mach_port_options] (used for invocation of `mach_port_construct`). Indicates
-// attributes to be set for the newly allocated port.
 MPO_CONTEXT_AS_GUARD :: 0x01;
-MPO_QLIMIT :: 0x02; // Set qlimit for the port msg queue
-MPO_TEMPOWNER :: 0x04; // Set the tempowner bit of the port
-MPO_IMPORTANCE_RECEIVER :: 0x08; // Mark the port as importance receiver
-MPO_INSERT_SEND_RIGHT :: 0x10; // Insert a send right for the port
-MPO_STRICT :: 0x20; // Apply strict guarding for port
-MPO_DENAP_RECEIVER :: 0x40; // Mark the port as App de-nap receiver
-MPO_IMMOVABLE_RECEIVE :: 0x80; // Mark the port as immovable; protected by the guard context
-MPO_FILTER_MSG :: 0x100; // Allow message filtering
-MPO_TG_BLOCK_TRACKING :: 0x200; // Track blocking relationship for thread group during sync IPC
-MPO_SERVICE_PORT :: 0x400; // Create a service port with the given name; should be used only by launchd
-MPO_CONNECTION_PORT :: 0x800; // Derive new peer connection port from a given service port
-MPO_REPLY_PORT :: 0x1000; // Designate port as a reply port.
-MPO_ENFORCE_REPLY_PORT_SEMANTICS :: 0x2000; // When talking to this port, local port of mach msg needs to follow reply port semantics.
-MPO_PROVISIONAL_REPLY_PORT :: 0x4000; // Designate port as a provisional reply port.
-MPO_EXCEPTION_PORT :: 0x8000; // Used for hardened exceptions - immovable
-// `EXC_GUARD` represents a guard violation for both mach ports and file descriptors. `GUARD_TYPE_`
-// is used to differentiate among them.
+MPO_QLIMIT :: 0x02;
+MPO_TEMPOWNER :: 0x04;
+MPO_IMPORTANCE_RECEIVER :: 0x08;
+MPO_INSERT_SEND_RIGHT :: 0x10;
+MPO_STRICT :: 0x20;
+MPO_DENAP_RECEIVER :: 0x40;
+MPO_IMMOVABLE_RECEIVE :: 0x80;
+MPO_FILTER_MSG :: 0x100;
+MPO_TG_BLOCK_TRACKING :: 0x200;
+MPO_SERVICE_PORT :: 0x400;
+MPO_CONNECTION_PORT :: 0x800;
+MPO_REPLY_PORT :: 0x1000;
+MPO_ENFORCE_REPLY_PORT_SEMANTICS :: 0x2000;
+MPO_PROVISIONAL_REPLY_PORT :: 0x4000;
+MPO_EXCEPTION_PORT :: 0x8000;
 GUARD_TYPE_MACH_PORT :: 0x1;
 MAX_FATAL_kGUARD_EXC_CODE :: 128;
 MAX_OPTIONAL_kGUARD_EXC_CODE :: 524288;
-// Mach port guard flags.
 MPG_FLAGS_NONE :: 0x00;
-// These flags are used as bits in the subcode of `kGUARD_EXC_STRICT_REPLY` exceptions.
 MPG_FLAGS_STRICT_REPLY_INVALID_REPLY_DISP :: 0x01 << 56;
 MPG_FLAGS_STRICT_REPLY_INVALID_REPLY_PORT :: 0x02 << 56;
 MPG_FLAGS_STRICT_REPLY_INVALID_VOUCHER :: 0x04 << 56;
 MPG_FLAGS_STRICT_REPLY_NO_BANK_ATTR :: 0x08 << 56;
 MPG_FLAGS_STRICT_REPLY_MISMATCHED_PERSONA :: 0x10 << 56;
 MPG_FLAGS_STRICT_REPLY_MASK :: cast(u64) (0xff00000000000000);
-// These flags are used as bits in the subcode of `kGUARD_EXC_MOD_REFS` exceptions.
 MPG_FLAGS_MOD_REFS_PINNED_DEALLOC :: 0x01 << 56;
 MPG_FLAGS_MOD_REFS_PINNED_DESTROY :: 0x02 << 56;
 MPG_FLAGS_MOD_REFS_PINNED_COPYIN :: 0x04 << 56;
-// These flags are used as bits in the subcode of `kGUARD_EXC_IMMOVABLE` exceptions.
 MPG_FLAGS_IMMOVABLE_PINNED :: 0x01 << 56;
-// Flags for `mach_port_guard_with_flags`. These flags extend the attributes associated with a
-// guarded port.
 MPG_STRICT :: 0x01;
-MPG_IMMOVABLE_RECEIVE :: 0x02; // Receive right cannot be moved out of the space
+MPG_IMMOVABLE_RECEIVE :: 0x02;
 KERN_SUCCESS :: 0x0;
 KERN_INVALID_ADDRESS :: 1;
-// Specified address is not currently valid.
 KERN_PROTECTION_FAILURE :: 2;
-// Specified memory is valid, but does not permit the required forms of access.
 KERN_NO_SPACE :: 3;
-// The address range specified is already in use, or no address range of the size specified could be
-// found.
 KERN_INVALID_ARGUMENT :: 4;
-// The function requested was not applicable to this type of argument, or an argument is invalid
 KERN_FAILURE :: 5;
-// The function could not be performed. A catch-all.
 KERN_RESOURCE_SHORTAGE :: 6;
-// A system resource could not be allocated to fulfill this request. This failure may not be
-// permanent.
 KERN_NOT_RECEIVER :: 7;
-// The task in question does not hold receive rights for the port argument.
 KERN_NO_ACCESS :: 8;
-// Bogus access restriction.
 KERN_MEMORY_FAILURE :: 9;
-// During a page fault, the target address refers to a memory object that has been destroyed. This
-// failure is permanent.
 KERN_MEMORY_ERROR :: 10;
-// During a page fault, the memory object indicated that the data could not be returned. This
-// failure may be temporary; future attempts to access this same data may succeed, as defined by the
-// memory object.
 KERN_ALREADY_IN_SET :: 11;
-// The receive right is already a member of the portset.
 KERN_NOT_IN_SET :: 12;
-// The receive right is not a member of a port set.
 KERN_NAME_EXISTS :: 13;
-// The name already denotes a right in the task.
 KERN_ABORTED :: 14;
-// The operation was aborted. Ipc code will catch this and reflect it as a message error.
 KERN_INVALID_NAME :: 15;
-// The name doesn't denote a right in the task.
 KERN_INVALID_TASK :: 16;
-// Target task isn't an active task.
 KERN_INVALID_RIGHT :: 17;
-// The name denotes a right, but not an appropriate right.
 KERN_INVALID_VALUE :: 18;
-// A blatant range error.
 KERN_UREFS_OVERFLOW :: 19;
-// Operation would overflow limit on user-references.
 KERN_INVALID_CAPABILITY :: 20;
-// The supplied (port) capability is improper.
 KERN_RIGHT_EXISTS :: 21;
-// The task already has send or receive rights for the port under another name.
 KERN_INVALID_HOST :: 22;
-// Target host isn't actually a host.
 KERN_MEMORY_PRESENT :: 23;
-// An attempt was made to supply "precious" data for memory that is already present in a memory
-// object.
 KERN_MEMORY_DATA_MOVED :: 24;
-// A page was requested of a memory manager via `memory_object_data_request` for an object using a
-// `MEMORY_OBJECT_COPY_CALL` strategy, with the `VM_PROT_WANTS_COPY` flag being used to specify that
-// the page desired is for a copy of the object, and the memory manager has detected the page was
-// pushed into a copy of the object while the kernel was walking the shadow chain from the copy to
-// the object. This error code is delivered via `memory_object_data_error` and is handled by the
-// kernel (it forces the kernel to restart the fault). It will not be seen by users.
 KERN_MEMORY_RESTART_COPY :: 25;
-// A strategic copy was attempted of an object upon which a quicker copy is now possible. The caller
-// should retry the copy using `vm_object_copy_quickly`. This error code is seen only by the kernel.
 KERN_INVALID_PROCESSOR_SET :: 26;
-// An argument applied to assert processor set privilege was not a processor set control port.
 KERN_POLICY_LIMIT :: 27;
-// The specified scheduling attributes exceed the thread's limits.
 KERN_INVALID_POLICY :: 28;
-// The specified scheduling policy is not currently enabled for the processor set.
 KERN_INVALID_OBJECT :: 29;
-// The external memory manager failed to initialize the memory object.
 KERN_ALREADY_WAITING :: 30;
-// A thread is attempting to wait for an event for which there is already a waiting thread.
 KERN_DEFAULT_SET :: 31;
-// An attempt was made to destroy the default processor set.
 KERN_EXCEPTION_PROTECTED :: 32;
-// An attempt was made to fetch an exception port that is protected, or to abort a thread while
-// processing a protected exception.
 KERN_INVALID_LEDGER :: 33;
-// A ledger was required but not supplied.
 KERN_INVALID_MEMORY_CONTROL :: 34;
-// The port was not a memory cache control port.
 KERN_INVALID_SECURITY :: 35;
-// An argument supplied to assert security privilege was not a host security port.
 KERN_NOT_DEPRESSED :: 36;
-// `thread_depress_abort` was called on a thread which was not currently depressed.
 KERN_TERMINATED :: 37;
-// Object has been terminated and is no longer available
 KERN_LOCK_SET_DESTROYED :: 38;
-// Lock set has been destroyed and is no longer available.
 KERN_LOCK_UNSTABLE :: 39;
-// The thread holding the lock terminated before releasing the lock
 KERN_LOCK_OWNED :: 40;
-// The lock is already owned by another thread
 KERN_LOCK_OWNED_SELF :: 41;
-// The lock is already owned by the calling thread
 KERN_SEMAPHORE_DESTROYED :: 42;
-// Semaphore has been destroyed and is no longer available.
 KERN_RPC_SERVER_TERMINATED :: 43;
-// Return from RPC indicating the target server was terminated before it successfully replied
 KERN_RPC_TERMINATE_ORPHAN :: 44;
-// Terminate an orphaned activation.
 KERN_RPC_CONTINUE_ORPHAN :: 45;
-// Allow an orphaned activation to continue executing.
 KERN_NOT_SUPPORTED :: 46;
-// Empty thread activation (No thread linked to it)
 KERN_NODE_DOWN :: 47;
-// Remote node down or inaccessible.
 KERN_NOT_WAITING :: 48;
-// A signalled thread was not actually waiting.
 KERN_OPERATION_TIMED_OUT :: 49;
-// Some thread-oriented operation (`semaphore_wait`) timed out
 KERN_CODESIGN_ERROR :: 50;
-// During a page fault, indicates that the page was rejected as a result of a signature check.
 KERN_POLICY_STATIC :: 51;
-// The requested property cannot be changed at this time.
 KERN_INSUFFICIENT_BUFFER_SIZE :: 52;
-// The provided buffer is of insufficient size for the requested data.
 KERN_DENIED :: 53;
-// Denied by security policy
 KERN_MISSING_KC :: 54;
-// The KC on which the function is operating is missing
 KERN_INVALID_KC :: 55;
-// The KC on which the function is operating is invalid
 KERN_NOT_FOUND :: 56;
-// A search or query operation did not return a result
 KERN_RETURN_MAX :: 0x100;
 PPNUM_MAX :: cast(u32) (0xffffffff);
 VM_MAP_NULL :: cast(mach_port_t) 0x0;
@@ -1229,24 +1089,20 @@ VM_MAP_READ_NULL :: cast(mach_port_t) 0x0;
 UPL_NULL :: cast(mach_port_t) 0x0;
 VM_NAMED_ENTRY_NULL :: cast(mach_port_t) 0x0;
 MACH_VM_RANGE_FLAVOR_DEFAULT :: 1;
-// Reserved clock id values for default clocks.
 SYSTEM_CLOCK :: 0x0;
 CALENDAR_CLOCK :: 1;
 REALTIME_CLOCK :: 0x0;
-// Attribute names.
 CLOCK_GET_TIME_RES :: 1;
-// 2	 * was `map_time` call resolution
 CLOCK_ALARM_CURRES :: 3;
-CLOCK_ALARM_MINRES :: 4; // minimum alarm resolution
-CLOCK_ALARM_MAXRES :: 5; // maximum alarm resolution
-NSEC_PER_USEC :: 1000; // nanoseconds per microsecond
-USEC_PER_SEC :: 1000000; // microseconds per second
-NSEC_PER_SEC :: 1000000000; // nanoseconds per second
-NSEC_PER_MSEC :: 1000000; // nanoseconds per millisecond
-// Alarm parameter defines.
+CLOCK_ALARM_MINRES :: 4;
+CLOCK_ALARM_MAXRES :: 5;
+NSEC_PER_USEC :: 1000;
+USEC_PER_SEC :: 1000000;
+NSEC_PER_SEC :: 1000000000;
+NSEC_PER_MSEC :: 1000000;
 ALRMTYPE :: 0xff;
-TIME_ABSOLUTE :: 0x00; // absolute time
-TIME_RELATIVE :: 0x01; // relative time
+TIME_ABSOLUTE :: 0x00;
+TIME_RELATIVE :: 0x01;
 TASK_NULL :: cast(mach_port_t) 0x0;
 TASK_NAME_NULL :: cast(mach_port_t) 0x0;
 TASK_INSPECT_NULL :: cast(mach_port_t) 0x0;
@@ -1276,33 +1132,29 @@ MACH_EVENTLINK_NULL :: cast(mach_port_t) 0x0;
 IPC_EVENTLINK_NULL :: cast(mach_port_t) 0x0;
 TASK_ID_TOKEN_NULL :: cast(mach_port_t) 0x0;
 KCDATA_OBJECT_NULL :: cast(mach_port_t) 0x0;
-TASK_FLAVOR_CONTROL :: 0x0; // a [task_t]
-TASK_FLAVOR_READ :: 1; // a [task_read_t]
-TASK_FLAVOR_INSPECT :: 2; // a [task_inspect_t]
-TASK_FLAVOR_NAME :: 3; // a [task_name_t]
+TASK_FLAVOR_CONTROL :: 0x0;
+TASK_FLAVOR_READ :: 1;
+TASK_FLAVOR_INSPECT :: 2;
+TASK_FLAVOR_NAME :: 3;
 TASK_FLAVOR_MAX :: TASK_FLAVOR_NAME;
-THREAD_FLAVOR_CONTROL :: 0x0; // a [thread_t]
-THREAD_FLAVOR_READ :: 1; // a [thread_read_t]
-THREAD_FLAVOR_INSPECT :: 2; // a [thread_inspect_t]
+THREAD_FLAVOR_CONTROL :: 0x0;
+THREAD_FLAVOR_READ :: 1;
+THREAD_FLAVOR_INSPECT :: 2;
 THREAD_FLAVOR_MAX :: THREAD_FLAVOR_INSPECT;
 LEDGER_ITEM_INFINITY :: cast(u32) (0xffffffff);
 LEDGER_LIMIT_INFINITY :: cast(s64) ((1 << 63) - 1);
 GRAFTDMG_SECURE_BOOT_CRYPTEX_ARGS_VERSION :: 1;
 MAX_GRAFT_ARGS_SIZE :: 512;
-// Flag values for secure_boot_cryptex_args.sbc_flags
 SBC_PRESERVE_MOUNT :: 0x0001;
-SBC_ALTERNATE_SHARED_REGION :: 0x0002; // Binaries within should use alternate shared region
-SBC_SYSTEM_CONTENT :: 0x0004; // Cryptex contains system content
-SBC_PANIC_ON_AUTHFAIL :: 0x0008; // On failure to authenticate, panic
-SBC_STRICT_AUTH :: 0x0010; // Strict authentication mode
-SBC_PRESERVE_GRAFT :: 0x0020; // Preserve graft itself until unmount
+SBC_ALTERNATE_SHARED_REGION :: 0x0002;
+SBC_SYSTEM_CONTENT :: 0x0004;
+SBC_PANIC_ON_AUTHFAIL :: 0x0008;
+SBC_STRICT_AUTH :: 0x0010;
+SBC_PRESERVE_GRAFT :: 0x0020;
 OSATOMIC_DEPRECATED :: 1;
 OSSPINLOCK_DEPRECATED :: 1;
-// The default value for an `[OSSpinLock]`.
-//
-// The convention is that unlocked is zero, locked is nonzero.
 OS_SPINLOCK_INIT :: 0x0;
-KAUTH_GUID_SIZE :: 16; // 128-bit identifier
+KAUTH_GUID_SIZE :: 16;
 
 __mbstate_t :: union {
     __mbstate8: [128] u8 #align 8;
@@ -1884,42 +1736,27 @@ graftdmg_type_t :: enum u32 {
     GRAFTDMG_CRYPTEX_PREBOOT :: PREBOOT;
     DOWNLEVEL :: cast(u32) (3);
     GRAFTDMG_CRYPTEX_DOWNLEVEL :: DOWNLEVEL;
-    // Reserved: `CRYPTEX1_AUTH_ENV_GENERIC` = 4, Reserved: `CRYPTEX1_AUTH_ENV_GENERIC_SUPPLEMENTAL` =
-    // 5,
     PDI_NONCE :: cast(u32) (6);
     GRAFTDMG_CRYPTEX_PDI_NONCE :: PDI_NONCE;
     EFFECTIVE_AP :: cast(u32) (7);
     GRAFTDMG_CRYPTEX_EFFECTIVE_AP :: EFFECTIVE_AP;
     MOBILE_ASSET :: cast(u32) (8);
     GRAFTDMG_CRYPTEX_MOBILE_ASSET :: MOBILE_ASSET;
-    // Update this when a new type is added
     MAX :: cast(u32) (8);
     GRAFTDMG_CRYPTEX_MAX :: MAX;
 }
 
 cryptex_auth_type_t :: enum u32 {
-    // Reserved: `GRAFTDMG_CRYPTEX_BOOT` = 1, Reserved: `GRAFTDMG_CRYPTEX_PREBOOT` = 2, Reserved:
-    // `GRAFTDMG_CRYPTEX_DOWNLEVEL` = 3,
     CRYPTEX1_AUTH_ENV_GENERIC :: cast(u32) (4);
     CRYPTEX1_AUTH_ENV_GENERIC_SUPPLEMENTAL :: cast(u32) (5);
     CRYPTEX_AUTH_PDI_NONCE :: cast(u32) (6);
-    // Reserved: `GRAFTDMG_CRYPTEX_EFFECTIVE_AP` = 7,
     CRYPTEX_AUTH_MOBILE_ASSET :: cast(u32) (8);
-    // Update this when a new type is added
     CRYPTEX_AUTH_MAX :: cast(u32) (8);
 }
 
 nl_item :: s32;
 
-// @const `OS_UNFAIR_LOCK_FLAG_ADAPTIVE_SPIN` This flag allows the caller of
-// `os_unfair_lock_lock_with_flags` API to spin temporarily before blocking, particularly useful
-// when the holder of the lock is on core. This should only be used for locks where the protected
-// critical section is always extremely short.
 os_unfair_lock_flags_t :: enum u32 {
-    // @const `OS_UNFAIR_LOCK_FLAG_ADAPTIVE_SPIN` This flag allows the caller of
-    // `os_unfair_lock_lock_with_flags` API to spin temporarily before blocking, particularly useful
-    // when the holder of the lock is on core. This should only be used for locks where the protected
-    // critical section is always extremely short.
     NONE :: cast(u32) (0);
     OS_UNFAIR_LOCK_FLAG_NONE :: NONE;
     ADAPTIVE_SPIN :: cast(u32) (262144);
@@ -1927,412 +1764,48 @@ os_unfair_lock_flags_t :: enum u32 {
 }
 
 OSAtomic_int64_aligned64_t :: s64;
-// Atomically adds two 32-bit values.
-//
-// This function adds the value given by ``__theAmount`` to the value in the memory location
-// referenced by ``__theValue``, storing the result back to that memory location atomically.
-//
-// Returns the new value.
 OSAtomicAdd32 :: (__theAmount: s32, __theValue: *s32) -> s32 #c_call #foreign libc;
-// Atomically adds two 32-bit values.
-//
-// This function adds the value given by ``__theAmount`` to the value in the memory location
-// referenced by ``__theValue``, storing the result back to that memory location atomically.
-//
-// ```c
-// 	This function is equivalent to {@link OSAtomicAdd32}
-// 	except that it also introduces a barrier.
-// ```
-//
-// Returns the new value.
 OSAtomicAdd32Barrier :: (__theAmount: s32, __theValue: *s32) -> s32 #c_call #foreign libc;
-// Atomically increments a 32-bit value.
-//
-// Returns the new value.
 OSAtomicIncrement32 :: (__theValue: *s32) -> s32 #c_call #foreign libc;
-// Atomically increments a 32-bit value with a barrier.
-//
-// This function is equivalent to [OSAtomicIncrement32] except that it also introduces a barrier.
-//
-// Returns the new value.
 OSAtomicIncrement32Barrier :: (__theValue: *s32) -> s32 #c_call #foreign libc;
-// Atomically decrements a 32-bit value.
-//
-// Returns the new value.
 OSAtomicDecrement32 :: (__theValue: *s32) -> s32 #c_call #foreign libc;
-// Atomically decrements a 32-bit value with a barrier.
-//
-// This function is equivalent to [OSAtomicDecrement32] except that it also introduces a barrier.
-//
-// Returns the new value.
 OSAtomicDecrement32Barrier :: (__theValue: *s32) -> s32 #c_call #foreign libc;
-// Atomically adds two 64-bit values.
-//
-// This function adds the value given by ``__theAmount`` to the value in the memory location
-// referenced by ``__theValue``, storing the result back to that memory location atomically.
-//
-// Returns the new value.
 OSAtomicAdd64 :: (__theAmount: s64, __theValue: *OSAtomic_int64_aligned64_t) -> s64 #c_call #foreign libc;
-// Atomically adds two 64-bit values with a barrier.
-//
-// This function adds the value given by ``__theAmount`` to the value in the memory location
-// referenced by ``__theValue``, storing the result back to that memory location atomically.
-//
-// ```c
-// 	This function is equivalent to {@link OSAtomicAdd64}
-// 	except that it also introduces a barrier.
-// ```
-//
-// Returns the new value.
 OSAtomicAdd64Barrier :: (__theAmount: s64, __theValue: *OSAtomic_int64_aligned64_t) -> s64 #c_call #foreign libc;
-// Atomically increments a 64-bit value.
-//
-// Returns the new value.
 OSAtomicIncrement64 :: (__theValue: *OSAtomic_int64_aligned64_t) -> s64 #c_call #foreign libc;
-// Atomically increments a 64-bit value with a barrier.
-//
-// This function is equivalent to [OSAtomicIncrement64] except that it also introduces a barrier.
-//
-// Returns the new value.
 OSAtomicIncrement64Barrier :: (__theValue: *OSAtomic_int64_aligned64_t) -> s64 #c_call #foreign libc;
-// Atomically decrements a 64-bit value.
-//
-// Returns the new value.
 OSAtomicDecrement64 :: (__theValue: *OSAtomic_int64_aligned64_t) -> s64 #c_call #foreign libc;
-// Atomically decrements a 64-bit value with a barrier.
-//
-// This function is equivalent to [OSAtomicDecrement64] except that it also introduces a barrier.
-//
-// Returns the new value.
 OSAtomicDecrement64Barrier :: (__theValue: *OSAtomic_int64_aligned64_t) -> s64 #c_call #foreign libc;
-// Atomic bitwise OR of two 32-bit values.
-//
-// This function performs the bitwise OR of the value given by ``__theMask`` with the value in the
-// memory location referenced by ``__theValue``, storing the result back to that memory location
-// atomically.
-//
-// Returns the new value.
 OSAtomicOr32 :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// Atomic bitwise OR of two 32-bit values with barrier.
-//
-// This function performs the bitwise OR of the value given by ``__theMask`` with the value in the
-// memory location referenced by ``__theValue``, storing the result back to that memory location
-// atomically.
-//
-// ```c
-// 	This function is equivalent to {@link OSAtomicOr32}
-// 	except that it also introduces a barrier.
-// ```
-//
-// Returns the new value.
 OSAtomicOr32Barrier :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// Atomic bitwise OR of two 32-bit values returning original.
-//
-// This function performs the bitwise OR of the value given by ``__theMask`` with the value in the
-// memory location referenced by ``__theValue``, storing the result back to that memory location
-// atomically.
-//
-// Returns the original value referenced by ``__theValue``.
 OSAtomicOr32Orig :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// Atomic bitwise OR of two 32-bit values returning original with barrier.
-//
-// This function performs the bitwise OR of the value given by ``__theMask`` with the value in the
-// memory location referenced by ``__theValue``, storing the result back to that memory location
-// atomically.
-//
-// ```c
-// 	This function is equivalent to {@link OSAtomicOr32Orig}
-// 	except that it also introduces a barrier.
-// ```
-//
-// Returns the original value referenced by ``__theValue``.
 OSAtomicOr32OrigBarrier :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// Atomic bitwise AND of two 32-bit values.
-//
-// This function performs the bitwise AND of the value given by ``__theMask`` with the value in the
-// memory location referenced by ``__theValue``, storing the result back to that memory location
-// atomically.
-//
-// Returns the new value.
 OSAtomicAnd32 :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// Atomic bitwise AND of two 32-bit values with barrier.
-//
-// This function performs the bitwise AND of the value given by ``__theMask`` with the value in the
-// memory location referenced by ``__theValue``, storing the result back to that memory location
-// atomically.
-//
-// ```c
-// 	This function is equivalent to {@link OSAtomicAnd32}
-// 	except that it also introduces a barrier.
-// ```
-//
-// Returns the new value.
 OSAtomicAnd32Barrier :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// Atomic bitwise AND of two 32-bit values returning original.
-//
-// This function performs the bitwise AND of the value given by ``__theMask`` with the value in the
-// memory location referenced by ``__theValue``, storing the result back to that memory location
-// atomically.
-//
-// Returns the original value referenced by ``__theValue``.
 OSAtomicAnd32Orig :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// Atomic bitwise AND of two 32-bit values returning original with barrier.
-//
-// This function performs the bitwise AND of the value given by ``__theMask`` with the value in the
-// memory location referenced by ``__theValue``, storing the result back to that memory location
-// atomically.
-//
-// ```c
-// 	This function is equivalent to {@link OSAtomicAnd32Orig}
-// 	except that it also introduces a barrier.
-// ```
-//
-// Returns the original value referenced by ``__theValue``.
 OSAtomicAnd32OrigBarrier :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// Atomic bitwise XOR of two 32-bit values.
-//
-// This function performs the bitwise XOR of the value given by ``__theMask`` with the value in the
-// memory location referenced by ``__theValue``, storing the result back to that memory location
-// atomically.
-//
-// Returns the new value.
 OSAtomicXor32 :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// Atomic bitwise XOR of two 32-bit values with barrier.
-//
-// This function performs the bitwise XOR of the value given by ``__theMask`` with the value in the
-// memory location referenced by ``__theValue``, storing the result back to that memory location
-// atomically.
-//
-// ```c
-// 	This function is equivalent to {@link OSAtomicXor32}
-// 	except that it also introduces a barrier.
-// ```
-//
-// Returns the new value.
 OSAtomicXor32Barrier :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// Atomic bitwise XOR of two 32-bit values returning original.
-//
-// This function performs the bitwise XOR of the value given by ``__theMask`` with the value in the
-// memory location referenced by ``__theValue``, storing the result back to that memory location
-// atomically.
-//
-// Returns the original value referenced by ``__theValue``.
 OSAtomicXor32Orig :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// Atomic bitwise XOR of two 32-bit values returning original with barrier.
-//
-// This function performs the bitwise XOR of the value given by ``__theMask`` with the value in the
-// memory location referenced by ``__theValue``, storing the result back to that memory location
-// atomically.
-//
-// ```c
-// 	This function is equivalent to {@link OSAtomicXor32Orig}
-// 	except that it also introduces a barrier.
-// ```
-//
-// Returns the original value referenced by ``__theValue``.
 OSAtomicXor32OrigBarrier :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// Compare and swap for 32-bit values.
-//
-// This function compares the value in ``__oldValue`` to the value in the memory location referenced
-// by ``__theValue``. If the values match, this function stores the value from ``__newValue`` into
-// that memory location atomically.
-//
-// Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwap32 :: (__oldValue: s32, __newValue: s32, __theValue: *s32) -> bool #c_call #foreign libc;
-// Compare and swap for 32-bit values with barrier.
-//
-// This function compares the value in ``__oldValue`` to the value in the memory location referenced
-// by ``__theValue``. If the values match, this function stores the value from ``__newValue`` into
-// that memory location atomically.
-//
-// ```c
-// 	This function is equivalent to {@link OSAtomicCompareAndSwap32}
-// 	except that it also introduces a barrier.
-// ```
-//
-// Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwap32Barrier :: (__oldValue: s32, __newValue: s32, __theValue: *s32) -> bool #c_call #foreign libc;
-// Compare and swap pointers.
-//
-// This function compares the pointer stored in ``__oldValue`` to the pointer in the memory location
-// referenced by ``__theValue``. If the pointers match, this function stores the pointer from
-// ``__newValue`` into that memory location atomically.
-//
-// Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwapPtr :: (__oldValue: *void, __newValue: *void, __theValue: **void) -> bool #c_call #foreign libc;
-// Compare and swap pointers with barrier.
-//
-// This function compares the pointer stored in ``__oldValue`` to the pointer in the memory location
-// referenced by ``__theValue``. If the pointers match, this function stores the pointer from
-// ``__newValue`` into that memory location atomically.
-//
-// ```c
-// 	This function is equivalent to {@link OSAtomicCompareAndSwapPtr}
-// 	except that it also introduces a barrier.
-// ```
-//
-// Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwapPtrBarrier :: (__oldValue: *void, __newValue: *void, __theValue: **void) -> bool #c_call #foreign libc;
-// Compare and swap for `int` values.
-//
-// This function compares the value in ``__oldValue`` to the value in the memory location referenced
-// by ``__theValue``. If the values match, this function stores the value from ``__newValue`` into
-// that memory location atomically.
-//
-// This function is equivalent to [OSAtomicCompareAndSwap32].
-//
-// Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwapInt :: (__oldValue: s32, __newValue: s32, __theValue: *s32) -> bool #c_call #foreign libc;
-// Compare and swap for `int` values.
-//
-// This function compares the value in ``__oldValue`` to the value in the memory location referenced
-// by ``__theValue``. If the values match, this function stores the value from ``__newValue`` into
-// that memory location atomically.
-//
-// ```c
-// 	This function is equivalent to {@link OSAtomicCompareAndSwapInt}
-// 	except that it also introduces a barrier.
-//
-// 	This function is equivalent to {@link OSAtomicCompareAndSwap32Barrier}.
-// ```
-//
-// Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwapIntBarrier :: (__oldValue: s32, __newValue: s32, __theValue: *s32) -> bool #c_call #foreign libc;
-// Compare and swap for `long` values.
-//
-// This function compares the value in ``__oldValue`` to the value in the memory location referenced
-// by ``__theValue``. If the values match, this function stores the value from ``__newValue`` into
-// that memory location atomically.
-//
-// This function is equivalent to [OSAtomicCompareAndSwap32] on 32-bit architectures, or
-// [OSAtomicCompareAndSwap64] on 64-bit architectures.
-//
-// Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwapLong :: (__oldValue: s64, __newValue: s64, __theValue: *s64) -> bool #c_call #foreign libc;
-// Compare and swap for `long` values.
-//
-// This function compares the value in ``__oldValue`` to the value in the memory location referenced
-// by ``__theValue``. If the values match, this function stores the value from ``__newValue`` into
-// that memory location atomically.
-//
-// ```c
-// 	This function is equivalent to {@link OSAtomicCompareAndSwapLong}
-// 	except that it also introduces a barrier.
-//
-// 	This function is equivalent to {@link OSAtomicCompareAndSwap32} on 32-bit architectures,
-// 	or {@link OSAtomicCompareAndSwap64} on 64-bit architectures.
-// ```
-//
-// Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwapLongBarrier :: (__oldValue: s64, __newValue: s64, __theValue: *s64) -> bool #c_call #foreign libc;
-// Compare and swap for ``uint64_t`` values.
-//
-// This function compares the value in ``__oldValue`` to the value in the memory location referenced
-// by ``__theValue``. If the values match, this function stores the value from ``__newValue`` into
-// that memory location atomically.
-//
-// Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwap64 :: (__oldValue: s64, __newValue: s64, __theValue: *OSAtomic_int64_aligned64_t) -> bool #c_call #foreign libc;
-// Compare and swap for ``uint64_t`` values.
-//
-// This function compares the value in ``__oldValue`` to the value in the memory location referenced
-// by ``__theValue``. If the values match, this function stores the value from ``__newValue`` into
-// that memory location atomically.
-//
-// ```c
-// 	This function is equivalent to {@link OSAtomicCompareAndSwap64}
-// 	except that it also introduces a barrier.
-// ```
-//
-// Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwap64Barrier :: (__oldValue: s64, __newValue: s64, __theValue: *OSAtomic_int64_aligned64_t) -> bool #c_call #foreign libc;
-// Test and set. They return the original value of the bit, and operate on bit (0x80>>(n&7)) in byte
-// ((char*)theAddress + (n>>3)).
-//
-// Atomic test and set
-//
-// This function tests a bit in the value referenced by ``__theAddress`` and if it is not set, sets
-// it.
-//
-// The bit is chosen by the value of ``__n`` such that the operation will be performed on bit `(0x80
-// >> (`__n` & 7))` of byte `((char *)`__theAddress` + (n >> 3))`.
-//
-// For example, if ``__theAddress`` points to a 64-bit value, to compare the value of the most
-// significant bit, you would specify `56` for ``__n``.
-//
-// Returns the original value of the bit being tested.
 OSAtomicTestAndSet :: (__n: u32, __theAddress: *void) -> bool #c_call #foreign libc;
-// Atomic test and set with barrier
-//
-// This function tests a bit in the value referenced by ``__theAddress`` and if it is not set, sets
-// it.
-//
-// ```c
-// 	The bit is chosen by the value of <code>__n</code> such that the
-// 	operation will be performed on bit <code>(0x80 >> (__n & 7))</code>
-// 	of byte <code>((char *)__theAddress + (n >> 3))</code>.
-//
-// 	For example, if <code>__theAddress</code> points to a 64-bit value,
-// 	to compare the value of the most significant bit, you would specify
-// 	<code>56</code> for <code>__n</code>.
-//
-// 	This function is equivalent to {@link OSAtomicTestAndSet}
-// 	except that it also introduces a barrier.
-// ```
-//
-// Returns the original value of the bit being tested.
 OSAtomicTestAndSetBarrier :: (__n: u32, __theAddress: *void) -> bool #c_call #foreign libc;
-// Atomic test and clear
-//
-// This function tests a bit in the value referenced by ``__theAddress`` and if it is not cleared,
-// clears it.
-//
-// The bit is chosen by the value of ``__n`` such that the operation will be performed on bit `(0x80
-// >> (`__n` & 7))` of byte `((char *)`__theAddress` + (n >> 3))`.
-//
-// For example, if ``__theAddress`` points to a 64-bit value, to compare the value of the most
-// significant bit, you would specify `56` for ``__n``.
-//
-// Returns the original value of the bit being tested.
 OSAtomicTestAndClear :: (__n: u32, __theAddress: *void) -> bool #c_call #foreign libc;
-// Atomic test and clear
-//
-// This function tests a bit in the value referenced by ``__theAddress`` and if it is not cleared,
-// clears it.
-//
-// ```c
-// 	The bit is chosen by the value of <code>__n</code> such that the
-// 	operation will be performed on bit <code>(0x80 >> (__n & 7))</code>
-// 	of byte <code>((char *)__theAddress + (n >> 3))</code>.
-//
-// 	For example, if <code>__theAddress</code> points to a 64-bit value,
-// 	to compare the value of the most significant bit, you would specify
-// 	<code>56</code> for <code>__n</code>.
-//
-// 	This function is equivalent to {@link OSAtomicTestAndSet}
-// 	except that it also introduces a barrier.
-// ```
-//
-// Returns the original value of the bit being tested.
 OSAtomicTestAndClearBarrier :: (__n: u32, __theAddress: *void) -> bool #c_call #foreign libc;
-// Memory barrier.
-//
-// This function serves as both a read and write barrier.
 OSMemoryBarrier :: () -> void #c_call #foreign libc;
-// Data type for a spinlock.
-//
-// You should always initialize a spinlock to [OS_SPINLOCK_INIT] before using it.
 OSSpinLock :: s32;
-// Locks a spinlock if it would not block
-//
-// Returns `false` if the lock was already held by another thread, `true` if it took the lock
-// successfully.
 OSSpinLockTry :: (__lock: *OSSpinLock) -> bool #c_call #foreign libc;
-// Locks a spinlock
-//
-// Although the lock operation spins, it employs various strategies to back off if the lock is held.
 OSSpinLockLock :: (__lock: *OSSpinLock) -> void #c_call #foreign libc;
-// Unlocks a spinlock
 OSSpinLockUnlock :: (__lock: *OSSpinLock) -> void #c_call #foreign libc;
 
 OSQueueHead :: struct {
@@ -2340,34 +1813,7 @@ OSQueueHead :: struct {
     opaque2: s64;
 }
 
-// Enqueue an element onto a list.
-//
-// Memory barriers are incorporated as needed to permit thread-safe access to the queue element.
-//
-// - __list: The list on which you want to enqueue the element.
-// - __new: The element to add.
-// - __offset: The "offset" parameter is the offset (in bytes) of the link field from the beginning
-//   of the data structure being queued (``__new``). The link field should be a pointer type. The
-//   ``__offset`` value needs to be same for all enqueuing and dequeuing operations on the same
-//   list, even if different structure types are enqueued on that list. The use of ``offsetset()``,
-//   defined in `stddef.h` is the common way to specify the ``__offset`` value.
 OSAtomicEnqueue :: (__list: *OSQueueHead, __new: *void, __offset: u64) -> void #c_call #foreign libc;
-// Dequeue an element from a list.
-//
-// Memory barriers are incorporated as needed to permit thread-safe access to the queue element.
-//
-// - __list: The list from which you want to dequeue an element.
-// - __offset: The "offset" parameter is the offset (in bytes) of the link field from the beginning
-//   of the data structure being dequeued (``__new``). The link field should be a pointer type. The
-//   ``__offset`` value needs to be same for all enqueuing and dequeuing operations on the same
-//   list, even if different structure types are enqueued on that list. The use of ``offsetset()``,
-//   defined in `stddef.h` is the common way to specify the ``__offset`` value.
-//
-// **Important:** the memory backing the link field of a queue element must not be unmapped after
-// `OSAtomicDequeue()` returns until all concurrent calls to `OSAtomicDequeue()` for the same list
-// on other threads have also returned, as they may still be accessing that memory location.
-//
-// Returns the most recently enqueued element, or `NULL` if the list is empty.
 OSAtomicDequeue :: (__list: *OSQueueHead, __offset: u64) -> *void #c_call #foreign libc;
 
 guid_t :: union {

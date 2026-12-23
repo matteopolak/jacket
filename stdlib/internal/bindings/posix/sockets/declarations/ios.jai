@@ -10,21 +10,18 @@ libc :: #library,system "c"; @native(external)
 
 using Posix_Types :: #import "internal/bindings/posix/types";
 
-// Kernel event subclass identifiers for `KEV_NETWORK_CLASS`
 KEV_INET_SUBCLASS :: 1;
-// [KEV_INET_SUBCLASS] event codes
 KEV_INET_NEW_ADDR :: 1;
-KEV_INET_CHANGED_ADDR :: 2; // Address changed event
-KEV_INET_ADDR_DELETED :: 3; // IPv6 address was deleted
-KEV_INET_SIFDSTADDR :: 4; // Dest. address was set
-KEV_INET_SIFBRDADDR :: 5; // Broadcast address was set
-KEV_INET_SIFNETMASK :: 6; // Netmask was set
-KEV_INET_ARPCOLLISION :: 7; // ARP collision detected
-KEV_INET_PORTINUSE :: 8; // use `ken_in_portinuse`
-KEV_INET_ARPRTRFAILURE :: 9; // ARP resolution failed for router
-KEV_INET_ARPRTRALIVE :: 10; // ARP resolution succeeded for router
-KEV_DL_SUBCLASS :: 2; // Data Link subclass
-// Define Data-Link event subclass, and associated events.
+KEV_INET_CHANGED_ADDR :: 2;
+KEV_INET_ADDR_DELETED :: 3;
+KEV_INET_SIFDSTADDR :: 4;
+KEV_INET_SIFBRDADDR :: 5;
+KEV_INET_SIFNETMASK :: 6;
+KEV_INET_ARPCOLLISION :: 7;
+KEV_INET_PORTINUSE :: 8;
+KEV_INET_ARPRTRFAILURE :: 9;
+KEV_INET_ARPRTRALIVE :: 10;
+KEV_DL_SUBCLASS :: 2;
 KEV_DL_SIFFLAGS :: 1;
 KEV_DL_SIFMETRICS :: 2;
 KEV_DL_SIFMTU :: 3;
@@ -56,140 +53,133 @@ KEV_DL_RRC_STATE_CHANGED :: 28;
 KEV_DL_QOS_MODE_CHANGED :: 29;
 KEV_DL_LOW_POWER_MODE_CHANGED :: 30;
 KEV_DL_MASTER_ELECTED :: 23;
-KEV_INET6_SUBCLASS :: 6; // inet6 subclass
-// [KEV_INET6_SUBCLASS] event codes
+KEV_INET6_SUBCLASS :: 6;
 KEV_INET6_NEW_USER_ADDR :: 1;
-KEV_INET6_CHANGED_ADDR :: 2; // Address changed event (future)
-KEV_INET6_ADDR_DELETED :: 3; // IPv6 address was deleted
-KEV_INET6_NEW_LL_ADDR :: 4; // Autoconf LL address appeared
-KEV_INET6_NEW_RTADV_ADDR :: 5; // Autoconf address has appeared
-KEV_INET6_DEFROUTER :: 6; // Default router detected
-KEV_INET6_REQUEST_NAT64_PREFIX :: 7; // Asking for the NAT64-prefix
-SOCK_STREAM :: 1; // stream socket
-SOCK_DGRAM :: 2; // datagram socket
-SOCK_RAW :: 3; // raw-protocol interface
-SOCK_RDM :: 4; // reliably-delivered message
-SOCK_SEQPACKET :: 5; // sequenced packet stream
-SO_DEBUG :: 0x0001; // turn on debugging info recording
-SO_ACCEPTCONN :: 0x0002; // socket has had [listen]
-SO_REUSEADDR :: 0x0004; // allow local address reuse
-SO_KEEPALIVE :: 0x0008; // keep connections alive
-SO_DONTROUTE :: 0x0010; // just use interface addresses
-SO_BROADCAST :: 0x0020; // permit sending of broadcast msgs
-SO_USELOOPBACK :: 0x0040; // bypass hardware when possible
-SO_LINGER :: 0x0080; // linger on close if data present (in ticks)
-SO_LINGER_SEC :: 0x1080; // linger on close if data present (in seconds)
-SO_OOBINLINE :: 0x0100; // leave received OOB data in line
-SO_REUSEPORT :: 0x0200; // allow local address & port reuse
-SO_TIMESTAMP :: 0x0400; // timestamp received dgram traffic
-SO_TIMESTAMP_MONOTONIC :: 0x0800; // Monotonically increasing timestamp on rcvd dgram
-// APPLE: Retain unread data (ATOMIC proto)
+KEV_INET6_CHANGED_ADDR :: 2;
+KEV_INET6_ADDR_DELETED :: 3;
+KEV_INET6_NEW_LL_ADDR :: 4;
+KEV_INET6_NEW_RTADV_ADDR :: 5;
+KEV_INET6_DEFROUTER :: 6;
+KEV_INET6_REQUEST_NAT64_PREFIX :: 7;
+SOCK_STREAM :: 1;
+SOCK_DGRAM :: 2;
+SOCK_RAW :: 3;
+SOCK_RDM :: 4;
+SOCK_SEQPACKET :: 5;
+SO_DEBUG :: 0x0001;
+SO_ACCEPTCONN :: 0x0002;
+SO_REUSEADDR :: 0x0004;
+SO_KEEPALIVE :: 0x0008;
+SO_DONTROUTE :: 0x0010;
+SO_BROADCAST :: 0x0020;
+SO_USELOOPBACK :: 0x0040;
+SO_LINGER :: 0x0080;
+SO_LINGER_SEC :: 0x1080;
+SO_OOBINLINE :: 0x0100;
+SO_REUSEPORT :: 0x0200;
+SO_TIMESTAMP :: 0x0400;
+SO_TIMESTAMP_MONOTONIC :: 0x0800;
 SO_DONTTRUNC :: 0x2000;
-SO_WANTMORE :: 0x4000; // APPLE: Give hint when more data ready
-SO_WANTOOBFLAG :: 0x8000; // APPLE: Want OOB in `MSG_FLAG` on receive
-SO_SNDBUF :: 0x1001; // send buffer size
-SO_RCVBUF :: 0x1002; // receive buffer size
-SO_SNDLOWAT :: 0x1003; // send low-water mark
-SO_RCVLOWAT :: 0x1004; // receive low-water mark
-SO_SNDTIMEO :: 0x1005; // send timeout
-SO_RCVTIMEO :: 0x1006; // receive timeout
-SO_ERROR :: 0x1007; // get error status and clear
-SO_TYPE :: 0x1008; // get socket type
-SO_LABEL :: 0x1010; // deprecated
-SO_PEERLABEL :: 0x1011; // deprecated
-SO_NREAD :: 0x1020; // APPLE: get 1st-packet byte count
-SO_NKE :: 0x1021; // APPLE: Install socket-level NKE
-SO_NOSIGPIPE :: 0x1022; // APPLE: No SIGPIPE on EPIPE
-SO_NOADDRERR :: 0x1023; // APPLE: Returns EADDRNOTAVAIL when src is not available anymore
-SO_NWRITE :: 0x1024; // APPLE: Get number of bytes currently in send socket buffer
-SO_REUSESHAREUID :: 0x1025; // APPLE: Allow reuse of port/socket by different userids
-SO_NOTIFYCONFLICT :: 0x1026; // APPLE: send notification if there is a bind on a port which is already in use
-SO_UPCALLCLOSEWAIT :: 0x1027; // APPLE: block on close until an upcall returns
-SO_RANDOMPORT :: 0x1082; // APPLE: request local port randomization
-SO_NP_EXTENSIONS :: 0x1083; // To turn off some POSIX behavior
-SO_NUMRCVPKT :: 0x1112; // number of datagrams in receive socket buffer
-SO_NET_SERVICE_TYPE :: 0x1116; // Network service type
-SO_NETSVC_MARKING_LEVEL :: 0x1119; // Get QoS marking in effect for socket
-SO_RESOLVER_SIGNATURE :: 0x1131; // A signed data blob from the system resolver
-SO_BINDTODEVICE :: 0x1134; // bind socket to a network device (max valid option length IFNAMSIZ)
-NET_SERVICE_TYPE_BE :: 0x0; // Best effort
-NET_SERVICE_TYPE_BK :: 1; // Background system initiated
-NET_SERVICE_TYPE_SIG :: 2; // Signaling
-NET_SERVICE_TYPE_VI :: 3; // Interactive Video
-NET_SERVICE_TYPE_VO :: 4; // Interactive Voice
-NET_SERVICE_TYPE_RV :: 5; // Responsive Multimedia Audio/Video
-NET_SERVICE_TYPE_AV :: 6; // Multimedia Audio/Video Streaming
-NET_SERVICE_TYPE_OAM :: 7; // Operations, Administration, and Management
-NET_SERVICE_TYPE_RD :: 8; // Responsive Data
-NETSVC_MRKNG_UNKNOWN :: 0x0; // The outgoing network interface is not known
-NETSVC_MRKNG_LVL_L2 :: 1; // Default marking at layer 2 (for example Wi-Fi WMM)
-NETSVC_MRKNG_LVL_L3L2_ALL :: 2; // Layer 3 DSCP marking and layer 2 marking for all Network Service Types
-// The system policy limits layer 3 DSCP marking and layer 2 marking to background Network Service
-// Types
+SO_WANTMORE :: 0x4000;
+SO_WANTOOBFLAG :: 0x8000;
+SO_SNDBUF :: 0x1001;
+SO_RCVBUF :: 0x1002;
+SO_SNDLOWAT :: 0x1003;
+SO_RCVLOWAT :: 0x1004;
+SO_SNDTIMEO :: 0x1005;
+SO_RCVTIMEO :: 0x1006;
+SO_ERROR :: 0x1007;
+SO_TYPE :: 0x1008;
+SO_LABEL :: 0x1010;
+SO_PEERLABEL :: 0x1011;
+SO_NREAD :: 0x1020;
+SO_NKE :: 0x1021;
+SO_NOSIGPIPE :: 0x1022;
+SO_NOADDRERR :: 0x1023;
+SO_NWRITE :: 0x1024;
+SO_REUSESHAREUID :: 0x1025;
+SO_NOTIFYCONFLICT :: 0x1026;
+SO_UPCALLCLOSEWAIT :: 0x1027;
+SO_RANDOMPORT :: 0x1082;
+SO_NP_EXTENSIONS :: 0x1083;
+SO_NUMRCVPKT :: 0x1112;
+SO_NET_SERVICE_TYPE :: 0x1116;
+SO_NETSVC_MARKING_LEVEL :: 0x1119;
+SO_RESOLVER_SIGNATURE :: 0x1131;
+SO_BINDTODEVICE :: 0x1134;
+NET_SERVICE_TYPE_BE :: 0x0;
+NET_SERVICE_TYPE_BK :: 1;
+NET_SERVICE_TYPE_SIG :: 2;
+NET_SERVICE_TYPE_VI :: 3;
+NET_SERVICE_TYPE_VO :: 4;
+NET_SERVICE_TYPE_RV :: 5;
+NET_SERVICE_TYPE_AV :: 6;
+NET_SERVICE_TYPE_OAM :: 7;
+NET_SERVICE_TYPE_RD :: 8;
+NETSVC_MRKNG_UNKNOWN :: 0x0;
+NETSVC_MRKNG_LVL_L2 :: 1;
+NETSVC_MRKNG_LVL_L3L2_ALL :: 2;
 NETSVC_MRKNG_LVL_L3L2_BK :: 3;
 SAE_ASSOCID_ANY :: 0x0;
 SAE_ASSOCID_ALL :: cast(u32) (0xffffffff);
 SAE_CONNID_ANY :: 0x0;
 SAE_CONNID_ALL :: cast(u32) (0xffffffff);
-CONNECT_RESUME_ON_READ_WRITE :: 0x1; // resume [connect] on read/write
-CONNECT_DATA_IDEMPOTENT :: 0x2; // data is idempotent
-CONNECT_DATA_AUTHENTICATED :: 0x4; // data includes security that replaces the TFO-cookie
-SONPX_SETOPTSHUT :: 0x000000001; // flag for allowing setsockopt after shutdown
-SOL_SOCKET :: 0xffff; // options for socket level
-AF_UNSPEC :: 0x0; // unspecified
-AF_UNIX :: 1; // local to host (pipes)
-AF_LOCAL :: AF_UNIX; // backward compatibility
-AF_INET :: 2; // internetwork: UDP, TCP, etc.
-AF_IMPLINK :: 3; // arpanet imp addresses
-AF_PUP :: 4; // pup protocols: e.g. BSP
-AF_CHAOS :: 5; // mit CHAOS protocols
-AF_NS :: 6; // XEROX NS protocols
-AF_ISO :: 7; // ISO protocols
+CONNECT_RESUME_ON_READ_WRITE :: 0x1;
+CONNECT_DATA_IDEMPOTENT :: 0x2;
+CONNECT_DATA_AUTHENTICATED :: 0x4;
+SONPX_SETOPTSHUT :: 0x000000001;
+SOL_SOCKET :: 0xffff;
+AF_UNSPEC :: 0x0;
+AF_UNIX :: 1;
+AF_LOCAL :: AF_UNIX;
+AF_INET :: 2;
+AF_IMPLINK :: 3;
+AF_PUP :: 4;
+AF_CHAOS :: 5;
+AF_NS :: 6;
+AF_ISO :: 7;
 AF_OSI :: AF_ISO;
-AF_ECMA :: 8; // European computer manufacturers
-AF_DATAKIT :: 9; // datakit protocols
-AF_CCITT :: 10; // CCITT protocols, X.25 etc
-AF_SNA :: 11; // IBM SNA
-AF_DECnet :: 12; // DECnet
-AF_DLI :: 13; // DEC Direct data link interface
-AF_LAT :: 14; // LAT
-AF_HYLINK :: 15; // NSC Hyperchannel
-AF_APPLETALK :: 16; // Apple Talk
-AF_ROUTE :: 17; // Internal Routing Protocol
-AF_LINK :: 18; // Link layer interface
-pseudo_AF_XTP :: 19; // eXpress Transfer Protocol (no AF)
-AF_COIP :: 20; // connection-oriented IP, aka ST II
-AF_CNT :: 21; // Computer Network Technology
-pseudo_AF_RTIP :: 22; // Help Identify RTIP packets
-AF_IPX :: 23; // Novell Internet Protocol
-AF_SIP :: 24; // Simple Internet Protocol
-pseudo_AF_PIP :: 25; // Help Identify PIP packets
-AF_NDRV :: 27; // Network Driver 'raw' access
-AF_ISDN :: 28; // Integrated Services Digital Network
-AF_E164 :: AF_ISDN; // CCITT E.164 recommendation
-pseudo_AF_KEY :: 29; // Internal key-management function
-AF_INET6 :: 30; // IPv6
-AF_NATM :: 31; // native ATM access
-AF_SYSTEM :: 32; // Kernel event messages
-AF_NETBIOS :: 33; // NetBIOS
-AF_PPP :: 34; // PPP communication protocol
-// Used by BPF to not rewrite headers in interface output routine
+AF_ECMA :: 8;
+AF_DATAKIT :: 9;
+AF_CCITT :: 10;
+AF_SNA :: 11;
+AF_DECnet :: 12;
+AF_DLI :: 13;
+AF_LAT :: 14;
+AF_HYLINK :: 15;
+AF_APPLETALK :: 16;
+AF_ROUTE :: 17;
+AF_LINK :: 18;
+pseudo_AF_XTP :: 19;
+AF_COIP :: 20;
+AF_CNT :: 21;
+pseudo_AF_RTIP :: 22;
+AF_IPX :: 23;
+AF_SIP :: 24;
+pseudo_AF_PIP :: 25;
+AF_NDRV :: 27;
+AF_ISDN :: 28;
+AF_E164 :: AF_ISDN;
+pseudo_AF_KEY :: 29;
+AF_INET6 :: 30;
+AF_NATM :: 31;
+AF_SYSTEM :: 32;
+AF_NETBIOS :: 33;
+AF_PPP :: 34;
 pseudo_AF_HDRCMPLT :: 35;
-AF_RESERVED_36 :: 36; // Reserved for internal usage
-AF_IEEE80211 :: 37; // IEEE 802.11 protocol
+AF_RESERVED_36 :: 36;
+AF_IEEE80211 :: 37;
 AF_UTUN :: 38;
-AF_VSOCK :: 40; // VM Sockets
+AF_VSOCK :: 40;
 AF_MAX :: 41;
-SOCK_MAXADDRLEN :: 255; // longest possible addresses
-// RFC 2553: protocol-independent placeholder for socket addresses
+SOCK_MAXADDRLEN :: 255;
 _SS_MAXSIZE :: 128;
 _SS_ALIGNSIZE :: 8;
 _SS_PAD1SIZE :: 6;
 _SS_PAD2SIZE :: 112;
-// Protocol families, same as address families for now.
 PF_UNSPEC :: AF_UNSPEC;
 PF_LOCAL :: AF_LOCAL;
-PF_UNIX :: PF_LOCAL; // backward compatibility
+PF_UNIX :: PF_LOCAL;
 PF_INET :: AF_INET;
 PF_IMPLINK :: AF_IMPLINK;
 PF_PUP :: AF_PUP;
@@ -208,12 +198,12 @@ PF_HYLINK :: AF_HYLINK;
 PF_APPLETALK :: AF_APPLETALK;
 PF_ROUTE :: AF_ROUTE;
 PF_LINK :: AF_LINK;
-PF_XTP :: pseudo_AF_XTP; // really just proto family, no AF
+PF_XTP :: pseudo_AF_XTP;
 PF_COIP :: AF_COIP;
 PF_CNT :: AF_CNT;
 PF_SIP :: AF_SIP;
-PF_IPX :: AF_IPX; // same format as [AF_NS]
-PF_RTIP :: pseudo_AF_RTIP; // same format as [AF_INET]
+PF_IPX :: AF_IPX;
+PF_RTIP :: pseudo_AF_RTIP;
 PF_PIP :: pseudo_AF_PIP;
 PF_NDRV :: AF_NDRV;
 PF_ISDN :: AF_ISDN;
@@ -227,205 +217,158 @@ PF_RESERVED_36 :: AF_RESERVED_36;
 PF_UTUN :: AF_UTUN;
 PF_VSOCK :: AF_VSOCK;
 PF_MAX :: AF_MAX;
-PF_VLAN :: cast(u32) 0x766c616e; // 'vlan'
-PF_BOND :: cast(u32) 0x626f6e64; // 'bond'
+PF_VLAN :: cast(u32) 0x766c616e;
+PF_BOND :: cast(u32) 0x626f6e64;
 NET_MAXID :: AF_MAX;
-NET_RT_DUMP :: 1; // dump; may limit to a.f.
-NET_RT_FLAGS :: 2; // by flags, e.g. RESOLVING
-NET_RT_IFLIST :: 3; // survey interface list
-NET_RT_STAT :: 4; // routing statistics
-NET_RT_TRASH :: 5; // routes not in table but not freed
-NET_RT_IFLIST2 :: 6; // interface list with addresses
-NET_RT_DUMP2 :: 7; // dump; may limit to a.f.
-// Allows read access non-local host's MAC address if the process has neighbor cache entitlement.
+NET_RT_DUMP :: 1;
+NET_RT_FLAGS :: 2;
+NET_RT_IFLIST :: 3;
+NET_RT_STAT :: 4;
+NET_RT_TRASH :: 5;
+NET_RT_IFLIST2 :: 6;
+NET_RT_DUMP2 :: 7;
 NET_RT_FLAGS_PRIV :: 10;
 NET_RT_MAXID :: 11;
-// Maximum queue length specifiable by listen.
 SOMAXCONN :: 128;
-MSG_OOB :: 0x1; // process out-of-band data
-MSG_PEEK :: 0x2; // peek at incoming message
-MSG_DONTROUTE :: 0x4; // send without using routing tables
-MSG_EOR :: 0x8; // data completes record
-MSG_TRUNC :: 0x10; // data discarded before delivery
-MSG_CTRUNC :: 0x20; // control data lost before delivery
-MSG_WAITALL :: 0x40; // wait for full request or error
-MSG_DONTWAIT :: 0x80; // this message should be nonblocking
-MSG_EOF :: 0x100; // data completes connection
-MSG_WAITSTREAM :: 0x200; // wait up to full request.. may return partial
-MSG_FLUSH :: 0x400; // Start of 'hold' seq; dump `so_temp`, deprecated
-MSG_HOLD :: 0x800; // Hold frag in `so_temp`, deprecated
-MSG_SEND :: 0x1000; // Send the packet in `so_temp`, deprecated
-MSG_HAVEMORE :: 0x2000; // Data ready to be read
-MSG_RCVMORE :: 0x4000; // Data remains in current pkt
-MSG_NEEDSA :: 0x10000; // Fail receive if socket address cannot be allocated
-MSG_NOSIGNAL :: 0x80000; // do not generate SIGPIPE on EOF
-SCM_RIGHTS :: 0x01; // access rights (array of int)
-SCM_TIMESTAMP :: 0x02; // timestamp (struct timeval)
-SCM_CREDS :: 0x03; // process creds (struct cmsgcred)
-SCM_TIMESTAMP_MONOTONIC :: 0x04; // timestamp (`uint64_t`)
-SHUT_RD :: 0x0; // shut down the reading side
-SHUT_WR :: 1; // shut down the writing side
-SHUT_RDWR :: 2; // shut down both sides
-IPPROTO_IP :: 0x0; // dummy for IP
-IPPROTO_HOPOPTS :: 0x0; // IP6 hop-by-hop options
-IPPROTO_ICMP :: 1; // control message protocol
-IPPROTO_IGMP :: 2; // group mgmt protocol
-IPPROTO_GGP :: 3; // gateway^2 (deprecated)
-IPPROTO_IPV4 :: 4; // IPv4 encapsulation
-IPPROTO_IPIP :: IPPROTO_IPV4; // for compatibility
-IPPROTO_TCP :: 6; // tcp
-IPPROTO_ST :: 7; // Stream protocol II
-IPPROTO_EGP :: 8; // exterior gateway protocol
-IPPROTO_PIGP :: 9; // private interior gateway
-IPPROTO_RCCMON :: 10; // BBN RCC Monitoring
-IPPROTO_NVPII :: 11; // network voice protocol
-IPPROTO_PUP :: 12; // pup
-IPPROTO_ARGUS :: 13; // Argus
-IPPROTO_EMCON :: 14; // EMCON
-IPPROTO_XNET :: 15; // Cross Net Debugger
-IPPROTO_CHAOS :: 16; // Chaos
-IPPROTO_UDP :: 17; // user datagram protocol
-IPPROTO_MUX :: 18; // Multiplexing
-IPPROTO_MEAS :: 19; // DCN Measurement Subsystems
-IPPROTO_HMP :: 20; // Host Monitoring
-IPPROTO_PRM :: 21; // Packet Radio Measurement
-IPPROTO_IDP :: 22; // xns idp
-IPPROTO_TRUNK1 :: 23; // Trunk-1
-IPPROTO_TRUNK2 :: 24; // Trunk-2
-IPPROTO_LEAF1 :: 25; // Leaf-1
-IPPROTO_LEAF2 :: 26; // Leaf-2
-IPPROTO_RDP :: 27; // Reliable Data
-IPPROTO_IRTP :: 28; // Reliable Transaction
-IPPROTO_TP :: 29; // tp-4 w/ class negotiation
-IPPROTO_BLT :: 30; // Bulk Data Transfer
-IPPROTO_NSP :: 31; // Network Services
-IPPROTO_INP :: 32; // Merit Internodal
-IPPROTO_SEP :: 33; // Sequential Exchange
-IPPROTO_3PC :: 34; // Third Party Connect
-IPPROTO_IDPR :: 35; // InterDomain Policy Routing
-IPPROTO_XTP :: 36; // XTP
-IPPROTO_DDP :: 37; // Datagram Delivery
-IPPROTO_CMTP :: 38; // Control Message Transport
-IPPROTO_TPXX :: 39; // TP++ Transport
-IPPROTO_IL :: 40; // IL transport protocol
-IPPROTO_IPV6 :: 41; // IP6 header
-IPPROTO_SDRP :: 42; // Source Demand Routing
-IPPROTO_ROUTING :: 43; // IP6 routing header
-IPPROTO_FRAGMENT :: 44; // IP6 fragmentation header
-IPPROTO_IDRP :: 45; // InterDomain Routing
-IPPROTO_RSVP :: 46; // resource reservation
-IPPROTO_GRE :: 47; // General Routing Encap.
-IPPROTO_MHRP :: 48; // Mobile Host Routing
-IPPROTO_BHA :: 49; // BHA
-IPPROTO_ESP :: 50; // IP6 Encap Sec. Payload
-IPPROTO_AH :: 51; // IP6 Auth Header
-IPPROTO_INLSP :: 52; // Integ. Net Layer Security
-IPPROTO_SWIPE :: 53; // IP with encryption
-IPPROTO_NHRP :: 54; // Next Hop Resolution
-IPPROTO_ICMPV6 :: 58; // ICMP6
-IPPROTO_NONE :: 59; // IP6 no next header
-IPPROTO_DSTOPTS :: 60; // IP6 destination option
-IPPROTO_AHIP :: 61; // any host internal protocol
-IPPROTO_CFTP :: 62; // CFTP
-IPPROTO_HELLO :: 63; // "hello" routing protocol
-IPPROTO_SATEXPAK :: 64; // SATNET/Backroom EXPAK
-IPPROTO_KRYPTOLAN :: 65; // Kryptolan
-IPPROTO_RVD :: 66; // Remote Virtual Disk
-IPPROTO_IPPC :: 67; // Pluribus Packet Core
-IPPROTO_ADFS :: 68; // Any distributed FS
-IPPROTO_SATMON :: 69; // Satnet Monitoring
-IPPROTO_VISA :: 70; // VISA Protocol
-IPPROTO_IPCV :: 71; // Packet Core Utility
-IPPROTO_CPNX :: 72; // Comp. Prot. Net. Executive
-IPPROTO_CPHB :: 73; // Comp. Prot. HeartBeat
-IPPROTO_WSN :: 74; // Wang Span Network
-IPPROTO_PVP :: 75; // Packet Video Protocol
-IPPROTO_BRSATMON :: 76; // BackRoom SATNET Monitoring
-IPPROTO_ND :: 77; // Sun net disk proto (temp.)
-IPPROTO_WBMON :: 78; // WIDEBAND Monitoring
-IPPROTO_WBEXPAK :: 79; // WIDEBAND EXPAK
-IPPROTO_EON :: 80; // ISO cnlp
-IPPROTO_VMTP :: 81; // VMTP
-IPPROTO_SVMTP :: 82; // Secure VMTP
-IPPROTO_VINES :: 83; // Banyon VINES
-IPPROTO_TTP :: 84; // TTP
-IPPROTO_IGP :: 85; // NSFNET-IGP
-IPPROTO_DGP :: 86; // dissimilar gateway prot.
-IPPROTO_TCF :: 87; // TCF
-IPPROTO_IGRP :: 88; // Cisco/GXS IGRP
-IPPROTO_OSPFIGP :: 89; // OSPFIGP
-IPPROTO_SRPC :: 90; // Strite RPC protocol
-IPPROTO_LARP :: 91; // Locus Address Resoloution
-IPPROTO_MTP :: 92; // Multicast Transport
-IPPROTO_AX25 :: 93; // AX.25 Frames
-IPPROTO_IPEIP :: 94; // IP encapsulated in IP
-IPPROTO_MICP :: 95; // Mobile Int.ing control
-IPPROTO_SCCSP :: 96; // Semaphore Comm. security
-IPPROTO_ETHERIP :: 97; // Ethernet IP encapsulation
-IPPROTO_ENCAP :: 98; // encapsulation header
-IPPROTO_APES :: 99; // any private encr. scheme
-IPPROTO_GMTP :: 100; // GMTP
-IPPROTO_PIM :: 103; // Protocol Independent Mcast
-IPPROTO_IPCOMP :: 108; // payload compression (IPComp)
-IPPROTO_PGM :: 113; // PGM
-IPPROTO_SCTP :: 132; // SCTP
-IPPROTO_DIVERT :: 254; // divert pseudo-protocol
-IPPROTO_RAW :: 255; // raw IP packet
+MSG_OOB :: 0x1;
+MSG_PEEK :: 0x2;
+MSG_DONTROUTE :: 0x4;
+MSG_EOR :: 0x8;
+MSG_TRUNC :: 0x10;
+MSG_CTRUNC :: 0x20;
+MSG_WAITALL :: 0x40;
+MSG_DONTWAIT :: 0x80;
+MSG_EOF :: 0x100;
+MSG_WAITSTREAM :: 0x200;
+MSG_FLUSH :: 0x400;
+MSG_HOLD :: 0x800;
+MSG_SEND :: 0x1000;
+MSG_HAVEMORE :: 0x2000;
+MSG_RCVMORE :: 0x4000;
+MSG_NEEDSA :: 0x10000;
+MSG_NOSIGNAL :: 0x80000;
+SCM_RIGHTS :: 0x01;
+SCM_TIMESTAMP :: 0x02;
+SCM_CREDS :: 0x03;
+SCM_TIMESTAMP_MONOTONIC :: 0x04;
+SHUT_RD :: 0x0;
+SHUT_WR :: 1;
+SHUT_RDWR :: 2;
+IPPROTO_IP :: 0x0;
+IPPROTO_HOPOPTS :: 0x0;
+IPPROTO_ICMP :: 1;
+IPPROTO_IGMP :: 2;
+IPPROTO_GGP :: 3;
+IPPROTO_IPV4 :: 4;
+IPPROTO_IPIP :: IPPROTO_IPV4;
+IPPROTO_TCP :: 6;
+IPPROTO_ST :: 7;
+IPPROTO_EGP :: 8;
+IPPROTO_PIGP :: 9;
+IPPROTO_RCCMON :: 10;
+IPPROTO_NVPII :: 11;
+IPPROTO_PUP :: 12;
+IPPROTO_ARGUS :: 13;
+IPPROTO_EMCON :: 14;
+IPPROTO_XNET :: 15;
+IPPROTO_CHAOS :: 16;
+IPPROTO_UDP :: 17;
+IPPROTO_MUX :: 18;
+IPPROTO_MEAS :: 19;
+IPPROTO_HMP :: 20;
+IPPROTO_PRM :: 21;
+IPPROTO_IDP :: 22;
+IPPROTO_TRUNK1 :: 23;
+IPPROTO_TRUNK2 :: 24;
+IPPROTO_LEAF1 :: 25;
+IPPROTO_LEAF2 :: 26;
+IPPROTO_RDP :: 27;
+IPPROTO_IRTP :: 28;
+IPPROTO_TP :: 29;
+IPPROTO_BLT :: 30;
+IPPROTO_NSP :: 31;
+IPPROTO_INP :: 32;
+IPPROTO_SEP :: 33;
+IPPROTO_3PC :: 34;
+IPPROTO_IDPR :: 35;
+IPPROTO_XTP :: 36;
+IPPROTO_DDP :: 37;
+IPPROTO_CMTP :: 38;
+IPPROTO_TPXX :: 39;
+IPPROTO_IL :: 40;
+IPPROTO_IPV6 :: 41;
+IPPROTO_SDRP :: 42;
+IPPROTO_ROUTING :: 43;
+IPPROTO_FRAGMENT :: 44;
+IPPROTO_IDRP :: 45;
+IPPROTO_RSVP :: 46;
+IPPROTO_GRE :: 47;
+IPPROTO_MHRP :: 48;
+IPPROTO_BHA :: 49;
+IPPROTO_ESP :: 50;
+IPPROTO_AH :: 51;
+IPPROTO_INLSP :: 52;
+IPPROTO_SWIPE :: 53;
+IPPROTO_NHRP :: 54;
+IPPROTO_ICMPV6 :: 58;
+IPPROTO_NONE :: 59;
+IPPROTO_DSTOPTS :: 60;
+IPPROTO_AHIP :: 61;
+IPPROTO_CFTP :: 62;
+IPPROTO_HELLO :: 63;
+IPPROTO_SATEXPAK :: 64;
+IPPROTO_KRYPTOLAN :: 65;
+IPPROTO_RVD :: 66;
+IPPROTO_IPPC :: 67;
+IPPROTO_ADFS :: 68;
+IPPROTO_SATMON :: 69;
+IPPROTO_VISA :: 70;
+IPPROTO_IPCV :: 71;
+IPPROTO_CPNX :: 72;
+IPPROTO_CPHB :: 73;
+IPPROTO_WSN :: 74;
+IPPROTO_PVP :: 75;
+IPPROTO_BRSATMON :: 76;
+IPPROTO_ND :: 77;
+IPPROTO_WBMON :: 78;
+IPPROTO_WBEXPAK :: 79;
+IPPROTO_EON :: 80;
+IPPROTO_VMTP :: 81;
+IPPROTO_SVMTP :: 82;
+IPPROTO_VINES :: 83;
+IPPROTO_TTP :: 84;
+IPPROTO_IGP :: 85;
+IPPROTO_DGP :: 86;
+IPPROTO_TCF :: 87;
+IPPROTO_IGRP :: 88;
+IPPROTO_OSPFIGP :: 89;
+IPPROTO_SRPC :: 90;
+IPPROTO_LARP :: 91;
+IPPROTO_MTP :: 92;
+IPPROTO_AX25 :: 93;
+IPPROTO_IPEIP :: 94;
+IPPROTO_MICP :: 95;
+IPPROTO_SCCSP :: 96;
+IPPROTO_ETHERIP :: 97;
+IPPROTO_ENCAP :: 98;
+IPPROTO_APES :: 99;
+IPPROTO_GMTP :: 100;
+IPPROTO_PIM :: 103;
+IPPROTO_IPCOMP :: 108;
+IPPROTO_PGM :: 113;
+IPPROTO_SCTP :: 132;
+IPPROTO_DIVERT :: 254;
+IPPROTO_RAW :: 255;
 IPPROTO_MAX :: 256;
-// last return value of *`_input()`, meaning "all job for this pkt is done".
 IPPROTO_DONE :: 257;
-// Local port number conventions:
-//
-// When a user does a bind(2) or connect(2) with a port number of zero, a non-conflicting local port
-// address is chosen. The default range is [IPPORT_RESERVED] through [IPPORT_USERRESERVED], although
-// that is settable by sysctl.
-//
-// A user may set the [IPPROTO_IP] option [IP_PORTRANGE] to change this default assignment range.
-//
-// The value [IP_PORTRANGE_DEFAULT] causes the default behavior.
-//
-// The value [IP_PORTRANGE_HIGH] changes the range of candidate port numbers into the "high" range.
-// These are reserved for client outbound connections which do not want to be filtered by any
-// firewalls.
-//
-// The value [IP_PORTRANGE_LOW] changes the range to the "low" are that is (by convention)
-// restricted to privileged processes. This convention is based on "vouchsafe" principles only. It
-// is only secure if you trust the remote host to restrict these ports.
-//
-// The default range of ports and the high range can be changed by sysctl(3).
-// (net.inet.ip.port{hi,low}{first,last}_auto)
-//
-// Changing those values has bad security implications if you are using a a stateless firewall that
-// is allowing packets outside of that range in order to allow transparent outgoing connections.
-//
-// Such a firewall configuration will generally depend on the use of these default values. If you
-// change them, you may find your Security Administrator looking for you with a heavy object.
-//
-// For a slightly more orthodox text view on this:
-//
-// ftp://ftp.isi.edu/in-notes/iana/assignments/port-numbers
-//
-// port numbers are divided into three ranges:
-//
-// ```text
-//                0 -  1023 Well Known Ports
-//             1024 - 49151 Registered Ports
-//            49152 - 65535 Dynamic and/or Private Ports
-// ```
 __DARWIN_IPPORT_RESERVED :: 1024;
 IPPORT_RESERVED :: __DARWIN_IPPORT_RESERVED;
 IPPORT_USERRESERVED :: 5000;
-// Default local port range to use by setting [IP_PORTRANGE_HIGH]
 IPPORT_HIFIRSTAUTO :: 49152;
 IPPORT_HILASTAUTO :: 65535;
-// Scanning for a free reserved port return a value below [IPPORT_RESERVED], but higher than
-// `IPPORT_RESERVEDSTART`. Traditionally the start value was 512, but that conflicts with some
-// well-known-services that firewalls may have a fit if we use.
 IPPORT_RESERVEDSTART :: 600;
-// Definitions of bits in internet address integers. On subnets, the decomposition of addresses to
-// host and net parts is done according to subnet mask, not the masks here.
 INADDR_ANY :: cast(u32) 0x00000000;
-INADDR_BROADCAST :: cast(u32) (0xffffffff); // must be masked
+INADDR_BROADCAST :: cast(u32) (0xffffffff);
 IN_CLASSA_NET :: cast(u32) (0xff000000);
 IN_CLASSA_NSHIFT :: 24;
 IN_CLASSA_HOST :: 0x00ffffff;
@@ -437,251 +380,210 @@ IN_CLASSB_MAX :: 65536;
 IN_CLASSC_NET :: cast(u32) (0xffffff00);
 IN_CLASSC_NSHIFT :: 8;
 IN_CLASSC_HOST :: 0x000000ff;
-IN_CLASSD_NET :: cast(u32) (0xf0000000); // These ones aren't really
-IN_CLASSD_NSHIFT :: 28; // net and host fields, but
-IN_CLASSD_HOST :: 0x0fffffff; // routing needn't know.
+IN_CLASSD_NET :: cast(u32) (0xf0000000);
+IN_CLASSD_NSHIFT :: 28;
+IN_CLASSD_HOST :: 0x0fffffff;
 INADDR_LOOPBACK :: cast(u32) 0x7f000001;
-INADDR_NONE :: cast(u32) (0xffffffff); // -1 return
-INADDR_UNSPEC_GROUP :: cast(u32) (0xe0000000); // 224.0.0.0
-INADDR_ALLHOSTS_GROUP :: cast(u32) (0xe0000001); // 224.0.0.1
-INADDR_ALLRTRS_GROUP :: cast(u32) (0xe0000002); // 224.0.0.2
-INADDR_ALLRPTS_GROUP :: cast(u32) (0xe0000016); // 224.0.0.22, IGMPv3
-INADDR_CARP_GROUP :: cast(u32) (0xe0000012); // 224.0.0.18
-INADDR_PFSYNC_GROUP :: cast(u32) (0xe00000f0); // 224.0.0.240
-INADDR_ALLMDNS_GROUP :: cast(u32) (0xe00000fb); // 224.0.0.251
-INADDR_MAX_LOCAL_GROUP :: cast(u32) (0xe00000ff); // 224.0.0.255
-IN_LINKLOCALNETNUM :: cast(u32) (0xa9fe0000); // 169.254.0.0
-IN_LOOPBACKNET :: 127; // official!
+INADDR_NONE :: cast(u32) (0xffffffff);
+INADDR_UNSPEC_GROUP :: cast(u32) (0xe0000000);
+INADDR_ALLHOSTS_GROUP :: cast(u32) (0xe0000001);
+INADDR_ALLRTRS_GROUP :: cast(u32) (0xe0000002);
+INADDR_ALLRPTS_GROUP :: cast(u32) (0xe0000016);
+INADDR_CARP_GROUP :: cast(u32) (0xe0000012);
+INADDR_PFSYNC_GROUP :: cast(u32) (0xe00000f0);
+INADDR_ALLMDNS_GROUP :: cast(u32) (0xe00000fb);
+INADDR_MAX_LOCAL_GROUP :: cast(u32) (0xe00000ff);
+IN_LINKLOCALNETNUM :: cast(u32) (0xa9fe0000);
+IN_LOOPBACKNET :: 127;
 INET_ADDRSTRLEN :: 16;
-IP_OPTIONS :: 1; // buf/ip_opts; set/get IP options
-IP_HDRINCL :: 2; // int; header is included with data
-IP_TOS :: 3; // int; IP type of service and preced.
-IP_TTL :: 4; // int; IP time to live
-IP_RECVOPTS :: 5; // bool; receive all IP opts w/dgram
-IP_RECVRETOPTS :: 6; // bool; receive IP opts for response
-IP_RECVDSTADDR :: 7; // bool; receive IP dst addr w/dgram
-IP_RETOPTS :: 8; // [ip_opts]; set/get IP options
-IP_MULTICAST_IF :: 9; // `u_char`; set/get IP multicast i/f
-IP_MULTICAST_TTL :: 10; // `u_char`; set/get IP multicast ttl
-IP_MULTICAST_LOOP :: 11; // `u_char`; set/get IP multicast loopback
-IP_ADD_MEMBERSHIP :: 12; // [ip_mreq]; add an IP group membership
-IP_DROP_MEMBERSHIP :: 13; // [ip_mreq]; drop an IP group membership
-IP_MULTICAST_VIF :: 14; // set/get IP mcast virt. iface
-IP_RSVP_ON :: 15; // enable RSVP in kernel
-IP_RSVP_OFF :: 16; // disable RSVP in kernel
-IP_RSVP_VIF_ON :: 17; // set RSVP per-vif socket
-IP_RSVP_VIF_OFF :: 18; // unset RSVP per-vif socket
-IP_PORTRANGE :: 19; // int; range to choose for unspec port
-IP_RECVIF :: 20; // bool; receive reception if w/dgram
-IP_IPSEC_POLICY :: 21; // int; set/get security policy
-IP_FAITH :: 22; // deprecated
-IP_STRIPHDR :: 23; // bool: drop receive of raw IP header
-IP_RECVTTL :: 24; // bool; receive reception TTL w/dgram
-IP_BOUND_IF :: 25; // int; set/get bound interface
-IP_PKTINFO :: 26; // get pktinfo on recv socket, set src on sent dgram
-IP_RECVPKTINFO :: IP_PKTINFO; // receive pktinfo w/dgram
-IP_RECVTOS :: 27; // bool; receive IP TOS w/dgram
-IP_DONTFRAG :: 28; // don't fragment packet
-IP_FW_ADD :: 40; // add a firewall rule to chain
-IP_FW_DEL :: 41; // delete a firewall rule from chain
-IP_FW_FLUSH :: 42; // flush firewall rule chain
-IP_FW_ZERO :: 43; // clear single/all firewall counter(s)
-IP_FW_GET :: 44; // get entire firewall rule chain
-IP_FW_RESETLOG :: 45; // reset logging counters
-IP_OLD_FW_ADD :: 50; // add a firewall rule to chain
-IP_OLD_FW_DEL :: 51; // delete a firewall rule from chain
-IP_OLD_FW_FLUSH :: 52; // flush firewall rule chain
-IP_OLD_FW_ZERO :: 53; // clear single/all firewall counter(s)
-IP_OLD_FW_GET :: 54; // get entire firewall rule chain
-IP_NAT__XXX :: 55; // set/get NAT opts XXX Deprecated, do not use
-IP_OLD_FW_RESETLOG :: 56; // reset logging counters
-IP_DUMMYNET_CONFIGURE :: 60; // add/configure a dummynet pipe
-IP_DUMMYNET_DEL :: 61; // delete a dummynet pipe from chain
-IP_DUMMYNET_FLUSH :: 62; // flush dummynet
-IP_DUMMYNET_GET :: 64; // get entire dummynet pipes
-IP_TRAFFIC_MGT_BACKGROUND :: 65; // int*; get background IO flags; set background IO
-IP_MULTICAST_IFINDEX :: 66; // int*; set/get IP multicast i/f index
-IP_ADD_SOURCE_MEMBERSHIP :: 70; // join a source-specific group
-IP_DROP_SOURCE_MEMBERSHIP :: 71; // drop a single source
-IP_BLOCK_SOURCE :: 72; // block a source
-IP_UNBLOCK_SOURCE :: 73; // unblock a source
-IP_MSFILTER :: 74; // set/get filter list
-MCAST_JOIN_GROUP :: 80; // join an any-source group
-MCAST_LEAVE_GROUP :: 81; // leave all sources for group
-MCAST_JOIN_SOURCE_GROUP :: 82; // join a source-specific group
-MCAST_LEAVE_SOURCE_GROUP :: 83; // leave a single source
-MCAST_BLOCK_SOURCE :: 84; // block a source
-MCAST_UNBLOCK_SOURCE :: 85; // unblock a source
-IP_DEFAULT_MULTICAST_TTL :: 1; // normally limit m'casts to 1 hop
-IP_DEFAULT_MULTICAST_LOOP :: 1; // normally hear sends if a member
-// The `imo_membership` vector for each socket is now dynamically allocated at run-time, bounded by
-// `USHRT_MAX`, and is reallocated when needed, sized according to a power-of-two increment.
+IP_OPTIONS :: 1;
+IP_HDRINCL :: 2;
+IP_TOS :: 3;
+IP_TTL :: 4;
+IP_RECVOPTS :: 5;
+IP_RECVRETOPTS :: 6;
+IP_RECVDSTADDR :: 7;
+IP_RETOPTS :: 8;
+IP_MULTICAST_IF :: 9;
+IP_MULTICAST_TTL :: 10;
+IP_MULTICAST_LOOP :: 11;
+IP_ADD_MEMBERSHIP :: 12;
+IP_DROP_MEMBERSHIP :: 13;
+IP_MULTICAST_VIF :: 14;
+IP_RSVP_ON :: 15;
+IP_RSVP_OFF :: 16;
+IP_RSVP_VIF_ON :: 17;
+IP_RSVP_VIF_OFF :: 18;
+IP_PORTRANGE :: 19;
+IP_RECVIF :: 20;
+IP_IPSEC_POLICY :: 21;
+IP_FAITH :: 22;
+IP_STRIPHDR :: 23;
+IP_RECVTTL :: 24;
+IP_BOUND_IF :: 25;
+IP_PKTINFO :: 26;
+IP_RECVPKTINFO :: IP_PKTINFO;
+IP_RECVTOS :: 27;
+IP_DONTFRAG :: 28;
+IP_FW_ADD :: 40;
+IP_FW_DEL :: 41;
+IP_FW_FLUSH :: 42;
+IP_FW_ZERO :: 43;
+IP_FW_GET :: 44;
+IP_FW_RESETLOG :: 45;
+IP_OLD_FW_ADD :: 50;
+IP_OLD_FW_DEL :: 51;
+IP_OLD_FW_FLUSH :: 52;
+IP_OLD_FW_ZERO :: 53;
+IP_OLD_FW_GET :: 54;
+IP_NAT__XXX :: 55;
+IP_OLD_FW_RESETLOG :: 56;
+IP_DUMMYNET_CONFIGURE :: 60;
+IP_DUMMYNET_DEL :: 61;
+IP_DUMMYNET_FLUSH :: 62;
+IP_DUMMYNET_GET :: 64;
+IP_TRAFFIC_MGT_BACKGROUND :: 65;
+IP_MULTICAST_IFINDEX :: 66;
+IP_ADD_SOURCE_MEMBERSHIP :: 70;
+IP_DROP_SOURCE_MEMBERSHIP :: 71;
+IP_BLOCK_SOURCE :: 72;
+IP_UNBLOCK_SOURCE :: 73;
+IP_MSFILTER :: 74;
+MCAST_JOIN_GROUP :: 80;
+MCAST_LEAVE_GROUP :: 81;
+MCAST_JOIN_SOURCE_GROUP :: 82;
+MCAST_LEAVE_SOURCE_GROUP :: 83;
+MCAST_BLOCK_SOURCE :: 84;
+MCAST_UNBLOCK_SOURCE :: 85;
+IP_DEFAULT_MULTICAST_TTL :: 1;
+IP_DEFAULT_MULTICAST_LOOP :: 1;
 IP_MIN_MEMBERSHIPS :: 31;
 IP_MAX_MEMBERSHIPS :: 4095;
-IP_MAX_GROUP_SRC_FILTER :: 512; // sources per group
-IP_MAX_SOCK_SRC_FILTER :: 128; // sources per socket/group
-IP_MAX_SOCK_MUTE_FILTER :: 128; // XXX no longer used
-MCAST_UNDEFINED :: 0x0; // fmode: not yet defined
-MCAST_INCLUDE :: 1; // fmode: include these source(s)
-MCAST_EXCLUDE :: 2; // fmode: exclude these source(s)
-IP_PORTRANGE_DEFAULT :: 0x0; // default range
-IP_PORTRANGE_HIGH :: 1; // "high" - request firewall bypass
-IP_PORTRANGE_LOW :: 2; // "low" - vouchsafe security
-IPPROTO_MAXID :: IPPROTO_AH + 1; // don't list to [IPPROTO_MAX]
-IPCTL_FORWARDING :: 1; // act as router
-IPCTL_SENDREDIRECTS :: 2; // may send redirects when forwarding
-IPCTL_DEFTTL :: 3; // default TTL
-IPCTL_RTEXPIRE :: 5; // cloned route expiration time
-IPCTL_RTMINEXPIRE :: 6; // min value for expiration time
-IPCTL_RTMAXCACHE :: 7; // trigger level for dynamic expire
-IPCTL_SOURCEROUTE :: 8; // may perform source routes
-IPCTL_DIRECTEDBROADCAST :: 9; // may re-broadcast received packets
-IPCTL_INTRQMAXLEN :: 10; // max length of netisr queue
-IPCTL_INTRQDROPS :: 11; // number of netisr q drops
-IPCTL_STATS :: 12; // ipstat structure
-IPCTL_ACCEPTSOURCEROUTE :: 13; // may accept source routed packets
-IPCTL_FASTFORWARDING :: 14; // use fast IP forwarding code
-IPCTL_KEEPFAITH :: 15; // deprecated
-IPCTL_GIF_TTL :: 16; // default TTL for gif encap packet
+IP_MAX_GROUP_SRC_FILTER :: 512;
+IP_MAX_SOCK_SRC_FILTER :: 128;
+IP_MAX_SOCK_MUTE_FILTER :: 128;
+MCAST_UNDEFINED :: 0x0;
+MCAST_INCLUDE :: 1;
+MCAST_EXCLUDE :: 2;
+IP_PORTRANGE_DEFAULT :: 0x0;
+IP_PORTRANGE_HIGH :: 1;
+IP_PORTRANGE_LOW :: 2;
+IPPROTO_MAXID :: IPPROTO_AH + 1;
+IPCTL_FORWARDING :: 1;
+IPCTL_SENDREDIRECTS :: 2;
+IPCTL_DEFTTL :: 3;
+IPCTL_RTEXPIRE :: 5;
+IPCTL_RTMINEXPIRE :: 6;
+IPCTL_RTMAXCACHE :: 7;
+IPCTL_SOURCEROUTE :: 8;
+IPCTL_DIRECTEDBROADCAST :: 9;
+IPCTL_INTRQMAXLEN :: 10;
+IPCTL_INTRQDROPS :: 11;
+IPCTL_STATS :: 12;
+IPCTL_ACCEPTSOURCEROUTE :: 13;
+IPCTL_FASTFORWARDING :: 14;
+IPCTL_KEEPFAITH :: 15;
+IPCTL_GIF_TTL :: 16;
 IPCTL_MAXID :: 17;
 __KAME_VERSION :: "2009/apple-darwin";
-// Local port number conventions:
-//
-// Ports < [IPPORT_RESERVED] are reserved for privileged processes (e.g. root), unless a kernel is
-// compiled with IPNOPRIVPORTS defined.
-//
-// When a user does a bind(2) or connect(2) with a port number of zero, a non-conflicting local port
-// address is chosen.
-//
-// The default range is `IPPORT_ANONMIN` to `IPPORT_ANONMAX`, although that is settable by
-// sysctl(3); net.inet.ip.anonportmin and net.inet.ip.anonportmax respectively.
-//
-// A user may set the [IPPROTO_IP] option [IP_PORTRANGE] to change this default assignment range.
-//
-// The value [IP_PORTRANGE_DEFAULT] causes the default behavior.
-//
-// The value [IP_PORTRANGE_HIGH] is the same as [IP_PORTRANGE_DEFAULT], and exists only for FreeBSD
-// compatibility purposes.
-//
-// The value [IP_PORTRANGE_LOW] changes the range to the "low" are that is (by convention)
-// restricted to privileged processes. This convention is based on "vouchsafe" principles only. It
-// is only secure if you trust the remote host to restrict these ports. The range is
-// `IPPORT_RESERVEDMIN` to `IPPORT_RESERVEDMAX`.
 IPV6PORT_RESERVED :: 1024;
 IPV6PORT_ANONMIN :: 49152;
 IPV6PORT_ANONMAX :: 65535;
 IPV6PORT_RESERVEDMIN :: 600;
 IPV6PORT_RESERVEDMAX :: IPV6PORT_RESERVED - 1;
 INET6_ADDRSTRLEN :: 46;
-// KAME Scope Values
 __IPV6_ADDR_SCOPE_NODELOCAL :: 0x01;
 __IPV6_ADDR_SCOPE_INTFACELOCAL :: 0x01;
 __IPV6_ADDR_SCOPE_LINKLOCAL :: 0x02;
 __IPV6_ADDR_SCOPE_SITELOCAL :: 0x05;
-__IPV6_ADDR_SCOPE_ORGLOCAL :: 0x08; // just used in this file
+__IPV6_ADDR_SCOPE_ORGLOCAL :: 0x08;
 __IPV6_ADDR_SCOPE_GLOBAL :: 0x0e;
 IPV6_ADDR_MC_FLAGS_TRANSIENT :: 0x10;
 IPV6_ADDR_MC_FLAGS_PREFIX :: 0x20;
 IPV6_ADDR_MC_FLAGS_UNICAST_BASED :: IPV6_ADDR_MC_FLAGS_TRANSIENT | IPV6_ADDR_MC_FLAGS_PREFIX;
-IPV6_SOCKOPT_RESERVED1 :: 3; // reserved for future use
-IPV6_UNICAST_HOPS :: 4; // int; IP6 hops
-IPV6_MULTICAST_IF :: 9; // `u_int`; set/get IP6 multicast i/f
-IPV6_MULTICAST_HOPS :: 10; // int; set/get IP6 multicast hops
-IPV6_MULTICAST_LOOP :: 11; // `u_int`; set/get IP6 mcast loopback
-IPV6_JOIN_GROUP :: 12; // `ip6_mreq`; join a group membership
-IPV6_LEAVE_GROUP :: 13; // `ip6_mreq`; leave a group membership
-IPV6_PORTRANGE :: 14; // int; range to choose for unspec port
-ICMP6_FILTER :: 18; // `icmp6_filter`; icmp6 filter
-IPV6_2292PKTINFO :: 19; // bool; send/recv if, src/dst addr
-IPV6_2292HOPLIMIT :: 20; // bool; hop limit
-IPV6_2292NEXTHOP :: 21; // bool; next hop addr
-IPV6_2292HOPOPTS :: 22; // bool; hop-by-hop option
-IPV6_2292DSTOPTS :: 23; // bool; destinaion option
-IPV6_2292RTHDR :: 24; // [ip6_rthdr]: routing header
-// buf/cmsghdr; set/get IPv6 options [obsoleted by RFC3542]
+IPV6_SOCKOPT_RESERVED1 :: 3;
+IPV6_UNICAST_HOPS :: 4;
+IPV6_MULTICAST_IF :: 9;
+IPV6_MULTICAST_HOPS :: 10;
+IPV6_MULTICAST_LOOP :: 11;
+IPV6_JOIN_GROUP :: 12;
+IPV6_LEAVE_GROUP :: 13;
+IPV6_PORTRANGE :: 14;
+ICMP6_FILTER :: 18;
+IPV6_2292PKTINFO :: 19;
+IPV6_2292HOPLIMIT :: 20;
+IPV6_2292NEXTHOP :: 21;
+IPV6_2292HOPOPTS :: 22;
+IPV6_2292DSTOPTS :: 23;
+IPV6_2292RTHDR :: 24;
 IPV6_2292PKTOPTIONS :: 25;
-IPV6_CHECKSUM :: 26; // int; checksum offset for raw socket
-IPV6_V6ONLY :: 27; // bool; only bind INET6 at wildcard bind
+IPV6_CHECKSUM :: 26;
+IPV6_V6ONLY :: 27;
 IPV6_BINDV6ONLY :: IPV6_V6ONLY;
-IPV6_IPSEC_POLICY :: 28; // struct; get/set security policy
-IPV6_FAITH :: 29; // deprecated
-IPV6_FW_ADD :: 30; // add a firewall rule to chain
-IPV6_FW_DEL :: 31; // delete a firewall rule from chain
-IPV6_FW_FLUSH :: 32; // flush firewall rule chain
-IPV6_FW_ZERO :: 33; // clear single/all firewall counter(s)
-IPV6_FW_GET :: 34; // get entire firewall rule chain
-// APPLE: NOTE the value of those 2 options is kept unchanged from previous version of darwin/OS X
-// for binary compatibility reasons and differ from FreeBSD (values 57 and 61). See below.
+IPV6_IPSEC_POLICY :: 28;
+IPV6_FAITH :: 29;
+IPV6_FW_ADD :: 30;
+IPV6_FW_DEL :: 31;
+IPV6_FW_FLUSH :: 32;
+IPV6_FW_ZERO :: 33;
+IPV6_FW_GET :: 34;
 IPV6_RECVTCLASS :: 35;
-IPV6_TCLASS :: 36; // int; send traffic class value
-IPV6_BOUND_IF :: 125; // int; set/get bound interface
-// to define items, should talk with KAME guys first, for *BSD compatibility
+IPV6_TCLASS :: 36;
+IPV6_BOUND_IF :: 125;
 IPV6_RTHDR_LOOSE :: 0x0;
-IPV6_RTHDR_STRICT :: 1; // this hop must be a neighbor.
-IPV6_RTHDR_TYPE_0 :: 0x0; // IPv6 routing header type 0
-// Defaults and limits for options
+IPV6_RTHDR_STRICT :: 1;
+IPV6_RTHDR_TYPE_0 :: 0x0;
 IPV6_DEFAULT_MULTICAST_HOPS :: 1;
-IPV6_DEFAULT_MULTICAST_LOOP :: 1; // normally hear sends if a member
-// The `im6o_membership` vector for each socket is now dynamically allocated at run-time, bounded by
-// `USHRT_MAX`, and is reallocated when needed, sized according to a power-of-two increment.
+IPV6_DEFAULT_MULTICAST_LOOP :: 1;
 IPV6_MIN_MEMBERSHIPS :: 31;
 IPV6_MAX_MEMBERSHIPS :: 4095;
-// Default resource limits for IPv6 multicast source filtering. These may be modified by sysctl.
 IPV6_MAX_GROUP_SRC_FILTER :: 512;
-IPV6_MAX_SOCK_SRC_FILTER :: 128; // sources per socket/group
-// Argument for [IPV6_PORTRANGE]:
-//
-// - which range to search when port is unspecified at [bind] or [connect]
+IPV6_MAX_SOCK_SRC_FILTER :: 128;
 IPV6_PORTRANGE_DEFAULT :: 0x0;
-IPV6_PORTRANGE_HIGH :: 1; // "high" - request firewall bypass
-IPV6_PORTRANGE_LOW :: 2; // "low" - vouchsafe security
-// Definitions for inet6 sysctl operations.
-//
-// Third level is protocol number. Fourth level is desired variable within that protocol.
+IPV6_PORTRANGE_HIGH :: 1;
+IPV6_PORTRANGE_LOW :: 2;
 IPV6PROTO_MAXID :: IPPROTO_PIM + 1;
-// Names for IP sysctl objects
 IPV6CTL_FORWARDING :: 1;
-IPV6CTL_SENDREDIRECTS :: 2; // may send redirects when forwarding
-IPV6CTL_DEFHLIM :: 3; // default Hop-Limit
-IPV6CTL_FORWSRCRT :: 5; // forward source-routed dgrams
-IPV6CTL_STATS :: 6; // stats
-IPV6CTL_MRTSTATS :: 7; // multicast forwarding stats
-IPV6CTL_MRTPROTO :: 8; // multicast routing protocol
-IPV6CTL_MAXFRAGPACKETS :: 9; // max packets reassembly queue
-IPV6CTL_SOURCECHECK :: 10; // verify source route and intf
-IPV6CTL_SOURCECHECK_LOGINT :: 11; // minimume logging interval
+IPV6CTL_SENDREDIRECTS :: 2;
+IPV6CTL_DEFHLIM :: 3;
+IPV6CTL_FORWSRCRT :: 5;
+IPV6CTL_STATS :: 6;
+IPV6CTL_MRTSTATS :: 7;
+IPV6CTL_MRTPROTO :: 8;
+IPV6CTL_MAXFRAGPACKETS :: 9;
+IPV6CTL_SOURCECHECK :: 10;
+IPV6CTL_SOURCECHECK_LOGINT :: 11;
 IPV6CTL_ACCEPT_RTADV :: 12;
-IPV6CTL_KEEPFAITH :: 13; // deprecated
+IPV6CTL_KEEPFAITH :: 13;
 IPV6CTL_LOG_INTERVAL :: 14;
 IPV6CTL_HDRNESTLIMIT :: 15;
 IPV6CTL_DAD_COUNT :: 16;
 IPV6CTL_AUTO_FLOWLABEL :: 17;
 IPV6CTL_DEFMCASTHLIM :: 18;
-IPV6CTL_GIF_HLIM :: 19; // default HLIM for gif encap packet
+IPV6CTL_GIF_HLIM :: 19;
 IPV6CTL_KAME_VERSION :: 20;
-IPV6CTL_USE_DEPRECATED :: 21; // use deprec addr (RFC2462 5.5.4)
-IPV6CTL_RR_PRUNE :: 22; // walk timer for router renumbering
+IPV6CTL_USE_DEPRECATED :: 21;
+IPV6CTL_RR_PRUNE :: 22;
 IPV6CTL_V6ONLY :: 24;
-IPV6CTL_RTEXPIRE :: 25; // cloned route expiration time
-IPV6CTL_RTMINEXPIRE :: 26; // min value for expiration time
-IPV6CTL_RTMAXCACHE :: 27; // trigger level for dynamic expire
-IPV6CTL_USETEMPADDR :: 32; // use temporary addresses `[RFC 4941]`
-IPV6CTL_TEMPPLTIME :: 33; // preferred lifetime for tmpaddrs
-IPV6CTL_TEMPVLTIME :: 34; // valid lifetime for tmpaddrs
-IPV6CTL_AUTO_LINKLOCAL :: 35; // automatic link-local addr assign
-IPV6CTL_RIP6STATS :: 36; // `raw_ip6` stats
-IPV6CTL_PREFER_TEMPADDR :: 37; // prefer temporary addr as src
-IPV6CTL_ADDRCTLPOLICY :: 38; // get/set address selection policy
-IPV6CTL_USE_DEFAULTZONE :: 39; // use default scope zone
-IPV6CTL_MAXFRAGS :: 41; // max fragments
-IPV6CTL_MCAST_PMTU :: 44; // enable pMTU discovery for mcast?
+IPV6CTL_RTEXPIRE :: 25;
+IPV6CTL_RTMINEXPIRE :: 26;
+IPV6CTL_RTMAXCACHE :: 27;
+IPV6CTL_USETEMPADDR :: 32;
+IPV6CTL_TEMPPLTIME :: 33;
+IPV6CTL_TEMPVLTIME :: 34;
+IPV6CTL_AUTO_LINKLOCAL :: 35;
+IPV6CTL_RIP6STATS :: 36;
+IPV6CTL_PREFER_TEMPADDR :: 37;
+IPV6CTL_ADDRCTLPOLICY :: 38;
+IPV6CTL_USE_DEFAULTZONE :: 39;
+IPV6CTL_MAXFRAGS :: 41;
+IPV6CTL_MCAST_PMTU :: 44;
 IPV6CTL_NEIGHBORGCTHRESH :: 46;
 IPV6CTL_MAXIFPREFIXES :: 47;
 IPV6CTL_MAXIFDEFROUTERS :: 48;
 IPV6CTL_MAXDYNROUTES :: 49;
 ICMPV6CTL_ND6_ONLINKNSRFC4861 :: 50;
 IPV6CTL_ULA_USETEMPADDR :: 51;
-// to define items, should talk with KAME guys first, for *BSD compatibility
 IPV6CTL_MAXID :: 51;
 TH_FIN :: 0x01;
 TH_SYN :: 0x02;
@@ -691,7 +593,7 @@ TH_ACK :: 0x10;
 TH_URG :: 0x20;
 TH_ECE :: 0x40;
 TH_CWR :: 0x80;
-TH_AE :: 0x100; // maps into `th_x2`
+TH_AE :: 0x100;
 TH_FLAGS :: TH_FIN | TH_SYN | TH_RST | TH_ACK | TH_URG | TH_ECE | TH_CWR;
 TH_FLAGS_ALL :: TH_FLAGS | TH_PUSH;
 TH_ACCEPT :: TH_FIN | TH_SYN | TH_RST | TH_ACK;
@@ -702,76 +604,60 @@ TCPOPT_MAXSEG :: 2;
 TCPOLEN_MAXSEG :: 4;
 TCPOPT_WINDOW :: 3;
 TCPOLEN_WINDOW :: 3;
-TCPOPT_SACK_PERMITTED :: 4; // Experimental
+TCPOPT_SACK_PERMITTED :: 4;
 TCPOLEN_SACK_PERMITTED :: 2;
-TCPOPT_SACK :: 5; // Experimental
-TCPOLEN_SACK :: 8; // len of sack block
+TCPOPT_SACK :: 5;
+TCPOLEN_SACK :: 8;
 TCPOPT_TIMESTAMP :: 8;
 TCPOLEN_TIMESTAMP :: 10;
-TCPOLEN_TSTAMP_APPA :: TCPOLEN_TIMESTAMP + 2; // appendix A
+TCPOLEN_TSTAMP_APPA :: TCPOLEN_TIMESTAMP + 2;
 TCPOPT_TSTAMP_HDR :: TCPOPT_NOP << 24 | TCPOPT_NOP << 16 | TCPOPT_TIMESTAMP << 8 | TCPOLEN_TIMESTAMP;
-MAX_TCPOPTLEN :: 40; // Absolute maximum TCP options len
-TCPOPT_CC :: 11; // CC options: RFC-1644
+MAX_TCPOPTLEN :: 40;
+TCPOPT_CC :: 11;
 TCPOPT_CCNEW :: 12;
 TCPOPT_CCECHO :: 13;
 TCPOLEN_CC :: 6;
 TCPOLEN_CC_APPA :: TCPOLEN_CC + 2;
-TCPOPT_SIGNATURE :: 19; // Keyed MD5: RFC 2385
+TCPOPT_SIGNATURE :: 19;
 TCPOLEN_SIGNATURE :: 18;
 TCPOPT_FASTOPEN :: 34;
 TCPOLEN_FASTOPEN_REQ :: 2;
-TCPOPT_ACCECN0 :: 172; // AccECN Order 0
-TCPOPT_ACCECN1 :: 174; // AccECN Order 1
-TCPOLEN_ACCECN_EMPTY :: 2; // Empty option contains kind and length
-TCPOLEN_ACCECN_COUNTER :: 3; // Length of each AccECN counter
-// Option definitions
+TCPOPT_ACCECN0 :: 172;
+TCPOPT_ACCECN1 :: 174;
+TCPOLEN_ACCECN_EMPTY :: 2;
+TCPOLEN_ACCECN_COUNTER :: 3;
 TCPOPT_SACK_PERMIT_HDR :: 16843778;
 TCPOPT_SACK_HDR :: TCPOPT_NOP << 24 | TCPOPT_NOP << 16 | TCPOPT_SACK << 8;
-MAX_SACK_BLKS :: 6; // Max # SACK blocks stored at sender side
-TCP_MAX_SACK :: 4; // MAX # SACKs sent in any segment
-// Default maximum segment size for TCP. With an IP MTU of 576, this is 536, but 512 is probably
-// more convenient. This should be defined as MIN(512, [IP_MSS] - sizeof (struct tcpiphdr)).
+MAX_SACK_BLKS :: 6;
+TCP_MAX_SACK :: 4;
 TCP_MSS :: 512;
-// `TCP_MINMSS` is defined to be 216 which is fine for the smallest link MTU (256 bytes, SLIP
-// interface) in the Internet. However it is very unlikely to come across such low MTU interfaces
-// these days (anno dato 2004). Probably it can be set to 512 without ill effects. But we play safe.
-// See tcp_subr.c `tcp_minmss` SYSCTL declaration for more comments. Setting this to "0" disables
-// the minmss check.
 TCP_MINMSS :: 216;
-// Default maximum segment size for TCP6. With an IP6 MSS of 1280, this is 1220, but 1024 is
-// probably more convenient. (xxx kazu in doubt) This should be defined as MIN(1024, `IP6_MSS` -
-// sizeof (struct tcpip6hdr))
 TCP6_MSS :: 1024;
-TCP_MAXWIN :: 65535; // largest value for (unscaled) window
-TTCP_CLIENT_SND_WND :: 4096; // dflt send window for T/TCP client
-TCP_MAX_WINSHIFT :: 14; // maximum window shift
-TCP_MAXHLEN :: 0xf << 2; // max length of header in bytes
+TCP_MAXWIN :: 65535;
+TTCP_CLIENT_SND_WND :: 4096;
+TCP_MAX_WINSHIFT :: 14;
+TCP_MAXHLEN :: 0xf << 2;
 TCP_MAXOLEN :: 40;
-TCP_NODELAY :: 0x01; // don't delay send to coalesce packets
-TCP_MAXSEG :: 0x02; // set maximum segment size
-TCP_NOPUSH :: 0x04; // don't push last block of write
-TCP_NOOPT :: 0x08; // don't use TCP options
-TCP_KEEPALIVE :: 0x10; // idle time used when [SO_KEEPALIVE] is enabled
-TCP_CONNECTIONTIMEOUT :: 0x20; // connection timeout
-// time after which a connection in persist timeout will terminate. see
-// draft-ananth-tcpm-persist-02.txt
+TCP_NODELAY :: 0x01;
+TCP_MAXSEG :: 0x02;
+TCP_NOPUSH :: 0x04;
+TCP_NOOPT :: 0x08;
+TCP_KEEPALIVE :: 0x10;
+TCP_CONNECTIONTIMEOUT :: 0x20;
 PERSIST_TIMEOUT :: 0x40;
-// time after which tcp retransmissions will be stopped and the connection will be dropped
 TCP_RXT_CONNDROPTIME :: 0x80;
-// when this option is set, drop a connection after retransmitting the FIN 3 times. It will prevent
-// holding too many mbufs in socket buffer queues.
 TCP_RXT_FINDROP :: 0x100;
-TCP_KEEPINTVL :: 0x101; // interval between keepalives
-TCP_KEEPCNT :: 0x102; // number of keepalives before close
-TCP_SENDMOREACKS :: 0x103; // always ack every other packet
-TCP_ENABLE_ECN :: 0x104; // Enable ECN on a connection
-TCP_FASTOPEN :: 0x105; // Enable/Disable TCP Fastopen on this socket
-TCP_CONNECTION_INFO :: 0x106; // State of TCP connection
-TCP_NOTSENT_LOWAT :: 0x201; // Low water mark for TCP unsent data
-TCPCI_OPT_TIMESTAMPS :: 0x00000001; // Timestamps enabled
-TCPCI_OPT_SACK :: 0x00000002; // SACK enabled
-TCPCI_OPT_WSCALE :: 0x00000004; // Window scaling enabled
-TCPCI_OPT_ECN :: 0x00000008; // ECN enabled
+TCP_KEEPINTVL :: 0x101;
+TCP_KEEPCNT :: 0x102;
+TCP_SENDMOREACKS :: 0x103;
+TCP_ENABLE_ECN :: 0x104;
+TCP_FASTOPEN :: 0x105;
+TCP_CONNECTION_INFO :: 0x106;
+TCP_NOTSENT_LOWAT :: 0x201;
+TCPCI_OPT_TIMESTAMPS :: 0x00000001;
+TCPCI_OPT_SACK :: 0x00000002;
+TCPCI_OPT_WSCALE :: 0x00000004;
+TCPCI_OPT_ECN :: 0x00000008;
 TCPCI_FLAG_LOSSRECOVERY :: 0x00000001;
 TCPCI_FLAG_REORDERING_DETECTED :: 0x00000002;
 _PATH_HEQUIV :: "/etc/hosts.equiv";
@@ -779,42 +665,41 @@ _PATH_HOSTS :: "/etc/hosts";
 _PATH_NETWORKS :: "/etc/networks";
 _PATH_PROTOCOLS :: "/etc/protocols";
 _PATH_SERVICES :: "/etc/services";
-NETDB_INTERNAL :: -1; // see errno
-NETDB_SUCCESS :: 0x0; // no problem
-HOST_NOT_FOUND :: 1; // Authoritative Answer Host not found
-TRY_AGAIN :: 2; // Non-Authoritative Host not found, or SERVERFAIL
-NO_RECOVERY :: 3; // Non recoverable errors, FORMERR, REFUSED, NOTIMP
-NO_DATA :: 4; // Valid name, no data record of requested type
-NO_ADDRESS :: NO_DATA; // no address, look for MX record
-EAI_ADDRFAMILY :: 1; // address family for hostname not supported
-EAI_AGAIN :: 2; // temporary failure in name resolution
-EAI_BADFLAGS :: 3; // invalid value for `ai_flags`
-EAI_FAIL :: 4; // non-recoverable failure in name resolution
-EAI_FAMILY :: 5; // `ai_family` not supported
-EAI_MEMORY :: 6; // memory allocation failure
-EAI_NODATA :: 7; // no address associated with hostname
-EAI_NONAME :: 8; // hostname nor servname provided, or not known
-EAI_SERVICE :: 9; // servname not supported for `ai_socktype`
-EAI_SOCKTYPE :: 10; // `ai_socktype` not supported
-EAI_SYSTEM :: 11; // system error returned in errno
-EAI_BADHINTS :: 12; // invalid value for hints
-EAI_PROTOCOL :: 13; // resolved protocol is unknown
-EAI_OVERFLOW :: 14; // argument buffer overflow
+NETDB_INTERNAL :: -1;
+NETDB_SUCCESS :: 0x0;
+HOST_NOT_FOUND :: 1;
+TRY_AGAIN :: 2;
+NO_RECOVERY :: 3;
+NO_DATA :: 4;
+NO_ADDRESS :: NO_DATA;
+EAI_ADDRFAMILY :: 1;
+EAI_AGAIN :: 2;
+EAI_BADFLAGS :: 3;
+EAI_FAIL :: 4;
+EAI_FAMILY :: 5;
+EAI_MEMORY :: 6;
+EAI_NODATA :: 7;
+EAI_NONAME :: 8;
+EAI_SERVICE :: 9;
+EAI_SOCKTYPE :: 10;
+EAI_SYSTEM :: 11;
+EAI_BADHINTS :: 12;
+EAI_PROTOCOL :: 13;
+EAI_OVERFLOW :: 14;
 EAI_MAX :: 15;
-AI_PASSIVE :: 0x00000001; // get address to use [bind]
-AI_CANONNAME :: 0x00000002; // fill `ai_canonname`
-AI_NUMERICHOST :: 0x00000004; // prevent host name resolution
-AI_NUMERICSERV :: 0x00001000; // prevent service name resolution
+AI_PASSIVE :: 0x00000001;
+AI_CANONNAME :: 0x00000002;
+AI_NUMERICHOST :: 0x00000004;
+AI_NUMERICSERV :: 0x00001000;
 AI_MASK :: 5127;
-AI_ALL :: 0x00000100; // IPv6 and IPv4-mapped (with [AI_V4MAPPED])
-AI_V4MAPPED_CFG :: 0x00000200; // accept IPv4-mapped if kernel supports
-AI_ADDRCONFIG :: 0x00000400; // only if any address is assigned
-AI_V4MAPPED :: 0x00000800; // accept IPv4-mapped IPv6 address
+AI_ALL :: 0x00000100;
+AI_V4MAPPED_CFG :: 0x00000200;
+AI_ADDRCONFIG :: 0x00000400;
+AI_V4MAPPED :: 0x00000800;
 AI_DEFAULT :: AI_V4MAPPED_CFG | AI_ADDRCONFIG;
-AI_UNUSABLE :: 0x10000000; // return addresses even if unusable (i.e. opposite of [AI_DEFAULT])
+AI_UNUSABLE :: 0x10000000;
 NI_MAXHOST :: 1025;
 NI_MAXSERV :: 32;
-// Flag values for [getnameinfo]
 NI_NOFQDN :: 0x00000001;
 NI_NUMERICHOST :: 0x00000002;
 NI_NAMEREQD :: 0x00000004;
@@ -822,7 +707,6 @@ NI_NUMERICSERV :: 0x00000008;
 NI_NUMERICSCOPE :: 0x00000100;
 NI_DGRAM :: 0x00000010;
 NI_WITHSCOPEID :: 0x00000020;
-// Scope delimit character
 SCOPE_DELIMITER :: 37;
 IF_NAMESIZE :: 16;
 APPLE_IF_FAM_LOOPBACK :: 1;
@@ -835,96 +719,65 @@ APPLE_IF_FAM_PVC :: 7;
 APPLE_IF_FAM_DISC :: 8;
 APPLE_IF_FAM_MDECAP :: 9;
 APPLE_IF_FAM_GIF :: 10;
-APPLE_IF_FAM_FAITH :: 11; // deprecated
+APPLE_IF_FAM_FAITH :: 11;
 APPLE_IF_FAM_STF :: 12;
 APPLE_IF_FAM_FIREWIRE :: 13;
 APPLE_IF_FAM_BOND :: 14;
 APPLE_IF_FAM_CELLULAR :: 15;
-APPLE_IF_FAM_UNUSED_16 :: 16; // Un-used
+APPLE_IF_FAM_UNUSED_16 :: 16;
 APPLE_IF_FAM_UTUN :: 17;
 APPLE_IF_FAM_IPSEC :: 18;
-// 72 was chosen below because it is the size of a TCP/IP header (40) + the minimum mss (32).
 IF_MINMTU :: 72;
 IF_MAXMTU :: 65535;
-// Structures defining a network interface, providing a packet transport mechanism (ala level 0 of
-// the PUP protocols).
-//
-// Each interface accepts output datagrams of a specified maximum length, and provides higher level
-// routines with input datagrams received from its medium.
-//
-// Output occurs when the routine `if_output` is called, with three parameters:
-// (*ifp->`if_output`)(ifp, m, dst, rt) Here m is the mbuf chain to be sent and dst is the
-// destination address. The output routine encapsulates the supplied datagram if necessary, and then
-// transmits it on its medium.
-//
-// On input, each interface unwraps the data received by it, and either places it on the input queue
-// of a internetwork datagram routine and posts the associated software interrupt, or passes the
-// datagram to a raw packet input routine.
-//
-// Routines exist for locating interfaces by their addresses or for locating a interface on a
-// certain network, as well as more general routing and gateway routines maintaining information
-// used to locate interfaces. These routines live in the files if.c and route.c
 IFNAMSIZ :: 16;
-IFF_UP :: 0x1; // interface is up
-IFF_BROADCAST :: 0x2; // broadcast address valid
-IFF_DEBUG :: 0x4; // turn on debugging
-IFF_LOOPBACK :: 0x8; // is a loopback net
-IFF_POINTOPOINT :: 0x10; // interface is point-to-point link
-IFF_NOTRAILERS :: 0x20; // obsolete: avoid use of trailers
-IFF_RUNNING :: 0x40; // resources allocated
-IFF_NOARP :: 0x80; // no address resolution protocol
-IFF_PROMISC :: 0x100; // receive all packets
-IFF_ALLMULTI :: 0x200; // receive all multicast packets
-IFF_OACTIVE :: 0x400; // transmission in progress
-IFF_SIMPLEX :: 0x800; // can't hear own transmissions
-IFF_LINK0 :: 0x1000; // per link layer defined bit
-IFF_LINK1 :: 0x2000; // per link layer defined bit
-IFF_LINK2 :: 0x4000; // per link layer defined bit
-IFF_ALTPHYS :: IFF_LINK2; // use alternate physical connection
-IFF_MULTICAST :: 0x8000; // supports multicast
-// Capabilities that interfaces can advertise.
-//
-// struct ifnet.if_capabilities contains the optional features & capabilities a particular interface
-// supports (not only the driver but also the detected hw revision). Capabilities are defined by
-// `IFCAP_*` below. struct ifnet.if_capenable contains the enabled (either by default or through
-// ifconfig) optional features & capabilities on this interface. Capabilities are defined by
-// `IFCAP_*` below. struct if_data.ifi_hwassist in `IFNET_*` form, defined in net/kpi_interface.h,
-// contains the enabled optional features & capabilites that can be used individually per packet and
-// are specified in the mbuf pkthdr.csum_flags field. `IFCAP_*` and `IFNET_*` do not match one to
-// one and `IFNET_*` may be more detailed or differentiated than `IFCAP_*`. `IFNET_*` hwassist flags
-// have corresponding `CSUM_*` in sys/mbuf.h
+IFF_UP :: 0x1;
+IFF_BROADCAST :: 0x2;
+IFF_DEBUG :: 0x4;
+IFF_LOOPBACK :: 0x8;
+IFF_POINTOPOINT :: 0x10;
+IFF_NOTRAILERS :: 0x20;
+IFF_RUNNING :: 0x40;
+IFF_NOARP :: 0x80;
+IFF_PROMISC :: 0x100;
+IFF_ALLMULTI :: 0x200;
+IFF_OACTIVE :: 0x400;
+IFF_SIMPLEX :: 0x800;
+IFF_LINK0 :: 0x1000;
+IFF_LINK1 :: 0x2000;
+IFF_LINK2 :: 0x4000;
+IFF_ALTPHYS :: IFF_LINK2;
+IFF_MULTICAST :: 0x8000;
 IFCAP_RXCSUM :: 0x00001;
-IFCAP_TXCSUM :: 0x00002; // can offload checksum on TX
-IFCAP_VLAN_MTU :: 0x00004; // VLAN-compatible MTU
-IFCAP_VLAN_HWTAGGING :: 0x00008; // hardware VLAN tag support
-IFCAP_JUMBO_MTU :: 0x00010; // 9000 byte MTU supported
-IFCAP_TSO4 :: 0x00020; // can do TCP Segmentation Offload
-IFCAP_TSO6 :: 0x00040; // can do TCP6 Segmentation Offload
-IFCAP_LRO :: 0x00080; // can do Large Receive Offload
-IFCAP_AV :: 0x00100; // can do 802.1 AV Bridging
-IFCAP_TXSTATUS :: 0x00200; // can return linklevel xmit status
-IFCAP_SKYWALK :: 0x00400; // Skywalk mode supported/enabled
-IFCAP_HW_TIMESTAMP :: 0x00800; // Time stamping in hardware
-IFCAP_SW_TIMESTAMP :: 0x01000; // Time stamping in software
-IFCAP_CSUM_PARTIAL :: 0x02000; // can offload partial checksum
-IFCAP_CSUM_ZERO_INVERT :: 0x04000; // can invert 0 to -0 (0xffff)
-IFCAP_LRO_NUM_SEG :: 0x08000; // NIC & driver can set the num of segments a LRO-packet is built of
+IFCAP_TXCSUM :: 0x00002;
+IFCAP_VLAN_MTU :: 0x00004;
+IFCAP_VLAN_HWTAGGING :: 0x00008;
+IFCAP_JUMBO_MTU :: 0x00010;
+IFCAP_TSO4 :: 0x00020;
+IFCAP_TSO6 :: 0x00040;
+IFCAP_LRO :: 0x00080;
+IFCAP_AV :: 0x00100;
+IFCAP_TXSTATUS :: 0x00200;
+IFCAP_SKYWALK :: 0x00400;
+IFCAP_HW_TIMESTAMP :: 0x00800;
+IFCAP_SW_TIMESTAMP :: 0x01000;
+IFCAP_CSUM_PARTIAL :: 0x02000;
+IFCAP_CSUM_ZERO_INVERT :: 0x04000;
+IFCAP_LRO_NUM_SEG :: 0x08000;
 IFCAP_HWCSUM :: IFCAP_RXCSUM | IFCAP_TXCSUM;
 IFCAP_TSO :: IFCAP_TSO4 | IFCAP_TSO6;
 IFCAP_VALID :: 65535;
 IFQ_MAXLEN :: 128;
-IFNET_SLOWHZ :: 1; // granularity is 1 second
-IFQ_DEF_C_TARGET_DELAY :: 10 * 1000 * 1000; // 10 ms
-IFQ_DEF_C_UPDATE_INTERVAL :: 100 * 1000 * 1000; // 100 ms
-IFQ_DEF_L4S_TARGET_DELAY :: 2 * 1000 * 1000; // 2 ms
-IFQ_DEF_L4S_WIRELESS_TARGET_DELAY :: 15 * 1000 * 1000; // 15 ms
-IFQ_DEF_L4S_UPDATE_INTERVAL :: 100 * 1000 * 1000; // 100 ms
-IFQ_LL_C_TARGET_DELAY :: 10 * 1000 * 1000; // 10 ms
-IFQ_LL_C_UPDATE_INTERVAL :: 100 * 1000 * 1000; // 100 ms
-IFQ_LL_L4S_TARGET_DELAY :: 2 * 1000 * 1000; // 2 ms
-IFQ_LL_L4S_WIRELESS_TARGET_DELAY :: 15 * 1000 * 1000; // 15 ms
-IFQ_LL_L4S_UPDATE_INTERVAL :: 100 * 1000 * 1000; // 100 ms
-// Wake capabilities of a interface
+IFNET_SLOWHZ :: 1;
+IFQ_DEF_C_TARGET_DELAY :: 10 * 1000 * 1000;
+IFQ_DEF_C_UPDATE_INTERVAL :: 100 * 1000 * 1000;
+IFQ_DEF_L4S_TARGET_DELAY :: 2 * 1000 * 1000;
+IFQ_DEF_L4S_WIRELESS_TARGET_DELAY :: 15 * 1000 * 1000;
+IFQ_DEF_L4S_UPDATE_INTERVAL :: 100 * 1000 * 1000;
+IFQ_LL_C_TARGET_DELAY :: 10 * 1000 * 1000;
+IFQ_LL_C_UPDATE_INTERVAL :: 100 * 1000 * 1000;
+IFQ_LL_L4S_TARGET_DELAY :: 2 * 1000 * 1000;
+IFQ_LL_L4S_WIRELESS_TARGET_DELAY :: 15 * 1000 * 1000;
+IFQ_LL_L4S_UPDATE_INTERVAL :: 100 * 1000 * 1000;
 IF_WAKE_ON_MAGIC_PACKET :: 0x01;
 IFRTYPE_FUNCTIONAL_UNKNOWN :: 0x0;
 IFRTYPE_FUNCTIONAL_LOOPBACK :: 1;
@@ -936,122 +789,104 @@ IFRTYPE_FUNCTIONAL_INTCOPROC :: 6;
 IFRTYPE_FUNCTIONAL_COMPANIONLINK :: 7;
 IFRTYPE_FUNCTIONAL_MANAGEMENT :: 8;
 IFRTYPE_FUNCTIONAL_LAST :: 8;
-// Structure used to retrieve aux status data from interfaces. Kernel suppliers to this interface
-// should respect the formatting needed by ifconfig(8): each line starts with a TAB and ends with a
-// newline.
 IFSTATMAX :: 800;
-// Socket ioctl's.
 SIOCSHIWAT :: 2147775232;
-SIOCGHIWAT :: 1074033409; // get high watermark
-SIOCSLOWAT :: 2147775234; // set low watermark
-SIOCGLOWAT :: 1074033411; // get low watermark
-SIOCATMARK :: 1074033415; // at oob mark?
-SIOCSPGRP :: 2147775240; // set process group
-SIOCGPGRP :: 1074033417; // get process group
-SIOCSIFADDR :: 2149607692; // set ifnet address
-SIOCSIFDSTADDR :: 2149607694; // set p-p address
-SIOCSIFFLAGS :: 2149607696; // set ifnet flags
-SIOCGIFFLAGS :: 3223349521; // get ifnet flags
-SIOCSIFBRDADDR :: 2149607699; // set broadcast addr
-SIOCSIFNETMASK :: 2149607702; // set net addr mask
-SIOCGIFMETRIC :: 3223349527; // get IF metric
-SIOCSIFMETRIC :: 2149607704; // set IF metric
-SIOCDIFADDR :: 2149607705; // delete IF addr
-SIOCAIFADDR :: 2151704858; // add/chg IF alias
-SIOCGIFADDR :: 3223349537; // get ifnet address
-SIOCGIFDSTADDR :: 3223349538; // get p-p address
-SIOCGIFBRDADDR :: 3223349539; // get broadcast addr
-SIOCGIFCONF :: 3222038820; // get ifnet list
-SIOCGIFNETMASK :: 3223349541; // get net addr mask
-SIOCAUTOADDR :: 3223349542; // autoconf address
-SIOCAUTONETMASK :: 2149607719; // autoconf netmask
-SIOCARPIPLL :: 3223349544; // arp for IPv4LL address
-SIOCADDMULTI :: 2149607729; // add m'cast addr
-SIOCDELMULTI :: 2149607730; // del m'cast addr
-SIOCGIFMTU :: 3223349555; // get IF mtu
-SIOCSIFMTU :: 2149607732; // set IF mtu
-SIOCGIFPHYS :: 3223349557; // get IF wire
-SIOCSIFPHYS :: 2149607734; // set IF wire
-SIOCSIFMEDIA :: 3223349559; // set net media
-// The command SIOCGIFMEDIA does not allow a process to access the extended media subtype and
-// extended subtype values are returned as `IFM_OTHER`.
+SIOCGHIWAT :: 1074033409;
+SIOCSLOWAT :: 2147775234;
+SIOCGLOWAT :: 1074033411;
+SIOCATMARK :: 1074033415;
+SIOCSPGRP :: 2147775240;
+SIOCGPGRP :: 1074033417;
+SIOCSIFADDR :: 2149607692;
+SIOCSIFDSTADDR :: 2149607694;
+SIOCSIFFLAGS :: 2149607696;
+SIOCGIFFLAGS :: 3223349521;
+SIOCSIFBRDADDR :: 2149607699;
+SIOCSIFNETMASK :: 2149607702;
+SIOCGIFMETRIC :: 3223349527;
+SIOCSIFMETRIC :: 2149607704;
+SIOCDIFADDR :: 2149607705;
+SIOCAIFADDR :: 2151704858;
+SIOCGIFADDR :: 3223349537;
+SIOCGIFDSTADDR :: 3223349538;
+SIOCGIFBRDADDR :: 3223349539;
+SIOCGIFCONF :: 3222038820;
+SIOCGIFNETMASK :: 3223349541;
+SIOCAUTOADDR :: 3223349542;
+SIOCAUTONETMASK :: 2149607719;
+SIOCARPIPLL :: 3223349544;
+SIOCADDMULTI :: 2149607729;
+SIOCDELMULTI :: 2149607730;
+SIOCGIFMTU :: 3223349555;
+SIOCSIFMTU :: 2149607732;
+SIOCGIFPHYS :: 3223349557;
+SIOCSIFPHYS :: 2149607734;
+SIOCSIFMEDIA :: 3223349559;
 SIOCGIFMEDIA :: 3224135992;
-SIOCSIFGENERIC :: 2149607737; // generic IF set op
-SIOCGIFGENERIC :: 3223349562; // generic IF get op
+SIOCSIFGENERIC :: 2149607737;
+SIOCGIFGENERIC :: 3223349562;
 SIOCRSLVMULTI :: 3222300987;
-SIOCSIFLLADDR :: 2149607740; // set link level addr
-SIOCGIFSTATUS :: 3274795325; // get IF status
-SIOCSIFPHYADDR :: 2151704894; // set gif addres
-SIOCGIFPSRCADDR :: 3223349567; // get gif psrc addr
-SIOCGIFPDSTADDR :: 3223349568; // get gif pdst addr
-SIOCDIFPHYADDR :: 2149607745; // delete gif addrs
-SIOCGIFDEVMTU :: 3223349572; // get if ifdevmtu
-SIOCSIFALTMTU :: 2149607749; // set if alternate mtu
-SIOCGIFALTMTU :: 3223349576; // get if alternate mtu
-SIOCSIFBOND :: 2149607750; // set bond if config
-SIOCGIFBOND :: 3223349575; // get bond if config
-// The command SIOCGIFXMEDIA is meant to be used by processes only to be able to access the extended
-// media subtypes with the extended `IFM_TMASK`.
-//
-// An ifnet must not implement SIOCGIFXMEDIA as it gets the extended media subtypes by simply
-// compiling with <net/if_media.h>
+SIOCSIFLLADDR :: 2149607740;
+SIOCGIFSTATUS :: 3274795325;
+SIOCSIFPHYADDR :: 2151704894;
+SIOCGIFPSRCADDR :: 3223349567;
+SIOCGIFPDSTADDR :: 3223349568;
+SIOCDIFPHYADDR :: 2149607745;
+SIOCGIFDEVMTU :: 3223349572;
+SIOCSIFALTMTU :: 2149607749;
+SIOCGIFALTMTU :: 3223349576;
+SIOCSIFBOND :: 2149607750;
+SIOCGIFBOND :: 3223349575;
 SIOCGIFXMEDIA :: 3224136008;
-SIOCSIFCAP :: 2149607770; // set IF features
-SIOCGIFCAP :: 3223349595; // get IF features
-SIOCSIFMANAGEMENT :: 3223349596; // set management interface
-SIOCIFCREATE :: 3223349624; // create clone if
-SIOCIFDESTROY :: 2149607801; // destroy clone if
-SIOCIFCREATE2 :: 3223349626; // create clone if with data
-// set driver-specific parameters
+SIOCSIFCAP :: 2149607770;
+SIOCGIFCAP :: 3223349595;
+SIOCSIFMANAGEMENT :: 3223349596;
+SIOCIFCREATE :: 3223349624;
+SIOCIFDESTROY :: 2149607801;
+SIOCIFCREATE2 :: 3223349626;
 SIOCSDRVSPEC :: 2150132091;
-// get driver-specific parameters
 SIOCGDRVSPEC :: 3223873915;
-SIOCSIFVLAN :: 2149607806; // set VLAN config
-SIOCGIFVLAN :: 3223349631; // get VLAN config
+SIOCSIFVLAN :: 2149607806;
+SIOCGIFVLAN :: 3223349631;
 SIOCSETVLAN :: SIOCSIFVLAN;
 SIOCGETVLAN :: SIOCGIFVLAN;
-SIOCIFGCLONERS :: 3222301057; // get cloners
-SIOCGIFASYNCMAP :: 3223349628; // get ppp asyncmap
-SIOCSIFASYNCMAP :: 2149607805; // set ppp asyncmap
-SIOCGIFMAC :: 3223349634; // deprecated
-SIOCSIFMAC :: 2149607811; // deprecated
-SIOCSIFKPI :: 2149607814; // set interface kext param - root only
-SIOCGIFKPI :: 3223349639; // get interface kext param
-SIOCGIFWAKEFLAGS :: 3223349640; // get interface wake property flags
-SIOCGIFFUNCTIONALTYPE :: 3223349677; // get interface functional type
-SIOCSIF6LOWPAN :: 2149607876; // set 6LOWPAN config
-SIOCGIF6LOWPAN :: 3223349701; // get 6LOWPAN config
-SIOCGIFDIRECTLINK :: 3223349726; // get DIRECTLINK
-// Level number of get/setsockopt for local domain sockets
+SIOCIFGCLONERS :: 3222301057;
+SIOCGIFASYNCMAP :: 3223349628;
+SIOCSIFASYNCMAP :: 2149607805;
+SIOCGIFMAC :: 3223349634;
+SIOCSIFMAC :: 2149607811;
+SIOCSIFKPI :: 2149607814;
+SIOCGIFKPI :: 3223349639;
+SIOCGIFWAKEFLAGS :: 3223349640;
+SIOCGIFFUNCTIONALTYPE :: 3223349677;
+SIOCSIF6LOWPAN :: 2149607876;
+SIOCGIF6LOWPAN :: 3223349701;
+SIOCGIFDIRECTLINK :: 3223349726;
 SOL_LOCAL :: 0x0;
-LOCAL_PEERCRED :: 0x001; // retrieve peer credentials
-LOCAL_PEERPID :: 0x002; // retrieve peer pid
-LOCAL_PEEREPID :: 0x003; // retrieve eff. peer pid
-LOCAL_PEERUUID :: 0x004; // retrieve peer UUID
-LOCAL_PEEREUUID :: 0x005; // retrieve eff. peer UUID
-LOCAL_PEERTOKEN :: 0x006; // retrieve peer audit token
-// Definitions for internet protocol version 4. Per RFC 791, September 1981.
+LOCAL_PEERCRED :: 0x001;
+LOCAL_PEERPID :: 0x002;
+LOCAL_PEEREPID :: 0x003;
+LOCAL_PEERUUID :: 0x004;
+LOCAL_PEEREUUID :: 0x005;
+LOCAL_PEERTOKEN :: 0x006;
 IPVERSION :: 4;
-IP_RF :: 0x8000; // reserved fragment flag
-IP_DF :: 0x4000; // dont fragment flag
-IP_MF :: 0x2000; // more fragments flag
-IP_OFFMASK :: 0x1fff; // mask for fragmenting bits
-IP_MAXPACKET :: 65535; // maximum packet size
-// Definitions for IP type of service (`ip_tos`)
+IP_RF :: 0x8000;
+IP_DF :: 0x4000;
+IP_MF :: 0x2000;
+IP_OFFMASK :: 0x1fff;
+IP_MAXPACKET :: 65535;
 IPTOS_LOWDELAY :: 0x10;
 IPTOS_THROUGHPUT :: 0x08;
 IPTOS_RELIABILITY :: 0x04;
 IPTOS_MINCOST :: 0x02;
-// ECN RFC3168 obsoletes RFC2481, and these will be deprecated soon.
 IPTOS_CE :: 0x01;
 IPTOS_ECT :: 0x02;
 IPTOS_DSCP_SHIFT :: 2;
-IPTOS_ECN_NOTECT :: 0x00; // not-ECT
-IPTOS_ECN_ECT1 :: 0x01; // ECN-capable transport (1)
-IPTOS_ECN_ECT0 :: 0x02; // ECN-capable transport (0)
-IPTOS_ECN_CE :: 0x03; // congestion experienced
-IPTOS_ECN_MASK :: 0x03; // ECN field mask
-// Definitions for IP precedence (also in `ip_tos`) (hopefully unused)
+IPTOS_ECN_NOTECT :: 0x00;
+IPTOS_ECN_ECT1 :: 0x01;
+IPTOS_ECN_ECT0 :: 0x02;
+IPTOS_ECN_CE :: 0x03;
+IPTOS_ECN_MASK :: 0x03;
 IPTOS_PREC_NETCONTROL :: 0xe0;
 IPTOS_PREC_INTERNETCONTROL :: 0xc0;
 IPTOS_PREC_CRITIC_ECP :: 0xa0;
@@ -1064,23 +899,22 @@ IPOPT_CONTROL :: 0x00;
 IPOPT_RESERVED1 :: 0x20;
 IPOPT_DEBMEAS :: 0x40;
 IPOPT_RESERVED2 :: 0x60;
-IPOPT_EOL :: 0x0; // end of option list
-IPOPT_NOP :: 1; // no operation
-IPOPT_RR :: 7; // record packet route
-IPOPT_TS :: 68; // timestamp
-IPOPT_SECURITY :: 130; // provide s,c,h,tcc
-IPOPT_LSRR :: 131; // loose source route
-IPOPT_SATID :: 136; // satnet id
-IPOPT_SSRR :: 137; // strict source route
-IPOPT_RA :: 148; // router alert
-IPOPT_OPTVAL :: 0x0; // option ID
-IPOPT_OLEN :: 1; // option length
-IPOPT_OFFSET :: 2; // offset within option
-IPOPT_MINOFF :: 4; // min value of above
-IPOPT_TS_TSONLY :: 0x0; // timestamps only
-IPOPT_TS_TSANDADDR :: 1; // timestamps and addresses
-IPOPT_TS_PRESPEC :: 3; // specified modules only
-// bits for security (not byte swapped)
+IPOPT_EOL :: 0x0;
+IPOPT_NOP :: 1;
+IPOPT_RR :: 7;
+IPOPT_TS :: 68;
+IPOPT_SECURITY :: 130;
+IPOPT_LSRR :: 131;
+IPOPT_SATID :: 136;
+IPOPT_SSRR :: 137;
+IPOPT_RA :: 148;
+IPOPT_OPTVAL :: 0x0;
+IPOPT_OLEN :: 1;
+IPOPT_OFFSET :: 2;
+IPOPT_MINOFF :: 4;
+IPOPT_TS_TSONLY :: 0x0;
+IPOPT_TS_TSANDADDR :: 1;
+IPOPT_TS_PRESPEC :: 3;
 IPOPT_SECUR_UNCLASS :: 0x0000;
 IPOPT_SECUR_CONFID :: 0xf135;
 IPOPT_SECUR_EFTO :: 0x789a;
@@ -1088,95 +922,94 @@ IPOPT_SECUR_MMMM :: 0xbc4d;
 IPOPT_SECUR_RESTR :: 0xaf13;
 IPOPT_SECUR_SECRET :: 0xd788;
 IPOPT_SECUR_TOPSECRET :: 0x6bc5;
-MAXTTL :: 255; // maximum time to live (seconds)
-IPDEFTTL :: 64; // default ttl, from RFC 1340
-IPFRAGTTL :: 30; // time to live for frags (seconds)
-IPTTLDEC :: 1; // subtracted when forwarding
-IP_MSS :: 576; // default maximum segment size
-UDP_NOCKSUM :: 0x01; // don't checksum outbound payloads
-ICMP_MINLEN :: 8; // abs minimum
-ICMP_TSLEN :: 20; // timestamp
-ICMP_MASKLEN :: 12; // address mask
-ICMP_ADVLENMIN :: 36; // min
-ICMP_ECHOREPLY :: 0x0; // echo reply
-ICMP_UNREACH :: 3; // dest unreachable, codes:
-ICMP_UNREACH_NET :: 0x0; // bad net
-ICMP_UNREACH_HOST :: 1; // bad host
-ICMP_UNREACH_PROTOCOL :: 2; // bad protocol
-ICMP_UNREACH_PORT :: 3; // bad port
-ICMP_UNREACH_NEEDFRAG :: 4; // [IP_DF] caused drop
-ICMP_UNREACH_SRCFAIL :: 5; // src route failed
-ICMP_UNREACH_NET_UNKNOWN :: 6; // unknown net
-ICMP_UNREACH_HOST_UNKNOWN :: 7; // unknown host
-ICMP_UNREACH_ISOLATED :: 8; // src host isolated
-ICMP_UNREACH_NET_PROHIB :: 9; // prohibited access
-ICMP_UNREACH_HOST_PROHIB :: 10; // ditto
-ICMP_UNREACH_TOSNET :: 11; // bad tos for net
-ICMP_UNREACH_TOSHOST :: 12; // bad tos for host
-ICMP_UNREACH_FILTER_PROHIB :: 13; // admin prohib
-ICMP_UNREACH_HOST_PRECEDENCE :: 14; // host prec vio.
-ICMP_UNREACH_PRECEDENCE_CUTOFF :: 15; // prec cutoff
-ICMP_SOURCEQUENCH :: 4; // packet lost, slow down
-ICMP_REDIRECT :: 5; // shorter route, codes:
-ICMP_REDIRECT_NET :: 0x0; // for network
-ICMP_REDIRECT_HOST :: 1; // for host
-ICMP_REDIRECT_TOSNET :: 2; // for tos and net
-ICMP_REDIRECT_TOSHOST :: 3; // for tos and host
-ICMP_ALTHOSTADDR :: 6; // alternate host address
-ICMP_ECHO :: 8; // echo service
-ICMP_ROUTERADVERT :: 9; // router advertisement
-ICMP_ROUTERADVERT_NORMAL :: 0x0; // normal advertisement
-ICMP_ROUTERADVERT_NOROUTE_COMMON :: 16; // selective routing
-ICMP_ROUTERSOLICIT :: 10; // router solicitation
-ICMP_TIMXCEED :: 11; // time exceeded, code:
-ICMP_TIMXCEED_INTRANS :: 0x0; // ttl==0 in transit
-ICMP_TIMXCEED_REASS :: 1; // ttl==0 in reass
-ICMP_PARAMPROB :: 12; // ip header bad
-ICMP_PARAMPROB_ERRATPTR :: 0x0; // error at param ptr
-ICMP_PARAMPROB_OPTABSENT :: 1; // req. opt. absent
-ICMP_PARAMPROB_LENGTH :: 2; // bad length
-ICMP_TSTAMP :: 13; // timestamp request
-ICMP_TSTAMPREPLY :: 14; // timestamp reply
-ICMP_IREQ :: 15; // information request
-ICMP_IREQREPLY :: 16; // information reply
-ICMP_MASKREQ :: 17; // address mask request
-ICMP_MASKREPLY :: 18; // address mask reply
-ICMP_TRACEROUTE :: 30; // traceroute
-ICMP_DATACONVERR :: 31; // data conversion error
-ICMP_MOBILE_REDIRECT :: 32; // mobile host redirect
-ICMP_IPV6_WHEREAREYOU :: 33; // IPv6 where-are-you
-ICMP_IPV6_IAMHERE :: 34; // IPv6 i-am-here
-ICMP_MOBILE_REGREQUEST :: 35; // mobile registration req
-ICMP_MOBILE_REGREPLY :: 36; // mobile registration reply
-ICMP_SKIP :: 39; // SKIP
-ICMP_PHOTURIS :: 40; // Photuris
-ICMP_PHOTURIS_UNKNOWN_INDEX :: 1; // unknown sec index
-ICMP_PHOTURIS_AUTH_FAILED :: 2; // auth failed
-ICMP_PHOTURIS_DECRYPT_FAILED :: 3; // decrypt failed
+MAXTTL :: 255;
+IPDEFTTL :: 64;
+IPFRAGTTL :: 30;
+IPTTLDEC :: 1;
+IP_MSS :: 576;
+UDP_NOCKSUM :: 0x01;
+ICMP_MINLEN :: 8;
+ICMP_TSLEN :: 20;
+ICMP_MASKLEN :: 12;
+ICMP_ADVLENMIN :: 36;
+ICMP_ECHOREPLY :: 0x0;
+ICMP_UNREACH :: 3;
+ICMP_UNREACH_NET :: 0x0;
+ICMP_UNREACH_HOST :: 1;
+ICMP_UNREACH_PROTOCOL :: 2;
+ICMP_UNREACH_PORT :: 3;
+ICMP_UNREACH_NEEDFRAG :: 4;
+ICMP_UNREACH_SRCFAIL :: 5;
+ICMP_UNREACH_NET_UNKNOWN :: 6;
+ICMP_UNREACH_HOST_UNKNOWN :: 7;
+ICMP_UNREACH_ISOLATED :: 8;
+ICMP_UNREACH_NET_PROHIB :: 9;
+ICMP_UNREACH_HOST_PROHIB :: 10;
+ICMP_UNREACH_TOSNET :: 11;
+ICMP_UNREACH_TOSHOST :: 12;
+ICMP_UNREACH_FILTER_PROHIB :: 13;
+ICMP_UNREACH_HOST_PRECEDENCE :: 14;
+ICMP_UNREACH_PRECEDENCE_CUTOFF :: 15;
+ICMP_SOURCEQUENCH :: 4;
+ICMP_REDIRECT :: 5;
+ICMP_REDIRECT_NET :: 0x0;
+ICMP_REDIRECT_HOST :: 1;
+ICMP_REDIRECT_TOSNET :: 2;
+ICMP_REDIRECT_TOSHOST :: 3;
+ICMP_ALTHOSTADDR :: 6;
+ICMP_ECHO :: 8;
+ICMP_ROUTERADVERT :: 9;
+ICMP_ROUTERADVERT_NORMAL :: 0x0;
+ICMP_ROUTERADVERT_NOROUTE_COMMON :: 16;
+ICMP_ROUTERSOLICIT :: 10;
+ICMP_TIMXCEED :: 11;
+ICMP_TIMXCEED_INTRANS :: 0x0;
+ICMP_TIMXCEED_REASS :: 1;
+ICMP_PARAMPROB :: 12;
+ICMP_PARAMPROB_ERRATPTR :: 0x0;
+ICMP_PARAMPROB_OPTABSENT :: 1;
+ICMP_PARAMPROB_LENGTH :: 2;
+ICMP_TSTAMP :: 13;
+ICMP_TSTAMPREPLY :: 14;
+ICMP_IREQ :: 15;
+ICMP_IREQREPLY :: 16;
+ICMP_MASKREQ :: 17;
+ICMP_MASKREPLY :: 18;
+ICMP_TRACEROUTE :: 30;
+ICMP_DATACONVERR :: 31;
+ICMP_MOBILE_REDIRECT :: 32;
+ICMP_IPV6_WHEREAREYOU :: 33;
+ICMP_IPV6_IAMHERE :: 34;
+ICMP_MOBILE_REGREQUEST :: 35;
+ICMP_MOBILE_REGREPLY :: 36;
+ICMP_SKIP :: 39;
+ICMP_PHOTURIS :: 40;
+ICMP_PHOTURIS_UNKNOWN_INDEX :: 1;
+ICMP_PHOTURIS_AUTH_FAILED :: 2;
+ICMP_PHOTURIS_DECRYPT_FAILED :: 3;
 ICMP_MAXTYPE :: 40;
 IPV6_VERSION :: 0x60;
 IPV6_VERSION_MASK :: 0xf0;
-IPV6_FLOWINFO_MASK :: cast(u32) (0xffffff0f); // flow info (28 bits)
-IPV6_FLOWLABEL_MASK :: cast(u32) (0xffff0f00); // flow label (20 bits)
-IPV6_FLOW_ECN_MASK :: 0x00003000; // the 2 ECN bits
-IP6TOS_CE :: 0x01; // congestion experienced
-IP6TOS_ECT :: 0x02; // ECN-capable transport
-// To access the 6 bits of the DSCP value in the 32 bits `ip6_flow` field
+IPV6_FLOWINFO_MASK :: cast(u32) (0xffffff0f);
+IPV6_FLOWLABEL_MASK :: cast(u32) (0xffff0f00);
+IPV6_FLOW_ECN_MASK :: 0x00003000;
+IP6TOS_CE :: 0x01;
+IP6TOS_ECT :: 0x02;
 IP6FLOW_DSCP_MASK :: 0x0fc00000;
 IP6FLOW_DSCP_SHIFT :: 22;
-IP6OPT_PAD1 :: 0x00; // 00 0 00000
-IP6OPT_PADN :: 0x01; // 00 0 00001
-IP6OPT_JUMBO :: 0xC2; // 11 0 00010 = 194
-IP6OPT_NSAP_ADDR :: 0xC3; // 11 0 00011
-IP6OPT_TUNNEL_LIMIT :: 0x04; // 00 0 00100
-IP6OPT_RTALERT :: 0x05; // 00 0 00101 (KAME definition)
-IP6OPT_ROUTER_ALERT :: 0x05; // 00 0 00101 (RFC3542, recommended)
+IP6OPT_PAD1 :: 0x00;
+IP6OPT_PADN :: 0x01;
+IP6OPT_JUMBO :: 0xC2;
+IP6OPT_NSAP_ADDR :: 0xC3;
+IP6OPT_TUNNEL_LIMIT :: 0x04;
+IP6OPT_RTALERT :: 0x05;
+IP6OPT_ROUTER_ALERT :: 0x05;
 IP6OPT_RTALERT_LEN :: 4;
-IP6OPT_RTALERT_MLD :: 0x0; // Datagram contains an MLD message
-IP6OPT_RTALERT_RSVP :: 1; // Datagram contains an RSVP message
-IP6OPT_RTALERT_ACTNET :: 2; // contains an Active Networks msg
+IP6OPT_RTALERT_MLD :: 0x0;
+IP6OPT_RTALERT_RSVP :: 1;
+IP6OPT_RTALERT_ACTNET :: 2;
 IP6OPT_MINLEN :: 2;
-IP6OPT_EID :: 0x8a; // 10 0 01010
+IP6OPT_EID :: 0x8a;
 IP6OPT_TYPE_SKIP :: 0x00;
 IP6OPT_TYPE_DISCARD :: 0x40;
 IP6OPT_TYPE_FORCEICMP :: 0x80;
@@ -1186,99 +1019,84 @@ IP6OPT_JUMBO_LEN :: 6;
 IP6_ALERT_MLD :: 0x0000;
 IP6_ALERT_RSVP :: 0x0100;
 IP6_ALERT_AN :: 0x0200;
-IP6F_OFF_MASK :: 0xf8ff; // mask out offset from _offlg
-IP6F_RESERVED_MASK :: 0x0600; // reserved bits in `ip6f_offlg`
-IP6F_MORE_FRAG :: 0x0100; // more-fragments flag
-IPV6_MAXHLIM :: 255; // maximum hoplimit
-IPV6_DEFHLIM :: 64; // default hlim
-IPV6_FRAGTTL :: 60; // ttl for fragment packets (seconds)
-IPV6_HLIMDEC :: 1; // subtracted when forwarding
-IPV6_MMTU :: 1280; // minimal MTU and reassembly. 1024 + 256
-IPV6_MAXPACKET :: 65535; // ip6 max packet size without Jumbo payload
-IPV6_MAXOPTHDR :: 2048; // max option header size, 256 64-bit words
+IP6F_OFF_MASK :: 0xf8ff;
+IP6F_RESERVED_MASK :: 0x0600;
+IP6F_MORE_FRAG :: 0x0100;
+IPV6_MAXHLIM :: 255;
+IPV6_DEFHLIM :: 64;
+IPV6_FRAGTTL :: 60;
+IPV6_HLIMDEC :: 1;
+IPV6_MMTU :: 1280;
+IPV6_MAXPACKET :: 65535;
+IPV6_MAXOPTHDR :: 2048;
 sae_associd_t :: u32;
 sae_connid_t :: u32;
 
-// sockaddr endpoints
 sa_endpoints :: struct {
-    sae_srcif: u32 #align 8; // optional source interface
-    sae_srcaddr: *sockaddr; // optional source address
-    sae_srcaddrlen: socklen_t; // size of source address
-    sae_dstaddr: *sockaddr; // destination address
-    sae_dstaddrlen: socklen_t; // size of destination address
+    sae_srcif: u32 #align 8;
+    sae_srcaddr: *sockaddr;
+    sae_srcaddrlen: socklen_t;
+    sae_dstaddr: *sockaddr;
+    sae_dstaddrlen: socklen_t;
 }
 
-// sockaddr endpoints
 sa_endpoints_t :: sa_endpoints;
 
-// Structure used for manipulating linger option.
 linger :: struct {
-    l_onoff: s32 #align 4; // option on/off
-    l_linger: s32; // linger time
+    l_onoff: s32 #align 4;
+    l_linger: s32;
 }
 
-// Structure to control non-portable Sockets extension to POSIX
 so_np_extensions :: struct {
     npx_flags: u32 #align 4;
     npx_mask: u32;
 }
 
-// `[XSI]` Structure used by kernel to store most addresses.
 sockaddr :: struct {
-    sa_len: u8 #align 1; // total length
-    sa_family: sa_family_t; // `[XSI]` address family
-    sa_data: [14] u8; // `[XSI]` addr value
+    sa_len: u8 #align 1;
+    sa_family: sa_family_t;
+    sa_data: [14] u8;
 }
 
-// Least amount of information that a sockaddr requires. `Sockaddr_header` is a compatible prefix
-// structure of all sockaddr objects.
 __sockaddr_header :: struct {
     sa_len: u8 #align 1;
     sa_family: sa_family_t;
 }
 
-// Structure used by kernel to pass protocol information in raw sockets.
 sockproto :: struct {
-    sp_family: u16 #align 2; // address family
-    sp_protocol: u16; // protocol
+    sp_family: u16 #align 2;
+    sp_protocol: u16;
 }
 
-// `[XSI]` `sockaddr_storage`
 sockaddr_storage :: struct {
-    ss_len: u8 #align 8; // address length
-    ss_family: sa_family_t; // `[XSI]` address family
+    ss_len: u8 #align 8;
+    ss_family: sa_family_t;
     __ss_pad1: [6] u8;
-    __ss_align: s64; // force structure storage alignment
+    __ss_align: s64;
     __ss_pad2: [112] u8;
 }
 
-// `[XSI]` Message header for recvmsg and sendmsg calls. Used value-result for recvmsg, value only
-// for sendmsg.
 msghdr :: struct {
-    msg_name: *void #align 8; // `[XSI]` optional address
-    msg_namelen: socklen_t; // `[XSI]` size of address
-    msg_iov: *iovec; // `[XSI]` scatter/gather array
-    msg_iovlen: s32; // `[XSI]` # elements in `msg_iov`
-    msg_control: *void; // `[XSI]` ancillary data, see below
-    msg_controllen: socklen_t; // `[XSI]` ancillary data buffer len
-    msg_flags: s32; // `[XSI]` flags on received message
+    msg_name: *void #align 8;
+    msg_namelen: socklen_t;
+    msg_iov: *iovec;
+    msg_iovlen: s32;
+    msg_control: *void;
+    msg_controllen: socklen_t;
+    msg_flags: s32;
 }
 
-// Header for ancillary data objects in `msg_control` buffer. Used for additional information
-// with/about a datagram not expressible by flags. The format is a sequence of message elements
-// headed by cmsghdr structures.
 cmsghdr :: struct {
-    cmsg_len: socklen_t #align 4; // `[XSI]` data byte count, including hdr
-    cmsg_level: s32; // `[XSI]` originating protocol
-    cmsg_type: s32; // `[XSI]` protocol-specific type
+    cmsg_len: socklen_t #align 4;
+    cmsg_level: s32;
+    cmsg_type: s32;
 }
 
-// sendfile(2) header/trailer struct
 sf_hdtr :: struct {
-    headers: *iovec #align 8; // pointer to an array of header struct iovec's
-    hdr_cnt: s32; // number of header iovec's
-    trailers: *iovec; // pointer to an array of trailer struct iovec's
-    trl_cnt: s32; // number of trailer iovec's
+    headers: *iovec #align 8;
+    hdr_cnt: s32;
+    trailers: *iovec;
+    trl_cnt: s32;
 }
 
 accept :: (unknown0: s32, unknown1: *sockaddr, unknown2: *socklen_t) -> s32 #c_call #foreign libc;
@@ -1304,12 +1122,10 @@ pfctlinput :: (unknown0: s32, unknown1: *sockaddr) -> void #c_call #foreign libc
 connectx :: (unknown0: s32, unknown1: *sa_endpoints_t, unknown2: sae_associd_t, unknown3: u32, unknown4: *iovec, unknown5: u32, unknown6: *u64, unknown7: *sae_connid_t) -> s32 #c_call #foreign libc;
 disconnectx :: (unknown0: s32, unknown1: sae_associd_t, unknown2: sae_connid_t) -> s32 #c_call #foreign libc;
 
-// Internet address (a structure for historical reasons)
 in_addr :: struct {
     s_addr: in_addr_t #align 4;
 }
 
-// Socket address, internet style.
 sockaddr_in :: struct {
     sin_len: u8 #align 4;
     sin_family: sa_family_t;
@@ -1318,85 +1134,57 @@ sockaddr_in :: struct {
     sin_zero: [8] u8;
 }
 
-// Structure used to describe IP options. Used to store options internally, to pass them to a
-// process, or to restore options retrieved earlier. The `ip_dst` is used for the first-hop gateway
-// when using a source route (this gets put into the header proper).
 ip_opts :: struct {
-    ip_dst: in_addr #align 4; // first hop, 0 w/o src rt
-    ip_opts: [40] u8; // actually variable in size
+    ip_dst: in_addr #align 4;
+    ip_opts: [40] u8;
 }
 
-// Argument structure for [IP_ADD_MEMBERSHIP] and [IP_DROP_MEMBERSHIP].
 ip_mreq :: struct {
-    imr_multiaddr: in_addr #align 4; // IP multicast address of group
-    imr_interface: in_addr; // local IP address of interface
+    imr_multiaddr: in_addr #align 4;
+    imr_interface: in_addr;
 }
 
-// Modified argument structure for [IP_MULTICAST_IF], obtained from Linux. This is used to specify
-// an interface index for multicast sends, as the IPv4 legacy APIs do not support this (unless
-// `IP_SENDIF` is available).
 ip_mreqn :: struct {
-    imr_multiaddr: in_addr #align 4; // IP multicast address of group
-    imr_address: in_addr; // local IP address of interface
-    imr_ifindex: s32; // Interface index; cast to `uint32_t`
+    imr_multiaddr: in_addr #align 4;
+    imr_address: in_addr;
+    imr_ifindex: s32;
 }
 
-// Argument structure for IPv4 Multicast Source Filter APIs. `[RFC3678]`
 ip_mreq_source :: struct {
-    imr_multiaddr: in_addr #align 4; // IP multicast address of group
-    imr_sourceaddr: in_addr; // IP address of source
-    imr_interface: in_addr; // local IP address of interface
+    imr_multiaddr: in_addr #align 4;
+    imr_sourceaddr: in_addr;
+    imr_interface: in_addr;
 }
 
-// Argument structures for Protocol-Independent Multicast Source Filter APIs. `[RFC3678]`
 group_req :: struct #no_padding {
-    gr_interface: u32 #align 4; // interface index
-    gr_group: sockaddr_storage #align 4; // group address
+    gr_interface: u32 #align 4;
+    gr_group: sockaddr_storage #align 4;
 }
 
 group_source_req :: struct #no_padding {
-    gsr_interface: u32 #align 4; // interface index
-    gsr_group: sockaddr_storage #align 4; // group address
-    gsr_source: sockaddr_storage #align 4; // source address
+    gsr_interface: u32 #align 4;
+    gsr_group: sockaddr_storage #align 4;
+    gsr_source: sockaddr_storage #align 4;
 }
 
-// The following structure is private; do not use it from user applications. It is used to
-// communicate IP_MSFILTER/IPV6_MSFILTER information between the RFC 3678 libc functions and the
-// kernel.
 __msfilterreq :: struct #no_padding {
-    msfr_ifindex: u32 #align 4; // interface index
-    msfr_fmode: u32; // filter mode for group
-    msfr_nsrcs: u32; // # of sources in `msfr_srcs`
+    msfr_ifindex: u32 #align 4;
+    msfr_fmode: u32;
+    msfr_nsrcs: u32;
     __msfr_align: u32;
-    msfr_group: sockaddr_storage #align 4; // group address
+    msfr_group: sockaddr_storage #align 4;
     msfr_srcs: *sockaddr_storage #align 4;
 }
 
-// Advanced (Full-state) APIs `[RFC3678]` The RFC specifies `uint_t` for the 6th argument to
-// [sg]`etsourcefilter()`. We use `uint32_t` here to be consistent.
 setipv4sourcefilter :: (unknown0: s32, unknown1: in_addr, unknown2: in_addr, unknown3: u32, unknown4: u32, unknown5: *in_addr) -> s32 #c_call #foreign libc;
 getipv4sourcefilter :: (unknown0: s32, unknown1: in_addr, unknown2: in_addr, unknown3: *u32, unknown4: *u32, unknown5: *in_addr) -> s32 #c_call #foreign libc;
 setsourcefilter :: (unknown0: s32, unknown1: u32, unknown2: *sockaddr, unknown3: socklen_t, unknown4: u32, unknown5: u32, unknown6: *sockaddr_storage) -> s32 #c_call #foreign libc;
 getsourcefilter :: (unknown0: s32, unknown1: u32, unknown2: *sockaddr, unknown3: socklen_t, unknown4: *u32, unknown5: *u32, unknown6: *sockaddr_storage) -> s32 #c_call #foreign libc;
 
-// [IP_PKTINFO]: Packet information (equivalent to RFC2292 sec 5 for IPv4) This structure is used
-// for
-//
-// 1) Receiving ancilliary data about the datagram if [IP_PKTINFO] sockopt is set on the socket. In
-// this case `ipi_ifindex` will contain the interface index the datagram was received on, `ipi_addr`
-// is the IP address the datagram was received to.
-//
-// 2) Sending a datagram using a specific interface or IP source address. if `ipi_ifindex` is set to
-// non-zero when `in_pktinfo` is passed as ancilliary data of type [IP_PKTINFO], this will be used
-// as the source interface to send the datagram from. If `ipi_ifindex` is null, `ip_spec_dst` will
-// be used for the source address.
-//
-// **Note:** if [IP_BOUND_IF] is set on the socket, `ipi_ifindex` in the ancillary [IP_PKTINFO]
-// option silently overrides the bound interface when it is specified during send time.
 in_pktinfo :: struct {
-    ipi_ifindex: u32 #align 4; // send/recv interface index
-    ipi_spec_dst: in_addr; // Local address
-    ipi_addr: in_addr; // IP Header dst address
+    ipi_ifindex: u32 #align 4;
+    ipi_spec_dst: in_addr;
+    ipi_addr: in_addr;
 }
 
 in6_addr :: struct {
@@ -1472,57 +1260,56 @@ bindresvport_sa :: (unknown0: s32, unknown1: *sockaddr) -> s32 #c_call #foreign 
 tcp_seq :: u32;
 tcp_cc :: u32;
 
-// TCP header. Per RFC 793, September, 1981.
 tcphdr :: struct {
-    th_sport: u16 #align 4; // source port
-    th_dport: u16; // destination port
-    th_seq: tcp_seq; // sequence number
-    th_ack: tcp_seq; // acknowledgement number
+    th_sport: u16 #align 4;
+    th_dport: u16;
+    th_seq: tcp_seq;
+    th_ack: tcp_seq;
     __bitfield: u8;
     /*
-     th_x2: u32; /* 4 bits */ // (unused)
-     th_off: u32; /* 4 bits */ // data offset
+     th_x2: u32; /* 4 bits */
+     th_off: u32; /* 4 bits */
     */
     th_flags: u8;
-    th_win: u16; // window
-    th_sum: u16; // checksum
-    th_urp: u16; // urgent pointer
+    th_win: u16;
+    th_sum: u16;
+    th_urp: u16;
 }
 
 tcp_connection_info :: struct {
-    tcpi_state: u8 #align 8; // connection state
-    tcpi_snd_wscale: u8; // Window scale for send window
-    tcpi_rcv_wscale: u8; // Window scale for receive window
+    tcpi_state: u8 #align 8;
+    tcpi_snd_wscale: u8;
+    tcpi_rcv_wscale: u8;
     __pad1: u8;
-    tcpi_options: u32; // TCP options supported
-    tcpi_flags: u32; // flags
-    tcpi_rto: u32; // retransmit timeout in ms
-    tcpi_maxseg: u32; // maximum segment size supported
-    tcpi_snd_ssthresh: u32; // slow start threshold in bytes
-    tcpi_snd_cwnd: u32; // send congestion window in bytes
-    tcpi_snd_wnd: u32; // send widnow in bytes
-    tcpi_snd_sbbytes: u32; // bytes in send socket buffer, including in-flight data
-    tcpi_rcv_wnd: u32; // receive window in bytes
-    tcpi_rttcur: u32; // most recent RTT in ms
-    tcpi_srtt: u32; // average RTT in ms
-    tcpi_rttvar: u32; // RTT variance
+    tcpi_options: u32;
+    tcpi_flags: u32;
+    tcpi_rto: u32;
+    tcpi_maxseg: u32;
+    tcpi_snd_ssthresh: u32;
+    tcpi_snd_cwnd: u32;
+    tcpi_snd_wnd: u32;
+    tcpi_snd_sbbytes: u32;
+    tcpi_rcv_wnd: u32;
+    tcpi_rttcur: u32;
+    tcpi_srtt: u32;
+    tcpi_rttvar: u32;
     __bitfield: u32;
     /*
-     tcpi_tfo_cookie_req: u32; /* 1 bits */ // Cookie requested?
-     tcpi_tfo_cookie_rcv: u32; /* 1 bits */ // Cookie received?
-     tcpi_tfo_syn_loss: u32; /* 1 bits */ // Fallback to reg. TCP after SYN-loss
-     tcpi_tfo_syn_data_sent: u32; /* 1 bits */ // SYN+data has been sent out
-     tcpi_tfo_syn_data_acked: u32; /* 1 bits */ // SYN+data has been fully acknowledged
-     tcpi_tfo_syn_data_rcv: u32; /* 1 bits */ // Server received SYN+data with a valid cookie
-     tcpi_tfo_cookie_req_rcv: u32; /* 1 bits */ // Server received cookie-request
-     tcpi_tfo_cookie_sent: u32; /* 1 bits */ // Server announced cookie
-     tcpi_tfo_cookie_invalid: u32; /* 1 bits */ // Server received an invalid cookie
-     tcpi_tfo_cookie_wrong: u32; /* 1 bits */ // Our sent cookie was wrong
-     tcpi_tfo_no_cookie_rcv: u32; /* 1 bits */ // We did not receive a cookie upon our request
-     tcpi_tfo_heuristics_disable: u32; /* 1 bits */ // TFO-heuristics disabled it
-     tcpi_tfo_send_blackhole: u32; /* 1 bits */ // A sending-blackhole got detected
-     tcpi_tfo_recv_blackhole: u32; /* 1 bits */ // A receiver-blackhole got detected
-     tcpi_tfo_onebyte_proxy: u32; /* 1 bits */ // A proxy acknowledges all but one byte of the SYN
+     tcpi_tfo_cookie_req: u32; /* 1 bits */
+     tcpi_tfo_cookie_rcv: u32; /* 1 bits */
+     tcpi_tfo_syn_loss: u32; /* 1 bits */
+     tcpi_tfo_syn_data_sent: u32; /* 1 bits */
+     tcpi_tfo_syn_data_acked: u32; /* 1 bits */
+     tcpi_tfo_syn_data_rcv: u32; /* 1 bits */
+     tcpi_tfo_cookie_req_rcv: u32; /* 1 bits */
+     tcpi_tfo_cookie_sent: u32; /* 1 bits */
+     tcpi_tfo_cookie_invalid: u32; /* 1 bits */
+     tcpi_tfo_cookie_wrong: u32; /* 1 bits */
+     tcpi_tfo_no_cookie_rcv: u32; /* 1 bits */
+     tcpi_tfo_heuristics_disable: u32; /* 1 bits */
+     tcpi_tfo_send_blackhole: u32; /* 1 bits */
+     tcpi_tfo_recv_blackhole: u32; /* 1 bits */
+     tcpi_tfo_onebyte_proxy: u32; /* 1 bits */
      __pad2: u32; /* 17 bits */
     */
     tcpi_txpackets: u64;
@@ -1552,52 +1339,49 @@ inet_nsap_addr :: (unknown0: *u8, unknown1: *u8, __maxlen: s32) -> u32 #c_call #
 inet_nsap_ntoa :: (__binlen: s32, unknown1: *u8, unknown2: *u8) -> *u8 #c_call #foreign libc;
 h_errno: s32 #elsewhere libc;
 
-// Structures returned by network data base library. All addresses are supplied in host order, and
-// returned in network order (suitable for use in system calls).
 hostent :: struct {
-    h_name: *u8 #align 8; // official name of host
-    h_aliases: **u8; // alias list
-    h_addrtype: s32; // host address type
-    h_length: s32; // length of address
-    h_addr_list: **u8; // list of addresses from name server
+    h_name: *u8 #align 8;
+    h_aliases: **u8;
+    h_addrtype: s32;
+    h_length: s32;
+    h_addr_list: **u8;
 }
 
-// Assumption here is that a network number fits in an unsigned long -- probably a poor one.
 netent :: struct {
-    n_name: *u8 #align 8; // official name of net
-    n_aliases: **u8; // alias list
-    n_addrtype: s32; // net address type
-    n_net: u32; // network #
+    n_name: *u8 #align 8;
+    n_aliases: **u8;
+    n_addrtype: s32;
+    n_net: u32;
 }
 
 servent :: struct {
-    s_name: *u8 #align 8; // official service name
-    s_aliases: **u8; // alias list
-    s_port: s32; // port #
-    s_proto: *u8; // protocol to use
+    s_name: *u8 #align 8;
+    s_aliases: **u8;
+    s_port: s32;
+    s_proto: *u8;
 }
 
 protoent :: struct {
-    p_name: *u8 #align 8; // official protocol name
-    p_aliases: **u8; // alias list
-    p_proto: s32; // protocol #
+    p_name: *u8 #align 8;
+    p_aliases: **u8;
+    p_proto: s32;
 }
 
 addrinfo :: struct {
-    ai_flags: AI #align 8; // [AI_PASSIVE], [AI_CANONNAME], [AI_NUMERICHOST]
-    ai_family: s32; // `PF_xxx`
-    ai_socktype: SOCK; // `SOCK_xxx`
-    ai_protocol: IPPROTO; // 0 or `IPPROTO_xxx` for IPv4 and IPv6
-    ai_addrlen: socklen_t; // length of `ai_addr`
-    ai_canonname: *u8; // canonical name for hostname
-    ai_addr: *sockaddr; // binary address
-    ai_next: *addrinfo; // next structure in linked list
+    ai_flags: AI #align 8;
+    ai_family: s32;
+    ai_socktype: SOCK;
+    ai_protocol: IPPROTO;
+    ai_addrlen: socklen_t;
+    ai_canonname: *u8;
+    ai_addr: *sockaddr;
+    ai_next: *addrinfo;
 }
 
 rpcent :: struct {
-    r_name: *u8 #align 8; // name of server for this rpc program
-    r_aliases: **u8; // alias list
-    r_number: s32; // rpc program number
+    r_name: *u8 #align 8;
+    r_aliases: **u8;
+    r_number: s32;
 }
 
 endhostent :: () -> void #c_call #foreign libc;
@@ -1621,7 +1405,6 @@ getservbyname :: (unknown0: *u8, unknown1: *u8) -> *servent #c_call #foreign lib
 getservbyport :: (unknown0: s32, unknown1: *u8) -> *servent #c_call #foreign libc;
 getservent :: () -> *servent #c_call #foreign libc;
 sethostent :: (unknown0: s32) -> void #c_call #foreign libc;
-// void sethostfile(const char *);
 setnetent :: (unknown0: s32) -> void #c_call #foreign libc;
 setprotoent :: (unknown0: s32) -> void #c_call #foreign libc;
 setservent :: (unknown0: s32) -> void #c_call #foreign libc;
@@ -1890,11 +1673,10 @@ if_indextoname :: (unknown0: u32, unknown1: *u8) -> *u8 #c_call #foreign libc;
 if_nameindex_ :: () -> *if_nameindex #c_call #foreign libc "if_nameindex";
 if_freenameindex :: (unknown0: *if_nameindex) -> void #c_call #foreign libc;
 
-// `[XSI]` Definitions for UNIX IPC domain.
 sockaddr_un :: struct {
-    sun_len: u8 #align 1; // sockaddr len including null
-    sun_family: sa_family_t; // `[XSI]` [AF_UNIX]
-    sun_path: [104] u8; // `[XSI]` path name (gag)
+    sun_len: u8 #align 1;
+    sun_family: sa_family_t;
+    sun_path: [104] u8;
 }
 
 ifaddrs :: struct {
@@ -1922,33 +1704,31 @@ n_short :: u16;
 n_long :: u32;
 n_time :: u32;
 
-// Structure of an internet header, naked of options.
 ip :: struct {
     __bitfield: u8 #align 4;
     /*
-     ip_hl: u32; /* 4 bits */ // header length
-     ip_v: u32; /* 4 bits */ // version
+     ip_hl: u32; /* 4 bits */
+     ip_v: u32; /* 4 bits */
     */
-    ip_tos: u8; // type of service
-    ip_len: u16; // total length
-    ip_id: u16; // identification
-    ip_off: u16; // fragment offset field
-    ip_ttl: u8; // time to live
-    ip_p: u8; // protocol
-    ip_sum: u16; // checksum
-    ip_src: in_addr; // source and dest address
-    ip_dst: in_addr; // source and dest address
+    ip_tos: u8;
+    ip_len: u16;
+    ip_id: u16;
+    ip_off: u16;
+    ip_ttl: u8;
+    ip_p: u8;
+    ip_sum: u16;
+    ip_src: in_addr;
+    ip_dst: in_addr;
 }
 
-// Time stamp option structure.
 ip_timestamp :: struct {
-    ipt_code: u8 #align 4; // [IPOPT_TS]
-    ipt_len: u8; // size of structure (variable)
-    ipt_ptr: u8; // index of current entry
+    ipt_code: u8 #align 4;
+    ipt_len: u8;
+    ipt_ptr: u8;
     __bitfield: u8;
     /*
-     ipt_flg: u32; /* 4 bits */ // flags, see below
-     ipt_oflw: u32; /* 4 bits */ // overflow counter
+     ipt_flg: u32; /* 4 bits */
+     ipt_oflw: u32; /* 4 bits */
     */
     ipt_timestamp :: union {
         ipt_time: [1] n_long #align 4;
@@ -1961,35 +1741,31 @@ ip_timestamp :: struct {
     ipt_timestamp: ipt_timestamp;
 }
 
-// Udp protocol header. Per RFC 768, September, 1981.
 udphdr :: struct {
-    uh_sport: u16 #align 2; // source port
-    uh_dport: u16; // destination port
-    uh_ulen: u16; // udp length
-    uh_sum: u16; // udp checksum
+    uh_sport: u16 #align 2;
+    uh_dport: u16;
+    uh_ulen: u16;
+    uh_sum: u16;
 }
 
-// Internal of an ICMP Router Advertisement
 icmp_ra_addr :: struct {
     ira_addr: u32 #align 4;
     ira_preference: u32;
 }
 
-// Structure of an icmp header.
 icmp :: struct {
-    icmp_type: u8 #align 4; // type of message, see below
-    icmp_code: u8; // type sub code
-    icmp_cksum: u16; // ones complement cksum of struct
+    icmp_type: u8 #align 4;
+    icmp_code: u8;
+    icmp_cksum: u16;
     icmp_hun: union {
-        ih_pptr: u8 #align 4; // [ICMP_PARAMPROB]
-        ih_gwaddr: in_addr; // [ICMP_REDIRECT]
+        ih_pptr: u8 #align 4;
+        ih_gwaddr: in_addr;
         ih_idseq :: struct {
             icd_id: n_short #align 2;
             icd_seq: n_short;
         }
         ih_idseq: ih_idseq;
         ih_void: s32;
-        // [ICMP_UNREACH_NEEDFRAG] -- Path MTU Discovery (RFC1191)
         ih_pmtu :: struct {
             ipm_void: n_short #align 2;
             ipm_nextmtu: n_short;
@@ -2036,20 +1812,19 @@ icmp :: struct {
     #overlay (icmp_dun.id_data) icmp_data: [1] u8;
 }
 
-// Definition for internet protocol version 6. RFC 2460
 ip6_hdr :: struct #no_padding {
     ip6_ctlun: union {
         ip6_hdrctl :: struct {
-            ip6_un1_flow: u32 #align 4; // 20 bits of flow-ID
-            ip6_un1_plen: u16; // payload length
-            ip6_un1_nxt: u8; // next header
-            ip6_un1_hlim: u8; // hop limit
+            ip6_un1_flow: u32 #align 4;
+            ip6_un1_plen: u16;
+            ip6_un1_nxt: u8;
+            ip6_un1_hlim: u8;
         }
         ip6_un1: ip6_hdrctl #align 4;
-        ip6_un2_vfc: u8; // 4 bits version, top 4 bits class
+        ip6_un2_vfc: u8;
     } #align 1;
-    ip6_src: in6_addr #align 1; // source address
-    ip6_dst: in6_addr #align 1; // destination address
+    ip6_src: in6_addr #align 1;
+    ip6_dst: in6_addr #align 1;
     #overlay (ip6_ctlun.ip6_un2_vfc) ip6_vfc: u8;
     #overlay (ip6_ctlun.ip6_un1.ip6_un1_flow) ip6_flow: u32 #align 1;
     #overlay (ip6_ctlun.ip6_un1.ip6_un1_plen) ip6_plen: u16 #align 1;
@@ -2058,38 +1833,32 @@ ip6_hdr :: struct #no_padding {
     #overlay (ip6_ctlun.ip6_un1.ip6_un1_hlim) ip6_hops: u8;
 }
 
-// Extension Headers
 ip6_ext :: struct {
     ip6e_nxt: u8 #align 1;
     ip6e_len: u8;
 }
 
-// Hop-by-Hop options header XXX should we pad it to force alignment on an 8-byte boundary?
 ip6_hbh :: struct {
-    ip6h_nxt: u8 #align 1; // next header
-    ip6h_len: u8; // length in units of 8 octets
+    ip6h_nxt: u8 #align 1;
+    ip6h_len: u8;
 }
 
-// Destination options header XXX should we pad it to force alignment on an 8-byte boundary?
 ip6_dest :: struct {
-    ip6d_nxt: u8 #align 1; // next header
-    ip6d_len: u8; // length in units of 8 octets
+    ip6d_nxt: u8 #align 1;
+    ip6d_len: u8;
 }
 
-// IPv6 options: common part
 ip6_opt :: struct {
     ip6o_type: u8 #align 1;
     ip6o_len: u8;
 }
 
-// Jumbo Payload Option
 ip6_opt_jumbo :: struct {
     ip6oj_type: u8 #align 1;
     ip6oj_len: u8;
     ip6oj_jumbo_len: [4] u8;
 }
 
-// NSAP Address Option
 ip6_opt_nsap :: struct {
     ip6on_type: u8 #align 1;
     ip6on_len: u8;
@@ -2097,75 +1866,66 @@ ip6_opt_nsap :: struct {
     ip6on_dst_nsap_len: u8;
 }
 
-// Tunnel Limit Option
 ip6_opt_tunnel :: struct {
     ip6ot_type: u8 #align 1;
     ip6ot_len: u8;
     ip6ot_encap_limit: u8;
 }
 
-// Router Alert Option
 ip6_opt_router :: struct {
     ip6or_type: u8 #align 1;
     ip6or_len: u8;
     ip6or_value: [2] u8;
 }
 
-// Routing header
 ip6_rthdr :: struct {
-    ip6r_nxt: u8 #align 1; // next header
-    ip6r_len: u8; // length in units of 8 octets
-    ip6r_type: u8; // routing type
-    ip6r_segleft: u8; // segments left
+    ip6r_nxt: u8 #align 1;
+    ip6r_len: u8;
+    ip6r_type: u8;
+    ip6r_segleft: u8;
 }
 
-// Type 0 Routing header, deprecated by RFC 5095.
 ip6_rthdr0 :: struct #no_padding {
-    ip6r0_nxt: u8 #align 1; // next header
-    ip6r0_len: u8; // length in units of 8 octets
-    ip6r0_type: u8; // always zero
-    ip6r0_segleft: u8; // segments left
-    ip6r0_reserved: u32 #align 1; // reserved field
+    ip6r0_nxt: u8 #align 1;
+    ip6r0_len: u8;
+    ip6r0_type: u8;
+    ip6r0_segleft: u8;
+    ip6r0_reserved: u32 #align 1;
 }
 
-// Fragment header
 ip6_frag :: struct #no_padding {
-    ip6f_nxt: u8 #align 1; // next header
-    ip6f_reserved: u8; // reserved field
-    ip6f_offlg: u16 #align 1; // offset, reserved, and flag
-    ip6f_ident: u32 #align 1; // identification
+    ip6f_nxt: u8 #align 1;
+    ip6f_reserved: u8;
+    ip6f_offlg: u16 #align 1;
+    ip6f_ident: u32 #align 1;
 }
 
-// Kernel event subclass identifiers for `KEV_NETWORK_CLASS`
 KEV :: enum u32 {
-    // Kernel event subclass identifiers for `KEV_NETWORK_CLASS`
     INET_SUBCLASS :: cast(u32) (1);
     KEV_INET_SUBCLASS :: INET_SUBCLASS;
-    // `KEV_INET_SUBCLASS` event codes
     INET_NEW_ADDR :: cast(u32) (1);
     KEV_INET_NEW_ADDR :: INET_NEW_ADDR;
-    INET_CHANGED_ADDR :: cast(u32) (2); // Address changed event
+    INET_CHANGED_ADDR :: cast(u32) (2);
     KEV_INET_CHANGED_ADDR :: INET_CHANGED_ADDR;
-    INET_ADDR_DELETED :: cast(u32) (3); // IPv6 address was deleted
+    INET_ADDR_DELETED :: cast(u32) (3);
     KEV_INET_ADDR_DELETED :: INET_ADDR_DELETED;
-    INET_SIFDSTADDR :: cast(u32) (4); // Dest. address was set
+    INET_SIFDSTADDR :: cast(u32) (4);
     KEV_INET_SIFDSTADDR :: INET_SIFDSTADDR;
-    INET_SIFBRDADDR :: cast(u32) (5); // Broadcast address was set
+    INET_SIFBRDADDR :: cast(u32) (5);
     KEV_INET_SIFBRDADDR :: INET_SIFBRDADDR;
-    INET_SIFNETMASK :: cast(u32) (6); // Netmask was set
+    INET_SIFNETMASK :: cast(u32) (6);
     KEV_INET_SIFNETMASK :: INET_SIFNETMASK;
-    INET_ARPCOLLISION :: cast(u32) (7); // ARP collision detected
+    INET_ARPCOLLISION :: cast(u32) (7);
     KEV_INET_ARPCOLLISION :: INET_ARPCOLLISION;
-    INET_PORTINUSE :: cast(u32) (8); // use `ken_in_portinuse`
+    INET_PORTINUSE :: cast(u32) (8);
     KEV_INET_PORTINUSE :: INET_PORTINUSE;
-    INET_ARPRTRFAILURE :: cast(u32) (9); // ARP resolution failed for router
+    INET_ARPRTRFAILURE :: cast(u32) (9);
     KEV_INET_ARPRTRFAILURE :: INET_ARPRTRFAILURE;
-    INET_ARPRTRALIVE :: cast(u32) (10); // ARP resolution succeeded for router
+    INET_ARPRTRALIVE :: cast(u32) (10);
     KEV_INET_ARPRTRALIVE :: INET_ARPRTRALIVE;
 
-    DL_SUBCLASS :: cast(u32) (2); // Data Link subclass
+    DL_SUBCLASS :: cast(u32) (2);
     KEV_DL_SUBCLASS :: DL_SUBCLASS;
-    // Define Data-Link event subclass, and associated events.
     DL_SIFFLAGS :: cast(u32) (1);
     KEV_DL_SIFFLAGS :: DL_SIFFLAGS;
     DL_SIFMETRICS :: cast(u32) (2);
@@ -2230,170 +1990,167 @@ KEV :: enum u32 {
     DL_MASTER_ELECTED :: cast(u32) (23);
     KEV_DL_MASTER_ELECTED :: DL_MASTER_ELECTED;
 
-    INET6_SUBCLASS :: cast(u32) (6); // inet6 subclass
+    INET6_SUBCLASS :: cast(u32) (6);
     KEV_INET6_SUBCLASS :: INET6_SUBCLASS;
-    // `KEV_INET6_SUBCLASS` event codes
     INET6_NEW_USER_ADDR :: cast(u32) (1);
     KEV_INET6_NEW_USER_ADDR :: INET6_NEW_USER_ADDR;
-    INET6_CHANGED_ADDR :: cast(u32) (2); // Address changed event (future)
+    INET6_CHANGED_ADDR :: cast(u32) (2);
     KEV_INET6_CHANGED_ADDR :: INET6_CHANGED_ADDR;
-    INET6_ADDR_DELETED :: cast(u32) (3); // IPv6 address was deleted
+    INET6_ADDR_DELETED :: cast(u32) (3);
     KEV_INET6_ADDR_DELETED :: INET6_ADDR_DELETED;
-    INET6_NEW_LL_ADDR :: cast(u32) (4); // Autoconf LL address appeared
+    INET6_NEW_LL_ADDR :: cast(u32) (4);
     KEV_INET6_NEW_LL_ADDR :: INET6_NEW_LL_ADDR;
-    INET6_NEW_RTADV_ADDR :: cast(u32) (5); // Autoconf address has appeared
+    INET6_NEW_RTADV_ADDR :: cast(u32) (5);
     KEV_INET6_NEW_RTADV_ADDR :: INET6_NEW_RTADV_ADDR;
-    INET6_DEFROUTER :: cast(u32) (6); // Default router detected
+    INET6_DEFROUTER :: cast(u32) (6);
     KEV_INET6_DEFROUTER :: INET6_DEFROUTER;
-    INET6_REQUEST_NAT64_PREFIX :: cast(u32) (7); // Asking for the NAT64-prefix
+    INET6_REQUEST_NAT64_PREFIX :: cast(u32) (7);
     KEV_INET6_REQUEST_NAT64_PREFIX :: INET6_REQUEST_NAT64_PREFIX;
 }
 
 SOCK :: enum u32 {
-    STREAM :: cast(u32) (1); // stream socket
+    STREAM :: cast(u32) (1);
     SOCK_STREAM :: STREAM;
-    DGRAM :: cast(u32) (2); // datagram socket
+    DGRAM :: cast(u32) (2);
     SOCK_DGRAM :: DGRAM;
-    RAW :: cast(u32) (3); // raw-protocol interface
+    RAW :: cast(u32) (3);
     SOCK_RAW :: RAW;
-    RDM :: cast(u32) (4); // reliably-delivered message
+    RDM :: cast(u32) (4);
     SOCK_RDM :: RDM;
-    SEQPACKET :: cast(u32) (5); // sequenced packet stream
+    SEQPACKET :: cast(u32) (5);
     SOCK_SEQPACKET :: SEQPACKET;
 
-    MAXADDRLEN :: cast(u32) (255); // longest possible addresses
+    MAXADDRLEN :: cast(u32) (255);
     SOCK_MAXADDRLEN :: MAXADDRLEN;
 }
 
 SO :: enum u32 {
-    DEBUG :: cast(u32) (0x0001); // turn on debugging info recording
+    DEBUG :: cast(u32) (0x0001);
     SO_DEBUG :: DEBUG;
-    ACCEPTCONN :: cast(u32) (0x0002); // socket has had [listen]
+    ACCEPTCONN :: cast(u32) (0x0002);
     SO_ACCEPTCONN :: ACCEPTCONN;
-    REUSEADDR :: cast(u32) (0x0004); // allow local address reuse
+    REUSEADDR :: cast(u32) (0x0004);
     SO_REUSEADDR :: REUSEADDR;
-    KEEPALIVE :: cast(u32) (0x0008); // keep connections alive
+    KEEPALIVE :: cast(u32) (0x0008);
     SO_KEEPALIVE :: KEEPALIVE;
-    DONTROUTE :: cast(u32) (0x0010); // just use interface addresses
+    DONTROUTE :: cast(u32) (0x0010);
     SO_DONTROUTE :: DONTROUTE;
-    BROADCAST :: cast(u32) (0x0020); // permit sending of broadcast msgs
+    BROADCAST :: cast(u32) (0x0020);
     SO_BROADCAST :: BROADCAST;
-    USELOOPBACK :: cast(u32) (0x0040); // bypass hardware when possible
+    USELOOPBACK :: cast(u32) (0x0040);
     SO_USELOOPBACK :: USELOOPBACK;
-    LINGER :: cast(u32) (0x0080); // linger on close if data present (in ticks)
+    LINGER :: cast(u32) (0x0080);
     SO_LINGER :: LINGER;
-    LINGER_SEC :: cast(u32) (0x1080); // linger on close if data present (in seconds)
+    LINGER_SEC :: cast(u32) (0x1080);
     SO_LINGER_SEC :: LINGER_SEC;
-    OOBINLINE :: cast(u32) (0x0100); // leave received OOB data in line
+    OOBINLINE :: cast(u32) (0x0100);
     SO_OOBINLINE :: OOBINLINE;
-    REUSEPORT :: cast(u32) (0x0200); // allow local address & port reuse
+    REUSEPORT :: cast(u32) (0x0200);
     SO_REUSEPORT :: REUSEPORT;
-    TIMESTAMP :: cast(u32) (0x0400); // timestamp received dgram traffic
+    TIMESTAMP :: cast(u32) (0x0400);
     SO_TIMESTAMP :: TIMESTAMP;
-    TIMESTAMP_MONOTONIC :: cast(u32) (0x0800); // Monotonically increasing timestamp on rcvd dgram
+    TIMESTAMP_MONOTONIC :: cast(u32) (0x0800);
     SO_TIMESTAMP_MONOTONIC :: TIMESTAMP_MONOTONIC;
-    // APPLE: Retain unread data (ATOMIC proto)
     DONTTRUNC :: cast(u32) (0x2000);
     SO_DONTTRUNC :: DONTTRUNC;
-    WANTMORE :: cast(u32) (0x4000); // APPLE: Give hint when more data ready
+    WANTMORE :: cast(u32) (0x4000);
     SO_WANTMORE :: WANTMORE;
-    WANTOOBFLAG :: cast(u32) (0x8000); // APPLE: Want OOB in `MSG_FLAG` on receive
+    WANTOOBFLAG :: cast(u32) (0x8000);
     SO_WANTOOBFLAG :: WANTOOBFLAG;
 
-    SNDBUF :: cast(u32) (0x1001); // send buffer size
+    SNDBUF :: cast(u32) (0x1001);
     SO_SNDBUF :: SNDBUF;
-    RCVBUF :: cast(u32) (0x1002); // receive buffer size
+    RCVBUF :: cast(u32) (0x1002);
     SO_RCVBUF :: RCVBUF;
-    SNDLOWAT :: cast(u32) (0x1003); // send low-water mark
+    SNDLOWAT :: cast(u32) (0x1003);
     SO_SNDLOWAT :: SNDLOWAT;
-    RCVLOWAT :: cast(u32) (0x1004); // receive low-water mark
+    RCVLOWAT :: cast(u32) (0x1004);
     SO_RCVLOWAT :: RCVLOWAT;
-    SNDTIMEO :: cast(u32) (0x1005); // send timeout
+    SNDTIMEO :: cast(u32) (0x1005);
     SO_SNDTIMEO :: SNDTIMEO;
-    RCVTIMEO :: cast(u32) (0x1006); // receive timeout
+    RCVTIMEO :: cast(u32) (0x1006);
     SO_RCVTIMEO :: RCVTIMEO;
-    ERROR :: cast(u32) (0x1007); // get error status and clear
+    ERROR :: cast(u32) (0x1007);
     SO_ERROR :: ERROR;
-    TYPE :: cast(u32) (0x1008); // get socket type
+    TYPE :: cast(u32) (0x1008);
     SO_TYPE :: TYPE;
-    LABEL :: cast(u32) (0x1010); // deprecated
+    LABEL :: cast(u32) (0x1010);
     SO_LABEL :: LABEL;
-    PEERLABEL :: cast(u32) (0x1011); // deprecated
+    PEERLABEL :: cast(u32) (0x1011);
     SO_PEERLABEL :: PEERLABEL;
-    NREAD :: cast(u32) (0x1020); // APPLE: get 1st-packet byte count
+    NREAD :: cast(u32) (0x1020);
     SO_NREAD :: NREAD;
-    NKE :: cast(u32) (0x1021); // APPLE: Install socket-level NKE
+    NKE :: cast(u32) (0x1021);
     SO_NKE :: NKE;
-    NOSIGPIPE :: cast(u32) (0x1022); // APPLE: No SIGPIPE on EPIPE
+    NOSIGPIPE :: cast(u32) (0x1022);
     SO_NOSIGPIPE :: NOSIGPIPE;
-    NOADDRERR :: cast(u32) (0x1023); // APPLE: Returns EADDRNOTAVAIL when src is not available anymore
+    NOADDRERR :: cast(u32) (0x1023);
     SO_NOADDRERR :: NOADDRERR;
-    NWRITE :: cast(u32) (0x1024); // APPLE: Get number of bytes currently in send socket buffer
+    NWRITE :: cast(u32) (0x1024);
     SO_NWRITE :: NWRITE;
-    REUSESHAREUID :: cast(u32) (0x1025); // APPLE: Allow reuse of port/socket by different userids
+    REUSESHAREUID :: cast(u32) (0x1025);
     SO_REUSESHAREUID :: REUSESHAREUID;
-    NOTIFYCONFLICT :: cast(u32) (0x1026); // APPLE: send notification if there is a bind on a port which is already in use
+    NOTIFYCONFLICT :: cast(u32) (0x1026);
     SO_NOTIFYCONFLICT :: NOTIFYCONFLICT;
-    UPCALLCLOSEWAIT :: cast(u32) (0x1027); // APPLE: block on close until an upcall returns
+    UPCALLCLOSEWAIT :: cast(u32) (0x1027);
     SO_UPCALLCLOSEWAIT :: UPCALLCLOSEWAIT;
-    RANDOMPORT :: cast(u32) (0x1082); // APPLE: request local port randomization
+    RANDOMPORT :: cast(u32) (0x1082);
     SO_RANDOMPORT :: RANDOMPORT;
-    NP_EXTENSIONS :: cast(u32) (0x1083); // To turn off some POSIX behavior
+    NP_EXTENSIONS :: cast(u32) (0x1083);
     SO_NP_EXTENSIONS :: NP_EXTENSIONS;
 
-    NUMRCVPKT :: cast(u32) (0x1112); // number of datagrams in receive socket buffer
+    NUMRCVPKT :: cast(u32) (0x1112);
     SO_NUMRCVPKT :: NUMRCVPKT;
-    NET_SERVICE_TYPE :: cast(u32) (0x1116); // Network service type
+    NET_SERVICE_TYPE :: cast(u32) (0x1116);
     SO_NET_SERVICE_TYPE :: NET_SERVICE_TYPE;
 
-    NETSVC_MARKING_LEVEL :: cast(u32) (0x1119); // Get QoS marking in effect for socket
+    NETSVC_MARKING_LEVEL :: cast(u32) (0x1119);
     SO_NETSVC_MARKING_LEVEL :: NETSVC_MARKING_LEVEL;
 
-    RESOLVER_SIGNATURE :: cast(u32) (0x1131); // A signed data blob from the system resolver
+    RESOLVER_SIGNATURE :: cast(u32) (0x1131);
     SO_RESOLVER_SIGNATURE :: RESOLVER_SIGNATURE;
 
-    BINDTODEVICE :: cast(u32) (0x1134); // bind socket to a network device (max valid option length IFNAMSIZ)
+    BINDTODEVICE :: cast(u32) (0x1134);
     SO_BINDTODEVICE :: BINDTODEVICE;
 }
 
 NET :: enum u32 {
-    SERVICE_TYPE_BE :: cast(u32) (0x0); // Best effort
+    SERVICE_TYPE_BE :: cast(u32) (0x0);
     NET_SERVICE_TYPE_BE :: SERVICE_TYPE_BE;
-    SERVICE_TYPE_BK :: cast(u32) (1); // Background system initiated
+    SERVICE_TYPE_BK :: cast(u32) (1);
     NET_SERVICE_TYPE_BK :: SERVICE_TYPE_BK;
-    SERVICE_TYPE_SIG :: cast(u32) (2); // Signaling
+    SERVICE_TYPE_SIG :: cast(u32) (2);
     NET_SERVICE_TYPE_SIG :: SERVICE_TYPE_SIG;
-    SERVICE_TYPE_VI :: cast(u32) (3); // Interactive Video
+    SERVICE_TYPE_VI :: cast(u32) (3);
     NET_SERVICE_TYPE_VI :: SERVICE_TYPE_VI;
-    SERVICE_TYPE_VO :: cast(u32) (4); // Interactive Voice
+    SERVICE_TYPE_VO :: cast(u32) (4);
     NET_SERVICE_TYPE_VO :: SERVICE_TYPE_VO;
-    SERVICE_TYPE_RV :: cast(u32) (5); // Responsive Multimedia Audio/Video
+    SERVICE_TYPE_RV :: cast(u32) (5);
     NET_SERVICE_TYPE_RV :: SERVICE_TYPE_RV;
-    SERVICE_TYPE_AV :: cast(u32) (6); // Multimedia Audio/Video Streaming
+    SERVICE_TYPE_AV :: cast(u32) (6);
     NET_SERVICE_TYPE_AV :: SERVICE_TYPE_AV;
-    SERVICE_TYPE_OAM :: cast(u32) (7); // Operations, Administration, and Management
+    SERVICE_TYPE_OAM :: cast(u32) (7);
     NET_SERVICE_TYPE_OAM :: SERVICE_TYPE_OAM;
-    SERVICE_TYPE_RD :: cast(u32) (8); // Responsive Data
+    SERVICE_TYPE_RD :: cast(u32) (8);
     NET_SERVICE_TYPE_RD :: SERVICE_TYPE_RD;
 
     MAXID :: cast(u32) (AF_MAX);
     NET_MAXID :: MAXID;
 
-    RT_DUMP :: cast(u32) (1); // dump; may limit to a.f.
+    RT_DUMP :: cast(u32) (1);
     NET_RT_DUMP :: RT_DUMP;
-    RT_FLAGS :: cast(u32) (2); // by flags, e.g. RESOLVING
+    RT_FLAGS :: cast(u32) (2);
     NET_RT_FLAGS :: RT_FLAGS;
-    RT_IFLIST :: cast(u32) (3); // survey interface list
+    RT_IFLIST :: cast(u32) (3);
     NET_RT_IFLIST :: RT_IFLIST;
-    RT_STAT :: cast(u32) (4); // routing statistics
+    RT_STAT :: cast(u32) (4);
     NET_RT_STAT :: RT_STAT;
-    RT_TRASH :: cast(u32) (5); // routes not in table but not freed
+    RT_TRASH :: cast(u32) (5);
     NET_RT_TRASH :: RT_TRASH;
-    RT_IFLIST2 :: cast(u32) (6); // interface list with addresses
+    RT_IFLIST2 :: cast(u32) (6);
     NET_RT_IFLIST2 :: RT_IFLIST2;
-    RT_DUMP2 :: cast(u32) (7); // dump; may limit to a.f.
+    RT_DUMP2 :: cast(u32) (7);
     NET_RT_DUMP2 :: RT_DUMP2;
-    // Allows read access non-local host's MAC address if the process has neighbor cache entitlement.
     RT_FLAGS_PRIV :: cast(u32) (10);
     NET_RT_FLAGS_PRIV :: RT_FLAGS_PRIV;
     RT_MAXID :: cast(u32) (11);
@@ -2401,14 +2158,12 @@ NET :: enum u32 {
 }
 
 NETSVC :: enum u32 {
-    MRKNG_UNKNOWN :: cast(u32) (0x0); // The outgoing network interface is not known
+    MRKNG_UNKNOWN :: cast(u32) (0x0);
     NETSVC_MRKNG_UNKNOWN :: MRKNG_UNKNOWN;
-    MRKNG_LVL_L2 :: cast(u32) (1); // Default marking at layer 2 (for example Wi-Fi WMM)
+    MRKNG_LVL_L2 :: cast(u32) (1);
     NETSVC_MRKNG_LVL_L2 :: MRKNG_LVL_L2;
-    MRKNG_LVL_L3L2_ALL :: cast(u32) (2); // Layer 3 DSCP marking and layer 2 marking for all Network Service Types
+    MRKNG_LVL_L3L2_ALL :: cast(u32) (2);
     NETSVC_MRKNG_LVL_L3L2_ALL :: MRKNG_LVL_L3L2_ALL;
-    // The system policy limits layer 3 DSCP marking and layer 2 marking to background Network Service
-    // Types
     MRKNG_LVL_L3L2_BK :: cast(u32) (3);
     NETSVC_MRKNG_LVL_L3L2_BK :: MRKNG_LVL_L3L2_BK;
 }
@@ -2426,115 +2181,112 @@ SAE :: enum u32 {
 }
 
 CONNECT :: enum_flags u32 {
-    RESUME_ON_READ_WRITE :: cast(u32) (0x1); // resume [connect] on read/write
+    RESUME_ON_READ_WRITE :: cast(u32) (0x1);
     CONNECT_RESUME_ON_READ_WRITE :: RESUME_ON_READ_WRITE;
-    DATA_IDEMPOTENT :: cast(u32) (0x2); // data is idempotent
+    DATA_IDEMPOTENT :: cast(u32) (0x2);
     CONNECT_DATA_IDEMPOTENT :: DATA_IDEMPOTENT;
-    DATA_AUTHENTICATED :: cast(u32) (0x4); // data includes security that replaces the TFO-cookie
+    DATA_AUTHENTICATED :: cast(u32) (0x4);
     CONNECT_DATA_AUTHENTICATED :: DATA_AUTHENTICATED;
 }
 
 AF :: enum u32 {
-    UNSPEC :: cast(u32) (0x0); // unspecified
+    UNSPEC :: cast(u32) (0x0);
     AF_UNSPEC :: UNSPEC;
-    UNIX :: cast(u32) (1); // local to host (pipes)
+    UNIX :: cast(u32) (1);
     AF_UNIX :: UNIX;
-    LOCAL :: cast(u32) (UNIX); // backward compatibility
+    LOCAL :: cast(u32) (UNIX);
     AF_LOCAL :: LOCAL;
-    INET :: cast(u32) (2); // internetwork: UDP, TCP, etc.
+    INET :: cast(u32) (2);
     AF_INET :: INET;
-    IMPLINK :: cast(u32) (3); // arpanet imp addresses
+    IMPLINK :: cast(u32) (3);
     AF_IMPLINK :: IMPLINK;
-    PUP :: cast(u32) (4); // pup protocols: e.g. BSP
+    PUP :: cast(u32) (4);
     AF_PUP :: PUP;
-    CHAOS :: cast(u32) (5); // mit CHAOS protocols
+    CHAOS :: cast(u32) (5);
     AF_CHAOS :: CHAOS;
-    NS :: cast(u32) (6); // XEROX NS protocols
+    NS :: cast(u32) (6);
     AF_NS :: NS;
-    ISO :: cast(u32) (7); // ISO protocols
+    ISO :: cast(u32) (7);
     AF_ISO :: ISO;
     OSI :: cast(u32) (ISO);
     AF_OSI :: OSI;
-    ECMA :: cast(u32) (8); // European computer manufacturers
+    ECMA :: cast(u32) (8);
     AF_ECMA :: ECMA;
-    DATAKIT :: cast(u32) (9); // datakit protocols
+    DATAKIT :: cast(u32) (9);
     AF_DATAKIT :: DATAKIT;
-    CCITT :: cast(u32) (10); // CCITT protocols, X.25 etc
+    CCITT :: cast(u32) (10);
     AF_CCITT :: CCITT;
-    SNA :: cast(u32) (11); // IBM SNA
+    SNA :: cast(u32) (11);
     AF_SNA :: SNA;
-    DECnet :: cast(u32) (12); // DECnet
+    DECnet :: cast(u32) (12);
     AF_DECnet :: DECnet;
-    DLI :: cast(u32) (13); // DEC Direct data link interface
+    DLI :: cast(u32) (13);
     AF_DLI :: DLI;
-    LAT :: cast(u32) (14); // LAT
+    LAT :: cast(u32) (14);
     AF_LAT :: LAT;
-    HYLINK :: cast(u32) (15); // NSC Hyperchannel
+    HYLINK :: cast(u32) (15);
     AF_HYLINK :: HYLINK;
-    APPLETALK :: cast(u32) (16); // Apple Talk
+    APPLETALK :: cast(u32) (16);
     AF_APPLETALK :: APPLETALK;
-    ROUTE :: cast(u32) (17); // Internal Routing Protocol
+    ROUTE :: cast(u32) (17);
     AF_ROUTE :: ROUTE;
-    LINK :: cast(u32) (18); // Link layer interface
+    LINK :: cast(u32) (18);
     AF_LINK :: LINK;
-    COIP :: cast(u32) (20); // connection-oriented IP, aka ST II
+    COIP :: cast(u32) (20);
     AF_COIP :: COIP;
-    CNT :: cast(u32) (21); // Computer Network Technology
+    CNT :: cast(u32) (21);
     AF_CNT :: CNT;
-    IPX :: cast(u32) (23); // Novell Internet Protocol
+    IPX :: cast(u32) (23);
     AF_IPX :: IPX;
-    SIP :: cast(u32) (24); // Simple Internet Protocol
+    SIP :: cast(u32) (24);
     AF_SIP :: SIP;
-    NDRV :: cast(u32) (27); // Network Driver 'raw' access
+    NDRV :: cast(u32) (27);
     AF_NDRV :: NDRV;
-    ISDN :: cast(u32) (28); // Integrated Services Digital Network
+    ISDN :: cast(u32) (28);
     AF_ISDN :: ISDN;
-    E164 :: cast(u32) (ISDN); // CCITT E.164 recommendation
+    E164 :: cast(u32) (ISDN);
     AF_E164 :: E164;
-    INET6 :: cast(u32) (30); // IPv6
+    INET6 :: cast(u32) (30);
     AF_INET6 :: INET6;
-    NATM :: cast(u32) (31); // native ATM access
+    NATM :: cast(u32) (31);
     AF_NATM :: NATM;
-    SYSTEM :: cast(u32) (32); // Kernel event messages
+    SYSTEM :: cast(u32) (32);
     AF_SYSTEM :: SYSTEM;
-    NETBIOS :: cast(u32) (33); // NetBIOS
+    NETBIOS :: cast(u32) (33);
     AF_NETBIOS :: NETBIOS;
-    PPP :: cast(u32) (34); // PPP communication protocol
+    PPP :: cast(u32) (34);
     AF_PPP :: PPP;
-    RESERVED_36 :: cast(u32) (36); // Reserved for internal usage
+    RESERVED_36 :: cast(u32) (36);
     AF_RESERVED_36 :: RESERVED_36;
-    IEEE80211 :: cast(u32) (37); // IEEE 802.11 protocol
+    IEEE80211 :: cast(u32) (37);
     AF_IEEE80211 :: IEEE80211;
     UTUN :: cast(u32) (38);
     AF_UTUN :: UTUN;
-    VSOCK :: cast(u32) (40); // VM Sockets
+    VSOCK :: cast(u32) (40);
     AF_VSOCK :: VSOCK;
     MAX :: cast(u32) (41);
     AF_MAX :: MAX;
 }
 
 pseudo :: enum u32 {
-    AF_XTP :: cast(u32) (19); // eXpress Transfer Protocol (no AF)
+    AF_XTP :: cast(u32) (19);
     pseudo_AF_XTP :: AF_XTP;
-    AF_RTIP :: cast(u32) (22); // Help Identify RTIP packets
+    AF_RTIP :: cast(u32) (22);
     pseudo_AF_RTIP :: AF_RTIP;
-    AF_PIP :: cast(u32) (25); // Help Identify PIP packets
+    AF_PIP :: cast(u32) (25);
     pseudo_AF_PIP :: AF_PIP;
-    AF_KEY :: cast(u32) (29); // Internal key-management function
+    AF_KEY :: cast(u32) (29);
     pseudo_AF_KEY :: AF_KEY;
-    // Used by BPF to not rewrite headers in interface output routine
     AF_HDRCMPLT :: cast(u32) (35);
     pseudo_AF_HDRCMPLT :: AF_HDRCMPLT;
 }
 
-// Protocol families, same as address families for now.
 PF :: enum u32 {
-    // Protocol families, same as address families for now.
     UNSPEC :: cast(u32) (AF_UNSPEC);
     PF_UNSPEC :: UNSPEC;
     LOCAL :: cast(u32) (AF_LOCAL);
     PF_LOCAL :: LOCAL;
-    UNIX :: cast(u32) (LOCAL); // backward compatibility
+    UNIX :: cast(u32) (LOCAL);
     PF_UNIX :: UNIX;
     INET :: cast(u32) (AF_INET);
     PF_INET :: INET;
@@ -2572,7 +2324,7 @@ PF :: enum u32 {
     PF_ROUTE :: ROUTE;
     LINK :: cast(u32) (AF_LINK);
     PF_LINK :: LINK;
-    XTP :: cast(u32) (pseudo_AF_XTP); // really just proto family, no AF
+    XTP :: cast(u32) (pseudo_AF_XTP);
     PF_XTP :: XTP;
     COIP :: cast(u32) (AF_COIP);
     PF_COIP :: COIP;
@@ -2580,9 +2332,9 @@ PF :: enum u32 {
     PF_CNT :: CNT;
     SIP :: cast(u32) (AF_SIP);
     PF_SIP :: SIP;
-    IPX :: cast(u32) (AF_IPX); // same format as [AF_NS]
+    IPX :: cast(u32) (AF_IPX);
     PF_IPX :: IPX;
-    RTIP :: cast(u32) (pseudo_AF_RTIP); // same format as [AF_INET]
+    RTIP :: cast(u32) (pseudo_AF_RTIP);
     PF_RTIP :: RTIP;
     PIP :: cast(u32) (pseudo_AF_PIP);
     PF_PIP :: PIP;
@@ -2613,283 +2365,282 @@ PF :: enum u32 {
 }
 
 MSG :: enum_flags u32 {
-    OOB :: cast(u32) (0x1); // process out-of-band data
+    OOB :: cast(u32) (0x1);
     MSG_OOB :: OOB;
-    PEEK :: cast(u32) (0x2); // peek at incoming message
+    PEEK :: cast(u32) (0x2);
     MSG_PEEK :: PEEK;
-    DONTROUTE :: cast(u32) (0x4); // send without using routing tables
+    DONTROUTE :: cast(u32) (0x4);
     MSG_DONTROUTE :: DONTROUTE;
-    EOR :: cast(u32) (0x8); // data completes record
+    EOR :: cast(u32) (0x8);
     MSG_EOR :: EOR;
-    TRUNC :: cast(u32) (0x10); // data discarded before delivery
+    TRUNC :: cast(u32) (0x10);
     MSG_TRUNC :: TRUNC;
-    CTRUNC :: cast(u32) (0x20); // control data lost before delivery
+    CTRUNC :: cast(u32) (0x20);
     MSG_CTRUNC :: CTRUNC;
-    WAITALL :: cast(u32) (0x40); // wait for full request or error
+    WAITALL :: cast(u32) (0x40);
     MSG_WAITALL :: WAITALL;
-    DONTWAIT :: cast(u32) (0x80); // this message should be nonblocking
+    DONTWAIT :: cast(u32) (0x80);
     MSG_DONTWAIT :: DONTWAIT;
-    EOF :: cast(u32) (0x100); // data completes connection
+    EOF :: cast(u32) (0x100);
     MSG_EOF :: EOF;
-    WAITSTREAM :: cast(u32) (0x200); // wait up to full request.. may return partial
+    WAITSTREAM :: cast(u32) (0x200);
     MSG_WAITSTREAM :: WAITSTREAM;
-    FLUSH :: cast(u32) (0x400); // Start of 'hold' seq; dump `so_temp`, deprecated
+    FLUSH :: cast(u32) (0x400);
     MSG_FLUSH :: FLUSH;
-    HOLD :: cast(u32) (0x800); // Hold frag in `so_temp`, deprecated
+    HOLD :: cast(u32) (0x800);
     MSG_HOLD :: HOLD;
-    SEND :: cast(u32) (0x1000); // Send the packet in `so_temp`, deprecated
+    SEND :: cast(u32) (0x1000);
     MSG_SEND :: SEND;
-    HAVEMORE :: cast(u32) (0x2000); // Data ready to be read
+    HAVEMORE :: cast(u32) (0x2000);
     MSG_HAVEMORE :: HAVEMORE;
-    RCVMORE :: cast(u32) (0x4000); // Data remains in current pkt
+    RCVMORE :: cast(u32) (0x4000);
     MSG_RCVMORE :: RCVMORE;
-    NEEDSA :: cast(u32) (0x10000); // Fail receive if socket address cannot be allocated
+    NEEDSA :: cast(u32) (0x10000);
     MSG_NEEDSA :: NEEDSA;
 
-    NOSIGNAL :: cast(u32) (0x80000); // do not generate SIGPIPE on EOF
+    NOSIGNAL :: cast(u32) (0x80000);
     MSG_NOSIGNAL :: NOSIGNAL;
 }
 
 SCM :: enum u32 {
-    RIGHTS :: cast(u32) (0x01); // access rights (array of int)
+    RIGHTS :: cast(u32) (0x01);
     SCM_RIGHTS :: RIGHTS;
-    TIMESTAMP :: cast(u32) (0x02); // timestamp (struct timeval)
+    TIMESTAMP :: cast(u32) (0x02);
     SCM_TIMESTAMP :: TIMESTAMP;
-    CREDS :: cast(u32) (0x03); // process creds (struct cmsgcred)
+    CREDS :: cast(u32) (0x03);
     SCM_CREDS :: CREDS;
-    TIMESTAMP_MONOTONIC :: cast(u32) (0x04); // timestamp (`uint64_t`)
+    TIMESTAMP_MONOTONIC :: cast(u32) (0x04);
     SCM_TIMESTAMP_MONOTONIC :: TIMESTAMP_MONOTONIC;
 }
 
 SHUT :: enum u32 {
-    RD :: cast(u32) (0x0); // shut down the reading side
+    RD :: cast(u32) (0x0);
     SHUT_RD :: RD;
-    WR :: cast(u32) (1); // shut down the writing side
+    WR :: cast(u32) (1);
     SHUT_WR :: WR;
-    RDWR :: cast(u32) (2); // shut down both sides
+    RDWR :: cast(u32) (2);
     SHUT_RDWR :: RDWR;
 }
 
 IPPROTO :: enum u32 {
-    IP :: cast(u32) (0x0); // dummy for IP
+    IP :: cast(u32) (0x0);
     IPPROTO_IP :: IP;
-    HOPOPTS :: cast(u32) (0x0); // IP6 hop-by-hop options
+    HOPOPTS :: cast(u32) (0x0);
     IPPROTO_HOPOPTS :: HOPOPTS;
-    ICMP :: cast(u32) (1); // control message protocol
+    ICMP :: cast(u32) (1);
     IPPROTO_ICMP :: ICMP;
-    IGMP :: cast(u32) (2); // group mgmt protocol
+    IGMP :: cast(u32) (2);
     IPPROTO_IGMP :: IGMP;
-    GGP :: cast(u32) (3); // gateway^2 (deprecated)
+    GGP :: cast(u32) (3);
     IPPROTO_GGP :: GGP;
-    IPV4 :: cast(u32) (4); // IPv4 encapsulation
+    IPV4 :: cast(u32) (4);
     IPPROTO_IPV4 :: IPV4;
-    IPIP :: cast(u32) (IPV4); // for compatibility
+    IPIP :: cast(u32) (IPV4);
     IPPROTO_IPIP :: IPIP;
-    TCP :: cast(u32) (6); // tcp
+    TCP :: cast(u32) (6);
     IPPROTO_TCP :: TCP;
-    ST :: cast(u32) (7); // Stream protocol II
+    ST :: cast(u32) (7);
     IPPROTO_ST :: ST;
-    EGP :: cast(u32) (8); // exterior gateway protocol
+    EGP :: cast(u32) (8);
     IPPROTO_EGP :: EGP;
-    PIGP :: cast(u32) (9); // private interior gateway
+    PIGP :: cast(u32) (9);
     IPPROTO_PIGP :: PIGP;
-    RCCMON :: cast(u32) (10); // BBN RCC Monitoring
+    RCCMON :: cast(u32) (10);
     IPPROTO_RCCMON :: RCCMON;
-    NVPII :: cast(u32) (11); // network voice protocol
+    NVPII :: cast(u32) (11);
     IPPROTO_NVPII :: NVPII;
-    PUP :: cast(u32) (12); // pup
+    PUP :: cast(u32) (12);
     IPPROTO_PUP :: PUP;
-    ARGUS :: cast(u32) (13); // Argus
+    ARGUS :: cast(u32) (13);
     IPPROTO_ARGUS :: ARGUS;
-    EMCON :: cast(u32) (14); // EMCON
+    EMCON :: cast(u32) (14);
     IPPROTO_EMCON :: EMCON;
-    XNET :: cast(u32) (15); // Cross Net Debugger
+    XNET :: cast(u32) (15);
     IPPROTO_XNET :: XNET;
-    CHAOS :: cast(u32) (16); // Chaos
+    CHAOS :: cast(u32) (16);
     IPPROTO_CHAOS :: CHAOS;
-    UDP :: cast(u32) (17); // user datagram protocol
+    UDP :: cast(u32) (17);
     IPPROTO_UDP :: UDP;
-    MUX :: cast(u32) (18); // Multiplexing
+    MUX :: cast(u32) (18);
     IPPROTO_MUX :: MUX;
-    MEAS :: cast(u32) (19); // DCN Measurement Subsystems
+    MEAS :: cast(u32) (19);
     IPPROTO_MEAS :: MEAS;
-    HMP :: cast(u32) (20); // Host Monitoring
+    HMP :: cast(u32) (20);
     IPPROTO_HMP :: HMP;
-    PRM :: cast(u32) (21); // Packet Radio Measurement
+    PRM :: cast(u32) (21);
     IPPROTO_PRM :: PRM;
-    IDP :: cast(u32) (22); // xns idp
+    IDP :: cast(u32) (22);
     IPPROTO_IDP :: IDP;
-    TRUNK1 :: cast(u32) (23); // Trunk-1
+    TRUNK1 :: cast(u32) (23);
     IPPROTO_TRUNK1 :: TRUNK1;
-    TRUNK2 :: cast(u32) (24); // Trunk-2
+    TRUNK2 :: cast(u32) (24);
     IPPROTO_TRUNK2 :: TRUNK2;
-    LEAF1 :: cast(u32) (25); // Leaf-1
+    LEAF1 :: cast(u32) (25);
     IPPROTO_LEAF1 :: LEAF1;
-    LEAF2 :: cast(u32) (26); // Leaf-2
+    LEAF2 :: cast(u32) (26);
     IPPROTO_LEAF2 :: LEAF2;
-    RDP :: cast(u32) (27); // Reliable Data
+    RDP :: cast(u32) (27);
     IPPROTO_RDP :: RDP;
-    IRTP :: cast(u32) (28); // Reliable Transaction
+    IRTP :: cast(u32) (28);
     IPPROTO_IRTP :: IRTP;
-    TP :: cast(u32) (29); // tp-4 w/ class negotiation
+    TP :: cast(u32) (29);
     IPPROTO_TP :: TP;
-    BLT :: cast(u32) (30); // Bulk Data Transfer
+    BLT :: cast(u32) (30);
     IPPROTO_BLT :: BLT;
-    NSP :: cast(u32) (31); // Network Services
+    NSP :: cast(u32) (31);
     IPPROTO_NSP :: NSP;
-    INP :: cast(u32) (32); // Merit Internodal
+    INP :: cast(u32) (32);
     IPPROTO_INP :: INP;
-    SEP :: cast(u32) (33); // Sequential Exchange
+    SEP :: cast(u32) (33);
     IPPROTO_SEP :: SEP;
-    _3PC :: cast(u32) (34); // Third Party Connect
+    _3PC :: cast(u32) (34);
     IPPROTO_3PC :: _3PC;
-    IDPR :: cast(u32) (35); // InterDomain Policy Routing
+    IDPR :: cast(u32) (35);
     IPPROTO_IDPR :: IDPR;
-    XTP :: cast(u32) (36); // XTP
+    XTP :: cast(u32) (36);
     IPPROTO_XTP :: XTP;
-    DDP :: cast(u32) (37); // Datagram Delivery
+    DDP :: cast(u32) (37);
     IPPROTO_DDP :: DDP;
-    CMTP :: cast(u32) (38); // Control Message Transport
+    CMTP :: cast(u32) (38);
     IPPROTO_CMTP :: CMTP;
-    TPXX :: cast(u32) (39); // TP++ Transport
+    TPXX :: cast(u32) (39);
     IPPROTO_TPXX :: TPXX;
-    IL :: cast(u32) (40); // IL transport protocol
+    IL :: cast(u32) (40);
     IPPROTO_IL :: IL;
-    IPV6 :: cast(u32) (41); // IP6 header
+    IPV6 :: cast(u32) (41);
     IPPROTO_IPV6 :: IPV6;
-    SDRP :: cast(u32) (42); // Source Demand Routing
+    SDRP :: cast(u32) (42);
     IPPROTO_SDRP :: SDRP;
-    ROUTING :: cast(u32) (43); // IP6 routing header
+    ROUTING :: cast(u32) (43);
     IPPROTO_ROUTING :: ROUTING;
-    FRAGMENT :: cast(u32) (44); // IP6 fragmentation header
+    FRAGMENT :: cast(u32) (44);
     IPPROTO_FRAGMENT :: FRAGMENT;
-    IDRP :: cast(u32) (45); // InterDomain Routing
+    IDRP :: cast(u32) (45);
     IPPROTO_IDRP :: IDRP;
-    RSVP :: cast(u32) (46); // resource reservation
+    RSVP :: cast(u32) (46);
     IPPROTO_RSVP :: RSVP;
-    GRE :: cast(u32) (47); // General Routing Encap.
+    GRE :: cast(u32) (47);
     IPPROTO_GRE :: GRE;
-    MHRP :: cast(u32) (48); // Mobile Host Routing
+    MHRP :: cast(u32) (48);
     IPPROTO_MHRP :: MHRP;
-    BHA :: cast(u32) (49); // BHA
+    BHA :: cast(u32) (49);
     IPPROTO_BHA :: BHA;
-    ESP :: cast(u32) (50); // IP6 Encap Sec. Payload
+    ESP :: cast(u32) (50);
     IPPROTO_ESP :: ESP;
-    AH :: cast(u32) (51); // IP6 Auth Header
+    AH :: cast(u32) (51);
     IPPROTO_AH :: AH;
-    INLSP :: cast(u32) (52); // Integ. Net Layer Security
+    INLSP :: cast(u32) (52);
     IPPROTO_INLSP :: INLSP;
-    SWIPE :: cast(u32) (53); // IP with encryption
+    SWIPE :: cast(u32) (53);
     IPPROTO_SWIPE :: SWIPE;
-    NHRP :: cast(u32) (54); // Next Hop Resolution
+    NHRP :: cast(u32) (54);
     IPPROTO_NHRP :: NHRP;
-    ICMPV6 :: cast(u32) (58); // ICMP6
+    ICMPV6 :: cast(u32) (58);
     IPPROTO_ICMPV6 :: ICMPV6;
-    NONE :: cast(u32) (59); // IP6 no next header
+    NONE :: cast(u32) (59);
     IPPROTO_NONE :: NONE;
-    DSTOPTS :: cast(u32) (60); // IP6 destination option
+    DSTOPTS :: cast(u32) (60);
     IPPROTO_DSTOPTS :: DSTOPTS;
-    AHIP :: cast(u32) (61); // any host internal protocol
+    AHIP :: cast(u32) (61);
     IPPROTO_AHIP :: AHIP;
-    CFTP :: cast(u32) (62); // CFTP
+    CFTP :: cast(u32) (62);
     IPPROTO_CFTP :: CFTP;
-    HELLO :: cast(u32) (63); // "hello" routing protocol
+    HELLO :: cast(u32) (63);
     IPPROTO_HELLO :: HELLO;
-    SATEXPAK :: cast(u32) (64); // SATNET/Backroom EXPAK
+    SATEXPAK :: cast(u32) (64);
     IPPROTO_SATEXPAK :: SATEXPAK;
-    KRYPTOLAN :: cast(u32) (65); // Kryptolan
+    KRYPTOLAN :: cast(u32) (65);
     IPPROTO_KRYPTOLAN :: KRYPTOLAN;
-    RVD :: cast(u32) (66); // Remote Virtual Disk
+    RVD :: cast(u32) (66);
     IPPROTO_RVD :: RVD;
-    IPPC :: cast(u32) (67); // Pluribus Packet Core
+    IPPC :: cast(u32) (67);
     IPPROTO_IPPC :: IPPC;
-    ADFS :: cast(u32) (68); // Any distributed FS
+    ADFS :: cast(u32) (68);
     IPPROTO_ADFS :: ADFS;
-    SATMON :: cast(u32) (69); // Satnet Monitoring
+    SATMON :: cast(u32) (69);
     IPPROTO_SATMON :: SATMON;
-    VISA :: cast(u32) (70); // VISA Protocol
+    VISA :: cast(u32) (70);
     IPPROTO_VISA :: VISA;
-    IPCV :: cast(u32) (71); // Packet Core Utility
+    IPCV :: cast(u32) (71);
     IPPROTO_IPCV :: IPCV;
-    CPNX :: cast(u32) (72); // Comp. Prot. Net. Executive
+    CPNX :: cast(u32) (72);
     IPPROTO_CPNX :: CPNX;
-    CPHB :: cast(u32) (73); // Comp. Prot. HeartBeat
+    CPHB :: cast(u32) (73);
     IPPROTO_CPHB :: CPHB;
-    WSN :: cast(u32) (74); // Wang Span Network
+    WSN :: cast(u32) (74);
     IPPROTO_WSN :: WSN;
-    PVP :: cast(u32) (75); // Packet Video Protocol
+    PVP :: cast(u32) (75);
     IPPROTO_PVP :: PVP;
-    BRSATMON :: cast(u32) (76); // BackRoom SATNET Monitoring
+    BRSATMON :: cast(u32) (76);
     IPPROTO_BRSATMON :: BRSATMON;
-    ND :: cast(u32) (77); // Sun net disk proto (temp.)
+    ND :: cast(u32) (77);
     IPPROTO_ND :: ND;
-    WBMON :: cast(u32) (78); // WIDEBAND Monitoring
+    WBMON :: cast(u32) (78);
     IPPROTO_WBMON :: WBMON;
-    WBEXPAK :: cast(u32) (79); // WIDEBAND EXPAK
+    WBEXPAK :: cast(u32) (79);
     IPPROTO_WBEXPAK :: WBEXPAK;
-    EON :: cast(u32) (80); // ISO cnlp
+    EON :: cast(u32) (80);
     IPPROTO_EON :: EON;
-    VMTP :: cast(u32) (81); // VMTP
+    VMTP :: cast(u32) (81);
     IPPROTO_VMTP :: VMTP;
-    SVMTP :: cast(u32) (82); // Secure VMTP
+    SVMTP :: cast(u32) (82);
     IPPROTO_SVMTP :: SVMTP;
-    VINES :: cast(u32) (83); // Banyon VINES
+    VINES :: cast(u32) (83);
     IPPROTO_VINES :: VINES;
-    TTP :: cast(u32) (84); // TTP
+    TTP :: cast(u32) (84);
     IPPROTO_TTP :: TTP;
-    IGP :: cast(u32) (85); // NSFNET-IGP
+    IGP :: cast(u32) (85);
     IPPROTO_IGP :: IGP;
-    DGP :: cast(u32) (86); // dissimilar gateway prot.
+    DGP :: cast(u32) (86);
     IPPROTO_DGP :: DGP;
-    TCF :: cast(u32) (87); // TCF
+    TCF :: cast(u32) (87);
     IPPROTO_TCF :: TCF;
-    IGRP :: cast(u32) (88); // Cisco/GXS IGRP
+    IGRP :: cast(u32) (88);
     IPPROTO_IGRP :: IGRP;
-    OSPFIGP :: cast(u32) (89); // OSPFIGP
+    OSPFIGP :: cast(u32) (89);
     IPPROTO_OSPFIGP :: OSPFIGP;
-    SRPC :: cast(u32) (90); // Strite RPC protocol
+    SRPC :: cast(u32) (90);
     IPPROTO_SRPC :: SRPC;
-    LARP :: cast(u32) (91); // Locus Address Resoloution
+    LARP :: cast(u32) (91);
     IPPROTO_LARP :: LARP;
-    MTP :: cast(u32) (92); // Multicast Transport
+    MTP :: cast(u32) (92);
     IPPROTO_MTP :: MTP;
-    AX25 :: cast(u32) (93); // AX.25 Frames
+    AX25 :: cast(u32) (93);
     IPPROTO_AX25 :: AX25;
-    IPEIP :: cast(u32) (94); // IP encapsulated in IP
+    IPEIP :: cast(u32) (94);
     IPPROTO_IPEIP :: IPEIP;
-    MICP :: cast(u32) (95); // Mobile Int.ing control
+    MICP :: cast(u32) (95);
     IPPROTO_MICP :: MICP;
-    SCCSP :: cast(u32) (96); // Semaphore Comm. security
+    SCCSP :: cast(u32) (96);
     IPPROTO_SCCSP :: SCCSP;
-    ETHERIP :: cast(u32) (97); // Ethernet IP encapsulation
+    ETHERIP :: cast(u32) (97);
     IPPROTO_ETHERIP :: ETHERIP;
-    ENCAP :: cast(u32) (98); // encapsulation header
+    ENCAP :: cast(u32) (98);
     IPPROTO_ENCAP :: ENCAP;
-    APES :: cast(u32) (99); // any private encr. scheme
+    APES :: cast(u32) (99);
     IPPROTO_APES :: APES;
-    GMTP :: cast(u32) (100); // GMTP
+    GMTP :: cast(u32) (100);
     IPPROTO_GMTP :: GMTP;
-    PIM :: cast(u32) (103); // Protocol Independent Mcast
+    PIM :: cast(u32) (103);
     IPPROTO_PIM :: PIM;
-    IPCOMP :: cast(u32) (108); // payload compression (IPComp)
+    IPCOMP :: cast(u32) (108);
     IPPROTO_IPCOMP :: IPCOMP;
-    PGM :: cast(u32) (113); // PGM
+    PGM :: cast(u32) (113);
     IPPROTO_PGM :: PGM;
-    SCTP :: cast(u32) (132); // SCTP
+    SCTP :: cast(u32) (132);
     IPPROTO_SCTP :: SCTP;
-    DIVERT :: cast(u32) (254); // divert pseudo-protocol
+    DIVERT :: cast(u32) (254);
     IPPROTO_DIVERT :: DIVERT;
-    RAW :: cast(u32) (255); // raw IP packet
+    RAW :: cast(u32) (255);
     IPPROTO_RAW :: RAW;
 
     MAX :: cast(u32) (256);
     IPPROTO_MAX :: MAX;
 
-    // last return value of *`_input()`, meaning "all job for this pkt is done".
     DONE :: cast(u32) (257);
     IPPROTO_DONE :: DONE;
 
-    MAXID :: cast(u32) (AH + 1); // don't list to [IPPROTO_MAX]
+    MAXID :: cast(u32) (AH + 1);
     IPPROTO_MAXID :: MAXID;
 }
 
@@ -2899,41 +2650,37 @@ IPPORT :: enum u32 {
     USERRESERVED :: cast(u32) (5000);
     IPPORT_USERRESERVED :: USERRESERVED;
 
-    // Default local port range to use by setting `IP_PORTRANGE_HIGH`
     HIFIRSTAUTO :: cast(u32) (49152);
     IPPORT_HIFIRSTAUTO :: HIFIRSTAUTO;
     HILASTAUTO :: cast(u32) (65535);
     IPPORT_HILASTAUTO :: HILASTAUTO;
 
-    // Scanning for a free reserved port return a value below `IPPORT_RESERVED`, but higher than
-    // `IPPORT_RESERVEDSTART`. Traditionally the start value was 512, but that conflicts with some
-    // well-known-services that firewalls may have a fit if we use.
     RESERVEDSTART :: cast(u32) (600);
     IPPORT_RESERVEDSTART :: RESERVEDSTART;
 }
 
 INADDR :: enum u32 {
-    BROADCAST :: cast(u32) (0xffffffff); // must be masked
+    BROADCAST :: cast(u32) (0xffffffff);
     INADDR_BROADCAST :: BROADCAST;
 
-    NONE :: cast(u32) (0xffffffff); // -1 return
+    NONE :: cast(u32) (0xffffffff);
     INADDR_NONE :: NONE;
 
-    UNSPEC_GROUP :: cast(u32) (0xe0000000); // 224.0.0.0
+    UNSPEC_GROUP :: cast(u32) (0xe0000000);
     INADDR_UNSPEC_GROUP :: UNSPEC_GROUP;
-    ALLHOSTS_GROUP :: cast(u32) (0xe0000001); // 224.0.0.1
+    ALLHOSTS_GROUP :: cast(u32) (0xe0000001);
     INADDR_ALLHOSTS_GROUP :: ALLHOSTS_GROUP;
-    ALLRTRS_GROUP :: cast(u32) (0xe0000002); // 224.0.0.2
+    ALLRTRS_GROUP :: cast(u32) (0xe0000002);
     INADDR_ALLRTRS_GROUP :: ALLRTRS_GROUP;
-    ALLRPTS_GROUP :: cast(u32) (0xe0000016); // 224.0.0.22, IGMPv3
+    ALLRPTS_GROUP :: cast(u32) (0xe0000016);
     INADDR_ALLRPTS_GROUP :: ALLRPTS_GROUP;
-    CARP_GROUP :: cast(u32) (0xe0000012); // 224.0.0.18
+    CARP_GROUP :: cast(u32) (0xe0000012);
     INADDR_CARP_GROUP :: CARP_GROUP;
-    PFSYNC_GROUP :: cast(u32) (0xe00000f0); // 224.0.0.240
+    PFSYNC_GROUP :: cast(u32) (0xe00000f0);
     INADDR_PFSYNC_GROUP :: PFSYNC_GROUP;
-    ALLMDNS_GROUP :: cast(u32) (0xe00000fb); // 224.0.0.251
+    ALLMDNS_GROUP :: cast(u32) (0xe00000fb);
     INADDR_ALLMDNS_GROUP :: ALLMDNS_GROUP;
-    MAX_LOCAL_GROUP :: cast(u32) (0xe00000ff); // 224.0.0.255
+    MAX_LOCAL_GROUP :: cast(u32) (0xe00000ff);
     INADDR_MAX_LOCAL_GROUP :: MAX_LOCAL_GROUP;
 }
 
@@ -2963,277 +2710,231 @@ IN :: enum u32 {
     CLASSC_HOST :: cast(u32) (0x000000ff);
     IN_CLASSC_HOST :: CLASSC_HOST;
 
-    CLASSD_NET :: cast(u32) (0xf0000000); // These ones aren't really
+    CLASSD_NET :: cast(u32) (0xf0000000);
     IN_CLASSD_NET :: CLASSD_NET;
-    CLASSD_NSHIFT :: cast(u32) (28); // net and host fields, but
+    CLASSD_NSHIFT :: cast(u32) (28);
     IN_CLASSD_NSHIFT :: CLASSD_NSHIFT;
-    CLASSD_HOST :: cast(u32) (0x0fffffff); // routing needn't know.
+    CLASSD_HOST :: cast(u32) (0x0fffffff);
     IN_CLASSD_HOST :: CLASSD_HOST;
 
-    LINKLOCALNETNUM :: cast(u32) (0xa9fe0000); // 169.254.0.0
+    LINKLOCALNETNUM :: cast(u32) (0xa9fe0000);
     IN_LINKLOCALNETNUM :: LINKLOCALNETNUM;
 
-    LOOPBACKNET :: cast(u32) (127); // official!
+    LOOPBACKNET :: cast(u32) (127);
     IN_LOOPBACKNET :: LOOPBACKNET;
 }
 
 IP :: enum u32 {
-    OPTIONS :: cast(u32) (1); // buf/ip_opts; set/get IP options
+    OPTIONS :: cast(u32) (1);
     IP_OPTIONS :: OPTIONS;
-    HDRINCL :: cast(u32) (2); // int; header is included with data
+    HDRINCL :: cast(u32) (2);
     IP_HDRINCL :: HDRINCL;
-    TOS :: cast(u32) (3); // int; IP type of service and preced.
+    TOS :: cast(u32) (3);
     IP_TOS :: TOS;
-    TTL :: cast(u32) (4); // int; IP time to live
+    TTL :: cast(u32) (4);
     IP_TTL :: TTL;
-    RECVOPTS :: cast(u32) (5); // bool; receive all IP opts w/dgram
+    RECVOPTS :: cast(u32) (5);
     IP_RECVOPTS :: RECVOPTS;
-    RECVRETOPTS :: cast(u32) (6); // bool; receive IP opts for response
+    RECVRETOPTS :: cast(u32) (6);
     IP_RECVRETOPTS :: RECVRETOPTS;
-    RECVDSTADDR :: cast(u32) (7); // bool; receive IP dst addr w/dgram
+    RECVDSTADDR :: cast(u32) (7);
     IP_RECVDSTADDR :: RECVDSTADDR;
-    RETOPTS :: cast(u32) (8); // [ip_opts]; set/get IP options
+    RETOPTS :: cast(u32) (8);
     IP_RETOPTS :: RETOPTS;
-    MULTICAST_IF :: cast(u32) (9); // `u_char`; set/get IP multicast i/f
+    MULTICAST_IF :: cast(u32) (9);
     IP_MULTICAST_IF :: MULTICAST_IF;
-    MULTICAST_TTL :: cast(u32) (10); // `u_char`; set/get IP multicast ttl
+    MULTICAST_TTL :: cast(u32) (10);
     IP_MULTICAST_TTL :: MULTICAST_TTL;
-    MULTICAST_LOOP :: cast(u32) (11); // `u_char`; set/get IP multicast loopback
+    MULTICAST_LOOP :: cast(u32) (11);
     IP_MULTICAST_LOOP :: MULTICAST_LOOP;
-    ADD_MEMBERSHIP :: cast(u32) (12); // [ip_mreq]; add an IP group membership
+    ADD_MEMBERSHIP :: cast(u32) (12);
     IP_ADD_MEMBERSHIP :: ADD_MEMBERSHIP;
-    DROP_MEMBERSHIP :: cast(u32) (13); // [ip_mreq]; drop an IP group membership
+    DROP_MEMBERSHIP :: cast(u32) (13);
     IP_DROP_MEMBERSHIP :: DROP_MEMBERSHIP;
-    MULTICAST_VIF :: cast(u32) (14); // set/get IP mcast virt. iface
+    MULTICAST_VIF :: cast(u32) (14);
     IP_MULTICAST_VIF :: MULTICAST_VIF;
-    RSVP_ON :: cast(u32) (15); // enable RSVP in kernel
+    RSVP_ON :: cast(u32) (15);
     IP_RSVP_ON :: RSVP_ON;
-    RSVP_OFF :: cast(u32) (16); // disable RSVP in kernel
+    RSVP_OFF :: cast(u32) (16);
     IP_RSVP_OFF :: RSVP_OFF;
-    RSVP_VIF_ON :: cast(u32) (17); // set RSVP per-vif socket
+    RSVP_VIF_ON :: cast(u32) (17);
     IP_RSVP_VIF_ON :: RSVP_VIF_ON;
-    RSVP_VIF_OFF :: cast(u32) (18); // unset RSVP per-vif socket
+    RSVP_VIF_OFF :: cast(u32) (18);
     IP_RSVP_VIF_OFF :: RSVP_VIF_OFF;
-    PORTRANGE :: cast(u32) (19); // int; range to choose for unspec port
+    PORTRANGE :: cast(u32) (19);
     IP_PORTRANGE :: PORTRANGE;
-    RECVIF :: cast(u32) (20); // bool; receive reception if w/dgram
+    RECVIF :: cast(u32) (20);
     IP_RECVIF :: RECVIF;
-    IPSEC_POLICY :: cast(u32) (21); // int; set/get security policy
+    IPSEC_POLICY :: cast(u32) (21);
     IP_IPSEC_POLICY :: IPSEC_POLICY;
-    FAITH :: cast(u32) (22); // deprecated
+    FAITH :: cast(u32) (22);
     IP_FAITH :: FAITH;
-    STRIPHDR :: cast(u32) (23); // bool: drop receive of raw IP header
+    STRIPHDR :: cast(u32) (23);
     IP_STRIPHDR :: STRIPHDR;
-    RECVTTL :: cast(u32) (24); // bool; receive reception TTL w/dgram
+    RECVTTL :: cast(u32) (24);
     IP_RECVTTL :: RECVTTL;
-    BOUND_IF :: cast(u32) (25); // int; set/get bound interface
+    BOUND_IF :: cast(u32) (25);
     IP_BOUND_IF :: BOUND_IF;
-    PKTINFO :: cast(u32) (26); // get pktinfo on recv socket, set src on sent dgram
+    PKTINFO :: cast(u32) (26);
     IP_PKTINFO :: PKTINFO;
-    RECVPKTINFO :: cast(u32) (PKTINFO); // receive pktinfo w/dgram
+    RECVPKTINFO :: cast(u32) (PKTINFO);
     IP_RECVPKTINFO :: RECVPKTINFO;
-    RECVTOS :: cast(u32) (27); // bool; receive IP TOS w/dgram
+    RECVTOS :: cast(u32) (27);
     IP_RECVTOS :: RECVTOS;
-    DONTFRAG :: cast(u32) (28); // don't fragment packet
+    DONTFRAG :: cast(u32) (28);
     IP_DONTFRAG :: DONTFRAG;
 
-    FW_ADD :: cast(u32) (40); // add a firewall rule to chain
+    FW_ADD :: cast(u32) (40);
     IP_FW_ADD :: FW_ADD;
-    FW_DEL :: cast(u32) (41); // delete a firewall rule from chain
+    FW_DEL :: cast(u32) (41);
     IP_FW_DEL :: FW_DEL;
-    FW_FLUSH :: cast(u32) (42); // flush firewall rule chain
+    FW_FLUSH :: cast(u32) (42);
     IP_FW_FLUSH :: FW_FLUSH;
-    FW_ZERO :: cast(u32) (43); // clear single/all firewall counter(s)
+    FW_ZERO :: cast(u32) (43);
     IP_FW_ZERO :: FW_ZERO;
-    FW_GET :: cast(u32) (44); // get entire firewall rule chain
+    FW_GET :: cast(u32) (44);
     IP_FW_GET :: FW_GET;
-    FW_RESETLOG :: cast(u32) (45); // reset logging counters
+    FW_RESETLOG :: cast(u32) (45);
     IP_FW_RESETLOG :: FW_RESETLOG;
 
-    OLD_FW_ADD :: cast(u32) (50); // add a firewall rule to chain
+    OLD_FW_ADD :: cast(u32) (50);
     IP_OLD_FW_ADD :: OLD_FW_ADD;
-    OLD_FW_DEL :: cast(u32) (51); // delete a firewall rule from chain
+    OLD_FW_DEL :: cast(u32) (51);
     IP_OLD_FW_DEL :: OLD_FW_DEL;
-    OLD_FW_FLUSH :: cast(u32) (52); // flush firewall rule chain
+    OLD_FW_FLUSH :: cast(u32) (52);
     IP_OLD_FW_FLUSH :: OLD_FW_FLUSH;
-    OLD_FW_ZERO :: cast(u32) (53); // clear single/all firewall counter(s)
+    OLD_FW_ZERO :: cast(u32) (53);
     IP_OLD_FW_ZERO :: OLD_FW_ZERO;
-    OLD_FW_GET :: cast(u32) (54); // get entire firewall rule chain
+    OLD_FW_GET :: cast(u32) (54);
     IP_OLD_FW_GET :: OLD_FW_GET;
-    NAT__XXX :: cast(u32) (55); // set/get NAT opts XXX Deprecated, do not use
+    NAT__XXX :: cast(u32) (55);
     IP_NAT__XXX :: NAT__XXX;
-    OLD_FW_RESETLOG :: cast(u32) (56); // reset logging counters
+    OLD_FW_RESETLOG :: cast(u32) (56);
     IP_OLD_FW_RESETLOG :: OLD_FW_RESETLOG;
 
-    DUMMYNET_CONFIGURE :: cast(u32) (60); // add/configure a dummynet pipe
+    DUMMYNET_CONFIGURE :: cast(u32) (60);
     IP_DUMMYNET_CONFIGURE :: DUMMYNET_CONFIGURE;
-    DUMMYNET_DEL :: cast(u32) (61); // delete a dummynet pipe from chain
+    DUMMYNET_DEL :: cast(u32) (61);
     IP_DUMMYNET_DEL :: DUMMYNET_DEL;
-    DUMMYNET_FLUSH :: cast(u32) (62); // flush dummynet
+    DUMMYNET_FLUSH :: cast(u32) (62);
     IP_DUMMYNET_FLUSH :: DUMMYNET_FLUSH;
-    DUMMYNET_GET :: cast(u32) (64); // get entire dummynet pipes
+    DUMMYNET_GET :: cast(u32) (64);
     IP_DUMMYNET_GET :: DUMMYNET_GET;
 
-    TRAFFIC_MGT_BACKGROUND :: cast(u32) (65); // int*; get background IO flags; set background IO
+    TRAFFIC_MGT_BACKGROUND :: cast(u32) (65);
     IP_TRAFFIC_MGT_BACKGROUND :: TRAFFIC_MGT_BACKGROUND;
-    MULTICAST_IFINDEX :: cast(u32) (66); // int*; set/get IP multicast i/f index
+    MULTICAST_IFINDEX :: cast(u32) (66);
     IP_MULTICAST_IFINDEX :: MULTICAST_IFINDEX;
 
-    ADD_SOURCE_MEMBERSHIP :: cast(u32) (70); // join a source-specific group
+    ADD_SOURCE_MEMBERSHIP :: cast(u32) (70);
     IP_ADD_SOURCE_MEMBERSHIP :: ADD_SOURCE_MEMBERSHIP;
-    DROP_SOURCE_MEMBERSHIP :: cast(u32) (71); // drop a single source
+    DROP_SOURCE_MEMBERSHIP :: cast(u32) (71);
     IP_DROP_SOURCE_MEMBERSHIP :: DROP_SOURCE_MEMBERSHIP;
-    BLOCK_SOURCE :: cast(u32) (72); // block a source
+    BLOCK_SOURCE :: cast(u32) (72);
     IP_BLOCK_SOURCE :: BLOCK_SOURCE;
-    UNBLOCK_SOURCE :: cast(u32) (73); // unblock a source
+    UNBLOCK_SOURCE :: cast(u32) (73);
     IP_UNBLOCK_SOURCE :: UNBLOCK_SOURCE;
 
-    MSFILTER :: cast(u32) (74); // set/get filter list
+    MSFILTER :: cast(u32) (74);
     IP_MSFILTER :: MSFILTER;
 
-    DEFAULT_MULTICAST_TTL :: cast(u32) (1); // normally limit m'casts to 1 hop
+    DEFAULT_MULTICAST_TTL :: cast(u32) (1);
     IP_DEFAULT_MULTICAST_TTL :: DEFAULT_MULTICAST_TTL;
-    DEFAULT_MULTICAST_LOOP :: cast(u32) (1); // normally hear sends if a member
+    DEFAULT_MULTICAST_LOOP :: cast(u32) (1);
     IP_DEFAULT_MULTICAST_LOOP :: DEFAULT_MULTICAST_LOOP;
 
-    // The `imo_membership` vector for each socket is now dynamically allocated at run-time, bounded by
-    // `USHRT_MAX`, and is reallocated when needed, sized according to a power-of-two increment.
     MIN_MEMBERSHIPS :: cast(u32) (31);
     IP_MIN_MEMBERSHIPS :: MIN_MEMBERSHIPS;
     MAX_MEMBERSHIPS :: cast(u32) (4095);
     IP_MAX_MEMBERSHIPS :: MAX_MEMBERSHIPS;
 
-    MAX_GROUP_SRC_FILTER :: cast(u32) (512); // sources per group
+    MAX_GROUP_SRC_FILTER :: cast(u32) (512);
     IP_MAX_GROUP_SRC_FILTER :: MAX_GROUP_SRC_FILTER;
-    MAX_SOCK_SRC_FILTER :: cast(u32) (128); // sources per socket/group
+    MAX_SOCK_SRC_FILTER :: cast(u32) (128);
     IP_MAX_SOCK_SRC_FILTER :: MAX_SOCK_SRC_FILTER;
-    MAX_SOCK_MUTE_FILTER :: cast(u32) (128); // XXX no longer used
+    MAX_SOCK_MUTE_FILTER :: cast(u32) (128);
     IP_MAX_SOCK_MUTE_FILTER :: MAX_SOCK_MUTE_FILTER;
 
-    PORTRANGE_DEFAULT :: cast(u32) (0x0); // default range
+    PORTRANGE_DEFAULT :: cast(u32) (0x0);
     IP_PORTRANGE_DEFAULT :: PORTRANGE_DEFAULT;
-    PORTRANGE_HIGH :: cast(u32) (1); // "high" - request firewall bypass
+    PORTRANGE_HIGH :: cast(u32) (1);
     IP_PORTRANGE_HIGH :: PORTRANGE_HIGH;
-    PORTRANGE_LOW :: cast(u32) (2); // "low" - vouchsafe security
+    PORTRANGE_LOW :: cast(u32) (2);
     IP_PORTRANGE_LOW :: PORTRANGE_LOW;
-    RF :: cast(u32) (0x8000); // reserved fragment flag
+    RF :: cast(u32) (0x8000);
     IP_RF :: RF;
-    DF :: cast(u32) (0x4000); // dont fragment flag
+    DF :: cast(u32) (0x4000);
     IP_DF :: DF;
-    MF :: cast(u32) (0x2000); // more fragments flag
+    MF :: cast(u32) (0x2000);
     IP_MF :: MF;
-    OFFMASK :: cast(u32) (0x1fff); // mask for fragmenting bits
+    OFFMASK :: cast(u32) (0x1fff);
     IP_OFFMASK :: OFFMASK;
 
-    MAXPACKET :: cast(u32) (65535); // maximum packet size
+    MAXPACKET :: cast(u32) (65535);
     IP_MAXPACKET :: MAXPACKET;
 
-    MSS :: cast(u32) (576); // default maximum segment size
+    MSS :: cast(u32) (576);
     IP_MSS :: MSS;
 }
 
 MCAST :: enum u32 {
-    JOIN_GROUP :: cast(u32) (80); // join an any-source group
+    JOIN_GROUP :: cast(u32) (80);
     MCAST_JOIN_GROUP :: JOIN_GROUP;
-    LEAVE_GROUP :: cast(u32) (81); // leave all sources for group
+    LEAVE_GROUP :: cast(u32) (81);
     MCAST_LEAVE_GROUP :: LEAVE_GROUP;
-    JOIN_SOURCE_GROUP :: cast(u32) (82); // join a source-specific group
+    JOIN_SOURCE_GROUP :: cast(u32) (82);
     MCAST_JOIN_SOURCE_GROUP :: JOIN_SOURCE_GROUP;
-    LEAVE_SOURCE_GROUP :: cast(u32) (83); // leave a single source
+    LEAVE_SOURCE_GROUP :: cast(u32) (83);
     MCAST_LEAVE_SOURCE_GROUP :: LEAVE_SOURCE_GROUP;
-    BLOCK_SOURCE :: cast(u32) (84); // block a source
+    BLOCK_SOURCE :: cast(u32) (84);
     MCAST_BLOCK_SOURCE :: BLOCK_SOURCE;
-    UNBLOCK_SOURCE :: cast(u32) (85); // unblock a source
+    UNBLOCK_SOURCE :: cast(u32) (85);
     MCAST_UNBLOCK_SOURCE :: UNBLOCK_SOURCE;
 
-    UNDEFINED :: cast(u32) (0x0); // fmode: not yet defined
+    UNDEFINED :: cast(u32) (0x0);
     MCAST_UNDEFINED :: UNDEFINED;
-    INCLUDE :: cast(u32) (1); // fmode: include these source(s)
+    INCLUDE :: cast(u32) (1);
     MCAST_INCLUDE :: INCLUDE;
-    EXCLUDE :: cast(u32) (2); // fmode: exclude these source(s)
+    EXCLUDE :: cast(u32) (2);
     MCAST_EXCLUDE :: EXCLUDE;
 }
 
 IPCTL :: enum u32 {
-    FORWARDING :: cast(u32) (1); // act as router
+    FORWARDING :: cast(u32) (1);
     IPCTL_FORWARDING :: FORWARDING;
-    SENDREDIRECTS :: cast(u32) (2); // may send redirects when forwarding
+    SENDREDIRECTS :: cast(u32) (2);
     IPCTL_SENDREDIRECTS :: SENDREDIRECTS;
-    DEFTTL :: cast(u32) (3); // default TTL
+    DEFTTL :: cast(u32) (3);
     IPCTL_DEFTTL :: DEFTTL;
-    RTEXPIRE :: cast(u32) (5); // cloned route expiration time
+    RTEXPIRE :: cast(u32) (5);
     IPCTL_RTEXPIRE :: RTEXPIRE;
-    RTMINEXPIRE :: cast(u32) (6); // min value for expiration time
+    RTMINEXPIRE :: cast(u32) (6);
     IPCTL_RTMINEXPIRE :: RTMINEXPIRE;
-    RTMAXCACHE :: cast(u32) (7); // trigger level for dynamic expire
+    RTMAXCACHE :: cast(u32) (7);
     IPCTL_RTMAXCACHE :: RTMAXCACHE;
-    SOURCEROUTE :: cast(u32) (8); // may perform source routes
+    SOURCEROUTE :: cast(u32) (8);
     IPCTL_SOURCEROUTE :: SOURCEROUTE;
-    DIRECTEDBROADCAST :: cast(u32) (9); // may re-broadcast received packets
+    DIRECTEDBROADCAST :: cast(u32) (9);
     IPCTL_DIRECTEDBROADCAST :: DIRECTEDBROADCAST;
-    INTRQMAXLEN :: cast(u32) (10); // max length of netisr queue
+    INTRQMAXLEN :: cast(u32) (10);
     IPCTL_INTRQMAXLEN :: INTRQMAXLEN;
-    INTRQDROPS :: cast(u32) (11); // number of netisr q drops
+    INTRQDROPS :: cast(u32) (11);
     IPCTL_INTRQDROPS :: INTRQDROPS;
-    STATS :: cast(u32) (12); // ipstat structure
+    STATS :: cast(u32) (12);
     IPCTL_STATS :: STATS;
-    ACCEPTSOURCEROUTE :: cast(u32) (13); // may accept source routed packets
+    ACCEPTSOURCEROUTE :: cast(u32) (13);
     IPCTL_ACCEPTSOURCEROUTE :: ACCEPTSOURCEROUTE;
-    FASTFORWARDING :: cast(u32) (14); // use fast IP forwarding code
+    FASTFORWARDING :: cast(u32) (14);
     IPCTL_FASTFORWARDING :: FASTFORWARDING;
-    KEEPFAITH :: cast(u32) (15); // deprecated
+    KEEPFAITH :: cast(u32) (15);
     IPCTL_KEEPFAITH :: KEEPFAITH;
-    GIF_TTL :: cast(u32) (16); // default TTL for gif encap packet
+    GIF_TTL :: cast(u32) (16);
     IPCTL_GIF_TTL :: GIF_TTL;
     MAXID :: cast(u32) (17);
     IPCTL_MAXID :: MAXID;
 }
 
-// Local port number conventions:
-//
-// Ports < [IPPORT_RESERVED] are reserved for privileged processes (e.g. root), unless a kernel is
-// compiled with IPNOPRIVPORTS defined.
-//
-// When a user does a bind(2) or connect(2) with a port number of zero, a non-conflicting local port
-// address is chosen.
-//
-// The default range is `IPPORT_ANONMIN` to `IPPORT_ANONMAX`, although that is settable by
-// sysctl(3); net.inet.ip.anonportmin and net.inet.ip.anonportmax respectively.
-//
-// A user may set the [IPPROTO_IP] option [IP_PORTRANGE] to change this default assignment range.
-//
-// The value [IP_PORTRANGE_DEFAULT] causes the default behavior.
-//
-// The value [IP_PORTRANGE_HIGH] is the same as [IP_PORTRANGE_DEFAULT], and exists only for FreeBSD
-// compatibility purposes.
-//
-// The value [IP_PORTRANGE_LOW] changes the range to the "low" are that is (by convention)
-// restricted to privileged processes. This convention is based on "vouchsafe" principles only. It
-// is only secure if you trust the remote host to restrict these ports. The range is
-// `IPPORT_RESERVEDMIN` to `IPPORT_RESERVEDMAX`.
 IPV6PORT :: enum u32 {
-    // Local port number conventions:
-    //
-    // Ports < `IPPORT_RESERVED` are reserved for privileged processes (e.g. root), unless a kernel is
-    // compiled with IPNOPRIVPORTS defined.
-    //
-    // When a user does a bind(2) or connect(2) with a port number of zero, a non-conflicting local
-    // port address is chosen.
-    //
-    // The default range is `IPPORT_ANONMIN` to `IPPORT_ANONMAX`, although that is settable by
-    // sysctl(3); net.inet.ip.anonportmin and net.inet.ip.anonportmax respectively.
-    //
-    // A user may set the `IPPROTO_IP` option `IP_PORTRANGE` to change this default assignment range.
-    //
-    // The value `IP_PORTRANGE_DEFAULT` causes the default behavior.
-    //
-    // The value `IP_PORTRANGE_HIGH` is the same as `IP_PORTRANGE_DEFAULT`, and exists only for FreeBSD
-    // compatibility purposes.
-    //
-    // The value `IP_PORTRANGE_LOW` changes the range to the "low" are that is (by convention)
-    // restricted to privileged processes. This convention is based on "vouchsafe" principles only. It
-    // is only secure if you trust the remote host to restrict these ports. The range is
-    // `IPPORT_RESERVEDMIN` to `IPPORT_RESERVEDMAX`.
     RESERVED :: cast(u32) (1024);
     IPV6PORT_RESERVED :: RESERVED;
     ANONMIN :: cast(u32) (49152);
@@ -3254,164 +2955,151 @@ IPV6 :: enum u32 {
     ADDR_MC_FLAGS_UNICAST_BASED :: cast(u32) (ADDR_MC_FLAGS_TRANSIENT | ADDR_MC_FLAGS_PREFIX);
     IPV6_ADDR_MC_FLAGS_UNICAST_BASED :: ADDR_MC_FLAGS_UNICAST_BASED;
 
-    SOCKOPT_RESERVED1 :: cast(u32) (3); // reserved for future use
+    SOCKOPT_RESERVED1 :: cast(u32) (3);
     IPV6_SOCKOPT_RESERVED1 :: SOCKOPT_RESERVED1;
-    UNICAST_HOPS :: cast(u32) (4); // int; IP6 hops
+    UNICAST_HOPS :: cast(u32) (4);
     IPV6_UNICAST_HOPS :: UNICAST_HOPS;
-    MULTICAST_IF :: cast(u32) (9); // `u_int`; set/get IP6 multicast i/f
+    MULTICAST_IF :: cast(u32) (9);
     IPV6_MULTICAST_IF :: MULTICAST_IF;
-    MULTICAST_HOPS :: cast(u32) (10); // int; set/get IP6 multicast hops
+    MULTICAST_HOPS :: cast(u32) (10);
     IPV6_MULTICAST_HOPS :: MULTICAST_HOPS;
-    MULTICAST_LOOP :: cast(u32) (11); // `u_int`; set/get IP6 mcast loopback
+    MULTICAST_LOOP :: cast(u32) (11);
     IPV6_MULTICAST_LOOP :: MULTICAST_LOOP;
-    JOIN_GROUP :: cast(u32) (12); // `ip6_mreq`; join a group membership
+    JOIN_GROUP :: cast(u32) (12);
     IPV6_JOIN_GROUP :: JOIN_GROUP;
-    LEAVE_GROUP :: cast(u32) (13); // `ip6_mreq`; leave a group membership
+    LEAVE_GROUP :: cast(u32) (13);
     IPV6_LEAVE_GROUP :: LEAVE_GROUP;
 
-    PORTRANGE :: cast(u32) (14); // int; range to choose for unspec port
+    PORTRANGE :: cast(u32) (14);
     IPV6_PORTRANGE :: PORTRANGE;
-    _2292PKTINFO :: cast(u32) (19); // bool; send/recv if, src/dst addr
+    _2292PKTINFO :: cast(u32) (19);
     IPV6_2292PKTINFO :: _2292PKTINFO;
-    _2292HOPLIMIT :: cast(u32) (20); // bool; hop limit
+    _2292HOPLIMIT :: cast(u32) (20);
     IPV6_2292HOPLIMIT :: _2292HOPLIMIT;
-    _2292NEXTHOP :: cast(u32) (21); // bool; next hop addr
+    _2292NEXTHOP :: cast(u32) (21);
     IPV6_2292NEXTHOP :: _2292NEXTHOP;
-    _2292HOPOPTS :: cast(u32) (22); // bool; hop-by-hop option
+    _2292HOPOPTS :: cast(u32) (22);
     IPV6_2292HOPOPTS :: _2292HOPOPTS;
-    _2292DSTOPTS :: cast(u32) (23); // bool; destinaion option
+    _2292DSTOPTS :: cast(u32) (23);
     IPV6_2292DSTOPTS :: _2292DSTOPTS;
-    _2292RTHDR :: cast(u32) (24); // [ip6_rthdr]: routing header
+    _2292RTHDR :: cast(u32) (24);
     IPV6_2292RTHDR :: _2292RTHDR;
 
-    // buf/cmsghdr; set/get IPv6 options [obsoleted by RFC3542]
     _2292PKTOPTIONS :: cast(u32) (25);
     IPV6_2292PKTOPTIONS :: _2292PKTOPTIONS;
 
-    CHECKSUM :: cast(u32) (26); // int; checksum offset for raw socket
+    CHECKSUM :: cast(u32) (26);
     IPV6_CHECKSUM :: CHECKSUM;
-    V6ONLY :: cast(u32) (27); // bool; only bind INET6 at wildcard bind
+    V6ONLY :: cast(u32) (27);
     IPV6_V6ONLY :: V6ONLY;
     BINDV6ONLY :: cast(u32) (V6ONLY);
     IPV6_BINDV6ONLY :: BINDV6ONLY;
 
-    IPSEC_POLICY :: cast(u32) (28); // struct; get/set security policy
+    IPSEC_POLICY :: cast(u32) (28);
     IPV6_IPSEC_POLICY :: IPSEC_POLICY;
-    FAITH :: cast(u32) (29); // deprecated
+    FAITH :: cast(u32) (29);
     IPV6_FAITH :: FAITH;
 
-    FW_ADD :: cast(u32) (30); // add a firewall rule to chain
+    FW_ADD :: cast(u32) (30);
     IPV6_FW_ADD :: FW_ADD;
-    FW_DEL :: cast(u32) (31); // delete a firewall rule from chain
+    FW_DEL :: cast(u32) (31);
     IPV6_FW_DEL :: FW_DEL;
-    FW_FLUSH :: cast(u32) (32); // flush firewall rule chain
+    FW_FLUSH :: cast(u32) (32);
     IPV6_FW_FLUSH :: FW_FLUSH;
-    FW_ZERO :: cast(u32) (33); // clear single/all firewall counter(s)
+    FW_ZERO :: cast(u32) (33);
     IPV6_FW_ZERO :: FW_ZERO;
-    FW_GET :: cast(u32) (34); // get entire firewall rule chain
+    FW_GET :: cast(u32) (34);
     IPV6_FW_GET :: FW_GET;
 
-    // APPLE: NOTE the value of those 2 options is kept unchanged from previous version of darwin/OS X
-    // for binary compatibility reasons and differ from FreeBSD (values 57 and 61). See below.
     RECVTCLASS :: cast(u32) (35);
     IPV6_RECVTCLASS :: RECVTCLASS;
-    TCLASS :: cast(u32) (36); // int; send traffic class value
+    TCLASS :: cast(u32) (36);
     IPV6_TCLASS :: TCLASS;
 
-    BOUND_IF :: cast(u32) (125); // int; set/get bound interface
+    BOUND_IF :: cast(u32) (125);
     IPV6_BOUND_IF :: BOUND_IF;
 
-    // to define items, should talk with KAME guys first, for *BSD compatibility
     RTHDR_LOOSE :: cast(u32) (0x0);
     IPV6_RTHDR_LOOSE :: RTHDR_LOOSE;
-    RTHDR_STRICT :: cast(u32) (1); // this hop must be a neighbor.
+    RTHDR_STRICT :: cast(u32) (1);
     IPV6_RTHDR_STRICT :: RTHDR_STRICT;
-    RTHDR_TYPE_0 :: cast(u32) (0x0); // IPv6 routing header type 0
+    RTHDR_TYPE_0 :: cast(u32) (0x0);
     IPV6_RTHDR_TYPE_0 :: RTHDR_TYPE_0;
 
-    // Defaults and limits for options
     DEFAULT_MULTICAST_HOPS :: cast(u32) (1);
     IPV6_DEFAULT_MULTICAST_HOPS :: DEFAULT_MULTICAST_HOPS;
-    DEFAULT_MULTICAST_LOOP :: cast(u32) (1); // normally hear sends if a member
+    DEFAULT_MULTICAST_LOOP :: cast(u32) (1);
     IPV6_DEFAULT_MULTICAST_LOOP :: DEFAULT_MULTICAST_LOOP;
 
-    // The `im6o_membership` vector for each socket is now dynamically allocated at run-time, bounded
-    // by `USHRT_MAX`, and is reallocated when needed, sized according to a power-of-two increment.
     MIN_MEMBERSHIPS :: cast(u32) (31);
     IPV6_MIN_MEMBERSHIPS :: MIN_MEMBERSHIPS;
     MAX_MEMBERSHIPS :: cast(u32) (4095);
     IPV6_MAX_MEMBERSHIPS :: MAX_MEMBERSHIPS;
 
-    // Default resource limits for IPv6 multicast source filtering. These may be modified by sysctl.
     MAX_GROUP_SRC_FILTER :: cast(u32) (512);
     IPV6_MAX_GROUP_SRC_FILTER :: MAX_GROUP_SRC_FILTER;
-    MAX_SOCK_SRC_FILTER :: cast(u32) (128); // sources per socket/group
+    MAX_SOCK_SRC_FILTER :: cast(u32) (128);
     IPV6_MAX_SOCK_SRC_FILTER :: MAX_SOCK_SRC_FILTER;
 
-    // Argument for `IPV6_PORTRANGE`:
-    //
-    // - which range to search when port is unspecified at [bind] or [connect]
     PORTRANGE_DEFAULT :: cast(u32) (0x0);
     IPV6_PORTRANGE_DEFAULT :: PORTRANGE_DEFAULT;
-    PORTRANGE_HIGH :: cast(u32) (1); // "high" - request firewall bypass
+    PORTRANGE_HIGH :: cast(u32) (1);
     IPV6_PORTRANGE_HIGH :: PORTRANGE_HIGH;
-    PORTRANGE_LOW :: cast(u32) (2); // "low" - vouchsafe security
+    PORTRANGE_LOW :: cast(u32) (2);
     IPV6_PORTRANGE_LOW :: PORTRANGE_LOW;
     VERSION :: cast(u32) (0x60);
     IPV6_VERSION :: VERSION;
     VERSION_MASK :: cast(u32) (0xf0);
     IPV6_VERSION_MASK :: VERSION_MASK;
 
-    FLOWINFO_MASK :: cast(u32) (0xffffff0f); // flow info (28 bits)
+    FLOWINFO_MASK :: cast(u32) (0xffffff0f);
     IPV6_FLOWINFO_MASK :: FLOWINFO_MASK;
-    FLOWLABEL_MASK :: cast(u32) (0xffff0f00); // flow label (20 bits)
+    FLOWLABEL_MASK :: cast(u32) (0xffff0f00);
     IPV6_FLOWLABEL_MASK :: FLOWLABEL_MASK;
-    FLOW_ECN_MASK :: cast(u32) (0x00003000); // the 2 ECN bits
+    FLOW_ECN_MASK :: cast(u32) (0x00003000);
     IPV6_FLOW_ECN_MASK :: FLOW_ECN_MASK;
 
-    MAXHLIM :: cast(u32) (255); // maximum hoplimit
+    MAXHLIM :: cast(u32) (255);
     IPV6_MAXHLIM :: MAXHLIM;
-    DEFHLIM :: cast(u32) (64); // default hlim
+    DEFHLIM :: cast(u32) (64);
     IPV6_DEFHLIM :: DEFHLIM;
-    FRAGTTL :: cast(u32) (60); // ttl for fragment packets (seconds)
+    FRAGTTL :: cast(u32) (60);
     IPV6_FRAGTTL :: FRAGTTL;
-    HLIMDEC :: cast(u32) (1); // subtracted when forwarding
+    HLIMDEC :: cast(u32) (1);
     IPV6_HLIMDEC :: HLIMDEC;
 
-    MMTU :: cast(u32) (1280); // minimal MTU and reassembly. 1024 + 256
+    MMTU :: cast(u32) (1280);
     IPV6_MMTU :: MMTU;
-    MAXPACKET :: cast(u32) (65535); // ip6 max packet size without Jumbo payload
+    MAXPACKET :: cast(u32) (65535);
     IPV6_MAXPACKET :: MAXPACKET;
-    MAXOPTHDR :: cast(u32) (2048); // max option header size, 256 64-bit words
+    MAXOPTHDR :: cast(u32) (2048);
     IPV6_MAXOPTHDR :: MAXOPTHDR;
 }
 
-// Names for IP sysctl objects
 IPV6CTL :: enum u32 {
-    // Names for IP sysctl objects
     FORWARDING :: cast(u32) (1);
     IPV6CTL_FORWARDING :: FORWARDING;
-    SENDREDIRECTS :: cast(u32) (2); // may send redirects when forwarding
+    SENDREDIRECTS :: cast(u32) (2);
     IPV6CTL_SENDREDIRECTS :: SENDREDIRECTS;
-    DEFHLIM :: cast(u32) (3); // default Hop-Limit
+    DEFHLIM :: cast(u32) (3);
     IPV6CTL_DEFHLIM :: DEFHLIM;
-    FORWSRCRT :: cast(u32) (5); // forward source-routed dgrams
+    FORWSRCRT :: cast(u32) (5);
     IPV6CTL_FORWSRCRT :: FORWSRCRT;
-    STATS :: cast(u32) (6); // stats
+    STATS :: cast(u32) (6);
     IPV6CTL_STATS :: STATS;
-    MRTSTATS :: cast(u32) (7); // multicast forwarding stats
+    MRTSTATS :: cast(u32) (7);
     IPV6CTL_MRTSTATS :: MRTSTATS;
-    MRTPROTO :: cast(u32) (8); // multicast routing protocol
+    MRTPROTO :: cast(u32) (8);
     IPV6CTL_MRTPROTO :: MRTPROTO;
-    MAXFRAGPACKETS :: cast(u32) (9); // max packets reassembly queue
+    MAXFRAGPACKETS :: cast(u32) (9);
     IPV6CTL_MAXFRAGPACKETS :: MAXFRAGPACKETS;
-    SOURCECHECK :: cast(u32) (10); // verify source route and intf
+    SOURCECHECK :: cast(u32) (10);
     IPV6CTL_SOURCECHECK :: SOURCECHECK;
-    SOURCECHECK_LOGINT :: cast(u32) (11); // minimume logging interval
+    SOURCECHECK_LOGINT :: cast(u32) (11);
     IPV6CTL_SOURCECHECK_LOGINT :: SOURCECHECK_LOGINT;
     ACCEPT_RTADV :: cast(u32) (12);
     IPV6CTL_ACCEPT_RTADV :: ACCEPT_RTADV;
-    KEEPFAITH :: cast(u32) (13); // deprecated
+    KEEPFAITH :: cast(u32) (13);
     IPV6CTL_KEEPFAITH :: KEEPFAITH;
     LOG_INTERVAL :: cast(u32) (14);
     IPV6CTL_LOG_INTERVAL :: LOG_INTERVAL;
@@ -3423,43 +3111,43 @@ IPV6CTL :: enum u32 {
     IPV6CTL_AUTO_FLOWLABEL :: AUTO_FLOWLABEL;
     DEFMCASTHLIM :: cast(u32) (18);
     IPV6CTL_DEFMCASTHLIM :: DEFMCASTHLIM;
-    GIF_HLIM :: cast(u32) (19); // default HLIM for gif encap packet
+    GIF_HLIM :: cast(u32) (19);
     IPV6CTL_GIF_HLIM :: GIF_HLIM;
     KAME_VERSION :: cast(u32) (20);
     IPV6CTL_KAME_VERSION :: KAME_VERSION;
-    USE_DEPRECATED :: cast(u32) (21); // use deprec addr (RFC2462 5.5.4)
+    USE_DEPRECATED :: cast(u32) (21);
     IPV6CTL_USE_DEPRECATED :: USE_DEPRECATED;
-    RR_PRUNE :: cast(u32) (22); // walk timer for router renumbering
+    RR_PRUNE :: cast(u32) (22);
     IPV6CTL_RR_PRUNE :: RR_PRUNE;
     V6ONLY :: cast(u32) (24);
     IPV6CTL_V6ONLY :: V6ONLY;
-    RTEXPIRE :: cast(u32) (25); // cloned route expiration time
+    RTEXPIRE :: cast(u32) (25);
     IPV6CTL_RTEXPIRE :: RTEXPIRE;
-    RTMINEXPIRE :: cast(u32) (26); // min value for expiration time
+    RTMINEXPIRE :: cast(u32) (26);
     IPV6CTL_RTMINEXPIRE :: RTMINEXPIRE;
-    RTMAXCACHE :: cast(u32) (27); // trigger level for dynamic expire
+    RTMAXCACHE :: cast(u32) (27);
     IPV6CTL_RTMAXCACHE :: RTMAXCACHE;
 
-    USETEMPADDR :: cast(u32) (32); // use temporary addresses `[RFC 4941]`
+    USETEMPADDR :: cast(u32) (32);
     IPV6CTL_USETEMPADDR :: USETEMPADDR;
-    TEMPPLTIME :: cast(u32) (33); // preferred lifetime for tmpaddrs
+    TEMPPLTIME :: cast(u32) (33);
     IPV6CTL_TEMPPLTIME :: TEMPPLTIME;
-    TEMPVLTIME :: cast(u32) (34); // valid lifetime for tmpaddrs
+    TEMPVLTIME :: cast(u32) (34);
     IPV6CTL_TEMPVLTIME :: TEMPVLTIME;
-    AUTO_LINKLOCAL :: cast(u32) (35); // automatic link-local addr assign
+    AUTO_LINKLOCAL :: cast(u32) (35);
     IPV6CTL_AUTO_LINKLOCAL :: AUTO_LINKLOCAL;
-    RIP6STATS :: cast(u32) (36); // `raw_ip6` stats
+    RIP6STATS :: cast(u32) (36);
     IPV6CTL_RIP6STATS :: RIP6STATS;
-    PREFER_TEMPADDR :: cast(u32) (37); // prefer temporary addr as src
+    PREFER_TEMPADDR :: cast(u32) (37);
     IPV6CTL_PREFER_TEMPADDR :: PREFER_TEMPADDR;
-    ADDRCTLPOLICY :: cast(u32) (38); // get/set address selection policy
+    ADDRCTLPOLICY :: cast(u32) (38);
     IPV6CTL_ADDRCTLPOLICY :: ADDRCTLPOLICY;
-    USE_DEFAULTZONE :: cast(u32) (39); // use default scope zone
+    USE_DEFAULTZONE :: cast(u32) (39);
     IPV6CTL_USE_DEFAULTZONE :: USE_DEFAULTZONE;
 
-    MAXFRAGS :: cast(u32) (41); // max fragments
+    MAXFRAGS :: cast(u32) (41);
     IPV6CTL_MAXFRAGS :: MAXFRAGS;
-    MCAST_PMTU :: cast(u32) (44); // enable pMTU discovery for mcast?
+    MCAST_PMTU :: cast(u32) (44);
     IPV6CTL_MCAST_PMTU :: MCAST_PMTU;
 
     NEIGHBORGCTHRESH :: cast(u32) (46);
@@ -3473,7 +3161,6 @@ IPV6CTL :: enum u32 {
     ULA_USETEMPADDR :: cast(u32) (51);
     IPV6CTL_ULA_USETEMPADDR :: ULA_USETEMPADDR;
 
-    // to define items, should talk with KAME guys first, for *BSD compatibility
     MAXID :: cast(u32) (51);
     IPV6CTL_MAXID :: MAXID;
 }
@@ -3495,7 +3182,7 @@ TH :: enum u32 {
     TH_ECE :: ECE;
     CWR :: cast(u32) (0x80);
     TH_CWR :: CWR;
-    AE :: cast(u32) (0x100); // maps into `th_x2`
+    AE :: cast(u32) (0x100);
     TH_AE :: AE;
     FLAGS :: cast(u32) (FIN | SYN | RST | ACK | URG | ECE | CWR);
     TH_FLAGS :: FLAGS;
@@ -3516,33 +3203,32 @@ TCPOPT :: enum u32 {
     TCPOPT_MAXSEG :: MAXSEG;
     WINDOW :: cast(u32) (3);
     TCPOPT_WINDOW :: WINDOW;
-    SACK_PERMITTED :: cast(u32) (4); // Experimental
+    SACK_PERMITTED :: cast(u32) (4);
     TCPOPT_SACK_PERMITTED :: SACK_PERMITTED;
-    SACK :: cast(u32) (5); // Experimental
+    SACK :: cast(u32) (5);
     TCPOPT_SACK :: SACK;
     TIMESTAMP :: cast(u32) (8);
     TCPOPT_TIMESTAMP :: TIMESTAMP;
     TSTAMP_HDR :: cast(u32) (NOP << 24 | NOP << 16 | TIMESTAMP << 8 | TCPOLEN_TIMESTAMP);
     TCPOPT_TSTAMP_HDR :: TSTAMP_HDR;
 
-    CC :: cast(u32) (11); // CC options: RFC-1644
+    CC :: cast(u32) (11);
     TCPOPT_CC :: CC;
     CCNEW :: cast(u32) (12);
     TCPOPT_CCNEW :: CCNEW;
     CCECHO :: cast(u32) (13);
     TCPOPT_CCECHO :: CCECHO;
-    SIGNATURE :: cast(u32) (19); // Keyed MD5: RFC 2385
+    SIGNATURE :: cast(u32) (19);
     TCPOPT_SIGNATURE :: SIGNATURE;
 
     FASTOPEN :: cast(u32) (34);
     TCPOPT_FASTOPEN :: FASTOPEN;
 
-    ACCECN0 :: cast(u32) (172); // AccECN Order 0
+    ACCECN0 :: cast(u32) (172);
     TCPOPT_ACCECN0 :: ACCECN0;
-    ACCECN1 :: cast(u32) (174); // AccECN Order 1
+    ACCECN1 :: cast(u32) (174);
     TCPOPT_ACCECN1 :: ACCECN1;
 
-    // Option definitions
     SACK_PERMIT_HDR :: cast(u32) (16843778);
     TCPOPT_SACK_PERMIT_HDR :: SACK_PERMIT_HDR;
     SACK_HDR :: cast(u32) (NOP << 24 | NOP << 16 | SACK << 8);
@@ -3556,11 +3242,11 @@ TCPOLEN :: enum u32 {
     TCPOLEN_WINDOW :: WINDOW;
     SACK_PERMITTED :: cast(u32) (2);
     TCPOLEN_SACK_PERMITTED :: SACK_PERMITTED;
-    SACK :: cast(u32) (8); // len of sack block
+    SACK :: cast(u32) (8);
     TCPOLEN_SACK :: SACK;
     TIMESTAMP :: cast(u32) (10);
     TCPOLEN_TIMESTAMP :: TIMESTAMP;
-    TSTAMP_APPA :: cast(u32) (TIMESTAMP + 2); // appendix A
+    TSTAMP_APPA :: cast(u32) (TIMESTAMP + 2);
     TCPOLEN_TSTAMP_APPA :: TSTAMP_APPA;
 
     CC :: cast(u32) (6);
@@ -3573,84 +3259,74 @@ TCPOLEN :: enum u32 {
     FASTOPEN_REQ :: cast(u32) (2);
     TCPOLEN_FASTOPEN_REQ :: FASTOPEN_REQ;
 
-    ACCECN_EMPTY :: cast(u32) (2); // Empty option contains kind and length
+    ACCECN_EMPTY :: cast(u32) (2);
     TCPOLEN_ACCECN_EMPTY :: ACCECN_EMPTY;
-    ACCECN_COUNTER :: cast(u32) (3); // Length of each AccECN counter
+    ACCECN_COUNTER :: cast(u32) (3);
     TCPOLEN_ACCECN_COUNTER :: ACCECN_COUNTER;
 }
 
 TCP :: enum u32 {
-    MAX_SACK :: cast(u32) (4); // MAX # SACKs sent in any segment
+    MAX_SACK :: cast(u32) (4);
     TCP_MAX_SACK :: MAX_SACK;
 
-    // Default maximum segment size for TCP. With an IP MTU of 576, this is 536, but 512 is probably
-    // more convenient. This should be defined as MIN(512, `IP_MSS` - sizeof (struct tcpiphdr)).
     MSS :: cast(u32) (512);
     TCP_MSS :: MSS;
 
-    // `TCP_MINMSS` is defined to be 216 which is fine for the smallest link MTU (256 bytes, SLIP
-    // interface) in the Internet. However it is very unlikely to come across such low MTU interfaces
-    // these days (anno dato 2004). Probably it can be set to 512 without ill effects. But we play
-    // safe. See tcp_subr.c `tcp_minmss` SYSCTL declaration for more comments. Setting this to "0"
-    // disables the minmss check.
     MINMSS :: cast(u32) (216);
     TCP_MINMSS :: MINMSS;
 
-    MAXWIN :: cast(u32) (65535); // largest value for (unscaled) window
+    MAXWIN :: cast(u32) (65535);
     TCP_MAXWIN :: MAXWIN;
 
-    MAX_WINSHIFT :: cast(u32) (14); // maximum window shift
+    MAX_WINSHIFT :: cast(u32) (14);
     TCP_MAX_WINSHIFT :: MAX_WINSHIFT;
 
-    MAXHLEN :: cast(u32) (0xf << 2); // max length of header in bytes
+    MAXHLEN :: cast(u32) (0xf << 2);
     TCP_MAXHLEN :: MAXHLEN;
     MAXOLEN :: cast(u32) (40);
     TCP_MAXOLEN :: MAXOLEN;
 
-    NODELAY :: cast(u32) (0x01); // don't delay send to coalesce packets
+    NODELAY :: cast(u32) (0x01);
     TCP_NODELAY :: NODELAY;
-    MAXSEG :: cast(u32) (0x02); // set maximum segment size
+    MAXSEG :: cast(u32) (0x02);
     TCP_MAXSEG :: MAXSEG;
-    NOPUSH :: cast(u32) (0x04); // don't push last block of write
+    NOPUSH :: cast(u32) (0x04);
     TCP_NOPUSH :: NOPUSH;
-    NOOPT :: cast(u32) (0x08); // don't use TCP options
+    NOOPT :: cast(u32) (0x08);
     TCP_NOOPT :: NOOPT;
-    KEEPALIVE :: cast(u32) (0x10); // idle time used when [SO_KEEPALIVE] is enabled
+    KEEPALIVE :: cast(u32) (0x10);
     TCP_KEEPALIVE :: KEEPALIVE;
-    CONNECTIONTIMEOUT :: cast(u32) (0x20); // connection timeout
+    CONNECTIONTIMEOUT :: cast(u32) (0x20);
     TCP_CONNECTIONTIMEOUT :: CONNECTIONTIMEOUT;
-    // time after which tcp retransmissions will be stopped and the connection will be dropped
     RXT_CONNDROPTIME :: cast(u32) (0x80);
     TCP_RXT_CONNDROPTIME :: RXT_CONNDROPTIME;
-    // when this option is set, drop a connection after retransmitting the FIN 3 times. It will prevent
-    // holding too many mbufs in socket buffer queues.
     RXT_FINDROP :: cast(u32) (0x100);
     TCP_RXT_FINDROP :: RXT_FINDROP;
-    KEEPINTVL :: cast(u32) (0x101); // interval between keepalives
+    KEEPINTVL :: cast(u32) (0x101);
     TCP_KEEPINTVL :: KEEPINTVL;
-    KEEPCNT :: cast(u32) (0x102); // number of keepalives before close
+    KEEPCNT :: cast(u32) (0x102);
     TCP_KEEPCNT :: KEEPCNT;
-    SENDMOREACKS :: cast(u32) (0x103); // always ack every other packet
+    SENDMOREACKS :: cast(u32) (0x103);
     TCP_SENDMOREACKS :: SENDMOREACKS;
-    ENABLE_ECN :: cast(u32) (0x104); // Enable ECN on a connection
+    ENABLE_ECN :: cast(u32) (0x104);
     TCP_ENABLE_ECN :: ENABLE_ECN;
-    FASTOPEN :: cast(u32) (0x105); // Enable/Disable TCP Fastopen on this socket
+    FASTOPEN :: cast(u32) (0x105);
     TCP_FASTOPEN :: FASTOPEN;
-    CONNECTION_INFO :: cast(u32) (0x106); // State of TCP connection
+    CONNECTION_INFO :: cast(u32) (0x106);
     TCP_CONNECTION_INFO :: CONNECTION_INFO;
 
-    NOTSENT_LOWAT :: cast(u32) (0x201); // Low water mark for TCP unsent data
+    NOTSENT_LOWAT :: cast(u32) (0x201);
     TCP_NOTSENT_LOWAT :: NOTSENT_LOWAT;
 }
 
 TCPCI :: enum_flags u32 {
-    OPT_TIMESTAMPS :: cast(u32) (0x00000001); // Timestamps enabled
+    OPT_TIMESTAMPS :: cast(u32) (0x00000001);
     TCPCI_OPT_TIMESTAMPS :: OPT_TIMESTAMPS;
-    OPT_SACK :: cast(u32) (0x00000002); // SACK enabled
+    OPT_SACK :: cast(u32) (0x00000002);
     TCPCI_OPT_SACK :: OPT_SACK;
-    OPT_WSCALE :: cast(u32) (0x00000004); // Window scaling enabled
+    OPT_WSCALE :: cast(u32) (0x00000004);
     TCPCI_OPT_WSCALE :: OPT_WSCALE;
-    OPT_ECN :: cast(u32) (0x00000008); // ECN enabled
+    OPT_ECN :: cast(u32) (0x00000008);
     TCPCI_OPT_ECN :: OPT_ECN;
     FLAG_LOSSRECOVERY :: cast(u32) (0x00000001);
     TCPCI_FLAG_LOSSRECOVERY :: FLAG_LOSSRECOVERY;
@@ -3659,61 +3335,61 @@ TCPCI :: enum_flags u32 {
 }
 
 EAI :: enum u32 {
-    ADDRFAMILY :: cast(u32) (1); // address family for hostname not supported
+    ADDRFAMILY :: cast(u32) (1);
     EAI_ADDRFAMILY :: ADDRFAMILY;
-    AGAIN :: cast(u32) (2); // temporary failure in name resolution
+    AGAIN :: cast(u32) (2);
     EAI_AGAIN :: AGAIN;
-    BADFLAGS :: cast(u32) (3); // invalid value for `ai_flags`
+    BADFLAGS :: cast(u32) (3);
     EAI_BADFLAGS :: BADFLAGS;
-    FAIL :: cast(u32) (4); // non-recoverable failure in name resolution
+    FAIL :: cast(u32) (4);
     EAI_FAIL :: FAIL;
-    FAMILY :: cast(u32) (5); // `ai_family` not supported
+    FAMILY :: cast(u32) (5);
     EAI_FAMILY :: FAMILY;
-    MEMORY :: cast(u32) (6); // memory allocation failure
+    MEMORY :: cast(u32) (6);
     EAI_MEMORY :: MEMORY;
-    NODATA :: cast(u32) (7); // no address associated with hostname
+    NODATA :: cast(u32) (7);
     EAI_NODATA :: NODATA;
-    NONAME :: cast(u32) (8); // hostname nor servname provided, or not known
+    NONAME :: cast(u32) (8);
     EAI_NONAME :: NONAME;
-    SERVICE :: cast(u32) (9); // servname not supported for `ai_socktype`
+    SERVICE :: cast(u32) (9);
     EAI_SERVICE :: SERVICE;
-    SOCKTYPE :: cast(u32) (10); // `ai_socktype` not supported
+    SOCKTYPE :: cast(u32) (10);
     EAI_SOCKTYPE :: SOCKTYPE;
-    SYSTEM :: cast(u32) (11); // system error returned in errno
+    SYSTEM :: cast(u32) (11);
     EAI_SYSTEM :: SYSTEM;
-    BADHINTS :: cast(u32) (12); // invalid value for hints
+    BADHINTS :: cast(u32) (12);
     EAI_BADHINTS :: BADHINTS;
-    PROTOCOL :: cast(u32) (13); // resolved protocol is unknown
+    PROTOCOL :: cast(u32) (13);
     EAI_PROTOCOL :: PROTOCOL;
-    OVERFLOW :: cast(u32) (14); // argument buffer overflow
+    OVERFLOW :: cast(u32) (14);
     EAI_OVERFLOW :: OVERFLOW;
     MAX :: cast(u32) (15);
     EAI_MAX :: MAX;
 }
 
 AI :: enum_flags u32 {
-    PASSIVE :: cast(u32) (0x00000001); // get address to use [bind]
+    PASSIVE :: cast(u32) (0x00000001);
     AI_PASSIVE :: PASSIVE;
-    CANONNAME :: cast(u32) (0x00000002); // fill `ai_canonname`
+    CANONNAME :: cast(u32) (0x00000002);
     AI_CANONNAME :: CANONNAME;
-    NUMERICHOST :: cast(u32) (0x00000004); // prevent host name resolution
+    NUMERICHOST :: cast(u32) (0x00000004);
     AI_NUMERICHOST :: NUMERICHOST;
-    NUMERICSERV :: cast(u32) (0x00001000); // prevent service name resolution
+    NUMERICSERV :: cast(u32) (0x00001000);
     AI_NUMERICSERV :: NUMERICSERV;
     MASK :: cast(u32) (5127);
     AI_MASK :: MASK;
 
-    ALL :: cast(u32) (0x00000100); // IPv6 and IPv4-mapped (with [AI_V4MAPPED])
+    ALL :: cast(u32) (0x00000100);
     AI_ALL :: ALL;
-    V4MAPPED_CFG :: cast(u32) (0x00000200); // accept IPv4-mapped if kernel supports
+    V4MAPPED_CFG :: cast(u32) (0x00000200);
     AI_V4MAPPED_CFG :: V4MAPPED_CFG;
-    ADDRCONFIG :: cast(u32) (0x00000400); // only if any address is assigned
+    ADDRCONFIG :: cast(u32) (0x00000400);
     AI_ADDRCONFIG :: ADDRCONFIG;
-    V4MAPPED :: cast(u32) (0x00000800); // accept IPv4-mapped IPv6 address
+    V4MAPPED :: cast(u32) (0x00000800);
     AI_V4MAPPED :: V4MAPPED;
     DEFAULT :: cast(u32) (V4MAPPED_CFG | ADDRCONFIG);
     AI_DEFAULT :: DEFAULT;
-    UNUSABLE :: cast(u32) (0x10000000); // return addresses even if unusable (i.e. opposite of [AI_DEFAULT])
+    UNUSABLE :: cast(u32) (0x10000000);
     AI_UNUSABLE :: UNUSABLE;
 }
 
@@ -3722,7 +3398,6 @@ NI :: enum u32 {
     NI_MAXHOST :: MAXHOST;
     MAXSERV :: cast(u32) (32);
     NI_MAXSERV :: MAXSERV;
-    // Flag values for [getnameinfo]
     NOFQDN :: cast(u32) (0x00000001);
     NI_NOFQDN :: NOFQDN;
     NUMERICHOST :: cast(u32) (0x00000002);
@@ -3742,12 +3417,10 @@ NI :: enum u32 {
 IF :: enum u32 {
     NAMESIZE :: cast(u32) (16);
     IF_NAMESIZE :: NAMESIZE;
-    // 72 was chosen below because it is the size of a TCP/IP header (40) + the minimum mss (32).
     MINMTU :: cast(u32) (72);
     IF_MINMTU :: MINMTU;
     MAXMTU :: cast(u32) (65535);
     IF_MAXMTU :: MAXMTU;
-    // Wake capabilities of a interface
     WAKE_ON_MAGIC_PACKET :: cast(u32) (0x01);
     IF_WAKE_ON_MAGIC_PACKET :: WAKE_ON_MAGIC_PACKET;
 }
@@ -3773,7 +3446,7 @@ APPLE :: enum u32 {
     APPLE_IF_FAM_MDECAP :: IF_FAM_MDECAP;
     IF_FAM_GIF :: cast(u32) (10);
     APPLE_IF_FAM_GIF :: IF_FAM_GIF;
-    IF_FAM_FAITH :: cast(u32) (11); // deprecated
+    IF_FAM_FAITH :: cast(u32) (11);
     APPLE_IF_FAM_FAITH :: IF_FAM_FAITH;
     IF_FAM_STF :: cast(u32) (12);
     APPLE_IF_FAM_STF :: IF_FAM_STF;
@@ -3783,7 +3456,7 @@ APPLE :: enum u32 {
     APPLE_IF_FAM_BOND :: IF_FAM_BOND;
     IF_FAM_CELLULAR :: cast(u32) (15);
     APPLE_IF_FAM_CELLULAR :: IF_FAM_CELLULAR;
-    IF_FAM_UNUSED_16 :: cast(u32) (16); // Un-used
+    IF_FAM_UNUSED_16 :: cast(u32) (16);
     APPLE_IF_FAM_UNUSED_16 :: IF_FAM_UNUSED_16;
     IF_FAM_UTUN :: cast(u32) (17);
     APPLE_IF_FAM_UTUN :: IF_FAM_UTUN;
@@ -3792,96 +3465,74 @@ APPLE :: enum u32 {
 }
 
 IFF :: enum_flags u32 {
-    UP :: cast(u32) (0x1); // interface is up
+    UP :: cast(u32) (0x1);
     IFF_UP :: UP;
-    BROADCAST :: cast(u32) (0x2); // broadcast address valid
+    BROADCAST :: cast(u32) (0x2);
     IFF_BROADCAST :: BROADCAST;
-    DEBUG :: cast(u32) (0x4); // turn on debugging
+    DEBUG :: cast(u32) (0x4);
     IFF_DEBUG :: DEBUG;
-    LOOPBACK :: cast(u32) (0x8); // is a loopback net
+    LOOPBACK :: cast(u32) (0x8);
     IFF_LOOPBACK :: LOOPBACK;
-    POINTOPOINT :: cast(u32) (0x10); // interface is point-to-point link
+    POINTOPOINT :: cast(u32) (0x10);
     IFF_POINTOPOINT :: POINTOPOINT;
-    NOTRAILERS :: cast(u32) (0x20); // obsolete: avoid use of trailers
+    NOTRAILERS :: cast(u32) (0x20);
     IFF_NOTRAILERS :: NOTRAILERS;
-    RUNNING :: cast(u32) (0x40); // resources allocated
+    RUNNING :: cast(u32) (0x40);
     IFF_RUNNING :: RUNNING;
-    NOARP :: cast(u32) (0x80); // no address resolution protocol
+    NOARP :: cast(u32) (0x80);
     IFF_NOARP :: NOARP;
-    PROMISC :: cast(u32) (0x100); // receive all packets
+    PROMISC :: cast(u32) (0x100);
     IFF_PROMISC :: PROMISC;
-    ALLMULTI :: cast(u32) (0x200); // receive all multicast packets
+    ALLMULTI :: cast(u32) (0x200);
     IFF_ALLMULTI :: ALLMULTI;
-    OACTIVE :: cast(u32) (0x400); // transmission in progress
+    OACTIVE :: cast(u32) (0x400);
     IFF_OACTIVE :: OACTIVE;
-    SIMPLEX :: cast(u32) (0x800); // can't hear own transmissions
+    SIMPLEX :: cast(u32) (0x800);
     IFF_SIMPLEX :: SIMPLEX;
-    LINK0 :: cast(u32) (0x1000); // per link layer defined bit
+    LINK0 :: cast(u32) (0x1000);
     IFF_LINK0 :: LINK0;
-    LINK1 :: cast(u32) (0x2000); // per link layer defined bit
+    LINK1 :: cast(u32) (0x2000);
     IFF_LINK1 :: LINK1;
-    LINK2 :: cast(u32) (0x4000); // per link layer defined bit
+    LINK2 :: cast(u32) (0x4000);
     IFF_LINK2 :: LINK2;
-    ALTPHYS :: cast(u32) (LINK2); // use alternate physical connection
+    ALTPHYS :: cast(u32) (LINK2);
     IFF_ALTPHYS :: ALTPHYS;
-    MULTICAST :: cast(u32) (0x8000); // supports multicast
+    MULTICAST :: cast(u32) (0x8000);
     IFF_MULTICAST :: MULTICAST;
 }
 
-// Capabilities that interfaces can advertise.
-//
-// struct ifnet.if_capabilities contains the optional features & capabilities a particular interface
-// supports (not only the driver but also the detected hw revision). Capabilities are defined by
-// `IFCAP_*` below. struct ifnet.if_capenable contains the enabled (either by default or through
-// ifconfig) optional features & capabilities on this interface. Capabilities are defined by
-// `IFCAP_*` below. struct if_data.ifi_hwassist in `IFNET_*` form, defined in net/kpi_interface.h,
-// contains the enabled optional features & capabilites that can be used individually per packet and
-// are specified in the mbuf pkthdr.csum_flags field. `IFCAP_*` and `IFNET_*` do not match one to
-// one and `IFNET_*` may be more detailed or differentiated than `IFCAP_*`. `IFNET_*` hwassist flags
-// have corresponding `CSUM_*` in sys/mbuf.h
 IFCAP :: enum_flags u32 {
-    // Capabilities that interfaces can advertise.
-    //
-    // struct ifnet.if_capabilities contains the optional features & capabilities a particular
-    // interface supports (not only the driver but also the detected hw revision). Capabilities are
-    // defined by `IFCAP_*` below. struct ifnet.if_capenable contains the enabled (either by default or
-    // through ifconfig) optional features & capabilities on this interface. Capabilities are defined
-    // by `IFCAP_*` below. struct if_data.ifi_hwassist in `IFNET_*` form, defined in
-    // net/kpi_interface.h, contains the enabled optional features & capabilites that can be used
-    // individually per packet and are specified in the mbuf pkthdr.csum_flags field. `IFCAP_*` and
-    // `IFNET_*` do not match one to one and `IFNET_*` may be more detailed or differentiated than
-    // `IFCAP_*`. `IFNET_*` hwassist flags have corresponding `CSUM_*` in sys/mbuf.h
     RXCSUM :: cast(u32) (0x00001);
     IFCAP_RXCSUM :: RXCSUM;
-    TXCSUM :: cast(u32) (0x00002); // can offload checksum on TX
+    TXCSUM :: cast(u32) (0x00002);
     IFCAP_TXCSUM :: TXCSUM;
-    VLAN_MTU :: cast(u32) (0x00004); // VLAN-compatible MTU
+    VLAN_MTU :: cast(u32) (0x00004);
     IFCAP_VLAN_MTU :: VLAN_MTU;
-    VLAN_HWTAGGING :: cast(u32) (0x00008); // hardware VLAN tag support
+    VLAN_HWTAGGING :: cast(u32) (0x00008);
     IFCAP_VLAN_HWTAGGING :: VLAN_HWTAGGING;
-    JUMBO_MTU :: cast(u32) (0x00010); // 9000 byte MTU supported
+    JUMBO_MTU :: cast(u32) (0x00010);
     IFCAP_JUMBO_MTU :: JUMBO_MTU;
-    TSO4 :: cast(u32) (0x00020); // can do TCP Segmentation Offload
+    TSO4 :: cast(u32) (0x00020);
     IFCAP_TSO4 :: TSO4;
-    TSO6 :: cast(u32) (0x00040); // can do TCP6 Segmentation Offload
+    TSO6 :: cast(u32) (0x00040);
     IFCAP_TSO6 :: TSO6;
-    LRO :: cast(u32) (0x00080); // can do Large Receive Offload
+    LRO :: cast(u32) (0x00080);
     IFCAP_LRO :: LRO;
-    AV :: cast(u32) (0x00100); // can do 802.1 AV Bridging
+    AV :: cast(u32) (0x00100);
     IFCAP_AV :: AV;
-    TXSTATUS :: cast(u32) (0x00200); // can return linklevel xmit status
+    TXSTATUS :: cast(u32) (0x00200);
     IFCAP_TXSTATUS :: TXSTATUS;
-    SKYWALK :: cast(u32) (0x00400); // Skywalk mode supported/enabled
+    SKYWALK :: cast(u32) (0x00400);
     IFCAP_SKYWALK :: SKYWALK;
-    HW_TIMESTAMP :: cast(u32) (0x00800); // Time stamping in hardware
+    HW_TIMESTAMP :: cast(u32) (0x00800);
     IFCAP_HW_TIMESTAMP :: HW_TIMESTAMP;
-    SW_TIMESTAMP :: cast(u32) (0x01000); // Time stamping in software
+    SW_TIMESTAMP :: cast(u32) (0x01000);
     IFCAP_SW_TIMESTAMP :: SW_TIMESTAMP;
-    CSUM_PARTIAL :: cast(u32) (0x02000); // can offload partial checksum
+    CSUM_PARTIAL :: cast(u32) (0x02000);
     IFCAP_CSUM_PARTIAL :: CSUM_PARTIAL;
-    CSUM_ZERO_INVERT :: cast(u32) (0x04000); // can invert 0 to -0 (0xffff)
+    CSUM_ZERO_INVERT :: cast(u32) (0x04000);
     IFCAP_CSUM_ZERO_INVERT :: CSUM_ZERO_INVERT;
-    LRO_NUM_SEG :: cast(u32) (0x08000); // NIC & driver can set the num of segments a LRO-packet is built of
+    LRO_NUM_SEG :: cast(u32) (0x08000);
     IFCAP_LRO_NUM_SEG :: LRO_NUM_SEG;
 
     HWCSUM :: cast(u32) (RXCSUM | TXCSUM);
@@ -3917,23 +3568,21 @@ IFRTYPE :: enum u32 {
 }
 
 LOCAL :: enum u32 {
-    PEERCRED :: cast(u32) (0x001); // retrieve peer credentials
+    PEERCRED :: cast(u32) (0x001);
     LOCAL_PEERCRED :: PEERCRED;
-    PEERPID :: cast(u32) (0x002); // retrieve peer pid
+    PEERPID :: cast(u32) (0x002);
     LOCAL_PEERPID :: PEERPID;
-    PEEREPID :: cast(u32) (0x003); // retrieve eff. peer pid
+    PEEREPID :: cast(u32) (0x003);
     LOCAL_PEEREPID :: PEEREPID;
-    PEERUUID :: cast(u32) (0x004); // retrieve peer UUID
+    PEERUUID :: cast(u32) (0x004);
     LOCAL_PEERUUID :: PEERUUID;
-    PEEREUUID :: cast(u32) (0x005); // retrieve eff. peer UUID
+    PEEREUUID :: cast(u32) (0x005);
     LOCAL_PEEREUUID :: PEEREUUID;
-    PEERTOKEN :: cast(u32) (0x006); // retrieve peer audit token
+    PEERTOKEN :: cast(u32) (0x006);
     LOCAL_PEERTOKEN :: PEERTOKEN;
 }
 
-// Definitions for IP type of service (`ip_tos`)
 IPTOS :: enum u32 {
-    // Definitions for IP type of service (`ip_tos`)
     LOWDELAY :: cast(u32) (0x10);
     IPTOS_LOWDELAY :: LOWDELAY;
     THROUGHPUT :: cast(u32) (0x08);
@@ -3942,7 +3591,6 @@ IPTOS :: enum u32 {
     IPTOS_RELIABILITY :: RELIABILITY;
     MINCOST :: cast(u32) (0x02);
     IPTOS_MINCOST :: MINCOST;
-    // ECN RFC3168 obsoletes RFC2481, and these will be deprecated soon.
     CE :: cast(u32) (0x01);
     IPTOS_CE :: CE;
     ECT :: cast(u32) (0x02);
@@ -3951,18 +3599,17 @@ IPTOS :: enum u32 {
     DSCP_SHIFT :: cast(u32) (2);
     IPTOS_DSCP_SHIFT :: DSCP_SHIFT;
 
-    ECN_NOTECT :: cast(u32) (0x00); // not-ECT
+    ECN_NOTECT :: cast(u32) (0x00);
     IPTOS_ECN_NOTECT :: ECN_NOTECT;
-    ECN_ECT1 :: cast(u32) (0x01); // ECN-capable transport (1)
+    ECN_ECT1 :: cast(u32) (0x01);
     IPTOS_ECN_ECT1 :: ECN_ECT1;
-    ECN_ECT0 :: cast(u32) (0x02); // ECN-capable transport (0)
+    ECN_ECT0 :: cast(u32) (0x02);
     IPTOS_ECN_ECT0 :: ECN_ECT0;
-    ECN_CE :: cast(u32) (0x03); // congestion experienced
+    ECN_CE :: cast(u32) (0x03);
     IPTOS_ECN_CE :: ECN_CE;
-    ECN_MASK :: cast(u32) (0x03); // ECN field mask
+    ECN_MASK :: cast(u32) (0x03);
     IPTOS_ECN_MASK :: ECN_MASK;
 
-    // Definitions for IP precedence (also in `ip_tos`) (hopefully unused)
     PREC_NETCONTROL :: cast(u32) (0xe0);
     IPTOS_PREC_NETCONTROL :: PREC_NETCONTROL;
     PREC_INTERNETCONTROL :: cast(u32) (0xc0);
@@ -3991,43 +3638,42 @@ IPOPT :: enum u32 {
     RESERVED2 :: cast(u32) (0x60);
     IPOPT_RESERVED2 :: RESERVED2;
 
-    EOL :: cast(u32) (0x0); // end of option list
+    EOL :: cast(u32) (0x0);
     IPOPT_EOL :: EOL;
-    NOP :: cast(u32) (1); // no operation
+    NOP :: cast(u32) (1);
     IPOPT_NOP :: NOP;
 
-    RR :: cast(u32) (7); // record packet route
+    RR :: cast(u32) (7);
     IPOPT_RR :: RR;
-    TS :: cast(u32) (68); // timestamp
+    TS :: cast(u32) (68);
     IPOPT_TS :: TS;
-    SECURITY :: cast(u32) (130); // provide s,c,h,tcc
+    SECURITY :: cast(u32) (130);
     IPOPT_SECURITY :: SECURITY;
-    LSRR :: cast(u32) (131); // loose source route
+    LSRR :: cast(u32) (131);
     IPOPT_LSRR :: LSRR;
-    SATID :: cast(u32) (136); // satnet id
+    SATID :: cast(u32) (136);
     IPOPT_SATID :: SATID;
-    SSRR :: cast(u32) (137); // strict source route
+    SSRR :: cast(u32) (137);
     IPOPT_SSRR :: SSRR;
-    RA :: cast(u32) (148); // router alert
+    RA :: cast(u32) (148);
     IPOPT_RA :: RA;
 
-    OPTVAL :: cast(u32) (0x0); // option ID
+    OPTVAL :: cast(u32) (0x0);
     IPOPT_OPTVAL :: OPTVAL;
-    OLEN :: cast(u32) (1); // option length
+    OLEN :: cast(u32) (1);
     IPOPT_OLEN :: OLEN;
-    OFFSET :: cast(u32) (2); // offset within option
+    OFFSET :: cast(u32) (2);
     IPOPT_OFFSET :: OFFSET;
-    MINOFF :: cast(u32) (4); // min value of above
+    MINOFF :: cast(u32) (4);
     IPOPT_MINOFF :: MINOFF;
 
-    TS_TSONLY :: cast(u32) (0x0); // timestamps only
+    TS_TSONLY :: cast(u32) (0x0);
     IPOPT_TS_TSONLY :: TS_TSONLY;
-    TS_TSANDADDR :: cast(u32) (1); // timestamps and addresses
+    TS_TSANDADDR :: cast(u32) (1);
     IPOPT_TS_TSANDADDR :: TS_TSANDADDR;
-    TS_PRESPEC :: cast(u32) (3); // specified modules only
+    TS_PRESPEC :: cast(u32) (3);
     IPOPT_TS_PRESPEC :: TS_PRESPEC;
 
-    // bits for security (not byte swapped)
     SECUR_UNCLASS :: cast(u32) (0x0000);
     IPOPT_SECUR_UNCLASS :: SECUR_UNCLASS;
     SECUR_CONFID :: cast(u32) (0xf135);
@@ -4045,124 +3691,124 @@ IPOPT :: enum u32 {
 }
 
 ICMP :: enum u32 {
-    MINLEN :: cast(u32) (8); // abs minimum
+    MINLEN :: cast(u32) (8);
     ICMP_MINLEN :: MINLEN;
-    TSLEN :: cast(u32) (20); // timestamp
+    TSLEN :: cast(u32) (20);
     ICMP_TSLEN :: TSLEN;
-    MASKLEN :: cast(u32) (12); // address mask
+    MASKLEN :: cast(u32) (12);
     ICMP_MASKLEN :: MASKLEN;
-    ADVLENMIN :: cast(u32) (36); // min
+    ADVLENMIN :: cast(u32) (36);
     ICMP_ADVLENMIN :: ADVLENMIN;
 
-    ECHOREPLY :: cast(u32) (0x0); // echo reply
+    ECHOREPLY :: cast(u32) (0x0);
     ICMP_ECHOREPLY :: ECHOREPLY;
-    UNREACH :: cast(u32) (3); // dest unreachable, codes:
+    UNREACH :: cast(u32) (3);
     ICMP_UNREACH :: UNREACH;
-    UNREACH_NET :: cast(u32) (0x0); // bad net
+    UNREACH_NET :: cast(u32) (0x0);
     ICMP_UNREACH_NET :: UNREACH_NET;
-    UNREACH_HOST :: cast(u32) (1); // bad host
+    UNREACH_HOST :: cast(u32) (1);
     ICMP_UNREACH_HOST :: UNREACH_HOST;
-    UNREACH_PROTOCOL :: cast(u32) (2); // bad protocol
+    UNREACH_PROTOCOL :: cast(u32) (2);
     ICMP_UNREACH_PROTOCOL :: UNREACH_PROTOCOL;
-    UNREACH_PORT :: cast(u32) (3); // bad port
+    UNREACH_PORT :: cast(u32) (3);
     ICMP_UNREACH_PORT :: UNREACH_PORT;
-    UNREACH_NEEDFRAG :: cast(u32) (4); // [IP_DF] caused drop
+    UNREACH_NEEDFRAG :: cast(u32) (4);
     ICMP_UNREACH_NEEDFRAG :: UNREACH_NEEDFRAG;
-    UNREACH_SRCFAIL :: cast(u32) (5); // src route failed
+    UNREACH_SRCFAIL :: cast(u32) (5);
     ICMP_UNREACH_SRCFAIL :: UNREACH_SRCFAIL;
-    UNREACH_NET_UNKNOWN :: cast(u32) (6); // unknown net
+    UNREACH_NET_UNKNOWN :: cast(u32) (6);
     ICMP_UNREACH_NET_UNKNOWN :: UNREACH_NET_UNKNOWN;
-    UNREACH_HOST_UNKNOWN :: cast(u32) (7); // unknown host
+    UNREACH_HOST_UNKNOWN :: cast(u32) (7);
     ICMP_UNREACH_HOST_UNKNOWN :: UNREACH_HOST_UNKNOWN;
-    UNREACH_ISOLATED :: cast(u32) (8); // src host isolated
+    UNREACH_ISOLATED :: cast(u32) (8);
     ICMP_UNREACH_ISOLATED :: UNREACH_ISOLATED;
-    UNREACH_NET_PROHIB :: cast(u32) (9); // prohibited access
+    UNREACH_NET_PROHIB :: cast(u32) (9);
     ICMP_UNREACH_NET_PROHIB :: UNREACH_NET_PROHIB;
-    UNREACH_HOST_PROHIB :: cast(u32) (10); // ditto
+    UNREACH_HOST_PROHIB :: cast(u32) (10);
     ICMP_UNREACH_HOST_PROHIB :: UNREACH_HOST_PROHIB;
-    UNREACH_TOSNET :: cast(u32) (11); // bad tos for net
+    UNREACH_TOSNET :: cast(u32) (11);
     ICMP_UNREACH_TOSNET :: UNREACH_TOSNET;
-    UNREACH_TOSHOST :: cast(u32) (12); // bad tos for host
+    UNREACH_TOSHOST :: cast(u32) (12);
     ICMP_UNREACH_TOSHOST :: UNREACH_TOSHOST;
-    UNREACH_FILTER_PROHIB :: cast(u32) (13); // admin prohib
+    UNREACH_FILTER_PROHIB :: cast(u32) (13);
     ICMP_UNREACH_FILTER_PROHIB :: UNREACH_FILTER_PROHIB;
-    UNREACH_HOST_PRECEDENCE :: cast(u32) (14); // host prec vio.
+    UNREACH_HOST_PRECEDENCE :: cast(u32) (14);
     ICMP_UNREACH_HOST_PRECEDENCE :: UNREACH_HOST_PRECEDENCE;
-    UNREACH_PRECEDENCE_CUTOFF :: cast(u32) (15); // prec cutoff
+    UNREACH_PRECEDENCE_CUTOFF :: cast(u32) (15);
     ICMP_UNREACH_PRECEDENCE_CUTOFF :: UNREACH_PRECEDENCE_CUTOFF;
-    SOURCEQUENCH :: cast(u32) (4); // packet lost, slow down
+    SOURCEQUENCH :: cast(u32) (4);
     ICMP_SOURCEQUENCH :: SOURCEQUENCH;
-    REDIRECT :: cast(u32) (5); // shorter route, codes:
+    REDIRECT :: cast(u32) (5);
     ICMP_REDIRECT :: REDIRECT;
-    REDIRECT_NET :: cast(u32) (0x0); // for network
+    REDIRECT_NET :: cast(u32) (0x0);
     ICMP_REDIRECT_NET :: REDIRECT_NET;
-    REDIRECT_HOST :: cast(u32) (1); // for host
+    REDIRECT_HOST :: cast(u32) (1);
     ICMP_REDIRECT_HOST :: REDIRECT_HOST;
-    REDIRECT_TOSNET :: cast(u32) (2); // for tos and net
+    REDIRECT_TOSNET :: cast(u32) (2);
     ICMP_REDIRECT_TOSNET :: REDIRECT_TOSNET;
-    REDIRECT_TOSHOST :: cast(u32) (3); // for tos and host
+    REDIRECT_TOSHOST :: cast(u32) (3);
     ICMP_REDIRECT_TOSHOST :: REDIRECT_TOSHOST;
-    ALTHOSTADDR :: cast(u32) (6); // alternate host address
+    ALTHOSTADDR :: cast(u32) (6);
     ICMP_ALTHOSTADDR :: ALTHOSTADDR;
-    ECHO :: cast(u32) (8); // echo service
+    ECHO :: cast(u32) (8);
     ICMP_ECHO :: ECHO;
-    ROUTERADVERT :: cast(u32) (9); // router advertisement
+    ROUTERADVERT :: cast(u32) (9);
     ICMP_ROUTERADVERT :: ROUTERADVERT;
-    ROUTERADVERT_NORMAL :: cast(u32) (0x0); // normal advertisement
+    ROUTERADVERT_NORMAL :: cast(u32) (0x0);
     ICMP_ROUTERADVERT_NORMAL :: ROUTERADVERT_NORMAL;
-    ROUTERADVERT_NOROUTE_COMMON :: cast(u32) (16); // selective routing
+    ROUTERADVERT_NOROUTE_COMMON :: cast(u32) (16);
     ICMP_ROUTERADVERT_NOROUTE_COMMON :: ROUTERADVERT_NOROUTE_COMMON;
-    ROUTERSOLICIT :: cast(u32) (10); // router solicitation
+    ROUTERSOLICIT :: cast(u32) (10);
     ICMP_ROUTERSOLICIT :: ROUTERSOLICIT;
-    TIMXCEED :: cast(u32) (11); // time exceeded, code:
+    TIMXCEED :: cast(u32) (11);
     ICMP_TIMXCEED :: TIMXCEED;
-    TIMXCEED_INTRANS :: cast(u32) (0x0); // ttl==0 in transit
+    TIMXCEED_INTRANS :: cast(u32) (0x0);
     ICMP_TIMXCEED_INTRANS :: TIMXCEED_INTRANS;
-    TIMXCEED_REASS :: cast(u32) (1); // ttl==0 in reass
+    TIMXCEED_REASS :: cast(u32) (1);
     ICMP_TIMXCEED_REASS :: TIMXCEED_REASS;
-    PARAMPROB :: cast(u32) (12); // ip header bad
+    PARAMPROB :: cast(u32) (12);
     ICMP_PARAMPROB :: PARAMPROB;
-    PARAMPROB_ERRATPTR :: cast(u32) (0x0); // error at param ptr
+    PARAMPROB_ERRATPTR :: cast(u32) (0x0);
     ICMP_PARAMPROB_ERRATPTR :: PARAMPROB_ERRATPTR;
-    PARAMPROB_OPTABSENT :: cast(u32) (1); // req. opt. absent
+    PARAMPROB_OPTABSENT :: cast(u32) (1);
     ICMP_PARAMPROB_OPTABSENT :: PARAMPROB_OPTABSENT;
-    PARAMPROB_LENGTH :: cast(u32) (2); // bad length
+    PARAMPROB_LENGTH :: cast(u32) (2);
     ICMP_PARAMPROB_LENGTH :: PARAMPROB_LENGTH;
-    TSTAMP :: cast(u32) (13); // timestamp request
+    TSTAMP :: cast(u32) (13);
     ICMP_TSTAMP :: TSTAMP;
-    TSTAMPREPLY :: cast(u32) (14); // timestamp reply
+    TSTAMPREPLY :: cast(u32) (14);
     ICMP_TSTAMPREPLY :: TSTAMPREPLY;
-    IREQ :: cast(u32) (15); // information request
+    IREQ :: cast(u32) (15);
     ICMP_IREQ :: IREQ;
-    IREQREPLY :: cast(u32) (16); // information reply
+    IREQREPLY :: cast(u32) (16);
     ICMP_IREQREPLY :: IREQREPLY;
-    MASKREQ :: cast(u32) (17); // address mask request
+    MASKREQ :: cast(u32) (17);
     ICMP_MASKREQ :: MASKREQ;
-    MASKREPLY :: cast(u32) (18); // address mask reply
+    MASKREPLY :: cast(u32) (18);
     ICMP_MASKREPLY :: MASKREPLY;
-    TRACEROUTE :: cast(u32) (30); // traceroute
+    TRACEROUTE :: cast(u32) (30);
     ICMP_TRACEROUTE :: TRACEROUTE;
-    DATACONVERR :: cast(u32) (31); // data conversion error
+    DATACONVERR :: cast(u32) (31);
     ICMP_DATACONVERR :: DATACONVERR;
-    MOBILE_REDIRECT :: cast(u32) (32); // mobile host redirect
+    MOBILE_REDIRECT :: cast(u32) (32);
     ICMP_MOBILE_REDIRECT :: MOBILE_REDIRECT;
-    IPV6_WHEREAREYOU :: cast(u32) (33); // IPv6 where-are-you
+    IPV6_WHEREAREYOU :: cast(u32) (33);
     ICMP_IPV6_WHEREAREYOU :: IPV6_WHEREAREYOU;
-    IPV6_IAMHERE :: cast(u32) (34); // IPv6 i-am-here
+    IPV6_IAMHERE :: cast(u32) (34);
     ICMP_IPV6_IAMHERE :: IPV6_IAMHERE;
-    MOBILE_REGREQUEST :: cast(u32) (35); // mobile registration req
+    MOBILE_REGREQUEST :: cast(u32) (35);
     ICMP_MOBILE_REGREQUEST :: MOBILE_REGREQUEST;
-    MOBILE_REGREPLY :: cast(u32) (36); // mobile registration reply
+    MOBILE_REGREPLY :: cast(u32) (36);
     ICMP_MOBILE_REGREPLY :: MOBILE_REGREPLY;
-    SKIP :: cast(u32) (39); // SKIP
+    SKIP :: cast(u32) (39);
     ICMP_SKIP :: SKIP;
-    PHOTURIS :: cast(u32) (40); // Photuris
+    PHOTURIS :: cast(u32) (40);
     ICMP_PHOTURIS :: PHOTURIS;
-    PHOTURIS_UNKNOWN_INDEX :: cast(u32) (1); // unknown sec index
+    PHOTURIS_UNKNOWN_INDEX :: cast(u32) (1);
     ICMP_PHOTURIS_UNKNOWN_INDEX :: PHOTURIS_UNKNOWN_INDEX;
-    PHOTURIS_AUTH_FAILED :: cast(u32) (2); // auth failed
+    PHOTURIS_AUTH_FAILED :: cast(u32) (2);
     ICMP_PHOTURIS_AUTH_FAILED :: PHOTURIS_AUTH_FAILED;
-    PHOTURIS_DECRYPT_FAILED :: cast(u32) (3); // decrypt failed
+    PHOTURIS_DECRYPT_FAILED :: cast(u32) (3);
     ICMP_PHOTURIS_DECRYPT_FAILED :: PHOTURIS_DECRYPT_FAILED;
 
     MAXTYPE :: cast(u32) (40);
@@ -4170,33 +3816,33 @@ ICMP :: enum u32 {
 }
 
 IP6OPT :: enum u32 {
-    PAD1 :: cast(u32) (0x00); // 00 0 00000
+    PAD1 :: cast(u32) (0x00);
     IP6OPT_PAD1 :: PAD1;
-    PADN :: cast(u32) (0x01); // 00 0 00001
+    PADN :: cast(u32) (0x01);
     IP6OPT_PADN :: PADN;
-    JUMBO :: cast(u32) (0xC2); // 11 0 00010 = 194
+    JUMBO :: cast(u32) (0xC2);
     IP6OPT_JUMBO :: JUMBO;
-    NSAP_ADDR :: cast(u32) (0xC3); // 11 0 00011
+    NSAP_ADDR :: cast(u32) (0xC3);
     IP6OPT_NSAP_ADDR :: NSAP_ADDR;
-    TUNNEL_LIMIT :: cast(u32) (0x04); // 00 0 00100
+    TUNNEL_LIMIT :: cast(u32) (0x04);
     IP6OPT_TUNNEL_LIMIT :: TUNNEL_LIMIT;
-    RTALERT :: cast(u32) (0x05); // 00 0 00101 (KAME definition)
+    RTALERT :: cast(u32) (0x05);
     IP6OPT_RTALERT :: RTALERT;
-    ROUTER_ALERT :: cast(u32) (0x05); // 00 0 00101 (RFC3542, recommended)
+    ROUTER_ALERT :: cast(u32) (0x05);
     IP6OPT_ROUTER_ALERT :: ROUTER_ALERT;
 
     RTALERT_LEN :: cast(u32) (4);
     IP6OPT_RTALERT_LEN :: RTALERT_LEN;
-    RTALERT_MLD :: cast(u32) (0x0); // Datagram contains an MLD message
+    RTALERT_MLD :: cast(u32) (0x0);
     IP6OPT_RTALERT_MLD :: RTALERT_MLD;
-    RTALERT_RSVP :: cast(u32) (1); // Datagram contains an RSVP message
+    RTALERT_RSVP :: cast(u32) (1);
     IP6OPT_RTALERT_RSVP :: RTALERT_RSVP;
-    RTALERT_ACTNET :: cast(u32) (2); // contains an Active Networks msg
+    RTALERT_ACTNET :: cast(u32) (2);
     IP6OPT_RTALERT_ACTNET :: RTALERT_ACTNET;
     MINLEN :: cast(u32) (2);
     IP6OPT_MINLEN :: MINLEN;
 
-    EID :: cast(u32) (0x8a); // 10 0 01010
+    EID :: cast(u32) (0x8a);
     IP6OPT_EID :: EID;
 
     TYPE_SKIP :: cast(u32) (0x00);
@@ -4225,17 +3871,15 @@ IP6 :: enum u32 {
 }
 
 IP6F :: enum u32 {
-    OFF_MASK :: cast(u32) (0xf8ff); // mask out offset from _offlg
+    OFF_MASK :: cast(u32) (0xf8ff);
     IP6F_OFF_MASK :: OFF_MASK;
-    RESERVED_MASK :: cast(u32) (0x0600); // reserved bits in `ip6f_offlg`
+    RESERVED_MASK :: cast(u32) (0x0600);
     IP6F_RESERVED_MASK :: RESERVED_MASK;
-    MORE_FRAG :: cast(u32) (0x0100); // more-fragments flag
+    MORE_FRAG :: cast(u32) (0x0100);
     IP6F_MORE_FRAG :: MORE_FRAG;
 }
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(sa_endpoints) == 40);
 #assert(align_of(sa_endpoints) == 8);
 #assert(offset_of(sa_endpoints, "sae_srcif") == 0);

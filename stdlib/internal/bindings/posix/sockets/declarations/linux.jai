@@ -7382,8 +7382,6 @@ iface :: struct {} // Native incomplete type; pointers only.
 dst_key :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(sockaddr) == 16);
 #assert(align_of(sockaddr) == 2);
 #assert(offset_of(sockaddr, "sa_family") == 0);

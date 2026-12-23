@@ -5063,8 +5063,6 @@ towctrans_l :: (__wc: wint_t, __desc: wctrans_t, __locale: locale_t) -> wint_t #
 re_dfa_t :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
-#import "Basic";
-
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(lconv) == 56);
     #assert(align_of(lconv) == 4);

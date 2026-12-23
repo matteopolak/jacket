@@ -3812,8 +3812,6 @@ jai_tls_pk_parse :: (pk: *mbedtls_pk_context, data: *u8, length: u64, password: 
 jai_tls_system_roots :: () -> *mbedtls_x509_crt #c_call #foreign libmbedtls;
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(mbedtls_mpi) == 16);
 #assert(align_of(mbedtls_mpi) == 8);
 #assert(offset_of(mbedtls_mpi, "private_p") == 0);

@@ -12,26 +12,17 @@ using Posix_Signals :: #import "internal/bindings/posix/signals";
 using Posix_Time :: #import "internal/bindings/posix/time";
 using Posix_Types :: #import "internal/bindings/posix/types";
 
-// Possible values of the first parameter to getpriority()/setpriority(), used to indicate the type
-// of the second parameter.
 PRIO_PROCESS :: 0x0;
-PRIO_PGRP :: 1; // Second argument is a GID
-PRIO_USER :: 2; // Second argument is a UID
-PRIO_DARWIN_THREAD :: 3; // Second argument is always 0 (current thread)
-PRIO_DARWIN_PROCESS :: 4; // Second argument is a PID
-// Range limitations for the value of the third parameter to [setpriority].
+PRIO_PGRP :: 1;
+PRIO_USER :: 2;
+PRIO_DARWIN_THREAD :: 3;
+PRIO_DARWIN_PROCESS :: 4;
 PRIO_MIN :: -20;
 PRIO_MAX :: 20;
-// use `PRIO_DARWIN_BG` to set the current thread into "background" state which lowers CPU, disk IO,
-// and networking priorites until thread terminates or "background" state is revoked
 PRIO_DARWIN_BG :: 0x1000;
-// use `PRIO_DARWIN_NONUI` to restrict a process's ability to make calls to the GPU. (deprecated)
 PRIO_DARWIN_NONUI :: 0x1001;
-// Possible values of the first parameter to [getrusage], used to indicate the scope of the
-// information to be returned.
 RUSAGE_SELF :: 0x0;
-RUSAGE_CHILDREN :: -1; // Current process' children
-// Flavors for `proc_pid_rusage()`.
+RUSAGE_CHILDREN :: -1;
 RUSAGE_INFO_V0 :: 0x0;
 RUSAGE_INFO_V1 :: 1;
 RUSAGE_INFO_V2 :: 2;
@@ -40,45 +31,33 @@ RUSAGE_INFO_V4 :: 4;
 RUSAGE_INFO_V5 :: 5;
 RUSAGE_INFO_V6 :: 6;
 RUSAGE_INFO_CURRENT :: RUSAGE_INFO_V6;
-// Flags for [RUSAGE_INFO_V5]
 RU_PROC_RUNS_RESLIDE :: 0x00000001;
-// Symbolic constants for resource limits; since all limits are representable as a type [rlim_t], we
-// are permitted to define `RLIM_SAVED_*` in terms of `RLIM_INFINITY`.
 RLIM_INFINITY :: ((cast(u64) 1) << 63) - 1;
-RLIM_SAVED_MAX :: RLIM_INFINITY; // Unrepresentable hard limit
-RLIM_SAVED_CUR :: RLIM_INFINITY; // Unrepresentable soft limit
-// Possible values of the first parameter to getrlimit()/setrlimit(), to indicate for which resource
-// the operation is being performed.
+RLIM_SAVED_MAX :: RLIM_INFINITY;
+RLIM_SAVED_CUR :: RLIM_INFINITY;
 RLIMIT_CPU :: 0x0;
-RLIMIT_FSIZE :: 1; // file size
-RLIMIT_DATA :: 2; // data segment size
-RLIMIT_STACK :: 3; // stack size
-RLIMIT_CORE :: 4; // core file size
-RLIMIT_AS :: 5; // address space (resident set size)
-RLIMIT_RSS :: RLIMIT_AS; // source compatibility alias
-RLIMIT_MEMLOCK :: 6; // locked-in-memory address space
-RLIMIT_NPROC :: 7; // number of processes
-RLIMIT_NOFILE :: 8; // number of open files
-RLIM_NLIMITS :: 9; // total number of resource limits
-_RLIMIT_POSIX_FLAG :: 0x1000; // Set bit for strict POSIX
-// `proc_rlimit_control()`
-//
-// Resource limit flavors
+RLIMIT_FSIZE :: 1;
+RLIMIT_DATA :: 2;
+RLIMIT_STACK :: 3;
+RLIMIT_CORE :: 4;
+RLIMIT_AS :: 5;
+RLIMIT_RSS :: RLIMIT_AS;
+RLIMIT_MEMLOCK :: 6;
+RLIMIT_NPROC :: 7;
+RLIMIT_NOFILE :: 8;
+RLIM_NLIMITS :: 9;
+_RLIMIT_POSIX_FLAG :: 0x1000;
 RLIMIT_WAKEUPS_MONITOR :: 0x1;
-RLIMIT_CPU_USAGE_MONITOR :: 0x2; // Configure the CPU usage monitor.
-RLIMIT_THREAD_CPULIMITS :: 0x3; // Configure a blocking, per-thread, CPU limits.
-RLIMIT_FOOTPRINT_INTERVAL :: 0x4; // Configure memory footprint interval tracking
-// Flags for wakeups monitor control.
+RLIMIT_CPU_USAGE_MONITOR :: 0x2;
+RLIMIT_THREAD_CPULIMITS :: 0x3;
+RLIMIT_FOOTPRINT_INTERVAL :: 0x4;
 WAKEMON_ENABLE :: 0x01;
 WAKEMON_DISABLE :: 0x02;
 WAKEMON_GET_PARAMS :: 0x04;
 WAKEMON_SET_DEFAULTS :: 0x08;
-WAKEMON_MAKE_FATAL :: 0x10; // Configure the task so that violations are fatal.
-// Flags for CPU usage monitor control.
+WAKEMON_MAKE_FATAL :: 0x10;
 CPUMON_MAKE_FATAL :: 0x1000;
-// Flags for memory footprint interval tracking.
 FOOTPRINT_INTERVAL_RESET :: 0x1;
-// I/O type
 IOPOL_TYPE_DISK :: 0x0;
 IOPOL_TYPE_VFS_ATIME_UPDATES :: 2;
 IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES :: 3;
@@ -89,18 +68,15 @@ IOPOL_TYPE_VFS_IGNORE_PERMISSIONS :: 7;
 IOPOL_TYPE_VFS_SKIP_MTIME_UPDATE :: 8;
 IOPOL_TYPE_VFS_ALLOW_LOW_SPACE_WRITES :: 9;
 IOPOL_TYPE_VFS_DISALLOW_RW_FOR_O_EVTONLY :: 10;
-// scope
 IOPOL_SCOPE_PROCESS :: 0x0;
 IOPOL_SCOPE_THREAD :: 1;
 IOPOL_SCOPE_DARWIN_BG :: 2;
-// I/O Priority
 IOPOL_DEFAULT :: 0x0;
 IOPOL_IMPORTANT :: 1;
 IOPOL_PASSIVE :: 2;
 IOPOL_THROTTLE :: 3;
 IOPOL_UTILITY :: 4;
 IOPOL_STANDARD :: 5;
-// compatibility with older names
 IOPOL_APPLICATION :: IOPOL_STANDARD;
 IOPOL_NORMAL :: IOPOL_IMPORTANT;
 IOPOL_ATIME_UPDATES_DEFAULT :: 0x0;
@@ -125,85 +101,71 @@ IOPOL_VFS_DISALLOW_RW_FOR_O_EVTONLY_DEFAULT :: 0x0;
 IOPOL_VFS_DISALLOW_RW_FOR_O_EVTONLY_ON :: 1;
 IOPOL_VFS_NOCACHE_WRITE_FS_BLKSIZE_DEFAULT :: 0x0;
 IOPOL_VFS_NOCACHE_WRITE_FS_BLKSIZE_ON :: 1;
-// Option bits for the third argument of wait4. WNOHANG causes the wait to not hang if there are no
-// stopped or terminated processes, rather returning an error indication in this case (pid==0).
-// WUNTRACED indicates that the caller should receive status about untraced children which stop due
-// to signals. If children are stopped and a wait without this option is done, it is as though they
-// were still running... nothing about them is returned.
 WNOHANG :: 0x00000001;
-WUNTRACED :: 0x00000002; // `[XSI]` notify on stop, untraced child
+WUNTRACED :: 0x00000002;
 WCOREFLAG :: 0x80;
-_WSTOPPED :: 0x7f; // _WSTATUS if process is stopped
-// WUNTRACED defined for [wait4] but not for [waitid]
+_WSTOPPED :: 0x7f;
 WEXITED :: 0x00000004;
-// [waitid] parameter
 WSTOPPED :: 0x00000008;
-WCONTINUED :: 0x00000010; // `[XSI]` Any child stopped then continued
-WNOWAIT :: 0x00000020; // `[XSI]` Leave process returned waitable
-// Tokens for special values of the "pid" parameter to wait4.
+WCONTINUED :: 0x00000010;
+WNOWAIT :: 0x00000020;
 WAIT_ANY :: -1;
-WAIT_MYPGRP :: 0x0; // any process in my process group
-// Status values.
+WAIT_MYPGRP :: 0x0;
 SIDL :: 1;
-SRUN :: 2; // Currently runnable.
-SSLEEP :: 3; // Sleeping on an address.
-SSTOP :: 4; // Process debugging or suspension.
-SZOMB :: 5; // Awaiting collection by parent.
-// These flags are kept in extern_proc.p_flag.
+SRUN :: 2;
+SSLEEP :: 3;
+SSTOP :: 4;
+SZOMB :: 5;
 P_ADVLOCK :: 0x00000001;
-P_CONTROLT :: 0x00000002; // Has a controlling terminal
-P_LP64 :: 0x00000004; // Process is LP64
-P_NOCLDSTOP :: 0x00000008; // No SIGCHLD when children stop
-P_PPWAIT :: 0x00000010; // Parent waiting for chld exec/exit
-P_PROFIL :: 0x00000020; // Has started profiling
-P_SELECT :: 0x00000040; // Selecting; wakeup/waiting danger
-P_CONTINUED :: 0x00000080; // Process was stopped and continued
-P_SUGID :: 0x00000100; // Has set privileges since last exec
-P_SYSTEM :: 0x00000200; // Sys proc: no sigs, stats or swap
-P_TIMEOUT :: 0x00000400; // Timing out during sleep
-P_TRACED :: 0x00000800; // Debugged process being traced
-P_DISABLE_ASLR :: 0x00001000; // Disable address space layout randomization
-P_WEXIT :: 0x00002000; // Working on exiting
-P_EXEC :: 0x00004000; // Process called exec.
-// Should be moved to machine-dependent areas.
+P_CONTROLT :: 0x00000002;
+P_LP64 :: 0x00000004;
+P_NOCLDSTOP :: 0x00000008;
+P_PPWAIT :: 0x00000010;
+P_PROFIL :: 0x00000020;
+P_SELECT :: 0x00000040;
+P_CONTINUED :: 0x00000080;
+P_SUGID :: 0x00000100;
+P_SYSTEM :: 0x00000200;
+P_TIMEOUT :: 0x00000400;
+P_TRACED :: 0x00000800;
+P_DISABLE_ASLR :: 0x00001000;
+P_WEXIT :: 0x00002000;
+P_EXEC :: 0x00004000;
 P_OWEUPC :: 0x00008000;
-P_AFFINITY :: 0x00010000; // xxx
-P_TRANSLATED :: 0x00020000; // xxx
-P_CLASSIC :: P_TRANSLATED; // xxx
-P_DELAYIDLESLEEP :: 0x00040000; // Process is marked to delay idle sleep on disk IO
-P_CHECKOPENEVT :: 0x00080000; // check if a vnode has the OPENEVT flag set on open
-P_DEPENDENCY_CAPABLE :: 0x00100000; // process is ok to call `vfs_markdependency()`
-P_REBOOT :: 0x00200000; // Process called `reboot()`
-P_RESV6 :: 0x00400000; // used to be `P_TBE`
-P_RESV7 :: 0x00800000; // (`P_SIGEXC`)signal exceptions
-P_THCWD :: 0x01000000; // process has thread cwd
-P_RESV9 :: 0x02000000; // (`P_VFORK`)process has vfork children
-P_ADOPTPERSONA :: 0x04000000; // process adopted a persona (used to be `P_NOATTACH`)
-P_RESV11 :: 0x08000000; // (`P_INVFORK`) proc in vfork
-P_NOSHLIB :: 0x10000000; // no shared libs are in use for proc
-// flag set on exec
+P_AFFINITY :: 0x00010000;
+P_TRANSLATED :: 0x00020000;
+P_CLASSIC :: P_TRANSLATED;
+P_DELAYIDLESLEEP :: 0x00040000;
+P_CHECKOPENEVT :: 0x00080000;
+P_DEPENDENCY_CAPABLE :: 0x00100000;
+P_REBOOT :: 0x00200000;
+P_RESV6 :: 0x00400000;
+P_RESV7 :: 0x00800000;
+P_THCWD :: 0x01000000;
+P_RESV9 :: 0x02000000;
+P_ADOPTPERSONA :: 0x04000000;
+P_RESV11 :: 0x08000000;
+P_NOSHLIB :: 0x10000000;
 P_FORCEQUOTA :: 0x20000000;
-P_NOCLDWAIT :: 0x40000000; // No zombies when chil procs exit
-P_NOREMOTEHANG :: cast(u32) (0x80000000); // Don't hang on remote FS ops
-P_INMEM :: 0x0; // Obsolete: retained for compilation
-P_NOSWAP :: 0x0; // Obsolete: retained for compilation
-P_PHYSIO :: 0x0; // Obsolete: retained for compilation
-P_FSTRACE :: 0x0; // Obsolete: retained for compilation
-P_SSTEP :: 0x0; // Obsolete: retained for compilation
-P_DIRTY_TRACK :: 0x00000001; // track dirty state
-P_DIRTY_ALLOW_IDLE_EXIT :: 0x00000002; // process can be idle-exited when clean
-P_DIRTY_DEFER :: 0x00000004; // defer initial opt-in to idle-exit
-P_DIRTY :: 0x00000008; // process is dirty
-P_DIRTY_SHUTDOWN :: 0x00000010; // process is dirty during shutdown
-P_DIRTY_TERMINATED :: 0x00000020; // process has been marked for termination
-P_DIRTY_BUSY :: 0x00000040; // serialization flag
-P_DIRTY_MARKED :: 0x00000080; // marked dirty previously
-P_DIRTY_AGING_IN_PROGRESS :: 0x00000100; // aging in one of the 'aging bands'
-P_DIRTY_LAUNCH_IN_PROGRESS :: 0x00000200; // launch is in progress
-// defer going to idle-exit after every dirty->clean transition. For legacy jetsam policy only. This
-// is the default with the other policies.
+P_NOCLDWAIT :: 0x40000000;
+P_NOREMOTEHANG :: cast(u32) (0x80000000);
+P_INMEM :: 0x0;
+P_NOSWAP :: 0x0;
+P_PHYSIO :: 0x0;
+P_FSTRACE :: 0x0;
+P_SSTEP :: 0x0;
+P_DIRTY_TRACK :: 0x00000001;
+P_DIRTY_ALLOW_IDLE_EXIT :: 0x00000002;
+P_DIRTY_DEFER :: 0x00000004;
+P_DIRTY :: 0x00000008;
+P_DIRTY_SHUTDOWN :: 0x00000010;
+P_DIRTY_TERMINATED :: 0x00000020;
+P_DIRTY_BUSY :: 0x00000040;
+P_DIRTY_MARKED :: 0x00000080;
+P_DIRTY_AGING_IN_PROGRESS :: 0x00000100;
+P_DIRTY_LAUNCH_IN_PROGRESS :: 0x00000200;
 P_DIRTY_DEFER_ALWAYS :: 0x00000400;
-P_DIRTY_SHUTDOWN_ON_CLEAN :: 0x00000800; // process should shutdown on going clean
+P_DIRTY_SHUTDOWN_ON_CLEAN :: 0x00000800;
 P_DIRTY_IS_DIRTY :: P_DIRTY | P_DIRTY_SHUTDOWN;
 P_DIRTY_IDLE_EXIT_ENABLED :: P_DIRTY_TRACK | P_DIRTY_ALLOW_IDLE_EXIT;
 CPU_STATE_MAX :: 4;
@@ -211,19 +173,15 @@ CPU_STATE_USER :: 0x0;
 CPU_STATE_SYSTEM :: 1;
 CPU_STATE_IDLE :: 2;
 CPU_STATE_NICE :: 3;
-// Capability bits used in the definition of `cpu_type`.
 CPU_ARCH_MASK :: cast(u32) (0xff000000);
-CPU_ARCH_ABI64 :: 0x01000000; // 64 bit ABI
-CPU_ARCH_ABI64_32 :: 0x02000000; // ABI for 64-bit hardware with 32-bit types; LP32
-// Machine types known by all.
+CPU_ARCH_ABI64 :: 0x01000000;
+CPU_ARCH_ABI64_32 :: 0x02000000;
 CPU_TYPE_ANY :: cast,trunc(s32) -1;
 CPU_TYPE_VAX :: cast(s32) 1;
-// skip (([cpu_type_t]) 5)
 CPU_TYPE_MC680x0 :: cast(s32) 6;
 CPU_TYPE_X86 :: cast(s32) 7;
-CPU_TYPE_I386 :: CPU_TYPE_X86; // compatibility
+CPU_TYPE_I386 :: CPU_TYPE_X86;
 CPU_TYPE_X86_64 :: CPU_TYPE_X86 | CPU_ARCH_ABI64;
-// skip (([cpu_type_t]) 9)
 CPU_TYPE_MC98000 :: cast(s32) 10;
 CPU_TYPE_HPPA :: cast(s32) 11;
 CPU_TYPE_ARM :: cast(s32) 12;
@@ -232,35 +190,16 @@ CPU_TYPE_ARM64_32 :: CPU_TYPE_ARM | CPU_ARCH_ABI64_32;
 CPU_TYPE_MC88000 :: cast(s32) 13;
 CPU_TYPE_SPARC :: cast(s32) 14;
 CPU_TYPE_I860 :: cast(s32) 15;
-// skip (([cpu_type_t]) 17)
 CPU_TYPE_POWERPC :: cast(s32) 18;
 CPU_TYPE_POWERPC64 :: CPU_TYPE_POWERPC | CPU_ARCH_ABI64;
-// Capability bits used in the definition of `cpu_subtype`.
 CPU_SUBTYPE_MASK :: cast(u32) (0xff000000);
-CPU_SUBTYPE_LIB64 :: cast(u32) (0x80000000); // 64 bit libraries
-CPU_SUBTYPE_PTRAUTH_ABI :: cast(u32) (0x80000000); // pointer authentication with versioned ABI
-// When selecting a slice, ANY will pick the slice with the best grading for the selected
-// [cpu_type_t], unlike the "ALL" subtypes, which are the slices that can run on any hardware for
-// that cpu type.
+CPU_SUBTYPE_LIB64 :: cast(u32) (0x80000000);
+CPU_SUBTYPE_PTRAUTH_ABI :: cast(u32) (0x80000000);
 CPU_SUBTYPE_ANY :: cast,trunc(s32) -1;
-// ```text
-// 	Object files that are hand-crafted to run on any
-// 	implementation of an architecture are tagged with
-// 	CPU_SUBTYPE_MULTIPLE.  This functions essentially the same as
-// 	the "ALL" subtype of an architecture except that it allows us
-// 	to easily find object files that may need to be modified
-// 	whenever a new implementation of an architecture comes out.
-//
-// 	It is the responsibility of the implementor to make sure the
-// 	software handles unsupported implementations elegantly.
-// ```
 CPU_SUBTYPE_MULTIPLE :: cast,trunc(s32) -1;
 CPU_SUBTYPE_LITTLE_ENDIAN :: cast(s32) 0x0;
 CPU_SUBTYPE_BIG_ENDIAN :: cast(s32) 1;
-// Machine threadtypes. This is none - not defined - for most machine types/subtypes.
 CPU_THREADTYPE_NONE :: cast(s32) 0x0;
-// VAX subtypes (these do *not* necessary conform to the actual cpu ID assigned by DEC available via
-// the SID register).
 CPU_SUBTYPE_VAX_ALL :: cast(s32) 0x0;
 CPU_SUBTYPE_VAX780 :: cast(s32) 1;
 CPU_SUBTYPE_VAX785 :: cast(s32) 2;
@@ -274,26 +213,14 @@ CPU_SUBTYPE_VAX8600 :: cast(s32) 9;
 CPU_SUBTYPE_VAX8650 :: cast(s32) 10;
 CPU_SUBTYPE_VAX8800 :: cast(s32) 11;
 CPU_SUBTYPE_UVAXIII :: cast(s32) 12;
-// 680x0 subtypes
-//
-// The subtype definitions here are unusual for historical reasons. NeXT used to consider 68030 code
-// as generic 68000 code. For backwards compatability:
-//
-// [CPU_SUBTYPE_MC68030] symbol has been preserved for source code compatability.
-//
-// `CPU_SUBTYPE_MC680x0_ALL` has been defined to be the same subtype as [CPU_SUBTYPE_MC68030] for
-// binary comatability.
-//
-// [CPU_SUBTYPE_MC68030_ONLY] has been added to allow new object files to be tagged as containing
-// 68030-specific instructions.
 CPU_SUBTYPE_MC680x0_ALL :: cast(s32) 1;
-CPU_SUBTYPE_MC68030 :: cast(s32) 1; // compat
+CPU_SUBTYPE_MC68030 :: cast(s32) 1;
 CPU_SUBTYPE_MC68040 :: cast(s32) 2;
 CPU_SUBTYPE_MC68030_ONLY :: cast(s32) 3;
 CPU_SUBTYPE_I386_ALL :: 3;
 CPU_SUBTYPE_386 :: 3;
 CPU_SUBTYPE_486 :: 4;
-CPU_SUBTYPE_486SX :: 132; // 8 << 4 = 128
+CPU_SUBTYPE_486SX :: 132;
 CPU_SUBTYPE_586 :: 5;
 CPU_SUBTYPE_PENT :: 5;
 CPU_SUBTYPE_PENTPRO :: 22;
@@ -313,38 +240,30 @@ CPU_SUBTYPE_XEON :: 12;
 CPU_SUBTYPE_XEON_MP :: 28;
 CPU_SUBTYPE_INTEL_FAMILY_MAX :: 15;
 CPU_SUBTYPE_INTEL_MODEL_ALL :: 0x0;
-// X86 subtypes.
 CPU_SUBTYPE_X86_ALL :: cast(s32) 3;
 CPU_SUBTYPE_X86_64_ALL :: cast(s32) 3;
 CPU_SUBTYPE_X86_ARCH1 :: cast(s32) 4;
-CPU_SUBTYPE_X86_64_H :: cast(s32) 8; // Haswell feature subset
+CPU_SUBTYPE_X86_64_H :: cast(s32) 8;
 CPU_THREADTYPE_INTEL_HTT :: cast(s32) 1;
-// Mips subtypes.
 CPU_SUBTYPE_MIPS_ALL :: cast(s32) 0x0;
 CPU_SUBTYPE_MIPS_R2300 :: cast(s32) 1;
 CPU_SUBTYPE_MIPS_R2600 :: cast(s32) 2;
 CPU_SUBTYPE_MIPS_R2800 :: cast(s32) 3;
-CPU_SUBTYPE_MIPS_R2000a :: cast(s32) 4; // pmax
+CPU_SUBTYPE_MIPS_R2000a :: cast(s32) 4;
 CPU_SUBTYPE_MIPS_R2000 :: cast(s32) 5;
-CPU_SUBTYPE_MIPS_R3000a :: cast(s32) 6; // 3max
+CPU_SUBTYPE_MIPS_R3000a :: cast(s32) 6;
 CPU_SUBTYPE_MIPS_R3000 :: cast(s32) 7;
-// MC98000 (PowerPC) subtypes
 CPU_SUBTYPE_MC98000_ALL :: cast(s32) 0x0;
 CPU_SUBTYPE_MC98601 :: cast(s32) 1;
-// HPPA subtypes for Hewlett-Packard HP-PA family of risc processors. Port by NeXT to 700 series.
 CPU_SUBTYPE_HPPA_ALL :: cast(s32) 0x0;
-CPU_SUBTYPE_HPPA_7100 :: cast(s32) 0x0; // compat
+CPU_SUBTYPE_HPPA_7100 :: cast(s32) 0x0;
 CPU_SUBTYPE_HPPA_7100LC :: cast(s32) 1;
-// MC88000 subtypes.
 CPU_SUBTYPE_MC88000_ALL :: cast(s32) 0x0;
 CPU_SUBTYPE_MC88100 :: cast(s32) 1;
 CPU_SUBTYPE_MC88110 :: cast(s32) 2;
-// SPARC subtypes
 CPU_SUBTYPE_SPARC_ALL :: cast(s32) 0x0;
-// I860 subtypes
 CPU_SUBTYPE_I860_ALL :: cast(s32) 0x0;
 CPU_SUBTYPE_I860_860 :: cast(s32) 1;
-// PowerPC subtypes
 CPU_SUBTYPE_POWERPC_ALL :: cast(s32) 0x0;
 CPU_SUBTYPE_POWERPC_601 :: cast(s32) 1;
 CPU_SUBTYPE_POWERPC_602 :: cast(s32) 2;
@@ -358,38 +277,26 @@ CPU_SUBTYPE_POWERPC_750 :: cast(s32) 9;
 CPU_SUBTYPE_POWERPC_7400 :: cast(s32) 10;
 CPU_SUBTYPE_POWERPC_7450 :: cast(s32) 11;
 CPU_SUBTYPE_POWERPC_970 :: cast(s32) 100;
-// ARM subtypes
 CPU_SUBTYPE_ARM_ALL :: cast(s32) 0x0;
 CPU_SUBTYPE_ARM_V4T :: cast(s32) 5;
 CPU_SUBTYPE_ARM_V6 :: cast(s32) 6;
 CPU_SUBTYPE_ARM_V5TEJ :: cast(s32) 7;
 CPU_SUBTYPE_ARM_XSCALE :: cast(s32) 8;
-CPU_SUBTYPE_ARM_V7 :: cast(s32) 9; // ARMv7-A and ARMv7-R
-CPU_SUBTYPE_ARM_V7F :: cast(s32) 10; // Cortex A9
-CPU_SUBTYPE_ARM_V7S :: cast(s32) 11; // Swift
+CPU_SUBTYPE_ARM_V7 :: cast(s32) 9;
+CPU_SUBTYPE_ARM_V7F :: cast(s32) 10;
+CPU_SUBTYPE_ARM_V7S :: cast(s32) 11;
 CPU_SUBTYPE_ARM_V7K :: cast(s32) 12;
 CPU_SUBTYPE_ARM_V8 :: cast(s32) 13;
-CPU_SUBTYPE_ARM_V6M :: cast(s32) 14; // Not meant to be run under xnu
-CPU_SUBTYPE_ARM_V7M :: cast(s32) 15; // Not meant to be run under xnu
-CPU_SUBTYPE_ARM_V7EM :: cast(s32) 16; // Not meant to be run under xnu
-CPU_SUBTYPE_ARM_V8M :: cast(s32) 17; // Not meant to be run under xnu
-// ARM64 subtypes
+CPU_SUBTYPE_ARM_V6M :: cast(s32) 14;
+CPU_SUBTYPE_ARM_V7M :: cast(s32) 15;
+CPU_SUBTYPE_ARM_V7EM :: cast(s32) 16;
+CPU_SUBTYPE_ARM_V8M :: cast(s32) 17;
 CPU_SUBTYPE_ARM64_ALL :: cast(s32) 0x0;
 CPU_SUBTYPE_ARM64_V8 :: cast(s32) 1;
 CPU_SUBTYPE_ARM64E :: cast(s32) 2;
-// CPU subtype feature flags for ptrauth on arm64e platforms
 CPU_SUBTYPE_ARM64_PTR_AUTH_MASK :: 0x0f000000;
-// `ARM64_32` subtypes
 CPU_SUBTYPE_ARM64_32_ALL :: cast(s32) 0x0;
 CPU_SUBTYPE_ARM64_32_V8 :: cast(s32) 1;
-// ```c
-// 	CPU families (sysctl hw.cpufamily)
-// ```
-//
-// These are meant to identify the CPU's marketing name - an application can map these to (possibly)
-// localized strings. NB: the encodings of the CPU families are intentionally arbitrary. There is no
-// ordering, and you should never try to deduce whether or not some feature is available based on
-// the family. Use feature flags (eg, hw.optional.altivec) to test for optional functionality.
 CPUFAMILY_UNKNOWN :: 0x0;
 CPUFAMILY_POWERPC_G3 :: cast(u32) (0xcee41549);
 CPUFAMILY_POWERPC_G4 :: 0x77c184ae;
@@ -432,7 +339,6 @@ CPUFAMILY_ARM_DONAN :: 0x6f5129ac;
 CPUFAMILY_ARM_BRAVA :: 0x17d5b93a;
 CPUFAMILY_ARM_TAHITI :: 0x75d4acb9;
 CPUFAMILY_ARM_TUPAI :: 0x204526d0;
-// Described in rdar://64125549
 CPUSUBFAMILY_UNKNOWN :: 0x0;
 CPUSUBFAMILY_ARM_HP :: 1;
 CPUSUBFAMILY_ARM_HG :: 2;
@@ -440,19 +346,14 @@ CPUSUBFAMILY_ARM_M :: 3;
 CPUSUBFAMILY_ARM_HS :: 4;
 CPUSUBFAMILY_ARM_HC_HD :: 5;
 CPUSUBFAMILY_ARM_HA :: 6;
-// The following synonyms are deprecated:
 CPUFAMILY_INTEL_6_23 :: CPUFAMILY_INTEL_PENRYN;
 CPUFAMILY_INTEL_6_26 :: CPUFAMILY_INTEL_NEHALEM;
-// Size of maximum exported thread state in 32-bit words
 THREAD_STATE_MAX :: 1296;
 
 #if CPU == .X64 {
-    // these are the legacy names which should be deprecated in the future they are externally known
-    // which is the only reason we don't just get rid of them
     i386_THREAD_STATE :: 1;
     i386_FLOAT_STATE :: 2;
     i386_EXCEPTION_STATE :: 3;
-    // [THREAD_STATE_FLAVOR_LIST] 0 these are the supported flavors
     x86_THREAD_STATE32 :: 1;
     x86_FLOAT_STATE32 :: 2;
     x86_EXCEPTION_STATE32 :: 3;
@@ -466,7 +367,6 @@ THREAD_STATE_MAX :: 1296;
     x86_DEBUG_STATE64 :: 11;
     x86_DEBUG_STATE :: 12;
     THREAD_STATE_NONE :: 13;
-    // Arrange for flavors to take sequential values, 32-bit, 64-bit, non-specific
     x86_AVX_STATE32 :: 16;
     x86_AVX_STATE64 :: x86_AVX_STATE32 + 1;
     x86_AVX_STATE :: x86_AVX_STATE32 + 2;
@@ -477,10 +377,7 @@ THREAD_STATE_MAX :: 1296;
     x86_THREAD_FULL_STATE64 :: 23;
     x86_INSTRUCTION_STATE :: 24;
     x86_LAST_BRANCH_STATE :: 25;
-    THREAD_STATE_FLAVORS :: 26; // This must be updated to 1 more than the highest numerical state flavor
-    // Largest state on this machine: (be sure mach/machine/thread_state.h matches!)
-    THREAD_MACHINE_STATE_MAX :: THREAD_STATE_MAX;
-    // Default segment register values.
+    THREAD_STATE_FLAVORS :: 26;
     USER_CODE_SELECTOR :: 0x0017;
     USER_DATA_SELECTOR :: 0x001f;
     KERN_CODE_SELECTOR :: 0x0008;
@@ -517,17 +414,9 @@ THREAD_STATE_MAX :: 1296;
     x86_DEBUG_STATE_COUNT :: 18;
     x86_AVX_STATE_COUNT :: 213;
     x86_AVX512_STATE_COUNT :: 613;
-    // Machine-independent way for servers and Mach's exception mechanism to choose the most efficient
-    // state flavor for exception RPC's:
     MACHINE_THREAD_STATE :: x86_THREAD_STATE;
     MACHINE_THREAD_STATE_COUNT :: x86_THREAD_STATE_COUNT;
-    // No machine dependent types for the 80386
-    EXC_TYPES_COUNT :: 14;
-    // Codes and subcodes for 80386 exceptions.
-    EXCEPTION_CODE_MAX :: 2;
-    // [EXC_BAD_INSTRUCTION]
     EXC_I386_INVOP :: 1;
-    // [EXC_ARITHMETIC]
     EXC_I386_DIV :: 1;
     EXC_I386_INTO :: 2;
     EXC_I386_NOEXT :: 3;
@@ -536,30 +425,27 @@ THREAD_STATE_MAX :: 1296;
     EXC_I386_EMERR :: 6;
     EXC_I386_BOUND :: 7;
     EXC_I386_SSEEXTERR :: 8;
-    // [EXC_BREAKPOINT]
     EXC_I386_SGL :: 1;
     EXC_I386_BPT :: 2;
-    EXC_I386_DIVERR :: 0x0; // divide by 0 eprror
-    EXC_I386_SGLSTP :: 1; // single step
-    EXC_I386_NMIFLT :: 2; // NMI
-    EXC_I386_BPTFLT :: 3; // breakpoint fault
-    EXC_I386_INTOFLT :: 4; // INTO overflow fault
-    EXC_I386_BOUNDFLT :: 5; // BOUND instruction fault
-    EXC_I386_INVOPFLT :: 6; // invalid opcode fault
-    EXC_I386_NOEXTFLT :: 7; // extension not available fault
-    EXC_I386_DBLFLT :: 8; // double fault
-    EXC_I386_EXTOVRFLT :: 9; // extension overrun fault
-    EXC_I386_INVTSSFLT :: 10; // invalid TSS fault
-    EXC_I386_SEGNPFLT :: 11; // segment not present fault
-    EXC_I386_STKFLT :: 12; // stack fault
-    EXC_I386_GPFLT :: 13; // general protection fault
-    EXC_I386_PGFLT :: 14; // page fault
-    EXC_I386_EXTERRFLT :: 16; // extension error fault
-    EXC_I386_ALIGNFLT :: 17; // Alignment fault
-    EXC_I386_ENDPERR :: 33; // emulated extension error flt
-    EXC_I386_ENOEXTFLT :: 32; // emulated ext not present
-    // machine dependent exception masks
-    EXC_MASK_MACHINE :: 0x0;
+    EXC_I386_DIVERR :: 0x0;
+    EXC_I386_SGLSTP :: 1;
+    EXC_I386_NMIFLT :: 2;
+    EXC_I386_BPTFLT :: 3;
+    EXC_I386_INTOFLT :: 4;
+    EXC_I386_BOUNDFLT :: 5;
+    EXC_I386_INVOPFLT :: 6;
+    EXC_I386_NOEXTFLT :: 7;
+    EXC_I386_DBLFLT :: 8;
+    EXC_I386_EXTOVRFLT :: 9;
+    EXC_I386_INVTSSFLT :: 10;
+    EXC_I386_SEGNPFLT :: 11;
+    EXC_I386_STKFLT :: 12;
+    EXC_I386_GPFLT :: 13;
+    EXC_I386_PGFLT :: 14;
+    EXC_I386_EXTERRFLT :: 16;
+    EXC_I386_ALIGNFLT :: 17;
+    EXC_I386_ENDPERR :: 33;
+    EXC_I386_ENOEXTFLT :: 32;
 
     extern_proc :: struct {
         p_un: union {
@@ -695,28 +581,22 @@ THREAD_STATE_MAX :: 1296;
     x86_avx_state_t :: x86_avx_state;
     x86_avx512_state_t :: x86_avx512_state;
 } else {
-    // Flavors
     ARM_THREAD_STATE :: 1;
     ARM_UNIFIED_THREAD_STATE :: ARM_THREAD_STATE;
     ARM_VFP_STATE :: 2;
     ARM_EXCEPTION_STATE :: 3;
-    ARM_DEBUG_STATE :: 4; // pre-armv8
+    ARM_DEBUG_STATE :: 4;
     THREAD_STATE_NONE :: 5;
     ARM_THREAD_STATE64 :: 6;
     ARM_EXCEPTION_STATE64 :: 7;
-    // ```text
-    //      ARM_THREAD_STATE_LAST    8 /* legacy
-    // ```
     ARM_THREAD_STATE32 :: 9;
     ARM_EXCEPTION_STATE64_V2 :: 10;
-    // API
     ARM_DEBUG_STATE32 :: 14;
     ARM_DEBUG_STATE64 :: 15;
     ARM_NEON_STATE :: 16;
     ARM_NEON_STATE64 :: 17;
     ARM_CPMU_STATE64 :: 18;
     ARM_PAGEIN_STATE :: 27;
-    // API
     ARM_SME_STATE :: 28;
     ARM_SVE_Z_STATE1 :: 29;
     ARM_SVE_Z_STATE2 :: 30;
@@ -738,7 +618,7 @@ THREAD_STATE_MAX :: 1296;
     ARM_SME_ZA_STATE15 :: 46;
     ARM_SME_ZA_STATE16 :: 47;
     ARM_SME2_STATE :: 48;
-    THREAD_STATE_FLAVORS :: 50; // This must be updated to 1 more than the highest numerical state flavor
+    THREAD_STATE_FLAVORS :: 50;
     ARM_THREAD_STATE_COUNT :: 17;
     ARM_THREAD_STATE32_COUNT :: 17;
     ARM_THREAD_STATE64_COUNT :: 68;
@@ -758,34 +638,23 @@ THREAD_STATE_MAX :: 1296;
     ARM_SVE_P_STATE_COUNT :: 128;
     ARM_SME_ZA_STATE_COUNT :: 1024;
     ARM_SME2_STATE_COUNT :: 16;
-    // Largest state on this machine:
-    THREAD_MACHINE_STATE_MAX :: THREAD_STATE_MAX;
     MACHINE_THREAD_STATE :: ARM_THREAD_STATE;
     MACHINE_THREAD_STATE_COUNT :: ARM_UNIFIED_THREAD_STATE_COUNT;
-    EXC_TYPES_COUNT :: 14; // incl. illegal exception 0
-    EXCEPTION_CODE_MAX :: 2; // code and subcode
-    // [EXC_BAD_INSTRUCTION]
     EXC_ARM_UNDEFINED :: 1;
-    EXC_ARM_SME_DISALLOWED :: 2; // Current thread state prohibits use of SME resources
-    // [EXC_ARITHMETIC]
+    EXC_ARM_SME_DISALLOWED :: 2;
     EXC_ARM_FP_UNDEFINED :: 0x0;
-    EXC_ARM_FP_IO :: 1; // Invalid Floating Point Operation
-    EXC_ARM_FP_DZ :: 2; // Floating Point Divide by Zero
-    EXC_ARM_FP_OF :: 3; // Floating Point Overflow
-    EXC_ARM_FP_UF :: 4; // Floating Point Underflow
-    EXC_ARM_FP_IX :: 5; // Inexact Floating Point Result
-    EXC_ARM_FP_ID :: 6; // Floating Point Denormal Input
-    // [EXC_BAD_ACCESS]
-    //
-    // **Note:** do not conflict with `kern_return_t` values returned by `vm_fault`
+    EXC_ARM_FP_IO :: 1;
+    EXC_ARM_FP_DZ :: 2;
+    EXC_ARM_FP_OF :: 3;
+    EXC_ARM_FP_UF :: 4;
+    EXC_ARM_FP_IX :: 5;
+    EXC_ARM_FP_ID :: 6;
     EXC_ARM_DA_ALIGN :: 0x101;
-    EXC_ARM_DA_DEBUG :: 0x102; // Debug (watch/break) Fault
-    EXC_ARM_SP_ALIGN :: 0x103; // SP Alignment Fault
-    EXC_ARM_SWP :: 0x104; // SWP instruction
-    EXC_ARM_PAC_FAIL :: 0x105; // PAC authentication failure
-    // [EXC_BREAKPOINT]
+    EXC_ARM_DA_DEBUG :: 0x102;
+    EXC_ARM_SP_ALIGN :: 0x103;
+    EXC_ARM_SWP :: 0x104;
+    EXC_ARM_PAC_FAIL :: 0x105;
     EXC_ARM_BREAKPOINT :: 1;
-    EXC_MASK_MACHINE :: 0x0;
 
     extern_proc :: struct {
         p_un: union {
@@ -880,48 +749,32 @@ THREAD_STATE_MAX :: 1296;
     arm_debug_state_t :: __arm_legacy_debug_state;
 }
 
-// Machine-independent exception definitions.
+THREAD_MACHINE_STATE_MAX :: THREAD_STATE_MAX;
+EXC_TYPES_COUNT :: 14;
+EXCEPTION_CODE_MAX :: 2;
+EXC_MASK_MACHINE :: 0x0;
 EXC_BAD_ACCESS :: 1;
-// Subcode contains bad memory address.
 EXC_BAD_INSTRUCTION :: 2;
-// Illegal or undefined instruction or operand
 EXC_ARITHMETIC :: 3;
-// Exact nature of exception is in code field
 EXC_EMULATION :: 4;
-// Details in code and subcode fields
 EXC_SOFTWARE :: 5;
-// Codes 0x10000 - 0x1FFFF reserved for OS emulation (Unix)
 EXC_BREAKPOINT :: 6;
-// Details in code field.
 EXC_SYSCALL :: 7;
-EXC_MACH_SYSCALL :: 8; // Mach system calls.
-EXC_RPC_ALERT :: 9; // RPC alert
-EXC_CRASH :: 10; // Abnormal process exit
-EXC_RESOURCE :: 11; // Hit resource consumption limit
-// Exact resource is in code field.
+EXC_MACH_SYSCALL :: 8;
+EXC_RPC_ALERT :: 9;
+EXC_CRASH :: 10;
+EXC_RESOURCE :: 11;
 EXC_GUARD :: 12;
-EXC_CORPSE_NOTIFY :: 13; // Abnormal process exited to corpse state
-// Machine-independent exception behaviors
+EXC_CORPSE_NOTIFY :: 13;
 EXCEPTION_DEFAULT :: 1;
-// Send a `catch_exception_raise` message including the identity.
 EXCEPTION_STATE :: 2;
-// Send a `catch_exception_raise_state` message including the thread state.
 EXCEPTION_STATE_IDENTITY :: 3;
-// Send a `catch_exception_raise_state_identity` message including the thread identity and state.
 EXCEPTION_IDENTITY_PROTECTED :: 4;
-// Send a `catch_exception_raise_identity_protected` message including protected task and thread
-// identity.
 EXCEPTION_STATE_IDENTITY_PROTECTED :: 5;
-// Send a `catch_exception_raise_state_identity_protected` message including protected task and
-// thread identity plus the thread state.
 MACH_EXCEPTION_BACKTRACE_PREFERRED :: 0x20000000;
-// Prefer sending a `catch_exception_raise_backtrace` message, if applicable
 MACH_EXCEPTION_ERRORS :: 0x40000000;
-// include additional exception specific errors, not used yet.
 MACH_EXCEPTION_CODES :: cast(u32) (0x80000000);
-// Send 64-bit code and subcode in the exception header
 MACH_EXCEPTION_MASK :: cast(u32) (0xe0000000);
-// Masks for exception definitions, above bit zero is unused, therefore 1 word = 31 exception types
 EXC_MASK_BAD_ACCESS :: 1 << EXC_BAD_ACCESS;
 EXC_MASK_BAD_INSTRUCTION :: 1 << EXC_BAD_INSTRUCTION;
 EXC_MASK_ARITHMETIC :: 1 << EXC_ARITHMETIC;
@@ -936,36 +789,26 @@ EXC_MASK_RESOURCE :: 1 << EXC_RESOURCE;
 EXC_MASK_GUARD :: 1 << EXC_GUARD;
 EXC_MASK_CORPSE_NOTIFY :: 1 << EXC_CORPSE_NOTIFY;
 EXC_MASK_ALL :: 7166;
-FIRST_EXCEPTION :: 1; // ZERO is illegal
-// Machine independent codes for [EXC_SOFTWARE] Codes 0x10000 - 0x1FFFF reserved for OS emulation
-// (Unix) 0x10000 - 0x10002 in use for unix signals 0x20000 - 0x2FFFF reserved for MACF
+FIRST_EXCEPTION :: 1;
 EXC_SOFT_SIGNAL :: 0x10003;
-EXC_MACF_MIN :: 0x20000; // MACF exceptions
+EXC_MACF_MIN :: 0x20000;
 EXC_MACF_MAX :: 0x2FFFF;
-THREAD_STATE_FLAVOR_LIST :: 0x0; // List of valid flavors
+THREAD_STATE_FLAVOR_LIST :: 0x0;
 THREAD_STATE_FLAVOR_LIST_NEW :: 128;
 THREAD_STATE_FLAVOR_LIST_10_9 :: 129;
 THREAD_STATE_FLAVOR_LIST_10_13 :: 130;
 THREAD_STATE_FLAVOR_LIST_10_15 :: 131;
 THREAD_CONVERT_THREAD_STATE_TO_SELF :: 1;
 THREAD_CONVERT_THREAD_STATE_FROM_SELF :: 2;
-// Possible bit values which may be OR'ed together and provided as the second parameter to
-// [posix_spawnattr_setflags] or implicit returned in the value of the second parameter to
-// [posix_spawnattr_getflags].
 POSIX_SPAWN_RESETIDS :: 0x0001;
-POSIX_SPAWN_SETPGROUP :: 0x0002; // `[SPN]` set non-parent PGID
-POSIX_SPAWN_SETSIGDEF :: 0x0004; // `[SPN]` reset sigset default
-POSIX_SPAWN_SETSIGMASK :: 0x0008; // `[SPN]` set signal mask
-// Darwin-specific flags
+POSIX_SPAWN_SETPGROUP :: 0x0002;
+POSIX_SPAWN_SETSIGDEF :: 0x0004;
+POSIX_SPAWN_SETSIGMASK :: 0x0008;
 POSIX_SPAWN_SETEXEC :: 0x0040;
 POSIX_SPAWN_START_SUSPENDED :: 0x0080;
 POSIX_SPAWN_SETSID :: 0x0400;
 POSIX_SPAWN_CLOEXEC_DEFAULT :: 0x4000;
 _POSIX_SPAWN_RESLIDE :: 0x0800;
-// Possible values to be set for the process control actions on resource starvation.
-// [POSIX_SPAWN_PCONTROL_THROTTLE] indicates that the process is to be throttled on starvation.
-// [POSIX_SPAWN_PCONTROL_SUSPEND] indicates that the process is to be suspended on starvation.
-// [POSIX_SPAWN_PCONTROL_KILL] indicates that the process is to be terminated on starvation.
 POSIX_SPAWN_PCONTROL_NONE :: 0x0000;
 POSIX_SPAWN_PCONTROL_THROTTLE :: 0x0001;
 POSIX_SPAWN_PCONTROL_SUSPEND :: 0x0002;
@@ -974,29 +817,27 @@ POSIX_SPAWN_PANIC_ON_CRASH :: 0x1;
 POSIX_SPAWN_PANIC_ON_NON_ZERO_EXIT :: 0x2;
 POSIX_SPAWN_PANIC_ON_EXIT :: 0x4;
 POSIX_SPAWN_PANIC_ON_SPAWN_FAIL :: 0x8;
-// flags for CPU Security Mitigation attribute `POSIX_SPAWN_NP_CSM_ALL` should be used in most
-// cases, the individual flags are provided only for performance evaluation etc
 POSIX_SPAWN_NP_CSM_ALL :: 0x0001;
 POSIX_SPAWN_NP_CSM_NOSMT :: 0x0002;
 POSIX_SPAWN_NP_CSM_TECS :: 0x0004;
-PT_TRACE_ME :: 0x0; // child declares it's being traced
-PT_READ_I :: 1; // read word in child's I space
-PT_READ_D :: 2; // read word in child's D space
-PT_READ_U :: 3; // read word in child's user structure
-PT_WRITE_I :: 4; // write word in child's I space
-PT_WRITE_D :: 5; // write word in child's D space
-PT_WRITE_U :: 6; // write word in child's user structure
-PT_CONTINUE :: 7; // continue the child
-PT_KILL :: 8; // kill the child process
-PT_STEP :: 9; // single step the child
-PT_ATTACH :: 10; // trace some running process
-PT_DETACH :: 11; // stop tracing a process
-PT_SIGEXC :: 12; // signals as exceptions for `current_proc`
-PT_THUPDATE :: 13; // signal for thread#
-PT_ATTACHEXC :: 14; // attach to running process with signal exception
-PT_FORCEQUOTA :: 30; // Enforce quota for root
+PT_TRACE_ME :: 0x0;
+PT_READ_I :: 1;
+PT_READ_D :: 2;
+PT_READ_U :: 3;
+PT_WRITE_I :: 4;
+PT_WRITE_D :: 5;
+PT_WRITE_U :: 6;
+PT_CONTINUE :: 7;
+PT_KILL :: 8;
+PT_STEP :: 9;
+PT_ATTACH :: 10;
+PT_DETACH :: 11;
+PT_SIGEXC :: 12;
+PT_THUPDATE :: 13;
+PT_ATTACHEXC :: 14;
+PT_FORCEQUOTA :: 30;
 PT_DENY_ATTACH :: 31;
-PT_FIRSTMACH :: 32; // for machine-specific requests
+PT_FIRSTMACH :: 32;
 
 idtype_t :: enum u32 {
     ALL :: cast(u32) (0);
@@ -1327,12 +1168,8 @@ exception_port_array_t :: *mach_port_t;
 exception_port_info_array_t :: *ipc_info_port_t;
 mach_exception_code_t :: mach_exception_data_type_t;
 mach_exception_subcode_t :: mach_exception_data_type_t;
-// Opaque types for use with [posix_spawn] family functions. Internals are not defined, and should
-// not be accessed directly. Types are defined as mandated by POSIX.
 posix_spawnattr_t :: *void;
 posix_spawn_file_actions_t :: *void;
-// gcc under c99 mode won't compile "\[ `__restrict`]" by itself. As a workaround, a dummy argument
-// name is added.
 posix_spawn :: (unknown0: *pid_t, unknown1: *u8, unknown2: *posix_spawn_file_actions_t, unknown3: *posix_spawnattr_t, __argv: **u8, __envp: **u8) -> s32 #c_call #foreign libc;
 posix_spawnp :: (unknown0: *pid_t, unknown1: *u8, unknown2: *posix_spawn_file_actions_t, unknown3: *posix_spawnattr_t, __argv: **u8, __envp: **u8) -> s32 #c_call #foreign libc;
 posix_spawn_file_actions_addclose :: (unknown0: *posix_spawn_file_actions_t, unknown1: s32) -> s32 #c_call #foreign libc;
@@ -1358,8 +1195,6 @@ posix_spawnattr_setarchpref_np :: (unknown0: *posix_spawnattr_t, unknown1: u64, 
 posix_spawnattr_setexceptionports_np :: (unknown0: *posix_spawnattr_t, unknown1: exception_mask_t, unknown2: mach_port_t, unknown3: exception_behavior_t, unknown4: thread_state_flavor_t) -> s32 #c_call #foreign libc;
 posix_spawnattr_setspecialport_np :: (unknown0: *posix_spawnattr_t, unknown1: mach_port_t, unknown2: s32) -> s32 #c_call #foreign libc;
 posix_spawnattr_setnosmt_np :: (attr: *posix_spawnattr_t) -> s32 #c_call #foreign libc;
-// Set CPU Security Mitigation on the spawned process This attribute affects all threads and is
-// inherited on fork and exec
 posix_spawnattr_set_csm_np :: (attr: *posix_spawnattr_t, flags: u32) -> s32 #c_call #foreign libc;
 posix_spawn_file_actions_addinherit_np :: (unknown0: *posix_spawn_file_actions_t, unknown1: s32) -> s32 #c_call #foreign libc;
 posix_spawn_file_actions_addchdir_np :: (unknown0: *posix_spawn_file_actions_t, unknown1: *u8) -> s32 #c_call #foreign libc;
@@ -1376,8 +1211,6 @@ sigacts :: struct {} // Native incomplete type; pointers only.
 user :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(rusage) == 144);
 #assert(align_of(rusage) == 8);
 #assert(offset_of(rusage, "ru_utime") == 0);

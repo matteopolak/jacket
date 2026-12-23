@@ -17,11 +17,7 @@ NSDefaultRunLoopMode: NSRunLoopMode #elsewhere AppKit;
 NSPasteboardType :: *NSString;
 NSPasteboardTypeFileURL: NSPasteboardType #elsewhere AppKit;
 NSApp: *NSApplication #elsewhere AppKit;
-// An Application's startup function.
 NSApplicationMain :: (argc: s32, argv: **u8) -> s32 #c_call #foreign AppKit;
-// `NSApplicationLoad` should be called when loading a Cocoa bundle in a Carbon app in order to
-// initialize `NSApplication` and other Cocoa objects. Redundant calls are ignored.
 NSApplicationLoad :: () -> BOOL #c_call #foreign AppKit;
 
 #scope_file
-#import "Basic";

@@ -101,8 +101,6 @@ __MAC_15_2 :: 150200;
 __MAC_15_3 :: 150300;
 __MAC_15_4 :: 150400;
 __MAC_15_5 :: 150500;
-// `__MAC__NA` is not defined to a value but is used as a token by macros to indicate that the API
-// is unavailable
 __IPHONE_2_0 :: 20000;
 __IPHONE_2_1 :: 20100;
 __IPHONE_2_2 :: 20200;
@@ -190,8 +188,6 @@ __IPHONE_18_2 :: 180200;
 __IPHONE_18_3 :: 180300;
 __IPHONE_18_4 :: 180400;
 __IPHONE_18_5 :: 180500;
-// `__IPHONE__NA` is not defined to a value but is used as a token by macros to indicate that the
-// API is unavailable
 __WATCHOS_1_0 :: 10000;
 __WATCHOS_2_0 :: 20000;
 __WATCHOS_2_1 :: 20100;
@@ -247,8 +243,6 @@ __WATCHOS_11_2 :: 110200;
 __WATCHOS_11_3 :: 110300;
 __WATCHOS_11_4 :: 110400;
 __WATCHOS_11_5 :: 110500;
-// `__WATCHOS__NA` is not defined to a value but is used as a token by macros to indicate that the
-// API is unavailable
 __TVOS_9_0 :: 90000;
 __TVOS_9_1 :: 90100;
 __TVOS_9_2 :: 90200;
@@ -304,8 +298,6 @@ __TVOS_18_2 :: 180200;
 __TVOS_18_3 :: 180300;
 __TVOS_18_4 :: 180400;
 __TVOS_18_5 :: 180500;
-// `__TVOS__NA` is not defined to a value but is used as a token by macros to indicate that the API
-// is unavailable
 __BRIDGEOS_2_0 :: 20000;
 __BRIDGEOS_3_0 :: 30000;
 __BRIDGEOS_3_1 :: 30100;
@@ -359,8 +351,6 @@ __DRIVERKIT_24_2 :: 240200;
 __DRIVERKIT_24_3 :: 240300;
 __DRIVERKIT_24_4 :: 240400;
 __DRIVERKIT_24_5 :: 240500;
-// `__DRIVERKIT__NA` is not defined to a value but is used as a token by macros to indicate that the
-// API is unavailable
 __VISIONOS_1_0 :: 10000;
 __VISIONOS_1_1 :: 10100;
 __VISIONOS_1_2 :: 10200;
@@ -447,137 +437,121 @@ __AVAILABILITY_FILE :: "AvailabilityVersions.h";
 __IPHONE_OS_VERSION_MIN_REQUIRED :: 180500;
 __IPHONE_OS_VERSION_MAX_ALLOWED :: __IPHONE_18_5;
 __ENABLE_LEGACY_IPHONE_AVAILABILITY :: 1;
-L_ctermid :: 1024; // size for [ctermid]; `PATH_MAX`
+L_ctermid :: 1024;
 _USE_FORTIFY_LEVEL :: 2;
-CTL_MAXNAME :: 12; // largest number of components supported
-CTLTYPE :: 0xf; // Mask for the type
-CTLTYPE_NODE :: 1; // name is a node
-CTLTYPE_INT :: 2; // name describes an integer
-CTLTYPE_STRING :: 3; // name describes a string
-CTLTYPE_QUAD :: 4; // name describes a 64-bit number
-CTLTYPE_OPAQUE :: 5; // name describes a structure
-CTLTYPE_STRUCT :: CTLTYPE_OPAQUE; // name describes a structure
-CTLFLAG_RD :: cast(u32) (0x80000000); // Allow reads of variable
-CTLFLAG_WR :: 0x40000000; // Allow writes to the variable
+CTL_MAXNAME :: 12;
+CTLTYPE :: 0xf;
+CTLTYPE_NODE :: 1;
+CTLTYPE_INT :: 2;
+CTLTYPE_STRING :: 3;
+CTLTYPE_QUAD :: 4;
+CTLTYPE_OPAQUE :: 5;
+CTLTYPE_STRUCT :: CTLTYPE_OPAQUE;
+CTLFLAG_RD :: cast(u32) (0x80000000);
+CTLFLAG_WR :: 0x40000000;
 CTLFLAG_RW :: cast(u32) (0xc0000000);
-CTLFLAG_NOLOCK :: 0x20000000; // XXX Don't Lock
-CTLFLAG_ANYBODY :: 0x10000000; // All users can set this var
-CTLFLAG_SECURE :: 0x08000000; // Permit set only if securelevel<=0
-CTLFLAG_MASKED :: 0x04000000; // deprecated variable, do not display
-CTLFLAG_NOAUTO :: 0x02000000; // do not auto-register
-CTLFLAG_KERN :: 0x01000000; // valid inside the kernel
-CTLFLAG_LOCKED :: 0x00800000; // node will handle locking itself
-CTLFLAG_OID2 :: 0x00400000; // struct `sysctl_oid` has version info
-CTLFLAG_EXPERIMENT :: 0x00100000; // Allows writing w/ the trial experiment entitlement.
-// USE THIS instead of a hardwired number from the categories below to get dynamically assigned
-// sysctl entries using the linker-set technology. This is the way nearly all new sysctl variables
-// should be implemented.
-//
-// e.g. `SYSCTL_INT`(_parent, `OID_AUTO`, name, [CTLFLAG_RW], &variable, 0, "");
-//
-// Note that linker set technology will automatically register all nodes declared like this on
-// kernel initialization, UNLESS they are defined in I/O-Kit. In this case, you have to call
-// `sysctl_register_oid()` manually - just like in a KEXT.
+CTLFLAG_NOLOCK :: 0x20000000;
+CTLFLAG_ANYBODY :: 0x10000000;
+CTLFLAG_SECURE :: 0x08000000;
+CTLFLAG_MASKED :: 0x04000000;
+CTLFLAG_NOAUTO :: 0x02000000;
+CTLFLAG_KERN :: 0x01000000;
+CTLFLAG_LOCKED :: 0x00800000;
+CTLFLAG_OID2 :: 0x00400000;
+CTLFLAG_EXPERIMENT :: 0x00100000;
 OID_AUTO :: -1;
-OID_AUTO_START :: 100; // conventional
-CTL_UNSPEC :: 0x0; // unused
-CTL_KERN :: 1; // "high kernel": proc, limits
-CTL_VM :: 2; // virtual memory
-CTL_VFS :: 3; // file system, mount type is next
-CTL_NET :: 4; // network, see socket.h
-CTL_DEBUG :: 5; // debugging parameters
-CTL_HW :: 6; // generic cpu/io
-CTL_MACHDEP :: 7; // machine dependent
-CTL_USER :: 8; // user-level
-CTL_MAXID :: 9; // number of valid top-level ids
-KERN_OSTYPE :: 1; // string: system version
-KERN_OSRELEASE :: 2; // string: system release
-KERN_OSREV :: 3; // int: system revision
-KERN_VERSION :: 4; // string: compile time info
-KERN_MAXVNODES :: 5; // int: max vnodes
-KERN_MAXPROC :: 6; // int: max processes
-KERN_MAXFILES :: 7; // int: max open files
-KERN_ARGMAX :: 8; // int: max arguments to exec
-KERN_SECURELVL :: 9; // int: system security level
-KERN_HOSTNAME :: 10; // string: hostname
-KERN_HOSTID :: 11; // int: host identifier
-KERN_CLOCKRATE :: 12; // struct: struct clockrate
-KERN_VNODE :: 13; // struct: vnode structures
-KERN_PROC :: 14; // struct: process entries
-KERN_FILE :: 15; // struct: file entries
-KERN_PROF :: 16; // node: kernel profiling info
-KERN_POSIX1 :: 17; // int: POSIX.1 version
-KERN_NGROUPS :: 18; // int: # of supplemental group ids
-KERN_JOB_CONTROL :: 19; // int: is job control available
-KERN_SAVED_IDS :: 20; // int: saved set-user/group-ID
-KERN_BOOTTIME :: 21; // struct: time kernel was booted
-KERN_NISDOMAINNAME :: 22; // string: YP domain name
+OID_AUTO_START :: 100;
+CTL_UNSPEC :: 0x0;
+CTL_KERN :: 1;
+CTL_VM :: 2;
+CTL_VFS :: 3;
+CTL_NET :: 4;
+CTL_DEBUG :: 5;
+CTL_HW :: 6;
+CTL_MACHDEP :: 7;
+CTL_USER :: 8;
+CTL_MAXID :: 9;
+KERN_OSTYPE :: 1;
+KERN_OSRELEASE :: 2;
+KERN_OSREV :: 3;
+KERN_VERSION :: 4;
+KERN_MAXVNODES :: 5;
+KERN_MAXPROC :: 6;
+KERN_MAXFILES :: 7;
+KERN_ARGMAX :: 8;
+KERN_SECURELVL :: 9;
+KERN_HOSTNAME :: 10;
+KERN_HOSTID :: 11;
+KERN_CLOCKRATE :: 12;
+KERN_VNODE :: 13;
+KERN_PROC :: 14;
+KERN_FILE :: 15;
+KERN_PROF :: 16;
+KERN_POSIX1 :: 17;
+KERN_NGROUPS :: 18;
+KERN_JOB_CONTROL :: 19;
+KERN_SAVED_IDS :: 20;
+KERN_BOOTTIME :: 21;
+KERN_NISDOMAINNAME :: 22;
 KERN_DOMAINNAME :: KERN_NISDOMAINNAME;
-KERN_MAXPARTITIONS :: 23; // int: number of partitions/disk
-KERN_KDEBUG :: 24; // int: kernel trace points
-KERN_UPDATEINTERVAL :: 25; // int: update process sleep time
-KERN_OSRELDATE :: 26; // int: OS release date
-KERN_NTP_PLL :: 27; // node: NTP PLL control
-KERN_BOOTFILE :: 28; // string: name of booted kernel
-KERN_MAXFILESPERPROC :: 29; // int: max open files per proc
-KERN_MAXPROCPERUID :: 30; // int: max processes per uid
-KERN_DUMPDEV :: 31; // `dev_t`: device to dump on
-KERN_IPC :: 32; // node: anything related to IPC
-KERN_DUMMY :: 33; // unused
-KERN_PS_STRINGS :: 34; // int: address of `PS_STRINGS`
-KERN_USRSTACK32 :: 35; // int: address of USRSTACK
-KERN_LOGSIGEXIT :: 36; // int: do we log sigexit procs?
-KERN_SYMFILE :: 37; // string: kernel symbol filename
+KERN_MAXPARTITIONS :: 23;
+KERN_KDEBUG :: 24;
+KERN_UPDATEINTERVAL :: 25;
+KERN_OSRELDATE :: 26;
+KERN_NTP_PLL :: 27;
+KERN_BOOTFILE :: 28;
+KERN_MAXFILESPERPROC :: 29;
+KERN_MAXPROCPERUID :: 30;
+KERN_DUMPDEV :: 31;
+KERN_IPC :: 32;
+KERN_DUMMY :: 33;
+KERN_PS_STRINGS :: 34;
+KERN_USRSTACK32 :: 35;
+KERN_LOGSIGEXIT :: 36;
+KERN_SYMFILE :: 37;
 KERN_PROCARGS :: 38;
-KERN_NETBOOT :: 40; // int: are we netbooted? 1=yes,0=no
-KERN_SYSV :: 42; // node: System V IPC information
-KERN_AFFINITY :: 43; // xxx
-KERN_TRANSLATE :: 44; // xxx
-KERN_CLASSIC :: KERN_TRANSLATE; // XXX backwards compat
-KERN_EXEC :: 45; // xxx
-KERN_CLASSICHANDLER :: KERN_EXEC; // XXX backwards compatibility
-KERN_AIOMAX :: 46; // int: max aio requests
-KERN_AIOPROCMAX :: 47; // int: max aio requests per process
-KERN_AIOTHREADS :: 48; // int: max aio worker threads
+KERN_NETBOOT :: 40;
+KERN_SYSV :: 42;
+KERN_AFFINITY :: 43;
+KERN_TRANSLATE :: 44;
+KERN_CLASSIC :: KERN_TRANSLATE;
+KERN_EXEC :: 45;
+KERN_CLASSICHANDLER :: KERN_EXEC;
+KERN_AIOMAX :: 46;
+KERN_AIOPROCMAX :: 47;
+KERN_AIOTHREADS :: 48;
 KERN_PROCARGS2 :: 49;
-KERN_COREFILE :: 50; // string: corefile format string
-KERN_COREDUMP :: 51; // int: whether to coredump at all
-KERN_SUGID_COREDUMP :: 52; // int: whether to dump SUGID cores
-KERN_PROCDELAYTERM :: 53; // int: set/reset current proc for delayed termination during shutdown
-KERN_SHREG_PRIVATIZABLE :: 54; // int: can shared regions be privatized ?
-KERN_LOW_PRI_WINDOW :: 56; // int: set/reset throttle window - milliseconds
-KERN_LOW_PRI_DELAY :: 57; // int: set/reset throttle delay - milliseconds
-KERN_POSIX :: 58; // node: posix tunables
-KERN_USRSTACK64 :: 59; // LP64 user stack query
-KERN_NX_PROTECTION :: 60; // int: whether no-execute protection is enabled
-KERN_TFP :: 61; // Task for pid settings
-KERN_PROCNAME :: 62; // setup process program name(2*MAXCOMLEN)
-KERN_THALTSTACK :: 63; // for compat with older x86 and does nothing
-KERN_SPECULATIVE_READS :: 64; // int: whether speculative reads are disabled
-KERN_OSVERSION :: 65; // for build number i.e. 9A127
-KERN_SAFEBOOT :: 66; // are we booted safe?
-// ```c
-// 	67 was KERN_LCTX (login context)
-// ```
+KERN_COREFILE :: 50;
+KERN_COREDUMP :: 51;
+KERN_SUGID_COREDUMP :: 52;
+KERN_PROCDELAYTERM :: 53;
+KERN_SHREG_PRIVATIZABLE :: 54;
+KERN_LOW_PRI_WINDOW :: 56;
+KERN_LOW_PRI_DELAY :: 57;
+KERN_POSIX :: 58;
+KERN_USRSTACK64 :: 59;
+KERN_NX_PROTECTION :: 60;
+KERN_TFP :: 61;
+KERN_PROCNAME :: 62;
+KERN_THALTSTACK :: 63;
+KERN_SPECULATIVE_READS :: 64;
+KERN_OSVERSION :: 65;
+KERN_SAFEBOOT :: 66;
 KERN_RAGEVNODE :: 68;
-KERN_TTY :: 69; // node: tty settings
-KERN_CHECKOPENEVT :: 70; // spi: check the VOPENEVT flag on vnodes at open time
-KERN_THREADNAME :: 71; // set/get thread name
-KERN_MAXID :: 72; // number of valid kern ids
+KERN_TTY :: 69;
+KERN_CHECKOPENEVT :: 70;
+KERN_THREADNAME :: 71;
+KERN_MAXID :: 72;
 KERN_USRSTACK :: KERN_USRSTACK64;
-// [KERN_RAGEVNODE] types
 KERN_RAGE_PROC :: 1;
 KERN_RAGE_THREAD :: 2;
 KERN_UNRAGE_PROC :: 3;
 KERN_UNRAGE_THREAD :: 4;
-// `KERN_OPENEVT` types
 KERN_OPENEVT_PROC :: 1;
 KERN_UNOPENEVT_PROC :: 2;
-// [KERN_TFP] types
 KERN_TFP_POLICY :: 1;
-KERN_TFP_POLICY_DENY :: 0x0; // Deny Mode: None allowed except privileged
-KERN_TFP_POLICY_DEFAULT :: 2; // Default Mode: related ones allowed and upcall authentication
-// [KERN_KDEBUG] types
+KERN_TFP_POLICY_DENY :: 0x0;
+KERN_TFP_POLICY_DEFAULT :: 2;
 KERN_KDEFLAGS :: 1;
 KERN_KDDFLAGS :: 2;
 KERN_KDENABLE :: 3;
@@ -590,14 +564,12 @@ KERN_KDGETREG :: 9;
 KERN_KDREADTR :: 10;
 KERN_KDPIDTR :: 11;
 KERN_KDTHRMAP :: 12;
-// Don't use 13 as it is overloaded with [KERN_VNODE]
 KERN_KDPIDEX :: 14;
-KERN_KDSETRTCDEC :: 15; // obsolete
-KERN_KDGETENTROPY :: 16; // obsolete
+KERN_KDSETRTCDEC :: 15;
+KERN_KDGETENTROPY :: 16;
 KERN_KDWRITETR :: 17;
 KERN_KDWRITEMAP :: 18;
 KERN_KDTEST :: 19;
-// 20 unused
 KERN_KDREADCURTHRMAP :: 21;
 KERN_KDSET_TYPEFILTER :: 22;
 KERN_KDBUFWAIT :: 23;
@@ -606,117 +578,116 @@ KERN_KDCPUMAP_EXT :: 25;
 KERN_KDSET_EDM :: 26;
 KERN_KDGET_EDM :: 27;
 KERN_KDWRITETR_V3 :: 28;
-KERN_PROC_ALL :: 0x0; // everything
-KERN_PROC_PID :: 1; // by process id
-KERN_PROC_PGRP :: 2; // by process group id
-KERN_PROC_SESSION :: 3; // by session of pid
-KERN_PROC_TTY :: 4; // by controlling tty
-KERN_PROC_UID :: 5; // by effective uid
-KERN_PROC_RUID :: 6; // by real uid
-KERN_PROC_LCID :: 7; // by login context id
-// `KERN_VFSNSPACE` subtypes
+KERN_PROC_ALL :: 0x0;
+KERN_PROC_PID :: 1;
+KERN_PROC_PGRP :: 2;
+KERN_PROC_SESSION :: 3;
+KERN_PROC_TTY :: 4;
+KERN_PROC_UID :: 5;
+KERN_PROC_RUID :: 6;
+KERN_PROC_LCID :: 7;
 KERN_VFSNSPACE_HANDLE_PROC :: 1;
 KERN_VFSNSPACE_UNHANDLE_PROC :: 2;
 WMESGLEN :: 7;
-EPROC_CTTY :: 0x01; // controlling tty vnode active
-EPROC_SLEADER :: 0x02; // session leader
+EPROC_CTTY :: 0x01;
+EPROC_SLEADER :: 0x02;
 COMAPT_MAXLOGNAME :: 12;
-KIPC_MAXSOCKBUF :: 1; // int: max size of a socket buffer
-KIPC_SOCKBUF_WASTE :: 2; // int: wastage factor in sockbuf
-KIPC_SOMAXCONN :: 3; // int: max length of connection q
-KIPC_MAX_LINKHDR :: 4; // int: max length of link header
-KIPC_MAX_PROTOHDR :: 5; // int: max length of network header
-KIPC_MAX_HDR :: 6; // int: max total length of headers
-KIPC_MAX_DATALEN :: 7; // int: max length of data?
-KIPC_MBSTAT :: 8; // struct: mbuf usage statistics
-KIPC_NMBCLUSTERS :: 9; // int: maximum mbuf clusters
-KIPC_SOQLIMITCOMPAT :: 10; // int: socket queue limit
-VM_METER :: 1; // struct vmmeter
-VM_LOADAVG :: 2; // struct loadavg
-VM_MACHFACTOR :: 4; // struct loadavg with mach factor
-VM_SWAPUSAGE :: 5; // total swap usage
-VM_MAXID :: 6; // number of valid vm ids
-LSCALE :: 1000; // scaling for "fixed point" arithmetic
-HW_MACHINE :: 1; // string: machine class (deprecated: use [HW_PRODUCT])
-HW_MODEL :: 2; // string: specific machine model (deprecated: use [HW_TARGET])
-HW_NCPU :: 3; // int: number of cpus
-HW_BYTEORDER :: 4; // int: machine byte order
-HW_PHYSMEM :: 5; // int: total memory
-HW_USERMEM :: 6; // int: non-kernel memory
-HW_PAGESIZE :: 7; // int: software page size
-HW_DISKNAMES :: 8; // strings: disk drive names
-HW_DISKSTATS :: 9; // struct: diskstats[]
-HW_EPOCH :: 10; // int: 0 for Legacy, else NewWorld
-HW_FLOATINGPT :: 11; // int: has HW floating point?
-HW_MACHINE_ARCH :: 12; // string: machine architecture
-HW_VECTORUNIT :: 13; // int: has HW vector unit?
-HW_BUS_FREQ :: 14; // int: Bus Frequency
-HW_CPU_FREQ :: 15; // int: CPU Frequency
-HW_CACHELINE :: 16; // int: Cache Line Size in Bytes
-HW_L1ICACHESIZE :: 17; // int: L1 I Cache Size in Bytes
-HW_L1DCACHESIZE :: 18; // int: L1 D Cache Size in Bytes
-HW_L2SETTINGS :: 19; // int: L2 Cache Settings
-HW_L2CACHESIZE :: 20; // int: L2 Cache Size in Bytes
-HW_L3SETTINGS :: 21; // int: L3 Cache Settings
-HW_L3CACHESIZE :: 22; // int: L3 Cache Size in Bytes
-HW_TB_FREQ :: 23; // int: Bus Frequency
-HW_MEMSIZE :: 24; // `uint64_t`: physical ram size
-HW_AVAILCPU :: 25; // int: number of available CPUs
-HW_TARGET :: 26; // string: model identifier
-HW_PRODUCT :: 27; // string: product identifier
-HW_MAXID :: 28; // number of valid hw ids
-USER_CS_PATH :: 1; // string: `_CS_PATH`
-USER_BC_BASE_MAX :: 2; // int: `BC_BASE_MAX`
-USER_BC_DIM_MAX :: 3; // int: `BC_DIM_MAX`
-USER_BC_SCALE_MAX :: 4; // int: `BC_SCALE_MAX`
-USER_BC_STRING_MAX :: 5; // int: `BC_STRING_MAX`
-USER_COLL_WEIGHTS_MAX :: 6; // int: `COLL_WEIGHTS_MAX`
-USER_EXPR_NEST_MAX :: 7; // int: `EXPR_NEST_MAX`
-USER_LINE_MAX :: 8; // int: `LINE_MAX`
-USER_RE_DUP_MAX :: 9; // int: `RE_DUP_MAX`
-USER_POSIX2_VERSION :: 10; // int: `POSIX2_VERSION`
-USER_POSIX2_C_BIND :: 11; // int: `POSIX2_C_BIND`
-USER_POSIX2_C_DEV :: 12; // int: `POSIX2_C_DEV`
-USER_POSIX2_CHAR_TERM :: 13; // int: `POSIX2_CHAR_TERM`
-USER_POSIX2_FORT_DEV :: 14; // int: `POSIX2_FORT_DEV`
-USER_POSIX2_FORT_RUN :: 15; // int: `POSIX2_FORT_RUN`
-USER_POSIX2_LOCALEDEF :: 16; // int: `POSIX2_LOCALEDEF`
-USER_POSIX2_SW_DEV :: 17; // int: `POSIX2_SW_DEV`
-USER_POSIX2_UPE :: 18; // int: `POSIX2_UPE`
-USER_STREAM_MAX :: 19; // int: `POSIX2_STREAM_MAX`
-USER_TZNAME_MAX :: 20; // int: `POSIX2_TZNAME_MAX`
-USER_MAXID :: 21; // number of valid user ids
-CTL_DEBUG_NAME :: 0x0; // string: variable name
-CTL_DEBUG_VALUE :: 1; // int: variable value
+KIPC_MAXSOCKBUF :: 1;
+KIPC_SOCKBUF_WASTE :: 2;
+KIPC_SOMAXCONN :: 3;
+KIPC_MAX_LINKHDR :: 4;
+KIPC_MAX_PROTOHDR :: 5;
+KIPC_MAX_HDR :: 6;
+KIPC_MAX_DATALEN :: 7;
+KIPC_MBSTAT :: 8;
+KIPC_NMBCLUSTERS :: 9;
+KIPC_SOQLIMITCOMPAT :: 10;
+VM_METER :: 1;
+VM_LOADAVG :: 2;
+VM_MACHFACTOR :: 4;
+VM_SWAPUSAGE :: 5;
+VM_MAXID :: 6;
+LSCALE :: 1000;
+HW_MACHINE :: 1;
+HW_MODEL :: 2;
+HW_NCPU :: 3;
+HW_BYTEORDER :: 4;
+HW_PHYSMEM :: 5;
+HW_USERMEM :: 6;
+HW_PAGESIZE :: 7;
+HW_DISKNAMES :: 8;
+HW_DISKSTATS :: 9;
+HW_EPOCH :: 10;
+HW_FLOATINGPT :: 11;
+HW_MACHINE_ARCH :: 12;
+HW_VECTORUNIT :: 13;
+HW_BUS_FREQ :: 14;
+HW_CPU_FREQ :: 15;
+HW_CACHELINE :: 16;
+HW_L1ICACHESIZE :: 17;
+HW_L1DCACHESIZE :: 18;
+HW_L2SETTINGS :: 19;
+HW_L2CACHESIZE :: 20;
+HW_L3SETTINGS :: 21;
+HW_L3CACHESIZE :: 22;
+HW_TB_FREQ :: 23;
+HW_MEMSIZE :: 24;
+HW_AVAILCPU :: 25;
+HW_TARGET :: 26;
+HW_PRODUCT :: 27;
+HW_MAXID :: 28;
+USER_CS_PATH :: 1;
+USER_BC_BASE_MAX :: 2;
+USER_BC_DIM_MAX :: 3;
+USER_BC_SCALE_MAX :: 4;
+USER_BC_STRING_MAX :: 5;
+USER_COLL_WEIGHTS_MAX :: 6;
+USER_EXPR_NEST_MAX :: 7;
+USER_LINE_MAX :: 8;
+USER_RE_DUP_MAX :: 9;
+USER_POSIX2_VERSION :: 10;
+USER_POSIX2_C_BIND :: 11;
+USER_POSIX2_C_DEV :: 12;
+USER_POSIX2_CHAR_TERM :: 13;
+USER_POSIX2_FORT_DEV :: 14;
+USER_POSIX2_FORT_RUN :: 15;
+USER_POSIX2_LOCALEDEF :: 16;
+USER_POSIX2_SW_DEV :: 17;
+USER_POSIX2_UPE :: 18;
+USER_STREAM_MAX :: 19;
+USER_TZNAME_MAX :: 20;
+USER_MAXID :: 21;
+CTL_DEBUG_NAME :: 0x0;
+CTL_DEBUG_VALUE :: 1;
 CTL_DEBUG_MAXID :: 20;
 
 #if CPU == .X64 {
-    EFL_CF :: 0x00000001; // carry
-    EFL_PF :: 0x00000004; // parity of low 8 bits
-    EFL_AF :: 0x00000010; // carry out of bit 3
-    EFL_ZF :: 0x00000040; // zero
-    EFL_SF :: 0x00000080; // sign
-    EFL_TF :: 0x00000100; // trace trap
-    EFL_IF :: 0x00000200; // interrupt enable
-    EFL_DF :: 0x00000400; // direction
-    EFL_OF :: 0x00000800; // overflow
-    EFL_IOPL :: 0x00003000; // IO privilege level:
-    EFL_IOPL_KERNEL :: 0x00000000; // kernel
-    EFL_IOPL_USER :: 0x00003000; // user
-    EFL_NT :: 0x00004000; // nested task
-    EFL_RF :: 0x00010000; // resume without tracing
-    EFL_VM :: 0x00020000; // virtual 8086 mode
-    EFL_AC :: 0x00040000; // alignment check
-    EFL_VIF :: 0x00080000; // virtual interrupt flag
-    EFL_VIP :: 0x00100000; // virtual interrupt pending
-    EFL_ID :: 0x00200000; // cpuID instruction
+    EFL_CF :: 0x00000001;
+    EFL_PF :: 0x00000004;
+    EFL_AF :: 0x00000010;
+    EFL_ZF :: 0x00000040;
+    EFL_SF :: 0x00000080;
+    EFL_TF :: 0x00000100;
+    EFL_IF :: 0x00000200;
+    EFL_DF :: 0x00000400;
+    EFL_OF :: 0x00000800;
+    EFL_IOPL :: 0x00003000;
+    EFL_IOPL_KERNEL :: 0x00000000;
+    EFL_IOPL_USER :: 0x00003000;
+    EFL_NT :: 0x00004000;
+    EFL_RF :: 0x00010000;
+    EFL_VM :: 0x00020000;
+    EFL_AC :: 0x00040000;
+    EFL_VIF :: 0x00080000;
+    EFL_VIP :: 0x00100000;
+    EFL_ID :: 0x00200000;
     EFL_CLR :: cast(u32) (0xfff88028);
     EFL_SET :: 0x00000002;
     EFL_USER_SET :: EFL_IF;
     EFL_USER_CLEAR :: EFL_IOPL | EFL_NT | EFL_RF;
     TARGET_CPU_X86_64 :: 1;
     TARGET_CPU_ARM64 :: 0x0;
-    SHMLBA :: 4096; // `[XSI]` Segment low boundary address multiple
+    SHMLBA :: 4096;
 
     xsw_usage :: struct {
         xsu_total: u64 #align 8;
@@ -728,7 +699,7 @@ CTL_DEBUG_MAXID :: 20;
 } else {
     TARGET_CPU_X86_64 :: 0x0;
     TARGET_CPU_ARM64 :: 1;
-    SHMLBA :: 16 * 1024; // `[XSI]` Segment low boundary address multiple
+    SHMLBA :: 16 * 1024;
 
     xsw_usage :: struct {
         xsu_total: u64 #align 8;
@@ -739,324 +710,182 @@ CTL_DEBUG_MAXID :: 20;
     }
 }
 
-// Constant for the magic field of the [mach_header] (32-bit architectures)
 MH_MAGIC :: cast(u32) (0xfeedface);
-MH_CIGAM :: cast(u32) (0xcefaedfe); // NXSwapInt([MH_MAGIC])
-// Constant for the magic field of the [mach_header_64] (64-bit architectures)
+MH_CIGAM :: cast(u32) (0xcefaedfe);
 MH_MAGIC_64 :: cast(u32) (0xfeedfacf);
-MH_CIGAM_64 :: cast(u32) (0xcffaedfe); // NXSwapInt([MH_MAGIC_64])
-// The layout of the file depends on the filetype. For all but the `MH_OBJECT` file type the
-// segments are padded out and aligned on a segment alignment boundary for efficient demand pageing.
-// The [MH_EXECUTE], [MH_FVMLIB], [MH_DYLIB], [MH_DYLINKER] and [MH_BUNDLE] file types also have the
-// headers included as part of their first segment.
-//
-// The file type `MH_OBJECT` is a compact format intended as output of the assembler and input (and
-// possibly output) of the link editor (the .o format). All sections are in one unnamed segment with
-// no segment padding. This format is used as an executable format when the file is so small the
-// segment padding greatly increases its size.
-//
-// The file type [MH_PRELOAD] is an executable format intended for things that are not executed
-// under the kernel (proms, stand alones, kernels, etc). The format can be executed under the kernel
-// but may demand paged it and not preload it before execution.
-//
-// A core file is in [MH_CORE] format and can be any in an arbritray legal Mach-O file.
-//
-// Constants for the filetype field of the [mach_header]
+MH_CIGAM_64 :: cast(u32) (0xcffaedfe);
 MH_OBJECT :: 0x1;
-MH_EXECUTE :: 0x2; // demand paged executable file
-MH_FVMLIB :: 0x3; // fixed VM shared library file
-MH_CORE :: 0x4; // core file
-MH_PRELOAD :: 0x5; // preloaded executable file
-MH_DYLIB :: 0x6; // dynamically bound shared library
-MH_DYLINKER :: 0x7; // dynamic link editor
-MH_BUNDLE :: 0x8; // dynamically bound bundle file
-// shared library stub for static linking only, no section contents
+MH_EXECUTE :: 0x2;
+MH_FVMLIB :: 0x3;
+MH_CORE :: 0x4;
+MH_PRELOAD :: 0x5;
+MH_DYLIB :: 0x6;
+MH_DYLINKER :: 0x7;
+MH_BUNDLE :: 0x8;
 MH_DYLIB_STUB :: 0x9;
-// companion file with only debug sections
 MH_DSYM :: 0xa;
-MH_KEXT_BUNDLE :: 0xb; // `x86_64` kexts
-// a file composed of other Mach-Os to be run in the same userspace sharing a single linkedit.
+MH_KEXT_BUNDLE :: 0xb;
 MH_FILESET :: 0xc;
-MH_GPU_EXECUTE :: 0xd; // gpu program
-MH_GPU_DYLIB :: 0xe; // gpu support functions
-// Constants for the flags field of the [mach_header]
+MH_GPU_EXECUTE :: 0xd;
+MH_GPU_DYLIB :: 0xe;
 MH_NOUNDEFS :: 0x1;
-// the object file is the output of an incremental link against a base file and can't be link edited
-// again
 MH_INCRLINK :: 0x2;
-// the object file is input for the dynamic linker and can't be staticly link edited again
 MH_DYLDLINK :: 0x4;
-// the object file's undefined references are bound by the dynamic linker when loaded.
 MH_BINDATLOAD :: 0x8;
-// the file has its dynamic undefined references prebound.
 MH_PREBOUND :: 0x10;
-// the file has its read-only and read-write segments split
 MH_SPLIT_SEGS :: 0x20;
-// the shared library init routine is to be run lazily via catching memory faults to its writeable
-// segments (obsolete)
 MH_LAZY_INIT :: 0x40;
-// the image is using two-level name space bindings
 MH_TWOLEVEL :: 0x80;
-// the executable is forcing all images to use flat name space bindings
 MH_FORCE_FLAT :: 0x100;
-// this umbrella guarantees no multiple defintions of symbols in its sub-images so the two-level
-// namespace hints can always be used.
 MH_NOMULTIDEFS :: 0x200;
-// do not have dyld notify the prebinding agent about this executable
 MH_NOFIXPREBINDING :: 0x400;
-// the binary is not prebound but can have its prebinding redone. only used when [MH_PREBOUND] is
-// not set.
 MH_PREBINDABLE :: 0x800;
-// indicates that this binary binds to all two-level namespace modules of its dependent libraries.
-// only used when [MH_PREBINDABLE] and [MH_TWOLEVEL] are both set.
 MH_ALLMODSBOUND :: 0x1000;
-// safe to divide up the sections into sub-sections via symbols for dead code stripping
 MH_SUBSECTIONS_VIA_SYMBOLS :: 0x2000;
-// the binary has been canonicalized via the unprebind operation
 MH_CANONICAL :: 0x4000;
-// the final linked image contains external weak symbols
 MH_WEAK_DEFINES :: 0x8000;
-// the final linked image uses weak symbols
 MH_BINDS_TO_WEAK :: 0x10000;
-// When this bit is set, all stacks in the task will be given stack execution privilege. Only used
-// in [MH_EXECUTE] filetypes.
 MH_ALLOW_STACK_EXECUTION :: 0x20000;
-// When this bit is set, the binary declares it is safe for use in processes with uid zero
 MH_ROOT_SAFE :: 0x40000;
-// When this bit is set, the binary declares it is safe for use in processes when `issetugid()` is
-// true
 MH_SETUID_SAFE :: 0x80000;
-// When this bit is set on a dylib, the static linker does not need to examine dependent dylibs to
-// see if any are re-exported
 MH_NO_REEXPORTED_DYLIBS :: 0x100000;
-// When this bit is set, the OS will load the main executable at a random address. Only used in
-// [MH_EXECUTE] filetypes.
 MH_PIE :: 0x200000;
-// Only for use on dylibs. When linking against a dylib that has this bit set, the static linker
-// will automatically not create a [LC_LOAD_DYLIB] load command to the dylib if no symbols are being
-// referenced from the dylib.
 MH_DEAD_STRIPPABLE_DYLIB :: 0x400000;
-// Contains a section of type [S_THREAD_LOCAL_VARIABLES]
 MH_HAS_TLV_DESCRIPTORS :: 0x800000;
-// When this bit is set, the OS will run the main executable with a non-executable heap even on
-// platforms (e.g. i386) that don't require it. Only used in [MH_EXECUTE] filetypes.
 MH_NO_HEAP_EXECUTION :: 0x1000000;
-// The code was linked for use in an application extension.
 MH_APP_EXTENSION_SAFE :: 0x02000000;
-// The external symbols listed in the nlist symbol table do not include all the symbols listed in
-// the dyld info.
 MH_NLIST_OUTOFSYNC_WITH_DYLDINFO :: 0x04000000;
-// Allow `LC_MIN_VERSION_MACOS` and [LC_BUILD_VERSION] load commands with the platforms macOS,
-// macCatalyst, iOSSimulator, tvOSSimulator and watchOSSimulator.
 MH_SIM_SUPPORT :: 0x08000000;
-// main executable has no `__PAGEZERO` segment. Instead, loader (xnu) will load program high and
-// block out all memory below it.
 MH_IMPLICIT_PAGEZERO :: 0x10000000;
-// Only for use on dylibs. When this bit is set, the dylib is part of the dyld shared cache, rather
-// than loose in the filesystem.
 MH_DYLIB_IN_CACHE :: cast(u32) (0x80000000);
-// After MacOS X 10.1 when a new load command is added that is required to be understood by the
-// dynamic linker for the image to execute properly the `LC_REQ_DYLD` bit will be or'ed into the
-// load command constant. If the dynamic linker sees such a load command it it does not understand
-// will issue a "unknown load command required for execution" error and refuse to use the image.
-// Other load commands without this bit that are not understood will simply be ignored.
 LC_REQ_DYLD :: cast(u32) (0x80000000);
-// Constants for the cmd field of all load commands, the type
 LC_SEGMENT :: 0x1;
-LC_SYMTAB :: 0x2; // link-edit stab symbol table info
-LC_SYMSEG :: 0x3; // link-edit gdb symbol table info (obsolete)
-LC_THREAD :: 0x4; // thread
-LC_UNIXTHREAD :: 0x5; // unix thread (includes a stack)
-LC_LOADFVMLIB :: 0x6; // load a specified fixed VM shared library
-LC_IDFVMLIB :: 0x7; // fixed VM shared library identification
-LC_IDENT :: 0x8; // object identification info (obsolete)
-LC_FVMFILE :: 0x9; // fixed VM file inclusion (internal use)
-LC_PREPAGE :: 0xa; // prepage command (internal use)
-LC_DYSYMTAB :: 0xb; // dynamic link-edit symbol table info
-LC_LOAD_DYLIB :: 0xc; // load a dynamically linked shared library
-LC_ID_DYLIB :: 0xd; // dynamically linked shared lib ident
-LC_LOAD_DYLINKER :: 0xe; // load a dynamic linker
-LC_ID_DYLINKER :: 0xf; // dynamic linker identification
-LC_PREBOUND_DYLIB :: 0x10; // modules prebound for a dynamically
-// linked shared library
+LC_SYMTAB :: 0x2;
+LC_SYMSEG :: 0x3;
+LC_THREAD :: 0x4;
+LC_UNIXTHREAD :: 0x5;
+LC_LOADFVMLIB :: 0x6;
+LC_IDFVMLIB :: 0x7;
+LC_IDENT :: 0x8;
+LC_FVMFILE :: 0x9;
+LC_PREPAGE :: 0xa;
+LC_DYSYMTAB :: 0xb;
+LC_LOAD_DYLIB :: 0xc;
+LC_ID_DYLIB :: 0xd;
+LC_LOAD_DYLINKER :: 0xe;
+LC_ID_DYLINKER :: 0xf;
+LC_PREBOUND_DYLIB :: 0x10;
 LC_ROUTINES :: 0x11;
-LC_SUB_FRAMEWORK :: 0x12; // sub framework
-LC_SUB_UMBRELLA :: 0x13; // sub umbrella
-LC_SUB_CLIENT :: 0x14; // sub client
-LC_SUB_LIBRARY :: 0x15; // sub library
-LC_TWOLEVEL_HINTS :: 0x16; // two-level namespace lookup hints
-LC_PREBIND_CKSUM :: 0x17; // prebind checksum
-// load a dynamically linked shared library that is allowed to be missing (all symbols are weak
-// imported).
+LC_SUB_FRAMEWORK :: 0x12;
+LC_SUB_UMBRELLA :: 0x13;
+LC_SUB_CLIENT :: 0x14;
+LC_SUB_LIBRARY :: 0x15;
+LC_TWOLEVEL_HINTS :: 0x16;
+LC_PREBIND_CKSUM :: 0x17;
 LC_LOAD_WEAK_DYLIB :: cast(u32) (0x80000018);
-// 64-bit segment of this file to be mapped
 LC_SEGMENT_64 :: 0x19;
-LC_ROUTINES_64 :: 0x1a; // 64-bit image routines
-LC_UUID :: 0x1b; // the uuid
-LC_RPATH :: cast(u32) (0x8000001c); // runpath additions
-LC_CODE_SIGNATURE :: 0x1d; // local of code signature
-LC_SEGMENT_SPLIT_INFO :: 0x1e; // local of info to split segments
-LC_REEXPORT_DYLIB :: cast(u32) (0x8000001f); // load and re-export dylib
-LC_LAZY_LOAD_DYLIB :: 0x20; // delay load of dylib until first use
-LC_ENCRYPTION_INFO :: 0x21; // encrypted segment information
-LC_DYLD_INFO :: 0x22; // compressed dyld information
-LC_DYLD_INFO_ONLY :: cast(u32) (0x80000022); // compressed dyld information only
-LC_LOAD_UPWARD_DYLIB :: cast(u32) (0x80000023); // load upward dylib
-LC_VERSION_MIN_MACOSX :: 0x24; // build for MacOSX min OS version
-LC_VERSION_MIN_IPHONEOS :: 0x25; // build for iPhoneOS min OS version
-LC_FUNCTION_STARTS :: 0x26; // compressed table of function start addresses
-// string for dyld to treat like environment variable
+LC_ROUTINES_64 :: 0x1a;
+LC_UUID :: 0x1b;
+LC_RPATH :: cast(u32) (0x8000001c);
+LC_CODE_SIGNATURE :: 0x1d;
+LC_SEGMENT_SPLIT_INFO :: 0x1e;
+LC_REEXPORT_DYLIB :: cast(u32) (0x8000001f);
+LC_LAZY_LOAD_DYLIB :: 0x20;
+LC_ENCRYPTION_INFO :: 0x21;
+LC_DYLD_INFO :: 0x22;
+LC_DYLD_INFO_ONLY :: cast(u32) (0x80000022);
+LC_LOAD_UPWARD_DYLIB :: cast(u32) (0x80000023);
+LC_VERSION_MIN_MACOSX :: 0x24;
+LC_VERSION_MIN_IPHONEOS :: 0x25;
+LC_FUNCTION_STARTS :: 0x26;
 LC_DYLD_ENVIRONMENT :: 0x27;
-LC_MAIN :: cast(u32) (0x80000028); // replacement for [LC_UNIXTHREAD]
-LC_DATA_IN_CODE :: 0x29; // table of non-instructions in `__text`
-LC_SOURCE_VERSION :: 0x2A; // source version used to build binary
-LC_DYLIB_CODE_SIGN_DRS :: 0x2B; // Code signing DRs copied from linked dylibs
-LC_ENCRYPTION_INFO_64 :: 0x2C; // 64-bit encrypted segment information
-LC_LINKER_OPTION :: 0x2D; // linker options in [MH_OBJECT] files
-LC_LINKER_OPTIMIZATION_HINT :: 0x2E; // optimization hints in [MH_OBJECT] files
-LC_VERSION_MIN_TVOS :: 0x2F; // build for AppleTV min OS version
-LC_VERSION_MIN_WATCHOS :: 0x30; // build for Watch min OS version
-LC_NOTE :: 0x31; // arbitrary data included within a Mach-O file
-LC_BUILD_VERSION :: 0x32; // build for platform min OS version
-LC_DYLD_EXPORTS_TRIE :: cast(u32) (0x80000033); // used with [linkedit_data_command], payload is trie
-LC_DYLD_CHAINED_FIXUPS :: cast(u32) (0x80000034); // used with [linkedit_data_command]
-LC_FILESET_ENTRY :: cast(u32) (0x80000035); // used with [fileset_entry_command]
-LC_ATOM_INFO :: 0x36; // used with [linkedit_data_command]
-LC_FUNCTION_VARIANTS :: 0x37; // used with [linkedit_data_command]
-LC_FUNCTION_VARIANT_FIXUPS :: 0x38; // used with [linkedit_data_command]
-LC_TARGET_TRIPLE :: 0x39; // target triple used to compile
-// Constants for the flags field of the [segment_command]
+LC_MAIN :: cast(u32) (0x80000028);
+LC_DATA_IN_CODE :: 0x29;
+LC_SOURCE_VERSION :: 0x2A;
+LC_DYLIB_CODE_SIGN_DRS :: 0x2B;
+LC_ENCRYPTION_INFO_64 :: 0x2C;
+LC_LINKER_OPTION :: 0x2D;
+LC_LINKER_OPTIMIZATION_HINT :: 0x2E;
+LC_VERSION_MIN_TVOS :: 0x2F;
+LC_VERSION_MIN_WATCHOS :: 0x30;
+LC_NOTE :: 0x31;
+LC_BUILD_VERSION :: 0x32;
+LC_DYLD_EXPORTS_TRIE :: cast(u32) (0x80000033);
+LC_DYLD_CHAINED_FIXUPS :: cast(u32) (0x80000034);
+LC_FILESET_ENTRY :: cast(u32) (0x80000035);
+LC_ATOM_INFO :: 0x36;
+LC_FUNCTION_VARIANTS :: 0x37;
+LC_FUNCTION_VARIANT_FIXUPS :: 0x38;
+LC_TARGET_TRIPLE :: 0x39;
 SG_HIGHVM :: 0x1;
-// this segment is the VM that is allocated by a fixed VM library, for overlap checking in the link
-// editor
 SG_FVMLIB :: 0x2;
-// this segment has nothing that was relocated in it and nothing relocated to it, that is it maybe
-// safely replaced without relocation
 SG_NORELOC :: 0x4;
-// This segment is protected. If the segment starts at file offset 0, the first page of the segment
-// is not protected. All other pages of the segment are protected.
 SG_PROTECTED_VERSION_1 :: 0x8;
-SG_READ_ONLY :: 0x10; // This segment is made read-only after fixups
-// The flags field of a section structure is separated into two parts a section type and section
-// attributes. The section types are mutually exclusive (it can only have one type) but the section
-// attributes are not (it may have more than one attribute).
+SG_READ_ONLY :: 0x10;
 SECTION_TYPE :: 0x000000ff;
-SECTION_ATTRIBUTES :: cast(u32) (0xffffff00); // 24 section attributes
-// Constants for the type of a section
+SECTION_ATTRIBUTES :: cast(u32) (0xffffff00);
 S_REGULAR :: 0x0;
-S_ZEROFILL :: 0x1; // zero fill on demand section
-S_CSTRING_LITERALS :: 0x2; // section with only literal C strings
-S_4BYTE_LITERALS :: 0x3; // section with only 4 byte literals
-S_8BYTE_LITERALS :: 0x4; // section with only 8 byte literals
-S_LITERAL_POINTERS :: 0x5; // section with only pointers to
-// For the two types of symbol pointers sections and the symbol stubs section they have indirect
-// symbol table entries. For each of the entries in the section the indirect symbol table entries,
-// in corresponding order in the indirect symbol table, start at the index stored in the reserved1
-// field of the section structure. Since the indirect symbol table entries correspond to the entries
-// in the section the number of indirect symbol table entries is inferred from the size of the
-// section divided by the size of the entries in the section. For symbol pointers sections the size
-// of the entries in the section is 4 bytes and for symbol stubs sections the byte size of the stubs
-// is stored in the reserved2 field of the section structure.
+S_ZEROFILL :: 0x1;
+S_CSTRING_LITERALS :: 0x2;
+S_4BYTE_LITERALS :: 0x3;
+S_8BYTE_LITERALS :: 0x4;
+S_LITERAL_POINTERS :: 0x5;
 S_NON_LAZY_SYMBOL_POINTERS :: 0x6;
-// section with only lazy symbol pointers
 S_LAZY_SYMBOL_POINTERS :: 0x7;
-// section with only symbol stubs, byte size of stub in the reserved2 field
 S_SYMBOL_STUBS :: 0x8;
-// section with only function pointers for initialization
 S_MOD_INIT_FUNC_POINTERS :: 0x9;
-// section with only function pointers for termination
 S_MOD_TERM_FUNC_POINTERS :: 0xa;
-// section contains symbols that are to be coalesced
 S_COALESCED :: 0xb;
-// zero fill on demand section (that can be larger than 4 gigabytes)
 S_GB_ZEROFILL :: 0xc;
-// section with only pairs of function pointers for interposing
 S_INTERPOSING :: 0xd;
-// section with only 16 byte literals
 S_16BYTE_LITERALS :: 0xe;
-// section contains DTrace Object Format
 S_DTRACE_DOF :: 0xf;
-// section with only lazy symbol pointers to lazy loaded dylibs
 S_LAZY_DYLIB_SYMBOL_POINTERS :: 0x10;
-// Section types to support thread local variables
 S_THREAD_LOCAL_REGULAR :: 0x11;
-// template of initial values for TLVs
 S_THREAD_LOCAL_ZEROFILL :: 0x12;
-S_THREAD_LOCAL_VARIABLES :: 0x13; // TLV descriptors
-// pointers to TLV descriptors
+S_THREAD_LOCAL_VARIABLES :: 0x13;
 S_THREAD_LOCAL_VARIABLE_POINTERS :: 0x14;
-// functions to call to initialize TLV values
 S_THREAD_LOCAL_INIT_FUNCTION_POINTERS :: 0x15;
-// 32-bit offsets to initializers
 S_INIT_FUNC_OFFSETS :: 0x16;
-// Constants for the section attributes part of the flags field of a section structure.
 SECTION_ATTRIBUTES_USR :: cast(u32) (0xff000000);
-// section contains only true machine instructions
 S_ATTR_PURE_INSTRUCTIONS :: cast(u32) (0x80000000);
-// section contains coalesced symbols that are not to be in a ranlib table of contents
 S_ATTR_NO_TOC :: 0x40000000;
-// ok to strip static symbols in this section in files with the [MH_DYLDLINK] flag
 S_ATTR_STRIP_STATIC_SYMS :: 0x20000000;
-S_ATTR_NO_DEAD_STRIP :: 0x10000000; // no dead stripping
-// blocks are live if they reference live blocks
+S_ATTR_NO_DEAD_STRIP :: 0x10000000;
 S_ATTR_LIVE_SUPPORT :: 0x08000000;
-// Used with i386 code stubs written on by dyld
 S_ATTR_SELF_MODIFYING_CODE :: 0x04000000;
-// If a segment contains any sections marked with `S_ATTR_DEBUG` then all sections in that segment
-// must have this attribute. No section other than a section marked with this attribute may
-// reference the contents of this section. A section with this attribute may contain no symbols and
-// must have a section type [S_REGULAR]. The static linker will not copy section contents from
-// sections with this attribute into its output file. These sections generally contain DWARF
-// debugging info.
 S_ATTR_DEBUG :: 0x02000000;
-SECTION_ATTRIBUTES_SYS :: 0x00ffff00; // system setable attributes
-// section contains some machine instructions
+SECTION_ATTRIBUTES_SYS :: 0x00ffff00;
 S_ATTR_SOME_INSTRUCTIONS :: 0x00000400;
-// section has external relocation entries
 S_ATTR_EXT_RELOC :: 0x00000200;
-// section has local relocation entries
 S_ATTR_LOC_RELOC :: 0x00000100;
-// The currently known segment names and the section names in those segments
 SEG_PAGEZERO :: "__PAGEZERO";
-// references for [MH_EXECUTE] files
 SEG_TEXT :: "__TEXT";
-SECT_TEXT :: "__text"; // the real text part of the text
-// section no headers, and no padding
+SECT_TEXT :: "__text";
 SECT_FVMLIB_INIT0 :: "__fvmlib_init0";
-// section
 SECT_FVMLIB_INIT1 :: "__fvmlib_init1";
-// section
 SEG_DATA :: "__DATA";
-SECT_DATA :: "__data"; // the real initialized data section
-// no padding, no bss overlap
+SECT_DATA :: "__data";
 SECT_BSS :: "__bss";
-// no padding
 SECT_COMMON :: "__common";
-// allocated in by the link editor
 SEG_OBJC :: "__OBJC";
-SECT_OBJC_SYMBOLS :: "__symbol_table"; // symbol table
-SECT_OBJC_MODULES :: "__module_info"; // module information
-SECT_OBJC_STRINGS :: "__selector_strs"; // string table
-SECT_OBJC_REFS :: "__selector_refs"; // string table
-SEG_ICON :: "__ICON"; // the icon segment
-SECT_ICON_HEADER :: "__header"; // the icon headers
-SECT_ICON_TIFF :: "__tiff"; // the icons in tiff format
-SEG_LINKEDIT :: "__LINKEDIT"; // the segment containing all structs
-// FVMLIB file types only
+SECT_OBJC_SYMBOLS :: "__symbol_table";
+SECT_OBJC_MODULES :: "__module_info";
+SECT_OBJC_STRINGS :: "__selector_strs";
+SECT_OBJC_REFS :: "__selector_refs";
+SEG_ICON :: "__ICON";
+SECT_ICON_HEADER :: "__header";
+SECT_ICON_TIFF :: "__tiff";
+SEG_LINKEDIT :: "__LINKEDIT";
 SEG_UNIXSTACK :: "__UNIXSTACK";
-SEG_IMPORT :: "__IMPORT"; // the segment for the self (dyld)
+SEG_IMPORT :: "__IMPORT";
 DYLIB_USE_WEAK_LINK :: 0x01;
 DYLIB_USE_REEXPORT :: 0x02;
 DYLIB_USE_UPWARD :: 0x04;
 DYLIB_USE_DELAYED_INIT :: 0x08;
 DYLIB_USE_MARKER :: 0x1a741800;
-// An indirect symbol table entry is simply a 32bit index into the symbol table to the symbol that
-// the pointer or stub is refering to. Unless it is for a non-lazy symbol pointer section for a
-// defined symbol which strip(1) as removed. In which case it has the value `INDIRECT_SYMBOL_LOCAL`.
-// If the symbol was also absolute [INDIRECT_SYMBOL_ABS] is or'ed with that.
 INDIRECT_SYMBOL_LOCAL :: cast(u32) (0x80000000);
 INDIRECT_SYMBOL_ABS :: 0x40000000;
-// Known values for the platform field above.
 PLATFORM_UNKNOWN :: 0x0;
 PLATFORM_ANY :: cast(u32) (0xffffffff);
 PLATFORM_MACOS :: 1;
@@ -1083,12 +912,10 @@ PLATFORM_WATCHOS_EXCLAVECORE :: 21;
 PLATFORM_WATCHOS_EXCLAVEKIT :: 22;
 PLATFORM_VISIONOS_EXCLAVECORE :: 23;
 PLATFORM_VISIONOS_EXCLAVEKIT :: 24;
-// Known values for the tool field above.
 TOOL_CLANG :: 1;
 TOOL_SWIFT :: 2;
 TOOL_LD :: 3;
 TOOL_LLD :: 4;
-// values for gpu tools (1024 to 1048)
 TOOL_METAL :: 1024;
 TOOL_AIRLLD :: 1025;
 TOOL_AIRNT :: 1026;
@@ -1096,7 +923,6 @@ TOOL_AIRNT_PLUGIN :: 1027;
 TOOL_AIRPACK :: 1028;
 TOOL_GPUARCHIVER :: 1031;
 TOOL_METAL_FRAMEWORK :: 1032;
-// The following are used to encode rebasing information
 REBASE_TYPE_POINTER :: 1;
 REBASE_TYPE_TEXT_ABSOLUTE32 :: 2;
 REBASE_TYPE_TEXT_PCREL32 :: 3;
@@ -1111,7 +937,6 @@ REBASE_OPCODE_DO_REBASE_IMM_TIMES :: 0x50;
 REBASE_OPCODE_DO_REBASE_ULEB_TIMES :: 0x60;
 REBASE_OPCODE_DO_REBASE_ADD_ADDR_ULEB :: 0x70;
 REBASE_OPCODE_DO_REBASE_ULEB_TIMES_SKIPPING_ULEB :: 0x80;
-// The following are used to encode binding information
 BIND_TYPE_POINTER :: 1;
 BIND_TYPE_TEXT_ABSOLUTE32 :: 2;
 BIND_TYPE_TEXT_PCREL32 :: 3;
@@ -1139,7 +964,6 @@ BIND_OPCODE_DO_BIND_ULEB_TIMES_SKIPPING_ULEB :: 0xC0;
 BIND_OPCODE_THREADED :: 0xD0;
 BIND_SUBOPCODE_THREADED_SET_BIND_ORDINAL_TABLE_SIZE_ULEB :: 0x00;
 BIND_SUBOPCODE_THREADED_APPLY :: 0x01;
-// The following are used on the flags byte of a terminal node in the export information.
 EXPORT_SYMBOL_FLAGS_KIND_MASK :: 0x03;
 EXPORT_SYMBOL_FLAGS_KIND_REGULAR :: 0x00;
 EXPORT_SYMBOL_FLAGS_KIND_THREAD_LOCAL :: 0x01;
@@ -1153,7 +977,6 @@ DICE_KIND_JUMP_TABLE8 :: 0x0002;
 DICE_KIND_JUMP_TABLE16 :: 0x0003;
 DICE_KIND_JUMP_TABLE32 :: 0x0004;
 DICE_KIND_ABS_JUMP_TABLE32 :: 0x0005;
-// This has to always be defined in the header due to limitations in `define_target_os_macros`
 TARGET_OS_RTKIT :: 0x0;
 TARGET_RT_LITTLE_ENDIAN :: 1;
 TARGET_RT_BIG_ENDIAN :: 0x0;
@@ -1195,108 +1018,93 @@ API_TO_BE_DEPRECATED_TVOS :: 100000;
 API_TO_BE_DEPRECATED_WATCHOS :: 100000;
 API_TO_BE_DEPRECATED_DRIVERKIT :: 100000;
 API_TO_BE_DEPRECATED_VISIONOS :: 100000;
-MFSNAMELEN :: 15; // length of fs type name, not inc. null
-MFSTYPENAMELEN :: 16; // length of fs type name including null
-MNAMELEN :: MAXPATHLEN; // length of buffer for returned name
-MNT_EXT_ROOT_DATA_VOL :: 0x00000001; // Data volume of root volume group
-MNT_EXT_FSKIT :: 0x00000002; // this is an FSKit mount
-MNT_RDONLY :: 0x00000001; // read only filesystem
-MNT_SYNCHRONOUS :: 0x00000002; // file system written synchronously
-MNT_NOEXEC :: 0x00000004; // can't exec from filesystem
-MNT_NOSUID :: 0x00000008; // don't honor setuid bits on fs
-MNT_NODEV :: 0x00000010; // don't interpret special files
-MNT_UNION :: 0x00000020; // union with underlying filesystem
-MNT_ASYNC :: 0x00000040; // file system written asynchronously
-MNT_CPROTECT :: 0x00000080; // file system supports content protection
-MNT_EXPORTED :: 0x00000100; // file system is exported
-// Denotes storage which can be removed from the system by the user.
+MFSNAMELEN :: 15;
+MFSTYPENAMELEN :: 16;
+MNAMELEN :: MAXPATHLEN;
+MNT_EXT_ROOT_DATA_VOL :: 0x00000001;
+MNT_EXT_FSKIT :: 0x00000002;
+MNT_RDONLY :: 0x00000001;
+MNT_SYNCHRONOUS :: 0x00000002;
+MNT_NOEXEC :: 0x00000004;
+MNT_NOSUID :: 0x00000008;
+MNT_NODEV :: 0x00000010;
+MNT_UNION :: 0x00000020;
+MNT_ASYNC :: 0x00000040;
+MNT_CPROTECT :: 0x00000080;
+MNT_EXPORTED :: 0x00000100;
 MNT_REMOVABLE :: 0x00000200;
-MNT_QUARANTINE :: 0x00000400; // file system is quarantined
-MNT_LOCAL :: 0x00001000; // filesystem is stored locally
-MNT_QUOTA :: 0x00002000; // quotas are enabled on filesystem
-MNT_ROOTFS :: 0x00004000; // identifies the root filesystem
-MNT_DOVOLFS :: 0x00008000; // FS supports volfs (deprecated flag in Mac OS X 10.5)
-MNT_DONTBROWSE :: 0x00100000; // file system is not appropriate path to user data
-MNT_IGNORE_OWNERSHIP :: 0x00200000; // VFS will ignore ownership information on filesystem objects
-MNT_AUTOMOUNTED :: 0x00400000; // filesystem was mounted by automounter
-MNT_JOURNALED :: 0x00800000; // filesystem is journaled
-MNT_NOUSERXATTR :: 0x01000000; // Don't allow user extended attributes
-MNT_DEFWRITE :: 0x02000000; // filesystem should defer writes
-MNT_MULTILABEL :: 0x04000000; // MAC support for individual labels
-MNT_NOFOLLOW :: 0x08000000; // don't follow symlink when resolving mount point
-MNT_NOATIME :: 0x10000000; // disable update of file access time
-MNT_SNAPSHOT :: 0x40000000; // The mount is a snapshot
-MNT_STRICTATIME :: cast(u32) (0x80000000); // enable strict update of file access time
-// backwards compatibility only
+MNT_QUARANTINE :: 0x00000400;
+MNT_LOCAL :: 0x00001000;
+MNT_QUOTA :: 0x00002000;
+MNT_ROOTFS :: 0x00004000;
+MNT_DOVOLFS :: 0x00008000;
+MNT_DONTBROWSE :: 0x00100000;
+MNT_IGNORE_OWNERSHIP :: 0x00200000;
+MNT_AUTOMOUNTED :: 0x00400000;
+MNT_JOURNALED :: 0x00800000;
+MNT_NOUSERXATTR :: 0x01000000;
+MNT_DEFWRITE :: 0x02000000;
+MNT_MULTILABEL :: 0x04000000;
+MNT_NOFOLLOW :: 0x08000000;
+MNT_NOATIME :: 0x10000000;
+MNT_SNAPSHOT :: 0x40000000;
+MNT_STRICTATIME :: cast(u32) (0x80000000);
 MNT_UNKNOWNPERMISSIONS :: MNT_IGNORE_OWNERSHIP;
-// XXX I think that this could now become (~([MNT_CMDFLAGS])) but the 'mount' program may need
-// changing to handle this.
 MNT_VISFLAGMASK :: cast(u32) (0xdff0f7ff);
-MNT_UPDATE :: 0x00010000; // not a real mount, just an update
-MNT_NOBLOCK :: 0x00020000; // don't block unmount if not responding
-MNT_RELOAD :: 0x00040000; // reload filesystem data
-MNT_FORCE :: 0x00080000; // force unmount or readonly change
+MNT_UPDATE :: 0x00010000;
+MNT_NOBLOCK :: 0x00020000;
+MNT_RELOAD :: 0x00040000;
+MNT_FORCE :: 0x00080000;
 MNT_CMDFLAGS :: MNT_UPDATE | MNT_NOBLOCK | MNT_RELOAD | MNT_FORCE;
-VFS_GENERIC :: 0x0; // generic filesystem information
-VFS_NUMMNTOPS :: 1; // int: total num of vfs mount/unmount operations
-VFS_MAXTYPENUM :: 1; // int: highest defined filesystem type
-// struct: vfsconf for filesystem given as next argument
+VFS_GENERIC :: 0x0;
+VFS_NUMMNTOPS :: 1;
+VFS_MAXTYPENUM :: 1;
 VFS_CONF :: 2;
-MNT_WAIT :: 1; // synchronized I/O file integrity completion
-MNT_NOWAIT :: 2; // start all I/O, but do not wait for it
-MNT_DWAIT :: 4; // synchronized I/O data integrity completion
-// vfsidctl API version.
+MNT_WAIT :: 1;
+MNT_NOWAIT :: 2;
+MNT_DWAIT :: 4;
 VFS_CTL_VERS1 :: 0x01;
-VFS_CTL_OSTATFS :: 0x00010001; // old legacy statfs
-VFS_CTL_UMOUNT :: 0x00010002; // unmount
-VFS_CTL_QUERY :: 0x00010003; // anything wrong? (vfsquery)
-VFS_CTL_NEWADDR :: 0x00010004; // reconnect to new address
-VFS_CTL_TIMEO :: 0x00010005; // set timeout for vfs notification
-VFS_CTL_NOLOCKS :: 0x00010006; // disable file locking
-VFS_CTL_SADDR :: 0x00010007; // get server address
-VFS_CTL_DISC :: 0x00010008; // server disconnected
-VFS_CTL_SERVERINFO :: 0x00010009; // information about fs server
-VFS_CTL_NSTATUS :: 0x0001000A; // netfs mount status
-VFS_CTL_STATFS64 :: 0x0001000B; // statfs64
+VFS_CTL_OSTATFS :: 0x00010001;
+VFS_CTL_UMOUNT :: 0x00010002;
+VFS_CTL_QUERY :: 0x00010003;
+VFS_CTL_NEWADDR :: 0x00010004;
+VFS_CTL_TIMEO :: 0x00010005;
+VFS_CTL_NOLOCKS :: 0x00010006;
+VFS_CTL_SADDR :: 0x00010007;
+VFS_CTL_DISC :: 0x00010008;
+VFS_CTL_SERVERINFO :: 0x00010009;
+VFS_CTL_NSTATUS :: 0x0001000A;
+VFS_CTL_STATFS64 :: 0x0001000B;
 VFS_CTL_STATFS :: VFS_CTL_STATFS64;
-VQ_NOTRESP :: 0x0001; // server down
-VQ_NEEDAUTH :: 0x0002; // server bad auth
-VQ_LOWDISK :: 0x0004; // we're low on space
-VQ_MOUNT :: 0x0008; // new filesystem arrived
-VQ_UNMOUNT :: 0x0010; // filesystem has left
-VQ_DEAD :: 0x0020; // filesystem is dead, needs force unmount
-VQ_ASSIST :: 0x0040; // filesystem needs assistance from external program
-VQ_NOTRESPLOCK :: 0x0080; // server lockd down
-VQ_UPDATE :: 0x0100; // filesystem information has changed
-VQ_VERYLOWDISK :: 0x0200; // file system has *very* little disk space left
-VQ_SYNCEVENT :: 0x0400; // a sync just happened (not set by kernel starting Mac OS X 10.9)
-VQ_SERVEREVENT :: 0x0800; // server issued notification/warning
-VQ_QUOTA :: 0x1000; // a user quota has been hit
-VQ_NEARLOWDISK :: 0x2000; // Above lowdisk and below desired disk space
-VQ_DESIRED_DISK :: 0x4000; // the desired disk space
-VQ_FREE_SPACE_CHANGE :: 0x8000; // free disk space has significantly changed
-VQ_PURGEABLE_SPACE_CHANGE :: 0x10000; // purgeable disk space has significantly changed
-VQ_FLAG20000 :: 0x20000; // placeholder
-// Generic file handle
+VQ_NOTRESP :: 0x0001;
+VQ_NEEDAUTH :: 0x0002;
+VQ_LOWDISK :: 0x0004;
+VQ_MOUNT :: 0x0008;
+VQ_UNMOUNT :: 0x0010;
+VQ_DEAD :: 0x0020;
+VQ_ASSIST :: 0x0040;
+VQ_NOTRESPLOCK :: 0x0080;
+VQ_UPDATE :: 0x0100;
+VQ_VERYLOWDISK :: 0x0200;
+VQ_SYNCEVENT :: 0x0400;
+VQ_SERVEREVENT :: 0x0800;
+VQ_QUOTA :: 0x1000;
+VQ_NEARLOWDISK :: 0x2000;
+VQ_DESIRED_DISK :: 0x4000;
+VQ_FREE_SPACE_CHANGE :: 0x8000;
+VQ_PURGEABLE_SPACE_CHANGE :: 0x10000;
+VQ_FLAG20000 :: 0x20000;
 NFS_MAX_FH_SIZE :: NFSV4_MAX_FH_SIZE;
 NFSV4_MAX_FH_SIZE :: 128;
 NFSV3_MAX_FH_SIZE :: 64;
 NFSV2_MAX_FH_SIZE :: 32;
-// Cryptex authentication
-//
-// **Note:** these 2 enums are used in conjunction, `graftdmg_type` is used for authentication while
-// grafting cryptexes and `cryptex_auth_type` is currently used for authentication while mounting
-// generic cryptexes. We need to make sure we do not use the reserved values in each for a new
-// authentication type.
-//
-// bump up the version for any change that has kext dependency
 CRYPTEX_AUTH_STRUCT_VERSION :: 2;
-ST_RDONLY :: 0x00000001; // Read-only file system
-ST_NOSUID :: 0x00000002; // Does not honor setuid/setgid
-CLONE_NOFOLLOW :: 0x0001; // Don't follow symbolic links
-CLONE_NOOWNERCOPY :: 0x0002; // Don't copy ownership information from source
-CLONE_ACL :: 0x0004; // Copy access control lists from source
-CLONE_NOFOLLOW_ANY :: 0x0008; // Don't follow any symbolic links in the path
+ST_RDONLY :: 0x00000001;
+ST_NOSUID :: 0x00000002;
+CLONE_NOFOLLOW :: 0x0001;
+CLONE_NOOWNERCOPY :: 0x0002;
+CLONE_ACL :: 0x0004;
+CLONE_NOFOLLOW_ANY :: 0x0008;
 COPYFILE_STATE_SRC_FD :: 1;
 COPYFILE_STATE_SRC_FILENAME :: 2;
 COPYFILE_STATE_DST_FD :: 3;
@@ -1316,7 +1124,6 @@ COPYFILE_STATE_PRESERVE_SUID :: 16;
 COPYFILE_STATE_RECURSIVE_SRC_FTSENT :: 17;
 COPYFILE_STATE_FORBID_DST_EXISTING_SYMLINKS :: 18;
 COPYFILE_DISABLE_VAR :: "COPYFILE_DISABLE";
-// flags for copyfile
 COPYFILE_ACL :: 1 << 0x0;
 COPYFILE_STAT :: 1 << 1;
 COPYFILE_XATTR :: 1 << 2;
@@ -1324,13 +1131,13 @@ COPYFILE_DATA :: 1 << 3;
 COPYFILE_SECURITY :: COPYFILE_STAT | COPYFILE_ACL;
 COPYFILE_METADATA :: COPYFILE_SECURITY | COPYFILE_XATTR;
 COPYFILE_ALL :: COPYFILE_METADATA | COPYFILE_DATA;
-COPYFILE_RECURSIVE :: 1 << 15; // Descend into hierarchies
-COPYFILE_CHECK :: 1 << 16; // return flags for xattr or acls if set
-COPYFILE_EXCL :: 1 << 17; // fail if destination exists
-COPYFILE_NOFOLLOW_SRC :: 1 << 18; // don't follow if source is a symlink
-COPYFILE_NOFOLLOW_DST :: 1 << 19; // don't follow if dst is a symlink
-COPYFILE_MOVE :: 1 << 20; // unlink src after copy
-COPYFILE_UNLINK :: 1 << 21; // unlink dst before copy
+COPYFILE_RECURSIVE :: 1 << 15;
+COPYFILE_CHECK :: 1 << 16;
+COPYFILE_EXCL :: 1 << 17;
+COPYFILE_NOFOLLOW_SRC :: 1 << 18;
+COPYFILE_NOFOLLOW_DST :: 1 << 19;
+COPYFILE_MOVE :: 1 << 20;
+COPYFILE_UNLINK :: 1 << 21;
 COPYFILE_NOFOLLOW :: COPYFILE_NOFOLLOW_SRC | COPYFILE_NOFOLLOW_DST;
 COPYFILE_PACK :: 1 << 22;
 COPYFILE_UNPACK :: 1 << 23;
@@ -1353,37 +1160,31 @@ COPYFILE_PROGRESS :: 4;
 COPYFILE_CONTINUE :: 0x0;
 COPYFILE_SKIP :: 1;
 COPYFILE_QUIT :: 2;
-// Mode bits
 IPC_CREAT :: 0x200;
-IPC_EXCL :: 0x400; // Fail if key exists
-IPC_NOWAIT :: 0x800; // Error if request must wait
-// Keys
+IPC_EXCL :: 0x400;
+IPC_NOWAIT :: 0x800;
 IPC_PRIVATE :: cast(s32) 0x0;
-// Control commands
 IPC_RMID :: 0x0;
-IPC_SET :: 1; // Set options
-IPC_STAT :: 2; // Get options
-// common mode bits
+IPC_SET :: 1;
+IPC_STAT :: 2;
 IPC_R :: 0x100;
-IPC_W :: 0x80; // Write/alter permission
-IPC_M :: 0x1000; // Modify control info permission
-GETNCNT :: 3; // `[XSI]` Return the value of semncnt {READ}
-GETPID :: 4; // `[XSI]` Return the value of sempid {READ}
-GETVAL :: 5; // `[XSI]` Return the value of semval {READ}
-GETALL :: 6; // `[XSI]` Return semvals into arg.array {READ}
-GETZCNT :: 7; // `[XSI]` Return the value of semzcnt {READ}
-SETVAL :: 8; // `[XSI]` Set the value of semval to arg.val {ALTER}
-SETALL :: 9; // `[XSI]` Set semvals from arg.array {ALTER}
-SEM_UNDO :: 0x1000; // `[XSI]` Set up adjust on exit entry
-SEM_A :: 0x80; // alter permission
-SEM_R :: 0x100; // read permission
-SHM_RDONLY :: 0x1000; // `[XSI]` Attach read-only (else read-write)
-SHM_RND :: 0x2000; // `[XSI]` Round attach address to SHMLBA
-// "official" access mode definitions; somewhat braindead since you have to specify (`SHM_*` >> 3)
-// for group and (`SHM_*` >> 6) for world permissions
+IPC_W :: 0x80;
+IPC_M :: 0x1000;
+GETNCNT :: 3;
+GETPID :: 4;
+GETVAL :: 5;
+GETALL :: 6;
+GETZCNT :: 7;
+SETVAL :: 8;
+SETALL :: 9;
+SEM_UNDO :: 0x1000;
+SEM_A :: 0x80;
+SEM_R :: 0x100;
+SHM_RDONLY :: 0x1000;
+SHM_RND :: 0x2000;
 SHM_R :: IPC_R;
 SHM_W :: IPC_W;
-MSG_NOERROR :: 0x1000; // `[XSI]` No error if big message
+MSG_NOERROR :: 0x1000;
 __DARWIN_ACL_READ_DATA :: 1 << 1;
 __DARWIN_ACL_LIST_DIRECTORY :: __DARWIN_ACL_READ_DATA;
 __DARWIN_ACL_WRITE_DATA :: 1 << 2;
@@ -1410,278 +1211,212 @@ __DARWIN_ACL_ENTRY_DIRECTORY_INHERIT :: 1 << 6;
 __DARWIN_ACL_ENTRY_LIMIT_INHERIT :: 1 << 7;
 __DARWIN_ACL_ENTRY_ONLY_INHERIT :: 1 << 8;
 __DARWIN_ACL_FLAG_NO_INHERIT :: 1 << 17;
-// Implementation constants.
-//
-// The `ACL_TYPE_EXTENDED` binary format permits 169 entries plus the ACL header in a page. Give
-// ourselves some room to grow; this limit is arbitrary.
 ACL_MAX_ENTRIES :: 128;
-XATTR_NOFOLLOW :: 0x0001; // Don't follow symbolic links
-XATTR_CREATE :: 0x0002; // set the value, fail if attr already exists
-XATTR_REPLACE :: 0x0004; // set the value, fail if attr does not exist
-// Set this to bypass authorization checking (eg. if doing auth-related work)
+XATTR_NOFOLLOW :: 0x0001;
+XATTR_CREATE :: 0x0002;
+XATTR_REPLACE :: 0x0004;
 XATTR_NOSECURITY :: 0x0008;
-// Set this to bypass the default extended attribute file (dot-underscore file)
 XATTR_NODEFAULT :: 0x0010;
-// option for f/getxattr() and f/listxattr() to expose the HFS Compression extended attributes
 XATTR_SHOWCOMPRESSION :: 0x0020;
-XATTR_NOFOLLOW_ANY :: 0x0040; // Don't follow any symbolic links in the path
+XATTR_NOFOLLOW_ANY :: 0x0040;
 XATTR_MAXNAMELEN :: 127;
-// See the `ATTR_CMN_FNDRINFO` section of getattrlist(2) for details on FinderInfo
 XATTR_FINDERINFO_NAME :: "com.apple.FinderInfo";
 XATTR_RESOURCEFORK_NAME :: "com.apple.ResourceFork";
 _PATH_LOG :: "/var/run/syslog";
-// priorities/facilities are encoded into a single 32-bit quantity, where the bottom 3 bits are the
-// priority (0-7) and the top 28 bits are the facility (0-big number). Both the priorities and the
-// facilities map roughly one-to-one to strings in the syslogd(8) source code. This mapping is
-// included in this file.
-//
-// priorities (these are ordered)
 LOG_EMERG :: 0x0;
-LOG_ALERT :: 1; // action must be taken immediately
-LOG_CRIT :: 2; // critical conditions
-LOG_ERR :: 3; // error conditions
-LOG_WARNING :: 4; // warning conditions
-LOG_NOTICE :: 5; // normal but significant condition
-LOG_INFO :: 6; // informational
-LOG_DEBUG :: 7; // debug-level messages
-LOG_PRIMASK :: 0x07; // mask to extract priority part (internal)
-// facility codes
+LOG_ALERT :: 1;
+LOG_CRIT :: 2;
+LOG_ERR :: 3;
+LOG_WARNING :: 4;
+LOG_NOTICE :: 5;
+LOG_INFO :: 6;
+LOG_DEBUG :: 7;
+LOG_PRIMASK :: 0x07;
 LOG_KERN :: 0x0 << 3;
-LOG_USER :: 1 << 3; // random user-level messages
-LOG_MAIL :: 2 << 3; // mail system
-LOG_DAEMON :: 3 << 3; // system daemons
-LOG_AUTH :: 4 << 3; // authorization messages
-LOG_SYSLOG :: 5 << 3; // messages generated internally by syslogd
-LOG_LPR :: 6 << 3; // line printer subsystem
-LOG_NEWS :: 7 << 3; // network news subsystem
-LOG_UUCP :: 8 << 3; // UUCP subsystem
-LOG_CRON :: 9 << 3; // clock daemon
-LOG_AUTHPRIV :: 10 << 3; // authorization messages (private)
-// event logging.
+LOG_USER :: 1 << 3;
+LOG_MAIL :: 2 << 3;
+LOG_DAEMON :: 3 << 3;
+LOG_AUTH :: 4 << 3;
+LOG_SYSLOG :: 5 << 3;
+LOG_LPR :: 6 << 3;
+LOG_NEWS :: 7 << 3;
+LOG_UUCP :: 8 << 3;
+LOG_CRON :: 9 << 3;
+LOG_AUTHPRIV :: 10 << 3;
 LOG_FTP :: 11 << 3;
-// #define `LOG_NTP` (12<<3) /* NTP subsystem #define `LOG_SECURITY` (13<<3) /* security subsystems
-// (firewalling, etc.) #define `LOG_CONSOLE` (14<<3) /* /dev/console output
 LOG_NETINFO :: 12 << 3;
-LOG_REMOTEAUTH :: 13 << 3; // remote authentication/authorization
-LOG_INSTALL :: 14 << 3; // installer subsystem
-LOG_RAS :: 15 << 3; // Remote Access Service (VPN / PPP)
-// other codes through 15 reserved for system use
+LOG_REMOTEAUTH :: 13 << 3;
+LOG_INSTALL :: 14 << 3;
+LOG_RAS :: 15 << 3;
 LOG_LOCAL0 :: 16 << 3;
-LOG_LOCAL1 :: 17 << 3; // reserved for local use
-LOG_LOCAL2 :: 18 << 3; // reserved for local use
-LOG_LOCAL3 :: 19 << 3; // reserved for local use
-LOG_LOCAL4 :: 20 << 3; // reserved for local use
-LOG_LOCAL5 :: 21 << 3; // reserved for local use
-LOG_LOCAL6 :: 22 << 3; // reserved for local use
-LOG_LOCAL7 :: 23 << 3; // reserved for local use
-LOG_LAUNCHD :: 24 << 3; // launchd - general bootstrap daemon
-LOG_NFACILITIES :: 25; // current number of facilities
-LOG_FACMASK :: 0x03f8; // mask to extract facility part
-// Option flags for openlog.
-//
-// [LOG_ODELAY] no longer does anything. [LOG_NDELAY] is the inverse of what it used to be.
+LOG_LOCAL1 :: 17 << 3;
+LOG_LOCAL2 :: 18 << 3;
+LOG_LOCAL3 :: 19 << 3;
+LOG_LOCAL4 :: 20 << 3;
+LOG_LOCAL5 :: 21 << 3;
+LOG_LOCAL6 :: 22 << 3;
+LOG_LOCAL7 :: 23 << 3;
+LOG_LAUNCHD :: 24 << 3;
+LOG_NFACILITIES :: 25;
+LOG_FACMASK :: 0x03f8;
 LOG_PID :: 0x01;
-LOG_CONS :: 0x02; // log on the console if errors in sending
-LOG_ODELAY :: 0x04; // delay open until first [syslog] (default)
-LOG_NDELAY :: 0x08; // don't delay open
-LOG_NOWAIT :: 0x10; // don't wait for console forks: DEPRECATED
-LOG_PERROR :: 0x20; // log to stderr as well
+LOG_CONS :: 0x02;
+LOG_ODELAY :: 0x04;
+LOG_NDELAY :: 0x08;
+LOG_NOWAIT :: 0x10;
+LOG_PERROR :: 0x20;
 UL_GETFSIZE :: 1;
 UL_SETFSIZE :: 2;
-EX_OK :: 0x0; // successful termination
-EX__BASE :: 64; // base value for error messages
-EX_USAGE :: 64; // command line usage error
-EX_DATAERR :: 65; // data format error
-EX_NOINPUT :: 66; // cannot open input
-EX_NOUSER :: 67; // addressee unknown
-EX_NOHOST :: 68; // host name unknown
-EX_UNAVAILABLE :: 69; // service unavailable
-EX_SOFTWARE :: 70; // internal software error
-EX_OSERR :: 71; // system error (e.g., can't fork)
-EX_OSFILE :: 72; // critical OS file missing
-EX_CANTCREAT :: 73; // can't create (user) output file
-EX_IOERR :: 74; // input/output error
-EX_TEMPFAIL :: 75; // temp failure; user is invited to retry
-EX_PROTOCOL :: 76; // remote error in protocol
-EX_NOPERM :: 77; // permission denied
-EX_CONFIG :: 78; // configuration error
-EX__MAX :: 78; // maximum listed value
-// none of the requested operations could be canceled since they are already complete.
+EX_OK :: 0x0;
+EX__BASE :: 64;
+EX_USAGE :: 64;
+EX_DATAERR :: 65;
+EX_NOINPUT :: 66;
+EX_NOUSER :: 67;
+EX_NOHOST :: 68;
+EX_UNAVAILABLE :: 69;
+EX_SOFTWARE :: 70;
+EX_OSERR :: 71;
+EX_OSFILE :: 72;
+EX_CANTCREAT :: 73;
+EX_IOERR :: 74;
+EX_TEMPFAIL :: 75;
+EX_PROTOCOL :: 76;
+EX_NOPERM :: 77;
+EX_CONFIG :: 78;
+EX__MAX :: 78;
 AIO_ALLDONE :: 0x1;
-// all requested operations have been canceled
 AIO_CANCELED :: 0x2;
-// some of the requested operations could not be canceled since they are in progress
 AIO_NOTCANCELED :: 0x4;
-// [lio_listio] operation options
 LIO_NOP :: 0x0;
-LIO_READ :: 0x1; // option requesting a read
-LIO_WRITE :: 0x2; // option requesting a write
-// A [lio_listio] synchronization operation indicating that the calling thread is to continue
-// execution while the [lio_listio] operation is being performed, and no notification is given when
-// the operation is complete
+LIO_READ :: 0x1;
+LIO_WRITE :: 0x2;
 LIO_NOWAIT :: 0x1;
-// A [lio_listio] synchronization operation indicating that the calling thread is to suspend until
-// the [lio_listio] operation is complete.
 LIO_WAIT :: 0x2;
-// Maximum number of operations in single [lio_listio] call
 AIO_LISTIO_MAX :: 16;
-TMAGIC :: "ustar"; // ustar and a null
+TMAGIC :: "ustar";
 TMAGLEN :: 6;
-TVERSION :: "00"; // 00 and no null
+TVERSION :: "00";
 TVERSLEN :: 2;
-REGTYPE :: 48; // Regular file
-AREGTYPE :: 0; // Regular file
-LNKTYPE :: 49; // Link
-SYMTYPE :: 50; // Reserved
-CHRTYPE :: 51; // Character special
-BLKTYPE :: 52; // Block special
-DIRTYPE :: 53; // Directory
-FIFOTYPE :: 54; // FIFO special
-CONTTYPE :: 55; // Reserved
-TSUID :: 0x800; // Set UID on execution
-TSGID :: 0x400; // Set GID on execution
-TSVTX :: 0x200; // Reserved
-TUREAD :: 0x100; // Read by owner
-TUWRITE :: 0x80; // Write by owner
-TUEXEC :: 0x40; // Execute/Search by owner
-TGREAD :: 0x20; // Read by group
-TGWRITE :: 0x10; // Write by group
-TGEXEC :: 0x8; // Execute/Search by group
-TOREAD :: 0x4; // Read by other
-TOWRITE :: 0x2; // Write by other
-TOEXEC :: 0x1; // Execute/Search by other
-C_ISSOCK :: 0xc000; // Socket.
-C_ISLNK :: 0xa000; // Symbolic link.
-C_ISCTG :: 0x9000; // Reserved.
-C_ISREG :: 0x8000; // Regular file.
-C_ISBLK :: 0x6000; // Block special.
-C_ISDIR :: 0x4000; // Directory.
-C_ISCHR :: 0x2000; // Character special.
-C_ISFIFO :: 0x1000; // FIFO.
-C_ISUID :: 0x800; // Set user ID.
-C_ISGID :: 0x400; // Set group ID.
-C_ISVTX :: 0x200; // On directories, restricted deletion flag.
-C_IRUSR :: 0x100; // Read by owner.
-C_IWUSR :: 0x80; // Write by owner.
-C_IXUSR :: 0x40; // Execute by owner.
-C_IRGRP :: 0x20; // Read by group.
-C_IWGRP :: 0x10; // Write by group.
-C_IXGRP :: 0x8; // Execute by group.
-C_IROTH :: 0x4; // Read by others.
-C_IWOTH :: 0x2; // Write by others.
-C_IXOTH :: 0x1; // Execute by others.
+REGTYPE :: 48;
+AREGTYPE :: 0;
+LNKTYPE :: 49;
+SYMTYPE :: 50;
+CHRTYPE :: 51;
+BLKTYPE :: 52;
+DIRTYPE :: 53;
+FIFOTYPE :: 54;
+CONTTYPE :: 55;
+TSUID :: 0x800;
+TSGID :: 0x400;
+TSVTX :: 0x200;
+TUREAD :: 0x100;
+TUWRITE :: 0x80;
+TUEXEC :: 0x40;
+TGREAD :: 0x20;
+TGWRITE :: 0x10;
+TGEXEC :: 0x8;
+TOREAD :: 0x4;
+TOWRITE :: 0x2;
+TOEXEC :: 0x1;
+C_ISSOCK :: 0xc000;
+C_ISLNK :: 0xa000;
+C_ISCTG :: 0x9000;
+C_ISREG :: 0x8000;
+C_ISBLK :: 0x6000;
+C_ISDIR :: 0x4000;
+C_ISCHR :: 0x2000;
+C_ISFIFO :: 0x1000;
+C_ISUID :: 0x800;
+C_ISGID :: 0x400;
+C_ISVTX :: 0x200;
+C_IRUSR :: 0x100;
+C_IWUSR :: 0x80;
+C_IXUSR :: 0x40;
+C_IRGRP :: 0x20;
+C_IWGRP :: 0x10;
+C_IXGRP :: 0x8;
+C_IROTH :: 0x4;
+C_IWOTH :: 0x2;
+C_IXOTH :: 0x1;
 MAGIC :: "070707";
-MM_HARD :: 0x0001; // ...hardware.
-MM_SOFT :: 0x0002; // ...software.
-MM_FIRM :: 0x0004; // ...firmware.
-MM_APPL :: 0x0010; // ...application.
-MM_UTIL :: 0x0020; // ...utility.
-MM_OPSYS :: 0x0040; // ...operating system.
-MM_PRINT :: 0x0100; // ...standard error.
-MM_CONSOLE :: 0x0200; // ...system console.
-MM_RECOVER :: 0x1000; // Recoverable error.
-MM_NRECOV :: 0x2000; // Non-recoverable error.
-MM_NOSEV :: 0x0; // No severity level provided.
-MM_HALT :: 1; // Error causing application to halt.
-MM_ERROR :: 2; // Non-fault fault.
-MM_WARNING :: 3; // Unusual non-error condition.
-MM_INFO :: 4; // Informative message.
-// Null options.
+MM_HARD :: 0x0001;
+MM_SOFT :: 0x0002;
+MM_FIRM :: 0x0004;
+MM_APPL :: 0x0010;
+MM_UTIL :: 0x0020;
+MM_OPSYS :: 0x0040;
+MM_PRINT :: 0x0100;
+MM_CONSOLE :: 0x0200;
+MM_RECOVER :: 0x1000;
+MM_NRECOV :: 0x2000;
+MM_NOSEV :: 0x0;
+MM_HALT :: 1;
+MM_ERROR :: 2;
+MM_WARNING :: 3;
+MM_INFO :: 4;
 MM_NULLLBL :: cast(*u8) 0x0;
 MM_NULLSEV :: 0x0;
 MM_NULLMC :: 0x0;
 MM_NULLTXT :: cast(*u8) 0x0;
 MM_NULLACT :: cast(*u8) 0x0;
 MM_NULLTAG :: cast(*u8) 0x0;
-MM_OK :: 0x0; // Success.
-MM_NOMSG :: 1; // Failed to output to stderr.
-MM_NOCON :: 2; // Failed to output to console.
-MM_NOTOK :: 3; // Failed to output anything.
+MM_OK :: 0x0;
+MM_NOMSG :: 1;
+MM_NOCON :: 2;
+MM_NOTOK :: 3;
 printf :: (unknown0: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libc;
 ctermid :: (unknown0: *u8) -> *u8 #c_call #foreign libc;
 gethostuuid :: (unknown0: uuid_t, unknown1: *timespec) -> s32 #c_call #foreign libc;
 
-// Each subsystem defined by sysctl defines a list of variables for that subsystem. Each name is
-// either a node with further levels defined below it, or it is a leaf of some particular type given
-// below. Each sysctl level defines a set of name/type pairs to be used by sysctl(1) in manipulating
-// the subsystem.
-//
-// When declaring new sysctl names, use the [CTLFLAG_LOCKED] flag in the type to indicate that all
-// necessary locking will be handled within the sysctl.
-//
-// Any sysctl defined without [CTLFLAG_LOCKED] is considered legacy and will be protected by a
-// global mutex.
-//
-// **Note:** This is not optimal, so it is best to handle locking yourself, if you are able to do
-// so. A simple design pattern for use to avoid in a single function known to potentially be in the
-// paging path ot doing a DMA to physical memory in a user space process is:
-//
-// ```c
-// 			lock
-// 			perform operation vs. local buffer
-// 			unlock
-// 			SYSCTL_OUT(rey, local buffer, length)
-//
-// 		...this assumes you are not using a deep call graph
-// 		or are unable to pass a local buffer address as a
-// 		parameter into your deep call graph.
-//
-// 		Note that very large user buffers can fail the wire
-// 		if to do so would require more physical pages than
-// 		are available (the caller will get an ENOMEM error,
-// 		see sysctl_mem_hold() for details).
-// ```
 ctlname :: struct {
-    ctl_name: *u8 #align 8; // subsystem name
-    ctl_type: s32; // type of name
+    ctl_name: *u8 #align 8;
+    ctl_type: s32;
 }
 
-// [KERN_PROC] subtype ops return arrays of augmented proc structures:
 _pcred :: struct {
-    pc_lock: [72] u8 #align 8; // opaque content
-    pc_ucred: *ucred; // Current credentials.
-    p_ruid: uid_t; // Real user id.
-    p_svuid: uid_t; // Saved effective user id.
-    p_rgid: gid_t; // Real group id.
-    p_svgid: gid_t; // Saved effective group id.
-    p_refcnt: s32; // Number of references.
+    pc_lock: [72] u8 #align 8;
+    pc_ucred: *ucred;
+    p_ruid: uid_t;
+    p_svuid: uid_t;
+    p_rgid: gid_t;
+    p_svgid: gid_t;
+    p_refcnt: s32;
 }
 
 _ucred :: struct {
-    cr_ref: s32 #align 4; // reference count
-    cr_uid: uid_t; // effective user id
-    cr_ngroups: s16; // number of groups
-    cr_groups: [16] gid_t; // groups
+    cr_ref: s32 #align 4;
+    cr_uid: uid_t;
+    cr_ngroups: s16;
+    cr_groups: [16] gid_t;
 }
 
 kinfo_proc :: struct {
-    kp_proc: extern_proc #align 8; // proc structure
+    kp_proc: extern_proc #align 8;
     eproc :: struct {
-        e_paddr: *proc #align 8; // address of proc
-        e_sess: *session; // session pointer
-        e_pcred: _pcred; // process credentials
-        e_ucred: _ucred; // current credentials
-        e_vm: vmspace; // address space
-        e_ppid: pid_t; // parent process id
-        e_pgid: pid_t; // process group id
-        e_jobc: s16; // job control counter
-        e_tdev: dev_t; // controlling tty dev
-        e_tpgid: pid_t; // tty process group id
-        e_tsess: *session; // tty session pointer
-        e_wmesg: [8] u8; // wchan message
-        e_xsize: segsz_t; // text size
-        e_xrssize: s16; // text rss
-        e_xccount: s16; // text references
+        e_paddr: *proc #align 8;
+        e_sess: *session;
+        e_pcred: _pcred;
+        e_ucred: _ucred;
+        e_vm: vmspace;
+        e_ppid: pid_t;
+        e_pgid: pid_t;
+        e_jobc: s16;
+        e_tdev: dev_t;
+        e_tpgid: pid_t;
+        e_tsess: *session;
+        e_wmesg: [8] u8;
+        e_xsize: segsz_t;
+        e_xrssize: s16;
+        e_xccount: s16;
         e_xswrss: s16;
         e_flag: s32;
-        e_login: [12] u8; // short `setlogin()` name
+        e_login: [12] u8;
         e_spare: [4] s32;
     }
     kp_eproc: eproc;
 }
 
-// Load average structure. Use of `fixpt_t` assume <sys/types.h> in scope. XXX perhaps we should
-// protect `fixpt_t`, and define it here (or discard it)
 loadavg :: struct {
     ldavg: [3] fixpt_t #align 8;
     fscale: s64;
@@ -2141,41 +1876,16 @@ fileset_entry_command :: struct {
     reserved: u32;
 }
 
-// The following functions allow you to iterate through all loaded images. This is not a thread safe
-// operation. Another thread can add or remove an image during the iteration.
-//
-// Many uses of these routines can be replace by a call to `dladdr()` which will return the
-// [mach_header] and name of an image, given an address in the image. `dladdr()` is thread safe.
 _dyld_image_count :: () -> u32 #c_call #foreign libc;
 _dyld_get_image_header :: (image_index: u32) -> *mach_header #c_call #foreign libc;
 _dyld_get_image_vmaddr_slide :: (image_index: u32) -> s64 #c_call #foreign libc;
 _dyld_get_image_name :: (image_index: u32) -> *u8 #c_call #foreign libc;
-// The following functions allow you to install callbacks which will be called by dyld whenever an
-// image is loaded or unloaded. During a call to `_dyld_register_func_for_add_image()` the callback
-// func is called for every existing image. Later, it is called as each new image is loaded and
-// bound (but initializers not yet run). The callback registered with
-// [_dyld_register_func_for_remove_image] is called after any terminators in an image are run and
-// before the image is un-memory-mapped.
 _dyld_register_func_for_add_image :: (func: (mh: *mach_header, vmaddr_slide: s64) -> void #c_call) -> void #c_call #foreign libc;
 _dyld_register_func_for_remove_image :: (func: (mh: *mach_header, vmaddr_slide: s64) -> void #c_call) -> void #c_call #foreign libc;
-// `NSVersionOfRunTimeLibrary()` returns the `current_version` number of the currently dylib
-// specifed by the libraryName. The libraryName parameter would be "bar" for /path/libbar.3.dylib
-// and "Foo" for /path/Foo.framework/Versions/A/Foo. It returns -1 if no such library is loaded.
 NSVersionOfRunTimeLibrary :: (libraryName: *u8) -> s32 #c_call #foreign libc;
-// `NSVersionOfLinkTimeLibrary()` returns the `current_version` number that the main executable was
-// linked against at build time. The libraryName parameter would be "bar" for /path/libbar.3.dylib
-// and "Foo" for /path/Foo.framework/Versions/A/Foo. It returns -1 if the main executable did not
-// link against the specified library.
 NSVersionOfLinkTimeLibrary :: (libraryName: *u8) -> s32 #c_call #foreign libc;
-// Registers a function to be called when the current thread terminates. Called by c++ compiler to
-// implement destructors on `thread_local` object variables.
 _tlv_atexit :: (termFunc: (objAddr: *void) -> void #c_call, objAddr: *void) -> void #c_call #foreign libc;
-// Never called. On-disk thread local variables contain a pointer to this. Once the thread local is
-// prepared, the pointer changes to a real handler such as `tlv_get_addr`.
 _tlv_bootstrap :: () -> void #c_call #foreign libc;
-// Dylibs that are incorporated into the dyld cache are removed from disk. That means code cannot
-// `stat()` the file to see if it "exists". This function is like a `stat()` call that checks if a
-// path is to a dylib that was removed from disk and is incorporated into the active dyld cache.
 _dyld_shared_cache_contains_path :: (path: *u8) -> bool #c_call #foreign libc;
 
 DYLD_BOOL :: enum u32 {
@@ -2183,19 +1893,17 @@ DYLD_BOOL :: enum u32 {
     TRUE :: cast(u32) (1);
 }
 
-// Object file image API
 NSObjectFileImageReturnCode :: enum u32 {
-    NSObjectFileImageFailure :: cast(u32) (0); // for this a message is printed on stderr
+    NSObjectFileImageFailure :: cast(u32) (0);
     NSObjectFileImageSuccess :: cast(u32) (1);
     NSObjectFileImageInappropriateFile :: cast(u32) (2);
     NSObjectFileImageArch :: cast(u32) (3);
-    NSObjectFileImageFormat :: cast(u32) (4); // for this a message is printed on stderr
+    NSObjectFileImageFormat :: cast(u32) (4);
     NSObjectFileImageAccess :: cast(u32) (5);
 }
 
 __NSObjectFileImage :: struct {} // Native incomplete type; pointers only.
 NSObjectFileImage :: *__NSObjectFileImage;
-// [NSObjectFileImage] can only be used with [MH_BUNDLE] files
 NSCreateObjectFileImageFromFile :: (pathName: *u8, objectFileImage: *NSObjectFileImage) -> NSObjectFileImageReturnCode #c_call #foreign libc;
 NSCreateObjectFileImageFromMemory :: (address: *void, size: u64, objectFileImage: *NSObjectFileImage) -> NSObjectFileImageReturnCode #c_call #foreign libc;
 NSDestroyObjectFileImage :: (objectFileImage: NSObjectFileImage) -> bool #c_call #foreign libc;
@@ -2212,7 +1920,6 @@ NSLibraryNameForModule :: (m: NSModule) -> *u8 #c_call #foreign libc;
 NSLinkModule :: (objectFileImage: NSObjectFileImage, moduleName: *u8, options: u32) -> NSModule #c_call #foreign libc;
 NSUnLinkModule :: (module: NSModule, options: u32) -> bool #c_call #foreign libc;
 __NSSymbol :: struct {} // Native incomplete type; pointers only.
-// symbol API
 NSSymbol :: *__NSSymbol;
 NSIsSymbolNameDefined :: (symbolName: *u8) -> bool #c_call #foreign libc;
 NSIsSymbolNameDefinedWithHint :: (symbolName: *u8, libraryNameHint: *u8) -> bool #c_call #foreign libc;
@@ -2225,7 +1932,6 @@ NSNameOfSymbol :: (symbol: NSSymbol) -> *u8 #c_call #foreign libc;
 NSAddressOfSymbol :: (symbol: NSSymbol) -> *void #c_call #foreign libc;
 NSModuleForSymbol :: (symbol: NSSymbol) -> NSModule #c_call #foreign libc;
 
-// error handling API
 NSLinkEditErrors :: enum u32 {
     NSLinkEditFileAccessError :: cast(u32) (0);
     NSLinkEditFileFormatError :: cast(u32) (1);
@@ -2237,9 +1943,6 @@ NSLinkEditErrors :: enum u32 {
     NSLinkEditUndefinedError :: cast(u32) (7);
 }
 
-// For the [NSLinkEditErrors] value NSLinkEditOtherError these are the values passed to the link
-// edit error handler as the errorNumber (what would be an errno value for
-// NSLinkEditUnixResourceError or a `kern_return_t` value for NSLinkEditMachResourceError).
 NSOtherErrorNumbers :: enum u32 {
     NSOtherErrorRelocation :: cast(u32) (0);
     NSOtherErrorLazyBind :: cast(u32) (1);
@@ -2271,71 +1974,70 @@ _dyld_lookup_and_bind_fully :: (symbol_name: *u8, address: **void, module: *NSMo
 _dyld_get_image_header_containing_address :: (address: *void) -> *mach_header #c_call #foreign libc;
 
 utsname :: struct {
-    sysname: [256] u8 #align 1; // `[XSI]` Name of OS
-    nodename: [256] u8; // `[XSI]` Name of this network node
-    release: [256] u8; // `[XSI]` Release level
-    version: [256] u8; // `[XSI]` Version level
-    machine: [256] u8; // `[XSI]` Hardware type
+    sysname: [256] u8 #align 1;
+    nodename: [256] u8;
+    release: [256] u8;
+    version: [256] u8;
+    machine: [256] u8;
 }
 
 uname :: (unknown0: *utsname) -> s32 #c_call #foreign libc;
 
 statfs :: struct {
-    f_bsize: u32 #align 8; // fundamental file system block size
-    f_iosize: s32; // optimal transfer block size
-    f_blocks: u64; // total data blocks in file system
-    f_bfree: u64; // free blocks in fs
-    f_bavail: u64; // free blocks avail to non-superuser
-    f_files: u64; // total file nodes in file system
-    f_ffree: u64; // free file nodes in fs
-    f_fsid: fsid_t; // file system id
-    f_owner: uid_t; // user that mounted the filesystem
-    f_type: u32; // type of filesystem
-    f_flags: u32; // copy of mount exported flags
-    f_fssubtype: u32; // fs sub-type (flavor)
-    f_fstypename: [16] u8; // fs type name
-    f_mntonname: [1024] u8; // directory on which mounted
-    f_mntfromname: [1024] u8; // mounted filesystem
-    f_flags_ext: u32; // extended flags
-    f_reserved: [7] u32; // For future use
+    f_bsize: u32 #align 8;
+    f_iosize: s32;
+    f_blocks: u64;
+    f_bfree: u64;
+    f_bavail: u64;
+    f_files: u64;
+    f_ffree: u64;
+    f_fsid: fsid_t;
+    f_owner: uid_t;
+    f_type: u32;
+    f_flags: u32;
+    f_fssubtype: u32;
+    f_fstypename: [16] u8;
+    f_mntonname: [1024] u8;
+    f_mntfromname: [1024] u8;
+    f_flags_ext: u32;
+    f_reserved: [7] u32;
 }
 
 vfsstatfs :: struct #no_padding {
-    f_bsize: u32 #align 4; // fundamental file system block size
-    f_iosize: u64 #align 4; // optimal transfer block size
-    f_blocks: u64 #align 4; // total data blocks in file system
-    f_bfree: u64 #align 4; // free blocks in fs
-    f_bavail: u64 #align 4; // free blocks avail to non-superuser
-    f_bused: u64 #align 4; // free blocks avail to non-superuser
-    f_files: u64 #align 4; // total file nodes in file system
-    f_ffree: u64 #align 4; // free file nodes in fs
-    f_fsid: fsid_t; // file system id
-    f_owner: uid_t; // user that mounted the filesystem
-    f_flags: u64 #align 4; // copy of mount exported flags
-    f_fstypename: [16] u8; // fs type name inclus
-    f_mntonname: [1024] u8; // directory on which mounted
-    f_mntfromname: [1024] u8; // mounted filesystem
-    f_fssubtype: u32; // fs sub-type (flavor)
-    f_reserved: [2] *void #align 4; // For future use == 0
+    f_bsize: u32 #align 4;
+    f_iosize: u64 #align 4;
+    f_blocks: u64 #align 4;
+    f_bfree: u64 #align 4;
+    f_bavail: u64 #align 4;
+    f_bused: u64 #align 4;
+    f_files: u64 #align 4;
+    f_ffree: u64 #align 4;
+    f_fsid: fsid_t;
+    f_owner: uid_t;
+    f_flags: u64 #align 4;
+    f_fstypename: [16] u8;
+    f_mntonname: [1024] u8;
+    f_mntfromname: [1024] u8;
+    f_fssubtype: u32;
+    f_reserved: [2] *void #align 4;
 }
 
-// Reserved fields preserve binary compatibility
 vfsconf :: struct {
-    vfc_reserved1: u32 #align 4; // opaque
-    vfc_name: [15] u8; // filesystem type name
-    vfc_typenum: s32; // historic filesystem type number
-    vfc_refcount: s32; // number mounted of this type
-    vfc_flags: s32; // permanent flags
-    vfc_reserved2: u32; // opaque
-    vfc_reserved3: u32; // opaque
+    vfc_reserved1: u32 #align 4;
+    vfc_name: [15] u8;
+    vfc_typenum: s32;
+    vfc_refcount: s32;
+    vfc_flags: s32;
+    vfc_reserved2: u32;
+    vfc_reserved3: u32;
 }
 
 vfsidctl :: struct {
-    vc_vers: s32 #align 8; // should be `VFSIDCTL_VERS1` (below)
-    vc_fsid: fsid_t; // fsid to operate on.
-    vc_ptr: *void; // pointer to data structure.
-    vc_len: u64; // sizeof said structure.
-    vc_spare: [12] u32; // spare (must be zero).
+    vc_vers: s32 #align 8;
+    vc_fsid: fsid_t;
+    vc_ptr: *void;
+    vc_len: u64;
+    vc_spare: [12] u32;
 }
 
 vfsquery :: struct {
@@ -2344,22 +2046,21 @@ vfsquery :: struct {
 }
 
 vfs_server :: struct {
-    vs_minutes: s32 #align 4; // minutes until server goes down.
-    vs_server_name: [768] u8; // UTF8 server name to display (null terminated)
+    vs_minutes: s32 #align 4;
+    vs_server_name: [768] u8;
 }
 
-// NetFS mount status - returned by [VFS_CTL_NSTATUS]
 netfs_status :: struct {
-    ns_status: u32 #align 8; // Current status of mount (vfsquery flags)
-    ns_mountopts: [512] u8; // Significant mount options
-    ns_waittime: u32; // Time waiting for reply (sec)
-    ns_threadcount: u32; // Number of threads blocked on network calls
-    ns_threadids: [0] u64; // Thread IDs of those blocked threads
+    ns_status: u32 #align 8;
+    ns_mountopts: [512] u8;
+    ns_waittime: u32;
+    ns_threadcount: u32;
+    ns_threadids: [0] u64;
 }
 
 fhandle :: struct {
-    fh_len: u32 #align 4; // length of file handle
-    fh_data: [128] u8; // file handle value
+    fh_len: u32 #align 4;
+    fh_data: [128] u8;
 }
 
 fhandle_t :: fhandle;
@@ -2375,19 +2076,18 @@ statfs_ :: (unknown0: *u8, unknown1: *statfs) -> s32 #c_call #foreign libc "stat
 unmount :: (unknown0: *u8, unknown1: s32) -> s32 #c_call #foreign libc;
 getvfsbyname :: (unknown0: *u8, unknown1: *vfsconf) -> s32 #c_call #foreign libc;
 
-// Following structure is used as a statvfs/fstatvfs function parameter
 statvfs :: struct {
-    f_bsize: u64 #align 8; // File system block size
-    f_frsize: u64; // Fundamental file system block size
-    f_blocks: fsblkcnt_t; // Blocks on FS in units of `f_frsize`
-    f_bfree: fsblkcnt_t; // Free blocks
-    f_bavail: fsblkcnt_t; // Blocks available to non-root
-    f_files: fsfilcnt_t; // Total inodes
-    f_ffree: fsfilcnt_t; // Free inodes
-    f_favail: fsfilcnt_t; // Free inodes for non-root
-    f_fsid: u64; // Filesystem ID
-    f_flag: u64; // Bit mask of values
-    f_namemax: u64; // Max file name length
+    f_bsize: u64 #align 8;
+    f_frsize: u64;
+    f_blocks: fsblkcnt_t;
+    f_bfree: fsblkcnt_t;
+    f_bavail: fsblkcnt_t;
+    f_files: fsfilcnt_t;
+    f_ffree: fsfilcnt_t;
+    f_favail: fsfilcnt_t;
+    f_fsid: u64;
+    f_flag: u64;
+    f_namemax: u64;
 }
 
 fstatvfs :: (unknown0: s32, unknown1: *statvfs) -> s32 #c_call #foreign libc;
@@ -2398,9 +2098,6 @@ clonefile :: (unknown0: *u8, unknown1: *u8, unknown2: u32) -> s32 #c_call #forei
 _copyfile_state :: struct {} // Native incomplete type; pointers only.
 copyfile_state_t :: *_copyfile_state;
 copyfile_flags_t :: u32;
-// receives: from path to source file system object to path to destination file system object state
-// opaque blob for future extensibility Must be NULL in current implementation flags (described
-// below) returns: int negative for error
 copyfile :: (from: *u8, to: *u8, state: copyfile_state_t, flags: copyfile_flags_t) -> s32 #c_call #foreign libc;
 fcopyfile :: (from_fd: s32, to_fd: s32, unknown2: copyfile_state_t, flags: copyfile_flags_t) -> s32 #c_call #foreign libc;
 copyfile_state_free :: (unknown0: copyfile_state_t) -> s32 #c_call #foreign libc;
@@ -2422,51 +2119,34 @@ ipc_perm :: struct {
 ftok :: (unknown0: *u8, unknown1: s32) -> key_t #c_call #foreign libc;
 
 __semid_ds_new :: struct #no_padding {
-    sem_perm: ipc_perm #align 4; // `[XSI]` operation permission struct
-    sem_base: s32; // 32 bit base ptr for semaphore set
-    sem_nsems: u16; // `[XSI]` number of sems in set
+    sem_perm: ipc_perm #align 4;
+    sem_base: s32;
+    sem_nsems: u16;
     __padding_30: [2] u8;
-    sem_otime: time_t #align 4; // `[XSI]` last operation time
-    sem_pad1: s32; // RESERVED: DO NOT USE!
-    // `[XSI]` last change time Times measured in secs since 00:00:00 GMT, Jan. 1, 1970
+    sem_otime: time_t #align 4;
+    sem_pad1: s32;
     sem_ctime: time_t #align 4;
-    sem_pad2: s32; // RESERVED: DO NOT USE!
-    sem_pad3: [4] s32; // RESERVED: DO NOT USE!
+    sem_pad2: s32;
+    sem_pad3: [4] s32;
 }
 
-// A semaphore; this is an anonymous structure, not for external use
 sem :: struct {
-    semval: u16 #align 4; // semaphore value
-    sempid: pid_t; // pid of last operation
-    semncnt: u16; // # awaiting semval > cval
-    semzcnt: u16; // # awaiting semval == 0
+    semval: u16 #align 4;
+    sempid: pid_t;
+    semncnt: u16;
+    semzcnt: u16;
 }
 
-// Structure of array element for second argument to [semop]
 sembuf :: struct {
-    sem_num: u16 #align 2; // `[XSI]` semaphore #
-    sem_op: s16; // `[XSI]` semaphore operation
-    sem_flg: s16; // `[XSI]` operation flags
+    sem_num: u16 #align 2;
+    sem_op: s16;
+    sem_flg: s16;
 }
 
-// Union used as the fourth argment to [semctl] in all cases. Specific member values are used for
-// different values of the third parameter:
-//
-// Command Member
-// GETALL, SETALL array SETVAL val [IPC_STAT], [IPC_SET] buf
-//
-// The union definition is intended to be defined by the user application in conforming
-// applications; it is provided here for two reasons:
-//
-// 1) Historical source compatability for non-conforming applications expecting this header to
-// declare the union type on their behalf
-//
-// 2) Documentation; specifically, 64 bit applications that do not pass this structure for 'val',
-// or, alternately, a 64 bit type, will not function correctly
 semun :: union {
-    val: s32 #align 8; // value for SETVAL
-    buf: *__semid_ds_new; // buffer for [IPC_STAT] & [IPC_SET]
-    array: *u16; // array for GETALL & SETALL
+    val: s32 #align 8;
+    buf: *__semid_ds_new;
+    array: *u16;
 }
 
 semun_t :: semun;
@@ -2474,21 +2154,19 @@ semsys :: (unknown0: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
 semctl :: (unknown0: s32, unknown1: s32, unknown2: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
 semget :: (unknown0: key_t, unknown1: s32, unknown2: s32) -> s32 #c_call #foreign libc;
 semop :: (unknown0: s32, unknown1: *sembuf, unknown2: u64) -> s32 #c_call #foreign libc;
-// `[XSI]` The unsigned integer type used for the number of current attaches that MUST be able to
-// store values at least as large as a type unsigned short.
 shmatt_t :: u16;
 
 __shmid_ds_new :: struct #no_padding {
-    shm_perm: ipc_perm #align 4; // `[XSI]` Operation permission value
-    shm_segsz: u64 #align 4; // `[XSI]` Size of segment in bytes
-    shm_lpid: pid_t; // `[XSI]` PID of last shared memory op
-    shm_cpid: pid_t; // `[XSI]` PID of creator
-    shm_nattch: shmatt_t; // `[XSI]` Number of current attaches
+    shm_perm: ipc_perm #align 4;
+    shm_segsz: u64 #align 4;
+    shm_lpid: pid_t;
+    shm_cpid: pid_t;
+    shm_nattch: shmatt_t;
     __padding_42: [2] u8;
-    shm_atime: time_t #align 4; // `[XSI]` Time of last [shmat]
-    shm_dtime: time_t #align 4; // `[XSI]` Time of last [shmdt]
-    shm_ctime: time_t #align 4; // `[XSI]` Time of last [shmctl] change
-    shm_internal: *void #align 4; // reserved for kernel use
+    shm_atime: time_t #align 4;
+    shm_dtime: time_t #align 4;
+    shm_ctime: time_t #align 4;
+    shm_internal: *void #align 4;
 }
 
 shmsys :: (unknown0: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
@@ -2496,62 +2174,47 @@ shmat :: (unknown0: s32, unknown1: *void, unknown2: s32) -> *void #c_call #forei
 shmctl :: (unknown0: s32, unknown1: s32, unknown2: *__shmid_ds_new) -> s32 #c_call #foreign libc;
 shmdt :: (unknown0: *void) -> s32 #c_call #foreign libc;
 shmget :: (unknown0: key_t, unknown1: u64, unknown2: s32) -> s32 #c_call #foreign libc;
-// `[XSI]` Used for the number of messages in the message queue
 msgqnum_t :: u64;
-// `[XSI]` Used for the number of bytes allowed in a message queue
 msglen_t :: u64;
 
 __msqid_ds_new :: struct #no_padding {
-    msg_perm: ipc_perm #align 4; // `[XSI]` msg queue permissions
-    msg_first: s32; // RESERVED: kernel use only
-    msg_last: s32; // RESERVED: kernel use only
-    msg_cbytes: msglen_t #align 4; // # of bytes on the queue
-    msg_qnum: msgqnum_t #align 4; // `[XSI]` number of msgs on the queue
-    msg_qbytes: msglen_t #align 4; // `[XSI]` max bytes on the queue
-    msg_lspid: pid_t; // `[XSI]` pid of last [msgsnd]
-    msg_lrpid: pid_t; // `[XSI]` pid of last [msgrcv]
-    msg_stime: time_t #align 4; // `[XSI]` time of last [msgsnd]
-    msg_pad1: s32; // RESERVED: DO NOT USE
-    msg_rtime: time_t #align 4; // `[XSI]` time of last [msgrcv]
-    msg_pad2: s32; // RESERVED: DO NOT USE
-    msg_ctime: time_t #align 4; // `[XSI]` time of last [msgctl]
-    msg_pad3: s32; // RESERVED: DO NOT USE
-    msg_pad4: [4] s32; // RESERVED: DO NOT USE
+    msg_perm: ipc_perm #align 4;
+    msg_first: s32;
+    msg_last: s32;
+    msg_cbytes: msglen_t #align 4;
+    msg_qnum: msgqnum_t #align 4;
+    msg_qbytes: msglen_t #align 4;
+    msg_lspid: pid_t;
+    msg_lrpid: pid_t;
+    msg_stime: time_t #align 4;
+    msg_pad1: s32;
+    msg_rtime: time_t #align 4;
+    msg_pad2: s32;
+    msg_ctime: time_t #align 4;
+    msg_pad3: s32;
+    msg_pad4: [4] s32;
 }
 
-// XXX kernel only; protect with macro later
 msg :: struct {
-    msg_next: *msg #align 8; // next msg in the chain
-    // type of this message >0 -> type of this message 0 -> free header
+    msg_next: *msg #align 8;
     msg_type: s64;
-    msg_ts: u16; // size of this message
-    msg_spot: s16; // location of msg start in buffer
-    label: *label; // MAC label
+    msg_ts: u16;
+    msg_spot: s16;
+    label: *label;
 }
 
-// Example structure describing a message whose address is to be passed as the second argument to
-// the functions [msgrcv] and [msgsnd]. The only actual hard requirement is that the first field be
-// of type long, and contain the message type. The user is encouraged to define their own
-// application specific structure; this definition is included solely for backward compatability
-// with existing source code.
 mymsg :: struct {
-    mtype: s64 #align 8; // message type (+ve integer)
-    mtext: [1] u8; // message body
+    mtype: s64 #align 8;
+    mtext: [1] u8;
 }
 
-// Based on the configuration parameters described in an SVR2 (yes, two) config(1m) man page.
-//
-// Each message is broken up and stored in segments that are msgssz bytes long. For efficiency
-// reasons, this should be a power of two. Also, it doesn't make sense if it is less than 8 or
-// greater than about 256. Consequently, msginit in kern/sysv_msg.c checks that msgssz is a power of
-// two between 8 and 1024 inclusive (and panic's if it isn't).
 msginfo :: struct {
-    msgmax: s32 #align 4; // max chars in a message
-    msgmni: s32; // max message queue identifiers
-    msgmnb: s32; // max chars in a queue
-    msgtql: s32; // max messages in system
-    msgssz: s32; // size of a message segment (see notes above)
-    msgseg: s32; // number of message segments
+    msgmax: s32 #align 4;
+    msgmni: s32;
+    msgmnb: s32;
+    msgtql: s32;
+    msgssz: s32;
+    msgseg: s32;
 }
 
 msgsys :: (unknown0: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
@@ -2561,7 +2224,6 @@ msgrcv :: (unknown0: s32, unknown1: *void, unknown2: u64, unknown3: s64, unknown
 msgsnd :: (unknown0: s32, unknown1: *void, unknown2: u64, unknown3: s32) -> s32 #c_call #foreign libc;
 __assert_rtn :: (unknown0: *u8, unknown1: *u8, unknown2: s32, unknown3: *u8) -> void #c_call #foreign libc;
 
-// 23.2.2 Individual object access permissions - nonstandard
 acl_perm_t :: enum_flags u32 {
     READ_DATA :: cast(u32) (2);
     ACL_READ_DATA :: READ_DATA;
@@ -2601,7 +2263,6 @@ acl_perm_t :: enum_flags u32 {
     ACL_SYNCHRONIZE :: SYNCHRONIZE;
 }
 
-// 23.2.5 ACL entry tag type bits - nonstandard
 acl_tag_t :: enum u32 {
     UNDEFINED_TAG :: cast(u32) (0);
     ACL_UNDEFINED_TAG :: UNDEFINED_TAG;
@@ -2611,16 +2272,13 @@ acl_tag_t :: enum u32 {
     ACL_EXTENDED_DENY :: EXTENDED_DENY;
 }
 
-// 23.2.6 Individual ACL types
 acl_type_t :: enum u32 {
     EXTENDED :: cast(u32) (256);
     ACL_TYPE_EXTENDED :: EXTENDED;
-    // Posix 1003.1e types - not supported
     ACCESS :: cast(u32) (0);
     ACL_TYPE_ACCESS :: ACCESS;
     DEFAULT :: cast(u32) (1);
     ACL_TYPE_DEFAULT :: DEFAULT;
-    // The following types are defined on FreeBSD/Linux - not supported
     AFS :: cast(u32) (2);
     ACL_TYPE_AFS :: AFS;
     CODA :: cast(u32) (3);
@@ -2631,7 +2289,6 @@ acl_type_t :: enum u32 {
     ACL_TYPE_NWFS :: NWFS;
 }
 
-// 23.2.8 ACL Entry Constants
 acl_entry_id_t :: enum s32 {
     FIRST_ENTRY :: cast(s32) (0);
     ACL_FIRST_ENTRY :: FIRST_ENTRY;
@@ -2641,9 +2298,8 @@ acl_entry_id_t :: enum s32 {
     ACL_LAST_ENTRY :: LAST_ENTRY;
 }
 
-// nonstandard ACL / entry flags
 acl_flag_t :: enum_flags u32 {
-    FLAG_DEFER_INHERIT :: cast(u32) (1); // tentative
+    FLAG_DEFER_INHERIT :: cast(u32) (1);
     ACL_FLAG_DEFER_INHERIT :: FLAG_DEFER_INHERIT;
     FLAG_NO_INHERIT :: cast(u32) (131072);
     ACL_FLAG_NO_INHERIT :: FLAG_NO_INHERIT;
@@ -2659,7 +2315,6 @@ acl_flag_t :: enum_flags u32 {
     ACL_ENTRY_ONLY_INHERIT :: ENTRY_ONLY_INHERIT;
 }
 
-// "External" ACL types
 _acl :: struct {} // Native incomplete type; pointers only.
 _acl_entry :: struct {} // Native incomplete type; pointers only.
 _acl_permset :: struct {} // Native incomplete type; pointers only.
@@ -2669,11 +2324,9 @@ acl_entry_t :: *_acl_entry;
 acl_permset_t :: *_acl_permset;
 acl_flagset_t :: *_acl_flagset;
 acl_permset_mask_t :: u64;
-// 23.1.6.1 ACL Storage Management
 acl_dup :: (acl: acl_t) -> acl_t #c_call #foreign libc;
 acl_free :: (obj_p: *void) -> s32 #c_call #foreign libc;
 acl_init :: (count: s32) -> acl_t #c_call #foreign libc;
-// 23.1.6.2 (1) ACL Entry manipulation
 acl_copy_entry :: (dest_d: acl_entry_t, src_d: acl_entry_t) -> s32 #c_call #foreign libc;
 acl_create_entry :: (acl_p: *acl_t, entry_p: *acl_entry_t) -> s32 #c_call #foreign libc;
 acl_create_entry_np :: (acl_p: *acl_t, entry_p: *acl_entry_t, entry_index: s32) -> s32 #c_call #foreign libc;
@@ -2683,7 +2336,6 @@ acl_valid :: (acl: acl_t) -> s32 #c_call #foreign libc;
 acl_valid_fd_np :: (fd: s32, type: acl_type_t, acl: acl_t) -> s32 #c_call #foreign libc;
 acl_valid_file_np :: (path: *u8, type: acl_type_t, acl: acl_t) -> s32 #c_call #foreign libc;
 acl_valid_link_np :: (path: *u8, type: acl_type_t, acl: acl_t) -> s32 #c_call #foreign libc;
-// 23.1.6.2 (2) Manipulate permissions within an ACL entry
 acl_add_perm :: (permset_d: acl_permset_t, perm: acl_perm_t) -> s32 #c_call #foreign libc;
 acl_calc_mask :: (acl_p: *acl_t) -> s32 #c_call #foreign libc;
 acl_clear_perms :: (permset_d: acl_permset_t) -> s32 #c_call #foreign libc;
@@ -2691,23 +2343,19 @@ acl_delete_perm :: (permset_d: acl_permset_t, perm: acl_perm_t) -> s32 #c_call #
 acl_get_perm_np :: (permset_d: acl_permset_t, perm: acl_perm_t) -> s32 #c_call #foreign libc;
 acl_get_permset :: (entry_d: acl_entry_t, permset_p: *acl_permset_t) -> s32 #c_call #foreign libc;
 acl_set_permset :: (entry_d: acl_entry_t, permset_d: acl_permset_t) -> s32 #c_call #foreign libc;
-// nonstandard - manipulate permissions within an ACL entry using bitmasks
 acl_maximal_permset_mask_np :: (mask_p: *acl_permset_mask_t) -> s32 #c_call #foreign libc;
 acl_get_permset_mask_np :: (entry_d: acl_entry_t, mask_p: *acl_permset_mask_t) -> s32 #c_call #foreign libc;
 acl_set_permset_mask_np :: (entry_d: acl_entry_t, mask: acl_permset_mask_t) -> s32 #c_call #foreign libc;
-// nonstandard - manipulate flags on ACLs and entries
 acl_add_flag_np :: (flagset_d: acl_flagset_t, flag: acl_flag_t) -> s32 #c_call #foreign libc;
 acl_clear_flags_np :: (flagset_d: acl_flagset_t) -> s32 #c_call #foreign libc;
 acl_delete_flag_np :: (flagset_d: acl_flagset_t, flag: acl_flag_t) -> s32 #c_call #foreign libc;
 acl_get_flag_np :: (flagset_d: acl_flagset_t, flag: acl_flag_t) -> s32 #c_call #foreign libc;
 acl_get_flagset_np :: (obj_p: *void, flagset_p: *acl_flagset_t) -> s32 #c_call #foreign libc;
 acl_set_flagset_np :: (obj_p: *void, flagset_d: acl_flagset_t) -> s32 #c_call #foreign libc;
-// 23.1.6.2 (3) Manipulate ACL entry tag type and qualifier
 acl_get_qualifier :: (entry_d: acl_entry_t) -> *void #c_call #foreign libc;
 acl_get_tag_type :: (entry_d: acl_entry_t, tag_type_p: *acl_tag_t) -> s32 #c_call #foreign libc;
 acl_set_qualifier :: (entry_d: acl_entry_t, tag_qualifier_p: *void) -> s32 #c_call #foreign libc;
 acl_set_tag_type :: (entry_d: acl_entry_t, tag_type: acl_tag_t) -> s32 #c_call #foreign libc;
-// 23.1.6.3 ACL manipulation on an Object
 acl_delete_def_file :: (path_p: *u8) -> s32 #c_call #foreign libc;
 acl_get_fd :: (fd: s32) -> acl_t #c_call #foreign libc;
 acl_get_fd_np :: (fd: s32, type: acl_type_t) -> acl_t #c_call #foreign libc;
@@ -2717,7 +2365,6 @@ acl_set_fd :: (fd: s32, acl: acl_t) -> s32 #c_call #foreign libc;
 acl_set_fd_np :: (fd: s32, acl: acl_t, acl_type: acl_type_t) -> s32 #c_call #foreign libc;
 acl_set_file :: (path_p: *u8, type: acl_type_t, acl: acl_t) -> s32 #c_call #foreign libc;
 acl_set_link_np :: (path_p: *u8, type: acl_type_t, acl: acl_t) -> s32 #c_call #foreign libc;
-// 23.1.6.4 ACL Format translation
 acl_copy_ext :: (buf_p: *void, acl: acl_t, size: s64) -> s64 #c_call #foreign libc;
 acl_copy_ext_native :: (buf_p: *void, acl: acl_t, size: s64) -> s64 #c_call #foreign libc;
 acl_copy_int :: (buf_p: *void) -> acl_t #c_call #foreign libc;
@@ -2772,8 +2419,6 @@ lio_listio :: (mode: s32, aiocblist: **aiocb, nent: s32, sigp: *sigevent) -> s32
 fmtmsg :: (unknown0: s64, unknown1: *u8, unknown2: s32, unknown3: *u8, unknown4: *u8, unknown5: *u8) -> s32 #c_call #foreign libc;
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(ctlname) == 16);
 #assert(align_of(ctlname) == 8);
 #assert(offset_of(ctlname, "ctl_name") == 0);

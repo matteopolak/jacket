@@ -2056,8 +2056,6 @@ anon_enum_1 :: enum_flags u32 {
 __spawn_action :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(rlimit) == 16);
 
 #if ARCHITECTURE == .X86 {

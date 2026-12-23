@@ -554,10 +554,7 @@ imaxabs :: (__n: intmax_t) -> intmax_t #c_call #foreign libc;
 imaxdiv :: (__numer: intmax_t, __denom: intmax_t) -> imaxdiv_t #c_call #foreign libc;
 strtoimax :: (__nptr: *u8, __endptr: **u8, __base: s32) -> intmax_t #c_call #foreign libc;
 strtoumax :: (__nptr: *u8, __endptr: **u8, __base: s32) -> uintmax_t #c_call #foreign libc;
-
 #scope_file
-#import "Basic";
-
 #assert(size_of(div_t) == 8);
 #assert(align_of(div_t) == 4);
 #assert(offset_of(div_t, "quot") == 0);

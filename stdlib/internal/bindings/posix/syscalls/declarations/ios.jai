@@ -14,20 +14,15 @@ SYS_write :: 4;
 SYS_open :: 5;
 SYS_close :: 6;
 SYS_wait4 :: 7;
-// 8 old creat
 SYS_link :: 9;
 SYS_unlink :: 10;
-// 11 old execv
 SYS_chdir :: 12;
 SYS_fchdir :: 13;
 SYS_mknod :: 14;
 SYS_chmod :: 15;
 SYS_chown :: 16;
-// 17 old break
 SYS_getfsstat :: 18;
-// 19 old lseek
 SYS_getpid :: 20;
-// 21 old mount 22 old umount
 SYS_setuid :: 23;
 SYS_getuid :: 24;
 SYS_geteuid :: 25;
@@ -45,11 +40,9 @@ SYS_sync :: 36;
 SYS_kill :: 37;
 SYS_crossarch_trap :: 38;
 SYS_getppid :: 39;
-// 40 old lstat
 SYS_dup :: 41;
 SYS_pipe :: 42;
 SYS_getegid :: 43;
-// 44 old profil 45 old ktrace
 SYS_sigaction :: 46;
 SYS_getgid :: 47;
 SYS_sigprocmask :: 48;
@@ -66,59 +59,45 @@ SYS_readlink :: 58;
 SYS_execve :: 59;
 SYS_umask :: 60;
 SYS_chroot :: 61;
-// 62 old fstat 63 used internally and reserved 64 old getpagesize
 SYS_msync :: 65;
 SYS_vfork :: 66;
 SYS_oslog_coproc_reg :: 67;
 SYS_oslog_coproc :: 68;
-// 69 old sbrk 70 old sstk 71 old mmap 72 old vadvise
 SYS_munmap :: 73;
 SYS_mprotect :: 74;
 SYS_madvise :: 75;
-// 76 old vhangup 77 old vlimit
 SYS_mincore :: 78;
 SYS_getgroups :: 79;
 SYS_setgroups :: 80;
 SYS_getpgrp :: 81;
 SYS_setpgid :: 82;
 SYS_setitimer :: 83;
-// 84 old wait
 SYS_swapon :: 85;
 SYS_getitimer :: 86;
-// 87 old gethostname 88 old sethostname
 SYS_getdtablesize :: 89;
 SYS_dup2 :: 90;
-// 91 old getdopt
 SYS_fcntl :: 92;
 SYS_select :: 93;
-// 94 old setdopt
 SYS_fsync :: 95;
 SYS_setpriority :: 96;
 SYS_socket :: 97;
 SYS_connect :: 98;
-// 99 old accept
 SYS_getpriority :: 100;
-// 101 old send 102 old recv 103 old sigreturn
 SYS_bind :: 104;
 SYS_setsockopt :: 105;
 SYS_listen :: 106;
-// 107 old vtimes 108 old sigvec 109 old sigblock 110 old sigsetmask
 SYS_sigsuspend :: 111;
-// 112 old sigstack 113 old recvmsg 114 old sendmsg 115 old vtrace
 SYS_gettimeofday :: 116;
 SYS_getrusage :: 117;
 SYS_getsockopt :: 118;
-// 119 old resuba
 SYS_readv :: 120;
 SYS_writev :: 121;
 SYS_settimeofday :: 122;
 SYS_fchown :: 123;
 SYS_fchmod :: 124;
-// 125 old recvfrom
 SYS_setreuid :: 126;
 SYS_setregid :: 127;
 SYS_rename :: 128;
-// 129 old truncate 130 old ftruncate
 SYS_flock :: 131;
 SYS_mkfifo :: 132;
 SYS_sendto :: 133;
@@ -129,32 +108,22 @@ SYS_rmdir :: 137;
 SYS_utimes :: 138;
 SYS_futimes :: 139;
 SYS_adjtime :: 140;
-// 141 old getpeername
 SYS_gethostuuid :: 142;
-// 143 old sethostid 144 old getrlimit 145 old setrlimit 146 old killpg
 SYS_setsid :: 147;
-// 148 old setquota 149 old qquota 150 old getsockname
 SYS_getpgid :: 151;
 SYS_setprivexec :: 152;
 SYS_pread :: 153;
 SYS_pwrite :: 154;
 SYS_nfssvc :: 155;
-// 156 old getdirentries
 SYS_statfs :: 157;
 SYS_fstatfs :: 158;
 SYS_unmount :: 159;
-// 160 old `async_daemon`
 SYS_getfh :: 161;
-// 162 old getdomainname 163 old setdomainname 164
 SYS_quotactl :: 165;
-// 166 old exportfs
 SYS_mount :: 167;
-// 168 old ustat
 SYS_csops :: 169;
 SYS_csops_audittoken :: 170;
-// 171 old wait3 172 old rpause
 SYS_waitid :: 173;
-// 174 old getdents 175 old `gc_control` 176 old `add_profil`
 SYS_kdebug_typefilter :: 177;
 SYS_kdebug_trace_string :: 178;
 SYS_kdebug_trace64 :: 179;
@@ -171,12 +140,10 @@ SYS_fstat :: 189;
 SYS_lstat :: 190;
 SYS_pathconf :: 191;
 SYS_fpathconf :: 192;
-// 193 old getfsstat
 SYS_getrlimit :: 194;
 SYS_setrlimit :: 195;
 SYS_getdirentries :: 196;
 SYS_mmap :: 197;
-// 198 old `__syscall`
 SYS_lseek :: 199;
 SYS_truncate :: 200;
 SYS_ftruncate :: 201;
@@ -184,24 +151,19 @@ SYS_sysctl :: 202;
 SYS_mlock :: 203;
 SYS_munlock :: 204;
 SYS_undelete :: 205;
-// 206 old ATsocket 207 old ATgetmsg 208 old ATputmsg 209 old ATsndreq 210 old ATsndrsp 211 old
-// ATgetreq 212 old ATgetrsp 213 Reserved for AppleTalk 214 215
 SYS_open_dprotected_np :: 216;
 SYS_fsgetpath_ext :: 217;
 SYS_openat_dprotected_np :: 218;
-// 219 old fstatv
 SYS_getattrlist :: 220;
 SYS_setattrlist :: 221;
 SYS_getdirentriesattr :: 222;
 SYS_exchangedata :: 223;
-// 224 old checkuseraccess or fsgetpath
 SYS_searchfs :: 225;
 SYS_delete :: 226;
 SYS_copyfile :: 227;
 SYS_fgetattrlist :: 228;
 SYS_fsetattrlist :: 229;
 SYS_poll :: 230;
-// 231 old watchevent 232 old waitevent 233 old modwatch
 SYS_getxattr :: 234;
 SYS_fgetxattr :: 235;
 SYS_setxattr :: 236;
@@ -214,9 +176,7 @@ SYS_fsctl :: 242;
 SYS_initgroups :: 243;
 SYS_posix_spawn :: 244;
 SYS_ffsctl :: 245;
-// 246 247 old nfsclnt
 SYS_fhopen :: 248;
-// 249
 SYS_minherit :: 250;
 SYS_semsys :: 251;
 SYS_msgsys :: 252;
@@ -224,7 +184,6 @@ SYS_shmsys :: 253;
 SYS_semctl :: 254;
 SYS_semget :: 255;
 SYS_semop :: 256;
-// 257 old semconfig
 SYS_msgctl :: 258;
 SYS_msgget :: 259;
 SYS_msgsnd :: 260;
@@ -242,7 +201,6 @@ SYS_sem_wait :: 271;
 SYS_sem_trywait :: 272;
 SYS_sem_post :: 273;
 SYS_sysctlbyname :: 274;
-// 275 old `sem_init` 276 old `sem_destroy`
 SYS_open_extended :: 277;
 SYS_umask_extended :: 278;
 SYS_stat_extended :: 279;
@@ -261,7 +219,6 @@ SYS_mkfifo_extended :: 291;
 SYS_mkdir_extended :: 292;
 SYS_identitysvc :: 293;
 SYS_shared_region_check_np :: 294;
-// 295 old `shared_region_map_np`
 SYS_vm_pressure_monitor :: 296;
 SYS_psynch_rw_longrdlock :: 297;
 SYS_psynch_rw_yieldwrlock :: 298;
@@ -287,12 +244,10 @@ SYS_aio_error :: 317;
 SYS_aio_read :: 318;
 SYS_aio_write :: 319;
 SYS_lio_listio :: 320;
-// 321 old `__pthread_cond_wait`
 SYS_iopolicysys :: 322;
 SYS_process_policy :: 323;
 SYS_mlockall :: 324;
 SYS_munlockall :: 325;
-// 326
 SYS_issetugid :: 327;
 SYS___pthread_kill :: 328;
 SYS___pthread_sigmask :: 329;
@@ -301,7 +256,6 @@ SYS___disable_threadsignal :: 331;
 SYS___pthread_markcancel :: 332;
 SYS___pthread_canceled :: 333;
 SYS___semwait_signal :: 334;
-// 335 old utrace
 SYS_proc_info :: 336;
 SYS_sendfile :: 337;
 SYS_stat64 :: 338;
@@ -318,10 +272,8 @@ SYS___pthread_chdir :: 348;
 SYS___pthread_fchdir :: 349;
 SYS_audit :: 350;
 SYS_auditon :: 351;
-// 352
 SYS_getauid :: 353;
 SYS_setauid :: 354;
-// 355 old getaudit 356 old setaudit
 SYS_getaudit_addr :: 357;
 SYS_setaudit_addr :: 358;
 SYS_auditctl :: 359;
@@ -330,17 +282,14 @@ SYS_bsdthread_terminate :: 361;
 SYS_kqueue :: 362;
 SYS_kevent :: 363;
 SYS_lchown :: 364;
-// 365 old `stack_snapshot`
 SYS_bsdthread_register :: 366;
 SYS_workq_open :: 367;
 SYS_workq_kernreturn :: 368;
 SYS_kevent64 :: 369;
-// 370 old `__semwait_signal` 371 old `__semwait_signal`
 SYS_thread_selfid :: 372;
 SYS_ledger :: 373;
 SYS_kevent_qos :: 374;
 SYS_kevent_id :: 375;
-// 376 377 378 379
 SYS___mac_execve :: 380;
 SYS___mac_syscall :: 381;
 SYS___mac_get_file :: 382;
@@ -352,7 +301,6 @@ SYS___mac_set_proc :: 387;
 SYS___mac_get_fd :: 388;
 SYS___mac_set_fd :: 389;
 SYS___mac_get_pid :: 390;
-// 391 392 393
 SYS_pselect :: 394;
 SYS_pselect_nocancel :: 395;
 SYS_read_nocancel :: 396;
@@ -396,7 +344,6 @@ SYS_pid_suspend :: 433;
 SYS_pid_resume :: 434;
 SYS_pid_hibernate :: 435;
 SYS_pid_shutdown_sockets :: 436;
-// 437 old `shared_region_slide_np` 438 old `shared_region_map_and_slide_np`
 SYS_kas_info :: 439;
 SYS_memorystatus_control :: 440;
 SYS_guarded_open_np :: 441;
@@ -453,7 +400,6 @@ SYS_stack_snapshot_with_config :: 491;
 SYS_microstackshot :: 492;
 SYS_grab_pgo_data :: 493;
 SYS_persona :: 494;
-// 495
 SYS_mach_eventlink_signal :: 496;
 SYS_mach_eventlink_wait_until :: 497;
 SYS_mach_eventlink_signal_wait_until :: 498;
@@ -520,4 +466,3 @@ SYS_MAXSYSCALL :: 558;
 SYS_invalid :: 63;
 
 #scope_file
-#import "Basic";

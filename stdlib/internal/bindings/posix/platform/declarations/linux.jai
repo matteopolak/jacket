@@ -23,4 +23,3 @@ libc :: #library,system "c"; @native(external)
 }
 
 #scope_file
-#import "Basic";
