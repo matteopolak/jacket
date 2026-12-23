@@ -56,7 +56,14 @@ def cargo_target_dir(*, resolve: bool = False) -> Path:
 
 
 def cargo_binary(name: str, profile: str = "debug", triple: str | None = None) -> Path:
-    """A cargo-built executable: `<target dir>[/<triple>]/<profile>/<name>`, with `.exe` when it runs on Windows."""
+    """A cargo-built executable: `<target dir>[/<triple>]/<profile>/<name>`, with `.exe` when it runs on Windows.
+    `triple` defaults to `$CARGO_BUILD_TARGET`, which makes cargo build into that folder.
+
+    ```
+    cargo_binary("jaic", "release")
+    ```
+    """
+    triple = triple or os.environ.get("CARGO_BUILD_TARGET")
     base = cargo_target_dir() / triple if triple else cargo_target_dir()
     return base / profile / exe_name(name, ("windows" if "windows" in triple else "linux") if triple else None)
 

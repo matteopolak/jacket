@@ -68,10 +68,15 @@ class Repo(unittest.TestCase):
 
     def test_cargo_binary(self):
         with mock.patch.dict(os.environ, {"CARGO_TARGET_DIR": "/x/y"}):
+            os.environ.pop("CARGO_BUILD_TARGET", None)
             self.assertEqual(cargo_binary("jaic", "release"), Path("/x/y/release") / exe_name("jaic"))
             self.assertEqual(cargo_binary("jaic", triple="x86_64-pc-windows-msvc"),
                              Path("/x/y/x86_64-pc-windows-msvc/debug/jaic.exe"))
             self.assertEqual(cargo_binary("jaic", triple="aarch64-apple-darwin").name, "jaic")
+
+    def test_cargo_binary_follows_the_build_target(self):
+        with mock.patch.dict(os.environ, {"CARGO_TARGET_DIR": "/x/y", "CARGO_BUILD_TARGET": "x86_64-pc-windows-msvc"}):
+            self.assertEqual(cargo_binary("jaic", "release"), Path("/x/y/x86_64-pc-windows-msvc/release/jaic.exe"))
 
     def test_host_names(self):
         self.assertIn(host_os(), {"macos", "linux", "windows"})
