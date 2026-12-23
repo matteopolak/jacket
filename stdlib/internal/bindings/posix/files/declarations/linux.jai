@@ -213,139 +213,29 @@ _POSIX_TYPED_MEMORY_OBJECTS :: -1;
 #if CPU == .ARM64 {
     // We can never provide environments with 32-bit wide pointers.
     _POSIX_V7_ILP32_OFF32 :: -1;
-    _POSIX_V7_ILP32_OFFBIG :: -1;
 } else #if ARCHITECTURE == .X86 {
     // -m32 has 32-bit wide `off_t`.
     _POSIX_V7_ILP32_OFF32 :: 1;
-    // We have 32-bit wide `int`, `long int` and pointers and all platforms support LFS. -mx32 has
-    // 64-bit wide `off_t`.
-    _POSIX_V7_ILP32_OFFBIG :: 1;
 } else #if ARCHITECTURE == .ARM {
     // By default we have 32-bit wide `int`, `long int`, pointers and `off_t` and all platforms support
     // LFS.
     _POSIX_V7_ILP32_OFF32 :: 1;
-    _POSIX_V7_ILP32_OFFBIG :: 1;
 }
 
 #if CPU == .ARM64 {
+    _POSIX_V7_ILP32_OFFBIG :: -1;
     _POSIX_V6_ILP32_OFF32 :: -1;
     _POSIX_V6_ILP32_OFFBIG :: -1;
     _XBS5_ILP32_OFF32 :: -1;
     _XBS5_ILP32_OFFBIG :: -1;
 } else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
+    // We have 32-bit wide `int`, `long int` and pointers and all platforms support LFS. -mx32 has
+    // 64-bit wide `off_t`.
+    _POSIX_V7_ILP32_OFFBIG :: 1;
     _POSIX_V6_ILP32_OFF32 :: 1;
     _POSIX_V6_ILP32_OFFBIG :: 1;
     _XBS5_ILP32_OFF32 :: 1;
     _XBS5_ILP32_OFFBIG :: 1;
-}
-
-#if ARCHITECTURE == .X86 {
-    statvfs :: struct {
-        f_bsize: u32 #align 4;
-        f_frsize: u32;
-        f_blocks: u64;
-        f_bfree: u64;
-        f_bavail: u64;
-        f_files: u64;
-        f_ffree: u64;
-        f_favail: u64;
-        f_fsid: u32;
-        __f_unused: s32;
-        f_flag: u32;
-        f_namemax: u32;
-        __f_spare: [6] s32;
-    }
-
-    statvfs64 :: struct {
-        f_bsize: u32 #align 4;
-        f_frsize: u32;
-        f_blocks: u64;
-        f_bfree: u64;
-        f_bavail: u64;
-        f_files: u64;
-        f_ffree: u64;
-        f_favail: u64;
-        f_fsid: u32;
-        __f_unused: s32;
-        f_flag: u32;
-        f_namemax: u32;
-        __f_spare: [6] s32;
-    }
-} else #if ARCHITECTURE == .ARM {
-    _POSIX_V7_LPBIG_OFFBIG :: -1;
-    // We can never provide environments with 64-bit wide pointers.
-    _POSIX_V7_LP64_OFF64 :: -1;
-    _POSIX_V6_LP64_OFF64 :: -1;
-    _XBS5_LP64_OFF64 :: -1;
-
-    statvfs :: struct {
-        f_bsize: u32 #align 8;
-        f_frsize: u32;
-        f_blocks: u64;
-        f_bfree: u64;
-        f_bavail: u64;
-        f_files: u64;
-        f_ffree: u64;
-        f_favail: u64;
-        f_fsid: u32;
-        __f_unused: s32;
-        f_flag: u32;
-        f_namemax: u32;
-        __f_spare: [6] s32;
-    }
-
-    statvfs64 :: struct {
-        f_bsize: u32 #align 8;
-        f_frsize: u32;
-        f_blocks: u64;
-        f_bfree: u64;
-        f_bavail: u64;
-        f_files: u64;
-        f_ffree: u64;
-        f_favail: u64;
-        f_fsid: u32;
-        __f_unused: s32;
-        f_flag: u32;
-        f_namemax: u32;
-        __f_spare: [6] s32;
-    }
-} else {
-    // We also have no use (for now) for an environment with bigger pointers and offsets.
-    _POSIX_V7_LPBIG_OFFBIG :: -1;
-    // By default we have 64-bit wide `long int`, pointers and `off_t`.
-    _POSIX_V7_LP64_OFF64 :: 1;
-    _POSIX_V6_LP64_OFF64 :: 1;
-    _XBS5_LP64_OFF64 :: 1;
-
-    statvfs :: struct {
-        f_bsize: u64 #align 8;
-        f_frsize: u64;
-        f_blocks: u64;
-        f_bfree: u64;
-        f_bavail: u64;
-        f_files: u64;
-        f_ffree: u64;
-        f_favail: u64;
-        f_fsid: u64;
-        f_flag: u64;
-        f_namemax: u64;
-        __f_spare: [6] s32;
-    }
-
-    statvfs64 :: struct {
-        f_bsize: u64 #align 8;
-        f_frsize: u64;
-        f_blocks: u64;
-        f_bfree: u64;
-        f_bavail: u64;
-        f_files: u64;
-        f_ffree: u64;
-        f_favail: u64;
-        f_fsid: u64;
-        f_flag: u64;
-        f_namemax: u64;
-        __f_spare: [6] s32;
-    }
 }
 
 #if ARCHITECTURE == .X86 {
@@ -414,6 +304,8 @@ _POSIX_TYPED_MEMORY_OBJECTS :: -1;
         d_name: [256] u8;
     }
 } else {
+    // We also have no use (for now) for an environment with bigger pointers and offsets.
+    _POSIX_V7_LPBIG_OFFBIG :: -1;
     _POSIX_V6_LPBIG_OFFBIG :: -1;
     _XBS5_LPBIG_OFFBIG :: -1;
 
@@ -480,6 +372,117 @@ _POSIX_TYPED_MEMORY_OBJECTS :: -1;
         d_reclen: u16;
         d_type: DT;
         d_name: [256] u8;
+    }
+}
+
+#if ARCHITECTURE == .X86 {
+    __O_LARGEFILE :: 0x8000;
+
+    statvfs :: struct {
+        f_bsize: u32 #align 4;
+        f_frsize: u32;
+        f_blocks: u64;
+        f_bfree: u64;
+        f_bavail: u64;
+        f_files: u64;
+        f_ffree: u64;
+        f_favail: u64;
+        f_fsid: u32;
+        __f_unused: s32;
+        f_flag: u32;
+        f_namemax: u32;
+        __f_spare: [6] s32;
+    }
+
+    statvfs64 :: struct {
+        f_bsize: u32 #align 4;
+        f_frsize: u32;
+        f_blocks: u64;
+        f_bfree: u64;
+        f_bavail: u64;
+        f_files: u64;
+        f_ffree: u64;
+        f_favail: u64;
+        f_fsid: u32;
+        __f_unused: s32;
+        f_flag: u32;
+        f_namemax: u32;
+        __f_spare: [6] s32;
+    }
+} else #if ARCHITECTURE == .ARM {
+    // We can never provide environments with 64-bit wide pointers.
+    _POSIX_V7_LP64_OFF64 :: -1;
+    _POSIX_V6_LP64_OFF64 :: -1;
+    _XBS5_LP64_OFF64 :: -1;
+    __O_LARGEFILE :: 0x20000;
+
+    statvfs :: struct {
+        f_bsize: u32 #align 8;
+        f_frsize: u32;
+        f_blocks: u64;
+        f_bfree: u64;
+        f_bavail: u64;
+        f_files: u64;
+        f_ffree: u64;
+        f_favail: u64;
+        f_fsid: u32;
+        __f_unused: s32;
+        f_flag: u32;
+        f_namemax: u32;
+        __f_spare: [6] s32;
+    }
+
+    statvfs64 :: struct {
+        f_bsize: u32 #align 8;
+        f_frsize: u32;
+        f_blocks: u64;
+        f_bfree: u64;
+        f_bavail: u64;
+        f_files: u64;
+        f_ffree: u64;
+        f_favail: u64;
+        f_fsid: u32;
+        __f_unused: s32;
+        f_flag: u32;
+        f_namemax: u32;
+        __f_spare: [6] s32;
+    }
+} else {
+    // By default we have 64-bit wide `long int`, pointers and `off_t`.
+    _POSIX_V7_LP64_OFF64 :: 1;
+    _POSIX_V6_LP64_OFF64 :: 1;
+    _XBS5_LP64_OFF64 :: 1;
+    // Not necessary, files are always with 64bit `off_t`.
+    __O_LARGEFILE :: 0x0;
+
+    statvfs :: struct {
+        f_bsize: u64 #align 8;
+        f_frsize: u64;
+        f_blocks: u64;
+        f_bfree: u64;
+        f_bavail: u64;
+        f_files: u64;
+        f_ffree: u64;
+        f_favail: u64;
+        f_fsid: u64;
+        f_flag: u64;
+        f_namemax: u64;
+        __f_spare: [6] s32;
+    }
+
+    statvfs64 :: struct {
+        f_bsize: u64 #align 8;
+        f_frsize: u64;
+        f_blocks: u64;
+        f_bfree: u64;
+        f_bavail: u64;
+        f_files: u64;
+        f_ffree: u64;
+        f_favail: u64;
+        f_fsid: u64;
+        f_flag: u64;
+        f_namemax: u64;
+        __f_spare: [6] s32;
     }
 }
 
@@ -829,29 +832,14 @@ F_LOCK :: 1; // Lock a region for exclusive use.
 F_TLOCK :: 2; // Test and lock a region for exclusive use.
 F_TEST :: 3; // Test a region for other processes locks.
 
-#if CPU == .X64 || CPU == .ARM64 {
-    __O_LARGEFILE :: 0x0;
-} else #if ARCHITECTURE == .X86 {
-    __O_LARGEFILE :: 0x8000;
-} else #if ARCHITECTURE == .ARM {
-    __O_LARGEFILE :: 0x20000;
-} else {
-    // Not necessary, files are always with 64bit `off_t`.
-    __O_LARGEFILE :: 0x0;
-}
-
-#if CPU == .X64 || ARCHITECTURE == .S390X {
-    F_GETLK64 :: 5; // Get record locking info.
-    F_SETLK64 :: 6; // Set record locking info (non-blocking).
-    F_SETLKW64 :: 7; // Set record locking info (blocking).
-} else #if CPU == .ARM64 {
-    F_GETLK64 :: 5;
-    F_SETLK64 :: 6;
-    F_SETLKW64 :: 7;
-} else {
+#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM || ARCHITECTURE == .POWERPC64 {
     F_GETLK64 :: 12; // Get record locking info.
     F_SETLK64 :: 13; // Set record locking info (non-blocking).
     F_SETLKW64 :: 14; // Set record locking info (blocking).
+} else {
+    F_GETLK64 :: 5; // Get record locking info.
+    F_SETLK64 :: 6; // Set record locking info (non-blocking).
+    F_SETLKW64 :: 7; // Set record locking info (blocking).
 }
 
 // open/fcntl.
@@ -870,10 +858,7 @@ O_SYNC :: 0x101000;
 O_FSYNC :: O_SYNC;
 O_ASYNC :: 0x2000;
 
-#if CPU == .ARM64 {
-    __O_DIRECTORY :: 0x4000;
-    __O_NOFOLLOW :: 0x8000;
-} else #if ARCHITECTURE == .ARM || ARCHITECTURE == .POWERPC64 {
+#if CPU == .ARM64 || ARCHITECTURE == .ARM || ARCHITECTURE == .POWERPC64 {
     __O_DIRECTORY :: 0x4000; // Must be a directory.
     __O_NOFOLLOW :: 0x8000; // Do not follow links.
 } else {
@@ -883,9 +868,7 @@ O_ASYNC :: 0x2000;
 
 __O_CLOEXEC :: 0x80000;
 
-#if CPU == .ARM64 {
-    __O_DIRECT :: 0x10000;
-} else #if ARCHITECTURE == .ARM {
+#if CPU == .ARM64 || ARCHITECTURE == .ARM {
     __O_DIRECT :: 0x10000; // Direct disk access.
 } else #if ARCHITECTURE == .POWERPC64 {
     __O_DIRECT :: 0x20000; // Direct disk access.

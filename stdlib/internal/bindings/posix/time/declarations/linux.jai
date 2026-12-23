@@ -40,6 +40,16 @@ using Posix_Types :: #import "internal/bindings/posix/types";
     timespec_get :: (__ts: *timespec, __base: s32) -> s32 #c_call #foreign libc "__timespec_get64";
     timespec_getres :: (__ts: *timespec, __base: s32) -> s32 #c_call #foreign libc "__timespec_getres64";
     gettimeofday :: (__tv: *timeval, __tz: *void) -> s32 #c_call #foreign libc "__gettimeofday64";
+    settimeofday :: (__tv: *timeval, __tz: *timezone) -> s32 #c_call #foreign libc "__settimeofday64";
+    adjtime :: (__delta: *timeval, __olddelta: *timeval) -> s32 #c_call #foreign libc "__adjtime64";
+
+    getitimer :: (__which: __itimer_which, __value: *itimerval) -> s32 #c_call #foreign libc "__getitimer64";
+    setitimer :: (__which: __itimer_which, __new: *itimerval, __old: *itimerval) -> s32 #c_call #foreign libc "__setitimer64";
+    utimes :: (__file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc "__utimes64";
+    lutimes :: (__file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc "__lutimes64";
+    futimes :: (__fd: s32, __tvp: *[2] timeval) -> s32 #c_call #foreign libc "__futimes64";
+    futimesat :: (__fd: s32, __file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc "__futimesat64";
+
     utime :: (__file: *u8, __file_times: *utimbuf) -> s32 #c_call #foreign libc "__utime64";
 
     // Structure describing CPU time used by a process and its children.
@@ -83,6 +93,32 @@ using Posix_Types :: #import "internal/bindings/posix/types";
     timespec_get :: (__ts: *timespec, __base: s32) -> s32 #c_call #foreign libc;
     timespec_getres :: (__ts: *timespec, __base: s32) -> s32 #c_call #foreign libc;
     gettimeofday :: (__tv: *timeval, __tz: *void) -> s32 #c_call #foreign libc;
+    // Set the current time of day and timezone information. This call is restricted to the super-user.
+    // Setting the timezone in this way is obsolete, but we don't yet warn about it because it still has
+    // some uses for which there is no alternative.
+    settimeofday :: (__tv: *timeval, __tz: *timezone) -> s32 #c_call #foreign libc;
+    // Adjust the current time of day by the amount in DELTA. If OLDDELTA is not NULL, it is filled in
+    // with the amount of time adjustment remaining to be done from the last `adjtime` call. This call
+    // is restricted to the super-user.
+    adjtime :: (__delta: *timeval, __olddelta: *timeval) -> s32 #c_call #foreign libc;
+
+    // Set *VALUE to the current setting of timer WHICH. Return 0 on success, -1 on errors.
+    getitimer :: (__which: __itimer_which, __value: *itimerval) -> s32 #c_call #foreign libc;
+    // Set the timer WHICH to *NEW. If OLD is not NULL, set *OLD to the old value of timer WHICH.
+    // Returns 0 on success, -1 on errors.
+    setitimer :: (__which: __itimer_which, __new: *itimerval, __old: *itimerval) -> s32 #c_call #foreign libc;
+    // Change the access time of FILE to TVP[0] and the modification time of FILE to TVP[1]. If TVP is a
+    // null pointer, use the current time instead. Returns 0 on success, -1 on errors.
+    utimes :: (__file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
+    // Same as `utimes`, but does not follow symbolic links.
+    lutimes :: (__file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
+    // Same as `utimes`, but takes an open file descriptor instead of a name.
+    futimes :: (__fd: s32, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
+    // Change the access time of FILE relative to FD to TVP[0] and the modification time of FILE to
+    // TVP[1]. If TVP is a null pointer, use the current time instead. Returns 0 on success, -1 on
+    // errors.
+    futimesat :: (__fd: s32, __file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
+
     utime :: (__file: *u8, __file_times: *utimbuf) -> s32 #c_call #foreign libc;
 
     // Structure describing CPU time used by a process and its children.
@@ -168,55 +204,13 @@ STA_CLK :: 0x8000; // clock source (0 = A, 1 = B) (ro)
 STA_RONLY :: 65280;
 // Time base values for `timespec_get`.
 TIME_UTC :: 1;
-
-#if CPU == .ARM64 {
-    ITIMER_REAL :: 0;
-    ITIMER_VIRTUAL :: 1;
-    ITIMER_PROF :: 2;
-
-    timezone :: struct {
-        tz_minuteswest: s32 #align 4;
-        tz_dsttime: s32;
-    }
-
-    __itimer_which :: enum u32 {
-        REAL :: cast(u32) (0);
-        ITIMER_REAL :: REAL;
-        VIRTUAL :: cast(u32) (1);
-        ITIMER_VIRTUAL :: VIRTUAL;
-        PROF :: cast(u32) (2);
-        ITIMER_PROF :: PROF;
-    }
-} else {
-    // Timers run in real time.
-    ITIMER_REAL :: 0;
-    // Timers run only when the process is executing.
-    ITIMER_VIRTUAL :: 1;
-    // Timers run when the process is executing and when the system is executing on behalf of the
-    // process.
-    ITIMER_PROF :: 2;
-
-    // Structure crudely representing a timezone. This is obsolete and should never be used.
-    timezone :: struct {
-        tz_minuteswest: s32 #align 4; // Minutes west of GMT.
-        tz_dsttime: s32; // Nonzero if DST is ever in effect.
-    }
-
-    // Values for the first argument to `getitimer` and `setitimer`.
-    __itimer_which :: enum u32 {
-        // Timers run in real time.
-        REAL :: cast(u32) (0);
-        ITIMER_REAL :: REAL;
-        // Timers run only when the process is executing.
-        VIRTUAL :: cast(u32) (1);
-        ITIMER_VIRTUAL :: VIRTUAL;
-        // Timers run when the process is executing and when the system is executing on behalf of the
-        // process.
-        PROF :: cast(u32) (2);
-        ITIMER_PROF :: PROF;
-    }
-}
-
+// Timers run in real time.
+ITIMER_REAL :: 0;
+// Timers run only when the process is executing.
+ITIMER_VIRTUAL :: 1;
+// Timers run when the process is executing and when the system is executing on behalf of the
+// process.
+ITIMER_PROF :: 2;
 NTP_API :: 4; // NTP API version
 TIME_OK :: 0x0; // clock synchronized, no leap second
 TIME_INS :: 1; // insert leap second
@@ -508,60 +502,27 @@ getdate_err: s32 #elsewhere libc;
 getdate :: (__string: *u8) -> *tm #c_call #foreign libc;
 getdate_r :: (__string: *u8, __resbufp: *tm) -> s32 #c_call #foreign libc;
 
-#if CPU == .ARM64 {
-    settimeofday :: (__tv: *timeval, __tz: *timezone) -> s32 #c_call #foreign libc;
-    adjtime :: (__delta: *timeval, __olddelta: *timeval) -> s32 #c_call #foreign libc;
-
-    getitimer :: (__which: __itimer_which, __value: *itimerval) -> s32 #c_call #foreign libc;
-    setitimer :: (__which: __itimer_which, __new: *itimerval, __old: *itimerval) -> s32 #c_call #foreign libc;
-    utimes :: (__file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
-    lutimes :: (__file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
-    futimes :: (__fd: s32, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
-    futimesat :: (__fd: s32, __file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
-} else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    settimeofday :: (__tv: *timeval, __tz: *timezone) -> s32 #c_call #foreign libc "__settimeofday64";
-    adjtime :: (__delta: *timeval, __olddelta: *timeval) -> s32 #c_call #foreign libc "__adjtime64";
-
-    getitimer :: (__which: __itimer_which, __value: *itimerval) -> s32 #c_call #foreign libc "__getitimer64";
-    setitimer :: (__which: __itimer_which, __new: *itimerval, __old: *itimerval) -> s32 #c_call #foreign libc "__setitimer64";
-    utimes :: (__file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc "__utimes64";
-    lutimes :: (__file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc "__lutimes64";
-    futimes :: (__fd: s32, __tvp: *[2] timeval) -> s32 #c_call #foreign libc "__futimes64";
-    futimesat :: (__fd: s32, __file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc "__futimesat64";
-} else {
-    // Set the current time of day and timezone information. This call is restricted to the super-user.
-    // Setting the timezone in this way is obsolete, but we don't yet warn about it because it still has
-    // some uses for which there is no alternative.
-    settimeofday :: (__tv: *timeval, __tz: *timezone) -> s32 #c_call #foreign libc;
-    // Adjust the current time of day by the amount in DELTA. If OLDDELTA is not NULL, it is filled in
-    // with the amount of time adjustment remaining to be done from the last `adjtime` call. This call
-    // is restricted to the super-user.
-    adjtime :: (__delta: *timeval, __olddelta: *timeval) -> s32 #c_call #foreign libc;
-
-    // Set *VALUE to the current setting of timer WHICH. Return 0 on success, -1 on errors.
-    getitimer :: (__which: __itimer_which, __value: *itimerval) -> s32 #c_call #foreign libc;
-    // Set the timer WHICH to *NEW. If OLD is not NULL, set *OLD to the old value of timer WHICH.
-    // Returns 0 on success, -1 on errors.
-    setitimer :: (__which: __itimer_which, __new: *itimerval, __old: *itimerval) -> s32 #c_call #foreign libc;
-    // Change the access time of FILE to TVP[0] and the modification time of FILE to TVP[1]. If TVP is a
-    // null pointer, use the current time instead. Returns 0 on success, -1 on errors.
-    utimes :: (__file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
-    // Same as `utimes`, but does not follow symbolic links.
-    lutimes :: (__file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
-    // Same as `utimes`, but takes an open file descriptor instead of a name.
-    futimes :: (__fd: s32, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
-    // Change the access time of FILE relative to FD to TVP[0] and the modification time of FILE to
-    // TVP[1]. If TVP is a null pointer, use the current time instead. Returns 0 on success, -1 on
-    // errors.
-    futimesat :: (__fd: s32, __file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
+// Structure crudely representing a timezone. This is obsolete and should never be used.
+timezone :: struct {
+    tz_minuteswest: s32 #align 4; // Minutes west of GMT.
+    tz_dsttime: s32; // Nonzero if DST is ever in effect.
 }
 
-#if CPU == .ARM64 {
-    itimerval :: struct {
-        it_interval: timeval #align 8;
-        it_value: timeval;
-    }
-} else #if ARCHITECTURE == .X86 {
+// Values for the first argument to `getitimer` and `setitimer`.
+__itimer_which :: enum u32 {
+    // Timers run in real time.
+    REAL :: cast(u32) (0);
+    ITIMER_REAL :: REAL;
+    // Timers run only when the process is executing.
+    VIRTUAL :: cast(u32) (1);
+    ITIMER_VIRTUAL :: VIRTUAL;
+    // Timers run when the process is executing and when the system is executing on behalf of the
+    // process.
+    PROF :: cast(u32) (2);
+    ITIMER_PROF :: PROF;
+}
+
+#if ARCHITECTURE == .X86 {
     // Type of the second argument to `getitimer` and the second and third arguments `setitimer`.
     itimerval :: struct {
         // Value to put into `it_value` when the timer expires.
@@ -569,6 +530,12 @@ getdate_r :: (__string: *u8, __resbufp: *tm) -> s32 #c_call #foreign libc;
         // Time to the next timer expiration.
         it_value: timeval;
     }
+
+    // Structure describing file times.
+    utimbuf :: struct {
+        actime: s64 #align 4; // Access time.
+        modtime: s64; // Modification time.
+    }
 } else {
     // Type of the second argument to `getitimer` and the second and third arguments `setitimer`.
     itimerval :: struct {
@@ -577,15 +544,7 @@ getdate_r :: (__string: *u8, __resbufp: *tm) -> s32 #c_call #foreign libc;
         // Time to the next timer expiration.
         it_value: timeval;
     }
-}
 
-#if ARCHITECTURE == .X86 {
-    // Structure describing file times.
-    utimbuf :: struct {
-        actime: s64 #align 4; // Access time.
-        modtime: s64; // Modification time.
-    }
-} else {
     // Structure describing file times.
     utimbuf :: struct {
         actime: s64 #align 8; // Access time.

@@ -444,8 +444,12 @@ __USE_LARGEFILE64 :: 1;
 
 #if CPU == .ARM64 || ARCHITECTURE == .S390X {
     __WORDSIZE_TIME64_COMPAT32 :: 0x0;
+    __HAVE_FLOAT128 :: 1;
 } else {
     __WORDSIZE_TIME64_COMPAT32 :: 1;
+    // Defined to 1 if the current compiler invocation provides a floating-point type with the IEEE 754
+    // binary128 format, and this glibc includes corresponding *f128 interfaces for it.
+    __HAVE_FLOAT128 :: 0x0;
 }
 
 #if CPU == .X64 {
@@ -528,24 +532,9 @@ __GLIBC_USE_IEC_60559_EXT :: 1;
 __GLIBC_USE_IEC_60559_FUNCS_EXT :: 1;
 __GLIBC_USE_IEC_60559_FUNCS_EXT_C2X :: 1;
 __GLIBC_USE_IEC_60559_TYPES_EXT :: 1;
-
-#if CPU == .ARM64 || ARCHITECTURE == .S390X {
-    __HAVE_FLOAT128 :: 1;
-} else #if ARCHITECTURE == .ARM {
-    // Defined to 1 if the current compiler invocation provides a floating-point type with the IEEE 754
-    // binary128 format, and this glibc includes corresponding *f128 interfaces for it.
-    __HAVE_FLOAT128 :: 0x0;
-} else {
-    __HAVE_FLOAT128 :: 0x0;
-}
-
-#if CPU == .X64 || ARCHITECTURE == .X86 || ARCHITECTURE == .POWERPC64 {
-    __HAVE_DISTINCT_FLOAT128 :: 0x0;
-} else {
-    // Defined to 1 if `__HAVE_FLOAT128` is 1 and the type is ABI-distinct from the default float,
-    // double and long double types in this glibc.
-    __HAVE_DISTINCT_FLOAT128 :: 0x0;
-}
+// Defined to 1 if `__HAVE_FLOAT128` is 1 and the type is ABI-distinct from the default float,
+// double and long double types in this glibc.
+__HAVE_DISTINCT_FLOAT128 :: 0x0;
 
 #if CPU == .X64 || ARCHITECTURE == .X86 {
     // Defined to 1 if the current compiler invocation provides a floating-point type with the right
@@ -620,61 +609,50 @@ __HAVE_FLOATN_NOT_TYPEDEF :: 0x0;
 #if CPU == .ARM64 {
     // And for getitimer, setitimer and rusage
     __KERNEL_OLD_TIMEVAL_MATCHES_TIMEVAL64 :: __WORDSIZE == 64;
+    __SIZEOF_PTHREAD_MUTEX_T :: 48;
+    __SIZEOF_PTHREAD_ATTR_T :: 64;
 
-    __pthread_mutex_s :: struct {
-        __lock: s32 #align 8;
-        __count: u32;
-        __owner: s32;
-        __nusers: u32;
-        __kind: s32;
-        __spins: s32;
-        __list: __pthread_internal_list;
+    pthread_attr_t :: union {
+        __size: [64] u8 #align 8;
+        __align: s64;
     }
-} else #if ARCHITECTURE == .X86 {
-    __KERNEL_OLD_TIMEVAL_MATCHES_TIMEVAL64 :: 0x0;
 
-    __pthread_mutex_s :: struct {
-        __lock: s32 #align 4;
-        __count: u32;
-        __owner: s32;
-        __kind: s32;
-        __nusers: u32;
-        using anonymous_0: union {
-            __elision_data: struct {
-                __espins: s16 #align 2;
-                __eelision: s16;
-            } #align 4;
-            __list: __pthread_internal_slist;
-        };
+    pthread_mutex_t :: union {
+        __data: __pthread_mutex_s #align 8;
+        __size: [48] u8;
+        __align: s64;
     }
-} else #if ARCHITECTURE == .ARM {
+} else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     // And for getitimer, setitimer and rusage
     __KERNEL_OLD_TIMEVAL_MATCHES_TIMEVAL64 :: 0x0;
+    __SIZEOF_PTHREAD_MUTEX_T :: 24;
+    __SIZEOF_PTHREAD_ATTR_T :: 36;
 
-    __pthread_mutex_s :: struct {
-        __lock: s32 #align 4;
-        __count: u32;
-        __owner: s32;
-        __kind: s32;
-        __nusers: u32;
-        using anonymous_0: union {
-            __spins: s32 #align 4;
-            __list: __pthread_internal_slist;
-        };
+    pthread_attr_t :: union {
+        __size: [36] u8 #align 4;
+        __align: s32;
+    }
+
+    pthread_mutex_t :: union {
+        __data: __pthread_mutex_s #align 4;
+        __size: [24] u8;
+        __align: s32;
     }
 } else {
     // And for getitimer, setitimer and rusage
     __KERNEL_OLD_TIMEVAL_MATCHES_TIMEVAL64 :: 1;
+    __SIZEOF_PTHREAD_MUTEX_T :: 40;
+    __SIZEOF_PTHREAD_ATTR_T :: 56;
 
-    __pthread_mutex_s :: struct {
-        __lock: s32 #align 8;
-        __count: u32;
-        __owner: s32;
-        __nusers: u32;
-        __kind: s32;
-        __spins: s16;
-        __elision: s16;
-        __list: __pthread_internal_list;
+    pthread_attr_t :: union {
+        __size: [56] u8 #align 8;
+        __align: s64;
+    }
+
+    pthread_mutex_t :: union {
+        __data: __pthread_mutex_s #align 8;
+        __size: [40] u8;
+        __align: s64;
     }
 }
 
@@ -691,13 +669,18 @@ __LITTLE_ENDIAN :: 1234;
 __BIG_ENDIAN :: 4321;
 __PDP_ENDIAN :: 3412;
 
-#if CPU == .X64 || ARCHITECTURE == .X86 {
-    // i386/x86_64 are little-endian.
-    __BYTE_ORDER :: __LITTLE_ENDIAN;
-} else #if ARCHITECTURE == .S390X {
+#if ARCHITECTURE == .S390X {
     // S/390 is big-endian.
     __BYTE_ORDER :: __BIG_ENDIAN;
+    addr_t :: u64;
+    saddr_t :: s64;
+
+    __s390_jmp_buf :: struct {
+        __gregs: [10] s64 #align 8;
+        __fpregs: [8] s64;
+    }
 } else {
+    // i386/x86_64 are little-endian.
     __BYTE_ORDER :: __LITTLE_ENDIAN;
 }
 
@@ -706,50 +689,6 @@ LITTLE_ENDIAN :: __LITTLE_ENDIAN;
 BIG_ENDIAN :: __BIG_ENDIAN;
 PDP_ENDIAN :: __PDP_ENDIAN;
 BYTE_ORDER :: __BYTE_ORDER;
-
-#if CPU == .ARM64 {
-    __SIZEOF_PTHREAD_MUTEX_T :: 48;
-    __SIZEOF_PTHREAD_ATTR_T :: 64;
-
-    pthread_attr_t :: union {
-        __size: [64] u8 #align 8;
-        __align: s64;
-    }
-
-    pthread_mutex_t :: union {
-        __data: __pthread_mutex_s #align 8;
-        __size: [48] u8;
-        __align: s64;
-    }
-} else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    __SIZEOF_PTHREAD_MUTEX_T :: 24;
-    __SIZEOF_PTHREAD_ATTR_T :: 36;
-
-    pthread_attr_t :: union {
-        __size: [36] u8 #align 4;
-        __align: s32;
-    }
-
-    pthread_mutex_t :: union {
-        __data: __pthread_mutex_s #align 4;
-        __size: [24] u8;
-        __align: s32;
-    }
-} else {
-    __SIZEOF_PTHREAD_MUTEX_T :: 40;
-    __SIZEOF_PTHREAD_ATTR_T :: 56;
-
-    pthread_attr_t :: union {
-        __size: [56] u8 #align 8;
-        __align: s64;
-    }
-
-    pthread_mutex_t :: union {
-        __data: __pthread_mutex_s #align 8;
-        __size: [40] u8;
-        __align: s64;
-    }
-}
 
 #if CPU == .ARM64 {
     __SIZEOF_PTHREAD_MUTEXATTR_T :: 8;
@@ -1303,6 +1242,56 @@ blkcnt64_t :: s64;
 fsblkcnt64_t :: u64;
 fsfilcnt64_t :: u64;
 
+#if CPU == .ARM64 {
+    __pthread_mutex_s :: struct {
+        __lock: s32 #align 8;
+        __count: u32;
+        __owner: s32;
+        __nusers: u32;
+        __kind: s32;
+        __spins: s32;
+        __list: __pthread_internal_list;
+    }
+} else #if ARCHITECTURE == .X86 {
+    __pthread_mutex_s :: struct {
+        __lock: s32 #align 4;
+        __count: u32;
+        __owner: s32;
+        __kind: s32;
+        __nusers: u32;
+        using anonymous_0: union {
+            __elision_data: struct {
+                __espins: s16 #align 2;
+                __eelision: s16;
+            } #align 4;
+            __list: __pthread_internal_slist;
+        };
+    }
+} else #if ARCHITECTURE == .ARM {
+    __pthread_mutex_s :: struct {
+        __lock: s32 #align 4;
+        __count: u32;
+        __owner: s32;
+        __kind: s32;
+        __nusers: u32;
+        using anonymous_0: union {
+            __spins: s32 #align 4;
+            __list: __pthread_internal_slist;
+        };
+    }
+} else {
+    __pthread_mutex_s :: struct {
+        __lock: s32 #align 8;
+        __count: u32;
+        __owner: s32;
+        __nusers: u32;
+        __kind: s32;
+        __spins: s16;
+        __elision: s16;
+        __list: __pthread_internal_list;
+    }
+}
+
 #if CPU == .X64 {
     __pthread_rwlock_arch_t :: struct {
         __readers: u32 #align 8;
@@ -1412,16 +1401,6 @@ cookie_io_functions_t :: _IO_cookie_io_functions_t;
 } else #if ARCHITECTURE == .S390X {
     __vector128 :: struct {
         u: [4] u32 #align 4;
-    }
-}
-
-#if ARCHITECTURE == .S390X {
-    addr_t :: u64;
-    saddr_t :: s64;
-
-    __s390_jmp_buf :: struct {
-        __gregs: [10] s64 #align 8;
-        __fpregs: [8] s64;
     }
 }
 

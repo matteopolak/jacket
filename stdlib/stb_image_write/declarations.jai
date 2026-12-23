@@ -42,4 +42,3 @@ stbi_zlib_compress :: (data: *u8, data_len: s32, out_len: *s32, quality: s32) ->
 stbi_write_png_to_mem :: (pixels: *u8, stride_bytes: ptrdiff_t, x: s32, y: s32, n: s32, out_len: *s32) -> *u8 #c_call #foreign libstb_image_write;
 
 #scope_file
-#import "Basic";

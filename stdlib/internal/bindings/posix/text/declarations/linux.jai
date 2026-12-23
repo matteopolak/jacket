@@ -1659,132 +1659,6 @@ M_SQRT1_2f32x :: cast(float64) (0.7071067811865476); // 1/sqrt(2)
 #if CPU == .ARM64 || ARCHITECTURE == .ARM {
     // All supported exceptions.
     FE_ALL_EXCEPT :: FE_INVALID | FE_DIVBYZERO | FE_OVERFLOW | FE_UNDERFLOW | FE_INEXACT;
-} else #if ARCHITECTURE == .S390X {
-    // We dont use the y bit of the DXC in the floating point control register as glibc has no FE
-    // encoding for fe inexact incremented or fe inexact truncated. We currently use the flag bits in
-    // the fpc as these are sticky for feholdenv & feupdatenv as it is defined in the HP Manpages.
-    FE_ALL_EXCEPT :: FE_INEXACT | FE_DIVBYZERO | FE_UNDERFLOW | FE_OVERFLOW | FE_INVALID;
-} else {
-    FE_ALL_EXCEPT :: FE_INEXACT | FE_DIVBYZERO | FE_UNDERFLOW | FE_OVERFLOW | FE_INVALID;
-}
-
-#if CPU == .ARM64 {
-    // Define bits representing rounding modes in the FPCR Rmode field.
-    FE_TONEAREST :: 0x000000;
-} else {
-    FE_TONEAREST :: 0x0;
-}
-
-// Names for the values of the '`has_arg`' field of 'struct option'.
-no_argument :: 0x0;
-required_argument :: 1;
-optional_argument :: 2;
-FTW_F :: 0;
-FTW_D :: 1;
-FTW_DNR :: 2;
-FTW_NS :: 3;
-FTW_SL :: 4;
-FTW_DP :: 5;
-FTW_SLN :: 6;
-FTW_PHYS :: 1;
-FTW_MOUNT :: 2;
-FTW_CHDIR :: 4;
-FTW_DEPTH :: 8;
-FTW_ACTIONRETVAL :: 16;
-FTW_CONTINUE :: 0;
-FTW_STOP :: 1;
-FTW_SKIP_SUBTREE :: 2;
-FTW_SKIP_SIBLINGS :: 3;
-// Flag bits that can be set in a type returned by `parse_printf_format`.
-PA_FLAG_MASK :: 0xff00;
-PA_FLAG_LONG_LONG :: 1 << 8;
-PA_FLAG_LONG_DOUBLE :: PA_FLAG_LONG_LONG;
-PA_FLAG_LONG :: 1 << 9;
-PA_FLAG_SHORT :: 1 << 10;
-PA_FLAG_PTR :: 1 << 11;
-// We define an additional symbol to signal that we use the GNU implementation of gettext.
-__USE_GNU_GETTEXT :: 1;
-rawmemchr :: (__s: *void, __c: s32) -> *void #c_call #foreign libc;
-// Copy SRC to DEST.
-strcpy :: (__dest: *u8, __src: *u8) -> *u8 #c_call #foreign libc;
-// Append SRC onto DEST.
-strcat :: (__dest: *u8, __src: *u8) -> *u8 #c_call #foreign libc;
-// Compare S1 and S2.
-strcmp :: (__s1: *u8, __s2: *u8) -> s32 #c_call #foreign libc;
-// Compare the collated forms of S1 and S2.
-strcoll :: (__s1: *u8, __s2: *u8) -> s32 #c_call #foreign libc;
-// Compare the collated forms of S1 and S2, using sorting rules from L.
-strcoll_l :: (__s1: *u8, __s2: *u8, __l: locale_t) -> s32 #c_call #foreign libc;
-// Duplicate S, returning an identical malloc'd string.
-strdup :: (__s: *u8) -> *u8 #c_call #foreign libc;
-strchr :: (__s: *u8, __c: s32) -> *u8 #c_call #foreign libc;
-strrchr :: (__s: *u8, __c: s32) -> *u8 #c_call #foreign libc;
-strchrnul :: (__s: *u8, __c: s32) -> *u8 #c_call #foreign libc;
-strpbrk :: (__s: *u8, __accept: *u8) -> *u8 #c_call #foreign libc;
-strstr :: (__haystack: *u8, __needle: *u8) -> *u8 #c_call #foreign libc;
-// Divide S into tokens separated by characters in DELIM.
-strtok :: (__s: *u8, __delim: *u8) -> *u8 #c_call #foreign libc;
-// Divide S into tokens separated by characters in DELIM. Information passed between calls are
-// stored in `SAVE_PTR`.
-__strtok_r :: (__s: *u8, __delim: *u8, __save_ptr: **u8) -> *u8 #c_call #foreign libc;
-strtok_r :: (__s: *u8, __delim: *u8, __save_ptr: **u8) -> *u8 #c_call #foreign libc;
-strcasestr :: (__haystack: *u8, __needle: *u8) -> *u8 #c_call #foreign libc;
-// Return a string describing the meaning of the `errno` code in ERRNUM.
-strerror :: (__errnum: s32) -> *u8 #c_call #foreign libc;
-// Return a string describing the meaning of tthe error in ERR.
-strerrordesc_np :: (__err: s32) -> *u8 #c_call #foreign libc;
-// Return a string with the error name in ERR.
-strerrorname_np :: (__err: s32) -> *u8 #c_call #foreign libc;
-// Translate error number to string according to the locale L.
-strerror_l :: (__errnum: s32, __l: locale_t) -> *u8 #c_call #foreign libc;
-index :: (__s: *u8, __c: s32) -> *u8 #c_call #foreign libc;
-rindex :: (__s: *u8, __c: s32) -> *u8 #c_call #foreign libc;
-ffs :: (__i: s32) -> s32 #c_call #foreign libc;
-ffsll :: (__ll: s64) -> s32 #c_call #foreign libc;
-strcasecmp :: (__s1: *u8, __s2: *u8) -> s32 #c_call #foreign libc;
-strcasecmp_l :: (__s1: *u8, __s2: *u8, __loc: locale_t) -> s32 #c_call #foreign libc;
-// Return the next DELIM-delimited token from *STRINGP, terminating it with a '\0', and update
-// *STRINGP to point past it.
-strsep :: (__stringp: **u8, __delim: *u8) -> *u8 #c_call #foreign libc;
-// Return a string describing the meaning of the signal number in SIG.
-strsignal :: (__sig: s32) -> *u8 #c_call #foreign libc;
-// Return an abbreviation string for the signal number SIG.
-sigabbrev_np :: (__sig: s32) -> *u8 #c_call #foreign libc;
-// Return a string describing the meaning of the signal number in SIG, the result is not translated.
-sigdescr_np :: (__sig: s32) -> *u8 #c_call #foreign libc;
-// Copy SRC to DEST, returning the address of the terminating '\0' in DEST.
-__stpcpy :: (__dest: *u8, __src: *u8) -> *u8 #c_call #foreign libc;
-stpcpy :: (__dest: *u8, __src: *u8) -> *u8 #c_call #foreign libc;
-// Compare S1 and S2 as strings holding name & indices/version numbers.
-strverscmp :: (__s1: *u8, __s2: *u8) -> s32 #c_call #foreign libc;
-// Sautee STRING briskly.
-strfry :: (__string: *u8) -> *u8 #c_call #foreign libc;
-optarg: *u8 #elsewhere libc;
-optind: s32 #elsewhere libc;
-opterr: s32 #elsewhere libc;
-optopt: s32 #elsewhere libc;
-getopt :: (___argc: s32, ___argv: **u8, __shortopts: *u8) -> s32 #c_call #foreign libc;
-
-// Set and/or return the current locale.
-setlocale :: (__category: s32, __locale: *u8) -> *u8 #c_call #foreign libc;
-// Return the numeric/monetary information for the current locale.
-localeconv :: () -> *lconv #c_call #foreign libc;
-// Return a reference to a data structure representing a set of locale datasets. Unlike for the
-// CATEGORY parameter for `setlocale` the `CATEGORY_MASK` parameter here uses a single bit for each
-// category, made by OR'ing together `LC_*`_MASK bits above.
-newlocale :: (__category_mask: s32, __locale: *u8, __base: locale_t) -> locale_t #c_call #foreign libc;
-// Return a duplicate of the set of locale in DATASET. All usage counters are increased if
-// necessary.
-duplocale :: (__dataset: locale_t) -> locale_t #c_call #foreign libc;
-// Free the data associated with a locale dataset previously returned by a call to `setlocale_r`.
-freelocale :: (__dataset: locale_t) -> void #c_call #foreign libc;
-// Switch the current thread's locale to DATASET. If DATASET is null, instead just return the
-// current setting. The special value `LC_GLOBAL_LOCALE` is the initial setting for all threads and
-// can also be installed any time, meaning the thread uses the global settings controlled by
-// `setlocale`.
-uselocale :: (__dataset: locale_t) -> locale_t #c_call #foreign libc;
-
-#if CPU == .ARM64 || ARCHITECTURE == .ARM {
     // Copy SRC to DEST.
     wcscpy :: (__dest: *u32, __src: *u32) -> *u32 #c_call #foreign libc;
     // Append SRC onto DEST.
@@ -1931,6 +1805,10 @@ uselocale :: (__dataset: locale_t) -> locale_t #c_call #foreign libc;
     // representing the bit set in the USER field in 'struct `printf_info`'.
     register_printf_modifier :: (__str: *u32) -> s32 #c_call #foreign libc;
 } else {
+    // We dont use the y bit of the DXC in the floating point control register as glibc has no FE
+    // encoding for fe inexact incremented or fe inexact truncated. We currently use the flag bits in
+    // the fpc as these are sticky for feholdenv & feupdatenv as it is defined in the HP Manpages.
+    FE_ALL_EXCEPT :: FE_INEXACT | FE_DIVBYZERO | FE_UNDERFLOW | FE_OVERFLOW | FE_INVALID;
     // Copy SRC to DEST.
     wcscpy :: (__dest: *s32, __src: *s32) -> *s32 #c_call #foreign libc;
     // Append SRC onto DEST.
@@ -2077,6 +1955,122 @@ uselocale :: (__dataset: locale_t) -> locale_t #c_call #foreign libc;
     // representing the bit set in the USER field in 'struct `printf_info`'.
     register_printf_modifier :: (__str: *s32) -> s32 #c_call #foreign libc;
 }
+
+#if CPU == .ARM64 {
+    // Define bits representing rounding modes in the FPCR Rmode field.
+    FE_TONEAREST :: 0x000000;
+} else {
+    FE_TONEAREST :: 0x0;
+}
+
+// Names for the values of the '`has_arg`' field of 'struct option'.
+no_argument :: 0x0;
+required_argument :: 1;
+optional_argument :: 2;
+FTW_F :: 0;
+FTW_D :: 1;
+FTW_DNR :: 2;
+FTW_NS :: 3;
+FTW_SL :: 4;
+FTW_DP :: 5;
+FTW_SLN :: 6;
+FTW_PHYS :: 1;
+FTW_MOUNT :: 2;
+FTW_CHDIR :: 4;
+FTW_DEPTH :: 8;
+FTW_ACTIONRETVAL :: 16;
+FTW_CONTINUE :: 0;
+FTW_STOP :: 1;
+FTW_SKIP_SUBTREE :: 2;
+FTW_SKIP_SIBLINGS :: 3;
+// Flag bits that can be set in a type returned by `parse_printf_format`.
+PA_FLAG_MASK :: 0xff00;
+PA_FLAG_LONG_LONG :: 1 << 8;
+PA_FLAG_LONG_DOUBLE :: PA_FLAG_LONG_LONG;
+PA_FLAG_LONG :: 1 << 9;
+PA_FLAG_SHORT :: 1 << 10;
+PA_FLAG_PTR :: 1 << 11;
+// We define an additional symbol to signal that we use the GNU implementation of gettext.
+__USE_GNU_GETTEXT :: 1;
+rawmemchr :: (__s: *void, __c: s32) -> *void #c_call #foreign libc;
+// Copy SRC to DEST.
+strcpy :: (__dest: *u8, __src: *u8) -> *u8 #c_call #foreign libc;
+// Append SRC onto DEST.
+strcat :: (__dest: *u8, __src: *u8) -> *u8 #c_call #foreign libc;
+// Compare S1 and S2.
+strcmp :: (__s1: *u8, __s2: *u8) -> s32 #c_call #foreign libc;
+// Compare the collated forms of S1 and S2.
+strcoll :: (__s1: *u8, __s2: *u8) -> s32 #c_call #foreign libc;
+// Compare the collated forms of S1 and S2, using sorting rules from L.
+strcoll_l :: (__s1: *u8, __s2: *u8, __l: locale_t) -> s32 #c_call #foreign libc;
+// Duplicate S, returning an identical malloc'd string.
+strdup :: (__s: *u8) -> *u8 #c_call #foreign libc;
+strchr :: (__s: *u8, __c: s32) -> *u8 #c_call #foreign libc;
+strrchr :: (__s: *u8, __c: s32) -> *u8 #c_call #foreign libc;
+strchrnul :: (__s: *u8, __c: s32) -> *u8 #c_call #foreign libc;
+strpbrk :: (__s: *u8, __accept: *u8) -> *u8 #c_call #foreign libc;
+strstr :: (__haystack: *u8, __needle: *u8) -> *u8 #c_call #foreign libc;
+// Divide S into tokens separated by characters in DELIM.
+strtok :: (__s: *u8, __delim: *u8) -> *u8 #c_call #foreign libc;
+// Divide S into tokens separated by characters in DELIM. Information passed between calls are
+// stored in `SAVE_PTR`.
+__strtok_r :: (__s: *u8, __delim: *u8, __save_ptr: **u8) -> *u8 #c_call #foreign libc;
+strtok_r :: (__s: *u8, __delim: *u8, __save_ptr: **u8) -> *u8 #c_call #foreign libc;
+strcasestr :: (__haystack: *u8, __needle: *u8) -> *u8 #c_call #foreign libc;
+// Return a string describing the meaning of the `errno` code in ERRNUM.
+strerror :: (__errnum: s32) -> *u8 #c_call #foreign libc;
+// Return a string describing the meaning of tthe error in ERR.
+strerrordesc_np :: (__err: s32) -> *u8 #c_call #foreign libc;
+// Return a string with the error name in ERR.
+strerrorname_np :: (__err: s32) -> *u8 #c_call #foreign libc;
+// Translate error number to string according to the locale L.
+strerror_l :: (__errnum: s32, __l: locale_t) -> *u8 #c_call #foreign libc;
+index :: (__s: *u8, __c: s32) -> *u8 #c_call #foreign libc;
+rindex :: (__s: *u8, __c: s32) -> *u8 #c_call #foreign libc;
+ffs :: (__i: s32) -> s32 #c_call #foreign libc;
+ffsll :: (__ll: s64) -> s32 #c_call #foreign libc;
+strcasecmp :: (__s1: *u8, __s2: *u8) -> s32 #c_call #foreign libc;
+strcasecmp_l :: (__s1: *u8, __s2: *u8, __loc: locale_t) -> s32 #c_call #foreign libc;
+// Return the next DELIM-delimited token from *STRINGP, terminating it with a '\0', and update
+// *STRINGP to point past it.
+strsep :: (__stringp: **u8, __delim: *u8) -> *u8 #c_call #foreign libc;
+// Return a string describing the meaning of the signal number in SIG.
+strsignal :: (__sig: s32) -> *u8 #c_call #foreign libc;
+// Return an abbreviation string for the signal number SIG.
+sigabbrev_np :: (__sig: s32) -> *u8 #c_call #foreign libc;
+// Return a string describing the meaning of the signal number in SIG, the result is not translated.
+sigdescr_np :: (__sig: s32) -> *u8 #c_call #foreign libc;
+// Copy SRC to DEST, returning the address of the terminating '\0' in DEST.
+__stpcpy :: (__dest: *u8, __src: *u8) -> *u8 #c_call #foreign libc;
+stpcpy :: (__dest: *u8, __src: *u8) -> *u8 #c_call #foreign libc;
+// Compare S1 and S2 as strings holding name & indices/version numbers.
+strverscmp :: (__s1: *u8, __s2: *u8) -> s32 #c_call #foreign libc;
+// Sautee STRING briskly.
+strfry :: (__string: *u8) -> *u8 #c_call #foreign libc;
+optarg: *u8 #elsewhere libc;
+optind: s32 #elsewhere libc;
+opterr: s32 #elsewhere libc;
+optopt: s32 #elsewhere libc;
+getopt :: (___argc: s32, ___argv: **u8, __shortopts: *u8) -> s32 #c_call #foreign libc;
+
+// Set and/or return the current locale.
+setlocale :: (__category: s32, __locale: *u8) -> *u8 #c_call #foreign libc;
+// Return the numeric/monetary information for the current locale.
+localeconv :: () -> *lconv #c_call #foreign libc;
+// Return a reference to a data structure representing a set of locale datasets. Unlike for the
+// CATEGORY parameter for `setlocale` the `CATEGORY_MASK` parameter here uses a single bit for each
+// category, made by OR'ing together `LC_*`_MASK bits above.
+newlocale :: (__category_mask: s32, __locale: *u8, __base: locale_t) -> locale_t #c_call #foreign libc;
+// Return a duplicate of the set of locale in DATASET. All usage counters are increased if
+// necessary.
+duplocale :: (__dataset: locale_t) -> locale_t #c_call #foreign libc;
+// Free the data associated with a locale dataset previously returned by a call to `setlocale_r`.
+freelocale :: (__dataset: locale_t) -> void #c_call #foreign libc;
+// Switch the current thread's locale to DATASET. If DATASET is null, instead just return the
+// current setting. The special value `LC_GLOBAL_LOCALE` is the initial setting for all threads and
+// can also be installed any time, meaning the thread uses the global settings controlled by
+// `setlocale`.
+uselocale :: (__dataset: locale_t) -> locale_t #c_call #foreign libc;
 
 #if CPU == .ARM64 {
     // Copy no more than N wide-characters of SRC to DEST.

@@ -60,9 +60,7 @@ _IOC_TYPEBITS :: 8;
     TIOCSETN :: 2147906570; // TIOCSETP wo flush
     TIOCSETC :: 2147906577;
     TIOCGETC :: 1074164754;
-    TIOCPKT_DATA :: 0x0;
     NCC :: 10;
-    TIOCM_LE :: 0x001;
     TIOCM_OUT1 :: 0x2000;
     TIOCM_OUT2 :: 0x4000;
     TIOCM_LOOP :: 0x8000;
@@ -79,52 +77,29 @@ _IOC_TYPEBITS :: 8;
     VEOL2 :: 8;
     // `c_iflag` bits
     IGNBRK :: 0x1;
-    BRKINT :: 0x2;
-    IGNPAR :: 0x4;
-    PARMRK :: 0x8;
-    INPCK :: 0x10;
-    ISTRIP :: 0x20;
-    INLCR :: 0x40;
-    IGNCR :: 0x80;
-    ICRNL :: 0x100;
     IUCLC :: 0x1000;
     IXON :: 0x200;
-    IXANY :: 0x800;
     IXOFF :: 0x400;
-    IMAXBEL :: 0x2000;
-    IUTF8 :: 0x4000;
     // `c_oflag` bits
     OPOST :: 0x1;
     OLCUC :: 0x4;
     ONLCR :: 0x2;
-    OCRNL :: 0x8;
-    ONOCR :: 0x10;
-    ONLRET :: 0x20;
-    OFILL :: 0x40;
-    OFDEL :: 0x80;
     NLDLY :: 0x300;
-    NL0 :: 0x0;
-    NL1 :: 0x100;
     NL2 :: 0x200;
     NL3 :: 0x300;
     CRDLY :: 0x3000;
-    CR0 :: 0x0;
     CR1 :: 0x1000;
     CR2 :: 0x2000;
     CR3 :: 0x3000;
     TABDLY :: 0xc00;
-    TAB0 :: 0x0;
     TAB1 :: 0x400;
     TAB2 :: 0x800;
     TAB3 :: 0xc00;
     BSDLY :: 0x8000;
-    BS0 :: 0x0;
     BS1 :: 0x8000;
     FFDLY :: 0x4000;
-    FF0 :: 0x0;
     FF1 :: 0x4000;
     VTDLY :: 0x10000;
-    VT0 :: 0x0;
     VT1 :: 0x10000;
     XTABS :: 0xc00;
     CBAUD :: 0xff;
@@ -260,11 +235,7 @@ _IOC_TYPEBITS :: 8;
     FIONCLEX :: 0x5450;
     FIOCLEX :: 0x5451;
     FIOASYNC :: 0x5452;
-    // Used for packet mode
-    TIOCPKT_DATA :: 0x0;
     NCC :: 8;
-    // modem lines
-    TIOCM_LE :: 0x001;
     VTIME :: 5;
     VMIN :: 6;
     VSWTC :: 7;
@@ -277,52 +248,28 @@ _IOC_TYPEBITS :: 8;
     VWERASE :: 14;
     VEOL2 :: 16;
     IGNBRK :: 0x1; // Ignore break condition.
-    BRKINT :: 0x2; // Signal interrupt on break.
-    IGNPAR :: 0x4; // Ignore characters with parity errors.
-    PARMRK :: 0x8; // Mark parity and framing errors.
-    INPCK :: 0x10; // Enable input parity check.
-    ISTRIP :: 0x20; // Strip 8th bit off characters.
-    INLCR :: 0x40; // Map NL to CR on input.
-    IGNCR :: 0x80; // Ignore CR.
-    ICRNL :: 0x100; // Map CR to NL on input.
     // Map uppercase characters to lowercase on input (not in POSIX).
     IUCLC :: 0x200;
     IXON :: 0x400; // Enable start/stop output control.
-    IXANY :: 0x800; // Enable any character to restart output.
     IXOFF :: 0x1000; // Enable start/stop input control.
-    // Ring bell when input queue is full (not in POSIX).
-    IMAXBEL :: 0x2000;
-    IUTF8 :: 0x4000; // Input is UTF8 (not in POSIX).
     OPOST :: 0x1; // Post-process output.
     // Map lowercase characters to uppercase on output. (not in POSIX).
     OLCUC :: 0x2;
     ONLCR :: 0x4; // Map NL to CR-NL on output.
-    OCRNL :: 0x8; // Map CR to NL on output.
-    ONOCR :: 0x10; // No CR output at column 0.
-    ONLRET :: 0x20; // NL performs CR function.
-    OFILL :: 0x40; // Use fill characters for delay.
-    OFDEL :: 0x80; // Fill is DEL.
     NLDLY :: 0x100; // Select newline delays:
-    NL0 :: 0x0; // Newline type 0.
-    NL1 :: 0x100; // Newline type 1.
     CRDLY :: 0x600; // Select carriage-return delays:
-    CR0 :: 0x0; // Carriage-return delay type 0.
     CR1 :: 0x200; // Carriage-return delay type 1.
     CR2 :: 0x400; // Carriage-return delay type 2.
     CR3 :: 0x600; // Carriage-return delay type 3.
     TABDLY :: 0x1800; // Select horizontal-tab delays:
-    TAB0 :: 0x0; // Horizontal-tab delay type 0.
     TAB1 :: 0x800; // Horizontal-tab delay type 1.
     TAB2 :: 0x1000; // Horizontal-tab delay type 2.
     TAB3 :: 0x1800; // Expand tabs to spaces.
     BSDLY :: 0x2000; // Select backspace delays:
-    BS0 :: 0x0; // Backspace-delay type 0.
     BS1 :: 0x2000; // Backspace-delay type 1.
     FFDLY :: 0x8000; // Select form-feed delays:
-    FF0 :: 0x0; // Form-feed delay type 0.
     FF1 :: 0x8000; // Form-feed delay type 1.
     VTDLY :: 0x4000; // Select vertical-tab delays:
-    VT0 :: 0x0; // Vertical-tab delay type 0.
     VT1 :: 0x4000; // Vertical-tab delay type 1.
     XTABS :: 0x1800;
     CBAUD :: 0x100f; // Baud speed mask (not in POSIX).
@@ -476,6 +423,8 @@ TIOCGICOUNT :: 0x545D; // read serial port `__inline__` interrupt counts
     FIOQSIZE :: 0x5460;
 }
 
+// Used for packet mode
+TIOCPKT_DATA :: 0x0;
 TIOCPKT_FLUSHREAD :: 1;
 TIOCPKT_FLUSHWRITE :: 2;
 TIOCPKT_STOP :: 4;
@@ -538,6 +487,8 @@ SIOCADDDLCI :: 0x8980; // Create new DLCI device
 SIOCDELDLCI :: 0x8981; // Delete DLCI device
 SIOCDEVPRIVATE :: 0x89F0; // to 89FF
 SIOCPROTOPRIVATE :: 0x89E0; // to 89EF
+// modem lines
+TIOCM_LE :: 0x001;
 TIOCM_DTR :: 0x002;
 TIOCM_RTS :: 0x004;
 TIOCM_ST :: 0x008;
@@ -603,6 +554,30 @@ VERASE :: 2;
 VKILL :: 3;
 VEOF :: 4;
 VLNEXT :: 15;
+BRKINT :: 0x2; // Signal interrupt on break.
+IGNPAR :: 0x4; // Ignore characters with parity errors.
+PARMRK :: 0x8; // Mark parity and framing errors.
+INPCK :: 0x10; // Enable input parity check.
+ISTRIP :: 0x20; // Strip 8th bit off characters.
+INLCR :: 0x40; // Map NL to CR on input.
+IGNCR :: 0x80; // Ignore CR.
+ICRNL :: 0x100; // Map CR to NL on input.
+IXANY :: 0x800; // Enable any character to restart output.
+// Ring bell when input queue is full (not in POSIX).
+IMAXBEL :: 0x2000;
+IUTF8 :: 0x4000; // Input is UTF8 (not in POSIX).
+OCRNL :: 0x8; // Map CR to NL on output.
+ONOCR :: 0x10; // No CR output at column 0.
+ONLRET :: 0x20; // NL performs CR function.
+OFILL :: 0x40; // Use fill characters for delay.
+OFDEL :: 0x80; // Fill is DEL.
+NL0 :: 0x0; // Newline type 0.
+NL1 :: 0x100; // Newline type 1.
+CR0 :: 0x0; // Carriage-return delay type 0.
+TAB0 :: 0x0; // Horizontal-tab delay type 0.
+BS0 :: 0x0; // Backspace-delay type 0.
+FF0 :: 0x0; // Form-feed delay type 0.
+VT0 :: 0x0; // Vertical-tab delay type 0.
 B0 :: 0x0; // hang up
 B50 :: 0x1;
 B75 :: 0x2;

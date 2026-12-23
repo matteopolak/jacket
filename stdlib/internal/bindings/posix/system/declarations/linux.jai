@@ -129,12 +129,8 @@ FALLOC_FL_UNSHARE_RANGE :: 0x40;
     // We need to put in some extra aux table entries to tell glibc what the cache block size is, so it
     // can use the dcbz instruction safely.
     AT_DCACHEBSIZE :: 19;
-    AT_ICACHEBSIZE :: 20;
-    AT_UCACHEBSIZE :: 21;
     // A special ignored type value for PPC, for glibc compatibility.
     AT_IGNOREPPC :: 22;
-    // The vDSO location. We have to use the same value as x86 for glibc's sake :-)
-    AT_SYSINFO_EHDR :: 33;
     // `AT_*`CACHEBSIZE above represent the cache *block* size which is the size that is affected by the
     // cache management instructions.
     //
@@ -207,14 +203,7 @@ FALLOC_FL_UNSHARE_RANGE :: 0x40;
     R_PPC64_TOC16_LO_DS :: 64; // half16ds #lo(S + A - .TOC.) >> 2.
     R_PPC64_PLTGOT16_DS :: 65; // half16ds* (M + A) >> 2.
     R_PPC64_PLTGOT16_LO_DS :: 66; // half16ds #lo(M + A) >> 2.
-    R_PPC64_TLSGD :: 107;
-    R_PPC64_TLSLD :: 108;
-    R_PPC64_TOCSAVE :: 109;
     R_PPC64_ENTRY :: 118;
-    R_PPC64_REL16 :: 249;
-    R_PPC64_REL16_LO :: 250;
-    R_PPC64_REL16_HI :: 251;
-    R_PPC64_REL16_HA :: 252;
     // Keep this the last entry.
     R_PPC64_NUM :: 253;
     PPC_FEATURE_CELL_BE :: 0x00010000; // CELL Broadband Engine
@@ -255,10 +244,7 @@ FALLOC_FL_UNSHARE_RANGE :: 0x40;
     BLKSECTGET :: 4711; // Get max sectors per request.
     BLKSSZGET :: 4712; // Get block device sector size.
     AT_DCACHEBSIZE :: 19; // Data cache block size.
-    AT_ICACHEBSIZE :: 20; // Instruction cache block size.
-    AT_UCACHEBSIZE :: 21; // Unified cache block size.
     AT_IGNOREPPC :: 22; // Entry should be ignored.
-    AT_SYSINFO_EHDR :: 33;
     // Shapes of the caches, with more room to describe them. GEOMETRY are comprised of cache line size
     // in bytes in the bottom 16 bits and the cache associativity in the next 16 bits.
     AT_L1I_CACHESIZE :: 40;
@@ -301,31 +287,370 @@ FALLOC_FL_UNSHARE_RANGE :: 0x40;
     R_PPC64_TOC16_LO_DS :: 64; // half16ds #lo(S + A - .TOC.) >> 2
     R_PPC64_PLTGOT16_DS :: 65; // half16ds* (M + A) >> 2
     R_PPC64_PLTGOT16_LO_DS :: 66; // half16ds #lo(M + A) >> 2
-    R_PPC64_TLSGD :: 107; // none (sym+add)@tlsgd
-    R_PPC64_TLSLD :: 108; // none (sym+add)@tlsld
-    R_PPC64_TOCSAVE :: 109; // none
-    R_PPC64_REL16 :: 249; // half16 (sym+add-.)
-    R_PPC64_REL16_LO :: 250; // half16 (sym+add-.)@l
-    R_PPC64_REL16_HI :: 251; // half16 (sym+add-.)@h
-    R_PPC64_REL16_HA :: 252; // half16 (sym+add-.)@ha
     MTIOCTOP :: 1074294017; // Do a mag tape op.
 }
 
-#if CPU == .X64 || ARCHITECTURE == .ARM {
-    DLFO_STRUCT_HAS_EH_DBASE :: 0x0;
-} else #if ARCHITECTURE == .X86 {
+#if ARCHITECTURE == .X86 {
     DLFO_STRUCT_HAS_EH_DBASE :: 1;
+
+    mount_attr :: struct {
+        attr_set: u64 #align 4;
+        attr_clr: u64;
+        propagation: u64;
+        userns_fd: u64;
+    }
+
+    Elf64_Ehdr :: struct {
+        e_ident: [16] u8 #align 4;
+        e_type: Elf64_Half;
+        e_machine: Elf64_Half;
+        e_version: EV;
+        e_entry: Elf64_Addr;
+        e_phoff: Elf64_Off;
+        e_shoff: Elf64_Off;
+        e_flags: Elf64_Word;
+        e_ehsize: Elf64_Half;
+        e_phentsize: Elf64_Half;
+        e_phnum: Elf64_Half;
+        e_shentsize: Elf64_Half;
+        e_shnum: Elf64_Half;
+        e_shstrndx: Elf64_Half;
+    }
+
+    Elf64_Shdr :: struct {
+        sh_name: Elf64_Word #align 4;
+        sh_type: Elf64_Word;
+        sh_flags: Elf64_Xword;
+        sh_addr: Elf64_Addr;
+        sh_offset: Elf64_Off;
+        sh_size: Elf64_Xword;
+        sh_link: Elf64_Word;
+        sh_info: Elf64_Word;
+        sh_addralign: Elf64_Xword;
+        sh_entsize: Elf64_Xword;
+    }
+
+    Elf64_Chdr :: struct {
+        ch_type: Elf64_Word #align 4;
+        ch_reserved: Elf64_Word;
+        ch_size: Elf64_Xword;
+        ch_addralign: Elf64_Xword;
+    }
+
+    Elf64_Sym :: struct {
+        st_name: Elf64_Word #align 4;
+        st_info: u8;
+        st_other: u8;
+        st_shndx: Elf64_Section;
+        st_value: Elf64_Addr;
+        st_size: Elf64_Xword;
+    }
+
+    Elf64_Rel :: struct {
+        r_offset: Elf64_Addr #align 4;
+        r_info: Elf64_Xword;
+    }
+
+    Elf64_Rela :: struct {
+        r_offset: Elf64_Addr #align 4;
+        r_info: Elf64_Xword;
+        r_addend: Elf64_Sxword;
+    }
+
+    Elf64_Phdr :: struct {
+        p_type: Elf64_Word #align 4;
+        p_flags: Elf64_Word;
+        p_offset: Elf64_Off;
+        p_vaddr: Elf64_Addr;
+        p_paddr: Elf64_Addr;
+        p_filesz: Elf64_Xword;
+        p_memsz: Elf64_Xword;
+        p_align: Elf64_Xword;
+    }
+
+    Elf64_Dyn :: struct {
+        d_tag: Elf64_Sxword #align 4;
+        d_un: union {
+            d_val: Elf64_Xword #align 4;
+            d_ptr: Elf64_Addr;
+        };
+    }
+
+    Elf64_auxv_t :: struct {
+        a_type: u64 #align 4;
+        a_un: union {
+            a_val: u64 #align 4;
+        };
+    }
+
+    Elf32_Move :: struct {
+        m_value: Elf32_Xword #align 4;
+        m_info: Elf32_Word;
+        m_poffset: Elf32_Word;
+        m_repeat: Elf32_Half;
+        m_stride: Elf32_Half;
+    }
+
+    Elf64_Move :: struct {
+        m_value: Elf64_Xword #align 4;
+        m_info: Elf64_Xword;
+        m_poffset: Elf64_Xword;
+        m_repeat: Elf64_Half;
+        m_stride: Elf64_Half;
+    }
+
+    if_dqblk :: struct {
+        dqb_bhardlimit: u64 #align 4;
+        dqb_bsoftlimit: u64;
+        dqb_curspace: u64;
+        dqb_ihardlimit: u64;
+        dqb_isoftlimit: u64;
+        dqb_curinodes: u64;
+        dqb_btime: u64;
+        dqb_itime: u64;
+        dqb_valid: u32;
+    }
+
+    if_nextdqblk :: struct {
+        dqb_bhardlimit: u64 #align 4;
+        dqb_bsoftlimit: u64;
+        dqb_curspace: u64;
+        dqb_ihardlimit: u64;
+        dqb_isoftlimit: u64;
+        dqb_curinodes: u64;
+        dqb_btime: u64;
+        dqb_itime: u64;
+        dqb_valid: u32;
+        dqb_id: u32;
+    }
+
+    if_dqinfo :: struct {
+        dqi_bgrace: u64 #align 4;
+        dqi_igrace: u64;
+        dqi_flags: u32;
+        dqi_valid: u32;
+    }
+
+    // Old name for struct `if_dqblk`.
+    dqblk :: struct {
+        dqb_bhardlimit: u64 #align 4; // absolute limit on disk quota blocks alloc
+        dqb_bsoftlimit: u64; // preferred limit on disk quota blocks
+        dqb_curspace: u64; // current quota block count
+        dqb_ihardlimit: u64; // maximum # allocated inodes
+        dqb_isoftlimit: u64; // preferred inode limit
+        dqb_curinodes: u64; // current # allocated inodes
+        dqb_btime: u64; // time limit for excessive disk use
+        dqb_itime: u64; // time limit for excessive files
+        dqb_valid: u32; // bitmask of `QIF_*` constants
+    }
+
+    // Old name for struct `if_dqinfo`.
+    dqinfo :: struct {
+        dqi_bgrace: u64 #align 4;
+        dqi_igrace: u64;
+        dqi_flags: u32;
+        dqi_valid: u32;
+    }
+
+    cnd_t :: union {
+        __size: [48] u8 #align 4;
+        __align: s64;
+    }
 } else {
     // This implementation does not have a `dlfo_eh_dbase` member in struct `dl_find_object`.
     DLFO_STRUCT_HAS_EH_DBASE :: 0x0;
+
+    mount_attr :: struct {
+        attr_set: u64 #align 8;
+        attr_clr: u64;
+        propagation: u64;
+        userns_fd: u64;
+    }
+
+    Elf64_Ehdr :: struct {
+        e_ident: [16] u8 #align 8;
+        e_type: Elf64_Half;
+        e_machine: Elf64_Half;
+        e_version: EV;
+        e_entry: Elf64_Addr;
+        e_phoff: Elf64_Off;
+        e_shoff: Elf64_Off;
+        e_flags: Elf64_Word;
+        e_ehsize: Elf64_Half;
+        e_phentsize: Elf64_Half;
+        e_phnum: Elf64_Half;
+        e_shentsize: Elf64_Half;
+        e_shnum: Elf64_Half;
+        e_shstrndx: Elf64_Half;
+    }
+
+    Elf64_Shdr :: struct {
+        sh_name: Elf64_Word #align 8;
+        sh_type: Elf64_Word;
+        sh_flags: Elf64_Xword;
+        sh_addr: Elf64_Addr;
+        sh_offset: Elf64_Off;
+        sh_size: Elf64_Xword;
+        sh_link: Elf64_Word;
+        sh_info: Elf64_Word;
+        sh_addralign: Elf64_Xword;
+        sh_entsize: Elf64_Xword;
+    }
+
+    Elf64_Chdr :: struct {
+        ch_type: Elf64_Word #align 8;
+        ch_reserved: Elf64_Word;
+        ch_size: Elf64_Xword;
+        ch_addralign: Elf64_Xword;
+    }
+
+    Elf64_Sym :: struct {
+        st_name: Elf64_Word #align 8;
+        st_info: u8;
+        st_other: u8;
+        st_shndx: Elf64_Section;
+        st_value: Elf64_Addr;
+        st_size: Elf64_Xword;
+    }
+
+    Elf64_Rel :: struct {
+        r_offset: Elf64_Addr #align 8;
+        r_info: Elf64_Xword;
+    }
+
+    Elf64_Rela :: struct {
+        r_offset: Elf64_Addr #align 8;
+        r_info: Elf64_Xword;
+        r_addend: Elf64_Sxword;
+    }
+
+    Elf64_Phdr :: struct {
+        p_type: Elf64_Word #align 8;
+        p_flags: Elf64_Word;
+        p_offset: Elf64_Off;
+        p_vaddr: Elf64_Addr;
+        p_paddr: Elf64_Addr;
+        p_filesz: Elf64_Xword;
+        p_memsz: Elf64_Xword;
+        p_align: Elf64_Xword;
+    }
+
+    Elf64_Dyn :: struct {
+        d_tag: Elf64_Sxword #align 8;
+        d_un: union {
+            d_val: Elf64_Xword #align 8;
+            d_ptr: Elf64_Addr;
+        };
+    }
+
+    Elf64_auxv_t :: struct {
+        a_type: u64 #align 8;
+        a_un: union {
+            a_val: u64 #align 8;
+        };
+    }
+
+    Elf32_Move :: struct {
+        m_value: Elf32_Xword #align 8;
+        m_info: Elf32_Word;
+        m_poffset: Elf32_Word;
+        m_repeat: Elf32_Half;
+        m_stride: Elf32_Half;
+    }
+
+    Elf64_Move :: struct {
+        m_value: Elf64_Xword #align 8;
+        m_info: Elf64_Xword;
+        m_poffset: Elf64_Xword;
+        m_repeat: Elf64_Half;
+        m_stride: Elf64_Half;
+    }
+
+    if_dqblk :: struct {
+        dqb_bhardlimit: u64 #align 8;
+        dqb_bsoftlimit: u64;
+        dqb_curspace: u64;
+        dqb_ihardlimit: u64;
+        dqb_isoftlimit: u64;
+        dqb_curinodes: u64;
+        dqb_btime: u64;
+        dqb_itime: u64;
+        dqb_valid: u32;
+    }
+
+    if_nextdqblk :: struct {
+        dqb_bhardlimit: u64 #align 8;
+        dqb_bsoftlimit: u64;
+        dqb_curspace: u64;
+        dqb_ihardlimit: u64;
+        dqb_isoftlimit: u64;
+        dqb_curinodes: u64;
+        dqb_btime: u64;
+        dqb_itime: u64;
+        dqb_valid: u32;
+        dqb_id: u32;
+    }
+
+    if_dqinfo :: struct {
+        dqi_bgrace: u64 #align 8;
+        dqi_igrace: u64;
+        dqi_flags: u32;
+        dqi_valid: u32;
+    }
+
+    // Old name for struct `if_dqblk`.
+    dqblk :: struct {
+        dqb_bhardlimit: u64 #align 8; // absolute limit on disk quota blocks alloc
+        dqb_bsoftlimit: u64; // preferred limit on disk quota blocks
+        dqb_curspace: u64; // current quota block count
+        dqb_ihardlimit: u64; // maximum # allocated inodes
+        dqb_isoftlimit: u64; // preferred inode limit
+        dqb_curinodes: u64; // current # allocated inodes
+        dqb_btime: u64; // time limit for excessive disk use
+        dqb_itime: u64; // time limit for excessive files
+        dqb_valid: u32; // bitmask of `QIF_*` constants
+    }
+
+    // Old name for struct `if_dqinfo`.
+    dqinfo :: struct {
+        dqi_bgrace: u64 #align 8;
+        dqi_igrace: u64;
+        dqi_flags: u32;
+        dqi_valid: u32;
+    }
+
+    cnd_t :: union {
+        __size: [48] u8 #align 8;
+        __align: s64;
+    }
 }
 
-#if CPU == .X64 || ARCHITECTURE == .X86 {
-    DLFO_STRUCT_HAS_EH_COUNT :: 0x0;
-    DLFO_EH_SEGMENT_TYPE :: PT_GNU_EH_FRAME;
-} else #if ARCHITECTURE == .ARM {
+#if ARCHITECTURE == .ARM {
     DLFO_STRUCT_HAS_EH_COUNT :: 1;
     DLFO_EH_SEGMENT_TYPE :: PT_ARM_EXIDX;
+    // The following must match the kernel's <asm/hwcap.h>.
+    HWCAP_ARM_SWP :: 1;
+    HWCAP_ARM_HALF :: 2;
+    HWCAP_ARM_THUMB :: 4;
+    HWCAP_ARM_26BIT :: 8;
+    HWCAP_ARM_FAST_MULT :: 16;
+    HWCAP_ARM_FPA :: 32;
+    HWCAP_ARM_VFP :: 64;
+    HWCAP_ARM_EDSP :: 128;
+    HWCAP_ARM_JAVA :: 256;
+    HWCAP_ARM_IWMMXT :: 512;
+    HWCAP_ARM_CRUNCH :: 1024;
+    HWCAP_ARM_THUMBEE :: 2048;
+    HWCAP_ARM_NEON :: 4096;
+    HWCAP_ARM_VFPv3 :: 8192;
+    HWCAP_ARM_VFPv3D16 :: 16384;
+    HWCAP_ARM_TLS :: 32768;
+    HWCAP_ARM_VFPv4 :: 65536;
+    HWCAP_ARM_IDIVA :: 131072;
+    HWCAP_ARM_IDIVT :: 262144;
+    HWCAP_ARM_VFPD32 :: 524288;
+    HWCAP_ARM_LPAE :: 1048576;
+    HWCAP_ARM_EVTSTRM :: 2097152;
 } else {
     // This implementation does not have a `dlfo_eh_count` member in struct `dl_find_object`.
     DLFO_STRUCT_HAS_EH_COUNT :: 0x0;
@@ -559,14 +884,9 @@ MSG_STAT_ANY :: 13;
     __FP_LOGBNAN_IS_MIN :: 0x0;
 }
 
-#if CPU == .ARM64 {
+#if CPU == .ARM64 || ARCHITECTURE == .POWERPC64 {
     // The GCC 4.6 compiler will define `__FP_FAST_FMA`{,F,L} if the fma{,f,l} builtins are supported.
     FP_FAST_FMA :: 1;
-} else #if ARCHITECTURE == .POWERPC64 {
-    FP_FAST_FMA :: 1;
-}
-
-#if CPU == .ARM64 || ARCHITECTURE == .POWERPC64 {
     FP_FAST_FMAF :: 1;
 }
 
@@ -1374,6 +1694,8 @@ AT_PLATFORM :: 15; // String identifying platform.
 // Machine-dependent hints about processor capabilities.
 AT_HWCAP :: 16;
 AT_FPUCW :: 18; // Used FPU control word.
+AT_ICACHEBSIZE :: 20; // Instruction cache block size.
+AT_UCACHEBSIZE :: 21; // Unified cache block size.
 AT_SECURE :: 23; // Boolean, was exec setuid-like?
 AT_BASE_PLATFORM :: 24; // String identifying real platforms.
 AT_RANDOM :: 25; // Address of 16 random bytes.
@@ -1384,6 +1706,8 @@ AT_RSEQ_ALIGN :: 28; // rseq allocation alignment.
 AT_EXECFN :: 31; // Filename of executable.
 // Pointer to the global system page used for system calls and other nice things.
 AT_SYSINFO :: 32;
+// The vDSO location. We have to use the same value as x86 for glibc's sake :-)
+AT_SYSINFO_EHDR :: 33;
 // Shapes of the caches. Bits 0-3 contains associativity; bits 4-7 contains log2 of line size; mask
 // those to get cache size.
 AT_L1I_CACHESHAPE :: 34;
@@ -2393,6 +2717,9 @@ R_PPC64_DTPREL16_HIGHER :: 103; // half16 (sym+add)@dtprel@higher
 R_PPC64_DTPREL16_HIGHERA :: 104; // half16 (sym+add)@dtprel@highera
 R_PPC64_DTPREL16_HIGHEST :: 105; // half16 (sym+add)@dtprel@highest
 R_PPC64_DTPREL16_HIGHESTA :: 106; // half16 (sym+add)@dtprel@highesta
+R_PPC64_TLSGD :: 107; // none (sym+add)@tlsgd
+R_PPC64_TLSLD :: 108; // none (sym+add)@tlsld
+R_PPC64_TOCSAVE :: 109; // none
 // Added when HA and HI relocs were changed to report overflows.
 R_PPC64_ADDR16_HIGH :: 110;
 R_PPC64_ADDR16_HIGHA :: 111;
@@ -2403,6 +2730,10 @@ R_PPC64_DTPREL16_HIGHA :: 115;
 // GNU extension to support local ifunc.
 R_PPC64_JMP_IREL :: 247;
 R_PPC64_IRELATIVE :: 248;
+R_PPC64_REL16 :: 249; // half16 (sym+add-.)
+R_PPC64_REL16_LO :: 250; // half16 (sym+add-.)@l
+R_PPC64_REL16_HI :: 251; // half16 (sym+add-.)@h
+R_PPC64_REL16_HA :: 252; // half16 (sym+add-.)@ha
 // `e_flags` bits specifying ABI. 1 for original function descriptor using ABI, 2 for revised ABI
 // without function descriptors, 0 for unspecified or not using any features affected by the
 // differences.
@@ -3918,32 +4249,6 @@ R_OR1K_TLS_DTPMOD :: 34;
     HWCAP2_MOPS :: 1 << 43;
 }
 
-#if ARCHITECTURE == .ARM {
-    // The following must match the kernel's <asm/hwcap.h>.
-    HWCAP_ARM_SWP :: 1;
-    HWCAP_ARM_HALF :: 2;
-    HWCAP_ARM_THUMB :: 4;
-    HWCAP_ARM_26BIT :: 8;
-    HWCAP_ARM_FAST_MULT :: 16;
-    HWCAP_ARM_FPA :: 32;
-    HWCAP_ARM_VFP :: 64;
-    HWCAP_ARM_EDSP :: 128;
-    HWCAP_ARM_JAVA :: 256;
-    HWCAP_ARM_IWMMXT :: 512;
-    HWCAP_ARM_CRUNCH :: 1024;
-    HWCAP_ARM_THUMBEE :: 2048;
-    HWCAP_ARM_NEON :: 4096;
-    HWCAP_ARM_VFPv3 :: 8192;
-    HWCAP_ARM_VFPv3D16 :: 16384;
-    HWCAP_ARM_TLS :: 32768;
-    HWCAP_ARM_VFPv4 :: 65536;
-    HWCAP_ARM_IDIVA :: 131072;
-    HWCAP_ARM_IDIVT :: 262144;
-    HWCAP_ARM_VFPD32 :: 524288;
-    HWCAP_ARM_LPAE :: 1048576;
-    HWCAP_ARM_EVTSTRM :: 2097152;
-}
-
 #if ARCHITECTURE == .S390X {
     // The following must match the kernels asm/elf.h.
     //
@@ -4746,336 +5051,6 @@ fsconfig_command :: enum u32 {
     FSCONFIG_CMD_CREATE :: CMD_CREATE;
     CMD_RECONFIGURE :: cast(u32) (7);
     FSCONFIG_CMD_RECONFIGURE :: CMD_RECONFIGURE;
-}
-
-#if ARCHITECTURE == .X86 {
-    mount_attr :: struct {
-        attr_set: u64 #align 4;
-        attr_clr: u64;
-        propagation: u64;
-        userns_fd: u64;
-    }
-
-    Elf64_Ehdr :: struct {
-        e_ident: [16] u8 #align 4;
-        e_type: Elf64_Half;
-        e_machine: Elf64_Half;
-        e_version: EV;
-        e_entry: Elf64_Addr;
-        e_phoff: Elf64_Off;
-        e_shoff: Elf64_Off;
-        e_flags: Elf64_Word;
-        e_ehsize: Elf64_Half;
-        e_phentsize: Elf64_Half;
-        e_phnum: Elf64_Half;
-        e_shentsize: Elf64_Half;
-        e_shnum: Elf64_Half;
-        e_shstrndx: Elf64_Half;
-    }
-
-    Elf64_Shdr :: struct {
-        sh_name: Elf64_Word #align 4;
-        sh_type: Elf64_Word;
-        sh_flags: Elf64_Xword;
-        sh_addr: Elf64_Addr;
-        sh_offset: Elf64_Off;
-        sh_size: Elf64_Xword;
-        sh_link: Elf64_Word;
-        sh_info: Elf64_Word;
-        sh_addralign: Elf64_Xword;
-        sh_entsize: Elf64_Xword;
-    }
-
-    Elf64_Chdr :: struct {
-        ch_type: Elf64_Word #align 4;
-        ch_reserved: Elf64_Word;
-        ch_size: Elf64_Xword;
-        ch_addralign: Elf64_Xword;
-    }
-
-    Elf64_Sym :: struct {
-        st_name: Elf64_Word #align 4;
-        st_info: u8;
-        st_other: u8;
-        st_shndx: Elf64_Section;
-        st_value: Elf64_Addr;
-        st_size: Elf64_Xword;
-    }
-
-    Elf64_Rel :: struct {
-        r_offset: Elf64_Addr #align 4;
-        r_info: Elf64_Xword;
-    }
-
-    Elf64_Rela :: struct {
-        r_offset: Elf64_Addr #align 4;
-        r_info: Elf64_Xword;
-        r_addend: Elf64_Sxword;
-    }
-
-    Elf64_Phdr :: struct {
-        p_type: Elf64_Word #align 4;
-        p_flags: Elf64_Word;
-        p_offset: Elf64_Off;
-        p_vaddr: Elf64_Addr;
-        p_paddr: Elf64_Addr;
-        p_filesz: Elf64_Xword;
-        p_memsz: Elf64_Xword;
-        p_align: Elf64_Xword;
-    }
-
-    Elf64_Dyn :: struct {
-        d_tag: Elf64_Sxword #align 4;
-        d_un: union {
-            d_val: Elf64_Xword #align 4;
-            d_ptr: Elf64_Addr;
-        };
-    }
-
-    Elf64_auxv_t :: struct {
-        a_type: u64 #align 4;
-        a_un: union {
-            a_val: u64 #align 4;
-        };
-    }
-
-    Elf32_Move :: struct {
-        m_value: Elf32_Xword #align 4;
-        m_info: Elf32_Word;
-        m_poffset: Elf32_Word;
-        m_repeat: Elf32_Half;
-        m_stride: Elf32_Half;
-    }
-
-    Elf64_Move :: struct {
-        m_value: Elf64_Xword #align 4;
-        m_info: Elf64_Xword;
-        m_poffset: Elf64_Xword;
-        m_repeat: Elf64_Half;
-        m_stride: Elf64_Half;
-    }
-
-    if_dqblk :: struct {
-        dqb_bhardlimit: u64 #align 4;
-        dqb_bsoftlimit: u64;
-        dqb_curspace: u64;
-        dqb_ihardlimit: u64;
-        dqb_isoftlimit: u64;
-        dqb_curinodes: u64;
-        dqb_btime: u64;
-        dqb_itime: u64;
-        dqb_valid: u32;
-    }
-
-    if_nextdqblk :: struct {
-        dqb_bhardlimit: u64 #align 4;
-        dqb_bsoftlimit: u64;
-        dqb_curspace: u64;
-        dqb_ihardlimit: u64;
-        dqb_isoftlimit: u64;
-        dqb_curinodes: u64;
-        dqb_btime: u64;
-        dqb_itime: u64;
-        dqb_valid: u32;
-        dqb_id: u32;
-    }
-
-    if_dqinfo :: struct {
-        dqi_bgrace: u64 #align 4;
-        dqi_igrace: u64;
-        dqi_flags: u32;
-        dqi_valid: u32;
-    }
-
-    // Old name for struct `if_dqblk`.
-    dqblk :: struct {
-        dqb_bhardlimit: u64 #align 4; // absolute limit on disk quota blocks alloc
-        dqb_bsoftlimit: u64; // preferred limit on disk quota blocks
-        dqb_curspace: u64; // current quota block count
-        dqb_ihardlimit: u64; // maximum # allocated inodes
-        dqb_isoftlimit: u64; // preferred inode limit
-        dqb_curinodes: u64; // current # allocated inodes
-        dqb_btime: u64; // time limit for excessive disk use
-        dqb_itime: u64; // time limit for excessive files
-        dqb_valid: u32; // bitmask of `QIF_*` constants
-    }
-
-    // Old name for struct `if_dqinfo`.
-    dqinfo :: struct {
-        dqi_bgrace: u64 #align 4;
-        dqi_igrace: u64;
-        dqi_flags: u32;
-        dqi_valid: u32;
-    }
-
-    cnd_t :: union {
-        __size: [48] u8 #align 4;
-        __align: s64;
-    }
-} else {
-    mount_attr :: struct {
-        attr_set: u64 #align 8;
-        attr_clr: u64;
-        propagation: u64;
-        userns_fd: u64;
-    }
-
-    Elf64_Ehdr :: struct {
-        e_ident: [16] u8 #align 8;
-        e_type: Elf64_Half;
-        e_machine: Elf64_Half;
-        e_version: EV;
-        e_entry: Elf64_Addr;
-        e_phoff: Elf64_Off;
-        e_shoff: Elf64_Off;
-        e_flags: Elf64_Word;
-        e_ehsize: Elf64_Half;
-        e_phentsize: Elf64_Half;
-        e_phnum: Elf64_Half;
-        e_shentsize: Elf64_Half;
-        e_shnum: Elf64_Half;
-        e_shstrndx: Elf64_Half;
-    }
-
-    Elf64_Shdr :: struct {
-        sh_name: Elf64_Word #align 8;
-        sh_type: Elf64_Word;
-        sh_flags: Elf64_Xword;
-        sh_addr: Elf64_Addr;
-        sh_offset: Elf64_Off;
-        sh_size: Elf64_Xword;
-        sh_link: Elf64_Word;
-        sh_info: Elf64_Word;
-        sh_addralign: Elf64_Xword;
-        sh_entsize: Elf64_Xword;
-    }
-
-    Elf64_Chdr :: struct {
-        ch_type: Elf64_Word #align 8;
-        ch_reserved: Elf64_Word;
-        ch_size: Elf64_Xword;
-        ch_addralign: Elf64_Xword;
-    }
-
-    Elf64_Sym :: struct {
-        st_name: Elf64_Word #align 8;
-        st_info: u8;
-        st_other: u8;
-        st_shndx: Elf64_Section;
-        st_value: Elf64_Addr;
-        st_size: Elf64_Xword;
-    }
-
-    Elf64_Rel :: struct {
-        r_offset: Elf64_Addr #align 8;
-        r_info: Elf64_Xword;
-    }
-
-    Elf64_Rela :: struct {
-        r_offset: Elf64_Addr #align 8;
-        r_info: Elf64_Xword;
-        r_addend: Elf64_Sxword;
-    }
-
-    Elf64_Phdr :: struct {
-        p_type: Elf64_Word #align 8;
-        p_flags: Elf64_Word;
-        p_offset: Elf64_Off;
-        p_vaddr: Elf64_Addr;
-        p_paddr: Elf64_Addr;
-        p_filesz: Elf64_Xword;
-        p_memsz: Elf64_Xword;
-        p_align: Elf64_Xword;
-    }
-
-    Elf64_Dyn :: struct {
-        d_tag: Elf64_Sxword #align 8;
-        d_un: union {
-            d_val: Elf64_Xword #align 8;
-            d_ptr: Elf64_Addr;
-        };
-    }
-
-    Elf64_auxv_t :: struct {
-        a_type: u64 #align 8;
-        a_un: union {
-            a_val: u64 #align 8;
-        };
-    }
-
-    Elf32_Move :: struct {
-        m_value: Elf32_Xword #align 8;
-        m_info: Elf32_Word;
-        m_poffset: Elf32_Word;
-        m_repeat: Elf32_Half;
-        m_stride: Elf32_Half;
-    }
-
-    Elf64_Move :: struct {
-        m_value: Elf64_Xword #align 8;
-        m_info: Elf64_Xword;
-        m_poffset: Elf64_Xword;
-        m_repeat: Elf64_Half;
-        m_stride: Elf64_Half;
-    }
-
-    if_dqblk :: struct {
-        dqb_bhardlimit: u64 #align 8;
-        dqb_bsoftlimit: u64;
-        dqb_curspace: u64;
-        dqb_ihardlimit: u64;
-        dqb_isoftlimit: u64;
-        dqb_curinodes: u64;
-        dqb_btime: u64;
-        dqb_itime: u64;
-        dqb_valid: u32;
-    }
-
-    if_nextdqblk :: struct {
-        dqb_bhardlimit: u64 #align 8;
-        dqb_bsoftlimit: u64;
-        dqb_curspace: u64;
-        dqb_ihardlimit: u64;
-        dqb_isoftlimit: u64;
-        dqb_curinodes: u64;
-        dqb_btime: u64;
-        dqb_itime: u64;
-        dqb_valid: u32;
-        dqb_id: u32;
-    }
-
-    if_dqinfo :: struct {
-        dqi_bgrace: u64 #align 8;
-        dqi_igrace: u64;
-        dqi_flags: u32;
-        dqi_valid: u32;
-    }
-
-    // Old name for struct `if_dqblk`.
-    dqblk :: struct {
-        dqb_bhardlimit: u64 #align 8; // absolute limit on disk quota blocks alloc
-        dqb_bsoftlimit: u64; // preferred limit on disk quota blocks
-        dqb_curspace: u64; // current quota block count
-        dqb_ihardlimit: u64; // maximum # allocated inodes
-        dqb_isoftlimit: u64; // preferred inode limit
-        dqb_curinodes: u64; // current # allocated inodes
-        dqb_btime: u64; // time limit for excessive disk use
-        dqb_itime: u64; // time limit for excessive files
-        dqb_valid: u32; // bitmask of `QIF_*` constants
-    }
-
-    // Old name for struct `if_dqinfo`.
-    dqinfo :: struct {
-        dqi_bgrace: u64 #align 8;
-        dqi_igrace: u64;
-        dqi_flags: u32;
-        dqi_valid: u32;
-    }
-
-    cnd_t :: union {
-        __size: [48] u8 #align 8;
-        __align: s64;
-    }
 }
 
 // These are the fs-independent mount-flags: up to 16 flags are supported
