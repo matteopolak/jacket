@@ -34,7 +34,7 @@ from repo_output import shared_output_dir
 from toolkit.cli import add_jaic_argument
 from toolkit.download import pinned_archive
 from toolkit.repo import stdlib_env
-from toolkit.sandboxed import run_sandboxed, sandbox_environment
+from toolkit.sandboxed import run_sandboxed
 from toolkit.test_data import source
 
 HERE = Path(__file__).resolve().parent
@@ -62,34 +62,20 @@ def fetch_sources(cache: Path) -> dict[str, Path]:
     return folders
 
 
-def cmake_generator(os_name: str) -> tuple[str, str]:
-    """The cmake generator and its build program. Ninja names its pipes outside `\\\\.\\pipe\\LOCAL\\`, which an
-    AppContainer refuses, so Windows builds with `nmake`, from the same Visual Studio tools as the compiler."""
-    return ("NMake Makefiles", "nmake") if os_name == "nt" else ("Ninja", "ninja")
-
-
-def missing_tool(os_name: str, path: str) -> str | None:
-    """The first tool the runner's build needs that is not on `path`."""
-    needed = ("cmake", cmake_generator(os_name)[1], "cl" if os_name == "nt" else "c++")
-    return next((tool for tool in needed if not shutil.which(tool, path=path)), None)
-
-
 def build_runner(sources: dict[str, Path], work: Path, jobs: int) -> Path:
     """Configure and build `conformance_test_runner` in the sandbox, from the fetched sources only."""
     build = work / "build"
     runner = build / "conformance_test_runner"
     if runner.exists():
         return runner
-    scratch = work / "scratch"
-    # A Windows build gets a developer prompt's variables, which is where `nmake` and `cl` come from.
-    if tool := missing_tool(os.name, sandbox_environment(scratch)["PATH"]):
-        install = ("install the Visual Studio C++ tools and CMake" if os.name == "nt"
-                   else "install cmake, ninja-build and a C++ compiler")
-        raise SystemExit(f"building the protobuf conformance runner needs {tool}; {install}")
+    for tool in ("cmake", "ninja", "c++"):
+        if not shutil.which(tool):
+            raise SystemExit(f"building the protobuf conformance runner needs {tool}; install cmake, ninja-build and a C++ compiler")
     build.mkdir(parents=True, exist_ok=True)
     reads = list(sources.values())
+    scratch = work / "scratch"
     run_sandboxed(
-        ["cmake", "-S", str(sources["protobuf"]), "-B", str(build), "-G", cmake_generator(os.name)[0], "-DCMAKE_BUILD_TYPE=Release",
+        ["cmake", "-S", str(sources["protobuf"]), "-B", str(build), "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
          "-Dprotobuf_BUILD_CONFORMANCE=ON", "-Dprotobuf_BUILD_TESTS=OFF", "-Dprotobuf_BUILD_SHARED_LIBS=OFF",
          "-Dprotobuf_INSTALL=OFF", f"-DFETCHCONTENT_SOURCE_DIR_ABSL={sources['abseil']}",
          f"-DFETCHCONTENT_SOURCE_DIR_JSONCPP={sources['jsoncpp']}", "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
