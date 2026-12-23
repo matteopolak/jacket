@@ -86,6 +86,8 @@ fi
   python3 tools/ci/recipe_licences.py --fill "$dir/bindings" --jacket "$dir/jacket$exe"
 if [ -z "$MACOSX_DEPLOYMENT_TARGET_SAVED" ]; then unset MACOSX_DEPLOYMENT_TARGET; fi
 ls "$dir/bindings"/*/Extensions/Bindings
+# Metal's declarations are the same for every system that has it; the tar archive holds them once.
+python3 tools/ci/link_identical.py "$dir/bindings"
 # jaifmt is a Jai program: built by the packaged jaic against the packaged stdlib, -O2
 # with the default checks (not jaifmt/build.jai's unchecked build), no debug files.
 "$dir/jaic$exe" jaifmt/main.jai -O2 -no_debug_info -exe "$dir/jaifmt"

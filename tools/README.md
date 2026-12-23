@@ -136,6 +136,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `install_pinned.py` | Install a tool at the version .github/pins.json pins, verifying what it downloads. | CI, tools |
 | `ios_main_screen.py` | Print the `--display` of `simctl io` that is an iPhone simulator's main screen. | CI |
 | `job_inputs.py` | The files each CI job reads, computed from the workflow instead of listed by hand. | tools |
+| `link_identical.py` | Makes identical files below a folder hard links of one file, so that a tar archive stores it once. | tools |
 | `package_bindings_helpers.py` | Put the native helpers Bindings_Generator needs into a release archive's native-libs/<platform>. | CI, tools |
 | `pins.py` | Keep the tool versions that the workflows spell out equal to .github/pins.json. | CI, tools |
 | `platform_modules.py` | Prints the stdlib module folders whose own sources are written for one OS, one per line. | tools |
