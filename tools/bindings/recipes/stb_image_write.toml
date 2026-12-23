@@ -1,6 +1,7 @@
 # stb_image_write, a single-header image writer. docs/tools/recipes.md describes the format.
 description = "Image writer"
 module = "Stb_Image_Write"
+systems = ["macos", "linux", "windows", "wasm"]
 default = "1.19.1-21866938"
 
 [source]
@@ -25,3 +26,10 @@ pointer-difference = true
 [build]
 exports = ["stbi_"]
 units = ["@recipe/stb_image_write.c"]
+
+# WebAssembly here has no files.
+[bindings.wasm]
+defines = ["STBI_WRITE_NO_STDIO"]
+
+[build.wasm]
+defines = ["STBI_WRITE_NO_STDIO"]

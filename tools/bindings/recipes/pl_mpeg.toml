@@ -1,6 +1,7 @@
 # pl_mpeg, a single-header MPEG-1 decoder. docs/tools/recipes.md describes the format.
 description = "MPEG-1 video and MP2 audio decoder"
 module = "Pl_Mpeg"
+systems = ["macos", "linux", "windows", "wasm"]
 default = "2025.12.30-c871f2be"
 
 [source]
@@ -26,3 +27,10 @@ preamble = "FILE :: struct {}"
 [build]
 exports = ["plm_"]
 units = ["@recipe/pl_mpeg.c"]
+
+# WebAssembly here has no files.
+[bindings.wasm]
+defines = ["PLM_NO_STDIO"]
+
+[build.wasm]
+defines = ["PLM_NO_STDIO"]

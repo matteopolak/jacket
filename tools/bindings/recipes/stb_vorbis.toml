@@ -1,6 +1,7 @@
 # stb_vorbis, a single-file Ogg Vorbis decoder. docs/tools/recipes.md describes the format.
 description = "Ogg Vorbis decoder"
 module = "Stb_Vorbis"
+systems = ["macos", "linux", "windows", "wasm"]
 default = "1.25.1-21866938"
 
 [source]
@@ -24,3 +25,10 @@ preamble = "FILE :: struct {}"
 [build]
 exports = ["stb_vorbis_"]
 units = ["stb_vorbis.c"]
+
+# WebAssembly here has no files.
+[bindings.wasm]
+defines = ["STB_VORBIS_NO_STDIO"]
+
+[build.wasm]
+defines = ["STB_VORBIS_NO_STDIO"]

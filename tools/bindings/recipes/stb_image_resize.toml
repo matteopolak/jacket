@@ -1,6 +1,7 @@
 # stb_image_resize, a single-header image resizer. docs/tools/recipes.md describes the format.
 description = "Image resizer"
 module = "Stb_Image_Resize"
+systems = ["macos", "linux", "windows", "wasm"]
 default = "0.97.1-21866938"
 
 [source]
