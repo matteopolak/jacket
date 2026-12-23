@@ -430,7 +430,7 @@ impl Cx<'_, '_> {
             | Intrinsic::X86Fence(_)
             | Intrinsic::X86Pause
             | Intrinsic::X86Prefetch(_)
-            | Intrinsic::X86Sha(_)
+            | Intrinsic::X86Sha(..)
             | Intrinsic::ArmSha(_)
             | Intrinsic::Syscall => return self.x86_machine(op, args),
             Intrinsic::X86Inst(op, ty) => return self.x86_inst(op, ty, args),
@@ -443,13 +443,14 @@ impl Cx<'_, '_> {
     /// results in a stack slot to read back, as does the success flag of `rdrand` and `rdseed`;
     /// `syscall` reads its number and arguments from one.
     fn x86_machine(&mut self, op: Intrinsic, args: &[Val]) -> R<Vec<Value>> {
-        // A SHA extension instruction runs only where the procedure says the machine has it;
+        // A SHA extension instruction runs only where the block or the procedure says so;
         // anywhere else the caller computes it with ordinary operations.
-        if let Intrinsic::X86Sha(_) | Intrinsic::ArmSha(_) = op {
+        if let Intrinsic::X86Sha(..) | Intrinsic::ArmSha(_) = op {
             let (helper, usable) = match op {
-                Intrinsic::X86Sha(sha) => (
+                Intrinsic::X86Sha(sha, named) => (
                     Helper::Sha(sha),
-                    self.sh.arch.is_x86_64() && crate::data::has_feature(self.func, sha.feature()),
+                    self.sh.arch.is_x86_64()
+                        && (named || crate::data::has_feature(self.func, sha.feature())),
                 ),
                 Intrinsic::ArmSha(sha) => (
                     Helper::ArmSha(sha),
@@ -553,7 +554,7 @@ impl Cx<'_, '_> {
                 self.call_helper(Helper::Prefetch(hint), &[address]);
                 Ok(vec![])
             }
-            Intrinsic::X86Sha(_) | Intrinsic::ArmSha(_) => {
+            Intrinsic::X86Sha(..) | Intrinsic::ArmSha(_) => {
                 unreachable!("handled before the architecture check")
             }
             Intrinsic::Syscall => {

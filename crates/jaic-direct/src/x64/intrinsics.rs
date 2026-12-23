@@ -367,7 +367,7 @@ impl<E: Emit> X64Lower<'_, E> {
             Intrinsic::SignMask(width) => {
                 self.sign_mask_of(cx, width, args[0], result.expect("a result"));
             }
-            Intrinsic::X86Sha(op) => self.sha(cx, op, args, result.expect("a result")),
+            Intrinsic::X86Sha(op, named) => self.sha(cx, (op, named), args, result),
             Intrinsic::X86Inst(op, ty) => self.x86_inst(cx, op, ty, args, results),
             Intrinsic::ArmSha(_) => {
                 let d = gpr(cx.def_reg(self, result.expect("a result")));
@@ -1035,19 +1035,26 @@ impl<E: Emit> X64Lower<'_, E> {
     }
 
     /// A SHA extension instruction when the function may use it, else 0 and nothing stored.
-    fn sha(&mut self, cx: &mut FuncCx<'_>, op: X86Sha, args: &[Val], result: Val) {
+    fn sha(
+        &mut self,
+        cx: &mut FuncCx<'_>,
+        (op, named): (X86Sha, bool),
+        args: &[Val],
+        result: Option<Val>,
+    ) {
         // xmm13 to xmm15 are callee-saved on Windows: the caller computes it there.
         let usable = !self.windows
-            && cx.func().target_features.as_deref().is_some_and(|f| {
-                f.split(',')
-                    .any(|f| f.trim().trim_start_matches('+') == op.feature())
-            });
+            && (named
+                || cx.func().target_features.as_deref().is_some_and(|f| {
+                    f.split(',')
+                        .any(|f| f.trim().trim_start_matches('+') == op.feature())
+                }));
         let addrs: Vec<Gpr> = if usable {
             args.iter().map(|&a| self.int_use(cx, a)).collect()
         } else {
             Vec::new()
         };
-        let d = gpr(cx.def_reg(self, result));
+        let d = gpr(cx.def_reg(self, result.expect("a result")));
 
         if !usable {
             self.e.alu_rr(Alu::Xor, Size::B4, d, d);

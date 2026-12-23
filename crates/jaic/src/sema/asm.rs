@@ -94,9 +94,10 @@
 //!
 //! `sha1rnds4`, `sha1nexte`, `sha1msg1`, `sha1msg2`, `sha256rnds2`, `sha256msg1` and `sha256msg2` lower to an `ir::Intrinsic::X86Sha` that takes the addresses of the destination and the sources and returns whether the backend ran the instruction. A zero result sends the code through the ordinary operations that compute it, so the same block works in the interpreter (which always returns zero), on other architectures and where the instructions are not allowed.
 //!
-//! - A block that names `SHA` (`#asm SHA { ... }`) adds `sha` to its procedure's target features, as `#target_features "sha"` does. The program checks that the CPU has SHA-NI (`cpuid`, leaf 7 `ebx` bit 29) before it calls such a procedure; on a CPU without it the instruction faults.
-//! - LLVM builds emit `llvm.x86.sha*` in a procedure with the `sha` feature, and in every procedure when the build targets a CPU that has it (`znver1` and later, `goldmont`, `icelake-client`, ...) or has `+sha` in its feature string. `crates/jaic-llvm/src/simd/x86.rs` holds the lowering.
-//! - Cranelift builds call a small helper holding the instruction (`jaic.sha256rnds2`, ...; `x64_sha` in `crates/jaic-native/src/machine_code.rs`) from a procedure with the `sha` feature.
+//! - A block that names `SHA` (`#asm SHA { ... }`) runs its instructions as themselves in native code. Only those instructions: the procedure gets no target feature, so an `#expand` macro holding such a block leaves its caller's other SHA blocks computed. The program checks that the CPU has SHA-NI (`cpuid`, leaf 7 `ebx` bit 29) before it reaches one; on a CPU without it the instruction faults.
+//! - LLVM builds emit inline assembly for a block that names `SHA`, and `llvm.x86.sha*` in a procedure with `#target_features "sha"` and in every procedure when the build targets a CPU that has it (`znver1` and later, `goldmont`, `icelake-client`, ...) or has `+sha` in its feature string. `crates/jaic-llvm/src/simd/x86.rs` holds the lowering.
+//! - Cranelift builds call a small helper holding the instruction (`jaic.sha256rnds2`, ...; `x64_sha` in `crates/jaic-native/src/machine_code.rs`) for a block that names `SHA` or a procedure with the `sha` feature.
+//! - The `direct` backend encodes the instruction in the same two cases, except on Windows, where it computes the result.
 //! - Cranelift on arm64 does the same with `a64_sha`; the arm instructions need `sha2` (`sha3` for SHA-512) in the procedure's features.
 //!
 //! Arm's SHA-1, SHA-256 and SHA-512 instructions have no `#asm` syntax, since `#asm` is x64 only. `Extensions/SIMD` offers them, and the x86 ones, as procedures: they are `#intrinsic` declarations (`x86_sha256rnds2`, `arm_sha256h`, ...) that map to `Intrinsic::X86Sha` and `Intrinsic::ArmSha` (`crates/jaic/src/sema/calls/intrinsics.rs`), and the procedure computes the result in Jai when the intrinsic returns false.
@@ -136,21 +137,6 @@ mod vec;
 
 // Small IR helpers
 
-/// `features` (a `#target_features` list) with `name` in it.
-fn add_feature(features: Option<String>, name: &str) -> String {
-    match features {
-        Some(list)
-            if list
-                .split(',')
-                .any(|f| f.trim().trim_start_matches('+') == name) =>
-        {
-            list
-        }
-        Some(list) if !list.trim().is_empty() => format!("{list},{name}"),
-        _ => name.to_string(),
-    }
-}
-
 impl Compiler {
     pub(super) fn check_asm(
         &mut self,
@@ -176,12 +162,6 @@ impl Compiler {
         };
         let vex = has("AVX");
 
-        // A block that names the SHA extensions lets native code use them in this procedure;
-        // that the machine has them is the program's to check (`cpuid`).
-        if has("SHA") {
-            f.b.func.target_features = Some(add_feature(f.b.func.target_features.take(), "sha"));
-        }
-
         self.pr.asm_pins.clear();
         let mut cx = AsmCtx {
             scope,
@@ -194,6 +174,7 @@ impl Compiler {
                 16
             },
             vex,
+            sha: has("SHA"),
             df: false,
             float_vars: Vec::new(),
             float_dst: None,

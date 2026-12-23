@@ -1026,7 +1026,9 @@ fn helpers_used(program: &Program, arch: Arch) -> Vec<Helper> {
                 Intrinsic::X86Fence(kind) if arch.is_x86_64() => add(Helper::Fence(kind)),
                 Intrinsic::X86Pause if arch.is_x86_64() => add(Helper::Pause),
                 Intrinsic::X86Prefetch(hint) if arch.is_x86_64() => add(Helper::Prefetch(hint)),
-                Intrinsic::X86Sha(op) if arch.is_x86_64() && has_feature(func, op.feature()) => {
+                Intrinsic::X86Sha(op, named)
+                    if arch.is_x86_64() && (named || has_feature(func, op.feature())) =>
+                {
                     add(Helper::Sha(op));
                 }
                 Intrinsic::ArmSha(op) if arch.is_aarch64() && has_feature(func, op.feature()) => {
@@ -1049,7 +1051,7 @@ fn helpers_used(program: &Program, arch: Arch) -> Vec<Helper> {
 }
 
 /// Whether `func` may use the instructions of the target feature `name`: its `#target_features`
-/// (which an `#asm SHA` block adds to) name it, the last mention deciding. `sha3` includes `sha2`.
+/// name it, the last mention deciding. `sha3` includes `sha2`.
 pub(crate) fn has_feature(func: &jaic::ir::Func, name: &str) -> bool {
     let mentions = |wanted: &str| {
         func.target_features.as_deref().and_then(|list| {

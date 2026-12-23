@@ -275,11 +275,11 @@ pub enum Intrinsic {
     },
     X86Fence(X86Fence),
     /// `(dst, a, b)` or, for `sha256rnds2`, `(dst, a, b, wk)`, all addresses of 16 bytes -> I8:
-    /// when the backend can run the SHA extension instruction here (the target, or the function
-    /// by `#target_features` or an `#asm SHA` block, has it) it stores the result of `op` on
+    /// when the backend can run the SHA extension instruction here (the flag says an `#asm SHA`
+    /// block names it, or the target or the function's `#target_features` has it) it stores the result of `op` on
     /// `a`, `b` (and `wk`) at `dst` and gives 1. Otherwise it stores nothing and gives 0, and
     /// the caller computes the result with ordinary operations. The interpreter always gives 0.
-    X86Sha(X86Sha),
+    X86Sha(X86Sha, bool),
     /// The x86-64 instruction an `#asm` block names, with the operands of its `X86Inst` and the
     /// operand size. The 16-byte ones (`Aesenc` to `Pclmulqdq`) give an I8 like `X86Sha`: 1 when
     /// they ran, 0 in the interpreter, which leaves the result to ordinary operations.

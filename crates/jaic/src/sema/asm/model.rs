@@ -294,6 +294,8 @@ pub(super) struct AsmCtx {
     pub(super) vec_width: u64,
     /// VEX/EVEX encoding (AVX and up): vector writes zero the rest of the register.
     pub(super) vex: bool,
+    /// The block names `SHA`: native code runs its SHA instructions as themselves.
+    pub(super) sha: bool,
     /// The direction flag (`std`/`cld`), tracked statically within the block. The ABI
     /// guarantees it is clear on entry, so a block that never sets it counts upwards.
     pub(super) df: bool,

@@ -120,3 +120,27 @@ fn other_architectures_compute_the_instruction() {
         object(&c, target, &dir.join(format!("{target}.o")));
     }
 }
+
+#[test]
+fn a_macro_that_names_sha_does_not_spread_it_to_its_caller() {
+    if !toolchain::require_all(&["llvm-objdump"]) {
+        return;
+    }
+
+    // Only the macro and its caller, which the object then holds alone.
+    let source: String = SOURCE
+        .lines()
+        .skip_while(|l| !l.starts_with("// A macro"))
+        .take_while(|l| !l.starts_with("// Without"))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    let c = program(&source);
+    let dir = TempDir::new("cranelift-x86-sha-macro");
+    let path = dir.join("macro.o");
+
+    object(&c, "x86_64-unknown-linux-gnu", &path);
+    let words = mnemonics(&path);
+
+    assert!(words.iter().any(|w| w == "sha256msg1"), "{words:?}");
+    assert!(!words.iter().any(|w| w == "sha256msg2"), "{words:?}");
+}

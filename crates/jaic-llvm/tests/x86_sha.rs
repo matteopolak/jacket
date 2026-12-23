@@ -118,8 +118,10 @@ fn a_block_that_names_sha_emits_the_instruction() {
     }
 }
 
+/// Inline assembly, so that no procedure gets the feature and LLVM cannot use the extension
+/// anywhere else in it.
 #[test]
-fn the_instruction_is_the_intrinsic_in_the_ir() {
+fn a_block_that_names_sha_adds_no_feature_to_its_procedure() {
     let c = compile(SOURCE);
     let dir = TempDir::new("llvm-x86-sha-ir");
 
@@ -133,22 +135,33 @@ fn the_instruction_is_the_intrinsic_in_the_ir() {
     );
     let ir = std::fs::read_to_string(dir.join("x86_64-unknown-linux-gnu-O0-.ll")).unwrap();
 
-    for intrinsic in [
-        "llvm.x86.sha1rnds4",
-        "llvm.x86.sha1nexte",
-        "llvm.x86.sha1msg1",
-        "llvm.x86.sha1msg2",
-        "llvm.x86.sha256rnds2",
-        "llvm.x86.sha256msg1",
-        "llvm.x86.sha256msg2",
-    ] {
-        assert!(ir.contains(intrinsic), "{intrinsic} is not in the IR");
+    for instruction in INSTRUCTIONS {
+        assert!(
+            ir.contains(&format!("asm \"{instruction} ")),
+            "{instruction} is not in the IR"
+        );
     }
 
-    assert!(
-        ir.contains("\"target-features\"=\"+sha\""),
-        "the function that names SHA is compiled with the feature"
-    );
+    assert!(!ir.contains("\"target-features\""), "{ir}");
+}
+
+#[test]
+fn a_macro_that_names_sha_does_not_spread_it_to_its_caller() {
+    if !toolchain::require_all(&["llvm-objdump"]) {
+        return;
+    }
+
+    let c = compile(SOURCE);
+    let dir = TempDir::new("llvm-x86-sha-macro");
+
+    for level in [OptLevel::O0, OptLevel::O2] {
+        let object = build(&c, &dir, "x86_64-unknown-linux-gnu", level, None, None);
+        let words = mnemonics(&object, "sha_macro_caller");
+        let count = |name| words.iter().filter(|w| *w == name).count();
+
+        assert_eq!(count("sha256msg1"), 1, "{level:?}: {words:?}");
+        assert_eq!(count("sha256msg2"), 0, "{level:?}: {words:?}");
+    }
 }
 
 #[test]

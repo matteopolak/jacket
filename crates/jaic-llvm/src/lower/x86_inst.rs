@@ -7,8 +7,8 @@
 //! AT&T, which names the sources before the destination.
 use inkwell::attributes::{Attribute, AttributeLoc};
 use inkwell::types::{BasicMetadataTypeEnum, BasicType, BasicTypeEnum};
-use inkwell::values::{BasicMetadataValueEnum, BasicValue, BasicValueEnum};
-use jaic::ir::{Ty, X86Inst};
+use inkwell::values::{BasicMetadataValueEnum, BasicValue, BasicValueEnum, PointerValue};
+use jaic::ir::{Ty, X86Inst, X86Sha};
 
 use super::inst::basic;
 use super::{Backend, R};
@@ -127,15 +127,47 @@ impl<'ctx> Backend<'ctx, '_> {
         }
     }
 
+    /// A SHA instruction an `#asm SHA` block names, on the 16-byte values at `ptrs`
+    /// (destination, then the sources).
+    pub(super) fn x86_sha_asm(&self, op: X86Sha, ptrs: &[PointerValue<'ctx>]) -> R<()> {
+        let (text, constraints) = match op {
+            X86Sha::Sha1Rnds4(n) => (format!("sha1rnds4 $${}, $2, $0", n & 3), "=x,0,x"),
+            X86Sha::Sha1Nexte => ("sha1nexte $2, $0".into(), "=x,0,x"),
+            X86Sha::Sha1Msg1 => ("sha1msg1 $2, $0".into(), "=x,0,x"),
+            X86Sha::Sha1Msg2 => ("sha1msg2 $2, $0".into(), "=x,0,x"),
+            // The round keys are the implicit `xmm0`.
+            X86Sha::Sha256Rnds2 => ("sha256rnds2 %xmm0, $2, $0".into(), "=x,0,x,{xmm0}"),
+            X86Sha::Sha256Msg1 => ("sha256msg1 $2, $0".into(), "=x,0,x"),
+            X86Sha::Sha256Msg2 => ("sha256msg2 $2, $0".into(), "=x,0,x"),
+        };
+        let args: Vec<BasicValueEnum<'ctx>> =
+            ptrs[..=op.sources()].iter().map(|&p| p.into()).collect();
+
+        self.x86_vector(&text, constraints, &args)
+    }
+
     /// A 16-byte instruction: `(dst, a)` or `(dst, a, b)`, addresses. With two sources the first
     /// is also the destination register. Gives 1: the instruction ran.
     fn x86_block(&self, text: &str, args: &[BasicValueEnum<'ctx>]) -> R<Vec<BasicValueEnum<'ctx>>> {
+        let constraints = if args.len() == 3 {
+            "=x,0,x"
+        } else {
+            "=x,x"
+        };
+
+        self.x86_vector(text, constraints, args)?;
+        Ok(vec![self.ctx.i8_type().const_int(1, false).into()])
+    }
+
+    /// An instruction on vector registers: loads the 16-byte values at the addresses after the
+    /// first and stores the result at the first.
+    fn x86_vector(&self, text: &str, constraints: &str, args: &[BasicValueEnum<'ctx>]) -> R<()> {
         let bytes = self.ctx.i8_type().vec_type(16);
         let address = |i: usize| {
             self.coerce(args[i], Ty::Ptr)
                 .map(|v| v.into_pointer_value())
         };
-        let mut inputs = Vec::with_capacity(2);
+        let mut inputs = Vec::with_capacity(3);
 
         for i in 1..args.len() {
             let v = self.builder.build_load(bytes, address(i)?, "")?;
@@ -147,16 +179,11 @@ impl<'ctx> Backend<'ctx, '_> {
             inputs.push(v);
         }
 
-        let constraints = if inputs.len() == 2 {
-            "=x,0,x"
-        } else {
-            "=x,x"
-        };
         let out = self.inline(text, constraints, &[bytes.into()], &inputs, Effect::Pure)?;
         let store = self.builder.build_store(address(0)?, out[0])?;
         let _ = store.set_alignment(1);
 
-        Ok(vec![self.ctx.i8_type().const_int(1, false).into()])
+        Ok(())
     }
 
     /// Calls the inline assembly `text` and returns its outputs.

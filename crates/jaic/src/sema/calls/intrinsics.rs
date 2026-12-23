@@ -567,7 +567,7 @@ fn sha_call(name: &str, args: usize, sig: &Signature, span: Span) -> Result<ir::
 /// The number of operand addresses a SHA operation reads, besides its destination.
 fn sha_sources(op: ir::Intrinsic) -> usize {
     match op {
-        ir::Intrinsic::X86Sha(sha) => sha.sources(),
+        ir::Intrinsic::X86Sha(sha, _) => sha.sources(),
         ir::Intrinsic::ArmSha(sha) => sha.sources(),
         _ => unreachable!("only SHA operations have SHA sources"),
     }
@@ -578,16 +578,16 @@ fn sha_intrinsic(name: &str) -> Option<ir::Intrinsic> {
     use ir::{ArmSha as A, X86Sha as X};
 
     Some(match name {
-        "x86_sha1rnds4_0" => ir::Intrinsic::X86Sha(X::Sha1Rnds4(0)),
-        "x86_sha1rnds4_1" => ir::Intrinsic::X86Sha(X::Sha1Rnds4(1)),
-        "x86_sha1rnds4_2" => ir::Intrinsic::X86Sha(X::Sha1Rnds4(2)),
-        "x86_sha1rnds4_3" => ir::Intrinsic::X86Sha(X::Sha1Rnds4(3)),
-        "x86_sha1nexte" => ir::Intrinsic::X86Sha(X::Sha1Nexte),
-        "x86_sha1msg1" => ir::Intrinsic::X86Sha(X::Sha1Msg1),
-        "x86_sha1msg2" => ir::Intrinsic::X86Sha(X::Sha1Msg2),
-        "x86_sha256rnds2" => ir::Intrinsic::X86Sha(X::Sha256Rnds2),
-        "x86_sha256msg1" => ir::Intrinsic::X86Sha(X::Sha256Msg1),
-        "x86_sha256msg2" => ir::Intrinsic::X86Sha(X::Sha256Msg2),
+        "x86_sha1rnds4_0" => ir::Intrinsic::X86Sha(X::Sha1Rnds4(0), false),
+        "x86_sha1rnds4_1" => ir::Intrinsic::X86Sha(X::Sha1Rnds4(1), false),
+        "x86_sha1rnds4_2" => ir::Intrinsic::X86Sha(X::Sha1Rnds4(2), false),
+        "x86_sha1rnds4_3" => ir::Intrinsic::X86Sha(X::Sha1Rnds4(3), false),
+        "x86_sha1nexte" => ir::Intrinsic::X86Sha(X::Sha1Nexte, false),
+        "x86_sha1msg1" => ir::Intrinsic::X86Sha(X::Sha1Msg1, false),
+        "x86_sha1msg2" => ir::Intrinsic::X86Sha(X::Sha1Msg2, false),
+        "x86_sha256rnds2" => ir::Intrinsic::X86Sha(X::Sha256Rnds2, false),
+        "x86_sha256msg1" => ir::Intrinsic::X86Sha(X::Sha256Msg1, false),
+        "x86_sha256msg2" => ir::Intrinsic::X86Sha(X::Sha256Msg2, false),
         "arm_sha1c" => ir::Intrinsic::ArmSha(A::Sha1c),
         "arm_sha1p" => ir::Intrinsic::ArmSha(A::Sha1p),
         "arm_sha1m" => ir::Intrinsic::ArmSha(A::Sha1m),
@@ -642,7 +642,7 @@ fn intrinsic_memory_effects(
             writes: 0,
             count: None,
         }),
-        ir::Intrinsic::X86Sha(_) | ir::Intrinsic::ArmSha(_) => {
+        ir::Intrinsic::X86Sha(..) | ir::Intrinsic::ArmSha(_) => {
             let sources = sha_sources(op);
 
             Some(Memory {

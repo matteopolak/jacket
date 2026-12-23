@@ -469,7 +469,7 @@ impl Compiler {
         }
 
         let done =
-            f.b.intrinsic(Intrinsic::X86Sha(hardware), args, &[Ty::I8])
+            f.b.intrinsic(Intrinsic::X86Sha(hardware, cx.sha), args, &[Ty::I8])
                 .next()
                 .expect("one result");
         let compute = f.b.new_block();

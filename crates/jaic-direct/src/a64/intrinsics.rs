@@ -269,7 +269,7 @@ impl<E: Emit> A64Lower<'_, E> {
                 self.e.isb();
                 self.e.mrs_cntvct(d);
             }
-            Intrinsic::X86Sha(_) | Intrinsic::IsCompileTime => {
+            Intrinsic::X86Sha(..) | Intrinsic::IsCompileTime => {
                 // Not an x86 machine, and never compile time: the caller computes the result.
                 if let Some(&r) = res.first() {
                     let d = gpr(cx.def_reg(self, r));
