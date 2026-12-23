@@ -22,7 +22,7 @@ use inkwell::builder::{Builder, BuilderError};
 use inkwell::context::{AsContextRef, Context};
 use inkwell::module::Module;
 use inkwell::targets::TargetMachine;
-use inkwell::values::{AsValueRef, IntValue, PointerValue};
+use inkwell::values::{AsValueRef, FunctionValue, IntValue, PointerValue};
 
 pub(crate) use self::loaded_file::shared_library;
 
@@ -45,6 +45,42 @@ pub(crate) fn version() -> (u32, u32, u32) {
         inkwell::llvm_sys::core::LLVMGetVersion(&raw mut major, &raw mut minor, &raw mut patch);
     }
     (major, minor, patch)
+}
+
+/// Whether code generation for 32-bit x86 may need the register allocator of a level above `None`
+/// for `module`: it has a 64-bit `atomicrmw` or `cmpxchg`, which become `cmpxchg8b` loops, or inline
+/// assembly, whose operands the fast allocator places one at a time.
+pub(crate) fn needs_spare_registers(module: &Module) -> bool {
+    use inkwell::llvm_sys::LLVMTypeKind::LLVMIntegerTypeKind;
+    use inkwell::llvm_sys::core;
+    use inkwell::values::InstructionOpcode;
+
+    let blocks = module
+        .get_functions()
+        .flat_map(FunctionValue::get_basic_block_iter);
+    let mut instructions = blocks.flat_map(|block| {
+        std::iter::successors(block.get_first_instruction(), |i| i.get_next_instruction())
+    });
+
+    instructions.any(|instruction| {
+        let value = instruction.as_value_ref();
+
+        match instruction.get_opcode() {
+            // SAFETY: both instructions have the value they store as their second operand, and
+            // every value has a type.
+            InstructionOpcode::AtomicRMW | InstructionOpcode::AtomicCmpXchg => unsafe {
+                let stored = core::LLVMTypeOf(core::LLVMGetOperand(value, 1));
+
+                core::LLVMGetTypeKind(stored) == LLVMIntegerTypeKind
+                    && core::LLVMGetIntTypeWidth(stored) == 64
+            },
+            // SAFETY: a call has a callee, and asking what it is only reads it.
+            InstructionOpcode::Call => unsafe {
+                !core::LLVMIsAInlineAsm(core::LLVMGetCalledValue(value)).is_null()
+            },
+            _ => false,
+        }
+    })
 }
 
 /// `base + offset` bytes: an `i8` GEP, which is plain pointer arithmetic.
@@ -189,4 +225,30 @@ pub(crate) fn initialize_optional_backends() {
         LLVMInitializeAVRAsmPrinter,
         LLVMInitializeAVRAsmParser,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_64_bit_atomic_exchange_or_inline_assembly_needs_spare_registers() {
+        let needs = |body: &str| {
+            let context = Context::create();
+            let text = format!("define void @f(ptr %p) {{\n{body}\n  ret void\n}}\n");
+            let buffer = inkwell::memory_buffer::MemoryBuffer::create_from_memory_range_copy(
+                text.as_bytes(),
+                "module",
+            );
+            let module = context.create_module_from_ir(buffer).unwrap();
+
+            needs_spare_registers(&module)
+        };
+
+        assert!(!needs("  %v = load i64, ptr %p"));
+        assert!(!needs("  %v = atomicrmw add ptr %p, i32 1 seq_cst"));
+        assert!(needs("  %v = atomicrmw add ptr %p, i64 1 seq_cst"));
+        assert!(needs("  %v = cmpxchg ptr %p, i64 0, i64 1 seq_cst seq_cst"));
+        assert!(needs("  call void asm sideeffect \"nop\", \"\"()"));
+    }
 }

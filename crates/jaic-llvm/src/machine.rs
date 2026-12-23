@@ -161,6 +161,14 @@ pub(super) fn baseline_cpu(target: BuildTarget) -> &'static str {
 pub(super) fn target_machine(
     options: &Options,
 ) -> Result<(TargetMachine, TargetTriple, BuildTarget, jaic::abi::Arch), String> {
+    target_machine_with(options, false)
+}
+
+/// [`target_machine`] for a module of which `llvm_c::needs_spare_registers` says `spare_registers`.
+pub(super) fn target_machine_with(
+    options: &Options,
+    spare_registers: bool,
+) -> Result<(TargetMachine, TargetTriple, BuildTarget, jaic::abi::Arch), String> {
     // Target registration writes process-wide tables: once, not from every codegen thread.
     static TARGETS: std::sync::Once = std::sync::Once::new();
     TARGETS.call_once(|| {
@@ -211,7 +219,12 @@ pub(super) fn target_machine(
             &triple,
             &cpu,
             &features,
-            llvm_level(unoptimized_machine_level(arch, options, level)),
+            llvm_level(unoptimized_machine_level(
+                arch,
+                options,
+                level,
+                spare_registers,
+            )),
             reloc,
             CodeModel::Default,
         )
@@ -224,26 +237,29 @@ pub(super) fn target_machine(
     Ok((machine, triple, build_target, arch))
 }
 
-/// The level the target machine of a wasm or 32-bit x86 module runs at. LLVM's WebAssembly backend gives every
-/// virtual register its own local at `None` (register coloring and stackification are skipped),
-/// so an unoptimized module whose function inlines a lot of code (the `#asm` of an x86 hash,
-/// emulated instruction by instruction) passes the engines' limit of 50000 locals per function.
-/// One level up shares locals and still leaves the IR as unoptimized as it was; a machine level
-/// the program chose with `machine_code_optimization_setting` is kept as it is.
+/// The level the target machine of a wasm, AVR or 32-bit x86 module runs at. LLVM's WebAssembly
+/// backend gives every virtual register its own local at `None` (register coloring and
+/// stackification are skipped), so an unoptimized module whose function inlines a lot of code (the
+/// `#asm` of an x86 hash, emulated instruction by instruction) passes the engines' limit of 50000
+/// locals per function. One level up shares locals and still leaves the IR as unoptimized as it
+/// was; a machine level the program chose with `machine_code_optimization_setting` is kept as it is.
 ///
-/// 32-bit x86 gets the same step for another reason: its position-independent code keeps `ebx`
-/// for the GOT, and the fast register allocator that `None` selects runs out of registers for a
-/// 64-bit `cmpxchg8b` (`ran out of registers during register allocation`). The next level uses
-/// the greedy allocator and the IR stays unoptimized. AVR, which has 32 byte registers, gets it
-/// for the same reason: the fast allocator cannot hold the 64-bit values of an unoptimized
-/// function.
+/// 32-bit x86 gets the same step only for a module that needs it (`spare_registers`): its
+/// position-independent code keeps `ebx` for the GOT, and the fast register allocator that `None`
+/// selects runs out of registers for a 64-bit `cmpxchg8b` (`ran out of registers during register
+/// allocation`). The next level uses the greedy allocator and the IR stays unoptimized, but its
+/// instruction selection takes several times as long, so other modules stay at `None`. AVR, which
+/// has 32 byte registers, always gets the step: the fast allocator cannot hold the 64-bit values of
+/// an unoptimized function.
 fn unoptimized_machine_level(
     arch: jaic::abi::Arch,
     options: &Options,
     level: OptLevel,
+    spare_registers: bool,
 ) -> OptLevel {
-    let needs_better_allocator =
-        arch.is_wasm() || matches!(arch, jaic::abi::Arch::X86 | jaic::abi::Arch::Avr);
+    let needs_better_allocator = arch.is_wasm()
+        || arch == jaic::abi::Arch::Avr
+        || (arch == jaic::abi::Arch::X86 && spare_registers);
 
     if needs_better_allocator && level == OptLevel::O0 && options.codegen.machine_level.is_none() {
         OptLevel::O1
@@ -279,19 +295,28 @@ mod tests {
     use super::*;
 
     #[test]
+    fn an_unoptimized_32_bit_x86_module_gets_a_higher_level_only_when_it_needs_registers() {
+        let options = Options::default();
+        let level = |spare| unoptimized_machine_level(Arch::X86, &options, OptLevel::O0, spare);
+
+        assert_eq!(level(false), OptLevel::O0);
+        assert_eq!(level(true), OptLevel::O1);
+    }
+
+    #[test]
     fn an_unoptimized_wasm_module_gets_register_coloring_unless_the_program_chose_a_level() {
         let options = Options::default();
 
         assert_eq!(
-            unoptimized_machine_level(Arch::Wasm, &options, OptLevel::O0),
+            unoptimized_machine_level(Arch::Wasm, &options, OptLevel::O0, false),
             OptLevel::O1
         );
         assert_eq!(
-            unoptimized_machine_level(Arch::X86_64, &options, OptLevel::O0),
+            unoptimized_machine_level(Arch::X86_64, &options, OptLevel::O0, false),
             OptLevel::O0
         );
         assert_eq!(
-            unoptimized_machine_level(Arch::Wasm, &options, OptLevel::O2),
+            unoptimized_machine_level(Arch::Wasm, &options, OptLevel::O2, false),
             OptLevel::O2
         );
         let chosen = Options {
@@ -303,7 +328,7 @@ mod tests {
         };
 
         assert_eq!(
-            unoptimized_machine_level(Arch::Wasm, &chosen, OptLevel::O0),
+            unoptimized_machine_level(Arch::Wasm, &chosen, OptLevel::O0, false),
             OptLevel::O0
         );
     }

@@ -15,7 +15,9 @@ use jaic_native::stages::{self, Stage};
 use jaic_native::{Codegen, OptLevel, Options};
 
 use super::lower::Shard;
-use super::machine::{set_coverage_options, set_vectorizer_options, target_machine, verify_ir};
+use super::machine::{
+    set_coverage_options, set_vectorizer_options, target_machine, target_machine_with, verify_ir,
+};
 use super::object_cache::{Objects, write_object};
 use super::partition::func_weight;
 use super::{debuginfo, lower, module_units, partition, simd, split};
@@ -389,6 +391,14 @@ impl Output<'_> {
                 });
             }
         }
+
+        let spare;
+        let machine = if arch == jaic::abi::Arch::X86 && llvm_c::needs_spare_registers(module) {
+            spare = target_machine_with(options, true)?.0;
+            &spare
+        } else {
+            machine
+        };
 
         claim(Stage::Emit, claimed, || {
             let Some(made) = made else {
