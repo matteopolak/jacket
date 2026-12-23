@@ -104,6 +104,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 - A procedure value converts to `*void` without a cast, so a looked-up `GetProcAddress` result can be returned as one.
 - A procedure with a wrong signature, passed to a polymorphic one, reports that error instead of becoming `*void`.
+- A second build with `-cache` no longer fails with `invalid Code scope` when compile-time code calls `add_build_string`.
 - With `-cache`, a build from a warm cache writes the same bytes as the first one.
 - Native x86-64 code runs the bit, CRC32, AES and PCLMUL instructions that `#asm` names. (#115, @nasstymatt)
 - A polymorphic procedure or struct may have any number of instances; only endless recursion errors.
