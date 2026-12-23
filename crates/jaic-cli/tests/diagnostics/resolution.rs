@@ -820,7 +820,12 @@ fn a_build_of_a_library_serves_only_its_own_target() {
 #[test]
 fn plain_jaic_reads_the_libraries_dep_sync_built() {
     let dir = test_support::TempDir::new("synced-single");
-    let target = "aarch64-unknown-linux-gnu";
+    // Never this machine's own target, which the command would leave out.
+    let (target, platform) = if cfg!(target_arch = "aarch64") {
+        ("x86_64-unknown-linux-gnu", "linux-x64")
+    } else {
+        ("aarch64-unknown-linux-gnu", "linux-arm64")
+    };
     let program = dir.path().join("main.jai");
     let check = || {
         std::process::Command::new(env!("CARGO_BIN_EXE_jaic"))
@@ -860,7 +865,7 @@ fn plain_jaic_reads_the_libraries_dep_sync_built() {
         target: target.into(),
         dir: built,
     };
-    let file = jacket_config::bindings::Built::file(dir.path(), "lz4", "linux-arm64");
+    let file = jacket_config::bindings::Built::file(dir.path(), "lz4", platform);
 
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     std::fs::write(file, record.to_text()).unwrap();
