@@ -7,7 +7,7 @@
 # /dev/kvm is usable; without it the script says so and uses the emulator's software CPU, which boots in tens of
 # minutes instead of one. A running emulator is reused and left running.
 #
-# The app is the hello sample: it must log the lines below, and its first screenshot must be mostly red.
+# The app is the hello sample: it must log the lines below, and its screenshot must be mostly red.
 set -euo pipefail
 
 apk=${1:?usage: android_emulator_smoke.sh APK}
@@ -81,27 +81,37 @@ adb logcat -c
 adb install -r "$apk"
 adb shell am start -W -n "$package/android.app.NativeActivity"
 
-missing=()
-for _ in $(seq 1 120); do
-  logged=$(adb logcat -d -s "$log_tag")
-  missing=()
-  for marker in "${markers[@]}"; do
-    grep -qF -- "$marker" <<<"$logged" || missing+=("$marker")
-  done
-  ((${#missing[@]} == 0)) && break
-  sleep 2
-done
-
-if ((${#missing[@]} > 0)); then
-  printf 'error: the app did not log: %s\n' "${missing[@]}" >&2
+fail() {
+  echo "error: $1" >&2
   adb logcat -d | tail -60 >&2
   exit 1
-fi
-echo "ok: the app logged every line it should"
+}
 
-# The raw screenshot is a header (width, height, format, and on newer systems the colour space) and RGBA pixels.
-adb exec-out screencap >"${TMPDIR:-/tmp}/jai-screen.raw"
-python3 -I - "${TMPDIR:-/tmp}/jai-screen.raw" <<'PY'
+# The app's window is what the screen shows once it logged every line and the system has taken away the splash screen it covers a starting app with. The app draws before that happens.
+wait_for_app() {
+  local missing marker logged windows layers
+  for _ in $(seq 1 120); do
+    logged=$(adb logcat -d -s "$log_tag")
+    missing=()
+    for marker in "${markers[@]}"; do
+      grep -qF -- "$marker" <<<"$logged" || missing+=("the app did not log: $marker")
+    done
+    windows=$(adb shell dumpsys window windows)
+    layers=$(adb shell dumpsys SurfaceFlinger --list)
+    if grep -qF "Splash Screen $package" <<<"$windows" || grep -qF starting_reveal <<<"$layers"; then
+      missing+=("the system did not remove the splash screen")
+    fi
+    ((${#missing[@]} == 0)) && return
+    sleep 2
+  done
+  printf 'error: %s\n' "${missing[@]}" >&2
+  fail "gave up waiting for the app"
+}
+
+check_screen() {
+  # The raw screenshot is a header (width, height, format, and on newer systems the colour space) and RGBA pixels.
+  adb exec-out screencap >"${TMPDIR:-/tmp}/jai-screen.raw"
+  python3 -I - "${TMPDIR:-/tmp}/jai-screen.raw" <<'PY' || fail "the screenshot is not the app's"
 import struct, sys
 
 data = open(sys.argv[1], "rb").read()
@@ -122,4 +132,10 @@ print(f"{share:.0%} of the sampled pixels are red")
 if share < 0.5:
     sys.exit("error: the app's window is not on screen (expected it to be mostly red)")
 PY
+}
+
+wait_for_app
+echo "ok: the app logged every line it should"
+check_screen
 echo "ok: the app drew to the screen"
+
