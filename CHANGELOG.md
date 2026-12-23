@@ -48,7 +48,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 - `Bindings_Generator` warns when an Arm target passes a whole-aligned C struct by value.
 - `Bindings_Generator` reads C++ headers that restate a C or Objective-C library, as metal-cpp does (`namespace_prefixes`, `objc_message_wrappers`).
-- `jacket dep add` adds SDL3, raylib, lz4, xxHash, mimalloc or HarfBuzz at any version ([recipes](docs/tools/recipes.md)).
+- `jacket dep add` adds SDL3, raylib, lz4, xxHash, mimalloc, HarfBuzz or ImGui at any version ([recipes](docs/tools/recipes.md)).
 - Such a library is imported as `Extensions/Bindings/<Name>`.
 - Releases ship these libraries already built at their default versions; other versions build on your machine.
 - `jacket dep sync --target` builds a library's bindings for another system or CPU.

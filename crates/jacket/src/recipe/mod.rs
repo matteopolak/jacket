@@ -60,6 +60,11 @@ const SHIPPED: &[Shipped] = &[
         &[],
     ),
     (
+        "imgui",
+        include_str!("../../../../tools/bindings/recipes/imgui.toml"),
+        &[],
+    ),
+    (
         "lz4",
         include_str!("../../../../tools/bindings/recipes/lz4.toml"),
         &[],

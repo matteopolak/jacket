@@ -1,0 +1,52 @@
+# Dear ImGui, an immediate mode UI library. docs/tools/recipes.md describes the format.
+description = "Immediate mode UI, in C++"
+module = "ImGui"
+default = "1.93.1"
+
+[source]
+repository = "https://github.com/ocornut/imgui"
+tag = "v{version}"
+url = "https://github.com/ocornut/imgui/archive/refs/tags/{tag}.tar.gz"
+root = "imgui-{version}"
+license = ["LICENSE.txt"]
+# The fonts it holds are by others.
+notices = ["imgui_draw.cpp"]
+
+# Tested versions and the sha256 of their source archives.
+[versions]
+"1.90.9" = "04943919721e874ac75a2f45e6eb6c0224395034667bf508923388afda5a50bf"
+"1.91.8" = "db3a2e02bfd6c269adf0968950573053d002f40bdfb9ef2e4a90bce804b0f286"
+"1.92.0" = "42250c45df2736bcef867ae4ff404d138e5135cd36466c63143b1ea3b1c81091"
+"1.92.5" = "0eb50fe9aeba1a51f96b5843c7f630a32ed2e9362d693c61b87e4fa870cf826d"
+"1.92.8" = "fecb33d33930e12ff53a34064e9d3a06c8f7c3e04408f14cd36c80e3faac863b"
+"1.93.1" = "ab054563b427b32d3096a1bd975813d355aaabecfeb537f13cfda9d1dedfe2af"
+
+[bindings]
+headers = ["imgui.h"]
+includes = ["."]
+library = "libimgui"
+imports = ["Math"]
+cplusplus = true
+paired-enums = true
+flatten = ["ImGui"]
+strip-prefix = ["ImGui"]
+# ImGui's vectors have Math's layout, and programs pass Math's vectors to it.
+record-aliases = [["ImVec2", "Vector2"], ["ImVec4", "Vector4"]]
+printf-wrappers = true
+# `AddText(position, color, "text")`, where the header takes `text_begin` and `text_end`.
+string-pair-overloads = true
+
+[build]
+include = ["."]
+units = ["imgui.cpp", "imgui_draw.cpp", "imgui_tables.cpp", "imgui_widgets.cpp", "imgui_demo.cpp"]
+
+# ImGui needs no C++ runtime library when it is compiled without exceptions and RTTI.
+[build.macos]
+cxxflags = ["-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics"]
+
+[build.linux]
+cxxflags = ["-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics"]
+
+[build.windows]
+defines = ["IMGUI_API=__declspec(dllexport)"]
+libraries = ["user32", "imm32", "shell32", "gdi32"]
