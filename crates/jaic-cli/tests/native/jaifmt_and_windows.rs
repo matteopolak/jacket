@@ -525,6 +525,9 @@ fn windows_runtime_program() {
         assert_eq!(&image[..2], b"MZ");
         let pe = u32::from_le_bytes(image[0x3c..0x40].try_into().unwrap()) as usize;
 
+        // No time of the link, so that two builds of one program are the same bytes.
+        assert_eq!(image[pe + 8..pe + 12], [0; 4], "{cpu}: the time stamp");
+
         assert_eq!(&image[pe..pe + 4], b"PE\0\0");
         assert_eq!(
             u16::from_le_bytes([image[pe + 4], image[pe + 5]]),

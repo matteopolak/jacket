@@ -340,6 +340,17 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
         }
 
         cmd.args(&runtime.link);
+
+        // A Windows image has no time of its link either when a C driver runs the linker.
+        match linker {
+            Linker::Msvc => {
+                cmd.arg("-Wl,/Brepro");
+            }
+            Linker::MinGw => {
+                cmd.arg("-Wl,--no-insert-timestamp");
+            }
+            Linker::Unix => {}
+        }
     }
 
     if !dynamic_library && let Some(stack) = toolchain.stack_arg(driver) {
