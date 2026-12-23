@@ -271,11 +271,12 @@ fn a_top_level_insert_run_runs_once_in_a_cross_build() {
 #[test]
 fn a_host_run_ignores_libraries_only_the_target_has() {
     // The twin loads every import of the program, including a framework of the target's OS.
+    // The interpreter answers `pthread_self` itself, so hosts without native calls run it too.
     let source = "\
         framework :: #library,system,link_always \"absent_target_framework_64\";\n\
         libc :: #library,system \"c\";\n\
-        malloc :: (size: u64) -> *void #foreign libc;\n\
-        #run,host malloc(8);\n\
+        pthread_self :: () -> u64 #foreign libc;\n\
+        #run,host pthread_self();\n\
         main :: () {}";
 
     if let Err(error) = compile(source, true) {
