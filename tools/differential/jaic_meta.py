@@ -356,9 +356,9 @@ def normalizer(dest: Path, top: Path, cwd: Path):
     def normalize(path: str) -> str:
         if meta.STRING_FILE.fullmatch(path):
             return path
-        # Output is scrubbed (`scrub`) before it is read.
-        if path.startswith("<scratch>/"):
-            path = str(dest / path[len("<scratch>/"):])
+        # Output is scrubbed (`scrub`) before it is read; a run-time error on Windows keeps its `\\` separators.
+        if path.startswith(("<scratch>/", "<scratch>\\")):
+            path = str(dest / path[len("<scratch>/"):].replace("\\", "/"))
         p = Path(path) if os.path.isabs(path) else Path(os.path.normpath(cwd / path))
         for base, prefix in roots:
             try:

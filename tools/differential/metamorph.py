@@ -1121,7 +1121,7 @@ HEADER = re.compile(r"^(?P<sev>error|warning|note)(?:\[(?P<code>[^\]]*)\])?: (?P
 # A line of source in that drawing, which shows the transformed text.
 GUTTER = re.compile(r"^\s*\d+ [|+~-]")
 ARROW = re.compile(r"^\s*--> (?P<file><added string \d+>|[^\s:][^:\n]*?):(?P<line>\d+):(?P<col>\d+)\s*$")
-POSITION = re.compile(r"(?P<file><added string \d+>|[^\s:'\"(<]+\.jai):(?P<line>\d+)(?::(?P<col>\d+))?")
+POSITION = re.compile(r"(?P<file><added string \d+>|(?:<scratch>)?[^\s:'\"(<]+\.jai):(?P<line>\d+)(?::(?P<col>\d+))?")
 STRING_FILE = re.compile(r"<added string \d+>")
 
 
