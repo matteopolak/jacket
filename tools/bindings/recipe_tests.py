@@ -69,7 +69,7 @@ UNVERSIONED = {"cgltf", "evdev", "ktx", "mbedtls", "metal", "mojoshader", "ogg",
 PATCH_UNNAMED = {"meshoptimizer"}
 # The functions a header declares that the library has not on Linux, by how they start: another system's, or the
 # program's own.
-ELSEWHERE = {"mojoshader": ("MOJOSHADER_d3d11", "MOJOSHADER_sdl")}
+ELSEWHERE = {"mojoshader": ("MOJOSHADER_d3d11", "MOJOSHADER_sdl"), "sdl2": ("SDL_main",)}
 HOST = {"darwin": "macos", "win32": "windows"}.get(sys.platform, "linux")
 # What a recipe with no `systems` builds for.
 SYSTEMS = ["macos", "linux", "windows"]

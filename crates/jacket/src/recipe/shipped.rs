@@ -215,6 +215,32 @@ pub(super) const SHIPPED: &[Shipped] = &[
         ],
     ),
     (
+        "sdl2",
+        include_str!("../../../../tools/bindings/recipes/sdl2.toml"),
+        &[
+            (
+                "linux.jai",
+                include_str!("../../../../tools/bindings/recipes/sdl2/linux.jai"),
+            ),
+            (
+                "macos.jai",
+                include_str!("../../../../tools/bindings/recipes/sdl2/macos.jai"),
+            ),
+            (
+                "system.h",
+                include_str!("../../../../tools/bindings/recipes/sdl2/system.h"),
+            ),
+            (
+                "window-system.cmake",
+                include_str!("../../../../tools/bindings/recipes/sdl2/window-system.cmake"),
+            ),
+            (
+                "windows.jai",
+                include_str!("../../../../tools/bindings/recipes/sdl2/windows.jai"),
+            ),
+        ],
+    ),
+    (
         "sdl3",
         include_str!("../../../../tools/bindings/recipes/sdl3.toml"),
         &[

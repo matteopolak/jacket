@@ -14,7 +14,7 @@ GLFW is built with CMake on Linux, with both its X11 and Wayland backends; a pro
 
 Building raylib on Linux also needs the X11 and OpenGL development files (on Debian and Ubuntu: `libx11-dev`, `libxrandr-dev`, `libxinerama-dev`, `libxcursor-dev`, `libxi-dev` and `libgl1-mesa-dev`).
 
-SDL3 on Linux supports the window and audio systems whose development files are installed when it is built, and fails to build without X11 or Wayland; [SDL's list of packages](https://wiki.libsdl.org/SDL3/README-linux) covers each distribution. Install them before `jacket dep sync`; to add one later, delete `jacket/recipes/builds/sdl3` in the user cache folder and sync again.
+SDL3 on Linux supports the window and audio systems whose development files are installed when it is built, and fails to build without X11 or Wayland; [SDL's list of packages](https://wiki.libsdl.org/SDL3/README-linux) covers each distribution. Install them before `jacket dep sync`; to add one later, delete `jacket/recipes/builds/sdl3` in the user cache folder and sync again. SDL2 is the same, with `sdl2` for the folder.
 
 Lua's module has the function-like macros of its C API as procedures. The recipe lists the few the generator cannot read, such as `lua_register` and `luaL_newlib`. `lua_getextraspace` takes the state as a `*u8`.
 

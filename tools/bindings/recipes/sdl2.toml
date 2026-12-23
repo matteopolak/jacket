@@ -1,0 +1,148 @@
+# SDL2, windows, input, audio and OpenGL contexts. docs/tools/recipes.md describes the format.
+description = "Windows, input, audio and OpenGL contexts (SDL 2)"
+module = "SDL2"
+default = "2.32.10"
+
+[source]
+repository = "https://github.com/libsdl-org/SDL"
+tag = "release-{version}"
+url = "https://github.com/libsdl-org/SDL/releases/download/{tag}/SDL2-{version}.tar.gz"
+root = "SDL2-{version}"
+license = ["LICENSE.txt", "src/hidapi/LICENSE.txt", "src/hidapi/LICENSE-bsd.txt", "src/video/yuv2rgb/LICENSE"]
+# What the compiled sources say in comments and ask a binary's distributor to repeat: fdlibm (libm), the X11 keysym
+# table and code, the Solaris audio, pixman's ARM code, and the Wayland protocols, Khronos and Mesa headers.
+notices = [
+    "src/audio/sun/SDL_sunaudio.c",
+    "src/events/imKStoUCS.c",
+    "src/events/imKStoUCS.h",
+    "src/libm/*.c",
+    "src/libm/*.h",
+    "src/video/arm/*.h",
+    "src/video/khronos/EGL/*.h",
+    "src/video/khronos/GLES2/*.h",
+    "src/video/khronos/KHR/*.h",
+    "src/video/khronos/vk_video/*.h",
+    "src/video/khronos/vulkan/*.h",
+    "src/video/x11/edid-parse.c",
+    "wayland-protocols/*.xml",
+    "include/SDL_opengl.h",
+]
+
+# Tested versions and the sha256 of their source archives.
+[versions]
+"2.0.22" = "fe7cbf3127882e3fc7259a75a0cb585620272c51745d3852ab9dd87960697f2e"
+"2.26.5" = "ad8fea3da1be64c83c45b1d363a6b4ba8fd60f5bde3b23ec73855709ec5eabf7"
+"2.30.12" = "ac356ea55e8b9dd0b2d1fa27da40ef7e238267ccf9324704850d5d47375b48ea"
+"2.32.10" = "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165"
+
+[bindings]
+folder = "include"
+headers = ["SDL.h", "SDL_syswm.h"]
+includes = ["include"]
+library = "SDL2"
+enum-constants = true
+bit-enums-are-flags = true
+# CMake writes `SDL_config.h` into its build folder. Its guard leaves the source's stand-in out, and the C library
+# headers it would name are named here.
+defines = ["SDL_config_h_", "HAVE_STDINT_H=1", "HAVE_STDLIB_H=1", "HAVE_STDIO_H=1", "HAVE_STRING_H=1", "SDL_DISABLE_ANALYZE_MACROS=1"]
+# The `SDL_INIT_*` macros are the flags of `SDL_Init`, which the headers take as an integer.
+typedef-enums-from-macros = [["SDL_InitFlags", "SDL_INIT_", "/sdl.h"]]
+# The last value of each (`SDL_NUM_SCANCODES`) hides the prefix the others share.
+enum-prefixes = [
+    ["SDL_Scancode", "SDL_SCANCODE_"],
+    ["SDL_SystemCursor", "SDL_SYSTEM_CURSOR_"],
+    ["SDL_LogPriority", "SDL_LOG_PRIORITY_"],
+]
+parameter-types = [
+    ["SDL_Init", "flags", "SDL_InitFlags"],
+    ["SDL_InitSubSystem", "flags", "SDL_InitFlags"],
+    ["SDL_QuitSubSystem", "flags", "SDL_InitFlags"],
+    ["SDL_WasInit", "flags", "SDL_InitFlags"],
+    ["SDL_CreateWindow", "flags", "SDL_WindowFlags"],
+    ["SDL_CreateWindowAndRenderer", "window_flags", "SDL_WindowFlags"],
+    ["SDL_CreateRenderer", "flags", "SDL_RendererFlags"],
+]
+# `SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE` is an `SDL_WindowFlags`, which `SDL_CreateWindow` takes.
+typed-enum-constants = ["SDL_WindowFlags", "SDL_RendererFlags"]
+result-types = [["SDL_GetWindowFlags", "SDL_WindowFlags"]]
+# The `type` of an event is one of `SDL_EventType`, and `SDL_Keycode` is the keys' enum.
+member-types = [["SDL_*Event", "type", "SDL_EventType"]]
+typedef-types = [["SDL_Keycode", "SDL_KeyCode"]]
+function-macros = true
+
+# A button number shifted into its mask, and the record that `SDL_VERSION` fills.
+[[bindings.function-macro-types]]
+name = "SDL_BUTTON"
+parameters = ["s32"]
+result = "u32"
+
+[[bindings.function-macro-types]]
+name = "SDL_VERSION"
+parameters = ["*SDL_version"]
+
+[bindings.system-headers]
+file = "system.h"
+names = [
+    "stdint.h", "stdio.h", "stdlib.h", "string.h", "process.h", "signal.h",
+    "endian.h", "AvailabilityMacros.h", "TargetConditionals.h",
+    "windows.h", "X11/Xlib.h", "X11/Xatom.h",
+    # Vector types, which no declaration of SDL has.
+    "intrin.h", "immintrin.h", "mmintrin.h", "xmmintrin.h", "emmintrin.h", "pmmintrin.h",
+    "arm_neon.h", "armintr.h", "arm64intr.h", "arm64_neon.h",
+]
+
+[bindings.windows]
+imports = ["Windows"]
+preamble = "FILE :: struct {}"
+helpers = ["windows.jai"]
+# `SDL_endian.h` writes its own `_m_prefetch`, which Clang has built in: the second is the include guard that leaves it
+# out. Visual C++'s `__forceinline` helpers are not `static`, and the library exports none of them, so the last one spells
+# them as the other systems do.
+defines = ["SDL_VIDEO_DRIVER_WINDOWS=1", "__PRFCHWINTRIN_H", "SDL_FORCE_INLINE=static __inline__"]
+# A compiler intrinsic, which no library exports, and the macro that calls it.
+omit = ["__debugbreak", "SDL_TriggerBreakpoint"]
+
+[bindings.macos]
+imports = ["POSIX"]
+helpers = ["macos.jai"]
+defines = ["SDL_VIDEO_DRIVER_COCOA=1", "SDL_VIDEO_METAL=1"]
+
+[bindings.linux]
+imports = ["POSIX", "X11"]
+helpers = ["linux.jai"]
+defines = ["SDL_VIDEO_DRIVER_X11=1"]
+
+# SDL's configuration is found by CMake's checks (on Linux, the window and audio systems the
+# machine has development files for), so CMake builds it.
+[build.cmake]
+static = "SDL2-static"
+shared = "SDL2"
+script = "window-system.cmake"
+options = ["-DSDL_STATIC=ON", "-DSDL_SHARED=ON", "-DSDL_TEST=OFF", "-DSDL2_DISABLE_SDL2MAIN=ON"]
+
+[build.macos.cmake]
+options = ["-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0"]
+
+[build.windows.cmake]
+options = ["-DSDL_LIBC=ON"]
+
+# Before Vulkan's video headers.
+[[when]]
+versions = "<2.30"
+# Its script names CMake 3.0, which CMake 4 no longer imitates.
+build.cmake.options = ["-DSDL_STATIC=ON", "-DSDL_SHARED=ON", "-DSDL_TEST=OFF", "-DSDL2_DISABLE_SDL2MAIN=ON", "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"]
+source.notices = [
+    "src/audio/sun/SDL_sunaudio.c",
+    "src/events/imKStoUCS.c",
+    "src/events/imKStoUCS.h",
+    "src/libm/*.c",
+    "src/libm/*.h",
+    "src/video/arm/*.h",
+    "src/video/khronos/EGL/*.h",
+    "src/video/khronos/GLES2/*.h",
+    "src/video/khronos/KHR/*.h",
+    "src/video/khronos/vulkan/*.h",
+    "src/video/x11/edid-parse.c",
+    "wayland-protocols/*.xml",
+    "include/SDL_opengl.h",
+]
