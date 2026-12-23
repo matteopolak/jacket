@@ -55,7 +55,7 @@ find_from :: (haystack: string, needle: string, start := 0) -> int { ... }
 Edit the generator's inputs, not its output. The next run drops comments written in the output.
 
 - C library bindings (`tools/bindings/generator/generate.py`): the comments come from the C headers. Document a module in its `module.jai`.
-- WebGPU: its comments come from `webgpu.h`. Io_Uring: its generator (`tools/generators/gen_io_uring.py`) holds the comments.
+- WebGPU: its comments come from `webgpu.h`. Io_Uring: its comments come from `linux/io_uring.h`.
 
 ## Deprecating an API
 
@@ -69,7 +69,7 @@ Mark what callers should stop using with `#deprecated` and keep it working. The 
 NewArray :: (count: s64, $T: Type, $initialize := true, $initialized := true #deprecated "use initialize") -> [] T { ... }
 ```
 
-A procedure, a constant, a type alias or a parameter can be deprecated; struct members cannot. A parameter is marked after its default and warns where a call passes an argument for it, by name or by position. A deprecated parameter goes last so positional calls never fill it, and the body honours both (`initialize && initialized`). A declaration that replaces another keeps both names with `Old :: New #deprecated;`, and `jacket migrate` rewrites each use from the warning. See [directives and notes](../../language/directives.md).
+A procedure, a constant, a type alias or a parameter can be deprecated; struct members cannot. A parameter is marked after its default and warns where a call passes an argument for it, by name or by position. A deprecated parameter goes last so positional calls never fill it, and the body honours both (`initialize && initialized`). A declaration that replaces another keeps both names with `Old :: New #deprecated;`, and `jacket migrate` rewrites each use from the warning. See [directives and notes](../../spec/compile-time/directives.md).
 
 ## Sources line
 
@@ -89,7 +89,7 @@ These commands check links, run the examples and list gaps:
 ```sh
 jacket doc --check --module Json        # links and types in signatures
 jacket test --doc --path stdlib/Extensions/Json   # runs the examples
-PYTHONPATH=tools python3 tools/ci/check_stdlib_docs.py --report --examples --module Json
+python3 tools/ci/check_stdlib_docs.py --report --examples --module Json
 ```
 
-The last one lists public items without a doc comment or without an example. [Stdlib doc gaps](../tools/stdlib-doc-gaps.md) explains the CI list of undocumented items. Run `--update` after documenting some.
+The last one lists public items without a doc comment or without an example. `tools/ci/check_stdlib_docs.py` explains the CI list of undocumented items. Run `--update` after documenting some.

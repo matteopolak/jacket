@@ -1,8 +1,8 @@
 # `jacket test`
 
-`jacket test` is the test runner for Jai projects. It builds a folder's unit programs once, runs their cases and separate golden programs in parallel, and reports as text, JSON lines or JUnit XML.
+`jacket test` runs the tests of a Jai project. It builds a folder's unit tests into one program, runs their cases and the golden programs side by side, and reports them as text, JSON lines or JUnit XML.
 
-Write tests with the [`Testing` module](../extensions/testing.md). Golden-output and compile-fail files need no module. The [testing chapter](../book/testing.md) teaches how to write and run tests. This page is the reference.
+You write unit tests with the [`Testing` module](../extensions/testing.md), and golden output and compile-fail files need no module at all. The [testing chapter](../book/testing.md) walks through writing and running them, and this page is where you look things up.
 
 Every flag is in the [command-line reference](../reference/tools.md#testing).
 
@@ -14,7 +14,7 @@ Exit status:
 | 1 | a test failed |
 | 2 | nothing matched, the tests didn't compile, or the command line or `jacket.toml` was wrong |
 
-`--list` shows the host's catalogue. `--list --list-target` makes it match the selected target's compile-time `#if OS` and `#if CPU`. Pass the same compiler flags as the run:
+`--list` shows what this machine would run. Add `--list-target` and it follows the `#if OS` and `#if CPU` of the target you pick instead, so pass it the same compiler flags as the run:
 
 ```sh
 jacket test --list --list-target --interp -- -os=wasm
@@ -35,11 +35,11 @@ A test root is a folder with a `tests/` directory or a `module.jai`.
 
 | any other `.jai` file in the root with a `@test` or `@bench` procedure | tests beside the code, see below |
 
-Other files below `tests/` are for what the tests `#load` or `#import`.
+Anything else below `tests/` is there for the tests to `#load` or `#import`.
 
 ### Tests beside the code
 
-A `@test` or `@bench` procedure can sit in any `.jai` file of the project, next to the code it tests. Discovery goes by the note, not by the folder: every `.jai` file under the root whose code (not a comment or string) has the note is a test file.
+A `@test` or `@bench` procedure can sit in any `.jai` file of the project, right next to the code it tests. It's the note that counts, not the folder: every `.jai` file under the root with the note in its code (not in a comment or a string) is a test file.
 
 - A file inside a library (the nearest folder above it with a `module.jai`) runs in that module: the test program imports the library by name, so the tests see what the library's own files see. The procedure must not be under `#scope_file`.
 - Any other file is `#load`ed into the unit program like the files of `tests/`, and has to `#import` what it uses.
@@ -47,16 +47,18 @@ A `@test` or `@bench` procedure can sit in any `.jai` file of the project, next 
 
 The search leaves out hidden folders, the files git ignores, the paths `[format] ignore` and `[lint] exclude` name, folders with their own `jacket.toml`, and the `tests/` and `benches/` folders of the root, which have their own rules. Filters, `--path`, `--check-only`, `--list` and `--partition` apply to these tests as to the others. Files without a `@test` or `@bench` text are not read further.
 
-All unit test files are one program, so two of them cannot `#load` the same helper file (`module-already-loaded`). Put shared helpers in a folder with a `module.jai` and `#import,dir` it from each.
+All the unit test files make up one program, so two of them can't `#load` the same helper file (you'd get `module-already-loaded`). Put shared helpers in a folder with a `module.jai` and `#import,dir` it from each.
+
+Unit tests run in their root's folder, so a relative path reads a file from there, with `--interp` too.
 
 ### Two layouts
 
 - **A library** (`Name/module.jai`, `Name/tests/`): the parent folder is an import folder, so tests `#import "Name"`. A library inside the standard library gets no extra import folder. `stdlib/Extensions/Name` tests write `#import "Extensions/Name"`, and `#import "Name"` finds `stdlib/Name`. Only a library root has doc tests.
-- **A project** (`tests/` beside the code, no `module.jai` in the root): `[project] import_path` folders are passed as `-import_dir`. With `import-path = ["src"]` and `src/Name/module.jai`, tests can `#import "Name"`.
+- **A project** (`tests/` beside the code, no `module.jai` in the root): `[project] import-path` folders and the root's `modules` folder are passed as `-import_dir`. With `import-path = ["src"]` and `src/Name/module.jai`, tests can `#import "Name"`.
 
 ### Choosing roots
 
-Roots are the first of these that applies:
+A test root is picked by the first of these that applies:
 
 1. The `--path DIR` folders.
 2. The folders `[test] paths` in `jacket.toml` names. When the current directory is inside some of them, only those count. Of nested roots, the innermost counts.
@@ -67,7 +69,7 @@ So `jacket test` in `examples/kvdb` tests `kvdb` when only `examples/` has a `ja
 
 With several roots, test names get the root's folder as a prefix (`Bit_Array::finds_the_first_set`). `--list` prints the roots that have tests. `--roots` prints every root and runs nothing, for scripts.
 
-An entry of `[test] paths` is a folder or a [path pattern](jailint.md#path-patterns). `stdlib/**` is every folder below `stdlib`.
+An entry of `[test] paths` is a folder or a [path pattern](jailint.md#path-patterns). `stdlib/**` is every folder below `stdlib`. An entry that leads out of the project, such as `../other`, is an error.
 
 - A pattern selects each folder it matches that has a `tests/` folder or a `module.jai`. Nested ones (`stdlib/Android` and `stdlib/Android/Toolchain`) are both roots.
 - The search skips hidden folders, `tests/` folders, and anything `[format] ignore` or `[lint] exclude` match.
@@ -78,9 +80,9 @@ Doc examples of `stdlib/internal/*` modules are not run from there, because a pr
 
 ## Writing tests
 
-The [testing chapter](../book/testing.md) has examples of tests, checks, `@cases` and `@property`.
+The [testing chapter](../book/testing.md) has examples of tests, checks, `@cases` and `@property`. Here are all the options.
 
-Notes go after the body. A golden or compile-fail file, or every test of a unit file, takes the same options from `// test:` lines at the top of the file:
+On a unit test they're notes after the body. A golden or compile-fail file takes them from `// test:` lines at the top of the file, and so does a unit file that wants one for every test in it:
 
 ```jai
 // test: only(.LINUX,.MACOS) timeout(10)
@@ -106,7 +108,7 @@ Notes go after the body. A golden or compile-fail file, or every test of a unit 
 | `@allow_leaks` | the tracking allocator reports no leaks |
 | `@args("a", "b $TEMP/x")` | golden: program arguments. `$TEMP` is a fresh folder, `$DIR` the test file's folder, `${NAME}` an environment variable (must be set, so a missing input is never a silent pass) |
 | `@warns("text")` | golden: the compiler must warn with this text |
-| `@check_only` | golden: only type-check |
+| `@check_only` | golden: only type-check, so another target needs no runner for it |
 | `@compile_fail` | file header only: the file is a compile-fail test |
 
 `--needs` and the `JACKET_NEEDS` variable, a comma-separated list, name the capabilities the machine has; a run has both together, and `[test] needs` applies when neither is given. Every program the run starts gets the list in `JACKET_NEEDS`, so a program can ask `needs_declared("gpu")` (`Extensions/System`) and fail, not skip, when a device the run promised is missing.
@@ -159,9 +161,11 @@ A compile-fail test is checked with `jaic name.jai -check -quiet -no_color` from
 
 Only whole paths are replaced (`/r` does not match inside `/rs`). The first of `$STDLIB`, `$DIR`, `$ROOT`, `$IMPORTn` that fits wins, and separators after a placeholder become `/`. A path outside all of them, such as a system library, stays as printed, so a test should not depend on one.
 
+A location in a library source (a `.jai` file under `$STDLIB` or `$IMPORTn`) is written without its line and column, so updating the library does not fail the test: `$STDLIB/Basic/scalar.jai: note: ...`.
+
 `// test: compile_fail("text")` needs no `//= stderr` section and passes when the diagnostics contain the text.
 
-A compile-fail test with no `//= stderr` section fails. `jacket test --create-missing` adds the section from what the compiler printed and says `CREATED <file>`. Check it and commit it. `--accept` writes it too, and rewrites the ones that differ. A `.jai` file below `tests/` with no expected output at all is not a test.
+A compile-fail test with no `//= stderr` section fails. `jacket test --create-missing` adds the section from what the compiler printed and says `created <file>`. Read it over, then commit it. `--accept` writes it too, and rewrites the ones that differ. A `.jai` file below `tests/` with no expected output at all is not a test.
 
 `--accept` writes the output into the block at the end of the test file instead of comparing. It rewrites the `//= stdout`, `//= stderr` and `//= exit` sections that exist and adds none; the `//= stderr` of a program that crashed stays as it is. For compile-fail it writes the `//= stderr` section. Of several accepted outputs it keeps those that match and rewrites the first. It also replaces snapshots. Narrow it with filters: `jacket test --accept --exact NAME`. A bare `--accept` rewrites every golden output.
 
@@ -183,13 +187,13 @@ jacket gets the comments from `jaic -doc_comments DIR`, passing the `-import_dir
 
 ### Checking examples for another OS
 
-`--check-only --os <os>` type-checks every unit test, golden test and example for that target from any machine. It does not build, link or run anything. `--cpu` picks the CPU.
+`--check-only --os <os>` type-checks every unit test, golden test and example for that target from any machine. It does not build, link or run anything. `--cpu` picks the CPU. A module that asserts its OS has its unit tests found and checked for the target, so `--os macos` on Linux checks the tests of a macOS-only module. Unit tests of another target are found by type-checking them, so a `@cases` test is one test there, without its cases.
 
 ```sh
 jacket test --check-only --os windows
 ```
 
-It catches mistakes that only exist on another OS, such as a struct member Windows names differently.
+This is how you catch mistakes that only exist on another OS, such as a struct member Windows names differently, without owning one.
 
 - `only(...)` and `skip_on(...)` notes on a fence, and the `// test:` header of `module.jai`, are matched against `--os`, not the host.
 - Every example is checked as `no_run` is: a `compile_fail` example must still not compile and a `should_fail` example must compile. Mark a limit of the target with a note (in the module header when the whole module lacks the target). Otherwise fix the example.
@@ -201,7 +205,7 @@ CI runs it for the four OSes in the stdlib type-check job ([testing](../maintain
 
 ## Running
 
-Examples of every flag are in the [book chapter](../book/testing.md#running-tests).
+The [book chapter](../book/testing.md#running-tests) shows the flags you'll use day to day, and the [command-line reference](../reference/tools.md#testing) has all of them. What happens during a run:
 
 - Each unit test runs as `tests --run NAME` in its own process, `-j` at a time (default: the machine's threads). `@slow` tests start first, and `@serial` ones run last, alone.
 - With `--interp` or `--no-isolation`, tests are batched `-j` ways per process, because every `-interp` process compiles again. A crash fails that test, and a new process picks up at the next one.
@@ -225,21 +229,21 @@ Statuses:
 A test past its timeout has its process group killed and is `TIMEOUT`. A timeout of 0 disables the limit.
 
 - Plain golden programs use their declared timeout from process launch, even without Testing records.
-- Framed unit programs keep a separate deadline for each test.
+- Framed unit programs keep a separate deadline for each test, from when it starts. Under `--interp`, the time the module takes to compile first is not counted.
 - Closing both output streams does not end supervision. Jacket waits for the process and checks its completion before declaring an expired deadline.
 
 A test whose process dies of a signal (or a Windows exception such as `0xC0000005`) shows the last 64 lines of its stdout and stderr under the failure, for unit tests and golden tests alike. Native test builds pass `-backtrace_on_crash`, so stderr also has `crash signal N at 0xADDR` and a `native stack:` trace. `-no_backtrace_on_crash` after `--` turns the trace off. `--interp` runs have none.
 
 ### Running only what changed
 
-`--changed FILE` keeps the tests a change to FILE can affect. Repeat it per file. It applies before `--partition` splits what is left. Pass paths as they exist from the current directory.
+`--changed FILE` keeps the tests a change to FILE can affect. Repeat it per file. It applies before `--partition` splits what is left. Pass paths as they exist from the current directory. When the change affects none of the selected tests, the run says so and exits 0.
 
 - A unit-test root, a golden program and a compile-fail test are kept when their program reads FILE (the `--list --deps` closure).
 - A compile-fail test and a root's doc examples cannot be compiled alone, so they stand for the modules they `#import`.
 - A test whose program does not compile is kept, since a deleted file breaks its importers. So is every test of a root that gains a file no program reads (a new test, a data file).
 - `Basic` changes keep nearly everything.
 
-What a program reads comes from the [dependency store](../maintainers/changing/tools/jacket-test.md#dependency-store), so a warm store costs no compiles. CI's use of it: [CI job selection](../maintainers/tools/ci-job-selection.md).
+What a program reads comes from the [dependency store](#dependency-store), so a warm store costs no compiles.
 
 ### Partitions
 
@@ -293,7 +297,7 @@ Native libraries are searched in `<stdlib>/../target/native-libs/<os>-<cpu>`, th
 
 ### Prepared inputs
 
-A project can name files that its tests read and that a fresh checkout lacks, and the program that makes them: a `[[test.setup]]` table in `jacket.toml` ([below](#test-setup)). Before the run, `jacket test` finds the setups that the selected tests need and whose outputs are missing, and runs each program once. This repository's own `jacket.toml` has 20: the fixture data, the conformance data (Time, Csv, Json, Unicode, Archive, Gltf validator, see [test data](../maintainers/tools/test-data.md)), the llhttp and Image cases, the expected values of the Pack, Linear, Geometry, Noise, Spatial, Tls host name, SIMD and Basic word boundary tests, the program of the Math numeric test, and the Debug helper.
+A project can name files that its tests read and that a fresh checkout lacks, and the program that makes them: a `[[test.setup]]` table in `jacket.toml` ([below](#test-setup)). Before the run, `jacket test` finds the setups that the selected tests need and whose outputs are missing, and runs each program once. This repository's own `jacket.toml` has one for each set of published test vectors, so a download that is refused stops only the modules that read it, and others for the fixture data, the llhttp and Image cases, the expected values of the Pack, Linear, Geometry, Noise, Spatial, Tls host name, SIMD and Basic word boundary tests, the program of the Math numeric test, and the Debug helper.
 
 A test needs a setup when its code (comments ignored) contains one of the setup's `mentions`, or its file is below the setup's `below` folder. Inputs are looked for in `JACKET_OUTPUT_DIR` when set, else in `target/`. The Gltf sample models are not part of `data`. Fetch them with `tools/conformance/gltf/fetch.py --samples`.
 
@@ -310,9 +314,9 @@ On macOS and Linux the run also builds the small C probe libraries some stdlib t
 - It writes lcov (`--coverage-out FILE`, default `out/coverage/lcov.info` in the [output folder](output-folder.md)). With `--coverage-format html` it writes one self-contained page: a file tree with each folder's and file's share of lines run, the files that miss the most, and each file's source coloured as Jai with how often each line ran. `n` and `p` jump between missed blocks; when the runs tell tests apart, clicking a count lists the tests that ran the line.
 - `--coverage-by file|module` groups the table.
 - `--coverage-include DIR` adds folders to report (`stdlib` for the whole standard library).
-- Files under `tests` or `benches` are not reported.
+- Files under `tests` or `benches` are not reported, and neither are the lines of a `@test` or `@bench` procedure written beside the code.
 
-Every program the run executes is built with `jaic -coverage` ([coverage](../maintainers/tools/coverage.md)), and lines add up across unit tests, golden programs and doc examples. Native coverage needs `llvm-dwarfdump` (`LLVM_PREFIX`, Homebrew LLVM or `PATH`). With `--interp`, every program runs as `jaic -interp -coverage` and needs no LLVM. Build unoptimized, since `-O2` moves blocks. Procedures nothing references are added as never run, except those the target cannot build: code in a branch of `#if OS` or `#if CPU` the target drops, and files that are only `#load`ed there (a `windows.jai` loaded under `#if OS == .WINDOWS`) do not count on Linux. The run also records which tests ran each line ([coverage](../maintainers/tools/coverage.md#which-test-ran-a-line)).
+Every program the run executes is built with `jaic -coverage` (coverage), and lines add up across unit tests, golden programs and doc examples. Native coverage needs `llvm-dwarfdump` (`LLVM_PREFIX`, Homebrew LLVM or `PATH`). With `--interp`, every program runs as `jaic -interp -coverage` and needs no LLVM. Build unoptimized, since `-O2` moves blocks. Procedures nothing references are added as never run, except those the target cannot build: code in a branch of `#if OS` or `#if CPU` the target drops, and files that are only `#load`ed or `#import`ed there (a `windows.jai` loaded under `#if OS == .WINDOWS`, a module `Desktop` imports only on macOS) do not count on Linux. The run also records which tests ran each line (coverage).
 
 A test process writes its coverage as it exits on its own. One that ends without it (`_exit`, a handler that never returns), or whose file is cut short, makes the run fail with exit code 2 after the report is written. The failure names the processes, and no baseline is compared or recorded. Look at how that program exits before suspecting the report.
 
@@ -356,13 +360,13 @@ The result comes back as records on the board's semihosting console, whose stand
 | `run`, `started` | `tests` |
 | `test`, `started` | `name`, `kind` |
 | `test`, `slow` | `name`, `seconds` |
-| `test`, `passed` / `failed` / `skipped` / `timed_out` / `xfail` / `xpass` / `flaky` | `name`, `kind`, `file`, `line`, `duration`, `attempts`, `failures` (`test`, `file`, `line`, `message`), `problems`, `subtests` (`name`, `status`, `duration`), `stdout`, `stderr`, `reason`, `temp_dir` |
+| `test`, `passed` / `failed` / `skipped` / `timed_out` / `xfail` / `xpass` / `flaky` | `name`, `kind`, `file`, `line`, `duration`, `attempts`, `failures` (`test`, `file`, `line`, `message`), `problems`, `created`, `subtests` (`name`, `status`, `duration`), `stdout`, `stderr`, `reason`, `temp_dir` |
 | `run`, `finished` | `passed`, `failed`, `skipped`, `timed_out`, `xfail`, `xpass`, `flaky`, `not_run`, `duration` |
 | `list` | `name`, `kind`, `file`, `line`, `notes` (with `--list`) |
 
 `kind` is `test`, `golden`, `compile_fail`, `doc` or `bench` (`subtest` for `@cases` cases in `list`).
 
-`--junit FILE` also writes JUnit XML.
+`--junit FILE` also writes JUnit XML. A run whose report cannot be written exits with 2.
 
 The VS Code extension and `jailsp` are built on this JSON ([VS Code extension](../editors/vscode-extension.md)). Other tools read the fields too, so add fields freely, and change or remove one only with a changelog line.
 
@@ -398,11 +402,13 @@ mentions = ["pack-conformance/"]          # a test needs this when its code cont
 below = "Debug"                           # or when its file is below this stdlib folder
 outputs = ["pack-conformance/expected.jai"]  # `*` at the end: any file name with that start
 root = "output"                           # or "project": outputs are below the folder with jacket.toml
+check = ["--check"]                       # arguments that make `run` exit nonzero when outputs are stale
 before-build = true                       # tests read the outputs while they compile
-env = { PYTHONPATH = "{project}/tools" }  # {project} is the folder with jacket.toml
+every-run = false                         # true: the outputs describe this machine
+env = { PACK_SEED = "{project}/seed" }    # {project} is the folder with jacket.toml
 ```
 
-Setups are for the project, so they are not part of a `[test.profile.*]`. With `root = "output"`, an output older than `run` counts as missing, so a script that changed runs again. Entries that use the same `run` and `args` run once.
+Setups are for the project, so they are not part of a `[test.profile.*]`. With `root = "output"`, an output older than `run` counts as missing, so a script that changed runs again. When the outputs exist and the entry has `check`, `run` is started with `args` and `check`; a nonzero exit stops the run with what it printed and the command that builds the outputs. Entries that use the same `run` and `args` run once. With `every-run = true` the program runs before every run that needs the entry, for outputs that depend on the machine, such as its processor's features.
 
 `--profile NAME` also picks the [build profile](build-profiles.md) the tests are compiled with: `debug` by default, `release` with `--release`. A name that has only a `[test.profile.NAME]` builds as `debug`.
 
@@ -414,8 +420,7 @@ Environment variables:
 | `JACKET_TEST_RUNNER` | set for tests run with `--runner`: its words, one per line |
 | `JACKET_TEST_TARGET_ARGS` | set for tests of another target: its `-os`, `-cpu` and `-target` options, one per line |
 | `JAIC_STDLIB` | the standard library to use |
-| `TMPDIR` | the work folder |
-| `JACKET_TEST_DEPS_DIR` | the [dependency store](../maintainers/changing/tools/jacket-test.md#dependency-store) |
+| `JACKET_TEST_DEPS_DIR` | the [dependency store](#dependency-store) |
 | `JACKET_TEST_DLLS` | a path list of folders whose `.dll` files are hard-linked next to every native test program (how a Windows test finds `SDL3.dll`, or a replacement `opengl32.dll`) |
 
 ## Target selection
@@ -432,3 +437,84 @@ Target filters, cross-target skips and runner routing use the final compiler arg
 ## Requirements
 
 `jaic` and the `Extensions/Testing` module. `serde_json` is used for JSON output and `regex-lite` for `/regex/` filters. `--coverage` needs `llvm-dwarfdump` and `jaic -coverage`. `--runner` programs such as `node` are the user's.
+
+## How a test run works
+
+Per root, `jacket` writes `tests.jai` (one `#load` per unit test file) into the [output folder](output-folder.md), under `run/<id>/test`, and compiles it:
+
+```
+jaic tests.jai -quiet [-os/-cpu/flags] [-import_dir ROOT_PARENT] -exe tests +Extensions/Testing/Discovery
+```
+
+The Discovery plugin finds the `@test` and `@bench` procedures, adds the test table and entry point, and prints a `manifest` record per test on standard output. One compile finds the tests and builds them. Roots build in parallel (at most four). A root that doesn't compile stops the run before any test starts.
+
+- **`--interp`** has no program to write. The first `jaic -interp` process runs with the plugin and starts the first tests. jacket then writes `program.jai` (which compiles only what tests reach) for the other processes.
+- **`--interp` roots beyond `-j`**: only the first `-j` roots keep their compiling process waiting (`warm` in `build::unit`), because each waiting process is a whole compiler in memory. The others compile again when they run, as `program.jai` processes do.
+- **`--interp -os wasm`**: the sandbox prints only when the program ends, so the first process runs `-- --list` and every run is a `program.jai` process.
+- **`--list`** builds and runs nothing. `--list --deps` prints the source files the compiles read.
+- **Dependency lists:** every compile above, and each golden program's build or `--interp` run, also passes `-deps_file` (see [Dependency store](#dependency-store)).
+
+Doc examples and golden programs of a root build as shared programs too (`shared.rs`, `batches.rs`). A group of up to 24 cases is one generated program that imports each case's file as a module and runs the case it is told: an example by its number as an argument, a golden program through the `JACKET_SHARED_CASE` environment variable, so its own arguments stay its own, from a link named like its stand-alone program. Each case still runs in its own process with its own timeout, output and exit status. A group builds the first time a worker needs it.
+
+- A case the compiler rejects is dropped from the group, and the group builds again without it. The dropped case then builds alone and reports its own errors. Diagnostics that name no case split the group in halves.
+- A golden program builds alone when it has `args` or `warns`, has no `main`, imports `Compiler`, uses `#add_context` or reads `command_line`. `compile_fail` tests always build alone.
+- `no_run` examples, golden programs marked `check_only`, and every case under `--check-only`, are type-checked together with `-check -no_dce`.
+- `--interp`, coverage runs, a runner and `-os wasm` runs build each case alone, since a program told its case by the environment or by an argument needs a native process. Under `-os wasm --check-only` the cases are still type-checked together.
+
+The test program (`stdlib/Extensions/Testing/runner.jai`) takes these flags:
+
+- `--list`
+- `--run NAME... [--temp DIR]`
+- `--seed N`
+- `--accept`
+- `--args-from-stdin`: block until standard input ends, then read the arguments from it. This is how `--interp` hands its first tests to the process that compiled them.
+
+With `--run` it writes records to standard error: `\x02`, the kind, fields separated by `\x1f`, then `\x03`. Kinds:
+
+| Kind | Fields |
+| --- | --- |
+| `start` | |
+| `fail` | name, file, line, message |
+| `skip` | |
+| `end` | `pass`, `fail` or `skip` |
+| `missing` | |
+| `case` | with `--list`, on standard output |
+
+Everything else on either stream is the test's own output. A process that stops after `start` without `end` crashed in that test (`exec.rs` turns its status into the reason).
+
+### Dependency store
+
+`--changed` needs the source files each test program reads. The compiles jacket does anyway pass `jaic -deps_file <entry>`: a root's unit-test build or listing, and a golden program's build, check or `--interp` run. The store is the folder of those entries: `jacket/test-deps` in the user cache folder, or `JACKET_TEST_DEPS_DIR` (CI points it at a cached folder).
+
+`jacket test` stops with an error when there is neither a cache folder nor the variable, or when it cannot read or write the store. A compiler that does not start while `--changed` lists a program's reads is an error, not a reason to keep every test.
+
+An entry is named by a hash of:
+
+- the `jaic` binary's build id (the GNU build id on Linux, the UUID on macOS), read from the start of the file; a binary without one, such as a Windows executable, is named by its size and modification time;
+- the standard library path;
+- the program (its path, or its text for a generated program such as a root's `tests.jai`);
+- the compiler flags and the root's flags;
+- whether the Discovery plugin runs.
+
+The mode (build, `-interp`, `-check`) and the `-add` that points at the prepared probe libraries are not part of the name.
+
+`--changed` reads the store first. A program with no entry is compiled with `jaic -check -deps_file`, `-j` programs at a time. This covers compile-fail tests and doc examples through a stand-in program of their imports. A compile that fails leaves no entry, and a program with no list is always kept.
+
+A stored list can be older than the files, which is sound for selection. A program starts reading a new file only if a file it already read changed to import or load it, and that file is in the old list. A new file that shadows module resolution is the unlisted file of a root, which `--changed` selects. This holds within one checkout, so cache one store per checkout history, not across unrelated branches.
+
+Entries (dependency lists and listings) not used for 30 days are deleted when the store is opened. Remove the folder to start over.
+
+### Listing cache
+
+Listing a root compiles it in the interpreter, or only type-checks it for a `--check-only` run of another target. The result does not depend on the part of a split. `--list` and `--check-only` keep what the Discovery plugin found in the store, as a `.listing` file named like the root's dependency entry. A second `--check-only --os <os>` (or another `--partition`) over unchanged sources then finds the tests without compiling.
+
+The entry holds the tests and cases and a SHA-256 of every source file the compile read. It is used only while the dependency entry exists and every one of those files hashes the same.
+
+- A changed compiler, standard library path, flag or test file list names another entry.
+- A file modified within two seconds of the compile's start is not trusted, and no entry is written.
+- A run that measures coverage always compiles.
+- A change that adds a file the compile never read (a module that now shadows an earlier import folder) can leave a wrong listing. Remove the store's `.listing` files to clear it.
+
+## Stopping a run
+
+`jacket` calls `jaic_toolchain::stop_with_parent::install` first thing in `main`, so every command takes the programs it started with it, not only `jacket test`. On Unix `jacket` leads a process group of its own unless it is the terminal's foreground job, so what it starts inherits the group. `SIGINT`, `SIGTERM` and `SIGHUP` kill every process group `exec::spawn_command` recorded with `track`, send `SIGTERM` to the group `jacket` leads (`SIGKILL` after two seconds), then exit with `128 + signal`. On Windows `jacket` joins a job object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, so the programs end however `jacket` does, including from Task Manager; Ctrl+C, Ctrl+Break and a closing console end `jacket`. The tests are `crates/jaic-toolchain/tests/stop_with_parent.rs` (Windows) and `crates/jacket/tests/stopped_run_children.rs` (Unix).

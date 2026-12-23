@@ -1,47 +1,37 @@
 # Raylib
 
-`#import "Extensions/Raylib"` binds raylib 6.2 with its C names: windows, input, 2D and 3D drawing, text, images, models, shaders and audio. The declarations of `raylib.h` and `rlgl.h` are in `stdlib/Extensions/Raylib/declarations.jai`. Targets are macOS, Linux and Windows on x64 and arm64. raylib's zlib license is in `stdlib/Extensions/Raylib/LICENSE.txt`.
+jacket builds raylib for your project: add it, sync and import it.
 
-```jai,no_run
-#import "Extensions/Raylib";
+```sh
+jacket dep add raylib        # the default version, or raylib@=5.5, raylib@^5
+jacket dep sync              # fetch and build what the programs import
+```
+
+A program that draws thirty frames of text:
+
+```jai fragment
+#import "Basic";
+#import "Extensions/Bindings/Raylib";
 
 main :: () {
     InitWindow(800, 450, "raylib");
     defer CloseWindow();
     SetTargetFPS(60);
 
-    while !WindowShouldClose() {
+    frames := 0;
+    while !WindowShouldClose() && frames < 30 {
         BeginDrawing();
         ClearBackground(RAYWHITE);
         DrawText("Hello from Jai", 190, 200, 20, LIGHTGRAY);
         EndDrawing();
+        frames += 1;
     }
+    print("% frames\n", frames);
 }
 ```
 
-## Using the bindings
+`jacket run` prints `30 frames`. The binding covers `raylib.h` and `rlgl.h` with C names, for macOS, Linux and Windows: windows, input, 2D and 3D drawing, text, images, models, shaders and audio. `jacket dep search raylib` lists the tested versions, and [library dependencies](../tools/dependencies.md#libraries-jacket-builds) covers ranges and updates. raylib's zlib license is written beside the built module.
 
-- Procedures, structs, enum values and the color constants (`RAYWHITE`, `LIGHTGRAY`, ...) keep raylib's names. Enum values are plain integers, so `SetConfigFlags(FLAG_VSYNC_HINT | FLAG_MSAA_4X_HINT)` works as in C.
-- C strings are `*u8`; string literals convert to them directly.
-- `raymath.h` and `rcamera.h` are header-only C code with no symbols in the library, so they are not bound. `Extensions/Linear` covers vector and matrix math.
-- `TraceLogCallback` is declared as `*void`: its C type takes a `va_list`, which Jai cannot declare.
+Procedures, structs, enum values and colour constants (`RAYWHITE`, `LIGHTGRAY`) keep raylib's names, enum values being plain integers, so `SetConfigFlags(FLAG_VSYNC_HINT | FLAG_MSAA_4X_HINT)` works as in C. C strings are `*u8` and literals convert to them. `raymath.h` and `rcamera.h` are header-only, with no symbols in the library, so they aren't bound; [Linear](linear.md) covers vector and matrix math. `TraceLogCallback` is `*void` since its C type takes a `va_list`, which Jai can't declare.
 
-## Native library
-
-`jaic` links a static `libraylib` built from the pinned source (`raylib` in `tools/bindings/sources.json`) with OpenGL 3.3 and the bundled GLFW. It finds the archive through `JAIC_NATIVE_LIBS` or `target/native-libs/<platform>`. Release archives ship it in `native-libs/`. Build it for the host with:
-
-```sh
-PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py raylib
-```
-
-On Linux the build needs the X11 development packages (`libx11-dev`, `libxrandr-dev`, `libxcursor-dev`, `libxi-dev`, `libxinerama-dev`); GLFW loads X11 and OpenGL when the program starts. `link-<os>.jai` names the system libraries and frameworks the archive needs.
-
-## Regenerating
-
-`declarations.jai` is generated with Bindings_Generator from the headers of the pinned release and is never edited by hand:
-
-```sh
-PYTHONPATH=tools python3 tools/bindings/generator/generate.py --module Raylib
-```
-
-`--check` fails when the committed file is stale. The color constants are `#define RED CLITERAL(Color){ ... }` macros, which Bindings_Generator does not bind, so `tools/bindings/generator/function_macros.py` writes them from the header. The structs have the same layout on every target, so one file serves all of them, and it carries size and offset `#assert`s.
+raylib is built with its bundled GLFW and OpenGL 3.3 by the system's C compiler. On Linux the build needs the X11 and OpenGL development files ([library recipes](../tools/recipes.md)), and GLFW loads X11 and OpenGL when the program starts.

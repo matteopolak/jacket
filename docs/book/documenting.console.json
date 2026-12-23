@@ -1,0 +1,10 @@
+{
+  "blocks": [
+    [
+      {
+        "command": "jacket doc --check",
+        "output": "\u001b[1m❯ doc\u001b[0m  \u001b[2mcheck\u001b[0m\n  \u001b[2mmodules   \u001b[0m 1 · 4 items (1 procedures)\n  \u001b[2mexamples  \u001b[0m 1 programs\n\u001b[32m✓\u001b[0m documented in 0.44 s"
+      }
+    ]
+  ]
+}

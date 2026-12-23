@@ -3,16 +3,16 @@
 `tools/bench/` is the maintainer harness. It times the compiler (and, with `compare`, two jaic builds head to head), the language server, the linter and the formatter. Each subcommand writes JSON and a Markdown summary to `target/bench/` (gitignored), takes the median of N runs, and can compare against an earlier run. To benchmark Jai code, use [`jacket bench`](../../tools/jacket-bench.md).
 
 ```sh
-PYTHONPATH=tools python3 tools/bench/main.py compile --compiler jaic=target/release/jaic
-PYTHONPATH=tools python3 tools/bench/main.py lsp
-PYTHONPATH=tools python3 tools/bench/main.py stress --workspace repo --seed 1
-PYTHONPATH=tools python3 tools/bench/main.py lint
-PYTHONPATH=tools python3 tools/bench/main.py fmt
-PYTHONPATH=tools python3 tools/bench/main.py compile --compare target/bench/old.json   # exit 1 on regressions
-PYTHONPATH=tools python3 tools/bench/main.py compare --baseline OLD/jaic --candidate NEW/jaic
+python3 tools/bench/main.py compile --compiler jaic=target/release/jaic
+python3 tools/bench/main.py lsp
+python3 tools/bench/main.py stress --workspace repo --seed 1
+python3 tools/bench/main.py lint
+python3 tools/bench/main.py fmt
+python3 tools/bench/main.py compile --compare target/bench/old.json   # exit 1 on regressions
+python3 tools/bench/main.py compare --baseline OLD/jaic --candidate NEW/jaic
 ```
 
-Results are never committed. Keep a baseline per machine with `--out` and pass it to `--compare`. To show a platform's compile times on the wiki, see [compiler benchmarks on the wiki](wiki-benchmarks.md).
+Results are never committed. Keep a baseline per machine with `--out` and pass it to `--compare`. To show a platform's compile times on the wiki, run `tools/bench/wiki.py` (see its docstring).
 
 ## Measurements and subcommands
 
@@ -27,7 +27,7 @@ For long runs, `run_measured(command, output=log_file)` streams stdout and stder
 Common options: `--only A,B` (substrings of result keys), `--list`, `--timeout`, `--out`, `--markdown`.
 
 - **`compile`**: result keys are `<workload>/<mode>/<compiler>`; modes are `check`, `build`, `optimized`, `interp`. Workloads (`tools/bench/workloads.py`) cover startup (`hello`), generated programs (`gen-2k` to `gen-300k` from `tools/bench/benchgen.py`), real projects from the [upstream corpus](upstream-corpus.md), compile-time-heavy programs in `benchmarks/compile/`, and generated-code speed in `benchmarks/runtime/`. A stage table (front end, compile-time execution, codegen, link) comes from `jaic -timings_raw`; `-profile` adds the interpreted instruction count, which is nearly deterministic.
-  - **Backends and targets:** `--backends llvm,cranelift,tpde` and `--targets TRIPLE,...` run each `--compiler` once per code generator and target, named `<name>.<backend>.<target>`, with `-backend` and `-target` added to its command lines. A build for a target other than this machine's is timed but not run, and its output is not compared. Each compiler that fails a workload is reported failed on its own; the others are still timed.
+  - **Backends and targets:** `--backends llvm,direct` and `--targets TRIPLE,...` run each `--compiler` once per code generator and target, named `<name>.<backend>.<target>`, with `-backend` and `-target` added to its command lines. A build for a target other than this machine's is timed but not run, and its output is not compared. Each compiler that fails a workload is reported failed on its own; the others are still timed.
   - **More flags:** `--flags=-no_debug_info` (with `=`, since the value starts with `-`) adds jaic flags to every compiler's command lines, after the mode's. `--flags='-no_debug_info -threads 1'` times code generation on one thread, as one unit.
   - **Codegen rates:** for builds that write native code, the report has source lines and IR instructions per codegen second. The IR count is the `jaic-codegen-input: <functions> <instructions>` line of `-timings_raw`, everything the code generator was given, modules included; source lines count only the workload's own code.
   - **Codegen stages:** a table gives each build's `jaic-codegen-stage` lines from `-timings_raw` (see [jaic CLI](../../tools/cli.md)): building the backend's IR, optimizing, the backend's own step to an object, and the rest of each unit, each as span / summed seconds, medians over the timed runs. The JSON has them under `info.codegen_stages`.
@@ -36,8 +36,8 @@ Common options: `--only A,B` (substrings of result keys), `--list`, `--timeout`,
   - The first, untimed build of each job runs with `-verbose` and notes the code generator the compiler says wrote it (`info.backend_used`), since a compiler falls back to LLVM for a build the one asked for cannot write.
 
 ```sh
-PYTHONPATH=tools python3 tools/bench/main.py compile --compiler jaic=target/release/jaic \
-  --backends llvm,cranelift,tpde --modes build --count-instructions --only hello/,jails/,nbody/
+python3 tools/bench/main.py compile --compiler jaic=target/release/jaic \
+  --backends llvm,direct --modes build --count-instructions --only hello/,jails/,nbody/
 ```
 - **`lsp`**: starts a fresh server over stdio per session and times a fixed script of requests (`lsp_session.py` lists the probes). A null or empty answer is counted as `empty_answers`. `--server NAME=COMMAND` times another server.
 - **`stress`**: one long, seeded editing session against `jailsp` (`cmd_stress.py`), for memory growth and high-water marks. Same seed, same session. `--workspace repo` works in a temp copy of this repository's stdlib and compiler tests; `gen-60k` and `gen-240k` use a generated program.
@@ -57,7 +57,6 @@ PYTHONPATH=tools python3 tools/bench/main.py compile --compiler jaic=target/rele
 `compile`, `compare`, `lsp`, `stress`, `lint` and `fmt` run on Windows 10 or 11 (x64 or arm64). You need Python 3.11+, the MSVC Build Tools and jaic. Plug in, use the best-performance power mode, and exclude the benchmark folders from Defender, which is the largest noise source and cannot be detected.
 
 ```powershell
-$env:PYTHONPATH = "tools"
 python tools\bench\main.py compile --compiler "old=C:\jacket-old\jaic.exe" --compiler "new=C:\jacket\jaic.exe" --only hello/build --repeat 1
 python tools\bench\main.py compare --baseline C:\jacket-old\jaic.exe --candidate C:\jacket\jaic.exe --cold-rounds 0
 ```
@@ -65,6 +64,10 @@ python tools\bench\main.py compare --baseline C:\jacket-old\jaic.exe --candidate
 - Runs use an AppContainer sandbox (no network, reads limited to system folders and granted paths) and a Job Object for process accounting. A binary linked without relocations cannot start in it; use `--no-sandbox`.
 - Windows cannot purge its file cache, so use `--cold-rounds 0`.
 - Windows numbers are not comparable with macOS or Linux numbers. Code: `winapi.py`, `winjob.py`, `winsandbox.py`.
+
+## Regex engine shims
+
+`tools/bench/library_compare.py` runs the library comparisons (its docstring has the commands). The HTTP server comparison is `python3 tools/bench/http_compare.py --servers jacket,hyperserve,simplehttp --rounds 10 --update-docs`; its servers take turns inside each round and its table holds ratios. Its community servers are fetched at the pinned commits by `python3 tools/fetch_upstreams.py --only rluba/hyperserve smari/jai-simplehttp _modules`. The native engines run the same workloads through C-ABI shims in `benchmarks/compare/regex/native` (Rust regex and its dense DFA, RE2, PCRE2, CTRE and Hyperscan), bound from `benches/native-<library>.jai`. `native/build.py` builds them: the Rust crates from `Cargo.lock`, and CTRE, RE2 (with Abseil), PCRE2 and Hyperscan (x86_64 only) from the releases pinned in `tools/test-data.toml`, built with cmake and linked into the shim, so a copy installed on the machine is never used. It stops and says what to install when a tool (git, cmake, pkg-config, ragel for Hyperscan) is missing. Each shim finds the same counts as Jacket or the run stops. They differ in what they match: RE2, CTRE and Hyperscan's `\w` and `\b` are ASCII, the Rust DFA has no captures or Unicode `\b`, and Hyperscan has no captures, so its `log_parse` is a match test. CTRE compiles its patterns with the C++ build, so it has no `compile_email`. The shims are our code and run outside the sandbox that holds the community sources; the Jacket-only workloads (`search_dates`, `search_greek`, `search_words`, `search_nocase`, `search_literal`, `capture_dates`) show `n/a` for every other column.
 
 ## Extending the harness
 
@@ -84,7 +87,8 @@ python tools\bench\main.py compare --baseline C:\jacket-old\jaic.exe --candidate
 
 - **Interpreter:** `-profile` counts calls, blocks and instructions per procedure and prints the top 40 to stderr. Counts are comparable across interpreter changes because they count IR.
 - **Native:** `cargo build --profile profiling -p jaic-cli`, then `samply record --save-only --unstable-presymbolicate -o prof.json.gz -- target/profiling/jaic first.jai -check`, then `just profile-report prof.json.gz --top 30` (`--callers NAME`, `--within NAME`, `--without NAME`).
-- **A native backend's cost:** `PYTHONPATH=tools python3 tools/bench/backend_cost.py --jaic target/release/jaic` builds the examples and the fetched upstream projects that make a program, sandboxed and single-threaded, with each backend with and without debug information, and prints callgrind's instruction counts for the whole build and for the backend alone, also per IR instruction, and each linked program's `.text` bytes. `--run examples/raymarch,aoc2022-mimhufford` also runs those programs under callgrind and counts the program's own instructions. Counts, not times: they repeat exactly.
+- **A native backend's cost:** `python3 tools/bench/backend_cost.py --jaic target/release/jaic` builds the examples and the fetched upstream projects that make a program, sandboxed and single-threaded, with each backend with and without debug information, and prints callgrind's instruction counts for the whole build and for the backend alone, also per IR instruction, and each linked program's `.text` bytes. `--run examples/raymarch,aoc2022-mimhufford` also runs those programs under callgrind and counts the program's own instructions. Counts, not times: they repeat exactly.
+- **Compile-time code's cost:** `python3 tools/bench/comptime_cost.py --jaic target/release/jaic` checks a few small programs, examples and fetched upstream projects, sandboxed and single-threaded, and splits callgrind's instruction counts into the front end, making the interpreter's ops, running them, handing typed code to metaprograms and native calls. `--json before.json`, then `--compare before.json` shows a change; `--stdlib DIR` measures another standard library; `--functions 20` lists the costliest functions.
 - **Comparing two builds:** keep the old binary, alternate both on the same workload at least five times, and compare medians and minimums (`bench compile --compiler before=... --compiler after=...`).
 
 ## Options and environment

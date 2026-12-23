@@ -1,15 +1,8 @@
 #import "Basic";
-
-Err :: struct {
-    message: string;
-}
-
-check :: (n: int) -> Err {
-    return .{ message = tprint("bad %", n) };
-}
+#import "calc";
 
 main :: () {
-    e := check(3);
+    _, error := calculate("depth * 2", .[], .[],, allocator = temp);
     reset_temporary_storage();
-    print("%\n", e.message);
+    print("%\n", error);
 }

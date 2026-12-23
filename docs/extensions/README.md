@@ -1,8 +1,8 @@
 # Stdlib extensions (`stdlib/Extensions/`)
 
-`stdlib/Extensions/` holds the modules that only Jacket has. Import them with the `Extensions/` prefix:
+`stdlib/Extensions/` holds the modules that only Jacket has, imported with the `Extensions/` prefix, and [organization](organization.md) says how they're laid out:
 
-```jai
+```jai fragment
 #import "Extensions/Uuid";
 #import "Extensions/WebGPU";
 ```
@@ -25,17 +25,17 @@
 | `Json` | `to_json`/`from_json` generated from your types and `@json` notes | [json](json.md) |
 | `Protobuf` | binary protobuf: types, encoders and decoders generated at compile time from a `.proto` schema | [protobuf](protobuf.md) |
 | `Variant` | tagged union with named cases and a `which` tag: `variant`, `set`, `get_pointer`, equality, printing; Json encodes it | [variant](variant.md) |
-| `Image` | decode PNG, JPEG, QOI, BMP, PNM and ICO entries; encode PNG, QOI, BMP and PPM; convert, resize, crop, flip, rotate | [image](image.md) |
+| `Image` | decode PNG, JPEG, QOI, BMP, PNM, GIF and ICO entries; encode PNG, QOI, BMP and PPM; convert, resize, crop, flip, rotate | [image](image.md) |
 | `Deflate` | DEFLATE compression with zlib and gzip framing, CRC-32 and Adler-32 | [deflate](deflate.md) |
 | `Audio` | buffered audio output with pause and seek that take effect at once, an SDL3 playback device, and bounded, seekable decoding of WAV (PCM, IMA ADPCM) and Ogg Vorbis files; `@experimental` | [audio](audio.md) |
 | `Vt` | sans-IO streaming DEC ANSI parser with UTF-8, CSI, OSC and DCS callbacks | [vt](vt.md) |
-| `Pty` | nonblocking pseudoterminal sessions on macOS, Linux and Windows: spawn, read, write, resize, reap; `@experimental` | [pty](pty.md) |
 | `Iprof_Trace` | records Iprof zones as nested per-frame timelines and saves/loads them in a small binary format (`.jipt`); `@experimental` | [iprof-trace](iprof-trace.md) |
 | `Assets` | `load_asset`: a program's files from disk natively, over `fetch` in the playground | [assets](assets.md) |
-| `Grpc` | TLS HTTP/2 RPC client/server, all four modes and typed generated services | [gRPC](grpc.md), [independent interop](../maintainers/tools/grpc-interop.md) |
+| `Storage` | what a program saves for its user, as bytes under names: files natively, IndexedDB in a web page | [storage](storage.md) |
+| `Grpc` | TLS HTTP/2 RPC client/server, all four modes and typed generated services | [grpc](grpc.md) |
 | `WebSocket` | RFC 6455 messages, permessage-deflate and fiber client/server upgrades | [websocket](websocket.md) |
 | `Udp` | non-blocking IPv4 UDP datagram sockets for games and discovery | [udp](udp.md) |
-| `Http` | sans-IO HTTP/1.x codec, plus a fiber server and client | [codec](http-codec.md), [server](http-server.md), [client](http-client.md), [HTTP/2](http2.md) |
+| `Http` | sans-IO HTTP/1.x codec, a fiber server, and a client that also runs in web pages | [codec](http-codec.md), [server](http-server.md), [client](http-client.md), [HTTP/2](http2.md) |
 | `SIMD` | portable fixed-width vectors | [simd](simd.md) |
 | `Color` | typed sRGB, linear, Oklab, Oklch, HSV and HSL colors, hex codes, perceptual mixing and alpha compositing | [color](color.md) |
 | `Ease` | easing curves, CSS cubic-bezier and steps, tweens, frame-rate-independent damping and springs | [ease](ease.md) |
@@ -44,22 +44,22 @@
 | `Spatial` | uniform grid and bounding volume tree: area, radius, ray and frustum queries over boxes | [spatial](spatial.md) |
 | `Noise` | seeded gradient, simplex, value and cellular noise in 1D to 4D, fractal layers, domain warping, tileable forms and integer hashing | [noise](noise.md) |
 | `Pack` | half floats, normalized integers, RGB10A2, R11G11B10F, RGB9E5, octahedral vectors, smallest-three quaternions and a bit packer | [pack](pack.md) |
-| `Allocators` | per-frame arenas, a stack allocator, a constant-time general allocator (`Tlsf`) and mimalloc as a `context.allocator` | [allocators](allocators.md) |
+| `Allocators` | per-frame arenas, a stack allocator, a constant-time general allocator (`Tlsf`), object and handle pools, an offset allocator for GPU buffers, and mimalloc and rpmalloc 2.0 as a `context.allocator` | [allocators](allocators.md) |
 | `Android_App` | An Android native activity's window, assets and system log, on top of `Android` | [android-app](android-app.md) |
+| `iOS_App` | A UIKit app's entry point, Metal layer and unified log, on top of the Objective-C runtime | [ios-app](ios-app.md) |
 | `File` | files, folders and paths: whole-file I/O that replaces atomically, streams, sorted listings and walks, copy, move, remove, temp files and memory mapping | [file](file.md) |
-| `Digest` | MD5, SHA-1 and SHA-2 in Jai, CRC-32/32C, Adler-32, FNV-1a, xxHash and Meow, with one shape for one-shot, incremental and file digests | [digest](digest.md) |
+| `Digest` | MD5, SHA-1 and SHA-2 in Jai, CRC-32/32C, CRC-64, Adler-32, FNV-1a, xxHash and Meow, with one shape for one-shot, incremental and file digests | [digest](digest.md) |
 | `Hash_Map` | opt-in SwissTable hash map: single-key, 16-slot SIMD group probing | [hash-map](hash-map.md) |
 | `Text` | strict UTF-8, vectorized search, trim, split, join, replace, ASCII case and whole-number parsing | [text](text.md) |
+| `Terminal` | a terminal emulator without a window: a screen grid and scrollback fed by a streaming VT parser, and a `Session` that runs a shell on a pseudoterminal (ConPTY on Windows) and encodes keys; `terminal_view` in `UI` paints it | [terminal](terminal.md) |
 | `Font` | font files, FreeType glyphs in an atlas, HarfBuzz shaping with bidi and fallback, measuring, scalable SDF glyphs, embedding permissions and system font lists; runs on WebAssembly | [font](font.md) |
 | `Jai_Format` | the formatter behind `jaifmt` and the playground's Format button | [jaifmt](../tools/jaifmt.md) |
 | `WebGPU` | the standard `webgpu.h` API: wgpu-native natively, the page's WebGPU in the playground | [webgpu](webgpu.md) |
-| `Unicode` | UCD 17.0.0 normalization and extended grapheme, word and sentence boundaries | [unicode](unicode.md) |
+| `Unicode` | UCD 17.0.0 normalization, grapheme, word, sentence and line boundaries, bidirectional text and column widths | [unicode](unicode.md) |
 | `Text_Buffer` | piece-table text buffer with lines, undo and redo, grapheme and word movement | [text-buffer](text-buffer.md) |
-| `UI` | native windows with our own WebGPU rendering, text from `Font`, layout and a retained widget tree built once and updated by signals, with `for` containers; headless for tests | [ui](ui.md), [editor example](../../examples/editor/README.md) |
+| `UI` | native windows with our own WebGPU rendering, text from `Font`, layout and a retained widget tree built once and updated by signals, with `for` containers; headless for tests | [ui](ui.md), [reactive](ui-reactive.md), [editor example](../../examples/editor/README.md) |
 | `Desktop` | native menus, file dialogs and IME composition for `Window_Creation` windows on macOS and Windows; `@experimental` | [desktop](desktop.md) |
-| `SDL3` | the SDL3 C API (`SDL` stays SDL2) | [sdl3](sdl3.md) |
-| `Raylib` | raylib 6.2: windows, input, 2D and 3D drawing, text, models, shaders and audio, with raylib's C names | [raylib](raylib.md) |
-| `Io` | fibers, channels, TCP, files, deadlines over a completion engine | [io-engine](io-engine.md) |
+| `Io` | fibers, channels, TCP, UDP, files, deadlines over a completion engine | [io-engine](io-engine.md) |
 | `Io_Uring` | Linux io_uring bindings and a `Ring` helper | [io-uring](io-uring.md) |
 | `Tls` | TLS 1.2/1.3 on vendored mbedTLS over any `Io.Reader`/`Io.Writer` | [tls](tls.md) |
 | `Service` | compile-time services: long-lived worker programs `#run` code asks (pending answers in the editor) | [service](service.md) |
@@ -67,16 +67,10 @@
 | `Web` | static sites: compile-time HTML templates, components, a parallel page writer and link check; `jacket doc`'s theme | [web](web.md) |
 | `String_Literal` | the source location of a byte of a string literal's value, for exact compile-time error spans | [string-literal](string-literal.md) |
 
-Compiler behaviour that goes beyond the language: [untyped float constants are float64, and variables declared from one are float32](float-locals.md); [distinct types that take other integers as their own bits with `#from`](distinct-from.md).
+C libraries that `jacket dep` fetches and builds are imported as `Extensions/Bindings/<Name>`, [SDL3](sdl3.md) and [raylib](raylib.md) among them ([library dependencies](../tools/dependencies.md#libraries-jacket-builds)). Two pages describe compiler behaviour that goes beyond the language: [float locals](float-locals.md), where untyped float constants are float64 and variables declared from one float32, and [`#from`](distinct-from.md), where distinct types take other integers as their own bits.
 
 ## Conventions of Io, Tls, Http and Json
 
-Procedures in these modules follow the same rules, so code that uses one reads like code that uses the others.
+These modules follow the same rules, so code using one reads like code using the others. Handles such as `Tcp_Stream`, `Tcp_Listener`, `Fiber_Handle`, `Io.Reader` and `Io.Writer` go by value and stateful objects (`*Io_File`, `*Tls_Stream`, `*Channel(T)`, `*Client`, `*Parser`) by pointer. Free decoders take the type first, as in `from_json(T, text)`, and methods the receiver, as in `Io.read_json(reader, T)`. `close(x, now := false)` waits for pending work unless `now`, and `defer close(x)` is always safe.
 
-- **Handles by value, stateful objects by pointer.** By value: `Tcp_Stream`, `Tcp_Listener`, `Fiber_Handle`, `Io.Reader`, `Io.Writer`. By pointer: `*Io_File`, `*Tls_Stream`, `*Channel(T)`, `*Client`, `*Parser`, and the like.
-- **Type first for free decoders, receiver first for methods.** `from_json(T, text)`, but `Io.read_json(reader, T)`.
-- **`close(x, now := false)`.** It waits for pending work. `now = true` closes at once. `defer close(x)` is always safe.
-- **Value plus error.** `value, error := f(...)`. On success the error's `kind` is `.NONE`. On failure the value is zero. `error_text(error)` gives one log line.
-- **Who frees.** Results come from `context.allocator` and belong to you. Text from `error_text` is in temporary storage.
-- **Milliseconds.** Every duration is an integer number of milliseconds. A negative value (`Io.NO_DEADLINE`) means no limit.
-- **Diagnostics.** Each module has at most one `<module>_statistics()`, meant for tests only.
+A call returns a value and an error, `value, error := f(...)`, whose `kind` is `.NONE` on success, the value being zero on failure, and `error_text(error)` gives one log line. Results come from `context.allocator` and are yours, while `error_text`'s text is in temporary storage. Every duration is an integer number of milliseconds, a negative one (`Io.NO_DEADLINE`) meaning no limit, and a module has at most one `<module>_statistics()`, meant for tests only.

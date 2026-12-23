@@ -1,25 +1,23 @@
 #import "Basic";
 
-SOURCE :: "12 + 30 - 2";
+SOURCE :: "40 + 8 - 6";
 
 main :: () {
     total := 0;
     number := 0;
-    op := #char "+";
+    sign := 1;
 
-    for c: SOURCE {
-        if c >= #char "0" && c <= #char "9" {
-            number = number * 10 + (c - #char "0");
-        } else if c == #char "+" || c == #char "-" {
-            if op == #char "+" then total += number;
-            else total -= number;
-            op = c;
+    for SOURCE {
+        if is_digit(it) {
+            number = number * 10 + (it - #char "0");
+        } else if it == #char "+" || it == #char "-" {
+            total += sign * number;
+            sign = ifx it == #char "+" then 1 else -1;
             number = 0;
         }
     }
 
-    if op == #char "+" then total += number;
-    else total -= number;
+    total += sign * number; // the last number has no operator after it
 
     print("% = %\n", SOURCE, total);
 }

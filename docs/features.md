@@ -6,23 +6,23 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 
 ## The language
 
-- [All of core Jai](language/index.md): types, procedures, structs, enums, unions, arrays, strings, pointers and casts, with the public source of each rule cited.
-- [Polymorphism](language/polymorphism.md): `$T` parameters, polymorphic structs, [baking arguments](language/baking.md) and [`#modify`](language/modify.md) to constrain or rewrite a procedure's types.
-- [Macros](language/macros.md) and [`#code`](language/code-values.md): code that runs in its caller's scope, with [`for_expansion`](language/for-expansion.md) for custom loops.
-- [The context](language/context.md) and [allocators](language/allocators.md): an implicit per-thread value that carries the allocator, the logger and temporary storage.
-- [`defer`](language/defer.md), [`using`](language/using.md), [`or_else` and `or_return`](language/or-operators.md), [operator overloading](language/operator-overloading.md) and [varargs](language/varargs.md).
-- [`Any` and type info](language/type-info.md): inspect any type at run time or compile time.
-- [Foreign code](language/foreign.md): call C libraries, export procedures and link statically or dynamically.
-- [SIMD, intrinsics and `#asm`](language/intrinsics.md): `#asm` covers SSE through AVX2, FMA, AES, SHA, F16C, GFNI and common AVX-512, and runs the same on every CPU, in the interpreter and in the browser.
+- [All of core Jai](spec/): types, procedures, structs, enums, unions, arrays, strings, pointers and casts, with the public source of each rule cited.
+- [Polymorphism](spec/polymorphism/polymorphism.md): `$T` parameters, polymorphic structs, [baking arguments](spec/polymorphism/baking.md) and [`#modify`](spec/polymorphism/modify.md) to constrain or rewrite a procedure's types.
+- [Macros](spec/macros/macros.md) and [`#code`](spec/macros/code-values.md): code that runs in its caller's scope, with [`for_expansion`](spec/statements/for-expansion.md) for custom loops.
+- [The context](spec/memory/context.md) and [allocators](spec/memory/allocators.md): an implicit per-thread value that carries the allocator, the logger and temporary storage.
+- [`defer`](spec/statements/defer.md), [`using`](spec/basics/using.md), [operator overloading](spec/expressions/operator-overloading.md) and [varargs](spec/procedures/varargs.md).
+- [`Any` and type info](spec/types/type-info.md): inspect any type at run time or compile time.
+- [Foreign code](spec/foreign/foreign.md): call C libraries, export procedures and link statically or dynamically.
+- [SIMD, intrinsics and `#asm`](spec/foreign/intrinsics.md): `#asm` is x86-64 inline assembly, SSE through AVX-512, and `#asm ARM64` is arm64, with NEON and the CRC32, AES, SHA and LSE extensions. Compiled code holds the instructions as written, so the CPU must have them; at compile time and under `-interp` jaic computes them itself, on any machine. In a plain `#run`, `cpuid` and `xgetbv` describe the target's processor (the oldest it runs on, or what `llvm_options.target_system_cpu` and `target_system_features` name), and `#run,host` asks this machine's. A block that would be in a program for another CPU is an error: put it in `#if CPU == .X64` or `#if CPU == .ARM64`.
 - [Runtime checks](tools/diagnostics.md) for overflow, array bounds, narrowing casts and missed `#complete` cases. A failure prints a call stack and the line.
 - [Untyped float constants](extensions/float-locals.md) and [distinct types built from integers](extensions/distinct-from.md).
 
 ## Compile-time programming
 
-- [`#run`](language/directives-run.md), [`#insert`](language/directives-insert.md) and [`#if`](language/static-if.md): compute values, generate code and branch on constants while compiling.
-- [The compiler interface](language/compiler-interface.md): [metaprograms](language/metaprogram.md) with [workspaces](language/workspaces.md), compiler [messages](language/messages.md), [syntax trees](language/syntax-trees.md) and [plugins](language/plugins.md).
-- [Build programs](language/build-system.md): a `build.jai` sets the output, the optimization level and which files make up the program. [Build recipes](book/build-recipes.md) show the common jobs.
-- [Compile-time execution](language/compile-time-execution.md) can call C libraries, and C can call back into Jai, even from its own threads.
+- [`#run`](spec/compile-time/directives-run.md), [`#insert`](spec/compile-time/directives-insert.md) and [`#if`](spec/compile-time/static-if.md): compute values, generate code and branch on constants while compiling.
+- [The compiler interface](spec/compile-time/compiler-interface.md): [metaprograms](spec/compile-time/metaprogram.md) with [workspaces](spec/compile-time/workspaces.md), compiler [messages](spec/compile-time/messages.md), [syntax trees](spec/macros/syntax-trees.md) and [plugins](spec/compile-time/plugins.md).
+- [Build programs](spec/modules/build-system.md): a `build.jai` sets the output, the optimization level and which files make up the program. [Build recipes](book/build-recipes.md) show the common jobs.
+- [Compile-time execution](spec/compile-time/compile-time-execution.md) can call C libraries, and C can call back into Jai, even from its own threads.
 - [Compile-time limits](tools/compile-time-limits.md): a step budget and a deadline stop a runaway `#run`, and `-profile_runs` finds the slow one.
 - [Services](extensions/service.md): long-lived helper programs that compile-time code can ask questions.
 
@@ -30,7 +30,7 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 
 - [A command line](tools/cli.md) that builds, type-checks (`-check`) or runs a program in the interpreter (`-interp`). Every flag is in the [reference](reference/tools.md#compiling).
 - [Native builds](targets/README.md): executables, shared libraries and static libraries for macOS, Linux and Windows on x86-64 and arm64.
-- [Code generators](targets/README.md#code-generators): LLVM for optimized builds, Cranelift for fast unoptimized ones, and an experimental TPDE backend.
+- [Code generators](targets/README.md#code-generators): LLVM for optimized builds, and `direct`, jacket's own, for fast unoptimized ones.
 - [Cross compiling](book/other-targets.md): `-os` and `-cpu` pick the target, and [`jacket toolchain`](targets/toolchain-discovery.md) says what a target still needs.
 - [Windows](targets/windows.md): natively with the Microsoft toolchain, or from macOS and Linux with MinGW-w64.
 - [Android](targets/android.md): `jacket build --target android` makes a debug-signed APK for arm64 and x86-64.
@@ -80,8 +80,8 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 
 - The public modules: Basic, String, Hash_Table, File, Thread, Process, Math, Random, Sort, Compiler, Simp, GetRect, Sound_Player, Iprof, Print_Color, Socket and more, in the [API reference](https://jacket.matteopolak.com).
 - [Bindings_Generator](tools/bindings-comments.md): bindings for C, C++ and Objective-C from real headers, with header comments kept as docs.
-- [Bundled native libraries](tools/native-libraries.md): stb, lz4, FreeType, HarfBuzz, Dear ImGui, mbedTLS, SDL3, mimalloc and others ship with releases.
-- [Memory debugger](stdlib/memory-debugger.md): leak reports and live-allocation views.
+- [Bundled native libraries](tools/native-libraries.md): stb, lz4, FreeType, HarfBuzz, Dear ImGui, mbedTLS, mimalloc and others ship with releases.
+- Memory debugger: leak reports and live-allocation views, enabled by the `MEMORY_DEBUGGER` parameter of `Basic`.
 
 ## Extensions
 
@@ -117,19 +117,19 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 
 ### Networking and services
 
-- [`Io`](extensions/io-engine.md): fibers, channels, TCP, files and deadlines over one completion engine, and [`Io_Uring`](extensions/io-uring.md) on Linux.
+- [`Io`](extensions/io-engine.md): fibers, channels, TCP, UDP, files and deadlines over one completion engine, and [`Io_Uring`](extensions/io-uring.md) on Linux.
 - [`Tls`](extensions/tls.md): TLS 1.2 and 1.3.
 - [`Http`](extensions/http-codec.md): an HTTP/1 codec, [server](extensions/http-server.md), [client](extensions/http-client.md) and [HTTP/2](extensions/http2.md).
 - [`WebSocket`](extensions/websocket.md) and [`Grpc`](extensions/grpc.md).
 - [`Postgres`](postgres/README.md): a client with [typed queries](postgres/typed-queries.md) checked at compile time, an [ORM](postgres/orm.md), [schema generation](postgres/schema.md), [migrations](postgres/migrations.md) and a [managed throwaway server](postgres/managed.md).
 - [`Web`](extensions/web.md): static sites from compile-time templates, which builds the `jacket doc` theme.
-- [`Pty`](extensions/pty.md): pseudoterminal sessions on macOS and Linux.
+- [`Terminal`](extensions/terminal.md): a windowless terminal emulator (VT parser, screen grid, shell on a pseudoterminal) on macOS, Linux and Windows.
 
 ### Graphics, games and audio
 
-- [`UI`](extensions/ui.md): native windows with a retained widget tree updated by signals ([how it works](stdlib/ui-reactive.md)), and [`Desktop`](extensions/desktop.md) menus, file dialogs and IME.
+- [`UI`](extensions/ui.md): native windows with a retained widget tree updated by signals ([how it works](extensions/ui-reactive.md)), and [`Desktop`](extensions/desktop.md) menus, file dialogs and IME.
 - [`WebGPU`](extensions/webgpu.md): the `webgpu.h` API natively and in the browser.
-- [`SDL3`](extensions/sdl3.md) and [`Raylib`](extensions/raylib.md).
+- [SDL3](extensions/sdl3.md) and [raylib](extensions/raylib.md), any version, built by `jacket dep`.
 - [`Image`](extensions/image.md): decode and encode common formats, resize, crop and rotate.
 - [`Linear`](extensions/linear.md), [`Geometry`](extensions/geometry.md) and [`Spatial`](extensions/spatial.md): vector math, shape queries and spatial indexes.
 - [`Color`](extensions/color.md), [`Ease`](extensions/ease.md), [`Noise`](extensions/noise.md) and [`Pack`](extensions/pack.md): color spaces, easing and springs, procedural noise, and packed GPU formats.
@@ -163,7 +163,7 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 
 - C's 16-byte `long double` exists only as `#jaic_type long_double`. C variadic calls cannot pass it, and under `-interp` C cannot call back into Jai code that takes one.
 - WebAssembly builds run threads cooperatively, have no processes and use only pre-opened sockets and directories. They call only the common part of libm (`sin`, `pow` and `fmod` work, `sinh` and `cbrt` do not).
-- The 32-bit, big-endian and freestanding targets, the TPDE backend and several audio, terminal and desktop modules are experimental and may change in any release.
+- The 32-bit, big-endian and freestanding targets, the `direct` backend and several audio, terminal and desktop modules are experimental and may change in any release.
 - The Windows build of Jacket can't target AVR, s390x or PowerPC64.
 - The editor features need a program the compiler can type-check, so a program that does not compile shows fewer of them.
 - Every compile parses and checks the modules it imports again; nothing is cached between compiles.

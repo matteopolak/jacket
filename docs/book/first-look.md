@@ -1,105 +1,109 @@
 # Basics
 
-The calculator starts as one loop that adds and subtracts the numbers in a fixed string, such as `12 + 30 - 2`.
+Over the next several chapters we're going to build a calculator, which starts here as something that can only add and subtract whole numbers, working on a line of text that's written into the program. Here is all of it:
 
-## Declarations
+```jai program=calculator/first-look.jai
+#import "Basic";
 
-Every declaration has the shape `name: Type = value`. Leave out the type and the compiler takes it from the value; leave out the value and the variable starts at zero. The calculator needs a running total, the number being read, and the operator before it:
+SOURCE :: "40 + 8 - 6";
+
+main :: () {
+    total := 0;
+    number := 0;
+    sign := 1;
+
+    for SOURCE {
+        if is_digit(it) {
+            number = number * 10 + (it - #char "0");
+        } else if it == #char "+" || it == #char "-" {
+            total += sign * number;
+            sign = ifx it == #char "+" then 1 else -1;
+            number = 0;
+        }
+    }
+
+    total += sign * number; // the last number has no operator after it
+
+    print("% = %\n", SOURCE, total);
+}
+```
+
+The loop goes through the string one byte at a time, gluing neighbouring digits together into `number`. Reaching a `+` or a `-` means the number is finished, so it gets added into `total` with whichever sign preceded it, and the new operator is remembered for the number that comes next. Anything else is skipped, which works out fine for spaces and badly for `2 * 3`, since the `*` disappears and the answer comes out as 23. We'll deal with that in the next chapter.
+
+## Variables
+
+`total := 0;` declares a variable and takes its type from the value, in this case `int`, which is a 64-bit signed integer. The long form spells the type out, `total: int = 0;`, and either half can be left off. With only a value you get the inference above, and with only a type, `total: int;`, the variable starts at zero, because Jai initializes everything by default. Zero means `false` for a `bool`, an empty string for a `string` and `null` for a pointer.
+
+There are times when clearing memory is wasted work, typically for a large buffer that's about to be overwritten anyway, and for those you can ask for no initialization by writing `---` as the value:
 
 ```jai
 #import "Basic";
 
 main :: () {
-    total: int = 0;
-    number := 12; // the type comes from the value: int
-    op := #char "+"; // a character literal, a u8
-    digits: [16] u8 = ---; // no initial value at all
-    pending: bool; // no value: starts at false
+    low, high := 1, 10;
+    total, last: int;
+    total = low + high;
+    last = total;
 
-    total += number;
-    digits[0] = #char "1";
-    print("total %, op %, first digit %, pending %\n", total, op, digits[0], pending);
+    digits: [64] u8 = ---;
+    digits[0] = #char "7";
+
+    print("% % % % %\n", low, high, total, last, digits[0]);
 }
 ```
 
-A `u8` prints as a number, so `op` shows as 43, the code of `+`. Types go after the name. `:=` is the `: =` form with no type between the colon and the equals sign. `---` skips the zeroing, for a buffer that is about to be filled anyway; reading it before writing gives whatever was in memory.
-
-At file level, the order of declarations does not matter. A procedure can call one declared further down, and there are no header files or forward declarations.
+The example also shows that several names can be declared at once, with one value each or with a shared type. An assignment has no value, so `last = total = 11;` is an error: give each its own line. The 55 at the end of the output is the character code for `7`, since `#char "7"` is nothing more than a `u8` holding that number, and `[64] u8` is an array of 64 of them.
 
 ## Constants
 
-A second colon makes a constant: `name :: value`. A constant is fixed when the program is compiled, so it can be an array size or a type, and it can decide which code is compiled at all. The input is a constant for now, and a `TRACE` constant turns on a line per character:
+Writing `::` in place of `:=` gives you a constant, whose value has to be known while the program is compiling. `SOURCE` is one, and so is `main`. Because the compiler knows a constant's value, it can appear in places where a variable can't, such as the length of an array, and there is no storage for anything to assign to later. Types are values too, so a line like `Digit :: u8;` is an ordinary constant declaration that gives a type another name.
 
 ```jai
 #import "Basic";
 
-SOURCE :: "12 + 30";
-TRACE :: true;
-Digit :: u8; // a type is a value, so it can be a constant too
+Digit :: u8;
+WIDTH :: 4;
+LIMIT :: WIDTH * 25;
 
 main :: () {
-    seen: [SOURCE.count] Digit; // the size is known while compiling
-
-    for SOURCE {
-        seen[it_index] = it;
-        #if TRACE print("character % has code %\n", it_index, it);
-    }
-
-    print("% characters\n", seen.count);
+    seen: [WIDTH] Digit;
+    print("% slots, limit %\n", seen.count, LIMIT);
 }
 ```
 
-Set `TRACE :: false;` and the `print` is not compiled at all: `#if` drops the branch before it is type-checked, so the dropped branch may refer to procedures that do not exist. Procedures and structs are constants too, which is why they are declared with `::`.
+## Numbers
 
-A variable cannot do any of this. Make the source a variable and the array no longer has a size the compiler knows:
+The integer types are `s8`, `s16`, `s32` and `s64` for signed values and `u8` through `u64` for unsigned ones, with `s128` and `u128` for when 64 bits aren't enough. `int` is another name for `s64`. On the floating-point side there's `float32`, which can also be written `float`, and `float64`. One thing to keep in mind is that a variable inferred from a literal such as `ratio := 0.5;` is a `float32`, so when you want the extra precision you have to say `ratio: float64 = 0.5;`.
+
+A value converts to a different type on its own only when nothing can be lost on the way. That is how `it - #char "0"`, which is a `u8`, can be added into the `int` called `number` without any ceremony. Going the other direction you have to ask, and that includes some conversions you might expect to be automatic, like an `int` into a `float64`, which can't represent every 64-bit integer exactly:
 
 ```jai compile_fail
 #import "Basic";
 
 main :: () {
-    source := "12 + 30";
-    seen: [source.count] u8;
-    print("%\n", seen);
+    count := 3;
+    average: float64 = count;
+    print("%\n", average);
 }
 ```
 
-A constant can also be computed by running code while compiling, which the calculator uses in [Running code while compiling](compile-time.md) to check its own answers before the program exists.
+You ask with `cast(float64) count`. When the destination is obvious from the context, you can also write `xx count` and leave the compiler to work out which cast you mean.
 
-## Numbers and conversions
+In a debug build, casting to a smaller integer type is checked while the program runs, so a value that doesn't fit stops the program with an explanation instead of quietly keeping whichever bits happen to survive:
 
-Integers are `s8` to `s64` and `u8` to `u64`; `int` is `s64`. Floats are `float32` and `float64`; `float` is `float32`. jaic also has `s128`, `u128` and `float128` ([128-bit numbers](../language/types.md)) and the half-precision `float16` ([half-precision floats](../language/types.md)). `bool` is `true` or `false`.
-
-Each character of the source is a `u8`, so `c - #char "0"` turns a digit into its value. Jai converts on its own only when nothing can be lost, such as `u8` to `int`. Anything else needs `cast`:
-
-```jai compile_fail
+```jai should_fail
 #import "Basic";
 
 main :: () {
     total := 300;
-    small: u8 = total;
+    small := cast(u8) total;
     print("%\n", small);
 }
 ```
 
-```jai
-#import "Basic";
+Sometimes keeping the low bits is exactly what you're after, when hashing or writing a binary format for instance, and then you say so with `cast,trunc(u8) total`, which gives 44.
 
-main :: () {
-    c := #char "7";
-    digit := c - #char "0"; // still a u8
-    total: int = 40 + digit; // u8 to int loses nothing
-
-    average := cast(float) total / 2;
-    small: u8 = xx (total / 2); // xx casts to whatever type the place needs
-    low_bits := cast,trunc(u8) (total * 10); // keep the low 8 bits instead of checking
-
-    print("total %, average %, small %, low bits %\n", total, average, small, low_bits);
-}
-```
-
-`xx` is a cast whose target comes from where the value goes, for when spelling the type out adds nothing. A narrowing `cast` or `xx` is checked at run time in a debug build, so `cast(u8) (total * 10)` stops the program instead of wrapping; `cast,trunc` asks for the low bits. The [casts reference](../language/casts.md) has every rule.
-
-`s128` and `u128` multiply and shift like the other integers, which is enough for a value such as 2 to the power of 100:
+The 128-bit types work like the smaller ones, including with `print`:
 
 ```jai
 #import "Basic";
@@ -108,75 +112,47 @@ main :: () {
     big: u128 = 1;
     for 1..100 big *= 2;
 
-    print("%\n", big);
-    print("%\n", big >> 98);
-    print("%\n", big << 27);
-
-    wide: s128 = -3;
-    print("%\n", wide * 4);
+    print("2 to the 100th is %\n", big);
 }
 ```
 
-## Conditions and loops
-
-Conditions need no parentheses. A number, pointer or string can stand for a `bool`: it is true when it is not zero or empty. A single statement can follow the condition directly, or after `then`. `if` has no value.
-
-`for` walks a range, both ends included, or the elements of an array or string. The current value is `it` and the position is `it_index`; `for c: ...` names it `c` instead. The calculator reads its source one character at a time. A digit extends the current number; an operator applies the previous operator to the total and starts a new number:
-
-```jai program=calculator/first-look.jai
-main :: () {
-    total := 0;
-    number := 0;
-    op := #char "+";
-
-    for c: SOURCE {
-        if c >= #char "0" && c <= #char "9" {
-            number = number * 10 + (c - #char "0");
-        } else if c == #char "+" || c == #char "-" {
-            if op == #char "+" then total += number;
-            else total -= number;
-            op = c;
-            number = 0;
-        }
-    }
-
-    if op == #char "+" then total += number;
-    else total -= number;
-
-    print("% = %\n", SOURCE, total);
-}
-```
-
-It prints the right answer for this source and little else. Reading characters and doing arithmetic share one loop, the operator code is written twice, and a character it does not know, such as `*`, is skipped silently.
-
-`for <` walks backwards, `while` is the plain loop, and `break` and `continue` take the name of a loop to act on an outer one. `ifx` is the expression form of `if`:
+The shifts `<<` and `>>` and the bitwise `&`, `|` and `^` all bind equally, tighter than `*`, and apply from left to right. That differs from C, so put parentheses around each shift when packing values together:
 
 ```jai
 #import "Basic";
 
 main :: () {
-    source := "7 + 35";
+    red: u32 = 1;
+    green: u32 = 2;
 
-    for c: source {
-        if c == #char " " continue;
-        print("% is %\n", it_index, ifx c >= #char "0" && c <= #char "9" then "a digit" else "an operator");
+    print("% %\n", red | (green << 8), red | green << 8); // the second is (red | green) << 8
+    print("%\n", 1 + 2 << 3); // 1 + (2 << 3)
+}
+```
+
+```text
+513 768
+17
+```
+
+`jacket lint` warns where the two readings differ.
+
+## Branches and loops
+
+An `if` needs no parentheses around its condition, and a body that is a single statement needs no braces, although you may put a `then` before it to make the boundary easier to see. When you want a value instead of a branch, there is `ifx`, which the calculator uses to pick the sign. (You can also write `ifx` with braced blocks as a statement, where it behaves like a plain `if`.)
+
+The `for` in the calculator walks a string, and the same keyword works on arrays, naming each element `it` and its position `it_index`. It also counts through ranges such as `1..3`, which include both ends. There's also `while`, for loops whose end isn't known up front, and `break` and `continue` do what you'd expect in either.
+
+```jai
+#import "Basic";
+
+main :: () {
+    for "7 + 3" {
+        if it == #char " " continue;
+        kind := ifx is_digit(it) then "a digit" else "an operator";
+        print("position % holds %\n", it_index, kind);
     }
 
-    for < source print("%", string.{ 1, *it });
-    print("\n");
-
-    // The first two numbers that add up to 12.
-    numbers := int.[4, 7, 3, 5];
-    for a: numbers {
-        for b: numbers {
-            if a + b == 12 {
-                print("% + % = 12\n", a, b);
-                break a;
-            }
-        }
-    }
-
-    // The digits of 1234, last first.
     n := 1234;
     while n > 0 {
         print("% ", n % 10);
@@ -186,49 +162,18 @@ main :: () {
 }
 ```
 
-`string.{ 1, *it }` makes a one-character string out of a byte and `int.[4, 7, 3, 5]` is an array literal, both of which [Arrays and strings](arrays-and-strings.md) explains. There is no `switch` keyword and no three-part `for`. The switch is a form of `if`, covered in [Switches, loops and `defer`](control-flow.md).
-
-`ifx` also works as a statement, with blocks that end in statements instead of values. It then does what `if` does. An assignment is an expression too, and its value is the value assigned, so `last = total = 30` sets both:
-
-```jai
-#import "Basic";
-
-main :: () {
-    digits := 0;
-    others := 0;
-
-    for c: "7 + 35" {
-        if c == #char " " continue;
-
-        ifx c >= #char "0" && c <= #char "9" {
-            digits += 1;
-        } else {
-            others += 1;
-        }
-    }
-
-    print("% digits, % other\n", digits, others);
-
-    total, last: int;
-    last = total = digits * 10;
-    print("% %\n", total, last);
-}
-```
-
 ## Printing
 
-`print` takes a format string where each `%` is the next argument, of any type: numbers, strings, structs, arrays, enums and types all print without a format letter. `%1`, `%2` pick arguments by position. For padding and bases, wrap the value in a `format*` helper:
+`print` takes its arguments in the order the `%` signs appear, unless you number them, as `%2` then `%1`, to use them in some other order. A literal percent sign is written `\%`. Padding, number bases and the number of decimals are chosen on the argument side, by wrapping the value in one of `Basic`'s formatting procedures:
 
 ```jai
 #import "Basic";
 
 main :: () {
-    print("% = %\n", "6 * 7", 42);
     print("%2 is the answer to %1\n", "6 * 7", 42);
-    print("[%] [%]\n", formatInt(42, minimum_digits = 5), formatInt(42, base = 16));
+    print("[%] [%]\n", formatInt(42, minimum_digits = 5), formatInt(255, base = 16));
+    print("%, or % in full\n", formatFloat(2.0 / 3, trailing_width = 2), 2.0 / 3);
 }
 ```
 
-`print` writes to standard output. `sprint` returns the text as a new string and `tprint` returns it in temporary memory; [The context and allocators](memory.md) explains the difference.
-
-The reference pages have the exact rules: [declarations and constants](../language/declarations.md), [numbers](../language/types.md), [operators](../language/operators.md) and [control flow](../language/control-flow.md).
+For the exact rules behind any of this, see the reference pages on [declarations](../spec/basics/declarations.md), [types](../spec/types/types.md), [operators](../spec/expressions/operators.md) and [control flow](../spec/statements/control-flow.md).

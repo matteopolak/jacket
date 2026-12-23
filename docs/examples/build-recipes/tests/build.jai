@@ -3,7 +3,7 @@
 #import "Process";
 #import "Extensions/Build_Profile";
 
-#run {
+#run,host {
     set_build_options_dc(.{ do_output = false });
 
     // Run the project's tests first; a failure stops the build.

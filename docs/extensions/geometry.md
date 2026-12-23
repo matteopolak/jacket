@@ -1,69 +1,60 @@
 # Geometry
 
-`#import "Extensions/Geometry"` provides shapes and the queries games ask about them: ray casts, overlaps, closest points, containment, bounding boxes and view-frustum tests. It builds on [Linear](linear.md) and shares its conventions: right-handed, column vectors and radians. Every shape is generic over its dimension (2 or 3) and element type (`float32` or `float64`).
+`Extensions/Geometry` has shapes and the questions games ask about them: ray casts, overlaps, closest points, containment, bounding boxes and view-frustum tests. It builds on [Linear](linear.md) and shares its conventions, and every shape is generic over dimension (2 or 3) and element (`float32` or `float64`).
 
 ```jai
+#import "Basic";
 #import "Extensions/Linear";
 #import "Extensions/Geometry";
 
-view := look_at_rh(Mat4, Vec3.{0, 2, 8}, Vec3.ZERO, Vec3.Y);
-proj := perspective_rh_zo(Mat4, radians(60.0), 1, 0.1, 100);
-inverse_view_proj, _ := inverse(proj * view);
+main :: () {
+    view := look_at_rh(Mat4, Vec3.{ 0, 2, 8 }, Vec3.ZERO, Vec3.Y);
+    projection := perspective_rh_zo(Mat4, radians(60.0), 1, 0.1, 100);
+    inverse_view_projection, _ := inverse(projection * view);
 
-ray := ray_from_ndc_zo(inverse_view_proj, Vec2.ZERO);
-hit, ok := raycast(ray, Aabb3.{Vec3.NEG_ONE, Vec3.ONE});
-frustum := frustum_zo(Frustum, proj * view);
-visible := classify(frustum, Sphere3.{Vec3.ZERO, 1}) != .OUTSIDE;
+    ray := ray_from_ndc_zo(inverse_view_projection, Vec2.ZERO);
+    hit, ok := raycast(ray, Aabb3.{ Vec3.NEG_ONE, Vec3.ONE });
+    print("% % %\n", ok, hit.distance, hit.normal);
+
+    frustum := frustum_zo(Frustum, projection * view);
+    print("%\n", classify(frustum, Sphere3.{ Vec3.ZERO, 1 }));
+    print("%\n", overlaps(Sphere3.{ .{ 0, 0, 0 }, 1 }, Sphere3.{ .{ 2, 0, 0 }, 1 }));
+}
 ```
 
-The module header in `stdlib/Extensions/Geometry/module.jai` is a longer tutorial with a picking example, and every procedure has a doc comment with a runnable example. To search many shapes, use [Spatial](spatial.md).
+```text
+true 7.115434 {0, 0, 1}
+INSIDE
+true
+```
+
+The module's header in `stdlib/Extensions/Geometry/module.jai` has a picking example, and every procedure a doc comment with one. To search many shapes, use [Spatial](spatial.md).
 
 ## Shapes
 
 | Type | What it is |
 | --- | --- |
-| `Aabb(N, T)` | axis-aligned box: `min` and `max` corners. A new one is empty |
-| `Sphere(N, T)`, `Circle` | `center` and `radius`; `Circle` is the 2D name |
+| `Aabb(N, T)` | axis-aligned box of `min` and `max` corners, empty by default |
+| `Sphere(N, T)`, `Circle` | `center` and `radius`, `Circle` being the 2D name |
 | `Capsule(N, T)` | a segment `a` to `b` swollen by `radius` |
-| `Obb(N, T)` | oriented box: `center`, `half_extents` and a rotation `axes` |
-| `Segment(N, T)` | `a` to `b` |
-| `Triangle(N, T)` | corners `a b c` |
+| `Obb(N, T)` | `center`, `half_extents` and a rotation `axes` |
+| `Segment(N, T)`, `Triangle(N, T)` | `a` to `b`; corners `a b c` |
 | `Ray(N, T)` | `origin` and a unit `direction` |
-| `Plane(N, T)`, `Line2` | `normal` and `offset`: the points where `dot(normal, p) - offset` is zero. `Line2` is the 2D name |
-| `Frustum_Of(T)` | six inward-facing planes: `LEFT RIGHT BOTTOM TOP NEAR FAR` |
-| `Hit(N, T)` | the result of a ray cast: `distance`, `point` and `normal` |
+| `Plane(N, T)`, `Line2` | `normal` and `offset`, the points where `dot(normal, p) - offset` is zero |
+| `Frustum_Of(T)` | six inward-facing planes, `LEFT RIGHT BOTTOM TOP NEAR FAR` |
+| `Hit(N, T)` | what a ray cast returns: `distance`, `point`, `normal` |
 
-Aliases follow Linear: `Aabb2`, `Aabb3`, `DAabb3` for `float64`, `Sphere3`, `Ray3`, `Frustum`, `DFrustum` and so on. Literals build values and `==` compares them.
+Names follow Linear (`Aabb2`, `Aabb3`, `DAabb3`, `Sphere3`, `Ray3`, `Frustum`, `DFrustum`), literals build values and `==` compares them.
 
 ## Ray casts
 
-`raycast(ray, shape, max_distance)` returns a `Hit` and whether the ray met the shape. It takes a sphere, box, oriented box, capsule, plane or triangle in 2D or 3D, a 2D segment and a frustum.
+`raycast(ray, shape, max_distance)` returns a `Hit` and whether the ray met the shape, for a sphere, box, oriented box, capsule, plane or triangle in 2D or 3D, a 2D segment and a frustum. The normal is a unit vector facing against the ray, and `distance` counts in lengths of `ray.direction`, so it's a distance when that's a unit vector. A ray starting inside a solid hits at distance 0 with a zero normal (`ray_interval` says where it leaves), grazing a box edge or a sphere's rim hits, a 2D triangle is solid whichever way it winds, while a 3D triangle, 2D segment and plane are flat and two-sided, a ray parallel to them missing even when it lies in them. An empty box or negative radius is never hit. Build rays with `ray_through(Ray3, from, to)` or from a screen point with `ray_from_ndc_zo` and `ray_from_ndc_no`, which take the inverse of `projection * view`, NDC y pointing up, so flip `ndc.y` once for Vulkan.
 
-- The normal is a unit vector that faces against the ray.
-- `distance` counts in lengths of `ray.direction`. It is a distance when the direction is a unit vector.
-- A ray that starts inside a solid hits at distance 0 with a zero normal. `ray_interval` gives where it leaves.
-- Grazing a box edge or a sphere's rim hits.
-- A 2D triangle is a solid region whichever way its corners run. A 3D triangle, a 2D segment and a plane are flat and two-sided.
-- A ray parallel to a plane, a 3D triangle or a 2D segment misses, even when it lies in it.
-- An empty box or a negative radius is never hit.
+## Overlaps, containment and distances
 
-Build rays with `ray_through(Ray3, from, to)`, or from a screen point with `ray_from_ndc_zo` and `ray_from_ndc_no`, which take the inverse of `projection * view`. NDC y points up. Vulkan's clip space points y down: flip `ndc.y` once.
+`overlaps(a, b)` takes most pairs of sphere, box, oriented box, capsule, segment, triangle and plane, in either order, listed in its doc comment, and an unsupported pair fails to compile saying so. Shapes are closed, so touching counts, and ones with a negative size, or the empty box, overlap nothing. Two 3D segments, or a segment and a box, triangle or plane, overlap only when they meet exactly, and `overlaps(a, b, tolerance)` also accepts them within that distance. `contains(shape, point)` tests a sphere, box, oriented box, capsule, 2D triangle or frustum, and `contains(outer, inner)` a box in a box. `closest_point(shape, p)`, `distance_to` and `distance_squared_to` work on a point, `closest_points(a, b)` and `distance_between` on two segments, parallel and zero-length ones included, and `barycentric(triangle, p)` gives the weights and whether `p` is inside, with `from_barycentric` going back.
 
-## Overlaps and containment
-
-`overlaps(a, b)` takes most pairs of sphere, box, oriented box, capsule, segment, triangle and plane, in either order. The doc comment on `overlaps` lists the pairs; an unsupported pair fails to compile with a message that says so.
-
-- Shapes are closed: touching counts.
-- Two 3D segments, or a segment and a box, triangle or plane, overlap only when they meet exactly. `overlaps(a, b, tolerance)` is true when the shapes overlap or are at most `tolerance` apart.
-- A shape with a negative size overlaps nothing, and the empty box overlaps nothing.
-
-`contains(shape, point)` tests a point against a sphere, box, oriented box, capsule, 2D triangle or frustum, and `contains(outer_box, inner_box)` tests a box.
-
-## What each query takes
-
-`2D` and `3D` mark the dimensions a query accepts. A shape with no mark is not taken.
-
-| Shape | `raycast` | `overlaps` | `contains` a point | `closest_point` | `bounds` | `classify` |
+| Shape | `raycast` | `overlaps` | `contains` | `closest_point` | `bounds` | `classify` |
 | --- | --- | --- | --- | --- | --- | --- |
 | Sphere, Capsule, Aabb, Obb | 2D, 3D | 2D, 3D | 2D, 3D | 2D, 3D | 2D, 3D | 3D |
 | Triangle | 2D, 3D | 2D, 3D | 2D | 2D, 3D | 2D, 3D | 3D |
@@ -71,31 +62,14 @@ Build rays with `ray_through(Ray3, from, to)`, or from a screen point with `ray_
 | Plane | 2D, 3D | 2D, 3D | | 2D, 3D | | |
 | Frustum | 3D | 3D | 3D | | 3D | |
 
-Why the gaps are there: a ray meets a 3D segment only by coincidence, so use a thin capsule. A 3D triangle and a plane are flat and hold no point. A frustum exists in 3D only, and a plane is the infinite case of everything, so it has no box.
+A ray meets a 3D segment only by coincidence, so use a thin capsule, flat triangles and planes hold no point, frustums are 3D only and a plane has no box because it's infinite.
 
-## Distances
+## Boxes and frustums
 
-- `closest_point(shape, p)` and `distance_to(shape, p)`, with `distance_squared_to` to skip the square root.
-- `closest_points(a, b)` and `distance_between(a, b)` for two segments, including parallel and zero-length ones.
-- `barycentric(triangle, p)` gives the weights of `a b c` and whether `p` lies inside, and `from_barycentric` goes back.
+`merge`, `intersection`, `inflate`, `center`, `size`, `half_extents`, `volume`, `surface_area`, `longest_axis` and `corner` work on boxes. `bounds(shape)` wraps a shape, `bounding_aabb(points)` a point set, `bounding_sphere(points)` gives a close but not minimal sphere and `transform(box, matrix)` the box around the transformed one, which grows under rotation, so use an `Obb` to stay tight. The empty box is the default, `is_empty` tests for it and `merge` into it wraps the first point.
 
-## Boxes
-
-- `merge`, `intersection`, `inflate`, `center`, `size`, `half_extents`, `volume`, `surface_area`, `longest_axis` and `corner`.
-- `bounds(shape)` wraps a sphere, oriented box, capsule, segment, triangle or box, and `bounding_aabb(points)` wraps a point set. `bounding_sphere(points)` is a close, not minimal, sphere.
-- `transform(box, matrix)` gives the box around the transformed box, which grows when it rotates. Use an `Obb` to stay tight.
-- The empty box is the default. `is_empty` tests for it and `merge` into it gives a box around the first point.
-
-## View frustums
-
-`frustum_zo(Frustum, view_proj)` is for depth 0 to 1 (WebGPU, Vulkan, Metal, Direct3D) and `frustum_no` for depth -1 to 1 (OpenGL). Planes are normalized, so `signed_distance` to one is in world units. A reverse-Z or infinite-far projection works as it is.
-
-`classify(frustum, shape)` returns `.OUTSIDE`, `.INTERSECTING` or `.INSIDE` for a sphere, box, oriented box, capsule, segment or triangle. It never reports a visible shape as outside, and keeps a few shapes near the frustum's corners that are not visible.
-
-- `frustum_corners(frustum)` gives the eight corners and whether they exist. A frustum with an infinite far plane has none, and `bounds(frustum)` then reaches infinity.
-- `fit_orthographic_zo(box, direction, up)` and `fit_orthographic_no` build the view-projection of a light looking along `direction` that just holds `box`, for depth 0 to 1 and -1 to 1. `fit_frustum(Frustum, box, direction, up)` gives its frustum.
-- `frustum_zo` and `frustum_no` take every projection Linear builds: perspective and orthographic, right- and left-handed, finite and infinite reverse-Z.
+`frustum_zo(Frustum, view_projection)` is for depth 0 to 1 (WebGPU, Vulkan, Metal, Direct3D) and `frustum_no` for -1 to 1 (OpenGL), taking any projection Linear builds, reverse-Z and infinite far included, with normalized planes, so `signed_distance` is in world units. `classify(frustum, shape)` returns `.OUTSIDE`, `.INTERSECTING` or `.INSIDE`, never calling a visible shape outside but keeping a few near the corners that aren't visible. `frustum_corners` gives the eight corners and whether they exist (an infinite far plane has none, and `bounds` then reaches infinity), and `fit_orthographic_zo(box, direction, up)`, `fit_orthographic_no` and `fit_frustum(Frustum, box, direction, up)` fit a light looking along `direction` to a box.
 
 ## Credits
 
-The closest-point-on-triangle tests follow Christer Ericson's *Real-Time Collision Detection*, the segment-triangle test is Moller-Trumbore, and transformed boxes use Arvo's method. See [Third-party material](../third-party.md) for every credit in the repository.
+The closest-point-on-triangle tests follow Christer Ericson's *Real-Time Collision Detection*, the segment-triangle test is Möller-Trumbore and transformed boxes use Arvo's method. See [Third-party material](../third-party.md).

@@ -1,32 +1,33 @@
 # jacket doc
 
-`jacket doc` writes the API reference for a Jai library as a static website. The site has one page per module and per item, a search index, and any extra Markdown pages the project lists. The standard library's site is one such library, set up in the root `jacket.toml`.
+`jacket doc` turns a Jai library into a static website: a page per module and per item, a search index, and whatever Markdown pages your project lists. The standard library's own site is built this way, from the root `jacket.toml`.
 
-Every doc-comment example gets a Run button that compiles and runs it in the browser with the playground's compiler build. Nothing `jacket doc` makes is committed. A release builds the site, attaches `jacket-docs-<version>.tar.gz` and deploys it to https://jacket.matteopolak.com.
+Every doc-comment example gets a Run button that compiles and runs it in the browser, and the site has a playground page of its own. You don't set anything up for this (no Node, no wasm build, no download), because the release archive already holds the compiler ([the playground's files](#the-browser-compiler)). Nothing `jacket doc` makes is committed: a release builds the site, attaches `jacket-docs-<version>.tar.gz` and deploys it to https://jacket.matteopolak.com.
 
-Writing docs and examples is in the [documenting chapter](../book/documenting.md). This page is the reference for the tool and for how the site is built.
+For how to write docs and examples, read the [documenting chapter](../book/documenting.md). This page is where you look up the tool and how the site is built.
 
 ```sh
-jacket doc                                  # the [doc] library of the nearest jacket.toml, else the standard library
+jacket doc                                  # the project you are in, or the standard library outside one
+jacket doc --stdlib                         # the standard library, from anywhere
 jacket doc path/to/my_lib                   # a module (folder with module.jai) or a folder of modules
 jacket doc --module String --module Basic   # just these, for a quick look
 jacket doc --check                          # build in memory and check links only
 ```
 
-Flags are in the [command-line reference](../reference/tools.md#documentation) and in [Command-line flags](#command-line-flags) below. Without `--runtime` the Run buttons are disabled, and hovering one says why.
+Flags are in the [command-line reference](../reference/tools.md#documentation) and in [Command-line flags](#command-line-flags) below. `--no-playground` builds the site without the playground, and then the Run buttons are disabled and hovering one says why.
 
-To view the output, serve it with a static server that finds `/api/Basic/print` in `api/Basic/print.html`. `python3 -m http.server` does not do that. These do:
+To look at the output you need a static server that finds `/api/Basic/print` in `api/Basic/print.html`. `python3 -m http.server` doesn't, and these do:
 
 ```sh
 npx serve target/out/doc
 python3 tools/dev/doc_serve.py        # in this repository
 ```
 
-Links are absolute from `--base-url`, so opening the files from disk won't style them.
+Links are absolute from `--base-url`, so opening the files straight from disk shows them unstyled.
 
 ## Settings: `[doc]` in `jacket.toml`
 
-`jacket doc` with no path documents the `[doc]` library of the nearest `jacket.toml`, looking up from the current folder. If there is none, it documents the bundled standard library with no settings. With a path, the nearest `jacket.toml` above it applies only if its `[doc]` is for that folder. Otherwise the site uses defaults. Paths and patterns are relative to the `jacket.toml`. Flags win over settings.
+`jacket doc` with no path documents the project: the nearest `jacket.toml`, looking up from the current folder. `[doc] path` names the library inside it, and without one the library is the project's folder, so a module or a folder of modules must be there. Outside a project, and with `--stdlib`, it documents the bundled standard library with no settings. With a path, the nearest `jacket.toml` above it applies only if its `[doc]` is for that folder. Otherwise the site uses defaults. Paths and patterns are relative to the `jacket.toml`. Flags win over settings.
 
 ```toml
 [doc]
@@ -47,7 +48,7 @@ site-name = "my_lib"                # og:site_name; default: name
 canonical-version = "1.4.0"         # other versions point their canonical here and get noindex
 theme = "doc-theme"                 # files that replace or extend the built-in theme
 files = ["install.sh"]              # published as they are at the site root (/install.sh); a name a page uses is an error
-console-files = ["docs/assets/readme/screens.md"]   # not published; its console blocks are run and checked, and `svg=` blocks written as images
+console-files = ["docs/assets/readme/screens.md"]   # not published; console blocks are run, `program=` blocks must still be in their program
 
 # Sidebar and index headings, in order. A module goes under the last category that matches
 # its folder; with none, modules are listed with no heading.
@@ -140,6 +141,30 @@ Book pages show the book's sidebar (Contents, then one open group per part) inst
 
 Each book page ends with plain text links (no box or background) to the page before and after it. They are labelled with those pages' titles and follow sidebar order: Contents, then the chapters as the contents file lists them. Contents has no previous link, and the last chapter has no next link. Other pages have none.
 
+### Specification
+
+`[doc.spec]` adds a second header link, after the book's, to the specification: a contents file and its pages, made like a book's and written under their own folder. It takes the same `file` and `name` (default `Specification`).
+
+```toml
+[doc.spec]
+file = "target/spec/README.md"   # the contents page, relative to jacket.toml
+name = "Specification"           # header link, sidebar heading and folder; default: Specification
+```
+
+The contents file lists the pages as a book's does: the first link to a local `.md` file on a list line is a page, and the `##` heading above it its part. The specification differs from a book in three ways:
+
+- Its sidebar groups are folded, and only the group of the page shown is open, so the sidebar stays as short as the list of parts.
+- A Jai block is an editor only when its fence says `editor`, so the fragments the specification shows are plain highlighted code and are never run.
+- A repeated heading gets `-1`, `-2` after its anchor, as on GitHub, so every heading of a page has its own link.
+
+A numbered reference is written `[\[1\]](#ref-1)` in the text and `1. {#ref-1} [source](url)` in the list at the page's end. `{#id}` at the start of an item is an anchor for `#id` links, and the site draws the number small and raised.
+
+The repository's specification is `docs/spec`. Its contents page, indexes and links to the sources are made when the site is built, so run `python3 tools/spec/build.py --out target/spec` first (see `tools/spec/build.py`). `jacket doc` stops with that pointer when the contents file is missing.
+
+### Breadcrumbs
+
+Every page below the top of a section, a book or the specification shows its place above its title: the section, the part or group it is listed under, then the page, as `Specification › Basics › defer`. The section and the part link to the contents page and to the part's heading on it; the page itself is not a link. API pages start with the `breadcrumb` name and go on with the module path and the item. A contents page, an overview and the front page have none. The site builds the trail from the sidebar, so a guide never writes it.
+
 ### Special blocks in guides
 
 **Before and after.** Two fences in a row, ```` ```jai before ```` then ```` ```jai after ````, render as one block split by a line ("Before", "After"). The block is stacked under 700px. Words after `after` are shown as the settings used: `indent-width=2` reads "After, with `indent-width = 2`".
@@ -155,7 +180,7 @@ Every Jai block on the site colours its names by what they are: types (`.t`), pr
 - **Checked blocks.** `jacket doc` type-checks each block's program and takes the class of every name the checker resolved. No code is generated or run, and blocks marked `no_run`, `ignore`, `skip_on(wasm)` or `compile_fail` are checked too. A block that does not compile keeps the names the checker got to.
 - **Which program.** A doc-comment example is checked as `jacket test` builds it. An editor block is its program. Any other block is checked as `jacket test` checks an example without a `main`: its `#import` and `#load` lines first, the rest as the body of `main`, with `Basic` imported.
 - **Speed.** Programs are checked 24 at a time, each as a module of one program, so the standard library is checked once per batch. A program the batch could not read is checked on its own. `--timings` reports this phase as `names`. `--check` skips it.
-- **Language server.** An editor block that ran under `--runtime` takes the language server's colours and inlay hints instead.
+- **Language server.** An editor block that ran under `--runtime` (the bundle under Node) takes the language server's colours and inlay hints instead.
 - **Declarations.** A struct, union or enum page colours a linked name by the kind of item it links to. Names declared directly in a struct or union body are fields, and in an enum body are members. Blocks the checker did not resolve get the same rules from the text around each name.
 - **Playground.** With a compiler bundle the playground asks its language server for the names of each `.jai` file (about 400 ms after you stop typing) and colours them the same way. Until the answer comes, and for a program the checker cannot read, a name keeps its syntax colour: nothing is guessed. Lines you did not edit keep their colours meanwhile.
 - **Not covered.** Source lines quoted in diagnostics and console output, library files opened read-only in the playground, and `.toml` and `.md` files are coloured from the text alone.
@@ -173,20 +198,21 @@ $ jacket test
 ```
 ````
 
-- **What runs.** `jacket` (this one), `jaic` and `cat`, without a shell. The folder of this `jacket` comes first on `PATH`, so a build program that runs `jacket test` runs the same one. Quotes group words, and `|`, `>`, `$` and globs are errors. Commands run in turn in `cwd=`, which is relative to the guide's folder (the guide's own folder without it). Stdout and stderr are merged in order, and colour is forced. `JAIC_PROGRESS=plain` is set, which gives the header, rows and verdict a terminal shows without the redrawn live line. `CI`, `NO_COLOR`, `JAIC_DIAGNOSTICS` and `COLUMNS` are unset, except that `svg=` and `unicode` blocks set `JAIC_DIAGNOSTICS=unicode`. Files the commands make are removed afterwards. Changing a file that was there is an error.
-- **Comparing.** Line ends, trailing spaces and blank lines at the end are ignored. Times (`12 ms`, `0.21 s`) match any time. A header keeps only its name, and a build's phase rows and `toolchain` row are not compared, since which of them show depends on how long each took. The diff names the guide's line.
+- **What runs.** `jacket` (this one), `jaic` and `cat`, without a shell. The folder of this `jacket` comes first on `PATH`, so a build program that runs `jacket test` runs the same one. Quotes group words, and `|`, `>`, `$` and globs are errors. Commands run in turn in `cwd=`, which is relative to the guide's folder (the guide's own folder without it). Stdout and stderr are merged in order, and colour is forced. `JAIC_PROGRESS=plain` is set, which gives the header, rows and verdict a terminal shows without the redrawn live line. `CI`, `NO_COLOR` and `COLUMNS` are unset. The commands run as on a UTF-8 terminal: `LC_ALL` and `LANG` are `en_US.UTF-8`, `TERM` is `xterm-256color` and `JAIC_DIAGNOSTICS=unicode`, since the pipe is not a terminal and the glyphs are chosen outright. Files the commands make are removed afterwards. Changing a file that was there is an error.
+- **Comparing.** Line ends, trailing spaces and blank lines at the end are ignored. Times (`12 ms`, `0.21 s`) match any time. The result rows of `jacket test` match in any order, since tests run at once. A header keeps only its name, and a build's phase rows and `toolchain` row are not compared, since which of them show depends on how long each took. The diff names the guide's line.
+- **Installed layout.** The commands run from a folder that holds `jacket`, `jaic` and `stdlib/` side by side, with no `JAIC_STDLIB`, so a capture is what a user of an installed jacket sees. A command that prints a `toolchain` row for a checkout's library or a development build is an error.
 - **Colours.** The Markdown holds plain text. What the commands printed, escapes and all, is kept beside the guide in `<guide>.console.json`. The site renders its SGR colours (bold, dim, the 16 colours) as `ansi-*` spans under a "Terminal" caption. A block whose capture is missing or stale is an error and renders as plain text. A capture is stale when its text or its colours differ from what the commands print now. Colours never come from guessing.
+- **Failures and warnings.** A guide shows what works, so a command that exits with a non-zero status, ends in a `failed` verdict or prints an `error:` line is an error, and so is output with a `warning` diagnostic. A block that shows one on purpose says so: ```` ```console cwd=... fails ```` for a failing command, `warns` for a warning (both can be given). A block that says `fails` or `warns` must show one, so the word cannot outlive the failure. A `cache` block is not run again, so its text is held to the same rule. Mark a block only when the text around it explains the failure or warning.
 - **`cache`.** A ```` ```console cwd=... cache ```` block is run only when its capture is missing or no longer matches its text, so `jacket doc` keeps what it printed once. Use it for output that depends on the machine: timings, installed cross tools, the toolchain cache. To run one again, edit its text or delete its capture.
+- **`seed=FROM:TO`.** A block can have files placed in its folder before its commands run, and removed after: `FROM` is a file relative to the guide's folder, `TO` a path relative to `cwd=`, and folders on the way are made. Use it for a file several blocks need, such as a bench baseline, so it is committed once. A target that already exists is an error. A block can have several.
 - **Versions.** A `jaic X.Y.Z` in a block is compared as the same whatever the number. Pages and images show the version of the `jacket` that builds them, and `jacket doc --check` reports a guide or image that shows another one. `--accept` updates them without running a command, so a release needs no cross tools.
 - **`jacket doc --accept`** writes what the commands printed into the guides and the captures. A block whose text still matches, apart from times, is left alone.
-- **`unicode`.** Runs the block as on a UTF-8 terminal, so its output has the Unicode glyphs (`❯ ✓ ×`) and not the ASCII ones a pipe gets. A block with `svg=` does too.
 - **`svg=NAME`.** Also writes the block's capture as `NAME.svg` beside the guide, for pages that can't show the site's colours, such as the README.
-  - The commands run as on a UTF-8 terminal (`JAIC_DIAGNOSTICS=unicode`), so the image shows the Unicode glyphs and not the ASCII ones a pipe gets.
   - The text stays text, and the 16 colours follow the terminal palette.
   - A `prefers-color-scheme` rule switches between a light and a dark palette. Each colour is at least 4.5:1 against its background, checked by a unit test.
   - The image paints its own background, so it reads on a page of either scheme.
   - A missing or stale image is an error. `jacket doc --accept` writes it.
-  - Blocks that are not in a published guide go in a file listed in `[doc] console-files`. `docs/assets/readme/screens.md` is the README's, and the folders it runs in are `docs/examples/readme/`.
+  - Blocks that are not in a published guide go in a file listed in `[doc] console-files`. `docs/assets/readme/screens.md` is the README's, and the folders it runs in are `docs/examples/readme/`. A file listed there also has its `program=` blocks checked, as a published page does.
 - **`world=FOLDER`.** Runs the block against offline git hosts, for `jacket dep`.
   - `FOLDER` is relative to the guide's folder. It holds `<host>/<owner>/<name>/`, each with a `releases` file and a folder per tag with the files at that release. The `releases` file has one `tag age` line per release, oldest first (`v1.3.0 20h`).
   - The block runs in a copy of its `cwd=` folder that is a fresh git repository, so `jacket dep add` changes only the copy.
@@ -205,13 +231,13 @@ On a book page, every ```` ```jai ```` fence is an editor block. On other pages,
 
 An editor block is a whole program with a `main`. It runs as written, with nothing added. It shows the code with the floating tools, and an output pane under the code.
 
-**Line numbers.** Every code block of more than one line shows line numbers, except shell sessions, console output, diagnostics and plain text. Editor blocks number their lines beside the code, and the numbers follow the text as it is edited, and the gutter is hidden while the code is one line. A block that cannot run (a build without `--runtime`, or a skipped fence) is numbered like the blocks below. Other blocks (Learn pages, the language reference, tools pages and API examples) have one `<span class="ln">` per line, and `site.css` draws each number as generated content in the span's padding. A wrapped line keeps its number on its first row, and selecting or copying never includes the numbers. They need no JavaScript. `example::numbered` decides which blocks are numbered.
+**Line numbers.** Every code block of more than one line shows line numbers, except shell sessions, console output, diagnostics and plain text. Editor blocks number their lines beside the code, and the numbers follow the text as it is edited, and the gutter is hidden while the code is one line. A block that cannot run (a build with `--no-playground`, or a skipped fence) is numbered like the blocks below. Other blocks (Learn pages, the language reference, tools pages and API examples) have one `<span class="ln">` per line, and `site.css` draws each number as generated content in the span's padding. A wrapped line keeps its number on its first row, and selecting or copying never includes the numbers. They need no JavaScript. `example::numbered` decides which blocks are numbered.
 
 **Language server in the page.** An editor block shows these as soon as the page loads, with no server running: line numbers, the error underlines and gutter icons that the playground draws, the server's colours for names, its inlay hints and its hover text.
 
 - `jacket doc --runtime` collects them while it runs each block, by asking `engine.lsp`. What ships equals what the live server says about the unedited text.
 - A block with diagnostics carries them in `data-marks` on its `figure.ex` as `[line, char, endLine, endChar, severity, message]` tuples. Blocks with none carry nothing.
-- Names are coloured in the HTML by their semantic token type. Without `--runtime`, the type checker colours them ([Name colours](#name-colours)).
+- Names are coloured in the HTML by their semantic token type. Without `--runtime` the type checker colours them ([Name colours](#name-colours)).
 - Hints are empty `<span class="ih" data-ih="label">` elements, drawn by CSS. They stay while the editor has focus. The textarea has no hints, so the editor draws the selection from the code and places a click into code with hints itself.
 - Hover text goes into the block's `examples/<id>.json` as `hovers: {texts, at: [line, char, length, text index]}`.
 - Hovers on the unedited text read the shipped data and start no server.
@@ -228,9 +254,11 @@ An editor block is a whole program with a `main`. It runs as written, with nothi
 - The "N more above" and "N more below" bars show 20 more lines at a time. An edit is kept, with the new lines around it.
 - Run, the build-time run, the language server and the playground link all use the whole program, with the shown lines replaced by the editor's text.
 - Blocks that show parts of one file run it once while building.
+- `jai fragment program=NAME` shows lines of any file the same way, for code that is not a program with a `main` (a build program, a module, a test file). The block is not run and has no editor. Its lines must be consecutive lines of the file that appear there once, or the build stops with the block's file and line, so the page cannot drift from the example its captures run. The page shows the file's path under `examples/`, without the chapter's folder, above the code.
+- A block does not name its file in a first line comment (`// calc/build.jai`). That is an error; use `program=`.
 - `docs/book/calculator/<chapter>.jai` holds the calculator as each chapter leaves it. `<chapter>-<n>.jai` holds a version from partway through, and `fails/<chapter>.jai` a version that a `compile_fail` block shows, which the linter skips.
 
-**Run while building.** `jacket doc` runs every editor block before it renders, with the engine that tests examples (`--runtime`: the bundle under Node; otherwise `jaic -interp -os wasm`). It writes what the block printed into the pane: the text, or a muted "No output".
+**Run while building.** `jacket doc` runs every editor block before it renders, with the engine that tests examples (`--runtime`: the bundle under Node; otherwise `jaic -interp -os wasm`, which needs no Node). It writes what the block printed into the pane: the text, or a muted "No output".
 
 - A status icon in the pane's corner is a check (tooltip "Ran"), or a red cross and a red edge for a failure ("Failed").
 - Compiler messages are coloured as diagnostics, and the numbered source lines in them as Jai code.
@@ -239,14 +267,14 @@ An editor block is a whole program with a `main`. It runs as written, with nothi
 - A block marked to fail that runs is an error too.
 - A block without a `main` is an error that asks for `fragment`.
 
-**Not run.** `skip_on(wasm)` (code the browser can't run: files, threads, sockets), `no_run` and `ignore` show the block with a disabled Run button that says why, and no pane. To show such a program's output, use a `console` block that runs it from `docs/examples/`. `--check` and `--no-test-examples` run nothing, and the panes wait for Run.
+**Not run.** `skip_on(wasm)` (code the browser can't run: files, threads, sockets), `no_run` and `ignore` show the block with a disabled Run button that says why, and no pane. To show such a program's output, use a `console` block that runs it from `docs/examples/`. `--check` runs the editor blocks and fails as a build does. `--no-test-examples` runs nothing, and the panes wait for Run.
 
 **In the page.**
 
 - The editor is made when the pointer comes over the code, on a touch, or when the code gets focus. It is a focusable block labelled "Example code, editable". The compiler loads on the first Run.
 - Run, or <kbd>Ctrl</kbd>+<kbd>Enter</kbd> in the editor, replaces the pane with the reader's own run. The old output stays, dimmed, with a spinner in the corner while it compiles. The pane then eases to its new height (at once under `prefers-reduced-motion`).
 - Workspace files in a message are named relative to the workspace (`main.jai:4:18`).
-- Without `--runtime`, Run is disabled and the panes keep the build's output.
+- With `--no-playground`, Run is disabled and the panes keep the build's output.
 - The pane is a `role="status"` region.
 
 ## Doc-comment examples
@@ -269,8 +297,8 @@ A build runs every example that has a Run button and fails if one fails.
 
 - Each runs as the exact program the page sends, for the `wasm` target, with the `// test:` header of the module's `module.jai` applied as `jacket test` does.
 - Each is stopped at its own `timeout(n)`, or after 60 s without one.
-- Without `--runtime`, examples run in `jaic -interp -os wasm`, three at a time.
-- With `--runtime`, they run in the bundle's own `engine.mjs` under Node, which is what the browser loads. `--runtime` is an error when `node` is not on `PATH` and when the library has extra import folders.
+- By default and with `--no-playground`, examples run in `jaic -interp -os wasm`, three at a time.
+- With `--runtime`, they run in the bundle's own `engine.mjs` under Node, which is what the browser loads. `--runtime` is an error when `node` is not on `PATH` and when the library has extra import folders. Only a `--runtime` bundle you built yourself uses Node.
 - Neither engine is picked by what happens to be installed.
 - For a library other than the standard library, the library's own `.jai` files go to the compiler below `modules/` beside each example, both in the test and in the site (`runtime/modules.json`).
 - Mark an example that can't run in a browser (threads, sockets, files, native libraries) `skip_on(wasm)` or `skip_on(.WASM, reason = "...")`. A whole module goes in its `// test:` header.
@@ -303,8 +331,9 @@ A module and its items share a name (`api/Tls.html`, `api/Tls/Thing.html`). Char
 | `<pages_title>/<page>.html` | the `[[doc.page]]` pages |
 | `<section>.html`, `<section>/<heading>.html` | a `[[doc.section]]`: its overview and one page per `###` |
 | `<book>.html`, `<book>/<chapter>.html` | the `[doc.book]`: its contents page and chapters |
+| `<spec>.html`, `<spec>/<page>.html` | the `[doc.spec]`: its contents page and pages |
 | `examples/<id>.json` | the parts of each example's program, for Run and the playground link |
-| `runtime/`, `runtime.json` | the browser compiler (`--runtime`) and where pages look for it |
+| `runtime/`, `runtime.json` | the browser compiler and where pages look for it |
 | `assets/` | `site.css`, `site.js`, `run-worker.js`, `icons.svg` (the icon sprite), `categories.css`, `favicon.svg`, the logo, the social image. Pages link the CSS, scripts and sprite with `?v=<content hash>`, so they can be cached for a long time |
 | `404.html` | search and the module list; links are absolute from `--base-url`, so it works at any depth |
 | `sitemap.xml`, `robots.txt` | with `[doc] url` only; past 50,000 URLs or 50 MB, `sitemap.xml` is an index of `sitemap-1.xml`, … |
@@ -318,17 +347,19 @@ A module and its items share a name (`api/Tls.html`, `api/Tls/Thing.html`). Char
 - `prelude/` is a module page too. Every program imports it, so the page says so instead of showing an `#import` line.
 - When the path is itself a module, its id is the folder name, and the modules inside it are `name/sub`.
 
-The library's own folder is passed to `jaic` as `-import_dir`, so its modules can import each other. The nearest `jacket.toml`'s `[project] import_path` follows, as for `jacket build` and `jacket test`. Then come any flags after `--`:
+The library's own folder is passed to `jaic` as `-import_dir`, so its modules can import each other. The nearest `jacket.toml`'s `[project] import-path` follows, as for `jacket build` and `jacket test`. Then come any flags after `--`:
 
 ```sh
 jacket doc lib -- -import_dir vendor
 ```
 
+The libraries jacket builds are found as `jacket build` finds them: run `jacket dep sync` first. Examples run as they would in the browser, where such a library's procedures cannot be called: mark an example that calls one `skip_on(wasm)`. A top-level `#insert` can use the library's constants and types, but compile-time code cannot call its procedures. The same holds for any foreign procedure: the build runs no foreign code, and the page of an `#insert` that calls one says so.
+
 Relative paths are read from the current folder. Every `jaic` run of the build takes these flags: the model, the wasm check and the interpreter that tests examples. Put only import folders there. A `-os` or `-cpu` would fight the wasm check. The model finds imports through those folders and then the standard library, so a type from another module of the library links to its page.
 
 ### Module pages
 
-- **Module parameters.** Each `#module_parameters` of the module's files becomes a "Module parameters" section before the items. It shows name, type, default, and the doc comment above or after the parameter. Put one parameter per line so each has its own comment. Names in the type and default link to what they resolve to. `jaic -doc_gaps` does not count them. Declarations in a `#module_parameters` body (an enum a parameter's type needs) are ordinary items, and `#scope_file` or `#scope_module` inside the body hides them as at the top level.
+- **Module parameters.** Each `#module_parameters` of the module's files becomes a "Module parameters" section before the items. It shows name, type, default, and the doc comment above or after the parameter. Put one parameter per line so each has its own comment. Names in the type and default link to what they resolve to. `jaic -doc_gaps` lists the module's own, not those of a module it re-exports. Declarations in a `#module_parameters` body (an enum a parameter's type needs) are ordinary items, and `#scope_file` or `#scope_module` inside the body hides them as at the top level.
 - **Native bindings.** A file that exports a top-level `#foreign` procedure mirrors a native API.
   - Files under `internal/` don't count. `#intrinsic` or `#compiler` procedures never make a file a binding. Private native helpers under `#scope_file` or `#scope_module` don't mark the API as foreign. A procedure with a body in such a file is not a binding.
   - The module page lists a binding file's declarations in the usual sections after the module's own items, with a "Foreign" badge, and each gets an item page.
@@ -410,7 +441,7 @@ Search is a modal dialog opened by the search button, `/` outside text fields, o
 
 ## Playground
 
-Every site has a page at `playground` (`playground.html`). The header's Playground link and every example's "open in playground" link go to it. `[doc] playground` or `--playground-url` replaces them with another address. The page is still written. Without `--runtime` the page says how to build a bundle, and example links are left out. The `jacket` binary never needs Node: `--runtime` only copies files.
+Every site has a page at `playground` (`playground.html`). The header's Playground link and every example's "open in playground" link go to it. `[doc] playground` or `--playground-url` replaces them with another address. The page is still written. With `--no-playground` the page says it was built without the playground, and example links are left out. `jacket doc` never needs Node to build a playground site.
 
 The page loads `runtime.json`, starts `assets/run-worker.js` and keeps the compiler warm in it.
 
@@ -443,13 +474,23 @@ The last code and options are kept in `localStorage` (`jacket-playground`) and u
 
 ### The browser compiler
 
-`runtime.json` names the files of the browser compiler: `engine`, `wasm`, `formatter` (the jaifmt driver) and `examples` (the playground's index). They come from the bundle that `tools/browser/build_scripting_wasm.py --release --output <dir>` writes ([browser build](../maintainers/browser-bundle.md)).
+`runtime.json` names the files of the browser compiler: `engine`, `wasm`, `formatter` (the jaifmt driver) and `examples` (the playground's index). `jacket doc` copies them, with `THIRD_PARTY_RUST.txt` (the licences of the Rust code in `jai_wasm.wasm`) and every example file the index lists, into `runtime/`. A site that already hosts the compiler can drop the copy and edit `runtime.json`. The site never loads the compiler from another host.
 
-`--runtime <dir>` copies `jai_wasm.wasm`, `engine.mjs`, `jaifmt-playground.jai`, `examples.json` and every example file the index lists into `runtime/`. It fails with the build command when one is missing. A site that already hosts the compiler can drop the copy and edit `runtime.json`. The site never loads the compiler from another host.
+**Where the files come from.** A release archive holds the browser compiler in `playground/`, beside `jacket` and `stdlib/`, and `jacket doc` copies it into every site. It finds the folder the way `jaic` finds `stdlib/`: next to the real executable, after following links (a Homebrew `bin/` link included). Nothing is downloaded and no network is used.
+
+If `playground/` is missing or incomplete, which means a broken install, `jacket doc` stops and names the folder it expected. Reinstall jacket, or pass `--no-playground` to build the site without it. It never builds a site without the playground unless you ask.
+
+**In a checkout.** A `jacket` built from the repository has no `playground/` beside it. It uses `target/doc-runtime` of the checkout it was built from, and builds it there with `tools/browser/build_scripting_wasm.py --release` when it is missing (several minutes, the first time only; it needs `python3` and the pinned Rust toolchain with `rustup target add wasm32-unknown-unknown`). Delete `target/doc-runtime` to rebuild after changing the compiler.
+
+`jacket doc --check` writes no site, so it never looks for the files.
+
+**Your own bundle.** `--runtime <dir>` copies a bundle you built (`tools/browser/build_scripting_wasm.py --release --output <dir>`, see the browser build) instead, and tests the examples in its own `engine.mjs` under Node. It fails with the build command when a file is missing, `THIRD_PARTY_RUST.txt` included. The licence exception for documentation sites covers the released compiler only: a site that carries a compiler you modified has to offer its source.
 
 ## Publishing
 
-The standard library site is served by GitHub Pages at https://jacket.matteopolak.com. `.github/workflows/docs-pages.yml` builds it with `jacket doc --base-url / --version <version> --source-ref <tag> --runtime <bundle>`:
+You can publish a site under any license: the [license exception](../license.md) covers the browser compiler and the other files `jacket doc` adds, as long as you leave the compiler unmodified and keep its third-party notices.
+
+The standard library site is served by GitHub Pages at https://jacket.matteopolak.com. `.github/workflows/docs-pages.yml` builds it with `jacket doc --base-url / --version <version> --source-ref <tag> --runtime <bundle>` (a bundle it builds in the same job, so the examples are also tested in the compiler the site ships):
 
 - A release calls it from its `docs` job, which also attaches `jacket-docs-<version>.tar.gz`. The release's `pages` job deploys the site once the release is published, for the current release only.
 - A manual run builds a tag or branch and deploys it. The default is the latest release tag, and a branch build shows the branch name as its version. To ship a site fix before the next release, build `main` with the release's version and Source links:
@@ -486,7 +527,8 @@ Never deploy a development branch over production to check.
 | --- | --- | --- |
 | `--out` | `out/doc` in the [output folder](output-folder.md) | replaced each run, only if `jacket doc` made it |
 | `--base-url` | `/` | where the site is served, with both slashes |
-| `--runtime` | none | folder with `jai_wasm.wasm` and `engine.mjs` |
+| `--no-playground` | off | build without the playground |
+| `--runtime` | none | a bundle you built, with `jai_wasm.wasm` and `engine.mjs`, in place of the released one |
 | `PATH` | `[doc] path`, else the stdlib | the library to document |
 | `--name`, `--logo`, `--icon`, `--repo`, `--playground-url` | the `[doc]` setting, else none | override `[doc]` |
 | `--version` | none | the header's version; also turns on `since` labels |

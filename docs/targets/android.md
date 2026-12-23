@@ -1,61 +1,28 @@
 # Android
 
-`jaic` builds for Android on arm64 (`aarch64-linux-android`) and x86-64 (`x86_64-linux-android`). `jacket build --target android` makes a debug-signed APK with both.
+`jacket build --target android` turns a project into an APK holding a native library for arm64 and one for x86-64, signed with the Android debug key so that it installs straight away. There is no Java or Kotlin in it: the app is a single `NativeActivity` that loads your library.
 
-## API level
+## The SDK and NDK
 
-Programs target Android API level 24 (Android 7.0). It is the oldest level the NDK still supports and it has the C library calls the standard library uses. The APK declares 24 as its minimum. `jaic` refuses another level in a target name.
+You need the Android SDK, the NDK and a JDK, version 17 or newer. The SDK supplies `aapt2`, `zipalign`, `apksigner` and the platform's `android.jar`, the NDK's clang links the program, and the JDK makes the debug key in `~/.android/debug.keystore` if you don't have one yet. jacket looks for the SDK in `ANDROID_HOME` (or `ANDROID_SDK_ROOT`) and the NDK in `ANDROID_NDK_HOME` (or `ANDROID_NDK_ROOT`), and stops with the command to install what's missing.
 
-## Set up
+On Linux x86-64 a script in the repository downloads the versions jacket is tested with, checks them against their published hashes and prints the variables to set:
 
-You need the Android SDK and NDK. Install them with Android Studio, or with `sdkmanager`:
+```sh
+python3 tools/ci/install_android_sdk.py ~/android-sdk
+```
+
+Elsewhere, Android Studio or `sdkmanager` can install the same things:
 
 ```sh
 sdkmanager "platform-tools" "build-tools;35.0.0" "platforms;android-35" "ndk;27.2.12479018"
 ```
 
-Then tell the tools where they are:
+## The app
 
-| Variable | Meaning |
-| --- | --- |
-| `ANDROID_NDK_HOME` | The NDK folder. `ANDROID_NDK_ROOT` is read when it is not set. |
-| `ANDROID_HOME` | The SDK folder. `ANDROID_SDK_ROOT` is read when it is not set. |
+An app starts from `Extensions/Android_App`, which you give the procedure to run. This is the sample in `examples/android-hello`, shortened:
 
-The NDK's clang and lld link the program against its sysroot. If the NDK is missing the build fails and says how to install it. Nothing falls back to a host compiler.
-
-The SDK needs `build-tools` (`aapt2`, `zipalign`, `apksigner`) and a `platforms/android-N` folder with `android.jar`. The debug key is `~/.android/debug.keystore`; it is made with `keytool` when it does not exist.
-
-## Build
-
-```sh
-jacket build --target android
-```
-
-This builds `lib<name>.so` for each ABI with `jaic -os android -shared`, then packs, aligns and signs `target/out/android/<profile>/<name>.apk`. The app id is `dev.jacket.<name>`.
-
-Put an `android/` folder next to `jacket.toml` to change the package:
-
-- `android/AndroidManifest.xml` replaces the generated manifest (a single `NativeActivity` that loads your library).
-- `android/res/` is compiled with `aapt2` and added.
-- `android/assets/` is packed as the app's assets; read them with `AAssetManager`.
-
-Use `jaic` directly for one library: `jaic -os android -cpu arm64 -shared -exe libapp.so main.jai`.
-
-## App Bundle
-
-```sh
-jacket build --target android --bundle
-```
-
-This also writes `target/out/android/<profile>/<name>.aab`, next to the APK, for stores that take a bundle. It holds one module, `base`, with the manifest, resources, assets and both libraries, laid out as the [bundle format](https://developer.android.com/guide/app-bundle/app-bundle-format) says. It needs `jarsigner` from a JDK (the same JDK that makes the debug key) and signs with the debug key. Upload a bundle signed with your own key to a store; this one is for testing, with [`bundletool`](https://github.com/google/bundletool/releases): `bundletool validate --bundle=hello.aab` accepts it and `bundletool build-apks` makes a split for each CPU. The manifest carries `versionCode` 1 and `versionName` 1.0, which a bundle needs.
-
-`jacket check --target android` type-checks for Android (`-os android`) without an SDK or NDK.
-
-## The program
-
-`Extensions/Android_App` starts a native activity. Import it with the procedure to run:
-
-```jai
+```jai fragment
 #import "Basic";
 App :: #import "Extensions/Android_App"(MAIN = app_main);
 
@@ -64,12 +31,46 @@ app_main :: () {
 }
 ```
 
-The procedure runs on its own thread with a context and temporary storage. When it returns, the activity finishes. `print` and `log` write to logcat. It also waits for the window, reads assets and writes to the log ([docs](../extensions/android-app.md)); `Android` holds only the NDK bindings. A full sample is in `examples/android-hello`.
+There is no `main`. The module provides the entry point Android calls and runs your procedure on a thread of its own, and when the procedure returns the activity finishes. `print` and `log` go to logcat under the tag `jai`. [Android_App](../extensions/android-app.md) has the procedures for the window and the app's assets. The sample goes on to create an OpenGL ES context with `Android/EGL` and clear the screen to red with `Android/GLES`. Those modules, like `Android` and `Android/AAudio`, are [generated bindings](../maintainers/tools/native-bindings.md) to the NDK.
 
-## Run
+## Building
+
+In the sample's folder:
+
+```sh
+jacket build --target android
+```
+
+```text
+  building   arm64-v8a (arm64)
+  building   x86_64 (x64)
+  apk        target/out/android/debug/hello.apk
+```
+
+`--release` builds an optimized APK into `target/out/android/release`. The file is named after the project, and the app's id is `dev.jacket.` followed by that name, in lower case and with anything but letters and digits turned into `_`. It runs on Android 7.0 (API level 24) and later, and `jaic` refuses a target that names another level.
+
+An `android` folder beside `jacket.toml` changes what goes into the package. `android/res` is compiled with `aapt2`, `android/assets` is packed as the app's assets, and `android/AndroidManifest.xml` replaces the generated manifest. A manifest of your own has to name your library, `hello` here, in the activity's `android.app.lib_name`.
+
+The APK is signed with the debug key and no other, so sign it again with your own before giving it to anyone. `--bundle` also writes an [Android App Bundle](https://developer.android.com/guide/app-bundle/app-bundle-format) beside the APK, for stores that take one. It is signed with the same key, using the JDK's `jarsigner`, and carries `versionCode` 1 and `versionName` 1.0.
+
+To type-check for Android on a machine without the SDK or NDK, use `jacket check --target android`. For one library without any packaging, ask `jaic`:
+
+```sh
+jaic -os android -cpu arm64 -shared -exe libapp.so main.jai
+```
+
+## Running it
+
+`jacket run` doesn't start Android apps. Install the APK with `adb` and read what it logs:
 
 ```sh
 adb install -r target/out/android/debug/hello.apk
 adb shell am start -n dev.jacket.hello/android.app.NativeActivity
 adb logcat -s jai
+```
+
+Without a device, the script the repository's CI uses boots a headless emulator, installs the sample, waits for its log lines and checks a screenshot for the red frame. It needs `/dev/kvm` to be quick; on the emulator's software CPU booting takes tens of minutes.
+
+```sh
+tools/ci/android_emulator_smoke.sh examples/android-hello/target/out/android/debug/hello.apk
 ```

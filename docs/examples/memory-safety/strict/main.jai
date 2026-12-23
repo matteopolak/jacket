@@ -1,12 +1,16 @@
 #import "Basic";
+#import "calc";
 
-show :: (verbose: bool) {
-    names: [..] string;
+main :: () {
+    lines := string.["1 + 2", "depth * 2"];
+    failed: string;
 
-    array_add(*names, "ada");
-    first := *names[0];
+    for lines {
+        _, error := calculate(it, .[], .[],, allocator = temp);
+        if error failed = error;
 
-    if verbose array_add(*names, "grace");
+        reset_temporary_storage();
+    }
 
-    print("%\n", first.*);
+    if failed print("%\n", failed);
 }

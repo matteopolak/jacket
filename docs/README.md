@@ -10,14 +10,14 @@ New to Jai or Jacket? Install it ([install channels](tools/install.md)) and read
 
 ## The language
 
-- [Language reference](language/index.md): one page per topic, each citing the public source of its rules.
-- [Compile-time execution](language/compile-time-execution.md), [the compiler interface](language/compiler-interface.md) and [build programs](language/build-system.md).
+- [Language reference](spec/): one page per topic, each citing the public source of its rules.
+- [Compile-time execution](spec/compile-time/compile-time-execution.md), [the compiler interface](spec/compile-time/compiler-interface.md) and [build programs](spec/modules/build-system.md).
 - Additions of `jaic`: [float constants](extensions/float-locals.md) and [distinct integer types](extensions/distinct-from.md).
 - [Code, video and post sources](sources/README.md) that the reference cites.
 
 ## Tools
 
-- [`jacket`](tools/jacket.md) and its [`jacket.toml`](tools/jacket.md#jackettoml), [build profiles](tools/build-profiles.md) ([in a metaprogram](extensions/build-profile.md)), the [output folder](tools/output-folder.md), [dependencies](tools/dependencies.md) and the [update notice](tools/update-notice.md).
+- [`jacket`](tools/jacket.md) and its [`jacket.toml`](tools/jacket.md#jackettoml), [build profiles](tools/build-profiles.md) ([in a metaprogram](extensions/build-profile.md)), the [output folder](tools/output-folder.md), [dependencies](tools/dependencies.md), [library recipes](tools/recipes.md) and the [update notice](tools/update-notice.md).
 - [`jaic` command line](tools/cli.md), [diagnostics](tools/diagnostics.md), [stack traces](tools/stack-traces.md), [debugging compile-time code](tools/debugging-compile-time-code.md), [compile-time limits](tools/compile-time-limits.md) and [doc comments](tools/doc-comments.md).
 - [`jacket test`](tools/jacket-test.md), [`jacket bench`](tools/jacket-bench.md), [`jacket doc`](tools/jacket-doc.md) and [`jacket migrate`](tools/jacket-migrate.md).
 - [`jaifmt`](tools/jaifmt.md) ([settings](tools/jaifmt-rules.md)) and [`jailint`](tools/jailint.md).
@@ -33,18 +33,13 @@ The [command-line reference](reference/tools.md) lists every flag and environmen
 
 ## Targets
 
-[Targets and native builds](targets/README.md) covers [Windows](targets/windows.md), [Android](targets/android.md), [WebAssembly](targets/wasm-target.md), [embedded boards](targets/embedded.md), [other targets](book/other-targets.md), [toolchain discovery](targets/toolchain-discovery.md), [sanitizers](targets/sanitizers.md), [debug information](targets/debug-info.md) and [debugger visualizers](targets/debugger-visualizers.md).
+[Targets and native builds](targets/README.md) covers [Windows](targets/windows.md), [Android](targets/android.md), [iOS](targets/ios.md), [Steam Deck](targets/steam-deck.md), [WebAssembly](targets/wasm-target.md), [embedded boards](targets/embedded.md), [other targets](book/other-targets.md), [toolchain discovery](targets/toolchain-discovery.md), [sanitizers](targets/sanitizers.md), [debug information](targets/debug-info.md) and [debugger visualizers](targets/debugger-visualizers.md).
 
 ## Standard library and extensions
 
 - The [API reference](https://jacket.matteopolak.com) documents every module of `stdlib/`.
 - [Extensions](extensions/README.md): one page per module that only Jacket has, and [how they are organized](extensions/organization.md).
 - [PostgreSQL](postgres/README.md): the client, typed queries, the ORM, schemas and migrations.
-- How parts of the standard library behave: [default allocator](stdlib/default-allocator.md), [memory debugger](stdlib/memory-debugger.md), [float conversion](stdlib/float-conversion.md), [MeowHash input safety](stdlib/meow-hash-safety.md), [ICO files](stdlib/ico-files.md), [GetRect default font](stdlib/getrect-default-font.md), [Simp text](stdlib/simp-text.md), [reactive UI](stdlib/ui-reactive.md) and [Android APK signing](stdlib/android-apk-signing.md).
-
-## Examples
-
-- [The game engine](engine.md): a 3D engine and editor in Jai (`examples/engine`), native and in the browser.
 
 ## Contributing
 

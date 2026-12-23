@@ -1,41 +1,44 @@
 # Dependencies (`jacket dep`)
 
-`jacket dep` manages the modules your project uses as git submodules under `modules/`. Each one is pinned in `jacket.toml`, with version ranges, version schemes and a release-age policy. The submodule's commit (its gitlink) is the lock, so there is no lockfile.
+`jacket dep` looks after the modules your project uses, which live as git submodules under `modules/`, and the [C libraries jacket builds](#libraries-jacket-builds) for you. You pin each one in `jacket.toml`, with version ranges, version schemes and a release-age policy. The submodule's commit (its gitlink) is the lock, so there's no lockfile.
 
 ## Using dependencies
 
-Add a dependency with a repository and, optionally, a version:
+You add a dependency by naming its repository, and a version if you care which one:
 
 ```sh
 jacket dep add someone/library          # pin the newest stable version
 jacket dep add someone/library@^1.2     # pin the newest version in a range
 jacket dep list                         # what is pinned, and what is newer
 jacket dep update                       # move to the newest version the range allows
-jacket dep sync                         # after a fresh clone: check out every pin
+jacket dep sync                         # after a fresh clone: check out every pin, build imported libraries
 jacket dep check                        # in CI: confirm everything agrees
 ```
 
-Commit the changes to `jacket.toml`, `.gitmodules` and the submodules yourself. `dep` never commits.
+`dep` never commits, so commit the changes to `jacket.toml`, `.gitmodules` and the submodules yourself.
 
 ## Commands
 
 | Command | Does |
 | --- | --- |
-| `jacket dep add <spec> [--name N] [--module P] [--scheme S] [--tag-prefix T] [--min-release-age AGE]` | Adds a submodule and an entry. `<spec>` is `user/repo`, a host path or a URL, with an optional `#Module` and an optional `@<version-or-range>`, `@<tag>` or `@<rev>`. See below for how the version is chosen. `#Module` takes one of several modules in a repository; see [Several modules in one repository](#several-modules-in-one-repository). |
-| `jacket dep remove <name>` | Deinits the submodule and removes its folder and entry. |
+| `jacket dep add <spec> [--name N] [--module P] [--scheme S] [--tag-prefix T] [--min-release-age AGE]` | Adds a submodule and an entry, or the entry of a [library](#libraries-jacket-builds). `<spec>` is `user/repo`, a host path or a URL, with an optional `#Module` and an optional `@<version-or-range>`, `@<tag>` or `@<rev>`. See below for how the version is chosen. `#Module` takes one of several modules in a repository; see [Several modules in one repository](#several-modules-in-one-repository). |
+| `jacket dep remove <name>` | Deinits the submodule and removes its folder and entry. A checkout with uncommitted changes, or a commit that no remote or tag has, is an error. |
 | `jacket dep list [--all-tags] [--offline]` | Shows each dependency: name, asked-for version, resolved tag and commit, path, and the newer version the range allows. Then it shows a line per requirement in a dependency's own `[dependencies]`; see [Shared dependencies](#shared-dependencies-dedupe) for how those read with dedupe on. |
 | `jacket dep update [name] [--to <tag>] [--min-release-age AGE]` | Moves the submodule and the entry to the newest version the range and policy allow. |
-| `jacket dep sync` | Checks out every pinned commit, like `git submodule update --init` for the managed submodules. Use it on a fresh clone. |
+| `jacket dep sync [--target T]` | Checks out every pinned commit, like `git submodule update --init` for the managed submodules, and fetches and builds the libraries the program imports. Use it on a fresh clone. |
+| `jacket dep search [text]` | Lists the libraries jacket can build, with their tested versions. Needs no project. |
 | `jacket dep check [--offline]` | For CI. Checks that `jacket.toml` and the gitlinks agree, that every tag still points at its pinned commit (here and on the remote), and that every submodule is initialised. |
 | `jacket dep init [--reseed]` | Adopts existing submodules under the module folders into `[dependencies]`, and writes `[resolver] seed`. |
+
+Every command prints the summary `jacket build` does: a header line, aligned rows with muted secondary text and a `✓` line (`+` in ASCII). Colour and glyphs follow the same rules as the build summary (`NO_COLOR`, `FORCE_COLOR`, `JAIC_DIAGNOSTICS`). Piped output is the same text without colour. Errors and warnings go to standard error as `error:` and `warning:` lines.
 
 Details for each command:
 
 - **`add` and the version.** With no version, `add` pins the newest stable one and records `version = "^X.Y.Z"`. Calendar and integer schemes record `tag` instead. A full version (`@1.2.3`) names that version's tag. A partial one (`@1.2`) or one with an operator is a range.
 - **`add --min-release-age AGE`** records that `min-release-age` on the entry. `--min-release-age 0` adds an untagged repository under an active policy.
-- **`list`** asks each remote for its tags to find the newer version. `--offline` skips that. `--all-tags` names the remote tags that are not versions.
+- **`list`** prints a muted header over one row per dependency: what it asks, what it resolved to, its commit and path, and the newer release its remote offers (`held back` when the policy keeps it out). It asks each remote for its tags to find the newer version. `--offline` skips that and drops the column. `--all-tags` names the remote tags that are not versions.
 - **`update --to`** names a version. If the policy refuses it, you get an error with the override note, not a skipped update.
-- **`update --min-release-age`** needs a name. The value is recorded on that entry, also when the dependency stays where it is, whether up to date or held back by the policy (`recorded min-release-age = 5d on lib`).
+- **`update --min-release-age`** needs a name. The value is recorded on that entry, also when the dependency stays where it is, whether up to date or held back by the policy (`recorded min-release-age = 5d`).
 - **`check`** asks the remote for its tags, never a forge API. `--offline` skips the remote.
 
 A build that finds a managed submodule uninitialised fails with the note `run jacket dep sync`.
@@ -45,12 +48,47 @@ A build that finds a managed submodule uninitialised fails with the note `run ja
 `dep init` scans the module folders a compile would search: `<main_dir>/modules` and `[project] import-path`.
 
 - **Submodules** become entries. The pin is the tag that points at the checked-out commit (the highest semver one if several do), else the commit itself.
-- **Vendored copies** (folders with no remote) are listed as "vendored, not managed" and left alone. `jacket dep add <spec> --name <folder>` replaces one with a pinned submodule from a source you name.
+- **Vendored copies** (folders with no remote) are listed as `vendored` rows marked "not managed" and left alone. `jacket dep add <spec> --name <folder>` replaces one with a pinned submodule from a source you name.
 - **The policy applies.** An adopted version that is too new, or whose age can't be checked, is listed with the override note.
+
+## Libraries jacket builds
+
+Jacket can fetch a C library's source, write its Jai declarations and compile it on your machine. Each one is imported as `Extensions/Bindings/<Name>`:
+
+```jai
+raylib :: #import "Extensions/Bindings/Raylib";
+```
+
+```sh
+jacket dep search raylib      # the libraries, their import names and tested versions
+jacket dep add raylib@^5      # accept version 5
+jacket dep sync               # fetch and build what the program imports
+jacket build
+```
+
+An entry says which versions are accepted:
+
+```toml
+[dependencies]
+raylib = { bindings = "raylib", version = "^5", resolved = "5.5", sha256 = "..." }
+lz4 = { bindings = "lz4" }
+```
+
+- With a `version`, `jacket dep` records the release it chose (`resolved`) and the hash of its source (`sha256`). Every later fetch must match the hash. For a version jacket has tested the hash is the recipe's; for any other it is that of the first download, and `add` says the version is untested.
+- With no `version` (`jacket dep add lz4`), the entry means the version jacket ships, and moves with jacket. A program that wants only that needs no entry at all. A release ships that version [built](recipes.md#libraries-a-release-ships-built), so using it needs no download or build.
+- Versions are the upstream project's tags, chosen by the same ranges and [release-age policy](#release-age-policy) as git dependencies.
+- A program holds one version of a C library. A package that needs a certain version says so in its own `[dependencies]`: a git dependency, or a workspace member, whether with its own entry or by narrowing a `{ workspace = true }` one. The ranges are solved together; a library only packages ask for is recorded as a `shared = true` entry. Ranges that no version satisfies are an error naming the packages.
+- A library can need another one, in versions its recipe states. `add` writes an entry for that one too, and says so. `remove` refuses a library that another entry needs. When it removes the last one that needed a library, that library's entry stays, as the program may import it, and `remove` says that nothing needs it.
+
+`sync` follows the `#import` and `#load` lines from the files in `[project] entry` and `tests` (every file of the project when there is no `entry`), through the modules they import, the standard library's included, and builds only the libraries they reach. It also follows a file a build script names in `add_build_file("main.jai", ...)`; when the script computes the path, it reads every file of the project. It does not see an import that `#insert` makes. A build that reaches a library that is not built fails and names `jacket dep sync`. Run `sync` again after an update of jacket.
+
+To build for another system or CPU, sync its target first (`jacket dep sync --target <target>`); [Other targets](recipes.md#other-targets) says what each needs.
+
+Building needs a C and C++ compiler, [libclang](recipes.md#libclang) and the bindings generator; [Library recipes](recipes.md#the-generator) has the steps. The builds are kept in the user's cache and shared between projects; `modules/.bindings` records where they are and is not committed.
 
 ## What `dep` guarantees
 
-- **Builds never touch the network.** `dep add`, `update` and `init` fetch, and only when you run them. `dep check` also asks each remote for its tags (to find moved ones) unless you pass `--offline`. Builds use the pinned commits. An uninitialised submodule is an error, never a fetch.
+- **Builds never touch the network.** `dep add`, `update`, `sync` and `init` fetch, and only when you run them. `dep check` also asks each remote for its tags (to find moved ones) unless you pass `--offline`. Builds use the pinned commits and the libraries `sync` built. A missing one is an error, never a fetch.
 - **Nothing is committed for you.** `dep` edits `jacket.toml` and the submodules. You commit them.
 - **Nothing is accepted quietly.** A version that fails the policy, or whose age can't be checked, is an error with a note giving the override. This holds even when you named the version.
 - **A dependency's `jacket.toml` is data.** `dep` reads its `[package]` and `[dependencies]` tables, and the member list of its `[workspace]`, and nothing else. A dependency can never change how the program that uses it builds. A dependency's `jacket.toml` that cannot be read or parsed, or that has an unknown key in `[package]`, is an error naming the file. A dependency with no `jacket.toml` adds nothing.
@@ -67,6 +105,8 @@ Git does the authentication. `dep` runs the `git` on `PATH`, so SSH keys and cre
 - Git runs with `ssh -o BatchMode=yes`, unless `GIT_SSH_COMMAND`, `GIT_SSH` or `core.sshCommand` names a command.
 
 ### Failed steps are undone
+
+Commands that change something run one at a time in a repository: the second prints `waiting for another jacket dep in this repository` and starts when the first ends. Ctrl-C during `add`, `remove`, `update` or `init` waits while jacket undoes or finishes the change; press it again to stop at once.
 
 Every command takes a snapshot of `jacket.toml` and the submodule commits first. When a step fails, including sharing and nested checkouts, `dep` removes copies it added, adds back ones it removed, and moves back ones it moved.
 
@@ -127,16 +167,17 @@ Tags come from the remote's ref listing (the `git ls-remote --tags` data). This 
 
 ## Release-age policy
 
-The policy keeps you from taking a release the moment it appears. A version must have been published for some time before `dep` accepts it.
+The policy keeps you from picking up a release the moment it appears: a version has to have been out for a while before `dep` accepts it.
 
 - `min-release-age`: a version must have been published at least this long ago. The default is `2w`. `0` turns the policy off.
 - `release-age-jitter`: adds a per-version offset in `[0, jitter]` to the wait. The default is `3d`. It applies only while `min-release-age` is above `0`. With `0`, from the resolver or the entry, the policy is off and a written jitter is ignored.
 - An entry's `min-release-age` replaces the resolver's. `"0"` on an entry waives the policy and the jitter for it. `add` and `update` write it with `--min-release-age`.
 
-When a range's newest version is too new and an older one is taken, `add` and `update` print a note naming the newer one and its age:
+When a range's newest version is too new and an older one is taken, `add` and `update` show a `held back` row under the dependency, naming the newer release, its age and how long it waits. The second row appears when jitter applies:
 
 ```text
-note: library v1.3.0 is newer but not used: it was published 20 hours ago; min-release-age is 3d
+  held back  v1.3.0 · published 20 h ago, waits 4d 2h 11m
+             min-release-age 3d + up to 2d of jitter
 ```
 
 The policy applies to every version, named or not:
@@ -174,7 +215,7 @@ A command that fails changes nothing, with one exception. An `add` refused for a
 
 ## Moved tags
 
-A tag can be pushed again to a different commit. `dep check` and `dep update` compare each pinned tag's commit on the remote with the gitlink. They fail when the two differ, naming the tag, both commits and the dependency.
+Somebody can push a tag again, to a different commit. `dep check` and `dep update` compare each pinned tag's commit on the remote with the gitlink. They fail when the two differ, naming the tag, both commits and the dependency.
 
 ## A dependency's `jacket.toml`
 
@@ -254,6 +295,8 @@ Sharing is on by default. Set `[resolver] dedupe = false` to turn it off.
 
 A workspace is several packages in one repository, with the settings they share written once at the root. It works for your own project and for a repository you depend on.
 
+The root and one member look like this:
+
 ```toml
 # jacket.toml at the root
 [workspace]
@@ -289,7 +332,7 @@ json = { workspace = true }              # the root's pin; may add `version = "^
 - **The root is found by walking up.** A `jacket.toml` is a member when the nearest ancestor that has `[workspace] members` lists its folder. A folder that holds a git checkout of its own, such as a dependency under `modules/`, is never matched by `*`.
 - **Members import each other by package name.** The folder holding each member is added to the module search for the workspace's own files and for every member, so `#import "Parser"` works in any of them. A dependency's workspace never reaches your program this way: the compiler gets only the modules you added.
 - **A member can be internal.** `[package] publish = false` keeps a member out of reach of dependents: the workspace's own files import it as above, `jacket dep add repo#Name` refuses it by name, and the lists `dep add` prints of a repository's modules leave it out. Use it for shared support code, such as a `Shared_Helpers` module that the programs in `examples/` import.
-- **`dep` works on the root.** Run in any member, `jacket dep add`, `update`, `remove`, `sync` and `check` read and write `[workspace.dependencies]` and the submodules under the root. Members write their own `{ workspace = true }` lines.
+- **`dep` works on the root.** Run in any member, `jacket dep add`, `update`, `remove`, `sync` and `check` read and write `[workspace.dependencies]` and the submodules under the root. Members write their own `{ workspace = true }` lines: `dep remove` refuses a dependency while a member has one, naming the files, and `dep check` reports a line whose dependency the root does not list.
 
 Without a workspace the same result comes from a `modules/` folder beside the importing files: `examples/modules/Shared_Helpers/` is found by `#import` in `examples/` first, and a consumer never gets a dependency's internal `modules/` folders on its import path.
 
@@ -297,7 +340,7 @@ Without a workspace the same result comes from a `modules/` folder beside the im
 
 - `-p NAME` (or `--package NAME`) runs `build`, `check`, `run`, `test`, `bench`, `lint`, `fmt` or `doc` from that member's folder. `NAME` is the package name, or the member's path from the root.
 - `jacket test`, `bench`, `lint` and `fmt` at the root, with no paths, run once per member in its folder, so each uses its own settings and dependencies. The status is the first failure.
-- `jaifmt` reads the member's own `jacket.toml` and the ones above it. When a member inherits `[format]` keys from `[workspace.format]`, `jacket fmt` hands `jaifmt` the merged settings with `--set`, and `[format] ignore` is not applied to that member.
+- `jaifmt` finds the settings of each file itself: the member's own `jacket.toml`, then `[workspace.format]`, then the files above. `jacket fmt lib/a.jai` at the root, `jacket fmt` in the member and an editor therefore format a file the same way. `[workspace.format] ignore` applies to each member that sets no `ignore` of its own, relative to the member's folder.
 - A member's profile can inherit only a built-in profile or one it defines itself.
 
 ### Several modules in one repository
@@ -319,7 +362,7 @@ Foo = { git = "github.com/someone/repo", version = "^1.2.0", path = "modules/rep
 - The module is imported as `Foo`, the name of its folder, or by its path below its module root when it is nested. A workspace member whose package name differs from its folder's name is refused. Without `#Module`, a repository with a module at its root, or only one under `modules/`, is added as before; one with several and none at its root fails and lists them.
 - Modules from one repository share one submodule, under `modules/<repo>`, and so share one commit. `repo#Bar` joins the checkout only if a release of it is tagged on the checkout's commit. A repository that tags the whole repository (`v1.2.0`) satisfies this for every module. A repository that tags each module (`Foo-v1.2.0`, `Bar-v0.3.0`) is read by that prefix, which `add` sets as `tag-prefix` when it sees such tags; tag lockstep releases of several modules on the same commit.
 - `update` moves every module of a repository together, and fails naming both if their newest versions are on different commits. `remove` deletes the submodule with the last module that uses it.
-- [Sharing](#shared-dependencies-dedupe) treats each module as a dependency of its own, so a module needed by two packages is one copy. What a module's workspace member requires in its own `[dependencies]` is not shared; the repository root's `[dependencies]` are.
+- [Sharing](#shared-dependencies-dedupe) treats each module as a dependency of its own, so a module needed by two packages is one copy. A module's requirements are those of the repository root's `[dependencies]` and of its own workspace member's; the member's entry wins a name both have.
 
 ## Settings and environment variables
 
@@ -330,4 +373,4 @@ Foo = { git = "github.com/someone/repo", version = "^1.2.0", path = "modules/rep
 
 ## What it needs
 
-`git` on `PATH`. `curl` on `PATH` for the forge APIs. Related: [jacket](jacket.md), [module search order](../maintainers/compiler/project.md#module-search-order), [toolchain discovery](../targets/toolchain-discovery.md).
+`git` on `PATH`. `curl` on `PATH` for the forge APIs. Related: [jacket](jacket.md), module search order, [toolchain discovery](../targets/toolchain-discovery.md).

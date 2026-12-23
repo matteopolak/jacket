@@ -1,0 +1,10 @@
+[project]
+entry = ["main.jai"]
+import-path = ["../../calc-library"]
+
+[profile.release]
+debug-info = false
+
+[profile.fast]
+inherits = "release"
+opt-level = 3

@@ -1,78 +1,63 @@
 # Archive
 
-`Extensions/Archive` reads and writes ZIP, TAR and gzip-wrapped TAR. It indexes bounded metadata separately from payloads and extracts into a folder without following or creating a link that leaves it.
+`Extensions/Archive` reads and writes ZIP, TAR and gzipped TAR, and extracts into a folder without following or creating a link that leaves it. Every call takes limits, so a hostile archive fails instead of exhausting memory.
 
 ```jai
+#import "Basic";
 #import "Extensions/Archive";
 
-items := Archive_Item.[.{ name = "hello.txt", data = cast([] u8) "hello" }];
-bytes, error := encode_archive(items, .ZIP);
-assert(error.kind == .NONE);
-defer free(bytes.data);
-archive, failure := read_archive(bytes, .ZIP);
-assert(failure.kind == .NONE);
-defer free(*archive);
-entry, entry_error := read_entry(*archive, 0);
-assert(entry_error.kind == .NONE);
-defer free(*entry);
+main :: () {
+    items := Archive_Item.[
+        .{ name = "notes/", kind = .DIRECTORY },
+        .{ name = "notes/hello.txt", data = cast([] u8) "hello", method = .DEFLATE },
+    ];
+    bytes, error := encode_archive(items, .ZIP);
+    assert(error.kind == .NONE);
+    defer free(bytes.data);
+
+    archive, failure := read_archive(bytes);
+    assert(failure.kind == .NONE);
+    defer free(*archive);
+    for entry, index: archive.entries print("% % %\n", index, entry.name, entry.size);
+
+    payload, entry_error := read_entry(*archive, "notes/hello.txt");
+    assert(entry_error.kind == .NONE);
+    defer free(*payload);
+    print("%\n", cast(string) payload.bytes);
+}
 ```
 
-## Reading an archive
+```text
+0 notes/ 0
+1 notes/hello.txt 5
+hello
+```
 
-`read_archive` takes a byte view or an `Archive_Source`, a read-at callback over a seekable source of known size. Short reads are supported.
+## Reading
 
-- The source must stay unchanged and alive until you release the index and every borrowed entry view.
-- An index owns its names and link targets. Entries and internal fields are read-only.
-- `read_entry` and `copy_entry` take an entry index or a name; `find_entry` returns the index of a name, or -1. `read_entry` verifies the ZIP CRC and the exact decoded size.
-- Stored entries read from a byte view borrow the input. Entries read from a seekable source allocate only their payload.
-- `copy_entry` sends stored data to an `Archive_Writer` in 64 KiB pieces.
-- `free` releases indexes and entry results. An `Archive_Error` owns nothing: its message is static and its entry name is in temporary storage. `error_text` renders both.
-- `read_archive` finds the format from the first bytes (ZIP, gzip or TAR) unless you pass one. `for entry, index: archive` visits every entry.
+`read_archive` takes a byte view or an `Archive_Source`, a read-at callback over a source of known size (short reads are fine), and works out whether it has ZIP, gzip or TAR from the first bytes unless you say. It indexes names and metadata separately from payloads, and `read_entry` and `copy_entry` then take an entry's index or name (`find_entry` returns the index of a name, or -1), with `read_entry` verifying the ZIP CRC and exact decoded size. The source has to stay unchanged and alive until you release the index and every borrowed view: stored entries read from a byte view borrow it, and those read from a seekable source allocate only their payload. `copy_entry` streams stored data to an `Archive_Writer` in 64 KiB pieces, but a DEFLATE entry buffers its compressed and decoded bytes, and a gzipped TAR the whole decoded container, since Deflate has no incremental codec. `free` releases indexes and entries, while an `Archive_Error` owns nothing (a static message and an entry name in temporary storage) and `error_text` renders it.
 
-Decoding is bounded but not incremental. A DEFLATE entry buffers its compressed and decoded bytes, because Deflate has no incremental public codec. Gzip TAR buffers the decoded container.
+ZIP is read from the central directory, checking local names, sizes, CRCs and data descriptors, with ZIP64 (a header with two ZIP64 extra records is `INVALID`), stored and raw DEFLATE entries, and names in UTF-8 when bit 11 is set and CP437 otherwise. Overlapping local records are rejected before anything is expanded, encryption, other methods and multi-disk archives return `UNSUPPORTED`, and timestamps aren't decoded. A symlink in a ZIP made on Unix has its target in `link`; ZIP links are never written.
 
-### ZIP
+A ZIP entry's `mtime` is written as its DOS date and time, in UTC, and to the second in the extended timestamp field when it fits 32 bits. Reading takes the extended field, else the DOS date and time as UTC, and gives 0 for the first day of 1980, which is what an item without a time gets. Some programs store local time in the DOS fields, so an entry of theirs without the extended field is off by the zone.
 
-- Parsing follows the central directory, checks local names, sizes, CRC fields and data descriptors, and supports ZIP64 directory and entry fields. A header with more than one ZIP64 extra record is `INVALID`.
-- Stored entries and raw DEFLATE are supported.
-- Names are UTF-8 when bit 11 is set and CP437 otherwise.
-- Overlapping local records are rejected before any payload is expanded.
-- Encryption, other compression methods and multi-disk archives return `UNSUPPORTED`.
-- ZIP timestamps are not decoded.
+TAR covers ustar prefixes, pax `path`, `linkpath`, `size` and fractional `mtime`, and GNU long names and links, ignoring unknown pax keys and rejecting GNU sparse ones. Global pax values apply to the entries after them. An empty value deletes the keyword, which in a global header forgets the earlier value and in a local one also hides it for that entry. Links, directories and device entries take up no payload, and special files can be listed but not extracted.
 
-### TAR
+## Writing
 
-- Supported: ustar prefixes, pax `path`, `linkpath`, `size` and fractional `mtime`, and GNU long names and links.
-- Unknown pax keys are ignored. GNU sparse keys are rejected.
-- Global pax values apply to the entries after them.
-- An empty pax value deletes the keyword. In a global header it forgets the earlier global value. In a local header it also hides the global value for that entry, so the header block field is used.
-- Header-only links, directories and device entries do not consume a declared payload. Special files can be listed but not extracted.
+`write_archive` takes byte views and writes to an `Archive_Writer` without seeking, buffering one compressed entry and the central directory, while `encode_archive` buffers the whole output and returns bytes to release with `free(bytes.data)`. An `Archive_Writer` is a pointer and a `write_proc(data, bytes) -> bool`, so it needs no I/O layer, and writing to an [`Io`](io-engine.md) file or socket is a `write_proc` that forwards to `Io.write`. TAR output is ustar with pax for long paths and large sizes; long link targets and times outside the ustar range are rejected.
 
-## Writing an archive
+## Extracting
 
-`write_archive` takes byte views, writes to an `Archive_Writer` without seeking and uses ZIP data descriptors. It buffers one compressed entry and the central directory. `encode_archive` buffers the whole output and returns bytes you own; release them with `free(bytes.data)`.
+`extract(*archive, dest_dir, limits, strip_components)` unpacks into an existing directory. A failure can leave earlier files, or part of one, so extract into a new directory and delete it if extraction fails.
 
-TAR writers emit ustar and use pax for long paths and large sizes. Long link targets and timestamps outside the ustar range are rejected.
+Before anything is created, a preflight rejects absolute paths, backslashes, UNC paths, colons and drive letters, NULs, `..` components, duplicate normalized paths and files used as folders, and rechecks the limits. A symlink has to be relative and stay inside the folder when read from where it is (`..` may follow a name only when the archive makes that folder), a hard link has to name a file entry that comes earlier, and nothing may go below a link. An unsafe entry fails with `PATH` before anything is written, and nested archives aren't unpacked. A folder entry for the destination itself (`./`) is skipped. `strip_components` drops leading folders from names and hard link targets, as `tar --strip-components` does (a symlink's target is created as written), and a TAR entry's permission bits (`Archive_Entry.mode`, at most `0o777`) are applied.
 
-`Archive_Writer` is a pointer plus a `write_proc(data, bytes) -> bool`, so it needs no I/O layer. To write to an `Extensions/Io` file or socket, forward to `Io.write` from your own `write_proc`. The `Archive_Writer` doc comment has an example.
-
-## Safe extraction
-
-`extract(*archive, dest_dir, limits, strip_components)` unpacks an archive into an existing directory.
-
-- On macOS and Linux it pins directory descriptors and uses `openat` with `O_NOFOLLOW`. Created files use `O_EXCL`, so existing files are never replaced and existing symlinks cannot redirect traversal.
-- On Windows the same checks are made with `Extensions/File` calls just before each write, so the folder must not be changed by another program during the call; creating a link needs the right to make one. Wasm returns `UNSUPPORTED` before writing.
-- A symlink must be relative and stay inside the folder when read from where it is; a hard link must name a file entry that comes earlier. Nothing may be placed below a link. Absolute or escaping links, special files and any other unsafe entry fail with `PATH` before anything is written.
-- `strip_components` drops leading folders from names and link targets, as `tar --strip-components` does. Files get the permission bits of a TAR entry (`Archive_Entry.mode`, at most `0o777`).
-- Before creating anything, preflight rejects absolute paths, backslashes, UNC paths, colons and drive letters, NULs, `..` components, duplicate normalized paths and files used as parent directories. It also rechecks the limits.
-- Failures name the entry when one is known.
-- Nested archives are not unpacked.
-
-A failure can leave earlier files or a partial current file behind, so extract into a new directory and discard it on failure.
+On macOS and Linux, `extract` pins directory descriptors and uses `openat` with `O_NOFOLLOW`, and creates files with `O_EXCL`, so existing files are never replaced and existing symlinks can't redirect it. On Windows the same checks are made just before each write with [`File`](file.md) calls, so no other program should change the folder meanwhile, and creating a link needs the right to. wasm returns `UNSUPPORTED` before writing anything, though everything that works on buffers works there for all three formats.
 
 ## Limits
 
-Every reader and writer takes `Archive_Limits`.
+`Archive_Limits` is nonnegative, with a positive ratio. Raise them only for large archives you trust.
 
 | Limit | Default |
 | --- | --- |
@@ -81,10 +66,18 @@ Every reader and writer takes `Archive_Limits`.
 | Entries | 100,000 |
 | Bytes per entry | 256 MiB |
 | Total decoded payload | 1 GiB |
-| Compression ratio | 1,000 |
+| Compression ratio | 1,032 |
 
-Limits are nonnegative, and the ratio must be positive. Raise them only for trusted large archives. Gzip decoding bounds the decoded TAR container by the archive and total limits.
+Gzip decoding bounds the decoded TAR by the archive and total limits.
 
-## WebAssembly
+`extract` also refuses, with `LIMIT`, a path longer than 65,535 bytes or of more than 2,048 names, and a symlink target longer than 65,535 bytes. `Archive_Limits` doesn't change these.
 
-Everything that works on byte buffers works on wasm for ZIP, TAR and gzip TAR: reading, `read_entry`, `copy_entry`, `encode_archive`, and `write_archive` with your own `Archive_Writer`. `extract` compiles but returns `UNSUPPORTED`: it needs a file system.
+## Simple_Package
+
+`free_package(*pack)` releases what reading a package with `Simple_Package` allocated, since a `Load_Package` has no deinitializer: the entries, the lookup table and, for a package read by `init_from_file`, the file's bytes in `package.data`. Bytes you passed to `init_from_memory` stay yours, which the reader records in `owns_data`, and a new reader that allocates `data` has to set it. Entry names and payload views point into `package.data` and dangle afterwards.
+
+```jai fragment
+pack: Load_Package;
+assert(init_from_file(*pack, "assets.pack"));
+free_package(*pack);
+```

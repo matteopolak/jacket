@@ -1,18 +1,8 @@
 #import "Basic";
+#import "Math";
+#import "String";
 
-#add_context calc_trace: bool;
-
-Token_Kind :: enum {
-    END;
-    NUMBER;
-    NAME;
-    OPERATOR;
-    LEFT_PAREN;
-    RIGHT_PAREN;
-    UNKNOWN;
-}
-
-Operator :: enum {
+Operator :: enum u8 {
     ADD;
     SUBTRACT;
     MULTIPLY;
@@ -20,18 +10,38 @@ Operator :: enum {
     POWER;
 }
 
+Token_Kind :: enum {
+    END;
+    NUMBER;
+    NAME;
+    HISTORY;
+    OPERATOR;
+    LEFT_PAREN;
+    RIGHT_PAREN;
+    UNKNOWN;
+}
+
 Token :: struct {
     kind: Token_Kind;
-    text: string; // points into the source
     union {
-        value: int;
-        op: Operator;
+        value: float64; // when kind is NUMBER or HISTORY
+        op: Operator; // when kind is OPERATOR
     }
+    text: string; // a view into the input line
 }
 
 Variable :: struct {
     name: string;
-    value: int;
+    value: float64;
+}
+
+Parser :: struct {
+    tokens: [] Token;
+    index: int;
+    variables: [] Variable;
+    history: [] float64;
+    error: string;
+    error_at: Token;
 }
 
 Node_Kind :: enum {
@@ -45,7 +55,7 @@ Node :: struct {
 
 Number_Node :: struct {
     using #as base: Node;
-    value: int;
+    value: float64;
 }
 
 Binary_Node :: struct {
@@ -54,69 +64,64 @@ Binary_Node :: struct {
     left, right: *Node;
 }
 
-Parser :: struct {
-    tokens: [] Token;
-    index: int;
-    variables: [] Variable;
-    error: string;
-    error_at: Token;
-}
+// Set for one call with `,, calc_trace = true`.
+#add_context calc_trace: bool;
+
+INPUT :: #string END
+2 + 3 * 4
+10 / 4
+$1 - $2
+width * 2.5
+2 * (3 +
+depth + 1
+END
 
 main :: () {
     variables := Variable.[.{ "width", 12 }, .{ "height", 5 }];
-    inputs := string.["width * height", "2 * (width + height)", "2 * (3 +", "width * depth"];
+    history: [..] float64;
 
-    // The default allocator: count what the calculator asks for and gives back.
-    counts: Counts;
+    defer array_free(history);
 
-    {
-        push_allocator(.{ counting, *counts });
-        for inputs calculate(it, variables);
-    }
+    for split(trim(INPUT), "\n") {
+        // Everything one line allocates comes from temporary storage.
+        value, error := calculate(it, variables, history,, allocator = temp);
 
-    print("% allocations, % frees\n", counts.allocations, counts.frees);
+        if error {
+            print("%\n", error);
+        } else {
+            array_add(*history, value);
+            print("$% = %\n", history.count, value);
+        }
 
-    // Temporary storage, reset after each input.
-    for inputs {
-        result, error := calculate(it, variables,, temp);
-        if error print("%:\n%\n", it, error);
-        else print("% = %\n", it, result);
         reset_temporary_storage();
     }
 
-    result := calculate("1 + 2 * 3", variables,, allocator = temp, calc_trace = true);
+    value, error := calculate("($1 + $2) / 3", variables, history,, allocator = temp, calc_trace = true);
 
-    print("= %\n", result);
+    print("= %\n", value);
+
+    print("history, newest first:\n");
+    for < history print("  $% = %\n", it_index + 1, it);
 }
 
-Counts :: struct {
-    allocations: int;
-    frees: int;
-}
-
-// Counts requests, then passes them on to the default allocator.
-counting :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, data: *void) -> *void {
-    counts := cast(*Counts) data;
-    if mode == .ALLOCATE || mode == .RESIZE counts.allocations += 1;
-    if mode == .FREE counts.frees += 1;
-    return context.default_allocator.proc(mode, size, old_size, old_memory, context.default_allocator.data);
-}
-
-calculate :: (source: string, variables: [] Variable) -> result: int, error: string {
+calculate :: (source: string, variables: [] Variable, history: [] float64) -> value: float64, error: string {
     tokens := tokenize(source);
 
-    defer array_free(tokens);
-
-    parser := Parser.{ tokens = tokens, variables = variables };
-    tree := parse_expression(*parser);
+    parser := Parser.{ tokens = tokens, variables = variables, history = history };
+    tree := read_sum(*parser);
 
     if tree && peek(*parser).kind != .END fail(*parser, "expected an operator");
     if parser.error return 0, format_error(source, parser.error_at, parser.error);
 
+    if context.calc_trace {
+        print_node(tree);
+        print("\n");
+    }
+
     return evaluate(tree), "";
 }
 
-// Splits the source into tokens. The last one is always END.
+// Splits a line into tokens. The last one is always END.
 tokenize :: (source: string) -> [..] Token {
     tokens: [..] Token;
     pos := 0;
@@ -131,12 +136,22 @@ tokenize :: (source: string) -> [..] Token {
             token.kind = .END;
         } else if is_digit(source[pos]) {
             token.kind = .NUMBER;
-            value, _, rest := string_to_int(string.{ source.count - pos, source.data + pos });
+            value, _, rest := string_to_float64(advance(source, pos));
             token.value = value;
             pos = source.count - rest.count;
         } else if is_alpha(source[pos]) {
             token.kind = .NAME;
-            while pos < source.count && (is_alnum(source[pos]) || source[pos] == #char "_") pos += 1;
+            while pos < source.count && is_alnum(source[pos]) pos += 1;
+        } else if source[pos] == #char "$" {
+            token.kind = .HISTORY;
+            number, found, rest := string_to_int(advance(source, pos + 1));
+            if found {
+                token.value = xx number;
+                pos = source.count - rest.count;
+            } else {
+                token.kind = .UNKNOWN;
+                pos += 1;
+            }
         } else {
             c := source[pos];
 
@@ -145,6 +160,7 @@ tokenize :: (source: string) -> [..] Token {
             if c == {
                 case #char "+"; token = .{ kind = .OPERATOR, op = .ADD };
                 case #char "-"; token = .{ kind = .OPERATOR, op = .SUBTRACT };
+                case #char "x"; #through;
                 case #char "*"; token = .{ kind = .OPERATOR, op = .MULTIPLY };
                 case #char "/"; token = .{ kind = .OPERATOR, op = .DIVIDE };
                 case #char "^"; token = .{ kind = .OPERATOR, op = .POWER };
@@ -172,7 +188,7 @@ next :: (p: *Parser) -> Token {
     return token;
 }
 
-// Records the first error, at the token about to be read.
+// Records the first thing that went wrong and returns null.
 fail :: (p: *Parser, message: string) -> *Node {
     if !p.error {
         p.error = message;
@@ -182,33 +198,48 @@ fail :: (p: *Parser, message: string) -> *Node {
     return null;
 }
 
-parse_expression :: (p: *Parser, min_precedence := 1) -> *Node {
-    left := parse_primary(p);
-    if !left return null;
+Reader :: #type (p: *Parser) -> *Node;
 
-    while true {
+read_sum :: (p: *Parser) -> *Node {
+    return read_chain(p, .[.ADD, .SUBTRACT], read_product);
+}
+
+read_product :: (p: *Parser) -> *Node {
+    return read_chain(p, .[.MULTIPLY, .DIVIDE], read_power);
+}
+
+read_chain :: (p: *Parser, operators: [] Operator, read_operand: Reader) -> *Node {
+    left := read_operand(p);
+
+    while left {
         token := peek(p);
-        if token.kind != .OPERATOR || precedence(token.op) < min_precedence break;
+        if token.kind != .OPERATOR || !array_find(operators, token.op) break;
 
         next(p);
-
-        next_min := precedence(token.op) + ifx token.op == .POWER then 0 else 1;
-        right := parse_expression(p, next_min);
-
+        right := read_operand(p);
         if !right return null;
 
-        node := New(Binary_Node);
-        node.kind = .BINARY;
-        node.op = token.op;
-        node.left = left;
-        node.right = right;
-        left = node;
+        left = binary(token.op, left, right);
     }
 
     return left;
 }
 
-parse_primary :: (p: *Parser) -> *Node {
+read_power :: (p: *Parser) -> *Node {
+    left := read_value(p);
+    if !left return null;
+
+    token := peek(p);
+    if token.kind != .OPERATOR || token.op != .POWER return left;
+
+    next(p);
+    right := read_power(p);
+    if !right return null;
+
+    return binary(.POWER, left, right);
+}
+
+read_value :: (p: *Parser) -> *Node {
     token := peek(p);
 
     if token.kind == {
@@ -226,9 +257,17 @@ parse_primary :: (p: *Parser) -> *Node {
 
             return fail(p, "unknown name");
 
+        case .HISTORY;
+            index := cast(int) token.value;
+            if index < 1 || index > p.history.count return fail(p, "no result with that number");
+
+            next(p);
+
+            return number(p.history[index - 1]);
+
         case .LEFT_PAREN;
             next(p);
-            inner := parse_expression(p);
+            inner := read_sum(p);
             if !inner return null;
             if peek(p).kind != .RIGHT_PAREN return fail(p, "expected `)`");
 
@@ -241,14 +280,83 @@ parse_primary :: (p: *Parser) -> *Node {
     }
 }
 
-number :: (value: int) -> *Node {
+number :: (value: float64) -> *Node {
     node := New(Number_Node);
     node.kind = .NUMBER;
     node.value = value;
     return node;
 }
 
-// Shows the source with a `^` under the token the error is about.
+binary :: (op: Operator, left: *Node, right: *Node) -> *Node {
+    node := New(Binary_Node);
+    node.kind = .BINARY;
+    node.op = op;
+    node.left = left;
+    node.right = right;
+
+    return node;
+}
+
+evaluate :: (node: *Node) -> float64 {
+    if #complete node.kind == {
+        case .NUMBER;
+            return (cast(*Number_Node) node).value;
+
+        case .BINARY;
+            using pair := cast(*Binary_Node) node;
+            a := evaluate(left);
+            b := evaluate(right);
+            result := apply(op, a, b);
+
+            if context.calc_trace print("  % % % -> %\n", a, symbol(op), b, result);
+
+            return result;
+    }
+
+    return 0;
+}
+
+print_node :: (node: *Node) {
+    if #complete node.kind == {
+        case .NUMBER;
+            print("%", (cast(*Number_Node) node).value);
+
+        case .BINARY;
+            pair := cast(*Binary_Node) node;
+
+            print("(");
+            print_node(pair.left);
+            print(" % ", symbol(pair.op));
+            print_node(pair.right);
+            print(")");
+    }
+}
+
+symbol :: (op: Operator) -> string {
+    if #complete op == {
+        case .ADD; return "+";
+        case .SUBTRACT; return "-";
+        case .MULTIPLY; return "*";
+        case .DIVIDE; return "/";
+        case .POWER; return "^";
+    }
+
+    return "?";
+}
+
+apply :: (op: Operator, a: float64, b: float64) -> float64 {
+    if #complete op == {
+        case .ADD; return a + b;
+        case .SUBTRACT; return a - b;
+        case .MULTIPLY; return a * b;
+        case .DIVIDE; return a / b;
+        case .POWER; return pow(a, b);
+    }
+
+    return 0;
+}
+
+// The input with a `^` under the token the error is about.
 format_error :: (source: string, at: Token, message: string) -> string {
     builder: String_Builder;
     column := at.text.data - source.data;
@@ -260,50 +368,4 @@ format_error :: (source: string, at: Token, message: string) -> string {
     print_to_builder(*builder, " %", message);
 
     return builder_to_string(*builder);
-}
-
-precedence :: (op: Operator) -> int {
-    if #complete op == {
-        case .ADD; #through;
-        case .SUBTRACT; return 1;
-        case .MULTIPLY; #through;
-        case .DIVIDE; return 2;
-        case .POWER; return 3;
-    }
-
-    return 0;
-}
-
-evaluate :: (node: *Node) -> int {
-    if #complete node.kind == {
-        case .NUMBER;
-            return (cast(*Number_Node) node).value;
-        case .BINARY;
-            binary := cast(*Binary_Node) node;
-            left := evaluate(binary.left);
-            right := evaluate(binary.right);
-            result := apply(binary.op, left, right);
-
-            if context.calc_trace print("  % % % -> %\n", left, binary.op, right, result);
-
-            return result;
-    }
-
-    return 0;
-}
-
-apply :: (op: Operator, a: int, b: int) -> int {
-    if #complete op == {
-        case .ADD; return a + b;
-        case .SUBTRACT; return a - b;
-        case .MULTIPLY; return a * b;
-        case .DIVIDE; return a / b;
-        case .POWER;
-            result := 1;
-            for 1..b result *= a;
-
-            return result;
-    }
-
-    return 0;
 }

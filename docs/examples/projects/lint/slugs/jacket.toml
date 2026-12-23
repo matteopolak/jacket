@@ -1,6 +1,0 @@
-[project]
-entry = ["module.jai"]
-
-[package]
-name = "slugs"
-version = "0.1.0"
