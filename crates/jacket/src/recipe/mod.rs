@@ -102,6 +102,11 @@ const SHIPPED: &[Shipped] = &[
             ),
         ],
     ),
+    (
+        "xxhash",
+        include_str!("../../../../tools/bindings/recipes/xxhash.toml"),
+        &[],
+    ),
 ];
 
 /// A system a recipe has options for.

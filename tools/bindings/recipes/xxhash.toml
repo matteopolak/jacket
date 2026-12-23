@@ -1,0 +1,37 @@
+# xxHash, a fast hash that is not for security. docs/tools/recipes.md describes the format.
+description = "Fast non-cryptographic hashing"
+module = "XxHash"
+default = "0.7.0"
+systems = ["macos", "linux", "windows", "ios", "android", "wasm"]
+
+[source]
+repository = "https://github.com/Cyan4973/xxHash"
+tag = "v{version}"
+url = "https://github.com/Cyan4973/xxHash/archive/refs/tags/{tag}.tar.gz"
+root = "xxHash-{version}"
+license = ["LICENSE"]
+
+# Tested versions and the sha256 of their source archives.
+[versions]
+"0.6.5" = "19030315f4fc1b4b2cdb9d7a317069a109f90e39d1fe4c9159b7aaa39030eb95"
+"0.7.0" = "b34792646d5e19964bb7bba24f06cb13aecaac623ab91a54da08aa19d3686d7e"
+"0.7.4" = "4d9706c9da4fbdf901598f5e3b71db0eddd4ac962e827a73ebf75d66dfd820fe"
+"0.8.0" = "7054c3ebd169c97b64a92d7b994ab63c70dd53a06974f1f630ab782c28db0f4f"
+"0.8.3" = "aae608dfe8213dfd05d909a57718ef82f30722c392344583d3f39050c7f29a80"
+"0.8.4" = "5738270935e7c3d38a79b3adf7c9692566ce7895a25f67de43ad52ab504acd32"
+
+[bindings]
+headers = ["xxhash.h"]
+# The state records are only declared with it, and callers keep them on the stack.
+defines = ["XXH_STATIC_LINKING_ONLY"]
+library = "libxxhash"
+
+[build]
+include = ["."]
+units = ["xxhash.c"]
+# An assert of 0.7.0's code for CPUs without vector instructions names a variable that is not there.
+defines = ["NDEBUG"]
+
+# Exports the API from the DLL.
+[build.windows]
+defines = ["XXH_EXPORT=1"]

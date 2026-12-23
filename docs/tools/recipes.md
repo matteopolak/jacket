@@ -35,7 +35,7 @@ A build never uses another target's declarations: without a build for its own ta
 | Android | any system | the Android NDK, named by `ANDROID_NDK_HOME` |
 | WebAssembly | any system | `clang` and `llvm-ar` from LLVM |
 
-For another target only the static library is built: the shared one is for code that runs at compile time, which runs on this machine. A recipe's `systems` names what its library builds for (`macos`, `linux`, `windows`, `ios`, `android`, `wasm`; the first three when left out). Of the shipped recipes, lz4 builds for all of them and Metal for `macos` and `ios`.
+For another target only the static library is built: the shared one is for code that runs at compile time, which runs on this machine. A recipe's `systems` names what its library builds for (`macos`, `linux`, `windows`, `ios`, `android`, `wasm`; the first three when left out). Of the shipped recipes, lz4 and xxHash build for all of them and Metal for `macos` and `ios`.
 
 ## libclang
 
