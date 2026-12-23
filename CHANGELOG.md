@@ -122,6 +122,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Language and compiler
 
 - A macro with results that reaches its end without `return` warns and stops, not returns garbage.
+- A wasm build fails, naming the library, instead of writing a module that cannot load.
 - A build script that exits after a failed program no longer hides that program's errors in the editor.
 - A fix preview cuts a long line around the change, as diagnostics cut source lines.
 - A `#run` integer and a literal take the same type in either order, in operators, arrays and `$T`.

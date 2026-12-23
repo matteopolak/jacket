@@ -925,3 +925,44 @@ fn c_code_in_a_wasm_program_can_longjmp() {
         assert_eq!(text(&run.stdout), "all passed\n", "{triple}");
     }
 }
+
+/// A library jacket builds from source has no host import to fall back on: the link fails and says
+/// so, where it used to write a module that no page or WASI runtime could load. A host import of the
+/// program's own still links.
+#[test]
+fn a_library_without_a_wasm_build_fails_the_link() {
+    if node().is_none() || !toolchain::buildable("wasm64-unknown-unknown") {
+        return;
+    }
+
+    let dir = TempDir::new("wasm-missing-library");
+
+    std::fs::write(
+        dir.path().join("image.jai"),
+        "stb :: #import \"stb_image\";\nmain :: () { stb.stbi_image_free(null); }\n",
+    )
+    .unwrap();
+
+    let output = test_support::jaic!()
+        .args(["image.jai", "-os", "wasm"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    let stderr = text(&output.stderr);
+
+    assert!(!output.status.success(), "{stderr}");
+    assert!(
+        stderr.contains("`stb_image` has no WebAssembly build"),
+        "{stderr}"
+    );
+    assert!(!dir.path().join("image.wasm").exists(), "{stderr}");
+
+    std::fs::write(
+        dir.path().join("host.jai"),
+        "page :: #system_library \"page\";\nbeep :: () #c_call #foreign page;\nmain :: () { beep(); }\n",
+    )
+    .unwrap();
+    jaic(dir.path(), &["host.jai", "-os", "wasm"]).unwrap();
+
+    assert!(imports(&dir.path().join("host.wasm")).contains(&"page.beep".to_string()));
+}

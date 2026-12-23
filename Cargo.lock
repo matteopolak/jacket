@@ -838,6 +838,7 @@ dependencies = [
  "jaic-toolchain",
  "libloading",
  "libmimalloc-sys",
+ "serde_json",
 ]
 
 [[package]]
