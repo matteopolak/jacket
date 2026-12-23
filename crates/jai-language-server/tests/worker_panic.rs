@@ -1,5 +1,7 @@
 //! A panic on a compile worker is an error of what waited for it, as a panic where a message is
 //! handled is: the server answers, and the next edit is checked as before.
+// Only a debug build has the panic the tests ask for (`Jobs::debug_panic_next`).
+#![cfg(debug_assertions)]
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
