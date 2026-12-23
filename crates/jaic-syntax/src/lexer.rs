@@ -62,6 +62,9 @@ pub enum Tok {
     /// A whole statement `NAME :: value;` of a library file, whose value is not lexed
     /// ([`Literals::constant`]). Only the lexer a library file's parse drives makes one.
     Constant(Lit),
+    /// A whole statement `#assert(size_of(T) == 8);` of a library file, or another check of a
+    /// type's layout. Only the lexer a library file's parse drives makes one.
+    LayoutCheck,
     Eof,
 }
 
@@ -332,7 +335,7 @@ mod tests {
                 Tok::Float(l) => Val::Float(lits.float(l)),
                 Tok::Str(l) => Val::Str(lits.str(l).to_vec()),
                 Tok::Punct(p) => Val::Punct(p),
-                Tok::Constant(_) => unreachable!("only a lazy lexing makes one"),
+                Tok::Constant(_) | Tok::LayoutCheck => unreachable!("only a lazy lexing makes one"),
                 Tok::Eof => Val::Eof,
             })
             .collect()

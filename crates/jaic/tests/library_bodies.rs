@@ -256,3 +256,45 @@ fn only_the_library_bodies_a_program_uses_are_parsed() {
         "soft-numbers is loaded and unused on the host"
     );
 }
+
+const LAYOUT_CHECKS: &str = "Good :: struct { x: s64; }\n\
+    #assert(size_of(Good) == 8);\n\
+    Bad :: struct { x: s64; }\n\
+    #assert(size_of(Bad) == 4);\n\
+    #assert(offset_of(Bad, \"x\") == 0);\n";
+
+#[test]
+fn a_library_layout_check_runs_when_its_type_is_used() {
+    let unused = compile_with_module(
+        LAYOUT_CHECKS,
+        "#import \"Lazy_Values\";\nmain :: () { x: Good; }\n",
+    );
+
+    assert_eq!(unused, None);
+
+    let used = compile_with_module(
+        LAYOUT_CHECKS,
+        "#import \"Lazy_Values\";\nmain :: () { x: Bad; }\n",
+    )
+    .expect("the check does not hold");
+    let mut own = compiler(Arc::new(NativeFs));
+    let own = own
+        .compile_sources(&[ProgramSource::String(format!(
+            "{LAYOUT_CHECKS}main :: () {{ x: Bad; }}\n"
+        ))])
+        .expect_err("the check does not hold");
+
+    assert!(used.contains(&own.message), "{used}\n{}", own.message);
+    assert!(used.contains("module.jai:4:9"), "{used}");
+}
+
+#[test]
+fn a_syntax_error_in_a_library_layout_check_is_reported_whether_or_not_its_type_is_used() {
+    let error = compile_with_module(
+        "Unused :: struct { x: s64; }\n#assert(size_of(Unused) == );\n",
+        "#import \"Lazy_Values\";\nmain :: () { }\n",
+    )
+    .expect("the check does not parse");
+
+    assert!(error.contains("module.jai:2:28"), "{error}");
+}

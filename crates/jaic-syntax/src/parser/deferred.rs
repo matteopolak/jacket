@@ -9,17 +9,20 @@
 //! file's parse had there, so the tree is the one a full parse builds (apart from `AstId`s,
 //! which are numbered in creation order). Keeping the text rather than the file's tokens costs
 //! a body nothing asks for no memory: the tokens took ten times the text.
+use std::ops::Range;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use super::stmt::stmt;
 use super::{PResult, Parser, PlatformTarget};
 use crate::ast::{
-    AstId, Block, CheckBits, Decl, DeclKind, DeclValue, Expr, Ident, Notes, ParsedLeniency, Stmt,
+    Arg, AssertCond, AssertStmt, AstId, BinOp, Block, CallHint, CheckBits, Decl, DeclKind,
+    DeclValue, Expr, ExprKind, Ident, Int128, Notes, Parens, ParsedLeniency, Spelling, Stmt,
     StmtKind,
 };
 use crate::diagnostics::Diagnostic;
 use crate::few::Few;
+use crate::intern::Sym;
 use crate::lexer::{Lit, P, Tok, Token, ValueRules};
 use crate::source::{FileId, Span};
 
@@ -281,6 +284,8 @@ pub(crate) struct DeferredValue {
     defer_inner: bool,
     /// The kind of the declaration it is the value of.
     kind: DeclKind,
+    /// Whether it is the condition of a layout check, which is read without lexing it.
+    layout_check: bool,
     /// Boxed, so that a value nothing reads costs a declaration little.
     parsed: OnceLock<Box<ParsedValue>>,
 }
@@ -337,6 +342,7 @@ impl DeferredValue {
             },
             defer_inner,
             kind: DeclKind::Const,
+            layout_check: false,
             parsed: OnceLock::new(),
         }
     }
@@ -344,6 +350,11 @@ impl DeferredValue {
     /// The value's tokens, in the file its spans name.
     pub(crate) fn span(&self) -> Span {
         self.range.span()
+    }
+
+    /// The text the value is read from.
+    pub(crate) fn text(&self) -> &str {
+        &self.range.source.text[self.range.start as usize..self.range.end as usize]
     }
 
     pub(crate) fn is_parsed(&self) -> bool {
@@ -380,6 +391,16 @@ impl DeferredValue {
     }
 
     fn parse(&self) -> ParsedValue {
+        if self.layout_check
+            && let Some(value) = self.layout_condition()
+        {
+            return ParsedValue {
+                value: Some(value),
+                error: None,
+                lenient: Vec::new(),
+            };
+        }
+
         let (value, lenient) =
             self.range
                 .parse("`;` after the value", self.defer_inner, |parser| {
@@ -398,6 +419,79 @@ impl DeferredValue {
                 lenient,
             },
         }
+    }
+
+    /// The tree of a layout check's condition, made from the text. A bindings module has
+    /// thousands, and a program that reads typed code has each of its modules' evaluated.
+    fn layout_condition(&self) -> Option<Expr> {
+        let text = &*self.range.source.text;
+        let start = self.range.start as usize;
+        let check = crate::lexer::skip::layout_check(text, start - "#assert".len())?;
+        let file = self.file();
+        let span = |range: Range<usize>| Span {
+            file,
+            start: range.start as u32,
+            end: range.end as u32,
+        };
+        let name = |range: &Range<usize>| Ident {
+            name: Sym::intern(&text[range.clone()]),
+            span: span(range.clone()),
+        };
+        let ident = |range: &Range<usize>| {
+            let Ident {
+                name,
+                span,
+            } = name(range);
+
+            Expr::new(ExprKind::Ident(name), span)
+        };
+        let argument = |value| Arg {
+            name: None,
+            target: None,
+            context: false,
+            spread: false,
+            value,
+        };
+        let ty = ident(&check.ty);
+        let args = match &check.member {
+            Some(member) if check.quoted => vec![
+                argument(ty),
+                argument(Expr::new(
+                    ExprKind::Str(text.as_bytes()[member.clone()].into()),
+                    span(member.start - 1..member.end + 1),
+                )),
+            ],
+            Some(member) => vec![argument(Expr::new(
+                ExprKind::Member(Box::new(ty), name(member)),
+                span(check.ty.start..member.end),
+            ))],
+            None => vec![argument(ty)],
+        };
+        let call = Expr::new(
+            ExprKind::Call {
+                callee: Box::new(ident(&check.function)),
+                args,
+                hint: CallHint::None,
+            },
+            span(check.function.start..check.call_end),
+        );
+        let value: u128 = text[check.number.clone()].parse().ok()?;
+        let number = Expr::new(
+            ExprKind::Int(Int128::new(value), Spelling::Decimal),
+            span(check.number.clone()),
+        );
+
+        let written = span(check.function.start..check.number.end);
+
+        Some(Expr {
+            kind: ExprKind::Binary(BinOp::Eq, Box::new(call), Box::new(number)),
+            span: written,
+            parens: Some(Parens::new(
+                span(start..start + 1),
+                span(check.close - 1..check.close),
+                written,
+            )),
+        })
     }
 
     /// The error of a value that does not parse as the file's parse words it: that one reads the
@@ -459,6 +553,7 @@ impl Parser<'_> {
             range,
             defer_inner: false,
             kind: DeclKind::Const,
+            layout_check: false,
             parsed: OnceLock::new(),
         })
         .ok_or_else(|| self.expected("a declaration", ""))?;
@@ -484,6 +579,32 @@ impl Parser<'_> {
 
         self.bump();
         Ok(stmt(StmtKind::Decl(Arc::new(decl)), span))
+    }
+
+    /// At a [`Tok::LayoutCheck`]: the `#assert` it stands for, whose condition is parsed on first
+    /// use.
+    pub(super) fn parse_layout_check(&mut self) -> PResult<Stmt> {
+        let span = self.span();
+        let start = span.start as usize + "#assert".len();
+        let cond = DeferredRange::of_text(self, start, span.end as usize, false)
+            .map(|range| DeferredValue {
+                range,
+                defer_inner: false,
+                kind: DeclKind::Var,
+                layout_check: true,
+                parsed: OnceLock::new(),
+            })
+            .ok_or_else(|| self.expected("an `#assert`", ""))?;
+
+        self.bump();
+        Ok(stmt(
+            StmtKind::Assert(Arc::new(AssertStmt {
+                cond: AssertCond::deferred(cond),
+                message: None,
+                args: Vec::new(),
+            })),
+            span,
+        ))
     }
 
     /// Whether this parse defers the value of `decl`: it defers, `decl` declares one plain name at
@@ -543,6 +664,7 @@ impl Parser<'_> {
             range,
             defer_inner: false,
             kind: decl.kind,
+            layout_check: false,
             parsed: OnceLock::new(),
         })
     }
@@ -668,7 +790,9 @@ impl Parser<'_> {
                 Tok::Punct(P::Semi | P::RBrace) | Tok::Eof | Tok::Note(_) => true,
                 // A struct's `#modify` may be written after its body.
                 Tok::Directive(name) if name.as_str() == "modify" => false,
-                Tok::Ident(_) | Tok::Directive(_) | Tok::Constant(_) => next.newline_before,
+                Tok::Ident(_) | Tok::Directive(_) | Tok::Constant(_) | Tok::LayoutCheck => {
+                    next.newline_before
+                }
                 _ => false,
             };
 
@@ -681,6 +805,7 @@ impl Parser<'_> {
             range: DeferredRange::new(self, first, last)?,
             defer_inner: false,
             kind: decl.kind,
+            layout_check: false,
             parsed: OnceLock::new(),
         };
 
@@ -773,6 +898,7 @@ impl Parser<'_> {
             range,
             defer_inner: false,
             kind: decl.kind,
+            layout_check: false,
             parsed: OnceLock::new(),
         })
     }

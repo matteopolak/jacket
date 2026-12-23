@@ -272,7 +272,8 @@ fn tokens_read(src: &str) -> (u64, u64) {
     (all, some)
 }
 
-/// Statements that are not a plain `NAME :: value;`, but look like one at the start, read as a full parse reads them.
+/// Statements that are not a plain `NAME :: value;` or a layout check, but look like one at the
+/// start, read as a full parse reads them.
 #[test]
 fn a_statement_that_only_looks_plain_is_read_as_a_full_parse_reads_it() {
     for src in [
@@ -309,6 +310,55 @@ fn a_statement_that_only_looks_plain_is_read_as_a_full_parse_reads_it() {
         "#run f();\nA :: 1;\n#scope_file\nB :: 1;\n#load \"b.jai\";\nC :: 1;",
     ] {
         tokens_read(src);
+    }
+}
+
+#[test]
+fn a_layout_check_is_read_as_a_full_parse_reads_it() {
+    for (src, plain) in [
+        ("#assert(size_of(T) == 8);", true),
+        ("#assert(align_of(T) == 8);", true),
+        ("#assert(offset_of(T, \"a\") == 8);", true),
+        ("#assert(offset_of(T.a) == 8);", true),
+        ("#assert(size_of(T)==008);", true),
+        ("#assert(size_of(T )  ==\t8 ) ;", true),
+        ("#assert(offset_of(T,\"a\" ) == 999999999999999999 );", true),
+        ("#assert( size_of(T) == 8);", false),
+        ("#assert(size_of(T) == 8) \"message\";", false),
+        ("#assert(size_of(T) == 8, \"message\");", false),
+        ("#assert(size_of(T) == 8) && A;", false),
+        ("#assert(size_of(T) == 0x8);", false),
+        ("#assert(size_of(T) == 8 + A);", false),
+        ("#assert(size_of(T) != 8);", false),
+        ("#assert(size_of(*T) == 8);", false),
+        ("#assert(size_of(M.T.a) == 8);", false),
+        ("#assert(offset_of(T, \"a b\") == 8);", false),
+        ("#assert(OS == .LINUX);", false),
+        ("#assert size_of(T) == 8;", false),
+        ("#assert,stallable(size_of(T) == 8);", false),
+        ("#assert(\n    size_of(T) == 8\n);", false),
+    ] {
+        tokens_read(src);
+        tokens_read(&format!("A :: 1;\n{src} @note\nB :: 2;"));
+
+        let file = parse_file_for_target(FileId(0), &src.into(), TARGET).unwrap();
+        let StmtKind::Assert(assert) = &file.stmts[0].kind else {
+            panic!("{src}");
+        };
+
+        assert_eq!(assert.cond.is_pending(), plain, "{src}");
+
+        let measured = assert.cond.measured_type();
+
+        assert_eq!(assert.cond.is_pending(), plain, "{src}");
+
+        assert!(matches!(
+            assert.cond.kind,
+            ExprKind::Binary(..) | ExprKind::Call { .. }
+        ));
+
+        assert_eq!(assert.cond.measured_type(), measured, "{src}");
+        assert!(!plain || measured.is_some(), "{src}");
     }
 }
 
@@ -353,14 +403,76 @@ fn an_aggregate_is_left_for_later_whatever_statement_follows_it() {
     }
 }
 
+/// A mistake in a layout check is found when the file loads: only one that parses is left for
+/// later.
 #[test]
-fn a_plain_constant_costs_the_parser_a_few_token_reads() {
+fn a_syntax_error_in_a_layout_check_is_reported_with_its_file() {
+    for src in [
+        "#assert(size_of(T) == );",
+        "#assert(size_of(T == 8);",
+        "#assert(size_of(T) == 8;",
+        "#assert(offset_of(T, \"a) == 8);",
+        "#assert(size_of(struct) == 8);",
+        "#assert(size_of(T) == 99999999999999999999999999999999999999999999);",
+        "#assert(size_of(T) == 8)",
+    ] {
+        let text: Arc<str> = format!("A :: 1;\n{src}\nB :: 2;\n").into();
+        let full = parse_library_file(FileId(0), &text, TARGET, false).unwrap_err();
+        let lazy = parse_library_file(FileId(0), &text, TARGET, true).unwrap_err();
+
+        assert_eq!(
+            (&lazy.message, lazy.code, lazy.span),
+            (&full.message, full.code, full.span),
+            "{src:?}"
+        );
+    }
+}
+
+#[test]
+fn a_plain_constant_or_layout_check_costs_the_parser_a_few_token_reads() {
     let constants: String = (0..100)
         .map(|n| format!("NAME_{n} :: {n} + {n};\n"))
         .collect();
-    let (all, some) = tokens_read(&constants);
+    let checks: String = (0..100)
+        .map(|n| format!("#assert(offset_of(T, \"m{n}\") == {n});\n"))
+        .collect();
 
-    assert!(some * 2 < all, "{some} tokens looked at, not {all}");
+    for src in [constants, checks] {
+        let (all, some) = tokens_read(&src);
+
+        assert!(some * 2 < all, "{some} tokens looked at, not {all}");
+    }
+}
+
+#[test]
+fn the_condition_of_a_layout_check_is_read_without_tokens() {
+    let src = "#assert(offset_of(T, \"a\") == 8);";
+    let file = parse_file_for_target(FileId(0), &src.into(), TARGET).unwrap();
+    let StmtKind::Assert(assert) = &file.stmts[0].kind else {
+        panic!("not an assert");
+    };
+    let (is_comparison, visits) =
+        crate::work::measure(|| matches!(assert.cond.kind, ExprKind::Binary(..)));
+
+    assert!(is_comparison);
+    assert_eq!(visits, 0);
+}
+
+#[test]
+fn a_relocated_layout_check_names_the_new_file() {
+    let placeholder = crate::ast::relocate::PLACEHOLDER_FILE;
+    let src = "#assert(size_of(T) == 8);";
+    let mut file = parse_file_for_target(placeholder, &src.into(), TARGET).expect("parses");
+
+    crate::ast::relocate::relocate(&mut file, FileId(7));
+
+    let StmtKind::Assert(assert) = &file.stmts[0].kind else {
+        panic!("not an assert");
+    };
+
+    assert!(assert.cond.is_pending());
+    assert_eq!(assert.cond.written_at().file, FileId(7));
+    assert_eq!(assert.cond.span.file, FileId(7));
 }
 
 /// Values that loading the file reads, that every compile reads, or whose end only a full parse

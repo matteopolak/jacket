@@ -1,5 +1,5 @@
-//! A whole statement `NAME :: value;` of a library file made into one token. The bindings hold
-//! thousands, and a program uses few.
+//! Whole statements of a library file made into one token each: `NAME :: value;` and the checks
+//! of a type's layout. The bindings hold thousands of both, and a program uses few.
 use super::punct::P;
 use super::scan::{Lexer, starts_name};
 use super::{ConstantStatement, Tok, skip};
@@ -21,7 +21,7 @@ impl Lexer<'_> {
     fn at_file_statement(&self) -> bool {
         self.opaque_braces == 0
             && match self.out.last().map(|t| t.tok) {
-                None | Some(Tok::Punct(P::Semi) | Tok::Constant(_)) => true,
+                None | Some(Tok::Punct(P::Semi) | Tok::Constant(_) | Tok::LayoutCheck) => true,
                 Some(Tok::Punct(P::RBrace)) => self.newline,
                 _ => false,
             }
@@ -39,6 +39,18 @@ impl Lexer<'_> {
         }
 
         let start = self.at;
+
+        if self.src[start] == b'#' {
+            let Some(check) = skip::layout_check(self.text, start) else {
+                return false;
+            };
+
+            self.at = check.close;
+            self.push(Tok::LayoutCheck, start);
+            self.at = check.end;
+
+            return true;
+        }
 
         if !starts_name(self.src, start) {
             return false;

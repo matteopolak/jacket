@@ -12,6 +12,7 @@ use crate::few::Few;
 use crate::intern::Sym;
 use crate::source::Span;
 mod asm;
+mod assert;
 mod decl_value;
 mod flags;
 mod parens;
@@ -28,6 +29,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 pub use asm::{
     AsmBlock, AsmDecl, AsmEvex, AsmInst, AsmItem, AsmMem, AsmMemTerm, AsmOperand, AsmPin, AsmSize,
 };
+pub use assert::{AssertCond, AssertStmt};
 pub use decl_value::DeclValue;
 pub use flags::{CallHintFlag, CheckBits, ProcBits, ProcFlags, StructBits, StructFlags};
 pub use proc_body::BodyFindings;
@@ -1223,15 +1225,6 @@ pub struct InsertStmt {
     pub flags: Vec<Ident>,
     pub scope: Option<Expr>,
     pub replacements: Vec<Arg>,
-}
-
-#[derive(Clone, Debug, StructEq)]
-#[struct_eq(crate::parser::Compare)]
-pub struct AssertStmt {
-    pub cond: Expr,
-    pub message: Option<Expr>,
-    /// The values for the `%` slots of `message`.
-    pub args: Vec<Expr>,
 }
 
 #[derive(Clone, Debug, StructEq)]

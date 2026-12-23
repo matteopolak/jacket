@@ -16,42 +16,15 @@ impl Compiler {
     /// the same error as before. All of them still run under `dead_code_elimination = .NONE`, with
     /// the editor attached, and for a program whose code is exported to compile-time code.
     fn parks_layout_assert(&self, assert: &ast::AssertStmt) -> Option<Sym> {
-        let ast::ExprKind::Binary(ast::BinOp::Eq, lhs, rhs) = &assert.cond.kind else {
-            return None;
-        };
-        let (
-            ast::ExprKind::Call {
-                callee,
-                args,
-                ..
-            },
-            ast::ExprKind::Int(..),
-        ) = (&lhs.kind, &rhs.kind)
-        else {
-            return None;
-        };
-        let ast::ExprKind::Ident(function) = &callee.kind else {
-            return None;
-        };
-
-        if !matches!(function.as_str(), "size_of" | "align_of" | "offset_of")
-            || args.is_empty()
-            || self.ed.is_live()
+        if self.ed.is_live()
             || self.options.dead_code() == crate::sema::DeadCode::None
             || self.src.sources.may_export_typed_code()
-            || !self.is_library_file(assert.cond.span.file)
+            || !self.is_library_file(assert.cond.written_at().file)
         {
             return None;
         }
 
-        match &args[0].value.kind {
-            ast::ExprKind::Ident(name) => Some(*name),
-            ast::ExprKind::Member(base, _) => match &base.kind {
-                ast::ExprKind::Ident(name) => Some(*name),
-                _ => None,
-            },
-            _ => None,
-        }
+        assert.cond.measured_type()
     }
 
     /// The layout checks parked for `name` in `file_scope` become the compile's own: the name was

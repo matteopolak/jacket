@@ -509,7 +509,7 @@ impl Convert<'_, '_> {
                 .collect::<R<Vec<_>>>()?;
 
             return Ok(StmtKind::Assert(Arc::new(ast::AssertStmt {
-                cond,
+                cond: cond.into(),
                 message,
                 args,
             })));

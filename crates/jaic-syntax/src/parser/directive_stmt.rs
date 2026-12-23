@@ -463,7 +463,7 @@ impl Parser<'_> {
 
             return Ok(stmt(
                 StmtKind::Assert(Arc::new(AssertStmt {
-                    cond,
+                    cond: cond.into(),
                     message,
                     args,
                 })),
@@ -489,7 +489,7 @@ impl Parser<'_> {
 
         Ok(stmt(
             StmtKind::Assert(Arc::new(AssertStmt {
-                cond,
+                cond: cond.into(),
                 message,
                 args: Vec::new(),
             })),

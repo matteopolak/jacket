@@ -378,6 +378,19 @@ fn identifier_counts_equal_the_counts_of_the_tokens_of_the_standard_library() {
     assert!(cfg!(miri) || compared > 400, "compared {compared} files");
 }
 
+/// `is_reserved` asks the lexicon only about names that start with a small letter.
+#[test]
+fn every_reserved_word_starts_with_a_small_letter() {
+    let all = crate::lexicon::WORDS.iter().filter(|word| word.reserved);
+
+    for word in all {
+        assert!(super::is_reserved(word.name), "{}", word.name);
+    }
+
+    assert!(!super::is_reserved("POLLIN"));
+    assert!(!super::is_reserved("trim"));
+}
+
 /// `1.{` is the number `1.` and a brace; `Vector4.{` is a name and a literal.
 #[test]
 fn a_literal_of_a_type_whose_name_ends_in_a_digit_is_stepped_over() {

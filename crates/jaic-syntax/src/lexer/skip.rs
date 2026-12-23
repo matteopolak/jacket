@@ -826,6 +826,119 @@ pub(crate) fn constant_text(
     })
 }
 
+/// The start of a layout check's condition in the text.
+const LAYOUT_CHECK: &[u8] = b"#assert(";
+
+/// The most digits of a number that every integer type of 64 bits holds.
+const PLAIN_DIGITS: usize = 18;
+
+/// Where the parts of a layout check are in the text.
+pub(crate) struct LayoutCheck {
+    /// `size_of`, `align_of` or `offset_of`.
+    pub function: Range<usize>,
+    pub ty: Range<usize>,
+    /// The member of an `offset_of`, without the quotes when it is a string.
+    pub member: Option<Range<usize>>,
+    /// Whether the member is written `"a"` after a comma instead of `.a`.
+    pub quoted: bool,
+    /// Just past the `)` of the call.
+    pub call_end: usize,
+    pub number: Range<usize>,
+    /// Just past the `)` of the condition.
+    pub close: usize,
+    /// Just past the `;`.
+    pub end: usize,
+}
+
+/// The statement at `at` when it is a check of a type's layout, written on one line as the
+/// bindings write them: `#assert(size_of(T) == 8);`, `align_of(T)`, `offset_of(T, "a")` or
+/// `offset_of(T.a)`.
+/// Anything else, and any name that is a reserved word, is `None`: the parse of what this finds
+/// has no error to report.
+pub(crate) fn layout_check(text: &str, at: usize) -> Option<LayoutCheck> {
+    let src = text.as_bytes();
+    let from = at + LAYOUT_CHECK.len();
+    let expect = |at: usize, what: &[u8]| {
+        let at = spaces_end(src, at);
+
+        src[at..].starts_with(what).then_some(at + what.len())
+    };
+    let name = |at: usize| {
+        let end = word_end(src, at);
+
+        (end > at && !src[at].is_ascii_digit() && !is_reserved(&text[at..end])).then_some(end)
+    };
+
+    if !src[at..].starts_with(LAYOUT_CHECK) {
+        return None;
+    }
+
+    let call = [&b"size_of("[..], b"align_of(", b"offset_of("]
+        .into_iter()
+        .find(|call| src[from..].starts_with(call))?;
+    let ty = from + call.len()..name(from + call.len())?;
+    let (member, quoted) = match src.get(ty.end) {
+        Some(b'.') => (Some(ty.end + 1..name(ty.end + 1)?), false),
+        Some(b',') => {
+            let from = expect(ty.end + 1, b"\"")?;
+
+            (Some(from..name(from)?), true)
+        }
+        _ => (None, false),
+    };
+    let arguments = match &member {
+        Some(member) if quoted => src[member.end..]
+            .starts_with(b"\"")
+            .then_some(member.end + 1)?,
+        Some(member) => member.end,
+        None => ty.end,
+    };
+    let call_end = expect(arguments, b")")?;
+    let number = spaces_end(src, expect(call_end, b"==")?);
+    let digits = src[number..]
+        .iter()
+        .take_while(|b| b.is_ascii_digit())
+        .count();
+
+    if !(1..=PLAIN_DIGITS).contains(&digits) {
+        return None;
+    }
+
+    let number = number..number + digits;
+    let close = expect(number.end, b")")?;
+
+    Some(LayoutCheck {
+        // Without its `(`.
+        function: from..ty.start - 1,
+        ty,
+        member,
+        quoted,
+        call_end,
+        number,
+        close,
+        end: expect(close, b";")?,
+    })
+}
+
+/// The name of the type a layout check measures, in the text of its condition as
+/// [`layout_check`] finds it.
+pub(crate) fn measured_type(condition: &str) -> &str {
+    let after = condition
+        .bytes()
+        .enumerate()
+        .filter(|&(_, b)| b == b'(')
+        .nth(1)
+        .map_or(condition.len(), |(at, _)| at + 1);
+    let name = &condition[after..];
+
+    &name[..word_end(name.as_bytes(), 0)]
+}
+
+/// Whether `name` is a reserved word, all of which start with a small letter.
+pub(super) fn is_reserved(name: &str) -> bool {
+    name.starts_with(|c: char| c.is_ascii_lowercase()) && crate::lexicon::is_reserved(name)
+}
+
 /// Steps over spaces and tabs from `at`.
 fn spaces_end(src: &[u8], at: usize) -> usize {
     at + src[at..]

@@ -861,7 +861,14 @@ impl<M: SpanMap + ?Sized> Relocator<'_, M> {
                 if self.once(assert) {
                     let assert = rc_mut(assert);
 
-                    self.expr(&mut assert.cond);
+                    if let Some(pending) = assert.cond.pending()
+                        && let Some(file) = self.map.moves_file(pending.file())
+                    {
+                        pending.move_to(file);
+                    } else {
+                        self.expr(assert.cond.get_mut());
+                    }
+
                     self.opt_expr(&mut assert.message);
                     self.exprs(&mut assert.args);
                 }

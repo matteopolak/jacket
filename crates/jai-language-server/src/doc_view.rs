@@ -385,7 +385,7 @@ impl Session {
                     Tok::Int(_) | Tok::Float(_) => SemanticTokenKind::Number,
                     Tok::Str(_) => SemanticTokenKind::String,
                     Tok::Punct(_) => SemanticTokenKind::Operator,
-                    Tok::Constant(_) | Tok::Eof => continue,
+                    Tok::Constant(_) | Tok::LayoutCheck | Tok::Eof => continue,
                 };
                 let span = Span::new(
                     start + token.span.start as usize,
