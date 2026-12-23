@@ -32,11 +32,21 @@ if_nameindex :: Posix_Api_Sockets.if_nameindex;
 
 ifaddrs :: Posix_Api_Sockets.ifaddrs;
 
+ifconf :: Posix_Api_Sockets.ifconf;
+
+ifmap :: Posix_Api_Sockets.ifmap;
+
+ifreq :: Posix_Api_Sockets.ifreq;
+
 in6_addr :: Posix_Api_Sockets.in6_addr;
+
+in6_pktinfo :: Posix_Api_Sockets.in6_pktinfo;
 
 in6_flowlabel_req :: Posix_Api_Sockets.in6_flowlabel_req;
 
 ip_mreq :: Posix_Api_Sockets.ip_mreq;
+
+ip_mreq_source :: Posix_Api_Sockets.ip_mreq_source;
 
 IPPROTO :: Posix_Api_Sockets.IPPROTO;
 
@@ -63,6 +73,22 @@ sockaddr_in :: Posix_Api_Sockets.sockaddr_in;
 sockaddr_in6 :: Posix_Api_Sockets.sockaddr_in6;
 
 sockaddr_storage :: Posix_Api_Sockets.sockaddr_storage;
+
+TCP :: Posix_Api_Sockets.TCP;
+
+TCP_1 :: Posix_Api_Sockets.TCP_1;
+
+tcp_ca_state :: Posix_Api_Sockets.tcp_ca_state;
+
+tcp_info :: Posix_Api_Sockets.tcp_info;
+
+tcp_md5sig :: Posix_Api_Sockets.tcp_md5sig;
+
+tcp_repair_opt :: Posix_Api_Sockets.tcp_repair_opt;
+
+tcp_repair_window :: Posix_Api_Sockets.tcp_repair_window;
+
+tcp_zerocopy_receive :: Posix_Api_Sockets.tcp_zerocopy_receive;
 
 TCP_2 :: Posix_Api_Sockets.TCP_2;
 
@@ -371,6 +397,12 @@ FD_SETSIZE :: Posix_Api_Poll.FD_SETSIZE;
 
 HOST_NOT_FOUND :: Posix_Api_Sockets.HOST_NOT_FOUND;
 
+IF_NAMESIZE :: Posix_Api_Sockets.IF_NAMESIZE;
+
+IFHWADDRLEN :: Posix_Api_Sockets.IFHWADDRLEN;
+
+IFNAMSIZ :: Posix_Api_Sockets.IFNAMSIZ;
+
 in_addr_t :: Posix_Api_Types.in_addr_t;
 
 in_addr :: Posix_Api_Types.in_addr;
@@ -383,7 +415,11 @@ linger :: Posix_Api_Sockets.linger;
 
 ip_mreqn :: Posix_Api_Sockets.ip_mreqn;
 
+ip_msfilter :: Posix_Api_Sockets.ip_msfilter;
+
 in_pktinfo :: Posix_Api_Sockets.in_pktinfo;
+
+ip6_mtuinfo :: Posix_Api_Sockets.ip6_mtuinfo;
 
 IN_CLASSA_HOST :: Posix_Api_Sockets.IN_CLASSA_HOST;
 
@@ -423,9 +459,15 @@ INADDR_ALLRTRS_GROUP :: Posix_Api_Sockets.INADDR_ALLRTRS_GROUP;
 
 INADDR_ALLSNOOPERS_GROUP :: Posix_Api_Sockets.INADDR_ALLSNOOPERS_GROUP;
 
+INADDR_ANY :: Posix_Api_Sockets.INADDR_ANY;
+
+INADDR_BROADCAST :: Posix_Api_Sockets.INADDR_BROADCAST;
+
 INADDR_LOOPBACK :: Posix_Api_Sockets.INADDR_LOOPBACK;
 
 INADDR_MAX_LOCAL_GROUP :: Posix_Api_Sockets.INADDR_MAX_LOCAL_GROUP;
+
+INADDR_NONE :: Posix_Api_Sockets.INADDR_NONE;
 
 INADDR_UNSPEC_GROUP :: Posix_Api_Sockets.INADDR_UNSPEC_GROUP;
 
@@ -1131,13 +1173,105 @@ SOL_X25 :: Posix_Api_Sockets.SOL_X25;
 
 SOMAXCONN :: Posix_Api_Sockets.SOMAXCONN;
 
+TCP_CC_INFO :: Posix_Api_Sockets.TCP_CC_INFO;
+
+TCP_CM_INQ :: Posix_Api_Sockets.TCP_CM_INQ;
+
+TCP_CONGESTION :: Posix_Api_Sockets.TCP_CONGESTION;
+
+TCP_CORK :: Posix_Api_Sockets.TCP_CORK;
+
+TCP_DEFER_ACCEPT :: Posix_Api_Sockets.TCP_DEFER_ACCEPT;
+
+TCP_FASTOPEN :: Posix_Api_Sockets.TCP_FASTOPEN;
+
+TCP_FASTOPEN_CONNECT :: Posix_Api_Sockets.TCP_FASTOPEN_CONNECT;
+
+TCP_FASTOPEN_KEY :: Posix_Api_Sockets.TCP_FASTOPEN_KEY;
+
+TCP_FASTOPEN_NO_COOKIE :: Posix_Api_Sockets.TCP_FASTOPEN_NO_COOKIE;
+
+TCP_INFO :: Posix_Api_Sockets.TCP_INFO;
+
+TCP_INQ :: Posix_Api_Sockets.TCP_INQ;
+
 TCP_KEEPCNT :: Posix_Api_Sockets.TCP_KEEPCNT;
 
 TCP_KEEPIDLE :: Posix_Api_Sockets.TCP_KEEPIDLE;
 
 TCP_KEEPINTVL :: Posix_Api_Sockets.TCP_KEEPINTVL;
 
+TCP_LINGER2 :: Posix_Api_Sockets.TCP_LINGER2;
+
+TCP_MAXSEG :: Posix_Api_Sockets.TCP_MAXSEG;
+
+TCP_MD5SIG :: Posix_Api_Sockets.TCP_MD5SIG;
+
+TCP_MD5SIG_EXT :: Posix_Api_Sockets.TCP_MD5SIG_EXT;
+
+TCP_MD5SIG_FLAG_PREFIX :: Posix_Api_Sockets.TCP_MD5SIG_FLAG_PREFIX;
+
+TCP_MD5SIG_MAXKEYLEN :: Posix_Api_Sockets.TCP_MD5SIG_MAXKEYLEN;
+
+TCP_MSS_DEFAULT :: Posix_Api_Sockets.TCP_MSS_DEFAULT;
+
+TCP_MSS_DESIRED :: Posix_Api_Sockets.TCP_MSS_DESIRED;
+
 TCP_NODELAY :: Posix_Api_Sockets.TCP_NODELAY;
+
+TCP_NOTSENT_LOWAT :: Posix_Api_Sockets.TCP_NOTSENT_LOWAT;
+
+TCP_QUEUE_SEQ :: Posix_Api_Sockets.TCP_QUEUE_SEQ;
+
+TCP_QUICKACK :: Posix_Api_Sockets.TCP_QUICKACK;
+
+TCP_REPAIR :: Posix_Api_Sockets.TCP_REPAIR;
+
+TCP_REPAIR_OFF :: Posix_Api_Sockets.TCP_REPAIR_OFF;
+
+TCP_REPAIR_OFF_NO_WP :: Posix_Api_Sockets.TCP_REPAIR_OFF_NO_WP;
+
+TCP_REPAIR_ON :: Posix_Api_Sockets.TCP_REPAIR_ON;
+
+TCP_REPAIR_OPTIONS :: Posix_Api_Sockets.TCP_REPAIR_OPTIONS;
+
+TCP_REPAIR_QUEUE :: Posix_Api_Sockets.TCP_REPAIR_QUEUE;
+
+TCP_REPAIR_WINDOW :: Posix_Api_Sockets.TCP_REPAIR_WINDOW;
+
+TCP_SAVE_SYN :: Posix_Api_Sockets.TCP_SAVE_SYN;
+
+TCP_SAVED_SYN :: Posix_Api_Sockets.TCP_SAVED_SYN;
+
+TCP_SYNCNT :: Posix_Api_Sockets.TCP_SYNCNT;
+
+TCP_THIN_DUPACK :: Posix_Api_Sockets.TCP_THIN_DUPACK;
+
+TCP_THIN_LINEAR_TIMEOUTS :: Posix_Api_Sockets.TCP_THIN_LINEAR_TIMEOUTS;
+
+TCP_TIMESTAMP :: Posix_Api_Sockets.TCP_TIMESTAMP;
+
+TCP_TX_DELAY :: Posix_Api_Sockets.TCP_TX_DELAY;
+
+TCP_ULP :: Posix_Api_Sockets.TCP_ULP;
+
+TCP_USER_TIMEOUT :: Posix_Api_Sockets.TCP_USER_TIMEOUT;
+
+TCP_WINDOW_CLAMP :: Posix_Api_Sockets.TCP_WINDOW_CLAMP;
+
+TCP_ZEROCOPY_RECEIVE :: Posix_Api_Sockets.TCP_ZEROCOPY_RECEIVE;
+
+TCPI_OPT_ECN :: Posix_Api_Sockets.TCPI_OPT_ECN;
+
+TCPI_OPT_ECN_SEEN :: Posix_Api_Sockets.TCPI_OPT_ECN_SEEN;
+
+TCPI_OPT_SACK :: Posix_Api_Sockets.TCPI_OPT_SACK;
+
+TCPI_OPT_SYN_DATA :: Posix_Api_Sockets.TCPI_OPT_SYN_DATA;
+
+TCPI_OPT_TIMESTAMPS :: Posix_Api_Sockets.TCPI_OPT_TIMESTAMPS;
+
+TCPI_OPT_WSCALE :: Posix_Api_Sockets.TCPI_OPT_WSCALE;
 
 TCPOLEN_MAXSEG :: Posix_Api_Sockets.TCPOLEN_MAXSEG;
 
