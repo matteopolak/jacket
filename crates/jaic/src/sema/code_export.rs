@@ -233,11 +233,10 @@ impl Exporter<'_> {
         rec
     }
 
-    fn add(&mut self, mut rec: Record) -> i64 {
-        let id = self.r.reserve(rec.tag);
+    fn add(&mut self, rec: Record) -> i64 {
+        let serial = NODE_NAMES.with(|names| names.serial);
+        let id = self.r.add_numbered(rec, serial);
 
-        rec.int(NODE_NAMES.with(|names| names.serial), id);
-        *self.r.get_mut(id).unwrap() = rec;
         self.sub.push(id);
         id
     }

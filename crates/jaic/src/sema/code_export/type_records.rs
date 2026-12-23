@@ -243,7 +243,7 @@ impl Compiler {
             _ => {}
         }
 
-        *r.get_mut(id).unwrap() = rec;
+        r.fill(id, rec);
         id
     }
 }

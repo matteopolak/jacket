@@ -124,11 +124,7 @@ impl Exporter<'_> {
             .ptr("type_inst", inst)
             .ptr("expression", expression)
             .int("flags", flags);
-        let id = self.r.reserve(rec.tag);
-
-        rec.int("serial", id);
-        *self.r.get_mut(id).unwrap() = rec;
-        id
+        self.r.add_numbered(rec, "serial")
     }
 
     /// Set `.VARARGS` in the `inst_flags` of a variadic parameter's declaration (`args: ..Any`),
@@ -144,11 +140,7 @@ impl Exporter<'_> {
                     node::TYPE_INSTANTIATION,
                     span,
                 );
-                let id = self.r.reserve(rec.tag);
-                let mut rec = rec;
-
-                rec.int("serial", id);
-                *self.r.get_mut(id).unwrap() = rec;
+                let id = self.r.add_numbered(rec, "serial");
 
                 if let Some(d) = self.r.get_mut(decl) {
                     d.set("type_inst", Field::Item(Item::Ref(id)));
@@ -292,7 +284,7 @@ impl Exporter<'_> {
             .ptr("type", ty)
             .int("procedure_flags", flags)
             .int("serial", id);
-        *self.r.get_mut(id).unwrap() = rec;
+        self.r.fill(id, rec);
         id
     }
 

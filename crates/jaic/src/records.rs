@@ -586,6 +586,21 @@ impl Records {
         id as i64
     }
 
+    /// Adds `record` with its own id as the field `name` and returns that id.
+    pub fn add_numbered(&mut self, mut record: Record, name: impl FieldKey) -> i64 {
+        record.int(name, self.last.load(Relaxed) as i64 + 1);
+        self.add(record)
+    }
+
+    /// Makes `record` the contents of `id`, which [`Records::reserve`] gave.
+    ///
+    /// # Panics
+    /// When there is no record `id` here.
+    pub fn fill(&mut self, id: i64, mut record: Record) {
+        record.fit();
+        *self.get_mut(id).expect("a reserved record") = record;
+    }
+
     fn put(&mut self, id: usize, record: Record) {
         let at = id - 1 - self.first;
 
@@ -708,6 +723,25 @@ mod tests {
         let kept = registry.get(1).unwrap();
 
         assert_eq!((kept.slots.capacity(), kept.extra.capacity()), (3, 1));
+    }
+
+    /// A new record is no change to an existing one: whoever follows the changes would look at
+    /// each node of a tree once more.
+    #[test]
+    fn a_record_added_with_its_own_number_is_exact_and_no_change() {
+        let mut registry = Records::default();
+
+        registry.add(Record::new(RecordTag::CodeIf));
+        let mut record = Record::with_capacity(RecordTag::CodeIf, 12);
+
+        record.int("kind", 1);
+        let id = registry.add_numbered(record, "serial");
+        let kept = registry.get(id).unwrap();
+
+        assert_eq!(id, 2);
+        assert!(matches!(kept.field("serial"), Some(FieldRef::Int(2))));
+        assert_eq!(kept.slots.capacity(), 2);
+        assert_eq!(registry.changes_since(0).0, 0);
     }
 
     #[test]

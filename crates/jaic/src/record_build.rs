@@ -13,7 +13,7 @@ use crate::fxhash::HashMap;
 use crate::interp::note_watch::NotePlace;
 use crate::interp::{Interp, Trap};
 use crate::lang_items;
-use crate::layout::DataLayout;
+use crate::layout::{DataLayout, View};
 use crate::records::{FieldRef, Item, List, Name, Record, RecordTag, Records};
 use crate::source::NodeReads;
 
@@ -186,6 +186,8 @@ struct Image<'a> {
     base: u64,
     bytes: &'a mut [u8],
     layout: DataLayout,
+    /// `layout`'s strings and views, worked out once.
+    view: View,
 }
 
 impl Image<'_> {
@@ -204,10 +206,8 @@ impl Image<'_> {
 
     /// A `string` or view image: the count, then the data pointer.
     fn put_view(&mut self, p: u64, count: u64, data: u64) -> Result<(), Trap> {
-        let mut bytes = vec![0; self.layout.builtins().view.size as usize];
-
-        self.layout.write_view(&mut bytes, count, data);
-        self.put(p, &bytes)
+        self.put_int(p + self.view.count, count, 8)?;
+        self.put_ptr(p + self.view.data, data)
     }
 
     /// The low `size` bytes (at most 8) of `value`, in the target's byte order.
@@ -220,7 +220,7 @@ impl Image<'_> {
 
     /// The count and data pointer of the view written at `p`.
     fn view_at(&self, p: u64) -> Result<(u64, u64), Trap> {
-        let size = self.layout.builtins().view.size as usize;
+        let size = self.view.size as usize;
         let at = p.checked_sub(self.base).map(|at| at as usize);
         let range = at.and_then(|at| Some(at..at.checked_add(size)?));
 
@@ -244,6 +244,7 @@ impl Image<'_> {
                 base: p,
                 bytes,
                 layout: self.layout,
+                view: self.view,
             }),
             None => Err(Trap::unwritable(p, len)),
         }
@@ -406,6 +407,8 @@ impl Builder {
             linked: Vec::new(),
         };
         let old_cursor = self.change_cursor;
+        let layout = *interp.data_layout();
+        let view = layout.builtins().view;
         let result = (|| {
             self.link_ready_references(&mut fill, interp)?;
             let root = self.obtain(&mut fill, interp, id, expected)?;
@@ -417,7 +420,8 @@ impl Builder {
                 let mut image = Image {
                     base: memory,
                     bytes: self.own_bytes(interp, memory, plan.size as usize)?,
-                    layout: *interp.data_layout(),
+                    layout,
+                    view,
                 };
 
                 self.fill_struct(&mut fill, interp, &mut image, memory, &plan, id)?;
@@ -765,6 +769,7 @@ impl Builder {
                         base: data,
                         bytes: &mut *elements,
                         layout: image.layout,
+                        view: image.view,
                     };
 
                     for (k, item) in items.iter().enumerate() {
@@ -793,6 +798,7 @@ impl Builder {
                             base: header,
                             bytes,
                             layout: image.layout,
+                            view: image.view,
                         };
 
                         view.put_view(header, items.len() as u64, data)?;
