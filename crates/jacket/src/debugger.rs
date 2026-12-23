@@ -34,13 +34,30 @@ fn folder() -> Result<PathBuf, String> {
 }
 
 fn check(dir: &Path) -> Result<(), String> {
-    match FILES.iter().find(|name| !dir.join(name).is_file()) {
-        None => Ok(()),
-        Some(missing) => Err(format!(
-            "the debugger visualizers are not beside jacket (no {})\nhelp: a release archive has them in `debugger/`; in a source checkout they are in `editors/debugger/`",
-            dir.join(missing).display()
-        )),
-    }
+    let Some(missing) = missing_file(dir) else {
+        return Ok(());
+    };
+    // Cargo puts `jacket` under the checkout's `target/`, without the visualizers.
+    let checkout = dir
+        .ancestors()
+        .map(|ancestor| ancestor.join("editors/debugger"))
+        .find(|folder| missing_file(folder).is_none());
+    let help = match checkout {
+        Some(folder) => format!(
+            "this jacket was built with cargo, which puts no visualizers beside it: load them from {}",
+            folder.display()
+        ),
+        None => "a release archive has them in `debugger/`; in a source checkout they are in `editors/debugger/`".to_owned(),
+    };
+
+    Err(format!(
+        "the debugger visualizers are not beside jacket (no {})\nhelp: {help}",
+        dir.join(missing).display()
+    ))
+}
+
+fn missing_file(dir: &Path) -> Option<&'static str> {
+    FILES.into_iter().find(|name| !dir.join(name).is_file())
 }
 
 /// What `jacket debugger` prints for the visualizers in `dir`.
@@ -71,6 +88,16 @@ mod tests {
         let error = check(Path::new("/nonexistent/debugger")).unwrap_err();
 
         assert!(error.contains("jai_lldb.py") && error.contains("editors/debugger"));
+    }
+
+    #[test]
+    fn a_cargo_build_is_told_where_the_checkout_keeps_them() {
+        let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = checkout.join("target/debug/debugger");
+        let error = check(&dir).unwrap_err().replace('\\', "/");
+
+        assert!(error.contains("built with cargo"), "{error}");
+        assert!(error.contains("../../editors/debugger"), "{error}");
     }
 
     #[test]

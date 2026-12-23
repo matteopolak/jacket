@@ -15,7 +15,7 @@ Visual Studio, WinDbg, cdb: jaic puts the natvis in every PDB; to load it by han
     .nvload /opt/jacket/debugger/jai.natvis
 ```
 
-The command looks for the folder beside the `jacket` executable, so with one you built yourself, import the scripts from the checkout. On Windows there is nothing to do: a build with debug information puts the natvis file into the PDB, and the debugger loads it with the symbols.
+The command looks for the folder beside the `jacket` executable, so with one you built yourself, import the scripts from the checkout (the command says where they are). On Windows there is nothing to do: a build with debug information puts the natvis file into the PDB, and the debugger loads it with the symbols.
 
 ## What you see
 
