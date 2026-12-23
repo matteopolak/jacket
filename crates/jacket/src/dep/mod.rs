@@ -12,6 +12,7 @@ pub mod git;
 mod inspect;
 mod listing;
 pub mod manifest;
+mod missing;
 pub mod package;
 pub mod policy;
 mod reach;

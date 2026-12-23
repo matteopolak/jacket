@@ -580,6 +580,46 @@ fn a_single_file_is_synced_with_no_project() {
     assert!(!dir.join("jacket.toml").exists());
 }
 
+/// Everything the asked targets lack is said at once, not one per run.
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn every_missing_tool_is_listed_together() {
+    let world = World::new();
+    let recipe = world.recipes.join("small.toml");
+    let text = std::fs::read_to_string(&recipe).unwrap();
+    let dummy = world.project.root.path().join("not-a-generator");
+
+    std::fs::write(
+        &recipe,
+        text.replace(
+            "default = \"1.0.0\"\n",
+            "default = \"1.0.0\"\nsystems = [\"android\", \"ios\"]\n",
+        ),
+    )
+    .unwrap();
+    std::fs::write(&dummy, "").unwrap();
+    world.main("#import \"Extensions/Bindings/Small\";\nmain :: () {}\n");
+    let run = world.jacket_with(
+        &["dep", "sync", "--target", "android", "--target", "ios"],
+        &[
+            ("JACKET_BINDGEN", dummy.to_str().unwrap()),
+            ("ANDROID_NDK_HOME", ""),
+            ("ANDROID_NDK_ROOT", ""),
+        ],
+    );
+    let said = format!("{}{}", run.out, run.err);
+
+    assert_ne!(run.code, 0);
+    assert!(
+        said.contains("Android NDK") && said.contains("developer.android.com/ndk/downloads"),
+        "{said}"
+    );
+    assert!(
+        said.contains("also missing") && said.contains("developer.apple.com/xcode"),
+        "{said}"
+    );
+}
+
 /// The command jaic's help names, run as it is written, then jaic again.
 #[test]
 #[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]

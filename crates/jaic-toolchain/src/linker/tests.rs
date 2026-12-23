@@ -394,7 +394,10 @@ fn macos_cannot_be_linked_for_from_another_system() {
 
     assert_eq!(
         error.notes,
-        ["it cannot be redistributed, so build for macOS on a Mac"]
+        [
+            "it cannot be redistributed: build for Apple targets on a Mac, with Xcode from \
+             https://developer.apple.com/xcode/"
+        ]
     );
 }
 

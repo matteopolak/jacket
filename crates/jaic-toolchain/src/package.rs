@@ -272,7 +272,8 @@ impl Need {
             },
             Need::AppleSdk => Row {
                 label: "Apple's SDK",
-                elsewhere: "it cannot be redistributed, so build for macOS on a Mac",
+                elsewhere: "it cannot be redistributed: build for Apple targets on a Mac, with Xcode from \
+                            https://developer.apple.com/xcode/",
                 ..NONE
             },
             Need::Builtins {

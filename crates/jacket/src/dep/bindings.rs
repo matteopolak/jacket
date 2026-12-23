@@ -899,9 +899,12 @@ pub(super) fn sync(
     let several = targets.len() > 1;
     let mut built = Vec::new();
 
+    let all = targets.clone();
+
     for target in targets {
         for &recipe in &wanted {
-            let how = sync_one(project, &stdlib, recipe, target)?;
+            let how = sync_one(project, &stdlib, recipe, target)
+                .map_err(|e| super::missing::with_the_rest(e, &all))?;
             let name = recipe.name();
             let row = match target.bindings_platform() {
                 Some(platform) if several || !asked.is_empty() => format!("{name} ({platform})"),

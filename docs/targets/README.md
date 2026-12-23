@@ -15,6 +15,22 @@ jacket builds for the machine it runs on unless you ask for something else, with
 
 `jacket toolchain` lists the target names with the linker, libraries and runner this machine has for each.
 
+## What a cross build is missing
+
+A build for another target that lacks something says what, and `jacket dep sync --target <target>` says the same when it needs the tool.
+
+| Missing | Message |
+| --- | --- |
+| a library jacket builds | names it, the target and `jacket dep sync <file> --target <target>` ([library recipes](../tools/recipes.md#other-targets)) |
+| a library jacket cannot build there | says why, and names no command |
+| a C library of a standard library module | `jacket has no build of ... for <target> and no recipe for it` under the linker's error |
+| the linker or the Linux C library | ``install a Linux linker and C library with `apt install gcc-aarch64-linux-gnu` `` |
+| MinGW-w64 | ``install MinGW-w64 with `apt install gcc-mingw-w64` `` |
+| the Android NDK | the [download page](https://developer.android.com/ndk/downloads) and `ANDROID_NDK_HOME` ([Android](android.md)) |
+| Apple's SDK | that only a Mac has it, and [Xcode's page](https://developer.apple.com/xcode/) |
+
+The install command is the one for the package manager of the machine; without one, the message gives the download page. When `jacket dep sync` stops for a missing tool, `also missing:` notes list what else its targets lack.
+
 ## Code generators
 
 LLVM writes optimized builds, and any build you ask it for with `-backend llvm`. Unoptimized builds come from Cranelift, which is quicker and hands over to LLVM what it can't write. `-backend direct` is jacket's own code generator for unoptimized builds; it is experimental, and fails on a build it can't write instead of handing it over. Cranelift and LLVM builds both carry debug information and keep frame pointers.
