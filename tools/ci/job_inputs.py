@@ -74,7 +74,7 @@ CRATES = {
     "direct": ["jaic-cli", "jaic-direct", "jaic-asm", "jaic-object", "jaic-codeview", "jaic-dwarf", "test-support"],
     "direct-default": ["jaic-cli", "jacket", "jaic-direct", "test-support"],
     "windows-cross": ["jaic-cli"],
-    "windows-native": ["jaic", "jaic-cli", "jailint"],
+    "windows-native": ["jaic", "jaic-cli", "jaic-llvm", "jailint"],
     "windows-stdlib": ["jaic-cli", "jacket"],
     "windows-smoke": ["jaic-cli"],
     "windows-gui": ["jaic-cli", "jacket"],

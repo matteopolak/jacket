@@ -2178,7 +2178,8 @@ jobs:
         # From tools/ci/ci_changes.py (windows_native_matrix), arm64 only in the full tier.
         # `programs`: the C++ vtables, platform I/O, the test programs and the native backend
         # tests; `graphics`: everything that links the third-party libraries or draws (Mesa, WGL,
-        # WebGPU, the data resource suite and File_Watcher).
+        # WebGPU, the data resource suite and File_Watcher). `suites` (full tier, x64): jaic's
+        # integration tests and jaic-llvm's tests.
         include: ${{ fromJSON(needs.changes.outputs.windows_native_matrix) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ matrix.timeout }}
@@ -2218,6 +2219,18 @@ jobs:
         run: |
           python tools/ci/install_pinned.py nextest
           cargo nextest run --profile ci --locked -p jaic --lib
+      - name: Compiler integration tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'suites' }}
+        run: |
+          python tools/ci/install_pinned.py nextest
+          cargo nextest run --profile ci --no-fail-fast --locked -p jaic --test '*'
+      - name: LLVM backend tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'suites' }}
+        run: cargo nextest run --profile ci --no-fail-fast --locked -p jaic-llvm
+      # link.exe, lld-link and clang-cl each leave no import library or export file beside an executable.
+      - name: Executables with exports
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'suites' }}
+        run: cargo test --locked -p jaic-cli --no-default-features --features static-llvm --test integration windows_exports
       - name: Native C++ vtable generation and dispatch
         if: ${{ matrix.part == 'programs' }}
         run: |

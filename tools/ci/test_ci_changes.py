@@ -848,6 +848,17 @@ class Tiers(unittest.TestCase):
             platforms, {"linux-x64", "linux-arm64", "macos-arm64", "macos-x64"}
         )
 
+    def test_the_compiler_suites_run_on_windows_x64_in_the_full_tier(self):
+        def legs(full):
+            return {(leg["cpu"], leg["part"]) for leg in ci_changes.windows_native_matrix(full)}
+
+        self.assertEqual({leg for leg in legs(False) if leg[1] == "suites"}, set())
+        self.assertEqual({leg for leg in legs(True) if leg[1] == "suites"}, {("x64", "suites")})
+        text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        job = text[text.index("\n  windows-native:\n") : text.index("\n  windows-stdlib-build:\n")]
+        for command in ("-p jaic --test '*'", "-p jaic-llvm", "--test integration windows_exports"):
+            self.assertIn(command, job)
+
     def test_compiler_legs_are_named_by_platform_like_the_other_jobs(self):
         names = {
             "ubuntu-24.04": "linux-x64",

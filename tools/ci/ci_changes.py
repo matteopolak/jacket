@@ -398,7 +398,8 @@ def windows_cpus(full):
 
 
 def windows_native_matrix(full):
-    """The legs of `windows-native`: `programs` and `graphics` per CPU."""
+    """The legs of `windows-native`: `programs` and `graphics` per CPU, and in the full tier `suites` on
+    x64, jaic's integration tests and jaic-llvm's tests."""
     timeouts = {"x64": 30, "arm64": 60}
     return [
         dict(
@@ -409,7 +410,8 @@ def windows_native_matrix(full):
             **WINDOWS[cpu],
         )
         for cpu in windows_cpus(full)
-        for part in ("programs", "graphics")
+        for part in ("programs", "graphics", "suites")
+        if part != "suites" or (full and cpu == "x64")
     ]
 
 
