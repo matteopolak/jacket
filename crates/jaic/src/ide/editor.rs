@@ -232,15 +232,14 @@ impl Recorder for Editor {
     fn error_mark(&self) -> ErrorMark {
         self.facts
             .as_ref()
-            .map_or_else(ErrorMark::default, |facts| ErrorMark {
-                len: facts.errors.len(),
-                removals: facts.error_removals.len(),
+            .map_or_else(ErrorMark::default, |facts| {
+                facts.error_removals.mark(facts.errors.len())
             })
     }
 
     fn body_failed(&mut self, id: ProcId, mark: ErrorMark) {
         if let Some(facts) = &mut self.facts {
-            let from = facts.error_position(mark);
+            let from = facts.error_removals.position(mark);
             let recorded = facts.errors.get(from..).unwrap_or(&[]).to_vec();
 
             // This attempt's errors replace the earlier attempt's: those are the oldest
@@ -265,7 +264,7 @@ impl Recorder for Editor {
     #[inline]
     fn forget_errors(&mut self, mark: ErrorMark) {
         if let Some(facts) = &mut self.facts {
-            facts.errors.truncate(facts.error_position(mark));
+            facts.errors.truncate(facts.error_removals.position(mark));
         }
     }
 
@@ -291,16 +290,10 @@ impl Recorder for Editor {
         if let Some(facts) = &mut self.facts
             && facts.failed_entities.remove(&id)
         {
-            let theirs: Vec<usize> = facts
-                .errors
-                .iter_owned()
-                .enumerate()
-                .filter(|(_, (owner, _))| *owner == Owner::Entity(id))
-                .map(|(at, _)| at)
-                .collect();
+            for (start, length) in facts.errors.stretches_of(Owner::Entity(id)) {
+                facts.error_removals.push(start, length);
+            }
 
-            // The last first, so each position holds when those after it are gone.
-            facts.error_removals.extend(theirs.into_iter().rev());
             facts.errors.retract(Owner::Entity(id));
         }
     }
@@ -596,17 +589,6 @@ impl Recorder for Editor {
     }
 }
 
-impl IdeFacts {
-    /// Where the errors recorded after `mark` begin now.
-    fn error_position(&self, mark: ErrorMark) -> usize {
-        let removed = self.error_removals.get(mark.removals..).unwrap_or(&[]);
-
-        removed
-            .iter()
-            .fold(mark.len, |end, &at| end - usize::from(at < end))
-    }
-}
-
 /// Drops one recorded error equal to each of `gone` (the same span and message), the oldest
 /// first.
 fn forget_errors_like(facts: &mut IdeFacts, gone: &[Diagnostic]) {
@@ -617,7 +599,7 @@ fn forget_errors_like(facts: &mut IdeFacts, gone: &[Diagnostic]) {
             .position(|e| e.span == error.span && e.message == error.message)
         {
             facts.errors.remove(at);
-            facts.error_removals.push(at);
+            facts.error_removals.push(at, 1);
         }
     }
 }

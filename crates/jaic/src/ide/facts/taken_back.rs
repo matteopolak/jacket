@@ -186,7 +186,8 @@ impl IdeFacts {
             gone: _,
             forgotten_uses: _,
             forgotten_errors: _,
-            error_removals: _,
+            error_removals,
+            ref_removals,
             sketched: _,
             lifetime_bodies: _,
             lifetime_globals: _,
@@ -240,6 +241,11 @@ impl IdeFacts {
         struct_instances.retract(owner);
         needed_bodies.retract(owner);
         lookups.retract(owner);
+
+        for (start, length) in errors.stretches_of(owner) {
+            error_removals.push(start, length);
+        }
+
         errors.retract(owner);
         expansion_notes.retract(owner);
         interpolation_notes.retract(owner);
@@ -276,6 +282,10 @@ impl IdeFacts {
                 .flat_map(|run| std::iter::once(&mut run.from).chain(run.to.as_mut()))
             {
                 mark.refs -= refs.count_before(owner, mark.refs);
+            }
+
+            for (start, length) in refs.stretches_of(owner) {
+                ref_removals.push(start, length);
             }
 
             refs.retract(owner);
@@ -427,7 +437,9 @@ impl IdeFacts {
             assigned: _,
             // Handed to the caller as taken back by the edit that collected them.
             forgotten_errors: _,
+            // Positions in the lists, which moving spans leaves alone.
             error_removals: _,
+            ref_removals: _,
             keep_lexed: _,
             lexed: _,
         } = self;

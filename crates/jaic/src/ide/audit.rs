@@ -3,6 +3,7 @@ use super::facts::{IdeRef, IdeWhat};
 use super::member_notes::names_target;
 use crate::ast;
 use crate::diagnostics::Diagnostic;
+use crate::ide::span_index::IndexMark;
 use crate::ide::{Owner, Recorder};
 use crate::sema::procs::BodyState;
 use crate::sema::scope::{EntityId, EntityKind, EntityState, Resolved, ScopeId, ScopeKind};
@@ -35,6 +36,39 @@ impl Compiler {
 
         self.ide_leave(frame);
         errors
+    }
+
+    /// Before a body that failed is tried again: take back what the failed attempt recorded.
+    /// With both attempts' records a use would resolve to two declarations of one local.
+    /// Returns what `ide_index_body` needs after the new attempt, or `None` for a first try.
+    ///
+    /// A sketch that reaches a body of the program takes nothing back: what the sketch records
+    /// is hidden from lookups, so the facts of the real attempt are the ones they answer from.
+    pub(crate) fn ide_take_back_failed_body(&mut self, id: ProcId) -> Option<Option<IndexMark>> {
+        let ide = self.ed.facts()?;
+        let before_the_sketches = ide
+            .sketch_runs
+            .last()
+            .filter(|_| ide.sketching)
+            .is_some_and(|run| (id.0 as usize) < run.from.procs);
+
+        if before_the_sketches || !ide.failed_body_lits.contains_key(&id) {
+            return None;
+        }
+
+        let index = self.ide_index_mark(Some(Owner::Body(id)));
+
+        self.ed.facts_mut()?.retract(Owner::Body(id));
+
+        Some(index)
+    }
+
+    /// Bring the index up to what checking the body of `id` recorded, from `mark`.
+    pub(crate) fn ide_index_body(&mut self, id: ProcId, mark: Option<IndexMark>) {
+        let lit = self.proc(id).lit.clone();
+        let files = std::iter::once(lit.header.span.file).chain(lit.body_span().map(|s| s.file));
+
+        self.ide_index_follow(mark, files);
     }
 
     /// Check the body of `id` again, as after its text changed: what the body recorded is taken
@@ -129,10 +163,7 @@ impl Compiler {
             self.ed.errors([(id, &**error)]);
         }
 
-        let lit = self.proc(id).lit.clone();
-        let files = std::iter::once(lit.header.span.file).chain(lit.body_span().map(|s| s.file));
-
-        self.ide_index_follow(index, files);
+        self.ide_index_body(id, index);
         result
     }
 
@@ -195,7 +226,7 @@ impl Compiler {
             .map(|s| (s, self.ty.types.struct_info(s).span))
             .collect();
         let before = (
-            self.ed.facts().map_or(0, |ide| ide.errors.len()),
+            self.ed.error_mark(),
             self.diag.warnings.len(),
             self.diag.deferred_errors.len(),
         );
@@ -206,9 +237,7 @@ impl Compiler {
             }
         }
 
-        if let Some(ide) = self.ed.facts_mut() {
-            ide.errors.truncate(before.0);
-        }
+        self.ed.forget_errors(before.0);
 
         self.diag.warnings.truncate(before.1);
         self.diag.deferred_errors.truncate(before.2);
@@ -409,7 +438,7 @@ impl Compiler {
     /// does.
     fn ide_evaluate_defaults(&mut self, types: Vec<(TypeId, Span)>) {
         let quiet = (
-            self.ed.facts().map_or(0, |ide| ide.errors.len()),
+            self.ed.error_mark(),
             self.diag.warnings.len(),
             self.diag.deferred_errors.len(),
         );
@@ -420,9 +449,7 @@ impl Compiler {
             }
         }
 
-        if let Some(ide) = self.ed.facts_mut() {
-            ide.errors.truncate(quiet.0);
-        }
+        self.ed.forget_errors(quiet.0);
 
         self.diag.warnings.truncate(quiet.1);
         self.diag.deferred_errors.truncate(quiet.2);

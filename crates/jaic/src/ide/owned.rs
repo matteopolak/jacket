@@ -497,6 +497,24 @@ impl<T> OwnedLog<T> {
         removed
     }
 
+    /// Where the facts `owner` recorded are, as `(start, length)` stretches, the last first: the
+    /// order in which taking them out leaves the earlier positions standing.
+    pub(crate) fn stretches_of(&self, owner: Owner) -> impl Iterator<Item = (usize, usize)> + '_ {
+        self.runs
+            .iter()
+            .enumerate()
+            .rev()
+            .filter(move |(_, run)| run.owner == owner)
+            .map(|(i, run)| {
+                let end = self
+                    .runs
+                    .get(i + 1)
+                    .map_or(self.items.len(), |next| next.start);
+
+                (run.start, end - run.start)
+            })
+    }
+
     /// How many of the first `at` facts `owner` recorded.
     pub(crate) fn count_before(&self, owner: Owner, at: usize) -> usize {
         self.runs

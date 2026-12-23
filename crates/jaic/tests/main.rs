@@ -132,6 +132,8 @@ mod ide_local_scopes;
 mod ide_operator_member_references;
 #[path = "ide_operator_operands.rs"]
 mod ide_operator_operands;
+#[path = "ide_retried_body.rs"]
+mod ide_retried_body;
 #[path = "ide_span_index.rs"]
 mod ide_span_index;
 #[path = "ifx_callable_headers.rs"]

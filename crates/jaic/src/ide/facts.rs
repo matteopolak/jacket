@@ -2,6 +2,8 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use crate::ide::removals::Removals;
+
 mod members;
 mod refs;
 mod taken_back;
@@ -328,9 +330,10 @@ pub struct IdeFacts {
     /// The errors of each body's last failed attempt, until the body is lowered again: when a
     /// later attempt succeeds (what it waited for was declared since), they were provisional
     /// and are forgotten. Per owner, so retracting a body takes its record back too.
-    /// Where each error taken out of `errors` during a check was, in the order they went
-    /// (see `ErrorMark`).
-    pub(crate) error_removals: Vec<usize>,
+    /// What was taken out of `errors` and out of `refs`: whoever holds a place in one of them
+    /// across a check asks these where it is now (`Removals::position`).
+    pub(crate) error_removals: Removals,
+    pub(crate) ref_removals: Removals,
     pub(crate) provisional_errors: HashMap<ProcId, Vec<Diagnostic>>,
     /// What failed, by the error it failed with and the unit it belongs to (a signature, a
     /// struct's layout): the one that asked for it gets the error back, and when it is the one

@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use crate::ast;
 use crate::fxhash::HashMap;
+use crate::ide::removals::Mark;
 use crate::ide::{Owner, Recorder};
 use crate::intern::Sym;
 use crate::sema::lower::{FnCtx, Operand, Origin};
@@ -141,11 +142,11 @@ impl Compiler {
     /// Check a sketch of `id`; false when checking it panicked, which may have left the
     /// checker's state half-way.
     fn ide_sketch(&mut self, id: ProcId) -> bool {
-        let errors = self.ed.facts().map_or(0, |ide| ide.errors.len());
+        let errors = self.ed.error_mark();
         let (warnings, deferred) = (self.diag.warnings.len(), self.diag.deferred_errors.len());
         let first_new = self.pr.procs.len();
         let asserts = self.ct.asserts.len();
-        let refs = self.ed.facts().map_or(0, |ide| ide.refs.len());
+        let refs = self.ide_ref_mark();
         // A sketch is ordinary checking, but with types nothing was written for: should it
         // trip an assumption, lose the sketch, not the editor's other facts.
         let checked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -193,14 +194,8 @@ impl Compiler {
             }
         }
 
-        if let Some(ide) = self.ed.facts_mut() {
-            ide.errors.truncate(errors);
-
-            // A sketch that ran away (compile-time code generating without end) is dropped.
-            if ide.refs.len() - refs > MAX_SKETCH_REFS {
-                ide.refs.truncate(refs);
-            }
-        }
+        self.ed.forget_errors(errors);
+        self.ide_drop_runaway(refs);
 
         let made = first_new..self.pr.procs.len();
 
@@ -213,6 +208,27 @@ impl Compiler {
         self.ct.asserts.truncate(asserts);
         self.ct.asserts_done = self.ct.asserts_done.min(asserts);
         checked.is_ok()
+    }
+
+    /// Where the references recorded from now on begin, for `ide_drop_runaway` and
+    /// `ide_index_follow`.
+    pub(crate) fn ide_ref_mark(&self) -> Mark {
+        self.ed
+            .facts()
+            .map_or_else(Mark::default, |ide| ide.ref_removals.mark(ide.refs.len()))
+    }
+
+    /// Drops what a sketch recorded since `mark` when it ran away (compile-time code generating
+    /// without end).
+    fn ide_drop_runaway(&mut self, mark: Mark) {
+        let Some(ide) = self.ed.facts_mut() else {
+            return;
+        };
+        let first = ide.ref_removals.position(mark);
+
+        if ide.refs.len() - first > MAX_SKETCH_REFS {
+            ide.refs.truncate(first);
+        }
     }
 
     /// Bindings for a sketch of `id`, or `None` when a baked parameter has no value to stand in
@@ -497,20 +513,15 @@ impl Compiler {
             }
 
             let span = self.ty.poly_structs[i].lit.span;
-            let errors = self.ed.facts().map_or(0, |ide| ide.errors.len());
+            let errors = self.ed.error_mark();
             let (warnings, deferred) = (self.diag.warnings.len(), self.diag.deferred_errors.len());
-            let refs = self.ed.facts().map_or(0, |ide| ide.refs.len());
+            let refs = self.ide_ref_mark();
             let checked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 self.ide_sketch_struct_instance(ps, scope, span)
             }));
 
-            if let Some(ide) = self.ed.facts_mut() {
-                ide.errors.truncate(errors);
-
-                if ide.refs.len() - refs > MAX_SKETCH_REFS {
-                    ide.refs.truncate(refs);
-                }
-            }
+            self.ed.forget_errors(errors);
+            self.ide_drop_runaway(refs);
 
             self.diag.warnings.truncate(warnings);
             self.diag.deferred_errors.truncate(deferred);

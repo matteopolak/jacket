@@ -552,6 +552,7 @@ fn compared_or_not(facts: &crate::ide::IdeFacts) {
         parse_errors: _,
         forgotten_errors: _,
         error_removals: _,
+        ref_removals: _,
         shadowed: _,
         // What the facts were asked to record, and how.
         under: _,

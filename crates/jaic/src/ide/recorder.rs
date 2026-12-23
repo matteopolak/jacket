@@ -10,6 +10,9 @@ use std::sync::Arc;
 use super::editor::StmtRecovery;
 use super::interval::Interval;
 use super::owned::Owner;
+/// The end of the recorded errors at some time: errors may be taken out before it since then (a
+/// declaration retried, a body lowered again).
+pub(crate) use super::removals::Mark as ErrorMark;
 use super::values::Narrowing;
 use crate::ast::{self, BinOp};
 use crate::diagnostics::{Code, Diagnostic};
@@ -18,14 +21,6 @@ use crate::parser::SharedParse;
 use crate::sema::{EntityId, ProcId, Result};
 use crate::source::{FileId, Span};
 use crate::types::TypeId;
-
-/// The end of the recorded errors at some time. Errors may be taken out before it since then (a
-/// declaration retried), so it is a count and how many removals had happened.
-#[derive(Clone, Copy, Debug, Default)]
-pub(crate) struct ErrorMark {
-    pub(super) len: usize,
-    pub(super) removals: usize,
-}
 
 pub(crate) trait Recorder {
     /// `owner` is the unit of checking that runs now: the facts recorded until `leave` are

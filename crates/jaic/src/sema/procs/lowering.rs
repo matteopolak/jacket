@@ -86,6 +86,7 @@ impl Compiler {
         let checking = crate::progress::enter(crate::progress::Phase::Checking);
 
         self.pr.lowering_depth += 1;
+        let index = self.ide_take_back_failed_body(id);
         let frame = self.ide_enter(Owner::Body(id));
         let slot = self.body_slot(id);
         let log = matches!(slot, BodySlot::Missing(..));
@@ -110,6 +111,10 @@ impl Compiler {
 
         if let Some(facts) = self.ed.facts_mut() {
             facts.forget_values(Owner::Body(id));
+        }
+
+        if let Some(index) = index {
+            self.ide_index_body(id, index);
         }
 
         self.diag.dependencies.end_body(id, result.is_err());

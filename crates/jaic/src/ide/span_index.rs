@@ -26,6 +26,7 @@ use std::sync::{Arc, OnceLock};
 
 use super::{IdeRef, IdeWhat, Owner, SketchMark};
 use crate::fxhash::{HashMap, HashSet};
+use crate::ide::removals::Mark;
 use crate::sema::procs::{BodyState, ProcInfo};
 use crate::sema::scope::{EntityId, EntityKind, EntityState, Resolved};
 use crate::sema::{Compiler, ProcId, Value};
@@ -178,8 +179,8 @@ impl SpanIndex {
 /// Where the index stood before a change it can follow (see `Compiler::ide_index_mark`).
 pub(crate) struct IndexMark {
     key: Key,
-    /// The references left once the owner's are taken back.
-    stays: usize,
+    /// Where the references recorded after this begin, once the owner's are taken back.
+    since: Mark,
     /// The documents of the owner's references.
     docs: HashSet<FileId>,
 }
@@ -352,13 +353,12 @@ impl Compiler {
 
         let mut mark = IndexMark {
             key,
-            stays: key.refs,
+            since: self.ide_ref_mark(),
             docs: HashSet::default(),
         };
 
         if let (Some(owner), Some(ide)) = (owner, self.ed.facts()) {
             for r in ide.refs.of(owner) {
-                mark.stays -= 1;
                 mark.docs.insert(self.ide_origin_file(r.span.file));
             }
         }
@@ -376,7 +376,6 @@ impl Compiler {
     ) {
         let followed = mark.zip(self.ide_index_key()).filter(|(mark, (key, _))| {
             key.sketched == mark.key.sketched
-                && key.refs >= mark.stays
                 && key.entities >= mark.key.entities
                 && key.procs >= mark.key.procs
         });
@@ -388,7 +387,9 @@ impl Compiler {
         let doc = |span: Span| self.ide_origin_file(span.file);
 
         touched.extend(docs.into_iter().map(|file| self.ide_origin_file(file)));
-        touched.extend(ide.refs[mark.stays..].iter().map(|r| doc(r.span)));
+        let first = ide.ref_removals.position(mark.since);
+
+        touched.extend(ide.refs[first..].iter().map(|r| doc(r.span)));
         touched.extend(
             self.ns
                 .entities
