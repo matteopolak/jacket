@@ -2,7 +2,8 @@
 """Build the independently authored binding tool beside its private stdlib sources.
 
 Requires an official LLVM SDK containing clang-c headers and libclang. On Mac,
-the runtime closure is staged beside the helper with relocatable load paths.
+the runtime closure is staged beside the helper with relocatable load paths, unless
+`--in-place` asks for a link to the SDK's libclang, for a build that copies none of it.
 Generated native images are build artifacts, not vendored compatibility inputs.
 Shared build integration is coordinator-owned.
 """
@@ -70,13 +71,14 @@ def shared_library(name, directory=None):
     return (directory or output_dir()) / ("lib" + name + "." + suffix)
 
 
-def build(prefix=None):
+def build(prefix=None, in_place=False):
     if platform.system() not in {"Darwin", "Linux"}:
         raise RuntimeError("Binding tool build currently supports macOS/Linux hosts")
     prefix = llvm_prefix(prefix)
     directory = ROOT / "stdlib/internal/developer-tools/clang-bindings"
     output = directory / "developer-tools-clang"
-    loader_flags = ["-Wl,-headerpad_max_install_names"] if platform.system() == "Darwin" else ["-Wl,-rpath," + str(prefix / "lib")]
+    staged = platform.system() == "Darwin" and not in_place
+    loader_flags = ["-Wl,-headerpad_max_install_names"] if staged else ["-Wl,-rpath," + str(prefix / "lib")]
     subprocess.run([str(prefix / "bin/clang"), "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
                     "-I", str(prefix / "include"), str(directory / "main.c"), "-L", str(prefix / "lib"),
                     *loader_flags, "-lclang", "-o", str(output)],
@@ -85,7 +87,7 @@ def build(prefix=None):
     library = prefix / "lib" / library_name
     if not library.is_file():
         raise RuntimeError(f"Official SDK is missing {library_name}")
-    if platform.system() == "Darwin":
+    if staged:
         names = [library_name, *developer_native_runtime.runtime_names(output)]
         developer_native_runtime.stage_macos_sdk(prefix, directory, list(dict.fromkeys(names)))
         developer_native_runtime.relocate_macos_helper(output, directory)
@@ -103,8 +105,9 @@ def build(prefix=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--llvm-prefix", type=Path)
+    parser.add_argument("--in-place", action="store_true", help="link the SDK's libclang, copying nothing")
     args = parser.parse_args()
-    print("Built private binding tool from source:", build(args.llvm_prefix).relative_to(ROOT))
+    print("Built private binding tool from source:", build(args.llvm_prefix, args.in_place).relative_to(ROOT))
 
 
 if __name__ == "__main__":
