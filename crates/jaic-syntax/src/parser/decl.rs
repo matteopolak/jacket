@@ -22,13 +22,7 @@ struct DeclNames {
     backticks: Vec<bool>,
 }
 
-const DECL_FLAGS: &[&str] = &[
-    "no_reset",
-    "elsewhere",
-    "deprecated",
-    "program_export",
-    "type_info_none",
-];
+const DECL_FLAGS: &[&str] = &["no_reset", "elsewhere", "deprecated", "program_export"];
 
 impl Parser<'_> {
     // -- declarations -------------------------------------------------------
@@ -608,6 +602,14 @@ impl Parser<'_> {
                             library: None,
                             name: ForeignName::Default,
                         }));
+                }
+                Tok::Directive(name) if name.as_str() == "type_info_none" => {
+                    // A struct or procedure header reads its own; here it would be dropped.
+                    return Err(self
+                        .error(
+                            crate::diagnostics::Code::TypeInfoNonePlacement,
+                            "`#type_info_none` goes on a struct or a procedure, not on a variable or a member",
+                        ));
                 }
                 Tok::Directive(name) if DECL_FLAGS.contains(&name.as_str()) => {
                     let deprecated = name.as_str() == "deprecated";

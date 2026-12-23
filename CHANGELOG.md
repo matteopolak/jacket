@@ -78,6 +78,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - **Breaking:** `#code,typed` typechecks its expression where it is written.
 - **Breaking:** `#code,null` has no `.type`: reading it is an error.
 - **Breaking:** a call before a later overload declared in the same body is an error.
+- **Breaking:** `#type_info_none` on a variable or a struct member is an error, not ignored.
 - Macro result types can use a `Code` argument's `.type`, as in `-> body.type`.
 - **Breaking:** `size_of` and `align_of` take a type: write `size_of(type_of(x))` for a value.
 - **Breaking:** a name that two `using`s bring in is ambiguous, and `..` spreads only into a variadic parameter.

@@ -50,7 +50,7 @@ In embedded mode, type info may be turned off. In that case it exists only at co
 
 With `Build_Options.runtime_storageless_type_info` enabled, a `Type` value is essentially a number, not a pointer to `Type_Info`. Turning it on strips type information, so many features cannot be used. A type info pointer cannot be dereferenced without storage. When runtime type info is disabled, an `Any` argument still holds type info as an opaque handle, and that handle cannot be followed to read the type.[41][42][43]
 
-On a struct, written before or after its braces, the directive `#type_info_none` leaves the member records out of the struct's type info. A warning is issued when a struct produces a large volume of `Type_Info` data. The directive `#type_info_no_size_complaint` turns that warning off.[44][45][46][47][48]
+On a struct, written before or after its braces, the directive `#type_info_none` leaves the member records out of the struct's type info. On a variable or a member it is an error. A warning is issued when a struct produces a large volume of `Type_Info` data. The directive `#type_info_no_size_complaint` turns that warning off.[44][45][46][47][48]
 
 ```jai
 #type_info_no_size_complaint

@@ -756,6 +756,8 @@ catalog! {
             "`<…>` is not a library";
         ProcNotAllControl = "proc-not-all-control", Warning,
             "not all control paths return a value";
+        TypeInfoNonePlacement = "type-info-none-placement", Error,
+            "`#type_info_none` goes on a struct or a procedure, not on a variable or a member";
         CallBeforeLaterOverload = "call-before-later-overload", Error,
             "`<name>` is called before an overload of it that this body declares later";
         CodeTypedTakesExpression = "code-typed-takes-expression", Error,

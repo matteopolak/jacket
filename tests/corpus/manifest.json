@@ -4717,6 +4717,20 @@
         "check": "`f` is called before an overload of it that this body declares later",
         "code": "call-before-later-overload"
       }
+    },
+    {
+      "id": "type-info-none-placement",
+      "source": "negative/type-info-none-placement.jai",
+      "sha256": "f9e49bcf4874ba44c3ed2ecd68f6773c877146fd257b903e271f75a4e8f26041",
+      "suite": "negative",
+      "feature": "directive placement",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`#type_info_none` goes on a struct or a procedure, not on a variable or a member",
+        "code": "type-info-none-placement"
+      }
     }
   ]
 }
