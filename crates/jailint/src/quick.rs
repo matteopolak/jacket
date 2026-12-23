@@ -100,16 +100,16 @@ fn lint_file(
     );
     let suppressions = jaic::suppress::Suppressions::new(
         &source.text,
-        &source.tokens,
-        &source.comments,
-        &source.ast,
+        &source.lexed.tokens,
+        &source.lexed.comments,
+        &source.parse.file,
     );
     let mut site = jaic::meaning::Site::new(
         compiler,
         &source.text,
-        &source.ast,
-        &source.tokens,
-        &source.comments,
+        &source.parse.file,
+        &source.lexed.tokens,
+        &source.lexed.comments,
     );
 
     site.complete = complete;

@@ -27,8 +27,12 @@ pub fn rule_url(rule: &str) -> String {
     jaic::lints::rule_url(rule)
 }
 
+use std::sync::Arc;
+
+use jaic::ide::marks::Lexed;
 pub use jaic::lints::{Edit, Fix, Lint, SecondaryLabel};
 pub use jaic::meaning::rules::unused_note::{LINT_NOTES, TOOL_NOTES};
+use jaic::parser::SharedParse;
 use jaic::sema::Compiler;
 use jaic::source::{FileId, Span};
 pub use rules::lifetime_summary::ProgramSummaries;
@@ -216,18 +220,27 @@ pub fn unportable_runs(compiler: &Compiler, configs: &config::Configs) -> Vec<Ru
 struct Source {
     path: String,
     text: std::sync::Arc<str>,
-    tokens: jaic::lexer::TokenList,
-    comments: Vec<jaic::lexer::Comment>,
-    ast: jaic::ast::File,
+    lexed: Arc<Lexed>,
+    parse: Arc<SharedParse>,
 }
 
 impl Source {
     /// `file` of `compiler`'s program; `None` when its text does not lex or parse, which leaves
-    /// nothing to lint. Lexes once: the parser hands the tokens back for the rules and
-    /// suppressions.
+    /// nothing to lint. Takes what the compile kept of the file, else lexes and parses it: the
+    /// parser hands the tokens back for the rules and suppressions.
     fn read(compiler: &Compiler, file: FileId) -> Option<Self> {
         let path = compiler.src.sources.get(file).path.to_string();
         let text = compiler.src.sources.get(file).text.clone();
+
+        if let Some((parse, lexed)) = compiler.ide_lexed_source(file) {
+            return Some(Self {
+                path,
+                text,
+                lexed,
+                parse,
+            });
+        }
+
         let (tokens, comments, lex_errors) = jaic::lexer::lex_with_trivia(file, &text);
 
         if !lex_errors.is_empty() {
@@ -238,9 +251,14 @@ impl Source {
 
         Some(Self {
             path,
-            tokens,
-            comments,
-            ast: ast.ok()?,
+            lexed: Arc::new(Lexed {
+                tokens,
+                comments,
+            }),
+            parse: Arc::new(SharedParse {
+                file: ast.ok()?,
+                diagnostics: Vec::new(),
+            }),
             text,
         })
     }
@@ -333,8 +351,8 @@ fn prepare_meaning(
         compiler,
         module_facts,
         file,
-        &source.ast,
-        (&source.tokens, &source.comments),
+        &source.parse.file,
+        (&source.lexed.tokens, &source.lexed.comments),
         complete,
     )
 }
@@ -530,6 +548,9 @@ fn lint_file(
     let Some(source) = Source::read(compiler, file) else {
         return Some(Vec::new());
     };
+
+    // `source` holds what it needs: the record's share would keep it until the compile ends.
+    compiler.ide_forget_lexed_sources(|kept| kept == file);
     let path = source.path.clone();
     // Override globs are matched against the canonical path, as `exclude` is. The
     // compiler's file system remembers the answer from when it read the file.
@@ -559,10 +580,10 @@ fn lint_file(
     let Source {
         path,
         text,
-        tokens,
-        comments,
-        ast,
+        lexed,
+        parse,
     } = source;
+    let (tokens, comments, ast) = (&lexed.tokens, &lexed.comments, &parse.file);
     let doc_links = if complete && wanted.iter().any(|(r, _)| r.name == "broken_doc_link") {
         rules::broken_doc_link::prepare(compiler, &mut state.branches, file, at, &text)
     } else {
@@ -570,9 +591,9 @@ fn lint_file(
     };
     // Preparing is over: the rules only read the compile.
     let c: &Compiler = compiler;
-    let suppressions = jaic::suppress::Suppressions::new(&text, &tokens, &comments, &ast);
+    let suppressions = jaic::suppress::Suppressions::new(&text, tokens, comments, ast);
     let run = &state.run;
-    let mut cx = syntax::Cx::new(c, &text, &ast, &tokens, &comments, imports, run);
+    let mut cx = syntax::Cx::new(c, &text, ast, tokens, comments, imports, run);
 
     cx.site.complete = complete;
     cx.rules = wanted.iter().map(|(r, _)| r.name).collect();

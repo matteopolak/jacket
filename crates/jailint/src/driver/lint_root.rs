@@ -2,6 +2,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use jaic::fxhash::HashSet;
 use jaic::meaning::rules::unreachable_declaration as unreachable;
 use jaic::paths::CanonCache;
 use jaic::project::Program;
@@ -45,6 +46,19 @@ pub(super) struct Shared<'a> {
     pub(super) claims: &'a Claims,
     /// Lint the files; otherwise only their compile errors are wanted.
     pub(super) lints: bool,
+}
+
+/// Frees the tokens kept for the files another program reports.
+fn forget_unowned(
+    compiler: &mut Compiler,
+    files: &[(jaic::source::FileId, PathBuf)],
+    owned: &HashSet<PathBuf>,
+) {
+    compiler.ide_forget_lexed_sources(|file| {
+        !files
+            .iter()
+            .any(|(id, path)| *id == file && owned.contains(path))
+    });
 }
 
 /// Compile `root` with lint facts and lint the files in `report` it compiled, following the
@@ -199,6 +213,7 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
         diagnostics,
     } in checked
     {
+        forget_unowned(&mut compiler, &files, &owned);
         // Deprecation warnings go to the migrations, which answer them with a rewrite.
         let deprecations: Vec<jaic::diagnostics::Diagnostic> = compiler
             .diag

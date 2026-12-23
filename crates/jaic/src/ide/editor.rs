@@ -389,8 +389,32 @@ impl Recorder for Editor {
         // its spans in place (`Compiler::ide_rebase_file`); the documents are few and parse in
         // moments.
         let open = facts.files.iter().any(|f| f == path);
+        // A library file read for one platform is not the whole file.
+        let keep = facts.keep_lexed
+            && !open
+            && platform.is_none()
+            && path.ancestors().any(|a| facts.under.contains(a));
+        let mut lexed = None;
         let shared = if open {
             crate::parser::parse_shared(file, None, text)
+        } else if keep {
+            // The strict parser over the tokens kept: what the editor's parser gives a file
+            // with nothing to recover from.
+            let mut make = || match super::marks::Lexed::parse(file, text) {
+                Some((Ok(tree), tokens)) => {
+                    lexed = Some(tokens);
+                    Arc::new(SharedParse {
+                        file: tree,
+                        diagnostics: Vec::new(),
+                    })
+                }
+                _ => crate::parser::parse_shared(file, None, text),
+            };
+
+            match &self.parse_reuse {
+                Some((reuse, compile)) => reuse.parse_with(*compile, path, file, None, text, make),
+                None => make(),
+            }
         } else if let Some((reuse, compile)) = &self.parse_reuse {
             reuse.parse(*compile, path, file, platform, text)
         } else {
@@ -399,6 +423,16 @@ impl Recorder for Editor {
 
         if open {
             facts.trees.insert(file, shared.clone());
+        }
+
+        if let Some(lexed) = lexed {
+            let mut lexed = lexed;
+            let (mut tokens, literals) = lexed.tokens.into_parts();
+
+            tokens.shrink_to_fit();
+            lexed.tokens = crate::lexer::TokenList::from_parts(tokens, literals);
+            lexed.comments.shrink_to_fit();
+            facts.lexed.insert(file, (shared.clone(), Arc::new(lexed)));
         }
 
         facts

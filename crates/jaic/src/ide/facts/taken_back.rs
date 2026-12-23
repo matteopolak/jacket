@@ -215,6 +215,9 @@ impl IdeFacts {
             sketching: _,
             sketch_types: _,
             sketch_tried: _,
+            // A lint compile's, which no edit takes back.
+            keep_lexed: _,
+            lexed: _,
         } = self;
 
         exprs.retract(owner);
@@ -425,6 +428,8 @@ impl IdeFacts {
             // Handed to the caller as taken back by the edit that collected them.
             forgotten_errors: _,
             error_removals: _,
+            keep_lexed: _,
+            lexed: _,
         } = self;
 
         rekey_map(missing_modules, r, |m, r| m.error.respan(r));

@@ -94,6 +94,11 @@ pub struct IdeFacts {
     /// The tree of each open document, parsed for this compile alone: what
     /// `Compiler::ide_rebase_file` moves when the document's text changed.
     pub(crate) trees: HashMap<FileId, Arc<crate::parser::SharedParse>>,
+    /// Keep the tokens and tree of each recorded file the compile parses (see
+    /// `Compiler::ide_lexed_source`): for a linter that reads them once the compile is done.
+    pub keep_lexed: bool,
+    /// What `keep_lexed` kept.
+    pub(crate) lexed: HashMap<FileId, (Arc<crate::parser::SharedParse>, Arc<super::marks::Lexed>)>,
     /// Which file each item of the compiler's tables holds the syntax of, for a rebase.
     pub(crate) rebase_runs: super::rebase::runs::RebaseRuns,
     pub(super) wanted: HashMap<FileId, bool>,

@@ -320,6 +320,22 @@ impl Compiler {
         self.ed.marks.as_ref()?.trees.get(&file).cloned()
     }
 
+    /// The tree, tokens and comments of `file` an editor record with `keep_lexed` kept.
+    pub fn ide_lexed_source(
+        &self,
+        file: FileId,
+    ) -> Option<(Arc<crate::parser::SharedParse>, Arc<Lexed>)> {
+        self.ed.facts()?.lexed.get(&file).cloned()
+    }
+
+    /// Frees what `keep_lexed` kept of the files `forget` accepts: a linter's, once it has read
+    /// a file or knows it will not.
+    pub fn ide_forget_lexed_sources(&mut self, forget: impl Fn(FileId) -> bool) {
+        if let Some(facts) = self.ed.facts_mut() {
+            facts.lexed.retain(|&file, _| !forget(file));
+        }
+    }
+
     /// The tokens and comments the compile lexed for `file`, when it kept them.
     pub fn marked_lexed(&self, file: FileId) -> Option<Arc<Lexed>> {
         self.ed.marks.as_ref()?.lexed.get(&file).cloned()

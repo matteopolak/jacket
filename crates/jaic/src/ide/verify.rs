@@ -607,6 +607,9 @@ fn compared_or_not(facts: &crate::ide::IdeFacts) {
         lifetime_procedure_globals: _,
         lifetime_reach: _,
         lifetime_files: _,
+        // What a lint compile keeps for the linter, not a fact about the program.
+        keep_lexed: _,
+        lexed: _,
     } = facts;
 }
 

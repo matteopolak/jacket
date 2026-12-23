@@ -156,6 +156,11 @@ pub(super) fn compile_root(
 
     if lint {
         crate::facts::enable(&mut started.compiler, roots);
+
+        if let Some(facts) = started.compiler.ed.facts_mut() {
+            facts.keep_lexed = true;
+        }
+
         started.compiler.ed.parse_reuse = Some((shared.parses.clone(), shared.parses.begin()));
     } else {
         started.compiler.keep_going_past_failures();

@@ -120,6 +120,8 @@ mod ide_entry;
 mod ide_facts_golden;
 #[path = "ide_failed_resolution.rs"]
 mod ide_failed_resolution;
+#[path = "ide_kept_source.rs"]
+mod ide_kept_source;
 #[path = "ide_layout.rs"]
 mod ide_layout;
 #[path = "ide_lifetimes.rs"]

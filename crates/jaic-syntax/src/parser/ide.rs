@@ -815,11 +815,27 @@ impl SharedParseReuse {
         platform: Option<PlatformTarget>,
         text: &std::sync::Arc<str>,
     ) -> std::sync::Arc<SharedParse> {
+        self.parse_with(compile, path, file, platform, text, || {
+            parse_shared(file, platform, text)
+        })
+    }
+
+    /// [`SharedParseReuse::parse`] with the caller's parser: `make` runs when no parse was kept
+    /// for `compile`, and must give the tree [`parse_shared`] would.
+    pub fn parse_with(
+        &self,
+        compile: u64,
+        path: &std::path::Path,
+        file: FileId,
+        platform: Option<PlatformTarget>,
+        text: &std::sync::Arc<str>,
+        make: impl FnOnce() -> std::sync::Arc<SharedParse>,
+    ) -> std::sync::Arc<SharedParse> {
         if let Some(kept) = self.lock().find(compile, path, file, platform, text) {
             return kept;
         }
 
-        let parse = crate::placement::long_lived(|| parse_shared(file, platform, text));
+        let parse = crate::placement::long_lived(make);
 
         crate::placement::long_lived(|| {
             self.lock()
