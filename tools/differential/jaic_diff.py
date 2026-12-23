@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
 """Differential testing: run each program through every jaic backend and require the same result.
 
-Usage: tools/differential/jaic_diff.py [--backends interp,native,native-O2,native-direct,wasm,wasm-native] [--wasm BUNDLE] SET...
+Usage: tools/differential/jaic_diff.py [--backends LIST] [--wasm BUNDLE] SET...
 Sets: corpus (tests/corpus/positive cases with a runtime expectation), stdlib (reviewed positive contracts), regressions (independent compiler/Extensions/ABI/graphics),
 gen:SEED:COUNT (COUNT programs from tools/differential/jaigen.py starting at
 SEED; reproduce one with `tools/differential/jaigen.py SEED`), or file paths.
 
 Backends:
   interp     `jaic -interp`: the interpreter on the host OS
-  native     `jaic` (LLVM, -O0) and run the executable
-  native-O2  the same with -O2
+  native     `jaic` (its unoptimized default, Cranelift) and run the executable
+  native-O2  `jaic -O2` (LLVM)
   native-direct  `jaic -backend direct` (our own code generator, crates/jaic-direct/src/lib.rs) and run the
              executable; a program it refuses by name ("direct does not support ...") is a skip; only when asked for
   wasm       the browser engine (crates/jai-wasm in node, tools/differential/jaic_diff_wasm.ts): the interpreter compiled
              to wasm32, target OS .WASM, sandboxed host
-  wasm-native  `jaic -os wasm` (LLVM, wasm64 with Wasi_Runtime) run by node's WASI
-             (tools/wasi_run.ts); only when asked for, it needs wasm-ld and node 24
+  wasm-native  `jaic -os wasm -backend llvm` (wasm64 with Wasi_Runtime) run by node's WASI
+             (tools/wasi_run.ts)
+  wasm-native-direct  the same through `-backend direct`; what it refuses by name is a skip
+  wasm32-native, wasm32-native-direct  the two with `-target wasm32-wasi`
+             The four wasm-native backends run only when asked for; they need node 24, and LLVM's
+             need wasm-ld.
 
 A result is (status, stdout, stderr). Status is `exit N` or `runtime error` (an interpreter runtime error,
 a native trap or signal: the backends report these differently, so only the fact is compared). stdout must
@@ -42,7 +46,16 @@ from toolkit.cli import add_jaic_argument
 
 from differential import jaic_sweep as sweep
 
-ALL_BACKENDS = ["interp", "native", "native-O2", "wasm", "wasm-native", "native-direct"]
+# Backends that build a WASI module, with the flags that choose its target and code generator.
+WASM_BUILDS = {
+    "wasm-native": ["-os", "wasm", "-backend", "llvm"],
+    "wasm-native-direct": ["-os", "wasm", "-backend", "direct"],
+    "wasm32-native": ["-target", "wasm32-wasi", "-backend", "llvm"],
+    "wasm32-native-direct": ["-target", "wasm32-wasi", "-backend", "direct"],
+}
+ALL_BACKENDS = ["interp", "native", "native-O2", "wasm", "native-direct", *WASM_BUILDS]
+# The backends run only when `--backends` names them.
+ON_REQUEST = ["native-direct", *WASM_BUILDS]
 
 # Diagnostic codes (`DiagnosticKind::code` in crates/jaic-syntax/src/source.rs) with which the wasm engine
 # says a program needs something the sandbox lacks: they mean "cannot run here", never "ran
@@ -224,12 +237,14 @@ class Runner:
             return Result("compile error", note=err.strip()[:300])
         return self.classify(out, err, code)
 
-    def run_native(self, case, opt, wasm=False, direct=False):
-        exe = self.work / "bin" / f"{re.sub(r'[^A-Za-z0-9_.-]', '_', case.id)}-{opt}{'-direct' if direct else ''}{'.wasm' if wasm else ''}"
+    def run_native(self, case, backend):
+        wasm = backend in WASM_BUILDS
+        opt = "O2" if backend == "native-O2" else "O0"
+        target = WASM_BUILDS.get(backend, ["-backend", "direct"] if backend == "native-direct" else [])
+        direct = "direct" in target
+        name = re.sub(r"[^A-Za-z0-9_.-]", "_", case.id)
+        exe = self.work / "bin" / f"{name}-{backend}{'.wasm' if wasm else ''}"
         exe.parent.mkdir(parents=True, exist_ok=True)
-        target = ["-os", "wasm"] if wasm else []
-        if direct:
-            target = ["-backend", "direct"]
         bout, berr, bcode = self.capped([self.jaic, case.path, "-exe", exe, f"-{opt}", *target, *self.cache], case.path.parent)
         berr = COMPILE_WARNING.sub("", berr)
         if bcode != 0:
@@ -275,16 +290,10 @@ class Runner:
                 results[b] = Result("unsupported", note=case.skip[b])
             elif b == "interp":
                 results[b] = self.run_interp(case)
-            elif b == "native":
-                results[b] = self.run_native(case, "O0")
-            elif b == "native-O2":
-                results[b] = self.run_native(case, "O2")
-            elif b == "native-direct":
-                results[b] = self.run_native(case, "O0", direct=True)
-            elif b == "wasm-native":
-                results[b] = self.run_native(case, "O0", wasm=True)
             elif b == "wasm":
                 results[b] = Result("unsupported", note="needs program arguments") if case.args else self.wasm.run(case)
+            else:
+                results[b] = self.run_native(case, b)
             results[b] = self.normalize(case, results[b])
         # A file the sandbox lacks is only an environment difference when a host backend found it.
         if results.get("wasm") and results["wasm"].status == "missing-file":
@@ -364,7 +373,7 @@ def add_backend_arguments(ap):
 
 def chosen_backends(a):
     backends = a.backends.split(",") if a.backends else [b for b in ALL_BACKENDS
-                                                        if (b != "wasm" or a.wasm) and b not in ("wasm-native", "native-direct")]
+                                                        if (b != "wasm" or a.wasm) and b not in ON_REQUEST]
     for b in backends:
         if b not in ALL_BACKENDS:
             sys.exit(f"unknown backend {b}")
@@ -378,7 +387,7 @@ def chosen_backends(a):
 def describe(v, case, results):
     print(f"{v} {case.id}")
     for b, r in results.items():
-        print(f"  {b:10} {r.status:14} {r.note[:160]!r}" if r.note else f"  {b:10} {r.status}")
+        print(f"  {b:20} {r.status:14} {r.note[:160]!r}" if r.note else f"  {b:20} {r.status}")
     if v == "DISAGREE":
         print_diff(results)
 

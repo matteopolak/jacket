@@ -72,9 +72,11 @@ Output must not depend on threads or hash order: determinism. Every diagnostic n
 | Backend | What runs |
 | --- | --- |
 | `interp` | `jaic -interp` |
-| `native` / `native-O2` | `jaic -O0` / `-O2`, then the executable |
+| `native` / `native-O2` | `jaic` (Cranelift) / `jaic -O2` (LLVM), then the executable |
+| `native-direct` | `jaic -backend direct`, then the executable; only when named in `--backends` |
 | `wasm` | the browser engine (`crates/jai-wasm`) via `jaic_diff_wasm.ts` |
-| `wasm-native` | `jaic -os wasm` under node's WASI; only when named in `--backends`; needs `wasm-ld` and node 24 |
+| `wasm-native` / `wasm-native-direct` | `jaic -os wasm` (wasm64) with `-backend llvm` / `direct`, under node's WASI; only when named; needs node 24, and LLVM's `wasm-ld` |
+| `wasm32-native` / `wasm32-native-direct` | the same with `-target wasm32-wasi` |
 
 ```sh
 cargo build --release -p jaic-cli
@@ -92,7 +94,7 @@ Sets: `corpus`, `regressions`, `modules`, a file, or `gen:SEED:COUNT` (programs 
 
 ### Scheduled differential run
 
-`.github/workflows/differential.yml` runs `gen:` programs through `interp`, `native` and `native-O2` every night on Linux, and on Sundays on macOS too. Each day uses its own block of seeds, so a night checks programs no earlier night did. Start it by hand with `gh workflow run differential.yml -f minutes=30 -f seed=4000000`; an empty seed derives the block from the date.
+`.github/workflows/differential.yml` runs `gen:` programs through `interp`, `native`, `native-O2` and `native-direct` every night on Linux, and on Sundays on macOS too. A second step runs other seeds through `interp` and the four wasm builds. Each day uses its own block of seeds, so a night checks programs no earlier night did. Start it by hand with `gh workflow run differential.yml -f minutes=30 -f seed=4000000`; an empty seed derives the block from the date.
 
 `--time-budget SECONDS` stops `jaic_diff.py` from starting new programs after that long and reports how many it left. `--summary FILE` writes a Markdown account of the run: cases run, the seed range, and for each divergence its reproduce command (`tools/differential/jaigen.py SEED`). The job puts it in the run summary and, on a divergence, uploads the programs and `results.json`. Reduce a divergence with `jaic_reduce.py`.
 
