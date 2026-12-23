@@ -1119,7 +1119,7 @@ impl Compiler {
         scope: ScopeId,
         header: &ast::ProcHeader,
     ) -> Result<TypeId> {
-        procs::validate_c_variadic_header(header)?;
+        procs::validate_variadic_header(header)?;
         // `#cpp_method` procedures use the C calling convention with the object as first argument.
         let c_call = header.uses_c_abi();
         let mut params = Vec::new();

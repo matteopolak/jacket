@@ -50,7 +50,15 @@ pub struct Signature {
 
 /// C ellipses consume the trailing ABI arguments. Baked parameters do not
 /// participate in that ABI, unlike ordinary runtime parameters.
-pub(in crate::sema) fn validate_c_variadic_header(header: &ast::ProcHeader) -> Result<()> {
+pub(in crate::sema) fn validate_variadic_header(header: &ast::ProcHeader) -> Result<()> {
+    if let Some(second) = header.params.iter().filter(|p| p.variadic).nth(1) {
+        return err(
+            Code::ProcSecondVariadicParameter,
+            second.span,
+            "a procedure has one variadic parameter at most",
+        );
+    }
+
     if !header.uses_c_abi() {
         return Ok(());
     }

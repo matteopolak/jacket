@@ -756,6 +756,8 @@ catalog! {
             "`<…>` is not a library";
         ProcNotAllControl = "proc-not-all-control", Warning,
             "not all control paths return a value";
+        ProcSecondVariadicParameter = "proc-second-variadic-parameter", Error,
+            "a second variadic parameter";
         ProcCVariadicParameter = "proc-c-variadic-parameter", Error,
             "a C variadic parameter must be the last runtime parameter";
         ProcPolymorphicProcedure = "proc-polymorphic-procedure", Error,

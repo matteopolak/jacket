@@ -14,7 +14,6 @@ fn c_variadic_before_fixed_parameter_is_a_diagnostic_not_a_lowering_panic() {
         "broken :: (items: ..int, tail:int) #c_call {}",
         "broken :: (items: ..int, tail:int) #foreign;",
         "broken :: (items: ..$T, tail:int) #c_call {}",
-        "broken :: (items: ..int, more: ..int) #c_call {}",
     ] {
         let source = format!("{declaration}\nmain :: () {{ broken(1, tail=2); }}");
         let mut c = compiler();
@@ -28,6 +27,22 @@ fn c_variadic_before_fixed_parameter_is_a_diagnostic_not_a_lowering_panic() {
             error.render(&c.src.sources)
         );
     }
+}
+
+#[test]
+fn a_c_procedure_has_one_variadic_parameter_at_most() {
+    let mut c = compiler();
+    let error = c
+        .compile_sources(&[ProgramSource::String(
+            "broken :: (items: ..int, more: ..int) #c_call {}\nmain :: () { broken(1); }".into(),
+        )])
+        .expect_err("a second variadic parameter must diagnose");
+
+    assert!(
+        error.message.contains("one variadic parameter at most"),
+        "{}",
+        error.render(&c.src.sources)
+    );
 }
 
 #[test]

@@ -1,5 +1,5 @@
 //! Creating procedures and building their signatures and types.
-use super::model::{ParamInfo, ProcInfo, Signature, has_poly, validate_c_variadic_header};
+use super::model::{ParamInfo, ProcInfo, Signature, has_poly, validate_variadic_header};
 use crate::diagnostics::Code;
 use crate::ide::{Owner, Recorder};
 use crate::lang_items::PreludeType;
@@ -594,7 +594,7 @@ impl Compiler {
         let p = self.proc(id);
         let header = p.lit.header.clone();
 
-        validate_c_variadic_header(&header)?;
+        validate_variadic_header(&header)?;
         let scope = p.bindings.unwrap_or(p.scope);
         // Baked (`$x`) parameters are constants of the instance, not runtime parameters.
         let runtime: Vec<&ast::Param> = header.params.iter().filter(|p| !p.baked).collect();

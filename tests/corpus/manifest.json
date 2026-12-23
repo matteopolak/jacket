@@ -4661,6 +4661,20 @@
         "check": "`size_of` takes a type, and this is a value",
         "code": "size-of-variable"
       }
+    },
+    {
+      "id": "proc-second-variadic-parameter",
+      "source": "negative/proc-second-variadic-parameter.jai",
+      "sha256": "91d2fe8ec4118be82d43a9a8c0bccbd7bb70079d98473ab7ce05360f6e93b269",
+      "suite": "negative",
+      "feature": "one variadic parameter per procedure",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "a procedure has one variadic parameter at most",
+        "code": "proc-second-variadic-parameter"
+      }
     }
   ]
 }

@@ -10,4 +10,4 @@ mod signature;
 
 pub(super) use self::func::llvm_intrinsic;
 pub use self::model::{BodyState, ParamInfo, ProcInfo, ProcTarget, Signature, has_poly};
-pub(super) use self::model::{for_poly_binders, validate_c_variadic_header};
+pub(super) use self::model::{for_poly_binders, validate_variadic_header};
