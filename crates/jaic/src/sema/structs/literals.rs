@@ -441,6 +441,11 @@ impl Compiler {
 
         let mut ops = Vec::new();
         let mut elem_ty = elem_ty;
+        // With no element type written, the constants `#run` computed and the literals before
+        // any typed element take one type together (`join_untyped`), so these are converted
+        // once all of them are seen.
+        let mut constants: Option<Operand> = None;
+        let mut pending = Vec::new();
 
         for e in elems {
             let op = match self.quoted_code_element(scope, e, elem_ty) {
@@ -448,7 +453,18 @@ impl Compiler {
                 None => self.check_expr(f, scope, e, elem_ty)?,
             };
 
+            let number = matches!(
+                op,
+                Operand::Const {
+                    value: Value::Int(_),
+                    untyped: true,
+                    ..
+                }
+            );
+
             if elem_ty.is_none() {
+                constants = number.then(|| op.clone());
+
                 let settled = self.settle_untyped(op.clone(), None);
 
                 elem_ty = Some(match &settled {
@@ -457,9 +473,35 @@ impl Compiler {
                 });
             }
 
+            if let Some(seen) = &constants
+                && number
+            {
+                if let Some(joined) = self.ty.join_untyped(seen, &op) {
+                    constants = Some(Operand::Const {
+                        ty: joined,
+                        value: seen.const_value().unwrap(),
+                        untyped: true,
+                        origin: Origin::Run,
+                    });
+                    elem_ty = Some(joined);
+                }
+
+                // A constant emits no code, so it can be converted later.
+                pending.push((ops.len(), e));
+                ops.push((op, e.span));
+
+                continue;
+            }
+
+            constants = None;
+
             let op = self.convert(f, op, elem_ty.unwrap(), e)?;
 
             ops.push((op, e.span));
+        }
+
+        for (i, e) in pending {
+            ops[i].0 = self.convert(f, ops[i].0.clone(), elem_ty.unwrap(), e)?;
         }
 
         let Some(elem) = elem_ty else {

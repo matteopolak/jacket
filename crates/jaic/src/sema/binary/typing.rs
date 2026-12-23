@@ -232,6 +232,43 @@ impl TypeState {
         }
     }
 
+    /// The type two untyped integer constants take together when one has a type of its own
+    /// ([`Operand::has_own_type`]); `None` when neither does, or one is not an integer.
+    ///
+    /// A literal takes the other's type, as it does a variable's (`literal_meets`). Two types of
+    /// their own meet in the wider one, the first when they are as wide.
+    pub(in crate::sema) fn join_untyped(&self, a: &Operand, b: &Operand) -> Option<TypeId> {
+        let int = |o: &Operand| {
+            matches!(
+                o,
+                Operand::Const {
+                    value: Value::Int(_),
+                    untyped: true,
+                    ..
+                }
+            ) && self.types.int_info(o.ty()).is_some()
+        };
+
+        if !int(a) || !int(b) {
+            return None;
+        }
+
+        match (a.has_own_type(), b.has_own_type()) {
+            (false, false) => None,
+            (true, false) => Some(self.literal_meets(b, a.ty(), b.bit_pattern())),
+            (false, true) => Some(self.literal_meets(a, b.ty(), a.bit_pattern())),
+            (true, true) => {
+                let bits = |t| self.types.int_info(t).map_or(0, |(bits, _)| bits);
+
+                Some(if bits(b.ty()) > bits(a.ty()) {
+                    b.ty()
+                } else {
+                    a.ty()
+                })
+            }
+        }
+    }
+
     /// The type an untyped literal takes next to a typed operand: the operand's
     /// type, or a 64-bit integer when the literal does not fit (`small + -1` and
     /// `small == -1` with a `u8` work in `s64`). A hex, binary or `~` literal

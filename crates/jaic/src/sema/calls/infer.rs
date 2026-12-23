@@ -66,7 +66,7 @@ impl Compiler {
         };
 
         self.bind_explicit_poly_args(&mut st)?;
-        Self::prebind_from_typed_arguments(&mut st);
+        self.prebind_from_typed_arguments(&mut st);
 
         for (i, param) in header.params.iter().enumerate() {
             let arg_ops: Vec<&CallArg> = match &slots[i] {

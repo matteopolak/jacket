@@ -328,6 +328,7 @@ impl Compiler {
         };
 
         self.entity_mut(id).untyped_const = record.untyped_const;
+        self.entity_mut(id).run_const = record.run_const;
         self.entity_mut(id).state = EntityState::Done(Resolved::Const {
             value,
             ty,

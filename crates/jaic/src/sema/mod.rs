@@ -188,6 +188,7 @@ mod name_caches;
 mod namespace_hints;
 mod namespaces;
 pub mod options_access;
+mod origin;
 mod output;
 pub mod perf;
 mod private_names;

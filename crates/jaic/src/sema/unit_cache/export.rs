@@ -539,6 +539,7 @@ impl Compiler {
                 declaration,
                 index,
                 untyped_const,
+                run_const: self.entity(id).run_const,
                 outcome,
             });
         }

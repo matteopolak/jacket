@@ -884,7 +884,11 @@ impl Compiler {
                 ty,
                 value,
                 untyped: self.entity(id).untyped_const,
-                origin: Origin::Computed,
+                origin: if self.entity(id).run_const {
+                    Origin::Run
+                } else {
+                    Origin::Computed
+                },
             },
             Resolved::Proc(p) => Operand::Procs(vec![p]),
             Resolved::ProcSet(set) => Operand::Procs(set),

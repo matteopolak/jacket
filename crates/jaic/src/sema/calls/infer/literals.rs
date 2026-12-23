@@ -3,6 +3,7 @@ use super::{
     ArrayKind, Code, Compiler, E, Inference, Operand, Result, ScopeId, Slot, Sym, TypeId, Value,
     ast, err, procs,
 };
+use crate::sema::lower::Origin;
 
 impl Compiler {
     /// The type `[3] T` of a `.[a, b, c]` given for a parameter `[$N] T` whose element type
@@ -86,14 +87,13 @@ impl Compiler {
     /// In `max(0.0, x)` with `a: $T, b: T`, `x` gives `$T` its type and `0.0` becomes that type:
     /// a typed argument for a parameter written with a type variable another parameter
     /// declares binds the variable before an untyped number can.
-    pub(super) fn prebind_from_typed_arguments(st: &mut Inference<'_>) {
+    pub(super) fn prebind_from_typed_arguments(&self, st: &mut Inference<'_>) {
         for (i, param) in st.header.params.iter().enumerate() {
             let Some(E::Ident(name)) = param.ty.as_ref().map(|t| &t.kind) else {
                 continue;
             };
 
             if param.baked
-                || param.variadic
                 || !st.poly_vars.contains(name)
                 || st.bindings.iter().any(|(bound, ..)| bound == name)
             {
@@ -101,39 +101,97 @@ impl Compiler {
             }
 
             // Only when the parameter declaring the variable was given an untyped number.
-            let declared_by_number = st.header.params.iter().enumerate().any(|(j, declaring)| {
-                matches!(
-                    declaring.ty.as_ref().map(|t| &t.kind),
-                    Some(E::PolyVar { name: n, .. }) if n == name
-                ) && matches!(
-                    &st.slots[j],
-                    Slot::Arg(a) if matches!(
-                        &st.args[*a].op,
-                        Some(Operand::Const {
-                            value: Value::Int(_) | Value::Float(..),
-                            untyped: true,
-                            ..
-                        })
-                    )
-                )
-            });
+            let number = st
+                .header
+                .params
+                .iter()
+                .enumerate()
+                .find_map(|(j, declaring)| {
+                    if !matches!(
+                        declaring.ty.as_ref().map(|t| &t.kind),
+                        Some(E::PolyVar { name: n, .. }) if n == name
+                    ) {
+                        return None;
+                    }
 
-            if declared_by_number
-                && let Slot::Arg(a) = &st.slots[i]
-                && let Some(op) = &st.args[*a].op
-                && !matches!(
+                    let Slot::Arg(a) = &st.slots[j] else {
+                        return None;
+                    };
+
+                    st.args[*a].op.as_ref().filter(|op| {
+                        matches!(
+                            op,
+                            Operand::Const {
+                                value: Value::Int(_) | Value::Float(..),
+                                untyped: true,
+                                ..
+                            }
+                        )
+                    })
+                });
+            let Some(number) = number else {
+                continue;
+            };
+
+            if param.variadic {
+                // Only constants are joined here: what a variadic parameter holds otherwise
+                // is matched with the other arguments.
+                let Slot::Variadic(args) = &st.slots[i] else {
+                    continue;
+                };
+                let mut joined = number.clone();
+
+                for &a in args {
+                    if let Some(op) = &st.args[a].op
+                        && let Some(ty) = self.ty.join_untyped(&joined, op)
+                        && let Operand::Const {
+                            value, ..
+                        } = &joined
+                    {
+                        joined = Operand::Const {
+                            ty,
+                            value: value.clone(),
+                            untyped: true,
+                            origin: Origin::Run,
+                        };
+                    }
+                }
+
+                if joined.has_own_type() {
+                    st.bindings
+                        .push((*name, Value::Type(joined.ty()), TypeId::TYPE));
+                    st.prebound.push(*name);
+                }
+
+                continue;
+            }
+
+            let Slot::Arg(a) = &st.slots[i] else {
+                continue;
+            };
+            let Some(op) = &st.args[*a].op else {
+                continue;
+            };
+            // Two constants of which one `#run` computed take the type they join to, so that the
+            // order of the arguments does not matter.
+            let ty = match self.ty.join_untyped(number, op) {
+                Some(joined) => joined,
+                None if matches!(
                     op,
                     Operand::Const {
                         untyped: true,
                         ..
                     } | Operand::Procs(_)
                         | Operand::Type(_)
-                )
-            {
-                st.bindings
-                    .push((*name, Value::Type(op.ty()), TypeId::TYPE));
-                st.prebound.push(*name);
-            }
+                ) =>
+                {
+                    continue;
+                }
+                None => op.ty(),
+            };
+
+            st.bindings.push((*name, Value::Type(ty), TypeId::TYPE));
+            st.prebound.push(*name);
         }
     }
 }

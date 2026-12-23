@@ -205,15 +205,24 @@ impl Compiler {
             results.push(
                 (match value {
                     Value::Type(t) => Operand::Type(t),
-                    value => Operand::Const {
+                    value => {
                         // An integer computed by running code is an integer constant like a
-                        // literal: it takes the type of the operand or target it meets.
-                        untyped: matches!(value, Value::Int(_))
-                            && matches!(self.ty.types.kind(ty), TypeKind::Int { .. }),
-                        ty,
-                        value,
-                        origin: Origin::Computed,
-                    },
+                        // literal: it takes the type of the operand or target it meets. Unlike a
+                        // literal it has a type of its own, which a literal meeting it takes.
+                        let untyped = matches!(value, Value::Int(_))
+                            && matches!(self.ty.types.kind(ty), TypeKind::Int { .. });
+
+                        Operand::Const {
+                            ty,
+                            value,
+                            untyped,
+                            origin: if untyped {
+                                Origin::Run
+                            } else {
+                                Origin::Computed
+                            },
+                        }
+                    }
                 })
                 .with_callable(parameters),
             );

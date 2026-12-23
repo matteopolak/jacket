@@ -1,0 +1,65 @@
+// Ours: an integer `#run` computed has a type of its own, a literal does not, and the two
+// join to the same type in either order.
+#import "Basic";
+
+RU32 :: #run -> u32 {
+    return 1;
+}
+
+SMALL :: #run -> u8 {
+    return 1;
+}
+
+BIG :: #run -> s64 {
+    return 5;
+}
+
+ALIAS :: RU32;
+SUM :: RU32 + 1;
+CONST: s64 : 5;
+LIT :: 5;
+
+pick :: (a: $T, b: T) -> T {
+    return b;
+}
+
+expect :: (got: Type, want: Type, at := #caller_location) {
+    if got != want {
+        print("line %: % is not %\n", at.line_number, got, want);
+        exit(1);
+    }
+}
+
+main :: () {
+    expect(type_of(0 + RU32), u32);
+    expect(type_of(RU32 + 0), u32);
+    expect(type_of(LIT + ALIAS), u32);
+    expect(type_of(ALIAS + LIT), u32);
+    expect(type_of(0 + SUM), u32);
+    expect(type_of(BIG + RU32), s64);
+    expect(type_of(RU32 + BIG), s64);
+    expect(type_of(-1 + RU32), s64);
+    expect(type_of(RU32 + -1), s64);
+
+    expect(type_of(.[0, RU32]), type_of(.[RU32, 0]));
+    expect(type_of(.[0, RU32][0]), u32);
+    expect(type_of(.[BIG, SMALL][0]), s64);
+    expect(type_of(.[SMALL, BIG][0]), s64);
+    expect(type_of(.[0, LIT, ALIAS][0]), u32);
+
+    expect(type_of(pick(0, RU32)), u32);
+    expect(type_of(pick(RU32, 0)), u32);
+    expect(type_of(min(0, RU32)), u32);
+    expect(type_of(min(RU32, 0)), u32);
+
+    // Literals alone are what they were.
+    expect(type_of(0 + LIT), s64);
+    expect(type_of(.[0, LIT][0]), s64);
+
+    // The result still takes the type it meets.
+    small: u8 = 0 + RU32;
+    wide: u64 = BIG + SMALL;
+
+    print("% %\n", small, wide);
+}
+//= stdout 1 6

@@ -106,6 +106,53 @@ fn division_by_zero(divisor: Span) -> Diagnostic {
 }
 
 impl Compiler {
+    /// The type a folded operation on two constants has, before what a float side makes of it.
+    fn folded_type(&mut self, lhs: &Operand, rhs: &Operand, is_shift: bool) -> TypeId {
+        let (lt, rt) = (lhs.ty(), rhs.ty());
+        let untyped = |o: &Operand| {
+            matches!(
+                o,
+                Operand::Const {
+                    untyped: true,
+                    ..
+                }
+            )
+        };
+
+        if is_shift {
+            return lt;
+        }
+
+        if let Some(joined) = self.ty.join_untyped(lhs, rhs) {
+            return joined;
+        }
+
+        let plain_int = |t: TypeId| {
+            self.ty.types.int_info(t).is_some()
+                && !matches!(self.ty.types.kind(t), TypeKind::Enum(_))
+        };
+
+        match (untyped(lhs), untyped(rhs)) {
+            (true, false) => rt,
+            // Two typed integer constants meet in the wider type, as variables do
+            // (`cast(s16) 1 + cast(s32) 2` is `s32`).
+            (false, false) if lt != rt && plain_int(lt) && plain_int(rt) => {
+                if self.implicit_cost(rt, false, lt).is_some() {
+                    lt
+                } else if self.implicit_cost(lt, false, rt).is_some() {
+                    rt
+                } else if self.ty.types.int_info(lt).unwrap().0
+                    >= self.ty.types.int_info(rt).unwrap().0
+                {
+                    lt
+                } else {
+                    rt
+                }
+            }
+            _ => lt,
+        }
+    }
+
     pub(in crate::sema) fn fold_binary(
         &mut self,
         f: &FnCtx,
@@ -149,34 +196,7 @@ impl Compiler {
         );
         // A shift has the type of its left operand: the count's type does not make the result typed.
         let untyped = *lu && (*ru || is_shift);
-        let plain_int = |c: &Self, t: TypeId| {
-            c.ty.types.int_info(t).is_some() && !matches!(c.ty.types.kind(t), TypeKind::Enum(_))
-        };
-        let ty = if *lu && !*ru && !is_shift {
-            *rt
-        } else if !*lu
-            && !*ru
-            && !is_shift
-            && lt != rt
-            && plain_int(self, *lt)
-            && plain_int(self, *rt)
-        {
-            // Two typed integer constants meet in the wider type, as variables do
-            // (`cast(s16) 1 + cast(s32) 2` is `s32`).
-            if self.implicit_cost(*rt, false, *lt).is_some() {
-                *lt
-            } else if self.implicit_cost(*lt, false, *rt).is_some() {
-                *rt
-            } else if self.ty.types.int_info(*lt).unwrap().0
-                >= self.ty.types.int_info(*rt).unwrap().0
-            {
-                *lt
-            } else {
-                *rt
-            }
-        } else {
-            *lt
-        };
+        let ty = self.folded_type(lhs, rhs, is_shift);
         // A `float32` constant meeting a literal with more digits than `float32` keeps is
         // folded in `float64`, as the same operation on a variable is.
         let typed_pair = !*lu && !*ru;
@@ -392,7 +412,11 @@ impl Compiler {
             ty: rty,
             value,
             untyped: untyped && !is_bool,
-            origin: Origin::Computed,
+            origin: if untyped && (lhs.has_own_type() || (!is_shift && rhs.has_own_type())) {
+                Origin::Run
+            } else {
+                Origin::Computed
+            },
         }))
     }
 }

@@ -2,6 +2,7 @@
 use super::{implicit_then_expr, takes_sibling_type};
 use crate::diagnostics::Code;
 use crate::sema::convert::{Site, int_fits};
+use crate::sema::lower::Origin;
 use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::{Compiler, Diagnostic, Result, ScopeId, Span, TypeId, Value, ast};
 use crate::types::TypeKind;
@@ -298,6 +299,21 @@ impl Compiler {
             )?;
         }
 
+        // With no type to take, the result is the type the two arms join to.
+        if expected.is_none()
+            && let Some(joined) = self.ty.join_untyped(then_op, else_op)
+            && let Operand::Const {
+                value, ..
+            } = &taken
+        {
+            return Ok(Operand::Const {
+                ty: joined,
+                value: value.clone(),
+                untyped: true,
+                origin: Origin::Run,
+            });
+        }
+
         Ok(taken)
     }
 
@@ -481,7 +497,12 @@ impl Compiler {
             Some(op) if expected.is_none() => self.ifx_overflow_widening((&then_op, op)),
             _ => None,
         };
-        let ty = match (overflow.or(else_wider).or(result_ty), &else_op) {
+        // Two constants of which one `#run` computed join as they do in a binary operator.
+        let joined = match &else_op {
+            Some(op) if expected.is_none() => self.ty.join_untyped(&then_op, op),
+            _ => None,
+        };
+        let ty = match (joined.or(overflow).or(else_wider).or(result_ty), &else_op) {
             (Some(t), _) => t,
             (None, Some(Operand::Procs(p))) if p.len() == 1 => self.proc_type(p[0], span)?,
             // Untyped float constants in both arms with no type to take (none expected, or one they cannot become) are `float32`, as a

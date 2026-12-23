@@ -427,7 +427,10 @@ impl Compiler {
         let ty = match expected {
             Some(t) => t,
             None if untyped => {
-                self.entity_mut(id).untyped_const = true;
+                let entity = self.entity_mut(id);
+
+                entity.untyped_const = true;
+                entity.run_const = matches!(origin, Origin::Run | Origin::NamedRun);
                 self.ty.default_untyped(ty, &value)
             }
             None => ty,
