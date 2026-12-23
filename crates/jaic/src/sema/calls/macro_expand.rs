@@ -685,7 +685,17 @@ impl Compiler {
 
         if !f.b.is_terminated() {
             self.emit_defers(f, frame.defer_depth.position(), span)?;
-            f.b.jump(exit);
+
+            if sig.returns.is_empty() {
+                f.b.jump(exit);
+            } else {
+                // The expansion owes values it never stored: it ends as a procedure does.
+                if !self.stmts_return(f, &body.stmts) {
+                    self.warn_missing_return(&header, &body);
+                }
+
+                self.emit_trap(f, crate::ir::CheckReason::MissingReturn, span)?;
+            }
         }
 
         f.truncate_defers(frame.defer_depth.position());

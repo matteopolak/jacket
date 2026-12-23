@@ -626,7 +626,11 @@ impl Compiler {
 
     /// Warn that the procedure with `header` can reach the end of `body` without returning the
     /// result it owes.
-    fn warn_missing_return(&mut self, header: &ast::ProcHeader, body: &ast::Block) {
+    pub(in crate::sema) fn warn_missing_return(
+        &mut self,
+        header: &ast::ProcHeader,
+        body: &ast::Block,
+    ) {
         let mut warning = Diagnostic::new(
             Code::ProcNotAllControl,
             header.span,

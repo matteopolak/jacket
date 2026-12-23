@@ -286,6 +286,21 @@ fn null_pointer_and_missing_return_and_recursion() {
             "help: every path through a procedure with results must end in `return`",
         ],
     );
+    let expanded = jaic_on(
+        &dir,
+        "expanded.jai",
+        "nothing :: () -> int #expand {\n    x := 1;\n}\nmain :: () {\n    y := nothing();\n}\n",
+        "-interp",
+        &[],
+    );
+
+    assert_in_order(
+        &stderr(&expanded),
+        &[
+            "warning[proc-not-all-control]: not all control paths return a value",
+            "reached the end of its body without returning a value",
+        ],
+    );
     let deep = jaic_on(
         &dir,
         "deep.jai",

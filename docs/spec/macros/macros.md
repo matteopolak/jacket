@@ -83,6 +83,8 @@ Identifiers declared inside a macro reach an enclosing scope only when the macro
 
 A `return` statement inside a macro transfers control to the end of the macro and does not return from the enclosing function. A macro can return values in the same way as a regular procedure, and it can also modify code outside itself. A macro can return another macro, and the returned macro must be applied during compilation.[58][59][60]
 
+As in a procedure, a macro with results whose body can reach its end without a `return` draws a warning, and reaching that end stops the program.
+
 ## Restrictions and errors
 
 Macros are not usable where a runtime value is needed. A macro cannot serve as a runtime argument to a procedure, and it cannot be stored in a variable.[14]
