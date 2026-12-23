@@ -194,6 +194,11 @@ pub(super) const SHIPPED: &[Shipped] = &[
         &[],
     ),
     (
+        "recast",
+        include_str!("../../../../tools/bindings/recipes/recast.toml"),
+        &[],
+    ),
+    (
         "renderdoc",
         include_str!("../../../../tools/bindings/recipes/renderdoc.toml"),
         &[],
