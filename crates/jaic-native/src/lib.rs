@@ -220,8 +220,12 @@ mod tests {
         };
         let msvc = BuildTarget::windows(TargetCpu::X64, true).toolchain();
         let mingw = BuildTarget::windows(TargetCpu::X64, false).toolchain();
+        // The search folders are the process's, which other tests add to.
         let args = |name: &str, toolchain| {
-            library_args(&lib(name), toolchain, true, false, &[], None).unwrap()
+            let mut args = library_args(&lib(name), toolchain, true, false, &[], None).unwrap();
+
+            args.retain(|arg| !matches!(arg, LinkArg::SearchDir(_)));
+            args
         };
 
         assert_eq!(
