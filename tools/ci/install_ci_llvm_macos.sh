@@ -13,7 +13,7 @@
 # --static (x86-64 only, for release.yml's macos-x64 archive): the static LLVM libraries,
 # conda-forge's static zstd and libc++, and no rpath into the temp directory; and beside them a
 # second environment with clang, its headers and libclang, which the bindings generator is built
-# against (DEVELOPER_TOOLS_LLVM_PREFIX). Every dylib in the first
+# against (DEVELOPER_TOOLS_LLVM_PREFIX), and LLD, whose wasm-ld the smoke test links with. Every dylib in the first
 # environment's lib is deleted, so that llvm-sys's `-lz -lzstd -lxml2 -lc++` and rustc's `-liconv`
 # (searched in the environment's lib first) link the system's libz, libxml2 and libiconv and the
 # zstd and libc++ archives: the binary then needs nothing outside /usr/lib and /System. llvm-config itself
@@ -56,7 +56,7 @@ if [[ "$(uname -m)" == x86_64 ]]; then
         generator_sdk="$prefix-generator"
         MAMBA_ROOT_PREFIX="$tools/root" "$tools/bin/micromamba" create --yes --quiet \
             --prefix "$generator_sdk" --override-channels --channel conda-forge \
-            "clang=$llvm_version" "clangdev=$llvm_version" "llvm-tools=$llvm_version"
+            "clang=$llvm_version" "clangdev=$llvm_version" "llvm-tools=$llvm_version" "lld=$llvm_version"
         ls -l "$generator_sdk/include/clang-c/Index.h" "$generator_sdk/lib/libclang.dylib"
         echo "DEVELOPER_TOOLS_LLVM_PREFIX=$generator_sdk" >> "$GITHUB_ENV"
         # Every dylib, not only those LLVM names: rustc's own `-liconv` (std on Apple) would

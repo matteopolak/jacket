@@ -114,9 +114,11 @@ done
 # the link (native-libs/wasm-wasm32, wasm-wasm64).
 printf '%s\n' '#import "freetype";' '#import "harfbuzz";' 'main :: () {' '    library: FT_Library;' \
   '    FT_Init_FreeType(*library);' '    hb_buffer_destroy(hb_buffer_create());' '}' > wasm-text.jai
+# The static LLVM of macOS x64 has no wasm-ld: it comes from the environment the generator is built in.
 if [ -n "$LLVM" ]; then
   for width in 32 64; do
-    "$jaic" wasm-text.jai -target "wasm$width-wasip1" -exe "wasm-text-$width"
+    PATH="$PATH${DEVELOPER_TOOLS_LLVM_PREFIX:+:$DEVELOPER_TOOLS_LLVM_PREFIX/bin}" \
+      "$jaic" wasm-text.jai -target "wasm$width-wasip1" -exe "wasm-text-$width"
   done
 fi
 # The allocator (rpmalloc and the callback context it binds; macOS and Linux) and, on
