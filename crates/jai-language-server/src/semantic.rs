@@ -231,6 +231,9 @@ pub(crate) const OTHER_TARGETS: [TargetOs; 4] = [
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct BuildFacts {
     pub programs: Vec<BuiltProgram>,
+    /// The metaprogram ran to its end. When it stopped early because a program failed, this is
+    /// only what it had done by then.
+    pub complete: bool,
     /// Every filesystem source actually checked, including file imports and child workspaces.
     /// Content stamps let discovery invalidate this graph when a source changes.
     pub sources: BTreeMap<PathBuf, u64>,

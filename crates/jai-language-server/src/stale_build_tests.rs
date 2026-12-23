@@ -66,6 +66,7 @@ fn an_edit_leaves_the_files_a_build_made_in_its_program() {
         .collect(),
         dependencies: Reads::listing(&dir),
         checked: 1,
+        complete: true,
         ..BuildFacts::default()
     };
 

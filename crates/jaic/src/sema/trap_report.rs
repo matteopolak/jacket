@@ -148,6 +148,8 @@ impl Compiler {
         // the process. What the code would have gone on to do is not known, as for a result
         // that is not known yet. Reported at the call.
         if let Some(TrapKind::Exit(status)) = trap.kind {
+            self.ed.exited.set(true);
+
             return Diagnostic::new(
                 Code::Unknown,
                 span,

@@ -115,6 +115,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
+- A build script that exits after a failed program no longer hides that program's errors in the editor.
 - Error messages cut a very long source line down to the part around the mistake.
 - On Windows, environment variables set while the program runs are read back.
 - Inserting a call node flagged `RETURNS_PROCEDURE_POINTER_ONLY` gives the procedure instead of calling it.

@@ -86,7 +86,8 @@ struct Built {
     host: Shared<SandboxHost>,
     lint: bool,
     untrusted: bool,
-    done: Shared<Vec<Compiler>>,
+    /// Each program that is done, and whether it failed. Nothing can be added to it any more.
+    done: Shared<Vec<(Compiler, bool)>>,
 }
 
 impl WorkspaceObserver for Built {
@@ -100,8 +101,8 @@ impl WorkspaceObserver for Built {
         ));
     }
 
-    fn finished(&mut self, compiler: Box<Compiler>, _failed: bool) {
-        self.done.borrow_mut().push(*compiler);
+    fn finished(&mut self, compiler: Box<Compiler>, failed: bool) {
+        self.done.borrow_mut().push((*compiler, failed));
     }
 
     fn source_added(&mut self, workspace: i64, source: &jaic::sema::ProgramSource) {
@@ -455,18 +456,19 @@ pub(super) fn compile(
         compiler.diag.warnings.push(notice);
     }
 
-    // The metaprogram failed, ran out of budget, or was cut short by the wall-clock limit.
-    let unfinished = !ran_to_the_end || stopped;
     // What the compile was handed, `dirs` included: a build file that passes its own workspace's
     // `import_path` on to the program it creates (`jacket.toml`'s folders among them) did not add
     // those, and the next run is handed them again.
     let base_paths = options().import_paths;
     let mut recorded: Vec<(i64, BuiltProgram)> = Vec::new();
+    let mut a_program_failed = false;
+    let exited = compiler.ed.exited.get();
     let mut others: Vec<Checked> = built
         .take()
         .into_iter()
-        .map(|mut compiler| {
+        .map(|(mut compiler, failed)| {
             let id = compiler.meta.workspace;
+
             let mut program = BuiltProgram::default();
 
             for source in added.borrow().get(&id).into_iter().flatten() {
@@ -486,11 +488,16 @@ pub(super) fn compile(
                 .map(|p| canonical.identity(&*env.fs, p))
                 .collect();
             recorded.push((id, program));
-            // A build program that did not finish never added all of the program's code: any
-            // name it would have generated is unknown, not missing, so what the checks of
-            // this program find is not reported.
+            // A build program that did not finish may never have added all of a program's code:
+            // any name it would have generated is unknown, not missing, so what the checks of
+            // that program find is not reported. Unless the build ended itself because the
+            // program failed (`exit`): there is nothing more it meant to add.
+            let gave_up = exited && failed;
+
+            a_program_failed |= gave_up;
+
             let errors = check_rest(&mut compiler, Vec::new());
-            let errors = if unfinished {
+            let errors = if stopped || !(ran_to_the_end || gave_up) {
                 Vec::new()
             } else {
                 known(&compiler, errors)
@@ -524,10 +531,11 @@ pub(super) fn compile(
     }
 
     recorded.sort_by_key(|(id, _)| *id);
-    let facts = (ran_to_the_end && !stopped).then(|| {
+    let facts = ((ran_to_the_end || a_program_failed) && !stopped).then(|| {
         crate::region::outside(|| BuildFacts {
             // Copies: the paths of `recorded` were made among this compile's blocks.
             programs: recorded.iter().map(|(_, p)| p.clone()).collect(),
+            complete: ran_to_the_end,
             sources: std::iter::once(&compiler)
                 .chain(others.iter().map(|p| &p.compiler))
                 .flat_map(|compiler| {

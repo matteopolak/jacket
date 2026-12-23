@@ -1193,7 +1193,10 @@ impl Cache {
         if let Some(mut facts) = facts.filter(|_| os.is_none()) {
             facts.checked = number;
 
-            if self.recorded.get(&record_as) != Some(&facts) {
+            // Part of a build does not replace what a whole one did.
+            let old = self.recorded.get(&record_as);
+
+            if old != Some(&facts) && (facts.complete || old.is_none_or(|old| !old.complete)) {
                 self.recorded.insert(record_as, facts);
                 self.recorded_version += 1;
             }

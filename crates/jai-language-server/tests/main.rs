@@ -20,6 +20,8 @@ mod bare_enum_members;
 mod bare_polymorph_after_edit;
 #[path = "body_edit_in_built_program.rs"]
 mod body_edit_in_built_program;
+#[path = "build_exits_on_failure.rs"]
+mod build_exits_on_failure;
 #[path = "build_facts.rs"]
 mod build_facts;
 #[path = "build_file_entries.rs"]
