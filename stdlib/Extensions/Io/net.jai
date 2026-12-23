@@ -987,11 +987,11 @@ CONNECT_ATTEMPT_DELAY_MS :: 250;
 // Io :: #import "Extensions/Io";
 //
 // Io.io_run(() {
-//     listener, _ := Io.tcp_listen("[::1]:0");
+//     listener, _ := Io.tcp_listen("127.0.0.1:0");
 //     defer Io.close(listener);
 //     address, _ := Io.local_address(listener);
 //
-//     client, error := Io.connect("::1", address.port);
+//     client, error := Io.connect("localhost", address.port);
 //     assert(error == .NONE);
 //     Io.close(client);
 // });
