@@ -126,6 +126,14 @@ const SHIPPED: &[Shipped] = &[
         &[],
     ),
     (
+        "meshoptimizer",
+        include_str!("../../../../tools/bindings/recipes/meshoptimizer.toml"),
+        &[(
+            "meshoptimizer.new.cpp",
+            include_str!("../../../../tools/bindings/recipes/meshoptimizer.new.cpp"),
+        )],
+    ),
+    (
         "metal",
         include_str!("../../../../tools/bindings/recipes/metal.toml"),
         &[(

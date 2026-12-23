@@ -62,7 +62,10 @@ GENERATOR = ROOT / ".work/recipes/generator"
 # a test root of its own, which tools/ci/stdlib_coverage.sh also runs.
 IMPORTERS = {"metal": ("stdlib/Metal/",), "sdl3": ("stdlib/Extensions/Audio/",)}
 # The recipes whose headers do not name the release, so their test program cannot print it.
-UNVERSIONED = {"cgltf", "ktx", "metal", "ogg", "renderdoc", "sokol", "spirv-cross", "spirv-reflect", "stb", "tracy", "vma"}
+UNVERSIONED = {"cgltf", "ktx", "metal", "ogg", "renderdoc", "sokol", "spirv-cross", "spirv-reflect", "stb", "tracy",
+               "vma"}
+# The recipes whose headers name the release without its patch number.
+PATCH_UNNAMED = {"meshoptimizer"}
 # The functions a header declares that the library has not on Linux, by how they start: another system's, or the
 # program's own.
 ELSEWHERE: dict[str, tuple[str, ...]] = {}
@@ -210,14 +213,16 @@ def newest_release(recipe: Recipe, lookup=git_lookup) -> str:
     return newest.replace(recipe.separator, ".") if recipe.separator else newest
 
 
-def printed_version_matches(output: str, version: str) -> bool:
-    """Whether the test program's `version` line names `version`; a header may leave out a zero patch. The headers of a
-    commit name the release before it or the next one.
+def printed_version_matches(output: str, version: str, patch: bool = True) -> bool:
+    """Whether the test program's `version` line names `version`; a header may leave out a zero patch. Without `patch`,
+    the line names the major and minor numbers only. The headers of a commit name the release before it or the next one.
 
     >>> printed_version_matches("version 4.5\\nok\\n", "4.5.0")
     True
     >>> printed_version_matches("version 1.9.4\\nok\\n", "1.9.3")
     False
+    >>> [printed_version_matches("version 1.1\\nok\\n", of, patch=False) for of in ("1.1", "1.1.1", "1.2")]
+    [True, True, False]
     >>> printed_version_matches("version 2.15.0\\nok\\n", "2.15.1-d23519ac")
     True
     >>> [printed_version_matches(f"version {said}\\nok\\n", "1.93.2-0774d981") for said in ("1.93.2 WIP", "1.93.0")]
@@ -228,7 +233,9 @@ def printed_version_matches(output: str, version: str) -> bool:
     if commit:
         *start, last = release.split(".")
         before = ".".join([*start, str(int(last) - 1)])
-        return any(printed_version_matches(output, named) for named in (release, before))
+        return any(printed_version_matches(output, named, patch) for named in (release, before))
+    if not patch:
+        return bool(said) and said[1].split(".") == version.split(".")[:2]
     return bool(said) and (version == said[1] or version == said[1] + ".0")
 
 
@@ -274,7 +281,7 @@ def test_program(jacket: Path, project: Path, environment: dict, recipe: Recipe,
         for arguments in (("run", "main.jai"), ("run", "-interp", "main.jai")):
             output = jacket_run(*arguments)
             named = not version or program.stem != recipe.name or recipe.name in UNVERSIONED \
-                or printed_version_matches(output, version)
+                or printed_version_matches(output, version, patch=recipe.name not in PATCH_UNNAMED)
             if "ok" not in output.split() or not named:
                 raise Failed(f"{program.name}: `jacket {' '.join(arguments)}` printed:\n{output}")
     for target in recipe.targets:

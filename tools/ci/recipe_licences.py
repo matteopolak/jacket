@@ -84,6 +84,8 @@ def holders(text: str) -> set[str]:
     ['ann b']
     >>> sorted(holders("// SPDX-FileCopyrightText: 2023 Ann B"))
     ['ann b']
+    >>> sorted(holders("Copyright (C) 2016-2026, by Ann B (ann@example.com)"))
+    ['ann b']
     """
     found = set()
     for line in text.splitlines():
@@ -92,8 +94,8 @@ def holders(text: str) -> set[str]:
             continue
         # SPDX writes `SPDX-FileCopyrightText: <years> <holder>`.
         name = low.split("copyright", 1)[1].removeprefix("text:")
-        name = re.sub(r"\(c\)|©|\b(19|20)\d\d(-present)?\b|all rights reserved|<[^>]*>", " ", name)
-        name = " ".join(name.split()).strip(" .,;:-")
+        name = re.sub(r"\(c\)|©|\b(19|20)\d\d(-present)?\b|all rights reserved|<[^>]*>|\([^)]*@[^)]*\)", " ", name)
+        name = " ".join(name.split()).strip(" .,;:-").removeprefix("by ")
         if name:
             found.add(name)
     return found
