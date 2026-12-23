@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from bench import sandbox
+from bench import sandbox, winsandbox
 
 
 class Peer:
@@ -52,6 +52,8 @@ class NegativeReports(unittest.TestCase):
                     "subprocess.check_output",
                     return_value="f2f2334fb937ec78b3dc629ccc163b06913deb40",
                 ),
+                # On Windows the environment asks Visual Studio for its variables through `subprocess.run`.
+                patch.object(winsandbox, "developer_prompt", return_value={}),
                 patch("subprocess.Popen", Peer),
                 patch(
                     "subprocess.run",
