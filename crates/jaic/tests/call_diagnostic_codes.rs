@@ -329,6 +329,50 @@ help: make one overload more specific than the others, or rename one of them
 }
 
 #[test]
+fn call_procedure_matches_possible_names_the_literal_types_that_would_choose() {
+    let source = r"f :: (n: int, x: [] u8) {}
+f :: (n: int, x: string) {}
+main :: () { p: *u8; f(1, .{4, p}); }
+";
+    let help = "help: write the literal's type to choose one: `([] u8).{...}` or `string.{...}`\n";
+
+    assert!(
+        rendered(source, None).ends_with(help),
+        "{}",
+        rendered(source, None)
+    );
+}
+
+#[test]
+fn call_procedure_matches_possible_names_element_and_enum_types_for_literals() {
+    let arrays = r"f :: (x: [] u8) {}
+f :: (x: [] u16) {}
+main :: () { f(.[1, 2]); }
+";
+    let members = r"A :: enum { ONE; }
+B :: enum { ONE; }
+f :: (x: A) {}
+f :: (x: B) {}
+main :: () { f(.ONE); }
+";
+
+    let help = "help: write the literal's type to choose one: `u8.[...]` or `u16.[...]`\n";
+
+    assert!(
+        rendered(arrays, None).ends_with(help),
+        "{}",
+        rendered(arrays, None)
+    );
+    let help = "help: write the literal's type to choose one: `A.ONE` or `B.ONE`\n";
+
+    assert!(
+        rendered(members, None).ends_with(help),
+        "{}",
+        rendered(members, None)
+    );
+}
+
+#[test]
 fn call_register_operands_need_explicit() {
     let source = r"m :: (r: __reg = 1) #expand {}
 main :: () { m(); }

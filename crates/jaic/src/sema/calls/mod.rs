@@ -457,7 +457,7 @@ impl Compiler {
 
     /// Two or more candidates that take the arguments equally well, and none better: the call
     /// does not say which one it means.
-    fn ambiguous_overloads(&self, best: &[Candidate], span: Span) -> Diagnostic {
+    fn ambiguous_overloads(&self, best: &[Candidate], args: &[CallArg], span: Span) -> Diagnostic {
         let name = self.proc(best[0].proc).name.to_string();
         let mut d = Diagnostic::new(
             Code::CallProcedureMatchesPossible,
@@ -472,7 +472,74 @@ impl Compiler {
             d = d.with_note(self.proc(c.proc).span, "this overload matches");
         }
 
-        d.with_help("make one overload more specific than the others, or rename one of them")
+        match self.literal_spellings(best, args) {
+            Some(spellings) => d.with_help(format!(
+                "write the literal's type to choose one: {spellings}"
+            )),
+            None => d.with_help(
+                "make one overload more specific than the others, or rename one of them",
+            ),
+        }
+    }
+
+    /// For the first literal that names no type and that the candidates take as different
+    /// types, how to write it as each: `` `([] u8).{...}` or `string.{...}` ``. Writing the
+    /// type leaves only the candidates that take it.
+    fn literal_spellings(&self, best: &[Candidate], args: &[CallArg]) -> Option<String> {
+        args.iter().enumerate().find_map(|(index, arg)| {
+            let expr = arg.expr.as_ref().filter(|e| takes_context_type(e))?;
+            let mut spellings = Vec::new();
+
+            for c in best {
+                let param = c
+                    .slots
+                    .iter()
+                    .position(|slot| matches!(slot, Slot::Arg(i) if *i == index))?;
+                let ty = self.proc(c.proc).sig.as_ref()?.params.get(param)?.ty;
+                let spelling = match &expr.kind {
+                    E::StructLit {
+                        ..
+                    } => format!("{}.{{...}}", self.type_prefix(ty)),
+                    E::ArrayLit {
+                        ..
+                    } => {
+                        let TypeKind::Array {
+                            elem, ..
+                        } = *self.ty.types.kind(ty)
+                        else {
+                            return None;
+                        };
+
+                        format!("{}.[...]", self.type_prefix(elem))
+                    }
+                    E::InferredMember(member) => {
+                        format!("{}.{}", self.type_prefix(ty), member.name)
+                    }
+                    _ => return None,
+                };
+                let spelling = format!("`{spelling}`");
+
+                if !spellings.contains(&spelling) {
+                    spellings.push(spelling);
+                }
+            }
+
+            (spellings.len() > 1).then(|| spellings.join(" or "))
+        })
+    }
+
+    /// `ty` as written before the `.` of a literal: in parentheses unless it is a plain name.
+    fn type_prefix(&self, ty: TypeId) -> String {
+        let name = self.ty.types.name(ty);
+        let plain = name
+            .chars()
+            .all(|c| c.is_alphanumeric() || c == '_' || c == '.');
+
+        if plain {
+            name
+        } else {
+            format!("({name})")
+        }
     }
 
     /// Is `proc` brought into the call's scope by a `using` of a module in a body (a procedure,
@@ -685,7 +752,11 @@ impl Compiler {
             });
 
             if rivals_abroad && !nearer {
-                return Err(Box::new(self.ambiguous_overloads(&best[..tied_run], span)));
+                return Err(Box::new(self.ambiguous_overloads(
+                    &best[..tied_run],
+                    args,
+                    span,
+                )));
             }
 
             // A `#scope_file` procedure of the calling file is nearer than one the module shares,
@@ -713,7 +784,11 @@ impl Compiler {
                 .any(|c| self.proc(c.proc).span != declared);
 
             if rivals && (rank.1 || args.iter().any(is_untyped_argument)) {
-                return Err(Box::new(self.ambiguous_overloads(&best[..tied], span)));
+                return Err(Box::new(self.ambiguous_overloads(
+                    &best[..tied],
+                    args,
+                    span,
+                )));
             }
         }
 
