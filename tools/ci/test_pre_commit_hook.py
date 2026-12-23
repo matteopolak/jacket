@@ -375,7 +375,7 @@ class PreCommitHookTests(unittest.TestCase):
         sh(["git", "add", "tools/x.py"], self.repo)
         result = self.commit()
         self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertIn("F401", result.stderr)
+        self.assertIn("`os` imported but unused", result.stderr)
         self.write("tools/x.py", "import os\n\nprint(os.name)\n")
         sh(["git", "add", "tools/x.py"], self.repo)
         result = self.commit()
