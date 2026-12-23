@@ -238,6 +238,8 @@ exports = ["cgltf_"]
 
 The shared library then exports the C symbols with those prefixes, those of `sources` and of the generated wrappers, and no others, on Linux, macOS and Windows alike. For C++ a prefix is compared with the first part of a qualified name: `"dt"` exports `dtAllocNavMesh` and every method of `dtNavMesh`, but no templates. A prefix that no symbol starts with is an error, and so is a DLL that exports nothing. It is not for CMake builds.
 
+A C++ header defines functions inline, which a library built from its own sources has no symbols for. jacket builds one more unit into a `cplusplus` library that uses each of them, so programs can call them like the others. The module leaves out deleted functions, `static` ones, and inline ones that only the class can use. Each inline function must compile when it is used. When one does not, the build fails with the compiler's error; name it in `omit-functions` of `[bindings]`.
+
 ### A library of the system
 
 `system-library` names a library that the target's system has, such as Metal. The recipe then has no `build` table, needs no C compiler, and its declarations link that library:
@@ -289,7 +291,7 @@ Sources and builds are under `jacket/recipes` in the user's cache folder and are
 
 ## Test a version
 
-Each recipe has a program in `tools/bindings/recipes/tests/` that calls its library. A standard library module that imports the library has its programs in `tools/bindings/recipes/<name>-<module>/tests/`; the stdlib coverage run includes them. The runner fetches a version, checks its hash, generates the declarations with their layout asserts, builds the library, then runs the program both built and interpreted. Metal's program runs on a Mac; every system checks all its declarations for each macOS and iOS target. On a Mac, `tests/metal.sdk.mm` also compares them with the installed SDK: `system-headers` must give the declarations the SDK's headers give, and each record must have the size, alignment and offsets of Apple's own. A record the SDK does not declare yet is named in the output:
+Each recipe has a program in `tools/bindings/recipes/tests/` that calls its library. A standard library module that imports the library has its programs in `tools/bindings/recipes/<name>-<module>/tests/`; the stdlib coverage run includes them. The runner fetches a version, checks its hash, generates the declarations with their layout asserts, builds the library, then runs the program both built and interpreted. On Linux it also checks that the library has a symbol for every function the module names; `omit-functions` in `[bindings]` leaves out the ones a header declares and the library lacks. Metal's program runs on a Mac; every system checks all its declarations for each macOS and iOS target. On a Mac, `tests/metal.sdk.mm` also compares them with the installed SDK: `system-headers` must give the declarations the SDK's headers give, and each record must have the size, alignment and offsets of Apple's own. A record the SDK does not declare yet is named in the output:
 
 ```sh
 cargo build -p jaic-cli -p jacket

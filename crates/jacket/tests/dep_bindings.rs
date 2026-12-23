@@ -1102,6 +1102,64 @@ fn a_recipe_s_exports_name_cpp_classes_and_functions() {
     assert!(run.out.contains("answers 13 13"), "{}{}", run.out, run.err);
 }
 
+/// The library has a symbol for every function the module names, also those the header defines
+/// inline, and the module does not name the ones no program can call.
+#[test]
+#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
+fn the_library_defines_what_a_cpp_header_defines_inline() {
+    let world = World::new();
+    let generator = jacket_config::env::TEST_BINDGEN
+        .non_empty()
+        .expect("JACKET_TEST_BINDGEN");
+    let env = [("JACKET_BINDGEN", generator.to_str().unwrap())];
+
+    world.source(
+        "small",
+        &[
+            (
+                "small.h",
+                "void smForget(void);\nstruct smPair {\n    int left, right;\n    smPair(int both) : left(both), right(both) {}\n\
+                 \x20   ~smPair() { smForget(); }\n    int sum() const { return left + right; }\n\
+                 \x20   int product() const;\n    void grow(int &by) { left += by; }\n\
+                 protected:\n    int guarded() { return left; }\n};\n\
+                 inline int smPair::product() const { return left * right; }\n\
+                 inline bool smOk(unsigned status) { return status == 0; }\n\
+                 void smRemoved(int) = delete;\nint smCount(void);\n",
+            ),
+            (
+                "small.cpp",
+                "#include \"small.h\"\nstatic int forgotten;\n\
+                 void smForget(void) { forgotten++; }\nint smCount(void) { return forgotten; }\n",
+            ),
+        ],
+        &[
+            ("[build]", "cplusplus = true\n\n[build]"),
+            ("[\"small_\"]", "[\"sm\"]"),
+            ("units = [\"small.c\"]", "units = [\"small.cpp\"]"),
+        ],
+    );
+    world.main(
+        "#import \"Basic\";\nSmall :: #import \"Extensions/Bindings/Small\";\n\n\
+         #assert !#exists(Small.smRemoved);\n#assert !#exists(Small.smPair.guarded);\n\n\
+         answer :: () -> s32 {\n    using Small;\n    pair: smPair = ---;\n    smPair.Constructor(*pair, 4);\n\
+         \x20   by: s32 = 1;\n    smPair.grow(*pair, *by);\n\
+         \x20   result := smPair.sum(*pair) * 100 + smPair.product(*pair);\n    if smOk(0) result += 1000;\n\
+         \x20   smPair.Destructor(*pair);\n    return result + smCount();\n}\n\n\
+         AT_COMPILE_TIME :: #run answer();\n\n\
+         main :: () {\n    print(\"answers % %\\n\", AT_COMPILE_TIME, answer());\n}\n",
+    );
+    ok(&world.jacket_with(&["dep", "sync"], &env));
+    let run = compiler(&world, &["run", "main.jai"]);
+
+    ok(&run);
+    assert!(
+        run.out.contains("answers 1921 1921"),
+        "{}{}",
+        run.out,
+        run.err
+    );
+}
+
 /// The module without a group has the other declarations, and names the group's nowhere.
 #[test]
 #[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]

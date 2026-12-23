@@ -46,7 +46,7 @@ string-pair-overloads = true
 [build]
 include = ["."]
 units = ["imgui.cpp", "imgui_draw.cpp", "imgui_tables.cpp", "imgui_widgets.cpp", "imgui_demo.cpp"]
+exports = ["Im"]
 
 [build.windows]
-defines = ["IMGUI_API=__declspec(dllexport)"]
 libraries = ["user32", "imm32", "shell32", "gdi32"]

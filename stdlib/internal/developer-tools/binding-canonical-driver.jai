@@ -16,12 +16,13 @@ forward_to_outer_logger :: (text: string, data: *void, info: Log_Info) {
     }
 }
 
-// What `binding_canonical_output` writes: the Jai bindings, the C++ adapters of `generate_bridge` or the C wrappers of
-// `generate_static_wrappers`.
+// What `binding_canonical_output` writes: the Jai bindings, the C++ adapters of `generate_bridge`, the C wrappers of
+// `generate_static_wrappers` or the C++ unit of `generate_inline_definitions`.
 Binding_Output_Kind :: enum {
     JAI;
     CPP_BRIDGE;
     STATIC_WRAPPERS;
+    INLINE_DEFINITIONS;
 }
 
 binding_canonical_output :: (input: Generate_Bindings_Options, report: bool, kind: Binding_Output_Kind) -> String_Builder, bool {
@@ -57,6 +58,7 @@ binding_canonical_output :: (input: Generate_Bindings_Options, report: bool, kin
     if kind == {
         case .CPP_BRIDGE; binding_emit_canonical_bridge(*result, *generator, *state.options);
         case .STATIC_WRAPPERS; binding_emit_static_wrappers(*result, *generator, *state.options);
+        case .INLINE_DEFINITIONS; binding_emit_inline_definitions(*result, *generator, *state.options);
         case; binding_emit_canonical_jai(*result, *generator, *state.options);
     }
 
@@ -571,4 +573,161 @@ binding_emit_canonical_jai :: (builder: *String_Builder, generator: *Generator, 
     if options.generate_compile_time_struct_checks binding_generated_checks(builder, records);
 
     append(builder, options.footer);
+}
+
+INLINE_DEFINITIONS_HEAD :: #string CPP
+
+// A function that is not optimized keeps every call and address in it, so the compiler has to write what they name.
+#if defined(_MSC_VER) && !defined(__clang__)
+#pragma optimize("", off)
+#define JAI_KEEPS
+#elif defined(__clang__)
+#define JAI_KEEPS __attribute__((noinline, optnone))
+#else
+#define JAI_KEEPS __attribute__((noinline, optimize("O0")))
+#endif
+
+namespace {
+struct Jai_Place { void *at; };
+template <typename T> struct Jai_Bare { using type = T; };
+template <typename T> struct Jai_Bare<T &> { using type = T; };
+template <typename T> struct Jai_Bare<T &&> { using type = T; };
+template <typename T> JAI_KEEPS T jai_value(void *at) { return static_cast<T>(*static_cast<typename Jai_Bare<T>::type *>(at)); }
+
+template <typename R, typename... A> struct Jai_Function {
+    static JAI_KEEPS void keep(R (*function)(A...)) { R (*volatile kept)(A...) = function; (void) kept; }
+};
+template <typename C, typename R, typename... A> struct Jai_Method {
+    static JAI_KEEPS void keep(R (C::*method)(A...)) { R (C::*volatile kept)(A...) = method; (void) kept; }
+    static JAI_KEEPS void keep_const(R (C::*method)(A...) const) { R (C::*volatile kept)(A...) const = method; (void) kept; }
+};
+}
+inline void *operator new(decltype(sizeof(0)), Jai_Place place) noexcept { return place.at; }
+inline void operator delete(void *, Jai_Place) noexcept {}
+
+CPP
+
+Inline_Collection :: struct {
+    functions: [..] *Function;
+}
+
+// The functions a C++ header defines inline that the bindings name.
+binding_inline_collect :: (declaration: *Declaration, raw_data: *void) -> bool {
+    collection := cast(*Inline_Collection) raw_data;
+
+    if declaration.kind != .FUNCTION return true;
+
+    function := cast(*Function) declaration;
+    if !function.type || !function.type.type_of_function return false;
+    if !(function.type.type_of_function.flags & .INLINE) || function.flags & (.VIRTUAL | .PURE_VIRTUAL) || gm_has_no_definition_to_keep(function) return true;
+    if !array_find(collection.functions, function) array_add(*collection.functions, function);
+
+    return true;
+}
+
+// The C++ unit that has the library define the functions its headers define inline.
+binding_emit_inline_definitions :: (builder: *String_Builder, generator: *Generator, options: *Generate_Bindings_Options) {
+    collection: Inline_Collection;
+
+    defer array_free(collection.functions);
+
+    for declaration: generator.flattened_global_scope_members if !binding_walk_output(declaration, binding_inline_collect, *collection) {
+        fail_type_emission(builder);
+        return;
+    }
+
+    if !collection.functions.count return;
+
+    append(builder, options.header);
+    append(builder, INLINE_DEFINITIONS_HEAD);
+    print_to_builder(builder, "extern JAI_KEEPS void %(void *at);\nJAI_KEEPS void %(void *at) {\n    (void) at;\n", options.inline_definitions_name, options.inline_definitions_name);
+
+    for collection.functions if !binding_inline_definition(builder, it) return;
+
+    append(builder, "}\n");
+    append(builder, options.footer);
+}
+
+// One statement that uses `function`: a constructor and a destructor have no address, so they are called.
+binding_inline_definition :: (builder: *String_Builder, function: *Function) -> bool {
+    cursor := gm_declaration_cursor(cast(*Declaration) function);
+    if clang_Cursor_isNull(cursor) != 0 {
+        log_error("Bindings_Generator: inline function % has no native declaration\n", function.name);
+        builder.failed = true;
+        return false;
+    }
+
+    native := clang_getCursorType(cursor);
+    policy := clang_getCursorPrintingPolicy(cursor);
+
+    defer if policy clang_PrintingPolicy_dispose(policy);
+
+    parent := clang_getCursorSemanticParent(cursor);
+    count := clang_getNumArgTypes(native);
+
+    if cursor.kind == .Constructor {
+        append(builder, "    ::new (Jai_Place{ at }) ");
+        append_native_c_type(builder, clang_getCursorType(parent), policy);
+        append(builder, "(");
+
+        for 0..count - 1 {
+            if it append(builder, ", ");
+            append(builder, "jai_value<");
+            append_native_c_type(builder, clang_getArgType(native, cast(u32) it), policy);
+            append(builder, ">(at)");
+        }
+
+        append(builder, ");\n");
+
+        return !builder.failed;
+    }
+
+    if cursor.kind == .Destructor {
+        append(builder, "    { using Jai_Class = ");
+        append_native_c_type(builder, clang_getCursorType(parent), policy);
+        append(builder, "; static_cast<Jai_Class *>(at)->Jai_Class::~Jai_Class(); }\n");
+
+        return !builder.failed;
+    }
+
+    is_method := (cursor.kind == .CXXMethod || cursor.kind == .ConversionFunction) && clang_CXXMethod_isStatic(cursor) == 0;
+
+    append(builder, ifx is_method then "    Jai_Method<" else "    Jai_Function<");
+
+    if is_method {
+        append_native_c_type(builder, clang_getCursorType(parent), policy);
+        append(builder, ", ");
+    }
+
+    append_native_c_type(builder, clang_getResultType(native), policy);
+
+    for 0..count - 1 {
+        append(builder, ", ");
+        append_native_c_type(builder, clang_getArgType(native, cast(u32) it), policy);
+    }
+
+    append(builder, ifx is_method && clang_CXXMethod_isConst(cursor) != 0 then ">::keep_const(&" else ">::keep(&");
+    append_native_scope(builder, parent);
+
+    spelling := clang_getCursorSpelling(cursor);
+
+    defer clang_disposeString(spelling);
+    append(builder, to_string(clang_getCString(spelling)));
+    append(builder, ");\n");
+
+    return !builder.failed;
+}
+
+// The namespaces and classes around a name, as `Outer::Inner::`.
+append_native_scope :: (builder: *String_Builder, scope: CXCursor) {
+    if scope.kind == .TranslationUnit || clang_Cursor_isNull(scope) != 0 return;
+
+    append_native_scope(builder, clang_getCursorSemanticParent(scope));
+
+    spelling := clang_getCursorSpelling(scope);
+
+    defer clang_disposeString(spelling);
+    text := to_string(clang_getCString(spelling));
+    // `extern "C++" { ... }` is a scope without a name.
+    if (scope.kind == .Namespace || scope.kind == .StructDecl || scope.kind == .ClassDecl || scope.kind == .UnionDecl) && text print_to_builder(builder, "%::", text);
 }

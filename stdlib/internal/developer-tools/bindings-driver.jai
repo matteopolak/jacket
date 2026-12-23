@@ -75,6 +75,33 @@ generate_static_wrappers :: (_options: Generate_Bindings_Options, filename: stri
     return true;
 }
 
+// Writes to `filename` a C++ source that has a library define the functions its headers define inline.
+//
+// A compiler writes an inline function only into code that uses it, so the bindings name symbols that a library built from
+// its own sources does not have. The source uses each of them in one procedure, `options.inline_definitions_name`, that
+// nothing calls. Compile it with the library; it starts with `options.header`, which includes the headers. No file is
+// written when the headers define none. Returns false, with an error logged, when the options have no name, generation
+// fails or the file cannot be written.
+generate_inline_definitions :: (_options: Generate_Bindings_Options, filename: string) -> success: bool {
+    if !_options.inline_definitions_name {
+        log_error("Bindings_Generator: inline definitions need inline_definitions_name\n");
+        return false;
+    }
+
+    result, ok := binding_output(_options, false, .INLINE_DEFINITIONS);
+
+    defer free_buffers(*result);
+    if !ok return false;
+    if !builder_string_length(*result) return true;
+
+    if !write_entire_file(filename, *result, false) {
+        log_error("Bindings_Generator: could not write inline definitions %\n", filename);
+        return false;
+    }
+
+    return true;
+}
+
 // Writes to `filename` the C++ source of wrappers that give the C++ functions of `options` C-callable names.
 //
 // Wraps the functions that have a library and a mangled native name. Private, protected and deprecated

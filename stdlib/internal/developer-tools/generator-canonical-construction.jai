@@ -962,7 +962,7 @@ gm_build_function_type :: (cur: CXCursor, native: CXType, function: *Function, a
     }
 
     if clang_isFunctionTypeVariadic(native) != 0 result.flags |= .VARIADIC;
-    if accurate && clang_Cursor_isFunctionInlined(cur) != 0 result.flags |= .INLINE;
+    if accurate && gm_is_inline(cur) result.flags |= .INLINE;
 
     if accurate {
         if cur.kind == .CXXMethod result.flags |= .CPP_METHOD;
@@ -975,6 +975,11 @@ gm_build_function_type :: (cur: CXCursor, native: CXType, function: *Function, a
     }
 
     return result;
+}
+
+// Whether a header defines the function inline, on its declaration or, as `inline int Shape::sides() { ... }`, apart from it.
+gm_is_inline :: (cur: CXCursor) -> bool {
+    return clang_Cursor_isFunctionInlined(cur) != 0 || clang_Cursor_isFunctionInlined(clang_getCursorDefinition(cur)) != 0;
 }
 
 gm_cursor_kind :: (cur: CXCursor) -> C_Kind {

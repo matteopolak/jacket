@@ -252,6 +252,10 @@ Generate_Bindings_Options :: struct #type_info_none {
     static_wrapper_prefix: string;
     static_wrapper_specifiers: string;
     static_wrapper_convention: string;
+    // The name of the C++ procedure `generate_inline_definitions` writes. A program that links two libraries with such a
+    // source needs a name of its own for each. The bindings leave out the inline functions the source cannot use, such as
+    // protected and `static` ones.
+    inline_definitions_name: string;
     // Members to add to records, for names that code uses and the header lacks. Each is laid over a member the record
     // has, so both read and write the same bytes: `.{ record = "_OVERLAPPED", member = "Offset64", type = "u64", over = "Offset" }`
     // writes `#overlay (Offset) Offset64: u64`. The generator stops with a message naming the entry when the record or

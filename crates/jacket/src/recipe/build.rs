@@ -12,7 +12,7 @@ use jaic_toolchain::{Host, Overrides, System as ThisMachine};
 use serde::Serialize;
 
 use super::cmake;
-use super::compile::{Compilers, import_library, is_cxx, version_of};
+use super::compile::{Compilers, import_library, version_of};
 use super::fetch::{Staging, publish, remove};
 use super::format::SourceKind;
 use super::notices;
@@ -21,10 +21,12 @@ use super::target::{self, Headers};
 use super::{Cache, Fetched, Recipe, Resolved, System, order};
 
 /// Raise when the files a build writes change for the same inputs.
-const FORMAT: u32 = 3;
+const FORMAT: u32 = 4;
 
 /// The C source the generator writes for the functions that headers define `static`.
 const WRAPPERS: &str = "wrappers.c";
+/// The unit the generator writes for what a C++ library's headers define inline.
+pub(super) const INLINE: &str = "inline.cpp";
 
 /// The command errors name.
 const COMMAND: &str = "jacket dep sync";
@@ -329,7 +331,7 @@ impl Builder {
             target::cross_compilers(target, headers, overrides)?
         };
         // CMake asks for both of its languages' compilers itself.
-        let cpp = resolved.build.units.iter().any(|unit| is_cxx(unit));
+        let cpp = resolved.has_cxx();
         let mut version = compilers.version(cpp)?;
         let cmake = resolved
             .build
@@ -368,7 +370,12 @@ impl Builder {
             .sources
             .iter()
             .map(|name| module.join(name))
-            .chain(Some(module.join(WRAPPERS)).filter(|file| file.is_file()))
+            .chain(
+                [WRAPPERS, INLINE]
+                    .map(|name| module.join(name))
+                    .into_iter()
+                    .filter(|file| file.is_file()),
+            )
             .chain(self.units.iter().cloned())
             .collect();
         let built = match (&resolved.build.cmake, &self.cmake) {
@@ -746,15 +753,22 @@ fn request(
             .iter()
             .map(|name| format!("@recipe/{name}")),
     );
-    let wrappers = if bindings.wrapper_prefix.is_empty() {
-        String::new()
-    } else {
-        source
-            .place("@recipe")
-            .join(WRAPPERS)
-            .to_string_lossy()
-            .into_owned()
+    let written = |name: &str, wanted: bool| {
+        if wanted {
+            source
+                .place("@recipe")
+                .join(name)
+                .to_string_lossy()
+                .into_owned()
+        } else {
+            String::new()
+        }
     };
+    let wrappers = written(WRAPPERS, !bindings.wrapper_prefix.is_empty());
+    let inline = written(
+        INLINE,
+        bindings.cplusplus && group.is_empty() && !resolved.binds_system_library(),
+    );
 
     if !resolved.build.headers.is_empty() {
         bindings.includes.insert(0, "@recipe".into());
@@ -805,6 +819,7 @@ fn request(
         "header": header,
         "output": out.to_string_lossy(),
         "wrappers": wrappers,
+        "inline_definitions": inline,
     })
 }
 

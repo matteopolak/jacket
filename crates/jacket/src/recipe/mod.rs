@@ -340,6 +340,11 @@ pub struct Resolved {
 }
 
 impl Resolved {
+    /// Whether the library is compiled from C++, or has the unit for a C++ header's inline functions.
+    pub(super) fn has_cxx(&self) -> bool {
+        self.bindings.cplusplus || self.build.units.iter().any(|unit| compile::is_cxx(unit))
+    }
+
     /// Whether the declarations bind a library of the target's system, so nothing is compiled.
     #[must_use]
     pub fn binds_system_library(&self) -> bool {

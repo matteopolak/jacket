@@ -56,6 +56,9 @@ GENERATOR = ROOT / ".work/recipes/generator"
 IMPORTERS = {"metal": ("stdlib/Metal/",), "sdl3": ("stdlib/Extensions/Audio/",)}
 # The recipes whose headers do not name the release, so their test program cannot print it.
 UNVERSIONED = {"cgltf", "metal", "spirv-reflect", "vma"}
+# The functions a header declares that the library has not on Linux, by how they start: another system's, or the
+# program's own.
+ELSEWHERE: dict[str, tuple[str, ...]] = {}
 HOST = {"darwin": "macos", "win32": "windows"}.get(sys.platform, "linux")
 # What a recipe with no `systems` builds for.
 SYSTEMS = ["macos", "linux", "windows"]
@@ -220,6 +223,31 @@ def built_modules(root: Path) -> list[Path]:
     return sorted(path.parent for path in root.glob("**/Extensions/Bindings/*/module.jai"))
 
 
+def foreign_names(text: str, library: str) -> set[str]:
+    r"""The symbols of `library` that the declarations `text` name.
+
+    >>> sorted(foreign_names('a :: () -> void #c_call #foreign lib;\n b :: () -> s32 #cpp_method #foreign lib "_ZN1BC1Ei";\n'
+    ...                      'c :: () -> void #c_call #foreign other;', "lib"))
+    ['_ZN1BC1Ei', 'a']
+    """
+    pattern = rf'^\s*(\w+) :: [^\n]*#foreign {re.escape(library)}(?: "([^"]+)")?;'
+    return {symbol or name for name, symbol in re.findall(pattern, text, re.MULTILINE)}
+
+
+def check_symbols(recipe: Recipe, module: Path) -> None:
+    """The shared library has a symbol for every function the module names. It is read on Linux, whose `nm` lists what a
+    shared library exports."""
+    library = tomllib.loads((RECIPES / f"{recipe.name}.toml").read_text(encoding="utf-8"))["bindings"]["library"]
+    listed = run(["nm", "-D", "--defined-only", next(module.glob("*.so"))])
+    exported = {line.split()[-1].partition("@")[0] for line in listed.splitlines()}
+    named = set()
+    for file in module.glob("*.jai"):
+        named |= foreign_names(file.read_text(encoding="utf-8"), library)
+    missing = sorted(name for name in named - exported if not name.startswith(ELSEWHERE.get(recipe.name, ())))
+    if missing:
+        raise Failed(f"the library of {recipe.name} has no symbol for: {', '.join(missing)}")
+
+
 def check_licenses(recipe: Recipe, module: Path) -> None:
     """The licence texts of the library's own source are beside its module, wherever that is shipped."""
     for name in recipe.license:
@@ -276,6 +304,11 @@ def test_version(jacket: Path, environment: dict, recipe: Recipe, version: str) 
         run([jacket, "dep", "add", f"{recipe.name}@{exactly(version)}"], cwd=project, env=environment)
         for program in programs(recipe.name):
             test_program(jacket, project, environment, recipe, program, version)
+        if HOST == "linux" and not recipe.of_system:
+            # The record of the build (`jacket_config::bindings::Built`), whose last line is its folder.
+            (record,) = project.glob(f"modules/.bindings/{recipe.name}/*/built")
+            (module,) = built_modules(Path(record.read_text(encoding="utf-8").splitlines()[-1]))
+            check_symbols(recipe, module)
         headers = RECIPES / "tests" / f"{recipe.name}.sdk.mm"
         if HOST == "macos" and headers.is_file():
             with tempfile.TemporaryDirectory(prefix="recipe-sdk-") as work:

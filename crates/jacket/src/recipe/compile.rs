@@ -12,6 +12,7 @@ use std::process::Command;
 use jaic::c_runtime::discover::{self, Tool};
 use jaic_toolchain::package::Need;
 
+use super::build::INLINE;
 use super::exports;
 use super::fetch::remove;
 use super::{Fetched, Needed, Resolved, System};
@@ -287,7 +288,7 @@ impl Compilers {
                 cxx: cpp,
                 ..
             } => {
-                let cxx = build.units.iter().any(|unit| is_cxx(unit));
+                let cxx = resolved.has_cxx();
                 let extension = if system == System::Macos {
                     "dylib"
                 } else {
@@ -425,7 +426,8 @@ impl Compilers {
                 &format!("compiling {unit}"),
             )?;
 
-            if number >= resolved.build.units.len() {
+            // What the unit for inline functions defines is the library's, for the prefixes to say.
+            if number >= resolved.build.units.len() && file != INLINE {
                 own.push(object.clone());
             }
 

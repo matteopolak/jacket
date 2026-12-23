@@ -57,17 +57,54 @@ modifiers_calling_convention :: (builder: *String_Builder, type: *Function_Type,
     if non_pod append(builder, " #cpp_return_type_is_non_pod");
 }
 
+// Whether C++ says that nothing may call `func` (`= delete`). It has no symbol.
+gm_is_deleted :: (func: *Function) -> bool {
+    cursor := gm_declaration_cursor(cast(*Declaration) func);
+
+    if clang_CXXMethod_isDeleted(cursor) != 0 return true;
+    if cursor.kind != .FunctionDecl || clang_getCursorAvailability(cursor) != .NotAvailable return false;
+
+    // An attribute also makes a function unavailable, everywhere or on some systems.
+    everywhere: s32;
+    systems := clang_getCursorPlatformAvailability(cursor, null, null, *everywhere, null, null, 0);
+
+    return !everywhere && !systems;
+}
+
+// Whether no C++ outside the class can have the compiler write the inline function `func`: it is private or protected, a
+// constructor of a class with no objects of its own, a member of a template, variadic, or `static`. A trivial constructor
+// or destructor has no code.
+gm_has_no_definition_to_keep :: (func: *Function) -> bool {
+    cursor := gm_declaration_cursor(cast(*Declaration) func);
+    if clang_Cursor_isNull(cursor) != 0 return true;
+
+    if func.decl_flags & (.PRIVATE | .PROTECTED | .TEMPLATE) return true;
+    // Every file that includes the header has a `static` function of its own.
+    if cursor.kind == .FunctionDecl && func.storage_class == .Static return true;
+    if func.type.type_of_function.flags & .VARIADIC || clang_Type_getCXXRefQualifier(clang_getCursorType(cursor)) != .None return true;
+
+    parent := clang_getCursorSemanticParent(cursor);
+    if clang_Type_getNumTemplateArguments(clang_getCursorType(parent)) > 0 return true;
+    if cursor.kind == .Constructor && clang_CXXRecord_isAbstract(parent) != 0 return true;
+
+    return clang_CXXMethod_isDefaulted(cursor) != 0 && clang_isPODType(clang_getCursorType(parent)) != 0;
+}
+
 modifiers_check_omission :: (func: *Function) {
     options := modifiers_options();
     flags := func.type.type_of_function.flags;
     reason: string;
 
-    if options.strip_flags & .FUNCTIONS_WITH_VALIST && function_has_a_valist_arg(func) {
+    if gm_is_deleted(func) {
+        reason = "deleted function";
+    } else if options.strip_flags & .FUNCTIONS_WITH_VALIST && function_has_a_valist_arg(func) {
         reason = "va_list parameter";
     } else if options.strip_flags & .SYMBOLS_WITH_UNKNOWN_FOREIGN_LIBS && !(func.flags & (.VIRTUAL | .PURE_VIRTUAL)) && !(flags & .OBJC_METHOD) && function_is_missing_foreign_library(func) {
         reason = "missing foreign library";
     } else if options.strip_flags & .INLINED_FUNCTIONS && flags & .INLINE {
         reason = "inline function";
+    } else if options.inline_definitions_name && flags & .INLINE && !(func.flags & (.VIRTUAL | .PURE_VIRTUAL)) && gm_has_no_definition_to_keep(func) {
+        reason = "inline function that no other code can use";
     }
 
     if !reason return;
