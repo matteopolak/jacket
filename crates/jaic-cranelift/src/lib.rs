@@ -730,6 +730,7 @@ pub const CAPABILITIES: jaic::ir::Capabilities = jaic::ir::Capabilities {
     quad_aggregates: false,
     // LLVM lowers them; Cranelift has no `pcmpistri`.
     string_compare: false,
+    vectors: jaic::ir::VectorOps::None,
 };
 
 /// [`CAPABILITIES`] for `arch`: Windows toolchains have no 128-bit integer routines.

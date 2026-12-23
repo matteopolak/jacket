@@ -43,6 +43,9 @@ pub struct Capabilities {
     /// The SSE4.2 string compares of `#asm` (`pcmpistri`, `pcmpestri`, `pcmpistrm`,
     /// `pcmpestrm`: `Intrinsic::StringCompare`).
     pub string_compare: bool,
+    /// The vector operations (`Inst::Vector`). `ALL` has none: the loop a lane procedure is
+    /// written as runs on every backend, and one that lowers vectors says which.
+    pub vectors: super::VectorOps,
 }
 
 impl Capabilities {
@@ -56,6 +59,7 @@ impl Capabilities {
         x87_aggregates: true,
         quad_aggregates: true,
         string_compare: true,
+        vectors: super::VectorOps::None,
     };
 }
 

@@ -621,6 +621,17 @@ pub enum Inst {
         dst: Val,
         size: u64,
     },
+    /// An element-wise vector operation on vectors in memory: reads the lanes `spec` describes
+    /// at `a` and `b`, and writes the result's `spec.bytes()` bytes at `dst`. Every operand is
+    /// read before anything is written. `b` is `a` for an operation of one vector, and for
+    /// `Splat` both are the scalar value itself. Neither alignment nor non-overlap is assumed.
+    /// Only `ir::use_vector_ops` makes these, for a backend whose `Capabilities` have them.
+    Vector {
+        spec: super::LaneSpec,
+        dst: Val,
+        a: Val,
+        b: Val,
+    },
     /// Boxed, like `Intrinsic`, so the common instructions stay small (an `Inst` is 24
     /// bytes instead of 120), which matters for IR memory and for the interpreter's cache use.
     Call(Box<CallInst>),

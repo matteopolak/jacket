@@ -118,6 +118,16 @@ pub fn inst_vals(inst: &Inst, def: &mut impl FnMut(Val), use_: &mut impl FnMut(V
             use_(*dst);
             use_(*src);
         }
+        Inst::Vector {
+            dst,
+            a,
+            b,
+            ..
+        } => {
+            use_(*dst);
+            use_(*a);
+            use_(*b);
+        }
         Inst::Zero {
             dst, ..
         } => use_(*dst),
@@ -240,6 +250,16 @@ pub fn inst_vals_mut(inst: &mut Inst, f: &mut impl FnMut(&mut Val)) {
         } => {
             f(dst);
             f(src);
+        }
+        Inst::Vector {
+            dst,
+            a,
+            b,
+            ..
+        } => {
+            f(dst);
+            f(a);
+            f(b);
         }
         Inst::Zero {
             dst, ..

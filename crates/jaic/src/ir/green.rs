@@ -349,6 +349,9 @@ fn defs(inst: &Inst) -> Vec<Val> {
         | Inst::Zero {
             ..
         }
+        | Inst::Vector {
+            ..
+        }
         | Inst::Loc {
             ..
         } => Vec::new(),
@@ -402,6 +405,16 @@ fn uses_mut(inst: &mut Inst, f: &mut impl FnMut(&mut Val)) {
         } => {
             f(dst);
             f(src);
+        }
+        Inst::Vector {
+            dst,
+            a,
+            b,
+            ..
+        } => {
+            f(dst);
+            f(a);
+            f(b);
         }
         Inst::Zero {
             dst, ..

@@ -71,7 +71,8 @@ pub use self::insts::{
     IntrinsicInst, ORDER_ACQ_REL, ORDER_ACQUIRE, ORDER_RELAXED, ORDER_RELEASE, ORDER_SEQ_CST, Sig,
     Term, WideIntOp, WideOp, X86Fence, X86Inst, X86Prefetch, X86Sha,
 };
-pub use self::lanes::{LaneKind, LaneOp, LaneSpec};
+pub(crate) use self::lanes::use_vector_op;
+pub use self::lanes::{LaneKind, LaneOp, LaneProc, LaneSpec, VectorOps};
 pub use self::legalize::{
     Capabilities, Gap, first_gap, inst_gap, legalize_func, soft_routine, soft_routines_wanted,
     wide_int_gap,

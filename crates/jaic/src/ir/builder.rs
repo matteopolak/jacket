@@ -413,6 +413,9 @@ impl Builder {
             | Inst::Zero {
                 ..
             }
+            | Inst::Vector {
+                ..
+            }
             | Inst::Call(_)
             | Inst::Intrinsic(_) => self.last_store = None,
         }

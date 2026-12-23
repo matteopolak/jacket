@@ -657,6 +657,9 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
             | Inst::Copy {
                 ..
             }
+            | Inst::Vector {
+                ..
+            }
             | Inst::Zero {
                 ..
             } => true,
@@ -924,6 +927,10 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
                 src,
                 size,
             } => self.copy_or_zero(cx, *dst, Some(*src), *size),
+            // `CAPABILITIES` asks for no vector instructions.
+            Inst::Vector {
+                ..
+            } => unreachable!("`-backend direct` is given no vector instructions"),
             Inst::Zero {
                 dst,
                 size,

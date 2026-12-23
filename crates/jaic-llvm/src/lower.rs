@@ -14,6 +14,7 @@ mod plan;
 mod state;
 mod symbols;
 mod types;
+mod vector;
 mod wide;
 mod x86_inst;
 

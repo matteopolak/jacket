@@ -162,6 +162,20 @@ impl Interp {
                 self.memory()
                     .copy(self.host_addr(d), self.host_addr(s), *size as usize);
             }
+            Inst::Vector {
+                spec,
+                dst,
+                a,
+                b,
+            } => {
+                let (vectors, scalar, _) = spec.operands();
+                // The operands as `lane_op` takes them: what is read, then where to write.
+                let mut args = [vals[a.0 as usize], vals[b.0 as usize], 0];
+                let read = vectors + usize::from(scalar);
+
+                args[read] = vals[dst.0 as usize];
+                self.lane_op(*spec, &args[..=read])?;
+            }
             Inst::Zero {
                 dst,
                 size,

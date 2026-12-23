@@ -1143,6 +1143,7 @@ impl Compiler {
         self.reject_c_library_calls_without_a_c_library()?;
         self.enable_stack_traces(Span::NONE);
         ir::sink_initializers(&mut self.out.program);
+        self.use_vector_ops(caps.vectors);
 
         if let Some(layout) = self.out.program.stack_trace {
             crate::stack_trace::instrument(&mut self.out.program, &layout, &self.options.layout);
@@ -1153,6 +1154,27 @@ impl Compiler {
         }
 
         Ok(())
+    }
+
+    /// Puts a vector instruction in place of each lane loop the backend has one for. With
+    /// debug information a program's own procedure keeps its loop, to be stepped through.
+    fn use_vector_ops(&mut self, ops: ir::VectorOps) {
+        if ops == ir::VectorOps::None {
+            return;
+        }
+
+        self.read_lane_candidates();
+
+        let debug = self.options.debug_info();
+
+        for lanes in &self.pr.lane_procs {
+            if ops.has(lanes.spec)
+                && (lanes.library || !debug)
+                && let Some(Some(func)) = self.out.program.funcs.get_mut(lanes.func.0 as usize)
+            {
+                ir::use_vector_op(func, lanes.spec);
+            }
+        }
     }
 
     /// A freestanding target has no C library: a reachable `#foreign` procedure that a system

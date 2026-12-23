@@ -56,6 +56,9 @@ pub fn inst_name(inst: &Inst) -> String {
         Inst::Copy {
             ..
         } => "Copy".into(),
+        Inst::Vector {
+            ..
+        } => "Vector".into(),
         Inst::Zero {
             ..
         } => "Zero".into(),

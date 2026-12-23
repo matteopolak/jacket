@@ -43,6 +43,8 @@ mod sha_procedures;
 #[cfg(all(target_arch = "x86_64", not(windows)))]
 #[path = "native/soft_long_double.rs"]
 mod soft_long_double;
+#[path = "native/vector_ops.rs"]
+mod vector_ops;
 mod wasm_target;
 #[path = "native/wide_scalars.rs"]
 mod wide_scalars;

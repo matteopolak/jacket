@@ -102,7 +102,11 @@ pub(crate) fn capabilities(
         Some(CodegenBackend::Cranelift) => jaic_cranelift::CAPABILITIES,
         #[cfg(feature = "llvm")]
         None if unoptimized => capabilities(Some(UNOPTIMIZED_DEFAULT), true),
-        _ => jaic::ir::Capabilities::ALL,
+        // LLVM, which also has `<N x T>` for every element-wise vector operation.
+        _ => jaic::ir::Capabilities {
+            vectors: jaic::ir::VectorOps::All,
+            ..jaic::ir::Capabilities::ALL
+        },
     }
 }
 

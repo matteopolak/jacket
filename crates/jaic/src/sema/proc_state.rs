@@ -151,6 +151,8 @@ pub struct ProcState {
     /// Procedures that may be vector operations (`procs/lanes.rs`), until the interpreter next
     /// runs and their bodies are read.
     pub lane_candidates: Vec<(ProcId, ir::FuncId)>,
+    /// The candidates whose bodies are vector operations.
+    pub lane_procs: Vec<ir::LaneProc>,
     /// Locals declared by `#asm` register declarations (`x: gpr`).
     pub asm_regs: HashMap<EntityId, asm::AsmReg>,
     /// Pinned general-purpose registers of the `#asm` block being lowered: (register number in

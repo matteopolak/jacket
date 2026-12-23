@@ -92,6 +92,9 @@ impl Func {
                     | Inst::Zero {
                         ..
                     }
+                    | Inst::Vector {
+                        ..
+                    }
                     | Inst::Intrinsic(_) => true,
                 };
 
@@ -265,6 +268,9 @@ impl Func {
                         ..
                     }
                     | Inst::Zero {
+                        ..
+                    }
+                    | Inst::Vector {
                         ..
                     }
                     | Inst::Intrinsic(_) => inst.hash(state),

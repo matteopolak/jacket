@@ -292,6 +292,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
     quad_aggregates: false,
     // x86-64 compares element by element (`x64/strcmp.rs`); arm64 and wasm refuse them.
     string_compare: true,
+    vectors: jaic::ir::VectorOps::None,
 };
 
 /// Whether a lowering exists for `target`: x86-64 and arm64 on Linux, Android, macOS and Windows, and

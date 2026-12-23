@@ -30,6 +30,9 @@ impl Builder<'_> {
             }
             | Inst::Zero {
                 ..
+            }
+            | Inst::Vector {
+                ..
             } => self.inst_memory(bi, ii, inst),
             Inst::IConst {
                 ..
@@ -193,6 +196,9 @@ impl Builder<'_> {
                 }
                 Err(_) => self.push(slow, None),
             },
+            Inst::Vector {
+                ..
+            } => self.push(slow, None),
             Inst::Zero {
                 dst,
                 size,

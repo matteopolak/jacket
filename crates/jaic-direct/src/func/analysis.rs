@@ -232,6 +232,16 @@ fn inst_positions(inst: &Inst, f: &mut impl FnMut(Val, u8, bool)) {
             f(*dst, MEM, false);
             f(*src, MEM, false);
         }
+        Inst::Vector {
+            dst,
+            a,
+            b,
+            ..
+        } => {
+            f(*dst, MEM, false);
+            f(*a, MEM, false);
+            f(*b, MEM, false);
+        }
         Inst::Zero {
             dst, ..
         } => f(*dst, MEM, false),

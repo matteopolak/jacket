@@ -215,6 +215,13 @@ impl Cx<'_, '_> {
 
                 self.copy(d, s, *size);
             }
+            Inst::Vector {
+                ..
+            } => {
+                return Err(
+                    "internal compiler error: Cranelift is given no vector instructions".into(),
+                );
+            }
             Inst::Zero {
                 dst,
                 size,
