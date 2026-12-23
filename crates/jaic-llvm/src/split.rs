@@ -36,7 +36,8 @@ const INSTS_PER_UNIT: usize = 3_500;
 /// serial) dominates.
 const MAX_UNITS: usize = 8;
 
-/// How many units to split the optimized `module` into (1: don't).
+/// How many units to split the optimized `module` into (1: don't). The module's size alone decides,
+/// not the number of threads: the linker lays the same objects out the same way on every machine.
 pub(crate) fn units_for(module: &Module, forced: Option<usize>) -> usize {
     // Tests force a split of programs far below the threshold.
     if let Some(n) = forced {
@@ -44,7 +45,7 @@ pub(crate) fn units_for(module: &Module, forced: Option<usize>) -> usize {
     }
 
     let insts: usize = functions(module.as_mut_ptr()).into_iter().map(weight).sum();
-    (insts / INSTS_PER_UNIT).clamp(1, jaic::pool::threads().min(MAX_UNITS))
+    (insts / INSTS_PER_UNIT).clamp(1, MAX_UNITS)
 }
 
 /// Write the optimized `module` as `units` object files, `path`, then `path.1.o`..., in

@@ -633,14 +633,15 @@ pub(super) const INSTS_PER_UNIT: usize = 5_000;
 /// speed; `partition::classify` does that for failure code.
 const OPT_INSTS_PER_UNIT: usize = 20_000;
 
-/// IR instructions per unoptimized module above which a program gets more units than threads:
-/// the threads then work through them in turn and free each module once written, which holds
+/// IR instructions per unoptimized module above which a program gets more than `UNOPT_UNITS`:
+/// the threads work through them in turn and free each module once written, which holds
 /// peak memory to about the modules in flight (a 500k-line program peaked 37% lower).
 const MAX_UNIT_INSTS: usize = 100_000;
 
-/// Unoptimized units per core at most. A Mac with efficiency cores finishes equal shares at very
-/// different times; with several units per thread the fast cores take more of them.
-const UNITS_PER_CORE: usize = 3;
+/// Most unoptimized units for a program whose modules stay below `MAX_UNIT_INSTS`: three for each
+/// of eight cores. A Mac with efficiency cores finishes equal shares at very different times; with
+/// several units per thread the fast cores take more of them.
+const UNOPT_UNITS: usize = 24;
 
 /// Most modules an unoptimized build is divided into.
 const MAX_UNOPT_UNITS: usize = 64;
@@ -652,11 +653,14 @@ const MAX_UNOPT_UNITS: usize = 64;
 const MAX_OPT_UNITS: usize = 8;
 
 /// How many modules to split codegen into: `-codegen_units` when set, otherwise one
-/// per 5,000 IR instructions (at most three per core) for unoptimized builds and one per 20,000
+/// per 5,000 IR instructions (at most `UNOPT_UNITS`) for unoptimized builds and one per 20,000
 /// for optimized ones, which are divided by who calls whom and keep copies of small callees for
 /// inlining (`partition.rs`). Sanitized builds stay whole, even under `-codegen_units`: on
 /// Intel macOS the linker records only the first sanitized unit in the debug map, and the reports
 /// lose the other units' lines.
+///
+/// The number of threads has no say: what is divided how decides what is inlined where, and a
+/// program must build to the same bytes on every machine.
 fn codegen_units(program: &Program, options: &Options, cold_weight: usize) -> usize {
     if options.sanitize.any() || options.codegen.single_unit {
         return 1;
@@ -682,21 +686,15 @@ fn codegen_units(program: &Program, options: &Options, cold_weight: usize) -> us
         .map(func_weight)
         .sum::<usize>()
         .saturating_sub(cold_weight);
-    let cores = jaic::pool::threads();
 
     if options.opt_level == OptLevel::O0 {
         if options.codegen.split_modules == Some(false) {
             return 1;
         }
 
-        // A program past `MAX_UNIT_INSTS` per core gets more units than threads, so a module
-        // is written and dropped (`emit_objects`) before all of the program is in memory.
-        let most = if cores > 1 {
-            cores * UNITS_PER_CORE
-        } else {
-            1
-        };
-        let by_size = (insts / INSTS_PER_UNIT).clamp(1, most);
+        // A very large program gets more units, so a module is written and dropped
+        // (`emit_objects`) before all of the program is in memory.
+        let by_size = (insts / INSTS_PER_UNIT).clamp(1, UNOPT_UNITS);
 
         return by_size.max(insts / MAX_UNIT_INSTS).min(MAX_UNOPT_UNITS);
     }
@@ -709,7 +707,7 @@ fn codegen_units(program: &Program, options: &Options, cold_weight: usize) -> us
         return 1;
     }
 
-    (insts / OPT_INSTS_PER_UNIT).clamp(1, cores.min(MAX_OPT_UNITS))
+    (insts / OPT_INSTS_PER_UNIT).clamp(1, MAX_OPT_UNITS)
 }
 
 

@@ -21,7 +21,7 @@
 //!
 //! `emit_objects` splits a large program into units, one LLVM context and module per thread.
 //!
-//! - Count: one for sanitized builds, wasm, `-emit_ir` and `output_*` options. Otherwise `-codegen_units`, else one per 5,000 IR instructions (20,000 optimised, at most 8), capped at the core count for optimised builds and at three per core (`UNITS_PER_CORE`) for unoptimised ones. A huge unoptimised program gets more units than threads (up to 64) so modules are freed as they finish and peak memory stays low.
+//! - Count: one for sanitized builds, wasm, `-emit_ir` and `output_*` options. Otherwise `-codegen_units`, else one per 5,000 IR instructions (20,000 optimised), at most 8 for optimised builds and 24 for unoptimised ones. The number of threads doesn't change it, so a program builds to the same bytes on every machine. A huge unoptimised program gets more units (up to 64) so modules are freed as they finish and peak memory stays low.
 //! - Unoptimised: functions go largest first to the least loaded unit. Optimised: divided by call graph (below).
 //! - An optimised build also gets a module of code that runs only on failure, built without optimization (below).
 //! - Each module defines its own functions and declares what it uses. A lookup by name (`libc_call`, `llvm.*`) must call `declare_named` first or LLVM renames the later symbol and the link fails. Internal symbols another unit uses become hidden external; use `Backend::internal_linkage` for new ones.
@@ -94,7 +94,7 @@
 //! ## Options and constants
 //!
 //! - `-dev_verify_ir`, `-codegen_units N` (`-no_split` is 1, for whole-program optimisation), `-dev_split_units N`, `-module_units`, `[experimental] codegen_units` in `jacket.toml`.
-//! - Constants: `INSTS_PER_UNIT`, `UNITS_PER_CORE`, `OPT_INSTS_PER_UNIT`, `MAX_OPT_UNITS`, `COLD_MIN` (`emit.rs`), `INSTS_PER_UNIT`, `MAX_UNITS` (`split.rs`), `IMPORT_MAX`, `IMPORT_BUDGET_PERCENT`, `INLINE_CAP`, `INLINE_SMALL` (`partition.rs`), `COPY_MAX`, `COPY_DEPTH` (`module_units.rs`).
+//! - Constants: `INSTS_PER_UNIT`, `UNOPT_UNITS`, `OPT_INSTS_PER_UNIT`, `MAX_OPT_UNITS`, `COLD_MIN` (`emit.rs`), `INSTS_PER_UNIT`, `MAX_UNITS` (`split.rs`), `IMPORT_MAX`, `IMPORT_BUDGET_PERCENT`, `INLINE_CAP`, `INLINE_SMALL` (`partition.rs`), `COPY_MAX`, `COPY_DEPTH` (`module_units.rs`).
 //! - `-O0..-O3`, `-emit_ir file.ll`, `-no_debug_info`, `-sanitize`, `-os`, `-target triple`.
 //! - Building needs `llvm-sys` (or `LLVM_PREFIX`) pointing at the pinned LLVM.
 //!
