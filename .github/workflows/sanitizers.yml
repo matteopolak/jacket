@@ -13,7 +13,7 @@
 # - ThreadSanitizer covers the parallel parse (`jaic::pool`), the interpreter's threads and the language server worker.
 # - The sanitizer jobs build `rustix` over libc (`--cfg=rustix_use_libc`), so the sanitizer sees the memory it maps.
 # - `handle_segv=0` keeps ASan from taking the fault jaic's own handler catches on purpose; the one test that stores through a wild address is skipped.
-# - Miri runs every library test of those crates by default, each in its own interpreter (nextest's `miri` profile in `.config/nextest.toml`), so a test that reaches something Miri cannot do fails alone and one that runs past three minutes is cut off and reported. `SKIP` in `run_miri.py` leaves out tests by name (a filter matches every test whose name contains it), each with its reason: Miri can't call foreign functions (most often the `dlopen` an interpreter that links native code makes at start-up, which every test that compiles a program reaches), install signal handlers, map guard pages, run inline assembly or switch stacks, and some tests are too slow to interpret. `run_miri.py --check` fails when an entry has no reason or no longer matches a test. `-Zmiri-disable-isolation` is on because sandbox tests read the clock and environment; `run_miri.py` adds `-Zmiri-permissive-provenance`, since program memory is reached through host addresses.
+# - Miri runs every library test of those crates by default, each in its own interpreter (nextest's `miri` profile in `.config/nextest.toml`), so a test that reaches something Miri cannot do fails alone and one that runs past three minutes is cut off and reported. `SKIP` in `run_miri.py` leaves out tests by name (a filter matches every test whose name contains it), each with its reason: Miri can't call foreign functions (most often the `dlopen` an interpreter that links native code makes at start-up, which every test that compiles a program reaches), install signal handlers, map guard pages, run inline assembly or switch stacks, and some tests are too slow to interpret. `run_miri.py --check` fails when an entry has no reason or no longer matches a test, and `check_miri_skips.py`, one of the repository checks, when its sources hold no such test. `-Zmiri-disable-isolation` is on because sandbox tests read the clock and environment; `run_miri.py` adds `-Zmiri-permissive-provenance`, since program memory is reached through host addresses.
 #
 # ## Fixing reports and running locally
 #
@@ -106,7 +106,8 @@ jobs:
       - uses: ./.github/actions/setup-unix
         with:
           leg: ${{ strategy.job-index }}
-          native-libs: 'false'
+          # The native tests link programs against the window system and the stdlib's native libraries.
+          native-libs: ${{ matrix.part == 'native' && 'true' || 'false' }}
           font: 'false'
           # The native tests run arm64 and i386 programs too.
           apt-packages: ${{ matrix.part == 'native' && 'qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross libc6-dev-i386 lib32gcc-13-dev' || '' }}
@@ -123,8 +124,14 @@ jobs:
         run: |
           cargo build --locked -p jaic-cli
           target/debug/jaic jaifmt/main.jai -O2 -exe target/jaifmt
-      # native-libs stays off: the window, audio and display libraries are for programs that open
-      # windows, and none of the tests below does.
+      # The stdlib's native libraries and the clipboard provider, which the native tests link; uninstrumented, like the
+      # programs they build.
+      - name: Build the native helper libraries
+        if: matrix.part == 'native'
+        env:
+          RUSTFLAGS: ''
+          CFLAGS_x86_64_unknown_linux_gnu: ''
+        run: bash tools/native_libs/ci_native_deps.sh clipboard
       # Threads and the interpreter are what a sanitizer is for.
       - name: Test the compiler, interpreter and syntax
         if: matrix.part == 'compiler'
