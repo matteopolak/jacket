@@ -20,7 +20,7 @@ A struct marked with non-zero init data skips its initializer whenever all of it
 
 ## Global initialization
 
-Outside an imperative scope, a non-constant declaration accepts only a constant initial value. The compiler determines how to initialize a global value after type checking. Loading an executable runs its initialization code in an order that is not arbitrary.[14][15][16]
+Outside an imperative scope, a non-constant declaration accepts only a constant initial value. The compiler determines how to initialize a global value after type checking. Loading an executable runs its initialization code in an order that is not arbitrary.[14][15][16] A struct or array literal that reads a variable is not constant, so a global declaration cannot take it.
 
 ## Inline initialization
 

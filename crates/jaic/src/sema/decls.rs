@@ -731,7 +731,16 @@ impl Compiler {
         let ty = match (&declared, decl.value.get()) {
             (Some(t), _) => *t,
             (None, Some(v)) => {
-                let op = self.eval_const_or_run(scope, v, None)?;
+                // A literal outside a body is a constant, so it cannot read a variable.
+                let op = match v.kind {
+                    ast::ExprKind::StructLit {
+                        ..
+                    }
+                    | ast::ExprKind::ArrayLit {
+                        ..
+                    } => self.eval_const(scope, v, None)?,
+                    _ => self.eval_const_or_run(scope, v, None)?,
+                };
 
                 match &op {
                     Operand::Const {
