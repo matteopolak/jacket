@@ -14,10 +14,86 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 
-use super::host_pages::{self, Access};
+use backing::{Access, SPAN, host_pages};
 
-/// Bytes of address space the arena reserves.
-const SPAN: usize = 64 << 30;
+/// Where the arena's memory comes from: the host's pages.
+#[cfg(not(miri))]
+mod backing {
+    pub(super) use super::super::host_pages::{self, Access};
+
+    /// Bytes of address space the arena reserves.
+    pub(super) const SPAN: usize = 64 << 30;
+}
+
+/// Miri maps no reservation that is committed later, so under it each arena is one zeroed
+/// allocation, small enough to interpret, with everything committed from the start.
+#[cfg(miri)]
+mod backing {
+    /// Bytes of one arena, which its tests stay far below.
+    pub(super) const SPAN: usize = 32 << 20;
+
+    #[derive(Clone, Copy)]
+    pub(super) enum Access {
+        Read,
+        ReadWrite,
+    }
+
+    pub(super) mod host_pages {
+        use std::alloc::Layout;
+        use std::sync::Mutex;
+        use std::sync::atomic::{AtomicPtr, Ordering};
+
+        use super::Access;
+
+        /// Every reservation not yet released. The arena holds its addresses as numbers, and
+        /// Miri counts the arena of the whole process as leaked unless a static points to it.
+        static HELD: Mutex<Vec<AtomicPtr<u8>>> = Mutex::new(Vec::new());
+
+        pub(crate) const HAS_PAGES: bool = true;
+
+        fn layout(len: usize) -> Layout {
+            Layout::from_size_align(len, granularity()).expect("an arena's size")
+        }
+
+        pub(crate) fn granularity() -> usize {
+            4096
+        }
+
+        pub(crate) fn reserve(len: usize) -> Option<usize> {
+            // SAFETY: the arena and its shadow are never empty.
+            let memory = unsafe { std::alloc::alloc_zeroed(layout(len)) };
+
+            (!memory.is_null()).then(|| {
+                HELD.lock().unwrap().push(AtomicPtr::new(memory));
+                memory.expose_provenance()
+            })
+        }
+
+        pub(crate) fn commit(_at: usize, _len: usize, _access: Access) -> bool {
+            true
+        }
+
+        pub(crate) fn release(at: usize, len: usize) {
+            let mut held = HELD.lock().unwrap();
+            let index = held
+                .iter()
+                .position(|memory| memory.load(Ordering::Relaxed).addr() == at)
+                .expect("a reservation");
+            let memory = held.swap_remove(index).into_inner();
+
+            // SAFETY: `memory` and `len` are a whole `reserve`, given back once.
+            unsafe { std::alloc::dealloc(memory, layout(len)) }
+        }
+    }
+
+    /// An arena a test made for itself is freed with it, as Miri reports what is left over.
+    impl Drop for super::Arena {
+        fn drop(&mut self) {
+            host_pages::release(self.base, SPAN);
+            host_pages::release(self.shadow, SPAN / (super::GRANULE * 4));
+        }
+    }
+}
 
 /// Memory is committed in steps of this many bytes.
 const STEP: usize = 1 << 20;
@@ -78,7 +154,8 @@ impl HeapView {
         self.bits(offset)
     }
 
-    /// The shadow bits of every granule in `host..host + len`, combined.
+    /// The shadow bits of the first granule in `host..host + len` that has any, else `0`. It stops
+    /// there, so a length that runs far past a block costs no more than the block.
     #[inline(always)]
     pub(crate) fn poison_in(self, host: u64, len: usize) -> u8 {
         let first = host.wrapping_sub(self.base);
@@ -88,13 +165,11 @@ impl HeapView {
         }
 
         let last = first.saturating_add(len as u64 - 1).min(self.len - 1);
-        let mut bits = 0;
 
-        for granule in (first >> 4)..=(last >> 4) {
-            bits |= self.bits(granule << 4);
-        }
-
-        bits
+        (first >> 4..=last >> 4)
+            .map(|granule| self.bits(granule << 4))
+            .find(|&bits| bits != 0)
+            .unwrap_or(0)
     }
 
     #[inline(always)]
@@ -119,7 +194,9 @@ impl Arena {
     pub(crate) fn shared() -> Option<Arc<Arena>> {
         static SHARED: std::sync::OnceLock<Option<Arc<Arena>>> = std::sync::OnceLock::new();
 
-        SHARED.get_or_init(Arena::new).clone()
+        SHARED
+            .get_or_init(|| crate::placement::long_lived(Arena::new))
+            .clone()
     }
 
     fn new() -> Option<Arc<Arena>> {
@@ -133,10 +210,21 @@ impl Arena {
             return None;
         };
 
+        // An access past the committed heap reads its shadow first. Where that reads as zero the
+        // access itself faults, so the error names the program's address. Windows charges for
+        // committed pages, touched or not, so there the shadow is committed with the heap.
+        #[cfg(unix)]
+        if !host_pages::commit(shadow, SPAN / (GRANULE * 4), Access::Read) {
+            host_pages::release(base, SPAN);
+            host_pages::release(shadow, SPAN / (GRANULE * 4));
+
+            return None;
+        }
+
         Some(Arc::new(Arena {
             base,
             shadow,
-            state: Mutex::new(State {
+            state: crate::placement::mutex(State {
                 bump: 0,
                 committed: 0,
                 shadow_committed: 0,
@@ -159,7 +247,8 @@ impl Arena {
     /// block.
     pub(crate) fn alloc(&self, size: usize, align: usize) -> Option<usize> {
         let block = size.max(1).checked_next_multiple_of(GRANULE)?;
-        let size = block.checked_add(GRANULE)?;
+        // A size within the arena keeps the offsets below from overflowing.
+        let size = block.checked_add(GRANULE).filter(|&size| size <= SPAN)?;
         let align = align.max(GRANULE);
         let mut state = self.state.lock().unwrap();
         let reused = state.free.iter().find_map(|(&at, &len)| {
@@ -169,15 +258,18 @@ impl Arena {
         });
 
         if let Some((at, len, start)) = reused {
-            state.free.remove(&at);
+            // The arena outlives every compile: its free list grows among long-lived blocks.
+            crate::placement::long_lived(|| {
+                state.free.remove(&at);
 
-            if start > at {
-                state.free.insert(at, start - at);
-            }
+                if start > at {
+                    state.free.insert(at, start - at);
+                }
 
-            if start + size < at + len {
-                state.free.insert(start + size, at + len - start - size);
-            }
+                if start + size < at + len {
+                    state.free.insert(start + size, at + len - start - size);
+                }
+            });
 
             // SAFETY: `start..start + size` is committed arena memory that nothing owns.
             unsafe { std::ptr::write_bytes((self.base + start) as *mut u8, 0, block) };
@@ -238,19 +330,22 @@ impl Arena {
         self.mark_body(at, size - GRANULE, true);
         self.mark(at + size - GRANULE, GRANULE, FREED, true);
 
-        if let Some((&before, &before_len)) = state.free.range(..at).next_back()
-            && before + before_len == at
-        {
-            state.free.remove(&before);
-            at = before;
-            len += before_len;
-        }
+        // The arena outlives every compile: its free list grows among long-lived blocks.
+        crate::placement::long_lived(|| {
+            if let Some((&before, &before_len)) = state.free.range(..at).next_back()
+                && before + before_len == at
+            {
+                state.free.remove(&before);
+                at = before;
+                len += before_len;
+            }
 
-        if let Some(after_len) = state.free.remove(&(at + len)) {
-            len += after_len;
-        }
+            if let Some(after_len) = state.free.remove(&(at + len)) {
+                len += after_len;
+            }
 
-        state.free.insert(at, len);
+            state.free.insert(at, len);
+        });
     }
 
     /// Set or clear `bits` in the shadow of the granules in `offset..offset + size`, one atomic
@@ -379,6 +474,23 @@ mod tests {
 
         // SAFETY: freed blocks stay mapped, which is what this checks.
         assert_eq!(unsafe { (block as *const u8).read() }, 7);
+    }
+
+    #[test]
+    fn a_block_no_arena_can_hold_is_refused_while_blocks_are_free() {
+        let Some(arena) = Arena::new() else {
+            return;
+        };
+        let _first = arena.alloc(64, 16).unwrap();
+        let freed = arena.alloc(64, 16).unwrap();
+
+        arena.free(freed, 64);
+
+        for size in [usize::MAX - 47, usize::MAX / 2, SPAN] {
+            assert_eq!(arena.alloc(size, 16), None, "{size}");
+        }
+
+        assert_eq!(arena.alloc(64, 16), Some(freed));
     }
 
     #[test]

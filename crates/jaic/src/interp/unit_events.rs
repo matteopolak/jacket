@@ -1,5 +1,5 @@
 //! What compile-time code did that a cached module could not replay, for the module cache's
-//! detector ([module cache](../../../../docs/maintainers/compiler/module-cache.md#detection)). The interpreter
+//! detector (module cache (`crates/jaic/src/sema/unit_cache/mod.rs`)). The interpreter
 //! records each kind at the place it happens; the compiler drains the events after a run and
 //! attributes them to the module the run belongs to (`sema::cache_report`).
 

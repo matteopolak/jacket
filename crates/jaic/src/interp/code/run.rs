@@ -1,7 +1,7 @@
 //! The dispatch loop that executes a procedure's ops.
 use super::super::arith::divide_64;
 use super::super::{Frame, Interp, Res, Trap, TrapKind, bin_total, cmp_shifted, mask};
-use super::op::{Code, NO_LOC, Op};
+use super::op::{Code, Cursor, NO_LOC, Op, Values};
 use crate::ir::{self, Term, Ty, UnOp};
 use crate::program_memory::Registers;
 
@@ -34,7 +34,10 @@ impl Interp {
     /// loads read (a note watch)?
     #[inline(always)]
     fn watches_blocks(&self) -> bool {
-        self.multi || self.profile.is_some() || self.lines.is_some() || self.note_watch.is_some()
+        self.block_preempt
+            || self.profile.is_some()
+            || self.lines.is_some()
+            || self.note_watch.is_some()
     }
 
     /// Make `loc` the location in effect at op `op` of `code`, if it has one.
@@ -53,14 +56,26 @@ impl Interp {
         trap
     }
 
+    /// `trap`, which the call at op `op` ended with. A thread that suspends goes on there.
+    #[cold]
+    fn leaving(&mut self, trap: Trap, op: usize) -> Trap {
+        if trap.suspends_frames() {
+            self.suspend_at = Some(op);
+        }
+
+        trap
+    }
+
     /// One step of the execution budget: a loop's back-edge, a call or a switch. Every infinite
-    /// run passes one, so the budget is charged there and not on every block. The common case
-    /// is a decrement; every 1024th step (and an empty budget) takes `tick_slow`.
+    /// run passes one, so the budget is charged there and not on every block, and native
+    /// threads take turns there. The common case is a decrement; every 1024th step (and an
+    /// empty budget) takes `tick_slow`. `at`: the op of a back-edge.
     #[inline(always)]
-    fn tick(&mut self) -> Res<()> {
-        // A C thread that called a thunk waits for the baton.
+    fn tick(&mut self, at: Option<(&Code, usize)>) -> Res<()> {
+        // Raised while a C thread that called a thunk waits for the baton, and for good once
+        // the program has threads of its own that take turns.
         if self.baton_wanted.load(std::sync::atomic::Ordering::Relaxed) {
-            self.offer_baton()?;
+            self.offer_baton(at)?;
         }
 
         match self.step_budget.as_mut() {
@@ -73,11 +88,17 @@ impl Interp {
         }
     }
 
-    /// Offer the baton to a thread waiting for it when no per-block check does (`multi` off).
-    /// The flag goes down once no thread waits, so the steps after cost one load.
+    /// Offer the baton to another thread: to a waiting one when this is the only interpreted
+    /// thread, else to the next one every `PREEMPT_TICKS` steps, so that busy-waiting on an
+    /// atomic makes progress. With one thread the flag goes down once no thread waits, so the
+    /// steps after cost one load. Cooperative threads switch between blocks (`enter_block`).
     #[cold]
     #[inline(never)]
-    fn offer_baton(&mut self) -> Res<()> {
+    #[cfg_attr(
+        target_arch = "wasm32",
+        expect(unused_variables, reason = "the browser build has one thread")
+    )]
+    fn offer_baton(&mut self, at: Option<(&Code, usize)>) -> Res<()> {
         #[cfg(not(target_arch = "wasm32"))]
         if !self.multi {
             if self.baton_requested() {
@@ -86,6 +107,13 @@ impl Interp {
                 self.baton_wanted
                     .store(false, std::sync::atomic::Ordering::Release);
             }
+        } else if self.preemption_due() {
+            // Whoever lists this thread's stack while it waits sees where it is.
+            if let Some((code, op)) = at {
+                self.sync_loc(code, op);
+            }
+
+            self.yield_now()?;
         }
 
         Ok(())
@@ -152,19 +180,22 @@ impl Interp {
     ) -> Res<()> {
         let b = &code.blocks[block];
 
-        if self.multi {
-            if self.host.cooperative_threads() {
-                if let Err(trap) = self.inline_preempt(program) {
-                    if trap.kind == Some(TrapKind::Suspended) {
-                        self.suspend_at = Some(b.start as usize);
-                    }
+        // Where the block starts is looked up only when it is needed: a thread switch saves it,
+        // and a suspension reports it.
+        if self.block_preempt
+            && let Some(loc) = b.loc
+        {
+            self.loc = Some(loc);
+        }
 
-                    return Err(trap);
-                }
-            } else {
-                #[cfg(not(target_arch = "wasm32"))]
-                self.preempt()?;
+        if self.block_preempt
+            && let Err(trap) = self.inline_preempt(program)
+        {
+            if trap.kind == Some(TrapKind::Suspended) {
+                self.suspend_at = Some(b.start as usize);
             }
+
+            return Err(trap);
         }
 
         if let Some(lines) = self.lines.as_mut() {
@@ -197,7 +228,18 @@ impl Interp {
     ) -> Res<u32> {
         // A call is a step of the budget (recursion has no back-edge); a resumed run is not new.
         if start.is_none() {
-            self.tick()?;
+            self.tick(None)?;
+
+            // The frame is entered, so it can be saved like those of its callers.
+            if cfg!(target_arch = "wasm32")
+                && self.depth - self.host_floor > super::super::HOST_CALLS
+            {
+                self.suspend_at = Some(0);
+
+                return Err(Trap::new("calls unwound")
+                    .at(self.loc)
+                    .of_kind(Some(TrapKind::Unwound)));
+            }
         }
 
         let mut at = start;
@@ -232,7 +274,7 @@ impl Interp {
     /// at `stack_base`, which the interpreter stack keeps mapped while the frame runs.
     #[expect(
         clippy::too_many_lines,
-        reason = "one match over every op keeps `pc` and the register accessors in locals; \
+        reason = "one match over every op keeps the cursor and the register accessors in locals; \
                   a call per op group would cost a spill and a call on the hottest path"
     )]
     fn run_ops<const WATCH: bool>(
@@ -263,60 +305,81 @@ impl Interp {
         let store_frame = |ty: Ty, off: u32, v: u64| {
             memory.store(ty, stack_base + u64::from(off), in_order(ty, v));
         };
+        let checks = self.frame_checks();
         // A resumed run has done its block's entry already.
-        let (mut pc, mut entered) = match start {
+        let (start, mut entered) = match start {
             Some(pc) => (pc, true),
             None => (0, false),
         };
+
+        let mut cursor = Cursor::new(&code.ops, start);
 
         // An op that fails reports where it ran, which only the failure path looks up.
         macro_rules! tri {
             ($e:expr) => {
                 match $e {
                     Ok(v) => v,
-                    Err(trap) => return Err(self.located(trap, code, pc - 1)),
+                    Err(trap) => return Err(self.located(trap, code, cursor.index())),
                 }
             };
         }
 
+        // A load or store that nothing is wrong with, or one that is looked at closely.
+        macro_rules! load {
+            ($ty:expr, $addr:expr) => {{
+                let (ty, addr) = (self.addresses().int_ty($ty), $addr);
+
+                if self.plainly_readable(&checks, addr) {
+                    in_order(ty, memory.load(ty, self.host_addr(addr)))
+                } else {
+                    tri!(self.load_checked(ty, addr))
+                }
+            }};
+        }
+
+        macro_rules! store {
+            ($ty:expr, $addr:expr, $value:expr $(,)?) => {{
+                let (ty, addr, value) = (self.addresses().int_ty($ty), $addr, $value);
+
+                if self.plainly_writable(&checks, addr) {
+                    memory.store(ty, self.host_addr(addr), in_order(ty, value));
+                } else {
+                    tri!(self.store_checked(ty, addr, value));
+                }
+            }};
+        }
+
         loop {
+            self.assert_frame_checks(&checks);
+
             if WATCH {
-                let block = code.block_at[pc];
+                let block = code.block_at[cursor.index()];
 
                 if block != 0 && !entered {
-                    // Where the block starts is looked up only when it is needed: a thread
-                    // switch saves it, and a trap (budget, suspension) reports it.
-                    if self.multi
-                        && let Some(loc) = code.blocks[block as usize - 1].loc
-                    {
-                        self.loc = Some(loc);
-                    }
-
-                    if let Err(trap) = self.enter_block(program, func, code, block as usize - 1) {
-                        return Err(self.located(trap, code, pc));
-                    }
+                    tri!(self.enter_block(program, func, code, block as usize - 1));
                 }
 
                 entered = false;
             }
 
-            // Every block ends with an op that leaves it (a jump, a return...), so `pc` stays
-            // inside `code.ops`.
-            let op = code.op(pc);
-            let here = pc;
+            let place = cursor.place();
+            let op = cursor.op();
 
-            pc += 1;
+            // The index of this op, for the paths that report or save it.
+            macro_rules! here {
+                () => {
+                    cursor.index_of(place)
+                };
+            }
 
             // Taking a jump: a backward one is a loop's back-edge, which the budget charges.
             macro_rules! goto {
                 ($target:expr) => {{
-                    let target = $target as usize;
-                    if target <= here
-                        && let Err(trap) = self.tick()
+                    if cursor.jump($target as usize, place)
+                        && let Err(trap) = self.tick(Some((code, here!())))
                     {
-                        return Err(self.located(trap, code, here));
+                        return Err(self.located(trap, code, here!()));
                     }
-                    pc = target;
                 }};
             }
 
@@ -325,7 +388,7 @@ impl Interp {
             macro_rules! watch {
                 ($addr:expr, $len:expr) => {
                     if WATCH && self.near_note($addr, $len) {
-                        self.sync_loc(code, here);
+                        self.sync_loc(code, here!());
                         self.note_read($addr, $len);
                     }
                 };
@@ -336,9 +399,12 @@ impl Interp {
                     file,
                     line,
                     col,
+                    first,
                 } => {
-                    if let Err(trap) = self.debug_line(program, (file, line, col), stack_base) {
-                        return Err(self.located(trap, code, here));
+                    if let Err(trap) =
+                        self.debug_line(program, (file, line, col), first, stack_base)
+                    {
+                        return Err(self.located(trap, code, here!()));
                     }
                 }
                 Op::Const {
@@ -385,12 +451,11 @@ impl Interp {
                         dst,
                         a,
                         imm,
-                    } = *code.op(pc)
+                    } = *cursor.second()
                     else {
                         unreachable!("`fuse` pairs an add with an add")
                     };
 
-                    pc += 1;
                     set(dst, get(a).wrapping_add(imm as i64 as u64));
                 }
                 Op::BoundsThenAddScaled {
@@ -400,7 +465,7 @@ impl Interp {
                     let (index, count) = (get(index), get(count));
 
                     if (index as i64) < 0 || (index as i64) >= count as i64 {
-                        self.sync_loc(code, here);
+                        self.sync_loc(code, here!());
                         return self.check_trap(ir::CheckReason::Bounds, index, count);
                     }
 
@@ -409,12 +474,11 @@ impl Interp {
                         a,
                         b,
                         scale,
-                    } = *code.op(pc)
+                    } = *cursor.second()
                     else {
                         unreachable!("`fuse` pairs a check with an address")
                     };
 
-                    pc += 1;
                     set(dst, get(a).wrapping_add(get(b).wrapping_mul(scale as u64)));
                 }
                 Op::LoadFrame64ThenAddScaled {
@@ -428,12 +492,11 @@ impl Interp {
                         a,
                         b,
                         scale,
-                    } = *code.op(pc)
+                    } = *cursor.second()
                     else {
                         unreachable!("`fuse` pairs a load with an address")
                     };
 
-                    pc += 1;
                     set(dst, get(a).wrapping_add(get(b).wrapping_mul(scale as u64)));
                 }
                 Op::AddScaledThenLoad8 {
@@ -448,17 +511,15 @@ impl Interp {
                         dst,
                         base,
                         off,
-                    } = *code.op(pc)
+                    } = *cursor.second()
                     else {
                         unreachable!("`fuse` pairs an address with a load")
                     };
 
-                    pc += 1;
-
                     let addr = get(base).wrapping_add(off as i64 as u64);
 
                     watch!(addr, 1);
-                    set(dst, tri!(self.load(Ty::I8, addr)));
+                    set(dst, load!(Ty::I8, addr));
                 }
                 Op::Load64ThenLoad64 {
                     dst,
@@ -468,23 +529,21 @@ impl Interp {
                     let addr = get(base).wrapping_add(off as i64 as u64);
 
                     watch!(addr, 8);
-                    set(dst, tri!(self.load(Ty::I64, addr)));
+                    set(dst, load!(Ty::I64, addr));
 
                     let Op::Load64 {
                         dst,
                         base,
                         off,
-                    } = *code.op(pc)
+                    } = *cursor.second()
                     else {
                         unreachable!("`fuse` pairs a load with a load")
                     };
 
-                    pc += 1;
-
                     let addr = get(base).wrapping_add(off as i64 as u64);
 
                     watch!(addr, 8);
-                    set(dst, tri!(self.load(Ty::I64, addr)));
+                    set(dst, load!(Ty::I64, addr));
                 }
                 Op::BoundsThenLoadFrame64 {
                     index,
@@ -493,19 +552,18 @@ impl Interp {
                     let (index, count) = (get(index), get(count));
 
                     if (index as i64) < 0 || (index as i64) >= count as i64 {
-                        self.sync_loc(code, here);
+                        self.sync_loc(code, here!());
                         return self.check_trap(ir::CheckReason::Bounds, index, count);
                     }
 
                     let Op::LoadFrame64 {
                         dst,
                         off,
-                    } = *code.op(pc)
+                    } = *cursor.second()
                     else {
                         unreachable!("`fuse` pairs a check with a load")
                     };
 
-                    pc += 1;
                     set(dst, load_frame(Ty::I64, off));
                 }
                 Op::LoadFrame64ThenBounds {
@@ -517,17 +575,15 @@ impl Interp {
                     let Op::BoundsCheck {
                         index,
                         count,
-                    } = *code.op(pc)
+                    } = *cursor.second()
                     else {
                         unreachable!("`fuse` pairs a load with a check")
                     };
 
-                    pc += 1;
-
                     let (index, count) = (get(index), get(count));
 
                     if (index as i64) < 0 || (index as i64) >= count as i64 {
-                        self.sync_loc(code, here);
+                        self.sync_loc(code, here!());
                         return self.check_trap(ir::CheckReason::Bounds, index, count);
                     }
                 }
@@ -659,6 +715,10 @@ impl Interp {
                     dst,
                     foreign,
                 } => set(dst, tri!(self.foreign_addr(program, foreign))),
+                Op::ProcAddr {
+                    dst,
+                    func,
+                } => set(dst, self.proc_value(program, func)),
                 Op::Load {
                     ty,
                     dst,
@@ -668,7 +728,7 @@ impl Interp {
                     let addr = get(base).wrapping_add(off as i64 as u64);
 
                     watch!(addr, ty.size(self.data_layout()));
-                    set(dst, tri!(self.load(ty, addr)));
+                    set(dst, load!(ty, addr));
                 }
                 Op::LoadFrame {
                     ty,
@@ -680,7 +740,7 @@ impl Interp {
                     base,
                     off,
                     value,
-                } => tri!(self.store(ty, get(base).wrapping_add(off as i64 as u64), get(value))),
+                } => store!(ty, get(base).wrapping_add(off as i64 as u64), get(value)),
                 Op::StoreFrame {
                     ty,
                     off,
@@ -691,11 +751,11 @@ impl Interp {
                     base,
                     off,
                     imm,
-                } => tri!(self.store(
+                } => store!(
                     ty,
                     get(base).wrapping_add(off as i64 as u64),
                     imm as i64 as u64,
-                )),
+                ),
                 Op::StoreFrameImm {
                     ty,
                     off,
@@ -709,7 +769,7 @@ impl Interp {
                     let addr = get(base).wrapping_add(off as i64 as u64);
 
                     watch!(addr, 1);
-                    set(dst, tri!(self.load(Ty::I8, addr)));
+                    set(dst, load!(Ty::I8, addr));
                 }
                 Op::Load32 {
                     dst,
@@ -719,7 +779,7 @@ impl Interp {
                     let addr = get(base).wrapping_add(off as i64 as u64);
 
                     watch!(addr, 4);
-                    set(dst, tri!(self.load(Ty::I32, addr)));
+                    set(dst, load!(Ty::I32, addr));
                 }
                 Op::Load64 {
                     dst,
@@ -729,7 +789,7 @@ impl Interp {
                     let addr = get(base).wrapping_add(off as i64 as u64);
 
                     watch!(addr, 8);
-                    set(dst, tri!(self.load(Ty::I64, addr)));
+                    set(dst, load!(Ty::I64, addr));
                 }
                 Op::LoadFrame8 {
                     dst,
@@ -747,29 +807,29 @@ impl Interp {
                     base,
                     off,
                     value,
-                } => tri!(self.store(
+                } => store!(
                     Ty::I8,
                     get(base).wrapping_add(off as i64 as u64),
                     get(value),
-                )),
+                ),
                 Op::Store32 {
                     base,
                     off,
                     value,
-                } => tri!(self.store(
+                } => store!(
                     Ty::I32,
                     get(base).wrapping_add(off as i64 as u64),
                     get(value),
-                )),
+                ),
                 Op::Store64 {
                     base,
                     off,
                     value,
-                } => tri!(self.store(
+                } => store!(
                     Ty::I64,
                     get(base).wrapping_add(off as i64 as u64),
                     get(value),
-                )),
+                ),
                 Op::StoreFrame8 {
                     off,
                     value,
@@ -790,15 +850,15 @@ impl Interp {
                     let (d, s) = (get(dst), get(src));
 
                     if d < 4096 || s < 4096 {
-                        self.sync_loc(code, here);
+                        self.sync_loc(code, here!());
                         return self.null_trap("memory copy through a null pointer");
                     }
 
                     if let Err(trap) = self
                         .check_writable(d, size as usize)
-                        .and_then(|()| self.check_live(s))
+                        .and_then(|()| self.check_readable(s, u64::from(size)))
                     {
-                        self.sync_loc(code, here);
+                        self.sync_loc(code, here!());
                         return Err(trap.at(self.loc));
                     }
 
@@ -816,26 +876,27 @@ impl Interp {
 
                     if n > 0 {
                         if d < 4096 || s < 4096 {
-                            self.sync_loc(code, here);
+                            self.sync_loc(code, here!());
                             return self.null_trap("memcpy through a null pointer");
                         }
 
                         let Ok(n) = usize::try_from(n) else {
-                            self.sync_loc(code, here);
+                            self.sync_loc(code, here!());
                             return self.trap("memcpy length exceeds the host address space");
                         };
 
-                        if let Err(trap) =
-                            self.check_writable(d, n).and_then(|()| self.check_live(s))
+                        if let Err(trap) = self
+                            .check_writable(d, n)
+                            .and_then(|()| self.check_readable(s, n as u64))
                         {
-                            self.sync_loc(code, here);
+                            self.sync_loc(code, here!());
                             return Err(trap.at(self.loc));
                         }
 
                         watch!(s, n as u64);
 
                         if let Err(trap) = self.charge_bytes(n as u64) {
-                            self.sync_loc(code, here);
+                            self.sync_loc(code, here!());
                             return Err(trap.at(self.loc));
                         }
 
@@ -873,22 +934,22 @@ impl Interp {
 
                     if n > 0 {
                         if d < 4096 {
-                            self.sync_loc(code, here);
+                            self.sync_loc(code, here!());
                             return self.null_trap("memset through a null pointer");
                         }
 
                         let Ok(n) = usize::try_from(n) else {
-                            self.sync_loc(code, here);
+                            self.sync_loc(code, here!());
                             return self.trap("memset length exceeds the host address space");
                         };
 
                         if let Err(trap) = self.check_writable(d, n) {
-                            self.sync_loc(code, here);
+                            self.sync_loc(code, here!());
                             return Err(trap.at(self.loc));
                         }
 
                         if let Err(trap) = self.charge_bytes(n as u64) {
-                            self.sync_loc(code, here);
+                            self.sync_loc(code, here!());
                             return Err(trap.at(self.loc));
                         }
 
@@ -902,12 +963,12 @@ impl Interp {
                     let d = get(dst);
 
                     if d < 4096 {
-                        self.sync_loc(code, here);
+                        self.sync_loc(code, here!());
                         return self.null_trap("memory fill through a null pointer");
                     }
 
                     if let Err(trap) = self.check_writable(d, size as usize) {
-                        self.sync_loc(code, here);
+                        self.sync_loc(code, here!());
                         return Err(trap.at(self.loc));
                     }
 
@@ -940,15 +1001,41 @@ impl Interp {
                     );
 
                     if let Err(trap) = result {
-                        if trap.suspends_frames() {
-                            self.suspend_at = Some(here);
-                        }
-
-                        return Err(trap);
+                        return Err(self.leaving(trap, here!()));
                     }
 
                     if self.watches_blocks() != WATCH {
-                        return Ok(Flow::Switch(pc));
+                        return Ok(Flow::Switch(cursor.next_index()));
+                    }
+                }
+                Op::CallPointer {
+                    target,
+                    at,
+                    nargs,
+                    nrets,
+                } => {
+                    let pool = &code.pool[at as usize..];
+
+                    if pool[0] != NO_LOC {
+                        self.loc = Some(code.locs[pool[0] as usize]);
+                    }
+
+                    let result = self.call_pointer(
+                        program,
+                        func,
+                        regs,
+                        &pool[1..],
+                        get(target),
+                        nargs as usize,
+                        nrets as usize,
+                    );
+
+                    if let Err(trap) = result {
+                        return Err(self.leaving(trap, here!()));
+                    }
+
+                    if self.watches_blocks() != WATCH {
+                        return Ok(Flow::Switch(cursor.next_index()));
                     }
                 }
                 Op::BoundsCheck {
@@ -958,7 +1045,7 @@ impl Interp {
                     let (index, count) = (get(index), get(count));
 
                     if (index as i64) < 0 || (index as i64) >= count as i64 {
-                        self.sync_loc(code, here);
+                        self.sync_loc(code, here!());
                         return self.check_trap(ir::CheckReason::Bounds, index, count);
                     }
                 }
@@ -973,18 +1060,19 @@ impl Interp {
 
                     let inst = &func.blocks[block as usize].insts[inst as usize];
 
-                    if let Err(trap) = regs.with(code.regs, |vals| {
-                        self.exec_ir(program, inst, vals, frame, stack_base, &func.vals)
-                    }) {
-                        if trap.suspends_frames() {
-                            self.suspend_at = Some(here);
-                        }
+                    if let Err(trap) = regs.with(code.regs, |regs| {
+                        let mut vals = Values {
+                            regs,
+                            code,
+                        };
 
-                        return Err(trap);
+                        self.exec_ir(program, inst, &mut vals, frame, stack_base, &func.vals)
+                    }) {
+                        return Err(self.leaving(trap, here!()));
                     }
 
                     if self.watches_blocks() != WATCH {
-                        return Ok(Flow::Switch(pc));
+                        return Ok(Flow::Switch(cursor.next_index()));
                     }
                 }
                 Op::Jump {
@@ -1074,7 +1162,7 @@ impl Interp {
                         cases,
                         default,
                     } => {
-                        let v = mask(*ty, get(value.0));
+                        let v = mask(*ty, get(code.value_reg(value.0)));
                         let target = cases
                             .iter()
                             .find(|(c, _)| mask(*ty, *c) == v)
@@ -1083,12 +1171,14 @@ impl Interp {
                         goto!(code.blocks[target as usize].start);
                     }
                     Term::Unreachable => {
-                        self.sync_loc(code, here);
+                        self.sync_loc(code, here!());
                         return self.trap(format!("reached unreachable code in `{}`", func.name));
                     }
                     _ => unreachable!("only switches and unreachable keep their IR ending"),
                 },
             }
+
+            cursor.advance();
         }
     }
 }

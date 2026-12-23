@@ -5,7 +5,8 @@
 //! since its pages are made on first touch anyway; Windows commits explicitly.
 #![allow(unsafe_code)]
 
-/// What code may do with committed pages. Nothing here makes pages executable.
+/// What code may do with committed pages. Only the callback stubs' are ever executable
+/// (`make_executable`), and no page is writable and executable at once.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Access {
     None,
@@ -13,6 +14,8 @@ pub(super) enum Access {
     ReadWrite,
 }
 
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+pub(super) use sys::make_executable;
 pub(super) use sys::{commit, decommit, page_size, protect, release, reserve};
 
 /// Whether the host maps pages at all; without (wasm32), `reserve` always says no.
@@ -51,6 +54,43 @@ mod sys {
             Access::Read => MprotectFlags::READ,
             Access::ReadWrite => MprotectFlags::READ | MprotectFlags::WRITE,
         }
+    }
+
+    /// Make code just written to the committed pages `base..base + len` runnable and no longer
+    /// writable.
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    pub(in crate::interp) fn make_executable(base: usize, len: usize) -> bool {
+        flush_instructions(base, len);
+        let prot = MprotectFlags::READ | MprotectFlags::EXEC;
+
+        // SAFETY: the caller owns `base..base + len`, a page-aligned range of a reservation.
+        unsafe { mprotect(base as *mut c_void, len, prot) }.is_ok()
+    }
+
+    /// Make code just written to `base..base + len` visible to instruction fetch.
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    fn flush_instructions(base: usize, len: usize) {
+        // x86-64 keeps its instruction cache coherent with data writes.
+        #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
+        {
+            unsafe extern "C" {
+                fn sys_icache_invalidate(start: *mut c_void, len: usize);
+            }
+
+            // SAFETY: the caller owns the mapped range.
+            unsafe { sys_icache_invalidate(base as *mut c_void, len) };
+        }
+        #[cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))]
+        {
+            unsafe extern "C" {
+                fn __clear_cache(start: *mut c_void, end: *mut c_void);
+            }
+
+            // SAFETY: the caller owns the mapped range.
+            unsafe { __clear_cache(base as *mut c_void, (base + len) as *mut c_void) };
+        }
+        #[cfg(not(target_arch = "aarch64"))]
+        let _ = (base, len);
     }
 
     pub(in crate::interp) fn page_size() -> usize {
@@ -108,8 +148,9 @@ mod sys {
     use std::ffi::c_void;
 
     use windows_sys::Win32::System::Memory::{
-        MEM_COMMIT, MEM_DECOMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_NOACCESS, PAGE_PROTECTION_FLAGS,
-        PAGE_READONLY, PAGE_READWRITE, VirtualAlloc, VirtualFree, VirtualProtect,
+        MEM_COMMIT, MEM_DECOMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_EXECUTE_READ, PAGE_NOACCESS,
+        PAGE_PROTECTION_FLAGS, PAGE_READONLY, PAGE_READWRITE, VirtualAlloc, VirtualFree,
+        VirtualProtect,
     };
 
     use super::Access;
@@ -119,6 +160,22 @@ mod sys {
             Access::None => PAGE_NOACCESS,
             Access::Read => PAGE_READONLY,
             Access::ReadWrite => PAGE_READWRITE,
+        }
+    }
+
+    /// As the Unix `make_executable`.
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    pub(in crate::interp) fn make_executable(base: usize, len: usize) -> bool {
+        unsafe extern "system" {
+            fn FlushInstructionCache(process: isize, base: *const c_void, len: usize) -> i32;
+        }
+
+        let mut old = 0;
+
+        // SAFETY: -1 is the pseudo-handle of this process; the caller owns the committed range.
+        unsafe {
+            FlushInstructionCache(-1, base as *const c_void, len);
+            VirtualProtect(base as *const c_void, len, PAGE_EXECUTE_READ, &raw mut old) != 0
         }
     }
 
@@ -186,5 +243,10 @@ mod sys {
     }
 
     pub(in crate::interp) fn release(_base: usize, _len: usize) {
+    }
+
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    pub(in crate::interp) fn make_executable(_base: usize, _len: usize) -> bool {
+        false
     }
 }

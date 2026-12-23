@@ -1,4 +1,5 @@
 //! Lowering of straight-line instructions: calls, arithmetic, loads, stores and address math.
+use super::super::calls::{UNPACKED_CALL, packed_widths};
 use super::super::{divides, mask, shift_of};
 use super::build::{Address, Builder, Known, Offset, imm};
 use super::op::{NO_LOC, Op};
@@ -30,6 +31,9 @@ impl Builder<'_> {
             }
             | Inst::Zero {
                 ..
+            }
+            | Inst::Vector {
+                ..
             } => self.inst_memory(bi, ii, inst),
             Inst::IConst {
                 ..
@@ -51,12 +55,13 @@ impl Builder<'_> {
             }
             | Inst::Conv {
                 ..
-            } => self.inst_values(bi, ii, inst),
+            } => self.inst_values(inst),
             Inst::Loc {
                 ..
             }
             | Inst::Call(..)
-            | Inst::Intrinsic(..) => self.inst_calls(bi, ii, inst),
+            | Inst::Intrinsic(..)
+            | Inst::Asm(..) => self.inst_calls(bi, ii, inst),
         }
     }
 
@@ -193,6 +198,9 @@ impl Builder<'_> {
                 }
                 Err(_) => self.push(slow, None),
             },
+            Inst::Vector {
+                ..
+            } => self.push(slow, None),
             Inst::Zero {
                 dst,
                 size,
@@ -211,13 +219,7 @@ impl Builder<'_> {
         }
     }
 
-    pub(super) fn inst_values(&mut self, bi: usize, ii: usize, inst: &Inst) {
-        let slow = Op::Ir {
-            block: bi as u32,
-            inst: ii as u32,
-            loc: NO_LOC,
-        };
-
+    pub(super) fn inst_values(&mut self, inst: &Inst) {
         match *inst {
             Inst::IConst {
                 dst,
@@ -252,8 +254,15 @@ impl Builder<'_> {
                 );
             }
             Inst::FuncAddr {
-                func, ..
-            } if (self.late_value)(func) => self.push(slow, None),
+                dst,
+                func,
+            } if self.native_procs => self.push(
+                Op::ProcAddr {
+                    dst: self.v(dst),
+                    func,
+                },
+                None,
+            ),
             Inst::FuncAddr {
                 dst,
                 func,
@@ -403,7 +412,7 @@ impl Builder<'_> {
                     None,
                 );
             }
-            Inst::Call(_) | Inst::Intrinsic(_) => {
+            Inst::Call(_) | Inst::Intrinsic(_) | Inst::Asm(_) => {
                 inst_vals(inst, &mut |_| {}, &mut |v| {
                     self.v(v);
                 });
@@ -423,6 +432,32 @@ impl Builder<'_> {
                         self.pool.extend(call.results.iter().map(|v| v.0));
                         Op::Call {
                             callee: callee.0,
+                            at,
+                            nargs: call.args.len() as u16,
+                            nrets: call.results.len() as u16,
+                        }
+                    }
+                    Inst::Call(call)
+                        if let ir::Callee::Indirect(target, ref sig) = call.callee
+                            && u16::try_from(call.args.len()).is_ok()
+                            && u16::try_from(call.results.len()).is_ok() =>
+                    {
+                        let at = self.pool.len() as u32;
+
+                        self.pool.push(NO_LOC);
+                        self.pool.extend(call.args.iter().map(|v| v.0));
+                        self.pool.extend(call.results.iter().map(|v| v.0));
+
+                        let widths = packed_widths(sig).unwrap_or(UNPACKED_CALL);
+
+                        self.pool.extend([
+                            bi as u32,
+                            ii as u32,
+                            widths as u32,
+                            (widths >> 32) as u32,
+                        ]);
+                        Op::CallPointer {
+                            target: target.0,
                             at,
                             nargs: call.args.len() as u16,
                             nrets: call.results.len() as u16,

@@ -1,7 +1,7 @@
 //! Turning a procedure's IR into ops: the builder state, folding and operand selection.
 use super::super::mask;
 use super::op::{Code, CodeBlock, NO_LOC, Op};
-use super::{flow, promote};
+use super::{flow, promote, share};
 use crate::interp::addresses::AddressMap;
 use crate::ir::{self, BinOp, GlobalId, Inst, Ty, Val, inst_vals, term_uses};
 use crate::layout::DataLayout;
@@ -27,9 +27,10 @@ fn lower_locs(
 
     for block in blocks.iter_mut() {
         let (start, end) = (block.start as usize, block.end as usize);
-        // The line the debug form last marked in this block: a statement's several locations
-        // on one line are one stop.
-        let mut marked: Option<(u32, u32)> = None;
+        // The position the debug form last marked in this block. A statement's repeated
+        // locations are one stop; a second statement on a line is a stop that is not `first`.
+        let mut marked: Option<(u32, u32, u32)> = None;
+        let mut marked_line: Option<(u32, u32)> = None;
 
         block.start = kept.len() as u32;
 
@@ -48,16 +49,21 @@ fn lower_locs(
                     });
                     marks.push((kept.len() as u32, current));
 
-                    if debug && marked != Some((file, line)) {
-                        marked = Some((file, line));
+                    if debug && marked != Some(loc) {
+                        marked = Some(loc);
                         kept.push(Op::Line {
                             file,
                             line,
                             col,
+                            first: marked_line != Some((file, line)),
                         });
+                        marked_line = Some((file, line));
                     }
                 }
                 Op::Call {
+                    at, ..
+                }
+                | Op::CallPointer {
                     at, ..
                 } => {
                     pool[at as usize] = current;
@@ -176,6 +182,41 @@ pub(in crate::interp) fn fingerprint(func: &ir::Func) -> (usize, usize, usize, u
     )
 }
 
+/// Makes the jumps, which named blocks, name the first op of those. Returns the most results that
+/// a return leaves in the first registers.
+fn aim_at_ops(ops: &mut [Op], blocks: &[CodeBlock]) -> usize {
+    let mut returned = 0;
+
+    for op in ops {
+        match op {
+            Op::Jump {
+                target,
+            }
+            | Op::Branch {
+                target, ..
+            }
+            | Op::BranchCmp {
+                target, ..
+            }
+            | Op::BranchCmpImm {
+                target, ..
+            }
+            | Op::BranchTest {
+                target, ..
+            } => *target = blocks[*target as usize].start,
+            Op::RetN {
+                n, ..
+            } => returned = returned.max(*n as usize),
+            Op::Ret1 {
+                ..
+            } => returned = returned.max(1),
+            _ => {}
+        }
+    }
+
+    returned
+}
+
 /// What is known about a value defined once.
 #[derive(Clone, Copy)]
 pub(super) enum Known {
@@ -197,9 +238,9 @@ pub(super) struct Offset {
 
 pub(super) struct Builder<'a> {
     func: &'a ir::Func,
-    /// Whether a procedure's value is decided at run time (`Interp::proc_value`), so its
-    /// `FuncAddr` cannot become a constant.
-    pub(super) late_value: &'a dyn Fn(ir::FuncId) -> bool,
+    /// Whether procedure values are native addresses, decided at run time
+    /// (`Interp::proc_value`), so a `FuncAddr` cannot become a constant.
+    pub(super) native_procs: bool,
     /// How the program's data is laid out.
     pub(super) layout: &'a DataLayout,
     /// How wide the program's addresses are, which its pointer arithmetic wraps at.
@@ -233,7 +274,7 @@ pub(in crate::interp) struct Form {
 pub(in crate::interp) fn build(
     func: &ir::Func,
     frame_offsets: &[u64],
-    late_value: &dyn Fn(ir::FuncId) -> bool,
+    native_procs: bool,
     read_only: &dyn Fn(GlobalId) -> bool,
     form: Form,
     layout: &DataLayout,
@@ -318,7 +359,7 @@ pub(in crate::interp) fn build(
 
     let mut b = Builder {
         func,
-        late_value,
+        native_procs,
         layout,
         addresses,
         defs,
@@ -457,35 +498,14 @@ pub(in crate::interp) fn build(
     }
 
     let (locs, loc_marks) = lower_locs(&mut ops, &mut b.pool, &mut blocks, form.debug);
-    // Endings named blocks; now they name ops.
-    let mut regs = nregs;
+    let returned = aim_at_ops(&mut ops, &blocks);
 
-    for op in &mut ops {
-        match op {
-            Op::Jump {
-                target,
-            }
-            | Op::Branch {
-                target, ..
-            }
-            | Op::BranchCmp {
-                target, ..
-            }
-            | Op::BranchCmpImm {
-                target, ..
-            }
-            | Op::BranchTest {
-                target, ..
-            } => *target = blocks[*target as usize].start,
-            Op::RetN {
-                n, ..
-            } => regs = regs.max(*n as usize),
-            Op::Ret1 {
-                ..
-            } => regs = regs.max(1),
-            _ => {}
-        }
-    }
+    // A debugger finds the parameters in the registers the entry puts them in.
+    let (regs, value_regs) = if form.debug {
+        (nregs, Vec::new())
+    } else {
+        share::share(func, &b.defs, &mut ops, &mut b.pool, &blocks, nregs)
+    };
 
     let mut block_at = vec![0u32; ops.len() + 1];
 
@@ -518,7 +538,9 @@ pub(in crate::interp) fn build(
         pool: b.pool,
         locs,
         loc_marks,
-        regs,
+        regs: regs.max(returned),
+        value_regs,
+        shares_registers: regs != nregs,
         source: fingerprint(func),
     };
 
@@ -952,6 +974,9 @@ pub(super) fn op_dst(op: &Op) -> Option<u32> {
             dst, ..
         }
         | Op::ForeignAddr {
+            dst, ..
+        }
+        | Op::ProcAddr {
             dst, ..
         }
         | Op::Load {

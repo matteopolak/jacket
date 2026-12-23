@@ -51,7 +51,10 @@ impl SandboxHost {
             // Secure random bytes, at most 256 per call like the C function. Elsewhere (the
             // browser engine) the embedding host answers.
             #[cfg(unix)]
-            LibcFn::Getentropy => match host_entropy(arg(1) as usize) {
+            LibcFn::Getentropy => match (arg(1) as usize <= ENTROPY_LIMIT)
+                .then(|| host_entropy(arg(1) as usize))
+                .flatten()
+            {
                 Some(bytes) => {
                     super::write_bytes(arg(0), &bytes);
                     0
@@ -86,20 +89,24 @@ impl SandboxHost {
 impl SandboxHost {
     /// `getenv`: unset unless the embedder allows the real environment (read-only, so asking
     /// twice gives the same answer while the variable is unchanged).
+    /// The value the program sees for the environment variable `name`.
+    pub(super) fn environment_value(&mut self, name: &str) -> Option<String> {
+        if let Some(value) = self.extra_environment.get(name) {
+            return Some(value.clone());
+        }
+
+        if self.real_environment {
+            return jacket_config::env::for_program(name);
+        }
+
+        self.effects.environment += 1;
+        None
+    }
+
     fn getenv(&mut self, name: u64) -> u64 {
         let name = super::cstr(name);
-        let value = match self.extra_environment.get(&name) {
-            Some(value) => value.clone(),
-            None if self.real_environment => {
-                let Some(value) = jacket_config::env::for_program(&name) else {
-                    return 0;
-                };
-                value
-            }
-            None => {
-                self.effects.environment += 1;
-                return 0;
-            }
+        let Some(value) = self.environment_value(&name) else {
+            return 0;
         };
         let key = (name, value);
 
@@ -118,15 +125,14 @@ impl SandboxHost {
     }
 }
 
-/// `len` bytes from the operating system's secure random source, or none when `len` is over the
-/// C function's limit or the source cannot be read.
+/// The most `getentropy` gives at once.
 #[cfg(unix)]
-fn host_entropy(len: usize) -> Option<Vec<u8>> {
-    use std::io::Read;
+const ENTROPY_LIMIT: usize = 256;
 
-    if len > 256 {
-        return None;
-    }
+/// `len` bytes from the operating system's secure random source, or none when it cannot be read.
+#[cfg(unix)]
+pub(in crate::interp) fn host_entropy(len: usize) -> Option<Vec<u8>> {
+    use std::io::Read;
 
     let mut bytes = vec![0; len];
 
@@ -134,6 +140,36 @@ fn host_entropy(len: usize) -> Option<Vec<u8>> {
         .and_then(|mut f| f.read_exact(&mut bytes))
         .ok()?;
     Some(bytes)
+}
+
+/// `len` bytes from the operating system's secure random source, or none when it cannot be read.
+#[cfg(windows)]
+#[expect(unsafe_code, reason = "the system generator is a C call")]
+pub(in crate::interp) fn host_entropy(len: usize) -> Option<Vec<u8>> {
+    use windows_sys::Win32::Security::Cryptography::{
+        BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom,
+    };
+
+    let mut bytes = vec![0; len];
+    let count = u32::try_from(len).ok()?;
+    // SAFETY: `bytes` holds the `count` bytes the call fills, and the system generator takes no
+    // algorithm handle.
+    let status = unsafe {
+        BCryptGenRandom(
+            std::ptr::null_mut(),
+            bytes.as_mut_ptr(),
+            count,
+            BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+        )
+    };
+
+    (status == 0).then_some(bytes)
+}
+
+/// This host has no random source of its own to give.
+#[cfg(not(any(unix, windows)))]
+pub(in crate::interp) fn host_entropy(_: usize) -> Option<Vec<u8>> {
+    None
 }
 
 #[cfg(not(windows))]

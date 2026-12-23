@@ -27,7 +27,7 @@ use super::ExecState;
 use super::addresses::AddressMap;
 use crate::ir::Program;
 
-/// Exit status after a crash in native code (see docs/maintainers/compiler/diagnostics.md).
+/// Exit status after a crash in native code (see `crates/jaic-syntax/src/diagnostics.rs`).
 pub const CRASH_STATUS: i32 = 121;
 
 /// Frames of the interpreter's call stack shown at most, innermost first.
@@ -354,6 +354,15 @@ mod sys {
     #[cfg(target_os = "linux")]
     const SA_ONSTACK: c_int = 0x0800_0000;
 
+    /// `SA_EXPOSE_TAGBITS`: `si_addr` keeps the top byte of the address, which arm64 leaves out
+    /// of an access and Linux otherwise clears. x86-64 has no such byte.
+    #[cfg(target_os = "linux")]
+    const SA_WHOLE_ADDRESS: c_int = 0x800;
+
+    /// macOS gives the whole address.
+    #[cfg(target_os = "macos")]
+    const SA_WHOLE_ADDRESS: c_int = 0;
+
     /// Offset of `si_addr` in `siginfo_t`.
     #[cfg(target_os = "macos")]
     const SI_ADDR: usize = 24;
@@ -491,7 +500,7 @@ mod sys {
             action.handler = handler as usize;
             // The fault may be a native stack overflow: run on the alternate stack Rust sets up
             // for its threads.
-            action.flags = SA_SIGINFO | SA_ONSTACK;
+            action.flags = SA_SIGINFO | SA_ONSTACK | SA_WHOLE_ADDRESS;
             // SAFETY: as above.
             let mut old: SigAction = unsafe { std::mem::zeroed() };
 

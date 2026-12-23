@@ -29,6 +29,7 @@ mod tests {
         AggLayout {
             size: 16,
             align: 16,
+            member_align: 16,
             fields: vec![(0, ty)],
         }
     }

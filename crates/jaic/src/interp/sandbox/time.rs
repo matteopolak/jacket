@@ -31,6 +31,10 @@ impl SandboxHost {
             return base.saturating_add(self.clock_ns);
         }
 
+        if let (false, Some(wall_clock)) = (steady, self.wall_clock) {
+            return wall_clock().saturating_add(self.clock_ns);
+        }
+
         self.clock_ns += 1_000;
         self.clock_ns + 1_700_000_000u64 * 1_000_000_000
     }

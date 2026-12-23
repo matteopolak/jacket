@@ -130,6 +130,11 @@ pub trait Host: Send {
         super::heap_arena::HeapView::NONE
     }
 
+    /// Why this host runs no foreign code, said in place of a missing library's message.
+    fn foreign_refusal(&self) -> Option<&'static str> {
+        None
+    }
+
     /// Whether foreign symbols may be resolved through the native dynamic linker.
     fn native_linking(&self) -> bool;
 
@@ -169,6 +174,19 @@ pub trait Host: Send {
         false
     }
 
+    /// What a `syscall` returns in code that has no native linking: its number, then its
+    /// arguments. Nothing of it reaches the system unless the host says so.
+    fn sandbox_syscall(&mut self, args: &[u64; 7]) -> u64 {
+        let _ = args;
+        u64::MAX
+    }
+
+    /// While `on`, code reaches nothing outside the host: it starts no program, asks no
+    /// service and reads no environment, whatever the host offers otherwise.
+    fn confine(&mut self, on: bool) {
+        let _ = on;
+    }
+
     /// What compile-time code asked of this host that a sandbox fakes or refuses, so far.
     fn effects(&self) -> Effects {
         Effects::default()
@@ -190,10 +208,9 @@ pub trait Host: Send {
         None
     }
 
-    /// The host's name for `path` as compile-time code spells it: a sandbox on a Windows host
-    /// names the files of drive `C:` `/C:/...`, which the host's own file calls would not take.
+    /// The host's name for `path` as compile-time code spells it (`sandbox::host_path`).
     fn host_path(&self, path: &str) -> std::path::PathBuf {
-        std::path::PathBuf::from(path)
+        super::host_path(path)
     }
 
     /// Asks the compile-time service `service` (a path; relative ones start at the working
@@ -249,6 +266,11 @@ impl Host for NativeHost {
     fn write(&mut self, bytes: &[u8], to_stderr: bool) {
         use std::io::Write;
         crate::progress::before_output();
+
+        #[cfg(windows)]
+        if super::console_out::write(bytes, to_stderr) {
+            return;
+        }
 
         if to_stderr {
             let _ = std::io::stderr().write_all(bytes);

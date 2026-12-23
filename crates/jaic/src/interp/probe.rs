@@ -10,7 +10,8 @@
 //!
 //! - macOS: `mach_vm_read_overwrite` and `mach_vm_write` transfer actual bytes.
 //! - Other Unix: actual bytes go through a per-thread pipe, returning `EFAULT` on bad pointers.
-//! - Windows: `ReadProcessMemory` / `WriteProcessMemory` transfer actual bytes.
+//!   A forked child makes its own.
+//! - Windows: `ReadProcessMemory` transfers actual bytes, both ways.
 //! - wasm32: program memory is the linear memory, so the address only has to lie inside it.
 //!
 //! Asking costs system calls, and a metaprogram's messages are read a field at a time, so what
@@ -51,7 +52,7 @@ type Region = Cell<(u64, u64, u64)>;
 /// `read` and `write` need not ask about the pages first. On Linux it goes through a pipe, which
 /// reports EFAULT, while asking means reading all of `/proc/self/maps` after each `invalidate`:
 /// for a program with many mappings (fiber stacks) that was most of its run time. Elsewhere the
-/// copy can write to pages the program could not (`WriteProcessMemory`), so the check stays.
+/// check stays: on Windows a copy that touches a guard page takes the guard off it.
 const CHECKED_COPY: bool = cfg!(target_os = "linux");
 
 /// `read_vec` still asks before allocating for more than this, so a garbage length is refused
@@ -106,6 +107,7 @@ impl Probe {
             return false;
         }
 
+        crate::stats::PROBE_COPIES.bump();
         out.is_empty() || sys::copy(addr, out.as_mut_ptr() as u64, out.len(), false)
     }
 
@@ -115,7 +117,32 @@ impl Probe {
             return false;
         }
 
+        crate::stats::PROBE_COPIES.bump();
         bytes.is_empty() || sys::copy(bytes.as_ptr() as u64, addr, bytes.len(), true)
+    }
+
+    /// Were all pages of `addr..addr + len` found accessible since memory was last released?
+    /// Never asks the system.
+    #[inline(always)]
+    pub(super) fn remembered(&self, addr: u64, len: usize, write: bool) -> bool {
+        let Some(last) = addr.checked_add(len.saturating_sub(1) as u64) else {
+            return false;
+        };
+        let epoch = EPOCH.load(Ordering::Relaxed);
+        let known = &self.known[usize::from(write)];
+
+        (addr / PAGE..=last / PAGE)
+            .all(|page| known[page as usize % REMEMBERED].get() == (page + 1, epoch))
+    }
+
+    /// Remember the pages of `addr..addr + len`, which a copy just proved accessible.
+    pub(super) fn remember(&self, addr: u64, len: usize, write: bool) {
+        let epoch = EPOCH.load(Ordering::Relaxed);
+        let last = addr + len.saturating_sub(1) as u64;
+
+        for page in addr / PAGE..=last / PAGE {
+            self.known[usize::from(write)][page as usize % REMEMBERED].set((page + 1, epoch));
+        }
     }
 
     /// Can every page of `addr..addr + len` be read (or written)? Asks the system about the
@@ -197,10 +224,13 @@ impl Probe {
 
 #[cfg(all(unix, not(target_os = "macos")))]
 mod sys {
+    use std::cell::RefCell;
     #[cfg(target_os = "linux")]
     use std::ffi::c_long;
     use std::ffi::{c_int, c_void};
     use std::os::fd::{AsRawFd, OwnedFd};
+    use std::sync::LazyLock;
+    use std::sync::atomic::{AtomicU64, Ordering};
 
     use rustix::pipe::{PipeFlags, pipe_with};
 
@@ -281,19 +311,78 @@ mod sys {
         }
     }
 
+    /// One kernel-copy channel: a pipe's read and write end.
+    struct Pipe {
+        read: OwnedFd,
+        write: OwnedFd,
+        /// The value of `FORKS` when it was made.
+        forks: u64,
+    }
+
     thread_local! {
-        /// One kernel-copy channel per probing thread, closed when the thread exits; `None` when
-        /// the host would not make one.
-        static PIPE: Option<(OwnedFd, OwnedFd)> =
-            pipe_with(PipeFlags::CLOEXEC | PipeFlags::NONBLOCK).ok();
+        /// One channel per probing thread, closed when the thread exits; `None` when the host
+        /// would not make one.
+        static PIPE: RefCell<Option<Pipe>> = const { RefCell::new(None) };
+    }
+
+    /// How many forks lie between this process and the one that started. A forked child has its
+    /// parent's pipes, where each would take the other's bytes, so it makes its own. A static
+    /// because `forked` is called with no state.
+    static FORKS: AtomicU64 = AtomicU64::new(0);
+
+    /// Called in the child of a `fork` (or a `forkpty`, which calls it).
+    extern "C" fn forked() {
+        FORKS.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// A pipe of this process, for one thread.
+    fn new_pipe() -> Option<Pipe> {
+        unsafe extern "C" {
+            fn pthread_atfork(
+                prepare: Option<extern "C" fn()>,
+                parent: Option<extern "C" fn()>,
+                child: Option<extern "C" fn()>,
+            ) -> c_int;
+        }
+
+        static WATCHED: LazyLock<bool> = LazyLock::new(|| {
+            // SAFETY: the handler only changes an atomic, which a forked child may do.
+            unsafe { pthread_atfork(None, None, Some(forked)) == 0 }
+        });
+
+        if !*WATCHED {
+            return None;
+        }
+
+        let (read, write) = pipe_with(PipeFlags::CLOEXEC | PipeFlags::NONBLOCK).ok()?;
+
+        Some(Pipe {
+            read,
+            write,
+            forks: FORKS.load(Ordering::Relaxed),
+        })
     }
 
     /// This thread's pipe as (read end, write end).
     fn pipe_fds() -> Option<(c_int, c_int)> {
-        PIPE.with(|pipe| {
+        PIPE.with_borrow_mut(|pipe| {
+            if pipe
+                .as_ref()
+                .is_none_or(|pipe| pipe.forks != FORKS.load(Ordering::Relaxed))
+            {
+                *pipe = new_pipe();
+            }
+
             pipe.as_ref()
-                .map(|(read, write)| (read.as_raw_fd(), write.as_raw_fd()))
+                .map(|pipe| (pipe.read.as_raw_fd(), pipe.write.as_raw_fd()))
         })
+    }
+
+    /// Puts `byte` in this thread's pipe, as the first half of a copy does.
+    #[cfg(test)]
+    pub(super) fn leave_a_byte_in_the_pipe(byte: u8) -> bool {
+        // SAFETY: the kernel reads a local byte.
+        pipe_fds().is_some_and(|(_, to)| unsafe { sys_write(to, (&raw const byte).cast(), 1) } == 1)
     }
 
     /// Copy one byte from `src` to `dst` through the pipe: the kernel makes the accesses that
@@ -486,10 +575,13 @@ mod sys {
 mod sys {
     use std::ffi::c_void;
 
-    use windows_sys::Win32::System::Diagnostics::Debug::{ReadProcessMemory, WriteProcessMemory};
+    use windows_sys::Win32::System::Diagnostics::Debug::ReadProcessMemory;
     use windows_sys::Win32::System::Memory::{
         MEM_COMMIT, MEMORY_BASIC_INFORMATION, PAGE_EXECUTE_READWRITE, PAGE_EXECUTE_WRITECOPY,
         PAGE_GUARD, PAGE_NOACCESS, PAGE_READWRITE, PAGE_WRITECOPY, VirtualQuery,
+    };
+    use windows_sys::Win32::System::ProcessStatus::{
+        K32QueryWorkingSetEx, PSAPI_WORKING_SET_EX_INFORMATION,
     };
     use windows_sys::Win32::System::Threading::GetCurrentProcess;
 
@@ -497,42 +589,66 @@ mod sys {
     const WRITABLE: u32 =
         PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
 
-    pub(super) fn copy(src: u64, dst: u64, len: usize, write: bool) -> bool {
+    /// Copies with `ReadProcessMemory` in both directions: the kernel reads `src` and writes `dst`,
+    /// and reports a fault at either as failure. `WriteProcessMemory` first asks for the state of
+    /// every page from `dst` to the end of its range, hundreds of megabytes in the compiler's
+    /// heap, and writes to executable pages the program cannot write.
+    pub(super) fn copy(src: u64, dst: u64, len: usize, _write: bool) -> bool {
         let mut copied = 0;
-        // The calling process's pseudo handle: a constant, valid for any call that takes it.
-        // SAFETY: `GetCurrentProcess` has no preconditions.
-        let process = unsafe { GetCurrentProcess() };
-        let status = if write {
-            // SAFETY: the kernel checks that the destination is writable program memory and
-            // reports a fault as failure; `src` is the caller's buffer of `len` bytes.
-            unsafe {
-                WriteProcessMemory(
-                    process,
-                    dst as *mut c_void,
-                    src as *const c_void,
-                    len,
-                    &raw mut copied,
-                )
-            }
-        } else {
-            // SAFETY: the kernel checks that the source is readable program memory and reports
-            // a fault as failure; `dst` is the caller's buffer of `len` bytes.
-            unsafe {
-                ReadProcessMemory(
-                    process,
-                    src as *const c_void,
-                    dst as *mut c_void,
-                    len,
-                    &raw mut copied,
-                )
-            }
+        // SAFETY: `GetCurrentProcess` has no preconditions and returns a constant. One of the
+        // two ranges is the caller's buffer of `len` bytes; the other is program memory, which
+        // the kernel checks.
+        let status = unsafe {
+            ReadProcessMemory(
+                GetCurrentProcess(),
+                src as *const c_void,
+                dst as *mut c_void,
+                len,
+                &raw mut copied,
+            )
         };
 
         status != 0 && copied == len
     }
 
+    /// Whether `protection` allows reading and (if asked) writing.
+    fn allows(protection: u32, write: bool) -> bool {
+        protection & (PAGE_NOACCESS | PAGE_GUARD) == 0 && (!write || protection & WRITABLE != 0)
+    }
+
+    /// The protection of the page of `at` when the page is in physical memory, where a page in
+    /// use nearly always is.
+    fn resident_protection(at: u64) -> Option<u32> {
+        // SAFETY: an all-zero struct of plain fields is valid.
+        let mut page: PSAPI_WORKING_SET_EX_INFORMATION = unsafe { std::mem::zeroed() };
+        let size = std::mem::size_of::<PSAPI_WORKING_SET_EX_INFORMATION>() as u32;
+
+        page.VirtualAddress = at as *mut c_void;
+
+        // SAFETY: the call reads the address from `page`, whose size is given, and writes the
+        // page's attributes to it. It accepts any address.
+        if unsafe { K32QueryWorkingSetEx(GetCurrentProcess(), (&raw mut page).cast(), size) } == 0 {
+            return None;
+        }
+
+        // SAFETY: every bit pattern of the union is a valid integer.
+        let flags = unsafe { page.VirtualAttributes.Flags } as u32;
+
+        // Bit 0 is `Valid`, bits 4 to 14 are `Win32Protection`.
+        (flags & 1 != 0).then_some(flags >> 4 & 0x7ff)
+    }
+
     /// The pages around `at` that are committed, readable and (if asked) writable like it is.
+    /// `VirtualQuery` reads the state of every page from `at` to the end of its range to say how
+    /// long that is, and the compiler's heap is one range of hundreds of megabytes, so the page
+    /// alone is asked about first.
     pub(super) fn region(at: u64, write: bool) -> Option<(u64, u64)> {
+        if resident_protection(at).is_some_and(|protection| allows(protection, write)) {
+            let page = at & !(super::PAGE - 1);
+
+            return Some((page, page + super::PAGE));
+        }
+
         // SAFETY: an all-zero struct of plain fields is valid; VirtualQuery fills it.
         let mut info: MEMORY_BASIC_INFORMATION = unsafe { std::mem::zeroed() };
         let size = std::mem::size_of::<MEMORY_BASIC_INFORMATION>();
@@ -542,9 +658,7 @@ mod sys {
             return None;
         }
 
-        let allowed = info.State == MEM_COMMIT
-            && info.Protect & (PAGE_NOACCESS | PAGE_GUARD) == 0
-            && (!write || info.Protect & WRITABLE != 0);
+        let allowed = info.State == MEM_COMMIT && allows(info.Protect, write);
         let start = info.BaseAddress as u64;
 
         allowed.then_some((start, start + info.RegionSize as u64))
@@ -610,6 +724,89 @@ mod tests {
         // The pipe is empty again after a failure.
         assert!(read(data.as_ptr() as u64, &mut out[..10]));
         assert_eq!(out[..10], data[..10]);
+    }
+
+    /// Measuring the whole of a large block for each question took seconds of a build.
+    #[cfg(windows)]
+    #[test]
+    fn a_page_in_use_is_asked_about_alone() {
+        use crate::interp::host_pages::{self, Access};
+
+        let len = 64 << 20;
+        let base = host_pages::reserve(len).unwrap();
+        let at = base as u64 + PAGE;
+
+        assert!(host_pages::commit(base, len, Access::ReadWrite));
+        assert_eq!(sys::region(at, true), Some((at, base as u64 + len as u64)));
+        assert!(write(at, b"used"));
+        assert_eq!(sys::region(at + 8, true), Some((at, at + PAGE)));
+        assert_eq!(sys::region(at + 8, false), Some((at, at + PAGE)));
+        host_pages::protect(base, len, Access::Read);
+        assert!(sys::region(at + 8, false).is_some());
+        assert_eq!(sys::region(at + 8, true), None);
+        host_pages::protect(base, len, Access::None);
+        assert_eq!(sys::region(at + 8, false), None);
+        host_pages::release(base, len);
+    }
+
+    /// `WriteProcessMemory` unprotects an executable page to write to it.
+    #[cfg(all(windows, any(target_arch = "x86_64", target_arch = "aarch64")))]
+    #[test]
+    fn a_copy_does_not_write_to_an_executable_page() {
+        use crate::interp::host_pages::{self, Access};
+
+        let len = host_pages::granularity();
+        let base = host_pages::reserve(len).unwrap();
+        let at = base as u64;
+        let bytes = *b"used";
+
+        assert!(host_pages::commit(base, len, Access::ReadWrite));
+        assert!(sys::copy(bytes.as_ptr() as u64, at, bytes.len(), true));
+        assert!(host_pages::make_executable(base, len));
+        assert!(!sys::copy([0u8; 4].as_ptr() as u64, at, bytes.len(), true));
+
+        let mut now = [0u8; 4];
+
+        assert!(read(at, &mut now));
+        assert_eq!(now, bytes);
+        host_pages::release(base, len);
+    }
+
+    /// A child that copied through its parent's pipe would take the parent's bytes, and the
+    /// parent the child's.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn a_forked_child_does_not_read_what_its_parent_copies() {
+        unsafe extern "C" {
+            fn fork() -> i32;
+
+            fn waitpid(pid: i32, status: *mut i32, options: i32) -> i32;
+
+            fn _exit(code: i32) -> !;
+        }
+
+        let mut out = [0];
+
+        assert!(read((&raw const *b"a").cast::<u8>() as u64, &mut out));
+        // A copy of the parent's that is half done while the child makes one.
+        assert!(sys::leave_a_byte_in_the_pipe(b'p'));
+
+        // SAFETY: the child only makes system calls and ends with `_exit`.
+        let child = unsafe { fork() };
+
+        if child == 0 {
+            let copied = read((&raw const *b"c").cast::<u8>() as u64, &mut out);
+
+            // SAFETY: ends the child without running this test process's exit code.
+            unsafe { _exit(i32::from(!(copied && out == *b"c"))) };
+        }
+
+        assert!(child > 0);
+        let mut status = -1;
+
+        // SAFETY: waits for the child just made.
+        assert_eq!(unsafe { waitpid(child, &raw mut status, 0) }, child);
+        assert_eq!(status, 0, "the child read its parent's byte");
     }
 
     #[test]

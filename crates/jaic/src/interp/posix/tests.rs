@@ -25,6 +25,10 @@ fn targets() -> Vec<(TargetOs, TargetCpu)> {
         targets.push((TargetOs::Linux, cpu));
     }
 
+    for cpu in [TargetCpu::X64, TargetCpu::Arm64] {
+        targets.push((TargetOs::Android, cpu));
+    }
+
     targets
 }
 
@@ -144,6 +148,36 @@ fn assertions(abi: PosixAbi) -> String {
         );
     }
 
+    #[cfg(unix)]
+    {
+        let pick = |linux: u64, darwin: u64| {
+            if abi.darwin {
+                darwin
+            } else {
+                linux
+            }
+        };
+        let tables = [
+            super::signals::SIGNALS,
+            super::signals::MASK_HOW,
+            super::process::COMMANDS,
+        ];
+
+        for &(name, linux, darwin) in tables.into_iter().flatten() {
+            check(name, pick(linux, darwin) as i64);
+        }
+
+        for &(name, linux, darwin) in super::CLOCKS {
+            if let Some(number) = if abi.darwin {
+                darwin
+            } else {
+                linux
+            } {
+                check(&format!("cast(s64) {name}"), number as i64);
+            }
+        }
+    }
+
     check("AT_FDCWD", abi.at_working_directory());
     check("AT_SYMLINK_NOFOLLOW", abi.at_no_follow() as i64);
 
@@ -170,7 +204,7 @@ fn the_tables_agree_with_the_stdlib_declarations() {
     let stdlib = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stdlib");
 
     for (os, cpu) in targets() {
-        let abi = PosixAbi::new(os == TargetOs::MacOS, Some(cpu));
+        let abi = PosixAbi::of(os, cpu).expect("a POSIX target");
         let mut options = Options::host();
 
         crate::target::select_os_cpu(&mut options, Some(os), Some(cpu));
@@ -218,7 +252,7 @@ fn sysconf_settings_translate_between_the_two_libraries() {
     let linux = PosixAbi::new(false, None);
     let darwin = PosixAbi::new(true, None);
 
-    for (index, &(name, number, other)) in SYSCONF.iter().enumerate() {
+    for (index, &(name, number, other, _)) in SYSCONF.iter().enumerate() {
         assert_eq!(linux.sysconf_setting(number as i32), Some(index), "{name}");
         assert_eq!(darwin.sysconf_setting(other as i32), Some(index), "{name}");
         assert_eq!(darwin.sysconf_name(index), other, "{name}");
@@ -227,4 +261,25 @@ fn sysconf_settings_translate_between_the_two_libraries() {
     // 85 is Linux's `_SC_PHYS_PAGES`; macOS numbers another setting there.
     assert_eq!(darwin.sysconf_setting(85), None);
     assert_eq!(linux.sysconf_setting(-1), None);
+}
+
+#[cfg(unix)]
+#[test]
+fn mapping_flags_and_advice_are_translated() {
+    use super::memory::{advice, map_flags, sync_flags};
+
+    let linux = PosixAbi::new(false, None);
+    let darwin = PosixAbi::new(true, None);
+
+    // MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_STACK
+    assert_eq!(map_flags(linux, darwin, 0x24022), Some(0x1042));
+    assert_eq!(map_flags(darwin, linux, 0x1042), Some(0x4022));
+    assert_eq!(map_flags(linux, linux, 0x22), Some(0x22));
+    // MAP_HUGETLB and MAP_JIT have no counterpart.
+    assert_eq!(map_flags(linux, darwin, 0x40022), None);
+    assert_eq!(map_flags(darwin, linux, 0x1802), None);
+    assert_eq!(sync_flags(linux, darwin, 4), Some(0x10));
+    assert_eq!(sync_flags(darwin, linux, 0x11), Some(5));
+    assert_eq!(advice(linux, darwin, 8), Some(5));
+    assert_eq!(advice(linux, darwin, 4), None);
 }

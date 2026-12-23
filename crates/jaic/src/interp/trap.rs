@@ -127,6 +127,8 @@ pub enum TrapKind {
     /// Compile-time code called `compile_time_unknown`: its result cannot be known here (a
     /// compile-time service was pending or unavailable).
     Unknown,
+    /// A call after the compile was over (`Interp::close`): compile-time code no longer runs.
+    Closed,
     /// Not a failure: the program called `exit` where the sandbox ends it itself instead of
     /// the process. Carries the exit code.
     Exit(i32),
@@ -135,11 +137,20 @@ pub enum TrapKind {
     /// Not a failure: unwinds a thread of the sandbox's scheduler that blocks or yields, its
     /// frames saved so it can resume later (`threads_inline.rs`). Never reported.
     Suspended,
+    /// Not a failure: unwinds the calls of a browser build, their frames saved, to go on with an
+    /// empty host stack (`Interp::unwinding`). Never reported.
+    Unwound,
     /// A declared compile-time callee needs its body compiled by its owning compiler.
     CompileDependency(FuncId),
     /// Compile-time code reached a `#dynamic_specialize`: its owning compiler instantiates the
     /// struct (`Interp::specialize_request`) and resumes it.
     Specialize,
+    /// Compile-time code reads the type table: its owning compiler makes it and resumes the run
+    /// (`Interp::current_type_table`).
+    TypeTable,
+    /// Compile-time code asked `compiler_get_nodes` for a code's names and types: its owning
+    /// compiler exports it (`Interp::code_export`) and resumes the run.
+    CodeExport,
     /// Execution ran past its step budget (`Interp::step_budget`).
     BudgetExhausted,
     /// The host asked execution to stop (`Host::stop_requested`): the wall-clock limit of an
@@ -172,7 +183,14 @@ impl Trap {
     pub(super) fn suspends_frames(&self) -> bool {
         matches!(
             self.kind,
-            Some(TrapKind::Suspended | TrapKind::CompileDependency(_) | TrapKind::Specialize)
+            Some(
+                TrapKind::Suspended
+                    | TrapKind::Unwound
+                    | TrapKind::CompileDependency(_)
+                    | TrapKind::Specialize
+                    | TrapKind::TypeTable
+                    | TrapKind::CodeExport
+            )
         )
     }
 

@@ -107,6 +107,7 @@ raw_enum! {
         Lseek64 = "lseek64",
         Fopen = "fopen",
         Fopen64 = "fopen64",
+        Fdopen = "fdopen",
         Fclose = "fclose",
         Fflush = "fflush",
         Fread = "fread",
@@ -203,6 +204,7 @@ raw_enum! {
         GetCurrentDirectoryW = "GetCurrentDirectoryW",
         SetCurrentDirectoryW = "SetCurrentDirectoryW",
         GetFullPathNameW = "GetFullPathNameW",
+        GetLongPathNameW = "GetLongPathNameW",
         GetFileAttributesW = "GetFileAttributesW",
         CreateDirectoryW = "CreateDirectoryW",
         RemoveDirectoryW = "RemoveDirectoryW",
@@ -220,6 +222,9 @@ raw_enum! {
         FindFirstFileExW = "FindFirstFileExW",
         FindNextFileW = "FindNextFileW",
         FindClose = "FindClose",
+        BCryptGenRandom = "BCryptGenRandom",
+        GetEnvironmentVariableA = "GetEnvironmentVariableA",
+        GetEnvironmentVariableW = "GetEnvironmentVariableW",
         CreatePipe = "CreatePipe",
         CreateProcessW = "CreateProcessW",
         CreateProcessA = "CreateProcessA",
@@ -278,6 +283,40 @@ raw_enum! {
     }
 }
 
+impl WinFn {
+    /// Whether a macOS or Linux machine answers it for a compile of a Windows program. The rest
+    /// are answered by the sandbox alone: processes, their pipes, jobs and events, and memory
+    /// shared between processes.
+    pub(in crate::interp) fn answered_on_posix(self) -> bool {
+        !matches!(
+            self,
+            Self::CreatePipe
+                | Self::CreateProcessW
+                | Self::CreateProcessA
+                | Self::CreateNamedPipeW
+                | Self::ConnectNamedPipe
+                | Self::CreateEventW
+                | Self::ResetEvent
+                | Self::GetOverlappedResult
+                | Self::CancelIoEx
+                | Self::InitializeProcThreadAttributeList
+                | Self::UpdateProcThreadAttribute
+                | Self::DeleteProcThreadAttributeList
+                | Self::CreateJobObjectA
+                | Self::SetInformationJobObject
+                | Self::AssignProcessToJobObject
+                | Self::ResumeThread
+                | Self::GetExitCodeProcess
+                | Self::TerminateProcess
+                | Self::WaitForSingleObject
+                | Self::WaitForMultipleObjects
+                | Self::CreateFileMappingA
+                | Self::OpenFileMappingW
+                | Self::OpenFileMappingA
+        )
+    }
+}
+
 /// A symbol the sandbox answers, with the API it comes from: the C library, Win32 (answered so
 /// the editor can check a metaprogram written for Windows on any host) or the Objective-C
 /// runtime.
@@ -289,8 +328,11 @@ pub(in crate::interp) enum SandboxFn {
 }
 
 impl SandboxFn {
-    /// The implementation of the foreign symbol `name`.
+    /// The implementation of the foreign symbol `name`; macOS's x86-64 names
+    /// (`stat$INODE64`) are those of the 64-bit-inode records, the only ones answered.
     pub(in crate::interp) fn lookup(name: &str) -> Option<Self> {
+        let name = name.strip_suffix("$INODE64").unwrap_or(name);
+
         WinFn::from_name(name)
             .map(Self::Windows)
             .or_else(|| ObjcFn::from_name(name).map(Self::Objc))
@@ -301,6 +343,16 @@ impl SandboxFn {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn darwins_x86_64_names_are_answered() {
+        for symbol in ["stat", "lstat", "fstat", "opendir", "readdir"] {
+            let darwin = format!("{symbol}$INODE64");
+
+            assert_eq!(SandboxFn::lookup(&darwin), SandboxFn::lookup(symbol));
+            assert!(SandboxFn::lookup(&darwin).is_some(), "{darwin}");
+        }
+    }
 
     #[test]
     fn no_symbol_is_claimed_by_two_apis() {

@@ -4,12 +4,13 @@ use std::os::windows::io::{AsRawHandle, FromRawHandle, IntoRawHandle, OwnedHandl
 use std::sync::Arc;
 
 use windows_sys::Win32::Foundation::{
-    CloseHandle, CompareObjectHandles, GetLastError, HANDLE, HANDLE_FLAG_PROTECT_FROM_CLOSE, HWND,
-    LPARAM, SetHandleInformation, SetLastError, WAIT_OBJECT_0,
+    CloseHandle, CompareObjectHandles, DUPLICATE_SAME_ACCESS, DuplicateHandle, GetLastError,
+    HANDLE, HANDLE_FLAG_PROTECT_FROM_CLOSE, HWND, LPARAM, SetHandleInformation, SetLastError,
+    WAIT_OBJECT_0,
 };
 use windows_sys::Win32::System::Threading::{
-    CreateEventW, GetCurrentThreadId, GetExitCodeThread, INFINITE, ResetEvent, SetEvent,
-    WaitForSingleObject,
+    CreateEventW, GetCurrentProcess, GetCurrentThreadId, GetExitCodeThread, INFINITE, ResetEvent,
+    SetEvent, WaitForSingleObject,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     DefWindowProcW, EnumChildWindows, EnumThreadWindows, GWLP_WNDPROC, SetWindowLongPtrW,
@@ -195,6 +196,12 @@ pub(in crate::interp::threads) fn join_worker(worker: Worker) {
     }
 }
 
+/// Whether the OS thread has ended, without waiting for it.
+pub(in crate::interp::threads) fn worker_ended(worker: &Worker) -> bool {
+    // SAFETY: the borrow keeps the private thread handle open for the call.
+    unsafe { WaitForSingleObject(worker.as_raw_handle(), 0) == WAIT_OBJECT_0 }
+}
+
 /// `GetExitCodeThread` on a kernel thread handle: the call's result and the code, or its error.
 pub(in crate::interp::threads) fn native_exit_code(handle: u64) -> Result<(u64, u32), u32> {
     let mut code = 0;
@@ -210,11 +217,7 @@ pub(in crate::interp::threads) fn native_exit_code(handle: u64) -> Result<(u64, 
 
 /// Whether the thread has ended: its Jai procedure has returned and so has its OS thread.
 pub(super) fn thread_signaled(thread: &GThread) -> bool {
-    thread.finished
-        && thread.worker.as_ref().is_some_and(|worker| {
-            // SAFETY: this borrows a live private thread handle under the scheduler mutex.
-            unsafe { WaitForSingleObject(worker.as_raw_handle(), 0) == WAIT_OBJECT_0 }
-        })
+    thread.finished && thread.worker.as_ref().is_some_and(worker_ended)
 }
 
 /// Close the thread handle the interpreter owned, even if the program protected it.
@@ -248,6 +251,33 @@ pub(super) fn real_event_new(manual: bool, set: bool) -> u64 {
     }
 }
 
+/// Another kernel handle to the event `handle` (0: none), or 0 when none can be made.
+pub(super) fn real_event_duplicate(handle: u64) -> u64 {
+    if handle == 0 {
+        return 0;
+    }
+
+    let mut copy: HANDLE = std::ptr::null_mut();
+
+    // SAFETY: the handle is an event this module made and has not closed, and `copy` receives the
+    // new one, which the program owns until it closes it.
+    unsafe {
+        let process = GetCurrentProcess();
+
+        DuplicateHandle(
+            process,
+            handle as HANDLE,
+            process,
+            &raw mut copy,
+            0,
+            0,
+            DUPLICATE_SAME_ACCESS,
+        );
+    }
+
+    copy as u64
+}
+
 /// Sets (`true`) or resets (`false`) the kernel event.
 pub(super) fn real_event_call(handle: u64, set: bool) {
     // SAFETY: the handle is an event this module made and has not closed.
@@ -272,6 +302,15 @@ pub(super) fn real_event_signaled(handle: u64) -> bool {
 }
 
 impl Interp {
+    /// What the program's `GetLastError` answers next.
+    #[expect(
+        clippy::unused_self,
+        reason = "the same method as on the other hosts, where the interpreter keeps the code"
+    )]
+    pub(super) fn set_last_error(&mut self, code: u32) {
+        set_last_error(code);
+    }
+
     /// `SuspendThread` and `ResumeThread` on a handle the scheduler does not own: a duplicate of
     /// one of its threads' handles would act on the OS thread behind the scheduler's back.
     pub(super) fn suspend_unowned(&self, handle: u64) -> Option<Res<Vec<u64>>> {
@@ -284,7 +323,7 @@ impl Interp {
     /// the code (the CRT entry returns the Jai procedure's result).
     pub(super) fn thread_exit_code(&mut self, handle: u64, out: u64) -> Option<Res<Vec<u64>>> {
         let is_thread =
-            self.with_sched(|s| matches!(s.objects.get(&handle), Some(Object::Thread(_))));
+            self.with_sched(|s| matches!(s.objects.get(handle), Some(Object::Thread(_))));
 
         if !is_thread {
             return None;
@@ -309,7 +348,7 @@ impl Interp {
     /// thread: closed for real, so a failure (a protected handle) is the kernel's. `None`: not a
     /// thread.
     pub(super) fn close_thread_handle(&mut self, handle: u64) -> Option<Res<Vec<u64>>> {
-        let id = self.with_sched(|s| match s.objects.get(&handle) {
+        let id = self.with_sched(|s| match s.objects.get(handle) {
             Some(&Object::Thread(id)) => Some(id),
             _ => None,
         })?;
@@ -332,7 +371,7 @@ impl Interp {
             set_last_error(error);
         } else {
             let worker = self.with_sched(|s| {
-                s.objects.remove(&handle);
+                s.objects.remove(handle);
                 s.release_handle(id)
             });
 

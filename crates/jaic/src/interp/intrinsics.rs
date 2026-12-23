@@ -1,7 +1,7 @@
 //! Compiler intrinsics and wide-float operations.
 use super::rets::Rets;
 use super::trap::null_access;
-use super::{Interp, Res, host_insts, native};
+use super::{Interp, Res, host_insts};
 use crate::ir::{self, CmpOp, Ty};
 
 /// Whether `Interp::wide_int_fast` does the operation: everything but the conversions from and to floats.
@@ -94,70 +94,14 @@ impl Interp {
                     .to_bits()
             }),
             // The instruction is native-code only: the caller computes it with ordinary operations.
-            I::X86Sha(_) | I::ArmSha(_) => Rets::one(0),
             I::ReturnAddress => Rets::one(0),
             I::CycleCounter => {
                 self.effects += 1;
-                Rets::one(host_insts::cycle_counter()?)
-            }
-            I::X86Timestamp {
-                ..
-            }
-            | I::X86Random {
-                ..
-            }
-            | I::X86Xgetbv
-            | I::X86Fence(_)
-            | I::X86Pause
-            | I::X86Prefetch(_) => {
-                self.effects += 1;
-                let results = host_insts::execute(op, a)?;
-
-                if op == I::X86Pause && self.multi && self.host.cooperative_threads() {
-                    self.inline_poll();
-                }
-
-                results
-            }
-            I::CpuId => {
-                self.effects += 1;
-                #[cfg(target_arch = "x86_64")]
-                {
-                    // CPUID is mandatory on x86-64; the standard wrapper preserves ABI registers.
-                    let info = std::arch::x86_64::__cpuid_count(a[0] as u32, a[1] as u32);
-
-                    Rets::collect(
-                        [info.eax, info.ebx, info.ecx, info.edx]
-                            .into_iter()
-                            .map(u64::from),
-                    )
-                }
-
-                #[cfg(not(target_arch = "x86_64"))]
-                return self.trap("CPUID execution requires an x86-64 interpreter host");
-            }
-            I::Syscall => {
-                // The sandbox makes only system calls that map or release memory; any other
-                // gets EPERM.
-                let sandboxed = !self.host.native_linking();
-                let ret = if sandboxed && !native::memory_only_syscall(a) {
-                    None
-                } else {
-                    native::syscall(a)
-                };
-
-                match ret {
-                    Some(ret) => Rets::one(ret as u64),
-                    None if sandboxed => Rets::one(-1i64 as u64),
-                    None => {
-                        return self.trap(
-                            "a `syscall` runs only on a Linux x86-64 host (compile-time execution here cannot make system calls)",
-                        );
-                    }
-                }
+                Rets::one(host_insts::cycle_counter())
             }
             I::BlackBox => Rets::one(a[0]),
             I::BlackBoxMemory => Rets::default(),
+            // `pause` is a hint with no result, so every host answers it.
             I::Pause => {
                 std::hint::spin_loop();
 
@@ -223,30 +167,19 @@ impl Interp {
             I::Wide(op, fmt) => self.wide(op, fmt, a)?.into(),
             I::WideInt(op, signed) => self.wide_int(op, signed, a)?.into(),
             I::ByteLookup(width) => {
-                let table = self.fetch(a[1], 16)?;
-                let indices = self.fetch(a[2], width as usize)?;
-                let out: Vec<u8> = indices
-                    .iter()
-                    .map(|&i| {
-                        if i < 16 {
-                            table[i as usize]
-                        } else {
-                            0
-                        }
-                    })
-                    .collect();
+                let mut table = [0u8; 16];
+                let mut indices = [0u8; 64];
+                let indices = &mut indices[..usize::from(width)];
 
-                self.put(a[0], &out)?;
+                self.load_operand(a[1], &mut table)?;
+                self.load_operand(a[2], indices)?;
+
+                for index in indices.iter_mut() {
+                    *index = table.get(usize::from(*index)).copied().unwrap_or(0);
+                }
+
+                self.store_operand(a[0], indices)?;
                 Rets::default()
-            }
-            I::StringCompare(ctl, explicit) => {
-                let mut x = [0u8; 16];
-                let mut y = [0u8; 16];
-
-                x.copy_from_slice(&self.fetch(a[0], 16)?);
-                y.copy_from_slice(&self.fetch(a[1], 16)?);
-                let r = ir::string_compare(ctl, explicit, &x, &y, a[2] as i32, a[3] as i32);
-                Rets::from(vec![r.result as u64, r.b_ends as u64, r.a_ends as u64])
             }
             I::SignMask(width) => {
                 // The bytes are read as a vector load reads them (`read_lanes`): a probe of
@@ -282,6 +215,7 @@ impl Interp {
                     };
 
                     self.check_writable(a[0], len)?;
+                    self.check_readable(a[1], a[2])?;
 
                     if self.near_note(a[1], a[2]) {
                         self.note_read(a[1], a[2]);
@@ -329,6 +263,9 @@ impl Interp {
                         return self.trap("memcmp length exceeds the host address space");
                     }
 
+                    self.check_readable(a[0], a[2])?;
+                    self.check_readable(a[1], a[2])?;
+
                     let ordering =
                         self.memory()
                             .compare(self.host_addr(a[0]), self.host_addr(a[1]), n);
@@ -356,16 +293,17 @@ impl Interp {
             // program's (a device register) traps, because there is no device to answer.
             I::VolatileLoad => {
                 let width = a[1] as usize;
-                let bytes = self.fetch(a[0], width)?;
+                let mut bytes = [0u8; 8];
 
-                Rets::one(self.layout.read_uint(&bytes))
+                self.load_operand(a[0], &mut bytes[..width])?;
+                Rets::one(self.layout.read_uint(&bytes[..width]))
             }
             I::VolatileStore => {
                 let width = a[2] as usize;
                 let mut bytes = [0u8; 8];
 
                 self.layout.write_uint(&mut bytes[..width], a[1]);
-                self.put(a[0], &bytes[..width])?;
+                self.store_operand(a[0], &bytes[..width])?;
                 Rets::default()
             }
             _ => unreachable!("not a memory intrinsic"),
@@ -388,7 +326,7 @@ impl Interp {
 
             let mut out = [0u8; 16];
 
-            out[..size].copy_from_slice(&s.fetch(addr, size)?);
+            s.load_operand(addr, &mut out[..size])?;
 
             if big {
                 out[..size].reverse();
@@ -405,9 +343,7 @@ impl Interp {
                 v[..size].reverse();
             }
 
-            if !s.write(addr, &v[..size]) {
-                return Err(super::Trap::unwritable(addr, size).at(s.loc));
-            }
+            s.store_operand(addr, &v[..size])?;
 
             Ok(Vec::new())
         };
@@ -478,7 +414,7 @@ impl Interp {
 
         let mut bytes = [0u8; 16];
 
-        bytes.copy_from_slice(&self.fetch(addr, 16)?);
+        self.load_operand(addr, &mut bytes)?;
         Ok(crate::int128::from_bytes(
             bytes,
             self.layout.endian == crate::layout::Endian::Big,
@@ -493,9 +429,7 @@ impl Interp {
 
         let bytes = crate::int128::to_bytes(v, self.layout.endian == crate::layout::Endian::Big);
 
-        if !self.write(addr, &bytes) {
-            return Err(super::Trap::unwritable(addr, 16).at(self.loc));
-        }
+        self.store_operand(addr, &bytes)?;
 
         Ok(Vec::new())
     }
@@ -687,13 +621,9 @@ mod tests {
         }
     }
 
-    /// Each overflow intrinsic agrees with the host's checked arithmetic at every width, at the
-    /// edge values: the extremes, zero and one. The product of two maximal 64-bit unsigned
-    /// operands does not fit in 128 bits signed, so it must not be formed there.
-    #[test]
-    fn overflow_intrinsics_match_checked_arithmetic_at_the_edges() {
-        macro_rules! check {
-            ($interp:expr, $t:ty, $signed:expr) => {{
+    macro_rules! check {
+        ($name:ident, $t:ty, $signed:expr) => {
+            fn $name(interp: &mut super::super::Interp) {
                 let edges: [$t; 8] = [
                     <$t>::MIN,
                     <$t>::MIN.wrapping_add(1),
@@ -733,7 +663,7 @@ mod tests {
                             (sub, x.checked_sub(y).is_none()),
                             (mul, x.checked_mul(y).is_none()),
                         ] {
-                            let got = $interp
+                            let got = interp
                                 .intrinsic(op, &[ax, ay, width], None)
                                 .unwrap()
                                 .into_vec();
@@ -742,18 +672,33 @@ mod tests {
                         }
                     }
                 }
-            }};
-        }
+            }
+        };
+    }
 
+    check!(check_u8, u8, false);
+    check!(check_u16, u16, false);
+    check!(check_u32, u32, false);
+    check!(check_u64, u64, false);
+    check!(check_i8, i8, true);
+    check!(check_i16, i16, true);
+    check!(check_i32, i32, true);
+    check!(check_i64, i64, true);
+
+    /// Each overflow intrinsic agrees with the host's checked arithmetic at every width, at the
+    /// edge values: the extremes, zero and one. The product of two maximal 64-bit unsigned
+    /// operands does not fit in 128 bits signed, so it must not be formed there.
+    #[test]
+    fn overflow_intrinsics_match_checked_arithmetic_at_the_edges() {
         let mut interp = super::super::Interp::native(Target::host().data_layout());
 
-        check!(interp, u8, false);
-        check!(interp, u16, false);
-        check!(interp, u32, false);
-        check!(interp, u64, false);
-        check!(interp, i8, true);
-        check!(interp, i16, true);
-        check!(interp, i32, true);
-        check!(interp, i64, true);
+        check_u8(&mut interp);
+        check_u16(&mut interp);
+        check_u32(&mut interp);
+        check_u64(&mut interp);
+        check_i8(&mut interp);
+        check_i16(&mut interp);
+        check_i32(&mut interp);
+        check_i64(&mut interp);
     }
 }

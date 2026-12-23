@@ -1,4 +1,4 @@
-//! Fibers under the interpreter (`fiber_init`, `fiber_switch`; see `docs/maintainers/compiler/interpreter.md`).
+//! Fibers under the interpreter (`fiber_init`, `fiber_switch`).
 //!
 //! A fiber here is a native stack of its own for the interpreter's Rust frames, plus an
 //! `ExecState` (the interpreted value stack, call depth and trace state). Switching saves the
@@ -16,6 +16,11 @@
 //! started the chain it belongs to, whose `fiber_switch` returns it as an error.
 #![allow(unsafe_code)]
 
+#[cfg(all(
+    any(unix, windows),
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+use super::threads_inline::SuspFrame;
 use super::trap::TrapKind;
 #[cfg(all(
     any(unix, windows),
@@ -77,7 +82,7 @@ const FIBER_DEPTH: usize = (NATIVE_STACK - GUARD) / BYTES_PER_CALL;
     any(unix, windows),
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
-const INITIAL_NATIVE: usize = 256 << 10;
+const INITIAL_NATIVE: usize = 128 << 10;
 
 /// Native stack committed each time a fiber's calls get past the committed part.
 #[cfg(all(
@@ -85,6 +90,18 @@ const INITIAL_NATIVE: usize = 256 << 10;
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 const GROW_STEP: usize = 512 << 10;
+
+/// Value stack committed when a fiber starts, where the host charges for committed memory; the
+/// frames that reach past it commit more.
+#[cfg(all(
+    any(unix, windows),
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+const INITIAL_VALUE: usize = if cfg!(windows) {
+    16 << 10
+} else {
+    VALUE_STACK
+};
 
 /// Value stack for interpreted frames, in the same mapping as the native stack.
 #[cfg(all(
@@ -109,8 +126,11 @@ pub(super) struct FiberRec {
     data: u64,
     /// The address of this record's own `Fiber_Context`.
     key: u64,
-    /// The context that first switched to this fiber; 0 for one the thread started on.
-    parent: u64,
+    /// The context the thread started on when the chain of switches that led to this fiber began;
+    /// 0 for that context itself. The fibers in between may be gone.
+    root: u64,
+    /// The interpreted frames of a fiber that is waiting for the compiler (`run_fiber`).
+    parked: Vec<SuspFrame>,
     started: bool,
     /// The thread the fiber's native stack ran on: frames on it may hold that thread's state
     /// (its crash guards, its thread-locals), so only that thread may switch to it again.
@@ -144,7 +164,8 @@ impl FiberRec {
             entry: FuncId(0),
             data: 0,
             key,
-            parent: 0,
+            root: 0,
+            parked: Vec::new(),
             started: true,
             home: Some(std::thread::current().id()),
         }
@@ -197,7 +218,13 @@ impl Region {
             base + GUARD
         };
 
-        if !host_pages::commit(committed_low, base + len - committed_low, Access::ReadWrite) {
+        let committed_high = base + len - VALUE_STACK + INITIAL_VALUE;
+
+        if !host_pages::commit(
+            committed_low,
+            committed_high - committed_low,
+            Access::ReadWrite,
+        ) {
             host_pages::release(base, len);
             return None;
         }
@@ -207,6 +234,16 @@ impl Region {
             len,
             committed_low,
         })
+    }
+
+    /// Drops what `AddressSanitizer` remembers of the frames that were on this stack. A fiber never
+    /// returns, so its frames stay marked, and the next fiber's frames would land on those marks.
+    fn forget_frames(&self) {
+        if self.len > 0 {
+            let low = self.committed_low;
+
+            super::shadow::unpoison(low, self.base as usize + self.len - low);
+        }
     }
 
     /// Lowest address the native stack may grow to: just above the guard.
@@ -252,6 +289,8 @@ impl Region {
 ))]
 impl Drop for Region {
     fn drop(&mut self) {
+        self.forget_frames();
+
         if self.len > 0 {
             super::host_pages::release(self.base as usize, self.len);
         }
@@ -363,10 +402,12 @@ impl Interp {
                 None => return self.trap("fiber_init: could not map a stack for the interpreter"),
             },
         };
+
+        native.forget_frames();
         // The region is the guard, the native stack and, above them, the value stack.
         let low = native.base as u64;
         let top = low + (GUARD + NATIVE_STACK) as u64;
-        let value_stack = ValueStack::borrowed(top, VALUE_STACK / 8);
+        let value_stack = ValueStack::borrowed(top, INITIAL_VALUE / 8, VALUE_STACK / 8);
         let mut rec = Box::new(FiberRec {
             ctx: Context::default(),
             exec: Some(ExecState {
@@ -380,7 +421,8 @@ impl Interp {
             entry,
             data,
             key,
-            parent: 0,
+            root: 0,
+            parked: Vec::new(),
             started: false,
             home: None,
         });
@@ -413,6 +455,10 @@ impl Interp {
             return self.null_trap("fiber_switch through a null pointer");
         }
 
+        // Run again after the compiler answered what a fiber further down the chain waited for:
+        // go back into that fiber.
+        let to = self.fiber_resume.take().unwrap_or(to);
+
         if from == to {
             return Ok(());
         }
@@ -434,10 +480,7 @@ impl Interp {
         target.interp = this;
         target.program = program;
 
-        if !target.started {
-            target.started = true;
-            target.parent = from;
-        }
+        let started = std::mem::replace(&mut target.started, true);
 
         target.home = Some(here);
 
@@ -451,6 +494,15 @@ impl Interp {
         leaving.exec = Some(state);
         leaving.home = Some(here);
         let from_ctx: *mut Context = &raw mut leaving.ctx;
+        let root = if leaving.root == 0 {
+            from
+        } else {
+            leaving.root
+        };
+
+        if !started && let Some(target) = self.fibers.get_mut(&to) {
+            target.root = root;
+        }
 
         self.put_exec_state(exec);
         // SAFETY: both contexts belong to boxed records, which the map keeps until a fiber is
@@ -458,33 +510,127 @@ impl Interp {
         unsafe { crate::fiber::host::jaic_fiber_switch(from_ctx, to_ctx) };
 
         // Running again: whoever switched here installed this fiber's state first.
+        self.switched_back()
+    }
+
+    /// Runs the entry procedure of the fiber `key` until it ends, which is always a failure.
+    /// Code a fiber reaches that the compiler has not built yet (a procedure's body, the struct
+    /// of a `#dynamic_specialize`) does not end it: its frames stay where they are while the
+    /// compiler, which runs below the chain of fibers, does the work.
+    fn run_fiber(&mut self, program: &Program, key: u64, entry: FuncId, data: u64) -> Trap {
+        let mut result = self.exec(program, entry, &[data]);
+
+        loop {
+            let Err(trap) = result else {
+                return Trap::new(
+                    "a fiber's entry procedure returned; it must switch to another fiber for good instead",
+                );
+            };
+
+            if !matches!(
+                trap.kind,
+                Some(
+                    TrapKind::CompileDependency(_)
+                        | TrapKind::Specialize
+                        | TrapKind::TypeTable
+                        | TrapKind::CodeExport
+                )
+            ) {
+                return trap;
+            }
+
+            let frames = std::mem::take(&mut self.captured);
+
+            if let Err(trap) = self.wait_for_compiler(key, frames, trap) {
+                return trap;
+            }
+
+            let Some(rec) = self.fibers.get_mut(&key) else {
+                return Trap::new("a fiber was freed while it waited for the compiler");
+            };
+            let frames = std::mem::take(&mut rec.parked);
+
+            // No frames: the entry procedure itself was what was missing.
+            result = if frames.is_empty() {
+                self.exec(program, entry, &[data])
+            } else {
+                self.resume_frames(program, frames)
+            };
+        }
+    }
+
+    /// Hands `trap`, which only the compiler can answer, to the context the chain of fibers
+    /// started in, and returns when that context's `fiber_switch` runs again. `frames` are the
+    /// fiber `key`'s, kept for it until then. Fails with `trap` when there is no such context.
+    fn wait_for_compiler(&mut self, key: u64, frames: Vec<SuspFrame>, trap: Trap) -> Res<()> {
+        let Some(root) = self.root_of(key) else {
+            return Err(trap);
+        };
+        let mine = self.take_exec_state();
+        let rec = self
+            .fibers
+            .get_mut(&key)
+            .expect("a running fiber has a record");
+
+        rec.parked = frames;
+        rec.exec = Some(mine);
+        let my_ctx: *mut Context = &raw mut rec.ctx;
+
+        self.fiber_resume = Some(key);
+        self.fiber_trap = Some(trap);
+        let root = self.fibers.get_mut(&root).expect("root_of found it");
+        let root_ctx: *mut Context = &raw mut root.ctx;
+        let exec = root.exec.take().expect("root_of found it suspended");
+
+        self.put_exec_state(exec);
+        // SAFETY: as in `fiber_switch`; the root is suspended in its own `fiber_switch`, and
+        // switches back here, having installed this fiber's state.
+        unsafe { crate::fiber::host::jaic_fiber_switch(my_ctx, root_ctx) };
+
+        self.switched_back()
+    }
+
+    /// What a context that was switched to learns: how a fiber ended, when one did.
+    fn switched_back(&mut self) -> Res<()> {
+        if let Some(payload) = self.fiber_panic.take() {
+            std::panic::resume_unwind(payload);
+        }
+
         match self.fiber_trap.take() {
             Some(trap) => Err(trap),
             None => Ok(()),
         }
     }
 
-    /// The fiber `key` ended in `trap`: report it from the context the chain of fibers started
-    /// in, and never come back.
-    fn fiber_died(&mut self, key: u64, trap: Trap) -> ! {
-        let mut at = key;
+    /// The suspended context that the chain of switches to the fiber `key` started in.
+    fn root_of(&self, key: u64) -> Option<u64> {
+        let root = self.fibers.get(&key)?.root;
 
-        for _ in 0..1_000_000 {
-            match self.fibers.get(&at) {
-                Some(rec) if rec.parent != 0 => at = rec.parent,
-                _ => break,
-            }
-        }
+        self.fibers
+            .get(&root)
+            .is_some_and(|r| r.exec.is_some())
+            .then_some(root)
+    }
 
-        let has_root = at != key && self.fibers.get(&at).is_some_and(|r| r.exec.is_some());
+    /// The fiber `key` ended in a trap or a panic: report it from the context the chain of fibers
+    /// started in, and never come back.
+    fn fiber_died(&mut self, key: u64, end: std::thread::Result<Trap>) -> ! {
+        let Some(at) = self.root_of(key) else {
+            // The panic hook has reported a panic already.
+            let Ok(trap) = end else {
+                std::process::exit(101);
+            };
 
-        if !has_root {
             crate::progress::release();
             eprintln!("error in a fiber: {}", trap.message);
             std::process::exit(1);
+        };
+
+        match end {
+            Ok(trap) => self.fiber_trap = Some(trap),
+            Err(payload) => self.fiber_panic = Some(payload),
         }
 
-        self.fiber_trap = Some(trap);
         let mine = self.take_exec_state();
         let root = self.fibers.get_mut(&at).expect("root checked above");
         let root_ctx: *mut Context = &raw mut root.ctx;
@@ -519,14 +665,13 @@ extern "C" fn fiber_main(rec: u64) -> ! {
     // SAFETY: the interpreter and program outlive every fiber that runs.
     let (interp, program) = unsafe { (&mut *interp, &*program) };
 
-    let trap = match interp.exec(program, entry, &[data]) {
-        Err(trap) => trap,
-        Ok(_) => Trap::new(
-            "a fiber's entry procedure returned; it must switch to another fiber for good instead",
-        ),
-    };
+    // Nothing below this frame can unwind: a panic is carried to the context the chain of fibers
+    // started in, and goes on there.
+    let end = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        interp.run_fiber(program, key, entry, data)
+    }));
 
-    interp.fiber_died(key, trap)
+    interp.fiber_died(key, end)
 }
 
 #[cfg(all(
@@ -567,5 +712,88 @@ mod tests {
 
         // SAFETY: the lowest usable byte of the native stack is committed now.
         unsafe { (region.floor() as *mut u8).write(1) };
+    }
+
+    /// A value stack that starts with part of its memory committed commits the rest as frames
+    /// reach it, and ends at its reservation.
+    #[test]
+    fn a_value_stack_grows_into_its_reservation() {
+        use super::super::host_pages::{self, Access};
+        const BYTES: usize = 256 << 10;
+
+        let base = host_pages::reserve(BYTES).unwrap();
+
+        assert!(host_pages::commit(base, 16 << 10, Access::ReadWrite));
+        let mut stack = ValueStack::borrowed(base as u64, (16 << 10) / 8, BYTES / 8);
+
+        assert!(stack.grow_to(40 << 10, (16 << 10) / 8));
+        assert_eq!(stack.len() * 8, 48 << 10);
+        // SAFETY: the words up to `len` are committed.
+        unsafe { (base as *mut u8).add((48 << 10) - 1).write(1) };
+
+        assert!(stack.grow_to(BYTES as u64, (16 << 10) / 8));
+        assert_eq!(stack.len() * 8, BYTES);
+        assert!(!stack.grow_to(BYTES as u64 + 1, (16 << 10) / 8));
+        host_pages::release(base, BYTES);
+    }
+
+    /// A call that runs inside another frame's op may commit more of a stack: what that frame
+    /// compares its loads and stores with stays the same, and memory past the live frames stays dead.
+    #[test]
+    fn a_growing_value_stack_leaves_the_checks_of_a_running_frame_alone() {
+        use super::super::host_pages::{self, Access};
+        const BYTES: usize = 256 << 10;
+
+        let base = host_pages::reserve(BYTES).unwrap();
+
+        assert!(host_pages::commit(base, 16 << 10, Access::ReadWrite));
+        let mut interp = Interp::native(crate::layout::DataLayout::host());
+
+        interp.stack = ValueStack::borrowed(base as u64, (16 << 10) / 8, BYTES / 8);
+        interp.sp = 64;
+        let checks = interp.frame_checks();
+
+        assert!(interp.stack.grow_to(20 << 10, (16 << 10) / 8));
+        interp.assert_frame_checks(&checks);
+        assert!(interp.dead_stack((base + BYTES - 8) as u64));
+        assert!(!interp.dead_stack((base + BYTES) as u64));
+        interp.stack = ValueStack::default();
+        host_pages::release(base, BYTES);
+    }
+
+    /// A panic in a fiber goes on in the context that switched to it, as one outside a fiber does,
+    /// so the thread ends instead of staying on the fiber's stack.
+    #[test]
+    fn a_panic_in_a_fiber_goes_on_where_the_fiber_was_started() {
+        const THREAD: u64 = 0x5000;
+        const FIBER: u64 = 0x6000;
+        const ENTRY: u64 = 0x7000;
+
+        let mut interp = Interp::native(crate::layout::DataLayout::host());
+        let sig = crate::ir::Sig {
+            params: vec![crate::ir::Ty::Ptr],
+            returns: Vec::new(),
+            conv: crate::ir::Conv::C,
+            c_varargs: false,
+            c_fixed: 1,
+            c_abi: None,
+        };
+        let mut entry = crate::ir::Builder::new("entry".into(), sig).finish();
+
+        // Code that goes to a block it does not have is a bug in the compiler, which panics.
+        entry.blocks[0].term = crate::ir::Term::Jump(crate::ir::BlockId(9));
+        let program = Program {
+            funcs: vec![Some(entry)],
+            ..Program::default()
+        };
+
+        interp.thunk_funcs.insert(ENTRY, FuncId(0));
+        assert!(interp.fiber_init(&program, FIBER, ENTRY, 0).is_ok());
+
+        let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            interp.fiber_switch(&program, THREAD, FIBER)
+        }));
+
+        assert!(panicked.is_err());
     }
 }

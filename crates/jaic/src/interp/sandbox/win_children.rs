@@ -32,7 +32,7 @@ use windows_sys::Win32::System::JobObjects::{
 };
 
 use super::SandboxHost;
-use super::guest::{read_bytes, read_u64, write_bytes, write_u32, write_u64};
+use super::guest::{read_bytes, read_u64, read_uint, write_bytes, write_u32, write_u64};
 use super::symbols::WinFn;
 use crate::fxhash::HashMap;
 use crate::interp::word_or_zero;
@@ -241,16 +241,17 @@ fn wide(addr: u64) -> String {
     let mut units = Vec::new();
     let mut at = addr;
 
-    while addr != 0 {
-        let pair = read_bytes(at, 2);
-        let unit = u16::from_le_bytes([pair[0], pair[1]]);
+    if addr != 0 {
+        loop {
+            let unit = read_uint(at, 2) as u16;
 
-        if unit == 0 {
-            break;
+            if unit == 0 {
+                break;
+            }
+
+            units.push(unit);
+            at += 2;
         }
-
-        units.push(unit);
-        at += 2;
     }
 
     String::from_utf16_lossy(&units)
@@ -323,15 +324,12 @@ impl SandboxHost {
                 self.win_result(arg(1), arg(2), arg(3) != 0)
             }
             WinFn::CancelIoEx if self.win.objects.contains_key(&handle) => {
-                match self.win.reads.get_mut(&arg(1)) {
-                    Some(read) => {
-                        read.cancelled = true;
-                        1
-                    }
-                    None => {
-                        self.win_error(ERROR_NOT_FOUND);
-                        0
-                    }
+                if let Some(read) = self.win.reads.get_mut(&arg(1)) {
+                    read.cancelled = true;
+                    1
+                } else {
+                    self.win_error(ERROR_NOT_FOUND);
+                    0
                 }
             }
             WinFn::InitializeProcThreadAttributeList => {
@@ -582,17 +580,16 @@ impl SandboxHost {
                 read.cancelled,
                 read.event,
             );
-            let pump = match self.win.objects.get(&pipe) {
-                Some(Object::Reading {
-                    pump, ..
-                }) => pump.clone(),
-                _ => {
-                    self.win.reads.remove(&overlapped);
-                    self.win_error(ERROR_INVALID_HANDLE);
+            let Some(Object::Reading {
+                pump, ..
+            }) = self.win.objects.get(&pipe)
+            else {
+                self.win.reads.remove(&overlapped);
+                self.win_error(ERROR_INVALID_HANDLE);
 
-                    return 0;
-                }
+                return 0;
             };
+            let pump = pump.clone();
 
             match take(&pump, buffer, length) {
                 Taken::Bytes(n) => {
@@ -735,9 +732,7 @@ impl SandboxHost {
         });
 
         let info = arg(8);
-        let flags = read_bytes(info + 60, 4);
-        let uses_pipes =
-            u32::from_le_bytes([flags[0], flags[1], flags[2], flags[3]]) & USE_STD_HANDLES != 0;
+        let uses_pipes = read_uint(info + 60, 4) as u32 & USE_STD_HANDLES != 0;
         let stream = |host: &Self, offset: u64| -> Stdio {
             if !uses_pipes {
                 return Stdio::null();
@@ -799,8 +794,8 @@ impl SandboxHost {
         let thread = self.win.add(Object::Thread);
         let out = arg(9);
 
-        write_bytes(out, &process.to_le_bytes());
-        write_bytes(out + 8, &thread.to_le_bytes());
+        write_u64(out, process);
+        write_u64(out + 8, thread);
         write_u32(out + 16, id);
         write_u32(out + 20, id);
         1

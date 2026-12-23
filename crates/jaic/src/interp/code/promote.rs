@@ -24,6 +24,28 @@ pub(super) enum Use {
     Write,
 }
 
+/// The registers of a call's list in `pool`: after its location come its arguments, then its
+/// results.
+fn visit_call(
+    at: u32,
+    nargs: u16,
+    nrets: u16,
+    pool: &mut [u32],
+    f: &mut impl FnMut(Use, &mut u32),
+) {
+    use Use::{Read, Write};
+
+    let (at, nargs, nrets) = (at as usize + 1, nargs as usize, nrets as usize);
+
+    for r in &mut pool[at..at + nargs] {
+        f(Read, r);
+    }
+
+    for r in &mut pool[at + nargs..at + nargs + nrets] {
+        f(Write, r);
+    }
+}
+
 /// Calls `f` for each register `op` reads and writes, reads first.
 #[expect(
     clippy::too_many_lines,
@@ -43,6 +65,9 @@ pub(super) fn visit(op: &mut Op, pool: &mut [u32], f: &mut impl FnMut(Use, &mut 
             dst, ..
         }
         | Op::ForeignAddr {
+            dst, ..
+        }
+        | Op::ProcAddr {
             dst, ..
         }
         | Op::LoadFrame {
@@ -261,17 +286,15 @@ pub(super) fn visit(op: &mut Op, pool: &mut [u32], f: &mut impl FnMut(Use, &mut 
             nargs,
             nrets,
             ..
+        } => visit_call(*at, *nargs, *nrets, pool, f),
+        Op::CallPointer {
+            target,
+            at,
+            nargs,
+            nrets,
         } => {
-            // After the call's location come its arguments, then its results.
-            let (at, nargs, nrets) = (*at as usize + 1, *nargs as usize, *nrets as usize);
-
-            for r in &mut pool[at..at + nargs] {
-                f(Read, r);
-            }
-
-            for r in &mut pool[at + nargs..at + nargs + nrets] {
-                f(Write, r);
-            }
+            f(Read, target);
+            visit_call(*at, *nargs, *nrets, pool, f);
         }
         Op::WideInt {
             has_result,
@@ -378,6 +401,7 @@ fn pure(op: &Op) -> bool {
             | Op::Add { .. }
             | Op::AddScaled { .. }
             | Op::GlobalAddr { .. }
+            | Op::ProcAddr { .. }
             | Op::AddImm { .. }
             | Op::Sub { .. }
             | Op::Mul { .. }
@@ -473,7 +497,7 @@ fn predecessors(func: &ir::Func) -> Vec<u32> {
 }
 
 /// The registers an IR instruction run by `Op::Ir` reads and writes.
-fn ir_regs(func: &ir::Func, op: &Op, reads: &mut Vec<u32>, writes: &mut Vec<u32>) {
+pub(super) fn ir_regs(func: &ir::Func, op: &Op, reads: &mut Vec<u32>, writes: &mut Vec<u32>) {
     match *op {
         Op::Ir {
             block,
@@ -637,8 +661,18 @@ fn pieces(
             Op::FrameAddr {
                 off, ..
             } => {
-                if let Some(s) = slot_of(off) {
+                // An address at the end of a slot, one past its last byte, is still that
+                // slot's (`*x + 1`, stepped back), besides being where the next one starts.
+                for s in (0..offsets.partition_point(|&o| o <= off)).rev() {
+                    if offsets[s] + func.slots[s].size < off {
+                        break;
+                    }
+
                     bad[s] = true;
+
+                    if offsets[s] < off {
+                        break;
+                    }
                 }
 
                 continue;

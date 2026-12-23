@@ -16,10 +16,6 @@ pub(in crate::interp::threads) fn native_thread_id(scheduler_id: usize) -> u32 {
     scheduler_id as u32 + 1
 }
 
-/// There is no OS error slot for a Windows program to read.
-pub(super) fn set_last_error(_code: u32) {
-}
-
 /// Whether the thread has ended: its procedure has returned.
 pub(super) fn thread_signaled(thread: &GThread) -> bool {
     thread.finished
@@ -31,6 +27,10 @@ pub(super) fn real_event_new(_manual: bool, _set: bool) -> u64 {
 }
 
 // The events below are never kernel ones: `real_event_new` makes none.
+pub(super) fn real_event_duplicate(_handle: u64) -> u64 {
+    0
+}
+
 pub(super) fn real_event_call(_handle: u64, _set: bool) {
 }
 
@@ -42,6 +42,11 @@ pub(super) fn real_event_signaled(_handle: u64) -> bool {
 }
 
 impl Interp {
+    /// What the program's `GetLastError` answers next (`windows_native`).
+    pub(super) fn set_last_error(&mut self, code: u32) {
+        self.windows.set_last_error(code);
+    }
+
     /// `SuspendThread` and `ResumeThread` on a handle the scheduler does not own: no OS thread
     /// can be another name for one of its threads, so the real procedure runs.
     #[expect(
@@ -54,7 +59,7 @@ impl Interp {
 
     /// `GetExitCodeThread(handle, code out)` on a handle the scheduler owns.
     pub(super) fn thread_exit_code(&mut self, handle: u64, out: u64) -> Option<Res<Vec<u64>>> {
-        let code = self.with_sched(|s| match s.objects.get(&handle) {
+        let code = self.with_sched(|s| match s.objects.get(handle) {
             Some(&Object::Thread(id)) if s.threads[id].finished => {
                 Some(s.threads[id].result as u32)
             }
@@ -62,7 +67,7 @@ impl Interp {
             _ => None,
         });
         let Some(code) = code else {
-            set_last_error(ERROR_INVALID_PARAMETER);
+            self.set_last_error(ERROR_INVALID_PARAMETER);
             return Some(Ok(vec![0]));
         };
 

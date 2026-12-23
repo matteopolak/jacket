@@ -142,6 +142,23 @@ fn joining_an_ended_worker_handle_returns() {
 }
 
 #[test]
+fn a_worker_handle_tells_whether_its_thread_has_ended() {
+    let (end, ended) = std::sync::mpsc::channel::<()>();
+    let worker = OwnedHandle::from(std::thread::spawn(move || {
+        // Returns when the test drops its end.
+        let _ = ended.recv();
+    }));
+
+    assert!(!worker_ended(&worker));
+    drop(end);
+    // SAFETY: the test owns the live thread handle.
+    let waited = unsafe { WaitForSingleObject(worker.as_raw_handle(), INFINITE) };
+
+    assert_eq!(waited, WAIT_OBJECT_0);
+    assert!(worker_ended(&worker));
+}
+
+#[test]
 fn joining_a_running_worker_handle_waits_for_it() {
     use std::sync::atomic::{AtomicBool, Ordering};
     let done = std::sync::Arc::new(AtomicBool::new(false));

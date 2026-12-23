@@ -25,6 +25,7 @@ mod memory;
 mod numeric;
 mod objc;
 mod process;
+pub(super) use process::host_entropy;
 mod sockets;
 mod stdin;
 mod streams;
@@ -299,7 +300,7 @@ fn drive_path(path: &str) -> bool {
 /// the share path `\\server\share\x` is `/UNC/server/share/x`, and their `\\?\` forms name the
 /// same files. A device path (`\\.\pipe\x`, `\\?\Volume{...}\x`) is `/DEVICE/...`, which
 /// names no file. `None` when `path` is none of these.
-fn from_windows(path: &str) -> Option<String> {
+pub(super) fn from_windows(path: &str) -> Option<String> {
     let path = path.replace('\\', "/");
     let Some(rest) = path.strip_prefix("//") else {
         return drive_path(&path).then(|| format!("/{path}"));
@@ -417,6 +418,10 @@ struct DirStream {
     entry: u64,
 }
 
+/// What a `SandboxHost` offers that reaches outside it: services, the real environment and
+/// real programs.
+type Outside = (Option<Arc<dyn crate::service::ServiceProvider>>, bool, bool);
+
 /// Collects output in memory and implements a small libc for sandboxed runs.
 #[derive(Default)]
 pub struct SandboxHost {
@@ -466,6 +471,8 @@ pub struct SandboxHost {
     /// Compile-time services, when the embedder offers them (the language server in a trusted
     /// workspace). `None` answers every call as unavailable.
     pub services: Option<Arc<dyn crate::service::ServiceProvider>>,
+    /// Said when the code calls a foreign procedure nothing here stands in for.
+    pub foreign_refusal: Option<&'static str>,
     /// `getenv` reads the process's real environment (the language server in a trusted
     /// workspace); otherwise every variable is unset.
     pub real_environment: bool,
@@ -473,6 +480,10 @@ pub struct SandboxHost {
     /// the fixed virtual clock (the language server). Sleeping still only moves the virtual
     /// clock, which is added to what is read.
     pub real_clock: bool,
+    /// The embedder's wall clock, in nanoseconds since 1970, for a host without an operating
+    /// system to read (the playground). It answers the readings that are not steady, with the
+    /// time slept added. The steady ones stay virtual, so the two drift apart.
+    pub wall_clock: Option<fn() -> u64>,
     /// Programs the code starts run for real (the language server in a trusted workspace);
     /// otherwise starting one is refused and counted. Only on Unix.
     pub run_processes: bool,
@@ -482,6 +493,8 @@ pub struct SandboxHost {
     win: win_children::WinChildren,
     /// What compile-time code asked that this host fakes or refuses (see `Effects`).
     effects: super::host::Effects,
+    /// `services`, `real_environment` and `run_processes` as they were, while confined.
+    confined: Option<Outside>,
     /// `getenv` results by (name, value); they stay valid for the whole run, like libc's.
     environment_texts: HashMap<(String, String), u64>,
     /// When the wall-clock limit started and how long it is (`stop_after`).
@@ -499,7 +512,10 @@ impl SandboxHost {
     /// `sysconf` query numbers. Wasm uses the library's Linux-compatible ABI.
     /// Call before running a different target's code.
     pub fn set_file_target(&mut self, os: crate::target::TargetOs) {
-        self.darwin_files = os == crate::target::TargetOs::MacOS;
+        self.darwin_files = matches!(
+            os,
+            crate::target::TargetOs::MacOS | crate::target::TargetOs::IOS
+        );
     }
 
     /// Select the CPU whose C library records (`struct stat`) the guest uses.
@@ -586,11 +602,12 @@ impl SandboxHost {
     /// A zeroed 16-byte aligned block, or null when the request cannot be met (like `malloc`;
     /// an infallible allocation would abort the whole compiler on `alloc(1 << 60)`).
     fn alloc(&mut self, size: usize) -> u64 {
-        self.work = self.work.saturating_add(size as u64);
-
         let Some(block) = ZeroedBlock::in_heap(self.window.as_ref(), size, 16) else {
             return 0;
         };
+
+        self.work = self.work.saturating_add(size as u64);
+
         let addr = block.addr();
 
         self.allocations.insert(addr, (block, size));
@@ -658,7 +675,7 @@ impl SandboxHost {
 
             self.fs.load(&path);
 
-            if open.truncate && writable {
+            if open.truncate {
                 self.fs.files.insert(path.clone(), Vec::new());
                 self.fs.changed(&path);
             }
@@ -1055,6 +1072,10 @@ impl Host for SandboxHost {
             .or_else(|| self.environment_variable(symbol))
     }
 
+    fn foreign_refusal(&self) -> Option<&'static str> {
+        self.foreign_refusal
+    }
+
     fn native_linking(&self) -> bool {
         false
     }
@@ -1085,6 +1106,32 @@ impl Host for SandboxHost {
 
     fn spawns_processes(&self) -> bool {
         self.run_processes
+    }
+
+    fn sandbox_syscall(&mut self, args: &[u64; 7]) -> u64 {
+        // A sketch's own code reaches nothing: the run counts as one that wanted to.
+        if self.confined.is_some() {
+            self.effects.process += 1;
+            return u64::MAX;
+        }
+
+        self.memory_syscall(args)
+    }
+
+    fn confine(&mut self, on: bool) {
+        if on {
+            let outside = (
+                self.services.take(),
+                std::mem::take(&mut self.real_environment),
+                std::mem::take(&mut self.run_processes),
+            );
+
+            self.confined.get_or_insert(outside);
+        } else if let Some((services, environment, processes)) = self.confined.take() {
+            self.services = services;
+            self.real_environment = environment;
+            self.run_processes = processes;
+        }
     }
 
     fn last_command(&self) -> Option<String> {
@@ -1138,6 +1185,10 @@ impl Host for SharedHost {
         self.0.borrow_mut().foreign_data(symbol)
     }
 
+    fn foreign_refusal(&self) -> Option<&'static str> {
+        self.0.borrow().foreign_refusal
+    }
+
     fn native_linking(&self) -> bool {
         false
     }
@@ -1168,6 +1219,14 @@ impl Host for SharedHost {
 
     fn spawns_processes(&self) -> bool {
         self.0.borrow().run_processes
+    }
+
+    fn confine(&mut self, on: bool) {
+        Host::confine(&mut *self.0.borrow_mut(), on);
+    }
+
+    fn sandbox_syscall(&mut self, args: &[u64; 7]) -> u64 {
+        Host::sandbox_syscall(&mut *self.0.borrow_mut(), args)
     }
 
     fn last_command(&self) -> Option<String> {

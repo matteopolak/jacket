@@ -125,7 +125,7 @@ enum Resume {
 
 /// An interpreted frame of a suspended thread.
 pub(super) struct SuspFrame {
-    exit: FrameExit,
+    pub(super) exit: FrameExit,
     /// The frame's layout and code (`Interp::frame`), which outlive the interpreter's use of
     /// them. Its registers are on the thread's own stack, with its slots.
     frame: *const Frame,
@@ -543,7 +543,7 @@ impl Interp {
         let id = sched.add(ThreadRec::new(func, argument, State::Pending));
         let handle = sched.slots.handle_of(id);
 
-        self.multi = true;
+        (self.multi, self.block_preempt) = (true, true);
 
         if out != 0 {
             self.put_ptr(out, handle)?;
@@ -870,8 +870,7 @@ impl Interp {
 
                     let at = trap
                         .loc
-                        .map(|(_, line, col)| format!(" (line {line}, column {col})"))
-                        .unwrap_or_default();
+                        .map_or_default(|(_, line, col)| format!(" (line {line}, column {col})"));
 
                     return Err(trap.map_message(|m| format!("runtime error in a thread: {m}{at}")));
                 }
@@ -912,10 +911,10 @@ impl Interp {
                     stack,
                     ..ExecState::default()
                 });
-                self.exec(program, func, &[argument])
+                self.unwinding(program, |this| this.exec(program, func, &[argument]))
             } else {
                 self.put_exec_state(exec.unwrap_or_default());
-                self.resume_frames(program, frames)
+                self.unwinding(program, |this| this.resume_frames(program, frames))
             };
         }
     }
@@ -1031,6 +1030,7 @@ impl Interp {
             }
 
             (self.frame_blocks, self.frame_insts) = (0, 0);
+            self.host_floor = self.depth;
             let result = self.run_code(program, func, frame, f.stack_base, regs, Some(op));
 
             if suspended(&result) {

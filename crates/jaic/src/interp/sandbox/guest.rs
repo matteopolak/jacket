@@ -61,10 +61,16 @@ pub(in crate::interp) fn with_memory<R>(
 /// call them directly.
 #[cfg(test)]
 pub(in crate::interp) fn use_host_memory() {
+    use_host_memory_laid_out(DataLayout::host());
+}
+
+/// The same for a program whose records are laid out by `layout`, whatever the host's is.
+#[cfg(test)]
+pub(in crate::interp) fn use_host_memory_laid_out(layout: DataLayout) {
     MEMORY.set(Some(Memory {
         access: ProgramMemory::for_tests(),
         addresses: AddressMap::HOST,
-        layout: DataLayout::host(),
+        layout,
     }));
 }
 

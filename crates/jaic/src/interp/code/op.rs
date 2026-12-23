@@ -1,5 +1,5 @@
 //! The compact op set the interpreter runs and the code built from it for one procedure.
-use crate::ir::{self, BinOp, CmpOp, ConvOp, ForeignId, GlobalId, Inst, Ty, UnOp};
+use crate::ir::{self, BinOp, CmpOp, ConvOp, ForeignId, FuncId, GlobalId, Inst, Ty, UnOp};
 
 /// The location of an op that has none (`Op::Call::at`, `Op::Ir::loc`).
 pub(in crate::interp) const NO_LOC: u32 = u32::MAX;
@@ -149,6 +149,12 @@ pub(in crate::interp) enum Op {
         dst: u32,
         foreign: ForeignId,
     },
+    /// `dst =` the value of procedure `func`, a native address made when first taken
+    /// (`Interp::proc_value`).
+    ProcAddr {
+        dst: u32,
+        func: FuncId,
+    },
     /// `dst = *(base + off)`
     Load {
         ty: Ty,
@@ -276,6 +282,15 @@ pub(in crate::interp) enum Op {
         nargs: u16,
         nrets: u16,
     },
+    /// Call through the procedure value in `target`. `at` is as for `Call`, followed by the
+    /// block and index of the IR call, which has the signature, and the halves of its
+    /// `packed_widths`.
+    CallPointer {
+        target: u32,
+        at: u32,
+        nargs: u16,
+        nrets: u16,
+    },
     /// An `s128` or `u128` operation that works on the numbers in memory without a call to the
     /// intrinsic: its operands are `nargs` registers at `at` of the pool, then the result's when
     /// `has_result`.
@@ -378,11 +393,14 @@ pub(in crate::interp) enum Op {
         n: u32,
     },
     /// The start of a statement, in the debug form only (`Interp::debug_line`): where a
-    /// breakpoint or a step may stop. Reads and writes nothing else.
+    /// breakpoint or a step may stop. Reads and writes nothing else. `first`: no statement
+    /// before this one in its block started on the same line, so a line breakpoint or a step by
+    /// line stops here.
     Line {
         file: u32,
         line: u32,
         col: u32,
+        first: bool,
     },
     /// The ending of IR block `block` that has no op of its own (a switch, or unreachable).
     Term {
@@ -420,31 +438,123 @@ pub(in crate::interp) struct Code {
     pub loc_marks: Vec<(u32, u32)>,
     /// Registers a frame needs: the IR's values, and room for the most results returned.
     pub regs: usize,
+    /// The register of each IR value, for the ops that name them (`Op::Ir`, `Op::Term`); empty
+    /// when every value has the register of its number.
+    pub value_regs: Vec<u32>,
+    /// Whether values that are never needed together may have one register.
+    pub shares_registers: bool,
     /// `(blocks pointer, block count, value count, slot count)` of the source `Func`: a
     /// procedure replaced or rewritten since gets new code (see `Interp::frame`).
     pub source: (usize, usize, usize, usize),
 }
 
-impl Code {
-    /// The op at index `pc`, which the dispatch loop never takes past the end: `build` ends every
-    /// block with an op that leaves it (a jump, a return...), so running on from one op to the
-    /// next stays inside `ops`, and every jump target is an op index.
-    #[inline(always)]
-    #[allow(
-        unsafe_code,
-        reason = "the dispatch loop's per-op bounds check, which `build` makes redundant"
-    )]
-    pub(in crate::interp) fn op(&self, pc: usize) -> &Op {
-        debug_assert!(
-            pc < self.ops.len(),
-            "pc {pc} is past the {} ops",
-            self.ops.len()
-        );
+/// The registers of a running procedure by the number of the IR value each holds, for what runs
+/// an instruction of the IR.
+pub(in crate::interp) struct Values<'a> {
+    pub regs: &'a mut [u64],
+    pub code: &'a Code,
+}
 
-        // SAFETY: see above.
-        unsafe { self.ops.get_unchecked(pc) }
+impl std::ops::Index<usize> for Values<'_> {
+    type Output = u64;
+
+    fn index(&self, value: usize) -> &u64 {
+        &self.regs[self.code.value_reg(value as u32) as usize]
+    }
+}
+
+impl std::ops::IndexMut<usize> for Values<'_> {
+    fn index_mut(&mut self, value: usize) -> &mut u64 {
+        &mut self.regs[self.code.value_reg(value as u32) as usize]
+    }
+}
+
+/// The dispatch loop's place in a procedure's ops, kept as a pointer so fetching an op neither
+/// indexes nor reloads the array. It is the one pointer a running op needs, so the compiler has
+/// a register for it across the calls ops make. The loop never runs past the end: `build` ends
+/// every block with an op that leaves it (a jump, a return...), so running on from one op to the
+/// next stays inside `ops`, and every jump target is an op index.
+#[derive(Clone, Copy)]
+pub(in crate::interp) struct Cursor<'a> {
+    first: *const Op,
+    /// The op that runs, or the one before the target of a jump that has just run.
+    op: *const Op,
+    ops: std::marker::PhantomData<&'a [Op]>,
+}
+
+#[allow(
+    unsafe_code,
+    reason = "the dispatch loop's per-op bounds check, which `build` makes redundant"
+)]
+impl<'a> Cursor<'a> {
+    #[inline(always)]
+    pub(in crate::interp) fn new(ops: &'a [Op], at: usize) -> Self {
+        let first = ops.as_ptr();
+
+        Self {
+            first,
+            // A start past the end would be a bug in whoever saved it, so it is checked.
+            op: ops[at..].as_ptr(),
+            ops: std::marker::PhantomData,
+        }
     }
 
+    /// The op at the cursor.
+    #[inline(always)]
+    pub(in crate::interp) fn op(&self) -> &'a Op {
+        // SAFETY: see the type.
+        unsafe { &*self.op }
+    }
+
+    /// Steps to the next op and returns it: the second of a pair (`fuse`).
+    #[inline(always)]
+    pub(in crate::interp) fn second(&mut self) -> &'a Op {
+        self.advance();
+        self.op()
+    }
+
+    #[inline(always)]
+    pub(in crate::interp) fn advance(&mut self) {
+        // Wrapping, as the op before a jump to op 0 is not in the array.
+        self.op = self.op.wrapping_add(1);
+    }
+
+    /// Makes op `target`, a jump's, the one the next `advance` steps to: whether that is
+    /// backwards from `from` (`place`).
+    #[inline(always)]
+    pub(in crate::interp) fn jump(&mut self, target: usize, from: *const Op) -> bool {
+        let to = self.first.wrapping_add(target);
+
+        self.op = to.wrapping_sub(1);
+        to <= from
+    }
+
+    /// Where the op at the cursor is, for `index_of` and `jump`.
+    #[inline(always)]
+    pub(in crate::interp) fn place(&self) -> *const Op {
+        self.op
+    }
+
+    /// The index of the op at `place`.
+    #[inline(always)]
+    pub(in crate::interp) fn index_of(&self, place: *const Op) -> usize {
+        (place.addr() - self.first.addr()) / size_of::<Op>()
+    }
+
+    /// The index of the op at the cursor.
+    #[inline(always)]
+    pub(in crate::interp) fn index(&self) -> usize {
+        self.index_of(self.op)
+    }
+
+    /// The index of the op the next `advance` steps to.
+    #[inline(always)]
+    pub(in crate::interp) fn next_index(&self) -> usize {
+        self.index_of(self.op.wrapping_add(1))
+    }
+}
+
+impl Code {
     /// The location in effect at `op`: the last one set at or before it, if any.
     pub(in crate::interp) fn loc_at(&self, op: usize) -> Option<(u32, u32, u32)> {
         let n = self.loc_marks.partition_point(|&(at, _)| at as usize <= op);
@@ -453,11 +563,34 @@ impl Code {
         Some(self.locs[loc as usize])
     }
 
-    /// The registers that take the results of the call at `op` (an `Op::Call`, or an
-    /// `Op::Ir` running a call instruction of `func`).
+    /// The register of the IR value numbered `value`.
+    pub(in crate::interp) fn value_reg(&self, value: u32) -> u32 {
+        self.value_regs
+            .get(value as usize)
+            .copied()
+            .unwrap_or(value)
+    }
+
+    /// The op at the host address `address`, when one starts there.
+    pub(in crate::interp) fn op_at(&self, address: u64) -> Option<usize> {
+        let from = address.checked_sub(self.ops.as_ptr().addr() as u64)?;
+        let size = size_of::<Op>() as u64;
+        let op = (from / size) as usize;
+
+        (from % size == 0 && op < self.ops.len()).then_some(op)
+    }
+
+    /// The registers that take the results of the call at `op` (an `Op::Call` or
+    /// `Op::CallPointer`, or an `Op::Ir` running a call instruction of `func`).
     pub(in crate::interp) fn call_results(&self, func: &ir::Func, op: usize) -> Vec<u32> {
         match self.ops[op] {
             Op::Call {
+                at,
+                nargs,
+                nrets,
+                ..
+            }
+            | Op::CallPointer {
                 at,
                 nargs,
                 nrets,
@@ -471,7 +604,7 @@ impl Code {
                 inst,
                 ..
             } => match &func.blocks[block as usize].insts[inst as usize] {
-                Inst::Call(call) => call.results.iter().map(|r| r.0).collect(),
+                Inst::Call(call) => call.results.iter().map(|r| self.value_reg(r.0)).collect(),
                 _ => unreachable!("a frame suspends in a call"),
             },
             _ => unreachable!("a frame suspends in a call"),

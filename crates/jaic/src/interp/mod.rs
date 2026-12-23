@@ -3,11 +3,178 @@
 //!
 //! Memory is real: pointers are host addresses, globals and stack slots live
 //! in host allocations, and foreign procedures are called natively (or
-//! through `Host` shims where no dynamic linker exists, e.g. wasm). Procedure
-//! values are tagged non-canonical addresses that only the interpreter can
-//! call, except `#c_call` procedures under native linking, whose values are
-//! C-callable thunks (`native/callbacks.rs`).
+//! through `Host` shims where no dynamic linker exists, e.g. wasm). Where native
+//! code can reach them (native linking on x86-64 and arm64), procedure values
+//! are stubs native code can call (`native/callbacks.rs`); elsewhere they are
+//! tagged non-canonical addresses that only the interpreter can call.
+//!
+//! The interpreter (`crates/jaic/src/interp`) runs IR: `#run` and other compile-time code, `jaic -interp` programs, and the browser playground. Memory is real host memory. Foreign procedures are called natively (`native.rs`) or through a `Host` shim where there is no dynamic linker (wasm).
+//!
+//! ```sh
+//! jaic file.jai -interp -- a b     # main gets argc/argv: [file.jai, a, b]
+//! ```
+//! Arguments between `-` and `--` go to a metaprogram. The program runs in the main file's directory.
+//!
+//! ## Data layout
+//!
+//! `Interp::new(host, layout)` takes the program's `DataLayout`. Compiler reads and writes of program memory (`read_u64`, `read_ptr`, `read_view`, `put_ptr`) go through it. Targets with the host's pointer width and byte order use host addresses. A narrower target (wasm32) runs in an **address window** (`interp/window.rs`): one 3 GiB host region shared by the whole process, where a program address is the offset from the region's base, so a 4-byte pointer holds every address the program can name. The low 64 KiB is never mapped, so null and small integers trap. The next 256 MiB is a pool of 16 read-only slots (16 MiB each) for compile-time constants (`ReadOnlyData`); the rest is the heap, committed 1 MiB at a time with a free list.
+//!
+//! - `Interp::set_host` attaches the window to any host, so `SandboxHost` and a native host see the same addresses. `host_addr`/`program_addr` convert; loads and stores add the base.
+//! - In the 4-byte-pointer window procedure values are `0xE000_0000 | id` (interpreted) and `0xF000_0000 | id` (foreign), outside the heap (`interp/proc_addr.rs`).
+//! - Data the compiler hands to compile-time code (syntax strings, `Compiler` records) must live in the window: use `keep_narrow`, `zeroed_block` and `Interp::keep`, not host allocations.
+//! - A big-endian program's loads, stores and atomics are swapped. The table below says which helper moves which value.
+//!
+//! ## Execution
+//!
+//! `Interp::call` is the entry from the compiler; `run_code` (`interp/code/run.rs`) runs a body.
+//!
+//! ### Code form
+//!
+//! - The IR is shaped for LLVM (every local in a stack slot), so on a procedure's first call `code::build` turns each block into 16-byte `Op`s: slot loads and stores become register ops, constants fold, and compare-and-branch pairs fuse. A 64-bit division or remainder by a non-zero constant is its own op, so it never looks at its type at run time.
+//! - `code/promote.rs` turns scalar slots whose address is never taken into registers; `ir/sink.rs` drops dead local stores and moves the setup of temporaries into the branch that uses them (compiled output gets the same move).
+//! - Registers live on the interpreter stack, so a call allocates nothing.
+//! - Locations are positional: a `Loc` op sets the location of every op after it, and blocks without one inherit from the first block that branches to them.
+//! - The program's last-error value (`GetLastError`, `errno`) is shared with the interpreter and preserved across the interpreter's own system calls.
+//!
+//! ### Traps and limits
+//!
+//! - `debug_break()` stops the program with a runtime error, so a failed `assert` ends it.
+//! - Bounds checks are the `BoundsCheck` intrinsic (pointers and arrays); pointer indexing is never checked.
+//! - `step_budget` counts steps: loop back-edges, calls and `switch` jumps, plus one step for every 1,024 bytes a call hands out, copies or fills (`Host::take_work`, `memcpy`, `memset`), and traps with `execution budget exhausted`. The language server, jailint and the playground set it; `jaic` does too unless `-run_budget 0`.
+//! - String literals and other `read_only` globals live in one page-protected region, so a write traps instead of changing every equal literal.
+//! - A load, store or copy through a pointer into the stack above the running frame traps with `use of stack memory after its procedure returned: read at 0x...`. That memory belongs to procedures that have returned. The check is one comparison per access, so a pointer to a dead frame that a later call has reused is not caught.
+//!
+//! ### Hosts
+//!
+//! `Host::foreign` can implement a foreign symbol itself. `SandboxHost` (`interp/sandbox.rs`) is the browser's operating system: a virtual clock, an in-memory file system over a read-only base, one CPU and the heap. `jaic -interp -os wasm file.jai` runs a program on it natively. The sandbox heap marks freed blocks and a 16-byte guard after every block; loads, stores and the `memcpy`, `memmove`, `memset`, `memcmp`, `strlen`, `strcmp` and `strncmp` stand-ins trap on them as a use after free or heap buffer overflow. The stand-ins check every byte they touch before they run (`Interp::check_libc_access`): the null page, an address no memory has, a write to read-only data, the stack of a procedure that has returned, and the heap guards. The trap is the one an interpreted access gets, with ``(in the call to `strlen`)`` added. Its paths start at `/`; on a Windows host it names a drive's files `/C:/...`, so `C:/a` and `/C:/a` are one file, and `host_path` turns a sandbox path back into the host's.
+//!
+//! The editor compiles one program for every target, so the sandbox also stands in for Windows and Objective-C calls a metaprogram makes. Process creation and shared memory fail with `EPERM` instead of trapping. An unknown call traps with "unavailable".
+//!
+//! To add a call: add a member to the API's enum in `sandbox/symbols.rs` (one place names every symbol; a symbol must not appear in two APIs) and an arm in the area's `*_call`. Arguments arrive as raw `u64`s; report errors through `set_errno` and return -1.
+//!
+//! ### Compile-time code for another target
+//!
+//! `#run` runs on the compiling machine whatever `-os` says, but in a cross build a plain `#run` is compiled for the target; `#run,host` is compiled for this machine by a second compiler, the host twin (`sema/host_twin.rs`).
+//!
+//! A plain `#run` was built against the target's system API, and native calls have to match it:
+//!
+//! - **Windows target on another host**: Win32 file, time and memory calls are answered over real host files (`interp/windows_native.rs`, sharing `interp/windows.rs` with the sandbox).
+//! - **A target whose OS is not the host's**: the C libraries (`c`, `libc`, `m`, `pthread`, `dl`) differ in symbols (`open64`, `stat$INODE64`), records (`struct stat`, `struct dirent`), flags (`O_CREAT` is `0x40` on Linux and `0x200` on macOS), `errno` numbers and system call numbers. `foreign/reach.rs` is the table that decides each procedure:
+//!   - `SAME_IN_EVERY_C_LIBRARY` (memory, strings, numbers every library sizes alike, `getenv`, exit) runs natively everywhere, the Windows C runtime included.
+//!   - Between Linux, Android and macOS, `SAME_IN_POSIX_C_LIBRARIES` (`long` numbers, descriptor reads and writes, `FILE*` streams, path calls such as `mkdir`, `mkdtemp` and `rename`) runs natively too, and `POSIX_RENAMED` maps a name only one library has (`fopen64`, `realpath$DARWIN_EXTSN`) to the other's name for the same procedure.
+//!   - Between the same three, `posix/native.rs` answers in the target's ABI: `errno` (a cell of the program's own, in its numbers), `open` flags, the `stat` family, directories, `strerror` and `sysconf`; clocks (`posix/time.rs`), signal sets and process signals (`posix/signals.rs`), starting and waiting for processes (`posix/process.rs`), mapped memory (`posix/memory.rs`), and locks, semaphores, thread keys and attributes (`threads/posix_sync.rs`). Around every native call of the target's C library the program's `errno` is handed to the host's and taken back (`last_error::translate_next`).
+//!   - A Windows host answers a POSIX target's clock, calendar, sleeping, environment, mapped memory, process id and output (`HostCall`, `foreign/answers/windows_host.rs`), not files or processes. No host starts processes for a Windows target.
+//!   - Everything else (`uname`, `mremap`, `sigaction`, a Windows C runtime `fopen`) is refused with an `unavailable` error naming the call.
+//!
+//!   Other libraries (libclang, a framework, a program's own `#library`) keep their native lookup.
+//!
+//! The per-OS numbers and records live in `interp/posix.rs` and `interp/posix/records.rs`, shared with the sandbox's libc, which answers macOS programs in Darwin's flags and error numbers the same way. Values pass between the two ABIs as neutral ones: an `Open` for open flags, Linux numbers for errors. `posix/tests.rs` compiles the stdlib's generated POSIX declarations for every target and asserts each table value, so a table that drifts from the declarations fails there.
+//!
+//! To answer another call: add it to its family's enum (`PosixFn` in `posix/native.rs` names them) and to `POSIX_ANSWERED` (or, for a Windows host, to `HostCall`), and the constants or record it needs to `PosixAbi` or `records.rs` with an assertion in `posix/tests.rs`. Only a procedure whose arguments, results and effects mean the same in both libraries belongs in a `SAME_IN_*` list or `POSIX_RENAMED`.
+//!
+//! ### Native foreign calls
+//!
+//! Every call in `native.rs` goes through one C prototype with 8 integer and 8 `double` register arguments plus 16 stack slots. Arguments are classified with `jaic::abi` (shared with `jaic-llvm`).
+//!
+//! - A foreign procedure's call plan (`native::Plan`, kept in `ForeignPlan`) is made on its first call: the C ABI classification of its result and aggregate arguments, its scheduling kind and, on macOS, whether the callee needs the main thread. Later calls only marshal arguments. `foreign_flags` also records once per symbol whether `call_foreign` must look at its name (thread, process-ending and executable-path calls: `is_special`), so an ordinary C call does no name matching, and a `Host` whose `answers_foreign` is false (`NativeHost`) is not asked. A call whose arguments and result are all scalars that fit the registers (`Plan::scalar`) skips the stack slots and takes `register_call`. Change how a signature is classified in `Plan::new`, not in the call path; `native::call` makes a throwaway plan for calls through a procedure pointer.
+//! - A procedure's value is the address of a stub made at run time (`native/stubs.rs`), with the procedure's own ABI: the platform's C one for `#c_call`, and otherwise the Jai one, context pointer first, as native builds pass it. So an interpreted program can hand any procedure to a library: in a struct, in the context's allocator, or as an argument, to be called from any thread. Stubs come in blocks of 4096 as they are needed and are never unmapped; a finished interpreter's stubs are reused. A block is written, then made executable, so no page is writable and executable at once. A variadic `#c_call` procedure, or one passing a `long double` wider than `float64`, cannot be run for native code: passing it to a foreign procedure is a runtime error naming it, and a call of one stored in memory ends the run with its name.
+//! - A library's procedure that the interpreted program calls is called by the same rules (`native.rs`; `native/jai.rs` for a Jai-convention one with several results).
+//! - On macOS `jaic` parks the main thread and runs the compiler on a 1 GiB worker. Foreign calls into a system framework, the Objective-C runtime or a library that links one of them or a UI framework (`AppKit`, `Cocoa`, `UIKit`, `Carbon`, `WebKit`, `MetalKit`) go to the main thread; libc calls and other libraries stay on the worker, so a callback from them can park its fiber.
+//! - A fault in native code is caught and reported.
+//!
+//! ### Threads
+//!
+//! Programs using `Thread` run on a cooperative scheduler, chosen by `Host::cooperative_threads()`. Thread slots and handles, mutexes and condition queues share one model (`interp/thread_sync.rs`); the schedulers differ only in how a blocked thread gives up its turn.
+//!
+//! A thread's slot is free again once the thread has finished and its handle is gone (`pthread_join`, `pthread_detach`, `CloseHandle`). A handle is the slot plus one with the slot's generation in the high 32 bits, so one kept past that is rejected (`EINVAL`) instead of naming the thread that took the slot. A mutex held by a thread that ended stays held, by nobody; `Mutexes` tracks what each thread owns, so ending a thread costs what it held. Compile-time code cannot suspend, so the inline scheduler's tests run a program (`threads_inline_tests.rs`) where the native ones use `#assert`.
+//!
+//! - **Native** (`threads.rs`): several OS threads exist but only the one holding the baton runs interpreted code. Callbacks from foreign threads are adopted into a scheduler slot and may block like a Jai thread.
+//! - **Win32** (`threads/win32.rs`): `CreateThread`, `WaitFor*`, critical sections and friends map onto the same scheduler.
+//! - **Inline** (`threads_inline.rs`, wasm): all threads take turns on one host thread; a thread that must wait suspends with a `Suspended` trap and its frames save themselves.
+//! - `compare_and_swap` carries the operand width as a fourth argument.
+//!
+//! Known host semaphore waits give up the native baton before entering C, so a runnable peer can supply the signal without waiting for the short-call grace. The host SDK address, a core system-library binding and the actual loader provider must match (`native/waits.rs`): the Mach header belonging to the already loaded kernel-library handle on macOS, or the already loaded libc link map on glibc Linux. Other loader providers retain the conservative policy; proofs are prepared once before native guest execution, so classification does not alter a guest’s pending loader error. A user library with the same symbol spelling and opaque calls retain the existing timed-steal policy. Fork calls retain exclusive execution. Arguments and the caller’s execution state stay parked until it reacquires the baton, including on a native error return. A nested C callback reacquires normally; returning from it to C resumes the conservative short-call policy.
+//!
+//! Thread groups notify the selected worker and stealing peers when work becomes available. Appending to a queue only publishes its entry: completed queues have no semaphore waiter, so they do not post notifications. `get_completed_work` polls those queues; the internal `wait_until_idle` uses the group’s outstanding-work condition. Keep these wake policies in `stdlib/internal/thread/group.jai` when changing queue ownership. The public counting `Semaphore` and available-work broadcasts retain their existing behavior.
+//!
+//! ### Fibers
+//!
+//! `fiber_init`, `fiber_switch` and `fiber_free` start a procedure on its own stack and switch between stacks (fibers).
+//!
+//! ## Changing the interpreter
+//!
+//! - New IR instruction: add it to `inst_vals` in `ir/analysis.rs` (definitions and uses; a missing use lets a needed definition be dropped), then translate it to an `Op` or fall back to `Op::Ir`.
+//! - New op: keep `Op` at 16 bytes. An op that folds a register away calls `fold`; one reading an uncounted register adds to `uses`.
+//! - Native call shapes: `call_as` in `native.rs` and `native/jai.rs` call what `native/callbacks.rs` receives, and must stay mirror images. A change to how a backend returns Jai results shows up in `Compiler::result_in_memory`.
+//! - Threads: anything touching `Interp` from a thread holds the baton; never hold the `Shared` lock across a native call. A new blocking primitive needs a `Block` variant and a case in `Sched::expire_waits`.
+//! - Extend known native waits only with host SDK identity checks and a system-library binding; keep unknown calls conservative. Preserve caller identity before handing the baton on, and cover no-peer, cancellation, native return values and nested callbacks.
+//! - New compiler operation: an `Operation` in `build/public_api/mod.rs`, a handler, the engine call in `build/engine.rs`, and a bodiless `#compiler` declaration in `stdlib/Compiler`.
+//! - Writing a global from the compiler: use `initialize_global`; a plain write into a `read_only` global faults. New ways to write memory call `check_writable`, and new ways to read it call `check_readable`.
+//! - x86-64 on an arm64 Mac: `cargo build -p jaic-cli --no-default-features --target x86_64-apple-darwin`, run with `arch -x86_64`.
+//!
+//! ## Limits and profiling
+//!
+//! - `STACK_SIZE` (32 MiB) and `MAX_DEPTH` (20,000 frames) in `interp/mod.rs`; thread and fiber sizes in `threads.rs`, `fibers.rs`. They hold in the browser too, whose own stack is much smaller: calls deeper than `HOST_CALLS` are unwound into saved frames, as a suspending thread's are (`Interp::unwinding`).
+//! - `-profile` counts calls, blocks and instructions per procedure; `-coverage` writes line counts at exit.
+//!
+//! ## Related code and tests
+//!
+//! `ir`, `build.rs`, the platform's dynamic loader, `stdlib/Thread/`, `stdlib/Atomics/`. Tests: `tests/compiler/regressions/threads-*.jai`, `tests/compiler/native/fibers/`, `crates/jaic-cli/tests/{cli,native}.rs`.
+//!
+//! Compile-time code, `jaic -interp` and the playground see program memory as the target lays it out: the target's pointer width, byte order and record layouts, from its `DataLayout`. The table below says which part of the interpreter owns each of those facts, so a new path that touches program memory knows which helper to use.
+//!
+//! Program memory is host memory that holds the target's bytes. Three facts can differ from the host:
+//!
+//! | Fact | Where it is handled |
+//! |---|---|
+//! | Address width | `AddressMap` (`interp/addresses.rs`), made by the address window (`interp/window.rs`): a 2- or 4-byte program address is an offset into one host region and wraps at its own width |
+//! | Byte order | `Interp::in_register_order` swaps every interpreted load and store; `DataLayout::read_*`/`write_*` swap the compiler's own reads and writes |
+//! | Record layout | `DataLayout::pack` and the program's own types; never hard-coded offsets |
+//!
+//! A program whose memory differs from the compiler's in any of them (`DataLayout::is_foreign_memory`) never calls native C: its foreign calls go to the sandbox host's emulated library, and plain `#run` stays on the target compiler instead of the host twin.
+//!
+//! ## The address map
+//!
+//! `AddressMap` is the one owner of how a program address relates to host memory. It is `Copy`; the interpreter keeps one (`Interp::addresses`) and hands it to whatever else reaches program memory.
+//!
+//! | Method | What it does |
+//! |---|---|
+//! | `host(addr)` / `program(host)` | program address to host address and back (`Interp::host_addr`, `program_addr` call these) |
+//! | `offset(addr, off)` | pointer arithmetic, wrapping at the pointer width |
+//! | `int_ty(ty)` | the register type of an IR type: `Ptr` is the integer of the pointer width, so integer casts to pointers and pointer compares wrap and mask like the native program's |
+//! | `reported(host)` | the address a fault names: the program's when `host` is in its space |
+//! | `never_wraps(off)` | whether lowering may fold a constant offset into a frame or global address |
+//! | `data_limit()`, `pointer_size()` | where procedure values start, and the width `proc_addr` encodes them at |
+//!
+//! With host-sized pointers the map is `AddressMap::HOST` (base 0, nothing wraps before 64 bits). Byte order is not the map's: it stays in `DataLayout` and `Interp::in_register_order`.
+//!
+//! Every path that moves a value between the host and program memory goes through one of these, by who is moving it:
+//!
+//! - **Interpreted code.** `Interp::load`/`store` and the frame accessors in `code/run.rs` take a program address, map it with `AddressMap::host` and swap. Lowering (`code/build.rs`) turns every `Ptr` in an instruction into `int_ty(Ptr)`, and on a narrow target a pointer add becomes an add at that width. A fault caught by the guard is reported through `AddressMap::reported`, as is a crash inside a foreign call (`crash.rs`). A frame slot of type `Ptr` is accessed at the target's pointer width. Atomics (`interp/atomics.rs`) swap too: exchange, compare-exchange and the bitwise operations work on swapped operands directly; add and subtract on swapped memory run as a compare-exchange loop.
+//! - **The compiler.** `Interp::read_*`/`put_*`, `peek`/`poke` and the freezer read and write with the target `DataLayout`. The freezer asks `Interp::is_integer_address` whether a pointer can name compile-time memory at all: on a narrow target, values below the window's first offset or past its span are integers cast to pointers (`SIG_ERR`, registry roots).
+//! - **The emulated C library.** Stand-ins in `interp/sandbox` reach memory only through `sandbox/guest.rs`. A call runs inside `guest::with_memory`, which sets the program's `AddressMap` and `DataLayout` for that call. `read_word`/`write_word` move pointers, `read_size`/`write_size` move `size_t`, and `read_uint`/`write_uint` move a field of any width in the program's byte order.
+//! - **Records the library fills.** `struct stat`, `struct tm` and `struct timespec` are member lists placed with `DataLayout::pack` (`posix/records.rs`, `sandbox/time.rs`), so one list serves every CPU whose C library declares the record the same way; the alignment of a 64-bit field on i686 and armv7 comes from the layout. A C `long` is `guest::layout().c.long` bytes, and a time field `layout().c.time_long` bytes (8 on wasm).
+//! - **Addresses the interpreter hands out.** Anything the program gets a pointer to (a `setlocale` result, an allocation, a mapping) lives in program memory: `SandboxHost::alloc` and the window's page allocator. A host static's address is not a program address on a narrow target.
+//! - **Mappings.** `mmap`, `mprotect` and `munmap` reserve and commit host pages through `interp/host_pages.rs` on every host, or take pages from the window. Unmapping part of a mapping decommits that part; the reservation is released with the last part.
+//!
+//! ## Changing the memory model
+//!
+//! - New libc stand-in: read and write through `guest`; use `write_word` for pointers and `write_size` for `size_t`, never `write_u64` for them.
+//! - New filled record: add its member list to `posix/records.rs` and pick it by OS and CPU in the matching `*_members` function (`stat_members`); check it against the stdlib's declaration for every CPU (the unit test there compares record sizes).
+//! - New time64 entry point of a 32-bit C library (`__clock_gettime64` and friends): alias it in `sandbox/symbols.rs` to the call it stands for.
+//! - New interpreted memory access (an intrinsic that writes memory): go through `Interp::store` or call `in_register_order` yourself.
+//! - New way to make or show an address (an op, a host call returning a pointer, an error naming an address): go through `AddressMap`; never add the window base or mask by hand.
+//! - New target: if its record layouts follow an existing list, nothing changes here; otherwise add a list.
+//!
+//! ## Settings
+//!
+//! None. Everything follows `Options::layout`, chosen by `Target::data_layout`.
+//!
+//! ## Related code
+//!
+//! `crate::layout::DataLayout`, `interp/addresses.rs`, `interp/window.rs`, `interp/host_pages.rs`, `interp/sandbox/guest.rs`, `interp/atomics.rs`. Tests: `crates/jaic-cli/tests/n_bit_targets.rs` runs programs for i686, armv7, wasm32, s390x and powerpc64 in the interpreter; `crates/jaic/src/interp/sandbox/tests.rs` checks the records byte by byte.
 
+mod asm;
 mod atomics;
 mod code;
 mod compile_calls;
@@ -19,9 +186,12 @@ mod errno;
 pub use calls::CLOSED;
 #[cfg(not(target_arch = "wasm32"))]
 pub use crash::CRASH_STATUS;
+pub use spent::compile_time_spent;
 mod addresses;
 mod arith;
 mod calls;
+#[cfg(windows)]
+mod console_out;
 #[cfg(test)]
 mod contention_tests;
 mod debug;
@@ -46,6 +216,12 @@ mod intrinsics;
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 pub mod native_frame;
+pub mod processor;
+#[cfg(all(
+    any(unix, windows),
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+mod shadow;
 use intrinsics::wide_int_is_fast;
 mod ir_fallback;
 mod lanes;
@@ -53,16 +229,23 @@ mod last_error;
 pub mod line_cover;
 mod memory;
 mod native;
+#[cfg(windows)]
+pub(crate) use native::archive_has_no_dll;
 pub mod note_watch;
+pub(crate) mod opened;
 mod platform;
+pub mod portability;
 mod posix;
 mod probe;
 mod proc_addr;
 mod process;
+#[cfg(any(unix, windows))]
+mod processors;
 pub mod profile;
 mod read_only;
 mod rets;
 mod sandbox;
+pub(crate) mod spent;
 mod thread_sync;
 #[cfg(not(target_arch = "wasm32"))]
 mod threads;
@@ -74,9 +257,11 @@ mod window;
 mod windows;
 mod windows_memory;
 mod windows_native;
+#[cfg(unix)]
+mod windows_system;
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicU64, Ordering};
 
+pub use foreign::checkout_build_hint;
 pub use heap_arena::has_heap_arena;
 #[cfg(target_os = "macos")]
 pub use native::main_thread;
@@ -85,6 +270,13 @@ pub use native::{
     set_library_dirs, set_missing_libraries,
 };
 pub use sandbox::{SandboxHost, SharedHost};
+
+/// The machine's name for `path` as compile-time code spells it: a POSIX program or a sandbox on a
+/// Windows host names the files of drive `C:` `/C:/...`, which the host's file calls do not take.
+pub(crate) fn host_path(path: &str) -> std::path::PathBuf {
+    sandbox::host_path(path).into_owned()
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 pub use threads::DEADLOCK_GRACE;
 
@@ -113,7 +305,16 @@ pub const FOREIGN_TAG: u64 = 0xFEEE_0000_0000_0000;
 const TAG_MASK: u64 = 0xFFFF_0000_0000_0000;
 
 const STACK_SIZE: usize = 32 << 20;
+
+/// Words a partly committed value stack commits at a time.
+const VALUE_STEP_WORDS: usize = (16 << 10) / 8;
 const MAX_DEPTH: usize = 20_000;
+
+/// How many calls of a browser build may be on the host's stack before they are unwound into
+/// saved frames ([`Interp::unwinding`]). A call takes some of the JavaScript engine's own stack, whose
+/// size a module can neither set nor ask for. This is no limit of the program, only how often its calls
+/// are unwound.
+const HOST_CALLS: usize = 128;
 
 /// Word `i` of a call's arguments (or of an incoming stack area), or 0 when the call passed fewer.
 ///
@@ -130,22 +331,6 @@ type Res<T> = std::result::Result<T, Trap>;
 /// A running procedure and the location it was called from (`Interp::calls`).
 type Call = (FuncId, Option<(u32, u32, u32)>);
 
-/// Nanoseconds spent inside outermost compile-time calls (`#run`, metaprograms, macros),
-/// summed over every interpreter; `-timings_raw` reports it as the `interp` phase.
-static COMPILE_TIME_NANOS: AtomicU64 = AtomicU64::new(0);
-
-static COMPILE_TIME_CALLS: AtomicU64 = AtomicU64::new(0);
-
-/// Wall time compile-time code has spent running so far and how many outermost calls that
-/// took. It includes any compilation the code itself triggers (a metaprogram building a
-/// workspace), so it overlaps `front end`.
-pub fn compile_time_spent() -> (std::time::Duration, u64) {
-    (
-        std::time::Duration::from_nanos(COMPILE_TIME_NANOS.load(Ordering::Relaxed)),
-        COMPILE_TIME_CALLS.load(Ordering::Relaxed),
-    )
-}
-
 /// A code `compiler_get_code` made.
 pub struct MadeCode {
     /// Index into `Interp::codes`.
@@ -154,8 +339,6 @@ pub struct MadeCode {
     pub scope_from: usize,
     /// The text its spans point into, until the compiler adopts it.
     pub source: std::sync::Arc<str>,
-    /// Every value its conversion read: a repeated run that reads the same makes the same code.
-    pub fingerprint: Box<[u8]>,
 }
 
 /// The compile-time interpreter: runs IR procedures against a simulated address space, sending
@@ -181,6 +364,9 @@ pub struct Interp {
     stack: ValueStack,
     sp: u64,
     globals: Vec<Option<GlobalMem>>,
+    /// The writable globals in `globals` that are not scratch: what one run can leave to the
+    /// next (`state_changed`).
+    state: Vec<GlobalId>,
     /// start address -> (end, global) for address lookups.
     ranges: BTreeMap<u64, (u64, GlobalId)>,
     /// Where the `read_only` globals live: memory interpreted code may not write.
@@ -198,14 +384,16 @@ pub struct Interp {
     /// What the run in progress did that a cached module could not replay (`unit_events`).
     pub unit_events: unit_events::UnitEvents,
     /// How each foreign procedure is called, made on its first native call.
-    foreign_plans: Vec<Option<std::sync::Arc<foreign::ForeignPlan>>>,
+    foreign_plans: Vec<Option<foreign::ForeignPlan>>,
     /// How many of the program's libraries `load_required_libraries` has looked at.
     libraries_loaded: usize,
     libraries: HashMap<usize, Result<Option<native::Library>, String>>,
     windows: windows_native::NativeWindows,
-    /// What compile-time calls to the C library of another POSIX OS than the host's keep.
-    #[cfg(unix)]
-    posix: posix::native::NativePosix,
+    /// What compile-time calls to the C library of another OS than the host's keep.
+    #[cfg(any(unix, windows))]
+    foreign_host: foreign::HostState,
+    /// What plain `#run`s call that not every machine can.
+    pub(crate) run_calls: portability::RunCalls,
     /// `#compiler` procedures handled by the compiler, indexed by `FuncId` (checked on every call).
     pub hooks: Vec<Option<Hook>>,
     pub(crate) public_bindings: Vec<crate::build::public_api::Binding>,
@@ -225,6 +413,9 @@ pub struct Interp {
     trace_loc: Option<Option<(u32, u32, u32)>>,
     /// True while evaluating compile-time code (`#compile_time`).
     pub compile_time: bool,
+    /// The processor the compile-time code running now describes; `None` while it asks the
+    /// real one (a `#run,host`, or a target of `native`).
+    pub described: Option<processor::Processor>,
     /// The executable `jaic` would write for the program `jaic -interp` is running: what the
     /// program's own executable-path queries return (not `jaic`'s path), so paths relative to
     /// the executable (`../assets`) work the same in both. `None`: no substitution.
@@ -238,6 +429,8 @@ pub struct Interp {
     /// The table `get_type_table()` gives compile-time code: address and count of descriptor
     /// pointers, kept in program memory (earlier ones stay for runs still using them).
     pub ct_type_table: (u64, u64),
+    /// The compiler has just made `ct_type_table` for the call that waits for it, which runs again.
+    type_table_made: bool,
     /// `compiler_set_type_info_flags` calls (type descriptor global, flags) not applied yet.
     pub pending_type_flags: Vec<(GlobalId, u32)>,
     /// This interpreter belongs to a host twin. A `Compiler`-module operation that reads or
@@ -245,44 +438,57 @@ pub struct Interp {
     /// `twin_declined` and traps, so the run is repeated on the target compiler.
     pub in_host_twin: bool,
     pub twin_declined: bool,
-    /// Declaration of each struct whose descriptor exists: file path, line, column
-    /// (`compiler_get_struct_location`).
-    pub struct_locations: crate::fxhash::HashMap<GlobalId, (std::sync::Arc<str>, i64, i64)>,
+    /// Declaration of each struct whose descriptor exists: its file and the offset in it, which
+    /// `compiler_get_struct_location` makes a line and column of.
+    pub struct_locations:
+        crate::fxhash::HashMap<GlobalId, (std::sync::Arc<crate::source::SourceFile>, u32)>,
     /// Workspace registry for the `Compiler` module, when the embedder has one. Not an owner:
     /// the registry owns compilers (and an observer's kept ones) that point back here, so the
     /// embedder that created it holds the only strong handle.
     workspaces_ref: Option<crate::shared::WeakShared<crate::build::Workspaces>>,
+    /// Where the files compile-time code opens are noted, when the build lists them (`-deps`).
+    opened: Option<opened::OpenedFiles>,
     /// Bodies of the compiler's `Code` values, by `CodeId`.
     pub codes: Vec<std::sync::Arc<crate::ast::CodeBody>>,
+    /// For the body of a `for` over a `for_expansion`, by `CodeId`: what the loop calls `it`.
+    /// The expansion cannot see the renaming otherwise (`jaic_loop_variable`).
+    pub loop_variables: HashMap<usize, crate::intern::Sym>,
+    /// The files the compiler has loaded, for `jaic_loaded_source`. Set when a program
+    /// declares that procedure.
+    pub sources: Option<crate::source::SourceMap>,
     /// Codes made by compile-time code (`compiler_get_code`). The compiler adopts them lazily.
     pub made_codes: Vec<MadeCode>,
     /// Data globals made by `register_data_global` that the compiler has not yet bound to a global
     /// with `adopt_data_global`.
     pub pending_data_globals: Vec<PendingDataGlobal>,
     data_segment_tags: HashMap<GlobalId, u16>,
-    /// The codes the current compile-time run made, in order, and how many of them its
-    /// current attempt has made again: a repeated run (`export_request`) replays the earlier
-    /// attempt, so its `compiler_get_code` calls give the codes the earlier one got.
-    pub run_codes: (Vec<usize>, usize),
     /// Codes handed to `compiler_get_nodes`, newest last: the scopes a made code without
     /// its own scope falls back on for names its insertion site does not have.
     pub nodes_codes: Vec<usize>,
-    /// Observable effects so far: output, foreign calls, workspace changes. A compile-time
-    /// run is repeated (to serve `export_request`) only while this has not changed.
+    /// Observable effects so far: output, foreign calls, workspace changes. A run that made
+    /// any cannot be answered from an earlier one.
     pub effects: u64,
     /// Reads of what is outside the program and not a foreign call: the clock, the compiler's
     /// own state. A run that made any cannot be answered from an earlier one.
     pub ambient: u64,
-    /// `effects` when the current compile-time run started; `None` outside one.
-    pub run_effects: Option<u64>,
+    /// A compile-time run is going on.
+    pub in_run: bool,
     /// The procedures the running program registered with `atexit`, first registered first.
     exit_hooks: Vec<FuncId>,
-    /// Set with a trap when `compiler_get_nodes` needs the compiler to export a code with
-    /// resolved names and types (the compiler does, then runs the code again).
-    pub export_request: Option<usize>,
+    /// Set with a trap when `compiler_get_nodes` waits for the compiler to export a code with
+    /// resolved names and types.
+    export_request: Option<usize>,
+    /// How many times runs have waited for an export (`Run_Directive_Report.num_stalls`).
+    pub export_waits: u64,
+    /// The compiler's answer for the resumed call: the root record and node records, or
+    /// `None` when it had none to give. Each call gets nodes of its own, which it may edit.
+    pub code_export: Option<Option<(i64, Vec<i64>)>>,
     /// The function a trap found without a body (the compiler may lower it and run again).
     pub missing_func: Option<FuncId>,
     defer_missing_bodies: bool,
+    /// By file index, the files whose procedures compile-time code may not enter (an untrusted
+    /// workspace's own); empty when none are refused.
+    refused_files: Vec<bool>,
     callable_request: Option<(FuncId, bool)>,
     /// The `#dynamic_specialize` site and argument address compile-time code waits at, and then
     /// the `Type` the compiler answered with, for the instruction to return when it runs again.
@@ -290,12 +496,7 @@ pub struct Interp {
     specialized: Option<u64>,
     inspected_callables: crate::fxhash::HashSet<FuncId>,
     ready_callables: crate::fxhash::HashSet<FuncId>,
-    /// Those typed exports (root record, node records), by code index, in the order the
-    /// run asks for them: each `compiler_get_nodes` call gets nodes of its own, which it may
-    /// edit. `code_export_cursor` counts the ones this run took; it starts over on each run.
-    pub code_exports: HashMap<usize, Vec<(i64, Vec<i64>)>>,
-    pub code_export_cursor: HashMap<usize, usize>,
-    /// Set in the child process after compile-time code calls `fork`.
+    /// Set in the child process after compile-time code forks.
     forked_child: bool,
     /// Stack trace node data per procedure (`Stack_Trace_Procedure_Info`), built on first call.
     /// `Stack_Trace_Procedure_Info` addresses by `FuncId` (0 = not made yet).
@@ -307,23 +508,30 @@ pub struct Interp {
     /// Threads of the running program and the gate C callbacks enter through: made by the
     /// first thread, lock or thunk (`threads::Shared`).
     native: platform::NativeState,
-    /// Raised while a thread waits for the baton. The running thread offers it at its next
-    /// step (`tick`), so only a program with a second interpreted thread pays for a check at
-    /// each block (`multi`).
+    /// Raised while a thread waits for the baton, and for good once the program has threads of
+    /// its own. The running thread offers it at its next step (`tick`), so a program with one
+    /// thread pays one load there.
     baton_wanted: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    /// Basic blocks run since the last preemption check (`threads::preempt`).
     /// Threads of the running program when the host schedules them cooperatively.
     isched: Option<Box<threads_inline::InlineSched>>,
     /// More than one thread exists: `run` offers the baton to the others now and then.
     multi: bool,
+    /// Set with `multi` where threads are cooperative: they switch between blocks, so blocks
+    /// are watched.
+    block_preempt: bool,
     /// `Interp::call`s (and C callbacks) running: the sandbox scheduler switches threads only
     /// in the outermost one, where every Rust frame of a thread is resumable.
     call_nesting: u32,
     /// While a thread suspends (`TrapKind::Suspended`): the op where the innermost `run_code`
     /// stopped, for `exec` to save.
     suspend_at: Option<usize>,
+    /// The `depth` at which the host's stack was last empty of interpreted calls.
+    host_floor: usize,
     /// The frames of the suspending thread saved so far, innermost first.
     captured: Vec<threads_inline::SuspFrame>,
+    /// The fiber the next `fiber_switch` goes to instead of the one it names: it is waiting for
+    /// the compiler's answer (`fibers.rs`).
+    fiber_resume: Option<u64>,
     /// Steps left to run before execution traps (editors bound compile-time code).
     pub step_budget: Option<u64>,
     /// When set, each top-level compile-time evaluation starts with this many steps in
@@ -363,6 +571,12 @@ pub struct Interp {
         any(target_arch = "x86_64", target_arch = "aarch64")
     ))]
     fiber_trap: Option<Trap>,
+    /// What a fiber panicked with, for that context to go on panicking with.
+    #[cfg(all(
+        any(unix, windows),
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    ))]
+    fiber_panic: Option<Box<dyn std::any::Any + Send>>,
     /// `release_code` ran: no code runs anymore.
     closed: bool,
     /// Calls asked of the interpreter after it was closed, each of which trapped.
@@ -394,11 +608,13 @@ impl Interp {
     /// Reach the `Compiler` module through `workspaces` without keeping it alive.
     pub fn link_workspaces(&mut self, workspaces: &crate::build::SharedWorkspaces) {
         self.workspaces_ref = Some(crate::shared::Shared::downgrade(workspaces));
+        self.opened.clone_from(&workspaces.borrow().opened_files);
     }
 
     /// Cut the link to the workspace registry.
     pub fn unlink_workspaces(&mut self) {
         self.workspaces_ref = None;
+        self.opened = None;
     }
 
     /// An interpreter that runs on this machine's own services.
@@ -514,6 +730,7 @@ impl Interp {
             stack: ValueStack::default(),
             sp: 0,
             globals: Vec::new(),
+            state: Vec::new(),
             ranges: BTreeMap::new(),
             read_only,
             frames: Vec::new(),
@@ -521,8 +738,9 @@ impl Interp {
             foreign_addrs: Vec::new(),
             libraries: HashMap::default(),
             windows: windows_native::NativeWindows::default(),
-            #[cfg(unix)]
-            posix: posix::native::NativePosix::default(),
+            #[cfg(any(unix, windows))]
+            foreign_host: foreign::HostState::default(),
+            run_calls: portability::RunCalls::default(),
             hooks: Vec::new(),
             public_bindings: Vec::new(),
             public_api_state: crate::build::public_api::State::default(),
@@ -534,6 +752,7 @@ impl Interp {
             loc: None,
             trace_loc: None,
             compile_time: true,
+            described: None,
             foreign_flags: Vec::new(),
             unit_events: unit_events::UnitEvents::default(),
             foreign_plans: Vec::new(),
@@ -542,31 +761,35 @@ impl Interp {
             run_arguments: Vec::new(),
             run_command_line: None,
             ct_type_table: (0, 0),
+            type_table_made: false,
             pending_type_flags: Vec::new(),
             in_host_twin: false,
             twin_declined: false,
             struct_locations: crate::fxhash::HashMap::default(),
             workspaces_ref: None,
+            opened: None,
             codes: Vec::new(),
+            loop_variables: HashMap::default(),
+            sources: None,
             made_codes: Vec::new(),
             pending_data_globals: Vec::new(),
             data_segment_tags: HashMap::default(),
-            run_codes: (Vec::new(), 0),
             nodes_codes: Vec::new(),
             effects: 0,
             ambient: 0,
-            run_effects: None,
+            in_run: false,
             exit_hooks: Vec::new(),
             export_request: None,
+            export_waits: 0,
+            code_export: None,
             missing_func: None,
             defer_missing_bodies: false,
+            refused_files: Vec::new(),
             callable_request: None,
             specialize_request: None,
             specialized: None,
             inspected_callables: crate::fxhash::HashSet::default(),
             ready_callables: crate::fxhash::HashSet::default(),
-            code_exports: HashMap::default(),
-            code_export_cursor: HashMap::default(),
             forked_child: false,
             trace_infos: Vec::new(),
             quiet: crate::stack_trace::QuietCache::default(),
@@ -575,9 +798,12 @@ impl Interp {
             native: platform::NativeState::default(),
             isched: None,
             multi: false,
+            block_preempt: false,
             call_nesting: 0,
             suspend_at: None,
+            host_floor: 0,
             captured: Vec::new(),
+            fiber_resume: None,
             step_budget: None,
             eval_steps: None,
             nested_eval: false,
@@ -598,6 +824,11 @@ impl Interp {
                 any(target_arch = "x86_64", target_arch = "aarch64")
             ))]
             fiber_trap: None,
+            #[cfg(all(
+                any(unix, windows),
+                any(target_arch = "x86_64", target_arch = "aarch64")
+            ))]
+            fiber_panic: None,
             closed: false,
             refused_calls: 0,
             lines: line_cover::enabled().then(Default::default),
@@ -654,6 +885,7 @@ impl Interp {
         self.frames = Vec::new();
         self.retired = Vec::new();
         self.globals = Vec::new();
+        self.state = Vec::new();
         self.ranges = BTreeMap::new();
 
         if self.window.is_some() {
@@ -663,6 +895,7 @@ impl Interp {
         }
 
         self.ct_type_table = (0, 0);
+        self.type_table_made = false;
         self.stack = ValueStack::default();
         self.sp = 0;
         #[cfg(all(

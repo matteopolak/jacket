@@ -158,7 +158,11 @@ impl Window {
     /// `size` zeroed bytes aligned to `align` (at most a page), as an offset; `None` when the
     /// window is full or the host cannot back it.
     pub(crate) fn alloc(&self, size: usize, align: usize) -> Option<u64> {
-        let size = size.max(1).checked_next_multiple_of(16)?;
+        // A size within the window keeps the offsets below from overflowing.
+        let size = size
+            .max(1)
+            .checked_next_multiple_of(16)
+            .filter(|&size| size <= self.span)?;
         let align = align.max(16);
         let mut state = self.state.lock().unwrap();
         let reused = state.free.iter().find_map(|(&at, &len)| {
@@ -307,6 +311,7 @@ mod tests {
 
         window.free(a, 64);
         window.free(b, 64);
+        assert!(window.alloc(usize::MAX - 31, 16).is_none());
         assert_eq!(window.alloc(128, 16), Some(a));
     }
 

@@ -14,11 +14,14 @@
     not(any(target_arch = "x86_64", target_arch = "aarch64")),
     allow(dead_code, unused_imports)
 )]
-use crate::abi::{Arch, Passing, Piece, PieceTy};
+use crate::abi::{self, Arch, Passing, Piece, PieceTy};
 use crate::interp::Rets;
-use crate::ir::{Sig, Ty};
+use crate::ir::{AggLayout, Conv, Sig, Ty};
 
 mod callbacks;
+mod jai;
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+mod stubs;
 pub(super) mod waits;
 pub(super) use callbacks::{
     Gate, Reenter, callback_addr, caller, calling_out, release as release_callbacks,
@@ -33,6 +36,14 @@ pub(super) use windows::set_last_error;
 mod plan;
 #[cfg(windows)]
 mod windows_imports;
+
+/// Whether the COFF archive `data` for `machine` names no DLL: a static library of data, as
+/// `Uuid.lib` is, whose symbols are defined in its own objects.
+#[cfg(windows)]
+pub(crate) fn archive_has_no_dll(data: &[u8], machine: u16) -> bool {
+    windows_imports::archive(data, machine).is_ok_and(|archive| archive.providers.is_empty())
+}
+
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 pub(super) use plan::Plan;
 mod words;
@@ -47,7 +58,7 @@ pub(super) struct Library {
 }
 
 /// Directories searched for libraries by name before the system's, set once by the driver
-/// (the third-party libraries `tools/native_libs/build_native_libs.py` builds; see docs/maintainers/tools/native-libs.md).
+/// (the third-party libraries `tools/native_libs/build_native_libs.py` builds; see `tools/native_libs/build_native_libs.py`).
 static LIBRARY_DIRS: std::sync::OnceLock<Vec<std::path::PathBuf>> = std::sync::OnceLock::new();
 
 /// Records the driver's library folders.
@@ -272,27 +283,6 @@ mod syscall_tests {
     }
 }
 
-/// Whether the Linux x86-64 system call in `args` only maps or releases memory, so a sandbox
-/// may make it: anonymous `mmap` (not `MAP_FIXED`), `munmap`, `mremap` (not `MREMAP_FIXED`)
-/// and `madvise`. Allocators built on raw system calls need these to run at all.
-pub(super) fn memory_only_syscall(args: &[u64]) -> bool {
-    const MMAP: u64 = 9;
-    const MUNMAP: u64 = 11;
-    const MREMAP: u64 = 25;
-    const MADVISE: u64 = 28;
-    const MAP_FIXED: u64 = 0x10;
-    const MAP_ANONYMOUS: u64 = 0x20;
-    const MREMAP_FIXED: u64 = 2;
-    let arg = |i: usize| crate::interp::word_or_zero(args, i);
-
-    match arg(0) {
-        MMAP => arg(4) & MAP_ANONYMOUS != 0 && arg(4) & MAP_FIXED == 0,
-        MREMAP => arg(4) & MREMAP_FIXED == 0,
-        MUNMAP | MADVISE => true,
-        _ => false,
-    }
-}
-
 /// Whether the library a program names `name` is the C library (with its math, thread and
 /// loader parts), which every Unix process already has loaded.
 pub(super) fn is_c_library(name: &str, system: bool) -> bool {
@@ -319,12 +309,10 @@ impl Library {
         let mut candidates = Vec::new();
         let file = std::path::Path::new(name)
             .file_name()
-            .map(|f| f.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|f| f.to_string_lossy().into_owned());
         let dir = std::path::Path::new(name)
             .parent()
-            .map(|p| p.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|p| p.to_string_lossy().into_owned());
         let joined = |d: &str, f: &str| {
             if d.is_empty() {
                 f.to_string()
@@ -333,43 +321,51 @@ impl Library {
             }
         };
 
-        if !system {
-            let base = joined(base_dir, &dir);
-
-            candidates.push(joined(&base, &format!("{file}.{ext}")));
-            candidates.push(joined(&base, &format!("lib{file}.{ext}")));
-        }
-
-        // A name that already carries the library extension (`libstdc++.so.6`, a versioned
-        // soname) is a complete file name: hand it to the loader as written.
-        if file.contains(&format!(".{ext}")) {
+        // An absolute name is that file and no other, with or without the extension and `lib`:
+        // a file of the same name in a library folder or on the system is another library.
+        if std::path::Path::new(name).is_absolute() {
+            candidates.push(format!("{name}.{ext}"));
+            candidates.push(joined(&dir, &format!("lib{file}.{ext}")));
             candidates.push(name.to_string());
-        }
+        } else {
+            if !system {
+                let base = joined(base_dir, &dir);
 
-        // A name with a directory part (`../internal/runtime/crash-native/portable_crash`) that is not beside the
-        // source is looked up by file name.
-        let bare = file.strip_prefix("lib").unwrap_or(&file);
-
-        for d in library_dirs() {
-            candidates.push(d.join(format!("lib{bare}.{ext}")).display().to_string());
-        }
-
-        candidates.push(format!("lib{name}.{ext}"));
-        candidates.push(format!("{name}.{ext}"));
-
-        // Without the development package only the versioned name exists (`libatomic.so.1`,
-        // which GCC links through its own `libatomic.so`).
-        if cfg!(target_os = "linux") {
-            for version in 0..=9 {
-                candidates.push(format!("lib{bare}.so.{version}"));
+                candidates.push(joined(&base, &format!("{file}.{ext}")));
+                candidates.push(joined(&base, &format!("lib{file}.{ext}")));
             }
-        }
 
-        if cfg!(target_os = "macos") {
-            candidates.push(format!(
-                "/System/Library/Frameworks/{name}.framework/{name}"
-            ));
-            candidates.push(format!("{}/lib{name}.dylib", homebrew_lib_dir()));
+            // A name that already carries the library extension (`libstdc++.so.6`, a versioned
+            // soname) is a complete file name: hand it to the loader as written.
+            if file.contains(&format!(".{ext}")) {
+                candidates.push(name.to_string());
+            }
+
+            // A name with a directory part (`../internal/runtime/crash-native/portable_crash`) that is not beside the
+            // source is looked up by file name.
+            let bare = file.strip_prefix("lib").unwrap_or(&file);
+
+            for d in library_dirs() {
+                candidates.push(d.join(format!("lib{bare}.{ext}")).display().to_string());
+            }
+
+            candidates.push(format!("lib{name}.{ext}"));
+            candidates.push(format!("{name}.{ext}"));
+
+            // Without the development package only the versioned name exists (`libatomic.so.1`,
+            // which GCC links through its own `libatomic.so`).
+            if cfg!(target_os = "linux") {
+                for version in 0..=9 {
+                    candidates.push(format!("lib{bare}.so.{version}"));
+                }
+            }
+
+            if cfg!(target_os = "macos") {
+                candidates.push(format!(
+                    "/System/Library/Frameworks/{name}.framework/{name}"
+                ));
+                candidates.push(format!("{}/lib{name}.dylib", homebrew_lib_dir()));
+            }
         }
 
         for c in candidates {
@@ -544,9 +540,29 @@ const VARARGS_ON_STACK: bool = cfg!(all(target_vendor = "apple", target_arch = "
 /// parameters are then its first two stack slots.
 const X86_64: bool = cfg!(target_arch = "x86_64");
 
+/// Whether an aggregate whose first integer register would be number `next` leaves it unused
+/// ([`abi::is_int_quad`]; Apple's arm64 does not).
+pub(super) fn skips_register(next: usize, pieces: &[Piece], layout: &AggLayout) -> bool {
+    next % 2 == 1
+        && cfg!(not(target_vendor = "apple"))
+        && Arch::host().is_some_and(|arch| abi::is_int_quad(arch, false, layout, pieces))
+}
+
+/// [`abi::aligns_stack_16`] for this machine.
+fn stack_aligned(pieces: &[Piece], layout: &AggLayout) -> bool {
+    let apple = cfg!(target_vendor = "apple");
+    Arch::host().is_some_and(|arch| abi::aligns_stack_16(arch, apple, layout, pieces))
+}
+
 /// Arguments past the registers go to the stack in 8-byte slots, except that Apple's arm64
 /// ABI packs those smaller than 8 bytes at their own size and alignment (`Regs::packed`).
 const PACKED_STACK: bool = VARARGS_ON_STACK;
+
+/// Whether an aggregate that went to the stack lies there as its `float`s packed, not in 8-byte
+/// slots: a struct of `float`s on Apple's arm64.
+fn packed_floats(pieces: &[Piece]) -> bool {
+    PACKED_STACK && pieces.iter().all(|p| p.ty == PieceTy::F32)
+}
 
 /// The arguments of one call: integer and floating-point registers, then 8-byte stack slots
 /// in argument order.
@@ -669,9 +685,16 @@ impl Regs {
 
     /// Whether `pieces` of one aggregate all fit the remaining registers: an aggregate goes
     /// entirely in registers or entirely on the stack.
-    fn fits(&self, pieces: &[Piece]) -> bool {
+    fn fits(&self, pieces: &[Piece], layout: &AggLayout) -> bool {
         let ints = pieces.iter().filter(|p| p.ty == PieceTy::I64).count();
-        self.ni + ints <= self.int_avail && self.nf + pieces.len() - ints <= 8
+        let first = self.ni + usize::from(skips_register(self.ni, pieces, layout));
+
+        first + ints <= self.int_avail && self.nf + pieces.len() - ints <= 8
+    }
+
+    /// Leaves an odd register unused before an aggregate that starts at an even one.
+    fn skip_to_even(&mut self, pieces: &[Piece], layout: &AggLayout) {
+        self.ni += usize::from(skips_register(self.ni, pieces, layout));
     }
 
     /// After an aggregate went to the stack, AAPCS64 gives later arguments of its register
@@ -856,6 +879,11 @@ fn call_with_unkept(addr: u64, args: &[u64], sig: &Sig, plan: &Plan) -> Result<R
     // A foreign call follows the host's C ABI, whatever the program's own layout.
     let host = &plan.host;
 
+    // Several results come back where no C prototype can read them.
+    if sig.conv == Conv::Jai && sig.returns.len() > 1 {
+        return jai::call(arch, addr, args, sig);
+    }
+
     // The register model below is System V / AAPCS64 (Windows on arm64 included); the
     // Microsoft x64 convention has its own (`windows.rs`).
     if arch == Arch::Win64 {
@@ -920,6 +948,12 @@ fn call_with_unkept(addr: u64, args: &[u64], sig: &Sig, plan: &Plan) -> Result<R
                     regs.stack(indirect_copy(a, l.size, &mut copies))?;
                 }
                 Some(l) => {
+                    if let Some(Passing::Registers(pieces)) = arg_plan.map(|p| &p.regular)
+                        && stack_aligned(pieces, l)
+                    {
+                        regs.align_stack()?;
+                    }
+
                     for k in 0..l.size.div_ceil(8) {
                         // SAFETY: `a` points at the aggregate, `l.size` bytes long.
                         regs.stack(unsafe { read_bytes(a + k * 8, l.size - k * 8) })?;
@@ -934,6 +968,12 @@ fn call_with_unkept(addr: u64, args: &[u64], sig: &Sig, plan: &Plan) -> Result<R
             match layout.zip(arg_plan.and_then(|p| p.vararg.as_ref())) {
                 None => regs.int(a)?,
                 Some((l, Passing::Registers(pieces))) => {
+                    regs.skip_to_even(pieces, l);
+
+                    if regs.ni == regs.int_avail && stack_aligned(pieces, l) {
+                        regs.align_stack()?;
+                    }
+
                     for p in pieces {
                         // SAFETY: `a` points at the aggregate, `l.size` bytes long.
                         regs.int(unsafe { read_bytes(a + p.offset, l.size - p.offset) })?;
@@ -980,10 +1020,21 @@ fn call_with_unkept(addr: u64, args: &[u64], sig: &Sig, plan: &Plan) -> Result<R
                 regs.stack(low)?;
                 regs.stack(high)?;
             }
-            Passing::Registers(pieces) if !regs.fits(pieces) => {
+            Passing::Registers(pieces) if !regs.fits(pieces, layout) => {
                 regs.exhaust(pieces);
 
-                if layout.align >= 16 {
+                if packed_floats(pieces) {
+                    for p in pieces {
+                        // SAFETY: `a` points at the aggregate, `layout.size` bytes long.
+                        let v = unsafe { read_bytes(a + p.offset, 4) };
+
+                        regs.packed(v, 4)?;
+                    }
+
+                    continue;
+                }
+
+                if stack_aligned(pieces, layout) {
                     regs.align_stack()?;
                 }
 
@@ -993,6 +1044,8 @@ fn call_with_unkept(addr: u64, args: &[u64], sig: &Sig, plan: &Plan) -> Result<R
                 }
             }
             Passing::Registers(pieces) => {
+                regs.skip_to_even(pieces, layout);
+
                 for p in pieces {
                     // SAFETY: `a` points at the aggregate, `layout.size` bytes long.
                     let v = unsafe { read_bytes(a + p.offset, layout.size - p.offset) };
@@ -1014,7 +1067,7 @@ fn call_with_unkept(addr: u64, args: &[u64], sig: &Sig, plan: &Plan) -> Result<R
             Passing::ByVal => {
                 if layout.align > 16 {
                     return Err(format!(
-                        "the interpreter cannot pass a {}-byte aligned struct by value",
+                        "compile-time code cannot pass a struct aligned to {} bytes to C by value; pass a pointer, or make the call in the compiled program",
                         layout.align
                     ));
                 }
@@ -1310,5 +1363,13 @@ mod library_name_tests {
     #[test]
     fn versioned_soname_opens_verbatim() {
         assert!(Library::open("libm.so.6", true, "").is_some());
+    }
+
+    /// The system has `libm.so.6`, which is not the `libm` of another folder.
+    #[test]
+    fn an_absolute_name_opens_only_the_file_it_names() {
+        assert!(Library::open("m", false, "").is_some());
+        assert!(Library::open("/no-such-folder/libm", false, "").is_none());
+        assert!(Library::open("/no-such-folder/m", true, "").is_none());
     }
 }

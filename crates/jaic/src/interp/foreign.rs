@@ -1,18 +1,24 @@
 //! Calls out to foreign symbols and native code, and the thunks that let C call back in.
 use platform::{CallGuard, before_abort, win32_handles};
-#[cfg(unix)]
-use reach::other_posix_library;
 use reach::{Reach, reach};
 
-#[cfg(unix)]
-use super::posix;
 use super::rets::Rets;
 use super::trap::{Trap, TrapKind};
 use super::{Interp, Res, native, probe, proc_addr, sandbox};
 use crate::ir::{self, ForeignId, FuncId, Program};
 
+mod answers;
 mod platform;
 mod reach;
+
+#[cfg(any(unix, windows))]
+pub(in crate::interp) use answers::HostState;
+pub use reach::Machine;
+#[cfg(any(unix, windows))]
+pub(in crate::interp) use reach::SyncFn;
+#[cfg(unix)]
+pub(in crate::interp) use reach::SystemCall;
+pub(in crate::interp) use reach::machines_without;
 
 /// C functions whose calls leave nothing observable outside the interpreter's memory, so a
 /// compile-time run that made only these can be repeated (see `Interp::effects`).
@@ -98,6 +104,8 @@ pub(super) struct ForeignPlan {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum NativeScheduling {
     Exclusive,
+    /// `Exclusive`, and the call may return in a new process, which has none of the other threads.
+    Forking,
     Short,
     Blocking,
 }
@@ -112,21 +120,25 @@ const KEEPS_MEMORY: u8 = 2;
 /// The call can have effects outside the interpreter's memory.
 const OBSERVABLE: u8 = 4;
 
+/// The call only computes from its arguments (`unit_events::is_pure_foreign`).
+const PURE: u8 = 8;
+
 /// The symbol is one the interpreter may answer itself or watch (`is_special`): the others go
 /// straight to native code.
 const SPECIAL: u8 = 16;
 
-/// The call is `fork` or `vfork`.
+/// The call returns in a new process ([`FORKING_SYMBOLS`]).
 const FORKS: u8 = 32;
 
-/// The call is to the target's C library, of another POSIX OS than the host's, and
-/// `posix::native` answers it in compile-time code (`Reach::Answered`).
-#[cfg(unix)]
+/// The C library procedures that return in a new process, with the result 0 there.
+const FORKING_SYMBOLS: [&str; 4] = ["fork", "vfork", "forkpty", "daemon"];
+
+/// The call is to the target's C library, of another OS than the host's, and the host
+/// answers it (`Reach::Answered`, `answers`).
 const ANSWERED: u8 = 64;
 
 /// The call is to the target's C library, of another POSIX OS than the host's, and runs
-/// natively in compile-time code: `errno` passes through the program's own cell.
-#[cfg(unix)]
+/// natively: `errno` passes through the program's own cell.
 const TRANSLATES_ERRNO: u8 = 128;
 
 /// Is `symbol` one `call_foreign` treats specially by name, before native code runs: the
@@ -217,11 +229,23 @@ impl Interp {
     }
 
     /// Resolves the native address of foreign procedure `id`, loading the libraries the program
-    /// requires first. A found address is cached.
+    /// requires first. A found address is cached. Compile-time code calling into the C library
+    /// (every `malloc`) needs none of them: a module for another system may require one this
+    /// host does not have, and its own `#assert` should be what says so.
     pub fn foreign_addr(&mut self, program: &Program, id: ForeignId) -> Res<u64> {
         // A required library may register classes/constructors without supplying
         // the symbol being requested. Include libraries added since an earlier lookup.
-        self.load_required_libraries(program)?;
+        let into_c_library = || {
+            program.foreigns[id.0 as usize].library.is_some_and(|l| {
+                let library = &program.libraries[l];
+
+                native::is_c_library(&library.name, library.system)
+            })
+        };
+
+        if !(self.compile_time && into_c_library()) {
+            self.load_required_libraries(program)?;
+        }
 
         if let Some(&a) = self.foreign_addrs.get(id.0 as usize)
             && a != 0
@@ -230,17 +254,36 @@ impl Interp {
         }
 
         let foreign = &program.foreigns[id.0 as usize];
+
+        // A variable the program itself exports is what a linker would bind the name to.
+        if foreign.is_data
+            && let Some(global) = program.exported_global(&foreign.symbol)
+        {
+            let addr = self.global_addr(program, global)?;
+
+            self.foreign_addrs
+                .resize(self.foreign_addrs.len().max(id.0 as usize + 1), 0);
+            self.foreign_addrs[id.0 as usize] = addr;
+
+            return Ok(addr);
+        }
+
         // Checked where the address is resolved, so a call through a procedure pointer (a
         // variadic `..Any` foreign procedure, say) is refused as a direct call is.
         let mut symbol = foreign.symbol.as_str();
 
-        if self.compile_time && self.host.native_linking() {
+        if self.host.native_linking() {
             match reach(program, foreign) {
                 Some(Reach::Refused) => return self.foreign_c_library_trap(program, id),
+                Some(Reach::Data) => {
+                    return match self.library_data(&foreign.symbol) {
+                        Some(addr) => Ok(addr),
+                        None => self.foreign_c_library_trap(program, id),
+                    };
+                }
                 // Its address stays the procedure's tag, so a call through it reaches
                 // `call_foreign`, which answers it.
-                #[cfg(unix)]
-                Some(Reach::Answered(_)) => {
+                Some(Reach::Answered) => {
                     let tag = proc_addr::foreign_word(self.proc_width(), id);
 
                     if self.foreign_addrs.len() <= id.0 as usize {
@@ -337,7 +380,7 @@ impl Interp {
         Ok(addr)
     }
 
-    /// The `KEEPS_MEMORY` and `OBSERVABLE` flags of foreign procedure `id`, from its symbol the
+    /// The flags (`KEEPS_MEMORY` and the others) of foreign procedure `id`, from its symbol the
     /// first time.
     #[inline]
     fn foreign_effects(&mut self, program: &Program, id: ForeignId) -> u8 {
@@ -360,21 +403,22 @@ impl Interp {
             flags |= OBSERVABLE;
         }
 
+        if super::unit_events::is_pure_foreign(symbol) {
+            flags |= PURE;
+        }
+
         if is_special(symbol) {
             flags |= SPECIAL;
         }
 
-        if matches!(symbol, "fork" | "vfork") {
+        if FORKING_SYMBOLS.contains(&symbol) {
             flags |= FORKS;
         }
 
-        #[cfg(unix)]
-        if other_posix_library(program).is_some() {
-            match reach(program, &program.foreigns[id.0 as usize]) {
-                Some(Reach::Answered(_)) => flags |= ANSWERED,
-                Some(Reach::Native | Reach::Renamed(_)) => flags |= TRANSLATES_ERRNO,
-                _ => {}
-            }
+        match reach(program, &program.foreigns[id.0 as usize]) {
+            Some(Reach::Answered) => flags |= ANSWERED,
+            Some(Reach::Native | Reach::Renamed(_)) => flags |= TRANSLATES_ERRNO,
+            _ => {}
         }
 
         if self.foreign_flags.len() <= id.0 as usize {
@@ -385,7 +429,160 @@ impl Interp {
         flags
     }
 
+    /// Calls foreign procedure `id`, noting the files it opens when the build lists them
+    /// (`opened`), and for the build summary the programs it starts and the ones it waits for to
+    /// end (`progress::programs`).
     pub(super) fn call_foreign(
+        &mut self,
+        program: &Program,
+        id: ForeignId,
+        args: &[u64],
+        sig: &ir::Sig,
+    ) -> Res<Rets> {
+        if self.compile_time
+            && let Some(opened) = self.opened.clone()
+        {
+            let symbol = program.foreigns[id.0 as usize].symbol.as_str();
+
+            return self.noting_opened_files(program, &opened, symbol, args, |interp| {
+                interp.call_foreign_timed(program, id, args, sig)
+            });
+        }
+
+        self.call_foreign_timed(program, id, args, sig)
+    }
+
+    /// Every call into C passes here: one that is not timed goes on without a call in between.
+    #[inline]
+    fn call_foreign_timed(
+        &mut self,
+        program: &Program,
+        id: ForeignId,
+        args: &[u64],
+        sig: &ir::Sig,
+    ) -> Res<Rets> {
+        if !self.compile_time || !crate::progress::programs::timing() {
+            return self.call_foreign_untimed(program, id, args, sig);
+        }
+
+        self.call_program_foreign(program, id, args, sig)
+    }
+
+    /// Times the programs a call starts or waits for.
+    fn call_program_foreign(
+        &mut self,
+        program: &Program,
+        id: ForeignId,
+        args: &[u64],
+        sig: &ir::Sig,
+    ) -> Res<Rets> {
+        let symbol = program.foreigns[id.0 as usize].symbol.as_str();
+
+        match symbol {
+            "posix_spawn" | "posix_spawnp" => {
+                let path = self
+                    .c_string(args.get(1).copied().unwrap_or(0))
+                    .unwrap_or_default();
+                let result = self.call_foreign_untimed(program, id, args, sig)?;
+
+                if result.first().is_some_and(|&code| code as i32 == 0)
+                    && let Ok(pid) = self.load(ir::Ty::I32, args.first().copied().unwrap_or(0))
+                {
+                    crate::progress::programs::started(i64::from(pid as i32), &path);
+                }
+
+                Ok(result)
+            }
+            "waitpid" | "wait4" => {
+                let result = self.call_foreign_untimed(program, id, args, sig)?;
+
+                if let Some(&pid) = result.first().filter(|&&pid| pid as i32 > 0) {
+                    crate::progress::programs::collected(i64::from(pid as i32));
+                }
+
+                Ok(result)
+            }
+            // A Windows program is started by `CreateProcess` and waited for on the handle it
+            // returns, which names it in the ledger.
+            "CreateProcessW" | "CreateProcessA" => {
+                let wide = symbol == "CreateProcessW";
+                let text = |interp: &Self, address: u64| {
+                    if address == 0 {
+                        String::new()
+                    } else if wide {
+                        interp.wide_string(address).unwrap_or_default()
+                    } else {
+                        interp.c_string(address).unwrap_or_default()
+                    }
+                };
+                let application = text(self, args.first().copied().unwrap_or(0));
+                let command_line = text(self, args.get(1).copied().unwrap_or(0));
+                let result = self.call_foreign_untimed(program, id, args, sig)?;
+
+                // `PROCESS_INFORMATION` starts with the process handle.
+                if result.first().is_some_and(|&started| started as u32 != 0)
+                    && let Ok(handle) = self.load(ir::Ty::I64, args.get(9).copied().unwrap_or(0))
+                {
+                    let program = if application.is_empty() {
+                        crate::progress::programs::command_line_program(&command_line)
+                    } else {
+                        &application
+                    };
+
+                    crate::progress::programs::started(handle as i64, program);
+                }
+
+                Ok(result)
+            }
+            "WaitForSingleObject" => {
+                let result = self.call_foreign_untimed(program, id, args, sig)?;
+
+                // 0 is `WAIT_OBJECT_0`: the process ended.
+                if result.first().is_some_and(|&status| status as u32 == 0) {
+                    crate::progress::programs::collected(args.first().copied().unwrap_or(0) as i64);
+                }
+
+                Ok(result)
+            }
+            "WaitForMultipleObjects" => {
+                let count = args.first().copied().unwrap_or(0) as u32;
+                let handles = args.get(1).copied().unwrap_or(0);
+                let wait_all = args.get(2).is_some_and(|&all| all as u32 != 0);
+                let result = self.call_foreign_untimed(program, id, args, sig)?;
+                let handle = |index: u32| self.load(ir::Ty::I64, handles + u64::from(index) * 8);
+
+                if let Some(&status) = result.first()
+                    && (status as u32) < count
+                {
+                    // The index of the handle that ended, or every handle when all were waited for.
+                    for index in if wait_all {
+                        0..count
+                    } else {
+                        status as u32..status as u32 + 1
+                    } {
+                        if let Ok(handle) = handle(index) {
+                            crate::progress::programs::collected(handle as i64);
+                        }
+                    }
+                }
+
+                Ok(result)
+            }
+            "system" => {
+                let command = self
+                    .c_string(args.first().copied().unwrap_or(0))
+                    .unwrap_or_default();
+                let start = std::time::Instant::now();
+                let result = self.call_foreign_untimed(program, id, args, sig)?;
+
+                crate::progress::programs::ran(&command, start);
+                Ok(result)
+            }
+            _ => self.call_foreign_untimed(program, id, args, sig),
+        }
+    }
+
+    fn call_foreign_untimed(
         &mut self,
         program: &Program,
         id: ForeignId,
@@ -403,7 +600,7 @@ impl Interp {
         if effects & OBSERVABLE != 0 {
             self.effects += 1;
 
-            if !super::unit_events::is_pure_foreign(symbol) {
+            if effects & PURE == 0 {
                 self.unit_events.host_call(id);
             }
         }
@@ -465,6 +662,11 @@ impl Interp {
             }
         }
 
+        // Everything answered above, every machine answers.
+        if self.run_calls.run.is_some() {
+            self.note_run_call(program, id);
+        }
+
         if self.host.answers_foreign() {
             self.check_libc_access(symbol, args)?;
 
@@ -502,23 +704,15 @@ impl Interp {
             return Ok(Rets::from(vec![result]));
         }
 
-        // Compile-time code built for another POSIX OS: what its C library does differently
-        // is answered in its ABI, and `errno` passes through its own cell.
-        #[cfg(unix)]
-        let translated = match other_posix_library(program) {
-            Some(libraries)
-                if effects & (ANSWERED | TRANSLATES_ERRNO) != 0
-                    && self.compile_time
-                    && self.host.native_linking() =>
-            {
-                if effects & ANSWERED != 0 {
-                    return self.answer_other_posix(program, id, libraries, args);
-                }
+        // Code built for another OS or CPU, a `#run` or a whole program (`-interp -os`): what its
+        // C library does differently is answered in its ABI, and `errno` passes through its own
+        // cell (`answers`). The host's own library called for it would read that ABI's flags as
+        // others and fill records laid out differently.
+        let translated = effects & (ANSWERED | TRANSLATES_ERRNO) != 0 && self.host.native_linking();
 
-                Some(libraries)
-            }
-            _ => None,
-        };
+        if translated && effects & ANSWERED != 0 {
+            return self.answer_library_call(program, id, args);
+        }
 
         // What the call prints reaches the terminal through the build status's relay, which
         // takes the status line down for it; where there is none, the line goes down first.
@@ -529,11 +723,32 @@ impl Interp {
             proc_addr::proc_of(self.proc_width(), addr),
             Some(proc_addr::Proc::Foreign(_))
         ) {
+            if let Some(why) = self.host.foreign_refusal() {
+                let mut trap = self
+                    .trap::<()>(format!(
+                        "{why} `{symbol}` cannot be called while compiling; make the `#insert`ed text without it"
+                    ))
+                    .unwrap_err();
+
+                trap.kind = Some(TrapKind::Unavailable);
+
+                return Err(trap);
+            }
+
             let foreign = &program.foreigns[id.0 as usize];
+
+            if let Some(message) = self.one_system_library(program, foreign) {
+                let mut trap = self.trap::<()>(message).unwrap_err();
+
+                trap.kind = Some(TrapKind::Unavailable);
+
+                return Err(trap);
+            }
+
             let from = foreign
                 .library
                 .map(|l| &program.libraries[l])
-                .map(|library| {
+                .map_or_default(|library| {
                     let dirs = native::library_dirs()
                         .iter()
                         .map(|dir| dir.display().to_string())
@@ -545,6 +760,14 @@ impl Interp {
                         format!("beside `{}` and ", library.base_dir)
                     };
 
+                    // An absolute name is looked up nowhere else.
+                    if std::path::Path::new(&library.name).is_absolute() {
+                        return format!(
+                            " (library `{}` was not found or does not define it)",
+                            library.name
+                        );
+                    }
+
                     format!(
                         " (library `{}` was not found or does not define it; looked {beside}in {}){}",
                         library.name,
@@ -553,17 +776,14 @@ impl Interp {
                         } else {
                             dirs.join(", ")
                         },
-                        if in_source_checkout(&library.base_dir) {
-                            "; a source checkout builds the libraries the standard library binds with `just build`"
-                        } else {
-                            ""
-                        }
+                        checkout_build_hint(&library.base_dir)
+                            .map_or_default(|hint| format!("; {hint}"))
                     )
-                })
-                .unwrap_or_default();
+                });
             let mut trap = self
                 .trap::<()>(format!(
-                    "foreign procedure `{symbol}` is not available here{from}"
+                    "foreign procedure `{symbol}` is not available here{from}{}",
+                    self.host_run_hint(program, foreign_is_system(program, id))
                 ))
                 .unwrap_err();
 
@@ -576,10 +796,14 @@ impl Interp {
         let forks = effects & FORKS != 0;
         let plan = self.foreign_plan(program, id, addr, sig, forks);
         let scheduling = plan.scheduling;
+        // Only a library that is not the system's may have been built from Jai, and know how
+        // to call a Jai procedure it finds in the program's memory.
+        let reaches_jai = program.foreigns[id.0 as usize]
+            .library
+            .is_some_and(|l| !program.libraries[l].system);
 
-        #[cfg(unix)]
-        if let Some(libraries) = translated {
-            self.hand_errno_to_host(libraries);
+        if translated {
+            self.hand_errno_to_host(program);
         }
 
         #[cfg(target_os = "macos")]
@@ -593,6 +817,7 @@ impl Interp {
                     Some(symbol),
                     scheduling,
                     Some(&plan.native),
+                    reaches_jai,
                 )
             })
         } else {
@@ -604,6 +829,7 @@ impl Interp {
                 Some(symbol),
                 scheduling,
                 Some(&plan.native),
+                reaches_jai,
             )
         };
         #[cfg(not(target_os = "macos"))]
@@ -615,16 +841,19 @@ impl Interp {
             Some(symbol),
             scheduling,
             Some(&plan.native),
+            reaches_jai,
         );
 
-        #[cfg(unix)]
-        if let Some(libraries) = translated {
-            self.take_errno_from_host(libraries);
+        self.keep_foreign_plan(id, plan);
+
+        if translated {
+            self.take_errno_from_host(program);
         }
 
         let result = result?;
 
-        if effects & FORKS != 0 && symbol == "fork" && result.first() == Some(&0) {
+        // The child of a `vfork` runs on its parent's memory, where this would mark the parent.
+        if forks && symbol != "vfork" && result.first() == Some(&0) {
             self.forked_child = true;
             #[cfg(target_os = "macos")]
             native::main_thread::disable();
@@ -633,12 +862,49 @@ impl Interp {
         Ok(result)
     }
 
-    /// Compile-time code called a procedure of the target's C library, which the host's does
-    /// not implement the same way (`reach`).
+    /// The message for a call, in code built for another system, of a library that only
+    /// that system has ([`ONE_SYSTEM_LIBRARIES`]).
+    #[cold]
+    fn one_system_library(&self, program: &Program, foreign: &ir::Foreign) -> Option<String> {
+        if !self.compile_time || !program.cross_target {
+            return None;
+        }
+
+        let library = &program.libraries[foreign.library?].name;
+        let (_, module, system, name, machine) = ONE_SYSTEM_LIBRARIES
+            .iter()
+            .find(|(one, ..)| one == library)?;
+
+        (program.target_os == Some(*system) && crate::sema::compiler_host().0 != *system).then(
+            || {
+                format!(
+                    "foreign procedure `{}` is not available here: `{module}` for {name} uses a \
+                 library that only {machine} has, and this `#run` is compiled for {name}; \
+                 `#run,host` runs the code on this machine, with its own `{module}`",
+                    foreign.symbol
+                )
+            },
+        )
+    }
+
+    /// What to add to the error for a call that cannot be answered in a cross build:
+    /// `#run,host` is compiled for this machine, where a call of the target's system
+    /// libraries (`system`) takes its host branches.
+    fn host_run_hint(&self, program: &Program, system: bool) -> &'static str {
+        if system && program.cross_target && self.compile_time {
+            "; `#run,host` runs the code on this machine"
+        } else {
+            ""
+        }
+    }
+
+    /// The program called a procedure of the target's C library, which this machine
+    /// does not provide the same way (`reach`).
     #[cold]
     fn foreign_c_library_trap(&mut self, program: &Program, id: ForeignId) -> Res<u64> {
         let name = |os| match os {
             crate::target::TargetOs::MacOS => "macOS",
+            crate::target::TargetOs::IOS => "iOS",
             crate::target::TargetOs::Windows => "Windows",
             crate::target::TargetOs::Android => "Android",
             _ => "Linux",
@@ -648,68 +914,21 @@ impl Interp {
             .library
             .map_or("", |library| program.libraries[library].name.as_str());
         let message = format!(
-            "compile-time code built for {} calls `{}` of `{library}`, which the C library of \
+            "code built for {} calls `{}` of `{library}`, which the C library of \
              this {} host does not provide the same way",
             program.target_os.map_or("Linux", name),
             foreign.symbol,
             name(crate::sema::compiler_host().0),
-        );
+        ) + self.host_run_hint(program, true);
         let mut trap = self.trap::<()>(message).unwrap_err();
 
         trap.kind = Some(TrapKind::Unavailable);
         Err(trap)
     }
 
-    /// Answer compile-time code's call of `id`, a procedure of its target's C library that
-    /// `posix::native` answers, or refuse it when it has no answer for these arguments.
-    #[cfg(unix)]
-    #[cold]
-    fn answer_other_posix(
-        &mut self,
-        program: &Program,
-        id: ForeignId,
-        libraries: posix::Libraries,
-        args: &[u64],
-    ) -> Res<Rets> {
-        let symbol = program.foreigns[id.0 as usize].symbol.as_str();
-        let answer = posix::native::PosixFn::from_name(symbol).and_then(|fun| {
-            let window = self.window.clone();
-
-            sandbox::guest::with_memory(self.memory, self.addresses, self.layout, || {
-                self.posix.foreign(libraries, window.as_ref(), fun, args)
-            })
-        });
-
-        match answer {
-            Some(value) => Ok(Rets::from(vec![value])),
-            None => self
-                .foreign_c_library_trap(program, id)
-                .map(|_| Rets::from(vec![])),
-        }
-    }
-
-    /// The next native call starts with the program's `errno`, in the host's numbers.
-    #[cfg(unix)]
-    fn hand_errno_to_host(&mut self, libraries: posix::Libraries) {
-        let window = self.window.clone();
-        let code = sandbox::guest::with_memory(self.memory, self.addresses, self.layout, || {
-            self.posix.host_errno(libraries, window.as_ref())
-        });
-
-        super::last_error::program::translate_next(code);
-    }
-
-    /// The native call is over: the program reads the `errno` it left as its own.
-    #[cfg(unix)]
-    fn take_errno_from_host(&mut self, libraries: posix::Libraries) {
-        if let Some(code) = super::last_error::program::take_translated() {
-            sandbox::guest::with_memory(self.memory, self.addresses, self.layout, || {
-                self.posix.set_from_host_errno(libraries, code);
-            });
-        }
-    }
-
-    /// The call plan of foreign procedure `id` (resolved to `addr`), made on its first call.
+    /// The call plan of foreign procedure `id` (resolved to `addr`), made on its first call. The
+    /// caller has it for the length of its call and puts it back (`keep_foreign_plan`): one that a
+    /// callback or another thread makes meanwhile works out its own.
     fn foreign_plan(
         &mut self,
         program: &Program,
@@ -717,14 +936,21 @@ impl Interp {
         addr: u64,
         sig: &ir::Sig,
         forks: bool,
-    ) -> std::sync::Arc<ForeignPlan> {
-        if let Some(Some(plan)) = self.foreign_plans.get(id.0 as usize) {
-            return plan.clone();
+    ) -> ForeignPlan {
+        if let Some(plan) = self
+            .foreign_plans
+            .get_mut(id.0 as usize)
+            .and_then(Option::take)
+        {
+            return plan;
         }
 
         let foreign = &program.foreigns[id.0 as usize];
-        let scheduling = if forks {
+        let scheduling = if foreign.symbol == "vfork" {
+            // Its child runs on the parent's memory, other threads and all.
             NativeScheduling::Exclusive
+        } else if forks {
+            NativeScheduling::Forking
         } else if native::waits::known(
             foreign.library.map(|index| &program.libraries[index]),
             &foreign.symbol,
@@ -734,17 +960,20 @@ impl Interp {
         } else {
             NativeScheduling::Short
         };
-        let plan = std::sync::Arc::new(ForeignPlan {
+
+        ForeignPlan {
             scheduling,
             native: native::Plan::new(sig),
-        });
+        }
+    }
 
+    /// Keeps the call plan of foreign procedure `id` for its next call.
+    fn keep_foreign_plan(&mut self, id: ForeignId, plan: ForeignPlan) {
         if self.foreign_plans.len() <= id.0 as usize {
-            self.foreign_plans.resize(id.0 as usize + 1, None);
+            self.foreign_plans.resize_with(id.0 as usize + 1, || None);
         }
 
-        self.foreign_plans[id.0 as usize] = Some(plan.clone());
-        plan
+        self.foreign_plans[id.0 as usize] = Some(plan);
     }
 
     /// Call C function `addr` (foreign procedure `symbol`, when it is one). Unless scheduling
@@ -758,7 +987,19 @@ impl Interp {
         symbol: Option<&str>,
         scheduling: NativeScheduling,
     ) -> Res<Rets> {
-        self.call_native_planned(program, addr, args, sig, symbol, scheduling, None)
+        // A procedure pointer may name native code built from Jai.
+        let reaches_jai = symbol.is_none();
+
+        self.call_native_planned(
+            program,
+            addr,
+            args,
+            sig,
+            symbol,
+            scheduling,
+            None,
+            reaches_jai,
+        )
     }
 
     /// `call_native`, with the call plan of the procedure when it has been made.
@@ -772,6 +1013,7 @@ impl Interp {
         symbol: Option<&str>,
         scheduling: NativeScheduling,
         plan: Option<&native::Plan>,
+        reaches_jai: bool,
     ) -> Res<Rets> {
         self.read_only.seal();
 
@@ -781,47 +1023,34 @@ impl Interp {
             probe::invalidate();
         }
 
-        // A `#c_call` procedure handed to C is a native thunk already (`proc_value`), unless C
-        // cannot call it: that stayed tagged, and asking for its thunk again says why.
-        let mut thunked: Vec<u64>;
-        let narrow = self.proc_width();
-        let func_of = |v: u64| match proc_addr::proc_of(narrow, v) {
-            Some(proc_addr::Proc::Func(id)) => Some(id),
-            _ => None,
-        };
-        let argv = if args.iter().any(|&v| func_of(v).is_some()) {
-            thunked = args.to_vec();
+        // A procedure value is native code's to call already (`proc_value`), unless it cannot
+        // be: passing such a one says why.
+        for &v in args {
+            if let Some(id) = self.func_of(v)
+                && let Some(why) = self.uncallable(program, id, v)
+            {
+                let name = program
+                    .func_names
+                    .get(id.0 as usize)
+                    .map_or("", String::as_str);
 
-            for v in &mut thunked {
-                let Some(id) = func_of(*v) else {
-                    continue;
-                };
-                let Some(sig) = program.func_sig(id).filter(|s| s.conv == ir::Conv::C) else {
-                    continue;
-                };
-                let sig = sig.clone();
-
-                *v = self
-                    .thunk(program, id, &sig)
-                    .map_err(|m| Trap::new(m).at(self.loc))?;
+                return Err(Trap::new(format!("`{name}`: {why}")).at(self.loc));
             }
+        }
 
-            thunked.as_slice()
-        } else {
-            args
-        };
-
-        self.hand_thunks_to_c(program, argv)?;
+        self.hand_thunks_to_c(program, args, reaches_jai)?;
 
         // While C runs this thread may be inside a wait; a debugger lists where it is.
         let parked = self.debug_park_current();
         let mine = self.take_exec_state();
         let loc = mine.loc;
-        // A crash in C names `symbol` and this thread's interpreted call stack.
-        let crash_report = CallGuard::enter(symbol, &mine, program, self.addresses);
-        let result = self.call_unlocked(addr, argv, sig, scheduling, plan);
+        let result = {
+            // A crash in C names `symbol` and this thread's interpreted call stack.
+            let _crash_report = CallGuard::enter(symbol, &mine, program, self.addresses);
 
-        drop(crash_report);
+            self.call_unlocked(addr, args, sig, scheduling, plan)
+        };
+
         self.put_exec_state(mine);
 
         if let Some(me) = parked {
@@ -831,11 +1060,17 @@ impl Interp {
         result.map_err(|m| Trap::new(m).at(loc))
     }
 
-    /// The value of procedure `id` in interpreted code (`FuncAddr`, relocations). A `#c_call`
-    /// procedure is a native thunk wherever the host links natively, so C can call it
-    /// wherever the program stores it (struct fields, globals, arrays); interpreted calls
-    /// through a thunk address are mapped back to the procedure. Anything else is a tagged
-    /// id. A procedure keeps one value for the interpreter's lifetime.
+    /// Whether procedure values are native addresses (stubs). A program with narrow pointers
+    /// calls no native code, and a stub's address would not fit its pointers.
+    pub(super) fn native_procs(&self) -> bool {
+        self.host.native_linking() && !self.layout.is_narrow()
+    }
+
+    /// The value of procedure `id` in interpreted code (`FuncAddr`, relocations). It is a
+    /// native address wherever the host links natively, so native code can call it wherever
+    /// the program stores it (struct fields, globals, arrays); interpreted calls through it
+    /// are mapped back to the procedure. Otherwise it is a tagged id. A procedure keeps one
+    /// value for the interpreter's lifetime.
     pub(super) fn proc_value(&mut self, program: &Program, id: FuncId) -> u64 {
         let i = id.0 as usize;
 
@@ -848,16 +1083,10 @@ impl Interp {
         let tagged = proc_addr::func_word(self.proc_width(), id);
         // The signature is known from the moment the procedure is reserved, so the value is
         // the same whether it is taken before or after the body is lowered.
-        // A program with narrow pointers calls no C function, and a thunk's address would not
-        // fit its pointers: its procedure values are all tags.
         let value = match program.func_sig(id) {
-            Some(sig)
-                if sig.conv == ir::Conv::C
-                    && self.host.native_linking()
-                    && !self.layout.is_narrow() =>
-            {
-                // A procedure C cannot call (variadic, `long double`, out of thunks) stays
-                // tagged; passing it to C directly reports why.
+            Some(sig) if self.native_procs() => {
+                // A host that gives no executable memory leaves the value tagged; passing it
+                // to native code directly reports that.
                 let sig = sig.clone();
                 self.thunk(program, id, &sig).unwrap_or(tagged)
             }
@@ -883,15 +1112,20 @@ impl Interp {
     }
 }
 
-/// A library declared in a Jacket source checkout's `stdlib/`, whose native libraries and
-/// helpers are built by `just build` rather than shipped beside it as in a release archive.
-fn in_source_checkout(base_dir: &str) -> bool {
-    std::path::Path::new(base_dir).ancestors().any(|dir| {
+/// What to run when a library declared in `base_dir` is missing and `base_dir` is in a Jacket
+/// source checkout's `stdlib/`, whose native libraries and helpers are built rather than
+/// shipped beside it as in a release archive.
+pub fn checkout_build_hint(base_dir: &str) -> Option<&'static str> {
+    let in_checkout = std::path::Path::new(base_dir).ancestors().any(|dir| {
         dir.file_name().is_some_and(|name| name == "stdlib")
             && dir
                 .parent()
                 .is_some_and(|root| root.join("Justfile").is_file())
-    })
+    });
+
+    in_checkout.then_some(
+        "a source checkout builds the libraries the standard library binds with `just build`",
+    )
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -1087,6 +1321,23 @@ mod native_handoff_tests {
             assert!(interp.holds_baton());
         }
     }
+}
+
+/// The libraries of the standard library that exist on one system only, and that compile-time
+/// code can reach through a module: library, module, system, its name, the machine that has it.
+const ONE_SYSTEM_LIBRARIES: [(&str, &str, crate::target::TargetOs, &str, &str); 1] = [(
+    "native/portable_watch",
+    "File_Watcher",
+    crate::target::TargetOs::MacOS,
+    "macOS",
+    "a Mac",
+)];
+
+/// Whether the library of foreign procedure `id` is one of the system's.
+fn foreign_is_system(program: &Program, id: ForeignId) -> bool {
+    program.foreigns[id.0 as usize]
+        .library
+        .is_some_and(|library| program.libraries[library].system)
 }
 
 #[cfg(test)]

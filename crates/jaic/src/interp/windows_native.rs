@@ -19,14 +19,31 @@ pub(super) struct NativeWindows {
 }
 
 impl NativeWindows {
+    /// The code `GetLastError` answers next: a call answered elsewhere failed with it.
+    #[cfg(not(any(windows, target_arch = "wasm32")))]
+    pub(super) fn set_last_error(&mut self, code: u32) {
+        self.calls.last_error = u64::from(code);
+    }
+
     pub(super) fn foreign(
         &mut self,
         symbol: &str,
         args: &[u64],
         sig: &crate::ir::Sig,
     ) -> Option<u64> {
-        self.calls
-            .foreign(&mut self.backend, WinFn::from_name(symbol)?, args, sig)
+        #[cfg(unix)]
+        if let Some(answer) = super::windows_system::answer(symbol, args) {
+            if let Some(error) = answer.error {
+                self.calls.last_error = u64::from(error);
+            }
+
+            return Some(answer.value);
+        }
+
+        // Refusing a process call would be a silent failure here: the compile reports it.
+        let fun = WinFn::from_name(symbol).filter(|fun| fun.answered_on_posix())?;
+
+        self.calls.foreign(&mut self.backend, fun, args, sig)
     }
 }
 
@@ -84,6 +101,18 @@ fn file_details(metadata: &fs::Metadata) -> FileDetails {
 }
 
 impl WindowsBackend for NativeFiles {
+    fn variable(&mut self, name: &str) -> Option<String> {
+        #[cfg(unix)]
+        return super::windows_system::environment(name);
+        // Windows compiles its own programs natively: this backend is not asked there.
+        #[cfg(not(unix))]
+        jacket_config::env::for_program(name)
+    }
+
+    fn random(&mut self, len: usize) -> Option<Vec<u8>> {
+        super::sandbox::host_entropy(len)
+    }
+
     fn details(&self, path: &str) -> Option<FileDetails> {
         let mut details = file_details(&fs::metadata(path).ok()?);
 
@@ -203,14 +232,38 @@ impl WindowsBackend for NativeFiles {
     }
 
     fn open_file(&mut self, path: String, open: Open) -> Result<i64, u64> {
+        // Making or cutting a file takes no right to write to it on Windows, but the host asks for
+        // one: that is done through a handle of its own.
+        let made = open.create && !open.write;
+
+        if made {
+            match OpenOptions::new().write(true).create_new(true).open(&path) {
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists && !open.exclusive => {
+                    if open.truncate {
+                        OpenOptions::new()
+                            .write(true)
+                            .truncate(true)
+                            .open(&path)
+                            .map_err(errno)?;
+                    }
+                }
+                other => drop(other.map_err(errno)?),
+            }
+        }
+
         let file = OpenOptions::new()
             .read(open.read)
-            .write(open.write)
-            .create(open.create)
-            .create_new(open.create && open.exclusive)
-            .truncate(open.truncate)
+            .write(open.write && !open.append)
+            .append(open.append)
+            .create(open.create && !made)
+            .create_new(open.create && open.exclusive && !made)
+            .truncate(open.truncate && !made && !open.append)
             .open(&path)
             .map_err(errno)?;
+
+        if open.truncate && open.append {
+            file.set_len(0).map_err(errno)?;
+        }
 
         self.next_fd = self.next_fd.max(2) + 1;
         self.paths.insert(self.next_fd, path);

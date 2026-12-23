@@ -13,6 +13,9 @@
 //!   abandoned, so values they owned leak, and the caller must put any state they were in the
 //!   middle of changing back (`Interp::call` restores its stacks).
 //!
+//! Nothing notes where a load or store runs; `code/fault.rs` finds the op that faulted from the
+//! address and the registers in the `Fault`.
+//!
 //! Only SIGSEGV and SIGBUS on macOS and Linux (x86-64, arm64) are recovered; elsewhere
 //! `guarded` just runs the closure and a fault is reported by `crash.rs` and ends the process.
 #![allow(unsafe_code)]
@@ -24,7 +27,13 @@ pub(crate) struct Fault {
     pub address: u64,
     /// Whether it was a store, when the processor says.
     pub write: Option<bool>,
+    /// The general registers at the access, then zeros. The dispatch loop's cursor is one of
+    /// them in an optimized build (`code/fault.rs`).
+    pub registers: [u64; REGISTERS],
 }
+
+/// The most general registers a supported processor has.
+pub(crate) const REGISTERS: usize = 31;
 
 #[cfg(all(
     any(target_os = "macos", target_os = "linux"),
@@ -34,7 +43,7 @@ mod imp {
     use std::cell::Cell;
     use std::ffi::c_void;
 
-    use super::Fault;
+    use super::{Fault, REGISTERS};
 
     /// Words `guard_run` saves.
     const SAVED: usize = 24;
@@ -44,7 +53,23 @@ mod imp {
         regs: [u64; SAVED],
         previous: *mut Guard,
         fault: Fault,
+        /// Where the stack was when the fault was taken: the frames from here up to
+        /// `guard_run` are left without returning.
+        faulted_at: u64,
     }
+
+    /// The word of `Guard::regs` holding the stack pointer `guard_run` was called with.
+    #[cfg(target_arch = "x86_64")]
+    const SAVED_SP: usize = 6;
+    #[cfg(target_arch = "aarch64")]
+    const SAVED_SP: usize = 12;
+
+    /// Bytes below the stack pointer a leaf frame may use.
+    const BELOW_SP: u64 = 128;
+
+    /// More stack than any thread has, past which the two ends are of different stacks (the
+    /// fault was on a fiber's).
+    const LARGEST_STACK: u64 = 1 << 30;
 
     thread_local! {
         // Constant-initialized without a destructor, so the fault handler may read it.
@@ -168,7 +193,7 @@ mod imp {
         }
     }
 
-    pub(crate) fn guarded<F: FnOnce() -> R, R>(f: F) -> Result<R, Fault> {
+    pub(crate) fn guarded<F: FnOnce() -> R, R>(f: F) -> Result<R, Box<Fault>> {
         crate::interp::crash::install();
         let mut job = Job {
             f: Some(f),
@@ -179,6 +204,7 @@ mod imp {
             regs: [0; SAVED],
             previous: INNERMOST.with(Cell::get),
             fault: Fault::default(),
+            faulted_at: 0,
         };
         let guard_ptr: *mut Guard = &raw mut guard;
 
@@ -203,8 +229,20 @@ mod imp {
             return Ok(job.out.expect("the guarded closure ran"));
         }
 
+        // Before anything else calls into that stack.
         // SAFETY: the handler wrote the field through the pointer stored in `INNERMOST`.
-        Err(unsafe { std::ptr::read_volatile(&raw const (*guard_ptr).fault) })
+        let faulted_at = unsafe { std::ptr::read_volatile(&raw const (*guard_ptr).faulted_at) };
+        let low = faulted_at.saturating_sub(BELOW_SP);
+        let skipped = guard.regs[SAVED_SP].saturating_sub(low);
+
+        if skipped < LARGEST_STACK {
+            crate::interp::shadow::unpoison(low as usize, skipped as usize);
+        }
+
+        // SAFETY: the handler wrote the field through the pointer stored in `INNERMOST`.
+        Err(Box::new(unsafe {
+            std::ptr::read_volatile(&raw const (*guard_ptr).fault)
+        }))
     }
 
     /// If the thread has a guard, record the fault and arrange for the interrupted context to
@@ -219,23 +257,56 @@ mod imp {
         // SAFETY: `guard` is live while it is `INNERMOST`; `context` is the kernel's.
         unsafe {
             let resume = recover as *const () as usize;
-            let write = set_resume(context, resume, &raw mut (*guard).regs as usize);
+            // Before the context is changed.
+            let registers = registers(context);
+            let (write, sp) = set_resume(context, resume, &raw mut (*guard).regs as usize);
+
+            std::ptr::write_volatile(&raw mut (*guard).faulted_at, sp);
 
             std::ptr::write_volatile(
                 &raw mut (*guard).fault,
                 Fault {
                     address: address as u64,
                     write,
+                    registers,
                 },
             );
         }
         true
     }
 
+    /// The general registers the context holds, laid out as `set_resume` describes.
+    unsafe fn registers(context: *mut c_void) -> [u64; REGISTERS] {
+        let count = if cfg!(target_arch = "aarch64") {
+            REGISTERS
+        } else {
+            16
+        };
+        let mut registers = [0; REGISTERS];
+
+        // SAFETY: `context` is the kernel's `ucontext_t`, laid out as `set_resume` describes.
+        unsafe {
+            let context = context.cast::<u8>();
+            let first = if cfg!(target_os = "macos") {
+                std::ptr::read_unaligned(context.add(48).cast::<*mut u8>()).add(16)
+            } else if cfg!(target_arch = "aarch64") {
+                context.add(176 + 8)
+            } else {
+                context.add(40)
+            };
+
+            for (i, register) in registers.iter_mut().take(count).enumerate() {
+                *register = std::ptr::read_unaligned(first.add(i * 8).cast::<u64>());
+            }
+        }
+
+        registers
+    }
+
     /// Make the context resume at `pc` with the first argument register holding `arg`; returns
-    /// whether the faulting access was a store, when known.
+    /// whether the faulting access was a store, when known, and the stack pointer it had.
     #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
-    unsafe fn set_resume(context: *mut c_void, pc: usize, arg: usize) -> Option<bool> {
+    unsafe fn set_resume(context: *mut c_void, pc: usize, arg: usize) -> (Option<bool>, u64) {
         // `ucontext_t`: the pointer to the `mcontext` is at offset 48; it holds the exception
         // state (far, esr, exception: 16 bytes) and then x0..x28, fp, lr, sp, pc.
         // SAFETY: `context` is the kernel's `ucontext_t`, laid out as described above.
@@ -243,19 +314,26 @@ mod imp {
             let mcontext = std::ptr::read_unaligned(context.cast::<u8>().add(48).cast::<*mut u8>());
             let esr = std::ptr::read_unaligned(mcontext.add(8).cast::<u32>());
 
+            let sp = std::ptr::read_unaligned(mcontext.add(264).cast::<u64>());
+
             std::ptr::write_unaligned(mcontext.add(16).cast::<usize>(), arg);
             std::ptr::write_unaligned(mcontext.add(272).cast::<usize>(), pc);
             // A data abort (class 0x24 or 0x25) has the write-not-read bit at 6.
-            matches!(esr >> 26, 0x24 | 0x25).then_some(esr & 0x40 != 0)
+            (
+                matches!(esr >> 26, 0x24 | 0x25).then_some(esr & 0x40 != 0),
+                sp,
+            )
         }
     }
 
     #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
-    unsafe fn set_resume(context: *mut c_void, pc: usize, arg: usize) -> Option<bool> {
+    unsafe fn set_resume(context: *mut c_void, pc: usize, arg: usize) -> (Option<bool>, u64) {
         // `ucontext_t`'s `mcontext` is at offset 176: fault address, x0..x30, sp, pc.
         // SAFETY: `context` is the kernel's `ucontext_t`, laid out as described above.
         unsafe {
             let mcontext = context.cast::<u8>().add(176);
+
+            let sp = std::ptr::read_unaligned(mcontext.add(8 + 31 * 8).cast::<u64>());
 
             std::ptr::write_unaligned(mcontext.add(8).cast::<usize>(), arg);
             std::ptr::write_unaligned(mcontext.add(8 + 31 * 8 + 8).cast::<usize>(), pc);
@@ -273,17 +351,20 @@ mod imp {
 
                 if magic == 0x4553_5201 {
                     let esr = std::ptr::read_unaligned(record.add(8).cast::<u64>());
-                    return matches!(esr >> 26, 0x24 | 0x25).then_some(esr & 0x40 != 0);
+                    let write = matches!(esr >> 26, 0x24 | 0x25).then_some(esr & 0x40 != 0);
+
+                    return (write, sp);
                 }
 
                 record = record.add(size);
             }
+
+            (None, sp)
         }
-        None
     }
 
     #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
-    unsafe fn set_resume(context: *mut c_void, pc: usize, arg: usize) -> Option<bool> {
+    unsafe fn set_resume(context: *mut c_void, pc: usize, arg: usize) -> (Option<bool>, u64) {
         // `ucontext_t`: the pointer to the `mcontext` is at offset 48; it holds the exception
         // state (trapno: u16, cpu: u16, err: u32, faultvaddr: u64) and then rax, rbx, rcx, rdx,
         // rdi, rsi, rbp, rsp, r8..r15, rip.
@@ -293,17 +374,19 @@ mod imp {
             let trapno = std::ptr::read_unaligned(mcontext.cast::<u16>());
             let err = std::ptr::read_unaligned(mcontext.add(4).cast::<u32>());
 
+            let sp = std::ptr::read_unaligned(mcontext.add(16 + 7 * 8).cast::<u64>());
+
             std::ptr::write_unaligned(mcontext.add(16 + 4 * 8).cast::<usize>(), arg);
             std::ptr::write_unaligned(mcontext.add(16 + 16 * 8).cast::<usize>(), pc);
             // A page fault (trap 14) has the write bit at 1 of its error code.
-            (trapno == 14).then_some(err & 2 != 0)
+            ((trapno == 14).then_some(err & 2 != 0), sp)
         }
     }
 
     #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-    unsafe fn set_resume(context: *mut c_void, pc: usize, arg: usize) -> Option<bool> {
+    unsafe fn set_resume(context: *mut c_void, pc: usize, arg: usize) -> (Option<bool>, u64) {
         // `ucontext_t`'s general registers start at offset 40: REG_RDI is 8, REG_RIP 16 and
-        // REG_ERR 19 (bit 1 set for a write).
+        // REG_RSP 15, REG_ERR 19 (bit 1 set for a write).
         // SAFETY: `context` is the kernel's `ucontext_t`, laid out as described above.
         unsafe {
             #[expect(
@@ -312,10 +395,11 @@ mod imp {
             )]
             let gregs = context.cast::<u8>().add(40).cast::<u64>();
             let err = std::ptr::read_unaligned(gregs.add(19));
+            let sp = std::ptr::read_unaligned(gregs.add(15));
 
             std::ptr::write_unaligned(gregs.add(8), arg as u64);
             std::ptr::write_unaligned(gregs.add(16), pc as u64);
-            Some(err & 2 != 0)
+            (Some(err & 2 != 0), sp)
         }
     }
 }
@@ -327,7 +411,7 @@ mod imp {
 mod imp {
     use super::Fault;
 
-    pub(crate) fn guarded<R>(f: impl FnOnce() -> R) -> Result<R, Fault> {
+    pub(crate) fn guarded<R>(f: impl FnOnce() -> R) -> Result<R, Box<Fault>> {
         Ok(f())
     }
 
@@ -350,6 +434,9 @@ pub(crate) use imp::redirect;
     )
 ))]
 mod tests {
+    use std::sync::atomic::AtomicUsize;
+    use std::sync::atomic::Ordering::Relaxed;
+
     use super::*;
 
     fn read(address: usize) -> u64 {
@@ -425,6 +512,53 @@ mod tests {
         for _ in 0..100 {
             assert!(guarded(|| read(wild.base + wild.len - 8)).is_err());
         }
+    }
+
+    /// Past the largest frame `AddressSanitizer` moves to its own stack, so an array this large
+    /// and its redzones are on the real one.
+    const FRAME: usize = 80 * 1024;
+
+    /// Where the array of the first `read_below` frame ends, and that of the last one starts.
+    static HELD_END: AtomicUsize = AtomicUsize::new(0);
+    static HELD_START: AtomicUsize = AtomicUsize::new(0);
+
+    /// Faults under `depth` frames that each hold an array.
+    #[inline(never)]
+    #[expect(
+        clippy::large_stack_arrays,
+        reason = "a frame this large is what stays on the real stack"
+    )]
+    fn read_below(depth: usize, address: usize) -> u64 {
+        let mut held = [1u8; FRAME];
+        let held = std::hint::black_box(&mut held);
+        let start = held.as_ptr() as usize;
+
+        HELD_END
+            .compare_exchange(0, start + FRAME, Relaxed, Relaxed)
+            .ok();
+        HELD_START.store(start, Relaxed);
+        let value = if depth == 0 {
+            read(address)
+        } else {
+            read_below(depth - 1, address)
+        };
+
+        value + u64::from(held[depth])
+    }
+
+    /// Recovery jumps over frames without returning from them. Under `AddressSanitizer` their
+    /// redzones must not stay marked, or whatever uses that stack next is reported.
+    #[test]
+    fn the_stack_a_fault_skipped_is_left_unmarked() {
+        let wild = NoAccess::new();
+
+        assert!(guarded(|| read_below(4, wild.base)).is_err());
+
+        // The arrays and the redzones around them.
+        let low = HELD_START.load(Relaxed) - 16;
+        let len = HELD_END.load(Relaxed) + 16 - low;
+
+        assert!(!crate::interp::shadow::marked(low, len));
     }
 
     #[test]

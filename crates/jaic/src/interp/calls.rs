@@ -1,6 +1,6 @@
 //! Entering, running and leaving procedures, trace hooks and runtime hooks.
-use std::sync::atomic::Ordering;
 
+use super::arith::mask;
 #[cfg(not(target_arch = "wasm32"))]
 use super::frames::ExecState;
 use super::frames::Frame;
@@ -9,17 +9,55 @@ use super::frames::poison_registers;
 use super::host::Hook;
 use super::rets::Rets;
 use super::trap::{Trap, TrapKind};
-use super::{
-    COMPILE_TIME_CALLS, COMPILE_TIME_NANOS, Interp, MAX_DEPTH, Res, STACK_SIZE, exit_forked_child,
-};
+use super::{Interp, MAX_DEPTH, Res, STACK_SIZE, VALUE_STEP_WORDS, exit_forked_child};
 use crate::ir::{self, FuncId, Program};
 use crate::program_memory::Registers;
+
+/// Whether a call of `id` through `through` passes values unchanged. A procedure with no body to
+/// compare with is left to the call, which reports it.
+fn same_widths(program: &Program, id: FuncId, through: &ir::Sig) -> bool {
+    let func = program.funcs.get(id.0 as usize).and_then(Option::as_ref);
+
+    func.is_none_or(|f| f.sig.params == through.params && f.sig.returns == through.returns)
+}
+
+/// The widths `sig` passes as one number, four bits each: calls compare it instead of the lists.
+/// `None` when they do not fit.
+pub(super) fn packed_widths(sig: &ir::Sig) -> Option<u64> {
+    // Stands between the parameters and the results; the types count from one.
+    const RESULTS: u64 = 15;
+
+    if sig.params.len() + sig.returns.len() + 1 > 16 {
+        return None;
+    }
+
+    let types = |list: &[ir::Ty]| list.iter().map(|&ty| ty as u64 + 1).collect::<Vec<_>>();
+
+    let digits = types(&sig.params)
+        .into_iter()
+        .chain([RESULTS])
+        .chain(types(&sig.returns));
+
+    Some(digits.fold(0, |packed, digit| packed << 4 | digit))
+}
+
+/// What a call keeps when its widths do not fit. No procedure has it, so such a call compares the
+/// signatures.
+pub(super) const UNPACKED_CALL: u64 = u64::MAX;
+
+/// Where the stacks go back to when a fault ends a run (`Interp::guarded`).
+pub(super) struct Floor {
+    pub(super) sp: u64,
+    pub(super) depth: usize,
+    /// How many of `Interp::calls` stay.
+    pub(super) calls: usize,
+}
 
 /// What `exec` saved on entering a frame, to restore when it returns.
 pub(super) struct FrameExit {
     pub(super) id: FuncId,
     /// `sp` before the frame.
-    base: u64,
+    pub(super) base: u64,
     saved_loc: Option<(u32, u32, u32)>,
     /// `trace_loc` before the frame, when the program keeps stack traces.
     saved_trace_loc: Option<Option<Option<(u32, u32, u32)>>>,
@@ -86,7 +124,7 @@ impl Interp {
     pub fn call(&mut self, program: &Program, func: FuncId, args: &[u64]) -> Res<Vec<u64>> {
         if self.closed {
             self.refused_calls += 1;
-            return self.trap(CLOSED);
+            return self.trap_of(TrapKind::Closed, CLOSED);
         }
 
         // Runtime startup loads linked requirements even when the program never
@@ -102,15 +140,25 @@ impl Interp {
         }
 
         let (sp, depth, calls) = (self.sp, self.depth, self.calls.len());
-        let started =
-            (self.compile_time && self.call_nesting == 0).then(crate::platform::Stopwatch::start);
+        let clock = (self.compile_time && self.call_nesting == 0).then(super::spent::call_begins);
+
+        if clock.is_some() {
+            crate::progress::programs::compile_time_began();
+        }
 
         self.call_nesting += 1;
 
         let held =
             self.call_nesting == 1 && self.debug.as_mut().is_some_and(|debug| debug.begin_run());
 
-        let mut result = self.guarded(program, calls, |this| this.exec(program, func, args));
+        let floor = Floor {
+            sp: self.sp,
+            depth: self.depth,
+            calls,
+        };
+        let mut result = self.guarded(program, floor, |this| {
+            this.unwinding(program, |this| this.exec(program, func, args))
+        });
 
         if self.call_nesting == 1
             && matches!(&result, Err(trap) if trap.kind == Some(TrapKind::Suspended))
@@ -130,10 +178,7 @@ impl Interp {
             debug.end_run(held);
         }
 
-        if let Some(started) = started {
-            COMPILE_TIME_NANOS.fetch_add(started.elapsed().as_nanos() as u64, Ordering::Relaxed);
-            COMPILE_TIME_CALLS.fetch_add(1, Ordering::Relaxed);
-        }
+        drop(clock);
 
         let result = result.map(Rets::into_vec);
 
@@ -157,29 +202,50 @@ impl Interp {
         result
     }
 
+    /// Runs `body`, which executes or resumes frames. When their calls fill the host's stack, they
+    /// come back here as saved frames (`TrapKind::Unwound`), and the innermost goes on from an empty
+    /// one: only the interpreter's own limits end a recursion.
+    pub(super) fn unwinding(
+        &mut self,
+        program: &Program,
+        body: impl FnOnce(&mut Self) -> Res<Rets>,
+    ) -> Res<Rets> {
+        let outer = std::mem::replace(&mut self.host_floor, self.depth);
+        let mut result = body(self);
+
+        while matches!(&result, Err(trap) if trap.kind == Some(TrapKind::Unwound)) {
+            let frames = std::mem::take(&mut self.captured);
+
+            result = self.resume_frames(program, frames);
+        }
+
+        self.host_floor = outer;
+        result
+    }
+
     /// Run `body` so that a fault in an interpreted load or store ends it with a trap instead
-    /// of the process (`guard.rs`): the call stacks go back to the `calls` frames the caller had
-    /// when it started, as if every frame in between had returned an error. Only compile-time
-    /// code is guarded, which is where the language server and `jailint` run untrusted programs.
+    /// of the process (`guard.rs`): the call stacks go back to `floor`, as if every frame above
+    /// it had returned an error. Only compile-time code is guarded, which is where the language
+    /// server and `jailint` run untrusted programs.
     pub(super) fn guarded<T>(
         &mut self,
         program: &Program,
-        calls: usize,
+        floor: Floor,
         body: impl FnOnce(&mut Self) -> Res<T>,
     ) -> Res<T> {
         if !self.compile_time {
             return body(self);
         }
 
-        let (sp, depth, nesting) = (self.sp, self.depth, self.call_nesting);
+        let nesting = self.call_nesting;
 
         match super::guard::guarded(|| body(self)) {
             Ok(result) => result,
             Err(fault) => {
-                let trap = self.fault_trap(program, fault, calls);
+                let trap = self.fault_trap(program, &fault, floor.calls);
 
-                (self.sp, self.depth, self.call_nesting) = (sp, depth, nesting);
-                self.calls.truncate(calls);
+                (self.sp, self.depth, self.call_nesting) = (floor.sp, floor.depth, nesting);
+                self.calls.truncate(floor.calls);
                 Err(trap)
             }
         }
@@ -187,21 +253,30 @@ impl Interp {
 
     /// The trap for `fault`, with the procedures running above the `calls` frames the call
     /// started with.
-    fn fault_trap(&self, program: &Program, fault: super::guard::Fault, calls: usize) -> Trap {
-        let access = match fault.write {
+    fn fault_trap(&self, program: &Program, fault: &super::guard::Fault, calls: usize) -> Trap {
+        let faulted = self.faulted_op(program, fault, calls);
+        let (loc, address, write) = match &faulted {
+            Some(op) if op.unsure => (None, op.address, Some(op.write)),
+            Some(op) => (op.loc.or(self.loc), op.address, Some(op.write)),
+            None => (
+                self.loc,
+                self.addresses.reported(fault.address),
+                fault.write,
+            ),
+        };
+        let access = match write {
             Some(true) => "write to",
             Some(false) => "read from",
             None => "access to",
         };
         let mut trap = Trap::new(format!(
-            "invalid memory access: {access} address {:#x} faulted; it is not memory the program owns",
-            self.addresses.reported(fault.address)
+            "invalid memory access: {access} address {address:#x} faulted; it is not memory the program owns",
         ))
-        .at(self.loc)
+        .at(loc)
         .of_kind(Some(TrapKind::MemoryFault));
 
         for k in (calls.min(self.calls.len())..self.calls.len()).rev() {
-            let loc = self.calls.get(k + 1).map_or(self.loc, |c| c.1);
+            let loc = self.calls.get(k + 1).map_or(loc, |c| c.1);
 
             if let Some(Some(func)) = program.funcs.get(self.calls[k].0.0 as usize) {
                 trap.push_frame(func, loc);
@@ -211,15 +286,61 @@ impl Interp {
         trap
     }
 
+    /// The access `fault` is of, when an op of the innermost frame above the `calls` ones made it.
+    fn faulted_op(
+        &self,
+        program: &Program,
+        fault: &super::guard::Fault,
+        calls: usize,
+    ) -> Option<super::code::Faulted> {
+        let id = self.calls.get(calls..)?.last()?.0.0 as usize;
+        let func = program.funcs.get(id)?.as_ref()?;
+        let code = &self.frames.get(id)?.as_ref()?.code;
+
+        // The procedure may have changed since it started to run.
+        if code.source != super::code::fingerprint(func) {
+            return None;
+        }
+
+        // The registers are the last thing on the stack (`enter`).
+        let end = self.stack.addr() + self.sp;
+        let regs = self.memory().registers(end - code.regs as u64 * 8);
+
+        self.faulted_access(code, regs, fault)
+    }
+
     /// The body of procedure `id`, or a trap when it has none (yet).
     #[inline(always)]
     fn body<'p>(&mut self, program: &'p Program, id: FuncId) -> Res<&'p ir::Func> {
         match program.funcs.get(id.0 as usize) {
             // Every lowered body has an entry block; one without was released
             // (`Compiler::release_lowered_code`).
-            Some(Some(func)) if !func.blocks.is_empty() => Ok(func),
+            Some(Some(func)) if !func.blocks.is_empty() => {
+                if !self.refused_files.is_empty()
+                    && self.refused_files.get(func.source_file as usize) == Some(&true)
+                {
+                    return self.refused_procedure();
+                }
+
+                Ok(func)
+            }
             _ => self.no_body(program, id),
         }
+    }
+
+    /// Compile-time code reached a procedure of a file it may not run (`refuse_files`): what it
+    /// would have produced is not known.
+    #[cold]
+    fn refused_procedure<T>(&mut self) -> Res<T> {
+        self.trap_of(
+            TrapKind::Unknown,
+            "compile-time code is not run in an untrusted workspace",
+        )
+    }
+
+    /// Makes `body` refuse the procedures of the files marked in `refused` (by file index).
+    pub(crate) fn refuse_files(&mut self, refused: Vec<bool>) {
+        self.refused_files = refused;
     }
 
     #[cold]
@@ -324,6 +445,124 @@ impl Interp {
         Ok(())
     }
 
+    /// Call through the procedure value `address`: arguments and results as for `call_by_name`,
+    /// followed in `pool` by the block and index of the call in `func` and the halves of its
+    /// `packed_widths`.
+    #[inline(never)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "`call_by_name`'s, and the procedure that has the call's signature"
+    )]
+    pub(super) fn call_pointer(
+        &mut self,
+        program: &Program,
+        func: &ir::Func,
+        regs: Registers,
+        pool: &[u32],
+        address: u64,
+        nargs: usize,
+        nrets: usize,
+    ) -> Res<()> {
+        let id = self.func_of(address);
+        let &[block, inst, low, high] = &pool[nargs + nrets..nargs + nrets + 4] else {
+            unreachable!("`code::build` puts four words after the registers")
+        };
+
+        // A procedure that ran has its widths in its frame.
+        if let Some(id) = id
+            && let Some(Some(frame)) = self.frames.get(id.0 as usize)
+            && frame.widths == (u64::from(high) << 32 | u64::from(low))
+        {
+            return self.call_by_name(program, regs, pool, id.0, nargs, nrets);
+        }
+
+        let ir::Inst::Call(call) = &func.blocks[block as usize].insts[inst as usize] else {
+            unreachable!("`code::build` names the call")
+        };
+        let ir::Callee::Indirect(_, sig) = &call.callee else {
+            unreachable!("`code::build` names an indirect call")
+        };
+
+        if let Some(id) = id
+            && same_widths(program, id, sig)
+        {
+            return self.call_by_name(program, regs, pool, id.0, nargs, nrets);
+        }
+
+        let argv: Vec<u64> = pool[..nargs].iter().map(|&a| regs.get(a)).collect();
+        let out = match id {
+            Some(id) => self.exec_through(program, id, &argv, sig)?,
+            None => self.call_address(program, address, &argv, sig)?,
+        };
+
+        for (&r, &v) in pool[nargs..nargs + nrets].iter().zip(out.iter()) {
+            regs.set(r, v);
+        }
+
+        Ok(())
+    }
+
+    /// Call procedure `id` through the procedure type `sig`. A cast procedure type may name
+    /// other widths than the procedure's own, and each side sees only its own width, as across a
+    /// C call.
+    pub(super) fn exec_through(
+        &mut self,
+        program: &Program,
+        id: FuncId,
+        args: &[u64],
+        sig: &ir::Sig,
+    ) -> Res<Rets> {
+        let Some(Some(func)) = program.funcs.get(id.0 as usize) else {
+            return self.exec(program, id, args);
+        };
+
+        if same_widths(program, id, sig) {
+            return self.exec(program, id, args);
+        }
+
+        let own = &func.sig;
+
+        let narrow = |types: &[ir::Ty], values: &[u64]| -> Vec<u64> {
+            let types = types.iter().map(Some).chain(std::iter::repeat(None));
+
+            values
+                .iter()
+                .zip(types)
+                .map(|(&v, ty)| ty.map_or(v, |&ty| mask(ty, v)))
+                .collect()
+        };
+        let out = self.exec(program, id, &narrow(&own.params, args))?;
+
+        Ok(narrow(&sig.returns, &out.into_vec()).into())
+    }
+
+    /// Call the address `address`, which names no interpreted procedure: a foreign one, or
+    /// native code.
+    pub(super) fn call_address(
+        &mut self,
+        program: &Program,
+        address: u64,
+        args: &[u64],
+        sig: &ir::Sig,
+    ) -> Res<Rets> {
+        match super::proc_addr::proc_of(self.proc_width(), address) {
+            Some(super::proc_addr::Proc::Foreign(id)) => self.call_foreign(program, id, args, sig),
+            _ if address < 4096 => self.null_trap("call through a null procedure pointer"),
+            _ => {
+                // Native code of unknown purpose may print.
+                crate::progress::before_foreign_call();
+                self.call_native(
+                    program,
+                    address,
+                    args,
+                    sig,
+                    None,
+                    super::foreign::NativeScheduling::Short,
+                )
+            }
+        }
+    }
+
     /// Call the hooked procedure `id`: arguments from the registers `args` of `regs`, results into
     /// the registers `rets`. Out of line, so the dispatch loop that `call_by_name` is expanded in
     /// holds only the check that a procedure is hooked, and the code of the hooks cannot change how
@@ -382,7 +621,7 @@ impl Interp {
         let start = ((stack_start + base + align) & !align) - stack_start;
         let end = start + frame.size + frame.node_size + frame.code.regs as u64 * 8;
 
-        if end > (self.stack.len() * 8) as u64 {
+        if end > (self.stack.len() * 8) as u64 && !self.stack.grow_to(end, VALUE_STEP_WORDS) {
             return self.trap_of(TrapKind::StackOverflow, "interpreter stack overflow");
         }
 
@@ -581,8 +820,7 @@ impl Interp {
         let path = program
             .file_paths
             .get(info.file as usize)
-            .map(|path| crate::paths::program_path(path))
-            .unwrap_or_default();
+            .map_or_default(|path| crate::paths::program_path(path));
         let Some(layout) = &program.stack_trace else {
             return 0;
         };
@@ -608,11 +846,7 @@ impl Interp {
             (at.path + data, word, path_data),
             (at.line, 8, info.line as u64),
             (at.column, 8, info.col as u64),
-            (
-                at.procedure_address,
-                word,
-                super::proc_addr::func_word(self.proc_width(), id),
-            ),
+            (at.procedure_address, word, self.proc_value(program, id)),
         ] {
             // `addr` is a block of `at.size` bytes and every offset written lies within the
             // `Stack_Trace_Procedure_Info` layout.
@@ -773,5 +1007,48 @@ impl Interp {
         }
 
         Ok(Rets::default())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::packed_widths;
+    use crate::ir::{Conv, Sig, Ty};
+
+    fn sig(params: &[Ty], returns: &[Ty]) -> Sig {
+        Sig {
+            params: params.to_vec(),
+            returns: returns.to_vec(),
+            conv: Conv::Jai,
+            c_varargs: false,
+            c_fixed: 0,
+            c_abi: None,
+        }
+    }
+
+    #[test]
+    fn packed_widths_tell_signatures_apart() {
+        let lists: [&[Ty]; 5] = [
+            &[],
+            &[Ty::I8],
+            &[Ty::I64],
+            &[Ty::I8, Ty::I8],
+            &[Ty::I8, Ty::Ptr],
+        ];
+        let mut seen = crate::fxhash::HashSet::default();
+
+        for params in lists {
+            for returns in lists {
+                assert!(seen.insert(packed_widths(&sig(params, returns)).unwrap()));
+            }
+        }
+    }
+
+    #[test]
+    fn a_signature_that_does_not_fit_has_no_packed_widths() {
+        assert!(
+            packed_widths(&sig(&[Ty::F128; 15], &[])).is_some_and(|w| w != super::UNPACKED_CALL)
+        );
+        assert_eq!(packed_widths(&sig(&[Ty::I8; 15], &[Ty::I8])), None);
     }
 }
