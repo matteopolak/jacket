@@ -129,10 +129,10 @@ fn config_mistakes_name_the_line_and_the_fix() {
     std::fs::remove_file(dir.join("jacket.toml")).unwrap();
     let (text, code) = jailint(&dir, &["--config", "missing.toml", "game.jai"]);
 
-    // The reason is the system's own wording for a file that is not there.
+    assert_eq!(code, Some(2));
+    // The reason is the system's own words.
     let reason = jaic::io_reason(&std::fs::read(dir.join("missing.toml")).unwrap_err());
 
-    assert_eq!(code, Some(2));
     assert!(
         text.contains(&format!(
             "error[cli-failure]: could not read config `missing.toml`: {reason}"

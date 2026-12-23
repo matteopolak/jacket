@@ -5,10 +5,8 @@ use super::*;
 
 #[test]
 fn postgres_generated_row_shapes_use_temporary_results() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
-        .unwrap();
+    let root =
+        jaic::canonicalize(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
     let stdlib = root.join("stdlib");
 
     for windows in [false, true] {
@@ -277,7 +275,7 @@ fn debug_backtrace_cleanup_contract_follows_the_native_release_abi() {
 #[test]
 fn visualization_descriptor_reset_contract_preserves_the_header() {
     for windows in [false, true] {
-        let stdlib = test_support::repo::stdlib().canonicalize().unwrap();
+        let stdlib = jaic::canonicalize(test_support::repo::stdlib()).unwrap();
         let mut options = Options::host();
 
         options.import_paths = vec![stdlib.clone()];

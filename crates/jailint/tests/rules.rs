@@ -24,9 +24,8 @@ use jailint::{Lint, RULES};
 use test_support::TempDir;
 
 fn repo() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
+    // Spelled as the compiler spells paths: std's `canonicalize` adds `\\?\` on Windows.
+    jaic::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
         .expect("the repository root exists")
 }
 
@@ -84,6 +83,17 @@ fn lint_outcome(
     compiler_options: jaic::sema::Options,
 ) -> (Vec<Lint>, String, Vec<(PathBuf, String)>) {
     config.root = repo();
+    // These rules compile for the other systems themselves. Their cases import Unix code, so the
+    // program's own compile is for Linux on every host.
+    let mut compiler_options = compiler_options;
+
+    if levels
+        .iter()
+        .any(|(rule, _)| ["platform_leak", "unportable_run"].contains(rule))
+    {
+        compiler_options.os = jaic::target::TargetOs::Linux;
+    }
+
     // `platform_leak`'s cases: their folder is held to every system, and POSIX is Unix only.
     config.portability = jailint::config::Portability {
         targets: Vec::new(),
