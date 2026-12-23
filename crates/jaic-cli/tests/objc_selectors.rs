@@ -229,6 +229,13 @@ fn selectors(text: &str) -> Vec<Selector> {
             let start = from + found;
 
             from = start + call.len();
+
+            let line = text[..start].rfind('\n').map_or(0, |at| at + 1);
+
+            if text[line..start].trim_start().starts_with("//") {
+                continue; // An example in a comment sends nothing.
+            }
+
             let mut i = from;
             let skip_space = |i: &mut usize| {
                 while *i < s.len() && s[*i].is_ascii_whitespace() {
@@ -531,6 +538,8 @@ fn scan() -> Uses {
             }
 
             let Some(open) = enclosing_call(s, sel.start) else {
+                uses.problems
+                    .push(format!("{at}: `{}` is not in a call or a table", sel.name));
                 continue;
             };
 
@@ -566,18 +575,20 @@ fn selectors_take_the_arguments_they_are_sent_with() {
 
     // Every discovered literal must be checked. Counts from another private
     // declaration/table organization are not a public ABI requirement.
-    assert!(
-        uses.literals > 0 && uses.calls + uses.tables == uses.literals,
-        "only {} calls and {} table entries found",
-        uses.calls,
-        uses.tables
-    );
+    assert!(uses.literals > 0, "no selector was found");
     assert!(
         uses.problems.is_empty(),
         "{} selector(s) do not match their use:\n{}",
         uses.problems.len(),
         uses.problems.join("\n")
     );
+}
+
+#[test]
+fn a_selector_in_a_comment_is_not_a_use() {
+    let text = "// `sel_registerName(\"length\")` names a selector.\n";
+
+    assert!(selectors(text).is_empty());
 }
 
 #[test]
