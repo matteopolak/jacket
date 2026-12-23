@@ -248,7 +248,7 @@ pub struct Resolved {
     pub build: Build,
     /// The helper files `bindings.helpers` names, as (name, text).
     pub helpers: Vec<(String, String)>,
-    /// The C files of `build.sources`, then the `CMake` script, as (name, text).
+    /// The files beside the recipe that the build reads, then the `CMake` script, as (name, text).
     pub files: Vec<(String, String)>,
     /// The headers that stand for the target's own, as (name, text); empty when those are read.
     pub system_headers: Vec<(String, String)>,
@@ -539,16 +539,15 @@ impl Recipe {
         };
         let tag = source.tag.replace("{version}", &numbers);
         let fill = |text: &str| text.replace("{tag}", &tag).replace("{version}", version);
-        let beside = |wanted: &String| self.beside(wanted).cloned().map_err(plain);
+        let beside = |wanted: &str| self.beside(wanted).cloned().map_err(plain);
         let helpers = bindings
             .helpers
             .iter()
-            .map(beside)
+            .map(|name| beside(name))
             .collect::<Result<_, _>>()?;
-        let script = build.cmake.as_ref().and_then(|c| c.script.as_ref());
+        let script = build.cmake.as_ref().and_then(|c| c.script.as_deref());
         let files = build
-            .sources
-            .iter()
+            .beside()
             .chain(script)
             .map(beside)
             .collect::<Result<_, _>>()?;
@@ -674,13 +673,14 @@ impl Recipe {
 
         check_exports(&build)?;
 
-        let script = build.cmake.as_ref().and_then(|c| c.script.as_ref());
-        let headers = bindings.system_headers.as_ref().map(|h| &h.file);
+        let script = build.cmake.as_ref().and_then(|c| c.script.as_deref());
+        let headers = bindings.system_headers.as_ref().map(|h| h.file.as_str());
 
         for wanted in bindings
             .helpers
             .iter()
-            .chain(&build.sources)
+            .map(String::as_str)
+            .chain(build.beside())
             .chain(script)
             .chain(headers)
         {
@@ -797,7 +797,12 @@ fn check_paths(sources: &[Extra], bindings: &Bindings, build: &Build) -> Result<
         .chain(&bindings.includes)
         .chain(&bindings.system_includes)
         .chain(&bindings.record_constants)
-        .chain(&build.units)
+        .chain(
+            build
+                .units
+                .iter()
+                .filter(|unit| !unit.starts_with("@recipe/")),
+        )
         .chain(&build.include);
 
     for path in paths {
@@ -843,17 +848,18 @@ fn pins(name: &str, versions: &Table) -> Result<BTreeMap<String, Pin>, String> {
     Ok(pins)
 }
 
-/// The files of a recipe folder that its recipes can name, as (name, text): Jai helpers, C
-/// sources and headers, and `CMake` scripts.
+/// The files of a recipe folder that its recipes can name, as (name, text): Jai helpers, C and
+/// C++ sources and headers, and `CMake` scripts.
 fn files_beside(folder: &Path) -> Result<Vec<(String, String)>, String> {
     let entries = std::fs::read_dir(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
     let mut found = Vec::new();
 
     for path in entries.flatten().map(|entry| entry.path()) {
-        if path
-            .extension()
-            .is_some_and(|e| ["jai", "c", "h", "cmake"].iter().any(|known| e == *known))
-            && let Some(name) = path.file_name().and_then(|n| n.to_str())
+        if path.extension().is_some_and(|e| {
+            ["jai", "c", "cpp", "h", "cmake"]
+                .iter()
+                .any(|known| e == *known)
+        }) && let Some(name) = path.file_name().and_then(|n| n.to_str())
         {
             let text =
                 std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;

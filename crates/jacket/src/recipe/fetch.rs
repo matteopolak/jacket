@@ -26,8 +26,8 @@ pub struct Fetched {
 }
 
 impl Fetched {
-    /// Where a path of the recipe's is: below the source, or below the `[sources]` entry that
-    /// `@<name>/` names.
+    /// Where a path of the recipe's is: below the source, below the `[sources]` entry that
+    /// `@<name>/` names, or beside the recipe for `@recipe/`.
     pub(super) fn place(&self, path: &str) -> PathBuf {
         let named = path.strip_prefix('@').and_then(|rest| {
             let (name, rest) = rest.split_once('/').unwrap_or((rest, ""));

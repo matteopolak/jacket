@@ -122,7 +122,7 @@ impl Cache {
 
         recipe.builds_for(system)?;
         let resolved = recipe.resolve(version, system)?;
-        let source = self.fetched(&resolved, sha256)?;
+        let mut source = self.fetched(&resolved, sha256)?;
 
         if resolved.source.kind != SourceKind::Archive {
             return Err(format!(
@@ -198,6 +198,8 @@ impl Cache {
             .join(&resolved.module);
 
         std::fs::create_dir_all(&module).map_err(|e| format!("{}: {e}", module.display()))?;
+        // `@recipe/<file>`.
+        source.others.push(("recipe".into(), module.clone()));
 
         for (name, text) in &resolved.files {
             let file = module.join(name);
@@ -556,11 +558,14 @@ fn request(
             .iter()
             .map(|name| format!("@recipe/{name}")),
     );
-    let folder = out.parent().unwrap_or(out);
     let wrappers = if bindings.wrapper_prefix.is_empty() {
         String::new()
     } else {
-        folder.join(WRAPPERS).to_string_lossy().into_owned()
+        source
+            .place("@recipe")
+            .join(WRAPPERS)
+            .to_string_lossy()
+            .into_owned()
     };
 
     inside(&mut bindings.includes);
@@ -572,10 +577,7 @@ fn request(
         resolved.name, resolved.version
     );
 
-    let mut pins = vec![
-        ("source".to_string(), source.tree.to_string_lossy()),
-        ("recipe".to_string(), folder.to_string_lossy()),
-    ];
+    let mut pins = vec![("source".to_string(), source.tree.to_string_lossy())];
 
     pins.extend(
         source

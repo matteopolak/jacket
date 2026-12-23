@@ -76,7 +76,7 @@ pub struct Extra {
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields, rename_all = "kebab-case")]
 pub struct Build {
-    /// The files to compile, relative to the source.
+    /// The files to compile, relative to the source; `@recipe/<file>` is one beside the recipe.
     pub units: Vec<String>,
     /// Include folders, relative to the source.
     pub include: Vec<String>,
@@ -96,6 +96,17 @@ pub struct Build {
     pub sources: Vec<String>,
     /// Builds the library with `CMake` instead of compiling `units`.
     pub cmake: Option<CMake>,
+}
+
+impl Build {
+    /// The files beside the recipe that the build compiles, by name.
+    pub(super) fn beside(&self) -> impl Iterator<Item = &str> {
+        self.sources.iter().map(String::as_str).chain(
+            self.units
+                .iter()
+                .filter_map(|unit| unit.strip_prefix("@recipe/")),
+        )
+    }
 }
 
 /// `[build.cmake]`.

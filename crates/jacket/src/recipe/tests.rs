@@ -511,6 +511,45 @@ fn a_small_library_is_fetched_generated_and_compiled() {
     assert!(build().reused);
 }
 
+/// A unit beside the recipe is built into the library, in C++ too, and adds no declaration.
+#[test]
+#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
+fn a_unit_beside_the_recipe_is_compiled_and_not_bound() {
+    let dir = TempDir::new("recipe-unit");
+    let cache = Cache::new(dir.path().join("cache"));
+
+    dir.write("in/small-1.0.0/small.h", "int small_answer(void);\n");
+    let address = served_at(archive_of(&dir), 1);
+    let text = SMALL
+        .replace("https://example.com", &address)
+        .replace("\"small.c\"", "\"@recipe/answer.cpp\"");
+    let unit = "extern \"C\" {\n#include \"small.h\"\n\
+                int small_hidden(void) { return 42; }\n\
+                int small_answer(void) { return small_hidden(); }\n}\n";
+    let recipe = Recipe::parse("small", &text, &[("answer.cpp", unit)]).unwrap();
+    let generator = jacket_config::env::TEST_BINDGEN
+        .os()
+        .expect("JACKET_TEST_BINDGEN");
+    let fetched = cache
+        .fetch(&recipe.resolve("1.0.0", System::host()).unwrap(), None)
+        .unwrap();
+    let built = cache
+        .build(
+            &recipe,
+            "1.0.0",
+            Some(&fetched.sha256),
+            &Tools::new(generator.into()),
+            super::host(),
+        )
+        .unwrap();
+    let declarations =
+        std::fs::read_to_string(built.dir.join("Extensions/Bindings/Small/declarations.jai"))
+            .unwrap();
+
+    assert!(declarations.contains("small_answer"), "{declarations}");
+    assert!(!declarations.contains("small_hidden"), "{declarations}");
+}
+
 /// The folders of `system-includes` come before the machine's own, which may hold another version of a header.
 #[test]
 #[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
