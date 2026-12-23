@@ -14,6 +14,9 @@ fn session_with_services(jaic: PathBuf, folder: &std::path::Path) -> Session {
     environment.services = Some(Arc::new(EditorServices::new(Services::new(
         ServiceConfig {
             jaic: Some(jaic),
+            // The tests hold a request for as long as the first check takes; the limit that stops a
+            // hung service is not what they are about.
+            timeout: Duration::from_secs(3600),
             ..ServiceConfig::default()
         },
     ))));
