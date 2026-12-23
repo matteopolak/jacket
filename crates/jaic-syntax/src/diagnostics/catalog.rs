@@ -756,6 +756,8 @@ catalog! {
             "`<…>` is not a library";
         ProcNotAllControl = "proc-not-all-control", Warning,
             "not all control paths return a value";
+        BinaryIntegerMinusPointer = "binary-integer-minus-pointer", Error,
+            "a pointer cannot be subtracted from an integer";
         LibraryFlag = "library-flag", Error,
             "`#library` has no flag `<name>`";
         TypeInfoNonePlacement = "type-info-none-placement", Error,

@@ -69,7 +69,7 @@ The address of a value is taken by attaching a star to the expression, and a dec
 
 The address of a field inside a global struct, or inside a struct literal, is a compile-time constant pointer. For certain values whose address is taken, the compiler allocates storage itself.[42][43]
 
-Numeric operations apply to pointers. An integer and a pointer can be added in either order, with the same result. The older pointer dereference operator is an error.[44][45]
+Numeric operations apply to pointers. An integer and a pointer can be added in either order, with the same result; an integer cannot have a pointer subtracted from it. The older pointer dereference operator is an error.[44][45]
 
 ## Constant expressions
 

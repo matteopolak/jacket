@@ -4745,6 +4745,20 @@
         "check": "`#system_library` has no flag `nonsense`; its flags are `system`, `no_dll`, `no_static_library` and `link_always`",
         "code": "library-flag"
       }
+    },
+    {
+      "id": "binary-integer-minus-pointer",
+      "source": "negative/binary-integer-minus-pointer.jai",
+      "sha256": "b6b06b56dfcfb19f420ddb36000c16bb9a3c7eae57cfbdeb454d7471920f0a08",
+      "suite": "negative",
+      "feature": "pointer arithmetic",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "a pointer cannot be subtracted from an integer",
+        "code": "binary-integer-minus-pointer"
+      }
     }
   ]
 }

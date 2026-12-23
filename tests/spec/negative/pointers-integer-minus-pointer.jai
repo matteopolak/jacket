@@ -7,4 +7,4 @@ main :: () {
 }
 
 // test.mode: "check-fail"
-// test.diagnostic_contains: "expected `*s64`, found `s64`"
+// test.diagnostic_contains: "a pointer cannot be subtracted from an integer"

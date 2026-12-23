@@ -188,6 +188,15 @@ impl Compiler {
             );
         }
 
+        if op == BinOp::Sub && self.ty.types.is_pointer(rty) && self.ty.types.is_integer(lty) {
+            return crate::sema::err_help(
+                Code::BinaryIntegerMinusPointer,
+                span,
+                "a pointer cannot be subtracted from an integer",
+                "write `pointer - count` to move a pointer back, or subtract two pointers to count the elements between them",
+            );
+        }
+
         let pointer_and_int = (self.ty.types.is_pointer(lty) && self.ty.types.is_integer(rty))
             || (self.ty.types.is_pointer(rty) && self.ty.types.is_integer(lty));
 
