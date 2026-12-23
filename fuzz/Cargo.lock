@@ -729,6 +729,7 @@ dependencies = [
  "jacket-config",
  "jaic",
  "jaic-asm",
+ "jaic-codec",
  "jaic-codeview",
  "jaic-dwarf",
  "jaic-native",
@@ -756,6 +757,9 @@ dependencies = [
 [[package]]
 name = "jaic-object"
 version = "0.47.0"
+dependencies = [
+ "jaic-codec",
+]
 
 [[package]]
 name = "jaic-syntax"
