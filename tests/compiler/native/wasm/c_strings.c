@@ -12,7 +12,7 @@ char *strrchr(const char *s, int c);
 char *strstr(const char *haystack, const char *needle);
 long strtol(const char *s, char **end, int base);
 void qsort(void *base, size_t count, size_t size, int (*compare)(const void *, const void *));
-int *__errno_location(void);
+#include "../../../../tools/native_libs/wasm/cxx/errno.h"
 
 static int by_value(const void *a, const void *b) {
     int x = *(const int *) a, y = *(const int *) b;
@@ -70,13 +70,15 @@ int c_strings_failures(int *first) {
     CHECK(strtol("+7", &end, 10) == 7);
     const char *none = "  px";
     CHECK(strtol(none, &end, 10) == 0 && end == none);
+    errno = 0;
+    CHECK(strtol("1", &end, 1) == 0 && errno == EINVAL);
     CHECK(strtol("0x", &end, 16) == 0 && *end == 'x'); /* "0", then not a hex prefix */
-    *__errno_location() = 0;
+    errno = 0;
     long big = strtol("99999999999999999999", &end, 10);
-    CHECK(big == (long) (~0ul >> 1) && *__errno_location() == 34);
-    *__errno_location() = 0;
+    CHECK(big == (long) (~0ul >> 1) && errno == ERANGE);
+    errno = 0;
     long small = strtol("-99999999999999999999", &end, 10);
-    CHECK(small == -(long) (~0ul >> 1) - 1 && *__errno_location() == 34 && *end == 0);
+    CHECK(small == -(long) (~0ul >> 1) - 1 && errno == ERANGE && *end == 0);
 
     int values[9] = { 5, -1, 9, 3, 3, 0, 12, -7, 8 };
     qsort(values, 9, sizeof(int), by_value);
