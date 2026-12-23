@@ -381,6 +381,9 @@ pub struct MacroFrame {
     pub caller_scope: ScopeId,
     pub exit_block: ir::BlockId,
     pub result_slots: Vec<(TypeId, Val)>,
+    /// The result's name and the local that holds it, for the results the header names: a
+    /// procedure's named results. `return` values go to `result_slots`, not here.
+    pub named_results: Vec<Option<(Sym, Val)>>,
     pub defer_depth: CleanupMark,
     pub caller_cleanup_serial: usize,
     pub loop_depth: usize,

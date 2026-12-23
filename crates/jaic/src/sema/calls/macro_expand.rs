@@ -6,6 +6,7 @@ use super::{
 };
 use crate::diagnostics::{Code, Diagnostic};
 use crate::ide::Recorder;
+use crate::ir::Val;
 use crate::sema::SourceState;
 
 /// What the parameters of one macro expansion share.
@@ -569,6 +570,67 @@ impl Compiler {
         error.span = call;
     }
 
+    /// Declares the named results of the macro being expanded in `mscope`, each a local starting
+    /// at its default, as a procedure's are.
+    fn bind_macro_results(
+        &mut self,
+        f: &mut FnCtx,
+        mscope: ScopeId,
+        sig: &Signature,
+        header: &ast::ProcHeader,
+        span: Span,
+    ) -> Result<Vec<Option<(Sym, Val)>>> {
+        let mut named = Vec::new();
+
+        for (i, &rt) in sig.returns.iter().enumerate() {
+            let Some(name) = sig.return_names[i] else {
+                named.push(None);
+                continue;
+            };
+            let size = self.size_of(rt, span)?;
+            let align = self.align_of(rt, span)?;
+            let addr = f.b.alloca(size.max(1), align);
+            let default = header
+                .returns
+                .iter()
+                .filter(|r| r.name.is_some_and(|n| n.name == name))
+                .find_map(|r| r.default.clone());
+
+            match default {
+                Some(d) => {
+                    let op = self.check_expr(f, mscope, &d, Some(rt))?;
+                    let op = self.convert(f, op, rt, &d)?;
+                    let (_, v) = self.rvalue(f, op, d.span)?;
+
+                    self.store_value(f, rt, addr, v, d.span)?;
+                }
+                None => self.init_default(f, rt, addr, span)?,
+            }
+
+            // A result named like a parameter is only reachable through `return`.
+            if self.scope_names(mscope, name).is_none() {
+                self.debug_var(f, mscope, name, span, (rt, addr), 0);
+                let depth = self.scope(mscope).proc_depth;
+
+                self.add_entity(
+                    mscope,
+                    name,
+                    span,
+                    EntityKind::Local {
+                        ty: rt,
+                        addr,
+                        depth,
+                    },
+                    false,
+                );
+            }
+
+            named.push(Some((name, addr)));
+        }
+
+        Ok(named)
+    }
+
     pub(super) fn expand_macro(
         &mut self,
         f: &mut FnCtx,
@@ -659,6 +721,13 @@ impl Compiler {
             result_slots.push((rt, f.b.alloca(size.max(1), align)));
         }
 
+        let named_results = self.bind_macro_results(f, mscope, &sig, &header, span)?;
+        // Parameters and named results share a scope the body may shadow, as in a procedure.
+        let body_scope = if named_results.iter().any(Option::is_some) {
+            self.new_block_scope(mscope, body.span)
+        } else {
+            mscope
+        };
         let caller_cleanup_serial = f.current_cleanup_serial();
         let defer_depth = f.mark_defers(Some(mscope));
 
@@ -667,6 +736,7 @@ impl Compiler {
             caller_cleanup_serial,
             exit_block: exit,
             result_slots: result_slots.clone(),
+            named_results,
             defer_depth,
             loop_depth: f.loops.len(),
             caller_macro_depth: f.macros.len(),
@@ -678,7 +748,7 @@ impl Compiler {
         // Backticks inside this expansion refer to its caller, not to a running `` `defer ``.
         let saved_backtick = f.backtick_scope.take();
         let previous_lifetime_site = f.lifetime_enter_site(Some(span));
-        let result = self.check_block_stmts(f, mscope, &body.stmts);
+        let result = self.check_block_stmts(f, body_scope, &body.stmts);
 
         f.lifetime_restore_site(previous_lifetime_site);
         f.backtick_scope = saved_backtick;
@@ -694,7 +764,9 @@ impl Compiler {
         if !f.b.is_terminated() {
             self.emit_defers(f, frame.defer_depth.position(), span)?;
 
-            if sig.returns.is_empty() {
+            if frame.named_results.iter().all(Option::is_some) {
+                // No results, or all of them named: the named ones are returned.
+                self.store_named_results(f, &frame, 0, span)?;
                 f.b.jump(exit);
             } else {
                 // The expansion owes values it never stored: it ends as a procedure does.

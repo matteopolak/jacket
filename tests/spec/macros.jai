@@ -114,7 +114,46 @@ declared_last :: (x: int) -> int #expand {
     return x + 1;
 }
 
+// Named results are bound in the body, as in a procedure.
+assigned :: () -> (r: int) #expand {
+    r = 5;
+}
+
+defaulted :: () -> (a: int, b := 7) #expand {
+    a = 1;
+}
+
+partly :: () -> (a: int, b := 9) #expand {
+    return 1;
+}
+
+reordered :: () -> (a: int, b: int) #expand {
+    return b = 2, a = 1;
+}
+
+after_defer :: () -> (r: int) #expand {
+    defer r += 1;
+    r = 10;
+}
+
+kept :: () -> (r: int) #expand {
+    defer r = 100;
+    return 8;
+}
+
+check_named_results :: () {
+    a, b := defaulted();
+    c, d := partly();
+    e, f := reordered();
+
+    assert(assigned() == 5);
+    assert(a == 1 && b == 7 && c == 1 && d == 9 && e == 1 && f == 2);
+    assert(after_defer() == 11 && kept() == 8);
+}
+
 main :: () {
+    check_named_results();
+    #run check_named_results();
     // A macro with an empty parameter list, and one with a return type.
     hits := 0;
 

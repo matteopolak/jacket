@@ -2,7 +2,7 @@
 use crate::diagnostics::Code;
 use crate::ir::Ty;
 use crate::sema::convert::Site;
-use crate::sema::lower::{DeferAction, FnCtx, Operand};
+use crate::sema::lower::{DeferAction, FnCtx, MacroFrame, Operand};
 use crate::sema::{Compiler, Diagnostic, Result, ScopeId, Span, TypeId, ast};
 use crate::source::{Applicability, Suggestion};
 
@@ -19,6 +19,12 @@ impl Compiler {
             && !backtick
         {
             // Return from a macro: store results and leave the expansion.
+            if values.iter().any(|v| v.name.is_some())
+                && frame.named_results.iter().any(Option::is_some)
+            {
+                return self.check_named_macro_return(f, scope, &frame, values, span);
+            }
+
             let mut ops = Vec::new();
 
             for (i, v) in values.iter().enumerate() {
@@ -41,12 +47,17 @@ impl Compiler {
                 return Err(Box::new(self.too_many_returns(&types, values, span)));
             }
 
+            let given = ops.len();
+
             for (op, (ty, slot)) in ops.into_iter().zip(&frame.result_slots) {
                 let op = self.convert(f, op, *ty, Site::opaque(span))?;
                 let (_, v) = self.rvalue(f, op, span)?;
 
                 self.store_value(f, *ty, *slot, v, span)?;
             }
+
+            // The results not written here are the named ones.
+            self.store_named_results(f, &frame, given, span)?;
 
             self.emit_defers(f, frame.defer_depth.position(), span)?;
             f.b.jump(frame.exit_block);
@@ -77,6 +88,99 @@ impl Compiler {
         }
 
         result
+    }
+
+    /// Copies the named results of `frame`, from the `first` result on, into what the expansion
+    /// yields.
+    pub(in crate::sema) fn store_named_results(
+        &mut self,
+        f: &mut FnCtx,
+        frame: &MacroFrame,
+        first: usize,
+        span: Span,
+    ) -> Result<()> {
+        for (named, &(ty, slot)) in frame
+            .named_results
+            .iter()
+            .zip(&frame.result_slots)
+            .skip(first)
+        {
+            let Some((_, addr)) = *named else {
+                continue;
+            };
+            let value = match self.ir_ty(ty) {
+                Some(t) => f.b.load(t, addr),
+                None => addr,
+            };
+
+            self.store_value(f, ty, slot, value, span)?;
+        }
+
+        Ok(())
+    }
+
+    /// `return second = 2, first = 1;` in a macro: as in a procedure, each value is stored into
+    /// its named result, and the expansion ends.
+    fn check_named_macro_return(
+        &mut self,
+        f: &mut FnCtx,
+        scope: ScopeId,
+        frame: &MacroFrame,
+        values: &[ast::Arg],
+        span: Span,
+    ) -> Result<()> {
+        let mut positional = 0;
+
+        for v in values {
+            let index = if let Some(n) = v.name {
+                let found = frame
+                    .named_results
+                    .iter()
+                    .position(|r| r.is_some_and(|(name, _)| name == n.name));
+                let Some(index) = found else {
+                    return crate::sema::err_help(
+                        Code::NoReturnValue,
+                        n.span,
+                        format!("no return value named `{}`", n.name),
+                        "name the result as the macro header does",
+                    );
+                };
+
+                index
+            } else {
+                positional += 1;
+                positional - 1
+            };
+            let Some(&(ty, _)) = frame.result_slots.get(index) else {
+                let types: Vec<TypeId> = frame.result_slots.iter().map(|s| s.0).collect();
+
+                return Err(Box::new(self.too_many_returns(&types, values, span)));
+            };
+            let Some((_, addr)) = frame.named_results[index] else {
+                return crate::sema::err_help(
+                    Code::ReturnValue,
+                    v.value.span,
+                    "return value has no name to assign",
+                    "name the result in the macro header, such as `-> (a: int, b: int)`",
+                );
+            };
+            let op = self.check_expr(f, scope, &v.value, Some(ty))?;
+            let op = self.convert(f, op, ty, &v.value)?;
+            let (_, value) = self.rvalue(f, op, v.value.span)?;
+
+            self.store_value(f, ty, addr, value, v.value.span)?;
+        }
+
+        self.emit_defers(f, frame.defer_depth.position(), span)?;
+
+        if frame.named_results.iter().all(Option::is_some) {
+            self.store_named_results(f, frame, 0, span)?;
+            f.b.jump(frame.exit_block);
+        } else {
+            self.emit_trap(f, crate::ir::CheckReason::MissingReturn, span)?;
+        }
+
+        Ok(())
     }
 
     /// `return second = 2, first = 1;`: values are evaluated in source order

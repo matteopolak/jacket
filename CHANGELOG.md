@@ -124,6 +124,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
+- A macro's named results can be assigned in its body, as a procedure's can.
 - A macro with results that reaches its end without `return` warns and stops, not returns garbage.
 - A missing library's error names the `jacket dep sync` command only when that command can work.
 - `jacket dep sync <file>` works with no project, and `jaic` uses what it builds.
