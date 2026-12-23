@@ -397,6 +397,10 @@ mod tests {
         };
 
         assert_eq!(found("#import \"Player\";\n"), ["Native"]);
+        assert_eq!(
+            found("#import \"Extensions/Bindings/Native/No_Prototypes\";\n"),
+            ["Native"]
+        );
         assert_eq!(found("#import \"Player\"(LOUD = true);\n"), ["Native"]);
         assert_eq!(found("#import \"Player\"(OTHER = false);\n"), ["Native"]);
 

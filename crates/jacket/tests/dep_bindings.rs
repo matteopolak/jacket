@@ -1102,6 +1102,50 @@ fn a_recipe_s_exports_name_cpp_classes_and_functions() {
     assert!(run.out.contains("answers 13 13"), "{}{}", run.out, run.err);
 }
 
+/// The module without a group has the other declarations, and names the group's nowhere.
+#[test]
+#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
+fn a_group_is_left_out_of_a_module_of_its_own() {
+    let world = World::new();
+    let generator = jacket_config::env::TEST_BINDGEN
+        .non_empty()
+        .expect("JACKET_TEST_BINDGEN");
+    let env = [("JACKET_BINDGEN", generator.to_str().unwrap())];
+
+    world.source(
+        "small",
+        &[(
+            "small.h",
+            "typedef struct { int value; } Small_Kind;\nint small_answer(void);\n",
+        )],
+        &[(
+            "[build]",
+            "[[bindings.groups]]\nname = \"calls\"\nwithout = \"No_Calls\"\nfunctions = true\n\n[build]",
+        )],
+    );
+
+    // The library alone is named, which is what `dep sync` has to build.
+    world.main(
+        "#import \"Basic\";\nTypes :: #import \"Extensions/Bindings/Small/No_Calls\";\n\n\
+         #assert !#exists(Types.small_answer);\n\n\
+         main :: () {\n    print(\"size %\\n\", size_of(Types.Small_Kind));\n}\n",
+    );
+    ok(&world.jacket_with(&["dep", "sync"], &env));
+    let run = compiler(&world, &["run", "main.jai"]);
+
+    ok(&run);
+    assert!(run.out.contains("size 4"), "{}{}", run.out, run.err);
+
+    world.main(
+        "#import \"Basic\";\n#import \"Extensions/Bindings/Small\";\n\n\
+         main :: () {\n    print(\"% %\\n\", size_of(Small_Kind), small_answer());\n}\n",
+    );
+    let run = compiler(&world, &["run", "main.jai"]);
+
+    ok(&run);
+    assert!(run.out.contains("4 10"), "{}{}", run.out, run.err);
+}
+
 /// What a release ships works wherever it is unpacked, without the builds it was made from.
 #[test]
 #[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]

@@ -823,6 +823,7 @@ impl Recipe {
         check_paths(&sources, &dependencies, &bindings, &build)?;
 
         check_exports(&build)?;
+        check_groups(&bindings)?;
 
         if build.cmake.is_some() && !(build.headers.is_empty() && build.forced_includes.is_empty())
         {
@@ -954,6 +955,67 @@ fn extras(tables: &Table) -> Result<Vec<Extra>, String> {
     }
 
     Ok(found)
+}
+
+/// Each group of declarations has a file and a module of its own, and declarations in it.
+fn check_groups(bindings: &Bindings) -> Result<(), String> {
+    let groups = &bindings.groups;
+
+    for (place, group) in groups.iter().enumerate() {
+        let name = &group.name;
+        let word = |text: &str, first: fn(char) -> bool| {
+            text.starts_with(first) && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        };
+
+        if !word(name, |c| c.is_ascii_lowercase()) || ["declarations", "module"].contains(&&**name)
+        {
+            return Err(format!(
+                "`{name}` in `bindings.groups` names a file, `prototypes` for `prototypes.jai`: \
+                 letters, digits and `_`, and not `declarations` or `module`"
+            ));
+        }
+
+        if !word(&group.without, |c| c.is_ascii_uppercase()) {
+            return Err(format!(
+                "the group `{name}` needs `without`, the name of the module that leaves it out, \
+                 as `No_Prototypes`"
+            ));
+        }
+
+        if let Some(same) = groups[..place]
+            .iter()
+            .find(|other| other.name == *name || other.without == group.without)
+        {
+            return Err(format!(
+                "the groups `{}` and `{name}` share a name",
+                same.name
+            ));
+        }
+
+        if !(group.functions || group.unlocated_functions)
+            && group.names.is_empty()
+            && group.paths.is_empty()
+        {
+            return Err(format!(
+                "the group `{name}` selects nothing: it needs `functions`, `names` or `paths`"
+            ));
+        }
+    }
+
+    // Each is written with every group's declarations, so a program would have it twice.
+    let once = [
+        ("exported", !bindings.exported.is_empty()),
+        ("record-aliases", !bindings.record_aliases.is_empty()),
+        ("record-constants", !bindings.record_constants.is_empty()),
+        ("wrapper-prefix", !bindings.wrapper_prefix.is_empty()),
+    ];
+
+    match once.iter().find(|(_, set)| *set) {
+        Some((key, _)) if !groups.is_empty() => {
+            Err(format!("`{key}` does not work with `bindings.groups`"))
+        }
+        _ => Ok(()),
+    }
 }
 
 /// `build.exports` holds prefixes of C names, for a library jacket compiles itself.

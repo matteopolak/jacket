@@ -172,7 +172,7 @@ pub struct TypedefFrom {
     pub from: Vec<String>,
 }
 
-/// One `[[bindings.groups]]`: declarations written to a file of their own.
+/// One `[[bindings.groups]]`: declarations that a program can leave out.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(
     default,
@@ -180,7 +180,11 @@ pub struct TypedefFrom {
     rename_all(deserialize = "kebab-case", serialize = "snake_case")
 )]
 pub struct Group {
+    /// The declarations are in the file `<name>.jai`.
     pub name: String,
+    /// The module in the library's folder that has every declaration but these.
+    #[serde(skip_serializing)]
+    pub without: String,
     pub functions: bool,
     pub unlocated_functions: bool,
     pub names: Vec<String>,
@@ -278,6 +282,5 @@ pub struct Bindings {
     pub wrapper_specifiers: String,
     pub wrapper_convention: String,
     pub groups: Vec<Group>,
-    pub remainder: String,
     pub no_layout_checks: bool,
 }

@@ -601,7 +601,15 @@ impl Cache {
                 }
 
                 copy_tree(&built.dir.join(&relative), &module)?;
-                relink(&module.join("module.jai"), &needs)?;
+                relink(&module.join("module.jai"), "..", &needs)?;
+
+                for group in &resolved.bindings.groups {
+                    relink(
+                        &module.join(&group.without).join("module.jai"),
+                        "../..",
+                        &needs,
+                    )?;
+                }
 
                 if let Some(last) = dirs.last_mut() {
                     last.insert(platform.clone(), built.dir);
@@ -702,6 +710,7 @@ fn request(
     system: System,
     source: &Fetched,
     headers: &Headers,
+    group: &str,
     out: &Path,
 ) -> serde_json::Value {
     let mut bindings = resolved.bindings.clone();
@@ -791,6 +800,7 @@ fn request(
         "system_include_paths": headers.include,
         "clang_arguments": headers.args,
         "module": bindings,
+        "group": group,
         "pins": pins,
         "header": header,
         "output": out.to_string_lossy(),
@@ -831,11 +841,38 @@ fn generate(
     headers: &Headers,
     staging: &Path,
 ) -> Result<(), String> {
-    let file = staging.join("request.json");
-    let out = staging.join("declarations.jai");
-    let text = request(resolved, system, source, headers, &out).to_string();
+    let groups = resolved
+        .bindings
+        .groups
+        .iter()
+        .map(|group| group.name.as_str());
 
-    std::fs::write(&file, text).map_err(|e| format!("{}: {e}", file.display()))?;
+    // The declarations in no group, then each group's.
+    for group in std::iter::once("").chain(groups) {
+        let out = staging.join(if group.is_empty() {
+            "declarations.jai".to_string()
+        } else {
+            format!("{group}.jai")
+        });
+        let text = request(resolved, system, source, headers, group, &out);
+
+        run_generator(resolved, tools, libclang, &text, &out)?;
+    }
+
+    Ok(())
+}
+
+/// Runs the generator with the request `text`, which has it write `out`.
+fn run_generator(
+    resolved: &Resolved,
+    tools: &Tools,
+    libclang: &Libclang,
+    text: &serde_json::Value,
+    out: &Path,
+) -> Result<(), String> {
+    let file = out.with_file_name("request.json");
+
+    std::fs::write(&file, text.to_string()).map_err(|e| format!("{}: {e}", file.display()))?;
     let (variable, folders) = loader_path(&libclang.dir)?;
     let output = Command::new(&tools.generator)
         .arg(&file)
@@ -871,8 +908,9 @@ fn generator_failure(resolved: &Resolved, said: &str) -> String {
     )
 }
 
-/// Has the installed `module.jai` take the libraries `needs` from the folders beside its own.
-fn relink(module: &Path, needs: &[Needed]) -> Result<(), String> {
+/// Has the installed module file `module` take the libraries `needs` from the other libraries'
+/// folders, which are in the folder `above` it.
+fn relink(module: &Path, above: &str, needs: &[Needed]) -> Result<(), String> {
     if needs.is_empty() {
         return Ok(());
     }
@@ -886,7 +924,7 @@ fn relink(module: &Path, needs: &[Needed]) -> Result<(), String> {
 
         text = text.replace(
             &quoted(&need.path()),
-            &format!("../{name}/lib{}", need.recipe.name()),
+            &format!("{above}/{name}/lib{}", need.recipe.name()),
         );
     }
 
@@ -918,7 +956,7 @@ fn links(needs: &[String]) -> String {
     format!("\n#scope_file\n\n{lines}")
 }
 
-/// Writes `module.jai`, the helpers and the licenses.
+/// Writes `module.jai`, the modules without a group, the helpers and the licenses.
 fn finish(
     resolved: &Resolved,
     source: &Fetched,
@@ -930,20 +968,43 @@ fn finish(
 
         std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))
     };
-    let mut module = format!(
-        "{} from its recipe. Do not edit.\n\n#load \"declarations.jai\";\n",
-        header(resolved)
-    );
 
     for (name, text) in &resolved.helpers {
         write(name, text)?;
-        module.push_str("#load \"");
-        module.push_str(name);
-        module.push_str("\";\n");
     }
 
-    module.push_str(&links(needs));
-    write("module.jai", &module)?;
+    let groups = &resolved.bindings.groups;
+    // The text of a module without the group `left_out`, whose files are at `above`.
+    let module = |left_out: &str, above: &str| {
+        let files = std::iter::once("declarations.jai".to_string())
+            .chain(
+                groups
+                    .iter()
+                    .filter(|group| group.name != left_out)
+                    .map(|group| format!("{}.jai", group.name)),
+            )
+            .chain(resolved.helpers.iter().map(|(name, _)| name.clone()));
+        let loads: String = files
+            .map(|file| format!("#load \"{above}{file}\";\n"))
+            .collect();
+
+        format!(
+            "{} from its recipe. Do not edit.\n\n{loads}{}",
+            header(resolved),
+            links(needs)
+        )
+    };
+
+    write("module.jai", &module("", ""))?;
+
+    for group in groups {
+        std::fs::create_dir_all(staging.join(&group.without))
+            .map_err(|e| format!("{}: {e}", staging.display()))?;
+        write(
+            &format!("{}/module.jai", group.without),
+            &module(&group.name, "../"),
+        )?;
+    }
 
     for license in &resolved.source.license {
         let from = source.tree.join(license);
