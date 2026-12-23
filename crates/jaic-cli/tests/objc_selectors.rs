@@ -4,13 +4,15 @@
 //! A selector is a string, so the type-checker cannot see a wrong one: `convertPointToScreen`
 //! called with an argument (the method is `convertPointToScreen:`) or a method the class does not
 //! have both type-check and then stop the program with "unrecognized selector sent to instance".
-//! These tests read every `sel_registerName("...")` in `stdlib/`:
+//! These tests read every `sel_registerName("...")` in `stdlib/` and in the generated `Metal`:
 //!
 //! - every selector passed to a call must have one `:` per argument after it, and every selector
 //!   table entry (`_sel.setTitle_ = sel_registerName("setTitle:")`) must be named after its
 //!   selector, on every host;
-//! - on macOS, every class or protocol a binding calls a selector on must have that method in the
-//!   Objective-C runtime, except the gaps listed in `tests/compiler/objc-selectors.txt`.
+//! - on macOS, every class or protocol a binding in `stdlib/` calls a selector on must have that
+//!   method in the Objective-C runtime, except the gaps listed in
+//!   `tests/compiler/objc-selectors.txt`. The selectors of `Metal` come from the macros of Apple's
+//!   headers, which name methods of every macOS up to the newest.
 use std::collections::BTreeSet;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -19,6 +21,18 @@ use test_support::TempDir;
 
 fn stdlib() -> PathBuf {
     test_support::repo::stdlib().canonicalize().unwrap()
+}
+
+/// The generated declarations of `Metal`, which a checkout fills.
+fn metal() -> PathBuf {
+    let dir = test_support::repo::root().join("bindings/macos-arm64/Extensions/Bindings/Metal");
+
+    assert!(
+        dir.is_dir(),
+        "{} is missing; write it with `jacket dep fill metal --out bindings`",
+        dir.display()
+    );
+    dir
 }
 
 fn jai_files(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -496,11 +510,10 @@ struct Uses {
     literals: usize,
 }
 
-fn scan() -> Uses {
-    let root = stdlib();
+fn scan(root: &Path) -> Uses {
     let mut files = Vec::new();
 
-    jai_files(&root, &mut files);
+    jai_files(root, &mut files);
     let mut uses = Uses {
         problems: Vec::new(),
         receivers: BTreeSet::new(),
@@ -517,12 +530,16 @@ fn scan() -> Uses {
             )
         });
         let s = text.as_bytes();
-        let shown = file.strip_prefix(&root).unwrap().display().to_string();
+        let shown = file
+            .strip_prefix(root.parent().unwrap())
+            .unwrap()
+            .display()
+            .to_string();
 
         for sel in selectors(&text) {
             uses.literals += 1;
             let colons = sel.name.matches(':').count();
-            let at = format!("stdlib/{shown}:{}", line_of(&text, sel.start));
+            let at = format!("{shown}:{}", line_of(&text, sel.start));
 
             if let Some(field) = table_field(&text, sel.start) {
                 uses.tables += 1;
@@ -571,17 +588,23 @@ fn scan() -> Uses {
 
 #[test]
 fn selectors_take_the_arguments_they_are_sent_with() {
-    let uses = scan();
+    for root in [stdlib(), metal()] {
+        let uses = scan(&root);
 
-    // Every discovered literal must be checked. Counts from another private
-    // declaration/table organization are not a public ABI requirement.
-    assert!(uses.literals > 0, "no selector was found");
-    assert!(
-        uses.problems.is_empty(),
-        "{} selector(s) do not match their use:\n{}",
-        uses.problems.len(),
-        uses.problems.join("\n")
-    );
+        // Every discovered literal must be checked. Counts from another private
+        // declaration/table organization are not a public ABI requirement.
+        assert!(
+            uses.literals > 0,
+            "no selector was found in {}",
+            root.display()
+        );
+        assert!(
+            uses.problems.is_empty(),
+            "{} selector(s) do not match their use:\n{}",
+            uses.problems.len(),
+            uses.problems.join("\n")
+        );
+    }
 }
 
 #[test]
@@ -791,7 +814,7 @@ fn gaps_since_a_version_apply_to_older_systems_only() {
 
 #[test]
 fn selectors_exist_in_the_objective_c_runtime() {
-    let uses = scan();
+    let uses = scan(&stdlib());
     let program = check_program(&uses.receivers);
     let dir = TempDir::new("objc-selectors");
     let source = dir.join("check.jai");

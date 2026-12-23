@@ -114,8 +114,8 @@ gm_is_set_at_startup :: (cur: CXCursor, initializer: CXCursor) -> bool {
     return gm_native_literal(initializer, cur, false) == null;
 }
 
-// The text that the variable `cur` refers to passes to `function`, as `"length"` for a variable set to
-// `sel_registerName("length")`; "" when it is set another way.
+// The text that the variable `cur` refers to passes to `function`, such as a selector's name to `sel_registerName`; "" when
+// it is set another way.
 gm_registered_name :: (cur: CXCursor, function: string) -> string {
     variable := cur;
     if cur.kind == .DeclRefExpr variable = clang_getCursorReferenced(cur);
