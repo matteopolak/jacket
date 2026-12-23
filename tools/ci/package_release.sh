@@ -72,6 +72,12 @@ sdk="${DEVELOPER_TOOLS_LLVM_PREFIX:-${LLVM_PREFIX:-$RUNNER_TEMP/llvm}}"
 with_sdk=(env)
 for variable in $(compgen -e LLVM_SYS_); do with_sdk+=(-u "$variable"); done
 with_sdk+=("LLVM_PREFIX=$sdk")
+# FreeType and HarfBuzz for WebAssembly, in native-libs/wasm-wasm32 and wasm-wasm64 with their licences, so that a
+# wasm program that imports them links with no C compiler. The SDK's clang builds them.
+for width in 32 64; do
+  "${with_sdk[@]}" python3 tools/native_libs/build_native_libs.py --platform "wasm-wasm$width" \
+    --out "$dir/native-libs/wasm-wasm$width"
+done
 "${with_sdk[@]}" \
   python3 tools/bindings/build_generator.py --jaic "$dir/jaic$exe" --out "$dir" --release
 # The libraries jacket builds, at each recipe's default version, in bindings/<os>-<cpu> beside

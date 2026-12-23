@@ -110,6 +110,15 @@ for lib_path in "${libs[@]}"; do
     "./$lib_test$exe"
   fi
 done
+# A wasm program links the FreeType and HarfBuzz the archive carries for both widths; a missing archive fails
+# the link (native-libs/wasm-wasm32, wasm-wasm64).
+printf '%s\n' '#import "freetype";' '#import "harfbuzz";' 'main :: () {' '    library: FT_Library;' \
+  '    FT_Init_FreeType(*library);' '    hb_buffer_destroy(hb_buffer_create());' '}' > wasm-text.jai
+if [ -n "$LLVM" ]; then
+  for width in 32 64; do
+    "$jaic" wasm-text.jai -target "wasm$width-wasip1" -exe "wasm-text-$width"
+  done
+fi
 # The allocator (rpmalloc and the callback context it binds; macOS and Linux) and, on
 # Linux, the X11 clipboard library, which needs a display to run, so it is only linked.
 if [ "$RUNNER_OS" != "Windows" ]; then
