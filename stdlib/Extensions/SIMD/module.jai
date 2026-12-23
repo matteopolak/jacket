@@ -175,6 +175,8 @@ store :: inline (vector: Vector($T, $N), items: [] T, start := 0) {
 }
 
 // Lane `index`. An index outside `0..N - 1` is a bounds error, as for an array.
+// A pointer to a vector is indexed the same way: for `p: *u32x4`, `p[1]` is lane 1
+// of `p.*`, and the vector after it is `(p + 1).*`.
 operator [] :: inline (vector: Vector($T, $N), index: int) -> T {
     return vector.lanes[index];
 }
