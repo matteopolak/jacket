@@ -1,0 +1,106 @@
+# GLFW, windows, OpenGL and Vulkan contexts and input. docs/tools/recipes.md describes the format.
+# The three functions glfw3.h declares only beside the Vulkan headers are left out: with them every
+# program that imports GLFW would import Vulkan and link its loader.
+description = "Windows, OpenGL contexts and input"
+module = "GLFW"
+default = "3.5.1"
+
+[source]
+repository = "https://github.com/glfw/glfw"
+tag = "{version}"
+url = "https://github.com/glfw/glfw/archive/refs/tags/{tag}.tar.gz"
+root = "glfw-{version}"
+license = ["LICENSE.md"]
+# The Wayland protocol code `wayland-scanner` writes from these is part of the Linux library.
+notices = ["deps/wayland/*.xml"]
+
+[versions]
+"3.5.1" = "5234f4f29473e9a06bc7847d8371858dd135d38466eeeaa652fdc9f8f9ff0c20"
+
+[bindings]
+headers = ["include/GLFW/glfw3.h"]
+library = "libglfw3"
+# The header includes no OpenGL header, which a program binds on its own.
+defines = ["GLFW_INCLUDE_NONE"]
+
+# glfw3native.h: the handles under a window, for a surface of one's own.
+[bindings.linux]
+headers = ["include/GLFW/glfw3native.h"]
+defines = ["GLFW_EXPOSE_NATIVE_X11", "GLFW_EXPOSE_NATIVE_WAYLAND"]
+imports = ["X11"]
+system-types = ["wl_display", "wl_surface", "wl_output", "RRCrtc", "RROutput"]
+
+[bindings.macos]
+headers = ["include/GLFW/glfw3native.h"]
+defines = ["GLFW_EXPOSE_NATIVE_COCOA"]
+imports = ["Objective_C"]
+system-types = ["CGDirectDisplayID"]
+
+[bindings.windows]
+headers = ["include/GLFW/glfw3native.h"]
+defines = ["GLFW_EXPOSE_NATIVE_WIN32"]
+imports = ["Windows"]
+
+[build]
+include = ["include", "src"]
+units = [
+    "src/context.c",
+    "src/init.c",
+    "src/input.c",
+    "src/monitor.c",
+    "src/platform.c",
+    "src/vulkan.c",
+    "src/window.c",
+    "src/egl_context.c",
+    "src/osmesa_context.c",
+    "src/null_init.c",
+    "src/null_joystick.c",
+    "src/null_monitor.c",
+    "src/null_window.c",
+]
+
+[build.macos]
+defines = ["_GLFW_COCOA"]
+units = [
+    "src/cocoa_init.m",
+    "src/cocoa_joystick.m",
+    "src/cocoa_monitor.m",
+    "src/cocoa_window.m",
+    "src/macos_time.c",
+    "src/nsgl_context.m",
+    "src/posix_module.c",
+    "src/posix_thread.c",
+]
+frameworks = ["Cocoa", "IOKit", "CoreFoundation", "QuartzCore"]
+libraries = ["objc"]
+
+# Built with CMake, which writes the Wayland protocol sources with `wayland-scanner`. The program picks X11
+# or Wayland when it starts; both are loaded at run time.
+[build.linux]
+libraries = ["dl", "pthread", "m", "rt"]
+
+[build.linux.cmake]
+static = "glfw"
+shared = "jacket_glfw_shared"
+script = "glfw.cmake"
+options = [
+    "-DGLFW_BUILD_DOCS=OFF",
+    "-DGLFW_BUILD_EXAMPLES=OFF",
+    "-DGLFW_BUILD_TESTS=OFF",
+    "-DGLFW_INSTALL=OFF",
+]
+
+# _GLFW_BUILD_DLL exports the API from the DLL.
+[build.windows]
+defines = ["_GLFW_WIN32", "_GLFW_BUILD_DLL", "_CRT_SECURE_NO_WARNINGS"]
+units = [
+    "src/wgl_context.c",
+    "src/win32_init.c",
+    "src/win32_joystick.c",
+    "src/win32_module.c",
+    "src/win32_monitor.c",
+    "src/win32_thread.c",
+    "src/win32_time.c",
+    "src/win32_window.c",
+]
+libraries = ["user32", "gdi32", "shell32"]

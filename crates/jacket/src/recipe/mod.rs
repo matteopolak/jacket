@@ -55,6 +55,32 @@ type Shipped = (
 /// The recipes jacket ships.
 const SHIPPED: &[Shipped] = &[
     (
+        "box2d",
+        include_str!("../../../../tools/bindings/recipes/box2d.toml"),
+        &[],
+    ),
+    (
+        "cgltf",
+        include_str!("../../../../tools/bindings/recipes/cgltf.toml"),
+        &[(
+            "cgltf.c",
+            include_str!("../../../../tools/bindings/recipes/cgltf.c"),
+        )],
+    ),
+    (
+        "enet",
+        include_str!("../../../../tools/bindings/recipes/enet.toml"),
+        &[],
+    ),
+    (
+        "glfw",
+        include_str!("../../../../tools/bindings/recipes/glfw.toml"),
+        &[(
+            "glfw.cmake",
+            include_str!("../../../../tools/bindings/recipes/glfw.cmake"),
+        )],
+    ),
+    (
         "harfbuzz",
         include_str!("../../../../tools/bindings/recipes/harfbuzz.toml"),
         &[],
@@ -81,6 +107,19 @@ const SHIPPED: &[Shipped] = &[
         "mimalloc",
         include_str!("../../../../tools/bindings/recipes/mimalloc.toml"),
         &[],
+    ),
+    (
+        "miniaudio",
+        include_str!("../../../../tools/bindings/recipes/miniaudio.toml"),
+        &[],
+    ),
+    (
+        "opus",
+        include_str!("../../../../tools/bindings/recipes/opus.toml"),
+        &[(
+            "opus.cmake",
+            include_str!("../../../../tools/bindings/recipes/opus.cmake"),
+        )],
     ),
     (
         "raylib",
@@ -118,8 +157,36 @@ const SHIPPED: &[Shipped] = &[
         ],
     ),
     (
+        "spirv-reflect",
+        include_str!("../../../../tools/bindings/recipes/spirv-reflect.toml"),
+        &[],
+    ),
+    (
+        "sqlite",
+        include_str!("../../../../tools/bindings/recipes/sqlite.toml"),
+        &[],
+    ),
+    (
+        "ufbx",
+        include_str!("../../../../tools/bindings/recipes/ufbx.toml"),
+        &[],
+    ),
+    (
+        "vma",
+        include_str!("../../../../tools/bindings/recipes/vma.toml"),
+        &[(
+            "vma.cpp",
+            include_str!("../../../../tools/bindings/recipes/vma.cpp"),
+        )],
+    ),
+    (
         "xxhash",
         include_str!("../../../../tools/bindings/recipes/xxhash.toml"),
+        &[],
+    ),
+    (
+        "zstd",
+        include_str!("../../../../tools/bindings/recipes/zstd.toml"),
         &[],
     ),
 ];

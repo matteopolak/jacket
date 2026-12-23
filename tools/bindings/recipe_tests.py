@@ -55,7 +55,7 @@ GENERATOR = ROOT / ".work/recipes/generator"
 # a test root of its own, which tools/ci/stdlib_coverage.sh also runs.
 IMPORTERS = {"metal": ("stdlib/Metal/",), "sdl3": ("stdlib/Extensions/Audio/",)}
 # The recipes whose headers do not name the release, so their test program cannot print it.
-UNVERSIONED = {"metal"}
+UNVERSIONED = {"cgltf", "metal", "spirv-reflect", "vma"}
 HOST = {"darwin": "macos", "win32": "windows"}.get(sys.platform, "linux")
 # What a recipe with no `systems` builds for.
 SYSTEMS = ["macos", "linux", "windows"]

@@ -10,6 +10,8 @@ A recipe describes a C library as data: where its source is, what Bindings_Gener
 
 A library that finds its configuration with checks of its own (SDL3) is built by CMake 3.18 or newer instead; on Windows the one the Visual Studio build tools install is used when there is none on `PATH`. Generating also needs [libclang](#libclang). A program links the static library; code that runs at compile time and `jacket run -interp` load the shared one. On Windows a library exports from its DLL only what its source marks, so the recipe defines the macro that turns the marks on (`LZ4_DLL_EXPORT=1`, `BUILD_LIBTYPE_SHARED`).
 
+GLFW is built with CMake on Linux, with both its X11 and Wayland backends; a program picks one when it starts. Building it needs `pkg-config`, `wayland-scanner` and the development files of X11 and Wayland (on Debian and Ubuntu: `libwayland-dev`, `libxkbcommon-dev`, `libx11-dev`, `libxrandr-dev`, `libxinerama-dev`, `libxcursor-dev`, `libxi-dev` and `libxext-dev`). The module declares `glfw3native.h`'s window and display handles. It leaves out the three functions `glfw3.h` declares only beside the Vulkan headers, and the OpenGL context handles.
+
 Building raylib on Linux also needs the X11 and OpenGL development files (on Debian and Ubuntu: `libx11-dev`, `libxrandr-dev`, `libxinerama-dev`, `libxcursor-dev`, `libxi-dev` and `libgl1-mesa-dev`).
 
 SDL3 on Linux supports the window and audio systems whose development files are installed when it is built, and fails to build without X11 or Wayland; [SDL's list of packages](https://wiki.libsdl.org/SDL3/README-linux) covers each distribution. Install them before `jacket dep sync`; to add one later, delete `jacket/recipes/builds/sdl3` in the user cache folder and sync again.

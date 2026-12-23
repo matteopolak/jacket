@@ -1,0 +1,29 @@
+# ufbx, a loader of FBX and OBJ files. docs/tools/recipes.md describes the format.
+description = "FBX and OBJ model loading"
+module = "Ufbx"
+default = "0.25.0"
+
+[source]
+repository = "https://github.com/ufbx/ufbx"
+tag = "v{version}"
+url = "https://github.com/ufbx/ufbx/archive/refs/tags/{tag}.tar.gz"
+root = "ufbx-{version}"
+license = ["LICENSE"]
+
+[versions]
+"0.25.0" = "1520332d3d01cdcaf1b2a6856d619084ac23cc9bde2dfbc9871e1665d9622775"
+
+[bindings]
+headers = ["ufbx.h"]
+library = "libufbx"
+
+[build]
+include = ["."]
+units = ["ufbx.c"]
+
+[build.linux]
+libraries = ["m"]
+
+# ufbx's macros for what it exports.
+[build.windows]
+defines = ["ufbx_abi=__declspec(dllexport)", "ufbx_abi_data_def=__declspec(dllexport)"]

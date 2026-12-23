@@ -1,0 +1,64 @@
+# Zstandard, fast compression. docs/tools/recipes.md describes the format.
+description = "Zstandard compression"
+module = "Zstd"
+default = "1.6.0"
+
+[source]
+repository = "https://github.com/facebook/zstd"
+tag = "v{version}"
+url = "https://github.com/facebook/zstd/releases/download/{tag}/zstd-{version}.tar.gz"
+root = "zstd-{version}"
+license = ["LICENSE"]
+# The dictionary builder's suffix sort has a notice of its own.
+notices = ["lib/dictBuilder/divsufsort.c"]
+
+[versions]
+"1.6.0" = "2ba599ae2a257976278e7e71e998433a387bfd18aa7b78678229fd5d84f5e9b8"
+
+[bindings]
+headers = ["lib/zstd.h", "lib/zdict.h", "lib/zstd_errors.h"]
+library = "libzstd"
+
+[build]
+include = ["lib", "lib/common"]
+# The same code on every CPU: the x86-64 assembly decoder is left out.
+defines = ["ZSTD_DISABLE_ASM", "ZSTD_MULTITHREAD"]
+units = [
+    "lib/common/debug.c",
+    "lib/common/entropy_common.c",
+    "lib/common/error_private.c",
+    "lib/common/fse_decompress.c",
+    "lib/common/pool.c",
+    "lib/common/threading.c",
+    "lib/common/xxhash.c",
+    "lib/common/zstd_common.c",
+    "lib/compress/fse_compress.c",
+    "lib/compress/hist.c",
+    "lib/compress/huf_compress.c",
+    "lib/compress/zstd_compress.c",
+    "lib/compress/zstd_compress_literals.c",
+    "lib/compress/zstd_compress_sequences.c",
+    "lib/compress/zstd_compress_superblock.c",
+    "lib/compress/zstd_double_fast.c",
+    "lib/compress/zstd_fast.c",
+    "lib/compress/zstd_lazy.c",
+    "lib/compress/zstd_ldm.c",
+    "lib/compress/zstd_opt.c",
+    "lib/compress/zstd_preSplit.c",
+    "lib/compress/zstdmt_compress.c",
+    "lib/decompress/huf_decompress.c",
+    "lib/decompress/zstd_ddict.c",
+    "lib/decompress/zstd_decompress.c",
+    "lib/decompress/zstd_decompress_block.c",
+    "lib/dictBuilder/cover.c",
+    "lib/dictBuilder/divsufsort.c",
+    "lib/dictBuilder/fastcover.c",
+    "lib/dictBuilder/zdict.c",
+]
+
+[build.linux]
+libraries = ["pthread"]
+
+# ZSTD_DLL_EXPORT exports the API from the DLL.
+[build.windows]
+defines = ["ZSTD_DLL_EXPORT=1"]

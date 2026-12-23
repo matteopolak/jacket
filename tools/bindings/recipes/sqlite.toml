@@ -1,0 +1,30 @@
+# SQLite, an embedded SQL database, from its amalgamation. docs/tools/recipes.md describes the format.
+description = "SQLite, an embedded SQL database"
+module = "SQLite"
+default = "3.55.0"
+
+# SQLite's archive addresses carry the year and a packed version number, so each version names its own.
+[source]
+repository = "https://github.com/sqlite/sqlite"
+tag = "version-{version}"
+# SQLite is in the public domain: the header says so, and there is no licence file.
+license = ["sqlite3.h"]
+
+[versions]
+"3.55.0" = { sha256 = "1d9c4569215c99f8e8e1c4a8aa405a89105de45bb1ce010a6bfba9dfa74049e8", url = "https://www.sqlite.org/2026/sqlite-autoconf-3550000.tar.gz", root = "sqlite-autoconf-3550000" }
+
+[bindings]
+headers = ["sqlite3.h"]
+library = "libsqlite3"
+
+[build]
+include = ["."]
+units = ["sqlite3.c"]
+# The declarations in the header that the default build leaves out, where they cost little.
+defines = ["SQLITE_ENABLE_COLUMN_METADATA"]
+
+[build.linux]
+libraries = ["pthread", "dl", "m"]
+
+[build.windows]
+defines = ["SQLITE_API=__declspec(dllexport)"]

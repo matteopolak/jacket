@@ -1,0 +1,59 @@
+# ENet, reliable UDP networking. docs/tools/recipes.md describes the format.
+description = "Reliable UDP networking"
+module = "ENet"
+default = "1.3.18"
+
+[source]
+repository = "https://github.com/lsalzman/enet"
+tag = "v{version}"
+url = "https://github.com/lsalzman/enet/archive/refs/tags/{tag}.tar.gz"
+root = "enet-{version}"
+license = ["LICENSE"]
+
+[versions]
+"1.3.18" = "28603c895f9ed24a846478180ee72c7376b39b4bb1287b73877e5eae7d96b0dd"
+
+[bindings]
+headers = ["include/enet/enet.h"]
+includes = ["include"]
+library = "libenet"
+
+# SOCKET and fd_set are Winsock's.
+[bindings.windows]
+system-types = ["SOCKET", "fd_set"]
+
+[build]
+include = ["include"]
+units = ["callbacks.c", "compress.c", "host.c", "list.c", "packet.c", "peer.c", "protocol.c", "unix.c", "win32.c"]
+
+# What ENet's own build looks for in the C library. `win32.c` is empty here.
+[build.linux]
+defines = [
+    "HAS_FCNTL",
+    "HAS_POLL",
+    "HAS_GETADDRINFO",
+    "HAS_GETNAMEINFO",
+    "HAS_GETHOSTBYNAME_R",
+    "HAS_GETHOSTBYADDR_R",
+    "HAS_INET_PTON",
+    "HAS_INET_NTOP",
+    "HAS_MSGHDR_FLAGS",
+    "HAS_SOCKLEN_T",
+]
+
+[build.macos]
+defines = [
+    "HAS_FCNTL",
+    "HAS_POLL",
+    "HAS_GETADDRINFO",
+    "HAS_GETNAMEINFO",
+    "HAS_INET_PTON",
+    "HAS_INET_NTOP",
+    "HAS_MSGHDR_FLAGS",
+    "HAS_SOCKLEN_T",
+]
+
+# ENET_DLL exports the API from the DLL.
+[build.windows]
+defines = ["ENET_DLL", "ENET_BUILDING_LIB"]
+libraries = ["ws2_32", "winmm"]

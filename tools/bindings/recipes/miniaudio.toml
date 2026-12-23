@@ -1,0 +1,39 @@
+# miniaudio, audio playback, capture, decoding and mixing. docs/tools/recipes.md describes the format.
+description = "Audio playback, capture, decoding and mixing"
+module = "Miniaudio"
+default = "0.11.26"
+
+[source]
+repository = "https://github.com/mackron/miniaudio"
+tag = "{version}"
+url = "https://github.com/mackron/miniaudio/archive/refs/tags/{tag}.tar.gz"
+root = "miniaudio-{version}"
+license = ["LICENSE"]
+
+[versions]
+"0.11.25" = "b900edcffe979816e2560a0580b9b1216d674b4f17fbadeca8f777a7f8ab0274"
+"0.11.26" = "838ba55a21c9142adf7b76bdc4351e5cd8b7ae128f46b25ec25f94ae9969c600"
+
+[bindings]
+headers = ["miniaudio.h"]
+library = "libminiaudio"
+# The thread handles the structs hold are the system's own types.
+bind-referenced-types = true
+
+[build]
+include = ["."]
+units = ["miniaudio.c"]
+
+# The audio backends are loaded at run time, except on Apple systems.
+[build.linux]
+libraries = ["dl", "pthread", "m"]
+
+# Recent macOS refuses miniaudio's `dlopen` of a framework by its relative path, and it then plays through
+# its null backend, so the frameworks are linked instead.
+[build.macos]
+defines = ["MA_NO_RUNTIME_LINKING"]
+frameworks = ["CoreFoundation", "CoreAudio", "AudioToolbox"]
+
+# MA_DLL exports the API from the DLL.
+[build.windows]
+defines = ["MA_DLL"]

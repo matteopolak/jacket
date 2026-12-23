@@ -1,0 +1,54 @@
+# Opus, the audio codec of RFC 6716. docs/tools/recipes.md describes the format.
+description = "Opus audio coding"
+module = "Opus"
+default = "1.5.2"
+
+[source]
+repository = "https://github.com/xiph/opus"
+tag = "v{version}"
+url = "https://downloads.xiph.org/releases/opus/opus-{version}.tar.gz"
+root = "opus-{version}"
+license = ["COPYING"]
+# Holders that COPYING does not name appear in the files' own notices.
+notices = [
+    "include/*.h",
+    "src/*.c",
+    "src/*.h",
+    "celt/*.c",
+    "celt/*.h",
+    "celt/x86/*.c",
+    "celt/x86/*.h",
+    "celt/arm/*.c",
+    "celt/arm/*.h",
+    "silk/*.c",
+    "silk/*.h",
+    "silk/x86/*.c",
+    "silk/x86/*.h",
+    "silk/arm/*.c",
+    "silk/arm/*.h",
+    "silk/float/*.c",
+    "silk/float/*.h",
+    "silk/fixed/*.c",
+    "silk/fixed/*.h",
+    "silk/fixed/x86/*.c",
+    "silk/fixed/arm/*.c",
+    "silk/fixed/arm/*.h",
+    "silk/float/x86/*.c",
+]
+
+[versions]
+"1.5.2" = "65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1"
+
+[bindings]
+headers = ["include/opus.h", "include/opus_defines.h", "include/opus_multistream.h", "include/opus_projection.h", "include/opus_types.h"]
+includes = ["include"]
+library = "libopus"
+
+[build.cmake]
+static = "opus"
+shared = "jacket_opus_shared"
+options = ["-DOPUS_BUILD_PROGRAMS=OFF", "-DOPUS_BUILD_TESTING=OFF"]
+script = "opus.cmake"
+
+[build.linux]
+libraries = ["m"]

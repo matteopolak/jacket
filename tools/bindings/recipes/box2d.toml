@@ -1,0 +1,78 @@
+# Box2D, 2D rigid body physics. docs/tools/recipes.md describes the format.
+description = "2D rigid body physics"
+module = "Box2D"
+default = "3.2.0"
+
+[source]
+repository = "https://github.com/erincatto/box2d"
+tag = "v{version}"
+url = "https://github.com/erincatto/box2d/archive/refs/tags/{tag}.tar.gz"
+root = "box2d-{version}"
+license = ["LICENSE"]
+
+[versions]
+"3.2.0" = "ffec747b27a2267016f8d0240d658c82d187fb2271fa0f69fcbe53fbc067180d"
+
+[bindings]
+headers = ["include/box2d/box2d.h"]
+includes = ["include"]
+library = "libbox2d"
+
+[build]
+include = ["include", "src"]
+units = [
+    "src/aabb.c",
+    "src/arena_allocator.c",
+    "src/bitset.c",
+    "src/body.c",
+    "src/broad_phase.c",
+    "src/constraint_graph.c",
+    "src/contact.c",
+    "src/contact_solver.c",
+    "src/contact_solver_w4.c",
+    "src/contact_solver_w8.c",
+    "src/core.c",
+    "src/distance.c",
+    "src/distance_joint.c",
+    "src/dynamic_tree.c",
+    "src/geometry.c",
+    "src/hull.c",
+    "src/id_pool.c",
+    "src/island.c",
+    "src/joint.c",
+    "src/manifold.c",
+    "src/math_functions.c",
+    "src/motor_joint.c",
+    "src/mover.c",
+    "src/mover_joint.c",
+    "src/parallel_for.c",
+    "src/physics_world.c",
+    "src/pogo_joint.c",
+    "src/prismatic_joint.c",
+    "src/recording.c",
+    "src/replay.c",
+    "src/revolute_joint.c",
+    "src/scheduler.c",
+    "src/sensor.c",
+    "src/shape.c",
+    "src/simd.c",
+    "src/snapshot.c",
+    "src/solver.c",
+    "src/solver_set.c",
+    "src/table.c",
+    "src/timer.c",
+    "src/types.c",
+    "src/weld_joint.c",
+    "src/wheel_joint.c",
+]
+
+[build.linux]
+libraries = ["m", "pthread"]
+
+# box2d_EXPORTS exports the API from the DLL. The sources are C17, which MSVC needs asked for.
+[build.windows]
+cflags = ["/std:c17"]
+defines = ["box2d_EXPORTS"]
+# As Box2D's own build: MSVC wants the 8-wide solver's instruction set named. On Arm the file is
+# empty and `cl` says it ignores the option.
+unit-flags = { "src/contact_solver_w8.c" = ["/arch:AVX2"] }

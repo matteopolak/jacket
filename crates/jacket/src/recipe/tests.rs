@@ -105,7 +105,18 @@ fn the_shipped_recipes_resolve_every_tested_version_on_every_system() {
             for system in [System::Macos, System::Linux, System::Windows] {
                 let resolved = recipe.resolve(version, system).unwrap();
 
-                assert!(resolved.url.starts_with("https://github.com/"));
+                // The project's own releases: GitHub, or the site of a project whose repository mirrors it.
+                assert!(
+                    [
+                        "https://github.com/",
+                        "https://www.sqlite.org/",
+                        "https://downloads.xiph.org/"
+                    ]
+                    .iter()
+                    .any(|site| resolved.url.starts_with(site)),
+                    "{}",
+                    resolved.url
+                );
                 assert_eq!(resolved.sha256.as_ref().map(String::len), Some(64));
             }
         }
