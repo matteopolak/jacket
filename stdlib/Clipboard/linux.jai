@@ -52,10 +52,7 @@ os_clipboard_set_bitmap :: (width: s32, height: s32, pixels: *u8, channels: s32,
 // Window is the canonical public X11 XID type, never a replacement record.
 #import "X11";
 
-// Native archive references are not Jai foreign roots. Retain its real SDK
-// dependencies even when the canonical X11 import is used only for XID types.
-link_X11 :: #library,system,link_always "X11"; @native(external)
-thread_backend :: #library,system,link_always "pthread"; @native(external)
+Threads :: #import "internal/bindings/posix/threads";
 
 clipboard_check :: (success: bool, message: string) -> bool {
     if success return true;
@@ -66,7 +63,27 @@ clipboard_check :: (success: bool, message: string) -> bool {
 
 Clipboard_X11 :: #import "internal/bindings/clipboard-x11";
 
-native_read :: Clipboard_X11.portable_clipboard_read;
-native_text :: Clipboard_X11.portable_clipboard_text;
-native_bitmap :: Clipboard_X11.portable_clipboard_bitmap;
+native_read :: (parent: Window, text: **u8, size: *u64) -> s32 {
+    links_native_dependencies();
+    return Clipboard_X11.portable_clipboard_read(parent, text, size);
+}
+
+native_text :: (parent: Window, text: *u8, size: u64) -> s32 {
+    links_native_dependencies();
+    return Clipboard_X11.portable_clipboard_text(parent, text, size);
+}
+
+native_bitmap :: (parent: Window, width: s32, height: s32, pixels: *u8, channels: s32, flip: s32) -> s32 {
+    links_native_dependencies();
+    return Clipboard_X11.portable_clipboard_bitmap(parent, width, height, pixels, channels, flip);
+}
+
 native_free :: Clipboard_X11.portable_clipboard_free;
+
+// Links libX11 and libpthread, which the C code behind these procedures calls. The compiler links
+// a library when code that runs names one of its procedures, and it can't see into the C code.
+links_native_dependencies :: () {
+    x11 := XOpenDisplay;
+    threads := Threads.pthread_create;
+    assert(x11 != null && threads != null);
+}

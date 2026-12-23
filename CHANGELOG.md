@@ -193,6 +193,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `run_app` windows and engine games fill the screen under gamescope, as on the Steam Deck.
 - The memory debugger's leak report no longer hides leaks behind false pointers on 32-bit targets.
 - `BuildCpp` output move failures name both files and say whether another process holds them.
+- A Linux program that imports `Clipboard` without using it starts on a machine without libX11.
 
 #### Bindings
 

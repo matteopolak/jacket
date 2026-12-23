@@ -549,6 +549,42 @@ fn custom_link_command_with_several_codegen_units() {
     assert_eq!(String::from_utf8_lossy(&ran.stdout), "started at start\n");
 }
 
+/// A program that imports `Clipboard` without using it starts on a machine without X11. One that
+/// uses it is linked with libX11, which only the C code behind `Clipboard` calls.
+#[cfg(target_os = "linux")]
+#[test]
+fn only_a_program_that_uses_the_clipboard_needs_x11() {
+    let dir = TempDir::new("native-clipboard-x11");
+
+    for (name, main, needed) in [
+        ("unused", "", false),
+        ("used", "os_clipboard_set_text(\"copied\");", true),
+    ] {
+        let source = dir.join(format!("{name}.jai"));
+        let exe = dir.join(name);
+
+        std::fs::write(
+            &source,
+            format!("#import \"Clipboard\";\nmain :: () {{ {main} }}\n"),
+        )
+        .unwrap();
+        let output = jaic!().arg(&source).arg("-exe").arg(&exe).output().unwrap();
+
+        assert!(
+            output.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let program = std::fs::read(&exe).unwrap();
+
+        assert_eq!(
+            program.windows(9).any(|bytes| bytes == b"libX11.so"),
+            needed,
+            "{name}"
+        );
+    }
+}
+
 /// `backtrace_on_crash` decides whether the program installs the crash handler, and
 /// `minimum_os_version` is the oldest macOS the program says it runs on.
 #[cfg(unix)]
