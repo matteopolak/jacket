@@ -129,6 +129,34 @@
         expect_near(text.rect.x, 70.25, 0.01);
     } @test
 
+    a_child_that_grows_shrinks_no_further_than_its_minimum :: () {
+        ui := headless(.{ width = 100, height = 40 });
+
+        defer free(*ui);
+
+        build :: (app: *int) {
+            for column() {
+                for column(.{ height = 30 }) {}
+
+                for column(.{ grow = 1, min_height = 16 }) {
+                    for 1..5 label("row", .{});
+                }
+
+                for column(.{ height = 10 }) {}
+            }
+        }
+
+        dummy := 0;
+
+        mount(*ui, *dummy, build);
+        frame(*ui);
+
+        rows := find_role(*ui, .TEXT, 0).parent;
+
+        // Five rows are higher than the 40 there are; the column of them gives way down to its minimum.
+        expect_equal(rows.rect.h, 16.0);
+    } @test
+
     scroll_containers_clip_and_scroll :: () {
         ui := headless(.{ width = 200, height = 100 });
 

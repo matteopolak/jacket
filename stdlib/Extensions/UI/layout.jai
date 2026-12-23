@@ -341,7 +341,8 @@ arrange_children :: (ui: *UI_State, node: *Node) {
         }
 
         if free < 0 && child.style.grow > 0 && total_grow > 0 {
-            main = max(main + free * child.style.grow / total_grow, 0);
+            minimum := ifx horizontal then child.style.min_width else child.style.min_height;
+            main = max(main + free * child.style.grow / total_grow, minimum);
         }
 
         cross_natural := cross_size(node.axis, child.natural);

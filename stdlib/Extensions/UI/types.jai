@@ -191,8 +191,8 @@ Node_Style :: struct {
     grow: float; // share of the space left over in the parent's axis
     width: float; // fixed width (0: from content)
     height: float; // fixed height (0: from content)
-    min_width: float;
-    min_height: float;
+    min_width: float; // no narrower, from content or when a row has too little room for what grows
+    min_height: float; // no lower, in the same way
     align: Layout_Align; // placement of children across the axis
     justify: Layout_Justify; // placement of children along the axis
     background: Color; // alpha 0: none
