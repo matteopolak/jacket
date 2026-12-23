@@ -213,3 +213,28 @@ fn windows_x64_objects_have_codeview() {
 fn windows_arm64_objects_have_codeview() {
     codeview(TargetCpu::Arm64);
 }
+
+/// windows-gnu keeps DWARF in the PE image, where an address does not fit a 4-byte offset: the
+/// offsets between debug sections are section-relative.
+#[test]
+fn windows_gnu_objects_have_section_relative_debug_offsets() {
+    for (cpu, relocation) in [
+        (TargetCpu::X64, "IMAGE_REL_AMD64_SECREL"),
+        (TargetCpu::Arm64, "IMAGE_REL_ARM64_SECREL"),
+    ] {
+        let target = Target::parse(match cpu {
+            TargetCpu::X64 => "x86_64-pc-windows-gnu",
+            _ => "aarch64-pc-windows-gnu",
+        })
+        .unwrap();
+        let (path, _dir) = object(target, true);
+        let text = tool("llvm-readobj", &["--relocations"], &path);
+        let debug_info = text
+            .split("Section (")
+            .find(|section| section.contains(".debug_info"))
+            .expect("a .debug_info section with relocations");
+
+        assert!(debug_info.contains(relocation), "{debug_info}");
+        assert!(!debug_info.contains("_ADDR32 "), "{debug_info}");
+    }
+}

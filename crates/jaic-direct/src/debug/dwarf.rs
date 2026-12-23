@@ -159,6 +159,14 @@ fn install(
                                 r.addend,
                             ));
                         }
+                        // An offset from the section's start, not an address: a PE image's
+                        // addresses do not fit the field.
+                        Format::Coff if size == 4 => pending.push(reloc(
+                            at,
+                            RelocKind::CoffSecRel32,
+                            RelocTarget::Section(target),
+                            r.addend,
+                        )),
                         _ => pending.push(reloc(
                             at,
                             absolute(size)?,
