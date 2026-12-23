@@ -54,7 +54,7 @@ fn main() {
     let target = text.lines().nth(line as usize).expect("LINE inside FILE");
     let indent = target.len() - target.trim_start().len();
     let statement = format!("{}bench_edit := 1;\n", &target[..indent]);
-    let uri = DocumentUri::parse(&format!("file://{}", file.display())).expect("a file URI");
+    let uri = DocumentUri::from_path(&file).expect("a file URI");
 
     let mut session = Session::new(Limits::default(), environment(stdlib));
 

@@ -62,16 +62,6 @@ fn checkpoint_file(path: Option<&Path>, file: &File) -> Result<(), String> {
     )
 }
 
-fn uri(path: &Path) -> Result<DocumentUri, String> {
-    let encoded = path
-        .to_string_lossy()
-        .replace('%', "%25")
-        .replace('#', "%23")
-        .replace('?', "%3F")
-        .replace(' ', "%20");
-    DocumentUri::parse(&format!("file://{encoded}")).map_err(|e| format!("{e:?}"))
-}
-
 fn walk(path: &Path, seen: &mut HashSet<PathBuf>, files: &mut Vec<Result<PathBuf, String>>) {
     let canonical = match jaic::paths::canonicalize_or_absolute(path) {
         Ok(p) => p,
@@ -400,10 +390,10 @@ impl Audit {
             };
 
             file.fingerprint = Some(report::fingerprint(&text));
-            let document = match uri(&path) {
+            let document = match DocumentUri::from_path(&path) {
                 Ok(uri) => uri,
                 Err(e) => {
-                    file.failures.push(failure("uri", e));
+                    file.failures.push(failure("uri", format!("{e:?}")));
                     self.report.files.push(file);
 
                     continue;
