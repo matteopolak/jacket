@@ -1,4 +1,4 @@
-/* What tools/native_libs/mbedtls/jai_mbedtls.c exports to stdlib/Extensions/Tls: the library's objects
+/* What jai_mbedtls.c exports to stdlib/Extensions/Tls: the library's objects
  * allocated and freed on the C side, one start of the library, the system's root certificates and
  * the few reads of the library's private structures. stdlib/internal/bindings/mbedtls is generated
  * from this header and the library's own headers (tools/bindings/generator/generate.py). */

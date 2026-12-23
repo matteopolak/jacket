@@ -690,7 +690,7 @@
     "mbedtls": {
       "source": "mbedtls",
       "include": ["include", "library"],
-      "local": "tools/native_libs/mbedtls",
+      "local": "tools/bindings/recipes/mbedtls",
       "local_units": ["jai_mbedtls.c"],
       "defines": ["MBEDTLS_USER_CONFIG_FILE=\"jai_mbedtls_config.h\""],
       "units": [

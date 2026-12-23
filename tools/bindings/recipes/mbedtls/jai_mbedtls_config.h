@@ -13,7 +13,7 @@
 
 /* PSA (which TLS 1.3 needs), the ticket keys and the shared random generator are used from every
  * scheduler thread: each connection has a context of its own, but the library's global state is
- * locked. Windows has no pthreads: tools/native_libs/mbedtls/threading_alt.h and the glue provide the
+ * locked. Windows has no pthreads: threading_alt.h and the glue provide the
  * mutex. */
 #define MBEDTLS_THREADING_C
 #if defined(_WIN32)

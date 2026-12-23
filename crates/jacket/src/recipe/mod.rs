@@ -131,6 +131,32 @@ const SHIPPED: &[Shipped] = &[
         &[],
     ),
     (
+        "mbedtls",
+        include_str!("../../../../tools/bindings/recipes/mbedtls.toml"),
+        &[
+            (
+                "explicit-curves.patch",
+                include_str!("../../../../tools/bindings/recipes/mbedtls/explicit-curves.patch"),
+            ),
+            (
+                "jai_mbedtls.c",
+                include_str!("../../../../tools/bindings/recipes/mbedtls/jai_mbedtls.c"),
+            ),
+            (
+                "jai_mbedtls.h",
+                include_str!("../../../../tools/bindings/recipes/mbedtls/jai_mbedtls.h"),
+            ),
+            (
+                "jai_mbedtls_config.h",
+                include_str!("../../../../tools/bindings/recipes/mbedtls/jai_mbedtls_config.h"),
+            ),
+            (
+                "threading_alt.h",
+                include_str!("../../../../tools/bindings/recipes/mbedtls/threading_alt.h"),
+            ),
+        ],
+    ),
+    (
         "meshoptimizer",
         include_str!("../../../../tools/bindings/recipes/meshoptimizer.toml"),
         &[(

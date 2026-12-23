@@ -287,13 +287,13 @@ MODULES :: Module.[
     .{
         name = "mbedtls",
         folder = "mbedtls/include",
-        // What Extensions/Tls and the keyed digests call, and the glue it links (`tools/native_libs/mbedtls/jai_mbedtls.h`).
+        // What Extensions/Tls and the keyed digests call, and the glue it links (`tools/bindings/recipes/mbedtls/jai_mbedtls.h`).
         headers = .[
             "mbedtls/ssl.h", "mbedtls/x509.h", "mbedtls/x509_crt.h", "mbedtls/x509_crl.h", "mbedtls/pk.h", "mbedtls/md.h",
-            "mbedtls/hkdf.h", "mbedtls/constant_time.h", "mbedtls/error.h", "mbedtls/net_sockets.h", "@repo/tools/native_libs/mbedtls/jai_mbedtls.h",
+            "mbedtls/hkdf.h", "mbedtls/constant_time.h", "mbedtls/error.h", "mbedtls/net_sockets.h", "@repo/tools/bindings/recipes/mbedtls/jai_mbedtls.h",
         ],
         // The other headers of the library are read for the types these name, which are bound where they are used.
-        system_includes = .["mbedtls/include", "repo/tools/native_libs/mbedtls"],
+        system_includes = .["mbedtls/include", "repo/tools/bindings/recipes/mbedtls"],
         bound_paths = .[
             "/mbedtls/ssl.h", "/mbedtls/x509.h", "/mbedtls/x509_crt.h", "/mbedtls/x509_crl.h", "/mbedtls/pk.h", "/mbedtls/md.h",
             "/mbedtls/hkdf.h", "/mbedtls/constant_time.h", "/mbedtls/error.h", "/mbedtls/net_sockets.h", "/jai_mbedtls.h",

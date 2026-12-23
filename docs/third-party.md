@@ -42,6 +42,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | `ktx` | KhronosGroup/KTX-Software, with Basis Universal, astc-encoder, dfdutils, zstd and the Vulkan headers | Apache-2.0, with BSD, MIT and public-domain parts |
 | `lua` | lua.org | MIT |
 | `lz4` | lz4/lz4 | BSD 2-Clause |
+| `mbedtls` | Mbed-TLS/mbedtls | Apache-2.0 (or GPL-2.0, not used) |
 | `meshoptimizer` | zeux/meshoptimizer | MIT |
 | `mimalloc` | microsoft/mimalloc | MIT |
 | `miniaudio` | mackron/miniaudio | public domain or MIT-0 |

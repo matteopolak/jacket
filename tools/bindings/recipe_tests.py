@@ -62,7 +62,7 @@ GENERATOR = ROOT / ".work/recipes/generator"
 # a test root of its own, which tools/ci/stdlib_coverage.sh also runs.
 IMPORTERS = {"metal": ("stdlib/Metal/",), "sdl3": ("stdlib/Extensions/Audio/",)}
 # The recipes whose headers do not name the release, so their test program cannot print it.
-UNVERSIONED = {"cgltf", "ktx", "metal", "mojoshader", "ogg", "pl_mpeg", "renderdoc", "sokol", "spirv-cross",
+UNVERSIONED = {"cgltf", "ktx", "mbedtls", "metal", "mojoshader", "ogg", "pl_mpeg", "renderdoc", "sokol", "spirv-cross",
                "spirv-reflect", "stb", "stb_image", "stb_image_resize", "stb_image_write", "stb_vorbis", "tracy", "vma"}
 # The recipes whose headers name the release without its patch number.
 PATCH_UNNAMED = {"meshoptimizer"}

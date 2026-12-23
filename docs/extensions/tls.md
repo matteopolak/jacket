@@ -49,4 +49,4 @@ The library never waits for the network while holding its lock: the receive call
 
 ## Build and benchmarks
 
-`tools/bindings/sources.json` pins the tarball, which builds into one `mbedtls` library with `tools/native_libs/mbedtls/jai_mbedtls_config.h`. `libmbedtls.a` must be in the native libraries directory (release archives ship it; `python3 tools/native_libs/build_native_libs.py mbedtls` builds it in a checkout), and Windows links `bcrypt`. `jacket bench --path stdlib/Extensions/Tls` runs the cases in `benches/`, the TCP, TLS upload, download and handshake ones starting a loopback peer with the committed test certificates.
+`tools/bindings/sources.json` pins the tarball, which builds into one `mbedtls` library with `tools/bindings/recipes/mbedtls/jai_mbedtls_config.h`. `libmbedtls.a` must be in the native libraries directory (release archives ship it; `python3 tools/native_libs/build_native_libs.py mbedtls` builds it in a checkout), and Windows links `bcrypt`. `jacket bench --path stdlib/Extensions/Tls` runs the cases in `benches/`, the TCP, TLS upload, download and handshake ones starting a loopback peer with the committed test certificates.
