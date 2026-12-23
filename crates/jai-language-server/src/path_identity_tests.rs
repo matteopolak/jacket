@@ -1,6 +1,8 @@
 //! A file the editor opened before it was saved keeps its identity when it is written.
+#[cfg(unix)]
 use std::sync::Arc;
 
+#[cfg(unix)]
 use super::*;
 
 #[cfg(unix)]

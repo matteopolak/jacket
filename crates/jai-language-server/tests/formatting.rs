@@ -1,7 +1,9 @@
 //! `textDocument/formatting` and `textDocument/rangeFormatting`, answered by running `jaifmt`.
 //! The tests that format use the built `jaifmt` (`<target dir>/jaifmt`, as `dev.py` and CI
 //! build it); the rest drive the server with a stand-in script.
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(unix)]
+use std::path::PathBuf;
 
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
