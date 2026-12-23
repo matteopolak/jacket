@@ -506,3 +506,96 @@ fn wasm_debug_information_describes_every_parameter() {
         assert_eq!(parameters, ["name", "big", "n", "pair"], "{target}: {dump}");
     }
 }
+
+/// A wasm shift by a constant needs no guard against amounts past the width, and a local read
+/// right after it is written is a `local.tee`.
+#[test]
+fn wasm_constant_shifts_and_reread_locals_are_short() {
+    if !test_support::toolchain::buildable("wasm32-unknown-wasi") {
+        return;
+    }
+
+    let dir = TempDir::new("direct-wasm-size");
+    let source = dir.write(
+        "s.jai",
+        "#import \"Basic\";\n\
+         shifts :: (x: u32, y: s32, z: u8) -> u64 {\n\
+             a := (x << 5) + (x >> 7) + cast,no_check(u32) (y >> 3) + cast(u32) (z << 2) + cast(u32) (z >> 1);\n\
+             b := (x << 40) + (x >> 32) + cast,no_check(u32) (y >> 99) + cast(u32) (z >> 8);\n\
+             return (cast(u64) a << 32) | b;\n\
+         }\n\
+         main :: () { print(\"%\\n\", shifts(0x8000_0021, -64, 0xf1)); }\n",
+    );
+    let objdump = test_support::toolchain::llvm_tool("llvm-objdump")
+        .unwrap_or_else(|missing| panic!("{missing}"));
+    let module = dir.path().join("s.wasm");
+    let build = |backend: &str| {
+        test_support::process::checked(
+            test_support::jaic!()
+                .args([
+                    "-backend",
+                    backend,
+                    "-quiet",
+                    "-target",
+                    "wasm32-unknown-wasi",
+                    "-exe",
+                ])
+                .arg(&module)
+                .arg(&source),
+        );
+    };
+
+    build("direct");
+
+    let text = test_support::process::checked(
+        std::process::Command::new(&objdump)
+            .args(["-d", "--no-show-raw-insn"])
+            .arg(&module),
+    );
+    let body: Vec<&str> = text
+        .split(">:\n")
+        .zip(text.split(">:\n").skip(1))
+        .find(|(header, _)| {
+            header
+                .rsplit('<')
+                .next()
+                .is_some_and(|n| n.starts_with("shifts."))
+        })
+        .map_or_else(
+            || panic!("no `shifts` in {text}"),
+            |(_, body)| {
+                body.lines()
+                    .filter_map(|l| l.split_once(':'))
+                    .map(|(_, i)| i.trim())
+                    .collect()
+            },
+        );
+
+    assert!(!body.iter().any(|i| i.ends_with("select")), "{body:#?}");
+
+    let reread = body.windows(2).find(|w| {
+        w[0].strip_prefix("local.set")
+            .is_some_and(|local| w[1].strip_prefix("local.get") == Some(local))
+    });
+
+    assert_eq!(reread, None, "{body:#?}");
+
+    if let Some(mut node) = test_support::toolchain::node() {
+        let ran = test_support::process::checked(
+            node.arg(test_support::repo::path("tools/wasi_run.ts"))
+                .arg(&module),
+        );
+
+        // What LLVM's build of the same program prints.
+        build("llvm");
+
+        let want = test_support::process::checked(
+            test_support::toolchain::node()
+                .expect("found above")
+                .arg(test_support::repo::path("tools/wasi_run.ts"))
+                .arg(&module),
+        );
+
+        assert_eq!(ran, want);
+    }
+}

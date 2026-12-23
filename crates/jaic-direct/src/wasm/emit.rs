@@ -331,10 +331,20 @@ fn f64_finite(bits: u64) -> bool {
     (bits >> 52) & 0x7ff != 0x7ff
 }
 
+/// Where a `local.set` is in the code.
+#[derive(Clone, Copy)]
+struct LastSet {
+    local: u32,
+    at: usize,
+    end: usize,
+}
+
 /// The binary encoder.
 pub struct Bin {
     wasm64: bool,
     code: Vec<u8>,
+    /// The last `local.set` written, until a `local.get`.
+    last_set: Option<LastSet>,
     code_relocs: Vec<CodeReloc>,
     body: Vec<u8>,
     body_relocs: Vec<CodeReloc>,
@@ -346,6 +356,7 @@ impl Bin {
         Bin {
             wasm64,
             code: Vec::new(),
+            last_set: None,
             code_relocs: Vec::new(),
             body: Vec::new(),
             body_relocs: Vec::new(),
@@ -446,13 +457,31 @@ impl Emit for Bin {
     }
 
     fn local_get(&mut self, i: u32) {
+        // Right after `local.set` of the same local, one `local.tee` does both. Nothing
+        // branches between two instructions: a label is an instruction of its own.
+        if let Some(set) = self.last_set.take()
+            && set.local == i
+            && set.end == self.code.len()
+        {
+            self.code[set.at] = 0x22;
+
+            return;
+        }
+
         self.code.push(0x20);
         uleb(&mut self.code, u64::from(i));
     }
 
     fn local_set(&mut self, i: u32) {
+        let at = self.code.len();
+
         self.code.push(0x21);
         uleb(&mut self.code, u64::from(i));
+        self.last_set = Some(LastSet {
+            local: i,
+            at,
+            end: self.code.len(),
+        });
     }
 
     fn local_tee(&mut self, i: u32) {
@@ -594,6 +623,7 @@ impl Emit for Bin {
 
     fn clear(&mut self) {
         self.code.clear();
+        self.last_set = None;
         self.code_relocs.clear();
     }
 }
@@ -794,7 +824,15 @@ impl Emit for Text<'_> {
     }
 
     fn local_get(&mut self, i: u32) {
-        self.line_with("local.get", i);
+        // As the binary encoder does.
+        let set = format!("\tlocal.set\t{i}\n");
+
+        if self.code.ends_with(&set) {
+            self.code.truncate(self.code.len() - set.len());
+            self.line_with("local.tee", i);
+        } else {
+            self.line_with("local.get", i);
+        }
     }
 
     fn local_set(&mut self, i: u32) {
