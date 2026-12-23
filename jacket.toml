@@ -11,6 +11,7 @@ modules = ["stdlib"]
 #   tool builds with its own flags.
 # - tests/lint: each rule's bad cases, which must trigger it.
 # - tests/spec/negative: language-rule violations that must fail to compile.
+# - editors/vscode/test/grammar: highlighter inputs, written with their assertions under each line.
 # - stdlib/Extensions/Jai_Format/tests/fixtures and range-fixtures: formatter golden inputs, whose code is only there to be
 #   formatted.
 # - tests/fixtures/debug-compile-time and unit-cache: programs a debugger or a unit store reads, with
@@ -25,6 +26,7 @@ exclude = [
     "docs/examples/projects/lint/**",
     "docs/examples/memory-safety/**",
     "tests/spec/negative/**",
+    "editors/vscode/test/grammar/**",
     "stdlib/**/tests/negative/**",
     "stdlib/**/tests/driven/**",
     "tests/fixtures/debug-compile-time/**",
@@ -260,6 +262,7 @@ blank-line-before-return = true # above a return in a longer body
 # Every Jai file the repository owns is formatted, except:
 # - tests/corpus: fixtures pinned by sha256 in tests/corpus/manifest.json, and negative cases
 #   that are deliberately malformed.
+# - editors/vscode/test/grammar: highlighter inputs, written with their assertions under each line.
 # - stdlib/Extensions/Jai_Format/tests/fixtures and range-fixtures: golden inputs, kept unformatted.
 # - tests/compiler/native/debug-info and tests/fixtures/debug-compile-time: the debugger tests set
 #   breakpoints at fixed line numbers.
@@ -268,7 +271,7 @@ blank-line-before-return = true # above a return in a longer body
 # - docs/examples/projects/lint: the book shows what the formatter and the linter report there.
 # - tests/lint bad.fixed.jai: the linter's fixer output, which its test compares byte for byte
 #   (a fix that empties a block leaves the braces on two lines).
-ignore = ["tests/corpus/**", "stdlib/Extensions/Jai_Format/tests/fixtures/**", "stdlib/Extensions/Jai_Format/tests/range-fixtures/**", "tests/compiler/native/debug-info/**", "tests/fixtures/debug-compile-time/**", "tests/spec/negative/**", "fuzz/**", "tests/lint/*/bad.fixed.jai", "docs/examples/projects/lint/**"]
+ignore = ["editors/vscode/test/grammar/**", "tests/corpus/**", "stdlib/Extensions/Jai_Format/tests/fixtures/**", "stdlib/Extensions/Jai_Format/tests/range-fixtures/**", "tests/compiler/native/debug-info/**", "tests/fixtures/debug-compile-time/**", "tests/spec/negative/**", "fuzz/**", "tests/lint/*/bad.fixed.jai", "docs/examples/projects/lint/**"]
 
 [test]
 # `jacket test` runs every folder under stdlib that has a `tests/` folder or a `module.jai`
