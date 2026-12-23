@@ -112,6 +112,14 @@ fn read_programs(dir: &Path, file: &str, md: &str, book: bool) -> Result<Program
     Ok(out)
 }
 
+/// Checks the `program=` fences of a file that is not a page: each block's lines are still in the
+/// program it names. A page's are checked when it is read.
+pub(crate) fn check_program_lines(dir: &Path, file: &str) -> Result<(), String> {
+    let md = std::fs::read_to_string(dir.join(file)).map_err(|e| format!("{file}: {e}"))?;
+
+    read_programs(dir, file, &md, false).map(drop)
+}
+
 /// The program a fence of `page` shows part of, and where: `None` for a fence that is its whole
 /// program, an error when the fence's lines are not one place of the program it names.
 fn part<'a>(

@@ -1128,6 +1128,11 @@ fn check_consoles(
     (jaic, stdlib): (&Path, &Path),
     accounted: &mut std::time::Duration,
 ) -> Result<bool, String> {
+    // Not running anything, so `--no-test-examples` leaves it on.
+    for file in &doc.console_files {
+        view::guide::check_program_lines(config_dir, file)?;
+    }
+
     if args.no_test_examples {
         return Ok(true);
     }

@@ -677,6 +677,54 @@ mod doc {
     }
 
     #[test]
+    fn a_checked_file_that_is_not_a_page_still_shows_lines_of_its_program() {
+        let _serial = RUN
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let Some((jacket, _)) = tools() else {
+            return;
+        };
+        let temp = TempDir::new("doc-program-lines");
+
+        temp.write(
+            "jacket.toml",
+            "[doc]\npath='lib'\nname='Tiny'\nconsole-files=['notes/a.md']\n",
+        );
+        temp.write("lib/Core/module.jai", "// Core.\n\nVALUE :: 1;\n");
+        temp.write(
+            "notes/calc.jai",
+            "add :: (a: int) -> int {\n    return a;\n}\n",
+        );
+        let check = |block: &str| {
+            temp.write(
+                "notes/a.md",
+                format!("# A\n\n```jai fragment program=calc.jai\n{block}\n```\n"),
+            );
+            Command::new(&jacket)
+                .args(["doc", "--no-playground", "--check"])
+                .current_dir(&temp)
+                .env("JAIC_STDLIB", repo().join("stdlib"))
+                .env("XDG_CACHE_HOME", temp.join("cache"))
+                .env("LOCALAPPDATA", temp.join("cache"))
+                .output()
+                .unwrap()
+        };
+
+        assert!(check("    return a;").status.success());
+
+        let failed = check("    return b;");
+        let stderr = String::from_utf8_lossy(&failed.stderr);
+
+        assert!(!failed.status.success(), "{stderr}");
+        assert!(
+            stderr.contains(
+                "notes/a.md:3: a block of program=calc.jai: its lines are not in the program"
+            ),
+            "{stderr}"
+        );
+    }
+
+    #[test]
     fn every_kind_of_page_has_the_shared_breadcrumb_above_its_title() {
         let _serial = RUN
             .lock()
