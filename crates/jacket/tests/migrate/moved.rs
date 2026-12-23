@@ -250,3 +250,12 @@ fn a_using_with_a_list_keeps_its_list_and_renames() {
         assert_eq!(after, new, "{shown}");
     }
 }
+
+#[test]
+fn an_import_of_crc_that_calls_nothing_only_changes_the_import() {
+    assert_moves(
+        "migrate-crc-unused",
+        &importing("Crc", ""),
+        &importing("Extensions/Digest", ""),
+    );
+}
