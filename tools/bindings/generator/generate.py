@@ -1256,8 +1256,9 @@ def main():
                 wasm = MANIFEST.data['libraries'][WASM_MODULES[module]]['wasm']
                 headers = [f'-isystem{WASM_SUPPORT / d}' for d in wasm.get('include', [])] + [f'-isystem{WASM_SUPPORT}']
                 for cpu in ('wasm32', 'wasm64'):
-                    outputs.append((f'declarations/wasm-{cpu}.jai', 'OS', [f'--target={cpu}-unknown-unknown', '-nostdlibinc',
-                                                                         *headers, *(f'-D{d}' for d in wasm.get('defines', []))]))
+                    outputs.append((f'declarations/wasm-{cpu}.jai', 'Operating_System_Tag.WASM',
+                                    [f'--target={cpu}-unknown-unknown', '-nostdlibinc', *headers,
+                                     *(f'-D{d}' for d in wasm.get('defines', []))]))
             if module in WINDOWS:
                 outputs.append(('declarations/windows.jai', 'Operating_System_Tag.WINDOWS',
                                 msvc_arguments(windows) if module in MSVC_CXX else windows))
