@@ -2,7 +2,7 @@
 use std::path::Path;
 
 use super::filesystem::{module_file_in, modules_in};
-use super::library_help::library_help;
+use super::library_help::{library_help, library_of};
 use crate::diagnostics::Code;
 use crate::moved_modules::moved_module;
 use crate::sema::SourceState;
@@ -166,7 +166,7 @@ impl Compiler {
         );
 
         // A library jacket builds is absent until it has been fetched and built.
-        if let Some(library) = name.strip_prefix("Extensions/Bindings/") {
+        if let Some(library) = library_of(name) {
             if let Some(bindings) = self.unfilled_bindings(library, from_dir) {
                 return d.with_help(format!(
                     "this installation lacks the library its own module imports; run `jacket dep fill {} --out {}`",

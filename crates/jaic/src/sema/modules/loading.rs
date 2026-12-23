@@ -2,6 +2,7 @@
 use std::path::Path;
 
 use super::filesystem::find_module_in;
+use super::library_help::library_of;
 use super::parameters::{is_own_type_mark, sets_only};
 use crate::diagnostics::Code;
 use crate::ide::Recorder;
@@ -461,7 +462,7 @@ impl Compiler {
     /// target, else the one the installation ships, unless the project asks for a version of
     /// its own. A build for another target is never used.
     fn built_library(&self, name: &str, from_dir: &Path) -> Option<PathBuf> {
-        let library = name.strip_prefix("Extensions/Bindings/")?;
+        let library = library_of(name)?;
         let target = self.options.target();
         let platform = target.bindings_platform()?;
         let bindings = self.options.bindings();

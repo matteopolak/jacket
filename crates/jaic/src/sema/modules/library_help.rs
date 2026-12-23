@@ -7,6 +7,12 @@ type Recipe = (&'static str, &'static [&'static str], bool);
 
 const RECIPES: &[Recipe] = include!(concat!(env!("OUT_DIR"), "/recipes.rs"));
 
+/// The library of the import `name`, when it is one jacket builds: a recipe can write more modules under its own
+/// (`Extensions/Bindings/Vulkan/No_Prototypes`), which are the same library.
+pub(super) fn library_of(name: &str) -> Option<&str> {
+    name.strip_prefix("Extensions/Bindings/")?.split('/').next()
+}
+
 /// The help for `#import "Extensions/Bindings/<module>"` with no build of the library for `target`, on a machine
 /// that is `host`. A command is named only when it can work. `own_recipes`: `JACKET_RECIPES` names a folder of recipes,
 /// which the table does not hold.

@@ -869,3 +869,68 @@ fn plain_jaic_reads_the_libraries_dep_sync_built() {
 
     assert!(output.status.success(), "{}", stderr(&output));
 }
+
+/// A recipe can write a second module under its own (`Extensions/Bindings/LZ4/Extra`). It is the same library: a
+/// version the project pins keeps the shipped build of both out, and the help names the library.
+#[cfg(unix)]
+#[test]
+fn a_module_under_a_library_is_pinned_and_built_with_it() {
+    let dir = test_support::TempDir::new("nested-binding");
+    let program = dir.path().join("main.jai");
+
+    std::fs::write(
+        &program,
+        "#import \"Extensions/Bindings/LZ4/Extra\";\nmain :: () {}\n",
+    )
+    .unwrap();
+
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_jaic"))
+        .args([
+            program.to_str().unwrap(),
+            "-check",
+            "-target",
+            "aarch64-unknown-linux-gnu",
+        ])
+        .env_remove("JACKET_DRIVER")
+        .env_remove("JACKET_RECIPES")
+        .output()
+        .unwrap();
+    let said = stderr(&output);
+
+    assert!(
+        said.contains("jacket builds LZ4 for aarch64-unknown-linux-gnu"),
+        "{said}"
+    );
+
+    // The shipped one of this machine serves only while no version is pinned.
+    let platform = jaic::target::Target::host().bindings_platform().unwrap();
+    let extra = dir.path().join(format!(
+        "bindings/{platform}/Extensions/Bindings/Tiny/Extra"
+    ));
+    let stdlib = dir.path().join("stdlib");
+
+    std::fs::create_dir_all(&extra).unwrap();
+    std::fs::write(extra.join("module.jai"), "").unwrap();
+    std::os::unix::fs::symlink(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stdlib"),
+        &stdlib,
+    )
+    .unwrap();
+    std::fs::write(
+        &program,
+        "#import \"Extensions/Bindings/Tiny/Extra\";\nmain :: () {}\n",
+    )
+    .unwrap();
+
+    let check = |flags: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_jaic"))
+            .args([program.to_str().unwrap(), "-check"])
+            .args(flags)
+            .env("JAIC_STDLIB", &stdlib)
+            .output()
+            .unwrap()
+    };
+
+    assert!(check(&[]).status.success(), "{}", stderr(&check(&[])));
+    assert!(!check(&["-pinned_binding", "tiny"]).status.success());
+}

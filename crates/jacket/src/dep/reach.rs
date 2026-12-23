@@ -76,8 +76,9 @@ pub(super) fn bindings(files: &[PathBuf], import_dirs: &[PathBuf]) -> Reached {
                     left.push((module, Parameters::Passed(BTreeSet::new()), false));
                 }
                 Target::Module(name, on) => {
-                    if let Some(binding) = name.strip_prefix(PREFIX) {
-                        found.insert(binding.to_string());
+                    if let Some(rest) = name.strip_prefix(PREFIX) {
+                        // A recipe's second module (`Vulkan/No_Prototypes`) is the same library.
+                        found.extend(rest.split('/').next().map(str::to_string));
                         continue;
                     }
 
@@ -339,6 +340,23 @@ fn targets(text: &str, off: &BTreeSet<String>) -> Vec<Target> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_module_under_a_binding_is_the_same_library() {
+        let dir = test_support::TempDir::new("reach-nested");
+        let main = dir.path().join("main.jai");
+
+        std::fs::write(
+            &main,
+            "#import \"Extensions/Bindings/Vulkan/No_Prototypes\";\n",
+        )
+        .unwrap();
+
+        assert_eq!(
+            bindings(&[main], &[]).bindings,
+            BTreeSet::from(["Vulkan".to_string()])
+        );
+    }
 
     /// A module that loads a backend only when its parameter asks, as `Extensions/Audio` does.
     #[test]
