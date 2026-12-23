@@ -257,12 +257,12 @@ fn a_pull_waits_for_the_build() {
     };
     let mut answer = answered(&editor.json.handle_json(&pull.to_string()).unwrap());
 
-    // The pull starts the build, once the document is parsed.
-    while editor.json.parsing() {
-        editor
-            .landed
-            .recv_timeout(Duration::from_secs(60))
-            .expect("the parse lands");
+    // The pull starts the build, once the document is parsed and the workspace's files are
+    // scanned: each is done on a thread that wakes the server's loop, which retries the pull.
+    while answer.is_none() && !editor.json.compiles_waiting() {
+        // Its wake may have been taken already: then there is nothing to wait for.
+        let _ = editor.landed.recv_timeout(Duration::from_millis(10));
+
         answer = answered(&editor.json.compiles_landed().unwrap());
     }
 
