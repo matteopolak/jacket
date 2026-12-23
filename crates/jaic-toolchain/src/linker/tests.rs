@@ -13,11 +13,12 @@ fn find(host: &FakeHost, triple: &str) -> Result<Found, Missing> {
     )
 }
 
+/// The arguments, with the `\` a Windows host joins paths with written as `/`.
 fn args(found: &Found) -> Vec<String> {
     found
         .args
         .iter()
-        .map(|a| a.to_string_lossy().into_owned())
+        .map(|a| a.to_string_lossy().replace('\\', "/"))
         .collect()
 }
 

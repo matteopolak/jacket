@@ -291,6 +291,11 @@ mod tests {
     const TOOLCHAIN: &str =
         "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr";
 
+    /// The message, with the `\` a Windows host joins paths with written as `/`.
+    fn written_with_slashes(error: &impl std::fmt::Display) -> String {
+        error.to_string().replace('\\', "/")
+    }
+
     #[test]
     fn the_developer_folder_follows_xcode_select() {
         let mut host = FakeHost::mac();
@@ -316,7 +321,7 @@ mod tests {
 
         host.dir(XCODE_APP);
         host.file(&format!("{TOOLCHAIN}/bin/ld"));
-        let missing = Xcode::find(&host).unwrap_err().to_string();
+        let missing = written_with_slashes(&Xcode::find(&host).unwrap_err());
 
         assert!(missing.contains("MacOSX.platform"), "{missing}");
         assert!(missing.contains("xcode-select -s"), "{missing}");
@@ -391,7 +396,7 @@ mod tests {
         // The Command Line Tools are selected, so the Xcode copy is not used, and the error
         // names the selected folder and how to choose another.
         host.link(SELECTION_LINK, COMMAND_LINE_TOOLS);
-        let missing = libclang_dir(&host).unwrap_err().to_string();
+        let missing = written_with_slashes(&libclang_dir(&host).unwrap_err());
 
         assert!(
             missing.starts_with(&format!(

@@ -21,7 +21,8 @@ fn helper_that_starts_a_child() {
         .spawn()
         .expect("start ping");
 
-    println!("child {}", child.id());
+    // libtest has written this test's name without ending the line.
+    println!("\nchild {}", child.id());
     std::thread::sleep(Duration::from_secs(120));
     // Reached only when nobody killed this program.
     let _ = child.wait();
