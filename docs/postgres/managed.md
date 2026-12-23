@@ -1,23 +1,84 @@
-# Managed PostgreSQL
+# A managed server
 
-`stdlib/Extensions/Postgres/managed.jai` starts a private, throwaway PostgreSQL server with no setup. It downloads pinned binaries once, verifies them, caches them per user, creates a cluster and starts it. The compile-time describe service uses it when a project has no database URL and managed mode is on.
+Typed queries need a PostgreSQL server to describe them, and tests need one to run against. In managed mode jacket provides it: it downloads a PostgreSQL release once, checks it, creates a private cluster and starts a server on it. Nothing has to be installed, and no port is opened to the network.
 
-```jai
-settings: Pg.Managed_Settings;
-server, error := Pg.start_managed(settings);
-if error { print("%\n", error); return; }
-defer Pg.stop_managed(*server);
+## For compiling
 
-Io.io_run(() { db, pg_error := Pg.connect(server.config); ... });
+Turn it on in `jacket.toml`, or with `JACKET_PG_MANAGED=1`:
+
+```toml
+[postgres]
+managed = true
 ```
 
-`stop_managed` runs `pg_ctl stop -m fast`. It only stops a server this process started, unless `force` is set. The data folder stays, so the next start skips `initdb`.
+With that and no database URL, [typed queries](typed-queries.md) are described in the managed server, and so are the pg tool's `prepare`, `check`, `generate` and `diff`. An answer already in `db/queries` is still used first, so the server only starts for a query that is new or out of date. It starts empty and gets its schema from `db/migrations`, so a project without migrations gets a compile error. The server is left running for the next build.
 
-## Settings and environment
+A build can't yet download PostgreSQL by itself: on a machine with an empty cache it fails, at present with a confusing `stack overflow` error from inside `Pg.query`. Fetch the release first by running this program once:
 
-`Managed_Settings` has these fields: `version`, `cache_dir`, `data_dir`, `socket_dir`, `port`, `timeout_seconds`, `extra_conf`.
+```jai fragment
+#import "Basic";
+Pg :: #import "Extensions/Postgres";
 
-Pinned versions: 15.19.1, 16.15.1, 17.11.1 (the default) and 18.6.1.
+main :: () {
+    error := Pg.prepare_managed(.{});
+    if error print("%\n", error);
+}
+```
+
+```sh
+jacket run fetch.jai
+```
+
+## In a program
+
+`start_managed` does the same for a running program, downloading if it has to:
+
+```jai fragment
+#import "Basic";
+Io :: #import "Extensions/Io";
+Pg :: #import "Extensions/Postgres";
+
+using Pg; // `for` over rows looks for its `for_expansion` here
+
+main :: () {
+    settings: Pg.Managed_Settings;
+    server, error := Pg.start_managed(settings);
+    if error {
+        print("%\n", error);
+        return;
+    }
+    defer Pg.stop_managed(*server);
+
+    Io.io_run(show_version, server.config);
+}
+
+show_version :: (config: Pg.Config) {
+    db, error := Pg.connect(config);
+    if error.kind != .NONE {
+        print("%\n", Pg.error_text(error));
+        return;
+    }
+    defer Pg.close(db);
+
+    rows, failure := Pg.query(db, "select version() as \"version!\"");
+    if failure.kind != .NONE {
+        print("%\n", Pg.error_text(failure));
+        return;
+    }
+
+    for rows print("%\n", it.version);
+}
+```
+
+`stop_managed` stops a server that this process started, and leaves one that was already running alone unless you pass `force`. The data stays on disk either way, so the next start is quick.
+
+`Managed_Settings` picks the release (`version`), the folders (`cache_dir`, `data_dir` and `socket_dir`), the `port`, how long to wait for the server (`timeout_seconds`) and extra lines for its configuration (`extra_conf`). The server runs with `fsync` and `synchronous_commit` off, which is fast and loses data in a crash, so keep nothing in it that you want back.
+
+It listens on a Unix socket, or on `127.0.0.1` on Windows, and accepts the user `postgres` without a password. PostgreSQL's `initdb` refuses to run as root, so in a container, use an ordinary user.
+
+## Versions and folders
+
+The releases that can be run are 15.19.1, 16.15.1, 17.11.1 (the default) and 18.6.1, from [theseus-rs/postgresql-binaries](https://github.com/theseus-rs/postgresql-binaries), each checked against a SHA-256 kept in `managed.jai`. To use another than the default:
 
 ```toml
 [postgres]
@@ -25,32 +86,9 @@ managed = true
 managed-version = "16.15.1"
 ```
 
-Environment variables win over `jacket.toml`:
+The variables `JACKET_PG_MANAGED_VERSION` and `JACKET_PG_MANAGED_CACHE` set the release and the cache folder, and `JACKET_PG_MANAGED=0` turns managed mode off whatever `jacket.toml` says. The cache is `jacket/postgres` in your user's cache folder (`~/.cache` or `$XDG_CACHE_HOME` on Linux, `~/Library/Caches` on macOS, `%LOCALAPPDATA%` on Windows), and holds the releases and a `cluster-17` folder, or the like, for each major version. To stop a server that was left running:
 
-- `JACKET_PG_MANAGED`: `0` turns managed mode off.
-- `JACKET_PG_MANAGED_VERSION`
-- `JACKET_PG_MANAGED_CACHE`
-
-Cache folder:
-
-- Linux: `$XDG_CACHE_HOME/jacket/postgres` or `~/.cache/jacket/postgres`
-- macOS: `~/Library/Caches/jacket/postgres`
-- Windows: `%LOCALAPPDATA%\jacket\postgres`
-
-The data folder is `<cache>/cluster-<major>`.
-
-## Use at compile time
-
-[Typed queries](typed-queries.md) pick the managed server when there is no URL, `JACKET_PG_OFFLINE` is unset and managed mode is on. The pg tool's `prepare`, `check`, `generate` and `diff` follow the same rule. A good cache entry still wins, and only a miss starts the server.
-
-- **Migrations are required.** A managed server starts empty, so its schema comes from `db/migrations`. With none, a miss is a compile error.
-- **Two steps.** The first start downloads the binaries, which can take longer than a service request may take. The build calls `prepare_managed` (download, `initdb`) once. The describe service only calls `start_managed`.
-- **The service owns the server.** It starts the server on first need and does not stop it on exit, which is why the next build is quick. Stop it with `pg_ctl stop -D <cache>/cluster-<major>`.
-
-## How a server starts
-
-1. `managed_triple()` picks the release asset from `OS` and `CPU`. On Linux it picks musl when `/lib/ld-musl-*.so.1` exists.
-2. `ensure_binaries` looks in `<cache>/<version>-<triple>/bin/pg_ctl`. If that is missing, it downloads the archive from `theseus-rs/postgresql-binaries` with `Http.download` (so the build needs `Extensions/Tls`, which `Postgres`'s `TLS` parameter leaves out when false). It checks the archive against the SHA-256 committed in `MANAGED_ARCHIVES`, never one fetched with it. It unpacks with `Extensions/Archive` into a temporary folder in the cache and renames that into place.
-3. `start_managed` runs `initdb` (trust auth, UTF-8, C locale) and leaves a `.jacket-managed` marker. It rewrites `jacket.conf` on every start with the port, fast and unsafe settings (`fsync = off` and friends) and `Managed_Settings.extra_conf`.
-4. If `pg_ctl status` says a server already runs on the data folder, that server is reused. Otherwise it runs `pg_ctl start -w`.
-5. The server listens on a Unix socket only, or on `127.0.0.1` on Windows. The socket goes in a short `/tmp/jacket-pg-<hash>` folder if the path would be too long. `Managed_Server.config` connects as `postgres` without TLS.
+```sh
+cache=~/.cache/jacket/postgres
+"$cache"/17.11.1-*/bin/pg_ctl stop -D "$cache/cluster-17"
+```
