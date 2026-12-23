@@ -1429,3 +1429,25 @@ fn a_sync_with_no_libclang_says_what_the_generator_says() {
     assert!(run.err.contains(&said), "{}{}", run.out, run.err);
     assert_eq!(run.err.matches("which has no").count(), 1, "{}", run.err);
 }
+
+#[test]
+fn a_source_that_cannot_be_downloaded_names_the_version_and_the_address() {
+    let world = World::new();
+
+    world
+        .server
+        .files
+        .lock()
+        .unwrap()
+        .remove("/small-1.0.0.tar.gz");
+    world.main("#import \"Extensions/Bindings/Small\";\nmain :: () {}\n");
+    let run = world.fetch();
+
+    assert_eq!(run.code, 2, "{}{}", run.out, run.err);
+    let said = format!(
+        "could not fetch the source of small 1.0.0 from {}/small-1.0.0.tar.gz",
+        world.server.address
+    );
+
+    assert!(run.err.contains(&said), "{}", run.err);
+}

@@ -3,6 +3,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest import mock
 
@@ -188,6 +189,17 @@ class Recipes(unittest.TestCase):
         for recipe in licences.names():
             with self.subTest(recipe=recipe):
                 self.assertEqual(licences.check(recipe), {})
+
+
+class Download(unittest.TestCase):
+    def test_an_address_that_fails_is_an_error_naming_the_version_and_the_address(self):
+        table = {"source": {"url": "https://example.invalid/{version}.tar.gz", "root": "x"},
+                 "versions": {"1.2.0": "0" * 64}}
+        with tempfile.TemporaryDirectory() as cache, \
+                mock.patch.object(licences, "cache_dir", return_value=Path(cache)), \
+                mock.patch.object(licences, "pinned", side_effect=urllib.error.URLError("404")), \
+                self.assertRaisesRegex(SystemExit, "lz4 1.2.0 from https://example.invalid/1.2.0.tar.gz"):
+            licences.source_tree("lz4", table, "1.2.0")
 
 
 if __name__ == "__main__":

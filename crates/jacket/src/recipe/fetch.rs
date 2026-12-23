@@ -150,7 +150,12 @@ impl Cache {
         let staging = Staging::new(&dir, &resolved.version)?;
         let archive = staging.path().join("archive");
         let command = "jacket dep";
-        let sha256 = crate::net::download(url, expected, &archive, command)?;
+        let sha256 = crate::net::download(url, expected, &archive, command).map_err(|e| {
+            format!(
+                "could not fetch the source of {} {} from {url}\n{e}",
+                resolved.name, resolved.version
+            )
+        })?;
         let unpack = staging.path().join("unpack");
 
         std::fs::create_dir(&unpack).map_err(|e| format!("{}: {e}", unpack.display()))?;
