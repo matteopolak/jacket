@@ -614,9 +614,11 @@ class DirectDefaultJob(unittest.TestCase):
             with self.subTest(platform=leg["platform"]):
                 self.assertEqual("triple" in leg, leg["platform"].startswith("windows-"))
 
-    def test_it_never_blocks(self):
+    def test_only_the_platforms_that_are_clean_block(self):
+        legs = ci_changes.direct_default_matrix(True)
+        self.assertEqual([leg["platform"] for leg in legs if leg.get("blocking")], ["linux-arm64"])
         jobs = job_inputs.jobs_of((ROOT / job_inputs.WORKFLOW).read_text(encoding="utf-8"))
-        self.assertIn("continue-on-error: true", jobs["direct-default"])
+        self.assertIn("continue-on-error: ${{ !matrix.blocking }}", jobs["direct-default"])
 
 
 class SanitizerModes(unittest.TestCase):

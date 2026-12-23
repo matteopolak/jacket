@@ -1708,11 +1708,11 @@ jobs:
     # through each runner: the stdlib runtime tests, the examples, the corpus and the compiler
     # regressions, jaic_diff of native against native-direct, the gate's workloads in the tools/bench
     # sandbox, the whole jaic-cli test suite with JACKET_TEST_BACKEND=direct and, on Linux x64, arm64
-    # Linux under qemu (tools/ci/direct_default.py). The summary counts the functions direct declines. It reports and
-    # never blocks: direct is experimental. Pull requests and pushes run Linux x64; nightly and manual
-    # runs add Linux arm64, macOS arm64 and Windows (tools/ci/ci_changes.py).
+    # Linux under qemu (tools/ci/direct_default.py). The summary counts the functions direct declines. Pull requests
+    # and pushes run Linux x64; nightly and manual runs add Linux arm64, macOS arm64 and Windows. A leg fails the run
+    # when its matrix entry is `blocking` (tools/ci/ci_changes.py); the others only report.
     name: the suite with direct (${{ matrix.platform }})
-    continue-on-error: true
+    continue-on-error: ${{ !matrix.blocking }}
     strategy:
       fail-fast: false
       matrix:
