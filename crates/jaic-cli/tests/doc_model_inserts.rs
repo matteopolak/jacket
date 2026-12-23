@@ -144,3 +144,67 @@ fn an_insert_that_inserts_itself_is_a_warning_not_a_silent_stop() {
         "{json}"
     );
 }
+
+/// The model of `Gen`, whose insert asks `Thing` for its text, with `Thing` in `modules` and
+/// jaic told where by `flags`.
+fn model_using_thing(tag: &str, thing: &str, flags: impl FnOnce(&std::path::Path) -> [String; 2]) {
+    let dir = TempDir::new(tag);
+    let module = dir.path().join("Gen");
+    let found = dir.path().join("elsewhere");
+
+    std::fs::create_dir_all(&module).unwrap();
+    std::fs::create_dir_all(found.join(thing)).unwrap();
+    std::fs::write(
+        found.join(thing).join("module.jai"),
+        "declaration :: () -> string { return \"FROM_THING :: 1;\"; }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        module.join("module.jai"),
+        format!("T :: #import \"{thing}\";\n\n#insert #run T.declaration();\n"),
+    )
+    .unwrap();
+    let output = test_support::jaic!()
+        .env("JAIC_STDLIB", stdlib())
+        .args(flags(&found))
+        .arg("-doc_model")
+        .arg(&module)
+        .output()
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+
+    assert_eq!(json["unexpanded"].as_array().unwrap().len(), 0, "{json}");
+    assert!(
+        json["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["name"] == "FROM_THING"),
+        "{json}"
+    );
+}
+
+#[test]
+fn an_insert_finds_a_library_of_a_bindings_dir() {
+    let platform = jaic::target::Target::host().bindings_platform().unwrap();
+
+    model_using_thing("doc-model-bindings", "Extensions/Bindings/Thing", |dir| {
+        [
+            "-bindings_dir".into(),
+            format!("{platform}={}", dir.display()),
+        ]
+    });
+}
+
+#[test]
+fn an_insert_finds_a_module_of_its_package_import_dir() {
+    model_using_thing("doc-model-package", "Thing", |dir| {
+        // The package is the library's own folder.
+        let package = dir.parent().unwrap().join("Gen");
+
+        [
+            "-package_import_dir".into(),
+            format!("{}={}", package.display(), dir.display()),
+        ]
+    });
+}

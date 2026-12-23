@@ -622,13 +622,7 @@ pub(super) fn compiler_options(cli: &Cli, stdlib: &Path, main: &Path) -> Result<
 fn host_options(cli: &Cli, stdlib: &Path, main: &Path) -> Options {
     let mut inputs = jaic::project::ProgramInputs::for_file(&NativeFs, main, stdlib);
 
-    inputs.extra.extend(cli.shared.imports.iter().cloned());
-    inputs.packages = jaic::sema::PackageImports::grouped(&cli.shared.package_imports);
-    inputs.bindings.built.clone_from(&cli.shared.binding_dirs);
-    inputs
-        .bindings
-        .pinned
-        .clone_from(&cli.shared.pinned_bindings);
+    cli.shared.add_roots(&mut inputs);
     let mut options = Options::for_program(&NativeFs, main, &inputs);
 
     if cli.no_dce {

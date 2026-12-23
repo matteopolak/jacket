@@ -63,7 +63,7 @@ pub enum Request {
     /// Print which public declarations of the library in a folder have docs and an example.
     DocGaps(String, Vec<std::path::PathBuf>),
     /// Print the documentation model of the library in a folder as JSON.
-    DocModel(String, Vec<std::path::PathBuf>),
+    DocModel(String, Box<crate::shared::SharedFlags>),
     /// Print the procedures of the library folders (a path list) for a target.
     Procedures(String, Option<TargetOs>, Option<TargetCpu>),
 }

@@ -509,15 +509,22 @@ fn main() -> ExitCode {
 
             return ExitCode::SUCCESS;
         }
-        Ok(Request::DocModel(dir, import_dirs)) => {
+        Ok(Request::DocModel(dir, shared)) => {
+            // No project is read for the library: the flags name every folder.
+            let mut inputs = jaic::project::ProgramInputs {
+                configured: Vec::new(),
+                extra: Vec::new(),
+                packages: Vec::new(),
+                bindings: jacket_config::bindings::Roots::default(),
+                stdlib: jaic::paths::default_stdlib_dir(),
+            };
+
+            shared.add_roots(&mut inputs);
             print!(
                 "{}",
-                jaic::doc_inserts::model_json(
-                    std::path::Path::new(&dir),
-                    &jaic::paths::default_stdlib_dir(),
-                    &import_dirs,
-                )
+                jaic::doc_inserts::model_json(std::path::Path::new(&dir), &inputs)
             );
+
             return ExitCode::SUCCESS;
         }
         Ok(Request::Procedures(dirs, os, cpu)) => {

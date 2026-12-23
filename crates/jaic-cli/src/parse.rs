@@ -67,7 +67,7 @@ pub(super) fn parse(args: &[OsString]) -> Result<Request, CliError> {
     }
 
     if cli.doc_model {
-        return Ok(Request::DocModel(file, cli.shared.imports));
+        return Ok(Request::DocModel(file, Box::new(cli.shared)));
     }
 
     if cli.procedures {

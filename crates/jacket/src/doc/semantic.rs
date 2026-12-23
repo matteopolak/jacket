@@ -11,6 +11,7 @@ use jaic::interp::SandboxHost;
 use jaic::project::ProgramInputs;
 use jaic::sema::{NativeFs, Options, ProgramSource, SharedFs};
 use jaic::shared::Shared;
+use jaic_cli_args::shared::SharedFlags;
 
 use super::example_check::Role;
 
@@ -25,7 +26,9 @@ const STACK: usize = 1 << 30;
 /// library.
 pub(super) struct Checker {
     pub stdlib: PathBuf,
-    pub import_dirs: Vec<PathBuf>,
+    /// The folders the blocks' imports search: import folders, packages' own and libraries'
+    /// builds.
+    pub roots: SharedFlags,
 }
 
 /// The highlighter class of a name the checker resolved: `v` a variable, parameter or constant,
@@ -207,13 +210,15 @@ impl Checker {
     /// A compile for checking, recording what it finds in the files `roots` names.
     fn start(&self, roots: Vec<IdeRoot>, parses: &jaic::parser::SharedParseReuse) -> LintCompile {
         let fs: SharedFs = Arc::new(NativeFs);
-        let inputs = ProgramInputs {
+        let mut inputs = ProgramInputs {
             configured: Vec::new(),
-            extra: self.import_dirs.clone(),
+            extra: Vec::new(),
             packages: Vec::new(),
             bindings: jacket_config::bindings::Roots::default(),
             stdlib: self.stdlib.clone(),
         };
+
+        self.roots.add_roots(&mut inputs);
         let mut options = Options::for_program(&*fs, Path::new("main.jai"), &inputs);
 
         // Only the blocks' own names are asked about.

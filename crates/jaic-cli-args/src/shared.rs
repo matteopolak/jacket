@@ -107,6 +107,34 @@ pub fn read_cpu(name: &str, text: &str) -> Result<TargetCpu, Error> {
     }
 }
 
+impl SharedFlags {
+    /// Adds every folder the flags search for modules to `inputs`, so that what reads one
+    /// file finds modules where a compile of it would.
+    ///
+    /// ```
+    /// use jaic_cli_args::shared::SharedFlags;
+    ///
+    /// let mut inputs = jaic::project::ProgramInputs::for_file(
+    ///     &jaic::sema::NativeFs,
+    ///     "a.jai".as_ref(),
+    ///     "stdlib".as_ref(),
+    /// );
+    /// let flags = SharedFlags {
+    ///     imports: vec!["vendor".into()],
+    ///     ..SharedFlags::default()
+    /// };
+    ///
+    /// flags.add_roots(&mut inputs);
+    /// assert_eq!(inputs.extra.last().unwrap(), std::path::Path::new("vendor"));
+    /// ```
+    pub fn add_roots(&self, inputs: &mut jaic::project::ProgramInputs) {
+        inputs.extra.extend(self.imports.iter().cloned());
+        inputs.packages = jaic::sema::PackageImports::grouped(&self.package_imports);
+        inputs.bindings.built.clone_from(&self.binding_dirs);
+        inputs.bindings.pinned.clone_from(&self.pinned_bindings);
+    }
+}
+
 /// Reads a `-package_import_dir` value, `<package>=<dir>`, into the package folder and the
 /// folder to search for it; both halves must be non-empty.
 pub fn read_package_import(name: &str, text: &str) -> Result<(PathBuf, PathBuf), Error> {

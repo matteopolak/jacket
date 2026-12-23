@@ -157,15 +157,6 @@ fn import_dir(
     flags
 }
 
-/// The folders of the `-import_dir` flags of [`import_dir`].
-fn import_folders(flags: &[std::ffi::OsString]) -> Vec<PathBuf> {
-    flags
-        .windows(2)
-        .filter(|pair| pair[0] == "-import_dir")
-        .map(|pair| PathBuf::from(&pair[1]))
-        .collect()
-}
-
 /// `jaic -doc_model` for each of `ids` (module folders below `root`), a few at a time.
 fn read_models(
     jaic: &Path,
@@ -913,7 +904,7 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
             programs.extend(extra.checked_programs(&ran));
             let checker = semantic::Checker {
                 stdlib: stdlib.clone(),
-                import_dirs: import_folders(&imports),
+                roots: jaic_cli_args::arguments::module_roots(&imports),
             };
             let roles = checker.roles(&programs);
 
