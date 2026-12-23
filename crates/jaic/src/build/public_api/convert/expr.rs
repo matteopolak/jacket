@@ -176,10 +176,16 @@ impl Convert<'_, '_> {
 
                 if self.has(at, ty, "code_flags", "NULL")? {
                     let span = self.word("null");
-                    ExprKind::Code(Arc::new(CodeBody::Expr(mk(ExprKind::Null, span))))
+                    ExprKind::Code(Arc::new(CodeBody::Expr(mk(ExprKind::Null, span))), false)
                 } else {
+                    let typed = self.has(at, ty, "code_flags", "TYPED")?;
+
+                    if typed {
+                        self.word(",typed");
+                    }
+
                     let child = self.ptr(at, ty, "expression")?;
-                    ExprKind::Code(Arc::new(self.code_body(child)?))
+                    ExprKind::Code(Arc::new(self.code_body(child)?), typed)
                 }
             }
             "DIRECTIVE_THIS" => {

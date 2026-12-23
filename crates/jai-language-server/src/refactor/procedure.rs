@@ -356,7 +356,7 @@ impl Cx<'_> {
                     }
                     | E::Struct(_)
                     | E::Enum(_)
-                    | E::Code(_)
+                    | E::Code(..)
                     | E::Insert(_)
                     | E::Asm(_)
                     | E::Backtick(_)

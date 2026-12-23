@@ -103,7 +103,7 @@ impl Exporter<'_> {
                     .rev()
                     .find(|(bound, _)| bound == name)
                     .map_or(0, |&(_, code)| code),
-                ast::ExprKind::Code(_) => match self.r.field(value, "expression") {
+                ast::ExprKind::Code(..) => match self.r.field(value, "expression") {
                     Some(FieldRef::Ref(inner)) => inner,
                     _ => 0,
                 },

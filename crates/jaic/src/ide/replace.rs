@@ -614,7 +614,7 @@ fn is_plain(stmts: &[ast::Stmt]) -> bool {
                     | E::Struct(_)
                     | E::Enum(_)
                     | E::Run { .. }
-                    | E::Code(_)
+                    | E::Code(..)
                     | E::Insert(_)
                     | E::Asm(_)
             ),
@@ -713,7 +713,7 @@ pub(super) fn runs_code(stmts: &[ast::Stmt]) -> bool {
 
                 matches!(
                     e.kind,
-                    E::Run { .. } | E::Code(_) | E::Insert(_) | E::Asm(_)
+                    E::Run { .. } | E::Code(..) | E::Insert(_) | E::Asm(_)
                 )
             }
             Node::Stmt(s) => matches!(

@@ -154,7 +154,7 @@ impl Exporter<'_> {
                 .rev()
                 .find(|(arg, _)| arg == name)
                 .map_or(0, |&(_, code)| code),
-            ast::ExprKind::Code(_) => match self.r.field(exported, "expression") {
+            ast::ExprKind::Code(..) => match self.r.field(exported, "expression") {
                 Some(FieldRef::Ref(inner)) => inner,
                 _ => 0,
             },

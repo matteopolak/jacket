@@ -960,7 +960,11 @@ impl Compiler {
                 body,
                 flags,
             } => self.check_run(scope, body, flags, expected, span),
-            E::Code(body) => {
+            E::Code(body, typed) => {
+                if *typed {
+                    self.check_typed_code(scope, body)?;
+                }
+
                 let id = self.add_code(body.clone(), scope);
 
                 Ok(Operand::Const {

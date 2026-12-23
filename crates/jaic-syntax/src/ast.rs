@@ -425,8 +425,9 @@ pub enum ExprKind {
         body: Arc<RunBody>,
         flags: Vec<Ident>,
     },
-    /// `#code expr`, `#code { ... }`.
-    Code(Arc<CodeBody>),
+    /// `#code expr`, `#code { ... }`; the flag is `#code,typed`, which typechecks an expression
+    /// where it is written.
+    Code(Arc<CodeBody>, bool),
     /// `#insert expr` in expression position. `scope` is the `,scope(x)` operand;
     /// `replacements` are the `(remove = ..., break = ...)` arguments before the code.
     Insert(Box<InsertExpr>),

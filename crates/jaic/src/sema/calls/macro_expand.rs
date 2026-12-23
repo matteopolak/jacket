@@ -213,7 +213,13 @@ impl Compiler {
                     }
                     None => {
                         let body = match &expr.kind {
-                            E::Code(c) => c.clone(),
+                            E::Code(c, typed) => {
+                                if *typed {
+                                    self.check_typed_code(caller, c)?;
+                                }
+
+                                c.clone()
+                            }
                             _ => Arc::new(super::baking::code_body_of_arg(&expr)),
                         };
                         self.add_code(body, caller)
@@ -224,7 +230,7 @@ impl Compiler {
                 if param
                     .default
                     .as_ref()
-                    .is_some_and(|d| matches!(d.kind, E::CallerCode | E::Code(_))) =>
+                    .is_some_and(|d| matches!(d.kind, E::CallerCode | E::Code(..))) =>
             {
                 let d = param.default.as_ref().unwrap();
 

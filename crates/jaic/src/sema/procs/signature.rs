@@ -285,7 +285,7 @@ impl Compiler {
                 param.baked
                     && matches!(
                         param.default.as_ref().map(|d| &d.kind),
-                        Some(ast::ExprKind::Code(_))
+                        Some(ast::ExprKind::Code(..))
                     ),
             );
         };

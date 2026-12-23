@@ -57,7 +57,7 @@ impl Compiler {
                 (Some(t), _) => {
                     !procs::has_poly(t) && self.eval_type(type_scope, t).ok() == Some(TypeId::CODE)
                 }
-                (None, Some(d)) => matches!(d.kind, E::Code(_)),
+                (None, Some(d)) => matches!(d.kind, E::Code(..)),
                 (None, None) => false,
             };
 

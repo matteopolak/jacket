@@ -682,7 +682,7 @@ expression_inner :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: b
                 return true;
             }
 
-            Basic.append(builder, "#code ");
+            Basic.append(builder, ifx n.code_flags & .TYPED then "#code,typed " else "#code ");
 
             return print_node(builder, n.expression, true, bodies, next);
         case .DIRECTIVE_BYTES;

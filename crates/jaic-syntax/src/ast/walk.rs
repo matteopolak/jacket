@@ -542,7 +542,7 @@ fn expr_children<'a>(x: &'a Expr, out: &mut impl FnMut(Node<'a>)) {
             RunBody::Expr(x) => e(x),
             RunBody::Block(b) => stmts(&b.stmts, out),
         },
-        E::Code(body) => match &**body {
+        E::Code(body, _) => match &**body {
             CodeBody::Expr(x) => e(x),
             CodeBody::Stmt(s) => out(Node::Stmt(s)),
             CodeBody::Block(b) => stmts(&b.stmts, out),

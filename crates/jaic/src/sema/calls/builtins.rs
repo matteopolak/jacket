@@ -720,6 +720,19 @@ impl Compiler {
         scratch
     }
 
+    /// `#code,typed expr` is typechecked in the scope it is written in.
+    pub(in crate::sema) fn check_typed_code(
+        &mut self,
+        scope: ScopeId,
+        body: &ast::CodeBody,
+    ) -> Result<()> {
+        if let ast::CodeBody::Expr(expr) = body {
+            self.check_expr_no_emit(scope, expr)?;
+        }
+
+        Ok(())
+    }
+
     /// Checks `expr` in a scratch function context that discards whatever it emits, and returns its operand. Used to learn an expression's type or constant value.
     pub fn check_expr_no_emit(&mut self, scope: ScopeId, expr: &ast::Expr) -> Result<Operand> {
         let mut scratch = self.scratch_ctx(scope);

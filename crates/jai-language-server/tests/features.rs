@@ -1001,6 +1001,27 @@ main :: () {
 }
 "#;
 
+const TYPED_CODE: &str = r#"#import "Basic";
+take :: (body: Code) #expand {
+    value := #insert body;
+    print("%\n", value);
+}
+main :: () {
+    total := 3;
+    take(#code,typed total + 1);
+}
+"#;
+
+#[test]
+fn a_typed_code_argument_is_read_like_any_expression() {
+    let mut s = session();
+
+    s.open(uri(), 1, TYPED_CODE.into()).unwrap();
+    let hovered = hover(&s, at_nth(TYPED_CODE, "total + 1", 0, 1));
+
+    assert!(hovered.contains("total: s64"), "{hovered}");
+}
+
 #[test]
 fn code_arguments_instances_and_untaken_branches() {
     let mut s = session();

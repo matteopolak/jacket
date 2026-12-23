@@ -374,7 +374,9 @@ impl Parser<'_> {
         };
         let end = self.prev_span();
 
-        Ok(mk(ExprKind::Code(Arc::new(body)), start.to(end)))
+        let typed = flags.iter().any(|flag| flag.name.name.as_str() == "typed");
+
+        Ok(mk(ExprKind::Code(Arc::new(body), typed), start.to(end)))
     }
 
     fn parse_insert_expr(&mut self) -> PResult<Expr> {

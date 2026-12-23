@@ -815,7 +815,7 @@ fn collect_bare_bodies(text: &str, stmts: &[Stmt], out: &mut Vec<Span>) {
 fn collect_code_operands(stmts: &[Stmt], out: &mut Vec<Span>) {
     crate::ast::walk::walk(stmts, &mut |node, _| {
         let opaque = match node {
-            Node::Expr(e) => matches!(e.kind, E::Run { .. } | E::Code(_) | E::Insert(_)),
+            Node::Expr(e) => matches!(e.kind, E::Run { .. } | E::Code(..) | E::Insert(_)),
             Node::Stmt(s) => matches!(s.kind, S::Run(_) | S::Insert(_)),
         };
 

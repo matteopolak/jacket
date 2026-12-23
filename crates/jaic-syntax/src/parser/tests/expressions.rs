@@ -442,7 +442,10 @@ fn inferred_members_and_directive_primaries() {
         value("x := #run { a(); };").kind,
         ExprKind::Run { .. }
     ));
-    assert!(matches!(value("x := #code a + b;").kind, ExprKind::Code(_)));
+    assert!(matches!(
+        value("x := #code a + b;").kind,
+        ExprKind::Code(_, false)
+    ));
     assert!(matches!(
         value("x := #location(y);").kind,
         ExprKind::Location(Some(_))

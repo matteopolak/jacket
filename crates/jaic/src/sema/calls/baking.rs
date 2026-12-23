@@ -371,7 +371,7 @@ impl Compiler {
 /// body, a braced block is a block of statements, and any other expression is that expression.
 pub(super) fn code_body_of_arg(expr: &ast::Expr) -> ast::CodeBody {
     match &expr.kind {
-        ast::ExprKind::Code(body) => (**body).clone(),
+        ast::ExprKind::Code(body, _) => (**body).clone(),
         ast::ExprKind::Block(block) => ast::CodeBody::Block((**block).clone()),
         _ => ast::CodeBody::Expr(expr.clone()),
     }

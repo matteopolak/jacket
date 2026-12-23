@@ -28,7 +28,17 @@ rebuilt :: (code: Code) -> Code {
     return compiler_get_code(root);
 }
 
+evaluated :: (body: Code) -> int #expand {
+    return #insert body;
+}
+
 base_value := 100;
+
+// `#code,typed` is typechecked where it is written, and compile-time code reads that it was.
+typed_flag :: (code: Code) -> bool #compile_time {
+    root := cast(*Code_Directive_Code) compiler_get_nodes(code);
+    return (root.code_flags & .TYPED) != 0;
+}
 
 with_rebuilt :: (code: Code) #expand {
     offset := 7;
@@ -90,6 +100,13 @@ caller_cleanup :: (caller := #scope_caller) #expand {
 }
 
 main :: () {
+    #assert typed_flag(#code #code,typed 1 + 2);
+    #assert !typed_flag(#code #code 1 + 2);
+
+    local := 40;
+
+    assert(evaluated(#code,typed local + 2) == 42, "typed code reads a local of its own scope");
+
     // Code values: `#code` gives a value of type Code, and its text only has to parse.
     parsed :: #code this_name_does_not_exist + 1;
 

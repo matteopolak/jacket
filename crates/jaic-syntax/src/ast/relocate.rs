@@ -495,7 +495,7 @@ impl<M: SpanMap + ?Sized> Relocator<'_, M> {
 
                 self.idents(flags);
             }
-            ExprKind::Code(body) => self.code(body),
+            ExprKind::Code(body, _) => self.code(body),
             ExprKind::Insert(insert) => {
                 self.expr(&mut insert.value);
                 self.idents(&mut insert.flags);

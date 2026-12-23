@@ -51,7 +51,7 @@ impl Compiler {
 
                 match &arg.expr {
                     Some(ast::Expr {
-                        kind: ast::ExprKind::Code(body),
+                        kind: ast::ExprKind::Code(body, _),
                         ..
                     }) => match &**body {
                         ast::CodeBody::Expr(e) => {

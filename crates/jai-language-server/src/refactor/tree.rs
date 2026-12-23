@@ -46,7 +46,7 @@ pub(super) fn in_list(parents: &[Node<'_>]) -> bool {
             s.kind,
             S::Block(_) | S::Switch(_) | S::StaticSwitch(_) | S::StaticIf(_) | S::Case(_)
         ),
-        Some(Node::Expr(e)) => matches!(e.kind, E::Block(_) | E::Run { .. } | E::Code(_)),
+        Some(Node::Expr(e)) => matches!(e.kind, E::Block(_) | E::Run { .. } | E::Code(..)),
     }
 }
 

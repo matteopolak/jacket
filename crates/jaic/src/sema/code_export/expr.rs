@@ -558,7 +558,7 @@ impl Exporter<'_> {
                     );
                 rec
             }
-            E::Code(body) => {
+            E::Code(body, typed) => {
                 let null =
                     matches!(&**body, ast::CodeBody::Expr(expr) if matches!(expr.kind, E::Null));
                 let expr = match &**body {
@@ -571,10 +571,15 @@ impl Exporter<'_> {
                 };
                 let mut rec = self.node(RecordTag::CodeDirectiveCode, node::DIRECTIVE_CODE, span);
 
+                // `Code_Directive_Code.Flags`: NULL is 0x2 and TYPED is 0x8.
                 rec.ptr("expression", expr).int(
                     "code_flags",
                     if null {
                         2
+                    } else {
+                        0
+                    } | if *typed {
+                        8
                     } else {
                         0
                     },

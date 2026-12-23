@@ -499,7 +499,7 @@ impl Compiler {
         }
 
         // A `#code` literal is `Code` and nothing else: it fits no value-typed parameter.
-        if matches!(arg.expr.as_ref().map(|e| &e.kind), Some(E::Code(_)))
+        if matches!(arg.expr.as_ref().map(|e| &e.kind), Some(E::Code(..)))
             && matches!(
                 self.ty.types.kind(self.ty.types.repr_struct(param)),
                 TypeKind::Bool
