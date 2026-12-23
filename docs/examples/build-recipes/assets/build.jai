@@ -1,7 +1,7 @@
 #import "Compiler";
 #import "Extensions/Build_Profile";
 
-#run {
+#run,host {
     set_build_options_dc(.{ do_output = false });
 
     options := get_build_options();

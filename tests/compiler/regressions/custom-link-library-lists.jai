@@ -67,7 +67,7 @@
         return false;
     }
 
-    #run {
+    #run,host {
         // The sweep builds workspaces without output (-no_workspace_output), which never link.
         system, reached := link_lists();
         if !reached return;

@@ -62,6 +62,8 @@ Since the options are an ordinary value, you can change them between calls:
 
 Data that the program reads at run time has to end up beside it. `copy_next_to_output` takes a file or a whole folder:
 
+A build program that reads or writes files, or runs another program, is a `#run,host`. A plain `#run` describes the target, so a cross build could not make those calls.
+
 ```jai fragment program=../examples/build-recipes/assets/build.jai
     if !build_program(.["main.jai"], options) return;
 
@@ -178,7 +180,7 @@ To give a Windows executable an icon, set it once the file exists:
 
 ```jai fragment program=../examples/build-recipes/windows-icon/build.jai
     #if OS == .WINDOWS {
-        set_icon_by_filename(output_file(options), "app.ico");
+        if options.os_target == .WINDOWS set_icon_by_filename(output_file(options), "app.ico");
     }
 ```
 
@@ -187,20 +189,22 @@ To give a Windows executable an icon, set it once the file exists:
 On macOS, `MacOS_Bundler` writes the `.app` folder and its `Info.plist`, then signs it and packs a disk image:
 
 ```jai fragment program=../examples/build-recipes/macos-bundle/build.jai
-        plist_start("com.example.hello", "hello", "1.0.0");
-        plist_write_key_value("LSMinimumSystemVersion", "13.0");
-        plist_end();
+        if options.os_target == .MACOS {
+            plist_start("com.example.hello", "hello", "1.0.0");
+            plist_write_key_value("LSMinimumSystemVersion", "13.0");
+            plist_end();
 
-        bundle := create_app_bundle("bin/Hello", output_file(options));
-        codesign(bundle, "-"); // "-" signs ad hoc; name a Developer ID to distribute
-        create_dmg("Hello", bundle); // writes Hello.dmg in the project folder
+            bundle := create_app_bundle("bin/Hello", output_file(options));
+            codesign(bundle, "-"); // "-" signs ad hoc; name a Developer ID to distribute
+            create_dmg("Hello", bundle); // writes Hello.dmg in the project folder
+        }
 ```
 
 Notarizing it with Apple is left to you.
 
 ## Another operating system
 
-Setting `os_target` and `cpu_target` cross-compiles, while the build program itself keeps running on your machine. That also means `OS` inside a build program is still the host. `-os` on the build itself, which `jacket build --target web` and `android` pass, makes it describe that system instead.
+Setting `os_target` and `cpu_target` cross-compiles, while the build program itself keeps running on your machine. In a `#run,host`, `OS` is that machine's, so check `options.os_target` for the program's. `-os` on the build itself, which `jacket build --target web` and `android` pass, makes it describe that system instead.
 
 The options name the program's target:
 

@@ -3,7 +3,7 @@
 Board :: #import "Extensions/Embedded/Boards/Qemu_Virt_Aarch64";
 Embedded :: #import "Extensions/Embedded";
 
-#run {
+#run,host {
     set_build_options_dc(.{ do_output = false });
     w := compiler_create_workspace("qemu-virt");
     options := get_build_options(w);
