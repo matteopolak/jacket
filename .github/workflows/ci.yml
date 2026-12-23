@@ -2213,7 +2213,7 @@ jobs:
         run: TMPDIR="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 python3 tools/run_tests.py -p test_windows_dynamic_package.py -v
       # The Windows sandbox the third-party programs run in.
       - name: Benchmark sandbox tests
-        if: ${{ !cancelled() && matrix.part == 'programs' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'programs' }}
         run: PYTHONDONTWRITEBYTECODE=1 python tools/run_tests.py -p tools/bench/test_windows.py -j 1
       - name: Platform I/O (interpreter and native O0/O2)
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'programs' }}
