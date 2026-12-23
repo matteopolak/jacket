@@ -1,5 +1,5 @@
 //! Default initializers and constant values of types.
-use super::literals::{image_of, write_agg};
+use super::literals::{image_of, write_agg, write_first_agg};
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
 use crate::ide::Owner;
@@ -165,7 +165,7 @@ impl Compiler {
                     let mut agg = Aggregate::zeroed(size.saturating_mul(n), span)?;
 
                     for i in 0..n {
-                        write_agg(&mut agg, i * size, &inner);
+                        write_first_agg(&mut agg, i * size, &inner);
                     }
 
                     Some(Arc::new(agg))

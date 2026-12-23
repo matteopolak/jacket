@@ -208,7 +208,7 @@ impl Compiler {
             let at = members.bytes.len();
 
             members.bytes.resize(at + msize as usize, 0);
-            structs::write_agg(&mut members, at as u64, &member);
+            structs::write_first_agg(&mut members, at as u64, &member);
 
             if let Some((_, value, ty)) = actual.iter().find(|(n, ..)| *n == name) {
                 self.new_const(scope, name, parameter.span, value.clone(), *ty);
@@ -271,7 +271,7 @@ impl Compiler {
                     addend: 0,
                 });
             } else {
-                self.write_value(storage, at as u64, value, ty, span)?;
+                self.write_first_value(storage, at as u64, value, ty, span)?;
             }
 
             offset = at as i128;
@@ -349,7 +349,7 @@ impl Compiler {
             let at = members.bytes.len() as u64;
 
             members.bytes.resize(at as usize + msize as usize, 0);
-            structs::write_agg(&mut members, at, &m);
+            structs::write_first_agg(&mut members, at, &m);
         }
 
         self.set_view(

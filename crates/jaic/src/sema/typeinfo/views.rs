@@ -278,7 +278,7 @@ impl Compiler {
         };
 
         for (i, s) in strings.iter().enumerate() {
-            self.write_value(
+            self.write_first_value(
                 &mut data,
                 i as u64 * stride,
                 &Value::String(s.clone()),

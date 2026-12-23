@@ -209,7 +209,7 @@ impl Compiler {
                 self.const_value_of_operand(arg.scope, op, elem, arg.span)?
             };
 
-            self.write_value(&mut array, count * esize, &value, elem, arg.span)?;
+            self.write_first_value(&mut array, count * esize, &value, elem, arg.span)?;
             count += 1;
         }
 
@@ -283,7 +283,7 @@ impl Compiler {
             })?;
             let value = self.read_value(at, elem, span)?;
 
-            self.write_value(array, (*count + i) * esize, &value, elem, span)?;
+            self.write_first_value(array, (*count + i) * esize, &value, elem, span)?;
         }
 
         *count = total;

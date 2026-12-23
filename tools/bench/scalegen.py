@@ -284,6 +284,21 @@ def long_body(n: int) -> dict[str, str]:
     return {"main.jai": f'#import "Basic";\n\nmain :: () {{\n{body}    print("%\\n", {last});\n}}\n'}
 
 
+def constant_tables(n: int) -> dict[str, str]:
+    """Constant tables of n elements that hold pointers: structs written out, strings, structs with a default, and the
+    members of a type."""
+    out = ['#import "Basic";', "", "Row :: struct { name: string; value: s64; }",
+           'Named :: struct { name := "unnamed"; value: s64; }', "", "rows :: Row.["]
+    out += [f'    .{{"row_{i}", {i}}},' for i in range(n + 1)]
+    out += ["];", "names :: string.["]
+    out += [f'    "name_{i}",' for i in range(n + 1)]
+    out += ["];", f"named: [{n + 1}] Named;", "Wide :: struct {"]
+    out += [f"    member_{i}: s64;" for i in range(n + 1)]
+    out += ["}", "", "main :: () {",
+            '    print("% % % %\\n", rows[0].name, names[0], named[0].name, type_info(Wide).members.count);', "}"]
+    return {"main.jai": lines(out)}
+
+
 def find_line(files: dict[str, str], name: str, marker: str, nth: float = 0.5) -> int:
     """The 1-based number of the line of `name` holding `marker` that sits `nth` of the way through the matches."""
     found = [i for i, text in enumerate(files[name].split("\n"), 1) if marker in text]
@@ -342,6 +357,8 @@ SHAPES: list[Shape] = [
     Shape("run_layout_checks", run_layout_checks,
           "one `#run` holding a layout check for each of n structs, as generated bindings write them", base=150),
     Shape("long_body", long_body, "one procedure with a long run of locals", base=1000),
+    Shape("constant_tables", constant_tables, "constant tables whose elements hold pointers, and the type information "
+          "of a struct with many members", base=1000),
 ]
 SHAPES += [
     Shape("lsp_edit_long_file", lsp_edit_long_file, "an edit and its requests in one long file", base=1000, floor=250,

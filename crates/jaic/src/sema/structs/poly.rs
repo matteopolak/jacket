@@ -452,7 +452,7 @@ impl Compiler {
         for k in 0..count {
             let item = self.read_value(data + k * esize, elem, span)?;
 
-            self.write_value(&mut array, k * esize, &item, elem, span)?;
+            self.write_first_value(&mut array, k * esize, &item, elem, span)?;
         }
 
         Ok(Some((elem, array, count)))
@@ -640,7 +640,7 @@ impl Compiler {
                             (v, _) => v,
                         };
 
-                        self.write_value(&mut array, k as u64 * esize, &v, elem, p.span)?;
+                        self.write_first_value(&mut array, k as u64 * esize, &v, elem, p.span)?;
                     }
 
                     Ok(())

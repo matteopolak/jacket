@@ -136,7 +136,7 @@ impl Compiler {
                 Value::Int(index as i128),
                 span,
             )?;
-            structs::write_agg(&mut items, i as u64 * size, &b);
+            structs::write_first_agg(&mut items, i as u64 * size, &b);
         }
 
         self.set_view(

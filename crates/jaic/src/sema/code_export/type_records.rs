@@ -39,7 +39,7 @@ impl Compiler {
 
                 pointers.extend([Item::Int(offset as i64), Item::Int(t)]);
             } else if self
-                .write_value(&mut storage, offset as u64, &value, ty, span)
+                .write_first_value(&mut storage, offset as u64, &value, ty, span)
                 .is_err()
             {
                 continue;

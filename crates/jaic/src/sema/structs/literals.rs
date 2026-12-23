@@ -528,7 +528,7 @@ impl Compiler {
                     other => other.const_value().unwrap(),
                 };
 
-                self.write_value(&mut agg, i as u64 * esize, &value, elem, *vspan)?;
+                self.write_first_value(&mut agg, i as u64 * esize, &value, elem, *vspan)?;
             }
 
             return Ok(Operand::Const {
@@ -639,8 +639,32 @@ impl Compiler {
 
     // Constant images
 
-    /// Write a constant `value` of type `ty` into `agg` at `offset`.
+    /// Write a constant `value` of type `ty` into `agg` at `offset`, over what is there.
     pub fn write_value(
+        &mut self,
+        agg: &mut Aggregate,
+        offset: u64,
+        value: &Value,
+        ty: TypeId,
+        span: Span,
+    ) -> Result<()> {
+        // Overwriting (a literal field over the struct's default): drop the old pointers and
+        // bytes there. A pointer is written as a relocation, which adds the bytes under it, so a
+        // default left there (another union member's) would offset the pointer.
+        if !matches!(value, Value::Void) {
+            let size = self.size_of(ty, span)?;
+
+            drop_pointers(agg, offset, size);
+            agg.bytes[offset as usize..][..size as usize].fill(0);
+        }
+
+        self.write_first_value(agg, offset, value, ty, span)
+    }
+
+    /// [`Self::write_value`] into bytes of `agg` nothing was written to yet. It does not look for
+    /// pointers to drop, which takes a step for each one `agg` holds: a table of `n` elements
+    /// is filled in `n` steps, not `n * n`.
+    pub fn write_first_value(
         &mut self,
         agg: &mut Aggregate,
         offset: u64,
@@ -652,19 +676,10 @@ impl Compiler {
         let o = offset as usize;
         let r = self.ty.types.repr(ty);
 
-        // Overwriting (a literal field over the struct's default): drop the old pointers and
-        // bytes there. A pointer is written as a relocation, which adds the bytes under it, so a
-        // default left there (another union member's) would offset the pointer.
-        if !matches!(value, Value::Void) {
-            agg.relocs
-                .retain(|reloc| reloc.offset < offset || reloc.offset >= offset + size);
-            agg.bytes[o..o + size as usize].fill(0);
-        }
-
         match value {
             Value::Int(i) => {
                 if self.ty.types.is_float(r) {
-                    return self.write_value(agg, offset, &Value::float(*i as f64), ty, span);
+                    return self.write_first_value(agg, offset, &Value::float(*i as f64), ty, span);
                 }
 
                 let n = size.min(8) as usize;
@@ -735,7 +750,7 @@ impl Compiler {
                     addend: 0,
                 });
             }
-            Value::Bytes(inner) => write_agg(agg, offset, inner),
+            Value::Bytes(inner) => write_first_agg(agg, offset, inner),
             Value::Code(c) => {
                 // The number is this compile's: the body cannot be kept for another.
                 self.effects_taint();
@@ -776,13 +791,24 @@ pub(super) fn image_of(
     Ok(slot.as_mut().unwrap())
 }
 
-/// Copy a nested aggregate image into `agg` at `offset`.
+/// Drop the pointers in the `size` bytes of `agg` at `offset`.
+fn drop_pointers(agg: &mut Aggregate, offset: u64, size: u64) {
+    agg.relocs
+        .retain(|r| r.offset < offset || r.offset >= offset + size);
+}
+
+/// Copy a nested aggregate image into `agg` at `offset`, over what is there.
 pub(crate) fn write_agg(agg: &mut Aggregate, offset: u64, inner: &Aggregate) {
+    drop_pointers(agg, offset, inner.bytes.len() as u64);
+    write_first_agg(agg, offset, inner);
+}
+
+/// [`write_agg`] into bytes of `agg` nothing was written to yet: it does not look for pointers to
+/// drop.
+pub(crate) fn write_first_agg(agg: &mut Aggregate, offset: u64, inner: &Aggregate) {
     let o = offset as usize;
 
     agg.bytes[o..o + inner.bytes.len()].copy_from_slice(&inner.bytes);
-    agg.relocs
-        .retain(|r| r.offset < offset || r.offset >= offset + inner.bytes.len() as u64);
 
     for r in &inner.relocs {
         agg.relocs.push(ir::Reloc {

@@ -336,7 +336,7 @@ impl Compiler {
                                 span,
                             )?;
 
-                            structs::write_agg(&mut members, slot as u64 * msize, &m);
+                            structs::write_first_agg(&mut members, slot as u64 * msize, &m);
 
                             continue;
                         }
@@ -397,7 +397,7 @@ impl Compiler {
                     let notes = field.notes.clone();
 
                     self.set_notes_view(&mut m, member_ty, &notes, span)?;
-                    structs::write_agg(&mut members, slot as u64 * msize, &m);
+                    structs::write_first_agg(&mut members, slot as u64 * msize, &m);
                 }
 
                 self.set_view(

@@ -149,7 +149,7 @@ impl Compiler {
                 });
                 offset = at as i128;
             } else if self
-                .write_value(storage, at as u64, &value, ty, span)
+                .write_first_value(storage, at as u64, &value, ty, span)
                 .is_ok()
             {
                 offset = at as i128;
