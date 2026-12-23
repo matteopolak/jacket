@@ -774,6 +774,51 @@ fn a_cpp_header_finds_the_cpp_library() {
     );
 }
 
+/// A `.h` file is read as C++ without `cplusplus`, so its classes are bound like any other's.
+#[test]
+#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
+fn the_methods_of_a_class_are_bound_to_the_library() {
+    let dir = TempDir::new("recipe-methods");
+    let cache = Cache::new(dir.path().join("cache"));
+
+    dir.write(
+        "in/small-1.0.0/small.h",
+        "class Small {\npublic:\n    int answer() const;\n    int value;\n};\n",
+    );
+    dir.write(
+        "in/small-1.0.0/small.cpp",
+        "#include \"small.h\"\nint Small::answer() const { return value; }\n",
+    );
+    let address = served_at(archive_of(&dir), 1);
+    let text = SMALL
+        .replace("https://example.com", &address)
+        .replace("small.c\"", "small.cpp\"");
+    let recipe = parse(&text).unwrap();
+    let generator = jacket_config::env::TEST_BINDGEN
+        .os()
+        .expect("JACKET_TEST_BINDGEN");
+    let fetched = cache
+        .fetch(&recipe.resolve("1.0.0", System::host()).unwrap(), None)
+        .unwrap();
+    let built = cache
+        .build(
+            &recipe,
+            "1.0.0",
+            Some(&fetched.sha256),
+            &Tools::new(generator.into()),
+            super::host(),
+        )
+        .unwrap();
+    let declarations =
+        std::fs::read_to_string(built.dir.join("Extensions/Bindings/Small/declarations.jai"))
+            .unwrap();
+
+    assert!(
+        declarations.contains("#cpp_method #foreign libsmall \""),
+        "{declarations}"
+    );
+}
+
 /// A system library's declarations are written on any machine, from the recipe's own headers.
 #[test]
 #[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]

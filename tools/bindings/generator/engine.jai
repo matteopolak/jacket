@@ -82,7 +82,7 @@ Module :: struct @json(default, deny_unknown_fields) {
     enum_prefixes: [][2] string;
     // Typedefs written as the type they stand for.
     unwrap: [] string;
-    // Parses the headers as C++, for COM interfaces.
+    // Parses the headers as C++ whatever their extension, with the C++ library in reach; a `.h` file is read as C++ anyway.
     cplusplus: bool;
     // Parses the headers as Objective-C, so that classes and protocols are bound.
     objective_c: bool;
@@ -1109,7 +1109,7 @@ visit :: (decl: *B.Declaration, scope: *B.Declaration, data: *void) -> B.Declara
     if !parent && state.module.paired_enums pair_enums_and_typedefs(state, decl);
 
     // The member functions of a C++ record and the functions of a namespace are in the library too, except a COM interface's, which are reached through its table.
-    if parent && state.module.cplusplus && !state.module.com_interfaces && decl.kind == .FUNCTION && !decl.library decl.library = state.library;
+    if parent && !state.module.com_interfaces && decl.kind == .FUNCTION && !decl.library decl.library = state.library;
 
     // The methods of an Objective-C class are sent through the runtime; the module's library only names the framework.
     if parent && (state.module.objective_c || state.module.objc_message_wrappers) && decl.kind == .FUNCTION && !decl.library decl.library = state.library;
