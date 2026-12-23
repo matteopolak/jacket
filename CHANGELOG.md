@@ -171,6 +171,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - Managed PostgreSQL starts on Windows when an elevated user has no rights of their own on its folders.
+- `Curl` on Linux and Windows declares its polling, WebSocket and URL flags, and `harfbuzz` its version.
 - On Windows, moving the pointer over a window no longer fails with a cast overflow. (#113, @max3a3)
 - In the browser, `load_asset` follows redirects and sends cookies, so it works behind Codespaces port forwarding. (#112, @max3a3)
 - In the browser, a resized canvas updates `webgpu_canvas_size` and appears in `get_window_resizes`. (#111, @max3a3)

@@ -297,7 +297,7 @@ binding_build_probe :: (input: *Generator_Session.Parse_Input, generator: *Gener
 
     defer free(appended);
     first_line: int;
-    probe.unit, first_line = binding_parse_probe_source(input, generator, "__JAI_BINDINGS_PROBE", appended);
+    probe.unit, first_line = binding_parse_probe_source(input, generator, appended);
     if !probe.unit return false;
 
     array_resize(*probe.cursors, probe.names.count);
@@ -334,10 +334,9 @@ binding_build_probe :: (input: *Generator_Session.Parse_Input, generator: *Gener
     return true;
 }
 
-// Parses the generator's primary source once more with `lines` appended, guarded by `guard` so that a header
-// that includes the primary source again does not repeat them. Returns the unit, which the caller disposes, and
-// the line of the first of `lines`; the unit is null when the parse fails.
-binding_parse_probe_source :: (input: *Generator_Session.Parse_Input, generator: *Generator, guard: string, lines: string) -> CXTranslationUnit, int {
+// Parses the generator's primary source once more with `lines` appended. Returns the unit, which the caller disposes,
+// and the line of the first of `lines`; the unit is null when the parse fails.
+binding_parse_probe_source :: (input: *Generator_Session.Parse_Input, generator: *Generator, lines: string) -> CXTranslationUnit, int {
     primary: string;
     found_primary := false;
 
@@ -383,11 +382,11 @@ binding_parse_probe_source :: (input: *Generator_Session.Parse_Input, generator:
 
     defer free_buffers(*source);
     append(*source, primary);
-    // The primary source may be included again by one of its own headers, which must not see the lines twice.
-    print_to_builder(*source, "\n#ifndef %1\n#define %1\n", guard);
+    // A header may include the primary source back, before what the lines name is defined: only the outermost reads them.
+    append(*source, "\n#if __INCLUDE_LEVEL__ == 0\n");
 
-    // The line of the first appended line: after the primary's lines, the blank one and the two directives.
-    first_line := 4;
+    // The line of the first appended line: after the primary's lines, the blank one and the directive.
+    first_line := 3;
     for byte: primary if byte == #char "\n" first_line += 1;
 
     append(*source, lines);

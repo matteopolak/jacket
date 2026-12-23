@@ -832,7 +832,7 @@ fm_probe :: (state: *FM_State, ready: [] *FM_Entry) -> bool {
     if lines.failed return false;
 
     text := builder_to_string(*lines);
-    unit, first_line := binding_parse_probe_source(state.input, state.generator, "__JAI_FUNCTION_MACRO_PROBE", text);
+    unit, first_line := binding_parse_probe_source(state.input, state.generator, text);
 
     if !unit return false;
 

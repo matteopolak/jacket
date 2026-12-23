@@ -54,6 +54,56 @@ HB_SET_VALUE_INVALID :: cast(u32) (0xffffffff);
 //
 // Since: 1.7.7
 HB_MAP_VALUE_INVALID :: cast(u32) (0xffffffff);
+// Tag identifying PNG images in #hb_paint_image_func_t callbacks.
+//
+// Since: 7.0.0
+HB_PAINT_IMAGE_FORMAT_PNG :: 1886283552;
+// Tag identifying SVG images in #hb_paint_image_func_t callbacks.
+//
+// Since: 7.0.0
+HB_PAINT_IMAGE_FORMAT_SVG :: 1937139488;
+// Tag identifying raw pixel-data images in #hb_paint_image_func_t callbacks. The data is in BGRA
+// pre-multiplied sRGBA color-space format.
+//
+// Since: 7.0.0
+HB_PAINT_IMAGE_FORMAT_BGRA :: 1111970369;
+// Constant signifying that a font does not have any named-instance index set. This is the default
+// of a font.
+//
+// Since: 7.0.0
+HB_FONT_NO_VAR_NAMED_INSTANCE :: cast(u32) (0xffffffff);
+// The default code point for replacing invalid characters in a given encoding. Set to U+FFFD
+// REPLACEMENT CHARACTER.
+//
+// Since: 0.9.31
+HB_BUFFER_REPLACEMENT_CODEPOINT_DEFAULT :: 0xFFFD;
+// Use #HB_SCRIPT_CANADIAN_SYLLABICS instead.
+//
+// **Deprecated:** 0.9.20
+HB_SCRIPT_CANADIAN_ABORIGINAL :: 1130458739;
+// Use #HB_BUFFER_FLAG_DEFAULT instead.
+//
+// **Deprecated:** 0.9.20
+HB_BUFFER_FLAGS_DEFAULT :: 0;
+// Use #HB_BUFFER_SERIALIZE_FLAG_DEFAULT instead.
+//
+// **Deprecated:** 0.9.20
+HB_BUFFER_SERIALIZE_FLAGS_DEFAULT :: 0;
+// https://github.com/harfbuzz/harfbuzz/pull/4207
+//
+// `[Tibetan]`
+//
+// **Deprecated:** 7.2.0
+HB_UNICODE_COMBINING_CLASS_CCC133 :: 133;
+HB_UNICODE_MAX_DECOMPOSITION_LEN :: 18 + 1; // codepoints
+// The major component of the library version available at compile-time.
+HB_VERSION_MAJOR :: 15;
+// The minor component of the library version available at compile-time.
+HB_VERSION_MINOR :: 2;
+// The micro component of the library version available at compile-time.
+HB_VERSION_MICRO :: 0x0;
+// A string literal containing the library version available at compile-time.
+HB_VERSION_STRING :: "15.2.0";
 // Data type for booleans.
 hb_bool_t :: s32;
 // Data type for holding Unicode codepoints. Also used to hold glyph IDs.
