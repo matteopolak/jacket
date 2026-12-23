@@ -89,6 +89,9 @@ impl structeq::StructEq<crate::parser::Compare> for DeclValue {
         if !cx.read_deferred {
             match (self.0.read(), other.0.read()) {
                 (Read::Deferred(a), Read::Deferred(b)) => return a.parts() == b.parts(),
+                // Whether a procedure's header is left for later depends on what is written before
+                // the procedure: it is read, and the body still stands for its place.
+                (Read::Deferred(one), _) | (_, Read::Deferred(one)) if one.is_procedure() => {}
                 (Read::Deferred(_), _) | (_, Read::Deferred(_)) => return false,
                 _ => {}
             }
@@ -286,6 +289,21 @@ impl DeclValue {
             }
             Read::Parsed(_) => BodyFindings::default(),
         }
+    }
+
+    /// Whether the value is a procedure or a lambda. Does not parse a value whose text says so.
+    #[must_use]
+    pub fn is_procedure(&self) -> bool {
+        if let Read::Deferred(deferred) = self.0.read()
+            && deferred.is_procedure()
+        {
+            return true;
+        }
+
+        matches!(
+            self.get().map(|v| &v.kind),
+            Some(crate::ast::ExprKind::Proc(_) | crate::ast::ExprKind::Lambda { .. })
+        )
     }
 
     /// The deferred value still waiting to be parsed, if that is what this is.

@@ -2,7 +2,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use super::super::{PlatformTarget, parse_decl_range, parse_file_for_target, parse_library_file};
+use super::super::{
+    PlatformTarget, parse_decl_range, parse_decl_range_in, parse_file_for_target,
+    parse_library_file, same_ranges,
+};
 use crate::ast::{Decl, ExprKind, ProcLit, StmtKind};
 use crate::source::FileId;
 
@@ -518,8 +521,8 @@ fn values_read_when_the_file_loads_are_parsed_with_it() {
 
     assert_eq!(
         pending,
-        ["S", "U", "Q", "d"],
-        "`S`, `U`, `Q` and `d` are plain; the rest are read at load or have more after the body"
+        ["S", "U", "g", "Q", "d"],
+        "`S`, `U`, `g`, `Q` and `d` are plain; the rest are read at load or have more after the body"
     );
 }
 
@@ -573,20 +576,46 @@ fn jai_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// The constructs of `stmts` read leniently in the parts left for later, which it parses.
+fn deferred_leniencies(stmts: &[crate::ast::Stmt], found: &mut Vec<crate::ast::ParsedLeniency>) {
+    for stmt in stmts {
+        match &stmt.kind {
+            StmtKind::Decl(decl) => {
+                found.extend(decl.value.findings().lenient);
+
+                if let Some(ExprKind::Proc(lit)) = decl.value.get().map(|v| &v.kind) {
+                    found.extend(lit.body_findings().lenient);
+                }
+            }
+            StmtKind::StaticIf(branch) => {
+                deferred_leniencies(&branch.then_branch, found);
+                deferred_leniencies(&branch.else_branch, found);
+            }
+            _ => {}
+        }
+    }
+}
+
 /// Why `text` does not read the same for `target` with its parts parsed on first use as parsed
-/// with the file: the same tree and the same lenient constructs, none of them inside a part left
-/// for later. A text that does not parse is an error too: loading the file would not report it.
+/// with the file: the same tree and the same lenient constructs. A text that does not parse is an error too: loading the file would not report it.
 fn reads_differently(text: &Arc<str>, target: PlatformTarget) -> Option<String> {
-    let full = match parse_library_file(FileId(1), text, target, false) {
+    let mut full = match parse_library_file(FileId(1), text, target, false) {
         Ok(full) => full,
         Err(error) => return Some(format!("does not parse: {}", error.message)),
     };
-    let deferred = match parse_library_file(FileId(1), text, target, true) {
+    let mut deferred = match parse_library_file(FileId(1), text, target, true) {
         Ok(deferred) => deferred,
         Err(error) => return Some(format!("parses only as a whole: {}", error.message)),
     };
 
-    if full.lenient != deferred.lenient {
+    let mut lenient = std::mem::take(&mut deferred.lenient);
+    let mut expected = std::mem::take(&mut full.lenient);
+
+    deferred_leniencies(&deferred.stmts, &mut lenient);
+    lenient.sort_by_key(|l| (l.span.start, l.span.end));
+    expected.sort_by_key(|l| (l.span.start, l.span.end));
+
+    if expected != lenient {
         return Some("reads other lenient constructs with parts left for later".into());
     }
 
@@ -636,6 +665,144 @@ fn deferred_parts_of_the_standard_library_match_a_full_parse() {
     }
 
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// A mistake in the header of a library procedure is the error of its first use, the one a full
+/// parse of the file gives, and does not keep the rest of the file from loading.
+#[test]
+fn an_error_in_a_procedure_header_is_found_when_it_is_read() {
+    for header in [
+        "(a int) -> int",
+        "(a: int, b: \"\\q\") -> int",
+        "(a: int) -> int #nonsense",
+        "(a: int) -> (int",
+        "(a: int) -> int -> int",
+    ] {
+        let text: Arc<str> =
+            format!("before :: 1;\nf :: {header} {{ return a; }}\nafter :: () {{ }}\n").into();
+        let full = parse_library_file(FileId(1), &text, TARGET, false).expect_err(header);
+        let error = match parse_library_file(FileId(1), &text, TARGET, true) {
+            Ok(file) => {
+                let all = decls(&file);
+
+                assert!(all.iter().all(|d| d.value.is_pending()), "{header}");
+                assert!(all[2].value.findings().error.is_none(), "{header}");
+                all[1].value.findings().error.cloned().unwrap()
+            }
+            // A header whose end the scan cannot find is read with the file.
+            Err(error) => error,
+        };
+
+        assert_eq!(
+            (&error.message, error.code, error.span),
+            (&full.message, full.code, full.span),
+            "{header}"
+        );
+    }
+}
+
+/// The body of a procedure read whole is still left for later when its header is read.
+#[test]
+fn reading_the_header_of_a_whole_procedure_leaves_its_body() {
+    let src = "f :: (a: int) -> int { return a; }\n";
+    let file = parse_file_for_target(FileId(1), &src.into(), TARGET).expect("parses");
+    let all = decls(&file);
+
+    assert!(all[0].value.is_procedure() && all[0].value.is_pending());
+
+    let [f] = procs(&file).try_into().unwrap();
+
+    assert!(f.body_pending());
+    assert_eq!(f.header.params.len(), 1);
+    assert_eq!(f.body().unwrap().stmts.len(), 1);
+}
+
+/// A plain statement is left for later whole after anything that ends a statement, and reads the
+/// same alone, by its range, as it does in its file.
+#[test]
+fn a_statement_is_left_for_later_whatever_ends_the_one_before() {
+    for before in [
+        "",
+        "a :: 1; ",
+        "a :: 1; @note\n",
+        "a :: () { }\n",
+        "a :: () { } @note @other\n",
+        "#scope_file\n",
+        "#scope_module // text\n",
+        "a :: 1;\n\n#scope_export\n\n",
+    ] {
+        for statement in ["f :: (a: int) -> int { return a; }", "N :: 1 + 2;"] {
+            let text: Arc<str> = format!("{before}{statement}\n").into();
+            let file = parse_file_for_target(FileId(1), &text, TARGET).expect("parses");
+            let stmt = file.stmts.last().unwrap();
+            let StmtKind::Decl(decl) = &stmt.kind else {
+                panic!("not a declaration");
+            };
+
+            assert!(decl.value.is_pending(), "{text}");
+
+            let range = before.len()..before.len() + statement.len();
+            let again = parse_decl_range(FileId(1), &text, range, Some(TARGET)).expect("parses");
+
+            assert!(same_ranges(&again, stmt), "{text}");
+        }
+    }
+
+    // In a branch the platform takes, whichever statement of it this is.
+    for before in [
+        "",
+        "a :: 1; ",
+        "a :: () { }\n",
+        "#scope_file\n",
+        "a: int; @note\n",
+    ] {
+        for statement in ["f :: (a: int) -> int { return a; }", "N :: 1 + 2;"] {
+            let open = format!("#if OS == .LINUX {{\n{before}");
+            let text: Arc<str> = format!("{open}{statement}\n}}\n").into();
+            let file = parse_file_for_target(FileId(1), &text, TARGET).expect("parses");
+            let StmtKind::StaticIf(branch) = &file.stmts[0].kind else {
+                panic!("not an #if");
+            };
+            let range = open.len()..open.len() + statement.len();
+            let again =
+                parse_decl_range_in(FileId(1), &text, range, Some(TARGET), 1).expect("parses");
+
+            assert!(
+                same_ranges(&again, branch.then_branch.last().unwrap()),
+                "{text}"
+            );
+        }
+    }
+
+    // A procedure in a struct is read with the struct, in the file and alone.
+    let text: Arc<str> = "S :: struct {\n    f :: (a: int) -> int { return a; }\n}\n".into();
+    let file = parse_file_for_target(FileId(1), &text, TARGET).expect("parses");
+    let again =
+        parse_decl_range(FileId(1), &text, 0..text.len() - 1, Some(TARGET)).expect("parses");
+
+    for stmt in [&again, &file.stmts[0]] {
+        let StmtKind::Decl(decl) = &stmt.kind else {
+            panic!("not a declaration");
+        };
+        let Some(ExprKind::Struct(lit)) = decl.value.get().map(|v| &v.kind) else {
+            panic!("not a struct");
+        };
+
+        let StmtKind::Decl(member) = &lit.body[0].kind else {
+            panic!("not a member");
+        };
+
+        assert!(!member.value.is_pending());
+    }
+
+    assert!(same_ranges(&again, &file.stmts[0]));
+
+    // Not left for later here, because the text goes on after the body; alone it is.
+    let text: Arc<str> = "f :: () { } g :: () { }\n".into();
+    let file = parse_file_for_target(FileId(1), &text, TARGET).expect("parses");
+    let again = parse_decl_range(FileId(1), &text, 0..11, Some(TARGET)).expect("parses");
+
+    assert!(same_ranges(&again, &file.stmts[0]));
 }
 
 /// The comparison above finds a mistake in each part that is left for later.

@@ -19,10 +19,25 @@ impl Lexer<'_> {
     /// Whether a statement of the file's own level can start at the next token: the one before
     /// ended a statement, and every block around it is that of an `#if` the platform picked.
     fn at_file_statement(&self) -> bool {
+        // The notes written after a statement belong to it.
+        let last = self
+            .out
+            .iter()
+            .rev()
+            .map(|t| t.tok)
+            .find(|tok| !matches!(tok, Tok::Note(_)));
+
         self.opaque_braces == 0
-            && match self.out.last().map(|t| t.tok) {
+            && match last {
                 None | Some(Tok::Punct(P::Semi) | Tok::Constant(_) | Tok::LayoutCheck) => true,
                 Some(Tok::Punct(P::RBrace)) => self.newline,
+                Some(Tok::Directive(name)) => {
+                    self.newline
+                        && matches!(
+                            name.as_str(),
+                            "scope_file" | "scope_module" | "scope_export"
+                        )
+                }
                 _ => false,
             }
     }
@@ -80,6 +95,7 @@ impl Lexer<'_> {
             start: found.value.start as u32,
             end: found.value.end as u32,
             newline: found.value.newline,
+            procedure: found.procedure,
         });
 
         self.at = found.value.end;

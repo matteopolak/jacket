@@ -23,7 +23,7 @@ use crate::ast::{
 use crate::diagnostics::Diagnostic;
 use crate::few::Few;
 use crate::intern::Sym;
-use crate::lexer::{Lit, P, Tok, Token, ValueRules};
+use crate::lexer::{LazyLexer, Lit, Literals, P, Tok, Token, ValueRules};
 use crate::source::{FileId, Span};
 
 /// The text of a file whose bodies and values are parsed on first use, shared by them.
@@ -149,12 +149,26 @@ impl DeferredRange {
         parse: impl FnOnce(&mut Parser<'s>) -> PResult<T>,
     ) -> (PResult<T>, Vec<ParsedLeniency>) {
         let range = self.start as usize..self.end as usize;
-        let toks =
-            match crate::lexer::lex_within(self.file(), &self.source.text, range, self.newline) {
-                Ok(toks) => toks,
-                Err(error) => return (Err(error), Vec::new()),
-            };
-        let mut parser = Parser::new(&self.source.text, toks);
+        // A procedure is lexed as it is parsed, so that its body can be stepped over in the text.
+        let mut parser = match self.source.platform {
+            Some(target) if defer_inner => {
+                let text = &self.source.text[..range.end];
+                let mut feed = LazyLexer::within(self.file(), text, range.clone(), target);
+                let mut parser =
+                    Parser::with_tokens(text, LazyLexer::buffer(&text[range]), Literals::default());
+
+                feed.set_newline(self.newline);
+                parser.feed = Some(Box::new(feed));
+                parser
+            }
+            _ => {
+                match crate::lexer::lex_within(self.file(), &self.source.text, range, self.newline)
+                {
+                    Ok(toks) => Parser::new(&self.source.text, toks),
+                    Err(error) => return (Err(error), Vec::new()),
+                }
+            }
+        };
 
         parser.depth = self.context.depth.into();
         parser.static_if_depth = self.context.static_if_depth.into();
@@ -165,7 +179,15 @@ impl DeferredRange {
             parser.deferred = Some(self.source.clone());
         }
 
-        let parsed = parse(&mut parser).and_then(|parsed| {
+        parser.fill_ahead();
+
+        let parsed = parse(&mut parser);
+
+        if let Some(error) = parser.finish_lexing() {
+            return (Err(error), Vec::new());
+        }
+
+        let parsed = parsed.and_then(|parsed| {
             if parser.at_eof() {
                 Ok(parsed)
             } else {
@@ -279,13 +301,15 @@ impl DeferredBody {
 pub(crate) struct DeferredValue {
     /// From the token after the `::`, `:=` or `=` to the last before the `;`.
     range: DeferredRange,
-    /// Whether the procedure bodies inside the value are deferred when it is parsed: a value
-    /// made by [`super::stub`] is a whole procedure, where one the parser steps over has none.
+    /// Whether the procedure bodies inside the value are deferred when it is parsed: the value may
+    /// be a whole procedure.
     defer_inner: bool,
     /// The kind of the declaration it is the value of.
     kind: DeclKind,
     /// Whether it is the condition of a layout check, which is read without lexing it.
     layout_check: bool,
+    /// Whether it is a procedure with a body, which is known before it is parsed.
+    procedure: bool,
     /// Boxed, so that a value nothing reads costs a declaration little.
     parsed: OnceLock<Box<ParsedValue>>,
 }
@@ -300,6 +324,11 @@ pub(crate) struct ParsedValue {
 }
 
 impl DeferredValue {
+    /// Whether the value is known to be a procedure with a body.
+    pub(crate) fn is_procedure(&self) -> bool {
+        self.procedure
+    }
+
     /// Whether `self` and `other` read the same without parsing either (see `DeferredRange::reads_as`).
     pub(crate) fn reads_as(&self, other: &Self) -> bool {
         self.defer_inner == other.defer_inner
@@ -343,6 +372,7 @@ impl DeferredValue {
             defer_inner,
             kind: DeclKind::Const,
             layout_check: false,
+            procedure: false,
             parsed: OnceLock::new(),
         }
     }
@@ -495,10 +525,12 @@ impl DeferredValue {
     }
 
     /// The error of a value that does not parse as the file's parse words it: that one reads the
-    /// `;` after the value too, and may find the mistake there.
+    /// `;` after the value too, and may find the mistake there. A procedure may have none.
     fn error_with_its_end(&self) -> Option<Diagnostic> {
         let text = self.range.source.text.as_bytes();
-        let end = crate::lexer::skip::semicolon_end(text, self.range.end as usize)?;
+        let last = self.range.end as usize;
+        let end =
+            crate::lexer::skip::semicolon_end(text, last).or(self.procedure.then_some(last))?;
         let statement = DeferredRange {
             end: u32::try_from(end).ok()?,
             ..self.range.clone()
@@ -551,9 +583,10 @@ impl Parser<'_> {
         )
         .map(|range| DeferredValue {
             range,
-            defer_inner: false,
+            defer_inner: constant.procedure,
             kind: DeclKind::Const,
             layout_check: false,
+            procedure: constant.procedure,
             parsed: OnceLock::new(),
         })
         .ok_or_else(|| self.expected("a declaration", ""))?;
@@ -592,6 +625,7 @@ impl Parser<'_> {
                 defer_inner: false,
                 kind: DeclKind::Var,
                 layout_check: true,
+                procedure: false,
                 parsed: OnceLock::new(),
             })
             .ok_or_else(|| self.expected("an `#assert`", ""))?;
@@ -665,6 +699,7 @@ impl Parser<'_> {
             defer_inner: false,
             kind: decl.kind,
             layout_check: false,
+            procedure: false,
             parsed: OnceLock::new(),
         })
     }
@@ -806,6 +841,7 @@ impl Parser<'_> {
             defer_inner: false,
             kind: decl.kind,
             layout_check: false,
+            procedure: false,
             parsed: OnceLock::new(),
         };
 
@@ -899,6 +935,7 @@ impl Parser<'_> {
             defer_inner: false,
             kind: decl.kind,
             layout_check: false,
+            procedure: false,
             parsed: OnceLock::new(),
         })
     }

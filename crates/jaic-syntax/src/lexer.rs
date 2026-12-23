@@ -97,6 +97,8 @@ pub(crate) struct ConstantStatement {
     pub(crate) end: u32,
     /// Whether a line ends between `::` and the value.
     pub(crate) newline: bool,
+    /// Whether the value is a procedure with a body.
+    pub(crate) procedure: bool,
 }
 
 /// The values of the literal tokens of one lexing: the integers, floats, strings and notes,

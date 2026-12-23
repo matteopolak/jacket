@@ -371,6 +371,11 @@ impl<'a> LazyLexer<'a> {
         }
     }
 
+    /// Says whether a line break stands before the first token.
+    pub(crate) fn set_newline(&mut self, newline: bool) {
+        self.lexer.set_newline(newline);
+    }
+
     /// Makes each plain statement of the file from now on one token, but for the constants whose
     /// values `rules` keeps (`Lexer::whole_statement`).
     pub(crate) fn read_whole_statements(&mut self, rules: super::ValueRules) {

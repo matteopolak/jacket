@@ -30,11 +30,7 @@ pub(super) fn is_alias_decl(decl: &ast::Decl) -> bool {
 }
 
 pub(super) fn decl_is_proc(decl: &ast::Decl) -> bool {
-    decl.kind == ast::DeclKind::Const
-        && matches!(
-            decl.value.get().map(|v| &v.kind),
-            Some(ast::ExprKind::Proc(_) | ast::ExprKind::Lambda { .. })
-        )
+    decl.kind == ast::DeclKind::Const && decl.value.is_procedure()
 }
 
 /// A condition made of names, literals and operators only.

@@ -842,6 +842,8 @@ pub(crate) struct ConstantText {
     pub value: ValueEnd,
     /// Just past the `;`, or past the `}` of an aggregate with none after it.
     pub end: usize,
+    /// Whether the value is a procedure with a body.
+    pub procedure: bool,
 }
 
 /// Whether the first word at or after `from` starts the value of a `struct`, `union` or `enum`.
@@ -867,13 +869,32 @@ pub(crate) fn colons_end(src: &[u8], name_end: usize) -> Option<usize> {
 }
 
 /// The value after the `::` that ends at `from`, and the `;` after it. `None` where
-/// [`skip_value`] declines.
+/// [`skip_value`] and [`procedure_end`] decline.
 pub(crate) fn constant_text(
     src: &[u8],
     from: usize,
     reject: &[&str],
     suffix: &[&str],
 ) -> Option<ConstantText> {
+    let (start, newline) = trivia_end(src, from);
+
+    if src.get(start) == Some(&b'(')
+        && let Some(close) = procedure_end(src, start, reject, suffix)
+    {
+        let end = semicolon_end(src, close).unwrap_or(close);
+
+        return Some(ConstantText {
+            value: ValueEnd {
+                start,
+                end: close,
+                newline,
+                close_newline: false,
+            },
+            end,
+            procedure: true,
+        });
+    }
+
     let aggregate = starts_aggregate(src, from);
     let value = skip_value(src, from, aggregate, reject, suffix)?;
     let end = match semicolon_end(src, value.end) {
@@ -886,7 +907,55 @@ pub(crate) fn constant_text(
     Some(ConstantText {
         value,
         end,
+        procedure: false,
     })
+}
+
+/// Just past the body of the procedure whose parameters open at `from`: `(a: int) -> int { ... }`.
+/// `None` for a value of another shape, one that holds a directive in `reject`, or one in `suffix`
+/// outside its brackets, and one with a note of its own.
+fn procedure_end(src: &[u8], from: usize, reject: &[&str], suffix: &[&str]) -> Option<usize> {
+    let mut scan = Scan::new(src, from);
+    let mut depth = 0usize;
+
+    loop {
+        let stops = if depth == 0 {
+            &VALUE_STOPS
+        } else {
+            &NESTED_STOPS
+        };
+
+        match scan.next(stops)? {
+            Hit::End | Hit::HereString => return None,
+            Hit::Note if depth == 0 => return None,
+            Hit::Note => {}
+            Hit::Directive(name) => {
+                let name = &src[name];
+
+                if reject.iter().any(|r| r.as_bytes() == name)
+                    || (depth == 0 && suffix.iter().any(|r| r.as_bytes() == name))
+                {
+                    return None;
+                }
+            }
+            Hit::Punct {
+                p,
+                at,
+                ..
+            } => match p {
+                P::LBrace if depth == 0 => {
+                    let close = skip_body(src, at + 1, reject)?.close + 1;
+                    let next = src.get(trivia_end(src, close).0);
+
+                    return (next != Some(&b'@') && ends_declaration(src, close)).then_some(close);
+                }
+                P::LParen | P::LBracket | P::DotBracket | P::DotBrace | P::LBrace => depth += 1,
+                P::RParen | P::RBracket | P::RBrace => depth = depth.checked_sub(1)?,
+                P::Semi if depth == 0 => return None,
+                _ => {}
+            },
+        }
+    }
 }
 
 /// The start of a layout check's condition in the text.
