@@ -1,6 +1,6 @@
 # File
 
-`Extensions/File` covers files, folders and paths in one import, so a program that uses it has no need for `File` or `File_Utilities`. The part that asks the most of it in practice is saving something without ruining the previous copy, and that is the default:
+`Extensions/File` covers files, folders and paths in one import, so a program that uses it has no need for `File` or `File_Utilities`. Writing a file replaces it in one step:
 
 ```jai
 #import "Basic";

@@ -147,8 +147,8 @@ remove_tree :: (path: string) -> Fs_Failure {
 
 // Copies the content of the file `from` to `to`. With `overwrite` false it fails with `EXISTS` when `to` is there; with
 // it true a symbolic link at `to` stays and the file it leads to is replaced.
-// Only the bytes are copied: the new file has the usual permissions and a new modification time. A failure leaves no
-// half-written `to` that did not exist before.
+// The new file has the bytes and the permissions of the original (not on wasm) and a new modification time. A failure
+// leaves no half-written `to` that did not exist before, and an existing one as it was.
 //
 // ```jai
 // folder := make_temp_dir("jai-doc-copy-");
@@ -326,7 +326,7 @@ copy_tree :: (from: string, to: string, overwrite := false) -> Fs_Failure {
 }
 
 // Moves `from` to `to`. With `overwrite` false it fails with `EXISTS` when `to` is there (checked first, so another
-// program can still create it in between). Like a rename, it takes the place of a symbolic link at `to`. A file moved across volumes is copied and then removed; a folder cannot be,
+// program can still create it in between). Like a rename, it takes the place of a symbolic link at `to`. A file moved across volumes is copied and then removed; a folder or a link cannot be,
 // and fails with `CROSS_DEVICE`.
 //
 // ```jai
