@@ -14,13 +14,13 @@
 #import "File_Utilities";
 #import "Extensions/Jai_Format";
 
-STDLIB :: "../../..";
-
 // Generated tables and bindings above this size only add time; the format check covers them.
 LARGEST :: 200_000;
 
 main :: () {
-    paths := file_list(STDLIB, recursive = true);
+    // From this file, so that the folder the program runs in does not matter.
+    stdlib := tprint("%../../..", #filepath);
+    paths := file_list(stdlib, recursive = true);
     files := 0;
     failures := 0;
 
@@ -48,7 +48,7 @@ main :: () {
     }
 
     if files < 100 {
-        print("FAIL: expected the standard library under %, found % files\n", STDLIB, files);
+        print("FAIL: expected the standard library under %, found % files\n", stdlib, files);
         failures += 1;
     }
 
