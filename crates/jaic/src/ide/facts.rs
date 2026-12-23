@@ -345,6 +345,9 @@ pub struct IdeFacts {
     /// A name is taken twice in a way `shadowed` does not hold, so which declaration an edit
     /// leaves in the scope is not known.
     pub(crate) untracked_duplicates: bool,
+    /// The names of procedures a check could not tell apart: an edit that declares or takes
+    /// away one of them is for a check of the whole program.
+    pub(crate) clashing: HashSet<Sym>,
     /// An edit of declarations started to change the compile and has not finished
     /// (`Compiler::ide_half_edited`).
     pub(crate) half_edited: bool,

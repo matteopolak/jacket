@@ -201,6 +201,7 @@ impl IdeFacts {
             parse_errors: _,
             shadowed: _,
             untracked_duplicates: _,
+            clashing: _,
             half_edited: _,
             enum_decls: _,
             inferred_expected: _,
@@ -417,6 +418,7 @@ impl IdeFacts {
             last_using_member: _,
             probed_by: _,
             untracked_duplicates: _,
+            clashing: _,
             half_edited: _,
             // Held only while a body is checked (`forget_values`).
             assigned: _,

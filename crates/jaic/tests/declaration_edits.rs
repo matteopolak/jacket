@@ -582,3 +582,38 @@ fn replacing_a_polymorphic_struct_takes_nothing_in() {
     assert!(!program.compiler.ide_half_edited());
     assert_eq!(program.compiler.src.sources.len(), sources);
 }
+
+const CLASH: &str = "\
+twice :: (a: s64) {}
+twice :: (a: s64) {}
+g :: () -> s64 { return 1; }
+main :: () { g(); }
+lonely :: () { x: s64 = \"text\"; }
+";
+
+/// Two procedures a check cannot tell apart are reported once, and an edit that touches neither
+/// is taken in all the same: the check went on past them.
+#[test]
+fn an_edit_away_from_clashing_procedures_is_taken_in() {
+    let mut program = Program::new(CLASH);
+    let edited = program.add("unrelated :: () {}\n", "unrelated :: ");
+
+    assert!(edited.bodies.is_empty(), "{:?}", edited.bodies);
+    assert!(edited.errors.is_empty(), "{:?}", edited.errors);
+}
+
+/// An edit of the clashing name itself is for a check of the whole program.
+#[test]
+fn an_edit_of_a_clashing_name_is_refused() {
+    let mut program = Program::new(CLASH);
+    let stmt = program.statement("twice :: (a: float) {}", "twice :: ");
+    let refused = program.compiler.ide_edit_declarations(&[DeclarationEdit {
+        file: program.file,
+        removed: None,
+        added: Some((stmt, ast::ScopeKind::Export)),
+        shares_place: false,
+        after: None,
+    }]);
+
+    assert_eq!(refused.err(), Some(DeclarationRefused::Duplicate));
+}

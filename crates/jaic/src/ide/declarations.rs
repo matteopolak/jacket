@@ -508,7 +508,12 @@ impl Compiler {
         // apart records less of what follows than checking the bodies again here does.
         let clashes = |e: &Diagnostic| e.code == Code::ProcTwoProceduresName;
 
-        if out.errors.iter().any(clashes) || self.check_declared_overloads().is_err() {
+        let known = self.ed.facts().map_or(0, |facts| facts.clashing.len());
+        // A name that clashed before the edit still does, which is not the edit's doing.
+        let _ = self.check_declared_overloads();
+        let clashed = self.ed.facts().map_or(0, |facts| facts.clashing.len()) > known;
+
+        if out.errors.iter().any(clashes) || clashed {
             return Err(DeclarationRefused::Duplicate);
         }
 
@@ -585,10 +590,14 @@ impl Compiler {
             self.ide_declaring_scopes(edit.file)
                 .ok_or(DeclarationRefused::NotRecorded)?;
 
-            if let Some((stmt, _)) = &edit.added
-                && !matches!(stmt.kind, ast::StmtKind::Decl(_))
-            {
-                return Err(DeclarationRefused::NotADeclaration);
+            if let Some((stmt, _)) = &edit.added {
+                let ast::StmtKind::Decl(decl) = &stmt.kind else {
+                    return Err(DeclarationRefused::NotADeclaration);
+                };
+
+                if decl.names.iter().any(|n| self.ide_is_clashing(n.name)) {
+                    return Err(DeclarationRefused::Duplicate);
+                }
             }
 
             if let Some(span) = edit.removed {

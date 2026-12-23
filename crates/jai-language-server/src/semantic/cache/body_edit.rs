@@ -243,16 +243,6 @@ pub(super) fn declaration_edit(
         Some(at) => &entry.others[at].compiler,
     };
 
-    // A check of the whole program that met two procedures it cannot tell apart left out what an
-    // edit would add to.
-    if entry
-        .errors
-        .iter()
-        .any(|e| e.code == jaic::diagnostics::Code::ProcTwoProceduresName)
-    {
-        return Err(DeclarationFallback::Duplicate);
-    }
-
     // A block replaced before is replaced whole: the declarations it holds, and its extent.
     let mut after = None;
     let (removed, hull) = if target == edits.file {

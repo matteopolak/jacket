@@ -510,11 +510,20 @@ impl Compiler {
         // Declaration order: the first set that fails is the one reported.
         sets.sort_unstable_by_key(|ids| self.declaration_key(ids[0]));
 
+        // An editor hears of the first as well, and of every name that clashes.
+        let mut first = Ok(());
+
         for ids in sets {
-            self.check_identical_overloads(&ids)?;
+            let checked = self.check_identical_overloads(&ids);
+
+            if self.ed.facts().is_none() {
+                checked?;
+            } else {
+                first = first.and(checked);
+            }
         }
 
-        Ok(())
+        first
     }
 
     fn finish_program_inner(&mut self) -> Result<()> {
@@ -545,7 +554,24 @@ impl Compiler {
         self.finish_pending_entry()?;
 
         self.check_declared_structs()?;
-        self.check_declared_overloads()?;
+
+        // A clash of overloads is the program's error. An editor keeps the compile and edits it,
+        // so there the rest is checked all the same.
+        let clash = self.check_declared_overloads();
+
+        if self.ed.facts().is_none() {
+            clash?;
+
+            return self.finish_checked(lowered);
+        }
+
+        let rest = self.finish_checked(lowered);
+
+        clash.and(rest)
+    }
+
+    /// What is left of `finish_program` once every declaration is checked.
+    fn finish_checked(&mut self, lowered: bool) -> Result<()> {
         self.reject_main_returning_a_value();
 
         if lowered {

@@ -36,6 +36,8 @@ impl Compiler {
 
         if declared.is_empty() && !self.ide_is_shadowed(span) {
             Err(DeclarationRefused::NoSuchDeclaration)
+        } else if self.ide_takes_a_clashing_name(&declared, span) {
+            Err(DeclarationRefused::Duplicate)
         } else if self.ide_ran_within(span) {
             Err(DeclarationRefused::RanAtCompileTime)
         } else if declared.iter().any(|&id| self.ide_makes_a_macro(id)) {
@@ -43,6 +45,25 @@ impl Compiler {
         } else {
             Ok(())
         }
+    }
+
+    /// Whether one of `declared`, or the shadowed declaration at `span`, has a name that two
+    /// procedures clash under.
+    fn ide_takes_a_clashing_name(&self, declared: &[EntityId], span: Span) -> bool {
+        declared
+            .iter()
+            .any(|&id| self.ide_is_clashing(self.entity(id).name))
+            || self
+                .ide_shadowed_decls(&[span])
+                .iter()
+                .any(|d| d.names.iter().any(|n| self.ide_is_clashing(n.name)))
+    }
+
+    /// Whether procedures named `name` cannot be told apart somewhere.
+    pub(super) fn ide_is_clashing(&self, name: crate::intern::Sym) -> bool {
+        self.ed
+            .facts()
+            .is_some_and(|facts| facts.clashing.contains(&name))
     }
 
     /// Whether compile-time code could have run a procedure written inside `span`, or a
@@ -243,6 +264,10 @@ impl Compiler {
                 };
 
                 for name in &d.names {
+                    if self.ide_is_clashing(name.name) {
+                        return Err(DeclarationRefused::Duplicate);
+                    }
+
                     let again = !seen.insert(name.name);
                     // What a `using` declaration or a list of names takes is not settled.
                     let single = d.names.len() == 1 && !d.using;

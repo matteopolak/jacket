@@ -917,7 +917,12 @@ impl Compiler {
             let variadic = sig.params.iter().any(|p| p.variadic);
 
             if let Some(&first) = shapes.get(&(scope, params.clone(), variadic)) {
+                let name = self.entity(id).name;
                 let first = self.entity(first).span;
+
+                if let Some(facts) = self.ed.facts_mut() {
+                    facts.clashing.insert(name);
+                }
 
                 return Err(Box::new(
                     Diagnostic::new(
