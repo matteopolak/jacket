@@ -358,6 +358,15 @@ class ExplorerTests(unittest.TestCase):
         self.assertEqual(len(explorer.taken), 3)
         self.assertIn("the action budget was spent", explorer.skipped().values())
 
+    def test_a_run_out_of_time_names_it_for_what_was_not_reached(self):
+        program, explorer = FakeProgram(), widgets.Explorer(1, 200, "linux")
+        program.apply(explorer.next(program.report()))
+        explorer.next(program.report())
+        explorer.ran_out_of_time()
+        reasons = set(explorer.skipped().values())
+        self.assertIn("not reached before the time limit", reasons)
+        self.assertNotIn("gone before it could be clicked", reasons)
+
     def test_a_focused_field_out_of_view_is_not_typed_into(self):
         report = widgets.parse_report(report_text([entry("f", flags=("press", "focus", "text"), state="clipped")], focus="f"))
         action = widgets.Explorer(1, 10, "linux").next(report)

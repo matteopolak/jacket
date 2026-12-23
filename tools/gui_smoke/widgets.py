@@ -134,6 +134,7 @@ class Explorer:
         self.budget = budget
         self.platform = platform
         self.taken = []  # every Action returned
+        self.out_of_time = False
         self.seen = {}  # id -> the last Widget of that id
         self.clicked = set()
         self.context_clicked = set()
@@ -334,6 +335,10 @@ class Explorer:
             return widget_id in self.keyboard
         return widget_id in self.scrolled
 
+    def ran_out_of_time(self):
+        """The run stopped at its time limit, with widgets still to visit."""
+        self.out_of_time = True
+
     def skipped(self):
         """id -> why, for every widget seen and not visited."""
         reasons = {}
@@ -344,6 +349,8 @@ class Explorer:
             if not reason and not self.visited(widget_id):
                 if len(self.taken) >= self.budget:
                     reason = "the action budget was spent"
+                elif self.out_of_time:
+                    reason = "not reached before the time limit"
                 elif widget.state != "visible":
                     reason = f"never reachable ({widget.state})"
                 elif "press" not in widget.flags and "focus" in widget.flags:

@@ -452,6 +452,7 @@ class Run:
                 self.run_step(action, lambda: self.act(action))
                 index += 1
             else:
+                self.explorer.ran_out_of_time()
                 raise Failure(f"the exploration did not finish in {limit:.0f} s")
         for step in [Step("frame_move", {"spot": name}) for name in FRAME_SPOTS] + WINDOW_TOUR + [Step("restore")]:
             self.current_action = widgets.Action("window", args={"step": str(step)})
