@@ -586,7 +586,7 @@ modules = [
 name = "Data structures and sorting"
 modules = [
     "stdlib/Bit_Array", "stdlib/Bucket_Array", "stdlib/Hash_Table", "stdlib/Xar", "stdlib/Sort",
-    "stdlib/IntroSort", "stdlib/Extensions/Radix_Sort", "stdlib/Extensions/Hash_Map",
+    "stdlib/IntroSort", "stdlib/Extensions/Hash_Map",
 ]
 
 [[doc.group]]

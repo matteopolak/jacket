@@ -15,7 +15,6 @@ A module covers its area completely, so that code using it doesn't also import t
 | Strings and bytes | `Text` | UTF-8, search, trim, split, join, replace, ASCII case, strict number parsing and formatting | [text](text.md) |
 | Process and host | `System` | environment variables, running programs with captured output and exit status, host and user name, process id | [system](system.md) |
 | Time | `Time` | civil time, exact instants, zones, calendar-aware spans | [time](time.md) |
-| Sorting numbers | `Radix_Sort` | stable radix sort of integers and floats, in place or as an order for other arrays | [radix-sort](radix-sort.md) |
 | Hash tables | `Hash_Map` | a map with a `u64` hash; integers, enums, bools, pointers, strings and floats hash out of the box | [hash-map](hash-map.md) |
 | Sockets and async I/O | `Io` | fibers, files, TCP, timeouts and cancellation | [io-engine](io-engine.md) |
 

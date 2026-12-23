@@ -16,7 +16,6 @@ Extensions/Desktop
 Extensions/Fuzz
 Extensions/Http
 Extensions/Json
-Extensions/Radix_Sort
 Extensions/SIMD
 Extensions/String_Literal
 Extensions/Tls

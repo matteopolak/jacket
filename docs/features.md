@@ -98,7 +98,6 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 - [`Time`](extensions/time.md): civil time, instants, time zones and calendar-aware spans.
 - [`Digest`](extensions/digest.md): MD5, SHA-1, SHA-2, CRC, xxHash, HMAC and HKDF.
 - [`Hash_Map`](extensions/hash-map.md): a fast SwissTable hash map.
-- [`Radix_Sort`](extensions/radix-sort.md): stable linear-time sorting of integers and floats.
 - [`Uuid`](extensions/uuid.md): parse, format and generate v3, v4, v5 and v7.
 - [`Variant`](extensions/variant.md): a tagged union with named cases.
 - [`Assets`](extensions/assets.md): load program files natively or over `fetch` in the playground.

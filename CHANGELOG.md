@@ -35,7 +35,6 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Desktop` has `wait_for_events`, `watch_pointer` and `fit_window_size`, the size to open a window at.
 - `Extensions/Allocators` has `Object_Pool`, `Handle_Pool`, `Offset_Allocator` and `rpmalloc2_allocator` ([allocators](docs/extensions/allocators.md)).
 - `Extensions/WebGPU` has `Frame_Queue` and `webgpu_surface_step` to pace frames while a window resizes or minimises.
-- `Extensions/Radix_Sort` sorts integers and floats in linear time.
 - `Extensions/File` has `trash`, which moves a file or folder to the user's trash on macOS and Linux.
 - `Extensions/Digest` has `CRC64`, and `Extensions/Build_Profile`'s `Build_Hooks` has an `import` hook.
 - The `Http` client and server decode `gzip` and `deflate` transfer codings and refuse the ones they cannot decode.
@@ -85,7 +84,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 - **Breaking:** `Extensions/SDL3` and `Extensions/Raylib` are now `Extensions/Bindings/SDL3` and `Extensions/Bindings/Raylib`.
 - **Breaking:** `Extensions/Pty` is merged into `Extensions/Terminal`; `start_session` starts a shell, optionally in a folder.
-- **Breaking:** `Extensions/Radix_Sort` replaces the `RadixSort` module, and `Extensions/Digest`'s `CRC64` replaces `Crc`.
+- **Breaking:** `RadixSort` is removed; use `Sort`. `Extensions/Digest`'s `CRC64` replaces `Crc`.
 - **Breaking:** Windows `Socket` declarations follow MinGW-w64: wide strings are `*u16`, not `*s16`.
 - **Breaking:** `MojoShader` has no HLSL compiler, assembler or preprocessor: `MOJOSHADER_compile`, `_assemble`, `_preprocess` and `_parseAst` are gone.
 
