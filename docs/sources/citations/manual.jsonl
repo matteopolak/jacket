@@ -60,6 +60,9 @@
 {"declaration": "MacOS_Bundler.plist_start", "key": "asmvik/spaced", "locator": "build.jai:85", "tier": "code", "date": "2026-12-01"}
 {"declaration": "MacOS_Bundler.plist_write_key_value", "key": "asmvik/spaced", "locator": "build.jai:86", "tier": "code", "date": "2026-12-01"}
 {"declaration": "POSIX.OS_Error_Code", "key": "52gearsent-svg/focus", "locator": "src/build_system_unix.jai:312", "tier": "code", "date": "2026-07-02"}
+{"declaration": "POSIX.accept", "key": "spec-opengroup-posix-accept", "locator": "accept", "tier": "spec", "date": ""}
+{"declaration": "POSIX.socket", "key": "spec-opengroup-posix-socket", "locator": "socket", "tier": "spec", "date": ""}
+{"declaration": "POSIX.socketpair", "key": "spec-opengroup-posix-socketpair", "locator": "socketpair", "tier": "spec", "date": ""}
 {"declaration": "Process.os_run_command", "key": "kevinw/jai-shooter", "locator": "first.jai:80", "tier": "code", "date": "2020-11-05"}
 {"declaration": "Process.os_run_command", "key": "nafonso/netrix", "locator": "build.jai:142", "tier": "code", "date": "2020-08-18"}
 {"declaration": "Process.os_run_command", "key": "onelivesleft/jai-cookbook", "locator": "compiling/windows_application.jai:249", "tier": "code", "date": "2022-12-07"}

@@ -23,20 +23,52 @@ using Posix_Poll :: #import "internal/bindings/posix/poll";
 using Posix_Process :: #import "internal/bindings/posix/process";
 using Posix_Users :: #import "internal/bindings/posix/users";
 using Posix_Terminal :: #import "internal/bindings/posix/terminal";
-Posix_Sockets :: #import "internal/bindings/posix/sockets";
-// `Socket`'s own declarations, so a program that imports both modules sees one of each. Android's `socketpair` takes a
-// pointer to the first descriptor here and the array in `Socket`, so both stay.
+// `socket`, `accept` and `socketpair` come from `internal/net/close-on-exec`, as `Socket`'s do, so a program that
+// imports both modules sees one of each. Android's `socketpair` takes a pointer to the first descriptor here and the
+// array in `Socket`, so both stay.
+using,except(socket, accept, socketpair) Posix_Sockets :: #import "internal/bindings/posix/sockets";
 Close_On_Exec :: #import "internal/net/close-on-exec";
 
+// A new socket's descriptor, or -1. A program started later does not inherit it.
+//
+// ```jai,skip_on(windows, wasm)
+// fd := socket(AF_INET, .STREAM, .TCP);
+// assert(fd >= 0);
+// defer close(fd);
+//
+// assert(fcntl(fd, F_GETFD, 0) & FD_CLOEXEC != 0);
+// ```
+// Sources: [@spec-opengroup-posix-socket, socket]
 socket :: Close_On_Exec.socket;
+
+// The descriptor of the next connection to the listening socket `fd`, or -1. `address` and `length`, both null or both
+// given, receive the peer's address. A program started later does not inherit the connection.
+//
+// ```jai,skip_on(windows, wasm)
+// // `fd` is not a listening socket, so there is nothing to accept.
+// fd := socket(AF_INET, .STREAM, .TCP);
+// defer close(fd);
+//
+// assert(accept(fd, null, null) == -1);
+// ```
+// Sources: [@spec-opengroup-posix-accept, accept]
 accept :: Close_On_Exec.accept;
 
-#if OS == .ANDROID {
-    using,except(socket, accept) Posix_Sockets;
-} else {
-    using,except(socket, accept, socketpair) Posix_Sockets;
-    socketpair :: Close_On_Exec.socketpair;
-}
+// Two sockets connected to each other, or -1. A program started later inherits neither. On Android `fds` points to the
+// first of two descriptors.
+//
+// ```jai,skip_on(windows, wasm, android)
+// fds: [2] s32;
+// assert(socketpair(AF_UNIX, .STREAM, cast(IPPROTO) 0, *fds) == 0);
+// defer {
+//     close(fds[0]);
+//     close(fds[1]);
+// }
+//
+// assert(fcntl(fds[1], F_GETFD, 0) & FD_CLOEXEC != 0);
+// ```
+// Sources: [@spec-opengroup-posix-socketpair, socketpair]
+socketpair :: Close_On_Exec.posix_socketpair;
 
 using Posix_Dynamic_Loading :: #import "internal/bindings/posix/dynamic-loading";
 using Posix_Stdlib :: #import "internal/bindings/posix/stdlib";

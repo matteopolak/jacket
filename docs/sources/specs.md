@@ -116,11 +116,29 @@ x64 exception handling, Microsoft
 
 https://learn.microsoft.com/en-us/cpp/build/exception-handling-x64
 
+## spec-opengroup-posix-accept
+
+accept, The Open Group, POSIX.1
+
+https://pubs.opengroup.org/onlinepubs/9699919799/functions/accept.html
+
 ## spec-opengroup-posix-signal-h
 
 signal.h, The Open Group, POSIX.1
 
 https://pubs.opengroup.org/onlinepubs/9699919799/basedefs/signal.h.html
+
+## spec-opengroup-posix-socket
+
+socket, The Open Group, POSIX.1
+
+https://pubs.opengroup.org/onlinepubs/9699919799/functions/socket.html
+
+## spec-opengroup-posix-socketpair
+
+socketpair, The Open Group, POSIX.1
+
+https://pubs.opengroup.org/onlinepubs/9699919799/functions/socketpair.html
 
 ## spec-sysv-gabi-elf
 
