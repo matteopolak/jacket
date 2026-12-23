@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import subprocess
 import tempfile
 import unittest
 from toolkit import github
@@ -62,6 +63,49 @@ def api_for(releases, tags):
 
 def pin(sha=OLD, tag="v1.0.0", action="o/r"):
     return pins.Pin(".github/workflows/ci.yml", 7, "o/r", action, sha, tag)
+
+
+def unreachable(path):
+    raise pins.LookupFailed(f"GitHub answered 403 for {path}")
+
+
+class UnreachableTests(unittest.TestCase):
+    def test_a_pin_the_verified_ref_holds_is_accepted_without_github(self):
+        verified = {("o/r", OLD, "v1.0.0")}
+        self.assertEqual(pins.check(unreachable, [pin()], NOW, verified=verified), ([], []))
+
+    def test_a_pin_the_verified_ref_lacks_still_needs_github(self):
+        verified = {("o/r", OLD, "v1.0.0")}
+        for changed in (pin(sha=NEW), pin(tag="v1.0.1"), pin(action="o/r/sub")):
+            with self.assertRaises(pins.LookupFailed):
+                pins.check(unreachable, [pin(), changed], NOW, verified=verified)
+
+    def test_a_reachable_github_judges_a_verified_pin_too(self):
+        api = api_for([release("v1.0.0", 100)], {"v1.0.0": NEW})
+        errors, _ = pins.check(api, [pin()], NOW, verified={("o/r", OLD, "v1.0.0")})
+        self.assertEqual(len(errors), 1)
+
+    def test_the_verified_pins_are_read_from_the_refs_workflows_and_actions(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+
+            def git(*args):
+                subprocess.run(["git", "-C", folder, "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                                "-c", "commit.gpgsign=false", *args], check=True, capture_output=True)
+
+            git("init", "-q")
+            for name, sha in ((".github/workflows/ci.yml", OLD), (".github/actions/a/action.yml", NEW)):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text(f"- uses: o/r@{sha} # v1\n", encoding="utf-8")
+            git("add", ".")
+            git("commit", "-qm", "pins")
+            git("branch", "verified")
+            (root / ".github/workflows/ci.yml").write_text(f"- uses: o/r@{NEWER} # v1\n", encoding="utf-8")
+
+            self.assertEqual(
+                pins.verified_pins(root, ["verified", "origin/absent"]),
+                {("o/r", OLD, "v1"), ("o/r", NEW, "v1")},
+            )
 
 
 class ParsingTests(unittest.TestCase):

@@ -23,7 +23,7 @@ status=0
 
 # Pins are checked only when the pushed commits add or change a `uses:` line that names another repository; CI checks them all on every push.
 if ! skipped actions && printf '%s\n' "$refs" | python3 tools/dev/pre_push_clippy.py touches-actions; then
-    python3 tools/ci/check_action_pins.py
+    python3 tools/ci/check_action_pins.py --verified-on origin/main --verified-on origin/next
     case $? in
         0 | 2) ;; # 2: updates are available, which never blocks a push
         *)

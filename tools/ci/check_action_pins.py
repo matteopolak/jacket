@@ -51,6 +51,8 @@ It also lists pins with a newer stable release that is at least 14 days old, and
 
 `--policy` checks only the rules (what CI runs); `--refresh` ignores cached answers.
 
+`--verified-on REF` (repeatable) is for a clone that cannot reach GitHub for another repository: a repository whose lookup fails passes, with a note, when every one of its pins (action, SHA and tag) is already in `REF`'s workflows and actions, where CI checked it. A new or changed pin still needs GitHub.
+
 ## Updating the pins
 
 ```text
@@ -73,6 +75,7 @@ The 14-day constant is shared with `check_dependency_age.py` in `tools/toolkit/a
 
 import argparse
 import re
+import subprocess
 import sys
 import urllib.parse
 from dataclasses import dataclass
@@ -262,14 +265,37 @@ def check_repo(api, repo, pins, now, policy_only=False):
     return errors, updates
 
 
-def check(api, pins, now, policy_only=False):
-    """`(errors, updates)` over every pin."""
+def verified_pins(root, refs):
+    """`(action, sha, tag)` of every pin in the workflows and actions of `refs`; a ref this clone lacks has none."""
+
+    def git(*args):
+        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, encoding="utf-8")
+
+    found = set()
+    for ref in refs:
+        listed = git("ls-tree", "-r", "--name-only", ref, "--", ".github/workflows", ".github/actions")
+        for name in listed.stdout.splitlines():
+            if name.endswith((".yml", ".yaml")):
+                pins, _ = find_pins(name, git("show", f"{ref}:{name}").stdout)
+                found.update((p.action, p.sha, p.tag) for p in pins)
+    return found
+
+
+def check(api, pins, now, policy_only=False, verified=frozenset()):
+    """`(errors, updates)` over every pin. A repository GitHub cannot answer for passes only when all its
+    pins are in `verified` (`verified_pins`); otherwise the `LookupFailed` is raised."""
     by_repo = {}
     for pin in pins:
         by_repo.setdefault(pin.repo, []).append(pin)
     errors, updates = [], []
     for repo, group in sorted(by_repo.items()):
-        found = check_repo(api, repo, group, now, policy_only)
+        try:
+            found = check_repo(api, repo, group, now, policy_only)
+        except LookupFailed as error:
+            if not all((p.action, p.sha, p.tag) in verified for p in group):
+                raise
+            print(f"check_action_pins: {repo} not looked up ({error}); its pins are already verified", file=sys.stderr)
+            continue
         errors += found[0]
         updates += found[1]
     return errors, updates
@@ -314,6 +340,13 @@ def main(argv=None):
         "--refresh", action="store_true", help="ignore cached API answers"
     )
     parser.add_argument(
+        "--verified-on",
+        action="append",
+        default=[],
+        metavar="REF",
+        help="when GitHub cannot be reached, accept the pins REF already holds (repeatable; the pre-push hook)",
+    )
+    parser.add_argument(
         "--cache",
         default=shared_output_dir("action-pins-cache.json"),
         help="API answer cache, shared by every worktree (default: the main checkout's target/action-pins-cache.json)",
@@ -330,7 +363,7 @@ def main(argv=None):
         errors += found[1]
     api = GitHub(args.cache, now, args.refresh)
     try:
-        more, updates = check(api, pins, now, args.policy)
+        more, updates = check(api, pins, now, args.policy, verified_pins(ROOT, args.verified_on))
     except LookupFailed as error:
         print(
             f"check_action_pins: {error}\nFix the network or skip the pre-push check with JAI_HOOK_SKIP=actions.",
