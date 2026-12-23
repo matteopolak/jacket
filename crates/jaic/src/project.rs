@@ -313,7 +313,8 @@ pub fn module_import(
     }
 
     declares_parameters.then(|| {
-        let path = root.to_str()?;
+        // Written into a string: a Windows path's backslashes are not escapes.
+        let path = root.to_str()?.replace('\\', "\\\\").replace('"', "\\\"");
 
         Some((
             format!("#import,file \"{path}\";"),

@@ -258,3 +258,25 @@ fn an_alias_of_a_built_library_has_its_docs() {
 
     assert!(said.contains("Does the thing."), "{said}");
 }
+
+/// The module being documented is imported by its path, which is written into a string: a folder
+/// name with a backslash in it (every path, on Windows) must not read as an escape.
+#[cfg(unix)]
+#[test]
+fn an_insert_of_a_module_in_a_folder_with_a_backslash_is_followed() {
+    let dir = TempDir::new("doc-model-slash");
+    let module = dir.path().join("back\\Under").join("Gen");
+
+    std::fs::create_dir_all(&module).unwrap();
+    std::fs::write(module.join("module.jai"), "#insert \"a :: 1;\";\n").unwrap();
+    // No `-import_dir` holds it, so it is imported by its path.
+    let output = test_support::jaic!()
+        .env("JAIC_STDLIB", stdlib())
+        .arg("-doc_model")
+        .arg(&module)
+        .output()
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+
+    assert_eq!(json["unexpanded"].as_array().unwrap().len(), 0, "{json}");
+}
