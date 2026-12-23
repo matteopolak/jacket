@@ -50,9 +50,9 @@ pub(super) struct Described {
 
 impl Compiler {
     /// Empties the tables of `__runtime_info`, so that places in them, which depend on what a
-    /// cache spared the compiler, name nothing. `None` when the program has no tables.
-    /// Globals that `live` does not mark, those only compile-time code used, are not in the
-    /// program and are left out for good.
+    /// cache spared the compiler, name nothing. `None` when the program has no tables, or
+    /// only compile-time code reads them. Globals that `live` does not mark, those only
+    /// compile-time code used, are not in the program and are left out for good.
     pub(super) fn take_described(&mut self, live: &[bool]) -> Option<Described> {
         let DescribedData {
             types,
@@ -60,7 +60,10 @@ impl Compiler {
             stride,
             header,
             view,
-        } = self.out.described_data?;
+        } = self
+            .out
+            .described_data
+            .filter(|data| live[data.header.0 as usize])?;
         let layout = self.options.layout();
         let info = &mut self.out.program.globals[header.0 as usize].init;
 
