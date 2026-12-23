@@ -3,6 +3,7 @@ import argparse
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import check_targets as ct
 import fuzz
@@ -73,6 +74,26 @@ class Shard(unittest.TestCase):
         for wrong in ("0/6", "7/6", "6", "a/b"):
             with self.assertRaises(argparse.ArgumentTypeError, msg=wrong):
                 fuzz.shard_of(wrong)
+
+
+class InputTimeout(unittest.TestCase):
+    """Only the coverage replay gives an input longer than the target's own limit."""
+
+    def flag(self, *arguments: str) -> str:
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(fuzz, "FUZZ", Path(folder)), \
+                mock.patch.object(fuzz.seed_corpus, "seed"), mock.patch.object(fuzz.seed_corpus, "trim_corpus"), \
+                mock.patch.object(fuzz, "cargo_fuzz", return_value=0) as cargo_fuzz, \
+                mock.patch.object(fuzz.shutil, "which", return_value="cargo"), mock.patch("sys.argv", ["fuzz.py", *arguments]):
+            fuzz.main()
+        return next(a for a in cargo_fuzz.call_args.args[0] if a.startswith("-timeout="))
+
+    def test_fuzzing_keeps_each_targets_own_limit(self):
+        for target in ("interp", "check", "generated", "metaprogram"):
+            self.assertEqual(self.flag("run", target), "-timeout=10", target)
+
+    def test_the_coverage_replay_gives_a_slower_build_more_time(self):
+        self.assertEqual(self.flag("coverage", "interp"), "-timeout=30")
+        self.assertEqual(self.flag("coverage", "lsp_typing"), "-timeout=120")
 
 
 if __name__ == "__main__":

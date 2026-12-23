@@ -292,12 +292,17 @@ def command_cmin(args) -> int:
     ])
 
 
+# Seconds one input may take in the coverage replay. The build that counts coverage is slower than the one that
+# fuzzes, and the replay stops at the first timeout, so an input near a target's own limit would end the report.
+COVERAGE_TIMEOUT = 30
+
+
 def command_coverage(args) -> int:
     settings = compiler_targets()[args.target]
     seed_corpus.trim_corpus(FUZZ / "corpus" / args.target, settings.get("corpus_max"))
     return cargo_fuzz([
         "coverage", "--sanitizer", "none", "--target", host_triple(), args.target, f"corpus/{args.target}", "--",
-        f"-timeout={settings['timeout']}", "-rss_limit_mb=4096",
+        f"-timeout={max(settings['timeout'], COVERAGE_TIMEOUT)}", "-rss_limit_mb=4096",
     ])
 
 
