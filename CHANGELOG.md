@@ -1258,7 +1258,7 @@ Fixes for compile-time code, runners and linking on other targets.
 - Cross and bare-metal builds find their linker, sysroot and builtins on their own and print where each came from.
 - `jacket toolchain add` fetches a pinned Linux sysroot or builds compiler-rt builtins; it is the only command that downloads.
 - The docs site has a playground with compile options, hover information and go to definition.
-- New allocators for `context.allocator` in `Extensions`: `Mimalloc`, `Tlsf`, `Frame_Arena` and `Stack_Allocator` ([docs](docs/extensions/tlsf.md)).
+- New allocators for `context.allocator` in `Extensions`: `Mimalloc`, `Tlsf`, `Frame_Arena` and `Stack_Allocator` ([docs](docs/extensions/allocators.md)).
 - `jaic`, `jailsp` and `jailint` build for 32-bit hosts such as `i686-unknown-linux-gnu`.
 
 ### Breaking changes
