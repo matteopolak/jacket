@@ -899,8 +899,9 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         staged.mkdir(exist_ok=True)
         (staged / 'SDL_syswm.h').write_text((Path(folders[0].split('=', 1)[1]) / 'include/SDL2/SDL_syswm.h').read_text(encoding='utf-8'), encoding='utf-8')
         folders.append(f'sdl_syswm={staged}')
-    if module in ('C_Runtime_Windows', 'Winsock', 'Libc_windows', 'GL_Stdio_windows', 'DirectSound'):
-        folders.append(f'mingw={mingw_header(Path(folders[0].split("=", 1)[1]), scratch)}')
+    pinned = next((folder for folder in folders if folder.startswith('mingw_w64=')), None)
+    if pinned:
+        folders.append(f'mingw={mingw_header(Path(pinned.split("=", 1)[1]), scratch)}')
     if module == 'Windows':
         (CACHE / 'windows-libraries.txt').write_text(windows_libraries(Path(folders[0].split('=', 1)[1])), encoding='utf-8')
         (CACHE / 'windows-optional-arguments.txt').write_text(
