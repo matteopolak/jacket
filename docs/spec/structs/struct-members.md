@@ -24,7 +24,7 @@ Struct bodies may contain assignment statements. An assignment to a member writt
 
 ## Constant members
 
-A constant member takes no storage in a struct instance; its storage is global, so instances do not hold their own copy of it. A struct whose members are all `const` is accepted without an error. Reading a non-constant member through the struct's name, with no instance, is rejected by the compiler; `type_of(Piece.rank)` is allowed because it asks only for the member's type.[9][10][11][12]
+A constant member takes no storage in a struct instance; its storage is global, so instances do not hold their own copy of it. A struct whose members are all `const` is accepted without an error. Reading a non-constant member through the struct's name, with no instance, is rejected by the compiler; `type_of(Piece.rank)` is allowed because it asks only for the member's type.[9][10][11][12] `size_of(Piece.rank)` reads the member and is an error; write `size_of(type_of(Piece.rank))`.
 
 ## Memory layout
 

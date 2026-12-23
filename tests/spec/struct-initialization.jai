@@ -137,16 +137,6 @@ main :: () {
     ex = { width = 5 };
     assert(ex.width == 5 && ex.height == 0, "empty and partial braces in an assignment");
 
-    // `Struct.field` reads a member's default where a value is expected.
-    default_count: int = Defaulted_Outer.count;
-    default_size: s64 = Defaulted_Outer.inner.size;
-    default_ratio: float = Defaulted_Outer.inner.ratio;
-    default_label: string = Defaulted_Outer.label;
-    default_zero: int = Defaulted_Outer.zero;
-
-    assert(default_count == 42 && default_size == 7 && default_ratio == 0.5, "defaults of members and nested members");
-    assert(default_label == "hi" && default_zero == 0, "string and zero defaults");
-
     // Types: a literal with no type takes it from where it is used.
     assert(take(.{ 1, 2 }) == 3 && take({ 3, 4 }) == 7, "an untyped literal as an argument");
 

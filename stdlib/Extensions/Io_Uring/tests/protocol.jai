@@ -40,7 +40,7 @@ exercise :: (with_array: bool, wide: bool, initial: u32) {
 
     // Multiple laps, including the u32 index rollover, retain mask/stride rules.
     for lap: 0..31 {
-        memset(submissions.data, 0xa5, size_of(submissions));
+        memset(submissions.data, 0xa5, size_of(type_of(submissions)));
         start := head;
 
         for index: 0..3 {

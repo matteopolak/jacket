@@ -59,10 +59,24 @@ impl Compiler {
         arg: &ast::Arg,
         span: Span,
     ) -> Result<Operand> {
-        let op = match self.type_field_type(scope, &arg.value)? {
-            Some(t) => Operand::Type(t),
-            None => self.check_expr_no_emit(scope, &arg.value)?,
+        let name = if b == BuiltinProc::SizeOf {
+            "size_of"
+        } else {
+            "align_of"
         };
+
+        if let E::Member(base, field) = &arg.value.kind
+            && self.type_field_type(scope, &arg.value)?.is_some()
+            && let Ok(Operand::Type(t)) = self.check_member_base(scope, base)
+        {
+            return Err(Box::new(self.member_without_instance(
+                t,
+                field.name,
+                arg.value.span,
+            )));
+        }
+
+        let op = self.check_expr_no_emit(scope, &arg.value)?;
 
         // The argument was checked apart from the body, so its type is noted here.
         self.record_expression_type(f, arg.value.span, op.ty(), false);
@@ -79,12 +93,6 @@ impl Compiler {
             | Operand::Place {
                 ty: TypeId::TYPE, ..
             } => {
-                let name = if b == BuiltinProc::SizeOf {
-                    "size_of"
-                } else {
-                    "align_of"
-                };
-
                 return Err(Box::new(
                     Diagnostic::new(
                         Code::CallNeedsConstantType,
@@ -108,6 +116,19 @@ impl Compiler {
                     Code::ExpectedType,
                     arg.value.span,
                     "expected a type, found a polymorphic struct: it has no size until every parameter is given",
+                );
+            }
+            Operand::Value {
+                ..
+            }
+            | Operand::Place {
+                ..
+            } => {
+                return crate::sema::err_help(
+                    Code::SizeOfVariable,
+                    arg.value.span,
+                    format!("`{name}` takes a type, and this is a value"),
+                    format!("write `{name}(type_of(...))` around it"),
                 );
             }
             other => other.ty(),
@@ -612,6 +633,12 @@ impl Compiler {
         })
     }
 
+    /// Check the base of a member access, where `Struct.field` still names the field's type.
+    fn check_member_base(&mut self, scope: ScopeId, base: &ast::Expr) -> Result<Operand> {
+        self.pr.member_base = Some(base.span);
+        self.check_expr_no_emit(scope, base)
+    }
+
     /// Check an expression only for its type; any IR it emits is discarded.
     /// Argument of `type_of`/`size_of`: `Struct.field` names the field's type
     /// there, without a value.
@@ -621,7 +648,7 @@ impl Compiler {
         expr: &ast::Expr,
     ) -> Result<Option<TypeId>> {
         if let E::Member(base, field) = &expr.kind
-            && let Ok(Operand::Type(t)) = self.check_expr_no_emit(scope, base)
+            && let Ok(Operand::Type(t)) = self.check_member_base(scope, base)
             && self
                 .ty
                 .types

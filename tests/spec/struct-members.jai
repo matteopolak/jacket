@@ -111,6 +111,7 @@ main :: () {
     assert(size_of(Sized) == 4, "constant members take no storage");
     assert(All_Constants.A + All_Constants.B == 3, "a struct of only constants is accepted");
     #assert type_of(Piece.rank) == int;
+    #assert #exists(Piece.rank);
     sz: Sized;
 
     assert(sz.LIMIT == 40, "a constant is also reachable through an instance");

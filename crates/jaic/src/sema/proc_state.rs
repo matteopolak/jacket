@@ -120,6 +120,8 @@ pub struct ProcState {
     /// The most recently emitted call that has `#must` results: call span, procedure name, and
     /// which results are `#must`.
     pub last_call_must: Option<(Span, Sym, Vec<bool>)>,
+    /// The base of the member access being checked, where `Struct.field` names a type.
+    pub member_base: Option<Span>,
     /// Macro parameters bound to a constant argument the macro never writes: reading them
     /// gives the constant (`#if n <= 1` in a recursive macro; `message.count` of a constant
     /// string fits a `u64` parameter).

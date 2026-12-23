@@ -2,7 +2,7 @@
 #import "Basic";
 
 gm_dependency_view_valid :: (view: $View) -> bool {
-    return view.count >= 0 && view.count <= 0x7fffffffffffffff / size_of(view.data[0]) && (view.count == 0 || view.data != null);
+    return view.count >= 0 && view.count <= 0x7fffffffffffffff / size_of(type_of(view.data[0])) && (view.count == 0 || view.data != null);
 }
 
 // Temporary traversal state only; the Generator retains the sole canonical

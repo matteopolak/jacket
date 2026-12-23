@@ -70,7 +70,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
-- **Breaking:** mistakes once accepted are now errors, such as `x / 0`, `i = j = 5` and struct `==`.
+- **Breaking:** mistakes once accepted are now errors, such as `x / 0`, `i = j = 5` and `if x;`.
+- **Breaking:** `size_of` and `align_of` take a type: write `size_of(type_of(x))` for a value.
 - **Breaking:** a name that two `using`s bring in is ambiguous, and `..` spreads only into a variadic parameter.
 - **Breaking:** in a cross build a plain `#run` describes the target, and `#run,host` this machine.
 - **Breaking:** a `#run,host` that cannot run is an error, and `JAIC_NO_HOST_TWIN` is gone.

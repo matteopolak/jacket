@@ -41,7 +41,7 @@ The compiler can tell from where an expression appears whether it denotes a type
 
 ## Built-in types
 
-Structs are not the only kind of type, since integers, floating-point numbers, procedures, arrays and pointers are types too. The operand of `size_of` is a type, which avoids ambiguity.[29][30]
+Structs are not the only kind of type, since integers, floating-point numbers, procedures, arrays and pointers are types too. The operand of `size_of` is a type, which avoids ambiguity.[29][30] `size_of(x)` of a variable is an error.
 
 ## Integer types
 

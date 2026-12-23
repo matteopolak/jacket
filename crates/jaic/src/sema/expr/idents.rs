@@ -983,76 +983,23 @@ impl Compiler {
         }
     }
 
-    /// `Struct.field` and `Struct.inner.field` read as values: the default value of the field,
-    /// found in a default-initialized temporary of the outermost struct. `None` when the chain
-    /// does not start at a struct type and walk fields only.
-    pub(super) fn default_field_value(
-        &mut self,
-        f: &mut FnCtx,
-        scope: ScopeId,
-        base: &ast::Expr,
-        member: &ast::Ident,
-    ) -> Result<Option<Operand>> {
-        let Some(owner) = self.default_field_owner(f, scope, base)? else {
-            return Ok(None);
-        };
-        let Operand::Place {
-            ty, ..
-        } = &owner
-        else {
-            return Ok(None);
-        };
+    /// The error for reading `Struct.field`, which has no value without an instance.
+    pub(in crate::sema) fn member_without_instance(
+        &self,
+        ty: TypeId,
+        name: Sym,
+        span: Span,
+    ) -> Diagnostic {
+        let owner = self.ty.types.name(ty);
 
-        if !self.names_field(*ty, member.name)? {
-            return Ok(None);
-        }
-
-        Ok(Some(self.member_access(
-            f,
-            scope,
-            owner,
-            member.name,
-            member.span,
-        )?))
-    }
-
-    /// The default-initialized storage `base` names: a temporary of the struct type it is, or
-    /// one of that temporary's fields.
-    fn default_field_owner(
-        &mut self,
-        f: &mut FnCtx,
-        scope: ScopeId,
-        base: &ast::Expr,
-    ) -> Result<Option<Operand>> {
-        if let E::Member(inner, field) = &base.kind
-            && let Some(owner) = self.default_field_owner(f, scope, inner)?
-            && let Operand::Place {
-                ty, ..
-            } = &owner
-            && self.names_field(*ty, field.name)?
-        {
-            return Ok(Some(
-                self.member_access(f, scope, owner, field.name, field.span)?,
-            ));
-        }
-
-        let Ok(Operand::Type(ty)) = self.check_expr(f, scope, base, None) else {
-            return Ok(None);
-        };
-
-        if self.ty.types.as_struct(ty).is_none() {
-            return Ok(None);
-        }
-
-        let size = self.size_of(ty, base.span)?;
-        let align = self.align_of(ty, base.span)?;
-        let addr = f.b.alloca(size.max(1), align);
-
-        self.init_default(f, ty, addr, base.span)?;
-        Ok(Some(Operand::Place {
-            ty,
-            addr,
-        }))
+        Diagnostic::new(
+            Code::MemberWithoutInstance,
+            span,
+            format!("`{name}` is a member of `{owner}`, not a constant: it has no value here"),
+        )
+        .with_help(format!(
+            "read it from a value of `{owner}`, or write `type_of({owner}.{name})` for its type"
+        ))
     }
 
     /// Is `name` a field (not a constant) of struct type `ty`? Reading one needs a value.

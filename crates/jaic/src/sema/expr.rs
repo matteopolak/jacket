@@ -528,6 +528,8 @@ impl Compiler {
                 ..
             } => self.check_call(f, scope, callee, args, expected, span),
             E::Member(base, member) => {
+                let is_base = self.pr.member_base.take_if(|s| *s == expr.span).is_some();
+
                 if let Some(op) = self.enclosing_local_constant(f, scope, base, member)? {
                     return Ok(op);
                 }
@@ -621,9 +623,11 @@ impl Compiler {
                     return Ok(found);
                 }
 
-                let checked = match fixed_array_base {
-                    Some(op) => Ok(op),
-                    None => self.check_expr(f, scope, base, None),
+                let checked = if let Some(op) = fixed_array_base {
+                    Ok(op)
+                } else {
+                    self.pr.member_base = Some(base.span);
+                    self.check_expr(f, scope, base, None)
                 };
                 let base_op = match checked {
                     Ok(op) => op,
@@ -670,14 +674,19 @@ impl Compiler {
                     self.ide_note_member_use(member.span, ty, member.name);
                 }
 
-                // `Struct.field` names the field's type, but a value is wanted here: it is the
-                // field's default value.
+                // `Struct.field` names the field's type where a type is wanted, or where a member
+                // of that type follows (`Anim.joint_map.Entry`). There is no value to read.
                 if base_is_type
+                    && !is_base
+                    && expected != Some(TypeId::TYPE)
                     && matches!(result, Ok(Operand::Type(_)))
-                    && expected.is_some_and(|t| t != TypeId::TYPE && t != TypeId::ANY)
-                    && let Some(value) = self.default_field_value(f, scope, base, member)?
+                    && self.names_field(base_ty, member.name)?
                 {
-                    return Ok(value);
+                    return Err(Box::new(self.member_without_instance(
+                        base_ty,
+                        member.name,
+                        expr.span,
+                    )));
                 }
 
                 result
@@ -1057,30 +1066,31 @@ impl Compiler {
                     None => Ok(()),
                 };
                 let exists = other_checked.is_ok()
-                    && match &e.kind {
-                        E::Ident(name) => {
-                            let found = !self.lookup(scope, *name)?.is_empty();
+                    && if let E::Ident(name) = &e.kind {
+                        let found = !self.lookup(scope, *name)?.is_empty();
 
-                            // A metaprogram may still add the name: the `#if` waits for it.
-                            if !found
-                                && self.epochs.in_static_condition
-                                && self.epochs.code_may_arrive
-                                && !self.epochs.exists_decided
-                                && !self.epochs.placeholders_final
-                            {
-                                f.type_only = type_only;
-                                self.epochs.placeholder_misses += 1;
+                        // A metaprogram may still add the name: the `#if` waits for it.
+                        if !found
+                            && self.epochs.in_static_condition
+                            && self.epochs.code_may_arrive
+                            && !self.epochs.exists_decided
+                            && !self.epochs.placeholders_final
+                        {
+                            f.type_only = type_only;
+                            self.epochs.placeholder_misses += 1;
 
-                                return err(
-                                    Code::UnknownIdentifier,
-                                    span,
-                                    format!("unknown identifier `{name}`"),
-                                );
-                            }
-
-                            found
+                            return err(
+                                Code::UnknownIdentifier,
+                                span,
+                                format!("unknown identifier `{name}`"),
+                            );
                         }
-                        _ => self.check_expr(f, scope, e, None).is_ok(),
+
+                        found
+                    } else {
+                        // `#exists(S.field)` asks about the member, not for its value.
+                        self.pr.member_base = Some(e.span);
+                        self.check_expr(f, scope, e, None).is_ok()
                     };
 
                 f.type_only = type_only;

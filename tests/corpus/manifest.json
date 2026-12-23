@@ -4633,6 +4633,34 @@
         "check": "a `#foreign` procedure cannot be polymorphic",
         "code": "foreign-polymorphic"
       }
+    },
+    {
+      "id": "member-without-instance",
+      "source": "negative/member-without-instance.jai",
+      "sha256": "3dd13c099b3d7737719dc6c565b97087d0349d04fb995c7ead27036f32e2f298",
+      "suite": "negative",
+      "feature": "struct members need an instance",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`x` is a member of `S`, not a constant: it has no value here",
+        "code": "member-without-instance"
+      }
+    },
+    {
+      "id": "size-of-variable",
+      "source": "negative/size-of-variable.jai",
+      "sha256": "5acca37c639917a82ca5fd995d51dd1ef05ca07d7eeb78294adbe4dec83cf182",
+      "suite": "negative",
+      "feature": "`size_of` takes a type",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`size_of` takes a type, and this is a value",
+        "code": "size-of-variable"
+      }
     }
   ]
 }

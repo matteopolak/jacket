@@ -229,6 +229,7 @@ impl Compiler {
         index: &ast::Expr,
         span: Span,
     ) -> Result<Operand> {
+        self.pr.member_base = Some(base.span);
         let base_op = self.check_expr(f, scope, base, None)?;
 
         // `value[xx x]` on a struct with `operator []`: the cast takes its target from the

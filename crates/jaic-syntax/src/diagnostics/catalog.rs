@@ -257,6 +257,10 @@ catalog! {
             example = "a = b = 5;          // error\nb = 5;\na = b;";
         ForeignPolymorphic = "foreign-polymorphic", Error,
             "a `#foreign` procedure with polymorphic parameters";
+        MemberWithoutInstance = "member-without-instance", Error,
+            "a member that is not a constant, read through the name of its struct";
+        SizeOfVariable = "size-of-variable", Error,
+            "`size_of` or `align_of` of a value, which takes a type";
         SpreadNotVariadic = "spread-not-variadic", Error,
             "`..` on an argument for a parameter that is not variadic";
         RemoveUnsupported = "remove-unsupported", Error,

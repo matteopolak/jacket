@@ -206,11 +206,11 @@ visualization_connect_locked :: (now: u64) -> bool {
         if !visualization_handshake {
             packet: Visualization_Protocol.Memory_Debugger_Version_Info;
 
-            memset(*packet, 0, size_of(packet));
+            memset(*packet, 0, size_of(type_of(packet)));
             packet.tag = .RESET_AND_TELL_VERSION;
             packet.version = Visualization_Protocol.VIS_PROTOCOL_VERSION;
             packet.default_allocator_proc = context.default_allocator.proc;
-            if !visualization_send_packet_locked(*packet, size_of(packet)) return false;
+            if !visualization_send_packet_locked(*packet, size_of(type_of(packet))) return false;
 
             visualization_handshake = true;
         }
