@@ -9,10 +9,10 @@
 //! look for the statement it was meant to end.
 //!
 //! Fires on an empty statement in a block, a `case`, a procedure body or at the top of a file.
-//! The `;` that is the whole body of a loop or an `if` (`while poll() ;`) is how an empty body is
-//! written, and is left alone. Macros and generated files are skipped. The fix removes the `;`
-//! (and its line when it is alone on one). The `;` that is the whole body of an `#if` or its
-//! `else` (`#if debug;`) is left alone for the same reason.
+//! The `;` that is the whole body of a loop (`while poll() ;`), or of an `if` with an `else`, is
+//! how an empty body is written, and is left alone. Macros and generated files are skipped. The
+//! fix removes the `;` (and its line when it is alone on one). The `;` that is the whole body of
+//! an `#if` or its `else` (`#if debug;`) is left alone for the same reason.
 use jaic::ast::StmtKind as S;
 use jaic::ast::walk::Node;
 

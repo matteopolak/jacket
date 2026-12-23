@@ -18,6 +18,7 @@ main :: () {
     for 0..LIMIT;
 
     if total > 100;
+    else print("small\n");
 
     for 0..3 {
         total += it;
