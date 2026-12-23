@@ -178,6 +178,14 @@ const SHIPPED: &[Shipped] = &[
         )],
     ),
     (
+        "pl_mpeg",
+        include_str!("../../../../tools/bindings/recipes/pl_mpeg.toml"),
+        &[(
+            "pl_mpeg.c",
+            include_str!("../../../../tools/bindings/recipes/pl_mpeg.c"),
+        )],
+    ),
+    (
         "raygui",
         include_str!("../../../../tools/bindings/recipes/raygui.toml"),
         &[(
