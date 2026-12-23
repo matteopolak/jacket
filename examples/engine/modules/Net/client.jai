@@ -150,6 +150,97 @@ client_reset_world :: (net: *Net) {
     for *net.predicted it.tick = 0;
 }
 
+// A client's states keep each entity reference as the server's net id, in an `Entity` of generation
+// zero, which no entity has: the target may spawn later, or again. `resolved_component` and
+// `fill_references` turn them into local handles on the way into the world.
+wire_to_reference :: (user: *void, id: u32) -> Entity {
+    return .{ id, 0 };
+}
+
+is_reference :: (e: Entity) -> bool {
+    return e.generation == 0 && e.index != 0;
+}
+
+// The offsets of the references in a value decoded from a message.
+find_references :: (codec: *Struct_Codec, value: *u8, offset: s64, found: *[..] s64) {
+    for *codec.fields {
+        at := offset + it.offset;
+
+        if it.kind == {
+            case .ENTITY;
+                if is_reference((cast(*Entity) (value + at)).*) array_add(found, at);
+            case .STRUCT;
+                find_references(it.nested, value, at, found);
+            case .ARRAY;
+                for element: 0..it.count - 1 {
+                    item := at + element * it.element_stride;
+
+                    if it.element == .STRUCT find_references(it.nested, value, item, found);
+                    else if it.element == .ENTITY && is_reference((cast(*Entity) (value + item)).*) array_add(found, item);
+                }
+            case; // other kinds hold no entity
+        }
+    }
+}
+
+// Component `index` of `state` as the world holds it, in temporary storage when it has references.
+// One whose target is not here reads as `NO_ENTITY`.
+resolved_component :: (net: *Net, state: *Entity_State, index: s64) -> *u8 {
+    component := *net.schema.components[index];
+    value := state_component(*net.schema, state, index);
+
+    references: [..] s64;
+    references.allocator = temp;
+    find_references(component.codec, value, 0, *references);
+
+    if !references.count return value;
+
+    copy := cast(*u8) talloc(component.size);
+
+    memcpy(copy, value, component.size);
+
+    for references {
+        reference := cast(*Entity) (copy + it);
+        reference.* = wire_to_entity(net, reference.index);
+    }
+
+    return copy;
+}
+
+// Points the components that name net id `id` at its new local entity. Only those members are
+// written: the rest of the component may have changed since the server's state.
+fill_references :: (net: *Net, id: u32, target: Entity) {
+    world := *net.game.world;
+
+    for *ce: net.remote {
+        if ce.id == 0 continue;
+
+        state := history_at(ce, ce.last_tick);
+        if !state continue;
+
+        for component: net.schema.components {
+            if !state_has(state, it_index) continue;
+
+            value := state_component(*net.schema, state, it_index);
+            references: [..] s64;
+            references.allocator = temp;
+            find_references(component.codec, value, 0, *references);
+
+            if !references.count continue;
+
+            live := component_pointer(world, ce.entity, component.id);
+            if !live continue;
+
+            for references {
+                reference := (cast(*Entity) (value + it)).*;
+                if reference.index == id {
+                    (cast(*Entity) (live + it)).* = target;
+                }
+            }
+        }
+    }
+}
+
 // Creates the local entity for a server spawn message and fills in its components.
 apply_spawn :: (net: *Net, body: [] u8) {
     world := *net.game.world;
@@ -199,7 +290,7 @@ apply_spawn :: (net: *Net, body: [] u8) {
 
     for schema.components {
         if !state_has(*state, it_index) continue;
-        add_raw(world, e, it.id, state_component(schema, *state, it_index));
+        add_raw(world, e, it.id, resolved_component(net, *state, it_index));
     }
 
     ce.id = id;
@@ -207,6 +298,7 @@ apply_spawn :: (net: *Net, body: [] u8) {
     ce.owner = owner;
     ce.last_tick = tick;
     remember_state(net, ce, *state);
+    fill_references(net, id, e);
 
     if net.transform_index >= 0 && state_has(*state, net.transform_index) {
         transform := <<cast(*Transform) state_component(schema, *state, net.transform_index);
@@ -306,6 +398,7 @@ apply_component_updates :: (net: *Net, state: *Entity_State, base: *Entity_State
         }
 
         wire_map = net_wire_map(net);
+        wire_map.entity_from_wire = wire_to_reference;
         decode_struct(data, schema.components[i].codec, target);
         wire_map = .{};
         state_set(state, i, true);
@@ -478,7 +571,7 @@ apply_remote_state :: (net: *Net, ce: *Client_Entity, state: *Entity_State, time
             continue;
         }
 
-        value := state_component(schema, state, i);
+        value := resolved_component(net, state, i);
 
         if cast(s32) i == net.transform_index {
             // Remote transforms are interpolated; a predicted one is handled by reconciliation.
@@ -528,7 +621,7 @@ reconcile :: (net: *Net, input_tick: u32) {
             if !state_has(server_state, it_index) continue;
 
             ours := state_component(schema, predicted, it_index);
-            theirs := state_component(schema, server_state, it_index);
+            theirs := resolved_component(net, server_state, it_index);
 
             if !struct_near(it.codec, ours, theirs, net.config.reconcile_tolerance) differs = true;
         }
@@ -546,7 +639,7 @@ reconcile :: (net: *Net, input_tick: u32) {
         if !state_has(server_state, i) {
             remove_raw(world, ce.entity, it.id);
         } else {
-            add_raw(world, ce.entity, it.id, state_component(schema, server_state, i));
+            add_raw(world, ce.entity, it.id, resolved_component(net, server_state, i));
         }
     }
 

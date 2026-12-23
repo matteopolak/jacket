@@ -180,3 +180,54 @@ entity_references_in_components_reach_the_client :: (t: *Test) {
     net_rig_run(rig, 60);
     expect(get(*client.game.world, copy, Net_Follow).target == net_remote_entity(client.net, net_id_of(server, other)));
 } @test
+
+// A client can hold a reference long before it has the target, which may be out of its sight.
+net_follow_player :: (net: *Net, client: u32) {
+    spawn_with(*net.game.world, Transform.{}, Networked.{ owner = client });
+}
+
+// Moves the entity that holds the reference, so every snapshot is a delta against a fresh baseline.
+net_follow_move :: (game: *Game) {
+    for view: query(*game.world, .[Net_Follow, Transform]) {
+        for *column(view, Transform) it.position.y = sin(cast(float) game.time.tick * 0.2);
+    }
+}
+
+entity_references_are_filled_in_when_the_target_arrives :: (t: *Test) {
+    net_replicate(Net_Follow);
+
+    rig := net_rig(3, .{ latency = 0.02 }, .{ on_client_connected = net_follow_player });
+
+    defer net_rig_free(rig);
+    client := net_rig_client(rig);
+    server := rig.server.game;
+
+    add_system(server, "move the follower", .FIXED_UPDATE, net_follow_move);
+
+    follower := spawn_with(*server.world, Transform.{}, Net_Follow.{}, Networked.{});
+    leader := spawn_with(*server.world, Transform.{ position = Vec3.{ 400, 0, 0 } }, Networked.{});
+
+    get(*server.world, follower, Net_Follow).target = leader;
+    net_rig_run(rig, 60);
+
+    copy := net_remote_entity(client.net, net_id_of(server, follower));
+
+    expect(net_remote(client.net, net_id_of(server, leader)) == null);
+    expect(get(*client.game.world, copy, Net_Follow).target == NO_ENTITY);
+
+    // The target comes into sight; the follower itself does not change.
+    get(*server.world, leader, Transform).position = .{};
+    net_rig_run(rig, 60);
+
+    seen := net_remote_entity(client.net, net_id_of(server, leader));
+
+    expect(alive(*client.game.world, seen) && get(*client.game.world, copy, Net_Follow).target == seen);
+
+    // And out and back again, as a different local entity.
+    get(*server.world, leader, Transform).position = Vec3.{ 400, 0, 0 };
+    net_rig_run(rig, 60);
+    expect(!alive(*client.game.world, seen));
+    get(*server.world, leader, Transform).position = .{};
+    net_rig_run(rig, 60);
+    expect(get(*client.game.world, copy, Net_Follow).target == net_remote_entity(client.net, net_id_of(server, leader)));
+} @test
