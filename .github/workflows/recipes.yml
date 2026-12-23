@@ -54,7 +54,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
       - uses: ./.github/actions/setup-unix
-        with: {font: 'false'}
+        # The system libraries that the test programs of `curl` and `vulkan` link.
+        with: {font: 'false', apt-packages: libcurl4-openssl-dev libvulkan-dev}
       - name: Build jaic and jacket
         run: cargo build --locked -p jaic-cli -p jacket
       - name: Test every listed version
@@ -130,7 +131,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
       - uses: ./.github/actions/setup-unix
-        with: {font: 'false'}
+        # The system libraries that the test programs of `curl` and `vulkan` link.
+        with: {font: 'false', apt-packages: libcurl4-openssl-dev libvulkan-dev}
       - name: Build jaic and jacket
         run: cargo build --locked -p jaic-cli -p jacket
       - name: Fill the installation and use it
@@ -176,7 +178,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
       - uses: ./.github/actions/setup-unix
-        with: {font: 'false'}
+        # The system libraries that the test programs of `curl` and `vulkan` link.
+        with: {font: 'false', apt-packages: libcurl4-openssl-dev libvulkan-dev}
       - name: Build jaic and jacket
         run: cargo build --locked -p jaic-cli -p jacket
       - name: Test each upstream's newest release
