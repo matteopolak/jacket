@@ -494,7 +494,7 @@ fn a_struct_literal_for_a_dynamic_array_is_rejected() {
 }
 
 /// `#target_features` is an extension the standard library's own dispatch relies on: a warning in
-/// the program's files, silent in libraries.
+/// the program's files, silent in libraries, imported or loaded.
 #[test]
 fn target_features_warns_in_the_program_only() {
     let source = "f :: () -> s64 #target_features \"avx2\" { return 1; }";
@@ -528,6 +528,23 @@ fn target_features_warns_in_the_program_only() {
             .warnings
             .iter()
             .all(|w| w.code != Code::TargetFeatures)
+    );
+
+    // `#load` puts a library file's declarations in the program's module.
+    let (result, compiler) = compile(
+        "#load \"/modules/Lib/module.jai\";\nmain :: () { f(); }",
+        &[("Lib", source)],
+    );
+
+    result.expect("the loaded library file compiles");
+    assert!(
+        compiler
+            .diag
+            .warnings
+            .iter()
+            .all(|w| w.code != Code::TargetFeatures),
+        "{:?}",
+        compiler.diag.warnings
     );
 }
 

@@ -320,9 +320,12 @@ impl Compiler {
             }
 
             // `#target_features` is an extension the standard library's own dispatch relies on:
-            // the program's files are told it is not portable, the libraries are not.
+            // the program's files are told it is not portable, the libraries are not. A library
+            // file the program `#load`s is in the program's module and still the library's.
             if found.kind == Code::TargetFeatures {
-                if Some(module) == self.ns.main_module {
+                let file = self.insert_origin(found.span).file;
+
+                if Some(module) == self.ns.main_module && !self.is_library_file(file) {
                     self.warn(d);
                 }
 
