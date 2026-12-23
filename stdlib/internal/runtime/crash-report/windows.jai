@@ -1,6 +1,9 @@
 // Loads the symbols for stack traces and installs the exception filter. Fails an `assert` when setup fails.
 install_crash_report :: () {
+    if #compile_time return;
+
     error := native_prepare(State.own_process);
+
     assert(error == 0, "Windows exception-handler initialization failed: %", error);
     State.symbols_ready = true;
     native_install(cast(*void) Crash.handle_exception);
@@ -8,6 +11,8 @@ install_crash_report :: () {
 
 // Reserves stack for the handler on the calling thread. Does nothing until `install_crash_report` has run.
 attach_crash_stack :: () #c_call {
+    if #compile_time return;
+
     native_attach();
 }
 

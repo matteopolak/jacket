@@ -25,7 +25,7 @@ fn run_for(fixture: &str, targets: &[&str]) {
 /// The thread scheduler answers these, so every host runs them.
 #[test]
 fn threads_and_semaphores() {
-    run_for("threads.jai", &["linux", "macos", "android"]);
+    run_for("threads.jai", &["linux", "macos", "android", "windows"]);
 }
 
 #[test]

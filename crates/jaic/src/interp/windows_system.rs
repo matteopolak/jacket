@@ -155,8 +155,6 @@ pub(super) fn answer(symbol: &str, args: &[u64]) -> Option<Answer> {
             std::thread::sleep(Duration::from_millis(arg(0) as u32 as u64));
             done(0)
         }
-        // A crash in compile-time code is the compiler's to report.
-        SystemCall::CrashAttach => done(0),
         SystemCall::ProcessId => done(u64::from(std::process::id())),
         SystemCall::ConsoleInfo => done(u64::from(console_info(arg(1)))),
         // Text attributes are not applied: the call succeeds only for a terminal.

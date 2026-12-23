@@ -490,7 +490,6 @@ call_table! {
         | "InitializeCriticalSectionEx" | "InitializeSRWLock" | "DeleteCriticalSection"
         | "SetThreadStackGuarantee",
     Sleep = "Sleep",
-    CrashAttach = "platform_io_windows_crash_attach_thread",
     ProcessId = "GetCurrentProcessId",
     ConsoleInfo = "GetConsoleScreenBufferInfo",
     ConsoleAttribute = "SetConsoleTextAttribute",

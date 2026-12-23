@@ -118,6 +118,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A build script that exits after a failed program no longer hides that program's errors in the editor.
 - Error messages cut a very long source line down to the part around the mistake.
 - On Windows, environment variables set while the program runs are read back.
+- Threads started by `#run` code built for another system no longer need its native crash handler.
 - Inserting a call node flagged `RETURNS_PROCEDURE_POINTER_ONLY` gives the procedure instead of calling it.
 - `get_number_of_processors` works in `#run` code built for macOS or Windows on another system.
 - `#run` for Linux or macOS on a Windows host can use semaphores, read-write locks and thread keys.

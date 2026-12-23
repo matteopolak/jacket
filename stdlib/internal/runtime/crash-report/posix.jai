@@ -1,12 +1,16 @@
 // Installs the handlers for crash signals and gives the calling thread an alternate signal stack. Fails an `assert`
 // when the system refuses.
 install_crash_report :: () {
+    if #compile_time return;
+
     error := native_init();
     assert(error == 0, "native crash-handler initialization failed: %", error);
 }
 
 // Gives the calling thread an alternate signal stack. Does nothing until `install_crash_report` has run.
 attach_crash_stack :: () #c_call {
+    if #compile_time return;
+
     native_attach();
 }
 

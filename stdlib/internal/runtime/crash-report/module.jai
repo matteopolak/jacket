@@ -1,5 +1,6 @@
 // Installs the crash report of the running program and gives each thread the stack it reports from. The runtime
-// calls both when `ENABLE_BACKTRACE_ON_CRASH` is set.
+// calls both when `ENABLE_BACKTRACE_ON_CRASH` is set. Compile-time code gets neither: the compiler reports its
+// crashes, and the handler of a program built for another system cannot run in the compiler.
 
 #if OS == .WINDOWS {
     #load "windows.jai";
