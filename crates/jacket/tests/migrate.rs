@@ -14,6 +14,9 @@ const NEW: &str =
 
 /// A scratch directory of its own, so tests do not share files. It is a project root, so the
 /// migration covers this folder and never one that holds the temporary directory.
+#[path = "migrate/moved.rs"]
+mod moved;
+
 fn scratch(name: &str) -> test_support::TempDir {
     let dir = test_support::TempDir::new(&format!("jacket-test-{name}"));
 
@@ -686,18 +689,6 @@ main :: () {
     free_toml(*user);
 }
 "#,
-    );
-}
-
-#[test]
-fn a_removed_module_gets_a_note_and_no_rewrite() {
-    let old = "#import \"Basic\";\n#import \"Render\";\nmain :: () {}\n";
-    let (after, shown) = migrated("migrate-removed-module", old);
-
-    assert_eq!(after, old);
-    assert!(
-        shown.contains("main.jai:2:1: removed-modules: the `Render` module was removed"),
-        "{shown}"
     );
 }
 

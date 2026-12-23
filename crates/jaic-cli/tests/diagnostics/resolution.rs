@@ -305,7 +305,7 @@ fn extension_modules_hint() -> String {
 
 /// jaic's own modules live in stdlib/Extensions and are imported by that path: a bare name
 /// (or the folder) says which import to write, a removed `long double` module names the built-in
-/// types that replace it, and a library jacket now builds names the command that adds it.
+/// types that replace it, and a moved module names where it is now and `jacket migrate`.
 #[test]
 fn an_extension_module_without_its_path_names_the_extensions_import() {
     let dir = TempDir::new("extension-module-path");
@@ -326,11 +326,11 @@ fn an_extension_module_without_its_path_names_the_extensions_import() {
         ("Extensions", &folder),
         (
             "Extensions/SDL3",
-            "help: `Extensions/SDL3` is now a library jacket builds: run `jacket dep add sdl3`, then import `Extensions/Bindings/SDL3`",
+            "help: `Extensions/SDL3` moved to `Extensions/Bindings/SDL3`: `jacket migrate` rewrites the import",
         ),
         (
             "Raylib",
-            "help: `Raylib` is now a library jacket builds: run `jacket dep add raylib`, then import `Extensions/Bindings/Raylib`",
+            "help: `Raylib` moved to `Extensions/Bindings/Raylib`: `jacket migrate` rewrites the import",
         ),
     ];
 

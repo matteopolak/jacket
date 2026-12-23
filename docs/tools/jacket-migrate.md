@@ -19,7 +19,7 @@ The project's `jacket.toml` sets which files belong to the project, as for `jack
 | `vector-component-constructor` | `make_vector2(x, y)` (one argument per component), also when an argument starts with `cast` or `xx` | `Vector2.{x, y}`; a qualifier stays (`M.Vector3.{...}`) |
 | `renamed-identifiers` | `Swap(*a, *b)`, `get_time()`, `__temporary_allocator`, `compiler_get_command_line_arguments()`, `Build_Output_Type.NO_OUTPUT` | `swap(...)`, `seconds_since_init()`, `temp`, `get_build_options().compile_time_command_line`, `Build_Options.Output_Type.NO_OUTPUT`; only where the old name is unknown or the standard library's deprecated alias |
 | `renamed-arguments` | `file_list(p, follow_symlinks = f)`, `NewArray(n, T, initialized = x)` (a deprecation warning) | `file_list(p, follow_directory_symlinks = f)`, `NewArray(n, T, initialize = x)` |
-| `removed-modules` | `#import "Render";` | a note: `Dynamic_Font` is in `Simp`; no rewrite |
+| `moved-modules` | an `#import` of a [module that moved](#moved-modules), and the declarations it renamed | the new module and names |
 | `long-double-module` | `#import "Extensions/Long_Double";`, `x: Long_Double;`, `LONG_DOUBLE_IS_WIDE` | the import removed, `x: float128;`, `true` |
 | `allocator-context-argument` | `New(T, allocator = a)`, `f(allocator = a)` | `New(T,, allocator = a)`, `f(,, allocator = a)` |
 | `versioned-module-import` | `#import "freetype-2.12.1";` | `#import "freetype";`, when a module named `freetype` exists |
@@ -42,6 +42,31 @@ The project's `jacket.toml` sets which files belong to the project, as for `jack
 - The `backtick-*` migrations add `caller := #scope_caller` as the last parameter of the macro, or reuse one it already has, and pick `caller_scope` (then `caller_scope_2`, ...) when the macro uses the name `caller`. All of them mean the same as the old forms, so every occurrence is rewritten.
 - A backtick that declares a name (`` `made := 3; ``) has no replacement and stays, apart from a `for_expansion`'s. A macro that ends in a variadic parameter cannot take the parameter, and a `for_expansion` is called with a fixed parameter list: each gets a note.
 - `backtick-for-expansion` needs every backtick-declared name to be declared once, in a block that holds every `#insert` of the body. A name declared in the branches of an `if`, or several names in one statement (`` `a, `b := f(); ``), get a note.
+
+## Moved modules
+
+The import keeps its form (named, `using`, inside `#if`, an alias), and only the module's name changes. A module of the same name in the project's `modules` folder or import path is the project's own and is left alone.
+
+| Old module | New module | Renamed declarations |
+|---|---|---|
+| `Extensions/SDL3` | `Extensions/Bindings/SDL3` | |
+| `Extensions/Raylib` | `Extensions/Bindings/Raylib` | |
+| `Extensions/Environment` | `Extensions/System` | |
+| `Extensions/Utf8` | `Extensions/Text` | |
+| `Extensions/Byte_Search` | `Extensions/Text` | |
+| `Extensions/Audio_Stream` | `Extensions/Audio` | |
+| `Extensions/Simple_Package` | `Extensions/Assets` | |
+| `Extensions/Build_Settings` | `Extensions/Build_Profile` | |
+| `Extensions/Unicode_Text` | `Extensions/Unicode` | `Unicode_Text_Error`, `_Error_Kind` and `_Options` lose `Text_` |
+| `Extensions/Frame_Arena` | `Extensions/Allocators` | `fini` is `free` |
+| `Extensions/Stack_Allocator` | `Extensions/Allocators` | `fini` and `release` are `free` |
+| `Extensions/Tlsf` | `Extensions/Allocators` | `fini` and `release` are `free` |
+| `Extensions/Mimalloc` | `Extensions/Allocators` | `release_heap` is `free` |
+| `Crc` | `Extensions/Digest` | `crc64(s)` is `checksum(.CRC64, s)` |
+
+SDL3 and raylib are [libraries jacket builds](dependencies.md#libraries-jacket-builds). A release ships them built; a source checkout builds them with `jacket dep sync`, and `migrate` says so. Neither needs a `jacket.toml` entry.
+
+A renamed declaration is rewritten where it can only be the module's: after the import's alias (`A.fini`), or bare when the import is unnamed and the program declares no `fini` of its own.
 
 ### Caveats
 

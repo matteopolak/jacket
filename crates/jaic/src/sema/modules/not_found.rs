@@ -3,6 +3,7 @@ use std::path::Path;
 
 use super::filesystem::{module_file_in, modules_in};
 use crate::diagnostics::Code;
+use crate::moved_modules::moved_module;
 use crate::sema::SourceState;
 use crate::sema::{Compiler, Diagnostic, PathBuf, Span};
 
@@ -29,21 +30,14 @@ impl Compiler {
                 Span::new(span.file, start, start + name.len())
             });
 
-        // Libraries that were modules of jaic's own, now built by jacket.
-        let library = name
-            .strip_prefix(folder)
-            .and_then(|rest| rest.strip_prefix('/'))
-            .unwrap_or(name);
-
-        if matches!(library, "SDL3" | "Raylib") {
-            let path = format!("{folder}/Bindings/{library}");
-            let message = format!(
-                "`{name}` is now a library jacket builds: run `jacket dep add {}`, then import `{path}`",
-                library.to_ascii_lowercase()
-            );
+        // A module that moved, also when its `Extensions/` path is left out.
+        if let Some(row) = moved_module(name).or_else(|| moved_module(&format!("{folder}/{name}")))
+        {
+            let to = row.to;
+            let message = format!("`{name}` moved to `{to}`: `jacket migrate` rewrites the import");
 
             return Ok(match quoted {
-                Some(at) => d.with_replacement(message, at, path),
+                Some(at) => d.with_replacement(message, at, to),
                 None => d.with_help(message),
             });
         }

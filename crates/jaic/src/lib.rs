@@ -88,6 +88,7 @@ pub mod lang_items;
 pub mod layout;
 pub mod meaning;
 pub mod memory_limit;
+pub mod moved_modules;
 pub mod parse_ahead;
 pub mod platform;
 pub mod pool;

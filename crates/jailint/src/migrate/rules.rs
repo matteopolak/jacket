@@ -3,6 +3,7 @@
 use jaic::diagnostics::{BoolRole, Data};
 use jaic::lexer::{P, Tok, Token};
 
+use super::moved::MOVED_MODULES;
 use super::{Answer, CompileError, Detect, Migration, Source};
 
 mod backticks;
@@ -73,7 +74,7 @@ pub static MIGRATIONS: &[Migration] = &[
     ALLOCATOR_CONTEXT_ARGUMENT,
     RENAMED_ARGUMENTS,
     VERSIONED_MODULE_IMPORT,
-    REMOVED_MODULES,
+    MOVED_MODULES,
     LONG_DOUBLE_MODULE,
     IFX_SEMICOLON_BEFORE_ELSE,
     TABLE_FIND_RESULT_ORDER,
@@ -434,35 +435,6 @@ fn versioned_import(e: &CompileError, source: &Source) -> Option<Answer> {
         start: e.start + open + 1,
         end: e.start + close,
         text: base.to_string(),
-    })
-}
-
-/// Modules removed from the standard distribution: what to use instead.
-const REMOVED_MODULES: Migration = Migration {
-    name: "removed-modules",
-    summary: "`#import \"Render\"` names a module that no longer exists; says where its parts went",
-    ambiguous: false,
-    detect: Detect::Error {
-        codes: &["module-not"],
-        answer: removed_module,
-        candidate: |text| text.contains("\"Render\""),
-    },
-};
-
-/// An import of a missing module that was removed: no rewrite can say which of its parts the
-/// program uses, so the note says where they live now.
-fn removed_module(e: &CompileError, source: &Source) -> Option<Answer> {
-    let span = source.slice(e.start, e.end);
-    let message = if span.contains("\"Render\"") {
-        "the `Render` module was removed; its font drawing (`Dynamic_Font`) is in `Simp`"
-    } else {
-        return None;
-    };
-
-    Some(Answer::Manual {
-        start: e.start,
-        end: e.end,
-        message: message.into(),
     })
 }
 

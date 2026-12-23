@@ -16,6 +16,7 @@
 //! compiles at least as well as the original: a migration whose rewrites add an error is left
 //! out and named in [`Plan::rejected`]. Writing the
 //! files is the caller's job (`jacket migrate --apply`).
+mod moved;
 mod rules;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -65,6 +66,8 @@ pub struct Source<'a> {
     /// Where `#import "Name"` looks, in order: the file's `modules` folder, the import
     /// directories, the standard library.
     pub module_dirs: &'a [PathBuf],
+    /// What the program imported and declared before anything changed.
+    program: &'a moved::Program,
 }
 
 impl Source<'_> {
@@ -422,9 +425,21 @@ fn plan_with(mut options: Options, migrations: &[&'static Migration]) -> Result<
     let mut rejected: Vec<Rejected> = Vec::new();
     let mut active: Vec<&'static Migration> = migrations.to_vec();
     let mut tokens = TokenCache::default();
+    let mut dirs = ModuleDirs::default();
+    let program = read_program(&work, &options, &mut dirs, &mut tokens);
+    // A moved module's import is rewritten first: while it names nothing, nothing else is read.
+    let imported = if active.iter().any(|m| m.name == moved::MOVED_MODULES.name) {
+        move_imports(&mut work, &options, &program, &mut dirs, &mut tokens)
+    } else {
+        BTreeSet::new()
+    };
+
+    options.overlay = work.overlay();
     // Compile only what a migration could change: the programs that compile a file with a
     // rewrite to make or an old form to look for.
-    let wanted = wanted(&work, &options, &active, &mut tokens);
+    let mut wanted = wanted(&work, &options, &active, &program, &mut dirs, &mut tokens);
+
+    wanted.extend(imported);
     let first = if wanted.is_empty() {
         Checked::default()
     } else {
@@ -448,7 +463,14 @@ fn plan_with(mut options: Options, migrations: &[&'static Migration]) -> Result<
     };
 
     for pass in 0..MAX_PASSES {
-        let (edits, found) = detect(&work, &checked.errors, &options, &active, &mut tokens);
+        let (edits, found) = detect(
+            &work,
+            &checked.errors,
+            &options,
+            &active,
+            (&program, &mut dirs),
+            &mut tokens,
+        );
 
         manual = found;
 
@@ -571,9 +593,11 @@ fn wanted(
     work: &Work,
     options: &Options,
     migrations: &[&'static Migration],
+    program: &moved::Program,
+    dirs: &mut ModuleDirs,
     cache: &mut TokenCache,
 ) -> BTreeSet<PathBuf> {
-    let (edits, _) = detect(work, &[], options, migrations, cache);
+    let (edits, _) = detect(work, &[], options, migrations, (program, dirs), cache);
     let mut wanted: BTreeSet<PathBuf> = edits.into_keys().collect();
 
     for (path, (_, text)) in &work.texts {
@@ -592,12 +616,125 @@ fn wanted(
     wanted
 }
 
+/// Where each file's `#import "Name"` looks, as far as a migration asks: its `modules` folder,
+/// those of the main files, the import path of the project and the standard library.
+#[derive(Default)]
+struct ModuleDirs {
+    files: BTreeMap<PathBuf, Vec<PathBuf>>,
+}
+
+impl ModuleDirs {
+    fn of(&mut self, path: &Path, text: &str, options: &Options) -> &[PathBuf] {
+        self.files.entry(path.to_path_buf()).or_insert_with(|| {
+            // The `modules` folder beside the main file: the file's own folder, or a folder the
+            // run was pointed at.
+            let main_dirs = options.paths.iter().map(|p| {
+                if p.is_dir() {
+                    p.clone()
+                } else {
+                    p.parent().map_or_default(Path::to_path_buf)
+                }
+            });
+            let mut dirs: Vec<PathBuf> = path
+                .parent()
+                .map(Path::to_path_buf)
+                .into_iter()
+                .chain(main_dirs)
+                .map(|dir| dir.join("modules"))
+                .chain(options.import_dirs.iter().cloned())
+                .chain([options.stdlib.clone()])
+                .collect();
+
+            // Reading the project's configuration costs more: only a file with an import that
+            // could be rewritten needs it.
+            if jaic::moved_modules::MOVED_MODULES
+                .iter()
+                .any(|m| text.contains(&format!("\"{}\"", m.from)))
+            {
+                dirs.extend(crate::driver::root_import_paths(options, path));
+            }
+
+            dirs
+        })
+    }
+}
+
+/// What every file of `work` imports and declares.
+fn read_program(
+    work: &Work,
+    options: &Options,
+    dirs: &mut ModuleDirs,
+    cache: &mut TokenCache,
+) -> moved::Program {
+    let mut program = moved::Program::default();
+    let nothing = moved::Program::default();
+
+    for (path, (_, text)) in &work.texts {
+        program.read(&Source {
+            path,
+            text,
+            tokens: cache.tokens(path, text),
+            module_dirs: dirs.of(path, text, options),
+            program: &nothing,
+        });
+    }
+
+    program
+}
+
+/// Rewrite the imports of moved modules; the files that changed.
+fn move_imports(
+    work: &mut Work,
+    options: &Options,
+    program: &moved::Program,
+    dirs: &mut ModuleDirs,
+    cache: &mut TokenCache,
+) -> BTreeSet<PathBuf> {
+    let mut edits = Edits::new();
+
+    for (path, (_, text)) in &work.texts {
+        let source = Source {
+            path,
+            text,
+            tokens: cache.tokens(path, text),
+            module_dirs: dirs.of(path, text, options),
+            program,
+        };
+
+        for answer in moved::import_edits(&source) {
+            if let Answer::Edit {
+                start,
+                end,
+                text,
+            } = answer
+            {
+                let edit = Edit {
+                    start,
+                    end,
+                    text,
+                };
+
+                edits
+                    .entry(path.clone())
+                    .or_default()
+                    .push((edit, moved::MOVED_MODULES.name));
+            }
+        }
+    }
+
+    let changed = edits.keys().cloned().collect();
+
+    work.apply(edits);
+    changed
+}
+
 /// What `migrations` want to change in the files of `work`, and what they can only point out.
 fn detect(
     work: &Work,
     errors: &[CompileError],
     options: &Options,
     migrations: &[&'static Migration],
+    (program, dirs): (&moved::Program, &mut ModuleDirs),
     cache: &mut TokenCache,
 ) -> (Edits, Vec<Manual>) {
     let mut edits = Edits::new();
@@ -605,29 +742,12 @@ fn detect(
 
     for (path, (_, text)) in &work.texts {
         let tokens = cache.tokens(path, text);
-        // The `modules` folder beside the main file: the file's own folder, or a folder the
-        // run was pointed at.
-        let main_dirs = options.paths.iter().map(|p| {
-            if p.is_dir() {
-                p.clone()
-            } else {
-                p.parent().map_or_default(Path::to_path_buf)
-            }
-        });
-        let module_dirs: Vec<PathBuf> = path
-            .parent()
-            .map(Path::to_path_buf)
-            .into_iter()
-            .chain(main_dirs)
-            .map(|dir| dir.join("modules"))
-            .chain(options.import_dirs.iter().cloned())
-            .chain([options.stdlib.clone()])
-            .collect();
         let source = Source {
             path,
             text,
             tokens,
-            module_dirs: &module_dirs,
+            module_dirs: dirs.of(path, text, options),
+            program,
         };
 
         for m in migrations {

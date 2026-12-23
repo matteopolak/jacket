@@ -89,7 +89,7 @@ fn migrate(args: &MigrateArgs, cwd: &Path) -> Result<ExitCode, String> {
         source: None,
         paths,
         import_dirs: Vec::new(),
-        stdlib: jaic::canonicalize(&stdlib).unwrap_or(stdlib),
+        stdlib: jaic::canonicalize(&stdlib).unwrap_or_else(|_| stdlib.clone()),
         config,
         jobs: 0,
         verbose: false,
@@ -113,6 +113,7 @@ fn migrate(args: &MigrateArgs, cwd: &Path) -> Result<ExitCode, String> {
     );
 
     show(&plan, cwd)?;
+    unbuilt_libraries(&plan, &start, &stdlib);
     let status = if plan.rejected.is_empty() {
         ExitCode::SUCCESS
     } else {
@@ -157,6 +158,67 @@ fn migrate(args: &MigrateArgs, cwd: &Path) -> Result<ExitCode, String> {
         ),
     );
     Ok(status)
+}
+
+/// A rewritten import can name a library jacket builds, which nothing has built yet when the
+/// installation does not ship it: say what builds it.
+fn unbuilt_libraries(plan: &Plan, start: &Path, stdlib: &Path) {
+    const FOLDER: &str = "Extensions/Bindings/";
+
+    let target = jaic::sema::Options::host().target();
+    let built = crate::project::load(start)
+        .ok()
+        .flatten()
+        .and_then(|loaded| {
+            jacket_config::packages::dependency_roots(
+                &jacket_config::Disk,
+                loaded.dir(),
+                &loaded.config,
+            )
+            .ok()
+        });
+    let dirs: Vec<PathBuf> = jaic::project::shipped_bindings_dir(stdlib, target)
+        .into_iter()
+        .chain(
+            built
+                .iter()
+                .flat_map(|roots| roots.bindings.built.iter())
+                .filter(|(platform, _)| {
+                    Some(platform.as_str()) == target.bindings_platform().as_deref()
+                })
+                .map(|(_, dir)| dir.clone()),
+        )
+        .collect();
+    let mut missing: Vec<&str> = jaic::moved_modules::MOVED_MODULES
+        .iter()
+        .filter_map(|row| row.to.strip_prefix(FOLDER))
+        .filter(|library| {
+            let import = format!("\"{FOLDER}{library}\"");
+
+            plan.files
+                .iter()
+                .any(|file| file.after.contains(&import) && !file.before.contains(&import))
+                && !dirs
+                    .iter()
+                    .any(|dir| dir.join(FOLDER).join(library).join("module.jai").is_file())
+        })
+        .collect();
+
+    if missing.is_empty() {
+        return;
+    }
+
+    missing.sort_unstable();
+    eprintln!(
+        "{}",
+        Style::stderr().tagged(
+            "help",
+            &format!(
+                "jacket builds {}: run `jacket dep sync` before the next build",
+                missing.join(" and ")
+            )
+        )
+    );
 }
 
 /// The closing line: a failure when a migration was rejected, else `text`.
