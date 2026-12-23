@@ -38,7 +38,7 @@ A call is resolved by trying each candidate and choosing the candidate that matc
 
 Resolution starts from the declaration that the lookup has already found, which lies in the nearest scope. The search then covers every scope visible from the call, so a module whose declarations are visible from the call can contribute overloads.[41][42][43]
 
-A call is rejected when the overloads it could use are declared later in its own scope. An error is reported when collection encounters a later-declared overload that may not have been meant.[44][45]
+In an imperative scope, such as a procedure body, a call is rejected when it can already use one overload and another is declared later in that body. Overloads that are all declared below the call are an ordinary forward reference, and at file scope the order of declarations does not matter. An error is reported when collection encounters a later-declared overload that may not have been meant.[44][45]
 
 ### Candidate checking
 

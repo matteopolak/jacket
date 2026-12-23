@@ -127,7 +127,28 @@ shadowing :: () -> string {
     return join_two(shadow("x"), shadow(1));
 }
 
+// At file scope the order does not matter, and in a body a single procedure may be called
+// before its declaration.
+ordered :: (x: float) -> int {
+    return 1;
+}
+
+call_ordered :: () -> int {
+    return ordered(1);
+}
+
+ordered :: (x: int) -> int {
+    return 2;
+}
+
 main :: () {
+    assert(call_ordered() == 2);
+    assert(declared_below() == 3);
+
+    declared_below :: () -> int {
+        return 3;
+    }
+
     // Overloaded procedures.
     assert(kind(1) == "int" && kind(1.5) == "float" && kind("s") == "string", "by argument type");
     assert(kind(true, false) == "two bools", "by argument count");

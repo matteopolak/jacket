@@ -238,6 +238,50 @@ raw_enum! {
 }
 
 impl Compiler {
+    /// In a procedure body, a call may not see one overload while a further one of its name is
+    /// declared later in that body: the later one would change what the call above it means.
+    /// Procedures that are all declared below the call are an ordinary forward reference, and at
+    /// file scope order does not matter.
+    fn reject_later_overload(&mut self, f: &FnCtx, procs: &[ProcId], call: Span) -> Result<()> {
+        let Some(body) = f.proc.and_then(|id| self.proc(id).lit.body_span()) else {
+            return Ok(());
+        };
+        let is_later = |decl: Span| {
+            decl.file == call.file
+                && body.file == call.file
+                && body.start <= call.start
+                && call.start < decl.start
+                && decl.end <= body.end
+        };
+        let Some(later) = procs.iter().find(|&&p| is_later(self.proc(p).span)) else {
+            return Ok(());
+        };
+        let info = self.proc(*later);
+        let (decl, home, name) = (info.span, info.scope, info.name);
+
+        let seen_already = procs.iter().any(|&p| !is_later(self.proc(p).span))
+            || match self.scope(home).parent {
+                Some(up) => self.lookup(up, name).is_ok_and(|found| !found.is_empty()),
+                None => false,
+            };
+
+        if !seen_already {
+            return Ok(());
+        }
+
+        Err(Box::new(
+            Diagnostic::new(
+                Code::CallBeforeLaterOverload,
+                call,
+                format!(
+                    "`{name}` is called before an overload of it that this body declares later"
+                ),
+            )
+            .with_note(decl, "the later overload")
+            .with_help("move the declaration above the call"),
+        ))
+    }
+
     /// Checks the call `callee(args)`, emits it into `f` and returns its result. `expected` is the type the context wants, if known.
     ///
     /// A call with `,,` arguments runs with a modified copy of the context. A type as the callee fails with `CallCannotType`, except a polymorphic struct's name, which instantiates it.
@@ -271,6 +315,8 @@ impl Compiler {
             Operand::Builtin(b) => self.check_builtin(f, scope, b, args, expected, span),
             Operand::PolyStruct(ps) => self.instantiate_poly_call(scope, ps, args, span),
             Operand::Procs(procs) => {
+                self.reject_later_overload(f, &procs, callee.span)?;
+
                 let interpolated = self.expand_interpolation(&procs, args, span)?;
                 let args = interpolated.as_deref().unwrap_or(args);
                 let spelled = self.bare_member_args(scope, &procs, args)?;

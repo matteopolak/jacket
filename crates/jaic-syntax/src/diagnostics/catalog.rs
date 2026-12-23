@@ -756,6 +756,8 @@ catalog! {
             "`<…>` is not a library";
         ProcNotAllControl = "proc-not-all-control", Warning,
             "not all control paths return a value";
+        CallBeforeLaterOverload = "call-before-later-overload", Error,
+            "`<name>` is called before an overload of it that this body declares later";
         CodeTypedTakesExpression = "code-typed-takes-expression", Error,
             "`#code,typed` takes an expression, not a statement or a block";
         CodeNullHasNoType = "code-null-has-no-type", Error,

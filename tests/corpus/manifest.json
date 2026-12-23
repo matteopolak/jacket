@@ -4703,6 +4703,20 @@
         "check": "`#code,typed` takes an expression, not a statement or a block",
         "code": "code-typed-takes-expression"
       }
+    },
+    {
+      "id": "call-before-later-overload",
+      "source": "negative/call-before-later-overload.jai",
+      "sha256": "8f3954453feb7fe5fe9f9c0ba137bdf750d422eae3775907a17b6608bfd761eb",
+      "suite": "negative",
+      "feature": "overload order in a body",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`f` is called before an overload of it that this body declares later",
+        "code": "call-before-later-overload"
+      }
     }
   ]
 }
