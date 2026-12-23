@@ -7,7 +7,7 @@ use std::sync::Arc;
 use super::module_rank::ModuleRanking;
 use super::name_caches::DeclaringKey;
 use super::scope::{ScopeId, UsingEntry};
-use super::stdlib_index::{StdlibIndex, StdlibView};
+use super::stdlib_index::{StdlibIndex, StdlibView, Wanted};
 use super::{Compiler, ModuleId, Sym, TypeId};
 use crate::ast::{Expr, ExprKind, StmtKind};
 use crate::diagnostics::Diagnostic;
@@ -20,6 +20,9 @@ use crate::source::{Applicability, FileId, ImportSuggestion, Span, Suggestion};
 
 /// The most modules an unknown name's help offers to import.
 const MAX_IMPORTS: usize = 4;
+
+/// How many names a compile searches the standard library for before it makes the whole index.
+const MAX_SEARCHES: u32 = 4;
 
 /// Whether `code`, parsed as top-level Jai, declares `name`.
 fn code_declares(code: &[u8], name: &str) -> bool {
@@ -346,7 +349,7 @@ impl Compiler {
             return found.clone();
         }
 
-        let found = match self.stdlib_view() {
+        let found = match self.stdlib_view_for(Wanted::Operator(text)) {
             Some(view) => {
                 let modules = view.modules_exporting_operator(text, &names, &homes);
                 self.ranked_imports(&view, Vec::new(), modules)
@@ -366,7 +369,7 @@ impl Compiler {
             return Vec::new();
         }
 
-        let Some(view) = self.stdlib_view() else {
+        let Some(view) = self.stdlib_view_for(Wanted::Name(name)) else {
             return Vec::new();
         };
         let named = if view.has_module(name) {
@@ -424,18 +427,41 @@ impl Compiler {
             return view.clone();
         }
 
-        let view = self.options.stdlib_root().map(|stdlib| {
-            let index = StdlibIndex::shared(&*self.src.fs, stdlib);
-
-            Arc::new(StdlibView::new(
-                index,
-                self.options.preload().as_deref(),
-                &*self.src.fs,
-            ))
-        });
+        let view = self
+            .options
+            .stdlib_root()
+            .map(|stdlib| self.view_of(StdlibIndex::shared(&*self.src.fs, stdlib)));
 
         *self.caches.stdlib_view.borrow_mut() = Some(view.clone());
         view
+    }
+
+    fn view_of(&self, index: Arc<StdlibIndex>) -> Arc<StdlibView> {
+        Arc::new(StdlibView::new(
+            index,
+            self.options.preload().as_deref(),
+            &*self.src.fs,
+        ))
+    }
+
+    /// The standard library's index for one question. Making the whole index costs several
+    /// searches for one name, so a compile that has none searches for the first few names it is
+    /// asked for. A file system with an epoch for the library belongs to a server, which keeps
+    /// the index for its next compiles.
+    fn stdlib_view_for(&self, wanted: Wanted<'_>) -> Option<Arc<StdlibView>> {
+        let searches = self.caches.stdlib_searches.get();
+
+        if self.caches.stdlib_view.borrow().is_some()
+            || searches == MAX_SEARCHES
+            || self.src.fs.stdlib_epoch().is_some()
+        {
+            return self.stdlib_view();
+        }
+
+        let stdlib = self.options.stdlib_root()?;
+
+        self.caches.stdlib_searches.set(searches + 1);
+        Some(self.view_of(Arc::new(StdlibIndex::search(&*self.src.fs, stdlib, wanted))))
     }
 
     /// How often the program's own files import each module.

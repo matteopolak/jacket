@@ -5,6 +5,7 @@
 //! The index is keyed by the stdlib folder and valid while the `FileSystem::stamp` of every
 //! path it was built from is unchanged, so editing a stdlib file (or adding one) builds a new
 //! one. A file system without stamps gets an index of its own for each compile.
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -54,6 +55,52 @@ enum Parsed {
     Unparsed,
     Unreadable,
 }
+
+/// What an index is asked for.
+#[derive(Clone, Copy)]
+pub(super) enum Wanted<'a> {
+    Everything,
+    Name(&'a str),
+    Operator(&'a str),
+}
+
+impl Wanted<'_> {
+    /// Whether `text` can declare it.
+    fn may_be_in(self, text: &str) -> bool {
+        match self {
+            Wanted::Everything => true,
+            Wanted::Name(name) => text.contains(name),
+            Wanted::Operator(op) => text.contains("operator") && text.contains(op),
+        }
+    }
+
+    fn is_name(self, name: &str) -> bool {
+        match self {
+            Wanted::Everything => true,
+            Wanted::Name(wanted) => wanted == name,
+            Wanted::Operator(_) => false,
+        }
+    }
+
+    fn is_operator(self, op: &str) -> bool {
+        match self {
+            Wanted::Everything => true,
+            Wanted::Name(_) => false,
+            Wanted::Operator(wanted) => wanted == op,
+        }
+    }
+}
+
+/// A file of module `module` with an `#import` in it, whose imports were not read.
+struct Importing {
+    module: usize,
+    path: PathBuf,
+    /// The names its imports can have (`import_names`), when that shows without lexing it.
+    names: Option<Vec<String>>,
+}
+
+/// The indexes kept for the compiles after the one that built them, by standard library folder.
+static KEPT_INDEXES: Mutex<Vec<(PathBuf, Arc<StdlibIndex>)>> = Mutex::new(Vec::new());
 
 /// `StdlibIndex::epoch` of an index built for no epoch.
 const NO_EPOCH: u64 = 0;
@@ -188,7 +235,6 @@ impl StdlibIndex {
     /// The index of the standard library under `stdlib`: one that is kept from an earlier
     /// compile when nothing it was built from changed, else a new one.
     pub(super) fn shared(fs: &dyn FileSystem, stdlib: &Path) -> Arc<Self> {
-        static KEPT_INDEXES: Mutex<Vec<(PathBuf, Arc<StdlibIndex>)>> = Mutex::new(Vec::new());
         let candidates: Vec<Arc<Self>> =
             crate::placement::lock(&KEPT_INDEXES).map_or_default(|kept| {
                 kept.iter()
@@ -223,8 +269,8 @@ impl StdlibIndex {
         // Kept for the compiles after this one: not made among this compile's blocks.
         let built = crate::placement::long_lived(|| {
             let mut built = match &quiet {
-                Some(quiet) => Self::build(&**quiet, stdlib),
-                None => Self::build(fs, stdlib),
+                Some(quiet) => Self::build(&**quiet, stdlib, Wanted::Everything),
+                None => Self::build(fs, stdlib, Wanted::Everything),
             };
 
             built.epoch = AtomicU64::new(epoch.unwrap_or(NO_EPOCH));
@@ -256,7 +302,13 @@ impl StdlibIndex {
         })
     }
 
-    fn build(fs: &dyn FileSystem, stdlib: &Path) -> Self {
+    /// An index that answers for `wanted` only, as one of the whole library would. It lexes and
+    /// parses the files that can matter to the answer, and searches the text of the others.
+    pub(super) fn search(fs: &dyn FileSystem, stdlib: &Path, wanted: Wanted<'_>) -> Self {
+        Self::build(fs, stdlib, wanted)
+    }
+
+    fn build(fs: &dyn FileSystem, stdlib: &Path, wanted: Wanted<'_>) -> Self {
         let _named = crate::progress::work("indexing the standard library");
         let recorder = Recorder::new(fs);
         let listed = modules_under(&recorder, stdlib, "")
@@ -277,13 +329,13 @@ impl StdlibIndex {
             operators: HashMap::default(),
             importers: crate::placement::mutex(HashMap::default()),
         };
+        let mut importing: Vec<Importing> = Vec::new();
 
         for (name, is_dir) in listed {
-            let (entry, files) = if is_dir {
+            let (entry, mut files) = if is_dir {
                 let mut files = Vec::new();
 
                 module_files(&recorder, &stdlib.join(&name), &mut files, 0);
-                reexported_files(&recorder, stdlib, &mut files);
                 (crate::paths::module_entry(&stdlib.join(&name)), files)
             } else {
                 let entry = stdlib.join(format!("{name}.jai"));
@@ -291,15 +343,36 @@ impl StdlibIndex {
             };
             let module = index.modules.len();
             let mut imports = Vec::new();
+            let mut reexported: HashSet<String> = HashSet::default();
+            let mut next = 0;
 
-            for path in files {
+            while let Some(path) = files.get(next).cloned() {
+                next += 1;
+
                 let Some(bytes) = recorder.read(&path) else {
                     continue;
                 };
-                let text = String::from_utf8_lossy(&bytes);
+                let text = text_of(&bytes);
 
-                imports.extend(imported_modules(&text));
-                index.add_file(module, path, &text);
+                if text.contains("#import") {
+                    if is_dir {
+                        add_reexported(&recorder, stdlib, &text, &mut reexported, &mut files);
+                    }
+
+                    if matches!(wanted, Wanted::Everything) {
+                        imports.extend(imported_modules(&text));
+                    } else {
+                        importing.push(Importing {
+                            module,
+                            path: path.clone(),
+                            names: import_names(&text),
+                        });
+                    }
+                }
+
+                if wanted.may_be_in(&text) {
+                    index.add_file(module, path, &text, wanted);
+                }
             }
 
             index.by_name.entry(name.clone()).or_default().push(module);
@@ -312,10 +385,63 @@ impl StdlibIndex {
 
         index.deps = recorder.finish();
         index.declaring.finish();
+        index.read_imports(fs, &importing, wanted);
         index
     }
 
-    fn add_file(&mut self, module: usize, path: PathBuf, text: &str) {
+    /// Which modules import each of those that declare `wanted`, which is all their order in the
+    /// answer rests on.
+    fn read_imports(&mut self, fs: &dyn FileSystem, files: &[Importing], wanted: Wanted<'_>) {
+        let mut declaring: Vec<usize> = match wanted {
+            Wanted::Everything => return,
+            Wanted::Name(name) => self
+                .declaring
+                .files(name)
+                .map(|file| self.files[file].module)
+                .collect(),
+            Wanted::Operator(op) => self
+                .operators
+                .get(op)
+                .into_iter()
+                .flatten()
+                .map(|(module, _)| *module)
+                .collect(),
+        };
+
+        declaring.sort_unstable();
+        declaring.dedup();
+
+        // One module needs no order.
+        if declaring.len() < 2 {
+            return;
+        }
+
+        let mut read: HashMap<&Path, Vec<String>> = HashMap::default();
+
+        for module in declaring {
+            let name = self.modules[module].name.clone();
+
+            for file in files {
+                let known = &self.modules[file.module].imports;
+
+                if known.contains(&name) || file.names.as_ref().is_some_and(|n| !n.contains(&name))
+                {
+                    continue;
+                }
+
+                let imports = read.entry(&file.path).or_insert_with(|| {
+                    fs.read(&file.path)
+                        .map_or_else(Vec::new, |bytes| imported_modules(&text_of(&bytes)))
+                });
+
+                if imports.contains(&name) {
+                    self.modules[file.module].imports.push(name.clone());
+                }
+            }
+        }
+    }
+
+    fn add_file(&mut self, module: usize, path: PathBuf, text: &str, wanted: Wanted<'_>) {
         let file = self.files.len();
         let mut names: Vec<&str> = Vec::new();
         let mut ops: Vec<&str> = Vec::new();
@@ -323,7 +449,8 @@ impl StdlibIndex {
         eligible_lines(text, |line| {
             let end = line.find(|c: char| !is_name_char(c)).unwrap_or(line.len());
 
-            if end > 0 && line[end..].trim_start().starts_with(':') {
+            if end > 0 && wanted.is_name(&line[..end]) && line[end..].trim_start().starts_with(':')
+            {
                 names.push(&line[..end]);
             }
 
@@ -338,6 +465,7 @@ impl StdlibIndex {
             self.declaring.add(name, file);
         }
 
+        ops.retain(|op| wanted.is_operator(op));
         ops.sort_unstable();
         ops.dedup();
 
@@ -368,7 +496,7 @@ impl StdlibIndex {
         let entry = &self.files[file];
         let parsed = entry.parsed.get_or_init(|| match fs.read(&entry.path) {
             None => Parsed::Unreadable,
-            Some(bytes) => match exported_names(&String::from_utf8_lossy(&bytes)) {
+            Some(bytes) => match exported_names(&text_of(&bytes)) {
                 Some(names) => Parsed::Names(names),
                 None => Parsed::Unparsed,
             },
@@ -469,34 +597,33 @@ pub(super) fn modules_under(
         .collect()
 }
 
-/// Adds to `files`, the files of a module, those of the private modules it re-exports with
-/// `using Name :: #import "internal/...";` (and of the ones those re-export): an import of the
-/// module names what they declare.
-fn reexported_files(fs: &dyn FileSystem, stdlib: &Path, files: &mut Vec<PathBuf>) {
-    let mut seen: HashSet<String> = HashSet::default();
-    let mut next = 0;
+/// Adds to `files`, the files of a module, those of the private modules that `text`, one of them,
+/// re-exports with `using Name :: #import "internal/...";`: an import of the module names what they
+/// declare. `seen` holds the private modules added already.
+fn add_reexported(
+    fs: &dyn FileSystem,
+    stdlib: &Path,
+    text: &str,
+    seen: &mut HashSet<String>,
+    files: &mut Vec<PathBuf>,
+) {
+    if !text.contains("#import \"internal/") {
+        return;
+    }
 
-    while let Some(path) = files.get(next).cloned() {
-        next += 1;
-
-        let Some(bytes) = fs.read(&path) else {
+    for line in text.lines() {
+        let Some(rest) = line.trim_start().strip_prefix("using ") else {
+            continue;
+        };
+        let Some((_, quoted)) = rest.split_once("#import \"") else {
+            continue;
+        };
+        let Some((name, _)) = quoted.split_once('"') else {
             continue;
         };
 
-        for line in String::from_utf8_lossy(&bytes).lines() {
-            let Some(rest) = line.trim_start().strip_prefix("using ") else {
-                continue;
-            };
-            let Some((_, quoted)) = rest.split_once("#import \"") else {
-                continue;
-            };
-            let Some((name, _)) = quoted.split_once('"') else {
-                continue;
-            };
-
-            if name.starts_with("internal/") && seen.insert(name.to_string()) {
-                module_files(fs, &stdlib.join(name), files, 0);
-            }
+        if name.starts_with("internal/") && seen.insert(name.to_string()) {
+            module_files(fs, &stdlib.join(name), files, 0);
         }
     }
 }
@@ -698,6 +825,44 @@ fn exported_names(text: &str) -> Option<HashSet<String>> {
     Some(names)
 }
 
+/// `bytes` as text. Checking it whole first is several times faster than replacing what is not
+/// UTF-8 piece by piece, and all of the library is.
+fn text_of(bytes: &[u8]) -> Cow<'_, str> {
+    std::str::from_utf8(bytes).map_or_else(|_| String::from_utf8_lossy(bytes), Cow::Borrowed)
+}
+
+/// Every name that an `#import` of `text` can have, those in comments and strings included.
+/// `None` when one is not written `#import "Name"` or `#import,word "Name"`.
+fn import_names(text: &str) -> Option<Vec<String>> {
+    let mut names: Vec<String> = Vec::new();
+
+    // Looking for one character is several times faster than for a word.
+    for (at, _) in text.match_indices('#') {
+        let Some(mut rest) = text[at..].strip_prefix("#import") else {
+            continue;
+        };
+
+        while let Some(flag) = rest.strip_prefix(',') {
+            rest = flag.trim_start_matches(is_name_char);
+        }
+
+        let (name, _) = rest
+            .trim_start_matches([' ', '\t'])
+            .strip_prefix('"')?
+            .split_once('"')?;
+
+        if name.contains('\\') {
+            return None;
+        }
+
+        if !names.iter().any(|n| n == name) {
+            names.push(name.to_string());
+        }
+    }
+
+    Some(names)
+}
+
 /// The modules `#import "Name"` names in `text`, found from its tokens.
 fn imported_modules(text: &str) -> Vec<String> {
     if !text.contains("#import") {
@@ -718,3 +883,6 @@ fn imported_modules(text: &str) -> Vec<String> {
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests;
