@@ -1,0 +1,114 @@
+# Metal, read from the C++ headers Apple publishes for it. docs/tools/recipes.md describes the format.
+description = "Apple's GPU API"
+module = "Metal"
+default = "27.0.1"
+systems = ["macos", "ios"]
+
+[source]
+repository = "https://github.com/apple/metal-cpp"
+tag = "release/metal-cpp_macOS{version}_iOS{version}"
+url = "https://github.com/apple/metal-cpp/archive/refs/tags/{tag}.tar.gz"
+root = "metal-cpp-release-metal-cpp_macOS{version}_iOS{version}"
+license = ["LICENSE.txt"]
+
+# Tested versions and the sha256 of their source archives.
+[versions]
+"12" = "c7334d0cc4c46eae5b0133391ecdb4ab88b63e0ef551f3e1ed8831ad646082be"
+"13" = "c7283eb783e08f22452f1ad7954cc2d0a0aadae81cc42c3d7d73cdea05f13443"
+"13.3" = "f386bafc2e50d79ec0bc3e9a9ef6e145d733c666d4c8af462926230e0d94d2c6"
+"14" = "0d5a37a67eb6d95ade687a09f29886b39dd722a976a3d0fae45b122491aab986"
+"14.2" = "2b3326b8281d6bc7d9a76b4afb1df2b29e3c90554b86c7ad2335f33ecba0eb25"
+"15" = "1d0dbca9d955a32dc16784c78af840bfd0dd7d26e23582504ef681d656fc1ef9"
+"15.2" = "a8bde211d0e32b5e22ed218cb1be2207e87544907d28bb6de905498900b80548"
+"26" = "afe8ac84e227e1e77de0f20164c4eaecb13e39d2dd10a084a52292a9bc2e9475"
+"26.4" = "65a1a2ec3490eac7c5fa16039e1f92471ed24c1912109b0c9591850e74d0c790"
+"27" = "12c5dc033b49e8541216605cd08f4706ffc94b659cb1e1a9ea98cca9c784e037"
+"27.0.1" = "3a2f456c5373748e1b8de0896d1dbe53d6e0a1d3b8b9e5235c1a8abae6f373f5"
+
+[bindings]
+headers = ["Metal/Metal.hpp", "QuartzCore/QuartzCore.hpp"]
+includes = ["."]
+library = "Metal"
+system-library = "Metal"
+imports = ["Objective_C"]
+cplusplus = true
+typed-enums = true
+# `MTL::Device` is a C++ class that sends messages to the Objective-C object `MTLDevice` declares.
+namespace-prefixes = [["MTL", "MTL"], ["MTL4", "MTL4"], ["CA", "CA"], ["NS", "NS"]]
+objc-message-wrappers = true
+# The C++ class of the layer derives from the root class.
+objc-superclasses = [["CAMetalLayer", "CALayer"]]
+# The C++ headers pack records that Metal's own do not.
+align-packed-records = true
+# The definitions of the class and selector names.
+defines = ["NS_PRIVATE_IMPLEMENTATION", "MTL_PRIVATE_IMPLEMENTATION", "CA_PRIVATE_IMPLEMENTATION"]
+omit = ["MTLPrivate", "MTL4Private", "CAPrivate"]
+# `Objective_C` has Foundation's types.
+shared-headers = ["/foundation/"]
+preamble = """
+Block :: *Objective_C_Block_Basic;
+CFTimeInterval :: float64;
+CGColorSpace :: struct {};
+CGColorSpaceRef :: *CGColorSpace;
+IOSurface :: struct {};
+IOSurfaceRef :: *IOSurface;
+kern_return_t :: s32;
+task_id_token_t :: u32;
+NSFastEnumeration :: struct {}
+"""
+
+# The headers take little from the SDK and the C++ library, so they are read without either.
+[bindings.system-headers]
+file = "metal.system.h"
+names = [
+    "CoreFoundation/CoreFoundation.h",
+    "CoreGraphics/CGColorSpace.h",
+    "CoreGraphics/CGGeometry.h",
+    "IOSurface/IOSurfaceRef.h",
+    "TargetConditionals.h",
+    "cstddef",
+    "cstdint",
+    "dispatch/dispatch.h",
+    "dlfcn.h",
+    "functional",
+    "mach/mach.h",
+    "objc/message.h",
+    "objc/runtime.h",
+    "type_traits",
+]
+
+# The tag names the iOS release of the same year, whose number was another one before 26.
+[[when]]
+versions = "=12"
+source.tag = "release/metal-cpp_macOS{version}_iOS15"
+source.root = "metal-cpp-release-metal-cpp_macOS{version}_iOS15"
+
+[[when]]
+versions = "=13"
+source.tag = "release/metal-cpp_macOS{version}_iOS16"
+source.root = "metal-cpp-release-metal-cpp_macOS{version}_iOS16"
+
+[[when]]
+versions = "=13.3"
+source.tag = "release/metal-cpp_macOS{version}_iOS16.4"
+source.root = "metal-cpp-release-metal-cpp_macOS{version}_iOS16.4"
+
+[[when]]
+versions = "=14"
+source.tag = "release/metal-cpp_macOS{version}_iOS17"
+source.root = "metal-cpp-release-metal-cpp_macOS{version}_iOS17"
+
+[[when]]
+versions = "=14.2"
+source.tag = "release/metal-cpp_macOS{version}_iOS17.2"
+source.root = "metal-cpp-release-metal-cpp_macOS{version}_iOS17.2"
+
+[[when]]
+versions = "=15"
+source.tag = "release/metal-cpp_macOS{version}_iOS18"
+source.root = "metal-cpp-release-metal-cpp_macOS{version}_iOS18"
+
+[[when]]
+versions = "=15.2"
+source.tag = "release/metal-cpp_macOS{version}_iOS18.2"
+source.root = "metal-cpp-release-metal-cpp_macOS{version}_iOS18.2"

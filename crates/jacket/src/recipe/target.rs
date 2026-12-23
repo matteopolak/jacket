@@ -276,6 +276,40 @@ pub(super) fn headers(
     })
 }
 
+/// How `target`'s headers are read when a recipe has its own in `folder`, which needs no SDK.
+pub(super) fn own_headers(target: Target, folder: &Path) -> Headers {
+    Headers {
+        args: vec![
+            format!("--target={target}"),
+            "-nostdinc".into(),
+            "-nostdinc++".into(),
+        ],
+        include: vec![text(folder)],
+    }
+}
+
+/// The targets of `system` that a release has declarations for when they are read and written the
+/// same on every machine.
+pub(super) fn targets(system: System) -> Vec<Target> {
+    let triples: &[&str] = match system {
+        System::Macos => &["aarch64-apple-macosx", "x86_64-apple-macosx"],
+        System::Ios => &[
+            "aarch64-apple-ios",
+            "aarch64-apple-ios-simulator",
+            "x86_64-apple-ios-simulator",
+        ],
+        System::Linux => &["aarch64-unknown-linux-gnu", "x86_64-unknown-linux-gnu"],
+        System::Windows => &["aarch64-pc-windows-msvc", "x86_64-pc-windows-msvc"],
+        System::Android => &["aarch64-linux-android", "x86_64-linux-android"],
+        System::Wasm => &["wasm32-unknown-unknown", "wasm64-unknown-unknown"],
+    };
+
+    triples
+        .iter()
+        .filter_map(|t| Target::parse(t).ok())
+        .collect()
+}
+
 /// A lookup of this machine that knows its LLVM installs.
 pub(super) fn lookup() -> Lookup<'static> {
     Lookup::new(&ThisMachine)

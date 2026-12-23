@@ -143,25 +143,18 @@ impl Cache {
         })?;
         let libclang = find_libclang()?;
         let overrides = Overrides::from_env();
-        let headers = target::headers(&libclang, target, &overrides, &self.root)?;
-        let compilers = if native {
-            Compilers::find(system)?
+        let headers = if resolved.system_headers.is_empty() {
+            target::headers(&libclang, target, &overrides, &self.root)?
         } else {
-            target::cross_compilers(target, &headers, &overrides)?
+            target::own_headers(target, &self.system_headers(&resolved)?)
         };
-        // CMake asks for both of its languages' compilers itself.
-        let cpp = resolved.build.units.iter().any(|unit| is_cxx(unit));
-        let mut compiler = compilers.version(cpp)?;
-        let cmake = resolved
-            .build
-            .cmake
-            .as_ref()
-            .map(|_| cmake::Tool::find(&compilers))
-            .transpose()?;
-
-        if let Some(tool) = &cmake {
-            compiler.push_str(&tool.version);
-        }
+        let builder = if resolved.binds_system_library() {
+            None
+        } else {
+            Some(Builder::find(
+                &resolved, system, target, native, &headers, &overrides,
+            )?)
+        };
 
         let headers_compiler = format!(
             "{}{}\n{}",
@@ -173,7 +166,7 @@ impl Cache {
             source: &source.sha256,
             generator: &generator,
             target: &platform,
-            compiler: &compiler,
+            compiler: builder.as_ref().map_or("", |b| &b.version),
             headers_compiler: &headers_compiler,
         });
         let parent = self
@@ -209,6 +202,73 @@ impl Cache {
         generate(
             &resolved, system, &source, tools, &libclang, &headers, &module,
         )?;
+
+        if let Some(builder) = &builder {
+            builder.build(&resolved, &source, &module)?;
+        }
+
+        finish(&resolved, &source, &module)?;
+        publish(staging.path(), &dir)?;
+
+        Ok(Built {
+            dir,
+            reused: false,
+        })
+    }
+}
+
+/// The programs that compile a recipe's library for one target.
+struct Builder {
+    compilers: Compilers,
+    cmake: Option<cmake::Tool>,
+    /// What they say their versions are.
+    version: String,
+    system: System,
+    target: Target,
+    native: bool,
+}
+
+impl Builder {
+    fn find(
+        resolved: &Resolved,
+        system: System,
+        target: Target,
+        native: bool,
+        headers: &Headers,
+        overrides: &Overrides,
+    ) -> Result<Builder, String> {
+        let compilers = if native {
+            Compilers::find(system)?
+        } else {
+            target::cross_compilers(target, headers, overrides)?
+        };
+        // CMake asks for both of its languages' compilers itself.
+        let cpp = resolved.build.units.iter().any(|unit| is_cxx(unit));
+        let mut version = compilers.version(cpp)?;
+        let cmake = resolved
+            .build
+            .cmake
+            .as_ref()
+            .map(|_| cmake::Tool::find(&compilers))
+            .transpose()?;
+
+        if let Some(tool) = &cmake {
+            version.push_str(&tool.version);
+        }
+
+        Ok(Builder {
+            compilers,
+            cmake,
+            version,
+            system,
+            target,
+            native,
+        })
+    }
+
+    /// Compiles the library of `resolved` into `module`, where its declarations are.
+    fn build(&self, resolved: &Resolved, source: &Fetched, module: &Path) -> Result<(), String> {
+        let (system, target, native) = (self.system, self.target, self.native);
         // The recipe's C files, and the wrappers the generator wrote.
         let extra: Vec<PathBuf> = resolved
             .build
@@ -217,22 +277,24 @@ impl Cache {
             .map(|name| module.join(name))
             .chain(Some(module.join(WRAPPERS)).filter(|file| file.is_file()))
             .collect();
-        let built = match (&resolved.build.cmake, &cmake) {
+        let built = match (&resolved.build.cmake, &self.cmake) {
             (Some(options), Some(tool)) => {
-                let cross = (!native).then(|| cmake::cross_arguments(target, &compilers));
+                let cross = (!native).then(|| cmake::cross_arguments(target, &self.compilers));
 
                 cmake::build(&cmake::Job {
                     tool,
-                    resolved: &resolved,
+                    resolved,
                     cmake: options,
                     system,
                     tree: &source.tree,
                     sources: &extra,
-                    folder: &module,
+                    folder: module,
                     cross: cross.as_deref(),
                 })
             }
-            _ => compilers.build(&resolved, &source.tree, &extra, system, &module, native),
+            _ => self
+                .compilers
+                .build(resolved, &source.tree, &extra, system, module, native),
         };
 
         // A header the target's system lacks here is the usual reason another target fails.
@@ -248,14 +310,6 @@ impl Cache {
                 resolved.name,
                 system.name()
             )
-        })?;
-
-        finish(&resolved, &source, &module)?;
-        publish(staging.path(), &dir)?;
-
-        Ok(Built {
-            dir,
-            reused: false,
         })
     }
 }
@@ -300,9 +354,41 @@ fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
 }
 
 impl Cache {
-    /// Fills `out` with the default version of every recipe, built for this machine, as an
-    /// installation ships them: `<out>/<os>-<cpu>/Extensions/Bindings/<Module>`. A module that
-    /// is there already is replaced.
+    /// The folder with the headers that stand for the target's own, written once for a text.
+    fn system_headers(&self, resolved: &Resolved) -> Result<PathBuf, String> {
+        // Pairs of strings always serialize.
+        let text = serde_json::to_string(&resolved.system_headers).unwrap_or_default();
+        let key = &crate::sha256::hex_of(text.as_bytes())[..24];
+        let parent = self.root.join("system-headers").join(&resolved.name);
+        let dir = parent.join(key);
+
+        if dir.is_dir() {
+            return Ok(dir);
+        }
+
+        let staging = Staging::new(&parent, key)?;
+
+        for (name, text) in &resolved.system_headers {
+            let file = staging.path().join(name);
+            let failed = |e: std::io::Error| format!("{}: {e}", file.display());
+
+            if let Some(folder) = file.parent() {
+                std::fs::create_dir_all(folder).map_err(failed)?;
+            }
+
+            std::fs::write(&file, text).map_err(failed)?;
+        }
+
+        publish(staging.path(), &dir)?;
+
+        Ok(dir)
+    }
+
+    /// Fills `out` with the default version of the recipes, as an installation ships them:
+    /// `<out>/<os>-<cpu>/Extensions/Bindings/<Module>`. A library jacket compiles is built for
+    /// this machine, when its recipe builds for it. Declarations that need neither a compiler nor
+    /// the target's headers are written for every system of their recipe. A module that is there
+    /// already is replaced.
     ///
     /// ```ignore
     /// let built = Cache::user()?.fill(&Recipe::all()?, Path::new("dist/bindings"), &tools)?;
@@ -314,29 +400,54 @@ impl Cache {
         tools: &Tools,
     ) -> Result<Vec<(String, String)>, String> {
         let host = target::host();
-        let platform = host
-            .bindings_platform()
-            .ok_or_else(|| format!("jacket builds no libraries for {host}"))?;
-        let dir = out.join(platform);
         let mut filled = Vec::new();
 
         for recipe in recipes {
             let version = recipe.shipped_version();
-            let resolved = recipe.resolve(version, System::host())?;
-            let fetched = self.fetch(&resolved, resolved.sha256.as_deref())?;
-            let built = self.build(recipe, version, Some(&fetched.sha256), tools, host)?;
-            let relative = Path::new("Extensions/Bindings").join(&resolved.module);
-            let module = dir.join(&relative);
 
-            if module.exists() {
-                remove(&module)?;
+            for target in recipe.shipped_targets(host)? {
+                let platform = target
+                    .bindings_platform()
+                    .ok_or_else(|| format!("jacket builds no libraries for {target}"))?;
+                let resolved = recipe.resolve(version, target::system_of(target)?)?;
+                let fetched = self.fetch(&resolved, resolved.sha256.as_deref())?;
+                let built = self.build(recipe, version, Some(&fetched.sha256), tools, target)?;
+                let relative = Path::new("Extensions/Bindings").join(&resolved.module);
+                let module = out.join(&platform).join(&relative);
+
+                if module.exists() {
+                    remove(&module)?;
+                }
+
+                copy_tree(&built.dir.join(&relative), &module)?;
+                filled.push((recipe.name().to_string(), format!("{version} ({platform})")));
             }
-
-            copy_tree(&built.dir.join(&relative), &module)?;
-            filled.push((recipe.name().to_string(), version.to_string()));
         }
 
         Ok(filled)
+    }
+}
+
+impl Recipe {
+    /// The targets a release made on `host` has the library for.
+    pub(super) fn shipped_targets(&self, host: Target) -> Result<Vec<Target>, String> {
+        let mut found = Vec::new();
+
+        for system in System::ALL {
+            if self.builds_for(system).is_err() {
+                continue;
+            }
+
+            let resolved = self.resolve(self.shipped_version(), system)?;
+
+            if resolved.binds_system_library() && !resolved.system_headers.is_empty() {
+                found.extend(target::targets(system));
+            } else if system == target::system_of(host)? {
+                found.push(host);
+            }
+        }
+
+        Ok(found)
     }
 }
 
@@ -365,10 +476,14 @@ fn preamble(resolved: &Resolved) -> String {
         .map(|module| format!("#import \"{module}\";"))
         .collect();
 
-    lines.push(format!(
-        "{} :: #library \"lib{}\";",
-        bindings.library, resolved.name
-    ));
+    lines.push(if resolved.binds_system_library() {
+        format!(
+            "{} :: #library,system \"{}\"; @native(external)",
+            bindings.library, bindings.system_library
+        )
+    } else {
+        format!("{} :: #library \"lib{}\";", bindings.library, resolved.name)
+    });
 
     let system = resolved
         .build

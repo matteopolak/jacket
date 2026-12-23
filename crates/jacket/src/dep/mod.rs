@@ -93,6 +93,9 @@ pub enum Action {
     /// Build every recipe's default version into a folder, as a release ships them
     #[command(hide = true)]
     Fill {
+        /// Build only these libraries
+        #[arg(value_name = "LIBRARY")]
+        names: Vec<String>,
         /// The folder, the installation's `bindings/`
         #[arg(long, value_name = "DIR")]
         out: PathBuf,

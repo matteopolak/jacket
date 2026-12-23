@@ -14,7 +14,7 @@ use jaic::target::Target;
 use super::adopt::fresh_seed;
 use super::commands::{AddOptions, Gate, Pin, accept_newest, say, show};
 use super::spec::{At, RepoUrl, Source, Spec};
-use super::version::{Range, Tagged, Version, parse_range, parse_tag};
+use super::version::{Range, Tagged, Version, parse_range};
 use super::{Ctx, DepError, Project, Result, manifest, reach};
 use crate::recipe::{self, Cache, Recipe, Tools};
 use crate::target_triples;
@@ -72,9 +72,7 @@ fn range_of(recipe: &Recipe, text: &str) -> std::result::Result<Range, String> {
 
 fn version_of(recipe: &Recipe, version: &str) -> Result<Version> {
     recipe
-        .scheme()
-        .ok()
-        .and_then(|scheme| parse_tag(scheme, None, version))
+        .parse_version(version)
         .ok_or_else(|| DepError::new(format!("{}: `{version}` is not a version", recipe.name())))
 }
 
@@ -106,7 +104,7 @@ fn upstream(ctx: &Ctx, recipe: &Recipe) -> Result<Vec<Tagged>> {
             let version = recipe.version_of_tag(tag.name.as_str())?;
 
             Some(Tagged {
-                version: parse_tag(recipe.scheme().ok()?, None, &version)?,
+                version: recipe.parse_version(&version)?,
                 tag: tag.name.to_string(),
                 commit: tag.commit,
             })
@@ -251,10 +249,9 @@ pub(super) fn search(ctx: &mut Ctx, text: Option<&str>) -> Result<()> {
     let mut lines = vec![view.header("search", &count(found.len(), "library", "libraries"))];
 
     for recipe in &found {
-        let scheme = recipe.scheme().map_err(DepError::new)?;
         let mut versions: Vec<&str> = recipe.tested().map(|(version, _)| version).collect();
 
-        versions.sort_by_key(|version| parse_tag(scheme, None, version));
+        versions.sort_by_key(|version| recipe.parse_version(version));
         lines.push(format!(
             "{}  {}",
             view.bold(recipe.name()),
@@ -973,9 +970,17 @@ fn sync_one(project: &Project, stdlib: &Path, recipe: &Recipe, target: Target) -
     Ok(format!("{version}  {how}"))
 }
 
-/// Builds every recipe's default version into `out`, as a release ships them.
-pub(super) fn fill(ctx: &mut Ctx, out: &Path) -> Result<()> {
-    let recipes = Recipe::all().map_err(DepError::new)?;
+/// Builds the default version of the recipes `names`, or of all of them when there are none, into
+/// `out`, as a release ships them.
+pub(super) fn fill(ctx: &mut Ctx, names: &[String], out: &Path) -> Result<()> {
+    let recipes = if names.is_empty() {
+        Recipe::all().map_err(DepError::new)?
+    } else {
+        names
+            .iter()
+            .map(|name| recipe(name))
+            .collect::<Result<_>>()?
+    };
     let tools = Tools::new(generator()?);
     let filled = cache()?
         .fill(&recipes, out, &tools)

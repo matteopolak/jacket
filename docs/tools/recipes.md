@@ -27,15 +27,15 @@ A build never uses another target's declarations: without a build for its own ta
 
 | Target | Where it can be built | What it needs |
 | --- | --- | --- |
-| macOS, arm64 and x64 | a Mac | the Xcode command line tools |
-| iOS device and simulator | a Mac | Xcode |
+| macOS, arm64 and x64 | a Mac; Metal on any system | the Xcode command line tools; nothing for Metal |
+| iOS device and simulator | a Mac; Metal on any system | Xcode; nothing for Metal |
 | Linux | any system | on the same CPU, the system's compiler; otherwise `jacket toolchain add <triple>` (C library only) or the distribution's cross packages, and a C compiler for the target |
 | Windows, `-gnu` | any system | [MinGW-w64](../targets/toolchain-discovery.md) |
 | Windows, `-msvc` | Windows | the Visual Studio build tools |
 | Android | any system | the Android NDK, named by `ANDROID_NDK_HOME` |
 | WebAssembly | any system | `clang` and `llvm-ar` from LLVM |
 
-For another target only the static library is built: the shared one is for code that runs at compile time, which runs on this machine. A recipe's `systems` names what its library builds for (`macos`, `linux`, `windows`, `ios`, `android`, `wasm`; the first three when left out). Of the shipped recipes, lz4 builds for all of them.
+For another target only the static library is built: the shared one is for code that runs at compile time, which runs on this machine. A recipe's `systems` names what its library builds for (`macos`, `linux`, `windows`, `ios`, `android`, `wasm`; the first three when left out). Of the shipped recipes, lz4 builds for all of them and Metal for `macos` and `ios`.
 
 ## libclang
 
@@ -82,9 +82,9 @@ An unknown key is an error.
 | Table | Keys |
 | --- | --- |
 | top level | `description`; `module`, the `<Name>` of the import; `default`, the version jacket ships, one of `versions`; `systems`, what the library builds for |
-| `source` | `repository`, the git repository whose tags are the releases; `tag` and `url` and `root` (the archive's folder), written with `{version}` and, in the last two, `{tag}`; `scheme` (`semver`, `calendar` or `integer`); `separator`, what the tag writes between the version's numbers (curl's `_`); `license`, the files copied beside the library; `notices`, files whose comments that state a copyright (an XML file's `<copyright>`) are gathered into `THIRD-PARTY-NOTICES.txt`, with `folder/*.ext` for a folder; `kind` (`archive`, or `sdk` for headers installed on the machine, which cannot be built yet) |
+| `source` | `repository`, the git repository whose tags are the releases; `tag` and `url` and `root` (the archive's folder), written with `{version}` (more than once when the tag repeats it) and, in the last two, `{tag}`; `scheme` (`semver`, `calendar` or `integer`); `separator`, what the tag writes between the version's numbers (curl's `_`); `license`, the files copied beside the library; `notices`, files whose comments that state a copyright (an XML file's `<copyright>`) are gathered into `THIRD-PARTY-NOTICES.txt`, with `folder/*.ext` for a folder; `kind` (`archive`, or `sdk` for headers installed on the machine, which cannot be built yet) |
 | `versions` | the tested versions, each with the sha256 of its archive |
-| `bindings` | `headers`, `library` (the `#library` constant) and the generator's options, named as the fields of `Module` in `tools/bindings/generator/engine.jai` with `-` for `_`; `imports`, modules the declarations import; `helpers`, hand-written Jai files beside the recipe |
+| `bindings` | `headers`, `library` (the `#library` constant) and the generator's options, named as the fields of `Module` in `tools/bindings/generator/engine.jai` with `-` for `_`; `imports`, modules the declarations import; `helpers`, hand-written Jai files beside the recipe; `system-library` and `system-headers`, for [a library of the system](#a-library-of-the-system) |
 | `build` | `units`, `include`, `defines`, `cflags`, `cxxflags`, `unit-flags` (arguments for one unit), `libraries` and `frameworks` (linked into the shared library and into programs); `sources`, C files beside the recipe that are built into the library and read for their declarations |
 | `build.cmake` | builds with CMake instead of compiling `units`: `static` and `shared`, the targets of the two libraries; `options` of the configure step; `script`, a CMake file beside the recipe, included after the source's targets |
 
@@ -99,6 +99,33 @@ Paths are relative to the source.
 [[when]]
 versions = "<1.9"
 source.url = "https://github.com/lz4/lz4/archive/refs/tags/{tag}.tar.gz"
+```
+
+### A library of the system
+
+`system-library` names a library that the target's system has, such as Metal. The recipe then has no `build` table, needs no C compiler, and its declarations link that library:
+
+```toml
+systems = ["macos", "ios"]
+
+[bindings]
+headers = ["Metal/Metal.hpp"]
+library = "Metal"
+system-library = "Metal"
+```
+
+`system-headers` makes such a recipe independent of the target's SDK: the generator reads `file`, a header beside the recipe, in place of each system header in `names`, and searches no system folder. `metal.system.h` declares the few types that metal-cpp takes from the SDK and the C++ library.
+
+```toml
+[bindings.system-headers]
+file = "metal.system.h"
+names = ["TargetConditionals.h", "cstdint"]
+```
+
+Any system generates the declarations of such a recipe for each of its targets, with the same result:
+
+```sh
+jacket dep sync --target aarch64-apple-macosx11.0
 ```
 
 To add a version, [test it](#test-a-version) and add it to `versions` with the sha256 of its archive.
@@ -125,7 +152,7 @@ Sources and builds are under `jacket/recipes` in the user's cache folder and are
 
 ## Test a version
 
-Each recipe has a program in `tools/bindings/recipes/tests/` that calls its library. The runner fetches a version, checks its hash, generates the declarations with their layout asserts, builds the library, then runs the program both built and interpreted:
+Each recipe has a program in `tools/bindings/recipes/tests/` that calls its library. The runner fetches a version, checks its hash, generates the declarations with their layout asserts, builds the library, then runs the program both built and interpreted. Metal's program runs on a Mac; every system checks all its declarations for each macOS and iOS target:
 
 ```sh
 cargo build -p jaic-cli -p jacket
@@ -154,8 +181,11 @@ JACKET_TEST_BINDGEN=path/to/jaibindgen cargo nextest run -p jacket recipe dep_bi
 
 A release holds the default version of every recipe, built, in `bindings/<os>-<cpu>/` beside `stdlib/`. A program imports `Extensions/Bindings/<Name>` and builds with no `jacket.toml` entry, bindings generator, libclang, CMake or download; `jacket dep sync` lists such a library as `shipped`. A version named by an entry is built in the user's cache and used instead.
 
-A checkout fills its own `bindings/` with `jacket dep fill`, which needs what any build from a recipe needs:
+A release holds Metal's declarations for every macOS and iOS target, whatever system it runs on, so a program that uses `Metal` can be checked and built for them from there.
+
+A checkout fills its own `bindings/` with `jacket dep fill`, which needs what any build from a recipe needs. Named recipes are filled alone:
 
 ```sh
 jacket dep fill --out bindings
+jacket dep fill metal --out bindings
 ```

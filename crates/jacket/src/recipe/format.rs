@@ -79,6 +79,17 @@ pub struct CMake {
     pub script: Option<String>,
 }
 
+/// `bindings.system-headers`: what the library's headers include of the target's system, written
+/// beside the recipe, so that they are read on a machine without that system's headers.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "kebab-case")]
+pub struct SystemHeaders {
+    /// The header beside the recipe that declares what the library takes from them.
+    pub file: String,
+    /// The includes it stands for, as `dispatch/dispatch.h`.
+    pub names: Vec<String>,
+}
+
 /// One `[[bindings.objc-methods]]`.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields, rename_all = "kebab-case")]
@@ -135,6 +146,12 @@ pub struct Bindings {
     /// Hand-written Jai files beside the recipe, loaded by the module.
     #[serde(skip_serializing)]
     pub helpers: Vec<String>,
+    /// The library or framework of the target's system that the declarations bind, for a recipe
+    /// that builds none.
+    #[serde(skip_serializing)]
+    pub system_library: String,
+    #[serde(skip_serializing)]
+    pub system_headers: Option<SystemHeaders>,
     /// Set by jacket from the recipe's name.
     #[serde(skip_deserializing)]
     pub name: String,
@@ -185,6 +202,10 @@ pub struct Bindings {
     pub objc_methods_only: bool,
     pub objc_methods: Vec<ObjcMethods>,
     pub flatten: Vec<String>,
+    pub namespace_prefixes: Vec<[String; 2]>,
+    pub objc_message_wrappers: bool,
+    pub objc_superclasses: Vec<[String; 2]>,
+    pub align_packed_records: bool,
     pub strip_prefix: Vec<String>,
     pub omit_bitfield_helpers: bool,
     pub renames: Vec<[String; 2]>,

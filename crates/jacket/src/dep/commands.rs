@@ -82,10 +82,11 @@ pub(super) fn dispatch(action: Action, cwd: &Path, ctx: &mut Ctx) -> Result<bool
     }
 
     if let Action::Fill {
+        names,
         out,
     } = &action
     {
-        return bindings::fill(ctx, &cwd.join(out)).map(|()| true);
+        return bindings::fill(ctx, names, &cwd.join(out)).map(|()| true);
     }
 
     let mut project = Project::open(cwd)?;

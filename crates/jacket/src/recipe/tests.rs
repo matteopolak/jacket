@@ -2,6 +2,7 @@ use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::process::Command;
 
+use jaic::target::Target;
 use test_support::TempDir;
 
 use super::*;
@@ -138,6 +139,86 @@ fn a_tag_and_url_are_written_from_the_version() {
     assert!(error.contains("`main` is not a semver version"), "{error}");
 }
 
+#[test]
+fn a_tag_can_write_the_version_twice() {
+    let recipe = Recipe::shipped("metal").unwrap();
+
+    for (tag, version) in [
+        ("release/metal-cpp_macOS27.0.1_iOS27.0.1", Some("27.0.1")),
+        ("release/metal-cpp_macOS27_iOS27", Some("27")),
+        ("release/metal-cpp_macOS13_iOS16", Some("13")),
+        ("release/metal-cpp_macOS13.3_iOS16.4", Some("13.3")),
+        ("release/metal-cpp_macOS27_iOS26", None),
+        ("release/metal-cpp_macOS27", None),
+    ] {
+        assert_eq!(recipe.version_of_tag(tag).as_deref(), version, "{tag}");
+    }
+}
+
+/// `SMALL` as the declarations of a system's library, whose headers include `sys/base.h`.
+const SYSTEM: &str = r#"
+module = "Small"
+default = "1.0.0"
+systems = ["macos", "ios"]
+
+[source]
+tag = "v{version}"
+url = "https://example.com/{tag}/small-{version}.tar.gz"
+root = "small-{version}"
+
+[bindings]
+headers = ["small.h"]
+library = "Small"
+system-library = "SmallKit"
+system-headers = { file = "small.system.h", names = ["sys/base.h"] }
+"#;
+
+const SYSTEM_HEADERS: &[(&str, &str)] = &[("small.system.h", "#define BASE_RESULT int\n")];
+
+#[test]
+fn a_system_library_is_shipped_for_every_system_of_its_recipe() {
+    let recipe = Recipe::parse("small", SYSTEM, SYSTEM_HEADERS).unwrap();
+    let platforms = |recipe: &Recipe, host: &str| -> Vec<String> {
+        recipe
+            .shipped_targets(Target::parse(host).unwrap())
+            .unwrap()
+            .iter()
+            .filter_map(|target| target.bindings_platform())
+            .collect()
+    };
+
+    for host in ["x86_64-unknown-linux-gnu", "aarch64-apple-macosx"] {
+        assert_eq!(
+            platforms(&recipe, host),
+            [
+                "macos-arm64",
+                "macos-x64",
+                "ios-arm64",
+                "ios-simulator-arm64",
+                "ios-simulator-x64"
+            ]
+        );
+    }
+
+    let compiled = parse(&format!("default = \"1.0.0\"\n{SMALL}")).unwrap();
+
+    assert_eq!(
+        platforms(&compiled, "x86_64-unknown-linux-gnu"),
+        ["linux-x64"]
+    );
+}
+
+#[test]
+fn a_recipe_that_compiles_binds_no_system_library() {
+    let text = SMALL.replace(
+        "library = \"libsmall\"",
+        "library = \"libsmall\"\nsystem-library = \"c\"",
+    );
+    let error = parse(&text).unwrap_err();
+
+    assert!(error.contains("compiles nothing"), "{error}");
+}
+
 /// A `.tar.gz` of the folder `small-1.0.0` holding a one-function library.
 fn archive(dir: &TempDir) -> Vec<u8> {
     dir.write("in/small-1.0.0/small.h", "int small_answer(void);\n");
@@ -146,6 +227,11 @@ fn archive(dir: &TempDir) -> Vec<u8> {
         "int small_answer(void) { return 42; }\n",
     );
 
+    archive_of(dir)
+}
+
+/// A `.tar.gz` of the folder `small-1.0.0` in `dir`'s `in`.
+fn archive_of(dir: &TempDir) -> Vec<u8> {
     let out = dir.path().join("small.tar.gz");
     let status = Command::new("tar")
         .arg("-czf")
@@ -161,8 +247,8 @@ fn archive(dir: &TempDir) -> Vec<u8> {
 }
 
 /// Serves `body` to `requests` requests, answering once all of them are connected, and returns
-/// the recipe that downloads from there.
-fn served_to(body: Vec<u8>, requests: usize) -> Recipe {
+/// the address.
+fn served_at(body: Vec<u8>, requests: usize) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
 
@@ -183,7 +269,14 @@ fn served_to(body: Vec<u8>, requests: usize) -> Recipe {
         }
     });
 
-    parse(&SMALL.replace("https://example.com", &format!("http://{address}"))).unwrap()
+    format!("http://{address}")
+}
+
+/// The recipe that downloads `body` from [`served_at`].
+fn served_to(body: Vec<u8>, requests: usize) -> Recipe {
+    let address = served_at(body, requests);
+
+    parse(&SMALL.replace("https://example.com", &address)).unwrap()
 }
 
 /// Serves `body` to one request.
@@ -352,6 +445,53 @@ fn a_small_library_is_fetched_generated_and_compiled() {
     );
     assert!(module.join("module.jai").is_file());
     assert!(build().reused);
+}
+
+/// A system library's declarations are written on any machine, from the recipe's own headers.
+#[test]
+#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
+fn a_system_library_needs_neither_its_sdk_nor_a_compiler() {
+    let dir = TempDir::new("recipe-system");
+    let cache = Cache::new(dir.path().join("cache"));
+
+    dir.write(
+        "in/small-1.0.0/small.h",
+        "#include <sys/base.h>\nBASE_RESULT small_answer(void);\n",
+    );
+    let address = served_at(archive_of(&dir), 1);
+    let text = SYSTEM.replace("https://example.com", &address);
+    let recipe = Recipe::parse("small", &text, SYSTEM_HEADERS).unwrap();
+    let generator = jacket_config::env::TEST_BINDGEN
+        .os()
+        .expect("JACKET_TEST_BINDGEN");
+    let tools = Tools::new(generator.into());
+    let fetched = cache
+        .fetch(&recipe.resolve("1.0.0", System::Ios).unwrap(), None)
+        .unwrap();
+    let texts: Vec<String> = ["aarch64-apple-ios", "x86_64-apple-macosx"]
+        .iter()
+        .map(|target| {
+            let target = Target::parse(target).unwrap();
+            let built = cache
+                .build(&recipe, "1.0.0", Some(&fetched.sha256), &tools, target)
+                .unwrap();
+            let module = built.dir.join("Extensions/Bindings/Small");
+
+            std::fs::read_to_string(module.join("declarations.jai")).unwrap()
+        })
+        .collect();
+
+    assert_eq!(texts[0], texts[1]);
+    assert!(
+        texts[0].contains("Small :: #library,system \"SmallKit\"; @native(external)"),
+        "{}",
+        texts[0]
+    );
+    assert!(
+        texts[0].contains("small_answer :: () -> s32 #c_call #foreign Small;"),
+        "{}",
+        texts[0]
+    );
 }
 
 /// What a Windows machine without Microsoft's compiler is told.

@@ -4,6 +4,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import recipe_licences as licences
 
@@ -41,6 +42,29 @@ class Compiled(unittest.TestCase):
     def test_a_cmake_build_compiles_everything_under_src(self):
         tree = self.tree({"src/video/x.h": MIT, "test/y.c": MIT.replace("Ann", "Dee")})
         self.assertEqual(licences.uncovered(tree, {}, {"cmake": {}}), {"src/video/x.h": ["ann"]})
+
+
+class Unread(unittest.TestCase):
+    """A fill in which no compile of a recipe's source was seen."""
+
+    def check(self, build: str) -> dict:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "recipes").mkdir()
+            (root / "recipes/a.toml").write_text(
+                f'default = "1"\n[source]\nlicense = ["LICENSE"]\n[versions]\n"1" = "ff"\n{build}', encoding="utf-8")
+            tree = root / "sources/a/1/ff"
+            tree.mkdir(parents=True)
+            (tree / "LICENSE").write_text("Copyright (c) 2001 Zoe\n", encoding="utf-8")
+            with mock.patch.object(licences, "RECIPES", root / "recipes"):
+                return licences.unshipped_of_build({}, root / "sources")
+
+    def test_a_library_of_the_system_has_nothing_to_compile(self):
+        self.assertEqual(self.check(""), {})
+
+    def test_a_library_that_is_built_must_be_seen(self):
+        with self.assertRaisesRegex(SystemExit, "no compile of its source was seen"):
+            self.check('[build]\nunits = ["a.c"]\n')
 
 
 @unittest.skipIf(os.name == "nt" or not shutil.which("cc"), "`cl` writes its own lists; needs `cc`")

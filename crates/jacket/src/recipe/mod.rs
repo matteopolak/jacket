@@ -58,6 +58,14 @@ const SHIPPED: &[Shipped] = &[
         &[],
     ),
     (
+        "metal",
+        include_str!("../../../../tools/bindings/recipes/metal.toml"),
+        &[(
+            "metal.system.h",
+            include_str!("../../../../tools/bindings/recipes/metal.system.h"),
+        )],
+    ),
+    (
         "raylib",
         include_str!("../../../../tools/bindings/recipes/raylib.toml"),
         &[],
@@ -213,6 +221,16 @@ pub struct Resolved {
     pub helpers: Vec<(String, String)>,
     /// The C files of `build.sources`, then the `CMake` script, as (name, text).
     pub files: Vec<(String, String)>,
+    /// The headers that stand for the target's own, as (name, text); empty when those are read.
+    pub system_headers: Vec<(String, String)>,
+}
+
+impl Resolved {
+    /// Whether the declarations bind a library of the target's system, so nothing is compiled.
+    #[must_use]
+    pub fn binds_system_library(&self) -> bool {
+        !self.bindings.system_library.is_empty()
+    }
 }
 
 impl Recipe {
@@ -347,8 +365,13 @@ impl Recipe {
             .chain(self.file.when.iter().map(Some))
             .find_map(|when| {
                 let source = self.options(when.into_iter(), system).ok()?.0;
-                let (prefix, suffix) = source.tag.split_once("{version}")?;
-                let numbers = tag.strip_prefix(prefix)?.strip_suffix(suffix)?;
+                let (prefix, rest) = source.tag.split_once("{version}")?;
+                let tail = tag.strip_prefix(prefix)?;
+                // A tag can write the version twice; `resolve` below checks the whole of it.
+                let numbers = match rest.split_once("{version}") {
+                    Some((between, _)) if !between.is_empty() => tail.split_once(between)?.0,
+                    _ => tail.strip_suffix(rest)?,
+                };
                 let version = if source.separator.is_empty() {
                     numbers.to_string()
                 } else {
@@ -428,7 +451,8 @@ impl Recipe {
         let name = &self.name;
         let plain = |e: String| format!("recipe `{name}`: {e}");
         let scheme = self.scheme().map_err(plain)?;
-        let parsed: Version = parse_tag(scheme, None, version)
+        let parsed = self
+            .parse_version(version)
             .ok_or_else(|| plain(format!("`{version}` is not a {} version", scheme.name())))?;
         let mut matching = Vec::new();
 
@@ -469,6 +493,20 @@ impl Recipe {
             .chain(script)
             .map(beside)
             .collect::<Result<_, _>>()?;
+        let system_headers = match &bindings.system_headers {
+            Some(headers) => {
+                let (file, text) = beside(&headers.file)?;
+                let include = format!("#include <{file}>\n");
+
+                headers
+                    .names
+                    .iter()
+                    .map(|name| (name.clone(), include.clone()))
+                    .chain([(file, text)])
+                    .collect()
+            }
+            None => Vec::new(),
+        };
 
         Ok(Resolved {
             name: name.clone(),
@@ -483,7 +521,30 @@ impl Recipe {
             build,
             helpers,
             files,
+            system_headers,
         })
+    }
+
+    /// `version`, spelled as upstream writes it, as its releases order; `None` when it is not one.
+    /// A semver release named by one number is the first of that number.
+    ///
+    /// ```
+    /// use jacket_dep::recipe::Recipe;
+    ///
+    /// let metal = Recipe::shipped("metal").unwrap();
+    ///
+    /// assert!(metal.parse_version("27") < metal.parse_version("27.0.1"));
+    /// assert_eq!(metal.parse_version("latest"), None);
+    /// ```
+    #[must_use]
+    pub fn parse_version(&self, version: &str) -> Option<Version> {
+        let scheme = self.scheme().ok()?;
+
+        if scheme == Scheme::Semver && version.bytes().all(|b| b.is_ascii_digit()) {
+            return parse_tag(scheme, None, &format!("{version}.0"));
+        }
+
+        parse_tag(scheme, None, version)
     }
 
     /// How its versions order.
@@ -526,12 +587,23 @@ impl Recipe {
             }
         }
 
-        Ok((typed(source)?, typed(bindings)?, typed(build)?))
+        let (source, bindings, build): (Source, Bindings, Build) =
+            (typed(source)?, typed(bindings)?, typed(build)?);
+        let compiles = !build.units.is_empty()
+            || !build.sources.is_empty()
+            || build.cmake.is_some()
+            || !bindings.wrapper_prefix.is_empty();
+
+        if compiles && !bindings.system_library.is_empty() {
+            return Err("a recipe with a `system-library` compiles nothing".into());
+        }
+
+        Ok((source, bindings, build))
     }
 }
 
 /// The files of a recipe folder that its recipes can name, as (name, text): Jai helpers, C
-/// sources and `CMake` scripts.
+/// sources and headers, and `CMake` scripts.
 fn files_beside(folder: &Path) -> Result<Vec<(String, String)>, String> {
     let entries = std::fs::read_dir(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
     let mut found = Vec::new();
@@ -539,7 +611,7 @@ fn files_beside(folder: &Path) -> Result<Vec<(String, String)>, String> {
     for path in entries.flatten().map(|entry| entry.path()) {
         if path
             .extension()
-            .is_some_and(|e| e == "jai" || e == "c" || e == "cmake")
+            .is_some_and(|e| ["jai", "c", "h", "cmake"].iter().any(|known| e == *known))
             && let Some(name) = path.file_name().and_then(|n| n.to_str())
         {
             let text =

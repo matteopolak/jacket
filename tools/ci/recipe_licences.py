@@ -176,10 +176,11 @@ def source_tree(recipe: str, table: dict, version: str) -> Path:
 
 
 def check(recipe: str, version: str | None = None) -> dict[str, list[str]]:
+    """What `uncovered` finds in a pinned version of `recipe`. A recipe for a system library compiles nothing."""
     table = tomllib.loads((RECIPES / f"{recipe}.toml").read_text(encoding="utf-8"))
     version = version or table["default"]
     tree = source_tree(recipe, table, version)
-    return uncovered(tree, table["source"], table["build"])
+    return uncovered(tree, table["source"], table.get("build", {}))
 
 
 def names() -> list[str]:
@@ -263,7 +264,8 @@ def read_log(log: Path, listed: Path) -> dict[str, set[str]]:
 
 def unshipped_of_build(read_files: dict[str, set[str]], sources: Path) -> dict[str, list[str]]:
     """The files of a fill that ask for a notice their recipe does not ship. `sources` is the cache's
-    folder of fetched sources. A recipe none of whose files was read is an error: the check saw nothing."""
+    folder of fetched sources. A recipe that is built and none of whose files was read is an error: the check
+    saw nothing. One without `[build]` binds a library of the system and has nothing to compile."""
     failures: dict[str, list[str]] = {}
     for recipe in names():
         table = tomllib.loads((RECIPES / f"{recipe}.toml").read_text(encoding="utf-8"))
@@ -274,7 +276,7 @@ def unshipped_of_build(read_files: dict[str, set[str]], sources: Path) -> dict[s
         generated = f"/jacket-{recipe}-{version}-".lower()
         mine = {name: who for name, who in read_files.items()
                 if name.lower().startswith(inside) or generated in name.lower()}
-        if not any(name.lower().startswith(inside) for name in mine):
+        if "build" in table and not any(name.lower().startswith(inside) for name in mine):
             raise SystemExit(f"{recipe} {version}: no compile of its source was seen, so nothing was checked")
         shipped = shipped_holders(tree, table["source"])
         print(f"{recipe} {version}: {len(mine)} files compiled")
