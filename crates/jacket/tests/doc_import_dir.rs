@@ -88,6 +88,27 @@ fn flags_after_the_dashes_add_import_directories() {
     assert!(pages.contains("Makes a point."), "{pages}");
 }
 
+/// A type of a generated module has no page, which is an error only for a name nothing declares.
+#[test]
+fn a_type_of_a_built_binding_is_known() {
+    let Some(jacket) = tools() else {
+        return;
+    };
+    let temp = TempDir::new("doc-import-dir-binding");
+
+    temp.write(
+        "built/Extensions/Bindings/Shapes/module.jai",
+        "Point :: struct {\n    x: float;\n}\n",
+    );
+    temp.write(
+        "lib/Draw/module.jai",
+        "using Bindings :: #import \"Extensions/Bindings/Shapes\";\n\n/// The point at `x`.\nat :: (x: float) -> Point {\n    return .{x};\n}\n",
+    );
+    let pages = pages(&jacket, &temp, &["--", "-bindings_dir", "linux-x64=built"]);
+
+    assert!(pages.contains("The point at"), "{pages}");
+}
+
 #[test]
 fn an_exported_library_constant_has_no_type_named_for_its_modifier() {
     let Some(jacket) = tools() else {

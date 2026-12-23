@@ -10,6 +10,7 @@ mod console;
 mod console_svg;
 mod example;
 mod example_check;
+mod imports;
 mod markdown;
 mod metadata;
 mod model;
@@ -29,6 +30,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
+use imports::{binding_folders, import_dir};
 use jacket_config::schema::Doc;
 use jacket_dep::highlight;
 use jaic::fxhash::HashMap;
@@ -138,25 +140,6 @@ fn discover(dir: &Path, prefix: &str, out: &mut Vec<String>) {
     }
 }
 
-/// The import folders the compiler would use for the library at `root`: `root` itself, so its
-/// modules find each other, then the project's own (`[project] import_path`, through the same
-/// [`crate::compile::project_flags`] that `build` and `test` take theirs from). Nothing for the
-/// standard library.
-fn import_dir(
-    stdlib: &Path,
-    root: &Path,
-    project: &[std::ffi::OsString],
-) -> Vec<std::ffi::OsString> {
-    if root == stdlib {
-        return Vec::new();
-    }
-
-    let mut flags = vec!["-import_dir".into(), root.as_os_str().to_owned()];
-
-    flags.extend(project.iter().cloned());
-    flags
-}
-
 /// `jaic -doc_model` for each of `ids` (module folders below `root`), a few at a time.
 fn read_models(
     jaic: &Path,
@@ -165,10 +148,16 @@ fn read_models(
     imports: &[std::ffi::OsString],
     ids: &[String],
 ) -> Result<Vec<Module>, String> {
+    let bindings = binding_folders(stdlib, imports);
     let mut modules = crate::parallel::try_map(ids, crate::parallel::threads(), |i, id| {
         let output = Command::new(jaic)
             .env(jacket_config::env::STDLIB.name, stdlib)
             .args(imports)
+            .args(
+                bindings
+                    .iter()
+                    .flat_map(|dir| ["-import_dir".as_ref(), dir.as_os_str()]),
+            )
             .arg("-doc_model")
             .arg(root.join(id))
             .output()
