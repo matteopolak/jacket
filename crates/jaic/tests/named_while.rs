@@ -32,16 +32,18 @@ fn private_macro_condition_does_not_leak_to_inserted_caller_code() {
 }
 
 #[test]
-fn backtick_condition_without_expansion_remains_loop_local() {
+fn backtick_condition_outside_a_macro_is_rejected() {
     let (c, result) = compile(
         r"
         main :: () { while `local := cast(u32)1 { break local; } value:=local; }
     ",
     );
-    let error = result.expect_err("ordinary loop binding must not escape");
+    let error = result.expect_err("a backtick needs a macro caller");
 
     assert!(
-        error.message.contains("unknown identifier `local`"),
+        error
+            .message
+            .contains("backtick names are only valid inside macros"),
         "{}",
         error.render(&c.src.sources)
     );

@@ -47,6 +47,10 @@ bump :: () -> int {
         #insert,scope(names) body;
     }
 
+    weighted_sum :: (values: [] int) #expand {
+        for `x, `i: values `sum += x * 10 + i;
+    }
+
     sign_of :: (x: int) -> int {
         give :: (x: int) #expand {
             if x < 0 return,invoker -1;
@@ -81,7 +85,7 @@ main :: () {
         values := int.[3, 4, 5];
         sum := 0;
 
-        for `x, `i: values sum += x * 10 + i;
+        weighted_sum(values);
 
         assert(sum == 3 * 10 + 4 * 10 + 5 * 10 + 0 + 1 + 2);
 
