@@ -2692,7 +2692,7 @@
       "file_count": 83,
       "cases": [
         {"id": "star-uppies-build", "path": "rubenbala--uppies/build.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"},
-        {"id": "star-uppies-src-main", "path": "rubenbala--uppies/src/main.jai", "mode": "check", "args": ["-add", "APP_RELEASE :: false; APP_BUNDLE :: false; APP_VERSION :: \"1.0.2\";"], "review": "pending", "disabled": "jaic-gap: generated Metal bindings return `id` for `id<Protocol>`, so `retain(MTLCommandQueue.commandBuffer(q))` does not convert to `*MTLCommandBuffer`"}
+        {"id": "star-uppies-src-main", "path": "rubenbala--uppies/src/main.jai", "mode": "check", "args": ["-add", "APP_RELEASE :: false; APP_BUNDLE :: false; APP_VERSION :: \"1.0.2\";"], "review": "pending", "disabled": "jaic-gap: app/print_transaction.jai:95 passes `color` to a `[] Color` literal; it comes from `ifx` over `#run` constants with an `else 0`, and jaic then cannot build the `.[0, 0, color]` literal"}
       ]
     },
     {
@@ -2774,7 +2774,7 @@
       "selection": "recent-source",
       "file_count": 94,
       "cases": [
-        {"id": "star-editor-build", "path": "yanchith--editor/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: the +Profiler plugin reports \"Can not instrument\" for src/main.jai:452: that body is typechecked after TYPECHECKED_ALL_WE_CAN, because bodies using the runtime's __profiler need __PROFILER_ZONE_COUNT, which the plugin adds only at that phase; the program is also Windows-only (Check_Plugin.do_error_checking)."},
+        {"id": "star-editor-build", "path": "yanchith--editor/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: with -os macos, the +Profiler plugin reports \"Can not instrument\" (src/editor/gap_buffer.jai:103): a body is typechecked after TYPECHECKED_ALL_WE_CAN, because bodies using the runtime's __profiler need __PROFILER_ZONE_COUNT, which the plugin adds only at that phase. The program is for Windows and macOS only (src/main.jai asserts on Linux)."},
         {"id": "star-editor-src-main", "path": "yanchith--editor/src/main.jai", "mode": "check", "args": ["-I", "../modules"], "review": "pending", "disabled": "upstream-broken: editor/font.jai:346 uses FT_Load_Target, which the freetype bindings do not declare, and lang_jai.jai reads Token_Type.COMMENT and .BLOCK_COMMENT from a modified Jai_Lexer that is not pinned; `null.*` for a Table(K, void) value is accepted."}
       ]
     },
@@ -2799,7 +2799,7 @@
       "file_count": 11,
       "cases": [
         {"id": "star-butterytaskbar2-first", "disabled": "needs-platform: Windows_Resources exports nothing off Windows, so `set_icon_by_data` (first.jai:141) exists only on a Windows host", "path": "LuisThiamNye--ButteryTaskbar2/first.jai", "mode": "check", "copy": ["LuisThiamNye--ButteryTaskbar2"], "setup": [["sh", "-c", "printf \"LOCAL_ENV_ICON_FILE_PATH :: \\\"\\\";\\n\" > local_environment.jai"]]},
-        {"id": "star-butterytaskbar2-main", "disabled": "jaic-gap: QueryPerformanceFrequency and QueryPerformanceCounter take `*LARGE_INTEGER`, while this code passes `*s64`", "path": "LuisThiamNye--ButteryTaskbar2/check_main.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"], "copy": ["LuisThiamNye--ButteryTaskbar2"], "setup": [["sh", "-c", "printf \"RELEASE_MODE :: false;\\nBUILD_DATE_STRING :: \\\"x\\\";\\nUSE_DEFAULT_ICON :: true;\\n#load \\\"main.jai\\\";\\n\" > check_main.jai; sed -i \"\" \"s/, *TEMP_ALLOCATOR_POISON_FREED_MEMORY=!RELEASE_MODE//\" main.jai; sed -i \"\" \"s/utf8_to_wide_new/utf8_to_wide/g\" *.jai"]]}
+        {"id": "star-butterytaskbar2-main", "path": "LuisThiamNye--ButteryTaskbar2/check_main.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"], "copy": ["LuisThiamNye--ButteryTaskbar2"], "setup": [["sh", "-c", "printf \"RELEASE_MODE :: false;\\nBUILD_DATE_STRING :: \\\"x\\\";\\nUSE_DEFAULT_ICON :: true;\\n#load \\\"main.jai\\\";\\n\" > check_main.jai; sed -i \"\" \"s/, *TEMP_ALLOCATOR_POISON_FREED_MEMORY=!RELEASE_MODE//\" main.jai; sed -i \"\" \"s/utf8_to_wide_new/utf8_to_wide/g\" *.jai"]]}
       ]
     },
     {
@@ -4156,7 +4156,7 @@
       "selection": "recent-source",
       "file_count": 71,
       "cases": [
-        {"id": "recent-jai-fun-first", "disabled": "jaic-gap: modules/Linux_Display/linux_display.jai:365 uses `Input.Wheel_Delta` and `Input.mouse_wheel_delta`, which a newer Input module declares (focus-editor's vendored copy does) and the stdlib's does not.", "path": "corruptmemory--jai-fun/first.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-jai-fun-first", "path": "corruptmemory--jai-fun/first.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -5125,7 +5125,7 @@
       "selection": "recent-source",
       "file_count": 259,
       "cases": [
-        {"id": "recent-mewlife-src-main", "path": "qiekn--mewlife/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "jaic-gap: ../modules/imgui_sgpu/input.jai:92:37: error[no-member]: enum `Key` has no member `Mod_Ctrl`"},
+        {"id": "recent-mewlife-src-main", "path": "qiekn--mewlife/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "needs-older-version: modules/imgui_sgpu/sgpu_backend.jai:210 assigns null to the font atlas's `TexID`, which is an `ImTextureRef` since Dear ImGui 1.92"},
         {"id": "recent-mewlife-build", "disabled": "upstream-broken: modules/imgui_sgpu/ui.jai:10 names `ImGui.ImGuiContext`; the ImGui module declares the type as `Context`", "path": "qiekn--mewlife/build.jai", "mode": "check", "review": "pending"}
       ]
     },
@@ -6964,7 +6964,7 @@
       "selection": "recent-source",
       "file_count": 12,
       "cases": [
-        {"id": "inventory-jai-ports-libwebm-module", "path": "Jai-Ports--libwebm/module.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: file_util.jai:884 uses `POSIX.stat64_t`, which the POSIX module does not declare"}
+        {"id": "inventory-jai-ports-libwebm-module", "path": "Jai-Ports--libwebm/module.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
