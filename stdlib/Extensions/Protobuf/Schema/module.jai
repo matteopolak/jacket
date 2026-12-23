@@ -96,13 +96,9 @@ protobuf_generate :: (text: string, options := Generate_Options.{}) -> string, S
     return builder_to_string(*builder,, allocator), .{};
 }
 
-// Schema files are on the machine building the program, and the code generated from them is the
-// same for every target. A schema given as text needs no machine.
-#if PATH.count || DIR.count || IMPORT_PATHS.count {
-    #insert #run,host proto_generate_schema();
-} else {
-    #insert #run proto_generate_schema();
-}
+// Schema files, and the files a schema given as text imports, are on the machine building the
+// program. The code generated from them is the same for every target.
+#insert #run,host proto_generate_schema();
 
 #load "lexer.jai";
 #load "parser.jai";
