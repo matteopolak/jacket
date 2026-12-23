@@ -70,6 +70,8 @@ CLICK_STATE, SCROLL_UNIT_LINE = 1, 1
 DOUBLE_CLICK = 0.5  # seconds within which a press at the same point counts as the next click
 FLAGS = {"shift": 0x20000, "ctrl": 0x40000, "alt": 0x80000, "cmd": 0x100000}
 TITLE_BAR = 28  # points a system title bar takes at the top of a window's bounds
+# Unchanged reads, 50 ms apart, after which a moving window has stopped.
+SETTLED_READS = 5
 MENU_BAR = 30  # points at the top of the screen that belong to the menu bar
 PROGRAM_LAYERS = (0, 8)  # ordinary windows and modal panels; menus and the Dock are other layers
 EDGE = 5  # points outside a window where its resize border still takes a press
@@ -331,9 +333,14 @@ class MacDesktop(Desktop):
         grab = round((max(x, 0) + min(x + w, width)) / 2)
         title = round(y + TITLE_BAR / 2)
         self.drag((grab, title), (round(grab + 40 - x), title))
-        for _ in range(100):  # the window server applies the move later
+        # The window server applies the move later and over several steps, so the button is where the
+        # window stops, not where it is first on the screen.
+        last, still = None, 0
+        for _ in range(100):
             x, y, w, h = self.bounds(window)
-            if 0 <= x and x + 14 < width:
+            still = still + 1 if (x, y) == last else 0
+            last = x, y
+            if 0 <= x and x + 14 < width and still >= SETTLED_READS:
                 return
             time.sleep(0.05)
         raise Failure(f"the close button is still off the screen after a drag by the title bar: the window is at "

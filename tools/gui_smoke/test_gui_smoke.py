@@ -254,6 +254,16 @@ class MacEventTests(unittest.TestCase):
         self.assertGreaterEqual(left[0], 0)
         self.assertEqual(pressed[-1], (False, (left[0] + 14, 54.0)))
 
+    def test_the_close_button_is_aimed_at_where_a_dragged_window_stops(self):
+        left = [-51.0]
+        pressed = self.title_bar(left, moves=True)
+        # The window server moves the window over several reads: part of the way first, then the rest.
+        positions = [12.0, 18.0]
+        self.desktop.bounds = lambda _: (positions.pop(0) if left[0] > -51.0 and positions else left[0], 40.0, 243.0, 600.0)
+        with mock.patch("macos.time.sleep"):
+            self.desktop.request_close((1, 2))
+        self.assertEqual(pressed[-1], (False, (left[0] + 14, 54.0)))
+
     def test_a_window_that_stays_off_the_screen_fails_without_a_click(self):
         pressed = self.title_bar([-42.0], moves=False)
         with mock.patch("macos.time.sleep"), self.assertRaisesRegex(gui_smoke.Failure, "still off the screen.*x -42"):
