@@ -37,7 +37,7 @@ Which files belong to the project comes from `jacket.toml`, as for `jacket lint`
 | `vector-component-constructor` | `make_vector2(x, y)` (one argument per component), also when an argument starts with `cast` or `xx` | `Vector2.{x, y}`; a qualifier stays (`M.Vector3.{...}`) |
 | `renamed-identifiers` | `Swap(*a, *b)`, `get_time()`, `__temporary_allocator`, `compiler_get_command_line_arguments()`, `Build_Output_Type.NO_OUTPUT` | `swap(...)`, `seconds_since_init()`, `temp`, `get_build_options().compile_time_command_line`, `Build_Options.Output_Type.NO_OUTPUT`; only where the old name is unknown or the standard library's deprecated alias |
 | `renamed-arguments` | `file_list(p, follow_symlinks = f)`, `NewArray(n, T, initialized = x)` (a deprecation warning) | `file_list(p, follow_directory_symlinks = f)`, `NewArray(n, T, initialize = x)` |
-| `moved-modules` | an `#import` of a [module that moved](#moved-modules), and the declarations it renamed | the new module and names |
+| `moved-modules` | an `#import` of a [module that moved](#moved-modules), and the declarations it renamed or moved | the new module and names |
 | `long-double-module` | `#import "Extensions/Long_Double";`, `x: Long_Double;`, `LONG_DOUBLE_IS_WIDE` | the import removed, `x: float128;`, `true` |
 | `allocator-context-argument` | `New(T, allocator = a)`, `f(allocator = a)` | `New(T,, allocator = a)`, `f(,, allocator = a)` |
 | `versioned-module-import` | `#import "freetype-2.12.1";` | `#import "freetype";`, when a module named `freetype` exists |
@@ -71,7 +71,7 @@ An import keeps its form (named, `using`, inside `#if` or an alias), only the mo
 | `Extensions/Byte_Search` | `Extensions/Text` | |
 | `Extensions/Pty` | `Extensions/Terminal` | `Session` is `Child`, and `open_session`, `read_session`, `write_session`, `resize_session` and `close_session` end in `_child` |
 | `Extensions/Audio_Stream` | `Extensions/Audio` | |
-| `Extensions/Simple_Package` | `Extensions/Assets` | |
+| `Extensions/Simple_Package` | `Extensions/Archive` | |
 | `Extensions/Build_Settings` | `Extensions/Build_Profile` | |
 | `Extensions/Unicode_Text` | `Extensions/Unicode` | `Unicode_Text_Error`, `_Error_Kind` and `_Options` lose `Text_` |
 | `Extensions/Frame_Arena` | `Extensions/Allocators` | `fini` is `free` |
@@ -79,6 +79,8 @@ An import keeps its form (named, `using`, inside `#if` or an alias), only the mo
 | `Extensions/Tlsf` | `Extensions/Allocators` | `fini` and `release` are `free` |
 | `Extensions/Mimalloc` | `Extensions/Allocators` | `release_heap` is `free` |
 | `Crc` | `Extensions/Digest` | `crc64(s)` is `checksum(.CRC64, s)` |
+
+`free_package` moved from `Extensions/Assets`, which stays, to `Extensions/Archive`: a program that uses it gets `#import "Extensions/Archive";` beside the Assets import, and `A.free_package` loses the alias.
 
 SDL3 and raylib are [libraries jacket builds](dependencies.md#libraries-jacket-builds), which a release ships built and a source checkout builds with `jacket dep sync`, as `migrate` will tell you, and neither needs a `jacket.toml` entry. A renamed declaration is rewritten only where it can only be the module's: after the import's alias (`A.fini`), or bare when the import is unnamed and the program declares no `fini` of its own.
 

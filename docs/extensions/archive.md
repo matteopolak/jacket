@@ -67,3 +67,13 @@ On macOS and Linux, `extract` pins directory descriptors and uses `openat` with 
 | Compression ratio | 1,000 |
 
 Gzip decoding bounds the decoded TAR by the archive and total limits.
+
+## Simple_Package
+
+`free_package(*pack)` releases what reading a package with `Simple_Package` allocated, since a `Load_Package` has no deinitializer: the entries, the lookup table and, for a package read by `init_from_file`, the file's bytes in `package.data`. Bytes you passed to `init_from_memory` stay yours, which the reader records in `owns_data`, and a new reader that allocates `data` has to set it. Entry names and payload views point into `package.data` and dangle afterwards.
+
+```jai fragment
+pack: Load_Package;
+assert(init_from_file(*pack, "assets.pack"));
+free_package(*pack);
+```

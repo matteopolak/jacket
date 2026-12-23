@@ -48,7 +48,7 @@ fn a_module_with_the_same_names_gets_its_new_import() {
         (
             "simple-package",
             "Extensions/Simple_Package",
-            "Extensions/Assets",
+            "Extensions/Archive",
             "    p := free_package;\n    print(\"%\\n\", p != null);\n",
         ),
         (
@@ -158,6 +158,26 @@ main :: () {
 "#;
 
     assert_moves("migrate-import-forms", old, new);
+}
+
+#[test]
+fn a_declaration_that_left_a_module_imports_the_one_that_has_it() {
+    let cases = [
+        (
+            "free-package",
+            "#import \"Basic\";\n#import \"Extensions/Assets\";\nmain :: () {\n    p := free_package;\n    print(\"%\\n\", p != null);\n}\n",
+            "#import \"Basic\";\n#import \"Extensions/Assets\";\n#import \"Extensions/Archive\";\nmain :: () {\n    p := free_package;\n    print(\"%\\n\", p != null);\n}\n",
+        ),
+        (
+            "free-package-alias",
+            "#import \"Basic\";\nE :: #import \"Extensions/Assets\";\nmain :: () {\n    p := E.free_package;\n    print(\"% %\\n\", p != null, E.asset_path_is_relative(\"a\"));\n}\n",
+            "#import \"Basic\";\nE :: #import \"Extensions/Assets\";\n#import \"Extensions/Archive\";\nmain :: () {\n    p := free_package;\n    print(\"% %\\n\", p != null, E.asset_path_is_relative(\"a\"));\n}\n",
+        ),
+    ];
+
+    for (name, old, new) in cases {
+        assert_moves(&format!("migrate-{name}"), old, new);
+    }
 }
 
 #[test]

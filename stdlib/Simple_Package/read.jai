@@ -43,7 +43,7 @@ init_from_file :: (package: *Load_Package, filename: string) -> bool {
 // Opens the package file `filename` and reads only its header and table of contents. The entries have their
 // names, sizes and `offset_from_start_of_file`, but their `data` stays empty: read each payload from the file
 // when it is needed. `data` of the returned package holds just the table's bytes (the entry names point into
-// them) and is freed by `free_package` (Extensions/Assets). Returns false, logging an error naming the file, with
+// them) and is freed by `free_package` (Extensions/Archive). Returns false, logging an error naming the file, with
 // an empty package when the file can't be read or isn't a valid package.
 //
 // ```jai,no_run

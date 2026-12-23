@@ -34,13 +34,3 @@ The bytes come from `context.allocator`. Only relative paths are accepted, with 
 ## In the browser
 
 The page configures it with `createEngine(bytes, { assets: { base, limit } })`, and the module then calls the host procedure `jai_asset_fetch`, which suspends the program while the page fetches the file and so needs JSPI. `engine.mjs` resolves the path under `assets.base`, refusing results outside it, fetches with `credentials: "same-origin"` and `redirect: "follow"`, so a host that authenticates by cookie or redirects (GitHub Codespaces port forwarding) still works, refuses a response whose final URL is on another origin or outside the base, and caps the size at `assets.limit`, 16 MiB by default. Playground bundles list an example's `assets/` folder in the `"assets"` key of its `<name>.json` index.
-
-## Packages
-
-`free_package(*pack)` releases what reading a package with `Simple_Package` allocated, since a `Load_Package` has no deinitializer: the entries, the lookup table and, for a package read by `init_from_file`, the file's bytes in `package.data`. Bytes you passed to `init_from_memory` stay yours, which the reader records in `owns_data`, and a new reader that allocates `data` has to set it. Entry names and payload views point into `package.data` and dangle afterwards.
-
-```jai fragment
-pack: Load_Package;
-assert(init_from_file(*pack, "assets.pack"));
-free_package(*pack);
-```

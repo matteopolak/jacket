@@ -55,7 +55,7 @@ pub static MOVED_MODULES: &[MovedModule] = &[
         ..moved("Extensions/Pty", "Extensions/Terminal")
     },
     moved("Extensions/Audio_Stream", "Extensions/Audio"),
-    moved("Extensions/Simple_Package", "Extensions/Assets"),
+    moved("Extensions/Simple_Package", "Extensions/Archive"),
     moved("Extensions/Build_Settings", "Extensions/Build_Profile"),
     MovedModule {
         renamed: &[
@@ -90,6 +90,22 @@ pub static MOVED_MODULES: &[MovedModule] = &[
         ..moved("Crc", "Extensions/Digest")
     },
 ];
+
+/// A declaration that moved to another module, while the module it left is still there.
+pub struct MovedDeclaration {
+    pub name: &'static str,
+    /// The module that had it.
+    pub from: &'static str,
+    /// The module that has it now.
+    pub to: &'static str,
+}
+
+/// Every declaration that moved on its own. A declaration that moves needs one row here.
+pub static MOVED_DECLARATIONS: &[MovedDeclaration] = &[MovedDeclaration {
+    name: "free_package",
+    from: "Extensions/Assets",
+    to: "Extensions/Archive",
+}];
 
 /// The row of the module once imported as `name`.
 ///

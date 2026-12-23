@@ -4,7 +4,7 @@ F :: #import "File";
 D :: #import "Basic"()(MEMORY_DEBUGGER = true, VISUALIZE_MEMORY_DEBUGGER = false);
 // Resolves to the base module (`P.Create_Package`), not to this extension of the same name.
 P :: #import "Simple_Package";
-E :: #import "Extensions/Assets";
+E :: #import "Extensions/Archive";
 
 main :: () {
     creator: P.Create_Package;

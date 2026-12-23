@@ -7,13 +7,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use jaic::lexer::{P, Tok, Token};
-use jaic::moved_modules::{MovedModule, Renamed, moved_module};
+use jaic::moved_modules::{
+    MOVED_DECLARATIONS, MovedDeclaration, MovedModule, Renamed, moved_module,
+};
 
 use super::{Answer, Detect, Migration, Source};
 
 pub(super) const MOVED_MODULES: Migration = Migration {
     name: "moved-modules",
-    summary: "an `#import` of a module that moved names the new one, and renamed declarations follow",
+    summary: "an `#import` of a module that moved names the new one, and renamed or moved declarations follow",
     ambiguous: false,
     detect: Detect::Tokens(moved_modules),
 };
@@ -40,7 +42,17 @@ fn ident(token: Option<&Token>) -> Option<&str> {
     }
 }
 
-fn imports(source: &Source) -> Vec<Import> {
+/// An `#import "Name"` of any module.
+struct Site {
+    /// The name the quotes hold.
+    name: String,
+    /// The token of the quoted name.
+    at: usize,
+    alias: Option<String>,
+    open: bool,
+}
+
+fn sites(source: &Source) -> Vec<Site> {
     let tokens = source.tokens;
     let before = |i: usize, n: usize| i.checked_sub(n).and_then(|at| tokens.get(at));
 
@@ -56,12 +68,7 @@ fn imports(source: &Source) -> Vec<Import> {
             }
 
             let quoted = source.slice(name.span.start as usize, name.span.end as usize);
-            let row = moved_module(quoted.strip_prefix('"')?.strip_suffix('"')?)?;
-
-            if source.module_exists(row.from) {
-                return None;
-            }
-
+            let name = quoted.strip_prefix('"')?.strip_suffix('"')?.to_string();
             let alias = is(before(i, 1), P::ColonColon)
                 .then(|| ident(before(i, 2)))
                 .flatten()
@@ -78,11 +85,27 @@ fn imports(source: &Source) -> Vec<Import> {
                     ident(w.first()) == Some("using") && ident(w.get(1)) == alias.as_deref()
                 });
 
-            Some(Import {
-                row,
+            Some(Site {
+                name,
                 at: i + 1,
                 alias,
                 open,
+            })
+        })
+        .collect()
+}
+
+fn imports(source: &Source) -> Vec<Import> {
+    sites(source)
+        .into_iter()
+        .filter_map(|site| {
+            let row = moved_module(&site.name)?;
+
+            (!source.module_exists(row.from)).then_some(Import {
+                row,
+                at: site.at,
+                alias: site.alias,
+                open: site.open,
             })
         })
         .collect()
@@ -96,6 +119,18 @@ pub(super) struct Program {
     rows: BTreeMap<&'static str, Uses>,
     /// Names the program declares itself.
     declared: BTreeSet<String>,
+    /// The moved declarations whose old module the program imports, by name.
+    moved: BTreeMap<&'static str, MovedUses>,
+    /// The moved declarations' names written bare.
+    bare: BTreeSet<&'static str>,
+    /// The moved declarations' names written after a `.`.
+    qualified: BTreeSet<&'static str>,
+}
+
+struct MovedUses {
+    row: &'static MovedDeclaration,
+    aliases: BTreeSet<String>,
+    open: bool,
 }
 
 struct Uses {
@@ -116,6 +151,35 @@ impl Program {
 
             uses.aliases.extend(import.alias);
             uses.open |= import.open;
+        }
+
+        for site in sites(source) {
+            for row in MOVED_DECLARATIONS.iter().filter(|r| r.from == site.name) {
+                let uses = self.moved.entry(row.name).or_insert_with(|| MovedUses {
+                    row,
+                    aliases: BTreeSet::new(),
+                    open: false,
+                });
+
+                uses.aliases.extend(site.alias.clone());
+                uses.open |= site.open;
+            }
+        }
+
+        for (i, token) in source.tokens.iter().enumerate() {
+            if let Some(name) = ident(Some(token))
+                && let Some(row) = MOVED_DECLARATIONS.iter().find(|r| r.name == name)
+            {
+                let after_dot = i
+                    .checked_sub(1)
+                    .is_some_and(|at| is(source.tokens.get(at), P::Dot));
+
+                if after_dot {
+                    self.qualified.insert(row.name);
+                } else {
+                    self.bare.insert(row.name);
+                }
+            }
         }
 
         for pair in source.tokens.windows(2) {
@@ -172,7 +236,7 @@ fn moved_modules(source: &Source) -> Vec<Answer> {
                 continue;
             }
 
-            match refers(source, uses, i, name) {
+            match refers(source, &uses.aliases, uses.open, i, name) {
                 Refers::No => continue,
                 Refers::OwnToo => {
                     if is(tokens.get(i + 1), P::ColonColon) {
@@ -194,6 +258,77 @@ fn moved_modules(source: &Source) -> Vec<Answer> {
 
             answers.push(rename(tokens, i, renamed));
         }
+    }
+
+    for uses in source.program.moved.values() {
+        answers.extend(moved_declaration(source, uses));
+    }
+
+    answers
+}
+
+/// A declaration that left a module that is still there: the module it went to is imported
+/// beside the old one, and a use through the old module's alias loses the alias.
+fn moved_declaration(source: &Source, uses: &MovedUses) -> Vec<Answer> {
+    let MovedUses {
+        row,
+        aliases,
+        open,
+    } = uses;
+    let program = source.program;
+    let used = program.qualified.contains(row.name)
+        || program.bare.contains(row.name) && !program.declared.contains(row.name);
+    let mut answers = Vec::new();
+
+    if !used {
+        return answers;
+    }
+
+    let tokens = source.tokens;
+    let sites = sites(source);
+
+    if !sites.iter().any(|s| s.name == row.to) {
+        answers.extend(
+            sites
+                .iter()
+                .filter(|s| s.name == row.from)
+                .take(1)
+                .filter_map(|site| {
+                    let semi = tokens[site.at..]
+                        .iter()
+                        .find(|t| t.tok == Tok::Punct(P::Semi))?;
+                    let at = semi.span.end as usize;
+                    let line = source.slice(0, at).rfind('\n').map_or(0, |n| n + 1);
+                    let indent: String = source
+                        .slice(line, at)
+                        .chars()
+                        .take_while(|c| *c == ' ' || *c == '\t')
+                        .collect();
+
+                    Some(Answer::Edit {
+                        start: at,
+                        end: at,
+                        text: format!("\n{indent}#import \"{}\";", row.to),
+                    })
+                }),
+        );
+    }
+
+    for i in 0..tokens.len() {
+        if ident(tokens.get(i)) != Some(row.name)
+            || !matches!(refers(source, aliases, *open, i, row.name), Refers::Yes)
+            || !i
+                .checked_sub(1)
+                .is_some_and(|at| is(tokens.get(at), P::Dot))
+        {
+            continue;
+        }
+
+        answers.push(Answer::Edit {
+            start: tokens[i - 2].span.start as usize,
+            end: tokens[i].span.start as usize,
+            text: String::new(),
+        });
     }
 
     answers
@@ -220,7 +355,7 @@ enum Refers {
 }
 
 /// Whether the identifier at `i` can only mean what the moved module declared.
-fn refers(source: &Source, uses: &Uses, i: usize, name: &str) -> Refers {
+fn refers(source: &Source, aliases: &BTreeSet<String>, open: bool, i: usize, name: &str) -> Refers {
     let tokens = source.tokens;
     let previous = i.checked_sub(1).and_then(|at| tokens.get(at));
     let next = tokens.get(i + 1);
@@ -228,14 +363,14 @@ fn refers(source: &Source, uses: &Uses, i: usize, name: &str) -> Refers {
     if is(previous, P::Dot) {
         let qualifier = i.checked_sub(2).and_then(|at| ident(tokens.get(at)));
 
-        return if qualifier.is_some_and(|q| uses.aliases.contains(q)) {
+        return if qualifier.is_some_and(|q| aliases.contains(q)) {
             Refers::Yes
         } else {
             Refers::No
         };
     }
 
-    if !uses.open {
+    if !open {
         return Refers::No;
     }
 
