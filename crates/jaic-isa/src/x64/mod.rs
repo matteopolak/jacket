@@ -5,6 +5,7 @@ mod general;
 mod mask;
 mod row;
 mod sem;
+mod shape;
 mod vector;
 
 use std::collections::BTreeMap;
@@ -12,6 +13,7 @@ use std::sync::OnceLock;
 
 pub use row::{Enc, Layout, Map, NO_EXT, Pp, Row, Space, W};
 pub use sem::*;
+pub use shape::{Arg, Class, Width, lengths, operands, sizes};
 
 /// One spelling of a row, as a block writes it (`paddd`, `vpaddd`, `lock_add`).
 #[derive(Clone, Debug)]

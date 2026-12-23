@@ -71,7 +71,7 @@ CRATES = {
     "clipboard-linux": ["jaic-cli", "jailint"],
     "nix": ["jaic-cli", "jailint", "jai-language-server"],
     "sanitizers": ["jaic-cli", "jacket"],
-    "direct": ["jaic-cli", "jaic-direct", "jaic-asm", "jaic-object", "jaic-codeview", "jaic-dwarf", "test-support"],
+    "direct": ["jaic-cli", "jaic-direct", "jaic-asm", "jaic-isa", "jaic-object", "jaic-codeview", "jaic-dwarf", "test-support"],
     "direct-default": ["jaic-cli", "jacket", "jaic-direct", "test-support"],
     "windows-cross": ["jaic-cli"],
     "windows-native": ["jaic", "jaic-cli", "jaic-llvm", "jailint"],

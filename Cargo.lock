@@ -691,6 +691,7 @@ name = "jaic-asm"
 version = "0.47.0"
 dependencies = [
  "jacket-config",
+ "jaic-isa",
  "jaic-object",
 ]
 

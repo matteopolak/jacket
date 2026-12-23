@@ -45,7 +45,7 @@ Hand-written policy in `ci_changes.py`:
 | Table | Meaning |
 | --- | --- |
 | `NARROW["sanitizers-macos"]` | The macOS sanitizer leg runs on pushes only for codegen, driver, sweep, native tooling and shared checkout-policy inputs. |
-| `NARROW["direct"]` | The `direct` job (the `direct` native and debug-information tests and the whole-program tests of `jaic-direct`, on Linux x64 with arm64 under qemu) runs for `jaic-direct`, `jaic-asm`, `jaic-object`, `jaic-codeview`, `jaic-dwarf`, `jaic-native`, `jaic-cli` and `test-support`. |
+| `NARROW["direct"]` | The `direct` job (the `direct` native and debug-information tests and the whole-program tests of `jaic-direct`, on Linux x64 with arm64 under qemu) runs for `jaic-direct`, `jaic-asm`, `jaic-isa`, `jaic-object`, `jaic-codeview`, `jaic-dwarf`, `jaic-native`, `jaic-cli` and `test-support`. |
 | `NARROW["bindings"]` | The `bindings` job reads `tools/bindings`, `tools/developer_checks`, the stdlib `declarations*.jai` files and `stdlib/Bindings_Generator`. |
 | `direct_default_matrix` | The `direct-default` job (the suite built with `-backend direct` through each runner's options, `tools/ci/direct_default.py`; only the Linux x64, Linux arm64 and macOS arm64 legs fail the run) runs where its computed inputs change: Linux x64 on pull requests and pushes, and Linux arm64, macOS arm64 and Windows x64 and arm64 too in the full tier. |
 | `MANUAL_ONLY` | `images-ui-intel` and `image-conformance` run only when explicitly named in a manual `jobs=` request. |
@@ -458,6 +458,7 @@ NARROW = {
         *job_inputs.CHECKOUT_INPUTS,
         "crates/jaic-direct/**",
         "crates/jaic-asm/**",
+        "crates/jaic-isa/**",
         "crates/jaic-object/**",
         "crates/jaic-codeview/**",
         "crates/jaic-dwarf/**",

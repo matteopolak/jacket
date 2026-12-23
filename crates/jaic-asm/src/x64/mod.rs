@@ -7,6 +7,7 @@ use crate::{Label, Prec};
 mod asm;
 mod text;
 
+pub mod table;
 pub use asm::Asm;
 pub use text::Text;
 

@@ -8,6 +8,7 @@ repository.workspace = true
 description = "Machine-code buffers and per-ISA instruction emitters (binary encoders and assembly text) for the `direct` code generator."
 
 [dependencies]
+jaic-isa = { path = "../jaic-isa" }
 jaic-object = { path = "../jaic-object" }
 
 [dev-dependencies]
