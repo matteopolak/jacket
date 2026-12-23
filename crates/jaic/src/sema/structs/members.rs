@@ -447,12 +447,11 @@ impl Compiler {
         // A struct being laid out has no fields yet; its collected members say which are `using`.
         // A struct that writes no `using` field has nothing to collect: its field types, which
         // may need the very name being looked up, stay unresolved.
-        let declares_using = self.ty.struct_asts.get(&s).is_none_or(|src| {
-            src.lit.body.iter().any(|stmt| {
-                matches!(&stmt.kind, ast::StmtKind::Decl(decl)
-                    if decl.using && decl.kind == ast::DeclKind::Var)
-            })
-        });
+        let declares_using = self
+            .ty
+            .struct_asts
+            .get(&s)
+            .is_none_or(|src| src.using_fields);
         let usings: Vec<TypeId> = if self.ty.types.struct_info(s).layout == LayoutState::Done {
             let fields = &self.ty.types.struct_info(s).fields;
             fields.iter().filter(|f| f.using).map(|f| f.ty).collect()

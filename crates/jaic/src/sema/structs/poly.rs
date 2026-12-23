@@ -260,11 +260,20 @@ impl Compiler {
         }
 
         let s = self.ty.types.as_struct(ty).unwrap();
+        let has_using = |kind| {
+            lit.body.iter().any(|stmt| {
+                matches!(&stmt.kind, ast::StmtKind::Decl(decl) if decl.using && decl.kind == kind)
+            })
+        };
+        let using_fields = has_using(ast::DeclKind::Var);
+        let using_constants = has_using(ast::DeclKind::Const);
 
         self.ty.struct_asts.insert(
             s,
             StructSource {
                 lit,
+                using_fields,
+                using_constants,
                 scope,
                 extra: Vec::new(),
                 inits: Vec::new(),

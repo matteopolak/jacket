@@ -9,6 +9,10 @@ use crate::types::{Field, StructId};
 #[derive(Clone)]
 pub struct StructSource {
     pub lit: Arc<ast::StructLit>,
+    /// Whether the body declares a `using` field, and a `using` constant. A member lookup that
+    /// finds nothing asks for both, so they are not looked for in the body each time.
+    pub using_fields: bool,
+    pub using_constants: bool,
     /// Body scope (constants, `#this`, polymorphic bindings).
     pub scope: ScopeId,
     /// Field declarations evaluated in their own scopes (the synthesized `#Context`).
