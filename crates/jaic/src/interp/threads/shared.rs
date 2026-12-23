@@ -38,6 +38,7 @@ impl Shared {
                 objects: HashMap::default(),
                 next_object: 0,
                 slots,
+                ending: Vec::new(),
                 interp,
                 dead: false,
             }),
@@ -268,12 +269,13 @@ impl Shared {
             let mut s = self.lock();
 
             s.dead = true;
-            let workers: Vec<_> = s
+            let mut workers: Vec<_> = s
                 .threads
                 .iter_mut()
                 .filter_map(|thread| thread.worker.take())
                 .collect();
 
+            workers.append(&mut s.ending);
             self.cv.notify_all();
             workers
         };
@@ -453,6 +455,42 @@ mod native_handoff_tests {
         assert_eq!(sched.current, Some(0));
         assert!(sched.in_native);
         assert!(matches!(sched.threads[0].block, Block::None));
+    }
+
+    #[test]
+    fn teardown_joins_a_detached_thread_that_is_still_leaving() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let shared = Shared::new(0, 8);
+        let left = Arc::new(AtomicBool::new(false));
+        let flag = left.clone();
+        let (go, gone) = std::sync::mpsc::channel();
+        let worker = std::thread::spawn(move || {
+            gone.recv().expect("the teardown starts");
+            // Code the OS thread still runs after its Jai thread ended.
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            flag.store(true, Ordering::SeqCst);
+            0
+        });
+
+        {
+            let mut s = shared.lock();
+            let mut thread = GThread::new(false, None);
+
+            thread.worker = Some(worker);
+            let id = s.add(thread);
+
+            // Detached, then ended: its slot is free while its OS thread runs on.
+            assert!(s.release_handle(id).is_none());
+            s.finish(id);
+        }
+
+        go.send(()).expect("the worker waits");
+        shared.close();
+        assert!(
+            left.load(Ordering::SeqCst),
+            "close returned before the thread"
+        );
     }
 
     #[test]

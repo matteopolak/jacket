@@ -143,6 +143,9 @@ pub(in crate::interp) struct Sched {
     /// Which slots are free and what handles name: nothing can refer to a free slot any
     /// more, and `add` fills those first.
     pub(super) slots: Slots,
+    /// OS threads of detached Jai threads that have ended but may not have returned yet:
+    /// no handle names them, and teardown joins them.
+    pub(super) ending: Vec<Worker>,
     /// The interpreter (`*mut Interp`), for threads that start running it.
     pub(super) interp: usize,
     /// The interpreter is gone; callbacks into it fail.
@@ -175,9 +178,12 @@ impl Sched {
         self.live.remove(&t);
 
         if self.threads[t].adopted || self.slots.is_released(t) {
-            // Whoever runs this is the worker itself or a teardown that joins it: dropping the
-            // handle only lets go of it.
-            drop(self.recycle(t));
+            // Nothing will join this worker through a handle, and it may be the caller, so it
+            // waits for teardown.
+            if let Some(worker) = self.recycle(t) {
+                self.ending.retain(|earlier| !earlier.is_finished());
+                self.ending.push(worker);
+            }
         }
     }
 
