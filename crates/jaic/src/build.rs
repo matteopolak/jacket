@@ -35,8 +35,8 @@ use self::option_snapshot::Snapshot;
 pub use self::output::{finish_all, hand_over_kept, report_executable};
 pub use self::registry::{
     SETTINGS_PRELUDE, WASI_RUNTIME_IMPORT, WEB_RUNTIME_IMPORT, dead_code_setting,
-    entry_point_setting, import_rules, take_live_requests, take_own_sources, wants_wasi_runtime,
-    wasi_runtime_import,
+    entry_point_setting, import_rules, processor_setting, take_live_requests, take_own_sources,
+    wants_wasi_runtime, wasi_runtime_import,
 };
 pub(crate) use self::registry::{host_provider, runtime_storage_setting};
 pub use self::settings::{

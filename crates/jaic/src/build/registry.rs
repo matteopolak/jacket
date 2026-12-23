@@ -467,6 +467,15 @@ pub fn dead_code_setting(shared: &SharedWorkspaces, id: i64) -> Option<DeadCode>
     reg.list.get(id as usize)?.settings.dead_code_elimination
 }
 
+/// `llvm_options.target_system_cpu` and `_features` of workspace `id`, as compile-time code last
+/// set them.
+pub fn processor_setting(shared: &SharedWorkspaces, id: i64) -> Option<(String, String)> {
+    let reg = shared.borrow();
+    let settings = &reg.list.get(id as usize)?.settings;
+
+    Some((settings.llvm_cpu.clone(), settings.llvm_features.clone()))
+}
+
 /// `entry_point_name` as compile-time code last set it for workspace `id` (possibly the one
 /// being compiled), when it set one.
 pub fn entry_point_setting(shared: &SharedWorkspaces, id: i64) -> Option<String> {

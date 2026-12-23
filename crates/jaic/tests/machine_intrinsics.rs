@@ -8,37 +8,35 @@ mod cpuid {
     use std::sync::Arc;
 
     use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
-    use jaic::target::TargetCpu;
+    use jaic::target::{TargetCpu, TargetOs};
     #[cfg(target_arch = "x86_64")]
     use test_support::compiler::bare_compiler;
 
     const SOURCE: &str = include_str!("../../../tests/compiler/semantics/cpuid.jai");
 
+    /// A plain `#run` describes the target's processor, on any machine; `#run,host` asks the real
+    /// one, which only an x86-64 machine has.
     #[test]
-    fn cpuid_executes_real_host_query_or_diagnoses_unsupported_host() {
-        let mut options = Options::host();
+    fn cpuid_at_compile_time_describes_the_target_unless_the_run_is_the_hosts() {
+        let probe = |run: &str| {
+            let mut options = Options::host();
 
-        jaic::target::select_os_cpu(&mut options, None, Some(TargetCpu::X64));
-        options.runtime_support = false;
-        let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
-        let source = format!(
-            "{SOURCE}\nprobe :: () -> bool #no_context {{ data:[4]u64; cpu_query(0,0,*data); return (data[1]|data[2]|data[3])!=0; }} #assert probe();"
-        );
-        let result = compiler.compile_sources(&[ProgramSource::String(source)]);
-
-        if cfg!(target_arch = "x86_64") {
-            if let Err(e) = result {
-                panic!("{}", e.render(&compiler.src.sources));
-            }
-        } else {
-            let error = result.expect_err("non-x64 host must not report fake features");
-
-            assert!(
-                error.message.contains("x86-64 interpreter host")
-                    || error.message.contains("this `#asm` block is x86-64"),
-                "{}",
-                error.render(&compiler.src.sources)
+            jaic::target::select_os_cpu(&mut options, Some(TargetOs::Linux), Some(TargetCpu::X64));
+            options.runtime_support = false;
+            let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
+            // The oldest x86-64 processor has no leaf 1 `ecx` features.
+            let source = format!(
+                "{SOURCE}\nfeatures :: () -> u64 #no_context {{ data:[4]u64; cpu_query(1,0,*data); return data[2]; }}\n{run}"
             );
+            let result = compiler.compile_sources(&[ProgramSource::String(source)]);
+
+            result.map_err(|e| e.render(&compiler.src.sources))
+        };
+
+        probe("#assert #run features() == 0;").unwrap();
+
+        if cfg!(all(target_arch = "x86_64", target_os = "linux")) {
+            probe("#assert #run,host features() != 0;").unwrap();
         }
     }
 
@@ -71,7 +69,7 @@ mod cpuid {
         for (leaf, subleaf) in [(0u32, 0u32), (7, 0), (7, 1), (0x8000_0000, 0)] {
             let r = std::arch::x86_64::__cpuid_count(leaf, subleaf);
 
-            source.push_str(&format!("\nprobe_{leaf}_{subleaf} :: () -> bool #no_context {{ data:[4]u64; cpu_query({leaf},{subleaf},*data); return data[0]=={} && data[1]=={} && data[2]=={} && data[3]=={}; }} #assert probe_{leaf}_{subleaf}();",r.eax,r.ebx,r.ecx,r.edx));
+            source.push_str(&format!("\nprobe_{leaf}_{subleaf} :: () -> bool #no_context {{ data:[4]u64; cpu_query({leaf},{subleaf},*data); return data[0]=={} && data[1]=={} && data[2]=={} && data[3]=={}; }} #assert #run,host probe_{leaf}_{subleaf}();",r.eax,r.ebx,r.ecx,r.edx));
         }
 
         if let Err(e) = compiler.compile_sources(&[ProgramSource::String(source)]) {
@@ -263,7 +261,7 @@ mod xgetbv {
     fn non_x64_interpreter_never_returns_a_fabricated_xcr_value() {
         let (c, result) = compile(
             TargetCpu::X64,
-            "read :: () -> u64 {hi:u32;lo:u32;index:u32;#asm{xgetbv hi,lo,index;}return (cast(u64)hi<<32)|lo;} #run read(); main :: () {}",
+            "read :: () -> u64 {hi:u32;lo:u32;index:u32;#asm{xgetbv hi,lo,index;}return (cast(u64)hi<<32)|lo;} #run,host read(); main :: () {}",
         );
         let error = result.expect_err("non-x64 host must reject architectural execution");
 

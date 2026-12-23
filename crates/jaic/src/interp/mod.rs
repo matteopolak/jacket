@@ -216,6 +216,7 @@ mod intrinsics;
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 pub mod native_frame;
+pub mod processor;
 #[cfg(all(
     any(unix, windows),
     any(target_arch = "x86_64", target_arch = "aarch64")
@@ -404,6 +405,9 @@ pub struct Interp {
     trace_loc: Option<Option<(u32, u32, u32)>>,
     /// True while evaluating compile-time code (`#compile_time`).
     pub compile_time: bool,
+    /// The processor the compile-time code running now describes; `None` while it asks the
+    /// real one (a `#run,host`, or a target of `native`).
+    pub described: Option<processor::Processor>,
     /// The executable `jaic` would write for the program `jaic -interp` is running: what the
     /// program's own executable-path queries return (not `jaic`'s path), so paths relative to
     /// the executable (`../assets`) work the same in both. `None`: no substitution.
@@ -732,6 +736,7 @@ impl Interp {
             loc: None,
             trace_loc: None,
             compile_time: true,
+            described: None,
             foreign_flags: Vec::new(),
             unit_events: unit_events::UnitEvents::default(),
             foreign_plans: Vec::new(),

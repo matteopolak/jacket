@@ -7,7 +7,7 @@ use jaic_isa::a64 as arm;
 use jaic_isa::x64::block::{Bank, Op};
 use jaic_isa::x64::{Fault, Memory, Op as Core, Operand, Sem, State, XOp};
 
-use super::{Interp, Res, Trap, host_insts, native};
+use super::{Interp, Res, Trap, host_insts, native, processor};
 use crate::ir::Val;
 use crate::ir::asm::{AsmInst, Built};
 
@@ -146,6 +146,8 @@ impl Memory for BlockMemory<'_> {
 /// Whether a `syscall` may be made, and why one failed.
 struct Machine {
     sandboxed: bool,
+    /// The processor `cpuid` and `xgetbv` describe, unless they ask the real one.
+    described: Option<processor::Processor>,
     failed: Option<Trap>,
 }
 
@@ -166,8 +168,11 @@ impl Machine {
 
         match op.instruction.sem() {
             Sem::Core(Core::Cpuid) => {
-                let [eax, ebx, ecx, edx] =
-                    host_insts::cpuid(state.gpr[RAX] as u32, state.gpr[RCX] as u32)?;
+                let (leaf, subleaf) = (state.gpr[RAX] as u32, state.gpr[RCX] as u32);
+                let [eax, ebx, ecx, edx] = match &self.described {
+                    Some(processor) => processor.cpuid(leaf, subleaf),
+                    None => host_insts::cpuid(leaf, subleaf)?,
+                };
 
                 state.gpr[RAX] = eax;
                 state.gpr[RBX] = ebx;
@@ -202,7 +207,11 @@ impl Machine {
                 state.flags.0 = carry;
             }
             Sem::Scalar(XOp::Xgetbv) => {
-                let (high, low) = host_insts::xgetbv(state.gpr[RCX] as u32)?;
+                let index = state.gpr[RCX] as u32;
+                let (high, low) = match &self.described {
+                    Some(processor) => processor.xgetbv(index)?,
+                    None => host_insts::xgetbv(index)?,
+                };
 
                 state.gpr[RDX] = high;
                 state.gpr[RAX] = low;
@@ -260,6 +269,7 @@ impl Interp {
 
                 let mut machine = Machine {
                     sandboxed: !self.host.native_linking(),
+                    described: self.described.clone().filter(|_| self.compile_time),
                     failed: None,
                 };
                 let mut memory = BlockMemory {

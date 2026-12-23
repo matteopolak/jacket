@@ -98,6 +98,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - **Breaking:** `#asm` runs each written instruction: SHA without SHA-NI now faults.
 - **Breaking:** eighteen `#asm` spellings no processor has, and AVX-512ER, are removed.
 - **Breaking:** `meow_hash` builds only for x64. `Extensions/Digest`'s `meow` runs everywhere.
+- **Breaking:** `cpuid` in a plain `#run` describes the target's processor, not this machine's.
 - `#asm ARM64 { }` holds arm64 instructions, run natively or at compile time, with editor completion.
 - `jailint` rule `unportable_asm` reports `#asm` blocks a build for another CPU cannot hold.
 - `#asm` takes every x86-64 instruction up to AVX-512, with `!d`, `!u` and `!z` rounding.

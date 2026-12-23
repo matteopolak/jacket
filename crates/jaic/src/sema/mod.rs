@@ -118,6 +118,7 @@ mod block_names;
 #[cfg(test)]
 mod body_failure_tests;
 pub mod chunked;
+mod described;
 #[cfg(test)]
 mod view_slot_tests;
 

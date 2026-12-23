@@ -380,6 +380,13 @@ impl Compiler {
         }
 
         self.ct.interp.compile_time = true;
+        let real = self.meta.twin || self.ct.host_runs.contains(&span);
+        let described = if real {
+            None
+        } else {
+            self.described_processor()
+        };
+        let outer_described = std::mem::replace(&mut self.ct.interp.described, described);
         // A run inside another notes its own events: the outer run's belong to its module.
         let outer_unit_events = self.ct.interp.unit_events.enter();
         let options_frame = crate::sema::options_access::Frame::enter();
@@ -519,6 +526,7 @@ impl Compiler {
         self.ct.interp.missing_func = None;
         self.ct.interp.run_effects = outer;
         self.ct.interp.run_calls.run = outer_run;
+        self.ct.interp.described = outer_described;
         self.ide_note_reads();
 
         let mut batch = Vec::new();

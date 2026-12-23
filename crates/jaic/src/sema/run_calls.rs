@@ -28,13 +28,15 @@ impl Compiler {
         &self.ct.interp.run_calls.found
     }
 
-    /// Notes that the compile-time code at `executed` is the `#run` written at `run`, unless it
-    /// is a `#run,host`, which describes this machine.
+    /// Notes that the compile-time code at `executed` is the `#run` written at `run`: a
+    /// `#run,host`, which describes this machine, or a plain one.
     pub(super) fn note_plain_run(&mut self, executed: Span, run: Span, flags: &[ast::Ident]) {
-        let recorded =
-            self.ct.interp.run_calls.enabled || self.ed.facts().is_some_and(|ide| ide.lint);
+        if flags.iter().any(|f| f.name.as_str() == "host") {
+            self.ct.host_runs.insert(executed);
+            return;
+        }
 
-        if recorded && !flags.iter().any(|f| f.name.as_str() == "host") {
+        if self.ct.interp.run_calls.enabled || self.ed.facts().is_some_and(|ide| ide.lint) {
             self.ct.plain_runs.insert(executed, run);
         }
     }
