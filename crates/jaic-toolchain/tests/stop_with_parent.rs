@@ -34,7 +34,10 @@ fn running(pid: u32) -> bool {
         .output()
         .expect("run tasklist");
 
-    String::from_utf8_lossy(&out.stdout).contains("ping.exe")
+    // `tasklist` writes the image name as `PING.EXE`.
+    String::from_utf8_lossy(&out.stdout)
+        .to_ascii_lowercase()
+        .contains("ping.exe")
 }
 
 #[test]

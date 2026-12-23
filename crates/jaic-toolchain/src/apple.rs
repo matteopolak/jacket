@@ -321,7 +321,7 @@ mod tests {
 
         host.dir(XCODE_APP);
         host.file(&format!("{TOOLCHAIN}/bin/ld"));
-        let missing = written_with_slashes(&Xcode::find(&host).unwrap_err());
+        let missing = Xcode::find(&host).unwrap_err().to_string();
 
         assert!(missing.contains("MacOSX.platform"), "{missing}");
         assert!(missing.contains("xcode-select -s"), "{missing}");
@@ -360,7 +360,7 @@ mod tests {
         host.dir(&format!("{TOOLCHAIN}/bin"));
         host.file(&format!("{XCODE_APP}/usr/bin/ld"));
         host.dir(&format!("{XCODE_APP}/SDKs/MacOSX.sdk"));
-        let missing = Xcode::find(&host).unwrap_err().to_string();
+        let missing = written_with_slashes(&Xcode::find(&host).unwrap_err());
 
         assert!(
             missing.contains(&format!("{TOOLCHAIN}/bin/ld")),
@@ -428,7 +428,7 @@ mod tests {
             PathBuf::from("/sdks/MacOSX14.sdk")
         );
         host.set(&env::SDKROOT, "/sdks/gone.sdk");
-        let missing = Xcode::find(&host).unwrap_err().to_string();
+        let missing = written_with_slashes(&Xcode::find(&host).unwrap_err());
 
         assert!(
             missing.starts_with("SDKROOT names /sdks/gone.sdk, which is not a folder"),
