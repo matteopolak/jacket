@@ -120,26 +120,7 @@ wasi_strstr :: (haystack: *u8, needle: *u8) -> *u8 #c_call {
 wasi_strtol :: (text: *u8, end: **u8, base: s32) -> C_Signed_Size #c_call {
     LIMIT :: cast(C_Signed_Size) ((cast(u64) 1 << (size_of(C_Signed_Size) * 8 - 1)) - 1);
 
-    i := 0;
-
-    while text[i] == #char " " || (text[i] >= #char "\t" && text[i] <= #char "\r") i += 1;
-
-    negative := false;
-
-    if text[i] == #char "-" || text[i] == #char "+" {
-        negative = text[i] == #char "-";
-        i += 1;
-    }
-
-    radix := cast(s64) base;
-    hex_prefix := text[i] == #char "0" && (text[i + 1] | 0x20) == #char "x" && digit_value(text[i + 2]) < 16;
-
-    if (radix == 0 || radix == 16) && hex_prefix {
-        radix = 16;
-        i += 2;
-    } else if radix == 0 {
-        radix = ifx text[i] == #char "0" then 8 else 10;
-    }
+    i, radix, negative := number_start(text, base);
 
     if radix < 2 || radix > 36 {
         error_number = EINVAL;
@@ -177,6 +158,70 @@ wasi_strtol :: (text: *u8, end: **u8, base: s32) -> C_Signed_Size #c_call {
     }
 
     return -value;
+}
+
+// As `strtol`, for an `unsigned long`: out of range gives its greatest value, and a minus sign
+// negates the number as unsigned arithmetic does.
+#program_export "strtoul"
+wasi_strtoul :: (text: *u8, end: **u8, base: s32) -> C_Size #c_call {
+    LIMIT :: cast,no_check(C_Size) 0xffff_ffff_ffff_ffff;
+
+    i, radix, negative := number_start(text, base);
+
+    if radix < 2 || radix > 36 {
+        error_number = EINVAL;
+        if end end.* = text;
+        return 0;
+    }
+
+    value: C_Size;
+    overflow := false;
+    start := i;
+
+    while digit_value(text[i]) < radix {
+        digit := cast(C_Size) digit_value(text[i]);
+
+        if value > (LIMIT - digit) / cast(C_Size) radix overflow = true;
+        else value = value * cast(C_Size) radix + digit;
+
+        i += 1;
+    }
+
+    if end end.* = ifx i == start then text else text + i;
+
+    if overflow {
+        error_number = ERANGE;
+        return LIMIT;
+    }
+
+    return ifx negative && value then LIMIT - value + 1 else value;
+}
+
+// Where the digits of the number at the start of `text` begin, after white space, a sign and the
+// prefix that `base` allows; the base they are in; and whether the sign is a minus.
+number_start :: (text: *u8, base: s32) -> index: s64, radix: s64, negative: bool #no_context {
+    i := 0;
+
+    while text[i] == #char " " || (text[i] >= #char "\t" && text[i] <= #char "\r") i += 1;
+
+    negative := false;
+
+    if text[i] == #char "-" || text[i] == #char "+" {
+        negative = text[i] == #char "-";
+        i += 1;
+    }
+
+    radix := cast(s64) base;
+    hex_prefix := text[i] == #char "0" && (text[i + 1] | 0x20) == #char "x" && digit_value(text[i + 2]) < 16;
+
+    if (radix == 0 || radix == 16) && hex_prefix {
+        radix = 16;
+        i += 2;
+    } else if radix == 0 {
+        radix = ifx text[i] == #char "0" then 8 else 10;
+    }
+
+    return i, radix, negative;
 }
 
 // What a character is worth as a digit in bases up to 36; 36 or more for any other character.

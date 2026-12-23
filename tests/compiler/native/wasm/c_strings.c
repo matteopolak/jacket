@@ -11,6 +11,7 @@ char *strcat(char *to, const char *from);
 char *strrchr(const char *s, int c);
 char *strstr(const char *haystack, const char *needle);
 long strtol(const char *s, char **end, int base);
+unsigned long strtoul(const char *s, char **end, int base);
 void qsort(void *base, size_t count, size_t size, int (*compare)(const void *, const void *));
 #include "../../../../tools/native_libs/wasm/cxx/errno.h"
 
@@ -79,6 +80,15 @@ int c_strings_failures(int *first) {
     errno = 0;
     long small = strtol("-99999999999999999999", &end, 10);
     CHECK(small == -(long) (~0ul >> 1) - 1 && errno == ERANGE && *end == 0);
+
+    CHECK(strtoul(" 0x1Fz", &end, 0) == 31 && *end == 'z');
+    CHECK(strtoul("-1", &end, 10) == ~0ul && *end == 0);
+    CHECK(strtoul(none, &end, 10) == 0 && end == none);
+    errno = 0;
+    CHECK(strtoul(sizeof(long) == 4 ? "4294967295" : "18446744073709551615", &end, 10) == ~0ul && errno == 0);
+    CHECK(strtoul(sizeof(long) == 4 ? "4294967296" : "18446744073709551616", &end, 10) == ~0ul && errno == ERANGE);
+    errno = 0;
+    CHECK(strtoul("-99999999999999999999", &end, 10) == ~0ul && errno == ERANGE && *end == 0);
 
     int values[9] = { 5, -1, 9, 3, 3, 0, 12, -7, 8 };
     qsort(values, 9, sizeof(int), by_value);

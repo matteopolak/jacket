@@ -11,6 +11,7 @@ void *realloc(void *memory, size_t size);
 void free(void *memory);
 void qsort(void *base, size_t count, size_t size, int (*compare)(const void *, const void *));
 long strtol(const char *text, char **end, int base);
+unsigned long strtoul(const char *text, char **end, int base);
 char *getenv(const char *name);
 void abort(void);
 static inline int atoi(const char *text) { return (int) strtol(text, 0, 10); }
