@@ -51,6 +51,8 @@ Session :: struct {
     allocations: [..] Owned_Allocation;
     arrays: [..] Owned_Array;
     scope_states: [..] Scope_State;
+    // Records that C aligns beyond their members with an attribute on the whole record.
+    aligned_as_a_whole: [..] *void;
     parse_input: *Parse_Input;
     lifecycle_owned: bool;
     // Sticky native/input failure is separate from local semantic rejection.

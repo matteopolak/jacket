@@ -96,6 +96,7 @@ generate_bridge :: (_options: Generate_Bindings_Options, filename: string) -> su
 
 #scope_file
 #load "binding-canonical-driver.jai";
+#load "generator-arm-alignment.jai";
 
 binding_output :: (_options: Generate_Bindings_Options, log_results: bool, kind: Binding_Output_Kind) -> generated_result: String_Builder, success: bool {
     return binding_canonical_output(_options, log_results, kind);

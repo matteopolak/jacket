@@ -62,6 +62,12 @@
 //
 // The target triple and the module's `TARGET_OS` must agree.
 //
+// ## Records aligned as a whole
+//
+// An `aligned` attribute on a whole C record does not change how Arm places an argument of it, but the Jai struct carries
+// the alignment on a member, which does. The generator warns about each function, method and
+// callback type that takes such a record by value on an Arm target; pass it by pointer through C code.
+//
 // ## Changing the generator
 //
 // Change metadata construction and its tests together. Declarations come from the constructed table, and optional helpers call the same slots. Methods flagged `.VIRTUAL` get `virtual_`-prefixed foreign labels in `stdlib/internal/developer-tools/binding-declaration-emission.jai`. Add native C++ fixtures under `stdlib/Bindings_Generator/tests/driven/` that call the generated slots, not only check the text.

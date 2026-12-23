@@ -45,6 +45,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Bindings
 
+- `Bindings_Generator` warns when an Arm target passes a whole-aligned C struct by value.
 - `Bindings_Generator` reads C++ headers that restate a C or Objective-C library, as metal-cpp does (`namespace_prefixes`, `objc_message_wrappers`).
 - `jacket dep add` adds SDL3, raylib or lz4 at any version, imported as `Extensions/Bindings/<Name>` ([recipes](docs/tools/recipes.md)).
 - Releases ship SDL3, raylib and lz4 already built at their default versions; other versions build on your machine.
@@ -114,6 +115,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 - Error messages cut a very long source line down to the part around the mistake.
 - On Windows, environment variables set while the program runs are read back.
+- Inserting a call node flagged `RETURNS_PROCEDURE_POINTER_ONLY` gives the procedure instead of calling it.
 - `get_number_of_processors` works in `#run` code built for macOS or Windows on another system.
 - `#run` for Linux or macOS on a Windows host can use semaphores, read-write locks and thread keys.
 - `#run` code on a fiber, so inside `io_run`, can call procedures the compiler has not built yet.

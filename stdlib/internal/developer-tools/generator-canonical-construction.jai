@@ -1489,6 +1489,8 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
         if kind == .NAMESPACE gm_append_scope_member(session, *(cast(*Namespace) declaration).declarations, child_declaration);
     }
 
+    if kind == .STRUCT && gm_aligned_as_a_whole(cur, children) Generator_Session.append_owned(session, *session.aligned_as_a_whole, declaration);
+
     if kind == .STRUCT && options && options.align_packed_records gm_align_packed_record(cast(*Struct) declaration);
 
     if scope_index >= 0 session.scope_states[scope_index].stage = ifx only_structs && kind == .NAMESPACE then .TYPES_ONLY else .FULL;
