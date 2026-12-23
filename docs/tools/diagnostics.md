@@ -18,6 +18,8 @@ The code in brackets stays the same when the wording is improved, so it's what y
 
 Warnings print before any error and don't change the exit status. `-A <code>` hides one, `-W <code>` shows it, which is the default, and `-D <code>` makes it an error, with the last flag winning. A flag can name one rule, a category of rules or `compiler`, and `-D warnings` makes all of them errors. For a whole project, set levels in the `[lint]` table of [`jacket.toml`](jacket.md#jackettoml), with `[[lint.overrides]]` for particular paths, and for one finding write `// jailint: allow(rule)` next to it. The [jailint page](jailint.md) explains each form and the [rule list](../reference/lint-rules.md) has every rule. A few warnings are about the build as a whole and point at no source, such as `unapplied-build-profile` (a profile changed a setting that no workspace ever received through `apply_build_profile`), and they take the same flags.
 
+Naming something a module declares under `#scope_module` as `Module.name` from outside the module draws `module-private-name`; a file in the module's own folder, at any depth, counts as inside. The name still resolves for now; use what the module exports instead.
+
 ## Fixes and other details
 
 A fix is a suggested edit. The terminal shows it as a small diff (`-` removed, `+` added, `~` changed), editors and the playground offer it as a quick fix and `jailint --fix` applies the safe ones.

@@ -563,11 +563,14 @@ forget_glyphs :: (text: *Text_System) {
 // `Font_Id` values below this name a role; the rest name a loaded font by position.
 FIRST_LOADED_FONT :: 4;
 
+#scope_export
+
+// The id of the font at `index` in `text.fonts`, for a program that looks through the loaded fonts.
+//
+// - index: a position in `text.fonts`.
 font_id :: (index: int) -> Font_Id {
     return cast(Font_Id) (index + FIRST_LOADED_FONT);
 }
-
-#scope_export
 
 // Release every font and the glyph cache.
 //

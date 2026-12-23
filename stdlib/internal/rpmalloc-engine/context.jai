@@ -78,6 +78,8 @@
         prev: *Span;
     }
 
+    #scope_export
+
     Heap :: struct {
         owner_thread: u64;
         size_class: [126] Heap_Size_Class;
@@ -107,6 +109,8 @@
             global_to_thread: s64;
         }
     }
+
+    #scope_module
 
 }
 

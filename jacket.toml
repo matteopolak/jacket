@@ -106,6 +106,16 @@ rules = { compiler = "warn" }
 paths = ["tests/**", "benchmarks/**", "stdlib/**/tests/**"]
 rules = { manual_memcpy = "allow", manual_array_find = "allow", useless_format = "allow", unsigned_range_end_minus_one = "allow", useless_resizable = "allow", shift_overflow = "allow", format_push_string = "allow" }
 
+# Tests reach into the module they test as `Module.name`. The Gamepad test reaches into a module nested beside it.
+[[lint.overrides]]
+paths = ["tests/**", "stdlib/Gamepad/tests/input-mapping.jai"]
+rules = { module-private-name = "allow" }
+
+# Its negative programs are what the compiler's warnings are tested on.
+[[lint.overrides]]
+paths = ["tests/spec/negative/**"]
+rules = { module-private-name = "warn" }
+
 # These library tests check that deprecated backtick forms and `#target_features` still compile,
 # so the compiler's warnings about them are what the tests exercise.
 [[lint.overrides]]

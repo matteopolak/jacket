@@ -64,9 +64,12 @@ Session :: struct {
     live: bool;
 }
 
+// The host's instance of the generator, which declares `context.generator` for every instance: this is its options type,
+// by which an instance knows whether it is that one.
+Host_Options :: Canonical_Generator.Generate_Bindings_Options;
+
 Canonical_Generator :: #import "Bindings_Generator";
 
-#add_context generator: *Canonical_Generator.Generator;
 #add_context _bindings_generator_options: *void;
 #add_context _bindings_generator_session: *Session;
 
@@ -75,7 +78,7 @@ activate :: session_activate;
 session_activate :: (generator: *void, options: *void = null, owner: *Session = null) {
     assert(generator != null);
     assert(!owner || (owner.live && owner.generator == generator));
-    context.generator = cast(*Canonical_Generator.Generator) generator;
+    context.generator = cast(type_of(context.generator)) generator;
     context._bindings_generator_options = options;
     context._bindings_generator_session = owner;
 }

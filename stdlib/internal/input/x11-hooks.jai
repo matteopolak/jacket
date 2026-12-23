@@ -4,6 +4,8 @@
 #scope_module
 X11 :: #import "X11";
 
+#scope_export
+
 Filter :: #type (display: *X11.Display, event: *X11.XEvent) -> bool;
 
 filter: Filter;

@@ -259,6 +259,29 @@ impl Compiler {
         path.parent().map_or_default(Path::to_path_buf)
     }
 
+    /// Whether the file of `span` lies in the folder of `module`, at any depth: the module's own
+    /// tools and tests. A module that is a single file, or has none, has no folder.
+    pub(in crate::sema) fn in_module_folder(&self, span: Span, module: ModuleId) -> bool {
+        let Some(entry) = &self.ns.modules[module.0 as usize].path else {
+            return false;
+        };
+
+        if entry.file_name() != Some("module.jai".as_ref()) {
+            return false;
+        }
+
+        let file = self.src.source_origin(span.file);
+        let Some(path) = self.src.sources.get(file).path.as_file() else {
+            return false;
+        };
+        let entry = self.src.canon(entry);
+
+        // By whole components of the real paths: `Foo_Bar/` is not in `Foo/`.
+        entry
+            .parent()
+            .is_some_and(|folder| self.src.canon(path).starts_with(folder))
+    }
+
     /// Create a module and load its entry file.
     pub fn load_module(
         &mut self,

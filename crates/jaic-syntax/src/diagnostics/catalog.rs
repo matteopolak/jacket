@@ -754,6 +754,10 @@ catalog! {
             "`<…>` must have a body";
         ProcNotLibrary = "proc-not-library", Error,
             "`<…>` is not a library";
+        ModulePrivateName = "module-private-name", Warning,
+            "`Module.name` names something declared under `#scope_module`",
+            explain = "What a module declares under `#scope_module` belongs to its own files. Files in the module's own folder, such as its tools and tests, may name it; naming it from anywhere else as `Module.name` still works for now, but the module makes no promise to keep it. Use what the module exports, or move the declaration under `#scope_export`.",
+            example = "// in the module Shapes\n#scope_module\nsides :: 4;\n// elsewhere\nx := Shapes.sides;";
         ProcNotAllControl = "proc-not-all-control", Warning,
             "not all control paths return a value";
         BinaryIntegerMinusPointer = "binary-integer-minus-pointer", Error,

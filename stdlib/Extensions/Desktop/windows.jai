@@ -244,6 +244,7 @@ native_file_dialog :: (window: WT.Window_Type, kind: Dialog_Kind, directory: str
 #scope_module
 W :: #import "internal/bindings/windows-api/user";
 Native_Fields :: #import "internal/input/native-fields";
+Input_Hooks :: #import "internal/input/windows-hooks";
 Text :: #import "internal/files/windows-text";
 
 Windows_Profile :: #import "internal/bindings/windows-api/profile";

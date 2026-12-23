@@ -7,6 +7,7 @@ set_custom_cursor_handling :: (is_custom: bool) {
 // Collects the events of all windows into `events_this_frame` and the button states. Call once per frame.
 // Sources: [@konnortimmons1297/code_searcher, code_search.jai:558], [@irvingwash/pcompa, main.jai:210], [@arjenwitteveen/jai-midi, examples/keys.jai:86]
 update_window_events :: () {
+    Hooks.left_button = left_button;
     input_per_frame_event_and_flag_update();
     message: MSG;
     while PeekMessageW(*message, null, 0, 0, PM_REMOVE) != 0 {
@@ -180,6 +181,7 @@ MyWindowProc :: (hwnd: HWND, message: u32, wParam: WPARAM, lParam: LPARAM) -> s6
 
 #scope_module
 Native_Fields :: #import "internal/input/native-fields";
+Hooks :: #import "internal/input/windows-hooks";
 Window_Lifecycle :: #import "internal/window/lifecycle";
 Devices :: #import "internal/input/windows-devices";
 
@@ -252,6 +254,10 @@ windows_modifiers :: () -> Event.Modifier_Flags {
     flags.cmd_meta_pressed = GetKeyState(cast(s32) VK_LWIN) < 0 || GetKeyState(cast(s32) VK_RWIN) < 0;
 
     return flags;
+}
+
+left_button :: (window: HWND, down: bool) {
+    emit_windows_button(window, .MOUSE_BUTTON_LEFT, down, false);
 }
 
 emit_windows_button :: (window: HWND, key: Key_Code, down: bool, repeat: bool, flags: Event.Modifier_Flags = windows_modifiers()) {

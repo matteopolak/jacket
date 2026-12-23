@@ -152,6 +152,8 @@ Fiber :: struct {
     temporary_ready: bool;
 }
 
+#scope_export
+
 // A name for one fiber, returned by [spawn]. It stays safe to use after the fiber has ended: the
 // `generation` tells a reused fiber slot from the one the handle named, so [cancel] on a stale
 // handle does nothing.

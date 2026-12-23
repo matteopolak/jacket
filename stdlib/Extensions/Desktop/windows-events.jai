@@ -111,7 +111,7 @@ desktop_window_proc :: (window: W.HWND, message: u32, wparam: W.WPARAM, lparam: 
 
         // WM_NCLBUTTONDOWN and WM_NCLBUTTONUP on the maximize button: the program's own button takes the press.
         if (message == 0x00A1 || message == 0x00A2) && wparam == 9 {
-            I.emit_windows_button(window, .MOUSE_BUTTON_LEFT, message == 0x00A1, false);
+            if Input_Hooks.left_button Input_Hooks.left_button(window, message == 0x00A1);
             return 0;
         }
     }

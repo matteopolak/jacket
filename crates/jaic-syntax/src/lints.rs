@@ -523,6 +523,7 @@ const TABLE: &[LintInfo] = &[
         Category::Suspicious,
         "a variable bounding a `for` range assigned in the loop, which does not change it",
     ),
+    LintInfo::warning("module-private-name", "`Module.name` names something declared under `#scope_module`"),
     LintInfo::jailint(
         "narrow_pointers",
         Category::Restriction,

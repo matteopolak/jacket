@@ -36,6 +36,11 @@ excessive_nesting = "warn"
 leaked_allocation = "warn"
 cognitive_complexity = "warn"
 
+# The engine's tests reach into the modules beside them as `Module.name`.
+[[lint.overrides]]
+paths = ["engine/tests/**"]
+rules = { module-private-name = "allow" }
+
 # Examples with a `tests/` folder of their own, for `jacket test` run here. Run inside one, it tests just that example.
 [test]
 paths = ["engine", "kvdb", "sitegen", "seek", "editor", "chat", "chip8", "imageview", "music", "term", "traceview"]
