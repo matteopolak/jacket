@@ -10,7 +10,7 @@ use test_support::toolchain;
 
 /// Fails, naming the install command, when a tool the `direct` tests need is missing: those
 /// tests are never skipped for lack of one.
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(not(windows))]
 fn need_tools(tools: &[&str]) {
     for tool in tools {
         let found = match *tool {
@@ -208,7 +208,7 @@ fn cranelift_dwarf_describes_procedures_variables_and_types() {
 }
 
 /// The same for the `direct` code generator's DWARF.
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(not(windows))]
 #[test]
 fn direct_dwarf_describes_procedures_variables_and_types() {
     need_tools(&["llvm-dwarfdump"]);
@@ -578,7 +578,7 @@ fn direct_wasm_no_debug_info_flag_omits_it() {
     }
 }
 
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(not(windows))]
 #[test]
 fn direct_no_debug_info_flag_omits_it() {
     need_tools(&["llvm-dwarfdump"]);
@@ -719,9 +719,8 @@ fn intermediate_path_holds_the_kept_objects() {
 /// The same for the `direct` code generator.
 // Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-cranelift`'s
 // `tests/codeview.rs`).
-#[cfg(not(windows))]
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(not(windows))]
 fn direct_dwarf_of_a_large_program_has_several_valid_units() {
     need_tools(&["llvm-dwarfdump"]);
     let tool = dwarfdump().unwrap();
@@ -850,7 +849,7 @@ fn cranelift_lldb_breakpoints_backtraces_and_variables() {
 
 /// The same for the `direct` code generator's DWARF.
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(not(windows))]
 fn direct_lldb_breakpoints_backtraces_and_variables() {
     need_tools(&["lldb"]);
     lldb_session("debug-info-lldb-direct", "direct");
@@ -1106,7 +1105,7 @@ const CDB_LIMIT: std::time::Duration = std::time::Duration::from_secs(240);
 
 /// gdb on a `-backend direct` build.
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(target_os = "linux")]
 fn direct_gdb_breaks_by_line_steps_and_backtraces() {
     need_tools(&["gdb"]);
     check_gdb("direct");
@@ -1114,7 +1113,7 @@ fn direct_gdb_breaks_by_line_steps_and_backtraces() {
 
 /// gdb on a build: breakpoints by `file:line` in both files, `next`, and backtraces with Jai
 /// names and lines.
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(target_os = "linux")]
 fn check_gdb(backend: &str) {
     let procedure = "total_of (xs=...) at shapes.jai:25";
 
@@ -1217,7 +1216,7 @@ fn cranelift_lldb_shows_caller_locals_inside_a_macro_expansion() {
 
 /// The same for the `direct` code generator's DWARF.
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(not(windows))]
 fn direct_lldb_shows_caller_locals_inside_a_macro_expansion() {
     need_tools(&["lldb"]);
     macro_locals_session("debug-info-macro-direct", "direct");
