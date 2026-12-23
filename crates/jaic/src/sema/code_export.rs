@@ -77,6 +77,8 @@ pub(super) struct Exporter<'a> {
     scope: ScopeId,
     /// Every node record made for the current top-level item.
     sub: Vec<i64>,
+    /// The blocks made so far that no block surrounds yet (`Code_Block.parent`).
+    open_blocks: Vec<i64>,
     /// Declaration records in scope inside the tree being exported (parameters and
     /// earlier local declarations, innermost last): what an identifier resolves to first.
     locals: Vec<(Sym, i64)>,
@@ -233,9 +235,34 @@ impl Exporter<'_> {
         rec
     }
 
+    /// Makes `block` the parent of the blocks made since `open_blocks` held `mark` of them.
+    fn adopt_blocks(&mut self, mark: usize, block: i64) {
+        for inner in self.open_blocks.split_off(mark) {
+            if let Some(inner) = self.r.get_mut(inner) {
+                inner.ptr("parent", block);
+            }
+        }
+
+        self.open_blocks.push(block);
+    }
+
     fn add(&mut self, rec: Record) -> i64 {
         let serial = NODE_NAMES.with(|names| names.serial);
+        // The blocks that are this node's body (`Code_Block.owning_statement`). Their records
+        // were made first, so they learn their owner now.
+        let bodies = ["block", "then_block", "else_block"].map(|name| match rec.field(name) {
+            Some(FieldRef::Ref(body)) => body,
+            _ => 0,
+        });
         let id = self.r.add_numbered(rec, serial);
+
+        for body in bodies {
+            if let Some(block) = self.r.get_mut(body)
+                && block.tag == RecordTag::CodeBlock
+            {
+                block.ptr("owning_statement", id);
+            }
+        }
 
         self.sub.push(id);
         id
