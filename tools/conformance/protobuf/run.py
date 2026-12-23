@@ -13,6 +13,8 @@ conformance protocol on stdin and stdout and runs inside the sandbox too, as the
 The result is compared with `failure_list.txt`: a failure not listed there, and a listed test that now passes,
 both fail the run. Tests the testee reports as skipped (the JSPB format and the unstable edition) are counted, not failed.
 
+It runs on macOS and Linux: cmake cannot build the runner inside the Windows sandbox.
+
 Exit status: 0 when the runner reports no unexpected failure and the failure list is current, 1 otherwise.
 """
 
@@ -128,6 +130,9 @@ def main() -> int:
     parser.add_argument("--work", type=Path, default=shared_output_dir("upstream-suites", "protobuf"),
                         help="where the sources, the runner build and the output go")
     args = parser.parse_args()
+    if sys.platform == "win32":
+        raise SystemExit("the protobuf conformance suite needs macOS or Linux: cmake cannot build its runner inside "
+                         "the Windows sandbox")
     jobs = args.jobs or os.cpu_count() or 2
 
     sources = fetch_sources(args.work / "sources")

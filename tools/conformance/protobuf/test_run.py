@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import run
@@ -38,6 +39,14 @@ class Tools(unittest.TestCase):
             self.assertIsNone(run.missing_tool("nt", folder))
             (Path(folder) / exe_name("nmake")).unlink()
             self.assertEqual(run.missing_tool("nt", folder), "nmake")
+
+
+class Hosts(unittest.TestCase):
+    def test_windows_is_refused_before_anything_is_fetched(self):
+        with mock.patch.object(run.sys, "platform", "win32"), mock.patch.object(run.sys, "argv", ["run.py"]), \
+                mock.patch.object(run, "fetch_sources", side_effect=AssertionError("fetched")):
+            with self.assertRaisesRegex(SystemExit, "macOS or Linux"):
+                run.main()
 
 
 if __name__ == "__main__":
