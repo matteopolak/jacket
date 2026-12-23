@@ -543,16 +543,16 @@ impl Compiler {
             return Ok(None);
         };
 
-        if !matches!(
+        let named = matches!(
             callee.kind,
             ast::ExprKind::Ident(_) | ast::ExprKind::Member(..)
-        ) {
-            return Ok(None);
-        }
-
-        let procs = match self.check_expr(f, scope, callee, None)? {
-            super::lower::Operand::Procs(procs) => procs,
-            _ => Vec::new(),
+        );
+        let procs = match named.then(|| self.check_expr(f, scope, callee, None)) {
+            Some(checked) => match checked? {
+                super::lower::Operand::Procs(procs) => procs,
+                _ => Vec::new(),
+            },
+            None => Vec::new(),
         };
         let &[id] = procs.as_slice() else {
             return err(
