@@ -12,6 +12,7 @@ use std::process::Command;
 use jaic::target::{Target, TargetCpu, TargetOs};
 use jaic_toolchain::package::Need;
 
+use super::Fetched;
 use super::compile::{Compilers, run};
 use super::format::CMake;
 use super::{Resolved, System};
@@ -62,15 +63,23 @@ fn quoted(path: &Path) -> String {
         .replace('"', "\\\"")
 }
 
-/// The project that builds `cmake`'s two targets of the source `tree`, with the C files
-/// `sources` in both and `script` included after them.
-fn project(cmake: &CMake, tree: &Path, sources: &[PathBuf], script: Option<&Path>) -> String {
+/// The project that builds `cmake`'s two targets of the source, with the C files `sources` in
+/// both and `script` included after them. It sees the source as `JACKET_SOURCE` and each of the
+/// recipe's `[sources]` as `JACKET_SOURCE_<name>`.
+fn project(cmake: &CMake, source: &Fetched, sources: &[PathBuf], script: Option<&Path>) -> String {
+    let tree = &source.tree;
     let (fixed, shared) = (&cmake.static_target, &cmake.shared_target);
     let mut text = format!(
         "cmake_minimum_required(VERSION 3.18)\nproject(jacket_library C)\n\
-         set(JACKET_SOURCE \"{tree}\")\nadd_subdirectory(\"{tree}\" library)\n",
+         set(JACKET_SOURCE \"{tree}\")\n",
         tree = quoted(tree)
     );
+
+    for (name, other) in &source.others {
+        let _ = writeln!(text, "set(JACKET_SOURCE_{name} \"{}\")", quoted(other));
+    }
+
+    let _ = writeln!(text, "add_subdirectory(\"{}\" library)", quoted(tree));
 
     if !sources.is_empty() {
         let files: Vec<String> = sources
@@ -184,8 +193,8 @@ pub(super) struct Job<'a> {
     pub resolved: &'a Resolved,
     pub cmake: &'a CMake,
     pub system: System,
-    /// The unpacked source.
-    pub tree: &'a Path,
+    /// The unpacked sources.
+    pub source: &'a Fetched,
     /// The C files that go into the library beside the source's own.
     pub sources: &'a [PathBuf],
     /// Where the libraries are written.
@@ -215,7 +224,7 @@ fn build_in(job: &Job, work: &Path) -> Result<(), String> {
         resolved,
         cmake,
         system,
-        tree,
+        source,
         sources,
         folder,
         cross,
@@ -228,7 +237,7 @@ fn build_in(job: &Job, work: &Path) -> Result<(), String> {
     let script = cmake.script.as_ref().map(|name| folder.join(name));
     let file = work.join("CMakeLists.txt");
 
-    std::fs::write(&file, project(cmake, tree, sources, script.as_deref()))
+    std::fs::write(&file, project(cmake, source, sources, script.as_deref()))
         .map_err(|e| format!("{}: {e}", file.display()))?;
 
     let mut configure = Command::new(&tool.program);
@@ -329,13 +338,18 @@ mod tests {
         };
         let text = project(
             &cmake,
-            Path::new("C:\\src\\x"),
+            &Fetched {
+                tree: "C:\\src\\x".into(),
+                sha256: String::new(),
+                others: vec![("headers".into(), "/h".into())],
+            },
             &[PathBuf::from("/m/extra.c")],
             Some(Path::new("/m/x.cmake")),
         );
 
         for expected in [
             "add_subdirectory(\"C:/src/x\" library)",
+            "set(JACKET_SOURCE_headers \"/h\")",
             "target_sources(X-static PRIVATE \"/m/extra.c\")",
             "target_sources(X-shared PRIVATE \"/m/extra.c\")",
             "include(\"/m/x.cmake\")",

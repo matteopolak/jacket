@@ -747,3 +747,82 @@ fn a_mistake_in_a_version_is_an_error_naming_it() {
         assert!(error.contains(&format!("has no `{key}`")), "{error}");
     }
 }
+
+#[test]
+fn a_recipe_reaches_into_its_other_sources() {
+    let hash = "a".repeat(64);
+    let text = SMALL.replace(
+        "units = [\"small.c\"]",
+        "units = [\"small.c\", \"@more/more.c\"]",
+    ) + &format!(
+        "\n[sources.more]\nversion = \"3\"\nurl = \"https://example.com/more-{{version}}.tar.gz\"\n\
+             root = \"more-{{version}}\"\nsha256 = \"{hash}\"\nlicense = [\"LICENSE\"]\n\
+             [[when]]\nversions = \"<1\"\nsources.more.version = \"2\"\n"
+    );
+    let recipe = parse(&text).unwrap();
+    let of = |version: &str| {
+        let resolved = recipe.resolve(version, System::host()).unwrap();
+        let more = resolved.sources[0].clone();
+
+        (more.name, more.url, more.root)
+    };
+
+    assert_eq!(
+        of("1.0.0"),
+        (
+            "more".into(),
+            "https://example.com/more-3.tar.gz".into(),
+            "more-3".into()
+        )
+    );
+    assert_eq!(of("0.9.0").2, "more-2");
+}
+
+#[test]
+fn a_mistake_in_a_source_is_an_error_naming_it() {
+    let hash = "a".repeat(64);
+    let keys = [
+        ("version", "\"3\"".to_string()),
+        ("url", "\"https://example.com/more.tar.gz\"".into()),
+        ("root", "\"more\"".into()),
+        ("sha256", format!("\"{hash}\"")),
+        ("license", "[\"LICENSE\"]".into()),
+    ];
+    let source = |name: &str, without: &str, extra: &str| {
+        let lines: String = keys
+            .iter()
+            .filter(|(key, _)| *key != without)
+            .map(|(key, value)| format!("{key} = {value}\n"))
+            .collect();
+
+        parse(&format!("{SMALL}\n[sources.{name}]\n{lines}{extra}"))
+    };
+
+    source("more", "", "").unwrap();
+
+    for (key, _) in &keys {
+        let error = source("more", key, "").unwrap_err();
+
+        assert!(error.contains("source `more`"), "{error}");
+        assert!(error.contains(&format!("`{key}`")), "{error}");
+    }
+
+    for name in ["recipe", "source", "sdk", "More"] {
+        let error = source(name, "", "").unwrap_err();
+
+        assert!(error.contains("a name is"), "{name}: {error}");
+    }
+
+    let error = source("more", "", "hash = 1\n").unwrap_err();
+
+    assert!(error.contains("`hash`"), "{error}");
+
+    let error = source("more", "sha256", "sha256 = \"abc\"\n").unwrap_err();
+
+    assert!(error.contains("64 hexadecimal"), "{error}");
+
+    let misspelt = SMALL.replace("units = [\"small.c\"]", "units = [\"@mroe/more.c\"]");
+    let error = parse(&misspelt).unwrap_err();
+
+    assert!(error.contains("`@mroe/more.c` names no source"), "{error}");
+}

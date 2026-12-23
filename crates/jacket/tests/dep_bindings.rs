@@ -589,3 +589,69 @@ fn a_recipe_of_a_folder_finds_the_helpers_beside_it() {
     std::fs::write(world.recipes.join("extra.jai"), "EXTRA :: 1;\n").unwrap();
     ok(&world.jacket(&["dep", "add", "small@=1.1.0"]));
 }
+
+/// A second pinned archive: a header the first one's declarations are read with, and a unit of it
+/// built into the library.
+#[test]
+#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
+fn a_recipe_of_two_sources_builds_one_library() {
+    let world = World::new();
+    let generator = jacket_config::env::TEST_BINDGEN
+        .non_empty()
+        .expect("JACKET_TEST_BINDGEN");
+    let env = [("JACKET_BINDGEN", generator.to_str().unwrap())];
+    let root = world.project.root.path();
+    let more = root.join("archives").join("more-3");
+
+    std::fs::create_dir_all(&more).unwrap();
+    std::fs::write(more.join("LICENSE"), "Copyright (c) Ann\n").unwrap();
+    std::fs::write(more.join("more.h"), "int more_answer(void);\n").unwrap();
+    std::fs::write(
+        more.join("more.c"),
+        "#include \"more.h\"\nint more_answer(void) { return 30; }\n",
+    )
+    .unwrap();
+    let archive = root.join("archives").join("more-3.tar.gz");
+    let status = Command::new("tar")
+        .arg("-czf")
+        .arg(&archive)
+        .arg("-C")
+        .arg(root.join("archives"))
+        .arg("more-3")
+        .status()
+        .unwrap();
+
+    assert!(status.success());
+    world.server.files.lock().unwrap().insert(
+        "/more-3.tar.gz".to_string(),
+        std::fs::read(&archive).unwrap(),
+    );
+
+    let file = world.recipes.join("small.toml");
+    let text = std::fs::read_to_string(&file)
+        .unwrap()
+        .replace(
+            "headers = [\"small.h\"]",
+            "headers = [\"small.h\", \"@more/more.h\"]\nincludes = [\"@more\"]",
+        )
+        .replace(
+            "units = [\"small.c\"]",
+            "units = [\"small.c\", \"@more/more.c\"]\ninclude = [\"@more\"]",
+        );
+    let text = format!(
+        "{text}\n[sources.more]\nversion = \"3\"\nurl = \"{}/more-{{version}}.tar.gz\"\n\
+         root = \"more-{{version}}\"\nsha256 = \"{}\"\nlicense = [\"LICENSE\"]\n",
+        world.server.address,
+        world.hash("more-3.tar.gz"),
+    );
+
+    std::fs::write(&file, text).unwrap();
+    world.main(
+        "#import \"Basic\";\n#import \"Extensions/Bindings/Small\";\n\nmain :: () {\n    print(\"% %\\n\", small_answer(), more_answer());\n}\n",
+    );
+    ok(&world.jacket_with(&["dep", "sync"], &env));
+    let run = compiler(&world, &["run", "main.jai"]);
+
+    ok(&run);
+    assert!(run.out.contains("10 30"), "{}{}", run.out, run.err);
+}

@@ -292,7 +292,7 @@ impl Builder {
                     resolved,
                     cmake: options,
                     system,
-                    tree: &source.tree,
+                    source,
                     sources: &extra,
                     folder: module,
                     cross: cross.as_deref(),
@@ -300,7 +300,7 @@ impl Builder {
             }
             _ => self
                 .compilers
-                .build(resolved, &source.tree, &extra, system, module, native),
+                .build(resolved, source, &extra, system, module, native),
         };
 
         // A header the target's system lacks here is the usual reason another target fails.
@@ -520,9 +520,13 @@ fn request(
     out: &Path,
 ) -> serde_json::Value {
     let mut bindings = resolved.bindings.clone();
+    // The pin's name, then the path: `@<name>/...` names its own.
     let inside = |paths: &mut Vec<String>| {
         for path in paths {
-            *path = format!("source/{path}");
+            *path = match path.strip_prefix('@') {
+                Some(named) => named.to_string(),
+                None => format!("source/{path}"),
+            };
         }
     };
 
@@ -530,7 +534,12 @@ fn request(
     bindings.preamble = preamble(resolved);
 
     if bindings.folder.is_empty() {
-        inside(&mut bindings.headers);
+        for header in &mut bindings.headers {
+            // The generator reads `@<pin>/...` as a path of that pin's own.
+            if !header.starts_with('@') {
+                *header = format!("source/{header}");
+            }
+        }
     } else {
         bindings.folder = format!("source/{}", bindings.folder);
     }
@@ -559,15 +568,24 @@ fn request(
         resolved.name, resolved.version
     );
 
+    let mut pins = vec![
+        ("source".to_string(), source.tree.to_string_lossy()),
+        ("recipe".to_string(), folder.to_string_lossy()),
+    ];
+
+    pins.extend(
+        source
+            .others
+            .iter()
+            .map(|(name, tree)| (name.clone(), tree.to_string_lossy())),
+    );
+
     serde_json::json!({
         "os": system.name(),
         "system_include_paths": headers.include,
         "clang_arguments": headers.args,
         "module": bindings,
-        "pins": [
-            ["source", source.tree.to_string_lossy()],
-            ["recipe", folder.to_string_lossy()],
-        ],
+        "pins": pins,
         "header": header,
         "output": out.to_string_lossy(),
         "wrappers": wrappers,
@@ -675,10 +693,29 @@ fn finish(resolved: &Resolved, source: &Fetched, staging: &Path) -> Result<(), S
         std::fs::copy(&from, to).map_err(|e| format!("{}: {e}", from.display()))?;
     }
 
-    if !resolved.source.notices.is_empty() {
-        let gathered = notices::gather(&source.tree, &resolved.source.notices)?;
+    let mut gathered = Vec::new();
 
-        write(notices::FILE, &gathered)?;
+    if !resolved.source.notices.is_empty() {
+        gathered.push(notices::gather(&source.tree, &resolved.source.notices)?);
+    }
+
+    for other in &resolved.sources {
+        let tree = source.place(&format!("@{}", other.name));
+
+        for license in &other.license {
+            let from = tree.join(license);
+            let to = staging.join(format!("{}-{}", other.name, license.replace('/', "-")));
+
+            std::fs::copy(&from, to).map_err(|e| format!("{}: {e}", from.display()))?;
+        }
+
+        if !other.notices.is_empty() {
+            gathered.push(notices::gather(&tree, &other.notices)?);
+        }
+    }
+
+    if !gathered.is_empty() {
+        write(notices::FILE, &gathered.join("\n"))?;
     }
 
     Ok(())

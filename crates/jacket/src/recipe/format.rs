@@ -52,6 +52,26 @@ pub struct Pin {
     pub root: String,
 }
 
+/// `[sources.<name>]`: another pinned archive, a header dependency or more to build. The recipe's
+/// paths reach into it as `@<name>/...`.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields, rename_all = "kebab-case")]
+pub struct Extra {
+    /// Set by jacket from the table's name.
+    #[serde(skip_deserializing)]
+    pub name: String,
+    /// Its own release, which `url` and `root` write as `{version}`.
+    pub version: String,
+    pub url: String,
+    /// The folder of the archive that holds the source.
+    pub root: String,
+    pub sha256: String,
+    /// Files copied beside what is built, as `<name>-<file>`.
+    pub license: Vec<String>,
+    /// As `source.notices`.
+    pub notices: Vec<String>,
+}
+
 /// `[build]`: how the C and C++ sources become a library.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields, rename_all = "kebab-case")]

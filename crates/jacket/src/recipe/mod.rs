@@ -38,7 +38,7 @@ use std::path::Path;
 pub(crate) use build::holds;
 pub use build::{Built, KeyInputs, Tools};
 pub use fetch::{Cache, Fetched};
-use format::{Bindings, Build, Pin, Source, SourceKind};
+use format::{Bindings, Build, Extra, Pin, Source, SourceKind};
 use jacket_config::version::{Scheme, Version, parse_range, parse_tag};
 use serde::{Deserialize, Serialize};
 pub(crate) use target::{host, system_of};
@@ -167,6 +167,8 @@ struct File {
     systems: Vec<String>,
     source: Table,
     #[serde(default)]
+    sources: Table,
+    #[serde(default)]
     versions: Table,
     #[serde(default)]
     bindings: Table,
@@ -190,6 +192,8 @@ struct When {
     versions: String,
     #[serde(default)]
     source: Table,
+    #[serde(default)]
+    sources: Table,
     #[serde(default)]
     bindings: Table,
     #[serde(default)]
@@ -217,6 +221,8 @@ pub struct Resolved {
     /// The hash of the source archive, when the version is one the recipe was tested with.
     pub sha256: Option<String>,
     pub source: Source,
+    /// The other archives, `[sources]`.
+    pub sources: Vec<Extra>,
     pub bindings: Bindings,
     pub build: Build,
     /// The helper files `bindings.helpers` names, as (name, text).
@@ -399,7 +405,7 @@ impl Recipe {
         std::iter::once(None)
             .chain(self.file.when.iter().map(Some))
             .find_map(|when| {
-                let source = self.options(when.into_iter(), system).ok()?.0;
+                let source = self.options(when.into_iter(), system).ok()?.source;
                 let (prefix, rest) = source.tag.split_once("{version}")?;
                 let tail = tag.strip_prefix(prefix)?;
                 // A tag can write the version twice; `resolve` below checks the whole of it.
@@ -499,8 +505,12 @@ impl Recipe {
             }
         }
 
-        let (source, bindings, build) =
-            self.options(matching.into_iter(), system).map_err(plain)?;
+        let Options {
+            source,
+            sources,
+            bindings,
+            build,
+        } = self.options(matching.into_iter(), system).map_err(plain)?;
         let numbers = if source.separator.is_empty() {
             version.to_string()
         } else {
@@ -559,6 +569,7 @@ impl Recipe {
             sha256: pin.map(|p| p.sha256.clone()),
             tag,
             source,
+            sources,
             bindings,
             build,
             helpers,
@@ -597,19 +608,21 @@ impl Recipe {
         }
     }
 
-    /// The three tables with the overrides of `whens` and the tables of `system` applied.
+    /// The tables with the overrides of `whens` and the tables of `system` applied.
     fn options<'a>(
         &self,
         whens: impl Iterator<Item = &'a When>,
         system: System,
-    ) -> Result<(Source, Bindings, Build), String> {
+    ) -> Result<Options, String> {
         let mut source = self.file.source.clone();
+        let mut sources = self.file.sources.clone();
         let mut bindings = self.file.bindings.clone();
         let mut build = self.file.build.clone();
 
         for when in whens {
             parse_range(self.scheme()?, &when.versions)?;
             replace(&mut source, &when.source);
+            replace(&mut sources, &when.sources);
             replace(&mut bindings, &when.bindings);
             replace(&mut build, &when.build);
         }
@@ -640,8 +653,108 @@ impl Recipe {
             return Err("a recipe with a `system-library` compiles nothing".into());
         }
 
-        Ok((source, bindings, build))
+        let sources = extras(&sources)?;
+
+        check_paths(&sources, &bindings, &build)?;
+
+        Ok(Options {
+            source,
+            sources,
+            bindings,
+            build,
+        })
     }
+}
+
+/// What [`Recipe::options`] reads.
+struct Options {
+    source: Source,
+    sources: Vec<Extra>,
+    bindings: Bindings,
+    build: Build,
+}
+
+/// The pins of the generator that `[sources]` cannot take.
+const OWN_PINS: [&str; 3] = ["source", "recipe", "sdk"];
+
+/// `[sources]`, in name order, each complete.
+fn extras(tables: &Table) -> Result<Vec<Extra>, String> {
+    let mut found = Vec::new();
+
+    for (name, value) in tables {
+        let plain = |e: String| format!("source `{name}`: {e}");
+
+        if OWN_PINS.contains(&name.as_str())
+            || !name
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        {
+            return Err(plain(
+                "a name is lower-case letters, digits and `-`, and not `source`, `recipe` or `sdk`"
+                    .into(),
+            ));
+        }
+
+        let Value::Table(table) = value else {
+            return Err(plain("not a table".into()));
+        };
+        let mut extra: Extra = typed(table.clone()).map_err(plain)?;
+
+        extra.name.clone_from(name);
+
+        for (key, value) in [
+            ("version", &extra.version),
+            ("url", &extra.url),
+            ("root", &extra.root),
+        ] {
+            if value.is_empty() {
+                return Err(plain(format!("has no `{key}`")));
+            }
+        }
+
+        if !is_sha256(&extra.sha256) {
+            return Err(plain("`sha256` is not 64 hexadecimal digits".into()));
+        }
+
+        if extra.license.is_empty() {
+            return Err(plain("has no `license`".into()));
+        }
+
+        extra.url = extra.url.replace("{version}", &extra.version);
+        extra.root = extra.root.replace("{version}", &extra.version);
+        found.push(extra);
+    }
+
+    Ok(found)
+}
+
+/// Every `@<name>/` path names a source of the recipe's.
+fn check_paths(sources: &[Extra], bindings: &Bindings, build: &Build) -> Result<(), String> {
+    let paths = bindings
+        .headers
+        .iter()
+        .chain(&bindings.includes)
+        .chain(&bindings.system_includes)
+        .chain(&bindings.record_constants)
+        .chain(&build.units)
+        .chain(&build.include);
+
+    for path in paths {
+        let Some(rest) = path.strip_prefix('@') else {
+            continue;
+        };
+        let name = rest.split('/').next().unwrap_or_default();
+
+        if !sources.iter().any(|source| source.name == name) {
+            return Err(format!("`{path}` names no source of `[sources]`"));
+        }
+    }
+
+    Ok(())
+}
+
+fn is_sha256(text: &str) -> bool {
+    text.len() == 64 && text.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 /// `[versions]`: each value a hash, or a `Pin`.
@@ -659,7 +772,7 @@ fn pins(name: &str, versions: &Table) -> Result<BTreeMap<String, Pin>, String> {
             _ => return Err(plain("neither a sha256 nor a table".into())),
         };
 
-        if pin.sha256.len() != 64 || !pin.sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
+        if !is_sha256(&pin.sha256) {
             return Err(plain("`sha256` is not 64 hexadecimal digits".into()));
         }
 

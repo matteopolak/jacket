@@ -84,6 +84,7 @@ An unknown key is an error.
 | top level | `description`; `module`, the `<Name>` of the import; `default`, the version jacket ships, one of `versions`; `systems`, what the library builds for |
 | `source` | `repository`, the git repository whose tags are the releases; `tag` and `url` and `root` (the archive's folder), written with `{version}` (more than once when the tag repeats it) and, in the last two, `{tag}`; `scheme` (`semver`, `calendar` or `integer`); `separator`, what the tag writes between the version's numbers (curl's `_`); `license`, the files copied beside the library; `notices`, files whose comments that state a copyright (an XML file's `<copyright>`) are gathered into `THIRD-PARTY-NOTICES.txt`, with `folder/*.ext` for a folder; `kind` (`archive`, or `sdk` for headers installed on the machine, which cannot be built yet) |
 | `versions` | the tested versions, each with the sha256 of its archive, or with [its own URL](#a-url-for-each-version) |
+| `sources.<name>` | [another pinned archive](#more-than-one-source): `version`, `url`, `root`, `sha256` and `license`, and `notices` |
 | `bindings` | `headers`, `library` (the `#library` constant) and the generator's options, named as the fields of `Module` in `tools/bindings/generator/engine.jai` with `-` for `_`; `imports`, modules the declarations import; `helpers`, hand-written Jai files beside the recipe; `system-library` and `system-headers`, for [a library of the system](#a-library-of-the-system) |
 | `build` | `units`, `include`, `defines`, `cflags`, `cxxflags`, `unit-flags` (arguments for one unit), `libraries` and `frameworks` (linked into the shared library and into programs); `sources`, C files beside the recipe that are built into the library and read for their declarations |
 | `build.cmake` | builds with CMake instead of compiling `units`: `static` and `shared`, the targets of the two libraries; `options` of the configure step; `script`, a CMake file beside the recipe, included after the source's targets |
@@ -111,6 +112,24 @@ Some projects' archive addresses cannot be written from the version, as SQLite's
 ```
 
 Every listed version needs a `url` and a `root`, from its entry or from `source`. With no `source.url`, only the listed versions can be used.
+
+### More than one source
+
+A library may need another project's headers, or code of another project built into it. Each `[sources.<name>]` is one more pinned archive, and `@<name>/…` is a path in it, in `bindings.headers`, `includes`, `system-includes` and `record-constants`, and in `build.units` and `include`. A CMake build reads its folder as `JACKET_SOURCE_<name>`.
+
+```toml
+[sources.vulkan-headers]
+version = "1.4.372"
+url = "https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v{version}.tar.gz"
+root = "Vulkan-Headers-{version}"
+sha256 = "…"
+license = ["LICENSE.md"]
+
+[bindings]
+includes = ["@vulkan-headers/include"]
+```
+
+Its `license` files are copied beside the library as `<name>-<file>`. A source has one version for all versions of the library; a `[[when]]` table can set `sources.<name>.version` and `sources.<name>.sha256`. A name is lower-case letters, digits and `-`, and not `source`, `recipe` or `sdk`.
 
 ### A library of the system
 

@@ -21,6 +21,25 @@ pub struct Fetched {
     pub tree: PathBuf,
     /// The hash of the archive it was unpacked from.
     pub sha256: String,
+    /// The folders of the recipe's `[sources]`, by name.
+    pub others: Vec<(String, PathBuf)>,
+}
+
+impl Fetched {
+    /// Where a path of the recipe's is: below the source, or below the `[sources]` entry that
+    /// `@<name>/` names.
+    pub(super) fn place(&self, path: &str) -> PathBuf {
+        let named = path.strip_prefix('@').and_then(|rest| {
+            let (name, rest) = rest.split_once('/').unwrap_or((rest, ""));
+
+            self.others
+                .iter()
+                .find(|(other, _)| other == name)
+                .map(|(_, tree)| tree.join(rest))
+        });
+
+        named.unwrap_or_else(|| self.tree.join(path))
+    }
 }
 
 impl Cache {
@@ -36,8 +55,9 @@ impl Cache {
         jacket_config::user_cache_dir().map(|dir| Cache::new(dir.join("jacket").join("recipes")))
     }
 
-    /// Where the unpacked source of the archive with the hash `sha256` is. A folder named by its
-    /// content is written once and never changed or removed, so it is safe to read at any time.
+    /// Where the unpacked source of the archive with the hash `sha256` is, a recipe's own or one
+    /// of its `[sources]`. A folder named by its content is written once and never changed or
+    /// removed, so it is safe to read at any time.
     fn source_tree(&self, resolved: &Resolved, sha256: &str) -> PathBuf {
         self.root
             .join("sources")
@@ -50,22 +70,30 @@ impl Cache {
     /// is the hash a project recorded, for a version the recipe does not pin.
     pub fn fetched(&self, resolved: &Resolved, expected: Option<&str>) -> Result<Fetched, String> {
         let sha256 = hash_of(resolved, expected)?.ok_or_else(|| not_fetched(resolved))?;
-        let tree = self.source_tree(resolved, sha256);
+        let present = |sha256: &str| {
+            let tree = self.source_tree(resolved, sha256);
 
-        if !tree.is_dir() {
-            return Err(not_fetched(resolved));
-        }
+            tree.is_dir()
+                .then_some(tree)
+                .ok_or_else(|| not_fetched(resolved))
+        };
 
         Ok(Fetched {
-            tree,
+            tree: present(sha256)?,
             sha256: sha256.to_string(),
+            others: resolved
+                .sources
+                .iter()
+                .map(|other| Ok((other.name.clone(), present(&other.sha256)?)))
+                .collect::<Result<_, String>>()?,
         })
     }
 
-    /// Downloads and unpacks the source of `resolved`, unless the cache has it. The archive must
-    /// have the hash the recipe pins, else `expected` (what a project recorded); with neither, the
-    /// hash is returned for the caller to record. Safe to call from several processes at once:
-    /// each works in a folder of its own and renames its result into place.
+    /// Downloads and unpacks the sources of `resolved`, unless the cache has them. The archive
+    /// must have the hash the recipe pins, else `expected` (what a project recorded); with
+    /// neither, the hash is returned for the caller to record. A source of `[sources]` has the
+    /// hash its table pins. Safe to call from several processes at once: each works in a folder of
+    /// its own and renames its result into place.
     pub fn fetch(&self, resolved: &Resolved, expected: Option<&str>) -> Result<Fetched, String> {
         let expected = hash_of(resolved, expected)?;
 
@@ -82,32 +110,62 @@ impl Cache {
             ));
         }
 
-        let dir = self.root.join("sources").join(&resolved.name);
-        let staging = Staging::new(&dir, &resolved.version)?;
-        let archive = staging.path().join("archive");
-        let command = "jacket dep";
-        let sha256 = crate::net::download(&resolved.url, expected, &archive, command)?;
-        let unpack = staging.path().join("unpack");
+        let (tree, sha256) =
+            self.fetch_archive(resolved, &resolved.url, &resolved.root, expected)?;
+        let others = resolved
+            .sources
+            .iter()
+            .map(|other| {
+                let pinned = Some(other.sha256.as_str());
+                let (tree, _) = self.fetch_archive(resolved, &other.url, &other.root, pinned)?;
 
-        std::fs::create_dir(&unpack).map_err(|e| format!("{}: {e}", unpack.display()))?;
-        crate::net::untar(&archive, &unpack, command)?;
-        let root = unpack.join(&resolved.root);
-
-        if !root.is_dir() {
-            return Err(format!(
-                "{} has no folder `{}`",
-                resolved.url, resolved.root
-            ));
-        }
-
-        let tree = self.source_tree(resolved, &sha256);
-
-        publish(&root, &tree)?;
+                Ok((other.name.clone(), tree))
+            })
+            .collect::<Result<_, String>>()?;
 
         Ok(Fetched {
             tree,
             sha256,
+            others,
         })
+    }
+
+    /// The folder and hash of the archive at `url`, unpacked for `resolved` unless it is there.
+    fn fetch_archive(
+        &self,
+        resolved: &Resolved,
+        url: &str,
+        root: &str,
+        expected: Option<&str>,
+    ) -> Result<(PathBuf, String), String> {
+        if let Some(sha256) = expected {
+            let tree = self.source_tree(resolved, sha256);
+
+            if tree.is_dir() {
+                return Ok((tree, sha256.to_string()));
+            }
+        }
+
+        let dir = self.root.join("sources").join(&resolved.name);
+        let staging = Staging::new(&dir, &resolved.version)?;
+        let archive = staging.path().join("archive");
+        let command = "jacket dep";
+        let sha256 = crate::net::download(url, expected, &archive, command)?;
+        let unpack = staging.path().join("unpack");
+
+        std::fs::create_dir(&unpack).map_err(|e| format!("{}: {e}", unpack.display()))?;
+        crate::net::untar(&archive, &unpack, command)?;
+        let inside = unpack.join(root);
+
+        if !inside.is_dir() {
+            return Err(format!("{url} has no folder `{root}`"));
+        }
+
+        let tree = self.source_tree(resolved, &sha256);
+
+        publish(&inside, &tree)?;
+
+        Ok((tree, sha256))
     }
 }
 

@@ -13,7 +13,7 @@ use jaic::c_runtime::discover::{self, Tool};
 use jaic_toolchain::package::Need;
 
 use super::fetch::remove;
-use super::{Resolved, System};
+use super::{Fetched, Resolved, System};
 use crate::prerequisite::{missing, spawn_error};
 
 /// The command errors name.
@@ -145,7 +145,7 @@ impl Compilers {
         &self,
         resolved: &Resolved,
         system: System,
-        tree: &Path,
+        source: &Fetched,
         unit: &str,
         object: &Path,
     ) -> Command {
@@ -201,10 +201,10 @@ impl Compilers {
             command.args(&build.cxxflags);
         }
 
-        command.arg(include).arg(tree);
+        command.arg(include).arg(&source.tree);
 
         for folder in &build.include {
-            command.arg(include).arg(tree.join(folder));
+            command.arg(include).arg(source.place(folder));
         }
 
         command.args(build.defines.iter().map(|d| format!("{define}{d}")));
@@ -215,10 +215,10 @@ impl Compilers {
         }
 
         if matches!(self, Compilers::Cc { .. }) {
-            command.arg("-c").arg(tree.join(unit));
+            command.arg("-c").arg(source.place(unit));
             command.arg("-o").arg(object);
         } else {
-            command.arg(flag("/Fo", object)).arg(tree.join(unit));
+            command.arg(flag("/Fo", object)).arg(source.place(unit));
         }
 
         command
@@ -338,7 +338,7 @@ impl Compilers {
     pub(super) fn build(
         &self,
         resolved: &Resolved,
-        tree: &Path,
+        source: &Fetched,
         extra: &[PathBuf],
         system: System,
         folder: &Path,
@@ -380,7 +380,7 @@ impl Compilers {
             let object = objects_dir.join(format!("{number}-{file}.{extension}"));
 
             run(
-                &mut self.compile(resolved, system, tree, &unit, &object),
+                &mut self.compile(resolved, system, source, &unit, &object),
                 &format!("compiling {unit}"),
             )?;
             objects.push(object);
@@ -495,7 +495,11 @@ mod tests {
         let compile = arguments(&compilers.compile(
             &raylib,
             System::Windows,
-            Path::new("tree"),
+            &Fetched {
+                tree: "tree".into(),
+                sha256: String::new(),
+                others: Vec::new(),
+            },
             "src/rcore.c",
             Path::new("out/rcore.obj"),
         ));

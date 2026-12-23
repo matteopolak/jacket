@@ -106,17 +106,27 @@ def required(path: Path) -> set[str]:
     return found
 
 
-def compiled(tree: Path, build: dict) -> list[Path]:
-    """Every file of `tree` that can be compiled into the library `build` describes."""
+def place(tree: Path, others: dict[str, Path], path: str) -> Path:
+    """Where a path of a recipe's is: below its source, or below the `[sources]` entry `@<name>/` names."""
+    if path.startswith("@"):
+        name, _, rest = path[1:].partition("/")
+        return others[name] / rest
+    return tree / path
+
+
+def compiled(tree: Path, build: dict, others: dict[str, Path] | None = None) -> list[Path]:
+    """Every file of `tree`, and of the other sources, that can be compiled into the library `build` describes."""
+    others = others or {}
     if "cmake" in build:
         return sorted(p for p in (tree / "src").rglob("*") if p.suffix in SOURCE_ENDINGS and p.is_file())
     tables = [build, *(value for value in build.values() if isinstance(value, dict))]
-    folders = [tree / folder for table in tables for folder in table.get("include", [])]
-    pending = [tree / unit for table in tables for unit in table.get("units", [])]
+    folders = [place(tree, others, folder) for table in tables for folder in table.get("include", [])]
+    pending = [place(tree, others, unit) for table in tables for unit in table.get("units", [])]
+    inside = [folder.resolve() for folder in (tree, *others.values())]
     seen: set[Path] = set()
     while pending:
         path = pending.pop().resolve()
-        if path in seen or not path.is_file() or not path.is_relative_to(tree.resolve()):
+        if path in seen or not path.is_file() or not any(path.is_relative_to(folder) for folder in inside):
             continue
         seen.add(path)
         for mark, name in INCLUDE.findall(read(path)):
@@ -151,28 +161,42 @@ def shipped_holders(tree: Path, source: dict) -> set[str]:
     return shipped
 
 
-def uncovered(tree: Path, source: dict, build: dict) -> dict[str, list[str]]:
+def uncovered(tree: Path, source: dict, build: dict,
+              others: dict[str, tuple[Path, dict]] | None = None) -> dict[str, list[str]]:
     """For each compiled file, the holders it asks to be named that the recipe's licences and
-    notices do not name."""
+    notices do not name. `others` holds the folder and table of each `[sources]` entry."""
+    others = others or {}
     shipped = shipped_holders(tree, source)
+    for folder, table in others.values():
+        shipped |= shipped_holders(folder, table)
+    trees = {name: folder for name, (folder, _) in others.items()}
     found = {}
-    for path in compiled(tree, build):
+    for path in compiled(tree, build, trees):
         missing = required(path) - shipped
         if missing:
-            found[path.relative_to(tree.resolve()).as_posix()] = sorted(missing)
+            found[relative(path, tree, trees)] = sorted(missing)
     return found
 
 
-def source_tree(recipe: str, table: dict, version: str) -> Path:
-    """The pinned source of `version`, downloaded and unpacked once."""
-    source = table["source"]
-    sha256 = table["versions"][version]
-    written = version.replace(".", source.get("separator", "."))
-    tag = source["tag"].format(version=written)
-    root = source["root"].format(version=written, tag=tag)
+def relative(path: Path, tree: Path, others: dict[str, Path]) -> str:
+    """`path` as a recipe writes it."""
+    for name, folder in others.items():
+        if path.is_relative_to(folder.resolve()):
+            return f"@{name}/{path.relative_to(folder.resolve()).as_posix()}"
+    return path.relative_to(tree.resolve()).as_posix()
+
+
+def pin(table: dict, version: str) -> dict:
+    """The `[versions]` entry of `version`, a hash written as a table."""
+    entry = table["versions"][version]
+    return {"sha256": entry} if isinstance(entry, str) else entry
+
+
+def unpacked(recipe: str, url: str, sha256: str, root: str) -> Path:
+    """The folder `root` of the pinned archive at `url`, downloaded and unpacked once."""
     folder = cache_dir() / "recipe-sources" / recipe / sha256
     if not (folder / root).is_dir():
-        archive = pinned(source["url"].format(version=written, tag=tag), sha256, f"pinned/{sha256}")
+        archive = pinned(url, sha256, f"pinned/{sha256}")
         partial = folder.with_name(sha256 + ".part")
         with tarfile.open(archive) as tar:
             tar.extractall(partial, filter="data")
@@ -180,12 +204,31 @@ def source_tree(recipe: str, table: dict, version: str) -> Path:
     return folder / root
 
 
+def source_tree(recipe: str, table: dict, version: str) -> Path:
+    """The pinned source of `version`."""
+    source, own = table["source"], pin(table, version)
+    written = version.replace(".", source.get("separator", "."))
+    tag = source.get("tag", "").format(version=written)
+    url, root = (own.get(key, source.get(key, "")).replace("{tag}", tag).replace("{version}", version)
+                 for key in ("url", "root"))
+    return unpacked(recipe, url, own["sha256"], root)
+
+
+def other_trees(recipe: str, table: dict) -> dict[str, tuple[Path, dict]]:
+    """The folder and table of each `[sources]` entry."""
+    found = {}
+    for name, other in table.get("sources", {}).items():
+        url, root = (other[key].replace("{version}", other["version"]) for key in ("url", "root"))
+        found[name] = (unpacked(recipe, url, other["sha256"], root), other)
+    return found
+
+
 def check(recipe: str, version: str | None = None) -> dict[str, list[str]]:
     """What `uncovered` finds in a pinned version of `recipe`. A recipe for a system library compiles nothing."""
     table = tomllib.loads((RECIPES / f"{recipe}.toml").read_text(encoding="utf-8"))
     version = version or table["default"]
     tree = source_tree(recipe, table, version)
-    return uncovered(tree, table["source"], table.get("build", {}))
+    return uncovered(tree, table["source"], table.get("build", {}), other_trees(recipe, table))
 
 
 def names() -> list[str]:
@@ -275,8 +318,10 @@ def unshipped_of_build(read_files: dict[str, set[str]], sources: Path) -> dict[s
     for recipe in names():
         table = tomllib.loads((RECIPES / f"{recipe}.toml").read_text(encoding="utf-8"))
         version = table["default"]
-        tree = sources / recipe / version / table["versions"][version]
-        inside = tree.resolve().as_posix().lower() + "/"
+        folder = sources / recipe / version
+        tree = folder / pin(table, version)["sha256"]
+        # The recipe's own source and each of its `[sources]`.
+        inside = folder.resolve().as_posix().lower() + "/"
         # What the build itself generates from the source, in its work folder.
         generated = f"/jacket-{recipe}-{version}-".lower()
         mine = {name: who for name, who in read_files.items()
@@ -284,6 +329,8 @@ def unshipped_of_build(read_files: dict[str, set[str]], sources: Path) -> dict[s
         if "build" in table and not any(name.lower().startswith(inside) for name in mine):
             raise SystemExit(f"{recipe} {version}: no compile of its source was seen, so nothing was checked")
         shipped = shipped_holders(tree, table["source"])
+        for other in table.get("sources", {}).values():
+            shipped |= shipped_holders(folder / other["sha256"], other)
         print(f"{recipe} {version}: {len(mine)} files compiled")
         for name, who in sorted(mine.items()):
             if who - shipped:

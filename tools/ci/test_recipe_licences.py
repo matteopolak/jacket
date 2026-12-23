@@ -34,6 +34,13 @@ class Compiled(unittest.TestCase):
         self.assertEqual(licences.uncovered(tree, source, build), {"src/ext/b.h": ["ann"]})
         self.assertEqual(licences.uncovered(tree, source | {"notices": ["src/ext/*.h"]}, build), {})
 
+    def test_a_file_of_another_source_needs_that_source_s_licence(self):
+        tree = self.tree({"LICENSE": "Copyright (c) 2001 Zoe\n", "src/a.c": '#include "b.h"\n'})
+        other = self.tree({"LICENSE": "Copyright (c) 2019 Ann\n", "include/b.h": MIT})
+        source, build = {"license": ["LICENSE"]}, {"units": ["src/a.c"], "include": ["@more/include"]}
+        self.assertEqual(licences.uncovered(tree, source, build, {"more": (other, {})}), {"@more/include/b.h": ["ann"]})
+        self.assertEqual(licences.uncovered(tree, source, build, {"more": (other, {"license": ["LICENSE"]})}), {})
+
     def test_a_choice_of_the_public_domain_asks_for_nothing(self):
         dual = MIT.replace("/* ", "/* Choose whichever you prefer: public domain, or\n * ")
         tree = self.tree({"src/a.c": dual})
