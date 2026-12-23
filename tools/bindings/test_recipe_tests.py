@@ -147,9 +147,12 @@ class Sdk(unittest.TestCase):
 
     def test_the_metal_recipe_is_read_with_the_sdk_when_its_table_is_gone(self):
         text = (tests.RECIPES / "metal.toml").read_text(encoding="utf-8")
-        cut = tomllib.loads(sdk_check.without_system_headers(text))
+        stand_in = (tests.RECIPES / "metal.system.h").read_text(encoding="utf-8")
+        cut = tomllib.loads(sdk_check.with_sdk_headers(text, stand_in))
         whole = tomllib.loads(text)
         del whole["bindings"]["system-headers"]
+        # An SDK older than the headers lacks these, and the headers then give Foundation's constants other names.
+        whole["bindings"]["defines"] += ["__MAC_15_0=150000", "__MAC_26_0=260000"]
         self.assertEqual(cut, whole)
 
 

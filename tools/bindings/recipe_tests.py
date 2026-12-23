@@ -221,7 +221,8 @@ def check_sdk(jacket: Path, project: Path, environment: dict, recipe: Recipe, he
     recipes = work / "sdk-recipes"
     shutil.copytree(RECIPES, recipes)
     text = (RECIPES / f"{recipe.name}.toml").read_text(encoding="utf-8")
-    (recipes / f"{recipe.name}.toml").write_text(sdk_check.without_system_headers(text), encoding="utf-8")
+    stand_in = (RECIPES / tomllib.loads(text)["bindings"]["system-headers"]["file"]).read_text(encoding="utf-8")
+    (recipes / f"{recipe.name}.toml").write_text(sdk_check.with_sdk_headers(text, stand_in), encoding="utf-8")
 
     def declarations(target: str, name: str, **changed: str) -> str:
         cache = work / name / target

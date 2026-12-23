@@ -17,6 +17,7 @@ import subprocess
 from pathlib import Path
 
 ASSERT = re.compile(r'^#assert\((size_of|align_of|offset_of)\((\w+)(?:, "([\w.]+)")?\) == (\d+)\);$', re.MULTILINE)
+VERSION_MACRO = re.compile(r"^#define (__(?:MAC|IPHONE)_\d+_\d+) (\d+)$", re.MULTILINE)
 UNKNOWN = re.compile(r"use of undeclared identifier '(\w+)'|unknown type name '(\w+)'")
 
 
@@ -40,13 +41,21 @@ def clang_target(target: str) -> str:
     return target.replace("aarch64", "arm64").replace("-ios-", "-ios16.0-")
 
 
-def without_system_headers(recipe: str) -> str:
-    """The text of a recipe without its `system-headers`, so the generator reads the SDK's.
+def with_sdk_headers(recipe: str, stand_in: str) -> str:
+    """The text of a recipe without its `system-headers`, so the generator reads the SDK's. `stand_in` is the text of the
+    header they name. The system versions it defines are defined for the SDK too: one that is older than the library's
+    headers lacks them, and the headers would read it as another system. A newer SDK defines the same numbers.
 
-    >>> without_system_headers('a = 1\\n[bindings.system-headers]\\nfile = "x.h"\\nnames = [\\n    "y.h",\\n]\\n\\n[[when]]\\nb = 2\\n')
-    'a = 1\\n[[when]]\\nb = 2\\n'
+    >>> text = '[bindings]\\ndefines = ["A"]\\n[bindings.system-headers]\\nfile = "x.h"\\nnames = [\\n    "y.h",\\n]\\n\\n[[when]]\\nb = 2\\n'
+    >>> with_sdk_headers(text, "#define __MAC_26_0 260000\\n#define B 1\\n")
+    '[bindings]\\ndefines = ["A", "__MAC_26_0=260000"]\\n[[when]]\\nb = 2\\n'
     """
-    return re.sub(r"^\[bindings\.system-headers\]\n.*?(?=^\[|\Z)", "", recipe, flags=re.MULTILINE | re.DOTALL)
+    recipe = re.sub(r"^\[bindings\.system-headers\]\n.*?(?=^\[|\Z)", "", recipe, flags=re.MULTILINE | re.DOTALL)
+    versions = "".join(f', "{name}={value}"' for name, value in VERSION_MACRO.findall(stand_in))
+    cut, found = re.subn(r'^(defines = \[[^\]]*")(,?\s*\])', lambda m: m[1] + versions + m[2], recipe, count=1, flags=re.MULTILINE)
+    if versions and not found:
+        raise ValueError("the recipe has no `defines` to add the SDK's system versions to")
+    return cut
 
 
 def records(declarations: str) -> list[str]:
