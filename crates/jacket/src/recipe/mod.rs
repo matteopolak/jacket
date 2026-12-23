@@ -185,7 +185,10 @@ const SHIPPED: &[Shipped] = &[
     (
         "xxhash",
         include_str!("../../../../tools/bindings/recipes/xxhash.toml"),
-        &[],
+        &[(
+            "xxhash.msvc.patch",
+            include_str!("../../../../tools/bindings/recipes/xxhash.msvc.patch"),
+        )],
     ),
     (
         "zstd",

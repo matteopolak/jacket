@@ -32,3 +32,7 @@ include = ["."]
 units = ["xxhash.c"]
 # An assert of 0.7.0's code for CPUs without vector instructions names a variable that is not there.
 defines = ["NDEBUG"]
+
+[[when]]
+versions = "=0.7.0"
+source.patches = ["xxhash.msvc.patch"]

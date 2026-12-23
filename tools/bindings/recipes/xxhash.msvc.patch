@@ -1,0 +1,54 @@
+Microsoft's compiler refuses 0.7.0: a `#pragma intrinsic` stands inside a function and two functions are marked
+with `__attribute__`. `__emulu` exists on x86 and x64 only. 0.7.4 builds without this patch.
+--- a/xxh3.h
++++ b/xxh3.h
+@@ -66,11 +66,14 @@
+ #    undef inline
+ #  endif
+ #  define ALIGN(n)      __attribute__ ((aligned(n)))
++#  define NOINLINE      __attribute__((noinline))
+ #elif defined(_MSC_VER)
+ #  include <intrin.h>
+ #  define ALIGN(n)      __declspec(align(n))
++#  define NOINLINE      __declspec(noinline)
+ #else
+ #  define ALIGN(n)   /* disabled */
++#  define NOINLINE   /* disabled */
+ #endif
+ 
+ 
+@@ -97,7 +100,7 @@
+ #endif
+ 
+ /* U64 XXH_mult32to64(U32 a, U64 b) { return (U64)a * (U64)b; } */
+-#ifdef _MSC_VER
++#if defined(_MSC_VER) && (defined(_M_IX86) || defined(_M_X64))
+ #   include <intrin.h>
+     /* MSVC doesn't do a good job with the mull detection. */
+ #   define XXH_mult32to64 __emulu
+@@ -145,7 +148,6 @@
+ 
+ #elif defined(_M_X64) || defined(_M_IA64)
+ 
+-#   pragma intrinsic(_umul128)
+     U64 llhigh;
+     U64 const lllow = _umul128(ll1, ll2, &llhigh);
+     return lllow + llhigh;
+@@ -613,7 +615,7 @@
+     return XXH3_avalanche(result64);
+ }
+ 
+-__attribute__((noinline)) static XXH64_hash_t    /* It's important for performance that XXH3_hashLong is not inlined. Not sure why (uop cache maybe ?), but difference is large and easily measurable */
++NOINLINE static XXH64_hash_t    /* It's important for performance that XXH3_hashLong is not inlined. Not sure why (uop cache maybe ?), but difference is large and easily measurable */
+ XXH3_hashLong_64b(const void* data, size_t len, XXH64_hash_t seed)
+ {
+     ALIGN(64) U64 acc[ACC_NB] = { seed, PRIME64_1, PRIME64_2, PRIME64_3, PRIME64_4, PRIME64_5, -seed, 0 };
+@@ -738,7 +740,7 @@
+     }
+ }
+ 
+-__attribute__((noinline)) static XXH128_hash_t    /* It's important for performance that XXH3_hashLong is not inlined. Not sure why (uop cache maybe ?), but difference is large and easily measurable */
++NOINLINE static XXH128_hash_t    /* It's important for performance that XXH3_hashLong is not inlined. Not sure why (uop cache maybe ?), but difference is large and easily measurable */
+ XXH3_hashLong_128b(const void* data, size_t len, XXH64_hash_t seed)
+ {
+     ALIGN(64) U64 acc[ACC_NB] = { seed, PRIME64_1, PRIME64_2, PRIME64_3, PRIME64_4, PRIME64_5, -seed, 0 };
