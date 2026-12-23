@@ -1,6 +1,6 @@
 # Assets
 
-`Extensions/Assets` loads a file that a program ships with, such as a texture, sound or level, by relative path: from disk natively, and by `fetch` in the browser playground and in `-os wasm` programs on a page that serves assets.
+`Extensions/Assets` loads a file that a program ships with, such as a texture, sound or level, by relative path: from disk natively, and by `fetch` in the browser playground and in `-os wasm` programs on a page that serves assets. It only reads; [Storage](storage.md) keeps what a program saves for its user, and [File](file.md) writes files natively.
 
 ```jai
 #import "Basic";

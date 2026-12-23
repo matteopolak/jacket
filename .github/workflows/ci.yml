@@ -332,6 +332,7 @@ jobs:
           JAI_WASM_DIR=target/ci-wasm node --experimental-wasm-jspi tools/bindings/test_canvas_input.ts
           JAI_WASM_DIR=target/ci-wasm node --experimental-wasm-jspi tools/bindings/test_audio_host.ts
           JAI_WASM_DIR=target/ci-wasm node --experimental-wasm-jspi tools/bindings/test_websocket_host.ts
+          node tools/browser/check_storage_browser.ts --engine target/ci-wasm
           node --experimental-wasm-jspi tools/bindings/test_aot_host.ts
           node --test tools/bindings/test_assets.ts
       - name: Run every stdlib test in the browser engine

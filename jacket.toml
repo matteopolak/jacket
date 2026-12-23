@@ -618,7 +618,7 @@ modules = [
     "stdlib/File", "stdlib/File_Utilities", "stdlib/File_Watcher", "stdlib/Process",
     "stdlib/System", "stdlib/Clipboard", "stdlib/Command_Line", "stdlib/Simple_Package",
     "stdlib/Extensions/Args", "stdlib/Extensions/System", "stdlib/Extensions/Assets", "stdlib/Extensions/Terminal",
-    "stdlib/Extensions/File",
+    "stdlib/Extensions/File", "stdlib/Extensions/Storage",
 ]
 
 [[doc.group]]

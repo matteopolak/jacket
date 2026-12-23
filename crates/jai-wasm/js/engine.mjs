@@ -14,8 +14,13 @@
 // (cookies, for hosts such as GitHub Codespaces port forwarding that authenticate every request)
 // and follows redirects, but only the files of `base` are handed over: when a redirect ended
 // anywhere else, on another origin or outside `base`, the response is dropped.
+// `storage` (optional) lets Extensions/Storage keep what a program saves, in IndexedDB:
+// `{ space, limit, quota }`. `space` names a set of saves; a program only ever reads and writes the
+// space the page gives it, so pages that run other people's code give each its own. It is read at
+// every call, so a page that keeps one engine can change it between runs. `limit` bounds one value
+// (16 MiB by default) and `quota` the values and names of a whole space (64 MiB).
 // The engine also answers `jai_host_provides` for every function it and `host` offer.
-export async function createEngine(wasmBytes, { host, assets } = {}) {
+export async function createEngine(wasmBytes, { host, assets, storage } = {}) {
   const module = await WebAssembly.compile(wasmBytes);
   const unknown = WebAssembly.Module.imports(module).filter(i => i.module !== "jai_host");
   if (unknown.length !== 0) throw new Error("This runtime build unexpectedly requires host imports.");
@@ -60,6 +65,7 @@ export async function createEngine(wasmBytes, { host, assets } = {}) {
     },
   };
   if (assets?.base !== undefined) Object.assign(builtins, assetFunctions(assets, view, address));
+  if (storage !== undefined) Object.assign(builtins, storageFunctions(storage, view, address));
   const imports = { jai_host: {
     call(name, nameLength, args, count, results, resultCount) {
       const functions = { ...builtins, ...host?.functions };
@@ -228,6 +234,157 @@ export function assetFunctions({ base, limit = 16 * 1024 * 1024 }, view, address
       if (!bytes || address(length) !== bytes.length) return 0;
       held.delete(Number(handle));
       view(Uint8Array, at, bytes.length, "asset buffer").set(bytes);
+      return 1;
+    },
+  };
+}
+
+// The values of `Storage_Error` in stdlib/Extensions/Storage.
+const STORAGE = { ok: 0, notFound: 1, badName: 2, full: 3, unavailable: 4, failed: 5 };
+
+// Extensions/Storage in the browser. Saves are kept in the IndexedDB database `jacket-storage`
+// under `[space, program, name]`, their sizes in a second store so that a quota check reads no
+// value. `jai_storage_load` and `_list` resolve to a handle (or minus the error) whose bytes
+// `jai_storage_size` and `jai_storage_take` hand over once.
+export function storageFunctions(options, view, address) {
+  const { limit = 16 * 1024 * 1024, quota = 64 * 1024 * 1024 } = options;
+  for (const [key, value] of [["limit", limit], ["quota", quota]]) {
+    if (!Number.isSafeInteger(value) || value < 0) throw new RangeError(`storage.${key} must be a byte count.`);
+  }
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const encoder = new TextEncoder();
+  const held = new Map();
+  let next = 1;
+  let database = null;
+
+  const space = () => {
+    const value = options.space;
+    if (value !== undefined && typeof value !== "string") throw new TypeError("storage.space must be text.");
+    return value || null;
+  };
+  // Null when this context has no IndexedDB or refuses to open it.
+  function open() {
+    database ??= new Promise(resolve => {
+      if (!globalThis.indexedDB) return resolve(null);
+      const request = globalThis.indexedDB.open("jacket-storage", 1);
+      request.onupgradeneeded = () => {
+        request.result.createObjectStore("files");
+        request.result.createObjectStore("sizes");
+      };
+      request.onsuccess = () => {
+        request.result.onversionchange = () => { request.result.close(); database = null; };
+        resolve(request.result);
+      };
+      request.onerror = () => { database = null; resolve(null); };
+    });
+    return database;
+  }
+  const reply = request => new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  const committed = transaction => new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error ?? new DOMException("aborted", "AbortError"));
+  });
+  // Runs `body(files, sizes)` in one transaction; its result once the transaction is committed, or
+  // the error's value. `body` may only await requests of its own transaction.
+  async function transact(mode, body, failure) {
+    const name = space();
+    const db = name === null ? null : await open();
+    if (db === null) return failure(STORAGE.unavailable);
+    try {
+      const transaction = db.transaction(["files", "sizes"], mode, { durability: "strict" });
+      const end = committed(transaction);
+      end.catch(() => {});
+      const result = await body(transaction.objectStore("files"), transaction.objectStore("sizes"), name);
+      await end;
+      return result;
+    } catch (error) {
+      return failure(error?.name === "QuotaExceededError" ? STORAGE.full : STORAGE.failed);
+    }
+  }
+  // Every key of the space, or of one program in it: arrays sort after strings.
+  const within = (...prefix) => IDBKeyRange.bound(prefix, [...prefix, []]);
+  const text = (at, length) => decoder.decode(view(Uint8Array, at, address(length), "storage name"));
+  // The program and name a call gives, or null when either is not UTF-8.
+  function key(args) {
+    try {
+      return [text(args[0], args[1]), args.length > 2 ? text(args[2], args[3]) : undefined];
+    } catch { return null; }
+  }
+  function hold(bytes) {
+    held.set(next, bytes);
+    return next++;
+  }
+  const compareBytes = (a, b) => {
+    const shared = Math.min(a.length, b.length);
+    for (let i = 0; i < shared; i++) if (a[i] !== b[i]) return a[i] - b[i];
+    return a.length - b.length;
+  };
+
+  return {
+    jai_storage_save(args) {
+      const found = key(args);
+      if (found === null) return STORAGE.badName;
+      const [program, name] = found;
+      // Copied now: the program's memory can move while the database answers.
+      const bytes = view(Uint8Array, args[4], address(args[5]), "storage data").slice();
+      if (bytes.length > limit) return STORAGE.full;
+      return transact("readwrite", async (files, sizes, inSpace) => {
+        const [keys, costs] = await Promise.all([reply(sizes.getAllKeys(within(inSpace))), reply(sizes.getAll(within(inSpace)))]);
+        let used = 0;
+        for (let i = 0; i < keys.length; i++) {
+          const [, ownProgram, other] = keys[i];
+          if (ownProgram === program && other === name) continue;
+          // One save cannot be a folder of another, as on a file system.
+          if (ownProgram === program && (other.startsWith(`${name}/`) || name.startsWith(`${other}/`))) return STORAGE.badName;
+          used += costs[i];
+        }
+        const cost = bytes.length + encoder.encode(name).length;
+        if (used + cost > quota) return STORAGE.full;
+        files.put(bytes, [inSpace, program, name]);
+        sizes.put(cost, [inSpace, program, name]);
+        return STORAGE.ok;
+      }, error => error);
+    },
+    jai_storage_load(args) {
+      const found = key(args);
+      if (found === null) return -STORAGE.badName;
+      return transact("readonly", async (files, _sizes, inSpace) => {
+        const bytes = await reply(files.get([inSpace, ...found]));
+        return bytes === undefined ? -STORAGE.notFound : hold(bytes);
+      }, error => -error);
+    },
+    jai_storage_delete(args) {
+      const found = key(args);
+      if (found === null) return STORAGE.badName;
+      return transact("readwrite", async (files, sizes, inSpace) => {
+        const full = [inSpace, ...found];
+        if (await reply(sizes.getKey(full)) === undefined) return STORAGE.notFound;
+        files.delete(full);
+        sizes.delete(full);
+        return STORAGE.ok;
+      }, error => error);
+    },
+    jai_storage_list(args) {
+      const found = key(args);
+      if (found === null) return -STORAGE.badName;
+      return transact("readonly", async (_files, sizes, inSpace) => {
+        const keys = await reply(sizes.getAllKeys(within(inSpace, found[0])));
+        const names = keys.map(k => encoder.encode(`${k[2]}\0`)).sort(compareBytes);
+        const bytes = new Uint8Array(names.reduce((sum, n) => sum + n.length, 0));
+        let at = 0;
+        for (const one of names) { bytes.set(one, at); at += one.length; }
+        return hold(bytes);
+      }, error => -error);
+    },
+    jai_storage_size: ([handle]) => held.get(Number(handle))?.length ?? 0,
+    jai_storage_take([handle, at, length]) {
+      const bytes = held.get(Number(handle));
+      if (!bytes || address(length) !== bytes.length) return 0;
+      held.delete(Number(handle));
+      view(Uint8Array, at, bytes.length, "storage buffer").set(bytes);
       return 1;
     },
   };

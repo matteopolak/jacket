@@ -8,11 +8,12 @@
 //   `lsp`: one language-server message (or a list of them), answered as `{ id, lsp }` with the
 //          messages the server sent back;
 //   `warm`: only load the compiler.
+// `storage` names the space Extensions/Storage saves in; without it the program has none.
 // `assets` (a URL) is where the program's `load_asset` calls fetch from. `modules` (a URL) is a
 // JSON map of the library's files, supplied beside every program so it can import them.
 // The reply is `{ id, result, ms }`, `{ id, ready }` for a warm-up, or `{ id, error, crashed }`.
-// Requests are answered one at a time: a program that waits for the page (a fetch) leaves the
-// compiler suspended, and it cannot be entered again until the program ends.
+// Requests are answered one at a time: a program that waits for the page (a fetch, a save) leaves
+// the compiler suspended, and it cannot be entered again until the program ends.
 
 /**
  * The browser build of the compiler, which is loaded from a URL the page names.
@@ -25,6 +26,8 @@ let engine = null;
 let library = null;
 /** What the loaded engine was made for, so a request for other assets gets its own. */
 let loaded = '';
+/** The storage the engine saves in, whose space each run sets. */
+const storage = { space: '' };
 /** The end of the request being answered. */
 let turn = Promise.resolve();
 
@@ -37,13 +40,17 @@ scope.addEventListener('message', (event) => {
 /** @param {any} request */
 async function answer(request) {
   const { id, engine: engineUrl, wasm, assets } = request;
+  storage.space = request.storage || '';
   try {
     const key = engineUrl + '\n' + (assets || '');
     if (!engine || loaded !== key) {
       const module = await import(engineUrl);
       const bytes = new Uint8Array(await (await fetch(wasm)).arrayBuffer());
       engine = /** @type {Engine} */ (
-        await module.createEngine(bytes, assets ? { assets: { base: assets } } : {})
+        await module.createEngine(bytes, {
+          storage,
+          ...(assets ? { assets: { base: assets } } : {}),
+        })
       );
       loaded = key;
     }

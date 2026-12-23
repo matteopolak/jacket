@@ -15,6 +15,20 @@ jai_asset_fetch :: (path: *u8, count: u64) -> s64 #c_call #foreign;
 jai_asset_size :: (handle: s64) -> s64 #c_call #foreign;
 // Copies a fetched asset into `buffer` (exactly its size) and forgets it. 1 on success.
 jai_asset_take :: (handle: s64, buffer: *u8, count: u64) -> u32 #c_call #foreign;
+// Extensions/Storage in a page. `program` names whose saves and `name` which one; both are UTF-8.
+// The status is the value of `Storage_Error`, 0 for success. Each of save, load, delete and list
+// suspends the program while the page waits.
+jai_storage_save :: (program: *u8, program_count: u64, name: *u8, name_count: u64, data: *u8, count: u64) -> s32 #c_call #foreign;
+// A positive handle on the saved bytes, or minus the error.
+jai_storage_load :: (program: *u8, program_count: u64, name: *u8, name_count: u64) -> s64 #c_call #foreign;
+jai_storage_delete :: (program: *u8, program_count: u64, name: *u8, name_count: u64) -> s32 #c_call #foreign;
+// A positive handle on every saved name, each ending in a NUL, or minus the error.
+jai_storage_list :: (program: *u8, program_count: u64) -> s64 #c_call #foreign;
+// The byte count behind a handle of load or list.
+jai_storage_size :: (handle: s64) -> s64 #c_call #foreign;
+// Copies the bytes behind a handle into `buffer` (exactly their count) and forgets them. 1 on
+// success.
+jai_storage_take :: (handle: s64, buffer: *u8, count: u64) -> u32 #c_call #foreign;
 // A stream of interleaved s16 frames; 0 when the page cannot play.
 jai_audio_open :: (rate: u32, channels: u32) -> u32 #c_call #foreign;
 // Queues `frames` whole frames at `data`; 0 when the stream is gone.

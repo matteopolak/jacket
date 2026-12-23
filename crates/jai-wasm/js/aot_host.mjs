@@ -12,13 +12,16 @@
 // (`{ buffer, alloc, free }`), like the interpreter's. Floats arrive as their bits. The program is run
 // through JavaScript Promise Integration, so the calls that wait for the page (the next frame, a fetch,
 // a sleep) suspend it without blocking the page; a browser without it cannot run the program.
-import { assetFunctions } from "./engine.mjs";
+import { assetFunctions, storageFunctions } from "./engine.mjs";
 import { createWasi, ProgramExit } from "./wasi_host.mjs";
 import { pointerSize, readImports } from "./wasm_imports.mjs";
 
 const WASI = "wasi_snapshot_preview1";
 // Host functions that wait for the page, whatever host provides them.
-const SUSPENDING = ["jai_webgpu_wait", "jai_asset_fetch"];
+const SUSPENDING = [
+  "jai_webgpu_wait", "jai_asset_fetch",
+  "jai_storage_save", "jai_storage_load", "jai_storage_delete", "jai_storage_list",
+];
 
 const utf8 = new TextDecoder();
 const scratch = new DataView(new ArrayBuffer(8));
@@ -51,9 +54,10 @@ function result(type, value) {
 //           WebSocket functions merged into `functions`. `futures` names the functions that return a
 //           WGPUFuture (the interpreter writes it through a last argument).
 //   assets: { base, limit } for Extensions/Assets, as engine.mjs takes it.
+//   storage: { space, limit, quota } for Extensions/Storage, as engine.mjs takes it.
 //   args, env: the program's argv and environment. output(text, stream): its standard output and error.
 // Returns { exports, run() }; run() resolves { exitCode } when the program returns or calls exit.
-export async function instantiateProgram(wasm, { host = {}, assets, args = ["game"], env = {}, output = () => {} } = {}) {
+export async function instantiateProgram(wasm, { host = {}, assets, storage, args = ["game"], env = {}, output = () => {} } = {}) {
   const bytes = wasm instanceof Uint8Array ? wasm : new Uint8Array(wasm);
   const module = await WebAssembly.compile(bytes);
   if (typeof WebAssembly.Suspending !== "function" || typeof WebAssembly.promising !== "function") {
@@ -77,6 +81,7 @@ export async function instantiateProgram(wasm, { host = {}, assets, args = ["gam
     },
     jai_sched_yield_for_wait: () => 0, // a program has one thread here
     ...(assets?.base !== undefined ? assetFunctions(assets, view, address) : {}),
+    ...(storage !== undefined ? storageFunctions(storage, view, address) : {}),
     ...host.functions,
   };
   functions.jai_host_provides = ([at, length]) => Object.hasOwn(functions, utf8.decode(view(Uint8Array, at, Number(length))));

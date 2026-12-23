@@ -2219,6 +2219,7 @@
         return ask(
           {
             program: fill(templateOf(figure, got[0]), text),
+            storage: 'docs/' + location.pathname + '#' + id,
             engine: got[1].engine,
             wasm: got[1].wasm,
             modules: got[1].modules,

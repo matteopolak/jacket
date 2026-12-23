@@ -3,7 +3,8 @@
 
 A `jai` block in `docs/extensions/*.md` is a whole program: it is built and run, and when a `text` block follows it,
 standard output must equal that block. `jai no_run` is type-checked only (it serves, or needs something a test
-machine lacks) and `jai fragment` is not a program. Any other fence word is an error, so no block goes unchecked
+machine lacks) and `jai fragment` is not a program. `jai,skip_on(wasm)`, which keeps a block out of `jacket doc`'s
+browser run, changes nothing here. Any other fence word is an error, so no block goes unchecked
 by a typo.
 
     cargo build -p jaic-cli && python3 tools/ci/check_extension_programs.py [PAGE.md ...]
@@ -39,8 +40,10 @@ def check_block(jaic, name, line, words, program, expected, gpu):
     if words == "fragment":
         return None
     where = f"docs/extensions/{name}:{line}"
+    if words == ",skip_on(wasm)":  # the programs here are native
+        words = ""
     if words not in ("", "no_run"):
-        return f"{where}: unknown fence `jai {words}` (use `jai`, `jai no_run` or `jai fragment`)"
+        return f"{where}: unknown fence `jai {words}` (use `jai`, `jai no_run`, `jai fragment` or `jai,skip_on(wasm)`)"
     target = PAGE_OS.get(name)
     run = words == "" and target is None and (gpu or name not in GPU_PAGES)
     with tempfile.TemporaryDirectory() as folder:

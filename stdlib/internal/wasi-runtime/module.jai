@@ -184,6 +184,38 @@ wasi_debug_break :: () #c_call {
         return 0;
     }
 
+    // Extensions/Storage declares these page procedures and calls them only in a page, so a WASI
+    // command, which saves to its file system, never does.
+    #program_export "jai_storage_save"
+    wasi_storage_save :: (program: *u8, program_count: u64, name: *u8, name_count: u64, data: *u8, count: u64) -> s32 #c_call {
+        return 4;
+    }
+
+    #program_export "jai_storage_load"
+    wasi_storage_load :: (program: *u8, program_count: u64, name: *u8, name_count: u64) -> s64 #c_call {
+        return -4;
+    }
+
+    #program_export "jai_storage_delete"
+    wasi_storage_delete :: (program: *u8, program_count: u64, name: *u8, name_count: u64) -> s32 #c_call {
+        return 4;
+    }
+
+    #program_export "jai_storage_list"
+    wasi_storage_list :: (program: *u8, program_count: u64) -> s64 #c_call {
+        return -4;
+    }
+
+    #program_export "jai_storage_size"
+    wasi_storage_size :: (handle: s64) -> s64 #c_call {
+        return 0;
+    }
+
+    #program_export "jai_storage_take"
+    wasi_storage_take :: (handle: s64, buffer: *u8, count: u64) -> u32 #c_call {
+        return 0;
+    }
+
     // Extensions/WebSocket declares these page procedures; jai_host_provides says they are absent, so
     // ws_client_connect fails cleanly and they are never called.
     #program_export "jai_websocket_open"

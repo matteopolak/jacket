@@ -13,6 +13,20 @@ int64_t jai_asset_size(int64_t handle);
 // Copies a fetched asset into `buffer` (exactly its size) and forgets it. 1 on success.
 uint32_t jai_asset_take(int64_t handle, uint8_t *buffer, uint64_t count);
 
+// Extensions/Storage in a page. `program` names whose saves and `name` which one; both are UTF-8.
+// The status is the value of `Storage_Error`, 0 for success. Each of save, load, delete and list
+// suspends the program while the page waits.
+int32_t jai_storage_save(const uint8_t *program, uint64_t program_count, const uint8_t *name, uint64_t name_count, const uint8_t *data, uint64_t count);
+// A positive handle on the saved bytes, or minus the error.
+int64_t jai_storage_load(const uint8_t *program, uint64_t program_count, const uint8_t *name, uint64_t name_count);
+int32_t jai_storage_delete(const uint8_t *program, uint64_t program_count, const uint8_t *name, uint64_t name_count);
+// A positive handle on every saved name, each ending in a NUL, or minus the error.
+int64_t jai_storage_list(const uint8_t *program, uint64_t program_count);
+// The byte count behind a handle of load or list.
+int64_t jai_storage_size(int64_t handle);
+// Copies the bytes behind a handle into `buffer` (exactly their count) and forgets them. 1 on success.
+uint32_t jai_storage_take(int64_t handle, uint8_t *buffer, uint64_t count);
+
 // A stream of interleaved s16 frames; 0 when the page cannot play.
 uint32_t jai_audio_open(uint32_t rate, uint32_t channels);
 // Queues `frames` whole frames at `data`; 0 when the stream is gone.

@@ -43,6 +43,7 @@
 #import "Basic";
 #import "POSIX";
 Android :: #import "Android";
+App_Files :: #import "internal/app-files";
 
 #load "entry.jai";
 #load "window.jai";

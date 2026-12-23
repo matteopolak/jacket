@@ -4,7 +4,7 @@
 
 /**
  * @typedef {{ limit: string, args: string, stdin: string, show: string, indent: string, braces: string }} Options
- * @typedef {{ files: Record<string, string>, active: string, example: string, folders?: string[] }} Workspace
+ * @typedef {{ files: Record<string, string>, active: string, example: string, folders?: string[], space?: string }} Workspace
  * @typedef {{ kind: 'dir' | 'file', path: string, name: string, depth: number, open: boolean }} Row
  */
 
@@ -34,6 +34,38 @@ export function toBase64(text) {
 export function fromBase64(text) {
   const bin = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
   return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+}
+
+// Extensions/Storage saves ------------------------------------------------------------------------
+// A program reads and writes the saves of the space the page gives it. A link holds someone
+// else's code, so its space is made of its files and no link reaches another program's saves.
+
+export const SCRATCH_SPACE = 'playground/scratch';
+const LINK_SPACE = 'playground/link/';
+
+/** The space of an example picked from the menu. @param {string} example */
+export const exampleSpace = (example) => (example ? 'playground/example/' + example : SCRATCH_SPACE);
+
+/** The files in an order that does not depend on how they were listed. @param {Record<string, string>} files */
+const written = (files) => JSON.stringify(Object.entries(files).sort());
+
+/**
+ * The workspace an address holds, with its space. When it holds the files `before` has (the page's
+ * own address, read again after a reload), it keeps `before`'s space.
+ * @param {Workspace} read @param {Workspace} before @returns {Workspace}
+ */
+export function fromLink(read, before) {
+  const same = before.space !== undefined && written(read.files) === written(before.files);
+  return { ...read, space: same ? before.space : LINK_SPACE + written(read.files) };
+}
+
+/** The name the page gives the storage host for `work`. @param {Workspace} work */
+export async function spaceOf(work) {
+  const space = work.space ?? SCRATCH_SPACE;
+  if (!space.startsWith(LINK_SPACE)) return space;
+  const bytes = new TextEncoder().encode(space.slice(LINK_SPACE.length));
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return LINK_SPACE + Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /**

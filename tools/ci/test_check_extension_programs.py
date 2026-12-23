@@ -14,6 +14,9 @@ class Blocks(unittest.TestCase):
     def test_an_unknown_fence_word_is_an_error(self):
         self.assertIn("unknown fence", check_block(None, "p.md", 1, "ignore", "", None, False))
 
+    def test_a_program_kept_out_of_the_browser_still_runs(self):
+        self.assertIn("exit status", check_block("false", "p.md", 1, ",skip_on(wasm)", "", None, False))
+
 
 @unittest.skipUnless(sys.platform == "linux", "the extension pages' programs are run on Linux")
 class Pages(unittest.TestCase):

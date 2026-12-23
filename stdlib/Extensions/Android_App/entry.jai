@@ -49,6 +49,7 @@ activity_created :: (activity: *Android.ANativeActivity, saved_state: *void, sav
     app := *native_app;
 
     app.activity = activity;
+    App_Files.set_app_files_directory(activity.internalDataPath);
     app.savedState = saved_state;
     app.savedStateSize = saved_state_size;
     pthread_mutex_init(*app.mutex, null);

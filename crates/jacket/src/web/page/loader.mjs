@@ -1,6 +1,6 @@
 // Runs the compiled game (`jacket build --target web`) on this page's canvas. The page gives the
-// program WebGPU, its keyboard and mouse, sound, WebSocket and the files of `assets/` (fetched
-// when the game loads them). It reports where it is in `window.jacket`: `state` is "loading",
+// program WebGPU, its keyboard and mouse, sound, WebSocket, storage and the files of `assets/`
+// (fetched when the game loads them). It reports where it is in `window.jacket`: `state` is "loading",
 // "running", "exited" (with `exitCode`) or "failed" (with `error`).
 import { instantiateProgram } from "./aot_host.mjs";
 import { createWebGPUHost } from "./webgpu_host.mjs";
@@ -54,7 +54,8 @@ async function run() {
   Object.assign(host.functions, createAudioHost().functions, createWebSocketHost().functions);
   canvas.focus();
 
-  const program = await instantiateProgram(bytes, { host, output, assets: { base: "./" }, args: [file] });
+  // Extensions/Storage saves in this origin's IndexedDB, under the program's NAME.
+  const program = await instantiateProgram(bytes, { host, output, assets: { base: "./" }, storage: { space: "web" }, args: [file] });
   const { exitCode } = await program.run();
 
   state.state = "exited";

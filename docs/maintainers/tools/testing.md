@@ -158,7 +158,7 @@ The accept, drain and watch fibers and every HTTP/2 connection of an `Extensions
 
 ## Extension page programs
 
-`tools/ci/check_extension_programs.py` builds and runs every `jai` block of `docs/extensions/*.md` and compares what it prints with the `text` block after it, so a page can't drift from its module. `jai no_run` blocks are type-checked only, `jai fragment` blocks are skipped, and any other fence word is an error. `tools/run_tests.py` runs it on Linux through `test_check_extension_programs.py`; the GPU programs run when `JACKET_GPU` is set.
+`tools/ci/check_extension_programs.py` builds and runs every `jai` block of `docs/extensions/*.md` and compares what it prints with the `text` block after it, so a page can't drift from its module. `jai no_run` blocks are type-checked only, `jai fragment` blocks are skipped, `jai,skip_on(wasm)` blocks run as usual, and any other fence word is an error. `tools/run_tests.py` runs it on Linux through `test_check_extension_programs.py`; the GPU programs run when `JACKET_GPU` is set.
 
 ```sh
 cargo build -p jaic-cli && python3 tools/ci/check_extension_programs.py docs/extensions/hash-map.md

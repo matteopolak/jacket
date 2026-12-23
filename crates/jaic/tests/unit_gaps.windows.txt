@@ -3,6 +3,7 @@ Debug_Info/module.jai: rerun cycle ()
 Extensions/Android_App (importing it): does not compile alone: #assert failed: Extensions/Android_App builds only for Android
 Extensions/Geometry/module.jai: the polymorphic struct of `Mat(2, float32, false)`
 Extensions/Io_Uring (importing it): does not compile alone: #assert failed: Extensions/Io_Uring is Linux only: io_uring is a Linux kernel interface
+Extensions/Storage (importing it): does not compile alone: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
 Extensions/UI/module.jai: cannot be written: a constant pointing at the global `frozen`
 Extensions/Web/module.jai: the polymorphic struct of `Map(string, [] string, null, null)`
 Extensions/iOS_App (importing it): does not compile alone: #assert failed: Extensions/iOS_App builds only for iOS

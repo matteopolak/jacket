@@ -275,6 +275,16 @@ Extensions/Io_Uring wasm: Extensions/Io_Uring/module.jai: #assert failed: Extens
 Extensions/Io_Uring windows-arm64: Extensions/Io_Uring/module.jai: #assert failed: Extensions/Io_Uring is Linux only: io_uring is a Linux kernel interface
 Extensions/Io_Uring windows-x64: Extensions/Io_Uring/module.jai: #assert failed: Extensions/Io_Uring is Linux only: io_uring is a Linux kernel interface
 Extensions/Postgres wasm: Extensions/Postgres/module.jai: #assert failed: Extensions/Postgres runs on fibers over Io, and WebAssembly has neither
+Extensions/Storage android-arm64: Extensions/Storage/module.jai: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
+Extensions/Storage android-x64: Extensions/Storage/module.jai: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
+Extensions/Storage ios-arm64: Extensions/Storage/module.jai: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
+Extensions/Storage linux-arm64: Extensions/Storage/module.jai: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
+Extensions/Storage linux-x64: Extensions/Storage/module.jai: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
+Extensions/Storage macos-arm64: Extensions/Storage/module.jai: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
+Extensions/Storage macos-x64: Extensions/Storage/module.jai: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
+Extensions/Storage wasm: Extensions/Storage/module.jai: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
+Extensions/Storage windows-arm64: Extensions/Storage/module.jai: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
+Extensions/Storage windows-x64: Extensions/Storage/module.jai: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
 Extensions/Terminal ios-arm64: Window_Type/module.jai: #assert failed: Window_Type has no native handle for this target
 Extensions/Tls wasm: Extensions/Tls/module.jai: #assert failed: Extensions/Tls runs on fibers over Io, and WebAssembly has neither
 Extensions/UI ios-arm64: Window_Type/module.jai: #assert failed: Window_Type has no native handle for this target
