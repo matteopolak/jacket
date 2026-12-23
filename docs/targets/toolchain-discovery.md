@@ -28,6 +28,8 @@ A cross build in a terminal says which linker, sysroot and builtins it used. `-v
 
 On a Mac, the linker, SDK and libclang all come from the one developer folder that `xcode-select` selects (`DEVELOPER_DIR` overrides it). If that folder lacks a piece you're told so, and it isn't taken from another installation.
 
+Apple's `ld` can write different bytes for two links of the same objects when a program both calls `objc_msgSend` directly and links code that uses selector stubs, because it makes two slots for the symbol and either stub may take either; `-objc_stubs_small`, passed to the linker, makes one slot.
+
 ## What `jacket toolchain add` fetches
 
 Every download is a fixed version checked against its SHA-256, goes only into jacket's cache (`XDG_CACHE_HOME` moves it), and happens only for this command: a build never touches the network. `jacket toolchain list` shows the cache and `jacket toolchain remove` deletes from it.
