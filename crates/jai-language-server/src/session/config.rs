@@ -78,7 +78,7 @@ impl Session {
     pub fn take_logs(&self) -> Vec<String> {
         let mut logs = self.index.borrow_mut().take_logs();
 
-        logs.extend(crate::semantic::take_unit_logs());
+        logs.extend(self.semantic.borrow_mut().take_logs());
         logs
     }
 

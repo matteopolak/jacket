@@ -170,6 +170,9 @@ pub(crate) struct Cache {
     aside: Vec<(u64, bool, Analysis)>,
     /// Programs whose analysis came back from lints nobody waits for, until `take_linted`.
     linted: Vec<PathBuf>,
+    /// What the finished compiles did with the unit cache, until `take_logs`. The cache of
+    /// units is the process's; what is said about it belongs to the session that compiled.
+    logs: Vec<String>,
 }
 
 /// Where a compile's analysis goes.
@@ -216,6 +219,7 @@ impl Default for Cache {
             record_log: false,
             replaced: (0, 0),
             reaching: 0,
+            logs: Vec::new(),
             fallbacks: DeclarationFallbacks::default(),
             parses: shared_parses(),
             untrusted: false,
@@ -1128,6 +1132,11 @@ impl Cache {
         self.finish(started, compiled, began.elapsed().as_secs_f64())
     }
 
+    /// The log lines noted since the last call, once.
+    pub(crate) fn take_logs(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.logs)
+    }
+
     /// The analysis of a compile that ended (`None`: stopped), counted, with its
     /// metaprogram's run recorded.
     fn finish(
@@ -1172,6 +1181,8 @@ impl Cache {
 
             return None;
         };
+
+        self.logs.extend(super::units::note(compiler.unit_uses));
 
         // Another target's compile says nothing new about what the metaprogram did.
         if let Some(mut facts) = facts.filter(|_| os.is_none()) {

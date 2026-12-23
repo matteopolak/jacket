@@ -43,7 +43,6 @@ pub(crate) use self::parses::{note_parse, parse_error, parse_error_keyed};
 pub(crate) use self::queries::CheckFinding;
 pub(crate) use self::queries::EvalCost;
 pub(crate) use self::queries::LimitKind;
-pub(crate) use self::units::take_logs as take_unit_logs;
 
 /// Where the language server finds modules: a file system for everything that is not an open
 /// document, and compiler options for a main file (import paths, Preload, target). A clone

@@ -342,6 +342,8 @@ mod semantic;
 mod semantic_context;
 #[path = "semantic_tokens_ranges.rs"]
 mod semantic_tokens_ranges;
+#[path = "session_logs.rs"]
+mod session_logs;
 #[path = "silent_disk_edit.rs"]
 mod silent_disk_edit;
 #[path = "sketch_parameters.rs"]
