@@ -46,13 +46,14 @@ fn the_library_emits_what_a_direct_call_emits() {
 fn the_library_leaves_the_drivers_program_to_the_driver() {
     let loaded = backend::load_from(&library()).unwrap_or_else(|e| panic!("{e}"));
     let variant = support::VARIANTS[1];
-    // A `#target_features` caller of an inline lookup is given a copy of it, added to the program.
+    // A `#target_features` caller of an inline lookup is given a copy of it, added to the program:
+    // it names features that change the lookup and that no default build has.
     let source = r#"
         byte_lookup :: (dest: *u8, table: *u8, indices: *u8, width: s64) #intrinsic;
         lookup :: inline (table: *u8, indices: *u8, dest: *u8) #no_context {
             byte_lookup(dest, table, indices, 16);
         }
-        look :: (bytes: *u8) #c_call #target_features "ssse3,avx2,neon" {
+        look :: (bytes: *u8) #c_call #target_features "ssse3,avx2,sve" {
             lookup(bytes, bytes + 16, bytes + 32);
         }
         #program_export "answer" answer :: () -> s64 #c_call {
