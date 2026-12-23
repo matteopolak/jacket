@@ -34,10 +34,14 @@ cp LICENSE LICENSE-EXCEPTION "$dir/"
 python3 tools/ci/third_party_page.py --output "$dir/THIRD_PARTY.md"
 # The Rust crates linked into the tools, with their license texts (tools/ci/rust_notices.py).
 python3 tools/ci/rust_notices.py --output "$dir/THIRD_PARTY_RUST.txt"
+# LLVM and zstd, which libjaic_backend links and native-libs holds.
+python3 tools/ci/toolchain_notices.py --out "$dir/licenses"
 # The browser compiler `jacket doc` puts in every site (built once by playground-asset.yml); `jacket doc`
 # finds it in `playground/` beside the executable, as `jaic` finds `stdlib/`.
 test -f "$PLAYGROUND_DIR/jai_wasm.wasm" || { echo "PLAYGROUND_DIR must hold the playground bundle" >&2; exit 1; }
 cp -R "$PLAYGROUND_DIR" "$dir/playground"
+python3 tools/ci/rust_notices.py --roots jai-wasm --filter-platform wasm32-unknown-unknown \
+  --subject "the jacket browser compiler" --output "$dir/playground/THIRD_PARTY_RUST.txt"
 # The debugger visualizers; `jacket debugger` prints how to load them (docs/targets/debugger-visualizers.md).
 cp -R editors/debugger "$dir/debugger"
 rm -rf "$dir/debugger/__pycache__"

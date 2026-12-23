@@ -71,6 +71,7 @@ from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bindings import recipe_tests
+import toolchain_notices
 from toolkit.download import fetch as http_fetch
 from toolkit.hashing import sha256_file
 from toolkit.host import exe_name
@@ -261,6 +262,12 @@ def missing_notices(bin_dir: Path, platform_dir: str) -> list[str]:
     return found
 
 
+def missing_licences(root: Path) -> list[str]:
+    """The licence files of an archive's own tools that are absent or empty."""
+    names = [f"licenses/{name}" for name in toolchain_notices.names()] + ["playground/THIRD_PARTY_RUST.txt"]
+    return [name for name in names if not (root / name).is_file() or not (root / name).stat().st_size]
+
+
 def offline_environment(folder: Path) -> dict[str, str]:
     """An environment where jacket can reach no generator, cache or network."""
     cache = folder / "cache"
@@ -305,6 +312,9 @@ def archive(path: Path) -> None:
     """The checks of a release archive that no earlier step made: it unpacks, and what is inside works."""
     with tempfile.TemporaryDirectory(prefix="archive-") as work:
         root = unpack(path.resolve(), Path(work) / "unpacked")
+        absent = missing_licences(root)
+        if absent:
+            raise SystemExit("the archive lacks: " + ", ".join(absent))
         project(root)
         shipped(root)
 

@@ -40,6 +40,20 @@ class ShippedNotices(unittest.TestCase):
             self.assertEqual(smoke.missing_notices(root, "linux-x64"), [str(licence.relative_to(root))])
 
 
+class ArchiveLicences(unittest.TestCase):
+    def test_the_toolchain_and_playground_licences_are_required(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            self.assertEqual(
+                smoke.missing_licences(root),
+                ["licenses/llvm/LICENSE.TXT", "licenses/zstd/LICENSE", "playground/THIRD_PARTY_RUST.txt"],
+            )
+            for name in smoke.missing_licences(root):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text("x", encoding="utf-8")
+            self.assertEqual(smoke.missing_licences(root), [])
+
+
 class Published(unittest.TestCase):
     def test_a_successful_publish_job_means_a_release_exists(self):
         jobs = [
