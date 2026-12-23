@@ -30,7 +30,7 @@ fn emit(triple: &str, cpu: TargetCpu, level: OptLevel, dir: &Path) -> PathBuf {
     let object = dir.join("frames.obj");
 
     emit_object(
-        &compiler.out.program,
+        &mut compiler.out.program,
         &jaic_llvm::Options {
             target: Some(jaic::target::Target::parse(triple).unwrap()),
             opt_level: level,

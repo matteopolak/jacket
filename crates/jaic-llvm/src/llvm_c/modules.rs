@@ -135,8 +135,10 @@ pub(crate) fn weight(f: LLVMValueRef) -> usize {
     n
 }
 
-/// Make every local definition a hidden external one, so other units can refer to it.
-pub(crate) fn expose_locals(m: LLVMModuleRef, hidden: bool) {
+/// Make every local definition a hidden external one, so other units can refer to it. Its name gets
+/// `suffix`, which keeps it apart from the same definition in another output
+/// (`lower::output_suffix`).
+pub(crate) fn expose_locals(m: LLVMModuleRef, hidden: bool, suffix: &str) {
     let mut unnamed = 0usize;
     let defs = functions(m)
         .into_iter()
@@ -161,13 +163,15 @@ pub(crate) fn expose_locals(m: LLVMModuleRef, hidden: bool) {
                 continue;
             }
 
-            if name(v).is_empty() {
-                let fresh = format!("jaic.local.{unnamed}");
+            let mut visible = name(v);
 
+            if visible.is_empty() {
+                visible = format!("jaic.local.{unnamed}");
                 unnamed += 1;
-                llvm::LLVMSetValueName2(v, fresh.as_ptr().cast(), fresh.len());
             }
 
+            visible.push_str(suffix);
+            llvm::LLVMSetValueName2(v, visible.as_ptr().cast(), visible.len());
             llvm::LLVMSetLinkage(v, LLVMLinkage::LLVMExternalLinkage);
 
             if hidden {

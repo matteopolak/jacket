@@ -1,4 +1,5 @@
 //! The link driver and its inputs.
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -7,13 +8,16 @@ use jaic::ir::Library;
 use jaic::target::Target as BuildTarget;
 use jaic_toolchain::Overrides;
 use jaic_toolchain::linker::{find_linker, find_sanitizer_driver};
+use jaic_toolchain::lookup::Lookup;
 
+use super::c_libraries;
 use super::link_options;
 use super::linker::{
-    check_sanitizer_target, library_args, link_failure, linker_not_run, pdb_args, render_link_arg,
+    SearchDirs, check_sanitizer_target, library_args, link_failure, linker_not_run, pdb_args,
+    remove_old_pdb, render_link_arg,
 };
 use super::options::Sanitize;
-use super::toolchain::{command, lookup, report};
+use super::toolchain::{command, lookup};
 
 /// The toolchain of `target` (`None`: the host).
 pub(super) fn toolchain_for(target: Option<BuildTarget>) -> &'static Toolchain {
@@ -53,6 +57,37 @@ pub(crate) fn uses_compiler_helpers(target: Option<BuildTarget>, host: BuildTarg
     target.is_none_or(|t| t == host || (t.is_apple() && host.is_apple()))
 }
 
+/// Adds a library's arguments unless the same files are passed already: modules spell one
+/// library's path in different ways (`lib`, `../folder/lib`), and each spelling would be another
+/// input of the linker.
+fn add_group(seen: &mut Vec<Vec<LinkArg>>, args: Vec<LinkArg>) {
+    let identity = |group: &[LinkArg]| -> Vec<LinkArg> {
+        let real = |path: &String| {
+            jaic::paths::canonicalize(path)
+                .map_or_else(|_| path.clone(), |real| real.display().to_string())
+        };
+
+        group
+            .iter()
+            .map(|arg| match arg {
+                LinkArg::File(path) => LinkArg::File(real(path)),
+                LinkArg::Rpath(path) => LinkArg::Rpath(real(path)),
+                other => other.clone(),
+            })
+            .collect()
+    };
+
+    if args.is_empty() {
+        return;
+    }
+
+    let new = identity(&args);
+
+    if !seen.iter().any(|group| identity(group) == new) {
+        seen.push(args);
+    }
+}
+
 /// `library_args`, kept in the link when nothing references the library: with `--as-needed`
 /// (Ubuntu's default) the linker drops a shared library no symbol needs, and a
 /// `#library,link_always` one exists for its constructor.
@@ -62,8 +97,17 @@ fn library_group(
     cross: bool,
     helpers: bool,
     cross_dirs: &[PathBuf],
+    frameworks: Option<&Path>,
 ) -> Result<Vec<LinkArg>, String> {
-    let mut args = library_args(lib, toolchain, cross, helpers, cross_dirs)?;
+    let mut args = library_args(
+        lib,
+        toolchain,
+        cross,
+        helpers,
+        cross_dirs,
+        frameworks,
+        &SearchDirs::current(),
+    )?;
 
     if lib.link_always
         && toolchain.linker == Linker::Unix
@@ -75,6 +119,25 @@ fn library_group(
     }
 
     Ok(args)
+}
+
+/// The folder whose `<name>.framework` folders are the Apple frameworks a build for `target` (`None`:
+/// the host) links: the Mac's own for either of its CPUs, or the iOS SDK's for an iOS target. `None` when there are none to
+/// link (another OS, or an iOS target whose SDK is missing, which the linker lookup reports).
+fn framework_dir(target: Option<BuildTarget>) -> Option<PathBuf> {
+    let target = target.unwrap_or_else(BuildTarget::host);
+
+    if target.is_ios() {
+        return jaic_toolchain::apple::ios_sdk(
+            crate::toolchain::system(),
+            target.is_ios_simulator(),
+        )
+        .ok()
+        .map(|sdk| sdk.join("System/Library/Frameworks"));
+    }
+
+    (cfg!(target_os = "macos") && target.is_macos())
+        .then(|| PathBuf::from("/System/Library/Frameworks"))
 }
 
 /// What [`link`] joins into one output.
@@ -95,6 +158,11 @@ pub struct LinkRequest<'a> {
     /// `#program_export` names the objects do not mark, passed as `/EXPORT:` arguments
     /// (`Target::exports_through_linker`).
     pub exports: &'a [String],
+    /// The program has a `#program_export`, in an object or in `exports`.
+    pub exports_symbols: bool,
+    /// The build is unoptimized, so its link is a large share of it: on Linux lld links it when
+    /// found (`faster_link::lld_arguments`).
+    pub unoptimized: bool,
 }
 
 /// Link object files into an executable (or shared library) for `target` (`None`: the
@@ -113,11 +181,14 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
         debug_info,
         cross_library_dirs,
         exports,
+        exports_symbols,
+        unoptimized,
     } = *request;
     let toolchain = toolchain_for(target);
     let linker = toolchain.linker;
     let cross = target.is_some_and(|t| t != BuildTarget::host());
     let helpers = uses_compiler_helpers(target, BuildTarget::host());
+    let frameworks = framework_dir(target);
 
     if sanitize.any() {
         check_sanitizer_target(target)?;
@@ -127,11 +198,16 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
     let mut seen: Vec<Vec<LinkArg>> = Vec::new();
 
     for lib in libraries {
-        let args = library_group(lib, toolchain, cross, helpers, cross_library_dirs)?;
+        let args = library_group(
+            lib,
+            toolchain,
+            cross,
+            helpers,
+            cross_library_dirs,
+            frameworks.as_deref(),
+        )?;
 
-        if !args.is_empty() && !seen.contains(&args) {
-            seen.push(args);
-        }
+        add_group(&mut seen, args);
     }
 
     // LLVM lowers float rounding (`llvm.trunc`, `floor`, `ceil`, `round`, from `#asm` and
@@ -162,7 +238,6 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
         (found, cmd)
     };
 
-    report("Linker", &linker_found, &lookup, target);
     // The engine is an archive: a GNU-style linker takes members only for symbols that are already
     // undefined where it reads the archive, so it goes after the objects.
     let fuzzer_engine = if sanitize.fuzzer {
@@ -215,6 +290,16 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
         } else {
             "/SUBSYSTEM:CONSOLE"
         });
+
+        if exports_symbols && !dynamic_library {
+            cmd.args(no_export_files(
+                driver,
+                &linker_found.program,
+                &extra_args.driver,
+                &extra_args.linker,
+            ));
+        }
+
         cmd.args(&runtime.link);
     } else {
         if dynamic_library {
@@ -244,16 +329,24 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
         }
 
         if sanitize.coverage {
-            let source =
-                std::env::temp_dir().join(format!("jaic-coverage-{}.c", std::process::id()));
+            let source = write_temporary_file("c", COVERAGE_RUNTIME)?;
 
-            std::fs::write(&source, COVERAGE_RUNTIME)
-                .map_err(|e| format!("could not write `{}`: {e}", source.display()))?;
             cmd.args(["-w", "-O1"]).arg(&source);
             coverage_source = Some(source);
         }
 
         cmd.args(&runtime.link);
+
+        // A Windows image has no time of its link either when a C driver runs the linker.
+        match linker {
+            Linker::Msvc => {
+                cmd.arg("-Wl,/Brepro");
+            }
+            Linker::MinGw => {
+                cmd.arg("-Wl,--no-insert-timestamp");
+            }
+            Linker::Unix => {}
+        }
     }
 
     if !dynamic_library && let Some(stack) = toolchain.stack_arg(driver) {
@@ -267,14 +360,13 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
             "-Wl,"
         };
 
+        remove_old_pdb(output)?;
         cmd.args(pdb_args(output).iter().map(|a| format!("{prefix}{a}")));
 
         // The debugger visualizers go into the PDB, where Visual Studio, WinDbg and cdb load them
         // (docs/targets/debugger-visualizers.md).
-        let file = natvis_file();
+        let file = write_temporary_file("natvis", NATVIS)?;
 
-        std::fs::write(&file, NATVIS)
-            .map_err(|e| format!("could not write `{}`: {e}", file.display()))?;
         cmd.arg(format!("{prefix}/NATVIS:{}", file.display()));
         natvis = Some(file);
     }
@@ -295,9 +387,26 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
     }
 
     if driver == Driver::C {
+        cmd.args(crate::faster_link::lld_arguments(
+            &lookup,
+            &linker_found,
+            unoptimized && !cross && !sanitize.any(),
+            &extra_args.driver,
+        ));
         cmd.args(extra_args.driver);
     } else {
         cmd.args(extra_args.linker);
+    }
+
+    if apple {
+        // The stubs of Objective-C calls in linked libraries then share the import of
+        // `objc_msgSend` that other code uses. With an import of their own, `ld` places the two in
+        // an order that varies from link to link.
+        cmd.arg("-Wl,-objc_stubs_small");
+    }
+
+    if apple && !dynamic_library {
+        add_framework_rpath(&mut cmd);
     }
 
     #[cfg(target_os = "macos")]
@@ -320,16 +429,26 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
                 PathBuf::from(direct.get_program()),
                 jaic_toolchain::Origin::System,
             );
+
+            crate::toolchain::report_linker(&ld, &lookup, target, std::iter::empty());
+
             let out =
                 crate::linker::run_captured(&mut direct).map_err(|e| linker_not_run(&ld, &e))?;
 
             return if out.status.success() {
                 Ok(())
             } else {
-                Err(link_failure(&ld.program, &out))
+                Err(with_library_notes(
+                    link_failure(&ld.program, &out),
+                    request,
+                    &lookup,
+                ))
             };
         }
     }
+
+    // Named now that the arguments that choose the linker are known.
+    crate::toolchain::report_linker(&linker_found, &lookup, target, cmd.get_args());
 
     let out = crate::linker::run_captured(&mut cmd);
 
@@ -346,7 +465,98 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
 
         Ok(())
     } else {
-        Err(link_failure(&linker_found.program, &out))
+        Err(with_library_notes(
+            link_failure(&linker_found.program, &out),
+            request,
+            &lookup,
+        ))
+    }
+}
+
+/// A link's failure, with what is known about the libraries it did not find.
+fn with_library_notes(failure: String, request: &LinkRequest, lookup: &Lookup) -> String {
+    let cross = request
+        .target
+        .filter(|target| *target != BuildTarget::host());
+    let notes = if let Some(target) = cross {
+        c_libraries::missing_note(
+            &failure,
+            request.libraries,
+            target,
+            request.cross_library_dirs,
+        )
+    } else {
+        c_libraries::system_note(&failure, request.libraries, lookup)
+    };
+
+    failure + &notes
+}
+
+/// Lets the executable `cmd` links open a system framework by its relative path
+/// (`dlopen("CoreAudio.framework/CoreAudio")`): those are only in dyld's cache, which dyld looks in
+/// for that name through an rpath alone. Added last, so the program's own rpaths are searched
+/// first. Not for a dynamic library, whose rpaths are searched before those of the program that
+/// loads it.
+fn add_framework_rpath(cmd: &mut Command) {
+    const FOLDER: &str = "/System/Library/Frameworks";
+
+    let args: Vec<_> = cmd.get_args().map(|arg| arg.to_string_lossy()).collect();
+    let named = args.iter().enumerate().any(|(i, arg)| {
+        // One argument (`-Wl,-rpath,DIR`, `-rpath=DIR`) or a `-rpath` and then the folder.
+        arg.ends_with(FOLDER)
+            && (arg.contains("rpath") || args[i.saturating_sub(1)].ends_with("rpath"))
+    });
+
+    drop(args);
+
+    if !named {
+        cmd.arg(format!("-Wl,-rpath,{FOLDER}"));
+    }
+}
+
+/// An executable with exports gets an import library and an export file beside it, which
+/// nothing links against: the arguments that stop the linker writing them, or none where the
+/// link asks for the library itself. `link.exe` writes both; `lld-link` writes only the
+/// library. `clang-cl` passes what follows `/link` to `link.exe` unless `-fuse-ld=lld` says
+/// otherwise.
+///
+/// ```ignore
+/// let args = no_export_files(Driver::MsvcLink, Path::new("link.exe"), &[], &[]);
+/// assert_eq!(args, ["/NOIMPLIB", "/NOEXP"]);
+/// ```
+fn no_export_files(
+    driver: Driver,
+    program: &Path,
+    driver_args: &[OsString],
+    linker_args: &[OsString],
+) -> &'static [&'static str] {
+    let starts = |arg: &OsString, prefix: &str| {
+        arg.to_string_lossy()
+            .get(..prefix.len())
+            .is_some_and(|start| start.eq_ignore_ascii_case(prefix))
+    };
+
+    if driver == Driver::C
+        || driver_args
+            .iter()
+            .chain(linker_args)
+            .any(|arg| starts(arg, "/IMPLIB:"))
+    {
+        return &[];
+    }
+
+    let link_exe = if driver == Driver::ClangCl {
+        !driver_args.iter().any(|arg| starts(arg, "-fuse-ld=lld"))
+    } else {
+        program
+            .file_stem()
+            .is_some_and(|stem| stem.eq_ignore_ascii_case("link"))
+    };
+
+    if link_exe {
+        &["/NOIMPLIB", "/NOEXP"]
+    } else {
+        &["/NOIMPLIB"]
     }
 }
 
@@ -416,12 +626,52 @@ fn stage_import_dlls(args: &[LinkArg], output: &Path) -> Result<(), String> {
 /// The natvis file every PDB carries (`editors/debugger/jai.natvis`).
 const NATVIS: &str = include_str!("../../../editors/debugger/jai.natvis");
 
-/// A temporary path for the natvis file of one link: links can run at once in one process.
-fn natvis_file() -> PathBuf {
+/// Writes `text` to a new temporary file for one link: links can run at once in one process.
+/// The temporary folder is shared, so a file that is already there, or a link someone else put
+/// there, is never written through.
+fn write_temporary_file(extension: &str, text: &str) -> Result<PathBuf, String> {
     static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 
-    std::env::temp_dir().join(format!("jaic-{}-{n}.natvis", std::process::id()))
+    loop {
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let path =
+            std::env::temp_dir().join(format!("jaic-{}-{n}.{extension}", std::process::id()));
+        let written = std::fs::File::create_new(&path)
+            .and_then(|mut file| std::io::Write::write_all(&mut file, text.as_bytes()));
+
+        match written {
+            Ok(()) => return Ok(path),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(format!("could not write `{}`: {e}", path.display())),
+        }
+    }
+}
+
+#[cfg(test)]
+mod temporary_files {
+    #[cfg(unix)]
+    #[test]
+    fn a_link_left_where_a_file_would_go_is_not_written_through() {
+        let first = super::write_temporary_file("test", "one").unwrap();
+        let name = first.file_name().unwrap().to_string_lossy().into_owned();
+        let (stem, _) = name.rsplit_once('-').unwrap();
+        let victim = first.with_file_name(format!("{stem}-victim"));
+
+        std::fs::write(&victim, "kept").unwrap();
+        // Whatever number comes next, a link is waiting there.
+        let planted: Vec<_> = (0..64)
+            .map(|n| first.with_file_name(format!("{stem}-{n}.test")))
+            .filter(|path| std::os::unix::fs::symlink(&victim, path).is_ok())
+            .collect();
+        let second = super::write_temporary_file("test", "two").unwrap();
+
+        assert_eq!(std::fs::read_to_string(&victim).unwrap(), "kept");
+        assert_eq!(std::fs::read_to_string(&second).unwrap(), "two");
+
+        for path in planted.iter().chain([&first, &second, &victim]) {
+            let _ = std::fs::remove_file(path);
+        }
+    }
 }
 
 /// The C runtime a `-coverage` build links (`runtime/coverage.c`).
@@ -448,14 +698,20 @@ pub fn link_inputs(
     let linker = toolchain.linker;
     let cross = target.is_some_and(|t| t != BuildTarget::host());
     let helpers = uses_compiler_helpers(target, BuildTarget::host());
+    let frameworks = framework_dir(target);
     let mut seen: Vec<Vec<LinkArg>> = Vec::new();
 
     for lib in libraries {
-        let args = library_group(lib, toolchain, cross, helpers, cross_dirs)?;
+        let args = library_group(
+            lib,
+            toolchain,
+            cross,
+            helpers,
+            cross_dirs,
+            frameworks.as_deref(),
+        )?;
 
-        if !args.is_empty() && !seen.contains(&args) {
-            seen.push(args);
-        }
+        add_group(&mut seen, args);
     }
 
     order_link_groups(&mut seen);
@@ -686,5 +942,83 @@ mod coverage_runtime_tests {
         expected.sort_unstable();
         assert_eq!(tests, expected);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_executable_with_exports_asks_for_no_import_library_or_export_file() {
+        let args = |driver, program: &str, driver_args: &[&str], linker_args: &[&str]| {
+            let owned = |list: &[&str]| list.iter().map(OsString::from).collect::<Vec<_>>();
+
+            no_export_files(
+                driver,
+                Path::new(program),
+                &owned(driver_args),
+                &owned(linker_args),
+            )
+        };
+        let both: &[&str] = &["/NOIMPLIB", "/NOEXP"];
+        let library: &[&str] = &["/NOIMPLIB"];
+
+        assert_eq!(args(Driver::MsvcLink, "link.exe", &[], &[]), both);
+        assert_eq!(args(Driver::MsvcLink, "lld-link.exe", &[], &[]), library);
+        assert_eq!(args(Driver::ClangCl, "clang-cl.exe", &[], &[]), both);
+        assert_eq!(
+            args(Driver::ClangCl, "clang-cl.exe", &["-fuse-ld=lld"], &[]),
+            library
+        );
+        assert!(args(Driver::MsvcLink, "link.exe", &[], &["/implib:a.lib"]).is_empty());
+        assert!(args(Driver::ClangCl, "clang-cl.exe", &["/IMPLIB:a.lib"], &[]).is_empty());
+        assert!(args(Driver::C, "cc", &[], &[]).is_empty());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_build_for_either_mac_cpu_links_the_macs_frameworks() {
+        for triple in ["x86_64-apple-darwin", "aarch64-apple-darwin"] {
+            let target = BuildTarget::parse(triple).unwrap();
+
+            assert!(framework_dir(Some(target)).is_some(), "{triple}");
+        }
+    }
+
+    /// The crash runtime is declared by three modules, each with its own relative path.
+    #[test]
+    fn one_library_spelled_two_ways_is_passed_once() {
+        let root = std::env::temp_dir().join(format!("jaic-link-once-{}", std::process::id()));
+        let dir = root.join("native");
+
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("thing.lib"), "").unwrap();
+        std::fs::write(dir.join("libthing.a"), "").unwrap();
+
+        let library = |name: &str, base: &Path| Library {
+            name: name.into(),
+            system: false,
+            link_always: false,
+            no_dll: false,
+            base_dir: base.display().to_string(),
+        };
+        let libraries = [
+            library("native/thing", &root),
+            library("../native/thing", &dir),
+        ];
+        let inputs = link_inputs(&libraries, None, &[]).unwrap();
+
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(
+            inputs
+                .user_libraries
+                .iter()
+                .filter(|arg| arg.contains("thing."))
+                .count(),
+            1,
+            "{:?}",
+            inputs.user_libraries
+        );
     }
 }

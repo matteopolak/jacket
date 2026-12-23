@@ -73,7 +73,12 @@ fn optimized_ir(
         ..Default::default()
     };
 
-    emit_object(&compiler.out.program, &options, &dir.join("black_box.o")).unwrap();
+    emit_object(
+        &mut compiler.out.program,
+        &options,
+        &dir.join("black_box.o"),
+    )
+    .unwrap();
 
     std::fs::read_to_string(dir.join("optimized.ll")).unwrap()
 }

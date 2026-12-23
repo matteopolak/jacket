@@ -37,7 +37,8 @@ const IMPORT_BUDGET_PERCENT: usize = 12;
 /// Read-only globals up to this size are copied into the modules that read them.
 const GLOBAL_IMPORT_MAX: u64 = 16 * 1024;
 
-const NONE: u32 = u32::MAX;
+/// The owner of a node that is not lowered.
+pub(crate) const NONE: u32 = u32::MAX;
 
 /// Instructions in a function, counting each block's terminator.
 pub(crate) fn func_weight(func: &Func) -> usize {
@@ -136,12 +137,12 @@ fn references(func: &Func, nf: usize, foreign_func: &[Option<u32>], out: &mut Ve
 /// The reference graph of a program and which of its functions and globals are cold.
 pub(crate) struct Graph {
     /// The weight of each node, and the nodes each one refers to (functions first, then globals).
-    weight: Vec<usize>,
-    refs: Vec<Vec<u32>>,
+    pub(crate) weight: Vec<usize>,
+    pub(crate) refs: Vec<Vec<u32>>,
     /// Nodes the program's entry points reach (`classify`): the rest is not lowered.
-    live: Vec<bool>,
+    pub(crate) live: Vec<bool>,
     /// Nodes only reached through a cold function (`classify`).
-    cold: Vec<bool>,
+    pub(crate) cold: Vec<bool>,
     /// IR instructions in the cold functions.
     pub(crate) cold_weight: usize,
 }
@@ -322,41 +323,7 @@ pub(crate) fn plan(program: &Program, graph: &Graph, units: usize) -> Plan {
         })
         .collect();
     let (weight, refs) = (full_weight, full_refs);
-
-    // What the linker has to see: whatever another module refers to, and what the outside does.
-    let mut shared = vec![false; nodes];
-
-    for (i, func) in program.funcs.iter().enumerate() {
-        if let Some(func) = func
-            && matches!(func.linkage, Linkage::Export(_))
-        {
-            shared[i] = true;
-        }
-    }
-
-    if let Some(id) = program.check_failed {
-        shared[id.0 as usize] = true;
-    }
-
-    for (j, g) in program.globals.iter().enumerate() {
-        if g.export.is_some() {
-            shared[nf + j] = true;
-        }
-    }
-
-    let mut need: Vec<Vec<bool>> = vec![vec![false; nodes]; total_units];
-
-    for n in (0..nodes).filter(|&n| live[n]) {
-        let k = owner[n] as usize;
-
-        for &r in &refs[n] {
-            if owner[r as usize] as usize != k {
-                shared[r as usize] = true;
-                need[k][r as usize] = true;
-            }
-        }
-    }
-
+    let (mut shared, mut need) = reach_of_symbols(program, graph, &owner, total_units);
     let mut imports = choose_imports(
         program,
         (weight, refs, &rank),
@@ -388,6 +355,52 @@ pub(crate) fn plan(program: &Program, graph: &Graph, units: usize) -> Plan {
         imports,
         cold_unit,
     }
+}
+
+/// Which nodes the linker has to see, and per module the nodes of other modules it refers to.
+/// Whatever another module refers to is seen, and what the outside does.
+pub(crate) fn reach_of_symbols(
+    program: &Program,
+    graph: &Graph,
+    owner: &[u32],
+    units: usize,
+) -> (Vec<bool>, Vec<Vec<bool>>) {
+    let nf = program.funcs.len();
+    let nodes = owner.len();
+    let mut shared = vec![false; nodes];
+
+    for (i, func) in program.funcs.iter().enumerate() {
+        if let Some(func) = func
+            && matches!(func.linkage, Linkage::Export(_))
+        {
+            shared[i] = true;
+        }
+    }
+
+    if let Some(id) = program.check_failed {
+        shared[id.0 as usize] = true;
+    }
+
+    for (j, g) in program.globals.iter().enumerate() {
+        if g.export.is_some() {
+            shared[nf + j] = true;
+        }
+    }
+
+    let mut need: Vec<Vec<bool>> = vec![vec![false; nodes]; units];
+
+    for n in (0..nodes).filter(|&n| graph.live[n]) {
+        let k = owner[n] as usize;
+
+        for &r in &graph.refs[n] {
+            if owner[r as usize] as usize != k {
+                shared[r as usize] = true;
+                need[k][r as usize] = true;
+            }
+        }
+    }
+
+    (shared, need)
 }
 
 /// The program function each foreign symbol resolves to, if any. A foreign symbol named like a
@@ -545,7 +558,7 @@ fn referrer_forest(refs: &[Vec<u32>], by_rank: &[u32], rank: &[u32]) -> (Vec<u32
 
 /// The nodes (functions, then globals) in an order that does not depend on how they were
 /// numbered: by their symbolic key (`Program::func_keys`, `Program::global_keys`).
-fn canonical_order(program: &Program) -> Vec<u32> {
+pub(crate) fn canonical_order(program: &Program) -> Vec<u32> {
     let nf = program.funcs.len();
     let key = |n: u32| -> (bool, u64) {
         let n = n as usize;
@@ -624,6 +637,12 @@ fn cut_groups(
     (group, group_weight)
 }
 
+/// Whether a module that reads the global of another holds a copy of it. Constant data folds into
+/// the code that reads it; a zero default value turns a copy into a memset (`replicated`).
+pub(crate) fn is_constant_data(g: &jaic::ir::Global) -> bool {
+    g.read_only && g.export.is_none() && g.size <= GLOBAL_IMPORT_MAX && !replicated(g)
+}
+
 /// Small functions another module calls are copied into the caller's module. Returns the nodes
 /// each module takes; marks what the copies in turn make shared or needed.
 fn choose_imports(
@@ -652,14 +671,7 @@ fn choose_imports(
         }
 
         if n >= nf {
-            // Constant data folds into the code that reads it; a zero default value turns a copy
-            // into a memset.
-            let g = &program.globals[n - nf];
-
-            return g.read_only
-                && g.export.is_none()
-                && g.size <= GLOBAL_IMPORT_MAX
-                && !replicated(g);
+            return is_constant_data(&program.globals[n - nf]);
         }
 
         program.funcs[n]

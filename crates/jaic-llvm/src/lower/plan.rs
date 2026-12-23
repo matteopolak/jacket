@@ -111,11 +111,13 @@ pub(crate) fn lower_program<'ctx>(
         foreign_symbols: RefCell::new(HashMap::default()),
         sigs: RefCell::new(HashMap::default()),
         exports: export_names(program),
+        suffix: output_suffix(program),
         foreign_ids: foreign_ids(program),
         null_fail: OnceCell::new(),
         check_files: RefCell::new(HashMap::default()),
         debug,
         inline_small_copies: unoptimized && !arch.is_wasm(),
+        unoptimized,
         no_inline: no_inline.to_vec(),
         simd,
         features: features.to_string(),
@@ -134,6 +136,8 @@ pub(super) enum ParamPlan {
     /// parameter (`[2 x i64]`, `[4 x float]`) like Clang does: the backend then gives the whole
     /// array registers or none, where separate scalars would be split between the two.
     AggArray(AggLayout, Vec<Piece>),
+    /// A 16-byte aligned aggregate passed as one `i128` ([`jaic::abi::is_int_quad`]).
+    AggQuad(AggLayout),
     /// The IR out-pointer of a C aggregate return that LLVM returns in registers.
     Dropped,
 }
@@ -153,6 +157,8 @@ pub(super) enum RetPlan {
 pub(super) enum ParamAttr {
     Sret(u64),
     ByVal(u64, u64),
+    /// The alignment of the argument's place on the stack.
+    AlignStack(u64),
     InReg,
     /// The value is zero-extended to the register's width: a narrow Jai-convention result the
     /// callee extends to 32 bits (see [`RET_INDEX`]), or a C integer on a target whose ABI
@@ -200,6 +206,34 @@ fn export_names(program: &Program) -> HashMap<&str, usize> {
     }
 
     names
+}
+
+/// What ends the name of every internal symbol that the objects of one output share. Those are
+/// external to the linker, which would take the same procedure of a module that two static
+/// libraries hold for one symbol defined twice. Two outputs with the same exports cannot be linked
+/// together in any case, so the exports tell apart all that can.
+pub(crate) fn output_suffix(program: &Program) -> String {
+    use std::hash::Hash;
+
+    let functions = program
+        .funcs
+        .iter()
+        .flatten()
+        .filter_map(|f| match &f.linkage {
+            IrLinkage::Export(name) => Some(name.as_str()),
+            IrLinkage::Internal => None,
+        });
+    let mut names: Vec<&str> = functions
+        .chain(program.globals.iter().filter_map(|g| g.export.as_deref()))
+        .collect();
+
+    names.sort_unstable();
+    names.dedup();
+
+    let mut print = jaic::fingerprint::Fingerprint::new("output exports");
+
+    names.hash(&mut print);
+    format!(".{:016x}", (print.finish128() >> 64) as u64)
 }
 
 /// The first foreign id of each symbol.

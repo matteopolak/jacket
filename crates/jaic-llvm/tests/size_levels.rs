@@ -25,7 +25,7 @@ fn the_size_levels_write_an_object() {
         let object = dir.join(format!("{level:?}.o"));
 
         emit_object(
-            &c.out.program,
+            &mut c.out.program,
             &jaic_llvm::Options {
                 opt_level: level,
                 ..Default::default()

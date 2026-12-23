@@ -55,12 +55,16 @@ impl<'ctx> Backend<'ctx, '_> {
             }
             | Inst::Zero {
                 ..
+            }
+            | Inst::Vector {
+                ..
             } => self.inst_memory(st, inst)?,
             Inst::Call(call) => {
                 let jaic::ir::CallInst {
                     results,
                     callee,
                     args,
+                    ..
                 } = &**call;
                 let argv = args
                     .iter()
@@ -88,6 +92,7 @@ impl<'ctx> Backend<'ctx, '_> {
                     self.set(st, *r, v);
                 }
             }
+            Inst::Asm(asm) => self.asm_block(st, asm)?,
             Inst::Intrinsic(call) => {
                 let jaic::ir::IntrinsicInst {
                     results,
@@ -375,6 +380,12 @@ impl<'ctx> Backend<'ctx, '_> {
                     b.build_memcpy(d, 1, s, 1, self.ctx.i64_type().const_int(*size, false))?;
                 }
             }
+            Inst::Vector {
+                spec,
+                dst,
+                a,
+                b: second,
+            } => self.vector(st, *spec, *dst, *a, *second)?,
             Inst::Zero {
                 dst,
                 size,

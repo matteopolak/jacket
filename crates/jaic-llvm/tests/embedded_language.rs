@@ -73,7 +73,7 @@ fn optimized_ir() -> String {
         ..Default::default()
     };
 
-    emit_object(&compiler.out.program, &options, &dir.join("embedded.o")).unwrap();
+    emit_object(&mut compiler.out.program, &options, &dir.join("embedded.o")).unwrap();
     std::fs::read_to_string(dir.join("optimized.ll")).unwrap()
 }
 

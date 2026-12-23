@@ -2,8 +2,10 @@
 # prints it) without the passes below. One top-level element per line; lines starting with `#` and
 # the line breaks are dropped when the list is read (`OptLevel::pipeline`).
 #
-# Left out, because they cost compile time and change nothing in the code of the benchmarks and
-# examples (docs/maintainers/compiler/compile-speed.md):
+# `-O2` (and `-o`) run this list. `-O1` and `-O3` run LLVM's `default<O1>` and `default<O3>`, and
+# `-Os` and `-Oz` run LLVM's `default<O2>` over functions marked for size.
+#
+# Left out of `default<O2>`:
 #   mldst-motion, loop-unroll-full (the later `loop-unroll<O2>` unrolls the same loops),
 #   loop-interchange, loop-distribute, loop-sink, mergeicmps, expand-memcmp, dfa-jump-threading,
 #   libcalls-shrinkwrap, openmp-opt, openmp-opt-cgscc, coro-early, coro-split, coro-elide,
@@ -11,9 +13,14 @@
 #   ee-instrument, cg-profile, alloc-token, transform-warning, lower-comment-string,
 #   annotation-remarks.
 #
-# When LLVM changes its default list, regenerate this from `default<O2>` and drop the same passes.
-# `cargo nextest run -p jaic-llvm --test o2_pipeline` checks the list against the pinned LLVM and prints
-# the list to paste when it differs.
+# `loop-unroll<O2>` stays in the list.
+#
+# LLVM prints a new list with each release. When the LLVM version moves, regenerate the file from
+# `opt -passes='default<O2>' -print-pipeline-passes` and drop the same passes.
+# `crates/jaic-llvm/tests/o2_pipeline.rs` fails if a dropped pass comes back or the unroller goes,
+# and runs the pinned LLVM's `opt` to check the file against its `default<O2>` minus the dropped
+# passes. When they differ, the failure prints the list to paste below the `#` header (one
+# top-level element per line). Run it with `cargo nextest run -p jaic-llvm --test o2_pipeline`.
 forceattrs,
 inferattrs,
 function<eager-inv>(lower-expect,simplifycfg<bonus-inst-threshold=1;no-forward-switch-cond;no-switch-range-to-icmp;no-switch-to-arithmetic;no-switch-to-lookup;keep-loops;no-hoist-common-insts;no-hoist-loads-stores-with-cond-faulting;no-sink-common-insts;speculate-blocks;simplify-cond-branch;no-speculate-unpredictables>,sroa<modify-cfg>,early-cse<>),

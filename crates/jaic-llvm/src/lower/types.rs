@@ -99,7 +99,7 @@ impl<'ctx> Backend<'ctx, '_> {
     }
 
     pub(super) fn bytes_ty(&self, size: u64) -> BasicTypeEnum<'ctx> {
-        self.ctx.i8_type().array_type(size as u32).into()
+        crate::llvm_c::array_type(self.ctx.i8_type(), size).into()
     }
 
     /// Function type and parameter mapping for an IR signature.
@@ -214,7 +214,30 @@ impl<'ctx> Backend<'ctx, '_> {
                 abi::ParamPlan::Agg(layout, passing) => {
                     let array = passing.as_array(self.arch, plan.variadic);
 
+                    // AAPCS64 on Linux: a float aggregate aligned to 16 starts at a multiple of 16
+                    // on the stack, which its LLVM type alone does not say.
+                    if let Passing::Registers(pieces) = &passing
+                        && self.arch == abi::Arch::Aarch64
+                        && !pieces.iter().all(|p| p.ty == PieceTy::I64)
+                        && abi::aligns_stack_16(self.arch, self.target.is_apple(), &layout, pieces)
+                    {
+                        attrs.push((llvm_params.len() as u32, ParamAttr::AlignStack(16)));
+                    }
+
                     match &passing {
+                        Passing::Registers(pieces)
+                            if abi::is_int_quad(
+                                self.arch,
+                                self.target.is_apple(),
+                                &layout,
+                                pieces,
+                            ) =>
+                        {
+                            llvm_params.push(self.ctx.i128_type().into());
+                            params.push(ParamPlan::AggQuad(layout));
+
+                            continue;
+                        }
                         Passing::Registers(pieces) if array => {
                             let elem = self.piece_ty(pieces[0].ty);
 
@@ -229,9 +252,17 @@ impl<'ctx> Backend<'ctx, '_> {
                             }
                         }
                         Passing::ByVal => {
+                            // The i386 psABI places every aggregate at a multiple of 4, whatever
+                            // its own alignment.
+                            let align = if self.arch == abi::Arch::X86 {
+                                4
+                            } else {
+                                layout.align.max(8)
+                            };
+
                             attrs.push((
                                 llvm_params.len() as u32,
-                                ParamAttr::ByVal(layout.size, layout.align.max(8)),
+                                ParamAttr::ByVal(layout.size, align),
                             ));
                             llvm_params.push(self.ptr_ty().into());
                         }
@@ -313,6 +344,16 @@ impl<'ctx> Backend<'ctx, '_> {
                 }
                 ParamAttr::Sret(size) => ("sret", size, 0),
                 ParamAttr::ByVal(size, align) => ("byval", size, align),
+                ParamAttr::AlignStack(align) => {
+                    let kind = Attribute::get_named_enum_kind_id("alignstack");
+
+                    add(
+                        AttributeLoc::Param(index),
+                        self.ctx.create_enum_attribute(kind, align),
+                    );
+
+                    continue;
+                }
                 ParamAttr::InReg => {
                     let kind = Attribute::get_named_enum_kind_id("inreg");
 

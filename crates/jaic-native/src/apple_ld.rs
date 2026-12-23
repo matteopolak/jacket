@@ -1,8 +1,7 @@
 //! Linking on a Mac without the `cc` driver.
 //!
 //! `cc` is a shim that finds Xcode, starts `clang`, and `clang` starts `ld` with the SDK, the
-//! platform version and the runtime library filled in: about 8 ms for a small program, a sixth of
-//! its whole build. For a plain executable link this module writes that `ld` command itself and
+//! platform version and the runtime library filled in. For a plain executable link this module writes that `ld` command itself and
 //! [`super::link`] runs it; when `ld` fails, its own message is the error.
 use std::ffi::OsString;
 use std::process::Command;

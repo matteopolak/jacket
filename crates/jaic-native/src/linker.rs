@@ -52,8 +52,10 @@ pub fn linker_not_run(linker: &Found, e: &std::io::Error) -> String {
         text += &format!("\nnote: {from} names it");
     }
 
-    text +=
-        "\nnote: `jaic file.jai -interp` needs no linker: it runs the program in the interpreter";
+    text += &format!(
+        "\nnote: `{}` needs no linker: it runs the program in the interpreter",
+        jacket_config::driver::Driver::current().interpret()
+    );
     text
 }
 
@@ -98,13 +100,30 @@ pub fn link_failure(program: &std::path::Path, out: &std::process::Output) -> St
 /// output. The objects are deleted after linking, so without `/DEBUG` the debug information is
 /// lost. `/DEBUG` would otherwise also turn on incremental linking (an `.ilk` file and padded
 /// code) and keep unreferenced functions; both are turned back off to match a build without it.
-pub(super) fn pdb_args(output: &Path) -> [String; 4] {
+pub(super) fn pdb_args(output: &Path) -> [String; 5] {
     [
         "/DEBUG".to_string(),
         format!("/PDB:{}", pdb_path(output).display()),
+        // The program names its PDB without the folder, which is where it was linked, not
+        // where it ends up.
+        "/PDBALTPATH:%_PDB%".to_string(),
         "/INCREMENTAL:NO".to_string(),
         "/OPT:REF".to_string(),
     ]
+}
+
+/// Removes the PDB of an earlier build. `link.exe` adds to one that is there: the file grows with
+/// every build, and it counts the builds in the PDB and in the executable, so two builds of one
+/// program would differ.
+pub(super) fn remove_old_pdb(output: &Path) -> Result<(), String> {
+    let pdb = pdb_path(output);
+
+    match std::fs::remove_file(&pdb) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            Err(format!("could not replace `{}`: {e}", pdb.display()))
+        }
+        _ => Ok(()),
+    }
 }
 
 /// The PDB beside `output`: its `.exe` or `.dll` swapped for `.pdb`, or `.pdb` appended to any
@@ -215,24 +234,53 @@ pub(super) fn render_link_arg(cmd: &mut Command, arg: &LinkArg, msvc_style: bool
     };
 }
 
-/// Sanitized builds run only on the host, and only on macOS and Linux: the runtimes come from
-/// the host's LLVM install, and jaic does not drive Clang's Windows or wasm sanitizer setups.
+/// Sanitized and coverage builds run only on the host, and only on macOS and Linux: the runtimes
+/// come from the host's LLVM install, and jaic does not drive Clang's Windows or wasm sanitizer
+/// setups.
 pub fn check_sanitizer_target(target: Option<BuildTarget>) -> Result<(), String> {
     if target.is_some() {
-        return Err("-sanitize supports only native builds for the host, not cross builds".into());
+        return Err(
+            "-sanitize and -coverage support only native builds for the host, not cross builds"
+                .into(),
+        );
     }
 
     if !cfg!(any(target_os = "macos", target_os = "linux")) {
-        return Err("-sanitize is supported on macOS and Linux hosts only".into());
+        return Err("-sanitize and -coverage are supported on macOS and Linux hosts only".into());
     }
 
     Ok(())
 }
 
+/// The folders libraries are looked up in by name. [`SearchDirs::current`] reads the process's
+/// registry once; a caller that must not depend on it builds its own.
+///
+/// ```ignore
+/// let dirs = SearchDirs::current();
+/// ```
+#[derive(Clone, Debug, Default)]
+pub(super) struct SearchDirs {
+    /// Those a metaprogram added, which the linker is told of too.
+    pub added: Vec<PathBuf>,
+    /// The added ones, then the driver's.
+    pub all: Vec<PathBuf>,
+}
+
+impl SearchDirs {
+    pub(super) fn current() -> Self {
+        Self {
+            added: jaic::interp::extra_library_dirs(),
+            all: jaic::interp::library_dirs(),
+        }
+    }
+}
+
 /// Linker inputs for one Jai library reference. `cross`: the target is not the host, so the
 /// host's library directories (Homebrew, native-libs builds, frameworks) do not apply.
 /// `helpers`: the compiler's own helper libraries do ([`uses_compiler_helpers`]). `cross_dirs`:
-/// where libraries built for the target are.
+/// where libraries built for the target are. `frameworks`: the folder of the Apple frameworks the
+/// target links (the host's, or an iOS SDK's), whose names link with `-framework`. `dirs`: the
+/// folders names are looked up in.
 ///
 /// [`uses_compiler_helpers`]: crate::link::uses_compiler_helpers
 pub(super) fn library_args(
@@ -241,6 +289,8 @@ pub(super) fn library_args(
     cross: bool,
     helpers: bool,
     cross_dirs: &[PathBuf],
+    frameworks: Option<&Path>,
+    dirs: &SearchDirs,
 ) -> Result<Vec<LinkArg>, String> {
     let name = lib.name.as_str();
 
@@ -257,8 +307,7 @@ pub(super) fn library_args(
         let path = Path::new(name);
         let file = path
             .file_name()
-            .map(|f| f.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|f| f.to_string_lossy().into_owned());
         let dir = Path::new(&lib.base_dir).join(path.parent().unwrap_or(Path::new("")));
         // Like `jai`, a static archive wins over a shared library.
         let candidates: Vec<String> = match linker {
@@ -288,6 +337,20 @@ pub(super) fn library_args(
             ],
             Linker::Msvc => vec![format!("{file}.lib"), format!("lib{file}.lib")],
         };
+
+        // A MinGW-w64 build compiles the crash runtime as it links, like the cross builds below. The
+        // library a Windows package has beside the source is for Microsoft's linker, which its
+        // object asks for DbgHelp in a way GNU `ld` ignores.
+        if linker == Linker::MinGw && file == "platform_io_windows_crash" {
+            let source = dir.join("runtime-windows.c");
+
+            if source.exists() {
+                return Ok(vec![
+                    LinkArg::File(source.display().to_string()),
+                    LinkArg::Lib("dbghelp".into()),
+                ]);
+            }
+        }
 
         for candidate in &candidates {
             let full = dir.join(candidate);
@@ -323,7 +386,7 @@ pub(super) fn library_args(
         // Not beside the source: a helper the compiler provides (the crash runtime) is found
         // by file name in the library directories, as the interpreter does.
         if name.contains('/') && helpers {
-            for lib_dir in jaic::interp::library_dirs() {
+            for lib_dir in &dirs.all {
                 for candidate in &candidates {
                     let full = lib_dir.join(candidate);
 
@@ -344,7 +407,7 @@ pub(super) fn library_args(
 
         // A path is never a system library name: report it instead of a confusing `-l`.
         if name.contains('/') {
-            let searched = jaic::interp::library_dirs();
+            let searched = &dirs.all;
             let elsewhere = if searched.is_empty() {
                 String::new()
             } else {
@@ -358,12 +421,13 @@ pub(super) fn library_args(
                 )
             };
             // The driver knows why a library it supplies is missing (an unwritable cache).
-            let why = jaic::interp::missing_library(name)
-                .map(|note| format!("\n{note}"))
-                .unwrap_or_default();
+            let why =
+                jaic::interp::missing_library(name).map_or_default(|note| format!("\n{note}"));
+            let build = jaic::interp::checkout_build_hint(&dir.to_string_lossy())
+                .map_or_default(|hint| format!("\nhelp: {hint}"));
 
             return Err(format!(
-                "library '{name}' not found: looked for {} in {}{elsewhere}{why}",
+                "library '{name}' not found: looked for {} in {}{elsewhere}{why}{build}",
                 candidates.join(", "),
                 dir.display()
             ));
@@ -375,7 +439,7 @@ pub(super) fn library_args(
     if linker == Linker::Msvc && !cross {
         let bare = name.strip_prefix("lib").unwrap_or(name);
 
-        for dir in jaic::interp::library_dirs() {
+        for dir in &dirs.all {
             let archive = dir.join(format!("{bare}.lib"));
 
             if archive.exists() {
@@ -403,7 +467,8 @@ pub(super) fn library_args(
         // Import libraries of system DLLs (`kernel32`, `user32`...) come with the toolchain.
         // Windows file names ignore case, but a MinGW toolchain on Linux or macOS has
         // `libgdi32.a`, not `libGdi32.a`, and its names are all lowercase.
-        let mut args: Vec<LinkArg> = jaic::interp::extra_library_dirs()
+        let mut args: Vec<LinkArg> = dirs
+            .added
             .iter()
             .map(|d| LinkArg::SearchDir(d.display().to_string()))
             .collect();
@@ -415,10 +480,7 @@ pub(super) fn library_args(
 
     // Apple frameworks (`AppKit`, `Metal`...) link with `-framework`; their directories exist on
     // disk even though the binaries live in the shared cache.
-    if cfg!(target_os = "macos")
-        && !cross
-        && Path::new(&format!("/System/Library/Frameworks/{name}.framework")).exists()
-    {
+    if frameworks.is_some_and(|dir| dir.join(format!("{name}.framework")).exists()) {
         return Ok(vec![LinkArg::Framework(name.to_string())]);
     }
 
@@ -427,7 +489,7 @@ pub(super) fn library_args(
 
     // Built third-party libraries link statically, so the executable is self-contained.
     if !cross {
-        for dir in jaic::interp::library_dirs() {
+        for dir in &dirs.all {
             let archive = dir.join(format!("lib{name}.a"));
 
             if archive.exists() {
@@ -438,14 +500,15 @@ pub(super) fn library_args(
 
     // Directories a metaprogram added (`compiler_add_library_search_directory`). A shared library
     // found there is loaded from there at run time too, so the program records them as rpaths.
-    let mut args: Vec<LinkArg> = jaic::interp::extra_library_dirs()
+    let mut args: Vec<LinkArg> = dirs
+        .added
         .iter()
         .map(|d| LinkArg::SearchDir(d.display().to_string()))
         .collect();
 
     if linker == Linker::Unix && !cross {
         args.extend(
-            jaic::interp::extra_library_dirs()
+            dirs.added
                 .iter()
                 .map(|d| LinkArg::Rpath(d.display().to_string())),
         );

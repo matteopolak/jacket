@@ -104,7 +104,7 @@ fn object(dir: &std::path::Path, wasm: bool, optimized: bool) -> PathBuf {
         ..Default::default()
     };
 
-    emit_object(&compiler.out.program, &options, &object).unwrap();
+    emit_object(&mut compiler.out.program, &options, &object).unwrap();
     let ir = std::fs::read_to_string(dir.join("atomics.ll")).unwrap();
 
     for text in [
@@ -247,7 +247,7 @@ fn a_64_bit_compare_and_swap_compiles_unoptimized_for_i686() {
         ..Default::default()
     };
 
-    emit_object(&compiler.out.program, &options, &dir.join("i686.o")).unwrap();
+    emit_object(&mut compiler.out.program, &options, &dir.join("i686.o")).unwrap();
 }
 
 /// A 64-bit integer is only 4-aligned inside an i686 struct, but a 64-bit atomic needs 8: stack
@@ -281,7 +281,7 @@ swap_local :: () -> u64 #c_call {
         ..Default::default()
     };
 
-    emit_object(&compiler.out.program, &options, &dir.join("slots.o")).unwrap();
+    emit_object(&mut compiler.out.program, &options, &dir.join("slots.o")).unwrap();
     let text = std::fs::read_to_string(dir.join("slots.ll")).unwrap();
 
     ir::assert_function_contains(&text, "swap_local", "alloca [8 x i8], align 8");
@@ -309,7 +309,7 @@ fn wasm_cannot_silently_disable_required_atomics() {
         features: Some("-atomics".into()),
         ..Default::default()
     };
-    let error = emit_object(&compiler.out.program, &options, &dir.join("disabled.o"))
+    let error = emit_object(&mut compiler.out.program, &options, &dir.join("disabled.o"))
         .expect_err("explicitly disabled required atomics must fail");
 
     assert!(error.contains("atomics target feature"), "{error}");

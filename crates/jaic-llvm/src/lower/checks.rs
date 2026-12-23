@@ -2,6 +2,7 @@
 use inkwell::IntPredicate;
 use inkwell::attributes::{Attribute, AttributeLoc};
 use inkwell::basic_block::BasicBlock;
+use inkwell::builder::BuilderError;
 use inkwell::intrinsics::Intrinsic as LlvmIntrinsic;
 use inkwell::module::Linkage;
 use inkwell::types::{BasicTypeEnum, FunctionType};
@@ -70,24 +71,22 @@ impl<'ctx> Backend<'ctx, '_> {
             return p;
         }
 
-        let name = format!("__jaic_check_file.{file}");
-        let pointer = if let Some(g) = self.module.get_global(&name) {
-            g.as_pointer_value()
-        } else {
-            let path = self
-                .program
-                .file_paths
-                .get(file as usize)
-                .map(|p| jaic::display_path(std::path::Path::new(p)))
-                .unwrap_or_default();
-            let text = self.ctx.const_string(path.as_bytes(), true);
-            let g = self.module.add_global(text.get_type(), None, &name);
+        let path = self
+            .program
+            .file_paths
+            .get(file as usize)
+            .map_or_default(|p| jaic::display_path(std::path::Path::new(p)));
+        let text = self.ctx.const_string(path.as_bytes(), true);
+        // The file's number is no part of the name: it follows the order files were loaded in.
+        // LLVM numbers the names in the order the module uses them.
+        let g = self
+            .module
+            .add_global(text.get_type(), None, "__jaic_check_file");
 
-            g.set_initializer(&text);
-            g.set_constant(true);
-            g.set_linkage(Linkage::Private);
-            g.as_pointer_value()
-        };
+        g.set_initializer(&text);
+        g.set_constant(true);
+        g.set_linkage(Linkage::Private);
+        let pointer = g.as_pointer_value();
 
         self.check_files.borrow_mut().insert(file, pointer);
         pointer
@@ -303,9 +302,32 @@ impl<'ctx> Backend<'ctx, '_> {
         a: IntValue<'ctx>,
         b: IntValue<'ctx>,
     ) -> R<()> {
-        let (trap, cont) = self.check_blocks(st);
+        self.trap_if_either(st, cond, None, reason, a, b)
+    }
+
+    /// [`Self::trap_if`] for two conditions that fail alike: `cond`, then the one `second` makes,
+    /// each with its own branch to the one failure block.
+    pub(super) fn trap_if_either(
+        &self,
+        st: &FnState<'ctx>,
+        cond: IntValue<'ctx>,
+        second: Option<&dyn Fn() -> Result<IntValue<'ctx>, BuilderError>>,
+        reason: jaic::ir::CheckReason,
+        a: IntValue<'ctx>,
+        b: IntValue<'ctx>,
+    ) -> R<()> {
+        let (trap, mut cont) = self.check_blocks(st);
 
         self.builder.build_conditional_branch(cond, trap, cont)?;
+
+        if let Some(second) = second {
+            self.builder.position_at_end(cont);
+            let cond = second()?;
+
+            cont = self.ctx.insert_basic_block_after(cont, "cont");
+            self.builder.build_conditional_branch(cond, trap, cont)?;
+        }
+
         self.builder.position_at_end(trap);
         let fatal = self.ctx.i8_type().const_int(1, false);
 

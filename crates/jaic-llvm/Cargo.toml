@@ -9,8 +9,11 @@ description = "LLVM backend for the jaic compiler core: lowers jaic IR to native
 
 [dependencies]
 jaic = { path = "../jaic" }
+jaic-asm = { path = "../jaic-asm" }
+jaic-isa = { path = "../jaic-isa" }
 jaic-native = { path = "../jaic-native" }
 inkwell.workspace = true
+sha2 = "=0.11.3"
 # Linked through inkwell; a direct dependency so build.rs sees `DEP_LLVM_23_CONFIG_PATH`.
 llvm-sys.workspace = true
 
@@ -22,6 +25,7 @@ dynamic = ["inkwell/llvm23-1-prefer-dynamic"]
 static = ["inkwell/llvm23-1-force-static"]
 
 [dev-dependencies]
+mimalloc = { version = "=0.1.52", default-features = false }
 test-support = { path = "../test-support", features = ["backend"] }
 
 [lints]

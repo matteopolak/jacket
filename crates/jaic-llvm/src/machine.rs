@@ -49,11 +49,23 @@ pub(super) fn set_coverage_options(fuzzer: bool) {
 /// copies). `AArch64` asks for four, which makes the vectorizer divide to count the trips before the
 /// loop and run a remainder loop after it: on a loop with a run-time stride and many short trips,
 /// like the inner loop of a sieve, that is 40% more instructions and no copy overlaps anything the
-/// core did not already overlap. x86-64 already declines these loops, so nothing there changes.
+/// core did not already overlap. x86-64 already declines these loops, so nothing there changes. On
+/// Linux arm64, `benchmarks/runtime/sieve.jai` takes 1.2x as long without the option as with it.
 pub(super) fn set_vectorizer_options() {
     static OPTIONS: std::sync::Once = std::sync::Once::new();
     OPTIONS.call_once(|| {
         llvm_c::parse_command_line_options(&["jaic", "-force-target-max-scalar-interleave=1"]);
+    });
+}
+
+/// No name index in the DWARF (`.debug_names`). LLVM writes one per object and the linkers
+/// only append them, and gdb refuses such a section with a warning at every start, so debuggers
+/// index the DWARF themselves, as for Clang's output. Set before the first build with debug
+/// information and for the whole process, so a build does not depend on those before it.
+pub(super) fn set_debug_options() {
+    static OPTIONS: std::sync::Once = std::sync::Once::new();
+    OPTIONS.call_once(|| {
+        llvm_c::parse_command_line_options(&["jaic", "-accel-tables=Disable"]);
     });
 }
 
@@ -132,7 +144,7 @@ pub(super) fn cpu_and_features(
 }
 
 /// The oldest CPU every machine running `target` has: x86-64 (SSE2) on x86-64, the Pentium 4 (SSE2) on i686, the M1 on arm64
-/// macOS (macOS 11, the deployment target, runs only on Apple silicon there), and LLVM's
+/// macOS (macOS 11, the deployment target, runs only on Apple silicon there), the A11 on arm64 iOS, and LLVM's
 /// `generic` (armv8-a, the wasm MVP) elsewhere.
 pub(super) fn baseline_cpu(target: BuildTarget) -> &'static str {
     use jaic::target::{TargetAbi, TargetCpu};
@@ -144,6 +156,9 @@ pub(super) fn baseline_cpu(target: BuildTarget) -> &'static str {
     match (target.cpu, target.is_apple()) {
         // Every Intel Mac (and Rosetta) has SSSE3.
         (TargetCpu::X64, true) => "core2",
+        // The oldest iPhone iOS 16 runs on (the A11), whose build the simulator on an M-series Mac
+        // runs as well.
+        (TargetCpu::Arm64, true) if target.is_ios() => "apple-a11",
         (TargetCpu::X64, false) => "x86-64",
         // `generic` 32-bit x86 has no SSE2, so `float64` math would run on the x87 unit in extended
         // precision and round twice. Every x86 machine since 2001 has SSE2.
@@ -156,6 +171,14 @@ pub(super) fn baseline_cpu(target: BuildTarget) -> &'static str {
 /// The target machine for `options`, and what it targets.
 pub(super) fn target_machine(
     options: &Options,
+) -> Result<(TargetMachine, TargetTriple, BuildTarget, jaic::abi::Arch), String> {
+    target_machine_with(options, false)
+}
+
+/// [`target_machine`] for a module of which `llvm_c::needs_spare_registers` says `spare_registers`.
+pub(super) fn target_machine_with(
+    options: &Options,
+    spare_registers: bool,
 ) -> Result<(TargetMachine, TargetTriple, BuildTarget, jaic::abi::Arch), String> {
     // Target registration writes process-wide tables: once, not from every codegen thread.
     static TARGETS: std::sync::Once = std::sync::Once::new();
@@ -207,7 +230,12 @@ pub(super) fn target_machine(
             &triple,
             &cpu,
             &features,
-            llvm_level(unoptimized_machine_level(arch, options, level)),
+            llvm_level(unoptimized_machine_level(
+                arch,
+                options,
+                level,
+                spare_registers,
+            )),
             reloc,
             CodeModel::Default,
         )
@@ -220,26 +248,29 @@ pub(super) fn target_machine(
     Ok((machine, triple, build_target, arch))
 }
 
-/// The level the target machine of a wasm or 32-bit x86 module runs at. LLVM's WebAssembly backend gives every
-/// virtual register its own local at `None` (register coloring and stackification are skipped),
-/// so an unoptimized module whose function inlines a lot of code (the `#asm` of an x86 hash,
-/// emulated instruction by instruction) passes the engines' limit of 50000 locals per function.
-/// One level up shares locals and still leaves the IR as unoptimized as it was; a machine level
-/// the program chose with `machine_code_optimization_setting` is kept as it is.
+/// The level the target machine of a wasm, AVR or 32-bit x86 module runs at. LLVM's WebAssembly
+/// backend gives every virtual register its own local at `None` (register coloring and
+/// stackification are skipped), so an unoptimized module whose function inlines a lot of code (the
+/// `#asm` of an x86 hash, emulated instruction by instruction) passes the engines' limit of 50000
+/// locals per function. One level up shares locals and still leaves the IR as unoptimized as it
+/// was; a machine level the program chose with `machine_code_optimization_setting` is kept as it is.
 ///
-/// 32-bit x86 gets the same step for another reason: its position-independent code keeps `ebx`
-/// for the GOT, and the fast register allocator that `None` selects runs out of registers for a
-/// 64-bit `cmpxchg8b` (`ran out of registers during register allocation`). The next level uses
-/// the greedy allocator and the IR stays unoptimized. AVR, which has 32 byte registers, gets it
-/// for the same reason: the fast allocator cannot hold the 64-bit values of an unoptimized
-/// function.
+/// 32-bit x86 gets the same step only for a module that needs it (`spare_registers`): its
+/// position-independent code keeps `ebx` for the GOT, and the fast register allocator that `None`
+/// selects runs out of registers for a 64-bit `cmpxchg8b` (`ran out of registers during register
+/// allocation`). The next level uses the greedy allocator and the IR stays unoptimized, but its
+/// instruction selection takes several times as long, so other modules stay at `None`. AVR, which
+/// has 32 byte registers, always gets the step: the fast allocator cannot hold the 64-bit values of
+/// an unoptimized function.
 fn unoptimized_machine_level(
     arch: jaic::abi::Arch,
     options: &Options,
     level: OptLevel,
+    spare_registers: bool,
 ) -> OptLevel {
-    let needs_better_allocator =
-        arch.is_wasm() || matches!(arch, jaic::abi::Arch::X86 | jaic::abi::Arch::Avr);
+    let needs_better_allocator = arch.is_wasm()
+        || arch == jaic::abi::Arch::Avr
+        || (arch == jaic::abi::Arch::X86 && spare_registers);
 
     if needs_better_allocator && level == OptLevel::O0 && options.codegen.machine_level.is_none() {
         OptLevel::O1
@@ -275,19 +306,28 @@ mod tests {
     use super::*;
 
     #[test]
+    fn an_unoptimized_32_bit_x86_module_gets_a_higher_level_only_when_it_needs_registers() {
+        let options = Options::default();
+        let level = |spare| unoptimized_machine_level(Arch::X86, &options, OptLevel::O0, spare);
+
+        assert_eq!(level(false), OptLevel::O0);
+        assert_eq!(level(true), OptLevel::O1);
+    }
+
+    #[test]
     fn an_unoptimized_wasm_module_gets_register_coloring_unless_the_program_chose_a_level() {
         let options = Options::default();
 
         assert_eq!(
-            unoptimized_machine_level(Arch::Wasm, &options, OptLevel::O0),
+            unoptimized_machine_level(Arch::Wasm, &options, OptLevel::O0, false),
             OptLevel::O1
         );
         assert_eq!(
-            unoptimized_machine_level(Arch::X86_64, &options, OptLevel::O0),
+            unoptimized_machine_level(Arch::X86_64, &options, OptLevel::O0, false),
             OptLevel::O0
         );
         assert_eq!(
-            unoptimized_machine_level(Arch::Wasm, &options, OptLevel::O2),
+            unoptimized_machine_level(Arch::Wasm, &options, OptLevel::O2, false),
             OptLevel::O2
         );
         let chosen = Options {
@@ -299,7 +339,7 @@ mod tests {
         };
 
         assert_eq!(
-            unoptimized_machine_level(Arch::Wasm, &chosen, OptLevel::O0),
+            unoptimized_machine_level(Arch::Wasm, &chosen, OptLevel::O0, false),
             OptLevel::O0
         );
     }

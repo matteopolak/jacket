@@ -148,6 +148,13 @@ impl<'ctx> Backend<'ctx, '_> {
 
                     ll_args.push(array.into());
                 }
+                Some(ParamPlan::AggQuad(layout)) => {
+                    let src = self.coerce(arg, Ty::Ptr)?.into_pointer_value();
+                    let tmp = self.call_temp(st, layout.size, layout.align)?;
+
+                    self.memcpy(tmp, src, layout.size)?;
+                    ll_args.push(b.build_load(self.ctx.i128_type(), tmp, "")?.into());
+                }
                 Some(ParamPlan::Agg(layout, passing)) => {
                     let src = self.coerce(arg, Ty::Ptr)?.into_pointer_value();
 

@@ -7,7 +7,9 @@
 //! data), turns everything else into declarations, and writes its own object file.
 //!
 //! Local symbols must be visible across those objects, so before splitting every internal or
-//! private definition becomes a hidden external one (unnamed ones get a name). The linked
+//! private definition becomes a hidden external one, under a name
+//! no other output has (`lower::output_suffix`): two static libraries that hold the same procedure
+//! can be linked into one program. The linked
 //! executable exports the same symbols as before; only the objects differ.
 
 use std::path::{Path, PathBuf};
@@ -36,7 +38,8 @@ const INSTS_PER_UNIT: usize = 3_500;
 /// serial) dominates.
 const MAX_UNITS: usize = 8;
 
-/// How many units to split the optimized `module` into (1: don't).
+/// How many units to split the optimized `module` into (1: don't). The module's size alone decides,
+/// not the number of threads: the linker lays the same objects out the same way on every machine.
 pub(crate) fn units_for(module: &Module, forced: Option<usize>) -> usize {
     // Tests force a split of programs far below the threshold.
     if let Some(n) = forced {
@@ -44,26 +47,27 @@ pub(crate) fn units_for(module: &Module, forced: Option<usize>) -> usize {
     }
 
     let insts: usize = functions(module.as_mut_ptr()).into_iter().map(weight).sum();
-    (insts / INSTS_PER_UNIT).clamp(1, jaic::pool::threads().min(MAX_UNITS))
+    (insts / INSTS_PER_UNIT).clamp(1, MAX_UNITS)
 }
 
 /// Write the optimized `module` as `units` object files, `path`, then `path.1.o`..., in
 /// parallel. `machine` makes a target machine for each unit. `fibers` is the target's fiber
 /// assembly (`jaic::fiber::module_asm`): its symbols are local to an object file, so every unit
-/// that calls the routines gets its own copy.
+/// that calls the routines gets its own copy. `suffix` ends the names that were local to the module.
 pub(crate) fn emit(
     module: &Module,
     units: usize,
     path: &Path,
     coff: bool,
     fibers: Option<&str>,
+    suffix: &str,
     machine: &(dyn Fn() -> Result<TargetMachine, String> + Sync),
 ) -> Result<Vec<PathBuf>, String> {
     let m = module.as_mut_ptr();
 
     // COFF has no hidden visibility; on MinGW, LLVM turns it into `-exclude-symbols:` linker
     // directives with the names unquoted, which breaks on names with spaces or commas.
-    expose_locals(m, !coff);
+    expose_locals(m, !coff, suffix);
     // Largest functions first, each to the lightest unit. Unit 0 also holds the data.
     let mut defs: Vec<(String, usize)> = functions(m)
         .into_iter()

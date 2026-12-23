@@ -56,8 +56,7 @@ fn stamp() {
     let version = std::process::Command::new(rustc)
         .arg("-vV")
         .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
-        .unwrap_or_default();
+        .map_or_default(|o| String::from_utf8_lossy(&o.stdout).into_owned());
 
     fnv(&mut hash, version.as_bytes());
     let release = version

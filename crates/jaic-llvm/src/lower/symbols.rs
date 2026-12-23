@@ -33,10 +33,22 @@ impl<'ctx, 'p> Backend<'ctx, 'p> {
                 .is_some_and(|dir| dir == "wasi-runtime")
     }
 
-    /// Linkage of an internal symbol: hidden and external when other modules refer to it
-    /// (`shared`) or when it is only declared here, internal when this module alone uses it.
-    fn internal_linkage(&self, gv: GlobalValue<'ctx>, owned: bool, shared: bool) {
-        if self.shard.is_some() && (shared || !owned) {
+    /// Whether other modules refer to internal function `i`, or this one only declares it.
+    fn func_across(&self, i: usize) -> bool {
+        self.shard
+            .is_some_and(|s| s.plan.func_shared[i] || !self.owns_func(i))
+    }
+
+    /// [`Self::func_across`] for a global.
+    fn global_across(&self, i: usize) -> bool {
+        self.shard
+            .is_some_and(|s| s.plan.global_shared[i] || !self.owns_global(i))
+    }
+
+    /// Linkage of an internal symbol: hidden and external when it is used `across` modules,
+    /// internal when this module alone uses it.
+    fn internal_linkage(&self, gv: GlobalValue<'ctx>, across: bool) {
+        if across {
             gv.set_linkage(Linkage::External);
 
             // COFF has no hidden visibility, and MinGW would list the symbol in an unquoted
@@ -71,6 +83,9 @@ impl<'ctx, 'p> Backend<'ctx, 'p> {
         let lowered = self.lower_sig(&func.sig);
         let name = match &func.linkage {
             IrLinkage::Export(name) => name.clone(),
+            IrLinkage::Internal if self.func_across(i) => {
+                self.program.func_symbol(i) + &self.suffix
+            }
             IrLinkage::Internal => self.program.func_symbol(i),
         };
         let f = self
@@ -78,9 +93,7 @@ impl<'ctx, 'p> Backend<'ctx, 'p> {
             .add_function(&name, lowered.fn_ty, Some(Linkage::External));
 
         if func.linkage == IrLinkage::Internal {
-            let shared = self.shard.is_some_and(|s| s.plan.func_shared[i]);
-
-            self.internal_linkage(f.as_global_value(), self.owns_func(i), shared);
+            self.internal_linkage(f.as_global_value(), self.func_across(i));
         } else if self.arch.is_windows()
             && self.owns_func(i)
             && !self.target.exports_through_linker(&name)
@@ -333,10 +346,14 @@ impl<'ctx, 'p> Backend<'ctx, 'p> {
                 })
                 .collect();
             let ty = self.ctx.struct_type(&fields, true);
-            let name = g
-                .export
-                .clone()
-                .unwrap_or_else(|| self.program.global_symbol(i));
+            let replicated = g.section.is_none() && self.replicated(g);
+            // In a named section it is visible to the linker in a build of one module too.
+            let visible = g.section.is_some() || !replicated && self.global_across(i);
+            let name = match &g.export {
+                Some(name) => name.clone(),
+                None if visible => self.program.global_symbol(i) + &self.suffix,
+                None => self.program.global_symbol(i),
+            };
             let gv = self.module.add_global(ty, None, &name);
 
             gv.set_linkage(Linkage::External);
@@ -345,12 +362,19 @@ impl<'ctx, 'p> Backend<'ctx, 'p> {
             // visible and in one copy.
             if let Some(section) = &g.section {
                 crate::llvm_c::set_section_name(gv, section);
-            } else if self.replicated(g) {
+            } else if replicated {
                 gv.set_linkage(Linkage::Internal);
             } else if g.export.is_none() {
-                let shared = self.shard.is_some_and(|s| s.plan.global_shared[i]);
+                self.internal_linkage(gv, visible);
+            }
 
-                self.internal_linkage(gv, self.owns_global(i), shared);
+            // `#program_export`: in a DLL's export table, as a procedure is.
+            if let Some(name) = &g.export
+                && self.arch.is_windows()
+                && self.owns_global(i)
+                && !self.target.exports_through_linker(name)
+            {
+                gv.set_dll_storage_class(DLLStorageClass::Export);
             }
 
             if self.imported_globals.get(i).copied().unwrap_or(false) {
@@ -372,7 +396,9 @@ impl<'ctx, 'p> Backend<'ctx, 'p> {
     }
 
     pub(super) fn init_globals(&self) -> R<()> {
-        for (i, g) in self.program.globals.iter().enumerate() {
+        for i in self.program.output_globals() {
+            let g = &self.program.globals[i];
+
             if self.replicated(g) || !self.owns_global(i) && !self.imported_globals[i] {
                 continue;
             }
@@ -412,7 +438,7 @@ impl<'ctx, 'p> Backend<'ctx, 'p> {
                     let end = (b as usize).min(g.init.len());
                     let start = (a as usize).min(end);
                     let data = &g.init[start..end];
-                    let ty = self.ctx.i8_type().array_type((b - a) as u32);
+                    let ty = crate::llvm_c::array_type(self.ctx.i8_type(), b - a);
 
                     if data.iter().all(|&x| x == 0) {
                         fields.push(ty.const_zero().into());

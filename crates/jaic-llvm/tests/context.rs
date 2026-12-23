@@ -5,7 +5,8 @@ const SOURCE: &str = r#"
 #add_context marker: s64 = 7;
 observed: int;
 conditional :: (enabled: bool) #expand {
-    if enabled { { copied := context; `push_context,defer_pop copied; `defer observed += context.marker; } }
+    if enabled { { copied := context; `push_context,defer_pop copied; } }
+    `defer if enabled observed += context.marker;
 }
 run :: (enabled: bool) -> bool {
     context.marker = 55;
