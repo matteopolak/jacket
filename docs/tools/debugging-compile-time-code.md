@@ -1,6 +1,6 @@
 # Debugging compile-time code
 
-`jaic -debug_compile_time` lets an editor stop inside code the compiler runs while it compiles: a `#run`, a metaprogram, a build script. It speaks the [Debug Adapter Protocol](https://microsoft.github.io/debug-adapter-protocol/), so any editor with a DAP client can use it. This page says what works today.
+With `jaic -debug_compile_time` your editor can stop inside the code the compiler runs while it compiles: a `#run`, a metaprogram, a build script. It speaks the [Debug Adapter Protocol](https://microsoft.github.io/debug-adapter-protocol/), so any editor with a DAP client will do.
 
 ## Start a session
 
@@ -11,7 +11,7 @@ jaic main.jai -debug_compile_time=stdio     # speak the protocol on standard inp
 ```
 
 - `jacket build --debug-meta[=stdio|PORT]` is the same for a project: the build script, the metaprograms it drives and every `#run` wait for a client. `jacket check` and `jacket run` take it too.
-- The compile does not start until the client sends `configurationDone`.
+- Nothing compiles until the client sends `configurationDone`.
 - Listening prints one line on standard error, `jaic: debugger listening on 127.0.0.1:PORT token=TOKEN`. Set `JAIC_DEBUG_ADDRESS_FILE` to also get `{"host", "port", "token"}` as JSON in a file.
 - The client sends the token as the `token` field of its `launch` or `attach` request. A client without it is refused and disconnected.
 - In `stdio` mode, what the compiler and your code print arrives as `output` events, so it cannot corrupt the stream.
@@ -27,16 +27,13 @@ jaic main.jai -debug_compile_time=stdio     # speak the protocol on standard inp
 - **Stepping out of the last frame** of a `#run` ends the step; the compile goes on.
 - A client that disconnects, or dies, while the program is stopped ends the compile with `compile stopped by the debugger`.
 - Raising the step budget: a session allows a hundred times the default `-run_budget`, so a runaway loop still ends; give `-run_budget` to change it.
-
 - **Variables.** Parameters and locals of the selected frame, with their types: numbers, bools, strings, enums and flag enums, structs, unions, arrays, array views, pointers, `Any` and `Type`. A name in an inner block hides an outer one. Structs, arrays and pointers open to their members; long arrays page. A pointer that cannot be read shows `<unreadable>` and does no harm.
 - **Watch, hover and the debug console** evaluate paths such as `shape.origin.x`, `numbers[i + 1]`, `pointer.*`, `label.count` and comparisons. Expressions only read; calling a procedure is not supported.
-
 - **Metaprograms and workspaces.** A breakpoint in a `#run` block, in a message loop or in a handler stops there. When a workspace's own `#run` stops, the stack ends with a dimmed `[compiler]` frame and then the metaprogram that was waiting. Stepping over `compiler_wait_for_message` runs the compiler until the next message.
 - **Generated code.** Text from `#insert` or `add_build_string` is a source of its own, and you can stop and step in it like any file. A frame in text an `#insert` made names that `#insert` as the source's origin (`made by the #insert at file.jai:7:1`) and carries its file, line and column in `adapterData.insertedAt`. Stepping from a line of a file goes to each statement an `#insert` made, then back to the file after the inserted block. Stepping over a call never skips the lines after it, even when the call needs a library procedure that was not built yet.
 - **Breakpoints in generated code.** The text an `#insert` makes has an address, `jai-expansion:///FILE?LINE:COLUMN:HASH`: the file with the `#insert`, its line and column (from 0), and a hash of the text. The language server's *Show generated code* opens the same address, so a breakpoint set there reaches the debugger as it is. A later build that makes the same text stops at the same line. If the text changed, the hash differs, so the breakpoint stays unverified and its message says the generated text changed. Text from `add_build_string` is named by its label (`added string 1`) and is shown through a `sourceReference`.
 - **Libraries.** Breakpoints and stepping work in any source file the compile reads: the standard library, `-import_dir` modules and jacket dependencies. A step into a library call stops in the library's file, and a breakpoint in a macro stops where the macro's text is.
 - With `-cache`, a debugging session does not read or write the cache: every unit, body and `#run` is made as a compile with no cache makes it, so a breakpoint in library code stops as it would otherwise.
-
 - **Threads.** The Threads list shows every thread of the compile-time program and where it is, such as `thread 2 (lock)` for a thread waiting for a mutex. Stopping is for all of them. Variables are for the thread that stopped. Pause waits for the next statement and says so if the program is in a native call.
 
 ## In VS Code
@@ -65,7 +62,7 @@ Any DAP client can start `jaic FILE -debug_compile_time=stdio` (or `jacket build
 
 ## What it costs
 
-Nothing when you do not ask for it: a compile without `-debug_compile_time` executes the same instructions as before the debugger existed. In a session, a line with a conditional breakpoint costs about 4,400 instructions each time the program passes it, so put a condition on a line a loop passes ten million times only when you can wait for it; every statement of a debugged compile also pays a small line check.
+Nothing unless you ask for it: a compile without `-debug_compile_time` executes the same instructions as before the debugger existed. In a session, a line with a conditional breakpoint costs about 4,400 instructions each time the program passes it, so put a condition on a line a loop passes ten million times only when you can wait for it; every statement of a debugged compile also pays a small line check.
 
 ## Safety
 

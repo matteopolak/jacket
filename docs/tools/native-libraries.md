@@ -1,23 +1,13 @@
 # Native libraries that ship with Jacket
 
-Some standard library modules wrap C libraries that most systems do not have. Release archives include them, so programs that import those modules build and run without installing anything.
+Some standard library modules wrap C libraries that most systems don't have, so release archives carry them, and a program that imports such a module builds and runs with nothing else installed. They are stb (images and Vorbis), pl_mpeg (MPEG-1 video and MP2 audio), lz4, meshoptimizer, FreeType, HarfBuzz, Dear ImGui, MojoShader, mbedTLS (for `Extensions/Tls`), xxHash, mimalloc, rpmalloc 2.0 and a few small libraries written for Jacket. Each archive holds its own platform's builds in `native-libs/` and their licences in `licenses/`.
 
-## What ships
-
-stb (image reading and writing, Vorbis), pl_mpeg (MPEG-1 video and MP2 audio decoding), lz4, meshoptimizer, FreeType, HarfBuzz, Dear ImGui, MojoShader, mbedTLS (for `Extensions/Tls`), xxHash, mimalloc and rpmalloc 2.0, plus a few small libraries written for Jacket. Each archive carries the libraries for its own platform in `native-libs/`, with their licenses in `licenses/`.
-
-## What does not
-
-SDL3 and raylib are not shipped either: [`jacket dep`](dependencies.md#libraries-jacket-builds) builds the version a project asks for.
-
-Libraries that belong to the system or the user are not shipped: SDL2 on most platforms, libcurl, Vulkan, GL and EGL, Metal and the other Apple frameworks, X11, ALSA and the Windows system libraries. Install them with your system's package manager. wgpu-native for [WebGPU](../extensions/webgpu.md) is downloaded, not built; that page says how.
+SDL3 and raylib aren't among them, since [`jacket dep`](dependencies.md#libraries-jacket-builds) builds whichever version a project asks for. Neither is anything that belongs to the system: SDL2 on most platforms, libcurl, Vulkan, GL and EGL, Metal and the other Apple frameworks, X11, ALSA and the Windows system libraries all come from your package manager or your OS. wgpu-native is downloaded rather than built, as the [WebGPU page](../extensions/webgpu.md) explains.
 
 ## Where `jaic` looks
 
-When a program calls into a library by name, `-interp` loads it and the linker links it from the `native-libs/<os>-<arch>/` folder of the installation. `JAIC_NATIVE_LIBS` points `jaic` at a different folder. Each folder it names must exist, or `jaic` stops with an error before the program runs.
+A library named by your program is loaded by `-interp`, and linked by a native build, from the installation's `native-libs/<os>-<arch>/`. Set `JAIC_NATIVE_LIBS` to look somewhere else. A folder named there that doesn't exist stops `jaic` before the program runs.
 
-## Making your own bindings
+## Bindings of your own
 
-`Bindings_Generator` reads real C, C++ and Objective-C headers and writes a Jai module. It copies the comments above declarations into doc comments; [header comment styles](bindings-comments.md) lists what it understands.
-
-How the libraries and the standard library's bindings are built and pinned is in the maintainer notes.
+`Bindings_Generator` reads C, C++ and Objective-C headers and writes a Jai module, carrying the comments above each declaration over as doc comments. [Header comment styles](bindings-comments.md) lists the styles it understands.

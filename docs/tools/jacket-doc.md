@@ -1,10 +1,10 @@
 # jacket doc
 
-`jacket doc` writes the API reference for a Jai library as a static website. The site has one page per module and per item, a search index, and any extra Markdown pages the project lists. The standard library's site is one such library, set up in the root `jacket.toml`.
+`jacket doc` turns a Jai library into a static website: a page per module and per item, a search index, and whatever Markdown pages your project lists. The standard library's own site is built this way, from the root `jacket.toml`.
 
-Every doc-comment example gets a Run button that compiles and runs it in the browser, and the site has its own playground page. `jacket doc` needs no setup for this: no Node, no wasm build and no download, because the release archive holds the compiler ([the playground's files](#the-browser-compiler)). Nothing `jacket doc` makes is committed. A release builds the site, attaches `jacket-docs-<version>.tar.gz` and deploys it to https://jacket.matteopolak.com.
+Every doc-comment example gets a Run button that compiles and runs it in the browser, and the site has a playground page of its own. You don't set anything up for this (no Node, no wasm build, no download), because the release archive already holds the compiler ([the playground's files](#the-browser-compiler)). Nothing `jacket doc` makes is committed: a release builds the site, attaches `jacket-docs-<version>.tar.gz` and deploys it to https://jacket.matteopolak.com.
 
-Writing docs and examples is in the [documenting chapter](../book/documenting.md). This page is the reference for the tool and for how the site is built.
+For how to write docs and examples, read the [documenting chapter](../book/documenting.md). This page is where you look up the tool and how the site is built.
 
 ```sh
 jacket doc                                  # the [doc] library of the nearest jacket.toml, else the standard library
@@ -15,14 +15,14 @@ jacket doc --check                          # build in memory and check links on
 
 Flags are in the [command-line reference](../reference/tools.md#documentation) and in [Command-line flags](#command-line-flags) below. `--no-playground` builds the site without the playground, and then the Run buttons are disabled and hovering one says why.
 
-To view the output, serve it with a static server that finds `/api/Basic/print` in `api/Basic/print.html`. `python3 -m http.server` does not do that. These do:
+To look at the output you need a static server that finds `/api/Basic/print` in `api/Basic/print.html`. `python3 -m http.server` doesn't, and these do:
 
 ```sh
 npx serve target/out/doc
 python3 tools/dev/doc_serve.py        # in this repository
 ```
 
-Links are absolute from `--base-url`, so opening the files from disk won't style them.
+Links are absolute from `--base-url`, so opening the files straight from disk shows them unstyled.
 
 ## Settings: `[doc]` in `jacket.toml`
 
@@ -47,7 +47,7 @@ site-name = "my_lib"                # og:site_name; default: name
 canonical-version = "1.4.0"         # other versions point their canonical here and get noindex
 theme = "doc-theme"                 # files that replace or extend the built-in theme
 files = ["install.sh"]              # published as they are at the site root (/install.sh); a name a page uses is an error
-console-files = ["docs/assets/readme/screens.md"]   # not published; its console blocks are run and checked, and `svg=` blocks written as images
+console-files = ["docs/assets/readme/screens.md"]   # not published; console blocks are run, `program=` blocks must still be in their program
 
 # Sidebar and index headings, in order. A module goes under the last category that matches
 # its folder; with none, modules are listed with no heading.
@@ -211,7 +211,7 @@ $ jacket test
   - A `prefers-color-scheme` rule switches between a light and a dark palette. Each colour is at least 4.5:1 against its background, checked by a unit test.
   - The image paints its own background, so it reads on a page of either scheme.
   - A missing or stale image is an error. `jacket doc --accept` writes it.
-  - Blocks that are not in a published guide go in a file listed in `[doc] console-files`. `docs/assets/readme/screens.md` is the README's, and the folders it runs in are `docs/examples/readme/`.
+  - Blocks that are not in a published guide go in a file listed in `[doc] console-files`. `docs/assets/readme/screens.md` is the README's, and the folders it runs in are `docs/examples/readme/`. A file listed there also has its `program=` blocks checked, as a published page does.
 - **`world=FOLDER`.** Runs the block against offline git hosts, for `jacket dep`.
   - `FOLDER` is relative to the guide's folder. It holds `<host>/<owner>/<name>/`, each with a `releases` file and a folder per tag with the files at that release. The `releases` file has one `tag age` line per release, oldest first (`v1.3.0 20h`).
   - The block runs in a copy of its `cwd=` folder that is a fresh git repository, so `jacket dep add` changes only the copy.
@@ -473,7 +473,7 @@ The last code and options are kept in `localStorage` (`jacket-playground`) and u
 
 ### The browser compiler
 
-`runtime.json` names the files of the browser compiler: `engine`, `wasm`, `formatter` (the jaifmt driver) and `examples` (the playground's index). `jacket doc` copies them, with `THIRD_PARTY_RUST.txt` (the licences of the Rust code in `jai_wasm.wasm`), with every example file the index lists, into `runtime/`. A site that already hosts the compiler can drop the copy and edit `runtime.json`. The site never loads the compiler from another host.
+`runtime.json` names the files of the browser compiler: `engine`, `wasm`, `formatter` (the jaifmt driver) and `examples` (the playground's index). `jacket doc` copies them, with `THIRD_PARTY_RUST.txt` (the licences of the Rust code in `jai_wasm.wasm`) and every example file the index lists, into `runtime/`. A site that already hosts the compiler can drop the copy and edit `runtime.json`. The site never loads the compiler from another host.
 
 **Where the files come from.** A release archive holds the browser compiler in `playground/`, beside `jacket` and `stdlib/`, and `jacket doc` copies it into every site. It finds the folder the way `jaic` finds `stdlib/`: next to the real executable, after following links (a Homebrew `bin/` link included). Nothing is downloaded and no network is used.
 

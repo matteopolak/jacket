@@ -1,25 +1,11 @@
 # The playground
 
-The playground at https://jacket.matteopolak.com/playground compiles and runs Jai in your browser. The compiler, the interpreter, the formatter and the language server run in WebAssembly on your machine, with the whole standard library included, so `#import "Basic"` works and nothing is sent to a server.
-
-The documentation site uses the same engine: every example in a doc comment and in the [book](../book/README.md) has a Run button, and the playground's example list opens complete programs.
+The [playground](https://jacket.matteopolak.com/playground) compiles and runs Jai in your browser. The compiler, interpreter, formatter and language server are all there as WebAssembly, along with the whole standard library, so `#import "Basic"` works and your code never leaves your machine. The documentation site runs on the same engine, which is what the Run button on a doc comment's or [book](../book/README.md) example uses.
 
 ## What a program can do
 
-- It runs under the interpreter with the target set to WebAssembly (`OS == .WASM`).
-- It reads files from its own workspace and from the standard library. Writes go to memory and last for one run.
-- There is no real clock: time advances by one microsecond per call, and sleeps return at once.
-- Threads take turns on one host thread, so a busy wait must poll (an atomic read, `pause` or `sched_yield`).
-- Programs that load assets use [`load_asset`](../extensions/assets.md), which fetches them over the network.
-- [WebGPU](../extensions/webgpu.md) programs draw on the page's canvas.
-- A foreign procedure the page does not provide fails with ``foreign procedure `x` is not available here``.
-- Processes, sockets, native windows and native libraries are not available.
-- A step budget stops a program that runs too long instead of freezing the page.
+A program runs under the interpreter with WebAssembly as its target (`OS == .WASM`). It can read its own workspace and the standard library, and what it writes is kept in memory for that run. There's no real clock, so time advances a microsecond per call and sleeping returns at once. Threads take turns on a single host thread, which means a busy wait has to poll with an atomic read, `pause` or `sched_yield`, and a step budget stops a program that runs too long before it can freeze the page.
 
-## Formatting and editing
+Processes, sockets, native windows and native libraries don't exist there, and calling a foreign procedure that the page doesn't provide fails with ``foreign procedure `x` is not available here``. Two things reach outside: [`load_asset`](../extensions/assets.md) fetches files over the network, and [WebGPU](../extensions/webgpu.md) programs draw on the page's canvas.
 
-The Format button runs [`jaifmt`](jaifmt.md), and the editor gets diagnostics, hover, completion and the rest of the [language server](../editors/language-server.md).
-
-## Hosting the engine yourself
-
-The bundle, its JavaScript API and its release packaging are described in the browser bundle.
+The Format button runs [`jaifmt`](jaifmt.md), and diagnostics, hover, completion and the rest come from the [language server](../editors/language-server.md).

@@ -1,8 +1,8 @@
 # Formatting
 
-Every change `jaifmt` (and `jacket fmt`) makes, with the code before and after. The formatter moves line breaks, indentation and spaces, and never changes what a program means: output whose tokens differ from the input is refused. Lines are never re-wrapped; a trailing comma decides how a list is laid out. [jaifmt](jaifmt.md) says how to run it and where settings live.
+These are the changes `jaifmt` (and `jacket fmt`) makes, each with the code before and after. It moves line breaks, indentation and spaces and nothing else: it never re-wraps a line, a trailing comma decides how a list is laid out, and output whose tokens differ from the input is refused, so the program means what it did. [jaifmt](jaifmt.md) covers running it and where settings live.
 
-What every run does is on this page. The settings change the details; they go in the `[format]` table of the nearest `jacket.toml`:
+The rules below apply on every run, and the settings further down change their details. Settings go in the `[format]` table of the nearest `jacket.toml`:
 
 ```toml
 [format]
@@ -12,7 +12,7 @@ blank-line-before-return = true
 
 ## Indentation
 
-Each line is indented by how deeply it is nested in `{ }`, `( )` and `[ ]`. Continuation lines keep their offset from the line they continue.
+A line is indented by how deeply it's nested in `{ }`, `( )` and `[ ]`, and a continuation line keeps its offset from the line it continues.
 
 ```jai before
 main :: () {
@@ -36,7 +36,7 @@ main :: () {
 
 ## Bodies on their own lines
 
-A non-empty `{ }` body is split onto its own lines. Literals (`.{ }`, `.[ ]`) follow [their trailing comma](#lists).
+A `{ }` body with anything in it goes on lines of its own, while literals (`.{ }`, `.[ ]`) follow [their trailing comma](#lists).
 
 ```jai before
 main :: () {
@@ -56,7 +56,7 @@ main :: () {
 
 ## One statement per line
 
-Statements on one line separated by `;` go on lines of their own.
+Statements separated by `;` on one line are given a line each.
 
 ```jai before
 main :: () {
@@ -74,7 +74,7 @@ main :: () {
 
 ## Spacing
 
-Between two tokens there is either no space or one, following the standard library's style. Nothing is aligned with runs of spaces. A flag on a keyword is written against it: `cast,no_check(u8)`, `xx,force`, `defer,scope(caller)`.
+Tokens are separated by one space or none, in the style of the standard library, and nothing is aligned with runs of spaces. A flag on a keyword is written against it, as in `cast,no_check(u8)`, `xx,force` and `defer,scope(caller)`.
 
 ```jai before
 main :: () {
@@ -94,7 +94,7 @@ main :: () {
 
 ## Lists
 
-The comma after the last item of a list, in call arguments, parameter and return lists, and `.{ }`, `.[ ]` and `{ }` literals, picks its layout. With the comma, every item is on its own line and the closing bracket is on a line of its own. The items of an array literal that has no named items stay on the lines they were written on.
+In call arguments, parameter and return lists and `.{ }`, `.[ ]` and `{ }` literals, the comma after the last item picks the layout. With it, every item gets a line and so does the closing bracket, though an array literal without named items keeps its items on the lines you wrote them on.
 
 ```jai before
 main :: () {
@@ -124,7 +124,7 @@ main :: () {
 }
 ```
 
-Without the comma, a list written over several lines is joined onto one line when the result is within [max-width](#max-width). A list that doesn't fit, holds a comment or a `{ }` body, or has a line break inside an item or a directive just before a comma keeps its line breaks. Each list follows its own comma.
+Without it, a list spread over several lines is joined if the result fits in [max-width](#max-width). It keeps its line breaks if it doesn't fit, holds a comment or a `{ }` body, breaks inside an item or has a directive just before a comma. Each list goes by its own comma.
 
 ```jai before
 main :: () {
@@ -143,7 +143,7 @@ main :: () {
 }
 ```
 
-A comma after a return type separates the list's items, unless the text up to the next `,` or closing bracket reaches a `{`, which makes it another return value. See [Lists](jaifmt.md#lists) for the whole rule.
+A comma after a return type separates the list's items, unless the text up to the next `,` or closing bracket reaches a `{`, in which case it adds another return value ([the whole rule](jaifmt.md#lists)).
 
 ```jai before
 apply :: (cb: (int) -> int,
@@ -168,7 +168,7 @@ main :: () {
 
 ## Braces
 
-A `{` alone on a line joins its header, and `else` joins the `}` before it. `brace-style` turns this off.
+A `{` on a line of its own joins its header and `else` joins the `}` before it, unless `brace-style` says otherwise.
 
 ```jai before
 main :: () {
@@ -195,7 +195,7 @@ main :: () {
 
 ## Blank lines
 
-Trailing spaces go, a run of blank lines is cut to `max-blank-lines`, and a file ends with one newline. Blank lines between statements are kept, never removed.
+Trailing spaces are removed, runs of blank lines are cut to `max-blank-lines` and the file ends with one newline. A blank line between statements is never taken out altogether.
 
 ```jai before
 main :: () {
@@ -219,7 +219,7 @@ main :: () {
 
 ## Comments and strings
 
-Comments keep their place and text. Strings, here-strings, `#asm` bodies and everything between `// jaifmt: off` and `// jaifmt: on` are left exactly as written, except that blanks ending a here-string's header lines are dropped (they are outside the literal). The one exception is the Jai in fenced blocks inside `//` comments, which is formatted too (see [format_doc_examples](#format-doc-examples)).
+Comments keep their place and text. Strings, here-strings, `#asm` bodies and everything between `// jaifmt: off` and `// jaifmt: on` are left as written, except that blanks ending a here-string's header lines are dropped, those being outside the literal. The other exception is Jai in fenced blocks inside `//` comments, which is formatted too ([format_doc_examples](#format-doc-examples)).
 
 ```jai before
 main :: () {
@@ -243,7 +243,7 @@ main :: () {
 
 ## Settings
 
-Each key of `[format]`, with an example of what it does.
+The keys of `[format]`, each with what it changes.
 
 ### indent-width
 
@@ -267,7 +267,7 @@ main :: () {
 
 ### case-indent
 
-How far `case` lines sit inside `if x == {`, 0 to 16. Default: `indent-width`.
+How far `case` lines sit inside `if x == {`, from 0 to 16. Default: `indent-width`.
 
 ```jai before
 main :: () {
@@ -289,7 +289,7 @@ main :: () {
 
 ### case-body-indent
 
-How far statements under a `case` sit, 0 to 16. Default: `indent-width`.
+How far the statements under a `case` sit, from 0 to 16. Default: `indent-width`.
 
 ```jai before
 main :: () {
@@ -313,7 +313,7 @@ main :: () {
 
 ### max-blank-lines
 
-The longest run of blank lines kept, 0 to 100. Default 2.
+The longest run of blank lines that is kept, from 0 to 100. Default 2.
 
 ```jai before
 main :: () {
@@ -334,7 +334,7 @@ main :: () {
 
 ### brace-style
 
-`"same_line"` (the default) joins a lone `{` to its header and `else` to the `}` before it. `"preserve"` leaves them where they are.
+With `"same_line"`, the default, a lone `{` joins its header and `else` joins the `}` before it, and with `"preserve"` they stay where you put them.
 
 ```jai before
 main :: () {
@@ -356,7 +356,7 @@ main :: () {
 
 ### blank-lines-between-items
 
-A blank line around file-level items that span several lines, and around groups of imports. On by default; `false` turns it off.
+Puts a blank line around top-level items that span several lines and around groups of imports. On unless set to `false`.
 
 ```jai before
 #import "Basic";
@@ -382,7 +382,7 @@ go :: () {
 
 ### blank-line-after-declarations
 
-In code, a blank line after a run of declarations. Off by default.
+Adds a blank line after a run of declarations in a body. Off by default.
 
 ```jai before
 main :: () {
@@ -407,7 +407,7 @@ main :: () {
 
 ### blank-lines-around-blocks
 
-In code, a blank line before and after a statement with a block body. Off by default.
+Adds a blank line before and after a statement that has a block body. Off by default.
 
 ```jai before
 main :: () {
@@ -433,7 +433,7 @@ main :: () {
 
 ### blank-line-between-cases
 
-In an `if x == {` switch, a blank line before a `case` that follows a multi-line arm. Off by default.
+Adds a blank line before a `case` in an `if x == {` when the arm above it has several lines. Off by default.
 
 ```jai before
 main :: () {
@@ -462,7 +462,7 @@ main :: () {
 
 ### blank-line-before-comments
 
-In code, a blank line above a comment that follows code. Off by default.
+Adds a blank line above a comment that follows code. Off by default.
 
 ```jai before
 main :: () {
@@ -483,7 +483,7 @@ main :: () {
 
 ### blank-line-after-guards
 
-In code, a blank line after a one-line `if`, `for` or `while`. Off by default.
+Adds a blank line after a one-line `if`, `for` or `while`. Off by default.
 
 ```jai before
 load :: (path: string) -> bool {
@@ -508,7 +508,7 @@ load :: (path: string) -> bool {
 
 ### blank-line-before-return
 
-In code, a blank line above a `return`. Off by default.
+Adds a blank line above a `return`. Off by default.
 
 ```jai before
 save :: (path: string) -> bool {
@@ -533,11 +533,11 @@ save :: (path: string) -> bool {
 
 ### format-doc-examples
 
-Formats the code in `jai` fenced blocks inside `//` comments, such as the examples in doc comments. On by default.
+Formats the code in `jai` fences inside `//` comments, such as the examples in doc comments. On by default.
 
-A block is formatted with the file's settings, and its comment prefix and indentation stay. A `[doc.format]` table overrides any of them for the examples only (see below). A block with a `main` is formatted as a file; any other block as the body of a procedure, the way `jacket test` runs it. The fence line and its options (`no_run`, `only(linux)`) are never touched.
+A block is formatted with the file's settings, overridden by any set in `[doc.format]` (below), and keeps its comment prefix and indentation. One with a `main` is formatted as a file and any other as the body of a procedure, which is how `jacket test` runs it, and the fence line with its options (`no_run`, `only(linux)`) is never touched.
 
-A block is left exactly as written when its fence has `ignore` or `compile_fail`, when it contains `// jaifmt: off`, when it lies in a `// jaifmt: off` region, when it does not parse, or when formatting it twice would not give the same text.
+It's left exactly as written if its fence says `ignore` or `compile_fail`, if it contains `// jaifmt: off` or sits in such a region, if it doesn't parse, or if formatting it twice wouldn't give the same text.
 
 ```jai before
 // Adds two numbers.
@@ -569,7 +569,7 @@ add :: (a: int, b: int) -> int {
 
 With `format-doc-examples = false` the comments stay as written.
 
-Short examples can look airy under the blank-line options. `[doc.format]` takes the same keys as `[format]` except `ignore` and `format-doc-examples`, and each one set there wins over `[format]` inside doc examples; the keys left out are inherited.
+The blank-line options can make a short example look sparse, so `[doc.format]` takes the keys of `[format]`, apart from `ignore` and `format-doc-examples`, for examples only. A key set there wins, and the rest are inherited.
 
 ```toml
 [format]
@@ -581,8 +581,8 @@ blank-line-after-declarations = false
 
 ### max-width
 
-The widest line a list may be joined onto (see [Lists](#lists)), and the length `jaifmt --verbose` reports lines over. Default 100. Lines are never re-wrapped.
+The widest line a list may be joined onto ([Lists](#lists)), and the length past which `jaifmt --verbose` reports a line. Default 100. No line is ever re-wrapped.
 
 ### ignore
 
-Globs, relative to the `jacket.toml`, of files `jaifmt` skips: `ignore = ["generated/**"]`.
+Files for `jaifmt` to skip, as globs relative to the `jacket.toml`: `ignore = ["generated/**"]`.

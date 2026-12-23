@@ -1,19 +1,9 @@
 # Environment variables
 
-The Jacket tools read environment variables for a few jobs: pointing at a standard library or a native library folder, tuning a build, handing a setting from one tool to another, and following common conventions such as `NO_COLOR`. The [reference](../reference/tools.md#environment-variables) lists every variable with its default and the programs that read it. It is generated from the code, so it is always current.
+The Jacket tools read environment variables to find a standard library or native libraries, to tune a build, to hand a setting from one tool to another and to follow conventions such as `NO_COLOR`. All of them are listed, with their defaults and which programs read them, in the [reference](../reference/tools.md#environment-variables), which is generated from the code and so can't fall behind it.
 
-## How the tools treat a variable
+A few rules hold for every one. A variable that is set has to work: if `JAIC_STDLIB`, `JAIC_NATIVE_LIBS`, `LLVM_PREFIX` or `SDKROOT` names a folder that isn't there, or `MACOSX_DEPLOYMENT_TARGET` doesn't parse, you get an error that names the variable and says how to fix it, rather than a tool that quietly looks somewhere else. An empty value counts as unset, which matters in PowerShell 7.5, where an unset variable is passed on as an empty one. A relative path is resolved once, where it's read, and from the working directory, except that `JACKET_OUTPUT_DIR`, the `native-libs/` lookup and the test prerequisites take it from the checkout the standard library is in.
 
-- **A variable that is set must work.** A missing folder (`JAIC_STDLIB`, `JAIC_NATIVE_LIBS`, `LLVM_PREFIX`, `SDKROOT`) or a value that does not parse (`MACOSX_DEPLOYMENT_TARGET`) is an error that names the variable and says how to fix it. The tool does not quietly try the next place.
-- **An empty value counts as unset.** `VAR=` behaves like no variable at all. This matters in PowerShell 7.5, which passes an empty value for an unset one.
-- **A relative path is resolved once, where the variable is read.** `JACKET_OUTPUT_DIR` is the one exception: a relative value is placed below the checkout the standard library is in, not below the working directory. The same holds for the `native-libs/` lookup and the test prerequisites.
-- **The page covers what the tools and the installers read.** Programs you build read their own variables with `getenv`, and the standard library's modules document the ones they read (`JAI_IO_*`, `JACKET_PG_*` and so on).
-- **Standard variables are listed too.** `PATH`, `HOME`, `NO_COLOR`, `CI` and the like appear in the reference's *Standard variables* group, so it shows everything the tools consult.
+The reference covers what the tools and installers read, standard variables such as `PATH`, `HOME` and `CI` included, in a group of their own. Programs you build read what they like with `getenv`, and the standard library's modules document their own (`JAI_IO_*`, `JACKET_PG_*` and so on).
 
-## Where to look
-
-- Colors and layout of messages: [diagnostics](diagnostics.md#colors-and-layout).
-- Where output goes: [output folder](output-folder.md).
-- Which compiler, standard library and native libraries are used: [prerequisites](prerequisites.md).
-
-The code that declares and reads the variables is described in the environment registry.
+For what particular variables change, see [colours and layout](diagnostics.md#colors-and-layout), [where output goes](output-folder.md) and [which compiler and libraries are used](prerequisites.md).

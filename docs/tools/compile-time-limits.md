@@ -1,6 +1,6 @@
 # Compile-time limits and costs
 
-How the language server and `jailint` bound the compile-time code of the program they check, and how any tool finds the compile-time code that is slow. Each top-level evaluation has its own step budget, compile-time execution shares a wall-clock deadline, and each evaluation's blocks and time are recorded.
+The language server and `jailint` run your program's compile-time code to check it, so they have to bound it, and you'll sometimes want to know which part of it is slow. Every top-level evaluation gets a step budget of its own, compile-time execution can share a wall-clock deadline, and each evaluation's steps and time are recorded.
 
 ```sh
 jaic main.jai -profile_runs     # which #run costs the most

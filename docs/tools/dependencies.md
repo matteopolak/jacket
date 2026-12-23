@@ -1,10 +1,10 @@
 # Dependencies (`jacket dep`)
 
-`jacket dep` manages the modules your project uses as git submodules under `modules/`, and the [C libraries jacket builds](#libraries-jacket-builds). Each one is pinned in `jacket.toml`, with version ranges, version schemes and a release-age policy. The submodule's commit (its gitlink) is the lock, so there is no lockfile.
+`jacket dep` looks after the modules your project uses, which live as git submodules under `modules/`, and the [C libraries jacket builds](#libraries-jacket-builds) for you. You pin each one in `jacket.toml`, with version ranges, version schemes and a release-age policy. The submodule's commit (its gitlink) is the lock, so there's no lockfile.
 
 ## Using dependencies
 
-Add a dependency with a repository and, optionally, a version:
+You add a dependency by naming its repository, and a version if you care which one:
 
 ```sh
 jacket dep add someone/library          # pin the newest stable version
@@ -15,7 +15,7 @@ jacket dep sync                         # after a fresh clone: check out every p
 jacket dep check                        # in CI: confirm everything agrees
 ```
 
-Commit the changes to `jacket.toml`, `.gitmodules` and the submodules yourself. `dep` never commits.
+`dep` never commits, so commit the changes to `jacket.toml`, `.gitmodules` and the submodules yourself.
 
 ## Commands
 
@@ -25,7 +25,7 @@ Commit the changes to `jacket.toml`, `.gitmodules` and the submodules yourself. 
 | `jacket dep remove <name>` | Deinits the submodule and removes its folder and entry. |
 | `jacket dep list [--all-tags] [--offline]` | Shows each dependency: name, asked-for version, resolved tag and commit, path, and the newer version the range allows. Then it shows a line per requirement in a dependency's own `[dependencies]`; see [Shared dependencies](#shared-dependencies-dedupe) for how those read with dedupe on. |
 | `jacket dep update [name] [--to <tag>] [--min-release-age AGE]` | Moves the submodule and the entry to the newest version the range and policy allow. |
-| `jacket dep sync` | Checks out every pinned commit, like `git submodule update --init` for the managed submodules, and fetches and builds the libraries the program imports. Use it on a fresh clone. |
+| `jacket dep sync [--target T]` | Checks out every pinned commit, like `git submodule update --init` for the managed submodules, and fetches and builds the libraries the program imports. Use it on a fresh clone. |
 | `jacket dep search [text]` | Lists the libraries jacket can build, with their tested versions. Needs no project. |
 | `jacket dep check [--offline]` | For CI. Checks that `jacket.toml` and the gitlinks agree, that every tag still points at its pinned commit (here and on the remote), and that every submodule is initialised. |
 | `jacket dep init [--reseed]` | Adopts existing submodules under the module folders into `[dependencies]`, and writes `[resolver] seed`. |
@@ -164,7 +164,7 @@ Tags come from the remote's ref listing (the `git ls-remote --tags` data). This 
 
 ## Release-age policy
 
-The policy keeps you from taking a release the moment it appears. A version must have been published for some time before `dep` accepts it.
+The policy keeps you from picking up a release the moment it appears: a version has to have been out for a while before `dep` accepts it.
 
 - `min-release-age`: a version must have been published at least this long ago. The default is `2w`. `0` turns the policy off.
 - `release-age-jitter`: adds a per-version offset in `[0, jitter]` to the wait. The default is `3d`. It applies only while `min-release-age` is above `0`. With `0`, from the resolver or the entry, the policy is off and a written jitter is ignored.
@@ -212,7 +212,7 @@ A command that fails changes nothing, with one exception. An `add` refused for a
 
 ## Moved tags
 
-A tag can be pushed again to a different commit. `dep check` and `dep update` compare each pinned tag's commit on the remote with the gitlink. They fail when the two differ, naming the tag, both commits and the dependency.
+Somebody can push a tag again, to a different commit. `dep check` and `dep update` compare each pinned tag's commit on the remote with the gitlink. They fail when the two differ, naming the tag, both commits and the dependency.
 
 ## A dependency's `jacket.toml`
 
@@ -291,6 +291,8 @@ Sharing is on by default. Set `[resolver] dedupe = false` to turn it off.
 ## Workspaces
 
 A workspace is several packages in one repository, with the settings they share written once at the root. It works for your own project and for a repository you depend on.
+
+The root and one member look like this:
 
 ```toml
 # jacket.toml at the root

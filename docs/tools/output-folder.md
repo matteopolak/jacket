@@ -1,6 +1,6 @@
 # Output folder
 
-Every jacket command that writes files for a project writes them into one folder. By default it is `target/` beside `jacket.toml`. `jacket clean` empties the folder, and a size limit keeps it from growing without bound. A lock file per entry records which running jacket uses it and when it was last used.
+Every jacket command that writes files for a project writes them into one folder, `target/` beside `jacket.toml` unless you move it. `jacket clean` empties it, and a size limit stops it from growing without bound.
 
 ## Layout
 
@@ -23,27 +23,25 @@ target/
 └── trash/                  # removed entries for the moment their files are deleted
 ```
 
-- `<platform>` is the `--target` name. It is `<os>-<cpu>` when `-os` or `-cpu` names another machine, and `host` otherwise.
-- `<profile>` is the [build profile](build-profiles.md)'s name: `debug` by default, `release` with `--release`, or any `[profile.<name>]`.
-- `<key>` is 16 hex digits. It hashes the `jaic` executable (path and build id), the platform, the profile and the full command line. Changing a flag gives the build its own `cache/build` entry, so switching back reuses the old one instead of overwriting it.
-- `out/` holds only what a command hands you, under names that never change. Intermediates are in `cache/`.
-- jacket owns only the names above. It never reads, evicts or cleans anything else in the folder, such as Cargo's `debug/` in a mixed repository.
-- Each directory under `out/`, `cache/build/`, `run/` and `keep/` is an *entry*. An entry is the unit that jacket claims, sizes, evicts and cleans. Its kind is `out`, `build`, `run` or `keep`.
+The parts of those paths are:
 
-Two caches are not in the folder: the jaic cache (`JAIC_CACHE_DIR`, the crash runtime) and jacket's user cache (`<user cache>/jacket`: test inputs for `--changed`, the doc theme binary, release dates). Every project shares them and they are keyed by toolchain, so they stay global. `jacket clean --user-cache` removes them.
+- `<platform>`: the `--target` name, or `<os>-<cpu>` when `-os` or `-cpu` names another machine, or else `host`.
+- `<profile>`: the [build profile](build-profiles.md).
+- `<key>`: 16 hex digits hashing the `jaic` executable (its path and build id), the platform, the profile and the whole command line. Changing a flag gives that build its own folder, and changing it back finds the old one still there.
+
+`out/` holds only what a command hands to you, under names that stay put, while intermediates live in `cache/`.
+
+jacket owns the names above and nothing else, so it never reads or removes another tool's files in the folder, such as Cargo's `debug/` in a mixed repository. Each directory under `out/`, `cache/build/`, `run/` and `keep/` is an *entry*, of kind `out`, `build`, `run` or `keep`, and entries are what get claimed, sized, evicted and cleaned.
+
+Two caches live elsewhere because every project shares them and they're keyed by toolchain: the jaic cache (`JAIC_CACHE_DIR`, the crash runtime) and jacket's user cache (`<user cache>/jacket`, holding test inputs for `--changed`, the doc theme binary and release dates). `jacket clean --user-cache` removes them.
 
 ## Which builds use it
 
-`jacket build` and `jacket run` add `-output_path target/out/<platform>/<profile>`, `-intermediate_path target/cache/build/<key>` and `-cache target/cache/units` to jaic's command line. They add none of them when:
+`jacket build` and `jacket run` add `-output_path target/out/<platform>/<profile>`, `-intermediate_path target/cache/build/<key>` and `-cache target/cache/units` to jaic's command line, unless the command writes nothing (`-check`, `-interp`, `-deps`, `-help`) or your arguments already place the executable (`-output_path DIR`, or `-exe` with a folder). An `-intermediate_path` of yours replaces just that one.
 
-- The command writes nothing (`-check`, `-interp`, `-deps`, `-help`).
-- The arguments place the executable (`-output_path DIR`, or `-exe` with a folder).
+Without a `jacket.toml`, the folder is `target/` beside the entry file being built, with a `.gitignore` in it, and `jacket clean` run there empties it. A build program that sets its own `output_path` still writes its executable there, and workspaces that a metaprogram creates write wherever their options say. `jaic` run without jacket keeps writing beside its output, an unoptimized macOS build putting objects in `.build/`, unless given `-intermediate_path`.
 
-Without a `jacket.toml` the folder is `target/` beside the entry file jacket builds (`first.jai`, `build.jai`, `main.jai`, or the file you name), and jacket writes a `.gitignore` there so the folder stays out of version control. A build program that sets its own `output_path` keeps writing its executable there. `jacket clean` in the folder empties it.
-
-An `-intermediate_path DIR` that you give replaces only the intermediates' folder. Workspaces that a metaprogram creates write where their own build options say. Raw `jaic` without jacket keeps writing beside the output, and for an unoptimized macOS build its objects go into `.build/`, unless you give `-intermediate_path`.
-
-`jacket test` and `jacket bench` build in `run/<id>/test`. The folder is removed when the run ends. If a failed test kept its temporary folder, the scratch folder stays as an entry, and eviction can remove it like the others. `jacket doc` writes `out/doc` unless you give `--out`.
+`jacket test` and `jacket bench` build under `run/<id>/test`, which is removed when the run ends, though if a failed test kept its temporary folder, the scratch folder stays as an entry that can be evicted like any other. `jacket doc` writes `out/doc` unless you pass `--out`.
 
 ## Choosing the folder and the limit
 
@@ -52,9 +50,6 @@ An `-intermediate_path DIR` that you give replaces only the intermediates' folde
 | Folder | `[output] dir` (from `jacket.toml`) | `JACKET_TARGET_DIR` (from the working directory) | `target` |
 | Limit | `[output] max-size` | `JACKET_TARGET_MAX_SIZE` | `5 GiB` |
 
-`JACKET_OUTPUT_DIR` is unrelated. It is this repository's own build tree (native libraries, test prerequisites), below the toolchain checkout.
-
-## Size limit
 
 ```toml
 [output]
@@ -62,21 +57,13 @@ dir = "target"          # relative to jacket.toml
 max-size = "5 GiB"      # B, KB, MB, GB, TB (powers of 1000), KiB, MiB, GiB, TiB (powers of 1024); 0: no limit
 ```
 
-`JACKET_TARGET_MAX_SIZE` overrides `max-size`. The default is 5 GiB. A value that is not a size is an error that names where it came from, before anything is built.
+A `max-size` or `JACKET_TARGET_MAX_SIZE` that isn't a size is an error naming which of the two it came from.
 
-`build`, `run`, `test`, `bench` and `doc` check the limit when they finish. If the total is over it, jacket removes the entries whose last use is oldest, until the total is at most 80% of the limit. The next command then does not evict again at once. ccache's `max_size` works the same way.
+A value that isn't a size is rejected before anything is built. (`JACKET_OUTPUT_DIR` is something else: it's the Jacket repository's own build tree, below the toolchain checkout.)
 
-These entries stay, even when that leaves the folder over the limit:
+After `build`, `run`, `test`, `bench` or `doc`, if the total is over the limit, jacket removes the least recently used entries until it's down to 80% of it, so the next command doesn't have to do it again, and says how many went and how large they were. It never removes `keep/` entries, entries another jacket is using or ones the current command used, and if that leaves the folder over the limit it says so. An entry's last use is the modification time of its lock file.
 
-- `keep/` entries.
-- Entries another jacket holds.
-- Entries the current command used.
-
-The last use of an entry is the modification time of its lock file, which every claim and release sets.
-
-In that case jacket prints a note. Eviction prints how many entries went and their size.
-
-There is no watcher process. The folder grows only when jacket writes to it, and jacket checks the limit right then, by adding up the entries' files. A watcher would be a process to start, supervise and stop, it would sit idle between builds, and it can't run in CI, containers or sandboxes that forbid background processes. Each run of `jacket test --watch` checks the limit.
+There's no watcher process: the folder only grows when jacket writes to it, so that's when jacket checks, including after each run of `jacket test --watch`. A watcher would have to be started, supervised and stopped, and couldn't run in CI or sandboxes that forbid background processes.
 
 ## `jacket clean`
 
@@ -88,39 +75,25 @@ jacket clean --kind build     # only one kind: out, build, run or keep (repeatab
 jacket clean --user-cache     # also the jaic cache and jacket's user cache (sizes found by walking them)
 ```
 
-```
-$ jacket clean --dry-run
-   1.2 MiB  target/out/              2 entries
-  48.0 MiB  target/cache/build/      3 entries
-  49.2 MiB  would remove from target
+```text
+> clean  dry run
+  out        476.8 KiB  1 entry
+  cache/build 0 B        1 entry
++ would remove 476.8 KiB from target
 ```
 
-Entries that another running jacket holds stay and are listed. A full clean with nothing in use also removes anything left in the owned folders, then the lock files, and then `target/` itself when nothing of another tool's is in it.
+Entries another running jacket holds stay and are listed. A full clean with nothing in use also removes whatever is left in jacket's folders, then the lock files, and then `target/` itself if no other tool has anything in it.
 
 ## `jacket run`
 
-On Unix, `jacket run` replaces itself with the program (`exec`), so signals, the process id and the exit status are the program's. Before the `exec`, it clears close-on-exec on its lock file. The program then holds the lock, and with it the claim on `out/<platform>/<profile>`, until it exits. No other jacket evicts or cleans the folder the program runs from. On Windows, jacket starts the program and waits, holding the claim itself.
+On Unix, `jacket run` replaces itself with your program using `exec`, so signals, the process id and the exit status are the program's. It first clears close-on-exec on its lock file, so the program holds the claim on `out/<platform>/<profile>` until it exits and no other jacket can remove the folder it's running from. On Windows, jacket starts the program and waits, holding the claim itself.
 
 ## Lock files
 
-`lock/` holds one lock file per entry (`entry-out%2Fhost%2Fdebug` for `out/host/debug`) and one called `folder`. They are empty. The OS lock on them (`flock` on Unix, `LockFileEx` on Windows) is the whole protocol:
+`lock/` has an empty file per entry (`entry-out%2Fhost%2Fdebug` for `out/host/debug`) and one called `folder`, and the OS lock on them (`flock` on Unix, `LockFileEx` on Windows) is the whole protocol. A command locks the file of each entry it uses and holds it while it needs the entry. The OS releases it however the process ends, so a crash never leaves an entry claimed, with no pids, timeouts or heartbeats involved. A second claim of the same entry prints `waiting ... for another jacket that is using ...` and waits, while claims of different entries never do. Eviction and clean only try the lock, and leave anything they can't get. The `folder` lock stops a claim from opening a lock file just as it's being removed: claims hold it shared for that instant, and eviction and clean hold it exclusively while they move entries away.
 
-- A command claims each entry it uses by locking the entry's file, and creates the entry's directory. It holds the lock until it is done with the entry. The OS releases it when the process ends, however it ends, so a crashed jacket never leaves an entry claimed. No pids, timeouts or heartbeats are involved.
-- A second claim of the same entry waits until the first is released. It prints a `waiting` row: `for another jacket that is using ...`.
-- Claims of different entries never wait for each other.
-- Eviction and `jacket clean` try to lock an entry's file without waiting. An entry they cannot lock is in use, and they leave it.
-- The `folder` lock keeps claims from opening an entry's lock file at the moment it is removed. A claim holds it shared for that moment only. Eviction and clean hold it exclusively while they move entries away.
-
-**Sizes.** There is no index. The limit and `jacket clean --dry-run` add up the files of each entry that has a lock file. A file that something other than jacket writes into the folder is not counted unless it is inside an entry.
-
-**Older folders.** An earlier jacket kept a SQLite index, `jacket.sqlite`. This jacket deletes it when it opens the folder. Entries the old index knew have no lock file, so they are not counted or evicted until a command claims them again; `jacket clean` removes them.
+There's no index, so sizes come from adding up the files of each entry that has a lock file, and a stray file outside any entry isn't counted. An earlier jacket kept a SQLite index, `jacket.sqlite`, which is deleted when the folder is opened. The entries it knew have no lock files, so they aren't counted or evicted until claimed again, though `jacket clean` removes them.
 
 ## Removing entries
 
-Eviction and `jacket clean` remove an entry in three steps, all inside one hold of the `folder` lock except the last:
-
-1. Lock the entry's lock file, which fails if another jacket holds the entry.
-2. Rename its directory to `trash/<id>-<n>`, a name no one else uses, and remove its lock file. A rename within one file system is a metadata change, so this is quick whatever the directory holds. A file system mounted inside the folder makes the rename fail with a cross-device error, and jacket stops with that error instead of copying.
-3. After letting go of the `folder` lock, delete `trash/`.
-
-So a command that claims the same path afterwards starts with an empty directory, and a claim never sees half-deleted files. A jacket that is killed between steps 2 and 3 leaves files in `trash/`, which the next eviction or clean deletes. On Windows a directory with an open file cannot be renamed, so that entry stays and counts as in use.
+Removing an entry takes its lock, renames its directory to `trash/<id>-<n>` and removes the lock file, all under the `folder` lock, and only then deletes `trash/`. A rename within a file system is quick however big the directory is, and whoever claims the same path next starts empty, never seeing a half-deleted one. A file system mounted inside the folder makes the rename fail with a cross-device error, and jacket reports it rather than copying. If jacket is killed before the delete, the next eviction or clean finishes it. On Windows a directory with an open file can't be renamed, so that entry stays and counts as in use.

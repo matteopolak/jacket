@@ -1,15 +1,33 @@
 # Stack traces
 
-While a program runs (under `jaic -interp` or compiled), `context.stack_trace` points at a linked list of `Stack_Trace_Node`s, innermost procedure first. `print_stack_trace`, assertion failures and the memory debugger's leak reports read it.
+While a program runs, interpreted or compiled, `context.stack_trace` points at a linked list of `Stack_Trace_Node`s with the innermost procedure first. `print_stack_trace`, failed assertions and the memory debugger's leak reports all read it.
 
-## Capturing a trace
-
-`pack_stack_trace()` copies the current chain: its own helper frame, then its caller and the caller's ancestors. Inline and `#no_debug` procedures have no frame. With tracing disabled the result is empty. The explicit-node overload copies exactly the chain you pass.
+The list lives on the stack, so to keep a trace past the call you're in, copy it with `pack_stack_trace`:
 
 ```jai
-trace := pack_stack_trace();
-defer free(trace.data);
-// trace[0].info.name is "pack_stack_trace" when tracing is enabled.
+#import "Basic";
+
+where_am_i :: () {
+    trace := pack_stack_trace();
+    defer free(trace.data);
+
+    for trace print("% (line %)\n", it.info.name, it.line_number);
+}
+
+load_level :: () {
+    where_am_i();
+}
+
+main :: () {
+    load_level();
+}
 ```
 
-The copied `next` pointers point into the returned allocation, so the trace stays valid after the captured procedures return; procedure-info records belong to the program. The helper is in `stdlib/Basic/stack-traces.jai` and uses Basic's allocator. Test changes with the real-chain regression in `stack-capture-frame.jai` and the synthetic-chain test in `stdlib/Basic/tests/stack-traces.jai`.
+```text
+pack_stack_trace (line 9)
+where_am_i (line 4)
+load_level (line 11)
+main (line 15)
+```
+
+The first entry is the helper's own frame, with a line number from inside the standard library. The result is one allocation from Basic's allocator, and its `next` pointers point within it, so it stays valid after the procedures in it have returned. Inline and `#no_debug` procedures have no frame, and with stack traces turned off the result is empty. A second overload takes a node and copies exactly the chain that starts there.

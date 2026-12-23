@@ -1,10 +1,8 @@
 # Installing Jacket
 
-Every release contains `jaic`, `jacket`, `jailsp`, `jailint` and `jaifmt` with the standard library, for macOS (arm64, Intel), Linux (x86-64, arm64) and Windows (x86-64, arm64). Each channel below installs those same archives and checks their SHA-256 sums.
+A release is `jaic`, `jacket`, `jailsp`, `jailint` and `jaifmt` with the standard library, built for macOS (arm64 and Intel), Linux (x86-64 and arm64) and Windows (x86-64 and arm64). Every way of installing below ends up with those same archives, their SHA-256 sums checked, so pick whichever suits how you manage your machine.
 
-## Choose a channel
-
-| Channel | Platforms | Command |
+| Channel | Platforms | How |
 | --- | --- | --- |
 | Homebrew | macOS, Linux | `brew install matteopolak/tap/jacket` |
 | Install script | macOS, Linux | `curl -fsSL https://jacket.matteopolak.com/install.sh \| sh` |
@@ -16,17 +14,13 @@ Every release contains `jaic`, `jacket`, `jailsp`, `jailint` and `jaifmt` with t
 | GitHub Actions | CI runners | `uses: matteopolak/setup-jacket@v1` |
 | Archive | all | unpack a release archive and put `jaic` on `PATH` |
 
-The VS Code extension and the Neovim plugin download the toolchain themselves when they find none.
+The VS Code and Neovim plugins download the toolchain themselves if they don't find one.
 
 ## The install script
 
-`install.sh` finds the newest release, checks `SHA256SUMS`, unpacks it to `~/.local/share/jai/<version>` and links the tools into `~/.local/bin`. It removes older versions it installed, and it never overwrites a file in `~/.local/bin` that is not a symlink. Make sure `~/.local/bin` is on your `PATH`.
+`install.sh` takes the newest release, checks it against `SHA256SUMS`, unpacks it into `~/.local/share/jai/<version>` and links the tools into `~/.local/bin`, which needs to be on your `PATH`. It removes older versions that it installed, and leaves alone anything in `~/.local/bin` that isn't a symlink. `JAI_VERSION` picks a particular release, `JAI_INSTALL_DIR` moves the version folders and `JAI_BIN_DIR` the links.
 
-Three environment variables change where it installs: `JAI_VERSION` picks a release, `JAI_INSTALL_DIR` the folder for versions and `JAI_BIN_DIR` the folder for the links.
-
-## The PowerShell script
-
-`install.ps1` works in Windows PowerShell 5.1 and in PowerShell 7. It installs under `%LOCALAPPDATA%\Programs\jai\<version>`, points a `current` junction at it and adds that to your user `PATH`. It needs no administrator rights.
+On Windows, `install.ps1` runs in Windows PowerShell 5.1 or PowerShell 7 and needs no administrator rights. It installs under `%LOCALAPPDATA%\Programs\jai\<version>`, points a `current` junction at that and puts the junction on your user `PATH`.
 
 ## Nix
 
@@ -35,16 +29,14 @@ nix run github:matteopolak/jacket -- hello.jai -interp   # run without installin
 nix develop                                              # a shell to build Jacket itself
 ```
 
-The Nix package has the same layout as the archives, but without the bundled native libraries: those are built from pinned sources that need network access. Libraries a program links come from the Nix store or the system. Programs built with the Nix `jaic` use the store's glibc, so they are not portable to non-Nix systems.
+The Nix package is laid out like the archives but lacks the bundled native libraries, which are built from pinned sources that need the network. Libraries your program links come from the Nix store or the system. A program built by the Nix `jaic` uses the store's glibc, so it won't run on a system without Nix.
 
 ## Updating
 
-`jacket upgrade` replaces an install made from the archives with the newest release. Installs from Homebrew, Scoop, Nix and the editor extensions are updated by their own tools, and `jacket upgrade` names the command. See [upgrading](jacket.md#upgrading) and the [update notice](update-notice.md).
+For an install made from the archives, `jacket upgrade` replaces it with the newest release. Homebrew, Scoop, Nix and the editor plugins update what they installed, and `jacket upgrade` tells you which command to use ([upgrading](jacket.md#upgrading), [update notice](update-notice.md)).
 
 ## Building from source
 
-`cargo build -p jaic-cli -p jai-language-server -p jailint --release --locked` builds the compiler and tools with LLVM 23. The [development guide](../maintainers/tools/development.md) lists the rest.
+With LLVM 23 installed, `cargo build -p jaic-cli -p jai-language-server -p jailint --release --locked` builds the compiler and tools. The [development guide](../maintainers/tools/development.md) covers the rest.
 
-## What you need besides Jacket
-
-Native builds need a linker and the system libraries, which most development machines already have. [Prerequisites](prerequisites.md) lists what each command needs and the message it prints when something is missing.
+Native builds of your own programs also need a linker and the system's libraries, which a development machine usually has. [Prerequisites](prerequisites.md) says what each command needs.

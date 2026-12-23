@@ -1,6 +1,6 @@
 # jaifmt (Jai formatter)
 
-`jaifmt` formats Jai source. It is written in Jai. The output depends on the input's tokens, comments and blank lines, not on its spacing. Lines are never re-wrapped; a trailing comma steers lists (see [Lists](#lists)). If the output's token stream would differ from the input's, `jaifmt` refuses to write it, so formatting can't change what a program means.
+`jaifmt` formats Jai source, and is itself written in Jai. What it prints depends on your tokens, comments and blank lines, not on how you spaced them. It never re-wraps a line, and you steer how a list is laid out with a trailing comma (see [Lists](#lists)). If the output wouldn't lex to the same tokens as the input, `jaifmt` refuses to write it, so formatting can't change what a program means.
 
 ## Formatting files
 
@@ -13,7 +13,7 @@ target/jaifmt --stdin < in.jai > out.jai   # editors
 target/jaifmt --stdin --range 120:240 < in.jai > out.jai   # only the statements bytes 120..240 touch
 ```
 
-`jacket fmt` runs `jaifmt` with the arguments as written.
+`jacket fmt` runs `jaifmt` with your arguments as you wrote them.
 
 Paths are files or directories. A directory is searched for `*.jai`, skipping dot-directories and symlinks. With no path, `jaifmt` formats the directory of the `jacket.toml` nearest to the working directory, or the working directory if there is none. Flags are declared at the top of `jaifmt/main.jai` and parsed by [`Extensions/Args`](../extensions/args.md).
 
@@ -24,7 +24,7 @@ For each file, `jaifmt`:
 3. Reads the `[format]` and `[doc.format]` schemas.
 4. Drops the file if an `ignore` pattern matches it.
 
-`--no-config` skips the file. `--set KEY=VALUE` overrides one key.
+`--no-config` skips the file, and `-h` lists every flag. `--set KEY=VALUE` overrides one key.
 
 Exit status:
 
@@ -72,19 +72,19 @@ Settings are the `[format]` and `[doc.format]` tables of the nearest `jacket.tom
 ```toml
 [format]
 indent-width = 4          # 1-16
-case-indent = 4           # default indent_width
-case-body-indent = 4      # default indent_width
+case-indent = 4           # default indent-width
+case-body-indent = 4      # default indent-width
 max-blank-lines = 2
 max-width = 100           # joined lists must fit; --verbose reports longer lines
 brace-style = "same_line" # or "preserve"
 blank-lines-between-items = true
-blank-line-after-declarations = false   # plus blank_lines_around_blocks, blank_line_between_cases,
-                                        # blank_line_before_comments, blank_line_after_guards, blank_line_before_return
+blank-line-after-declarations = false   # plus blank-lines-around-blocks, blank-line-between-cases,
+                                        # blank-line-before-comments, blank-line-after-guards, blank-line-before-return
 format-doc-examples = true              # format the jai blocks in // comments
 ignore = ["tests/corpus/**", "generated/*.jai"]   # globs relative to the file
 
 # Overrides for the examples in doc comments only; any [format] key but ignore and
-# format_doc_examples. A key left out is inherited from [format].
+# format-doc-examples. A key left out is inherited from [format].
 [doc.format]
 blank-line-after-declarations = false
 ```
@@ -96,7 +96,7 @@ Ignore globs follow the same rules as lint paths ([jailint](jailint.md#configuri
 ### What the formatter changes
 
 - **Lines.** Non-empty `{ ... }` bodies go on their own lines. `brace-style = "same_line"` joins a lone `{` to its header. `;`-separated statements are split. Lists follow their trailing comma (see [Lists](#lists)). Kept as written: braceless bodies, continued expressions and trailing comments.
-- **Blank lines.** Trailing whitespace is removed, runs are capped at `max-blank-lines`, and the file ends with one newline. Blank lines are only added where a break already exists, and never removed. `blank-lines-between-items` (default on) separates file-level items. The `blank_line_*` options are opt-in.
+- **Blank lines.** Trailing whitespace is removed, runs are capped at `max-blank-lines`, and the file ends with one newline. Blank lines are only added where a break already exists, and never removed. `blank-lines-between-items` (default on) separates file-level items. The `blank-line-*` options are opt-in.
 - **Indentation** follows bracket nesting. Continuation lines keep their offset from the bracket or statement start.
 - **Spacing** is none or one space, with no alignment. It follows the dominant style of `stdlib/`.
 - **Left verbatim:** strings, here-strings, `#asm { }` bodies, and everything between `// jaifmt: off` and `// jaifmt: on`.
@@ -105,7 +105,7 @@ Ignore globs follow the same rules as lint paths ([jailint](jailint.md#configuri
 - **Safety check.** The output is re-lexed and must have the same tokens, comments, and line breaks before the same tokens (the parser is line-sensitive in a few places). On a mismatch the file is left unchanged, the exit status is 2, and the message names the token.
 - **Nesting limit.** Input with more than 1000 open brackets is refused before planning. The compiler refuses the same depth.
 
-Layout-sensitive files: add them to `ignore` or wrap them in `// jaifmt: off` and `// jaifmt: on`.
+For a file whose layout matters, add it to `ignore` or wrap the part in `// jaifmt: off` and `// jaifmt: on`.
 
 ### TOML validation
 
@@ -134,7 +134,7 @@ formatted, error := format_source(source, config);   // free `formatted`; on fai
 
   ```sh
   jaic jaifmt/wasm.jai -os wasm -O2 -no_debug_info -exe jaifmt.wasm
-  node --no-warnings tools/wasi_run.ts jaifmt.wasm --config-text $'[format]\nindent_width = 2' < in.jai
+  node --no-warnings tools/wasi_run.ts jaifmt.wasm --config-text $'[format]\nindent-width = 2' < in.jai
   ```
 
   It is much faster than the engine path but needs Memory64 (Chrome 133, Firefox 134, node 24, not Safari). Pages fall back to the engine otherwise. The wasm build formats one input from standard input and uses no threads.

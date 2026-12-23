@@ -1,29 +1,23 @@
 # Community chat
 
-The project chat is a Zulip organization at https://jacket.zulipchat.com. Anyone can sign up at `/register/`.
+The project talks on Zulip, at https://jacket.zulipchat.com, and anyone can sign up at `/register/`.
 
 ## Channels
 
-- `announcements`: release posts. Only admins post.
-- `help`, `compiler`, `stdlib`, `tools`, `playground`, `show-and-tell`, `off-topic`: open to everyone.
-- `test`: where the release bot posts previews.
-
-Only admins create channels, bots and custom emoji.
+`announcements` carries the release posts and only admins can post there. `help`, `compiler`, `stdlib`, `tools`, `playground`, `show-and-tell` and `off-topic` are open to everyone, and `test` is where the release bot posts previews. Creating channels, bots and custom emoji is left to admins.
 
 ## Code blocks
 
-The default code-block language is `jai`. Zulip's code playgrounds for `jai` and `jacket` add a button that opens `https://jacket.matteopolak.com/playground?code={code}`. The playground reads the raw `?code=` query and opens it as `main.jai`.
+A code block with no language is taken to be `jai`. The code playgrounds set up for `jai` and `jacket` blocks add a button that opens `https://jacket.matteopolak.com/playground?code={code}`, and the playground opens what it finds in `?code=` as `main.jai`.
 
 ## Release announcements
 
-Each stable release is posted once to `announcements`, under the topic "Releases". The post holds the release notes, with repository links rewritten to the tagged tree, and a collapsed "Downloads" list of every asset with its size.
+Every stable release is posted to `announcements` once, under the topic "Releases": the release notes, with their links into the repository rewritten to the tagged tree, and a collapsed "Downloads" list of every asset and its size.
 
-To preview the post for a past release without publishing anything, run the workflow by hand: Actions, "announce release on Zulip", with a tag. It posts to `test` by default.
-
-To print the message locally:
+To see what the post for a past release would look like without announcing anything, run the "announce release on Zulip" workflow by hand from the Actions tab with a tag, and it posts to `test`. The same message can be printed locally:
 
 ```sh
 GITHUB_REPOSITORY=matteopolak/jacket tools/ci/announce_release.py --tag v0.33.0 --dry-run
 ```
 
-After editing a release's notes, run the same workflow with `channel` set to `announcements` and `update` ticked. It finds the bot's earlier post for that tag in the topic and rewrites it.
+If you edit a release's notes after it was announced, run the workflow again with `channel` set to `announcements` and `update` ticked, and it rewrites the bot's earlier post for that tag instead of adding another.

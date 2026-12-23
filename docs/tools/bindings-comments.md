@@ -1,17 +1,17 @@
 # Comments in the bound C headers
 
-`Bindings_Generator` copies the comment above a C declaration (or after a member) into the Jai declaration as a doc comment ([doc comments](doc-comments.md)). This page lists the comment styles the bound headers use, how often each occurs, and what the generator writes for each. The rules are one transform, `ge_comment_text` in `stdlib/internal/developer-tools/generator-comment-markdown.jai`, with no per-library switch.
+`Bindings_Generator` turns the comment above a C declaration, or after a member, into a [doc comment](doc-comments.md) on the Jai one. Headers write comments in many styles, and this page lists the ones the bound headers use, how common each is and what the generator writes for it. All of it is one transform, `ge_comment_text` in `stdlib/internal/developer-tools/generator-comment-markdown.jai`, with no per-library switch.
 
 ## Counting
 
-`tools/bindings/generator/comment_survey.py` reads the headers that `tools/bindings/sources.py fetch` puts in `.work/bindings`, plus the x64 Debian sysroot for POSIX and Linux, and counts the comments of each library and the styles in them.
+The counts come from `tools/bindings/generator/comment_survey.py`, which reads the headers `tools/bindings/sources.py fetch` puts in `.work/bindings`, plus the x64 Debian sysroot for POSIX and Linux:
 
 ```sh
 python3 tools/bindings/sources.py fetch
 python3 tools/bindings/generator/comment_survey.py SDL2 Vulkan
 ```
 
-It counts every comment of every header of the library, not only those above a bound declaration, so license blocks and file banners weigh more than they do in the output. A count is the number of comments with the feature, so one comment with three `\param` lines counts once.
+It counts every comment in every header, not only those above a bound declaration, so licence blocks and file banners weigh more here than in the output. A count is of comments with a feature, so one with three `\param` lines counts once.
 
 | Library | Headers | Comments | Main style |
 | --- | --- | --- | --- |
@@ -42,11 +42,11 @@ It counts every comment of every header of the library, not only those above a b
 | `///`, `//!` | rpmalloc (`//!` 78), stb (11), MinGW (5) | 94 |
 | `///<`, `//!<`, `/**<`, `/*!<` after a member | SDL3 1578, SDL2 691, X11 216, libevdev 22, lz4 7 | about 2,500 |
 
-A leading `*` column is on 2544 SDL3 comments, 3655 POSIX and Linux ones and 8469 MinGW ones. The generator takes the marker, the column and the closing `*/` off before it reads the text.
+2544 SDL3 comments have a leading `*` column, as do 3655 from POSIX and Linux and 8469 from MinGW. The generator removes it, the marker and the closing `*/` before reading the text.
 
 ### Doxygen
 
-Counts are comments with the tag; the tag is written with `\` or `@`.
+A tag may be written with `\` or `@`, and counts are of comments that have it.
 
 | Tag | SDL3 | SDL2 | libevdev | FreeType | Others |
 | --- | --- | --- | --- | --- | --- |
@@ -66,7 +66,7 @@ Counts are comments with the tag; the tag is written with `\` or `@`.
 | `retval` | | | 4 | | glibc 1 |
 | `warning` | none in any bound header | | | | |
 
-HTML in comments is rare: `<b>`, `<tt>` and `<code>` occur in libevdev (4) and glibc (1), `<pre>` and `<table>` twice in SDL3. `\li`, `\par`, `\todo`, `\bug` and `\verbatim` do not occur.
+HTML is rare: `<b>`, `<tt>` and `<code>` turn up in libevdev (4) and glibc (1), and `<pre>` and `<table>` twice in SDL3. `\li`, `\par`, `\todo`, `\bug` and `\verbatim` don't turn up at all.
 
 ```c
 /**
@@ -85,11 +85,11 @@ HTML in comments is rare: `<b>`, `<tt>` and `<code>` occur in libevdev (4) and g
 
 ### Wiki-style Markdown (SDL3, SDL2)
 
-SDL writes its comments for a wiki that reads Markdown: backticks (619 comments), `- ` lists (273), headings such as `# CategoryVideo` (59), fenced code (72), `**bold**` (51), links `[text](url)` (27) and four-space indented code (1121). The first paragraph is the summary; there is no `\brief`. A wrapped list item continues on the next line, indented two spaces.
+SDL writes its comments for a wiki that reads Markdown, so they have backticks (619 comments), `- ` lists (273), headings such as `# CategoryVideo` (59), fenced code (72), `**bold**` (51), `[text](url)` links (27) and four-space indented code (1121). There's no `\brief`, the first paragraph being the summary, and a wrapped list item continues on the next line indented two spaces.
 
 ### Spec style (Vulkan)
 
-`vulkan_core.h` has no prose for functions or structs. 519 of its 521 comments are one `//` line, and 443 of those are `// VK_X is a preprocessor guard. Do not pass it to API calls.` above the macro `VK_X`. The others name a version (`// Vulkan 1.1 version number`) or trail a macro on its line.
+`vulkan_core.h` has no prose for its functions or structs. 519 of its 521 comments are a single `//` line, 443 of them `// VK_X is a preprocessor guard. Do not pass it to API calls.` above the macro `VK_X`, and the rest name a version (`// Vulkan 1.1 version number`) or follow a macro on its line.
 
 ### Docmaker (FreeType)
 
@@ -114,7 +114,7 @@ SDL writes its comments for a wiki that reads Markdown: backticks (619 comments)
  */
 ```
 
-Tags end in a colon (`@description:`), arguments are `name ::` entries under `@input:` and `@output:`, and a reference to a name is `@Name` inside a sentence. A box of `*` surrounds it. 619 comments use a tag.
+Here tags end in a colon (`@description:`), arguments are `name ::` entries under `@input:` and `@output:`, a name is referred to as `@Name` mid-sentence and a box of `*` surrounds the whole. 619 comments use a tag.
 
 ### Kernel-doc, LZ4 and other tag styles
 
@@ -221,14 +221,14 @@ SDL3, as written in `SDL_video.h` and as the generator writes it (the test in `s
 
 ## Limits
 
-- A link names a type, a procedure or a macro the output binds (`[SDL_Window]`, `[VK_X]`); a macro named in the comment of an enum's value, and an enum value anywhere, is code, because a file written for one system names values that another system's file does not. A comment never links to the declaration it is above: that name is code. A name the output does not bind, such as a macro whose value the generator cannot express, is code too.
-- A comment that is not written for a declaration (a file banner between declarations) is not read at all: libclang attaches a comment to the declaration that follows it.
-- A list written in running text without markers is prose: `destination must contain enough space ...` stays a paragraph.
-- Text in a language other than English, ASCII tables and diagrams outside an indented block are kept as text and wrapped like prose.
+- Only types, procedures and macros that the output binds become links (`[SDL_Window]`, `[VK_X]`). A macro named in an enum value's comment, and an enum value anywhere, is code, since a file written for one system names values that another system's file lacks. The declaration a comment sits above is code too, as is any name the output doesn't bind, such as a macro whose value the generator can't express.
+- A comment that isn't about a declaration, such as a banner between two, can't be told apart, because libclang attaches each comment to the declaration after it.
+- A list written in running text without markers stays a paragraph, as in `destination must contain enough space ...`.
+- Other languages, ASCII tables and diagrams outside an indented block are kept and wrapped like prose.
 
 ## Doxygen commands
 
-Every command of Doxygen's command reference, and what a header comment that uses it becomes. A command written with `@` instead of `\` is the same. A command in the middle of a sentence is a word of it (`will @return a pointer`).
+This covers every command in Doxygen's command reference. `@` works like `\`, and a command in the middle of a sentence is just a word of it (`will @return a pointer`).
 
 | Commands | Result |
 | --- | --- |
@@ -249,16 +249,16 @@ Every command of Doxygen's command reference, and what a header comment that use
 | `\startuml`, `\dot`, `\msc`, `\mermaid`, `\htmlonly` and the other `\...only` blocks, `\image`, `\xrefitem`, `\f$`, `\emoji`, `\cite`, `\n` | as in the table above |
 | `\file`, `\author`, `\authors`, `\date`, `\version`, `\copyright`, `\fn`, `\var`, `\typedef`, `\def`, `\struct`, `\union`, `\enum`, `\class`, `\namespace`, `\interface`, `\protocol`, `\category`, `\concept`, `\package`, `\property`, `\page`, `\mainpage`, `\section`, `\subsection`, `\example` | the paragraph is dropped |
 
-None of the include, diagram, format-only, `\image`, `\xrefitem`, formula, `\emoji` and `\cite` commands occur in the bound headers. They are handled because Doxygen defines them and a header that follows its reference may use them; an unknown command keeps its words.
+The bound headers use none of the include, diagram, format-only, `\image`, `\xrefitem`, formula, `\emoji` or `\cite` commands. They're handled because a header following Doxygen's reference might, and an unknown command keeps its words.
 
 ## Style guides
 
-Checked against Doxygen's "Documenting the code" chapter and command reference, the Google C++ style guide's comment section and LLVM's coding standards on comments.
+The rules were checked against Doxygen's "Documenting the code" chapter and command reference, the comment section of Google's C++ style guide and LLVM's coding standards.
 
 - **Doxygen.** `/** */`, `/*! */`, `///` and `//!` open a comment block. `///<`, `//!<`, `/**<` and `/*!<` document the member before them, and so does a comment after a parameter (`int v /**< [in] text */`). A `///@{` group and `\name` are dropped. The commands are in the tables above; the ones that include a file, draw a graph or write for one output format have no place in a Jai doc and are dropped.
 - **Google C++.** Comments are `//` or `/* */`. An example is written under a line that ends in a colon, indented, with no empty line before it: that is a fence. `TODO(name): text` and `Deprecated: text` are labelled paragraphs. Argument names in backticks stay as they are.
 - **LLVM.** The `//===---===//` file header carries the license and is dropped, as is the `llvm-c` `|*` box. `\p` is code, `\param [out] name` and `\returns` are list items and `Returns`, and a `\code` example indented three spaces is a fence with no indentation.
 
-## Not regenerated
+## Regeneration
 
-`lz4`, `xxHash`, `stb_image`, `stb_image_write`, `stb_image_resize`, `stb_vorbis`, `WebGPU` and `Linux` were regenerated. The other bindings read headers the build environment could not download, so they keep the comments of the last run; the next `generate.py` run changes them as the tables above say.
+`lz4`, `xxHash`, `stb_image`, `stb_image_write`, `stb_image_resize`, `stb_vorbis`, `WebGPU` and `Linux` have been regenerated with these rules. The other bindings read headers that couldn't be downloaded at the time, so they keep the comments of their last run until `generate.py` runs again.
