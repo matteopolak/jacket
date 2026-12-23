@@ -1316,3 +1316,22 @@ fn new_syntax_nodes_carry_their_kind() {
         "{stderr}"
     );
 }
+
+/// `-check_unused_in` reaches declarations of no module, the compiler's own among them.
+#[test]
+fn check_unused_in_names_a_folder_of_sources() {
+    let dir = test_support::TempDir::new("cli-check-unused-in");
+
+    std::fs::write(dir.join("a.jai"), "main :: () {}\n").unwrap();
+    let output = test_support::jaic!()
+        .args(["-check", "-check_unused_in", ".", "a.jai"])
+        .current_dir(&*dir)
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}

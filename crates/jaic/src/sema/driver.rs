@@ -723,9 +723,11 @@ impl Compiler {
     fn is_checked_whole(&self, module: ModuleId) -> bool {
         Some(module) == self.ns.main_module
             || self.options.check_unused_in().is_some_and(|dir| {
-                self.ns.modules[module.0 as usize]
-                    .path
-                    .as_ref()
+                // The compiler's own declarations are in no module.
+                self.ns
+                    .modules
+                    .get(module.0 as usize)
+                    .and_then(|m| m.path.as_ref())
                     .is_some_and(|path| path.starts_with(dir))
             })
     }
