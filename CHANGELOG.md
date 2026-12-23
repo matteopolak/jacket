@@ -128,6 +128,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 - `return 1, b = 2;` works when the first result has no name.
 - A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.
+- Hover keeps a parameter's size after an edit to the polymorphic struct it uses.
 - A macro's `return` that leaves out a result is an error, instead of returning garbage.
 - A macro's named results can be assigned in its body, as a procedure's can.
 - A pinned library's second module (`Vulkan/No_Prototypes`) uses the pinned version too.

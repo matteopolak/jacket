@@ -1,10 +1,10 @@
 //! Which structs a declaration made, so an edit finds the ones it makes again.
 use crate::ast;
-use crate::fxhash::HashMap;
+use crate::fxhash::{HashMap, HashSet};
 use crate::sema::scope::{EntityId, EntityKind, EntityState, Resolved};
 use crate::sema::{Compiler, Value};
 use crate::source::Span;
-use crate::types::{StructId, TypeKind};
+use crate::types::{StructId, TypeId, TypeKind};
 
 impl Compiler {
     /// The entity of `made` that declares struct `s`, or the struct it is written inside (the
@@ -41,7 +41,7 @@ impl Compiler {
     /// Takes the instances of polymorphic structs made for the type `id` declares (`Help(Cli)`
     /// for `Cli`) out of the compile's tables, and those made with them, and returns their
     /// structs. They are keyed by the type, so nothing asks for them again, and what laying them
-    /// out recorded is not what a fresh check leaves.
+    /// out, or binding their parameters, recorded is not what a fresh check leaves.
     pub(super) fn ide_forget_instances_made_for(&mut self, id: EntityId) -> Vec<StructId> {
         let EntityState::Done(Resolved::Const {
             value: Value::Type(t),
@@ -51,6 +51,7 @@ impl Compiler {
             return Vec::new();
         };
         let mut gone = vec![t];
+        let mut instances = Vec::new();
         let mut structs = Vec::new();
 
         for at in 0.. {
@@ -69,6 +70,7 @@ impl Compiler {
                 for (key, instance) in keys {
                     ps.instances.remove(&key);
                     gone.push(instance);
+                    instances.push(instance);
 
                     if let TypeKind::Struct(s) = *self.ty.types.kind(instance) {
                         structs.push(s);
@@ -77,7 +79,28 @@ impl Compiler {
             }
         }
 
+        self.ide_forget_references_to_members(&instances);
         structs
+    }
+
+    /// Takes back the references to what the scopes of `types` declare (the parameters and
+    /// constants of an instance that is gone), whoever recorded them: binding the parameters is
+    /// recorded for all instances of a polymorphic struct together.
+    fn ide_forget_references_to_members(&mut self, types: &[TypeId]) {
+        let members: HashSet<EntityId> = types
+            .iter()
+            .flat_map(|&t| self.struct_scopes_of(t))
+            .flat_map(|scope| self.scope_all_names(scope).values())
+            .flat_map(|ids| ids.iter().copied())
+            .collect();
+
+        if members.is_empty() {
+            return;
+        }
+
+        if let Some(facts) = self.ed.facts_mut() {
+            facts.retract_references_to(&members);
+        }
     }
 
     /// The structs written inside `span`: the one a declaration makes and those it makes of its
