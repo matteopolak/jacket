@@ -404,3 +404,52 @@ fn as_the_default_a_build_option_direct_honours_stays_direct() {
 
     assert_eq!(line, "direct");
 }
+
+/// Every parameter of a procedure is in a wasm build's debug information: those passed by
+/// reference (a string, a struct, an array) as much as those passed by value.
+#[test]
+fn wasm_debug_information_describes_every_parameter() {
+    if !["wasm32-unknown-wasi", "wasm64-unknown-wasi"]
+        .into_iter()
+        .all(test_support::toolchain::buildable)
+    {
+        return;
+    }
+
+    let dir = TempDir::new("direct-wasm-parameters");
+    let source = dir.write(
+        "p.jai",
+        "#import \"Basic\";\n\
+         Big :: struct { a, b, c: int; }\n\
+         take :: (name: string, big: Big, n: int, pair: [2] int) -> int {\n\
+             return name.count + big.a + n + pair[1];\n\
+         }\n\
+         main :: () { print(\"%\\n\", take(\"hi\", .{1, 2, 3}, 4, .[5, 6])); }\n",
+    );
+    let dwarfdump = test_support::toolchain::llvm_tool("llvm-dwarfdump")
+        .unwrap_or_else(|missing| panic!("{missing}"));
+
+    for target in ["wasm32-unknown-wasi", "wasm64-unknown-wasi"] {
+        let module = dir.path().join("p.wasm");
+
+        test_support::process::checked(
+            test_support::jaic!()
+                .args(["-backend", "direct", "-quiet", "-target", target, "-exe"])
+                .arg(&module)
+                .arg(&source),
+        );
+
+        let dump = test_support::process::checked(
+            std::process::Command::new(&dwarfdump)
+                .args(["--name=take", "--show-children"])
+                .arg(&module),
+        );
+        let parameters: Vec<&str> = dump
+            .split("DW_TAG_")
+            .filter(|die| die.starts_with("formal_parameter"))
+            .filter_map(|die| die.split("DW_AT_name\t(\"").nth(1)?.split('"').next())
+            .collect();
+
+        assert_eq!(parameters, ["name", "big", "n", "pair"], "{target}: {dump}");
+    }
+}

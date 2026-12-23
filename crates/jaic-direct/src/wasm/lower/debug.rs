@@ -3,13 +3,13 @@
 //! variable lives in the frame, and the local holding the frame's base (`DW_AT_frame_base` is
 //! that local, as `DW_OP_WASM_location`).
 //!
-//! A variable is a slot (at its frame offset), or a parameter whose value is its address (an
+//! A variable is a slot (at its frame offset), or lies at a constant offset from a parameter (an
 //! aggregate passed by pointer): that address is stored in a frame cell in the prologue, which
 //! the record names with "holds its address". Other variables have no home and are left out.
-use jaic::ir::{Func, Inst, SlotId};
+use jaic::ir::{Func, Inst, SlotId, Val};
 use jaic_object::WasmTy;
 
-use super::Lower;
+use super::{Lower, int_ops};
 use crate::wasm::emit::{Emit, Mem};
 
 /// Where a named variable lives.
@@ -27,8 +27,17 @@ pub(super) struct State {
     /// (code offset, index into `locs`) of each `Inst::Loc`.
     lines: Vec<(u32, u32)>,
     homes: Vec<Home>,
-    /// (parameter, frame offset) of each address a variable's parameter holds.
-    cells: Vec<(u32, u64)>,
+    /// The cells of the variables reached through a parameter.
+    cells: Vec<Cell>,
+}
+
+/// A frame cell holding the address of a variable: `param` plus `add`.
+#[derive(Clone, Copy)]
+struct Cell {
+    param: u32,
+    add: i64,
+    /// The cell's frame offset.
+    at: u64,
 }
 
 /// The debug record parts of a lowered function, in body offsets.
@@ -79,11 +88,17 @@ impl State {
 
                 let home = match slot_of.binary_search_by_key(&var.addr.0, |s| s.0) {
                     Ok(at) => Home::Slot(slot_of[at].1),
-                    Err(_) if var.addr.0 < params => {
-                        cells.push((var.addr.0, 0));
-                        Home::Cell(cells.len() - 1)
-                    }
-                    Err(_) => Home::None,
+                    Err(_) => match from_param(original, var.addr, params) {
+                        Some((param, add)) => {
+                            cells.push(Cell {
+                                param,
+                                add,
+                                at: 0,
+                            });
+                            Home::Cell(cells.len() - 1)
+                        }
+                        None => Home::None,
+                    },
                 };
 
                 homes.push(home);
@@ -99,6 +114,42 @@ impl State {
     }
 }
 
+/// `addr` as a parameter and a constant offset from it, when it is one.
+fn from_param(func: &Func, addr: Val, params: u32) -> Option<(u32, i64)> {
+    let def = |v: Val| {
+        func.blocks.iter().flat_map(|b| &b.insts).find(|i| match i {
+            Inst::PtrAdd {
+                dst, ..
+            }
+            | Inst::IConst {
+                dst, ..
+            } => *dst == v,
+            _ => false,
+        })
+    };
+
+    if addr.0 < params {
+        return Some((addr.0, 0));
+    }
+
+    let Some(&Inst::PtrAdd {
+        base,
+        offset,
+        ..
+    }) = def(addr)
+    else {
+        return None;
+    };
+    let Some(&Inst::IConst {
+        value, ..
+    }) = def(offset)
+    else {
+        return None;
+    };
+
+    (base.0 < params).then_some((base.0, value as i64))
+}
+
 impl<E: Emit> Lower<'_, '_, E> {
     /// Reserves the frame cells from `off` on; returns the offset after them.
     pub(super) fn debug_cells(&mut self, mut off: u64) -> u64 {
@@ -111,7 +162,7 @@ impl<E: Emit> Lower<'_, '_, E> {
         if let Some(state) = &mut self.debug {
             for cell in &mut state.cells {
                 off = off.next_multiple_of(8);
-                cell.1 = off;
+                cell.at = off;
                 off += size;
             }
         }
@@ -131,12 +182,18 @@ impl<E: Emit> Lower<'_, '_, E> {
             Mem::I32Store
         };
 
-        for (param, off) in cells {
-            let local = self.s.info[param as usize].local;
+        for cell in cells {
+            let local = self.s.info[cell.param as usize].local;
 
             self.e.local_get(self.fp);
             self.e.local_get(local);
-            self.e.mem(store, off);
+
+            if cell.add != 0 {
+                self.ptr_const(cell.add);
+                self.e.op(int_ops(self.ptr).add);
+            }
+
+            self.e.mem(store, cell.at);
         }
     }
 
@@ -185,7 +242,7 @@ impl<E: Emit> Lower<'_, '_, E> {
             .iter()
             .map(|h| match *h {
                 Home::Slot(s) => Some((self.s.slot_off[s.0 as usize] as i64, false)),
-                Home::Cell(c) => Some((state.cells[c].1 as i64, true)),
+                Home::Cell(c) => Some((state.cells[c].at as i64, true)),
                 Home::None => None,
             })
             .collect();
