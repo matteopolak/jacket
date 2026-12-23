@@ -6,7 +6,7 @@ The examples on this page come from [a small lending library](../examples/postgr
 
 ## The database you compile against
 
-Give the compiler a server in `DATABASE_URL`, or in `JACKET_DATABASE_URL` if `DATABASE_URL` already means something else to you, the second one winning when both are set. When the environment has neither, the same two names are read from a `.env` file in the project root, which is the nearest folder above the source file that has a `jacket.toml` or a `db` folder.
+Give the compiler a server in `DATABASE_URL`, or in `JACKET_DATABASE_URL` if `DATABASE_URL` already means something else to you. `JACKET_DATABASE_URL` wins when both are set. When the environment has neither, the same two names are read from a `.env` file in the project root, which is the nearest folder above the source file that has a `jacket.toml` or a `db` folder.
 
 If the project has [migrations](migrations.md), queries aren't checked against the tables that happen to be in the database you named. Jacket builds a database of its own from the files in `db/migrations`, called `jacket_` and a hash, and checks against that, so the result is the same on your machine and your colleague's however far either development database has drifted. The role in the URL needs `CREATEDB` for this. A migration you're still editing doesn't cost a database each time: until the files have been unchanged for two seconds, the newer ones run on top of the last database built, inside a transaction that's rolled back, and only the three newest databases are kept. Without migrations the database in the URL is used as it is, and with no server at all you can have Jacket run a [private one](managed.md).
 
@@ -205,15 +205,15 @@ jaic "$tool" -interp -- check --build "jacket check"
 
 ## Settings
 
-| Variable | Effect |
+| Variable | What it sets |
 | --- | --- |
-| `JACKET_DATABASE_URL`, `DATABASE_URL` | the server to describe queries with |
-| `JACKET_PG_MANAGED=1` | with no URL, use a [managed server](managed.md); `[postgres] managed = true` in `jacket.toml` does the same |
-| `JACKET_PG_MANAGED_VERSION`, `JACKET_PG_MANAGED_CACHE` | which release it runs, and where it's kept |
-| `JACKET_PG_OFFLINE=1` | never connect |
-| `JACKET_PG_SEARCH_PATH` | the `search_path` to describe under |
-| `JACKET_PG_ROOT` | the project root, instead of the one found from the source file |
-| `JACKET_PG_CHECK` | record the queries a build compiles |
+| `JACKET_DATABASE_URL`, `DATABASE_URL` | the server that queries are described with |
+| `JACKET_PG_MANAGED=1` | the use of a [managed server](managed.md) when there is no URL, as `[postgres] managed = true` in `jacket.toml` does |
+| `JACKET_PG_MANAGED_VERSION`, `JACKET_PG_MANAGED_CACHE` | the release the managed server runs, and where it's kept |
+| `JACKET_PG_OFFLINE=1` | building without ever connecting |
+| `JACKET_PG_SEARCH_PATH` | the `search_path` that queries are described under |
+| `JACKET_PG_ROOT` | the project root, in place of the one found from the source file |
+| `JACKET_PG_CHECK` | the recording of the queries a build compiles |
 | `JACKET_PG_BUILD_DELAY_MS` | how many milliseconds migrations must be unchanged before a database is built from them (2000) |
 
 Folder names and the oldest server you support are module parameters:
