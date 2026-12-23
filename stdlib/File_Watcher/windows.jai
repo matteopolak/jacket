@@ -106,7 +106,7 @@ backend_add_directory :: (watcher: *$T/File_Watcher, state: *State, path: string
     for *byte: absolute if byte.* == #char "\\" byte.* = #char "/";
     for existing: watcher.directories if existing.path == absolute return true;
 
-    native := Text.to_utf16(absolute);
+    native := Text.utf16_path(absolute);
     if !native return false;
 
     defer B.free(native);

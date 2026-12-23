@@ -657,7 +657,8 @@ sys_make_link :: (path: string, target: string) -> Fs_Failure {
 
     defer free(name);
 
-    destination := wide(text);
+    // The link's text is stored as written: a relative one stays relative.
+    destination := ifx text.count then Text.to_utf16(text) else null;
 
     if !destination return invalid_path(target);
 

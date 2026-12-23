@@ -20,7 +20,7 @@ file_exists :: (file_path: string) -> bool {
 // UTF-8) gives `(false, false)`, so `success` tells a file from nothing at all.
 // Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:04:12], [@jblow-stream-2023-07-12-fix-compiler-bug-then-ship, 1:51:04], [@jblow-stream-2021-03-21-programming-smaller-compiler-fixes-just-hanging, 1:05:55]
 is_directory :: (path: string) -> bool, success: bool {
-    name := Text.to_utf16(path);
+    name := Text.utf16_path(path);
     if !name return false, false;
 
     defer free(name);
@@ -35,7 +35,7 @@ is_directory :: (path: string) -> bool, success: bool {
 // resolution (100 ns ticks); compare two with `compare_apollo_times`.
 // Sources: [@jblow-stream-2025-04-06-delivering-value-playtesters, 0:15:36], [@jblow-stream-2023-07-12-fix-compiler-bug-then-ship, 2:00:11], [@jblow-stream-2022-03-18-undo-situation, 2:27:12]
 file_modtime_and_size :: (file_path: string) -> (modtime: Apollo_Time, size: s64, success: bool) {
-    name := Text.to_utf16(file_path);
+    name := Text.utf16_path(file_path);
     if !name return APOLLO_TIME_INVALID, 0, false;
 
     defer free(name);
@@ -73,11 +73,11 @@ file_modtime :: (file_path: string) -> (modtime: Apollo_Time, success: bool) {
 // `context.logger` when `silent` is `false`.
 // Sources: [@jblow-stream-2025-04-24-late-night-codeimprovementing, 0:00:00], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 2:36:09], [@jblow-stream-2022-07-31-value-go-brrrrrrr, 0:13:52]
 copy_file :: (source: string, dest: string, silent := true) -> bool {
-    from := Text.to_utf16(source);
+    from := Text.utf16_path(source);
     if !from return false;
 
     defer free(from);
-    to := Text.to_utf16(dest);
+    to := Text.utf16_path(dest);
     if !to return false;
 
     defer free(to);
@@ -92,11 +92,11 @@ copy_file :: (source: string, dest: string, silent := true) -> bool {
 // to a second file in the same folder and move it over the old one.
 // Sources: [@jblow-stream-2023-07-12-fix-compiler-bug-then-ship, 2:00:11], [@jblow-stream-2022-03-15-woke-up-way-too-early, 0:20:21], [@creikey/fastcord, src/discord/cookies.jai:243]
 atomic_file_replace_or_just_rename_if_destination_file_does_not_exist :: (old_filename: string, new_filename: string) -> bool {
-    from := Text.to_utf16(old_filename);
+    from := Text.utf16_path(old_filename);
     if !from return false;
 
     defer free(from);
-    to := Text.to_utf16(new_filename);
+    to := Text.utf16_path(new_filename);
     if !to return false;
 
     defer free(to);
@@ -228,7 +228,7 @@ directory_identity :: (path: string) -> Windows_Api.FILE_ID_INFO, bool {
     directory, exists := is_directory(path);
     if !directory || !exists return .{}, false;
 
-    name := Text.to_utf16(path);
+    name := Text.utf16_path(path);
     if !name return .{}, false;
 
     defer free(name);
@@ -253,7 +253,7 @@ walk_directory :: (path: string, recursive: bool, user_data: $T, proc: (info: *F
     pattern := S.path_join(path, "*");
 
     defer free(pattern);
-    name := Text.to_utf16(pattern);
+    name := Text.utf16_path(pattern);
     if !name return false;
 
     defer free(name);
@@ -361,7 +361,7 @@ make_directory :: (path: string) -> bool {
         if !make_directory(parent) return false;
     }
 
-    name := Text.to_utf16(path);
+    name := Text.utf16_path(path);
     if !name return false;
 
     defer free(name);
