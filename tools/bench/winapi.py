@@ -26,6 +26,7 @@ CREATE_NO_WINDOW = 0x08000000
 HANDLE_FLAG_INHERIT = 1
 WAIT_OBJECT_0 = 0
 WAIT_TIMEOUT = 0x102
+WAIT_FAILED = 0xFFFFFFFF
 INFINITE = 0xFFFFFFFF
 JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
 JOB_OBJECT_BASIC_ACCOUNTING_INFORMATION = 1
@@ -186,6 +187,8 @@ def api() -> SimpleNamespace:
     H, D, P = wintypes.HANDLE, wintypes.DWORD, ctypes.c_void_p
     return SimpleNamespace(
         CloseHandle=bind(k32, 'CloseHandle', wintypes.BOOL, H),
+        CreateMutexW=bind(k32, 'CreateMutexW', H, P, wintypes.BOOL, wintypes.LPCWSTR),
+        ReleaseMutex=bind(k32, 'ReleaseMutex', wintypes.BOOL, H),
         CreateJobObjectW=bind(k32, 'CreateJobObjectW', H, P, wintypes.LPCWSTR),
         SetInformationJobObject=bind(k32, 'SetInformationJobObject', wintypes.BOOL, H, ctypes.c_int, P, D),
         QueryInformationJobObject=bind(k32, 'QueryInformationJobObject', wintypes.BOOL, H, ctypes.c_int, P, D, P),

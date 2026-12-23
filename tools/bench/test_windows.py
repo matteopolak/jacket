@@ -14,6 +14,7 @@ from bench import common, contain, measure, quiet, winapi, winjob, winsandbox
 from bench.dialects import JaicDialect, Mode, Request, executable_file
 from bench.measure import run_measured
 from bench.sandbox import LAUNCHER, Sandbox, SandboxedCommand, environment
+from toolkit.repo import ROOT
 
 WINDOWS = sys.platform == 'win32'
 
@@ -445,6 +446,31 @@ class AppContainerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             code = 'import socket; socket.create_connection(("example.com", 80), timeout=5)'
             self.assertFalse(self.run_inside(Path(folder), code).ok)
+
+    def test_processes_granting_one_folder_at_once_keep_every_grant(self):
+        # Test folders and sweeps run as separate processes, which share the Python install and the compiler.
+        script = ('import sys, time\nfrom pathlib import Path\n'
+                  'sys.path.insert(0, sys.argv[1])\nfrom bench import winsandbox\n'
+                  'print("ready", flush=True)\n'
+                  'while not Path(sys.argv[3]).exists():\n    time.sleep(0.005)\n'
+                  'print(winsandbox.read_capability(Path(sys.argv[2])), flush=True)\nsys.stdin.read()\n')
+        with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as signal:
+            for number in range(500):
+                (Path(folder) / str(number)).touch()
+            go = Path(signal) / 'go'
+            command = [PYTHON, '-c', script, str(ROOT / 'tools'), folder, str(go)]
+            granters = [subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                                         encoding='utf-8') for _ in range(6)]
+            try:
+                for granter in granters:
+                    self.assertEqual(granter.stdout.readline().strip(), 'ready')
+                go.touch()
+                sids = [granter.stdout.readline().strip() for granter in granters]
+                listing = subprocess.run(['icacls', folder], capture_output=True, text=True, encoding='utf-8').stdout
+            finally:
+                for granter in granters:
+                    granter.communicate(timeout=120)
+        self.assertEqual([sid for sid in sids if sid not in listing], [], listing)
 
     def test_the_grants_are_removed_when_the_sandbox_closes(self):
         with tempfile.TemporaryDirectory() as folder:

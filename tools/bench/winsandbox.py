@@ -24,6 +24,7 @@ plain text builders that the tests check on any OS.
 from __future__ import annotations
 
 import atexit
+import contextlib
 import ctypes
 import functools
 import os
@@ -43,8 +44,31 @@ from bench.winapi import api
 _ACL_CHANGES = threading.Lock()
 
 
+@contextlib.contextmanager
+def machine_wide_lock():
+    """Held around an access list change: other processes (test folders, sweeps) grant the same Python install and
+    compiler. Nothing to hold off Windows, where only tests reach this with `icacls` replaced."""
+    if sys.platform != 'win32':
+        yield
+        return
+    calls = api()
+    mutex = calls.CreateMutexW(None, False, 'Global\\jacket-sandbox-access-lists')
+    if not mutex:
+        winapi.raise_last_error('CreateMutex')
+    try:
+        # An owner that died leaves the mutex abandoned, which also gives it to this waiter.
+        if calls.WaitForSingleObject(mutex, winapi.INFINITE) == winapi.WAIT_FAILED:
+            winapi.raise_last_error('WaitForSingleObject')
+        try:
+            yield
+        finally:
+            calls.ReleaseMutex(mutex)
+    finally:
+        calls.CloseHandle(mutex)
+
+
 def change_access(command: list[str]) -> subprocess.CompletedProcess:
-    with _ACL_CHANGES:
+    with _ACL_CHANGES, machine_wide_lock():
         return subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
 
 
@@ -95,6 +119,14 @@ def window_objects() -> list[tuple[object, int]]:
     calls = api()
     return [(calls.GetProcessWindowStation(), WINSTA_RIGHTS),
             (calls.GetThreadDesktop(calls.GetCurrentThreadId()), DESKTOP_RIGHTS)]
+
+
+def change_window_access(sid_pointer, mode: int) -> None:
+    """Grants or revokes the container's access to the session's window station and desktop, whose access lists
+    are read and written back like a folder's."""
+    with machine_wide_lock():
+        for handle, rights in window_objects():
+            winapi.change_window_object_access(handle, sid_pointer, rights if mode == winapi.GRANT_ACCESS else 0, mode)
 
 
 def reject_broad(path: Path) -> None:
@@ -162,8 +194,7 @@ class AppContainer:
         self.sid = winapi.sid_string(self.sid_pointer)
         atexit.register(self.close)
         try:
-            for handle, rights in window_objects():
-                winapi.change_window_object_access(handle, self.sid_pointer, rights, winapi.GRANT_ACCESS)
+            change_window_access(self.sid_pointer, winapi.GRANT_ACCESS)
             self.window_grants = True
             # A path listed twice is one capability: `CreateProcess` refuses a repeated one.
             self.capabilities = list(dict.fromkeys(read_capability(path) for path in map(Path, reads) if path.exists()))
@@ -203,8 +234,7 @@ class AppContainer:
         if self.loopback_added:
             subprocess.run(loopback_command(self.sid, False), capture_output=True, text=True, encoding="utf-8")
         if self.window_grants:
-            for handle, _ in window_objects():
-                winapi.change_window_object_access(handle, self.sid_pointer, 0, winapi.REVOKE_ACCESS)
+            change_window_access(self.sid_pointer, winapi.REVOKE_ACCESS)
         if self.sid_pointer:
             api().DeleteAppContainerProfile(self.name)
             api().FreeSid(self.sid_pointer)
