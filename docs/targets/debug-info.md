@@ -11,6 +11,10 @@ A debugger on its own shows a `string` as the struct it is, a count and a pointe
 
 `-no_debug_info` turns debug information off, as does `options.emit_debug_info = .NONE` in a build program.
 
+## Polymorphic procedures in cdb
+
+A polymorphic procedure has one line of source and a function for each instance, so cdb answers a `file.jai:line` breakpoint in it with `Ambiguous symbol error`, as it does for a C++ template. Break by name instead: `bm prog!f*` sets a breakpoint in every instance of `f` (and in whatever else starts with `f`), and `x prog!f*` lists them with their names, `prog!f#1736353897 (int64)` and so on. For one instance, give `bm` the name with `?` in place of the `#`, which is a wildcard character in cdb's patterns: `bm prog!f?1736353897`.
+
 ## Editors
 
 In VS Code, with CodeLLDB installed, a launch configuration of type `jai` builds the file and runs it under lldb; [the extension's page](../../editors/vscode/README.md) has its settings. Neovim uses `lldb-dap` through nvim-dap, configured as in [its page](../../editors/nvim/README.md#debugging).
