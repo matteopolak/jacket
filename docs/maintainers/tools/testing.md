@@ -147,7 +147,7 @@ jacket bench --path stdlib/Extensions/Time
 The tests read generated conformance fixtures and no system zone files, so they behave the same everywhere. `jacket test` builds the fixtures when `target/time-conformance` is missing, and without Python 3 or a network it stops with the command to run by hand:
 
 ```sh
-python3 tools/portable/build_portable.py data
+python3 tools/conformance/fetch.py time time_text
 ```
 
 `tools/conformance/time/fetch.py` pins a tzdata wheel and writes offsets, abbreviations and gap and fold vectors with Python's `zoneinfo`, and `JACKET_OUTPUT_DIR` moves these fixtures along with other repository output. `tests/text-conformance.jai` checks the parsing and formatting of dates, times and date-times against the valid and invalid strings of the JSON Schema Test Suite and the examples of RFC 3339 section 5.8, pinned by `tools/conformance/time/text_suite.py`, leaving out the few cases only a table of leap seconds could decide. `benches/bench.jai` measures civil add and until, zone conversion, RFC 3339 text, cached lookup, and offset lookup with table and POSIX rules; Python's `datetime` stops at microseconds, so its parse and format numbers do less work.

@@ -286,37 +286,69 @@ args = ["data"]
 mentions = ["portable-machine/"]
 outputs = ["portable-machine/cpuid.bin"]
 
+# Each suite fetches its own download, so a site that is down stops only the tests that read it.
 [[test.setup]]
 name = "the time zone data"
-run = "tools/portable/build_portable.py"
-args = ["data"]
+run = "tools/conformance/fetch.py"
+args = ["time"]
 mentions = ["time-conformance/"]
 outputs = ["time-conformance/vectors.bin", "time-conformance/zoneinfo"]
 
 [[test.setup]]
-name = "the published test vectors"
-run = "tools/portable/build_portable.py"
-args = ["data"]
-mentions = [
-    "utf8-conformance/",
-    "float-conformance/",
-    "deflate-conformance/",
-    "digest-conformance/",
-    "uuid-conformance/",
-    "time-text-conformance/",
-    "json-conformance/",
-    "pl_mpeg-conformance/",
-]
-outputs = [
-    "utf8-conformance/cases.txt",
-    "float-conformance/shortest.txt",
-    "deflate-conformance/cases.txt",
-    "digest-conformance/xxhash.txt",
-    "uuid-conformance/format-cases.txt",
-    "time-text-conformance/cases.txt",
-    "json-conformance/cases.txt",
-    "pl_mpeg-conformance/full_pel.m1v",
-]
+name = "the UTF-8 test vectors"
+run = "tools/conformance/fetch.py"
+args = ["utf8"]
+mentions = ["utf8-conformance/"]
+outputs = ["utf8-conformance/cases.txt"]
+
+[[test.setup]]
+name = "the float test vectors"
+run = "tools/conformance/fetch.py"
+args = ["float"]
+mentions = ["float-conformance/"]
+outputs = ["float-conformance/shortest.txt"]
+
+[[test.setup]]
+name = "the Deflate test vectors"
+run = "tools/conformance/fetch.py"
+args = ["deflate"]
+mentions = ["deflate-conformance/"]
+outputs = ["deflate-conformance/cases.txt"]
+
+[[test.setup]]
+name = "the Digest test vectors"
+run = "tools/conformance/fetch.py"
+args = ["digest"]
+mentions = ["digest-conformance/"]
+outputs = ["digest-conformance/xxhash.txt"]
+
+[[test.setup]]
+name = "the Uuid test vectors"
+run = "tools/conformance/fetch.py"
+args = ["uuid"]
+mentions = ["uuid-conformance/"]
+outputs = ["uuid-conformance/format-cases.txt"]
+
+[[test.setup]]
+name = "the time text test vectors"
+run = "tools/conformance/fetch.py"
+args = ["time_text"]
+mentions = ["time-text-conformance/"]
+outputs = ["time-text-conformance/cases.txt"]
+
+[[test.setup]]
+name = "the Json test vectors"
+run = "tools/conformance/fetch.py"
+args = ["json"]
+mentions = ["json-conformance/"]
+outputs = ["json-conformance/cases.txt"]
+
+[[test.setup]]
+name = "the pl_mpeg test vectors"
+run = "tools/conformance/fetch.py"
+args = ["pl_mpeg"]
+mentions = ["pl_mpeg-conformance/"]
+outputs = ["pl_mpeg-conformance/full_pel.m1v"]
 
 [[test.setup]]
 name = "the llhttp conformance cases"

@@ -126,8 +126,10 @@ fn a_missing_fixture_or_helper_is_built_only_for_the_tests_that_read_it() {
     std::fs::create_dir_all(stdlib.join("Debug/tests")).unwrap();
     std::fs::create_dir_all(stdlib.join("Zip/tests")).unwrap();
     std::fs::create_dir_all(root.join("tools/portable")).unwrap();
+    std::fs::create_dir_all(root.join("tools/conformance")).unwrap();
     std::fs::create_dir_all(root.join("tools/developer_checks")).unwrap();
     std::fs::write(root.join("tools/portable/build_portable.py"), "").unwrap();
+    std::fs::write(root.join("tools/conformance/fetch.py"), "").unwrap();
     std::fs::write(
         root.join("tools/developer_checks/build_developer_debug.py"),
         "",
@@ -458,6 +460,22 @@ fn every_generated_directory_the_stdlib_tests_read_has_a_setup() {
     }
 
     assert!(unbuilt.is_empty(), "no setup builds: {unbuilt:?}");
+}
+
+/// A site that refuses a download stops only the tests that read it.
+#[test]
+fn each_set_of_published_vectors_has_its_own_download() {
+    let mut arguments = BTreeSet::new();
+
+    for setup in repo_setups() {
+        if setup.run.ends_with("tools/conformance/fetch.py") {
+            assert_eq!(setup.args.len(), 1, "{}", setup.name);
+            assert_eq!(setup.mentions.len(), 1, "{}", setup.name);
+            assert!(arguments.insert(setup.args), "{}", setup.name);
+        }
+    }
+
+    assert!(arguments.len() > 1, "{arguments:?}");
 }
 
 #[test]
