@@ -27,6 +27,32 @@ class PackagesTests(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "(?s)cargo metadata failed.*no lockfile"):
                 pre_push_clippy.packages({"Cargo.toml"})
 
+    def test_jaic_is_linted_for_the_systems_the_host_is_not(self):
+        calls = []
+
+        def run(command, **_):
+            calls.append(command)
+            listed = "x86_64-pc-windows-msvc\naarch64-apple-darwin\n" if command[0] == "rustup" else ""
+            return subprocess.CompletedProcess(command, 0, listed, "")
+
+        for system, linted in (("Linux", ["x86_64-pc-windows-msvc", "aarch64-apple-darwin"]),
+                               ("Darwin", ["x86_64-pc-windows-msvc"]), ("Windows", ["aarch64-apple-darwin"])):
+            calls.clear()
+            with mock.patch("platform.system", return_value=system), mock.patch("subprocess.run", side_effect=run):
+                self.assertEqual(pre_push_clippy.lint_other_systems(["jaic"]), 0)
+            targets = [after for flag, after in zip(calls[-1], calls[-1][1:], strict=False) if flag == "--target"]
+            self.assertEqual(targets, linted, system)
+
+    def test_a_missing_rust_target_fails_with_the_command_that_adds_it(self):
+        none = subprocess.CompletedProcess([], 0, "x86_64-unknown-linux-gnu\n", "")
+        with (mock.patch("platform.system", return_value="Darwin"), mock.patch("subprocess.run", return_value=none),
+              mock.patch("sys.stderr", new_callable=io.StringIO) as err):
+            self.assertEqual(pre_push_clippy.lint_other_systems(["jaic"]), 1)
+        self.assertIn("rustup target add x86_64-pc-windows-msvc", err.getvalue())
+
+    def test_a_change_outside_jaic_needs_no_other_target(self):
+        with mock.patch("subprocess.run", side_effect=AssertionError("nothing to run")):
+            self.assertEqual(pre_push_clippy.lint_other_systems(["jacket"]), 0)
 
     def test_workspace_wide_files_select_every_package(self):
         metadata = subprocess.CompletedProcess([], 0, json.dumps({"packages": [

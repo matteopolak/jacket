@@ -2,7 +2,7 @@
 """Clippy for the crates a push changes, and the stdlib tests its stdlib changes can affect.
 
 `check` runs CI's lint (`cargo clippy --all-targets --locked -- -D warnings`) on the workspace
-packages whose files differ between HEAD and the default branch, and `jacket test` on the stdlib
+packages whose files differ between HEAD and the default branch (`jaic` for Windows and macOS too), and `jacket test` on the stdlib
 modules whose sources changed (the stdlib runtime tests are not part of
 `cargo nextest`, so CI would be the first to run them), then records that HEAD's tree passed.
 Only those modules' own tests run: finding every test a change can reach (`--changed`) compiles
@@ -36,6 +36,9 @@ RUSTUP = "https://rustup.rs"
 ZERO = "0" * 40
 # Code gated to x86-64 is not compiled, so not linted, on an arm64 Mac.
 X86_TARGET = "x86_64-apple-darwin"
+# The other systems whose `jaic` code `check` lints too: the host's lint compiles none of it. The crate
+# needs no C toolchain for them; the ones that link LLVM do, and CI builds those.
+OTHER_SYSTEMS = {"Windows": "x86_64-pc-windows-msvc", "Darwin": "aarch64-apple-darwin"}
 # The stamp's name for "the stdlib tests the change can affect passed", beside the package names.
 STDLIB_TESTS = "stdlib-tests"
 # The stdlib files whose module's tests `check` runs: sources, which hold the golden outputs.
@@ -211,6 +214,25 @@ def lint_x86_tests(selected: list[str]) -> int:
     result = subprocess.run([*command, "--", "-D", "warnings"], cwd=ROOT)
     if result.returncode:
         print("pre-push: x86-64 clippy failed; fix it or push with --no-verify", file=sys.stderr)
+    return result.returncode
+
+
+def lint_other_systems(selected: list[str]) -> int:
+    """Clippy `jaic` and its tests for the systems this host is not; fails when a Rust target is missing."""
+    targets = [target for system, target in OTHER_SYSTEMS.items() if system != platform.system()]
+    if "jaic" not in selected:
+        return 0
+    installed = subprocess.run(["rustup", "target", "list", "--installed"], capture_output=True, text=True, encoding="utf-8")
+    missing = [target for target in targets if target not in installed.stdout.split()]
+    if missing:
+        print(f"pre-push: linting jaic for other systems needs their Rust targets: rustup target add {' '.join(missing)}", file=sys.stderr)
+        return 1
+    print(f"pre-push: clippy jaic for {' '.join(targets)}", file=sys.stderr)
+    command = ["cargo", "clippy", "--all-targets", "--locked", "--message-format", "short", "-p", "jaic"]
+    command += [arg for target in targets for arg in ("--target", target)]
+    result = subprocess.run([*command, "--", "-D", "warnings"], cwd=ROOT)
+    if result.returncode:
+        print("pre-push: jaic fails clippy for another system", file=sys.stderr)
     return result.returncode
 
 
@@ -475,7 +497,7 @@ def clippy(selected: list[str]) -> int:
     if result.returncode:
         print("pre-push: clippy failed; fix it or push with --no-verify", file=sys.stderr)
         return result.returncode
-    return lint_x86_tests(selected)
+    return lint_other_systems(selected) or lint_x86_tests(selected)
 
 
 def pushed_diffs(lines: list[str], *paths: str) -> list[str]:
