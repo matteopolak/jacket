@@ -1,5 +1,7 @@
 """The whole-project language-server comparison: what counts as a disagreement."""
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -68,6 +70,39 @@ class FindingTests(unittest.TestCase):
     def test_a_disagreement_repeated_in_every_run_is_one_finding(self):
         same = run(lsp=[("/p/a.jai", 4, "x")])
         self.assertEqual(self.kinds(same, same, same), ["lsp-only"])
+
+
+class Server:
+    """What `wait_until_checked` reads of the client."""
+
+    def __init__(self, *checking):
+        self.condition = threading.Condition()
+        self.closed = False
+        self.notifications = []
+        for state in checking:
+            self.say(state)
+
+    def say(self, checking):
+        with self.condition:
+            self.notifications.append((0, {"method": "jai/programs", "params": {"checking": checking}}))
+            self.condition.notify_all()
+
+    def check_memory(self):
+        pass
+
+
+class CheckedTests(unittest.TestCase):
+    def test_a_server_still_checking_is_waited_for(self):
+        server = Server(False, True)
+        finish = threading.Timer(0.05, server.say, [False])
+        finish.start()
+        self.addCleanup(finish.cancel)
+        pc.wait_until_checked(server, time.monotonic() + 60)
+        self.assertEqual(pc.checking_states(server), [False, True, False])
+
+    def test_a_server_that_said_nothing_has_not_finished(self):
+        with self.assertRaises(pc.Timeout):
+            pc.wait_until_checked(Server(), time.monotonic())
 
 
 class ParsingTests(unittest.TestCase):

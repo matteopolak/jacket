@@ -330,6 +330,28 @@ def error_items(items: list[dict]) -> list[dict]:
     return out
 
 
+def checking_states(client: Client) -> list[bool]:
+    """`checking` of each `jai/programs` notification so far: whether background checks were queued or running.
+
+    The caller holds `client.condition`.
+    """
+    return [m["params"]["checking"] for _, m in client.notifications if m.get("method") == "jai/programs"]
+
+
+def wait_until_checked(client: Client, deadline: float) -> None:
+    """Wait until the server says no background check is queued or running: until then it may still add errors
+    (those of a build metaprogram), so what it answers now is not its answer. `Timeout` past `deadline`."""
+    with client.condition:
+        while (checking_states(client) or [True])[-1]:
+            if client.closed:
+                raise ServerExited(client.tail())
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise Timeout("the server did not stop checking")
+            client.condition.wait(min(left, 0.5))
+            client.check_memory()
+
+
 def lsp_result(runner, project: Project, files: list[str], args) -> dict:
     """Opens `project` in the server as an editor does and returns the compiler errors it reports.
 
@@ -356,10 +378,22 @@ def lsp_result(runner, project: Project, files: list[str], args) -> dict:
                          "stacks": dump_stacks(client.process.pid), "log": client.tail(), "memory": True}) from None
         return response
 
+    def settle():
+        inflight["what"] = "waiting for the server to stop checking"
+        try:
+            wait_until_checked(client, deadline)
+        except Timeout:
+            raise Stuck({"detail": f"no answer to {inflight['what']}", "request": inflight["what"],
+                         "stacks": dump_stacks(client.process.pid), "log": client.tail()}) from None
+        except MemoryLimit as e:
+            raise Stuck({"detail": f"{e} while {inflight['what']}", "request": inflight["what"],
+                         "stacks": dump_stacks(client.process.pid), "log": client.tail(), "memory": True}) from None
+
     try:
         root_uri = file_uri(project.root)
         ask("initialize", {"processId": os.getpid(), "rootUri": root_uri, "capabilities": capabilities(True),
-                           "workspaceFolders": [{"uri": root_uri, "name": project.root.name}]})
+                           "workspaceFolders": [{"uri": root_uri, "name": project.root.name}],
+                           "initializationOptions": {"programStatus": True}})
         client.notify("initialized", {})
         settings = settings_text(project)
         if settings:
@@ -379,7 +413,10 @@ def lsp_result(runner, project: Project, files: list[str], args) -> dict:
         errors, refreshes, rounds = [], 0, 0
         while True:
             rounds += 1
+            settle()
             seen = len(client.server_requests)
+            with client.condition:
+                states = len(checking_states(client))
             items = []
             for path in ordered:
                 uri = file_uri(Path(path))
@@ -397,11 +434,14 @@ def lsp_result(runner, project: Project, files: list[str], args) -> dict:
             items += (response.get("result") or {}).get("items", [])
             errors = error_items(items)
             errors = [dict(t) for t in {tuple(sorted(e.items())) for e in errors}]
-            # An editor pulls again when the server says its answers moved.
-            time.sleep(0.05)
+            # An editor pulls again when the server says its answers moved: it may also have started checking
+            # after the pulls began.
+            settle()
+            with client.condition:
+                checked_again = any(checking_states(client)[states:])
             new = [m for _, m in client.server_requests[seen:] if m.get("method") == "workspace/diagnostic/refresh"]
             refreshes += len(new)
-            if not new or rounds >= args.refresh_rounds:
+            if not (new or checked_again) or rounds >= args.refresh_rounds:
                 break
         by_file = [{"file": uri_path.get(e["uri"]) or e["uri"], "line": e["line"], "message": e["message"],
                     "code": e["code"]} for e in errors]
