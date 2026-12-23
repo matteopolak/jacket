@@ -96,6 +96,7 @@ mod stub;
 mod syntax;
 #[cfg(test)]
 mod tests;
+mod type_first;
 
 pub use confined::{Confined, parse_confined};
 pub(crate) use deferred::{DeferredBody, DeferredValue};
@@ -1111,6 +1112,10 @@ impl<'a> Parser<'a> {
         } else {
             Applicability::MaybeIncorrect
         };
+
+        if let Some(declaration) = self.type_first_declaration() {
+            return error.with_suggestion(declaration);
+        }
 
         // `a and b`: the word that cannot continue the statement, or the one before the token
         // that cannot, is the operator of another language.

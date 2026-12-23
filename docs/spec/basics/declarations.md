@@ -6,7 +6,7 @@ Variable declarations, compound declarations, order and globals.
 
 Each declaration ties an identifier to a value. A variable declaration lists the name first, followed by a colon, the type, an equals sign, and the initial value. Leaving out the type makes the compiler take it from the value. C-style declarations are refused, and the compiler should propose the Jai form in their place (jaic does not yet: see `negative/declarations-c-style-suggestion`).[1][2][3][4]
 
-A variable declaration may take the form `name: type;`. The compiler reports that a semicolon is expected after a declaration when a struct declaration has none. The example below declares an integer named `cbp` with no value.[5][6]
+A variable declaration may take the form `name: type;`. The compiler reports that a semicolon is expected after a declaration when a struct declaration has none. The example below declares an integer named `cbp` with no value.[5][6] The name comes before the type: `int x = 5;` is an error that suggests `x: int = 5;`.
 
 ```jai
 cbp: int;
