@@ -6,6 +6,7 @@ use std::process::{Command, Output, Stdio};
 
 use test_support::{TempDir, toolchain};
 
+use super::checks::{NEGATIVE_COUNT_INDICES, negative_count_program, negative_count_report};
 use super::{corpus_cases, matches, repo_root};
 
 mod web;
@@ -80,6 +81,53 @@ fn imports(module: &Path) -> Vec<String> {
 
 /// Hello world under WASI: stdout, stderr, stdin, arguments, the environment and the exit code
 /// all go through `wasi_snapshot_preview1`, the only module the program imports.
+/// As `native::checks::a_negative_count_fails_every_index`, for the wasm builds of LLVM and
+/// direct.
+#[test]
+fn wasm_a_negative_count_fails_every_index() {
+    let dir = TempDir::new("wasm-negative-count");
+
+    for index in NEGATIVE_COUNT_INDICES {
+        std::fs::write(dir.join("neg.jai"), negative_count_program(index)).unwrap();
+
+        for backend in ["llvm", "direct"] {
+            let args = [
+                "neg.jai", "-os", "wasm", "-backend", backend, "-exe", "neg.wasm",
+            ];
+
+            if jaic(dir.path(), &args).is_none() {
+                return;
+            }
+
+            let checked = wasi_run(&dir.join("neg.wasm"), &[], "");
+            let report = format!("neg.jai:8: error: {}", negative_count_report(index));
+
+            assert!(!checked.status.success(), "{backend}, index {index}");
+            assert!(
+                text(&checked.stderr).contains(&report),
+                "{backend}, index {index}: {:?}",
+                text(&checked.stderr)
+            );
+
+            let mut release = args.to_vec();
+
+            release.push("-no_runtime_checks");
+            jaic(dir.path(), &release);
+            let ran = wasi_run(&dir.join("neg.wasm"), &[], "");
+
+            assert!(
+                ran.status.success(),
+                "{backend} without checks, index {index}"
+            );
+            assert_eq!(
+                text(&ran.stdout),
+                format!("read {}\n", 5 + index),
+                "{backend}"
+            );
+        }
+    }
+}
+
 #[test]
 fn wasm_hello_reads_stdin_and_exits_with_its_status() {
     let dir = TempDir::new("wasm-hello");

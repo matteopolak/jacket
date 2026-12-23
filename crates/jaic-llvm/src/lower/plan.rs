@@ -116,6 +116,7 @@ pub(crate) fn lower_program<'ctx>(
         check_files: RefCell::new(HashMap::default()),
         debug,
         inline_small_copies: unoptimized && !arch.is_wasm(),
+        unoptimized,
         no_inline: no_inline.to_vec(),
         simd,
         features: features.to_string(),

@@ -422,12 +422,38 @@ impl<'ctx> Backend<'ctx, '_> {
                 Ok(vec![])
             }
             Intrinsic::BoundsCheck => {
-                // Unsigned compare: a negative index is out of range too.
+                // Fails unless `0 <= index < count`, as signed numbers. An unsigned compare says
+                // that whenever the count is not negative.
                 let index = self.i64_of(self.as_int(args[0])?)?;
                 let count = self.i64_of(self.as_int(args[1])?)?;
-                let out = b.build_int_compare(IntPredicate::UGE, index, count, "")?;
+                let reason = jaic::ir::CheckReason::Bounds;
+                let known = count.get_sign_extended_constant();
+                let negative = |value: IntValue<'ctx>| {
+                    b.build_int_compare(IntPredicate::SLT, value, value.get_type().const_zero(), "")
+                };
 
-                self.trap_if(st, out, jaic::ir::CheckReason::Bounds, index, count)?;
+                if known.is_some_and(|n| n >= 0) {
+                    let out = b.build_int_compare(IntPredicate::UGE, index, count, "")?;
+
+                    self.trap_if(st, out, reason, index, count)?;
+                } else if self.unoptimized {
+                    // Two branches take fewer instructions than combining them without the
+                    // optimizer.
+                    let out = b.build_int_compare(IntPredicate::UGE, index, count, "")?;
+
+                    self.trap_if(st, out, reason, index, count)?;
+                    self.trap_if(st, negative(count)?, reason, index, count)?;
+                } else {
+                    // A negative count clamps to zero, which no index is below: one branch, and
+                    // the optimizer can still move the limit out of a loop.
+                    let limit =
+                        b.build_select(negative(count)?, count.get_type().const_zero(), count, "")?;
+                    let out =
+                        b.build_int_compare(IntPredicate::UGE, index, limit.into_int_value(), "")?;
+
+                    self.trap_if(st, out, reason, index, count)?;
+                }
+
                 Ok(vec![])
             }
             Intrinsic::CompilerWrite if self.arch.is_wasm() => {

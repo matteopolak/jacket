@@ -217,6 +217,84 @@ const CHECK_CASES: [(&str, &str, u32, &str); 8] = [
     ),
 ];
 
+/// The indices a view whose count is negative is read at, one on each side of its data.
+pub(crate) const NEGATIVE_COUNT_INDICES: [i64; 2] = [2, -2];
+
+/// A program that reads `view[index]` of a view whose count is -1. With the checks off the read
+/// lands in `data`, and the program prints it.
+pub(crate) fn negative_count_program(index: i64) -> String {
+    format!(
+        "#import \"Basic\";\nmain :: () {{\n    data: [8] u8 = .[1, 2, 3, 4, 5, 6, 7, 8];\n    \
+         view: [] u8;\n    view.data = *data[4];\n    view.count = -1;\n    index := {index};\n    \
+         print(\"read %\\n\", view[index]);\n}}\n"
+    )
+}
+
+/// What a failing run of [`negative_count_program`] reports.
+pub(crate) fn negative_count_report(index: i64) -> String {
+    format!("array bounds check failed: index {index} is outside an array of -1 elements")
+}
+
+/// A view whose count is negative fails the bounds check at every index, the same way under the
+/// interpreter and every backend. A build without runtime checks reads through it.
+#[test]
+fn a_negative_count_fails_every_index() {
+    let dir = TempDir::new("native-negative-count");
+    let mut builds: Vec<&[&str]> = vec![&[], &["-O2"]];
+
+    if jaic_cranelift::supports(jaic::target::Target::host()) {
+        builds.push(&["-backend", "cranelift"]);
+    }
+
+    if cfg!(any(target_arch = "x86_64", target_arch = "aarch64")) {
+        builds.push(&["-backend", "direct"]);
+    }
+
+    for index in NEGATIVE_COUNT_INDICES {
+        let name = format!(
+            "negative{}",
+            index.unsigned_abs() + u64::from(index < 0) * 10
+        );
+        let source = dir.join(format!("{name}.jai"));
+
+        std::fs::write(&source, negative_count_program(index)).unwrap();
+        let report = negative_count_report(index);
+        let interpreted = jaic!()
+            .arg(&source)
+            .arg("-interp")
+            .current_dir(dir.path())
+            .output()
+            .unwrap();
+        let err = String::from_utf8_lossy(&interpreted.stderr);
+
+        assert!(!interpreted.status.success(), "-interp, index {index}");
+        assert!(err.contains(&report), "-interp, index {index}: {err:?}");
+
+        for args in &builds {
+            let checked = build_and_run_with(&source, &dir, &name, args).unwrap();
+            let err = String::from_utf8_lossy(&checked.stderr);
+
+            assert!(!checked.status.success(), "{args:?}, index {index}: {err}");
+            assert!(
+                err.contains(&format!("{name}.jai:8: error: {report}\n")),
+                "{args:?}, index {index}: {err:?}"
+            );
+
+            let mut unchecked = args.to_vec();
+
+            unchecked.push("-no_runtime_checks");
+            let ran = build_and_run_with(&source, &dir, &name, &unchecked).unwrap();
+
+            assert!(ran.status.success(), "{unchecked:?}, index {index}");
+            assert_eq!(
+                String::from_utf8_lossy(&ran.stdout),
+                format!("read {}\n", 5 + index),
+                "{unchecked:?}, index {index}"
+            );
+        }
+    }
+}
+
 /// Writes the check case `name` with `body` as its `main` to `dir`.
 fn write_check_case(dir: &TempDir, name: &str, body: &str) -> std::path::PathBuf {
     let source = dir.join(format!("{name}.jai"));

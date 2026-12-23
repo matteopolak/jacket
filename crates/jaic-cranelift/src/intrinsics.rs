@@ -286,7 +286,9 @@ impl Cx<'_, '_> {
                 vec![]
             }
             Intrinsic::BoundsCheck => {
-                // Unsigned compare: a negative index is out of range too.
+                // Fails unless `0 <= index < count`, as signed numbers. An unsigned compare says
+                // that whenever the count is not negative.
+                let known = self.consts[args[1].0 as usize];
                 let (index, count) = (self.get_i64(args[0])?, self.get_i64(args[1])?);
                 let out = self
                     .b
@@ -294,6 +296,13 @@ impl Cx<'_, '_> {
                     .icmp(IntCC::UnsignedGreaterThanOrEqual, index, count);
 
                 self.trap_if(out, CheckReason::Bounds, index, count)?;
+
+                if known.is_none_or(|n| (n as i64) < 0) {
+                    let negative = self.b.ins().icmp_imm_s(IntCC::SignedLessThan, count, 0);
+
+                    self.trap_if(negative, CheckReason::Bounds, index, count)?;
+                }
+
                 vec![]
             }
             Intrinsic::CompilerWrite => {

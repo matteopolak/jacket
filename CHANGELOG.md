@@ -126,7 +126,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - On arm64, C calls pass 16-byte-aligned structs in the registers and stack slots clang uses.
 - `jaic -interp` can pass any procedure to native code and passes Apple arm64 float structs on the stack correctly.
 - Libraries and programs built by different backends agree on procedures with many results.
-- `-backend direct` on x86-64 and wasm traps indexing a view with a negative count.
+- Indexing a view with a negative count fails the bounds check on every backend.
 - On Windows, relative source paths and `#filepath` work where real paths cannot be resolved, as in sandboxes.
 
 #### Standard library

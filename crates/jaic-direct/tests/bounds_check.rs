@@ -1,4 +1,4 @@
-//! Ours: `BoundsCheck` compares as signed numbers, as the IR says: `0 <= index < count`. So a
+//! `BoundsCheck` compares as signed numbers, as the IR says: `0 <= index < count`. So a
 //! view whose count is negative traps at every index, on each of direct's lowerings: x86-64,
 //! arm64 (under `qemu-aarch64`) and wasm (under node).
 mod a64_common;

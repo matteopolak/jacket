@@ -71,6 +71,8 @@ struct Backend<'ctx, 'p> {
     /// loads and stores. `FastISel` turns a `memcpy` whose pointers are not known to be aligned
     /// into a library call (and every `memset` into one), which costs more than the copy.
     inline_small_copies: bool,
+    /// An `-O0` build.
+    unoptimized: bool,
     simd: crate::simd::Target,
     /// The LLVM feature string of the target machine.
     features: String,
