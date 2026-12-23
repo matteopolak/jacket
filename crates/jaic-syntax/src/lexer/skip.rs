@@ -141,13 +141,12 @@ impl<'a> Scan<'a> {
         let src = self.src;
 
         loop {
-            let Some(found) = src[self.at..].iter().position(|&b| stops[b as usize]) else {
+            let Some(at) = next_stop(src, self.at, stops) else {
                 self.before_event(src.len());
                 self.at = src.len();
 
                 return Some(Hit::End);
             };
-            let at = self.at + found;
             let newline = self.before_event(at);
 
             match src[at] {
@@ -234,6 +233,40 @@ impl<'a> Scan<'a> {
             }
         }
     }
+}
+
+/// Whether `chunk` may hold a byte of `BODY_STOPS` or `NESTED_STOPS`. It looks at every byte, with
+/// no early exit, so that it is compiled to vector instructions.
+fn may_stop(chunk: &[u8; 16]) -> bool {
+    chunk.iter().fold(0, |found, &b| {
+        found
+            | u8::from(b | 1 == b')')
+            | u8::from(b | 1 == b'#')
+            | u8::from(b | 0x20 == b'{')
+            | u8::from(b | 0x20 == b'}')
+            | u8::from(b == b'/')
+            | u8::from(b == b'@')
+    }) != 0
+}
+
+/// The offset of the first byte of `src` from `at` on that is in `stops`.
+fn next_stop(src: &[u8], mut at: usize, stops: &[bool; 256]) -> Option<usize> {
+    let quiet = !stops[b';' as usize];
+
+    while quiet && let Some(chunk) = src[at..].first_chunk::<16>() {
+        if may_stop(chunk)
+            && let Some(found) = chunk.iter().position(|&b| stops[b as usize])
+        {
+            return Some(at + found);
+        }
+
+        at += chunk.len();
+    }
+
+    src[at..]
+        .iter()
+        .position(|&b| stops[b as usize])
+        .map(|found| at + found)
 }
 
 /// The offset of the first `\n` of `src` from `at` on, or the end of the text. Comments are a third

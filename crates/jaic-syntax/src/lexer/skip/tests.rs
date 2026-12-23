@@ -455,3 +455,22 @@ fn what_brackets_hold_does_not_end_a_value() {
         assert_eq!(end.map(|end| &text[..end]), value, "{text}");
     }
 }
+
+#[test]
+fn a_scan_finds_the_first_stop_wherever_that_is() {
+    for stops in [&BODY_STOPS, &NESTED_STOPS, &VALUE_STOPS] {
+        for byte in 0..=255u8 {
+            for at in 0..40 {
+                let mut text = [b'x'; 40];
+
+                text[at] = byte;
+
+                let expected = stops[byte as usize].then_some(at);
+
+                assert_eq!(next_stop(&text, 0, stops), expected, "{byte} at {at}");
+                assert_eq!(next_stop(&text, at, stops), expected, "{byte} at {at}");
+                assert_eq!(next_stop(&text, at + 1, stops), None, "{byte} at {at}");
+            }
+        }
+    }
+}
