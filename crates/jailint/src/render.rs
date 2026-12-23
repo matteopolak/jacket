@@ -66,7 +66,8 @@ pub fn render(
         .secondary
         .iter()
         .map(|label| {
-            if label.path == lint.path {
+            // As paths, not text: Windows spells one file with either separator.
+            if std::path::Path::new(&label.path) == std::path::Path::new(&lint.path) {
                 path.clone()
             } else {
                 SourcePath::from(label.path.as_str())
