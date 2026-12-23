@@ -14,10 +14,85 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 
-use super::host_pages::{self, Access};
+use backing::{Access, SPAN, host_pages};
 
-/// Bytes of address space the arena reserves.
-const SPAN: usize = 64 << 30;
+/// Where the arena's memory comes from: the host's pages.
+#[cfg(not(miri))]
+mod backing {
+    pub(super) use super::super::host_pages::{self, Access};
+
+    /// Bytes of address space the arena reserves.
+    pub(super) const SPAN: usize = 64 << 30;
+}
+
+/// Miri maps no reservation that is committed later, so under it each arena is one zeroed
+/// allocation, small enough to interpret, with everything committed from the start.
+#[cfg(miri)]
+mod backing {
+    /// Bytes of one arena, which its tests stay far below.
+    pub(super) const SPAN: usize = 32 << 20;
+
+    #[derive(Clone, Copy)]
+    pub(super) enum Access {
+        ReadWrite,
+    }
+
+    pub(super) mod host_pages {
+        use std::alloc::Layout;
+        use std::sync::Mutex;
+        use std::sync::atomic::{AtomicPtr, Ordering};
+
+        use super::Access;
+
+        /// Every reservation not yet released. The arena holds its addresses as numbers, and
+        /// Miri counts the arena of the whole process as leaked unless a static points to it.
+        static HELD: Mutex<Vec<AtomicPtr<u8>>> = Mutex::new(Vec::new());
+
+        pub(crate) const HAS_PAGES: bool = true;
+
+        fn layout(len: usize) -> Layout {
+            Layout::from_size_align(len, granularity()).expect("an arena's size")
+        }
+
+        pub(crate) fn granularity() -> usize {
+            4096
+        }
+
+        pub(crate) fn reserve(len: usize) -> Option<usize> {
+            // SAFETY: the arena and its shadow are never empty.
+            let memory = unsafe { std::alloc::alloc_zeroed(layout(len)) };
+
+            (!memory.is_null()).then(|| {
+                HELD.lock().unwrap().push(AtomicPtr::new(memory));
+                memory.expose_provenance()
+            })
+        }
+
+        pub(crate) fn commit(_at: usize, _len: usize, _access: Access) -> bool {
+            true
+        }
+
+        pub(crate) fn release(at: usize, len: usize) {
+            let mut held = HELD.lock().unwrap();
+            let index = held
+                .iter()
+                .position(|memory| memory.load(Ordering::Relaxed).addr() == at)
+                .expect("a reservation");
+            let memory = held.swap_remove(index).into_inner();
+
+            // SAFETY: `memory` and `len` are a whole `reserve`, given back once.
+            unsafe { std::alloc::dealloc(memory, layout(len)) }
+        }
+    }
+
+    /// An arena a test made for itself is freed with it, as Miri reports what is left over.
+    impl Drop for super::Arena {
+        fn drop(&mut self) {
+            host_pages::release(self.base, SPAN);
+            host_pages::release(self.shadow, SPAN / (super::GRANULE * 4));
+        }
+    }
+}
 
 /// Memory is committed in steps of this many bytes.
 const STEP: usize = 1 << 20;
