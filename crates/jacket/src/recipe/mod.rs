@@ -85,6 +85,14 @@ const SHIPPED: &[Shipped] = &[
         )],
     ),
     (
+        "curl",
+        include_str!("../../../../tools/bindings/recipes/curl.toml"),
+        &[(
+            "system.h",
+            include_str!("../../../../tools/bindings/recipes/curl/system.h"),
+        )],
+    ),
+    (
         "enet",
         include_str!("../../../../tools/bindings/recipes/enet.toml"),
         &[],

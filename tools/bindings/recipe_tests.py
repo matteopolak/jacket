@@ -76,6 +76,9 @@ SYSTEMS = ["macos", "linux", "windows"]
 TARGETS = {
     "macos": ("aarch64-apple-macosx11.0", "x86_64-apple-macosx11.0"),
     "ios": ("arm64-apple-ios16.0", "arm64-apple-ios-simulator", "x86_64-apple-ios-simulator"),
+    "linux": ("x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "i686-unknown-linux-gnu",
+              "s390x-unknown-linux-gnu"),
+    "windows": ("x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc", "x86_64-pc-windows-gnu"),
 }
 
 
