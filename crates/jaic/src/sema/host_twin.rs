@@ -28,7 +28,7 @@
 //!
 //! - **Created on demand** by the first `#run,host` (`build_twin`); a cross build makes one. It loads bootstrap modules and the program sources the target was given, which runs the program's top-level `#insert #run`s again, with the host's view. It keeps the result of every constant `#run` written at a file's top level, by file scope and place in the file (`run_once_in_twin`), so a run made during the load is not repeated. A load that fails after compile-time code trapped reports that error; any other failure is reported at the `#run,host` with the reason.
 //! - **Scope mapping**: a run is checked in the twin's copy of its file, matched by canonical path and module instance, wherever in the file it is written (a procedure, struct, macro, block with `using`, inserted text). In a file or module only the target loads, the run sees the module's declarations (or the main module's).
-//! - **Names**: the twin records the names it looks up during the check (so names an `#insert` makes count, and words in comments do not). The run is refused when it names something that means otherwise where it is written than in the file (a declaration of a procedure, struct or block around it, or a `using`'s member), something the target's copy of the file declares and the host's lacks, or when it makes a `#code` value.
+//! - **Names**: the twin records the names it looks up during the check (so names an `#insert` makes count, and words in comments do not). The run is refused when it names something that means otherwise where it is written than in the file (a declaration of a procedure, struct or block around it, or a `using`'s member), something the target's copy of the file declares and the host's lacks, or when it makes a `#code` value of its file.
 //! - **Shared state**: both compilers share the workspace registry, so `add_build_string`, `compiler_wait_for_message` and friends act on the real workspaces. They also share one append-only source table, but each loads its own copy of a file, so the same file has a different `FileId` in each.
 //! - **Results** (`import_host_results` in `sema/host_import.rs`) are converted to the target:
 //!   - Types match by declaration (file path, span, name). A type crosses by value only if its layout is identical on both sides; otherwise it is an error naming the type. Return its fields instead.
@@ -754,7 +754,9 @@ impl Compiler {
     /// here what it means in the file (the twin sees only that, so nothing a procedure, struct or
     /// `using` around the run declares or brings in), it names nothing the
     /// target's copy of the file or its modules declares and the host's copy lacks (an `#if`
-    /// branch only the target takes), and makes no `#code`, which names a scope of this program.
+    /// branch only the target takes), and makes no `#code` of the file, which names a scope of this
+    /// program. A module's `#code` that the run is the first to use (a constant, code the module
+    /// inserts) is the twin's own.
     /// The names are the lookups the twin made while checking, so names an `#insert` made count
     /// and a word in a comment does not.
     fn references_agree(
@@ -763,7 +765,12 @@ impl Compiler {
         mapping: &TwinMapping,
         codes_before: usize,
     ) -> bool {
-        if twin.pr.codes.len() != codes_before {
+        let run_file = twin.file_scope_of(mapping.twin_scope);
+
+        if twin.pr.code_scopes[codes_before..]
+            .iter()
+            .any(|&scope| twin.file_scope_of(scope) == run_file)
+        {
             return false;
         }
 

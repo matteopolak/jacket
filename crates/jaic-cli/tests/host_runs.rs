@@ -324,6 +324,43 @@ fn a_host_run_reads_the_hosts_files_and_processor_for_every_target() {
 }
 
 #[test]
+fn a_host_run_may_be_the_first_to_use_a_modules_code_value() {
+    let directory = TempDir::new("cross-target-module-code");
+    let source = directory.join("main.jai");
+    let (os, cpu) = foreign_targets()[0];
+    let check = |run: &str| {
+        let text = format!("#import \"Lazy\";\n#run,host {{ {run} }}\nmain :: () {{}}\n");
+
+        std::fs::write(&source, text).unwrap();
+        test_support::jaic!()
+            .arg(&source)
+            .args(["-check", "-no_color", "-os", os, "-cpu", cpu])
+            .arg("-import_dir")
+            .arg(&directory)
+            .output()
+            .unwrap()
+    };
+
+    std::fs::write(
+        directory.join("Lazy.jai"),
+        "ANSWER :: #insert TEXT;\nTEXT :: #code 40 + 2;\n",
+    )
+    .unwrap();
+
+    let modules = check("x: [ANSWER] int;");
+
+    assert!(
+        modules.status.success(),
+        "{}",
+        String::from_utf8_lossy(&modules.stderr)
+    );
+
+    let own = check("c := #code 40 + 2;");
+
+    assert!(String::from_utf8_lossy(&own.stderr).contains("run-host-unsupported"));
+}
+
+#[test]
 fn compile_time_code_in_a_target_only_file_loads_no_target_libraries() {
     // The fixture loads a file per OS; each declares a library no machine has and runs code
     // that allocates, which loads no native libraries of its own.
