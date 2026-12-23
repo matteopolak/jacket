@@ -244,8 +244,12 @@ array_find_group :: (groups: [] Output_Group, name: string) -> bool {
 generate_module :: (module: *Module, group: string, output: string, header: string, wrappers: string, clang_arguments: [] string, system_include_paths: [] string = .[]) {
     options: B.Generate_Bindings_Options;
 
+    // The module's own folders come first: the machine may have another version of a header they hold.
+    for module.system_includes array_add(*options.system_include_paths, pinned_path(it));
+
     // Folders given here replace the ones the generator would ask the C compiler for.
     for system_include_paths array_add(*options.system_include_paths, it);
+    if !system_include_paths.count array_add(*options.system_include_paths, B.GENERATOR_DEFAULT_SYSTEM_INCLUDE_PATH);
 
     apply_module_options(*options, module, clang_arguments);
 
@@ -424,7 +428,6 @@ apply_module_options :: (options: *B.Generate_Bindings_Options, module: *Module,
     options.static_wrapper_specifiers = module.wrapper_specifiers;
     options.static_wrapper_convention = module.wrapper_convention;
 
-    for module.system_includes array_add(*options.extra_clang_arguments, tprint("-isystem%", pinned_path(it)));
     for module.defines array_add(*options.extra_clang_arguments, tprint("-D%", it));
 
     if BINDINGS_OS == Operating_System_Tag.WINDOWS {
