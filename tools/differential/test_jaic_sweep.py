@@ -169,6 +169,9 @@ class NativeLibsTests(unittest.TestCase):
             helper = root / "stdlib/Debug/debug-native/developer_tools_debug.dll"
             helper.parent.mkdir(parents=True)
             helper.touch()
+            check = root / "stdlib/Check/check-native/developer_tools_check.dll"
+            check.parent.mkdir(parents=True)
+            check.touch()
             built = []
 
             def build(plat):
@@ -187,6 +190,26 @@ class NativeLibsTests(unittest.TestCase):
                 jaic_sweep.use_native_libs()
                 self.assertEqual(built, ["windows-x64"])
                 self.assertEqual(os.environ["JAIC_NATIVE_LIBS"], "libs-windows-x64")
+
+
+class CheckerHelperTests(unittest.TestCase):
+    def test_the_helpers_of_debug_and_check_are_built_when_missing(self):
+        # A case whose build program imports the Check plugin calls its library at compile time.
+        with tempfile.TemporaryDirectory() as tmp:
+            ran = []
+            with (
+                mock.patch.dict(os.environ, {}, clear=False),
+                mock.patch.object(jaic_sweep.sys, "platform", "linux"),
+                mock.patch.object(jaic_sweep, "ROOT", Path(tmp)),
+                mock.patch("repo_output.shared_output_dir", return_value=Path(tmp) / "none"),
+                mock.patch("stdlib.stdlib_runtime.use_native_libs",
+                           side_effect=lambda plat: os.environ.update(JAIC_NATIVE_LIBS="libs")),
+                mock.patch.object(jaic_sweep.subprocess, "run", side_effect=lambda command, **_: ran.append(Path(command[1]).name)),
+            ):
+                os.environ.pop("JAIC_NATIVE_LIBS", None)
+                jaic_sweep.use_native_libs()
+
+            self.assertEqual(ran, ["build_developer_debug.py", "build_developer_check.py"])
 
 
 class SetupCommandTests(unittest.TestCase):

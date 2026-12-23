@@ -300,13 +300,12 @@ def use_native_libs():
     stdlib_runtime.use_native_libs(host_platform())
     if not os.environ.get("JAIC_NATIVE_LIBS"):
         return
-    # The Debug module's native helper is built into the stdlib tree of this checkout.
-    helper = ROOT / "stdlib/Debug/debug-native" / {
-        "darwin": "libdeveloper_tools_debug.dylib",
-        "win32": "developer_tools_debug.dll",
-    }.get(sys.platform, "libdeveloper_tools_debug.so")
-    if not helper.exists():
-        subprocess.run([sys.executable, str(ROOT / "tools/developer_checks/build_developer_debug.py")], check=True)
+    # The native helpers of the Debug and Check modules are built into the stdlib tree of this checkout.
+    for folder, name, script in (("Debug/debug-native", "developer_tools_debug", "build_developer_debug.py"),
+                                 ("Check/check-native", "developer_tools_check", "build_developer_check.py")):
+        file = {"darwin": f"lib{name}.dylib", "win32": f"{name}.dll"}.get(sys.platform, f"lib{name}.so")
+        if not (ROOT / "stdlib" / folder / file).exists():
+            subprocess.run([sys.executable, str(ROOT / "tools/developer_checks" / script)], check=True)
     # The source-built SDK providers (tools/native_libs/build_ci_native_bindings.py): the stdlib's rpmalloc
     # allocator and the other bound SDKs load them when they exist.
     providers = shared_output_dir("production-bindings", "native")

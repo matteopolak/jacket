@@ -4451,7 +4451,7 @@
       "selection": "recent-source",
       "file_count": 127,
       "cases": [
-        {"id": "recent-vulkan-sandbox-build", "path": "dstasio--Vulkan_Sandbox/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: the build program adds IS_VR from the FILE message of main.jai, but jaic runs main.jai's compile-time code (stdlib/Basic/allocator-call.jai:2: compile-time-dependency-deadlock) before it delivers that message"}
+        {"id": "recent-vulkan-sandbox-build", "path": "dstasio--Vulkan_Sandbox/build.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
