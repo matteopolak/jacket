@@ -160,6 +160,47 @@ render_with_every_effect_off_is_valid :: (t: *Test) {
     assert(f.renderer.graph.stats.compiles == 2);
 } @test @needs(.GPU)
 
+// The shadow maps are drawn again only when something that casts one, or the light's view, changed.
+render_keeps_shadow_maps_until_a_caster_changes :: (t: *Test) {
+    f: Render_Fixture;
+    settings := test_settings();
+    settings.gi = false; // still converging from frame to frame, which would tell the two apart
+
+    if !open_fixture(t, *f, settings) return;
+
+    defer close_fixture(t, *f);
+
+    build_basic_scene(f.game);
+
+    box := spawn_with(*f.game.world, Transform.{ position = .{ -2, 0.5, 0 } }, Mesh_Renderer.{ mesh = add_mesh(*f.game.assets, make_box()), material = material(f.game, .{ 1, 1, 0, 1 }) });
+
+    frame(*f);
+    frame(*f);
+
+    // A frame that differs in what no shadow depends on.
+    f.renderer.settings.exposure = 1.5;
+    frame(*f);
+    assert(f.renderer.stats.shadow_draws == 0, "unchanged casters were drawn again: %", f.renderer.stats.shadow_draws);
+    kept := read_pixels(f.renderer, f.target);
+
+    defer array_free(kept);
+
+    f.renderer.settings.reuse_frames = false; // draws everything
+    frame(*f);
+    assert(f.renderer.stats.shadow_draws > 0);
+    drawn := read_pixels(f.renderer, f.target);
+
+    defer array_free(drawn);
+
+    for kept assert(abs(cast(int) it - cast(int) drawn[it_index]) <= 2, "kept shadows differ from drawn ones at byte %", it_index);
+
+    f.renderer.settings.reuse_frames = true;
+    frame(*f);
+    get(*f.game.world, box, Transform).position.x = -3;
+    frame(*f);
+    assert(f.renderer.stats.shadow_draws > 0, "a moved caster left its old shadow");
+} @test @needs(.GPU)
+
 render_batches_instances_of_one_mesh :: (t: *Test) {
     f: Render_Fixture;
     if !open_fixture(t, *f) return;

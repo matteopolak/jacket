@@ -227,6 +227,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Examples
 
+- The engine redraws shadow maps only when the light's view or what casts them changes.
 - The engine no longer reads freed memory, shares or leaks arrays when duplicating and destroying entities.
 - Adding or despawning with an `Entity` read from the engine's own tables no longer hits the wrong entity.
 - Replicated engine components carry entity references and asset handles to clients correctly.

@@ -287,6 +287,9 @@ The renderer is GPU-driven and goes through WebGPU:
   (`reuse_frames`). Global illumination stops tracing once its probes have converged, and starts again when the objects,
   lights, sky or its settings change, not when the camera moves. A still view costs almost nothing. An app can set `refine` to false to leave the probes as they are while it is being interacted with;
   the editor does this for half a second after each input, so a slow GPU answers input first.
+- **Shadow maps:** also kept from the last frame when the cascades' views, the instances and their poses, the materials,
+  meshes and textures are unchanged, so a change to the overlay or the exposure does not draw them again. Moving the
+  camera moves the cascades and draws them.
 
 ## Text
 

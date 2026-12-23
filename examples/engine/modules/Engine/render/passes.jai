@@ -352,6 +352,7 @@ build_graph :: (r: *Renderer, width: s32, height: s32, target: Gpu_Texture) {
     r.built_width = width;
     r.built_height = height;
     r.built_settings = s.*;
+    r.shadows_drawn_key = 0; // the maps may be new textures
 
     // The depth pyramid lives across frames: it is last frame's depth when culling reads it.
     if r.hiz.width != width || r.hiz.height != height {
@@ -671,6 +672,12 @@ draw_batches :: (r: *Renderer, pass: WGPURenderPassEncoder, view: s32, single_si
 shadow_pass :: (graph: *Frame_Graph, encoder: WGPUCommandEncoder, data: *void) {
     r := cast(*Renderer) data;
     r.stats.shadow_draws = 0;
+
+    // The maps live in a texture of their own shape, so they are still there from the last frame.
+    if r.shadow_key && r.shadow_key == r.shadows_drawn_key return;
+
+    r.shadows_drawn_key = r.shadow_key;
+
     if r.view_count < 1 + CASCADES {
         // No sun this frame: clear the map so nothing reads stale shadows.
         for c: 0..CASCADES - 1 end_render_pass(begin_depth_only(encoder, r.shadow_layer_views[c]));
