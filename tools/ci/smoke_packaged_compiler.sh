@@ -164,13 +164,9 @@ case "$RUNNER_OS" in
 esac
 if [ -n "$LLVM" ]; then test -f "$backend" || { echo "the archive has no $backend"; exit 1; }; fi
 if [ "$RUNNER_OS" = "macOS" ]; then
-  for image in "$jaic" "$backend"; do
-    [ -f "$image" ] || continue
-    otool -L "$image"
-    if otool -L "$image" | grep -E '/opt/homebrew|/usr/local|@rpath'; then
-      echo "$image links a library outside the system"; exit 1
-    fi
-  done
+  images=("$jaic")
+  if [ -f "$backend" ]; then images+=("$backend"); fi
+  bash "$GITHUB_WORKSPACE/tools/ci/macos_links_only_system.sh" "${images[@]}"
 fi
 if [ "$RUNNER_OS" = "Linux" ]; then
   for image in "$jaic" "$backend"; do

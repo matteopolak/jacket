@@ -409,6 +409,14 @@ def windows_runtime(root: Path) -> None:
     print("C runtime: inside every program and DLL built here")
 
 
+def backend_install_name(root: Path) -> None:
+    """The macOS backend library records a name relative to the program, not the folder it was built in."""
+    library = root / "libjaic_backend.dylib"
+    name = need(run(["otool", "-D", library]), "reading the backend's install name").split()[-1]
+    if name != "@rpath/libjaic_backend.dylib":
+        raise SystemExit(f"{library.name} records the install name {name}")
+
+
 def archive(path: Path) -> None:
     """The checks of a release archive that no earlier step made: it unpacks, and what is inside works."""
     with tempfile.TemporaryDirectory(prefix="archive-") as work:
@@ -420,6 +428,8 @@ def archive(path: Path) -> None:
             raise SystemExit("the archive ships a libclang: " + ", ".join(found))
         if platform.system() == "Windows":
             windows_runtime(root)
+        elif platform.system() == "Darwin":
+            backend_install_name(root)
         project(root)
         shipped(root)
 
