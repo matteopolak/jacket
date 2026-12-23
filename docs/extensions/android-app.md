@@ -35,3 +35,5 @@ app_main :: () {
 The window belongs to the system and can be taken away at any time, for example when the app goes to the background, so ask `current_window` again each frame. A call on a window the system took away fails; the pointer itself stays valid until the app is given another window or the activity ends.
 
 The system destroys the activity and makes a new one in the same process when a setting such as the font scale or dark mode changes, and by itself shortly after a device's first boot. `current_window` turns null, so end your loop then. `MAIN` runs again for the new activity, and your globals keep what the last run left in them.
+
+CI runs [`examples/android-hello`](../../examples/android-hello), which waits for a window, draws to it and writes to the log, on an x86-64 emulator. `read_asset` has only been type-checked, and nothing has been run on a real device.
