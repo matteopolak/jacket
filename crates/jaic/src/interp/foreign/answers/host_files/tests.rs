@@ -33,7 +33,9 @@ impl Drop for Folder {
 struct Program {
     files: HostFiles,
     abi: PosixAbi,
-    strings: Vec<std::ffi::CString>,
+    /// NUL-terminated strings the program holds the addresses of. A `Vec`, not a `CString`: moving
+    /// the latter into this list would end the life of an address already taken (Miri).
+    strings: Vec<Vec<u8>>,
 }
 
 impl Program {
@@ -50,6 +52,7 @@ impl Program {
 
     fn string(&mut self, text: &str) -> u64 {
         let text = std::ffi::CString::new(text).expect("no zero byte");
+        let text = text.into_bytes_with_nul();
         let address = text.as_ptr() as u64;
 
         self.strings.push(text);
@@ -93,6 +96,17 @@ impl Program {
         bytes.truncate(got as usize);
         bytes
     }
+}
+
+/// Releases a block the calls gave the program, as its `free` does.
+#[allow(unsafe_code, reason = "calls the C library's allocator")]
+fn free(address: u64) {
+    unsafe extern "C" {
+        fn free(block: *mut std::ffi::c_void);
+    }
+
+    // SAFETY: `address` is a block `c_allocate` made, released once.
+    unsafe { free(address as *mut std::ffi::c_void) }
 }
 
 fn text_at(address: u64) -> String {
@@ -247,6 +261,8 @@ fn paths_the_program_reads_are_absolute_with_forward_slashes() {
     let cwd = program.call(FileCall::WorkingDirectory, &[0, 0]).unwrap();
 
     assert!(text_at(cwd).starts_with('/'));
+    free(cwd);
+    free(full);
 }
 
 #[test]
