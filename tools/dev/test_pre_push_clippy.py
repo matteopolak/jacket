@@ -234,10 +234,14 @@ class BindingProbeTests(unittest.TestCase):
 
 
 class ActionPinTests(unittest.TestCase):
-    def test_only_an_added_or_changed_uses_line_needs_the_pin_check(self):
+    def test_only_an_added_or_changed_use_of_another_repository_needs_the_pin_check(self):
         diff = "+++ b/.github/workflows/ci.yml\n@@ -40 +40,2 @@\n"
         self.assertTrue(pre_push_clippy.adds_action_pins(diff + "+      - uses: actions/checkout@0123 # v4.2.0"))
-        self.assertTrue(pre_push_clippy.adds_action_pins(diff + "+        uses: ./.github/actions/setup"))
+        local = "+        uses: ./.github/actions/setup"
+        self.assertFalse(pre_push_clippy.adds_action_pins(diff + local))
+        self.assertFalse(pre_push_clippy.adds_action_pins(diff + "+      - uses: ./.github/actions/setup"))
+        self.assertTrue(pre_push_clippy.adds_action_pins(diff + local + "\n+      - uses: actions/checkout@v4"))
+        self.assertTrue(pre_push_clippy.adds_action_pins(diff + "+      - uses: .github/actions/setup"))
         self.assertFalse(pre_push_clippy.adds_action_pins(diff + "+        run: python3 tools/x.py"))
         self.assertFalse(pre_push_clippy.adds_action_pins(diff + "-      - uses: actions/checkout@0123 # v4.2.0"))
         self.assertFalse(pre_push_clippy.adds_action_pins(""))

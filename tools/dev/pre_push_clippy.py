@@ -480,17 +480,21 @@ def pushed_diffs(lines: list[str], *paths: str) -> list[str]:
     return diffs
 
 
-ACTION_PIN = re.compile(r"^\+\s*(?:-\s*)?uses:")
+ACTION_PIN = re.compile(r"^\+\s*(?:-\s*)?uses:(?!\s*\./)")
 
 
 def adds_action_pins(diff: str) -> bool:
-    """Whether `diff` adds or changes a `uses:` line, the only kind of line that holds an action pin.
+    """Whether `diff` adds or changes a `uses:` line that names another repository's action.
+
+    An action of this repository (`uses: ./...`) has no pin.
 
     A workflow edit that leaves every `uses:` line alone needs no pin check: those pins were checked when
     they were written, and CI checks them all on every push.
 
         >>> adds_action_pins("+++ b/.github/workflows/ci.yml\\n+      - uses: actions/checkout@abc # v4")
         True
+        >>> adds_action_pins("+++ b/.github/workflows/ci.yml\\n+      - uses: ./.github/actions/setup")
+        False
         >>> adds_action_pins("+++ b/.github/workflows/ci.yml\\n+        run: just test")
         False
     """

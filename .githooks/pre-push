@@ -1,5 +1,5 @@
 #!/bin/sh
-# Pre-push hook: pinned GitHub Actions (when the push adds or changes a `uses:` line), then a check that clippy and the changed stdlib modules' tests passed for the
+# Pre-push hook: pinned GitHub Actions (when the push adds or changes a `uses:` line of another repository's action), then a check that clippy and the changed stdlib modules' tests passed for the
 # pushed commits. Run `python3 tools/dev/pre_push_clippy.py check` before pushing; the hook never runs cargo.
 # See docs/maintainers/tools/development.md#pre-push-hook and tools/ci/check_action_pins.py.
 #
@@ -21,7 +21,7 @@ if ! command -v python3 >/dev/null 2>&1; then
 fi
 status=0
 
-# Pins are checked only when the pushed commits add or change a `uses:` line; CI checks them all on every push.
+# Pins are checked only when the pushed commits add or change a `uses:` line that names another repository; CI checks them all on every push.
 if ! skipped actions && printf '%s\n' "$refs" | python3 tools/dev/pre_push_clippy.py touches-actions; then
     python3 tools/ci/check_action_pins.py
     case $? in
