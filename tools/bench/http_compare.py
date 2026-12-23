@@ -62,6 +62,29 @@ def wait_listening(port: int, process: subprocess.Popen, seconds: float = 15) ->
     return False
 
 
+def server_pid(pid: int) -> int:
+    """The process of the server behind `pid`: on Linux `pid` is bwrap, and the server is its innermost child.
+    Elsewhere the sandbox becomes the program, so `pid` is the server."""
+    while True:
+        try:
+            children = Path(f'/proc/{pid}/task/{pid}/children').read_text(encoding='utf-8').split()
+        except OSError:
+            return pid
+        if not children:
+            return pid
+        pid = int(children[0])
+
+
+def how_it_ended(code: int) -> str:
+    """How a server died, from its wrapper's exit status: bwrap reports a signal as 128 more than its number.
+
+        how_it_ended(141)   # 'signal 13'
+    """
+    if code < 0:
+        return f'signal {-code}'
+    return f'signal {code - 128}' if code > 128 else f'exit status {code}'
+
+
 def resident_kib(pid: int) -> int:
     result = subprocess.run(['ps', '-o', 'rss=', '-p', str(pid)], capture_output=True, text=True, encoding='utf-8')
     return int(result.stdout.strip() or 0)
@@ -131,7 +154,7 @@ class Running:
     def __exit__(self, *_):
         code = self.process.poll()
         if code is not None:
-            self.crash = f'signal {-code}' if code < 0 else f'exit status {code}'
+            self.crash = how_it_ended(code)
         else:
             self.process.terminate()
             try:
@@ -162,8 +185,8 @@ def measure(name: str, args, jacket: Path, upstream: Path, project: Path, scratc
                     out['error'] = 'does not start listening'
                     return out
                 if 'rss_at_rest_kib' not in out:
-                    out['rss_at_rest_kib'] = resident_kib(server.process.pid)
-                sampler = Sampler(server.process.pid)
+                    out['rss_at_rest_kib'] = resident_kib(server_pid(server.process.pid))
+                sampler = Sampler(server_pid(server.process.pid))
                 sampler.start()
                 result = load(sandbox, loadgen, env, port, connections, args.load_threads, args.seconds)
                 peak = sampler.finish().peak
@@ -181,14 +204,18 @@ def measure(name: str, args, jacket: Path, upstream: Path, project: Path, scratc
     # is read in the middle of that, against its size before the first connection.
     with Running(sandbox, exe, env, port, args.server_threads) as server:
         if server.listening:
-            before = resident_kib(server.process.pid)
-            sampler = Sampler(server.process.pid, after=2.5)
+            process = server_pid(server.process.pid)
+            before = resident_kib(process)
+            sampler = Sampler(process, after=2.5)
             sampler.start()
             held = load(sandbox, loadgen, env, port, 1024, args.load_threads, 3, hold_ms=4000)
             sampler.finish()
-            out['idle'] = {'before_kib': before, 'held_kib': sampler.settled, 'served': (held or {}).get('requests', 0)}
+            idle = {'before_kib': before, 'held_kib': sampler.settled, 'served': (held or {}).get('requests', 0)}
+    # A server that died has no size to read.
     if server.crash:
         out['crashes'].setdefault('idle', []).append(server.crash)
+    elif server.listening:
+        out['idle'] = idle
     return out
 
 
