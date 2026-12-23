@@ -54,6 +54,10 @@ WASM_BUILDS = {
     "wasm32-native-direct": ["-target", "wasm32-wasi", "-backend", "direct"],
 }
 ALL_BACKENDS = ["interp", "native", "native-O2", "wasm", "native-direct", *WASM_BUILDS]
+# Those whose modules are wasm64, and a module with what they use that older nodes lack: a
+# 64-bit table and a 64-bit memory.
+WASM64_BUILDS = [name for name, flags in WASM_BUILDS.items() if "-os" in flags]
+WASM64_PROBE = [0, 97, 115, 109, 1, 0, 0, 0, 4, 4, 1, 112, 4, 0, 5, 3, 1, 4, 1]
 # The backends run only when `--backends` names them.
 ON_REQUEST = ["native-direct", *WASM_BUILDS]
 
@@ -371,6 +375,21 @@ def add_backend_arguments(ap):
                          "the library and the compiled functions kept in it")
 
 
+def require_wasm64_node():
+    """Exits unless `node` can run the wasm64 modules jaic writes. Without this every program
+    would count as a divergence."""
+    probe = ("process.stdout.write(process.version); "
+             f"process.exit(WebAssembly.validate(new Uint8Array({WASM64_PROBE})) ? 0 : 3)")
+    need = "the wasm64 backends need node 24 or newer (64-bit memory and tables)"
+    try:
+        found = subprocess.run(["node", "-e", probe], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    except FileNotFoundError:
+        sys.exit(f"{need}: `node` is not on PATH, install node 24 (https://nodejs.org)")
+    if found.returncode != 0:
+        sys.exit(f"{need}: `node` on PATH is {found.stdout or 'broken: ' + found.stderr.strip()}, "
+                 "install node 24 (https://nodejs.org)")
+
+
 def chosen_backends(a):
     backends = a.backends.split(",") if a.backends else [b for b in ALL_BACKENDS
                                                         if (b != "wasm" or a.wasm) and b not in ON_REQUEST]
@@ -381,6 +400,8 @@ def chosen_backends(a):
         sys.exit("the wasm backend needs --wasm <bundle dir>")
     if not a.allow_stale and (stale := sweep.stale_sources(Path(a.jaic))):
         sys.exit(f"{a.jaic} is older than {stale}; rebuild it (or pass --allow-stale)")
+    if set(backends) & set(WASM64_BUILDS):
+        require_wasm64_node()
     return backends
 
 

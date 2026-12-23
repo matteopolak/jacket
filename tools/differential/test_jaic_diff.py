@@ -1,4 +1,6 @@
+import argparse
 import contextlib
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,6 +14,30 @@ from differential import jaic_reduce as reduce
 
 def case(cid="c"):
     return diff.Case(cid, Path("/x/main.jai"))
+
+
+class NodeRequirementTests(unittest.TestCase):
+    def chosen(self, backends, node):
+        args = argparse.Namespace(backends=backends, wasm=None, allow_stale=True, jaic="jaic")
+        with mock.patch.object(diff.subprocess, "run", side_effect=node):
+            return diff.chosen_backends(args)
+
+    def old(self, *_args, **_options):
+        return subprocess.CompletedProcess([], 3, stdout="v22.24.0")
+
+    def test_a_node_without_64_bit_wasm_stops_the_run_before_any_program(self):
+        with self.assertRaises(SystemExit) as stopped:
+            self.chosen("interp,wasm-native-direct", self.old)
+        self.assertIn("node 24", str(stopped.exception))
+        self.assertIn("v22.24.0", str(stopped.exception))
+
+    def test_a_missing_node_is_named_with_the_version_to_install(self):
+        with self.assertRaises(SystemExit) as stopped:
+            self.chosen("wasm-native", FileNotFoundError("node"))
+        self.assertIn("install node 24", str(stopped.exception))
+
+    def test_backends_without_wasm64_do_not_ask_for_it(self):
+        self.assertEqual(self.chosen("interp,wasm32-native", self.old), ["interp", "wasm32-native"])
 
 
 class GeneratorTests(unittest.TestCase):
