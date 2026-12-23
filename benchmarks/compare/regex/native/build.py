@@ -51,7 +51,9 @@ class BuildError(Exception):
 def run(command: list, **options) -> subprocess.CompletedProcess:
     result = subprocess.run([str(part) for part in command], text=True, capture_output=True, check=False, **options)
     if result.returncode != 0:
-        raise BuildError(f'{" ".join(str(part) for part in command)} failed:\n{(result.stdout + result.stderr)[-2000:]}')
+        output = result.stdout + result.stderr
+        hint = '\nHyperscan needs Boost headers: apt install libboost-dev | brew install boost' if 'Boost' in output else ''
+        raise BuildError(f'{" ".join(str(part) for part in command)} failed:\n{output[-2000:]}{hint}')
     return result
 
 
@@ -108,10 +110,12 @@ def unpack_abseil(work: Path) -> Path:
 def cmake_install(source: Path, work: Path, prefix: Path, options: list[str]) -> None:
     """Builds `source` as position-independent static libraries and installs them into `prefix`."""
     build = work / 'build' / source.name
+    work.mkdir(parents=True, exist_ok=True)
+    # Hyperscan's configure step writes an object file into the current folder.
     run(['cmake', '-S', source, '-B', build, '-DCMAKE_BUILD_TYPE=Release', f'-DCMAKE_INSTALL_PREFIX={prefix}',
-         '-DCMAKE_INSTALL_LIBDIR=lib', '-DCMAKE_POSITION_INDEPENDENT_CODE=ON', '-DBUILD_SHARED_LIBS=OFF', *options])
-    run(['cmake', '--build', build, '--parallel', str(min(4, os.cpu_count() or 1))])
-    run(['cmake', '--install', build])
+         '-DCMAKE_INSTALL_LIBDIR=lib', '-DCMAKE_POSITION_INDEPENDENT_CODE=ON', '-DBUILD_SHARED_LIBS=OFF', *options], cwd=work)
+    run(['cmake', '--build', build, '--parallel', str(min(4, os.cpu_count() or 1))], cwd=work)
+    run(['cmake', '--install', build], cwd=work)
 
 
 def build_pinned(engine: str, work: Path) -> Path:

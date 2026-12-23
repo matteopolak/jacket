@@ -52,6 +52,18 @@ class RegexNativeBuildTests(unittest.TestCase):
                 self.assertRaisesRegex(build.BuildError, 'apt install ragel'):
             build.build(Path(tmp), ['hyperscan'])
 
+    def test_hyperscan_without_boost_says_how_to_install_it(self):
+        failure = mock.Mock(returncode=1, stdout='', stderr='Boost 1.57.0 or later not found.')
+        with mock.patch.object(build.subprocess, 'run', return_value=failure), \
+                self.assertRaisesRegex(build.BuildError, 'apt install libboost-dev'):
+            build.run(['cmake', '-S', 'hyperscan'])
+
+    def test_cmake_runs_in_the_work_folder_so_a_configure_step_leaves_nothing_behind(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(build, 'run') as run:
+            build.cmake_install(Path('source'), Path(tmp), Path(tmp) / 'prefix', [])
+
+        self.assertEqual({call.kwargs.get('cwd') for call in run.call_args_list}, {Path(tmp)})
+
     def test_hyperscan_is_refused_off_x86_64(self):
         with tempfile.TemporaryDirectory() as tmp, \
                 mock.patch.object(build.platform, 'machine', return_value='arm64'), \
