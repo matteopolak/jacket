@@ -142,6 +142,22 @@ class ChangedFilesInARepositoryTests(unittest.TestCase):
                 self.assertEqual(plain, {"branch.rs"})
 
 
+class MissingDefaultBranchTests(unittest.TestCase):
+    def test_a_clone_without_the_default_branch_fails_with_the_command_that_fetches_it(self):
+        with tempfile.TemporaryDirectory() as dir:
+            def run(*args):
+                return subprocess.run(["git", *args], cwd=dir, check=True, capture_output=True, text=True, encoding="utf-8").stdout.strip()
+
+            run("init", "-q", "-b", "x")
+            run("-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "x")
+            line = f"refs/heads/x {run('rev-parse', 'HEAD')} refs/heads/x {pre_push_clippy.ZERO}"
+            with mock.patch.object(pre_push_clippy, "ROOT", Path(dir)):
+                for ask in (pre_push_clippy.changed_files, pre_push_clippy.pushed_diffs):
+                    with self.assertRaises(SystemExit) as failed:
+                        ask([line])
+                    self.assertIn("git fetch origin main:refs/remotes/origin/main", str(failed.exception))
+
+
 class StampTests(unittest.TestCase):
     def test_stamps_round_trip_and_keep_the_latest(self):
         with tempfile.TemporaryDirectory() as dir:

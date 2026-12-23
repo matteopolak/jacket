@@ -51,6 +51,18 @@ def git(*args: str) -> str:
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8").stdout
 
 
+def default_base(commit: str) -> str:
+    """The commit of the default branch `commit` was made from. Fails when this clone lacks it:
+    without it nothing would look changed, and every check would pass."""
+    base = git("merge-base", commit, "origin/main").strip()
+    if base:
+        return base
+    fetch = "git fetch origin main:refs/remotes/origin/main"
+    if git("rev-parse", "--is-shallow-repository").strip() == "true":
+        fetch = "git fetch --unshallow origin main:refs/remotes/origin/main"
+    sys.exit(f"pre-push: this clone has no `origin/main` to compare {commit[:10]} with; run `{fetch}`")
+
+
 def changed_files(lines: list[str]) -> set[str]:
     files: set[str] = set()
     for line in lines:
@@ -60,10 +72,7 @@ def changed_files(lines: list[str]) -> set[str]:
         # What the pushed commit changes against the default branch, as `check` lints it: the
         # remote tip of a rebased branch is an old base and would also count main's changes.
         local = parts[1]
-        base = git("merge-base", local, "origin/main").strip()
-        if not base:
-            continue
-        files.update(git("diff", "--name-only", f"{base}...{local}").split())
+        files.update(git("diff", "--name-only", f"{default_base(local)}...{local}").split())
     return files
 
 
@@ -507,9 +516,7 @@ def pushed_diffs(lines: list[str], *paths: str) -> list[str]:
         parts = line.split()
         if len(parts) != 4 or parts[1] == ZERO:
             continue  # a deleted ref pushes nothing
-        base = git("merge-base", parts[1], "origin/main").strip()
-        if base:
-            diffs.append(git("diff", "-U0", f"{base}...{parts[1]}", "--", *paths))
+        diffs.append(git("diff", "-U0", f"{default_base(parts[1])}...{parts[1]}", "--", *paths))
     return diffs
 
 
