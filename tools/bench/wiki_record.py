@@ -28,7 +28,7 @@ from bench.sandbox import Sandbox
 from bench.stages import Bucket
 from bench.wiki_host import platform_name, probe
 from bench.wiki_set import BY_NAME, KEYS, harness_keys, order_of
-from repo_output import output_dir, shared_output_dir
+from repo_output import output_dir
 from toolkit.repo import ROOT
 
 FORMAT = 3
@@ -311,7 +311,7 @@ def run(args: argparse.Namespace) -> int:
         compiler, commit = checkout_build(args.jaic)
         build = {'commit': commit}
         # A build from the checkout uses the checkout's standard library and the native libraries built for it.
-        natives = shared_output_dir('native-libs', platform_name())
+        natives = output_dir('native-libs', platform_name())
         if not natives.is_dir():
             raise ValueError(f'{natives.name} native libraries are not built; run `just build`')
         os.environ['JAIC_STDLIB'] = str(ROOT / 'stdlib')

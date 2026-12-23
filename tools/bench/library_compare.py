@@ -68,7 +68,7 @@ psql -h 127.0.0.1 -p 54329 -U postgres bench -f benchmarks/compare/postgres/setu
 ## Options and environment
 
 - `--jacket` (default: the release build in the cargo target directory), `--upstream` (default `corpus/upstream`), `--libraries` (default `jacket`), `--per-item`, `--throughput`, `--bench-arguments`, `--compiler-flags`, `--json`, `--out`, `--update-docs`.
-- `PG_BENCH_URL`, `LIBPQ_DIR` for the Postgres comparison; `JAIC_NATIVE_LIBS` defaults to the shared native-libs output folder when it exists.
+- `PG_BENCH_URL`, `LIBPQ_DIR` for the Postgres comparison; `JAIC_NATIVE_LIBS` defaults to the checkout's native-libs output folder when it exists.
 - Windows is not supported: the benchmarks would run outside the sandbox.
 
 ## Requirements
@@ -94,7 +94,7 @@ from bench.cmd_compile import install_reads
 from bench.dialects import parse_compiler
 from bench.doc_results import caption, update_docs
 from bench.sandbox import Sandbox, environment
-from repo_output import host_platform, shared_output_dir
+from repo_output import host_platform, output_dir
 from toolkit.repo import ROOT, cargo_binary
 
 COMPARE = ROOT / 'benchmarks' / 'compare'
@@ -140,8 +140,8 @@ def machine() -> dict[str, str]:
 
 
 def native_libraries(env: dict[str, str]) -> dict[str, str]:
-    """`env` with JAIC_NATIVE_LIBS set to the shared native libraries (mbedtls, ...) when they were built."""
-    natives = shared_output_dir('native-libs') / host_platform()
+    """`env` with JAIC_NATIVE_LIBS set to this checkout's native libraries (mbedtls, ...) when they were built."""
+    natives = output_dir('native-libs', host_platform())
     if natives.is_dir():
         env.setdefault('JAIC_NATIVE_LIBS', str(natives))
     return env

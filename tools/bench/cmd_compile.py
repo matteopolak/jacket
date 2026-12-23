@@ -17,7 +17,7 @@ from bench import program_facts
 from bench.dialects import Compiler, Invocation, Mode, Request, expand, parse_compiler
 from bench.measure import Run, run_measured, warm_file_cache
 from bench.provenance import binary_facts
-from repo_output import shared_output_dir
+from repo_output import output_dir
 from bench.results import ROOT, Report, Result
 from bench.sandbox import Sandbox, environment, scratch_folder
 from bench.sizes import facts_of
@@ -405,7 +405,7 @@ def install_reads(compiler: Compiler) -> list[Path]:
     unpacked next to it in a release. A binary in a `bin/` folder reads the whole install around it,
     where compilers keep their modules."""
     folder = compiler.path.parent
-    reads = [folder.parent if folder.name == 'bin' else folder, ROOT / 'stdlib', shared_output_dir('native-libs'), *library_folders(compiler.path)]
+    reads = [folder.parent if folder.name == 'bin' else folder, ROOT / 'stdlib', output_dir('native-libs'), *library_folders(compiler.path)]
     reads += [Path(os.environ[v]).resolve() for v in ('JAIC_STDLIB', 'JAIC_NATIVE_LIBS') if os.environ.get(v)]
     return [r for r in reads if r.exists()]
 

@@ -112,13 +112,28 @@ class NativeLibraryTests(unittest.TestCase):
         self.assertEqual(workloads.CorpusProject('app').environment({'PATH': 'x'}), {'PATH': 'x'})
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 class NativeLibsDirTests(unittest.TestCase):
     def test_the_environment_names_the_libraries_of_the_compiler_under_test(self):
         with mock.patch.dict(os.environ, {'JAIC_NATIVE_LIBS': '/release/native-libs/linux-x64'}):
             self.assertEqual(workloads.native_libs_dir(), Path('/release/native-libs/linux-x64'))
         with mock.patch.dict(os.environ, {}, clear=True):
             self.assertEqual(workloads.native_libs_dir().name, workloads.host_platform())
+
+    def test_a_linked_worktree_reads_the_libraries_it_builds_into_its_own_target(self):
+        from bench import cmd_compile, library_compare
+        from native_libs import build_native_libs
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {}, clear=True), \
+                mock.patch('repo_output.main_checkout', return_value=Path(tmp) / 'main'), \
+                mock.patch('repo_output.ROOT', Path(tmp) / 'worktree'):
+            built = build_native_libs.output_dir()
+            built.mkdir(parents=True)
+
+            self.assertEqual(workloads.native_libs_dir(), built)
+            self.assertEqual(library_compare.native_libraries({})['JAIC_NATIVE_LIBS'], str(built))
+            compiler = mock.Mock(path=Path(tmp) / 'bin' / 'jaic')
+            self.assertIn(built.parent, cmd_compile.install_reads(compiler))
+
+
+if __name__ == '__main__':
+    unittest.main()

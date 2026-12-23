@@ -14,7 +14,7 @@ from typing import Protocol
 import benchgen
 from corpus import upstream_manifest
 from bench.dialects import Mode
-from repo_output import host_platform, shared_output_dir, upstream_root
+from repo_output import host_platform, output_dir, upstream_root
 from bench.results import ROOT
 
 CORPUS = upstream_root()
@@ -33,7 +33,7 @@ def native_libs_dir() -> Path:
     """This host's native libraries: `JAIC_NATIVE_LIBS` when set (a release's `native-libs/<platform>`), else
     where tools/native_libs/build_native_libs.py puts them."""
     chosen = os.environ.get('JAIC_NATIVE_LIBS')
-    return Path(chosen) if chosen else shared_output_dir('native-libs') / host_platform()
+    return Path(chosen) if chosen else output_dir('native-libs', host_platform())
 
 
 # Programs worth looking for inside a `sh -c` setup script.
