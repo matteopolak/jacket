@@ -36,6 +36,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | `cgltf` | jkuhlmann/cgltf | MIT |
 | `curl` | curl/curl (declarations alone) | curl (MIT-like) |
 | `enet` | lsalzman/enet | MIT |
+| `evdev` | libevdev/libevdev (declarations alone) | MIT |
 | `freetype` | freetype/freetype | FreeType License (or GPL-2.0, used under the FreeType License) |
 | `glfw` | glfw/glfw | zlib |
 | `harfbuzz` | harfbuzz/harfbuzz | Old MIT |

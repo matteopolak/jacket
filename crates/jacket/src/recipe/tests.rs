@@ -150,6 +150,16 @@ fn a_linked_library_gets_a_valid_name() {
     }
 }
 
+/// Where the shipped recipes' projects publish their releases: GitHub, or the site of a project whose repository mirrors
+/// it.
+const RELEASES: &[&str] = &[
+    "https://github.com/",
+    "https://www.sqlite.org/",
+    "https://downloads.xiph.org/",
+    "https://www.lua.org/",
+    "https://www.freedesktop.org/software/",
+];
+
 #[test]
 fn the_shipped_recipes_resolve_every_tested_version_on_every_system() {
     for name in Recipe::shipped_names() {
@@ -164,17 +174,9 @@ fn the_shipped_recipes_resolve_every_tested_version_on_every_system() {
             for system in [System::Macos, System::Linux, System::Windows] {
                 let resolved = recipe.resolve(version, system).unwrap();
 
-                // The project's own releases: GitHub, or the site of a project whose repository mirrors it.
                 assert!(
-                    [
-                        "https://github.com/",
-                        "https://www.sqlite.org/",
-                        "https://downloads.xiph.org/",
-                        "https://www.lua.org/"
-                    ]
-                    .iter()
-                    .any(|site| resolved.url.starts_with(site)),
-                    "{}",
+                    RELEASES.iter().any(|site| resolved.url.starts_with(site)),
+                    "{name}: {}",
                     resolved.url
                 );
                 assert_eq!(resolved.sha256.as_ref().map(String::len), Some(64));

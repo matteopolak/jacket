@@ -98,6 +98,14 @@ const SHIPPED: &[Shipped] = &[
         &[],
     ),
     (
+        "evdev",
+        include_str!("../../../../tools/bindings/recipes/evdev.toml"),
+        &[(
+            "system.h",
+            include_str!("../../../../tools/bindings/recipes/evdev/system.h"),
+        )],
+    ),
+    (
         "freetype",
         include_str!("../../../../tools/bindings/recipes/freetype.toml"),
         &[],
