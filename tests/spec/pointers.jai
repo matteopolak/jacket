@@ -116,6 +116,18 @@ main :: () {
     #assert PREV == cast(*int) 0x1008;
     #assert BYTES == cast(*u8) 0x1010;
 
+    // An integer and a pointer add in either order, scaled by the pointee's size.
+    #assert 2 + BASE == BASE + 2;
+    numbers := int.[10, 20, 30];
+    low := numbers.data;
+
+    assert(1 + low == low + 1 && (1 + low).* == 20, "integer + pointer at run time");
+
+    #run {
+        values := int.[10, 20, 30];
+        assert(2 + values.data == values.data + 2, "integer + pointer at compile time");
+    };
+
     // Relative pointers.
     // not yet: the `*~` relative pointer type is not part of the language, so its offset, range and
     // null rules cannot be checked.

@@ -37,6 +37,25 @@ impl Compiler {
         Ok(folded)
     }
 
+    /// A constant pointer moves by whole elements, and `2 + p` is `p + 2`. `None` leaves the rest
+    /// to the type check: the distance between two pointers is a value of the running program,
+    /// and an integer minus a pointer is an error.
+    fn fold_pointer_arithmetic(
+        &mut self,
+        op: BinOp,
+        lhs: (TypeId, &Value),
+        rhs: (TypeId, &Value),
+        span: Span,
+    ) -> Result<Option<Operand>> {
+        if self.ty.types.is_pointer(lhs.0) {
+            self.fold_pointer_offset(op, lhs, rhs, span)
+        } else if op == BinOp::Add && self.ty.types.is_integer(lhs.0) {
+            self.fold_pointer_offset(op, rhs, lhs, span)
+        } else {
+            Ok(None)
+        }
+    }
+
     /// Moves a constant pointer by a constant count of whole elements; `None` when the right side
     /// is not such a count.
     fn fold_pointer_offset(
@@ -118,10 +137,10 @@ impl Compiler {
             return self.fold_wide(f, node, (*lt, lv), (*rt, rv));
         }
 
-        // A constant pointer moves by whole elements, and the distance between two pointers is a
-        // value of the running program, so it is not folded.
-        if matches!(op, BinOp::Add | BinOp::Sub) && self.ty.types.is_pointer(*lt) {
-            return self.fold_pointer_offset(op, (*lt, lv), (*rt, rv), span);
+        if matches!(op, BinOp::Add | BinOp::Sub)
+            && (self.ty.types.is_pointer(*lt) || self.ty.types.is_pointer(*rt))
+        {
+            return self.fold_pointer_arithmetic(op, (*lt, lv), (*rt, rv), span);
         }
 
         let is_shift = matches!(op, BinOp::Shl | BinOp::Shr | BinOp::Rotl | BinOp::Rotr);
