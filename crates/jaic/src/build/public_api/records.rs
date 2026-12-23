@@ -10,6 +10,7 @@ use crate::{
     record_build::{Builder, PlanEntry, Shape},
     records::{FieldRef, Name},
     sema::{ProvidedImport, ProvidedKind},
+    source::NodeReads,
     types::TypeId,
 };
 
@@ -51,9 +52,11 @@ fn entries(
     output: &mut Vec<PlanEntry>,
 ) -> Result<(), Trap> {
     let schema = cx.schema();
-    let Kind::Record(fields) = &schema.get(ty)?.kind else {
+    let layout = schema.get(ty)?;
+    let Kind::Record(fields) = &layout.kind else {
         return Ok(());
     };
+    let record: Option<Arc<str>> = crate::source::code_record(&layout.name).map(Into::into);
 
     for field in fields {
         if field.promoted && matches!(schema.get(field.ty)?.kind, Kind::Record(_)) {
@@ -88,6 +91,7 @@ fn entries(
                     element_size: schema.get(element)?.size,
                     target: target(element)?,
                     resizable: false,
+                    record: record.clone(),
                 }
             }
             Kind::Array {
@@ -103,14 +107,18 @@ fn entries(
                 element_size: schema.get(element)?.size,
                 target: target(element)?,
                 resizable,
+                record: record.clone(),
             },
-            _ => PlanEntry::single(
-                base + field.offset,
-                shape(schema, field.ty)?,
-                size,
-                name,
-                target(field.ty)?,
-            ),
+            _ => PlanEntry {
+                record: record.clone(),
+                ..PlanEntry::single(
+                    base + field.offset,
+                    shape(schema, field.ty)?,
+                    size,
+                    name,
+                    target(field.ty)?,
+                )
+            },
         };
 
         output.push(entry);
@@ -177,6 +185,17 @@ fn builder(cx: &Call, interp: &mut Interp) -> Result<usize, Trap> {
 
 /// The struct record `id` is built into, as a `ty`.
 pub(super) fn build(cx: &Call, interp: &mut Interp, id: i64, ty: TypeId) -> Result<u64, Trap> {
+    build_read(cx, interp, id, ty, None)
+}
+
+/// `build` for a message of a workspace: with `reads`, the members nothing reads stay empty.
+pub(super) fn build_read(
+    cx: &Call,
+    interp: &mut Interp,
+    id: i64,
+    ty: TypeId,
+    reads: Option<Arc<NodeReads>>,
+) -> Result<u64, Trap> {
     let handle = builder(cx, interp)?;
     let expected = descriptor(cx, interp, ty)?;
     let mut reg = cx.registry();
@@ -187,6 +206,7 @@ pub(super) fn build(cx: &Call, interp: &mut Interp, id: i64, ty: TypeId) -> Resu
         ..
     } = &mut *reg;
 
+    builders[handle].leave_out_unread(reads);
     builders[handle].build(records, kept, interp, id, expected)
 }
 
@@ -245,16 +265,28 @@ pub(super) fn provide_import(cx: &Call, interp: &mut Interp) -> Result<Rets, Tra
     }
 
     let ty = cx.schema().pointed(cx.binding.parameters[1])?;
+    let kind = match cx.arg(2) {
+        0 => ProvidedKind::ShortName,
+        1 => ProvidedKind::PathToFile,
+        2 => ProvidedKind::PathToDirectory,
+        _ => ProvidedKind::FullText,
+    };
+    let mut value = cx.string(interp, 3)?;
+
+    // Resolved now, as `add_build_file` does: the metaprogram may change directory before the
+    // workspace loads it.
+    if matches!(
+        kind,
+        ProvidedKind::PathToFile | ProvidedKind::PathToDirectory
+    ) {
+        value = engine::absolute_path(interp, &value);
+    }
+
     let offer = ProvidedImport {
         host: cx.text(interp, ty, cx.arg(1), "host_module_name")?,
         target: cx.text(interp, ty, cx.arg(1), "target_module_name")?,
-        kind: match cx.arg(2) {
-            0 => ProvidedKind::ShortName,
-            1 => ProvidedKind::PathToFile,
-            2 => ProvidedKind::PathToDirectory,
-            _ => ProvidedKind::FullText,
-        },
-        value: cx.string(interp, 3)?,
+        kind,
+        value,
     };
     let ws = cx.workspace(0)?;
 

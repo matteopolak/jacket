@@ -9,6 +9,7 @@ mod records;
 
 pub(crate) use abi::{Binding, Field, Kind, Layout, Schema};
 pub(crate) use binding::bind;
+pub(crate) use messages::read_by_filter;
 pub(crate) use operations::{State, call};
 
 use crate::macros::raw_enum;
@@ -53,6 +54,8 @@ pub enum Operation by name {
     DeveloperDebug = "developer_debug",
     ReadBuildSettings = "jaic_build_settings",
     BuildSettingsApplied = "jaic_build_settings_applied",
+    LoopVariable = "jaic_loop_variable",
+    LoadedSource = "jaic_loaded_source",
 }
 }
 
@@ -68,6 +71,8 @@ impl Operation {
                 | Self::GetType
                 | Self::GetNodes
                 | Self::GetCode
+                | Self::LoopVariable
+                | Self::LoadedSource
                 | Self::RootType
                 | Self::TypeTable
                 | Self::RuntimeInfo
@@ -80,6 +85,12 @@ impl Operation {
                 | Self::MemoryBreakpoint
                 | Self::DeveloperDebug
         )
+    }
+
+    /// Whether the operation reads the records it is given beyond the members the program names:
+    /// a tree handed back is spelled from every member.
+    pub(crate) fn sees_whole_records(self) -> bool {
+        matches!(self, Self::GetCode | Self::ModifyProcedure)
     }
 
     /// Whether the operation reads or changes state that belongs to the program being built

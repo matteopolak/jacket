@@ -1,5 +1,5 @@
 //! `export_unit`: declare one unit in a compile of its own and write its records
-//! ([module cache](../../../../../docs/maintainers/compiler/module-cache.md#step-a-writing-and-loading-a-unit)).
+//! (module cache (`crates/jaic/src/sema/unit_cache/mod.rs`)).
 //!
 //! The export compile loads only the unit, with the target and options of the compile that asked,
 //! and resolves every declaration of its module and file scopes. It checks no procedure bodies.
@@ -10,10 +10,9 @@ use std::path::Path;
 use jaic_syntax::ast;
 
 use super::records::{
-    Answer, DiagnosticRecord, EntityRecord, EntityRef, FileRecord, FloatFlags, Outcome,
-    ParamRecord, ScopeSlot, ScopeStatement, SignatureRecord, SpanRecord, StatementKind,
-    StatementRecord, SymReloc, SymTarget, SymValue, TemplateKind, TemplateShape, UnitRecords,
-    UnitRef,
+    Answer, DiagnosticRecord, EntityRecord, EntityRef, FileRecord, Outcome, ParamRecord, ScopeSlot,
+    ScopeStatement, SignatureRecord, SpanRecord, StatementKind, StatementRecord, SymReloc,
+    SymTarget, SymValue, TemplateKind, TemplateShape, UnitRecords, UnitRef,
 };
 use crate::diagnostics::{Diagnostic, Severity};
 use crate::fxhash::HashMap;
@@ -43,7 +42,7 @@ pub enum ExportError {
         unit: String,
         reasons: Vec<(Reason, String)>,
     },
-    /// A kind of declaration later parts of step (a) write.
+    /// A kind of declaration the records cannot hold.
     Unsupported(String),
 }
 
@@ -121,7 +120,16 @@ impl Compiler {
     /// Makes the records of the library units this compile declared from source, from this
     /// compile: its modules are declared already, with what they load, so nothing is loaded
     /// again (a compile of each unit alone loads what the unit imports once more).
-    pub fn fill_unit_cache(&mut self) {
+    ///
+    /// `errors` are those of a compile that went on past them, as the editor's does: a module
+    /// with one is not kept, since a compile replaying its records would not fail again.
+    ///
+    /// ```text
+    /// let errors = check(&mut compiler);
+    /// compiler.fill_unit_cache(&errors);
+    /// ```
+    pub fn fill_unit_cache(&mut self, errors: &[Diagnostic]) {
+        self.mark_failed_units(errors);
         self.fill_units(true, None);
     }
 
@@ -150,10 +158,37 @@ impl Compiler {
             .sum()
     }
 
+    /// Mark each module one of `errors` is in, for [`Self::cache_report`].
+    fn mark_failed_units(&mut self, errors: &[Diagnostic]) {
+        if errors.is_empty() {
+            return;
+        }
+
+        let failed: Vec<ModuleId> = self
+            .src
+            .files
+            .iter()
+            .filter(|f| errors.iter().any(|e| e.span.file == f.id))
+            .map(|f| f.module)
+            .collect();
+
+        for module in failed {
+            self.meta
+                .cache
+                .mark(module, Reason::RunTrap, "the module has an error".into());
+        }
+    }
+
     fn fill_units(&mut self, complete: bool, mut budget: Option<usize>) {
         let Some(cache) = self.options.unit_cache.clone() else {
             return;
         };
+
+        // A compile that takes nothing from the cache leaves the library to those that do.
+        if self.its_work_is_listed() {
+            return;
+        }
+
         let epoch = self.library_epoch().unwrap_or(0);
         let modules: Vec<(ModuleId, LoadedUnit)> = self
             .ns
@@ -195,7 +230,8 @@ impl Compiler {
                 *left -= size;
             }
 
-            match self.export_records(module, complete) {
+            // Kept for the compiles that follow: made apart from this compile's own memory.
+            match crate::placement::long_lived(|| self.export_records(module, complete)) {
                 Ok(records) => {
                     cache.put(&at, epoch, std::sync::Arc::new(records));
                     self.count_use(|u| u.built += 1);
@@ -271,8 +307,7 @@ pub(super) fn unit_name(entry: &Path) -> String {
         Some("module") | None => entry
             .parent()
             .and_then(Path::file_name)
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default(),
+            .map_or_default(|n| n.to_string_lossy().into_owned()),
         Some(stem) => stem.to_owned(),
     }
 }
@@ -323,6 +358,12 @@ impl Compiler {
             });
         }
 
+        if self.pr.beyond_library.contains(&module) {
+            return Err(ExportError::Unsupported(
+                "an import from outside the library".into(),
+            ));
+        }
+
         let module_params = self.ns.modules[module.0 as usize].params.clone();
         let Some(params) = self.unit_params(&module_params) else {
             return Err(ExportError::Unsupported(
@@ -348,8 +389,7 @@ impl Compiler {
                     .src
                     .sources
                     .try_get(f)
-                    .map(|s| s.path.to_path().to_path_buf())
-                    .unwrap_or_default();
+                    .map_or_default(|s| s.path.to_path().to_path_buf());
 
                 self.src.canon(&path)
             })
@@ -360,8 +400,7 @@ impl Compiler {
                 .src
                 .sources
                 .try_get(file)
-                .map(|f| f.path.to_path())
-                .unwrap_or_default()
+                .map_or_default(|f| f.path.to_path())
                 .to_path_buf();
             let below = relative_to(&dir, &path);
 
@@ -511,6 +550,9 @@ impl Compiler {
                 declaration,
                 index,
                 untyped_const,
+                own_type: self.entity(id).own_type,
+                complement: self.entity(id).complement,
+                written: self.entity(id).written.map(|n| self.ty.written.get(n)),
                 outcome,
             });
         }
@@ -772,7 +814,9 @@ impl Compiler {
             _ => false,
         };
 
-        if foreign {
+        // What compile-time code gave holds only where no variable had changed: it is asked for
+        // again, and the run answered from the cache where that holds.
+        if foreign || self.epochs.run_made.contains(&id) {
             return Ok(Outcome::Unrecorded);
         }
 
@@ -1011,14 +1055,7 @@ impl Compiler {
     fn sym_value(&mut self, w: &mut Writer, value: &Value) -> Result<SymValue, ExportError> {
         Ok(match value {
             Value::Int(v) => SymValue::Int(*v),
-            Value::Float(v, p) => SymValue::Float(
-                v.to_bits(),
-                FloatFlags {
-                    defaults_to_float64: p.defaults_to_float64,
-                    requires_float64: p.requires_float64,
-                    requires_float64_for_digits: p.requires_float64_due_to_significant_digits,
-                },
-            ),
+            Value::Float(v, p) => SymValue::Float(v.to_bits(), *p),
             Value::Bool(v) => SymValue::Bool(*v),
             Value::String(v) => SymValue::String(v.to_vec()),
             Value::Type(t) => SymValue::Type(self.type_ref(w, *t)?),

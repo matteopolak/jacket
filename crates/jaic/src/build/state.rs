@@ -32,6 +32,8 @@ pub(super) struct Workspace {
     pub(super) intercepted: bool,
     /// The `Intercept_Flags` the intercepting metaprogram passed to `compiler_begin_intercept`.
     pub(super) intercept_flags: i64,
+    /// What the build's other code reads of the records in this workspace's TYPECHECKED messages.
+    pub(super) node_reads: Option<Arc<crate::source::NodeReads>>,
     pub(super) stage: Stage,
     /// The workspace's compiler between steps (taken out while it runs).
     pub(super) compiler: Option<Box<Compiler>>,
@@ -55,6 +57,8 @@ pub(super) struct Workspace {
     pub(super) failed_load: Option<FailedLoad>,
     /// A source was added: the workspace's build options can no longer change.
     pub(super) source_added: bool,
+    /// `compiler_destroy_workspace` was called on it.
+    pub(super) destroyed: bool,
     /// The sources the `Parsed` stage was reached with, loaded again if its settling fails on
     /// imports a metaprogram may still provide.
     pub(super) parsed_sources: Vec<ProgramSource>,
@@ -74,16 +78,27 @@ pub(super) struct FailedLoad {
 
 impl Workspace {
     pub(super) fn queue_source(&mut self, source: ProgramSource) -> Result<(), String> {
-        if self.stage == Stage::Done {
-            return Err(format!(
-                "workspace `{}` has already been compiled; add its sources before it completes",
-                self.name
-            ));
+        if let Some(why) = self.closed() {
+            return Err(why);
         }
 
         self.pending.push(source);
         self.source_added = true;
         Ok(())
+    }
+
+    /// Why the workspace takes no more source, if it does not.
+    pub(super) fn closed(&self) -> Option<String> {
+        if self.destroyed {
+            return Some(format!("workspace `{}` was destroyed", self.name));
+        }
+
+        (self.stage == Stage::Done).then(|| {
+            format!(
+                "workspace `{}` has already been compiled; add its sources before it completes",
+                self.name
+            )
+        })
     }
 
     pub(super) fn new(name: String) -> Self {
@@ -94,6 +109,7 @@ impl Workspace {
             options: None,
             intercepted: false,
             intercept_flags: 0,
+            node_reads: None,
             stage: Stage::Open,
             compiler: None,
             events: VecDeque::new(),
@@ -106,6 +122,7 @@ impl Workspace {
             live: Vec::new(),
             failed_load: None,
             source_added: false,
+            destroyed: false,
             parsed_sources: Vec::new(),
         }
     }
@@ -155,6 +172,17 @@ pub(super) const PHASE_PRE_WRITE_EXECUTABLE: i64 = 3;
 pub(super) const PHASE_POST_WRITE_EXECUTABLE: i64 = 4;
 pub(super) const PHASE_READY_FOR_CUSTOM_LINK_COMMAND: i64 = 5;
 
+/// What `jacket run -interp` chooses among when a build file has nothing of its own to run.
+#[derive(Default)]
+pub(super) struct RunBuilt {
+    /// The command line as typed ([`jacket_config::run_bin`]).
+    pub(super) command: Vec<std::ffi::OsString>,
+    /// The `--bin` of it.
+    pub(super) bin: Option<String>,
+    /// The executables the build file builds, in order.
+    pub(super) built: Vec<std::path::PathBuf>,
+}
+
 /// The workspace registry of one top-level compilation.
 pub struct Workspaces {
     pub(super) env: BuildEnv,
@@ -162,6 +190,10 @@ pub struct Workspaces {
     /// of being written.
     pub(super) run_target: Option<i64>,
     pub(super) run_ready: bool,
+    /// Set for `-interp` without plugins: the program a build file builds is run.
+    pub(super) run_built: Option<RunBuilt>,
+    /// Whether the top-level program declares an entry point; `None` until it was expanded.
+    pub(super) top_has_entry: Option<bool>,
     /// What the first workspace a plugin metaprogram creates starts from: the build options the
     /// command line asked for.
     pub(super) first_created: Option<BuildSettings>,
@@ -190,8 +222,13 @@ pub struct Workspaces {
     /// as each step ends because a finished workspace drops its compiler.
     pub(super) record_files: bool,
     pub(super) read_files: std::collections::BTreeSet<std::path::PathBuf>,
+    /// And the files compile-time code opened, in all of them.
+    pub(crate) opened_files: Option<crate::interp::opened::OpenedFiles>,
     /// The build profile (`-build_settings`) and whether it reached a workspace.
     pub(super) profile: super::profile::ProfileState,
+    /// What compile-time code reported without stopping, in order; the compile that ran the
+    /// code takes its own (`Workspaces::take_reported`).
+    pub(super) reported: Vec<super::settings::Reported>,
 }
 
 pub(super) struct DataSegment {

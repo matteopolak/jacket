@@ -511,40 +511,7 @@ fn write_raw(handle: HANDLE, mut bytes: &[u8]) {
 /// Writes `bytes`, UTF-8 text that may end inside a character, to the console `real`. The rest of
 /// an unfinished character waits in `carry` for the next write.
 fn write_text(real: HANDLE, carry: &mut Vec<u8>, bytes: &[u8]) {
-    carry.extend_from_slice(bytes);
-    let mut units: Vec<u16> = Vec::with_capacity(carry.len());
-    let mut rest: &[u8] = carry;
-
-    loop {
-        match std::str::from_utf8(rest) {
-            Ok(text) => {
-                units.extend(text.encode_utf16());
-                rest = &[];
-
-                break;
-            }
-            Err(error) => {
-                let (good, bad) = rest.split_at(error.valid_up_to());
-
-                units.extend(String::from_utf8_lossy(good).encode_utf16());
-
-                match error.error_len() {
-                    None => {
-                        rest = bad;
-                        break;
-                    }
-                    Some(len) => {
-                        units.push(0xFFFD);
-                        rest = &bad[len..];
-                    }
-                }
-            }
-        }
-    }
-
-    let kept = rest.to_vec();
-
-    *carry = kept;
+    let units = crate::console_text::utf16(carry, bytes);
     let mut at = 0;
 
     while at < units.len() {

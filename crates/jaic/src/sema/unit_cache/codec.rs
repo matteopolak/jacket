@@ -1,5 +1,5 @@
 //! The bytes of a unit's records: what the project store keeps on disk and `jailsp` keeps in memory
-//! ([module cache](../../../../../docs/maintainers/compiler/module-cache.md#step-a-writing-and-loading-a-unit)).
+//! (module cache (`crates/jaic/src/sema/unit_cache/mod.rs`)).
 //!
 //! A plain binary form: integers little-endian, a length before each string, byte string and
 //! list, a tag byte before each variant. [`decode`] rejects anything it cannot read, so a damaged
@@ -11,12 +11,14 @@
 
 use super::records::{
     Answer, ArrayShape, DiagnosticRecord, EntityRecord, EntityRef, FieldRecord, FileRecord,
-    FloatFlags, Outcome, ParamRecord, ProcShape, ScopeSlot, ScopeStatement, SignatureRecord,
-    SpanRecord, StatementKind, StatementRecord, SymReloc, SymTarget, SymValue, TemplateKind,
-    TemplateShape, TypeRecord, TypeRef, UnitRecords, UnitRef, WideFloatKind,
+    Outcome, ParamRecord, ProcShape, ScopeSlot, ScopeStatement, SignatureRecord, SpanRecord,
+    StatementKind, StatementRecord, SymReloc, SymTarget, SymValue, TemplateKind, TemplateShape,
+    TypeRecord, TypeRef, UnitRecords, UnitRef, WideFloatKind,
 };
+use crate::lexer::FloatLiteralPrecision;
+use crate::parser::{StubForeign, StubKind, StubName, StubShape, StubValue};
 
-const MAGIC: &[u8; 8] = b"jaiunit1";
+const MAGIC: &[u8; 8] = b"jaiunit5";
 
 /// The bytes of `records`.
 pub fn encode(records: &UnitRecords) -> Vec<u8> {
@@ -205,12 +207,10 @@ impl Out {
                 self.u8(0);
                 self.i128(*i);
             }
-            SymValue::Float(bits, f) => {
+            SymValue::Float(bits, precision) => {
                 self.u8(1);
                 self.u64(*bits);
-                self.bool(f.defaults_to_float64);
-                self.bool(f.requires_float64);
-                self.bool(f.requires_float64_for_digits);
+                self.u8(*precision as u8);
             }
             SymValue::Bool(b) => {
                 self.u8(2);
@@ -442,6 +442,9 @@ impl Out {
         self.opt(e.declaration.as_ref(), Out::span);
         self.u32(e.index);
         self.bool(e.untyped_const);
+        self.bool(e.own_type);
+        self.bool(e.complement);
+        self.opt(e.written.as_ref(), |out, n| out.i128(*n));
 
         match &e.outcome {
             Outcome::Resolved(a) => {
@@ -482,30 +485,7 @@ impl Out {
                     }
                 }
 
-                match &s.stub {
-                    None => w.bool(false),
-                    Some(t) => {
-                        w.bool(true);
-                        w.str(&t.name);
-
-                        for v in [
-                            t.name_start,
-                            t.name_end,
-                            t.start,
-                            t.end,
-                            t.value_start,
-                            t.value_end,
-                        ] {
-                            w.u32(v);
-                        }
-
-                        w.bool(t.newline);
-
-                        for v in t.context {
-                            w.u32(u32::from(v));
-                        }
-                    }
-                }
+                w.opt(s.stub.as_ref(), Out::stub);
             });
         });
         self.list(&r.entities, Out::entity);
@@ -513,6 +493,54 @@ impl Out {
             w.list(path, |w, p| w.str(p));
             w.type_record(t);
         });
+    }
+}
+
+impl Out {
+    fn stub(&mut self, stub: &StubShape) {
+        self.stub_name(&stub.name);
+        self.u32(stub.start);
+        self.u32(stub.end);
+
+        match &stub.kind {
+            StubKind::Constant(value) => {
+                self.u8(0);
+                self.stub_value(value);
+            }
+            StubKind::UsingEnum {
+                value,
+                members,
+            } => {
+                self.u8(1);
+                self.stub_value(value);
+                self.list(members, Out::stub_name);
+            }
+            StubKind::Foreign(foreign) => {
+                self.u8(2);
+                self.list(&foreign.stars, |w, &at| w.u32(at));
+                self.stub_name(&foreign.ty);
+                self.u32(foreign.flag_start);
+                self.u32(foreign.flag_end);
+                self.opt(foreign.library.as_ref(), Out::stub_name);
+                self.opt(foreign.symbol.as_ref(), |w, symbol| w.str(symbol));
+            }
+        }
+    }
+
+    fn stub_name(&mut self, name: &StubName) {
+        self.str(&name.name);
+        self.u32(name.start);
+        self.u32(name.end);
+    }
+
+    fn stub_value(&mut self, value: &StubValue) {
+        self.u32(value.start);
+        self.u32(value.end);
+        self.bool(value.newline);
+
+        for v in value.context {
+            self.u32(u32::from(v));
+        }
     }
 }
 
@@ -669,10 +697,11 @@ impl In<'_> {
             0 => SymValue::Int(self.i128()?),
             1 => SymValue::Float(
                 self.u64()?,
-                FloatFlags {
-                    defaults_to_float64: self.bool()?,
-                    requires_float64: self.bool()?,
-                    requires_float64_for_digits: self.bool()?,
+                match self.u8()? {
+                    0 => FloatLiteralPrecision::Float32,
+                    1 => FloatLiteralPrecision::Either,
+                    2 => FloatLiteralPrecision::Float64,
+                    _ => return None,
                 },
             ),
             2 => SymValue::Bool(self.bool()?),
@@ -838,6 +867,9 @@ impl In<'_> {
             declaration: self.opt(In::span)?,
             index: self.u32()?,
             untyped_const: self.bool()?,
+            own_type: self.bool()?,
+            complement: self.bool()?,
+            written: self.opt(Self::i128)?,
             outcome: match self.u8()? {
                 0 => Outcome::Resolved(self.answer()?),
                 1 => Outcome::Failed(self.diagnostic()?),
@@ -869,35 +901,7 @@ impl In<'_> {
                             }),
                             _ => return None,
                         };
-                        let stub = if r.bool()? {
-                            let name = r.str()?;
-                            let mut at = [0u32; 6];
-
-                            for v in &mut at {
-                                *v = r.u32()?;
-                            }
-
-                            let newline = r.bool()?;
-                            let mut context = [0u16; 3];
-
-                            for v in &mut context {
-                                *v = u16::try_from(r.u32()?).ok()?;
-                            }
-
-                            Some(crate::parser::StubShape {
-                                name,
-                                name_start: at[0],
-                                name_end: at[1],
-                                start: at[2],
-                                end: at[3],
-                                value_start: at[4],
-                                value_end: at[5],
-                                newline,
-                                context,
-                            })
-                        } else {
-                            None
-                        };
+                        let stub = r.opt(In::stub)?;
 
                         Some(StatementRecord {
                             range,
@@ -914,10 +918,58 @@ impl In<'_> {
     }
 }
 
+impl In<'_> {
+    fn stub(&mut self) -> Option<StubShape> {
+        Some(StubShape {
+            name: self.stub_name()?,
+            start: self.u32()?,
+            end: self.u32()?,
+            kind: match self.u8()? {
+                0 => StubKind::Constant(self.stub_value()?),
+                1 => StubKind::UsingEnum {
+                    value: self.stub_value()?,
+                    members: self.list(In::stub_name)?,
+                },
+                2 => StubKind::Foreign(StubForeign {
+                    stars: self.list(In::u32)?,
+                    ty: self.stub_name()?,
+                    flag_start: self.u32()?,
+                    flag_end: self.u32()?,
+                    library: self.opt(In::stub_name)?,
+                    symbol: self.opt(In::str)?,
+                }),
+                _ => return None,
+            },
+        })
+    }
+
+    fn stub_name(&mut self) -> Option<StubName> {
+        Some(StubName {
+            name: self.str()?,
+            start: self.u32()?,
+            end: self.u32()?,
+        })
+    }
+
+    fn stub_value(&mut self) -> Option<StubValue> {
+        Some(StubValue {
+            start: self.u32()?,
+            end: self.u32()?,
+            newline: self.bool()?,
+            context: [self.level()?, self.level()?, self.level()?],
+        })
+    }
+
+    /// A nesting level, which is written as a `u32`.
+    fn level(&mut self) -> Option<u16> {
+        u16::try_from(self.u32()?).ok()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{decode, encode};
-    use crate::parser::StubShape;
+    use crate::parser::{StubForeign, StubKind, StubName, StubShape, StubValue};
     use crate::sema::unit_cache::records::{
         FileRecord, ScopeStatement, SpanRecord, StatementKind, StatementRecord, UnitRecords,
         UnitRef,
@@ -931,19 +983,47 @@ mod tests {
             start: 3,
             end: 40,
         };
-        let stub = StubShape {
-            name: "N".into(),
-            name_start: 3,
-            name_end: 4,
-            start: 3,
-            end: 40,
-            value_start: 8,
-            value_end: 39,
+        let name = |name: &str, start: u32| StubName {
+            name: name.into(),
+            start,
+            end: start + name.len() as u32,
+        };
+        let value = StubValue {
+            start: 8,
+            end: 39,
             newline: true,
             context: [1, 0, 1],
         };
+        let foreign = |stars: &[u32], library: Option<StubName>, symbol: Option<&str>| {
+            StubKind::Foreign(StubForeign {
+                stars: stars.to_vec(),
+                ty: name("GUID", 9),
+                flag_start: 14,
+                flag_end: 24,
+                library,
+                symbol: symbol.map(Into::into),
+            })
+        };
+        let stubs = [
+            StubKind::Constant(value),
+            StubKind::UsingEnum {
+                value,
+                members: vec![name("A", 15), name("B", 18)],
+            },
+            foreign(&[], None, None),
+            foreign(&[7, 8], Some(name("libc", 25)), Some("sym")),
+        ];
+        let stubs = stubs.into_iter().map(|kind| {
+            let shape = StubShape {
+                name: name("N", 3),
+                start: 3,
+                end: 40,
+                kind,
+            };
+
+            (StatementKind::Declaration, Some(shape))
+        });
         let kinds = [
-            (StatementKind::Declaration, Some(stub)),
             (StatementKind::Declaration, None),
             (StatementKind::Directive, None),
             (StatementKind::Checked, None),
@@ -957,8 +1037,8 @@ mod tests {
             },
             files: vec![FileRecord {
                 path: "module.jai".into(),
-                statements: kinds
-                    .into_iter()
+                statements: stubs
+                    .chain(kinds)
                     .map(|(kind, stub)| StatementRecord {
                         range,
                         kind,
@@ -971,6 +1051,24 @@ mod tests {
             nested_types: Vec::new(),
         };
 
-        assert_eq!(decode(&encode(&records)), Some(records));
+        let bytes = encode(&records);
+
+        // A record of another version of the form is not read as one of this.
+        let mut older = bytes.clone();
+
+        older[7] = b'1';
+        assert_eq!(decode(&older), None);
+
+        // Nor is part of one.
+        for end in 0..bytes.len() {
+            assert_eq!(
+                decode(&bytes[..end]),
+                None,
+                "{end} of {} bytes",
+                bytes.len()
+            );
+        }
+
+        assert_eq!(decode(&bytes), Some(records));
     }
 }

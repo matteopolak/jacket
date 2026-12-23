@@ -61,7 +61,7 @@ pub struct BuildSettings {
     /// `minimum_os_version` as `major.minor`, for macOS targets; empty: jaic's default.
     pub minimum_os_version: String,
     /// `enable_frame_pointers`, `disable_redzone` and the `llvm_options` switches, each
-    /// `None` until a metaprogram changes it (`docs/language/build-system.md`).
+    /// `None` until a metaprogram changes it (`docs/spec/modules/build-system.md`).
     pub frame_pointers: Option<bool>,
     pub disable_redzone: bool,
     pub machine_code_optimization: MachineCodeOptimization,
@@ -74,6 +74,26 @@ pub struct BuildSettings {
 }
 
 impl BuildSettings {
+    /// The folder of `output_path` as this machine names it: compile-time code of a Linux or
+    /// macOS program on Windows spells the files of drive `C:` `/C:/...`.
+    pub fn output_dir(&self) -> PathBuf {
+        crate::interp::host_path(&self.output_path)
+    }
+
+    /// The folder of `intermediate_path` the same way; `None` when it is not set.
+    pub fn intermediate_dir(&self) -> Option<PathBuf> {
+        (!self.intermediate_path.is_empty())
+            .then(|| crate::interp::host_path(&self.intermediate_path))
+    }
+
+    /// Whether the program is built with optimization on.
+    pub fn is_optimized(&self) -> bool {
+        !matches!(
+            self.optimization,
+            BitcodeOptimization::O0 | BitcodeOptimization::Unset
+        )
+    }
+
     /// The value a metaprogram gave the `llvm_options` switch `flag` (`LlvmEnableLoopUnrolling`...).
     pub fn llvm_switch(&self, flag: WorkspaceFlag) -> Option<bool> {
         self.llvm_switches
@@ -204,6 +224,18 @@ impl ReportSeverity {
     }
 }
 
+/// A message compile-time code reported with `compiler_report` that did not stop it (a
+/// continuable error, a warning or an information), as an editor shows it: the place the code
+/// named and the severity as data. An error that stops the code is a trap instead
+/// (`Trap::reported`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Reported {
+    pub severity: ReportSeverity,
+    pub message: String,
+    /// The file, line and column the code named; `None` when it named none.
+    pub place: Option<(String, u32, u32)>,
+}
+
 /// Where diagnostics go: each message comes with its severity.
 pub type ReportSink = Box<dyn FnMut(ReportSeverity, &str) + Send>;
 
@@ -254,6 +286,13 @@ pub(super) fn shown_path(path: &std::path::Path) -> String {
 pub trait WorkspaceObserver: Send {
     /// A compiler for a new workspace, before any source is added.
     fn created(&mut self, compiler: &mut Compiler);
+
+    /// The workspace type checked (`compiled`), or is about to report the error that stopped it:
+    /// its output is not written yet. Returns false to fail a workspace that compiled, as a
+    /// denied warning does.
+    fn checked(&mut self, _compiler: &mut Compiler, _compiled: bool) -> bool {
+        true
+    }
 
     /// The workspace is done (`failed`: it did not compile); the compiler is handed over
     /// instead of being dropped.

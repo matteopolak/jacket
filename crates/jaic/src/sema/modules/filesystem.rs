@@ -2,6 +2,7 @@
 use std::path::Path;
 
 pub use crate::filesystem::{FileSystem, NativeFs, SharedFs, VirtualFs, content_stamp};
+use crate::paths::MODULE_ENTRY;
 use crate::sema::{PathBuf, ast};
 
 /// The modules the compiler loads itself, which `#import` reaches by their protocol names
@@ -34,14 +35,23 @@ impl BootstrapModule {
 /// The entry file of the module `name` directly under `dir`: `Name.jai`, else `Name/module.jai`.
 /// This is the one definition of what a module on disk looks like.
 pub(super) fn module_file_in(fs: &dyn FileSystem, dir: &Path, name: &str) -> Option<PathBuf> {
-    let file = dir.join(format!("{name}.jai"));
+    // Both candidates are written into one buffer: every import looks in several folders.
+    let longest = dir.as_os_str().len() + name.len() + "//".len() + MODULE_ENTRY.len();
+    let mut path = PathBuf::with_capacity(longest);
 
-    if fs.is_file(&file) {
-        return Some(file);
+    path.push(dir);
+    path.push(name);
+    path.as_mut_os_string().push(".jai");
+
+    if fs.is_file(&path) {
+        return Some(path);
     }
 
-    let entry = crate::paths::module_entry(&dir.join(name));
-    fs.is_file(&entry).then_some(entry)
+    path.clear();
+    path.push(dir);
+    path.push(name);
+    path.push(MODULE_ENTRY);
+    fs.is_file(&path).then_some(path)
 }
 
 /// The entry file of the one module under `dir` whose name is `name` up to case. Two modules
@@ -116,7 +126,7 @@ impl PackageImports {
 /// The folders an `#import "Name"` written in a file of `from_dir` searches, in order: the
 /// `modules` folder next to that file, the `import_paths` of the innermost package holding the
 /// file, then each of the program's `import_paths` (a project's own folders, then `-import_dir`
-/// folders, then the standard library last; see `docs/maintainers/compiler/project.md`).
+/// folders, then the standard library last; see `crates/jaic/src/project.rs`).
 /// The program's list serves every file: a file of the standard library resolves a name exactly
 /// as the module that loads it does, so a project's replacement for a library module is seen by
 /// all of the library or by none of it. A package's own folders reach only its own files, so a

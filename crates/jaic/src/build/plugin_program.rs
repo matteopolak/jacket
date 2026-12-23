@@ -65,9 +65,11 @@ pub fn plugin_metaprogram(program: &PluginProgram) -> String {
 
     for (i, plugin) in plugins.iter().enumerate() {
         text += &format!(
-            "__plugin_{i} :: #import {}{};\n",
+            // The comment is what an error on this line shows of the command line.
+            "__plugin_{i} :: #import {}{}; // from `+{}`\n",
             quote(&plugin.module),
-            plugin.import_parameters
+            plugin.import_parameters,
+            plugin.module
         );
     }
 
@@ -102,8 +104,14 @@ pub fn plugin_metaprogram(program: &PluginProgram) -> String {
     text += "    Compiler.set_build_options(build, w);\n";
 
     for (i, plugin) in plugins.iter().enumerate() {
+        let not_a_plugin = format!(
+            "`+{0}`: module `{0}` is not a plugin, as it has no `get_plugin`",
+            plugin.module
+        );
+
         text += &format!(
-            "    plugins[{i}] = __plugin_{i}.get_plugin();\n    if plugins[{i}] == null __jaic_plugin_failure(plugins, {i}, w, \"plugin get_plugin returned null\");\n    plugins[{i}].workspace = w;\n"
+            "    #if #exists(__plugin_{i}.get_plugin) {{\n        plugins[{i}] = __plugin_{i}.get_plugin();\n    }} else {{\n        __jaic_plugin_failure(plugins, {i}, w, {});\n    }}\n    if plugins[{i}] == null __jaic_plugin_failure(plugins, {i}, w, \"plugin get_plugin returned null\");\n    plugins[{i}].workspace = w;\n",
+            quote(&not_a_plugin)
         );
         let options = plugin
             .options
@@ -117,10 +125,16 @@ pub fn plugin_metaprogram(program: &PluginProgram) -> String {
             plugin.options.len()
         );
 
-        if !plugin.options.is_empty() {
+        if let Some(first) = plugin.options.first() {
+            let message = format!(
+                "`+{}` takes no options, but `{first}` follows it: the plugin has no `init` hook",
+                plugin.module
+            );
+
             text += &format!(
-                "    if !plugins[{i}].init __jaic_plugin_failure(plugins, {}, w, \"plugin has options but no init hook\");\n",
-                i + 1
+                "    if !plugins[{i}].init __jaic_plugin_failure(plugins, {}, w, {});\n",
+                i + 1,
+                quote(&message)
             );
         }
 
@@ -182,8 +196,8 @@ mod tests {
         let text = generate(&plugins, None, None, &[], None);
 
         assert!(text.starts_with("Compiler :: #import \"Compiler\";\n"));
-        assert!(text.contains("__plugin_0 :: #import \"Check\";\n"));
-        assert!(text.contains("__plugin_1 :: #import \"Lint\"(LEVEL=2);\n"));
+        assert!(text.contains("__plugin_0 :: #import \"Check\"; // from `+Check`\n"));
+        assert!(text.contains("__plugin_1 :: #import \"Lint\"(LEVEL=2); // from `+Lint`\n"));
         assert!(text.contains("plugins: [2] *Compiler.Metaprogram_Plugin;"));
     }
 
@@ -197,7 +211,7 @@ mod tests {
         let plain = generate(&[plugin("Check", "", &[])], None, None, &[], None);
 
         assert!(plain.contains("options_0: [0] string = .[];"));
-        assert!(!plain.contains("has options but no init hook"));
+        assert!(!plain.contains("takes no options"));
     }
 
     #[test]

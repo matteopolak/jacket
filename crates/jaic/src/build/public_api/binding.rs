@@ -392,7 +392,7 @@ fn collect(
     schema.types.get_mut(&ty).unwrap().kind = shape;
 
     if descriptors {
-        schema.types.get_mut(&ty).unwrap().descriptor = Some(compiler.type_info_global(ty, span)?);
+        schema.types.get_mut(&ty).unwrap().descriptor = Some(compiler.describe_type(ty, span)?);
     }
 
     Ok(())
@@ -452,10 +452,10 @@ fn slots(operation: Operation, parameters: usize) -> (&'static [Slot], &'static 
         AddDataSegment, AddFile, AddGlobalData, AddLibraryDirectory, AddString, AddStringToModule,
         BasePath, BeginIntercept, BuildSettingsApplied, CommandLine, CreateWorkspace,
         CurrentWorkspace, CustomLinkComplete, DestroyWorkspace, DeveloperDebug, EndIntercept,
-        GetCode, GetNodes, GetOptions, GetType, MakeLive, MemoryBreakpoint, ModifyProcedure, Name,
-        ProvideImport, ReadBuildSettings, RemapImport, Report, RootType, RuntimeInfo, SetOptions,
-        SetOptionsDuringCompile, SetTypeInfoFlags, SetWorkspaceStatus, StructLocation, TypeTable,
-        Version, WaitForMessage,
+        GetCode, GetNodes, GetOptions, GetType, LoadedSource, LoopVariable, MakeLive,
+        MemoryBreakpoint, ModifyProcedure, Name, ProvideImport, ReadBuildSettings, RemapImport,
+        Report, RootType, RuntimeInfo, SetOptions, SetOptionsDuringCompile, SetTypeInfoFlags,
+        SetWorkspaceStatus, StructLocation, TypeTable, Version, WaitForMessage,
     };
     use Slot::{
         Address, Boolean, Bytes, Code, DuringCompile, Number, Options, Record, Records, Text,
@@ -493,6 +493,8 @@ fn slots(operation: Operation, parameters: usize) -> (&'static [Slot], &'static 
         RemapImport => (&[Number, Text, Text, Text], &[]),
         ProvideImport => (&[Number, To(&[]), Number, Text], &[]),
         GetNodes => (&[Code], &[To(&[]), Records]),
+        LoopVariable => (&[Code], &[Text]),
+        LoadedSource => (&[Text], &[Text]),
         GetCode => (&[To(&[]), Code], &[Code]),
         RootType => (&[Code], &[Number, Type]),
         GetType => (&[Address], &[Type]),

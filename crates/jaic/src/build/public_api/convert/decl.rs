@@ -101,6 +101,12 @@ impl Convert<'_, '_> {
         rare.align = self.opt_expr(at, ty, "alignment_expression")?;
         rare.flags = self.flag_names(at, SyntaxKey::Flags)?;
 
+        if self.flag(at, SyntaxKey::ExportNamed)? {
+            let name = self.attribute(at, SyntaxKey::ExportName)?;
+
+            rare.export_name = Some(name.into_bytes().into());
+        }
+
         if self.flag(at, SyntaxKey::Foreign)? {
             let library = match self.extra(at, SyntaxKey::ForeignLibrary)? {
                 0 => None,
@@ -130,7 +136,7 @@ impl Convert<'_, '_> {
             };
         let mut decl = Decl {
             id: AstId::fresh(),
-            names,
+            names: names.into(),
             kind,
             ty: declared_type,
             value: value.into(),
@@ -208,7 +214,7 @@ impl Convert<'_, '_> {
         let mut decl = if properties == 0 {
             Decl {
                 id: AstId::fresh(),
-                names: Vec::new(),
+                names: jaic_syntax::few::Few::new(),
                 kind: DeclKind::Var,
                 ty: None,
                 value: None.into(),
@@ -226,7 +232,7 @@ impl Convert<'_, '_> {
         let any_target = targets.iter().any(Option::is_some);
         let later_backtick = backticks.iter().skip(1).any(|&backtick| backtick);
 
-        decl.names = names;
+        decl.names = names.into();
         decl.kind = if constant && decl.value.is_some() {
             DeclKind::Const
         } else {
@@ -372,7 +378,7 @@ impl Convert<'_, '_> {
             returns: Vec::new(),
             flags: ProcFlags::default(),
             foreign: None,
-            modify: None,
+            modify: Vec::new(),
             notes: Vec::new(),
             span: self.since(start),
             operator: None,
@@ -559,24 +565,26 @@ impl Convert<'_, '_> {
         Ok(mk(kind, self.since(start)))
     }
 
-    /// The block of the last `#modify` directive.
-    fn modify(&mut self, at: u64, ty: TypeId) -> R<Option<ast::Block>> {
+    /// The blocks of the `#modify` directives.
+    fn modify(&mut self, at: u64, ty: TypeId) -> R<Vec<ast::Block>> {
         let directives = self.list(at, ty, "modify_directives")?;
-        let Some(&last) = directives.last() else {
-            return Ok(None);
-        };
 
-        self.node(last, |c, name, ty| {
-            if name != "DIRECTIVE_MODIFY" {
-                return Err(Trap::new(format!(
-                    "modify_directives holds only DIRECTIVE_MODIFY nodes, got {name}"
-                )));
-            }
+        directives
+            .iter()
+            .map(|&directive| {
+                self.node(directive, |c, name, ty| {
+                    if name != "DIRECTIVE_MODIFY" {
+                        return Err(Trap::new(format!(
+                            "modify_directives holds only DIRECTIVE_MODIFY nodes, got {name}"
+                        )));
+                    }
 
-            c.word("#modify");
-            let block = c.ptr(last, ty, "block")?;
-            c.block(block).map(Some)
-        })
+                    c.word("#modify");
+                    let block = c.ptr(directive, ty, "block")?;
+                    c.block(block)
+                })
+            })
+            .collect()
     }
 
     pub(super) fn structure(&mut self, at: u64, ty: TypeId) -> R<StructLit> {

@@ -1,5 +1,5 @@
-//! Lowered library bodies kept for the compiles that follow ([module
-//! cache](../../../../../docs/maintainers/compiler/module-cache.md), "Caching beyond the parse").
+//! Lowered library bodies kept for the compiles that follow (module
+//! cache (`crates/jaic/src/sema/unit_cache/mod.rs`), "Bodies").
 //!
 //! A body is stored with the effects its lowering had: the procedures it needed, in the order it
 //! asked for them, and the string literals it made. A compile that finds it asks for the same
@@ -8,7 +8,8 @@
 //!
 //! Storing fails closed: a body whose lowering did anything that is not one of those effects
 //! (it made a procedure or a type, reported something, ran compile-time code, added a global
-//! that is not a string) is not stored, and is checked every time.
+//! that is not a string) is not stored, and is checked every time. Nor is one that holds a `Code`
+//! value, which is a number only its own compile gives a meaning.
 use std::sync::Arc;
 
 use super::debug::StoredDebug;
@@ -125,6 +126,9 @@ pub struct StoredBody {
     pub globals: Vec<GlobalRef>,
     /// What the compile's context looked like: bodies take its size.
     pub context: u64,
+    /// Whether the answer of compile-time code is part of the body. It was made where no global
+    /// had changed, and holds only there.
+    pub answers: bool,
 }
 
 /// What a body is made of besides its function, and the numbers of this compile its function
@@ -205,6 +209,8 @@ pub(in crate::sema) struct EffectLog {
     /// and compiled output drops them.
     pub run_funcs: Vec<std::ops::Range<usize>>,
     pub run_executions: u64,
+    /// Whether compile-time code ran or was answered from the cache.
+    pub answers: bool,
     /// The globals made for the static storage of an aggregate constant's address while the
     /// body was lowered (`Output::const_addr_globals`), which a replay finds again by what they
     /// hold.
@@ -301,6 +307,7 @@ impl Compiler {
             globals: self.out.program.globals.len(),
             run_funcs: Vec::new(),
             run_executions: 0,
+            answers: false,
             addr_globals: Vec::new(),
             inner_needs: Vec::new(),
             inner_vars: Vec::new(),
@@ -316,6 +323,18 @@ impl Compiler {
         for log in &mut self.pr.effects {
             log.run_funcs.push(before.funcs..after.funcs);
             log.run_executions += after.executions - before.executions;
+        }
+
+        self.effects_answered();
+    }
+
+    /// Records that what compile-time code gave was used, in every body being lowered and for the
+    /// declaration being resolved.
+    pub(in crate::sema) fn effects_answered(&mut self) {
+        self.epochs.run_reads += 1;
+
+        for log in &mut self.pr.effects {
+            log.answers = true;
         }
     }
 
@@ -567,7 +586,7 @@ impl Compiler {
 
     /// The name of `id`: a plain procedure of a unit, or an instance of a polymorphic one with
     /// what it was made with.
-    fn body_proc_ref(&mut self, id: ProcId) -> Option<Arc<ProcRef>> {
+    pub(super) fn body_proc_ref(&mut self, id: ProcId) -> Option<Arc<ProcRef>> {
         if let Some(known) = self.pr.proc_refs.get(&id) {
             return Some(known.clone());
         }
@@ -852,6 +871,10 @@ impl Compiler {
 
     /// What names a unit of the library in a stored body: a hash of what the unit is stored under.
     pub(in crate::sema) fn module_unit_key(&mut self, module: ModuleId) -> Option<Arc<str>> {
+        if self.pr.beyond_library.contains(&module) {
+            return None;
+        }
+
         if let Some(known) = self.pr.unit_keys.get(&module) {
             return known.clone();
         }
@@ -890,7 +913,10 @@ impl Compiler {
 
             let program = self.program_key()?;
 
-            return Some(format!("program:main\0{program}").into());
+            // What the compile was asked for changes its bodies too.
+            let options = self.unit_cache_key("main", &[]);
+
+            return Some(format!("program:{options}\0{program}").into());
         };
 
         let params = self.ns.modules[module.0 as usize].params.clone();
@@ -913,28 +939,6 @@ impl Compiler {
         Some(self.unit_cache_key(&self.unit_path(&path), &key).into())
     }
 
-    /// The files of the library this compile loaded, which what it keeps was made from.
-    pub fn library_files(&mut self) -> Vec<std::path::PathBuf> {
-        let listed: Vec<std::path::PathBuf> = self
-            .src
-            .files
-            .iter()
-            .filter_map(|i| i.path.as_file().map(std::path::Path::to_path_buf))
-            .collect();
-
-        let mut files = Vec::new();
-
-        for path in listed {
-            let canonical = self.src.canon(&path);
-
-            if self.library_platform(&canonical).is_some() {
-                files.push(canonical);
-            }
-        }
-
-        files
-    }
-
     /// What the program's own files make, as far as they are loaded and while nothing may add
     /// more code: a hash of the path and interface of each of them (their text, where any file
     /// runs code at compile time). An edit inside a procedure body leaves it as it was. A file
@@ -955,6 +959,11 @@ impl Compiler {
 
         let mut own: Vec<(String, Arc<super::ProgramFileKeys>)> = Vec::new();
         let mut closed = true;
+        // A test or an example may lie in the library's folder and is a program all the same.
+        let main = self
+            .ns
+            .main_module
+            .map_or_default(|m| self.ns.modules[m.0 as usize].files.clone());
 
         let listed: Vec<(SourcePath, FileId)> = self
             .src
@@ -968,7 +977,7 @@ impl Compiler {
                 SourcePath::File(path) => {
                     let canonical = self.src.canon(path);
 
-                    if self.library_platform(&canonical).is_none() {
+                    if self.library_platform(&canonical).is_none() || main.contains(id) {
                         match self.program_file_keys(*id) {
                             Some(keys) => {
                                 own.push((canonical.to_string_lossy().into_owned(), keys));
@@ -985,6 +994,9 @@ impl Compiler {
             own.sort_by(|a, b| a.0.cmp(&b.0));
 
             let executes = super::program_files::runs_own_code(own.iter().map(|(_, keys)| &**keys));
+
+            self.pr.program_text_is_key = executes;
+
             let mut h = crate::fxhash::FxHasher::default();
 
             for (path, keys) in &own {
@@ -1104,6 +1116,7 @@ impl Compiler {
             needs: parts.needs,
             globals: parts.globals,
             context: parts.context,
+            answers: log.answers,
         };
 
         if !by_bytes {
@@ -1371,10 +1384,12 @@ impl Compiler {
             .program_files
             .get(&file)
             .and_then(|keys| keys.as_ref())
-            .map_or(0, |keys| keys.text);
+            .map(|keys| keys.text);
+        let (library, program) = self.pr.outside.key(text.is_some())?;
+        let text = text.unwrap_or_default();
 
         Some(format!(
-            "{}\0{}\0{}\0{}\0{args}\0{text:x}",
+            "{}\0{}\0{}\0{}\0{args}\0{text:x}\0{library:x}\0{program:x}",
             r.at.unit, r.at.file, r.at.name, r.at.ordinal
         ))
     }

@@ -2,9 +2,14 @@
 use std::path::Path;
 
 use super::filesystem::{module_file_in, modules_in};
+use super::library_help::{library_help, library_of};
 use crate::diagnostics::Code;
+use crate::moved_modules::moved_module;
 use crate::sema::SourceState;
+use crate::sema::driver::PLUGINS_LABEL;
 use crate::sema::{Compiler, Diagnostic, PathBuf, Span};
+use crate::source::SourcePath;
+use crate::target::Target;
 
 impl Compiler {
     /// For a missing module that is one of jaic's `stdlib/Extensions/` modules imported without
@@ -17,6 +22,29 @@ impl Compiler {
         span: Span,
     ) -> std::result::Result<Diagnostic, Diagnostic> {
         let folder = crate::STDLIB_EXTENSIONS_DIR;
+        // The import's own text, to replace.
+        let quoted = self
+            .src
+            .sources
+            .snippet(span)
+            .find(&format!("\"{name}\""))
+            .map(|at| {
+                let start = span.start as usize + at + 1;
+
+                Span::new(span.file, start, start + name.len())
+            });
+
+        // A module that moved, also when its `Extensions/` path is left out.
+        if let Some(row) = moved_module(name).or_else(|| moved_module(&format!("{folder}/{name}")))
+        {
+            let to = row.to;
+            let message = format!("`{name}` moved to `{to}`: `jacket migrate` rewrites the import");
+
+            return Ok(match quoted {
+                Some(at) => d.with_replacement(message, at, to),
+                None => d.with_help(message),
+            });
+        }
 
         // The `long double` modules gave way to built-in types.
         if matches!(
@@ -66,20 +94,10 @@ impl Compiler {
             "`{name}` is a jaic extension (not part of the base library), imported by its path: `#import \"{path}\";`"
         );
 
-        Ok(
-            match self.src.sources.snippet(span).find(&format!("\"{name}\"")) {
-                Some(at) => {
-                    let start = span.start as usize + at + 1;
-
-                    d.with_replacement(
-                        message,
-                        Span::new(span.file, start, start + name.len()),
-                        path,
-                    )
-                }
-                None => d.with_help(message),
-            },
-        )
+        Ok(match quoted {
+            Some(at) => d.with_replacement(message, at, path),
+            None => d.with_help(message),
+        })
     }
 
     /// `module `X` not found`, with where jaic looked and the closest module name there.
@@ -95,8 +113,20 @@ impl Compiler {
 
         available.sort();
         available.dedup();
-        let d = Diagnostic::new(Code::ModuleNot, span, format!("module `{name}` not found"))
-            .with_label("no module of this name");
+        // The `+Plugin` metaprogram's imports are the names on the command line.
+        let asked = if span != Span::NONE
+            && self.src.sources.get(span.file).path == SourcePath::virtual_source(PLUGINS_LABEL)
+        {
+            format!(", which `+{name}` asks for")
+        } else {
+            String::new()
+        };
+        let d = Diagnostic::new(
+            Code::ModuleNot,
+            span,
+            format!("module `{name}` not found{asked}"),
+        )
+        .with_label("no module of this name");
         let mut d = match self.with_extension_help(d, name, span) {
             Ok(d) => return d,
             Err(d) => d,
@@ -136,10 +166,14 @@ impl Compiler {
             };
         }
 
-        let searched: Vec<String> = dirs
+        let mut searched: Vec<String> = dirs
             .iter()
             .map(|d| format!("    {}", self.src.canon(d).display()))
             .collect();
+        let mut listed = crate::fxhash::HashSet::default();
+
+        // A workspace's `import_path` may spell a default folder another way.
+        searched.retain(|line| listed.insert(line.clone()));
 
         d = d.with_note(
             Span::NONE,
@@ -148,6 +182,29 @@ impl Compiler {
                 searched.join("\n")
             ),
         );
+
+        // A library jacket builds is absent until it has been fetched and built.
+        if let Some(library) = library_of(name) {
+            if let Some(bindings) = self.unfilled_bindings(library, from_dir) {
+                return d.with_help(format!(
+                    "this installation lacks the library its own module imports; run `jacket dep fill {} --out {}`",
+                    library.to_lowercase(),
+                    bindings.display()
+                ));
+            }
+
+            let own_recipes = jacket_config::env::RECIPES.non_empty().is_some();
+
+            let file = self.options.bindings().sync_file.as_deref();
+
+            return d.with_help(library_help(
+                library,
+                self.options.target(),
+                Target::host(),
+                own_recipes,
+                file,
+            ));
+        }
 
         if near_found {
             return d;
@@ -170,6 +227,20 @@ impl Compiler {
         d.with_help(
             "a module of your own goes in a `modules` folder next to the main file, or in a directory passed with `-import_dir`",
         )
+    }
+
+    /// The folder of shipped libraries that should hold `library`: when a module of the standard library in `from_dir`
+    /// imports it and the project asks for no version of its own. A checkout holds it only once it has been filled.
+    fn unfilled_bindings(&self, library: &str, from_dir: &Path) -> Option<PathBuf> {
+        let stdlib = self.options.stdlib_root()?;
+        let own = self.src.canon(from_dir).starts_with(self.src.canon(stdlib));
+        let pinned = &self.options.bindings().pinned;
+
+        if !own || pinned.iter().any(|name| name.eq_ignore_ascii_case(library)) {
+            return None;
+        }
+
+        Some(stdlib.parent()?.join("bindings"))
     }
 
     /// A directory near `from_dir` (it, its parents up to three levels, and their immediate
@@ -260,8 +331,7 @@ impl SourceState {
         let dir = path.parent().unwrap_or(Path::new("."));
         let name = path
             .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|n| n.to_string_lossy().into_owned());
         let files: Vec<String> = self
             .fs
             .list_dir(dir)

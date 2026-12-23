@@ -8,6 +8,7 @@ use super::{EntityId, ModuleId, ProcId, ScopeId, Span};
 use crate::fxhash::HashMap;
 use crate::intern::Sym;
 use crate::source::ImportSuggestion;
+use crate::target::TargetOs;
 
 /// The `declaration_generation` an answer holds for, and the answer.
 pub(in crate::sema) type ScopeHit = (u64, crate::few::Few<EntityId>);
@@ -43,7 +44,7 @@ impl<E, V> Default for SliceMemo<E, V> {
 impl<E: Copy + Eq + std::hash::Hash, V: Clone> SliceMemo<E, V> {
     pub(in crate::sema) fn get(&mut self, key: &[E]) -> Option<V> {
         if let Some((last, value)) = &self.last
-            && **last == *key
+            && same(last, key)
         {
             return Some(value.clone());
         }
@@ -55,8 +56,31 @@ impl<E: Copy + Eq + std::hash::Hash, V: Clone> SliceMemo<E, V> {
     }
 
     pub(in crate::sema) fn insert(&mut self, key: &[E], value: V) {
+        crate::stats::LARGE_SET_ANSWERS.bump();
+
+        // The value held apart is the one `get` gives.
+        if let Some((last, held)) = &mut self.last
+            && same(last, key)
+        {
+            held.clone_from(&value);
+        }
+
         self.all.insert(key.into(), value);
     }
+}
+
+/// Whether two slices are equal, a run of elements at a time: comparing them one by one, as `==`
+/// does for ids, is most of what naming a large set again costs.
+fn same<E: Copy + Eq>(a: &[E], b: &[E]) -> bool {
+    const RUN: usize = 32;
+
+    a.len() == b.len()
+        && a.chunks(RUN).zip(b.chunks(RUN)).all(|(a, b)| {
+            a.iter()
+                .zip(b)
+                .fold(0, |differ, (a, b)| differ | u8::from(a != b))
+                == 0
+        })
 }
 
 /// Memoised name lookups, each valid only for the `Epochs` counters it was computed under.
@@ -76,6 +100,9 @@ pub struct NameCaches {
     /// What a lookup starting at a file or module scope found under a name, with the
     /// `declaration_generation` that holds for. Only answers that nothing but the namespace can change.
     pub(in crate::sema) scope_hits: HashMap<(ScopeId, Sym), ScopeHit>,
+    /// Whether a declared constant is written as a number (`Compiler::written_in_decimal`),
+    /// decided once: its declaration does not change, and nor do those it names.
+    pub(in crate::sema) decimal_constants: HashMap<EntityId, bool>,
     /// The imports of a scope with many that a lookup has to ask (`Compiler::import_plan`), with
     /// the `declaration_generation` and import count they were made for.
     pub(in crate::sema) import_plans: HashMap<ScopeId, (u64, usize, Arc<[u32]>)>,
@@ -97,6 +124,9 @@ pub struct NameCaches {
     /// Modules without any exported `using` member (here or re-exported), and the
     /// `declaration_generation` that holds for.
     pub(in crate::sema) using_member_free: HashMap<ModuleId, u64>,
+    /// For a name no module declares for the target: the module that declares it for others,
+    /// and those systems.
+    pub(in crate::sema) declared_elsewhere: RefCell<HashMap<String, (String, Vec<TargetOs>)>>,
     /// The imports found for a name or an operator that nothing declares, by what was asked
     /// for. A program that misses the same one many times would read the whole standard
     /// library each time.
@@ -104,6 +134,8 @@ pub struct NameCaches {
     /// The standard library's index of declared names for this compile, once asked for (`None`
     /// inside when there is no standard library folder).
     pub(in crate::sema) stdlib_view: RefCell<Option<Option<Arc<StdlibView>>>>,
+    /// How many names the standard library was searched for without that index.
+    pub(in crate::sema) stdlib_searches: std::cell::Cell<u32>,
     /// The scopes of each struct type among the first so many scopes (`Compiler::struct_scopes_of`).
     pub(crate) struct_scopes: RefCell<(usize, HashMap<crate::types::TypeId, Vec<ScopeId>>)>,
     /// The errors made now are shown to no one (`Compiler::lower_deferred_bodies`): no imports

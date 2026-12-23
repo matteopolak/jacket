@@ -1,5 +1,5 @@
 //! What a unit's artifact holds: records of symbolic ids and plain data
-//! ([module cache](../../../../../docs/maintainers/compiler/module-cache.md#step-a-writing-and-loading-a-unit)).
+//! (module cache (`crates/jaic/src/sema/unit_cache/mod.rs`)).
 //!
 //! Nothing here may hold a dense id of the process that made it (a type, entity, scope,
 //! procedure or file number, or a `Value`, which embeds them): a record is shared between
@@ -112,7 +112,7 @@ pub struct ProcShape {
 pub enum SymValue {
     Int(i128),
     /// The bits of the float and the three flags of how its literal converts.
-    Float(u64, FloatFlags),
+    Float(u64, crate::lexer::FloatLiteralPrecision),
     Bool(bool),
     String(Vec<u8>),
     Type(TypeRef),
@@ -175,15 +175,6 @@ impl std::hash::Hash for SymValue {
             SymValue::Null | SymValue::Void => {}
         }
     }
-}
-
-/// What a float literal's precision says (`FloatLiteralPrecision`): it defaults to `float64`,
-/// it must stay `float64`, and it must because of its digits.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct FloatFlags {
-    pub defaults_to_float64: bool,
-    pub requires_float64: bool,
-    pub requires_float64_for_digits: bool,
 }
 
 /// A diagnostic with positions as (file index, offset).
@@ -330,6 +321,10 @@ pub struct EntityRecord {
     pub index: u32,
     /// Declared without a type as an untyped literal (`X :: 5`).
     pub untyped_const: bool,
+    /// The untyped constant has a type of its own (`X :: #run -> u32 {...}`).
+    pub own_type: bool,
+    pub complement: bool,
+    pub written: Option<i128>,
     pub outcome: Outcome,
 }
 
@@ -358,7 +353,8 @@ pub struct StatementRecord {
     /// again is told (the branch itself is not recorded: only the one taken is read).
     pub nested: u16,
     /// What the statement can be made from again without reading it, when it is a plain
-    /// constant whose value nothing needs until a name is looked up.
+    /// constant whose value nothing needs until a name is looked up, a `using` enum or a
+    /// foreign variable.
     pub stub: Option<crate::parser::StubShape>,
 }
 

@@ -1,13 +1,42 @@
 //! Declaring a file's statements into its scopes and expanding pending items.
-use super::parameters::{ParameterContract, ParameterContractState};
+use super::parameters::{ContractCheck, ParameterContract, ParameterContractState};
 use crate::diagnostics::Code;
 use crate::ide::Recorder;
+use crate::sema::exported_variables::{check_export, is_exported_procedure};
 use crate::sema::namespaces::Expanding;
+use crate::sema::opened_enums::using_enum_constants;
 use crate::sema::scope::{EntityKind, ImportEntry, Pending, PendingState, ScopeKind, UsingEntry};
-use crate::sema::{Arc, Compiler, EntityId, Result, ScopeId, Sym, ast, err, lower, procs};
+use crate::sema::{Compiler, EntityId, Result, ScopeId, Sym, ast, err, lower, procs};
 use crate::sema::{MODULE_ASM_NOTE, SECTION_NOTE};
 
 impl Compiler {
+    /// The type `assert` measures, when the assert is one of the standard library's layout checks
+    /// (`size_of(T) == 8`, `align_of(T) == 8`, `offset_of(T, "a") == 0`, `offset_of(T.a) == 0`) and
+    /// need not run until that type is used: the bindings write thousands, each laying out a
+    /// struct the program may never name. The check then runs when the declaration of `T` in the
+    /// file is resolved (`Compiler::unpark_layout_asserts`), so a program that uses the type gets
+    /// the same error as before. All of them still run under `dead_code_elimination = .NONE`, with
+    /// the editor attached, and for a program whose code is exported to compile-time code.
+    fn parks_layout_assert(&self, assert: &ast::AssertStmt) -> Option<Sym> {
+        if self.ed.is_live()
+            || self.options.dead_code() == crate::sema::DeadCode::None
+            || self.src.sources.may_export_typed_code()
+            || !self.is_library_file(assert.cond.written_at().file)
+        {
+            return None;
+        }
+
+        assert.cond.measured_type()
+    }
+
+    /// The layout checks parked for `name` in `file_scope` become the compile's own: the name was
+    /// just resolved.
+    pub(in crate::sema) fn unpark_layout_asserts(&mut self, file_scope: ScopeId, name: Sym) {
+        if let Some(asserts) = self.ct.parked_asserts.remove(&(file_scope, name)) {
+            self.ct.asserts.extend(asserts);
+        }
+    }
+
     /// An error for an `#add_context` that declares a member an earlier one already declared,
     /// at the later declaration with a note at the first.
     fn reject_repeated_context_member(&self, decl: &ast::Decl) -> Result<()> {
@@ -165,6 +194,7 @@ impl Compiler {
                             stalled_at: None,
                             stalled_misses: 0,
                             order: 0,
+                            code_insert_depth: 0,
                         },
                     );
                 }
@@ -226,11 +256,19 @@ impl Compiler {
                 };
                 let mut using_name = None;
 
+                check_export(decl)?;
+
                 for (index, name) in decl.names.iter().enumerate() {
                     let named = entity_name(self, name.name);
 
                     using_name.get_or_insert(named);
-                    self.check_redeclared(target, named, name.span, Some(decl))?;
+
+                    if let Err(error) = self.check_redeclared(target, named, name.span, Some(decl))
+                    {
+                        self.ide_note_shadowed(target, decl, vis, &error);
+                        return Err(error);
+                    }
+
                     let id = self.add_entity(
                         target,
                         named,
@@ -246,22 +284,20 @@ impl Compiler {
                     self.entity_mut(id).home = file_scope;
 
                     // A value the parser left for later is none of those read here (an
-                    // exported procedure, a library, a `using` enum, a body that imports).
-                    if let Some(ast::Expr {
-                        kind: ast::ExprKind::Proc(lit),
-                        ..
-                    }) = decl.value.get_parsed()
-                        && lit.header.flags.program_export.is_some()
-                    {
+                    // exported procedure, a library, a body that imports). A `using` enum left
+                    // for later was made with its member names (`enum_member_names`).
+                    if is_exported_procedure(decl) {
                         self.ns.export_entities.push(id);
                     }
 
-                    // A variable placed in a section is wanted by the linker script, not by code.
+                    // An exported variable is wanted by other programs, and one placed in a
+                    // section by the linker script, not by code.
                     if decl.kind != ast::DeclKind::Const
-                        && decl
-                            .notes
-                            .iter()
-                            .any(|n| n.string_argument(SECTION_NOTE).is_some())
+                        && (decl.is_exported()
+                            || decl
+                                .notes
+                                .iter()
+                                .any(|n| n.string_argument(SECTION_NOTE).is_some()))
                     {
                         self.ns.export_entities.push(id);
                     }
@@ -304,47 +340,21 @@ impl Compiler {
                     self.hoist_body_imports(file_scope, &body.stmts, true);
                 }
 
-                if decl.using
-                    && decl.kind == ast::DeclKind::Const
-                    && let [name] = decl.names.as_slice()
-                    && let Some(ast::Expr {
-                        kind: ast::ExprKind::Enum(lit),
-                        ..
-                    }) = decl.value.get_parsed()
-                    && lit
-                        .items
-                        .iter()
-                        .all(|i| matches!(i, ast::EnumItem::Member(_)))
-                {
-                    // `using E :: enum { A; B; }`: the member names are known now, so declare
-                    // `A :: E.A;` aliases at once; other declarations (even other enums'
-                    // values) may refer to them before the enum itself is checked.
-                    for item in &lit.items {
-                        let ast::EnumItem::Member(member) = item else {
-                            continue;
+                if let Some(members) = using_enum_constants(decl) {
+                    // The member names are known now, so declare them at once: other
+                    // declarations (even other enums' values) may refer to them before the
+                    // enum itself is checked.
+                    for member in members {
+                        let [name] = member.names.as_slice() else {
+                            unreachable!()
                         };
-                        let span = member.name.span;
-                        let alias = const_alias(
-                            member.name,
-                            ast::Expr {
-                                kind: ast::ExprKind::Member(
-                                    Box::new(ast::Expr {
-                                        kind: ast::ExprKind::Ident(name.name),
-                                        span,
-                                        parens: None,
-                                    }),
-                                    member.name,
-                                ),
-                                span,
-                                parens: None,
-                            },
-                        );
+                        let (name, span) = (name.name, name.span);
                         let id = self.add_entity(
                             target,
-                            member.name.name,
+                            name,
                             span,
                             EntityKind::Decl {
-                                decl: alias,
+                                decl: member,
                                 index: 0,
                             },
                             exported,
@@ -379,6 +389,7 @@ impl Compiler {
                             stalled_at: None,
                             stalled_misses: 0,
                             order: 0,
+                            code_insert_depth: 0,
                         },
                     );
                 }
@@ -406,16 +417,18 @@ impl Compiler {
                 self.note_program_params(file_scope, import);
 
                 if let Some(name) = import.name {
-                    self.check_redeclared(target, name.name, name.span, None)?;
-                    let id = self.add_entity(
-                        target,
-                        name.name,
-                        name.span,
-                        EntityKind::Import(import.clone()),
-                        exported,
-                    );
+                    if !self.note_repeated_import(target, file_scope, import, name, exported) {
+                        self.check_redeclared(target, name.name, name.span, None)?;
+                        let id = self.add_entity(
+                            target,
+                            name.name,
+                            name.span,
+                            EntityKind::Import(import.clone()),
+                            exported,
+                        );
 
-                    self.entity_mut(id).home = file_scope;
+                        self.entity_mut(id).home = file_scope;
+                    }
 
                     if let Some(filter) = &import.using {
                         // `using Name :: #import "M"` also brings the module's names into scope;
@@ -519,7 +532,7 @@ impl Compiler {
                 } = &**boxed;
                 let module = self.scope(scope).module;
 
-                if self.ns.main_module == Some(module) {
+                if self.ns.main_module == Some(module) && !self.options.module_entry {
                     return err(
                         Code::ModuleParameters,
                         stmt.span,
@@ -603,7 +616,7 @@ impl Compiler {
                         self.ns.modules[module.0 as usize].parameter_contracts.push(
                             ParameterContract {
                                 entity: id,
-                                pattern: pattern.clone(),
+                                check: ContractCheck::Pattern(pattern.clone()),
                                 scope: eval_scope,
                                 state: ParameterContractState::Waiting,
                             },
@@ -636,6 +649,7 @@ impl Compiler {
                         stalled_at: None,
                         stalled_misses: 0,
                         order: 0,
+                        code_insert_depth: 0,
                     },
                 );
             }
@@ -670,11 +684,20 @@ impl Compiler {
                         stalled_at: None,
                         stalled_misses: 0,
                         order: 0,
+                        code_insert_depth: 0,
                     },
                 );
             }
             ast::StmtKind::Run(expr) => self.ct.top_level_runs.push(((**expr).clone(), file_scope)),
-            ast::StmtKind::Assert(assert) => self.ct.asserts.push((assert.clone(), file_scope)),
+            ast::StmtKind::Assert(assert) => match self.parks_layout_assert(assert) {
+                Some(name) => self
+                    .ct
+                    .parked_asserts
+                    .entry((file_scope, name))
+                    .or_default()
+                    .push((assert.clone(), file_scope)),
+                None => self.ct.asserts.push((assert.clone(), file_scope)),
+            },
             ast::StmtKind::AddContext(decl) => {
                 self.reject_repeated_context_member(decl)?;
                 self.ns.add_contexts.push((decl.clone(), file_scope));
@@ -878,7 +901,9 @@ impl Compiler {
                 let stmts =
                     self.eval_insert_stmts(file_scope_for_eval(self, scope, file_scope), value)?;
 
-                self.declare_stmts(scope, file_scope, &stmts, vis)?;
+                self.within_code_insert(value.span, |c| {
+                    c.declare_stmts(scope, file_scope, &stmts, vis)
+                })?;
             }
             ast::StmtKind::Using(boxed) => {
                 let crate::ast::UsingStmt {
@@ -935,21 +960,4 @@ pub(in crate::sema) fn file_scope_for_eval(
     } else {
         scope
     }
-}
-
-/// `name :: value;`, a synthesized constant declaration.
-fn const_alias(name: ast::Ident, value: ast::Expr) -> Arc<ast::Decl> {
-    Arc::new(ast::Decl {
-        id: ast::AstId::fresh(),
-        names: vec![name],
-        kind: ast::DeclKind::Const,
-        ty: None,
-        span: value.span,
-        value: value.into(),
-        using: false,
-        as_: false,
-        backtick: false,
-        notes: ast::Notes::default(),
-        rare: None,
-    })
 }

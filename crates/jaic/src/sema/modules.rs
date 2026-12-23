@@ -3,9 +3,12 @@
 mod declare;
 mod filesystem;
 mod imports;
+mod libraries;
+mod library_help;
 mod loading;
 mod not_found;
 mod parameters;
+mod repeated_imports;
 use std::path::Path;
 
 pub(super) use self::declare::file_scope_for_eval;
@@ -14,9 +17,11 @@ pub use self::filesystem::{
     BootstrapModule, FileSystem, NativeFs, PackageImports, SharedFs, VirtualFs, content_stamp,
     find_module_in, import_entry,
 };
+pub use self::libraries::Libraries;
 pub(super) use self::loading::FileLoadState;
 pub(super) use self::parameters::INFERRED_PARAM;
 pub(super) use self::parameters::ParameterContract;
+pub(super) use self::repeated_imports::RepeatedImport;
 use super::scope::{EntityKind, EntityState, ScopeKind};
 use super::{Compiler, EntityId, ModuleId, PathBuf, Result, ScopeId, Span, ast};
 use crate::diagnostics::Code;
@@ -68,7 +73,10 @@ impl Compiler {
                 next = sid.0 + 1;
                 self.check_not_stopped(crate::sema::Span::NONE)?;
                 self.validate_parameter_contracts(self.scope(sid).module)?;
-                self.expand_pending(sid)?;
+
+                if !self.waits_for_expansion(sid) {
+                    self.expand_pending(sid)?;
+                }
 
                 for i in 0..self.scope(sid).imports.len() {
                     self.import_module_or_wait(sid, i)?;

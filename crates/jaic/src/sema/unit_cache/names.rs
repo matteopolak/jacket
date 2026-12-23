@@ -354,6 +354,10 @@ impl Compiler {
             return None;
         }
 
+        // The name of an instance holds where its types are written, which an edit elsewhere in
+        // their file moves.
+        func.name = self.proc_display_name(id);
+
         if let Some(stored) = &body.debug {
             func.debug = Some(Box::new(self.replay_debug(stored, &files)?));
         }
@@ -373,6 +377,10 @@ impl Compiler {
             name: stored.name.clone(),
             file: files.get(stored.file as usize)?.0,
             line: stored.line,
+            result: match stored.result {
+                Some(at) => Some(*types.get(at as usize)?),
+                None => None,
+            },
             scopes: stored
                 .scopes
                 .iter()

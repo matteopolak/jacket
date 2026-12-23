@@ -3,8 +3,8 @@
 //!
 //! A file has two keys. Its **text key** is the hash of its text. Its **interface key** is the
 //! hash of its tokens with every procedure body left out: the names, signatures, types and
-//! constants that other files, and the bodies of other files, can depend on. Both ignore
-//! comments and spacing, which the lexer drops.
+//! constants that other files, and the bodies of other files, can depend on. It ignores comments
+//! and spacing, but for a file with a macro or `#location`, which show others where things are.
 //!
 //! A file whose bodies could reach into other files counts its whole token list as interface:
 //! one that has a macro, a polymorphic procedure or struct, `#modify`, `#insert`,
@@ -139,7 +139,16 @@ pub(in crate::sema) fn file_keys(file: FileId, text: &str) -> Option<FileKeys> {
         i += 1;
     }
 
+    // A macro and `#location` give the bodies of other files places in this one.
+    let placed = t.iter().any(
+        |k| matches!(k.tok, Tok::Directive(name) if matches!(name.as_str(), "expand" | "location")),
+    );
     let mut interface = Fingerprint::new("program file interface");
+
+    if placed {
+        hash_places(&mut interface, text, t);
+    }
+
     let mut next_body = 0;
     let mut i = 0;
 
@@ -178,6 +187,30 @@ pub(in crate::sema) fn file_keys(file: FileId, text: &str) -> Option<FileKeys> {
         declared,
         mentioned,
     })
+}
+
+/// Writes the line and column of each token of `text` into `print`.
+fn hash_places(print: &mut Fingerprint, text: &str, tokens: &[Token]) {
+    let mut at = 0;
+    let mut line = 0_u32;
+    let mut line_start = 0;
+
+    for token in tokens {
+        let start = token.span.start as usize;
+
+        for (n, _) in text.as_bytes()[at..start]
+            .iter()
+            .enumerate()
+            .filter(|&(_, &b)| b == b'\n')
+        {
+            line += 1;
+            line_start = at + n + 1;
+        }
+
+        at = start;
+        std::hash::Hasher::write_u32(print, line);
+        std::hash::Hasher::write_u32(print, (start - line_start) as u32);
+    }
 }
 
 /// Writes `tokens` of `text` into `print`: their spelling and whether a line ends before each.

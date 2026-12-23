@@ -13,12 +13,14 @@
 //! them is asked for, so a segment nothing asks for costs nothing. When there are many segments
 //! the smallest are merged into one, so adding to a large store does not rewrite it, and when the
 //! folder holds more than its bound the oldest segments are removed. A file that cannot be read or
-//! does not end as a segment does is skipped, as one a concurrent merge removed.
+//! does not end as a segment does is skipped, as one a concurrent merge removed. An entry whose
+//! bytes do not give the sum written after them is skipped too: what is read may be linked into a
+//! program.
 //!
 //! ```text
 //! <root>/<build>-<target>/<library state>/seg-<time>-<pid>-<n>.jcs
-//! segment = "JCSEG\3" files:u32 (path_len:u32 path stamp:u64)* entry* index trailer
-//! entry   = kind:u8 present:u8 key_len:u32 key payload_len:u32 payload
+//! segment = "JCSEG\4" files:u32 (path_len:u32 path stamp:u64)* entry* index trailer
+//! entry   = kind:u8 present:u8 key_len:u32 key payload_len:u32 payload sum:u64
 //! index   = (kind:u8 key_hash:u64 offset:u64 length:u32)*
 //! trailer = manifest_end:u64 index_start:u64 entries:u32 "JCEND"
 //! ```
@@ -28,8 +30,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::fxhash::HashMap;
 
-const MAGIC: &[u8] = b"JCSEG\x03";
+const MAGIC: &[u8] = b"JCSEG\x04";
 const END: &[u8] = b"JCEND";
+/// The sum at the end of an entry.
+const SUM: usize = 8;
 /// The trailer of a segment: two offsets, the entry count and `END`.
 const TRAILER: usize = 8 + 8 + 4 + 5;
 /// One index record: kind, key hash, offset and length of the entry.
@@ -92,6 +96,8 @@ pub struct DiskStore {
     limit: u64,
     segments: Vec<Segment>,
     index: HashMap<(Kind, u64), Vec<At>>,
+    /// What each file the segments were made from was when the store was opened.
+    stamps: HashMap<String, Option<u64>>,
 }
 
 /// Names the build of the compiler that is running by what is in its file, so a rebuilt compiler
@@ -132,7 +138,7 @@ pub fn remembered_stamp(root: &Path, exe: &Path) -> Option<u64> {
         .duration_since(std::time::UNIX_EPOCH)
         .ok()?;
     let file = format!("{}\t{}\t{}", exe.display(), meta.len(), time.as_nanos());
-    let list = root.join("build-stamps");
+    let list = root.join(jacket_config::BUILD_STAMPS);
     let text = std::fs::read_to_string(&list).unwrap_or_default();
     let mut lines: Vec<&str> = text.lines().collect();
 
@@ -155,7 +161,11 @@ pub fn remembered_stamp(root: &Path, exe: &Path) -> Option<u64> {
     out.push('\n');
 
     // Written whole to a name of its own and renamed: another run reads whole lists only.
-    let temporary = root.join(format!(".build-stamps-{}", std::process::id()));
+    let temporary = root.join(format!(
+        ".{}-{}",
+        jacket_config::BUILD_STAMPS,
+        std::process::id()
+    ));
 
     if std::fs::create_dir_all(root).is_ok()
         && std::fs::write(&temporary, out).is_ok()
@@ -223,6 +233,7 @@ impl DiskStore {
             limit,
             segments: Vec::new(),
             index: HashMap::default(),
+            stamps: HashMap::default(),
         };
 
         store.read_segments();
@@ -257,10 +268,21 @@ impl DiskStore {
         };
 
         // A library file that is not what the segment was made from: nothing in it can be used.
-        if files
-            .iter()
-            .any(|(file, stamp)| file_stamp(Path::new(file)) != Some(*stamp))
-        {
+        // Most segments name the same files, so each is looked at once.
+        let changed = files.into_iter().any(|(file, stamp)| {
+            let now = if let Some(now) = self.stamps.get(&file) {
+                *now
+            } else {
+                let now = file_stamp(Path::new(&file));
+
+                self.stamps.insert(file, now);
+                now
+            };
+
+            now != Some(stamp)
+        });
+
+        if changed {
             let _ = std::fs::remove_file(&path);
 
             return;
@@ -279,6 +301,14 @@ impl DiskStore {
             path,
             bytes: std::sync::OnceLock::new(),
         });
+    }
+
+    /// What `file` was at some time before this call: when the store was opened, if a segment was
+    /// made from it, and otherwise now.
+    pub fn stamp_of(&self, file: &Path) -> Option<u64> {
+        file.to_str()
+            .and_then(|f| self.stamps.get(f).copied().flatten())
+            .or_else(|| file_stamp(file))
     }
 
     /// The bytes of segment `number`, read now if they were not.
@@ -318,24 +348,31 @@ impl DiskStore {
     /// when the folder is over its bound. Errors are the caller's to ignore: a cache that cannot
     /// be written is a cache that is not there.
     pub fn write(&self, entries: &[Written<'_>], manifest: &[PathBuf]) -> std::io::Result<()> {
-        self.write_encoded(entries, &[], manifest)
+        self.write_encoded(entries, &[], || {
+            manifest
+                .iter()
+                .filter_map(|f| Some((f.to_string_lossy().into_owned(), file_stamp(f)?)))
+                .collect()
+        })
     }
 
     /// [`DiskStore::write`] with more entries, which [`encode_entry`] made, after `entries`.
+    /// `manifest` gives each file they were made from with the stamp it had when it was read
+    /// ([`file_stamp`]), and is asked only when there is something to write.
     pub fn write_encoded(
         &self,
         entries: &[Written<'_>],
         encoded: &[u8],
-        manifest: &[PathBuf],
+        manifest: impl FnOnce() -> Vec<(String, u64)>,
     ) -> std::io::Result<()> {
         if entries.is_empty() && encoded.is_empty() {
             return Ok(());
         }
 
-        let files: Vec<(String, u64)> = manifest
-            .iter()
-            .filter_map(|f| Some((f.to_string_lossy().into_owned(), file_stamp(f)?)))
-            .collect();
+        let mut files = manifest();
+
+        files.sort_unstable();
+
         let mut bytes = MAGIC.to_vec();
 
         push_manifest(&mut bytes, &files);
@@ -422,6 +459,7 @@ impl DiskStore {
             limit: self.limit,
             segments: Vec::new(),
             index: HashMap::default(),
+            stamps: HashMap::default(),
         };
 
         for path in paths {
@@ -431,10 +469,7 @@ impl DiskStore {
         let mut files: Vec<(String, u64)> = Vec::new();
 
         for segment in &all.segments {
-            for file in read_footer(&segment.path)
-                .map(|(f, _)| f)
-                .unwrap_or_default()
-            {
+            for file in read_footer(&segment.path).map_or_default(|(f, _)| f) {
                 if !files.iter().any(|(path, _)| *path == file.0) {
                     files.push(file);
                 }
@@ -453,7 +488,10 @@ impl DiskStore {
 
             for at in found.iter().rev() {
                 let bytes = all.segment_bytes(at.segment)?;
-                let entry = read_entry(bytes, at.offset)?;
+                // A damaged entry is left behind.
+                let Some(entry) = read_entry(bytes, at.offset) else {
+                    continue;
+                };
                 let key = &bytes[entry.key.0..entry.key.1];
 
                 if seen.contains(&key) {
@@ -673,7 +711,15 @@ pub fn key_hash_of(key: &str) -> u64 {
     key_hash(key)
 }
 
+fn entry_sum(entry: &[u8]) -> u64 {
+    use std::hash::BuildHasher;
+
+    foldhash::fast::FixedState::with_seed(0x8f1b_cc8d_72a5_46e3).hash_one(entry)
+}
+
 fn push_entry(out: &mut Vec<u8>, entry: &Written<'_>) {
+    let start = out.len();
+
     out.push(entry.kind as u8);
     out.push(u8::from(entry.payload.is_some()));
     jaic_codec::Encode::encode(&(entry.key.len() as u32), out);
@@ -683,6 +729,7 @@ fn push_entry(out: &mut Vec<u8>, entry: &Written<'_>) {
 
     jaic_codec::Encode::encode(&(payload.len() as u32), out);
     out.extend_from_slice(payload);
+    jaic_codec::Encode::encode(&entry_sum(&out[start..]), out);
 }
 
 fn read_u32(bytes: &[u8], at: usize) -> Option<usize> {
@@ -706,11 +753,14 @@ fn read_entry(bytes: &[u8], at: usize) -> Option<Read> {
     let payload_from = key_to + 4;
     let payload_to = payload_from.checked_add(payload_len)?;
 
-    (payload_to <= bytes.len()).then_some(Read {
+    let end = payload_to.checked_add(SUM)?;
+    let sum = jaic_codec::from_bytes::<u64>(bytes.get(payload_to..end)?)?;
+
+    (sum == entry_sum(&bytes[at..payload_to])).then_some(Read {
         kind,
         key: (key_from, key_to),
         payload: present.then_some((payload_from, payload_to)),
-        end: payload_to,
+        end,
     })
 }
 
@@ -721,12 +771,25 @@ fn prune(root: &Path, build_dir: &Path, current: &Path) {
     keep_newest(build_dir, STATES_KEPT, current);
 }
 
+/// Whether `folder` is named as [`DiskStore::open`] names one: it starts with a 64-bit number in
+/// hexadecimal, and what follows starts with `-`. Another folder beside them, such as the one a
+/// code generator keeps its objects in, is not this store's to count or remove.
+fn is_store_folder(folder: &Path) -> bool {
+    let Some(name) = folder.file_name().and_then(|n| n.to_str()) else {
+        return false;
+    };
+
+    name.split_at_checked(16).is_some_and(|(number, rest)| {
+        number.bytes().all(|b| b.is_ascii_hexdigit()) && (rest.is_empty() || rest.starts_with('-'))
+    })
+}
+
 fn keep_newest(parent: &Path, kept: usize, current: &Path) {
     let mut folders: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(parent)
         .into_iter()
         .flatten()
         .flatten()
-        .filter(|e| e.path().is_dir())
+        .filter(|e| e.path().is_dir() && is_store_folder(&e.path()))
         .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
         .collect();
 

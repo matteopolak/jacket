@@ -2,6 +2,8 @@
 use std::path::Path;
 
 use super::filesystem::find_module_in;
+use super::libraries::Libraries;
+use super::parameters::{is_mark, sets_only};
 use crate::diagnostics::Code;
 use crate::ide::Recorder;
 use crate::sema::Namespaces;
@@ -22,6 +24,8 @@ pub(in crate::sema) enum FileLoadState {
 
 impl Compiler {
     pub(in crate::sema) fn read_source(&mut self, path: &Path, span: Span) -> Result<FileId> {
+        self.note_library_file(path, None);
+
         let Some(bytes) = self.src.fs.read(path) else {
             return Err(Box::new(self.src.unreadable_file(path, span)));
         };
@@ -32,15 +36,33 @@ impl Compiler {
         }
 
         // `from_utf8` checks a word at a time; the lossy form walks every byte.
-        let text: Arc<str> = match std::str::from_utf8(&bytes) {
+        // The parse trees kept for later compiles refer to this text (library bodies are parsed
+        // from it on first use), so it is not made among this compile's own blocks.
+        let text: Arc<str> = crate::placement::long_lived(|| match std::str::from_utf8(&bytes) {
             Ok(text) => text.into(),
             Err(_) => String::from_utf8_lossy(&bytes).into(),
-        };
+        });
         let file = self.src.sources.add(path, text);
         let source = self.src.sources.get(file);
 
         self.ed.keep_source(path, &bytes, source);
         Ok(file)
+    }
+
+    /// Ties what the module cache writes to `path`, if it is a file of the library: what this
+    /// compile makes from it is not used once the file has changed. `stamp` is what the file was
+    /// before it was read, when it has been read already.
+    fn note_library_file(&mut self, path: &Path, stamp: Option<u64>) {
+        let Some(cache) = self.options.unit_cache.clone() else {
+            return;
+        };
+        let canonical = self.src.canon(path);
+
+        if self.library_platform(&canonical).is_some()
+            && let Some(stamp) = stamp.or_else(|| cache.library_stamp(&canonical))
+        {
+            cache.note_library_file(&canonical, stamp);
+        }
     }
 
     /// Distribution boundary for library-owned helpers, checked before cache hits.
@@ -64,11 +86,13 @@ impl Compiler {
 
         let origin = self.src.source_origin(span.file);
         let from_library = self.src.generated.contains(&origin)
-            || self.src.sources.try_get(origin).is_some_and(|source| {
-                self.src
-                    .canon(&source.path.to_path())
-                    .starts_with(self.src.canon(stdlib))
-            });
+            // The declarations of a library jacket builds name the types of the system by the modules behind the public
+            // ones, as the standard library does, so that a program can have a `Windows` module of its own.
+            || self
+                .src
+                .sources
+                .try_get(origin)
+                .is_some_and(|source| self.is_library_path(&self.src.canon(&source.path.to_path())));
 
         if from_library {
             return Ok(());
@@ -143,14 +167,20 @@ impl Compiler {
         if self.ed.allows_parse_ahead()
             && let Some(prepared) = self.src.ahead.as_ref().and_then(|a| a.claim(path))
         {
+            self.note_library_file(path, prepared.library_stamp());
+
             let (text, tree) = prepared.into_parts();
             let file = self.src.sources.add(path, text);
-            let ast = tree.finish(file);
+            let (ast, lexed) = tree.finish(file);
 
             drop(parsing);
             crate::progress::file_loaded();
 
             let declared = self.declare_loaded(path, module, file, &ast);
+
+            if let Some(lexed) = lexed {
+                self.marks_keep_lexed(file, lexed);
+            }
 
             self.marks_keep(file, ast);
 
@@ -217,16 +247,34 @@ impl Compiler {
         Ok(())
     }
 
-    /// The platform to read `path` for when it belongs to the standard library, whose dead
+    /// The canonical folders of the standard library and of the libraries jacket builds (`libraries.rs`).
+    fn library_roots(&self) -> &[PathBuf] {
+        self.src.library_roots.get_or_init(|| {
+            self.options
+                .stdlib_root()
+                .map(Path::to_path_buf)
+                .into_iter()
+                .chain(self.libraries().folders())
+                .map(|dir| self.src.canon(&dir))
+                .collect()
+        })
+    }
+
+    /// Whether the file at the canonical `path` is the standard library's or a library's that jacket builds.
+    pub(in crate::sema) fn is_library_path(&self, path: &Path) -> bool {
+        self.library_roots()
+            .iter()
+            .any(|root| path.starts_with(root))
+    }
+
+    /// The platform to read `path` for when it belongs to the library, whose dead
     /// file-level `#if` branches are then skipped while parsing. User code is parsed in full, so
     /// a syntax error in code the target does not build is still reported.
     pub(in crate::sema) fn library_platform(
         &mut self,
         path: &Path,
     ) -> Option<crate::parser::PlatformTarget> {
-        let stdlib = self.options.stdlib_root()?.to_path_buf();
-
-        if !path.starts_with(self.src.canon(&stdlib)) {
+        if !self.is_library_path(path) {
             return None;
         }
 
@@ -248,7 +296,30 @@ impl Compiler {
             .get(self.src.source_origin(file))
             .path
             .to_path();
-        path.parent().map(Path::to_path_buf).unwrap_or_default()
+        path.parent().map_or_default(Path::to_path_buf)
+    }
+
+    /// Whether the file of `span` lies in the folder of `module`, at any depth: the module's own
+    /// tools and tests. A module that is a single file, or has none, has no folder.
+    pub(in crate::sema) fn in_module_folder(&self, span: Span, module: ModuleId) -> bool {
+        let Some(entry) = &self.ns.modules[module.0 as usize].path else {
+            return false;
+        };
+
+        if entry.file_name() != Some("module.jai".as_ref()) {
+            return false;
+        }
+
+        let file = self.src.source_origin(span.file);
+        let Some(path) = self.src.sources.get(file).path.as_file() else {
+            return false;
+        };
+        let entry = self.src.canon(entry);
+
+        // By whole components of the real paths: `Foo_Bar/` is not in `Foo/`.
+        entry
+            .parent()
+            .is_some_and(|folder| self.src.canon(path).starts_with(folder))
     }
 
     /// Create a module and load its entry file.
@@ -309,7 +380,7 @@ impl Compiler {
                 .map(|(_, &id)| id)
                 .filter(|id| {
                     let m = &self.ns.modules[id.0 as usize];
-                    m.params.iter().all(|(n, ..)| m.program_params.contains(n))
+                    sets_only(&m.params, &m.program_params)
                 })
                 .min_by_key(|id| id.0)
         {
@@ -338,6 +409,7 @@ impl Compiler {
             exported_using_imports: Vec::new(),
             member_using_imports: Vec::new(),
             using_modules: Vec::new(),
+            imported: Vec::new(),
             files: Vec::new(),
         });
         self.ns.module_cache.insert(key, id);
@@ -382,14 +454,20 @@ impl Compiler {
             return Ok(());
         }
 
-        let span = if span == Span::NONE {
-            module.argument_span
-        } else {
+        // The import that wrote the arguments; `span` may be the `#module_parameters` that
+        // asked.
+        let span = if module.argument_span == Span::NONE {
             span
+        } else {
+            module.argument_span
         };
         let mut used = HashSet::default();
 
         for (name, ..) in &module.params {
+            if is_mark(*name) {
+                continue;
+            }
+
             let position = if let Some(position) = name.as_str().strip_prefix('$') {
                 position
                     .parse::<usize>()
@@ -442,6 +520,20 @@ impl Compiler {
             name,
             from_dir,
         )
+        .or_else(|| self.built_library(name, from_dir))
+    }
+
+    /// A library jacket builds, found after the import path.
+    fn built_library(&self, name: &str, from_dir: &Path) -> Option<PathBuf> {
+        self.libraries().find(&*self.src.fs, name, from_dir)
+    }
+
+    pub(in crate::sema) fn libraries(&self) -> Libraries<'_> {
+        Libraries {
+            bindings: self.options.bindings(),
+            stdlib: self.options.stdlib_root(),
+            target: self.options.target(),
+        }
     }
 
     /// Where the runtime's entry file is, on the import path.
@@ -476,6 +568,7 @@ impl Compiler {
             exported_using_imports: Vec::new(),
             member_using_imports: Vec::new(),
             using_modules: Vec::new(),
+            imported: Vec::new(),
             files: Vec::new(),
         });
         id

@@ -37,6 +37,8 @@ struct Ledger {
     /// By workspace id, in the order the workspaces were first stepped.
     rows: Vec<(i64, WorkspaceTime)>,
     since: Option<Instant>,
+    /// When each outermost span began and ended; the last has no end as long as it is open.
+    spans: Vec<(Instant, Option<Instant>)>,
 }
 
 impl Ledger {
@@ -45,6 +47,7 @@ impl Ledger {
             open: Vec::new(),
             rows: Vec::new(),
             since: None,
+            spans: Vec::new(),
         }
     }
 
@@ -82,12 +85,22 @@ impl Ledger {
             self.rows.len() - 1
         };
 
+        if self.open.is_empty() {
+            self.spans.push((now, None));
+        }
+
         self.open.push(row);
     }
 
     fn close(&mut self, phase: Phase, now: Instant) {
         self.charge(phase, now);
         self.open.pop();
+
+        if self.open.is_empty()
+            && let Some(span) = self.spans.last_mut()
+        {
+            span.1 = Some(now);
+        }
     }
 }
 
@@ -161,6 +174,15 @@ pub fn span(id: i64, name: &str) -> Span {
     }
 }
 
+/// When workspace steps ran, outermost span by span; one still open ends at `now`.
+pub(super) fn span_intervals(now: Instant) -> Vec<(Instant, Instant)> {
+    ledger()
+        .spans
+        .iter()
+        .map(|&(start, end)| (start, end.unwrap_or(now)))
+        .collect()
+}
+
 /// The time of every workspace stepped so far, in the order they were first stepped.
 pub fn times() -> Vec<WorkspaceTime> {
     ledger().rows.iter().map(|(_, row)| row.clone()).collect()
@@ -225,5 +247,20 @@ mod tests {
 
         assert_eq!(ledger.rows.len(), 1);
         assert!((ledger.rows[0].1.total() - 0.03).abs() < 1e-9);
+    }
+
+    #[test]
+    fn outermost_spans_are_kept_as_intervals() {
+        let mut ledger = Ledger::new();
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+
+        ledger.open(1, "outer", Phase::Checking, at(10));
+        ledger.open(2, "inner", Phase::Checking, at(20));
+        ledger.close(Phase::Checking, at(30));
+        ledger.close(Phase::Checking, at(40));
+        ledger.open(1, "outer", Phase::Checking, at(60));
+
+        assert_eq!(ledger.spans, [(at(10), Some(at(40))), (at(60), None)]);
     }
 }

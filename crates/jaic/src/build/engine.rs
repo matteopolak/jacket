@@ -4,7 +4,6 @@
 //! these; nothing here knows a Jai layout.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use super::state::{INTERCEPT_REPORT_POLYMORPHS, INTERCEPT_REPORT_RUNS};
 use super::{
@@ -225,20 +224,14 @@ pub(super) fn add_source(
     let mut reg = shared.borrow_mut();
     let ws = reg.workspace(id)?;
 
-    if ws.stage == Stage::Done {
-        return Err(trap(format!(
-            "workspace `{}` has already been compiled; add its sources before it completes",
-            ws.name
-        )));
+    if let Some(why) = ws.closed() {
+        return Err(trap(why));
     }
 
     let source = if file {
         let fs = reg.env.fs.clone();
         // Resolved now: the metaprogram may change directory before it compiles.
-        let cwd = interp.host.working_directory().map_or_else(
-            || std::env::current_dir().unwrap_or_default(),
-            PathBuf::from,
-        );
+        let cwd = working_directory(interp);
         let path = fs.canonical(&cwd.join(interp.host.host_path(&value)));
 
         if !fs.is_file(&path) {
@@ -273,8 +266,25 @@ pub(super) fn add_source(
     Ok(())
 }
 
+fn working_directory(interp: &Interp) -> PathBuf {
+    interp.host.working_directory().map_or_else(
+        || std::env::current_dir().unwrap_or_default(),
+        PathBuf::from,
+    )
+}
+
+/// `value` as the metaprogram reads it now, from its working directory.
+pub(super) fn absolute_path(interp: &Interp, value: &str) -> String {
+    working_directory(interp)
+        .join(interp.host.host_path(value))
+        .to_string_lossy()
+        .into_owned()
+}
+
 /// A module folder relative to a sandbox's own working directory: the process's is elsewhere.
 pub(super) fn import_folder(interp: &Interp, value: String) -> String {
+    let value = interp.host.host_path(&value).to_string_lossy().into_owned();
+
     match interp.host.working_directory() {
         Some(cwd) if Path::new(&value).is_relative() => {
             Path::new(&cwd).join(&value).to_string_lossy().into_owned()
@@ -353,6 +363,11 @@ pub(super) fn report(
     let mut reg = shared.borrow_mut();
 
     (reg.env.report)(severity, &format!("{location}{label}: {message}"));
+    reg.reported.push(super::settings::Reported {
+        severity,
+        message: message.to_string(),
+        place: (!file.is_empty()).then_some((file, line as u32, column as u32)),
+    });
 
     if mode == 1 {
         // A continuable error: the metaprogram goes on, but the build has failed.
@@ -366,9 +381,10 @@ pub(super) fn report(
 
 /// Whether `Code` value `code` is `null`.
 pub(super) fn code_is_null(interp: &Interp, code: u64) -> bool {
-    interp.codes.get(code as usize).is_some_and(|body| {
-        matches!(&**body, crate::ast::CodeBody::Expr(e) if matches!(e.kind, crate::ast::ExprKind::Null))
-    })
+    interp
+        .codes
+        .get(code as usize)
+        .is_some_and(|body| matches!(&**body, crate::ast::CodeBody::Null(_)))
 }
 
 /// `compiler_get_nodes`: the root record of `Code` value `code` and the records of all its
@@ -385,38 +401,39 @@ pub(super) fn code_nodes(
 
     interp.nodes_codes.retain(|&c| c != code);
     interp.nodes_codes.push(code);
-    let taken = interp.code_export_cursor.entry(code).or_default();
 
-    if let Some((root, nodes)) = interp.code_exports.get(&code).and_then(|e| e.get(*taken)) {
-        *taken += 1;
-        return Ok((*root, nodes.clone()));
-    }
-
-    // Names and types need the compiler: while nothing observable happened in this
-    // compile-time run, ask it to export the code and run again (`call_thunk`).
-    if interp.run_effects == Some(interp.effects) {
-        interp.export_request = Some(code);
-        return Err(trap("compiler_get_nodes: typed export requested".into()));
+    // Names and types need the compiler, which a compile-time run waits for here; the call
+    // that resumes finds its answer. Code that cannot wait gets the nodes without them.
+    match interp.code_export.take() {
+        Some(Some(typed)) => return Ok(typed),
+        Some(None) => {}
+        None => interp.wait_for_code_export(code)?,
     }
 
     let mut reg = shared.borrow_mut();
 
+    let sources = interp
+        .sources
+        .as_ref()
+        .expect("a compiler that serves metaprograms shares its sources");
+
     Ok(crate::sema::code_export::export_code(
         &mut reg.records,
         &body,
+        sources,
     ))
 }
 
 /// `get_type_table`: (address, count) of the descriptors of every type of workspace `id`'s
-/// program so far. The running workspace's table was made when its compile-time run began;
+/// program so far. The running workspace's compiler makes its table while the call waits;
 /// another workspace's compiler is between steps, so it makes one now.
 pub(super) fn type_table(
     shared: &SharedWorkspaces,
-    interp: &Interp,
+    interp: &mut Interp,
     id: i64,
 ) -> Result<(u64, u64), Trap> {
     if id < 0 || id == shared.borrow().current_id() {
-        return Ok(interp.ct_type_table);
+        return interp.current_type_table();
     }
 
     let taken = shared.borrow_mut().workspace(id)?.compiler.take();
@@ -427,12 +444,15 @@ pub(super) fn type_table(
     };
 
     shared.borrow_mut().current.push(id);
-    compiler.refresh_type_table();
+    let made = compiler.refresh_type_table();
+
     shared.borrow_mut().current.pop();
-    let found = compiler.ct.interp.ct_type_table;
+    let found = made
+        .map(|()| compiler.ct.interp.ct_type_table)
+        .map_err(|error| trap(compiler.render(&error)));
 
     shared.borrow_mut().workspace(id)?.compiler = Some(compiler);
-    Ok(found)
+    found
 }
 
 /// `compiler_set_type_info_flags`: applied by the compiler after the running `#run` returns.
@@ -446,11 +466,14 @@ pub(super) fn set_type_info_flags(interp: &mut Interp, ty: u64, flags: u32) -> R
 }
 
 /// Where the struct whose `Type_Info_Struct` is at `info` was declared: (path, line, column).
-pub(super) fn struct_location(interp: &Interp, info: u64) -> Option<(Arc<str>, i64, i64)> {
+pub(super) fn struct_location(interp: &Interp, info: u64) -> Option<(String, u32, u32)> {
     let (global, 0) = interp.global_at(info)? else {
         return None;
     };
-    interp.struct_locations.get(&global).cloned()
+    let (file, start) = interp.struct_locations.get(&global)?;
+    let (line, column) = file.line_col(*start);
+
+    Some((file.path.to_string(), line, column))
 }
 
 /// `get_runtime_info`: a snapshot of the running workspace's global data.

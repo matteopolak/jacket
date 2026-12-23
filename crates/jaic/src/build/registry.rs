@@ -3,8 +3,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::meta_op::TOP_LEVEL_WORKSPACE;
+use super::output::shown_built;
 use super::settings::{BuildEnv, BuildSettings};
-use super::state::{EVENT_PHASE, Event, SharedWorkspaces, Stage, Workspace, Workspaces};
+use super::state::{EVENT_PHASE, Event, RunBuilt, SharedWorkspaces, Stage, Workspace, Workspaces};
 use crate::builtin_keys::OutputType;
 use crate::builtin_keys::{
     ArrayBoundsCheck, BitcodeOptimization, CheckLevel, CpuTag, DeadCodeSetting, DebugInfoSetting,
@@ -13,7 +14,7 @@ use crate::builtin_keys::{
 };
 use crate::interp::Host;
 use crate::records::Records;
-use crate::sema::{Compiler, DeadCode, Options, ProgramSource, ProvidedImport, SharedFs};
+use crate::sema::{Compiler, DeadCode, ProgramSource, ProvidedImport};
 use crate::shared::Shared;
 use crate::target::{TargetCpu, TargetOs};
 
@@ -41,6 +42,8 @@ impl Workspaces {
             created_target: None,
             run_target: None,
             run_ready: false,
+            run_built: None,
+            top_has_entry: None,
             type_table_used: false,
             list: vec![
                 Workspace::new(String::new()),
@@ -56,13 +59,35 @@ impl Workspaces {
             typechecked_use: Arc::default(),
             record_files: false,
             read_files: std::collections::BTreeSet::new(),
+            opened_files: None,
             profile: super::profile::ProfileState::default(),
+            reported: Vec::new(),
         })
     }
 
-    /// Keep the list of files the workspaces read, for [`Workspaces::source_files`].
+    /// How many messages compile-time code has reported without stopping so far: the start of
+    /// what a run reports is where this stood before it.
+    pub fn reported_count(shared: &SharedWorkspaces) -> usize {
+        shared.try_borrow().map_or(0, |reg| reg.reported.len())
+    }
+
+    /// The messages reported without stopping from the `from`th on, taken out of the registry.
+    pub fn take_reported(shared: &SharedWorkspaces, from: usize) -> Vec<super::settings::Reported> {
+        let Ok(mut reg) = shared.try_borrow_mut() else {
+            return Vec::new();
+        };
+        let from = from.min(reg.reported.len());
+
+        reg.reported.split_off(from)
+    }
+
+    /// Keep the list of files the workspaces read and compile-time code opens, for
+    /// [`Workspaces::source_files`]. Call it before a compiler is attached.
     pub fn record_source_files(shared: &SharedWorkspaces) {
-        shared.borrow_mut().record_files = true;
+        let mut reg = shared.borrow_mut();
+
+        reg.record_files = true;
+        reg.opened_files = Some(crate::interp::opened::OpenedFiles::default());
     }
 
     /// Make `settings` what the top-level program starts from, before any `set_build_options`:
@@ -87,6 +112,65 @@ impl Workspaces {
     /// plugins) instead of written: the first workspace a metaprogram creates is the plugins'.
     pub fn run_instead_of_writing(shared: &SharedWorkspaces, id: i64) {
         shared.borrow_mut().run_target = Some(id);
+    }
+
+    /// `jacket run -interp` on a build file, `command` being that command line: when the
+    /// top-level program declares no entry point, keep the executable a metaprogram builds (the
+    /// one `--bin` names, or else the first) for the embedder to run instead of writing it.
+    ///
+    /// # Errors
+    ///
+    /// `--bin` without a name.
+    pub fn run_built_program(
+        shared: &SharedWorkspaces,
+        command: Vec<std::ffi::OsString>,
+    ) -> Result<(), String> {
+        let (_, bin) = jacket_config::run_bin::take(&command)?;
+
+        shared.borrow_mut().run_built = Some(RunBuilt {
+            command,
+            bin,
+            built: Vec::new(),
+        });
+        Ok(())
+    }
+
+    /// After the build: that there was one program to run. Several without `--bin`, or a
+    /// `--bin` that names none of them, is an error listing them.
+    ///
+    /// # Errors
+    ///
+    /// The choice `jacket run` asks for, in its words.
+    pub fn check_built_choice(
+        shared: &SharedWorkspaces,
+        top: &crate::sema::Compiler,
+    ) -> Result<(), String> {
+        let reg = shared.borrow();
+        let Some(run) = &reg.run_built else {
+            return Ok(());
+        };
+
+        // A program with an entry of its own is the only one there is to run.
+        let mut built = run.built.clone();
+
+        if reg.top_has_entry == Some(true) && run.bin.is_some() {
+            let settings = reg.list[TOP_LEVEL_WORKSPACE as usize].settings.clone();
+
+            built = vec![super::output::output_path(&settings, top)];
+        }
+
+        if built.is_empty() {
+            return Ok(());
+        }
+
+        jacket_config::run_bin::choose(built, run.bin.as_deref(), &run.command, shown_built)
+            .map(|_| ())
+    }
+
+    /// Record whether the top-level program declares an entry point, which
+    /// [`Workspaces::run_built_program`] asks.
+    pub(crate) fn set_top_has_entry(&mut self, has_entry: bool) {
+        self.top_has_entry = Some(has_entry);
     }
 
     /// The compiler of the workspace chosen with [`Workspaces::run_instead_of_writing`], once
@@ -114,15 +198,25 @@ impl Workspaces {
             .saturating_sub(TOP_LEVEL_WORKSPACE as usize + 1)
     }
 
-    /// The files the workspaces' compilers read, when [`Workspaces::record_source_files`] was asked
-    /// for before the build.
+    /// The files the workspaces' compilers read and those compile-time code opened for reading,
+    /// when [`Workspaces::record_source_files`] was asked for before the build.
     pub fn source_files(&self) -> Vec<PathBuf> {
         let live = self
             .list
             .iter()
             .filter_map(|w| w.compiler.as_deref())
             .flat_map(|c| c.src.sources.files().map(Path::to_path_buf));
-        self.read_files.iter().cloned().chain(live).collect()
+        let opened = self
+            .opened_files
+            .iter()
+            .flat_map(crate::interp::opened::OpenedFiles::inputs);
+
+        self.read_files
+            .iter()
+            .cloned()
+            .chain(live)
+            .chain(opened)
+            .collect()
     }
 
     /// Whether any workspace compilation failed.
@@ -166,10 +260,13 @@ impl Workspaces {
         let ws = self.ws(id)?;
 
         ws.pending.clear();
-
-        if matches!(ws.stage, Stage::Open | Stage::Parsed) {
-            ws.stage = Stage::Done;
-        }
+        ws.events.clear();
+        ws.destroyed = true;
+        // Whatever was still ahead of it, down to the program being written, does not happen.
+        ws.stage = Stage::Done;
+        ws.link = None;
+        ws.awaiting_write = false;
+        ws.failed_load = None;
 
         Ok(())
     }
@@ -180,6 +277,13 @@ impl Workspaces {
         option: WorkspaceText,
         value: &str,
     ) -> Result<(), String> {
+        if option == WorkspaceText::OutputExecutableName && value.contains(['/', '\\']) {
+            return Err(format!(
+                "output_executable_name is a file name, and `{value}` has a path separator: put \
+                 the folder in output_path"
+            ));
+        }
+
         let s = self.workspace_settings(id)?;
 
         match option {
@@ -245,14 +349,12 @@ impl Workspaces {
         &mut self,
         id: i64,
         option: WorkspaceNumber,
+        name: &str,
         raw: u64,
     ) -> Result<(), String> {
-        fn member<T>(
-            option: WorkspaceNumber,
-            raw: u64,
-            decode: fn(u64) -> Option<T>,
-        ) -> Result<T, String> {
-            decode(raw).ok_or_else(|| format!("internal: {option:?} has no value {raw}"))
+        // `name` is the `Build_Options` field the value came from.
+        fn member<T>(name: &str, raw: u64, decode: fn(u64) -> Option<T>) -> Result<T, String> {
+            decode(raw).ok_or_else(|| format!("`{name}` has no value {raw}"))
         }
 
         let current_cpu = self.env.options.cpu();
@@ -260,12 +362,13 @@ impl Workspaces {
 
         match option {
             WorkspaceNumber::OutputType => {
-                s.output_type = member(option, raw, OutputType::from_raw)?;
+                s.output_type = member(name, raw, OutputType::from_raw)?;
             }
             WorkspaceNumber::OsTarget => {
-                s.os = Some(match member(option, raw, OsTag::from_raw)? {
+                s.os = Some(match member(name, raw, OsTag::from_raw)? {
                     OsTag::Windows => TargetOs::Windows,
                     OsTag::MacOS => TargetOs::MacOS,
+                    OsTag::IOS => TargetOs::IOS,
                     OsTag::Linux => TargetOs::Linux,
                     OsTag::Android => TargetOs::Android,
                     OsTag::Wasm => TargetOs::Wasm,
@@ -273,7 +376,7 @@ impl Workspaces {
                 });
             }
             WorkspaceNumber::CpuTarget => {
-                s.cpu = Some(match member(option, raw, CpuTag::from_raw)? {
+                s.cpu = Some(match member(name, raw, CpuTag::from_raw)? {
                     CpuTag::X64 => TargetCpu::X64,
                     CpuTag::Arm64 => TargetCpu::Arm64,
                     // `.CUSTOM` names every CPU the enum lacks: keep the one this build has
@@ -292,44 +395,40 @@ impl Workspaces {
             WorkspaceNumber::TemporaryStorageSize => s.temporary_storage_size = Some(raw as i64),
             WorkspaceNumber::ArrayBoundsCheck => {
                 s.array_bounds_check =
-                    Some(member(option, raw, ArrayBoundsCheck::from_raw)? != ArrayBoundsCheck::Off);
+                    Some(member(name, raw, ArrayBoundsCheck::from_raw)? != ArrayBoundsCheck::Off);
             }
             WorkspaceNumber::NullPointerCheck => {
-                s.null_pointer_check = Some(member(option, raw, Toggle::from_raw)? != Toggle::Off);
+                s.null_pointer_check = Some(member(name, raw, Toggle::from_raw)? != Toggle::Off);
             }
             WorkspaceNumber::ArithmeticOverflowCheck => {
-                s.arithmetic_overflow_check =
-                    Some(member(option, raw, CheckLevel::from_raw)? as u8);
+                s.arithmetic_overflow_check = Some(member(name, raw, CheckLevel::from_raw)? as u8);
             }
             WorkspaceNumber::CastBoundsCheck => {
-                s.cast_bounds_check = Some(member(option, raw, CheckLevel::from_raw)? as u8);
+                s.cast_bounds_check = Some(member(name, raw, CheckLevel::from_raw)? as u8);
             }
             WorkspaceNumber::EmitDebugInfo => {
-                s.emit_debug_info = Some(
-                    member(option, raw, DebugInfoSetting::from_raw)? != DebugInfoSetting::None,
-                );
+                s.emit_debug_info =
+                    Some(member(name, raw, DebugInfoSetting::from_raw)? != DebugInfoSetting::None);
             }
             WorkspaceNumber::DeadCodeElimination => {
                 s.dead_code_elimination =
-                    Some(match member(option, raw, DeadCodeSetting::from_raw)? {
+                    Some(match member(name, raw, DeadCodeSetting::from_raw)? {
                         DeadCodeSetting::None => DeadCode::None,
                         DeadCodeSetting::All => DeadCode::All,
                         DeadCodeSetting::ModulesOnly => DeadCode::ModulesOnly,
                     });
             }
             WorkspaceNumber::RuntimeSupportDefinitions => {
-                s.runtime_support_definitions =
-                    Some(member(option, raw, RuntimeSupport::from_raw)?);
+                s.runtime_support_definitions = Some(member(name, raw, RuntimeSupport::from_raw)?);
             }
             WorkspaceNumber::BacktraceOnCrash => {
-                s.backtrace_on_crash = Some(member(option, raw, Toggle::from_raw)? == Toggle::On);
+                s.backtrace_on_crash = Some(member(name, raw, Toggle::from_raw)? == Toggle::On);
             }
             WorkspaceNumber::BitcodeOptimization => {
-                s.optimization = member(option, raw, BitcodeOptimization::from_raw)?;
+                s.optimization = member(name, raw, BitcodeOptimization::from_raw)?;
             }
             WorkspaceNumber::MachineCodeOptimization => {
-                s.machine_code_optimization =
-                    member(option, raw, MachineCodeOptimization::from_raw)?;
+                s.machine_code_optimization = member(name, raw, MachineCodeOptimization::from_raw)?;
             }
         }
 
@@ -417,33 +516,6 @@ pub(crate) fn host_provider(parent: &SharedWorkspaces, os: TargetOs) -> Box<dyn 
     (parent.borrow().env.make_host)(os, false)
 }
 
-/// A host evaluation owns a fresh registry, preserving the embedder's real host
-/// provider and reporting without inheriting the target workspace's settings.
-pub(crate) fn isolated_host_environment(
-    parent: &SharedWorkspaces,
-    options: Options,
-    fs: SharedFs,
-) -> (SharedWorkspaces, Box<dyn Host>) {
-    let host = (parent.borrow().env.make_host)(options.os(), options.layout().is_foreign_memory());
-    let factory_parent = parent.clone();
-    let report_parent = parent.clone();
-    let command_line = parent.borrow().env.command_line.clone();
-    let shared = Workspaces::new(BuildEnv {
-        fs,
-        options,
-        backend: None,
-        unwritten_output_hint: None,
-        command_line,
-        make_host: Box::new(move |os, narrow| (factory_parent.borrow().env.make_host)(os, narrow)),
-        report: Box::new(move |severity, message| {
-            (report_parent.borrow_mut().env.report)(severity, message);
-        }),
-        observer: None,
-    });
-
-    (shared, host)
-}
-
 /// Whether a build for `target` is a WASI program or a web page's, which gets the runtime added to
 /// its sources. Other wasm builds supply their own runtime.
 pub fn wants_wasi_runtime(target: Option<crate::target::Target>) -> bool {
@@ -467,6 +539,15 @@ pub fn wasi_runtime_import(target: Option<crate::target::Target>) -> Option<&'st
 pub fn dead_code_setting(shared: &SharedWorkspaces, id: i64) -> Option<DeadCode> {
     let reg = shared.borrow();
     reg.list.get(id as usize)?.settings.dead_code_elimination
+}
+
+/// `llvm_options.target_system_cpu` and `_features` of workspace `id`, as compile-time code last
+/// set them.
+pub fn processor_setting(shared: &SharedWorkspaces, id: i64) -> Option<(String, String)> {
+    let reg = shared.borrow();
+    let settings = &reg.list.get(id as usize)?.settings;
+
+    Some((settings.llvm_cpu.clone(), settings.llvm_features.clone()))
 }
 
 /// `entry_point_name` as compile-time code last set it for workspace `id` (possibly the one
@@ -630,7 +711,7 @@ pub(super) fn new_compiler(shared: &SharedWorkspaces, id: i64) -> Result<Box<Com
     }
 
     if let Some(on) = settings.backtrace_on_crash {
-        // WebAssembly has no signals to catch (`docs/language/build-system.md`).
+        // WebAssembly has no signals to catch (`docs/spec/modules/build-system.md`).
         options.backtrace_on_crash = on && options.os() != TargetOs::Wasm;
     }
 

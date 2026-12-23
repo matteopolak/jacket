@@ -1,5 +1,5 @@
 //! The units a process keeps in memory for the compiles that follow, shared by every compile
-//! that is given the same [`UnitCache`] ([module cache](../../../../../docs/compiler/module-cache.md)).
+//! that is given the same [`UnitCache`] (module cache (`crates/jaic/src/sema/unit_cache/mod.rs`)).
 //!
 //! Only units of the standard library are kept, and only while the file system names one state
 //! of it ([`jaic_syntax::filesystem::FileSystem::stdlib_epoch`]): an entry made in one state is
@@ -99,6 +99,10 @@ impl UnitUses {
 
     /// Applies `count` to these counts and to the total of the process.
     pub(in crate::sema) fn note(&mut self, count: impl Fn(&mut UnitUses)) {
+        static SETTLED: std::sync::Once = std::sync::Once::new();
+
+        // The process's lock is boxed where long-lived data is, not in the first compile's blocks.
+        SETTLED.call_once(|| drop(crate::placement::lock(&TOTAL_USES)));
         count(self);
         count(
             &mut TOTAL_USES
@@ -185,8 +189,9 @@ struct DiskLink {
     store: DiskStore,
     epoch: u64,
     dirty: Vec<(Kind, String)>,
-    /// The library files of the last flush, which one made later (`flush_code`) is tied to as well.
-    library: Vec<std::path::PathBuf>,
+    /// The library files read by the compiles that share the cache, which what is written is
+    /// tied to, and what each was just before it was read (`disk::file_stamp`).
+    library: crate::fxhash::HashMap<String, u64>,
 }
 
 /// What the answer to a question about a unit is.
@@ -205,13 +210,13 @@ impl UnitCache {
 
     pub fn new(limit: usize) -> Self {
         Self {
-            held: Mutex::new(Held::default()),
-            bodies: Mutex::default(),
-            runs: Mutex::default(),
-            modifies: Mutex::default(),
-            codes: Mutex::default(),
-            snapshots: Mutex::default(),
-            disk: Mutex::new(None),
+            held: crate::placement::mutex(Held::default()),
+            bodies: crate::placement::mutex(crate::fxhash::HashMap::default()),
+            runs: crate::placement::mutex(crate::fxhash::HashMap::default()),
+            modifies: crate::placement::mutex(crate::fxhash::HashMap::default()),
+            codes: crate::placement::mutex(CodeLog::default()),
+            snapshots: crate::placement::mutex(crate::fxhash::HashMap::default()),
+            disk: crate::placement::mutex(None),
             limit,
             hits: AtomicU64::new(0),
             misses: AtomicU64::new(0),
@@ -338,18 +343,31 @@ impl UnitCache {
         }
     }
 
-    /// Writes what was made since the last flush, for the library files of that flush: the
-    /// compiled functions a build makes after the compile's own entries were written.
-    pub fn flush_code(&self) {
-        let library = self
+    /// What the library file `path` is, for [`Self::note_library_file`] once it has been read.
+    /// `None` when this cache is not written to files, which are what is tied to it.
+    pub(crate) fn library_stamp(&self, path: &std::path::Path) -> Option<u64> {
+        self.disk
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_ref()?
+            .store
+            .stamp_of(path)
+    }
+
+    /// Notes that a compile reads the library file `path`, which was `stamp` before it was read.
+    /// Every compile that shares the cache does: a build program's own, and that of each
+    /// workspace it makes. The first reading counts, so a file that changes while the build runs
+    /// is not what it was noted as.
+    pub(in crate::sema) fn note_library_file(&self, path: &std::path::Path, stamp: u64) {
+        if let Some(link) = self
             .disk
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .as_ref()
-            .map(|link| link.library.clone());
-
-        if let Some(library) = library {
-            self.flush_disk(&library);
+            .as_mut()
+        {
+            link.library
+                .entry(path.to_string_lossy().into_owned())
+                .or_insert(stamp);
         }
     }
 
@@ -376,14 +394,14 @@ impl UnitCache {
             store,
             epoch,
             dirty: Vec::new(),
-            library: Vec::new(),
+            library: crate::fxhash::HashMap::default(),
         });
     }
 
-    /// Writes what was made since the files were read as one new file, tied to the files of the
-    /// library that the compile loaded (`library`). A cache with no files, or
-    /// with nothing new, writes nothing; a write that fails is not an error of the compile.
-    pub fn flush_disk(&self, library: &[std::path::PathBuf]) {
+    /// Writes what was made since the files were read, or since the last flush, as one new file,
+    /// tied to the library files that the compiles sharing the cache read. A cache with no files,
+    /// or with nothing new, writes nothing; a write that fails is not an error of the compile.
+    pub fn flush_disk(&self) {
         let (dirty, epoch) = {
             let mut guard = self
                 .disk
@@ -392,8 +410,6 @@ impl UnitCache {
             let Some(link) = guard.as_mut() else {
                 return;
             };
-
-            link.library = library.to_vec();
 
             (std::mem::take(&mut link.dirty), link.epoch)
         };
@@ -467,7 +483,9 @@ impl UnitCache {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .as_ref()
         {
-            let _ = link.store.write_encoded(&entries, &codes, library);
+            let _ = link.store.write_encoded(&entries, &codes, || {
+                link.library.iter().map(|(p, s)| (p.clone(), *s)).collect()
+            });
         }
     }
 
@@ -680,7 +698,17 @@ impl UnitCache {
             held.clear();
         }
 
-        held.insert(key, Arc::new(snapshot));
+        // What the cache keeps is for the compiles after this one: its key, the program's
+        // command line and the table's growth are made apart from this compile's blocks.
+        crate::placement::long_lived(|| {
+            let kept = super::RunSnapshot {
+                unportable: snapshot.unportable.clone(),
+                ran: snapshot.ran.clone(),
+                ..snapshot
+            };
+
+            held.insert(key.clone(), Arc::new(kept));
+        });
     }
 
     /// Forgets every snapshot of a run (the editor's settings changed).

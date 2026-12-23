@@ -2,7 +2,7 @@
 use std::path::Path;
 
 use super::filesystem::import_entry;
-use super::parameters::INFERRED_PARAM;
+use super::parameters::{INFERRED_PARAM, own_type_mark, written_mark};
 use crate::diagnostics::Code;
 use crate::ide::Recorder;
 use crate::sema::{
@@ -39,29 +39,30 @@ impl Compiler {
                 ..
             }
         );
-        let resolved = (|| -> Result<ModuleId> {
-            let module = self.resolve_import(entry.from_scope, &entry.import)?;
+        let directive = crate::ide::Directive::Import(scope, index as u32);
+        let resolved = self.ide_in_directive(directive, |this| -> Result<ModuleId> {
+            let module = this.resolve_import(entry.from_scope, &entry.import)?;
 
             if mapping {
                 // The mapper is compile-time code that may need names of this very module
                 // (through the program's types); until it has run they are visible unmapped.
-                self.scope_mut(scope).imports[index].module = Some(module);
+                this.scope_mut(scope).imports[index].module = Some(module);
             }
 
-            self.epochs.mapping_imports += u32::from(mapping);
-            let filter = self.resolve_module_filter(
+            this.epochs.mapping_imports += u32::from(mapping);
+            let filter = this.resolve_module_filter(
                 entry.from_scope,
                 module,
                 &entry.filter,
                 entry.import.span,
             );
 
-            self.epochs.mapping_imports -= u32::from(mapping);
+            this.epochs.mapping_imports -= u32::from(mapping);
             let filter = filter?;
 
-            self.scope_mut(scope).imports[index].filter = filter;
+            this.scope_mut(scope).imports[index].filter = filter;
             Ok(module)
-        })();
+        });
 
         self.scope_mut(scope).imports[index].loading = false;
         let module = match resolved {
@@ -94,7 +95,7 @@ impl Compiler {
     /// A failed import still contributes its diagnostic in editor analysis, but
     /// cannot hide independent names from the imports that did resolve. Direct
     /// import admission and normal compilation remain strict.
-    pub(in crate::sema) fn lookup_import(
+    pub(crate) fn lookup_import(
         &mut self,
         scope: ScopeId,
         index: usize,
@@ -112,6 +113,13 @@ impl Compiler {
         import: &ast::Import,
     ) -> Result<ModuleId> {
         let module = self.resolve_import_instance(from_scope, import)?;
+        let importer = self.scope(from_scope).module;
+        let imported = &mut self.ns.modules[importer.0 as usize].imported;
+
+        if !imported.contains(&module) {
+            imported.push(module);
+            self.note_import_beyond_library(importer, module);
+        }
 
         self.ide_note_module_arguments(module, import);
         Ok(module)
@@ -130,6 +138,8 @@ impl Compiler {
         for (position, arg) in import.params.iter().enumerate() {
             // `.Member` (or `.A | .B`) needs the parameter's type, known only once the module is
             // read.
+            let mut own_type = false;
+            let mut written = None;
             let (value, ty) = if let Some(members) = inferred_members(&arg.value) {
                 (
                     Value::String(format!("{INFERRED_PARAM}{members}").as_bytes().into()),
@@ -138,9 +148,17 @@ impl Compiler {
             } else {
                 // Aggregates (`.[...]`), enums and typed numbers (`cast(u8) 3`) carry
                 // their type along. Untyped numbers (`3`, `N` for `N :: 3`) and other
-                // scalars get `VOID` and take their type from the value.
-                let (value, ty, untyped) = self.eval_const_literal(from_scope, &arg.value)?;
-                let typed = matches!(value, Value::Bytes(_))
+                // scalars get `VOID` and take their type from the value. An integer with a
+                // type of its own (`N :: #run -> u32 ...`) stays untyped but keeps it.
+                let literal = self.eval_const_literal(from_scope, &arg.value)?;
+                let (value, ty, untyped, own) =
+                    (literal.value, literal.ty, literal.untyped, literal.own_type);
+
+                own_type = own;
+                written = literal.written;
+
+                let typed = own
+                    || matches!(value, Value::Bytes(_))
                     || matches!(self.ty.types.kind(ty), crate::types::TypeKind::Enum(_))
                     || (!untyped && matches!(value, Value::Int(_) | Value::Float(_, _)));
 
@@ -158,6 +176,15 @@ impl Compiler {
                 .map_or_else(|| Sym::intern(&format!("${position}")), |n| n.name);
 
             params.push((name, value, ty));
+
+            if own_type {
+                // Part of the instance's identity, as it changes what the module computes.
+                params.push((own_type_mark(name), Value::Bool(true), TypeId::BOOL));
+            }
+
+            if let Some(n) = written {
+                params.push((written_mark(name), Value::Int(n), TypeId::S64));
+            }
         }
 
         match &import.source {
@@ -240,8 +267,15 @@ impl Compiler {
                         return Ok(id);
                     }
 
-                    self.ns.failed_imports.push((host, name.to_string()));
-                    let error = self.module_not_found(&wanted, &dir, import.span);
+                    self.ns
+                        .failed_imports
+                        .push((host.clone(), name.to_string()));
+                    let mut error = self.module_not_found(&wanted, &dir, import.span);
+
+                    // The build program answered, with something that is not there.
+                    if let Some(offer) = offered(&provided, &host, name) {
+                        error = error.with_note(crate::source::Span::NONE, missing_offer(offer));
+                    }
 
                     self.ide_record_missing_module(from_scope, import.span, &wanted, &dir, &error);
 
@@ -260,19 +294,45 @@ impl Compiler {
                 .unwrap_or_default();
                 self.load_module_request(path, &entry, params, import.span, Some(import))
             }
-            ast::ImportSource::String(source) => {
-                let id = self.new_module("string", None, params);
-
-                self.ns.modules[id.0 as usize]
-                    .argument_imports
-                    .push(Arc::new(import.clone()));
-                let label = format!("import string {}", self.src.sources.len());
-
-                self.load_string(&label, source, id)?;
-                self.validate_module_arguments(id, import.span)?;
-                Ok(id)
-            }
+            ast::ImportSource::String(source) => self.string_instance(source, params, import),
         }
+    }
+
+    /// The module of an `#import,string` statement, one for each set of arguments. A body that is
+    /// checked again gets the same instance, or the same failure: a new one each time would count
+    /// as progress and have failed bodies retried for ever.
+    fn string_instance(
+        &mut self,
+        source: &str,
+        params: Vec<(Sym, Value, TypeId)>,
+        import: &ast::Import,
+    ) -> Result<ModuleId> {
+        // No path on disk holds a NUL, so the key meets no file's.
+        let site = format!("\0{}:{}\0{source}", import.span.file.0, import.span.start);
+        let key = (std::path::PathBuf::from(site), params.clone());
+
+        if let Some(&id) = self.ns.module_cache.get(&key) {
+            self.validate_or_queue_import_groups(id, import)?;
+            return self.ns.module_load_result(id);
+        }
+
+        let id = self.new_module("string", None, params);
+
+        self.ns.modules[id.0 as usize]
+            .argument_imports
+            .push(Arc::new(import.clone()));
+        self.ns.module_cache.insert(key, id);
+        let label = format!("import string {}", self.src.sources.len());
+        let loaded = self
+            .load_string(&label, source, id)
+            .and_then(|()| self.validate_module_arguments(id, import.span));
+
+        if let Err(error) = loaded {
+            self.ns.module_failures.insert(id, error.clone());
+            return Err(error);
+        }
+
+        Ok(id)
     }
 
     /// PROGRAM arguments are workspace inputs, unlike ordinary module arguments.
@@ -390,12 +450,7 @@ impl Compiler {
         import: &ast::Import,
     ) -> Result<Option<ModuleId>> {
         let span = import.span;
-        let Some(provided) = provided
-            .iter()
-            .rev()
-            .find(|p| p.target == name && (p.host.is_empty() || p.host == host))
-            .cloned()
-        else {
+        let Some(provided) = offered(provided, host, name).cloned() else {
             return Ok(None);
         };
         let entry = match provided.kind {
@@ -439,11 +494,40 @@ impl Compiler {
     }
 
     /// The `remap_import` and `provide_import` rules of this compiler's workspace.
-    fn import_rules(&self) -> (Vec<(String, String, String)>, Vec<ProvidedImport>) {
+    pub(in crate::sema) fn import_rules(
+        &self,
+    ) -> (Vec<(String, String, String)>, Vec<ProvidedImport>) {
         match self.ct.interp.workspaces() {
             Some(w) => crate::build::import_rules(&w, self.meta.workspace),
             None => (Vec::new(), Vec::new()),
         }
+    }
+}
+
+/// The latest `provide_import` answer for `host`'s import of `name`.
+fn offered<'a>(
+    provided: &'a [ProvidedImport],
+    host: &str,
+    name: &str,
+) -> Option<&'a ProvidedImport> {
+    provided
+        .iter()
+        .rev()
+        .find(|p| p.target == name && (p.host.is_empty() || p.host == host))
+}
+
+/// What to say about an answer that led to no file.
+fn missing_offer(offer: &ProvidedImport) -> String {
+    let value = &offer.value;
+
+    match offer.kind {
+        ProvidedKind::PathToFile => {
+            format!("the build program provided the file `{value}`, which does not exist")
+        }
+        ProvidedKind::PathToDirectory => {
+            format!("the build program provided the folder `{value}`, which has no module.jai")
+        }
+        _ => format!("the build program provided the module `{value}`, which was not found"),
     }
 }
 

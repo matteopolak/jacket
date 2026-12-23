@@ -22,7 +22,6 @@ pub(crate) struct State {
     pub intercepted: Vec<i64>,
     pub cursor: usize,
     pub finished: Vec<i64>,
-    pub last_complete: u64,
     pub link_phases: HashMap<i64, (u64, TypeId, Arc<Schema>)>,
     pub schemas: Vec<super::binding::Shared>,
 }
@@ -214,10 +213,10 @@ pub(crate) fn call(
         AddDataSegment, AddFile, AddGlobalData, AddLibraryDirectory, AddString, AddStringToModule,
         BasePath, BeginIntercept, BuildSettingsApplied, CommandLine, CreateWorkspace,
         CurrentWorkspace, CustomLinkComplete, DestroyWorkspace, DeveloperDebug, EndIntercept,
-        GetCode, GetNodes, GetOptions, GetType, MakeLive, MemoryBreakpoint, ModifyProcedure, Name,
-        ProvideImport, ReadBuildSettings, RemapImport, Report, RootType, RuntimeInfo, SetOptions,
-        SetOptionsDuringCompile, SetTypeInfoFlags, SetWorkspaceStatus, StructLocation, TypeTable,
-        Version, WaitForMessage,
+        GetCode, GetNodes, GetOptions, GetType, LoadedSource, LoopVariable, MakeLive,
+        MemoryBreakpoint, ModifyProcedure, Name, ProvideImport, ReadBuildSettings, RemapImport,
+        Report, RootType, RuntimeInfo, SetOptions, SetOptionsDuringCompile, SetTypeInfoFlags,
+        SetWorkspaceStatus, StructLocation, TypeTable, Version, WaitForMessage,
     };
 
     match binding.operation {
@@ -240,6 +239,17 @@ pub(crate) fn call(
             Ok(Rets::default())
         }
         GetType => Ok(Rets::one(cx.arg(0))),
+        LoopVariable => {
+            // Any other code has no name of its own for `it`.
+            let name = interp
+                .loop_variables
+                .get(&(cx.arg(0) as usize))
+                .map_or("it", |name| name.as_str())
+                .to_string();
+
+            put_string(interp, cx.result(0)?.0, name.as_bytes())?;
+            Ok(Rets::default())
+        }
         GetOptions | SetOptions | SetOptionsDuringCompile => super::options::call(&cx, interp),
         AddFile => {
             let path = cx.location_path(interp, 2, cx.string(interp, 0)?)?;
@@ -267,7 +277,7 @@ pub(crate) fn call(
         }
         AddStringToModule => super::records::add_string(&cx, interp),
         AddLibraryDirectory => {
-            crate::interp::add_library_dir(std::path::PathBuf::from(cx.string(interp, 0)?));
+            crate::interp::add_library_dir(interp.host.host_path(&cx.string(interp, 0)?));
             Ok(Rets::default())
         }
         RemapImport => {
@@ -395,6 +405,22 @@ pub(crate) fn call(
 
             Ok(Rets::default())
         }
+        LoadedSource => {
+            let wanted = cx.string(interp, 0)?;
+            let text = interp.sources.as_ref().and_then(|sources| {
+                sources
+                    .find_in_build(|path| crate::paths::program_path(&path.to_string()) == wanted)
+            });
+
+            // Empty for a file the build has not loaded.
+            keep_string(
+                &cx,
+                interp,
+                cx.result(0)?.0,
+                text.as_deref().unwrap_or_default().as_bytes(),
+            )?;
+            Ok(Rets::default())
+        }
         BasePath => {
             let base = cx.shared.borrow().base_path();
 
@@ -426,7 +452,7 @@ pub(crate) fn call(
                     let file = cx.field(ty, at, "fully_pathed_filename")?.0;
 
                     keep_string(&cx, interp, file, path.as_bytes())?;
-                    (line as u64, column as u64)
+                    (u64::from(line), u64::from(column))
                 }
                 None => (0, 0),
             };
@@ -464,9 +490,7 @@ fn build_settings(cx: &Call, interp: &mut Interp) -> Result<Rets, Trap> {
     let backend = match data.backend {
         jacket_config::profile::Backend::Auto => 0,
         jacket_config::profile::Backend::Llvm => 1,
-        jacket_config::profile::Backend::Cranelift => 2,
-        jacket_config::profile::Backend::Tpde => 3,
-        jacket_config::profile::Backend::Direct => 4,
+        jacket_config::profile::Backend::Direct => 2,
     };
 
     for (name, text) in [

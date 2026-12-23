@@ -63,11 +63,18 @@ impl Convert<'_, '_> {
             "UNARY_OPERATOR" => self.unary(at, ty)?,
             "PROCEDURE_CALL" => {
                 let (callee, args, hint) = self.call(at, ty)?;
-
-                ExprKind::Call {
+                let call = ExprKind::Call {
                     callee: Box::new(callee),
                     args,
                     hint,
+                };
+
+                // `Code_Procedure_Call.Flags.RETURNS_PROCEDURE_POINTER_ONLY`: the node is the
+                // procedure it would call, as `#procedure_of_call` is.
+                if self.num(at, ty, "flags")? & 0x10 != 0 {
+                    ExprKind::ProcedureOfCall(Box::new(mk(call, self.since(start))))
+                } else {
+                    call
                 }
             }
             "CAST" => self.cast(at, ty)?,
@@ -176,10 +183,16 @@ impl Convert<'_, '_> {
 
                 if self.has(at, ty, "code_flags", "NULL")? {
                     let span = self.word("null");
-                    ExprKind::Code(Arc::new(CodeBody::Expr(mk(ExprKind::Null, span))))
+                    ExprKind::Code(Arc::new(CodeBody::Null(mk(ExprKind::Null, span))), false)
                 } else {
+                    let typed = self.has(at, ty, "code_flags", "TYPED")?;
+
+                    if typed {
+                        self.word(",typed");
+                    }
+
                     let child = self.ptr(at, ty, "expression")?;
-                    ExprKind::Code(Arc::new(self.code_body(child)?))
+                    ExprKind::Code(Arc::new(self.code_body(child)?), typed)
                 }
             }
             "DIRECTIVE_THIS" => {
@@ -635,6 +648,12 @@ impl Convert<'_, '_> {
         }
 
         let (op, symbol) = bin_op(op)?;
+        let (op, symbol) =
+            if op == BinOp::Shr && self.has(at, ty, "flags", "SHIFT_MARKED_AS_LOGICAL")? {
+                (BinOp::ShrLogical, ">>,logical")
+            } else {
+                (op, symbol)
+            };
 
         self.word(symbol);
         let right = self.child(at, ty, "right")?;

@@ -49,6 +49,33 @@ pub fn report_executable(settings: &BuildSettings, output: &std::path::Path) -> 
         })
 }
 
+/// Refuses to write `path` over a source file `compiler` read: `-exe` with a module's name, or a
+/// source file with no extension, whose program would be written under that same name.
+pub fn check_not_a_source(compiler: &Compiler, path: &std::path::Path) -> Result<(), String> {
+    // A path that does not exist yet is no file at all.
+    let Ok(target) = crate::canonicalize(path) else {
+        return Ok(());
+    };
+    let name = target.file_name().unwrap_or_default();
+    let overwrites = compiler.src.sources.files().any(|source| {
+        // Resolving a path costs system calls: only a file of the same name can be the one.
+        source
+            .file_name()
+            .is_some_and(|n| n.eq_ignore_ascii_case(name))
+            && crate::canonicalize(source).is_ok_and(|source| source == target)
+    });
+
+    if overwrites {
+        return Err(format!(
+            "`{}` is a source file of this program, which writing it would overwrite\n\
+             help: choose another name for the output",
+            crate::display_path(path)
+        ));
+    }
+
+    Ok(())
+}
+
 /// What [`write_output`] did.
 pub(super) enum Written {
     /// Whether the output was written (or not wanted).
@@ -58,6 +85,51 @@ pub(super) enum Written {
     /// `PRE_WRITE_EXECUTABLE` is queued for the intercepting metaprogram; the workspace's next
     /// step writes the output ([`write_now`]).
     AwaitingWrite,
+}
+
+/// A build file has nothing of its own to run, so what it builds is run: chooses whether
+/// workspace `id` is that program ([`Workspaces::run_built_program`]).
+fn keep_to_run(
+    shared: &SharedWorkspaces,
+    id: i64,
+    settings: &BuildSettings,
+    compiler: &Compiler,
+) -> Result<(), String> {
+    {
+        let reg = shared.borrow();
+
+        if reg.run_built.is_none()
+            || reg.top_has_entry != Some(false)
+            || settings.output_type != OutputType::Executable
+            || compiler.misses_main()
+        {
+            return Ok(());
+        }
+    }
+
+    let output = output_file(shared, settings, compiler)?;
+    let mut reg = shared.borrow_mut();
+    let Some(run) = &mut reg.run_built else {
+        return Ok(());
+    };
+
+    run.built.push(output.clone());
+    let wanted = run.bin.as_ref().is_none_or(|bin| {
+        jacket_config::run_bin::name_of(&output) == *bin || shown_built(&output) == *bin
+    });
+
+    if wanted && reg.run_target.is_none() {
+        reg.run_target = Some(id);
+    }
+
+    Ok(())
+}
+
+/// A built program's path as a choice between two of one name spells it.
+pub(super) fn shown_built(path: &std::path::Path) -> String {
+    let cwd = std::env::current_dir().unwrap_or_default();
+
+    crate::display_path(path.strip_prefix(&cwd).unwrap_or(path))
 }
 
 /// Code generation is done: queue the write phases and call the backend. `-check` (no
@@ -75,6 +147,8 @@ pub(super) fn write_output(
     if !settings.do_output || settings.output_type == OutputType::NoOutput {
         return Ok(Written::Done(true));
     }
+
+    keep_to_run(shared, id, &settings, compiler)?;
 
     if shared.borrow().run_target == Some(id) {
         // The embedder runs this program once the metaprogram is done.
@@ -118,8 +192,9 @@ pub(super) fn write_output(
                 crate::diagnostics::Code::UnwrittenOutput,
                 &format!(
                     "`jaic -check` does not write {} (workspace `{name}` asks for {kind})\n\
-                     help: run `jaic {main}` to write it",
+                     help: run `{}` to write it",
                     shown_path(&output),
+                    jacket_config::driver::Driver::Jaic.build(&main),
                 ),
             );
 
@@ -159,6 +234,11 @@ pub(super) fn write_now(
     let output = output_file(shared, &settings, compiler)?;
     let name = output.display().to_string().into_bytes();
 
+    if let Err(message) = check_not_a_source(compiler, &output) {
+        (shared.borrow_mut().env.report)(ReportSeverity::Error, &format!("error: {message}"));
+        return Ok(Written::Done(false));
+    }
+
     super::profile::turn_off_checks(compiler, &settings);
     // Output preparation prunes checked-but-unreferenced bodies and freezes runtime globals for
     // emission.
@@ -187,6 +267,7 @@ pub(super) fn write_now(
 
             return match objects {
                 Ok(o) => {
+                    crate::progress::output_written(settings.is_optimized());
                     let mut strings: Vec<Vec<u8>> = Vec::new();
 
                     for list in [&o.objects, &o.system_libraries, &o.user_libraries] {
@@ -234,7 +315,10 @@ pub(super) fn write_now(
     };
 
     match &written {
-        Ok(()) => Workspaces::note_output_written(shared, id),
+        Ok(()) => {
+            crate::progress::output_written(settings.is_optimized());
+            Workspaces::note_output_written(shared, id);
+        }
         Err(message) => (shared.borrow_mut().env.report)(
             ReportSeverity::Error,
             &format!("error: writing {}: {message}", output.display()),
@@ -337,7 +421,8 @@ pub(super) fn output_path(settings: &BuildSettings, compiler: &Compiler) -> Path
     } else {
         settings.output_executable_name.clone()
     };
-    PathBuf::from(&settings.output_path).join(name)
+    // A program for another system writes a drive's folder `/C:/...`.
+    settings.output_dir().join(name)
 }
 
 /// The file the backend writes for the workspace: [`output_path`] with the extension the target
