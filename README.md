@@ -14,7 +14,7 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-Jacket is a toolchain for the [Jai](https://en.wikipedia.org/wiki/Jai_(programming_language)) programming language, written from scratch. There is a compiler (`jaic`), a language server (`jailsp`), a formatter (`jaifmt`) and a linter (`jailint`). The `jacket` command runs them for a project, configured by one `jacket.toml`, and also handles tests, benchmarks, API docs and git dependencies. The standard library is written in Jai, with [extension modules](docs/extensions/README.md) for things like JSON, HTTP, Postgres, Regex, TOML and WebGPU.
+Jacket is a toolchain for the [Jai](https://en.wikipedia.org/wiki/Jai_(programming_language)) programming language, written from scratch: a compiler (`jaic`), a language server (`jailsp`), a formatter (`jaifmt`) and a linter (`jailint`), with a `jacket` command that runs them for a project configured by one `jacket.toml` and also handles tests, benchmarks, API docs and git dependencies. The standard library is written in Jai, with [extension modules](docs/extensions/README.md) for JSON, HTTP, Postgres, regular expressions, TOML, WebGPU and more.
 
 > [!WARNING]
 > Jacket is unofficial and is not affiliated with or endorsed by Thekla, Inc. or the official Jai project. It is built solely from public Jai code and public videos and talks about Jai ([sources](docs/sources)). It aims to be as compatible as possible, but it will almost certainly differ from Jai in small and large ways. Please [report a difference](https://github.com/matteopolak/jacket/issues/new/choose) when public code or a talk shows what the behaviour should be, and link to it. Jacket will keep being maintained and improved after Jai is released.
@@ -22,13 +22,13 @@ Jacket is a toolchain for the [Jai](https://en.wikipedia.org/wiki/Jai_(programmi
 ### Documentation
 
 - [API reference](https://jacket.matteopolak.com) for the standard library, with runnable examples
-- [Guides](docs/README.md#tools-and-editors): testing, benchmarking, documenting a library, memory safety, other targets, dependencies
+- [The book and guides](docs/README.md): the language, testing, benchmarking, documenting a library, memory safety, other targets, dependencies
 - [Command-line reference](docs/reference/tools.md) and [lint rules](docs/reference/lint-rules.md)
 - [Features](docs/features.md): what works and what is missing
 
 ### Example
 
-This program reads JSON into a struct, then writes another struct out as JSON:
+This program reads JSON into a struct and writes another struct out as JSON:
 
 ```jai
 #import "Basic";
@@ -52,7 +52,7 @@ JSON;
 }
 ```
 
-![Output of jacket run users.jai: Ada writes Jai and C, then the JSON of a Grace user](docs/assets/readme/users.svg)
+![Output of jacket run users.jai: Ada's name and languages, then the JSON of a Grace user](docs/assets/readme/users.svg)
 
 ### Usage
 
@@ -76,17 +76,17 @@ scoop bucket add jacket https://github.com/matteopolak/scoop-bucket
 scoop install jacket/jacket
 ```
 
-To update later, run `jacket upgrade`, or `scoop update jacket` if you installed with Scoop. For Nix, prebuilt archives and CI setup, see [install channels](docs/tools/install.md).
+`jacket upgrade` updates it later, or `scoop update jacket` if Scoop installed it, and [install channels](docs/tools/install.md) covers Nix, prebuilt archives and CI.
 
 `jacket new` creates a project:
 
 ![Output of jacket new hello](docs/assets/readme/new.svg)
 
-Inside the new folder, `jacket run` builds the program and starts it:
+In the new folder `jacket run` builds the program and starts it:
 
 ![Output of jacket run: Hello from hello!](docs/assets/readme/run.svg)
 
-A test is a procedure marked `@test`, in a file under `tests/`. `jacket test` finds the tests and runs them:
+A test is a procedure marked `@test` in a file under `tests/`, which `jacket test` finds and runs:
 
 ```jai
 // hello/tests/greeting.jai
@@ -101,7 +101,7 @@ greets_by_name :: () {
 
 ![Output of jacket test: 1 test run, 1 passed](docs/assets/readme/test.svg)
 
-Every tool reads its settings from `jacket.toml`, so your editor, your build and CI all behave the same way:
+Every tool reads its settings from `jacket.toml`, so your editor, your build and CI behave the same way:
 
 ```toml
 [project]
@@ -123,7 +123,7 @@ triple = "armv7-unknown-linux-gnueabihf"
 runner = "qemu-arm -L {sysroot} {exe}"
 ```
 
-VS Code has the [Jacket extension](https://marketplace.visualstudio.com/items?itemName=matteopolak.jacket), also on Open VSX, and Neovim 0.11+ has [jacket.nvim](editors/nvim/README.md). Any other editor can run `jailsp` over stdio.
+VS Code has the [Jacket extension](https://marketplace.visualstudio.com/items?itemName=matteopolak.jacket), also on Open VSX, Neovim 0.11+ has [jacket.nvim](editors/nvim/README.md), and any other editor can run `jailsp` over stdio.
 
 ### Tools
 
@@ -137,11 +137,11 @@ VS Code has the [Jacket extension](https://marketplace.visualstudio.com/items?it
 
 ### Platform support
 
-Jacket runs on macOS, Linux and Windows, on both x86-64 and arm64. It can build programs for any of those, and also for WebAssembly, 32-bit and big-endian Linux, and boards with no operating system, down to the 8-bit AVR ([other targets](docs/book/other-targets.md)). Cross targets are experimental.
+Jacket runs on macOS, Linux and Windows, on x86-64 and arm64, and builds programs for any of those as well as WebAssembly, 32-bit and big-endian Linux and boards with no operating system, down to the 8-bit AVR ([other targets](docs/book/other-targets.md)). Cross targets are experimental.
 
 ### Contributing
 
-Bug reports and feature requests are welcome as [issues](https://github.com/matteopolak/jacket/issues/new/choose). Pull requests are not accepted; see [CONTRIBUTING.md](CONTRIBUTING.md). Jacket is built only from public sources: public Jai code, public videos and talks, and public posts.
+Bug reports and feature requests are welcome as [issues](https://github.com/matteopolak/jacket/issues/new/choose); pull requests aren't accepted (see [CONTRIBUTING.md](CONTRIBUTING.md)). Jacket is built only from public sources: public Jai code, videos, talks and posts.
 
 ### License
 
