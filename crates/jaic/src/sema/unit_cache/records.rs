@@ -332,6 +332,7 @@ pub struct EntityRecord {
     pub untyped_const: bool,
     /// The untyped constant has a type of its own (`X :: #run -> u32 {...}`).
     pub own_type: bool,
+    pub complement: bool,
     pub outcome: Outcome,
 }
 

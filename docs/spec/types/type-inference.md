@@ -41,6 +41,8 @@ An integer value that has no further type constraints is eventually cast to the 
 
 An integer a `#run` computed converts like a literal but has a type of its own, whether it is named by a constant or not (`N :: #run -> u32 { ... };`). Where it meets a literal, the result takes its type, in either order, when the literal fits, and `s64` otherwise: `0 + N`, `.[0, N]`, `min(0, N)` and `ifx c then 0 else N` are all `u32`. Two computed integers meet in the wider type, and a folded result that type does not hold is an `s64`. A parameter written with an integer type (`$N: u32`) has that type in the same way, and a parameter that takes a computed integer keeps it.
 
+`~` of a constant without a type takes the type it is used with and sets all its bits, whether it is named (`ALL :: ~0;`) or not: -1 in a signed type, the maximum in an unsigned one, and the `s64` -1 where nothing gives a type. `~3` is every bit but the low two in any of them. In a comparison it takes the other side's type. An arithmetic or bitwise operator with a narrower operand widens to `s64`, as beside `-4` (`x & ~3` is an `s64` for a `u32` or `s32` `x`). A value that would lose more than the repeated sign bits does not fit (`~256` in a `u8`).
+
 ## Expressions
 
 Downward inference applies to struct array literals but not to binary OR expressions. A value on one branch of a hierarchy, such as `mask`, imposes no cast on the expression `1 << bit`.[9][10]

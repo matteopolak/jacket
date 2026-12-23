@@ -540,6 +540,7 @@ impl Compiler {
                 index,
                 untyped_const,
                 own_type: self.entity(id).own_type,
+                complement: self.entity(id).complement,
                 outcome,
             });
         }

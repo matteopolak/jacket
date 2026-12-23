@@ -886,6 +886,8 @@ impl Compiler {
                 untyped: self.entity(id).untyped_const,
                 origin: if self.entity(id).own_type {
                     Origin::Run
+                } else if self.entity(id).complement {
+                    Origin::NamedComplement
                 } else {
                     Origin::Computed
                 },

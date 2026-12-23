@@ -4,6 +4,7 @@ use crate::ast::{ExprKind as E, UnOp};
 use crate::diagnostics::Code;
 use crate::int_arith::wrap;
 use crate::ir::{CmpOp, Ty};
+use crate::sema::convert::complement_in;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::{Compiler, Diagnostic, Result, ScopeId, Span, TypeId, Value, ast, err, ir};
 use crate::source::{Applicability, Suggestion};
@@ -433,10 +434,16 @@ impl Compiler {
             (UnOp::BitNot, Value::Int(v)) => {
                 // Non-integer constant types (an enum value) complement as 64-bit signed.
                 let (bits, signed) = self.ty.types.int_info(ty).unwrap_or((64, true));
+                // An untyped one takes the width its context asks for when that drops nothing
+                // but repeated sign bits; otherwise it stays a 64-bit pattern.
                 let bits = if untyped {
+                    let pattern = wrap(!v, 64, false);
+
                     expected
                         .and_then(|e| self.ty.types.int_info(e))
-                        .map_or(bits, |i| i.0)
+                        .map(|i| i.0)
+                        .filter(|&b| b >= 64 || complement_in(pattern, b, false).is_some())
+                        .unwrap_or(64)
                 } else {
                     bits
                 };

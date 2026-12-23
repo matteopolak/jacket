@@ -417,6 +417,8 @@ pub struct Entity {
     pub untyped_const: bool,
     /// The untyped constant is an integer with a type of its own (`Origin::Run`).
     pub own_type: bool,
+    /// An untyped constant declared as a complement, which stays one when read by name.
+    pub complement: bool,
     /// A parameter `#bake_arguments` fixed, bound as a constant in the copy's scope. The copy's
     /// body is the original's source, so its uses of the name are those of the parameter.
     pub baked_argument: bool,

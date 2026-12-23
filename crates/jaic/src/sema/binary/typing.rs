@@ -1,5 +1,5 @@
 //! Literal fitting and the type a binary expression takes.
-use super::is_shift;
+use super::{is_comparison, is_shift};
 use crate::ast::{BinOp, Expr};
 use crate::diagnostics::Code;
 use crate::int_arith::wrap;
@@ -87,8 +87,8 @@ impl Compiler {
                         .unwrap_or(TypeId::S64)
                 })
             }
-            (true, false) => Ok(self.ty.literal_meets(lhs, rt, patterns.0)),
-            (false, true) => Ok(self.ty.literal_meets(rhs, lt, patterns.1)),
+            (true, false) => Ok(self.ty.literal_meets_in(op, lhs, rt, patterns.0)),
+            (false, true) => Ok(self.ty.literal_meets_in(op, rhs, lt, patterns.1)),
             (false, false) => {
                 if lt == rt {
                     return Ok(lt);
@@ -284,6 +284,21 @@ impl TypeState {
         }
     }
 
+    /// `literal_meets` for an operand of `op`: a comparison, whose result is not of the
+    /// operands' type, takes a complement at the other side's width (`x == ~0`).
+    fn literal_meets_in(&self, op: BinOp, lit: &Operand, ty: TypeId, bit_pattern: bool) -> TypeId {
+        if is_comparison(op)
+            && lit.is_complement()
+            && let Some(Value::Int(v)) = lit.const_value()
+            && let Some((bits, signed)) = self.types.int_info(ty)
+            && crate::sema::convert::complement_in(v, bits, signed).is_some()
+        {
+            return ty;
+        }
+
+        self.literal_meets(lit, ty, bit_pattern)
+    }
+
     /// The type an untyped literal takes next to a typed operand: the operand's
     /// type, or a 64-bit integer when the literal does not fit (`small + -1` and
     /// `small == -1` with a `u8` work in `s64`). A hex, binary or `~` literal
@@ -333,11 +348,14 @@ impl TypeState {
             Operand::Const {
                 value: Value::Int(v),
                 untyped: true,
+                origin,
                 ..
             } if !matches!(self.types.kind(ty), TypeKind::Enum(_))
                 && let Some((bits, signed)) = self.types.int_info(ty)
                 && bits <= 64
-                && crate::sema::convert::int_fits(v, bits, signed) =>
+                && (crate::sema::convert::int_fits(v, bits, signed)
+                    || origin.is_complement()
+                        && crate::sema::convert::complement_in(v, bits, signed).is_some()) =>
             {
                 Operand::Const {
                     ty,

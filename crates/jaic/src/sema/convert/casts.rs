@@ -1,6 +1,6 @@
 //! Checked and explicit casts.
 use super::wrap::Site;
-use super::{int_constant_fits, int_to_float};
+use super::{complement_in, int_constant_fits, int_to_float};
 use crate::diagnostics::Code;
 use crate::ir::{ConvOp, Ty};
 use crate::sema::lower::{FnCtx, Operand, Origin};
@@ -165,7 +165,9 @@ impl Compiler {
         };
         let bit_pattern = op.bit_pattern();
 
-        if int_constant_fits(*v, bits, signed, bit_pattern) {
+        if int_constant_fits(*v, bits, signed, bit_pattern)
+            || op.is_complement() && complement_in(*v, bits, signed).is_some()
+        {
             return Ok(());
         }
 

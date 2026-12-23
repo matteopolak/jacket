@@ -431,6 +431,7 @@ impl Compiler {
 
                 entity.untyped_const = true;
                 entity.own_type = matches!(origin, Origin::Run | Origin::NamedRun);
+                entity.complement = origin.is_complement();
                 self.ty.default_untyped(ty, &value)
             }
             None => ty,

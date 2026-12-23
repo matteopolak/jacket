@@ -625,3 +625,42 @@ fn builds_with_other_flags_over_one_cache_are_the_clean_builds() {
         }
     }
 }
+
+/// A named complement is a pattern until something types it, so the record of the constant in a
+/// cached library module has to say that it is one.
+#[test]
+fn a_cached_complement_takes_the_type_it_meets() {
+    let dir = test_support::TempDir::new("cache-complement");
+    let library = library(dir.path());
+    let cache = dir.path().join("cache");
+
+    std::fs::create_dir(library.join("Masks")).unwrap();
+    std::fs::write(
+        library.join("Masks/module.jai"),
+        "ALL :: ~0;\nNOT_THREE :: ~3;\n",
+    )
+    .unwrap();
+
+    // A new `main` every time: one taken from the cache would read neither constant, and only a
+    // constant that was read has an answer in the module's record.
+    for round in 0..8 {
+        let program = format!(
+            r#"#import "Basic";
+#import "Masks";
+
+main :: () {{
+    wide: s64 = ALL;
+    narrow: u8 = ALL;
+    mask: u16 = NOT_THREE;
+    print("% % % % %\n", wide, narrow, mask, ALL, {round});
+}}
+"#
+        );
+
+        std::fs::write(dir.path().join("program.jai"), program).unwrap();
+
+        let built = build(dir.path(), &library, Some(&cache), &[]);
+
+        assert_eq!(built.text, format!("-1 255 65532 -1 {round}\n"));
+    }
+}

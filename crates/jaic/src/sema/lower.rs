@@ -155,6 +155,18 @@ impl Operand {
         }
     }
 
+    /// An untyped `~` of a constant, whether written here or read by name.
+    pub(crate) fn is_complement(&self) -> bool {
+        matches!(
+            self,
+            Operand::Const {
+                untyped: true,
+                origin,
+                ..
+            } if origin.is_complement()
+        )
+    }
+
     /// An untyped integer constant compile-time code computed (see [`Origin::Run`]).
     pub fn has_own_type(&self) -> bool {
         matches!(

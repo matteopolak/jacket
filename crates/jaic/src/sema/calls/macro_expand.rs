@@ -403,6 +403,7 @@ impl Compiler {
                 origin,
                 crate::sema::lower::Origin::Run | crate::sema::lower::Origin::NamedRun
             );
+            entity.complement = origin.is_complement();
 
             return Ok(true);
         }

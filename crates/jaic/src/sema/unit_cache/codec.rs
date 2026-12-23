@@ -17,7 +17,7 @@ use super::records::{
 };
 use crate::parser::{StubForeign, StubKind, StubName, StubShape, StubValue};
 
-const MAGIC: &[u8; 8] = b"jaiunit3";
+const MAGIC: &[u8; 8] = b"jaiunit4";
 
 /// The bytes of `records`.
 pub fn encode(records: &UnitRecords) -> Vec<u8> {
@@ -444,6 +444,7 @@ impl Out {
         self.u32(e.index);
         self.bool(e.untyped_const);
         self.bool(e.own_type);
+        self.bool(e.complement);
 
         match &e.outcome {
             Outcome::Resolved(a) => {
@@ -866,6 +867,7 @@ impl In<'_> {
             index: self.u32()?,
             untyped_const: self.bool()?,
             own_type: self.bool()?,
+            complement: self.bool()?,
             outcome: match self.u8()? {
                 0 => Outcome::Resolved(self.answer()?),
                 1 => Outcome::Failed(self.diagnostic()?),

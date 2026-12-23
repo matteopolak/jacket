@@ -1,7 +1,7 @@
 //! Implicit conversions of operands and constants.
 use super::classify::Facts;
 use super::wrap::Site;
-use super::{int_constant_fits, int_to_float};
+use super::{complement_in, int_constant_fits, int_to_float};
 use crate::diagnostics::{BoolRole, Code, Data};
 use crate::sema::TypeState;
 use crate::sema::lower::{FnCtx, Operand, Origin};
@@ -370,7 +370,15 @@ impl Compiler {
             {
                 let (bits, signed) = self.ty.types.int_info(tr).unwrap();
 
-                if untyped && !int_constant_fits(*i, bits, signed, origin.bit_pattern()) {
+                let complement = untyped
+                    .then(|| origin.is_complement())
+                    .filter(|&c| c)
+                    .and_then(|_| complement_in(*i, bits, signed));
+
+                if untyped
+                    && complement.is_none()
+                    && !int_constant_fits(*i, bits, signed, origin.bit_pattern())
+                {
                     return err(
                         Code::ConstantOutOfRange,
                         span,
@@ -378,7 +386,7 @@ impl Compiler {
                     );
                 }
 
-                Value::Int(*i)
+                Value::Int(complement.unwrap_or(*i))
             }
             Value::Int(i) if self.ty.types.is_float(tr) && untyped => {
                 Value::float(int_to_float(*i, tr))

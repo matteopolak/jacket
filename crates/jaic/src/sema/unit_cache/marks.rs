@@ -302,6 +302,7 @@ impl Compiler {
                 file_private: false,
                 untyped_const: false,
                 own_type: false,
+                complement: false,
                 baked_argument: false,
                 order: 0,
                 used: std::sync::atomic::AtomicBool::new(local.used),

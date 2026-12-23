@@ -125,6 +125,31 @@ pub(super) fn int_constant_fits(v: i128, bits: u8, signed: bool, bit_pattern: bo
     }
 }
 
+/// `~x` is a 64-bit pattern whose high bits repeat its sign. Its value in an integer type of
+/// `bits` bits, if repeated sign bits are all that type drops: `~0` is -1 in an `s8` and 255 in a
+/// `u8`, and `~256` is in neither.
+pub(super) fn complement_in(v: i128, bits: u8, signed: bool) -> Option<i128> {
+    if bits > 64 || !(1i128 << 63..1i128 << 64).contains(&v) {
+        return None;
+    }
+
+    let value = v - (1i128 << 64);
+    let lowest = -(1i128
+        << if signed {
+            bits - 1
+        } else {
+            bits
+        });
+
+    (value >= lowest).then(|| {
+        if signed {
+            value
+        } else {
+            value & ((1i128 << bits) - 1)
+        }
+    })
+}
+
 pub(super) fn int_fits(v: i128, bits: u8, signed: bool) -> bool {
     if bits >= 64 {
         // Accept both the signed and unsigned spelling of 64-bit constants.

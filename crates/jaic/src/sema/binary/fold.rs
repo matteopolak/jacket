@@ -3,6 +3,7 @@ use super::{Binary, num};
 use crate::ast::BinOp;
 use crate::diagnostics::Code;
 use crate::int_arith::{DivideByZero, IntOp, int_binop};
+use crate::sema::convert::complement_in;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::{Compiler, Diagnostic, Result, Span, TypeId, Value, err};
 use crate::types::TypeKind;
@@ -225,7 +226,13 @@ impl Compiler {
         };
         let result = match (lv, rv) {
             (Value::Int(a), Value::Int(b)) if !self.ty.types.is_float(ty) => {
-                let (a, b) = (*a, *b);
+                let in_type = |v: i128, operand: &Operand| match self.ty.types.int_info(ty) {
+                    Some((bits, signed)) if !untyped && !is_shift && operand.is_complement() => {
+                        complement_in(v, bits, signed).unwrap_or(v)
+                    }
+                    _ => v,
+                };
+                let (a, b) = (in_type(*a, lhs), in_type(*b, rhs));
                 let int_op = match op {
                     BinOp::Add => Some(IntOp::Add),
                     BinOp::Sub => Some(IntOp::Sub),

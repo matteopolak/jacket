@@ -11,8 +11,11 @@ pub enum Origin {
     Computed,
     /// A literal, with the spelling it was parsed from.
     Literal(ast::Spelling),
-    /// The complement of a constant (`~0`).
+    /// The complement of a constant (`~0`): all the bits of the type it meets, wherever only
+    /// the repeated sign is dropped (`complement_in`).
     Complement,
+    /// The same, read by name.
+    NamedComplement,
     /// A `#char` literal.
     Char,
     /// A declared constant, read by name.
@@ -31,9 +34,17 @@ impl Origin {
     pub fn bit_pattern(self) -> bool {
         match self {
             Origin::Literal(spelling) => spelling == ast::Spelling::Radix,
-            Origin::Complement | Origin::Char | Origin::Named | Origin::NamedRun => true,
+            Origin::Complement
+            | Origin::NamedComplement
+            | Origin::Char
+            | Origin::Named
+            | Origin::NamedRun => true,
             Origin::Computed | Origin::Run => false,
         }
+    }
+
+    pub fn is_complement(self) -> bool {
+        matches!(self, Origin::Complement | Origin::NamedComplement)
     }
 
     /// A decimal literal with a point (`16777217.0`): the digits written are the digits meant.
