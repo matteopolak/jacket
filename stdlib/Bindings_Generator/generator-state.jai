@@ -23,6 +23,7 @@ Generator :: struct {
     extra_infos: H.Table(*Struct, Struct_Extra_Info);
     macros_converted_to_enum_values: H.Table(string, *Enum);
     filenames: H.Table(CXFile, string); // Lowercased, for locations.
+    apple_sdk_files: H.Table(CXFile, bool); // Whether a file is inside an Apple SDK.
     include_guards: H.Table(CXFile, string); // The macro that guards each file; empty for an unguarded one.
     position_macros: [..] string; // The macros that read the place they are used at, so no declaration has their value.
 

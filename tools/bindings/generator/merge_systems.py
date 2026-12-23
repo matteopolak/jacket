@@ -97,6 +97,38 @@ def identity(piece):
     return ''
 
 
+# A text, which can hold a `//`, or a comment up to the end of its line.
+TEXT_OR_COMMENT = re.compile(r'("(?:\\.|[^"\\])*")|//.*')
+
+
+def code_of(piece):
+    """The lines of `piece` that hold code, without their `//` comments.
+
+    >>> code_of('// Doc.\\nA :: "http://a"; // after\\n')
+    ['A :: "http://a";']
+    """
+    lines = (TEXT_OR_COMMENT.sub(lambda found: found.group(1) or '', line).rstrip() for line in piece.splitlines())
+    return [line for line in lines if line]
+
+
+def with_shared_comments(found):
+    """`found`, the piece each system has of one declaration, where a piece without a comment is replaced by the one
+    the other systems have of the same code with theirs, when they agree on it.
+
+    The comments of an Apple SDK's headers are left out of its reading, so they come from the others' headers.
+    """
+    documented = {}
+    for piece in found.values():
+        if piece is not None and '//' in piece and code_of(piece) != [line for line in piece.splitlines() if line]:
+            documented.setdefault(tuple(code_of(piece)), set()).add(piece)
+
+    def shared(piece):
+        texts = documented.get(tuple(line for line in piece.splitlines() if line), ())
+        return next(iter(texts)) if len(texts) == 1 else piece
+
+    return {system: piece and shared(piece) for system, piece in found.items()}
+
+
 def slots(pieces_by_system, order):
     """The declarations of all the systems as one list in a stable order: [((scope, identity, nth), pieces)], with the
     piece each system has (None for one that lacks it).
@@ -139,13 +171,14 @@ def slots(pieces_by_system, order):
         place(later)
     for key in sequences[order[0]]:
         place(key)
-    return [(key, {system: keyed.get((system, key)) for system in order}) for key in result]
+    return [(key, with_shared_comments({system: keyed.get((system, key)) for system in order})) for key in result]
 
 
 def merge(texts, order=None, conditions=JAI_CONDITIONS):
     """The declarations `texts` (system to text) share, once, with each difference in an `#if OS == .X` block.
 
-    A declaration is the same on two systems only when its whole text is the same. What every system declares alike
+    A declaration is the same on two systems only when its whole text is the same, or when one has no comments and is
+    otherwise the same (`with_shared_comments`). What every system declares alike
     is written once, where the first system has it. The declarations that differ, or that only some systems have, are
     written in one block for each way the systems split between their texts, in the place of the first of them and in
     the order they have there: a declaration never leaves its scope.

@@ -1,5 +1,6 @@
 #scope_module
 #import "Basic";
+GM_FS :: #import "File_Utilities";
 
 gm_construction_error :: (message: string) {
     log_error("Bindings_Generator: %\n", message);
@@ -32,6 +33,53 @@ gm_cursor_name :: (cur: CXCursor) -> string {
     text := get_name_for_cursor(cur);
     defer free(text);
     return Generator_Session.copy_text(gm_current_session(), text);
+}
+
+// Whether `file` is inside an Apple SDK: a folder above it holds `SDKSettings.json`, as the root of each one does.
+gm_in_apple_sdk :: (file: CXFile) -> bool {
+    generator := gp_current_generator();
+    if !generator || !file return false;
+
+    known, inside := GM_Table.table_find(*generator.apple_sdk_files, file);
+    if known return inside;
+
+    native := clang_getFileName(file);
+
+    defer clang_disposeString(native);
+    path := to_string(clang_getCString(native));
+
+    for < byte, index: path {
+        if byte != #char "/" && byte != #char "\\" continue;
+
+        if GM_FS.file_exists(tprint("%/SDKSettings.json", slice(path, 0, index))) {
+            inside = true;
+            break;
+        }
+    }
+
+    GM_Table.table_add(*generator.apple_sdk_files, file, inside);
+
+    return inside;
+}
+
+// Whether the comments of `file` are left out of the output: see `keep_apple_sdk_comments`.
+gm_comments_left_out :: (file: CXFile) -> bool {
+    options := gp_current_options();
+    return options && !options.keep_apple_sdk_comments && gm_in_apple_sdk(file);
+}
+
+// The comment libclang attaches to `cur`, as the header has it, or an empty text when it has none or the header's
+// comments are left out. The caller disposes of it.
+gm_raw_comment :: (cur: CXCursor) -> CXString {
+    range := clang_Cursor_getCommentRange(cur);
+
+    if clang_Range_isNull(range) == 0 {
+        file: CXFile;
+        clang_getExpansionLocation(clang_getRangeStart(range), *file, null, null, null);
+        if gm_comments_left_out(file) return .{};
+    }
+
+    return clang_Cursor_getRawCommentText(cur);
 }
 
 gm_comment_source_location :: (cur: CXCursor, declaration: Location) -> Location {
@@ -149,7 +197,7 @@ gm_fill_macro_source_comment :: (comment: *Notes.Note, cur: CXCursor, location: 
     text, file, offset := gm_macro_source_comment(cur);
     text = trim(text);
 
-    if !text return;
+    if !text || gm_comments_left_out(file) return;
 
     comment.text = Generator_Session.copy_text(session, text);
     generator := gm_active_generator();
@@ -160,7 +208,7 @@ gm_fill_macro_source_comment :: (comment: *Notes.Note, cur: CXCursor, location: 
 }
 
 gm_fill_native_comment :: (comment: *Notes.Note, cur: CXCursor, location: Location) {
-    native := clang_Cursor_getRawCommentText(cur);
+    native := gm_raw_comment(cur);
 
     defer clang_disposeString(native);
     text := trim(to_string(clang_getCString(native)));
@@ -197,7 +245,7 @@ gm_fill_parameter_comment :: (comment: *Notes.Note, cur: CXCursor) {
     offset: u32;
 
     clang_getSpellingLocation(clang_getRangeEnd(clang_getCursorExtent(cur)), *file, null, null, *offset);
-    if !file return;
+    if !file || gm_comments_left_out(file) return;
 
     size: u64;
     data := clang_getFileContents(generator.translation_unit, file, *size);

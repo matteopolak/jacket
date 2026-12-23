@@ -134,6 +134,12 @@ gme_token_copy :: (value: Macro_Value) -> [..] GME_Token, bool {
     if !unit return result, false;
 
     for token: value.tokens {
+        if clang_getTokenKind(token) == .Comment {
+            file: CXFile;
+            clang_getSpellingLocation(clang_getTokenLocation(unit, token), *file, null, null, null);
+            if gm_comments_left_out(file) continue;
+        }
+
         native := clang_getTokenSpelling(unit, token);
         item: GME_Token;
         item.text = copy_string(to_string(clang_getCString(native)));

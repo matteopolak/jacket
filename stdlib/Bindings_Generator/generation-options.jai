@@ -111,6 +111,14 @@ Generate_Bindings_Options :: struct #type_info_none {
     strip_flags := Strip_Flags.FUNCTIONS_WITH_VALIST | .SYMBOLS_WITH_UNKNOWN_FOREIGN_LIBS;
     log_stripped_declarations := true;
     try_to_preserve_comments := true;
+    // Copies the comments of headers inside an Apple SDK, a folder that holds `SDKSettings.json`, as those of other
+    // headers are. They are Apple's text, so by default only the declarations of such a header are written.
+    //
+    // ```jai,only(linux, macos, windows) no_run
+    // options: Generate_Bindings_Options;
+    // options.keep_apple_sdk_comments = true; // for bindings that stay on this machine
+    // ```
+    keep_apple_sdk_comments := false;
     generate_library_declarations := true;
     generated_library_path_prefix := "";
     add_generator_command := true;

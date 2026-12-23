@@ -35,6 +35,8 @@ The `macOS`, `Metal`, `POSIX` and SDL3 modules read the macOS SDK, so they come 
 
 To iterate on a Mac that lacks the pinned Xcode, `generate.py --unpinned-sdk <MacOSX.sdk folder>` reads that SDK instead. It marks each file it writes with a line saying so, refuses `--check`, and is for local development only: never commit its output. `--unpinned-ios-sdk` and `--unpinned-ios-simulator-sdk` do the same for the iPhoneOS and iPhoneSimulator SDKs. The pinned output comes from the CI job below.
 
+The comments of the SDK's headers are Apple's text, so they are not copied: a header counts as the SDK's when a folder above it holds `SDKSettings.json`. Headers from other projects keep their comments, on a Mac too. `keep_apple_sdk_comments` of `Generate_Bindings_Options` copies them, for bindings that are not published. When the files of several systems are merged (`merge_systems.py`), a declaration they share takes the comment of the systems whose headers have one.
+
 To regenerate, run the `bindings-macos` job by hand (`gh workflow run ci.yml --ref BRANCH -f jobs=bindings-macos -f bindings_patch=true`), download its `macos-bindings` artifact and apply it with `git apply macos-bindings.patch`. The job pushes nothing; commit the result yourself.
 
 To move to another Xcode, pick one the `macos-15` image lists, then change `xcode` in `.github/pins.json` and `host.macos_sdk.minimum_version` in `tools/bindings/sources.json` (that Xcode's SDK version), run the job and commit the regenerated files with the pin.

@@ -197,5 +197,22 @@ class Fold(unittest.TestCase):
         self.assertEqual(resolve(merged['e.jai'], 'arm64'), ['B :: 2;'])
 
 
+    def test_a_declaration_one_system_has_no_comments_for_is_written_once_with_those_of_the_others(self):
+        # The comments of an Apple SDK's headers are left out, so the macOS reading of a shared declaration has none.
+        plain = 'URL :: "http://a";\n\nB :: struct {\n    x: s32;\n    y: s32;\n}\n'
+        documented = '// The site.\nURL :: "http://a";\n\n// B\nB :: struct {\n    // First.\n    x: s32;\n    y: s32; // second\n}\n'
+        self.assertEqual(merge_systems.merge({'macos': plain, 'linux': documented, 'windows': documented}), documented)
+
+    def test_a_text_that_looks_like_a_comment_is_part_of_the_declaration(self):
+        merged = merge_systems.merge({'macos': 'URL :: "http:";\n', 'linux': 'URL :: "http://a";\n'})
+        self.assertIn('"http:"', merged)
+        self.assertIn('"http://a"', merged)
+
+    def test_two_different_comments_stay_with_their_systems(self):
+        merged = merge_systems.merge({'macos': '// One.\nA :: 1;\n', 'linux': '// Two.\nA :: 1;\n'})
+        self.assertIn('// One.', merged)
+        self.assertIn('// Two.', merged)
+
+
 if __name__ == '__main__':
     unittest.main()

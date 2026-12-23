@@ -499,7 +499,7 @@ ge_spacing :: (builder: *String_Builder, last: *Location, location: Location, fl
 
 ge_fill_comment :: (comment: *Notes.Note, cur: CXCursor, location: Location) {
     assert(comment != null, "Bindings_Generator: null comment destination");
-    native := clang_Cursor_getRawCommentText(cur);
+    native := gm_raw_comment(cur);
 
     defer clang_disposeString(native);
     pointer := clang_getCString(native);

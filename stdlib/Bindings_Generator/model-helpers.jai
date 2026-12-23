@@ -444,7 +444,7 @@ _create_declaration :: (name: string, type: *CType, cur: CXCursor) -> *Declarati
     location: Location;
 
     fill_location(*location, cur);
-    native := clang_Cursor_getRawCommentText(cur);
+    native := gm_raw_comment(cur);
 
     defer clang_disposeString(native);
     comment: Notes.Note;

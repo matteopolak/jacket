@@ -87,6 +87,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - **Breaking:** `RadixSort` is removed; use `Sort`. `Extensions/Digest`'s `CRC64` replaces `Crc`.
 - **Breaking:** Windows `Socket` declarations follow MinGW-w64: wide strings are `*u16`, not `*s16`.
 - **Breaking:** `MojoShader` has no HLSL compiler, assembler or preprocessor: `MOJOSHADER_compile`, `_assemble`, `_preprocess` and `_parseAst` are gone.
+- `Bindings_Generator` leaves out the comments of Apple SDK headers unless `keep_apple_sdk_comments` is set.
 
 #### Tools and editors
 
