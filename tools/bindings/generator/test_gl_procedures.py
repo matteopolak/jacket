@@ -38,7 +38,8 @@ void glXSwapIntervalEXT (int interval);
 #endif /* GLX_EXT_swap_control */
 """
 
-RAW = """// Uses [GL_KHR_debug] and [glClear].
+RAW = """GLhandleARB :: u32;
+// Uses [GL_KHR_debug] and [glClear].
 GL_VERSION_1_2 :: 1;
 GL_VERSION_1_3 :: 1;
 GL_KHR_debug :: 1;
@@ -50,6 +51,9 @@ glDrawRangeElements :: (mode: GLenum) -> void #c_call #foreign gl_lib;
 glPushDebugGroup :: (source: GLenum) -> void #c_call #foreign gl_lib;
 glOtherNV :: (x: GLenum) -> void #c_call #foreign gl_lib;"""
 
+# macOS reads another type, and names each procedure's symbol when another system reads it for macOS.
+RAW_MACOS = RAW.replace('GLhandleARB :: u32;', 'GLhandleARB :: *void;').replace('gl_lib;', 'gl_lib "_symbol";')
+
 WGL = "wglSwapIntervalEXT :: (interval: s32) -> BOOL #c_call #foreign gl_lib;"
 GLX = ("glXCreateNewContext :: (x: s32) -> GLXContext #c_call #foreign gl_lib;\n"
        "glXSwapIntervalEXT :: (interval: s32) #c_call #foreign gl_lib;")
@@ -58,7 +62,7 @@ GLX = ("glXCreateNewContext :: (x: s32) -> GLXContext #c_call #foreign gl_lib;\n
 class Declarations(unittest.TestCase):
     def setUp(self):
         headers = {'gl': GL_H, 'glext': GLEXT_H, 'wglext': WGLEXT_H, 'glxext': GLXEXT_H}
-        self.text = gl_procedures.declarations(RAW, WGL, GLX, headers)
+        self.text = gl_procedures.declarations(RAW, RAW_MACOS, WGL, GLX, headers)
         everything, core = self.text.split('#if !ENABLE_ALL_EXTENSIONS {', 2)[:2]
         self.everything, self.core = everything, core
 
@@ -67,6 +71,10 @@ class Declarations(unittest.TestCase):
         self.assertIn('GL_KHR_debug: bool;', self.core)
         self.assertIn('GL_VERSION_1_2: bool;', self.core)
         self.assertIn('GL_TRUE :: true;', self.text)
+
+    def test_a_type_that_differs_on_macos_is_written_for_each(self):
+        self.assertIn('#if OS == .MACOS {\n    GLhandleARB :: *void;\n} else {\n    GLhandleARB :: u32;\n}', self.text)
+        self.assertNotIn('_symbol', self.text)
 
     def test_a_comment_names_a_section_flag_in_code_since_no_constant_is_left_to_link(self):
         self.assertIn('// Uses `GL_KHR_debug` and [glClear].', self.text)

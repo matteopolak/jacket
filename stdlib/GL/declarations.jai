@@ -5257,7 +5257,13 @@ _cl_context :: struct {} // Native incomplete type; pointers only.
 _cl_event :: struct {} // Native incomplete type; pointers only.
 GLDEBUGPROCARB :: #type (source: GLenum, type: GLenum, id: GLuint, severity: GLenum, length: GLsizei, message: *GLchar, userParam: *void) -> void #c_call;
 GLhalfARB :: khronos_uint16_t;
-GLhandleARB :: *void;
+
+#if OS == .MACOS {
+    GLhandleARB :: *void;
+} else {
+    GLhandleARB :: u32;
+}
+
 GLcharARB :: u8;
 GLsizeiptrARB :: khronos_ssize_t;
 GLintptrARB :: khronos_intptr_t;

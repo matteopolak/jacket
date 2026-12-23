@@ -1041,7 +1041,8 @@ def group_file(name, group):
 def generate_gl(jaic, jaifmt, scratch, windows):
     """The GL declarations: gl.h with the WGL and GLX extension procedures, merged by gl_procedures.py."""
     system = 'OS'
-    raw = generate('GL', jaic, jaifmt, scratch, system, [], None, raw_only=True)
+    raw, raw_macos = (generate('GL', jaic, jaifmt, scratch, system, [f'--target={triple}', '-nostdlibinc'], None, raw_only=True)
+                      for triple in ('x86_64-unknown-linux-gnu', 'arm64-apple-macosx11.0'))
     wgl = generate('GL_WGL', jaic, jaifmt, scratch, 'Operating_System_Tag.WINDOWS', windows, None, raw_only=True)
     glx = generate('GL_GLX', jaic, jaifmt, scratch, system, [], None, raw_only=True)
     folders = {pin: fetch(MANIFEST.pin(pin), CACHE / pin) for pin in ('libglvnd', 'opengl_registry')}
@@ -1056,7 +1057,7 @@ def generate_gl(jaic, jaifmt, scratch, windows):
         return text.split('#scope_export\n', 1)[1] if '#scope_export\n' in text else text
 
     head = raw.split('#scope_export\n', 1)[0] + '#scope_export\n'
-    text = head + gl_procedures.declarations(body(raw), body(wgl), body(glx), headers)
+    text = head + gl_procedures.declarations(body(raw), body(raw_macos), body(wgl), body(glx), headers)
     return windows_imports.narrow(subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
                                                  input=text, capture_output=True, text=True, check=True, encoding='utf-8').stdout)
 

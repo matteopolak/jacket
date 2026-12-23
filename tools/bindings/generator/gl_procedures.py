@@ -12,6 +12,8 @@ and 1.1; Windows' opengl32 exports nothing newer). Every other procedure is load
 
 import re
 
+import merge_systems
+
 # The extensions the default `GL_Procedures` carries besides the OpenGL versions; `ENABLE_ALL_EXTENSIONS` adds
 # every one the headers declare.
 CORE_EXTENSIONS = [
@@ -31,7 +33,7 @@ CORE_EXTENSIONS = [
 GUARD = re.compile(r'^#ifndef ((?:GL|WGL|GLX)_\w+)\s*$')
 DEFINE = re.compile(r'^#define (\w+) 1\s*$')
 PROTOTYPE = re.compile(r'^(?!typedef)[A-Za-z][^#;(]*?\b((?:wgl|glX|gl)[A-Z]\w*)\s*\(')
-PROCEDURE = re.compile(r'^(\w+) :: (\(.*\)(?: -> [^#;]*?)?) #c_call #foreign \w+;$')
+PROCEDURE = re.compile(r'^(\w+) :: (\(.*\)(?: -> [^#;]*?)?) #c_call #foreign \w+(?: "\w+")?;$')
 BOOLEAN = re.compile(r'^GL_(TRUE|FALSE) :: \w+;$')
 VERSION = re.compile(r'^GL_VERSION_(\d+)_(\d+)$')
 
@@ -96,9 +98,10 @@ def struct(everything, versions, flags, procs, extra):
             + '\n'.join(body) + '\n}\n}\n')
 
 
-def declarations(raw, wgl, glx, headers):
+def declarations(raw, raw_macos, wgl, glx, headers):
     """The body of the declarations file for the generator output `raw` for gl.h, `wgl` for wglext.h and `glx`
-    for glx.h, of which only the procedures glxext.h declares are kept.
+    for glx.h, of which only the procedures glxext.h declares are kept. `raw_macos` is gl.h read for macOS, where
+    glext.h declares `GLhandleARB` as a pointer: what differs there is written for each.
 
     `headers` maps `gl`, `glext`, `wglext` and `glxext` to each header's text.
     """
@@ -107,6 +110,8 @@ def declarations(raw, wgl, glx, headers):
     glx_names, glx_owner = sections(headers['glxext'])
     glx_names = [n for n in glx_names if not n.startswith('GLX_VERSION_')]
     gl_procs, gl_rest = procedures(raw)
+    gl_rest = merge_systems.merge({'macos': '\n'.join(procedures(raw_macos)[1]), 'other': '\n'.join(gl_rest)},
+                                  ['macos', 'other'], {'macos': 'OS == .MACOS', 'other': 'OS != .MACOS'}).splitlines()
     wgl_procs, wgl_rest = procedures(wgl)
     glx_procs = {name: sig for name, sig in procedures(glx)[0].items() if name in glx_owner and not glx_owner[name].startswith('GLX_VERSION_')}
     pfn = {m.group(1).upper() for m in re.finditer(r'^PFN(\w+)PROC :: #type', raw, re.M)}

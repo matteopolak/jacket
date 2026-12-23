@@ -93,6 +93,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - **Breaking:** Windows `Socket` declarations follow MinGW-w64: wide strings are `*u16`, not `*s16`.
 - **Breaking:** `MojoShader` has no HLSL compiler, assembler or preprocessor: `MOJOSHADER_compile`, `_assemble`, `_preprocess` and `_parseAst` are gone.
 - `Metal` is generated from Apple's metal-cpp, on any system, and `jacket dep add metal@27` chooses another version.
+- **Breaking:** `GLhandleARB` of `GL` is a `u32` on Linux and Windows, as in the OpenGL headers.
 - **Breaking:** `CAMetalLayer`'s `presentsWithTransaction`, `EDRMetadata`, `developerHUDProperties` and `preferredDevice` are procedures of `Metal` that take the layer.
 - `Bindings_Generator` leaves out the comments of Apple SDK headers unless `keep_apple_sdk_comments` is set.
 
