@@ -26,7 +26,7 @@ An integer literal determines its type independently. A cast can then change tha
 
 ## Character literals
 
-A character literal is written as `#char` followed by a quoted character. It behaves as a numeric literal, and the context in which it appears fixes its concrete type. The example below applies `cast,no_check` to a `#char` literal, converting it to `Key_Code` before it is passed to `is_key_down`.[11][12]
+A character literal is written as `#char` followed by a quoted character. It behaves as a numeric literal, and the context in which it appears fixes its concrete type; where nothing fixes it, as in `x := #char "1";`, it is a `u8`. The example below applies `cast,no_check` to a `#char` literal, converting it to `Key_Code` before it is passed to `is_key_down`.[11][12]
 
 ```jai
 is_key_down(cast,no_check(Key_Code) #char "D")
