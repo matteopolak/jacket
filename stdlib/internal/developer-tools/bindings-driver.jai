@@ -156,7 +156,8 @@ looks_like_valid_identifier :: (identifier: string) -> bool {
 }
 
 // The directories the C compiler searches for `triple`'s system headers. `arguments` are the clang arguments of the
-// parse: `-nostdinc` and `-nostdlibinc` take the compiler's own directories out of the list, as they do out of the parse.
+// parse: `-nostdinc` and `-nostdlibinc` take the compiler's own directories out of the list, as they do out of the parse,
+// and the language they name (`-x c++`) puts its library's directories first.
 binding_probe_include_paths :: (triple: string, arguments: [] string = .{}) -> [] string {
     result: [..] string;
 
@@ -167,10 +168,17 @@ binding_probe_include_paths :: (triple: string, arguments: [] string = .{}) -> [
         return .{};
     }
 
+    language := "c";
+
+    for argument: arguments {
+        if argument == "-x" && it_index + 1 < arguments.count language = arguments[it_index + 1];
+        else if argument.count > 2 && S.begins_with(argument, "-x") language = S.slice(argument, 2, argument.count - 2);
+    }
+
     command: [..] string;
 
     defer array_free(command);
-    array_add(*command, compiler_path, "-E", "-x", "c", "-", "-v", ifx compiler_is_clang then tprint("--target=%", triple) else "-w");
+    array_add(*command, compiler_path, "-E", "-x", language, "-", "-v", ifx compiler_is_clang then tprint("--target=%", triple) else "-w");
     if compiler_is_clang for argument: arguments if argument == "-nostdinc" || argument == "-nostdlibinc" array_add(*command, argument);
 
     status, output, errors, timed_out := P.run_command(..command, capture_and_return_output = true);
