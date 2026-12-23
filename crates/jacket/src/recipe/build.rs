@@ -144,7 +144,13 @@ impl Cache {
         let libclang = find_libclang()?;
         let overrides = Overrides::from_env();
         let headers = if resolved.system_headers.is_empty() {
-            target::headers(&libclang, target, &overrides, &self.root)?
+            target::headers(
+                &libclang,
+                target,
+                resolved.bindings.cplusplus,
+                &overrides,
+                &self.root,
+            )?
         } else {
             target::own_headers(target, &self.system_headers(&resolved)?)
         };

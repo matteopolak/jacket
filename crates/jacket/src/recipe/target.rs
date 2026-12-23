@@ -243,10 +243,12 @@ fn search_list(said: &str) -> Vec<String> {
         .collect()
 }
 
-/// How `libclang`'s clang reads `target`'s headers on this machine.
+/// How `libclang`'s clang reads `target`'s headers on this machine. For C++ headers (`cplusplus`) it
+/// searches the C++ library's folders before the C library's.
 pub(super) fn headers(
     libclang: &Libclang,
     target: Target,
+    cplusplus: bool,
     overrides: &Overrides,
     scratch: &Path,
 ) -> Result<Headers, String> {
@@ -255,7 +257,17 @@ pub(super) fn headers(
         .map_err(|missing| lacks(target, &missing))?;
     let output = Command::new(&libclang.clang)
         .args(&args)
-        .args(["-E", "-v", "-x", "c", "-"])
+        .args([
+            "-E",
+            "-v",
+            "-x",
+            if cplusplus {
+                "c++"
+            } else {
+                "c"
+            },
+            "-",
+        ])
         .stdin(Stdio::null())
         .output()
         .map_err(|e| format!("could not run {}: {e}", libclang.clang.display()))?;

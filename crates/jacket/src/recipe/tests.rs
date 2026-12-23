@@ -512,6 +512,51 @@ fn a_recipes_system_folder_hides_the_machines_headers() {
         .unwrap();
 }
 
+/// C++ headers are read with the C++ library's folders, which are searched before the C library's.
+#[test]
+#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
+fn a_cpp_header_finds_the_cpp_library() {
+    let dir = TempDir::new("recipe-cpp");
+    let cache = Cache::new(dir.path().join("cache"));
+
+    dir.write(
+        "in/small-1.0.0/small.h",
+        "#include <cstdint>\n#include <cmath>\nextern \"C\" std::int32_t small_answer();\n",
+    );
+    dir.write(
+        "in/small-1.0.0/small.c",
+        "int small_answer(void) { return 42; }\n",
+    );
+    let address = served_at(archive_of(&dir), 1);
+    let text = SMALL
+        .replace("https://example.com", &address)
+        .replace("[build]", "cplusplus = true\n\n[build]");
+    let recipe = parse(&text).unwrap();
+    let generator = jacket_config::env::TEST_BINDGEN
+        .os()
+        .expect("JACKET_TEST_BINDGEN");
+    let fetched = cache
+        .fetch(&recipe.resolve("1.0.0", System::host()).unwrap(), None)
+        .unwrap();
+    let built = cache
+        .build(
+            &recipe,
+            "1.0.0",
+            Some(&fetched.sha256),
+            &Tools::new(generator.into()),
+            super::host(),
+        )
+        .unwrap();
+    let declarations =
+        std::fs::read_to_string(built.dir.join("Extensions/Bindings/Small/declarations.jai"))
+            .unwrap();
+
+    assert!(
+        declarations.contains("small_answer :: () -> "),
+        "{declarations}"
+    );
+}
+
 /// A system library's declarations are written on any machine, from the recipe's own headers.
 #[test]
 #[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
