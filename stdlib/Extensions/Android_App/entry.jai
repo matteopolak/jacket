@@ -17,7 +17,23 @@ app_temporary_memory: [1048576] u8;
 // The state the system's callbacks leave for the app's thread. There is one activity at a time in the process.
 native_app: Android.Android_App;
 
+// The window the app's thread was last given.
+held_window: *Android.ANativeWindow;
+
 #scope_module
+
+// Holds a reference to `window`, which the app's thread is about to be given, and drops the one held before. The
+// system can take a window away while the thread still uses it; the reference keeps the pointer valid, so those
+// calls fail instead of reading freed memory. Called under the state's lock, or once the thread has ended.
+hold_window :: (window: *Android.ANativeWindow) #c_call {
+    if window == held_window return;
+
+    if held_window Android.ANativeWindow_release(held_window);
+
+    if window Android.ANativeWindow_acquire(window);
+
+    held_window = window;
+}
 
 // The state the activity's callbacks keep for the app's thread, read under its lock.
 app_state :: () -> *Android.Android_App {
@@ -94,6 +110,8 @@ activity_destroyed :: (activity: *Android.ANativeActivity) #c_call {
     pthread_cond_broadcast(*app.cond);
     pthread_mutex_unlock(*app.mutex);
     pthread_join(app.thread, null);
+
+    hold_window(null);
 }
 
 window_created :: (activity: *Android.ANativeActivity, window: *Android.ANativeWindow) #c_call {
@@ -105,7 +123,7 @@ window_created :: (activity: *Android.ANativeActivity, window: *Android.ANativeW
     pthread_mutex_unlock(*app.mutex);
 }
 
-// The window is the app's until this returns, so the thread must have let go of it first.
+// The thread may still be using the window: the reference `hold_window` took keeps it valid.
 window_destroyed :: (activity: *Android.ANativeActivity, window: *Android.ANativeWindow) #c_call {
     app := cast(*Android.Android_App) activity.instance;
 

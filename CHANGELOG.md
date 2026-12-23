@@ -140,6 +140,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - In the browser, a resized canvas updates `webgpu_canvas_size` and appears in `get_window_resizes`. (#111, @max3a3)
 - A program no longer inherits the files, sockets and pipes its parent has open, which kept ports taken.
 - An Android app no longer goes blank when the system recreates its activity, as on a font-scale change.
+- An Android app no longer crashes when using a window the system has just taken away.
 - Threads can search with the same large `Regex.Static` pattern at once; before, results were wrong or the program crashed.
 - `Regex` no longer breaks on later calls after one that was given `,, temp`.
 - `Extensions/File` atomic writes and overwriting `copy` keep symbolic links, and atomic writes keep the file's permissions.
