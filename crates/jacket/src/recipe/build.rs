@@ -143,7 +143,7 @@ fn configured_llvm() -> Result<Option<(PathBuf, &'static str)>, String> {
 }
 
 /// The machine's libclang.
-fn find_libclang() -> Result<Libclang, String> {
+pub(crate) fn find_libclang() -> Result<Libclang, String> {
     let configured = configured_llvm()?;
     let named = configured
         .as_ref()

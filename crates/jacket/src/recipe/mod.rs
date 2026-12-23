@@ -39,8 +39,8 @@ mod target;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-pub(crate) use build::holds;
 pub use build::{Built, KeyInputs, Needed, Tools};
+pub(crate) use build::{find_libclang, holds};
 pub use fetch::{Cache, Fetched};
 use format::{Bindings, Build, Extra, Pin, Source, SourceKind};
 use jacket_config::version::{Range, Scheme, Version, parse_range, parse_tag};

@@ -1082,7 +1082,11 @@ pub(super) fn sync(
         for chosen in &ordered {
             let (one, how) =
                 sync_one(project, &stdlib, chosen, &ordered, &ready, target).map_err(|e| {
-                    let e = super::missing::with_the_rest(e, &all);
+                    let versions: Vec<_> = ordered
+                        .iter()
+                        .map(|c| (&c.recipe, c.version.clone()))
+                        .collect();
+                    let e = super::missing::with_the_rest(e, &versions, &all);
                     let place = ready.len();
 
                     match ordered.iter().find(|other| other.needs.contains(&place)) {
