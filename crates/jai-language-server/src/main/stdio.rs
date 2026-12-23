@@ -557,11 +557,11 @@ fn command_line() -> Result<bool, std::process::ExitCode> {
             "--stdio" => {}
             "--untrusted" => untrusted = true,
             "--help" | "-h" => {
-                print!("{USAGE}");
+                jaic::stdout::write_or_exit(USAGE, 1);
                 return Err(std::process::ExitCode::SUCCESS);
             }
             "--version" | "-V" => {
-                println!("jailsp {}", env!("CARGO_PKG_VERSION"));
+                jaic::stdout::write_or_exit(concat!("jailsp ", env!("CARGO_PKG_VERSION"), "\n"), 1);
                 return Err(std::process::ExitCode::SUCCESS);
             }
             file if !file.starts_with('-') => {

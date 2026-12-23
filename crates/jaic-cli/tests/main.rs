@@ -34,6 +34,8 @@ mod cache_stats;
 mod callable_provenance;
 #[path = "cli.rs"]
 mod cli;
+mod closed_output;
+
 #[path = "code_roundtrips.rs"]
 mod code_roundtrips;
 #[path = "compile_time_services.rs"]

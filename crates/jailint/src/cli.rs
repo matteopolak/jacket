@@ -218,25 +218,30 @@ pub(crate) fn parse(argv: impl IntoIterator<Item = String>) -> Result<Option<Arg
     let own = Own::parse(&argv).map_err(describe)?;
 
     if own.help {
-        print!("{}", help());
+        jaic::stdout::write_or_exit(&help(), 2);
         return Ok(None);
     }
 
     if own.version {
-        println!("jailint {}", env!("CARGO_PKG_VERSION"));
+        jaic::stdout::write_or_exit(concat!("jailint ", env!("CARGO_PKG_VERSION"), "\n"), 2);
         return Ok(None);
     }
 
     if own.list {
-        for r in RULES {
-            println!(
-                "{:<26} {:<11} {:<5}  {}",
-                r.name,
-                r.category().as_str(),
-                r.default().as_str(),
-                r.summary()
-            );
-        }
+        let list: String = RULES
+            .iter()
+            .map(|r| {
+                format!(
+                    "{:<26} {:<11} {:<5}  {}\n",
+                    r.name,
+                    r.category().as_str(),
+                    r.default().as_str(),
+                    r.summary()
+                )
+            })
+            .collect();
+
+        jaic::stdout::write_or_exit(&list, 2);
 
         return Ok(None);
     }

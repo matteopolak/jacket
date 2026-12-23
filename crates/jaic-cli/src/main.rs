@@ -479,15 +479,15 @@ fn main() -> ExitCode {
     let cli = match parse(&args) {
         Ok(Request::Compile(cli)) => *cli,
         Ok(Request::Help) => {
-            println!("{}", usage_text(stdout_color(color)));
+            jaic::stdout::write_or_exit(&format!("{}\n", usage_text(stdout_color(color))), 1);
             return ExitCode::SUCCESS;
         }
         Ok(Request::Completions(shell)) => {
-            print!("{}", <Cli as argdef::Args>::spec().completions(shell));
+            jaic::stdout::write_or_exit(&<Cli as argdef::Args>::spec().completions(shell), 1);
             return ExitCode::SUCCESS;
         }
         Ok(Request::Version) => {
-            println!("jaic {}", env!("CARGO_PKG_VERSION"));
+            jaic::stdout::write_or_exit(concat!("jaic ", env!("CARGO_PKG_VERSION"), "\n"), 1);
             return ExitCode::SUCCESS;
         }
         Ok(Request::Stdlib) => {
@@ -498,7 +498,7 @@ fn main() -> ExitCode {
                 return ExitCode::from(1);
             }
 
-            println!("{}", stdlib.display());
+            jaic::stdout::write_or_exit(&format!("{}\n", stdlib.display()), 1);
 
             return ExitCode::SUCCESS;
         }
@@ -510,7 +510,7 @@ fn main() -> ExitCode {
                 &jaic::doc_inserts::library_dirs(&inputs),
             );
 
-            print!("{}", jaic::doc_comments::records(&docs));
+            jaic::stdout::write_or_exit(&jaic::doc_comments::records(&docs), 1);
 
             return ExitCode::SUCCESS;
         }
@@ -522,16 +522,16 @@ fn main() -> ExitCode {
                 &jaic::doc_inserts::library_dirs(&inputs),
             );
 
-            print!("{}", jaic::doc_comments::gap_records(&gaps));
+            jaic::stdout::write_or_exit(&jaic::doc_comments::gap_records(&gaps), 1);
 
             return ExitCode::SUCCESS;
         }
         Ok(Request::DocModel(dir, shared)) => {
             let inputs = doc_inputs(&shared);
 
-            print!(
-                "{}",
-                jaic::doc_inserts::model_json(std::path::Path::new(&dir), &inputs)
+            jaic::stdout::write_or_exit(
+                &jaic::doc_inserts::model_json(std::path::Path::new(&dir), &inputs),
+                1,
             );
 
             return ExitCode::SUCCESS;
@@ -546,7 +546,7 @@ fn main() -> ExitCode {
                 cpu.unwrap_or(host_cpu),
             );
 
-            print!("{}", jaic::procedures::records(&found));
+            jaic::stdout::write_or_exit(&jaic::procedures::records(&found), 1);
 
             let tests = jaic::procedures::test_procedures(
                 &dirs,
@@ -554,7 +554,7 @@ fn main() -> ExitCode {
                 cpu.unwrap_or(host_cpu),
             );
 
-            print!("{}", jaic::procedures::test_records(&tests));
+            jaic::stdout::write_or_exit(&jaic::procedures::test_records(&tests), 1);
 
             return ExitCode::SUCCESS;
         }

@@ -201,7 +201,7 @@ fn tool_command(command: &str, args: &[OsString], cwd: &Path) -> ExitCode {
     };
 
     if selected.print {
-        print!("{}", selected.resolved.show());
+        jaic::stdout::write_or_exit(&selected.resolved.show(), 1);
         return ExitCode::SUCCESS;
     }
 

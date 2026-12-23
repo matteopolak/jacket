@@ -11,7 +11,7 @@ const FILES: [&str; 4] = ["jai_lldb.py", "jai_gdb.py", "jai_values.py", "jai.nat
 pub(crate) fn run() -> ExitCode {
     match folder() {
         Ok(dir) => {
-            print!("{}", instructions(&dir));
+            jaic::stdout::write_or_exit(&instructions(&dir), 1);
             ExitCode::SUCCESS
         }
         Err(error) => fail(error),

@@ -40,6 +40,8 @@ mod call_snippets;
 mod callback_arguments;
 #[path = "client_replays.rs"]
 mod client_replays;
+mod closed_output;
+
 #[path = "compile_reuse.rs"]
 mod compile_reuse;
 #[path = "compile_time_budget.rs"]

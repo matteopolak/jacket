@@ -30,15 +30,20 @@ pub(crate) fn run(args: &MigrateArgs, cwd: &Path) -> ExitCode {
 fn list() {
     let width = MIGRATIONS.iter().map(|m| m.name.len()).max().unwrap_or(0);
 
-    for m in MIGRATIONS {
-        let note = if m.ambiguous {
-            " (only with --only)"
-        } else {
-            ""
-        };
+    let list: String = MIGRATIONS
+        .iter()
+        .map(|m| {
+            let note = if m.ambiguous {
+                " (only with --only)"
+            } else {
+                ""
+            };
 
-        println!("{:width$}  {}{note}", m.name, m.summary);
-    }
+            format!("{:width$}  {}{note}\n", m.name, m.summary)
+        })
+        .collect();
+
+    jaic::stdout::write_or_exit(&list, 1);
 }
 
 fn migrate(args: &MigrateArgs, cwd: &Path) -> Result<ExitCode, String> {

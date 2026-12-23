@@ -28,6 +28,7 @@ pub mod placement;
 pub mod render;
 pub mod shared;
 pub mod source;
+pub mod stdout;
 pub mod suggest;
 mod work;
 pub use paths::{canonicalize, default_stdlib_dir, strip_verbatim};

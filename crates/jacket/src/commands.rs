@@ -204,7 +204,7 @@ pub(crate) fn toolchain(action: Option<ToolchainAction>, cwd: &Path) -> ExitCode
             };
         }
         Some(ToolchainAction::List) => {
-            print!("{}", crate::toolchain::add::list());
+            jaic::stdout::write_or_exit(&crate::toolchain::add::list(), 1);
             return ExitCode::SUCCESS;
         }
         Some(ToolchainAction::Remove {
@@ -228,7 +228,7 @@ pub(crate) fn toolchain(action: Option<ToolchainAction>, cwd: &Path) -> ExitCode
         }
     };
 
-    print!("{}", report.text);
+    jaic::stdout::write_or_exit(&report.text, 1);
 
     if report.complete {
         ExitCode::SUCCESS
@@ -247,21 +247,27 @@ fn config_show(cwd: &Path) -> ExitCode {
     let loaded = match project::load(cwd) {
         Ok(Some(loaded)) => loaded,
         Ok(None) => {
-            println!(
-                "# no jacket.toml above {}; every setting has its default",
-                cwd.display()
+            jaic::stdout::write_or_exit(
+                &format!(
+                    "# no jacket.toml above {}; every setting has its default\n",
+                    cwd.display()
+                ),
+                1,
             );
             return ExitCode::SUCCESS;
         }
         Err(error) => return fail(error),
     };
 
-    println!("# effective configuration from {}", loaded.file().display());
-    println!("# CLI flags override it; settings not listed have their defaults\n");
-
     match toml::to_string(&loaded.config) {
         Ok(text) => {
-            print!("{text}");
+            let header = format!(
+                "# effective configuration from {}\n# CLI flags override it; settings not listed have \
+                 their defaults\n\n",
+                loaded.file().display()
+            );
+
+            jaic::stdout::write_or_exit(&(header + &text), 1);
             ExitCode::SUCCESS
         }
         Err(error) => fail(error),
@@ -476,7 +482,7 @@ fn tool_version(tool: &str) -> String {
 pub(crate) fn explain(code: Option<&str>) -> ExitCode {
     use jaic::diagnostics::Code;
     let Some(name) = code else {
-        print!("{}", explain_list());
+        jaic::stdout::write_or_exit(&explain_list(), 1);
         return ExitCode::SUCCESS;
     };
     // `error[type-mismatch]` pasted whole is fine too.
@@ -487,12 +493,12 @@ pub(crate) fn explain(code: Option<&str>) -> ExitCode {
         .trim_end_matches(']');
 
     if let Some(code) = Code::parse(name) {
-        print!("{}", explain_one(code));
+        jaic::stdout::write_or_exit(&explain_one(code), 1);
         return ExitCode::SUCCESS;
     }
 
     if let Some(rule) = jailint::RULES.iter().find(|r| r.name == name) {
-        print!("{}", rule.explanation());
+        jaic::stdout::write_or_exit(&rule.explanation(), 1);
         return ExitCode::SUCCESS;
     }
 
@@ -627,12 +633,16 @@ pub(crate) fn completions(shell: argdef::Shell, tool: CompletionTool) -> ExitCod
             };
             let mut command = crate::cli::Cli::command();
 
-            clap_complete::generate(shell, &mut command, "jacket", &mut std::io::stdout());
+            // Into memory first: `generate` panics when its writer fails.
+            let mut script = Vec::new();
+
+            clap_complete::generate(shell, &mut command, "jacket", &mut script);
+            jaic::stdout::write_or_exit(&String::from_utf8_lossy(&script), 1);
         }
         CompletionTool::Jaic => {
-            print!(
-                "{}",
-                <jaic_cli_args::cli::Cli as argdef::Args>::spec().completions(shell)
+            jaic::stdout::write_or_exit(
+                &<jaic_cli_args::cli::Cli as argdef::Args>::spec().completions(shell),
+                1,
             );
         }
     }
@@ -640,24 +650,17 @@ pub(crate) fn completions(shell: argdef::Shell, tool: CompletionTool) -> ExitCod
     ExitCode::SUCCESS
 }
 
-/// Print the version of jacket and of each tool it runs. A reader that leaves early (`| grep -q`)
-/// ends the output without an error.
+/// Print the version of jacket and of each tool it runs.
 pub(crate) fn version() -> ExitCode {
-    use std::io::Write;
+    let lines: String = std::iter::once(format!("jacket {}\n", env!("CARGO_PKG_VERSION")))
+        .chain(
+            tools::ALL
+                .iter()
+                .map(|tool| format!("{tool}: {}\n", tool_version(tool))),
+        )
+        .collect();
 
-    let mut out = std::io::stdout().lock();
-    let lines = std::iter::once(format!("jacket {}", env!("CARGO_PKG_VERSION"))).chain(
-        tools::ALL
-            .iter()
-            .map(|tool| format!("{tool}: {}", tool_version(tool))),
-    );
-
-    for line in lines {
-        if writeln!(out, "{line}").is_err() {
-            break;
-        }
-    }
-
+    jaic::stdout::write_or_exit(&lines, 1);
     ExitCode::SUCCESS
 }
 

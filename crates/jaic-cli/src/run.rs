@@ -825,7 +825,7 @@ fn print_deps(compiler: &Compiler, workspaces: &Workspaces) {
         out.push('\n');
     }
 
-    print!("{out}");
+    jaic::stdout::write_or_exit(&out, 1);
 }
 
 /// `-deps_file`: the same list as `-deps`, one file per line, written to `path` through a
