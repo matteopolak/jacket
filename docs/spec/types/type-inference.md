@@ -39,7 +39,7 @@ The inference phase type-checks code, triggers specialization of polymorphic pro
 
 An integer value that has no further type constraints is eventually cast to the default integer type, which is a signed 64-bit integer. The type of a numeric constant is inferred from the type that a call argument expects.[7][8]
 
-An integer a `#run` computed converts like a literal but has a type of its own, whether it is named by a constant or not (`N :: #run -> u32 { ... };`). Where it meets a literal, the result takes its type, in either order, when the literal fits, and `s64` otherwise: `0 + N`, `.[0, N]`, `min(0, N)` and `ifx c then 0 else N` are all `u32`. Two computed integers meet in the wider type.
+An integer a `#run` computed converts like a literal but has a type of its own, whether it is named by a constant or not (`N :: #run -> u32 { ... };`). Where it meets a literal, the result takes its type, in either order, when the literal fits, and `s64` otherwise: `0 + N`, `.[0, N]`, `min(0, N)` and `ifx c then 0 else N` are all `u32`. Two computed integers meet in the wider type, and a folded result that type does not hold is an `s64`. A parameter written with an integer type (`$N: u32`) has that type in the same way, and a parameter that takes a computed integer keeps it.
 
 ## Expressions
 

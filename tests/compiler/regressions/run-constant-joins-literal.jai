@@ -23,6 +23,36 @@ pick :: (a: $T, b: T) -> T {
     return b;
 }
 
+// A parameter written with a type has that type, and one that took a computed constant keeps it.
+Sized :: struct($N: u32) {
+    check :: () {
+        expect(type_of(0 + N), u32);
+        expect(type_of(N + 0), u32);
+    }
+}
+
+baked :: ($n: u32) {
+    expect(type_of(0 + n), u32);
+}
+
+whole :: (n: u32) {
+    expect(type_of(0 + n), u32);
+}
+
+WHOLE :: #bake_arguments whole(n = RU32);
+
+expanded :: (v: $T) #expand {
+    expect(type_of(0 + v), u32);
+}
+
+expanded_baked :: ($v: u32) #expand {
+    expect(type_of(0 + v), u32);
+}
+
+R200 :: #run -> u8 {
+    return 200;
+}
+
 expect :: (got: Type, want: Type, at := #caller_location) {
     if got != want {
         print("line %: % is not %\n", at.line_number, got, want);
@@ -57,6 +87,18 @@ main :: () {
     expect(type_of(.[0, LIT][0]), s64);
 
     // The result still takes the type it meets.
+    Sized(RU32).check();
+    Sized(5).check();
+    baked(RU32);
+    WHOLE();
+    expanded(RU32);
+    expanded_baked(RU32);
+
+    // A result the computed type does not hold is an `s64`.
+    expect(type_of(100 + R200), s64);
+    expect(type_of(R200 + 100), s64);
+    assert(100 + R200 == 300 && R200 + 100 == 300);
+
     small: u8 = 0 + RU32;
     wide: u64 = BIG + SMALL;
 

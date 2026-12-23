@@ -330,8 +330,8 @@ pub struct EntityRecord {
     pub index: u32,
     /// Declared without a type as an untyped literal (`X :: 5`).
     pub untyped_const: bool,
-    /// The untyped constant is an integer `#run` computed (`X :: #run -> u32 {...}`).
-    pub run_const: bool,
+    /// The untyped constant has a type of its own (`X :: #run -> u32 {...}`).
+    pub own_type: bool,
     pub outcome: Outcome,
 }
 

@@ -171,8 +171,11 @@ impl Compiler {
             let id = self.add_const(scope, n, at, v, t);
 
             // An integer argument converts to the integer type a use wants when it fits, as
-            // the literal it was written as would.
-            self.entity_mut(id).untyped_const = integer;
+            // the literal it was written as would. A parameter written with a type has it.
+            let entity = self.entity_mut(id);
+
+            entity.untyped_const = integer;
+            entity.own_type = integer && param.is_some();
         }
 
         let file_scope = scope;

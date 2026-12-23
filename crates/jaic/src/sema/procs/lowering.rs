@@ -905,7 +905,11 @@ impl Compiler {
                 && matches!(value, Value::Int(_))
                 && matches!(self.ty.types.kind(*ty), crate::types::TypeKind::Int { .. })
             {
-                self.entity_mut(id).untyped_const = true;
+                let entity = self.entity_mut(id);
+
+                entity.untyped_const = true;
+                // A parameter written with a type has it.
+                entity.own_type = param.is_some();
             }
 
             bound.push((*name, id));

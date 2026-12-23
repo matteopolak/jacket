@@ -443,7 +443,7 @@ impl Out {
         self.opt(e.declaration.as_ref(), Out::span);
         self.u32(e.index);
         self.bool(e.untyped_const);
-        self.bool(e.run_const);
+        self.bool(e.own_type);
 
         match &e.outcome {
             Outcome::Resolved(a) => {
@@ -865,7 +865,7 @@ impl In<'_> {
             declaration: self.opt(In::span)?,
             index: self.u32()?,
             untyped_const: self.bool()?,
-            run_const: self.bool()?,
+            own_type: self.bool()?,
             outcome: match self.u8()? {
                 0 => Outcome::Resolved(self.answer()?),
                 1 => Outcome::Failed(self.diagnostic()?),

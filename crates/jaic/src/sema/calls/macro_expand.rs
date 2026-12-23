@@ -386,6 +386,7 @@ impl Compiler {
             && let Some(Operand::Const {
                 value,
                 untyped: true,
+                origin,
                 ..
             }) = &args[*a].op
             && matches!(
@@ -395,7 +396,13 @@ impl Compiler {
         {
             let e = self.add_const(mscope, name, param.span, value.clone(), param.ty);
 
-            self.entity_mut(e).untyped_const = true;
+            let entity = self.entity_mut(e);
+
+            entity.untyped_const = true;
+            entity.own_type = matches!(
+                origin,
+                crate::sema::lower::Origin::Run | crate::sema::lower::Origin::NamedRun
+            );
 
             return Ok(true);
         }

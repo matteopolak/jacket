@@ -386,6 +386,8 @@ impl Compiler {
             TypeId::BOOL
         } else if matches!(value, Value::Float(_, _)) && !self.ty.types.is_float(ty) {
             float_type
+        } else if let (true, Value::Int(result)) = (untyped, &value) {
+            self.ty.wide_enough(ty, *result)
         } else {
             ty
         };

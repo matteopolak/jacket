@@ -4,7 +4,7 @@ use crate::ast::{BinOp, Expr};
 use crate::diagnostics::Code;
 use crate::int_arith::wrap;
 use crate::sema::TypeState;
-use crate::sema::convert::{Site, Wrap, wrap_suggestion};
+use crate::sema::convert::{Site, Wrap, int_constant_fits, wrap_suggestion};
 use crate::sema::lower::{Operand, Origin};
 use crate::sema::{Compiler, Diagnostic, Result, Span, TypeId, Value};
 use crate::types::TypeKind;
@@ -266,6 +266,21 @@ impl TypeState {
                     a.ty()
                 })
             }
+        }
+    }
+
+    /// The type of the untyped constant `result`, computed from constants that joined to `ty`:
+    /// `s64` when `ty` does not hold it (`100 + N`, where `N` is a computed `u8` of 200).
+    pub(in crate::sema) fn wide_enough(&self, ty: TypeId, result: i128) -> TypeId {
+        match self.types.int_info(ty) {
+            Some((bits, signed))
+                if bits < 64
+                    && !int_constant_fits(result, bits, signed, false)
+                    && int_constant_fits(result, 64, true, false) =>
+            {
+                TypeId::S64
+            }
+            _ => ty,
         }
     }
 

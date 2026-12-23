@@ -17,8 +17,9 @@ pub enum Origin {
     Char,
     /// A declared constant, read by name.
     Named,
-    /// An integer compile-time code computed, which has a type of its own: a literal takes that
-    /// type where the two meet (`join_untyped`).
+    /// An untyped integer with a type of its own, computed by compile-time code or written on
+    /// the parameter it was given to: a literal takes that type where the two meet
+    /// (`join_untyped`).
     Run,
     /// The same, read by name.
     NamedRun,

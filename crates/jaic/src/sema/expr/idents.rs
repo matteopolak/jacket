@@ -884,7 +884,7 @@ impl Compiler {
                 ty,
                 value,
                 untyped: self.entity(id).untyped_const,
-                origin: if self.entity(id).run_const {
+                origin: if self.entity(id).own_type {
                     Origin::Run
                 } else {
                     Origin::Computed

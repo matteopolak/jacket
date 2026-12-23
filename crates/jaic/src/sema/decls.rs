@@ -430,7 +430,7 @@ impl Compiler {
                 let entity = self.entity_mut(id);
 
                 entity.untyped_const = true;
-                entity.run_const = matches!(origin, Origin::Run | Origin::NamedRun);
+                entity.own_type = matches!(origin, Origin::Run | Origin::NamedRun);
                 self.ty.default_untyped(ty, &value)
             }
             None => ty,
