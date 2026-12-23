@@ -22,6 +22,10 @@ Cpu_Features :: struct {
     // arm64: the SHA-512 instructions (`sha3`), used by `sha512h` and its family. Asked of Linux,
     // Android and macOS.
     sha512: bool;
+    // x86-64: `aesdec` and its family, which `aes_decrypt_round` runs.
+    aes: bool;
+    // x86-64: `pclmulqdq`, which `carryless_multiply` runs.
+    carryless_multiply: bool;
 }
 
 // The best vector instruction set a processor has, in the order code is picked: each tier has
@@ -121,6 +125,11 @@ detect :: () {
         _a, _b2, ecx, _d2 := cpuid(1, 0);
 
         found.sse42 = (ecx & (1 << 20)) != 0;
+
+        #if CPU == .X64 {
+            found.aes = (ecx & (1 << 25)) != 0;
+            found.carryless_multiply = (ecx & (1 << 1)) != 0;
+        }
 
         if highest >= 7 {
             _a7, ebx7, _c7, _d7 := cpuid(7, 0);

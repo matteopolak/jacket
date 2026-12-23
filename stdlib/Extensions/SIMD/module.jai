@@ -836,6 +836,7 @@ leading_zeros :: inline (x: u64) -> int {
 
 #load "cpu.jai";
 #load "sha.jai";
+#load "blocks.jai";
 
 #scope_module
 

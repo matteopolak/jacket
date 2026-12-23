@@ -25,7 +25,7 @@ A non-numeric lane, a count that isn't a power of two or a vector over 64 bytes 
 
 ## Choosing code by CPU
 
-`cpu_features()` reports `sse42`, `avx2`, `avx512`, `neon`, `sve`, `sha`, `sha2` and `sha512`, and `best_vector_tier()` returns `.BASELINE`, `.SSE42`, `.AVX2`, `.AVX512` or `.SVE`. x86-64 detection uses `cpuid` and `xgetbv`, so a feature the OS hasn't enabled reads as absent; arm64 always has `neon` and gets `sve` from `getauxval` on Linux and Android; other targets report nothing. Detection is cached on the first call, and `limit_vector_tier(.AVX2)` hides every tier above, if called before the first dispatched call. A `#target_features` procedure is undefined on a CPU without the feature, so `pick_target` chooses among versions:
+`cpu_features()` reports `sse42`, `avx2`, `avx512`, `neon`, `sve`, `sha`, `sha2`, `sha512`, `aes` and `carryless_multiply`, and `best_vector_tier()` returns `.BASELINE`, `.SSE42`, `.AVX2`, `.AVX512` or `.SVE`. x86-64 detection uses `cpuid` and `xgetbv`, so a feature the OS hasn't enabled reads as absent; arm64 always has `neon` and gets `sve` from `getauxval` on Linux and Android; other targets report nothing. Detection is cached on the first call, and `limit_vector_tier(.AVX2)` hides every tier above, if called before the first dispatched call. A `#target_features` procedure is undefined on a CPU without the feature, so `pick_target` chooses among versions:
 
 ```jai fragment
 count_base :: (data: *u8, n: s64) -> s64 { return count_body(u8x16, data, n); }
@@ -63,6 +63,28 @@ abcd, efgh = rounds(abcd, efgh, wk);   // only where can_call_arm_sha2()
 ```
 
 `tests/sha.jai` computes SHA-1, SHA-256 and SHA-512 digests with each set and compares every procedure on random operands with the portable code, and `jaic-cli/tests/native/sha_procedures.rs` checks that both backends' executables hold the instructions; both skip a CPU without the feature, the SHA-NI digests running on GitHub's x86-64 runners.
+
+## Carry-less multiply and AES round
+
+`carryless_multiply(a, b)` multiplies two `u64` values with xor in place of addition, and `aes_decrypt_round(state, key)` is one round of AES decryption on a `u8x16`. CRC folding, GCM and Meow hash are built on them. On x86-64 each runs `pclmulqdq` or `aesdec` where the processor has it, and computes the same result with ordinary operations elsewhere and at compile time, so you can call them without a check. The ordinary AES round reads a table, so its time depends on the data: don't decrypt secrets with it.
+
+```jai
+#import "Basic";
+SIMD :: #import "Extensions/SIMD";
+
+main :: () {
+    product := SIMD.carryless_multiply(0b11, 0b11);
+    zero: SIMD.u8x16;
+    round := SIMD.aes_decrypt_round(zero, zero);
+    print("% %\n", product[0], round[0]);
+}
+```
+
+```text
+5 82
+```
+
+Use these procedures, and the vectors above, when the code has to run on any target. Write `#asm` when you need an instruction the module has no name for: the block is x86-64 only, and you check `cpuid` and provide the other path yourself.
 
 ## Testing dispatch
 
