@@ -29,13 +29,10 @@ fn collect(root: &Path, dir: &Path, files: &mut Vec<String>) {
     }
 }
 
-fn main() {
-    // Compile-time code opens a system framework by its relative path as a built program does
-    // (`jaic-native`'s link.rs), so this program records the same rpath.
-    if std::env::var("CARGO_CFG_TARGET_VENDOR").is_ok_and(|vendor| vendor == "apple") {
-        println!("cargo:rustc-link-arg-bins=-Wl,-rpath,/System/Library/Frameworks");
-    }
+include!("../apple_rpath.rs");
 
+fn main() {
+    apple_rpath();
     let root = std::env::current_dir().unwrap().join("src/doc/site");
 
     println!("cargo:rerun-if-changed={}", root.display());

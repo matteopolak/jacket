@@ -42,14 +42,12 @@ use std::process::Command;
 const SOURCE_DIR: &str = "../../stdlib/internal/runtime/crash-native";
 const WATCH_DIR: &str = "../../stdlib/internal/watching/native";
 
-fn main() {
-    // Compile-time code opens a system framework by its relative path as a built program does
-    // (`jaic-native`'s link.rs), so this program records the same rpath.
-    if std::env::var("CARGO_CFG_TARGET_VENDOR").is_ok_and(|vendor| vendor == "apple") {
-        println!("cargo:rustc-link-arg-bins=-Wl,-rpath,/System/Library/Frameworks");
-    }
+include!("../apple_rpath.rs");
 
+fn main() {
+    apple_rpath();
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=../apple_rpath.rs");
     println!("cargo:rerun-if-changed={SOURCE_DIR}");
     println!("cargo:rerun-if-changed={WATCH_DIR}");
     println!("cargo:rerun-if-env-changed=CC");

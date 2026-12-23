@@ -28,7 +28,7 @@ A release run that publishes nothing (a forced tag update, or a tag that is not 
 - `bindings`: `B.generate_bindings` through `jaic -interp` on a C header, and on a C++ class with and without `-x c`.
 - `shipped`: every recipe's licences and notices are beside its built library, and the recipe's test programs
   build and run with the generator, the cache and the network out of reach.
-- `project`: `jacket new smoke`, `jacket build`, `jacket run` (prints `Hello from smoke!`), then `jailsp` is initialized, given the project's `main.jai` and asked for a hover on `main`.
+- `project`: `jacket new smoke`, `jacket build`, `jacket run` (prints `Hello from smoke!`), then `jailsp` is initialized, given the project's `main.jai` and asked for a hover on `main`; on macOS, `frameworks` then checks that a system framework opens by its relative path when built, interpreted and in `#run`, and that each shipped tool records the rpath for it.
 - `backend`: `-check` and `-interp` never load the backend library (lazy backend) and work with `JAIC_BACKEND` pointing at nothing; where an unoptimized build takes Cranelift, which is in `jaic`, it still works there; a `-backend llvm` build with that setting fails naming the code generation library, and without it loads the library and runs. An archive with no backend library beside `jaic` skips the check.
 
 | Job | Runners | Installs from |
@@ -202,6 +202,55 @@ def check_versions(tag: str, bin_dir: Path) -> None:
         )
 
 
+FRAMEWORKS = "/System/Library/Frameworks"
+# Opens a system framework by its relative path, which works only through that rpath.
+FRAMEWORK_PROBE = '''#import "Basic";
+#import "POSIX";
+
+probe :: () {
+    handle := dlopen("CoreFoundation.framework/CoreFoundation", RTLD_NOW);
+    print("framework %\\n", ifx handle then "opened" else "missing");
+}
+
+main :: () { probe(); }
+'''
+
+
+def rpaths(load_commands: str) -> list[str]:
+    """The rpaths in the output of `otool -l`."""
+    found, in_rpath = [], False
+    for line in map(str.strip, load_commands.splitlines()):
+        if line.startswith("cmd "):
+            in_rpath = line == "cmd LC_RPATH"
+        elif in_rpath and line.startswith("path "):
+            found.append(line.removeprefix("path ").split(" (offset")[0])
+    return found
+
+
+def frameworks(bin_dir: Path) -> None:
+    """On macOS, a program opens a framework by its relative path when built, interpreted and in `#run`, and every
+    tool that runs compile-time code records the rpath that makes it work."""
+    if platform.system() != "Darwin":
+        return
+    for tool in ("jaic", "jacket", "jailsp", "jailint"):
+        binary = bin_dir / exe(tool)
+        if binary.exists() and FRAMEWORKS not in rpaths(need(run(["otool", "-l", binary]), "otool")):
+            raise SystemExit(f"{tool} records no rpath {FRAMEWORKS}")
+    with tempfile.TemporaryDirectory(prefix="smoke-framework-") as work:
+        work = Path(work)
+        (work / "probe.jai").write_text(FRAMEWORK_PROBE, encoding="utf-8")
+        (work / "at_run.jai").write_text('#load "probe.jai";\n#run,host probe();\n', encoding="utf-8")
+        jaic = bin_dir / exe("jaic")
+        need(run([jaic, "probe.jai", "-exe", "built"], cwd=work), "jaic probe.jai")
+        ways = {"built": [work / "built"], "-interp": [jaic, "probe.jai", "-interp"],
+                "#run": [jaic, "at_run.jai", "-check", "-quiet"]}
+        for way, command in ways.items():
+            said = need(run(command, cwd=work), f"opening a framework ({way})")
+            if "framework opened" not in said:
+                raise SystemExit(f"opening a framework ({way}) printed {said!r}")
+    print("framework by relative path: ok")
+
+
 def project(bin_dir: Path) -> None:
     """New project, build, run, and a hover from the language server in the same install."""
     jacket = bin_dir / exe("jacket")
@@ -232,6 +281,7 @@ def project(bin_dir: Path) -> None:
             raise SystemExit(f"the program printed {out!r}")
         print("new, build, run: ok")
         hover(bin_dir / exe("jailsp"), app / "main.jai", None)
+    frameworks(bin_dir)
     backend(bin_dir)
 
 

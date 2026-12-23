@@ -72,6 +72,21 @@ class ArchiveLicences(unittest.TestCase):
             self.assertEqual(smoke.missing_licences(root), [])
 
 
+class Frameworks(unittest.TestCase):
+    OTOOL = """Load command 12
+          cmd LC_LOAD_DYLIB
+         name /usr/lib/libSystem.B.dylib (offset 24)
+Load command 13
+          cmd LC_RPATH
+      cmdsize 40
+         path /System/Library/Frameworks (offset 12)
+"""
+
+    def test_the_rpaths_are_read_from_otools_load_commands(self):
+        self.assertEqual(smoke.rpaths(self.OTOOL), ["/System/Library/Frameworks"])
+        self.assertEqual(smoke.rpaths("cmd LC_LOAD_DYLIB\n name /x (offset 24)\n"), [])
+
+
 class Published(unittest.TestCase):
     def test_a_successful_publish_job_means_a_release_exists(self):
         jobs = [
