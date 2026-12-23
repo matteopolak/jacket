@@ -225,3 +225,36 @@ fn a_foreign_call_of_an_insert_says_the_doc_build_runs_none() {
     );
     assert!(!reason.contains("was not found"), "{reason}");
 }
+
+/// `-doc_comments` follows an alias into a library built in a `-bindings_dir`.
+#[test]
+fn an_alias_of_a_built_library_has_its_docs() {
+    let dir = TempDir::new("doc-comments-bindings");
+    let platform = jaic::target::Target::host().bindings_platform().unwrap();
+    let write = |name: &str, text: &str| {
+        let path = dir.path().join(name);
+
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+
+    write(
+        "built/Extensions/Bindings/Thing/module.jai",
+        "/// Does the thing.\nthing :: () {}\n",
+    );
+    write(
+        "Gen/module.jai",
+        "Lib :: #import \"Extensions/Bindings/Thing\";\nalias :: Lib.thing;\n",
+    );
+    let output = test_support::jaic!()
+        .env("JAIC_STDLIB", stdlib())
+        .arg("-bindings_dir")
+        .arg(format!("{platform}={}", dir.path().join("built").display()))
+        .arg("-doc_comments")
+        .arg(dir.path().join("Gen"))
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&output.stdout);
+
+    assert!(said.contains("Does the thing."), "{said}");
+}

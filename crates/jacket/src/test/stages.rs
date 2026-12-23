@@ -274,14 +274,13 @@ pub(super) fn prepare(
     let ignore = loaded.as_ref().map_or_else(Vec::new, |l| {
         jacket_config::test_roots::ignore_patterns(&l.config)
     });
-    let import_dirs = jaic_cli_args::arguments::import_dirs(&toolchain.flags);
 
     for dir in discover::roots(&args.path, test_paths, project_dir, cwd) {
         match discover::Root::read(
             dir,
             &stdlib,
             &jaic,
-            &import_dirs,
+            &toolchain.flags,
             &mut doc_files,
             !bench,
             &discover::Scan {

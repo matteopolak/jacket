@@ -59,9 +59,9 @@ pub enum Request {
     /// Print a shell completion script.
     Completions(Shell),
     /// Print the doc comments of the library in a folder.
-    DocComments(String, Vec<std::path::PathBuf>),
+    DocComments(String, Box<crate::shared::SharedFlags>),
     /// Print which public declarations of the library in a folder have docs and an example.
-    DocGaps(String, Vec<std::path::PathBuf>),
+    DocGaps(String, Box<crate::shared::SharedFlags>),
     /// Print the documentation model of the library in a folder as JSON.
     DocModel(String, Box<crate::shared::SharedFlags>),
     /// Print the procedures of the library folders (a path list) for a target.

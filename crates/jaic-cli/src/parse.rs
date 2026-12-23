@@ -59,11 +59,11 @@ pub(super) fn parse(args: &[OsString]) -> Result<Request, CliError> {
     };
 
     if cli.doc_comments {
-        return Ok(Request::DocComments(file, cli.shared.imports));
+        return Ok(Request::DocComments(file, Box::new(cli.shared)));
     }
 
     if cli.doc_gaps {
-        return Ok(Request::DocGaps(file, cli.shared.imports));
+        return Ok(Request::DocGaps(file, Box::new(cli.shared)));
     }
 
     if cli.doc_model {

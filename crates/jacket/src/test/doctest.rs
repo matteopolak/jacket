@@ -116,12 +116,32 @@ fn parse_records(text: &str) -> Vec<DocComment> {
 }
 
 /// The command line of `jaic -doc_comments` for the library in `dir`, which finds imported
-/// modules in `import_dirs` as the compiler does.
-fn doc_comments_args(dir: &Path, import_dirs: &[PathBuf]) -> Vec<OsString> {
-    let mut args = Vec::new();
+/// modules where the compiler does with `flags`, those of the tests.
+fn doc_comments_args(dir: &Path, flags: &[String]) -> Vec<OsString> {
+    let roots = jaic_cli_args::arguments::module_roots(flags);
+    let mut args: Vec<OsString> = Vec::new();
 
-    for import_dir in import_dirs {
+    for import_dir in roots.imports {
         args.extend(["-import_dir".into(), import_dir.into()]);
+    }
+
+    for (platform, built) in roots.binding_dirs {
+        let mut value = OsString::from(format!("{platform}="));
+
+        value.push(built);
+        args.extend(["-bindings_dir".into(), value]);
+    }
+
+    for library in roots.pinned_bindings {
+        args.extend(["-pinned_binding".into(), library.into()]);
+    }
+
+    for (package, dir) in roots.package_imports {
+        let mut value = package.into_os_string();
+
+        value.push("=");
+        value.push(dir);
+        args.extend(["-package_import_dir".into(), value]);
     }
 
     args.extend(["-doc_comments".into(), dir.into()]);
@@ -129,8 +149,8 @@ fn doc_comments_args(dir: &Path, import_dirs: &[PathBuf]) -> Vec<OsString> {
 }
 
 /// Every doc block of the library `module` in `dir`, as `jaic -doc_comments` finds its docs. A
-/// file in `seen` was read for an earlier library and is not read again. `import_dirs` are the
-/// `-import_dir` folders the tests are compiled with.
+/// file in `seen` was read for an earlier library and is not read again. `flags` are the
+/// compiler flags of the tests.
 ///
 /// Fails when `jaic` cannot be started or cannot read the docs: a library whose examples were
 /// not read has not been tested.
@@ -138,12 +158,12 @@ pub(crate) fn blocks(
     dir: &Path,
     module: &str,
     (jaic, stdlib): (&Path, &Path),
-    import_dirs: &[PathBuf],
+    flags: &[String],
     seen: &mut BTreeSet<PathBuf>,
 ) -> Result<Vec<Block>, String> {
     let output = Command::new(jaic)
         .env(jacket_config::env::STDLIB.name, stdlib)
-        .args(doc_comments_args(dir, import_dirs))
+        .args(doc_comments_args(dir, flags))
         .output_one_start();
     let records = match output {
         Ok(output) if output.status.success() => {
@@ -936,16 +956,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_doc_comments_are_read_with_the_projects_import_dirs() {
-        let args = doc_comments_args(Path::new("lib"), &["/a".into(), "/b".into()]);
+    fn the_doc_comments_are_read_with_the_projects_module_folders() {
+        let flags = [
+            "-O1",
+            "-I",
+            "/a",
+            "-bindings_dir",
+            "linux-x64=/b",
+            "-package_import_dir",
+            "/p=/d",
+        ]
+        .map(String::from);
+        let args = doc_comments_args(Path::new("lib"), &flags);
 
         assert_eq!(
             args,
             [
                 "-import_dir",
                 "/a",
-                "-import_dir",
-                "/b",
+                "-bindings_dir",
+                "linux-x64=/b",
+                "-package_import_dir",
+                "/p=/d",
                 "-doc_comments",
                 "lib"
             ]

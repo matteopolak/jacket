@@ -128,21 +128,13 @@ fn compile(dir: &Path, inputs: &ProgramInputs) -> Expanded {
     }
 }
 
-/// What `jaic -doc_model` prints for the library in `dir`, with the text of its public top-level
-/// `#insert`s read as source. Compile-time code of the library runs in the compiler's sandbox,
-/// once, and only for a library that has such an `#insert`.
-pub fn model_json(dir: &Path, inputs: &ProgramInputs) -> String {
-    let dir = canonical(dir);
-    let inputs = ProgramInputs {
-        stdlib: canonical(&inputs.stdlib),
-        ..inputs.clone()
-    };
-    let stdlib = inputs.stdlib.clone();
-    // Where the model looks for what a re-export or a doc link names: the import folders, then
-    // the libraries' builds for this machine.
+/// Where the documentation commands look for what a re-export or a doc link names: the import
+/// folders, then the libraries' builds for this machine.
+pub fn library_dirs(inputs: &ProgramInputs) -> Vec<PathBuf> {
     let host = Target::host();
     let platform = host.bindings_platform();
-    let import_dirs: Vec<PathBuf> = inputs
+
+    inputs
         .extra
         .iter()
         .cloned()
@@ -154,8 +146,21 @@ pub fn model_json(dir: &Path, inputs: &ProgramInputs) -> String {
                 .filter(|(at, _)| Some(at) == platform.as_ref())
                 .map(|(_, built)| built.clone()),
         )
-        .chain(crate::project::shipped_bindings_dir(&stdlib, host))
-        .collect();
+        .chain(crate::project::shipped_bindings_dir(&inputs.stdlib, host))
+        .collect()
+}
+
+/// What `jaic -doc_model` prints for the library in `dir`, with the text of its public top-level
+/// `#insert`s read as source. Compile-time code of the library runs in the compiler's sandbox,
+/// once, and only for a library that has such an `#insert`.
+pub fn model_json(dir: &Path, inputs: &ProgramInputs) -> String {
+    let dir = canonical(dir);
+    let inputs = ProgramInputs {
+        stdlib: canonical(&inputs.stdlib),
+        ..inputs.clone()
+    };
+    let stdlib = inputs.stdlib.clone();
+    let import_dirs = library_dirs(&inputs);
     let mut expanded: Option<Expanded> = None;
 
     crate::doc_comments::model_json_expanding(&dir, &stdlib, &import_dirs, &mut |file, line| {

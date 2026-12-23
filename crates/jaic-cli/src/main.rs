@@ -436,6 +436,21 @@ fn stdout_color(choice: jaic::render::ColorChoice) -> bool {
     .color
 }
 
+/// Where the documentation commands look for modules. No project is read for the library: the
+/// flags name every folder.
+fn doc_inputs(shared: &jaic_cli_args::shared::SharedFlags) -> jaic::project::ProgramInputs {
+    let mut inputs = jaic::project::ProgramInputs {
+        configured: Vec::new(),
+        extra: Vec::new(),
+        packages: Vec::new(),
+        bindings: jacket_config::bindings::Roots::default(),
+        stdlib: jaic::paths::default_stdlib_dir(),
+    };
+
+    shared.add_roots(&mut inputs);
+    inputs
+}
+
 fn main() -> ExitCode {
     #[cfg(all(feature = "llvm", feature = "mimalloc"))]
     jaic_native::fix_malloc_zone_for_fork();
@@ -487,22 +502,24 @@ fn main() -> ExitCode {
 
             return ExitCode::SUCCESS;
         }
-        Ok(Request::DocComments(dir, import_dirs)) => {
+        Ok(Request::DocComments(dir, shared)) => {
+            let inputs = doc_inputs(&shared);
             let docs = jaic::doc_comments::library_docs(
                 std::path::Path::new(&dir),
-                &jaic::paths::default_stdlib_dir(),
-                &import_dirs,
+                &inputs.stdlib,
+                &jaic::doc_inserts::library_dirs(&inputs),
             );
 
             print!("{}", jaic::doc_comments::records(&docs));
 
             return ExitCode::SUCCESS;
         }
-        Ok(Request::DocGaps(dir, import_dirs)) => {
+        Ok(Request::DocGaps(dir, shared)) => {
+            let inputs = doc_inputs(&shared);
             let gaps = jaic::doc_comments::gaps(
                 std::path::Path::new(&dir),
-                &jaic::paths::default_stdlib_dir(),
-                &import_dirs,
+                &inputs.stdlib,
+                &jaic::doc_inserts::library_dirs(&inputs),
             );
 
             print!("{}", jaic::doc_comments::gap_records(&gaps));
@@ -510,16 +527,8 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         Ok(Request::DocModel(dir, shared)) => {
-            // No project is read for the library: the flags name every folder.
-            let mut inputs = jaic::project::ProgramInputs {
-                configured: Vec::new(),
-                extra: Vec::new(),
-                packages: Vec::new(),
-                bindings: jacket_config::bindings::Roots::default(),
-                stdlib: jaic::paths::default_stdlib_dir(),
-            };
+            let inputs = doc_inputs(&shared);
 
-            shared.add_roots(&mut inputs);
             print!(
                 "{}",
                 jaic::doc_inserts::model_json(std::path::Path::new(&dir), &inputs)

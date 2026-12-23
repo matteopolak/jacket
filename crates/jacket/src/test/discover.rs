@@ -314,7 +314,7 @@ impl Root {
         dir: PathBuf,
         stdlib: &Path,
         jaic: &Path,
-        import_dirs: &[PathBuf],
+        flags: &[String],
         seen: &mut BTreeSet<PathBuf>,
         doc_tests: bool,
         scan: &Scan<'_>,
@@ -346,7 +346,7 @@ impl Root {
         let library = dir.join("module.jai").is_file();
         let module = module_name(&dir, stdlib).unwrap_or_else(|| label.clone());
         let mut docs = if library && doc_tests && !is_private(&module) {
-            super::doctest::blocks(&dir, &module, (jaic, stdlib), import_dirs, seen)?
+            super::doctest::blocks(&dir, &module, (jaic, stdlib), flags, seen)?
         } else {
             Vec::new()
         };
