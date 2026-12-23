@@ -157,6 +157,7 @@ SKIP: dict[str, dict[str, str]] = {
         "interp::sandbox::objc::tests::sends_answer_null_except_class_and_superclass": ARENA,
         "interp::sandbox::tests::a_host_folder_is_listed_by_its_full_name_and_from_inside_it": ARENA,
         "interp::sandbox::tests::a_narrow_programs_arguments_reach_the_child": SOCKET_PAIR,
+        "interp::sandbox::tests::a_stream_opens_over_a_descriptor": ARENA,
         "interp::sandbox::tests::a_stream_syncs_and_truncates_through_its_descriptor": ARENA,
         "interp::sandbox::tests::an_exclusive_stream_open_refuses_an_existing_file": ARENA,
         "interp::sandbox::tests::c_numeric_locale_queries_and_unsupported_locales_stay_in_the_sandbox": ARENA,
