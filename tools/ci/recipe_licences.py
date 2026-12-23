@@ -21,6 +21,7 @@ holders named in the recipe's `license` files or in a file its `notices` gather.
 import argparse
 import html
 import json
+import operator
 import os
 import re
 import shutil
@@ -47,10 +48,10 @@ BINARY_CLAUSE = re.compile(
 )
 # The same licences by name, which ask as much in a comment that says who holds the copyright.
 NAMED_LICENCE = re.compile(r"\b(mit|bsd|apache|isc) licen[sc]e\b")
-# A choice that includes the public domain asks for nothing: stb and miniaudio word it so.
 # A comment that sends its reader to the licence file, whose own text says who holds the copyright.
 # A file at an address is not in the source.
 LICENCE_FILE = re.compile(r"(\blicen[sc]e\.\w+|\b(file|see) \"?(licen[sc]e|copying))\b(?!\S* in http)")
+# A choice that includes the public domain asks for nothing: stb and miniaudio word it so.
 PUBLIC_DOMAIN = re.compile(r"(choose whichever|choice of).*public domain|public domain.*(choose whichever|choice of)")
 COMMENT = re.compile(
     r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|(/\*.*?\*/|(?:^[ \t]*//[^\n]*\n?)+|//[^\n]*)', re.S | re.M
@@ -196,6 +197,39 @@ def relative(path: Path, tree: Path, others: dict[str, Path]) -> str:
     return path.relative_to(tree.resolve()).as_posix()
 
 
+def in_range(version: str, wanted: str) -> bool:
+    """Whether `version` is in a `[[when]]` range: comparisons that must all hold.
+
+    >>> in_range("1.8.3", "<1.9"), in_range("3.5.0", ">=3.2, <3.5"), in_range("13", "=13.3")
+    (True, False, False)
+    """
+    def numbers(text: str) -> list[int]:
+        parts = [int(part) for part in text.split(".")]
+        return parts + [0] * (4 - len(parts))
+
+    compare = {"<": operator.lt, "<=": operator.le, "=": operator.eq, ">=": operator.ge, ">": operator.gt}
+    for part in wanted.split(","):
+        mark, limit = re.fullmatch(r"\s*(<=|>=|<|>|=)\s*([\d.]+)\s*", part).groups()
+        if not compare[mark](numbers(version), numbers(limit)):
+            return False
+    return True
+
+
+def merged(table: dict, changes: dict) -> dict:
+    """`table` with the values of `changes`, those of a table inside it one by one."""
+    both = {key: merged(table[key], value) for key, value in changes.items()
+            if isinstance(value, dict) and isinstance(table.get(key), dict)}
+    return table | changes | both
+
+
+def of_version(table: dict, version: str) -> dict:
+    """The recipe `table` with the values of each `[[when]]` that holds `version`."""
+    for when in table.get("when", []):
+        if in_range(version, when["versions"]):
+            table = merged(table, {key: value for key, value in when.items() if key != "versions"})
+    return table
+
+
 def pin(table: dict, version: str) -> dict:
     """The `[versions]` entry of `version`, a hash written as a table."""
     entry = table["versions"][version]
@@ -237,6 +271,7 @@ def check(recipe: str, version: str | None = None) -> dict[str, list[str]]:
     """What `uncovered` finds in a pinned version of `recipe`. A recipe for a system library compiles nothing."""
     table = tomllib.loads((RECIPES / f"{recipe}.toml").read_text(encoding="utf-8"))
     version = version or table["default"]
+    table = of_version(table, version)
     tree = source_tree(recipe, table, version)
     return uncovered(tree, table["source"], table.get("build", {}), other_trees(recipe, table))
 

@@ -71,6 +71,29 @@ class Compiled(unittest.TestCase):
         self.assertEqual(licences.uncovered(tree, {}, {"cmake": {}}), {"src/video/x.h": ["ann"]})
 
 
+class Overrides(unittest.TestCase):
+    """The `[[when]]` tables of a recipe."""
+
+    def test_a_version_in_range_replaces_the_values(self):
+        table = {
+            "source": {"tag": "v{version}", "url": "new"},
+            "build": {"units": ["a.c"]},
+            "when": [{"versions": ">=1.2, <1.9", "source": {"url": "old"}, "build": {"units": ["b.c"]}},
+                     {"versions": "=1.8.3", "source": {"tag": "r{version}"}}],
+        }
+        old = {"source": {"tag": "v{version}", "url": "old"}, "build": {"units": ["b.c"]}}
+        self.assertEqual(licences.of_version(table, "1.2"), table | old)
+        self.assertEqual(licences.of_version(table, "1.8.3"),
+                         table | old | {"source": {"tag": "r{version}", "url": "old"}})
+        for version in ("1.1.9", "1.9.0", "1.10"):
+            self.assertEqual(licences.of_version(table, version), table)
+
+    def test_a_change_inside_a_named_source_keeps_the_rest_of_it(self):
+        table = {"sources": {"a": {"version": "2", "url": "u"}},
+                 "when": [{"versions": "<2", "sources": {"a": {"version": "1"}}}]}
+        self.assertEqual(licences.of_version(table, "1.0")["sources"], {"a": {"version": "1", "url": "u"}})
+
+
 class Unread(unittest.TestCase):
     """A fill in which no compile of a recipe's source was seen."""
 
