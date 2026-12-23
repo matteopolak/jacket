@@ -81,6 +81,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - **Breaking:** `#type_info_none` on a variable or a struct member is an error, not ignored.
 - **Breaking:** an unknown `#library` flag is an error, not ignored.
 - `>>,logical` and `>>=,logical` shift in zeros, whatever the sign of the type.
+- A `Code` variable holding `#code,null` is false at run time, as `#if` has it.
 - Macro result types can use a `Code` argument's `.type`, as in `-> body.type`.
 - **Breaking:** `size_of` and `align_of` take a type: write `size_of(type_of(x))` for a value.
 - **Breaking:** a name that two `using`s bring in is ambiguous, and `..` spreads only into a variadic parameter.

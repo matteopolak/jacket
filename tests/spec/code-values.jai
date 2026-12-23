@@ -143,7 +143,22 @@ null_flag :: (code: Code) -> bool #compile_time {
     return (root.code_flags & .NULL) != 0;
 }
 
+// A `Code` variable holding the empty code is false at run time, as `#if` has it.
+holds_code :: (code: Code) -> bool {
+    if code return true;
+    return false;
+}
+
 main :: () {
+    assert(!holds_code(#code,null) && holds_code(#code null));
+    empty: Code;
+
+    assert(!empty);
+    empty = #code,null;
+    assert(!empty && !holds_code(empty));
+    #assert !#run holds_code(#code,null);
+    #assert #run holds_code(#code 1);
+
     // `#code null` holds the expression `null`, and is not the empty code `#code,null`.
     #assert (#code null).type == *void;
     assert(value_of(null) == null);

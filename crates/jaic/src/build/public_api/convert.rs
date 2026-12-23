@@ -75,6 +75,12 @@ pub(super) fn get_code(cx: &Call, interp: &mut Interp) -> R<Rets> {
     let mut c = Convert::new(cx, interp);
     let body = c.code_body(cx.arg(0))?;
     let (source, fingerprint) = c.finish();
+
+    // The empty code is one value, however it was made.
+    if matches!(body, ast::CodeBody::Null(_)) {
+        return Ok(Rets::one(0));
+    }
+
     // A compile-time run that asks for typed nodes is run again from the start
     // (`export_request`), and does what the earlier attempt did: its n-th code is the
     // n-th code that attempt made, or it would ask for that new code's nodes again.

@@ -26,6 +26,8 @@ Without the `typed` form, the expression after `#code` is not typechecked, and i
 
 Each constant of type `Code` exposes a `type` member, which gives the type of the outermost expression the code represents. A `#code { ... }` block has the type `void`, which lets a macro that returns `body.type` take blocks and expressions alike.[13] A macro's result type may also use the member inside a larger type, such as `*body.type`, `[] body.type` or `Box(body.type)`. Dereferencing `.type` is an error when the `Code` value has no inferred type or is `#code,null`.[12][11]
 
+`#code,null` is the empty code, and a `Code` variable that was never set holds it too. As a condition it is false, both at run time and in `#if`; `#code null`, which holds the expression `null`, is true.
+
 ## Passing code
 
 ### Arguments

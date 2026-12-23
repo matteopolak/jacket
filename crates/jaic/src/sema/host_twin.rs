@@ -292,6 +292,8 @@ impl Compiler {
         };
 
         twin.ct.interp = crate::interp::Interp::new(provider, layout);
+        // The interpreter's table of `Code` values matches the program's, entry for entry.
+        twin.ct.interp.codes.clone_from(&twin.pr.codes);
         twin.ct.interp.in_host_twin = true;
 
         if let Some(shared) = workspaces {

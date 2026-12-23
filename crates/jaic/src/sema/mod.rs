@@ -948,12 +948,28 @@ impl Compiler {
 
         c.ns.root_scope = c.new_scope(scope::ScopeKind::Root, None, ModuleId(u32::MAX), None);
         c.declare_builtins();
+        c.reserve_empty_code();
         c
+    }
+
+    /// `Code` value 0 is the empty code: what `#code,null` and a zero-initialized `Code` hold,
+    /// so both are false at run time as they are for `#if`.
+    fn reserve_empty_code(&mut self) {
+        let null = ast::Expr::new(ast::ExprKind::Null, Span::NONE);
+        let body = Arc::new(ast::CodeBody::Null(null));
+
+        self.ct.interp.codes.push(body.clone());
+        self.pr.codes.push(body);
+        self.pr.code_scopes.push(self.ns.root_scope);
     }
 
     /// A new `Code` value. The interpreter keeps the body too (`compiler_get_nodes` exports
     /// it from compile-time code).
     pub fn add_code(&mut self, body: Arc<ast::CodeBody>, scope: ScopeId) -> value::CodeId {
+        if matches!(*body, ast::CodeBody::Null(_)) {
+            return value::CodeId(0);
+        }
+
         self.adopt_made_codes();
         // Constant evaluation uses synthetic procedure scopes to hide runtime
         // locals. Quoted code belongs to the lexical scope where it was written,
@@ -997,8 +1013,16 @@ impl Compiler {
                 self.pr.unscoped_codes.insert(id, fallbacks);
             }
 
+            // The empty code names no scope (it is the default scope argument): such code
+            // belongs to the program's main module.
             let scope = from
+                .filter(|&f| f != 0)
                 .and_then(|f| self.pr.code_scopes.get(f).copied())
+                .or_else(|| {
+                    self.ns
+                        .main_module
+                        .map(|m| self.ns.modules[m.0 as usize].scope)
+                })
                 .unwrap_or(self.ns.root_scope);
 
             if let Some(source) = source {
