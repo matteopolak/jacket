@@ -41,7 +41,17 @@ select :: (db: $D, $T: Type, $where: Code = EVERY_ROW, $order_by: Code = NO_ORDE
 // `fields` is a comma-separated list of `T`'s field names.
 //
 // ```jai,skip_on(wasm)
+// Pg :: #import "Extensions/Postgres";
+//
+// User :: struct {
+//     id: s64;
+//     email: string;
+//     name: string;
+// }
 // Contact :: Pg.Partial(User, "id, email");
+//
+// contact: Contact;
+// assert(contact.email == "");
 // ```
 Partial :: struct(T: Type, fields: string) {
     #insert #run orm_partial_body(T, fields);
