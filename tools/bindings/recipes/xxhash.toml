@@ -27,11 +27,8 @@ defines = ["XXH_STATIC_LINKING_ONLY"]
 library = "libxxhash"
 
 [build]
+exports = ["XXH"]
 include = ["."]
 units = ["xxhash.c"]
 # An assert of 0.7.0's code for CPUs without vector instructions names a variable that is not there.
 defines = ["NDEBUG"]
-
-# Exports the API from the DLL.
-[build.windows]
-defines = ["XXH_EXPORT=1"]

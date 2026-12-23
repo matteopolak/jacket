@@ -29,6 +29,7 @@ library = "libharfbuzz"
 omit = ["hb_malloc", "hb_calloc", "hb_realloc", "hb_free"]
 
 [build]
+exports = ["hb_"]
 include = ["src"]
 units = ["src/harfbuzz.cc"]
 
