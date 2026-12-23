@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use jai_language_server::services::EditorServices;
 use jai_language_server::{DocumentUri, Limits, Session};
-use jaic::service::{ServiceConfig, Services};
+use jaic::service::{ServiceConfig, ServiceStatus, Services};
 
 fn session_with_services(jaic: PathBuf, folder: &std::path::Path) -> Session {
     let mut environment = test_support::lsp::environment();
@@ -85,6 +85,34 @@ fn a_pending_answer_is_unknown_until_it_arrives() {
         after.iter().any(|m| m.contains("the service answered")),
         "{after:?}"
     );
+}
+
+/// A service that never answers is stopped at the time limit, and is not asked again at once.
+#[test]
+fn a_service_that_never_answers_fails_at_its_time_limit() {
+    let dir = test_support::lsp::project("services-silent", &[]);
+    let services = Services::new(ServiceConfig {
+        jaic: Some(test_support::toolchain::built_jaic()),
+        timeout: Duration::from_secs(1),
+        ..ServiceConfig::default()
+    });
+    let upper = test_support::lsp::repo_path("stdlib/Extensions/Service/tests/services/upper.jai");
+    // The service waits for a file that is never made.
+    let request = format!("hold:{}", jacket_config::slashed(&dir.path().join("gate")));
+    let reply = services.call(&upper, request.into_bytes());
+    let body = String::from_utf8_lossy(&reply.body);
+
+    assert_eq!(reply.status, ServiceStatus::Failed, "{body}");
+    assert!(
+        body.starts_with("the service did not answer within 1 s"),
+        "{body}"
+    );
+
+    let next = services.call(&upper, b"again".to_vec());
+    let body = String::from_utf8_lossy(&next.body);
+
+    assert_eq!(next.status, ServiceStatus::Failed, "{body}");
+    assert!(body.contains("is not restarted for"), "{body}");
 }
 
 #[test]
