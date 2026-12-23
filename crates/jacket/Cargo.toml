@@ -41,6 +41,8 @@ similar = { version = "=2.7.0", default-features = false, features = ["text"] }
 
 [dev-dependencies]
 jaic-toolchain = { path = "../jaic-toolchain", features = ["testing"] }
+# The tests read the DLLs that jacket builds.
+object = { version = "0.39", default-features = false, features = ["pe"] }
 test-support = { path = "../test-support" }
 
 [lints]

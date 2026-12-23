@@ -194,7 +194,7 @@ A Windows DLL exports only what is marked. When a library's headers mark nothing
 exports = ["cgltf_"]
 ```
 
-The shared library then exports the C symbols with those prefixes, those of `sources` and of the generated wrappers, and no others, on Linux, macOS and Windows alike. A prefix that no symbol starts with is an error. It is not for CMake builds.
+The shared library then exports the C symbols with those prefixes, those of `sources` and of the generated wrappers, and no others, on Linux, macOS and Windows alike. A prefix that no symbol starts with is an error, and so is a DLL that exports nothing. It is not for CMake builds.
 
 ### A library of the system
 

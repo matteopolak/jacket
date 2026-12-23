@@ -332,9 +332,7 @@ impl Compilers {
                 command = tool(link);
                 command.args(["/nologo", "/DLL"]);
                 command.arg(flag("/OUT:", &folder.join(format!("lib{name}.dll"))));
-                let import = folder.join("import").join(format!("lib{name}.lib"));
-
-                command.arg(flag("/IMPLIB:", &import));
+                command.arg(flag("/IMPLIB:", &import_library(name, folder)));
 
                 if let Some(list) = exported {
                     command.arg(flag("/DEF:", list));
@@ -455,10 +453,30 @@ impl Compilers {
                 &mut self.link(resolved, system, folder, &objects, exported.as_deref()),
                 "linking",
             )?;
+
+            if matches!(self, Compilers::Msvc { .. }) {
+                check_import_library(&resolved.name, folder)?;
+            }
         }
 
         remove(&objects_dir)
     }
+}
+
+/// The import library of the DLL of `name`.
+fn import_library(name: &str, folder: &Path) -> PathBuf {
+    folder.join("import").join(format!("lib{name}.lib"))
+}
+
+/// Refuses a DLL that exports nothing, for which `link` succeeds and writes no import library.
+fn check_import_library(name: &str, folder: &Path) -> Result<(), String> {
+    if import_library(name, folder).is_file() {
+        return Ok(());
+    }
+
+    Err(format!(
+        "lib{name}.dll exports nothing: name the prefixes of the library's functions in `build.exports`"
+    ))
 }
 
 pub(super) fn is_cxx(unit: &str) -> bool {
@@ -520,6 +538,8 @@ pub(super) fn run(command: &mut Command, what: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    use test_support::TempDir;
+
     use super::*;
     use crate::recipe::Recipe;
 
@@ -541,6 +561,23 @@ mod tests {
             lib: tool("lib.exe"),
             link: tool("link.exe"),
         }
+    }
+
+    #[test]
+    fn a_dll_that_exports_nothing_is_an_error() {
+        let folder = TempDir::new("recipe-exports-nothing");
+        let error = check_import_library("small", folder.path()).unwrap_err();
+
+        assert!(
+            error.contains("libsmall.dll exports nothing") && error.contains("`build.exports`"),
+            "{error}"
+        );
+
+        let import = import_library("small", folder.path());
+
+        std::fs::create_dir_all(import.parent().unwrap()).unwrap();
+        std::fs::write(&import, "").unwrap();
+        check_import_library("small", folder.path()).unwrap();
     }
 
     #[test]

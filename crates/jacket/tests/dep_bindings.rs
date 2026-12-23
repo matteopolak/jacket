@@ -149,6 +149,7 @@ headers = ["{name}.h"]
 library = "lib{name}"
 
 [build]
+exports = ["{name}_"]
 units = ["{name}.c"]
 "#,
                 address = server.address,
@@ -772,6 +773,7 @@ fn a_recipe_of_two_sources_builds_one_library() {
             "headers = [\"small.h\"]",
             "headers = [\"small.h\", \"@more/more.h\"]\nincludes = [\"@more\"]",
         )
+        .replace("[\"small_\"]", "[\"small_\", \"more_\"]")
         .replace(
             "units = [\"small.c\"]",
             "units = [\"small.c\", \"@more/more.c\"]\ninclude = [\"@more\"]",
@@ -850,7 +852,7 @@ fn a_recipe_s_exports_are_the_named_prefix_alone() {
     let text = text.replace(
         &pinned,
         &format!("\"1.0.0\" = \"{}\"", world.hash("small-1.0.0.tar.gz")),
-    ) + "exports = [\"small_\"]\n";
+    );
 
     std::fs::write(&file, &text).unwrap();
     world.main(
