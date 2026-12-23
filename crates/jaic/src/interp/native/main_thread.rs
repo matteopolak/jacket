@@ -40,7 +40,9 @@ pub fn direct<T>(f: impl FnOnce() -> T) -> T {
     result
 }
 
-/// Run `body` on a new thread (`stack` bytes) while this thread serves its foreign calls.
+/// Run `body` on a new thread (`stack` bytes) while this thread serves its foreign calls. For a
+/// process that exits next: the thread stays, since one that ends has its heap swept first.
+/// `None` when `body` panicked or there is no such thread.
 pub fn serve<T: Send + 'static>(
     stack: usize,
     body: impl FnOnce() -> T + Send + 'static,
@@ -58,24 +60,32 @@ pub fn serve<T: Send + 'static>(
     }
 
     let finished = Finished(tx.clone());
+    let (result, made) = channel();
     let worker = std::thread::Builder::new()
         .stack_size(stack)
         .spawn(move || {
-            let _finished = finished;
+            let finished = finished;
             let _ = ROUTE.set(Route {
                 jobs: Mutex::new(tx),
                 worker: std::thread::current().id(),
             });
 
-            body()
+            let _ = result.send(body());
+
+            drop(finished);
+
+            loop {
+                std::thread::park();
+            }
         });
-    let handle = worker.ok()?;
+
+    worker.ok()?;
 
     while let Ok(Some(job)) = rx.recv() {
         job();
     }
 
-    handle.join().ok()
+    made.try_recv().ok()
 }
 
 /// Whether calls into the image loaded at `base` must be made on the main thread: the image is a

@@ -80,6 +80,8 @@ mod doc_model_links;
 mod emit_references;
 #[path = "examples.rs"]
 mod examples;
+#[path = "exit_paths.rs"]
+mod exit_paths;
 #[path = "failed_run_not_replayed.rs"]
 mod failed_run_not_replayed;
 #[path = "freestanding.rs"]

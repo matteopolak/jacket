@@ -1,0 +1,162 @@
+//! Ours: however a run of jaic ends, its output is complete, its exit code is the one the outcome
+//! calls for, and its temporary files are gone. The process exits without tearing the compile
+//! down, so nothing may be left for that to do.
+use std::path::Path;
+use std::process::Output;
+
+use test_support::TempDir;
+
+/// Compile-time output well past what a pipe holds, which ends without a line break.
+const PRINTS: &str = r#"
+#import "Basic";
+#run {
+    for 1..20000 print("line % of the compile-time output, to fill a pipe\n", it);
+    print("the end");
+}
+main :: () {}
+"#;
+
+const EXITS: &str = r#"
+#import "Basic";
+main :: () { print("from the program"); exit(7); }
+"#;
+
+const WRONG: &str = r#"main :: () { x: int = "no"; }"#;
+
+/// A build program that compiles `file` in a workspace of its own.
+fn builds(file: &str) -> String {
+    format!(
+        r#"
+#import "Basic";
+#import "Compiler";
+#run {{
+    w := compiler_create_workspace("built");
+    options := get_build_options(w);
+    options.output_executable_name = "built";
+    set_build_options(options, w);
+    add_build_file("{file}", w);
+    print("queued");
+}}
+main :: () {{}}
+"#
+    )
+}
+
+/// Runs jaic in `dir` with a folder for temporary files that must be empty afterwards.
+fn run(dir: &Path, args: &[&str]) -> Output {
+    let temporary = dir.join("temporary");
+
+    std::fs::create_dir_all(&temporary).unwrap();
+    let output = test_support::jaic!()
+        .arg("-no_color")
+        .args(args)
+        .current_dir(dir)
+        .env("TMPDIR", &temporary)
+        .env("TMP", &temporary)
+        .env("TEMP", &temporary)
+        .output()
+        .expect("jaic runs");
+    let left: Vec<_> = std::fs::read_dir(&temporary)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+
+    assert!(left.is_empty(), "{args:?} left {left:?}");
+    output
+}
+
+#[test]
+fn every_way_a_run_ends_keeps_its_output_and_its_exit_code() {
+    let dir = TempDir::new("exit-paths");
+
+    for (name, text) in [
+        ("prints.jai", PRINTS),
+        ("exits.jai", EXITS),
+        ("wrong.jai", WRONG),
+        ("build.jai", &builds("exits.jai")),
+        ("build-wrong.jai", &builds("wrong.jai")),
+    ] {
+        std::fs::write(dir.join(name), text).unwrap();
+    }
+
+    // The arguments, the exit code, the end of the standard output, and whether there is an error.
+    let cases: [(&[&str], i32, &str, bool); 9] = [
+        (&["prints.jai", "-check"], 0, "the end", false),
+        (&["exits.jai", "-exe", "plain"], 0, "", false),
+        (&["exits.jai", "-interp"], 7, "from the program", false),
+        (&["wrong.jai", "-check"], 1, "", true),
+        (&["wrong.jai", "-exe", "wrong"], 1, "", true),
+        (&["build.jai", "-exe", "script"], 0, "queued", false),
+        (&["build-wrong.jai", "-exe", "script"], 1, "queued", true),
+        (&["missing.jai"], 1, "", true),
+        (&["-no_such_option"], 2, "", true),
+    ];
+
+    for (args, code, end, error) in cases {
+        let output = run(&dir, args);
+        let out = String::from_utf8_lossy(&output.stdout);
+        let err = String::from_utf8_lossy(&output.stderr);
+
+        assert_eq!(output.status.code(), Some(code), "{args:?}: {err}");
+        assert!(out.ends_with(end), "{args:?}: {err}");
+        assert_eq!(err.contains("error"), error, "{args:?}: {err}");
+    }
+
+    let output = run(&dir, &["prints.jai", "-check"]);
+
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout).lines().count(),
+        20_001
+    );
+}
+
+#[test]
+fn output_to_a_file_is_complete() {
+    let dir = TempDir::new("exit-output-file");
+    let out = dir.join("out.txt");
+
+    std::fs::write(dir.join("prints.jai"), PRINTS).unwrap();
+    let status = test_support::jaic!()
+        .args(["prints.jai", "-check"])
+        .current_dir(&*dir)
+        .stdout(std::fs::File::create(&out).unwrap())
+        .status()
+        .unwrap();
+    let text = std::fs::read_to_string(&out).unwrap();
+
+    assert!(status.success());
+    assert_eq!(text.lines().count(), 20_001);
+    assert!(text.ends_with("the end"));
+}
+
+/// The bytes of every file below `dir`.
+fn bytes_below(dir: &Path) -> u64 {
+    std::fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| {
+            let entry = entry.unwrap();
+
+            if entry.file_type().unwrap().is_dir() {
+                bytes_below(&entry.path())
+            } else {
+                entry.metadata().unwrap().len()
+            }
+        })
+        .sum()
+}
+
+#[test]
+fn what_a_build_put_in_its_cache_serves_the_next() {
+    let dir = TempDir::new("exit-cache");
+    let build = ["exits.jai", "-exe", "cached", "-cache", "cache"];
+
+    std::fs::write(dir.join("exits.jai"), EXITS).unwrap();
+    assert!(run(&dir, &build).status.success());
+    let first = bytes_below(&dir.join("cache"));
+
+    assert!(run(&dir, &build).status.success());
+    let added = bytes_below(&dir.join("cache")) - first;
+
+    // The second build keeps a few more library modules, and compiles nothing again.
+    assert!(added * 10 < first, "{first} bytes, then {added} more");
+}

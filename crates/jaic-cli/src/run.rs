@@ -13,7 +13,7 @@ use jaic_cli_args::options::{NO_MAIN_STATUS, NO_NATIVE_BACKEND_STATUS};
 use jaic_cli_args::tuning;
 
 use super::backend::{BuildFailure, NO_NATIVE_BACKEND, build, native_backend};
-use super::leak::{LeakOnExit, flush_sandbox};
+use super::leak::{FreeWhenNeeded, LeakOnExit, flush_sandbox};
 use super::native_paths::native_lib_dirs;
 use super::parse::{check_input, print_cli_error, print_error, shown};
 use super::timings;
@@ -711,7 +711,7 @@ fn create_workspaces(
                 jaic::build::ReportSeverity::Info => jaic::progress::report(text),
             }
         }),
-        observer: None,
+        observer: Some(Box::new(FreeWhenNeeded::default())),
     });
     let requested = requested_settings(cli, options);
 

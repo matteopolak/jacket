@@ -583,14 +583,23 @@ fn main() -> ExitCode {
     }
     #[cfg(not(target_os = "macos"))]
     {
+        let (done, code) = std::sync::mpsc::channel();
         let worker = std::thread::Builder::new()
             .stack_size(1 << 30)
-            .spawn(move || run(cli));
+            .spawn(move || {
+                let _ = done.send(run(cli));
 
-        match worker.map(std::thread::JoinHandle::join) {
-            Ok(Ok(code)) => code,
-            _ => ExitCode::from(101),
-        }
+                // The process exits now. A thread that ends has its heap swept first.
+                loop {
+                    std::thread::park();
+                }
+            });
+
+        // A panic ends the thread without a code.
+        worker
+            .ok()
+            .and_then(|_| code.recv().ok())
+            .unwrap_or(ExitCode::from(101))
     }
 }
 
