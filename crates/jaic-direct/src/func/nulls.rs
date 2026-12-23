@@ -1,19 +1,21 @@
 //! Which accesses of a function the direct backend null-checks.
 //!
 //! Every load, store, copy and fill through an address is checked unless the address is real
-//! whatever happens at run time: the address of a slot, global, function or foreign symbol, a
-//! value the frontend vouches for (`Func::trusted`), or an offset from one of those, or the
-//! pointer was already accessed earlier in the same block at the same or a smaller offset. This
-//! backend does not look across blocks or through variables (the other native backends do, with
-//! `jaic::ir::NullChecks`): a redundant check never fails, so the program behaves the same, and
-//! leaving them in costs less compile time than finding them. A debug build
-//! runs `NullChecks` beside it and asserts, at every access, that an access left unchecked here is
-//! one `NullChecks` proves safe: every debug test of this backend checks that.
+//! whatever happens at run time (the address of a slot, global, function or foreign symbol, a
+//! value the frontend vouches for (`Func::trusted`), or an offset from one of those), or it is a
+//! small constant offset from a value read from a local variable that only holds such addresses
+//! (`locals.rs`), or the pointer was already accessed earlier in the same block at the same or a
+//! smaller offset. This backend looks no further across blocks or through variables (the other
+//! native backends do, with `jaic::ir::NullChecks`): a redundant check never fails, so the
+//! program behaves the same, and leaving them in costs less compile time than finding them. A
+//! debug build runs `NullChecks` beside it and asserts, at every access, that an access left
+//! unchecked here is one `NullChecks` proves safe: every debug test of this backend checks that.
 
-use jaic::ir::{Func, Inst, Val};
+use jaic::ir::{Inst, Val};
 
 use super::analysis::Lazy;
 use super::cx::FuncCx;
+use super::locals::Locals;
 
 /// How many offsets from an address are followed back to it.
 const MAX_CHAIN: usize = 8;
@@ -28,6 +30,13 @@ pub struct Nulls {
     enabled: bool,
     /// One bit per value the frontend vouches for.
     trusted: Vec<u64>,
+    /// One bit per value that is read from a variable that only holds real addresses.
+    from_locals: Vec<u64>,
+    /// Those of them whose load has been lowered. Such a value is real at small constant
+    /// offsets only, and only from its load on in the order the blocks are lowered, as
+    /// `NullChecks` has it.
+    held: Vec<u64>,
+    locals: Locals,
     /// Counts the blocks entered; a pointer's entry in `accessed` holds in the block whose count
     /// it carries.
     epoch: u32,
@@ -48,8 +57,10 @@ pub struct Nulls {
 }
 
 impl Nulls {
-    /// The state for `func`.
-    pub fn renew(&mut self, func: &Func) {
+    /// The state for the function of `cx`.
+    pub fn renew(&mut self, cx: &FuncCx<'_>) {
+        let func = cx.func();
+
         #[cfg(debug_assertions)]
         {
             match &mut self.reference {
@@ -78,19 +89,34 @@ impl Nulls {
 
         self.enabled = func.null_checks;
         self.trusted.clear();
+        self.from_locals.clear();
+        self.held.clear();
         self.accessed.clear();
         self.epoch = 1;
 
-
-        if self.enabled {
-            self.accessed.resize(func.vals.len(), (0, 0));
+        if !self.enabled {
+            return;
         }
 
-        if self.enabled && !func.trusted.is_empty() {
+        self.accessed.resize(func.vals.len(), (0, 0));
+
+        if !func.trusted.is_empty() {
             self.trusted.resize(func.vals.len().div_ceil(64), 0);
 
             for v in &func.trusted {
-                self.trusted[v.0 as usize / 64] |= 1 << (v.0 % 64);
+                set(&mut self.trusted, *v);
+            }
+        }
+
+        let trusted = &mut self.trusted;
+        let found = self.locals.loads(cx, &|v| is_set(trusted, v));
+
+        if !found.is_empty() {
+            self.from_locals.resize(func.vals.len().div_ceil(64), 0);
+            self.held.resize(self.from_locals.len(), 0);
+
+            for &v in found {
+                set(&mut self.from_locals, v);
             }
         }
     }
@@ -140,14 +166,18 @@ impl Nulls {
         let _ = block;
     }
 
-    /// `dst` is loaded as `ty` from `addr` (in a debug build, the reference analysis is told).
+    /// `dst` is loaded as `ty` from `addr` (in a debug build, the reference analysis is told too).
     pub fn load(&mut self, dst: Val, ty: jaic::ir::Ty, addr: Val) {
         #[cfg(debug_assertions)]
         if let Some(n) = &mut self.reference {
             n.load(dst, ty, addr);
         }
 
-        let _ = (dst, ty, addr);
+        if is_set(&self.from_locals, dst) {
+            set(&mut self.held, dst);
+        }
+
+        let _ = (ty, addr);
     }
 
     /// `value` is stored as `ty` to `addr` (in a debug build, the reference analysis is told).
@@ -190,7 +220,10 @@ impl Nulls {
 
         for _ in 0..MAX_CHAIN {
             // A slot's or symbol's address the analysis made lazy says so without its definition.
-            if matches!(cx.info(v).lazy, Lazy::Frame | Lazy::Sym) || self.trusted(v) {
+            if matches!(cx.info(v).lazy, Lazy::Frame | Lazy::Sym)
+                || self.trusted(v)
+                || (root.is_none() && is_set(&self.held, v))
+            {
                 return None;
             }
 
@@ -235,12 +268,17 @@ impl Nulls {
     }
 
     fn trusted(&self, v: Val) -> bool {
-        !self.trusted.is_empty()
-            && self
-                .trusted
-                .get(v.0 as usize / 64)
-                .is_some_and(|w| w & (1 << (v.0 % 64)) != 0)
+        is_set(&self.trusted, v)
     }
+}
+
+fn set(bits: &mut [u64], v: Val) {
+    bits[v.0 as usize / 64] |= 1 << (v.0 % 64);
+}
+
+fn is_set(bits: &[u64], v: Val) -> bool {
+    bits.get(v.0 as usize / 64)
+        .is_some_and(|w| w & (1 << (v.0 % 64)) != 0)
 }
 
 /// In a debug build: how many accesses in reachable code each of this backend and `NullChecks`

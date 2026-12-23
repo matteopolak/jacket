@@ -4,6 +4,7 @@ pub mod analysis;
 pub mod calls;
 pub mod cx;
 pub mod frame;
+pub mod locals;
 pub mod lower;
 pub mod nulls;
 pub mod reference;

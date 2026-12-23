@@ -4,52 +4,13 @@
 //! and fills of every small size, and the intrinsics. Each program folds its results into one
 //! checksum, which `same_as_interp` compares.
 use jaic::ir::{
-    AtomicOp, BinOp, Builder, Callee, CmpOp, Conv, ConvOp, Func, FuncId, Intrinsic, Program, Sig,
-    Ty, UnOp, Val,
+    AtomicOp, BinOp, Builder, Callee, CmpOp, Conv, ConvOp, Intrinsic, Program, Sig, Ty, UnOp, Val,
 };
 use jaic::target::{Target, TargetCpu, TargetOs};
-use test_support::direct::{Input, Via, export_entry, run, same_as_interp};
+use test_support::direct::{Input, Via, run, same_as_interp};
+use x64_common::{Body, main_only, opaque, program, sig};
 
-fn sig(params: &[Ty], returns: &[Ty]) -> Sig {
-    Sig {
-        params: params.to_vec(),
-        returns: returns.to_vec(),
-        conv: Conv::Jai,
-        c_varargs: false,
-        c_fixed: 0,
-        c_abi: None,
-    }
-}
-
-type Body = Box<dyn Fn(&mut Builder, &[FuncId])>;
-
-/// A program of `funcs`; the last is the entry, exported as `jaic_main`.
-fn program(funcs: Vec<(&str, Sig, Body)>) -> Program {
-    let mut program = Program::default();
-    let ids: Vec<FuncId> = funcs
-        .iter()
-        .enumerate()
-        .map(|(i, (name, sig, _))| {
-            program.reserve_func_with_sig((*name).into(), sig.clone(), 0x200 + i as u64)
-        })
-        .collect();
-
-    for (i, (name, sig, body)) in funcs.iter().enumerate() {
-        let mut b = Builder::new((*name).into(), sig.clone());
-
-        body(&mut b, &ids);
-        let func: Func = b.finish();
-
-        program.funcs[ids[i].0 as usize] = Some(func);
-    }
-
-    export_entry(&mut program, *ids.last().unwrap());
-    program
-}
-
-fn main_only(body: impl Fn(&mut Builder, &[FuncId]) + 'static) -> Program {
-    program(vec![("main", sig(&[], &[Ty::I64]), Box::new(body))])
-}
+mod x64_common;
 
 fn check(p: Program) {
     let host = Target::host();
@@ -61,15 +22,6 @@ fn check(p: Program) {
     // Both allocators: the reference one is the second opinion on every program.
     same_as_interp(Input::Program(p.clone()), host, Via::TextAsmReference);
     same_as_interp(Input::Program(p), host, Via::TextAsm);
-}
-
-/// `v` through memory, so the lowering cannot fold it as a constant.
-fn opaque(b: &mut Builder, ty: Ty, v: Val) -> Val {
-    let s = b.slot(8, 8);
-    let p = b.slot_addr(s);
-
-    b.store(ty, p, v);
-    b.load(ty, p)
 }
 
 /// A running checksum of results.

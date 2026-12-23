@@ -4,7 +4,7 @@
 //! the function body that calls `Program::check_failed(reason, a, b, fatal, line, file)` (when
 //! the program has that reporter) and stops at `brk #1`. Null checks follow `ir::NullChecks`,
 //! which says which accesses need one.
-use jaic::ir::{CheckReason, Func, Inst, Val};
+use jaic::ir::{CheckReason, Inst, Val};
 use jaic_asm::Label;
 use jaic_asm::a64::{Cond, Emit, Gpr, Mem, ShiftOp, Size};
 use jaic_object::SymId;
@@ -91,8 +91,10 @@ impl Checks {
     }
 
     /// Starts `func`.
-    pub(super) fn begin(&mut self, func: &Func) {
-        self.nulls.renew(func);
+    pub(super) fn begin(&mut self, cx: &FuncCx<'_>) {
+        let func = cx.func();
+
+        self.nulls.renew(cx);
 
         self.stubs.clear();
         self.line = 0;

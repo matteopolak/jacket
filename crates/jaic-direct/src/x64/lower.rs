@@ -863,7 +863,7 @@ impl<E: Emit> TargetLower for X64Lower<'_, E> {
             }
         }
 
-        self.nulls.renew(func);
+        self.nulls.renew(cx);
 
         self.e.push(Gpr::RBP);
         self.e.mov_rr(Size::B8, Gpr::RBP, Gpr::RSP);

@@ -693,7 +693,7 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
         let insts: usize = func.blocks.iter().map(|b| b.insts.len() + 1).sum();
 
         self.far = insts * BYTES_PER_INST >= 1 << 20;
-        self.checks.begin(func);
+        self.checks.begin(cx);
         self.out_bytes = 0;
         self.epilogues.clear();
         self.plan = self.env.plan(&func.sig);
