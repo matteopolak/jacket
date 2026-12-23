@@ -7,7 +7,9 @@
 # /dev/kvm is usable; without it the script says so and uses the emulator's software CPU, which boots in tens of
 # minutes instead of one. A running emulator is reused and left running.
 #
-# The app is the hello sample: it must log the lines below, and its screenshot must be mostly red.
+# The app is the hello sample: it must log the lines below, and its screenshot must be mostly red. Then the font
+# scale changes, which makes the system destroy the activity and make a new one in the same process: the new one must
+# draw too. The system also does that by itself shortly after a first boot.
 set -euo pipefail
 
 apk=${1:?usage: android_emulator_smoke.sh APK}
@@ -41,7 +43,9 @@ done
 aapt2=$(find "$sdk"/build-tools -name aapt2 -type f | sort -V | tail -1)
 package=$("$aapt2" dump packagename "$apk")
 emulator_pid=
+font_scale=
 cleanup() {
+  if [[ -n $font_scale ]]; then adb shell settings put system font_scale "$font_scale" || true; fi
   if [[ -n $emulator_pid ]]; then kill "$emulator_pid" 2>/dev/null || true; fi
 }
 trap cleanup EXIT
@@ -87,7 +91,13 @@ fail() {
   exit 1
 }
 
-# The app's window is what the screen shows once it logged every line and the system has taken away the splash screen it covers a starting app with. The app draws before that happens.
+# How many times the app has reported a frame.
+frames_logged() {
+  grep -cF -- "JAI_ANDROID_DREW" <<<"$(adb logcat -d -s "$log_tag")" || true
+}
+
+# The app's window is what the screen shows once it logged every line, more often than `$1` times that it drew, and
+# the system has taken away the splash screen it covers a starting app with. The app draws before that happens.
 wait_for_app() {
   local missing marker logged windows layers
   for _ in $(seq 1 120); do
@@ -96,6 +106,7 @@ wait_for_app() {
     for marker in "${markers[@]}"; do
       grep -qF -- "$marker" <<<"$logged" || missing+=("the app did not log: $marker")
     done
+    (($(frames_logged) > $1)) || missing+=("the app did not draw again")
     windows=$(adb shell dumpsys window windows)
     layers=$(adb shell dumpsys SurfaceFlinger --list)
     if grep -qF "Splash Screen $package" <<<"$windows" || grep -qF starting_reveal <<<"$layers"; then
@@ -134,8 +145,17 @@ if share < 0.5:
 PY
 }
 
-wait_for_app
+wait_for_app 0
 echo "ok: the app logged every line it should"
 check_screen
 echo "ok: the app drew to the screen"
 
+frames=$(frames_logged)
+font_scale=$(adb shell settings get system font_scale | tr -d '\r')
+[[ $font_scale == null ]] && font_scale=1.0
+new_scale=1.3
+[[ $font_scale == "$new_scale" ]] && new_scale=1.15
+adb shell settings put system font_scale "$new_scale"
+wait_for_app "$frames"
+check_screen
+echo "ok: the app drew again in a new activity"

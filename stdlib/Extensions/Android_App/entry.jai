@@ -4,13 +4,17 @@
 // What the thread knows lives in `native_app`: the activity, the current window (null until the system makes one and
 // again after it takes it away), the activity's state and whether it is being destroyed. The window and state change
 // under a lock; the procedures of this module read them. When `MAIN` returns the activity is finished.
+//
+// The system can destroy the activity and make a new one in the same process, for example when the font scale or the
+// dark mode changes. The new activity starts a new thread that runs `MAIN` again. The program's globals keep what the
+// last run left in them.
 
 #scope_file
 
 // The temporary storage of the app's thread.
 app_temporary_memory: [1048576] u8;
 
-// The state the system's callbacks leave for the app's thread. There is one activity per process.
+// The state the system's callbacks leave for the app's thread. There is one activity at a time in the process.
 native_app: Android.Android_App;
 
 #scope_module
@@ -24,6 +28,8 @@ app_state :: () -> *Android.Android_App {
 
 #program_export "ANativeActivity_onCreate"
 activity_created :: (activity: *Android.ANativeActivity, saved_state: *void, saved_state_size: u64) #c_call {
+    // The last activity's thread was joined when it was destroyed. Nothing it left holds for this one.
+    native_app = .{};
     app := *native_app;
 
     app.activity = activity;
