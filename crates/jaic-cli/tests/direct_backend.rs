@@ -599,3 +599,64 @@ fn wasm_constant_shifts_and_reread_locals_are_short() {
         assert_eq!(ran, want);
     }
 }
+
+/// Dividing by a zero found at run time stops a direct wasm module with the same report and exit
+/// code as LLVM's, for each division and width.
+#[test]
+fn wasm_division_by_zero_is_reported() {
+    if !test_support::toolchain::buildable("wasm32-unknown-wasi") {
+        return;
+    }
+
+    let Some(_) = test_support::toolchain::node() else {
+        return;
+    };
+    let dir = TempDir::new("direct-wasm-zero");
+    let module = dir.path().join("z.wasm");
+
+    for (ty, op) in [("s64", "/"), ("u32", "%"), ("s8", "%"), ("u16", "/")] {
+        let source = dir.write(
+            "z.jai",
+            format!(
+                "#import \"Basic\";\n\
+                 main :: () {{\n\
+                     zero: {ty};\n\
+                     n: {ty} = 100;\n\
+                     print(\"%\\n\", n {op} zero);\n\
+                 }}\n"
+            ),
+        );
+        let run = |backend: &str| {
+            test_support::process::checked(
+                test_support::jaic!()
+                    .args([
+                        "-backend",
+                        backend,
+                        "-quiet",
+                        "-target",
+                        "wasm32-wasi",
+                        "-exe",
+                    ])
+                    .arg(&module)
+                    .arg(&source),
+            );
+
+            let out = test_support::toolchain::node()
+                .expect("found above")
+                .args(["--no-warnings"])
+                .arg(test_support::repo::path("tools/wasi_run.ts"))
+                .arg(&module)
+                .output()
+                .expect("node runs");
+
+            (
+                out.status.code(),
+                String::from_utf8_lossy(&out.stderr).into_owned(),
+            )
+        };
+        let want = run("llvm");
+
+        assert!(want.1.contains("integer division by zero"), "{want:?}");
+        assert_eq!(run("direct"), want, "{ty} {op}");
+    }
+}
