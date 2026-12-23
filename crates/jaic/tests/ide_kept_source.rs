@@ -13,7 +13,8 @@ use test_support::TempDir;
 /// `bad.jai`, when only `lib` and `bad.jai` are recorded.
 fn kept(keep_lexed: bool) -> [bool; 3] {
     let dir = TempDir::new("jaic-kept-source");
-    let root = dir.path().canonicalize().unwrap();
+    // The spelling the compiler reports: on Windows without `std`'s verbatim prefix.
+    let root = jaic_syntax::canonicalize(dir.path()).unwrap();
 
     std::fs::create_dir_all(root.join("lib")).unwrap();
     std::fs::write(
