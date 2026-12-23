@@ -57,6 +57,7 @@ fn a_recipe_that_names_a_missing_file_is_refused_when_it_is_read() {
     for (table, line) in [
         ("small.c", "@recipe/gone.cpp"),
         ("[build]", "[build]\nheaders = [\"gone.h\"]"),
+        ("[source]", "[source]\npatches = [\"gone.patch\"]"),
         ("[build]", "helpers = [\"gone.jai\"]\n\n[build]"),
         ("[build]", "[build]\nsources = [\"gone.c\"]"),
         (
@@ -630,6 +631,60 @@ fn headers_beside_the_recipe_configure_the_build_and_the_declarations() {
 
     assert!(declarations.contains("own_answer ::"), "{declarations}");
     assert!(declarations.contains("[7]"), "{declarations}");
+}
+
+/// A patch changes what is built and bound, and never the fetched source.
+#[test]
+#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
+fn a_patched_library_leaves_the_fetched_source_alone() {
+    let dir = TempDir::new("recipe-patched");
+    let cache = Cache::new(dir.path().join("cache"));
+    let address = served_at(archive(&dir), 1);
+    let text = SMALL
+        .replace("https://example.com", &address)
+        .replace("[source]", "[source]\npatches = [\"small.patch\"]");
+    let generator = jacket_config::env::TEST_BINDGEN
+        .os()
+        .expect("JACKET_TEST_BINDGEN");
+    let tools = Tools::new(generator.into());
+    let recipe = |patch: &str| Recipe::parse("small", &text, &[("small.patch", patch)]).unwrap();
+    let source = std::fs::read_to_string(dir.path().join("in/small-1.0.0/small.h")).unwrap();
+    let first = source.lines().next().unwrap();
+    let patch = format!(
+        "Why.\n--- a/small.h\n+++ b/small.h\n@@ -1 +1,2 @@\n+int small_added(void);\n {first}\n"
+    );
+    let good = recipe(&patch);
+    let fetched = cache
+        .fetch(&good.resolve("1.0.0", System::host()).unwrap(), None)
+        .unwrap();
+    let build = |recipe: &Recipe| {
+        cache.build(
+            recipe,
+            "1.0.0",
+            Some(&fetched.sha256),
+            &tools,
+            super::host(),
+        )
+    };
+    let built = build(&good).unwrap();
+    let declarations =
+        std::fs::read_to_string(built.dir.join("Extensions/Bindings/Small/declarations.jai"))
+            .unwrap();
+
+    assert!(declarations.contains("small_added"), "{declarations}");
+    assert_eq!(
+        std::fs::read_to_string(fetched.tree.join("small.h")).unwrap(),
+        source
+    );
+
+    let error = build(&recipe(&patch.replace(first, "other")))
+        .err()
+        .unwrap();
+
+    assert!(
+        error.contains("`small.patch` does not apply to 1.0.0: small.h: line 1"),
+        "{error}"
+    );
 }
 
 /// The folders of `system-includes` come before the machine's own, which may hold another version of a header.

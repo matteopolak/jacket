@@ -103,7 +103,7 @@ An unknown key is an error.
 | Table | Keys |
 | --- | --- |
 | top level | `description`; `module`, the `<Name>` of the import; `default`, the version jacket ships, one of `versions`; `systems`, what the library builds for |
-| `source` | `repository`, the git repository whose tags are the releases; `tag` and `url` and `root` (the archive's folder), written with `{version}` (more than once when the tag repeats it) and, in the last two, `{tag}`; `scheme` (`semver`, `calendar` or `integer`); `separator`, what the tag writes between the version's numbers (curl's `_`); `license`, the files copied beside the library; `notices`, files whose comments that state a copyright (an XML file's `<copyright>`) are gathered into `THIRD-PARTY-NOTICES.txt`, with `folder/*.ext` for a folder; `kind` (`archive`, or `sdk` for headers installed on the machine, which cannot be built yet) |
+| `source` | `repository`, the git repository whose tags are the releases; `tag` and `url` and `root` (the archive's folder), written with `{version}` (more than once when the tag repeats it) and, in the last two, `{tag}`; `scheme` (`semver`, `calendar` or `integer`); `separator`, what the tag writes between the version's numbers (curl's `_`); `license`, the files copied beside the library; `notices`, files whose comments that state a copyright (an XML file's `<copyright>`) are gathered into `THIRD-PARTY-NOTICES.txt`, with `folder/*.ext` for a folder; `patches`, [changes to the source](#patches); `kind` (`archive`, or `sdk` for headers installed on the machine, which cannot be built yet) |
 | `versions` | the tested versions, each with the sha256 of its archive, or with [its own URL](#a-url-for-each-version) |
 | `sources.<name>` | [another pinned archive](#more-than-one-source): `version`, `url`, `root`, `sha256` and `license`, and `notices` |
 | `bindings` | `headers`, `library` (the `#library` constant) and the generator's options, named as the fields of `Module` in `tools/bindings/generator/engine.jai` with `-` for `_`; `imports`, modules the declarations import; `helpers`, hand-written Jai files beside the recipe; `system-library` and `system-headers`, for [a library of the system](#a-library-of-the-system) |
@@ -163,6 +163,17 @@ forced-includes = ["mbedtls_settings.h"]
 ```
 
 Neither is for CMake builds, whose `script` can set both.
+
+### Patches
+
+A patch is for a defect that no option of the project's own can avoid. `patches` names unified diffs beside the recipe, applied in order before the source is read or built:
+
+```toml
+[source]
+patches = ["rpmalloc.heaps.patch"]
+```
+
+Start the file with the reason, then the changes of each file as `--- a/<file>` and `+++ b/<file>`. A patch must fit exactly, line for line: one that does not is an error that names the line. When versions need different patches, set `source.patches` in a `[[when]]` table.
 
 ### Exports
 

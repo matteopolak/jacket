@@ -32,6 +32,7 @@ mod exports;
 mod fetch;
 pub mod format;
 mod notices;
+mod patch;
 mod target;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -317,6 +318,8 @@ pub struct Resolved {
     pub helpers: Vec<(String, String)>,
     /// The files beside the recipe that the build reads, then the `CMake` script, as (name, text).
     pub files: Vec<(String, String)>,
+    /// The files `source.patches` names, as (name, text).
+    pub patches: Vec<(String, String)>,
     /// The headers that stand for the target's own, as (name, text); empty when those are read.
     pub system_headers: Vec<(String, String)>,
 }
@@ -618,6 +621,11 @@ impl Recipe {
             .chain(script)
             .map(beside)
             .collect::<Result<_, _>>()?;
+        let patches = source
+            .patches
+            .iter()
+            .map(|name| beside(name))
+            .collect::<Result<_, _>>()?;
         let system_headers = match &bindings.system_headers {
             Some(headers) => {
                 let (file, text) = beside(&headers.file)?;
@@ -655,6 +663,7 @@ impl Recipe {
             build,
             helpers,
             files,
+            patches,
             system_headers,
         })
     }
@@ -755,6 +764,7 @@ impl Recipe {
         for wanted in bindings
             .helpers
             .iter()
+            .chain(&source.patches)
             .map(String::as_str)
             .chain(build.beside())
             .chain(script)
@@ -925,14 +935,14 @@ fn pins(name: &str, versions: &Table) -> Result<BTreeMap<String, Pin>, String> {
 }
 
 /// The files of a recipe folder that its recipes can name, as (name, text): Jai helpers, C and
-/// C++ sources and headers, and `CMake` scripts.
+/// C++ sources and headers, `CMake` scripts and patches.
 fn files_beside(folder: &Path) -> Result<Vec<(String, String)>, String> {
     let entries = std::fs::read_dir(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
     let mut found = Vec::new();
 
     for path in entries.flatten().map(|entry| entry.path()) {
         if path.extension().is_some_and(|e| {
-            ["jai", "c", "cpp", "h", "cmake"]
+            ["jai", "c", "cpp", "h", "cmake", "patch"]
                 .iter()
                 .any(|known| e == *known)
         }) && let Some(name) = path.file_name().and_then(|n| n.to_str())

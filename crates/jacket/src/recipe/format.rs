@@ -38,6 +38,8 @@ pub struct Source {
     /// Files of the source whose licence comments (an XML file's `<copyright>`) are gathered into
     /// `THIRD-PARTY-NOTICES.txt` beside what is built. `folder/*.ext` names a folder's files.
     pub notices: Vec<String>,
+    /// Patches beside the recipe, applied in order to a copy of the source.
+    pub patches: Vec<String>,
 }
 
 /// A version of `[versions]`: a hash, or a table for a release whose archive `[source]` cannot

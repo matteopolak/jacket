@@ -15,6 +15,7 @@ use super::compile::{Compilers, is_cxx, version_of};
 use super::fetch::{Staging, publish, remove};
 use super::format::SourceKind;
 use super::notices;
+use super::patch;
 use super::target::{self, Headers};
 use super::{Cache, Fetched, Recipe, Resolved, System};
 
@@ -190,6 +191,7 @@ impl Cache {
             });
         }
 
+        source.tree = self.patched(&resolved, &source)?;
         let staging = Staging::new(&parent, &key)?;
         let module = staging
             .path()
@@ -362,6 +364,44 @@ fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
 }
 
 impl Cache {
+    /// The source with the recipe's patches: a copy of the fetched one beside it, made once for
+    /// their texts, or the fetched one itself when there are none.
+    fn patched(&self, resolved: &Resolved, source: &Fetched) -> Result<PathBuf, String> {
+        if resolved.patches.is_empty() {
+            return Ok(source.tree.clone());
+        }
+
+        // Pairs of strings always serialize.
+        let text = serde_json::to_string(&resolved.patches).unwrap_or_default();
+        let key = &crate::sha256::hex_of(text.as_bytes())[..24];
+        let tree = source
+            .tree
+            .with_file_name(format!("{}-{key}", source.sha256));
+
+        if tree.is_dir() {
+            return Ok(tree);
+        }
+
+        let folder = self.root.join("sources").join(&resolved.name);
+        let staging = Staging::new(&folder, &resolved.version)?;
+        let copy = staging.path().join("patched");
+
+        copy_tree(&source.tree, &copy)?;
+
+        for (name, text) in &resolved.patches {
+            patch::apply(text, &copy).map_err(|e| {
+                format!(
+                    "the {} recipe's `{name}` does not apply to {}: {e}",
+                    resolved.name, resolved.version
+                )
+            })?;
+        }
+
+        publish(&copy, &tree)?;
+
+        Ok(tree)
+    }
+
     /// The folder with the headers that stand for the target's own, written once for a text.
     fn system_headers(&self, resolved: &Resolved) -> Result<PathBuf, String> {
         // Pairs of strings always serialize.
