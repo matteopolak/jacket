@@ -1142,6 +1142,10 @@ impl Compiler {
 
         let reachable = self.out.reachable_code();
 
+        let described = reachable
+            .as_ref()
+            .and_then(|r| self.take_described(&r.globals));
+
         // The types the kept code names are described while the code that runs their `#modify`
         // still exists: laying one out may call procedures only compile-time code reaches.
         if self.options.debug_info() {
@@ -1157,6 +1161,11 @@ impl Compiler {
         // What is left is what uses the globals that are alike: name them by it, not by the
         // code that was lowered and dropped.
         self.out.program.settle_global_keys();
+
+        if let Some(described) = described {
+            self.describe_program(described);
+        }
+
         self.instantiate_soft_routines(*caps)?;
         self.reject_c_library_calls_without_a_c_library()?;
         self.enable_stack_traces(Span::NONE);

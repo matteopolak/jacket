@@ -92,10 +92,10 @@ fn compile_time_data_pointers_name_their_targets_in_every_unit() {
         r#"#import "Basic";
 #import "Compiler";
 
-__runtime_info: Runtime_Info #elsewhere;
+folders :: #run get_build_options().import_path;
 
 main :: () {
-    print("%\n", __runtime_info.type_table.count > 0);
+    for folders print("%\n", it.count > 0);
 }
 "#,
     )

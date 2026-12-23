@@ -59,12 +59,13 @@ fn cranelift_places_the_functions_of_a_warm_build_as_the_cold_build() {
 
 /// Programs whose warm build makes their data in another order than the cold build, and has none
 /// of what a `#modify` the cold build ran left behind.
-const DATA_PROGRAMS: [&str; 3] = [
+const DATA_PROGRAMS: [&str; 4] = [
     "examples/basics/main.jai",
     "examples/files/main.jai",
     // Lane procedures of a kept unit and of the program: their vector instructions are put in
     // again by the warm build.
     "tests/compiler/native/vector-ops/main.jai",
+    "tests/compiler/regressions/leak-scan-modify.jai",
 ];
 
 /// Builds each of [`DATA_PROGRAMS`] with `backend` twice over one cache, to the same place, and

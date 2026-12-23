@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crate::fxhash::HashMap;
 use crate::ir;
-use crate::sema::{PackKey, driver, runtime_config};
+use crate::sema::{PackKey, driver, runtime_config, runtime_info};
 use crate::types::TypeId;
 
 /// A constant's type, bytes and relocations: what a constant global is interned by.
@@ -19,6 +19,8 @@ pub struct Output {
     pub(in crate::sema) registered_data_segments: HashMap<ir::GlobalId, u16>,
     /// `__runtime_info`, when the program references it.
     pub(in crate::sema) runtime_info: Option<ir::GlobalId>,
+    /// The table of the program's globals `__runtime_info` points at, once it is filled.
+    pub(in crate::sema) described_data: Option<runtime_info::DescribedData>,
     pub(in crate::sema) runtime_storage_global: Option<ir::GlobalId>,
     pub(in crate::sema) runtime_storage_dependencies: runtime_config::RuntimeStorageDependencies,
     /// String literal globals, deduplicated.

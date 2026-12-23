@@ -5,7 +5,7 @@ use super::{Output, ir};
 /// The functions, globals and foreign symbols the entry points reach, by index.
 pub(super) struct Reachable {
     pub(super) funcs: Vec<bool>,
-    globals: Vec<bool>,
+    pub(super) globals: Vec<bool>,
     foreigns: Vec<bool>,
 }
 
@@ -16,10 +16,12 @@ impl Output {
     /// dropped, a global nothing reaches is emptied (no bytes, no pointers), and a foreign symbol only dropped code used no longer pulls in its library.
     /// Compile-time code may have written a global since (`#no_reset`), so a global's relocations
     /// are followed as they stand. Assembly for the whole module can name any symbol, so a program
-    /// with some keeps everything lowered before `check_unreferenced`.
+    /// with some keeps everything lowered before `check_unreferenced`. The runtime information
+    /// describes every global, which is no use of one.
     pub(super) fn reachable_code(&mut self) -> Option<Reachable> {
         let mark = self.unreferenced_from.take()?;
         let program = &self.program;
+        let described = self.described_data.map(|d| d.records.0 as usize);
         let keep_older = !program.module_asm.is_empty();
         let mut funcs: Vec<bool> = (0..program.funcs.len())
             .map(|i| keep_older && i < mark.funcs)
@@ -59,6 +61,10 @@ impl Output {
 
         while !func_work.is_empty() || !global_work.is_empty() {
             while let Some(g) = global_work.pop() {
+                if described == Some(g) {
+                    continue;
+                }
+
                 for r in &program.globals[g].relocs {
                     match r.target {
                         ir::RelocTarget::Func(f) => {

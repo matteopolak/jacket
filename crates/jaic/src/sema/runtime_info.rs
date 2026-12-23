@@ -8,12 +8,15 @@
 //! global_data_info: *Global_Data_Info; }`, `Global_Data_Info { version_stamp:
 //! u64; segment_info: [] Global_Data_Segment_Info; }`,
 //! `Global_Data_Segment_Info { segment_tag: u16; data: [] u8; }`.
+use std::path::PathBuf;
+
 use scope::{EntityKind, Resolved, ScopeKind};
 
 use super::{
     Arc, Compiler, Diagnostic, EntityId, HashSet, Result, Span, TypeId, Value, ast, ir, scope,
 };
 use crate::diagnostics::Code;
+use crate::fxhash::HashMap;
 use crate::layout::{DataLayout, Member, Packed};
 use crate::sema::Output;
 use crate::sema::TypeState;
@@ -21,6 +24,169 @@ use crate::types::{LayoutState, TypeKind};
 
 const SEGMENT_DATA: u16 = 1;
 const SEGMENT_RDATA: u16 = 2;
+
+/// The tables of `__runtime_info`: of the program's types, and of its globals.
+#[derive(Clone, Copy, Debug)]
+pub(in crate::sema) struct DescribedData {
+    /// The pointers to the type descriptors.
+    types: ir::GlobalId,
+    /// The array of `Global_Data_Segment_Info` records, each with one pointer: to the global it
+    /// describes.
+    pub(super) records: ir::GlobalId,
+    /// The size of one record.
+    stride: u64,
+    /// `Global_Data_Info`, which holds the view of them.
+    header: ir::GlobalId,
+    /// Where in it the view is.
+    view: u64,
+}
+
+/// What [`Compiler::take_described`] takes out of the tables.
+pub(super) struct Described {
+    types: Vec<ir::GlobalId>,
+    /// The record of each global, with the pointer in it.
+    globals: Vec<(ir::GlobalId, ir::Reloc, Vec<u8>)>,
+}
+
+impl Compiler {
+    /// Empties the tables of `__runtime_info`, so that places in them, which depend on what a
+    /// cache spared the compiler, name nothing. `None` when the program has no tables.
+    /// Globals that `live` does not mark, those only compile-time code used, are not in the
+    /// program and are left out for good.
+    pub(super) fn take_described(&mut self, live: &[bool]) -> Option<Described> {
+        let DescribedData {
+            types,
+            records,
+            stride,
+            header,
+            view,
+        } = self.out.described_data?;
+        let layout = self.options.layout();
+        let info = &mut self.out.program.globals[header.0 as usize].init;
+
+        layout.write_view(&mut info[view as usize..], 0, 0);
+
+        let types = std::mem::take(&mut self.out.program.globals[types.0 as usize].relocs)
+            .into_iter()
+            .filter_map(|reloc| match reloc.target {
+                ir::RelocTarget::Global(info) => Some(info),
+                _ => None,
+            })
+            .collect();
+        let table = &mut self.out.program.globals[records.0 as usize];
+        let bytes = std::mem::take(&mut table.init);
+        let mut globals = Vec::new();
+
+        table.size = 0;
+
+        for mut reloc in std::mem::take(&mut table.relocs) {
+            let ir::RelocTarget::Global(global) = reloc.target else {
+                continue;
+            };
+            let at = reloc.offset / stride * stride;
+
+            if live[global.0 as usize] {
+                reloc.offset -= at;
+                globals.push((
+                    global,
+                    reloc,
+                    bytes[at as usize..][..stride as usize].to_vec(),
+                ));
+            }
+        }
+
+        Some(Described {
+            types,
+            globals,
+        })
+    }
+
+    /// Where the type table has `ty`: the types of no declaration first, then the others in the
+    /// order they are declared in, file by file. Not by number, which depends on what a cache
+    /// spared the compiler.
+    fn table_place(&self, ty: TypeId) -> (Option<(PathBuf, u32)>, String) {
+        let declared = self.ty.types.declaration(ty).map(|span| {
+            let source = self.src.sources.get(span.file);
+
+            (source.path.to_path().into_owned(), span.start)
+        });
+
+        (declared, self.ty.types.name(ty))
+    }
+
+    /// Fills the tables of `__runtime_info` again, once the keys of the globals are settled.
+    pub(super) fn describe_program(&mut self, described: Described) {
+        let Some(DescribedData {
+            types,
+            records,
+            stride,
+            header,
+            view,
+        }) = self.out.described_data
+        else {
+            return;
+        };
+        let Described {
+            types: mut infos,
+            mut globals,
+        } = described;
+        let layout = self.options.layout();
+        let described_types: HashMap<ir::GlobalId, TypeId> = self
+            .ty
+            .infos
+            .iter()
+            .map(|(&ty, &info)| (info, ty))
+            .collect();
+        let keys = &self.out.program.global_keys;
+
+        infos.sort_by_cached_key(|&info| {
+            let place = described_types.get(&info).map(|&ty| self.table_place(ty));
+
+            (place, keys[info.0 as usize])
+        });
+
+        let program = &mut self.out.program;
+
+        program.globals[types.0 as usize].relocs = pointers_to(&infos, layout.ptr_bytes());
+
+        // These four are described too, so they need a key that says what they hold before the
+        // globals are put in order, and another once the table is filled.
+        let ours: Vec<ir::GlobalId> = (self.out.runtime_info.into_iter())
+            .chain([header, records, types])
+            .collect();
+
+        program.rekey_globals(&ours);
+        globals.sort_by_key(|&(global, ..)| program.global_keys[global.0 as usize]);
+
+        let count = globals.len() as u64;
+        let table = &mut program.globals[records.0 as usize];
+
+        table.size = count * stride;
+
+        for (i, (_, mut reloc, bytes)) in globals.into_iter().enumerate() {
+            reloc.offset += i as u64 * stride;
+            table.relocs.push(reloc);
+            table.init.extend(bytes);
+        }
+
+        let info = &mut program.globals[header.0 as usize].init;
+
+        layout.write_view(&mut info[view as usize..], count, 0);
+        program.rekey_globals(&ours);
+    }
+}
+
+/// The relocations of an array of pointers to `targets`.
+fn pointers_to(targets: &[ir::GlobalId], pointer: u64) -> Vec<ir::Reloc> {
+    (0..)
+        .zip(targets)
+        .map(|(i, &target)| ir::Reloc {
+            offset: i * pointer,
+            target: ir::RelocTarget::Global(target),
+            addend: 0,
+        })
+        .collect()
+}
 
 /// `Runtime_Info { type_table: [] *Type_Info; global_data_info: *Global_Data_Info; }`.
 fn runtime_info_layout(layout: &DataLayout) -> Packed {
@@ -107,7 +273,7 @@ impl Compiler {
             .map(|(i, g)| (ir::GlobalId(i as u32), g.size, g.read_only))
             .collect();
 
-        let mut types: Vec<(TypeId, ir::GlobalId)> = self
+        let mut infos: Vec<(TypeId, ir::GlobalId)> = self
             .ty
             .infos
             .iter()
@@ -115,17 +281,16 @@ impl Compiler {
             .map(|(&t, &g)| (t, g))
             .collect();
 
-        types.sort_by_key(|&(t, _)| t);
+        infos.sort_by_cached_key(|&(t, _)| (self.table_place(t), t));
+
+        let types: Vec<ir::GlobalId> = infos.into_iter().map(|(_, g)| g).collect();
         let layout = self.options.layout();
         let pointer = layout.ptr_bytes();
-        let table_relocs = (0..types.len())
-            .map(|i| reloc(i as u64 * pointer, types[i].1))
-            .collect();
         let table = self.out.data_global(
             "__runtime_info.type_table",
             types.len() as u64 * pointer,
             vec![0; types.len() * pointer as usize],
-            table_relocs,
+            pointers_to(&types, pointer),
         );
 
         let view = layout.builtins().view;
@@ -174,6 +339,14 @@ impl Compiler {
             gdi,
             vec![reloc(segment_view + view.data, segments)],
         );
+
+        self.out.described_data = Some(DescribedData {
+            types: table,
+            records: segments,
+            stride: segment.size,
+            header: gdi,
+            view: segment_view,
+        });
 
         let record = runtime_info_layout(&layout);
         let mut bytes = vec![0u8; record.size as usize];
