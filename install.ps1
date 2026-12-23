@@ -113,4 +113,5 @@
     }
     if (($env:Path -split ';') -notcontains $current) { $env:Path = "$env:Path;$current" }
     Write-Host 'Try it: jaic hello.jai -interp'
+    Write-Host 'Generating C bindings also needs libclang, LLVM 21 or newer: winget install LLVM.LLVM'
 }

@@ -154,6 +154,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A cross link that misses a standard-library C library says jacket cannot build it.
 - `jacket dep sync` lists every missing tool at once, and Apple errors link to Xcode.
 - A wasm build fails, naming the library, instead of writing a module that cannot load.
+- `jaibindgen` and `generate_bindings` use this machine's libclang; releases no longer ship one.
 - macOS programs and compile-time code open system frameworks by their relative paths. (#116, @diimdeep)
 - A build script that exits after a failed program no longer hides that program's errors in the editor.
 - A fix preview cuts a long line around the change, as diagnostics cut source lines.

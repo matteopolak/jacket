@@ -43,8 +43,9 @@ let
   llvmPackages = llvmPackages_23;
   toolchain = callPackage ./toolchain.nix { inherit rustToolchain; };
   sharedLibrary = stdenv.hostPlatform.extensions.sharedLibrary;
-  # An LLVM install as jacket and the generator's build script read one: clang, its builtin
-  # headers, libclang and llvm-nm under one prefix. Used while building only.
+  # An LLVM install as jacket and the generator read one: clang, its builtin headers, libclang
+  # and llvm-nm under one prefix. A dependency of the package: the wrappers name it for the
+  # generator's libclang only, so a user's own LLVM still links their programs.
   sdk = runCommand "jaic-llvm-sdk" { } ''
     mkdir -p $out/bin $out/include $out/lib/clang
     ln -s ${llvmPackages.clang}/bin/clang $out/bin/clang
@@ -166,8 +167,9 @@ stdenv.mkDerivation {
 
     makeWrapper $dir/jaic $out/bin/jaic \
       ${lib.optionalString stdenv.hostPlatform.isDarwin "--set-default JAIC_LINKER ${stdenv.cc}/bin/cc"} \
+      --set-default JACKET_LIBCLANG_PREFIX ${sdk} \
       --suffix PATH : ${toolPath}
-    makeWrapper $dir/jacket $out/bin/jacket
+    makeWrapper $dir/jacket $out/bin/jacket --set-default JACKET_LIBCLANG_PREFIX ${sdk}
     makeWrapper $dir/jailsp $out/bin/jailsp
     makeWrapper $dir/jailint $out/bin/jailint
     runHook postInstall
@@ -196,6 +198,7 @@ stdenv.mkDerivation {
     popd
     # A shipped library is used with no generator, download or cache.
     test -x $out/libexec/jaic/jaibindgen
+    $out/libexec/jaic/jaibindgen --help | grep -q libclang
     mkdir $work/shipped && pushd $work/shipped
     printf '[package]\nname = "shipped"\n' > jacket.toml
     printf '#import "Basic";\n#import "Extensions/Bindings/LZ4";\nmain :: () { print("%%\\n", to_string(LZ4_versionString())); }\n' > main.jai

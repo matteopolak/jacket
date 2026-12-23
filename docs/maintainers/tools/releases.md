@@ -49,7 +49,7 @@ A packaged binary finds its stdlib through `jaic::default_stdlib_dir`: `JAIC_STD
 
 ### Bindings
 
-`Bindings_Generator`'s `generate_bindings` needs at run time: the `generator_platform` helper (in `native-libs/<platform>/` on every platform), libclang (shipped on Linux and Windows; on macOS `jaic` uses the one in the developer folder `xcode-select` selects (`crates/jaic-toolchain/src/apple.rs`), since a Mac running it has Xcode and shipping libclang would double the archive; no other Xcode is searched, and when the selected folder has none the load fails with a note to run `xcode-select -s` or set `DEVELOPER_DIR`), and a C compiler plus `llvm-nm` from `PATH`. Failures name the library and every directory searched. A checkout builds developer copies with `tools/native_libs/ci_native_deps.sh developer`.
+`Bindings_Generator`'s `generate_bindings` needs at run time: the `generator_platform` helper (in `native-libs/<platform>/` on every platform), the machine's own [libclang](../../tools/recipes.md#libclang), and a C compiler plus `llvm-nm` from `PATH`. No archive holds a libclang: the helper finds and loads it, and says how to install one. Failures name the library and every directory searched. A checkout builds developer copies with `tools/native_libs/ci_native_deps.sh developer`.
 
 ### PGO and BOLT
 

@@ -31,6 +31,10 @@ nix develop                                              # a shell to build Jack
 
 The Nix package is laid out like the archives but lacks the bundled native libraries, which are built from pinned sources that need the network. Libraries your program links come from the Nix store or the system. A program built by the Nix `jaic` uses the store's glibc, so it won't run on a system without Nix.
 
+## libclang
+
+No install holds libclang. Building a library at a version or for a target the release does not ship built, and calling `generate_bindings`, load the machine's own, LLVM 21 or newer; [library recipes](recipes.md#libclang) has where each system keeps it and how to install it. The Nix package depends on one. Everything else runs without it.
+
 ## Updating
 
 For an install made from the archives, `jacket upgrade` replaces it with the newest release. Homebrew, Scoop, Nix and the editor plugins update what they installed, and `jacket upgrade` tells you which command to use ([upgrading](jacket.md#upgrading), [update notice](update-notice.md)).

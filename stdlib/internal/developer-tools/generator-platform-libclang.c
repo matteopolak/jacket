@@ -116,10 +116,11 @@ static const char *gp_install_note(void) {
 /* The library to load into `path`, and the folder it is in into `folder`. */
 static void gp_locate(char *folder, char *path) {
     char clang[GP_PATH], what[3 * GP_PATH], note[GP_PATH];
-    const char *variables[] = {"LLVM_SYS_231_PREFIX", "LLVM_PREFIX"};
+    /* The last is for a package that depends on a libclang: it is read for nothing else. */
+    const char *variables[] = {"LLVM_SYS_231_PREFIX", "LLVM_PREFIX", "JACKET_LIBCLANG_PREFIX"};
 
     /* An install the user named replaces the place looked in. */
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < 3; i++) {
         const char *prefix = gp_getenv(variables[i]);
         if (!prefix) continue;
 #if defined(_WIN32)

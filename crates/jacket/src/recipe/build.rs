@@ -130,11 +130,11 @@ impl Resolved {
 
 /// The LLVM install the user named for libclang, with the variable that named it.
 fn configured_llvm() -> Result<Option<(PathBuf, &'static str)>, String> {
-    use jacket_config::env::{LLVM_PREFIX, LLVM_SYS_PREFIX};
+    use jacket_config::env::{LIBCLANG_PREFIX, LLVM_PREFIX, LLVM_SYS_PREFIX};
 
     jacket_config::llvm::check_configured()?;
 
-    Ok([&LLVM_SYS_PREFIX, &LLVM_PREFIX]
+    Ok([&LLVM_SYS_PREFIX, &LLVM_PREFIX, &LIBCLANG_PREFIX]
         .into_iter()
         .find_map(|var| {
             var.non_empty()

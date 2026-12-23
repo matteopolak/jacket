@@ -44,6 +44,15 @@ class Jacket < Formula
     bin.install_symlink libexec/"jacket", libexec/"jaic", libexec/"jailsp", libexec/"jailint", libexec/"jaifmt"
   end
 
+  # jaibindgen and generate_bindings load the machine's libclang, which on macOS is Xcode's and no formula's.
+  def caveats
+    <<~EOS
+      Building a library at another version or for another target, and generate_bindings, need libclang of
+      LLVM 21 or newer. macOS: `xcode-select --install`. Linux: your distribution's clang and libclang-dev,
+      or `brew install llvm` and LLVM_PREFIX="$(brew --prefix llvm)". Everything else runs without it.
+    EOS
+  end
+
   test do
     (testpath/"hello.jai").write <<~JAI
       #import "Basic";

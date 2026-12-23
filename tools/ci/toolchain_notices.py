@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Write the licences of the C and C++ libraries a release archive carries from its toolchain.
 
-`libjaic_backend` links LLVM and zstd statically, and `native-libs/` holds libclang and LLVM's
-libraries. Each licence is read from its upstream repository at a release tag and checked against
+`libjaic_backend` links LLVM and zstd statically. Each licence is read from its upstream repository at a release tag and checked against
 a recorded hash, into `<out>/<project>/`.
 
     python3 tools/ci/toolchain_notices.py --out jacket-linux-x64/licenses

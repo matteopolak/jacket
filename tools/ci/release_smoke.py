@@ -365,6 +365,18 @@ def shipped(bin_dir: Path) -> None:
                 print(f"{program.name}: ok", flush=True)
 
 
+def shipped_libclang(root: Path) -> list[str]:
+    """The files of an unpacked archive that are a libclang, which no archive holds.
+
+    >>> with tempfile.TemporaryDirectory() as work:
+    ...     _ = [(Path(work) / name).write_bytes(b"") for name in ("libclang.so", "libclang_rt.a")]
+    ...     shipped_libclang(Path(work))
+    ['libclang.so']
+    """
+    return sorted(str(file.relative_to(root)) for file in root.rglob("*")
+                  if re.match(r"libclang(-\d+)?\.(so|dylib|dll|lib)", file.name))
+
+
 def archive(path: Path) -> None:
     """The checks of a release archive that no earlier step made: it unpacks, and what is inside works."""
     with tempfile.TemporaryDirectory(prefix="archive-") as work:
@@ -372,6 +384,8 @@ def archive(path: Path) -> None:
         absent = missing_licences(root)
         if absent:
             raise SystemExit("the archive lacks: " + ", ".join(absent))
+        if found := shipped_libclang(root):
+            raise SystemExit("the archive ships a libclang: " + ", ".join(found))
         project(root)
         shipped(root)
 
@@ -481,10 +495,16 @@ def bindings(bin_dir: Path) -> None:
     shared = {"Darwin": "dylib", "Windows": "dll"}.get(platform.system(), "so")
     flag = "-dynamiclib" if platform.system() == "Darwin" else "-shared"
 
-    def generate(work: Path, extra: str = "") -> subprocess.CompletedProcess:
+    # The generator loads the machine's libclang. Where the LLVM jaic was built with has none (macOS x64), the
+    # one of the environment the release's generator is built in stands for it.
+    environment = dict(os.environ)
+    if sdk := environment.get("DEVELOPER_TOOLS_LLVM_PREFIX"):
+        environment = {k: v for k, v in environment.items() if not k.startswith("LLVM_SYS_")} | {"LLVM_PREFIX": sdk}
+
+    def generate(work: Path, extra: str = "", env: dict | None = None) -> subprocess.CompletedProcess:
         (work / "build.jai").write_text(BUILD.replace("EXTRA", extra), encoding="utf-8")
         (work / "add.jai").unlink(missing_ok=True)
-        return run([jaic, "-interp", "build.jai"], cwd=work)
+        return run([jaic, "-interp", "build.jai"], cwd=work, env=env or environment)
 
     with tempfile.TemporaryDirectory(prefix="bindings-") as work:
         work = Path(work)
@@ -521,6 +541,15 @@ def bindings(bin_dir: Path) -> None:
         if result.returncode == 0 or "unknown type name 'class'" not in text:
             raise SystemExit(f"an explicit -x c must keep the header C ({result.returncode}):\n{text}")
         print("generate_bindings, explicit -x c: stays C")
+
+        empty = work / "no-llvm"
+        (empty / "bin").mkdir(parents=True)
+        without = {k: v for k, v in environment.items() if not k.startswith("LLVM_SYS_")} | {"LLVM_PREFIX": str(empty)}
+        result = generate(work, env=without)
+        text = result.stdout + result.stderr
+        if result.returncode == 0 or "libclang of LLVM 21 or newer" not in text:
+            raise SystemExit(f"without libclang, generate_bindings must say what to install ({result.returncode}):\n{text}")
+        print("generate_bindings, no libclang: says what to install")
 
 
 def hover(jailsp: Path, source: Path, env) -> None:
