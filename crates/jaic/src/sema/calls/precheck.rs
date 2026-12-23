@@ -191,7 +191,7 @@ impl Compiler {
         discard: &[bool],
         hints: &[Option<TypeId>],
     ) -> Result<Vec<CallArg>> {
-        let mut out = Vec::new();
+        let mut out = Vec::with_capacity(args.len());
 
         for (i, a) in args.iter().enumerate() {
             let op = if is_deferred(&a.value)

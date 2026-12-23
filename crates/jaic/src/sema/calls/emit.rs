@@ -43,7 +43,7 @@ impl Compiler {
 
         if lifetime_call && let Some(record) = &mut f.lifetimes {
             use crate::ide::lifetimes::{LifetimeArgument, LifetimeOperand};
-            let mut mapped = Vec::new();
+            let mut mapped = Vec::with_capacity(args.len());
 
             for (formal, slot) in c.slots.iter().enumerate() {
                 let indices: &[usize] = match slot {
@@ -203,7 +203,8 @@ impl Compiler {
             return self.emit_intrinsic(f, proc, (&sig, &header), &c.slots, args, span);
         }
 
-        let mut values = Vec::new();
+        // The context, the arguments and an address for each result that needs one.
+        let mut values = Vec::with_capacity(1 + sig.params.len() + sig.returns.len());
 
         if sig.has_context {
             let Some(ctx) = f.current_context() else {
@@ -276,7 +277,7 @@ impl Compiler {
         }
 
         // Out-pointers for memory-class results, before any variadic argument.
-        let mut outs = Vec::new();
+        let mut outs = Vec::with_capacity(sig.returns.len());
 
         let mut free = self.result_registers();
 
@@ -333,10 +334,8 @@ impl Compiler {
         outs: Vec<Option<ir::Val>>,
         callables: &[Option<Arc<ProcTypeParams>>],
     ) -> Operand {
-        let mut values = Vec::new();
         let mut regs = results;
-
-        for (i, &rt) in returns.iter().enumerate() {
+        let mut values = returns.iter().enumerate().map(|(i, &rt)| {
             let v = match outs[i] {
                 // An aggregate's value is its address; a scalar past the result registers is
                 // read back from where the callee wrote it.
@@ -349,19 +348,17 @@ impl Compiler {
                 None => regs.next().unwrap(),
             };
 
-            values.push(
-                Operand::Value {
-                    ty: rt,
-                    val: v,
-                }
-                .with_callable(callables.get(i).cloned().flatten()),
-            );
-        }
+            Operand::Value {
+                ty: rt,
+                val: v,
+            }
+            .with_callable(callables.get(i).cloned().flatten())
+        });
 
         match values.len() {
             0 => Operand::Void,
-            1 => values.remove(0),
-            _ => Operand::Multi(values),
+            1 => values.next().expect("one result"),
+            _ => Operand::Multi(values.collect()),
         }
     }
 

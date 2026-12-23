@@ -21,13 +21,18 @@ impl Compiler {
                 format!("{} is not a procedure type", self.ty.types.name(ty)),
             );
         };
-        let mut params = Vec::new();
+        let count = p.params.len() + usize::from(!p.no_context);
+        let mut params = Vec::with_capacity(count);
 
         if !p.no_context {
             params.push(Ty::Ptr);
         }
 
         let mut c_abi = ir::CAbi::default();
+
+        c_abi.params.reserve_exact(count);
+        c_abi.extend.reserve_exact(count);
+
         // Targets whose C ABI has the caller widen a narrow integer argument need to know how.
         let extends = p.c_call && self.options.cpu.caller_extends_integers();
 

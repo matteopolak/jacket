@@ -43,6 +43,12 @@ pub(super) fn c_vararg_promote(
 pub(super) fn poly_names(expr: &ast::Expr) -> Vec<Sym> {
     let mut out = Vec::new();
 
+    collect_poly_names(expr, &mut out);
+    out
+}
+
+/// Adds the [`poly_names`] of `expr` to `out`.
+fn collect_poly_names(expr: &ast::Expr, out: &mut Vec<Sym>) {
     fn walk(e: &ast::Expr, out: &mut Vec<Sym>) {
         match &e.kind {
             E::PolyVar {
@@ -79,8 +85,7 @@ pub(super) fn poly_names(expr: &ast::Expr) -> Vec<Sym> {
         }
     }
 
-    walk(expr, &mut out);
-    out
+    walk(expr, out);
 }
 
 /// Concrete type names and constructors constrain a pattern; binder names do not. A member of a
@@ -120,7 +125,7 @@ pub(in crate::sema) fn header_poly_names(header: &ast::ProcHeader) -> Vec<Sym> {
         .filter_map(|p| p.ty.as_ref())
         .chain(header.returns.iter().filter_map(|r| r.ty.as_ref()))
     {
-        names.extend(poly_names(t));
+        collect_poly_names(t, &mut names);
     }
 
     names
@@ -130,6 +135,10 @@ pub(in crate::sema) fn header_poly_names(header: &ast::ProcHeader) -> Vec<Sym> {
 /// rather than taking any type (`$T`).
 pub(in crate::sema) fn header_shapes_polymorphs(header: &ast::ProcHeader) -> bool {
     let variables = header_poly_names(header);
+
+    if variables.is_empty() {
+        return false;
+    }
 
     header
         .params

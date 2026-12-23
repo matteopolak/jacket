@@ -720,7 +720,7 @@ impl Compiler {
                 return Ok(Operand::Procs(procs.to_vec()));
             }
 
-            let mut procs = Vec::new();
+            let mut procs = Vec::with_capacity(ids.len());
 
             for &id in ids {
                 match self.resolve_entity(id)? {
