@@ -8,6 +8,7 @@ use crate::ide::Recorder;
 use crate::sema::Compiler;
 use crate::sema::procs::BodyState;
 use crate::sema::value::ProcId;
+use crate::source::FileId;
 use crate::source::{SourceFile, Span};
 
 /// Why a body could not be replaced in place; the caller checks the whole program instead.
@@ -47,6 +48,9 @@ pub struct Replaced {
     /// an instance was made or taken back, so the facts of other bodies changed with it. What was
     /// classified or answered from the compile before cannot be spliced with the new body's.
     pub reaches_beyond: bool,
+    /// The source the new body is read as. Checking a body can load files before the source is
+    /// added, so it is not the next one there was.
+    pub segment: FileId,
 }
 
 impl Refused {
@@ -262,7 +266,10 @@ impl Compiler {
 
         reaches_beyond |= self.ide_note_never_returns();
         let Some(ide) = self.ed.facts_mut() else {
-            return Ok(Replaced::default());
+            return Ok(Replaced {
+                segment: seg,
+                ..Replaced::default()
+            });
         };
 
         // An error in the new text can belong to a declaration the body asked for, which failed
@@ -283,6 +290,7 @@ impl Compiler {
                 .collect(),
             taken_back,
             reaches_beyond,
+            segment: seg,
         })
     }
 

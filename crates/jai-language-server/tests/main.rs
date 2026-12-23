@@ -308,6 +308,8 @@ mod reindex_scope;
 mod related_documents;
 #[path = "rename.rs"]
 mod rename;
+#[path = "replaced_declaration_segment.rs"]
+mod replaced_declaration_segment;
 #[path = "replay.rs"]
 mod replay;
 #[path = "resilience.rs"]

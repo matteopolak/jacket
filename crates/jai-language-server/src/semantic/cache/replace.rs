@@ -72,7 +72,6 @@ impl Cache {
             entry.answer_from(program);
         }
 
-        let segment = FileId(entry.compiler.src.sources.len() as u32);
         // Cut off half way, the body would stay half checked in a compile that is kept.
         let replaced = match jaic::interrupt::shielded(|| {
             entry
@@ -90,7 +89,7 @@ impl Cache {
             }
         };
 
-        edits.map.replace(block_now, growth, segment);
+        edits.map.replace(block_now, growth, replaced.segment);
         edits.text = new_text;
         entry.edits.set(edits);
         let mut taken_back = replaced.taken_back;
@@ -193,7 +192,6 @@ impl Cache {
             entry.answer_from(program);
         }
 
-        let segment = FileId(entry.compiler.src.sources.len() as u32);
         let replaced = jaic::interrupt::shielded(|| match after {
             Some(after) => {
                 entry
@@ -230,7 +228,9 @@ impl Cache {
             .clone()
             .unwrap_or((block, block_now.0..block_now.1));
 
-        edits.map.replace((now.start, now.end), growth, segment);
+        edits
+            .map
+            .replace((now.start, now.end), growth, replaced.segment);
 
         // What a pasted declaration was taken out of reads as the text the compile has again.
         let checked = entry.compiler.src.sources.get(edits.file).text.clone();

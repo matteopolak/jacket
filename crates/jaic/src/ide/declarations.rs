@@ -153,6 +153,9 @@ pub struct DeclarationsEdited {
     /// file or segment) and the range of the text now, narrower than the one asked for when the
     /// declarations at its ends stayed as they were.
     pub placed: Option<(Span, std::ops::Range<usize>)>,
+    /// The source the new text is read as, for a call that replaced declarations. Loads made
+    /// while the edit was looked at can come before it, so it is not the next one there was.
+    pub segment: FileId,
     /// The names the edit declared or took away.
     pub names: Vec<String>,
     /// Every one of them is a procedure or a constant that is not a type, and nothing was made
@@ -1229,6 +1232,7 @@ impl Compiler {
         // A body that stopped at a syntax error reports that error too.
         edited.errors.extend(syntax_errors);
         edited.placed = Some((block, range));
+        edited.segment = segment;
         edited.names = self.ide_names_touched(&edits).1;
         edited.plain = edited.redeclared == 0
             && found.iter().all(|&id| {
