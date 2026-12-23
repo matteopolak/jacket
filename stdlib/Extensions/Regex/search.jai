@@ -101,6 +101,7 @@ find_span :: (engine: *Engine, text: string, start: int, earliest := false) -> s
     if !gave_up {
         if end < 0 return -1, -1;
         if earliest return -1, end;
+        if program.anchored return start, end; // nothing before `start` to search backward through
         if engine.fixed_length >= 0 return end - engine.fixed_length, end;
 
         s, gave_up_backward := dfa_find_start(*engine.backward, text, start, end);
