@@ -10,7 +10,8 @@ use jaic_toolchain::linker::{find_linker, find_sanitizer_driver};
 
 use super::link_options;
 use super::linker::{
-    check_sanitizer_target, library_args, link_failure, linker_not_run, pdb_args, render_link_arg,
+    check_sanitizer_target, library_args, link_failure, linker_not_run, pdb_args, remove_old_pdb,
+    render_link_arg,
 };
 use super::options::Sanitize;
 use super::toolchain::{command, lookup};
@@ -364,6 +365,7 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
             "-Wl,"
         };
 
+        remove_old_pdb(output)?;
         cmd.args(pdb_args(output).iter().map(|a| format!("{prefix}{a}")));
 
         // The debugger visualizers go into the PDB, where Visual Studio, WinDbg and cdb load them

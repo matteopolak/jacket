@@ -109,6 +109,20 @@ pub(super) fn pdb_args(output: &Path) -> [String; 4] {
     ]
 }
 
+/// Removes the PDB of an earlier build. `link.exe` adds to one that is there: the file grows with
+/// every build, and it counts the builds in the PDB and in the executable, so two builds of one
+/// program would differ.
+pub(super) fn remove_old_pdb(output: &Path) -> Result<(), String> {
+    let pdb = pdb_path(output);
+
+    match std::fs::remove_file(&pdb) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            Err(format!("could not replace `{}`: {e}", pdb.display()))
+        }
+        _ => Ok(()),
+    }
+}
+
 /// The PDB beside `output`: its `.exe` or `.dll` swapped for `.pdb`, or `.pdb` appended to any
 /// other name, so `21.3_alloc` and `21.4_arena` do not share `21.pdb`.
 fn pdb_path(output: &Path) -> PathBuf {
