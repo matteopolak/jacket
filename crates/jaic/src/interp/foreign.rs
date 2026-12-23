@@ -221,11 +221,21 @@ impl Interp {
     }
 
     /// Resolves the native address of foreign procedure `id`, loading the libraries the program
-    /// requires first. A found address is cached.
+    /// requires first. A found address is cached. Compile-time code calling into the C library
+    /// (every `malloc`) needs none of them: a module for another system may require one this
+    /// host does not have, and its own `#assert` should be what says so.
     pub fn foreign_addr(&mut self, program: &Program, id: ForeignId) -> Res<u64> {
         // A required library may register classes/constructors without supplying
         // the symbol being requested. Include libraries added since an earlier lookup.
-        self.load_required_libraries(program)?;
+        let into_c_library = program.foreigns[id.0 as usize].library.is_some_and(|l| {
+            let library = &program.libraries[l];
+
+            native::is_c_library(&library.name, library.system)
+        });
+
+        if !(self.compile_time && into_c_library) {
+            self.load_required_libraries(program)?;
+        }
 
         if let Some(&a) = self.foreign_addrs.get(id.0 as usize)
             && a != 0

@@ -268,6 +268,11 @@ fn catalogue_programs_run_or_reject_as_recorded() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let cases: &[(&str, &[&str], Expect)] = &[
         (
+            "rejections/assert-after-compile-time-malloc.jai",
+            &[],
+            Reject("#assert failed: the program's own assert"),
+        ),
+        (
             "rejections/codex-get-pointer.jai",
             &[],
             Reject("no overload of `get` matches"),

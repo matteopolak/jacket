@@ -125,6 +125,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A wasm build fails, naming the library, instead of writing a module that cannot load.
 - A build script that exits after a failed program no longer hides that program's errors in the editor.
 - A fix preview cuts a long line around the change, as diagnostics cut source lines.
+- Importing a module for another system reports its `#assert`, not a library compile-time `malloc` could not load.
 - A `#run` integer and a literal take the same type in either order, in operators, arrays and `$T`.
 - Error messages cut a very long source line down to the part around the mistake.
 - On Windows, environment variables set while the program runs are read back.
