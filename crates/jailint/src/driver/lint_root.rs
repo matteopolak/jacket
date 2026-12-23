@@ -142,8 +142,11 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
             error = Some(diagnostic.message.clone());
         }
 
+        // A cross build's source table also holds the copies its `#run,host` compiler loaded,
+        // which this compiler knows nothing about.
         let files = (0..compiler.src.sources.len() as u32)
             .map(jaic::source::FileId)
+            .filter(|&f| compiler.src.file_info(f).is_some())
             .filter_map(|f| {
                 let file = compiler.src.sources.get(f).path.as_file()?;
                 let path = canon.get_or_insert_with(file, canonical);
