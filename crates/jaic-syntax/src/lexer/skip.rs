@@ -208,11 +208,15 @@ impl<'a> Scan<'a> {
                 b => {
                     let (len, p) = match_punct(&src[at..])?;
 
-                    // `1.{` is the number `1.` and a brace: leave it to the lexer.
-                    if b == b'.'
-                        && matches!(p, P::DotBrace | P::DotBracket)
-                        && ends_number(&src[..at])
-                    {
+                    // `1.{` is the number `1.` and a brace: leave it to the lexer. A scan that does
+                    // not stop at the `.` meets the brace.
+                    let dot = match (b, p) {
+                        (b'.', P::DotBrace | P::DotBracket) => Some(at),
+                        (b'{' | b'[', _) if src[..at].ends_with(b".") => Some(at - 1),
+                        _ => None,
+                    };
+
+                    if dot.is_some_and(|dot| ends_number(&src[..dot])) {
                         return None;
                     }
 
@@ -394,6 +398,9 @@ pub(crate) fn skip_body(src: &[u8], from: usize, reject: &[&str]) -> Option<Body
 /// the `.` of `.{` and `.[`), strings, notes, comments and directives.
 static VALUE_STOPS: [bool; 256] = stops(b"(){}[];,.\"@/#");
 
+/// Bytes a value scan stops at inside brackets, where a `;`, a `,` and a `.` end nothing.
+static NESTED_STOPS: [bool; 256] = stops(b"(){}[]\"@/#");
+
 /// Where the value after a `::` is, when it is one a parse can leave for later.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ValueEnd {
@@ -523,7 +530,13 @@ fn value_end(
     let mut scan = Scan::new(src, from);
 
     loop {
-        match scan.next(&VALUE_STOPS)? {
+        let stops = if depth == 0 {
+            &VALUE_STOPS
+        } else {
+            &NESTED_STOPS
+        };
+
+        match scan.next(stops)? {
             Hit::End | Hit::HereString => return None,
             Hit::Note if depth == 0 => return None,
             Hit::Note => {}

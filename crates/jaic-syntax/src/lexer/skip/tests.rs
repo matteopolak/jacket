@@ -427,3 +427,31 @@ fn a_line_ends_at_its_first_newline_wherever_that_is() {
         }
     }
 }
+
+/// A value scan stops at fewer bytes inside brackets than outside them, and finds the same end.
+#[test]
+fn what_brackets_hold_does_not_end_a_value() {
+    for (text, value) in [
+        ("f(a, b; c.d);", Some("f(a, b; c.d)")),
+        (
+            "g(.{1, 2}, .[3; 4], x.[5]);",
+            Some("g(.{1, 2}, .[3; 4], x.[5])"),
+        ),
+        ("h(\";)\", /* ; ) */ 1);", Some("h(\";)\", /* ; ) */ 1)")),
+        ("(a.b).c + d[e.f, 2];", Some("(a.b).c + d[e.f, 2]")),
+        (
+            "T.{a = 1.5, b = V4.{1, 2}};",
+            Some("T.{a = 1.5, b = V4.{1, 2}}"),
+        ),
+        // The number `1.` and a brace.
+        ("f(1.{2});", None),
+        ("f(1.[2]);", None),
+        ("1.{2};", None),
+        ("a, b;", None),
+        ("f(a));", None),
+    ] {
+        let end = value_end(text.as_bytes(), 0, 0, false, &[], &[]).map(|(end, _)| end);
+
+        assert_eq!(end.map(|end| &text[..end]), value, "{text}");
+    }
+}
