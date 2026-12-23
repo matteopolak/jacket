@@ -18,6 +18,9 @@
 //! `[lint.portability]`, so the findings are the same on every machine. A `#run` that fails does
 //! not hide the ones after it, and the workspaces a failed build made are checked too. Off by
 //! default.
+//!
+//! A failed `#run` that gives a constant (`X :: #run f();`) ends its compile, so the constants
+//! after it are not checked.
 use std::sync::Arc;
 
 use jaic::interp::portability::{CallSite, Machine, UnportableCall};

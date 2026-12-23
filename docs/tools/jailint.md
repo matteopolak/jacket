@@ -691,7 +691,7 @@ An empty statement in a block, a `case`, a procedure body or at the top level of
 A statement-level call of a `@Locks` procedure with an argument (`lock(*state.mutex);`) at the top level of a procedure body, followed by a path that reaches a `return` or the end of the body without an `@Unlocks` call on the same first argument or a `defer` of one.
 
 ### unportable_run
-A plain `#run` that makes a call some machine building the program cannot make, such as starting a process: in a cross build it describes the target, and the compiler answers only some of the target's calls on another system. The finding names the call and the machines, with a note for each call on the way. Calls under an `#if` or a branch the target does not take, and `#run,host`, are not reported. A `#run` that fails does not hide the ones after it, and the workspaces a failed build made are checked too.
+A plain `#run` that makes a call some machine building the program cannot make, such as starting a process: in a cross build it describes the target, and the compiler answers only some of the target's calls on another system. The finding names the call and the machines, with a note for each call on the way. Calls under an `#if` or a branch the target does not take, and `#run,host`, are not reported. A `#run` that fails does not hide the ones after it, and the workspaces a failed build made are checked too. It cannot see past a failed `#run` that gives a constant (`X :: #run f();`): that ends the compile, so later constants are not checked until it is fixed.
 
 `#run,host` describes and uses the build machine, so it works everywhere. It changes the result only when the code reads `OS`, `CPU` and the like; the finding says so.
 
