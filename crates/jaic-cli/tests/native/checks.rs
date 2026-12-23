@@ -15,7 +15,6 @@ fn arithmetic_overflow_checks() {
 
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn arithmetic_overflow_checks_with_direct() {
     arithmetic_overflow_checks_with(&["-backend", "direct"]);
 }
@@ -401,7 +400,6 @@ fn failed_checks_say_what_and_where() {
 
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn failed_checks_say_what_and_where_with_direct() {
     failed_checks_say_what_and_where_with(&["-backend", "direct"]);
 }
@@ -509,7 +507,6 @@ fn null_checks_skipped_after_a_check_still_catch_changes() {
 
 /// The same with our own code generator, which writes unoptimized code only.
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn null_checks_skipped_after_a_check_still_catch_changes_with_direct() {
     null_checks_with(&[("direct", &["-backend", "direct"])]);
 }

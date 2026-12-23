@@ -202,7 +202,6 @@ fn corpus_runs_natively_with_cranelift() {
 
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn corpus_runs_natively_with_direct() {
     corpus_runs_natively_with("native-corpus-direct", &["-backend", "direct"]);
 }
@@ -623,14 +622,12 @@ fn compiler_and_abi_regressions_run_natively_with_cranelift() {
 
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn compiler_and_abi_regressions_run_natively_with_direct() {
     regressions_run_natively_with("native-stdlib-tests-direct", &["-backend", "direct"]);
 }
 
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn examples_run_the_same_with_direct() {
     examples_run_the_same_with("direct");
 }
@@ -827,6 +824,7 @@ fn asm_sha_instructions_run_where_the_processor_has_them() {
     for (name, args) in [
         ("llvm", &[][..]),
         ("cranelift", &["-backend", "cranelift"][..]),
+        ("direct", &["-backend", "direct"][..]),
     ] {
         let output = build_and_run_with(&source, &dir, name, args).unwrap();
         let stdout = String::from_utf8_lossy(&output.stdout);

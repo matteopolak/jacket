@@ -124,7 +124,6 @@ fn llvm_writes_a_warm_build_as_the_cold_build() {
 }
 
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn direct_writes_a_warm_build_as_the_cold_build() {
     cold_and_warm_write_the_same_bytes("direct");
 }

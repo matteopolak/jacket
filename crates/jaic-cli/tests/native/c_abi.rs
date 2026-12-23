@@ -1285,13 +1285,8 @@ fn c_long_double() {
     assert!(soft == hard, "soft-float x87 differs from the hardware");
 }
 
-/// Build each `(name, expected)` program in `dir` with our own code generator on x86-64 Linux,
-/// and check what it prints (`crates/jaic-direct/src/lib.rs`).
+/// Build each `(name, expected)` program in `dir` with our own code generator and check what it prints (`crates/jaic-direct/src/lib.rs`).
 fn direct_runs(dir: &Path, programs: &[(&str, &str)]) {
-    if !cfg!(all(target_os = "linux", target_arch = "x86_64")) {
-        return;
-    }
-
     for &(name, expected) in programs {
         let source = dir.join(format!("{name}.jai"));
         let output = build_and_run_with(
@@ -1326,14 +1321,12 @@ fn c_variadic_calls() {
     );
 
     // Our own code generator (crates/jaic-direct/src/lib.rs).
-    if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
-        let output =
-            build_and_run_with(&source, &dir, "varargs-direct", &["-backend", "direct"]).unwrap();
+    let output =
+        build_and_run_with(&source, &dir, "varargs-direct", &["-backend", "direct"]).unwrap();
 
-        assert_eq!(
-            String::from_utf8_lossy(&output.stdout),
-            "ok\n",
-            "with direct"
-        );
-    }
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout).replace('\r', ""),
+        "ok\n",
+        "with direct"
+    );
 }
