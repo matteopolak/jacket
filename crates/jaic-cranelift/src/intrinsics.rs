@@ -295,13 +295,9 @@ impl Cx<'_, '_> {
                     .ins()
                     .icmp(IntCC::UnsignedGreaterThanOrEqual, index, count);
 
-                self.trap_if(out, CheckReason::Bounds, index, count)?;
+                let signed = known.is_none_or(|n| (n as i64) < 0).then_some(count);
 
-                if known.is_none_or(|n| (n as i64) < 0) {
-                    let negative = self.b.ins().icmp_imm_s(IntCC::SignedLessThan, count, 0);
-
-                    self.trap_if(negative, CheckReason::Bounds, index, count)?;
-                }
+                self.trap_if_either(out, signed, CheckReason::Bounds, index, count)?;
 
                 vec![]
             }

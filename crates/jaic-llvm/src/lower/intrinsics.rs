@@ -441,8 +441,7 @@ impl<'ctx> Backend<'ctx, '_> {
                     // optimizer.
                     let out = b.build_int_compare(IntPredicate::UGE, index, count, "")?;
 
-                    self.trap_if(st, out, reason, index, count)?;
-                    self.trap_if(st, negative(count)?, reason, index, count)?;
+                    self.trap_if_either(st, out, Some(&|| negative(count)), reason, index, count)?;
                 } else {
                     // A negative count clamps to zero, which no index is below: one branch, and
                     // the optimizer can still move the limit out of a loop.

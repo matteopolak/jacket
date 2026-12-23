@@ -2,6 +2,7 @@
 use inkwell::IntPredicate;
 use inkwell::attributes::{Attribute, AttributeLoc};
 use inkwell::basic_block::BasicBlock;
+use inkwell::builder::BuilderError;
 use inkwell::intrinsics::Intrinsic as LlvmIntrinsic;
 use inkwell::module::Linkage;
 use inkwell::types::{BasicTypeEnum, FunctionType};
@@ -301,9 +302,32 @@ impl<'ctx> Backend<'ctx, '_> {
         a: IntValue<'ctx>,
         b: IntValue<'ctx>,
     ) -> R<()> {
-        let (trap, cont) = self.check_blocks(st);
+        self.trap_if_either(st, cond, None, reason, a, b)
+    }
+
+    /// [`Self::trap_if`] for two conditions that fail alike: `cond`, then the one `second` makes,
+    /// each with its own branch to the one failure block.
+    pub(super) fn trap_if_either(
+        &self,
+        st: &FnState<'ctx>,
+        cond: IntValue<'ctx>,
+        second: Option<&dyn Fn() -> Result<IntValue<'ctx>, BuilderError>>,
+        reason: jaic::ir::CheckReason,
+        a: IntValue<'ctx>,
+        b: IntValue<'ctx>,
+    ) -> R<()> {
+        let (trap, mut cont) = self.check_blocks(st);
 
         self.builder.build_conditional_branch(cond, trap, cont)?;
+
+        if let Some(second) = second {
+            self.builder.position_at_end(cont);
+            let cond = second()?;
+
+            cont = self.ctx.insert_basic_block_after(cont, "cont");
+            self.builder.build_conditional_branch(cond, trap, cont)?;
+        }
+
         self.builder.position_at_end(trap);
         let fatal = self.ctx.i8_type().const_int(1, false);
 

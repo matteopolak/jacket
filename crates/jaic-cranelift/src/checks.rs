@@ -108,9 +108,31 @@ impl Cx<'_, '_> {
         a: Value,
         b: Value,
     ) -> R<()> {
-        let (fail, cont) = self.check_blocks();
+        self.trap_if_either(cond, None, reason, a, b)
+    }
+
+    /// [`Self::trap_if`], which also fails when `negative` is less than zero: a second branch to
+    /// the one failure block.
+    pub(crate) fn trap_if_either(
+        &mut self,
+        cond: Value,
+        negative: Option<Value>,
+        reason: CheckReason,
+        a: Value,
+        b: Value,
+    ) -> R<()> {
+        let (fail, mut cont) = self.check_blocks();
 
         self.b.ins().brif(cond, fail, &[], cont, &[]);
+
+        if let Some(value) = negative {
+            self.b.switch_to_block(cont);
+            let less = self.b.ins().icmp_imm_s(IntCC::SignedLessThan, value, 0);
+
+            cont = self.b.create_block();
+            self.b.ins().brif(less, fail, &[], cont, &[]);
+        }
+
         self.b.switch_to_block(fail);
         let fatal = self.b.ins().iconst(types::I8, 1);
 
