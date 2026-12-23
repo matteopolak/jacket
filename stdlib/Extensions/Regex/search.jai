@@ -122,6 +122,35 @@ fixed_length :: (program: *Program) -> int {
     return length_from(program, lengths, program.start);
 }
 
+// The leftmost match at or after `start` and its captures, with newly allocated slots.
+first_captures :: (engine: *Engine, text: string, start: int) -> Regex_Captures, bool {
+    program := *engine.program;
+
+    // An anchored one-pass pattern needs one walk over the text, and no DFA.
+    if start == 0 && program.anchored && engine.onepass.ok && program.slot_count <= PREFIX_SLOTS {
+        slots, stopped: [PREFIX_SLOTS] int = ---;
+        found: [] int = .{ program.slot_count, slots.data };
+
+        if !onepass_prefix(*engine.onepass, text, found, .{ program.slot_count, stopped.data }) return .{}, false;
+
+        caps: Regex_Captures;
+        caps.text = text;
+        caps.names = program.names;
+        caps.slots = NewArray(program.slot_count, int, initialize = false);
+        memcpy(caps.slots.data, found.data, found.count * size_of(int));
+
+        return caps, true;
+    }
+
+    s, e := find_span(engine, text, start);
+    if e < 0 return .{}, false;
+
+    return captures_of(engine, text, s, e), true;
+}
+
+// Slots `first_captures` can hold on the stack; patterns with more groups take the general way.
+PREFIX_SLOTS :: 64;
+
 // The captures of the match at `s..e` of `text`, with newly allocated slots.
 captures_of :: (engine: *Engine, text: string, s: int, e: int) -> Regex_Captures {
     caps: Regex_Captures;

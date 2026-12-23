@@ -339,9 +339,7 @@ find_all :: (re: *Regex, text: string) -> [..] Regex_Match {
 // Regex.free(*re);
 // ```
 captures :: (re: *Regex, text: string, start := 0) -> Regex_Captures, bool {
-    s, e := find_span(re.engine, text, start);
-    if e < 0 return .{}, false;
-    return captures_of(re.engine, text, s, e), true;
+    return first_captures(re.engine, text, start);
 }
 
 // [captures] for every match, as [find_all] finds them. Free each element's `slots` and then the

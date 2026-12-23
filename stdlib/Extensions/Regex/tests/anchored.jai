@@ -68,9 +68,33 @@ first_match :: (re: *Regex.Regex, text: string) -> string {
     return tprint("find %-% captures %", match.start, match.end, describe(caps));
 }
 
+// Patterns where the match can stop in one place and then go on: what was captured at the last
+// place it could stop has to come back when going on leads nowhere.
+STOPS :: string.["(a)(?:b(c)d)?", "(?:(a)b)*", "(a+)(?:x(b+))*", "((?:ab)+)", "(a)*?b", "a(b)??", "(\\d+)(?:\\.(\\d+))?$"];
+
 main :: () {
     failures := 0;
     compared := 0;
+
+    for body: STOPS {
+        anchored, error := Regex.compile(tprint("^%", body));
+        reference, reference_error := Regex.compile(tprint("q??^%", body));
+
+        assert(error.kind == .NONE && reference_error.kind == .NONE, "%", body);
+
+        for text: string.["", "a", "ab", "abc", "abcd", "abab", "aba", "aaxbbxa", "aaxbx", "ababa", "aab", "12", "12.", "12.5", "12.x"] {
+            got := first_match(*anchored, text);
+            want := first_match(*reference, text);
+
+            if got != want {
+                failures += 1;
+                print("FAIL: ^% in `%`\n    want %\n    got  %\n", body, text, want, got);
+            }
+        }
+
+        Regex.free(*anchored);
+        Regex.free(*reference);
+    }
 
     for 1..PATTERNS {
         builder: String_Builder;
