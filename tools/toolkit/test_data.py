@@ -91,7 +91,9 @@ The pinned-downloads cache (`.github/actions/pinned-downloads-cache`) keeps `~/.
 
 from __future__ import annotations
 
+import shutil
 import tarfile
+import tempfile
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -102,7 +104,7 @@ from toolkit.repo import ROOT
 
 FILE = ROOT / "tools" / "test-data.toml"
 
-__all__ = ["FILE", "Source", "archive", "entries", "raw_url", "repo_file", "source", "tree_files"]
+__all__ = ["FILE", "Source", "archive", "entries", "raw_url", "repo_file", "source", "tree_files", "unpack"]
 
 
 @dataclass(frozen=True)
@@ -180,6 +182,19 @@ def archive(name: str) -> Path:
         partial.write_bytes(fetch(url, timeout=600))
         partial.replace(path)
     return path
+
+
+def unpack(name: str, destination: Path) -> Path:
+    """Replace `destination` with the files of entry `name`'s archive, without its single top folder."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=destination.name + "-extract-", dir=destination.parent) as fresh:
+        with tarfile.open(archive(name)) as tar:
+            tar.extractall(fresh, filter="data")
+        [top] = Path(fresh).iterdir()
+        if destination.exists():
+            shutil.rmtree(destination)
+        shutil.move(str(top), destination)
+    return destination
 
 
 def tree_files(name: str) -> dict[str, bytes]:

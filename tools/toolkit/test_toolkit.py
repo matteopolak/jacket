@@ -15,7 +15,7 @@ import json
 import tarfile
 import zipfile
 
-from toolkit import download, llvm
+from toolkit import download, llvm, test_data
 from toolkit.lsp import FrameDecoder, FrameError, encode
 from toolkit.cli import add_jaic_argument, default_jaic
 from toolkit.hashing import sha256_bytes, sha256_file
@@ -541,6 +541,21 @@ class PinnedArchive(unittest.TestCase):
         cache.write_bytes(b"corrupt")
         with self.assertRaises(SystemExit):
             download.pinned_archive("https://example.invalid/p.tar.gz", sha256_bytes(data), "pkg-1", self.dest, cache=cache)
+
+
+class UnpackedEntry(unittest.TestCase):
+    def test_the_archives_top_folder_becomes_the_destination(self):
+        with tempfile.TemporaryDirectory() as folder:
+            packed = Path(folder) / "a.tar.gz"
+            with tarfile.open(packed, "w:gz") as tar:
+                member = tarfile.TarInfo("repo-abc/lib/one.txt")
+                member.size = 3
+                tar.addfile(member, io.BytesIO(b"one"))
+            destination = Path(folder) / "out" / "repo"
+            with mock.patch.object(test_data, "archive", lambda name: packed):
+                for _ in range(2):  # a second call replaces what the first left
+                    self.assertEqual(test_data.unpack("x", destination), destination)
+            self.assertEqual((destination / "lib" / "one.txt").read_bytes(), b"one")
 
 
 class RequireTool(unittest.TestCase):

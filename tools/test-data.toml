@@ -153,9 +153,10 @@ follow = false
 license = "PostgreSQL"
 
 [perl-ipc-run]
-url = "https://cpan.metacpan.org/authors/id/T/TO/TODDR/IPC-Run-20231003.0.tar.gz"
-sha256 = "eb25bbdf5913d291797ef1bfe998f15130b455d3ed02aacde6856f0b25e4fe57"
-version = "20231003.0"
+repo = "toddr/IPC-Run"
+commit = "ad56c3b5f5a211d32bbb8ac29f180d707ee58c1b"
+tag = "20231003.0"
+follow = false
 license = "Artistic-1.0-Perl OR GPL-1.0-or-later"
 
 [websockets]
@@ -336,10 +337,9 @@ follow = false
 license = "Apache-2.0"
 
 [jsoncpp]
-url = "https://github.com/open-source-parsers/jsoncpp/archive/refs/tags/1.9.6.tar.gz"
-sha256 = "f93b6dd7ce796b13d02c108bc9f79812245a82e577581c4c9aabe57075c90ea2"
-version = "1.9.6"
-root = "jsoncpp-1.9.6"
+repo = "open-source-parsers/jsoncpp"
+commit = "89e2973c754a9c02a49974d839779b151e95afd6"
+tag = "1.9.6"
 follow = false
 license = "MIT"
 

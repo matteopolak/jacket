@@ -84,6 +84,8 @@ class PinnedAddresses(unittest.TestCase):
                 path = urllib.parse.urlsplit(entry.url).path.lower()
                 self.assertFalse(path.endswith((".htm", ".html", ".php")) or "latest" in path.split("/"),
                                  f"[{name}] {entry.url}")
+                # GitHub generates these on demand and does not promise their bytes: pin `repo` and `commit`.
+                self.assertNotIn("/archive/refs/", path, f"[{name}] {entry.url}")
 
 
 if __name__ == "__main__":

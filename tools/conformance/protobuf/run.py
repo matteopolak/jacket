@@ -35,12 +35,12 @@ from toolkit.cli import add_jaic_argument
 from toolkit.download import pinned_archive
 from toolkit.repo import stdlib_env
 from toolkit.sandboxed import run_sandboxed
-from toolkit.test_data import source
+from toolkit.test_data import source, unpack
 
 HERE = Path(__file__).resolve().parent
 FAILURE_LIST = HERE / "failure_list.txt"
 
-# The pins are in tools/test-data.toml: name here, `root` there is the folder inside the archive.
+# The pins are in tools/test-data.toml: name here; a `url` entry's `root` there is the folder inside the archive.
 SOURCES = {"protobuf": "protobuf-conformance", "abseil": "abseil-cpp", "jsoncpp": "jsoncpp"}
 PROTOBUF = source("protobuf-conformance").get("version")
 
@@ -54,10 +54,15 @@ def fetch_sources(cache: Path) -> dict[str, Path]:
     folders = {}
     for name, entry in SOURCES.items():
         pin = source(entry)
-        root = pin.get("root")
-        folder = cache / root
-        if not folder.is_dir():
-            pinned_archive(pin.url, pin.sha256, root, folder, cache=cache / f"{root}.tar.gz")
+        if pin.repo:
+            folder = cache / f"{entry}-{pin.commit}"
+            if not folder.is_dir():
+                unpack(entry, folder)
+        else:
+            root = pin.get("root")
+            folder = cache / root
+            if not folder.is_dir():
+                pinned_archive(pin.url, pin.sha256, root, folder, cache=cache / f"{root}.tar.gz")
         folders[name] = folder
     return folders
 

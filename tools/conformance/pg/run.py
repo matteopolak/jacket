@@ -24,7 +24,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tarfile
 from pathlib import Path
 
 
@@ -32,8 +31,7 @@ sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parent
 from fetch import VERSIONS, fetch, major_of
 from repo_output import output_dir, shared_output_dir
 from toolkit.cli import add_jaic_argument
-from toolkit.test_data import archive as test_archive
-from toolkit.test_data import source
+from toolkit.test_data import source, unpack
 from toolkit.host import brew_prefix
 from toolkit.process import NEW_GROUP, kill_tree
 from toolkit.repo import ROOT
@@ -89,7 +87,7 @@ TAP_SKIPS = {
 
 TAP_TIMEOUT = 900  # seconds for one TAP file
 
-IPC_RUN_VERSION = "IPC-Run-" + source("perl-ipc-run").get("version")
+IPC_RUN_VERSION = "IPC-Run-" + source("perl-ipc-run").get("tag")
 
 
 def pg_config(binary: str, flag: str) -> str:
@@ -221,7 +219,7 @@ def parse_results(path: Path) -> dict[str, bool]:
 
 def ipc_run_lib() -> Path | None:
     """A directory to put on PERL5LIB for IPC::Run, or None when perl has it already. It is
-    downloaded from CPAN (pinned by digest) when missing: macOS ships without it."""
+    downloaded from its repository (pinned by commit) when missing: macOS ships without it."""
     if subprocess.run(["perl", "-MIPC::Run", "-e", "1"], capture_output=True).returncode == 0:
         return None
 
@@ -230,19 +228,7 @@ def ipc_run_lib() -> Path | None:
     if (target / ".complete").exists():
         return lib
 
-    archive = test_archive("perl-ipc-run")
-    if target.exists():
-        shutil.rmtree(target)
-    target.mkdir(parents=True)
-
-    prefix = f"{IPC_RUN_VERSION}/lib/"
-    with tarfile.open(archive, "r:gz") as tar:
-        members = []
-        for member in tar.getmembers():
-            if member.name.startswith(prefix):
-                member.name = member.name[len(IPC_RUN_VERSION) + 1:]
-                members.append(member)
-        tar.extractall(target, members=members, filter="data")
+    unpack("perl-ipc-run", target)
 
     (target / ".complete").write_text("", newline="\n", encoding="utf-8")
     return lib
