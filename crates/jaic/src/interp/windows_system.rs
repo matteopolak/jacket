@@ -9,7 +9,9 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use super::foreign::SystemCall;
+use super::processors;
 use super::sandbox::guest::{fill, read_uint, write_uint};
+use super::windows_memory::VirtualMemory;
 
 /// A call's result, and the last error it leaves when it fails.
 pub(super) struct Answer {
@@ -122,10 +124,33 @@ fn variable(name: u64, utf16: bool) -> u64 {
 /// Answer `symbol`, or `None` when it is not one of these calls. Runs inside
 /// `guest::with_memory`.
 pub(super) fn answer(symbol: &str, args: &[u64]) -> Option<Answer> {
+    const ERROR_INSUFFICIENT_BUFFER: u32 = 122;
+
     let arg = |i: usize| args.get(i).copied().unwrap_or(0);
 
     match SystemCall::from_name(symbol)? {
         SystemCall::InitCriticalSection => done(1),
+        SystemCall::SystemInfo => {
+            let processors = processors::count();
+
+            VirtualMemory::system_info(arg(0));
+            // `dwActiveProcessorMask` and `dwNumberOfProcessors`, of this process's group.
+            write_uint(arg(0) + 24, 8, u64::MAX >> (64 - processors.min(64)));
+            write_uint(arg(0) + 32, 4, processors.min(64));
+            done(0)
+        }
+        // Only `RelationProcessorCore`.
+        SystemCall::ProcessorCores if arg(0) as u32 == 0 => {
+            if processors::core_records(arg(1), arg(2)) {
+                done(1)
+            } else {
+                Some(Answer {
+                    value: 0,
+                    error: Some(ERROR_INSUFFICIENT_BUFFER),
+                })
+            }
+        }
+        SystemCall::ProcessorCores => None,
         SystemCall::Sleep => {
             std::thread::sleep(Duration::from_millis(arg(0) as u32 as u64));
             done(0)

@@ -231,6 +231,8 @@ mod posix;
 mod probe;
 mod proc_addr;
 mod process;
+#[cfg(any(unix, windows))]
+mod processors;
 pub mod profile;
 mod read_only;
 mod rets;

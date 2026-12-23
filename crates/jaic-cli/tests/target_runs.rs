@@ -33,6 +33,12 @@ fn posix_synchronisation() {
     run_for("sync.jai", &["linux", "macos", "android"]);
 }
 
+/// The machine's own processors, whichever way the target's system names them.
+#[test]
+fn processor_counts() {
+    run_for("processors.jai", &["linux", "macos", "android", "windows"]);
+}
+
 /// A Windows host answers only part of a POSIX target's calls, so these run on Linux and macOS.
 #[cfg(unix)]
 mod posix {

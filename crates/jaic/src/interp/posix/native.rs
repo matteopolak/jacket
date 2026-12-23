@@ -24,6 +24,7 @@ use crate::interp::Window;
 use crate::interp::errno::{EBADF, EINVAL};
 use crate::interp::foreign::SyncFn;
 use crate::interp::globals::ZeroedBlock;
+use crate::interp::processors;
 use crate::interp::sandbox::guest::{read_u8, read_uint, write_bytes, write_uint};
 
 /// A procedure answered here, by the name the program's C library gives it.
@@ -42,6 +43,7 @@ pub(in crate::interp) enum PosixFn {
     Strerror,
     Syscall,
     Sysconf,
+    SysctlByName,
     Time(TimeFn),
     Signal(SignalFn),
     Process(ProcessFn),
@@ -70,6 +72,7 @@ impl PosixFn {
             "strerror" => PosixFn::Strerror,
             "syscall" => PosixFn::Syscall,
             "sysconf" => PosixFn::Sysconf,
+            "sysctlbyname" => PosixFn::SysctlByName,
             _ => {
                 return TimeFn::from_name(name)
                     .map(PosixFn::Time)
@@ -245,6 +248,10 @@ impl NativePosix {
                 // SAFETY: `sysconf` reads only its number argument.
                 unsafe { host_sysconf(name as i32) as u64 }
             }
+            PosixFn::SysctlByName => match processors::sysctl(args)? {
+                Ok(()) => 0,
+                Err(code) => self.fail(libraries, libraries.host.errno(code)),
+            },
             PosixFn::Syscall => {
                 let rest = args.get(1..).unwrap_or_default();
                 let rest_arg = |i: usize| rest.get(i).copied().unwrap_or(0);

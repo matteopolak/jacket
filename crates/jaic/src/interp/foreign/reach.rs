@@ -288,6 +288,7 @@ const POSIX_ANSWERED: &[&str] = &[
     "strerror",
     "syscall",
     "sysconf",
+    "sysctlbyname",
     // Clocks.
     "clock_gettime",
     "__clock_gettime64",
@@ -433,6 +434,7 @@ call_table! {
     Protect = "mprotect",
     Entropy = "getentropy",
     SystemSetting = "sysconf",
+    ProcessorSetting = "sysctlbyname",
 }
 
 call_table! {
@@ -494,6 +496,8 @@ call_table! {
     ConsoleAttribute = "SetConsoleTextAttribute",
     Variable = "getenv",
     WideVariable = "_wgetenv",
+    SystemInfo = "GetSystemInfo",
+    ProcessorCores = "GetLogicalProcessorInformationEx",
 }
 
 call_table! {

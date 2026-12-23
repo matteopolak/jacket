@@ -25,6 +25,7 @@ use crate::interp::foreign::SyncFn;
 use crate::interp::foreign::reach::{FileCall, HostCall};
 use crate::interp::globals::ZeroedBlock;
 use crate::interp::posix::{CLOCKS, PosixAbi, records};
+use crate::interp::processors;
 use crate::interp::rets::Rets;
 use crate::interp::sandbox::guest::{self, fill, read_u8, read_uint, write_uint};
 use crate::interp::sandbox::host_path;
@@ -464,10 +465,12 @@ impl HostState {
             HostCall::SystemSetting => match abi.sysconf_label(arg(0) as i32) {
                 // Every CPU Windows runs on has pages of this size.
                 Some("PAGESIZE") => 4096,
-                Some("NPROCESSORS_CONF" | "NPROCESSORS_ONLN") => {
-                    std::thread::available_parallelism().map_or(1, |count| count.get() as u64)
-                }
+                Some("NPROCESSORS_CONF" | "NPROCESSORS_ONLN") => processors::count(),
                 _ => return self.fail(abi, window, EINVAL),
+            },
+            HostCall::ProcessorSetting => match processors::sysctl(args)? {
+                Ok(()) => 0,
+                Err(code) => return self.fail(abi, window, code),
             },
             HostCall::SetVariable | HostCall::UnsetVariable => {
                 let name = c_string(arg(0));
