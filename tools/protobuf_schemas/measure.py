@@ -48,8 +48,7 @@ round_trip :: ($T: Type, name: string) {
     }
     copy, decode_error := Proto.decode(T, bytes);
     if decode_error.kind != .NONE print("% decode: %\\n", name, decode_error.kind);
-    Proto.free(*copy);
-    Proto.free(*decode_error);
+    Proto.free_protobuf(*copy);
     free(bytes.data);
 }
 
