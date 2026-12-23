@@ -65,6 +65,31 @@ rest, error = Io.read_all(source);
 Io.with_deadline(2000, #code { count, error = Io.read(source, buffer); });   // .TIMED_OUT
 ```
 
+`write` takes a `[] u8` or a `string`. A bare `.{ count, data }` could be either, so write its type, `([] u8).{ count, data }` or `string.{ count, data }`:
+
+```jai
+#import "Basic";
+Io :: #import "Extensions/Io";
+
+main :: () {
+    Io.io_run(() {
+        near, far := Io.make_pipe();
+        defer Io.close(near);
+        defer Io.close(far);
+
+        text := "hello, world";
+        Io.write(near, string.{ 5, text.data });
+        buffer: [16] u8;
+        count, _ := Io.read(far, buffer);
+        print("%\n", string.{ count, buffer.data });
+    });
+}
+```
+
+```text
+hello
+```
+
 `open_stream_file(path)` opens a terminal, FIFO or `/dev/stdin` for non-blocking reads from the current position, so a fiber can wait for a line without stalling others. It's POSIX only (`.UNSUPPORTED` on Windows) and the descriptor stays non-blocking while open, so nothing else should read it meanwhile; closing a duplicated stdin restores its flags.
 
 `with_deadline` limits every IO call and `sleep` in its block, the earlier one winning when they nest, and an expired deadline fails a call before it starts. The body is a `#code` argument, so assign to variables declared before it and don't `return` inside. Blocking channel, wait group, mutex and `Condition` operations return `.TIMED_OUT` when their budget expires, though one that's ready completes without waiting. `cancel(fiber)` ends the fiber's current IO with `.CANCELED` and fails later IO the same way, `with_grace(ms, #code {...})` runs cleanup after a deadline or cancel with its own limit, a cancel arriving meanwhile applying when the outermost grace ends, and a `notify_one` or `notify_all` with no waiter is lost, so loop on your own state. A budget too large for the scheduler's nanosecond clock saturates rather than wrapping.
