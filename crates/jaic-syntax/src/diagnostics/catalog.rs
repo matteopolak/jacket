@@ -255,6 +255,8 @@ catalog! {
             "an assignment used as a value, as in `a = b = 5` or `f((x = 1))`",
             explain = "An assignment is a statement and has no value, so it cannot stand on the right of another assignment or declaration, or inside an expression. Assign on a line of its own, then use the variable.",
             example = "a = b = 5;          // error\nb = 5;\na = b;";
+        ForeignPolymorphic = "foreign-polymorphic", Error,
+            "a `#foreign` procedure with polymorphic parameters";
         SpreadNotVariadic = "spread-not-variadic", Error,
             "`..` on an argument for a parameter that is not variadic";
         RemoveUnsupported = "remove-unsupported", Error,

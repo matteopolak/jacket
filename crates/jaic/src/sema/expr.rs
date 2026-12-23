@@ -864,6 +864,8 @@ impl Compiler {
                 } else {
                     let p = self.new_source_proc(name, lit.clone(), scope, span);
 
+                    self.check_foreign_not_poly(p, lit, span)?;
+
                     self.pr.anonymous_procs.insert((key, scope), p);
                     p
                 };

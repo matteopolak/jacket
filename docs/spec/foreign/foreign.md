@@ -20,7 +20,7 @@ The `#library` directive, like `load` and `run`, is legal only at top level. Usi
 
 ### Declaring foreign procedures
 
-A procedure declaration can end with `#foreign` followed by a foreign library name, and such a procedure is foreign. A procedure declared with `#foreign` can be implemented in C. A procedure can name a system library declared with `#foreign_system_library` as its foreign library. When a call to a foreign procedure fails, the compiler identifies the call as a foreign procedure call and reports the procedure involved.[5][6][7][8]
+A procedure declaration can end with `#foreign` followed by a foreign library name, and such a procedure is foreign. A procedure declared with `#foreign` can be implemented in C. A procedure can name a system library declared with `#foreign_system_library` as its foreign library. When a call to a foreign procedure fails, the compiler identifies the call as a foreign procedure call and reports the procedure involved.[5][6][7][8] A foreign procedure cannot be polymorphic: the library has one procedure of the name, with one signature.
 
 ## C calls
 

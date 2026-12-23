@@ -4,6 +4,7 @@ use crate::diagnostics::Code;
 use crate::ide::{Owner, Recorder};
 use crate::lang_items::PreludeType;
 use crate::sema::SourceState;
+use crate::sema::err_help;
 use crate::sema::lower::Operand;
 use crate::sema::scope::{EntityKind, Resolved, ScopeKind};
 use crate::sema::{
@@ -57,6 +58,26 @@ impl Compiler {
         }
 
         id
+    }
+
+    /// A library has one procedure of a name, with one signature, so `p` declared `#foreign`
+    /// cannot be polymorphic.
+    pub(in crate::sema) fn check_foreign_not_poly(
+        &self,
+        p: ProcId,
+        lit: &ast::ProcLit,
+        span: Span,
+    ) -> Result<()> {
+        if lit.header.foreign.is_some() && self.proc(p).is_poly {
+            return err_help(
+                Code::ForeignPolymorphic,
+                span,
+                "a `#foreign` procedure cannot be polymorphic",
+                "declare one with concrete types, and call it from a polymorphic procedure",
+            );
+        }
+
+        Ok(())
     }
 
     /// `new_proc` for a procedure written in source. `x: $Name`, where `Name` already names

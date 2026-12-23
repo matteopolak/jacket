@@ -4619,6 +4619,20 @@
         "check": "`if` has no body",
         "code": "if-without-body"
       }
+    },
+    {
+      "id": "foreign-polymorphic",
+      "source": "negative/foreign-polymorphic.jai",
+      "sha256": "d44790c074dfa4d120a895046b6a96ec98a92135cdc4a29e7fd28c840e0bbee9",
+      "suite": "negative",
+      "feature": "a `#foreign` procedure is one symbol",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "a `#foreign` procedure cannot be polymorphic",
+        "code": "foreign-polymorphic"
+      }
     }
   ]
 }

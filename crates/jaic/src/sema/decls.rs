@@ -512,6 +512,8 @@ impl Compiler {
             ast::ExprKind::Proc(lit) => {
                 let proc = self.new_source_proc(name, lit.clone(), scope, value.span);
 
+                self.check_foreign_not_poly(proc, lit, value.span)?;
+
                 if !decl.notes.is_empty() {
                     self.pr.proc_decl_notes.insert(proc, decl.notes.to_vec());
                 }
