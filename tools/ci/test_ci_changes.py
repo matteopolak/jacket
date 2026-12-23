@@ -482,6 +482,15 @@ class Matching(unittest.TestCase):
 class JobSelection(unittest.TestCase):
     ALL = {area: True for area in ci_changes.input_areas()} | {"code": True}
 
+    def test_a_page_only_change_runs_just_the_leg_that_runs_the_pages(self):
+        self.assertTrue(ci_changes.pages_only(["docs/extensions/toml.md", "docs/tools/cli.md"]))
+        self.assertFalse(ci_changes.pages_only(["docs/extensions/toml.md", "stdlib/Basic/module.jai"]))
+        self.assertFalse(ci_changes.pages_only(["docs/tools/cli.md"]))
+        self.assertFalse(ci_changes.pages_only(None))
+        jobs, legs = ci_changes.pages_selection(["docs", "test", "sanitizers", "stdlib-runtime"])
+        self.assertEqual(jobs, ["docs", "test"])
+        self.assertEqual([leg["part"] for leg in legs], ["jai"])
+
     def test_every_area_has_a_job_and_every_job_a_known_area(self):
         areas = set(ci_changes.input_areas()) | {"code"}
         self.assertEqual({a for a in ci_changes.JOBS.values() if a}, areas)

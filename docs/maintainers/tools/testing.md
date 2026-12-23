@@ -156,6 +156,14 @@ python3 tools/portable/build_portable.py data
 
 The accept, drain and watch fibers and every HTTP/2 connection of an `Extensions/Http` server count until their last reference goes. A change to that accounting needs tests where callbacks finish after shutdown has begun, not only a wait for the listener to close.
 
+## Extension page programs
+
+`tools/ci/check_extension_programs.py` builds and runs every `jai` block of `docs/extensions/*.md` and compares what it prints with the `text` block after it, so a page can't drift from its module. `jai no_run` blocks are type-checked only, `jai fragment` blocks are skipped, and any other fence word is an error. `tools/run_tests.py` runs it on Linux through `test_check_extension_programs.py`; the GPU programs run when `JACKET_GPU` is set.
+
+```sh
+cargo build -p jaic-cli && python3 tools/ci/check_extension_programs.py docs/extensions/hash-map.md
+```
+
 ## Stdlib target check
 
 Type-checks every stdlib module for every target, including code nothing calls (dead-code elimination would hide a type error in `#if OS == .MACOS` code). It runs `jaic -check -no_dce -os <os> -cpu <cpu>` for linux, macos, windows and android on x64 and arm64, and wasm. The first error of each failure must equal `tests/compiler/stdlib-targets.txt` exactly.

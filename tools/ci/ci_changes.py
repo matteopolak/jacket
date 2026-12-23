@@ -51,6 +51,7 @@ Hand-written policy in `ci_changes.py`:
 | `MANUAL_ONLY` | `images-ui-intel` and `image-conformance` run only when explicitly named in a manual `jobs=` request. |
 | `OWN_PATHS_ONLY` | `bindings` does not run for a workflow edit. |
 | `PROSE`, `READ_BY_TESTS` | Docs-only changes skip the code jobs, except docs a test reads. Checkout policies are code inputs even under `docs/`. |
+| `PAGES` | A change to the extension pages and no other code runs only the `test` leg `jai`, whose policy tests build and run their programs. |
 
 ## Splitting work across jobs
 
@@ -492,7 +493,9 @@ NARROW = {
 
 # Prose no build or test reads. Jailint's rules test reads its doc.
 PROSE = ["docs/**", "*.md", ".github/*.md"]
-READ_BY_TESTS = ["docs/tools/jailint.md"]
+READ_BY_TESTS = ["docs/tools/jailint.md", "docs/extensions/*.md"]
+# The extension pages' programs are run by one leg's policy tests (tools/ci/check_extension_programs.py).
+PAGES = ["docs/extensions/*.md"]
 
 
 # What a change must be for the stdlib's `jacket test` runs to narrow to the tests it can affect
@@ -583,6 +586,21 @@ def code_changed(files):
     return any(checkout.match(f) or not prose.match(f) or read.match(f) for f in files)
 
 
+def pages_only(files):
+    """Whether the code changed only in the extension pages, so that only the leg that runs them is needed."""
+    if files is None:
+        return False
+    pages = compile_patterns(PAGES)
+    return any(pages.match(f) for f in files) and not code_changed([f for f in files if not pages.match(f)])
+
+
+def pages_selection(jobs):
+    """`jobs` without the code jobs that don't run the extension pages' programs, and the `test` legs that do."""
+    kept = [job for job in jobs if JOBS[job] != "code" or job == "test"]
+    legs = [leg for leg in test_matrix(False) if leg["part"] == "jai"]
+    return kept, legs
+
+
 def push_base(tested, before, head):
     """The commit a push is diffed against: the branch's last commit whose CI passed (`tested`)
     when it is an ancestor of `head`, else the commit before the push. A newer push cancels a
@@ -666,22 +684,25 @@ def main():
         # Policy, not inputs: the Windows jobs run on pushes to main and staging and on manual runs.
         results["windows"] = False
     lines = [f"{area}={str(value).lower()}" for area, value in results.items()]
-    lines.append("jobs=" + json.dumps(selected_jobs(results, env.get("JOBS", ""))))
+    jobs, pages_legs = selected_jobs(results, env.get("JOBS", "")), None
+    if pages_only(files):
+        jobs, pages_legs = pages_selection(jobs)
+    lines.append("jobs=" + json.dumps(jobs))
     full = event == "schedule" or (
         event == "workflow_dispatch" and env.get("TIER", "full") != "fast"
     )
     lines.append(f"full={str(full).lower()}")
     lines.append("stdlib_changed=" + stdlib_changed(files, env))
-    lines.append("test_matrix=" + json.dumps(test_matrix(full)))
+    lines.append("test_matrix=" + json.dumps(pages_legs or test_matrix(full)))
     lines.append("stdlib_matrix=" + json.dumps(stdlib_matrix(full)))
-    runtime = "stdlib-runtime" in selected_jobs(results, env.get("JOBS", ""))
+    runtime = "stdlib-runtime" in jobs
     lines.append("stdlib_platforms=" + json.dumps(stdlib_platforms(full) if runtime else []))
-    macos_asan = "sanitizers-macos" in selected_jobs(results, env.get("JOBS", ""))
+    macos_asan = "sanitizers-macos" in jobs
     lines.append("direct_matrix=" + json.dumps(direct_matrix(full)))
     lines.append("direct_default_matrix=" + json.dumps(direct_default_matrix(full)))
     lines.append("sanitizer_matrix=" + json.dumps(sanitizer_matrix(full, macos_asan)))
     lines.append("windows_stdlib_matrix=" + json.dumps(windows_stdlib_matrix(full)))
-    windows_stdlib = "windows-stdlib" in selected_jobs(results, env.get("JOBS", ""))
+    windows_stdlib = "windows-stdlib" in jobs
     lines.append("windows_stdlib_builds=" + json.dumps(windows_stdlib_builds(full) if windows_stdlib else []))
     lines.append("windows_native_matrix=" + json.dumps(windows_native_matrix(full)))
     lines.append("windows_cross_matrix=" + json.dumps(windows_cross_matrix(full)))

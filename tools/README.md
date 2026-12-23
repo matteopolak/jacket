@@ -82,10 +82,12 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 
 | Script | What it does | Called by |
 | --- | --- | --- |
+| `build_generator.py` | Compile the bindings generator, `jaibindgen`, which jacket runs to write a recipe's declarations. | tools |
 | `fetch_wgpu_native.py` | Download the pinned wgpu-native release into target/native-libs/<os>-<arch>/. | CI, tools |
 | `generator/comment_survey.py` | Counts the comment styles of the C headers the bindings are generated from. | - |
 | `generator/generate.py` | Generate stdlib binding modules from pinned C headers with Bindings_Generator. | CI, tools |
 | `prepare_sdl_python_tests.py` | Prepare hash-pinned public C header inputs and explicit SDL test scratch. | CI, tools |
+| `recipe_tests.py` | Test library recipes against their upstream releases: fetch, check the hash, generate, check the record layouts, | CI, tools |
 | `run_webgpu_native.py` | Run the native WebGPU tests: `headless` and `window` (stdlib/Extensions/WebGPU/tests/driven), `ui-images` | CI |
 | `sources.py` | The upstream sources the generated bindings are read from: check them for newer releases, bump them, fetch them. | tools |
 | `webgpu_gen.py` | Generate what the browser playground needs of the WebGPU bindings, from webgpu-headers' machine-readable spec. | - |
@@ -109,6 +111,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_ci_sources.py` | Check literal Rust includes against public checkout inputs before compiling. | tools |
 | `check_dependency_age.py` | Fail closed for every registry dependency, including existing lock entries. | CI, tools |
 | `check_diagnostics_covered.py` | Fail when a compiler diagnostic code has no test that expects it. | CI, tools |
+| `check_extension_programs.py` | Compile the programs on the extension pages and compare what they print with what the pages say. | - |
 | `check_foreign_declarations.py` | Fail when a `.jai` file under `stdlib/` declares a foreign symbol, or copies a C declaration, by hand. | tools |
 | `check_format_free.py` | Fail when a format module declares a public `free` overload. | tools |
 | `check_glibc_floor.py` | Fail when a packaged Linux executable or library needs a newer glibc than the release floor. | CI |

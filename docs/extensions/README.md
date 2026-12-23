@@ -2,7 +2,7 @@
 
 `stdlib/Extensions/` holds the modules that only Jacket has, imported with the `Extensions/` prefix, and [organization](organization.md) says how they're laid out:
 
-```jai
+```jai fragment
 #import "Extensions/Uuid";
 #import "Extensions/WebGPU";
 ```
