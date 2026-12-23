@@ -1,4 +1,4 @@
-// CRC-32, CRC-32C, Adler-32, FNV-1a and xxHash (32- and 64-bit). None of these resists an attacker; they catch accidents
+// CRC-32, CRC-32C, CRC-64, Adler-32, FNV-1a and xxHash (32- and 64-bit). None of these resists an attacker; they catch accidents
 // and spread keys.
 
 #scope_module
@@ -53,6 +53,65 @@ crc_update :: (value: u32, tables: *[2048] u32, data: [] u8) -> u32 #no_abc {
 
     while at < count {
         crc = tables.*[(crc ^ p[at]) & 255] ^ (crc >> 8);
+        at += 1;
+    }
+
+    return ~crc;
+}
+
+// CRC-64/WE: the polynomial 0x42F0E1EBA9EA3693, bits fed high first, start and final xor all ones. Table `k` advances a byte
+// through `k` further zero bytes, as for CRC-32.
+CRC64_TABLES: [2048] u64 : #run crc64_tables((0x42F0E1EB << 32) | 0xA9EA3693);
+
+crc64_tables :: (polynomial: u64) -> [2048] u64 {
+    tables: [2048] u64;
+    top: u64 = cast(u64) 1 << 63;
+
+    for n: 0..255 {
+        value := (cast(u64) n) << 56;
+
+        for 0..7 {
+            if (value & top) != 0 value = (value << 1) ^ polynomial;
+            else value <<= 1;
+        }
+
+        tables[n] = value;
+    }
+
+    for k: 1..7 {
+        for n: 0..255 {
+            previous := tables[(k - 1) * 256 + n];
+
+            tables[k * 256 + n] = (previous << 8) ^ tables[previous >> 56];
+        }
+    }
+
+    return tables;
+}
+
+// Continues the CRC-64 `value` over `data`, eight bytes at a time.
+crc64_update :: (value: u64, data: [] u8) -> u64 #no_abc {
+    tables := *CRC64_TABLES;
+    crc := ~value;
+    p := data.data;
+    count := data.count;
+    at := 0;
+
+    while at + 8 <= count {
+        next: u64;
+
+        for 0..7 {
+            index := cast(int) (((crc >> (56 - it * 8)) & 255) ^ p[at + it]);
+
+            next ^= tables.*[(7 - it) * 256 + index];
+        }
+
+        crc = next;
+        at += 8;
+    }
+
+    while at < count {
+        crc = (crc << 8) ^ tables.*[(crc >> 56) ^ p[at]];
         at += 1;
     }
 

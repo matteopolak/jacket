@@ -50,7 +50,7 @@ hex_bytes :: (text: string) -> [] u8 {
 read_lines :: (name: string) -> [] string, string {
     text, found := read_entire_file(tprint("%/digest-conformance/%", output_directory(), name));
 
-    assert(found, "no vectors: build them with `PYTHONPATH=tools python3 tools/portable/build_portable.py data`");
+    assert(found, "no vectors: build them with `python3 tools/portable/build_portable.py data`");
 
     return split(text, "\n"), text;
 }

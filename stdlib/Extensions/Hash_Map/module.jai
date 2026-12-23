@@ -2,6 +2,7 @@
 //
 // ```jai
 // Map :: #import "Extensions/Hash_Map";
+// using,only(for_expansion) Map;
 //
 // ages: Map.Map(string, int);
 // defer Map.free(*ages);
@@ -52,6 +53,7 @@
 //
 // ```jai
 // Hash_Map :: #import "Extensions/Hash_Map";
+// using,only(for_expansion) Hash_Map;
 //
 // map: Hash_Map.Map(string, int);
 // defer Hash_Map.free(*map);
@@ -240,6 +242,7 @@ contains :: (map: *Map, key: map.Key) -> bool {
 }
 
 // Room for `expected_count` entries in total, so inserting up to that many never rebuilds the map.
+// A count too large for any map to hold fails an assert.
 //
 // ```jai
 // Hash_Map :: #import "Extensions/Hash_Map";
@@ -258,9 +261,16 @@ reserve :: (map: *Map, expected_count: s64) {
     wanted := max(expected_count, map.count);
     capacity: s64 = GROUP_SIZE;
 
-    while max_load(capacity) < wanted capacity *= 2;
+    while max_load(capacity) < wanted {
+        // Doubling past this would wrap around.
+        assert(capacity <= 0x3FFF_FFFF_FFFF_FFFF, TOO_LARGE);
+        capacity *= 2;
+    }
 
-    if capacity > map.capacity rebuild(map, capacity);
+    if capacity > map.capacity {
+        old, old_size := rebuild(map, capacity);
+        free_block(map, old, old_size);
+    }
 }
 
 // Removes every entry and keeps the memory.
@@ -304,11 +314,13 @@ free :: (map: *Map) {
 }
 
 // `for value, key: map {...}` visits every entry: `it` is the value (a pointer to it under
-// `for *`), `it_index` the key. `remove it` takes the current entry out. Anything else that
+// `for *`), `it_index` the key. `remove it` takes the current entry out, and a second one for the
+// same entry is an assertion failure. Anything else that
 // changes the map inside the loop, adding included, invalidates the loop.
 //
 // ```jai
 // Hash_Map :: #import "Extensions/Hash_Map";
+// using,only(for_expansion) Hash_Map;
 //
 // map: Hash_Map.Map(int, int);
 // defer Hash_Map.free(*map);
@@ -407,6 +419,8 @@ GROUP_SIZE :: 16;
 Digest :: #import "Extensions/Digest";
 SIMD :: #import "Extensions/SIMD";
 
+TOO_LARGE :: "Hash_Map: that many entries cannot be sized";
+
 // Groups up to which a rebuild keeps its fill counts on the stack.
 REBUILD_STACK_GROUPS :: 512;
 
@@ -436,15 +450,15 @@ DELETED: u8 : 0x80;
     }
 } else {
     match_tag :: inline (group: *u8, tag: u8) -> u32 {
-        return cast(u32) SIMD.to_bits(SIMD.eq(SIMD.load(SIMD.u8x16, group), tag));
+        return cast,no_check(u32) SIMD.to_bits(SIMD.eq(SIMD.load(SIMD.u8x16, group), tag));
     }
 
     match_empty :: inline (group: *u8) -> u32 {
-        return cast(u32) SIMD.to_bits(SIMD.eq(SIMD.load(SIMD.u8x16, group), EMPTY));
+        return cast,no_check(u32) SIMD.to_bits(SIMD.eq(SIMD.load(SIMD.u8x16, group), EMPTY));
     }
 
     match_free :: inline (group: *u8) -> u32 {
-        return cast(u32) SIMD.to_bits(SIMD.ge(SIMD.load(SIMD.u8x16, group), DELETED));
+        return cast,no_check(u32) SIMD.to_bits(SIMD.ge(SIMD.load(SIMD.u8x16, group), DELETED));
     }
 }
 
@@ -466,7 +480,13 @@ max_load :: inline (capacity: s64) -> s64 {
 }
 
 block_size :: inline (map: *Map) -> s64 {
-    return map.capacity + map.capacity * size_of(map.Entry);
+    return entries_offset(map, map.capacity) + map.capacity * size_of(map.Entry);
+}
+
+// The entries follow the control bytes, at the next address their alignment allows.
+entries_offset :: inline (map: *Map, capacity: s64) -> s64 {
+    #if align_of(map.Entry) > 16 return align_forward(capacity, align_of(map.Entry));
+    else return capacity;
 }
 
 // The default hash of a key: integers, enums, bools and pointers use `fx_hash`, strings use `xxh3`, and any other key (a
@@ -620,12 +640,15 @@ first_free_slot :: (map: *Map, start: s64) -> s64 {
 
 claim :: (map: *Map, key: map.Key, value: map.Value, start: s64, tag: u8, free_slot: s64) -> *map.Value {
     slot := free_slot;
+    // `key` and `value` may point into the block a rebuild replaces, so it is freed once they are stored.
+    old: *u8;
+    old_size: s64;
 
     // Only an empty slot counts against the load limit: a deleted one was already spent. When
     // the limit is reached the map is rebuilt first, which moves where free slots are.
     if map.control[slot] == EMPTY && map.growth_left == 0 {
-        if map.count < max_load(map.capacity) / 2 rebuild(map, map.capacity);
-        else rebuild(map, map.capacity * 2);
+        if map.count < max_load(map.capacity) / 2 old, old_size = rebuild(map, map.capacity);
+        else old, old_size = rebuild(map, map.capacity * 2);
 
         slot = first_free_slot(map, start);
     }
@@ -639,12 +662,16 @@ claim :: (map: *Map, key: map.Key, value: map.Value, start: s64, tag: u8, free_s
     item.value = value;
     map.count += 1;
 
+    free_block(map, old, old_size);
+
     return *item.value;
 }
 
 // A slot whose group still has an empty one can be emptied: no probe ever went past that group.
 // Otherwise it becomes deleted so probes carry on through it.
 remove_slot :: (map: *Map, slot: s64) {
+    assert(map.control[slot] & 0x80 == 0, "Extensions/Hash_Map: this entry was already removed");
+
     base := map.control + slot - (slot & (GROUP_SIZE - 1));
 
     if match_empty(base) != 0 {
@@ -657,8 +684,13 @@ remove_slot :: (map: *Map, slot: s64) {
     map.count -= 1;
 }
 
+free_block :: (map: *Map, block: *u8, size: s64) {
+    if block map.allocator.proc(.FREE, 0, size, block, map.allocator.data);
+}
+
 // Moves every entry into fresh storage of `new_capacity` slots, which drops the deleted slots.
-rebuild :: (map: *Map, new_capacity: s64) {
+// Returns the old block still allocated, for the caller to free with `free_block`.
+rebuild :: (map: *Map, new_capacity: s64) -> old: *u8, old_size: s64 {
     assert(new_capacity >= GROUP_SIZE && new_capacity >= map.count);
     if !map.allocator.proc map.allocator = context.allocator;
 
@@ -667,13 +699,15 @@ rebuild :: (map: *Map, new_capacity: s64) {
     old_capacity := map.capacity;
     old_size := block_size(map);
 
-    size := new_capacity + new_capacity * size_of(map.Entry);
+    assert(new_capacity <= 0x7FFF_FFFF_FFFF_FFFF / (1 + size_of(map.Entry)), TOO_LARGE);
+    size := entries_offset(map, new_capacity) + new_capacity * size_of(map.Entry);
     memory := map.allocator.proc(.ALLOCATE, size, 0, null, map.allocator.data);
 
     assert(memory != null, "hash map allocation failed");
+    check_element_alignment(memory);
 
     map.control = cast(*u8) memory;
-    map.entries = cast(*map.Entry) (map.control + new_capacity);
+    map.entries = cast(*map.Entry) (map.control + entries_offset(map, new_capacity));
     map.capacity = new_capacity;
     memset(map.control, EMPTY, new_capacity);
 
@@ -686,7 +720,11 @@ rebuild :: (map: *Map, new_capacity: s64) {
     fill_stack: [REBUILD_STACK_GROUPS] u8 = ---;
     fills := fill_stack.data;
 
-    if group_count > REBUILD_STACK_GROUPS fills = map.allocator.proc(.ALLOCATE, group_count, 0, null, map.allocator.data);
+    if group_count > REBUILD_STACK_GROUPS {
+        fills = map.allocator.proc(.ALLOCATE, group_count, 0, null, map.allocator.data);
+
+        assert(fills != null, "hash map allocation failed");
+    }
 
     memset(fills, 0, group_count);
 
@@ -715,5 +753,7 @@ rebuild :: (map: *Map, new_capacity: s64) {
 
     map.growth_left = max_load(new_capacity) - map.count;
 
-    if old_control map.allocator.proc(.FREE, 0, old_size, old_control, map.allocator.data);
+    return old_control, old_size;
 }
+
+#import "internal/allocation/element-alignment";

@@ -39,12 +39,13 @@ suite :: (name: string) -> string {
 
     text, ok := read_entire_file(tprint("%/unicode-conformance/%", base, name));
 
-    expect(ok, "run `PYTHONPATH=tools python3 tools/portable/build_portable.py data` first");
+    expect(ok, "run `python3 tools/portable/build_portable.py data` first");
 
     return text;
 }
 
-normalization_conformance :: () {
+// Every line of the file for `forms`; two forms a test, so that the tests run side by side.
+check_normalization :: (forms: [] Normalization_Form) {
     text := suite("NormalizationTest.txt");
 
     defer free(text);
@@ -66,8 +67,8 @@ normalization_conformance :: () {
 
         defer for columns free(it);
 
-        for f: 0..3 {
-            form := cast(Normalization_Form) f;
+        for form: forms {
+            f := cast(int) form;
 
             for c: 0..4 {
                 expected := 0;
@@ -99,6 +100,17 @@ normalization_conformance :: () {
     }
 
     require(cases == 20034);
+}
+
+CANONICAL_FORMS :: Normalization_Form.[.NFC, .NFD];
+COMPATIBILITY_FORMS :: Normalization_Form.[.NFKC, .NFKD];
+
+canonical_normalization_conformance :: () {
+    check_normalization(CANONICAL_FORMS);
+} @test
+
+compatibility_normalization_conformance :: () {
+    check_normalization(COMPATIBILITY_FORMS);
 } @test
 
 break_conformance :: (name: string, kind: Segmentation, expected_cases: int) {
@@ -180,7 +192,8 @@ sentence_conformance :: () {
     break_conformance("SentenceBreakTest.txt", .SENTENCE, 512);
 } @test
 
-normalization_unlisted_scalars :: () {
+// A scalar value that the file does not list normalizes to itself in each of `forms`.
+check_unlisted_scalars :: (forms: [] Normalization_Form) {
     text := suite("NormalizationTest.txt");
 
     defer free(text);
@@ -222,8 +235,7 @@ normalization_unlisted_scalars :: () {
 
         defer free(input);
 
-        for f: 0..3 {
-            form := cast(Normalization_Form) f;
+        for form: forms {
             error := normalize(input, form, *b);
 
             require(error.kind == .NONE);
@@ -236,6 +248,14 @@ normalization_unlisted_scalars :: () {
             require(yes && qc_error.kind == .NONE);
         }
     }
+}
+
+canonical_normalization_unlisted_scalars :: () {
+    check_unlisted_scalars(CANONICAL_FORMS);
+} @test
+
+compatibility_normalization_unlisted_scalars :: () {
+    check_unlisted_scalars(COMPATIBILITY_FORMS);
 } @test
 
 // Marks every code point of the `XXXX` or `XXXX..YYYY` spans of the lines of `file` whose property
@@ -429,13 +449,15 @@ same :: (a: [] int, b: [] int) -> bool {
     return true;
 }
 
-bidi_character_conformance :: () {
+// Every `parts`-th case of BidiCharacterTest.txt, from the case `part`, so that the tests of the parts run side by side.
+check_bidi_characters :: (part: int, parts: int, expected_cases: int) {
     text := suite("BidiCharacterTest.txt");
 
     defer free(text);
     lines := split(text, #char "\n");
 
     defer free(lines.data);
+    seen := 0;
     cases := 0;
     failures := 0;
     shown: Bidi_Line;
@@ -444,6 +466,9 @@ bidi_character_conformance :: () {
 
     for line: lines {
         if !line.count || line[0] == #char "#" continue;
+
+        seen += 1;
+        if (seen - 1) % parts != part continue;
 
         fields := split(line, #char ";");
 
@@ -471,7 +496,15 @@ bidi_character_conformance :: () {
 
     if failures print("BidiCharacterTest.txt: % of % failed\n", failures, cases);
 
-    require(failures == 0 && cases == 91707);
+    require(failures == 0 && seen == 91707 && cases == expected_cases);
+}
+
+bidi_character_conformance_1 :: () {
+    check_bidi_characters(0, 2, 45854);
+} @test
+
+bidi_character_conformance_2 :: () {
+    check_bidi_characters(1, 2, 45853);
 } @test
 
 // A character of each bidi class, for BidiTest.txt, which lists classes.
@@ -549,10 +582,12 @@ leading_number :: (text: string) -> int {
     return value;
 }
 
-bidi_conformance :: () {
+// Every `parts`-th line of cases in BidiTest.txt, from the line `part`, so that the tests of the parts run side by side.
+check_bidi_classes :: (part: int, parts: int, expected_cases: int) {
     text := suite("BidiTest.txt");
 
     defer free(text);
+    seen := 0;
     cases := 0;
     failures := 0;
     expected_levels: [..] int;
@@ -605,6 +640,9 @@ bidi_conformance :: () {
         semicolon := find_index_from_left(line, #char ";");
         if semicolon < 0 continue;
 
+        seen += 1;
+        if (seen - 1) % parts != part continue;
+
         input.count = 0;
         append_classes(*input, samples, string.{ semicolon, line.data });
 
@@ -627,5 +665,21 @@ bidi_conformance :: () {
 
     if failures print("BidiTest.txt: % of % failed\n", failures, cases);
 
-    require(failures == 0 && cases == 770241);
+    require(failures == 0 && cases == expected_cases);
+}
+
+bidi_conformance_1 :: () {
+    check_bidi_classes(0, 4, 192642);
+} @test
+
+bidi_conformance_2 :: () {
+    check_bidi_classes(1, 4, 192582);
+} @test
+
+bidi_conformance_3 :: () {
+    check_bidi_classes(2, 4, 192481);
+} @test
+
+bidi_conformance_4 :: () {
+    check_bidi_classes(3, 4, 192536);
 } @test

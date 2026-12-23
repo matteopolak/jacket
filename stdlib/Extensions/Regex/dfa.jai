@@ -23,6 +23,7 @@ Dfa :: struct {
     skips: [START_COUNT] Skip; // per unanchored start: how to jump over bytes that stay in it
 
     // Only while building:
+    allocator: Allocator; // for everything below: a search adds states whatever the caller's allocator is
     rows: [..] u32;
     lists: [..] u32; // every state's instructions, back to back
     list_start: [..] u32; // per state
@@ -68,6 +69,8 @@ START_INDEX :: inline (side: int, anchored: bool) -> int {
 }
 
 DEFAULT_STATE_LIMIT :: 10_000;
+// A state of a large program lists many instructions, so the states together have a limit too.
+LIST_LIMIT :: 1 << 21;
 
 // An unanchored start state usually goes back to itself on most bytes: the search is waiting
 // for the first byte of a match. A vector search jumps to the next place a match could start.
@@ -118,6 +121,7 @@ FINGERPRINT_DEPTH :: 8;
 // Sets up an empty DFA over `program`, which builds states as searches need them, up to
 // `state_limit`.
 dfa_init :: (d: *Dfa, program: *Program, reverse: bool, state_limit := DEFAULT_STATE_LIMIT) {
+    d.allocator = context.allocator;
     d.program = program;
     d.reverse = reverse;
     d.match_all = reverse;
@@ -143,6 +147,8 @@ dfa_init :: (d: *Dfa, program: *Program, reverse: bool, state_limit := DEFAULT_S
 // Frees the states a lazy DFA built; a DFA built at compile time owns nothing.
 dfa_free :: (d: *Dfa) {
     if !d.program return;
+
+    push_allocator(d.allocator);
 
     array_free(d.rows);
     array_free(d.lists);
@@ -217,15 +223,26 @@ context_of :: inline (b: u8) -> int {
 }
 
 // The start state for the byte context `side` and anchoring, built on first use.
-dfa_start :: (d: *Dfa, side: int, anchored: bool) -> u32 {
+dfa_start :: inline (d: *Dfa, side: int, anchored: bool) -> u32 {
     index := START_INDEX(side, anchored);
     s := d.starts[index];
 
+    // Every search asks, so the state that is already there costs no call.
     if s != UNKNOWN || !d.program return s;
+
+    return dfa_build_start(d, side, anchored);
+}
+
+// Builds a start state of a lazy DFA.
+dfa_build_start :: (d: *Dfa, side: int, anchored: bool) -> u32 {
+    index := START_INDEX(side, anchored);
+
+    push_allocator(d.allocator);
 
     d.next.count = 0;
     array_add(*d.next, ifx anchored then d.program.start else d.program.start_unanchored);
-    s = state_for(d, side);
+    s := state_for(d, side);
+
     if d.gave_up return UNKNOWN;
 
     d.starts[index] = s;
@@ -249,7 +266,7 @@ dfa_find_end :: (d: *Dfa, text: string, start: int, anchored: bool, earliest: bo
     if s == UNKNOWN return -1, true;
 
     skip: *Skip;
-    skip_state := UNKNOWN;
+    skip_state: u32 = UNKNOWN;
 
     if !anchored {
         skip = dfa_skip(d, START_INDEX(side, false));
@@ -260,6 +277,9 @@ dfa_find_end :: (d: *Dfa, text: string, start: int, anchored: bool, earliest: bo
     i := start;
     count := text.count;
     fence := -1; // REQUIRED skips: the last required byte walked back from
+    data := text.data;
+    classes := d.byte_class.data;
+    trans := d.trans.data; // read again after anything that may add a state
 
     while i < count {
         if s == skip_state {
@@ -270,20 +290,55 @@ dfa_find_end :: (d: *Dfa, text: string, start: int, anchored: bool, earliest: bo
             }
 
             if skip.exact return i + skip.checks, false;
+        } else {
+            // Most bytes lead to an ordinary state: go through those four at a time. Every
+            // state's row is inside the table, so the steps need no bounds checks.
+            while i + 4 <= count {
+                a: u32 = trans[s + classes[data[i]]];
+                if !is_plain(a, skip_state) break;
+
+                b: u32 = trans[a + classes[data[i + 1]]];
+                if !is_plain(b, skip_state) {
+                    s = a;
+                    i += 1;
+                    break;
+                }
+
+                c: u32 = trans[b + classes[data[i + 2]]];
+                if !is_plain(c, skip_state) {
+                    s = b;
+                    i += 2;
+                    break;
+                }
+
+                e: u32 = trans[c + classes[data[i + 3]]];
+                if !is_plain(e, skip_state) {
+                    s = c;
+                    i += 3;
+                    break;
+                }
+
+                s = e;
+                i += 4;
+            }
+
+            if i >= count break;
         }
 
-        n := d.trans[s + d.byte_class[text[i]]];
+        n := trans[s + classes[data[i]]];
         if n == DEAD return last, false;
 
         if n >= MATCH_BIT {
             if n == UNKNOWN {
-                n = dfa_compute(d, s, d.byte_class[text[i]]);
+                n = dfa_compute(d, s, classes[data[i]]);
                 if d.gave_up return -1, true;
+                trans = d.trans.data;
             }
 
             if n == QUIT {
                 n = dfa_step_character(d, s, text, i);
                 if d.gave_up return -1, true;
+                trans = d.trans.data;
             }
 
             if n & MATCH_BIT {
@@ -325,21 +380,42 @@ dfa_find_start :: (d: *Dfa, text: string, bound: int, end: int) -> start: int, g
 
     last := -1;
     i := end;
+    data := text.data;
+    classes := d.byte_class.data;
+    trans := d.trans.data; // read again after anything that may add a state
 
     while true {
+        // The ordinary steps: a state already built, past `bound`, with or without a match. A
+        // dead state, an unbuilt one and QUIT are left to the step below.
+        while i > bound + 1 {
+            n := trans[s + classes[data[i - 1]]];
+            if n == DEAD || n >= QUIT break;
+
+            if n & MATCH_BIT {
+                last = i;
+                n &= ~cast(u32) MATCH_BIT;
+                if n == DEAD break;
+            }
+
+            s = n;
+            i -= 1;
+        }
+
         // At `bound` the step only settles looks and reports a match; past the start of the text
         // that is the end-of-text column.
-        cls: int = ifx i > 0 then d.byte_class[text[i - 1]] else d.stride - 1;
-        n := d.trans[s + cast(u32) cls];
+        cls: int = ifx i > 0 then classes[data[i - 1]] else d.stride - 1;
+        n := trans[s + cast(u32) cls];
 
         if n == UNKNOWN {
             n = dfa_compute(d, s, cls);
             if d.gave_up return -1, true;
+            trans = d.trans.data;
         }
 
         if n == QUIT {
             n = dfa_step_character(d, s, text, i - 1);
             if d.gave_up return -1, true;
+            trans = d.trans.data;
         }
 
         if n & MATCH_BIT last = i;
@@ -352,6 +428,12 @@ dfa_find_start :: (d: *Dfa, text: string, bound: int, end: int) -> start: int, g
     }
 
     return last, false;
+}
+
+// Whether a transition leads to an ordinary state: built, live, no match before the byte, and
+// not the one the search can skip from.
+is_plain :: inline (n: u32, skip_state: u32) -> bool {
+    return n - 1 < MATCH_BIT - 1 && n != skip_state;
 }
 
 // The step over non-ASCII byte text[at] in a DFA with a Unicode \b, through the column that
@@ -368,23 +450,33 @@ dfa_step_character :: (d: *Dfa, s: u32, text: string, at: int) -> u32 {
 }
 
 // The skip for an unanchored start (computing it the first time, in a lazy DFA).
-dfa_skip :: (d: *Dfa, index: int) -> *Skip {
+dfa_skip :: inline (d: *Dfa, index: int) -> *Skip {
     skip := *d.skips[index];
-    if skip.computed || !d.program return skip;
+    if !skip.computed && d.program dfa_analyze_start(d, index);
+    return skip;
+}
+
+// Finds how a lazy DFA's searches can jump along from the start state `index`.
+dfa_analyze_start :: (d: *Dfa, index: int) {
+    skip := *d.skips[index];
 
     skip.computed = true;
     s := d.starts[index];
-    if s == UNKNOWN || s == DEAD || d.reverse return skip;
+    if s == UNKNOWN || s == DEAD || d.reverse return;
 
+    // States built here must outlive this call: their allocator may be temporary storage.
     for cls: 0..d.stride - 2 {
         if d.rows[s + cast(u32) cls] == UNKNOWN dfa_compute(d, s, cls);
-        if d.gave_up return skip;
+        if d.gave_up return;
     }
+
+    // The analysis is as large as the program, many times over: none of it stays in temporary storage.
+    auto_release_temp();
 
     // A start state that matches, or leaves on every byte, has nothing to skip.
     stays := false;
     for b: 0..255 if d.rows[s + d.byte_class[b]] == s stays = true;
-    if !stays return skip;
+    if !stays return;
 
     sets: [..][256] bool;
     sets.allocator = temp;
@@ -397,7 +489,7 @@ dfa_skip :: (d: *Dfa, index: int) -> *Skip {
         sets, skip.exact = fingerprint(d.program);
     }
 
-    if !sets.count return skip;
+    if !sets.count return;
 
     // The rarest offset, and the rarest pair of offsets.
     best := -1;
@@ -430,17 +522,17 @@ dfa_skip :: (d: *Dfa, index: int) -> *Skip {
 
     if !use_pair && !use_triple && best_share > SKIP_SHARE_LIMIT {
         skip.exact = false;
-        if d.program.has_looks return skip;
+        if d.program.has_looks return;
 
         required, before, ok := required_bytes(d.program);
-        if !ok return skip;
+        if !ok return;
 
         skip.state = s;
         skip.kind = .REQUIRED;
         skip.set = make_set(required);
         skip.second = make_set(before);
 
-        return skip;
+        return;
     }
 
     skip.state = s;
@@ -459,7 +551,7 @@ dfa_skip :: (d: *Dfa, index: int) -> *Skip {
         skip.second = make_set(sets[triple_b]);
         skip.third = make_set(sets[triple_c]);
 
-        return skip;
+        return;
     }
 
     if use_pair {
@@ -469,7 +561,7 @@ dfa_skip :: (d: *Dfa, index: int) -> *Skip {
         skip.set = make_set(sets[pair_a]);
         skip.second = make_set(sets[pair_b]);
 
-        return skip;
+        return;
     }
 
     skip.offset = best;
@@ -485,17 +577,17 @@ dfa_skip :: (d: *Dfa, index: int) -> *Skip {
         skip.kind = .SET;
         skip.set = Byte_Search.make_byte_set(members);
     }
-
-    return skip;
 }
 
 // The next position at or after `i` where a match could start, or -1.
-skip_to :: inline (skip: *Skip, text: string, i: int, fence: *int) -> int {
+// With `checked` false, the caller checks the candidates itself.
+skip_to :: inline (skip: *Skip, text: string, i: int, fence: *int, $checked := true) -> int {
     if skip.kind == .REQUIRED {
+        // Up to the last required byte found, there is nothing to search for again.
+        if i <= fence.* return i;
+
         found := Byte_Search.find(*skip.set, text, i);
         if found < 0 return -1;
-        // Walk back once per required byte: a second visit would go over the same bytes again.
-        if found == fence.* return i;
 
         fence.* = found;
         at := found;
@@ -525,7 +617,12 @@ skip_to :: inline (skip: *Skip, text: string, i: int, fence: *int) -> int {
         if found < 0 return -1;
 
         candidate := found - skip.offset;
-        if fits_checks(skip, text, candidate) return candidate;
+
+        #if checked {
+            if fits_checks(skip, text, candidate) return candidate;
+        } else {
+            return candidate;
+        }
 
         at = found + 1;
     }
@@ -657,6 +754,9 @@ REQUIRED_SHARE_LIMIT :: 0.03;
 // The bytes a match can consume before its first byte from `required`; not ok if a match can
 // do without one.
 bytes_before :: (program: *Program, required: [256] bool) -> [256] bool, ok: bool {
+    // Called once per candidate byte, each call walking the whole program.
+    auto_release_temp();
+
     before: [256] bool;
     insts := program.insts;
     seen := NewArray(insts.count, bool,, temp);
@@ -811,7 +911,7 @@ state_for :: (d: *Dfa, side: int) -> u32 {
         return s;
     }
 
-    if d.list_start.count >= d.state_limit {
+    if d.list_start.count >= d.state_limit || d.lists.count + d.next.count > LIST_LIMIT {
         free(key);
         d.gave_up = true;
         return DEAD;
@@ -824,6 +924,8 @@ state_for :: (d: *Dfa, side: int) -> u32 {
 }
 
 dfa_compute :: (d: *Dfa, s: u32, cls: int) -> u32 {
+    push_allocator(d.allocator);
+
     program := d.program;
     insts := program.insts;
     state := s / cast(u32) d.stride;

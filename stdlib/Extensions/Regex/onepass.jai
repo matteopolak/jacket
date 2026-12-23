@@ -137,6 +137,52 @@ onepass_search :: (t: *OnePass, text: string, s: int, e: int, slots: [] int) -> 
     return true;
 }
 
+// The leftmost-first match at the start of `text`, found by the table alone: no end is known, so
+// the last place the match could stop is kept while longer ones, which are preferred, are tried.
+// `slots` and `stopped`, of the same size, are written; the result is in `slots`.
+onepass_prefix :: (t: *OnePass, text: string, slots: [] int, stopped: [] int) -> bool {
+    for *slots it.* = -1;
+
+    state := t.start;
+    pos := 0;
+    end := -1;
+    end_updates: u32;
+    saved := false; // `slots` as they were at `end` is in `stopped`, as they have changed since
+
+    while true {
+        final := t.finals[state / t.stride];
+        if final.next && (final.need == 0 || looks_hold(final.need, text, pos)) {
+            end = pos;
+            end_updates = final.updates;
+            saved = false;
+        }
+
+        if pos >= text.count break;
+
+        edge := t.trans[state + cast(int) t.byte_class[text[pos]]];
+        if edge.next == NO_EDGE break;
+        if edge.need != 0 && !looks_hold(edge.need, text, pos) break;
+
+        if edge.updates != 0 {
+            if end >= 0 && !saved {
+                memcpy(stopped.data, slots.data, slots.count * size_of(int));
+                saved = true;
+            }
+
+            apply_updates(t, edge.updates, pos, slots);
+        }
+
+        state = cast(int) edge.next;
+        pos += 1;
+    }
+
+    if end < 0 return false;
+    if saved memcpy(slots.data, stopped.data, slots.count * size_of(int));
+    if end_updates != 0 apply_updates(t, end_updates, end, slots);
+
+    return true;
+}
+
 #scope_file
 
 MAX_PROGRAM_INSTS :: 100_000;

@@ -4,6 +4,9 @@
 
 #scope_module
 
+KELVIN_SIGN :: 0x212A; // folds to k
+LONG_S :: 0x17F; // folds to s
+
 // Bigger than this and the DFA is built lazily at run time instead of stored in the program.
 STATIC_STATE_LIMIT :: 256;
 
@@ -14,10 +17,8 @@ MAX_DIGITS_32_BIT :: 9;
 static_engine :: (pattern: string, full: bool) -> Engine {
     engine: Engine;
     engine.pattern = pattern;
-    source := pattern;
-    if full source = tprint("\\A(?:%)\\z", pattern);
 
-    parsed := parse_pattern(source, .{});
+    parsed := parse_pattern(full_pattern(pattern, full), .{});
     if !parsed.ok {
         offset := ifx full then max(parsed.offset - FULL_MATCH_PREFIX.count, 0) else parsed.offset;
         report_pattern_error(pattern, parsed.error, offset);
@@ -26,8 +27,8 @@ static_engine :: (pattern: string, full: bool) -> Engine {
 
     ok: bool;
     message: string;
-    engine.program, ok, message = compile_program(*parsed, false);
-    if ok engine.reverse, ok, message = compile_program(*parsed, true);
+    engine.program, ok, message = compile_program(*parsed, false, context.allocator);
+    if ok engine.reverse, ok, message = compile_program(*parsed, true, context.allocator);
 
     if !ok {
         report_pattern_error(pattern, message, 0);
@@ -48,10 +49,16 @@ static_engine :: (pattern: string, full: bool) -> Engine {
     }
 
     engine.fixed_length = fixed_length(*engine.program);
+    engine.literals = literals_of(*engine.program);
     dfa_free(*forward);
     dfa_free(*backward);
 
     return engine;
+}
+
+// The pattern to compile for `pattern`: itself, or for `full` one that matches only a whole text.
+full_pattern :: (pattern: string, full: bool) -> string {
+    return ifx full then tprint("\\A(?:%)\\z", pattern) else pattern;
 }
 
 // Static's check that its pattern parses; returns no code.
@@ -225,7 +232,12 @@ folded_letter :: (node: *Node) -> string, bool {
     seen := 0;
 
     for node.ranges {
-        if it.lo > 0x7F continue;
+        // Outside ASCII, only the two characters that fold to an ASCII letter may stand beside it.
+        if it.lo > 0x7F {
+            for c: it.lo..it.hi if c != KELVIN_SIGN && c != LONG_S return "", false;
+            continue;
+        }
+
         if it.hi > 0x7F return "", false;
 
         for c: it.lo..it.hi {
@@ -679,9 +691,12 @@ digit_at :: (text: string, index: int) -> int, int {
     code, size := decode_utf8(text, index);
     if size == 1 return -1, 1;
 
-    if !digit_table_ready {
+    if begin_once(*digit_state) {
+        // The table outlives the call that first needed it, and so its allocator.
+        push_allocator(context.default_allocator);
+
         digit_table = unicode_perl_digit();
-        digit_table_ready = true;
+        finish_once(*digit_state);
     }
 
     // Decimal digits come in runs of ten, zero first.
@@ -691,4 +706,4 @@ digit_at :: (text: string, index: int) -> int, int {
 }
 
 digit_table: [..] Char_Range;
-digit_table_ready := false;
+digit_state: s32;

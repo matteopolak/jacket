@@ -1,4 +1,4 @@
-// `Regex.clone` shares the compiled pattern: it gives everything back whatever the order of the frees, and clones searched from
+// `Regex.copy` shares the compiled pattern: it gives everything back whatever the order of the frees, and copies searched from
 // several threads at once agree with the original.
 // test: skip_on(.WASM, reason = "needs the Thread module, which has no wasm target (no OS threads)")
 #import "Basic";
@@ -57,7 +57,7 @@ free_in_order :: (order: [] int) {
     regexes[0] = original;
     regexes[1] = Regex.copy(*original);
     regexes[2] = Regex.copy(*original);
-    regexes[3] = Regex.copy(*regexes[1]); // a clone of a clone
+    regexes[3] = Regex.copy(*regexes[1]); // a copy of a copy
 
     expected := count_matches(*original, 1);
 
@@ -83,7 +83,7 @@ main :: () {
 
     assert(tally.outstanding == 0, "% allocations left", tally.outstanding);
 
-    // Threads, each with its own clone, searching at the same time.
+    // Threads, each with its own copy, searching at the same time.
     THREADS :: 8;
     original, error_ok := Regex.compile(PATTERN);
     ok := error_ok.kind == .NONE;

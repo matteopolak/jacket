@@ -105,11 +105,19 @@ bidi_runs :: (levels: Bidi_Levels, start: int, end: int, runs: *[..] Bidi_Run) -
 
     if start == end return .{};
 
-    for levels.paragraphs {
-        if start < it.start || start >= it.end continue;
-        paragraph = it;
+    // Paragraphs follow each other in order, so a line of a long text is found by halving.
+    low := 0;
+    high := levels.paragraphs.count;
+
+    while low < high {
+        middle := (low + high) / 2;
+        if levels.paragraphs[middle].end <= start low = middle + 1;
+        else high = middle;
+    }
+
+    if low < levels.paragraphs.count {
+        paragraph = levels.paragraphs[low];
         found = true;
-        break;
     }
 
     if !found || end > paragraph.end return .{ .INVALID_ARGUMENT, "line crosses a paragraph", start };
@@ -141,8 +149,10 @@ bidi_runs :: (levels: Bidi_Levels, start: int, end: int, runs: *[..] Bidi_Run) -
     return .{};
 }
 
-// The bidirectional class of `cp` from the UCD.
+// The bidirectional class of `cp` from the UCD; `.L` for a value past U+10FFFF.
 bidi_class :: (cp: u32) -> Bidi_Class {
+    if cp > 0x10FFFF return .L;
+
     return cast(Bidi_Class) ((layout_property(cp) >> 10) & 31);
 }
 

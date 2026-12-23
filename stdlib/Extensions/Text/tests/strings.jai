@@ -109,6 +109,18 @@ main :: () {
         }
     }
 
+    // Padding has no upper bound.
+    for min_digits: s64.[0, 1, 64, 79, 80, 81, 500] {
+        text := Text.format_int(-5, 2, min_digits);
+        digits := ifx min_digits > 3 then min_digits else 3;
+        good := text.count == digits + 1 && text[0] == #char "-" && text[text.count - 1] == #char "1";
+
+        for 1..digits - 3 if text[it] != #char "0" good = false;
+
+        expect(good, tprint("% digits of padding give %", min_digits, text));
+        free(text);
+    }
+
     big := Text.format_uint(0xFFFFFFFFFFFFFFFF, 16);
 
     expect(big == "ffffffffffffffff", "the largest u64 in hex");

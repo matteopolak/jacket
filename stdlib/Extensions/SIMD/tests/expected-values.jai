@@ -23,7 +23,7 @@ Lane_Data :: struct($T: Type, $B: Type) {
     lt_count, lt_first, lt_last: [] int;
 }
 
-#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("simd-conformance/expected.jai"));
+#insert #run,host Env_Output_File.read_entire_file(Env_Output.output_path("simd-conformance/expected.jai"));
 
 float_lanes :: ($T: Type) -> bool {
     return (cast(*Type_Info) T).type == .FLOAT;
@@ -232,9 +232,13 @@ lanes_u64 :: () {
 lanes_s64 :: () {
     check_type(s64, u64, S64_DATA);
 } @test
-lanes_f32 :: () {
-    check_type(float32, u32, F32_DATA);
-} @test
+// Linux starts a 64-bit PowerPC program with AltiVec taking subnormal `float32` lanes for zero, and the values have some.
+#if ARCHITECTURE != .POWERPC64 {
+    lanes_f32 :: () {
+        check_type(float32, u32, F32_DATA);
+    } @test
+}
+
 lanes_f64 :: () {
     check_type(float64, u64, F64_DATA);
 } @test

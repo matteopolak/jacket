@@ -46,7 +46,7 @@ kuhn_hex_codes :: (text: string) -> [] u32 {
 kuhn_stress_test :: () {
     text, ok := read_entire_file(tprint("%/utf8-conformance/cases.txt", output_directory()));
 
-    require(ok, "run PYTHONPATH=tools python3 tools/portable/build_portable.py data");
+    require(ok, "run python3 tools/portable/build_portable.py data");
     defer free(text);
     lines := Kuhn_Text.split_lines(text);
 

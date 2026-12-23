@@ -3,7 +3,7 @@
 #import "Basic";
 F :: #import "Extensions/File";
 
-// A running computation for `A`, empty so far. `seed` starts the xxHash algorithms with that seed; for `CRC32`, `CRC32C`,
+// A running computation for `A`, empty so far. `seed` starts the xxHash algorithms with that seed; for the CRCs,
 // `ADLER32` and the FNV algorithms it is the value of an earlier computation to continue (`0` starts afresh); the SHA
 // family and MD5 ignore it.
 //
@@ -104,12 +104,13 @@ digest :: ($A: Algorithm, data: $T) -> Sum(digest_size(A)) {
     return finish(*h);
 }
 
-// A checksum or fast hash as one integer, for the algorithms of 32 or 64 bits (`CRC32`, `CRC32C`, `ADLER32`, `XXH32`,
-// `XXH64`, `FNV1A_32`, `FNV1A_64`). `seed` is as for `begin`.
+// A checksum or fast hash as one integer, for the algorithms of 32 or 64 bits (`CRC32`, `CRC32C`, `CRC64`, `ADLER32`,
+// `XXH32`, `XXH64`, `FNV1A_32`, `FNV1A_64`). `CRC64` is CRC-64/WE. `seed` is as for `begin`.
 //
 // ```jai
 // #import "Extensions/Digest";
 // assert(checksum(.CRC32, "123456789") == 0xCBF43926);
+// assert(checksum(.CRC64, "123456789") == 0x62EC59E3F1A4F00A);
 // assert(checksum(.ADLER32, "Wikipedia") == 0x11E60398);
 // // Continuing an earlier value gives the value of the whole.
 // first := checksum(.CRC32, "12345");

@@ -1,5 +1,5 @@
-// What the NIST CAVP conformance tests of the SHA algorithms share (`sha-conformance.jai`, `sha-monte-carlo-32.jai`,
-// `sha-monte-carlo-64.jai`): reading the vector files made by tools/conformance/digest/fetch.py in the `digest-conformance`
+// What the NIST CAVP conformance tests of the SHA algorithms share (`sha-conformance.jai` and
+// `sha*-monte-carlo.jai`): reading the vector files made by tools/conformance/digest/fetch.py in the `digest-conformance`
 // folder of the output directory, and counting what was checked. The Monte Carlo tests are apart from the message
 // tests so that each runs in a process of its own.
 #import "Basic";
@@ -43,7 +43,7 @@ value_of :: (line: string, name: string) -> string {
 check_messages :: ($A: Algorithm, stem: string, file: string) {
     text, found := read_entire_file(tprint("%/digest-conformance/sha/%", output_directory(), file));
 
-    assert(found, "no vectors: build them with `PYTHONPATH=tools python3 tools/portable/build_portable.py data`");
+    assert(found, "no vectors: build them with `python3 tools/portable/build_portable.py data`");
     defer free(text);
     lines := split(text, "\n");
 
@@ -88,7 +88,7 @@ check_messages :: ($A: Algorithm, stem: string, file: string) {
 check_monte :: ($A: Algorithm, stem: string) {
     text, found := read_entire_file(tprint("%/digest-conformance/sha/%Monte.rsp", output_directory(), stem));
 
-    assert(found, "no vectors: build them with `PYTHONPATH=tools python3 tools/portable/build_portable.py data`");
+    assert(found, "no vectors: build them with `python3 tools/portable/build_portable.py data`");
     defer free(text);
     lines := split(text, "\n");
 

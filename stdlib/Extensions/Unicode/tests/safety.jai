@@ -207,3 +207,51 @@ short_characters_are_accepted_as_the_full_decoder_accepts_them :: () {
         }
     }
 } @test
+
+// A value past the code space has no class of its own, so it reads as left to right, the class of an unassigned
+// character outside the right-to-left blocks.
+a_value_past_the_code_space_has_a_bidi_class :: () {
+    for cp: u32.[0x110000, 0x7FFF_FFFF, 0xFFFF_FFFF] assert(bidi_class(cp) == .L);
+} @test
+
+// Every offset, also one inside a character, gives the start of the cluster that holds the byte before it.
+previous_grapheme_takes_any_offset :: () {
+    text := "a\xc3\xa9\xcc\x81\xe2\x82\xac\xf0\x9f\x87\xa6\xf0\x9f\x87\xa7!";
+    starts := int.[0, 1, 5, 8, 16];
+
+    for index: 0..text.count {
+        expected := 0;
+
+        for starts if it < index expected = it;
+
+        start, error := previous_grapheme(text, index);
+
+        assert(error.kind == .NONE && start == expected, "offset % gave %, %", index, start, error.kind);
+    }
+} @test
+
+// Laying a document out asks for the runs of each of its lines, here each a paragraph.
+bidi_runs_finds_the_paragraph_of_a_line :: () {
+    b: String_Builder;
+
+    defer free_buffers(*b);
+    for 1..50000 append(*b, "a \xd7\x90\n");
+
+    text := builder_to_string(*b);
+
+    defer free(text);
+    levels, error := bidi_levels(text, .AUTO);
+
+    defer free(*levels);
+    assert(error.kind == .NONE && levels.paragraphs.count == 50000);
+
+    runs: [..] Bidi_Run;
+
+    defer array_free(runs);
+
+    for levels.paragraphs {
+        runs.count = 0;
+        assert(bidi_runs(levels, it.start, it.end, *runs).kind == .NONE);
+        assert(runs.count == 3 && runs[0].start == it.start && runs[runs.count - 1].end == it.end);
+    }
+} @test

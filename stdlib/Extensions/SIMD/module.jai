@@ -91,7 +91,7 @@ f64x4 :: Vector(float64, 4);
 // Making and moving vectors
 
 // Every lane set to `value`.
-splat :: ($V: Type, value: V.T) -> V #modify {
+splat :: inline ($V: Type, value: V.T) -> V #modify {
     return is_vector(V);
 } {
     result: V = ---;
@@ -175,6 +175,8 @@ store :: inline (vector: Vector($T, $N), items: [] T, start := 0) {
 }
 
 // Lane `index`. An index outside `0..N - 1` is a bounds error, as for an array.
+// A pointer to a vector is indexed the same way: for `p: *u32x4`, `p[1]` is lane 1
+// of `p.*`, and the vector after it is `(p + 1).*`.
 operator [] :: inline (vector: Vector($T, $N), index: int) -> T {
     return vector.lanes[index];
 }
@@ -736,12 +738,11 @@ lookup :: inline (table: u8x16, indices: Vector(u8, $N)) -> Vector(u8, N) {
 
     #if N >= 16 {
         byte_lookup(*result.lanes[0], *table.lanes[0], *indices.lanes[0], N);
-        return result;
-    }
-
-    for 0..N - 1 {
-        index := indices.lanes[it];
-        result.lanes[it] = ifx index < 16 then table.lanes[index & 15] else 0;
+    } else {
+        wide, found: u8x16;
+        for 0..N - 1 wide.lanes[it] = indices.lanes[it];
+        byte_lookup(*found.lanes[0], *table.lanes[0], *wide.lanes[0], 16);
+        for 0..N - 1 result.lanes[it] = found.lanes[it];
     }
 
     return result;
@@ -818,23 +819,17 @@ combine :: inline (low: Vector($T, $N), high: Vector(T, N)) -> Vector(T, 2 * N) 
 
 // Bits of a u64, for the masks above.
 bit_count :: inline (x: u64) -> int {
-    result: u64;
-    #asm { popcnt.q result, x; }
-    return cast(int) result;
+    return cast(int) population_count(x);
 }
 
 // The number of 0 bits below the lowest 1 bit; 64 for 0.
 trailing_zeros :: inline (x: u64) -> int {
-    result: u64;
-    #asm { tzcnt.q result, x; }
-    return cast(int) result;
+    return cast(int) trailing_zero_count(x);
 }
 
 // The number of 0 bits above the highest 1 bit; 64 for 0.
 leading_zeros :: inline (x: u64) -> int {
-    result: u64;
-    #asm { lzcnt.q result, x; }
-    return cast(int) result;
+    return cast(int) leading_zero_count(x);
 }
 
 // Choosing code by processor. A procedure compiled for a feature (`#target_features "avx2"`) is only
@@ -842,6 +837,7 @@ leading_zeros :: inline (x: u64) -> int {
 
 #load "cpu.jai";
 #load "sha.jai";
+#load "blocks.jai";
 
 #scope_module
 
@@ -853,9 +849,16 @@ sqrt :: (x: float32) -> float32 #intrinsic;
 sqrt :: (x: float64) -> float64 #intrinsic;
 
 // Compiler intrinsics: a 16-byte table lookup per 16-byte block (indices of 16 and up give 0), and
-// the top bit of each byte packed into an integer. See docs/language/intrinsics.md.
+// the top bit of each byte packed into an integer. See docs/spec/foreign/intrinsics.md.
 byte_lookup :: (dest: *u8, table: *u8, indices: *u8, width: s64) #intrinsic;
 sign_mask :: (source: *u8, width: s64) -> u64 #intrinsic;
+
+// Compiler intrinsics: the bit counts behind bit_count, trailing_zeros and leading_zeros. Each is
+// compiled for the processor the program is built for, so it runs on any of them; a zero input has
+// 64 trailing and leading zeros.
+population_count :: (x: u64) -> u64 #intrinsic;
+trailing_zero_count :: (x: u64) -> u64 #intrinsic;
+leading_zero_count :: (x: u64) -> u64 #intrinsic;
 
 lanes_are_valid :: (T: Type, N: int) -> bool, string {
     info := cast(*Type_Info) T;

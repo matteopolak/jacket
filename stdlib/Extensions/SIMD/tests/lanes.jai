@@ -66,6 +66,14 @@ main :: () {
 
     same(joined, .[3, -1, 4, 1], "combine of the halves");
 
+    // A pointer to a vector is indexed by lane, not by vector.
+    pair := V.[a, b];
+    first := pair.data;
+
+    expect(first[1] == -1 && (first + 1).*[1] == 2, "indexing through a pointer to a vector");
+    first[1] = 9;
+    same(pair[0], .[3, 9, 4, 1], "a lane written through a pointer");
+
     // Bit counts on u64.
     expect(SIMD.bit_count(0xF0F0) == 8, "bit_count");
     expect(SIMD.trailing_zeros(8) == 3, "trailing_zeros of 8");

@@ -10,9 +10,11 @@ Text :: #import "Extensions/Text";
 
 failures := 0;
 
-check :: (condition: bool, what: string, loc := #caller_location) {
+// The message is formatted only for a check that fails: formatting one for each of the checks that pass was most of
+// this test's work.
+check :: (condition: bool, format: string, args: ..Any, loc := #caller_location) {
     if condition return;
-    if failures < 20 print("FAIL (line %): %\n", loc.line_number, what);
+    if failures < 20 print("FAIL (line %): %\n", loc.line_number, tprint(format, ..args));
     failures += 1;
 }
 
@@ -73,22 +75,22 @@ bytes :: () {
         c: u8 = #char "z";
 
         for start: -1..size + 1 {
-            check(Text.find(text, a, start) == naive_find_any(text, .[a], start), tprint("find % in % from %", a, text, start));
-            check(Text.find_any(text, .[a, b], start) == naive_find_any(text, .[a, b], start), tprint("find_any %/% in % from %", a, b, text, start));
-            check(Text.find_any(text, .[a, b, c], start) == naive_find_any(text, .[a, b, c], start), tprint("find_any %/%/% in % from %", a, b, c, text, start));
-            check(Text.find_any(text, .[a, b, c, #char "\n"], start) == naive_find_any(text, .[a, b, c, #char "\n"], start), tprint("find_any 4 bytes in % from %", text, start));
+            check(Text.find(text, a, start) == naive_find_any(text, .[a], start), "find % in % from %", a, text, start);
+            check(Text.find_any(text, .[a, b], start) == naive_find_any(text, .[a, b], start), "find_any %/% in % from %", a, b, text, start);
+            check(Text.find_any(text, .[a, b, c], start) == naive_find_any(text, .[a, b, c], start), "find_any %/%/% in % from %", a, b, c, text, start);
+            check(Text.find_any(text, .[a, b, c, #char "\n"], start) == naive_find_any(text, .[a, b, c, #char "\n"], start), "find_any 4 bytes in % from %", text, start);
             end := start;
 
-            check(Text.find_last(text, a, end) == naive_find_last_any(text, .[a], end), tprint("find_last % in % before %", a, text, end));
-            check(Text.find_last_any(text, .[a, b], end) == naive_find_last_any(text, .[a, b], end), tprint("find_last_any %/% in % before %", a, b, text, end));
-            check(Text.find_last_any(text, .[a, b, c], end) == naive_find_last_any(text, .[a, b, c], end), tprint("find_last_any %/%/% in % before %", a, b, c, text, end));
-            check(Text.find_last_any(text, .[a, b, c, #char "\n"], end) == naive_find_last_any(text, .[a, b, c, #char "\n"], end), tprint("find_last_any 4 bytes in % before %", text, end));
+            check(Text.find_last(text, a, end) == naive_find_last_any(text, .[a], end), "find_last % in % before %", a, text, end);
+            check(Text.find_last_any(text, .[a, b], end) == naive_find_last_any(text, .[a, b], end), "find_last_any %/% in % before %", a, b, text, end);
+            check(Text.find_last_any(text, .[a, b, c], end) == naive_find_last_any(text, .[a, b, c], end), "find_last_any %/%/% in % before %", a, b, c, text, end);
+            check(Text.find_last_any(text, .[a, b, c, #char "\n"], end) == naive_find_last_any(text, .[a, b, c, #char "\n"], end), "find_last_any 4 bytes in % before %", text, end);
         }
 
         expected := 0;
         for text if it == a expected += 1;
 
-        check(Text.count(text, a) == expected, tprint("count % in %", a, text));
+        check(Text.count(text, a) == expected, "count % in %", a, text);
         reset_temporary_storage();
     }
 
@@ -124,7 +126,7 @@ byte_sets :: () {
         for b: 0..255 {
             inside := false;
             for members if it == b inside = true;
-            check(Text.contains(*set, cast(u8) b) == inside, tprint("contains % in %", b, members));
+            check(Text.contains(*set, cast(u8) b) == inside, "contains % in %", b, members);
         }
 
         other := Text.make_byte_set(.[cast(u8) (random_get() % 256), #char "q", 0xC3]);
@@ -142,7 +144,7 @@ byte_sets :: () {
         gap := cast(int) (random_get() % 5);
 
         for start: -1..text.count + 1 {
-            check(Text.find(*set, text, start) == naive_find_any(text, members, start), tprint("find set % from %", members, start));
+            check(Text.find(*set, text, start) == naive_find_any(text, members, start), "find set % from %", members, start);
             expected := -1;
 
             for i: max(start, 0)..text.count - 1 - gap {
@@ -152,7 +154,7 @@ byte_sets :: () {
                 }
             }
 
-            check(Text.find_pair(*set, *other, gap, text, start) == expected, tprint("find_pair % gap % from %", members, gap, start));
+            check(Text.find_pair(*set, *other, gap, text, start) == expected, "find_pair % gap % from %", members, gap, start);
             third := ifx singles then Text.make_byte_set(.[#char "e"]) else Text.make_byte_set(.[#char "a", #char "e", 0x80]);
             gap_3 := gap + 1 + cast(int) (random_get() % 3);
 
@@ -165,7 +167,7 @@ byte_sets :: () {
                 }
             }
 
-            check(Text.find_triple(*set, *other, *third, gap, gap_3, text, start) == expected, tprint("find_triple % gaps %/% from %", members, gap, gap_3, start));
+            check(Text.find_triple(*set, *other, *third, gap, gap_3, text, start) == expected, "find_triple % gaps %/% from %", members, gap, gap_3, start);
         }
 
         reset_temporary_storage();
@@ -195,11 +197,11 @@ substrings :: () {
         for start: -1..size + 1 {
             expected := naive_find(text, needle, start);
 
-            check(Text.find(*finder, text, start) == expected, tprint("find \"%\" in \"%\" from %: % expected %", needle, text, start, Text.find(*finder, text, start), expected));
+            check(Text.find(*finder, text, start) == expected, "find \"%\" in \"%\" from %: % expected %", needle, text, start, Text.find(*finder, text, start), expected);
             end := start;
 
             expected = naive_find_last(text, needle, end);
-            check(Text.find_last(*finder, text, end) == expected, tprint("find_last \"%\" in \"%\" before %: % expected %", needle, text, end, Text.find_last(*finder, text, end), expected));
+            check(Text.find_last(*finder, text, end) == expected, "find_last \"%\" in \"%\" before %: % expected %", needle, text, end, Text.find_last(*finder, text, end), expected);
         }
 
         check(Text.find(text, needle) == naive_find(text, needle, 0), "find with a string");
@@ -221,8 +223,8 @@ substrings :: () {
 
         for start: 0..text.count {
             if start % 97 != 0 continue;
-            check(Text.find(*finder, text, start) == naive_find(text, needle, start), tprint("find % in % from %", needle, unit, start));
-            check(Text.find_last(*finder, text, text.count - start) == naive_find_last(text, needle, text.count - start), tprint("find_last % in % before %", needle, unit, text.count - start));
+            check(Text.find(*finder, text, start) == naive_find(text, needle, start), "find % in % from %", needle, unit, start);
+            check(Text.find_last(*finder, text, text.count - start) == naive_find_last(text, needle, text.count - start), "find_last % in % before %", needle, unit, text.count - start);
         }
 
         // With a match planted in the middle and at the end.
@@ -230,8 +232,8 @@ substrings :: () {
         middle := planted.count / 2;
 
         memcpy(planted.data + middle, needle.data, needle.count);
-        check(Text.find(*finder, planted) == naive_find(planted, needle, 0), tprint("planted find %", needle));
-        check(Text.find_last(*finder, planted) == naive_find_last(planted, needle, -1), tprint("planted find_last %", needle));
+        check(Text.find(*finder, planted) == naive_find(planted, needle, 0), "planted find %", needle);
+        check(Text.find_last(*finder, planted) == naive_find_last(planted, needle, -1), "planted find_last %", needle);
         reset_temporary_storage();
     }
 }
@@ -254,7 +256,7 @@ linear_time :: () {
 
     // A quadratic search would compare about 128M bytes; even the interpreter does the linear
     // one in well under this.
-    check(seconds < 20, tprint("took % seconds", seconds));
+    check(seconds < 20, "took % seconds", seconds);
 }
 
 main :: () {
