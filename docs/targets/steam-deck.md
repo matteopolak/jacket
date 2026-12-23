@@ -21,7 +21,7 @@ The older runtime, 3.0 (`sniper`), has glibc 2.31, which is too old for programs
 
 Game mode runs one window at a time under gamescope. The engine's `run_game` and `run_app` from `Extensions/UI` open at the size of the screen there, and a program that makes its own window gets the same size from `fit_window_size` in `Extensions/Desktop`. If there is no Vulkan driver, start-up fails with an error naming what to install.
 
-The engine reads the first [controller](../engine.md#controllers), and other programs can use the `Gamepad` module. `Extensions/UI` has no controller navigation, so a program built with it needs Steam's mouse and keyboard layout. Nothing opens the on-screen keyboard either; the player brings it up with Steam + X.
+The engine reads the first [controller](../../examples/engine/README.md#controllers), and other programs can use the `Gamepad` module. `Extensions/UI` has no controller navigation, so a program built with it needs Steam's mouse and keyboard layout. Nothing opens the on-screen keyboard either; the player brings it up with Steam + X.
 
 Valve asks for text at least 9 pixels high at 1280x800, and recommends 12. The engine's text is 16 by default. The small labels of the engine editor are under the minimum, since it is meant for a desktop.
 

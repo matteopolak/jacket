@@ -41,10 +41,6 @@ The [command-line reference](reference/tools.md) lists every flag and environmen
 - [Extensions](extensions/README.md): one page per module that only Jacket has, and [how they are organized](extensions/organization.md).
 - [PostgreSQL](postgres/README.md): the client, typed queries, the ORM, schemas and migrations.
 
-## Examples
-
-- [The game engine](engine.md): a 3D engine and editor in Jai (`examples/engine`), native and in the browser.
-
 ## Contributing
 
 [CONTRIBUTING.md](../CONTRIBUTING.md) starts contributors. The [maintainer documentation](maintainers/README.md) covers the compiler's internals, development, testing, CI and releases. [License](license.md) and [third-party material](third-party.md).

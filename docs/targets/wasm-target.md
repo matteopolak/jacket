@@ -42,7 +42,7 @@ python3 -m http.server -d target/out/web/debug
 
 The page provides what a program needs from a browser: output, WebGPU, audio, the canvas, fetch and WebSockets. A program that waits, for the next frame, a fetch or a sleep, is suspended meanwhile, so the page stays responsive. The project's `assets` folder (without a project, the one beside the program) is copied into the site for `Extensions/Assets` to fetch from, and `window.jacket` holds the program's `state`, `exitCode` and `output` for tests.
 
-A build file works as well, `jacket build --target web build.jai`, if it builds one program. Every workspace it creates gets the web target, and it has to write the program to the output folder given on the command line, which `get_build_options().output_path` reports. A build that writes no `.wasm` there, or several, gets no page. The [engine](../engine.md#in-the-browser)'s games are built this way.
+A build file works as well, `jacket build --target web build.jai`, if it builds one program. Every workspace it creates gets the web target, and it has to write the program to the output folder given on the command line, which `get_build_options().output_path` reports. A build that writes no `.wasm` there, or several, gets no page. The [engine](../../examples/engine/README.md#in-the-browser)'s games are built this way.
 
 ## A bare module
 
