@@ -69,6 +69,17 @@ class Fixtures(unittest.TestCase):
                 fixtures.environment(self.folder(), ["test_*.py"])
 
 
+class Formatter(unittest.TestCase):
+    def test_the_jaifmt_builder_loads_with_only_tools_on_the_path(self):
+        import subprocess
+        import sys
+
+        done = subprocess.run([sys.executable, "-c", "import run_tests; run_tests.dev_script().ensure_jaifmt"],
+                              cwd=run_tests.TOOLS, capture_output=True, text=True, encoding="utf-8")
+
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+
 class Runs(unittest.TestCase):
     def run_folder(self, pattern, table=None, only=("ci",), timeout=None):
         with mock.patch.object(run_tests, "report"):

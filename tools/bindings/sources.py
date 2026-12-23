@@ -263,15 +263,9 @@ def modules_reading(name: str) -> list[str]:
 
 def build_generator_tools() -> None:
     """Builds what `generate.py` runs: the release `jaic`, and `jaifmt` (a Jai program, built by that `jaic`)."""
-    import importlib.util
+    from toolkit.repo import cargo_binary, dev_script
 
-    from toolkit.repo import cargo_binary
-
-    # dev.py imports its sibling build_slot.py, so its folder is searched too.
-    sys.path.insert(0, str(ROOT / "tools/dev"))
-    spec = importlib.util.spec_from_file_location("jacket_dev", ROOT / "tools/dev/dev.py")
-    dev = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(dev)
+    dev = dev_script()
 
     jaic = cargo_binary("jaic", "release")
     if not jaic.is_file():

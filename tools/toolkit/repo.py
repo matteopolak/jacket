@@ -15,9 +15,11 @@ a test that wants another directory sets `CARGO_TARGET_DIR`. Host facts (`host_o
 from __future__ import annotations
 
 import functools
+import importlib.util
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 
@@ -57,6 +59,23 @@ def cargo_binary(name: str, profile: str = "debug", triple: str | None = None) -
     """A cargo-built executable: `<target dir>[/<triple>]/<profile>/<name>`, with `.exe` when it runs on Windows."""
     base = cargo_target_dir() / triple if triple else cargo_target_dir()
     return base / profile / exe_name(name, ("windows" if "windows" in triple else "linux") if triple else None)
+
+
+def dev_script():
+    """`tools/dev/dev.py` as a module. It is loaded by path, since `dev` also names its folder, and its folder is
+    searched for the modules beside it.
+
+    ```
+    dev_script().ensure_jaifmt("4")
+    ```
+    """
+    folder = ROOT / "tools/dev"
+    if str(folder) not in sys.path:
+        sys.path.append(str(folder))
+    spec = importlib.util.spec_from_file_location("jacket_dev", folder / "dev.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def jaifmt_path() -> Path:

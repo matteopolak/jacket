@@ -36,7 +36,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from toolkit.process import NEW_GROUP, kill_tree
-from toolkit.repo import jaifmt_path
+from toolkit.repo import dev_script, jaifmt_path
 
 TOOLS = Path(__file__).resolve().parent
 NO_TESTS_RAN = 5  # unittest's exit status when a folder has no file matching the pattern
@@ -77,9 +77,7 @@ def formatter() -> dict[str, str]:
     if wanted.is_file():
         return {}
     try:
-        from dev.dev import ensure_jaifmt
-
-        ensure_jaifmt(str(os.cpu_count() or 1))
+        dev_script().ensure_jaifmt(str(os.cpu_count() or 1))
     except (Exception, SystemExit) as error:
         raise FixtureError(f"{wanted} is missing and could not be built ({error})") from error
     if not wanted.is_file():
