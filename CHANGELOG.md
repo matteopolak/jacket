@@ -219,7 +219,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Pg.each` fetches every column its loop body can read, whatever the loop variable is called.
 - `Socket` on Android has the TCP options and interface names it has on Linux.
 - On Android, `print` and `log` write to logcat, and programs that use `Extensions/Io` load.
-- The `SDL`, `lz4`, `stb_vorbis`, `meshoptimizer` and `MojoShader` bindings compile for 32-bit Linux and WebAssembly.
+- The `SDL`, `lz4`, `stb_image`, `stb_vorbis`, `meshoptimizer` and `MojoShader` bindings compile for 32-bit Linux and WebAssembly.
 - `Extensions/UI` text is sharper and evenly spaced, and labels line up with their icons.
 - `Extensions/UI` windows keep drawing after resizing back to their previous size, and set the mouse cursor on regaining focus.
 - An idle `Extensions/UI` program on macOS sleeps until an event or timer.
