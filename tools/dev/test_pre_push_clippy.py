@@ -155,6 +155,20 @@ class StampTests(unittest.TestCase):
         self.assertIn("pre_push_clippy.py check", err.getvalue())
 
 
+class LockTests(unittest.TestCase):
+    def test_a_changed_manifest_needs_every_lock_file_up_to_date(self):
+        def cargo(command, **_):
+            stale = command[-1].endswith("fuzz/Cargo.toml")
+            return (101, "error: cannot update the lock file x because --locked was passed") if stale else (0, "{}")
+
+        errors = io.StringIO()
+        with mock.patch.object(pre_push_clippy.dev, "run_captured", cargo), mock.patch("sys.stderr", errors):
+            self.assertEqual(pre_push_clippy.lock_check({"crates/jaic-object/Cargo.toml"}), 1)
+            self.assertEqual(pre_push_clippy.lock_check({"crates/jaic/src/lib.rs"}), 0)
+        self.assertEqual(errors.getvalue(), "pre-push: fuzz/Cargo.lock is out of date; run `cargo metadata "
+                         "--format-version 1 --manifest-path fuzz/Cargo.toml >/dev/null` and commit it\n")
+
+
 class NativeProbeTests(unittest.TestCase):
     def test_a_probe_is_built_only_when_its_sources_changed(self):
         with tempfile.TemporaryDirectory() as tmp:

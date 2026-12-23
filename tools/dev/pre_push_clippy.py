@@ -231,6 +231,17 @@ def format_check(files: set[str]) -> int:
     return 0
 
 
+def lock_check(files: set[str]) -> int:
+    """The pre-commit hook's lock file check, when `files` hold a manifest or a lock file."""
+    if not any(Path(f).name in ("Cargo.toml", "Cargo.lock") for f in files):
+        return 0
+    stale = dev.stale_locks()
+    for manifest in stale:
+        print(f"pre-push: {Path(manifest).with_name('Cargo.lock').as_posix()} is out of date; run "
+              f"`{dev.lock_fix(manifest)}` and commit it", file=sys.stderr)
+    return 1 if stale else 0
+
+
 def dirty_rust() -> bool:
     return any(
         line[3:].endswith((".rs", "Cargo.toml")) or line[3:] in WORKSPACE_FILES
@@ -257,7 +268,7 @@ def check() -> int:
     if dirty:
         print("pre-push: warning: the checks also see uncommitted changes, so this run is not recorded", file=sys.stderr)
     with build_slot.slot():
-        code = format_check(files)
+        code = lock_check(files) or format_check(files)
         if code == 0 and selected:
             code = clippy(selected)
         if code == 0 and stdlib:

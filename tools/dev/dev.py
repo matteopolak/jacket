@@ -1042,18 +1042,30 @@ def check_workflows(hook: Hook, workflows: list[str]) -> None:
         hook.fail("actionlint <workflows>", output)
 
 
-def check_locks(hook: Hook) -> None:
-    """A manifest change must come with its lock files (CI builds with --locked)."""
+def stale_locks() -> list[str]:
+    """The manifests whose lock file no longer matches them (CI builds with --locked)."""
+    stale = []
     for manifest in ("Cargo.toml", "fuzz/Cargo.toml"):
         if not (ROOT / manifest).is_file():
             continue
-        hook.say(f"checking the lock file of {manifest}")
         status, output = run_captured(["cargo", "metadata", "--locked", "--offline", "--format-version", "1",
                                        "--manifest-path", str(ROOT / manifest)])
         if status and "cannot update the lock file" in output:
-            print(f"pre-commit: {os.path.dirname(manifest) or '.'}/Cargo.lock is out of date", file=sys.stderr)
-            hook.failed = True
-            hook.fixes.append(f"cargo metadata --format-version 1 --manifest-path {manifest} >/dev/null")
+            stale.append(manifest)
+    return stale
+
+
+def lock_fix(manifest: str) -> str:
+    return f"cargo metadata --format-version 1 --manifest-path {manifest} >/dev/null"
+
+
+def check_locks(hook: Hook) -> None:
+    """A manifest change must come with its lock files."""
+    hook.say("checking the lock files")
+    for manifest in stale_locks():
+        print(f"pre-commit: {os.path.dirname(manifest) or '.'}/Cargo.lock is out of date", file=sys.stderr)
+        hook.failed = True
+        hook.fixes.append(lock_fix(manifest))
 
 
 def check_editor(hook: Hook) -> None:
