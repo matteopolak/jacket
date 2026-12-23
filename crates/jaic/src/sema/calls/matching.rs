@@ -92,9 +92,10 @@ impl Compiler {
         args: &[CallArg],
         span: Span,
     ) -> Result<Candidate> {
-        let header = self.proc(proc).lit.header.clone();
-
+        // Deciding this can bake a `Code` parameter, so the header is read after it.
         self.refresh_implicit_poly(proc)?;
+
+        let header = self.proc(proc).lit.header.clone();
         let poly_vars = if self.proc(proc).is_poly {
             header_poly_names(&header)
         } else {

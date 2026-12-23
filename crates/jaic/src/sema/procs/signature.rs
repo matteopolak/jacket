@@ -1,5 +1,6 @@
 //! Creating procedures and building their signatures and types.
 use super::model::{ParamInfo, ProcInfo, Signature, has_poly, validate_variadic_header};
+use crate::ast::walk::{Node, walk_node};
 use crate::diagnostics::Code;
 use crate::ide::{Owner, Recorder};
 use crate::lang_items::PreludeType;
@@ -148,6 +149,54 @@ impl Compiler {
         self.new_proc(name, lit, scope, span)
     }
 
+    /// `(body: Code) -> body.type #expand`: a macro whose result type reads one of its `Code`
+    /// parameters needs the argument to resolve that type, so the parameter is baked: each call
+    /// with different code gets its own signature. Whether a parameter takes `Code` is decided
+    /// from its resolved type; one that cannot be resolved yet is decided at a later use.
+    fn bake_code_params_read_by_results(&mut self, id: ProcId) {
+        let lit = self.proc(id).lit.clone();
+
+        if !lit.header.flags.expand() {
+            return;
+        }
+
+        let scope = self.proc(id).scope;
+
+        for (i, p) in lit.header.params.iter().enumerate() {
+            let (Some(name), Some(ty), false) = (p.name, &p.ty, p.baked) else {
+                continue;
+            };
+
+            if !lit
+                .header
+                .returns
+                .iter()
+                .any(|r| r.ty.as_ref().is_some_and(|t| reads(t, name.name)))
+            {
+                continue;
+            }
+
+            // `$T/Code` takes what its restriction names.
+            let written = match &ty.kind {
+                ast::ExprKind::PolyRestricted {
+                    restriction, ..
+                } => restriction,
+                _ => ty,
+            };
+
+            if has_poly(written) || self.eval_type(scope, written).ok() != Some(TypeId::CODE) {
+                continue;
+            }
+
+            let proc = &mut self.pr.procs[id.0 as usize];
+            let mut header = (*proc.lit.header).clone();
+
+            header.params[i].baked = true;
+            proc.lit = Arc::new(proc.lit.with_header(Arc::new(header)));
+            proc.is_poly = true;
+        }
+    }
+
     /// A parameter typed with a bare polymorphic struct (`t: *Table`) makes the
     /// procedure polymorphic; that needs name resolution, so it is decided lazily.
     ///
@@ -155,6 +204,8 @@ impl Compiler {
     /// resolved yet (a `#placeholder` a metaprogram has not defined) leaves the procedure
     /// unchecked, to be decided again, instead of fixing it as monomorphic.
     pub fn refresh_implicit_poly(&mut self, id: ProcId) -> Result<()> {
+        self.bake_code_params_read_by_results(id);
+
         if self.proc(id).poly_checked {
             return Ok(());
         }
@@ -965,4 +1016,18 @@ impl SourceState {
                 .any(|p| p.name.is_some_and(|n| n.as_str() == w))
         })
     }
+}
+
+/// Whether the expression `expr` reads the name `name`.
+fn reads(expr: &ast::Expr, name: Sym) -> bool {
+    let mut found = false;
+
+    walk_node(Node::Expr(expr), &mut Vec::new(), &mut |node, _| {
+        if let Node::Expr(e) = node {
+            found |= matches!(e.kind, ast::ExprKind::Ident(n) if n == name);
+        }
+
+        !found
+    });
+    found
 }

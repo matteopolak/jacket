@@ -32,6 +32,45 @@ evaluated :: (body: Code) -> int #expand {
     return #insert body;
 }
 
+// A macro's result type can be read from the code it was given, wherever the result type
+// names the parameter. The parameter is found by its type, so an alias of Code and `$T/Code`
+// work too.
+value_of :: (body: Code) -> body.type #expand {
+    return #insert body;
+}
+
+Quoted :: Code;
+
+value_of_quoted :: (body: Quoted) -> body.type #expand {
+    return #insert body;
+}
+
+value_of_restricted :: (body: $T/Code) -> body.type #expand {
+    return #insert body;
+}
+
+address_of_copy :: (body: Code) -> *body.type #expand {
+    copy := New(body.type);
+    copy.* = #insert body;
+    return copy;
+}
+
+in_a_view :: (body: Code) -> [] body.type #expand {
+    result: [..] body.type;
+    array_add(*result, #insert body);
+    return result;
+}
+
+Box :: struct(T: Type) {
+    value: T;
+}
+
+boxed :: (body: Code) -> Box(body.type) #expand {
+    box: Box(body.type);
+    box.value = #insert body;
+    return box;
+}
+
 base_value := 100;
 
 // `#code,typed` is typechecked where it is written, and compile-time code reads that it was.
@@ -100,6 +139,20 @@ caller_cleanup :: (caller := #scope_caller) #expand {
 }
 
 main :: () {
+    assert(value_of(#code 41 + 1) == 42);
+    assert(value_of(#code "s") == "s");
+    assert(value_of_quoted(#code "quoted") == "quoted");
+    assert(value_of_restricted(#code 2.5) == 2.5);
+    assert(address_of_copy(#code 7).* == 7);
+    assert(in_a_view(#code true)[0]);
+    assert(boxed(#code 9).value == 9);
+
+    // Two calls with different code of one type each insert their own code.
+    first := value_of(#code 1 + 1);
+    second := value_of(#code 2 + 2);
+
+    assert(first == 2 && second == 4);
+
     #assert typed_flag(#code #code,typed 1 + 2);
     #assert !typed_flag(#code #code 1 + 2);
 
