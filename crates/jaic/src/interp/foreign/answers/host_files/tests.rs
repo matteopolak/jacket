@@ -2,7 +2,8 @@
 use std::path::Path;
 
 use super::*;
-use crate::interp::sandbox::guest::use_host_memory;
+use crate::interp::sandbox::guest::use_host_memory_laid_out;
+use crate::layout::DataLayout;
 use crate::target::{TargetCpu, TargetOs};
 
 /// A folder of one test's own, removed when it ends. `test-support`'s cannot be used in a test
@@ -37,7 +38,9 @@ struct Program {
 
 impl Program {
     fn new(os: TargetOs) -> Program {
-        use_host_memory();
+        // The program is the x86-64 one `abi` names, whose records a 32-bit or big-endian
+        // host lays out differently for itself.
+        use_host_memory_laid_out(DataLayout::lp64_little());
         Program {
             files: HostFiles::default(),
             abi: PosixAbi::of(os, TargetCpu::X64).expect("a POSIX target"),
