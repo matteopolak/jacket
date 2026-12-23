@@ -72,6 +72,8 @@ def holders(text: str) -> set[str]:
     ['ann b']
     >>> sorted(holders("Copyright (c) Ann B. All rights reserved."))
     ['ann b']
+    >>> sorted(holders("Copyright (C) 2019-present, Ann B."))
+    ['ann b']
     """
     found = set()
     for line in text.splitlines():
@@ -79,7 +81,7 @@ def holders(text: str) -> set[str]:
         if "copyright" not in low or not re.search(r"\(c\)|©|\b(19|20)\d\d\b", low):
             continue
         name = low.split("copyright", 1)[1]
-        name = re.sub(r"\(c\)|©|\b(19|20)\d\d\b|all rights reserved|<[^>]*>", " ", name)
+        name = re.sub(r"\(c\)|©|\b(19|20)\d\d(-present)?\b|all rights reserved|<[^>]*>", " ", name)
         name = " ".join(name.split()).strip(" .,;:-")
         if name:
             found.add(name)
