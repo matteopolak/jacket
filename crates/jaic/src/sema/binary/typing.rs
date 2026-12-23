@@ -223,6 +223,15 @@ impl Compiler {
 }
 
 impl TypeState {
+    /// The type a program sees for a value of type `ty`: a bare `null` is a `*void`.
+    pub(in crate::sema) fn written_type(&self, ty: TypeId) -> TypeId {
+        if ty == TypeId::NULL {
+            TypeId::VOID_PTR
+        } else {
+            ty
+        }
+    }
+
     /// The type an untyped literal takes next to a typed operand: the operand's
     /// type, or a 64-bit integer when the literal does not fit (`small + -1` and
     /// `small == -1` with a `u8` work in `s64`). A hex, binary or `~` literal

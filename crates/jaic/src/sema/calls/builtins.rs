@@ -364,7 +364,7 @@ impl Compiler {
             other => other.ty(),
         };
 
-        Ok(Operand::Type(ty))
+        Ok(Operand::Type(self.ty.written_type(ty)))
     }
 
     /// `type_info(T)`: a pointer to the type's descriptor.

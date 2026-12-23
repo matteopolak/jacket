@@ -151,7 +151,7 @@ impl Compiler {
                     other => other.ty(),
                 };
 
-                return Ok(Operand::Type(ty));
+                return Ok(Operand::Type(self.ty.written_type(ty)));
             }
             Operand::Const {
                 ty, ..
