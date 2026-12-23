@@ -21,18 +21,20 @@ The [main README](../../README.md#usage) lists the other ways to install.
 
 - **VS Code** (and VSCodium, Cursor and other Open VSX editors): install the [Jacket extension](https://marketplace.visualstudio.com/items?itemName=matteopolak.jacket). It finds jailsp on your `PATH`, or offers to download the toolchain.
 - **Neovim** 0.11+: [jacket.nvim](../../editors/nvim/README.md) sets it up.
-- **Any other editor:** run `jailsp` as the language server for `.jai` files. It talks over stdin and stdout. For formatting, use `jaifmt --stdin`.
+- **Any other editor:** run `jailsp` as the language server for `.jai` files. It talks over stdin and stdout.
 
 ## What you get
 
 - **Errors as you type:** syntax errors, type errors (several per file, even in code nothing calls yet), and [jailint](../jailint/README.md)'s warnings with quick fixes.
-- **Hover:** a value's type, every overload of a procedure, a struct's size and field offsets, what a macro or `#insert` expands to, and the value a `#run` produced.
+- **Hover and signature help:** a value's type, doc comments, every overload of a procedure, a struct's size and field offsets, and the value a `#run` produced.
 - **Completion:** names in scope, members by type, enum members from context (`color: Color = .`), directives and `#import` paths. It also completes names from modules you haven't imported yet and adds the `#import` for you.
-- **Navigation:** go to definition (into modules and the standard library too), find references, call hierarchy, and document and workspace symbols.
-- **Editing help:** rename, signature help, inlay hints for inferred types and parameter names, and semantic highlighting.
-- **Code actions:** add a missing `#import`, add missing `case`s or struct fields, extract a variable or procedure, inline a variable, and replace a `#run` with its value.
+- **Navigation:** go to definition, declaration, type definition and implementation, find references, call and type hierarchies, document and workspace symbols, and links on `#import` and `#load` paths.
+- **Editing help:** rename, linked editing of a local name, inlay hints for inferred types and argument names, semantic highlighting, highlights of a name's other uses, folding and selection ranges.
+- **Code actions:** add a missing `#import`, add missing `case`s or struct fields, extract a variable or procedure, inline a variable, replace a `#run` with its value, and apply every safe lint fix.
+- **Formatting:** a whole file, a range, or as you type `}` and `;`, through [`jaifmt`](../../docs/tools/jaifmt.md) with the project's `[format]` settings.
+- **Code lenses and commands:** run or debug a test or `main`, and show what an `#insert`, `#run` or macro produced, a polymorph's instances, or compile-time costs.
 
-It doesn't format code (use `jaifmt`), and it can't report type errors inside a polymorphic procedure nobody calls yet.
+It can't report type errors inside a polymorphic procedure nobody calls yet.
 
 The [full feature list](../../docs/editors/language-server.md#feature-list) names the LSP request behind each feature.
 
@@ -56,7 +58,7 @@ The editor can send one setting: `completion.autoImport` (on by default) turns a
 
 ## Compared with Jails
 
-[Jails](https://github.com/SogoCZE/Jails) is the established Jai language server, written in Jai. The two work differently. Jails parses your files itself, and gets its errors by running a separately installed Jai compiler on your build file. jailsp has the type checker built in, so it needs no other compiler, and it also offers hover, find references, rename, inlay hints, code actions and lints. Jails' own feature set is go to definition, completion, signature help and compiler errors.
+[Jails](https://github.com/SogoCZE/Jails) is the established Jai language server, written in Jai. The two work differently. Jails parses your files itself, and gets its errors by running a separately installed Jai compiler on your build file. jailsp has the type checker built in, so it needs no other compiler, and it also offers hover, find references, rename, inlay hints, code actions, lints and formatting. Jails' own feature set is go to definition, completion, signature help and compiler errors.
 
 The [benchmarks page](../../docs/maintainers/tools/benchmarks.md) explains how to time a server with `python3 tools/bench/main.py lsp`, including another server given with `--server NAME=COMMAND`.
 
