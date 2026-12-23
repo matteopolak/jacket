@@ -466,17 +466,18 @@ fn what_brackets_hold_does_not_end_a_value() {
 
 #[test]
 fn a_scan_finds_the_first_stop_wherever_that_is() {
-    // Miri interprets too slowly for every place, so it takes those around the 16 bytes the
-    // scan steps at a time.
-    let places: Vec<usize> = if cfg!(miri) {
-        vec![0, 15, 16, 17, 39]
+    // Miri interprets too slowly for every byte value, so it takes each one a table stops at
+    // and, of the others, the lowest, a plain letter and the two that set the high bit first
+    // and last. Every place in the text stays: both 16-byte steps and the tail after them.
+    let bytes: Vec<u8> = if cfg!(miri) {
+        b"(){}[];,.\"@/#\0x\x80\xff".to_vec()
     } else {
-        (0..40).collect()
+        (0..=255).collect()
     };
 
     for stops in [&BODY_STOPS, &NESTED_STOPS, &VALUE_STOPS] {
-        for byte in 0..=255u8 {
-            for &at in &places {
+        for &byte in &bytes {
+            for at in 0..40 {
                 let mut text = [b'x'; 40];
 
                 text[at] = byte;
