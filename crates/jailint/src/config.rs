@@ -402,7 +402,7 @@ impl Config {
             Some(dir) if !dir.as_os_str().is_empty() => dir,
             _ => Path::new("."),
         };
-        let dir = &dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
+        let dir = &jaic::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
         let text = std::fs::read_to_string(path).map_err(|e| {
             format!(
                 "could not read config `{}`: {}",

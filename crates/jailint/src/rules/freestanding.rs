@@ -195,7 +195,7 @@ impl<'a, 'c> Graph<'a, 'c> {
                 .options
                 .preload_stdlib
                 .as_deref()
-                .map(|dir| std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf())),
+                .map(|dir| jaic::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf())),
             edges: RefCell::default(),
         }
     }
