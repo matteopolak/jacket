@@ -5733,13 +5733,10 @@ Off by default; the example is shown with the rule enabled.
 
 ```jai example
 libc :: #library,system "libc";
-fopen :: (path: *u8, mode: *u8) -> *void #foreign libc;
-fclose :: (file: *void) -> s32 #foreign libc;
+access :: (path: *u8, mode: s32) -> s32 #foreign libc;
 
 exists :: (path: string) -> bool {
-    file := fopen(path.data, "r".data);
-    if file fclose(file);
-    return file != null;
+    return access(path.data, 0) == 0;
 }
 
 HAS_VERSION_FILE :: #run exists("version.txt");
@@ -5750,20 +5747,20 @@ main :: () {
 ```
 
 ```diagnostic
-warning[unportable_run]: this `#run` calls `fopen`, which a build for linux cannot make on windows
-  --> example.jai:11:21
+warning[unportable_run]: this `#run` calls `access`, which a build for linux cannot make on windows
+  --> example.jai:8:21
    |
- 6 |     file := fopen(path.data, "r".data);
-   |             ----- calls `fopen`
+ 5 |     return access(path.data, 0) == 0;
+   |            ------ calls `access`
    ...
-11 | HAS_VERSION_FILE :: #run exists("version.txt");
+ 8 | HAS_VERSION_FILE :: #run exists("version.txt");
    |                     ^^^^ describes the target
    |
    = help: write `#run,host`, which runs on and describes the build machine
-   = note: also calls `fopen`, which a build for windows cannot make on macos and linux
+   = note: also calls `access`, which a build for windows cannot make on macos and linux
 ```
 
-A plain `#run` that makes a call some machine building the program cannot make, such as reading a file: in a cross build it describes the target, and the compiler answers only some of the target's calls on another system. The finding names the call and the machines, with a note for each call on the way. Calls under an `#if` or a branch the target does not take, and `#run,host`, are not reported.
+A plain `#run` that makes a call some machine building the program cannot make, such as starting a process: in a cross build it describes the target, and the compiler answers only some of the target's calls on another system. The finding names the call and the machines, with a note for each call on the way. Calls under an `#if` or a branch the target does not take, and `#run,host`, are not reported. A `#run` that fails does not hide the ones after it, and the workspaces a failed build made are checked too. It cannot see past a failed `#run` that gives a constant (`X :: #run f();`): that ends the compile, so later constants are not checked until it is fixed.
 
 `#run,host` describes and uses the build machine, so it works everywhere. It changes the result only when the code reads `OS`, `CPU` and the like; the finding says so.
 

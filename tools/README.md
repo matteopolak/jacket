@@ -138,7 +138,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `package_bindings_helpers.py` | Put the native helpers Bindings_Generator needs into a release archive's native-libs/<platform>. | CI, tools |
 | `pins.py` | Keep the tool versions that the workflows spell out equal to .github/pins.json. | CI, tools |
 | `platform_modules.py` | Prints the stdlib module folders whose own sources are written for one OS, one per line. | tools |
-| `recipe_licences.py` | Check that every licence compiled into a library jacket builds is shipped with it. | - |
+| `recipe_licences.py` | Check that every licence compiled into a library jacket builds is shipped with it. | tools |
 | `release_smoke.py` | Pieces of the post-release smoke test (.github/workflows/release-smoke.yml). | CI |
 | `run_miri.py` | Run every library test of the crates with unsafe code under Miri, except the ones listed in SKIP. | CI |
 | `rust_notices.py` | Write the licenses of the Rust crates linked into the shipped tools, for a release archive. | tools |
