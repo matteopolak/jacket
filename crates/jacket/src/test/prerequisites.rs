@@ -794,14 +794,16 @@ mod local_prerequisite_tests {
             "{error}"
         );
         assert!(error.contains("build_developer_debug.py"), "{error}");
-        // Windows points to the download page; the others to their package manager.
-        let advice = if cfg!(windows) {
-            "\nnote: download it from "
-        } else {
-            "\nnote: install Python 3 "
-        };
+        // Which command, or the download page, depends on the package managers of the host.
+        let missing = std::io::Error::from(std::io::ErrorKind::NotFound);
+        let advice = crate::prerequisite::spawn_error(
+            &missing,
+            &jaic_toolchain::package::Need::Python,
+            "/nowhere/python3",
+            "jacket test",
+        );
 
-        assert!(error.contains(advice), "{error}");
+        assert!(error.starts_with(&advice), "{error}");
         #[cfg(unix)]
         {
             let error = prerequisites
