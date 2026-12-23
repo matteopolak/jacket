@@ -55,6 +55,14 @@ class Compiled(unittest.TestCase):
         with mock.patch.object(licences, "RECIPES", recipes):
             self.assertEqual(licences.uncovered(tree, {"license": ["LICENSE"]}, build), {"lib.h": ["ann"]})
 
+    def test_files_beside_the_recipe_are_read(self):
+        beside = self.tree({"a.cpp": MIT, "config.h": ZLIB.replace("anyone", "anyone. " + MIT[3:-3])})
+        tree = self.tree({"src/b.c": '#include "config.h"\n'})
+        with mock.patch.object(licences, "RECIPES", beside):
+            self.assertEqual(licences.uncovered(tree, {}, {"units": ["@recipe/a.cpp"]}), {"@recipe/a.cpp": ["ann"]})
+            found = licences.uncovered(tree, {}, {"units": ["src/b.c"], "headers": ["config.h"]})
+            self.assertEqual(list(found), ["@recipe/config.h"])
+
     def test_a_choice_of_the_public_domain_asks_for_nothing(self):
         dual = MIT.replace("/* ", "/* Choose whichever you prefer: public domain, or\n * ")
         tree = self.tree({"src/a.c": dual})

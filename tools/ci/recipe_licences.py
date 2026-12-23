@@ -118,7 +118,8 @@ def required(path: Path) -> set[str]:
 
 
 def place(tree: Path, others: dict[str, Path], path: str) -> Path:
-    """Where a path of a recipe's is: below its source, or below the `[sources]` entry `@<name>/` names."""
+    """Where a path of a recipe's is: below its source, below the `[sources]` entry `@<name>/` names, or beside the
+    recipe for `@recipe/`."""
     if path.startswith("@"):
         name, _, rest = path[1:].partition("/")
         return others[name] / rest
@@ -127,20 +128,16 @@ def place(tree: Path, others: dict[str, Path], path: str) -> Path:
 
 def compiled(tree: Path, build: dict, others: dict[str, Path] | None = None) -> list[Path]:
     """Every file of `tree`, and of the other sources, that can be compiled into the library `build` describes."""
-    others = others or {}
+    others = (others or {}) | {"recipe": RECIPES}
     if "cmake" in build:
         return sorted(p for p in (tree / "src").rglob("*") if p.suffix in SOURCE_ENDINGS and p.is_file())
     tables = [build, *(value for value in build.values() if isinstance(value, dict))]
-    folders = [place(tree, others, folder) for table in tables for folder in table.get("include", [])]
-    units = [unit for table in tables for unit in table.get("units", [])]
-    pending = [place(tree, others, unit) for unit in units if not unit.startswith("@recipe/")]
+    headers = [RECIPES / name for table in tables for name in table.get("headers", [])]
+    folders = [RECIPES] if headers else []
+    folders += [place(tree, others, folder) for table in tables for folder in table.get("include", [])]
+    pending = headers + [place(tree, others, unit) for table in tables for unit in table.get("units", [])]
+    pending += [RECIPES / name for table in tables for name in table.get("sources", [])]
     inside = [folder.resolve() for folder in (tree, *others.values())]
-    # A source beside the recipe is this repository's own, but what it includes from the archives is compiled.
-    beside_recipe = [name for table in tables for name in table.get("sources", [])]
-    beside_recipe += [unit.removeprefix("@recipe/") for unit in units if unit.startswith("@recipe/")]
-    for source in (RECIPES / name for name in beside_recipe):
-        pending += [folder / name for _, name in INCLUDE.findall(read(source)) for folder in folders
-                    if (folder / name).is_file()]
     seen: set[Path] = set()
     while pending:
         path = pending.pop().resolve()
@@ -187,7 +184,7 @@ def uncovered(tree: Path, source: dict, build: dict,
     shipped = shipped_holders(tree, source)
     for folder, table in others.values():
         shipped |= shipped_holders(folder, table)
-    trees = {name: folder for name, (folder, _) in others.items()}
+    trees = {name: folder for name, (folder, _) in others.items()} | {"recipe": RECIPES}
     found = {}
     for path in compiled(tree, build, trees):
         missing = required(path) - shipped
