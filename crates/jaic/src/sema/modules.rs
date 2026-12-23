@@ -3,6 +3,7 @@
 mod declare;
 mod filesystem;
 mod imports;
+mod library_help;
 mod loading;
 mod not_found;
 mod parameters;

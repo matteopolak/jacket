@@ -800,7 +800,7 @@ fn a_build_of_a_library_serves_only_its_own_target() {
         assert!(output.status.success(), "{target}: {}", stderr(&output));
     }
 
-    // The help names the target only when it is not this machine's own.
+    // This target has no build of its own.
     let (absent, built) = if cfg!(target_arch = "x86_64") {
         ("aarch64-unknown-linux-gnu", &both[2..])
     } else {
@@ -809,9 +809,8 @@ fn a_build_of_a_library_serves_only_its_own_target() {
     let output = check(absent, built);
     let said = stderr(&output);
 
+    // No recipe writes `Tiny`, so no command is suggested for it.
     assert!(!output.status.success(), "{said}");
-    assert!(
-        said.contains(&format!("jacket dep sync --target {absent}")),
-        "{said}"
-    );
+    assert!(said.contains("jacket has no recipe for `Tiny`"), "{said}");
+    assert!(!said.contains("jacket dep sync"), "{said}");
 }

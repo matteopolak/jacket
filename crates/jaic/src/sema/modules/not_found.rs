@@ -2,10 +2,12 @@
 use std::path::Path;
 
 use super::filesystem::{module_file_in, modules_in};
+use super::library_help::library_help;
 use crate::diagnostics::Code;
 use crate::moved_modules::moved_module;
 use crate::sema::SourceState;
 use crate::sema::{Compiler, Diagnostic, PathBuf, Span};
+use crate::target::Target;
 
 impl Compiler {
     /// For a missing module that is one of jaic's `stdlib/Extensions/` modules imported without
@@ -173,15 +175,13 @@ impl Compiler {
                 ));
             }
 
-            let target = self.options.target();
-            let flag = if self.options.is_cross_build() {
-                format!(" --target {target}")
-            } else {
-                String::new()
-            };
+            let own_recipes = jacket_config::env::RECIPES.non_empty().is_some();
 
-            return d.with_help(format!(
-                "if jacket builds this library, run `jacket dep sync{flag}`"
+            return d.with_help(library_help(
+                library,
+                self.options.target(),
+                Target::host(),
+                own_recipes,
             ));
         }
 

@@ -122,6 +122,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Language and compiler
 
 - A macro with results that reaches its end without `return` warns and stops, not returns garbage.
+- A missing library's error names the `jacket dep sync` command only when that command can work.
 - A wasm build fails, naming the library, instead of writing a module that cannot load.
 - A build script that exits after a failed program no longer hides that program's errors in the editor.
 - A fix preview cuts a long line around the change, as diagnostics cut source lines.

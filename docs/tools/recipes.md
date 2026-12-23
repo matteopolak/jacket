@@ -23,7 +23,16 @@ jacket dep sync --target aarch64-unknown-linux-gnu
 jacket build --target aarch64-unknown-linux-gnu main.jai
 ```
 
-A build never uses another target's declarations: without a build for its own target, the import is not found and the message names the command.
+A build never uses another target's declarations: without a build for its own target, the import is not found. The help under that error names the command when one can work, and says why when none can:
+
+| Case | Help |
+| --- | --- |
+| jacket can build it | `jacket builds LZ4 for <target>: in a jacket project, run jacket dep sync --target <target>, then jacket build --target <target>` |
+| the recipe leaves the system out | `jacket cannot build Raylib for <target>: its recipe builds for macos, linux, windows only` |
+| an Apple target, away from a Mac | `jacket can build Raylib for <target> only on a Mac, which has the Apple SDK` |
+| an MSVC target, away from Windows | `jacket can build Raylib for <target> only on Windows, which has the Visual Studio build tools` |
+| no recipe writes it | ``jacket has no recipe for `Tiny`, so no jacket command builds it`` |
+| no shipped recipe writes it, and `JACKET_RECIPES` is set | ``if a recipe in JACKET_RECIPES writes `Tiny`, run `jacket dep sync --target <target>` in a jacket project`` |
 
 | Target | Where it can be built | What it needs |
 | --- | --- | --- |

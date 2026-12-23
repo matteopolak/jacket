@@ -193,7 +193,7 @@ vars! {
         summary: "The compiled bindings generator `jacket dep sync` builds libraries with.",
     }
     RECIPES {
-        name: "JACKET_RECIPES", group: Settings, readers: [Jacket],
+        name: "JACKET_RECIPES", group: Settings, readers: [Jacket, Jaic],
         default: "unset: only the recipes jacket ships",
         summary: "A folder of recipe files (`<name>.toml`) that add to or replace the recipes jacket ships.",
     }
