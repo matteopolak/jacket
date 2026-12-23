@@ -99,7 +99,7 @@ cargo run -p jaic-cli -- file.jai -check [-I dir] [-os linux|windows|macos|wasm|
 cargo run -p jaic-cli -- file.jai -interp
 ```
 
-- `dynamic-llvm` (default), `static-llvm` and `lazy-llvm` (release archives: `jaic` opens `libjaic_backend` beside it on the first LLVM build, see lazy backend) need LLVM 23 ([LLVM setup](../tools/llvm-setup.md)). Each also links `jaic-cranelift`, which writes unoptimized builds.
+- `dynamic-llvm` (default), `static-llvm` and `lazy-llvm` (release archives: `jaic` opens `libjaic_backend` beside it on the first LLVM build, see lazy backend) need LLVM 23 ([LLVM setup](../tools/llvm-setup.md)). Each also links `jaic-cranelift`, which writes unoptimized builds; those for wasm are `jaic-direct`'s.
 - `mimalloc` is on with either LLVM feature (allocator).
 - `--no-default-features` builds a check-and-interpret `jaic` without LLVM.
 

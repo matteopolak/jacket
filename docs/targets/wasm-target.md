@@ -1,6 +1,6 @@
 # WebAssembly
 
-jacket compiles a program to a WebAssembly module in one of three shapes: a WASI command that a runtime such as wasmtime or node can start, a web page, or a bare module whose host calls its functions. LLVM generates the code and `wasm-ld` links it, so you need LLD installed (`brew install lld`, or `lld-23` on Debian and Ubuntu). jacket takes the `wasm-ld` next to its LLVM, then Homebrew's, then the one on `PATH`, unless `JAIC_LINKER` or `-linker` names one.
+jacket compiles a program to a WebAssembly module in one of three shapes: a WASI command that a runtime such as wasmtime or node can start, a web page, or a bare module whose host calls its functions. Unoptimized builds come from `direct`, jacket's own code generator, and optimized ones (or `-backend llvm`) from LLVM. `wasm-ld` links both, so you need LLD installed (`brew install lld`, or `lld-23` on Debian and Ubuntu). jacket takes the `wasm-ld` next to its LLVM, then Homebrew's, then the one on `PATH`, unless `JAIC_LINKER` or `-linker` names one.
 
 This is a different thing from the [browser compiler](../maintainers/README.md), which is jacket itself built for WebAssembly and interprets the programs you give it.
 
@@ -74,6 +74,8 @@ options.additional_linker_arguments = .["-z", "stack-size=1048576"]; // passed t
 ```
 
 `tests/compiler/native/wasm/build_wasi.jai` is a complete one. `-no_debug_info`, or `emit_debug_info = .NONE`, strips the debug information from the module.
+
+The debug information is DWARF inside the module, with no source map, so a browser needs a DWARF extension for its debugger to show your source. `direct` describes procedures, lines, variables and types, but it gives fewer line positions than LLVM does; build with `-backend llvm` if you miss some. Without debug information a `direct` module's code is larger than LLVM's.
 
 ## C libraries
 

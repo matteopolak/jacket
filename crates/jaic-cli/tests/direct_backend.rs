@@ -1,5 +1,6 @@
-//! Ours: `-backend direct` is by name only, and a build it cannot write fails naming what it
-//! refuses and how many functions it declines; it never falls back to another code generator.
+//! Ours: a build `-backend direct` cannot write fails naming what it refuses and how many
+//! functions it declines; where `direct` is only the default (unoptimized wasm, and
+//! `-unoptimized_backend direct`), LLVM writes such a build instead.
 use test_support::TempDir;
 
 const HELLO: &str = "#import \"Basic\";\nmain :: () { print(\"hello\\n\"); }\n";
@@ -403,6 +404,58 @@ fn as_the_default_a_build_option_direct_honours_stays_direct() {
     let line = backend_of(&dir, &source, &LINUX);
 
     assert_eq!(line, "direct");
+}
+
+/// An unoptimized wasm build that names no code generator is direct's; `-backend llvm` and an
+/// optimized build are LLVM's, and what direct cannot write goes to LLVM with its reason.
+#[test]
+fn wasm_is_directs_unless_named_or_optimized() {
+    if !["wasm32-unknown-wasi", "wasm64-unknown-wasi"]
+        .into_iter()
+        .all(test_support::toolchain::buildable)
+    {
+        return;
+    }
+
+    let dir = TempDir::new("direct-wasm-default");
+    let source = dir.write("hello.jai", HELLO);
+    let backend = |args: &[&str]| {
+        let out = test_support::command::jaic_unflagged(env!("CARGO_BIN_EXE_jaic"))
+            .env("JAIC_PROGRESS", "plain")
+            .args(args)
+            .arg("-exe")
+            .arg(dir.path().join("out.wasm"))
+            .arg(&source)
+            .output()
+            .expect("jaic runs");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+
+        assert!(out.status.success(), "{args:?}: {stderr}");
+        test_support::status::backend(&stderr)
+            .unwrap_or_else(|| panic!("{args:?}: no backend: {stderr}"))
+    };
+
+    for target in [
+        "wasm32-unknown-wasi",
+        "wasm64-unknown-wasi",
+        "wasm32-unknown-web",
+    ] {
+        assert_eq!(backend(&["-target", target]), "direct", "{target}");
+
+        for args in [&["-backend", "llvm"][..], &["-O1"]] {
+            let line = backend(&[&["-target", target][..], args].concat());
+
+            assert!(
+                line.starts_with("llvm ") && !line.contains("fallback"),
+                "{target} {args:?}: {line}"
+            );
+        }
+    }
+
+    let ir = dir.path().join("out.ll").display().to_string();
+    let refused = backend(&["-target", "wasm32-unknown-wasi", "-emit_ir", &ir]);
+
+    assert_fell_back(&refused, "-emit_ir");
 }
 
 /// Every parameter of a procedure is in a wasm build's debug information: those passed by

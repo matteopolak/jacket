@@ -6,8 +6,9 @@
 //! System V, arm64 and wasm. [`emit_objects`] compiles x86-64, arm64 and wasm through the binary
 //! encoders and the object writers, with unwind tables and debug information.
 //!
-//! `direct` is by name only: it is not yet the default, and it is never the fallback of another
-//! backend. A build `-backend direct` cannot write fails and names the first thing it refuses
+//! `direct` writes the unoptimized wasm builds that name no code generator; for other targets it
+//! is by name only. It is never the fallback of another backend. A build `-backend direct`
+//! cannot write fails and names the first thing it refuses
 //! (see Refusals):
 //!
 //! ```text
@@ -15,8 +16,8 @@
 //! ```
 //! ## Fallback
 //!
-//! When `direct` is only the default of a build (`-unoptimized_backend direct`, and as the
-//! unoptimized default once it is one), nothing it refuses fails the build: every
+//! When `direct` is only the default of a build (`-unoptimized_backend direct`, and an
+//! unoptimized wasm build), nothing it refuses fails the build: every
 //! [`Error::Unsupported`], whether an option (`-sanitize`, `-coverage`, `-cpu` features,
 //! `-emit_ir`, `output_llvm_ir`, `enable_frame_pointers = false`), a target without a lowering or
 //! a declined function, leaves the program whole, LLVM

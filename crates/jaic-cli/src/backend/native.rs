@@ -625,10 +625,23 @@ fn cross_library_dirs(target: Option<Target>) -> Vec<PathBuf> {
 
 impl NativeBackend {
     /// The code generator `-backend` names, else for an unoptimized build the one
-    /// `-unoptimized_backend` names; `None` leaves the choice to `generate::with`.
-    fn codegen_for(&self, unoptimized: bool) -> Option<jaic_cli_args::cli::CodegenBackend> {
-        self.codegen
-            .or(self.unoptimized_codegen.filter(|_| unoptimized))
+    /// `-unoptimized_backend` names, or `direct` for a wasm `target`; `None` leaves the choice
+    /// to `generate::with`.
+    fn codegen_for(
+        &self,
+        unoptimized: bool,
+        target: Option<Target>,
+    ) -> Option<jaic_cli_args::cli::CodegenBackend> {
+        let wasm = target.is_some_and(jaic::target::Target::is_wasm);
+
+        self.codegen.or_else(|| {
+            unoptimized
+                .then(|| {
+                    self.unoptimized_codegen
+                        .or(wasm.then_some(jaic_cli_args::cli::CodegenBackend::Direct))
+                })
+                .flatten()
+        })
     }
 }
 
@@ -639,17 +652,13 @@ impl OutputBackend for NativeBackend {
             BitcodeOptimization::O0 | BitcodeOptimization::Unset
         );
 
-        let codegen = self.codegen_for(unoptimized);
+        let target = self.workspace_target(settings).ok().flatten();
+        let codegen = self.codegen_for(unoptimized, target);
         let mut caps = super::capabilities(codegen, unoptimized);
 
         // `direct` lowers vectors for x86-64 only.
         if codegen == Some(jaic_cli_args::cli::CodegenBackend::Direct)
-            && self
-                .workspace_target(settings)
-                .ok()
-                .flatten()
-                .map_or(Options::host().cpu, |t| t.cpu)
-                == TargetCpu::X64
+            && target.map_or(Options::host().cpu, |t| t.cpu) == TargetCpu::X64
         {
             caps.vectors = jaic::ir::VectorOps::Pieces;
         }
@@ -717,7 +726,7 @@ impl OutputBackend for NativeBackend {
 
         let objects = timings::time("codegen", || {
             generate::with(
-                self.codegen_for(options.opt_level == jaic_native::OptLevel::O0),
+                self.codegen_for(options.opt_level == jaic_native::OptLevel::O0, target),
                 self.codegen.is_some(),
                 program,
                 &options,
@@ -850,7 +859,10 @@ impl OutputBackend for NativeBackend {
         let prepared = self.prepare(settings, output)?;
         let objects = timings::time("codegen", || {
             generate::with(
-                self.codegen_for(prepared.options.opt_level == jaic_native::OptLevel::O0),
+                self.codegen_for(
+                    prepared.options.opt_level == jaic_native::OptLevel::O0,
+                    prepared.target,
+                ),
                 self.codegen.is_some(),
                 program,
                 &prepared.options,

@@ -312,8 +312,8 @@ pub struct Cli {
     #[arg(name = "-no_split")]
     pub no_split: bool,
     /// the code generator: cranelift (the default for unoptimized builds), llvm (the default
-    /// for optimized ones) or direct (under construction, by name only); what cranelift cannot
-    /// build goes to llvm (`crates/jaic-cranelift/src/lib.rs`, `crates/jaic-direct/src/lib.rs`)
+    /// for optimized ones) or direct (the default for unoptimized wasm builds); what the default
+    /// cannot build goes to llvm (`crates/jaic-cranelift/src/lib.rs`, `crates/jaic-direct/src/lib.rs`)
     #[arg(
         name = "-backend",
         value = "name",

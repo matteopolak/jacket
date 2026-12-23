@@ -15,6 +15,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Targets
 
+- Unoptimized WebAssembly builds use jaic's `direct` backend; what it cannot write goes to LLVM.
 - `-os ios` builds for iPhone, iPad and the simulator, and `jacket build --target ios-simulator` or `--target ios` makes an `.app`.
 - `Extensions/iOS_App` starts a UIKit app with a Metal layer; on iOS `print` also writes to the unified log.
 - `POSIX`, `Thread`, `File` and `Time` compile for iOS.
