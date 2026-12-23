@@ -1059,6 +1059,49 @@ fn two_recipes_whose_ranges_share_no_version_are_an_error_naming_both() {
     assert_eq!(world.project.toml(), before);
 }
 
+/// The prefix of a class exports its methods, whose symbols do not start with it.
+#[test]
+#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
+fn a_recipe_s_exports_name_cpp_classes_and_functions() {
+    let world = World::new();
+    let generator = jacket_config::env::TEST_BINDGEN
+        .non_empty()
+        .expect("JACKET_TEST_BINDGEN");
+    let env = [("JACKET_BINDGEN", generator.to_str().unwrap())];
+
+    world.source(
+        "small",
+        &[
+            (
+                "small.h",
+                "class smBox {\npublic:\n    int doubled() const;\n    int value;\n};\nint smSum(int a, int b);\n",
+            ),
+            (
+                "small.cpp",
+                "#include \"small.h\"\nint hidden(int a) { return a * 2; }\n\
+                 int smBox::doubled() const { return hidden(value); }\n\
+                 int smSum(int a, int b) { return a + b; }\n",
+            ),
+        ],
+        &[
+            ("[build]", "cplusplus = true\n\n[build]"),
+            ("[\"small_\"]", "[\"smB\", \"smS\"]"),
+            ("units = [\"small.c\"]", "units = [\"small.cpp\"]"),
+        ],
+    );
+    world.main(
+        "#import \"Basic\";\n#import \"Extensions/Bindings/Small\";\n\n\
+         answer :: () -> s32 {\n    box := smBox.{ value = 5 };\n    return smSum(smBox.doubled(*box), 3);\n}\n\n\
+         AT_COMPILE_TIME :: #run answer();\n\n\
+         main :: () {\n    print(\"answers % %\\n\", AT_COMPILE_TIME, answer());\n}\n",
+    );
+    ok(&world.jacket_with(&["dep", "sync"], &env));
+    let run = compiler(&world, &["run", "main.jai"]);
+
+    ok(&run);
+    assert!(run.out.contains("answers 13 13"), "{}{}", run.out, run.err);
+}
+
 /// What a release ships works wherever it is unpacked, without the builds it was made from.
 #[test]
 #[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]

@@ -88,7 +88,8 @@ pub struct Build {
     pub cflags: Vec<String>,
     pub cxxflags: Vec<String>,
     /// Name prefixes of the symbols the shared library exports, for a library whose headers mark
-    /// none. Every system then exports these, what the recipe's own C files define, and no more.
+    /// none. In C++ a prefix is of the class, the namespace or the free function. Every system then
+    /// exports these, what the recipe's own C files define, and no more.
     pub exports: Vec<String>,
     /// System libraries the library needs, at its own link and at the program's.
     pub libraries: Vec<String>,
