@@ -43,4 +43,4 @@ jacket bench --path stdlib/Extensions/Postgres tpcb_prepared
 
 It starts a [managed server](managed.md), so it needs no `DATABASE_URL`, creates the four `pgbench_` tables at scale 1 and runs `vacuum analyze`. An iteration is one transaction on each of the eight connections, sent as pgbench does, one extended-protocol statement at a time. `tpcb_prepared` uses the statement cache and `tpcb_simple` unnamed statements, and any error fails the case.
 
-At scale 1 there is a single branch row and every transaction updates it, so what is measured is how quickly a lock is handed on, on a scheduler with one thread. `JACKET_OUTPUT_DIR` moves the server's data from `target/tpcb-bench`.
+At scale 1 there is a single branch row and every transaction updates it, so what is measured is how quickly a lock is handed on, on a scheduler with one thread. The server and its data go in the `target` folder beside the standard library, and `JACKET_OUTPUT_DIR` moves them.
