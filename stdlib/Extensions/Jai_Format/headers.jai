@@ -10,7 +10,7 @@
 //   bracket reaches a `{`. Outside such a list every comma does.
 //
 // Anything it cannot read gives -1, and the list is then left as written.
-// crates/jaic-cli/tests/formatter_headers.rs compares it with jaic's parser.
+// crates/jaic-cli/tests/native/formatter_headers.rs compares it with jaic's parser.
 
 #scope_module
 
