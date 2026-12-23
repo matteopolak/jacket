@@ -74,6 +74,23 @@ fn a_recipe_that_names_a_missing_file_is_refused_when_it_is_read() {
     }
 }
 
+/// A linked library whose name is not a Jai identifier still gets a constant with a valid one.
+#[test]
+fn a_linked_library_gets_a_valid_name() {
+    let text = SMALL.replace(
+        "[build]",
+        "[build]\nlibraries = [\"stdc++\", \"X11-xcb\", \"m\"]",
+    );
+    let resolved = parse(&text).unwrap().resolve("1.0", System::Linux).unwrap();
+    let written = super::build::preamble(&resolved);
+
+    for (name, library) in [("stdc__", "stdc++"), ("x11_xcb", "X11-xcb"), ("m", "m")] {
+        let line = format!("link_{name} :: #library,system,link_always \"{library}\";");
+
+        assert!(written.contains(&line), "{line}\n{written}");
+    }
+}
+
 #[test]
 fn the_shipped_recipes_resolve_every_tested_version_on_every_system() {
     for name in Recipe::shipped_names() {

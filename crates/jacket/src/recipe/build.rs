@@ -474,7 +474,7 @@ fn said(output: &std::process::Output) -> String {
 
 /// The text before the declarations: the imports, the library they bind, the system libraries it
 /// needs and the recipe's own.
-fn preamble(resolved: &Resolved) -> String {
+pub(super) fn preamble(resolved: &Resolved) -> String {
     let bindings = &resolved.bindings;
     let mut lines: Vec<String> = bindings
         .imports
@@ -498,9 +498,13 @@ fn preamble(resolved: &Resolved) -> String {
         .chain(&resolved.build.frameworks);
 
     for library in system {
+        // `stdc++` is a library's name, but not one Jai can declare.
+        let name = library
+            .to_lowercase()
+            .replace(|c: char| !c.is_ascii_alphanumeric(), "_");
+
         lines.push(format!(
-            "link_{} :: #library,system,link_always \"{library}\"; @native(external)",
-            library.to_lowercase()
+            "link_{name} :: #library,system,link_always \"{library}\"; @native(external)",
         ));
     }
 
