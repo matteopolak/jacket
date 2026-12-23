@@ -27,6 +27,8 @@ pub struct Epochs {
     /// Lookups that reached something still being computed (a signature, entity or layout in
     /// progress): a failure that did so may succeed once that finishes, so it is not memoized.
     pub in_progress_misses: u64,
+    /// The modules of the items being expanded right now, outermost first.
+    pub expanding: Vec<crate::sema::ModuleId>,
     /// Set once an item has waited on a constant that was still being computed
     /// (`Pending::blocked`): until then no lookup that finds nothing has a cycle to report.
     pub(in crate::sema) items_blocked: bool,

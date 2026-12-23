@@ -106,6 +106,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 - Error messages cut a very long source line down to the part around the mistake.
 - On Windows, environment variables set while the program runs are read back.
+- A name an `#insert` declares is no longer reported unknown when another module needs it during that expansion.
 - A procedure value converts to `*void` without a cast, so a looked-up `GetProcAddress` result can be returned as one.
 - A procedure with a wrong signature, passed to a polymorphic one, reports that error instead of becoming `*void`.
 - A second build with `-cache` no longer fails with `invalid Code scope` when compile-time code calls `add_build_string`.

@@ -4,7 +4,7 @@ use crate::diagnostics::Code;
 use crate::ide::Directive;
 use crate::sema::Epochs;
 use crate::sema::namespaces::Expanding;
-use crate::sema::{Compiler, Result, ast};
+use crate::sema::{Compiler, HashSet, ModuleId, Result, ast};
 
 /// A procedure-valued declaration can join an overload set.
 /// A constant that can join an overload set: a procedure, or an alias of one (`print :: f;`).
@@ -240,11 +240,15 @@ impl Compiler {
                 let in_progress = self.epochs.in_progress_misses;
                 let order = self.scope(scope).pending[i].order;
                 let item = Directive::Item(scope, i as u32);
+
+                self.epochs.expanding.push(self.scope(scope).module);
                 let result = self.expanding(order, scope, file_scope, |c| {
                     c.ide_in_directive(item, |c| {
                         c.expand_pending_item(scope, file_scope, &stmt, exported)
                     })
                 });
+
+                self.epochs.expanding.pop();
                 // Retry only unresolved semantic work. A generator that executed
                 // and failed is terminal, even while its enclosing body is lowering.
                 // Compile-time code that spent its whole budget fails the same way every time.
@@ -524,6 +528,67 @@ impl Compiler {
             }
             _ => None,
         }
+    }
+}
+
+/// Does `stmt` bring in what the `Context` type may be made of: an `#add_context`, or a file or
+/// module that can hold one?
+fn brings_context_members(stmt: &ast::Stmt) -> bool {
+    let any = |stmts: &[ast::Stmt]| stmts.iter().any(brings_context_members);
+
+    match &stmt.kind {
+        ast::StmtKind::AddContext(_)
+        | ast::StmtKind::Load {
+            ..
+        }
+        | ast::StmtKind::Import(_) => true,
+        ast::StmtKind::StaticIf(boxed) => any(&boxed.then_branch) || any(&boxed.else_branch),
+        ast::StmtKind::StaticSwitch(boxed) => boxed.cases.iter().any(|case| any(&case.body)),
+        _ => false,
+    }
+}
+
+impl Compiler {
+    /// Whether an expansion of every scope that is itself part of expanding an item (that item's
+    /// compile-time code wants the `Context` type) is to leave `scope`'s items for later: a
+    /// module it imports, directly or not, is still expanding its own, so they may name what is
+    /// not declared yet. They run when a name of `scope` is looked up, or in the pass that
+    /// called this one. Items are left alone only if the `Context` cannot depend on them.
+    pub(in crate::sema) fn waits_for_expansion(&self, scope: ScopeId) -> bool {
+        if self.epochs.expanding.is_empty() {
+            return false;
+        }
+
+        let s = self.scope(scope);
+        let unfinished = &s.pending[s.pending_done..];
+
+        // Nothing to leave for later, or what the `Context` may be made of.
+        if unfinished.is_empty()
+            || unfinished
+                .iter()
+                .any(|item| item.state != PendingState::Done && brings_context_members(&item.stmt))
+        {
+            return false;
+        }
+
+        // The scope's own module counts: what a module's `#insert` declares is as missing from
+        // the items of its other file scopes.
+        let mut seen: HashSet<ModuleId> = HashSet::default();
+        let mut queue = vec![s.module];
+
+        while let Some(module) = queue.pop() {
+            if self.epochs.expanding.contains(&module) {
+                return true;
+            }
+
+            for &imported in &self.ns.modules[module.0 as usize].imported {
+                if seen.insert(imported) {
+                    queue.push(imported);
+                }
+            }
+        }
+
+        false
     }
 }
 

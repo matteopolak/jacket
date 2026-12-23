@@ -344,6 +344,7 @@ impl Compiler {
             exported_using_imports: Vec::new(),
             member_using_imports: Vec::new(),
             using_modules: Vec::new(),
+            imported: Vec::new(),
             files: Vec::new(),
         });
         self.ns.module_cache.insert(key, id);
@@ -513,6 +514,7 @@ impl Compiler {
             exported_using_imports: Vec::new(),
             member_using_imports: Vec::new(),
             using_modules: Vec::new(),
+            imported: Vec::new(),
             files: Vec::new(),
         });
         id

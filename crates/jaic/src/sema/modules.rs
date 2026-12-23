@@ -68,7 +68,10 @@ impl Compiler {
                 next = sid.0 + 1;
                 self.check_not_stopped(crate::sema::Span::NONE)?;
                 self.validate_parameter_contracts(self.scope(sid).module)?;
-                self.expand_pending(sid)?;
+
+                if !self.waits_for_expansion(sid) {
+                    self.expand_pending(sid)?;
+                }
 
                 for i in 0..self.scope(sid).imports.len() {
                     self.import_module_or_wait(sid, i)?;

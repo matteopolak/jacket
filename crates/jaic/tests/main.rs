@@ -250,6 +250,8 @@ mod overload_literal_fit;
 mod overload_near_misses;
 #[path = "parser_hints.rs"]
 mod parser_hints;
+#[path = "pending_expansion.rs"]
+mod pending_expansion;
 #[path = "placed_literal_members.rs"]
 mod placed_literal_members;
 #[path = "placeholder_dependencies.rs"]

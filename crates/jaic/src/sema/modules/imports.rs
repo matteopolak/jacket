@@ -113,6 +113,12 @@ impl Compiler {
         import: &ast::Import,
     ) -> Result<ModuleId> {
         let module = self.resolve_import_instance(from_scope, import)?;
+        let importer = self.scope(from_scope).module;
+        let imported = &mut self.ns.modules[importer.0 as usize].imported;
+
+        if !imported.contains(&module) {
+            imported.push(module);
+        }
 
         self.ide_note_module_arguments(module, import);
         Ok(module)

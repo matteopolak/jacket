@@ -757,6 +757,8 @@ pub struct Module {
     /// members of this module (`This.name`), filtered as written. Exported ones (at export
     /// scope) also reach importers of this module; `#scope_module` ones only `This.name`.
     pub using_modules: Vec<ModuleUsing>,
+    /// The modules this one's files have imported so far, named or not (`resolve_import`).
+    pub imported: Vec<ModuleId>,
     /// The module's source files.
     pub files: Vec<FileId>,
 }
