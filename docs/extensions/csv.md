@@ -99,12 +99,12 @@ A `Csv_Error` has a kind, a static message, a byte offset, and a line and byte c
 | --- | --- | --- |
 | Record reader | yes | no; `csv_consume_col` per field |
 | Input | slice, or `Csv_Source` chunks | whole input at once |
-| Line endings | LF, CRLF and CR | LF only (`\r` stays in the last field) |
+| Line endings | LF, CRLF and CR | LF only (a `\r` stays in an unquoted last field and fails a quoted one) |
 | BOM | skipped | kept in the first field |
 | Errors | `Csv_Error` with kind, offset, line and column | log messages only |
 | Limits | field size, field count, record size | none |
 | Typed rows | strings, integers, floats, bools, optional pointers; rename and skip notes | `csv_parse`: strings, integers and floats |
-| Writing | record and typed row writers | none |
+| Writing | record and typed row writers | escaping only (`csv_escape`, `append_csv_escaped`) |
 | csv-spectrum (12 cases) | all pass (`location_coordinates` with `lax_quotes`) | fails `empty_crlf` and `location_coordinates`; leaves `\r` in CRLF cases |
 
 <!-- bench-results:csv -->

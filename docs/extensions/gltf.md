@@ -67,7 +67,7 @@ It decodes percent escapes, rejects absolute paths, schemes and NULs, on Unix wa
 
 ## Types
 
-The types come from `types.jai` using Json's typed decoding and its names and defaults. Optional indices are `Json_Field(u32)`, so leaving one out differs from index zero. The spec's closed sets are enums with its names and values (`Gltf_Component`, where `FLOAT` is 5126, `Gltf_Accessor_Type`, `Gltf_Mode`, `Gltf_Target`, `Gltf_Filter`, `Gltf_Wrap`, `Gltf_Alpha_Mode`, `Gltf_Interpolation`, `Gltf_Path` and `Gltf_Camera_Type`), numeric ones written as numbers and string ones as strings, with the spec's defaults, and a value outside a set fails the load with a `JSON` error naming the field, as do `gltf_validate` and `gltf_write` for an asset built by hand. `Gltf_Path.POINTER` (KHR_animation_pointer) is accepted only with the extension object on the target. Unknown `extensions` and `extras` stay as owned `Json_Value`s, and a separate shape check rejects empty core arrays, null properties and undeclared extension objects before defaults would hide what was present.
+The types come from `types.jai` using Json's typed decoding and its names and defaults. Optional indices are `Json_Field(u32)`, so leaving one out differs from index zero. The spec's closed sets are enums with its names and values (`Gltf_Component`, where `FLOAT` is 5126, `Gltf_Accessor_Type`, `Gltf_Mode`, `Gltf_Target`, `Gltf_Filter`, `Gltf_Wrap`, `Gltf_Alpha_Mode`, `Gltf_Interpolation`, `Gltf_Path` and `Gltf_Camera_Type`), numeric ones written as numbers and string ones as strings, with the spec's defaults. A value outside a set fails the load with a `JSON` error naming the field, as do `gltf_validate` and `gltf_write` for an asset built by hand. `Gltf_Path.POINTER` (KHR_animation_pointer) is accepted only with the extension object on the target. Unknown `extensions` and `extras` stay as owned `Json_Value`s, and a separate shape check rejects empty core arrays, null properties and undeclared extension objects before defaults would hide what was present.
 
 ## What loading checks
 
@@ -112,7 +112,7 @@ Read other extensions with `get`, and `free` the decoded structs that hold point
 
 ## Other libraries
 
-[kooparse/gltf_parser](https://github.com/kooparse/gltf_parser) is a Jai parser of about 1,600 lines with the `jaison` module it bundles, and [napina/jai_cgltf](https://github.com/napina/jai_cgltf) binds the C library cgltf 1.15, compiling it at build time. This comparison is from reading their source; neither was built or run.
+[kooparse/gltf_parser](https://github.com/kooparse/gltf_parser) is a Jai parser of about 1,600 lines, plus the `jaison` and `unicode_utils` modules it bundles, and [napina/jai_cgltf](https://github.com/napina/jai_cgltf) binds the C library cgltf 1.15, which its `build.jai` compiles as a separate step. This comparison is from reading their source; neither was built or run.
 
 | Feature | Gltf | gltf_parser | jai_cgltf |
 | --- | --- | --- | --- |
@@ -120,19 +120,17 @@ Read other extensions with `get`, and `free` the decoded structs that hold point
 | `.gltf` and `.glb` | both | both; GLB must be one JSON chunk then one BIN chunk, one buffer | both |
 | Data-URI buffers | yes, base64 decoded and bounds-checked | no, the URI is joined to the file path and read | yes |
 | External buffers | via `Gltf_Resolver`, no filesystem unless supplied; `gltf_local_resolve` stays inside the folder | `gltf_load_buffers` joins the buffer URI to the file path, no escape check | `cgltf_load_buffers` reads the path next to the file, no escape check |
-| Accessor reading | cursor: strides, normalized, sparse, matrices, `u32` indices; `gltf_unpack_floats` for a whole accessor | copies into a `[..]` of your type, cast per component; no sparse or normalized handling | `cgltf_accessor_unpack_floats` (sparse applied, normalized converted); `read_float` rejects sparse |
-| Validation | full structural and semantic checks against the Khronos invalid fixtures | none; asserts on missing fields | `cgltf_validate`: accessor, view and sparse ranges, indices, skins; much less than Gltf |
-| Errors | kind, message, byte offset, JSON pointer | log and `exit(-1)` | result code only |
-| Extensions | `extensions` and `extras` kept as `Json_Value`; typed `gltf_extension` and `gltf_set_extension` for lights_punctual, texture_transform and the KHR_materials extensions emissive_strength, ior, transmission, clearcoat, sheen, specular, volume, iridescence, anisotropy and unlit | typed: lights_punctual, emissive_strength, ior, transmission, texture_transform | typed: lights, texture_transform, ~15 KHR_materials_*, variants, Draco/meshopt/basisu/webp records, mesh_gpu_instancing |
+| Accessor reading | cursor: strides, normalized, sparse, matrices, `u32` indices; `gltf_unpack_floats` for a whole accessor | copies into a `[..]` of your type, cast per component; no sparse or normalized handling | `cgltf_accessor_unpack_floats` (sparse applied, normalized converted); `cgltf_accessor_read_float` reads one element, sparse included |
+| Validation | full structural and semantic checks against the Khronos invalid fixtures | none; missing fields take defaults, a wrong JSON type asserts | `cgltf_validate`: accessors, views, meshes, indices, the node graph and animations; skin references are range-checked at parse |
+| Errors | kind, message, byte offset, JSON pointer | log and `exit(-1)`, or `assert` | result code only |
+| Extensions | `extensions` and `extras` kept as `Json_Value`; typed `gltf_extension` and `gltf_set_extension` for lights_punctual, texture_transform and the KHR_materials extensions emissive_strength, ior, transmission, clearcoat, sheen, specular, volume, iridescence, anisotropy and unlit | typed: lights_punctual, emissive_strength, ior, transmission, texture_transform | typed: lights, texture_transform, 13 KHR_materials_*, variants, Draco/meshopt/basisu/webp records, mesh_gpu_instancing |
 | Animation, skins | yes, validated; KHR_animation_pointer accepted | yes | yes |
 | Morph targets | yes, validated | not parsed | yes |
 | Cameras, lights | cameras typed and validated; lights typed (KHR_lights_punctual) | both typed | both typed |
 | Node transforms | `gltf_node_local`, `gltf_node_trs`, `gltf_node_world`, `gltf_world_matrices` and `gltf_decompose`, as `Extensions/Linear` values | local and world matrices | local and world matrices |
 | Writing | `gltf_write`, JSON or GLB | no | bound (`cgltf_write`, `cgltf_write_file`); its README says no write API |
 | Limits on untrusted input | bytes, buffer bytes, object count, depth | none | none (only a JSON token count option) |
-| Allocation | one owned `Gltf_Asset`, `context.allocator`; failed loads free themselves | arrays on the `GLTF_Data` allocator; accessor reads allocate temporary arrays | C `malloc` by default, replaceable through `cgltf_memory_options`; `cgltf_free` |
-
-gltf_parser's unchecked offsets and `exit` on bad input make it unsuitable for untrusted files, and cgltf has the widest extension coverage.
+| Allocation | one owned `Gltf_Asset`, `context.allocator`; failed loads free themselves | arrays on the `GLTF_Data` allocator; accessor reads allocate temporary arrays | C `malloc` by default, the C library taking other allocators through `cgltf_memory_options`; `cgltf_free` |
 
 ## Credits
 

@@ -224,14 +224,15 @@ Generated code is straight-line for each struct and field, with no switch on typ
 
 | | Json | jaison | Contiguous |
 | --- | --- | --- | --- |
-| Codecs | generated per type at compile time | walks `Type_Info` on every call | writer generated at compile time |
-| Input checking | strict RFC 8259, errors returned | not strict RFC 8259 | `assert` only |
+| Codecs | generated per type at compile time | walks `Type_Info` on every call | generated per type at compile time |
+| Input checking | strict RFC 8259, errors returned | not strict RFC 8259 | mostly `assert`, some failures returned as `false` |
 | String escapes | decoded | decoded | not decoded |
 | Errors with offset, line, column and path | yes | no | no |
 | Surrogate pairs | yes | no | no |
 | Absent told apart from `null` | yes (`Json_Field`) | no | no |
 | Tagged unions | yes ([Variant](variant.md)) | no | no |
-| Maps, `flatten` | yes | no | no |
+| Typed maps | yes | no | no |
+| `flatten` | yes | `using` members | no |
 | Depth and size limits | yes | no | no |
 | Query-string decoding | yes | no | no |
 

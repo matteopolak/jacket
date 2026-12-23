@@ -67,7 +67,7 @@ The core does no file or network access and depends on `Basic` and `String`; a t
 | `Extensions/Toml` | subject of the suite | yes | TOML 1.1 |
 | Rust `toml` crate | yes | yes (`toml-rust` example) | built by `tools/stdlib/toml/build_rust.py` |
 | Python `tomllib` | yes | yes | needs TOML 1.1 support |
-| Community Jai parser | no | yes | only inside the `tools/bench` sandbox |
+| [toml-jai](https://github.com/sjorsdonkers/toml-jai) | read and write round trips | yes | pinned in `tools/stdlib/toml/community-pin.json`, run only inside the `tools/bench` sandbox |
 
 The decoder and encoder run the whole applicable `toml-lang/toml-test` inventory with the explicit 1.1 profile, its version, commit and hashes pinned in `tools/stdlib/toml/pin.json` (updating it means reviewing hashes, licensing and case counts). The runner compares every result id with the profile's manifest, rejecting missing, duplicate or skipped cases, and a decoder error must exit exactly 1, so a crash isn't a rejection. The suite checks dates only to the millisecond and treats signed float zeros as equal, which local tests cover, and Rust `toml` and Python `tomllib` are the independent comparisons.
 

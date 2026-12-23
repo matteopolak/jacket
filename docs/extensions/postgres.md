@@ -83,8 +83,9 @@ A call under `Io.with_deadline` or `Io.cancel` returns `TIMED_OUT` or `CANCELED`
 | Implementation | protocol written in Jai over `Io` fibers | libpq bindings |
 | Waiting | fiber-friendly | blocks the thread |
 | Pool | yes | no |
-| Pipelining, COPY | yes | no |
-| LISTEN/NOTIFY, cancel | yes | no |
+| Pipelining | yes | libpq's calls, bound on Windows only |
+| COPY | yes | libpq's calls, no wrapper |
+| LISTEN/NOTIFY, cancel | yes | libpq's calls, no wrapper |
 | Arrays, json, intervals | yes | no |
 
 <!-- bench-results:postgres -->
