@@ -445,6 +445,114 @@ rpmalloc_realloc_flags :: enum_flags u32 {
     rpmalloc_heap_thread_set_current :: (heap: *rpmalloc_heap_t) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_rpmalloc_heap_thread_set_current";
     rpmalloc_get_heap_for_ptr :: (ptr: *void) -> *rpmalloc_heap_t #c_call #foreign sdk "binding_rpmalloc_nostats_rpmalloc_get_heap_for_ptr";
     rpmalloc_set_main_thread :: () -> void #c_call #foreign sdk "binding_rpmalloc_nostats_rpmalloc_set_main_thread";
+} else #if !RAW && !STATISTICS && GLOBAL_CACHE && THREAD_CACHE && ASSERTS && !VALIDATE_ARGS && !ADAPTIVE {
+    rpmalloc_initialize :: () -> s32 #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_initialize";
+    rpmalloc_initialize_config :: (config: *rpmalloc_config_t) -> s32 #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_initialize_config";
+    rpmalloc_config :: () -> *rpmalloc_config_t #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_config";
+    rpmalloc_finalize :: () -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_finalize";
+    rpmalloc_thread_initialize :: () -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_thread_initialize";
+    rpmalloc_thread_finalize :: (release_caches: s32) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_thread_finalize";
+    rpmalloc_thread_collect :: () -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_thread_collect";
+    rpmalloc_is_thread_initialized :: () -> s32 #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_is_thread_initialized";
+    rpmalloc_thread_statistics :: (stats: *rpmalloc_thread_statistics_t) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_thread_statistics";
+    rpmalloc_global_statistics :: (stats: *rpmalloc_global_statistics_t) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_global_statistics";
+    rpmalloc_dump_statistics :: (file: *void) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_dump_statistics";
+    rpmalloc :: (size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc";
+    rpfree :: (ptr: *void) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpfree";
+    rpcalloc :: (num: u64, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpcalloc";
+    rprealloc :: (ptr: *void, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rprealloc";
+    rpaligned_realloc :: (ptr: *void, alignment: u64, size: u64, oldsize: u64, flags: rpmalloc_realloc_flags) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpaligned_realloc";
+    rpaligned_alloc :: (alignment: u64, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpaligned_alloc";
+    rpaligned_calloc :: (alignment: u64, num: u64, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpaligned_calloc";
+    rpmemalign :: (alignment: u64, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmemalign";
+    rpposix_memalign :: (memptr: **void, alignment: u64, size: u64) -> s32 #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpposix_memalign";
+    rpmalloc_usable_size :: (ptr: *void) -> u64 #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_usable_size";
+    rpmalloc_linker_reference :: () -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_linker_reference";
+    rpmalloc_heap_acquire :: () -> *rpmalloc_heap_t #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_heap_acquire";
+    rpmalloc_heap_release :: (heap: *rpmalloc_heap_t) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_heap_release";
+    rpmalloc_heap_alloc :: (heap: *rpmalloc_heap_t, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_heap_alloc";
+    rpmalloc_heap_aligned_alloc :: (heap: *rpmalloc_heap_t, alignment: u64, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_heap_aligned_alloc";
+    rpmalloc_heap_calloc :: (heap: *rpmalloc_heap_t, num: u64, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_heap_calloc";
+    rpmalloc_heap_aligned_calloc :: (heap: *rpmalloc_heap_t, alignment: u64, num: u64, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_heap_aligned_calloc";
+    rpmalloc_heap_realloc :: (heap: *rpmalloc_heap_t, ptr: *void, size: u64, flags: rpmalloc_realloc_flags) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_heap_realloc";
+    rpmalloc_heap_aligned_realloc :: (heap: *rpmalloc_heap_t, ptr: *void, alignment: u64, size: u64, flags: rpmalloc_realloc_flags) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_heap_aligned_realloc";
+    rpmalloc_heap_free :: (heap: *rpmalloc_heap_t, ptr: *void) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_heap_free";
+    rpmalloc_heap_free_all :: (heap: *rpmalloc_heap_t) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_heap_free_all";
+    rpmalloc_heap_thread_set_current :: (heap: *rpmalloc_heap_t) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_heap_thread_set_current";
+    rpmalloc_get_heap_for_ptr :: (ptr: *void) -> *rpmalloc_heap_t #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_get_heap_for_ptr";
+    rpmalloc_set_main_thread :: () -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_validate_args_rpmalloc_set_main_thread";
+} else #if !RAW && !STATISTICS && GLOBAL_CACHE && THREAD_CACHE && !ASSERTS && VALIDATE_ARGS && !ADAPTIVE {
+    rpmalloc_initialize :: () -> s32 #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_initialize";
+    rpmalloc_initialize_config :: (config: *rpmalloc_config_t) -> s32 #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_initialize_config";
+    rpmalloc_config :: () -> *rpmalloc_config_t #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_config";
+    rpmalloc_finalize :: () -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_finalize";
+    rpmalloc_thread_initialize :: () -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_thread_initialize";
+    rpmalloc_thread_finalize :: (release_caches: s32) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_thread_finalize";
+    rpmalloc_thread_collect :: () -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_thread_collect";
+    rpmalloc_is_thread_initialized :: () -> s32 #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_is_thread_initialized";
+    rpmalloc_thread_statistics :: (stats: *rpmalloc_thread_statistics_t) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_thread_statistics";
+    rpmalloc_global_statistics :: (stats: *rpmalloc_global_statistics_t) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_global_statistics";
+    rpmalloc_dump_statistics :: (file: *void) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_dump_statistics";
+    rpmalloc :: (size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc";
+    rpfree :: (ptr: *void) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpfree";
+    rpcalloc :: (num: u64, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpcalloc";
+    rprealloc :: (ptr: *void, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rprealloc";
+    rpaligned_realloc :: (ptr: *void, alignment: u64, size: u64, oldsize: u64, flags: rpmalloc_realloc_flags) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpaligned_realloc";
+    rpaligned_alloc :: (alignment: u64, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpaligned_alloc";
+    rpaligned_calloc :: (alignment: u64, num: u64, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpaligned_calloc";
+    rpmemalign :: (alignment: u64, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmemalign";
+    rpposix_memalign :: (memptr: **void, alignment: u64, size: u64) -> s32 #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpposix_memalign";
+    rpmalloc_usable_size :: (ptr: *void) -> u64 #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_usable_size";
+    rpmalloc_linker_reference :: () -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_linker_reference";
+    rpmalloc_heap_acquire :: () -> *rpmalloc_heap_t #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_heap_acquire";
+    rpmalloc_heap_release :: (heap: *rpmalloc_heap_t) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_heap_release";
+    rpmalloc_heap_alloc :: (heap: *rpmalloc_heap_t, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_heap_alloc";
+    rpmalloc_heap_aligned_alloc :: (heap: *rpmalloc_heap_t, alignment: u64, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_heap_aligned_alloc";
+    rpmalloc_heap_calloc :: (heap: *rpmalloc_heap_t, num: u64, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_heap_calloc";
+    rpmalloc_heap_aligned_calloc :: (heap: *rpmalloc_heap_t, alignment: u64, num: u64, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_heap_aligned_calloc";
+    rpmalloc_heap_realloc :: (heap: *rpmalloc_heap_t, ptr: *void, size: u64, flags: rpmalloc_realloc_flags) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_heap_realloc";
+    rpmalloc_heap_aligned_realloc :: (heap: *rpmalloc_heap_t, ptr: *void, alignment: u64, size: u64, flags: rpmalloc_realloc_flags) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_heap_aligned_realloc";
+    rpmalloc_heap_free :: (heap: *rpmalloc_heap_t, ptr: *void) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_heap_free";
+    rpmalloc_heap_free_all :: (heap: *rpmalloc_heap_t) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_heap_free_all";
+    rpmalloc_heap_thread_set_current :: (heap: *rpmalloc_heap_t) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_heap_thread_set_current";
+    rpmalloc_get_heap_for_ptr :: (ptr: *void) -> *rpmalloc_heap_t #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_get_heap_for_ptr";
+    rpmalloc_set_main_thread :: () -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_rpmalloc_set_main_thread";
+} else #if !RAW && !STATISTICS && GLOBAL_CACHE && THREAD_CACHE && !ASSERTS && !VALIDATE_ARGS && !ADAPTIVE {
+    rpmalloc_initialize :: () -> s32 #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_initialize";
+    rpmalloc_initialize_config :: (config: *rpmalloc_config_t) -> s32 #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_initialize_config";
+    rpmalloc_config :: () -> *rpmalloc_config_t #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_config";
+    rpmalloc_finalize :: () -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_finalize";
+    rpmalloc_thread_initialize :: () -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_thread_initialize";
+    rpmalloc_thread_finalize :: (release_caches: s32) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_thread_finalize";
+    rpmalloc_thread_collect :: () -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_thread_collect";
+    rpmalloc_is_thread_initialized :: () -> s32 #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_is_thread_initialized";
+    rpmalloc_thread_statistics :: (stats: *rpmalloc_thread_statistics_t) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_thread_statistics";
+    rpmalloc_global_statistics :: (stats: *rpmalloc_global_statistics_t) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_global_statistics";
+    rpmalloc_dump_statistics :: (file: *void) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_dump_statistics";
+    rpmalloc :: (size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc";
+    rpfree :: (ptr: *void) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpfree";
+    rpcalloc :: (num: u64, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpcalloc";
+    rprealloc :: (ptr: *void, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rprealloc";
+    rpaligned_realloc :: (ptr: *void, alignment: u64, size: u64, oldsize: u64, flags: rpmalloc_realloc_flags) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpaligned_realloc";
+    rpaligned_alloc :: (alignment: u64, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpaligned_alloc";
+    rpaligned_calloc :: (alignment: u64, num: u64, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpaligned_calloc";
+    rpmemalign :: (alignment: u64, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmemalign";
+    rpposix_memalign :: (memptr: **void, alignment: u64, size: u64) -> s32 #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpposix_memalign";
+    rpmalloc_usable_size :: (ptr: *void) -> u64 #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_usable_size";
+    rpmalloc_linker_reference :: () -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_linker_reference";
+    rpmalloc_heap_acquire :: () -> *rpmalloc_heap_t #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_heap_acquire";
+    rpmalloc_heap_release :: (heap: *rpmalloc_heap_t) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_heap_release";
+    rpmalloc_heap_alloc :: (heap: *rpmalloc_heap_t, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_heap_alloc";
+    rpmalloc_heap_aligned_alloc :: (heap: *rpmalloc_heap_t, alignment: u64, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_heap_aligned_alloc";
+    rpmalloc_heap_calloc :: (heap: *rpmalloc_heap_t, num: u64, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_heap_calloc";
+    rpmalloc_heap_aligned_calloc :: (heap: *rpmalloc_heap_t, alignment: u64, num: u64, size: u64) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_heap_aligned_calloc";
+    rpmalloc_heap_realloc :: (heap: *rpmalloc_heap_t, ptr: *void, size: u64, flags: rpmalloc_realloc_flags) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_heap_realloc";
+    rpmalloc_heap_aligned_realloc :: (heap: *rpmalloc_heap_t, ptr: *void, alignment: u64, size: u64, flags: rpmalloc_realloc_flags) -> *void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_heap_aligned_realloc";
+    rpmalloc_heap_free :: (heap: *rpmalloc_heap_t, ptr: *void) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_heap_free";
+    rpmalloc_heap_free_all :: (heap: *rpmalloc_heap_t) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_heap_free_all";
+    rpmalloc_heap_thread_set_current :: (heap: *rpmalloc_heap_t) -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_heap_thread_set_current";
+    rpmalloc_get_heap_for_ptr :: (ptr: *void) -> *rpmalloc_heap_t #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_get_heap_for_ptr";
+    rpmalloc_set_main_thread :: () -> void #c_call #foreign sdk "binding_rpmalloc_nostats_no_asserts_no_validate_args_rpmalloc_set_main_thread";
 } else #if !RAW && !STATISTICS && !GLOBAL_CACHE && THREAD_CACHE && ASSERTS && VALIDATE_ARGS && !ADAPTIVE {
     rpmalloc_initialize :: () -> s32 #c_call #foreign sdk "binding_rpmalloc_nostats_no_global_cache_rpmalloc_initialize";
     rpmalloc_initialize_config :: (config: *rpmalloc_config_t) -> s32 #c_call #foreign sdk "binding_rpmalloc_nostats_no_global_cache_rpmalloc_initialize_config";
@@ -1006,6 +1114,12 @@ rpmalloc_realloc_flags :: enum_flags u32 {
     sdk :: #library,system "binding_rpmalloc_sdk_nostats_adaptive";
 } else #if !RAW && !STATISTICS && GLOBAL_CACHE && THREAD_CACHE && ASSERTS && VALIDATE_ARGS && !ADAPTIVE {
     sdk :: #library,system "binding_rpmalloc_sdk_nostats";
+} else #if !RAW && !STATISTICS && GLOBAL_CACHE && THREAD_CACHE && ASSERTS && !VALIDATE_ARGS && !ADAPTIVE {
+    sdk :: #library,system "binding_rpmalloc_sdk_nostats_no_validate_args";
+} else #if !RAW && !STATISTICS && GLOBAL_CACHE && THREAD_CACHE && !ASSERTS && VALIDATE_ARGS && !ADAPTIVE {
+    sdk :: #library,system "binding_rpmalloc_sdk_nostats_no_asserts";
+} else #if !RAW && !STATISTICS && GLOBAL_CACHE && THREAD_CACHE && !ASSERTS && !VALIDATE_ARGS && !ADAPTIVE {
+    sdk :: #library,system "binding_rpmalloc_sdk_nostats_no_asserts_no_validate_args";
 } else #if !RAW && !STATISTICS && !GLOBAL_CACHE && THREAD_CACHE && ASSERTS && VALIDATE_ARGS && !ADAPTIVE {
     sdk :: #library,system "binding_rpmalloc_sdk_nostats_no_global_cache";
 } else #if !RAW && !STATISTICS && !GLOBAL_CACHE && !THREAD_CACHE && ASSERTS && VALIDATE_ARGS && !ADAPTIVE {

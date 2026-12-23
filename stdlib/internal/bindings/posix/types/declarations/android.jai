@@ -231,8 +231,8 @@ socklen_t :: u32;
 __va_list :: __builtin_va_list;
 uint_t :: u32;
 
-__sFILE :: struct {
-    __private: [152] u8 #align 8;
+__sFILE :: struct #align 8 {
+    __private: [152] u8;
 }
 
 __locale_t :: struct {} // Native incomplete type; pointers only.

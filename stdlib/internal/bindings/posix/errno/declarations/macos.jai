@@ -8,125 +8,115 @@ libc :: #library,system "c"; @native(external)
 
 #scope_export
 
-// Error codes
 EPERM :: 1;
-ENOENT :: 2; // No such file or directory
-ESRCH :: 3; // No such process
-EINTR :: 4; // Interrupted system call
-EIO :: 5; // Input/output error
-ENXIO :: 6; // Device not configured
-E2BIG :: 7; // Argument list too long
-ENOEXEC :: 8; // Exec format error
-EBADF :: 9; // Bad file descriptor
-ECHILD :: 10; // No child processes
-EDEADLK :: 11; // Resource deadlock avoided
-// 11 was EAGAIN
+ENOENT :: 2;
+ESRCH :: 3;
+EINTR :: 4;
+EIO :: 5;
+ENXIO :: 6;
+E2BIG :: 7;
+ENOEXEC :: 8;
+EBADF :: 9;
+ECHILD :: 10;
+EDEADLK :: 11;
 ENOMEM :: 12;
-EACCES :: 13; // Permission denied
-EFAULT :: 14; // Bad address
-ENOTBLK :: 15; // Block device required
-EBUSY :: 16; // Device / Resource busy
-EEXIST :: 17; // File exists
-EXDEV :: 18; // Cross-device link
-ENODEV :: 19; // Operation not supported by device
-ENOTDIR :: 20; // Not a directory
-EISDIR :: 21; // Is a directory
-EINVAL :: 22; // Invalid argument
-ENFILE :: 23; // Too many open files in system
-EMFILE :: 24; // Too many open files
-ENOTTY :: 25; // Inappropriate ioctl for device
-ETXTBSY :: 26; // Text file busy
-EFBIG :: 27; // File too large
-ENOSPC :: 28; // No space left on device
-ESPIPE :: 29; // Illegal seek
-EROFS :: 30; // Read-only file system
-EMLINK :: 31; // Too many links
-EPIPE :: 32; // Broken pipe
-// math software
+EACCES :: 13;
+EFAULT :: 14;
+ENOTBLK :: 15;
+EBUSY :: 16;
+EEXIST :: 17;
+EXDEV :: 18;
+ENODEV :: 19;
+ENOTDIR :: 20;
+EISDIR :: 21;
+EINVAL :: 22;
+ENFILE :: 23;
+EMFILE :: 24;
+ENOTTY :: 25;
+ETXTBSY :: 26;
+EFBIG :: 27;
+ENOSPC :: 28;
+ESPIPE :: 29;
+EROFS :: 30;
+EMLINK :: 31;
+EPIPE :: 32;
 EDOM :: 33;
-ERANGE :: 34; // Result too large
-// non-blocking and interrupt i/o
+ERANGE :: 34;
 EAGAIN :: 35;
-EWOULDBLOCK :: EAGAIN; // Operation would block
-EINPROGRESS :: 36; // Operation now in progress
-EALREADY :: 37; // Operation already in progress
-// ipc/network software -- argument errors
+EWOULDBLOCK :: EAGAIN;
+EINPROGRESS :: 36;
+EALREADY :: 37;
 ENOTSOCK :: 38;
-EDESTADDRREQ :: 39; // Destination address required
-EMSGSIZE :: 40; // Message too long
-EPROTOTYPE :: 41; // Protocol wrong type for socket
-ENOPROTOOPT :: 42; // Protocol not available
-EPROTONOSUPPORT :: 43; // Protocol not supported
-ESOCKTNOSUPPORT :: 44; // Socket type not supported
-ENOTSUP :: 45; // Operation not supported
-EPFNOSUPPORT :: 46; // Protocol family not supported
-EAFNOSUPPORT :: 47; // Address family not supported by protocol family
-EADDRINUSE :: 48; // Address already in use
-EADDRNOTAVAIL :: 49; // Can't assign requested address
-// ipc/network software -- operational errors
+EDESTADDRREQ :: 39;
+EMSGSIZE :: 40;
+EPROTOTYPE :: 41;
+ENOPROTOOPT :: 42;
+EPROTONOSUPPORT :: 43;
+ESOCKTNOSUPPORT :: 44;
+ENOTSUP :: 45;
+EPFNOSUPPORT :: 46;
+EAFNOSUPPORT :: 47;
+EADDRINUSE :: 48;
+EADDRNOTAVAIL :: 49;
 ENETDOWN :: 50;
-ENETUNREACH :: 51; // Network is unreachable
-ENETRESET :: 52; // Network dropped connection on reset
-ECONNABORTED :: 53; // Software caused connection abort
-ECONNRESET :: 54; // Connection reset by peer
-ENOBUFS :: 55; // No buffer space available
-EISCONN :: 56; // Socket is already connected
-ENOTCONN :: 57; // Socket is not connected
-ESHUTDOWN :: 58; // Can't send after socket shutdown
-ETOOMANYREFS :: 59; // Too many references: can't splice
-ETIMEDOUT :: 60; // Operation timed out
-ECONNREFUSED :: 61; // Connection refused
-ELOOP :: 62; // Too many levels of symbolic links
-ENAMETOOLONG :: 63; // File name too long
-EHOSTDOWN :: 64; // Host is down
-EHOSTUNREACH :: 65; // No route to host
-ENOTEMPTY :: 66; // Directory not empty
-EPROCLIM :: 67; // Too many processes
-EUSERS :: 68; // Too many users
-EDQUOT :: 69; // Disc quota exceeded
-// Network File System
+ENETUNREACH :: 51;
+ENETRESET :: 52;
+ECONNABORTED :: 53;
+ECONNRESET :: 54;
+ENOBUFS :: 55;
+EISCONN :: 56;
+ENOTCONN :: 57;
+ESHUTDOWN :: 58;
+ETOOMANYREFS :: 59;
+ETIMEDOUT :: 60;
+ECONNREFUSED :: 61;
+ELOOP :: 62;
+ENAMETOOLONG :: 63;
+EHOSTDOWN :: 64;
+EHOSTUNREACH :: 65;
+ENOTEMPTY :: 66;
+EPROCLIM :: 67;
+EUSERS :: 68;
+EDQUOT :: 69;
 ESTALE :: 70;
-EREMOTE :: 71; // Too many levels of remote in path
-EBADRPC :: 72; // RPC struct is bad
-ERPCMISMATCH :: 73; // RPC version wrong
-EPROGUNAVAIL :: 74; // RPC prog. not avail
-EPROGMISMATCH :: 75; // Program version wrong
-EPROCUNAVAIL :: 76; // Bad procedure for program
-ENOLCK :: 77; // No locks available
-ENOSYS :: 78; // Function not implemented
-EFTYPE :: 79; // Inappropriate file type or format
-EAUTH :: 80; // Authentication error
-ENEEDAUTH :: 81; // Need authenticator
-// Intelligent device errors
+EREMOTE :: 71;
+EBADRPC :: 72;
+ERPCMISMATCH :: 73;
+EPROGUNAVAIL :: 74;
+EPROGMISMATCH :: 75;
+EPROCUNAVAIL :: 76;
+ENOLCK :: 77;
+ENOSYS :: 78;
+EFTYPE :: 79;
+EAUTH :: 80;
+ENEEDAUTH :: 81;
 EPWROFF :: 82;
-EDEVERR :: 83; // Device error, e.g. paper out
-EOVERFLOW :: 84; // Value too large to be stored in data type
-EBADEXEC :: 85; // Bad executable
-EBADARCH :: 86; // Bad CPU type in executable
-ESHLIBVERS :: 87; // Shared library version mismatch
-EBADMACHO :: 88; // Malformed Macho file
-ECANCELED :: 89; // Operation canceled
-EIDRM :: 90; // Identifier removed
-ENOMSG :: 91; // No message of desired type
-EILSEQ :: 92; // Illegal byte sequence
-ENOATTR :: 93; // Attribute not found
-EBADMSG :: 94; // Bad message
-EMULTIHOP :: 95; // Reserved
-ENODATA :: 96; // No message available on STREAM
-ENOLINK :: 97; // Reserved
-ENOSR :: 98; // No STREAM resources
-ENOSTR :: 99; // Not a STREAM
-EPROTO :: 100; // Protocol error
-ETIME :: 101; // STREAM ioctl timeout
-// This value is only discrete when compiling `__DARWIN_UNIX03`, or KERNEL
+EDEVERR :: 83;
+EOVERFLOW :: 84;
+EBADEXEC :: 85;
+EBADARCH :: 86;
+ESHLIBVERS :: 87;
+EBADMACHO :: 88;
+ECANCELED :: 89;
+EIDRM :: 90;
+ENOMSG :: 91;
+EILSEQ :: 92;
+ENOATTR :: 93;
+EBADMSG :: 94;
+EMULTIHOP :: 95;
+ENODATA :: 96;
+ENOLINK :: 97;
+ENOSR :: 98;
+ENOSTR :: 99;
+EPROTO :: 100;
+ETIME :: 101;
 EOPNOTSUPP :: 102;
-ENOPOLICY :: 103; // No such policy registered
-ENOTRECOVERABLE :: 104; // State not recoverable
-EOWNERDEAD :: 105; // Previous owner died
-EQFULL :: 106; // Interface output queue is full
-ELAST :: 106; // Must be equal largest errno
+ENOPOLICY :: 103;
+ENOTRECOVERABLE :: 104;
+EOWNERDEAD :: 105;
+EQFULL :: 106;
+ELAST :: 106;
 errno_t :: s32;
 __error :: () -> *s32 #c_call #foreign libc;
 
 #scope_file
-#import "Basic";

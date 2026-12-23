@@ -3,7 +3,7 @@
 
 // test: skip_on(.WASM, reason = "links a native C library that has no wasm build")
 
-#load "declarations.jai";
+using Bindings :: #import "Extensions/Bindings/XxHash";
 
 // The hash of `length` bytes at `input`; `seed` alters the result predictably.
 // Sources: [@lucasmeijer/once-campfire-jai, src/framework/kit/front_cache.jai:51], [@irvingwash/mechjet, modules/GLTF/test.jai:120], [@tracemyers/big-mango, build.jai:365]

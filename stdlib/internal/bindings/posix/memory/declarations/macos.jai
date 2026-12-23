@@ -8,87 +8,77 @@ libc :: #library,system "c"; @native(external)
 
 #scope_export
 
-PROT_NONE :: 0x00; // `[MC2]` no permissions
-PROT_READ :: 0x01; // `[MC2]` pages can be read
-PROT_WRITE :: 0x02; // `[MC2]` pages can be written
-PROT_EXEC :: 0x04; // `[MC2]` pages can be executed
-MAP_SHARED :: 0x0001; // [MF|SHM] share changes
-MAP_PRIVATE :: 0x0002; // [MF|SHM] changes are private
-MAP_COPY :: MAP_PRIVATE; // Obsolete
-MAP_FIXED :: 0x0010; // [MF|SHM] interpret addr exactly
-MAP_RENAME :: 0x0020; // Sun: rename private pages to file
-MAP_NORESERVE :: 0x0040; // Sun: don't reserve needed swap area
-MAP_RESERVED0080 :: 0x0080; // previously unimplemented `MAP_INHERIT`
-MAP_NOEXTEND :: 0x0100; // for [MAP_FILE], don't change file size
-MAP_HASSEMAPHORE :: 0x0200; // region may contain semaphores
-MAP_NOCACHE :: 0x0400; // don't cache pages for this mapping
-MAP_JIT :: 0x0800; // Allocate a region that will be used for JIT purposes
-MAP_FILE :: 0x0000; // map from file (default)
-MAP_ANON :: 0x1000; // allocated from memory, swap space
+PROT_NONE :: 0x00;
+PROT_READ :: 0x01;
+PROT_WRITE :: 0x02;
+PROT_EXEC :: 0x04;
+MAP_SHARED :: 0x0001;
+MAP_PRIVATE :: 0x0002;
+MAP_COPY :: MAP_PRIVATE;
+MAP_FIXED :: 0x0010;
+MAP_RENAME :: 0x0020;
+MAP_NORESERVE :: 0x0040;
+MAP_RESERVED0080 :: 0x0080;
+MAP_NOEXTEND :: 0x0100;
+MAP_HASSEMAPHORE :: 0x0200;
+MAP_NOCACHE :: 0x0400;
+MAP_JIT :: 0x0800;
+MAP_FILE :: 0x0000;
+MAP_ANON :: 0x1000;
 MAP_ANONYMOUS :: MAP_ANON;
-MAP_RESILIENT_CODESIGN :: 0x2000; // no code-signing failures
-MAP_RESILIENT_MEDIA :: 0x4000; // no backing-store failures
-MAP_32BIT :: 0x8000; // Return virtual addresses <4G only
-MAP_TRANSLATED_ALLOW_EXECUTE :: 0x20000; // allow execute in translated processes
-MAP_UNIX03 :: 0x40000; // UNIX03 compliance
-MAP_TPRO :: 0x80000; // Allocate a region that will be protected by TPRO
-MCL_CURRENT :: 0x0001; // `[ML]` Lock only current memory
-MCL_FUTURE :: 0x0002; // `[ML]` Lock all future memory as well
-MAP_FAILED :: cast,trunc(*void) -1; // [MF|SHM] mmap failed
-MS_ASYNC :: 0x0001; // [MF|SIO] return immediately
-MS_INVALIDATE :: 0x0002; // [MF|SIO] invalidate all cached data
-MS_SYNC :: 0x0010; // [MF|SIO] msync synchronously
-MS_KILLPAGES :: 0x0004; // invalidate pages, leave mapped
-MS_DEACTIVATE :: 0x0008; // deactivate pages, leave mapped
-POSIX_MADV_NORMAL :: 0x0; // `[MC1]` no further special treatment
-POSIX_MADV_RANDOM :: 1; // `[MC1]` expect random page refs
-POSIX_MADV_SEQUENTIAL :: 2; // `[MC1]` expect sequential page refs
-POSIX_MADV_WILLNEED :: 3; // `[MC1]` will need these pages
-POSIX_MADV_DONTNEED :: 4; // `[MC1]` dont need these pages
+MAP_RESILIENT_CODESIGN :: 0x2000;
+MAP_RESILIENT_MEDIA :: 0x4000;
+MAP_32BIT :: 0x8000;
+MAP_TRANSLATED_ALLOW_EXECUTE :: 0x20000;
+MAP_UNIX03 :: 0x40000;
+MAP_TPRO :: 0x80000;
+MCL_CURRENT :: 0x0001;
+MCL_FUTURE :: 0x0002;
+MAP_FAILED :: cast,trunc(*void) -1;
+MS_ASYNC :: 0x0001;
+MS_INVALIDATE :: 0x0002;
+MS_SYNC :: 0x0010;
+MS_KILLPAGES :: 0x0004;
+MS_DEACTIVATE :: 0x0008;
+POSIX_MADV_NORMAL :: 0x0;
+POSIX_MADV_RANDOM :: 1;
+POSIX_MADV_SEQUENTIAL :: 2;
+POSIX_MADV_WILLNEED :: 3;
+POSIX_MADV_DONTNEED :: 4;
 MADV_NORMAL :: POSIX_MADV_NORMAL;
 MADV_RANDOM :: POSIX_MADV_RANDOM;
 MADV_SEQUENTIAL :: POSIX_MADV_SEQUENTIAL;
 MADV_WILLNEED :: POSIX_MADV_WILLNEED;
 MADV_DONTNEED :: POSIX_MADV_DONTNEED;
-MADV_FREE :: 5; // pages unneeded, discard contents
-MADV_ZERO_WIRED_PAGES :: 6; // zero the wired pages that have not been unwired before the entry is deleted
-MADV_FREE_REUSABLE :: 7; // pages can be reused (by anyone)
-MADV_FREE_REUSE :: 8; // caller wants to reuse those pages
+MADV_FREE :: 5;
+MADV_ZERO_WIRED_PAGES :: 6;
+MADV_FREE_REUSABLE :: 7;
+MADV_FREE_REUSE :: 8;
 MADV_CAN_REUSE :: 9;
-MADV_PAGEOUT :: 10; // page out now (internal only)
-MADV_ZERO :: 11; // zero pages without faulting in additional pages
-MINCORE_INCORE :: 0x1; // Page is incore
-MINCORE_REFERENCED :: 0x2; // Page has been referenced by us
-MINCORE_MODIFIED :: 0x4; // Page has been modified by us
-MINCORE_REFERENCED_OTHER :: 0x8; // Page has been referenced
-MINCORE_MODIFIED_OTHER :: 0x10; // Page has been modified
-MINCORE_PAGED_OUT :: 0x20; // Page has been paged out
-MINCORE_COPIED :: 0x40; // Page has been copied
-MINCORE_ANONYMOUS :: 0x80; // Page belongs to an anonymous object
+MADV_PAGEOUT :: 10;
+MADV_ZERO :: 11;
+MINCORE_INCORE :: 0x1;
+MINCORE_REFERENCED :: 0x2;
+MINCORE_MODIFIED :: 0x4;
+MINCORE_REFERENCED_OTHER :: 0x8;
+MINCORE_MODIFIED_OTHER :: 0x10;
+MINCORE_PAGED_OUT :: 0x20;
+MINCORE_COPIED :: 0x40;
+MINCORE_ANONYMOUS :: 0x80;
 alloca :: (__size: u64) -> *void #c_call #foreign libc;
-// `[ML]`
 mlockall :: (unknown0: s32) -> s32 #c_call #foreign libc;
 munlockall :: () -> s32 #c_call #foreign libc;
-// `[MR]`
 mlock :: (unknown0: *void, unknown1: u64) -> s32 #c_call #foreign libc;
-// `[MC3]`
 mmap :: (unknown0: *void, unknown1: u64, unknown2: s32, unknown3: s32, unknown4: s32, unknown5: s64) -> *void #c_call #foreign libc;
-// `[MPR]`
 mprotect :: (unknown0: *void, unknown1: u64, unknown2: s32) -> s32 #c_call #foreign libc;
-// [MF|SIO]
 msync :: (unknown0: *void, unknown1: u64, unknown2: s32) -> s32 #c_call #foreign libc;
-// `[MR]`
 munlock :: (unknown0: *void, unknown1: u64) -> s32 #c_call #foreign libc;
-// `[MC3]`
 munmap :: (unknown0: *void, unknown1: u64) -> s32 #c_call #foreign libc;
-// `[SHM]`
 shm_open :: (unknown0: *u8, unknown1: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
 shm_unlink :: (unknown0: *u8) -> s32 #c_call #foreign libc;
-// `[ADV]`
 posix_madvise :: (unknown0: *void, unknown1: u64, unknown2: s32) -> s32 #c_call #foreign libc;
 madvise :: (unknown0: *void, unknown1: u64, unknown2: s32) -> s32 #c_call #foreign libc;
 mincore :: (unknown0: *void, unknown1: u64, unknown2: *u8) -> s32 #c_call #foreign libc;
 minherit :: (unknown0: *void, unknown1: u64, unknown2: s32) -> s32 #c_call #foreign libc;
 
 #scope_file
-#import "Basic";

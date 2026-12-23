@@ -27,9 +27,3 @@ RWops :: struct {
         }
     };
 }
-
-rw_from_file :: (path: *u8, mode: *u8) -> *RWops #foreign lib "SDL_RWFromFile";
-load_bmp_rw :: (source: *RWops, close_source: s32) -> *void #foreign lib "SDL_LoadBMP_RW";
-
-#scope_file
-lib :: #library,system "SDL2";

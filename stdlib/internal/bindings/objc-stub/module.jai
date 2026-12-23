@@ -36,10 +36,10 @@ Strings :: #import "String";
 Encoding :: #import "internal/bindings/objc-encoding";
 Native_Memory :: #import "internal/bindings/native";
 
-system :: #library,system "System"; @native(external)
-objc :: #library,system "objc"; @native(external)
-open_library :: (path: *u8, mode: s32) -> *void #foreign system "dlopen";
-close_library :: (handle: *void) -> s32 #foreign system "dlclose";
+Dynamic_Loading :: #import "internal/bindings/posix/dynamic-loading";
+
+open_library :: Dynamic_Loading.dlopen;
+close_library :: Dynamic_Loading.dlclose;
 
 Objc :: #import "internal/objc-runtime";
 

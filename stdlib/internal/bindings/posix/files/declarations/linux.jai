@@ -213,139 +213,29 @@ _POSIX_TYPED_MEMORY_OBJECTS :: -1;
 #if CPU == .ARM64 {
     // We can never provide environments with 32-bit wide pointers.
     _POSIX_V7_ILP32_OFF32 :: -1;
-    _POSIX_V7_ILP32_OFFBIG :: -1;
 } else #if ARCHITECTURE == .X86 {
     // -m32 has 32-bit wide `off_t`.
     _POSIX_V7_ILP32_OFF32 :: 1;
-    // We have 32-bit wide `int`, `long int` and pointers and all platforms support LFS. -mx32 has
-    // 64-bit wide `off_t`.
-    _POSIX_V7_ILP32_OFFBIG :: 1;
 } else #if ARCHITECTURE == .ARM {
     // By default we have 32-bit wide `int`, `long int`, pointers and `off_t` and all platforms support
     // LFS.
     _POSIX_V7_ILP32_OFF32 :: 1;
-    _POSIX_V7_ILP32_OFFBIG :: 1;
 }
 
 #if CPU == .ARM64 {
+    _POSIX_V7_ILP32_OFFBIG :: -1;
     _POSIX_V6_ILP32_OFF32 :: -1;
     _POSIX_V6_ILP32_OFFBIG :: -1;
     _XBS5_ILP32_OFF32 :: -1;
     _XBS5_ILP32_OFFBIG :: -1;
 } else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
+    // We have 32-bit wide `int`, `long int` and pointers and all platforms support LFS. -mx32 has
+    // 64-bit wide `off_t`.
+    _POSIX_V7_ILP32_OFFBIG :: 1;
     _POSIX_V6_ILP32_OFF32 :: 1;
     _POSIX_V6_ILP32_OFFBIG :: 1;
     _XBS5_ILP32_OFF32 :: 1;
     _XBS5_ILP32_OFFBIG :: 1;
-}
-
-#if ARCHITECTURE == .X86 {
-    statvfs :: struct {
-        f_bsize: u32 #align 4;
-        f_frsize: u32;
-        f_blocks: u64;
-        f_bfree: u64;
-        f_bavail: u64;
-        f_files: u64;
-        f_ffree: u64;
-        f_favail: u64;
-        f_fsid: u32;
-        __f_unused: s32;
-        f_flag: u32;
-        f_namemax: u32;
-        __f_spare: [6] s32;
-    }
-
-    statvfs64 :: struct {
-        f_bsize: u32 #align 4;
-        f_frsize: u32;
-        f_blocks: u64;
-        f_bfree: u64;
-        f_bavail: u64;
-        f_files: u64;
-        f_ffree: u64;
-        f_favail: u64;
-        f_fsid: u32;
-        __f_unused: s32;
-        f_flag: u32;
-        f_namemax: u32;
-        __f_spare: [6] s32;
-    }
-} else #if ARCHITECTURE == .ARM {
-    _POSIX_V7_LPBIG_OFFBIG :: -1;
-    // We can never provide environments with 64-bit wide pointers.
-    _POSIX_V7_LP64_OFF64 :: -1;
-    _POSIX_V6_LP64_OFF64 :: -1;
-    _XBS5_LP64_OFF64 :: -1;
-
-    statvfs :: struct {
-        f_bsize: u32 #align 8;
-        f_frsize: u32;
-        f_blocks: u64;
-        f_bfree: u64;
-        f_bavail: u64;
-        f_files: u64;
-        f_ffree: u64;
-        f_favail: u64;
-        f_fsid: u32;
-        __f_unused: s32;
-        f_flag: u32;
-        f_namemax: u32;
-        __f_spare: [6] s32;
-    }
-
-    statvfs64 :: struct {
-        f_bsize: u32 #align 8;
-        f_frsize: u32;
-        f_blocks: u64;
-        f_bfree: u64;
-        f_bavail: u64;
-        f_files: u64;
-        f_ffree: u64;
-        f_favail: u64;
-        f_fsid: u32;
-        __f_unused: s32;
-        f_flag: u32;
-        f_namemax: u32;
-        __f_spare: [6] s32;
-    }
-} else {
-    // We also have no use (for now) for an environment with bigger pointers and offsets.
-    _POSIX_V7_LPBIG_OFFBIG :: -1;
-    // By default we have 64-bit wide `long int`, pointers and `off_t`.
-    _POSIX_V7_LP64_OFF64 :: 1;
-    _POSIX_V6_LP64_OFF64 :: 1;
-    _XBS5_LP64_OFF64 :: 1;
-
-    statvfs :: struct {
-        f_bsize: u64 #align 8;
-        f_frsize: u64;
-        f_blocks: u64;
-        f_bfree: u64;
-        f_bavail: u64;
-        f_files: u64;
-        f_ffree: u64;
-        f_favail: u64;
-        f_fsid: u64;
-        f_flag: u64;
-        f_namemax: u64;
-        __f_spare: [6] s32;
-    }
-
-    statvfs64 :: struct {
-        f_bsize: u64 #align 8;
-        f_frsize: u64;
-        f_blocks: u64;
-        f_bfree: u64;
-        f_bavail: u64;
-        f_files: u64;
-        f_ffree: u64;
-        f_favail: u64;
-        f_fsid: u64;
-        f_flag: u64;
-        f_namemax: u64;
-        __f_spare: [6] s32;
-    }
 }
 
 #if ARCHITECTURE == .X86 {
@@ -414,6 +304,8 @@ _POSIX_TYPED_MEMORY_OBJECTS :: -1;
         d_name: [256] u8;
     }
 } else {
+    // We also have no use (for now) for an environment with bigger pointers and offsets.
+    _POSIX_V7_LPBIG_OFFBIG :: -1;
     _POSIX_V6_LPBIG_OFFBIG :: -1;
     _XBS5_LPBIG_OFFBIG :: -1;
 
@@ -480,6 +372,117 @@ _POSIX_TYPED_MEMORY_OBJECTS :: -1;
         d_reclen: u16;
         d_type: DT;
         d_name: [256] u8;
+    }
+}
+
+#if ARCHITECTURE == .X86 {
+    __O_LARGEFILE :: 0x8000;
+
+    statvfs :: struct {
+        f_bsize: u32 #align 4;
+        f_frsize: u32;
+        f_blocks: u64;
+        f_bfree: u64;
+        f_bavail: u64;
+        f_files: u64;
+        f_ffree: u64;
+        f_favail: u64;
+        f_fsid: u32;
+        __f_unused: s32;
+        f_flag: u32;
+        f_namemax: u32;
+        __f_spare: [6] s32;
+    }
+
+    statvfs64 :: struct {
+        f_bsize: u32 #align 4;
+        f_frsize: u32;
+        f_blocks: u64;
+        f_bfree: u64;
+        f_bavail: u64;
+        f_files: u64;
+        f_ffree: u64;
+        f_favail: u64;
+        f_fsid: u32;
+        __f_unused: s32;
+        f_flag: u32;
+        f_namemax: u32;
+        __f_spare: [6] s32;
+    }
+} else #if ARCHITECTURE == .ARM {
+    // We can never provide environments with 64-bit wide pointers.
+    _POSIX_V7_LP64_OFF64 :: -1;
+    _POSIX_V6_LP64_OFF64 :: -1;
+    _XBS5_LP64_OFF64 :: -1;
+    __O_LARGEFILE :: 0x20000;
+
+    statvfs :: struct {
+        f_bsize: u32 #align 8;
+        f_frsize: u32;
+        f_blocks: u64;
+        f_bfree: u64;
+        f_bavail: u64;
+        f_files: u64;
+        f_ffree: u64;
+        f_favail: u64;
+        f_fsid: u32;
+        __f_unused: s32;
+        f_flag: u32;
+        f_namemax: u32;
+        __f_spare: [6] s32;
+    }
+
+    statvfs64 :: struct {
+        f_bsize: u32 #align 8;
+        f_frsize: u32;
+        f_blocks: u64;
+        f_bfree: u64;
+        f_bavail: u64;
+        f_files: u64;
+        f_ffree: u64;
+        f_favail: u64;
+        f_fsid: u32;
+        __f_unused: s32;
+        f_flag: u32;
+        f_namemax: u32;
+        __f_spare: [6] s32;
+    }
+} else {
+    // By default we have 64-bit wide `long int`, pointers and `off_t`.
+    _POSIX_V7_LP64_OFF64 :: 1;
+    _POSIX_V6_LP64_OFF64 :: 1;
+    _XBS5_LP64_OFF64 :: 1;
+    // Not necessary, files are always with 64bit `off_t`.
+    __O_LARGEFILE :: 0x0;
+
+    statvfs :: struct {
+        f_bsize: u64 #align 8;
+        f_frsize: u64;
+        f_blocks: u64;
+        f_bfree: u64;
+        f_bavail: u64;
+        f_files: u64;
+        f_ffree: u64;
+        f_favail: u64;
+        f_fsid: u64;
+        f_flag: u64;
+        f_namemax: u64;
+        __f_spare: [6] s32;
+    }
+
+    statvfs64 :: struct {
+        f_bsize: u64 #align 8;
+        f_frsize: u64;
+        f_blocks: u64;
+        f_bfree: u64;
+        f_bavail: u64;
+        f_files: u64;
+        f_ffree: u64;
+        f_favail: u64;
+        f_fsid: u64;
+        f_flag: u64;
+        f_namemax: u64;
+        __f_spare: [6] s32;
     }
 }
 
@@ -829,30 +832,14 @@ F_LOCK :: 1; // Lock a region for exclusive use.
 F_TLOCK :: 2; // Test and lock a region for exclusive use.
 F_TEST :: 3; // Test a region for other processes locks.
 
-#if CPU == .X64 || CPU == .ARM64 {
-    __O_LARGEFILE :: 0x0;
-} else #if ARCHITECTURE == .X86 {
-    __O_LARGEFILE :: 0x8000;
-} else #if ARCHITECTURE == .ARM {
-    __O_LARGEFILE :: 0x20000;
-} else {
-    // Not necessary, files are always with 64bit `off_t`.
-    __O_LARGEFILE :: 0x0;
-}
-
-#if CPU == .X64 || ARCHITECTURE == .S390X {
-    // Not necessary, we always have 64-bit offsets.
-    F_GETLK64 :: 5;
-    F_SETLK64 :: 6; // Set record locking info (non-blocking).
-    F_SETLKW64 :: 7; // Set record locking info (blocking).
-} else #if CPU == .ARM64 {
-    F_GETLK64 :: 5;
-    F_SETLK64 :: 6;
-    F_SETLKW64 :: 7;
-} else {
+#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM || ARCHITECTURE == .POWERPC64 {
     F_GETLK64 :: 12; // Get record locking info.
     F_SETLK64 :: 13; // Set record locking info (non-blocking).
     F_SETLKW64 :: 14; // Set record locking info (blocking).
+} else {
+    F_GETLK64 :: 5; // Get record locking info.
+    F_SETLK64 :: 6; // Set record locking info (non-blocking).
+    F_SETLKW64 :: 7; // Set record locking info (blocking).
 }
 
 // open/fcntl.
@@ -871,10 +858,7 @@ O_SYNC :: 0x101000;
 O_FSYNC :: O_SYNC;
 O_ASYNC :: 0x2000;
 
-#if CPU == .ARM64 {
-    __O_DIRECTORY :: 0x4000;
-    __O_NOFOLLOW :: 0x8000;
-} else #if ARCHITECTURE == .ARM || ARCHITECTURE == .POWERPC64 {
+#if CPU == .ARM64 || ARCHITECTURE == .ARM || ARCHITECTURE == .POWERPC64 {
     __O_DIRECTORY :: 0x4000; // Must be a directory.
     __O_NOFOLLOW :: 0x8000; // Do not follow links.
 } else {
@@ -884,9 +868,7 @@ O_ASYNC :: 0x2000;
 
 __O_CLOEXEC :: 0x80000;
 
-#if CPU == .ARM64 {
-    __O_DIRECT :: 0x10000;
-} else #if ARCHITECTURE == .ARM {
+#if CPU == .ARM64 || ARCHITECTURE == .ARM {
     __O_DIRECT :: 0x10000; // Direct disk access.
 } else #if ARCHITECTURE == .POWERPC64 {
     __O_DIRECT :: 0x20000; // Direct disk access.
@@ -922,8 +904,7 @@ O_PATH :: __O_PATH; // Resolve pathname but do not open file.
 O_TMPFILE :: __O_TMPFILE; // Atomically create nameless file.
 O_DSYNC :: __O_DSYNC; // Synchronize data.
 O_RSYNC :: O_SYNC; // Synchronize read operations.
-// Values for the second argument to `fcntl`.
-F_DUPFD :: 0x0;
+F_DUPFD :: 0x0; // Duplicate file descriptor.
 F_GETFD :: 1; // Get file descriptor flags.
 F_SETFD :: 2; // Set file descriptor flags.
 F_GETFL :: 3; // Get file status flags.
@@ -954,16 +935,13 @@ F_GET_FILE_RW_HINT :: 1037;
 F_SET_FILE_RW_HINT :: 1038;
 // Duplicate file descriptor with close-on-exit set.
 F_DUPFD_CLOEXEC :: 1030;
-// For F_[GET|SET]FD.
-FD_CLOEXEC :: 1;
-// For posix [fcntl] and `l_type` field of a `struct flock` for [lockf].
-F_RDLCK :: 0x0;
+FD_CLOEXEC :: 1; // Actually anything with low bit set goes
+F_RDLCK :: 0x0; // Read lock.
 F_WRLCK :: 1; // Write lock.
 F_UNLCK :: 2; // Remove lock.
 F_EXLCK :: 4; // or 3
 F_SHLCK :: 8; // or 4
-// Operations for BSD flock, also used by the kernel implementation.
-LOCK_SH :: 1;
+LOCK_SH :: 1; // Shared lock.
 LOCK_EX :: 2; // Exclusive lock.
 // Or'd with one of the above to prevent blocking.
 LOCK_NB :: 4;
@@ -972,16 +950,14 @@ LOCK_MAND :: 32; // This is a mandatory flock:
 LOCK_READ :: 64; // ... which allows concurrent read operations.
 LOCK_WRITE :: 128; // ... which allows concurrent write operations.
 LOCK_RW :: 192; // ... Which allows concurrent read & write operations.
-// Types of directory notifications that may be requested with [F_NOTIFY].
-DN_ACCESS :: 0x00000001;
+DN_ACCESS :: 0x00000001; // File accessed.
 DN_MODIFY :: 0x00000002; // File modified.
 DN_CREATE :: 0x00000004; // File created.
 DN_DELETE :: 0x00000008; // File removed.
 DN_RENAME :: 0x00000010; // File renamed.
 DN_ATTRIB :: 0x00000020; // File changed attributes.
 DN_MULTISHOT :: cast(u32) (0x80000000); // Don't remove notifier.
-// Types of seals.
-F_SEAL_SEAL :: 0x0001;
+F_SEAL_SEAL :: 0x0001; // Prevent further seals from being set.
 F_SEAL_SHRINK :: 0x0002; // Prevent file from shrinking.
 F_SEAL_GROW :: 0x0004; // Prevent file from growing.
 F_SEAL_WRITE :: 0x0008; // Prevent writes.
@@ -1015,7 +991,7 @@ POSIX_FADV_SEQUENTIAL :: 2; // Expect sequential page references.
 POSIX_FADV_WILLNEED :: 3; // Will need these pages.
 POSIX_FADV_DONTNEED :: __POSIX_FADV_DONTNEED; // Don't need these pages.
 POSIX_FADV_NOREUSE :: __POSIX_FADV_NOREUSE; // Data will be accessed once.
-// Flags for `SYNC_FILE_RANGE`.
+// Wait upon writeout of all pages in the range before performing the write.
 SYNC_FILE_RANGE_WAIT_BEFORE :: 1;
 // Initiate writeout of all those dirty pages in the range which are not presently under writeback.
 SYNC_FILE_RANGE_WRITE :: 2;
@@ -1024,8 +1000,7 @@ SYNC_FILE_RANGE_WAIT_AFTER :: 4;
 // `SYNC_FILE_RANGE_WRITE_AND_WAIT` ensures all pages in the range are written to disk before
 // returning.
 SYNC_FILE_RANGE_WRITE_AND_WAIT :: 7;
-// Flags for SPLICE and VMSPLICE.
-SPLICE_F_MOVE :: 1;
+SPLICE_F_MOVE :: 1; // Move pages instead of copying.
 // Don't block on the pipe splicing (but we may still block on the fd we splice from/to).
 SPLICE_F_NONBLOCK :: 2;
 SPLICE_F_MORE :: 4; // Expect more data.
@@ -1048,18 +1023,15 @@ AT_STATX_DONT_SYNC :: 0x4000;
 AT_RECURSIVE :: 0x8000; // Apply to the entire subtree.
 // Test access permitted for effective IDs, not real IDs.
 AT_EACCESS :: 0x200;
-// Encoding of the file mode.
-__S_IFMT :: 0xf000;
-// File types.
-__S_IFDIR :: 0x4000;
+__S_IFMT :: 0xf000; // These bits determine file type.
+__S_IFDIR :: 0x4000; // Directory.
 __S_IFCHR :: 0x2000; // Character device.
 __S_IFBLK :: 0x6000; // Block device.
 __S_IFREG :: 0x8000; // Regular file.
 __S_IFIFO :: 0x1000; // FIFO.
 __S_IFLNK :: 0xa000; // Symbolic link.
 __S_IFSOCK :: 0xc000; // Socket.
-// Protection bits.
-__S_ISUID :: 0x800;
+__S_ISUID :: 0x800; // Set user ID on execution.
 __S_ISGID :: 0x400; // Set group ID on execution.
 __S_ISVTX :: 0x200; // Save swapped text after use (sticky).
 __S_IREAD :: 0x100; // Read by owner.
@@ -1101,14 +1073,8 @@ ACCESSPERMS :: S_IRWXU | S_IRWXG | S_IRWXO; // 0777
 ALLPERMS :: S_ISUID | S_ISGID | S_ISVTX | S_IRWXU | S_IRWXG | S_IRWXO; // 07777
 DEFFILEMODE :: S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP | S_IROTH | S_IWOTH; // 0666
 S_BLKSIZE :: 512; // Block size for `st_blocks`.
-// Flags to be `stx_mask`
-//
-// Query request/result mask for [statx_t] and struct statx::`stx_mask`.
-//
-// These bits should be set in the mask argument of [statx_t] to request particular items when
-// calling [statx_t].
-STATX_TYPE :: 0x00000001;
-STATX_MODE :: 0x00000002; // Want/got `stx_mode` & ~[S_IFMT]
+STATX_TYPE :: 0x00000001; // Want/got `stx_mode` & `S_IFMT`
+STATX_MODE :: 0x00000002; // Want/got `stx_mode` & ~`S_IFMT`
 STATX_NLINK :: 0x00000004; // Want/got `stx_nlink`
 STATX_UID :: 0x00000008; // Want/got `stx_uid`
 STATX_GID :: 0x00000010; // Want/got `stx_gid`
@@ -1124,25 +1090,16 @@ STATX_MNT_ID :: 0x00001000; // Got `stx_mnt_id`
 STATX_DIOALIGN :: 0x00002000; // Want/got direct I/O alignment info
 STATX__RESERVED :: cast(u32) (0x80000000); // Reserved for future struct statx expansion
 // This is deprecated, and shall remain the same value in the future. To avoid confusion please use
-// the equivalent ([STATX_BASIC_STATS] | [STATX_BTIME]) instead.
+// the equivalent (`STATX_BASIC_STATS` | `STATX_BTIME`) instead.
 STATX_ALL :: 0x00000fff;
-// Attributes to be found in `stx_attributes` and masked in `stx_attributes_mask`.
-//
-// These give information about the features or the state of a file that might be of use to ordinary
-// userspace programs such as GUIs or ls rather than specialised tools.
-//
-// Note that the flags marked `[I]` correspond to the `FS_IOC_SETFLAGS` flags semantically. Where
-// possible, the numerical value is picked to correspond also. Note that the DAX attribute indicates
-// that the file is in the CPU direct access state. It does not correspond to the per-inode flag
-// that some filesystems support.
-STATX_ATTR_COMPRESSED :: 0x00000004;
-STATX_ATTR_IMMUTABLE :: 0x00000010; // `[I]` File is marked immutable
-STATX_ATTR_APPEND :: 0x00000020; // `[I]` File is append-only
-STATX_ATTR_NODUMP :: 0x00000040; // `[I]` File is not to be dumped
-STATX_ATTR_ENCRYPTED :: 0x00000800; // `[I]` File requires key to decrypt in fs
+STATX_ATTR_COMPRESSED :: 0x00000004; // ``I`` File is compressed by the fs
+STATX_ATTR_IMMUTABLE :: 0x00000010; // ``I`` File is marked immutable
+STATX_ATTR_APPEND :: 0x00000020; // ``I`` File is append-only
+STATX_ATTR_NODUMP :: 0x00000040; // ``I`` File is not to be dumped
+STATX_ATTR_ENCRYPTED :: 0x00000800; // ``I`` File requires key to decrypt in fs
 STATX_ATTR_AUTOMOUNT :: 0x00001000; // Dir: Automount trigger
 STATX_ATTR_MOUNT_ROOT :: 0x00002000; // Root of a mount
-STATX_ATTR_VERITY :: 0x00100000; // `[I]` Verity protected file
+STATX_ATTR_VERITY :: 0x00100000; // ``I`` Verity protected file
 STATX_ATTR_DAX :: 0x00200000; // File is currently in DAX state
 __statx_timestamp_defined :: 1;
 __statx_defined :: 1;
@@ -1335,10 +1292,13 @@ __statx_defined :: 1;
     creat :: (__file: *u8, __mode: mode_t) -> s32 #c_call #foreign libc "creat64";
     posix_fadvise :: (__fd: s32, __offset: s64, __len: s64, __advise: s32) -> s32 #c_call #foreign libc "posix_fadvise64";
     posix_fallocate :: (__fd: s32, __offset: s64, __len: s64) -> s32 #c_call #foreign libc "posix_fallocate64";
+    c_stat :: (__file: *u8, __buf: *stat_t) -> s32 #c_call #foreign libc "__stat64_time64";
+    c_fstat :: (__fd: s32, __buf: *stat_t) -> s32 #c_call #foreign libc "__fstat64_time64";
     stat64 :: (__file: *u8, __buf: *stat64_t) -> s32 #c_call #foreign libc "__stat64_time64";
     fstat64 :: (__fd: s32, __buf: *stat64_t) -> s32 #c_call #foreign libc "__fstat64_time64";
     fstatat :: (__fd: s32, __file: *u8, __buf: *stat_t, __flag: s32) -> s32 #c_call #foreign libc "__fstatat64_time64";
     fstatat64 :: (__fd: s32, __file: *u8, __buf: *stat64_t, __flag: s32) -> s32 #c_call #foreign libc "__fstatat64_time64";
+    c_lstat :: (__file: *u8, __buf: *stat_t) -> s32 #c_call #foreign libc "__lstat64_time64";
     lstat64 :: (__file: *u8, __buf: *stat64_t) -> s32 #c_call #foreign libc "__lstat64_time64";
     utimensat :: (fd: s32, __path: *u8, __times: *[2] timespec, flags: s32) -> s32 #c_call #foreign libc "__utimensat64";
     futimens :: (fd: s32, __times: *[2] timespec) -> s32 #c_call #foreign libc "__futimens64";
@@ -1614,10 +1574,17 @@ __statx_defined :: 1;
     creat :: (__file: *u8, __mode: mode_t) -> s32 #c_call #foreign libc;
     posix_fadvise :: (__fd: s32, __offset: s64, __len: s64, __advise: s32) -> s32 #c_call #foreign libc;
     posix_fallocate :: (__fd: s32, __offset: s64, __len: s64) -> s32 #c_call #foreign libc;
+    // Get file attributes for FILE and put them in BUF.
+    c_stat :: (__file: *u8, __buf: *stat_t) -> s32 #c_call #foreign libc "stat";
+    // Get file attributes for the file, device, pipe, or socket that file descriptor FD is open on and
+    // put them in BUF.
+    c_fstat :: (__fd: s32, __buf: *stat_t) -> s32 #c_call #foreign libc "fstat";
     stat64 :: (__file: *u8, __buf: *stat64_t) -> s32 #c_call #foreign libc;
     fstat64 :: (__fd: s32, __buf: *stat64_t) -> s32 #c_call #foreign libc;
     fstatat :: (__fd: s32, __file: *u8, __buf: *stat_t, __flag: s32) -> s32 #c_call #foreign libc;
     fstatat64 :: (__fd: s32, __file: *u8, __buf: *stat64_t, __flag: s32) -> s32 #c_call #foreign libc;
+    // Get file attributes about FILE and put them in BUF. If FILE is a symbolic link, do not follow it.
+    c_lstat :: (__file: *u8, __buf: *stat_t) -> s32 #c_call #foreign libc "lstat";
     lstat64 :: (__file: *u8, __buf: *stat64_t) -> s32 #c_call #foreign libc;
     // Set file access and modification times relative to directory file descriptor.
     utimensat :: (__fd: s32, __path: *u8, __times: *[2] timespec, __flags: s32) -> s32 #c_call #foreign libc;
@@ -1745,7 +1712,7 @@ tmpnam_r :: (__s: *[20] u8) -> *u8 #c_call #foreign libc;
 // Generate a unique temporary filename using up to five characters of PFX if it is not NULL. The
 // directory to put this file in is searched for as follows: First the environment variable "TMPDIR"
 // is checked. If it contains the name of a writable directory, that directory is used. If not and
-// if DIR is not NULL, that value is checked. If that fails, [P_tmpdir] is tried and finally "/tmp".
+// if DIR is not NULL, that value is checked. If that fails, `P_tmpdir` is tried and finally "/tmp".
 // The storage for the filename is allocated by `malloc`.
 tempnam :: (__dir: *u8, __pfx: *u8) -> *u8 #c_call #foreign libc;
 // Flush STREAM, or all streams if STREAM is NULL.
@@ -1931,7 +1898,7 @@ euidaccess :: (__name: *u8, __type: s32) -> s32 #c_call #foreign libc;
 eaccess :: (__name: *u8, __type: s32) -> s32 #c_call #foreign libc;
 // Execute program relative to a directory file descriptor.
 execveat :: (__fd: s32, __path: *u8, __argv: **u8, __envp: **u8, __flags: s32) -> s32 #c_call #foreign libc;
-// Test for access to FILE relative to the directory FD is open on. If [AT_EACCESS] is set in FLAG,
+// Test for access to FILE relative to the directory FD is open on. If `AT_EACCESS` is set in FLAG,
 // then use effective IDs like `eaccess`, otherwise use real IDs like `access`.
 faccessat :: (__fd: s32, __file: *u8, __type: s32, __flag: s32) -> s32 #c_call #foreign libc;
 lseek64 :: (__fd: s32, __offset: s64, __whence: s32) -> s64 #c_call #foreign libc;
@@ -1941,6 +1908,10 @@ lseek64 :: (__fd: s32, __offset: s64, __whence: s32) -> s64 #c_call #foreign lib
 close :: (__fd: s32) -> s32 #c_call #foreign libc;
 // Close all open file descriptors greater than or equal to LOWFD. Negative LOWFD is clamped to 0.
 closefrom :: (__lowfd: s32) -> void #c_call #foreign libc;
+// Create a one-way communication channel (pipe). If successful, two file descriptors are stored in
+// PIPEDES; bytes written on PIPEDES[1] can be read from PIPEDES[0]. Returns 0 if successful, -1 if
+// not.
+pipe :: (__pipedes: *[2] s32) -> s32 #c_call #foreign libc;
 // Same as pipe but apply flags passed in FLAGS to the new file descriptors.
 pipe2 :: (__pipedes: *[2] s32, __flags: s32) -> s32 #c_call #foreign libc;
 // Schedule an alarm. In SECONDS seconds, the process will get a SIGALRM. If SECONDS is zero, any
@@ -3353,8 +3324,6 @@ obstack_alloc_failed_handler: () -> void #c_call #elsewhere libc;
 obstack_exit_failure: s32 #elsewhere libc;
 
 #scope_file
-#import "Basic";
-
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(obstack) == 44);
     #assert(align_of(obstack) == 4);

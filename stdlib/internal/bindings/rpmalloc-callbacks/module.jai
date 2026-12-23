@@ -27,6 +27,15 @@ Rpmalloc_Sdk :: #import "internal/bindings/rpmalloc-sdk"(STATISTICS = STATISTICS
 } else #if !RAW && !STATISTICS && GLOBAL_CACHE && THREAD_CACHE && ASSERTS && VALIDATE_ARGS && !ADAPTIVE {
     initialize :: (config: *Rpmalloc_Sdk.rpmalloc_config_t, name: *u8, name_length: u64, huge_name: *u8, huge_name_length: u64) -> s32 #foreign bridge "binding_rpmalloc_nostats_initialize";
     finalize :: () #foreign bridge "binding_rpmalloc_nostats_finalize";
+} else #if !RAW && !STATISTICS && GLOBAL_CACHE && THREAD_CACHE && ASSERTS && !VALIDATE_ARGS && !ADAPTIVE {
+    initialize :: (config: *Rpmalloc_Sdk.rpmalloc_config_t, name: *u8, name_length: u64, huge_name: *u8, huge_name_length: u64) -> s32 #foreign bridge "binding_rpmalloc_nostats_no_validate_args_initialize";
+    finalize :: () #foreign bridge "binding_rpmalloc_nostats_no_validate_args_finalize";
+} else #if !RAW && !STATISTICS && GLOBAL_CACHE && THREAD_CACHE && !ASSERTS && VALIDATE_ARGS && !ADAPTIVE {
+    initialize :: (config: *Rpmalloc_Sdk.rpmalloc_config_t, name: *u8, name_length: u64, huge_name: *u8, huge_name_length: u64) -> s32 #foreign bridge "binding_rpmalloc_nostats_no_asserts_initialize";
+    finalize :: () #foreign bridge "binding_rpmalloc_nostats_no_asserts_finalize";
+} else #if !RAW && !STATISTICS && GLOBAL_CACHE && THREAD_CACHE && !ASSERTS && !VALIDATE_ARGS && !ADAPTIVE {
+    initialize :: (config: *Rpmalloc_Sdk.rpmalloc_config_t, name: *u8, name_length: u64, huge_name: *u8, huge_name_length: u64) -> s32 #foreign bridge "binding_rpmalloc_nostats_no_asserts_no_validate_args_initialize";
+    finalize :: () #foreign bridge "binding_rpmalloc_nostats_no_asserts_no_validate_args_finalize";
 } else #if !RAW && !STATISTICS && !GLOBAL_CACHE && THREAD_CACHE && ASSERTS && VALIDATE_ARGS && !ADAPTIVE {
     initialize :: (config: *Rpmalloc_Sdk.rpmalloc_config_t, name: *u8, name_length: u64, huge_name: *u8, huge_name_length: u64) -> s32 #foreign bridge "binding_rpmalloc_nostats_no_global_cache_initialize";
     finalize :: () #foreign bridge "binding_rpmalloc_nostats_no_global_cache_finalize";
@@ -93,6 +102,12 @@ Rpmalloc_Sdk :: #import "internal/bindings/rpmalloc-sdk"(STATISTICS = STATISTICS
     bridge :: #library,system "binding_rpmalloc_callbacks_nostats_adaptive";
 } else #if !RAW && !STATISTICS && GLOBAL_CACHE && THREAD_CACHE && ASSERTS && VALIDATE_ARGS && !ADAPTIVE {
     bridge :: #library,system "binding_rpmalloc_callbacks_nostats";
+} else #if !RAW && !STATISTICS && GLOBAL_CACHE && THREAD_CACHE && ASSERTS && !VALIDATE_ARGS && !ADAPTIVE {
+    bridge :: #library,system "binding_rpmalloc_callbacks_nostats_no_validate_args";
+} else #if !RAW && !STATISTICS && GLOBAL_CACHE && THREAD_CACHE && !ASSERTS && VALIDATE_ARGS && !ADAPTIVE {
+    bridge :: #library,system "binding_rpmalloc_callbacks_nostats_no_asserts";
+} else #if !RAW && !STATISTICS && GLOBAL_CACHE && THREAD_CACHE && !ASSERTS && !VALIDATE_ARGS && !ADAPTIVE {
+    bridge :: #library,system "binding_rpmalloc_callbacks_nostats_no_asserts_no_validate_args";
 } else #if !RAW && !STATISTICS && !GLOBAL_CACHE && THREAD_CACHE && ASSERTS && VALIDATE_ARGS && !ADAPTIVE {
     bridge :: #library,system "binding_rpmalloc_callbacks_nostats_no_global_cache";
 } else #if !RAW && !STATISTICS && !GLOBAL_CACHE && !THREAD_CACHE && ASSERTS && VALIDATE_ARGS && !ADAPTIVE {

@@ -11,8 +11,7 @@ libc :: #library,system "c"; @native(external)
 using Posix_Files :: #import "internal/bindings/posix/files";
 using Posix_Types :: #import "internal/bindings/posix/types";
 
-// Bits in the third argument to `waitpid`.
-WNOHANG :: 1;
+WNOHANG :: 1; // Don't block waiting.
 WUNTRACED :: 2; // Report status of stopped children.
 WSTOPPED :: 2; // Report stopped child (same as WUNTRACED).
 WEXITED :: 4; // Report dead child.
@@ -56,8 +55,7 @@ RUSAGE_CHILDREN :: -1;
 RUSAGE_THREAD :: 1;
 // Name for the same functionality on Solaris.
 RUSAGE_LWP :: RUSAGE_THREAD;
-// Priority limits.
-PRIO_MIN :: -20;
+PRIO_MIN :: -20; // Minimum priority a process can have.
 PRIO_MAX :: 20; // Maximum priority a process can have.
 PRIO_PROCESS :: 0;
 PRIO_PGRP :: 1;
@@ -276,8 +274,7 @@ PTRACE_GET_RSEQ_CONFIGURATION :: 16911;
     ACCT_BYTEORDER :: 0x00; // Accounting file is little endian.
 }
 
-// Values to pass as first argument to [prctl]
-PR_SET_PDEATHSIG :: 1;
+PR_SET_PDEATHSIG :: 1; // Second arg is a signal
 PR_GET_PDEATHSIG :: 2; // Second arg is a ptr to return the signal
 // Get/set current->mm->dumpable
 PR_GET_DUMPABLE :: 3;
@@ -475,11 +472,10 @@ PR_CAP_AMBIENT_IS_SET :: 1;
 PR_CAP_AMBIENT_RAISE :: 2;
 PR_CAP_AMBIENT_LOWER :: 3;
 PR_CAP_AMBIENT_CLEAR_ALL :: 4;
-// Flag values must be kept in sync with ptrace `NT_ARM_SVE` interface
-PR_SVE_SET_VL :: 50;
+PR_SVE_SET_VL :: 50; // set task vector length
 PR_SVE_SET_VL_ONEXEC :: 1 << 18; // defer effect until exec
 PR_SVE_GET_VL :: 51; // get task vector length
-// Bits common to [PR_SVE_SET_VL] and [PR_SVE_GET_VL]
+// Bits common to `PR_SVE_SET_VL` and `PR_SVE_GET_VL`
 PR_SVE_VL_LEN_MASK :: 0xffff;
 PR_SVE_VL_INHERIT :: 1 << 17; // inherit across exec
 // Per task speculation control
@@ -540,11 +536,10 @@ PR_SCHED_CORE_MAX :: 4;
 PR_SCHED_CORE_SCOPE_THREAD :: 0x0;
 PR_SCHED_CORE_SCOPE_THREAD_GROUP :: 1;
 PR_SCHED_CORE_SCOPE_PROCESS_GROUP :: 2;
-// Flag values must be in sync with SVE versions
-PR_SME_SET_VL :: 63;
+PR_SME_SET_VL :: 63; // set task vector length
 PR_SME_SET_VL_ONEXEC :: 1 << 18; // defer effect until exec
 PR_SME_GET_VL :: 64; // get task vector length
-// Bits common to [PR_SME_SET_VL] and [PR_SME_GET_VL]
+// Bits common to `PR_SME_SET_VL` and `PR_SME_GET_VL`
 PR_SME_VL_LEN_MASK :: 0xffff;
 PR_SME_VL_INHERIT :: 1 << 17; // inherit across exec
 PR_SET_VMA :: 0x53564d41;
@@ -799,7 +794,7 @@ setrlimit64 :: (__resource: __rlimit_resource, __rlimits: *rlimit64) -> s32 #c_c
 getrusage :: (__who: __rusage_who, __usage: *rusage) -> s32 #c_call #foreign libc;
 // Return the highest priority of any process specified by WHICH and WHO (see above); if WHO is
 // zero, the current process, process group, or user (as specified by WHO) is used. A lower priority
-// number means higher priority. Priorities range from [PRIO_MIN] to [PRIO_MAX] (above).
+// number means higher priority. Priorities range from `PRIO_MIN` to `PRIO_MAX` (above).
 getpriority :: (__which: __priority_which, __who: id_t) -> s32 #c_call #foreign libc;
 // Set the priority of all processes specified by WHICH and WHO (see above) to PRIO. Returns 0 on
 // success, -1 on errors.
@@ -2061,8 +2056,6 @@ anon_enum_1 :: enum_flags u32 {
 __spawn_action :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(rlimit) == 16);
 
 #if ARCHITECTURE == .X86 {

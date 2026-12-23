@@ -396,7 +396,7 @@ setstate :: (__statebuf: *u8) -> *u8 #c_call #foreign libc;
 random_r :: (__buf: *random_data, __result: *s32) -> s32 #c_call #foreign libc;
 srandom_r :: (__seed: u32, __buf: *random_data) -> s32 #c_call #foreign libc;
 setstate_r :: (__statebuf: *u8, __buf: *random_data) -> s32 #c_call #foreign libc;
-// Return a random integer between 0 and [RAND_MAX] inclusive.
+// Return a random integer between 0 and `RAND_MAX` inclusive.
 rand :: () -> s32 #c_call #foreign libc;
 // Seed the random number generator with the given number.
 srand :: (__seed: u32) -> void #c_call #foreign libc;
@@ -538,7 +538,7 @@ getsubopt :: (__optionp: **u8, __tokens: **u8, __valuep: **u8) -> s32 #c_call #f
 posix_openpt :: (__oflag: s32) -> s32 #c_call #foreign libc;
 // Chown the slave to the calling user.
 grantpt :: (__fd: s32) -> s32 #c_call #foreign libc;
-// Release an internal lock so the slave can be opened. Call after [grantpt].
+// Release an internal lock so the slave can be opened. Call after `grantpt`.
 unlockpt :: (__fd: s32) -> s32 #c_call #foreign libc;
 // Return the pathname of the pseudo terminal slave associated with the master FD is open on, or
 // NULL on errors. The returned storage is good until the next call to this function.
@@ -554,10 +554,7 @@ imaxabs :: (__n: intmax_t) -> intmax_t #c_call #foreign libc;
 imaxdiv :: (__numer: intmax_t, __denom: intmax_t) -> imaxdiv_t #c_call #foreign libc;
 strtoimax :: (__nptr: *u8, __endptr: **u8, __base: s32) -> intmax_t #c_call #foreign libc;
 strtoumax :: (__nptr: *u8, __endptr: **u8, __base: s32) -> uintmax_t #c_call #foreign libc;
-
 #scope_file
-#import "Basic";
-
 #assert(size_of(div_t) == 8);
 #assert(align_of(div_t) == 4);
 #assert(offset_of(div_t, "quot") == 0);

@@ -70,8 +70,7 @@ libpthread :: #library,system "pthread"; @native(external)
     PT_VR0 :: 82; // each Vector reg occupies 2 slots in 64-bit
     PT_VSCR :: PT_VR0 + 32 * 2 + 1;
     PT_VRSAVE :: PT_VR0 + 33 * 2;
-    // Only store first 32 VSRs here. The second 32 VSRs in VR0-31
-    PT_VSR0 :: 150;
+    PT_VSR0 :: 150; // each VSR reg occupies 2 slots in 64-bit
     PT_VSR31 :: PT_VSR0 + 2 * 31;
     // Get/set all the altivec registers v0..v31, vscr, vrsave, in one go. The transfer totals 34
     // quadword. Quadwords 0-31 contain the corresponding vector registers. Quadword 32 contains the
@@ -204,37 +203,30 @@ libpthread :: #library,system "pthread"; @native(external)
 
 using Posix_Types :: #import "internal/bindings/posix/types";
 
-// Fake signal functions.
-SIG_ERR :: cast,trunc(__sighandler_t) -1;
+SIG_ERR :: cast,trunc(__sighandler_t) -1; // Error return.
 SIG_DFL :: cast(__sighandler_t) 0x0; // Default action.
 SIG_IGN :: cast(__sighandler_t) 1; // Ignore signal.
 SIG_HOLD :: cast(__sighandler_t) 2; // Add signal to hold mask.
-// ISO C99 signals.
-SIGINT :: 2;
+SIGINT :: 2; // Interactive attention signal.
 SIGILL :: 4; // Illegal instruction.
 SIGABRT :: 6; // Abnormal termination.
 SIGFPE :: 8; // Erroneous arithmetic operation.
 SIGSEGV :: 11; // Invalid access to storage.
 SIGTERM :: 15; // Termination request.
-// Historical signals specified by POSIX.
-SIGHUP :: 1;
+SIGHUP :: 1; // Hangup.
 SIGQUIT :: 3; // Quit.
 SIGTRAP :: 5; // Trace/breakpoint trap.
 SIGKILL :: 9; // Killed.
 SIGPIPE :: 13; // Broken pipe.
 SIGALRM :: 14; // Alarm clock.
-// Archaic names for compatibility.
-SIGIO :: SIGPOLL;
+SIGIO :: SIGPOLL; // I/O now possible (4.2 BSD).
 SIGIOT :: SIGABRT; // IOT instruction, `abort()` on a PDP-11.
 SIGCLD :: SIGCHLD; // Old System V name
-// Adjustments and additions to the signal number constants for most Linux systems.
-SIGSTKFLT :: 16;
+SIGSTKFLT :: 16; // Stack fault (obsolete).
 SIGPWR :: 30; // Power failure imminent.
-// Historical signals specified by POSIX.
-SIGBUS :: 7;
+SIGBUS :: 7; // Bus error.
 SIGSYS :: 31; // Bad system call.
-// New(er) POSIX signals (1003.1-2008, 1003.1-2013).
-SIGURG :: 23;
+SIGURG :: 23; // Urgent data is available at a socket.
 SIGSTOP :: 19; // Stop, unblockable.
 SIGTSTP :: 20; // Keyboard stop.
 SIGCONT :: 18; // Continue.
@@ -248,8 +240,7 @@ SIGVTALRM :: 26; // Virtual timer expired.
 SIGPROF :: 27; // Profiling timer expired.
 SIGUSR1 :: 10; // User-defined signal 1.
 SIGUSR2 :: 12; // User-defined signal 2.
-// Nonstandard signals found in all modern POSIX systems (including both BSD and Linux).
-SIGWINCH :: 28;
+SIGWINCH :: 28; // Window size change (4.3 BSD, Sun).
 __SIGRTMIN :: 32;
 __SIGRTMAX :: 64;
 // Biggest signal number + 1 (including real-time signals).
@@ -320,8 +311,7 @@ SIGEV_NONE :: 1;
 SIGEV_THREAD :: 2;
 SIGEV_THREAD_ID :: 4;
 NSIG :: _NSIG;
-// Bits in `sa_flags`.
-SA_NOCLDSTOP :: 1;
+SA_NOCLDSTOP :: 1; // Don't send SIGCHLD when children stop.
 SA_NOCLDWAIT :: 2; // Don't create zombie on child death.
 // Invoke signal-catching function with three arguments instead of one.
 SA_SIGINFO :: 4;
@@ -329,14 +319,13 @@ SA_ONSTACK :: 0x08000000; // Use signal stack by using `sa_restorer`.
 SA_RESTART :: 0x10000000; // Restart syscall on signal return.
 // Don't automatically block the signal when its handler is being executed.
 SA_NODEFER :: 0x40000000;
-SA_RESETHAND :: cast(u32) (0x80000000); // Reset to [SIG_DFL] on entry to handler.
+SA_RESETHAND :: cast(u32) (0x80000000); // Reset to `SIG_DFL` on entry to handler.
 SA_INTERRUPT :: 0x20000000; // Historical no-op.
 // Some aliases for the SA_ constants.
 SA_NOMASK :: SA_NODEFER;
 SA_ONESHOT :: cast(u32) (0x80000000);
 SA_STACK :: SA_ONSTACK;
-// Values for the HOW argument to `sigprocmask`.
-SIG_BLOCK :: 0x0;
+SIG_BLOCK :: 0x0; // Block signals.
 SIG_UNBLOCK :: 1; // Unblock signals.
 SIG_SETMASK :: 2; // Set the set of blocked signals.
 
@@ -344,26 +333,26 @@ SIG_SETMASK :: 2; // Set the set of blocked signals.
     FPSIMD_MAGIC :: 0x46508001;
     // `ESR_EL1` context
     ESR_MAGIC :: 0x45535201;
-    // [extra_context]: describes extra space in the signal frame for additional structures that don't
+    // `extra_context`: describes extra space in the signal frame for additional structures that don't
     // fit in sigcontext.__reserved[].
     //
     // **Note:**
     //
-    // 1) [fpsimd_context], [esr_context] and [extra_context] must be placed in sigcontext.__reserved[]
+    // 1) `fpsimd_context`, `esr_context` and `extra_context` must be placed in sigcontext.__reserved[]
     // if present. They cannot be placed in the extra space. Any other record can be placed either in
     // the extra space or in sigcontext.__reserved[], unless otherwise specified in this file.
     //
-    // 2) There must not be more than one [extra_context].
+    // 2) There must not be more than one `extra_context`.
     //
-    // 3) If [extra_context] is present, it must be followed immediately in sigcontext.__reserved[] by
-    // the terminating null [_aarch64_ctx].
+    // 3) If `extra_context` is present, it must be followed immediately in sigcontext.__reserved[] by
+    // the terminating null `_aarch64_ctx`.
     //
     // 4) The extra space to which datap points must start at the first 16-byte aligned address
-    // immediately after the terminating null [_aarch64_ctx] that follows the [extra_context] structure
+    // immediately after the terminating null `_aarch64_ctx` that follows the `extra_context` structure
     // in `__reserved`[]. The extra space may overrun the end of `__reserved`[], as indicated by a
     // sufficiently large value for the size field.
     //
-    // 5) The extra space must itself be terminated with a null [_aarch64_ctx].
+    // 5) The extra space must itself be terminated with a null `_aarch64_ctx`.
     EXTRA_MAGIC :: 0x45585401;
     SVE_MAGIC :: 0x53564501;
     SVE_SIG_FLAG_SM :: 0x1; // Context describes streaming mode
@@ -376,11 +365,7 @@ SIG_SETMASK :: 2; // Set the set of blocked signals.
     __SVE_NUM_ZREGS :: 32;
     __SVE_NUM_PREGS :: 16;
     __SVE_ZREGS_OFFSET :: 0x0;
-    // The SVE architecture leaves space for future expansion of the vector length beyond its initial
-    // architectural limit of 2048 bits (16 quadwords).
-    //
-    // See linux/Documentation/arm64/sve.rst for a description of the VL/VQ terminology.
-    SVE_VQ_BYTES :: __SVE_VQ_BYTES;
+    SVE_VQ_BYTES :: __SVE_VQ_BYTES; // bytes per quadword
     SVE_VQ_MIN :: __SVE_VQ_MIN;
     SVE_VQ_MAX :: __SVE_VQ_MAX;
     SVE_VL_MIN :: __SVE_VL_MIN;
@@ -398,7 +383,7 @@ SIG_SETMASK :: 2; // Set the set of blocked signals.
     // thread and no register data the `ZA_SIG_*()` macros should not be used except for this check.
     //
     // The same convention applies when returning from a signal: a caller will need to remove or resize
-    // the [za_context] block if it wants to enable the ZA register when it was previously non-live or
+    // the `za_context` block if it wants to enable the ZA register when it was previously non-live or
     // vice-versa. This may require the caller to allocate fresh memory and/or move other context blocks
     // in the signal frame.
     //
@@ -670,8 +655,7 @@ SIG_SETMASK :: 2; // Set the set of blocked signals.
     // Number of general registers.
     __NGREG :: 19;
 } else #if ARCHITECTURE == .POWERPC64 {
-    // Number of general registers.
-    __NGREG :: 48;
+    __NGREG :: 48; // includes r0-r31, nip, msr, lr, etc.
 } else #if ARCHITECTURE == .S390X {
     __NGREG :: 27;
 }
@@ -1748,7 +1732,7 @@ sigstack_ :: (__ss: *sigstack, __oss: *sigstack) -> s32 #c_call #foreign libc "s
 sighold :: (__sig: s32) -> s32 #c_call #foreign libc;
 // Remove SIG from the calling process' signal mask.
 sigrelse :: (__sig: s32) -> s32 #c_call #foreign libc;
-// Set the disposition of SIG to [SIG_IGN].
+// Set the disposition of SIG to `SIG_IGN`.
 sigignore :: (__sig: s32) -> s32 #c_call #foreign libc;
 // Set the disposition of SIG.
 sigset :: (__sig: s32, __disp: __sighandler_t) -> __sighandler_t #c_call #foreign libc;
@@ -1765,7 +1749,7 @@ tgkill :: (__tgid: s32, __tid: s32, __signal: s32) -> s32 #c_call #foreign libc;
 __sigsetjmp :: (__env: *[1] __jmp_buf_tag, __savemask: s32) -> s32 #c_call #foreign libc;
 jmp_buf :: [1] __jmp_buf_tag;
 // Store the calling environment in ENV, also saving the signal mask. Return 0.
-setjmp :: (__env: jmp_buf) -> s32 #c_call #foreign libc;
+setjmp :: (__env: *jmp_buf) -> s32 #c_call #foreign libc;
 // Store the calling environment in ENV, not saving the signal mask. Return 0.
 _setjmp :: (__env: *[1] __jmp_buf_tag) -> s32 #c_call #foreign libc;
 // Jump to the environment saved in ENV, making the `setjmp` call there return VAL, or 1 if VAL is
@@ -1780,7 +1764,7 @@ _longjmp :: (__env: *[1] __jmp_buf_tag, __val: s32) -> void #c_call #foreign lib
 sigjmp_buf :: [1] __jmp_buf_tag;
 // Jump to the environment saved in ENV, making the sigsetjmp call there return VAL, or 1 if VAL is
 // 0. Restore the signal mask if that sigsetjmp call saved it. This is just an alias `longjmp`.
-siglongjmp :: (__env: sigjmp_buf, __val: s32) -> void #c_call #foreign libc;
+siglongjmp :: (__env: *sigjmp_buf, __val: s32) -> void #c_call #foreign libc;
 
 SFD :: enum u32 {
     CLOEXEC :: cast(u32) (524288);

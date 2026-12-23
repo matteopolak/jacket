@@ -450,8 +450,6 @@ vt_setactivate :: struct {
 }
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(termios) == 36);
 #assert(align_of(termios) == 4);
 #assert(offset_of(termios, "c_iflag") == 0);

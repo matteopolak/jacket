@@ -1,5 +1,6 @@
-// Written by hand beside the generated declarations: `stat`, `lstat` and `fstat` on Linux, which the C library of a
-// 32-bit CPU names differently and the 64-bit ARM kernel fills in its own record.
+// Written by hand beside the generated declarations: `stat`, `lstat` and `fstat` on Linux, which the 64-bit ARM kernel
+// fills in its own record. The other CPUs call the C library's, which the generated part declares as `c_stat`,
+// `c_lstat` and `c_fstat` under the names the headers link them to (`__stat64_time64` on a 32-bit CPU).
 
 #if OS == .LINUX {
     // Fills `buf` with the status of the file at `path`, following symbolic links.
@@ -17,8 +18,6 @@
             if result == 0 binding_copy_kernel_stat(buf, native);
 
             return result;
-        } else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-            return cast(s64) time64_stat(path, buf);
         } else {
             return cast(s64) c_stat(path, buf);
         }
@@ -39,8 +38,6 @@
             if result == 0 binding_copy_kernel_stat(buf, native);
 
             return result;
-        } else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-            return cast(s64) time64_lstat(path, buf);
         } else {
             return cast(s64) c_lstat(path, buf);
         }
@@ -60,8 +57,6 @@
             if result == 0 binding_copy_kernel_stat(buf, native);
 
             return result;
-        } else #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-            return cast(s64) time64_fstat(fd, buf);
         } else {
             return cast(s64) c_fstat(fd, buf);
         }
@@ -69,26 +64,6 @@
 }
 
 #scope_file
-// 32-bit Linux has no `stat` system call with a 64-bit `time_t`: the C library's own entry points
-// (what `<sys/stat.h>` links to there) fill the record.
-#if OS == .LINUX && (ARCHITECTURE == .X86 || ARCHITECTURE == .ARM) {
-    c_library :: #library,system "c";
-
-    time64_stat :: (path: *u8, buf: *stat_t) -> s32 #foreign c_library "__stat64_time64";
-    time64_lstat :: (path: *u8, buf: *stat_t) -> s32 #foreign c_library "__lstat64_time64";
-    time64_fstat :: (fd: s32, buf: *stat_t) -> s32 #foreign c_library "__fstat64_time64";
-}
-
-// The other CPUs call the C library's `stat`, which fills the declared record on every
-// host, including the interpreter's emulated library.
-#if OS == .LINUX && CPU != .ARM64 && ARCHITECTURE != .X86 && ARCHITECTURE != .ARM {
-    c_library :: #library,system "c";
-
-    c_stat :: (path: *u8, buf: *stat_t) -> s32 #foreign c_library "stat";
-    c_lstat :: (path: *u8, buf: *stat_t) -> s32 #foreign c_library "lstat";
-    c_fstat :: (fd: s32, buf: *stat_t) -> s32 #foreign c_library "fstat";
-}
-
 #if OS == .LINUX && CPU == .ARM64 {
     Kernel :: #import "internal/bindings/linux-arm64-kernel";
 

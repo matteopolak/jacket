@@ -136,6 +136,9 @@ void API(resume)(unsigned previous) {
   }
 }
 static void reclaim(void) {
+  if (!views_retired)
+    return;
+  views_retired = 0;
   SpanView **span_link = &span_views;
   while (*span_link) {
     SpanView *span = *span_link;
@@ -274,17 +277,59 @@ static Public_Heap *heap_pointer(heap_t *native) {
       return &view->value;
   return NULL;
 }
+/* A publication looks up every span it walks, so it indexes the views first.
+ * Outside one, or when the index cannot be allocated, the lookup walks the
+ * list. Guarded by the operation lease, like the views. */
+static SpanView **span_index;
+static size_t span_index_capacity, span_index_size;
+static size_t span_slot(const span_t *native) {
+  size_t slot =
+      ((uintptr_t)native / _memory_span_size * 2654435761u) &
+      (span_index_size - 1);
+  while (span_index[slot] && span_index[slot]->native != native)
+    slot = (slot + 1) & (span_index_size - 1);
+  return slot;
+}
+static void build_span_index(void) {
+  size_t count = 0;
+  for (SpanView *view = span_views; view; view = view->next)
+    ++count;
+  /* At most half full, with room for the views the publication adds. */
+  size_t size = 64;
+  while (size < 4 * count)
+    size *= 2;
+  if (size > span_index_capacity) {
+    SpanView **grown = realloc(span_index, size * sizeof(*grown));
+    if (!grown)
+      return;
+    span_index = grown;
+    span_index_capacity = size;
+  }
+  memset(span_index, 0, size * sizeof(*span_index));
+  span_index_size = size;
+  for (SpanView *view = span_views; view; view = view->next)
+    if (view->native)
+      span_index[span_slot(view->native)] = view;
+}
 static SpanView *span_view(HeapView *owner, span_t *native) {
   if (!native)
     return NULL;
-  for (SpanView *view = span_views; view; view = view->next)
-    if (view->native == native)
+  if (span_index_size) {
+    SpanView *view = span_index[span_slot(native)];
+    if (view)
       return view;
+  } else {
+    for (SpanView *view = span_views; view; view = view->next)
+      if (view->native == native)
+        return view;
+  }
   SpanView *view = binding_metadata_span();
   view->native = native;
   view->owner = owner;
   view->next = span_views;
   span_views = view;
+  if (span_index_size)
+    span_index[span_slot(native)] = view;
   return view;
 }
 /* rank 1: initialized master header; 2: whole-span cache; 3: live allocation.
@@ -486,9 +531,13 @@ static void snapshot(HeapView *view) {
   out->global_to_thread = atomic_load64(&in->global_to_thread);
 #endif
 }
+/* Nothing can read a public record before one has been handed out, so
+ * operations do not rebuild them until then. */
+static int records_exposed;
 static void publish(void) {
   if (!views)
     return;
+  build_span_index();
   ++facade_epoch;
   for (HeapView *view = views; view; view = view->next)
     view->orphan = 0;
@@ -509,12 +558,14 @@ static void publish(void) {
       view->acquired = 0;
       view->value.finalize = 1;
     }
+  span_index_size = 0;
 }
 void API(leave)(void *previous) {
   if (!depth)
     abort();
   if (depth == 1) {
-    publish();
+    if (records_exposed)
+      publish();
     if (--active_calls == 0)
       reclaim();
     depth = 0;
@@ -551,10 +602,15 @@ Public_Heap *API(acquire)(void) {
   _rpmalloc_stat_inc(&_memory_active_heaps);
   HeapView *view = heap_view(native);
   view->acquired = 1;
+  records_exposed = 1;
   return &view->value;
 }
 Public_Heap *API(current)(void) {
   HeapView *view = heap_view(get_thread_heap_raw());
+  if (view && !records_exposed) {
+    records_exposed = 1;
+    publish(); /* The caller may read the record before this operation ends. */
+  }
   return view ? &view->value : NULL;
 }
 void API(release)(Public_Heap *heap) {

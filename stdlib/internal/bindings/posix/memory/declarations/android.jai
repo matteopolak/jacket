@@ -328,8 +328,6 @@ mincore :: (__addr: *void, __size: u64, __vector: *u8) -> s32 #c_call #foreign l
 madvise :: (__addr: *void, __size: u64, __advice: s32) -> s32 #c_call #foreign libc;
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(mallinfo) == 80);
 #assert(align_of(mallinfo) == 8);
 #assert(offset_of(mallinfo, "arena") == 0);

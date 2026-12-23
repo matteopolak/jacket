@@ -6,10 +6,5 @@
 // direction, script and language or guess them with `hb_buffer_guess_segment_properties`, and call
 // `hb_shape`. `hb_buffer_get_glyph_infos` and `hb_buffer_get_glyph_positions` give the glyphs.
 
-// WebAssembly has its own declarations, read as the wasm build of the library compiles them
-// (tools/native_libs/wasm), with a block for each memory width.
-#if OS == .WASM {
-    #load "declarations/wasm.jai";
-} else {
-    #load "declarations.jai";
-}
+// The declarations are the recipe's, without `hb-ft.h`; `jacket dep add harfbuzz@<version>` changes their version.
+using Declarations :: #import "Extensions/Bindings/HarfBuzz/Core";

@@ -18,11 +18,13 @@ Native_Memory :: #import "internal/bindings/native";
 
 ios_path: string;
 simulator_path: string;
-libc :: #library,system "c"; @native(external)
-sdk_popen :: (command: *u8, mode: *u8) -> *void #foreign libc "popen";
-sdk_pclose :: (stream: *void) -> s32 #foreign libc "pclose";
-sdk_fread :: (ptr: *void, size: u64, count: u64, stream: *void) -> u64 #foreign libc "fread";
-sdk_ferror :: (stream: *void) -> s32 #foreign libc "ferror";
+
+Posix_Files :: #import "internal/bindings/posix/files";
+
+sdk_popen :: Posix_Files.popen;
+sdk_pclose :: Posix_Files.pclose;
+sdk_fread :: Posix_Files.fread;
+sdk_ferror :: Posix_Files.ferror;
 
 #import "internal/libc";
 

@@ -141,14 +141,15 @@ Basic :: #import "Basic";
 Options :: #import "internal/bindings/dxc-options";
 Wide :: #import "internal/bindings/dxc-wide";
 
-libc :: #library,system "c"; @native(external)
-binding_dxc_printf :: (format: *u8, args: ..Any) -> s32 #foreign libc "printf"; @WritesOutput
-binding_dxc_flush :: (stream: *void) -> s32 #foreign libc "fflush";
-binding_dxc_write :: (fd: s32, bytes: *void, count: u32) -> s32 #foreign libc "_write"; @WritesOutput(0)
+Crt_Api :: #import "internal/bindings/c-runtime-windows";
+
+binding_dxc_printf :: Crt_Api.printf;
+binding_dxc_flush :: Crt_Api.fflush;
+binding_dxc_write :: Crt_Api._write;
 
 #import "internal/libc";
 
-binding_dxc_copy :: (destination: *void, source: *void, count: u64) -> *void #foreign libc "memcpy";
+binding_dxc_copy :: Crt_Api.memcpy;
 
 binding_dxc_message :: (text: *u8) {
     if binding_dxc_printf("DXC: %s\n", text) < 0 c_abort();

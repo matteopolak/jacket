@@ -60,11 +60,7 @@ _IOC_TYPEBITS :: 8;
     TIOCSETN :: 2147906570; // TIOCSETP wo flush
     TIOCSETC :: 2147906577;
     TIOCGETC :: 1074164754;
-    TIOCPKT_DATA :: 0x0;
-    // ioctl (fd, TIOCSERGETLSR, &result) where result may be as below
-    TIOCSER_TEMT :: 0x01;
     NCC :: 10;
-    TIOCM_LE :: 0x001;
     TIOCM_OUT1 :: 0x2000;
     TIOCM_OUT2 :: 0x4000;
     TIOCM_LOOP :: 0x8000;
@@ -79,50 +75,31 @@ _IOC_TYPEBITS :: 8;
     VDISCARD :: 16;
     VWERASE :: 10;
     VEOL2 :: 8;
-    BRKINT :: 0x2;
-    IGNPAR :: 0x4;
-    PARMRK :: 0x8;
-    INPCK :: 0x10;
-    ISTRIP :: 0x20;
-    INLCR :: 0x40;
-    IGNCR :: 0x80;
-    ICRNL :: 0x100;
+    // `c_iflag` bits
+    IGNBRK :: 0x1;
     IUCLC :: 0x1000;
     IXON :: 0x200;
-    IXANY :: 0x800;
     IXOFF :: 0x400;
-    IMAXBEL :: 0x2000;
-    IUTF8 :: 0x4000;
+    // `c_oflag` bits
+    OPOST :: 0x1;
     OLCUC :: 0x4;
     ONLCR :: 0x2;
-    OCRNL :: 0x8;
-    ONOCR :: 0x10;
-    ONLRET :: 0x20;
-    OFILL :: 0x40;
-    OFDEL :: 0x80;
     NLDLY :: 0x300;
-    NL0 :: 0x0;
-    NL1 :: 0x100;
     NL2 :: 0x200;
     NL3 :: 0x300;
     CRDLY :: 0x3000;
-    CR0 :: 0x0;
     CR1 :: 0x1000;
     CR2 :: 0x2000;
     CR3 :: 0x3000;
     TABDLY :: 0xc00;
-    TAB0 :: 0x0;
     TAB1 :: 0x400;
     TAB2 :: 0x800;
     TAB3 :: 0xc00;
     BSDLY :: 0x8000;
-    BS0 :: 0x0;
     BS1 :: 0x8000;
     FFDLY :: 0x4000;
-    FF0 :: 0x0;
     FF1 :: 0x4000;
     VTDLY :: 0x10000;
-    VT0 :: 0x0;
     VT1 :: 0x10000;
     XTABS :: 0xc00;
     CBAUD :: 0xff;
@@ -258,12 +235,7 @@ _IOC_TYPEBITS :: 8;
     FIONCLEX :: 0x5450;
     FIOCLEX :: 0x5451;
     FIOASYNC :: 0x5452;
-    // Used for packet mode
-    TIOCPKT_DATA :: 0x0;
-    TIOCSER_TEMT :: 0x01; // Transmitter physically empty
     NCC :: 8;
-    // modem lines
-    TIOCM_LE :: 0x001;
     VTIME :: 5;
     VMIN :: 6;
     VSWTC :: 7;
@@ -275,51 +247,29 @@ _IOC_TYPEBITS :: 8;
     VDISCARD :: 13;
     VWERASE :: 14;
     VEOL2 :: 16;
-    BRKINT :: 0x2; // Signal interrupt on break.
-    IGNPAR :: 0x4; // Ignore characters with parity errors.
-    PARMRK :: 0x8; // Mark parity and framing errors.
-    INPCK :: 0x10; // Enable input parity check.
-    ISTRIP :: 0x20; // Strip 8th bit off characters.
-    INLCR :: 0x40; // Map NL to CR on input.
-    IGNCR :: 0x80; // Ignore CR.
-    ICRNL :: 0x100; // Map CR to NL on input.
+    IGNBRK :: 0x1; // Ignore break condition.
     // Map uppercase characters to lowercase on input (not in POSIX).
     IUCLC :: 0x200;
     IXON :: 0x400; // Enable start/stop output control.
-    IXANY :: 0x800; // Enable any character to restart output.
     IXOFF :: 0x1000; // Enable start/stop input control.
-    // Ring bell when input queue is full (not in POSIX).
-    IMAXBEL :: 0x2000;
-    IUTF8 :: 0x4000; // Input is UTF8 (not in POSIX).
+    OPOST :: 0x1; // Post-process output.
     // Map lowercase characters to uppercase on output. (not in POSIX).
     OLCUC :: 0x2;
     ONLCR :: 0x4; // Map NL to CR-NL on output.
-    OCRNL :: 0x8; // Map CR to NL on output.
-    ONOCR :: 0x10; // No CR output at column 0.
-    ONLRET :: 0x20; // NL performs CR function.
-    OFILL :: 0x40; // Use fill characters for delay.
-    OFDEL :: 0x80; // Fill is DEL.
     NLDLY :: 0x100; // Select newline delays:
-    NL0 :: 0x0; // Newline type 0.
-    NL1 :: 0x100; // Newline type 1.
     CRDLY :: 0x600; // Select carriage-return delays:
-    CR0 :: 0x0; // Carriage-return delay type 0.
     CR1 :: 0x200; // Carriage-return delay type 1.
     CR2 :: 0x400; // Carriage-return delay type 2.
     CR3 :: 0x600; // Carriage-return delay type 3.
     TABDLY :: 0x1800; // Select horizontal-tab delays:
-    TAB0 :: 0x0; // Horizontal-tab delay type 0.
     TAB1 :: 0x800; // Horizontal-tab delay type 1.
     TAB2 :: 0x1000; // Horizontal-tab delay type 2.
     TAB3 :: 0x1800; // Expand tabs to spaces.
     BSDLY :: 0x2000; // Select backspace delays:
-    BS0 :: 0x0; // Backspace-delay type 0.
     BS1 :: 0x2000; // Backspace-delay type 1.
     FFDLY :: 0x8000; // Select form-feed delays:
-    FF0 :: 0x0; // Form-feed delay type 0.
     FF1 :: 0x8000; // Form-feed delay type 1.
     VTDLY :: 0x4000; // Select vertical-tab delays:
-    VT0 :: 0x0; // Vertical-tab delay type 0.
     VT1 :: 0x4000; // Vertical-tab delay type 1.
     XTABS :: 0x1800;
     CBAUD :: 0x100f; // Baud speed mask (not in POSIX).
@@ -355,8 +305,7 @@ _IOC_TYPEBITS :: 8;
     PARODD :: 0x200;
     HUPCL :: 0x400;
     CLOCAL :: 0x800;
-    // `c_lflag` bits
-    ISIG :: 0x1;
+    ISIG :: 0x1; // Enable signals.
     ICANON :: 0x2; // Canonical input (erase and kill processing).
     XCASE :: 0x4;
     ECHO :: 0x8; // Enable echo.
@@ -428,7 +377,7 @@ TIOCPKT :: 0x5420;
 TIOCNOTTY :: 0x5422;
 TIOCSETD :: 0x5423;
 TIOCGETD :: 0x5424;
-TCSBRKP :: 0x5425; // Needed for POSIX [tcsendbreak]
+TCSBRKP :: 0x5425; // Needed for POSIX `tcsendbreak`
 TIOCSBRK :: 0x5427; // BSD compatibility
 TIOCCBRK :: 0x5428; // BSD compatibility
 TIOCGSID :: 0x5429; // Return the session ID of FD
@@ -474,6 +423,8 @@ TIOCGICOUNT :: 0x545D; // read serial port `__inline__` interrupt counts
     FIOQSIZE :: 0x5460;
 }
 
+// Used for packet mode
+TIOCPKT_DATA :: 0x0;
 TIOCPKT_FLUSHREAD :: 1;
 TIOCPKT_FLUSHWRITE :: 2;
 TIOCPKT_STOP :: 4;
@@ -481,12 +432,11 @@ TIOCPKT_START :: 8;
 TIOCPKT_NOSTOP :: 16;
 TIOCPKT_DOSTOP :: 32;
 TIOCPKT_IOCTL :: 64;
-// Routing table calls.
-SIOCADDRT :: 0x890B;
+TIOCSER_TEMT :: 0x01; // Transmitter physically empty
+SIOCADDRT :: 0x890B; // add routing table entry
 SIOCDELRT :: 0x890C; // delete routing table entry
 SIOCRTMSG :: 0x890D; // call to routing system
-// Socket configuration controls.
-SIOCGIFNAME :: 0x8910;
+SIOCGIFNAME :: 0x8910; // get iface name
 SIOCSIFLINK :: 0x8911; // set iface channel
 SIOCGIFCONF :: 0x8912; // get iface list
 SIOCGIFFLAGS :: 0x8913; // get flags
@@ -525,26 +475,20 @@ SIOCGIFBR :: 0x8940; // Bridging support
 SIOCSIFBR :: 0x8941; // Set bridging options
 SIOCGIFTXQLEN :: 0x8942; // Get the tx queue length
 SIOCSIFTXQLEN :: 0x8943; // Set the tx queue length
-// 0x8950 - 0x8952 * obsolete calls, don't re-use
-SIOCDARP :: 0x8953;
+SIOCDARP :: 0x8953; // delete ARP table entry
 SIOCGARP :: 0x8954; // get ARP table entry
 SIOCSARP :: 0x8955; // set ARP table entry
-// RARP cache control calls.
-SIOCDRARP :: 0x8960;
+SIOCDRARP :: 0x8960; // delete RARP table entry
 SIOCGRARP :: 0x8961; // get RARP table entry
 SIOCSRARP :: 0x8962; // set RARP table entry
-// Driver configuration calls
-SIOCGIFMAP :: 0x8970;
+SIOCGIFMAP :: 0x8970; // Get device parameters
 SIOCSIFMAP :: 0x8971; // Set device parameters
-// DLCI configuration calls
-SIOCADDDLCI :: 0x8980;
+SIOCADDDLCI :: 0x8980; // Create new DLCI device
 SIOCDELDLCI :: 0x8981; // Delete DLCI device
-// These 16 ioctls are available to devices via the `do_ioctl()` device vector. Each device should
-// include this file and redefine these names as their own. Because these are device dependent it is
-// a good idea _NOT_ to issue them to random objects and hope.
-SIOCDEVPRIVATE :: 0x89F0;
-// These 16 ioctl calls are protocol private
-SIOCPROTOPRIVATE :: 0x89E0;
+SIOCDEVPRIVATE :: 0x89F0; // to 89FF
+SIOCPROTOPRIVATE :: 0x89E0; // to 89EF
+// modem lines
+TIOCM_LE :: 0x001;
 TIOCM_DTR :: 0x002;
 TIOCM_RTS :: 0x004;
 TIOCM_ST :: 0x008;
@@ -610,12 +554,31 @@ VERASE :: 2;
 VKILL :: 3;
 VEOF :: 4;
 VLNEXT :: 15;
-// `c_iflag` bits
-IGNBRK :: 0x1;
-// `c_oflag` bits
-OPOST :: 0x1;
-// `c_cflag` bit meaning
-B0 :: 0x0;
+BRKINT :: 0x2; // Signal interrupt on break.
+IGNPAR :: 0x4; // Ignore characters with parity errors.
+PARMRK :: 0x8; // Mark parity and framing errors.
+INPCK :: 0x10; // Enable input parity check.
+ISTRIP :: 0x20; // Strip 8th bit off characters.
+INLCR :: 0x40; // Map NL to CR on input.
+IGNCR :: 0x80; // Ignore CR.
+ICRNL :: 0x100; // Map CR to NL on input.
+IXANY :: 0x800; // Enable any character to restart output.
+// Ring bell when input queue is full (not in POSIX).
+IMAXBEL :: 0x2000;
+IUTF8 :: 0x4000; // Input is UTF8 (not in POSIX).
+OCRNL :: 0x8; // Map CR to NL on output.
+ONOCR :: 0x10; // No CR output at column 0.
+ONLRET :: 0x20; // NL performs CR function.
+OFILL :: 0x40; // Use fill characters for delay.
+OFDEL :: 0x80; // Fill is DEL.
+NL0 :: 0x0; // Newline type 0.
+NL1 :: 0x100; // Newline type 1.
+CR0 :: 0x0; // Carriage-return delay type 0.
+TAB0 :: 0x0; // Horizontal-tab delay type 0.
+BS0 :: 0x0; // Backspace-delay type 0.
+FF0 :: 0x0; // Form-feed delay type 0.
+VT0 :: 0x0; // Vertical-tab delay type 0.
+B0 :: 0x0; // hang up
 B50 :: 0x1;
 B75 :: 0x2;
 B110 :: 0x3;
@@ -635,12 +598,12 @@ EXTA :: B19200;
 EXTB :: B38400;
 __MAX_BAUD :: B4000000;
 CS5 :: 0x0;
-// [tcflow] and TCXONC use these
+// `tcflow` and TCXONC use these
 TCOOFF :: 0x0;
 TCOON :: 1;
 TCIOFF :: 2;
 TCION :: 3;
-// [tcflush] and TCFLSH use these
+// `tcflush` and TCFLSH use these
 TCIFLUSH :: 0x0;
 TCOFLUSH :: 1;
 TCIOFLUSH :: 2;
@@ -648,11 +611,9 @@ TCIOFLUSH :: 2;
 TCSANOW :: 0x0;
 TCSADRAIN :: 1;
 TCSAFLUSH :: 2;
-// These constants are also useful for user-level apps (e.g., VC resizing).
-MIN_NR_CONSOLES :: 1;
+MIN_NR_CONSOLES :: 1; // must be at least 1
 MAX_NR_CONSOLES :: 63; // serial lines start at 64
-// 0x56 is 'V', to avoid collision with termios and kd
-VT_OPENQRY :: 0x5600;
+VT_OPENQRY :: 0x5600; // find available vt
 VT_GETMODE :: 0x5601; // get mode of active vt
 VT_SETMODE :: 0x5602; // set mode of active vt
 VT_AUTO :: 0x00; // auto vt switching
@@ -676,8 +637,7 @@ VT_EVENT_RESIZE :: 0x0008; // Resize display
 VT_MAX_EVENT :: 0x000F;
 VT_WAITEVENT :: 0x560E; // Wait for an event
 VT_SETACTIVATE :: 0x560F; // Activate and set the mode of a console
-// 0x4B is 'K', to avoid collision with termios and vt
-GIO_FONT :: 0x4B60;
+GIO_FONT :: 0x4B60; // gets font in expanded form
 PIO_FONT :: 0x4B61; // use font in expanded form
 GIO_FONTX :: 0x4B6B; // get font using struct consolefontdesc
 PIO_FONTX :: 0x4B6C; // set font using struct consolefontdesc
@@ -755,7 +715,7 @@ KD_FONT_OP_SET :: 0x0; // Set font
 KD_FONT_OP_GET :: 1; // Get font
 KD_FONT_OP_SET_DEFAULT :: 2; // Set font to default, data points to name / NULL
 KD_FONT_OP_COPY :: 3; // Obsolete, do not use
-KD_FONT_FLAG_DONT_RECALC :: 1; // Don't recalculate hw charcell size [compat]
+KD_FONT_FLAG_DONT_RECALC :: 1; // Don't recalculate hw charcell size `compat`
 
 winsize :: struct {
     ws_row: u16 #align 2;
@@ -864,7 +824,7 @@ tcsendbreak :: (__fd: s32, __duration: s32) -> s32 #c_call #foreign libc;
 tcdrain :: (__fd: s32) -> s32 #c_call #foreign libc;
 // Flush pending data on FD. Values for `QUEUE_SELECTOR` (TC{I,O,IO}FLUSH) are in <bits/termios.h>.
 tcflush :: (__fd: s32, __queue_selector: s32) -> s32 #c_call #foreign libc;
-// Suspend or restart transmission on FD. Values for ACTION (TC[IO]{OFF,ON}) are in
+// Suspend or restart transmission on FD. Values for ACTION (TC`IO`{OFF,ON}) are in
 // <bits/termios.h>.
 tcflow :: (__fd: s32, __action: s32) -> s32 #c_call #foreign libc;
 // Get process group ID for session leader for controlling terminal FD.
@@ -978,8 +938,6 @@ gtty :: (__fd: s32, __params: *sgttyb) -> s32 #c_call #foreign libc;
 stty :: (__fd: s32, __params: *sgttyb) -> s32 #c_call #foreign libc;
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(winsize) == 8);
 #assert(align_of(winsize) == 2);
 #assert(offset_of(winsize, "ws_row") == 0);

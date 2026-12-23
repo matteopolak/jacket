@@ -85,8 +85,6 @@ dlsym :: (__handle: *void, __symbol: *u8) -> *void #c_call #foreign libc;
 dladdr :: (__addr: *void, __info: *Dl_info) -> s32 #c_call #foreign libc;
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(Dl_info) == 32);
 #assert(align_of(Dl_info) == 8);
 #assert(offset_of(Dl_info, "dli_fname") == 0);

@@ -27,6 +27,7 @@ struct BindingDomain {
   uint64_t owned_epoch;
   atomic_flag owned_lease;
   unsigned owned_active_calls;
+  unsigned owned_views_retired;
   void (*owned_native_unmap)(void *, size_t, size_t, size_t);
   unsigned owned_retained_advice;
   BindingCallbackState owned_callbacks;
@@ -86,5 +87,6 @@ static void binding_domain_fls_free(void);
 #define lease (binding_domain_current()->owned_lease)
 #define depth (*binding_domain_depth_slot())
 #define active_calls (binding_domain_current()->owned_active_calls)
+#define views_retired (binding_domain_current()->owned_views_retired)
 #define native_unmap (binding_domain_current()->owned_native_unmap)
 #define retained_advice (binding_domain_current()->owned_retained_advice)

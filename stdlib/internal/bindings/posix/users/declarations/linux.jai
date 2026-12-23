@@ -57,8 +57,7 @@ _PATH_WTMPX :: _PATH_WTMP;
 __UT_LINESIZE :: 32;
 __UT_NAMESIZE :: 32;
 __UT_HOSTSIZE :: 256;
-// Values for the `ut_type` field of a `struct utmpx`.
-EMPTY :: 0x0;
+EMPTY :: 0x0; // No valid user accounting information.
 RUN_LVL :: 1; // The system's runlevel.
 BOOT_TIME :: 2; // Time of system boot.
 NEW_TIME :: 3; // Time after system clock changed.
@@ -457,7 +456,7 @@ pututxline :: (__utmpx: *utmpx) -> *utmpx #c_call #foreign libc;
 // similarity with an POSIX interface or due to the implementation it is a cancellation point and
 // therefore not marked with `__THROW`.
 utmpxname :: (__file: *u8) -> s32 #c_call #foreign libc;
-// Append entry UTMP to the wtmpx-like file [WTMPX_FILE].
+// Append entry UTMP to the wtmpx-like file `WTMPX_FILE`.
 //
 // This function is not part of POSIX and therefore no official cancellation point. But due to
 // similarity with an POSIX interface or due to the implementation it is a cancellation point and
@@ -545,8 +544,6 @@ lckpwdf :: () -> s32 #c_call #foreign libc;
 ulckpwdf :: () -> s32 #c_call #foreign libc;
 
 #scope_file
-#import "Basic";
-
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(passwd) == 28);
     #assert(align_of(passwd) == 4);

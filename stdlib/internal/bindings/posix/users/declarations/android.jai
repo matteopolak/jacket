@@ -134,8 +134,6 @@ pututline :: (__entry: *utmp) -> *utmp #c_call #foreign libc;
 endutent :: () -> void #c_call #foreign libc;
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(passwd) == 48);
 #assert(align_of(passwd) == 8);
 #assert(offset_of(passwd, "pw_name") == 0);

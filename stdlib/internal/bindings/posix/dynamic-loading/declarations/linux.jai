@@ -9,8 +9,7 @@ libdl :: #library,system "dl"; @native(external)
 
 #scope_export
 
-// The MODE argument to `dlopen` contains one of the following:
-RTLD_LAZY :: 0x00001;
+RTLD_LAZY :: 0x00001; // Lazy function call binding.
 RTLD_NOW :: 0x00002; // Immediate function call binding.
 RTLD_BINDING_MASK :: 0x3; // Mask of binding time value.
 RTLD_NOLOAD :: 0x00004; // Do not load the object.
@@ -18,7 +17,7 @@ RTLD_DEEPBIND :: 0x00008; // Use deep binding.
 // If the following bit is set in the MODE argument to `dlopen`, the symbols of the loaded object
 // and its dependencies are made visible as if the object were linked directly into the program.
 RTLD_GLOBAL :: 0x00100;
-// Unix98 demands the following flag which is the inverse to [RTLD_GLOBAL]. The implementation does
+// Unix98 demands the following flag which is the inverse to `RTLD_GLOBAL`. The implementation does
 // this by default and so we can define the value to zero.
 RTLD_LOCAL :: 0x0;
 // Do not delete object when closed.
@@ -125,7 +124,7 @@ RTLD_DL :: enum u32 {
     SYMENT :: cast(u32) (1);
     RTLD_DL_SYMENT :: SYMENT;
 
-    // The object containing the address (struct [link_map] *).
+    // The object containing the address (struct `link_map` *).
     LINKMAP :: cast(u32) (2);
     RTLD_DL_LINKMAP :: LINKMAP;
 }
@@ -227,8 +226,6 @@ _dl_find_object :: (__address: *void, __result: *dl_find_object) -> s32 #c_call 
 link_map :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
-#import "Basic";
-
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(Dl_info) == 16);
     #assert(align_of(Dl_info) == 4);

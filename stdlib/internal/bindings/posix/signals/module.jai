@@ -13,3 +13,7 @@
 #if OS == .MACOS {
     #load "declarations/macos.jai";
 }
+
+#if OS == .IOS {
+    #load "declarations/ios.jai";
+}

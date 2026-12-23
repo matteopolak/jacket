@@ -1,5 +1,6 @@
-// Written by hand beside the generated declarations: the directory-entry and file-mode helpers the headers define as
-// macros, the system-call number bases of macOS, and `pipe` with the array parameter every system's header gives it.
+// Binding names written by hand beside the generated declarations: the directory-entry and file-mode helpers the
+// headers define as macros, the system-call number bases of macOS, and `pipe` until the parts of macOS and Android
+// are regenerated.
 
 #scope_file
 #import "internal/bindings/posix/types";
@@ -7,11 +8,11 @@
 libc :: #library,system "c"; @native(external)
 #scope_export
 
-#if OS == .MACOS {
+#if OS == .MACOS || OS == .IOS {
     SYSCALL_MACH_BASE :: 0x1000000;
 }
 
-#if OS == .MACOS {
+#if OS == .MACOS || OS == .IOS {
     SYSCALL_UNIX_BASE :: 0x2000000;
 }
 
@@ -50,7 +51,3 @@ S_ISREG :: inline (mode: mode_t) -> bool {
 S_ISSOCK :: inline (mode: mode_t) -> bool {
     return (mode & S_IFMT) == S_IFSOCK;
 }
-
-// Creates a pipe: `fds[0]` is its read end and `fds[1]` its write end. The header writes the parameter as an array of
-// two, which the other systems keep.
-pipe :: (fds: *[2] s32) -> s32 #foreign libc;

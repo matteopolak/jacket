@@ -5,4 +5,4 @@
 // `Extensions/Image` has `resize` for its `Image` type, in plain Jai on every target including wasm, with
 // `NEAREST`, `BILINEAR` and `BOX` filters. Call `premultiply_alpha` first when transparent colors must not bleed.
 
-#load "declarations.jai";
+using Bindings :: #import "Extensions/Bindings/Stb_Image_Resize";

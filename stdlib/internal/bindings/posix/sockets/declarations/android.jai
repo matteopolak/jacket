@@ -688,7 +688,7 @@ TCPOPT_SACK :: 5;
 TCPOPT_TIMESTAMP :: 8;
 TCPOLEN_TIMESTAMP :: 10;
 TCPOLEN_TSTAMP_APPA :: TCPOLEN_TIMESTAMP + 2;
-TCPOPT_TSTAMP_HDR :: TCPOPT_NOP << 24 | TCPOPT_NOP << 16 | TCPOPT_TIMESTAMP << 8 | TCPOLEN_TIMESTAMP;
+TCPOPT_TSTAMP_HDR :: TCPOPT_NOP << 24 | (TCPOPT_NOP << 16) | (TCPOPT_TIMESTAMP << 8) | TCPOLEN_TIMESTAMP;
 _PATH_HEQUIV :: "/system/etc/hosts.equiv";
 _PATH_HOSTS :: "/system/etc/hosts";
 _PATH_NETWORKS :: "/system/etc/networks";
@@ -716,7 +716,7 @@ EAI_BADHINTS :: 12; // invalid value for hints
 EAI_PROTOCOL :: 13; // resolved protocol is unknown
 EAI_OVERFLOW :: 14; // argument buffer overflow
 EAI_MAX :: 15;
-AI_PASSIVE :: 0x00000001; // get address to use `bind()`
+AI_PASSIVE :: 0x00000001; // get address to use [bind]
 AI_CANONNAME :: 0x00000002; // fill `ai_canonname`
 AI_NUMERICHOST :: 0x00000004; // prevent host name resolution
 AI_NUMERICSERV :: 0x00000008; // prevent service name resolution
@@ -728,10 +728,10 @@ AI_ADDRCONFIG :: 0x00000400; // only if any address is assigned
 AI_V4MAPPED :: 0x00000800; // accept IPv4-mapped IPv6 address
 // special recommended flags for getipnodebyname
 AI_DEFAULT :: AI_V4MAPPED_CFG | AI_ADDRCONFIG;
-// Constants for `getnameinfo()`
+// Constants for [getnameinfo]
 NI_MAXHOST :: 1025;
 NI_MAXSERV :: 32;
-// Flag values for `getnameinfo()`
+// Flag values for [getnameinfo]
 NI_NOFQDN :: 0x00000001;
 NI_NUMERICHOST :: 0x00000002;
 NI_NAMEREQD :: 0x00000004;
@@ -1636,13 +1636,8 @@ ICMP6_RR_RESULT_FLAGS_FORBIDDEN :: 0x0100;
 // BEGIN android-changed Linux and *BSD kernels use opposite values to indicate pass/block in ICMPv6
 // filters, and assign a different value to the `ICMP6_FILTER` sockopt.
 ICMP6_FILTER :: 1;
-// Revision information. This is the release date in YYYYMMDD format. It can change every day so the
-// right thing to do with it is use it in preprocessor commands such as "#if (`__NAMESER` >
-// 19931104)". Do not compare for equality; rather, use it to determine whether your libbind.a
-// contains a new enough lib/nameser/ to support the feature you need.
-__NAMESER :: 20090302;
-// Define constants based on RFC0883, RFC1034, RFC 1035
-NS_PACKETSZ :: 512;
+__NAMESER :: 20090302; // %< New interface version stamp.
+NS_PACKETSZ :: 512; // default UDP packet size
 NS_MAXDNAME :: 1025; // maximum domain name (presentation format)
 NS_MAXMSG :: 65535; // maximum message size
 NS_MAXCDNAME :: 255; // maximum compressed domain name
@@ -1666,14 +1661,12 @@ NS_TSIG_ALG_HMAC_MD5 :: "HMAC-MD5.SIG-ALG.REG.INT";
 NS_TSIG_ERROR_NO_TSIG :: -10;
 NS_TSIG_ERROR_NO_SPACE :: -11;
 NS_TSIG_ERROR_FORMERR :: -12;
-// Flags field of the KEY RR rdata.
-NS_KEY_TYPEMASK :: 0xC000;
+NS_KEY_TYPEMASK :: 0xC000; // Mask for "type" bits
 NS_KEY_TYPE_AUTH_CONF :: 0x0000; // Key usable for both
 NS_KEY_TYPE_CONF_ONLY :: 0x8000; // Key usable for confidentiality
 NS_KEY_TYPE_AUTH_ONLY :: 0x4000; // Key usable for authentication
 NS_KEY_TYPE_NO_KEY :: 0xC000; // No key usable for either; no key
-// The type bits can also be interpreted independently, as single bits:
-NS_KEY_NO_AUTH :: 0x8000;
+NS_KEY_NO_AUTH :: 0x8000; // Key unusable for authentication
 NS_KEY_NO_CONF :: 0x4000; // Key unusable for confidentiality
 NS_KEY_RESERVED2 :: 0x2000; // Security is *mandatory* if bit=0
 NS_KEY_EXTENDED_FLAGS :: 0x1000; // reserved - must be zero
@@ -1691,8 +1684,7 @@ NS_KEY_RESERVED11 :: 0x0010; // reserved - must be zero
 NS_KEY_SIGNATORYMASK :: 0x000F; // key can sign RR's of same name
 NS_KEY_RESERVED_BITMASK :: 11504;
 NS_KEY_RESERVED_BITMASK2 :: 0xFFFF; // no bits defined here
-// The Algorithm field of the KEY and SIG RR's is an integer, {1..254}
-NS_ALG_MD5RSA :: 1;
+NS_ALG_MD5RSA :: 1; // MD5 with RSA
 NS_ALG_DH :: 2; // Diffie Hellman KEY
 NS_ALG_DSA :: 3; // DSA KEY
 NS_ALG_DSS :: NS_ALG_DSA;
@@ -1704,8 +1696,7 @@ NS_KEY_PROT_EMAIL :: 2;
 NS_KEY_PROT_DNSSEC :: 3;
 NS_KEY_PROT_IPSEC :: 4;
 NS_KEY_PROT_ANY :: 255;
-// Signatures
-NS_MD5RSA_MIN_BITS :: 512;
+NS_MD5RSA_MIN_BITS :: 512; // Size of a mod or exp in bits
 NS_MD5RSA_MAX_BITS :: 4096;
 // Total of binary mod and exp
 NS_MD5RSA_MAX_BYTES :: (NS_MD5RSA_MAX_BITS + 7 / 8) * 2 + 3;
@@ -1716,8 +1707,7 @@ NS_MD5RSA_MAX_SIZE :: (NS_MD5RSA_MAX_BITS + 7) / 8;
 NS_DSA_SIG_SIZE :: 41;
 NS_DSA_MIN_SIZE :: 213;
 NS_DSA_MAX_BYTES :: 405;
-// Offsets into SIG record rdata to find various values
-NS_SIG_TYPE :: 0x0;
+NS_SIG_TYPE :: 0x0; // Type flags
 NS_SIG_ALG :: 2; // Algorithm
 NS_SIG_LABELS :: 3; // How many labels in name
 NS_SIG_OTTL :: 4; // Original TTL
@@ -1767,7 +1757,7 @@ YXRRSET :: 7;
 NXRRSET :: 8;
 NOTAUTH :: 9;
 NOTZONE :: 10;
-// #define BADTIME		`ns_r_badtime`
+// #define BADTIME `ns_r_badtime`
 DELETE :: 0;
 ADD :: 1;
 T_A :: 1;
@@ -1869,11 +1859,34 @@ cmsghdr :: struct {
     cmsg_type: s32;
 }
 
+__cmsg_nxthdr :: (__msg: *msghdr, __cmsg: *cmsghdr) -> *cmsghdr #c_call #foreign libc;
+
 ucred :: struct {
     pid: pid_t #align 4;
     uid: uid_t;
     gid: gid_t;
 }
+
+accept :: (__fd: s32, __addr: *sockaddr, __addr_length: *socklen_t) -> s32 #c_call #foreign libc;
+accept4 :: (__fd: s32, __addr: *sockaddr, __addr_length: *socklen_t, __flags: SOCK) -> s32 #c_call #foreign libc;
+bind :: (__fd: s32, __addr: *sockaddr, __addr_length: socklen_t) -> s32 #c_call #foreign libc;
+connect :: (__fd: s32, __addr: *sockaddr, __addr_length: socklen_t) -> s32 #c_call #foreign libc;
+getpeername :: (__fd: s32, __addr: *sockaddr, __addr_length: *socklen_t) -> s32 #c_call #foreign libc;
+getsockname :: (__fd: s32, __addr: *sockaddr, __addr_length: *socklen_t) -> s32 #c_call #foreign libc;
+getsockopt :: (__fd: s32, __level: s32, __option: s32, __value: *void, __value_length: *socklen_t) -> s32 #c_call #foreign libc;
+listen :: (__fd: s32, __backlog: s32) -> s32 #c_call #foreign libc;
+recvmmsg :: (__fd: s32, __msgs: *mmsghdr, __msg_count: u32, __flags: MSG, __timeout: *timespec) -> s32 #c_call #foreign libc;
+recvmsg :: (__fd: s32, __msg: *msghdr, __flags: MSG) -> s64 #c_call #foreign libc;
+sendmmsg :: (__fd: s32, __msgs: *mmsghdr, __msg_count: u32, __flags: MSG) -> s32 #c_call #foreign libc;
+sendmsg :: (__fd: s32, __msg: *msghdr, __flags: MSG) -> s64 #c_call #foreign libc;
+setsockopt :: (__fd: s32, __level: s32, __option: s32, __value: *void, __value_length: socklen_t) -> s32 #c_call #foreign libc;
+shutdown :: (__fd: s32, __how: SHUT) -> s32 #c_call #foreign libc;
+socket :: (__af: s32, __type: SOCK, __protocol: IPPROTO) -> s32 #c_call #foreign libc;
+socketpair :: (__af: s32, __type: SOCK, __protocol: IPPROTO, __fds: *[2] s32) -> s32 #c_call #foreign libc;
+recv :: (__fd: s32, __buf: *void, __n: u64, __flags: MSG) -> s64 #c_call #foreign libc;
+send :: (__fd: s32, __buf: *void, __n: u64, __flags: MSG) -> s64 #c_call #foreign libc;
+sendto :: (__fd: s32, __buf: *void, __n: u64, __flags: MSG, __dst_addr: *sockaddr, __dst_addr_length: socklen_t) -> s64 #c_call #foreign libc;
+recvfrom :: (__fd: s32, __buf: *void, __n: u64, __flags: MSG, __src_addr: *sockaddr, __src_addr_length: *socklen_t) -> s64 #c_call #foreign libc;
 
 in6_addr :: struct {
     in6_u: union {
@@ -2235,6 +2248,9 @@ DEVCONF :: enum u32 {
 }
 
 in_port_t :: u16;
+bindresvport :: (__fd: s32, __sin: *sockaddr_in) -> s32 #c_call #foreign libc;
+in6addr_any: in6_addr : .{ .{ .[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] } };
+in6addr_loopback: in6_addr : .{ .{ .[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] } };
 
 tcphdr :: struct {
     using anonymous_0: union {
@@ -2581,8 +2597,8 @@ tcp_ao_getsockopt :: struct {
     pkt_bad: u64;
 }
 
-tcp_ao_repair :: struct {
-    snt_isn: __be32 #align 8;
+tcp_ao_repair :: struct #align 8 {
+    snt_isn: __be32;
     rcv_isn: __be32;
     snd_sne: u32;
     rcv_sne: u32;
@@ -2628,6 +2644,18 @@ TCP_2 :: enum u32 {
     TCP_CLOSING :: CLOSING;
 }
 
+inet_addr :: (__s: *u8) -> in_addr_t #c_call #foreign libc;
+inet_aton :: (__s: *u8, __addr: *in_addr) -> s32 #c_call #foreign libc;
+inet_lnaof :: (__addr: in_addr) -> in_addr_t #c_call #foreign libc;
+inet_makeaddr :: (__net: in_addr_t, __host: in_addr_t) -> in_addr #c_call #foreign libc;
+inet_netof :: (__addr: in_addr) -> in_addr_t #c_call #foreign libc;
+inet_network :: (__s: *u8) -> in_addr_t #c_call #foreign libc;
+inet_ntoa :: (__addr: in_addr) -> *u8 #c_call #foreign libc;
+inet_ntop :: (__af: s32, __src: *void, __dst: *u8, __size: socklen_t) -> *u8 #c_call #foreign libc;
+inet_nsap_addr :: (__ascii: *u8, __binary: *u8, __n: s32) -> u32 #c_call #foreign libc;
+inet_nsap_ntoa :: (__binary_length: s32, __binary: *u8, __ascii: *u8) -> *u8 #c_call #foreign libc;
+inet_pton :: (__af: s32, __src: *u8, __dst: *void) -> s32 #c_call #foreign libc;
+
 hostent :: struct {
     h_name: *u8 #align 8; // official name of host
     h_aliases: **u8; // alias list
@@ -2666,6 +2694,30 @@ addrinfo :: struct {
     ai_addr: *sockaddr; // binary address
     ai_next: *addrinfo; // next structure in linked list
 }
+
+getaddrinfo :: (__node: *u8, __service: *u8, __hints: *addrinfo, __result: **addrinfo) -> s32 #c_call #foreign libc;
+freeaddrinfo :: (__ptr: *addrinfo) -> void #c_call #foreign libc; @FreesArgument
+// Android ABI error: POSIX getnameinfo(3) uses `socklen_t` rather than `size_t`.
+getnameinfo :: (__sa: *sockaddr, __sa_length: socklen_t, __host: *u8, __host_length: u64, __service: *u8, __service_length: u64, __flags: s32) -> s32 #c_call #foreign libc;
+gai_strerror :: (__error: s32) -> *u8 #c_call #foreign libc;
+__get_h_errno :: () -> *s32 #c_call #foreign libc;
+herror :: (__s: *u8) -> void #c_call #foreign libc;
+hstrerror :: (__error: s32) -> *u8 #c_call #foreign libc;
+gethostbyaddr :: (__addr: *void, __length: socklen_t, __type: s32) -> *hostent #c_call #foreign libc;
+gethostbyname :: (__name: *u8) -> *hostent #c_call #foreign libc;
+gethostbyname_r :: (__name: *u8, __ret: *hostent, __buf: *u8, __buf_size: u64, __result: **hostent, __h_errno_ptr: *s32) -> s32 #c_call #foreign libc;
+gethostbyname2 :: (__name: *u8, __af: s32) -> *hostent #c_call #foreign libc;
+gethostent :: () -> *hostent #c_call #foreign libc;
+getnetbyaddr :: (__net: u32, __type: s32) -> *netent #c_call #foreign libc;
+getnetbyname :: (__name: *u8) -> *netent #c_call #foreign libc;
+getprotobyname :: (__name: *u8) -> *protoent #c_call #foreign libc;
+getprotobynumber :: (__proto: s32) -> *protoent #c_call #foreign libc;
+// These functions return entries from a built-in database.
+endservent :: () -> void #c_call #foreign libc;
+getservbyname :: (__name: *u8, __proto: *u8) -> *servent #c_call #foreign libc;
+getservbyport :: (__port_in_network_order: s32, __proto: *u8) -> *servent #c_call #foreign libc;
+getservent :: () -> *servent #c_call #foreign libc;
+setservent :: (__stay_open: s32) -> void #c_call #foreign libc;
 
 sockaddr_un :: struct {
     sun_family: u16 #align 2;
@@ -2890,6 +2942,9 @@ if_nameindex :: struct {
     if_index: u32 #align 8;
     if_name: *u8;
 }
+
+if_indextoname :: (__index: u32, __buf: *u8) -> *u8 #c_call #foreign libc;
+if_nametoindex :: (__name: *u8) -> u32 #c_call #foreign libc;
 
 rtentry :: struct {
     rt_pad1: u64 #align 8;
@@ -4905,6 +4960,27 @@ icmp6_filter :: struct {
     icmp6_filt: [8] u32 #align 4;
 }
 
+// [ether_ntoa(3)](http://man7.org/linux/man-pages/man3/ether_ntoa.3.html) returns a string
+// representation of the given Ethernet (MAC) address.
+//
+// Returns a pointer to a static buffer.
+ether_ntoa :: (__addr: *ether_addr) -> *u8 #c_call #foreign libc;
+// [ether_ntoa_r(3)](http://man7.org/linux/man-pages/man3/ether_ntoa_r.3.html) returns a string
+// representation of the given Ethernet (MAC) address.
+//
+// Returns a pointer to the given buffer.
+ether_ntoa_r :: (__addr: *ether_addr, __buf: *u8) -> *u8 #c_call #foreign libc;
+// [ether_aton(3)](http://man7.org/linux/man-pages/man3/ether_aton.3.html) returns an `ether_addr`
+// corresponding to the given Ethernet (MAC) address string.
+//
+// Returns a pointer to a static buffer, or NULL if the given string isn't a valid MAC address.
+ether_aton :: (__ascii: *u8) -> *ether_addr #c_call #foreign libc;
+// [ether_aton_r(3)](http://man7.org/linux/man-pages/man3/ether_aton_r.3.html) returns an
+// `ether_addr` corresponding to the given Ethernet (MAC) address string.
+//
+// Returns a pointer to the given buffer, or NULL if the given string isn't a valid MAC address.
+ether_aton_r :: (__ascii: *u8, __addr: *ether_addr) -> *ether_addr #c_call #foreign libc;
+
 __ns_sect :: enum u32 {
     qd :: cast(u32) (0);
     ns_s_qd :: qd;
@@ -6091,7 +6167,7 @@ TCPOPT :: enum u32 {
     TIMESTAMP :: cast(u32) (8);
     TCPOPT_TIMESTAMP :: TIMESTAMP;
 
-    TSTAMP_HDR :: cast(u32) (NOP << 24 | NOP << 16 | TIMESTAMP << 8 | TCPOLEN_TIMESTAMP);
+    TSTAMP_HDR :: cast(u32) (NOP << 24 | (NOP << 16) | (TIMESTAMP << 8) | TCPOLEN_TIMESTAMP);
     TCPOPT_TSTAMP_HDR :: TSTAMP_HDR;
 }
 
@@ -6142,7 +6218,7 @@ EAI :: enum u32 {
 }
 
 AI :: enum_flags u32 {
-    PASSIVE :: cast(u32) (0x00000001); // get address to use `bind()`
+    PASSIVE :: cast(u32) (0x00000001); // get address to use [bind]
     AI_PASSIVE :: PASSIVE;
     CANONNAME :: cast(u32) (0x00000002); // fill `ai_canonname`
     AI_CANONNAME :: CANONNAME;
@@ -6167,15 +6243,15 @@ AI :: enum_flags u32 {
     AI_DEFAULT :: DEFAULT;
 }
 
-// Constants for `getnameinfo()`
+// Constants for [getnameinfo]
 NI :: enum_flags u32 {
-    // Constants for `getnameinfo()`
+    // Constants for [getnameinfo]
     MAXHOST :: cast(u32) (1025);
     NI_MAXHOST :: MAXHOST;
     MAXSERV :: cast(u32) (32);
     NI_MAXSERV :: MAXSERV;
 
-    // Flag values for `getnameinfo()`
+    // Flag values for [getnameinfo]
     NOFQDN :: cast(u32) (0x00000001);
     NI_NOFQDN :: NOFQDN;
     NUMERICHOST :: cast(u32) (0x00000002);
@@ -6861,10 +6937,8 @@ RPM :: enum u32 {
     RPM_PCO_MAX :: PCO_MAX;
 }
 
-// Define constants based on RFC0883, RFC1034, RFC 1035
 NS :: enum s32 {
-    // Define constants based on RFC0883, RFC1034, RFC 1035
-    PACKETSZ :: cast(s32) (512);
+    PACKETSZ :: cast(s32) (512); // default UDP packet size
     NS_PACKETSZ :: PACKETSZ;
     MAXDNAME :: cast(s32) (1025); // maximum domain name (presentation format)
     NS_MAXDNAME :: MAXDNAME;
@@ -6913,8 +6987,7 @@ NS :: enum s32 {
     TSIG_ERROR_FORMERR :: cast(s32) (-12);
     NS_TSIG_ERROR_FORMERR :: TSIG_ERROR_FORMERR;
 
-    // Flags field of the KEY RR rdata.
-    KEY_TYPEMASK :: cast(s32) (0xC000);
+    KEY_TYPEMASK :: cast(s32) (0xC000); // Mask for "type" bits
     NS_KEY_TYPEMASK :: KEY_TYPEMASK;
     KEY_TYPE_AUTH_CONF :: cast(s32) (0x0000); // Key usable for both
     NS_KEY_TYPE_AUTH_CONF :: KEY_TYPE_AUTH_CONF;
@@ -6924,8 +6997,7 @@ NS :: enum s32 {
     NS_KEY_TYPE_AUTH_ONLY :: KEY_TYPE_AUTH_ONLY;
     KEY_TYPE_NO_KEY :: cast(s32) (0xC000); // No key usable for either; no key
     NS_KEY_TYPE_NO_KEY :: KEY_TYPE_NO_KEY;
-    // The type bits can also be interpreted independently, as single bits:
-    KEY_NO_AUTH :: cast(s32) (0x8000);
+    KEY_NO_AUTH :: cast(s32) (0x8000); // Key unusable for authentication
     NS_KEY_NO_AUTH :: KEY_NO_AUTH;
     KEY_NO_CONF :: cast(s32) (0x4000); // Key unusable for confidentiality
     NS_KEY_NO_CONF :: KEY_NO_CONF;
@@ -6962,8 +7034,7 @@ NS :: enum s32 {
     KEY_RESERVED_BITMASK2 :: cast(s32) (0xFFFF); // no bits defined here
     NS_KEY_RESERVED_BITMASK2 :: KEY_RESERVED_BITMASK2;
 
-    // The Algorithm field of the KEY and SIG RR's is an integer, {1..254}
-    ALG_MD5RSA :: cast(s32) (1);
+    ALG_MD5RSA :: cast(s32) (1); // MD5 with RSA
     NS_ALG_MD5RSA :: ALG_MD5RSA;
     ALG_DH :: cast(s32) (2); // Diffie Hellman KEY
     NS_ALG_DH :: ALG_DH;
@@ -6988,8 +7059,7 @@ NS :: enum s32 {
     KEY_PROT_ANY :: cast(s32) (255);
     NS_KEY_PROT_ANY :: KEY_PROT_ANY;
 
-    // Signatures
-    MD5RSA_MIN_BITS :: cast(s32) (512);
+    MD5RSA_MIN_BITS :: cast(s32) (512); // Size of a mod or exp in bits
     NS_MD5RSA_MIN_BITS :: MD5RSA_MIN_BITS;
     MD5RSA_MAX_BITS :: cast(s32) (4096);
     NS_MD5RSA_MAX_BITS :: MD5RSA_MAX_BITS;
@@ -7001,8 +7071,7 @@ NS :: enum s32 {
     DSA_MAX_BYTES :: cast(s32) (405);
     NS_DSA_MAX_BYTES :: DSA_MAX_BYTES;
 
-    // Offsets into SIG record rdata to find various values
-    SIG_TYPE :: cast(s32) (0x0);
+    SIG_TYPE :: cast(s32) (0x0); // Type flags
     NS_SIG_TYPE :: SIG_TYPE;
     SIG_ALG :: cast(s32) (2); // Algorithm
     NS_SIG_ALG :: SIG_ALG;
@@ -7037,8 +7106,6 @@ NS :: enum s32 {
 dst_key :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(sockaddr_storage) == 128);
 #assert(align_of(sockaddr_storage) == 8);
 #assert(size_of(sockaddr) == 16);

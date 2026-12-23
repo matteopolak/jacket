@@ -16,12 +16,7 @@ libc :: #library,system "c"; @native(external)
 
 using Posix_Types :: #import "internal/bindings/posix/types";
 
-// The following three definitions are for ANSI C, which took them from System V, which brilliantly
-// took internal interface macros and made them official arguments to [setvbuf], without renaming
-// them. Hence, these ugly _IOxxx names are *supposed* to appear in user code.
-//
-// Although numbered as their counterparts above, the implementation does not rely on this.
-_IOFBF :: 0x0;
+_IOFBF :: 0x0; // setvbuf should set fully buffered
 _IOLBF :: 1; // setvbuf should set line buffered
 _IONBF :: 2; // setvbuf should set unbuffered
 BUFSIZ :: 1024; // size of buffer used by setbuf
@@ -861,6 +856,7 @@ unlinkat :: (__dirfd: s32, __path: *u8, __flags: s32) -> s32 #c_call #foreign li
 chdir :: (__path: *u8) -> s32 #c_call #foreign libc;
 fchdir :: (__fd: s32) -> s32 #c_call #foreign libc;
 rmdir :: (__path: *u8) -> s32 #c_call #foreign libc;
+pipe :: (__fds: *[2] s32) -> s32 #c_call #foreign libc;
 chroot :: (__path: *u8) -> s32 #c_call #foreign libc;
 symlink :: (__old_path: *u8, __new_path: *u8) -> s32 #c_call #foreign libc;
 symlinkat :: (__old_path: *u8, __new_dir_fd: s32, __new_path: *u8) -> s32 #c_call #foreign libc;
@@ -1206,8 +1202,6 @@ DT :: enum u8 {
 }
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(flock) == 32);
 #assert(align_of(flock) == 8);
 #assert(offset_of(flock, "l_type") == 0);

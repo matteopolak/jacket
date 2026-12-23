@@ -815,7 +815,7 @@ RB_POWER_OFF :: LINUX_REBOOT_CMD_POWER_OFF;
     // `uint64_t` whose value is equal to getauxval([AT_HWCAP]) | [_IFUNC_ARG_HWCAP]. The second is a
     // pointer to a data structure of this type.
     //
-    // Code that wishes to be compatible with API levels before 30 must call [getauxval] itself.
+    // Code that wishes to be compatible with API levels before 30 must call `getauxval()` itself.
     __ifunc_arg_t :: struct {
         // Set to sizeof([__ifunc_arg_t]).
         _size: u64 #align 8;
@@ -1642,8 +1642,7 @@ NT_LOONGARCH_HW_WATCH :: 0xa06;
 NT_GNU_PROPERTY_TYPE_0 :: 5;
 GNU_PROPERTY_AARCH64_FEATURE_1_AND :: cast(u32) (0xc0000000);
 GNU_PROPERTY_AARCH64_FEATURE_1_BTI :: 1 << 0x0;
-// Option kinds.
-ODK_NULL :: 0x0;
+ODK_NULL :: 0x0; // undefined
 ODK_REGINFO :: 1; // register usage info
 ODK_EXCEPTIONS :: 2; // exception processing info
 ODK_PAD :: 3; // section padding
@@ -1655,8 +1654,7 @@ ODK_HWOR :: 8; // hardware OR patch applied
 ODK_GP_GROUP :: 9; // GP group for text/data sections
 ODK_IDENT :: 10; // ID information
 ODK_PAGESIZE :: 11; // page size information
-// [ODK_EXCEPTIONS] info field masks.
-OEX_FPU_MIN :: 0x0000001f;
+OEX_FPU_MIN :: 0x0000001f; // min FPU exception required
 OEX_FPU_MAX :: 0x00001f00; // max FPU exception allowed
 OEX_PAGE0 :: 0x00010000; // page zero must be mapped
 OEX_SMM :: 0x00020000; // run in sequential memory mode
@@ -1666,18 +1664,15 @@ OEX_DISMISS :: 0x00080000; // dismiss invalid address traps
 OPAD_PREFIX :: 0x0001;
 OPAD_POSTFIX :: 0x0002;
 OPAD_SYMBOL :: 0x0004;
-// [ODK_HWPATCH] info field masks.
-OHW_R4KEOP :: 0x00000001;
+OHW_R4KEOP :: 0x00000001; // patch for R4000 branch at end-of-page bug
 OHW_R8KPFETCH :: 0x00000002; // R8000 prefetch bug may occur
 OHW_R5KEOP :: 0x00000004; // patch for R5000 branch at end-of-page bug
 OHW_R5KCVTL :: 0x00000008; // R5000 cvt.[ds].l bug: clean == 1
 OHW_R10KLDL :: 0x00000010; // need patch for R10000 misaligned load
-// ODK_HWAND/ODK_HWOR info field and `hwp_flags`[12] masks.
-OHWA0_R4KEOP_CHECKED :: 0x00000001;
+OHWA0_R4KEOP_CHECKED :: 0x00000001; // object checked for R4000 end-of-page bug
 OHWA0_R4KEOP_CLEAN :: 0x00000002; // object verified clean for R4000 end-of-page bug
 OHWO0_FIXADE :: 0x00000001; // object requires call to fixade
-// ODK_IDENT/ODK_GP_GROUP info field masks.
-OGP_GROUP :: 0x0000ffff;
+OGP_GROUP :: 0x0000ffff; // GP group number
 OGP_SELF :: 0x00010000; // GP group is self-contained
 EI_ABIVERSION :: 8; // ABI version
 OLD_EI_BRAND :: 8; // Start of architecture identification.
@@ -1929,14 +1924,12 @@ SHF_GROUP :: 0x200; // Member of section group.
 SHF_TLS :: 0x400; // Section contains TLS data.
 SHF_COMPRESSED :: 0x800; // Section contains compressed data.
 SHF_MASKOS :: 0x0ff00000; // OS-specific semantics.
-// Flags for section groups.
-GRP_COMDAT :: 0x1;
+GRP_COMDAT :: 0x1; // COMDAT semantics.
 // Flags / mask for .gnu.versym sections.
 VERSYM_VERSION :: 0x7fff;
 VERSYM_HIDDEN :: 0x8000;
 PT_SUNW_UNWIND :: 0x6464e550; // amd64 UNWIND program header
-// android-removed: #define	[PT_GNU_EH_FRAME]	0x6474e550 android-removed:
-// #define	[PT_GNU_STACK]	0x6474e551 android-removed: #define	[PT_GNU_RELRO]	0x6474e552
+// va->pa map for kernel dumps (currently arm).
 PT_DUMP_DELTA :: 0x6fb5d000;
 PT_LOSUNW :: 0x6ffffffa;
 PT_SUNWBSS :: 0x6ffffffa; // Sun Specific segment
@@ -1990,8 +1983,7 @@ DT_MOVESZ :: 0x6ffffdfb; // move table size
 DT_FEATURE :: 0x6ffffdfc; // feature holder
 DT_FEATURE_1 :: DT_FEATURE;
 DT_POSFLAG_1 :: 0x6ffffdfd; // flags for `DT_*` entries, effecting
-// See `DF_P1_*` definitions
-DT_SYMINSZ :: 0x6ffffdfe;
+DT_SYMINSZ :: 0x6ffffdfe; // syminfo table size (in bytes)
 DT_SYMINENT :: 0x6ffffdff; // syminfo entry size (in bytes)
 DT_GNU_HASH :: 0x6ffffef5; // GNU-style hash table
 DT_TLSDESC_PLT :: 0x6ffffef6; // loc. of PLT for tlsdesc resolver
@@ -2066,7 +2058,7 @@ DT_PPC64_TLSOPT :: 0x70000003;
 DT_AUXILIARY :: 0x7ffffffd; // shared library auxiliary name
 DT_USED :: 0x7ffffffe; // ignored - same as needed
 DT_FILTER :: 0x7fffffff; // shared library filter name
-// Values for [DT_FLAGS]
+// Indicates that the object being loaded may make reference to the $ORIGIN substitution string
 DF_ORIGIN :: 0x0001;
 DF_SYMBOLIC :: 0x0002; // Indicates "symbolic" linking.
 // Indicates there may be relocations in non-writable segments.
@@ -2077,8 +2069,7 @@ DF_BIND_NOW :: 0x0008;
 // Indicates that the shared object or executable contains code using a static thread-local storage
 // scheme.
 DF_STATIC_TLS :: 0x0010;
-// Values for [DT_FLAGS_1]
-DF_1_BIND_NOW :: 0x00000001;
+DF_1_BIND_NOW :: 0x00000001; // Same as [DF_BIND_NOW]
 DF_1_GLOBAL :: 0x00000002; // Set the `RTLD_GLOBAL` for object
 DF_1_NODELETE :: 0x00000008; // Set the `RTLD_NODELETE` for object
 DF_1_LOADFLTR :: 0x00000010; // Immediate loading of filtees
@@ -2087,8 +2078,7 @@ DF_1_ORIGIN :: 0x00000080; // Process $ORIGIN
 DF_1_INTERPOSE :: 0x00000400; // Interpose all objects but main
 DF_1_NODEFLIB :: 0x00000800; // Do not search default paths
 DF_1_PIE :: 0x08000000; // Is position-independent executable
-// Values for `l_flags`.
-LL_NONE :: 0x0;
+LL_NONE :: 0x0; // no flags
 LL_EXACT_MATCH :: 0x1; // require an exact match
 LL_IGNORE_INT_VER :: 0x2; // ignore version incompatibilities
 LL_REQUIRE_MINOR :: 0x4;
@@ -2132,7 +2122,7 @@ NT_GNU_BUILD_ID :: 3;
 NT_GNU_GOLD_VERSION :: 4;
 GNU_PROPERTY_LOPROC :: cast(u32) (0xc0000000);
 GNU_PROPERTY_HIPROC :: cast(u32) (0xdfffffff);
-// android-removed: #define	[GNU_PROPERTY_AARCH64_FEATURE_1_BTI]	0x00000001
+// android-removed: #define [GNU_PROPERTY_AARCH64_FEATURE_1_BTI] 0x00000001
 GNU_PROPERTY_AARCH64_FEATURE_1_PAC :: 0x00000002;
 GNU_PROPERTY_X86_FEATURE_1_AND :: cast(u32) (0xc0000002);
 GNU_PROPERTY_X86_FEATURE_1_IBT :: 0x00000001;
@@ -2149,16 +2139,14 @@ STT_HIOS :: 12; // specific semantics.
 STT_LOPROC :: 13; // Start of processor reserved range.
 STT_SPARC_REGISTER :: 13; // SPARC register information.
 STT_HIPROC :: 15; // End of processor reserved range.
-// Symbol visibility - `ELFNN_ST_VISIBILITY` - `st_other`
-STV_DEFAULT :: 0x0;
+STV_DEFAULT :: 0x0; // Default visibility (see binding).
 STV_INTERNAL :: 0x1; // Special meaning in relocatable objects.
 STV_HIDDEN :: 0x2; // Not visible.
 STV_PROTECTED :: 0x3; // Visible but not preemptible.
 STV_EXPORTED :: 0x4;
 STV_SINGLETON :: 0x5;
 STV_ELIMINATE :: 0x6;
-// Special symbol table indexes.
-STN_UNDEF :: 0x0;
+STN_UNDEF :: 0x0; // Undefined symbol index.
 // Symbol versioning flags.
 VER_DEF_CURRENT :: 1;
 VER_FLG_BASE :: 0x01;
@@ -2173,40 +2161,29 @@ VER_NDX_HIDDEN :: 1 << 15;
 CA_SUNW_NULL :: 0x0;
 CA_SUNW_HW_1 :: 1; // first hardware capabilities entry
 CA_SUNW_SF_1 :: 2; // first software capabilities entry
-// Syminfo flag values
-SYMINFO_FLG_DIRECT :: 0x0001;
-// to object containing defn.
-SYMINFO_FLG_PASSTHRU :: 0x0002;
+SYMINFO_FLG_DIRECT :: 0x0001; // symbol ref has direct association
+SYMINFO_FLG_PASSTHRU :: 0x0002; // ignored - see [SYMINFO_FLG_FILTER]
 SYMINFO_FLG_COPY :: 0x0004; // symbol is a copy-reloc
 SYMINFO_FLG_LAZYLOAD :: 0x0008; // object containing defn should be
-// lazily-loaded
-SYMINFO_FLG_DIRECTBIND :: 0x0010;
-// object containing defn.
-SYMINFO_FLG_NOEXTDIRECT :: 0x0020;
-// directly bind to this symbol
-SYMINFO_FLG_FILTER :: 0x0002;
+SYMINFO_FLG_DIRECTBIND :: 0x0010; // ref should be bound directly to
+SYMINFO_FLG_NOEXTDIRECT :: 0x0020; // don't let an external reference
+SYMINFO_FLG_FILTER :: 0x0002; // symbol ref is associated to a
 SYMINFO_FLG_AUXILIARY :: 0x0040; // standard or auxiliary filter
-// Syminfo.si_boundto values.
-SYMINFO_BT_SELF :: 0xffff;
+SYMINFO_BT_SELF :: 0xffff; // symbol bound to self
 SYMINFO_BT_PARENT :: 0xfffe; // symbol bound to parent
 SYMINFO_BT_NONE :: 0xfffd; // no special symbol binding
 SYMINFO_BT_EXTERN :: 0xfffc; // symbol defined as external
 SYMINFO_BT_LOWRESERVE :: 0xff00; // beginning of reserved entries
-// Syminfo version values.
-SYMINFO_NONE :: 0x0;
+SYMINFO_NONE :: 0x0; // Syminfo version
 SYMINFO_CURRENT :: 1;
 SYMINFO_NUM :: 2;
-// Values for `ch_type` (compressed section headers).
-ELFCOMPRESS_ZLIB :: 1;
+ELFCOMPRESS_ZLIB :: 1; // ZLIB/DEFLATE
 ELFCOMPRESS_ZSTD :: 2; // Zstandard
 ELFCOMPRESS_LOOS :: 0x60000000; // OS-specific
 ELFCOMPRESS_HIOS :: 0x6fffffff;
 ELFCOMPRESS_LOPROC :: 0x70000000; // Processor-specific
 ELFCOMPRESS_HIPROC :: 0x7fffffff;
-// Relocation types.
-//
-// All machine architectures are defined here to allow tools on one to handle others.
-R_386_NONE :: 0x0;
+R_386_NONE :: 0x0; // No relocation.
 R_386_32 :: 1; // Add symbol value.
 R_386_PC32 :: 2; // Add PC-relative symbol value.
 R_386_GOT32 :: 3; // Add PC-relative GOT offset.
@@ -2285,8 +2262,7 @@ R_ARM_SWI24 :: 13;
 R_ARM_THM_SWI8 :: 14;
 R_ARM_XPC25 :: 15;
 R_ARM_THM_XPC22 :: 16;
-// TLS relocations
-R_ARM_TLS_DTPMOD32 :: 17;
+R_ARM_TLS_DTPMOD32 :: 17; // ID of module containing symbol
 R_ARM_TLS_DTPOFF32 :: 18; // Offset in TLS block
 R_ARM_TLS_TPOFF32 :: 19; // Offset in static TLS block
 R_ARM_COPY :: 20; // Copy data from shared object.
@@ -2305,89 +2281,86 @@ R_ARM_RREL32 :: 252;
 R_ARM_RABS32 :: 253;
 R_ARM_RPC24 :: 254;
 R_ARM_RBASE :: 255;
-// ```text
-// 	Name			Value	   Field	Calculation
-// ```
-R_IA_64_NONE :: 0x0;
-R_IA_64_IMM14 :: 0x21; // immediate14	S + A
-R_IA_64_IMM22 :: 0x22; // immediate22	S + A
-R_IA_64_IMM64 :: 0x23; // immediate64	S + A
-R_IA_64_DIR32MSB :: 0x24; // word32 MSB	S + A
-R_IA_64_DIR32LSB :: 0x25; // word32 LSB	S + A
-R_IA_64_DIR64MSB :: 0x26; // word64 MSB	S + A
-R_IA_64_DIR64LSB :: 0x27; // word64 LSB	S + A
-R_IA_64_GPREL22 :: 0x2a; // immediate22	@gprel(S + A)
-R_IA_64_GPREL64I :: 0x2b; // immediate64	@gprel(S + A)
-R_IA_64_GPREL32MSB :: 0x2c; // word32 MSB	@gprel(S + A)
-R_IA_64_GPREL32LSB :: 0x2d; // word32 LSB	@gprel(S + A)
-R_IA_64_GPREL64MSB :: 0x2e; // word64 MSB	@gprel(S + A)
-R_IA_64_GPREL64LSB :: 0x2f; // word64 LSB	@gprel(S + A)
-R_IA_64_LTOFF22 :: 0x32; // immediate22	@ltoff(S + A)
-R_IA_64_LTOFF64I :: 0x33; // immediate64	@ltoff(S + A)
-R_IA_64_PLTOFF22 :: 0x3a; // immediate22	@pltoff(S + A)
-R_IA_64_PLTOFF64I :: 0x3b; // immediate64	@pltoff(S + A)
-R_IA_64_PLTOFF64MSB :: 0x3e; // word64 MSB	@pltoff(S + A)
-R_IA_64_PLTOFF64LSB :: 0x3f; // word64 LSB	@pltoff(S + A)
-R_IA_64_FPTR64I :: 0x43; // immediate64	@fptr(S + A)
-R_IA_64_FPTR32MSB :: 0x44; // word32 MSB	@fptr(S + A)
-R_IA_64_FPTR32LSB :: 0x45; // word32 LSB	@fptr(S + A)
-R_IA_64_FPTR64MSB :: 0x46; // word64 MSB	@fptr(S + A)
-R_IA_64_FPTR64LSB :: 0x47; // word64 LSB	@fptr(S + A)
+R_IA_64_NONE :: 0x0; // None
+R_IA_64_IMM14 :: 0x21; // immediate14 S + A
+R_IA_64_IMM22 :: 0x22; // immediate22 S + A
+R_IA_64_IMM64 :: 0x23; // immediate64 S + A
+R_IA_64_DIR32MSB :: 0x24; // word32 MSB S + A
+R_IA_64_DIR32LSB :: 0x25; // word32 LSB S + A
+R_IA_64_DIR64MSB :: 0x26; // word64 MSB S + A
+R_IA_64_DIR64LSB :: 0x27; // word64 LSB S + A
+R_IA_64_GPREL22 :: 0x2a; // immediate22 @gprel(S + A)
+R_IA_64_GPREL64I :: 0x2b; // immediate64 @gprel(S + A)
+R_IA_64_GPREL32MSB :: 0x2c; // word32 MSB @gprel(S + A)
+R_IA_64_GPREL32LSB :: 0x2d; // word32 LSB @gprel(S + A)
+R_IA_64_GPREL64MSB :: 0x2e; // word64 MSB @gprel(S + A)
+R_IA_64_GPREL64LSB :: 0x2f; // word64 LSB @gprel(S + A)
+R_IA_64_LTOFF22 :: 0x32; // immediate22 @ltoff(S + A)
+R_IA_64_LTOFF64I :: 0x33; // immediate64 @ltoff(S + A)
+R_IA_64_PLTOFF22 :: 0x3a; // immediate22 @pltoff(S + A)
+R_IA_64_PLTOFF64I :: 0x3b; // immediate64 @pltoff(S + A)
+R_IA_64_PLTOFF64MSB :: 0x3e; // word64 MSB @pltoff(S + A)
+R_IA_64_PLTOFF64LSB :: 0x3f; // word64 LSB @pltoff(S + A)
+R_IA_64_FPTR64I :: 0x43; // immediate64 @fptr(S + A)
+R_IA_64_FPTR32MSB :: 0x44; // word32 MSB @fptr(S + A)
+R_IA_64_FPTR32LSB :: 0x45; // word32 LSB @fptr(S + A)
+R_IA_64_FPTR64MSB :: 0x46; // word64 MSB @fptr(S + A)
+R_IA_64_FPTR64LSB :: 0x47; // word64 LSB @fptr(S + A)
 R_IA_64_PCREL60B :: 0x48; // immediate60 form1 S + A - P
 R_IA_64_PCREL21B :: 0x49; // immediate21 form1 S + A - P
 R_IA_64_PCREL21M :: 0x4a; // immediate21 form2 S + A - P
 R_IA_64_PCREL21F :: 0x4b; // immediate21 form3 S + A - P
-R_IA_64_PCREL32MSB :: 0x4c; // word32 MSB	S + A - P
-R_IA_64_PCREL32LSB :: 0x4d; // word32 LSB	S + A - P
-R_IA_64_PCREL64MSB :: 0x4e; // word64 MSB	S + A - P
-R_IA_64_PCREL64LSB :: 0x4f; // word64 LSB	S + A - P
-R_IA_64_LTOFF_FPTR22 :: 0x52; // immediate22	@ltoff(@fptr(S + A))
-R_IA_64_LTOFF_FPTR64I :: 0x53; // immediate64	@ltoff(@fptr(S + A))
-R_IA_64_LTOFF_FPTR32MSB :: 0x54; // word32 MSB	@ltoff(@fptr(S + A))
-R_IA_64_LTOFF_FPTR32LSB :: 0x55; // word32 LSB	@ltoff(@fptr(S + A))
-R_IA_64_LTOFF_FPTR64MSB :: 0x56; // word64 MSB	@ltoff(@fptr(S + A))
-R_IA_64_LTOFF_FPTR64LSB :: 0x57; // word64 LSB	@ltoff(@fptr(S + A))
-R_IA_64_SEGREL32MSB :: 0x5c; // word32 MSB	@segrel(S + A)
-R_IA_64_SEGREL32LSB :: 0x5d; // word32 LSB	@segrel(S + A)
-R_IA_64_SEGREL64MSB :: 0x5e; // word64 MSB	@segrel(S + A)
-R_IA_64_SEGREL64LSB :: 0x5f; // word64 LSB	@segrel(S + A)
-R_IA_64_SECREL32MSB :: 0x64; // word32 MSB	@secrel(S + A)
-R_IA_64_SECREL32LSB :: 0x65; // word32 LSB	@secrel(S + A)
-R_IA_64_SECREL64MSB :: 0x66; // word64 MSB	@secrel(S + A)
-R_IA_64_SECREL64LSB :: 0x67; // word64 LSB	@secrel(S + A)
-R_IA_64_REL32MSB :: 0x6c; // word32 MSB	BD + A
-R_IA_64_REL32LSB :: 0x6d; // word32 LSB	BD + A
-R_IA_64_REL64MSB :: 0x6e; // word64 MSB	BD + A
-R_IA_64_REL64LSB :: 0x6f; // word64 LSB	BD + A
-R_IA_64_LTV32MSB :: 0x74; // word32 MSB	S + A
-R_IA_64_LTV32LSB :: 0x75; // word32 LSB	S + A
-R_IA_64_LTV64MSB :: 0x76; // word64 MSB	S + A
-R_IA_64_LTV64LSB :: 0x77; // word64 LSB	S + A
+R_IA_64_PCREL32MSB :: 0x4c; // word32 MSB S + A - P
+R_IA_64_PCREL32LSB :: 0x4d; // word32 LSB S + A - P
+R_IA_64_PCREL64MSB :: 0x4e; // word64 MSB S + A - P
+R_IA_64_PCREL64LSB :: 0x4f; // word64 LSB S + A - P
+R_IA_64_LTOFF_FPTR22 :: 0x52; // immediate22 @ltoff(@fptr(S + A))
+R_IA_64_LTOFF_FPTR64I :: 0x53; // immediate64 @ltoff(@fptr(S + A))
+R_IA_64_LTOFF_FPTR32MSB :: 0x54; // word32 MSB @ltoff(@fptr(S + A))
+R_IA_64_LTOFF_FPTR32LSB :: 0x55; // word32 LSB @ltoff(@fptr(S + A))
+R_IA_64_LTOFF_FPTR64MSB :: 0x56; // word64 MSB @ltoff(@fptr(S + A))
+R_IA_64_LTOFF_FPTR64LSB :: 0x57; // word64 LSB @ltoff(@fptr(S + A))
+R_IA_64_SEGREL32MSB :: 0x5c; // word32 MSB @segrel(S + A)
+R_IA_64_SEGREL32LSB :: 0x5d; // word32 LSB @segrel(S + A)
+R_IA_64_SEGREL64MSB :: 0x5e; // word64 MSB @segrel(S + A)
+R_IA_64_SEGREL64LSB :: 0x5f; // word64 LSB @segrel(S + A)
+R_IA_64_SECREL32MSB :: 0x64; // word32 MSB @secrel(S + A)
+R_IA_64_SECREL32LSB :: 0x65; // word32 LSB @secrel(S + A)
+R_IA_64_SECREL64MSB :: 0x66; // word64 MSB @secrel(S + A)
+R_IA_64_SECREL64LSB :: 0x67; // word64 LSB @secrel(S + A)
+R_IA_64_REL32MSB :: 0x6c; // word32 MSB BD + A
+R_IA_64_REL32LSB :: 0x6d; // word32 LSB BD + A
+R_IA_64_REL64MSB :: 0x6e; // word64 MSB BD + A
+R_IA_64_REL64LSB :: 0x6f; // word64 LSB BD + A
+R_IA_64_LTV32MSB :: 0x74; // word32 MSB S + A
+R_IA_64_LTV32LSB :: 0x75; // word32 LSB S + A
+R_IA_64_LTV64MSB :: 0x76; // word64 MSB S + A
+R_IA_64_LTV64LSB :: 0x77; // word64 LSB S + A
 R_IA_64_PCREL21BI :: 0x79; // immediate21 form1 S + A - P
-R_IA_64_PCREL22 :: 0x7a; // immediate22	S + A - P
-R_IA_64_PCREL64I :: 0x7b; // immediate64	S + A - P
+R_IA_64_PCREL22 :: 0x7a; // immediate22 S + A - P
+R_IA_64_PCREL64I :: 0x7b; // immediate64 S + A - P
 R_IA_64_IPLTMSB :: 0x80; // function descriptor MSB special
 R_IA_64_IPLTLSB :: 0x81; // function descriptor LSB special
-R_IA_64_SUB :: 0x85; // immediate64	A - S
-R_IA_64_LTOFF22X :: 0x86; // immediate22	special
-R_IA_64_LDXMOV :: 0x87; // immediate22	special
-R_IA_64_TPREL14 :: 0x91; // imm14	@tprel(S + A)
-R_IA_64_TPREL22 :: 0x92; // imm22	@tprel(S + A)
-R_IA_64_TPREL64I :: 0x93; // imm64	@tprel(S + A)
-R_IA_64_TPREL64MSB :: 0x96; // word64 MSB	@tprel(S + A)
-R_IA_64_TPREL64LSB :: 0x97; // word64 LSB	@tprel(S + A)
-R_IA_64_LTOFF_TPREL22 :: 0x9a; // imm22	@ltoff(@tprel(S+A))
-R_IA_64_DTPMOD64MSB :: 0xa6; // word64 MSB	@dtpmod(S + A)
-R_IA_64_DTPMOD64LSB :: 0xa7; // word64 LSB	@dtpmod(S + A)
-R_IA_64_LTOFF_DTPMOD22 :: 0xaa; // imm22	@ltoff(@dtpmod(S+A))
-R_IA_64_DTPREL14 :: 0xb1; // imm14	@dtprel(S + A)
-R_IA_64_DTPREL22 :: 0xb2; // imm22	@dtprel(S + A)
-R_IA_64_DTPREL64I :: 0xb3; // imm64	@dtprel(S + A)
-R_IA_64_DTPREL32MSB :: 0xb4; // word32 MSB	@dtprel(S + A)
-R_IA_64_DTPREL32LSB :: 0xb5; // word32 LSB	@dtprel(S + A)
-R_IA_64_DTPREL64MSB :: 0xb6; // word64 MSB	@dtprel(S + A)
-R_IA_64_DTPREL64LSB :: 0xb7; // word64 LSB	@dtprel(S + A)
-R_IA_64_LTOFF_DTPREL22 :: 0xba; // imm22	@ltoff(@dtprel(S+A))
+R_IA_64_SUB :: 0x85; // immediate64 A - S
+R_IA_64_LTOFF22X :: 0x86; // immediate22 special
+R_IA_64_LDXMOV :: 0x87; // immediate22 special
+R_IA_64_TPREL14 :: 0x91; // imm14 @tprel(S + A)
+R_IA_64_TPREL22 :: 0x92; // imm22 @tprel(S + A)
+R_IA_64_TPREL64I :: 0x93; // imm64 @tprel(S + A)
+R_IA_64_TPREL64MSB :: 0x96; // word64 MSB @tprel(S + A)
+R_IA_64_TPREL64LSB :: 0x97; // word64 LSB @tprel(S + A)
+R_IA_64_LTOFF_TPREL22 :: 0x9a; // imm22 @ltoff(@tprel(S+A))
+R_IA_64_DTPMOD64MSB :: 0xa6; // word64 MSB @dtpmod(S + A)
+R_IA_64_DTPMOD64LSB :: 0xa7; // word64 LSB @dtpmod(S + A)
+R_IA_64_LTOFF_DTPMOD22 :: 0xaa; // imm22 @ltoff(@dtpmod(S+A))
+R_IA_64_DTPREL14 :: 0xb1; // imm14 @dtprel(S + A)
+R_IA_64_DTPREL22 :: 0xb2; // imm22 @dtprel(S + A)
+R_IA_64_DTPREL64I :: 0xb3; // imm64 @dtprel(S + A)
+R_IA_64_DTPREL32MSB :: 0xb4; // word32 MSB @dtprel(S + A)
+R_IA_64_DTPREL32LSB :: 0xb5; // word32 LSB @dtprel(S + A)
+R_IA_64_DTPREL64MSB :: 0xb6; // word64 MSB @dtprel(S + A)
+R_IA_64_DTPREL64LSB :: 0xb7; // word64 LSB @dtprel(S + A)
+R_IA_64_LTOFF_DTPREL22 :: 0xba; // imm22 @ltoff(@dtprel(S+A))
 R_MIPS_NONE :: 0x0; // No reloc
 R_MIPS_16 :: 1; // Direct 16 bit
 R_MIPS_32 :: 2; // Direct 32 bit
@@ -3477,12 +3450,6 @@ sendfile :: (__out_fd: s32, __in_fd: s32, __offset: *s64, __count: u64) -> s64 #
 // Like [sendfile] but allows using a 64-bit offset even from a 32-bit process without
 // `_FILE_OFFSET_BITS=64`.
 sendfile64 :: (__out_fd: s32, __in_fd: s32, __offset: *s64, __count: u64) -> s64 #c_call #foreign libc;
-// [getauxval(3)](http://man7.org/linux/man-pages/man3/getauxval.3.html) returns values from the ELF
-// auxiliary vector passed by the kernel.
-//
-// Returns the corresponding value on success, and returns 0 and sets `errno` to `ENOENT` on
-// failure.
-getauxval :: (__type: u64) -> u64 #c_call #foreign libc;
 
 sysinfo :: struct {
     uptime: s64 #align 8;
@@ -4162,8 +4129,6 @@ sem_undo :: struct {} // Native incomplete type; pointers only.
 msg :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(open_how) == 24);
 #assert(align_of(open_how) == 8);
 #assert(offset_of(open_how, "flags") == 0);

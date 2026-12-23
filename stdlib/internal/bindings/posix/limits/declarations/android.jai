@@ -116,8 +116,7 @@ _POSIX_VERSION :: 200809;
 _POSIX2_VERSION :: _POSIX_VERSION;
 _XOPEN_VERSION :: 700;
 __BIONIC_POSIX_FEATURE_MISSING :: -1;
-// Keep this list sorted by name.
-_POSIX_ADVISORY_INFO :: -1;
+_POSIX_ADVISORY_INFO :: -1; // `posix_memadvise` arrived late.
 _POSIX_ASYNCHRONOUS_IO :: __BIONIC_POSIX_FEATURE_MISSING;
 _POSIX_BARRIERS :: -1;
 _POSIX_CHOWN_RESTRICTED :: 1; // chown/fchown require appropriate privileges.
@@ -267,4 +266,4 @@ uintmax_t :: u64;
 intmax_t :: s64;
 
 #scope_file
-#import "Basic";
+#import "Math";

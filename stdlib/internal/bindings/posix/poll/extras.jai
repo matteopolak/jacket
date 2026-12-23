@@ -1,6 +1,6 @@
-// Written by hand beside the generated declarations: `kevent64` with a filter and flags that are enums, so a program
-// writes `.filter = .READ` and `.flags = .ADD` instead of integers (the layout is the one of `struct kevent64_s` in
-// the SDK's `sys/event.h`).
+// Binding names written by hand beside the generated declarations: `kevent64` with a filter and flags that are
+// enums, so a program writes `.filter = .READ` and `.flags = .ADD` instead of integers (the layout is the one of
+// `struct kevent64_s` in the SDK's `sys/event.h`).
 
 #scope_file
 #import "internal/bindings/posix/types";
@@ -8,7 +8,7 @@
 libc :: #library,system "c"; @native(external)
 #scope_export
 
-#if OS == .MACOS {
+#if OS == .MACOS || OS == .IOS {
     // What an event is about; the values are the `EVFILT_` constants.
     Kevent_Filter :: enum s16 {
         READ :: -1;
@@ -65,5 +65,7 @@ libc :: #library,system "c"; @native(external)
 
     // Registers the `nchanges` events of `changelist` and waits for up to `nevents` of them into `eventlist`,
     // for at most `timeout`; returns how many were stored, or -1 and sets `errno`.
-    kevent64 :: (kq: s32, changelist: *Kevent64, nchanges: s32, eventlist: *Kevent64, nevents: s32, flags: u32, timeout: *timespec) -> s32 #foreign libc;
+    kevent64 :: (kq: s32, changelist: *Kevent64, nchanges: s32, eventlist: *Kevent64, nevents: s32, flags: u32, timeout: *timespec) -> s32 #c_call {
+        return c_kevent64(kq, cast(*kevent64_s) changelist, nchanges, cast(*kevent64_s) eventlist, nevents, flags, timeout);
+    }
 }

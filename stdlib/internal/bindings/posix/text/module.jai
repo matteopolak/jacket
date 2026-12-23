@@ -14,4 +14,6 @@
     #load "declarations/macos.jai";
 }
 
-#load "extras.jai";
+#if OS == .IOS {
+    #load "declarations/ios.jai";
+}

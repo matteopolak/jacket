@@ -6,6 +6,7 @@
 // here, so `#import "Windows"` names everything the headers declare. The library's own code imports just the parts it
 // uses.
 using Windows_Api_Types :: #import "internal/bindings/windows-api/types";
+using Windows_Api_Profile :: #import "internal/bindings/windows-api/profile";
 using Windows_Api_Errors :: #import "internal/bindings/windows-api/errors";
 using Windows_Api_Enums :: #import "internal/bindings/windows-api/enums";
 using Windows_Api_Kernel :: #import "internal/bindings/windows-api/kernel";
