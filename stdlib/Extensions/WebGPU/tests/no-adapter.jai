@@ -1,4 +1,4 @@
-// test: skip_on(.WASM, .ANDROID, .MACOS, .WINDOWS, reason = "asks a Linux machine for a Direct3D adapter, which none has")
+// test: only(.LINUX, .X64, .ARM64, reason = "asks a Linux machine for a Direct3D adapter, which none has; wgpu-native is built for x64 and ARM64")
 
 // With no adapter to give, the request says what to install.
 
