@@ -6,7 +6,7 @@ headers and may hold assertions of its own. Two things are checked for each targ
 - `different_from_sdk`: the headers a recipe reads in place of the SDK's (`system-headers`) give the declarations that
   the SDK's own give.
 - `check_records`: every size, alignment and member offset the declarations assert is the one the library's own C
-  header gives. A record that the installed SDK does not declare yet is named, not checked.
+  header gives. A record that the installed SDK does not declare yet, or names without its members, is named, not checked.
 """
 
 from __future__ import annotations
@@ -83,6 +83,15 @@ def unknown_names(errors: str) -> set[str]:
     return {first or second for first, second in UNKNOWN.findall(errors)}
 
 
+def open_names(errors: str) -> set[str]:
+    """The records that Clang's errors say are named without their members, so they have no layout.
+
+    >>> open_names("a.mm:3:1: error: invalid application of 'sizeof' to an incomplete type 'B'")
+    {'B'}
+    """
+    return set(re.findall(r"error: invalid application of 'sizeof' to an incomplete type '(?:struct )?(\w+)'", errors))
+
+
 def compile_source(source: Path, target: str) -> str:
     """The errors Clang has for `source` with the SDK of `target`; empty when it has none."""
     done = subprocess.run(
@@ -102,14 +111,20 @@ def check_records(headers: Path, declarations: str, target: str, work: Path, com
     source.write_text(imported + "".join(f"static_assert(sizeof({name}) > 0);\n" for name in names), encoding="utf-8")
     errors = compiled(source, target)
     absent = unknown_names(errors) & set(names)
-    source.write_text(imported + c_asserts(declarations, absent) + "\n", encoding="utf-8")
+    without_layout = open_names(errors) & set(names)
+    source.write_text(imported + c_asserts(declarations, absent | without_layout) + "\n", encoding="utf-8")
     errors = compiled(source, target)
     if errors:
         raise ValueError(f"the records differ from the SDK's for {target}:\n{errors}")
-    if len(absent) == len(names):
-        raise ValueError(f"the SDK for {target} declares none of the records {', '.join(names)}")
-    said = f"{target}: {len(names) - len(absent)} records are laid out as in the SDK"
-    return said + (f", which lacks {', '.join(sorted(absent))}" if absent else "")
+    checked = len(names) - len(absent | without_layout)
+    if not checked:
+        raise ValueError(f"the SDK for {target} gives the layout of none of the records {', '.join(names)}")
+    said = f"{target}: {checked} records are laid out as in the SDK"
+    if absent:
+        said += f", which lacks {', '.join(sorted(absent))}"
+    if without_layout:
+        said += f"; it names {', '.join(sorted(without_layout))} without members"
+    return said
 
 
 def different_from_sdk(stand_in: str, sdk: str) -> str:

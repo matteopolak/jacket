@@ -91,6 +91,14 @@ class Sdk(unittest.TestCase):
         self.assertIn("static_assert(alignof(A) == 8", sources[1])
         self.assertNotIn("New", sources[1])
 
+    def test_a_record_the_sdk_names_without_members_is_named_and_the_others_are_checked(self):
+        said, sources = self.check("error: invalid application of 'sizeof' to an incomplete type 'New'", "")
+        self.assertIn("1 records", said)
+        self.assertIn("names New without members", said)
+        self.assertNotIn("lacks", said)
+        self.assertIn("static_assert(alignof(A) == 8", sources[1])
+        self.assertNotIn("New", sources[1])
+
     def test_a_record_laid_out_otherwise_is_an_error(self):
         with self.assertRaisesRegex(ValueError, "align_of"):
             self.check("", 'error: static assertion failed: align_of(A)')
