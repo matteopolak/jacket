@@ -57,11 +57,12 @@ main :: () {
         one, failure := get_json(tprint("%/notes/1", api.base_url), Note);
         print("% %\n", failure.kind, one.title);
 
-        file, _ := F.make_temp_file("note-", ".json");
-        defer F.remove_temp_file(*file);
+        folder, _ := F.make_temp_dir("notes-");
+        defer F.remove_temp_dir(*folder);
 
-        saved := download(tprint("%/notes/1", api.base_url), file.path, max_size = 1024);
-        text, _ := F.read_text(file.path);
+        path := F.join(folder.path, "note.json");
+        saved := download(tprint("%/notes/1", api.base_url), path, max_size = 1024);
+        text, _ := F.read_text(path);
         print("% %\n", saved.kind, text);
     });
 }
