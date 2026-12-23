@@ -140,23 +140,38 @@ impl Compiler {
     /// `namespace_changed`, for a change that is `name` being declared in `scope`: a body that
     /// failed for want of that name is the one to try again (`Waiters`).
     fn note_namespace_change(&mut self, scope: ScopeId, name: Option<Sym>) {
-        if !matches!(
+        if self.count_namespace_change(scope) && self.pr.waiting_depth > 0 {
+            self.pr.declared_log.push((name, scope));
+        }
+    }
+
+    /// The finished prefix of the pending items of `scope` grew. A lookup answered from a cache
+    /// must be made again, but no waiting body is woken: what the items declared was logged when
+    /// they declared it.
+    pub(crate) fn pending_caught_up(&mut self, scope: ScopeId) {
+        self.count_namespace_change(scope);
+    }
+
+    /// Count a change lookups through `scope` can see, unless `scope` is one only its own body
+    /// or struct instance reads. Returns whether it counted.
+    fn count_namespace_change(&mut self, scope: ScopeId) -> bool {
+        if matches!(
             self.scope(scope).kind,
             ScopeKind::Proc | ScopeKind::Block | ScopeKind::Macro | ScopeKind::StructParams
         ) {
-            self.epochs.namespace_generation += 1;
-
-            if self.pr.waiting_depth > 0 {
-                self.pr.declared_log.push((name, scope));
-            }
-
-            if matches!(
-                self.scope(scope).kind,
-                ScopeKind::Module | ScopeKind::File | ScopeKind::Root
-            ) {
-                self.epochs.declaration_generation += 1;
-            }
+            return false;
         }
+
+        self.epochs.namespace_generation += 1;
+
+        if matches!(
+            self.scope(scope).kind,
+            ScopeKind::Module | ScopeKind::File | ScopeKind::Root
+        ) {
+            self.epochs.declaration_generation += 1;
+        }
+
+        true
     }
 
     fn unsettle(&mut self, scope: ScopeId) {

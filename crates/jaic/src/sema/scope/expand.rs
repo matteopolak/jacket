@@ -190,7 +190,7 @@ impl Compiler {
 
         if i != done {
             self.scope_mut(scope).pending_done = i;
-            self.namespace_changed(scope);
+            self.pending_caught_up(scope);
         }
 
         while i < self.scope(scope).pending.len() {

@@ -7,10 +7,15 @@ use jaic::ide::{IdeFacts, IdeRoot};
 use jaic::interp::{SandboxHost, SharedHost};
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
 use jaic::shared::Shared;
+use jaic::target::TargetOs;
 
 /// How many times bodies were lowered for `source`, and the first error it gave.
 fn attempts(source: &str) -> (u64, Option<String>) {
-    let (count, _, error) = measure(source);
+    attempts_for(Options::host().os, source)
+}
+
+fn attempts_for(os: TargetOs, source: &str) -> (u64, Option<String>) {
+    let (count, _, error) = measure_for(os, source);
 
     (count, error)
 }
@@ -18,11 +23,16 @@ fn attempts(source: &str) -> (u64, Option<String>) {
 /// How many times bodies were lowered, how many procedures the program ended with (not those
 /// discarded), and the first error.
 fn measure(source: &str) -> (u64, usize, Option<String>) {
+    measure_for(Options::host().os, source)
+}
+
+fn measure_for(os: TargetOs, source: &str) -> (u64, usize, Option<String>) {
     let stdlib = test_support::repo::stdlib();
     let mut options = Options::host();
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
+    options.os = os;
 
     let mut compiler = Compiler::new(options, Arc::new(NativeFs));
     let result = compiler.compile_sources(&[ProgramSource::String(source.into())]);
@@ -36,20 +46,24 @@ fn measure(source: &str) -> (u64, usize, Option<String>) {
 
 #[test]
 fn a_body_with_an_error_is_lowered_once() {
-    let program = |expr: &str| {
-        format!(
-            "broken :: () {{ x := {expr}; }}\n\
-             other :: () {{ y := 1; }}\n\
-             main :: () {{ broken(); other(); }}"
-        )
-    };
-    let (fixed, none) = attempts(&program("2"));
-    let (failing, error) = attempts(&program("nothing_declares_this"));
+    // Windows' modules finish expanding pending items while `other` is lowered, which declares
+    // nothing `broken` could be waiting for.
+    for os in [Options::host().os, TargetOs::Windows] {
+        let program = |expr: &str| {
+            format!(
+                "broken :: () {{ x := {expr}; }}\n\
+                 other :: () {{ y := 1; }}\n\
+                 main :: () {{ broken(); other(); }}"
+            )
+        };
+        let (fixed, none) = attempts_for(os, &program("2"));
+        let (failing, error) = attempts_for(os, &program("nothing_declares_this"));
 
-    assert!(none.is_none());
-    assert!(error.expect("an error").contains("nothing_declares_this"));
-    // The error is final: `broken` is not tried again because `other` was lowered.
-    assert_eq!(failing, fixed);
+        assert!(none.is_none());
+        assert!(error.expect("an error").contains("nothing_declares_this"));
+        // The error is final: `broken` is not tried again because `other` was lowered.
+        assert_eq!(failing, fixed, "{os:?}");
+    }
 }
 
 /// What the bodies of a `chain` hold besides the names they need.
