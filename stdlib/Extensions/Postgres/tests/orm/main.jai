@@ -425,6 +425,39 @@ test_each :: (db: *Pg.Connection) {
 
     check(error.kind == .NONE && seen.count == 2 && seen[0] == "a@example.com", tprint("a named loop inside a loop: %", seen));
 
+    // Two bodies of the same text, where `it` is each row in one and the outer loop's in the
+    // other: each loop reads its own columns.
+    Sender :: struct {
+        email: string;
+    }
+
+    senders := Sender.[.{ "outer@example.com" }];
+    rows_seen: [..] string;
+    rows_seen.allocator = temp;
+    outer_seen: [..] string;
+    outer_seen.allocator = temp;
+
+    for senders {
+        {
+            list := *rows_seen;
+
+            for Pg.each(db, User, *error, order_by = #code it.id) {
+                array_add(list, copy_string(it.email,, temp));
+            }
+        }
+
+        {
+            list := *outer_seen;
+
+            for user: Pg.each(db, User, *error, order_by = #code it.id) {
+                array_add(list, copy_string(it.email,, temp));
+            }
+        }
+    }
+
+    check(error.kind == .NONE && rows_seen.count == 2 && rows_seen[0] == "a@example.com", tprint("the row's it: %", rows_seen));
+    check(outer_seen.count == 2 && outer_seen[0] == "outer@example.com" && outer_seen[1] == "outer@example.com", tprint("the outer it: %", outer_seen));
+
     // Relations work through the name too.
     named := 0;
 
