@@ -546,6 +546,9 @@ pub const KIND_REF: i64 = 3;
 /// A field slot holding the index of a list.
 pub const KIND_LIST: i64 = 4;
 
+/// How many records one block of the table holds (56 KiB).
+const BLOCK: usize = 1024;
+
 /// Every record of one compilation, by id (1, 2, ...).
 ///
 /// Ids are dense and never reused: `stdlib/Compiler` builds each record's struct once and
@@ -555,8 +558,10 @@ pub const KIND_LIST: i64 = 4;
 /// a part that draws ids from the same counter, merged back by [`Records::give_back`].
 #[derive(Default)]
 pub struct Records {
-    /// Records by `id - 1 - first`. `None`: an id the other side of a lend gave out.
-    list: Vec<Option<Record>>,
+    /// Records by `id - 1 - first`, [`BLOCK`] to a block, so that a table of many thousands never
+    /// moves to grow. Every block but the last is full. `None`: an id the other side of a lend
+    /// gave out.
+    blocks: Vec<Vec<Option<Record>>>,
     /// Ids up to this belong to the records this part was lent from.
     first: usize,
     /// The last id given out, shared by all parts.
@@ -584,16 +589,30 @@ impl Records {
     fn put(&mut self, id: usize, record: Record) {
         let at = id - 1 - self.first;
 
-        if self.list.len() <= at {
-            // A quarter more at a time, where doubling leaves up to half the table unused for
-            // the rest of the compile.
-            let wanted = at + 1 - self.list.len();
+        let (block, place) = (at / BLOCK, at % BLOCK);
 
-            self.list.reserve_exact(wanted.max(self.list.len() / 4));
-            self.list.resize_with(at + 1, || None);
+        while self.blocks.len() <= block {
+            if let Some(last) = self.blocks.last_mut() {
+                last.resize_with(BLOCK, || None);
+            }
+
+            // The first grows as it fills: the part left behind by a lend often gets a few.
+            let room = if self.blocks.is_empty() {
+                0
+            } else {
+                BLOCK
+            };
+
+            self.blocks.push(Vec::with_capacity(room));
         }
 
-        self.list[at] = Some(record);
+        let block = &mut self.blocks[block];
+
+        if block.len() <= place {
+            block.resize_with(place + 1, || None);
+        }
+
+        block[place] = Some(record);
     }
 
     fn index(&self, id: i64) -> Option<usize> {
@@ -602,14 +621,20 @@ impl Records {
 
     /// The record with `id`, or `None` when there is none here.
     pub fn get(&self, id: i64) -> Option<&Record> {
-        self.list.get(self.index(id)?)?.as_ref()
+        let at = self.index(id)?;
+
+        self.blocks.get(at / BLOCK)?.get(at % BLOCK)?.as_ref()
     }
 
     /// The record with `id` for modification, which counts as a change to it in `changes_since`;
     /// `None` when there is none here.
     pub fn get_mut(&mut self, id: i64) -> Option<&mut Record> {
         let at = self.index(id)?;
-        let record = self.list.get_mut(at)?.as_mut()?;
+        let record = self
+            .blocks
+            .get_mut(at / BLOCK)?
+            .get_mut(at % BLOCK)?
+            .as_mut()?;
 
         self.changes.borrow_mut().push(id);
         Some(record)
@@ -626,7 +651,7 @@ impl Records {
     /// new records after every id given out so far (on either side).
     pub fn lend(slot: &mut Records) -> Records {
         let part = Records {
-            list: Vec::new(),
+            blocks: Vec::new(),
             first: slot.last.load(Relaxed),
             last: slot.last.clone(),
             changes: slot.changes.clone(),
@@ -639,7 +664,7 @@ impl Records {
     pub fn give_back(slot: &mut Records, records: Records) {
         let part = std::mem::replace(slot, records);
 
-        for (at, record) in part.list.into_iter().enumerate() {
+        for (at, record) in part.blocks.into_iter().flatten().enumerate() {
             if let Some(record) = record {
                 slot.put(part.first + at + 1, record);
             }
@@ -686,19 +711,27 @@ mod tests {
     }
 
     #[test]
-    fn the_table_of_records_has_a_quarter_spare_at_most() {
+    fn the_table_of_records_never_moves_and_has_one_block_spare_at_most() {
         let mut registry = Records::default();
+
+        for _ in 0..2 * BLOCK {
+            registry.add(Record::new(RecordTag::CodeIf));
+        }
+
+        let early = std::ptr::from_ref(registry.get(BLOCK as i64 + 7).unwrap());
 
         for _ in 0..100_000 {
             registry.add(Record::new(RecordTag::CodeIf));
         }
 
-        assert!(
-            registry.list.capacity() <= registry.list.len() + registry.list.len() / 4 + 1,
-            "{} records in room for {}",
-            registry.list.len(),
-            registry.list.capacity()
+        let room: usize = registry.blocks.iter().map(Vec::capacity).sum();
+
+        assert_eq!(
+            early,
+            std::ptr::from_ref(registry.get(BLOCK as i64 + 7).unwrap())
         );
+        assert!(room < 2 * BLOCK + 100_000 + BLOCK, "room for {room}");
+        assert!(registry.get(room as i64 + 1).is_none());
     }
 
     #[test]
