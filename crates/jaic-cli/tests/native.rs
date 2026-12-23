@@ -725,7 +725,7 @@ fn regressions_run_natively_with(scratch: &str, args: &[&str]) {
         "bake-arguments-context",
         "run-result-untyped-integer",
         "many-results",
-        "assignment-as-value",
+        "compound-assignment",
     ] {
         // This tests the POSIX process sentinel ABI; Windows has its own SDK regressions.
         if cfg!(windows) && name == "proc-sentinel-constant" {

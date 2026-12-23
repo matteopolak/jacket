@@ -199,10 +199,10 @@
     "covers": "LINK-style linker arguments set in build options reach the Windows linker; elsewhere the program builds and runs"
   },
   {
-    "name": "assignment-as-value",
-    "main": "../regressions/assignment-as-value.jai",
+    "name": "compound-assignment",
+    "main": "../regressions/compound-assignment.jai",
     "mode": "interp",
     "expected_stdout": "ok\n",
-    "covers": "an assignment as the value of another assignment or inside parentheses: plain and compound operators, one evaluation of the target"
+    "covers": "every compound assignment as a statement, and one evaluation of a target that has a side effect"
   }
 ]

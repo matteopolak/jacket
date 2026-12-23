@@ -78,7 +78,6 @@ tests/compiler/metaprograms/constant-array-address.jai
 tests/compiler/metaprograms/empty-generated-field.jai
 tests/compiler/metaprograms/protobuf-format-field.jai
 tests/compiler/regressions/apollo-time-less-or-equal.jai
-tests/compiler/regressions/assignment-as-value.jai
 tests/compiler/regressions/bare-enum-member-names.jai
 tests/compiler/regressions/builtin-type-name-in-nested-scope.jai
 tests/compiler/regressions/cast-leading-dot-float.jai
@@ -87,6 +86,7 @@ tests/compiler/regressions/cast-to-bool-nonzero.jai
 tests/compiler/regressions/compiler-make-procedure-live.jai
 tests/compiler/regressions/compiler-struct-location.jai
 tests/compiler/regressions/compiler-workspace-ids.jai
+tests/compiler/regressions/compound-assignment.jai
 tests/compiler/regressions/conditional-for-flags.jai
 tests/compiler/regressions/const-string-cast-to-array.jai
 tests/compiler/regressions/constant-element-address.jai
