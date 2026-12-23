@@ -4731,6 +4731,20 @@
         "check": "`#type_info_none` goes on a struct or a procedure, not on a variable or a member",
         "code": "type-info-none-placement"
       }
+    },
+    {
+      "id": "library-flag",
+      "source": "negative/library-flag.jai",
+      "sha256": "efa743243776273f99c25e7af2bbdaa51b9e7df34b9a56ced484e9a04e471511",
+      "suite": "negative",
+      "feature": "library directive flags",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`#system_library` has no flag `nonsense`; its flags are `system`, `no_dll`, `no_static_library` and `link_always`",
+        "code": "library-flag"
+      }
     }
   ]
 }

@@ -756,6 +756,8 @@ catalog! {
             "`<…>` is not a library";
         ProcNotAllControl = "proc-not-all-control", Warning,
             "not all control paths return a value";
+        LibraryFlag = "library-flag", Error,
+            "`#library` has no flag `<name>`";
         TypeInfoNonePlacement = "type-info-none-placement", Error,
             "`#type_info_none` goes on a struct or a procedure, not on a variable or a member";
         CallBeforeLaterOverload = "call-before-later-overload", Error,

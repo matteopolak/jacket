@@ -14,6 +14,8 @@ dsound :: #system_library "dsound";
 
 `#foreign_library` and `#foreign_system_library` are older spellings of the same directives. They still compile, with a warning.[1]
 
+A library directive takes flags after commas, as in `#library,system,link_always "name"`: `system`, `no_dll`, `no_static_library` and `link_always`. jaic rejects any other flag.
+
 The `#library` directive, like `load` and `run`, is legal only at top level. Using `#library` inside a struct produces an error.[4]
 
 ## Foreign procedures

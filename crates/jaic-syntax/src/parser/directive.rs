@@ -66,6 +66,9 @@ pub(super) fn directive_starts_expr(name: &str) -> bool {
     Directive::from_name(name).is_some_and(Directive::starts_expr)
 }
 
+/// The flags of `#library` and `#system_library`, written after a comma.
+const LIBRARY_FLAGS: &[&str] = &["system", "no_dll", "no_static_library", "link_always"];
+
 impl Parser<'_> {
     pub(super) fn parse_directive_expr(&mut self, name: &str) -> PResult<Expr> {
         let start = self.span();
@@ -704,6 +707,21 @@ impl Parser<'_> {
             while self.eat(P::Comma) {
                 flags.push(self.ident("as a directive flag")?);
             }
+        }
+
+        if DirectiveKind::of(sym.as_str()).is_library()
+            && let Some(flag) = flags
+                .iter()
+                .find(|f| !LIBRARY_FLAGS.contains(&f.name.as_str()))
+        {
+            return Err(crate::diagnostics::Diagnostic::new(
+                crate::diagnostics::Code::LibraryFlag,
+                flag.span,
+                format!(
+                    "`#{sym}` has no flag `{}`; its flags are `system`, `no_dll`, `no_static_library` and `link_always`",
+                    flag.name
+                ),
+            ));
         }
 
         // `#jaic_type long_double`: a jaic extension type, named by a bare identifier.
