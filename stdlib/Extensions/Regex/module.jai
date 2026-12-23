@@ -338,6 +338,31 @@ find_all :: (re: *Regex, text: string) -> [..] Regex_Match {
 // assert(key == "retries");
 // Regex.free(*re);
 // ```
+//
+// Each match allocates its `slots`. When a result is only needed until the next one, as with lines
+// of a log, pass `temp` and reset temporary storage instead of freeing: allocating is then cheap.
+//
+// ```jai
+// #import "Basic";
+// Regex :: #import "Extensions/Regex";
+//
+// re, _ := Regex.compile("^(\\w+) (\\d{3}) ([0-9]+)ms$");
+// failed := 0;
+//
+// for line: string.["GET 200 12ms", "PUT 503 40ms", "GET 500 7ms"] {
+//     mark := get_temporary_storage_mark();
+//     caps, found := Regex.captures(*re, line,, temp);
+//     if found {
+//         status, _ := Regex.group(caps, 2);
+//         if status[0] == #char "5" failed += 1;
+//     }
+//
+//     set_temporary_storage_mark(mark);
+// }
+//
+// assert(failed == 2);
+// Regex.free(*re);
+// ```
 captures :: (re: *Regex, text: string, start := 0) -> Regex_Captures, bool {
     return first_captures(re.engine, text, start);
 }
