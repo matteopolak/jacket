@@ -467,10 +467,11 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Linux ]; then bash tools/native_libs/ci_native_deps.sh clipboard; fi
           bash tools/native_libs/ci_native_deps.sh developer
-      # The parts that read `Metal`: the checks for every OS, the API reference, the lint for macOS, and a Mac's own.
+      # The parts that read `Metal`: the checks for every OS, the examples built for iOS, the API reference, the lint for
+      # macOS, and a Mac's own.
       - name: Build jaic and jacket for Metal's declarations
         id: build-metal
-        if: ${{ runner.os == 'macOS' || contains(matrix.parts, ',targets,') || contains(matrix.parts, ',jai,') || contains(matrix.parts, ',lint-macos,') }}
+        if: ${{ runner.os == 'macOS' || contains(matrix.parts, ',rust,') || contains(matrix.parts, ',diff,') || contains(matrix.parts, ',targets,') || contains(matrix.parts, ',jai,') || contains(matrix.parts, ',lint-macos,') }}
         run: cargo build --locked -p jaic-cli -p jacket
       - name: Write Metal's declarations for every macOS and iOS target
         if: ${{ steps.build-metal.outcome == 'success' }}
@@ -1781,16 +1782,18 @@ jobs:
       - name: Build jaic
         run: |
           if [[ "$RUNNER_OS" == Windows ]]; then
-            cargo build --locked --release -p jaic-cli --no-default-features --features static-llvm
+            cargo build --locked --release -p jaic-cli -p jacket --no-default-features --features jaic-cli/static-llvm
             echo "JAIC=target/${{ matrix.triple }}/release/jaic.exe" >> "$GITHUB_ENV"
+            echo "JACKET=target/${{ matrix.triple }}/release/jacket.exe" >> "$GITHUB_ENV"
           else
             cargo build --locked --release -p jaic-cli -p jacket
             echo "JAIC=target/release/jaic" >> "$GITHUB_ENV"
+            echo "JACKET=target/release/jacket" >> "$GITHUB_ENV"
           fi
           python3 tools/ci/install_pinned.py nextest
+      # The tests check the examples and the standard library for iOS and macOS from every system.
       - name: Write Metal's declarations for every macOS and iOS target
-        if: runner.os == 'macOS'
-        run: python3 tools/bindings/recipe_tests.py metal --fill bindings --jacket target/release/jacket
+        run: python3 tools/bindings/recipe_tests.py metal --fill bindings --jacket "$JACKET"
       - uses: ./.github/actions/windows-provider
         if: runner.os == 'Windows'
         with:
