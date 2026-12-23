@@ -49,7 +49,8 @@ pub(super) fn set_coverage_options(fuzzer: bool) {
 /// copies). `AArch64` asks for four, which makes the vectorizer divide to count the trips before the
 /// loop and run a remainder loop after it: on a loop with a run-time stride and many short trips,
 /// like the inner loop of a sieve, that is 40% more instructions and no copy overlaps anything the
-/// core did not already overlap. x86-64 already declines these loops, so nothing there changes.
+/// core did not already overlap. x86-64 already declines these loops, so nothing there changes. On
+/// Linux arm64, `benchmarks/runtime/sieve.jai` takes 1.2x as long without the option as with it.
 pub(super) fn set_vectorizer_options() {
     static OPTIONS: std::sync::Once = std::sync::Once::new();
     OPTIONS.call_once(|| {
