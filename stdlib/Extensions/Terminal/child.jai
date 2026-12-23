@@ -1,15 +1,26 @@
-// The child process on a pseudoterminal (a pseudoconsole on Windows) that a `Session` runs a shell in. Nonblocking: reading
-// and writing never wait, so a UI frame can poll it.
+// The child process on a pseudoterminal (a pseudoconsole on Windows), for a program that wants the terminal's bytes
+// itself; `Session` runs its shell on this and draws the bytes into a grid. Nonblocking: reading and writing never wait,
+// so a UI frame can poll it.
 
 #scope_export
 
-// A child process and its PTY. Close it with `close_child`; do not copy a live one.
+// A child process and its pseudoterminal. Make one with `open_child` and close it with `close_child`; do not copy a live
+// one. A program may read `pid`, `exited` and `status`; the other fields belong to the module.
+//
+// ```jai,only(linux, macos)
+// child, ok := open_child("/bin/sh", "exit 3");
+// assert(ok && child.pid > 0);
+// defer close_child(*child);
+//
+// while !poll_exit(*child) sleep_milliseconds(2);
+// assert(child.exited && child.status >> 8 == 3);
+// ```
 Child :: struct {
     // Nonblocking master descriptor, or -1 when closed.
     fd: s32 = -1;
     // Session leader of the child, or -1 when no child was started.
     pid: s32 = -1;
-    // True once poll_child has reaped the child.
+    // True once poll_exit has reaped the child.
     exited: bool;
     // Native waitpid status on macOS and Linux, the process's exit code on Windows. Valid after exited becomes true.
     status: s32;
@@ -25,14 +36,27 @@ Windows_Handles :: struct {
     process: *void;
 }
 
-#scope_module
-
 // Starts `shell` as an interactive shell, or with `-c command` when command is nonempty (`/c command` when `shell` is
 // `cmd` or `cmd.exe`). On macOS and Linux the child inherits the environment with TERM=xterm-256color and the call
 // should come before other threads start. On Windows the child runs on a pseudoconsole and writes the escape sequences
 // a terminal emulator reads, and `shell` is a program found as `CreateProcess` finds it.
 // The child starts in `directory` when one is given (on macOS and Linux a directory that cannot be entered makes the child
 // exit with status 126). Returns false on setup failure, and on Windows before version 1809.
+//
+// ```jai,only(linux, macos)
+// #import "String";
+// child, ok := open_child("/bin/sh", "stty size", cols = 40, rows = 9);
+// assert(ok);
+// defer close_child(*child);
+//
+// buffer: [64] u8;
+// n := 0;
+// while n == 0 {
+//     n = read_child(*child, buffer);
+//     if n == 0 sleep_milliseconds(2);
+// }
+// assert(n > 0 && begins_with(.{ n, buffer.data }, "9 40"));
+// ```
 open_child :: (shell: string, command: string = "", cols: int = 80, rows: int = 24, directory: string = "") -> Child, bool {
     result: Child;
 
@@ -135,15 +159,28 @@ open_child :: (shell: string, command: string = "", cols: int = 80, rows: int = 
     } else return result, false;
 }
 
-// Whether `child` was started and not yet closed: a descriptor on macOS and Linux, the pseudoconsole's pipes on Windows.
-child_is_open :: (child: *Child) -> bool {
-    #if OS == .WINDOWS return child.windows.input != null;
-    else return child.fd >= 0;
-}
-
-// Reads available output: positive byte count, zero for would-block, -1 for EOF/error. On Windows the end comes once the
-// child has exited and everything it wrote has been read.
-// The caller owns `buffer`. `poll_child` separately reports the child's exit status.
+// Reads available output as the child wrote it: a positive byte count, 0 when nothing is waiting, or -1 at the end (or
+// once closed). On Windows the end comes once the child has exited and everything it wrote has been read. The caller owns
+// `buffer`, and `poll_exit` separately reports the exit status. Do not read a `Session`'s child that `pump` also reads:
+// each byte goes to one of the two.
+//
+// ```jai,only(linux, macos)
+// #import "String";
+// child, ok := open_child("/bin/sh", "printf hi");
+// assert(ok);
+// defer close_child(*child);
+//
+// output: [..] u8;
+// defer array_free(output);
+// buffer: [256] u8;
+// while true {
+//     n := read_child(*child, buffer);
+//     if n < 0 break;
+//     if n == 0 sleep_milliseconds(2);
+//     for 0..n - 1 array_add(*output, buffer[it]);
+// }
+// assert(begins_with(.{ output.count, output.data }, "hi"));
+// ```
 read_child :: (child: *Child, buffer: [] u8) -> int {
     #if OS == .MACOS || OS == .LINUX {
         n := P_Files.read(child.fd, buffer.data, cast(P_Types.size_t) buffer.count);
@@ -155,18 +192,56 @@ read_child :: (child: *Child, buffer: [] u8) -> int {
     } else return -1;
 }
 
-// Writes as much input as fits without blocking. Returns bytes written (zero on would-block).
-// Keep the unwritten suffix and retry next frame.
-write_child :: (child: *Child, text: string) -> int {
+// Writes as much of `text` as fits without blocking. `accepted` is the bytes taken, perhaps fewer than `text` has and
+// perhaps none; keep the rest and write it later. `open` is false once the child takes no more input, so stop retrying.
+// A child busy writing reads nothing until its output is read, so read while you retry.
+//
+// ```jai,only(linux, macos)
+// child, ok := open_child("/bin/sh", "read line; echo got $line");
+// assert(ok);
+// defer close_child(*child);
+//
+// text := "hello\n";
+// sent := 0;
+// buffer: [256] u8;
+// while sent < text.count {
+//     accepted, open := write_child(*child, .{ text.count - sent, text.data + sent });
+//     if !open break;
+//     sent += accepted;
+//     while read_child(*child, buffer) > 0 {}
+//     if accepted == 0 sleep_milliseconds(2);
+// }
+// assert(sent == text.count);
+// ```
+write_child :: (child: *Child, text: string) -> accepted: int, open: bool {
     #if OS == .MACOS || OS == .LINUX {
         n := P_Files.write(child.fd, text.data, cast(P_Types.size_t) text.count);
-        return max(0, n);
+
+        if n < 0 {
+            error := c_errno_address().*;
+            if error != P_Errno.EAGAIN && error != P_Errno.EINTR return 0, false;
+            n = 0;
+        }
+
+        // Nothing taken: the buffer is full, or nobody is left to empty it.
+        return n, n > 0 || !poll_exit(child);
     } else #if OS == .WINDOWS {
-        return write_windows_session(child, text);
-    } else return 0;
+        accepted, open := write_windows_session(child, text);
+        return accepted, open;
+    } else return 0, false;
 }
 
-// Changes the PTY size. The kernel sends SIGWINCH to its foreground process group; on Windows the console resizes its buffer.
+// Changes the terminal's size. On macOS and Linux its foreground process group gets SIGWINCH; on Windows the console
+// resizes its buffer. Returns false for a size out of range or a closed child.
+//
+// ```jai,only(linux, macos)
+// child, ok := open_child("/bin/sh", "sleep 5");
+// assert(ok);
+// defer close_child(*child);
+//
+// assert(resize_child(*child, 100, 30));
+// assert(!resize_child(*child, 0, 30));
+// ```
 resize_child :: (child: *Child, cols: int, rows: int) -> bool {
     #if OS == .MACOS || OS == .LINUX {
         if cols < 1 || rows < 1 || cols > 65535 || rows > 65535 return false;
@@ -177,8 +252,18 @@ resize_child :: (child: *Child, cols: int, rows: int) -> bool {
     } else return false;
 }
 
-// Reaps the child without blocking. `status` is the native wait status on macOS and Linux, and the exit code on Windows.
-poll_child :: (child: *Child) -> bool {
+// Whether the child has exited, reaping it without blocking the first time it has. `status` is then the native wait
+// status on macOS and Linux, and the exit code on Windows. Output may still be waiting for `read_child`.
+//
+// ```jai,only(linux, macos)
+// child, ok := open_child("/bin/sh", "exit 0");
+// assert(ok);
+// defer close_child(*child);
+//
+// while !poll_exit(*child) sleep_milliseconds(2);
+// assert(child.status == 0);
+// ```
+poll_exit :: (child: *Child) -> bool {
     #if OS == .MACOS || OS == .LINUX {
         if !child.exited && child.pid > 0 {
             if P_Process.waitpid(child.pid, *child.status, P_Process.WNOHANG) == child.pid child.exited = true;
@@ -190,7 +275,16 @@ poll_child :: (child: *Child) -> bool {
     return child.exited;
 }
 
-// Closes the master, terminates a remaining child and reaps it. Safe on an empty child.
+// Closes the terminal, ends a child still running and reaps it, leaving `child` empty. Safe on an empty child, so
+// closing twice does nothing.
+//
+// ```jai,only(linux, macos)
+// child, ok := open_child("/bin/sh", "sleep 60");
+// assert(ok);
+// close_child(*child);
+// close_child(*child);
+// assert(child.pid == -1);
+// ```
 close_child :: (child: *Child) {
     #if OS == .MACOS || OS == .LINUX {
         if child.fd >= 0 P_Files.close(child.fd);
@@ -205,6 +299,14 @@ close_child :: (child: *Child) {
     }
 
     child.* = .{};
+}
+
+#scope_module
+
+// Whether `child` was started and not yet closed: a descriptor on macOS and Linux, the pseudoconsole's pipes on Windows.
+child_is_open :: (child: *Child) -> bool {
+    #if OS == .WINDOWS return child.windows.input != null;
+    else return child.fd >= 0;
 }
 
 #scope_file

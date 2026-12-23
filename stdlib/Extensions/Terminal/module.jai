@@ -1,6 +1,7 @@
 // A terminal emulator without a window: a screen grid that a streaming VT parser fills, scrollback, and a `Session`
 // that runs a shell on a pseudoterminal, feeds its output to the grid and encodes keys back to it. A view (such as
-// `terminal_view` in Extensions/UI) paints the grid.
+// `terminal_view` in Extensions/UI) paints the grid. A program that wants the terminal's bytes itself runs a `Child` with
+// `open_child`, `read_child` and `write_child`.
 //
 // ```jai,only(linux, macos)
 // #import "String";

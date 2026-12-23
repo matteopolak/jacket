@@ -39,4 +39,52 @@ The shell here is `/bin/sh`, so this program is for Unix; `start_session` takes 
 
 Supported controls are CR, LF, VT, FF, BS and tab, and ESC index, reverse index and next line. Also supported are CSI cursor movement, erase, insert and delete of characters and lines, scroll and margins; SGR with 16, 256 and RGB colours, bold, italic, underline and inverse; OSC 0 and 2 titles; DEC modes 1049 (alternate screen), 2004 (bracketed paste), 25 (cursor) and 1 (application cursor keys); and status and cursor queries, unknown CSI finals being consumed. Widths come from [Unicode](unicode.md): East Asian wide and emoji characters take two cells, combining marks none and are dropped, and grapheme clusters aren't merged.
 
+## The child alone
+
+A program that wants the terminal's bytes itself, to log them or to send them somewhere else, runs a `Child` without a grid. It's what a `Session` runs on.
+
+```jai
+#import "Basic";
+Terminal :: #import "Extensions/Terminal";
+
+main :: () {
+    child, started := Terminal.open_child("/bin/sh", "read name; printf 'hello %s' \"$name\" > /dev/null; exit 3");
+    assert(started);
+    defer Terminal.close_child(*child);
+
+    text := "world\n";
+    sent := 0;
+    buffer: [256] u8;
+
+    while !Terminal.poll_exit(*child) {
+        if sent < text.count {
+            accepted, open := Terminal.write_child(*child, .{ text.count - sent, text.data + sent });
+            if open sent += accepted;
+        }
+
+        while Terminal.read_child(*child, buffer) > 0 {}
+        sleep_milliseconds(2);
+    }
+
+    print("exit %\n", child.status >> 8);
+}
+```
+
+```text
+exit 3
+```
+
+| Procedure | What it does |
+|---|---|
+| `open_child(shell, command, cols, rows, directory)` | Starts the shell as `start_session` does, returning the `Child` and whether it started. |
+| `read_child(child, buffer)` | Returns the bytes read, 0 when nothing is waiting, or -1 at the end. |
+| `write_child(child, text)` | Returns `accepted`, the bytes taken (perhaps fewer than `text` has), and `open`, false once the child takes no more. |
+| `resize_child(child, cols, rows)` | Tells the child its new size. |
+| `poll_exit(child)` | Returns whether the child has exited, after which `child.status` holds its status. |
+| `close_child(child)` | Ends a running child and frees the terminal; safe on an empty `Child`. |
+
+None of them waits. Read while you retry a write, since a child busy writing reads nothing until its output is read. `child.pid`, `child.exited` and `child.status` are yours to read; the other fields belong to the module. Don't read a `Session`'s child that `pump` also reads.
+
+## Views
+
 `terminal_view(session, options)` in [UI](ui.md) shows a session as a widget that polls from a timer, follows its own size, paints cells, cursor and selection in the monospace font and handles keys, text, paste, the wheel and drag selection. `examples/term` is that widget in a window, and the editor example's terminal panel is the same one in a dock pane.

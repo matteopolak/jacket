@@ -84,15 +84,18 @@ read_windows_session :: (child: *Child, buffer: [] u8) -> int {
     return got;
 }
 
-write_windows_session :: (child: *Child, text: string) -> int {
-    if !child.windows.input || !text.count return 0;
+write_windows_session :: (child: *Child, text: string) -> accepted: int, open: bool {
+    if !child.windows.input return 0, false;
 
     written: u32;
-    count := cast(u32) min(cast(s64) text.count, 1 << 16);
 
-    if W.WriteFile(child.windows.input, text.data, count, *written) == .FALSE return 0;
+    if text.count {
+        count := cast(u32) min(cast(s64) text.count, 1 << 16);
 
-    return written;
+        if W.WriteFile(child.windows.input, text.data, count, *written) == .FALSE return 0, false;
+    }
+
+    return written, written > 0 || !windows_poll_exit(child);
 }
 
 resize_windows_session :: (child: *Child, cols: int, rows: int) -> bool {

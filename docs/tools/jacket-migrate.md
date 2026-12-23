@@ -54,6 +54,7 @@ The import keeps its form (named, `using`, inside `#if`, an alias), and only the
 | `Extensions/Environment` | `Extensions/System` | |
 | `Extensions/Utf8` | `Extensions/Text` | |
 | `Extensions/Byte_Search` | `Extensions/Text` | |
+| `Extensions/Pty` | `Extensions/Terminal` | `Session` is `Child`, and `open_session`, `read_session`, `write_session`, `resize_session` and `close_session` end in `_child` |
 | `Extensions/Audio_Stream` | `Extensions/Audio` | |
 | `Extensions/Simple_Package` | `Extensions/Assets` | |
 | `Extensions/Build_Settings` | `Extensions/Build_Profile` | |

@@ -259,3 +259,45 @@ fn an_import_of_crc_that_calls_nothing_only_changes_the_import() {
         &importing("Extensions/Digest", ""),
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn a_pty_program_follows_to_the_child_api_of_terminal() {
+    let program = |import: &str, session: &str, verb: &str| {
+        format!(
+            r#"#import "Basic";
+#import "{import}";
+
+run :: (child: *{session}) -> int {{
+    buffer: [256] u8;
+    total := 0;
+    while true {{
+        n := read_{verb}(child, buffer);
+        if n < 0 break;
+        total += n;
+        if n == 0 sleep_milliseconds(2);
+    }}
+    return total;
+}}
+
+main :: () {{
+    child, ok := open_{verb}("/bin/sh", "read line; printf done", 80, 24);
+    assert(ok);
+    defer close_{verb}(*child);
+    resize_{verb}(*child, 100, 30);
+    written := 0;
+    written += write_{verb}(*child, "go\n");
+    assert(written == 3 && run(*child) > 0);
+    while !poll_exit(*child) sleep_milliseconds(2);
+    print("done\n");
+}}
+"#
+        )
+    };
+
+    assert_moves(
+        "migrate-pty",
+        &program("Extensions/Pty", "Session", "session"),
+        &program("Extensions/Terminal", "Child", "child"),
+    );
+}

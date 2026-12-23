@@ -109,7 +109,7 @@ pump :: (session: *Session) -> changed: bool {
     if session.grid.alternate session.view_back = 0;
     else session.view_back = min(session.view_back, session.grid.history.count / session.grid.cols);
 
-    poll_child(*session.child);
+    poll_exit(*session.child);
 
     return changed || session.view_back != view;
 }

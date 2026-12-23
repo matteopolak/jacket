@@ -43,6 +43,17 @@ pub static MOVED_MODULES: &[MovedModule] = &[
     moved("Extensions/Environment", "Extensions/System"),
     moved("Extensions/Utf8", "Extensions/Text"),
     moved("Extensions/Byte_Search", "Extensions/Text"),
+    MovedModule {
+        renamed: &[
+            rename("Session", "Child"),
+            rename("open_session", "open_child"),
+            rename("read_session", "read_child"),
+            rename("write_session", "write_child"),
+            rename("resize_session", "resize_child"),
+            rename("close_session", "close_child"),
+        ],
+        ..moved("Extensions/Pty", "Extensions/Terminal")
+    },
     moved("Extensions/Audio_Stream", "Extensions/Audio"),
     moved("Extensions/Simple_Package", "Extensions/Assets"),
     moved("Extensions/Build_Settings", "Extensions/Build_Profile"),
