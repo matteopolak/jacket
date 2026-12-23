@@ -5,7 +5,7 @@
 #import "String";
 B :: #import "Bindings_Generator";
 
-PLACES :: string.["before a macro", "after a macro", "inside a macro", "before a record", "before a member", "after a member", "after a bit field", "before an enum", "after a value", "before a value", "before a function", "after a parameter"];
+PLACES :: string.["before a macro", "after a macro", "inside a macro", "before a cast", "before a record", "before a member", "after a member", "after a bit field", "before an enum", "after a value", "before a value", "before a function", "after a parameter"];
 
 generate :: (keep: bool) -> string {
     options: B.Generate_Bindings_Options;
@@ -36,6 +36,7 @@ main :: () {
 
         for string.["SDK", "OTHER"] {
             assert(contains(text, tprint("%_LIMIT :: 12;", it)), text);
+            assert(contains(text, tprint("(%_LIMIT - 4)", it)) && !contains(text, tprint("(%_Count)", it)), "a cast after a comment is converted:\n%", text);
             assert(contains(text, tprint("%_Point :: struct", it)), text);
             assert(contains(text, tprint("%_open :: (", it)), text);
         }

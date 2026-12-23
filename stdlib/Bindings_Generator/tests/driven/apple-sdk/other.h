@@ -4,6 +4,8 @@
 #define OTHER_LIMIT 12
 #define OTHER_VERSION 7 // Kept after a macro
 #define OTHER_MASK (1 /* Kept inside a macro */ << 3)
+typedef unsigned int OTHER_Count;
+#define OTHER_SMALL /* Kept before a cast */ ((OTHER_Count)(OTHER_LIMIT - 4))
 
 // Kept before a record
 typedef struct OTHER_Point {

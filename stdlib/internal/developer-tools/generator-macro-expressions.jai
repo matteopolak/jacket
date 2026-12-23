@@ -119,6 +119,7 @@ gme_call_expression :: (cur: CXCursor, expect_type_ref: bool) -> *Expression {
 GME_Token :: struct {
     text: string;
     kind: CXTokenKind;
+    native: CXToken;
     file: CXFile;
     start: u32;
     end: u32;
@@ -145,6 +146,7 @@ gme_token_copy :: (value: Macro_Value) -> [..] GME_Token, bool {
         item.text = copy_string(to_string(clang_getCString(native)));
         clang_disposeString(native);
         item.kind = clang_getTokenKind(token);
+        item.native = token;
         range := clang_getTokenExtent(unit, token);
         end_file: CXFile;
 
@@ -280,6 +282,12 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
     if !valid return "", false, "invalid or unavailable native token view";
     if tokens.count == 0 return "", false, "empty expression";
 
+    // `tokens` as libclang has them, by the same indexes: a comment that is left out is in neither.
+    natives := NewArray(tokens.count, CXToken);
+
+    defer array_free(natives);
+    for tokens natives[it_index] = it.native;
+
     builder: String_Builder;
 
     defer free_buffers(*builder);
@@ -329,13 +337,13 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
             fragment: String_Builder;
 
             defer free_buffers(*fragment);
-            converted, end := maybe_append_cast(*fragment, value.tokens, index, enumeration);
+            converted, end := maybe_append_cast(*fragment, natives, index, enumeration);
             if converted {
                 if end < index || end >= limit return "", false, "cast helper returned an invalid token extent";
                 if end + 1 < limit && tokens[end + 1].text == "&" return "", false, "prefix address-of after a cast";
 
                 text := builder_to_string(*fragment);
-                first := gme_skip_casts(value.tokens, end + 1, limit, enumeration);
+                first := gme_skip_casts(natives, end + 1, limit, enumeration);
 
                 operand_end := gme_cast_operand_end(tokens, first, limit);
 
