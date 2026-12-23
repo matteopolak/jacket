@@ -34,10 +34,13 @@ impl Compiler {
             self.epochs.in_progress_misses,
         );
         let frame = Frame::enter();
-        let result = self.lower_body_uncached(id).map_err(|mut error| {
-            self.note_instantiation(id, &mut error);
-            error
-        });
+        let written_in = self.proc(id).bindings.unwrap_or(self.proc(id).scope);
+        let result = self
+            .at_instance_depth_of(written_in, |c| c.lower_body_uncached(id))
+            .map_err(|mut error| {
+                self.note_instantiation(id, &mut error);
+                error
+            });
 
         self.note_options_read(self.proc(id).span, frame.leave());
 
@@ -817,6 +820,15 @@ impl Compiler {
         bindings: Vec<(Sym, Value, TypeId)>,
         span: Span,
     ) -> Result<ProcId> {
+        self.keeping_instance_depth(|c| c.instantiate_one(id, bindings, span))
+    }
+
+    fn instantiate_one(
+        &mut self,
+        id: ProcId,
+        bindings: Vec<(Sym, Value, TypeId)>,
+        span: Span,
+    ) -> Result<ProcId> {
         self.check_not_stopped(span)?;
         let mut key = std::mem::take(&mut self.meta.instance_key);
 
@@ -840,16 +852,11 @@ impl Compiler {
         self.meta.perf.poly_request(id, false, span);
         let signature_only = self.ide_sketch_refuses(&bindings);
 
-        if self.proc(id).instances.len() >= crate::sema::MAX_INSTANCES {
-            return err(
-                Code::TooManyInstances,
-                span,
-                crate::sema::too_many_instances(self.proc(id).name),
-            );
-        }
-
+        self.enter_instance(self.proc(id).name, span)?;
         let parent = self.proc(id).scope;
         let scope = self.new_hidden_scope(parent);
+
+        self.note_instance_scope(scope);
         let header = self.proc(id).lit.header.clone();
         let binders = self.poly_binders(&header);
         let mut bound = Vec::new();

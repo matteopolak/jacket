@@ -15,6 +15,8 @@ use crate::types::{StructId, TypeId};
 /// Procedures and code bodies, the queue of bodies waiting to be checked and lowered, and the failures remembered per body.
 #[derive(Default)]
 pub struct ProcState {
+    /// How deep in polymorphic instances the checking is.
+    pub(in crate::sema) depth: super::instance_depth::InstanceDepth,
     /// Procedure records, indexed by `ProcId`. Under `JAIC_PROC_SCRAMBLE` some are placeholders:
     /// walk them with [`ProcState::ids`], [`ProcState::iter`] or [`ProcState::next_from`].
     pub procs: Vec<procs::ProcInfo>,

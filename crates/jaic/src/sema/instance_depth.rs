@@ -1,0 +1,157 @@
+//! The bound on polymorphic recursion (`f :: (x: $T) { f(*x); }`,
+//! `P :: struct (T: Type) { p: P(*T); }`), which would otherwise instantiate until the compiler
+//! runs out of memory. The bound is on how deep instances make instances, not on how many there
+//! are: a program may call one procedure with thousands of types.
+//!
+//! An instance is one level deeper than what asked for it. That is the deeper of the work in
+//! progress (a macro expansion keeps the level of the body that expands it) and the scopes it is
+//! written in (a constant of an instance resolved later keeps the instance's level).
+use crate::diagnostics::Code;
+use crate::sema::{Compiler, HashMap, Result, ScopeId, Span, Sym, err};
+
+/// Most instances that may be nested, each made by the one before.
+pub const MAX_INSTANCE_DEPTH: u32 = 2000;
+
+#[derive(Default)]
+pub(in crate::sema) struct InstanceDepth {
+    /// The level of what is being checked: 0 outside every instance.
+    current: u32,
+    /// The level of each instance, by the scope that holds its bindings.
+    scopes: HashMap<ScopeId, u32>,
+}
+
+impl Compiler {
+    /// Runs `f`, which may change the level, and restores it.
+    pub(in crate::sema) fn keeping_instance_depth<T>(
+        &mut self,
+        f: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        let saved = self.pr.depth.current;
+        let result = f(self);
+
+        self.pr.depth.current = saved;
+        result
+    }
+
+    /// Runs `f`, which checks something written in `scope`, at no less than that scope's level.
+    pub(in crate::sema) fn at_instance_depth_of<T>(
+        &mut self,
+        scope: ScopeId,
+        f: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        self.keeping_instance_depth(|c| {
+            c.pr.depth.current = c.pr.depth.current.max(c.instance_depth_of(scope));
+            f(c)
+        })
+    }
+
+    fn instance_depth_of(&self, scope: ScopeId) -> u32 {
+        if self.pr.depth.scopes.is_empty() {
+            return 0;
+        }
+
+        let mut next = Some(scope);
+
+        while let Some(id) = next {
+            if let Some(&depth) = self.pr.depth.scopes.get(&id) {
+                return depth;
+            }
+
+            next = self.scope(id).parent;
+        }
+
+        0
+    }
+
+    /// Starts a new instance of `name`, one level down: what is checked from here to the end of
+    /// the enclosing [`Compiler::keeping_instance_depth`] is at its level.
+    pub(in crate::sema) fn enter_instance(&mut self, name: Sym, span: Span) -> Result<()> {
+        if self.pr.depth.current >= MAX_INSTANCE_DEPTH {
+            return err(
+                Code::TooManyInstances,
+                span,
+                format!(
+                    "`{name}` has polymorphic instances nested more than {MAX_INSTANCE_DEPTH} \
+                     deep (does it instantiate itself with ever new arguments?)"
+                ),
+            );
+        }
+
+        self.pr.depth.current += 1;
+        Ok(())
+    }
+
+    /// Records that `scope` holds the bindings of the instance being made.
+    pub(in crate::sema) fn note_instance_scope(&mut self, scope: ScopeId) {
+        self.pr.depth.scopes.insert(scope, self.pr.depth.current);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use crate::diagnostics::Code;
+    use crate::sema::{Compiler, Options, ProgramSource, VirtualFs};
+
+    /// Compiles `source` on a thread with the stack `jaic` gives the compiler: nested
+    /// instances recurse.
+    fn check(source: &str) -> Result<(), (Code, String)> {
+        let source = source.to_string();
+
+        std::thread::Builder::new()
+            .stack_size(1 << 30)
+            .spawn(move || compile(source))
+            .expect("a thread")
+            .join()
+            .expect("the compiler does not panic")
+    }
+
+    fn compile(source: String) -> Result<(), (Code, String)> {
+        let mut options = Options::host();
+
+        options.runtime_support = false;
+        let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
+
+        compiler
+            .compile_sources(&[ProgramSource::String(source)])
+            .map_err(|e| (e.code, e.message.clone()))
+    }
+
+    #[test]
+    fn thousands_of_instances_side_by_side_are_allowed() {
+        let calls: String = (0..2500).map(|n| format!("    x += f({n});\n")).collect();
+        let structs: String = (0..2500).map(|n| format!("    s{n}: S({n});\n")).collect();
+        let source = format!(
+            "f :: ($n: int) -> int {{ return n; }}\nS :: struct (n: int) {{ x: int; }}\n\
+             main :: () {{\n    x: int;\n{calls}{structs}}}\n"
+        );
+
+        assert_eq!(check(&source), Ok(()));
+    }
+
+    #[test]
+    fn recursion_through_instances_is_an_error() {
+        let programs = [
+            // A body, a struct member, a struct constant, a macro and a nested procedure.
+            "f :: (x: $T) { p := *x; f(*p); }\nmain :: () { f(1); }",
+            "S :: struct (n: int) { inner: S(n + 1); }\nmain :: () { s: S(0); }",
+            "S :: struct (n: int) { K :: S(n + 1).K; }\nmain :: () { x := S(0).K; }",
+            "m :: (x: $T) #expand { p := *x; f(p); }\nf :: (x: $T) { m(x); }\nmain :: () { f(1); }",
+            "f :: ($n: int) { g :: () { f(n + 1); } g(); }\nmain :: () { f(0); }",
+            "f :: ($n: int) { if true { x: struct { s: S(n); }; } }\n\
+             S :: struct (n: int) { t: struct { u: S(n + 1); }; }\nmain :: () { f(0); }",
+        ];
+
+        for program in programs {
+            let (code, message) = check(program).expect_err(program);
+
+            // A call that fails for it says so as its reason.
+            assert!(
+                matches!(code, Code::TooManyInstances | Code::CallMismatch)
+                    && message.contains("polymorphic instances"),
+                "{program}: {code:?}: {message}"
+            );
+        }
+    }
+}

@@ -173,6 +173,7 @@ mod host_import;
 mod host_twin;
 mod import_trace;
 mod insert_eval;
+pub mod instance_depth;
 mod interfaces;
 mod interpolate;
 mod lambda;
@@ -760,11 +761,6 @@ pub struct Module {
     pub files: Vec<FileId>,
 }
 
-/// Most instances one polymorphic procedure or struct may have. Polymorphic recursion
-/// (`f :: (x: $T) { f(*x); }`, `P :: struct (T: Type) { p: P(*T); }`) would otherwise create
-/// instances until the compiler hangs or overflows its stack.
-pub const MAX_INSTANCES: usize = 2000;
-
 /// Contents of a constant view's data global: alignment, bytes and relocations.
 pub type PackKey = (u64, Vec<u8>, Vec<(u64, ir::RelocTarget, i64)>);
 
@@ -792,13 +788,6 @@ fn instance_key_value(value: &Value, ty: TypeId) -> InstanceKeyValue {
         ty,
         value: value.clone(),
     }
-}
-
-fn too_many_instances(name: Sym) -> String {
-    format!(
-        "`{name}` has more than {MAX_INSTANCES} polymorphic instances (does it instantiate itself \
-         with ever new arguments?)"
-    )
 }
 
 /// A module a metaprogram supplied for an import that found none (`provide_import`).

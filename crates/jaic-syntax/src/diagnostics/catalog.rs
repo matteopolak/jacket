@@ -230,7 +230,7 @@ catalog! {
             explain = "A constant or procedure is visible in its whole block, so a name means one thing there. One that a macro, an `#insert` statement or a `#if` declares is only known once it is reached. If code above it, or a procedure checked before it, already used that name for a declaration outside the block, the declaration is an error. Rename one of the two, or move the declaration above the first use.",
             example = "K :: 7;\ndeclare :: () #expand { `K :: 5; }\nmain :: () {\n    x := K;     // the outer K\n    declare();  // error: K already means the outer declaration in this block\n}";
         TooManyInstances = "too-many-instances", Error,
-            "a polymorphic procedure or struct instantiated more times than the compiler allows";
+            "a polymorphic procedure or struct whose instances keep making deeper instances";
         DeprecatedUse = "deprecated_use", Warning,
             "a use of a declaration marked `#deprecated`",
             explain = "A declaration marked `#deprecated` is kept so existing code still compiles, but new code should not use it. The warning points at the use and shows the directive's message, or the name an alias stands for. Read the declaration's doc comment for what replaces it. Allow the warning with `-A deprecated_use` while migrating.",

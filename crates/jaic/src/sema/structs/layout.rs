@@ -218,6 +218,10 @@ impl Compiler {
     /// The members of a struct in declaration order: its fields, aliases and layout directives,
     /// with the field declarations of `using` members resolved.
     fn struct_field_items(&mut self, src: &StructSource) -> Result<Vec<FieldItem>> {
+        self.at_instance_depth_of(src.scope, |c| c.collect_field_items(src))
+    }
+
+    fn collect_field_items(&mut self, src: &StructSource) -> Result<Vec<FieldItem>> {
         let mut items = Vec::new();
 
         self.ty.field_types.remove(&src.scope);

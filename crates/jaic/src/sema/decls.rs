@@ -132,6 +132,12 @@ impl Compiler {
     }
 
     fn resolve_entity_inner(&mut self, id: EntityId) -> Result<Resolved> {
+        let home = self.entity(id).home;
+
+        self.at_instance_depth_of(home, |c| c.resolve_declaration(id))
+    }
+
+    fn resolve_declaration(&mut self, id: EntityId) -> Result<Resolved> {
         let entity = self.entity(id);
         let (name, span, scope) = (entity.name, entity.span, entity.home);
 

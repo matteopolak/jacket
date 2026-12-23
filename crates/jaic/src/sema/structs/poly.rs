@@ -147,6 +147,10 @@ impl Compiler {
         let module = self.scope(parent).module;
         let scope = self.new_scope(ScopeKind::Struct(ty), Some(parent), module, None);
 
+        if poly.is_some() {
+            self.note_instance_scope(scope);
+        }
+
         for (n, v, t) in bindings {
             // A parameter is declared where it is written, so a use goes there.
             let param = lit
@@ -451,8 +455,17 @@ impl Compiler {
         Ok(Some((elem, array, count)))
     }
 
-    /// Returns the instance of polymorphic struct `ps` for `args`, creating it on first use. Fails when `ps` already has [`MAX_INSTANCES`](crate::sema::MAX_INSTANCES) instances.
+    /// Returns the instance of polymorphic struct `ps` for `args`, creating it on first use.
     pub fn instantiate_struct(
+        &mut self,
+        ps: PolyStructId,
+        args: Vec<(Option<Sym>, Operand)>,
+        span: Span,
+    ) -> Result<TypeId> {
+        self.keeping_instance_depth(|c| c.instantiate_struct_one(ps, args, span))
+    }
+
+    fn instantiate_struct_one(
         &mut self,
         ps: PolyStructId,
         args: Vec<(Option<Sym>, Operand)>,
@@ -484,7 +497,7 @@ impl Compiler {
                 named.push((Some(n), const_operand(value, ty)));
             }
 
-            return self.instantiate_struct(origin, named, span);
+            return self.instantiate_struct_one(origin, named, span);
         }
 
         let module = self.scope(def_scope).module;
@@ -743,13 +756,7 @@ impl Compiler {
             return Ok(t);
         }
 
-        if self.ty.poly_structs[ps.0 as usize].instances.len() >= crate::sema::MAX_INSTANCES {
-            return err(
-                Code::TooManyInstances,
-                span,
-                crate::sema::too_many_instances(name),
-            );
-        }
+        self.enter_instance(name, span)?;
 
         let frame = self.ide_enter(Owner::PolyStruct(ps));
         let t = self.new_struct_type(name, lit, def_scope, bindings, Some((ps, key.clone())));
