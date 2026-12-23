@@ -616,7 +616,7 @@ class DirectDefaultJob(unittest.TestCase):
 
     def test_only_the_platforms_that_are_clean_block(self):
         legs = ci_changes.direct_default_matrix(True)
-        self.assertEqual([leg["platform"] for leg in legs if leg.get("blocking")], ["linux-arm64"])
+        self.assertEqual([leg["platform"] for leg in legs if leg.get("blocking")], ["linux-x64", "linux-arm64", "macos-arm64"])
         jobs = job_inputs.jobs_of((ROOT / job_inputs.WORKFLOW).read_text(encoding="utf-8"))
         self.assertIn("continue-on-error: ${{ !matrix.blocking }}", jobs["direct-default"])
 
