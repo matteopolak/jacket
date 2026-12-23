@@ -311,6 +311,35 @@ impl Session {
         Some((Arc::new(files), root, dirs))
     }
 
+    /// Whether a build that may own `uri` is still being run on a worker, with nothing yet
+    /// saying it does. What waits for this check then waits for the run, as for any compile.
+    ///
+    /// ```text
+    /// if self.awaiting_build(uri) {
+    ///     return Err(Error::CheckUnavailable);
+    /// }
+    /// ```
+    pub(crate) fn awaiting_build(&self, uri: &DocumentUri) -> bool {
+        let Ok(doc) = self.document(uri) else {
+            return false;
+        };
+
+        // Choosing the program runs the builds that have not run.
+        if self.compile_inputs(uri, &doc.text).is_none() {
+            return false;
+        }
+
+        let builds = self.builds_without_facts(uri);
+        let mut cache = self.semantic.borrow_mut();
+        let running = builds.iter().any(|entry| cache.is_compiling(entry));
+
+        if running {
+            cache.wait_for_compile();
+        }
+
+        running
+    }
+
     /// The program `uri` is compiled in: its root and import folders. The open document no
     /// other open document loads is compiled from the project's entry file (which may load
     /// it, or build it from a metaprogram), so the files of the program that are not open are

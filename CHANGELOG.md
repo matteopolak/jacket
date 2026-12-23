@@ -159,6 +159,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 - The language server matches a fresh check after an edit: no stale types, faded code, lost hovers or missing errors.
 - `jailsp` no longer reports names a build program adds late, or ambiguous overloads on arguments of unknown type.
+- A script no longer shows its own errors while the build that holds it still runs.
 - `jailsp` diagnostics and completion no longer stall when an editor sends requests continuously.
 - The language server recovers its diagnostics and highlighting after a build file that failed at compile time is fixed.
 - Hover and go to definition on a polymorph's `$T` list every instance's type.

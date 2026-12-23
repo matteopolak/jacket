@@ -210,6 +210,21 @@ impl Cache {
             .is_some_and(|w| w.pending.iter().any(|p| !p.dropped))
     }
 
+    /// Whether a worker is compiling the program `root`, for a result that is wanted.
+    pub(crate) fn is_compiling(&self, root: &Path) -> bool {
+        self.workers.as_ref().is_some_and(|w| {
+            w.pending
+                .iter()
+                .any(|p| !p.dropped && matches!(&p.out, Out::Compile(s) if s.root == root))
+        })
+    }
+
+    /// Counts the ask being answered as one that waits for a compile in hand (see
+    /// `handed_over`).
+    pub(crate) fn wait_for_compile(&mut self) {
+        self.handed += 1;
+    }
+
     /// See `Jobs::debug_panic_next`.
     pub(crate) fn debug_panic_next_job(&self) {
         if let Some(workers) = &self.workers {

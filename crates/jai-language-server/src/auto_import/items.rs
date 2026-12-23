@@ -189,6 +189,24 @@ impl Session {
         out
     }
 
+    /// The builds that may own `uri`, which no known program claims, and have recorded nothing
+    /// yet.
+    ///
+    /// ```text
+    /// let running = self.builds_without_facts(uri).iter().any(|b| cache.is_compiling(b));
+    /// ```
+    pub(crate) fn builds_without_facts(&self, uri: &DocumentUri) -> Vec<PathBuf> {
+        let sources = self.sources(&self.environment);
+        let mut index = self.index.borrow_mut();
+        let mut program =
+            sources.program(&mut index, Path::new(uri.path()), &self.workspace_folders);
+
+        program
+            .unattributed
+            .retain(|entry| !index.builds.contains_key(entry));
+        program.unattributed
+    }
+
     /// The entry file of the project program `uri` belongs to (`[project] entry`, an
     /// inferred entry, or the file that loads it), read from disk and the open documents.
     pub(crate) fn project_root(&self, uri: &DocumentUri) -> Option<PathBuf> {

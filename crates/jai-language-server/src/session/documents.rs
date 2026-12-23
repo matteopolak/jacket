@@ -745,6 +745,12 @@ impl Session {
             return Ok(());
         }
 
+        // Checked alone, a file that a build claims shows errors it does not have: its check
+        // waits for that build.
+        if self.awaiting_build(uri) {
+            return Err(Error::CheckUnavailable);
+        }
+
         let mut found: Vec<Diagnostic> =
             crate::protocol::phase("compile errors", || self.try_check_findings(uri))?
                 .into_iter()

@@ -91,6 +91,8 @@ mod definition_generated;
 mod deprecated;
 #[path = "diagnostics.rs"]
 mod diagnostics;
+#[path = "diagnostics_await_build.rs"]
+mod diagnostics_await_build;
 #[path = "differential.rs"]
 mod differential;
 #[path = "doc_comments.rs"]
