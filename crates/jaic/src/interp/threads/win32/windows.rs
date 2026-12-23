@@ -195,6 +195,12 @@ pub(in crate::interp::threads) fn join_worker(worker: Worker) {
     }
 }
 
+/// Whether the OS thread has ended, without waiting for it.
+pub(in crate::interp::threads) fn worker_ended(worker: &Worker) -> bool {
+    // SAFETY: the borrow keeps the private thread handle open for the call.
+    unsafe { WaitForSingleObject(worker.as_raw_handle(), 0) == WAIT_OBJECT_0 }
+}
+
 /// `GetExitCodeThread` on a kernel thread handle: the call's result and the code, or its error.
 pub(in crate::interp::threads) fn native_exit_code(handle: u64) -> Result<(u64, u32), u32> {
     let mut code = 0;
@@ -210,11 +216,7 @@ pub(in crate::interp::threads) fn native_exit_code(handle: u64) -> Result<(u64, 
 
 /// Whether the thread has ended: its Jai procedure has returned and so has its OS thread.
 pub(super) fn thread_signaled(thread: &GThread) -> bool {
-    thread.finished
-        && thread.worker.as_ref().is_some_and(|worker| {
-            // SAFETY: this borrows a live private thread handle under the scheduler mutex.
-            unsafe { WaitForSingleObject(worker.as_raw_handle(), 0) == WAIT_OBJECT_0 }
-        })
+    thread.finished && thread.worker.as_ref().is_some_and(worker_ended)
 }
 
 /// Close the thread handle the interpreter owned, even if the program protected it.

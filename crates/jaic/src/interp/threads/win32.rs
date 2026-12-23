@@ -123,7 +123,9 @@ use self::sys::{
     set_last_error, thread_signaled,
 };
 #[cfg(windows)]
-pub(super) use self::sys::{creation_error, join_worker, release_thread_handle, spawn_worker};
+pub(super) use self::sys::{
+    creation_error, join_worker, release_thread_handle, spawn_worker, worker_ended,
+};
 
 raw_enum! {
     /// A Win32 procedure the scheduler emulates (threads, waits, locks, semaphores, events).

@@ -55,6 +55,15 @@ pub(super) type Worker = std::os::windows::io::OwnedHandle;
 #[cfg(not(windows))]
 pub(super) type Worker = std::thread::JoinHandle<u64>;
 
+#[cfg(windows)]
+use super::win32::worker_ended;
+
+/// Whether the OS thread has ended, without waiting for it.
+#[cfg(not(windows))]
+fn worker_ended(worker: &Worker) -> bool {
+    worker.is_finished()
+}
+
 /// Private unwind signal: never escapes a native callback or OS thread entry.
 pub(super) struct WorkerCancelled;
 
@@ -181,7 +190,7 @@ impl Sched {
             // Nothing will join this worker through a handle, and it may be the caller, so it
             // waits for teardown.
             if let Some(worker) = self.recycle(t) {
-                self.ending.retain(|earlier| !earlier.is_finished());
+                self.ending.retain(|earlier| !worker_ended(earlier));
                 self.ending.push(worker);
             }
         }

@@ -477,6 +477,8 @@ mod native_handoff_tests {
             let mut s = shared.lock();
             let mut thread = GThread::new(false, None);
 
+            let worker = super::super::sched::Worker::from(worker);
+
             thread.worker = Some(worker);
             let id = s.add(thread);
 
