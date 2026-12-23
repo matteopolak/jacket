@@ -148,6 +148,15 @@ class SandboxedCompilerTests(unittest.TestCase):
 
         self.assertEqual(done.returncode, 0, done.stderr)
 
+    def test_a_compiler_reads_the_llvm_install_it_links_with(self):
+        from bench import cmd_compile
+
+        with tempfile.TemporaryDirectory() as llvm, tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.dict(os.environ, {'LLVM_PREFIX': llvm}):
+            compiler = mock.Mock(path=Path(tmp) / 'bin' / 'jaic')
+
+            self.assertIn(Path(llvm), cmd_compile.install_reads(compiler))
+
 
 if __name__ == '__main__':
     unittest.main()
