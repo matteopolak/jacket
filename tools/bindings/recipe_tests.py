@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Test library recipes against their upstream releases: fetch, check the hash, generate, check the record layouts,
 compile, link and run `recipes/tests/<name>.jai` (and `<name>-*.jai`), both built and interpreted. Where a library is
-the system's own and another system can read its declarations, they are generated and checked for each of its targets.
+the system's own and another system can read its declarations, they are generated and checked for each of its targets,
+and on a Mac against the headers of the installed SDK (sdk_check.py).
 
     python3 tools/bindings/recipe_tests.py lz4 1.9.4    # one version
     python3 tools/bindings/recipe_tests.py raylib       # every version the recipe lists
@@ -29,7 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
-from bindings import build_generator
+from bindings import build_generator, sdk_check
 from bindings.sources import git_lookup, version_key
 from toolkit.host import exe_name
 from toolkit.repo import ROOT, cargo_binary
@@ -71,6 +72,7 @@ class Recipe:
     systems: list[str]
     # The library is the system's, so jacket compiles nothing for it.
     of_system: bool
+    license: tuple[str, ...] = ()
 
     @property
     def targets(self) -> list[str]:
@@ -83,7 +85,8 @@ def load(name: str) -> Recipe:
     source = data["source"]
     versions = sorted(data.get("versions", {}), key=version_key)
     return Recipe(name, source["repository"], source["tag"], source.get("separator", ""), versions,
-                  data.get("systems", ["macos", "linux", "windows"]), "system-library" in data["bindings"])
+                  data.get("systems", ["macos", "linux", "windows"]), "system-library" in data["bindings"],
+                  tuple(source.get("license", ())))
 
 
 def names() -> list[str]:
@@ -190,6 +193,55 @@ def test_program(jacket: Path, project: Path, environment: dict, recipe: Recipe,
         jacket_run("check", "-no_dce", "--target", target, "main.jai")
 
 
+def built_modules(root: Path) -> list[Path]:
+    """The folders of the generated modules under `root`."""
+    return sorted(path.parent for path in root.glob("**/Extensions/Bindings/*/module.jai"))
+
+
+def check_licenses(recipe: Recipe, module: Path) -> None:
+    """The licence texts of the library's own source are beside its module, wherever that is shipped."""
+    for name in recipe.license:
+        text = module / name.replace("/", "-")
+        if not text.is_file() or not text.read_text(encoding="utf-8", errors="replace").strip():
+            raise Failed(f"{module} has no {text.name}, the licence of {recipe.name}")
+
+
+def check_sdk(jacket: Path, project: Path, environment: dict, recipe: Recipe, headers: Path, work: Path) -> list[str]:
+    """Checks the declarations of `recipe` for each target against the SDK's headers; returns what was checked. `work`
+    is a folder outside `project`, whose every program `jacket dep sync` builds the libraries of."""
+    recipes = work / "sdk-recipes"
+    shutil.copytree(RECIPES, recipes)
+    text = (RECIPES / f"{recipe.name}.toml").read_text(encoding="utf-8")
+    (recipes / f"{recipe.name}.toml").write_text(sdk_check.without_system_headers(text), encoding="utf-8")
+
+    def declarations(target: str, name: str, **changed: str) -> str:
+        cache = work / name / target
+        run([jacket, "dep", "sync", "--target", target], cwd=project,
+            env=environment | {"XDG_CACHE_HOME": str(cache)} | changed)
+        (module,) = built_modules(cache)
+        check_licenses(recipe, module)
+        return (module / "declarations.jai").read_text(encoding="utf-8")
+
+    said, problems = [], []
+    for target in recipe.targets:
+        ours = declarations(target, "cache")
+        try:
+            said.append(sdk_check.check_records(headers, ours, target, work))
+        except ValueError as error:
+            problems.append(str(error))
+        try:
+            theirs = declarations(target, "sdk-cache", JACKET_RECIPES=str(recipes))
+        except Failed as error:
+            problems.append(str(error))
+            continue
+        difference = sdk_check.different_from_sdk(ours, theirs)
+        if difference:
+            problems.append(f"{target}: the SDK's headers give other declarations than `system-headers`:\n{difference}")
+    if problems:
+        raise Failed("\n".join(problems))
+    return said
+
+
 def test_version(jacket: Path, environment: dict, recipe: Recipe, version: str) -> str:
     """Builds `version` in a project of its own and runs the test program; returns the archive's sha256."""
     with tempfile.TemporaryDirectory(prefix=f"recipe-{recipe.name}-") as folder:
@@ -201,6 +253,10 @@ def test_version(jacket: Path, environment: dict, recipe: Recipe, version: str) 
         run([jacket, "dep", "add", f"{recipe.name}@{exactly(version)}"], cwd=project, env=environment)
         for program in programs(recipe.name):
             test_program(jacket, project, environment, recipe, program, version)
+        headers = RECIPES / "tests" / f"{recipe.name}.sdk.mm"
+        if HOST == "macos" and headers.is_file():
+            with tempfile.TemporaryDirectory(prefix="recipe-sdk-") as work:
+                print("\n".join(check_sdk(jacket, project, environment, recipe, headers, Path(work))), flush=True)
         entry = tomllib.loads((project / "jacket.toml").read_text(encoding="utf-8"))["dependencies"][recipe.name]
         return entry.get("sha256", "")
 
@@ -222,8 +278,8 @@ def test_filled(jacket: Path) -> list[str]:
     lines = []
     try:
         fill(jacket, filled)
-        with tempfile.TemporaryDirectory(prefix="recipe-filled-") as folder:
-            project, cache = Path(folder) / "project", Path(folder) / "cache"
+        with tempfile.TemporaryDirectory(prefix="recipe-filled-") as work:
+            project, cache = Path(work) / "project", Path(work) / "cache"
             project.mkdir()
             (project / "jacket.toml").write_text("", encoding="utf-8")
             run(["git", "init", "-q", project])
@@ -233,6 +289,12 @@ def test_filled(jacket: Path) -> list[str]:
             environment.pop("JACKET_RECIPES", None)
             for name in names():
                 recipe = load(name)
+                module = tomllib.loads((RECIPES / f"{name}.toml").read_text(encoding="utf-8"))["module"]
+                shipped = [folder for folder in built_modules(filled) if folder.name == module]
+                if not shipped:
+                    raise Failed(f"{filled} has no {module}")
+                for folder in shipped:
+                    check_licenses(recipe, folder)
                 for program in programs(name):
                     test_program(jacket, project, environment, recipe, program, synced="shipped")
                 worked = "ran" if HOST in recipe.systems else "passed its checks"

@@ -4,12 +4,16 @@ import contextlib
 import io
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bindings import recipe_tests as tests
+from bindings import sdk_check
+import toolkit  # noqa: F401 (stops with an install hint on a Python without `tomllib`)
+import tomllib
 
 RECIPES = ["lz4", "raylib"]
 
@@ -45,6 +49,62 @@ class Targets(unittest.TestCase):
     def test_only_a_library_of_the_system_is_checked_for_targets_that_are_not_this_machine(self):
         self.assertEqual(tests.load("metal").targets, [*tests.TARGETS["macos"], *tests.TARGETS["ios"]])
         self.assertEqual(tests.load("lz4").targets, [])
+
+
+class Licences(unittest.TestCase):
+    def test_a_module_without_the_text_of_its_library_is_refused(self):
+        library = tests.Recipe("x", "url", "v{version}", "", [], ["linux"], False, ("lib/LICENSE",))
+        with tempfile.TemporaryDirectory() as folder:
+            module = Path(folder)
+            with self.assertRaisesRegex(tests.Failed, "no lib-LICENSE"):
+                tests.check_licenses(library, module)
+            (module / "lib-LICENSE").write_text("  \n", encoding="utf-8")
+            with self.assertRaises(tests.Failed):
+                tests.check_licenses(library, module)
+            (module / "lib-LICENSE").write_text("Permission is granted", encoding="utf-8")
+            tests.check_licenses(library, module)
+
+    def test_every_recipe_names_the_licence_of_its_library(self):
+        for name in tests.names():
+            text = (tests.RECIPES / f"{name}.toml").read_text(encoding="utf-8")
+            self.assertTrue(tests.load(name).license or "notices" in text, name)
+
+
+class Sdk(unittest.TestCase):
+    DECLARATIONS = '#assert(size_of(A) == 8);\n#assert(align_of(A) == 8);\n#assert(size_of(New) == 4);\n'
+
+    def check(self, *errors):
+        said, sources = iter(errors), []
+
+        def compiled(source, target):
+            sources.append(source.read_text(encoding="utf-8"))
+            return next(said)
+
+        with tempfile.TemporaryDirectory() as folder:
+            result = sdk_check.check_records(Path("x.sdk.mm"), self.DECLARATIONS, "arm64-apple-ios16.0", Path(folder), compiled)
+        return result, sources
+
+    def test_a_record_the_sdk_lacks_is_named_and_the_others_are_checked(self):
+        said, sources = self.check("error: use of undeclared identifier 'New'", "")
+        self.assertIn("1 records", said)
+        self.assertIn("lacks New", said)
+        self.assertIn("static_assert(alignof(A) == 8", sources[1])
+        self.assertNotIn("New", sources[1])
+
+    def test_a_record_laid_out_otherwise_is_an_error(self):
+        with self.assertRaisesRegex(ValueError, "align_of"):
+            self.check("", 'error: static assertion failed: align_of(A)')
+
+    def test_an_sdk_with_none_of_the_records_is_an_error(self):
+        with self.assertRaisesRegex(ValueError, "none of the records"):
+            self.check("use of undeclared identifier 'New'\nuse of undeclared identifier 'A'", "")
+
+    def test_the_metal_recipe_is_read_with_the_sdk_when_its_table_is_gone(self):
+        text = (tests.RECIPES / "metal.toml").read_text(encoding="utf-8")
+        cut = tomllib.loads(sdk_check.without_system_headers(text))
+        whole = tomllib.loads(text)
+        del whole["bindings"]["system-headers"]
+        self.assertEqual(cut, whole)
 
 
 class Newest(unittest.TestCase):

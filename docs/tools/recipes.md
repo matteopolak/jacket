@@ -152,7 +152,7 @@ Sources and builds are under `jacket/recipes` in the user's cache folder and are
 
 ## Test a version
 
-Each recipe has a program in `tools/bindings/recipes/tests/` that calls its library. The runner fetches a version, checks its hash, generates the declarations with their layout asserts, builds the library, then runs the program both built and interpreted. Metal's program runs on a Mac; every system checks all its declarations for each macOS and iOS target:
+Each recipe has a program in `tools/bindings/recipes/tests/` that calls its library. The runner fetches a version, checks its hash, generates the declarations with their layout asserts, builds the library, then runs the program both built and interpreted. Metal's program runs on a Mac; every system checks all its declarations for each macOS and iOS target. On a Mac, `tests/metal.sdk.mm` also compares them with the installed SDK: `system-headers` must give the declarations the SDK's headers give, and each record must have the size, alignment and offsets of Apple's own. A record the SDK does not declare yet is named in the output:
 
 ```sh
 cargo build -p jaic-cli -p jacket
@@ -181,7 +181,9 @@ JACKET_TEST_BINDGEN=path/to/jaibindgen cargo nextest run -p jacket recipe dep_bi
 
 A release holds the default version of every recipe, built, in `bindings/<os>-<cpu>/` beside `stdlib/`. A program imports `Extensions/Bindings/<Name>` and builds with no `jacket.toml` entry, bindings generator, libclang, CMake or download; `jacket dep sync` lists such a library as `shipped`. A version named by an entry is built in the user's cache and used instead.
 
-A release holds Metal's declarations for every macOS and iOS target, whatever system it runs on, so a program that uses `Metal` can be checked and built for them from there.
+A library that jacket compiles is in the releases for its own platform. A library of the system has nothing to compile, so every release holds its declarations for each of the library's platforms. A program that uses `Metal` can be checked for macOS and iOS from any of them.
+
+The license files a recipe names are beside each module. The runner fails when one is missing.
 
 A checkout fills its own `bindings/` with `jacket dep fill`, which needs what any build from a recipe needs. Named recipes are filled alone:
 

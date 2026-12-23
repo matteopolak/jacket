@@ -38,7 +38,8 @@ namespace-prefixes = [["MTL", "MTL"], ["MTL4", "MTL4"], ["CA", "CA"], ["NS", "NS
 objc-message-wrappers = true
 # The C++ class of the layer derives from the root class.
 objc-superclasses = [["CAMetalLayer", "CALayer"]]
-# The C++ headers pack records that Metal's own do not.
+# The C++ headers pack records that Metal's own do not. A packed record gets the alignment of its members when that moves
+# none of them and keeps its size, and stays packed otherwise. tests/metal.sdk.mm checks each against Metal's own.
 align-packed-records = true
 # The definitions of the class and selector names.
 defines = ["NS_PRIVATE_IMPLEMENTATION", "MTL_PRIVATE_IMPLEMENTATION", "CA_PRIVATE_IMPLEMENTATION"]
@@ -57,7 +58,8 @@ task_id_token_t :: u32;
 NSFastEnumeration :: struct {}
 """
 
-# The headers take little from the SDK and the C++ library, so they are read without either.
+# The headers take little from the SDK and the C++ library, so they are read without either: every system then generates
+# the same declarations. tests/metal.sdk.mm checks what stands in for the SDK against it.
 [bindings.system-headers]
 file = "metal.system.h"
 names = [
