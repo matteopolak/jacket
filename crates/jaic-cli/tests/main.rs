@@ -84,6 +84,8 @@ mod examples;
 mod exit_paths;
 #[path = "failed_run_not_replayed.rs"]
 mod failed_run_not_replayed;
+#[path = "framework_dlopen.rs"]
+mod framework_dlopen;
 #[path = "freestanding.rs"]
 mod freestanding;
 #[path = "host_runs.rs"]

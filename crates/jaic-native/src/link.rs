@@ -406,6 +406,10 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
         cmd.args(extra_args.linker);
     }
 
+    if apple && !dynamic_library {
+        add_framework_rpath(&mut cmd);
+    }
+
     #[cfg(target_os = "macos")]
     if linker_found
         .program
@@ -482,6 +486,28 @@ fn with_library_notes(failure: String, request: &LinkRequest) -> String {
             failure + &notes
         }
         None => failure,
+    }
+}
+
+/// Lets the executable `cmd` links open a system framework by its relative path
+/// (`dlopen("CoreAudio.framework/CoreAudio")`): those are only in dyld's cache, which dyld looks in
+/// for that name through an rpath alone. Added last, so the program's own rpaths are searched
+/// first. Not for a dynamic library, whose rpaths are searched before those of the program that
+/// loads it.
+fn add_framework_rpath(cmd: &mut Command) {
+    const FOLDER: &str = "/System/Library/Frameworks";
+
+    let args: Vec<_> = cmd.get_args().map(|arg| arg.to_string_lossy()).collect();
+    let named = args.iter().enumerate().any(|(i, arg)| {
+        // One argument (`-Wl,-rpath,DIR`, `-rpath=DIR`) or a `-rpath` and then the folder.
+        arg.ends_with(FOLDER)
+            && (arg.contains("rpath") || args[i.saturating_sub(1)].ends_with("rpath"))
+    });
+
+    drop(args);
+
+    if !named {
+        cmd.arg(format!("-Wl,-rpath,{FOLDER}"));
     }
 }
 
