@@ -22,7 +22,18 @@ fn run_for(fixture: &str, targets: &[&str]) {
     }
 }
 
-/// Windows hosts answer no POSIX target's calls, so these run on Linux and macOS.
+/// The thread scheduler answers these, so every host runs them.
+#[test]
+fn threads_and_semaphores() {
+    run_for("threads.jai", &["linux", "macos", "android"]);
+}
+
+#[test]
+fn posix_synchronisation() {
+    run_for("sync.jai", &["linux", "macos", "android"]);
+}
+
+/// A Windows host answers only part of a POSIX target's calls, so these run on Linux and macOS.
 #[cfg(unix)]
 mod posix {
     use super::run_for;
@@ -42,16 +53,6 @@ mod posix {
     #[test]
     fn clocks() {
         run_for("time.jai", TARGETS);
-    }
-
-    #[test]
-    fn threads_and_semaphores() {
-        run_for("threads.jai", TARGETS);
-    }
-
-    #[test]
-    fn posix_synchronisation() {
-        run_for("sync.jai", TARGETS);
     }
 
     #[test]

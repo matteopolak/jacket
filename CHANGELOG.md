@@ -111,6 +111,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 - Error messages cut a very long source line down to the part around the mistake.
 - On Windows, environment variables set while the program runs are read back.
+- `#run` for Linux or macOS on a Windows host can use semaphores, read-write locks and thread keys.
 - `#run` code on a fiber, so inside `io_run`, can call procedures the compiler has not built yet.
 - A name an `#insert` declares is no longer reported unknown when another module needs it during that expansion.
 - A procedure value converts to `*void` without a cast, so a looked-up `GetProcAddress` result can be returned as one.

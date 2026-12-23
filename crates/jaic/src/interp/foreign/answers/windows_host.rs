@@ -21,6 +21,7 @@ use windows_sys::Win32::System::Memory::{
 
 use super::host_files::HostFiles;
 use crate::interp::errno::{EBADF, EINVAL, ENOENT, ENOMEM};
+use crate::interp::foreign::SyncFn;
 use crate::interp::foreign::reach::{FileCall, HostCall};
 use crate::interp::globals::ZeroedBlock;
 use crate::interp::posix::{CLOCKS, PosixAbi, records};
@@ -34,6 +35,8 @@ use crate::ir::{ForeignId, Program};
 pub(in crate::interp) struct HostState {
     /// The program's `errno`; made when it is first set or asked for.
     errno: Option<ZeroedBlock>,
+    /// `mach_task_self_`.
+    task: Option<ZeroedBlock>,
     /// The record `gmtime` and `localtime` hand out, made on first use.
     calendar: Option<ZeroedBlock>,
     /// The mappings `mmap` made, with their lengths, so `munmap` releases whole ones.
@@ -215,6 +218,20 @@ fn protection(prot: u64) -> u32 {
         (false, true, _) => PAGE_READWRITE,
         (false, false, true) => PAGE_READONLY,
         (false, false, false) => PAGE_NOACCESS,
+    }
+}
+
+/// The time of the clock a `clock_gettime` of `abi` names by `number`. Processor time clocks
+/// are not answered.
+fn clock_now(abi: PosixAbi, number: u64) -> Option<Duration> {
+    let clock = CLOCKS
+        .iter()
+        .find(|clock| abi.clock_number(clock) == Some(number))?;
+
+    match clock.0 {
+        "CLOCK_REALTIME" | "CLOCK_REALTIME_COARSE" => Some(realtime()),
+        name if !name.ends_with("CPUTIME_ID") => Some(monotonic()),
+        _ => None,
     }
 }
 
@@ -478,13 +495,8 @@ impl HostState {
                 0
             }
             HostCall::ClockRead | HostCall::ClockResolution => {
-                let clock = CLOCKS
-                    .iter()
-                    .find(|clock| abi.clock_number(clock) == Some(arg(0)));
-                let time = match clock.map(|clock| clock.0) {
-                    Some("CLOCK_REALTIME" | "CLOCK_REALTIME_COARSE") => realtime(),
-                    Some(name) if !name.ends_with("CPUTIME_ID") => monotonic(),
-                    _ => return self.fail(abi, window, EINVAL),
+                let Some(time) = clock_now(abi, arg(0)) else {
+                    return self.fail(abi, window, EINVAL);
                 };
 
                 timespec(
@@ -668,8 +680,39 @@ impl HostState {
 }
 
 impl Interp {
-    pub(in crate::interp::foreign) fn library_data(&mut self, _symbol: &str) -> Option<u64> {
-        None
+    /// The storage of a variable of the program's C library: `mach_task_self_`, which only the
+    /// answered Mach calls receive.
+    pub(in crate::interp::foreign) fn library_data(&mut self, symbol: &str) -> Option<u64> {
+        if symbol != "mach_task_self_" {
+            return None;
+        }
+
+        let window = self.window.clone();
+        let host = &mut self.foreign_host;
+
+        if host.task.is_none() {
+            host.task = Some(ZeroedBlock::in_window(window.as_ref(), 4, 4)?);
+        }
+
+        host.task.as_ref().map(ZeroedBlock::addr)
+    }
+
+    /// Set the program's `errno` to Linux's error `code`, in the numbers of `target`.
+    pub(in crate::interp) fn set_program_errno(&mut self, target: PosixAbi, code: u64) {
+        let window = self.window.clone();
+
+        guest::with_memory(self.memory, self.addresses, self.layout, || {
+            self.foreign_host.fail(target, window.as_ref(), code);
+        });
+    }
+
+    /// What the program's clock `number` reads now; `None` when this machine has no such clock.
+    pub(in crate::interp) fn program_clock(
+        &self,
+        target: PosixAbi,
+        number: u64,
+    ) -> Option<Duration> {
+        clock_now(target, number)
     }
 
     /// Answer compile-time code's call of `id`, or refuse it when there is no answer for these
@@ -687,6 +730,14 @@ impl Interp {
             .zip(program.target_cpu)
             .and_then(|(os, cpu)| PosixAbi::of(os, cpu));
         let symbol = symbol.strip_suffix("$INODE64").unwrap_or(symbol);
+
+        // Answered by the thread scheduler, which may have to block.
+        if let (Some(abi), Some(fun)) = (abi, SyncFn::from_name(symbol))
+            && let Some(value) = self.posix_sync(abi, fun, args)?
+        {
+            return Ok(Rets::from(vec![value]));
+        }
+
         let window = self.window.clone();
         let answer = abi.and_then(|abi| {
             crate::progress::before_foreign_call();

@@ -22,9 +22,9 @@ use super::{Libraries, StatSyscall};
 use crate::fxhash::HashMap;
 use crate::interp::Window;
 use crate::interp::errno::{EBADF, EINVAL};
+use crate::interp::foreign::SyncFn;
 use crate::interp::globals::ZeroedBlock;
 use crate::interp::sandbox::guest::{read_u8, read_uint, write_bytes, write_uint};
-use crate::interp::threads::SyncFn;
 
 /// A procedure answered here, by the name the program's C library gives it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,9 +1,18 @@
 //! A macOS or Linux host answering compile-time code of another POSIX OS (`interp/posix`).
+use std::time::Duration;
+
 use crate::interp::foreign::reach::other_posix_library;
 use crate::interp::rets::Rets;
 use crate::interp::sandbox;
 use crate::interp::{Interp, Res, last_error, posix};
 use crate::ir::{ForeignId, Program};
+
+fn host_libraries(target: posix::PosixAbi) -> Option<posix::Libraries> {
+    Some(posix::Libraries {
+        target,
+        host: posix::PosixAbi::host()?,
+    })
+}
 
 #[derive(Default)]
 pub(in crate::interp) struct HostState {
@@ -33,7 +42,7 @@ impl Interp {
             posix::native::PosixFn::from_name(symbol),
         ) {
             (Some(libraries), Some(posix::native::PosixFn::Sync(fun))) => {
-                self.posix_sync(libraries, fun, args)?
+                self.posix_sync(libraries.target, fun, args)?
             }
             (Some(libraries), Some(fun)) => {
                 let window = self.window.clone();
@@ -53,6 +62,37 @@ impl Interp {
                 .foreign_c_library_trap(program, id)
                 .map(|_| Rets::from(vec![])),
         }
+    }
+
+    /// Set the program's `errno` to Linux's error `code`, in the numbers of `target`.
+    pub(in crate::interp) fn set_program_errno(&mut self, target: posix::PosixAbi, code: u64) {
+        let Some(libraries) = host_libraries(target) else {
+            return;
+        };
+        let host = libraries.host.errno(code);
+        let window = self.window.clone();
+
+        sandbox::guest::with_memory(self.memory, self.addresses, self.layout, || {
+            // Make the cell first, so a program that asks for it later reads the error.
+            self.foreign_host
+                .posix
+                .host_errno(libraries, window.as_ref());
+            self.foreign_host
+                .posix
+                .set_from_host_errno(libraries, host as u32);
+        });
+    }
+
+    /// What the program's clock `number` reads now; `None` when its library has no such clock.
+    pub(in crate::interp) fn program_clock(
+        &self,
+        target: posix::PosixAbi,
+        number: u64,
+    ) -> Option<Duration> {
+        let clock = host_libraries(target)?.host_clock(number)?;
+        let [seconds, nanos] = posix::time::read_clock(clock).unwrap_or_default();
+
+        Some(Duration::new(seconds as u64, nanos as u32))
     }
 
     /// The next native call starts with the program's `errno`, in the host's numbers.

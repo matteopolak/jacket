@@ -496,6 +496,51 @@ call_table! {
     WideVariable = "_wgetenv",
 }
 
+call_table! {
+    /// The synchronisation calls the thread scheduler answers (`threads/posix_sync.rs`) for a
+    /// program whose C library is not the machine's. `Accept` is an attribute setting or
+    /// release with nothing to do.
+    SyncFn:
+    SemInit = "sem_init",
+    SemDestroy = "sem_destroy",
+    SemPost = "sem_post",
+    SemWait = "sem_wait",
+    SemTryWait = "sem_trywait",
+    SemTimedWait = "sem_timedwait" | "__sem_timedwait64",
+    SemGetValue = "sem_getvalue",
+    MachCreate = "semaphore_create",
+    MachDestroy = "semaphore_destroy",
+    MachSignal = "semaphore_signal",
+    MachWait = "semaphore_wait",
+    MachTimedWait = "semaphore_timedwait",
+    MutexAttrInit = "pthread_mutexattr_init",
+    MutexAttrSetType = "pthread_mutexattr_settype",
+    MutexAttrGetType = "pthread_mutexattr_gettype",
+    CondAttrInit = "pthread_condattr_init",
+    AttrInit = "pthread_attr_init",
+    AttrSetStackSize = "pthread_attr_setstacksize",
+    AttrGetStackSize = "pthread_attr_getstacksize",
+    AttrSetDetachState = "pthread_attr_setdetachstate",
+    AttrGetDetachState = "pthread_attr_getdetachstate",
+    Accept = "pthread_attr_setguardsize"
+        | "pthread_attr_destroy"
+        | "pthread_mutexattr_destroy"
+        | "pthread_condattr_destroy"
+        | "pthread_rwlock_destroy",
+    RwInit = "pthread_rwlock_init",
+    RwReadLock = "pthread_rwlock_rdlock",
+    RwWriteLock = "pthread_rwlock_wrlock",
+    RwTryRead = "pthread_rwlock_tryrdlock",
+    RwTryWrite = "pthread_rwlock_trywrlock",
+    RwUnlock = "pthread_rwlock_unlock",
+    KeyCreate = "pthread_key_create",
+    KeyDelete = "pthread_key_delete",
+    SetSpecific = "pthread_setspecific",
+    GetSpecific = "pthread_getspecific",
+    Equal = "pthread_equal",
+    ClockNanosleep = "clock_nanosleep" | "__clock_nanosleep_time64",
+}
+
 /// The machines jaic runs on.
 const MACHINES: [Machine; 6] = {
     const fn on(os: TargetOs, cpu: TargetCpu) -> Machine {
@@ -600,7 +645,12 @@ fn reach_on(machine: Machine, program: &Program, foreign: &ir::Foreign) -> Optio
     let symbol = symbol.strip_suffix("$INODE64").unwrap_or(symbol);
     let posix_both = is_posix(target) && is_posix(machine.os);
 
-    if foreign.is_data && symbol == "mach_task_self_" && posix_both && machine.os != TargetOs::MacOS
+    let windows_answers_posix = machine.os == TargetOs::Windows && is_posix(target);
+
+    if foreign.is_data
+        && symbol == "mach_task_self_"
+        && machine.os != TargetOs::MacOS
+        && (posix_both || windows_answers_posix)
     {
         return Some(Reach::Data);
     }
@@ -610,10 +660,11 @@ fn reach_on(machine: Machine, program: &Program, foreign: &ir::Foreign) -> Optio
     }
 
     if !posix_both {
-        let answered = machine.os == TargetOs::Windows
-            && is_posix(target)
+        let answered = windows_answers_posix
             && !foreign.is_data
-            && (HostCall::from_name(symbol).is_some() || FileCall::from_name(symbol).is_some());
+            && (HostCall::from_name(symbol).is_some()
+                || FileCall::from_name(symbol).is_some()
+                || SyncFn::from_name(symbol).is_some());
 
         return Some(if answered {
             Reach::Answered
@@ -879,6 +930,26 @@ mod tests {
 
         systems.dedup();
         systems
+    }
+
+    #[test]
+    fn a_windows_host_answers_the_thread_schedulers_posix_calls() {
+        use TargetOs::{Linux, MacOS};
+
+        for symbol in [
+            "sem_init",
+            "sem_timedwait",
+            "pthread_rwlock_rdlock",
+            "pthread_key_create",
+            "pthread_getspecific",
+            "pthread_attr_init",
+            "clock_nanosleep",
+        ] {
+            assert_eq!(lacking(symbol, Linux), [], "{symbol}");
+        }
+
+        assert_eq!(lacking("semaphore_create", MacOS), []);
+        assert_eq!(lacking("semaphore_wait", MacOS), []);
     }
 
     #[test]

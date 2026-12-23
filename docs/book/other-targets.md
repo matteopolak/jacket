@@ -172,7 +172,7 @@ What your machine can answer depends on it:
 | Machine compiling | A plain `#run` for another OS can use |
 |---|---|
 | macOS, Linux | For a macOS or Linux target: files, processes, clocks, memory, locks. For Windows: files, clocks, memory, threads and environment variables. |
-| Windows | For a macOS or Linux target: files and folders, the clock and calendar, sleeping, environment variables, memory, the page size, a Linux target's processor count, threads and mutexes, and output. Not other processes or semaphores. |
+| Windows | For a macOS or Linux target: files and folders, the clock and calendar, sleeping, environment variables, memory, the page size, a Linux target's processor count, threads, mutexes, semaphores, read-write locks, thread keys, and output. Not other processes. |
 
 On Windows such code sees the drive's files as `/C:/...` (`C:/...` names them too), `chmod` can only make a file read-only, a symbolic link needs the permission Windows asks for, and two hard links to one file have different inode numbers.
 

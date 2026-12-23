@@ -32,7 +32,6 @@ impl Shared {
                 callbacks: false,
                 woke: false,
                 mutexes: Mutexes::default(),
-                #[cfg(unix)]
                 posix: super::posix_sync::PosixSync::default(),
                 cond_waiters: CondQueues::default(),
                 objects: HashMap::default(),

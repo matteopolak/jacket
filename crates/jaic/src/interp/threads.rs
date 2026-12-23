@@ -36,7 +36,6 @@
 compile_error!("native interpreter worker cancellation requires Rust panic=unwind");
 
 mod ops;
-#[cfg(unix)]
 mod posix_sync;
 mod pthread;
 mod sched;
@@ -46,8 +45,6 @@ pub(super) mod slot_tests;
 mod win32;
 mod worker;
 
-#[cfg(unix)]
-pub(super) use self::posix_sync::SyncFn;
 pub use self::sched::DEADLOCK_GRACE;
 pub(super) use self::sched::Shared;
 use self::sched::{Block, ETIMEDOUT, GThread, Worker};

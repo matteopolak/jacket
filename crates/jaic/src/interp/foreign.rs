@@ -14,6 +14,8 @@ mod reach;
 #[cfg(any(unix, windows))]
 pub(in crate::interp) use answers::HostState;
 pub use reach::Machine;
+#[cfg(any(unix, windows))]
+pub(in crate::interp) use reach::SyncFn;
 #[cfg(unix)]
 pub(in crate::interp) use reach::SystemCall;
 pub(in crate::interp) use reach::machines_without;
