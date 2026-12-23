@@ -487,6 +487,8 @@ If `playground/` is missing or incomplete, which means a broken install, `jacket
 
 ## Publishing
 
+You can publish a site under any license: the [license exception](../license.md) covers the browser compiler and the other files `jacket doc` adds, as long as you leave the compiler unmodified and keep its third-party notices.
+
 The standard library site is served by GitHub Pages at https://jacket.matteopolak.com. `.github/workflows/docs-pages.yml` builds it with `jacket doc --base-url / --version <version> --source-ref <tag> --runtime <bundle>` (a bundle it builds in the same job, so the examples are also tested in the compiler the site ships):
 
 - A release calls it from its `docs` job, which also attaches `jacket-docs-<version>.tar.gz`. The release's `pages` job deploys the site once the release is published, for the current release only.

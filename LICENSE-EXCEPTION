@@ -4,6 +4,7 @@ This exception is an additional permission under section 7 of the GNU Affero
 General Public License, version 3 ("AGPLv3"). It applies to the files in the
 `stdlib/` directory of this repository (the "Runtime
 Library"), and to any copy of them that is distributed together with jaic.
+Section 5 is a separate permission for the files of documentation sites.
 
 1. Definitions
 
@@ -32,7 +33,8 @@ Library"), and to any copy of them that is distributed together with jaic.
 
 3. What this exception does not cover
 
-   This exception does not apply to the Compiler itself, to the language
+   Except as section 5 permits for documentation sites, this exception does
+   not apply to the Compiler itself, to the language
    server, the formatter or other tools in this repository, or to the
    Runtime Library distributed on its own as source. Modified versions of
    those remain under the AGPLv3: if you distribute them, or let users
@@ -45,3 +47,19 @@ Library"), and to any copy of them that is distributed together with jaic.
    Library as source, you may keep this exception for your modifications or
    remove it. Target Programs you compile with a modified Runtime Library
    receive this permission either way.
+
+5. Documentation sites
+
+   "Site Files" means the files that `jacket doc` puts in every site it
+   makes: the browser build of jaic and of the formatter, and the site's
+   scripts, styles, icons and page templates.
+
+   You may publish and distribute Site Files as part of a site made by
+   `jacket doc`, and let people use them there, without meeting the
+   requirements of the AGPLv3 for them. The site's own content, such as your
+   documentation, code and examples, stays under terms of your choice.
+
+   This permission covers Site Files as Jacket released them. If you modify
+   the browser build, the AGPLv3 applies to your modified version. It does
+   not cover the files used apart from such a site, and notices that
+   third-party code requires must stay with the files.

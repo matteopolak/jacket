@@ -122,6 +122,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 
 #### Tools and editors
 
+- Sites made with `jacket doc` can be published under any license: `LICENSE-EXCEPTION` now covers the browser compiler inside them.
 - Default lints cost less: they no longer lex your program files a second time.
 - The editor lints far faster after each edit and keeps reusing findings from unchanged procedures.
 - Checking a program with large integer tables is faster.
