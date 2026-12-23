@@ -65,6 +65,10 @@ python tools\bench\main.py compare --baseline C:\jacket-old\jaic.exe --candidate
 - Windows cannot purge its file cache, so use `--cold-rounds 0`.
 - Windows numbers are not comparable with macOS or Linux numbers. Code: `winapi.py`, `winjob.py`, `winsandbox.py`.
 
+## Regex engine shims
+
+`tools/bench/library_compare.py` runs the library comparisons (its docstring has the commands). The native engines run the same workloads through C-ABI shims in `benchmarks/compare/regex/native` (Rust regex and its dense DFA, RE2, PCRE2, CTRE and Hyperscan), bound from `benches/native-<library>.jai`. `native/build.py` builds them: the Rust crates from `Cargo.lock`, and CTRE, RE2 (with Abseil), PCRE2 and Hyperscan (x86_64 only) from the releases pinned in `tools/test-data.toml`, built with cmake and linked into the shim, so a copy installed on the machine is never used. It stops and says what to install when a tool (git, cmake, pkg-config, ragel for Hyperscan) is missing. Each shim finds the same counts as Jacket or the run stops. They differ in what they match: RE2, CTRE and Hyperscan's `\w` and `\b` are ASCII, the Rust DFA has no captures or Unicode `\b`, and Hyperscan has no captures, so its `log_parse` is a match test. CTRE compiles its patterns with the C++ build, so it has no `compile_email`. The shims are our code and run outside the sandbox that holds the community sources; the Jacket-only workloads (`search_dates`, `search_greek`, `search_words`, `search_nocase`, `search_literal`, `capture_dates`) show `n/a` for every other column.
+
 ## Extending the harness
 
 - **New compile workload:** add it to `all_workloads()` in `workloads.py` (source, category, a `Plan` per mode). Set `compare_output` when output is deterministic and `runtime` to time the executable.

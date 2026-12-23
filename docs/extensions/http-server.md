@@ -303,7 +303,7 @@ register_handler(*app, .POST, "/example.Service/Method", dispatch, *service);
 
 The route borrows `data`, so keep it alive while the registration stands and while any handler runs. There's no way to unregister or replace a route, so register before serving. A duplicate or invalid path records an error and leaves the first route as it was, a null callback is reported before the path is checked, errors pile up in order and server startup reports them before listening. Paths are copied, and freeing the app releases the route records but not your state.
 
-`start(*app)`, inside `Io.io_run`, returns a `Server` handle you own, which `server_url` turns into an address. `stop` begins shutting down, `wait` waits for connections and internal fibers to let go of the server and keeps the handle for diagnostics, and `close(*server)` does both, frees the handle and clears the pointer, so closing again is harmless but other copies of the pointer mustn't be used. Keep the `App`, route state and TLS configurations alive until `close` returns. Close can't interrupt work that never yields, so handlers should watch for cancellation. The accept, drain and watch fibers and every HTTP/2 connection count until their last reference goes, and a change to that accounting needs tests where callbacks finish after shutdown has begun, not only a wait for the listener to close. `serve` owns and closes its handles itself.
+`start(*app)`, inside `Io.io_run`, returns a `Server` handle you own, which `server_url` turns into an address. `stop` begins shutting down, `wait` waits for connections and internal fibers to let go of the server and keeps the handle for diagnostics, and `close(*server)` does both, frees the handle and clears the pointer, so closing again is harmless but other copies of the pointer mustn't be used. Keep the `App`, route state and TLS configurations alive until `close` returns. Close can't interrupt work that never yields, so handlers should watch for cancellation. The accept, drain and watch fibers and every HTTP/2 connection count until their last reference goes. `serve` owns and closes its handles itself.
 
 ## Upgrades
 
@@ -321,17 +321,18 @@ The handler receives `(Link, pending_bytes, data)` on the connection's fiber, af
 | --- | --- | --- | --- | --- |
 | Builds on macOS | yes | yes | yes | no (epoll and Windows backends only) |
 | Typed handler parameters | path, query, JSON, form | typed `path` and `query` members | no | no |
-| Path parameters | yes | yes | no; read from the path by hand | yes |
-| Middleware | yes | authentication hooks only | yes | no |
+| Path parameters | yes | yes | regex captures | yes |
+| Middleware | yes | authentication hooks only | yes | every matching handler runs in order |
 | Streaming and chunked request bodies | yes | no | no | no |
-| Body size limit | per route | no | fixed 64 MiB | no |
-| Streaming and file responses | yes | no | no | no |
+| Body size limit | per route | no | fixed 64 MiB | the whole request fits a fixed buffer (2 KiB on Linux, 10 KiB on Windows) |
+| Streaming responses | yes | yes | no | no |
+| File responses | yes | no | no | yes, read whole |
 | Slow-client timeouts | header, body, idle | fixed 30 s | no | no |
 | HTTPS | yes ([Tls](tls.md)) | no | no | OpenSSL module |
 | WebSockets | yes ([WebSocket](websocket.md)) | no | no | yes |
 | Test client without a socket | yes | no | no | no |
 | Errors as values | yes | no | `HTTPServerError` | no |
-| Threads | schedulers | a thread per request | single-threaded | epoll threads |
+| Threads | schedulers | a request thread pool and an event loop | single-threaded | epoll threads |
 
 `benchmarks/compare/http` serves the same JSON API (`GET /items/{id}` over 1,000 items) from each server and drives it with 1, 64 and 1,024 keep-alive loopback connections in the bench sandbox. The second table is the server's resident memory at rest and with 1,024 idle connections. Compare ratios on one machine rather than absolute numbers.
 

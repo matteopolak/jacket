@@ -124,7 +124,7 @@ A `Regex_Error` has a `kind` (`.NONE`, `.SYNTAX`, `.UNSUPPORTED` for what only a
 
 `compile` takes `Regex_Options`: `case_insensitive`, `multi_line`, `dot_all`, `swap_greed`, `ignore_space`, `crlf` and `unicode`, which is on by default and makes classes and `\b` follow Unicode. The inline flags `(?imsxRU-u)` set the same things. The limits are `DEFAULT_STATE_LIMIT`, `STATIC_STATE_LIMIT` (256), `ONEPASS_STATE_LIMIT` and `MAX_NESTING` (250).
 
-A `Static` pattern's engine is built by a `#run`, so a search has nothing to set up. One whose DFA would need more than `STATIC_STATE_LIMIT` states builds it on first use instead, which large Unicode classes such as `\w` do, since freezing them would add about a second of compile time per pattern.
+A `Static` pattern's engine is built by a `#run`, so a search has nothing to set up. One whose DFA would need more than `STATIC_STATE_LIMIT` states builds it on first use instead, which large Unicode classes such as `\w` do, since freezing them would slow every compile.
 
 ## Threads
 
@@ -140,15 +140,15 @@ The parser takes Rust's syntax, with nested classes, `\p{..}`, flags and `(?<n>.
 | --- | --- | --- | --- |
 | Engine | lazy DFA, then one-pass, backtracker or Pike VM for captures | Pike VM only (RE2 port) | ECMAScript backtracker |
 | Time | linear | linear | exponential worst case |
-| Unicode classes | yes | yes | ASCII `\w` |
-| Named groups | yes, typed with `Static` | no | yes |
+| Unicode classes | yes | `\p{..}`; `\w` is ASCII | ASCII `\w` |
+| Named groups | yes, typed with `Static` | syntax only, captures by index | yes |
 | Find all, replace | yes | no | yes |
 | Split | yes | no | no |
 | Compile-time patterns | `Regex.Static` | no | no |
 | Backreferences, look-around | no | no | yes |
 | Match limits, stream input | no | no | yes |
 
-`benchmarks/compare/regex` runs the same patterns over generated ASCII text: a log parse with captures, a log filter without, email and URL extraction, and searches for names and `[a-zA-Z]+ing`, with `jacket_static` as `Regex.Static` and `jacket` as `Regex.compile`. The DFA skips to where a match can start, Uniform runs its NFA over every byte and Rematch backtracks from every start, and compiling a pattern is where the others tie or win. `benches/features.jai` in the same folder runs what only Jacket can (Unicode scripts such as `\p{Greek}`, `\b`, case-insensitive literals and typed captures) both ways.
+`benchmarks/compare/regex` runs the same patterns over generated ASCII text: a log parse with captures, a log filter without, email and URL extraction, and searches for names and `[a-zA-Z]+ing`, with `jacket_static` as `Regex.Static` and `jacket` as `Regex.compile`. The DFA skips to where a match can start, as Uniform does for a pattern that opens with a literal, while Rematch backtracks from every start; compiling a pattern is where Rematch wins. `benches/features.jai` in the same folder times Unicode scripts such as `\p{Greek}`, `\b`, case-insensitive literals and typed captures for Jacket alone, both ways.
 
 <!-- bench-results:regex -->
 | Workload | jacket_static | jacket | uniform | rematch |
@@ -164,7 +164,7 @@ The parser takes Rust's syntax, with nested classes, `\p{..}`, flags and `(?<n>.
 Time per iteration; the ratio is to jacket_static, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-02; jacket f93816aee; `library_compare.py regex --libraries jacket_static,jacket,uniform,rematch`.
 <!-- /bench-results:regex -->
 
-The native engines run the same workloads through C-ABI shims in `benchmarks/compare/regex/native` (Rust regex and its dense DFA, RE2, PCRE2, CTRE and Hyperscan), bound from `benches/native-<library>.jai`. `native/build.py` builds them: the Rust crates from `Cargo.lock`, and CTRE, RE2 (with Abseil), PCRE2 and Hyperscan (x86_64 only) from the releases pinned in `tools/test-data.toml`, built with cmake and linked into the shim, so a copy installed on the machine is never used. It stops and says what to install when a tool (git, cmake, pkg-config, ragel for Hyperscan) is missing. Each shim finds the same counts as Jacket or the run stops. They differ in what they match: RE2, CTRE and Hyperscan's `\w` and `\b` are ASCII, the Rust DFA has no captures or Unicode `\b`, and Hyperscan has no captures, so its `log_parse` is a match test. CTRE compiles its patterns with the C++ build, so it has no `compile_email`. The shims are our code and run outside the sandbox that holds the community sources; the Jacket-only workloads (`search_dates`, `search_greek`, `search_words`, `search_nocase`, `search_literal`, `capture_dates`) show `n/a` for every other column.
+The benchmark folder also has shims that run the same workloads through engines written in C, C++ and Rust ([how they are built and where they differ](../maintainers/tools/benchmarks.md#regex-engine-shims)).
 
 ## Credits
 

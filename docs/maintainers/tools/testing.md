@@ -133,6 +133,29 @@ python3 tools/stdlib/profile_tests.py --path stdlib/Extensions/Json --interp
 Arguments the tool does not know go to `jacket test`. A full run uses every core, so its case times include waiting for a CPU. `--split N` builds the N slowest golden and compile-fail cases one at a time with `jaic -timings_raw` and runs them, giving front end, codegen, link and run seconds and the function the backend took longest on (`jaic-slow-function:`). A case whose time is mostly codegen, with one function of tens of thousands of instructions, is a generated function that has grown too large: split it into procedures. Use release builds and keep cargo builds off the machine while it runs.
 
 
+## Time tests and benchmarks
+
+```sh
+jacket test --path stdlib/Extensions/Time
+jacket test --path stdlib/Extensions/Time --interp
+jailint -D warnings stdlib/Extensions/Time/module.jai
+jaifmt --check stdlib/Extensions/Time/*.jai
+jacket doc stdlib/Extensions/Time --check
+jacket bench --path stdlib/Extensions/Time
+```
+
+The tests read generated conformance fixtures and no system zone files, so they behave the same everywhere. `jacket test` builds the fixtures when `target/time-conformance` is missing, and without Python 3 or a network it stops with the command to run by hand:
+
+```sh
+python3 tools/portable/build_portable.py data
+```
+
+`tools/conformance/time/fetch.py` pins a tzdata wheel and writes offsets, abbreviations and gap and fold vectors with Python's `zoneinfo`, and `JACKET_OUTPUT_DIR` moves these fixtures along with other repository output. `tests/text-conformance.jai` checks the parsing and formatting of dates, times and date-times against the valid and invalid strings of the JSON Schema Test Suite and the examples of RFC 3339 section 5.8, pinned by `tools/conformance/time/text_suite.py`, leaving out the few cases only a table of leap seconds could decide. `benches/bench.jai` measures civil add and until, zone conversion, RFC 3339 text, cached lookup, and offset lookup with table and POSIX rules; Python's `datetime` stops at microseconds, so its parse and format numbers do less work.
+
+## Http server shutdown accounting
+
+The accept, drain and watch fibers and every HTTP/2 connection of an `Extensions/Http` server count until their last reference goes. A change to that accounting needs tests where callbacks finish after shutdown has begun, not only a wait for the listener to close.
+
 ## Stdlib target check
 
 Type-checks every stdlib module for every target, including code nothing calls (dead-code elimination would hide a type error in `#if OS == .MACOS` code). It runs `jaic -check -no_dce -os <os> -cpu <cpu>` for linux, macos, windows and android on x64 and arm64, and wasm. The first error of each failure must equal `tests/compiler/stdlib-targets.txt` exactly.

@@ -191,38 +191,21 @@ The module imports `Basic`, `String`, `File`, `Hash_Table`, `Atomics`, `Extensio
 | Instants | `Timestamp`, nanoseconds, -9999 to 9999 | none; `date_from_unix_timestamp` keeps only the day |
 | Time zones | UTC, fixed offsets, TZif files, POSIX rules, never implicit (`time_zone_system` opts in to the machine zone) | UTC or the machine's zone, through libc `localtime_r` (POSIX only) |
 | DST gap and fold | `COMPATIBLE`, `EARLIER`, `LATER`, `REJECT` | no, no zoned times |
-| Add to a date | days, weeks, months, years, with checked range | days, months, years; month end clamps; `int` amount wraps silently into `s16` year |
+| Add to a date | days, weeks, months, years, with checked range | days, months, years; month end clamps; the year is an `s16` |
 | Differences | `until`/`since` with largest and smallest unit | no, compare only (`compare` returns a subtraction, not -1/0/1) |
 | Spans | ten units, calendar-aware, relative conversions | none |
 | Rounding | `Rounding` modes and increments | none |
-| Parsing | ISO dates, times, RFC 3339, RFC 9557, ISO durations, patterns | `YYYY-MM-DD` prefix by regex, `DD.MM.YYYY`; trailing text is ignored |
+| Parsing | ISO dates, times, RFC 3339, RFC 9557, ISO durations, patterns | `YYYY-MM-DD` and `DD.MM.YY` or `DD.MM.YYYY` prefixes by regex; trailing text is ignored |
 | Formatting | canonical ISO, 20 pattern directives, English names | ISO and German `DD.MM.YYYY` |
 | Weeks | ISO week number and year, weekday, nth weekday of month | none |
 | Leap years and range | `is_leap_year`, `days_in_month`; years -9999 to 9999, checked | `is_leap_year`; `s16` year, unchecked |
-| Errors | `Time_Error` with a message and byte offset | `bool`; invalid dates assert in some paths |
+| Errors | `Time_Error` with a message and byte offset | `bool` |
 | Json | `time_json` field handler | none |
 | Basic interop | `Apollo_Time`, `Calendar_Time` | `to_apollo_time`, current date from `Calendar_Time` |
 | Allocation | calculations allocate nothing | parsing builds a compiled regex once; `string_from_date` allocates |
 | First and last day of a month or year | `first_of_month`, `last_of_month`, `first_of_year`, `last_of_year` | `end_of` |
 
-## Tests and benchmarks
-
-```sh
-jacket test --path stdlib/Extensions/Time
-jacket test --path stdlib/Extensions/Time --interp
-jailint -D warnings stdlib/Extensions/Time/module.jai
-jaifmt --check stdlib/Extensions/Time/*.jai
-jacket doc stdlib/Extensions/Time --check
-jacket bench --path stdlib/Extensions/Time
-```
-
-The tests read generated conformance fixtures and no system zone files, so they behave the same everywhere. `jacket test` builds the fixtures when `target/time-conformance` is missing, and without Python 3 or a network it stops with the command to run by hand:
-
-```sh
-python3 tools/portable/build_portable.py data
-```
-
-`tools/conformance/time/fetch.py` pins a tzdata wheel and writes offsets, abbreviations and gap and fold vectors with Python's `zoneinfo`, and `JACKET_OUTPUT_DIR` moves these fixtures along with other repository output. `tests/text-conformance.jai` checks the parsing and formatting of dates, times and date-times against the valid and invalid strings of the JSON Schema Test Suite and the examples of RFC 3339 section 5.8, pinned by `tools/conformance/time/text_suite.py`, leaving out the few cases only a table of leap seconds could decide. `benches/bench.jai` measures civil add and until, zone conversion, RFC 3339 text, cached lookup, and offset lookup with table and POSIX rules; Python's `datetime` stops at microseconds, so its parse and format numbers do less work.
+The tests read generated fixtures and no system zone files, so they behave the same everywhere ([running them](../maintainers/tools/testing.md#time-tests-and-benchmarks)).
 
 ## Credits
 
