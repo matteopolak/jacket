@@ -109,6 +109,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_action_pins.py` | Check the SHA-pinned GitHub Actions in `.github/workflows` and `.github/actions` and update them. | CI, hook, tools |
 | `check_changelog.py` | Fail when CHANGELOG.md's unreleased notes are too long to read at a glance. | CI, tools |
 | `check_ci_sources.py` | Check literal Rust includes against public checkout inputs before compiling. | tools |
+| `check_committed_binaries.py` | Fail when a tracked or staged file is a compiled program, object or static library that is not a fixture kept on | tools |
 | `check_dependency_age.py` | Fail closed for every registry dependency, including existing lock entries. | CI, tools |
 | `check_diagnostics_covered.py` | Fail when a compiler diagnostic code has no test that expects it. | CI, tools |
 | `check_extension_programs.py` | Compile the programs on the extension pages and compare what they print with what the pages say. | tools |

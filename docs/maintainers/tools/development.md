@@ -13,7 +13,7 @@ Each dev command has one name, and CI's format and lint steps call the same reci
 | `lint` | `jailint -D warnings` on Jai; clippy on Rust (`--fix`, `--lang`, `--staged`) |
 | `check` | `fmt --check`, `lint`, `editor`, `nvim-test --unit` (fails without nvim 0.11+) |
 | `test` | `cargo nextest run --profile ci` (needs cargo-nextest) plus doctests and the `tools/` unittests (`--suite cargo\|tools\|all`, `--crate`, `--partition slice:K/N`) |
-| `repo-checks` | CI's text checks: source style, repo paths, CI sources, stdlib docs, and `format-free` (a format module under `stdlib/Extensions`, one that defines `free_<module>`, declares no public `free` overload), and `foreign-declarations` (no `.jai` under `stdlib` but a generated binding declares a foreign symbol) |
+| `repo-checks` | CI's text checks: source style, repo paths, CI sources, stdlib docs, and `format-free` (a format module under `stdlib/Extensions`, one that defines `free_<module>`, declares no public `free` overload), and `foreign-declarations` (no `.jai` under `stdlib` but a generated binding declares a foreign symbol), and `binaries` (no compiled program, object or static library is tracked or staged, but the fixtures listed in `tools/ci/check_committed_binaries.py`) |
 | `hooks` | Points `core.hooksPath` at `.githooks` |
 | `bump-version X.Y.Z` | The version step of [releases](releases.md) |
 | `docs` | Builds the stdlib docs site into `target/doc-site` (`--wasm` for working Run buttons, `--serve --port N` to serve it like GitHub Pages, `--no-test-examples` to skip running the examples) |
