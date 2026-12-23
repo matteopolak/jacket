@@ -39,6 +39,10 @@ main :: () {
     assert(!contains(queue, "busy ::"), "two functions that send one message are one method");
     assert(contains(queue, "nsobject: NSObject"), "a class inherits from the root class");
 
+    assert(contains(text, "// The C++ class has these methods too, which do more than send a message:\n//\n// - `wait(int)`\nGPUQueue :: struct"), "a method that sends no message by itself is named");
+    assert(contains(text, "- `setLabel(const char *)`\nGPUResource :: struct"), "so is an overload that calls another");
+    assert(!contains(text, "- `busy()`") && !contains(text, "~Queue") && !contains(text, "- `alloc()`"), "only methods that are missing are named");
+
     resource := declaration_of(text, "GPUResource");
 
     assert(contains(resource, "label :: (self: *void) -> *u8"), "a method of a protocol takes any object");

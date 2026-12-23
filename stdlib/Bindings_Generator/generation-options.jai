@@ -56,9 +56,9 @@ Generate_Bindings_Options :: struct #type_info_none {
     namespace_prefixes: [..][2] string;
     // Reads C++ classes that wrap Objective-C objects, whose last base class is `objc_object`, as the Objective-C classes
     // and protocols they stand for. A method that only sends a message is written as `objective_c` headers' methods are,
-    // named for its selector, and the class's other functions are left out. The headers name a selector with a variable
-    // set to `sel_registerName(...)`, and a class with one set to `objc_lookUpClass(...)`; a wrapper of a name they do not
-    // look up is a protocol, whose methods take any object.
+    // named for its selector, and the class's other functions are left out and named in its comment. The headers name a
+    // selector with a variable set to `sel_registerName(...)`, and a class with one set to `objc_lookUpClass(...)`; a
+    // wrapper of a name they do not look up is a protocol, whose methods take any object.
     //
     // ```jai,only(linux, macos, windows) no_run
     // options: Generate_Bindings_Options;

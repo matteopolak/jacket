@@ -207,29 +207,26 @@ gm_is_objc_class_name :: (generator: *Generator, name: string) -> bool {
     return array_find(generator.objc_class_names, name);
 }
 
-// What a method of a wrapper class does when it only sends one message with its own parameters: the selector, and the
-// class the message goes to, which is "" when it goes to the object itself. The selector is "" for any other method. A
-// method that only calls another one of the object, as `init()` calls `Object::init<T>()`, sends what that one sends.
-gm_sent_message :: (method: CXCursor, depth := 0) -> selector: string, class_name: string {
-    if depth > 8 || (method.kind != .CXXMethod && method.kind != .FunctionTemplate) return "", "";
+// The call that is all `method` does, and its parameters; a null cursor when it does anything else.
+gm_only_call :: (method: CXCursor) -> call: CXCursor, parameters: [..] CXCursor {
+    none := clang_getNullCursor();
+    parameters: [..] CXCursor;
 
     definition := clang_getCursorDefinition(method);
-    if clang_Cursor_isNull(definition) != 0 return "", "";
+
+    if clang_Cursor_isNull(definition) != 0 return none, parameters;
 
     parts := native_children(definition);
 
     defer array_free(parts);
-    if !parts.count || parts[parts.count - 1].kind != .CompoundStmt return "", "";
+    if !parts.count || parts[parts.count - 1].kind != .CompoundStmt return none, parameters;
 
-    parameters: [..] CXCursor;
-
-    defer array_free(parameters);
     for part: parts if part.kind == .ParmDecl array_add(*parameters, part);
 
     statements := native_children(parts[parts.count - 1]);
 
     defer array_free(statements);
-    if statements.count != 1 return "", "";
+    if statements.count != 1 return none, parameters;
 
     call := statements[0];
 
@@ -237,11 +234,38 @@ gm_sent_message :: (method: CXCursor, depth := 0) -> selector: string, class_nam
         returned := native_children(call);
 
         defer array_free(returned);
-        if returned.count != 1 return "", "";
+        if returned.count != 1 return none, parameters;
         call = returned[0];
     }
 
     call = gm_inner_expression(call);
+
+    return ifx call.kind == .CallExpr then call else none, parameters;
+}
+
+// Whether `method` only calls the method of the same name of a class it inherits from, as `alloc()` calls
+// `Object::alloc<T>("T")`.
+gm_only_calls_inherited :: (method: CXCursor) -> bool {
+    call, parameters := gm_only_call(method);
+
+    defer array_free(parameters);
+    if call.kind != .CallExpr return false;
+
+    callee := clang_getCursorReferenced(call);
+    if callee.kind != .CXXMethod || gm_cursor_name(callee) != gm_cursor_name(method) return false;
+
+    return clang_equalCursors(clang_getCursorSemanticParent(callee), clang_getCursorSemanticParent(method)) == 0;
+}
+
+// What a method of a wrapper class does when it only sends one message with its own parameters: the selector, and the
+// class the message goes to, which is "" when it goes to the object itself. The selector is "" for any other method. A
+// method that only calls another one of the object, as `init()` calls `Object::init<T>()`, sends what that one sends.
+gm_sent_message :: (method: CXCursor, depth := 0) -> selector: string, class_name: string {
+    if depth > 8 || (method.kind != .CXXMethod && method.kind != .FunctionTemplate) return "", "";
+
+    call, parameters := gm_only_call(method);
+
+    defer array_free(parameters);
     if call.kind != .CallExpr return "", "";
 
     count := clang_Cursor_getNumArguments(call);
@@ -385,8 +409,26 @@ gm_build_named_class :: (cur: CXCursor) {
     if declaration gm_append_scope_member(gm_current_session(), *(cast(*Namespace) namespace).declarations, declaration);
 }
 
+// Names `methods`, the C++ methods of `record` that it does not have, at the end of its comment.
+gm_note_left_out :: (record: *Struct, methods: [] string) {
+    if !methods.count return;
+
+    builder: String_Builder;
+
+    defer free_buffers(*builder);
+    if record.comment.text print_to_builder(*builder, "%\n//\n", record.comment.text);
+
+    append(*builder, "// The C++ class has these methods too, which do more than send a message:");
+    for methods print_to_builder(*builder, "\n// - `%`", it);
+
+    text := builder_to_string(*builder);
+
+    defer free(text);
+    record.comment.text = Generator_Session.copy_text(gm_current_session(), text);
+}
+
 // Fills `record`, the Objective-C class or protocol that the C++ class `cur` stands for: what it inherits from and the
-// methods that send a message. The rest of a wrapper class is C++ that calls those.
+// methods that send a message. The rest of a wrapper class is C++ that calls those, which its comment names.
 gm_build_message_wrapper :: (record: *Struct, cur: CXCursor) {
     session := gm_current_session();
 
@@ -396,10 +438,21 @@ gm_build_message_wrapper :: (record: *Struct, cur: CXCursor) {
 
     defer array_free(children);
 
+    left_out: [..] string;
+
+    defer array_free(left_out);
+
     for child: children {
         gm_build_named_class(child);
 
         selector, class_name := gm_sent_message(child);
+        if !selector && (child.kind == .CXXMethod || child.kind == .FunctionTemplate) && !gm_only_calls_inherited(child) {
+            display := clang_getCursorDisplayName(child);
+
+            defer clang_disposeString(display);
+            array_add(*left_out, Generator_Session.copy_text(session, to_string(clang_getCString(display))));
+        }
+
         if !selector || (class_name && class_name != record.name) continue;
 
         is_class_method := class_name.count > 0;
@@ -419,6 +472,8 @@ gm_build_message_wrapper :: (record: *Struct, cur: CXCursor) {
         gm_make_objc_method(record, method, selector, is_class_method);
         Generator_Session.append_owned(session, *record.declarations, cast(*Declaration) method);
     }
+
+    gm_note_left_out(record, left_out);
 }
 
 // The typedef whose name an unnamed enum has, as in `using Usage = unsigned long; enum : Usage { ... };`: the one that is

@@ -15,6 +15,7 @@ Class s_kGPUQueue = objc_lookUpClass("GPUQueue");
 Class s_kGPULayer = objc_lookUpClass("GPULayer");
 Class s_kGPUNote = objc_lookUpClass("GPUNote");
 SEL s_kshared = sel_registerName("shared");
+SEL s_kalloc = sel_registerName("alloc");
 SEL s_kinit = sel_registerName("init");
 SEL s_kscreen = sel_registerName("screen");
 SEL s_klabel = sel_registerName("label");
@@ -35,6 +36,10 @@ public:
     Self *init() {
         return sendMessage<Self *>(this, Private::s_kinit);
     }
+    template <class Self>
+    static Self *alloc(const char *name) {
+        return sendMessage<Self *>(objc_lookUpClass(name), Private::s_kalloc);
+    }
 };
 }
 
@@ -54,9 +59,12 @@ public:
 class Queue : public NS::Referencing<Queue> {
 public:
     static Queue *shared();
+    static Queue *alloc();
     Queue *init();
     bool isBusy() const;
     bool busy() const;
+    void wait(int count) const;
+    ~Queue();
 };
 
 class Layer : public NS::Referencing<Layer> {
@@ -80,6 +88,9 @@ inline bool GPU::Resource::isBusy() const {
 inline GPU::Queue *GPU::Queue::shared() {
     return Object::sendMessage<GPU::Queue *>(Private::s_kGPUQueue, Private::s_kshared);
 }
+inline GPU::Queue *GPU::Queue::alloc() {
+    return NS::Object::alloc<GPU::Queue>("GPUQueue");
+}
 inline GPU::Queue *GPU::Queue::init() {
     return NS::Object::init<GPU::Queue>();
 }
@@ -88,6 +99,9 @@ inline bool GPU::Queue::isBusy() const {
 }
 inline bool GPU::Queue::busy() const {
     return Object::sendMessage<bool>(this, Private::s_kisBusy);
+}
+inline void GPU::Queue::wait(int count) const {
+    while (count-- > 0) isBusy();
 }
 inline GPU::Screen *GPU::Layer::screen() const {
     return Object::sendMessage<Screen *>(this, Private::s_kscreen);
