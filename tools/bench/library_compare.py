@@ -27,13 +27,13 @@ The results table on each page sits between two markers, named after the compari
 ...generated table and caption...
 <!-- /bench-results:json -->
 ```
-`--update-docs` needs `--runs 10` or more, rewrites what is between them when every benchmark succeeded in every run, and leaves the rest of the page byte-identical. A run without it touches no docs. The runner finds the page by its opening marker and stops with an error when the marker is missing, appears twice, or the closing marker is missing or comes first. A cell is a ratio to the first library, taken inside each run: the median over the runs, then the lowest and highest. The pages hold no times. Run on an idle machine, and first compare the same build with itself (two `--runs 10` of `--libraries jacket`, then the ratios of the two `--json` files) to see how far a ratio moves by chance. The caption under the table gives the machine and OS, the date, the jacket commit (`+changes` when files outside `docs/` had uncommitted edits) and the command. The docs table leaves out the 95% intervals that `--out` keeps.
+`--update-docs` needs `--runs 10` or more, rewrites what is between them when every benchmark succeeded in every run, and leaves the rest of the page byte-identical. A run without it touches no docs. The runner finds the page by its opening marker and stops with an error when the marker is missing, appears twice, or the closing marker is missing or comes first. A cell is a ratio to the first library, taken inside each run: the median over the runs, then the lowest and highest. The pages hold no times. A workload that only the first library and its variants (`jacket_static` for `jacket`) have is left out when other libraries run too. Run on an idle machine, and first compare the same build with itself (two `--runs 10` of `--libraries jacket`, then the ratios of the two `--json` files) to see how far a ratio moves by chance. The caption under the table gives the machine and OS, the date, the jacket commit (`+changes` when files outside `docs/` had uncommitted edits) and the command. The docs table leaves out the 95% intervals that `--out` keeps.
 
 The commands that fill every page:
 
 ```sh
 python3 tools/bench/library_compare.py json --libraries jacket,borrow,jaison,contiguous --runs 10 --update-docs
-python3 tools/bench/library_compare.py regex --libraries jacket_static,jacket,uniform,rematch,rust,rust_dfa,re2,pcre2,ctre,hyperscan --runs 10 --update-docs
+python3 tools/bench/library_compare.py regex --libraries jacket,jacket_static,uniform,rematch,rust,rust_dfa,re2,pcre2,ctre,hyperscan --runs 10 --update-docs
 python3 tools/bench/library_compare.py hash-map --libraries hash_map,hash_table --per-item --runs 10 --update-docs
 python3 tools/bench/library_compare.py csv --libraries jacket,jacket_borrow,jaicsv --runs 10 --update-docs
 python3 tools/bench/library_compare.py protobuf --libraries jacket,borrow,unchecked,jai_protobuf --runs 10 --update-docs
@@ -348,7 +348,9 @@ def rows_of(document: dict) -> dict[str, dict[str, dict]]:
 def ratio_table(documents: list[dict], libraries: list[str], per_item: bool = False) -> str:
     """Each library's time as a ratio to the first library's in the same run: the median over the runs, then the
     lowest and highest. It holds no times, so it says nothing about the machine's speed. `n/a` where the library
-    or the first library has no result for the workload.
+    or the first library has no result for the workload. A variant of the first library is one named after it
+    (`jacket_static`); when others run too, a workload that none of them has is left out, as its row compares
+    nothing with them.
 
         ratio_table(documents, ['jacket', 'uniform'])   # '| log_parse | 1x | 12.5x (12.1 to 13) |'
     """
@@ -358,7 +360,10 @@ def ratio_table(documents: list[dict], libraries: list[str], per_item: bool = Fa
         return result['time_ns']['estimate'] / (per_item and result.get('items_per_iteration') or 1)
 
     lines = ['| Workload | ' + ' | '.join(libraries) + ' |', '| --- |' + ' --- |' * len(libraries)]
+    others = [name for name in libraries[1:] if not name.startswith(libraries[0] + '_')]
     for workload in runs[0]:
+        if others and not any(name in row[workload] for row in runs for name in others):
+            continue
         cells = []
         for library in libraries:
             ratios = [time(row[workload][library]) / time(row[workload][libraries[0]])

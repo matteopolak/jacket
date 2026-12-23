@@ -32,6 +32,22 @@ class LibpqDirectoryTests(unittest.TestCase):
 
 
 class LibraryCompareTests(unittest.TestCase):
+    def test_a_row_only_the_first_library_has_is_left_out_of_a_comparison_with_others(self):
+        document = {'results': [result('parse__jacket', 100.0), result('parse__rust', 50.0),
+                                result('own__jacket', 100.0), result('own__jacket_static', 90.0)]}
+
+        text = library_compare.ratio_table([document], ['jacket', 'jacket_static', 'rust'])
+
+        self.assertIn('| parse |', text)
+        self.assertNotIn('| own |', text)
+
+    def test_every_row_stays_when_only_variants_of_the_first_library_run(self):
+        document = {'results': [result('own__jacket', 100.0), result('own__jacket_static', 90.0)]}
+
+        text = library_compare.ratio_table([document], ['jacket', 'jacket_static'])
+
+        self.assertIn('| own |', text)
+
     def test_scaled_picks_a_unit(self):
         self.assertEqual(scaled(12.0), '12 ns')
         self.assertEqual(scaled(2500.0), '2.5 us')

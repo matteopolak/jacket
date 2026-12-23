@@ -151,17 +151,17 @@ The parser takes Rust's syntax, with nested classes, `\p{..}`, flags and `(?<n>.
 `benchmarks/compare/regex` runs the same patterns over generated ASCII text: a log parse with captures, a log filter without, email and URL extraction, and searches for names and `[a-zA-Z]+ing`, with `jacket_static` as `Regex.Static` and `jacket` as `Regex.compile`. The DFA skips to where a match can start, as Uniform does for a pattern that opens with a literal, while Rematch backtracks from every start; compiling a pattern is where Rematch wins. `benches/features.jai` in the same folder times Unicode scripts such as `\p{Greek}`, `\b`, case-insensitive literals and typed captures for Jacket alone, both ways.
 
 <!-- bench-results:regex -->
-| Workload | jacket_static | jacket | uniform | rematch |
-| --- | --- | --- | --- | --- |
-| log_parse | 10.7 ms | 10.3 ms 0.96x | 139 ms 13.00x | 46.8 ms 4.37x |
-| log_filter | 1.28 ms | 1.25 ms 0.98x | 11.1 ms 8.67x | 58.3 ms 45.65x |
-| extract_emails | 393 us | 390 us 0.99x | 127 ms 323.59x | 97.7 ms 248.76x |
-| extract_urls | 416 us | 402 us 0.97x | 10.9 ms 26.24x | 18.7 ms 45.02x |
-| search_names | 740 us | 744 us 1.01x | 75.2 ms 101.59x | 268 ms 362.24x |
-| search_ing | 1.11 ms | 1.17 ms 1.05x | 57.4 ms 51.70x | 86.4 ms 77.74x |
-| compile_email | n/a | 5.81 us | 6.87 us | 345 ns |
+| Workload | jacket | jacket_static | uniform | rematch | rust | rust_dfa | re2 | pcre2 | ctre | hyperscan |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| log_parse | 1x | 0.846x (0.784 to 0.943) | 11.4x (10.3 to 11.9) | 4.51x (4.19 to 6.5) | 0.345x (0.313 to 0.478) | 0.195x (0.173 to 0.199) | 1.23x (1.12 to 1.44) | 0.222x (0.192 to 0.355) | 4.57x (4.04 to 5.04) | 0.479x (0.431 to 0.65) |
+| log_filter | 1x | 1.02x (0.796 to 1.15) | 7.56x (5.69 to 7.79) | 48.3x (45.8 to 50.5) | 0.543x (0.406 to 0.59) | 0.68x (0.466 to 0.689) | 0.887x (0.624 to 0.999) | 0.331x (0.246 to 0.385) | 3.33x (2.49 to 3.6) | 0.786x (0.685 to 1.04) |
+| extract_emails | 1x | 0.996x (0.987 to 1.02) | 203x (199 to 269) | 174x (171 to 249) | 0.303x (0.292 to 0.464) | 1.87x (1.82 to 1.9) | 1.88x (1.79 to 1.93) | 3.35x (3.24 to 4.63) | 9.13x (8.69 to 9.39) | 5.58x (5.2 to 6.42) |
+| extract_urls | 1x | 1x (0.922 to 1.03) | 20.1x (19.9 to 24.1) | 40.6x (35.4 to 48) | 0.366x (0.326 to 0.386) | 1.34x (1.22 to 1.36) | 1.08x (0.971 to 1.48) | 0.286x (0.254 to 0.453) | 3.85x (3.43 to 3.9) | 1.58x (1.44 to 1.77) |
+| search_names | 1x | 0.999x (0.909 to 1.11) | 48x (40.5 to 52.9) | 212x (197 to 278) | 0.125x (0.112 to 0.137) | 0.722x (0.596 to 0.801) | 0.822x (0.628 to 1.08) | 0.751x (0.68 to 0.812) | 1.18x (0.943 to 1.34) | 0.128x (0.0984 to 0.139) |
+| search_ing | 1x | 1x (0.964 to 1.03) | 35.9x (35 to 41.6) | 58.3x (56.6 to 71.8) | 0.802x (0.773 to 0.865) | 0.766x (0.745 to 0.775) | 1.03x (1 to 1.11) | 1.19x (1.17 to 1.23) | 4.1x (3.89 to 4.24) | 0.376x (0.362 to 0.45) |
+| compile_email | 1x | n/a | 0.816x (0.718 to 0.851) | 0.0444x (0.0375 to 0.0457) | 4.5x (3.78 to 4.91) | 2.18x (1.99 to 2.44) | 0.399x (0.345 to 0.648) | 0.528x (0.455 to 0.576) | n/a | 25.1x (21.6 to 26.4) |
 
-Time per iteration; the ratio is to jacket_static, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-02; jacket f93816aee; `library_compare.py regex --libraries jacket_static,jacket,uniform,rematch`.
+Time as a ratio to jacket, lower is faster: the median of 10 runs, then the lowest and highest. x86_64, Linux 6.18.44-fc-v5705; 2026-12-23; jacket 98997aae0; `library_compare.py regex --libraries jacket,jacket_static,uniform,rematch,rust,rust_dfa,re2,pcre2,ctre,hyperscan --runs 10`.
 <!-- /bench-results:regex -->
 
 The benchmark folder also has shims that run the same workloads through engines written in C, C++ and Rust ([how they are built and where they differ](../maintainers/tools/benchmarks.md#regex-engine-shims)).
