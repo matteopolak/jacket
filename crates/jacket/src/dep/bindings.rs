@@ -14,6 +14,7 @@ use jaic::target::Target;
 use super::adopt::fresh_seed;
 use super::commands::{AddOptions, Gate, Pin, accept_newest, say, show};
 use super::spec::{At, RepoUrl, Source, Spec};
+use super::types::CommitId;
 use super::version::{Range, Tagged, Version, parse_range};
 use super::{Ctx, DepError, Project, Result, manifest, reach};
 use crate::recipe::{self, Cache, Recipe, Tools};
@@ -94,7 +95,7 @@ fn repository(recipe: &Recipe) -> Result<RepoUrl> {
     Ok(Source::parse(repository).map_err(DepError::new)?.url())
 }
 
-/// The upstream releases of `recipe`'s library, newest first.
+/// The upstream releases of `recipe`'s library and the commits it lists as versions, newest first.
 fn upstream(ctx: &Ctx, recipe: &Recipe) -> Result<Vec<Tagged>> {
     let mut found: Vec<Tagged> = ctx
         .git
@@ -111,6 +112,13 @@ fn upstream(ctx: &Ctx, recipe: &Recipe) -> Result<Vec<Tagged>> {
         })
         .collect();
 
+    found.extend(recipe.commits().filter_map(|(version, commit)| {
+        Some(Tagged {
+            version: recipe.parse_version(version)?,
+            tag: version.to_string(),
+            commit: CommitId::parse(commit).ok()?,
+        })
+    }));
     found.sort_by(|a, b| b.version.cmp(&a.version));
     Ok(found)
 }

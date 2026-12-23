@@ -52,6 +52,8 @@ pub struct Pin {
     pub url: String,
     /// Replaces `source.root`.
     pub root: String,
+    /// The commit of a version that no tag names; its version ends in `-` and the commit's start.
+    pub commit: String,
 }
 
 /// `[sources.<name>]`: another pinned archive, a header dependency or more to build. The recipe's

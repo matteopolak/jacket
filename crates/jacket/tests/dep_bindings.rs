@@ -262,6 +262,34 @@ fn a_tested_version_is_recorded_without_a_download() {
     assert!(!run.err.contains("tested"), "{}", run.err);
 }
 
+/// A recipe can list a commit that no tag names. Only a range that names it chooses it.
+#[test]
+fn a_listed_commit_is_a_version_that_no_other_range_chooses() {
+    let world = World::new();
+    let file = world.recipes.join("small.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let commit = "67a14bf4845963b35b67f857234ab3baf62260d9";
+    let hash = "b".repeat(64);
+    let entry = format!(
+        "\"1.1.1-67a14bf4\" = {{ commit = \"{commit}\", sha256 = \"{hash}\" }}\n\n[bindings]"
+    );
+
+    std::fs::write(&file, text.replace("\n[bindings]", &entry)).unwrap();
+    ok(&world.jacket(&["dep", "add", "small@^1"]));
+
+    let toml = world.project.toml();
+
+    assert!(toml.contains("resolved = \"1.1.0\""), "{toml}");
+    ok(&world.jacket(&["dep", "remove", "small"]));
+    ok(&world.jacket(&["dep", "add", "small@1.1.1-67a14bf4"]));
+
+    let toml = world.project.toml();
+
+    assert!(toml.contains("resolved = \"1.1.1-67a14bf4\""), "{toml}");
+    assert!(toml.contains(&hash), "{toml}");
+    ok(&world.jacket(&["dep", "check"]));
+}
+
 #[test]
 fn an_entry_with_no_version_is_the_shipped_one_and_asks_nothing() {
     let world = World::new();

@@ -46,6 +46,8 @@ use serde::{Deserialize, Serialize};
 pub(crate) use target::{host, system_of};
 use toml::{Table, Value};
 
+use crate::dep::types::CommitId;
+
 /// A shipped recipe: its name, its text and the helper files beside it, as (name, text).
 type Shipped = (
     &'static str,
@@ -479,7 +481,8 @@ impl Recipe {
         self.file.source.get("repository").and_then(Value::as_str)
     }
 
-    /// The version the upstream tag `tag` releases; `None` for a tag that is not a release.
+    /// The version the upstream tag `tag` releases; `None` for a tag that is not a release. A
+    /// version of [`Recipe::commits`], which has no tag, stands for its own.
     ///
     /// ```
     /// use jacket_dep::recipe::Recipe;
@@ -491,6 +494,10 @@ impl Recipe {
     /// ```
     #[must_use]
     pub fn version_of_tag(&self, tag: &str) -> Option<String> {
+        if self.commits().any(|(version, _)| version == tag) {
+            return Some(tag.to_string());
+        }
+
         let system = System::host();
 
         std::iter::once(None)
@@ -575,6 +582,14 @@ impl Recipe {
             .map(|(version, pin)| (version.as_str(), pin.sha256.as_str()))
     }
 
+    /// The versions that are commits no tag names, with the commit.
+    pub fn commits(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.pins
+            .iter()
+            .filter(|(_, pin)| !pin.commit.is_empty())
+            .map(|(version, pin)| (version.as_str(), pin.commit.as_str()))
+    }
+
     /// The options of `version`, spelled as upstream writes it, on `system`: the recipe's own,
     /// replaced by each `[[when]]` whose range holds the version, then extended by the system's
     /// tables.
@@ -582,8 +597,13 @@ impl Recipe {
         let name = &self.name;
         let plain = |e: String| format!("recipe `{name}`: {e}");
         let scheme = self.scheme().map_err(plain)?;
+        // A range leaves pre-releases out, but a listed commit has what its next patch will have.
+        let release = match version.split_once('-') {
+            Some((next, _)) if self.commits().any(|(listed, _)| listed == version) => next,
+            _ => version,
+        };
         let parsed = self
-            .parse_version(version)
+            .parse_version(release)
             .ok_or_else(|| plain(format!("`{version}` is not a {} version", scheme.name())))?;
         let mut matching = Vec::new();
 
@@ -926,6 +946,21 @@ fn pins(name: &str, versions: &Table) -> Result<BTreeMap<String, Pin>, String> {
 
         if !is_sha256(&pin.sha256) {
             return Err(plain("`sha256` is not 64 hexadecimal digits".into()));
+        }
+
+        if !pin.commit.is_empty() {
+            CommitId::parse(&pin.commit).map_err(|e| plain(format!("`commit`: {e}")))?;
+
+            let named = version
+                .split_once('-')
+                .is_some_and(|(_, start)| start.len() >= 7 && pin.commit.starts_with(start));
+
+            if !named {
+                return Err(plain(
+                    "a version with a `commit` must end in `-` and the first 7 or more digits of it"
+                        .into(),
+                ));
+            }
         }
 
         pins.insert(version.clone(), pin);

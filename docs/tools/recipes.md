@@ -134,6 +134,14 @@ Some projects' archive addresses cannot be written from the version, as SQLite's
 
 Every listed version needs a `url` and a `root`, from its entry or from `source`. With no `source.url`, only the listed versions can be used.
 
+A commit that no tag names can be a version too, when a release lacks something the library needs. Give it a `commit`, and name it as a pre-release of the next patch, ending in the start of the commit:
+
+```toml
+"1.3.1-67a14bf4" = { commit = "67a14bf4845963b35b67f857234ab3baf62260d9", sha256 = "…", url = "…", root = "…" }
+```
+
+It sorts after `1.3` and before `1.3.1`. A project gets it by that name or as the default version; a range such as `^1.3` never chooses it. The range of a `[[when]]` table reads it as `1.3.1`.
+
 ### More than one source
 
 A library may need another project's headers, or code of another project built into it. Each `[sources.<name>]` is one more pinned archive, and `@<name>/…` is a path in it, in `bindings.headers`, `includes`, `system-includes` and `record-constants`, and in `build.units` and `include`. A CMake build reads its folder as `JACKET_SOURCE_<name>`.

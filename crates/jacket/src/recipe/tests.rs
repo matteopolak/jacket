@@ -966,6 +966,55 @@ fn a_mistake_in_a_version_is_an_error_naming_it() {
 }
 
 #[test]
+fn a_commit_that_its_version_does_not_name_is_an_error() {
+    let hash = "a".repeat(64);
+    let commit = "67a14bf4845963b35b67f857234ab3baf62260d9";
+    let with = |version: &str, commit: &str| {
+        parse(&format!(
+            "{SMALL}\n[versions]\n\"{version}\" = {{ commit = \"{commit}\", sha256 = \"{hash}\" }}\n"
+        ))
+    };
+    let recipe = with("1.0.1-67a14bf4", commit).unwrap();
+
+    assert_eq!(
+        recipe.commits().collect::<Vec<_>>(),
+        [("1.0.1-67a14bf4", commit)]
+    );
+
+    // `[[when]]` ranges leave pre-releases out, and this is the 1.0.1 to come.
+    let text = format!(
+        "{SMALL}\n[versions]\n\"1.0.1-67a14bf4\" = {{ commit = \"{commit}\", sha256 = \"{hash}\" }}\n\
+         [[when]]\nversions = \">=1.0.1\"\nbindings.library = \"libnew\"\n"
+    );
+    let resolved = parse(&text)
+        .unwrap()
+        .resolve("1.0.1-67a14bf4", System::host())
+        .unwrap();
+
+    assert_eq!(resolved.bindings.library, "libnew");
+
+    for (version, commit, said) in [
+        ("1.0.1", commit, "end in `-` and the first 7 or more digits"),
+        (
+            "1.0.1-67a14b",
+            commit,
+            "end in `-` and the first 7 or more digits",
+        ),
+        (
+            "1.0.1-67a14bf5",
+            commit,
+            "end in `-` and the first 7 or more digits",
+        ),
+        ("1.0.1-67a14bf4", "67a14bf4", "is not a full commit id"),
+    ] {
+        let error = with(version, commit).unwrap_err();
+
+        assert!(error.contains(&format!("version {version}")), "{error}");
+        assert!(error.contains(said), "{error}");
+    }
+}
+
+#[test]
 fn a_recipe_reaches_into_its_other_sources() {
     let hash = "a".repeat(64);
     let text = SMALL.replace(

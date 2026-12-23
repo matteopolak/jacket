@@ -205,16 +205,20 @@ def relative(path: Path, tree: Path, others: dict[str, Path]) -> str:
 
 
 def in_range(version: str, wanted: str) -> bool:
-    """Whether `version` is in a `[[when]]` range: comparisons that must all hold.
+    """Whether `version` is in a `[[when]]` range: comparisons that must all hold. A commit counts as the release
+    before its `-`.
 
     >>> in_range("1.8.3", "<1.9"), in_range("3.5.0", ">=3.2, <3.5"), in_range("13", "=13.3")
     (True, False, False)
+    >>> in_range("1.3.1-67a14bf4", ">=1.3.1"), in_range("1.3.1-67a14bf4", "<1.3.1")
+    (True, False)
     """
     def numbers(text: str) -> list[int]:
         parts = [int(part) for part in text.split(".")]
         return parts + [0] * (4 - len(parts))
 
     compare = {"<": operator.lt, "<=": operator.le, "=": operator.eq, ">=": operator.ge, ">": operator.gt}
+    version = version.partition("-")[0]
     for part in wanted.split(","):
         mark, limit = re.fullmatch(r"\s*(<=|>=|<|>|=)\s*([\d.]+)\s*", part).groups()
         if not compare[mark](numbers(version), numbers(limit)):
