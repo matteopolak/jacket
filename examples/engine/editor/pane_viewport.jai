@@ -25,6 +25,8 @@ destroy_viewport_renderer :: (ed: *Editor) {
     if ed.viewport_view set(ed.viewport_view, cast(WGPUTextureView) null);
 
     if ed.renderer {
+        // Their callbacks write to `viewport_frames`.
+        webgpu_frames_drain(*ed.viewport_frames, ed.renderer.gpu.instance);
         release(*ed.viewport_target);
         release(*ed.retired_target);
         destroy_renderer(ed.renderer);
@@ -95,6 +97,11 @@ REFINE_AFTER_SECONDS :: 0.5;
 render_viewport :: (ed: *Editor) {
     if !ed.renderer return;
 
+    // With as many frames as may be still on the GPU, this one is left for a later tick: queued
+    // behind them it would only make input wait longer.
+    webgpu_frames_update(*ed.viewport_frames, ed.renderer.gpu.instance);
+    if !webgpu_frames_have_room(*ed.viewport_frames) return;
+
     // The previous frame's old target is safe to free now.
     release(*ed.retired_target);
 
@@ -117,6 +124,8 @@ render_viewport :: (ed: *Editor) {
     view.ui_origin = viewport_ui_origin(ed);
     view.ui_width = viewport_ui_width(ed);
     render_view(ed.renderer, ed.game, ed.viewport_target, view);
+
+    if ed.renderer.stats.frames != drawn webgpu_frame_submitted(*ed.viewport_frames, ed.renderer.gpu.queue);
 
     // A reused frame left the texture as it was: the window has nothing new to show.
     if ed.viewport_node && ed.renderer.stats.frames != drawn refresh_gpu_view(ed.viewport_node);

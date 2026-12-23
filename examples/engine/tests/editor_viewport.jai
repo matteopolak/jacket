@@ -6,6 +6,7 @@
 #import "Extensions/Linear";
 #import "Extensions/Testing";
 #import "Extensions/UI";
+#import "Extensions/WebGPU";
 #import,dir "../modules/Engine_Math";
 #import,dir "../modules/Engine";
 #import,dir "../editor";
@@ -316,3 +317,46 @@ viewport_marquee_and_orientation_widget :: (t: *Test) {
     viewport_input(ed, .{ kind = .DOWN, button = .LEFT, x = label.x, y = label.y });
     expect(ed.camera.orthographic);
 } @test
+
+// Frames queued on a GPU slower than the editor's timer would make input wait for all of them, and each holds
+// its staging memory until the GPU gets to it.
+viewport_draws_no_more_frames_than_may_be_in_flight :: (t: *Test) {
+    device: Gpu_Device;
+
+    if !create_device(*device) {
+        fail(t, "no WebGPU adapter");
+        return;
+    }
+
+    defer close(*device);
+
+    gpu := Gpu.{ instance = device.instance, adapter = device.adapter, device = device.device, queue = device.queue };
+    game := create_game(.{ window = false, threads = 0 });
+
+    defer destroy_game(game);
+    ed := create_editor(game, null, *gpu, .{ demo_scene = false });
+
+    defer close_editor(ed);
+    viewport_resized(ed, 160, 120);
+
+    // As many frames as may be are with the GPU: nothing more is drawn, whatever changed.
+    ed.viewport_frames.in_flight = ed.viewport_frames.limit;
+    render_viewport(ed);
+    expect_equal(ed.renderer.stats.frames, 0);
+    ed.viewport_frames.in_flight = 0;
+
+    render_viewport(ed);
+    expect_equal(ed.renderer.stats.frames, 1);
+    expect_equal(ed.viewport_frames.in_flight, 1);
+
+    // However fast they are asked for.
+    for 1..20 {
+        ed.camera.position.x += 0.1;
+        render_viewport(ed);
+        expect(ed.viewport_frames.in_flight <= ed.viewport_frames.limit, tprint("% frames in flight", ed.viewport_frames.in_flight));
+    }
+
+    wait_idle(*device);
+    webgpu_frames_update(*ed.viewport_frames, gpu.instance);
+    expect_equal(ed.viewport_frames.in_flight, 0);
+} @test @needs(.GPU)

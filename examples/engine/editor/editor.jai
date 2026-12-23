@@ -44,6 +44,7 @@ Editor :: struct {
     renderer: *Engine_Renderer;
     owns_renderer: bool;
     viewport_target: Gpu_Texture;
+    viewport_frames: Frame_Queue; // the viewport's frames the GPU has not finished
     viewport_view: *Signal(WGPUTextureView);
     viewport_node: *Node;
     viewport_toolbar: *Node; // the bar of tools along the top of the viewport
