@@ -109,13 +109,15 @@ def affected(changed: list[str], recipes: list[str]) -> list[str]:
     ['lz4']
     >>> affected(["tools/bindings/generator/engine.jai"], ["lz4", "raylib"])
     ['lz4', 'raylib']
+    >>> affected(["tools/bindings/recipes/vulkan/system.h"], ["raylib", "vulkan"])
+    ['vulkan']
     """
     if any(path.startswith(SHARED) for path in changed):
         return recipes
     found = []
     for name in recipes:
         own = (f"tools/bindings/recipes/{name}.", f"tools/bindings/recipes/tests/{name}.",
-               f"tools/bindings/recipes/tests/{name}-", f"tools/bindings/recipes/{name}-")
+               f"tools/bindings/recipes/tests/{name}-", f"tools/bindings/recipes/{name}-", f"tools/bindings/recipes/{name}/")
         if any(path.startswith(own + IMPORTERS.get(name, ())) for path in changed):
             found.append(name)
     return found
