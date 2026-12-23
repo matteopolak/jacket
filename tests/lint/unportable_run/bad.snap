@@ -1,50 +1,50 @@
 ---
 source: crates/jailint/tests/rules.rs
 ---
-warning[unportable_run]: this `#run` calls `fopen`, which a build for linux cannot make on windows
-  --> tests/lint/unportable_run/bad.jai:12:10
+warning[unportable_run]: this `#run` calls `access`, which a build for linux cannot make on windows
+  --> tests/lint/unportable_run/bad.jai:9:10
    |
- 6 |     file := fopen(path.data, "r".data);
-   |             ----- calls `fopen`
+ 5 |     return access(path.data, 0) == 0;
+   |            ------ calls `access`
    ...
-12 | FOUND :: #run exists("version.txt");
+ 9 | FOUND :: #run exists("version.txt");
    |          ^^^^ describes the target
    |
    = help: write `#run,host`, which runs on and describes the build machine
-   = note: also calls `fopen`, which a build for windows cannot make on macos and linux
+   = note: also calls `access`, which a build for windows cannot make on macos and linux
    = note: see https://jacket.matteopolak.com/lint-rules/unportable_run
 
-warning[unportable_run]: this `#run` calls `fopen`, which a build for linux cannot make on windows
-  --> tests/lint/unportable_run/bad.jai:20:11
+warning[unportable_run]: this `#run` calls `access`, which a build for linux cannot make on windows
+  --> tests/lint/unportable_run/bad.jai:17:11
    |
- 6 |     file := fopen(path.data, "r".data);
-   |             ----- calls `fopen`
+ 5 |     return access(path.data, 0) == 0;
+   |            ------ calls `access`
    ...
-16 |     if OS == .LINUX return exists("marker.linux");
+13 |     if OS == .LINUX return exists("marker.linux");
    |                            ------ calls `exists`
-17 |     return exists("marker");
+14 |     return exists("marker");
    |            ------ calls `exists`
    ...
-20 | MARKED :: #run marked();
+17 | MARKED :: #run marked();
    |           ^^^^ describes the target
    |
    = help: write `#run,host`, which runs on and describes the build machine; the code reads `OS` or `CPU`, so its result would then be the build machine's
-   = note: also calls `fopen`, which a build for windows cannot make on macos and linux
+   = note: also calls `access`, which a build for windows cannot make on macos and linux
    = note: see https://jacket.matteopolak.com/lint-rules/unportable_run
 
-warning[unportable_run]: this `#run` calls `fopen`, which a build for linux cannot make on windows
-  --> tests/lint/unportable_run/bad.jai:34:10
+warning[unportable_run]: this `#run` calls `access`, which a build for linux cannot make on windows
+  --> tests/lint/unportable_run/bad.jai:31:10
    |
- 6 |     file := fopen(path.data, "r".data);
-   |             ----- calls `fopen`
+ 5 |     return access(path.data, 0) == 0;
+   |            ------ calls `access`
    ...
-28 |         return CreateWaitableTimerW(null, 0, null) != null;
+25 |         return CreateWaitableTimerW(null, 0, null) != null;
    |                -------------------- calls `CreateWaitableTimerW`
    ...
-30 |         return exists("timer");
+27 |         return exists("timer");
    |                ------ calls `exists`
    ...
-34 | TIMER :: #run reachable();
+31 | TIMER :: #run reachable();
    |          ^^^^ describes the target
    |
    = help: write `#run,host`, which runs on and describes the build machine; the code reads `OS` or `CPU`, so its result would then be the build machine's

@@ -3,24 +3,30 @@
 //! only these calls set: the calls Windows makes natively report failure by their results.
 // Calls the Windows memory, random and C runtime functions.
 #![allow(unsafe_code)]
-use std::io::{IsTerminal, Write};
+use std::fs::File;
+use std::io::{IsTerminal, Seek, SeekFrom, Write};
+use std::os::windows::ffi::OsStrExt;
+use std::os::windows::fs::FileExt;
 use std::sync::LazyLock;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use windows_sys::Win32::Security::Cryptography::{
     BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom,
 };
+use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use windows_sys::Win32::System::Memory::{
     MEM_COMMIT, MEM_DECOMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_EXECUTE_READ, PAGE_EXECUTE_READWRITE,
     PAGE_NOACCESS, PAGE_READONLY, PAGE_READWRITE, VirtualAlloc, VirtualFree, VirtualProtect,
 };
 
-use crate::interp::errno::{EBADF, EINVAL, ENOMEM};
-use crate::interp::foreign::reach::HostCall;
+use super::host_files::HostFiles;
+use crate::interp::errno::{EBADF, EINVAL, ENOENT, ENOMEM};
+use crate::interp::foreign::reach::{FileCall, HostCall};
 use crate::interp::globals::ZeroedBlock;
-use crate::interp::posix::{CLOCKS, PosixAbi};
+use crate::interp::posix::{CLOCKS, PosixAbi, records};
 use crate::interp::rets::Rets;
 use crate::interp::sandbox::guest::{self, fill, read_u8, read_uint, write_uint};
+use crate::interp::sandbox::host_path;
 use crate::interp::{Interp, Res};
 use crate::ir::{ForeignId, Program};
 
@@ -32,6 +38,38 @@ pub(in crate::interp) struct HostState {
     calendar: Option<ZeroedBlock>,
     /// The mappings `mmap` made, with their lengths, so `munmap` releases whole ones.
     mapped: Vec<(u64, u64)>,
+    /// The shared, writable mappings of files, whose bytes `msync` and `munmap` write back.
+    shared: Vec<SharedMapping>,
+    /// The program's open files, streams and folders.
+    files: HostFiles,
+}
+
+struct SharedMapping {
+    address: u64,
+    length: u64,
+    file: File,
+    offset: u64,
+}
+
+impl SharedMapping {
+    /// Write the mapped bytes back, as far as the file reaches.
+    fn write_back(&self) -> std::io::Result<()> {
+        let length = self
+            .length
+            .min(self.file.metadata()?.len().saturating_sub(self.offset));
+        // SAFETY: the mapping's own bytes, readable while the program may write them.
+        let bytes =
+            unsafe { std::slice::from_raw_parts(self.address as *const u8, length as usize) };
+        let mut done = 0;
+
+        while done < bytes.len() {
+            done += self
+                .file
+                .seek_write(&bytes[done..], self.offset + done as u64)?;
+        }
+
+        Ok(())
+    }
 }
 
 unsafe extern "C" {
@@ -67,6 +105,49 @@ fn c_string(addr: u64) -> Vec<u8> {
 
     bytes.push(0);
     bytes
+}
+
+/// `statvfs`: what Windows says of the volume holding the path at `path`, written at `out`.
+fn volume_space(abi: PosixAbi, path: u64, out: u64) -> Result<(), u64> {
+    const BLOCK: u64 = 4096;
+
+    let name = c_string(path);
+    let name = std::str::from_utf8(&name[..name.len() - 1]).map_err(|_| EINVAL)?;
+    let path: Vec<u16> = host_path(name)
+        .as_os_str()
+        .encode_wide()
+        .chain([0])
+        .collect();
+    let (mut available, mut total, mut free) = (0, 0, 0);
+
+    // SAFETY: a zero-terminated path and three counts.
+    if unsafe {
+        GetDiskFreeSpaceExW(
+            path.as_ptr(),
+            &raw mut available,
+            &raw mut total,
+            &raw mut free,
+        )
+    } == 0
+    {
+        return Err(ENOENT);
+    }
+
+    records::fill_volume(
+        abi,
+        out,
+        &records::VolumeStat {
+            block_size: BLOCK,
+            blocks: total / BLOCK,
+            free: free / BLOCK,
+            available: available / BLOCK,
+            // Windows counts no files.
+            files: 0,
+            files_free: 0,
+            name_max: 255,
+        },
+    );
+    Ok(())
 }
 
 /// The calendar date `days` after 1970-01-01, as years since 1900, months from 0, days from 1
@@ -173,9 +254,9 @@ impl HostState {
         Some(u64::MAX)
     }
 
-    /// Anonymous memory only, anywhere the system chooses.
-    fn map(&mut self, abi: PosixAbi, args: [u64; 4]) -> Option<u64> {
-        let [_, length, prot, flags] = args;
+    /// Anonymous memory or a copy of a file's bytes, anywhere the system chooses.
+    fn map(&mut self, abi: PosixAbi, args: [u64; 6]) -> Option<u64> {
+        let [_, length, prot, flags, descriptor, offset] = args;
         let anonymous = if abi.darwin() {
             0x1000
         } else {
@@ -183,9 +264,16 @@ impl HostState {
         };
 
         const FIXED: u64 = 0x10;
+        const SHARED: u64 = 0x01;
 
-        if length == 0 || flags & anonymous == 0 || flags & FIXED != 0 {
+        if length == 0 || flags & FIXED != 0 {
             return None;
+        }
+
+        if flags & anonymous == 0 {
+            let shared = flags & SHARED != 0 && prot & 2 != 0;
+
+            return self.map_file(length, prot, shared, descriptor, offset);
         }
 
         // Pages nobody may touch are only reserved; `mprotect` commits them.
@@ -205,7 +293,90 @@ impl HostState {
         Some(at)
     }
 
+    /// New pages holding the bytes of `descriptor` from `offset`, zeros past the file's end.
+    fn map_file(
+        &mut self,
+        length: u64,
+        prot: u64,
+        shared: bool,
+        descriptor: u64,
+        offset: u64,
+    ) -> Option<u64> {
+        let mut file = self.files.file(descriptor)?.try_clone().ok()?;
+        // SAFETY: a new allocation at an address of the system's choosing.
+        let at = unsafe {
+            VirtualAlloc(
+                std::ptr::null(),
+                length as usize,
+                MEM_RESERVE | MEM_COMMIT,
+                PAGE_READWRITE,
+            )
+        } as u64;
+
+        if at == 0 {
+            return Some(0);
+        }
+
+        // SAFETY: the pages just committed.
+        let bytes = unsafe { std::slice::from_raw_parts_mut(at as *mut u8, length as usize) };
+        // Positioned reads move the file's cursor on Windows.
+        let position = file.stream_position().ok()?;
+        let mut done = 0;
+
+        while done < bytes.len() {
+            match file.seek_read(&mut bytes[done..], offset + done as u64) {
+                Ok(0) => break,
+                Ok(got) => done += got,
+                Err(_) => return None,
+            }
+        }
+
+        file.seek(SeekFrom::Start(position)).ok()?;
+        self.mapped.push((at, length));
+
+        let mut old = 0;
+
+        // SAFETY: changes the protection of the pages just committed.
+        if unsafe {
+            VirtualProtect(
+                at as *const _,
+                length as usize,
+                protection(prot),
+                &raw mut old,
+            )
+        } == 0
+        {
+            return None;
+        }
+
+        if shared {
+            self.shared.push(SharedMapping {
+                address: at,
+                length,
+                file,
+                offset,
+            });
+        }
+
+        Some(at)
+    }
+
+    /// Write back the shared mappings that overlap `length` bytes at `address`.
+    fn sync(&self, address: u64, length: u64) -> std::io::Result<()> {
+        self.shared
+            .iter()
+            .filter(|m| m.address < address + length && address < m.address + m.length)
+            .try_for_each(SharedMapping::write_back)
+    }
+
     fn unmap(&mut self, address: u64, length: u64) -> bool {
+        if self.sync(address, length).is_err() {
+            return false;
+        }
+
+        self.shared
+            .retain(|m| m.address < address || address + length < m.address + m.length);
+
         let Some(index) = self.mapped.iter().position(|&(base, size)| {
             base <= address && address + length <= base + size.next_multiple_of(4096)
         }) else {
@@ -241,6 +412,12 @@ impl HostState {
 
         Some(match call {
             HostCall::Errno => self.errno_address(window)?,
+            HostCall::Write if arg(0) as i32 > 2 => {
+                match self.files.write(arg(0), arg(1), arg(2)) {
+                    Ok(count) => count,
+                    Err(code) => return self.fail(abi, window, code),
+                }
+            }
             HostCall::Write => {
                 let count = arg(2) as usize;
                 let bytes: Vec<u8> = (0..count as u64).map(|i| read_u8(arg(1) + i)).collect();
@@ -441,10 +618,24 @@ impl HostState {
 
                 0
             }
-            HostCall::Map => match self.map(abi, [arg(0), arg(1), arg(2), arg(3)])? {
+            HostCall::Map => match self.map(abi, std::array::from_fn(arg))? {
                 0 => return self.fail(abi, window, ENOMEM),
                 at => at,
             },
+            HostCall::MapSync => {
+                if self.sync(arg(0), arg(1)).is_err() {
+                    return self.fail(abi, window, EINVAL);
+                }
+
+                0
+            }
+            HostCall::VolumeSpace => {
+                if let Err(code) = volume_space(abi, arg(0), arg(1)) {
+                    return self.fail(abi, window, code);
+                }
+
+                0
+            }
             HostCall::Unmap => {
                 if !self.unmap(arg(0), arg(1)) {
                     return self.fail(abi, window, EINVAL);
@@ -495,17 +686,28 @@ impl Interp {
             .target_os
             .zip(program.target_cpu)
             .and_then(|(os, cpu)| PosixAbi::of(os, cpu));
-        let answer = match (abi, HostCall::from_name(symbol)) {
-            (Some(abi), Some(call)) => {
-                let window = self.window.clone();
+        let symbol = symbol.strip_suffix("$INODE64").unwrap_or(symbol);
+        let window = self.window.clone();
+        let answer = abi.and_then(|abi| {
+            crate::progress::before_foreign_call();
+            guest::with_memory(self.memory, self.addresses, self.layout, || {
+                let host = &mut self.foreign_host;
 
-                crate::progress::before_foreign_call();
-                guest::with_memory(self.memory, self.addresses, self.layout, || {
-                    self.foreign_host.answer(abi, window.as_ref(), call, args)
-                })
-            }
-            _ => None,
-        };
+                if let Some(call) = HostCall::from_name(symbol) {
+                    return host.answer(abi, window.as_ref(), call, args);
+                }
+
+                let call = FileCall::from_name(symbol)?;
+
+                match host.files.answer(abi, window.as_ref(), call, args)? {
+                    Ok(value) => Some(value),
+                    Err(failure) => {
+                        host.fail(abi, window.as_ref(), failure.errno)?;
+                        Some(failure.returns)
+                    }
+                }
+            })
+        });
 
         match answer {
             Some(value) => Ok(Rets::from(vec![value])),

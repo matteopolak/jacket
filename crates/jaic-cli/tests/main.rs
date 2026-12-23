@@ -42,6 +42,8 @@ mod compile_time_services;
 mod compiler_catalogue;
 #[path = "compiler_primitives.rs"]
 mod compiler_primitives;
+#[path = "cross_file_calls.rs"]
+mod cross_file_calls;
 #[path = "cross_roots.rs"]
 mod cross_roots;
 #[path = "cross_run_scaling.rs"]

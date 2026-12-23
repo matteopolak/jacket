@@ -195,10 +195,9 @@ pub trait Host: Send {
         None
     }
 
-    /// The host's name for `path` as compile-time code spells it: a sandbox on a Windows host
-    /// names the files of drive `C:` `/C:/...`, which the host's own file calls would not take.
+    /// The host's name for `path` as compile-time code spells it (`sandbox::host_path`).
     fn host_path(&self, path: &str) -> std::path::PathBuf {
-        std::path::PathBuf::from(path)
+        super::host_path(path)
     }
 
     /// Asks the compile-time service `service` (a path; relative ones start at the working

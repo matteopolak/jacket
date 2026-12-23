@@ -1,14 +1,11 @@
 libc :: #library,system "libc";
-fopen :: (path: *u8, mode: *u8) -> *void #foreign libc;
-fclose :: (file: *void) -> s32 #foreign libc;
+access :: (path: *u8, mode: s32) -> s32 #foreign libc;
 
 exists :: (path: string) -> bool {
-    file := fopen(path.data, "r".data);
-    if file fclose(file);
-    return file != null;
+    return access(path.data, 0) == 0;
 }
 
-// Windows cannot open the file with the target's C library when it builds for Linux or macOS.
+// Windows cannot ask with the target's C library when it builds for Linux or macOS.
 FOUND :: #run exists("version.txt");
 
 // The answer depends on the target, which `#run,host` would not see.

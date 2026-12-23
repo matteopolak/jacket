@@ -384,13 +384,11 @@ impl NativeBackend {
         // Objects, IR and bitcode go to `intermediate_path` when it is set, else next to the
         // output.
         let file_name = output.file_name().unwrap_or_default().to_os_string();
-        let intermediate = if settings.intermediate_path.is_empty() {
-            output.parent().map_or_default(Path::to_path_buf)
-        } else {
-            let dir = PathBuf::from(&settings.intermediate_path);
-
+        let intermediate = if let Some(dir) = settings.intermediate_dir() {
             create_dir(&dir, "intermediate")?;
             dir
+        } else {
+            output.parent().map_or_default(Path::to_path_buf)
         };
         let beside = |suffix: &str| {
             let mut name = file_name.clone();

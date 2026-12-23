@@ -275,6 +275,8 @@ pub(super) fn add_source(
 
 /// A module folder relative to a sandbox's own working directory: the process's is elsewhere.
 pub(super) fn import_folder(interp: &Interp, value: String) -> String {
+    let value = interp.host.host_path(&value).to_string_lossy().into_owned();
+
     match interp.host.working_directory() {
         Some(cwd) if Path::new(&value).is_relative() => {
             Path::new(&cwd).join(&value).to_string_lossy().into_owned()

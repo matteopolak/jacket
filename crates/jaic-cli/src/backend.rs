@@ -1,5 +1,5 @@
 //! Building workspaces and the native output backend (LLVM, or Cranelift with `-backend`).
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use jaic::build::{BuildSettings, OutputBackend};
 use jaic::builtin_keys::MachineCodeOptimization;
@@ -128,7 +128,7 @@ pub(super) fn build(
     let dir = cli
         .output_path
         .clone()
-        .unwrap_or_else(|| PathBuf::from(&settings.output_path));
+        .unwrap_or_else(|| settings.output_dir());
     let output = dir.join(name);
 
     // `-exe` names a file: an extension written there is kept as it is (`-exe bin/app.out`).

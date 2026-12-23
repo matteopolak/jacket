@@ -74,6 +74,18 @@ pub struct BuildSettings {
 }
 
 impl BuildSettings {
+    /// The folder of `output_path` as this machine names it: compile-time code of a Linux or
+    /// macOS program on Windows spells the files of drive `C:` `/C:/...`.
+    pub fn output_dir(&self) -> PathBuf {
+        crate::interp::host_path(&self.output_path)
+    }
+
+    /// The folder of `intermediate_path` the same way; `None` when it is not set.
+    pub fn intermediate_dir(&self) -> Option<PathBuf> {
+        (!self.intermediate_path.is_empty())
+            .then(|| crate::interp::host_path(&self.intermediate_path))
+    }
+
     /// Whether the program is built with optimization on.
     pub fn is_optimized(&self) -> bool {
         !matches!(

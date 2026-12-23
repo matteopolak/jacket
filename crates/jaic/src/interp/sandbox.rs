@@ -300,7 +300,7 @@ fn drive_path(path: &str) -> bool {
 /// the share path `\\server\share\x` is `/UNC/server/share/x`, and their `\\?\` forms name the
 /// same files. A device path (`\\.\pipe\x`, `\\?\Volume{...}\x`) is `/DEVICE/...`, which
 /// names no file. `None` when `path` is none of these.
-fn from_windows(path: &str) -> Option<String> {
+pub(super) fn from_windows(path: &str) -> Option<String> {
     let path = path.replace('\\', "/");
     let Some(rest) = path.strip_prefix("//") else {
         return drive_path(&path).then(|| format!("/{path}"));

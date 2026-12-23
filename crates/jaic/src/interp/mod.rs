@@ -259,6 +259,13 @@ pub use native::{
     set_library_dirs, set_missing_libraries,
 };
 pub use sandbox::{SandboxHost, SharedHost};
+
+/// The machine's name for `path` as compile-time code spells it: a POSIX program or a sandbox on a
+/// Windows host names the files of drive `C:` `/C:/...`, which the host's file calls do not take.
+pub(crate) fn host_path(path: &str) -> std::path::PathBuf {
+    sandbox::host_path(path).into_owned()
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 pub use threads::DEADLOCK_GRACE;
 

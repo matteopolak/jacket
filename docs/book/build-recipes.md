@@ -62,7 +62,7 @@ Since the options are an ordinary value, you can change them between calls:
 
 Data that the program reads at run time has to end up beside it. `copy_next_to_output` takes a file or a whole folder:
 
-A build program that reads or writes files, or runs another program, is a `#run,host`. A plain `#run` describes the target, so a cross build could not make those calls.
+Make a build program a `#run,host`. A plain `#run` describes the target, so in a cross build it can't start another program, and paths take the target's form.
 
 ```jai fragment program=../examples/build-recipes/assets/build.jai
     if !build_program(.["main.jai"], options) return;

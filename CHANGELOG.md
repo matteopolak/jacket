@@ -117,6 +117,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `push_context` copies a context given by value and takes the literal `.{...}` as a `Context`.
 - `#no_padding` drops only trailing padding; members stay aligned unless they say `#align`.
 - `#run,host` runs in a struct, macro or block with `using`.
+- A cross build on Windows for Linux or macOS can read and write files in `#run`.
 - `compiler_modify_procedure` accepts a procedure whose body uses `#compile_time`, `#this` or `#place`.
 - `compiler_wait_for_message` returns null after the last `.COMPLETE` instead of repeating it forever.
 - Build programs read complete `structs`, `subexpressions` and syntax nodes, also with `-cache` and in a later `#run`.

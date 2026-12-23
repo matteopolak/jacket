@@ -342,7 +342,8 @@ pub(super) fn output_path(settings: &BuildSettings, compiler: &Compiler) -> Path
     } else {
         settings.output_executable_name.clone()
     };
-    PathBuf::from(&settings.output_path).join(name)
+    // A program for another system writes a drive's folder `/C:/...`.
+    settings.output_dir().join(name)
 }
 
 /// The file the backend writes for the workspace: [`output_path`] with the extension the target

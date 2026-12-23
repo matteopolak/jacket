@@ -277,7 +277,7 @@ pub(crate) fn call(
         }
         AddStringToModule => super::records::add_string(&cx, interp),
         AddLibraryDirectory => {
-            crate::interp::add_library_dir(std::path::PathBuf::from(cx.string(interp, 0)?));
+            crate::interp::add_library_dir(interp.host.host_path(&cx.string(interp, 0)?));
             Ok(Rets::default())
         }
         RemapImport => {

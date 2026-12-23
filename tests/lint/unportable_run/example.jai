@@ -1,11 +1,8 @@
 libc :: #library,system "libc";
-fopen :: (path: *u8, mode: *u8) -> *void #foreign libc;
-fclose :: (file: *void) -> s32 #foreign libc;
+access :: (path: *u8, mode: s32) -> s32 #foreign libc;
 
 exists :: (path: string) -> bool {
-    file := fopen(path.data, "r".data);
-    if file fclose(file);
-    return file != null;
+    return access(path.data, 0) == 0;
 }
 
 HAS_VERSION_FILE :: #run exists("version.txt");
