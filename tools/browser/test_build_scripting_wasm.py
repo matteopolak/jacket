@@ -109,11 +109,14 @@ class ScriptingWasmBuildTests(unittest.TestCase):
                 patch("builtins.print"),
             ):
                 wasm.main()
-            command = build.call_args.args[0]
+            command = build.call_args_list[0].args[0]
             self.assertEqual(command[: len(prefix)], prefix)
+            notices = build.call_args_list[1].args[0]
+            self.assertIn("rust_notices.py", notices[1])
+            self.assertEqual(notices[-1], str(root / "target/scripting-runtime/THIRD_PARTY_RUST.txt"))
             self.assertEqual(command[command.index("--target-dir") + 1], str(target))
             self.assertEqual(
-                build.call_args.kwargs["env"]["CARGO_TARGET_DIR"], str(target)
+                build.call_args_list[0].kwargs["env"]["CARGO_TARGET_DIR"], str(target)
             )
             self.assertIn("--offline", command)
             self.assertIn("--locked", command)

@@ -78,5 +78,23 @@ class NoticeTests(unittest.TestCase):
         )
 
 
+class StandardLibraryTests(unittest.TestCase):
+    def test_the_standard_library_is_listed_with_the_toolchains_texts(self):
+        with tempfile.TemporaryDirectory() as folder:
+            texts = Path(folder) / "share/doc/rust/licenses"
+            texts.mkdir(parents=True)
+            (texts / "Apache-2.0.txt").write_text("Apache text", encoding="utf-8")
+            (texts / "Unicode-3.0.txt").write_text("Unicode text", encoding="utf-8")
+            said = notices.render([], standard=notices.standard_library(Path(folder), "1.2.3"))
+        self.assertIn("Rust standard library 1.2.3", said)
+        self.assertIn("Apache text", said)
+        self.assertIn("Unicode text", said)
+
+    def test_a_toolchain_without_the_texts_is_an_error(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(SystemExit, "rustup"):
+                notices.standard_library(Path(folder), "1.2.3")
+
+
 if __name__ == "__main__":
     unittest.main()

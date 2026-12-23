@@ -206,6 +206,11 @@ def main():
         if formatter.read_bytes()[:8] != b"\x00asm\x01\x00\x00\x00":
             raise SystemExit("jaifmt.wasm is not a WebAssembly module")
         formatter_sha256 = sha256_file(formatter)
+    # The licences of the Rust crates in the module, which travel with it: `jacket doc` puts the bundle in every
+    # site and refuses one without them.
+    subprocess.run([sys.executable, str(root / "tools/ci/rust_notices.py"), "--roots", "jai-wasm",
+                    "--filter-platform", "wasm32-unknown-unknown", "--subject", "the jacket browser compiler",
+                    "--output", str(output / "THIRD_PARTY_RUST.txt")], cwd=root, env=environment, check=True)
     # The example workspaces the playground lists, and their index.
     stage_examples(root, output)
     staged = output / "jai_wasm.wasm"

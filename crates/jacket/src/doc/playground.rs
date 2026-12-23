@@ -8,17 +8,19 @@ use super::view::{Content, NavCategory, PageHead, PageView, Sidebar};
 pub(super) const PATH: &str = "playground.html";
 
 /// What a playground needs of a bundle, as `tools/browser/build_scripting_wasm.py` stages it.
-const REQUIRED: [&str; 4] = [
+const REQUIRED: [&str; 5] = [
     "jai_wasm.wasm",
     "engine.mjs",
     "jaifmt-playground.jai",
     "examples.json",
+    // The licences of the Rust code in the module: a site hands out both.
+    "THIRD_PARTY_RUST.txt",
 ];
 
 /// How to get a bundle, for the page and for the error.
 pub(super) const BUILD_HINT: &str = "python3 tools/browser/build_scripting_wasm.py --release --output target/doc-runtime\njacket doc --runtime target/doc-runtime";
 
-/// The files of `dir`, a bundle, as `(path below runtime/, bytes)`: the four it must have and
+/// The files of `dir`, a bundle, as `(path below runtime/, bytes)`: the five it must have and
 /// every file `examples.json` lists.
 pub(super) fn bundle(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
     let read = |name: &str| {
@@ -222,6 +224,7 @@ mod tests {
                 "engine.mjs",
                 "jaifmt-playground.jai",
                 "examples.json",
+                "THIRD_PARTY_RUST.txt",
                 "hello/main.jai",
                 "hello/assets/a.png"
             ]

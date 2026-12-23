@@ -6,11 +6,12 @@ use test_support::TempDir;
 use super::*;
 
 /// The files a bundle must have.
-const FILES: [&str; 4] = [
+const FILES: [&str; 5] = [
     "jai_wasm.wasm",
     "engine.mjs",
     "jaifmt-playground.jai",
     "examples.json",
+    "THIRD_PARTY_RUST.txt",
 ];
 
 /// A bundle folder with the required files.

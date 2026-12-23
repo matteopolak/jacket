@@ -4,7 +4,7 @@
     stage_playground.py --bundle DIR --output DIR
 
 `DIR` of `--bundle` is what `build_scripting_wasm.py --release --output DIR` writes. The copy holds the files
-`jacket doc` copies into every site (crates/jacket/src/doc/playground.rs): the four it requires and every file
+`jacket doc` copies into every site (crates/jacket/src/doc/playground.rs): the five it requires and every file
 `examples.json` lists. Prints the number of files and their size.
 """
 
@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 import shutil
 
-REQUIRED = ("jai_wasm.wasm", "engine.mjs", "jaifmt-playground.jai", "examples.json")
+REQUIRED = ("jai_wasm.wasm", "engine.mjs", "jaifmt-playground.jai", "examples.json", "THIRD_PARTY_RUST.txt")
 
 
 def listed_files(bundle):

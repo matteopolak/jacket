@@ -65,21 +65,12 @@ METADATA = "build-metadata.json"
 
 
 def add_notices(root, stage):
-    """Stage the license, the credits page and the notices for the Rust crates in the wasm module."""
+    """Stage the license and the credits page; the build already wrote the notices of the Rust crates."""
     for name in ("LICENSE", "LICENSE-EXCEPTION"):
         shutil.copyfile(root / name, stage / (name + ".txt"))
     ci = root / "tools/ci"
     subprocess.run(
         [sys.executable, str(ci / "third_party_page.py"), "--output", str(stage / "THIRD_PARTY.md")],
-        cwd=root, check=True,
-    )
-    subprocess.run(
-        [
-            sys.executable, str(ci / "rust_notices.py"),
-            "--roots", "jai-wasm", "--filter-platform", "wasm32-unknown-unknown",
-            "--subject", "the jacket browser compiler",
-            "--output", str(stage / "THIRD_PARTY_RUST.txt"),
-        ],
         cwd=root, check=True,
     )
 

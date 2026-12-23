@@ -27,7 +27,7 @@ class StagePlaygroundTests(unittest.TestCase):
             found = sorted(p.relative_to(root / "out").as_posix() for p in (root / "out").rglob("*") if p.is_file())
             self.assertEqual(
                 found,
-                ["engine.mjs", "examples.json", "hello/assets/a.png", "hello/main.jai", "jai_wasm.wasm", "jaifmt-playground.jai"],
+                ["THIRD_PARTY_RUST.txt", "engine.mjs", "examples.json", "hello/assets/a.png", "hello/main.jai", "jai_wasm.wasm", "jaifmt-playground.jai"],
             )
 
     def test_missing_and_unsafe_files_are_refused(self):

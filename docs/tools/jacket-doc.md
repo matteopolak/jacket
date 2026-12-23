@@ -473,7 +473,7 @@ The last code and options are kept in `localStorage` (`jacket-playground`) and u
 
 ### The browser compiler
 
-`runtime.json` names the files of the browser compiler: `engine`, `wasm`, `formatter` (the jaifmt driver) and `examples` (the playground's index). `jacket doc` copies them, with every example file the index lists, into `runtime/`. A site that already hosts the compiler can drop the copy and edit `runtime.json`. The site never loads the compiler from another host.
+`runtime.json` names the files of the browser compiler: `engine`, `wasm`, `formatter` (the jaifmt driver) and `examples` (the playground's index). `jacket doc` copies them, with `THIRD_PARTY_RUST.txt` (the licences of the Rust code in `jai_wasm.wasm`), with every example file the index lists, into `runtime/`. A site that already hosts the compiler can drop the copy and edit `runtime.json`. The site never loads the compiler from another host.
 
 **Where the files come from.** A release archive holds the browser compiler in `playground/`, beside `jacket` and `stdlib/`, and `jacket doc` copies it into every site. It finds the folder the way `jaic` finds `stdlib/`: next to the real executable, after following links (a Homebrew `bin/` link included). Nothing is downloaded and no network is used.
 
@@ -483,7 +483,7 @@ If `playground/` is missing or incomplete, which means a broken install, `jacket
 
 `jacket doc --check` writes no site, so it never looks for the files.
 
-**Your own bundle.** `--runtime <dir>` copies a bundle you built (`tools/browser/build_scripting_wasm.py --release --output <dir>`, see the browser build) instead, and tests the examples in its own `engine.mjs` under Node. It fails with the build command when a file is missing.
+**Your own bundle.** `--runtime <dir>` copies a bundle you built (`tools/browser/build_scripting_wasm.py --release --output <dir>`, see the browser build) instead, and tests the examples in its own `engine.mjs` under Node. It fails with the build command when a file is missing, `THIRD_PARTY_RUST.txt` included. The licence exception for documentation sites covers the released compiler only: a site that carries a compiler you modified has to offer its source.
 
 ## Publishing
 

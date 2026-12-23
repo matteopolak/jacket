@@ -40,8 +40,7 @@ python3 tools/ci/toolchain_notices.py --out "$dir/licenses"
 # finds it in `playground/` beside the executable, as `jaic` finds `stdlib/`.
 test -f "$PLAYGROUND_DIR/jai_wasm.wasm" || { echo "PLAYGROUND_DIR must hold the playground bundle" >&2; exit 1; }
 cp -R "$PLAYGROUND_DIR" "$dir/playground"
-python3 tools/ci/rust_notices.py --roots jai-wasm --filter-platform wasm32-unknown-unknown \
-  --subject "the jacket browser compiler" --output "$dir/playground/THIRD_PARTY_RUST.txt"
+test -f "$dir/playground/THIRD_PARTY_RUST.txt" || { echo "PLAYGROUND_DIR lacks the browser compiler's THIRD_PARTY_RUST.txt" >&2; exit 1; }
 # The debugger visualizers; `jacket debugger` prints how to load them (docs/targets/debugger-visualizers.md).
 cp -R editors/debugger "$dir/debugger"
 rm -rf "$dir/debugger/__pycache__"

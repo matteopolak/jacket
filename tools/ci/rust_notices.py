@@ -78,9 +78,28 @@ def license_files(package):
     )
 
 
-def render(packages, subject="the jacket tools"):
-    """The notices text for `packages` (dicts as in `cargo metadata`), each distinct text once."""
-    entries = []
+def standard_library(sysroot, version):
+    """The entry of the standard library, which every binary links: its texts come from the toolchain's `rustc`
+    component. It and the crates built into it offer Apache-2.0; `core` also holds Unicode's data."""
+    folder = sysroot / "share/doc/rust/licenses"
+    texts = [folder / name for name in ("Apache-2.0.txt", "Unicode-3.0.txt")]
+    missing = [str(path) for path in texts if not path.is_file()]
+    if missing:
+        sys.exit(f"the toolchain lacks {', '.join(missing)}; reinstall it with `rustup toolchain install`")
+    return ("Rust standard library", version, [path.read_text(encoding="utf-8") for path in texts], None)
+
+
+def toolchain():
+    """The sysroot and release of the `rustc` that built the tools."""
+    said = subprocess.check_output(["rustc", "--print", "sysroot"], encoding="utf-8", cwd=ROOT).strip()
+    version = subprocess.check_output(["rustc", "--version"], encoding="utf-8", cwd=ROOT).split()[1]
+    return Path(said), version
+
+
+def render(packages, subject="the jacket tools", standard=None):
+    """The notices text for `packages` (dicts as in `cargo metadata`) and the standard library's entry, each
+    distinct text once."""
+    entries = [standard] if standard else []
     for package in packages:
         texts = [
             f.read_text(encoding="utf-8", errors="replace") for f in license_files(package)
@@ -179,7 +198,7 @@ def main():
     if not args.check:
         if not args.output:
             parser.error("--output is required without --check")
-        args.output.write_text(render(packages, args.subject), encoding="utf-8")
+        args.output.write_text(render(packages, args.subject, standard_library(*toolchain())), encoding="utf-8")
         print(f"{len(packages)} crates, {args.output}")
 
 

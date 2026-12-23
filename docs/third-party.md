@@ -103,7 +103,7 @@ These are downloaded from a pinned revision into `target/` or a cache, checked a
 
 ## Build and package dependencies
 
-- Rust crates linked into `jacket`, `jaic`, `jailint`, the language server and the wasm builds are listed in `Cargo.lock`. A release archive carries their licences in `THIRD_PARTY_RUST.txt`, and those of the browser compiler in `playground/THIRD_PARTY_RUST.txt`. `deny.toml` allows only permissive licenses for them.
+- Rust crates linked into `jacket`, `jaic`, `jailint`, the language server and the wasm builds are listed in `Cargo.lock`. A release archive carries their licences, with those of the Rust standard library the same binaries link, in `THIRD_PARTY_RUST.txt`, and those of the browser compiler in `playground/THIRD_PARTY_RUST.txt`. `deny.toml` allows only permissive licenses for them.
 - The VS Code extension bundles `vscode-languageclient` and its dependencies (MIT) into `dist/extension.cjs`.
 - The Neovim plugin, the editor grammars and the docs site pull in no third-party code.
 

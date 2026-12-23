@@ -33,6 +33,7 @@ fn stage_playground(dir: &Path) {
     std::fs::write(dir.join("jai_wasm.wasm"), "\0asm").unwrap();
     std::fs::write(dir.join("engine.mjs"), "// engine").unwrap();
     std::fs::write(dir.join("jaifmt-playground.jai"), "// format").unwrap();
+    std::fs::write(dir.join("THIRD_PARTY_RUST.txt"), "notices").unwrap();
     std::fs::write(
         dir.join("examples.json"),
         r#"{"examples":[{"name":"hello","files":["main.jai"],"assets":[]}]}"#,
@@ -85,10 +86,30 @@ fn a_fresh_project_gets_the_playground_from_the_install_with_no_setup() {
 
     assert!(site.join("runtime/jai_wasm.wasm").is_file());
     assert!(site.join("runtime/hello/main.jai").is_file());
+    // The compiler's third-party notices travel with it.
+    assert!(site.join("runtime/THIRD_PARTY_RUST.txt").is_file());
     assert!(site.join("runtime.json").is_file());
     let page = std::fs::read_to_string(site.join("playground.html")).unwrap();
 
     assert!(page.contains("id=\"pg\""), "the playground page is the app");
+}
+
+/// A site must not hand out a compiler without the notices of the code in it, a bundle you built
+/// included.
+#[test]
+fn a_bundle_without_the_compilers_notices_is_refused() {
+    let temp = TempDir::new("doc-playground");
+    let install = install(&temp);
+    let project = project(&temp);
+    let own = temp.join("own-bundle");
+
+    stage_playground(&own);
+    std::fs::remove_file(own.join("THIRD_PARTY_RUST.txt")).unwrap();
+    let output = document(&install, &project, &["--runtime", own.to_str().unwrap()]);
+    let said = String::from_utf8_lossy(&output.stderr);
+
+    assert!(!output.status.success(), "{said}");
+    assert!(said.contains("THIRD_PARTY_RUST.txt"), "{said}");
 }
 
 #[test]
