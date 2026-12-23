@@ -18,7 +18,9 @@
 //! uses `with_style`, which applies to its own thread only.
 use std::borrow::Cow;
 use std::cell::Cell;
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
+
+use window::Window;
 
 use crate::diagnostics::{Code, Severity};
 use crate::highlight::{self, Kind};
@@ -72,6 +74,37 @@ pub fn set_style(style: Style) {
 thread_local! {
     /// The style `with_style` set for this thread, over the process-wide one.
     static SCOPED: Cell<Option<Style>> = const { Cell::new(None) };
+}
+
+/// The terminal's width in columns, or 0 where diagnostics go to none.
+static WIDTH: AtomicUsize = AtomicUsize::new(0);
+
+thread_local! {
+    /// The width `with_width` set for this thread, over the process-wide one.
+    static SCOPED_WIDTH: Cell<Option<Option<usize>>> = const { Cell::new(None) };
+}
+
+/// Run `f` with source lines fitted to a terminal of `width` columns (`None`: no terminal) on
+/// this thread.
+pub fn with_width<T>(width: Option<usize>, f: impl FnOnce() -> T) -> T {
+    struct Restore(Option<Option<usize>>);
+
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            SCOPED_WIDTH.with(|scoped| scoped.set(self.0));
+        }
+    }
+
+    let _restore = Restore(SCOPED_WIDTH.with(|scoped| scoped.replace(Some(width))));
+    f()
+}
+
+fn terminal_width() -> Option<usize> {
+    SCOPED_WIDTH.with(Cell::get).unwrap_or_else(|| {
+        let width = WIDTH.load(Ordering::Relaxed);
+
+        (width > 0).then_some(width)
+    })
 }
 
 /// Run `f` with `style` as this thread's style, whatever the process-wide one is; other threads
@@ -215,6 +248,16 @@ pub fn init(choice: ColorChoice) -> Style {
     let style = detect(choice);
 
     set_style(style);
+
+    if std::io::stderr().is_terminal() {
+        let columns = jacket_config::env::lookup(jacket_config::env::COLUMNS.name)
+            .and_then(|value| value.parse().ok())
+            .filter(|columns| *columns > 0)
+            .or_else(terminal::stderr_columns);
+
+        WIDTH.store(columns.unwrap_or(0), Ordering::Relaxed);
+    }
+
     set_hyperlinks(hyperlinks_with(
         style,
         std::io::stderr().is_terminal(),
@@ -472,9 +515,6 @@ const CONTEXT_LINES: usize = 1;
 /// Lines of a long multi-line label shown at its start and end.
 const SPAN_EDGE_LINES: usize = 2;
 
-/// Source lines longer than this (in characters) are cut down around their labels.
-const MAX_LINE_WIDTH: usize = 120;
-
 /// Spaces a tab stands for outside the plain layout.
 const TAB_WIDTH: usize = 4;
 
@@ -648,11 +688,26 @@ impl Renderer {
             // A label past the end of its text (a stale span) still renders, with an empty line.
             let (start, end) = lines.line_range(line - 1).unwrap_or((0, 0));
             let source = &label.text[start..end];
-
-            self.line(&format!("    {source}"));
-            let pad: String = source
+            let first = label.start.clamp(start, end);
+            let width = label.text[first..label.end.clamp(first, end)]
                 .chars()
-                .take(col - 1)
+                .count();
+            let width = width.clamp(1, (source.chars().count() + 1).saturating_sub(col).max(1));
+            // A note points at a declaration: show the line from there.
+            let window = Window::new(
+                source,
+                (col - 1, col - 1 + width),
+                severity == Tone::Note,
+                window::budget(terminal_width(), 4),
+                ASCII.ellipsis,
+            );
+            let (from, to) = window.mark(col - 1, col - 1 + width);
+
+            self.line(&format!("    {}", window.text));
+            let pad: String = window
+                .text
+                .chars()
+                .take(from)
                 .map(|c| {
                     if c == '\t' {
                         '\t'
@@ -661,12 +716,7 @@ impl Renderer {
                     }
                 })
                 .collect();
-            let first = label.start.clamp(start, end);
-            let width = label.text[first..label.end.clamp(first, end)]
-                .chars()
-                .count();
-            let width = width.clamp(1, (source.chars().count() + 1).saturating_sub(col).max(1));
-            let carets = self.paint.on(severity.color(), &"^".repeat(width));
+            let carets = self.paint.on(severity.color(), &"^".repeat(to - from));
 
             self.line(&format!("    {pad}{carets}"));
         }
@@ -979,11 +1029,31 @@ impl Renderer {
                 marks.push((a, b, label, *primary));
             }
 
-            let (shown_text, offset) = if self.plain {
-                (source.trim_end().to_string(), 0)
+            // The span the window shows: the marks, or where a multi-line label ends.
+            let span = marks
+                .iter()
+                .map(|m| (m.0, m.1))
+                .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
+                .or_else(|| {
+                    let m = multi.filter(|&m| spans[m].2 == n)?;
+                    let to = labels[m].0.end.clamp(start, end);
+                    let column = display_width(&text[start..to], self.plain);
+
+                    Some((column.saturating_sub(1), column))
+                })
+                .unwrap_or((0, 0));
+            let whole = if self.plain {
+                source.trim_end().to_string()
             } else {
-                trim_line(&expand_tabs(source), &marks, g.ellipsis)
+                expand_tabs(source.trim_end())
             };
+            let window = Window::new(
+                &whole,
+                span,
+                !marks.is_empty() && marks.iter().all(|m| !m.3),
+                window::budget(terminal_width(), width + 3 + connector_width),
+                g.ellipsis,
+            );
             let connector = match multi.map(|m| spans[m]) {
                 Some(s) if n == s.0 => format!("{} ", self.paint.on(SECONDARY, g.span_start)),
                 Some(s) if n > s.0 && n <= s.2 => {
@@ -996,7 +1066,7 @@ impl Renderer {
             let line = format!(
                 "{number} {bar} {connector}{}",
                 self.paint
-                    .code_in(&shown_text, || highlight::open_comment_depth(text, start))
+                    .code_in(&window.text, || highlight::open_comment_depth(text, start))
             );
 
             self.line(line.trim_end());
@@ -1004,9 +1074,10 @@ impl Renderer {
             marks.sort_by_key(|m| (!m.3, m.0));
 
             for (a, b, label, primary) in marks {
-                let (a, b) = (a.saturating_sub(offset), b.saturating_sub(offset));
+                let (a, b) = window.mark(a, b);
                 let pad: String = if self.plain {
-                    source
+                    window
+                        .text
                         .chars()
                         .take(a)
                         .map(|c| {
@@ -1070,9 +1141,9 @@ impl Renderer {
                 && spans[m].2 == n
             {
                 let (label, primary) = labels[m];
-                let last =
-                    display_width(&text[start..label.end.clamp(start, end).max(start)], false)
-                        .max(1);
+                let column =
+                    display_width(&text[start..label.end.clamp(start, end).max(start)], false);
+                let last = window.mark(column.saturating_sub(1), column.max(1)).1;
                 let color = if primary {
                     self.severity_color
                 } else {
@@ -1114,42 +1185,6 @@ fn display_width(text: &str, plain: bool) -> usize {
 
 fn expand_tabs(text: &str) -> String {
     text.replace('\t', &" ".repeat(TAB_WIDTH))
-}
-
-/// A line longer than `MAX_LINE_WIDTH` cut down to the stretch around its marks; returns the
-/// text and how many characters were cut from the front (the marks' columns move left).
-fn trim_line(
-    line: &str,
-    marks: &[(usize, usize, &Label, bool)],
-    ellipsis: &str,
-) -> (String, usize) {
-    let line = line.trim_end();
-    let chars: Vec<char> = line.chars().collect();
-
-    if chars.len() <= MAX_LINE_WIDTH {
-        return (line.to_string(), 0);
-    }
-
-    let first = marks.iter().map(|m| m.0).min().unwrap_or(0);
-    let last = marks.iter().map(|m| m.1).max().unwrap_or(0);
-    let margin = MAX_LINE_WIDTH.saturating_sub(last.saturating_sub(first)) / 2;
-    let from = first.saturating_sub(margin.max(8));
-    let to = (last + margin.max(8)).min(chars.len());
-    let mut out = String::new();
-    let mut offset = from;
-
-    if from > 0 {
-        out.push_str(ellipsis);
-        offset = from.saturating_sub(ellipsis.chars().count());
-    }
-
-    out.extend(&chars[from..to]);
-
-    if to < chars.len() {
-        out.push_str(ellipsis);
-    }
-
-    (out, offset)
 }
 
 /// Visible width of `text` (ANSI colour sequences take none).
@@ -1328,6 +1363,8 @@ fn shown(path: &SourcePath) -> String {
 pub use links::{file_url, hyperlink, hyperlinks_with, set_hyperlinks, with_hyperlinks};
 
 mod links;
+mod terminal;
+mod window;
 
 #[cfg(test)]
 mod tests;

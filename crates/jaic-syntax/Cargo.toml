@@ -13,5 +13,11 @@ similar = { version = "2.7", default-features = false }
 jacket-config = { path = "../jacket-config" }
 structeq = { path = "../structeq" }
 
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true, features = ["termios"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_System_Console"] }
+
 [lints]
 workspace = true

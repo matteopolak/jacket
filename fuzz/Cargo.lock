@@ -768,8 +768,10 @@ version = "0.47.0"
 dependencies = [
  "jacket-config",
  "pulldown-cmark",
+ "rustix",
  "similar",
  "structeq",
+ "windows-sys",
 ]
 
 [[package]]

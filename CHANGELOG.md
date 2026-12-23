@@ -104,6 +104,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
+- Error messages cut a very long source line down to the part around the mistake.
 - On Windows, environment variables set while the program runs are read back.
 - A procedure value converts to `*void` without a cast, so a looked-up `GetProcAddress` result can be returned as one.
 - A procedure with a wrong signature, passed to a polymorphic one, reports that error instead of becoming `*void`.

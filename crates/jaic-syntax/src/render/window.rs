@@ -1,0 +1,127 @@
+//! The stretch of a source line a diagnostic prints: all of it when it fits, or else a window
+//! around the marked span with an ellipsis at each cut end.
+
+/// The widest a source line is printed where there is no terminal to fit.
+pub(super) const DEFAULT_WIDTH: usize = 120;
+
+/// A window keeps at least this many columns however narrow the terminal is.
+const MIN_WIDTH: usize = 20;
+
+/// The columns left for a source line printed after `prefix` columns of `terminal`.
+pub(super) fn budget(terminal: Option<usize>, prefix: usize) -> usize {
+    terminal.map_or(DEFAULT_WIDTH, |width| {
+        width.saturating_sub(prefix).max(MIN_WIDTH)
+    })
+}
+
+/// A line as printed, and where its columns went. Columns count characters.
+pub(super) struct Window {
+    pub text: String,
+    /// Columns a mark moves left.
+    shift: usize,
+    /// The column a mark ends at, at most, when the end of the line is cut.
+    limit: Option<usize>,
+}
+
+impl Window {
+    /// `line` in at most `width` columns, showing `span` (first column and the one after the
+    /// last): centred on it, or from its start with `from_start`.
+    pub(super) fn new(
+        line: &str,
+        span: (usize, usize),
+        from_start: bool,
+        width: usize,
+        ellipsis: &str,
+    ) -> Window {
+        let chars: Vec<char> = line.chars().collect();
+        let count = chars.len();
+
+        if count <= width {
+            return Window {
+                text: line.to_string(),
+                shift: 0,
+                limit: None,
+            };
+        }
+
+        let cut = ellipsis.chars().count();
+        let (first, last) = (span.0.min(count), span.1.min(count));
+        // Columns between two ellipses.
+        let inner = width.saturating_sub(2 * cut).max(1);
+        let mut from = if from_start {
+            declared_name(&chars[..first]).unwrap_or(first)
+        } else {
+            first.saturating_sub(inner.saturating_sub(last - first) / 2)
+        };
+
+        // A window that reaches the end of the line needs no ellipsis there.
+        if !from_start {
+            from = from.min(count.saturating_sub(width.saturating_sub(cut)));
+        }
+
+        // Too little to cut at the front to be worth an ellipsis.
+        if from <= cut {
+            from = 0;
+        }
+
+        let lead = if from > 0 {
+            cut
+        } else {
+            0
+        };
+        let (to, cut_end) = if count - from <= width - lead {
+            (count, false)
+        } else {
+            (from + width.saturating_sub(lead + cut).max(1), true)
+        };
+        let mut text = String::new();
+
+        if lead > 0 {
+            text.push_str(ellipsis);
+        }
+
+        text.extend(&chars[from..to]);
+
+        if cut_end {
+            text.push_str(ellipsis);
+        }
+
+        Window {
+            text,
+            shift: from - lead,
+            limit: cut_end.then_some(lead + (to - from)),
+        }
+    }
+
+    /// Where a mark over `start..end` goes, at least one column wide.
+    pub(super) fn mark(&self, start: usize, end: usize) -> (usize, usize) {
+        let a = start.saturating_sub(self.shift);
+        let mut b = end.saturating_sub(self.shift);
+
+        if let Some(limit) = self.limit {
+            b = b.min(limit);
+        }
+
+        (a, b.max(a + 1))
+    }
+}
+
+/// Where the name begins when `before` ends in `name ::`, as the text in front of a
+/// declaration's header does.
+fn declared_name(before: &[char]) -> Option<usize> {
+    let trimmed = |chars: &[char]| {
+        chars
+            .iter()
+            .rposition(|c| !c.is_whitespace())
+            .map(|i| i + 1)
+    };
+    let end = trimmed(before)?;
+    let name = before[..end].strip_suffix(&[':', ':'])?;
+    let end = trimmed(name)?;
+    let start = name[..end]
+        .iter()
+        .rposition(|c| !c.is_alphanumeric() && *c != '_')
+        .map_or(0, |i| i + 1);
+
+    (start < end).then_some(start)
+}

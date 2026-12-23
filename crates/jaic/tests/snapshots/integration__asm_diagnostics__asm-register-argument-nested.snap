@@ -2,6 +2,6 @@
 source: crates/jaic/tests/asm_diagnostics.rs
 ---
 <added string 1>:1:44: error[asm-register-argument-nested]: this `#asm` operand is a Code value that refers to other Code values too many times
-    c0 :: #code x; c1 :: #code c0; c2 :: #code c1; c3 :: #code c2; c4 :: #code c3; c5 :: #code c4; c6 :: #code c5; c7 :: #code c6; c8 :: #code c7; c9 :: #code c8; c10 :: #code c9;
+    c0 :: #code x; c1 :: #code c0; c2 :: #code c1; c3 :: #code c2; c4 :: #code c3; c5 :: #code c4; c6 :: #code c5; c7 :: ...
                                                ^^
 help: pass the variable directly, or shorten the chain of `#code` constants

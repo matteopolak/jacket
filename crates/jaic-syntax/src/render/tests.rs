@@ -677,3 +677,144 @@ fn file_urls_are_absolute_and_escaped() {
     assert!(url.starts_with("file:///"), "{url}");
     assert!(url.ends_with("/my%20app/%C3%A9.jai"), "{url}");
 }
+
+/// A 300-character line with `name` at the character `at`.
+fn long_line(at: usize, name: &str) -> String {
+    let mut line = "a".repeat(at);
+
+    line.push_str(name);
+    line.push_str(&"b".repeat(300 - at - name.len()));
+    line
+}
+
+fn error_on<'a>(text: &'a str, needle: &str) -> Report<'a> {
+    let mut report = Report::new(Code::UnknownIdentifier, "no");
+
+    report.primary = Some(label(text, needle, None));
+    report
+}
+
+/// The source line and the underline of a plain report, without their indent.
+fn snippet_of(report: &Report, width: Option<usize>) -> (String, String) {
+    let text = with_width(width, || report.render_with(Style::PLAIN));
+    let mut lines = text
+        .lines()
+        .skip_while(|line| !line.starts_with("u.jai"))
+        .skip(1);
+    let source = lines.next().unwrap()[4..].to_string();
+
+    (source, lines.next().unwrap()[4..].to_string())
+}
+
+/// The underline is under `name`, and the line is no wider than `width`.
+fn assert_under(source: &str, carets: &str, name: &str, width: usize) {
+    let column = carets.find('^').unwrap();
+
+    assert!(source.chars().count() <= width, "{source}");
+    assert_eq!(
+        &source[column..column + name.len()],
+        name,
+        "{source}\n{carets}"
+    );
+    assert_eq!(carets.trim().len(), name.len(), "{carets}");
+}
+
+#[test]
+fn a_long_line_is_cut_around_a_span_wherever_it_is() {
+    for (at, starts_cut, ends_cut) in [(2, false, true), (150, true, true), (295, true, false)] {
+        let line = long_line(at, "NAME");
+        let (source, carets) = snippet_of(&error_on(&line, "NAME"), None);
+
+        assert_under(&source, &carets, "NAME", 120);
+        assert_eq!(source.starts_with("..."), starts_cut, "{source}");
+        assert_eq!(source.ends_with("..."), ends_cut, "{source}");
+    }
+}
+
+#[test]
+fn the_window_follows_the_terminal_and_counts_the_indent() {
+    let line = long_line(150, "NAME");
+    let (source, carets) = snippet_of(&error_on(&line, "NAME"), Some(60));
+
+    // Four columns of indent.
+    assert_under(&source, &carets, "NAME", 56);
+}
+
+#[test]
+fn a_line_that_fits_is_printed_as_it_is() {
+    let line = "x".repeat(116) + "NAME";
+
+    for width in [None, Some(124)] {
+        let (source, _) = snippet_of(&error_on(&line, "NAME"), width);
+
+        assert_eq!(source, line);
+    }
+}
+
+#[test]
+fn an_underline_longer_than_the_window_is_cut() {
+    let line = "f(".to_string() + &"x".repeat(300) + ")";
+    let (source, carets) = snippet_of(&error_on(&line, &line[2..302]), None);
+
+    assert!(
+        source.chars().count() <= 120 && source.ends_with("..."),
+        "{source}"
+    );
+    assert_eq!(carets.len(), source.len() - 3, "{carets}");
+}
+
+#[test]
+fn a_note_window_starts_at_the_name() {
+    let line = long_line(150, "NAME");
+    let mut report = Report::new(Code::UnknownIdentifier, "no");
+    let mut note = label(&line, "NAME", None);
+
+    note.message = Some("declared here".into());
+    report.secondary.push(note);
+    let (source, carets) = snippet_of(&report, None);
+
+    assert!(source.starts_with("...NAMEbbb"), "{source}");
+    assert_eq!(carets.find('^'), Some(3), "{carets}");
+}
+
+#[test]
+fn a_cut_line_keeps_its_tabs_and_counts_characters() {
+    let line = "\t".to_string() + &"é".repeat(200) + "\tNAME" + &"ü".repeat(200);
+    let (source, carets) = snippet_of(&error_on(&line, "NAME"), None);
+    let column = carets.chars().position(|c| c == '^').unwrap();
+    let under: String = source.chars().skip(column).take(4).collect();
+
+    assert!(source.chars().count() <= 120, "{source}");
+    assert_eq!(under, "NAME", "{source}\n{carets}");
+    assert!(carets.contains('\t'), "{carets:?}");
+}
+
+#[test]
+fn the_drawn_layouts_cut_the_same_way() {
+    let line = long_line(150, "NAME");
+
+    for (style, mark) in [(ASCII_STYLE, '^'), (UNICODE_STYLE, '━')] {
+        let text = with_width(Some(60), || error_on(&line, "NAME").render_with(style));
+        let lines: Vec<&str> = text.lines().collect();
+        let at = lines.iter().position(|l| l.contains(mark)).unwrap();
+        let column = lines[at].chars().position(|c| c == mark).unwrap();
+        let under: String = lines[at - 1].chars().skip(column).take(4).collect();
+
+        assert!(lines[at - 1].chars().count() <= 60, "{text}");
+        assert_eq!(under, "NAME", "{text}");
+    }
+}
+
+#[test]
+fn a_note_window_keeps_the_name_a_declaration_header_starts_after() {
+    let line = "query :: (".to_string() + &"x".repeat(300) + ")";
+    let mut report = Report::new(Code::UnknownIdentifier, "no");
+    let mut note = label(&line, &line[9..], None);
+
+    note.message = Some("declared here".into());
+    report.secondary.push(note);
+    let (source, carets) = snippet_of(&report, None);
+
+    assert!(source.starts_with("query :: (xxx"), "{source}");
+    assert_eq!(carets.find('^'), Some(9), "{carets}");
+}
