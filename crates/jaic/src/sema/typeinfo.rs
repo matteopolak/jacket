@@ -7,7 +7,7 @@ mod generic;
 mod tagged;
 mod views;
 
-use super::{Arc, Compiler, Diagnostic, PreludeType, Result, Span, Sym, TypeId, Value, err, ir};
+use super::{Compiler, Diagnostic, PreludeType, Result, Span, Sym, TypeId, Value, err, ir};
 use crate::diagnostics::Code;
 use crate::sema::TypeState;
 use crate::types::{LayoutState, TypeKind};
@@ -93,8 +93,16 @@ impl Compiler {
 
     /// Returns the global holding the `Type_Info` descriptor of `ty`, building it on first use. The global is registered before its contents are built, so descriptors can refer to themselves.
     pub fn type_info_global(&mut self, ty: TypeId, span: Span) -> Result<ir::GlobalId> {
-        let found = self.ty.infos.get(&ty).copied();
+        let global = self.describe_type(ty, span)?;
 
+        self.note_type_reflected(ty);
+        Ok(global)
+    }
+
+    /// `type_info_global` for the compiler's own use: nothing the program runs gets the
+    /// descriptor by it, so it is no read of what the type describes.
+    pub(crate) fn describe_type(&mut self, ty: TypeId, span: Span) -> Result<ir::GlobalId> {
+        let found = self.ty.infos.get(&ty).copied();
 
         if let Some(g) = found {
             if !self.ty.in_snapshot && self.ty.snapshot_infos.contains(&ty) {
@@ -137,22 +145,33 @@ impl Compiler {
         // Register first: descriptors may refer to themselves.
         self.ty.infos.insert(ty, g);
 
+        if self.ty.in_snapshot {
+            self.ty.snapshot_infos.insert(ty);
+        } else {
+            self.ty.snapshot_infos.remove(&ty);
+        }
+
         if let Some(s) = self.ty.types.as_struct(ty) {
             let span = self.ty.types.struct_info(s).span;
 
-            if (span.file.0 as usize) < self.src.sources.len() {
-                let source = self.src.sources.get(span.file);
-                let (line, col) = source.line_col(span.start);
-                let path: Arc<str> = source.path.to_string().into();
-
+            if let Some(source) = self.src.sources.held(span.file) {
                 self.ct
                     .interp
                     .struct_locations
-                    .insert(g, (path, i64::from(line), i64::from(col)));
+                    .insert(g, (source, span.start));
             }
         }
 
         self.ty.building_infos.push((ty, g));
+
+        // The constants of its `#if` branches are declared before they are looked for. A branch
+        // that is wrong stays the error of the code that looks a name up in the struct.
+        if let Some(s) = self.ty.types.as_struct(ty)
+            && let Some(scope) = self.ty.struct_asts.get(&s).map(|src| src.scope)
+            && let Err(error) = self.expand_pending(scope)
+        {
+            self.diag.deferred_errors.push(error);
+        }
 
         // A struct's constants can run code that reads this descriptor (a `#run`, or a
         // `#modify` of a procedure it calls): that code gets the fields, which come first.
@@ -204,6 +223,26 @@ impl Compiler {
         Ok(g)
     }
 
+    /// Fills in the descriptor of `ty` again if it has one: compile-time code that ran while the
+    /// type's members were read got it without them.
+    pub(super) fn describe_again(&mut self, ty: TypeId, span: Span) -> Result<()> {
+        if let Some(g) = self.ty.infos.remove(&ty) {
+            let table_only = self.ty.snapshot_infos.contains(&ty);
+
+            self.ty.failed_infos.insert(ty, g);
+            self.describe_type(ty, span)?;
+
+            // Who asked for it has not changed.
+            if table_only {
+                self.ty.snapshot_infos.insert(ty);
+            } else {
+                self.ty.snapshot_infos.remove(&ty);
+            }
+        }
+
+        Ok(())
+    }
+
     /// The descriptor a pointer refers to. A struct still being laid out gets its global now
     /// and its contents once the layout is done.
     pub(super) fn type_info_global_later(
@@ -218,7 +257,7 @@ impl Compiler {
             .is_some_and(|s| self.ty.types.struct_info(s).layout != LayoutState::Done);
 
         if !unfinished || self.ty.infos.contains_key(&ty) {
-            return self.type_info_global(ty, span);
+            return self.describe_type(ty, span);
         }
 
         if let Some(&g) = self.ty.failed_infos.get(&ty) {
@@ -266,7 +305,7 @@ impl Compiler {
                     continue;
                 }
 
-                match self.type_info_global(entry, span) {
+                match self.describe_type(entry, span) {
                     Ok(_) => {}
                     Err(_) if mode == InfoFlush::AfterLayout => waiting.push(entry),
                     Err(e) => {
@@ -329,7 +368,7 @@ impl Compiler {
                 break;
             }
 
-            if let Err(e) = self.type_info_global(case, span) {
+            if let Err(e) = self.describe_type(case, span) {
                 result = Err(e);
                 break;
             }

@@ -39,6 +39,15 @@ impl LintSet {
         }
     }
 
+    /// The rules one compiler can judge by itself, for a workspace a metaprogram builds. The
+    /// code that reads a workspace's notes runs in the metaprogram's own compiler, so a rule
+    /// about which notes were read is left to `jailint`, which shares the reads.
+    #[must_use]
+    pub fn for_one_workspace(mut self) -> Self {
+        self.on.retain(|i| !super::rules::needs_note_marks(i.name));
+        self
+    }
+
     pub fn rules(&self) -> &[&'static LintInfo] {
         &self.on
     }

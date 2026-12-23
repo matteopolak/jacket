@@ -22,6 +22,9 @@ pub struct MetaState {
     /// `type_key` of each type asked so far: a type's key never changes, and instance and
     /// declaration keys ask for the same few types over and over.
     pub type_keys: super::HashMap<super::TypeId, u64>,
+    /// Symbolic keys are being made that leave out where things are written
+    /// (`Compiler::name_functions_without_positions`).
+    pub(in crate::sema) without_positions: bool,
     /// The character type debug information shows `string.data` as, and a pointer to it.
     pub(in crate::sema) debug_char: Option<(super::TypeId, super::TypeId)>,
     pub(in crate::sema) instance_key: Vec<super::InstanceKeyValue>,
@@ -37,6 +40,7 @@ impl Default for MetaState {
             cache: super::CacheLedger::default(),
             file_keys: Vec::new(),
             type_keys: super::HashMap::default(),
+            without_positions: false,
             debug_char: None,
             instance_key: Vec::new(),
         }

@@ -127,7 +127,7 @@ impl Compiler {
         if let Some(v) = &value
             && self.size_of(ty, span).is_err()
         {
-            ty = self.type_of_value(v); // Untyped literals.
+            ty = self.type_of_value(v)?; // Untyped literals.
         }
 
         let mut offset: i128 = -1;
@@ -140,7 +140,7 @@ impl Compiler {
             storage.bytes.resize(at + size as usize, 0);
 
             if let Value::Type(t) = value {
-                let g = self.type_info_global(t, span)?;
+                let g = self.describe_type(t, span)?;
 
                 storage.relocs.push(ir::Reloc {
                     offset: at as u64,
@@ -149,7 +149,7 @@ impl Compiler {
                 });
                 offset = at as i128;
             } else if self
-                .write_value(storage, at as u64, &value, ty, span)
+                .write_first_value(storage, at as u64, &value, ty, span)
                 .is_ok()
             {
                 offset = at as i128;

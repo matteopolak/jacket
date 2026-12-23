@@ -31,11 +31,14 @@
 //! - `using` declarations, declarations that bind several names, and generated files.
 //!
 //! The fix deletes the declaration with the comments written above it, and is applied by
-//! `--fix` unless a variable's initializer may have effects. The editor also offers to export
+//! `--fix` unless compiling the declaration runs code (`#run`, or a call in its value) or a
+//! variable's initializer may have effects. The editor also offers to export
 //! it: `#scope_export` goes before the declaration and `#scope_file` back after it, so no other
 //! declaration changes scope.
+use crate::ast::walk::{Node, walk_node};
 use crate::ast::{Decl, DeclKind, ExprKind as E, ScopeKind, Stmt, StmtKind as S};
 use crate::lints::{Edit, Fix};
+use crate::meaning::site::{FileItem, file_scope, private_to_file};
 use crate::meaning::{Finding, Site, State};
 use crate::source::Span;
 
@@ -49,7 +52,10 @@ pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
 
     let mut scope = ScopeKind::Export;
 
-    for (i, stmt) in cx.stmts.iter().enumerate() {
+    for item in file_scope(cx.stmts) {
+        let FileItem::Stmt(stmt) = item else {
+            continue;
+        };
         let decl = match &stmt.kind {
             S::Scope(kind) => {
                 scope = *kind;
@@ -59,13 +65,13 @@ pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
             _ => continue,
         };
 
-        if scope != ScopeKind::File {
-            continue;
-        }
-
         let [name] = decl.names.as_slice() else {
             continue;
         };
+
+        if !private_to_file(cx.compiler, cx.file, name).unwrap_or(scope == ScopeKind::File) {
+            continue;
+        }
 
         if read_from_outside(decl, name.name.as_str(), &cx.compiler.options.entry_point) {
             continue;
@@ -86,7 +92,14 @@ pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
             help: Some(
                 "delete it, or put it under `#scope_export` if another file should use it".into(),
             ),
-            alternatives: vec![export(cx, i, text)],
+            // Under an `#if` a scope directive would change what follows the block too.
+            alternatives: cx
+                .stmts
+                .iter()
+                .position(|s| s.span == stmt.span)
+                .map(|i| export(cx, i, text))
+                .into_iter()
+                .collect(),
             fix: Some(Fix {
                 title: format!("delete the unused `{text}`"),
                 edits: vec![Edit {
@@ -94,7 +107,8 @@ pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
                     end,
                     text: String::new(),
                 }],
-                machine_applicable: !has_effects(decl),
+                machine_applicable: !has_effects(decl)
+                    && !runs_at_compile_time(cx, stmt.span, decl),
             }),
         });
     }
@@ -162,6 +176,26 @@ fn insert(at: usize, text: &str) -> Edit {
     }
 }
 
+/// Compiling the declaration runs code, which deleting it would lose: it writes `#run`, or its
+/// value calls something (a constant's value is worked out by the compiler).
+fn runs_at_compile_time(cx: &Site, span: Span, decl: &Decl) -> bool {
+    let writes_run = cx.tokens.iter().any(|t| {
+        span.start <= t.span.start
+            && t.span.end <= span.end
+            && t.tok.directive() == Some(crate::lexicon::directive::RUN)
+    });
+    let mut calls = false;
+
+    if let Some(value) = decl.value.get() {
+        walk_node(Node::Expr(value), &mut Vec::new(), &mut |n, _| {
+            calls |= matches!(n, Node::Expr(e) if matches!(e.kind, E::Call { .. }));
+            !calls
+        });
+    }
+
+    writes_run || calls
+}
+
 /// Deleting the declaration drops an initializer that does something: a variable set from a
 /// call, say. A procedure, a type or a constant is only a definition.
 fn has_effects(decl: &Decl) -> bool {
@@ -177,7 +211,7 @@ fn has_effects(decl: &Decl) -> bool {
 /// `__` names, the entry point, and procedures with a calling convention, a foreign body or
 /// an operator form that others rely on.
 pub fn read_from_outside(decl: &crate::ast::Decl, name: &str, entry_point: &str) -> bool {
-    if decl.using || decl.backtick || !decl.notes.is_empty() {
+    if decl.using || decl.backtick || decl.is_exported() || !decl.notes.is_empty() {
         return true;
     }
 

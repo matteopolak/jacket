@@ -8,15 +8,16 @@
 //! or when any identifier in the files that can see the import is a name the module
 //! exports (a guard for code the compiler did not check). A named import
 //! (`M :: #import "X"`) is used when `M` is. Imports with module parameters, imports of
-//! modules with `#program_export` (they add entry points), and files with bodies the
-//! compiler could not check completely are not reported, except for named imports.
+//! modules that act by being imported (`#program_export`, `#add_context`, a top-level
+//! `#run`), and files with bodies the compiler could not check completely are not reported,
+//! except for named imports.
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use crate::ast::{File, Import, ImportSource, StmtKind as S};
+use crate::ast::{File, Import, ImportSource, Stmt, StmtKind as S};
 use crate::fxhash::{HashMap, HashSet};
 use crate::intern::Sym;
-use crate::lexer::Tok;
+use crate::lexer::{Comment, Tok};
 use crate::lints::{Edit, Fix};
 use crate::meaning::{Finding, Recorded, Site, State};
 use crate::project::{self, LinkSource};
@@ -36,7 +37,7 @@ pub struct Unused {
 #[derive(Default)]
 pub struct ModuleFacts {
     identifiers: HashMap<ModuleId, Arc<HashMap<Sym, usize>>>,
-    entry_points: HashMap<ModuleId, bool>,
+    acting: HashMap<ModuleId, bool>,
     pub kept: Kept,
 }
 
@@ -83,7 +84,7 @@ impl Kept {
 
         let facts = match tokens {
             Some(tokens) => Some(Arc::new(FileFacts::of(tokens))),
-            None => file_facts(text),
+            None => file_facts_of_text(text),
         };
 
         self.files.insert(file, (text.clone(), facts.clone()));
@@ -170,14 +171,20 @@ fn same_facts(a: Option<&Arc<FileFacts>>, b: Option<&Arc<FileFacts>>) -> bool {
 }
 
 /// Find the unused imports of `file` (needs the compiler mutably: module lookups may load).
+/// `complete` says the compile finished without errors. An unnamed import is judged only where
+/// the rule could report it, or a `jailint` comment's staleness depends on it: the judgement
+/// reads every file of the module.
 pub fn prepare(
     compiler: &mut Compiler,
     cache: &mut ModuleFacts,
     file: FileId,
     ast: &File,
-    tokens: &crate::lexer::TokenList,
+    (tokens, comments): (&crate::lexer::TokenList, &[Comment]),
+    complete: bool,
 ) -> Vec<Unused> {
     let mut out = Vec::new();
+    // Asked at most once, by the first import that no lookup went through.
+    let mut unnamed_matter = None;
     let Some(info) = compiler.src.files.iter().find(|f| f.id == file) else {
         return out;
     };
@@ -248,7 +255,15 @@ pub fn prepare(
             .is_some_and(|i| i.used_imports.contains(&(scope, index)))
             || compiler.has_marks() && compiler.marked_import_used(scope, index)
             || shares_a_used_import(compiler, &[file_scope, module_scope], m)
-            || exports_entry_points(compiler, cache, m)
+            || !*unnamed_matter.get_or_insert_with(|| {
+                let text = &compiler.src.sources.get(file).text;
+
+                text.contains("jailint")
+                    || complete
+                        && !crate::meaning::site::generated(text, tokens, comments)
+                        && crate::meaning::site::all_bodies_clean(compiler, ast)
+            })
+            || acts_by_itself(compiler, cache, m)
         {
             continue;
         }
@@ -316,32 +331,48 @@ fn entry(
     None
 }
 
-/// The module adds program entry points (`#program_export`): importing it has an effect.
-fn exports_entry_points(compiler: &Compiler, cache: &mut ModuleFacts, m: ModuleId) -> bool {
-    if let Some(&exports) = cache.entry_points.get(&m) {
-        return exports;
+/// Importing the module does something whether or not one of its names is written: it adds
+/// entry points (`#program_export`) or context members (`#add_context`, used as
+/// `context.member`), or runs code (a top-level `#run`).
+fn acts_by_itself(compiler: &Compiler, cache: &mut ModuleFacts, m: ModuleId) -> bool {
+    if let Some(&acts) = cache.acting.get(&m) {
+        return acts;
     }
 
-    // Whether any file of the module writes the directive, by its text: lexing every file of a
-    // library module for it is the dearest thing this rule does, and a mention in a comment
-    // only makes it hold back.
-    let exports = compiler
+    // The text first: lexing every file of a library module is the dearest thing this rule
+    // does, and most files write none of these. A mention of the first two in a comment only
+    // makes the rule hold back.
+    let acts = compiler
         .src
         .files
         .iter()
         .filter(|f| f.module == m)
         .any(|f| {
-            compiler
-                .src
-                .sources
-                .get(f.id)
-                .text
-                .contains("#program_export")
+            let text = &compiler.src.sources.get(f.id).text;
+
+            text.contains("#program_export")
+                || text.contains("#add_context")
+                || text.contains("#run")
+                    && crate::parser::parse_file(f.id, text)
+                        .map_or(true, |ast| runs_at_top(&ast.stmts))
         });
 
-    cache.entry_points.insert(m, exports);
-    exports
+    cache.acting.insert(m, acts);
+    acts
 }
+
+/// A `#run` statement at file scope, in an `#if` too.
+fn runs_at_top(stmts: &[Stmt]) -> bool {
+    stmts.iter().any(|s| match &s.kind {
+        S::Run(_) => true,
+        S::Block(b) => runs_at_top(&b.stmts),
+        S::StaticIf(i) => runs_at_top(&i.then_branch) || runs_at_top(&i.else_branch),
+        _ => false,
+    })
+}
+
+/// A file of a module, its path if it has one, and its facts if it lexes.
+type Member<'a> = (FileId, Option<&'a std::path::Path>, Option<Arc<FileFacts>>);
 
 /// How often each identifier is written in the files of `module`, including files they
 /// `#load` that the compiler left out (an `#if` for another platform). `file`'s own tokens
@@ -358,14 +389,15 @@ fn module_identifiers(
         return found.clone();
     }
 
-    let members: Vec<(FileId, &std::path::Path, Option<Arc<FileFacts>>)> = compiler
+    // Text a metaprogram adds (`add_build_string`) has no path, and counts like a file.
+    let members: Vec<Member> = compiler
         .src
         .files
         .iter()
         .filter(|f| f.module == module)
-        .filter_map(|f| {
+        .map(|f| {
             let src = compiler.src.sources.get(f.id);
-            let path = src.path.as_file()?;
+            let path = src.path.as_file();
             let kept = compiler.marked_lexed(f.id);
             let tokens = if f.id == file {
                 Some(tokens)
@@ -373,7 +405,7 @@ fn module_identifiers(
                 kept.as_deref().map(|l| &l.tokens)
             };
 
-            Some((f.id, path, cache.kept.facts(f.id, &src.text, tokens)))
+            (f.id, path, cache.kept.facts(f.id, &src.text, tokens))
         })
         .collect();
     let facts: Vec<_> = members.iter().map(|(id, _, f)| (*id, f.clone())).collect();
@@ -388,18 +420,19 @@ fn module_identifiers(
     {
         let mut seen: HashSet<PathBuf> = members
             .iter()
-            .map(|(_, path, _)| crate::canonicalize(path).unwrap_or(path.to_path_buf()))
+            .filter_map(|(_, path, _)| *path)
+            .map(|path| crate::canonicalize(path).unwrap_or(path.to_path_buf()))
             .collect();
         let mut queue = Vec::new();
 
         for (_, path, facts) in &members {
-            if let Some(facts) = facts {
+            if let (Some(path), Some(facts)) = (path, facts) {
                 follow(facts, path, &mut seen, &mut queue);
             }
         }
 
         while let Some((path, text)) = queue.pop() {
-            let Some(facts) = file_facts(&text) else {
+            let Some(facts) = file_facts_of_text(&text) else {
                 continue;
             };
 
@@ -457,6 +490,24 @@ thread_local! {
 /// The most files remembered.
 const FILES_KEPT: usize = 256;
 
+/// `FileFacts` of a file the compile did not read, which must lex: the words are counted in the
+/// text where it names no file to `#load`, which is most of them, and nothing is lexed.
+fn file_facts_of_text(text: &str) -> Option<Arc<FileFacts>> {
+    if !text.contains("#load")
+        && let Some(counts) = crate::lexer::identifier_counts(text)
+    {
+        return Some(Arc::new(FileFacts {
+            identifiers: counts
+                .into_iter()
+                .map(|(word, n)| (Sym::intern(word), n))
+                .collect(),
+            links: Vec::new(),
+        }));
+    }
+
+    file_facts(text)
+}
+
 /// `FileFacts` of `text`, which must lex.
 fn file_facts(text: &str) -> Option<Arc<FileFacts>> {
     use std::hash::{Hash, Hasher};
@@ -512,14 +563,25 @@ fn follow(
     }
 }
 
+/// A compile that stopped early (a failed `#assert`, an error), or a polymorphic procedure
+/// nothing calls, left code unchecked.
+fn all_checked(cx: &Site) -> bool {
+    cx.complete && crate::meaning::site::all_clean(&cx.procs)
+}
+
+/// Whether the rule keeps quiet about an import that looks unused, so that nothing can be said
+/// about a suppression of it either.
+pub fn held_back(cx: &Site) -> bool {
+    !all_checked(cx) && cx.imports.iter().any(|u| !u.named)
+}
+
 pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
     // Generators import what their output might need.
     if cx.generated() {
         return;
     }
 
-    // A compile that stopped early (a failed `#assert`, an error) left code unchecked.
-    let all_checked = cx.complete && cx.procs.iter().all(|p| p.clean || p.is_macro);
+    let all_checked = all_checked(cx);
 
     for u in &cx.imports {
         if !u.named && !all_checked {

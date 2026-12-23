@@ -12,7 +12,9 @@ pub fn render(lint: &Lint, text: &str, lines: &LineIndex, path: &str, style: &St
     // A compiler warning is named by its code, and the notes about rule levels and pages are
     // not about it.
     let info = registered(lint.rule);
-    let compiler = Code::parse(lint.rule).filter(|_| info.is_some_and(|i| i.compiler));
+    let compiler = info
+        .filter(|i| i.compiler)
+        .and_then(|_| Code::parse(lint.rule));
     let mut report = Report::new(compiler.unwrap_or(Code::LintFinding), lint.message.clone());
 
     if compiler.is_none() {

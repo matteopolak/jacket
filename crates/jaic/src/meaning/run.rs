@@ -74,8 +74,7 @@ pub fn check(
         .reach
         .get()
         .and_then(Option::as_ref)
-        .map(|r| r.dead.iter().map(|d| d.file).collect())
-        .unwrap_or_default();
+        .map_or_default(|r| r.dead.iter().map(|d| d.file).collect());
     let files: Vec<FileId> = compiler.src.files.iter().map(|f| f.id).collect();
 
     for file in files {
@@ -151,7 +150,14 @@ pub fn check(
             .has_overrides()
             .then(|| compiler.src.fs.canonical(&path));
         let imports = if rules.iter().any(|r| r.name == "unused_import") {
-            unused_import::prepare(compiler, &mut modules, file, &ast, tokens)
+            unused_import::prepare(
+                compiler,
+                &mut modules,
+                file,
+                &ast,
+                (tokens, comments),
+                complete,
+            )
         } else {
             Vec::new()
         };
@@ -173,7 +179,10 @@ pub fn check(
                 continue;
             }
 
-            ran.push(rule.name);
+            if !(rule.name == "unused_import" && unused_import::held_back(&site)) {
+                ran.push(rule.name);
+            }
+
             let mut found = Vec::new();
 
             (rule.check)(&site, state, &mut found);

@@ -1,6 +1,6 @@
 //! Exporting type instantiations, lists, filters and literals.
-use super::Exporter;
 use super::constants::{inst_flags, node, node_flags};
+use super::{Exporter, ExpressionOwner};
 use crate::builtin_keys::SyntaxKey;
 use crate::records::{Field, FieldRef, Item, Record, RecordTag};
 use crate::sema::{Span, TypeId, ast, procs};
@@ -17,10 +17,10 @@ impl Exporter<'_> {
         if !procs::has_poly(expr)
             && let Some(t) = self.eval_type(expr)
         {
-            let t = self.ty(t);
+            let result = self.ty(t);
 
-            rec.ptr("result", t);
-            rec.ptr("type", t);
+            rec.ptr("result", result);
+            rec.ptr("type", result);
         }
 
         match &expr.kind {
@@ -127,19 +127,21 @@ impl Exporter<'_> {
         id
     }
 
-    pub(super) fn modify_syntax(&mut self, block: Option<&ast::Block>) -> Vec<i64> {
-        let Some(block) = block else {
-            return Vec::new();
-        };
-        let body = self.syntax_block(block);
-        let mut rec = self.node(
-            RecordTag::CodeDirectiveModify,
-            node::DIRECTIVE_MODIFY,
-            block.span,
-        );
+    pub(super) fn modify_syntax(&mut self, blocks: &[ast::Block]) -> Vec<i64> {
+        blocks
+            .iter()
+            .map(|block| {
+                let body = self.syntax_block(block);
+                let mut rec = self.node(
+                    RecordTag::CodeDirectiveModify,
+                    node::DIRECTIVE_MODIFY,
+                    block.span,
+                );
 
-        rec.ptr("block", body);
-        vec![self.add(rec)]
+                rec.ptr("block", body);
+                self.add(rec)
+            })
+            .collect()
     }
 
     /// The code an `#insert` of `value` expands to, when it is known without running anything:
@@ -152,7 +154,7 @@ impl Exporter<'_> {
                 .rev()
                 .find(|(arg, _)| arg == name)
                 .map_or(0, |&(_, code)| code),
-            ast::ExprKind::Code(_) => match self.r.field(exported, "expression") {
+            ast::ExprKind::Code(..) => match self.r.field(exported, "expression") {
                 Some(FieldRef::Ref(inner)) => inner,
                 _ => 0,
             },
@@ -306,11 +308,11 @@ impl Exporter<'_> {
             flags |= 0x4;
             let precision = crate::lexer::float_literal_precision(spelling, value);
 
-            if precision.defaults_to_float64 {
+            if precision != crate::lexer::FloatLiteralPrecision::Float32 {
                 flags |= 0x100;
             }
 
-            if precision.requires_float64 {
+            if precision == crate::lexer::FloatLiteralPrecision::Float64 {
                 flags |= 0x200;
             }
         }
@@ -370,6 +372,8 @@ impl Exporter<'_> {
             return;
         };
 
+        c.settle_expression_types(ExpressionOwner::Code(code));
+
         if c.meta
             .export
             .code_expression_types
@@ -405,8 +409,24 @@ impl Exporter<'_> {
             node.int("node_flags", flags | node_flags::IS_PARENTHESIZED);
         }
 
+        if !self.wants_types() {
+            return id;
+        }
+
         // Use the result of actual checking in the correct instance/scope, not
         // another check in the global scope (which loses locals and overloads).
+        let owner = if let Some(procedure) = self.procedure {
+            ExpressionOwner::Procedure(procedure)
+        } else if let Some(code) = self.code {
+            ExpressionOwner::Code(code)
+        } else {
+            ExpressionOwner::Scope(self.scope)
+        };
+
+        if let Some(c) = self.c.as_deref_mut() {
+            c.settle_expression_types(owner);
+        }
+
         let checked = self.c.as_ref().and_then(|c| {
             let types = if let Some(procedure) = self.procedure {
                 c.meta.export.expression_types.get(&procedure)

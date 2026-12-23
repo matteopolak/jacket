@@ -336,7 +336,7 @@ impl Compiler {
                                 span,
                             )?;
 
-                            structs::write_agg(&mut members, slot as u64 * msize, &m);
+                            structs::write_first_agg(&mut members, slot as u64 * msize, &m);
 
                             continue;
                         }
@@ -350,10 +350,7 @@ impl Compiler {
                         structs::write_agg(&mut m, 0, &img);
                     }
 
-                    let name = field
-                        .name
-                        .map(|n| n.as_str().to_string())
-                        .unwrap_or_default();
+                    let name = field.name.map_or_default(|n| n.as_str().to_string());
 
                     self.set_field(
                         &mut m,
@@ -400,7 +397,7 @@ impl Compiler {
                     let notes = field.notes.clone();
 
                     self.set_notes_view(&mut m, member_ty, &notes, span)?;
-                    structs::write_agg(&mut members, slot as u64 * msize, &m);
+                    structs::write_first_agg(&mut members, slot as u64 * msize, &m);
                 }
 
                 self.set_view(
@@ -428,7 +425,7 @@ impl Compiler {
                 }
 
                 self.type_info_struct_flags(agg, desc, s, info.is_union, span)?;
-                let (func, _) = self.initializer_proc(ty, span)?;
+                let func = self.described_initializer(ty, span)?;
                 let Some((path, _)) = self.find_member(desc, Sym::intern("initializer"), span)?
                 else {
                     return err(

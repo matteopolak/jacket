@@ -1,4 +1,5 @@
 //! Exporting expressions.
+use super::SHIFT_MARKED_AS_LOGICAL;
 use super::constants::node;
 use super::{Exporter, bin_op};
 use crate::builtin_keys::SyntaxKey;
@@ -205,18 +206,62 @@ impl Exporter<'_> {
         })
     }
 
+    /// Gives an operand written as a member without its enum (`OS == .MACOS`) the type of the
+    /// other operand when it has none: an operand that was never evaluated (the right of a `||`
+    /// that already held) has no type of its own to read. Each operand is its expression and its
+    /// record.
+    fn type_inferred_operands(
+        &mut self,
+        op: ast::BinOp,
+        left: (&ast::Expr, i64),
+        right: (&ast::Expr, i64),
+    ) {
+        if !matches!(
+            op,
+            ast::BinOp::Eq
+                | ast::BinOp::Ne
+                | ast::BinOp::BitAnd
+                | ast::BinOp::BitOr
+                | ast::BinOp::BitXor
+        ) {
+            return;
+        }
+
+        for ((written, member), (_, sibling)) in [(left, right), (right, left)] {
+            if !matches!(written.kind, ast::ExprKind::InferredMember(..))
+                || !matches!(self.r.field(member, "type"), None | Some(FieldRef::Ref(0)))
+            {
+                continue;
+            }
+
+            if let Some(FieldRef::Ref(ty)) = self.r.field(sibling, "type")
+                && ty != 0
+                && let Some(record) = self.r.get_mut(member)
+            {
+                record.set("type", Field::Item(Item::Ref(ty)));
+            }
+        }
+    }
+
     fn expr_operator_record(&mut self, e: &ast::Expr) -> std::result::Result<Record, i64> {
         use ast::ExprKind as E;
         let span = e.span;
 
         Ok(match &e.kind {
-            E::Binary(op, a, b) => {
-                let (a, b) = (self.expr(a), self.expr(b));
+            E::Binary(op, left, right) => {
+                let (a, b) = (self.expr(left), self.expr(right));
+
+                self.type_inferred_operands(*op, (left, a), (right, b));
                 let mut rec = self.node(RecordTag::CodeBinaryOperator, node::BINARY_OPERATOR, span);
 
                 rec.int("operator_type", bin_op(*op))
                     .ptr("left", a)
                     .ptr("right", b);
+
+                if *op == ast::BinOp::ShrLogical {
+                    rec.int("flags", SHIFT_MARKED_AS_LOGICAL);
+                }
+
                 rec
             }
             // Jai folds a negated number literal into one literal (`#code case -1` is a
@@ -257,8 +302,8 @@ impl Exporter<'_> {
                 rec.int("operator_type", op).ptr("subexpression", a);
                 rec
             }
-            E::Member(a, name) => {
-                let (a, b) = (self.expr(a), self.name_ident(name.name, name.span));
+            E::Member(base, name) => {
+                let (a, b) = (self.expr(base), self.member_ident(base, *name));
                 let mut rec = self.node(RecordTag::CodeBinaryOperator, node::BINARY_OPERATOR, span);
 
                 rec.int("operator_type", b'.' as i64)
@@ -295,6 +340,7 @@ impl Exporter<'_> {
                 let overloads = self.call_overloads(callee);
                 let callee = self.expr(callee);
                 let (unsorted, sorted) = self.args(&plain);
+                let sorted = self.sort_arguments(resolved, &plain, sorted, span);
                 let change_values: Vec<i64> = changes.iter().map(|a| self.expr(&a.value)).collect();
                 let change_names = changes
                     .iter()
@@ -519,11 +565,10 @@ impl Exporter<'_> {
                     );
                 rec
             }
-            E::Code(body) => {
-                let null =
-                    matches!(&**body, ast::CodeBody::Expr(expr) if matches!(expr.kind, E::Null));
+            E::Code(body, typed) => {
+                let null = matches!(&**body, ast::CodeBody::Null(_));
                 let expr = match &**body {
-                    ast::CodeBody::Expr(e) => self.expr(e),
+                    ast::CodeBody::Expr(e) | ast::CodeBody::Null(e) => self.expr(e),
                     ast::CodeBody::Stmt(stmt) => match self.stmt(stmt) {
                         Some(id) => id,
                         None => self.block(std::slice::from_ref(stmt), 1, stmt.span),
@@ -532,10 +577,15 @@ impl Exporter<'_> {
                 };
                 let mut rec = self.node(RecordTag::CodeDirectiveCode, node::DIRECTIVE_CODE, span);
 
+                // `Code_Directive_Code.Flags`: NULL is 0x2 and TYPED is 0x8.
                 rec.ptr("expression", expr).int(
                     "code_flags",
                     if null {
                         2
+                    } else {
+                        0
+                    } | if *typed {
+                        8
                     } else {
                         0
                     },
@@ -697,9 +747,15 @@ impl Exporter<'_> {
             }
             // The location directives are constants of the file they sit in: exported as the
             // literal they evaluate to when the compiler's sources are at hand.
-            E::File | E::Filepath | E::Line if self.c.is_some() => {
-                let c = self.c.as_deref().unwrap();
-                let src = c.src.sources.get(span.file);
+            E::File | E::Filepath | E::Line => {
+                let sources = match &self.c {
+                    Some(c) => &c.src.sources,
+                    None => self
+                        .sources
+                        .as_ref()
+                        .expect("an export has a compiler or sources"),
+                };
+                let src = sources.get(span.file);
 
                 match &e.kind {
                     E::Line => {
@@ -713,16 +769,9 @@ impl Exporter<'_> {
                         let text = if matches!(kind, E::File) {
                             crate::paths::program_path(&src.path.to_string())
                         } else {
-                            src.path
-                                .to_path()
-                                .parent()
-                                .map(|p| {
-                                    format!(
-                                        "{}/",
-                                        crate::paths::program_path(&p.display().to_string())
-                                    )
-                                })
-                                .unwrap_or_default()
+                            src.path.to_path().parent().map_or_default(|p| {
+                                format!("{}/", crate::paths::program_path(&p.display().to_string()))
+                            })
                         };
                         let mut rec = self.literal(span, 2);
 

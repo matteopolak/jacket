@@ -106,6 +106,8 @@ impl Compiler {
         span: Span,
     ) -> Result<()> {
         let module = self.scope(parent).module;
+        // The names bound here only evaluate the parameters' types and defaults for the record:
+        // they are `new_const`s and `new_entity`s, no declarations of the source for the editor.
         let scope = self.new_scope(ScopeKind::StructParams, Some(parent), module, None);
 
         // Inferred pattern bindings and baked arguments are not ordinary
@@ -115,7 +117,7 @@ impl Compiler {
                 .iter()
                 .any(|p| p.name.is_some_and(|n| n.name == *name))
         }) {
-            self.add_const(scope, *name, span, value.clone(), *ty);
+            self.new_const(scope, *name, span, value.clone(), *ty);
         }
 
         let member_ty = self.preload_type(PreludeType::TypeInfoStructMember, span)?;
@@ -138,7 +140,7 @@ impl Compiler {
 
                 for name in names {
                     if self.scope_names(scope, name).is_none() {
-                        self.add_entity(
+                        self.new_entity(
                             scope,
                             name,
                             parameter.span,
@@ -184,7 +186,11 @@ impl Compiler {
                 None => None,
             };
             let ty = declared
-                .or_else(|| default.as_ref().map(|v| self.type_of_value(v)))
+                .or_else(|| {
+                    default
+                        .as_ref()
+                        .map(|v| self.type_of_value(v).unwrap_or(TypeId::VOID))
+                })
                 .or_else(|| {
                     actual
                         .iter()
@@ -202,12 +208,12 @@ impl Compiler {
             let at = members.bytes.len();
 
             members.bytes.resize(at + msize as usize, 0);
-            structs::write_agg(&mut members, at as u64, &member);
+            structs::write_first_agg(&mut members, at as u64, &member);
 
             if let Some((_, value, ty)) = actual.iter().find(|(n, ..)| *n == name) {
-                self.add_const(scope, name, parameter.span, value.clone(), *ty);
+                self.new_const(scope, name, parameter.span, value.clone(), *ty);
             } else if let Some(value) = default {
-                self.add_const(
+                self.new_const(
                     scope,
                     name,
                     parameter.span,
@@ -215,7 +221,7 @@ impl Compiler {
                     ty.expect("default type"),
                 );
             } else {
-                self.add_entity(
+                self.new_entity(
                     scope,
                     name,
                     parameter.span,
@@ -257,7 +263,7 @@ impl Compiler {
             storage.bytes.resize(at + size as usize, 0);
 
             if let Value::Type(t) = value {
-                let global = self.type_info_global(*t, span)?;
+                let global = self.describe_type(*t, span)?;
 
                 storage.relocs.push(ir::Reloc {
                     offset: at as u64,
@@ -265,7 +271,7 @@ impl Compiler {
                     addend: 0,
                 });
             } else {
-                self.write_value(storage, at as u64, value, ty, span)?;
+                self.write_first_value(storage, at as u64, value, ty, span)?;
             }
 
             offset = at as i128;
@@ -329,7 +335,7 @@ impl Compiler {
 
         for (name, value, mut ty) in actual.iter().cloned() {
             if self.size_of(ty, span).is_err() {
-                ty = self.type_of_value(&value); // Untyped literal arguments.
+                ty = self.type_of_value(&value)?; // Untyped literal arguments.
             }
 
             let m = self.parameter_member(
@@ -343,7 +349,7 @@ impl Compiler {
             let at = members.bytes.len() as u64;
 
             members.bytes.resize(at as usize + msize as usize, 0);
-            structs::write_agg(&mut members, at, &m);
+            structs::write_first_agg(&mut members, at, &m);
         }
 
         self.set_view(

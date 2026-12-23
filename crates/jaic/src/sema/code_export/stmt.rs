@@ -1,6 +1,7 @@
 //! Exporting blocks, statements and switches.
 use std::sync::Arc;
 
+use super::SHIFT_MARKED_AS_LOGICAL;
 use super::constants::{decl_flags, node};
 use super::{Exporter, assign_op};
 use crate::builtin_keys::SyntaxKey;
@@ -24,6 +25,10 @@ impl Exporter<'_> {
         rec.int("operator_type", assign_op(op))
             .ptr("left", l)
             .ptr("right", r);
+
+        if op == ast::AssignOp::Op(ast::BinOp::ShrLogical) {
+            rec.int("flags", SHIFT_MARKED_AS_LOGICAL);
+        }
 
         if let Some(FieldRef::Ref(ty)) = places.first().and_then(|&p| self.r.field(p, "type")) {
             rec.ptr("type", ty);
@@ -62,6 +67,7 @@ impl Exporter<'_> {
         block_type: i64,
         span: Span,
     ) -> i64 {
+        let mark = self.open_blocks.len();
         let mut statements = prefix.to_vec();
         let mut members = Vec::new();
         let imported = if block_type == 2 {
@@ -115,7 +121,10 @@ impl Exporter<'_> {
         rec.int("block_type", block_type)
             .refs("members", members)
             .refs("statements", statements);
-        self.add(rec)
+        let id = self.add(rec);
+
+        self.adopt_blocks(mark, id);
+        id
     }
 
     /// A `push_context,defer_pop` statement; its block holds `rest`, the statements of the
@@ -274,7 +283,12 @@ impl Exporter<'_> {
                     .c
                     .as_deref_mut()
                     .and_then(|c| c.eval_static_condition(scope, cond).ok());
+                // The condition is evaluated whole, which leaves the operands of `||` and `&&`
+                // with no recorded type: they are checked here for theirs.
+                let in_default = std::mem::replace(&mut self.in_default, true);
                 let cond = self.expr(cond);
+
+                self.in_default = in_default;
                 // The branch not taken was never checked: it stays in the tree but not among
                 // the body's subexpressions, whose nodes all have types.
                 let start = self.sub.len();
@@ -781,7 +795,7 @@ impl Exporter<'_> {
             returns: Vec::new(),
             flags: ast::ProcFlags::default(),
             foreign: None,
-            modify: None,
+            modify: Vec::new(),
             notes: Vec::new(),
             span,
             operator: None,
@@ -817,12 +831,16 @@ impl Exporter<'_> {
         span: Span,
     ) -> i64 {
         let value = self.expr(value);
+        let mark = self.open_blocks.len();
         let case_ids = cases.iter().map(|case| self.case(case)).collect::<Vec<_>>();
         let accepted_case = accepted.and_then(|i| case_ids.get(i).copied());
         let mut block = self.node(RecordTag::CodeBlock, node::BLOCK, span);
 
         block.int("block_type", 1).refs("statements", case_ids);
         let block = self.add(block);
+
+        self.adopt_blocks(mark, block);
+
         let mut rec = self.node(RecordTag::CodeIf, node::IF, span);
 
         rec.ptr("condition", value)

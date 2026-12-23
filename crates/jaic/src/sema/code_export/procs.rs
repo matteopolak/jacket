@@ -4,7 +4,7 @@ use std::sync::Arc;
 use super::constants::node;
 use super::{Exporter, Typechecked};
 use crate::builtin_keys::SyntaxKey;
-use crate::records::{FieldRef, Item, RecordTag, Records};
+use crate::records::{Field, FieldRef, Item, RecordTag, Records};
 use crate::sema::{Compiler, ProcId, ScopeId, Span, Sym, ast, procs};
 
 /// The directives reported to metaprograms as text in `Code_Procedure_Header.flags`.
@@ -19,19 +19,27 @@ const REPORTED_DIRECTIVES: [ast::ProcBits; 5] = [
 impl Exporter<'_> {
     /// Whether the body of `resolved` is left out of its header (see `Contents::WithoutBodies`);
     /// if so it is remembered, to be exported if a source can read it later.
-    fn omit_body(&mut self, resolved: Option<ProcId>) -> bool {
+    fn omit_body(&mut self, body: &ast::Block, resolved: Option<ProcId>) -> bool {
         let Some(p) = resolved.filter(|_| !self.own) else {
             return false;
         };
+
+        if !self.c.as_deref().is_some_and(|c| c.meta.export.omit_bodies) {
+            return false;
+        }
+
+        // The structs a body declares are reported with those outside it.
+        if self.lists_struct_in(body.stmts.iter().map(Into::into)) {
+            return false;
+        }
+
         let scope = self.scope;
 
-        match self.c.as_deref_mut() {
-            Some(c) if c.meta.export.omit_bodies => {
-                c.meta.export.bodiless.push((p, scope));
-                true
-            }
-            _ => false,
+        if let Some(c) = self.c.as_deref_mut() {
+            c.meta.export.bodiless.push((p, scope));
         }
+
+        true
     }
 
     /// The block a call of the macro `p` expands to: one declaration per argument of
@@ -43,12 +51,26 @@ impl Exporter<'_> {
         args: &[ast::Arg],
         values: &[i64],
     ) -> i64 {
-        let Some(lit) = self.c.as_deref().map(|c| c.proc(p).lit.clone()) else {
+        let Some((lit, written)) = self.c.as_deref().map(|c| {
+            let info = c.proc(p);
+
+            (info.lit.clone(), info.generic.unwrap_or(p))
+        }) else {
             return 0;
         };
         let Some(body) = lit.body() else {
             return 0;
         };
+
+        // A macro that calls itself is written once: how often it expands is not in its text.
+        if self
+            .c
+            .as_deref()
+            .is_some_and(|c| c.meta.export.expanding.contains(&written))
+        {
+            return 0;
+        }
+
         let mut decls = Vec::new();
 
         if let Some(FieldRef::List(items)) = self.r.field(header_id, "arguments") {
@@ -95,7 +117,7 @@ impl Exporter<'_> {
                     .rev()
                     .find(|(bound, _)| bound == name)
                     .map_or(0, |&(_, code)| code),
-                ast::ExprKind::Code(_) => match self.r.field(value, "expression") {
+                ast::ExprKind::Code(..) => match self.r.field(value, "expression") {
                     Some(FieldRef::Ref(inner)) => inner,
                     _ => 0,
                 },
@@ -111,7 +133,16 @@ impl Exporter<'_> {
 
         let previous = self.procedure.replace(p);
         let start = self.sub.len();
+
+        if let Some(c) = self.c.as_deref_mut() {
+            c.meta.export.expanding.push(written);
+        }
+
         let block = self.block_after(&decls, &body.stmts, 1, body.span);
+
+        if let Some(c) = self.c.as_deref_mut() {
+            c.meta.export.expanding.pop();
+        }
 
         // The macro's statements are not checked as part of the body that calls it, so they
         // stay out of its subexpressions, whose nodes all have types.
@@ -234,7 +265,13 @@ impl Exporter<'_> {
                     | (i64::from(param.auto_bake) * 0x4000)
                     | (i64::from(param.discard) * 4);
 
-                arg.int("flags", flags);
+                // Beside what the declaration already says, such as `#scope` modifiers.
+                let written = match arg.field("flags") {
+                    Some(FieldRef::Int(written)) => written,
+                    _ => 0,
+                };
+
+                arg.set("flags", Field::Item(Item::Int(written | flags)));
             }
 
             if param.variadic {
@@ -332,21 +369,47 @@ impl Exporter<'_> {
         let h = &lit.header;
         let sig = resolved.as_ref().and_then(|(_, s)| s.clone());
         let procedure = resolved.as_ref().map(|(p, _)| *p);
-        // A header whose body is left out needs its parameters and returns only for a reader of them.
-        let headers_alone = self
-            .c
-            .as_deref()
-            .is_some_and(|c| c.meta.export.gating && c.meta.export.omit_bodies);
-        let (arguments, usings) =
-            if headers_alone && !self.reads("Code_Procedure_Header", "arguments") {
-                (Vec::new(), Vec::new())
-            } else {
-                self.proc_parameters(h, procedure, sig.as_deref())
-            };
-        let returns = if headers_alone && !self.reads("Code_Procedure_Header", "returns") {
-            Vec::new()
+        // A procedure's body is reported once, by `export_ready_bodies`, when it is lowered; a
+        // header that is reached first carries none.
+        let deferred = match (&resolved, self.c.as_deref()) {
+            (Some((p, _)), Some(c)) => {
+                let info = c.proc(*p);
+
+                lit.has_body()
+                    && !info.is_poly
+                    && !info.is_macro
+                    && c.meta.export.exporting_body != Some(*p)
+            }
+            _ => false,
+        };
+        let exported_body = lit
+            .body()
+            .filter(|body| !deferred && !self.omit_body(body, procedure));
+        // The names in a body refer to the parameters and returns; without one, they are only
+        // for who reads them.
+        let lists = |field, written: &mut dyn Iterator<Item = &ast::Expr>| {
+            exported_body.is_some()
+                || self.follows_or_lists(("Code_Procedure_Header", field), written.map(Into::into))
+        };
+        let (lists_arguments, lists_returns) = (
+            lists(
+                "arguments",
+                &mut h.params.iter().flat_map(|p| p.ty.iter().chain(&p.default)),
+            ) || lists("parameter_usings", &mut std::iter::empty()),
+            lists(
+                "returns",
+                &mut h.returns.iter().flat_map(|r| r.ty.iter().chain(&r.default)),
+            ),
+        );
+        let (arguments, usings) = if lists_arguments {
+            self.proc_parameters(h, procedure, sig.as_deref())
         } else {
+            (Vec::new(), Vec::new())
+        };
+        let returns = if lists_returns {
             self.proc_returns(h, sig.as_deref())
+        } else {
+            Vec::new()
         };
 
         let mut notes: Vec<&ast::Note> = h.notes.iter().collect();
@@ -357,7 +420,11 @@ impl Exporter<'_> {
             }
         }
 
-        let notes = self.notes(&notes);
+        let notes = if self.follows("Code_Procedure_Header", "notes") {
+            self.notes(&notes)
+        } else {
+            Vec::new()
+        };
         let polymorphic = match (resolved.as_ref(), self.c.as_deref()) {
             (Some((p, _)), Some(c)) => c.proc(*p).is_poly,
             _ => h
@@ -380,20 +447,6 @@ impl Exporter<'_> {
         }
 
         let mut body_id = 0;
-        // A procedure's body is reported once, by `export_ready_bodies`, when it is lowered; a
-        // header that is reached first carries none.
-        let deferred = match (&resolved, self.c.as_deref()) {
-            (Some((p, _)), Some(c)) => {
-                let info = c.proc(*p);
-
-                lit.has_body()
-                    && !info.is_poly
-                    && !info.is_macro
-                    && c.meta.export.exporting_body != Some(*p)
-            }
-            _ => false,
-        };
-
         let before_body = self.sub.len();
 
         if deferred {
@@ -407,14 +460,11 @@ impl Exporter<'_> {
             if let Some(FieldRef::Ref(body)) = self.r.field(header_id, "body_or_null") {
                 body_id = body;
             }
-        } else if let Some(body) = lit.body() {
-            if self.omit_body(resolved.as_ref().map(|(p, _)| *p)) {
-            } else {
-                body_id = match self.r.field(header_id, "body_or_null") {
-                    Some(FieldRef::Ref(body)) if body != 0 => body,
-                    _ => self.body(body, header_id, resolved.as_ref().map(|(p, _)| *p)),
-                };
-            }
+        } else if let Some(body) = exported_body {
+            body_id = match self.r.field(header_id, "body_or_null") {
+                Some(FieldRef::Ref(body)) if body != 0 => body,
+                _ => self.body(body, header_id, procedure),
+            };
         }
 
         let source = resolved
@@ -430,14 +480,14 @@ impl Exporter<'_> {
             .as_ref()
             .and_then(|(p, _)| Some(self.c.as_deref()?.proc(*p).name.as_str()))
             .unwrap_or("");
-        let ty = sig.as_ref().map_or(0, |s| self.ty(s.ty));
+        let ty = self.node_type(sig.as_ref().map(|s| s.ty));
         let library = h
             .foreign
             .as_ref()
             .and_then(|foreign| foreign.library)
             .or(h.flags.elsewhere.flatten())
             .map_or(0, |name| self.name_ident(name.name, name.span));
-        let modify = self.modify_syntax(h.modify.as_ref());
+        let modify = self.modify_syntax(&h.modify);
         let mut extra_flags = String::new();
 
         for bit in REPORTED_DIRECTIVES {
@@ -634,8 +684,12 @@ pub(super) fn procedure_flags(h: &ast::ProcHeader, polymorphic: bool) -> i64 {
 
 /// Records for a `#code` value outside its compiler (`compiler_get_nodes`): the root node
 /// and every node below it.
-pub fn export_code(r: &mut Records, body: &ast::CodeBody) -> (i64, Vec<i64>) {
-    export_code_in(None, ScopeId(0), r, body, None)
+pub fn export_code(
+    r: &mut Records,
+    body: &ast::CodeBody,
+    sources: &crate::source::SourceMap,
+) -> (i64, Vec<i64>) {
+    export_code_in(None, ScopeId(0), r, (body, Some(sources.share())), None)
 }
 
 /// `export_code`, with names resolved and types filled in by `c` when given: identifiers
@@ -644,7 +698,7 @@ pub(super) fn export_code_in(
     c: Option<&mut Compiler>,
     scope: ScopeId,
     r: &mut Records,
-    body: &ast::CodeBody,
+    (body, sources): (&ast::CodeBody, Option<crate::source::SourceMap>),
     code: Option<usize>,
 ) -> (i64, Vec<i64>) {
     let mut out = Typechecked::default();
@@ -654,6 +708,7 @@ pub(super) fn export_code_in(
         r,
         scope,
         sub: Vec::new(),
+        open_blocks: Vec::new(),
         locals: Vec::new(),
         procedure: None,
         code,
@@ -663,10 +718,11 @@ pub(super) fn export_code_in(
         in_default: false,
         code_args: Vec::new(),
         own,
+        sources,
         out: &mut out,
     };
     let root = match body {
-        ast::CodeBody::Expr(e) => ex.expr(e),
+        ast::CodeBody::Expr(e) | ast::CodeBody::Null(e) => ex.expr(e),
         ast::CodeBody::Stmt(stmt) => match ex.stmt(stmt) {
             Some(id) => id,
             None => ex.block(std::slice::from_ref(stmt), 1, stmt.span),

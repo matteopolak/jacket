@@ -1,5 +1,5 @@
 //! Reading [`Options`] through accessors, each of which says what a module that reads it
-//! depends on ([module cache](../../../../docs/maintainers/compiler/module-cache.md#1-unit-and-key)).
+//! depends on (module cache (`crates/jaic/src/sema/unit_cache/mod.rs`)).
 //!
 //! Every field is classified: `Observed` (a module that reads it depends on its value),
 //! `Target` (part of the base key of every module) or `Ignored` with the reason it cannot change
@@ -35,6 +35,10 @@ pub const FIELDS: &[(&str, Kind)] = &[
         Kind::Ignored("its effect is the resolved path of each import, recorded as probes"),
     ),
     (
+        "bindings",
+        Kind::Ignored("its effect is the resolved path of each import, recorded as probes"),
+    ),
+    (
         "package_imports",
         Kind::Ignored("its effect is the resolved path of each import, recorded as probes"),
     ),
@@ -57,7 +61,10 @@ pub const FIELDS: &[(&str, Kind)] = &[
     ("long_double", Kind::Target),
     ("own_long_double", Kind::Target),
     ("msvc", Kind::Target),
+    ("abi", Kind::Target),
     ("dead_code", Kind::Observed),
+    ("check_unused_in", Kind::Observed),
+    ("module_entry", Kind::Observed),
     ("entry_point", Kind::Observed),
     ("runtime_entry_point", Kind::Observed),
     ("runtime_initialization", Kind::Observed),
@@ -81,6 +88,10 @@ pub const FIELDS: &[(&str, Kind)] = &[
         Kind::Ignored("a test of the cache that lowers a body that was stored as well"),
     ),
     ("keep_expression_types", Kind::Observed),
+    (
+        "names_without_positions",
+        Kind::Ignored("renames the functions of a finished program, after anything is kept"),
+    ),
     (
         "unit_cache",
         Kind::Ignored("where stored units are read from; a stored unit stands for its source"),
@@ -118,7 +129,11 @@ pub fn classified(options: &Options) -> &'static [(&'static str, Kind)] {
         long_double: _,
         own_long_double: _,
         msvc: _,
+        abi: _,
+        bindings: _,
         dead_code: _,
+        check_unused_in: _,
+        module_entry: _,
         entry_point: _,
         runtime_entry_point: _,
         runtime_initialization: _,
@@ -128,6 +143,7 @@ pub fn classified(options: &Options) -> &'static [(&'static str, Kind)] {
         defer_library_bodies: _,
         verify_stored_bodies: _,
         keep_expression_types: _,
+        names_without_positions: _,
         unit_store: _,
         unit_cache: _,
         library_state: _,
@@ -267,6 +283,7 @@ impl Options {
         long_double: Option<WideFloat>,
         own_long_double: bool,
         msvc: bool,
+        abi: crate::target::TargetAbi,
         eval_step_limit: Option<u64>,
         eval_step_flag: Option<&'static str>,
         defer_library_bodies: bool,
@@ -282,6 +299,7 @@ impl Options {
         stack_trace: bool,
         debug_info: bool,
         dead_code: DeadCode,
+        module_entry: bool,
         runtime_entry_point: bool,
         runtime_initialization: bool,
         backtrace_on_crash: bool,
@@ -291,8 +309,16 @@ impl Options {
     by_reference! {
         import_paths: Vec<PathBuf>,
         package_imports: Vec<PackageImports>,
+        bindings: jacket_config::bindings::Roots,
         preload: Option<PathBuf>,
         preload_stdlib: Option<PathBuf>,
+    }
+
+    /// `check_unused_in`. Reading it is recorded in the open frame.
+    #[inline]
+    pub fn check_unused_in(&self) -> Option<&PathBuf> {
+        observe(const { bit("check_unused_in") });
+        self.check_unused_in.as_ref()
     }
 
     /// `entry_point`. Reading it is recorded in the open frame.

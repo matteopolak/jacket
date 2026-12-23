@@ -30,10 +30,10 @@ impl Compiler {
     /// when it would be with contents, but no node record is built (see `TYPECHECKED_NAMED` in `crate::source`:
     /// nothing in the metaprogram can read them).
     pub fn export_typechecked_with(&mut self, r: &mut Records, contents: Contents) -> Option<i64> {
-        self.meta.export.gating = true;
+        self.meta.export.gate(true);
         let message = self.export_typechecked_inner(r, contents);
 
-        self.meta.export.gating = false;
+        self.meta.export.gate(false);
         message
     }
 
@@ -52,6 +52,27 @@ impl Compiler {
             .node_reads
             .as_ref()
             .is_some_and(jaic_syntax::source::NodeReads::reads_bodies)
+    }
+
+    /// Whether a metaprogram that built this compile can read what a declaration of the given
+    /// kind holds (`procedures`: a procedure's header and body; else a constant, variable,
+    /// struct or enum), so an edit to one can change what the metaprogram did. `false` for a
+    /// compile no metaprogram built.
+    pub fn ide_declarations_read_by_metaprogram(&self, procedures: bool) -> bool {
+        let read = |reads: &jaic_syntax::source::NodeReads| {
+            if procedures {
+                reads.reads_procedures()
+            } else {
+                reads.reads_declarations()
+            }
+        };
+
+        // What a build drove is kept; a compile the editor made has what the build's other
+        // sources read through the registry its sources report to.
+        match &self.meta.export.node_reads {
+            Some(reads) => read(reads),
+            None => read(&self.src.sources.node_reads_outside()),
+        }
     }
 
     fn export_typechecked_inner(&mut self, r: &mut Records, contents: Contents) -> Option<i64> {
@@ -130,6 +151,7 @@ impl Compiler {
                     r,
                     scope: home,
                     sub: Vec::new(),
+                    open_blocks: Vec::new(),
                     locals: Vec::new(),
                     procedure: None,
                     code: None,
@@ -139,6 +161,7 @@ impl Compiler {
                     in_default: false,
                     code_args: Vec::new(),
                     own: false,
+                    sources: None,
                     out: &mut out,
                 };
                 let rec = ex.global_decl(&decl, index, &resolved, file_private);
@@ -344,6 +367,7 @@ impl Compiler {
             r,
             scope,
             sub: Vec::new(),
+            open_blocks: Vec::new(),
             locals: Vec::new(),
             procedure: None,
             code: None,
@@ -353,6 +377,7 @@ impl Compiler {
             in_default: false,
             code_args: Vec::new(),
             own: false,
+            sources: None,
             out: &mut out,
         };
 
@@ -390,6 +415,10 @@ impl Compiler {
         completed.sort_unstable();
         completed.dedup();
 
+        let omit = contents == Contents::WithoutBodies;
+
+        self.meta.export.omit_bodies = omit;
+
         for p in completed {
             let scope = self.proc(p).bindings.unwrap_or(self.proc(p).scope);
 
@@ -404,6 +433,7 @@ impl Compiler {
                     r,
                     scope,
                     sub: Vec::new(),
+                    open_blocks: Vec::new(),
                     locals: Vec::new(),
                     procedure: None,
                     code: None,
@@ -413,6 +443,7 @@ impl Compiler {
                     in_default: false,
                     code_args: Vec::new(),
                     own: false,
+                    sources: None,
                     out,
                 };
                 exporter.resolved_header(p)
@@ -421,6 +452,7 @@ impl Compiler {
             self.meta.export.schedule_body(p, header, scope);
         }
 
+        self.meta.export.omit_bodies = false;
         let pending = std::mem::take(&mut self.meta.export.pending_bodies);
         let (ready, waiting): (Vec<_>, Vec<_>) = pending
             .into_iter()
@@ -442,10 +474,18 @@ impl Compiler {
             return count;
         }
 
-        let omit = contents == Contents::WithoutBodies;
-
         for (p, _header_id, scope) in ready {
             let lit = self.proc(p).lit.clone();
+
+            // The header went out before, and there is no body to add to it.
+            if omit
+                && self.meta.export.reported_headers.contains(&p)
+                && !lit.body().is_some_and(|body| self.reports_structs_of(body))
+            {
+                self.meta.export.bodiless.push((p, scope));
+                continue;
+            }
+
             let span = self.proc(p).span;
             let sig = self.signature(p, span).ok();
             let notes = self.pr.proc_decl_notes.get(&p).cloned().unwrap_or_default();
@@ -456,6 +496,7 @@ impl Compiler {
                 r,
                 scope,
                 sub: Vec::new(),
+                open_blocks: Vec::new(),
                 locals: Vec::new(),
                 procedure: None,
                 code: None,
@@ -465,6 +506,7 @@ impl Compiler {
                 in_default: false,
                 code_args: Vec::new(),
                 own: false,
+                sources: None,
                 out,
             };
 
@@ -494,7 +536,7 @@ impl Compiler {
     /// Export `Code` value `code` with resolved names and types for `compiler_get_nodes`
     /// (asked for by the interpreter, see `call_thunk`). The registry's records are taken
     /// out meanwhile, as resolving declarations may run compile-time code.
-    pub fn export_code_typed(&mut self, code: usize) {
+    pub(in crate::sema) fn export_code_typed(&mut self, code: usize) -> Option<(i64, Vec<i64>)> {
         self.adopt_made_codes();
 
         // `code_of(f)`: f's locals have types once its body is lowered.
@@ -507,27 +549,17 @@ impl Compiler {
             let _ = self.lower_with_callees(p);
         }
 
-        let Some(shared) = self.ct.interp.workspaces() else {
-            return;
-        };
+        let shared = self.ct.interp.workspaces()?;
         let (Some(body), Some(&scope)) = (
             self.pr.codes.get(code).cloned(),
             self.pr.code_scopes.get(code),
         ) else {
-            return;
+            return None;
         };
-        // No further requests while exporting: nested compile-time code gets plain nodes.
-        let outer = self.ct.interp.run_effects.take();
         let mut records = Records::lend(&mut shared.borrow_mut().records);
-        let exported = export_code_in(Some(self), scope, &mut records, &body, Some(code));
+        let exported = export_code_in(Some(self), scope, &mut records, (&body, None), Some(code));
 
         Records::give_back(&mut shared.borrow_mut().records, records);
-        self.ct.interp.run_effects = outer;
-        self.ct
-            .interp
-            .code_exports
-            .entry(code)
-            .or_default()
-            .push(exported);
+        Some(exported)
     }
 }

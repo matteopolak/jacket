@@ -9,14 +9,18 @@
 //! retain their checked procedure-instance types; untyped syntax remains untyped.
 //! The record of every exported procedure body remembers its procedure, so
 //! `compiler_modify_procedure` can map a modified statement list back.
+mod arguments;
 mod asm_syntax;
 mod constants;
 mod decls;
 mod expr;
 mod files;
+mod kept;
+mod members;
 mod modify;
 mod names;
 mod procs;
+mod record_reads;
 mod state;
 mod stmt;
 mod syntax;
@@ -26,8 +30,8 @@ mod typechecked;
 pub use self::constants::message_kind;
 use self::constants::node;
 pub use self::procs::export_code;
-pub(in crate::sema) use self::state::Expression;
 pub use self::state::{ExportState, FileEvent, Modification};
+pub(in crate::sema) use self::state::{Expression, ExpressionOwner, Recorded};
 pub use self::typechecked::Contents;
 use super::{Compiler, ProcId, ScopeId, Span, Sym, TypeId, ast};
 use crate::builtin_keys::SyntaxKey;
@@ -70,11 +74,15 @@ struct Typechecked {
 pub(super) struct Exporter<'a> {
     /// `None` for `#code` exported from the interpreter (no types or locations).
     c: Option<&'a mut Compiler>,
+    /// The files the location directives in `#code` are read from when `c` is `None`.
+    sources: Option<crate::source::SourceMap>,
     r: &'a mut Records,
     /// Scope type expressions are evaluated in.
     scope: ScopeId,
     /// Every node record made for the current top-level item.
     sub: Vec<i64>,
+    /// The blocks made so far that no block surrounds yet (`Code_Block.parent`).
+    open_blocks: Vec<i64>,
     /// Declaration records in scope inside the tree being exported (parameters and
     /// earlier local declarations, innermost last): what an identifier resolves to first.
     locals: Vec<(Sym, i64)>,
@@ -124,11 +132,14 @@ fn bin_op(op: ast::BinOp) -> i64 {
         B::Le => 135,
         B::Ge => 136,
         B::Shl => 137,
-        B::Shr => 138,
+        B::Shr | B::ShrLogical => 138,
         B::Rotl => 139,
         B::Rotr => 140,
     }
 }
+
+/// `Code_Binary_Operator.Flags.SHIFT_MARKED_AS_LOGICAL`.
+const SHIFT_MARKED_AS_LOGICAL: i64 = 0x1;
 
 fn assign_op(op: ast::AssignOp) -> i64 {
     use ast::BinOp as B;
@@ -142,7 +153,7 @@ fn assign_op(op: ast::AssignOp) -> i64 {
             B::Div => 148,
             B::Rem => 149,
             B::Shl => 150,
-            B::Shr => 151,
+            B::Shr | B::ShrLogical => 151,
             B::Rotl => 152,
             B::Rotr => 153,
             B::BitAnd => 154,
@@ -228,11 +239,35 @@ impl Exporter<'_> {
         rec
     }
 
-    fn add(&mut self, mut rec: Record) -> i64 {
-        let id = self.r.reserve(rec.tag);
+    /// Makes `block` the parent of the blocks made since `open_blocks` held `mark` of them.
+    fn adopt_blocks(&mut self, mark: usize, block: i64) {
+        for inner in self.open_blocks.split_off(mark) {
+            if let Some(inner) = self.r.get_mut(inner) {
+                inner.ptr("parent", block);
+            }
+        }
 
-        rec.int(NODE_NAMES.with(|names| names.serial), id);
-        *self.r.get_mut(id).unwrap() = rec;
+        self.open_blocks.push(block);
+    }
+
+    fn add(&mut self, rec: Record) -> i64 {
+        let serial = NODE_NAMES.with(|names| names.serial);
+        // The blocks that are this node's body (`Code_Block.owning_statement`). Their records
+        // were made first, so they learn their owner now.
+        let bodies = ["block", "then_block", "else_block"].map(|name| match rec.field(name) {
+            Some(FieldRef::Ref(body)) => body,
+            _ => 0,
+        });
+        let id = self.r.add_numbered(rec, serial);
+
+        for body in bodies {
+            if let Some(block) = self.r.get_mut(body)
+                && block.tag == RecordTag::CodeBlock
+            {
+                block.ptr("owning_statement", id);
+            }
+        }
+
         self.sub.push(id);
         id
     }
@@ -250,7 +285,7 @@ impl Exporter<'_> {
             }
 
             let addr = c
-                .type_info_global(ty, Span::NONE)
+                .describe_type(ty, Span::NONE)
                 .ok()
                 .and_then(|g| c.ct.interp.global_addr(&c.out.program, g).ok());
 

@@ -28,12 +28,14 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use crate::ast::walk::Node;
+use crate::ast::{Ident, StmtKind};
 use crate::fxhash::HashMap;
 use crate::intern::Sym;
 use crate::lexer::{P, Tok};
 use crate::lints::{Edit, Fix};
 use crate::meaning::{Finding, ProcSite, Recorded, Site, State};
 use crate::sema::scope::EntityKind;
+use crate::source::Span;
 
 pub fn check(cx: &Site, state: &State, out: &mut Vec<Finding>) {
     if cx.generated() {
@@ -84,9 +86,7 @@ pub fn check(cx: &Site, state: &State, out: &mut Vec<Finding>) {
                 continue;
             }
 
-            if ents.iter().any(|&e| cx.compiler.is_used(e))
-                || cx.mentions(name.name, h.span.start, p.body.span.end, name.span)
-            {
+            if ents.iter().any(|&e| cx.compiler.is_used(e)) || written_again(cx, p, name) {
                 continue;
             }
 
@@ -115,6 +115,38 @@ pub fn check(cx: &Site, state: &State, out: &mut Vec<Finding>) {
             });
         }
     }
+}
+
+/// The parameter's name is written in the signature or the body, in skipped code too. A local
+/// of the body that takes the name over ends the parameter's part of it: what follows that
+/// declaration means the local, while its value still means the parameter.
+fn written_again(cx: &Site, p: &ProcSite, name: Ident) -> bool {
+    let start = p.header.span.start;
+    let shadow = p.body.stmts.iter().find_map(|stmt| match &stmt.kind {
+        StmtKind::Decl(d) => d
+            .names
+            .iter()
+            .find(|n| n.name == name.name)
+            .map(|n| (n.span, stmt.span.end)),
+        _ => None,
+    });
+
+    match shadow {
+        Some((local, end)) => {
+            cx.mentions(name.name, start, local.start, name.span)
+                || cx.mentions(name.name, local.end, end, name.span)
+        }
+        None => cx.mentions(name.name, start, p.body.span.end, name.span),
+    }
+}
+
+/// The body of the procedure `inner` is declared in, if it is nested in one.
+fn enclosing(cx: &Site, inner: Span) -> Option<Span> {
+    cx.procs
+        .iter()
+        .map(|p| p.body.span)
+        .filter(|body| body.start <= inner.start && inner.end <= body.end)
+        .min_by_key(|body| body.end - body.start)
 }
 
 fn eligible(cx: &Site, p: &ProcSite) -> bool {
@@ -165,23 +197,22 @@ fn eligible(cx: &Site, p: &ProcSite) -> bool {
         let info = compiler.proc(id);
         // The name as the file and its module see it (a `#scope_file` overload lives in the
         // file's scope, a public one in the module's).
-        let mut seen = Vec::new();
+        let mut seen = None;
 
         for sc in [info.scope, file.scope, module_scope] {
             for &e in compiler.scope_names(sc, info.name).into_iter().flatten() {
-                if !seen.contains(&e) {
-                    seen.push(e);
+                crate::stats::SHARED_NAME_PROBES.bump();
+
+                // Overloads share a shape. A second one answers it: going through the rest for each
+                // of them would look at every pair.
+                if *seen.get_or_insert(e) != e {
+                    return false;
                 }
             }
         }
 
-        // Overloads share a shape.
-        if seen.len() > 1 {
-            return false;
-        }
-
         // Exported from a module: callers may be anywhere.
-        let private = seen.iter().all(|&e| {
+        let private = seen.is_none_or(|e| {
             let ent = compiler.entity(e);
             ent.file_private || matches!(ent.kind, EntityKind::Local { .. })
         });
@@ -210,7 +241,7 @@ fn eligible(cx: &Site, p: &ProcSite) -> bool {
 /// The name at `span` is called: a `(` is the next token. Read from the text after the name
 /// rather than the tokens of its file: the callers are spread over the program's files, and
 /// lexing those on every pass was most of a lint's time in a large program.
-fn is_callee(cx: &Site, span: crate::source::Span) -> bool {
+fn is_callee(cx: &Site, span: Span) -> bool {
     if span.file == cx.file {
         let next = cx.tokens.partition_point(|t| t.span.start < span.end);
 
@@ -291,14 +322,15 @@ fn signature(header: &crate::ast::ProcHeader) -> Signature {
 }
 
 /// Another definition of the procedure `name` takes the same parameter names in the same
-/// order: a variant of it in the same file (`#if` branches the build did not select) or in a
-/// file this program does not load.
+/// order: a variant of it in the same file (`#if` branches the build did not select), declared
+/// in the same procedure or none, or in a file this program does not load.
 fn has_variant(cx: &Site, state: &State, own: &ProcSite, name: &str) -> bool {
     let sig = signature(own.header);
+    let outer = enclosing(cx, own.header.span);
     let same_file = cx
         .procs_named(Sym::intern(name), own.header)
         .inspect(|_| crate::stats::VARIANT_PROBES.bump())
-        .any(|q| signature(q.header) == sig);
+        .any(|q| signature(q.header) == sig && enclosing(cx, q.header.span) == outer);
 
     same_file || variant_in_unloaded_file(cx, state, name, &sig)
 }

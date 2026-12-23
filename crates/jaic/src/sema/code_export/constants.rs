@@ -43,6 +43,7 @@ pub(super) mod node {
     pub(crate) const BINARY_OPERATOR: i64 = 5;
     pub(crate) const PROCEDURE_BODY: i64 = 6;
     pub(crate) const PROCEDURE_CALL: i64 = 7;
+    pub(crate) const MAKE_VARARGS: i64 = 22;
     pub(crate) const CONTEXT: i64 = 8;
     pub(crate) const WHILE: i64 = 9;
     pub(crate) const IF: i64 = 10;

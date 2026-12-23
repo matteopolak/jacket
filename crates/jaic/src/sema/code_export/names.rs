@@ -3,7 +3,7 @@ use super::Exporter;
 use super::constants::{inst_flags, node};
 use super::procs::procedure_flags;
 use crate::records::{Field, FieldRef, Item, RecordTag};
-use crate::sema::scope::{EntityKind, Resolved};
+use crate::sema::scope::{EntityId, EntityKind, Resolved};
 use crate::sema::{ProcId, Span, Sym, TypeId, Value, ast, procs};
 
 impl Exporter<'_> {
@@ -30,6 +30,13 @@ impl Exporter<'_> {
             c.meta.export.name_lookups.insert((scope, name), found);
             found?
         };
+
+        self.entity_declaration(name, id)
+    }
+
+    /// The declaration `resolved_declaration` points to for the entity `id`, made once.
+    pub(super) fn entity_declaration(&mut self, name: Sym, id: EntityId) -> Option<i64> {
+        let c = self.c.as_deref_mut()?;
 
         if let Some(&decl) = c.meta.export.resolved_decls.get(&id) {
             return Some(decl);
@@ -101,19 +108,22 @@ impl Exporter<'_> {
         flags: i64,
         span: Span,
     ) -> i64 {
-        let ty = ty.map_or(0, |t| self.ty(t));
-        let inst = if ty == 0 || !self.reads("Code_Declaration", "type_inst") {
-            0
-        } else {
+        let inst = if let Some(result) = ty.filter(|_| self.reads("Code_Declaration", "type_inst"))
+            && let result = self.ty(result)
+            && result != 0
+        {
             let mut inst = self.node(
                 RecordTag::CodeTypeInstantiation,
                 node::TYPE_INSTANTIATION,
                 span,
             );
 
-            inst.ptr("result", ty).ptr("type", ty);
+            inst.ptr("result", result).ptr("type", result);
             self.r.add(inst)
+        } else {
+            0
         };
+        let ty = self.node_type(ty);
         let mut rec = self.node(RecordTag::CodeDeclaration, node::DECLARATION, span);
 
         rec.str("name", name.as_str().as_bytes())
@@ -121,11 +131,7 @@ impl Exporter<'_> {
             .ptr("type_inst", inst)
             .ptr("expression", expression)
             .int("flags", flags);
-        let id = self.r.reserve(rec.tag);
-
-        rec.int("serial", id);
-        *self.r.get_mut(id).unwrap() = rec;
-        id
+        self.r.add_numbered(rec, "serial")
     }
 
     /// Set `.VARARGS` in the `inst_flags` of a variadic parameter's declaration (`args: ..Any`),
@@ -141,11 +147,7 @@ impl Exporter<'_> {
                     node::TYPE_INSTANTIATION,
                     span,
                 );
-                let id = self.r.reserve(rec.tag);
-                let mut rec = rec;
-
-                rec.int("serial", id);
-                *self.r.get_mut(id).unwrap() = rec;
+                let id = self.r.add_numbered(rec, "serial");
 
                 if let Some(d) = self.r.get_mut(decl) {
                     d.set("type_inst", Field::Item(Item::Ref(id)));
@@ -219,10 +221,16 @@ impl Exporter<'_> {
             c.signature(p, span).ok()
         };
         let h = &lit.header;
+        // As in `proc_flagged`: a body's names refer to these.
+        let bodies = !self.c.as_deref().is_some_and(|c| c.meta.export.omit_bodies);
         let mut arguments = Vec::new();
         let mut runtime_index = 0;
 
         for param in &h.params {
+            if !bodies && !self.reads("Code_Procedure_Header", "arguments") {
+                break;
+            }
+
             let ty = self.parameter_type(Some(p), param, sig.as_deref(), &mut runtime_index);
             let name = param.name.map_or(Sym::intern(""), |n| n.name);
             let arg = self.reference_decl(name, ty, 0, 0, param.span);
@@ -237,6 +245,10 @@ impl Exporter<'_> {
         let mut returns = Vec::new();
 
         for (i, ret) in h.returns.iter().enumerate() {
+            if !bodies && !self.reads("Code_Procedure_Header", "returns") {
+                break;
+            }
+
             let ty = sig.as_ref().and_then(|s| s.returns.get(i)).copied();
             let name = ret.name.map_or(Sym::intern(""), |n| n.name);
 
@@ -244,7 +256,7 @@ impl Exporter<'_> {
         }
 
         let flags = procedure_flags(h, is_poly);
-        let ty = sig.as_ref().map_or(0, |s| self.ty(s.ty));
+        let ty = self.node_type(sig.as_ref().map(|s| s.ty));
         // Checkers such as MetaThreadSafe read the callee's notes (`@thread`).
         let decl_notes = (self.c.as_deref())
             .and_then(|c| c.pr.proc_decl_notes.get(&p).cloned())
@@ -257,7 +269,13 @@ impl Exporter<'_> {
             }
         }
 
-        let notes = self.notes(&notes);
+        let notes = if self.reads("Code_Procedure_Header", "notes")
+            || self.reads("Code_Declaration", "notes")
+        {
+            self.notes(&notes)
+        } else {
+            Vec::new()
+        };
         let source = generic.map(|g| self.resolved_header(g));
         let mut rec = self.node(RecordTag::CodeProcedureHeader, node::PROCEDURE_HEADER, span);
 
@@ -273,7 +291,7 @@ impl Exporter<'_> {
             .ptr("type", ty)
             .int("procedure_flags", flags)
             .int("serial", id);
-        *self.r.get_mut(id).unwrap() = rec;
+        self.r.fill(id, rec);
         id
     }
 

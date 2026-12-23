@@ -108,7 +108,7 @@ impl Compiler {
         let g = if later {
             self.type_info_global_later(target, span)?
         } else {
-            self.type_info_global(target, span)?
+            self.describe_type(target, span)?
         };
 
         agg.relocs.push(ir::Reloc {
@@ -122,7 +122,7 @@ impl Compiler {
     /// Write the `notes` view field of `desc` from `notes`. An editor compile, or one whose rules
     /// report the notes nothing read, gives each note its own bytes with its place, so the note
     /// watch sees which compile-time code reads it
-    /// ([note readers](../../../../../docs/maintainers/compiler/note-readers.md)).
+    /// (note readers (`crates/jaic/src/ide/note_readers.rs`)).
     pub(super) fn set_notes_view(
         &mut self,
         agg: &mut Aggregate,
@@ -258,7 +258,7 @@ impl Compiler {
         };
 
         for (i, &t) in types.iter().enumerate() {
-            let g = self.type_info_global(t, span)?;
+            let g = self.describe_type(t, span)?;
 
             data.relocs.push(ir::Reloc {
                 offset: i as u64 * slot,
@@ -278,7 +278,7 @@ impl Compiler {
         };
 
         for (i, s) in strings.iter().enumerate() {
-            self.write_value(
+            self.write_first_value(
                 &mut data,
                 i as u64 * stride,
                 &Value::String(s.clone()),
