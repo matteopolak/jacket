@@ -34,7 +34,8 @@ fn why_not_run(block: &Block) -> Option<String> {
     None
 }
 
-const NO_RUNTIME: &str = "This copy of the docs has no browser compiler, so it can't run examples.";
+const NO_RUNTIME: &str =
+    "This copy of the docs was built without the playground, so it can't run examples.";
 
 /// Why `jacket test` would skip the block on WebAssembly, which is what the browser runs.
 fn browser_skip(block: &Block) -> Option<String> {
@@ -372,8 +373,7 @@ pub(super) fn locate(program: &str, shown: &str) -> Result<usize, String> {
             let near = lines
                 .iter()
                 .position(|l| *l == want[0])
-                .map(|at| format!(" (its first line is line {})", at + 1))
-                .unwrap_or_default();
+                .map_or_default(|at| format!(" (its first line is line {})", at + 1));
 
             Err(format!("its lines are not in the program{near}"))
         }
@@ -561,8 +561,7 @@ pub(super) fn page_view(
     };
     let marks = ran
         .filter(|_| editable)
-        .map(|ran| marks_json(&ran.marks))
-        .unwrap_or_default();
+        .map_or_default(|ran| marks_json(&ran.marks));
     let total = program.trim_end().split('\n').count();
 
     Example {

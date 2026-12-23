@@ -166,6 +166,7 @@ Variant_View :: struct {
 }
 
 Content_Guide :: struct {
+    crumbs: [] Crumb;
     segments: [] Doc_Segment; @json(tag=kind,tags=html,example,code,group,compare)
     prev: *Link;
     next: *Link;
@@ -178,7 +179,6 @@ Content_Playground :: struct {
 }
 
 Content :: Variant(Content_Index, Content_Module, Content_Item, Content_Guide, Content_Playground);
-
 
 Badge :: struct {
     class: string;
@@ -273,6 +273,7 @@ DocSegment_Example :: struct {
 DocSegment_Code :: struct {
     code_html: string;
     console: bool;
+    file: *string;
 }
 
 Group_Part :: struct {

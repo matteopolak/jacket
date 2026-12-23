@@ -1,19 +1,23 @@
-//! `jacket doc`: the standard library's API documentation as a static website. See
+//! `jacket doc`: a library's API documentation as a static website. See
 //! `docs/tools/jacket-doc.md`.
 //!
 //! `jaic -doc_model` reads each library with the compiler's own parser and prints what its pages
 //! say as JSON; this module turns that into HTML, a search index and the files the pages load
 //! (style, script, the example programs, and optionally the browser compiler that runs them).
+mod asset;
 mod categories;
 mod console;
 mod console_svg;
 mod example;
 mod example_check;
+mod imports;
+mod link_report;
 mod markdown;
 mod metadata;
 mod model;
 mod playground;
 mod search;
+mod select;
 mod semantic;
 mod since;
 mod site;
@@ -28,10 +32,13 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
+use imports::{binding_folders, import_dir};
 use jacket_config::schema::Doc;
 use jacket_dep::highlight;
 use jaic::fxhash::HashMap;
+use link_report::{link_status, report_broken_links, report_unlinked};
 use model::{Kind, Module};
+use select::{Library, Selection, module_folders, select};
 use site::Site;
 
 use crate::cli::DocArgs;
@@ -75,6 +82,14 @@ pub(crate) fn highlight_lines(code: &str) -> Vec<String> {
 const MARKER: &str = ".jacket-doc";
 
 pub(crate) fn run(args: &DocArgs, cwd: &Path) -> ExitCode {
+    // A broken file is reported by the build below, with its notes.
+    if let Ok(Some(loaded)) = crate::project::load_with(cwd, false)
+        && let Err(error) = crate::project::check_toolchain(&loaded)
+    {
+        crate::status::error(format_args!("{error}"));
+        return ExitCode::from(2);
+    }
+
     let result = match &args.out {
         Some(out) => build(args, &cwd.join(out), cwd),
         None => in_output_folder(args, cwd),
@@ -97,7 +112,7 @@ fn in_output_folder(args: &DocArgs, cwd: &Path) -> Result<ExitCode, String> {
     let config = loaded.as_ref().map(|l| &l.config);
 
     if args.check {
-        let folder = crate::output::folder(project_dir, config, cwd);
+        let folder = crate::output::folder(project_dir, config, cwd)?;
 
         return build(args, &folder.join("out").join("doc"), cwd);
     }
@@ -108,63 +123,6 @@ fn in_output_folder(args: &DocArgs, cwd: &Path) -> Result<ExitCode, String> {
     build(args, &out, cwd)
 }
 
-/// The libraries below `dir`: folders with a `module.jai`, without the library's own internals.
-fn discover(dir: &Path, prefix: &str, out: &mut Vec<String>) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    let mut names: Vec<String> = entries
-        .flatten()
-        .filter(|e| e.path().is_dir())
-        .filter_map(|e| e.file_name().into_string().ok())
-        .filter(|n| !n.starts_with('.') && !matches!(n.as_str(), "internal" | "tests"))
-        .collect();
-
-    names.sort();
-
-    for name in names {
-        let id = if prefix.is_empty() {
-            name.clone()
-        } else {
-            format!("{prefix}/{name}")
-        };
-
-        if dir.join(&name).join("module.jai").is_file() {
-            out.push(id.clone());
-        }
-
-        discover(&dir.join(&name), &id, out);
-    }
-}
-
-/// The import folders the compiler would use for the library at `root`: `root` itself, so its
-/// modules find each other, then the project's own (`[project] import_path`, through the same
-/// [`crate::compile::project_flags`] that `build` and `test` take theirs from). Nothing for the
-/// standard library.
-fn import_dir(
-    stdlib: &Path,
-    root: &Path,
-    project: &[std::ffi::OsString],
-) -> Vec<std::ffi::OsString> {
-    if root == stdlib {
-        return Vec::new();
-    }
-
-    let mut flags = vec!["-import_dir".into(), root.as_os_str().to_owned()];
-
-    flags.extend(project.iter().cloned());
-    flags
-}
-
-/// The folders of the `-import_dir` flags of [`import_dir`].
-fn import_folders(flags: &[std::ffi::OsString]) -> Vec<PathBuf> {
-    flags
-        .windows(2)
-        .filter(|pair| pair[0] == "-import_dir")
-        .map(|pair| PathBuf::from(&pair[1]))
-        .collect()
-}
-
 /// `jaic -doc_model` for each of `ids` (module folders below `root`), a few at a time.
 fn read_models(
     jaic: &Path,
@@ -173,10 +131,16 @@ fn read_models(
     imports: &[std::ffi::OsString],
     ids: &[String],
 ) -> Result<Vec<Module>, String> {
+    let bindings = binding_folders(stdlib, imports);
     let mut modules = crate::parallel::try_map(ids, crate::parallel::threads(), |i, id| {
         let output = Command::new(jaic)
             .env(jacket_config::env::STDLIB.name, stdlib)
             .args(imports)
+            .args(
+                bindings
+                    .iter()
+                    .flat_map(|dir| ["-import_dir".as_ref(), dir.as_os_str()]),
+            )
             .arg("-doc_model")
             .arg(root.join(id))
             .output()
@@ -294,8 +258,8 @@ fn undocumented_generated(modules: &[Module]) -> Vec<String> {
 }
 
 /// Where `dir` is in its git checkout, with a trailing slash (`stdlib/`), the checkout's commit,
-/// and the files below `dir` that differ from it. `Ok(None)` when `dir` is not in a checkout;
-/// an error when `git` cannot run or fails inside one.
+/// and the files that differ from it, by their path in the checkout. `Ok(None)` when `dir` is not
+/// in a checkout; an error when `git` cannot run or fails inside one.
 struct GitState {
     prefix: String,
     commit: String,
@@ -336,26 +300,13 @@ fn git_state_with(program: &str, dir: &Path) -> Result<Option<GitState>, String>
 
     let prefix = String::from_utf8_lossy(&first.stdout).trim().to_owned();
     let commit = ask(&["rev-parse", "HEAD"])?.trim().to_owned();
-    let status = ask(&[
-        "status",
-        "--porcelain",
-        "-z",
-        "--untracked-files=all",
-        "--",
-        ".",
-    ])?;
+    let status = ask(&["status", "--porcelain", "-z", "--untracked-files=all"])?;
     let mut dirty = std::collections::BTreeSet::new();
     let mut entries = status.split('\0').filter(|e| e.len() > 3);
 
     while let Some(entry) = entries.next() {
         // Paths are relative to the checkout's top, whatever folder it ran in.
-        let path = &entry[3..];
-
-        dirty.insert(
-            path.strip_prefix(prefix.as_str())
-                .unwrap_or(path)
-                .to_owned(),
-        );
+        dirty.insert(entry[3..].to_owned());
 
         // A rename lists the old name next.
         if entry.starts_with('R') || entry.as_bytes().get(1) == Some(&b'R') {
@@ -392,7 +343,12 @@ fn git_state_or_warn(dir: &Path, lost: &str) -> Option<GitState> {
 /// The config folder's path in its checkout, which the guides' links resolve from; empty when
 /// there are no guides or no checkout (said on stderr).
 fn guide_prefix(doc: &Doc, config_dir: &Path) -> String {
-    if doc.home.is_none() && doc.page.is_empty() && doc.section.is_empty() && doc.book.is_none() {
+    if doc.home.is_none()
+        && doc.page.is_empty()
+        && doc.section.is_empty()
+        && doc.book.is_none()
+        && doc.spec.is_none()
+    {
         return String::new();
     }
 
@@ -400,14 +356,13 @@ fn guide_prefix(doc: &Doc, config_dir: &Path) -> String {
         config_dir,
         "links between guides that leave its folder may not resolve",
     )
-    .map(|g| g.prefix)
-    .unwrap_or_default()
+    .map_or_default(|g| g.prefix)
 }
 
-/// Gives `site` what its source links need from the checkout of `root`: the path in it and,
+/// Gives `site` what its source links need from the checkout of `root`: where it is and,
 /// unless `--source-ref` names one, the commit and the files that differ from it. Only a site
 /// with a repository has source links.
-fn link_sources(site: &mut Site, root: &Path, use_commit: bool) {
+fn link_sources(site: &mut Site, root: &Path, stdlib: &Path, use_commit: bool) {
     if site.repo.is_empty() {
         return;
     }
@@ -417,7 +372,16 @@ fn link_sources(site: &mut Site, root: &Path, use_commit: bool) {
         return;
     };
 
-    site.source_prefix = state.prefix;
+    let mut top = model::canonical(root);
+
+    for _ in Path::new(&state.prefix).components() {
+        top.pop();
+    }
+
+    site.checkout = Some(site::Checkout {
+        top,
+        stdlib: model::canonical(stdlib),
+    });
 
     // A given ref wins; else the checkout's commit, for the files it matches.
     if use_commit {
@@ -436,114 +400,6 @@ fn base_path(text: &str) -> Result<String, String> {
     Ok(text.to_owned())
 }
 
-/// What a run documents: the folder its modules' ids are relative to, and their ids.
-struct Library {
-    /// The folder holding the modules.
-    root: PathBuf,
-    ids: Vec<String>,
-}
-
-/// The library at `path`: a module (its folder has a `module.jai`), with the modules below it,
-/// or a folder of modules.
-fn library(path: &Path) -> Result<Library, String> {
-    let mut ids = Vec::new();
-    let root = if path.join("module.jai").is_file() {
-        let name = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .ok_or_else(|| format!("{} has no folder name", path.display()))?
-            .to_owned();
-
-        ids.push(name.clone());
-        discover(path, &name, &mut ids);
-        path.parent()
-            .map(Path::to_path_buf)
-            .ok_or_else(|| format!("{} has no parent folder", path.display()))?
-    } else {
-        discover(path, "", &mut ids);
-        path.to_path_buf()
-    };
-
-    if ids.is_empty() {
-        return Err(format!(
-            "no modules in {}: a module is a folder with a module.jai",
-            path.display()
-        ));
-    }
-
-    Ok(Library {
-        root,
-        ids,
-    })
-}
-
-fn canonical(path: &Path) -> Result<PathBuf, String> {
-    jaic::canonicalize(path).map_err(|e| format!("cannot read {}: {e}", path.display()))
-}
-
-/// The folder to document and the `[doc]` settings for it, with the folder of their
-/// `jacket.toml`, and the compiler flags the project adds (its import folders) followed by the
-/// `flags` the user passed after `--`. Without a path, the `[doc]` of the nearest `jacket.toml`
-/// names the library, else it is the bundled standard library. With one, the nearest `jacket.toml` above it
-/// applies only when its `[doc]` is for that folder.
-fn target(
-    path: Option<&Path>,
-    stdlib: &Path,
-    cwd: &Path,
-    flags: &[String],
-) -> Result<(PathBuf, Doc, PathBuf, Vec<std::ffi::OsString>), String> {
-    let mut flags = flags.to_vec();
-
-    crate::compile::absolute_flag_paths(&mut flags, cwd);
-    let user: Vec<std::ffi::OsString> = flags.into_iter().map(Into::into).collect();
-    let start = match path {
-        Some(path) => canonical(&cwd.join(path))?,
-        None => cwd.to_path_buf(),
-    };
-    let from = if start.is_dir() {
-        start.clone()
-    } else {
-        start
-            .parent()
-            .map_or_else(|| start.clone(), Path::to_path_buf)
-    };
-    let loaded = jacket_config::load(&jacket_config::Disk, &from).map_err(|e| e.to_string())?;
-
-    for note in loaded.iter().flat_map(|l| &l.notes) {
-        eprintln!("{note}");
-    }
-
-    let debug = crate::profile::resolve(
-        loaded.as_ref().map(|l| &l.config),
-        jacket_config::profile::DEFAULT,
-    )?;
-    let mut project = crate::compile::project_flags(&user, loaded.as_ref(), &debug)?;
-
-    project.extend(user);
-    let found = loaded.filter(|l| !l.config.doc.is_empty()).map(|l| {
-        let dir = l.dir().to_path_buf();
-        let lib = dir.join(l.config.doc.path.as_deref().unwrap_or("."));
-
-        (lib, l.config.doc, dir)
-    });
-
-    match (path, found) {
-        (None, Some((lib, doc, dir))) => Ok((canonical(&lib)?, doc, dir, project)),
-        (None, None) => Ok((
-            stdlib.to_path_buf(),
-            Doc::default(),
-            stdlib.to_path_buf(),
-            project,
-        )),
-        (Some(_), Some((lib, doc, dir)))
-            if jaic::canonicalize(&lib).ok().as_ref() == Some(&start) =>
-        {
-            Ok((start, doc, dir, project))
-        }
-        (Some(_), _) => Ok((start.clone(), Doc::default(), start, project)),
-    }
-}
-
 /// An image's file name below `assets/` (`<what>.svg` or `<what>.png`) and its bytes.
 fn read_image(what: &str, file: &Path) -> Result<(String, Vec<u8>), String> {
     let ext = file
@@ -558,50 +414,6 @@ fn read_image(what: &str, file: &Path) -> Result<(String, Vec<u8>), String> {
         .map_err(|e| format!("cannot read the {what} {}: {e}", file.display()))?;
 
     Ok((format!("{what}.{ext}"), bytes))
-}
-
-/// Partial module builds omit external pages, so only a full site can validate its links.
-/// Prints intra-doc links that lead nowhere and doc-comment links that name nothing, and returns
-/// them all. The second kind are errors unless `lenient`.
-fn report_broken_links(site: &Site, lenient: bool) -> Vec<String> {
-    let mut broken = site.broken_links();
-
-    for link in &broken {
-        crate::status::warning(format_args!("intra-doc link to `{link}` leads nowhere"));
-    }
-
-    for module in &site.modules {
-        for link in &module.unresolved {
-            let text = format!("{link} names nothing");
-
-            if lenient {
-                crate::status::warning(text);
-            } else {
-                crate::status::error(text);
-            }
-
-            broken.push(link.clone());
-        }
-    }
-
-    broken
-}
-
-fn link_status(args: &DocArgs, broken: &[String], unlinked: &[String], filtered: bool) -> ExitCode {
-    if !unlinked.is_empty() && !filtered {
-        crate::status::error(format_args!("{} unlinked type name(s)", unlinked.len()));
-        return ExitCode::from(1);
-    }
-
-    if !broken.is_empty() && !args.allow_broken_links && !filtered {
-        crate::status::error(format_args!(
-            "{} broken intra-doc link(s); fix the doc comment or pass --allow-broken-links",
-            broken.len()
-        ));
-        return ExitCode::from(1);
-    }
-
-    ExitCode::SUCCESS
 }
 
 /// What runs the examples: the browser compiler under Node with `--runtime`, else jaic's
@@ -661,8 +473,9 @@ fn site_engine<'a>(
 }
 
 /// Runs the pages' editor blocks the way the browser would and returns what each printed, by
-/// program text; `None` when one did not do what it meant to (reported on stderr). Nothing runs
-/// with `--check` or `--no-test-examples`, and the blocks then wait for the reader's Run.
+/// program text; `None` when one did not do what it meant to (reported on stderr). `--check` runs
+/// them too, so a block cannot break unnoticed. Nothing runs with `--no-test-examples`, and the
+/// blocks then wait for the reader's Run.
 fn run_page_blocks(
     args: &DocArgs,
     guides: &view::guide::Guides,
@@ -687,7 +500,7 @@ fn run_page_blocks(
         return Ok(None);
     }
 
-    if args.check || args.no_test_examples || programs.is_empty() {
+    if args.no_test_examples || programs.is_empty() {
         return Ok(Some(HashMap::default()));
     }
 
@@ -796,20 +609,17 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
         example_check::require_node(args)?;
         let jaic = tools::locate(tools::JAIC, "jacket doc")?;
         let stdlib = stdlib_dir(&jaic, cwd, cwd)?;
-        let (lib, doc, config_dir, project) =
-            target(args.path.as_deref(), &stdlib, cwd, &args.jaic_args)?;
-        let Library {
-            root,
-            mut ids,
-        } = library(&lib)?;
-        // Module folders as the patterns of `jacket.toml` see them.
-        let folders: Vec<String> = ids
-            .iter()
-            .map(|id| {
-                let folder = root.join(id);
-                jacket_config::slashed(folder.strip_prefix(&config_dir).unwrap_or(&folder))
-            })
-            .collect();
+        let Selection {
+            lib,
+            library: Library {
+                root,
+                mut ids,
+            },
+            doc,
+            config_dir,
+            project,
+        } = select(args, &stdlib, cwd)?;
+        let folders = module_folders(&root, &ids, &config_dir);
         let layout =
             categories::layout(&doc.category, &doc.group, &ids, &folders).map_err(|e| {
                 format!(
@@ -842,8 +652,9 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
             }
         }
 
-        let library = args.runtime.is_some() && root != stdlib;
-        let bundle = playground::site_bundle(args.runtime.as_deref(), library.then_some(&root))?;
+        let (has_playground, runtime) = asset::for_site(args)?;
+        let library = has_playground && root != stdlib;
+        let bundle = playground::site_bundle(runtime.as_deref(), library.then_some(&root))?;
         let version = args.version.clone().unwrap_or_default();
 
         if let Some(since) = &doc.since
@@ -870,7 +681,7 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
             version.clone(),
             args.source_ref.clone().unwrap_or_default(),
             pick(&args.playground_url, &doc.playground),
-            args.runtime.is_some(),
+            has_playground,
         );
 
         site.categories = layout.categories;
@@ -891,7 +702,7 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
 
         site.pages_href = extra.first_href(&site);
         site.extra_nav.clone_from(&extra.nav);
-        site.book_link.clone_from(&extra.book_link);
+        site.book_links = extra.header_links();
         let started = std::time::Instant::now();
         let Some(ran) = run_page_blocks(args, &extra, (&jaic, &stdlib), &root, &project)? else {
             return Ok(ExitCode::from(1));
@@ -907,7 +718,7 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
             programs.extend(extra.checked_programs(&ran));
             let checker = semantic::Checker {
                 stdlib: stdlib.clone(),
-                import_dirs: import_folders(&imports),
+                roots: jaic_cli_args::arguments::module_roots(&imports),
             };
             let roles = checker.roles(&programs);
 
@@ -915,7 +726,7 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
             accounted += timing(args, "names", started);
         }
 
-        link_sources(&mut site, &root, args.source_ref.is_none());
+        link_sources(&mut site, &root, &stdlib, args.source_ref.is_none());
 
         let overrides = args
             .theme
@@ -1006,11 +817,8 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
             return Ok(ExitCode::from(1));
         }
 
-        let unlinked = site.unlinked_types();
-
-        for name in &unlinked {
-            crate::status::warning(format_args!("unlinked type in {name}"));
-        }
+        let (unlinked, missing) =
+            report_unlinked(&site, &stdlib, &binding_folders(&stdlib, &imports))?;
 
         let broken = report_broken_links(&site, args.allow_broken_links || filtered);
         let unfenced = indented_code_warnings(&site.modules);
@@ -1068,7 +876,7 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
             procedures,
             examples: examples.len(),
         };
-        let code = link_status(args, &broken, &unlinked, filtered);
+        let code = link_status(args, &broken, &unlinked, &missing, filtered);
 
         Ok(summary::finish(
             run,
@@ -1142,17 +950,21 @@ fn check_consoles(
     (jaic, stdlib): (&Path, &Path),
     accounted: &mut std::time::Duration,
 ) -> Result<bool, String> {
+    // Not running anything, so `--no-test-examples` leaves it on.
+    for file in &doc.console_files {
+        view::guide::check_program_lines(config_dir, file)?;
+    }
+
     if args.no_test_examples {
         return Ok(true);
     }
 
     let started = std::time::Instant::now();
     let jacket = std::env::current_exe().map_err(|e| format!("cannot find this jacket: {e}"))?;
-    let tools = console::Tools {
-        jacket: &jacket,
-        jaic,
-        stdlib,
-    };
+    // The commands run from a folder laid out like an installation, so what they print is what
+    // an installed jacket prints.
+    let installed = console::Installed::stage(&jacket, jaic, stdlib)?;
+    let tools = installed.tools();
     let book = view::guide::book_files(config_dir, doc)?;
     let files = doc
         .home
@@ -1292,7 +1104,6 @@ fn write_site(
 
     Ok(())
 }
-
 
 /// Makes the home file the front page: it keeps the front page's place, title and sidebar.
 fn use_home(guides: &mut Vec<view::PageView>, index: &mut view::PageView) {

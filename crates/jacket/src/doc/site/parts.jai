@@ -4,6 +4,7 @@ esc :: (s: string) -> Html {
     b: String_Builder;
     b.allocator = temp;
     start := 0;
+
     for c, i: s {
         replacement := "";
         if c == #char "&" replacement = "&amp;";
@@ -11,12 +12,16 @@ esc :: (s: string) -> Html {
         else if c == #char ">" replacement = "&gt;";
         else if c == #char "\"" replacement = "&quot;";
         if replacement.count == 0 continue;
+
         append(*b, slice(s, start, i - start));
         append(*b, replacement);
         start = i + 1;
     }
+
     if start == 0 return cast(Html) s;
+
     append(*b, advance(s, start));
+
     return cast(Html) builder_to_string(*b,, temp);
 } @TempAllocates
 
@@ -75,9 +80,11 @@ Source :: (out: *Out, url: *string) {
     html(out, "{if url}<span class=\"spacer\"></span><a class=\"muted\" href=\"{esc(url.*)}\">Source</a>{end}");
 }
 
+// The page's place in the navigation, above its title. The last crumb is the page itself.
 Crumbs :: (out: *Out, crumbs: [] Crumb) {
     html(out, #string HTML
-<nav class="crumbs" aria-label="Breadcrumb">{for c, n: crumbs}{if n > 0} / {end}{if c.href}<a href="{esc(c.href.*)}">{esc(c.label)}</a>{else}<span{if c.mono} class="mono"{end}>{esc(c.label)}</span>{end}{end}</nav>
+{if crumbs.count}<nav class="crumbs" aria-label="Breadcrumb"><ol class="crumb-list">{for c, n: crumbs}<li class="crumb">{if c.href}<a class="crumb-link" href="{esc(c.href.*)}">{esc(c.label)}</a>{else}<span{if c.mono} class="mono"{end}{if n + 1 == crumbs.count} aria-current="page"{end}>{esc(c.label)}</span>{end}</li>{end}</ol></nav>
+{end}
 HTML
     );
 }
@@ -114,9 +121,11 @@ Segments :: (out: *Out, segments: [] Doc_Segment) {
         c2 := get_pointer(s, DocSegment_Code);
         g4 := get_pointer(s, DocSegment_Group);
         d3 := get_pointer(s, DocSegment_Compare);
+
         if h0 append_html(out, cast(Html) h0.prose_html);
         else if e1 ExampleBlock(out, *e1.example);
         else if c2 && c2.console Console(out, c2);
+        else if c2 && c2.file SourceFile(out, c2);
         else if c2 html(out, "<pre class=\"code\"><code>{cast(Html) c2.code_html}</code></pre>\n");
         else if g4 Group(out, g4);
         else if d3 Compare(out, d3);
@@ -127,6 +136,14 @@ Segments :: (out: *Out, segments: [] Doc_Segment) {
 Console :: (out: *Out, c: *DocSegment_Code) {
     html(out, #string HTML
 <figure class="console"><figcaption><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></svg>Terminal</figcaption><pre class="code"><code>{cast(Html) c.code_html}</code></pre></figure>
+HTML
+    );
+}
+
+// Lines of a file of the project, under the file's name.
+SourceFile :: (out: *Out, c: *DocSegment_Code) {
+    html(out, #string HTML
+<figure class="console file"><figcaption>{esc(c.file.*)}</figcaption><pre class="code"><code>{cast(Html) c.code_html}</code></pre></figure>
 HTML
     );
 }

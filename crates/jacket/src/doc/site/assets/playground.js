@@ -7,7 +7,18 @@
 import { createLayout } from './playground-layout.js';
 import { diagnosticHtml } from './output.mjs';
 import { createExplorer } from './playground-files.mjs';
-import { DEFAULTS, STEPS, decode, encode, formatConfig, words } from './playground-state.mjs';
+import {
+  DEFAULTS,
+  STEPS,
+  decode,
+  encode,
+  formatConfig,
+  words,
+  SCRATCH_SPACE,
+  exampleSpace,
+  fromLink,
+  spaceOf,
+} from './playground-state.mjs';
 import {
   ROOT,
   createServer,
@@ -329,7 +340,12 @@ export function mount() {
   /** @type {Options} */
   const options = { ...DEFAULTS };
   /** @type {Workspace} */
-  let work = { files: { 'main.jai': HELLO }, active: 'main.jai', example: '' };
+  let work = {
+    files: { 'main.jai': HELLO },
+    active: 'main.jai',
+    example: '',
+    space: SCRATCH_SPACE,
+  };
   /** @type {Example[]} */
   let examples = [];
   /** What the last run reported, then what the language server says. @type {Diagnostic[]} */
@@ -352,7 +368,7 @@ export function mount() {
   function readFragment(hash) {
     const read = decode(hash, options);
     Object.assign(options, read.options);
-    if (read.work) work = read.work;
+    if (read.work) work = fromLink(read.work, work);
     return read.work !== null;
   }
 
@@ -890,6 +906,7 @@ export function mount() {
             example && example.assets.length
               ? new URL(example.name + '/', runtime.engine).href
               : undefined,
+          storage: await spaceOf(work),
         },
         WALL,
       );
@@ -1528,7 +1545,12 @@ export function mount() {
 
   /** @param {Record<string, string>} files @param {string} active @param {string} example */
   function load(files, active, example) {
-    work = { files, active: active in files ? active : Object.keys(files)[0], example };
+    work = {
+      files,
+      active: active in files ? active : Object.keys(files)[0],
+      example,
+      space: exampleSpace(example),
+    };
     initial = { ...files };
     places.clear();
     found = [];
@@ -1587,7 +1609,7 @@ export function mount() {
   // Zulip's code playgrounds pass the raw text as `?code=`.
   const raw = new URLSearchParams(location.search).get('code');
   if (!readFragment(location.hash) && raw !== null)
-    work = { files: { 'main.jai': raw }, active: 'main.jai', example: '' };
+    work = fromLink({ files: { 'main.jai': raw }, active: 'main.jai', example: '' }, work);
   initial = { ...work.files };
   syncOptions();
   area.disabled = false;

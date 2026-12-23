@@ -61,6 +61,7 @@ fn metadata_covers_every_page_kind_and_version() {
     guide.title = site.title("Guide");
     guide.path = "guides/guide.html".into();
     guide.content = Content::Guide {
+        crumbs: Vec::new(),
         segments: vec![],
         prev: None,
         next: None,

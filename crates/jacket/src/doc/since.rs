@@ -91,9 +91,7 @@ fn apply(data: &Data, modules: &mut [Module], built: &str) {
         }
 
         module.since = if every_item_has_one {
-            earliest
-                .map(|(a, b, c)| format!("{a}.{b}.{c}"))
-                .unwrap_or_default()
+            earliest.map_or_default(|(a, b, c)| format!("{a}.{b}.{c}"))
         } else {
             String::new()
         };

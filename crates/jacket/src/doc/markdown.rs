@@ -1,6 +1,7 @@
 //! Markdown to HTML for doc comments and the guide pages. Code blocks are not rendered here:
 //! they come back as segments, so a page can turn a ```` ```jai ```` block into an example with
 //! its own buttons.
+use jaic::fxhash::HashMap;
 use pulldown_cmark::{
     BlockQuoteKind, CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd,
 };
@@ -111,6 +112,20 @@ pub(super) fn slug(text: &str) -> String {
         .collect()
 }
 
+/// `id` made unique among the ids already given out in `seen`, as GitHub does: a repeated
+/// heading gets `-1`, `-2` and so on after the first.
+pub(super) fn unique_id(seen: &mut HashMap<String, usize>, id: String) -> String {
+    let count = seen.entry(id.clone()).or_insert(0);
+    let unique = if *count == 0 {
+        id
+    } else {
+        format!("{id}-{count}")
+    };
+
+    *count += 1;
+    unique
+}
+
 fn flush(buf: &mut Vec<Event<'_>>, out: &mut Vec<Segment>) {
     if buf.is_empty() {
         return;
@@ -142,6 +157,22 @@ pub(super) fn indented_blocks(md: &str) -> Vec<String> {
     }
 
     out
+}
+
+/// Whether a link may go to `target`: a web page, a mail address or a place in the site. A target
+/// like `javascript:...` would run in the page of whoever reads the documentation.
+fn is_web_target(target: &str) -> bool {
+    // A browser leaves these characters out of an address before it reads the scheme.
+    let read: String = target
+        .chars()
+        .filter(|c| !c.is_whitespace() && !c.is_control())
+        .collect();
+    let scheme = read
+        .find([':', '/', '?', '#'])
+        .filter(|&at| read[at..].starts_with(':'))
+        .map(|at| read[..at].to_ascii_lowercase());
+
+    scheme.is_none_or(|scheme| matches!(scheme.as_str(), "http" | "https" | "mailto"))
 }
 
 /// The title GitHub shows on an alert (`> [!WARNING]`).
@@ -221,6 +252,7 @@ pub(super) fn segments(md: &str, settings: &Settings<'_>) -> Vec<Segment> {
     let mut out = Vec::new();
     let mut buf: Vec<Event<'_>> = Vec::new();
     let mut kept_links: Vec<bool> = Vec::new();
+    let mut heading_ids = HashMap::default();
     // `<kbd>` elements open in the current paragraph, heading, cell or item.
     let mut open_keys = 0usize;
     // How many tags are open: a block ends when this is back to 0.
@@ -285,7 +317,7 @@ pub(super) fn segments(md: &str, settings: &Settings<'_>) -> Vec<Segment> {
                 dest_url,
                 title,
                 id,
-            }) => match (settings.link)(&dest_url) {
+            }) => match (settings.link)(&dest_url).filter(|target| is_web_target(target)) {
                 Some(target) => {
                     kept_links.push(true);
                     buf.push(Event::Start(Tag::Link {
@@ -344,7 +376,9 @@ pub(super) fn segments(md: &str, settings: &Settings<'_>) -> Vec<Segment> {
 
                 buf.push(Event::Start(Tag::Heading {
                     level: level(settings.heading_shift, base),
-                    id: settings.heading_ids.then(|| slug(&text).into()),
+                    id: settings
+                        .heading_ids
+                        .then(|| unique_id(&mut heading_ids, slug(&text)).into()),
                     classes,
                     attrs,
                 }));
@@ -371,6 +405,32 @@ pub(super) fn segments(md: &str, settings: &Settings<'_>) -> Vec<Segment> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_repeated_heading_gets_a_numbered_id_as_on_github() {
+        let link = |dest: &str| Some(dest.to_owned());
+        let html: String = segments(
+            "## Forms\n\n## Other\n\n## Forms\n\n## Forms\n",
+            &Settings {
+                heading_shift: 0,
+                heading_ids: true,
+                link: &link,
+            },
+        )
+        .into_iter()
+        .filter_map(|s| match s {
+            Segment::Html(h) => Some(h),
+            Segment::Code {
+                ..
+            } => None,
+        })
+        .collect();
+
+        assert!(html.contains("id=\"forms\""), "{html}");
+        assert!(html.contains("id=\"forms-1\""), "{html}");
+        assert!(html.contains("id=\"forms-2\""), "{html}");
+        assert_eq!(html.matches("id=\"other\"").count(), 1, "{html}");
+    }
 
     fn render(md: &str) -> Vec<Segment> {
         let link = |dest: &str| {
@@ -410,6 +470,44 @@ mod tests {
             matches!(&parts[1], Segment::Code { info, code } if info == "jai,no_run" && code == "a := 1;\n")
         );
         assert!(matches!(&parts[2], Segment::Html(h) if h.contains("<h3>Title</h3>")));
+    }
+
+    #[test]
+    fn a_link_that_would_run_code_keeps_only_its_text() {
+        let html = |md: &str| match render(md).remove(0) {
+            Segment::Html(html) => html,
+            code @ Segment::Code {
+                ..
+            } => panic!("{code:?}"),
+        };
+
+        for target in [
+            "javascript:alert(1)",
+            "JavaScript:alert(1)",
+            "<java&#9;script:alert(1)>",
+            "&#1;javascript:alert(1)",
+            "data:text/html,x",
+            "vbscript:x",
+        ] {
+            let html = html(&format!("[here]({target})"));
+
+            assert_eq!(html, "<p>here</p>\n", "{target}");
+        }
+
+        for target in [
+            "https://a.org/b:c",
+            "http://a.org",
+            "mailto:ann@a.org",
+            "guide/a.html#b:c",
+            "#a:b",
+            "/x?y=a:b",
+        ] {
+            let html = html(&format!("[here]({target})"));
+
+            assert!(html.contains(&format!("<a href=\"{target}\">")), "{html}");
+        }
+
+        assert!(html("<ann@a.org>").contains("mailto:ann@a.org"));
     }
 
     #[test]

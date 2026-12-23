@@ -408,10 +408,11 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn concurrent_compiles_publish_complete_sources_and_an_atomic_binary() {
-        use std::os::unix::fs::PermissionsExt;
         let temp = TempDir::new("doc-concurrent");
-        let jaic = temp.write(
-            "jaic",
+        let jaic = temp.join("jaic");
+
+        test_support::program::write(
+            &jaic,
             r#"#!/bin/sh
 if [ "$1" = '-version' ]; then echo 'fake jaic'; exit 0; fi
 for last do :; done
@@ -419,8 +420,6 @@ printf '#!/bin/sh\nexit 0\n' > "$last"
 chmod +x "$last"
 "#,
         );
-
-        std::fs::set_permissions(&jaic, std::fs::Permissions::from_mode(0o755)).unwrap();
         temp.write("stdlib/Extensions/Web/module.jai", "Web");
         std::thread::scope(|scope| {
             let handles: Vec<_> = (0..2)
@@ -450,18 +449,17 @@ chmod +x "$last"
     #[cfg(unix)]
     #[test]
     fn a_compiler_without_a_native_backend_is_an_error_not_a_slower_path() {
-        use std::os::unix::fs::PermissionsExt;
         let temp = TempDir::new("doc-interpreted");
-        let jaic = temp.write(
-            "jaic",
+        let jaic = temp.join("jaic");
+
+        test_support::program::write(
+            &jaic,
             r#"#!/bin/sh
 if [ "$1" = '-version' ]; then echo 'fake jaic'; exit 0; fi
 echo 'no native output' >&2
 exit 4
 "#,
         );
-
-        std::fs::set_permissions(&jaic, std::fs::Permissions::from_mode(0o755)).unwrap();
         temp.write("stdlib/Extensions/Web/module.jai", "Web");
         let theme = Theme::new(None).unwrap();
         let error = theme

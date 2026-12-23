@@ -1789,9 +1789,8 @@
         m.setup({
           available: function () {
             return runtimeUrls().then(
-              function (c) {
-                // The server would not see the modules a library site supplies to its programs.
-                return !c.modules;
+              function () {
+                return true;
               },
               function () {
                 return false;
@@ -1800,7 +1799,10 @@
           },
           ask: function (request, limit) {
             return runtimeUrls().then(function (c) {
-              return ask(Object.assign({ engine: c.engine, wasm: c.wasm }, request), limit);
+              return ask(
+                Object.assign({ engine: c.engine, wasm: c.wasm, modules: c.modules }, request),
+                limit,
+              );
             });
           },
           program: function (figure, text) {
@@ -2219,6 +2221,7 @@
         return ask(
           {
             program: fill(templateOf(figure, got[0]), text),
+            storage: 'docs/' + location.pathname + '#' + id,
             engine: got[1].engine,
             wasm: got[1].wasm,
             modules: got[1].modules,

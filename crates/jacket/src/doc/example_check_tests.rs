@@ -20,7 +20,7 @@ fn runtime() -> Option<TempDir> {
     std::fs::write(dir.join("jai_wasm.wasm"), b"fixture").unwrap();
     std::fs::write(
         dir.join("engine.mjs"),
-        "export async function createEngine() {
+        "export async function createEngine(_, { library } = {}) {
   let last = '';
   return { play(files) {
     const text = files['main.jai'];
@@ -63,7 +63,7 @@ fn runtime() -> Option<TempDir> {
       return [];
     const text = doc.text ?? message.params.contentChanges[0].text;
     last = text;
-    const at = text.indexOf('bad');
+    const at = text === 'needs util' && !library?.['modules/Util/module.jai'] ? 0 : text.indexOf('bad');
     const span = (from, length) => ({ start: { line: 0, character: from }, end: { line: 0, character: from + length } });
     // `call` is a note of the error, also published as a hint at its place.
     const call = text.indexOf('call');
@@ -221,8 +221,6 @@ fn an_example_without_a_timeout_gets_the_default() {
 #[cfg(unix)]
 #[test]
 fn a_shard_that_hangs_outside_its_programs_is_stopped() {
-    use std::os::unix::fs::PermissionsExt;
-
     let Some(runtime) = runtime() else {
         return;
     };
@@ -230,8 +228,7 @@ fn a_shard_that_hangs_outside_its_programs_is_stopped() {
     // A `node` that never answers: the bound is the programs' limits and one second.
     let node = work.join("node");
 
-    std::fs::write(&node, "#!/bin/sh\nexec sleep 30\n").unwrap();
-    std::fs::set_permissions(&node, std::fs::Permissions::from_mode(0o755)).unwrap();
+    test_support::program::write(&node, "#!/bin/sh\nexec sleep 30\n");
     let error = browser(
         &node,
         &runtime,
@@ -379,7 +376,7 @@ fn a_run_keeps_the_hints_names_and_hovers_of_a_program_the_page_edits() {
 }
 
 #[test]
-fn a_library_site_has_no_marks_because_the_server_would_not_see_its_modules() {
+fn a_library_site_has_marks_from_a_server_that_was_given_its_modules() {
     let Some(runtime) = runtime() else {
         return;
     };
@@ -392,7 +389,12 @@ fn a_library_site_has_no_marks_because_the_server_would_not_see_its_modules() {
         runtime: &runtime,
         modules: Some(&library),
     };
-    let ran = capture(&engine, &[program("flawed", "x := bad;", None)]).unwrap();
+    let programs = [
+        program("flawed", "x := bad;", None),
+        program("importing", "needs util", None),
+    ];
+    let ran = capture(&engine, &programs).unwrap();
 
-    assert!(ran[0].marks.is_empty());
+    assert_eq!(ran[0].marks.len(), 1);
+    assert!(ran[1].marks.is_empty(), "{:?}", ran[1].marks);
 }

@@ -1,11 +1,20 @@
 //! The site as a whole: every module, where each page lives, and the links between them.
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
 use super::categories::Category;
 use super::highlight;
 use super::model::{Item, Kind, Module, Overload, Param, TypeRef};
 use crate::markup::escape;
+
+/// The git checkout a site's Source links lead into.
+pub(super) struct Checkout {
+    /// The folder of the checkout.
+    pub top: PathBuf,
+    /// The standard library's folder, below which files are recorded by their path in it.
+    pub stdlib: PathBuf,
+}
 
 pub(super) struct Site {
     pub modules: Vec<Module>,
@@ -25,12 +34,13 @@ pub(super) struct Site {
     pub source_ref: String,
     /// The commit the library was built from, when it is a clean checkout of this repository.
     pub commit: Option<String>,
-    /// Files of the library with uncommitted changes, whose line numbers the commit does not match.
+    /// Files with uncommitted changes, whose line numbers the commit does not match, by their path
+    /// in the repository.
     pub dirty: std::collections::BTreeSet<String>,
     /// The repository's web address; empty for none, and then pages have no Source links.
     pub repo: String,
-    /// Where the library's folder is in the repository, with a trailing slash (`stdlib/`).
-    pub source_prefix: String,
+    /// Where the library is checked out; None outside a checkout.
+    pub checkout: Option<Checkout>,
     /// The address of a playground elsewhere (`[doc] playground`); empty to use the site's own.
     pub playground: String,
     /// The logo's file below `assets/`, if the site has one.
@@ -43,8 +53,8 @@ pub(super) struct Site {
     pub pages_href: Option<String>,
     /// Sidebar headings of the extra pages, after the modules'.
     pub extra_nav: Vec<super::view::NavCategory>,
-    /// The `[doc.book]` header link: its label and the contents page.
-    pub book_link: Option<(String, String)>,
+    /// The header links of `[doc.book]` and `[doc.spec]`: each its label and the contents page.
+    pub book_links: Vec<(String, String)>,
     /// The first breadcrumb, linking to the front page.
     pub breadcrumb: String,
     /// Whether the site carries a browser compiler.
@@ -172,14 +182,14 @@ impl Site {
             commit: None,
             dirty: std::collections::BTreeSet::new(),
             repo: String::new(),
-            source_prefix: String::new(),
+            checkout: None,
             playground,
             logo: None,
             icon: None,
             pages_title: String::new(),
             pages_href: None,
             extra_nav: Vec::new(),
-            book_link: None,
+            book_links: Vec::new(),
             breadcrumb: String::new(),
             runtime,
             by_id,
@@ -313,6 +323,22 @@ impl Site {
         self.href(&format!("api/{module}/{}", self.folder(module, name)))
     }
 
+    /// The path in the repository of `file`, as a module or an item records it. None for a file
+    /// that is not in it.
+    pub(super) fn in_repository(&self, file: &str) -> Option<String> {
+        let Some(checkout) = &self.checkout else {
+            return (!Path::new(file).is_absolute()).then(|| file.to_owned());
+        };
+
+        // Joining an absolute path gives that path.
+        checkout
+            .stdlib
+            .join(file)
+            .strip_prefix(&checkout.top)
+            .ok()
+            .map(jacket_config::slashed)
+    }
+
     /// A link to `line` of a library file: at the commit the site was built from when that file is
     /// unchanged there, else at the source ref. None without a repository or anything to point at.
     pub(super) fn source_url(&self, file: &str, line: usize) -> Option<String> {
@@ -322,16 +348,14 @@ impl Site {
 
         // Generated text has no file; its link leads to the `#insert` that made it.
         let (file, line) = super::model::source_place(file, line);
+        let file = self.in_repository(file)?;
         let at = match &self.commit {
-            Some(commit) if !self.dirty.contains(file) => commit,
+            Some(commit) if !self.dirty.contains(&file) => commit,
             _ if !self.source_ref.is_empty() => &self.source_ref,
             _ => return None,
         };
 
-        Some(format!(
-            "{}/blob/{at}/{}{file}#L{line}",
-            self.repo, self.source_prefix
-        ))
+        Some(format!("{}/blob/{at}/{file}#L{line}", self.repo))
     }
 
     /// The category of `m` that has a badge, as its index.
@@ -859,11 +883,7 @@ pub(super) fn signature_html(site: &Site, name: &str, o: &Overload, here: usize)
 /// type or constant is set to.
 pub(super) fn item_line(item: &Item) -> String {
     match item.kind {
-        Kind::Procedure => item
-            .overloads
-            .first()
-            .map(signature_plain)
-            .unwrap_or_default(),
+        Kind::Procedure => item.overloads.first().map_or_default(signature_plain),
         Kind::Constant | Kind::Type => {
             if item.value.is_empty() {
                 String::new()
@@ -901,6 +921,50 @@ mod tests {
                 .collect(),
             ..Overload::default()
         }
+    }
+
+    #[test]
+    fn a_source_link_names_the_file_by_its_path_in_the_repository() {
+        let mut site = Site::new(
+            Vec::new(),
+            Vec::new(),
+            "/".into(),
+            "0.0.0".into(),
+            "main".into(),
+            String::new(),
+            false,
+        );
+
+        site.repo = "https://example.invalid/r".into();
+
+        // A library outside the standard library: the compiler's paths are absolute.
+        site.checkout = Some(Checkout {
+            top: "/w/app".into(),
+            stdlib: "/s/stdlib".into(),
+        });
+        assert_eq!(
+            site.source_url("/w/app/lib/Foo/module.jai", 3).as_deref(),
+            Some("https://example.invalid/r/blob/main/lib/Foo/module.jai#L3")
+        );
+        // A file outside the repository has nothing to link to.
+        assert_eq!(site.source_url("/elsewhere/x.jai", 1), None);
+
+        // A folder of the standard library: paths are relative to the whole of it, and a
+        // changed file is linked at the ref instead of the commit.
+        site.checkout = Some(Checkout {
+            top: "/r".into(),
+            stdlib: "/r/stdlib".into(),
+        });
+        site.commit = Some("abc".into());
+        site.dirty = ["stdlib/Extensions/Json/module.jai".to_owned()].into();
+        assert_eq!(
+            site.source_url("Extensions/Json/module.jai", 2).as_deref(),
+            Some("https://example.invalid/r/blob/main/stdlib/Extensions/Json/module.jai#L2")
+        );
+        assert_eq!(
+            site.source_url("Extensions/Csv/module.jai", 2).as_deref(),
+            Some("https://example.invalid/r/blob/abc/stdlib/Extensions/Csv/module.jai#L2")
+        );
     }
 
     #[test]

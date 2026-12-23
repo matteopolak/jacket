@@ -11,8 +11,7 @@
 // program of this shard: `{ i, ok, message, output, marks, hints, roles, hovers }`, where `output`
 // is what a program that ran printed and the rest what the language server says about its text
 // (`factsOf` in editor-lsp.mjs, which sits beside this script), for a program with `lsp` set (one
-// a page edits). A library other than the standard library has none, because the server would
-// not see its modules.
+// a page edits).
 //
 // The compiler runs synchronously, so each shard compiles in a worker thread: the main thread can
 // stop a program that outlives its timeout, and the shard goes on with a fresh worker.
@@ -33,11 +32,10 @@ async function compile() {
   let engine = null;
   let server = null;
   const known = new Map();
-  const library = Object.keys(modules).length > 0;
   parentPort.on("message", async ({ text, lsp: asked }) => {
     let line;
     try {
-      engine ??= await createEngine(bytes);
+      engine ??= await createEngine(bytes, { library: modules });
       const r = engine.play({ ...modules, "main.jai": text }, "main.jai", { budget: 200_000_000 });
       const printed = (r.stdout || "") + (r.stderr || "");
       const errors = (r.diagnostics || []).some(d => d.severity === "error");
@@ -49,7 +47,7 @@ async function compile() {
         line = { ok: false, message: why.trim() };
       }
       // The page's editors ask the same server the same way when a reader starts one.
-      if (asked && !library && engine.lsp) {
+      if (asked && engine.lsp) {
         const lsp = engine;
         server ??= createServer(async messages => messages.flatMap(m => lsp.lsp(m)));
         try {

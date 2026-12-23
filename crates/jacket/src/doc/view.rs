@@ -165,6 +165,8 @@ pub(super) enum Content {
         see_also: Vec<Link>,
     },
     Guide {
+        /// Where the page is in its section, outermost first; empty at the top of one.
+        crumbs: Vec<Crumb>,
         segments: Vec<DocSegment>,
         /// The book pages before and after this one; both are empty off the book.
         prev: Option<Link>,
@@ -313,6 +315,8 @@ pub(super) enum DocSegment {
         code_html: String,
         /// Commands and what they printed (a `console` block): shown as a terminal.
         console: bool,
+        /// The file a block of `program=` shows lines of, as the caption names it.
+        file: Option<String>,
     },
     /// Code with what came of it: an example, the diagnostic it draws, the fixed code.
     Group {

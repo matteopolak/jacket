@@ -103,7 +103,7 @@ fn escapes_are_stripped_and_times_masked() {
 fn headers_keep_only_their_name_and_phase_rows_are_left_out() {
     assert_eq!(
         normal(
-            "> hello  aarch64-apple-darwin . jaic 0.45.0\n  toolchain          custom stdlib\n  front end            330 ms   43%\n  codegen               53 ms    7%  cranelift 0.134.4 . 8 threads\n    lower               6.4 ms    1%\n  output             target/out/hello\n+ built debug in 0.7 s"
+            "> hello  aarch64-apple-darwin . jaic 0.45.0\n  toolchain          custom stdlib\n  front end            330 ms   43%\n  codegen               53 ms    7%  llvm 23.1.8 . 8 threads\n    lower               6.4 ms    1%\n  output             target/out/hello\n+ built debug in 0.7 s"
         ),
         "> hello  [machine]\n  output             target/out/hello\n+ built debug in [time]"
     );
@@ -123,6 +123,16 @@ fn rows_of_workspaces_are_left_out_whatever_they_are_called() {
         "> several  [machine]\n  output             bin/server\n+ built debug in [time]"
     );
     assert_eq!(normal("  took 12 ms"), "  took [time]");
+}
+
+#[test]
+fn the_rows_of_grouped_builds_are_left_out_at_any_depth() {
+    assert_eq!(
+        normal(
+            "> hello  x\n  build.jai                 14 ms   19%  build script\n    compile                5.3 ms    7%\n  Program                  60 ms   81%\n    codegen                5.2 ms    7%  llvm\n      lower                1.2 ms    2%\n  unaccounted             30 ms    2%\n  output                 bin/hello\n+ built debug in 0.7 s"
+        ),
+        "> hello  [machine]\n  output                 bin/hello\n+ built debug in [time]"
+    );
 }
 
 #[test]
@@ -165,7 +175,6 @@ fn tools() -> Tools<'static> {
     Tools {
         jacket: Path::new("jacket"),
         jaic: Path::new("jaic"),
-        stdlib: Path::new("stdlib"),
     }
 }
 
@@ -288,8 +297,10 @@ fn shell_block(script: &str) -> Block {
         line: 1,
         cwd: None,
         cache: false,
+        fails: false,
+        warns: false,
         world: None,
-        unicode: false,
+        seed: Vec::new(),
         svg: None,
         body: 0..0,
         runs: vec![Run {
@@ -334,7 +345,9 @@ fn a_command_finds_the_jacket_that_runs_it_on_its_path() {
         jacket: Path::new("/bin/sh"),
         ..tools()
     };
-    let out = run_command("jacket -c 'echo $PATH'", &dir, &sh, &[]).unwrap();
+    let out = run_command("jacket -c 'echo $PATH'", &dir, &sh, &[])
+        .unwrap()
+        .text;
 
     assert!(out.starts_with("/bin:"), "{out}");
 }
@@ -352,26 +365,24 @@ fn only_jacket_jaic_and_cat_run() {
 
 #[cfg(unix)]
 #[test]
-fn a_block_that_becomes_an_image_runs_with_the_unicode_layout() {
+fn every_block_runs_as_on_a_utf8_terminal() {
     let dir = test_support::TempDir::new("doc-console");
-    let sh = Tools {
-        jacket: Path::new("/bin/sh"),
-        ..tools()
-    };
-    let mut block = shell_block("echo layout=$JAIC_DIAGNOSTICS");
-    let plain = run_block(&block, &dir, None, &sh).unwrap();
+    let block = shell_block(
+        "echo layout=$JAIC_DIAGNOSTICS locale=$LC_ALL,$LANG term=$TERM ctype=${LC_CTYPE-unset}",
+    );
 
-    assert_eq!(plain[0].output, "layout=");
+    assert_eq!(
+        run_block(&block, &dir, None, &sh_tools()).unwrap()[0].output,
+        "layout=unicode locale=en_US.UTF-8,en_US.UTF-8 term=xterm-256color ctype=unset"
+    );
+}
 
-    block.unicode = true;
-    let said = run_block(&block, &dir, None, &sh).unwrap();
+#[test]
+fn a_block_has_no_unicode_setting_since_every_block_is_unicode() {
+    let err = blocks("```console unicode\n$ jacket x\n```\n").unwrap_err();
 
-    assert_eq!(said[0].output, "layout=unicode");
-
-    let parsed = blocks("```console unicode\n$ jacket x\n```\n").unwrap();
-
-    assert!(parsed[0].unicode && parsed[0].svg.is_none());
-    assert!(blocks("```console svg=a\n$ jacket x\n```\n").unwrap()[0].unicode);
+    assert!(err.contains("unknown console setting `unicode`"), "{err}");
+    assert!(blocks("```console svg=a\n$ jacket x\n```\n").is_ok());
 }
 
 #[test]
@@ -382,7 +393,7 @@ fn a_shown_version_is_the_running_one_without_running_anything_again() {
         current("\x1b[2maarch64 · jaic 0.0.1\x1b[0m"),
         format!("\x1b[2maarch64 · jaic {now}\x1b[0m")
     );
-    assert_eq!(current("cranelift 0.0.1"), "cranelift 0.0.1");
+    assert_eq!(current("another 0.0.1"), "another 0.0.1");
 
     let dir = test_support::TempDir::new("doc-console");
     let path = dir.join("guide.md");
@@ -426,5 +437,264 @@ fn a_shown_version_is_the_running_one_without_running_anything_again() {
         std::fs::read_to_string(path.with_file_name("shot.svg"))
             .unwrap()
             .contains(now)
+    );
+}
+
+#[test]
+fn a_toolchain_row_of_a_checkout_is_an_error_not_a_capture() {
+    for row in [
+        "  toolchain              stdlib from checkout",
+        "  toolchain              custom stdlib (JAIC_STDLIB)",
+        "  toolchain              stdlib from checkout, development build",
+        "  toolchain              development build",
+    ] {
+        let err =
+            reject_checkout_toolchain("jacket build", &format!("> hello\n{row}\n")).unwrap_err();
+
+        assert!(err.contains("must not run against a checkout"), "{err}");
+    }
+
+    // The row as the commands print it, with colour.
+    let coloured = "> hello\n  \x1b[2mtoolchain         \x1b[0m stdlib from checkout\n";
+
+    assert!(reject_checkout_toolchain("jacket build", coloured).is_err());
+    // An installed jacket has no such row, and another toolchain row is not this one.
+    assert!(reject_checkout_toolchain("jacket build", "> hello\n  front end  1 ms\n").is_ok());
+    assert!(reject_checkout_toolchain("jacket build", "  toolchain   override: x\n").is_ok());
+}
+
+#[cfg(unix)]
+#[test]
+fn the_programs_run_from_a_folder_laid_out_like_an_installation() {
+    let dir = test_support::TempDir::new("doc-console-install");
+
+    std::fs::create_dir_all(dir.join("bin")).unwrap();
+    std::fs::create_dir_all(dir.join("lib/stdlib")).unwrap();
+    std::fs::write(dir.join("bin/jacket"), "").unwrap();
+    std::fs::write(dir.join("bin/jaic"), "").unwrap();
+    std::fs::write(dir.join("bin/libx.dylib"), "").unwrap();
+    std::fs::write(dir.join("bin/other"), "").unwrap();
+    std::fs::write(dir.join("bin/jailint"), "").unwrap();
+
+    let installed = Installed::stage(
+        &dir.join("bin/jacket"),
+        &dir.join("bin/jaic"),
+        &dir.join("lib/stdlib"),
+    )
+    .unwrap();
+    let folder = installed.jacket.parent().unwrap().to_path_buf();
+
+    // Both programs and their libraries are in one folder with `stdlib/` beside them.
+    assert_eq!(installed.jaic.parent(), Some(folder.as_path()));
+    assert!(folder.join("libx.dylib").exists());
+    assert!(folder.join("jailint").exists());
+    assert!(!folder.join("other").exists());
+    assert!(folder.join("stdlib").is_dir());
+    assert_eq!(installed.tools().jacket, installed.jacket);
+
+    drop(installed);
+
+    assert!(!folder.exists());
+}
+
+#[test]
+fn a_tool_that_is_not_installed_is_an_error_naming_how_to_build_it() {
+    let said = crate::tools::not_installed("jailint", "jacket lint");
+    let err = reject_missing_tool("jacket lint", &format!("error: {said}\n")).unwrap_err();
+
+    assert!(
+        err.contains("needs `jailint`") && err.contains("cargo build --release -p jailint"),
+        "{err}"
+    );
+
+    let err = reject_missing_tool(
+        "jacket fmt",
+        &crate::tools::not_installed("jaifmt", "jacket fmt"),
+    )
+    .unwrap_err();
+
+    assert!(err.contains("jaic jaifmt/main.jai -O2"), "{err}");
+    assert!(reject_missing_tool("jacket lint", "+ linted 1 file").is_ok());
+}
+
+#[cfg(unix)]
+fn sh_tools() -> Tools<'static> {
+    Tools {
+        jacket: Path::new("/bin/sh"),
+        ..tools()
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failing_command_is_an_error_unless_the_block_says_it_fails() {
+    let dir = test_support::TempDir::new("doc-console");
+    let mut block = shell_block("echo nope; exit 3");
+    let err = run_block(&block, &dir, None, &sh_tools()).unwrap_err();
+
+    assert!(
+        err.contains("failed") && err.contains("`fails`") && err.contains("nope"),
+        "{err}"
+    );
+
+    block.fails = true;
+    assert_eq!(
+        run_block(&block, &dir, None, &sh_tools()).unwrap()[0].output,
+        "nope"
+    );
+
+    // A failed verdict counts even when the exit status is 0.
+    let verdict = shell_block("echo x failed in front end");
+
+    assert!(run_block(&verdict, &dir, None, &sh_tools()).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_block_that_says_it_fails_or_warns_must_show_one() {
+    let dir = test_support::TempDir::new("doc-console");
+    let mut block = shell_block("echo fine");
+
+    block.fails = true;
+    let err = run_block(&block, &dir, None, &sh_tools()).unwrap_err();
+
+    assert!(
+        err.contains("`fails`") && err.contains("none of its commands failed"),
+        "{err}"
+    );
+
+    block.fails = false;
+    block.warns = true;
+    let err = run_block(&block, &dir, None, &sh_tools()).unwrap_err();
+
+    assert!(err.contains("`warns`"), "{err}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_warning_is_an_error_unless_the_block_says_it_warns() {
+    let dir = test_support::TempDir::new("doc-console");
+
+    for line in [
+        "warning[unused]: `x` is never used",
+        "a.jai:1:2: warning[unused]: x",
+        "\\033[1;33mwarning\\033[0m: careful",
+    ] {
+        let mut block = shell_block(&format!("printf \"{line}\\n\""));
+        let err = run_block(&block, &dir, None, &sh_tools()).unwrap_err();
+
+        assert!(err.contains("printed a warning"), "{line}: {err}");
+
+        block.warns = true;
+        assert!(run_block(&block, &dir, None, &sh_tools()).is_ok(), "{line}");
+    }
+
+    let quiet = shell_block("echo no warnings here, only a warning[x] in prose");
+
+    assert!(run_block(&quiet, &dir, None, &sh_tools()).is_ok());
+}
+
+#[test]
+fn fails_and_warns_are_block_settings() {
+    let parsed = blocks("```console fails warns\n$ jacket x\n```\n").unwrap();
+
+    assert!(parsed[0].fails && parsed[0].warns);
+    assert!(!blocks("```console\n$ jacket x\n```\n").unwrap()[0].fails);
+}
+
+#[test]
+fn a_cached_block_is_held_to_what_it_declares_by_its_text() {
+    let parse = |info: &str, output: &str| {
+        let md = format!("```console {info}\n$ jacket x\n{output}\n```\n");
+
+        blocks(&md).unwrap().remove(0)
+    };
+    let failure = "x 1 benchmark in 7 s  1 error\nerror: too slow";
+    let warning = "warning[unused]: x";
+
+    assert!(declared_matches_text(&parse("cache", "fine")).is_ok());
+    assert!(declared_matches_text(&parse("cache", failure)).is_err());
+    assert!(declared_matches_text(&parse("cache fails", failure)).is_ok());
+    assert!(declared_matches_text(&parse("cache", warning)).is_err());
+    assert!(declared_matches_text(&parse("cache warns", warning)).is_ok());
+    // A failing command may print nothing that says so.
+    assert!(declared_matches_text(&parse("cache fails", "fine")).is_ok());
+}
+
+#[test]
+fn seed_names_a_file_to_place_in_the_blocks_folder() {
+    let parsed = blocks(
+        "```console cwd=a seed=../shared.json:target/x/main.json seed=b.txt:c.txt\n$ x\n```\n",
+    )
+    .unwrap();
+
+    assert_eq!(
+        parsed[0].seed,
+        vec![
+            ("../shared.json".to_owned(), "target/x/main.json".to_owned()),
+            ("b.txt".to_owned(), "c.txt".to_owned())
+        ]
+    );
+    let err = blocks("```console seed=only-one-path\n$ x\n```\n").unwrap_err();
+
+    assert!(err.contains("`seed=FROM:TO`"), "{err}");
+}
+
+#[test]
+fn a_seeded_file_is_there_for_the_commands_and_gone_afterwards() {
+    let dir = test_support::TempDir::new("doc-console-seed");
+
+    std::fs::create_dir_all(dir.join("ex")).unwrap();
+    std::fs::write(dir.join("shared.txt"), "once\n").unwrap();
+    let path = dir.join("guide.md");
+
+    std::fs::write(
+        &path,
+        "```console cwd=ex seed=shared.txt:made/deep/copy.txt\n$ cat made/deep/copy.txt\nonce\n```\n",
+    )
+    .unwrap();
+
+    // Accepting writes the capture; the second run compares the output the seed made possible.
+    assert!(check(&path, "guide.md", &tools(), true).unwrap().is_empty());
+    let problems = check(&path, "guide.md", &tools(), false).unwrap();
+
+    assert!(problems.is_empty(), "{problems:?}");
+    assert!(
+        !dir.join("ex/made").exists(),
+        "the seeded folders are removed"
+    );
+    assert!(dir.join("shared.txt").exists(), "the source stays");
+
+    let missing = dir.join("missing.md");
+
+    std::fs::write(
+        &missing,
+        "```console cwd=ex seed=nothing.txt:copy.txt\n$ cat copy.txt\nx\n```\n",
+    )
+    .unwrap();
+    let err = check(&missing, "missing.md", &tools(), false).unwrap_err();
+
+    assert!(err.contains("nothing.txt"), "{err}");
+    assert!(!dir.join("ex/copy.txt").exists());
+}
+
+#[test]
+fn tests_match_in_whatever_order_they_finish() {
+    let first = "> calc  x\n  + adds  12 ms\n  + doc: calc#1  9 ms\n+ 2 passed in 0.1 s";
+    let second = "> calc  x\n  + doc: calc#1  8 ms\n  + adds  11 ms\n+ 2 passed in 0.1 s";
+
+    assert_eq!(normal(first), normal(second));
+    assert_ne!(normal(first), normal(&second.replace("+ adds", "x adds")));
+    assert_ne!(normal(first), normal(&second.replace("adds", "adds_two")));
+
+    // Lines that are not results stay where they are.
+    assert_ne!(normal("  one\n  two"), normal("  two\n  one"));
+
+    let green = |text: &str| text.replace("  + ", "  \x1b[32m+\x1b[0m ");
+
+    assert_eq!(colours(&green(first)), colours(&green(second)));
+    assert_ne!(
+        colours(&green(first)),
+        colours(&green(second).replacen("[32m", "[31m", 1))
     );
 }

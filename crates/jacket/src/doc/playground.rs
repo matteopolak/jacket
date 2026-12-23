@@ -8,25 +8,27 @@ use super::view::{Content, NavCategory, PageHead, PageView, Sidebar};
 pub(super) const PATH: &str = "playground.html";
 
 /// What a playground needs of a bundle, as `tools/browser/build_scripting_wasm.py` stages it.
-const REQUIRED: [&str; 4] = [
+const REQUIRED: [&str; 5] = [
     "jai_wasm.wasm",
     "engine.mjs",
     "jaifmt-playground.jai",
     "examples.json",
+    // The licences of the Rust code in the module: a site hands out both.
+    "THIRD_PARTY_RUST.txt",
 ];
 
 /// How to get a bundle, for the page and for the error.
 pub(super) const BUILD_HINT: &str = "python3 tools/browser/build_scripting_wasm.py --release --output target/doc-runtime\njacket doc --runtime target/doc-runtime";
 
-/// The files of `dir`, a bundle, as `(path below runtime/, bytes)`: the four it must have and
+/// The files of `dir`, a bundle, as `(path below runtime/, bytes)`: the five it must have and
 /// every file `examples.json` lists.
 pub(super) fn bundle(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
     let read = |name: &str| {
         std::fs::read(dir.join(name)).map_err(|e| {
             format!(
-                "--runtime: cannot read {} ({e}); build the bundle with\n  {}",
+                "the playground bundle: cannot read {} ({})",
                 dir.join(name).display(),
-                BUILD_HINT.replace('\n', "\n  ")
+                jaic::io_reason(&e)
             )
         })
     };
@@ -41,7 +43,7 @@ pub(super) fn bundle(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
         .and_then(|text| serde_json::from_str::<serde_json::Value>(text).ok())
         .ok_or_else(|| {
             format!(
-                "--runtime: {} is not valid JSON",
+                "the playground bundle: {} is not valid JSON",
                 dir.join("examples.json").display()
             )
         })?;
@@ -65,7 +67,7 @@ pub(super) fn bundle(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
 
             if !safe(&path) {
                 return Err(format!(
-                    "--runtime: examples.json lists an unsafe path `{path}`"
+                    "the playground bundle: examples.json lists an unsafe path `{path}`"
                 ));
             }
 
@@ -104,7 +106,16 @@ pub(crate) fn site_bundle(
     runtime: Option<&Path>,
     library: Option<&Path>,
 ) -> Result<Vec<(String, Vec<u8>)>, String> {
-    let mut files = runtime.map(bundle).transpose()?.unwrap_or_default();
+    let mut files = runtime
+        .map(bundle)
+        .transpose()
+        .map_err(|e| {
+            format!(
+                "{e}\nhelp: build one with\n  {}",
+                BUILD_HINT.replace('\n', "\n  ")
+            )
+        })?
+        .unwrap_or_default();
 
     if let Some(root) = library {
         files.push(library_modules(root)?);
@@ -159,7 +170,7 @@ pub(super) fn page(site: &Site, nav: &[NavCategory]) -> PageView {
         outline: Vec::new(),
         content: Content::Playground {
             ready: site.runtime,
-            hint: BUILD_HINT.into(),
+            hint: "jacket doc".into(),
             runtime_url: site.href("runtime.json"),
         },
     }
@@ -213,6 +224,7 @@ mod tests {
                 "engine.mjs",
                 "jaifmt-playground.jai",
                 "examples.json",
+                "THIRD_PARTY_RUST.txt",
                 "hello/main.jai",
                 "hello/assets/a.png"
             ]
@@ -220,11 +232,11 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_file_says_how_to_build_the_bundle() {
+    fn a_missing_file_in_a_given_bundle_says_how_to_build_one() {
         let dir = staged(&[]);
 
         fs::remove_file(dir.path().join("engine.mjs")).unwrap();
-        let error = bundle(dir.path()).unwrap_err();
+        let error = site_bundle(Some(dir.path()), None).unwrap_err();
 
         assert!(error.contains("engine.mjs"), "{error}");
         assert!(error.contains("build_scripting_wasm.py"), "{error}");

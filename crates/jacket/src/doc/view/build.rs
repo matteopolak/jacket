@@ -179,7 +179,7 @@ fn image(site: &Site, file: &str) -> Image {
 pub(crate) fn site(site: &Site) -> SiteView {
     let mut header_links = Vec::new();
 
-    if let Some((label, href)) = &site.book_link {
+    for (label, href) in &site.book_links {
         header_links.push(Link {
             href: href.clone(),
             label: label.clone(),

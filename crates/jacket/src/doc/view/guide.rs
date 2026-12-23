@@ -13,7 +13,7 @@ use super::super::semantic::Checked;
 use super::super::site::Site;
 use super::super::{console, example, highlight};
 use super::{
-    Content, DocSegment, GroupPart, Link, NavCategory, NavGroup, NavLink, Outline, PageHead,
+    Content, Crumb, DocSegment, GroupPart, Link, NavCategory, NavGroup, NavLink, Outline, PageHead,
     PageView, Sidebar,
 };
 use crate::markup::escape;
@@ -37,6 +37,24 @@ fn repo_path(from: &str, link: &str) -> String {
     parts.join("/")
 }
 
+/// Whether a page stands alone or belongs to a book or a spec, which give it a sidebar and links
+/// to its neighbours of their own.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Plain,
+    /// Every Jai block is an editor unless it says `fragment`.
+    Book,
+    /// A Jai block is an editor only when it says `editor`.
+    Spec,
+}
+
+impl Kind {
+    /// Whether a Jai block is an editor unless it opts out (`example::is_editor`).
+    fn book(self) -> bool {
+        self == Self::Book
+    }
+}
+
 /// One page to write.
 struct Page {
     name: String,
@@ -47,10 +65,14 @@ struct Page {
     path: String,
     /// The sidebar heading it is under.
     heading: String,
+    /// The places above it in the navigation, outermost first: each a name and the page or the
+    /// anchor it opens, or none when nothing stands for it. A page at the top has none, and so
+    /// no breadcrumb.
+    trail: Vec<(String, Option<String>)>,
     /// The coloured HTML of its `console` blocks, by their text.
     consoles: Consoles,
-    /// A page of the book: its sidebar is the book's, and its Jai blocks are editors.
-    book: bool,
+    /// What it belongs to: a book's pages have the book's sidebar and editors.
+    kind: Kind,
     /// The program files its `program=NAME` fences show parts of, by `NAME`.
     programs: Programs,
 }
@@ -66,23 +88,36 @@ fn read_programs(dir: &Path, file: &str, md: &str, book: bool) -> Result<Program
     let folder = folder.parent().unwrap_or(dir);
     let mut out = Programs::default();
 
-    for (line, info, _) in editor_fences(md, book) {
-        let Some(name) = example::program_name(&info) else {
+    for (line, info, code) in fences(md) {
+        let Some(name) = example::program_name(&info).filter(|_| is_jai(&info)) else {
             continue;
         };
 
-        if out.contains_key(name) {
-            continue;
+        if !out.contains_key(name) {
+            let path = folder.join(name);
+            let text = std::fs::read_to_string(&path)
+                .map_err(|e| format!("{file}:{line}: cannot read {}: {e}", path.display()))?;
+
+            out.insert(name.to_owned(), text);
         }
 
-        let path = folder.join(name);
-        let text = std::fs::read_to_string(&path)
-            .map_err(|e| format!("{file}:{line}: cannot read {}: {e}", path.display()))?;
-
-        out.insert(name.to_owned(), text);
+        // A block that is not an editor shows lines of the file all the same, and they must
+        // still be there.
+        if !example::is_editor(&info, book) {
+            example::locate(&out[name], &code)
+                .map_err(|e| format!("{file}:{line}: a block of program={name}: {e}"))?;
+        }
     }
 
     Ok(out)
+}
+
+/// Checks the `program=` fences of a file that is not a page: each block's lines are still in the
+/// program it names. A page's are checked when it is read.
+pub(crate) fn check_program_lines(dir: &Path, file: &str) -> Result<(), String> {
+    let md = std::fs::read_to_string(dir.join(file)).map_err(|e| format!("{file}: {e}"))?;
+
+    read_programs(dir, file, &md, false).map(drop)
 }
 
 /// The program a fence of `page` shows part of, and where: `None` for a fence that is its whole
@@ -118,13 +153,39 @@ pub(crate) struct Guides {
     files: HashMap<String, String>,
     /// A heading of a split file: the page it became, or the overview's anchor.
     anchors: HashMap<(String, String), String>,
-    /// The book's sidebar, shown on its pages only.
-    book_nav: Vec<NavCategory>,
-    /// The book's header link: its name and the contents page.
-    pub book_link: Option<(String, String)>,
-    /// The book's pages in reading order, for the previous and next links: the contents page,
-    /// then the chapters as its sidebar lists them. Each is its written path and its link.
-    book_order: Vec<(String, Link)>,
+    /// The book's sidebar, links and order.
+    book: Own,
+    /// The spec's.
+    spec: Own,
+}
+
+/// What a book or a spec gives its pages: a sidebar shown on them only, a header link (its name
+/// and the contents page), and their reading order for the previous and next links: the contents
+/// page, then the chapters as its sidebar lists them, each with its written path and its link.
+#[derive(Default)]
+struct Own {
+    nav: Vec<NavCategory>,
+    link: Option<(String, String)>,
+    order: Vec<(String, Link)>,
+}
+
+/// The breadcrumb of `page`: its places in the navigation, then itself. A page at the top of the
+/// navigation has none.
+fn crumbs(page: &Page) -> Vec<Crumb> {
+    if page.trail.is_empty() {
+        return Vec::new();
+    }
+
+    page.trail
+        .iter()
+        .map(|(label, href)| (label.clone(), href.clone()))
+        .chain([(page.name.clone(), None)])
+        .map(|(label, href)| Crumb {
+            label,
+            href,
+            mono: false,
+        })
+        .collect()
 }
 
 /// The pages before and after the one written at `path` in `order`, if it is there.
@@ -141,6 +202,9 @@ fn neighbours(order: &[(String, Link)], path: &str) -> (Option<Link>, Option<Lin
 
 /// The book's heading and folder when `[doc.book]` names none.
 const BOOK_NAME: &str = "Learn";
+
+/// The spec's heading and folder when `[doc.spec]` names none.
+const SPEC_NAME: &str = "Specification";
 
 /// The chapters a book's contents file lists, in order, under the `##` heading they follow:
 /// `(part, label, file)`, `file` relative to the contents file. A chapter is the first link to a
@@ -364,9 +428,8 @@ pub(crate) fn collect(site: &Site, dir: &Path, prefix: &str, doc: &Doc) -> Resul
         nav: Vec::new(),
         files: HashMap::default(),
         anchors: HashMap::default(),
-        book_nav: Vec::new(),
-        book_link: None,
-        book_order: Vec::new(),
+        book: Own::default(),
+        spec: Own::default(),
     };
 
     if let Some(file) = home {
@@ -381,8 +444,9 @@ pub(crate) fn collect(site: &Site, dir: &Path, prefix: &str, doc: &Doc) -> Resul
             repo,
             path: HOME.into(),
             heading: String::new(),
+            trail: Vec::new(),
             consoles,
-            book: false,
+            kind: Kind::Plain,
             programs: Programs::default(),
         });
     }
@@ -407,8 +471,9 @@ pub(crate) fn collect(site: &Site, dir: &Path, prefix: &str, doc: &Doc) -> Resul
                 repo,
                 path: format!("{folder}.html"),
                 heading: site.pages_title.clone(),
+                trail: vec![(site.pages_title.clone(), None)],
                 consoles,
-                book: false,
+                kind: Kind::Plain,
                 programs: Programs::default(),
             });
         }
@@ -464,6 +529,14 @@ pub(crate) fn collect(site: &Site, dir: &Path, prefix: &str, doc: &Doc) -> Resul
                 out.anchors
                     .insert((repo.clone(), id.clone()), site.href(&page));
                 let lead = first_paragraph(body);
+                let mut trail = vec![(section.name.clone(), Some(overview.clone()))];
+
+                if !g.name.is_empty() {
+                    trail.push((
+                        g.name.clone(),
+                        Some(format!("{overview}#{}", markdown::slug(&g.name))),
+                    ));
+                }
 
                 summary.push_str(&format!("- [{name}](#{id})"));
 
@@ -479,8 +552,9 @@ pub(crate) fn collect(site: &Site, dir: &Path, prefix: &str, doc: &Doc) -> Resul
                     repo: repo.clone(),
                     path: format!("{page}.html"),
                     heading: section.name.clone(),
+                    trail,
                     consoles: consoles.clone(),
-                    book: false,
+                    kind: Kind::Plain,
                     programs: Programs::default(),
                 });
             }
@@ -503,38 +577,63 @@ pub(crate) fn collect(site: &Site, dir: &Path, prefix: &str, doc: &Doc) -> Resul
             repo,
             path: format!("{folder}.html"),
             heading: section.name.clone(),
+            trail: Vec::new(),
             consoles,
-            book: false,
+            kind: Kind::Plain,
             programs: Programs::default(),
         });
         out.nav.push(nav);
     }
 
     if let Some(book) = &doc.book {
-        collect_book(site, dir, prefix, book, &mut out)?;
+        collect_book(site, dir, prefix, (book, Kind::Book), &mut out)?;
+    }
+
+    if let Some(spec) = &doc.spec {
+        collect_book(site, dir, prefix, (spec, Kind::Spec), &mut out)?;
     }
 
     Ok(out)
 }
 
-/// The book's contents page at `<name as a slug>`, and its chapters below that folder, with a
-/// sidebar of one group per part.
+/// The contents page of a book or a spec at `<name as a slug>`, and its pages below that folder,
+/// with a sidebar of one group per part. A book's groups are open and its Jai blocks editors; a
+/// spec's groups are folded, so the sidebar stays short, and only the group of the page shown
+/// opens.
 fn collect_book(
     site: &Site,
     dir: &Path,
     prefix: &str,
-    book: &jacket_config::schema::DocBook,
+    (book, kind): (&jacket_config::schema::DocBook, Kind),
     out: &mut Guides,
 ) -> Result<(), String> {
-    let name = book.name.clone().unwrap_or_else(|| BOOK_NAME.into());
+    let (table, default) = match kind {
+        Kind::Spec => ("[doc.spec]", SPEC_NAME),
+        _ => ("[doc.book]", BOOK_NAME),
+    };
+    let name = book.name.clone().unwrap_or_else(|| default.into());
     let folder = markdown::slug(&name);
-    let (md, consoles) = read(dir, &book.file)?;
+    let (md, consoles) = read(dir, &book.file).map_err(|e| {
+        if kind == Kind::Spec {
+            format!(
+                "{table}: {e}; the specification's contents page is written by tools/spec/build.py, see docs/tools/jacket-doc.md#specification"
+            )
+        } else {
+            e
+        }
+    })?;
     let repo = repo_path(&format!("{prefix}x"), &book.file);
     let contents = site.href(&folder);
+    let open = kind.book();
+    let own = if kind == Kind::Spec {
+        &mut out.spec
+    } else {
+        &mut out.book
+    };
 
     out.files.insert(repo.clone(), contents.clone());
-    out.book_link = Some((name.clone(), contents.clone()));
-    out.book_order.push((
+    own.link = Some((name.clone(), contents.clone()));
+    own.order.push((
         format!("{folder}.html"),
         Link {
             href: contents.clone(),
@@ -558,13 +657,13 @@ fn collect_book(
 
         if out.files.contains_key(&chapter_repo) {
             return Err(format!(
-                "[doc.book] {}: {file} is listed twice, or is also a [[doc.page]] or [[doc.section]]",
+                "{table} {}: {file} is listed twice, or is also a [[doc.page]] or [[doc.section]]",
                 book.file
             ));
         }
 
         out.files.insert(chapter_repo.clone(), site.href(&page));
-        out.book_order.push((
+        own.order.push((
             format!("{page}.html"),
             Link {
                 href: site.href(&page),
@@ -576,7 +675,7 @@ fn collect_book(
             groups.push(NavGroup {
                 label: part.clone(),
                 key: format!("{name}/{part}"),
-                open: true,
+                open,
                 links: Vec::new(),
             });
         }
@@ -587,7 +686,7 @@ fn collect_book(
             .links
             .push(link(&site.href(&page), &label));
         let (chapter_md, chapter_consoles) = read(dir, &chapter_file)?;
-        let programs = read_programs(dir, &chapter_file, &chapter_md, true)?;
+        let programs = read_programs(dir, &chapter_file, &chapter_md, kind.book())?;
 
         out.pages.push(Page {
             name: label,
@@ -595,8 +694,16 @@ fn collect_book(
             repo: chapter_repo,
             path: format!("{page}.html"),
             heading: name.clone(),
+            trail: std::iter::once((name.clone(), Some(contents.clone())))
+                .chain((!part.is_empty()).then(|| {
+                    (
+                        part.clone(),
+                        Some(format!("{contents}#{}", markdown::slug(&part))),
+                    )
+                }))
+                .collect(),
             consoles: chapter_consoles,
-            book: true,
+            kind,
             programs,
         });
     }
@@ -607,11 +714,12 @@ fn collect_book(
         repo,
         path: format!("{folder}.html"),
         heading: name.clone(),
+        trail: Vec::new(),
         consoles,
-        book: true,
+        kind,
         programs: Programs::default(),
     });
-    out.book_nav.push(NavCategory {
+    own.nav.push(NavCategory {
         label: name,
         groups,
     });
@@ -620,6 +728,19 @@ fn collect_book(
 
 /// The ```` ```jai ```` fences of `md` that are editors, with the line each opens on.
 fn editor_fences(md: &str, book: bool) -> Vec<(usize, String, String)> {
+    fences(md)
+        .into_iter()
+        .filter(|(_, info, _)| example::is_editor(info, book) && !is_grouped(info))
+        .collect()
+}
+
+/// Whether a fence's language is Jai.
+fn is_jai(info: &str) -> bool {
+    info.split([' ', ',']).next() == Some("jai")
+}
+
+/// Every fence of `md`: the line it opens on, its words and its text.
+fn fences(md: &str) -> Vec<(usize, String, String)> {
     let mut out = Vec::new();
     let mut open: Option<(usize, String)> = None;
     let mut code = String::new();
@@ -636,9 +757,7 @@ fn editor_fences(md: &str, book: bool) -> Vec<(usize, String, String)> {
             }
             Some((at, info)) => {
                 if trimmed.trim_end() == "```" {
-                    if example::is_editor(info, book) && !is_grouped(info) {
-                        out.push((*at, info.clone(), std::mem::take(&mut code)));
-                    }
+                    out.push((*at, info.clone(), std::mem::take(&mut code)));
 
                     open = None;
                 } else {
@@ -650,6 +769,43 @@ fn editor_fences(md: &str, book: bool) -> Vec<(usize, String, String)> {
     }
 
     out
+}
+
+/// The name a block of `program=NAME` shows above its code: the path under the examples folder,
+/// without the folder of the chapter (`../examples/build-programs/calc/build.jai` is
+/// `calc/build.jai`).
+fn file_caption(name: &str) -> String {
+    let under = name.rsplit_once("examples/").map_or(name, |(_, rest)| rest);
+
+    under
+        .split_once('/')
+        .map_or(under, |(_, rest)| rest)
+        .to_owned()
+}
+
+/// A Jai block of `page` that names its file in a first line comment (`// calc/build.jai`) and
+/// not in `program=`, which would check the block against that file.
+fn file_labels(page: &Page) -> Vec<String> {
+    static LABEL: std::sync::LazyLock<regex_lite::Regex> = std::sync::LazyLock::new(|| {
+        regex_lite::Regex::new(r"^// [A-Za-z0-9_./-]+\.(?:jai|toml)\s*$").expect("valid pattern")
+    });
+
+    fences(&page.md)
+        .into_iter()
+        .filter(|(_, info, code)| {
+            is_jai(info)
+                && !is_grouped(info)
+                && example::program_name(info).is_none()
+                && code.lines().next().is_some_and(|first| LABEL.is_match(first))
+        })
+        .map(|(line, _, code)| {
+            format!(
+                "{}:{line}: the block starts with the label `{}`; show lines of the file with `program=PATH` instead, so the page checks them against it",
+                page.repo,
+                code.lines().next().unwrap_or_default()
+            )
+        })
+        .collect()
 }
 
 /// A fence that belongs to an example group or a before-and-after pair, which stay as they are.
@@ -679,6 +835,7 @@ fn marked(nav: &[NavCategory], href: &str) -> Vec<NavCategory> {
 /// The `## ` and `### ` headings of a page, for its outline.
 fn outline(md: &str) -> Vec<Outline> {
     let mut out = Vec::new();
+    let mut seen = HashMap::default();
     let mut in_code = false;
 
     for line in md.lines() {
@@ -696,12 +853,19 @@ fn outline(md: &str) -> Vec<Outline> {
         } else if let Some(t) = line.strip_prefix("### ") {
             (true, t)
         } else {
+            // Another heading takes its id too, though the outline does not list it.
+            let rest = line.trim_start_matches('#');
+
+            if line.len() - rest.len() <= 6 && rest.starts_with(' ') && line.starts_with('#') {
+                markdown::unique_id(&mut seen, markdown::slug(rest));
+            }
+
             continue;
         };
         let label = text.trim().replace('`', "");
 
         out.push(Outline::Heading {
-            id: markdown::slug(text),
+            id: markdown::unique_id(&mut seen, markdown::slug(text)),
             label,
             sub,
         });
@@ -792,7 +956,7 @@ struct Editors<'a> {
 impl Editors<'_> {
     /// The editor view of the next editor fence, when `info` and `code` are it.
     fn view(&self, info: &str, code: &str) -> Option<super::Example> {
-        if !example::is_editor(info, self.page.book) || is_grouped(info) {
+        if !example::is_editor(info, self.page.kind.book()) || is_grouped(info) {
             return None;
         }
 
@@ -869,6 +1033,9 @@ fn segments(segs: &[Segment], consoles: &Consoles, editors: Option<&Editors>) ->
                         None => out.push(DocSegment::Code {
                             code_html: code_html(info, code, consoles, site),
                             console: info.split([' ', ',']).next() == Some("console"),
+                            file: example::program_name(info)
+                                .filter(|_| is_jai(info))
+                                .map(file_caption),
                         }),
                     },
                 }
@@ -882,6 +1049,14 @@ fn segments(segs: &[Segment], consoles: &Consoles, editors: Option<&Editors>) ->
 }
 
 impl Guides {
+    /// The header links of the book and the spec, in that order: each its name and contents page.
+    pub(crate) fn header_links(&self) -> Vec<(String, String)> {
+        [&self.book, &self.spec]
+            .into_iter()
+            .filter_map(|own| own.link.clone())
+            .collect()
+    }
+
     /// The page to link a header button to: the first `[[doc.page]]`, else the overview of the
     /// section named like `pages-title`. The home page is under no heading, so it is never one.
     pub(crate) fn first_href(&self, site: &Site) -> Option<String> {
@@ -902,7 +1077,9 @@ impl Guides {
         let mut seen = jaic::fxhash::HashSet::default();
 
         for page in &self.pages {
-            for (line, info, code) in editor_fences(&page.md, page.book) {
+            out.extend(file_labels(page).into_iter().map(Err));
+
+            for (line, info, code) in editor_fences(&page.md, page.kind.book()) {
                 let block = example::page_block(&info, &code, (&page.repo, line));
                 let program = match part(page, (line, &info, &code)) {
                     Ok(part) => example::page_program(&block, part),
@@ -949,14 +1126,14 @@ impl Guides {
                     continue;
                 }
 
-                if example::is_editor(&info, page.book) && !is_grouped(&info) {
+                if example::is_editor(&info, page.kind.book()) && !is_grouped(&info) {
                     continue;
                 }
 
                 out.push(Checked::fragment(code.trim_end()).text);
             }
 
-            for (line, info, code) in editor_fences(&page.md, page.book) {
+            for (line, info, code) in editor_fences(&page.md, page.kind.book()) {
                 let block = example::page_block(&info, &code, (&page.repo, line));
                 let part = part(page, (line, &info, &code)).ok().flatten();
                 let ran = ran.get(part.map_or(block.code.as_str(), |p| p.program));
@@ -1019,12 +1196,12 @@ impl Guides {
 
                     // A module's folder or its `module.jai` opens its API page.
                     let module = site.modules.iter().find(|m| {
-                        let file = format!("{}{}", site.source_prefix, m.file);
-
-                        file == target
-                            || file
-                                .rsplit_once('/')
-                                .is_some_and(|(dir, _)| dir == target.trim_end_matches('/'))
+                        site.in_repository(&m.file).is_some_and(|file| {
+                            file == target
+                                || file
+                                    .rsplit_once('/')
+                                    .is_some_and(|(dir, _)| dir == target.trim_end_matches('/'))
+                        })
                     });
 
                     if let Some(m) = module {
@@ -1065,19 +1242,16 @@ impl Guides {
                     site,
                     page,
                     ran,
-                    fences: editor_fences(&page.md, page.book),
+                    fences: editor_fences(&page.md, page.kind.book()),
                     next: std::cell::Cell::new(0),
                 };
-                let (prev, next) = if page.book {
-                    neighbours(&self.book_order, &page.path)
-                } else {
-                    (None, None)
+                let own = match page.kind {
+                    Kind::Plain => None,
+                    Kind::Book => Some(&self.book),
+                    Kind::Spec => Some(&self.spec),
                 };
-                let side = if page.book {
-                    &self.book_nav[..]
-                } else {
-                    nav
-                };
+                let (prev, next) = own.map_or((None, None), |o| neighbours(&o.order, &page.path));
+                let side = own.map_or(nav, |o| &o.nav[..]);
 
                 PageView {
                     head: PageHead::default(),
@@ -1091,6 +1265,7 @@ impl Guides {
                     },
                     outline: outline(&page.md),
                     content: Content::Guide {
+                        crumbs: crumbs(page),
                         segments: segments(&segs, &page.consoles, Some(&editors)),
                         prev,
                         next,
@@ -1102,141 +1277,4 @@ impl Guides {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{
-        DocSegment, Link, Segment, chapters, editor_fences, neighbours, promote, repo_path,
-        segments, split,
-    };
-
-    #[test]
-    fn book_pages_link_to_the_pages_beside_them() {
-        let order: Vec<(String, Link)> = ["Contents", "One", "Two"]
-            .iter()
-            .enumerate()
-            .map(|(n, label)| {
-                (
-                    format!("learn/{n}.html"),
-                    Link {
-                        href: format!("/learn/{n}"),
-                        label: (*label).into(),
-                    },
-                )
-            })
-            .collect();
-        let at = |n: usize| {
-            let (prev, next) = neighbours(&order, &format!("learn/{n}.html"));
-
-            (prev.map(|l| l.label), next.map(|l| l.label))
-        };
-
-        // The first page has nothing before it and the last nothing after.
-        assert_eq!(at(0), (None, Some("One".into())));
-        assert_eq!(at(1), (Some("Contents".into()), Some("Two".into())));
-        assert_eq!(at(2), (Some("One".into()), None));
-        assert_eq!(neighbours(&order, "other.html").0.map(|l| l.label), None);
-    }
-
-    #[test]
-    fn a_book_lists_the_chapters_its_contents_link_under_each_part() {
-        let found = chapters(
-            "# Book\n\nSee [the reference](../ref.md).\n\n## Basics\n\n1. [Hello](hello.md): first.\n2. [`Types`](types.md#top) and [more](x.md)\n\n```\n- [no](code.md)\n```\n\n## Later\n\n- [Web](https://e.com/a.md), [Build](build.md)\n",
-        );
-        let found: Vec<(&str, &str, &str)> = found
-            .iter()
-            .map(|(p, l, f)| (p.as_str(), l.as_str(), f.as_str()))
-            .collect();
-
-        assert_eq!(
-            found,
-            [
-                ("Basics", "Hello", "hello.md"),
-                ("Basics", "Types", "types.md"),
-                ("Later", "Build", "build.md"),
-            ]
-        );
-    }
-
-    #[test]
-    fn book_blocks_are_editors_unless_they_say_fragment() {
-        let md = "```jai\nmain :: () {}\n```\n\n```jai fragment\nx := 1;\n```\n\n```jai example\ny\n```\n\n```sh\nls\n```\n";
-        let found: Vec<usize> = editor_fences(md, true).iter().map(|(l, ..)| *l).collect();
-
-        assert_eq!(found, [1]);
-        assert!(editor_fences(md, false).is_empty());
-        let opted = editor_fences("```jai editor\nmain :: () {}\n```\n", false);
-
-        assert_eq!(opted.len(), 1);
-        assert_eq!(opted[0].2, "main :: () {}\n");
-    }
-
-    fn code(info: &str) -> Segment {
-        Segment::Code {
-            info: info.into(),
-            code: "x\n".into(),
-        }
-    }
-
-    #[test]
-    fn an_example_and_what_follows_from_it_are_one_group() {
-        let segs = [
-            code("jai example"),
-            code("diagnostic"),
-            code("jai fixed"),
-            code("jai"),
-        ];
-        let out = segments(&segs, &super::Consoles::default(), None);
-
-        assert_eq!(out.len(), 2);
-        let DocSegment::Group {
-            parts,
-        } = &out[0]
-        else {
-            panic!("the first three fences are a group");
-        };
-        let labels: Vec<_> = parts.iter().map(|p| p.label.as_str()).collect();
-
-        assert_eq!(labels, ["Example", "Diagnostic", "Fixed"]);
-        assert!(matches!(out[1], DocSegment::Code { .. }));
-        // Without an example before it, a diagnostic is a plain block.
-        assert!(matches!(
-            segments(&[code("diagnostic")], &super::Consoles::default(), None)[0],
-            DocSegment::Code { .. }
-        ));
-    }
-
-    #[test]
-    fn repo_links_resolve_from_the_page() {
-        assert_eq!(
-            repo_path("docs/reference/lint-rules.md", "../tools/jailint.md"),
-            "docs/tools/jailint.md"
-        );
-        assert_eq!(
-            repo_path("docs/reference/a.md", "b.md"),
-            "docs/reference/b.md"
-        );
-    }
-
-    #[test]
-    fn sections_split_at_their_headings() {
-        let (intro, groups) = split(
-            "# T\n\nIntro.\n\n## A\n\nAbout A.\n\n### one\n\nOne.\n\n```\n### not\n```\n\n### two\n\nTwo.\n",
-        );
-
-        assert_eq!(intro, "# T\n\nIntro.\n\n");
-        assert_eq!(groups.len(), 1);
-        assert_eq!(groups[0].name, "A");
-        assert_eq!(groups[0].prose, "\nAbout A.\n\n");
-        let names: Vec<_> = groups[0].entries.iter().map(|(n, _)| n.as_str()).collect();
-
-        assert_eq!(names, ["one", "two"]);
-        assert!(groups[0].entries[0].1.contains("### not"));
-    }
-
-    #[test]
-    fn entry_headings_move_up_two_levels() {
-        assert_eq!(
-            promote("#### Options\n##### Deep\n```\n#### kept\n```\n## Kept\n"),
-            "## Options\n### Deep\n```\n#### kept\n```\n## Kept\n"
-        );
-    }
-}
+mod tests;

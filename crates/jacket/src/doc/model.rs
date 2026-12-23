@@ -401,11 +401,15 @@ pub(super) fn source_place(file: &str, line: usize) -> (&str, usize) {
 /// An item and whether the module exports it.
 type Flagged = (bool, Item);
 
+/// `path` as the compiler names it, or as it is when it can't be read.
+pub(super) fn canonical(path: &Path) -> PathBuf {
+    jaic::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
 /// The compiler's name for the module folder `root/id` in links, and the path that imports it.
 /// Inside `stdlib` both are the path below it; elsewhere a link names the folder alone, and an
 /// import is `id`, found through `-import_dir root`.
 fn identity(id: &str, root: &Path, stdlib: &Path) -> (String, String) {
-    let canonical = |p: &Path| jaic::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
     let dir = canonical(&root.join(id));
 
     match dir.strip_prefix(canonical(stdlib)) {
@@ -567,7 +571,7 @@ pub(super) fn parse(id: &str, json: &str, root: &Path, stdlib: &Path) -> Result<
             })
             .collect(),
         test_notes: crate::test::options::header_notes(
-            &std::fs::read_to_string(stdlib.join(id).join("module.jai")).unwrap_or_default(),
+            &std::fs::read_to_string(root.join(id).join("module.jai")).unwrap_or_default(),
         ),
     };
 
@@ -632,8 +636,7 @@ fn title_case(stem: &str) -> String {
 
                 chars
                     .next()
-                    .map(|c| c.to_uppercase().collect::<String>() + chars.as_str())
-                    .unwrap_or_default()
+                    .map_or_default(|c| c.to_uppercase().collect::<String>() + chars.as_str())
             } else {
                 lower
             }
@@ -693,6 +696,17 @@ pub(super) fn owner<'a>(modules: &'a [Module], file: &str) -> Option<&'a Module>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_test_header_is_read_from_the_documented_library() {
+        let library = test_support::TempDir::new("doc-header");
+
+        library.write("Foo/module.jai", "// test: skip_on(wasm)\n");
+        let json = r#"{"file":"","docs":"","docs_line":1,"platforms":[],"items":[]}"#;
+        let module = parse("Foo", json, &library, Path::new("/no/stdlib")).unwrap();
+
+        assert_ne!(module.test_notes, crate::test::options::header_notes(""));
+    }
 
     #[test]
     fn items_come_out_with_groups_and_relative_files() {

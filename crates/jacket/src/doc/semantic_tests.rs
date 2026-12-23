@@ -1,9 +1,11 @@
+use jaic_cli_args::shared::SharedFlags;
+
 use super::*;
 
 fn checker() -> Checker {
     Checker {
         stdlib: test_support::repo::stdlib(),
-        import_dirs: Vec::new(),
+        roots: SharedFlags::default(),
     }
 }
 
@@ -59,6 +61,28 @@ main :: () {
 
     assert_eq!(at(roles, 3, 9), Some("f"), "{roles:?}");
     assert_eq!(at(roles, 5, 17), Some("f"), "{roles:?}");
+}
+
+#[test]
+fn names_of_a_library_jacket_built_are_known() {
+    let built = test_support::TempDir::new("doc-names-built");
+    let module = built.path().join("Extensions/Bindings/Thing");
+
+    std::fs::create_dir_all(&module).unwrap();
+    std::fs::write(module.join("module.jai"), "poke :: () {}\n").unwrap();
+    let platform = jaic::target::Target::host().bindings_platform().unwrap();
+    let mut checker = checker();
+
+    checker.roots.binding_dirs = vec![(platform, built.path().to_path_buf())];
+    let program = "\
+#import \"Extensions/Bindings/Thing\";
+main :: () {
+    poke();
+}
+";
+    let roles = &checker.roles(&[program.to_owned()])[0];
+
+    assert_eq!(at(roles, 2, 4), Some("f"), "{roles:?}");
 }
 
 /// A site of one module, `Basic`, whose blocks the checker has read.

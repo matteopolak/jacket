@@ -34,7 +34,13 @@ fn document(temp: &TempDir, files: &str) -> Option<Output> {
 
     Some(
         Command::new(jacket)
-            .args(["doc", "--no-test-examples", "--out", "site"])
+            .args([
+                "doc",
+                "--no-playground",
+                "--no-test-examples",
+                "--out",
+                "site",
+            ])
             .env("JAIC_STDLIB", stdlib)
             .env("XDG_CACHE_HOME", temp.join("cache"))
             .env("LOCALAPPDATA", temp.join("cache"))

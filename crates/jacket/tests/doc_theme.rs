@@ -59,6 +59,7 @@ mod doc {
         let run = |extra: &[&str]| {
             Command::new(&jacket)
                 .arg("doc")
+                .arg("--no-playground")
                 .args(extra)
                 .arg("--out")
                 .arg(temp.join("site"))
@@ -181,6 +182,16 @@ mod doc {
             message.contains("/missing` leads to no written file"),
             "{message}"
         );
+
+        // `--check` runs the editor blocks, so one that does not compile fails it.
+        temp.write(
+            "broken.md",
+            "# Guide\n\n```jai editor\nmain :: () { x := y; }\n```\n",
+        );
+        let block = run(&["--check"]);
+
+        assert_eq!(block.status.code(), Some(1));
+        assert!(String::from_utf8_lossy(&block.stderr).contains("1 of 1 editor blocks failed"));
     }
 
     #[test]
@@ -202,7 +213,7 @@ mod doc {
         let index = |config: &str| {
             temp.write("jacket.toml", config);
             let output = Command::new(&jacket)
-                .args(["doc", "--out"])
+                .args(["doc", "--no-playground", "--out"])
                 .arg(temp.join("site"))
                 .env("JAIC_STDLIB", repo().join("stdlib"))
                 .env("XDG_CACHE_HOME", temp.join("cache"))
@@ -268,6 +279,7 @@ mod doc {
             Command::new(&jacket)
                 .args([
                     "doc",
+                    "--no-playground",
                     "--version",
                     version,
                     "--out",
@@ -400,20 +412,27 @@ mod doc {
         };
         let temp = TempDir::new("doc-context");
 
-        temp.write("jacket.toml", "[doc]\npath='lib'\nname='Tiny'\nhome='docs/home.md'\n[[doc.page]]\nfile='docs/language/context.md'\nname='Implicit context'\n");
+        temp.write("jacket.toml", "[doc]\npath='lib'\nname='Tiny'\nhome='docs/home.md'\n[[doc.page]]\nfile='docs/spec/memory/context.md'\nname='Implicit context'\n");
         temp.write(
             "docs/home.md",
-            "# Tiny\n\nRead the [implicit context](language/context.md).\n",
+            "# Tiny\n\nRead the [implicit context](spec/memory/context.md).\n",
         );
         temp.write(
-            "docs/language/context.md",
+            "docs/spec/memory/context.md",
             "# Implicit context\n\n`#Context` is synthesized; `context` is active.\n",
         );
         temp.write("lib/Tiny/module.jai", "// An owned library.\n\n// An ordinary user type.\nContext :: struct { field: int; }\n\n// An alias to the program type.\nActive :: #Context;\n\n// Uses the implicit type.\nuse :: (active: *#Context, alias: *Active, ordinary: *Context) {}\n");
 
         for base in ["/", "/reference/"] {
             let output = Command::new(&jacket)
-                .args(["doc", "--base-url", base, "--out", "site"])
+                .args([
+                    "doc",
+                    "--no-playground",
+                    "--base-url",
+                    base,
+                    "--out",
+                    "site",
+                ])
                 .current_dir(&temp)
                 .env("JAIC_STDLIB", repo().join("stdlib"))
                 .env("XDG_CACHE_HOME", temp.join("cache"))
@@ -428,7 +447,7 @@ mod doc {
                 String::from_utf8_lossy(&output.stderr)
             );
             let checked = Command::new(&jacket)
-                .args(["doc", "--check", "--base-url", base])
+                .args(["doc", "--no-playground", "--check", "--base-url", base])
                 .current_dir(&temp)
                 .env("JAIC_STDLIB", repo().join("stdlib"))
                 .env("XDG_CACHE_HOME", temp.join("cache"))
@@ -488,7 +507,14 @@ mod doc {
 
         for base in ["/", "/reference/"] {
             let output = Command::new(&jacket)
-                .args(["doc", "--base-url", base, "--out", "site"])
+                .args([
+                    "doc",
+                    "--no-playground",
+                    "--base-url",
+                    base,
+                    "--out",
+                    "site",
+                ])
                 .current_dir(&temp)
                 .env("JAIC_STDLIB", repo().join("stdlib"))
                 .env("XDG_CACHE_HOME", temp.join("cache"))
@@ -556,7 +582,7 @@ mod doc {
         temp.write("book/calc.jai", "#import \"Basic\";\n\nmain :: () {\n    print(\"sum %\\n\", add(1, 2));\n}\n\nadd :: (a: int, b: int) -> int {\n    return a + b;\n}\n");
         temp.write("lib/Core/module.jai", "// Core.\n\nVALUE :: 1;\n");
         let output = Command::new(&jacket)
-            .args(["doc", "--out", "site"])
+            .args(["doc", "--no-playground", "--out", "site"])
             .current_dir(&temp)
             .env("JAIC_STDLIB", repo().join("stdlib"))
             .env("XDG_CACHE_HOME", temp.join("cache"))
@@ -622,7 +648,7 @@ mod doc {
             "# Hello\n\n```jai\nmain :: () { y: int = \"text\"; }\n```\n",
         );
         let failed = Command::new(&jacket)
-            .args(["doc", "--out", "site"])
+            .args(["doc", "--no-playground", "--out", "site"])
             .current_dir(&temp)
             .env("JAIC_STDLIB", repo().join("stdlib"))
             .env("XDG_CACHE_HOME", temp.join("cache"))
@@ -642,7 +668,7 @@ mod doc {
             "# Hello\n\n```jai program=calc.jai\nadd :: (a: int) -> int {\n```\n",
         );
         let failed = Command::new(&jacket)
-            .args(["doc", "--out", "site"])
+            .args(["doc", "--no-playground", "--out", "site"])
             .current_dir(&temp)
             .env("JAIC_STDLIB", repo().join("stdlib"))
             .env("XDG_CACHE_HOME", temp.join("cache"))
@@ -658,5 +684,279 @@ mod doc {
             ),
             "{stderr}"
         );
+    }
+
+    #[test]
+    fn a_checked_file_that_is_not_a_page_still_shows_lines_of_its_program() {
+        let _serial = RUN
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let Some((jacket, _)) = tools() else {
+            return;
+        };
+        let temp = TempDir::new("doc-program-lines");
+
+        temp.write(
+            "jacket.toml",
+            "[doc]\npath='lib'\nname='Tiny'\nconsole-files=['notes/a.md']\n",
+        );
+        temp.write("lib/Core/module.jai", "// Core.\n\nVALUE :: 1;\n");
+        temp.write(
+            "notes/calc.jai",
+            "add :: (a: int) -> int {\n    return a;\n}\n",
+        );
+        let check = |block: &str| {
+            temp.write(
+                "notes/a.md",
+                format!("# A\n\n```jai fragment program=calc.jai\n{block}\n```\n"),
+            );
+            Command::new(&jacket)
+                .args(["doc", "--no-playground", "--check"])
+                .current_dir(&temp)
+                .env("JAIC_STDLIB", repo().join("stdlib"))
+                .env("XDG_CACHE_HOME", temp.join("cache"))
+                .env("LOCALAPPDATA", temp.join("cache"))
+                .output()
+                .unwrap()
+        };
+
+        assert!(check("    return a;").status.success());
+
+        let failed = check("    return b;");
+        let stderr = String::from_utf8_lossy(&failed.stderr);
+
+        assert!(!failed.status.success(), "{stderr}");
+        assert!(
+            stderr.contains(
+                "notes/a.md:3: a block of program=calc.jai: its lines are not in the program"
+            ),
+            "{stderr}"
+        );
+    }
+
+    #[test]
+    fn every_kind_of_page_has_the_shared_breadcrumb_above_its_title() {
+        let _serial = RUN
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let Some((jacket, _)) = tools() else {
+            return;
+        };
+        let temp = TempDir::new("doc-crumbs");
+
+        temp.write("jacket.toml", "[doc]\npath='lib'\nname='Tiny'\n[[doc.page]]\nfile='guide.md'\nname='Guide'\n[[doc.section]]\nfile='tools.md'\nname='Tools'\n[doc.book]\nfile='book/README.md'\n[doc.spec]\nfile='spec/README.md'\n");
+        temp.write("guide.md", "# Guide\n\nText.\n");
+        temp.write(
+            "tools.md",
+            "# Tools\n\nIntro.\n\n## Build\n\n### jacket build\n\nBuilds.\n",
+        );
+        temp.write(
+            "book/README.md",
+            "# The book\n\n## First steps\n\n1. [Hello](hello.md): a program.\n",
+        );
+        temp.write("book/hello.md", "# Hello\n\nText.\n");
+        temp.write(
+            "spec/README.md",
+            "# Specification\n\nThe rules.\n\n## Basics\n\n- [Defer](defer.md): The `defer` statement.\n",
+        );
+        temp.write("spec/defer.md", "# defer\n\nA statement.\n");
+        temp.write("lib/Core/module.jai", "// Core.\n\nVALUE :: 1;\n");
+        let output = Command::new(&jacket)
+            .args(["doc", "--no-playground", "--out", "site"])
+            .current_dir(&temp)
+            .env("JAIC_STDLIB", repo().join("stdlib"))
+            .env("XDG_CACHE_HOME", temp.join("cache"))
+            .env("LOCALAPPDATA", temp.join("cache"))
+            .output()
+            .unwrap();
+
+        assert!(
+            output.status.success(),
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let read = |path: &str| std::fs::read_to_string(temp.join("site").join(path)).unwrap();
+        let nav = "<nav class=\"crumbs\" aria-label=\"Breadcrumb\"><ol class=\"crumb-list\">";
+        // The breadcrumb comes first in the page, then the title; its last entry is the page and
+        // is not a link.
+        let crumbs = |html: &str| {
+            let start = html
+                .find(nav)
+                .unwrap_or_else(|| panic!("no breadcrumb: {html}"));
+            let end = start + html[start..].find("</nav>").unwrap();
+
+            assert!(start < html.find("<h1").unwrap(), "{html}");
+            html[start..end].to_owned()
+        };
+
+        // A specification page: the section, the part, the page.
+        let defer = crumbs(&read("specification/defer.html"));
+
+        assert!(
+            defer.contains("<li class=\"crumb\"><a class=\"crumb-link\" href=\"/specification\">Specification</a></li>"),
+            "{defer}"
+        );
+        assert!(
+            defer.contains("<li class=\"crumb\"><a class=\"crumb-link\" href=\"/specification#basics\">Basics</a></li>"),
+            "{defer}"
+        );
+        assert!(
+            defer.ends_with(
+                "<li class=\"crumb\"><span aria-current=\"page\">Defer</span></li></ol>"
+            ),
+            "{defer}"
+        );
+        // A Learn page.
+        let hello = crumbs(&read("learn/hello.html"));
+
+        assert!(
+            hello.contains("<a class=\"crumb-link\" href=\"/learn\">Learn</a>"),
+            "{hello}"
+        );
+        assert!(
+            hello.contains("<a class=\"crumb-link\" href=\"/learn#first-steps\">First steps</a>"),
+            "{hello}"
+        );
+        assert!(
+            hello.ends_with("<span aria-current=\"page\">Hello</span></li></ol>"),
+            "{hello}"
+        );
+        // A page of a section split from one file, and a plain guide page.
+        let build = crumbs(&read("tools/jacket-build.html"));
+
+        assert!(
+            build.contains("<a class=\"crumb-link\" href=\"/tools\">Tools</a>"),
+            "{build}"
+        );
+        assert!(
+            build.contains("<a class=\"crumb-link\" href=\"/tools#build\">Build</a>"),
+            "{build}"
+        );
+        assert!(
+            build.ends_with("<span aria-current=\"page\">jacket build</span></li></ol>"),
+            "{build}"
+        );
+        let guide = crumbs(&read("guides/guide.html"));
+
+        assert!(guide.contains("<span>Guides</span>"), "{guide}");
+        assert!(
+            guide.ends_with("<span aria-current=\"page\">Guide</span></li></ol>"),
+            "{guide}"
+        );
+        // An API module page and one of its items.
+        let module = crumbs(&read("api/Core.html"));
+
+        assert!(
+            module.ends_with("<span aria-current=\"page\">Core</span></li></ol>"),
+            "{module}"
+        );
+        let item = crumbs(&read("api/Core/VALUE.html"));
+
+        assert!(
+            item.contains("<a class=\"crumb-link\" href=\"/api/Core\">Core</a>"),
+            "{item}"
+        );
+        assert!(
+            item.ends_with("<span class=\"mono\" aria-current=\"page\">VALUE</span></li></ol>"),
+            "{item}"
+        );
+        // A contents page is the top of its section and has none, and neither has the front page.
+        assert!(!read("specification.html").contains("aria-label=\"Breadcrumb\""));
+        assert!(!read("learn.html").contains("aria-label=\"Breadcrumb\""));
+        assert!(!read("tools.html").contains("aria-label=\"Breadcrumb\""));
+        assert!(!read("index.html").contains("aria-label=\"Breadcrumb\""));
+    }
+
+    #[test]
+    fn a_spec_has_a_header_link_after_the_book_a_folded_sidebar_and_plain_code() {
+        let _serial = RUN
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let Some((jacket, _)) = tools() else {
+            return;
+        };
+        let temp = TempDir::new("doc-spec");
+
+        temp.write("jacket.toml", "[doc]\npath='lib'\nname='Tiny'\n[doc.book]\nfile='book/README.md'\n[doc.spec]\nfile='spec/README.md'\n");
+        temp.write(
+            "book/README.md",
+            "# The book\n\n## First steps\n\n1. [Hello](hello.md): a program.\n",
+        );
+        temp.write("book/hello.md", "# Hello\n\nText.\n");
+        temp.write(
+            "spec/README.md",
+            "# Spec\n\nThe rules.\n\n## Basics\n\n- [Defer](basics/defer.md): The `defer` statement.\n\n## Types\n\n- [Pointers](types/pointers.md): Pointers.\n",
+        );
+        temp.write(
+            "spec/basics/defer.md",
+            "# defer\n\nA statement.[\\[1\\]](#ref-1)\n\n## Forms\n\n```jai\ndefer x = 1;\n```\n\n```jai editor\n#import \"Basic\";\nmain :: () { print(\"opted in\\n\"); }\n```\n\n## Forms\n\nSee [pointers](../types/pointers.md#pointer-types).\n\n## References\n\n1. {#ref-1} [A video, at 0:01](https://example.com/v?t=1s)\n",
+        );
+        temp.write(
+            "spec/types/pointers.md",
+            "# Pointers\n\n## Pointer types\n\nText.\n",
+        );
+        temp.write("lib/Core/module.jai", "// Core.\n\nVALUE :: 1;\n");
+        let run = || {
+            Command::new(&jacket)
+                .args(["doc", "--no-playground", "--out", "site"])
+                .current_dir(&temp)
+                .env("JAIC_STDLIB", repo().join("stdlib"))
+                .env("XDG_CACHE_HOME", temp.join("cache"))
+                .env("LOCALAPPDATA", temp.join("cache"))
+                .output()
+                .unwrap()
+        };
+        let output = run();
+
+        assert!(
+            output.status.success(),
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let read = |path: &str| std::fs::read_to_string(temp.join("site").join(path)).unwrap();
+        let home = read("index.html");
+        let defer = read("specification/defer.html");
+
+        // The header links to the book, then the spec, on every page.
+        let learn = home.find("href=\"/learn\"").expect("a Learn link");
+
+        assert!(
+            home.find("href=\"/specification\"").unwrap() > learn,
+            "{home}"
+        );
+        // Only the spec's pages list its groups, folded but for the page's own.
+        assert!(!home.contains("<summary>Basics</summary>"));
+        assert!(
+            defer.contains("<div class=\"nav-h\">Specification</div>"),
+            "{defer}"
+        );
+        assert!(defer.contains("<summary>Basics</summary>"));
+        assert!(defer.contains("<summary>Types</summary>"));
+        assert!(defer.contains("href=\"/specification/defer\" aria-current=\"page\""));
+        // A reference number links to its entry in the list at the page's end.
+        assert!(defer.contains("href=\"#ref-1\""), "{defer}");
+        assert!(defer.contains("<span id=\"ref-1\"></span>"), "{defer}");
+        assert!(defer.contains("href=\"/specification/pointers#pointer-types\""));
+        // A repeated heading gets its own id, as on GitHub.
+        assert!(defer.contains("id=\"forms\""));
+        assert!(defer.contains("id=\"forms-1\""), "{defer}");
+        assert!(defer.contains("<a href=\"#forms-1\">Forms</a>"), "{defer}");
+        // A Jai block is not an editor unless it says so.
+        assert_eq!(defer.matches("<figure class=\"ex\"").count(), 1, "{defer}");
+        // The contents page is the first page of the reading order.
+        assert!(defer.contains("href=\"/specification\""));
+        assert!(
+            read("specification.html").contains("href=\"/specification/pointers\">Pointers</a>")
+        );
+        // A spec whose contents file is missing says where the pages come from.
+        std::fs::remove_file(temp.join("spec/README.md")).unwrap();
+        let failed = run();
+        let stderr = String::from_utf8_lossy(&failed.stderr);
+
+        assert!(!failed.status.success());
+        assert!(stderr.contains("[doc.spec]"), "{stderr}");
+        assert!(stderr.contains("jacket-doc.md#specification"), "{stderr}");
     }
 }

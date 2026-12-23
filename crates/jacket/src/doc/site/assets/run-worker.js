@@ -8,34 +8,60 @@
 //   `lsp`: one language-server message (or a list of them), answered as `{ id, lsp }` with the
 //          messages the server sent back;
 //   `warm`: only load the compiler.
+// `storage` names the space Extensions/Storage saves in; without it the program has none.
+// Extensions/Http requests go out with no cookies, HTTP authentication or referrer, since the page
+// runs code its reader did not write.
 // `assets` (a URL) is where the program's `load_asset` calls fetch from. `modules` (a URL) is a
-// JSON map of the library's files, supplied beside every program so it can import them.
+// JSON map of the library's files, supplied beside every program and to the language server, so a
+// program can import them.
 // The reply is `{ id, result, ms }`, `{ id, ready }` for a warm-up, or `{ id, error, crashed }`.
+// Requests are answered one at a time: a program that waits for the page (a fetch, a save) leaves
+// the compiler suspended, and it cannot be entered again until the program ends.
 
 /**
  * The browser build of the compiler, which is loaded from a URL the page names.
- * @typedef {{ play: (files: Record<string, string>, main: string, options: { budget: number, args?: string[], stdin?: string }) => unknown }} Engine
+ * @typedef {{ playAsync: (files: Record<string, string>, main: string, options: { budget: number, args?: string[], stdin?: string }) => Promise<unknown> }} Engine
  */
 
 /** @type {Engine | null} */
 let engine = null;
 /** The library files last fetched, by URL. @type {{ url: string, files: Record<string, string> } | null} */
 let library = null;
-/** What the loaded engine was made for, so a request for other assets gets its own. */
+/** What the loaded engine was made for, so a request for other assets or modules gets its own. */
 let loaded = '';
+/** The storage the engine saves in, whose space each run sets. */
+const storage = { space: '' };
+/** The end of the request being answered. */
+let turn = Promise.resolve();
 
 const scope = /** @type {DedicatedWorkerGlobalScope} */ (/** @type {unknown} */ (self));
 
-scope.addEventListener('message', async (event) => {
-  const request = /** @type {MessageEvent} */ (event).data;
-  const { id, engine: engineUrl, wasm, assets } = request;
+scope.addEventListener('message', (event) => {
+  turn = turn.then(() => answer(/** @type {MessageEvent} */ (event).data));
+});
+
+/** @param {any} request */
+async function answer(request) {
+  const { id, engine: engineUrl, wasm, assets, modules } = request;
+  storage.space = request.storage || '';
   try {
-    const key = engineUrl + '\n' + (assets || '');
+    if (modules && library?.url !== modules) {
+      const response = await fetch(modules);
+      if (!response.ok) throw new Error('The library modules could not be loaded.');
+      library = { url: modules, files: await response.json() };
+    }
+    const supplied = modules ? library?.files : {};
+    const key = [engineUrl, assets || '', modules || ''].join('\n');
     if (!engine || loaded !== key) {
       const module = await import(engineUrl);
       const bytes = new Uint8Array(await (await fetch(wasm)).arrayBuffer());
       engine = /** @type {Engine} */ (
-        await module.createEngine(bytes, assets ? { assets: { base: assets } } : {})
+        await module.createEngine(bytes, {
+          storage,
+          http: {},
+          library: supplied,
+          ...(assets ? { assets: { base: assets } } : {}),
+        })
       );
       loaded = key;
     }
@@ -57,17 +83,12 @@ scope.addEventListener('message', async (event) => {
     const running = engine;
     const started = performance.now();
     // The budget counts interpreter steps, so a loop that never ends stops with a message.
-    if (request.modules && library?.url !== request.modules) {
-      const response = await fetch(request.modules);
-      if (!response.ok) throw new Error('The library modules could not be loaded.');
-      library = { url: request.modules, files: await response.json() };
-    }
     const files = {
-      ...(request.modules ? library?.files : {}),
+      ...supplied,
       ...(request.files || { 'main.jai': request.program }),
     };
     const play = { budget: 200_000_000, ...request.play };
-    const result = running.play(files, request.main || 'main.jai', play);
+    const result = await running.playAsync(files, request.main || 'main.jai', play);
     scope.postMessage({ id, result, ms: performance.now() - started });
   } catch (error) {
     const failure = /** @type {{ compilerCrashed?: boolean, message?: string } | null} */ (error);
@@ -75,4 +96,4 @@ scope.addEventListener('message', async (event) => {
     if (crashed) engine = null;
     scope.postMessage({ id, error: String((failure && failure.message) || error), crashed });
   }
-});
+}
