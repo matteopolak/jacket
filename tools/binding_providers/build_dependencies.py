@@ -11,6 +11,9 @@ from pathlib import Path
 import platform
 import shutil
 import urllib.request  # noqa: F401  (the tests patch urlopen through this module)
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.download import fetch, pinned_archive
 from binding_providers.sdl_sdk_headers import prepare_runtime_headers
 from binding_providers.config import RPMALLOC_SDK_BUILD_OPTIONS
@@ -37,7 +40,7 @@ INPUTS = {
     'binding_rpmalloc_callbacks_nostats': {'rpmalloc'},
     'rpmalloc_callback_probe': {'rpmalloc'}, 'rpmalloc_storage_probe': {'rpmalloc'},
     'fsevents_context_probe': set(),
-    'posix_abi_probe': set(), 'imgui_abi_probe': {'imgui'},
+    'posix_abi_probe': set(), 'posix_stream_probe': set(), 'imgui_abi_probe': {'imgui'},
 }
 
 LIBRARY_DEPENDENCIES = {
@@ -103,9 +106,16 @@ def write_stb_units(objects):
     units = {}
     for name in ('stb_image', 'stb_image_resize', 'stb_image_write'):
         path = objects / (name + '.c')
-        path.write_text(libraries[name]['code'])
+        path.write_text(libraries[name]['code'], encoding='utf-8')
         units[name] = [path]
     return units
+
+
+def write_meshoptimizer_support(objects):
+    """Write the unit of the shared native manifest that serves meshoptimizer's `operator new` from the C heap."""
+    path = objects / 'meshoptimizer_support.cpp'
+    path.write_text(Manifest().libraries()['meshoptimizer']['support'], encoding='utf-8')
+    return path
 
 
 def main():
@@ -135,6 +145,17 @@ def main():
         run(['cc','-dynamiclib',ROOT/'stdlib/Bindings_Generator/tests/driven/sdk/apple_abi_probe.m',
              '-framework','Foundation','-framework','Metal',
              '-o',args.output/'libapple_abi_probe.dylib'])
+        # What the AppKit and Metal tests ask Apple's own frameworks through.
+        for name in ('appkit_probe', 'appkit_ui_probe', 'appkit_receiver_probe', 'appkit_backing_scale_probe',
+                     'appkit_metal_contract_probe', 'metal_attachment_probe', 'metal_resource_probe'):
+            source = ROOT/f'stdlib/Bindings_Generator/tests/driven/sdk/{name}.m'
+            # An executable links a named library from its archive; compile-time runs load the dylib.
+            # With modules the object names its frameworks, so a program that links the archive gets them.
+            run(['cc','-fmodules','-c',source,'-o',args.output/f'{name}.o'])
+            run(['ar','rcs',args.output/f'lib{name}.a',args.output/f'{name}.o'])
+            run(['cc','-dynamiclib',source,
+                 '-framework','AppKit','-framework','Metal','-framework','QuartzCore',
+                 '-o',args.output/f'lib{name}.dylib'])
     runtime_sdl_headers = (prepare_runtime_headers(
         vendor/manifest['sdl2-runtime-headers']['archive']['root'],
         args.output/'sdl2-runtime-headers')
@@ -144,12 +165,13 @@ def main():
     units = {
         'lz4': [vendor/'lz4/lib/lz4.c', vendor/'lz4/lib/lz4hc.c'],
         'xxhash070': [vendor/'xxhash070/xxhash.c'],
-        'meshoptimizer': sorted((vendor/'meshoptimizer/src').glob('*.cpp')),
+        'meshoptimizer': [*sorted((vendor/'meshoptimizer/src').glob('*.cpp')), write_meshoptimizer_support(objects)],
         'binding_callback_context': [ROOT/'stdlib/internal/bindings/callback-context/bridge.c'],
         'graphics_macro_probe': [ROOT/'stdlib/Bindings_Generator/tests/driven/sdk/generated/d3d12_macro_probe.c'],
         'sdl_abi_probe': [ROOT/'stdlib/Bindings_Generator/tests/driven/sdk/sdl_abi_probe.c'],
         'sdl_runtime_abi_probe': [ROOT/'stdlib/Bindings_Generator/tests/driven/sdk/sdl_runtime_abi_probe.c'],
         'posix_abi_probe': [ROOT/'stdlib/Bindings_Generator/tests/driven/sdk/posix_abi_probe.c'],
+        'posix_stream_probe': [ROOT/'stdlib/Bindings_Generator/tests/driven/sdk/posix_stream_probe.c'],
         'rpmalloc_sdk_probe': [ROOT/'stdlib/Bindings_Generator/tests/driven/sdk/generated/rpmalloc_sdk_probe.c'],
         'rpmalloc_callback_probe': [ROOT/'stdlib/Bindings_Generator/tests/driven/sdk/rpmalloc_callback_probe.c',
                                    ROOT/'stdlib/Bindings_Generator/tests/driven/sdk/rpmalloc_sdk_config_probe.c'],
@@ -176,7 +198,9 @@ def main():
             if name.startswith('binding_rpmalloc_') or name in ('rpmalloc_sdk_probe', 'rpmalloc_callback_probe', 'rpmalloc_storage_probe'):
                 includes = ['-isystem', rpmalloc_source]
                 includes += ['-D'+option+'='+str(value) for option,value in RPMALLOC_SDK_BUILD_OPTIONS.items()]
-            run(['c++' if path.suffix == '.cpp' else 'cc', '-O2', '-fPIC', '-I', vendor/'stb', *includes, '-c', path, '-o', obj])
+            # As the release builds it, so linking it takes no C++ runtime library.
+            flags = ['-fno-exceptions', '-fno-rtti', '-fno-threadsafe-statics'] if name == 'meshoptimizer' else []
+            run(['c++' if path.suffix == '.cpp' else 'cc', '-O2', '-fPIC', *flags, '-I', vendor/'stb', *includes, '-c', path, '-o', obj])
             compiled.append(obj)
         run(['ar', 'rcs', args.output / ('lib' + name + '.a'), *compiled])
         suffix = '.dylib' if platform.system() == 'Darwin' else '.so'
@@ -190,7 +214,7 @@ def main():
             # loader needs the probe's directory in its search path to find the SDK.
             extra = ['-L', args.output, '-lbinding_rpmalloc_sdk'+('_nostats' if name.endswith('_nostats') else ''),
                      '-Wl,-rpath,@loader_path' if suffix == '.dylib' else '-Wl,-rpath,$ORIGIN']
-        run(['c++' if name in ('meshoptimizer','imgui') else 'cc', '-dynamiclib' if suffix == '.dylib' else '-shared', *compiled,
+        run(['c++' if name == 'imgui' else 'cc', '-dynamiclib' if suffix == '.dylib' else '-shared', *compiled,
              '-lm', *extra, '-o', args.output / ('lib' + name + suffix)])
         print('Built ' + name)
     if 'mojoshader' not in selected:
@@ -208,7 +232,7 @@ def main():
     for shared in (False, True):
         build = args.output/('mojoshader-shared' if shared else 'mojoshader-static')
         run(['cmake','-S',mojo,'-B',build,'-DCMAKE_BUILD_TYPE=Release',
-             '-DCMAKE_POLICY_VERSION_MINIMUM=3.5','-DCMAKE_C_FLAGS='+identity,'-DCOMPILER_SUPPORT=ON','-DEFFECT_SUPPORT=ON',
+             '-DCMAKE_POLICY_VERSION_MINIMUM=3.5','-DCMAKE_C_FLAGS='+identity,'-DEFFECT_SUPPORT=ON',
              '-DBUILD_SHARED_LIBS='+('ON' if shared else 'OFF')], env=configure_env)
         run(['cmake','--build',build,'--target','mojoshader','--parallel','4'])
         suffix = ('.dylib' if platform.system()=='Darwin' else '.so') if shared else '.a'

@@ -14,15 +14,18 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit import llvm
-from toolkit.download import fetch
+from toolkit.download import pinned_to
 from toolkit.host import require_tool
 from repo_output import host_platform, shared_output_dir
 from toolkit.hashing import sha256_bytes, sha256_file
 from toolkit.repo import ROOT, cargo_target_dir
 from toolkit.upstream import Manifest
 
-PLAN = json.loads((ROOT / "tools/native_libs/audio_native_plan.json").read_text())
+PLAN = json.loads((ROOT / "tools/native_libs/audio_native_plan.json").read_text(encoding="utf-8"))
 
 
 def build_root():
@@ -75,7 +78,7 @@ def sdk_runtime_receipt(result, target, require_device, environment):
 
 def write_runtime_receipt(out, filename, receipt):
     path = out / filename
-    path.write_text(json.dumps(receipt, indent=2) + "\n")
+    path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     if receipt["failure_reasons"]:
         raise RuntimeError(f"{receipt['kind']} failed: exit {receipt['exit_code']}; "
                            + ", ".join(receipt["failure_reasons"]) + f"; stdout/stderr captured in {path}")
@@ -96,7 +99,7 @@ def controlled_runtime_receipt(result, target, kind):
 
 def command(arguments, owned=True):
     result = subprocess.run(list(map(str, arguments)), cwd=ROOT, env=native_environment(),
-                            capture_output=True, text=True)
+                            capture_output=True, text=True, encoding="utf-8")
     if result.returncode or (owned and result.stderr):
         errors = [line for line in result.stderr.splitlines() if "error:" in line or "warning:" in line]
         raise RuntimeError(f"native build failed: {arguments[0]} exit {result.returncode}; " + "; ".join(errors[:6]))
@@ -132,15 +135,9 @@ def opaque_decoder(out):
     cache.mkdir(parents=True, exist_ok=True)
     for filename, destination in [("stb_vorbis.c", cache / "stb_vorbis.c"),
                                   ("LICENSE", out / "licenses/stb-LICENSE.txt")]:
-        if not destination.exists():
-            data = fetch(
-                f"https://raw.githubusercontent.com/{source['repository']}/{source['revision']}/{filename}")
-            if sha256_bytes(data) != source["files"][filename]:
-                raise RuntimeError("official decoder checksum mismatch")
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.write_bytes(data)
-        if sha256_file(destination) != source["files"][filename]:
-            raise RuntimeError("cached official decoder checksum mismatch")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        pinned_to(f"https://raw.githubusercontent.com/{source['repository']}/{source['revision']}/{filename}",
+                  source["files"][filename], destination)
     return cache / "stb_vorbis.c"
 
 
@@ -162,11 +159,11 @@ def verify_archive_member(ar, archive, obj):
 
 
 def verify_vorbis_provider(ar, archive, obj, shared, entry, definitions):
-    expected = set(definitions.read_text().splitlines()[2:])
+    expected = set(definitions.read_text(encoding="utf-8").splitlines()[2:])
     expected = {name.strip() for name in expected}
     nm = llvm.require("llvm-nm")
     result = subprocess.run([nm, "-g", str(archive)], cwd=ROOT, env=native_environment(),
-                            capture_output=True, text=True)
+                            capture_output=True, text=True, encoding="utf-8")
     if result.returncode or result.stderr:
         raise RuntimeError("Vorbis static symbol inspection failed")
     symbols = {parts[-1] for line in result.stdout.splitlines()
@@ -185,7 +182,7 @@ def verify_vorbis_provider(ar, archive, obj, shared, entry, definitions):
         if not inspector:
             raise RuntimeError("Windows provider verification requires llvm-readobj for PE exports/machine")
         result = subprocess.run([inspector, "--file-headers", "--coff-exports", str(shared)],
-                                cwd=ROOT, env=native_environment(), capture_output=True, text=True)
+                                cwd=ROOT, env=native_environment(), capture_output=True, text=True, encoding="utf-8")
         machine = "IMAGE_FILE_MACHINE_AMD64" if entry["cpu"] == "x64" else "IMAGE_FILE_MACHINE_ARM64"
         if result.returncode or result.stderr or f"Machine: {machine} " not in result.stdout:
             raise RuntimeError("Vorbis DLL inspection failed or PE architecture mismatched")
@@ -217,7 +214,10 @@ def build(target, out, cc, ar, mingw=False, runtime=False, require_device=False,
     objects = []
     for filename in ["output.c"] + (["focus.m"] if osname == "macos" else []):
         obj = out / (Path(filename).stem + objext)
-        command([*cc, *flags, "-Wall", "-Wextra", "-Werror", "-c",
+        # With selector stubs Apple's linker gives `objc_msgSend` a second slot, and which of the two the program's
+        # own code reads differs from one link of the same objects to the next.
+        stubs = ["-fno-objc-msgsend-selector-stubs"] if filename.endswith(".m") else []
+        command([*cc, *flags, *stubs, "-Wall", "-Wextra", "-Werror", "-c",
                  ROOT / "stdlib/internal/audio/native" / filename, "-o", obj])
         verify_object(obj, entry)
         objects.append(obj)
@@ -268,10 +268,10 @@ def build(target, out, cc, ar, mingw=False, runtime=False, require_device=False,
                 "vorbis_provider": provider,
                 "temporary_directory": native_environment()["TMPDIR"],
                 "artifacts": {p.name: sha256_file(p) for p in artifacts}}
-    (out / "audio-build.json").write_text(json.dumps(metadata, indent=2) + "\n")
+    (out / "audio-build.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     if runtime or vorbis_runtime:
         result = subprocess.run([str(vorbis_test), str(ROOT / "stdlib/Sound_Player/tests/fixtures/tone.ogg")],
-                                cwd=out, env=native_environment(), capture_output=True, text=True, timeout=30)
+                                cwd=out, env=native_environment(), capture_output=True, text=True, timeout=30, encoding="utf-8")
         write_runtime_receipt(out, "audio-vorbis-runtime.json", controlled_runtime_receipt(
             result, target, "real static Vorbis decode/seek/close; no device"))
     print(f"{target}: owned static/shared SDK builds passed warnings denied; opaque decoder built; execution not implied.", flush=True)
@@ -286,8 +286,11 @@ def build(target, out, cc, ar, mingw=False, runtime=False, require_device=False,
         (out / "audio-sdk-abi.json").write_text(json.dumps({"platform": target,
             "kind": "official SDK header layout/interface-prefix assertions",
             "native_execution": False, "object_sha256": sha256_file(
-                (out / ("windows-abi" + objext)))}, indent=2) + "\n")
+                (out / ("windows-abi" + objext)))}, indent=2) + "\n", encoding="utf-8")
         print(f"{target}: public SDK ABI prefix/layout assertions compiled; no runtime implied.", flush=True)
+        com_test = out / "native-com-test.exe"
+        command([*cc, *flags, "-Wall", "-Wextra", "-Werror", "-DNDEBUG",
+                 ROOT / "stdlib/Sound_Player/tests/native/windows-com.c", "-o", com_test, *libraries])
     failure_test = out / ("native-close-test.exe" if windows else "native-close-test")
     command([*cc, *flags, "-Wall", "-Wextra", "-Werror", "-DNDEBUG",
              ROOT / "stdlib/Sound_Player/tests/failure-injection/sdk-close.c",
@@ -306,19 +309,23 @@ def build(target, out, cc, ar, mingw=False, runtime=False, require_device=False,
     if runtime:
         environment = native_environment()
         configuration = subprocess.run([str(environment_test)], cwd=out, env=environment,
-                                       capture_output=True, text=True, timeout=30)
+                                       capture_output=True, text=True, timeout=30, encoding="utf-8")
         write_runtime_receipt(out, "audio-environment-runtime.json", controlled_runtime_receipt(
             configuration, target, "real environment configuration (no device opened)"))
-        routing = subprocess.run([str(routing_test)], cwd=out, env=environment, capture_output=True, text=True, timeout=30)
+        routing = subprocess.run([str(routing_test)], cwd=out, env=environment, capture_output=True, text=True, timeout=30, encoding="utf-8")
         write_runtime_receipt(out, "audio-routing-runtime.json", controlled_runtime_receipt(
             routing, target, "controlled channel-byte routing (no device)"))
+        if windows:
+            com = subprocess.run([str(com_test)], cwd=out, env=environment, capture_output=True, text=True, timeout=30, encoding="utf-8")
+            write_runtime_receipt(out, "audio-com-runtime.json", controlled_runtime_receipt(
+                com, target, "real COM apartments across threads (no device)"))
         result = subprocess.run([str(executable), *(["--require-device"] if require_device else [])],
-                                cwd=out, env=environment, capture_output=True, text=True, timeout=30)
+                                cwd=out, env=environment, capture_output=True, text=True, timeout=30, encoding="utf-8")
         record = sdk_runtime_receipt(result, target, require_device, environment)
         write_runtime_receipt(out, "audio-runtime.json", record)
         print(result.stdout.strip(), flush=True)
         if record["runtime_passed"]:
-            failure = subprocess.run([str(failure_test)], cwd=out, env=environment, capture_output=True, text=True, timeout=30)
+            failure = subprocess.run([str(failure_test)], cwd=out, env=environment, capture_output=True, text=True, timeout=30, encoding="utf-8")
             failure_record = controlled_runtime_receipt(failure, target, "real SDK device; controlled close error injection")
             failure_record.update(NDEBUG=True, physical_or_SDK_generated_failure=False)
             write_runtime_receipt(out, "audio-close-runtime.json", failure_record)

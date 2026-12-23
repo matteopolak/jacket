@@ -16,16 +16,16 @@ class GeneratedFormatting(unittest.TestCase):
         with TemporaryDirectory() as temporary:
             path = Path(temporary) / "generated.jai"
             source = "Item::struct{value:s64;}\n"
-            path.write_text(source)
+            path.write_text(source, encoding="utf-8")
             with self.assertRaisesRegex(SystemExit, "stale generated source"):
                 emit_generated(path, source, check=True)
-            self.assertEqual(path.read_text(), source)
+            self.assertEqual(path.read_text(encoding="utf-8"), source)
             emit_generated(path, source)
-            formatted = path.read_text()
+            formatted = path.read_text(encoding="utf-8")
             self.assertNotEqual(formatted, source)
             emit_generated(path, source, check=True)
             emit_generated(path, source)
-            self.assertEqual(path.read_text(), formatted)
+            self.assertEqual(path.read_text(encoding="utf-8"), formatted)
 
 
 if __name__ == "__main__":

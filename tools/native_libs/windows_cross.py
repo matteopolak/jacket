@@ -25,6 +25,9 @@ import subprocess
 import sys
 import tempfile
 
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from stdlib import stdlib_runtime
 from toolkit.hashing import sha256_file
 from toolkit.cli import add_jaic_argument
@@ -46,22 +49,6 @@ WINDOWS_PROGRAMS = [
 # #run. The reviewed cross-execution contract does not remap arbitrary Win32
 # calls to the build host. They remain required in native Windows build jobs.
 WINDOWS_BUILD_HOST_CASES = frozenset({"spec/compile-time-execution"})
-
-
-# In a cross build plain `#run` executes on the host twin (docs/maintainers/compiler/compile-time-host-execution.md).
-# These programs assert that `OS` names the target from compile-time code, name Windows-only
-# declarations there, or build child workspaces and plugin initialization whose compile-time
-# environment the twin does not reproduce. They remain required in the native Windows build jobs,
-# where no twin is involved.
-WINDOWS_HOST_TWIN_CASES = frozenset(
-    {
-        "compiler/build-options-main-defaults",
-        "compiler/compiler-performance-and-dump-messages",
-        "compiler/compiler-resolved-nodes",
-        "compiler/rules-compiler-module",
-        "compiler/unrun-plugin-initialization",
-    }
-)
 
 
 def locates_files_by_source_path(case):
@@ -125,12 +112,6 @@ def fixture_unavailable_reason(case, platform, build_host):
         and not build_host.startswith("windows-")
     ):
         return "target Win32 File/Process calls during ordinary #run require a Windows build host; native Windows coverage remains required"
-    if (
-        case["id"] in WINDOWS_HOST_TWIN_CASES
-        and platform.startswith("windows-")
-        and not build_host.startswith("windows-")
-    ):
-        return "its compile-time code needs the target environment, which a cross build's host twin does not reproduce; native Windows coverage remains required"
     if platform.startswith("windows-") and not build_host.startswith("windows-"):
         if case.get("source_check_only") is True:
             return "compile-only fixture: its source check runs in the stdlib runtime jobs, and it is never executed"
@@ -151,7 +132,7 @@ def target_platform(args):
 def cases(stdlib, platform=None):
     """(id, source, exit code or the runtime error message (a str) the program must stop with,
     stdout or None for "not checked", must build)."""
-    manifest = json.loads((ROOT / "tests/corpus/manifest.json").read_text())
+    manifest = json.loads((ROOT / "tests/corpus/manifest.json").read_text(encoding="utf-8"))
     for case in manifest["cases"]:
         runtime = case.get("runtime")
         if runtime is None:
@@ -221,7 +202,7 @@ def c_structs_library(args, work):
             ]
         ]
     for step in steps:
-        result = subprocess.run(step, cwd=work, capture_output=True, text=True)
+        result = subprocess.run(step, cwd=work, capture_output=True, text=True, encoding="utf-8")
         if result.returncode != 0:
             return f"{' '.join(step)}: {result.stderr.strip()}"
     return None
@@ -242,7 +223,7 @@ def build_socket_sdk_probe(args, output):
         str(output),
     ]
     try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=300)
+        result = subprocess.run(command, capture_output=True, text=True, timeout=300, encoding="utf-8")
     except (OSError, subprocess.TimeoutExpired) as error:
         return f"SDK probe compiler {compiler}: {error}"
     if result.returncode != 0:
@@ -266,7 +247,7 @@ def build_one(args, source, output):
             cwd=source.parent,
             capture_output=True,
             text=True,
-            timeout=300,
+            timeout=300, encoding="utf-8",
         )
         if result.returncode != 0 and (
             "no exported 'main'" in result.stderr
@@ -282,7 +263,7 @@ def build_one(args, source, output):
                 cwd=source.parent,
                 capture_output=True,
                 text=True,
-                timeout=300,
+                timeout=300, encoding="utf-8",
             )
             if checked.returncode == 0:
                 return COMPILE_TIME_ONLY
@@ -344,9 +325,9 @@ def ensure_cross_host_bindings(host):
         ],
         check=True,
     )
-    receipt = json.loads((output / "ci-provider-receipt.json").read_text())
-    if receipt["native_abi"] != 8 or len(receipt["profiles"]) != 23:
-        raise ValueError("cross-host provider build did not verify all23 ABI8 profiles")
+    receipt = json.loads((output / "ci-provider-receipt.json").read_text(encoding="utf-8"))
+    if receipt["native_abi"] != 8 or len(receipt["profiles"]) != len(profiles):
+        raise ValueError("cross-host provider build did not verify every ABI8 profile")
     for name, digest in receipt["assets"].items():
         if pathlib.Path(name).name != name or sha256_file((output / name)) != digest:
             raise ValueError(
@@ -364,7 +345,7 @@ def verified_cross_host_bindings(directory, profiles, required, suffix):
     record = directory / "ci-provider-receipt.json"
     if not record.is_file():
         return False
-    receipt = json.loads(record.read_text())
+    receipt = json.loads(record.read_text(encoding="utf-8"))
     if receipt.get("native_abi") != 8:
         return False
     keys = [
@@ -720,7 +701,7 @@ def build(args):
                 records.append({"id": case_id, "status": "built", "passed": None})
     for dll in CROSS_DLLS:
         shutil.copy2(dll, out / dll.name)
-    (out / "expected.json").write_text(json.dumps(expected, indent=2))
+    (out / "expected.json").write_text(json.dumps(expected, indent=2), encoding="utf-8")
     counts = {
         status: sum(r["status"] == status for r in records)
         for status in (
@@ -745,7 +726,7 @@ def build(args):
             },
             indent=2,
         )
-        + "\n"
+        + "\n", encoding="utf-8"
     )
     for record in records:
         if record["status"] in {
@@ -770,7 +751,7 @@ def build(args):
 
 def run(args):
     directory = pathlib.Path(args.dir).resolve()
-    expected = json.loads((directory / "expected.json").read_text())
+    expected = json.loads((directory / "expected.json").read_text(encoding="utf-8"))
     failures = []
     unrunnable = []
     for case_id, want in sorted(expected.items()):

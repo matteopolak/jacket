@@ -13,6 +13,30 @@ delivers to, how a struct member is read from JavaScript (an enum's strings, an 
   crates/jai-wasm/js/webgpu_bindings.generated.mjs layouts and call descriptors for the JS host
 
 See docs/extensions/webgpu.md.
+
+Changing the bindings:
+
+The bindings come from the pinned webgpu-headers revision, which `tools/bindings/sources.json` records as `webgpu_headers` (the revision and the hashes of `webgpu.h` and `webgpu.yml`):
+
+```
+webgpu.h  --Bindings_Generator--> stdlib/Extensions/WebGPU/generated.jai         types, enums, flags, defaults, #foreign procs
+                                  stdlib/Extensions/WebGPU/generated-native.jai  the two procedures the browser defines itself
+webgpu.yml --tools/bindings/webgpu_gen.py--> stdlib/Extensions/WebGPU/generated_wasm.jai       callback dispatch and record (browser)
+                                             crates/jai-wasm/js/webgpu_bindings.generated.mjs  struct layouts (4- and 8-byte pointers), enum strings
+```
+
+```sh
+python3 tools/bindings/generator/generate.py --module WebGPU
+python3 tools/bindings/webgpu_gen.py [--yml webgpu.yml]
+python3 tools/bindings/fetch_wgpu_native.py [--platform windows-arm64] [--out DIR] [--force]
+```
+
+- The header gives the declarations, the defaults of every struct (its `*_INIT` macros: `length: u64 = WGPU_STRLEN`, a chained struct's `sType`), the flag types (`static const WGPUBufferUsage WGPUBufferUsage_CopyDst`), `WGPU_STRLEN` and `WGPU_DEPTH_CLEAR_VALUE_UNDEFINED` (a NaN). `generate.py` reads all of them with Bindings_Generator.
+- `generate.py` reads the header once for each Linux CPU of the stdlib and once for wasm32 (`--target=wasm32-unknown-unknown`, with the x86 `math.h` standing in for the WebAssembly C library, which no pin provides: `webgpu.h` takes only `NAN` from it), and writes the readings as one file with each difference under an `#if` on the CPU. Every struct has asserted sizes and offsets, so a layout that a target reads differently fails to compile.
+- Only the browser needs `webgpu.yml`, for what the header does not say: which callback each request delivers to and the order of its arguments (`generated_wasm.jai`), and how JavaScript reads a member (an enum's strings, whether a pointer is an object handle or a struct, which value means "undefined"). Those are the two files `webgpu_gen.py` writes.
+- New webgpu-headers revision: update the pins in `sources.json` (`webgpu_headers`: the revision and the hashes of `webgpu.h` and `webgpu.yml`; `wgpu_native`: the tag, the asset hashes and the hash of `Cargo.lock` and the licences built from it), run both generators, then review `OVERRIDES` and `STRUCT_FIXUPS` in `crates/jai-wasm/js/webgpu_host.mjs`. Generated Jai must stay jaifmt-formatted. The pin must be the revision wgpu-native was built from, since webgpu.h is pre-1.0.
+- C and JS APIs differ somewhere new: add an `OVERRIDES` entry (whole call) or a `STRUCT_FIXUPS` entry (one dictionary). Do not add generator special cases.
+- New wgpu-native release with undefined symbols: add the system library with `link_always` to that platform's file in `stdlib/Extensions/WebGPU/` (`linux.jai`, `macos.jai` or `windows.jai`).
 """
 
 from __future__ import annotations
@@ -23,6 +47,7 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import shared_output_dir
 from toolkit.download import fetch
 from toolkit.hashing import sha256_bytes, sha256_file
@@ -675,10 +700,10 @@ def main() -> int:
     args = ap.parse_args()
     text, rev, digest = load_yml(args.yml)
     spec = Spec(parse_yaml(text))
-    OUT_JAI_WASM.write_text(gen_jai_wasm(spec, rev))
-    OUT_JS.write_text(gen_js(spec, rev, digest))
+    OUT_JAI_WASM.write_text(gen_jai_wasm(spec, rev), encoding="utf-8")
+    OUT_JS.write_text(gen_js(spec, rev, digest), encoding="utf-8")
     for p in (OUT_JAI_WASM, OUT_JS):
-        print(f"wrote {p.relative_to(ROOT)} ({len(p.read_text().splitlines())} lines)")
+        print(f"wrote {p.relative_to(ROOT)} ({len(p.read_text(encoding="utf-8").splitlines())} lines)")
     return 0
 
 

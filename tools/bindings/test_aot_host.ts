@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { instantiateProgram } from '../../crates/jai-wasm/js/aot_host.mjs';
+import { lineOutput } from '../../crates/jai-wasm/js/wasi_host.mjs';
 import { pointerSize, readImports } from '../../crates/jai-wasm/js/wasm_imports.mjs';
 
 const I32 = 0x7f,
@@ -214,3 +215,22 @@ test(
     assert.ok(ticks > 0, 'the page ran during the wait');
   },
 );
+
+test('output is passed on a line at a time, and flushing passes on what has no newline yet', () => {
+  const lines: [string, string][] = [];
+  const out = lineOutput((line: string, stream: string) => lines.push([stream, line]));
+  out.write('a\nb', 'stdout');
+  out.write('oops', 'stderr');
+  out.write('c\n\nlast', 'stdout');
+  assert.deepEqual(lines, [
+    ['stdout', 'a'],
+    ['stdout', 'bc'],
+    ['stdout', ''],
+  ]);
+  out.flush();
+  out.flush();
+  assert.deepEqual(lines.slice(3), [
+    ['stdout', 'last'],
+    ['stderr', 'oops'],
+  ]);
+});

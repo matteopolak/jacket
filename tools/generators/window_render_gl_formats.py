@@ -3,6 +3,10 @@
 
 import json
 
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from generators.jai_codegen import emit_generated, generator_parser
 from toolkit.repo import ROOT
 
@@ -15,7 +19,7 @@ FORMATTED = True
 def main():
     parser = generator_parser(__doc__)
     args = parser.parse_args()
-    metadata = json.loads((ROOT / "tools/generators/window-render-gl-formats.json").read_text())
+    metadata = json.loads((ROOT / "tools/generators/window-render-gl-formats.json").read_text(encoding="utf-8"))
     rows = metadata["scalar_formats"] + metadata["block_formats"]
     names = [row["format"] for row in rows]
     if len(set(names)) != len(names) or not set(metadata["srgb"]).issubset(names):

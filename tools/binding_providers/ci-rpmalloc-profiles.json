@@ -1,6 +1,6 @@
 {
   "native_abi": 8,
-  "scope": "Same23source-builtABI8profiles verified in accepted combined baseline; otherprofiles notbuilt orclaimed. ActualCIqueries mustmatchcurrentPROFILES flags.",
+  "scope": "The profiles that are built and bound; any other combination of the options is a compile error.",
   "sdk_profiles": [
     "binding_rpmalloc_sdk",
     "binding_rpmalloc_sdk_no_validate_args",
@@ -10,6 +10,9 @@
     "binding_rpmalloc_sdk_no_global_cache_no_thread_cache",
     "binding_rpmalloc_sdk_nostats_adaptive",
     "binding_rpmalloc_sdk_nostats",
+    "binding_rpmalloc_sdk_nostats_no_validate_args",
+    "binding_rpmalloc_sdk_nostats_no_asserts",
+    "binding_rpmalloc_sdk_nostats_no_asserts_no_validate_args",
     "binding_rpmalloc_sdk_nostats_no_global_cache",
     "binding_rpmalloc_sdk_nostats_no_global_cache_no_thread_cache",
     "binding_rpmalloc_sdk_raw_base",

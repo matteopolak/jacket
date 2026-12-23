@@ -10,6 +10,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.hashing import sha256_bytes, sha256_file
 
 MACHINES = {"x64": 0x8664, "arm64": 0xAA64}
@@ -245,7 +246,7 @@ def build_fixture(output, cpu, rc=None, linker=None, readobj=None):
     receipt_path = output / "fixture-receipt.json"
 
     def save():
-        with receipt_path.open("w") as stream:
+        with receipt_path.open("w", encoding="utf-8") as stream:
             stream.write(json.dumps(receipt, indent=2) + "\n")
             stream.flush()
             os.fsync(stream.fileno())
@@ -272,12 +273,12 @@ def build_fixture(output, cpu, rc=None, linker=None, readobj=None):
             expected_resources(icon)
             (work / "resource.ico").write_bytes(icon)
             (work / "resource.rc").write_text(
-                'LANGUAGE 9, 1\n101 ICON "resource.ico"\n'
+                'LANGUAGE 9, 1\n101 ICON "resource.ico"\n', encoding="utf-8"
             )
 
             def run(command):
                 result = subprocess.run(
-                    command, cwd=work, capture_output=True, text=True, timeout=120
+                    command, cwd=work, capture_output=True, text=True, timeout=120, encoding="utf-8"
                 )
                 receipt["commands"].append(
                     {
@@ -312,7 +313,7 @@ def build_fixture(output, cpu, rc=None, linker=None, readobj=None):
             inspection = run(
                 [readobj, "--file-headers", "--coff-resources", "resource-only.dll"]
             )
-            (work / "inspection.txt").write_text(inspection)
+            (work / "inspection.txt").write_text(inspection, encoding="utf-8")
             receipt["pe"] = inspect_pe(
                 (work / "resource-only.dll").read_bytes(), cpu, icon
             )

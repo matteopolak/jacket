@@ -6,7 +6,7 @@ with jaifmt. Every source is pinned in tools/bindings/sources.json, which also h
 so their bindings match the library.
 Docs: docs/maintainers/tools/native-bindings.md.
 
-Usage: PYTHONPATH=tools python3 tools/bindings/generator/generate.py [--module M]... [--check]
+Usage: python3 tools/bindings/generator/generate.py [--module M]... [--check]
 """
 
 import argparse
@@ -14,7 +14,6 @@ import concurrent.futures
 import difflib
 import hashlib
 import io
-import json
 import os
 import shutil
 import tarfile
@@ -25,15 +24,12 @@ import sys
 import tempfile
 from pathlib import Path
 
-import function_macros
 import member_aliases
 import notes
 import part_imports
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 import windows_imports
-import gl_procedures
-import libclang_stage
 import merge_systems
-from bindings import sdl3_notices
 import winmd
 import windows_members
 import windows_parameters
@@ -41,6 +37,7 @@ import windows_types
 from binding_providers import rpmalloc_profiles
 from native_libs.build_native_libs import fetch
 from toolkit.download import pinned
+from developer_checks import build_developer_bindings
 from toolkit import llvm
 from toolkit.host import require_tool
 from toolkit import xcode
@@ -63,21 +60,23 @@ def macos_target(cpu='arm64'):
     return f'--target={cpu}-apple-macos{MANIFEST.host("macos_sdk")["minimum_version"]}'
 
 
+def ios_target(cpu='arm64', simulator=False):
+    """The clang target for iOS at the deployment minimum `host.ios_sdk` of the manifest pins, for the simulator when asked.
+
+    >>> ios_target()
+    '--target=arm64-apple-ios18.5'
+    >>> ios_target('x86_64', simulator=True)
+    '--target=x86_64-apple-ios18.5-simulator'
+    """
+    return f'--target={cpu}-apple-ios{MANIFEST.host("ios_sdk")["minimum_version"]}' + ('-simulator' if simulator else '')
+
+
 # Each generated module and the sources its headers come from, named as in tools/bindings/sources.json. The
 # headers, defines and libraries of a module are in generate.jai, which names a header by its pin: `lz4/lib/lz4.h`.
 MODULES = {
     'rpmalloc': ['rpmalloc'],
-    'lz4': ['lz4'],
-    'xxHash': ['xxhash070'],
     'mbedtls': ['mbedtls'],
-    'stb_image': ['stb', 'debian_sysroot'],
-    'stb_image_resize': ['stb'],
-    'stb_image_write': ['stb'],
-    'stb_vorbis': ['stb'],
-    'meshoptimizer': ['meshoptimizer'],
-    'MojoShader': ['mojoshader'],
-    'freetype': ['freetype', 'debian_sysroot'],
-    'harfbuzz': ['harfbuzz'],
+    'DirectSound': ['mingw_w64'],
     'dxgi': ['mingw_w64'],
     'd3d_common': ['mingw_w64'],
     'd3d11_shader': ['mingw_w64'],
@@ -85,13 +84,14 @@ MODULES = {
     'd3d_compiler': ['mingw_w64'],
     'd3d11': ['mingw_w64'],
     'd3d12': ['mingw_w64'],
-    'SDL': ['sdl2-runtime-headers'],
-    'SDL_syswm': ['sdl2-runtime-headers', 'x11', 'xorgproto',
-                  'mingw_w64', 'debian_sysroot'],
-    'X11': ['x11', 'xorgproto', 'libglvnd', 'opengl_registry', 'egl_registry', 'debian_sysroot'],
     'macOS': [],
-    'Metal': [],
+    'ObjC_Runtime': [],
+    'Cocoa': [],
+    'IOS_Symbols': [],
+    'Os_Log': [],
+    'Foundation_Symbols': [],
     'POSIX_macos': [],
+    'POSIX_ios': [],
     'POSIX_linux': ['debian_sysroot'],
     'POSIX_android': ['android_ndk'],
     'Linux': ['debian_sysroot'],
@@ -100,30 +100,56 @@ MODULES = {
     'Android': ['android_ndk'],
     'Android_AAudio': ['android_ndk'],
     'Android_EGL': ['android_ndk'],
-    'Vulkan': ['vulkan_headers', 'debian_sysroot'],
+    'Android_GLES': ['android_ndk'],
+    'Android_Netdb': ['android_ndk'],
+    'Android_Random': ['android_ndk'],
+    'Wasm_Host': ['jai_wasm_host'],
+    'Libc_linux': ['debian_sysroot'],
+    'Libc_android': ['android_ndk'],
+    'Libc_android_log': ['android_ndk'],
+    'Libc_macos': [],
+    'Libc_ios': [],
+    'Libc_windows': ['mingw_w64'],
+    'Libc_wasm': ['wasi_sysroot'],
+    'Io_Uring': ['linux_io_uring', 'debian_sysroot'],
+    'GL_Stdio_linux': ['debian_sysroot'],
+    'GL_Stdio_macos': [],
+    'GL_Stdio_windows': ['mingw_w64'],
+    'WASI_Libc': ['wasi_sysroot'],
+    'WASI_Socket_Libc': ['wasi_sysroot'],
     'Windows': ['mingw_w64', 'win32metadata'],
-    'GL': ['libglvnd', 'opengl_registry', 'egl_registry'],
-    'GL_WGL': ['mingw_w64', 'opengl_registry', 'egl_registry'],
-    'GL_GLX': ['libglvnd', 'opengl_registry', 'egl_registry',
-               'x11', 'xorgproto'],
     'nvidia_aftermath': ['nsight_aftermath', 'mingw_w64', 'vulkan_headers', 'debian_sysroot'],
-    'Curl': ['curl', 'debian_sysroot'],
-    'ImGui': ['imgui', 'debian_sysroot'],
-    'Raylib': ['raylib'],
-    'SDL3': ['sdl3'],
+    'rpmalloc2': ['rpmalloc2'],
     'WebGPU': ['webgpu_headers'],
+    # Our own C libraries: the header beside the source (a library of sources.json, not a source).
+    'Audio_Output': ['jai_audio_output'],
+    'Portable_Watch': ['portable_watch'],
+    'Callback_Context': ['binding_callback_context'],
+    'Debug_Native': ['developer_debug'],
+    'Check_Native': ['developer_check'],
+    'Clipboard_X11': ['portable_clipboard'],
+    'Crash_Posix': ['crash_native'],
+    'Crash_Windows': ['crash_native'],
+    'C_Runtime_Windows': ['mingw_w64'],
+    'Winsock': ['mingw_w64'],
+    'Generator_Platform': ['developer_tools'],
 }
 
 # Modules written below another folder of the stdlib than their own name.
-FOLDERS = {'Raylib': 'Extensions/Raylib', 'SDL3': 'Extensions/SDL3', 'WebGPU': 'Extensions/WebGPU'}
-
-# The clang arguments that read SDL_syswm.h for the Mac.
-SYSWM_MACOS_ARGUMENTS = [macos_target(), '-DSDL_VIDEO_DRIVER_COCOA']
+FOLDERS = {'rpmalloc2': 'internal/bindings/rpmalloc2', 'WebGPU': 'Extensions/WebGPU',
+           'Audio_Output': 'internal/bindings/audio-output', 'Portable_Watch': 'internal/bindings/portable-watch', 'Callback_Context': 'internal/bindings/callback-context',
+           'Debug_Native': 'internal/bindings/debug-native', 'Check_Native': 'internal/bindings/check-native',
+           'Clipboard_X11': 'internal/bindings/clipboard-x11', 'Crash_Posix': 'internal/bindings/crash-posix',
+           'Crash_Windows': 'internal/bindings/crash-windows', 'C_Runtime_Windows': 'internal/bindings/c-runtime-windows', 'Winsock': 'internal/bindings/winsock',
+           'Generator_Platform': 'internal/bindings/generator-platform', 'WASI_Libc': 'internal/files/wasi-libc',
+           'WASI_Socket_Libc': 'internal/net', 'Io_Uring': 'Extensions/Io_Uring',
+           'DirectSound': 'internal/bindings/directsound',
+           'Wasm_Host': 'internal/bindings/wasm-host'}
 
 # The POSIX declarations are written as parts (the `POSIX_PARTS` groups of generate.jai), each a module of its own below
 # `internal/bindings/posix`, per system: `<part>/declarations/<system>-<cpu>.jai` with the parts it names imported, and
 # `<part>/declarations/<system>.jai`, which loads the file of the target. `PARALLEL` generator runs go side by side.
-PARTED = {'POSIX_macos': 'macos', 'POSIX_linux': 'linux', 'POSIX_android': 'android', 'Windows': 'windows'}
+PARTED = {'POSIX_macos': 'macos', 'POSIX_ios': 'ios', 'POSIX_linux': 'linux', 'POSIX_android': 'android', 'Windows': 'windows'}
 PARTS_FOLDER = 'internal/bindings/posix'
 # `Windows` is written as parts too, below its own folder and imported under names of its own.
 PART_FOLDERS = {'Windows': ('internal/bindings/windows-api', 'Windows_Api')}
@@ -135,20 +161,104 @@ CPU_CONDITIONS = {'x64': 'CPU == .X64', 'arm64': 'CPU == .ARM64', 'x86': 'ARCHIT
                   's390x': 'ARCHITECTURE == .S390X', 'wasm32': 'ARCHITECTURE == .WASM32',
                   'wasm64': 'ARCHITECTURE == .WASM64'}
 
+# Small parts read from each system's own headers, one module per system, as {module: (folder, system)}: the C library
+# calls of `internal/libc`, and the stdio calls of `GL`. Each is written to `<folder>/declarations/<system>.jai`.
+SYSTEM_PARTS = {
+    **{module: ('internal/bindings/libc-core', system)
+       for module, system in (('Libc_linux', 'linux'), ('Libc_android', 'android'), ('Libc_android_log', 'android-log'),
+                              ('Libc_macos', 'macos'), ('Libc_ios', 'ios'), ('Libc_windows', 'windows'), ('Libc_wasm', 'wasm'))},
+    **{f'GL_Stdio_{system}': ('internal/bindings/gl-stdio', system) for system in ('linux', 'macos', 'windows')},
+}
+
 # Modules read once for each CPU, written as one file with each difference in an `#if CPU` block, so what the CPUs
 # share is stored once (`merge_systems.fold`): `declarations/linux-x64.jai`, `-arm64.jai` and the rest of X11 become
 # `declarations/linux.jai`. A module that is read for a CPU and has no difference gets the text itself.
-CPU_MERGED = {'X11', 'Windows', 'Curl', 'freetype', 'harfbuzz', 'stb_image', 'POSIX_macos', 'POSIX_linux', 'POSIX_android', 'WebGPU'}
+# Bindings of C libraries whose records follow the width of a pointer or of `size_t`. Each is read for the host (`declarations.jai`),
+# for every Linux CPU (`declarations/linux.jai`) and for WebAssembly's memory (`declarations/wasm.jai`), so the 32-bit
+# targets have layouts of their own.
+CPU_MERGED = {'Windows', 'POSIX_macos', 'POSIX_ios', 'POSIX_linux', 'POSIX_android', 'WebGPU', 'ObjC_Runtime', 'WASI_Libc', 'WASI_Socket_Libc', *SYSTEM_PARTS}
 CPU_ORDER = ['x64', 'arm64', 'x86', 'arm', 'powerpc64', 's390x', 'wasm32', 'wasm64']
 CPU_FILE = re.compile(r'^(?P<stem>.+)-(?P<cpu>x64|arm64|x86|arm|powerpc64|s390x|wasm32|wasm64)(?P<group>-[a-z0-9_]+)?\.jai$')
 
 # Modules read for Windows, for each Linux CPU and for the host, written as one file: what every reading declares alike
 # once, and each difference in an `#if` block. The files that start with the name here are the Windows reading of the
 # file named without it, and `declarations/linux-<cpu>` is a Linux CPU's.
-OS_MERGED = {name: 'declarations/windows' for name in ('Vulkan', 'ImGui', 'nvidia_aftermath')}
+OS_MERGED = {name: 'declarations/windows' for name in ('nvidia_aftermath',)}
 OS_ORDER = ['windows', *(f'linux-{cpu}' for cpu in CPU_ORDER), 'other']
 OS_CONDITIONS = {'windows': 'OS == .WINDOWS', 'other': '(OS != .WINDOWS && OS != .LINUX)',
                  **{f'linux-{cpu}': f'(OS == .LINUX && {condition})' for cpu, condition in CPU_CONDITIONS.items()}}
+
+
+def io_uring_enums(text):
+    """`text` with io_uring.h's unnamed enums as constants, as C programs use them, and `io_uring_op` a byte wide, as
+    the `opcode` of a submission entry holds it."""
+    def constants(match):
+        lines = []
+        for line in match.group(1).splitlines():
+            value = re.fullmatch(r'    (\w+) :: cast\(u32\) \((\w+)\);', line)
+            if value:
+                name, number = value.groups()
+                # A value written without its prefix is followed by the C name, which is the one to keep.
+                lines.append((name, number))
+            elif alias := re.fullmatch(r'    (\w+) :: (\w+);', line):
+                lines[lines.index(next(v for v in lines if v[0] == alias.group(2)))] = (alias.group(1), number)
+            elif line.strip():
+                lines.append(line[4:])
+        return ''.join(f'{v}\n' if isinstance(v, str) else f'{v[0]} :: {v[1]};\n' for v in lines)
+
+    text, count = re.subn(r'^(?:anon_enum(?:_\d+)?|IORING_REGISTER) :: enum u32 \{\n(.*?)^\}\n', constants, text,
+                          flags=re.M | re.S)
+    if count != 4:
+        sys.exit(f'io_uring.h: expected 4 unnamed enums, found {count}; update io_uring_enums')
+
+    def narrow(match):
+        return match.group(0).replace('enum u32', 'enum u8', 1).replace('cast(u32)', 'cast(u8)')
+
+    text, count = re.subn(r'^io_uring_op :: enum u32 \{\n.*?^\}\n', narrow, text, flags=re.M | re.S)
+    if count != 1:
+        sys.exit('io_uring.h: `enum io_uring_op` is gone; update io_uring_enums')
+    return text
+
+
+# The parameter names `IDirectSoundBuffer8Vtable` has always had, as {method: {header name: public name}}.
+DIRECTSOUND_BUFFER_PARAMETERS = {
+    'GetCaps': {'lpDSBufferCaps': 'caps'},
+    'GetCurrentPosition': {'lpdwCurrentPlayCursor': 'pdwCurrentPlayCursor', 'lpdwCurrentWriteCursor': 'pdwCurrentWriteCursor'},
+    'GetStatus': {'lpdwStatus': 'pdwStatus'},
+    'Lock': {'ppvAudioPtr1': 'pvAudioPtr1', 'pdwAudioBytes1': 'dwAudioBytes1', 'ppvAudioPtr2': 'pvAudioPtr2', 'pdwAudioBytes2': 'dwAudioBytes2'},
+    'Play': {'dwReserved2': 'dwPriority'},
+    'SetFormat': {'lpcfxFormat': 'format'},
+    'Unlock': {'dwAudioPtr2': 'dwAudioBytes2'},
+}
+
+
+def directsound_public_shape(text):
+    """`text` with what `Sound_Player`'s public records have always had: signed integers, the `IUnknown` member named
+    `unknown`, and `WAVEFORMATEXTENSIBLE`'s sample union reached through the record."""
+    for pattern, replacement, expected in ((r'\bu(16|32)\b(?![^\n]*\n    return this\.vtable\.(AddRef|Release))', r's\1', None), (r'\biunknown\b', 'unknown', None),
+                                           (r'^    Samples: union \{$', '    using Samples: union {', 1)):
+        text, count = re.subn(pattern, replacement, text, flags=re.M)
+        if count == 0 or expected is not None and count != expected:
+            sys.exit(f'dsound.h: `{pattern}` matched {count} times; update directsound_public_shape')
+
+    def buffer_methods(table):
+        lines = table.group(0).replace('using vtable: IUnknown_VTable;', 'using base: IUnknown_VTable;').splitlines(True)
+        for index, line in enumerate(lines):
+            method = re.match(r'    (\w+): #type \(', line)
+            if method is None:
+                continue
+            line = line.replace('(this: *IDirectSoundBuffer8', '(buffer: *IDirectSoundBuffer8')
+            for header, public in DIRECTSOUND_BUFFER_PARAMETERS.get(method[1], {}).items():
+                line, count = re.subn(rf'\b{header}:', f'{public}:', line)
+                if count != 1:
+                    sys.exit(f'dsound.h: `{method[1]}` has no parameter `{header}`; update DIRECTSOUND_BUFFER_PARAMETERS')
+            lines[index] = line
+        return ''.join(lines)
+
+    text, count = re.subn(r'^IDirectSoundBuffer8_VTable :: struct .*?^\}$', buffer_methods, text, flags=re.M | re.S)
+    if count != 1:
+        sys.exit('dsound.h: `IDirectSoundBuffer8` has no method table; update directsound_public_shape')
+    return text
 
 
 def cpu_reading(name):
@@ -186,10 +296,13 @@ def os_reading(windows_prefix):
 
 # Modules whose types differ on Windows, where `long` is 32 bits. They also get `declarations/windows.jai`,
 # generated against the MinGW-w64 C library headers, which lay types out as MSVC does.
-WINDOWS = {'freetype', 'Vulkan', 'Curl', 'nvidia_aftermath', 'ImGui'}
+WINDOWS = {'nvidia_aftermath'}
 
-# C++ modules whose Windows library is built with MSVC, so its symbols carry the MSVC decoration.
-MSVC_CXX = {'ImGui'}
+
+# COM interfaces whose methods return structs. MinGW-w64 declares them with a trailing result pointer, a workaround
+# for its own ABI; Microsoft's takes the pointer after `this` for a method declared as returning the struct, so these
+# modules are read in the by-value form (by-value-aggregate-returns.h) and jaic passes the pointer.
+BY_VALUE_RETURNS = {'d3d12'}
 
 # `Windows` is one file per CPU, each parsed for that CPU's MinGW-w64 target: the thread context (`CONTEXT`) and its
 # constants are the CPU's own. `Windows` is loaded by the one for the target.
@@ -199,6 +312,14 @@ WINDOWS_CPUS = {'x64': 'x86_64-w64-mingw32', 'arm64': 'aarch64-w64-mingw32'}
 TARGETS = {
     'POSIX_macos': ('POSIX', [('declarations/macos-arm64.jai', [macos_target('arm64')]),
                               ('declarations/macos-x64.jai', [macos_target('x86_64')])]),
+    'POSIX_ios': ('POSIX', [('declarations/ios-arm64.jai', [ios_target('arm64')]),
+                            ('declarations/ios-x64.jai', [ios_target('x86_64', simulator=True)])]),
+    'Cocoa': ('Objective_C/AppKit', [('symbols.jai', [macos_target()])]),
+    'IOS_Symbols': ('Extensions/iOS_App', [('symbols.jai', [ios_target()])]),
+    'Os_Log': ('internal/runtime/os-log', [('declarations.jai', [ios_target()])]),
+    'Foundation_Symbols': ('Objective_C', [('symbols.jai', [macos_target()])]),
+    'ObjC_Runtime': ('internal/bindings/objc-sdk', [('declarations/macos-arm64.jai', [macos_target('arm64')]),
+                                                    ('declarations/macos-x64.jai', [macos_target('x86_64')])]),
 }
 
 # `POSIX_linux` is one file per CPU, each read from that CPU's glibc and kernel headers (the `debian_sysroot` pin):
@@ -214,17 +335,9 @@ LINUX_CPUS = {
     's390x': ('s390x-unknown-linux-gnu', 's390x-linux-gnu', []),
 }
 
-# Modules that have a Linux file per CPU like `POSIX_linux`, as the folder of the stdlib each is written to. `X11` has
-# no other file; `Curl`, `freetype`, `Vulkan`, `ImGui` and `nvidia_aftermath` keep `declarations.jai` for the Mac, which only a Mac writes.
-HOST_AND_LINUX = {'Curl', 'freetype', 'stb_image', 'Vulkan', 'ImGui', 'nvidia_aftermath'}
-LINUX_MODULES = {'POSIX_linux': 'POSIX', 'Curl': 'Curl', 'freetype': 'freetype', 'stb_image': 'stb_image', 'Vulkan': 'Vulkan', 'ImGui': 'ImGui',
-                 'nvidia_aftermath': 'nvidia_aftermath', 'X11': 'X11'}
-
-# Modules with a WebAssembly file, `declarations/wasm.jai`, and the library of tools/bindings/sources.json they bind.
-# Their headers are read for each memory width as `build_native_libs.py` compiles the library for it: freestanding,
-# against the C library header of tools/native_libs/wasm, with the defines of the library's `wasm` section.
-WASM_MODULES = {'freetype': 'freetype', 'harfbuzz': 'harfbuzz'}
-WASM_SUPPORT = ROOT / 'tools' / 'native_libs' / 'wasm'
+# Modules that have a Linux file per CPU like `POSIX_linux`, as the folder of the stdlib each is written to. `nvidia_aftermath` keeps `declarations.jai` for the Mac, which only a Mac writes.
+HOST_AND_LINUX = {'nvidia_aftermath'}
+LINUX_MODULES = {'POSIX_linux': 'POSIX', 'nvidia_aftermath': 'nvidia_aftermath'}
 
 # `POSIX_android` is one file per CPU, each read from the NDK sysroot (the `android_ndk` pin): the clang target (the
 # lowest API level the stdlib supports) and the folder of the sysroot that holds that CPU's headers.
@@ -235,23 +348,32 @@ ANDROID_CPUS = {
 
 # Android modules read from the NDK sysroot, and the folder of the stdlib each one is written to. The 64-bit
 # CPUs agree on every layout these headers use, so one CPU's headers stand for both.
-ANDROID_MODULES = {'Android': 'Android', 'Android_AAudio': 'Android/AAudio', 'Android_EGL': 'Android/EGL'}
+ANDROID_MODULES = {'Android': 'Android', 'Android_AAudio': 'Android/AAudio', 'Android_EGL': 'Android/EGL', 'Android_GLES': 'Android/GLES',
+                   'Android_Netdb': 'internal/bindings/android-netdb', 'Android_Random': 'internal/bindings/android-random'}
+
+# The API level a module is read for where it is not the lowest one.
+ANDROID_LEVELS = {'Android_Netdb': 28, 'Android_Random': 28}
 
 # Modules read from the macOS SDK on the host, which only a Mac can generate. Their headers name the SDK as `@sdk/...`.
-HOST_SDK = {'macOS', 'POSIX_macos', 'Metal'}
+HOST_SDK = {'GL_Stdio_macos', 'Libc_macos', 'Libc_ios', 'macOS', 'POSIX_macos', 'POSIX_ios', 'ObjC_Runtime', 'Cocoa', 'Foundation_Symbols', 'IOS_Symbols', 'Os_Log'}
+
+# Modules read from the iPhoneOS SDK of the same Xcode instead (`xcrun --sdk iphoneos`), pinned by `host.ios_sdk`.
+IOS_SDK = {'Libc_ios', 'IOS_Symbols', 'Os_Log', 'POSIX_ios'}
+
+# Modules that also read the iPhoneSimulator SDK, for the Intel simulator.
+IOS_SIMULATOR_SDK = {'POSIX_ios'}
 
 # Modules that exist only on Windows: one `declarations.jai`, generated against the MinGW-w64 headers.
-WINDOWS_ONLY = {'dxgi', 'd3d_common', 'd3d11_shader', 'd3d12_shader', 'd3d_compiler', 'd3d11', 'd3d12', 'Windows', 'dxc_compiler'}
+WINDOWS_ONLY = {'DirectSound', 'dxgi', 'd3d_common', 'd3d11_shader', 'd3d12_shader', 'd3d_compiler', 'd3d11', 'd3d12', 'Windows', 'dxc_compiler', 'Crash_Windows', 'C_Runtime_Windows', 'Winsock'}
 
-# Modules read once for each system and written as one file: what the systems read alike once, and each difference in
-# an `#if OS` block (`merge_systems.py`).
-MERGED = {'SDL3'}
-
-# The C source of the wrappers for what a `MERGED` module's headers define `static`, which its native library is built with.
-WRAPPERS = {'SDL3': 'tools/native_libs/sdl3/inline.c'}
+# Modules read from wasi-libc's headers, and the file of each, without the CPU.
+WASI_MODULES = {'WASI_Libc': 'declarations', 'WASI_Socket_Libc': 'socket-wasm-libc'}
+# Leaves out `wasi/api.h`, the raw preview 1 interface, by its include guard: it asserts the layouts of 32-bit memory,
+# so no header that includes it reads for wasm64, and none of the bound functions is declared there.
+WASI_DEFINES = ['-D__wasi_api_h']
 
 # Modules that read a header of this repository besides their pinned ones (named `@repo/...`).
-REPO_HEADERS = {'mbedtls'}
+REPO_HEADERS = {'mbedtls', 'rpmalloc2', 'Wasm_Host'}
 
 # The Linux CPUs `Extensions/Tls` runs on (mbedTLS has no 32-bit build). One `declarations.jai` serves every system and
 # CPU, so the generator also reads the library's headers for each of them and stops when a reading differs from the
@@ -271,10 +393,6 @@ def layout_readings(windows):
         readings.append((f'linux-{cpu}', 'Operating_System_Tag.LINUX',
                          [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines], root))
     return readings
-
-
-# The parts of the GL module's declarations that gl_procedures.py merges into `GL`'s own output.
-GL_PARTS = {'GL_WGL', 'GL_GLX'}
 
 
 def aftermath_headers(source, sdk, scratch):
@@ -327,7 +445,7 @@ def debian_sysroot(source, cpu, multiarch):
     base = Path(os.environ.get('JACKET_BINDINGS_SDK', CACHE)) / 'debian_sysroot' / cpu
     stamp = hashlib.sha256(''.join(package['sha256'] for package in packages).encode()).hexdigest()
     done = base / '.sha256'
-    if done.exists() and done.read_text() == stamp:
+    if done.exists() and done.read_text(encoding="utf-8") == stamp:
         return base
     shutil.rmtree(base, ignore_errors=True)
     for package in packages:
@@ -341,7 +459,7 @@ def debian_sysroot(source, cpu, multiarch):
                 tar.extractall(base, wanted, filter='data')
     shutil.copytree(base / 'usr/include' / multiarch, base / 'usr/include', dirs_exist_ok=True)
     shutil.rmtree(base / 'usr/include' / multiarch)
-    done.write_text(stamp)
+    done.write_text(stamp, encoding="utf-8")
     return base
 
 
@@ -355,7 +473,7 @@ def ndk_sysroot(source, cpu, multiarch):
     archive = source['archive']
     base = Path(os.environ.get('JACKET_BINDINGS_SDK', CACHE)) / 'android_ndk' / cpu
     done = base / '.sha256'
-    if done.exists() and done.read_text() == archive['sha256']:
+    if done.exists() and done.read_text(encoding="utf-8") == archive['sha256']:
         return base
     shutil.rmtree(base, ignore_errors=True)
     data = pinned(archive['url'], archive['sha256'], f'pinned/{archive["sha256"]}')
@@ -379,26 +497,91 @@ def ndk_sysroot(source, cpu, multiarch):
     shutil.copytree(base / 'usr/include' / multiarch, base / 'usr/include', dirs_exist_ok=True)
     for other in (base / 'usr/include').glob('*-linux-android*'):
         shutil.rmtree(other)
-    done.write_text(archive['sha256'])
+    done.write_text(archive['sha256'], encoding='utf-8')
     return base
+
+
+# The SDK `--unpinned-sdk` names. Set only for a run that writes development output (see `macos_sdk`).
+UNPINNED_SDK = None
+UNPINNED_NOTE = '// Generated from an unpinned SDK for local development: never commit this file.\n'
+
+
+UNPINNED_IOS_SDK = None
+UNPINNED_IOS_SIMULATOR_SDK = None
+
+
+def ios_sdk(simulator=False):
+    """The folder of the iPhoneOS SDK of the pinned Xcode (the iPhoneSimulator one for the simulator, which the Intel
+    simulator's headers come from), checked as `macos_sdk` checks the macOS one. `--unpinned-ios-sdk` is the development
+    override of the iPhoneOS one and `--unpinned-ios-simulator-sdk` of the other."""
+    override = UNPINNED_IOS_SIMULATOR_SDK if simulator else UNPINNED_IOS_SDK
+    if override:
+        return str(override)
+    pin = MANIFEST.host('ios_simulator_sdk' if simulator else 'ios_sdk')
+    sdk = os.environ.get('IOS_SIMULATOR_SDKROOT' if simulator else 'IOS_SDKROOT') or subprocess.run(
+        ['xcrun', '--sdk', 'iphonesimulator' if simulator else 'iphoneos', '--show-sdk-path'],
+        capture_output=True, text=True, check=True, encoding='utf-8').stdout.strip()
+    key ='ios_simulator_sdk' if simulator else 'ios_sdk'
+    xcode.require_sdk(sdk, pin['minimum_version'], key)
+    xcode.require_sdk_hash(sdk, pin['headers_sha256'], key)
+    return sdk
 
 
 def macos_sdk():
     """The folder of the macOS SDK: `SDKROOT` when set, else the one `xcrun` selects. It must be the SDK the manifest
-    pins (`host.macos_sdk`, the one of the Xcode in `.github/pins.json`); any other stops the run."""
+    pins (`host.macos_sdk`, the one of the Xcode in `.github/pins.json`) and match its hash; any other stops the run.
+    `--unpinned-sdk` is the one way around that: a development aid for a Mac without the pinned Xcode, whose output
+    carries `UNPINNED_NOTE` so that `--check` and the repository checks reject it."""
+    if UNPINNED_SDK:
+        return str(UNPINNED_SDK)
     sdk = os.environ.get('SDKROOT') or subprocess.run(['xcrun', '--show-sdk-path'], capture_output=True, text=True,
-                                                      check=True).stdout.strip()
+                                                      check=True, encoding='utf-8').stdout.strip()
     xcode.require_sdk(sdk, MANIFEST.host('macos_sdk')['minimum_version'])
+    xcode.require_sdk_hash(sdk, MANIFEST.host('macos_sdk')['headers_sha256'])
     return sdk
 
 
-def header_comment(sources):
+def header_comment(sources, ios=False, simulator=False):
+    """The lines after the generator's own at the start of a generated file: where its headers come from. A module without
+    pinned sources reads the macOS SDK, or the iPhoneOS one when `ios` (and the iPhoneSimulator one beside it when `simulator`).
+
+    >>> print(header_comment([{'repository': 'lz4/lz4', 'revision': 'v1.10.0'}]), end='')
+    // From the headers of lz4/lz4 v1.10.0, pinned in tools/bindings/sources.json.
+    // Regenerate with tools/bindings/generator/generate.py; do not edit.
+    >>> print(header_comment([{'source': 'repo', 'local': 'stdlib/internal/audio/native'}]), end='')
+    // From the headers of this repository's stdlib/internal/audio/native, pinned in tools/bindings/sources.json.
+    // Regenerate with tools/bindings/generator/generate.py; do not edit.
+    >>> print(header_comment([], ios=True, simulator=True), end='')
+    // From the headers of the iPhoneOS and iPhoneSimulator SDKs of the pinned Xcode, found with `xcrun --sdk iphoneos --show-sdk-path`.
+    // Regenerate with tools/bindings/generator/generate.py; do not edit.
+    >>> print(header_comment([], ios=True), end='')
+    // From the headers of the iPhoneOS SDK of the pinned Xcode, found with `xcrun --sdk iphoneos --show-sdk-path`.
+    // Regenerate with tools/bindings/generator/generate.py; do not edit.
+    """
+    if not sources and ios and simulator:
+        return ('// From the headers of the iPhoneOS and iPhoneSimulator SDKs of the pinned Xcode, found with `xcrun --sdk iphoneos --show-sdk-path`.\n'
+                '// Regenerate with tools/bindings/generator/generate.py; do not edit.\n')
+    if not sources and ios:
+        return ('// From the headers of the iPhoneOS SDK of the pinned Xcode, found with `xcrun --sdk iphoneos --show-sdk-path`.\n'
+                '// Regenerate with tools/bindings/generator/generate.py; do not edit.\n')
     if not sources:
         return ('// From the headers of the macOS SDK of the pinned Xcode, found with `xcrun --show-sdk-path`.\n'
                 '// Regenerate with tools/bindings/generator/generate.py; do not edit.\n')
-    names = ', '.join(f'{source["repository"]} {source["revision"]}' for source in sources)
+    names = ', '.join(f"this repository's {source['local']}" if source.get('source') == 'repo'
+                      else f'{source["repository"]} {source["revision"]}' for source in sources)
     return (f'// From the headers of {names}, pinned in {SOURCES.relative_to(ROOT).as_posix()}.\n'
             '// Regenerate with tools/bindings/generator/generate.py; do not edit.\n')
+
+
+def mingw_header(pinned, scratch):
+    """A folder holding the `_mingw.h` of the pinned MinGW-w64 headers, filled in from their template with the
+    defaults `configure.ac` gives (Windows 10 and the Universal C Runtime)."""
+    template = (pinned / 'mingw-w64-headers/crt/_mingw.h.in').read_text(encoding='utf-8')
+    folder = scratch / 'mingw'
+    folder.mkdir(exist_ok=True)
+    text = template.replace('@DEFAULT_WIN32_WINNT@', '0xa00').replace('@DEFAULT_MSVCRT_VERSION@', '0xE00')
+    (folder / '_mingw.h').write_text(text, encoding='utf-8')
+    return folder
 
 
 def require(path, hint):
@@ -412,18 +595,16 @@ def windows_arguments(target='x86_64-w64-mingw32'):
     gcc = require_tool(MINGW_PREFIXES['windows-x64-mingw'] + '-gcc',
                        'install MinGW-w64 (brew install mingw-w64, or apt install gcc-mingw-w64-x86-64)')
     listing = subprocess.run([gcc, '-xc', '-E', '-v', '-'], input='', capture_output=True, text=True,
-                             check=True).stderr
+                             check=True, encoding='utf-8').stderr
     folders = listing.split('#include <...> search starts here:\n', 1)[1].split('End of search list.', 1)[0].split()
     # GCC's own folders hold its compiler headers; clang brings its own.
     folders = [folder for folder in folders if '/lib/gcc/' not in folder or folder.endswith('-mingw32/include')]
     return [f'--target={target}', '-nostdlibinc', *(f'-isystem{folder}' for folder in folders)]
 
 
-def msvc_arguments(arguments):
-    """`arguments` retargeted to the MSVC ABI, which decorates C++ names as the Windows libraries do. The
-    MinGW-w64 headers still serve; they spell their attributes the GCC way, so the compiler says it is GCC."""
-    return ['--target=x86_64-pc-windows-msvc' if a.startswith('--target=') else a for a in arguments] + [
-        '-D__GNUC__=11', '-D__GNUC_MINOR__=1']
+def by_value_returns(arguments):
+    """`arguments` with the header that makes MinGW-w64 declare COM methods that return a struct by value."""
+    return [*arguments, '-include', str(Path(__file__).with_name('by-value-aggregate-returns.h'))]
 
 
 def com_identifiers(text, include):
@@ -435,36 +616,12 @@ def com_identifiers(text, include):
     declared = re.compile(r'^__CRT_UUID_DECL\((\w+),\s*(0x\w+),\s*(0x\w+),\s*(0x\w+),([^)]*)\)', re.M)
     found = {}
     for header in sorted(include.glob('*.h')):
-        for name, a, b, c, rest in declared.findall(header.read_text(errors='replace')):
+        for name, a, b, c, rest in declared.findall(header.read_text(errors='replace', encoding='utf-8')):
             tail = [int(part, 16) for part in rest.replace('\n', ' ').split(',')]
             found[name] = (f'{int(a, 16):08x}-{int(b, 16):04x}-{int(c, 16):04x}-{tail[0]:02x}{tail[1]:02x}-'
                            + ''.join(f'{byte:02x}' for byte in tail[2:]))
     lines = [f'{name}_UUID :: "{found[name]}";' for name in re.findall(r'^(I\w+) :: struct', text, re.M) if name in found]
     return '\n' + '\n'.join(lines) + '\n' if lines else ''
-
-
-def dxc_identifiers(header):
-    """The identifiers `dxcapi.h` declares with macros and initialised constants, as `GUID` constants.
-
-    An interface's identifier is the argument of `CROSS_PLATFORM_UUIDOF`, written `<interface>_UID`; a class
-    identifier is the initialiser of a `CLSID_SCOPE const` object, kept under its own name. The generator reads
-    neither.
-    """
-    def guid(a, b, c, tail):
-        bytes_ = ', '.join(f'0x{int(part, 16):02X}' for part in tail)
-        return f'GUID.{{ 0x{int(a, 16):08X}, 0x{int(b, 16):04X}, 0x{int(c, 16):04X}, .[{bytes_}] }}'
-
-    lines = []
-    for name, text in re.findall(r'^CROSS_PLATFORM_UUIDOF\((\w+),\s*"([0-9a-fA-F-]+)"\)', header, re.M):
-        parts = text.split('-')
-        tail = [parts[3][i:i + 2] for i in (0, 2)] + [parts[4][i:i + 2] for i in range(0, 12, 2)]
-        lines.append(f'{name}_UID :: {guid(parts[0], parts[1], parts[2], tail)};')
-    declared = re.compile(r'^CLSID_SCOPE const \w+ (CLSID_\w+) = \{\s*(0x\w+),\s*(0x\w+),\s*(0x\w+),\s*\{([^}]*)\}', re.M)
-    for name, a, b, c, rest in declared.findall(header):
-        lines.append(f'{name} :: {guid(a, b, c, [part.strip() for part in rest.replace(chr(10), " ").split(",")])};')
-    for name, other in re.findall(r'^CLSID_SCOPE const \w+ (CLSID_\w+) = (CLSID_\w+);', header, re.M):
-        lines.append(f'{name} :: {other};')
-    return '\n' + '\n'.join(lines) + '\n'
 
 
 # The DLLs whose exports win when two import definitions list the same name, most used first.
@@ -480,7 +637,7 @@ def windows_libraries(mingw):
         if path.name.startswith('api-ms-') or '_windowsapp' in path.name or '_onecore' in path.name:
             continue
         library, exports, names = None, False, []
-        for line in path.read_text(errors='replace').splitlines():
+        for line in path.read_text(errors='replace', encoding='utf-8').splitlines():
             line = line.split(';')[0].strip()
             match = re.match(r'LIBRARY\s+"?([\w.-]+?)(?:\.dll)?"?\s*$', line, re.I)
             if match:
@@ -565,7 +722,7 @@ def windows_metadata_types(source, include):
             members.append(f'{member} {hex(value) if enum.flags and value >= 0 else value}')
         if members:
             lines.append(f'enum {public.get(name, name)} {enum.integer} {"flags" if enum.flags else "plain"} {" ".join(members)}')
-    headers = [header.read_text(errors='replace') for header in sorted(include.glob('*.h'))]
+    headers = [header.read_text(errors='replace', encoding='utf-8') for header in sorted(include.glob('*.h'))]
     spelled = re.compile(r'^\s*#\s*define\s+(\w+)\s+([A-Za-z_]\w*)\s*$', re.M)
     for text in headers:
         for name, typedef in spelled.findall(text):
@@ -591,31 +748,16 @@ def windows_metadata_types(source, include):
 
 
 def require_pinned_libclang():
-    """Exit with an install hint unless the libclang staged beside Bindings_Generator comes from the pinned LLVM.
-
-    The generator links `stdlib/internal/developer-tools/clang-bindings/libclang`. When that file is missing,
-    jaic links the selected Xcode's libclang instead, an older one whose output differs, so it is required here.
+    """Names the pinned LLVM to the generator, whose helper library loads libclang from the install named, and
+    exits with an install hint when there is none. An older libclang writes different declarations.
     """
     if sys.platform not in ('darwin', 'linux'):
         return
-    folder = ROOT / 'stdlib/internal/developer-tools/clang-bindings'
-    hint = (f'stage LLVM {llvm.major()}\'s libclang with `DEVELOPER_TOOLS_LLVM_PREFIX=<LLVM {llvm.major()} install> '
-            'PYTHONPATH=tools python3 tools/developer_checks/build_developer_bindings.py` (Homebrew\'s '
-            f'llvm@{llvm.major()}, apt\'s libclang-{llvm.major()}-dev; docs/maintainers/tools/llvm-setup.md)')
-    if sys.platform == 'darwin':
-        manifest = folder / 'runtime-sdk.json'
-        if not (folder / 'libclang.dylib').is_file() or not manifest.is_file():
-            sys.exit(f'no libclang is staged in {folder.relative_to(ROOT)}; {hint}')
-        source = Path(json.loads(manifest.read_text())['libclang.dylib']['sdk_image'])
-    else:
-        staged = folder / 'libclang.so'
-        if not staged.is_symlink() and not staged.is_file():
-            sys.exit(f'no libclang is staged in {folder.relative_to(ROOT)}; {hint}')
-        if libclang_stage.from_llvm(staged, llvm.major()) is None:
-            sys.exit(f'the staged libclang comes from {staged.resolve()}, which is not LLVM {llvm.major()}; {hint}')
-        return
-    if not (source.parent / 'clang' / llvm.major()).is_dir():
-        sys.exit(f'the staged libclang comes from {source}, which is not LLVM {llvm.major()}; {hint}')
+    try:
+        prefix = build_developer_bindings.llvm_prefix()
+    except RuntimeError as error:
+        sys.exit(f'{error} (docs/maintainers/tools/llvm-setup.md)')
+    os.environ[llvm.sys_prefix_var()] = str(prefix)
 
 
 def driver(jaic, scratch, system):
@@ -623,22 +765,26 @@ def driver(jaic, scratch, system):
     exe = scratch / ('generate-' + system.replace('.', '-'))
     if not exe.exists():
         done = subprocess.run([str(jaic), str(DRIVER), '-o', '-exe', str(exe), '-add', f'BINDINGS_OS :: {system};'],
-                              cwd=ROOT, env=stdlib_env(), capture_output=True, text=True)
+                              cwd=ROOT, env=stdlib_env(), capture_output=True, text=True, encoding='utf-8')
         if done.returncode != 0:
             sys.exit(f'generator build failed\n{done.stdout}{done.stderr}')
     return exe
 
 
-def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, raw_only=False, sdk=None, parts=None,
-             wrappers=None):
+def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, raw_only=False, sdk=None, parts=None):
     """The declarations of `module` for `system`, formatted. A module that sets `groups` in generate.jai also has some
-    of its declarations in files of their own: `parts` receives their text, by group name. A module that sets
-    `wrapper_prefix` also has C wrappers for what its headers define `static`: `wrappers`, a list, receives their source."""
+    of its declarations in files of their own: `parts` receives their text, by group name."""
     sources, folders = [], []
     for pin in MODULES[module]:
         if pin == 'debian_sysroot' and not sdk and module not in OS_MERGED:
             # A module with a file for the Mac or Windows too names the C library headers only in the Linux files.
             # One folded across systems names them in the one file every reading shares.
+            continue
+        library = MANIFEST.libraries().get(pin) or MANIFEST.data.get('repo_headers', {}).get(pin, {})
+        if library.get('source') == 'repo':
+            # One of our own libraries: its headers are beside its source in the repository, where sources.json says.
+            sources.append(library)
+            folders.append(f'{pin}={ROOT / library["local"]}')
             continue
         source = MANIFEST.pin(pin)
         sources.append(source)
@@ -646,44 +792,38 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
             continue
         folder = aftermath_headers(source, aftermath, scratch) if 'archives' in source else fetch(source, CACHE / pin)
         folders.append(f'{pin}={folder}')
-    if module in HOST_SDK:
-        folders.append('sdk=' + macos_sdk())
-    if module in MERGED or module in REPO_HEADERS:
-        # The wrappers of the module's macros are a C file of the repository, read as a header.
+    if module in HOST_SDK and not sdk:
+        folders.append('sdk=' + (ios_sdk() if module in IOS_SDK else macos_sdk()))
+    if module in REPO_HEADERS:
         folders.append(f'repo={ROOT}')
     if sdk:
         folders.append(f'sdk={sdk}')
-    if module == 'SDL_syswm':
-        # Alone in a folder, the header finds the others through the system folders, so only its declarations are bound.
-        staged = scratch / 'sdl_syswm'
-        staged.mkdir(exist_ok=True)
-        (staged / 'SDL_syswm.h').write_text((Path(folders[0].split('=', 1)[1]) / 'include/SDL2/SDL_syswm.h').read_text())
-        folders.append(f'sdl_syswm={staged}')
+    pinned = next((folder for folder in folders if folder.startswith('mingw_w64=')), None)
+    if pinned:
+        folders.append(f'mingw={mingw_header(Path(pinned.split("=", 1)[1]), scratch)}')
     if module == 'Windows':
-        (CACHE / 'windows-libraries.txt').write_text(windows_libraries(Path(folders[0].split('=', 1)[1])))
+        (CACHE / 'windows-libraries.txt').write_text(windows_libraries(Path(folders[0].split('=', 1)[1])), encoding='utf-8')
         (CACHE / 'windows-optional-arguments.txt').write_text(
-            windows_optional_arguments(MANIFEST.pin('win32metadata')))
-        (CACHE / 'windows-parameter-names.txt').write_text(windows_parameters.lines(windows_parameters.load()))
-        (CACHE / 'windows-members.txt').write_text(windows_members.lines(windows_members.load()))
+            windows_optional_arguments(MANIFEST.pin('win32metadata')), encoding='utf-8')
+        (CACHE / 'windows-parameter-names.txt').write_text(windows_parameters.lines(windows_parameters.load()), encoding='utf-8')
+        (CACHE / 'windows-members.txt').write_text(windows_members.lines(windows_members.load()), encoding='utf-8')
         (CACHE / 'windows-metadata-types.txt').write_text(windows_metadata_types(
-            MANIFEST.pin('win32metadata'), Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include'))
+            MANIFEST.pin('win32metadata'), Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include'), encoding='utf-8')
     header = scratch / (module + '.header')
-    header.write_text(header_comment(sources))
+    unpinned = (UNPINNED_IOS_SDK or UNPINNED_IOS_SIMULATOR_SDK) if module in IOS_SDK else UNPINNED_SDK
+    header.write_text(header_comment(sources, ios=module in IOS_SDK, simulator=module in IOS_SIMULATOR_SDK) + (UNPINNED_NOTE if unpinned and module in HOST_SDK else ''), encoding='utf-8')
     extra = ['--', *clang_arguments] if clang_arguments else []
     exe = str(driver(jaic, scratch, system))
     groups = subprocess.run([exe, '--groups', module], cwd=ROOT, env=stdlib_env(), capture_output=True, text=True,
-                            check=True).stdout.split()
+                            check=True, encoding='utf-8').stdout.split()
     texts = {}
-    wrapper_file = scratch / (module + '-wrappers.c')
 
     def write(group):
         """The text of one group of the module's declarations, or of the module's own file for the empty group."""
         raw = scratch / (module + (f'-{group}' if group else '') + '.jai')
         selection = [f'--group={group}'] if group else []
-        if wrappers is not None and not group:
-            selection.append(f'--wrappers={wrapper_file}')
         done = subprocess.run([exe, *selection, module, str(raw), str(header), *folders, *extra],
-                              cwd=ROOT, env=stdlib_env(), capture_output=True, text=True)
+                              cwd=ROOT, env=stdlib_env(), capture_output=True, text=True, encoding="utf-8")
         if done.returncode != 0:
             sys.exit(f'{module}: generation failed\n{done.stdout}{done.stderr}')
         for line in (done.stdout + done.stderr).splitlines():
@@ -691,22 +831,11 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
                 continue
             if 'error' in line.lower() or 'skipped' in line or 'Bindings_Generator: note:' in line:
                 print(f'{module}: {line}', file=sys.stderr)
-        if wrappers is not None and not group:
-            wrappers.append(wrapper_file.read_text())
-        text = raw.read_text()
+        text = raw.read_text(encoding="utf-8")
         if not raw_only and module not in PARTED:
             text = notes.add(text, notes.NOTES.get(module, {}))
-        if module == 'dxc_compiler':
-            header_text = (Path(folders[0].split('=', 1)[1]) / 'include/dxc/dxcapi.h').read_text()
-            text += '\n#scope_export\n' + dxc_identifiers(header_text)
-        elif module in WINDOWS_ONLY:
+        if module in WINDOWS_ONLY:
             text += '\n#scope_export\n' + com_identifiers(text, Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include')
-        if (module in function_macros.TYPE_ALIASES or module in function_macros.STATIC_INLINE or module in function_macros.RECORD_CONSTANTS) \
-                and not raw_only and not group:
-            pinned = dict(entry.split('=', 1) for entry in folders)
-            text += '\n#scope_export\n' + function_macros.declarations(
-                module, lambda pin, header: (Path(pinned[pin]) / header).read_text(errors='replace'),
-                lambda pin, folder: sorted(str(path.relative_to(pinned[pin])) for path in (Path(pinned[pin]) / folder).glob('*.h')))
         return text
 
     # The module's own file first, then each group of its declarations: the generator writes the declarations of
@@ -719,9 +848,11 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         return texts['']
     if module in PARTED and not raw_only:
         texts = notes.add_to_parts(texts, notes.NOTES.get(module, {}))
+        if module == 'POSIX_linux':
+            texts = {group: notes.plain_brackets(text) for group, text in texts.items()}
     for group, text in texts.items():
         texts[group] = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
-                                      input=text, capture_output=True, text=True, check=True).stdout
+                                      input=text, capture_output=True, text=True, check=True, encoding='utf-8').stdout
     if module in PARTED:
         parts.update(texts)
         return ''
@@ -732,23 +863,11 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
     return texts['']
 
 
-def system_readings(module, windows):
-    """How a module in `MERGED` is read for each system: {system: (generator system, clang arguments, sysroot)}."""
-    triple, multiarch, defines = LINUX_CPUS['x64']
-    root = debian_sysroot(MANIFEST.pin('debian_sysroot'), 'x64', multiarch)
-    return {
-        'macos': ('OS', [macos_target(), '-isysroot', macos_sdk()], None),
-        'linux': ('Operating_System_Tag.LINUX',
-                  [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines], root),
-        'windows': ('Operating_System_Tag.WINDOWS', windows, None),
-    }
-
-
 def math_names():
     """The names the `Math` module declares: a part imports it only when it uses one (`INT8_MIN :: S8_MIN`)."""
     names = set()
     for file in (ROOT / 'stdlib/Math').glob('*.jai'):
-        names |= part_imports.definitions(file.read_text())
+        names |= part_imports.definitions(file.read_text(encoding="utf-8"))
     return names
 
 
@@ -761,7 +880,7 @@ def written_by_hand(parts, module):
     """The text of the files beside the generated ones of each of `parts` (`extras.jai`, `stat.jai`): what a part
     declares by hand."""
     folder = ROOT / 'stdlib' / parts_folder(module)[0]
-    return {part: ''.join(file.read_text() for file in sorted((folder / part).glob('*.jai')) if file.name != 'module.jai')
+    return {part: ''.join(file.read_text(encoding="utf-8") for file in sorted((folder / part).glob('*.jai')) if file.name != 'module.jai')
             for part in parts}
 
 
@@ -787,7 +906,7 @@ def target_loader(targets):
 def format_text(jaifmt, text):
     """`text` formatted with `jaifmt`, as the generator's own output is."""
     return subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
-                          input=text, capture_output=True, text=True, check=True).stdout
+                          input=text, capture_output=True, text=True, check=True, encoding='utf-8').stdout
 
 
 def group_file(name, group):
@@ -800,43 +919,38 @@ def group_file(name, group):
     return name[:-len('.jai')] + f'-{group}.jai'
 
 
-def generate_gl(jaic, jaifmt, scratch, windows):
-    """The GL declarations: gl.h with the WGL and GLX extension procedures, merged by gl_procedures.py."""
-    system = 'OS'
-    raw = generate('GL', jaic, jaifmt, scratch, system, [], None, raw_only=True)
-    wgl = generate('GL_WGL', jaic, jaifmt, scratch, 'Operating_System_Tag.WINDOWS', windows, None, raw_only=True)
-    glx = generate('GL_GLX', jaic, jaifmt, scratch, system, [], None, raw_only=True)
-    folders = {pin: fetch(MANIFEST.pin(pin), CACHE / pin) for pin in ('libglvnd', 'opengl_registry')}
-
-    def read(pin, path):
-        return (Path(folders[pin]) / path).read_text(errors='replace')
-
-    headers = {'gl': read('libglvnd', 'include/GL/gl.h'), 'glext': read('opengl_registry', 'api/GL/glext.h'),
-               'wglext': read('opengl_registry', 'api/GL/wglext.h'), 'glxext': read('opengl_registry', 'api/GL/glxext.h')}
-
-    def body(text):
-        return text.split('#scope_export\n', 1)[1] if '#scope_export\n' in text else text
-
-    head = raw.split('#scope_export\n', 1)[0] + '#scope_export\n'
-    text = head + gl_procedures.declarations(body(raw), body(wgl), body(glx), headers)
-    return windows_imports.narrow(subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
-                                                 input=text, capture_output=True, text=True, check=True).stdout)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--module', action='append', choices=sorted(set(MODULES) - GL_PARTS))
+    parser.add_argument('--module', action='append', choices=sorted(MODULES))
     parser.add_argument('--aftermath-sdk', type=Path, help='an NVIDIA Nsight Aftermath SDK archive pinned in the manifest, or the folder it unpacks to; needed to generate nvidia_aftermath')
     parser.add_argument('--check', action='store_true', help='exit 1 when a committed file differs')
+    parser.add_argument('--unpinned-sdk', type=Path, help='a macOS SDK folder that is not the pinned one, to iterate on a Mac without the pinned Xcode; the output says so and cannot be checked or committed')
+    parser.add_argument('--unpinned-ios-sdk', type=Path, help='the same for an iPhoneOS SDK folder that is not the pinned one')
+    parser.add_argument('--unpinned-ios-simulator-sdk', type=Path, help='the same for an iPhoneSimulator SDK folder, which the Intel simulator reads')
     parser.add_argument('--jaic', type=Path, help='jaic to run the generator with (default: the release build)')
     parser.add_argument('--formatter', type=Path, help="jaifmt to format with (default: the checkout's own)")
     args = parser.parse_args()
+    if args.unpinned_ios_sdk:
+        if args.check:
+            sys.exit('--unpinned-ios-sdk output is for development only and cannot be checked against committed files')
+        global UNPINNED_IOS_SDK
+        UNPINNED_IOS_SDK = args.unpinned_ios_sdk.resolve()
+    if args.unpinned_ios_simulator_sdk:
+        if args.check:
+            sys.exit('--unpinned-ios-simulator-sdk output is for development only and cannot be checked against committed files')
+        global UNPINNED_IOS_SIMULATOR_SDK
+        UNPINNED_IOS_SIMULATOR_SDK = args.unpinned_ios_simulator_sdk.resolve()
+    if args.unpinned_sdk:
+        if args.check:
+            sys.exit('--unpinned-sdk output is for development only and cannot be checked against committed files')
+        global UNPINNED_SDK
+        UNPINNED_SDK = args.unpinned_sdk.resolve()
     jaic = require(args.jaic or cargo_binary('jaic', 'release'), 'build it with `just build --release`')
     jaifmt = require(args.formatter or jaifmt_path(), 'build it with `just fmt`')
     require_pinned_libclang()
     stale = []
-    modules = args.module or [m for m in MODULES if m not in GL_PARTS]
-    windows = windows_arguments() if (WINDOWS | WINDOWS_ONLY | MERGED | {'GL', 'SDL_syswm', 'mbedtls'}).intersection(modules) else []
+    modules = args.module or list(MODULES)
+    windows = windows_arguments() if (WINDOWS | WINDOWS_ONLY | {'mbedtls', 'Libc_windows', 'GL_Stdio_windows'}).intersection(modules) else []
     with tempfile.TemporaryDirectory() as scratch:
         for module in modules:
             if module == 'nvidia_aftermath' and not args.aftermath_sdk:
@@ -844,16 +958,6 @@ def main():
                 continue
             if module in HOST_SDK and sys.platform != 'darwin':
                 print(f'{module}: skipped, only a Mac can read the macOS SDK')
-                continue
-            if module == 'GL':
-                text = generate_gl(jaic, jaifmt, Path(scratch), windows)
-                out = ROOT / 'stdlib' / module / 'declarations.jai'
-                if args.check:
-                    if not out.is_file() or out.read_text() != text:
-                        stale.append(str(out.relative_to(ROOT)))
-                else:
-                    out.write_text(text)
-                    print('wrote ' + str(out.relative_to(ROOT)))
                 continue
             # Each declarations file, the system it is for and its extra clang arguments. The host's
             # headers stand for every system but Windows: they agree on the sizes of C's types.
@@ -863,7 +967,8 @@ def main():
                 folder, targets = TARGETS[module]
                 outputs = [(name, 'OS', arguments) for name, arguments in targets]
             if module in WINDOWS_ONLY:
-                outputs = [('declarations.jai', 'Operating_System_Tag.WINDOWS', windows)]
+                outputs = [('declarations.jai', 'Operating_System_Tag.WINDOWS',
+                            by_value_returns(windows) if module in BY_VALUE_RETURNS else windows)]
             if module == 'Windows':
                 outputs = [(f'declarations/windows-{cpu}.jai', 'Operating_System_Tag.WINDOWS', windows_arguments(triple))
                            for cpu, triple in WINDOWS_CPUS.items()]
@@ -901,6 +1006,13 @@ def main():
                 outputs = [('evdev.jai', 'Operating_System_Tag.LINUX',
                             [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines])]
                 sysroots['evdev.jai'] = root
+            if module == 'Io_Uring':
+                # The kernel's records are the same on every CPU; x64 stands for them, as for `Linux`.
+                triple, multiarch, defines = LINUX_CPUS['x64']
+                root = debian_sysroot(MANIFEST.pin('debian_sysroot'), 'x64', multiarch)
+                outputs = [('bindings.jai', 'Operating_System_Tag.LINUX',
+                            [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines])]
+                sysroots['bindings.jai'] = root
             if module == 'Linux':
                 # The kernel records and constants are the same on every CPU the stdlib supports; x64 stands for them.
                 source = MANIFEST.pin('debian_sysroot')
@@ -909,6 +1021,41 @@ def main():
                 outputs = [('declarations/linux.jai', 'Operating_System_Tag.LINUX',
                             [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines])]
                 sysroots['declarations/linux.jai'] = root
+            if module == 'POSIX_ios':
+                # The device and the arm64 simulator share the iPhoneOS headers; the Intel simulator's come from the iPhoneSimulator SDK.
+                sysroots['declarations/ios-arm64.jai'] = ios_sdk()
+                sysroots['declarations/ios-x64.jai'] = ios_sdk(simulator=True)
+            if module in WASI_MODULES:
+                # wasi-libc's headers, read for each pointer width: `size_t` and `ssize_t` follow it.
+                include = CACHE / 'wasi_sysroot' / MANIFEST.pin('wasi_sysroot')['revision'] / 'include/wasm32-wasip1'
+                folder = FOLDERS[module]
+                outputs = [(f'{WASI_MODULES[module]}-{cpu}.jai', 'OS', [f'--target={cpu}-unknown-wasip1', '-nostdlibinc', f'-isystem{include}', *WASI_DEFINES])
+                           for cpu in ('wasm32', 'wasm64')]
+            if module in SYSTEM_PARTS:
+                folder, system = SYSTEM_PARTS[module]
+                name = f'declarations/{system}.jai'
+                if system == 'linux':
+                    outputs = []
+                    for cpu, (triple, multiarch, defines) in LINUX_CPUS.items():
+                        root = debian_sysroot(MANIFEST.pin('debian_sysroot'), cpu, multiarch)
+                        outputs.append((f'declarations/linux-{cpu}.jai', 'Operating_System_Tag.LINUX',
+                                        [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines]))
+                        sysroots[f'declarations/linux-{cpu}.jai'] = root
+                elif system.startswith('android'):
+                    outputs = []
+                    for cpu, (triple, multiarch) in ANDROID_CPUS.items():
+                        root = ndk_sysroot(MANIFEST.pin('android_ndk'), cpu, multiarch)
+                        outputs.append((f'declarations/{system}-{cpu}.jai', 'Operating_System_Tag.LINUX',
+                                        [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}']))
+                        sysroots[f'declarations/{system}-{cpu}.jai'] = root
+                elif system == 'windows':
+                    outputs = [(name, 'Operating_System_Tag.WINDOWS', windows)]
+                elif system == 'wasm':
+                    include = CACHE / 'wasi_sysroot' / MANIFEST.pin('wasi_sysroot')['revision'] / 'include/wasm32-wasip1'
+                    outputs = [(f'declarations/wasm-{cpu}.jai', 'OS', [f'--target={cpu}-unknown-wasip1', '-nostdlibinc', f'-isystem{include}', *WASI_DEFINES])
+                               for cpu in ('wasm32', 'wasm64')]
+                else:
+                    outputs = [(name, 'OS', [ios_target() if system == 'ios' else macos_target()])]
             if module == 'POSIX_android':
                 folder = 'POSIX'
                 source = MANIFEST.pin('android_ndk')
@@ -919,25 +1066,14 @@ def main():
                     outputs.append((f'declarations/android-{cpu}.jai', 'Operating_System_Tag.LINUX',
                                     [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}']))
                     sysroots[f'declarations/android-{cpu}.jai'] = root
-            if module == 'SDL_syswm':
-                # SDL_SysWMinfo holds the handles of the windowing system the header is read for: a file per system.
-                folder = 'SDL'
-                source = MANIFEST.pin('debian_sysroot')
-                triple, multiarch, defines = LINUX_CPUS['x64']
-                root = debian_sysroot(source, 'x64', multiarch)
-                outputs = [('declarations/syswm-macos.jai', 'OS', SYSWM_MACOS_ARGUMENTS),
-                           ('declarations/syswm-linux.jai', 'Operating_System_Tag.LINUX',
-                            [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', '-DSDL_VIDEO_DRIVER_X11',
-                             # SDL_config.h would include the configure script's output, which a header pin lacks:
-                             # the C library headers SDL_stdinc.h needs are named here instead.
-                             '-DSDL_config_h_', '-DHAVE_STDINT_H=1', '-DHAVE_STDLIB_H=1', '-DHAVE_STDIO_H=1',
-                             '-DHAVE_STRING_H=1']),
-                           ('declarations/syswm-windows.jai', 'Operating_System_Tag.WINDOWS',
-                            [*windows, '-DSDL_VIDEO_DRIVER_WINDOWS'])]
-                sysroots['declarations/syswm-linux.jai'] = root
+            if module == 'Wasm_Host':
+                # Only fixed-width types cross into the host, so one reading stands for wasm32 and wasm64.
+                outputs = [('declarations.jai', 'OS', ['--target=wasm32-unknown-unknown', '-ffreestanding'])]
             if module == 'mbedtls':
                 folder = 'internal/bindings/mbedtls'
                 outputs = [('module.jai', 'OS', [macos_target()] if sys.platform == 'darwin' else [])]
+            if module == 'rpmalloc2':
+                outputs = [('module.jai', 'OS', [])]
             if module == 'rpmalloc':
                 folder = 'internal/bindings/rpmalloc-sdk'
                 outputs = [('module.jai', 'OS', [])]
@@ -946,55 +1082,29 @@ def main():
                 source = MANIFEST.pin('android_ndk')
                 triple, multiarch = ANDROID_CPUS['arm64']
                 root = ndk_sysroot(source, 'arm64', multiarch)
+                if module in ANDROID_LEVELS:
+                    triple = f'{multiarch}{ANDROID_LEVELS[module]}'
                 outputs = [('declarations.jai', 'Operating_System_Tag.LINUX',
                             [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}'])]
                 sysroots['declarations.jai'] = root
-            if module in WASM_MODULES:
-                wasm = MANIFEST.data['libraries'][WASM_MODULES[module]]['wasm']
-                headers = [f'-isystem{WASM_SUPPORT / d}' for d in wasm.get('include', [])] + [f'-isystem{WASM_SUPPORT}']
-                for cpu in ('wasm32', 'wasm64'):
-                    outputs.append((f'declarations/wasm-{cpu}.jai', 'OS', [f'--target={cpu}-unknown-unknown', '-nostdlibinc',
-                                                                         *headers, *(f'-D{d}' for d in wasm.get('defines', []))]))
             if module in WINDOWS:
                 outputs.append(('declarations/windows.jai', 'Operating_System_Tag.WINDOWS',
-                                msvc_arguments(windows) if module in MSVC_CXX else windows))
-            if module in MERGED:
-                texts, sources = {}, {}
-                for system, (tag, clang_arguments, sysroot) in system_readings(module, windows).items():
-                    found = []
-                    texts[system] = generate(module, jaic, jaifmt, Path(scratch), tag, clang_arguments, None, sdk=sysroot,
-                                             wrappers=found)
-                    sources[system] = found[0]
-                if os.environ.get('DEBUG_SYSTEMS'):
-                    for system, body in texts.items():
-                        Path(os.environ['DEBUG_SYSTEMS'], system + '.jai').write_text(body)
-                text = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
-                                      input=merge_systems.merge(texts), capture_output=True, text=True, check=True).stdout
-                wrappers = merge_systems.merge(sources, conditions=merge_systems.C_CONDITIONS)
-                source = fetch(MANIFEST.pin('sdl3'), CACHE / 'sdl3')
-                files = {ROOT / 'stdlib' / folder / 'declarations.jai': text, ROOT / WRAPPERS[module]: wrappers,
-                         ROOT / 'stdlib' / folder / 'NOTICES.txt': sdl3_notices.header_notices(source),
-                         ROOT / 'stdlib' / folder / 'THIRD-PARTY-NOTICES.txt': sdl3_notices.native_notices(source)}
-                for out, content in files.items():
-                    # Exact bytes, so a checkout that converts line endings is stale.
-                    if args.check:
-                        if not out.is_file() or out.read_bytes() != content.encode('utf-8'):
-                            stale.append(str(out.relative_to(ROOT)))
-                    else:
-                        out.write_bytes(content.encode('utf-8'))
-                        print('wrote ' + str(out.relative_to(ROOT)))
-                continue
+                                windows))
             def emit(files):
                 for file, content in files.items():
                     # A file imports the parts of the Windows declarations that declare what it names, not all of them.
                     content = windows_imports.narrow(content)
+                    if module == 'DirectSound':
+                        content = directsound_public_shape(content)
+                    if module == 'Io_Uring':
+                        content = io_uring_enums(content)
                     out = ROOT / 'stdlib' / folder / file
                     if args.check:
-                        if not out.is_file() or out.read_text() != content:
+                        if not out.is_file() or out.read_text(encoding="utf-8") != content:
                             stale.append(str(out.relative_to(ROOT)))
                     else:
                         out.parent.mkdir(parents=True, exist_ok=True)
-                        out.write_text(content)
+                        out.write_text(content, encoding="utf-8")
                         print('wrote ' + str(out.relative_to(ROOT)))
 
             def drop(names):
@@ -1028,7 +1138,7 @@ def main():
                 if module == 'rpmalloc':
                     text = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
                                           input=rpmalloc_profiles.sdk_module(text), capture_output=True, text=True,
-                                          check=True).stdout
+                                          check=True, encoding='utf-8').stdout
                 if module in PARTED:
                     target = name.rsplit('/', 1)[-1]
                     # Each part keeps from the module's preamble what it uses.
@@ -1043,7 +1153,7 @@ def main():
                     files = {f'{part}/declarations/{target}': subprocess.run(
                                  [str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
                                  input=part_imports.add_imports(content, imports[part], folder, namespace), capture_output=True,
-                                 text=True, check=True).stdout
+                                 text=True, check=True, encoding='utf-8').stdout
                              for part, content in present.items()}
                     for part in present:
                         loaded.setdefault(part, []).append(target)

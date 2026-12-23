@@ -28,6 +28,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 OUTPUTS = ["crates/jaic-asm/tests/fixtures/a64.txt"]
@@ -854,32 +855,73 @@ def addv_8b(c):
     return Row(f"addv_8b(v{d}, v{a})", [f"addv b{d}, v{a}.8b"])
 
 
-SHA = {
-    "Sha1c": lambda d, n, m: f"sha1c q{d}, s{n}, v{m}.4s",
-    "Sha1p": lambda d, n, m: f"sha1p q{d}, s{n}, v{m}.4s",
-    "Sha1m": lambda d, n, m: f"sha1m q{d}, s{n}, v{m}.4s",
-    "Sha1h": lambda d, n, m: f"sha1h s{d}, s{n}",
-    "Sha1su0": lambda d, n, m: f"sha1su0 v{d}.4s, v{n}.4s, v{m}.4s",
-    "Sha1su1": lambda d, n, m: f"sha1su1 v{d}.4s, v{n}.4s",
-    "Sha256h": lambda d, n, m: f"sha256h q{d}, q{n}, v{m}.4s",
-    "Sha256h2": lambda d, n, m: f"sha256h2 q{d}, q{n}, v{m}.4s",
-    "Sha256su0": lambda d, n, m: f"sha256su0 v{d}.4s, v{n}.4s",
-    "Sha256su1": lambda d, n, m: f"sha256su1 v{d}.4s, v{n}.4s, v{m}.4s",
-    "Sha512h": lambda d, n, m: f"sha512h q{d}, q{n}, v{m}.2d",
-    "Sha512h2": lambda d, n, m: f"sha512h2 q{d}, q{n}, v{m}.2d",
-    "Sha512su0": lambda d, n, m: f"sha512su0 v{d}.2d, v{n}.2d",
-    "Sha512su1": lambda d, n, m: f"sha512su1 v{d}.2d, v{n}.2d, v{m}.2d",
+# Rows, assembling, writing
+
+
+# The lane sizes in bytes each vector operation takes.
+NEON = {
+    **{op: [1, 2, 4, 8] for op in ("Add", "Sub", "CmEq", "CmGt", "CmGe", "CmHi", "CmHs", "Addp")},
+    **{op: [1, 2, 4] for op in ("Mul", "SMin", "UMin", "SMax", "UMax")},
+    **{op: [1] for op in ("And", "Orr", "Eor", "Bsl")},
+    **{op: [4, 8] for op in ("FAdd", "FSub", "FMul", "FCmEq", "FCmGt", "FCmGe")},
 }
+ARRANGEMENT = {1: "16b", 2: "8h", 4: "4s", 8: "2d"}
+ELEMENT = {1: "b", 2: "h", 4: "s", 8: "d"}
 
 
 @method
-def sha(c):
-    op = c.pick(list(SHA))
-    d, a, b2 = c.reg(), c.reg(), c.reg()
-    return Row(f"sha({op}, v{d}, v{a}, v{b2})", [SHA[op](d, a, b2)])
+def neon(c):
+    op, lane = c.pick([(op, lane) for op, lanes in NEON.items() for lane in lanes])
+    d, a, b = c.reg(), c.reg(), c.reg()
+    s = ARRANGEMENT[lane]
+    return Row(f"neon({op}, {lane}, v{d}, v{a}, v{b})", [f"{op.lower()} v{d}.{s}, v{a}.{s}, v{b}.{s}"])
 
 
-# Rows, assembling, writing
+@method
+def neon_not(c):
+    d, a = c.reg(), c.reg()
+    return Row(f"neon_not(v{d}, v{a})", [f"mvn v{d}.16b, v{a}.16b"])
+
+
+@method
+def neon_dup(c):
+    lane = c.pick([1, 2, 4, 8])
+    d, a = c.reg(), c.reg()
+    src = r("X" if lane == 8 else "W", a)
+    return Row(f"neon_dup({lane}, v{d}, {x(a)})", [f"dup v{d}.{ARRANGEMENT[lane]}, {src}"])
+
+
+@method
+def neon_dup_lane(c):
+    lane = c.pick([4, 8])
+    d, a = c.reg(), c.reg()
+    return Row(f"neon_dup_lane({lane}, v{d}, v{a})", [f"dup v{d}.{ARRANGEMENT[lane]}, v{a}.{ELEMENT[lane]}[0]"])
+
+
+@method
+def neon_umov_d(c):
+    index = c.pick([0, 1])
+    d, a = c.reg(), c.reg()
+    return Row(f"neon_umov_d({x(d)}, v{a}, {index})", [f"mov {r('X', d)}, v{a}.d[{index}]"])
+
+
+@method
+def neon_ins_d(c):
+    index = c.pick([0, 1])
+    d, a = c.reg(), c.reg()
+    return Row(f"neon_ins_d(v{d}, {index}, {x(a)})", [f"mov v{d}.d[{index}], {r('X', a)}"])
+
+
+@method
+def neon_tbl(c):
+    d, t, i = c.reg(), c.reg(), c.reg()
+    return Row(f"neon_tbl(v{d}, v{t}, v{i})", [f"tbl v{d}.16b, {{v{t}.16b}}, v{i}.16b"])
+
+
+@method
+def neon_sign_bytes(c):
+    d, a = c.reg(), c.reg()
+    return Row(f"neon_sign_bytes(v{d}, v{a})", [f"sshr v{d}.16b, v{a}.16b, #7"])
 
 
 def fixture_rows():
@@ -932,7 +974,7 @@ def assemble(rows) -> list[bytes]:
             lines.append(f"row{i}:")
             for t in row.text:
                 lines.append(t.replace(".L0_", f".Lr{i}_") if t.startswith(".") or ".L0_" in t else t)
-        src.write_text("\n".join(lines) + "\n")
+        src.write_text("\n".join(lines) + "\n", encoding="utf-8")
         obj = tmp / "a.o"
         subprocess.run(
             [tool("llvm-mc"), "-triple=aarch64", "-mattr=+neon,+fp-armv8,+sha2,+sha3", "-filetype=obj", "-o", str(obj), str(src)],
@@ -940,7 +982,7 @@ def assemble(rows) -> list[bytes]:
         )
         binary = tmp / "a.bin"
         subprocess.run([tool("llvm-objcopy"), "-O", "binary", "--only-section=.text", str(obj), str(binary)], check=True)
-        nm = subprocess.run([tool("llvm-nm"), "-n", "--defined-only", str(obj)], check=True, capture_output=True, text=True)
+        nm = subprocess.run([tool("llvm-nm"), "-n", "--defined-only", str(obj)], check=True, capture_output=True, text=True, encoding="utf-8")
         addr = {}
         for line in nm.stdout.splitlines():
             parts = line.split()
@@ -978,11 +1020,11 @@ def main():
     rows = fixture_rows()
     text = render(rows, assemble(rows))
     if args.check:
-        if not FIXTURE.exists() or FIXTURE.read_text() != text:
+        if not FIXTURE.exists() or FIXTURE.read_text(encoding="utf-8") != text:
             sys.exit(f"{FIXTURE.relative_to(ROOT)} is stale: run tools/generators/asm_fixtures_a64.py")
         return
     FIXTURE.parent.mkdir(parents=True, exist_ok=True)
-    FIXTURE.write_text(text)
+    FIXTURE.write_text(text, encoding="utf-8")
     print(f"wrote {len(rows)} rows to {FIXTURE.relative_to(ROOT)}")
 
 

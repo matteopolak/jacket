@@ -11,9 +11,8 @@ Docs: docs/maintainers/tools/native-bindings.md.
 
 import re
 
-# What selects a system, in Jai and in C.
+# What selects a system.
 JAI_CONDITIONS = {'macos': 'OS == .MACOS', 'linux': 'OS == .LINUX', 'windows': 'OS == .WINDOWS'}
-C_CONDITIONS = {'macos': 'defined(__APPLE__)', 'linux': 'defined(__linux__)', 'windows': 'defined(_WIN32)'}
 
 
 def pieces(text):
@@ -24,12 +23,20 @@ def pieces(text):
 
     >>> pieces('A :: 1;\\n// B\\nB :: struct {\\n\\n    x: s32;\\n}\\n\\n#assert(size_of(B) == 4);\\n')
     ['A :: 1;\\n', '// B\\nB :: struct {\\n\\n    x: s32;\\n}\\n\\n', '#assert(size_of(B) == 4);\\n']
+
+    A recipe's text has the comments of a record's members at the start of their lines.
+
+    >>> pieces('C :: struct {\\n x: s32;\\n// About y. {\\n y: s32;\\n}\\nD :: "{";\\n')
+    ['C :: struct {\\n x: s32;\\n// About y. {\\n y: s32;\\n}\\n', 'D :: "{";\\n']
     """
     result = []
     current = []
     declared = False
+    depth = 0
     for line in text.splitlines():
-        top = bool(line) and line[0] not in ' \t}'
+        top = not depth and bool(line) and line[0] not in ' \t}'
+        code = TEXT_OR_COMMENT.sub(lambda found: '""' if found.group(1) else '', line)
+        depth += code.count('{') - code.count('}')
         if top and current and (declared or line.startswith(('#assert', '#scope_'))):
             result.append(current)
             current = []
@@ -65,14 +72,6 @@ def variants(segments, order, conditions):
         if systems is not fallback:
             branches.append((' || '.join(conditions[system] for system in systems), text))
     last = texts[fallback[0]]
-    if conditions is C_CONDITIONS:
-        if len(branches) == 1 and not branches[0][1]:
-            return f'#if !({branches[0][0]})\n{last}\n#endif\n\n'
-        text = ''.join(f'#{"elif" if index else "if"} {condition}\n' + (text + '\n' if text else '')
-                       for index, (condition, text) in enumerate(branches))
-        if last:
-            text += f'#else\n{last}\n'
-        return text + '#endif\n\n'
     if len(branches) == 1 and not branches[0][1]:
         return f'#if !({branches[0][0]}) {{\n{indented(last)}\n}}\n\n'
     text = ' else '.join(f'#if {condition} {{\n{indented(text)}\n}}' if text else f'#if {condition} {{\n}}'
@@ -104,6 +103,38 @@ def identity(piece):
             return re.split(r'\s(?:==|!=|<=|>=|<|>)\s', line, maxsplit=1)[0]
         return line
     return ''
+
+
+# A text, which can hold a `//`, or a comment up to the end of its line.
+TEXT_OR_COMMENT = re.compile(r'("(?:\\.|[^"\\])*")|//.*')
+
+
+def code_of(piece):
+    """The lines of `piece` that hold code, without their `//` comments.
+
+    >>> code_of('// Doc.\\nA :: "http://a"; // after\\n')
+    ['A :: "http://a";']
+    """
+    lines = (TEXT_OR_COMMENT.sub(lambda found: found.group(1) or '', line).rstrip() for line in piece.splitlines())
+    return [line for line in lines if line]
+
+
+def with_shared_comments(found):
+    """`found`, the piece each system has of one declaration, where a piece without a comment is replaced by the one
+    the other systems have of the same code with theirs, when they agree on it.
+
+    The comments of an Apple SDK's headers are left out of its reading, so they come from the others' headers.
+    """
+    documented = {}
+    for piece in found.values():
+        if piece is not None and '//' in piece and code_of(piece) != [line for line in piece.splitlines() if line]:
+            documented.setdefault(tuple(code_of(piece)), set()).add(piece)
+
+    def shared(piece):
+        texts = documented.get(tuple(line for line in piece.splitlines() if line), ())
+        return next(iter(texts)) if len(texts) == 1 else piece
+
+    return {system: piece and shared(piece) for system, piece in found.items()}
 
 
 def slots(pieces_by_system, order):
@@ -148,24 +179,23 @@ def slots(pieces_by_system, order):
         place(later)
     for key in sequences[order[0]]:
         place(key)
-    return [(key, {system: keyed.get((system, key)) for system in order}) for key in result]
+    return [(key, with_shared_comments({system: keyed.get((system, key)) for system in order})) for key in result]
 
 
 def merge(texts, order=None, conditions=JAI_CONDITIONS):
     """The declarations `texts` (system to text) share, once, with each difference in an `#if OS == .X` block.
 
-    A declaration is the same on two systems only when its whole text is the same. What every system declares alike
+    A declaration is the same on two systems only when its whole text is the same, or when one has no comments and is
+    otherwise the same (`with_shared_comments`). What every system declares alike
     is written once, where the first system has it. The declarations that differ, or that only some systems have, are
     written in one block for each way the systems split between their texts, in the place of the first of them and in
-    the order they have there: a declaration never leaves its scope. C source (`C_CONDITIONS`) keeps its order, so a
-    block there holds only declarations that sit side by side.
+    the order they have there: a declaration never leaves its scope.
 
     >>> merge({'x64': 'A :: 1;\\nB :: 2;\\n', 'x86': 'A :: 1;\\nB :: 3;\\n'}, ['x64', 'x86'], {'x64': 'CPU == .X64', 'x86': 'CPU == .X86'})
     'A :: 1;\\n#if CPU == .X64 {\\n    B :: 2;\\n} else {\\n    B :: 3;\\n}\\n'
     """
     order = order or sorted(texts)
     declarations = slots({system: pieces(texts[system]) for system in order}, order)
-    movable = conditions is not C_CONDITIONS
     items = []
     chains = {}
     for (scope, name, _), found in declarations:
@@ -181,7 +211,7 @@ def merge(texts, order=None, conditions=JAI_CONDITIONS):
             continue
         # The ways the systems split between texts: the systems that have the same text are one group.
         shape = frozenset(frozenset(systems) for systems in distinct.values())
-        if movable and not name.startswith('#scope_'):
+        if not name.startswith('#scope_'):
             if (scope, shape) not in chains:
                 chains[(scope, shape)] = [found]
                 items.append(chains[(scope, shape)])

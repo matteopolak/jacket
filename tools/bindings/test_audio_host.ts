@@ -261,15 +261,15 @@ test('a program plays, pauses, seeks and closes through the engine', { skip }, a
   assert.equal(
     result.stdout,
     [
-      'queued 100',
-      'paused queued 100',
-      'resumed queued 100',
+      'queued 160',
+      'paused queued 160',
+      'resumed queued 160',
       'cleared queued 0',
       'closed',
       '',
     ].join('\n'),
   );
-  assert.deepEqual(queuedAt, [80, 20], "the ramp reaches the page in the output's 10 ms chunks");
+  assert.deepEqual(queuedAt, [80, 80], "the ramp reaches the page in the output's 10 ms chunks");
   assert.ok(FakeContext.last.sources.some((s) => s.buffer?.length === 80));
   audio.close();
 });

@@ -64,23 +64,6 @@ class Merge(unittest.TestCase):
         self.assertEqual(merged, head + '#if OS == .WINDOWS {\n    #assert(size_of(B) == 4);\n} else {\n'
                          '    #assert(size_of(B) == 8);\n}\n\n#assert(size_of(C) == 4);\n')
 
-    def test_c_source_is_selected_with_the_preprocessor(self):
-        merged = merge_systems.merge({
-            'linux': 'int a(void);\nint b(void);\n',
-            'macos': 'int a(void);\nint b(void);\n',
-            'windows': 'int a(void);\nint c(void);\n',
-        }, conditions=merge_systems.C_CONDITIONS)
-        self.assertEqual(merged, 'int a(void);\n#if defined(_WIN32)\nint c(void);\n#else\nint b(void);\n#endif\n')
-
-    def test_a_c_branch_for_no_system_is_a_negated_condition(self):
-        merged = merge_systems.merge({
-            'linux': 'int a(void);\nint b(void);\n',
-            'macos': 'int a(void);\nint b(void);\n',
-            'windows': 'int a(void);\n',
-        }, conditions=merge_systems.C_CONDITIONS)
-        self.assertEqual(merged, 'int a(void);\n#if !(defined(_WIN32))\nint b(void);\n#endif\n')
-
-
 CPUS = {'x64': 'CPU == .X64', 'arm64': 'CPU == .ARM64', 'x86': 'ARCHITECTURE == .X86'}
 
 
@@ -212,6 +195,23 @@ class Fold(unittest.TestCase):
         merged, _ = merge_systems.fold(produced, self.classify, ['x64', 'arm64'], CPUS)
         self.assertEqual(merged['d.jai'], 'A :: 1;\n')
         self.assertEqual(resolve(merged['e.jai'], 'arm64'), ['B :: 2;'])
+
+
+    def test_a_declaration_one_system_has_no_comments_for_is_written_once_with_those_of_the_others(self):
+        # The comments of an Apple SDK's headers are left out, so the macOS reading of a shared declaration has none.
+        plain = 'URL :: "http://a";\n\nB :: struct {\n    x: s32;\n    y: s32;\n}\n'
+        documented = '// The site.\nURL :: "http://a";\n\n// B\nB :: struct {\n    // First.\n    x: s32;\n    y: s32; // second\n}\n'
+        self.assertEqual(merge_systems.merge({'macos': plain, 'linux': documented, 'windows': documented}), documented)
+
+    def test_a_text_that_looks_like_a_comment_is_part_of_the_declaration(self):
+        merged = merge_systems.merge({'macos': 'URL :: "http:";\n', 'linux': 'URL :: "http://a";\n'})
+        self.assertIn('"http:"', merged)
+        self.assertIn('"http://a"', merged)
+
+    def test_two_different_comments_stay_with_their_systems(self):
+        merged = merge_systems.merge({'macos': '// One.\nA :: 1;\n', 'linux': '// Two.\nA :: 1;\n'})
+        self.assertIn('// One.', merged)
+        self.assertIn('// Two.', merged)
 
 
 if __name__ == '__main__':

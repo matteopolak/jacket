@@ -2,28 +2,6 @@
   "format": 2,
   "description": "Every upstream source the repository pins, and the native libraries built from them. A source holds its repository and revision, the archive (url, sha256, root) or the files (a sha256 each) it is read from, the license files it ships, and how to find its newest release: `latest`, or `why` it has none. `url` and `root` may use {revision} and {version} (the revision cut by `version`). `libraries` are the recipes tools/native_libs/build_native_libs.py builds. Read it through tools/toolkit/upstream.py. Docs: docs/maintainers/tools/native-bindings.md#header-sources.",
   "sources": {
-    "sdl3": {
-      "repository": "libsdl-org/SDL",
-      "revision": "release-3.4.22",
-      "version": "^release-(.+)$",
-      "archive": {
-        "url": "https://github.com/libsdl-org/SDL/releases/download/{revision}/SDL3-{version}.tar.gz",
-        "sha256": "60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427",
-        "root": "SDL3-{version}"
-      },
-      "license": [
-        "LICENSE.txt",
-        {"file": "src/hidapi/LICENSE.txt", "as": "hidapi-LICENSE.txt"},
-        "src/hidapi/LICENSE-bsd.txt",
-        "src/hidapi/LICENSE-orig.txt",
-        "src/hidapi/LICENSE-gpl3.txt",
-        {"file": "src/video/yuv2rgb/LICENSE", "as": "yuv2rgb-LICENSE.txt"}
-      ],
-      "latest": {
-        "git": "https://github.com/libsdl-org/SDL.git",
-        "tag": "^release-3\\.\\d+\\.\\d+$"
-      }
-    },
     "sdl2-runtime-headers": {
       "repository": "libsdl-org/sdl2-compat",
       "revision": "release-2.32.76",
@@ -88,6 +66,18 @@
         "head": true
       }
     },
+    "pl_mpeg": {
+      "repository": "phoboslab/pl_mpeg",
+      "revision": "c871f2be022ece7ef4f64230b4fb8e1fb9eb6023",
+      "files": {
+        "pl_mpeg.h": "3a8cb30c83c2a1147719c30fe0c8b93da2987aa43140077c575b39aaa75fc2c9"
+      },
+      "license": [{"file": "pl_mpeg.h", "head": 4, "as": "LICENSE.txt"}],
+      "latest": {
+        "git": "https://github.com/phoboslab/pl_mpeg.git",
+        "head": true
+      }
+    },
     "meshoptimizer": {
       "repository": "zeux/meshoptimizer",
       "revision": "67a14bf4845963b35b67f857234ab3baf62260d9",
@@ -129,26 +119,28 @@
     },
     "mojoshader": {
       "repository": "icculus/mojoshader",
-      "revision": "cf2661bcb55d9a8732e86f79922592d7efdf5383",
+      "revision": "d4b40d87737d770fd62f256f9e718a65d223504f",
       "archive": {
         "url": "https://github.com/icculus/mojoshader/archive/{revision}.tar.gz",
-        "sha256": "a8ae7c9a7ec09e855b46b80f6dcddd65a94bb09188a53a1500fbd0381423c729",
+        "sha256": "5208f406f2863fead3e976d55ffbd8280d5213f960cdec17c13c8496f913596a",
         "root": "mojoshader-{revision}"
       },
       "files": {
-        "mojoshader.h": "f4f658f0aa37c9ffebf777952d4b17a47da56a91eb00d228deb568e6835dd253",
-        "LICENSE.txt": "5ed333fa2c0bcfa3e593b69545998426cdf5ba3d100892b1387206e0565dae27"
+        "mojoshader.h": "35c9b65e6b36dc8cc2749ce90aab1c1ef51c150f3f06692dbf97fadad8fcc022",
+        "LICENSE.txt": "a783cf2a552bacda09ff62961a1aa6c947cd26d4c6657446873c8e9d04303b85"
       },
       "license": ["LICENSE.txt"],
-      "latest": null,
-      "why": "held: newer revisions drop the shader compiler, preprocessor and assembler that the module's tests and its native library are built from"
+      "latest": {
+        "git": "https://github.com/icculus/mojoshader.git",
+        "head": true
+      }
     },
     "freetype": {
       "repository": "freetype/freetype",
-      "revision": "28c9638df3886c45ef9ff59c2d2179d627c0301d",
+      "revision": "d23519ac7554609760987cd1731b19795758fb82",
       "archive": {
         "url": "https://github.com/freetype/freetype/archive/{revision}.tar.gz",
-        "sha256": "849b07d8cf06a29165c2100f674e8328685c9ff7db32608ce90043572e2ad563",
+        "sha256": "c4a71df21762a6d20ba27f29d0960608ae305d45d852f7ca3fb772482d3d13f2",
         "root": "freetype-{revision}"
       },
       "license": ["LICENSE.TXT", "docs/FTL.TXT"],
@@ -171,30 +163,16 @@
         "tag": "^\\d+\\.\\d+\\.\\d+$"
       }
     },
-    "raylib": {
-      "repository": "raysan5/raylib",
-      "revision": "6.2",
-      "archive": {
-        "url": "https://github.com/raysan5/raylib/archive/refs/tags/{revision}.tar.gz",
-        "sha256": "df7a13129b1bec9e73a6962efff170beba310ee6eab8f94cd000b7316b4db5ee",
-        "root": "raylib-{revision}"
-      },
-      "license": ["LICENSE"],
-      "latest": {
-        "git": "https://github.com/raysan5/raylib.git",
-        "tag": "^\\d+\\.\\d+(\\.\\d+)?$"
-      }
-    },
     "imgui": {
       "repository": "ocornut/imgui",
-      "revision": "23d6ea12104aa5e08583ff18841b27f7a545a328",
+      "revision": "0774d9816289a6e1dbf635b4f246a4fd3376b52f",
       "archive": {
         "url": "https://github.com/ocornut/imgui/archive/{revision}.tar.gz",
-        "sha256": "56a4636fb508908b88ac3d068d6244f6d6c4d3027b1711376f322aabff2f3008",
+        "sha256": "7f3b17f76c0238135675c8287163429a2448e50e4ca72b53e791395454520787",
         "root": "imgui-{revision}"
       },
       "files": {
-        "imgui.h": "9bcf42f243bb022662863a551b3c81c508ac0b86dd44163028bfb9f165226d72"
+        "imgui.h": "da828e86453c7dc54cd9b681b6cef6450727e039d80ee70d75dc481c4314273d"
       },
       "license": ["LICENSE.txt"],
       "latest": {
@@ -214,26 +192,26 @@
       "latest": null,
       "why": "held: the SDK's reviewed patches in stdlib/internal/bindings/rpmalloc-heaps are written against this revision and do not apply to newer ones"
     },
-    "curl": {
-      "repository": "curl/curl",
-      "revision": "curl-8_24_0",
-      "archive": {
-        "url": "https://codeload.github.com/curl/curl/tar.gz/{revision}",
-        "sha256": "889729e3d720d3d50aecc11a7f28ad9a84d7eb32fa548e78f212640ac47f4932",
-        "root": "curl-{revision}"
+    "rpmalloc2": {
+      "repository": "mjansson/rpmalloc",
+      "revision": "beef233c176b235587c0145f765e4316e5ca60d1",
+      "files": {
+        "rpmalloc/rpmalloc.c": "5adf196dc8114ff35bf544134816bcf5cce8b404baff06036f4b489e69b17574",
+        "rpmalloc/rpmalloc.h": "a41a4ed1411b5b7a638b3a43ed2f96a503f629866e20ab766d8751d146d4331d",
+        "rpmalloc/malloc.c": "dfa7f6918a8a33038ee88e357f927035a955d6220f39e645f7a67adc4e3bccf3",
+        "LICENSE": "0100518799526908a06f4ba93b97a438362b589124c0081ba57dd4bfd7998a84"
       },
-      "latest": {
-        "git": "https://github.com/curl/curl.git",
-        "tag": "^curl-\\d+_\\d+_\\d+$"
-      }
+      "license": ["LICENSE"],
+      "latest": null,
+      "why": "held: release 2.0.1; tools/bindings/recipes/rpmalloc2/first-class-heaps.patch is written against it"
     },
     "vulkan_headers": {
       "repository": "KhronosGroup/Vulkan-Headers",
-      "revision": "v1.4.371",
+      "revision": "v1.4.372",
       "version": "^v(.+)$",
       "archive": {
         "url": "https://codeload.github.com/KhronosGroup/Vulkan-Headers/tar.gz/{revision}",
-        "sha256": "8f420e53af977e012041f73eb30015bdde48445bfa5661a640ba2e977d091c20",
+        "sha256": "836b7b577972bbc7b263a0f42471dae3763f73b1c9936c07995abf53daaaa182",
         "root": "Vulkan-Headers-{version}"
       },
       "latest": {
@@ -346,11 +324,11 @@
     },
     "win32metadata": {
       "repository": "microsoft/win32metadata",
-      "revision": "v71.0.45-preview",
+      "revision": "v71.0.60-preview",
       "version": "^v(.+)$",
       "archive": {
         "url": "https://github.com/microsoft/win32metadata/releases/download/{revision}/Microsoft.Windows.SDK.Win32Metadata.{version}.nupkg",
-        "sha256": "a41c366df498425d7e0eb0a49f26817f905fc920a81263775375da2dd099e0ca"
+        "sha256": "854379a821907dc77e94338ddbab364848c9ff5f3a7f9231dff7e670550cdb82"
       },
       "winmd": "Windows.Win32.winmd",
       "usage": "Which parameters of each Windows function the metadata marks optional; the Windows bindings default the trailing ones to null. The file is read, never bound",
@@ -482,6 +460,33 @@
       "latest": null,
       "why": "manual: Google publishes the NDK on its download page, with no tag to read"
     },
+    "linux_io_uring": {
+      "repository": "torvalds/linux",
+      "revision": "v7.0",
+      "files": {
+        "include/uapi/linux/io_uring.h": "dd09db3c165c95d24cd1cf0229b94ea9ab06e0764e7c67e0b047148d053f5e36"
+      },
+      "usage": "The kernel's io_uring interface, which Extensions/Io_Uring is generated from; (GPL-2.0 WITH Linux-syscall-note) OR MIT, as the file says. The headers it includes come from debian_sysroot",
+      "latest": {
+        "git": "https://github.com/torvalds/linux.git",
+        "tag": "^v\\d+\\.\\d+$"
+      }
+    },
+    "wasi_sysroot": {
+      "repository": "WebAssembly/wasi-sdk",
+      "revision": "wasi-sdk-27",
+      "version": "^wasi-sdk-(.+)$",
+      "archive": {
+        "url": "https://github.com/WebAssembly/wasi-sdk/releases/download/{revision}/wasi-sysroot-{version}.0.tar.gz",
+        "sha256": "7110ac48f5d0b1f6ab67d57aecf52450540dddd790cafdc45f0fdfb429bdab84",
+        "root": "wasi-sysroot-{version}.0"
+      },
+      "usage": "The wasi-libc headers for wasm32-wasip1, which the WASI C library bindings are generated from; only include/ is read. wasi-libc is under the Apache License 2.0, with or without the LLVM exception, or MIT (its LICENSE); the archive ships no license file",
+      "latest": {
+        "git": "https://github.com/WebAssembly/wasi-sdk.git",
+        "tag": "^wasi-sdk-\\d+$"
+      }
+    },
     "nsight_aftermath": {
       "repository": "NVIDIA Nsight Aftermath SDK",
       "revision": "2026.3.0.26197 (Windows), 2026.3.1.26217 (Linux)",
@@ -550,6 +555,7 @@
         "root": "SDL2-2.32.10"
       },
       "license": ["LICENSE.txt"],
+      "built-from": "sdl2-source",
       "why": "held: the official SDL2 archive for Windows that SDL is linked from"
     },
     "sdl2-mingw": {
@@ -561,7 +567,25 @@
         "root": "SDL2-2.32.10"
       },
       "license": ["LICENSE.txt"],
+      "built-from": "sdl2-source",
       "why": "held: the official SDL2 archive for MinGW that SDL is linked from"
+    },
+    "sdl2-source": {
+      "repository": "libsdl-org/SDL",
+      "revision": "release-2.32.10",
+      "version": "^release-(.+)$",
+      "archive": {
+        "url": "https://github.com/libsdl-org/SDL/releases/download/{revision}/SDL2-{version}.tar.gz",
+        "sha256": "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165",
+        "root": "SDL2-{version}"
+      },
+      "license": [
+        {"file": "src/hidapi/LICENSE.txt", "as": "hidapi-LICENSE.txt"},
+        {"file": "src/hidapi/LICENSE-bsd.txt", "as": "hidapi-LICENSE-bsd.txt"},
+        {"file": "src/video/yuv2rgb/LICENSE", "as": "yuv2rgb-LICENSE.txt"}
+      ],
+      "recipe": "sdl2",
+      "why": "held: the source of the official SDL2 archives, read for the licences and notices of what they contain"
     },
     "sdl2-headers": {
       "repository": "libsdl-org/SDL",
@@ -621,11 +645,6 @@
     }
   },
   "libraries": {
-    "SDL3": {
-      "source": "sdl3",
-      "builder": "sdl3",
-      "except": ["windows-x64-mingw", "windows-arm64-mingw"]
-    },
     "SDL2": {
       "prebuilt": {
         "windows-x64": {
@@ -660,6 +679,10 @@
       "source": "stb",
       "code": "#include \"stb_vorbis.c\"\n"
     },
+    "pl_mpeg": {
+      "source": "pl_mpeg",
+      "code": "#include <stddef.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#define PL_MPEG_IMPLEMENTATION\n#include \"pl_mpeg.h\"\n"
+    },
     "xxhash070": {
       "source": "xxhash070",
       "include": ["."],
@@ -673,7 +696,7 @@
     "mbedtls": {
       "source": "mbedtls",
       "include": ["include", "library"],
-      "local": "tools/native_libs/mbedtls",
+      "local": "tools/bindings/recipes/mbedtls",
       "local_units": ["jai_mbedtls.c"],
       "defines": ["MBEDTLS_USER_CONFIG_FILE=\"jai_mbedtls_config.h\""],
       "units": [
@@ -832,26 +855,18 @@
       "defines": [
         "MOJOSHADER_NO_VERSION_INCLUDE",
         "MOJOSHADER_EFFECT_SUPPORT",
-        "MOJOSHADER_CHANGESET=\"git-cf2661bc\"",
+        "MOJOSHADER_CHANGESET=\"git-d4b40d87\"",
         "SUPPORT_PROFILE_HLSL=0",
         "SUPPORT_PROFILE_METAL=0",
         "SUPPORT_PROFILE_SPIRV=0",
         "SUPPORT_PROFILE_GLSPIRV=0"
       ],
-      "lemon": {
-        "program": "misc/lemon.c",
-        "template": "misc/lempar.c",
-        "grammar": "mojoshader_parser_hlsl.lemon"
-      },
       "units": [
         "mojoshader.c",
         "mojoshader_common.c",
         "mojoshader_opengl.c",
         "mojoshader_effects.c",
-        "mojoshader_compiler.c",
-        "mojoshader_preprocessor.c",
-        "mojoshader_lexer.c",
-        "mojoshader_assembler.c",
+        "mojoshader_d3d11.c",
         "profiles/mojoshader_profile_arb1.c",
         "profiles/mojoshader_profile_bytecode.c",
         "profiles/mojoshader_profile_common.c",
@@ -860,44 +875,6 @@
         "profiles/mojoshader_profile_hlsl.c",
         "profiles/mojoshader_profile_metal.c",
         "profiles/mojoshader_profile_spirv.c"
-      ]
-    },
-    "raylib": {
-      "source": "raylib",
-      "platforms": ["macos", "linux", "windows"],
-      "except": ["windows-x64-mingw", "windows-arm64-mingw"],
-      "include": ["src", "src/external/glfw/include"],
-      "defines": ["PLATFORM_DESKTOP", "GRAPHICS_API_OPENGL_33"],
-      "unit_cflags": {
-        "src/rglfw.c": {
-          "macos": ["-x", "objective-c"],
-          "linux": ["-D_GLFW_X11"]
-        }
-      },
-      "link": {
-        "macos": [
-          "-framework",
-          "Cocoa",
-          "-framework",
-          "IOKit",
-          "-framework",
-          "CoreFoundation",
-          "-framework",
-          "CoreVideo",
-          "-framework",
-          "QuartzCore"
-        ],
-        "linux": ["-ldl", "-lpthread"],
-        "windows": ["-luser32", "-lgdi32", "-lwinmm", "-lshell32"]
-      },
-      "units": [
-        "src/rcore.c",
-        "src/rshapes.c",
-        "src/rtextures.c",
-        "src/rtext.c",
-        "src/rmodels.c",
-        "src/raudio.c",
-        "src/rglfw.c"
       ]
     },
     "mimalloc": {
@@ -911,6 +888,18 @@
       "platforms": ["macos", "linux", "windows"],
       "except": ["windows-x64-mingw", "windows-arm64-mingw"],
       "builder": "rpmalloc"
+    },
+    "rpmalloc2": {
+      "source": "rpmalloc2",
+      "platforms": ["macos", "linux", "windows"],
+      "except": ["windows-x64-mingw", "windows-arm64-mingw", "linux-x86", "linux-arm", "linux-s390x", "linux-ppc64"],
+      "local": "tools/bindings/recipes/rpmalloc2",
+      "units": ["rpmalloc/rpmalloc.c"],
+      "defines": ["RPMALLOC_FIRST_CLASS_HEAPS=1", "ENABLE_OVERRIDE=0", "ENABLE_STATISTICS=1"],
+      "cflags": ["-include", "symbols.h"],
+      "link": {
+        "windows": ["-ladvapi32"]
+      }
     },
     "binding_callback_context": {
       "source": "repo",
@@ -1020,10 +1009,53 @@
       ]
     }
   },
+  "repo_headers": {
+    "jai_wasm_host": {
+      "source": "repo",
+      "local": "stdlib/internal/bindings/wasm-host",
+      "note": "The host imports of a WebAssembly program, which crates/jai-wasm/js implements."
+    },
+    "portable_watch": {
+      "source": "repo",
+      "local": "stdlib/internal/watching/native",
+      "note": "Headers of C code the repository builds elsewhere: `File_Watcher` binds watch.h, and tools/portable/build_portable.py builds watch.c."
+    },
+    "developer_debug": {
+      "source": "repo",
+      "local": "stdlib/Debug/debug-native",
+      "note": "`Debug` binds debug.h; tools/developer_checks/build_developer_debug.py builds the library."
+    },
+    "developer_check": {
+      "source": "repo",
+      "local": "stdlib/Check/check-native",
+      "note": "`Check` binds check.h; tools/developer_checks/build_developer_check.py builds the library."
+    },
+    "crash_native": {
+      "source": "repo",
+      "local": "stdlib/internal/runtime/crash-native",
+      "note": "The crash handlers bind crash.h and crash-windows.h."
+    },
+    "developer_tools": {
+      "source": "repo",
+      "local": "stdlib/internal/developer-tools",
+      "note": "`Bindings_Generator` binds generator-platform.h; tools/developer_checks/build_generator_platform.py builds the library."
+    }
+  },
   "host": {
+    "ios_sdk": {
+      "minimum_version": "18.5",
+      "headers_sha256": "7fe96eff046f5588cf74fc654cca2cbb0b0194c44a198c19f49614dcd3e2e064",
+      "note": "The iPhoneOS SDK of the Xcode pinned in `.github/pins.json`, found with `xcrun --sdk iphoneos --show-sdk-path` and pinned as `macos_sdk` is. `IOS_Symbols` reads it, so only a Mac regenerates it; the `bindings-macos` CI job does so on the pinned Xcode. `minimum_version` is that SDK's version, and the headers are read for iOS at it."
+    },
+    "ios_simulator_sdk": {
+      "minimum_version": "18.5",
+      "headers_sha256": "223594920d1e342786fcfa5f93626d6a6285fa0763bebbbe4ad97beb69e7f0b9",
+      "note": "The iPhoneSimulator SDK of the Xcode pinned in `.github/pins.json`, found with `xcrun --sdk iphonesimulator --show-sdk-path` and pinned as `ios_sdk` is. `POSIX_ios` reads it for the Intel simulator, whose headers the iPhoneOS SDK lacks."
+    },
     "macos_sdk": {
       "minimum_version": "15.5",
-      "note": "The macOS SDK of the Xcode pinned in `.github/pins.json`, found with `xcrun --show-sdk-path`: it is not downloaded, and any other version stops the generator. `macOS`, `Metal`, `POSIX` and SDL3 read it, so only a Mac regenerates them; the `bindings-macos` CI job does so on the pinned Xcode. `minimum_version` is that SDK's version, and the headers are read for macOS at it, so the deployment target the output records is this one and not the version of the Mac that generates."
+      "headers_sha256": "670424fe70f131d16ae74d217baa943b65dd8f9101849cd8c48f19b9c6c03b5e",
+      "note": "The macOS SDK of the Xcode pinned in `.github/pins.json`, found with `xcrun --show-sdk-path`: it is not downloaded, and any other version, or the same version with other headers (`headers_sha256`, from `cd tools && python3 -m toolkit.xcode digest`), stops the generator. `macOS`, `POSIX` and SDL3 read it, so only a Mac regenerates them; the `bindings-macos` CI job does so on the pinned Xcode. `minimum_version` is that SDK's version, and the headers are read for macOS at it, so the deployment target the output records is this one and not the version of the Mac that generates."
     }
   }
 }

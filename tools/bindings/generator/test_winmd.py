@@ -78,7 +78,7 @@ class Libraries(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             common = Path(folder) / 'mingw-w64-crt/lib-common'
             common.mkdir(parents=True)
-            (common / 'user32.def.in').write_text('LIBRARY "USER32.dll"\nEXPORTS\nCreateMenu\nF64(SetWindowLongPtrW)\nF_X64(GetClassLongPtrW)\n')
+            (common / 'user32.def.in').write_text('LIBRARY "USER32.dll"\nEXPORTS\nCreateMenu\nF64(SetWindowLongPtrW)\nF_X64(GetClassLongPtrW)\n', encoding="utf-8")
             found = generate.windows_libraries(Path(folder)).splitlines()
         self.assertIn('SetWindowLongPtrW user32 user32', found)
         self.assertIn('GetClassLongPtrW user32 user32', found)
@@ -101,7 +101,7 @@ class ParameterNames(unittest.TestCase):
     def reject(self, entries):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'table.json'
-            path.write_text(json.dumps(entries))
+            path.write_text(json.dumps(entries), encoding="utf-8")
             with self.assertRaises(ValueError):
                 windows_parameters.load(path)
 

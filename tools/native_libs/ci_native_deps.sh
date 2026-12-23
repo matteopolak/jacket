@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Native helper libraries the CI jobs build before running Jai programs. Usage:
-#   ci_native_deps.sh developer   the Debug, bindings and generator helpers
+#   ci_native_deps.sh developer   the Debug, Check, bindings and generator helpers
 #   ci_native_deps.sh clipboard   Linux: the stdlib's native libraries plus the clipboard provider
 #   ci_native_deps.sh full        everything the stdlib runtime and sanitizer jobs link
 #   ci_native_deps.sh wasm        the libraries wasm programs link
@@ -48,6 +48,7 @@ developer() {
   TMPDIR="${RUNNER_TEMP:-${TMPDIR:-/tmp}}" PYTHONDONTWRITEBYTECODE=1 python3 tools/run_tests.py -p test_conda_sdk_notices.py -v
   python3 tools/developer_checks/build_developer_bindings.py
   python3 tools/developer_checks/build_developer_debug.py
+  python3 tools/developer_checks/build_developer_check.py
   python3 tools/developer_checks/build_generator_platform.py --output-dir stdlib/internal/developer-tools
 }
 

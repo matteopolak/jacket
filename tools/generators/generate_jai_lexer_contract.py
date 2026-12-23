@@ -12,6 +12,10 @@ lexer's internals.
 
 import re
 
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from generators.jai_codegen import emit_generated, generator_parser
 from toolkit.repo import ROOT
 
@@ -71,7 +75,7 @@ def punctuation():
     """(spelling, Token_Type name) of every named punctuation token, longest first within a first byte."""
     entries = []
     unmapped = set(PUNCT_NAMES)
-    for text, variant in re.findall(r'\("([^"]+)",\s*P::(\w+)\)', PUNCT_SOURCE.read_text()):
+    for text, variant in re.findall(r'\("([^"]+)",\s*P::(\w+)\)', PUNCT_SOURCE.read_text(encoding="utf-8")):
         if len(text) == 1:
             continue
         unmapped.discard(variant)
@@ -87,7 +91,7 @@ def punctuation():
 def keywords():
     """The reserved words that become `KEYWORD_*` token types, in table order."""
     pattern = r'name: "(\w+)",\s*class: WordClass::(\w+),\s*reserved: true'
-    return [name for name, word_class in re.findall(pattern, LEXICON_SOURCE.read_text()) if word_class != "Intrinsic"]
+    return [name for name, word_class in re.findall(pattern, LEXICON_SOURCE.read_text(encoding="utf-8")) if word_class != "Intrinsic"]
 
 
 def enum_members(puncts, words):
@@ -102,10 +106,10 @@ def enum_members(puncts, words):
 
 def public_module(puncts, words):
     members = enum_members(puncts, words)
-    return f"""// A lexer for Jai source text: the tokens a metaprogram can read, one at a time, with a few tokens of lookahead.
+    return f"""// A lexer for Jai source text: the tokens a metaprogram can read, one at a time, each seen before it is taken.
 //
 // Point a [Lexer] at text with [set_input_from_string] or [set_input_from_file], look at the next token with
-// [peek_next_token] or `token_ahead`, and move on with [eat_token]. A problem in the text is printed to standard error and
+// [peek_next_token], and move on with [eat_token]. A problem in the text is printed to standard error and
 // sets `reported_error`; lexing carries on.
 //
 // ```jai
@@ -194,7 +198,8 @@ Lexer :: struct {{
     current_character_index: s32 = 1;
     current_external_file_error_report_line_number: s32 = 1;
 
-    tokens: [TOKEN_WINDOW] Token;
+    // The tokens read ahead, and the one eaten last.
+    tokens: [TOKEN_WINDOW + 1] Token;
     token_array_cursor: s32;
     num_incoming_tokens: s32;
     eof_token: Token;

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from binding_providers.config import RPMALLOC_SDK_BUILD_OPTIONS
 
-SUPPORTED = json.loads(Path(__file__).with_name("ci-rpmalloc-profiles.json").read_text())["sdk_profiles"]
+SUPPORTED = json.loads(Path(__file__).with_name("ci-rpmalloc-profiles.json").read_text(encoding="utf-8"))["sdk_profiles"]
 
 _COMBINATIONS = []
 for raw, public_heaps in ((False, True), (True, False), (True, True)):
@@ -175,7 +175,11 @@ def heap_module():
             + (SNAPSHOT_SIGNATURES if p["statistics"] else ())
         )
     )
-    code += '#scope_file\nSDK :: #import "internal/bindings/rpmalloc-sdk"(STATISTICS = STATISTICS, RAW = RAW, PUBLIC_HEAPS = PUBLIC_HEAPS, GLOBAL_CACHE = GLOBAL_CACHE, THREAD_CACHE = THREAD_CACHE, ASSERTS = ASSERTS, VALIDATE_ARGS = VALIDATE_ARGS, ADAPTIVE = ADAPTIVE);\n'
+    code += (
+        "#scope_file\n#if OS == .WINDOWS {\n// Large-page support in the native allocator uses the security API.\n"
+        'link_advapi32 :: #library,system,link_always "advapi32"; @native(external)\n}\n\n'
+    )
+    code += 'Rpmalloc_Sdk :: #import "internal/bindings/rpmalloc-sdk"(STATISTICS = STATISTICS, RAW = RAW, PUBLIC_HEAPS = PUBLIC_HEAPS, GLOBAL_CACHE = GLOBAL_CACHE, THREAD_CACHE = THREAD_CACHE, ASSERTS = ASSERTS, VALIDATE_ARGS = VALIDATE_ARGS, ADAPTIVE = ADAPTIVE);\n'
     return code + select_blocks(lambda p: 'sdk :: #library,system "' + p["sdk"] + '";')
 
 

@@ -34,9 +34,9 @@ enums:
 """
 
 
-BINDINGS = (ROOT / "stdlib/Extensions/WebGPU/generated.jai").read_text()
-WASM_BINDINGS = (ROOT / "stdlib/Extensions/WebGPU/generated_wasm.jai").read_text()
-HOST_TABLES = (ROOT / "crates/jai-wasm/js/webgpu_bindings.generated.mjs").read_text()
+BINDINGS = (ROOT / "stdlib/Extensions/WebGPU/generated.jai").read_text(encoding="utf-8")
+WASM_BINDINGS = (ROOT / "stdlib/Extensions/WebGPU/generated_wasm.jai").read_text(encoding="utf-8")
+HOST_TABLES = (ROOT / "crates/jai-wasm/js/webgpu_bindings.generated.mjs").read_text(encoding="utf-8")
 
 # What the compiler constants are for the targets the browser host reads memory of, by pointer width.
 TARGETS = {

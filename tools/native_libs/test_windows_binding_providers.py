@@ -10,9 +10,10 @@ import build_windows_binding_providers as providers
 class TargetProviders(unittest.TestCase):
     def test_complete_profile_and_counter_inventory(self):
         plan = providers.provider_plan()
-        self.assertEqual(len(plan), 52)
-        self.assertEqual(len({item["name"] for item in plan}), 52)
         names = {item["name"] for item in plan}
+        self.assertEqual(len(names), len(plan))
+        for profile in providers.PROFILES:
+            self.assertLessEqual({profile["sdk"], profile["callbacks"]}, names)
         self.assertTrue(
             {
                 "binding_callback_context",

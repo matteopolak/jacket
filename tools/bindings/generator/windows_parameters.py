@@ -25,7 +25,7 @@ IDENTIFIER = re.compile(r'[A-Za-z_]\w*$')
 def load(path=TABLE):
     """The entries of the table at `path`, checked: each names a function and a parameter, gives a name or a
     default, and cites its sources. Raises `ValueError` naming the first entry that does not."""
-    entries = json.loads(Path(path).read_text())
+    entries = json.loads(Path(path).read_text(encoding="utf-8"))
     seen = set()
     for entry in entries:
         key = (entry.get('function'), entry.get('parameter'))

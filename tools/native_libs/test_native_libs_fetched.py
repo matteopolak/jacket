@@ -29,7 +29,7 @@ class Fetched(unittest.TestCase):
     def download(self, name, plat, target):
         self.downloads.append(name)
         for file in builder.fetched_files(name, plat):
-            (target / file).write_text('downloaded')
+            (target / file).write_text('downloaded', encoding='utf-8')
 
     def test_a_checkout_without_the_download_is_missing_it(self):
         self.assertEqual(builder.missing_fetched('macos-arm64'), ['wgpu_native'])

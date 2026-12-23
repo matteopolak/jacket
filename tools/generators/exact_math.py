@@ -1,4 +1,4 @@
-"""Correctly rounded `sin`, `cos`, `tan`, `atan2` and `power` for generators.
+"""Correctly rounded `sin`, `cos`, `tan`, `atan2`, `power`, `exp`, `exp2`, `cbrt`, `hypot` and `real_power` for generators.
 
 `math.sin` and friends come from the platform's C library, and libraries disagree in the last bit,
 so expected values made with them change between macOS and Linux. These compute in `Decimal` at
@@ -120,3 +120,48 @@ def power(x: float, n: int) -> float:
     """`x` to the whole power `n`, correctly rounded. `x ** n` on a float calls the C library's
     `pow`, which differs between platforms in the last bit."""
     return float(Fraction(x) ** n)
+
+
+def exp(x: float) -> float:
+    """`e` to the power `x`, correctly rounded."""
+    with localcontext() as ctx:
+        ctx.prec = _DIGITS
+        return float(Decimal(x).exp())
+
+
+def exp2(x: float) -> float:
+    """2 to the power `x` (any real), correctly rounded."""
+    with localcontext() as ctx:
+        ctx.prec = _DIGITS
+        return float(Decimal(2) ** Decimal(x))
+
+
+def cbrt(x: float) -> float:
+    """The real cube root of `x`, correctly rounded, with the sign of `x`."""
+    if x == 0:
+        return x
+    with localcontext() as ctx:
+        ctx.prec = _DIGITS
+        root = abs(Decimal(x)) ** (Decimal(1) / 3)
+        return float(root if x > 0 else -root)
+
+
+def hypot(x: float, y: float) -> float:
+    """`sqrt(x*x + y*y)`, correctly rounded (the sum is exact before the root)."""
+    with localcontext() as ctx:
+        ctx.prec = _DIGITS
+        return float((Decimal(x) * Decimal(x) + Decimal(y) * Decimal(y)).sqrt())
+
+
+def real_power(x: float, y: float) -> float:
+    """`x` to the real power `y` for `x > 0` (and any `x` when `y` is a whole number), correctly rounded."""
+    if y == int(y):
+        return power(x, int(y)) if y >= 0 or x != 0 else math_pow_zero(x, y)
+    with localcontext() as ctx:
+        ctx.prec = _DIGITS
+        return float(Decimal(x) ** Decimal(y))
+
+
+def math_pow_zero(x: float, y: float) -> float:
+    """C's `pow(0, negative whole)`: an infinity, the same on every machine."""
+    return float("inf")

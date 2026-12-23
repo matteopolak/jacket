@@ -16,7 +16,7 @@ says who provides it in a note after the `;`:
 `@native(<kind>[,<os>...])`: the kinds are `KINDS`, and the OS names limit the archives a declaration applies to. A name
 that tools/bindings/sources.json builds carries no note. One note per name is enough, and notes of one name must agree.
 The packaging recipes of `fetched`, `runtime` and `packaged` libraries are `RECIPES` below. The check is
-`tools/ci/check_native_libs.py` and the packaging `tools/native_libs/package_native_libs.py` (docs/maintainers/tools/native-libs.md).
+`tools/ci/check_native_libs.py` and the packaging `tools/native_libs/package_native_libs.py` (tools/native_libs/build_native_libs.py).
 """
 
 import re
@@ -113,10 +113,10 @@ def external_note(raw):
 
 
 def bindings(stdlib):
-    """Each library binding of the shipped sources (not `tests/`), by file and line."""
-    for path in sorted(stdlib.rglob("*.jai")):
-        if "tests" in path.relative_to(stdlib).parts:
-            continue
+    """Each library binding of the shipped sources (not `tests/`), by file and line: those of `stdlib` and of the
+    declarations beside it that its modules import (`bindings/any`)."""
+    sources = [path for path in sorted(stdlib.rglob("*.jai")) if "tests" not in path.relative_to(stdlib).parts]
+    for path in sources + sorted((stdlib.parent / "bindings/any").rglob("*.jai")):
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if line.lstrip().startswith("//"):
                 continue

@@ -25,7 +25,7 @@ INTEGER = re.compile(r'[us](8|16|32|64)$')
 def load(path=TABLE):
     """The entries of the table at `path`, checked: each names a record, a new member, an integer type and the member
     it lies over, and cites its sources. Raises `ValueError` naming the first entry that does not."""
-    entries = json.loads(Path(path).read_text())
+    entries = json.loads(Path(path).read_text(encoding="utf-8"))
     seen = set()
     for entry in entries:
         key = (entry.get('record'), entry.get('member'))

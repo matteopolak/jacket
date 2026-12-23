@@ -21,6 +21,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from generators.jai_codegen import generator_parser, write_or_check
 from toolkit.repo import ROOT
 
@@ -452,6 +453,93 @@ def build():
     for d, c in PAIRS:
         r.add("pmovmskb", [f"r{d}", f"x{c}"], f"pmovmskb\t{xm(c)}, {gp('B4', d)}")
 
+    packed = (
+        "Movdqa Paddb Paddw Paddd Paddq Psubb Psubw Psubd Psubq Pmullw Pmuludq Pand Pandn Por Pxor Pcmpeqb Pcmpeqw Pcmpeqd Pcmpgtb Pcmpgtw Pcmpgtd Pminub Pmaxub Pminsw Pmaxsw Punpcklbw Punpcklwd Punpckldq Punpcklqdq Punpckhbw Packuswb Paddusb Addps Addpd Subps Subpd Mulps Mulpd Minps Minpd Maxps Maxpd"
+    ).split()
+    r = method("packed")
+    for i, (d, c) in enumerate(PAIRS * 3):
+        op = packed[i % len(packed)]
+        r.add("packed", [op, f"x{d}", f"x{c}"], f"{op.lower()}\t{xm(c)}, {xm(d)}")
+
+    r = method("packed_imm")
+    for i, (d, c) in enumerate(PAIRS * 2):
+        op = ("Pshufd", "Cmpps", "Cmppd")[i % 3]
+        imm = (0, 8, 39, 245, 255)[i % 5] if op == "Pshufd" else i % 5
+        r.add("packed_imm", [op, f"x{d}", f"x{c}", str(imm)], f"{op.lower()}\t${imm}, {xm(c)}, {xm(d)}")
+
+    r = method("packed_shift")
+    for i, (d, _) in enumerate(PAIRS * 2):
+        op = ("Psllw", "Psrlw", "Psllq", "Psrlq")[i % 4]
+        count = (1, 7, 8, 32, 63)[i % 5]
+        r.add("packed_shift", [op, f"x{d}", str(count)], f"{op.lower()}\t${count}, {xm(d)}")
+
+
+    def ym(n):
+        return f"%ymm{n}"
+
+    r = method("ypacked")
+    for i, (d, c) in enumerate(PAIRS * 3):
+        op = packed[i % len(packed)]
+        text = f"vmovdqa\t{ym(c)}, {ym(d)}" if op == "Movdqa" else f"v{op.lower()}\t{ym(c)}, {ym(d)}, {ym(d)}"
+        # llvm-mc would swap the sources of float `+` and `*` for the shorter prefix, which changes
+        # which NaN's payload the result has.
+        if op in ("Addps", "Addpd", "Mulps", "Mulpd"):
+            text = "{vex3} " + text if d < 8 <= c else text
+        r.add("ypacked", [op, f"x{d}", f"x{c}"], text)
+    for op in ("Addps", "Addpd", "Mulps", "Mulpd"):
+        r.add("ypacked", [op, "x1", "x9"], f"{{vex3}} v{op.lower()}\t{ym(9)}, {ym(1)}, {ym(1)}")
+
+    r = method("ypacked_imm")
+    for i, (d, c) in enumerate(PAIRS * 2):
+        op = ("Pshufd", "Cmpps", "Cmppd")[i % 3]
+        imm = (0, 8, 39, 245, 255)[i % 5] if op == "Pshufd" else i % 5
+        operands = f"{ym(c)}, {ym(d)}" if op == "Pshufd" else f"{ym(c)}, {ym(d)}, {ym(d)}"
+        r.add("ypacked_imm", [op, f"x{d}", f"x{c}", str(imm)], f"v{op.lower()}\t${imm}, {operands}")
+
+    r = method("ypacked_shift")
+    for i, (d, _) in enumerate(PAIRS * 2):
+        op = ("Psllw", "Psrlw", "Psllq", "Psrlq")[i % 4]
+        count = (1, 7, 8, 32, 63)[i % 5]
+        r.add("ypacked_shift", [op, f"x{d}", str(count)], f"v{op.lower()}\t${count}, {ym(d)}, {ym(d)}")
+
+    r = method("ymovdqu_rm")
+    for shape, _, n in shaped(SIZES):
+        call, mt = mem(shape)
+        r.add("ymovdqu_rm", [f"x{n}", call], f"vmovdqu\t{mt}, {ym(n)}")
+
+    r = method("ymovdqu_mr")
+    for shape, _, n in shaped(SIZES):
+        call, mt = mem(shape)
+        r.add("ymovdqu_mr", [call, f"x{n}"], f"vmovdqu\t{ym(n)}, {mt}")
+
+    r = method("ybroadcast")
+    for s, lane in zip(SIZES, "bwdq"):
+        for d, c in PAIRS:
+            r.add("ybroadcast", [s, f"x{d}", f"x{c}"], f"vpbroadcast{lane}\t{xm(c)}, {ym(d)}")
+
+    r = method("ybroadcast16")
+    for shape, _, n in shaped(SIZES):
+        call, mt = mem(shape)
+        r.add("ybroadcast16", [f"x{n}", call], f"vbroadcasti128\t{mt}, {ym(n)}")
+
+    r = method("yshufb")
+    for d, c in PAIRS:
+        r.add("yshufb", [f"x{d}", f"x{c}"], f"vpshufb\t{ym(c)}, {ym(d)}, {ym(d)}")
+
+    r = method("ypmovmskb")
+    for d, c in PAIRS:
+        r.add("ypmovmskb", [f"r{d}", f"x{c}"], f"vpmovmskb\t{ym(c)}, {gp('B4', d)}")
+
+    r = method("vmov_from_gpr")
+    for s, name in (("B4", "vmovd"), ("B8", "vmovq")):
+        for d, c in PAIRS:
+            r.add("vmov_from_gpr", [s, f"x{d}", f"r{c}"], f"{name}\t{gp(s, c)}, {xm(d)}")
+
+    r = method("vzeroupper")
+    # No operands: the rows are the same instruction, to the count every method has.
+    for _ in range(20):
+        r.add("vzeroupper", [], "vzeroupper")
+
     r = method("lock_cmpxchg")
     for shape, s, n in shaped(SIZES):
         call, mt = mem(shape)
@@ -498,20 +586,42 @@ def build():
             for n in range(16):
                 r.add(name, [s, f"r{n}"], f"{name}\t{gp(s, n)}")
 
-    r = method("sha")
-    ops = [("Sha1Nexte", "sha1nexte"), ("Sha1Msg1", "sha1msg1"), ("Sha1Msg2", "sha1msg2"),
-           ("Sha256Rnds2", "sha256rnds2"), ("Sha256Msg1", "sha256msg1"), ("Sha256Msg2", "sha256msg2")]
-    for k, (op, text) in enumerate(ops):
-        for d, c in XPAIRS:
-            if op == "Sha256Rnds2":
-                r.add("sha", [op, f"x{d}", f"x{c}"], f"{text}\t%xmm0, {xm(c)}, {xm(d)}")
-            else:
-                r.add("sha", [op, f"x{d}", f"x{c}"], f"{text}\t{xm(c)}, {xm(d)}")
-    for imm in range(4):
-        for d, c in XPAIRS[:6]:
-            r.add("sha", [f"Sha1Rnds4:{imm}", f"x{d}", f"x{c}"], f"sha1rnds4\t${imm}, {xm(c)}, {xm(d)}")
+    ext_rows(method("ext"))
 
     return out
+
+
+def ext_rows(r):
+    """`Emit::ext`: every operation at every size it has, over registers of both halves."""
+    triples = [(0, 1, 2), (1, 2, 3), (3, 0, 9), (8, 9, 10), (15, 14, 13), (4, 5, 6), (5, 12, 4), (12, 13, 5),
+               (7, 6, 7), (9, 3, 11)]
+
+    def add(op, size, d, a, b, text):
+        r.add("ext", [op, size, f"r{d}", f"r{a}", f"r{b}"], text)
+
+    for d, a, b in triples:
+        for s in ("B2", "B4", "B8"):
+            for op in ("Popcnt", "Lzcnt", "Tzcnt"):
+                add(op, s, d, a, 0, f"{op.lower()}\t{gp(s, a)}, {gp(s, d)}")
+            add("MovbeLoad", s, d, a, 0, f"movbe\t({gp('B8', a)}), {gp(s, d)}")
+            add("MovbeStore", s, d, a, 0, f"movbe\t{gp(s, d)}, ({gp('B8', a)})")
+        for s in ("B4", "B8"):
+            for op in ("Blsr", "Blsi", "Blsmsk"):
+                add(op, s, d, a, 0, f"{op.lower()}\t{gp(s, a)}, {gp(s, d)}")
+            for op in ("Andn", "Pdep", "Pext", "Mulx", "Bextr", "Bzhi", "Shlx", "Shrx", "Sarx"):
+                add(op, s, d, a, b, f"{op.lower()}\t{gp(s, b)}, {gp(s, a)}, {gp(s, d)}")
+            for imm in (0, 1, 31):
+                add(f"Rorx:{imm}", s, d, a, 0, f"rorx\t${imm}, {gp(s, a)}, {gp(s, d)}")
+            for op in ("Adcx", "Adox"):
+                add(op, s, d, a, 0, f"{op.lower()}\t{gp(s, a)}, {gp(s, d)}")
+        for s in ("B1", "B2", "B4", "B8"):
+            acc = "B8" if s == "B8" else "B4"
+            add("Crc32", s, d, a, 0, f"crc32{SUFFIX[s]}\t{gp(s, a)}, {gp(acc, d)}")
+        for op in ("Aesenc", "Aesenclast", "Aesdec", "Aesdeclast", "Aesimc"):
+            add(op, "B4", d, a, 0, f"{op.lower()}\t{xm(a)}, {xm(d)}")
+        for imm in (0, 1, 16, 17, 255):
+            add(f"Aeskeygenassist:{imm}", "B4", d, a, 0, f"aeskeygenassist\t${imm}, {xm(a)}, {xm(d)}")
+            add(f"Pclmulqdq:{imm}", "B4", d, a, 0, f"pclmulqdq\t${imm}, {xm(a)}, {xm(d)}")
 
 
 def parse_fixups(value):
@@ -528,7 +638,7 @@ def parse_fixups(value):
 
 def run_mc(args, text):
     result = subprocess.run([str(LLVM / "llvm-mc"), f"-triple={TRIPLE}", *args], input=text, text=True,
-                            capture_output=True)
+                            capture_output=True, encoding="utf-8")
     if result.returncode != 0:
         raise SystemExit(f"llvm-mc failed:\n{result.stderr}\n{text[:2000]}")
     return result.stdout
@@ -567,9 +677,9 @@ def encode_object(asm):
         obj = Path(tmp) / "row.o"
         text = "".join(line + "\n" for line in asm)
         subprocess.run([str(LLVM / "llvm-mc"), f"-triple={TRIPLE}", "-filetype=obj", "-mc-relax-all", "-o",
-                        str(obj)], input=text, text=True, check=True)
+                        str(obj)], input=text, text=True, check=True, encoding="utf-8")
         dump = subprocess.run([str(LLVM / "llvm-objdump"), "-s", "-j", ".text", str(obj)], text=True,
-                              capture_output=True, check=True).stdout
+                              capture_output=True, check=True, encoding="utf-8").stdout
     data = ""
     for line in dump.splitlines():
         if line.startswith(" ") and line[1:5].strip():

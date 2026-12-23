@@ -15,6 +15,9 @@ import argparse
 import re
 import subprocess
 import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT, cargo_binary, cargo_target_dir, stdlib_env
 
 OUTPUTS = [
@@ -34,14 +37,14 @@ def example(package, name):
     """The stdout of `cargo run --example name` in `package`. Cargo's own messages go to the terminal: a failed build
     (an unwritable target directory, a stale lock file) is otherwise only an exit status."""
     result = subprocess.run(["cargo", "run", "--locked", "-q", "-p", package, "--example", name],
-                            cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True)
+                            cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True, encoding="utf-8")
     return result.stdout
 
 
 def help_text(program, *args):
     """The help `program` prints, trailing blanks stripped and the version left out of a
     `name X.Y.Z: ...` first line, so a release does not make the page stale."""
-    result = subprocess.run([str(cargo_binary(program)), *args], cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True)
+    result = subprocess.run([str(cargo_binary(program)), *args], cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True, encoding="utf-8")
     text = "\n".join(line.rstrip() for line in result.stdout.strip().splitlines())
     return re.sub(r"^([\w-]+) \d[^\s:]*:", r"\1:", text)
 
@@ -148,7 +151,7 @@ def tools_page():
     cargo("build", "--locked", "-q", "-p", "jaic-cli", "-p", "jacket", "-p", "jailint", "-p", "jai-language-server")
     jaic = help_text("jaic", "-help")
     jacket = help_text("jacket", "--help")
-    jaifmt = subprocess.run([str(build_jaifmt()), "--help"], check=True, capture_output=True, text=True).stdout
+    jaifmt = subprocess.run([str(build_jaifmt()), "--help"], check=True, capture_output=True, text=True, encoding="utf-8").stdout
     jaifmt = "\n".join(line.rstrip() for line in jaifmt.strip().splitlines())
     own = [n for n in jacket_commands(jacket) if n not in PASSTHROUGH and n != "help"]
     expected = {"new", "init", "test", "bench", "doc", "config", "toolchain", "dep", "clean", "explain", "migrate", "debugger", "completions", "version", "upgrade"}
@@ -184,7 +187,7 @@ def tools_page():
         sub("toolchain", 5),
         "### Creating a project\n",
         "`jacket new` makes a directory with a `jacket.toml` and a `main.jai`; `jacket init` does the "
-        "same in the current directory.\n",
+        "same in the current directory. Both start a git repository unless the folder is already in one.\n",
         "#### jacket new\n", sub("new", 5),
         "#### jacket init\n", sub("init", 5),
         "## Checking\n",
@@ -264,11 +267,11 @@ def main():
     for rel, text in render().items():
         path = ROOT / rel
         if args.check:
-            if not path.is_file() or path.read_text() != text:
+            if not path.is_file() or path.read_text(encoding="utf-8") != text:
                 stale.append(rel)
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text)
+            path.write_text(text, encoding="utf-8")
     if stale:
         print("stale generated files: " + ", ".join(stale), file=sys.stderr)
         return 1

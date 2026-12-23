@@ -17,7 +17,7 @@ def table(parameters=(), names=()):
 def load_table(content):
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / 'table.json'
-        path.write_text(json.dumps(content))
+        path.write_text(json.dumps(content), encoding="utf-8")
         return windows_types.load(path)
 
 

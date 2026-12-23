@@ -13,6 +13,7 @@ import re
 import struct
 import subprocess
 import sys
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.hashing import sha256_bytes, sha256_file
 from toolkit.repo import ROOT
 
@@ -158,7 +159,7 @@ def main():
     if args.metadata_only:
         if not args.import_library:
             parser.error("--metadata-only requires an actual --import-library")
-        args.report.write_text(json.dumps(report, indent=2) + "\n")
+        args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         print(args.report)
         return 0
     if os.name != "nt" or not args.jaic or not args.stdlib:
@@ -175,7 +176,7 @@ def main():
     env = dict(
         os.environ, JAIC_STDLIB=str(args.stdlib.resolve()), TMPDIR=str(work.resolve())
     )
-    args.report.write_text(json.dumps(report, indent=2) + "\n")
+    args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
     def execute(name, mode, command, timeout):
         try:
@@ -185,7 +186,7 @@ def main():
                 cwd=ROOT,
                 capture_output=True,
                 text=True,
-                timeout=timeout,
+                timeout=timeout, encoding="utf-8",
             )
             row = dict(
                 case=name,
@@ -202,7 +203,7 @@ def main():
         report["commands"].append(row)
         if not row["passed"]:
             print(f"{name} {mode} failed: {json.dumps(row, indent=2)}", file=sys.stderr)
-        args.report.write_text(json.dumps(report, indent=2) + "\n")
+        args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         return row["passed"]
 
     for name in ("windows-import-library-required", "windows-d3dcompiler-provider"):
@@ -225,7 +226,7 @@ def main():
             for name in ("D3DCompile", "D3DCreateBlob")
         )
     )
-    args.report.write_text(json.dumps(report, indent=2) + "\n")
+    args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(args.report)
     return 0 if report["native_verified"] else 1
 

@@ -25,14 +25,14 @@ class Selection(unittest.TestCase):
                 )
             )
             receipt = root / "ci-provider-receipt.json"
-            receipt.write_text(json.dumps({"native_abi": 7}))
+            receipt.write_text(json.dumps({"native_abi": 7}), encoding="utf-8")
             self.assertFalse(
                 cross.verified_cross_host_bindings(
                     root, [], {"binding_callback_context"}, ".so"
                 )
             )
             receipt.write_text(
-                json.dumps({"native_abi": 8, "profiles": [], "source_inputs": {}})
+                json.dumps({"native_abi": 8, "profiles": [], "source_inputs": {}}), encoding="utf-8"
             )
             self.assertFalse(
                 cross.verified_cross_host_bindings(
@@ -107,7 +107,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(invalid, set())
         with tempfile.TemporaryDirectory() as directory:
             corrected = Path(directory) / "corrected.jai"
-            corrected.write_text("// independently corrected source\nmain :: () {}\n")
+            corrected.write_text("// independently corrected source\nmain :: () {}\n", encoding="utf-8")
             self.assertIsNone(
                 cross.fixture_stale_contract_reason(
                     {"id": "compiler/lang-asm", "path": corrected}
@@ -254,7 +254,7 @@ class Selection(unittest.TestCase):
             ):
                 self.assertEqual(cross.build(args), 1)
             self.assertEqual(build.call_count, 1)
-            report = json.loads((root / "build-report.json").read_text())
+            report = json.loads((root / "build-report.json").read_text(encoding="utf-8"))
             self.assertEqual(report["counts"]["platform_unavailable"], 1)
             self.assertEqual(report["counts"]["failed"], 1)
             # The two cases and the SDK control the first shard builds.
@@ -276,7 +276,7 @@ class Selection(unittest.TestCase):
                             },
                         }
                     }
-                )
+                ), encoding="utf-8"
             )
             args = SimpleNamespace(dir=directory)
             for stderr, expected in (

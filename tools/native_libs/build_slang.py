@@ -18,6 +18,7 @@ import subprocess
 import sys
 
 from pathlib import Path
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import main_checkout, shared_output_dir
 from toolkit.host import brew_prefix
 from toolkit.process import run
@@ -77,7 +78,7 @@ def main():
              "--shallow-submodules", "-j8", URL, src])
     else:
         have = subprocess.run(["git", "-C", src, "describe", "--tags", "--exact-match"],
-                              capture_output=True, text=True).stdout.strip()
+                              capture_output=True, text=True, encoding="utf-8").stdout.strip()
         if have != TAG:
             sys.exit(f"{src} is at {have or 'an unknown revision'}, expected {TAG}; delete it to re-clone")
 

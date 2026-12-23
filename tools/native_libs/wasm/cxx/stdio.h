@@ -1,5 +1,5 @@
 /* <stdio.h> for the freestanding wasm builds: `snprintf` for the conversions HarfBuzz formats
- * (%d %i %u %x %c %s %g and %%, with `l` and `ll`), and no streams: the wasm build writes no
+ * (%d %i %u %x %c %s %g and %%, with `h`, `l` and `ll`), and no streams: the wasm build writes no
  * diagnostics, so `printf` and `fprintf` write nothing. */
 #ifndef JAI_WASM_STDIO_H
 #define JAI_WASM_STDIO_H
@@ -71,6 +71,8 @@ static inline int vsnprintf(char *out, size_t size, const char *format, va_list 
         if (*format != '%') { jai_wasm_put(out, size, &at, *format); continue; }
         format++;
         while (*format == '-' || (*format >= '0' && *format <= '9')) format++;
+        /* A `short` is passed as an `int`. */
+        while (*format == 'h') format++;
         int longs = 0;
         while (*format == 'l') { longs++; format++; }
         switch (*format) {
@@ -100,6 +102,14 @@ static inline int snprintf(char *out, size_t size, const char *format, ...) {
     va_list arguments;
     va_start(arguments, format);
     int written = vsnprintf(out, size, format, arguments);
+    va_end(arguments);
+    return written;
+}
+
+static inline int sprintf(char *out, const char *format, ...) {
+    va_list arguments;
+    va_start(arguments, format);
+    int written = vsnprintf(out, (size_t) -1, format, arguments);
     va_end(arguments);
     return written;
 }

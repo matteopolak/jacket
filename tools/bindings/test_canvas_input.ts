@@ -12,9 +12,12 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   attachCanvasInput,
+  fitCanvas,
   CANVAS_FOCUS,
   CANVAS_KEY,
   CANVAS_POINTER,
+  CANVAS_QUIT,
+  CANVAS_RESIZE,
   CANVAS_TEXT,
   CANVAS_WHEEL,
   keyCode,
@@ -28,6 +31,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
 type Listener = (event: Record<string, unknown>) => void;
 type Sent = Record<string, unknown>;
+type Resize = { type: number; x: number; y: number };
 
 /** A canvas twice as many pixels wide as its CSS box, at the page's origin. */
 function mockCanvas() {
@@ -73,6 +77,7 @@ test('keys map to Input key codes', () => {
 test('wheel notches count away from the user', () => {
   assert.equal(wheelUnits({ deltaY: -100, deltaMode: 0 }), 120);
   assert.equal(wheelUnits({ deltaY: 3, deltaMode: 1 }), -120);
+  assert.equal(wheelUnits({ deltaX: -100, deltaMode: 0 }, 'deltaX'), -120);
 });
 
 test('a canvas sends keys, text, pointer, buttons, wheel and focus', () => {
@@ -111,6 +116,107 @@ test('a canvas sends keys, text, pointer, buttons, wheel and focus', () => {
   assert.equal(canvas.listeners.size, 0);
 });
 
+// A browser sends `pointerdown` for the first button only: the others arrive as `pointermove` with
+// that `button`, and so does a release while another button stays down.
+test('a second mouse button is pressed and released while the first is held', () => {
+  const canvas = mockCanvas();
+  const sent: Sent[] = [];
+  attachCanvasInput(canvas as unknown as HTMLCanvasElement, (e: Sent) => sent.push(e));
+  const at = { clientX: 0, clientY: 0, pointerId: 1 };
+
+  canvas.fire('pointerdown', { ...at, button: 0, buttons: 1 });
+  canvas.fire('pointermove', { ...at, button: 2, buttons: 3 });
+  canvas.fire('pointermove', { ...at, button: -1, buttons: 3 });
+  canvas.fire('pointermove', { ...at, button: 0, buttons: 2 });
+  canvas.fire('pointerup', { ...at, button: 2, buttons: 0 });
+
+  assert.deepEqual(
+    sent.filter((e) => e.type === CANVAS_KEY).map((e) => [e.key, e.pressed]),
+    [
+      [168, true],
+      [170, true],
+      [168, false],
+      [170, false],
+    ],
+  );
+});
+
+test('a cancelled pointer releases the buttons it held', () => {
+  const canvas = mockCanvas();
+  const sent: Sent[] = [];
+  attachCanvasInput(canvas as unknown as HTMLCanvasElement, (e: Sent) => sent.push(e));
+  const at = { clientX: 0, clientY: 0, pointerId: 1 };
+
+  canvas.fire('pointerdown', { ...at, button: 0, buttons: 1 });
+  canvas.fire('pointercancel', { ...at, button: -1, buttons: 0 });
+  canvas.fire('pointercancel', { ...at, button: -1, buttons: 0 });
+
+  assert.deepEqual(
+    sent.filter((e) => e.type === CANVAS_KEY).map((e) => [e.key, e.pressed]),
+    [
+      [168, true],
+      [168, false],
+    ],
+  );
+});
+
+test('AltGr types its character, and a Ctrl shortcut types nothing', () => {
+  const canvas = mockCanvas();
+  const sent: Sent[] = [];
+  attachCanvasInput(canvas as unknown as HTMLCanvasElement, (e: Sent) => sent.push(e));
+  // AltGr is reported as Ctrl and Alt together on Windows.
+  const altGr = { getModifierState: (name: string) => name === 'AltGraph' };
+
+  canvas.fire('keydown', { code: 'KeyQ', key: '@', ctrlKey: true, altKey: true, ...altGr });
+  canvas.fire('keydown', { code: 'KeyC', key: 'c', ctrlKey: true });
+
+  assert.deepEqual(
+    sent.filter((e) => e.type === CANVAS_TEXT).map((e) => e.utf32),
+    [64],
+  );
+});
+
+test('the event kinds agree between the page, the host and Input', async () => {
+  const jai = await readFile(path.join(ROOT, 'stdlib/Input/wasm-events.jai'), 'utf8');
+  const kinds = Object.fromEntries(
+    [...jai.matchAll(/^(CANVAS_[A-Z]+) :: (\d+);/gm)].map((m) => [m[1], Number(m[2])]),
+  );
+  assert.deepEqual(kinds, {
+    CANVAS_KEY,
+    CANVAS_TEXT,
+    CANVAS_FOCUS,
+    CANVAS_WHEEL,
+    CANVAS_QUIT,
+    CANVAS_POINTER,
+    CANVAS_RESIZE,
+  });
+  assert.equal(new Set(Object.values(kinds)).size, Object.keys(kinds).length, 'kinds are distinct');
+  // The host reads these kinds by number; its copies must be the same.
+  const host = await readFile(path.join(ROOT, 'crates/jai-wasm/js/webgpu_host.mjs'), 'utf8');
+  for (const name of ['CANVAS_KEY', 'CANVAS_POINTER', 'CANVAS_RESIZE'] as const) {
+    const copy = new RegExp(`^const ${name} = (\\d+);`, 'm').exec(host);
+    assert.equal(Number(copy?.[1]), kinds[name], `${name} in webgpu_host.mjs`);
+  }
+});
+
+test('a resized canvas tells the host once, in canvas pixels', () => {
+  const canvas = { width: 200, height: 100, clientWidth: 150, clientHeight: 80 };
+  const sent: Resize[] = [];
+  globalThis.devicePixelRatio = 2;
+  try {
+    fitCanvas(canvas, (e: Resize) => sent.push(e));
+    assert.deepEqual([canvas.width, canvas.height], [300, 160]);
+    assert.deepEqual(sent, [{ type: CANVAS_RESIZE, x: 300, y: 160 }]);
+    fitCanvas(canvas, (e: Resize) => sent.push(e));
+    assert.equal(sent.length, 1, 'an unchanged size sends nothing');
+    canvas.clientWidth = 0;
+    fitCanvas(canvas);
+    assert.deepEqual([canvas.width, canvas.height], [1, 160], 'a collapsed canvas keeps one pixel');
+  } finally {
+    delete (globalThis as { devicePixelRatio?: number }).devicePixelRatio;
+  }
+});
+
 const bundle = process.env.JAI_WASM_DIR;
 const jspi = typeof (WebAssembly as { Suspending?: unknown }).Suspending === 'function';
 test(
@@ -135,7 +241,9 @@ test(
       { type: CANVAS_POINTER, x: 15, y: 18 },
       { type: CANVAS_KEY, key: 168, pressed: true },
       { type: CANVAS_WHEEL, y: 120 },
+      { type: CANVAS_WHEEL, x: -120, y: 0 },
       { type: CANVAS_FOCUS, pressed: false },
+      { type: CANVAS_RESIZE, x: 1280, y: 688 },
     ])
       host.input(e);
 
@@ -152,10 +260,13 @@ test(
         'text 119',
         'key 168 1',
         'wheel 120',
+        'wheel -120',
         'focus false',
         'key 87 0',
         'key 168 0',
+        'wheel total 120 -120',
         'pointer 15 18 moved 5 -2',
+        'resize 1280 688',
         'w down false',
         '',
       ].join('\n'),

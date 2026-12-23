@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Counts the comment styles of the C headers the bindings are generated from.
 
-    PYTHONPATH=tools python3 tools/bindings/generator/comment_survey.py [LIBRARY...]
+    python3 tools/bindings/generator/comment_survey.py [LIBRARY...]
 
 Reads the headers `tools/bindings/sources.py fetch` put in `.work/bindings` (and the Debian sysroot for the POSIX
 and Linux modules), splits each into its comments and prints, per library, how many comments there are and how many
@@ -15,25 +15,23 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 CACHE = ROOT / '.work/bindings'
 
 # Library -> header globs below the cache.
 LIBRARIES = {
-    'SDL3': ['sdl3/*/include/SDL3/*.h'],
     'SDL2': ['sdl2-runtime-headers/*/include/SDL2/*.h'],
     'WebGPU': ['webgpu_headers/*/webgpu.h'],
     'Vulkan': ['vulkan_headers/*/include/vulkan/vulkan_core.h'],
     'X11': ['x11/*/include/X11/*.h', 'xorgproto/*/include/X11/*.h', 'xorgproto/*/include/X11/extensions/*.h'],
-    'Curl': ['curl/*/include/curl/*.h'],
     'ImGui': ['imgui/*/imgui.h'],
     'GL': ['opengl_registry/*/api/GL/glcorearb.h', 'opengl_registry/*/api/GL/glext.h', 'libglvnd/*/include/GL/*.h'],
     'EGL': ['egl_registry/*/api/EGL/*.h'],
     'POSIX/Linux': ['debian_sysroot/x64/usr/include/*.h', 'debian_sysroot/x64/usr/include/sys/*.h',
                     'debian_sysroot/x64/usr/include/linux/*.h', 'debian_sysroot/x64/usr/include/bits/*.h'],
     'MinGW': ['mingw_w64/*/mingw-w64-headers/include/*.h', 'mingw_w64/*/mingw-w64-headers/crt/*.h'],
-    'Raylib': ['raylib/*/src/raylib.h'],
     'FreeType': ['freetype/*/include/freetype/*.h'],
     'stb': ['stb/*/*.h'],
     'lz4': ['lz4/*/lib/lz4.h', 'lz4/*/lib/lz4hc.h', 'lz4/*/lib/lz4frame.h'],
@@ -121,7 +119,7 @@ def survey(name: str, files: list[Path]) -> None:
     kinds, features, total, star_columns, lines = Counter(), Counter(), 0, 0, 0
     compiled = {key: re.compile(pattern, re.M) for key, pattern in FEATURES.items()}
     for path in files:
-        for comment in comments(path.read_text(errors='replace')):
+        for comment in comments(path.read_text(errors='replace', encoding='utf-8')):
             total += 1
             lines += comment.count('\n') + 1
             for kind, pattern in KINDS.items():

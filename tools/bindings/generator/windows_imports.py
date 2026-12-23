@@ -31,7 +31,7 @@ def owners():
         for file in sorted(folder.rglob("*.jai")):
             if file.name == "module.jai":
                 continue
-            for name in part_imports.definitions(file.read_text()):
+            for name in part_imports.definitions(file.read_text(encoding="utf-8")):
                 if found.setdefault(name, folder.name) != folder.name:
                     raise ValueError(f"{name} is declared in {found[name]} and in {folder.name}")
     return found
@@ -42,7 +42,7 @@ def parts_used(text, owner):
     of the umbrella module."""
     anywhere, _, used = part_imports.scan(text)
     needed = {owner[name] for name in used - anywhere if name in owner}
-    order = ORDER.findall((PARTS / "module.jai").read_text())
+    order = ORDER.findall((PARTS / "module.jai").read_text(encoding="utf-8"))
     return [part for part in order if part in needed]
 
 
