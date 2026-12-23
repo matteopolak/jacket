@@ -4,9 +4,9 @@ use std::sync::Arc;
 use super::stmt::stmt;
 use super::{PResult, Parser};
 use crate::ast::{
-    AssertStmt, BinOp, CheckBits, Decl, DirectiveStmt, Expr, ExprKind, Ident, Import, ImportSource,
-    InsertStmt, ModuleParametersStmt, ScopeBindStmt, ScopeKind, StaticIfStmt, Stmt, StmtKind,
-    SwitchStmt, UnOp,
+    AssertStmt, BinOp, CheckBits, Decl, DeclKind, DirectiveStmt, Expr, ExprKind, Ident, Import,
+    ImportSource, InsertStmt, ModuleParametersStmt, ScopeBindStmt, ScopeKind, StaticIfStmt, Stmt,
+    StmtKind, SwitchStmt, UnOp,
 };
 use crate::diagnostics::Code;
 use crate::intern::Sym;
@@ -23,8 +23,14 @@ pub const GENERIC_DIRECTIVES: &[&str] = &[
     "poke_name",
 ];
 
-/// `#program_export "name" f :: () {}` sets the export flag on the procedure itself.
+/// `#program_export "name" f :: () {}` sets the export flag on the procedure itself; a variable
+/// keeps it, with the name.
 fn mark_program_export(decl: &mut Decl, name: Option<Arc<[u8]>>) {
+    if decl.kind == DeclKind::Var {
+        decl.rare_mut().export_name = name;
+        return;
+    }
+
     if let Some(Expr {
         kind: ExprKind::Proc(lit),
         ..
@@ -240,7 +246,7 @@ impl Parser<'_> {
             && self
                 .feed
                 .as_mut()
-                .is_some_and(|feed| feed.skip_body(&mut self.toks, at, true))
+                .is_some_and(|feed| feed.skip_body(&mut self.toks, at, &[]))
         {
             self.paren_closes.take();
             self.pos = at + 2;
@@ -381,6 +387,8 @@ impl Parser<'_> {
         let start = self.bump();
         let (flags, scope) = Self::split_insert_flags(self.parse_directive_flags()?);
         let replacements = self.parse_insert_replacements()?;
+
+        self.reject_replacements_after_the_code()?;
         let value = self.parse_expr()?;
 
         self.end_stmt("after `#insert`")?;
@@ -449,17 +457,21 @@ impl Parser<'_> {
                 None
             };
             // Arguments for the message's `%` slots, as in print.
-            let mut args = Vec::new();
+            let args = self.list(|p| {
+                while message.is_some() && p.eat(P::Comma) && !p.at(P::RParen) {
+                    let arg = p.parse_expr()?;
 
-            while message.is_some() && self.eat(P::Comma) && !self.at(P::RParen) {
-                args.push(self.parse_expr()?);
-            }
+                    p.item(arg);
+                }
+
+                Ok(())
+            })?;
 
             self.expect(P::RParen, "after `#assert` message")?;
 
             return Ok(stmt(
                 StmtKind::Assert(Arc::new(AssertStmt {
-                    cond,
+                    cond: cond.into(),
                     message,
                     args,
                 })),
@@ -485,7 +497,7 @@ impl Parser<'_> {
 
         Ok(stmt(
             StmtKind::Assert(Arc::new(AssertStmt {
-                cond,
+                cond: cond.into(),
                 message,
                 args: Vec::new(),
             })),
@@ -674,17 +686,19 @@ impl Parser<'_> {
             .into_iter()
             .map(|flag| flag.name)
             .collect();
-        let mut args = Vec::new();
+        let args = self.list(|p| {
+            while !matches!(p.tok(), Tok::Punct(P::Semi) | Tok::Eof) && !p.at_prev(P::RBrace) {
+                let arg = match p.try_operator_name() {
+                    Some(operator) => operator,
+                    None => p.parse_postfix(true)?,
+                };
 
-        while !matches!(self.tok(), Tok::Punct(P::Semi) | Tok::Eof) && !self.at_prev(P::RBrace) {
-            if let Some(operator) = self.try_operator_name() {
-                args.push(operator);
-            } else {
-                args.push(self.parse_postfix(true)?);
+                p.item(arg);
+                p.eat(P::Comma);
             }
 
-            self.eat(P::Comma);
-        }
+            Ok(())
+        })?;
 
         self.end_stmt("after the directive")?;
         Ok(stmt(

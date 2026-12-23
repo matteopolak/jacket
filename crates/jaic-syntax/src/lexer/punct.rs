@@ -345,7 +345,14 @@ mod tests {
         fn visit(alphabet: &[u8], text: &mut Vec<u8>) {
             assert_eq!(match_punct(text), by_trying_each(text), "{text:?}");
 
-            if text.len() == 4 {
+            // Miri reads the two-character strings only: the longer ones take it minutes.
+            if text.len()
+                == if cfg!(miri) {
+                    2
+                } else {
+                    4
+                }
+            {
                 return;
             }
 

@@ -141,6 +141,7 @@ pub(super) fn above_in(t: &Trivia, at: usize) -> Option<String> {
         .into_iter()
         .flat_map(|c| t.bodies(c))
         .map(|b| b.text)
+        .filter(|b| !super::citation(b))
         .collect();
 
     while lines.first().is_some_and(|l| l.is_empty()) {

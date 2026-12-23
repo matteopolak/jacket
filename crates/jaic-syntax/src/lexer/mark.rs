@@ -1,7 +1,8 @@
-//! Where a lazily lexed file can go back to: just after each `{`, to step over its body.
-use super::Tok;
+//! Where a lazily lexed file can go back to: just after each `{`, to step over its body. Also
+//! the values it steps over.
 use super::punct::P;
 use super::scan::Lexer;
+use super::{Tok, Token};
 
 /// How many of the innermost entries of `braces` a [`Mark`] keeps: the most `}` that can
 /// be lexed after a `{` for the lexer to go back to it.
@@ -20,7 +21,7 @@ pub(super) struct Mark {
     pub(super) opaque_braces: usize,
     pub(super) last_if: usize,
     /// How many literal values existed (`Literals::lens`).
-    pub(super) lits: [u32; 4],
+    pub(super) lits: super::LiteralLens,
 }
 
 impl Lexer<'_> {
@@ -54,7 +55,7 @@ impl Lexer<'_> {
     /// over its body to the matching `}`, which becomes the next token. False, with nothing
     /// changed, when the lexer cannot go back there (no mark, or more than `MARK_DEPTH`
     /// `}` were made after it) or the body does not end where a scan can tell.
-    pub(super) fn skip_body_at(&mut self, tok: usize, imports: bool) -> bool {
+    pub(super) fn skip_body_at(&mut self, tok: usize, reject: &[&str]) -> bool {
         let Some(index) = self.marks.iter().rposition(|m| m.tok == tok) else {
             return false;
         };
@@ -71,7 +72,7 @@ impl Lexer<'_> {
             return false;
         }
 
-        let Some(end) = super::skip::skip_body(self.src, mark.at, imports) else {
+        let Some(end) = super::skip::skip_body(self.src, mark.at, reject) else {
             return false;
         };
 
@@ -92,5 +93,62 @@ impl Lexer<'_> {
         self.track_brace(P::RBrace);
 
         true
+    }
+
+    /// With the `::` just lexed the last token: steps over the value after it, up to the token
+    /// that ends it, which is not made (`skip::skip_value`), or for an aggregate through its `}`,
+    /// which is. `None`, with nothing changed, when
+    /// the last token is not a `::` or the value is not one a scan can find the end of.
+    pub(super) fn skip_value_after_colons(
+        &mut self,
+        aggregate: bool,
+        reject: &[&str],
+        suffix: &[&str],
+    ) -> Option<super::skip::ValueEnd> {
+        if self.out.last().map(|t| &t.tok) != Some(&Tok::Punct(P::ColonColon)) {
+            return None;
+        }
+
+        if self.at == self.no_skip_at {
+            return None;
+        }
+
+        let end = super::skip::skip_value(self.src, self.at, aggregate, reject, suffix)?;
+
+        self.at = end.end;
+
+        // An aggregate's `}` is the last token of the value, as the token scan has it. The `{`
+        // it closes was not made, so the braces `track_brace` follows are not told of it.
+        if aggregate {
+            self.newline = end.close_newline;
+            self.push(Tok::Punct(P::RBrace), end.end - 1);
+        }
+
+        Some(end)
+    }
+
+    /// Steps over what is left of the value whose first tokens are `made`, the last ones lexed,
+    /// up to the `;` that ends it, which is not made: where the value ends. `None`, with nothing
+    /// changed, when that is not one a scan can find (`skip::skip_rest_of_value`).
+    pub(super) fn skip_rest_of_value(
+        &mut self,
+        made: &[Token],
+        depth: usize,
+        reject: &[&str],
+        suffix: &[&str],
+    ) -> Option<usize> {
+        self.at = super::skip::skip_rest_of_value(self.src, self.at, depth, reject, suffix)?;
+
+        // `track_brace` follows the braces of the tokens made, whose `}` are stepped over.
+        let count = |p| made.iter().filter(|t| t.tok == Tok::Punct(p)).count();
+        let open = count(P::LBrace) + count(P::DotBrace) - count(P::RBrace);
+
+        for _ in 0..open {
+            self.track_brace(P::RBrace);
+        }
+
+        self.chain = super::platform_skip::Chain::None;
+
+        Some(self.at)
     }
 }

@@ -256,4 +256,24 @@ impl Reader<'_> {
 
         (file, at)
     }
+
+    /// The names linked in the docs `item` took from `origin` that are declared as seen from
+    /// there. `own` says its main docs came from there too.
+    pub(super) fn inherited_names(
+        &mut self,
+        origin: &Path,
+        item: &Item,
+        own: bool,
+    ) -> BTreeSet<String> {
+        let docs = own
+            .then_some(&item.docs)
+            .into_iter()
+            .chain(item.overloads.iter().map(|o| &o.docs))
+            .chain(item.members.iter().map(|m| &m.doc));
+
+        docs.flat_map(|doc| docs::links(doc))
+            .filter_map(|link| link.names.into_iter().next())
+            .filter(|name| self.locate(origin, std::slice::from_ref(name)).is_some())
+            .collect()
+    }
 }

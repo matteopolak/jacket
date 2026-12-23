@@ -9,25 +9,20 @@ use crate::ast::{
 };
 use crate::diagnostics::Code;
 use crate::diagnostics::Diagnostic;
+use crate::few::Few;
 use crate::intern::Sym;
 use crate::lexer::{P, Tok};
 use crate::lexicon::is_using_filter;
 
 /// Directives that may trail a declaration (`x: int #align 16;`).
 struct DeclNames {
-    names: Vec<Ident>,
+    names: Few<Ident>,
     existing: Vec<bool>,
     targets: Vec<Option<Expr>>,
     backticks: Vec<bool>,
 }
 
-const DECL_FLAGS: &[&str] = &[
-    "no_reset",
-    "elsewhere",
-    "deprecated",
-    "program_export",
-    "type_info_none",
-];
+const DECL_FLAGS: &[&str] = &["no_reset", "elsewhere", "deprecated", "program_export"];
 
 impl Parser<'_> {
     // -- declarations -------------------------------------------------------
@@ -69,18 +64,24 @@ impl Parser<'_> {
                 _ => i += 1,
             }
 
-            self.ensure(i + 1);
+            self.ensure(i);
 
-            match (self.tok_at(i), self.tok_at(i + 1)) {
-                (Tok::Punct(P::Eq), Tok::Punct(P::Comma | P::ColonEq)) => {
-                    assigned_marker = true;
-                    i += 1;
+            // Nothing after a `::` is read: the lexer stops there, for the parse to step over a
+            // value in the text.
+            if matches!(self.tok_at(i), Tok::Punct(P::Eq | P::Colon)) {
+                self.ensure(i + 1);
+
+                match (self.tok_at(i), self.tok_at(i + 1)) {
+                    (Tok::Punct(P::Eq), Tok::Punct(P::Comma | P::ColonEq)) => {
+                        assigned_marker = true;
+                        i += 1;
+                    }
+                    (Tok::Punct(P::Colon), Tok::Punct(P::Comma)) => {
+                        declared_marker = true;
+                        i += 1;
+                    }
+                    _ => {}
                 }
-                (Tok::Punct(P::Colon), Tok::Punct(P::Comma)) => {
-                    declared_marker = true;
-                    i += 1;
-                }
-                _ => {}
             }
 
             if !matches!(self.tok_at(i), Tok::Punct(P::Comma)) {
@@ -104,7 +105,11 @@ impl Parser<'_> {
         let mut i = n + 1;
 
         loop {
-            self.ensure(i + 1);
+            self.ensure(i);
+
+            if matches!(self.tok_at(i), Tok::Punct(P::Dot)) {
+                self.ensure(i + 1);
+            }
 
             match self.tok_at(i) {
                 Tok::Punct(P::Dot) if matches!(self.tok_at(i + 1), Tok::Ident(_)) => i += 2,
@@ -305,16 +310,21 @@ impl Parser<'_> {
 
         match self.tok() {
             Tok::Punct(P::ColonColon) => {
-                self.bump();
                 decl.kind = DeclKind::Const;
 
-                if self.at_directive("import") {
-                    return self.parse_import(decl.names.first().copied(), start);
-                }
+                if let Some(value) = self.defer_value_in_text(&decl) {
+                    decl.value = DeclValue::deferred(value);
+                } else {
+                    self.bump();
 
-                match self.defer_value(&decl) {
-                    Some(value) => decl.value = DeclValue::deferred(value),
-                    None => self.parse_decl_values(&mut decl)?,
+                    if self.at_directive("import") {
+                        return self.parse_import(decl.names.first().copied(), start);
+                    }
+
+                    match self.defer_value(&decl) {
+                        Some(value) => decl.value = DeclValue::deferred(value),
+                        None => self.parse_decl_values(&mut decl)?,
+                    }
                 }
             }
             Tok::Punct(P::ColonEq) => {
@@ -330,6 +340,14 @@ impl Parser<'_> {
 
         self.parse_decl_suffix(&mut decl)?;
         decl.span = start.to(self.prev_span());
+
+        // A value stepped over in the text has no tokens of its own to end the span.
+        if let Some(value) = decl.value.span()
+            && value.end > decl.span.end
+        {
+            decl.span.end = value.end;
+        }
+
         decl.trim_rare();
         let span = decl.span;
         Ok(stmt(StmtKind::Decl(Arc::new(decl)), span))
@@ -358,7 +376,7 @@ impl Parser<'_> {
             self.pending_operator = Some(text.into());
 
             return Ok(DeclNames {
-                names: vec![name],
+                names: Few::one(name),
                 existing: Vec::new(),
                 targets: Vec::new(),
                 backticks: Vec::new(),
@@ -367,7 +385,7 @@ impl Parser<'_> {
 
         // `existing` and `backticks` hold one entry per name, but stay empty (no allocation for
         // the usual single plain name) until some name needs an entry that is not the default.
-        let (mut names, mut existing, mut backticks) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut names, mut existing, mut backticks) = (Few::new(), Vec::new(), Vec::new());
         let mut targets: Vec<Option<Expr>> = Vec::new();
         let (mut any_assigned, mut any_declared_marker) = (false, false);
 
@@ -475,6 +493,11 @@ impl Parser<'_> {
             }
         }
 
+        // A list that grew by pushes is collected again for its exact size.
+        if names.len() > 2 {
+            names = names.iter().copied().collect();
+        }
+
         Ok(DeclNames {
             names,
             existing,
@@ -505,6 +528,11 @@ impl Parser<'_> {
 
     /// One value, or several for `a, b := 1, 2;`.
     fn parse_decl_values(&mut self, decl: &mut Decl) -> PResult<()> {
+        if let Some(value) = self.defer_initializer(decl) {
+            decl.value = DeclValue::deferred(value);
+            return Ok(());
+        }
+
         decl.value = self.parse_decl_value(decl.kind)?.into();
 
         while decl.names.len() > 1 && self.eat(P::Comma) {
@@ -543,9 +571,35 @@ impl Parser<'_> {
         Ok(value)
     }
 
+    /// Whether the flag here belongs to the declaration after it on the line: `decl` ended with
+    /// its body's `}`, which needs no `;`, as in `S :: struct { .. } #no_reset x: int;`.
+    fn at_flag_of_next_declaration(&mut self, decl: &Decl) -> bool {
+        if decl.kind != DeclKind::Const
+            || !matches!(self.directive_at(0), Some("no_reset" | "program_export"))
+            || !self.src[..self.prev_span().end as usize].ends_with('}')
+        {
+            return false;
+        }
+
+        self.ensure(2);
+
+        // `#program_export "name"` has the name to export between.
+        let next = if matches!(self.tok_at(1), Tok::Str(_)) {
+            2
+        } else {
+            1
+        };
+
+        !self.token_at(next).newline_before && self.decl_ahead(next)
+    }
+
     /// Trailing `#align N`, flags such as `#no_reset`, and `@notes`.
     fn parse_decl_suffix(&mut self, decl: &mut Decl) -> PResult<()> {
         loop {
+            if self.at_flag_of_next_declaration(decl) {
+                return Ok(());
+            }
+
             match self.tok() {
                 Tok::Note(_) => decl.notes.extend(self.parse_notes()),
                 // A directive on the next line starts the next statement.
@@ -575,19 +629,38 @@ impl Parser<'_> {
                             name: ForeignName::Default,
                         }));
                 }
+                Tok::Directive(name) if name.as_str() == "type_info_none" => {
+                    // A struct or procedure header reads its own; here it would be dropped.
+                    return Err(self
+                        .error(
+                            crate::diagnostics::Code::TypeInfoNonePlacement,
+                            "`#type_info_none` goes on a struct or a procedure, not on a variable or a member",
+                        ));
+                }
                 Tok::Directive(name) if DECL_FLAGS.contains(&name.as_str()) => {
-                    let deprecated = name.as_str() == "deprecated";
+                    let name = *name;
 
                     decl.rare_mut().flags.push(Ident {
-                        name: *name,
+                        name,
                         span: self.span(),
                     });
                     self.bump();
 
-                    if deprecated && let Tok::Str(message) = *self.tok() {
-                        decl.rare_mut().deprecated_message = Some(self.lits.str(message).clone());
-                        self.bump();
+                    // The flag's own text: the message, or the name to export.
+                    let Tok::Str(text) = *self.tok() else {
+                        continue;
+                    };
+                    let text = Some(self.lits.str(text).clone());
+
+                    match name.as_str() {
+                        "deprecated" => decl.rare_mut().deprecated_message = text,
+                        "program_export" if decl.kind == DeclKind::Var => {
+                            decl.rare_mut().export_name = text;
+                        }
+                        _ => continue,
                     }
+
+                    self.bump();
                 }
                 _ => return Ok(()),
             }

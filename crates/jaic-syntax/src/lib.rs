@@ -12,6 +12,7 @@ pub mod citations;
 pub mod diagnostics;
 pub mod doc_comments;
 pub mod docs;
+pub mod few;
 pub mod filesystem;
 pub mod fxhash;
 pub mod highlight;
@@ -23,9 +24,11 @@ pub mod lints;
 pub mod module_files;
 pub mod parser;
 pub mod paths;
+pub mod placement;
 pub mod render;
 pub mod shared;
 pub mod source;
+pub mod stdout;
 pub mod suggest;
 mod work;
 pub use paths::{canonicalize, default_stdlib_dir, strip_verbatim};
@@ -233,8 +236,19 @@ pub fn display_path(path: &std::path::Path) -> String {
         return name.to_string_lossy().into_owned();
     }
 
+    // Before the project is known (a command-line error), paths read relative to where jaic
+    // was started.
+    let here = DISPLAY_BASE
+        .get()
+        .is_none()
+        .then(|| std::env::current_dir().ok())
+        .flatten();
+
     display_path_in(
-        DISPLAY_BASE.get().map(std::path::PathBuf::as_path),
+        DISPLAY_BASE
+            .get()
+            .map(std::path::PathBuf::as_path)
+            .or(here.as_deref()),
         DISPLAY_STDLIB.get().map_or(&[], Vec::as_slice),
         DISPLAY_MODULES.get().map_or(&[], Vec::as_slice),
         path,
@@ -350,6 +364,7 @@ pub fn missing_stdlib(dir: &std::path::Path) -> Option<String> {
         dir,
         PRELUDE_ENTRIES,
         prelude_override().as_deref(),
+        paths::source_stdlib().as_deref(),
     ))
 }
 
@@ -357,6 +372,7 @@ fn missing_stdlib_message(
     dir: &std::path::Path,
     entries: &[&str],
     explicit: Option<&std::path::Path>,
+    source: Option<&std::path::Path>,
 ) -> String {
     let mut paths = prelude_paths(dir, entries, None);
 
@@ -364,11 +380,20 @@ fn missing_stdlib_message(
         paths.insert(0, dir.join(explicit));
     }
 
+    let source_note = match source {
+        Some(source) if source == dir => format!(
+            "; this build was made from a source tree, whose `stdlib` folder is expected at {} \
+             (restore it or rebuild from the current checkout)",
+            source.display()
+        ),
+        _ => String::new(),
+    };
+
     format!(
         "cannot find the standard library (looked for prelude {})\n\
          note: keep the `stdlib` folder from the release archive next to the executable (a \
          symlink to the executable is fine), or set JAIC_STDLIB to its path; \
-         JAIC_PRELUDE selects a file instead of automatic detection",
+         JAIC_PRELUDE selects a file instead of automatic detection{source_note}",
         paths
             .iter()
             .map(|path| path.display().to_string())
@@ -603,7 +628,7 @@ mod tests {
 
     #[test]
     fn missing_message_is_an_error_line_and_a_note_with_the_next_step() {
-        let message = missing_stdlib_message(Path::new("/lib"), &["Base.jai"], None);
+        let message = missing_stdlib_message(Path::new("/lib"), &["Base.jai"], None, None);
         let (error, note) = message.split_once("\nnote: ").expect(&message);
 
         assert!(
@@ -615,11 +640,36 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_source_stdlib_names_the_folder_to_restore() {
+        let message = missing_stdlib_message(
+            Path::new("/src/stdlib"),
+            &["Base.jai"],
+            None,
+            Some(Path::new("/src/stdlib")),
+        )
+        .replace('\\', "/");
+
+        assert!(message.contains("expected at /src/stdlib"), "{message}");
+        assert!(message.contains("JAIC_STDLIB"), "{message}");
+
+        // A library chosen elsewhere gets no claim about the source tree.
+        let other = missing_stdlib_message(
+            Path::new("/lib"),
+            &["Base.jai"],
+            None,
+            Some(Path::new("/src/stdlib")),
+        );
+
+        assert!(!other.contains("source tree"), "{other}");
+    }
+
+    #[test]
     fn missing_message_lists_candidates_and_explicit_path() {
         let message = missing_stdlib_message(
             Path::new("/lib"),
             &["prelude/module.jai", "Base.jai"],
             Some(Path::new("missing.jai")),
+            None,
         )
         // Windows joins with `\`.
         .replace('\\', "/");

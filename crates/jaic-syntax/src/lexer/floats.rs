@@ -1,31 +1,24 @@
 //! Float literal precision checks.
 
-/// The precision of a floating literal.
+/// Which of `float32` and `float64` can hold a floating constant.
 ///
-/// A decimal literal is `float64`, however many digits it has. A `0h` bit pattern has the type its
-/// width gives it: 4 hex digits are a `float16`, 8 a `float32`, 16 a `float64` and 32 a
-/// `float128` (the checker rejects other widths).
+/// A `0h` bit pattern has the type its width gives it: 4 hex digits are a `float16`, 8 a
+/// `float32`, 16 a `float64` and 32 a `float128` (the checker rejects other widths). A decimal
+/// literal takes the type its context asks for. More than eight fractional digits (trailing zeros
+/// ignored, integer digits excluded, and below one the leading zeros too, so `0.000000001` is one
+/// digit), or a normal binary exponent outside -126..=127, need `float64`, whether or not
+/// rounding to `float32` happens to preserve the value.
 ///
-/// A decimal literal also records whether `float32` can hold it: more than eight fractional
-/// digits (trailing zeros ignored, integer digits excluded, and below one the leading zeros too,
-/// so `0.000000001` is one digit), or a normal binary exponent outside -126..=127, require
-/// `float64`, and a constant that does is converted to `float32` only by an explicit cast. This
-/// is independent of whether rounding to `float32` happens to preserve the value.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, structeq::StructEq)]
-pub struct FloatLiteralPrecision {
-    pub defaults_to_float64: bool,
-    pub requires_float64: bool,
-    pub requires_float64_due_to_significant_digits: bool,
-}
-
-impl Default for FloatLiteralPrecision {
-    fn default() -> Self {
-        Self {
-            defaults_to_float64: true,
-            requires_float64: false,
-            requires_float64_due_to_significant_digits: false,
-        }
-    }
+/// The order is that of the types: a result computed from two constants has the greater.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, structeq::StructEq)]
+pub enum FloatLiteralPrecision {
+    /// The bits of a `float32` or a narrower type, which it is with no context.
+    Float32,
+    /// Either type holds it.
+    #[default]
+    Either,
+    /// Only an explicit cast converts it to `float32`.
+    Float64,
 }
 
 /// The `f64` nearest to the binary16 value with bits `bits`.
@@ -76,14 +69,10 @@ pub fn has_big_float32_exponent(value: f64) -> bool {
 /// Works out the precision rules for the float literal spelled `text`, whose value is `value`.
 pub fn float_literal_precision(text: &str, value: f64) -> FloatLiteralPrecision {
     if let Some(hex) = text.strip_prefix("0h").or_else(|| text.strip_prefix("0H")) {
-        // A 64-bit pattern is exact: only an explicit cast narrows it. The narrower patterns
-        // have a type of their own and take no part in `float32` inference.
-        let wide = matches!(hex.bytes().filter(u8::is_ascii_hexdigit).count(), 16 | 32);
-
-        return FloatLiteralPrecision {
-            defaults_to_float64: wide,
-            requires_float64: wide,
-            ..Default::default()
+        // A 64-bit pattern is exact: only an explicit cast narrows it.
+        return match hex.bytes().filter(u8::is_ascii_hexdigit).count() {
+            16 | 32 => FloatLiteralPrecision::Float64,
+            _ => FloatLiteralPrecision::Float32,
         };
     }
 
@@ -103,12 +92,10 @@ pub fn float_literal_precision(text: &str, value: f64) -> FloatLiteralPrecision 
     } else {
         fractional.len()
     };
-    let significant = counted > 8;
-    let required = significant || has_big_float32_exponent(value);
 
-    FloatLiteralPrecision {
-        defaults_to_float64: true,
-        requires_float64: required,
-        requires_float64_due_to_significant_digits: significant,
+    if counted > 8 || has_big_float32_exponent(value) {
+        FloatLiteralPrecision::Float64
+    } else {
+        FloatLiteralPrecision::Either
     }
 }

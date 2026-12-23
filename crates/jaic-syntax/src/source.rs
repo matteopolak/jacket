@@ -1,10 +1,30 @@
 //! Source files, spans and diagnostics.
+//!
+//! `jaic::source::LineIndex` is the one place that turns a byte offset into a line and column, and back. The compiler, diagnostic renderer, `jailint`, language server and playground all use it. Nothing else should count newlines.
+//!
+//! ```rust,ignore
+//! let index = LineIndex::new(text);
+//! let (line, col) = index.line_col(text, offset);   // one-based, columns in characters
+//! ```
+//! ## Offsets, lines and columns
+//!
+//! - `LineIndex::new` makes one pass; every query after is a binary search. A line ends at `\n`; a `\r` before it isn't part of the line, so CRLF behaves like LF.
+//! - Column flavours: `line_col` (characters, what the CLI prints), `line_byte_col` (bytes, what `#location` and debug info use), `utf16_position` / `offset_utf16` (the language-server protocol's unit).
+//! - Offsets past the end clamp. Offsets inside a character move back to its start.
+//! - Each `SourceFile` owns an index (`SourceFile::lines()`). For one-off questions without an index use `source::line_start` / `line_end`; don't write `text[..x].rfind('\n')`.
+//! - `SourceFile::path` is a `SourcePath`: `File(PathBuf)` or `Virtual(label)` for text with no file (`#import,string`, `#insert` expansions). Virtual sources print as `<label>`; the brackets belong to `Display`, the only place a name becomes text.
+//!
+//! ## Changing positions
+//!
+//! - The renderer takes the index through `Label::lines` and `Fix::lines`. A caller rendering many reports from one big file (jailint) builds the index once and passes it, or rendering goes quadratic.
+//! - Protocol wrapping lives in `jai-language-server/src/position.rs`; position logic itself belongs in `jaic`.
+//! - Keep the UTF-16 conversions exact, including surrogate pairs.
 use std::borrow::Cow;
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::AtomicU8;
 use std::sync::atomic::Ordering::Relaxed;
+use std::sync::atomic::{AtomicBool, AtomicU8};
 use std::sync::{OnceLock, RwLock};
 
 use crate::shared::Lock;
@@ -462,6 +482,11 @@ impl SourceFile {
         self.lines.get_or_init(|| LineIndex::new(&self.text))
     }
 
+    /// Whether something has asked for a line of the file.
+    pub fn has_lines(&self) -> bool {
+        self.lines.get().is_some()
+    }
+
     /// One-based line and column of a byte offset. The column counts bytes, as the compiler's
     /// own locations (`#location`, debug info) do; `LineIndex::line_col` counts characters.
     pub fn line_col(&self, offset: u32) -> (u32, u32) {
@@ -506,6 +531,11 @@ struct FileTable {
     /// The `TYPECHECKED_*` bits these files set. Kept per table: a workspace's own sources
     /// cannot receive its messages, so the build-wide bits are too coarse for its export.
     bits: AtomicU8,
+    /// Another map of the build has named `Message_Typechecked`: the answer of
+    /// `SourceMap::may_export_typed_code`, kept once it is `true` because the bits only turn on.
+    named_outside: AtomicBool,
+    /// The same for the answer of `SourceMap::may_export_types`.
+    types_read_outside: AtomicBool,
     /// The blocks that have a segment now.
     replaced: Lock<Vec<Replaced>>,
     /// Files `SourceMap::replace_file` took the place of while another map read the table, kept
@@ -570,6 +600,28 @@ impl FileTable {
 pub struct SourceMap {
     table: Arc<FileTable>,
     typechecked_use: TypecheckedUse,
+    library: LibraryRoot,
+}
+
+/// The spellings of the standard library's folder, with `/` between the parts: files of it that
+/// declare or deliver what a build is searched for are not counted as asking for it.
+#[derive(Clone, Default)]
+struct LibraryRoot(Arc<[String]>);
+
+impl LibraryRoot {
+    /// Whether `path` is the library's own `file`. A project's file of that name is not.
+    fn holds(&self, path: &SourcePath, file: &str) -> bool {
+        let Some(path) = path.as_file() else {
+            return false;
+        };
+        let path = crate::paths::to_slash(&path.to_string_lossy());
+
+        self.0.iter().any(|root| {
+            path.strip_prefix(root.as_str())
+                .and_then(|rest| rest.strip_prefix('/'))
+                == Some(file)
+        })
+    }
 }
 
 impl Clone for SourceMap {
@@ -586,6 +638,7 @@ impl Clone for SourceMap {
         Self {
             table: Arc::new(copy),
             typechecked_use: self.typechecked_use.clone(),
+            library: self.library.clone(),
         }
     }
 }
@@ -631,15 +684,39 @@ pub const TYPECHECKED_NAMED: u8 = 1;
 /// compile-time code may ask for typed code trees, which carry each expression's type.
 pub const CODE_NODES_NAMED: u8 = 4;
 
-const MESSAGE_NAME: &[u8] = b"Message_Typechecked";
-const NODES_NAME: &[u8] = b"compiler_get_nodes";
+/// Some source of the map names `Message_Typechecked`, the `Compiler` module that declares it
+/// included: without one, no code of the map knows a code record.
+const RECORDS_NAMED: u8 = 8;
 
-/// How many bytes of each name the search window holds: the shorter name's length.
-const WINDOW: usize = 18;
+/// Code of the map reads the type of a node (`Code_Node.type`).
+const TYPES_READ: u8 = 16;
+
+/// Code of the map waits for the compiler's messages: without it, no code of the map holds a node
+/// of another workspace.
+const MESSAGES_TAKEN: u8 = 32;
+
+/// Some source names `get_type_table` or `get_runtime_info`, which gives the same table, outside
+/// [`TYPE_TABLE_FILES`]: compile-time code may list the types a workspace of the build made.
+const TYPE_TABLE_NAMED: u8 = 64;
+
+/// The names a source is searched for, each with the bit that asks for it and says it was found.
+const NAMES: [(u8, &[u8]); 4] = [
+    (TYPECHECKED_NAMED, b"Message_Typechecked"),
+    (CODE_NODES_NAMED, b"compiler_get_nodes"),
+    (TYPE_TABLE_NAMED, b"get_type_table"),
+    (TYPE_TABLE_NAMED, b"get_runtime_info"),
+];
+
+/// The library files that name the type table and list no types: the declarations, and the leak
+/// report, which reads the program's globals.
+const TYPE_TABLE_FILES: [&str; 2] = ["Compiler/workspace.jai", "Basic/leak-builder.jai"];
+
+/// How many bytes of each name the search window holds: the shortest name's length.
+const WINDOW: usize = 14;
 
 /// For each pair of bytes, how far the search window moves when the pair ends it: the distance
-/// from the pair's last use in either name (its first `WINDOW` bytes) to the window's end, or
-/// `WINDOW - 1` when neither name has the pair. Zero for the pair that ends a name's window.
+/// from the pair's last use in any name (its first `WINDOW` bytes) to the window's end, or
+/// `WINDOW - 1` when no name has the pair. Zero for the pair that ends a name's window.
 static NAME_SHIFTS: [u8; 1 << 16] = name_shifts();
 
 #[allow(
@@ -647,15 +724,15 @@ static NAME_SHIFTS: [u8; 1 << 16] = name_shifts();
     reason = "evaluated at compile time into a static"
 )]
 const fn name_shifts() -> [u8; 1 << 16] {
-    let names = [MESSAGE_NAME, NODES_NAME];
     let mut shifts = [(WINDOW - 1) as u8; 1 << 16];
     let mut name = 0;
 
-    while name < names.len() {
+    while name < NAMES.len() {
         let mut end = 1;
 
         while end < WINDOW {
-            let pair = (names[name][end - 1] as usize) << 8 | names[name][end] as usize;
+            let text = NAMES[name].1;
+            let pair = (text[end - 1] as usize) << 8 | text[end] as usize;
             let shift = (WINDOW - 1 - end) as u8;
 
             if shift < shifts[pair] {
@@ -671,13 +748,13 @@ const fn name_shifts() -> [u8; 1 << 16] {
     shifts
 }
 
-/// Whether `text` spells `Message_Typechecked` (first) and `compiler_get_nodes` (second),
-/// anywhere: in code, a comment, a string or part of a longer name. It looks for both at once
-/// and stops when it has found all it was asked for. The window moves by the shift of the two
-/// bytes that end it (the Wu-Manber search), so most bytes are never compared with a name.
-fn names_in(text: &str, message: bool, nodes: bool) -> (bool, bool) {
+/// The bits of the names of `wanted` that `text` spells anywhere: in code, a comment, a string or
+/// part of a longer name. It looks for all of them at once and stops when it has found what it
+/// was asked for. The window moves by the shift of the two bytes that end it (the Wu-Manber
+/// search), so most bytes are never compared with a name.
+fn names_in(text: &str, wanted: u8) -> u8 {
     let bytes = text.as_bytes();
-    let (mut found_message, mut found_nodes) = (false, false);
+    let mut found = 0;
     let mut end = WINDOW - 1;
 
     while end < bytes.len() {
@@ -692,48 +769,139 @@ fn names_in(text: &str, message: bool, nodes: bool) -> (bool, bool) {
 
         let start = end + 1 - WINDOW;
 
-        found_message |= bytes[start..].starts_with(MESSAGE_NAME);
-        found_nodes |= bytes[start..].starts_with(NODES_NAME);
+        for (bit, name) in NAMES {
+            if bytes[start..].starts_with(name) {
+                found |= bit;
+            }
+        }
 
-        if (found_message || !message) && (found_nodes || !nodes) {
+        if wanted & !found == 0 {
             break;
         }
 
         end += 1;
     }
 
-    (found_message, found_nodes)
+    found & wanted
 }
 
-fn note_typechecked_name(usage: &TypecheckedUse, table: &FileTable, path: &SourcePath, text: &str) {
-    let want_nodes = usage.get() & CODE_NODES_NAMED == 0;
-    let want_message = table.bits.load(Relaxed) & TYPECHECKED_NAMED == 0;
+fn note_typechecked_name(
+    usage: &TypecheckedUse,
+    table: &FileTable,
+    library: &LibraryRoot,
+    path: &SourcePath,
+    text: &str,
+) {
+    // The message is asked for by each table, the others by the build.
+    let known = usage.get() & !TYPECHECKED_NAMED | table.bits.load(Relaxed) & TYPECHECKED_NAMED;
+    let wanted = NAMES.iter().fold(0, |bits, (bit, _)| bits | bit) & !known;
 
-    if !want_nodes && !want_message {
+    if wanted == 0 {
         return;
     }
 
-    let (has_message, has_nodes) = names_in(text, want_message, want_nodes);
+    let found = names_in(text, wanted);
+    let has_message = found & TYPECHECKED_NAMED != 0;
+    let mut asked = found & (CODE_NODES_NAMED | TYPE_TABLE_NAMED);
 
-    if has_nodes && !crate::paths::to_slash(&path.to_string()).ends_with("Compiler/workspace.jai") {
-        usage.set(usage.get() | CODE_NODES_NAMED);
+    if asked & TYPE_TABLE_NAMED != 0
+        && TYPE_TABLE_FILES
+            .iter()
+            .any(|file| library.holds(path, file))
+    {
+        asked &= !TYPE_TABLE_NAMED;
+    }
+
+    if asked != 0 && !library.holds(path, "Compiler/workspace.jai") {
+        usage.set(usage.get() | asked);
+    }
+
+    if has_message {
+        table.bits.fetch_or(RECORDS_NAMED, Relaxed);
     }
 
     // The record type itself and the delivery code of the `Compiler` module.
-    if has_message
-        && !crate::paths::to_slash(&path.to_string()).ends_with("Compiler/contract-records.jai")
-    {
+    if has_message && !library.holds(path, "Compiler/contract-records.jai") {
         table.bits.fetch_or(TYPECHECKED_NAMED, Relaxed);
         usage.set(usage.get() | TYPECHECKED_NAMED);
     }
 }
 
 impl SourceMap {
+    /// Whether code of the build may list the types a workspace made (`get_type_table`,
+    /// `get_runtime_info`). The answer only turns to `true`, as sources are added.
+    pub fn may_list_types(&self) -> bool {
+        self.typechecked_use.get() & TYPE_TABLE_NAMED != 0
+    }
+
     /// Whether compile-time code of the build may see the types of checked expressions: some
-    /// source names `Message_Typechecked` or `compiler_get_nodes` (`CODE_NODES_NAMED`). Bits only
-    /// turn on, as sources are added.
+    /// source asks for typed code trees (`CODE_NODES_NAMED`), or a source of another map names
+    /// `Message_Typechecked` (`TYPECHECKED_NAMED`). Bits only turn on, as sources are added. This
+    /// map's own sources cannot take its workspace's messages, so a library of the program that
+    /// names the message does not make the program keep the type of every expression.
     pub fn may_export_typed_code(&self) -> bool {
-        self.typechecked_use.get() & (TYPECHECKED_NAMED | CODE_NODES_NAMED) != 0
+        let bits = self.typechecked_use.get();
+
+        if bits & CODE_NODES_NAMED != 0 {
+            return true;
+        }
+
+        if bits & TYPECHECKED_NAMED == 0 {
+            return false;
+        }
+
+        // Once another map names the message it keeps naming it, so only the answer `no` is looked up again.
+        if self.table.named_outside.load(Relaxed) {
+            return true;
+        }
+
+        let named = self.typechecked_use_outside() & TYPECHECKED_NAMED != 0;
+
+        if named {
+            self.table.named_outside.store(true, Relaxed);
+        }
+
+        named
+    }
+
+    /// Whether the type of each checked expression must be kept: typed code may be exported
+    /// (`may_export_typed_code`), and in more than messages whose readers never look at a type.
+    #[inline]
+    pub fn may_export_types(&self) -> bool {
+        // Asked for every checked expression: the build-wide bits answer for nearly every build
+        // in which nothing reads a type.
+        self.typechecked_use.get() & (CODE_NODES_NAMED | TYPES_READ) != 0
+            && self.types_read_outside()
+    }
+
+    fn types_read_outside(&self) -> bool {
+        if !self.may_export_typed_code() {
+            return false;
+        }
+
+        if self.typechecked_use.get() & CODE_NODES_NAMED != 0
+            || self.table.types_read_outside.load(Relaxed)
+        {
+            return true;
+        }
+
+        // As with the name of the message, only the answer `no` is looked up again.
+        let read = self
+            .typechecked_use
+            .tables
+            .borrow()
+            .iter()
+            .filter(|table| !Arc::ptr_eq(table, &self.table))
+            .any(|table| {
+                table.bits.load(Relaxed) & (TYPES_READ | MESSAGES_TAKEN)
+                    == TYPES_READ | MESSAGES_TAKEN
+            });
+
+        if read {
+            self.table.types_read_outside.store(true, Relaxed);
+        }
+
+        read
     }
 
     /// What the sources of the build's other maps say about reading this map's TYPECHECKED
@@ -749,11 +917,17 @@ impl SourceMap {
             .iter()
             .filter(|table| !Arc::ptr_eq(table, &self.table))
             .fold(0, |bits, table| bits | table.bits.load(Relaxed))
+            & TYPECHECKED_NAMED
     }
 
     /// Record that checked compile-time code reads member `field` of a code record (`*`:
     /// any member, as reflection may). Reads are kept per map: the map of the code that read.
     pub fn note_node_read(&self, record: &str, field: &str) {
+        if matches!(record, "Code_Node" | ALL_RECORDS) && matches!(field, "type" | "*") {
+            self.table.bits.fetch_or(TYPES_READ, Relaxed);
+            self.typechecked_use.bits.fetch_or(TYPES_READ, Relaxed);
+        }
+
         let mut reads = self.table.node_reads.borrow_mut();
 
         match reads.get_mut(record) {
@@ -768,19 +942,35 @@ impl SourceMap {
         }
     }
 
+    /// Checked compile-time code of this map waits for messages: what the map's code reads counts.
+    pub fn note_messages_taken(&self) {
+        self.table.bits.fetch_or(MESSAGES_TAKEN, Relaxed);
+    }
+
+    /// Whether code of this map waits for messages.
+    pub fn takes_messages(&self) -> bool {
+        self.table.bits.load(Relaxed) & MESSAGES_TAKEN != 0
+    }
+
+    /// Whether code of this map can know the code records at all.
+    pub fn names_code_records(&self) -> bool {
+        self.table.bits.load(Relaxed) & RECORDS_NAMED != 0
+    }
+
     /// What the code checked against this map reads of code records.
     pub fn node_reads_here(&self) -> NodeReads {
         NodeReads(self.table.node_reads.borrow().clone())
     }
 
     /// What the code of the build's other maps reads of code records: the sources the message of
-    /// this map's workspace goes to (see `typechecked_use_outside`).
+    /// this map's workspace goes to (see `typechecked_use_outside`). Code that takes no messages
+    /// has none of its nodes to read.
     pub fn node_reads_outside(&self) -> NodeReads {
         self.typechecked_use.register(&self.table);
         let mut all = ReadMap::default();
 
         for table in self.typechecked_use.tables.borrow().iter() {
-            if !Arc::ptr_eq(table, &self.table) {
+            if !Arc::ptr_eq(table, &self.table) && table.bits.load(Relaxed) & MESSAGES_TAKEN != 0 {
                 for (record, fields) in table.node_reads.borrow().iter() {
                     all.entry(record.clone())
                         .or_default()
@@ -792,10 +982,26 @@ impl SourceMap {
         NodeReads(all)
     }
 
+    /// Names the standard library's folder by each path its files may be added under. Without
+    /// one, every file counts as the program's.
+    pub fn set_library_root(&mut self, roots: impl IntoIterator<Item = PathBuf>) {
+        self.library = LibraryRoot(
+            roots
+                .into_iter()
+                .map(|root| {
+                    crate::paths::to_slash(&root.to_string_lossy())
+                        .trim_end_matches('/')
+                        .to_owned()
+                })
+                .collect(),
+        );
+    }
+
     /// Report this map's sources to `usage` (the build's) from now on.
     pub fn share_typechecked_use(&mut self, usage: TypecheckedUse) {
         usage.set(usage.get() | self.typechecked_use.get());
         usage.register(&self.table);
+
         self.typechecked_use = usage;
     }
 
@@ -803,13 +1009,25 @@ impl SourceMap {
     pub fn add(&mut self, path: impl Into<SourcePath>, text: Arc<str>) -> FileId {
         let path = path.into();
 
-        note_typechecked_name(&self.typechecked_use, &self.table, &path, &text);
+        note_typechecked_name(
+            &self.typechecked_use,
+            &self.table,
+            &self.library,
+            &path,
+            &text,
+        );
         self.table.push(SourceFile::new(path, text))
     }
 
     /// Adds a source that is already built and returns its id.
     pub fn add_file(&mut self, file: SourceFile) -> FileId {
-        note_typechecked_name(&self.typechecked_use, &self.table, &file.path, &file.text);
+        note_typechecked_name(
+            &self.typechecked_use,
+            &self.table,
+            &self.library,
+            &file.path,
+            &file.text,
+        );
         self.table.push(file)
     }
 
@@ -819,7 +1037,30 @@ impl SourceMap {
         Self {
             table: self.table.clone(),
             typechecked_use: self.typechecked_use.clone(),
+            library: self.library.clone(),
         }
+    }
+
+    /// The text of the first file `wanted` accepts: one of this map, else one of another
+    /// compiler of the same build (a metaprogram asks about the program it is building).
+    #[must_use]
+    pub fn find_in_build(&self, wanted: impl Fn(&SourcePath) -> bool) -> Option<Arc<str>> {
+        let find = |table: &FileTable| {
+            let files = table.files();
+
+            files
+                .iter()
+                .find(|f| wanted(&f.path))
+                .map(|f| f.text.clone())
+        };
+
+        find(&self.table).or_else(|| {
+            self.typechecked_use
+                .tables
+                .borrow()
+                .iter()
+                .find_map(|table| find(table))
+        })
     }
 
     /// The file `id` names. Only for ids of files known to exist; a span's file may be
@@ -833,6 +1074,11 @@ impl SourceMap {
     /// The file `id` names, or `None` for an id with no file (`Span::NONE`).
     pub fn try_get(&self, id: FileId) -> Option<&SourceFile> {
         self.table.get(id)
+    }
+
+    /// The file `id` names, held on to: it stays the same text whatever the map does later.
+    pub fn held(&self, id: FileId) -> Option<Arc<SourceFile>> {
+        self.table.files().get(id.0 as usize).cloned()
     }
 
     /// How many sources there are.
@@ -971,6 +1217,15 @@ mod tests;
 /// (`compiler_modify_procedure`) needs each member of each node it was given.
 pub const ALL_RECORDS: &str = "*";
 
+/// The code record a struct named `name` is (`Typechecked(Code_Struct)` is `Typechecked`), if it
+/// is one: a node of the syntax tree, or the message that carries them.
+pub fn code_record(name: &str) -> Option<&str> {
+    let base = name.split('(').next().unwrap_or(name);
+
+    (base.starts_with("Code_") || matches!(base, "Typechecked" | "Message_Typechecked"))
+        .then_some(base)
+}
+
 /// The members read of each code record, by record name (`*`: every member).
 type ReadMap = crate::fxhash::HashMap<Box<str>, crate::fxhash::HashSet<Box<str>>>;
 
@@ -992,6 +1247,14 @@ impl NodeReads {
         Self(reads)
     }
 
+    /// Adds a read of `field` of `record`.
+    pub fn add(&mut self, record: &str, field: &str) {
+        self.0
+            .entry(record.into())
+            .or_default()
+            .insert(field.into());
+    }
+
     /// Whether `field` of `record` can be read: named by some access, or its type reflected.
     pub fn wants(&self, record: &str, field: &str) -> bool {
         let named = |record: &str| {
@@ -1006,6 +1269,27 @@ impl NodeReads {
     /// Whether any member of `record` is read.
     pub fn touches(&self, record: &str) -> bool {
         self.0.contains_key(record) || self.0.contains_key(ALL_RECORDS)
+    }
+
+    /// Whether a procedure's header or place in a TYPECHECKED message can be read: its name,
+    /// parameters or result, through the message's procedure lists or the header's own record.
+    pub fn reads_procedures(&self) -> bool {
+        self.reads_bodies()
+            || self.wants("Message_Typechecked", "procedure_headers")
+            || self.wants("Message_Typechecked", "procedures")
+            || self.wants("Message_Typechecked", "all")
+            || self.touches("Code_Procedure_Header")
+    }
+
+    /// Whether the declarations that are not procedures (constants, variables, structs, enums) in
+    /// a TYPECHECKED message can be read.
+    pub fn reads_declarations(&self) -> bool {
+        ["declarations", "structs", "enums", "all"]
+            .iter()
+            .any(|field| self.wants("Message_Typechecked", field))
+            || self.touches("Code_Declaration")
+            || self.touches("Code_Struct")
+            || self.touches("Code_Enum")
     }
 
     /// Whether the body of a procedure in a TYPECHECKED message can be read: through the message's

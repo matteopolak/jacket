@@ -190,6 +190,11 @@ fn encode_path(path: &str) -> String {
 /// link) edits in source order. Each link is labelled `[1]`, `[2]`, … in that order, so a
 /// hover stays short. Fenced code is skipped.
 pub(crate) fn edits(doc: &str) -> Vec<(usize, usize, String)> {
+    // Most comments cite nothing, and the first citation reads the whole catalogue.
+    if !doc.contains("[@") {
+        return Vec::new();
+    }
+
     edits_in(doc, catalogue())
 }
 

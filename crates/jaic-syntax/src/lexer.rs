@@ -10,23 +10,31 @@ mod platform_tests;
 mod punct;
 mod quote;
 mod raw_if;
+mod relex;
+#[cfg(test)]
+mod relex_tests;
 mod scan;
 pub(crate) mod skip;
+mod statement;
+pub use skip::identifier_counts;
 mod value_map;
 
 use std::sync::Arc;
 
 pub use self::api::{
     ARCHITECTURE_TAGS, CPU_TAGS, Comment, CommentKind, Lexed, OS_TAGS, PlatformTarget, Tokens, lex,
-    lex_for_target, lex_ide, lex_ide_line_strings, lex_stoppable, lex_with_trivia, lexical_regions,
+    lex_for_target, lex_ide, lex_ide_line_strings, lex_stoppable, lex_with_trivia, lexed_bytes,
+    lexical_regions,
 };
 pub(crate) use self::api::{LazyLexer, lex_within};
 pub use self::floats::{FloatLiteralPrecision, float_literal_precision, has_big_float32_exponent};
 pub use self::here::{LANGUAGE_TAGS, here_string_tag, names_language};
 pub use self::punct::{P, spellings as punctuation_spellings};
 pub use self::quote::{QuoteMode, quote, quote_bytes};
+pub use self::relex::{Relexed, Splice, relex};
 pub use self::scan::STOP_POLL_TOKENS;
 pub(crate) use self::scan::is_ident_char;
+pub(crate) use self::statement::ValueRules;
 pub use self::value_map::string_value_map;
 use crate::ast::Int128;
 use crate::intern::Sym;
@@ -51,6 +59,12 @@ pub enum Tok {
     Float(Lit),
     Str(Lit),
     Punct(P),
+    /// A whole statement `NAME :: value;` of a library file, whose value is not lexed
+    /// ([`Literals::constant`]). Only the lexer a library file's parse drives makes one.
+    Constant(Lit),
+    /// A whole statement `#assert(size_of(T) == 8);` of a library file, or another check of a
+    /// type's layout. Only the lexer a library file's parse drives makes one.
+    LayoutCheck,
     Eof,
 }
 
@@ -73,6 +87,20 @@ pub struct Token {
     pub newline_before: bool,
 }
 
+/// A `NAME :: value;` that [`Tok::Constant`] stands for.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ConstantStatement {
+    pub(crate) name: Sym,
+    pub(crate) name_end: u32,
+    /// From the value's first token to its last.
+    pub(crate) start: u32,
+    pub(crate) end: u32,
+    /// Whether a line ends between `::` and the value.
+    pub(crate) newline: bool,
+    /// Whether the value is a procedure with a body.
+    pub(crate) procedure: bool,
+}
+
 /// The values of the literal tokens of one lexing: the integers, floats, strings and notes,
 /// each in the order the lexer met it. A token holds a [`Lit`] index instead of the value.
 #[derive(Clone, Debug, Default)]
@@ -81,7 +109,11 @@ pub struct Literals {
     floats: Vec<f64>,
     strs: Vec<Arc<[u8]>>,
     notes: Vec<Arc<str>>,
+    constants: Vec<ConstantStatement>,
 }
+
+/// How many values of each kind a [`Literals`] holds.
+pub(crate) type LiteralLens = [u32; 5];
 
 impl Literals {
     fn next<T>(list: &mut Vec<T>, value: T) -> Lit {
@@ -107,33 +139,39 @@ impl Literals {
         Self::next(&mut self.notes, value)
     }
 
-    /// How many values of each kind there are: `ints`, `floats`, `strs`, `notes`.
-    pub(crate) fn lens(&self) -> [u32; 4] {
+    pub(crate) fn add_constant(&mut self, value: ConstantStatement) -> Lit {
+        Self::next(&mut self.constants, value)
+    }
+
+    /// The statement of a [`Tok::Constant`].
+    pub(crate) fn constant(&self, lit: Lit) -> ConstantStatement {
+        self.constants[lit.0 as usize]
+    }
+
+    /// How many values of each kind there are: `ints`, `floats`, `strs`, `notes`, `constants`.
+    pub(crate) fn lens(&self) -> LiteralLens {
         [
             self.ints.len() as u32,
             self.floats.len() as u32,
             self.strs.len() as u32,
             self.notes.len() as u32,
+            self.constants.len() as u32,
         ]
     }
 
     /// Drops the values made after `lens` was taken (the tokens that held them are gone).
-    pub(crate) fn truncate(&mut self, lens: [u32; 4]) {
+    pub(crate) fn truncate(&mut self, lens: LiteralLens) {
         self.ints.truncate(lens[0] as usize);
         self.floats.truncate(lens[1] as usize);
         self.strs.truncate(lens[2] as usize);
         self.notes.truncate(lens[3] as usize);
+        self.constants.truncate(lens[4] as usize);
     }
 
     /// Takes `other`'s values, and moves the literal kinds of `tokens` (a lexing that made
     /// `other`) to where they now are, so the tokens can join another lexing's.
     pub(crate) fn append(&mut self, mut other: Literals, tokens: &mut [Token]) {
-        let (ints, floats, strs, notes) = (
-            self.ints.len() as u32,
-            self.floats.len() as u32,
-            self.strs.len() as u32,
-            self.notes.len() as u32,
-        );
+        let [ints, floats, strs, notes, constants] = self.lens();
 
         for token in tokens {
             match &mut token.tok {
@@ -141,6 +179,7 @@ impl Literals {
                 Tok::Float(lit) => lit.0 += floats,
                 Tok::Str(lit) => lit.0 += strs,
                 Tok::Note(lit) => lit.0 += notes,
+                Tok::Constant(lit) => lit.0 += constants,
                 _ => {}
             }
         }
@@ -149,6 +188,7 @@ impl Literals {
         self.floats.append(&mut other.floats);
         self.strs.append(&mut other.strs);
         self.notes.append(&mut other.notes);
+        self.constants.append(&mut other.constants);
     }
 
     /// The value of an [`Tok::Int`].
@@ -169,6 +209,17 @@ impl Literals {
     /// The text of a [`Tok::Note`], without the at-sign.
     pub fn note(&self, lit: Lit) -> &Arc<str> {
         &self.notes[lit.0 as usize]
+    }
+
+    /// Whether token `a` of this table and token `b` of `other` spell the same thing.
+    pub fn same_across(&self, a: Tok, other: &Self, b: Tok) -> bool {
+        match (a, b) {
+            (Tok::Int(a), Tok::Int(b)) => self.int(a) == other.int(b),
+            (Tok::Float(a), Tok::Float(b)) => self.float(a).to_bits() == other.float(b).to_bits(),
+            (Tok::Str(a), Tok::Str(b)) => self.str(a) == other.str(b),
+            (Tok::Note(a), Tok::Note(b)) => self.note(a) == other.note(b),
+            _ => a == b && !matches!(a, Tok::Int(_) | Tok::Float(_) | Tok::Str(_) | Tok::Note(_)),
+        }
     }
 
     /// Whether tokens `a` and `b` of this table spell the same thing: literals are equal when
@@ -286,6 +337,7 @@ mod tests {
                 Tok::Float(l) => Val::Float(lits.float(l)),
                 Tok::Str(l) => Val::Str(lits.str(l).to_vec()),
                 Tok::Punct(p) => Val::Punct(p),
+                Tok::Constant(_) | Tok::LayoutCheck => unreachable!("only a lazy lexing makes one"),
                 Tok::Eof => Val::Eof,
             })
             .collect()
@@ -354,39 +406,37 @@ mod tests {
 
     #[test]
     fn hex_float_precision_follows_the_bit_pattern_width() {
-        for (text, float64) in [
-            ("0h3c00", false),
-            ("0h3f800000", false),
-            ("0h3f80_0000", false),
-            ("0h3ff0000000000000", true),
-            ("0h3ff00000000000000000000000000000", true),
-            ("0H3FF0_0000_0000_0000", true),
+        for (text, precision) in [
+            ("0h3c00", FloatLiteralPrecision::Float32),
+            ("0h3f800000", FloatLiteralPrecision::Float32),
+            ("0h3f80_0000", FloatLiteralPrecision::Float32),
+            ("0h3ff0000000000000", FloatLiteralPrecision::Float64),
+            (
+                "0h3ff00000000000000000000000000000",
+                FloatLiteralPrecision::Float64,
+            ),
+            ("0H3FF0_0000_0000_0000", FloatLiteralPrecision::Float64),
         ] {
-            let precision = float_literal_precision(text, 1.0);
-
-            assert_eq!(precision.defaults_to_float64, float64, "{text}");
-            assert_eq!(precision.requires_float64, float64, "{text}");
+            assert_eq!(float_literal_precision(text, 1.0), precision, "{text}");
         }
     }
 
     #[test]
-    fn decimal_floats_are_float64_and_count_digits_for_float32() {
-        for (text, value, defaults, requires) in [
-            ("1.5", 1.5, true, false),
-            ("1.1234567", 1.123_456_7, true, false),
-            ("1.12345678", 1.123_456_78, true, false),
-            ("1.123456780", 1.123_456_78, true, false),
-            ("0.123456789", 0.123_456_789, true, true),
-            ("12342345234.0", 12_342_345_234.0, true, false),
-            ("1.0e39", 1.0e39, true, true),
+    fn decimal_floats_take_either_type_until_float32_has_too_few_digits() {
+        for (text, value, precision) in [
+            ("1.5", 1.5, FloatLiteralPrecision::Either),
+            ("1.1234567", 1.123_456_7, FloatLiteralPrecision::Either),
+            ("1.12345678", 1.123_456_78, FloatLiteralPrecision::Either),
+            ("1.123456780", 1.123_456_78, FloatLiteralPrecision::Either),
+            ("0.123456789", 0.123_456_789, FloatLiteralPrecision::Float64),
+            (
+                "12342345234.0",
+                12_342_345_234.0,
+                FloatLiteralPrecision::Either,
+            ),
+            ("1.0e39", 1.0e39, FloatLiteralPrecision::Float64),
         ] {
-            let precision = float_literal_precision(text, value);
-
-            assert_eq!(
-                (precision.defaults_to_float64, precision.requires_float64),
-                (defaults, requires),
-                "{text}"
-            );
+            assert_eq!(float_literal_precision(text, value), precision, "{text}");
         }
     }
 
@@ -532,6 +582,25 @@ mod tests {
     }
 
     #[test]
+    fn a_quoted_string_holds_newlines_in_a_crlf_file() {
+        let t = kinds("s :: \"a\r\nb\r\n\\\r\nc\\r\\n\r\";");
+
+        assert_eq!(t[2], Val::Str(b"a\nb\nc\r\n\r".to_vec()));
+
+        // A CRLF split between two chunks of the scan is still one `\n`.
+        for padding in scan::SCAN_CHUNK - 3..scan::SCAN_CHUNK + 3 {
+            let text = "x".repeat(padding);
+            let t = kinds(&format!("s :: \"{text}\r\n\";"));
+
+            assert_eq!(
+                t[2],
+                Val::Str(format!("{text}\n").into_bytes()),
+                "{padding}"
+            );
+        }
+    }
+
+    #[test]
     fn here_string_names_may_follow_blank_lines_and_comments() {
         for src in [
             "s :: #string\n        END\nbody\nEND;",
@@ -621,6 +690,25 @@ mod tests {
         let t = kinds("/* a /* b */ c */ \"\\x41\\%\\u00e9\"");
 
         assert_eq!(t[0], Val::Str(vec![b'A', 0x1f, 0xc3, 0xa9]));
+    }
+
+    #[test]
+    fn a_decimal_escape_holds_one_byte() {
+        assert_eq!(kinds("\"\\d000\\d255\"")[0], Val::Str(vec![0, 255]));
+
+        for src in ["\"\\d256\"", "\"a\\d999\""] {
+            let e = lex(FileId(0), src).unwrap_err();
+
+            assert_eq!(
+                e.code,
+                crate::diagnostics::Code::LexExpectedThreeDecimal,
+                "{src}"
+            );
+            assert_eq!(
+                &src[e.span.start as usize..e.span.end as usize],
+                &src[src.len() - 6..src.len() - 1]
+            );
+        }
     }
 
     #[test]

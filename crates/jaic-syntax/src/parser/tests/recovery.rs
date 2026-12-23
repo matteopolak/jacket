@@ -51,6 +51,23 @@ fn diagnostics_name_the_expected_and_found_tokens() {
 }
 
 #[test]
+fn the_editor_parser_words_an_unclosed_block_as_the_compiler_does() {
+    let wanted = "expected `}` to close the block, found end of file";
+    // A column-zero declaration ends the block for the editor, which reports it there.
+    let text = "f :: () {\n    x := 1;\ng :: () {}\n";
+    let errors = crate::parser::parse_file_ide(FileId(0), text).diagnostics;
+
+    assert_eq!(error("f :: () {\n    x := 1;\n"), wanted);
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.message == "expected `}` to close the block, found `g`"),
+        "{:?}",
+        errors.iter().map(|e| &e.message).collect::<Vec<_>>()
+    );
+}
+
+#[test]
 fn parenthesized_cast_with_flags_is_not_a_header() {
     let stmts = parse("x := (cast,no_check(u64) a & m);");
     let StmtKind::Decl(decl) = &stmts[0].kind else {

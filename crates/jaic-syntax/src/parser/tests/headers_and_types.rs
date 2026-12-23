@@ -116,7 +116,7 @@ fn modify_block_and_deprecation() {
     let value = value("f :: (a: $T) #modify { T = int; } #deprecated \"old\" {}");
     let header = &proc_of(&value).header;
 
-    assert_eq!(header.modify.as_ref().unwrap().stmts.len(), 1);
+    assert_eq!(header.modify[0].stmts.len(), 1);
     assert!(matches!(&header.flags.deprecated, Some(Some(msg)) if &**msg == b"old"));
 }
 
@@ -464,4 +464,18 @@ fn tagged_unions() {
     assert!(decl(&lit.body[0]).union_tag().is_some());
     assert!(decl(&lit.body[1]).union_tag().is_none());
     assert!(decl(&lit.body[2]).union_tag().is_some());
+}
+
+#[test]
+fn every_name_of_a_parameter_group_gets_what_the_group_writes() {
+    let value = value("f :: (using a, b, c: *Thing = null #deprecated \"old\" @note) {}");
+    let params = &proc_of(&value).header.params;
+
+    assert_eq!(params.len(), 3);
+
+    for param in params {
+        assert!(param.using && param.ty.is_some() && param.default.is_some());
+        assert_eq!(param.deprecated, Some(Some(b"old".as_slice().into())));
+        assert_eq!(param.notes.len(), 1);
+    }
 }

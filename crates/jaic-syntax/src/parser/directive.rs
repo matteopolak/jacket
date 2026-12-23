@@ -66,6 +66,9 @@ pub(super) fn directive_starts_expr(name: &str) -> bool {
     Directive::from_name(name).is_some_and(Directive::starts_expr)
 }
 
+/// The flags of `#library` and `#system_library`, written after a comma.
+const LIBRARY_FLAGS: &[&str] = &["system", "no_dll", "no_static_library", "link_always"];
+
 impl Parser<'_> {
     pub(super) fn parse_directive_expr(&mut self, name: &str) -> PResult<Expr> {
         let start = self.span();
@@ -302,7 +305,7 @@ impl Parser<'_> {
         let flags = self.parse_directive_flags()?;
         let body = if flags.iter().any(|flag| flag.name.name.as_str() == "null") {
             // `#code,null`: the empty code value.
-            CodeBody::Expr(mk(ExprKind::Null, start))
+            CodeBody::Null(mk(ExprKind::Null, start))
         } else if self.at(P::LBrace) {
             let outer = std::mem::replace(&mut self.code_in_args, self.in_list);
             let block = self.parse_block();
@@ -374,13 +377,17 @@ impl Parser<'_> {
         };
         let end = self.prev_span();
 
-        Ok(mk(ExprKind::Code(Arc::new(body)), start.to(end)))
+        let typed = flags.iter().any(|flag| flag.name.name.as_str() == "typed");
+
+        Ok(mk(ExprKind::Code(Arc::new(body), typed), start.to(end)))
     }
 
     fn parse_insert_expr(&mut self) -> PResult<Expr> {
         let start = self.bump();
         let (flags, scope) = Self::split_insert_flags(self.parse_directive_flags()?);
         let replacements = self.parse_insert_replacements()?;
+
+        self.reject_replacements_after_the_code()?;
         let value = self.parse_expr()?;
         let span = start.to(value.span);
         let kind = ExprKind::Insert(Box::new(InsertExpr {
@@ -393,6 +400,26 @@ impl Parser<'_> {
         Ok(mk(kind, span))
     }
 
+    /// `#insert body(break = break)` passes the replacements to `body`; they go before the code.
+    pub(super) fn reject_replacements_after_the_code(&self) -> PResult<()> {
+        if !(matches!(self.tok_at(0), Tok::Ident(_))
+            && self.at_n(1, P::LParen)
+            && matches!(self.kw_at(2), Some("break" | "continue" | "remove"))
+            && self.at_n(3, P::Eq))
+        {
+            return Ok(());
+        }
+
+        let word = self.kw_at(2).unwrap_or("break");
+
+        Err(self
+            .error(
+                Code::ParseExpectedToken,
+                "expected the replacements of `#insert` before the code, found them after it",
+            )
+            .with_help(format!("write `#insert ({word} = ...) body;`")))
+    }
+
     /// `#insert (remove = {..}, break = break x) code`: replacements for `#insert`ed identifiers.
     pub(super) fn parse_insert_replacements(&mut self) -> PResult<Vec<crate::ast::Arg>> {
         if !(self.at(P::LParen) && matches!(self.tok_at(1), Tok::Ident(_)) && self.at_n(2, P::Eq)) {
@@ -400,36 +427,39 @@ impl Parser<'_> {
         }
 
         self.bump();
-        let mut replacements = Vec::new();
+        let replacements = self.list(|p| {
+            while !p.at(P::RParen) {
+                let name = p.ident("as replacement name")?;
 
-        while !self.at(P::RParen) {
-            let name = self.ident("as replacement name")?;
+                p.expect(P::Eq, "after the replacement name")?;
+                let value = p.parse_replacement_value()?;
 
-            self.expect(P::Eq, "after the replacement name")?;
-            let value = self.parse_replacement_value()?;
+                p.item(crate::ast::Arg {
+                    name: Some(name),
+                    target: None,
+                    context: false,
+                    spread: false,
+                    value,
+                });
 
-            replacements.push(crate::ast::Arg {
-                name: Some(name),
-                target: None,
-                context: false,
-                spread: false,
-                value,
-            });
-
-            if !self.eat(P::Comma) {
-                break;
+                if !p.eat(P::Comma) {
+                    break;
+                }
             }
-        }
+
+            Ok(())
+        })?;
 
         self.expect(P::RParen, "to end the `#insert` replacements")?;
         Ok(replacements)
     }
 
-    /// A replacement is an expression, a block, or a jump statement such as `break outer`.
+    /// A replacement is an expression, a block, or a jump statement such as `break outer` or `remove`.
     fn parse_replacement_value(&mut self) -> PResult<Expr> {
         let jump = match self.kw() {
             Some("break") => Some(StmtKind::Break as fn(Option<Ident>) -> StmtKind),
             Some("continue") => Some(StmtKind::Continue as fn(Option<Ident>) -> StmtKind),
+            Some("remove") => Some(StmtKind::Remove as fn(Option<Ident>) -> StmtKind),
             _ => None,
         };
         let Some(make) = jump else {
@@ -535,27 +565,25 @@ impl Parser<'_> {
     fn parse_char(&mut self) -> PResult<Expr> {
         let start = self.bump();
         let (bytes, span) = self.string_lit("after `#char`")?;
-        let value = match std::str::from_utf8(&bytes) {
-            Ok(text) if text.chars().count() == 1 => text.chars().next().map_or(0, |c| c as u32),
-            Err(_) if bytes.len() == 1 => bytes[0] as u32,
-            _ => {
-                let error = crate::diagnostics::Diagnostic::new(
-                    Code::ParseCharNeedsString,
-                    span,
-                    format!(
-                        "`#char` needs a string of exactly one character, found {} bytes",
-                        bytes.len()
-                    ),
-                );
-                // The editor keeps the literal as its first byte, so the error stays on the
-                // string and the declaration it initializes still declares its name.
-                let Some(errors) = self.recovery.as_mut() else {
-                    return Err(error);
-                };
+        let value = if let Some(value) = crate::lexicon::char_literal_value(&bytes) {
+            value
+        } else {
+            let error = crate::diagnostics::Diagnostic::new(
+                Code::ParseCharNeedsString,
+                span,
+                format!(
+                    "`#char` needs a string of exactly one character, found {} bytes",
+                    bytes.len()
+                ),
+            );
+            // The editor keeps the literal as its first byte, so the error stays on the
+            // string and the declaration it initializes still declares its name.
+            let Some(errors) = self.recovery.as_mut() else {
+                return Err(error);
+            };
 
-                errors.push(error);
-                bytes.first().map_or(0, |&b| u32::from(b))
-            }
+            errors.push(error);
+            bytes.first().map_or(0, |&b| u32::from(b))
         };
 
         Ok(mk(ExprKind::Char(value), start.to(span)))
@@ -702,6 +730,21 @@ impl Parser<'_> {
             while self.eat(P::Comma) {
                 flags.push(self.ident("as a directive flag")?);
             }
+        }
+
+        if DirectiveKind::of(sym.as_str()).is_library()
+            && let Some(flag) = flags
+                .iter()
+                .find(|f| !LIBRARY_FLAGS.contains(&f.name.as_str()))
+        {
+            return Err(crate::diagnostics::Diagnostic::new(
+                crate::diagnostics::Code::LibraryFlag,
+                flag.span,
+                format!(
+                    "`#{sym}` has no flag `{}`; its flags are `system`, `no_dll`, `no_static_library` and `link_always`",
+                    flag.name
+                ),
+            ));
         }
 
         // `#jaic_type long_double`: a jaic extension type, named by a bare identifier.

@@ -15,6 +15,8 @@ mod links;
 mod output;
 #[path = "model_overloads.rs"]
 mod overloads;
+#[path = "model_reexports.rs"]
+mod reexports;
 #[path = "model_resolution.rs"]
 mod resolution;
 use std::collections::BTreeSet;
@@ -24,6 +26,7 @@ use std::sync::Arc;
 
 pub(super) use output::to_json;
 pub(in crate::doc_comments) use output::{json, path};
+use reexports::Reexports;
 
 use super::refs::{TypeRef, refs_json, refs_named};
 use crate::ast::{
@@ -150,8 +153,7 @@ fn asserted_systems(assert: &crate::ast::AssertStmt) -> Vec<String> {
 
     ide_facts::asserted_targets(assert)
         .filter(|_| only_os)
-        .map(|targets| targets.iter().map(|t| t.as_str().to_owned()).collect())
-        .unwrap_or_default()
+        .map_or_default(|targets| targets.iter().map(|t| t.as_str().to_owned()).collect())
 }
 
 /// The systems the module whose entry file is `file` is limited to by its own `#assert`s, as
@@ -324,6 +326,9 @@ pub(super) struct Item {
     /// The file and line of the comment `docs` were taken from, when an alias forwards the docs
     /// of the declaration it names.
     pub docs_at: Option<(PathBuf, usize)>,
+    /// The names that links in docs taken from an aliased declaration see where they were
+    /// written. The aliasing library need not have a page for them.
+    pub inherited_names: BTreeSet<String>,
     pub overloads: Vec<Overload>,
     pub members: Vec<Member>,
     /// What a constant is set to, as written.
@@ -529,8 +534,7 @@ fn collapse(text: &str) -> String {
 
 fn slice(text: &str, start: u32, end: u32) -> String {
     text.get(start as usize..end as usize)
-        .map(collapse)
-        .unwrap_or_default()
+        .map_or_default(collapse)
 }
 
 fn class_kind(decl: &Decl) -> &'static str {
@@ -576,9 +580,8 @@ fn describe(
     at: usize,
     doc: &str,
 ) -> (Vec<Param>, Vec<Param>, String) {
-    let mut documented = docs::header_open(text, at)
-        .map(|open| docs::parameters(text, open))
-        .unwrap_or_default();
+    let mut documented =
+        docs::header_open(text, at).map_or_default(|open| docs::parameters(text, open));
 
     // The list in the docs above the header can also name results.
     for (name, item) in docs::list_parameters(doc) {
@@ -591,8 +594,7 @@ fn describe(
         documented
             .iter()
             .find(|(n, _)| n == name)
-            .map(|(_, d)| d.clone())
-            .unwrap_or_default()
+            .map_or_default(|(_, d)| d.clone())
     };
     let params: Vec<Param> = header
         .params
@@ -905,6 +907,38 @@ pub fn generated_origin(path: &str) -> Option<(&str, usize)> {
     Some((file, line.parse().ok()?))
 }
 
+impl Reader<'_> {
+    /// The module parameters `stmt` lists in `file`, whose text is `text`.
+    fn parameters(
+        &mut self,
+        file: &Path,
+        text: &str,
+        stmt: &crate::ast::ModuleParametersStmt,
+    ) -> Vec<Parameter> {
+        let mut found = Vec::new();
+
+        for p in stmt.params.iter().chain(&stmt.runtime_params) {
+            let Some(name) = &p.name else {
+                continue;
+            };
+            let written = |e: &crate::ast::Expr| slice(text, e.span.start, e.span.end);
+            let ty = p.ty.as_ref().map_or_default(written);
+            let default = p.default.as_ref().map_or_default(written);
+            let refs = self.type_refs(file, &format!("{ty} {default}"));
+
+            found.push(Parameter {
+                name: name.name.as_str().to_owned(),
+                ty,
+                default,
+                doc: docs::declaration(text, name.span.start as usize).unwrap_or_default(),
+                refs,
+            });
+        }
+
+        found
+    }
+}
+
 /// [`module_expanding`] for a reader that cannot run code: every public top-level `#insert`
 /// is unexpanded.
 #[cfg(test)]
@@ -949,11 +983,12 @@ pub(super) fn module_expanding(
         ..Module::default()
     };
     let mut names: Vec<String> = Vec::new();
+    let mut reexports = Reexports::default();
     let mut binding_files: HashMap<PathBuf, bool> = HashMap::default();
     let internal = super::canonical(&stdlib.join("internal"));
 
     // (item index, alias comment) to resolve links once every name is known.
-    while let Some(file) = queue.pop() {
+    while let Some(file) = queue.pop().or_else(|| reexports.next(&names)) {
         let file = super::canonical(&file);
 
         if !seen.insert(file.clone()) {
@@ -976,6 +1011,9 @@ pub(super) fn module_expanding(
 
             match item.kind {
                 TopLevelKind::Load(path, _) => loads.push(base.join(path)),
+                TopLevelKind::Import(import) => {
+                    reexports.note(&reader.files, &base, import, item.visibility);
+                }
                 TopLevelKind::Assert(assert) if file == module_file => {
                     for t in asserted_systems(assert) {
                         if !out.platforms.contains(&t) {
@@ -984,24 +1022,7 @@ pub(super) fn module_expanding(
                     }
                 }
                 TopLevelKind::ModuleParameters(stmt) => {
-                    for p in stmt.params.iter().chain(&stmt.runtime_params) {
-                        let Some(name) = &p.name else {
-                            continue;
-                        };
-                        let written = |e: &crate::ast::Expr| slice(&text, e.span.start, e.span.end);
-                        let ty = p.ty.as_ref().map(written).unwrap_or_default();
-                        let default = p.default.as_ref().map(written).unwrap_or_default();
-                        let refs = reader.type_refs(&file, &format!("{ty} {default}"));
-
-                        out.parameters.push(Parameter {
-                            name: name.name.as_str().to_owned(),
-                            ty,
-                            default,
-                            doc: docs::declaration(&text, name.span.start as usize)
-                                .unwrap_or_default(),
-                            refs,
-                        });
-                    }
+                    out.parameters.extend(reader.parameters(&file, &text, stmt));
                 }
                 TopLevelKind::Decl(decl) if decl.kind == DeclKind::Const => {
                     if item.visibility != Visibility::Export {
@@ -1011,6 +1032,11 @@ pub(super) fn module_expanding(
                     let Some(name) = decl.names.first() else {
                         continue;
                     };
+
+                    if !reexports.shows(&file, name.name.as_str()) {
+                        continue;
+                    }
+
                     let at = name.span.start as usize;
                     let own_docs = docs::above(&text, at).or_else(|| docs::trailing(&text, at));
                     let (tfile, tat) = reader.target(&file, at);
@@ -1086,6 +1112,7 @@ pub(super) fn module_expanding(
                         .iter()
                         .map(|(d, _)| target.os(d.names[0].span.start))
                         .fold(0, |acc, mask| acc | mask);
+                    let inherits_docs = own_docs.is_none();
                     let mut found = Item {
                         name: name.name.as_str().to_owned(),
                         kind,
@@ -1166,6 +1193,11 @@ pub(super) fn module_expanding(
                         target.os(tdecl.names[0].span.start) & alias_limit
                     };
 
+                    if tfile != file {
+                        found.inherited_names =
+                            reader.inherited_names(&tfile, &found, inherits_docs);
+                    }
+
                     found.defined_on = os_names(own_limit);
                     found.platforms = os_names(if kind == "procedure" {
                         found
@@ -1182,6 +1214,7 @@ pub(super) fn module_expanding(
             }
         }
 
+        reexports.loads(&file, &loads);
         queue.extend(loads.into_iter().rev());
 
         if file == module_file {
@@ -1257,6 +1290,8 @@ fn add(out: &mut Module, names: &mut Vec<String>, mut item: Item) {
         let have = &mut out.items[i];
 
         have.platforms = os_names(os_mask(&have.platforms) | os_mask(&item.platforms));
+        have.inherited_names
+            .extend(item.inherited_names.iter().cloned());
 
         if (have.kind != "procedure" || item.kind != "procedure")
             && (&have.file, have.line) != (&item.file, item.line)

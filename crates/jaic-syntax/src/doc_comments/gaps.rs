@@ -5,7 +5,15 @@
 //! `#type` alias, constant or variable at the top level of the module's files (the ones
 //! `#load`ed too) that is not under `#scope_file` or `#scope_module`. Docs are the ones the
 //! editor shows, so an alias of a documented declaration counts as documented
-//! (`docs::docs_site`). Fields and enum members are not listed.
+//! (`docs::docs_site`). Fields and enum members are not listed. The parameters in the module's own
+//! `#module_parameters` are: an importer writes their names.
+//!
+//! Modules that are only `#import`ed are not public (they are reached through aliases, and the
+//! alias is listed). Generated files and files that export foreign procedures mirror a native API
+//! and are skipped; keep hand-written helpers in their own file. A file is generated when its first
+//! line starts with `// Generated`; one starting with `// Binding names written by hand` holds the
+//! names the generator cannot write and counts as part of the binding. A private foreign helper
+//! under `#scope_file` or `#scope_module` does not make its file a binding.
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -22,7 +30,7 @@ pub struct Entry {
     /// One-based.
     pub line: usize,
     /// `module`, `procedure`, `struct`, `enum`, `alias`, `type` (a `#type`, array or pointer
-    /// type alias), `constant` or `variable`.
+    /// type alias), `constant`, `variable` or `parameter` (of `#module_parameters`).
     pub kind: &'static str,
     /// Empty for a module.
     pub symbol: String,
@@ -91,6 +99,30 @@ fn lets_through(filter: &UsingFilter, name: &str) -> bool {
             ..
         } => false,
     }
+}
+
+/// The entries of the module parameters and program parameters `stmt` lists in `file`.
+fn parameters(file: &Path, text: &str, stmt: &crate::ast::ModuleParametersStmt) -> Vec<Entry> {
+    stmt.params
+        .iter()
+        .chain(&stmt.runtime_params)
+        .filter_map(|p| p.name.as_ref())
+        .map(|name| {
+            let start = name.span.start as usize;
+            let doc = docs::declaration(text, start);
+            let line = text[..start].matches('\n').count() + 1;
+
+            Entry {
+                file: file.to_path_buf(),
+                line,
+                kind: "parameter",
+                symbol: name.name.as_str().to_owned(),
+                documented: doc.is_some(),
+                example: doc.as_deref().is_some_and(has_example),
+                docs_at: (file.to_path_buf(), line),
+            }
+        })
+        .collect()
 }
 
 /// The first words of a file that holds, by hand, names the headers define or the generated declarations need, such as
@@ -200,6 +232,13 @@ pub fn gaps(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Vec<Entry> {
 
         for item in ide_facts::top_level(&parsed.file) {
             first_statement.get_or_insert(item.span.start as usize);
+
+            if let TopLevelKind::ModuleParameters(stmt) = item.kind
+                && reexport.is_none()
+            {
+                out.extend(parameters(file, text, stmt));
+            }
+
             let TopLevelKind::Decl(decl) = item.kind else {
                 continue;
             };
@@ -345,6 +384,45 @@ mod tests {
         for hidden in ["hidden", "Hidden_Type", "private"] {
             assert!(module.iter().all(|r| r.1 != hidden), "{hidden} is listed");
         }
+
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_modules_own_parameters_are_listed_with_their_docs() {
+        let dir = library(
+            "parameters",
+            &[
+                (
+                    "module.jai",
+                    "// A module.\n\n#module_parameters(\n    // Checks more.\n    CHECKS := false,\n    BARE: s32 = 4\n)(\n    // Logs calls.\n    LOG := false\n);\n\nusing Part :: #import \"part\";\n\n#load \"more.jai\";\n",
+                ),
+                (
+                    "more.jai",
+                    "#module_parameters(\n    // From a loaded file.\n    LOADED := 1\n);\n",
+                ),
+                (
+                    "modules/part/module.jai",
+                    "// Part.\n\n#module_parameters(\n    // Of the part.\n    INNER := 1\n);\n",
+                ),
+            ],
+        );
+        let found = gaps(&dir, Path::new("/nowhere"), &[]);
+        let parameters: Vec<_> = found
+            .iter()
+            .filter(|e| e.kind == "parameter")
+            .map(|e| (e.symbol.as_str(), e.documented, e.line, e.docs_at.1))
+            .collect();
+
+        assert_eq!(
+            parameters,
+            [
+                ("CHECKS", true, 5, 5),
+                ("BARE", false, 6, 6),
+                ("LOG", true, 9, 9),
+                ("LOADED", true, 3, 3)
+            ]
+        );
 
         let _ = std::fs::remove_dir_all(dir);
     }

@@ -1,7 +1,6 @@
 //! Editor-only recovery. Never used by the strict compiler entry points.
 use super::{
     Diagnostic, File, FileId, P, PResult, Parser, PlatformTarget, Span, Stmt, Tok, TokenList,
-    parse_tokens,
 };
 use crate::diagnostics::Code;
 
@@ -23,12 +22,16 @@ impl IdeParse {
     /// another line, rather than by this now-verified literal itself. Only a literal the rescan
     /// read counts: an error inside a literal the first lex kept (an unknown escape) stands.
     pub fn recovered_literal_at(&self, byte: u32) -> bool {
-        self.rescans.iter().any(|&from| byte >= from)
-            && self
-                .tokens
-                .iter()
-                .any(|t| matches!(t.tok, Tok::Str(_)) && t.span.start <= byte && byte < t.span.end)
+        recovered_literal_at(&self.rescans, &self.tokens, byte)
     }
+}
+
+/// [`IdeParse::recovered_literal_at`], for a parse's rescans and tokens.
+pub(super) fn recovered_literal_at(rescans: &[u32], tokens: &TokenList, byte: u32) -> bool {
+    rescans.iter().any(|&from| byte >= from)
+        && tokens
+            .iter()
+            .any(|t| matches!(t.tok, Tok::Str(_)) && t.span.start <= byte && byte < t.span.end)
 }
 
 /// Parses `text` for the editor, recovering from errors so every part of the file that can be read
@@ -103,53 +106,42 @@ pub fn parse_block_callees_ide(
 
 /// Like `parse_tokens`, but keeps independent statements after an error. All spans
 /// refer to the current original source, with no inserted values or declarations.
+///
+/// The text is read as the items of a [`Tree`](super::Tree) are, one statement of the top level
+/// at a time, so a statement that is sound is read the same whatever errors are elsewhere.
 pub fn parse_tokens_ide(file: FileId, text: &str, tokens: TokenList) -> IdeParse {
-    let (strict, tokens) = parse_tokens(file, text, tokens);
-
-    if let Ok(file) = strict {
-        return IdeParse {
-            file,
-            tokens: std::sync::Arc::new(tokens),
-            diagnostics: Vec::new(),
-            rescans: Vec::new(),
-            strict: true,
-        };
-    }
-
     let mut parser = Parser::new(text, tokens);
+    let mut stmts = Vec::new();
+    let mut lenient = Vec::new();
+    let mut diagnostics = super::items::Errors::default();
+    let mut strict = true;
 
-    parser.recovery = Some(Vec::new());
-    parser.index_ide_braces();
-    let stmts = parser
-        .parse_file_stmts()
-        .expect("IDE statement recovery always progresses");
-    // Recovery can parse the same unfinished construct more than once (a cast or call whose
-    // arguments run into the end of the file); it must not report it twice.
-    let mut diagnostics: Vec<crate::diagnostics::Diagnostic> = Vec::new();
-    let mut seen: crate::fxhash::HashSet<(Span, String)> = crate::fxhash::HashSet::default();
+    while !parser.at_eof() {
+        let item = parser.parse_raw_item(&mut diagnostics);
 
-    for d in parser.recovery.unwrap() {
-        if seen.insert((d.span, d.message.clone())) {
-            diagnostics.push(d);
-        }
+        strict &= item.clean;
+        stmts.extend(item.stmts);
+        lenient.extend(item.lenient);
     }
 
     IdeParse {
         file: File {
             file,
             stmts,
-            lenient: parser.lenient,
+            lenient,
         },
+        rescans: std::mem::take(&mut parser.ide_rescans),
         tokens: std::sync::Arc::new(TokenList::from_parts(parser.toks, parser.lits)),
-        diagnostics,
-        rescans: parser.ide_rescans,
-        strict: false,
+        diagnostics: diagnostics.list,
+        strict,
     }
 }
 
 impl Parser<'_> {
-    fn index_ide_braces(&mut self) {
+    pub(super) fn index_ide_braces(&mut self) {
         self.ide_closed_braces.clear();
+        self.ide_unclosed_braces.clear();
+        self.ide_braces_indexed = true;
         let mut open = Vec::new();
 
         for token in crate::work::counted(&self.toks) {
@@ -163,6 +155,49 @@ impl Parser<'_> {
                 _ => {}
             }
         }
+    }
+
+    /// Whether the `{` that starts at `open` has a `}` that closes it: found by reading on from
+    /// it when it is not known yet, so an item read again costs its own tokens and not the
+    /// file's. The braces read on the way are remembered.
+    pub(super) fn ide_brace_closed(&mut self, open: u32) -> bool {
+        if self.ide_closed_braces.contains(&open) {
+            return true;
+        }
+
+        if self.ide_braces_indexed || self.ide_unclosed_braces.contains(&open) {
+            return false;
+        }
+
+        // What starts there is not always a brace (a statement's first token is asked about).
+        let Ok(from) = self.toks.binary_search_by_key(&open, |t| t.span.start) else {
+            return false;
+        };
+
+        if !matches!(self.toks[from].tok, Tok::Punct(P::LBrace | P::DotBrace)) {
+            return false;
+        }
+
+        let mut stack: Vec<u32> = Vec::new();
+
+        for token in crate::work::counted(&self.toks[from..]) {
+            match token.tok {
+                Tok::Punct(P::LBrace | P::DotBrace) => stack.push(token.span.start),
+                Tok::Punct(P::RBrace) => {
+                    if let Some(start) = stack.pop() {
+                        self.ide_closed_braces.insert(start);
+                    }
+
+                    if stack.is_empty() {
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        self.ide_unclosed_braces.extend(stack);
+        self.ide_closed_braces.contains(&open)
     }
 
     /// Indentation is a recovery hint only after strict parsing failed. A declaration
@@ -189,9 +224,9 @@ impl Parser<'_> {
                 _ => false,
             };
 
-        !self.ide_closed_braces.contains(&open.start)
-            && declaration
+        declaration
             && indent(self.span().start) <= indent(open.start)
+            && !self.ide_brace_closed(open.start)
     }
 
     pub(super) fn ide_close_block(&mut self, open: Span, context: &str) -> PResult<Span> {
@@ -241,7 +276,7 @@ impl Parser<'_> {
                 // sibling declaration as its single-statement body. Only intervene
                 // in a known unclosed enclosing block, never in valid current syntax.
                 if self.recovery.is_some()
-                    && enclosing.is_some_and(|open| !self.ide_closed_braces.contains(&open.start))
+                    && enclosing.is_some_and(|open| !self.ide_brace_closed(open.start))
                     && let Some(body) = single_declaration_body(&stmt)
                     && let Ok(body_token) = self
                         .toks
@@ -395,7 +430,9 @@ impl Parser<'_> {
         self.lits.append(literals, &mut suffix);
         self.toks.extend(suffix);
         self.paren_closes = std::cell::OnceCell::new();
-        self.index_ide_braces();
+        self.ide_closed_braces.clear();
+        self.ide_unclosed_braces.clear();
+        self.ide_braces_indexed = false;
         // The caller must resume at this token, not skip the next healthy line.
         self.pos = start;
         true
@@ -603,11 +640,16 @@ impl ParseReuse {
         lines: &crate::source::LineIndex,
     ) {
         if text.as_bytes() == bytes {
+            // Kept for the compiles after this one: not made among its own blocks. The text was
+            // read long-lived (`read_source`), so it is shared, not copied.
+            let lines = crate::placement::long_lived(|| lines.clone());
+            let text = text.clone();
+
             self.sources.insert(
                 path.to_path_buf(),
                 KeptSource {
-                    text: text.clone(),
-                    lines: lines.clone(),
+                    text,
+                    lines,
                     used: compile,
                 },
             );
@@ -650,6 +692,7 @@ impl ParseReuse {
         let key = (path.to_path_buf(), file, platform);
 
         if self.kept.get(&key).is_none_or(|kept| kept.used != compile) {
+            // The text was read long-lived (`read_source`): shared, not copied.
             self.kept.insert(
                 key,
                 KeptParse {
@@ -676,7 +719,7 @@ impl ParseReuse {
             return kept;
         }
 
-        let parse = parse_shared(file, platform, text);
+        let parse = crate::placement::long_lived(|| parse_shared(file, platform, text));
 
         self.store(compile, path, file, platform, text, &parse);
         parse
@@ -714,8 +757,19 @@ pub fn parse_shared(
 /// A [`ParseReuse`] that several threads share: roots linted at once take each other's
 /// parses, so the standard library is parsed once however many workers there are. Parsing
 /// happens outside the lock. Clones share the same store.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct SharedParseReuse(std::sync::Arc<std::sync::Mutex<ParseReuse>>);
+
+impl Default for SharedParseReuse {
+    fn default() -> Self {
+        // The store and its lock are for every compile after the one that asks first.
+        crate::placement::long_lived(|| {
+            Self(std::sync::Arc::new(crate::placement::mutex(
+                ParseReuse::default(),
+            )))
+        })
+    }
+}
 
 impl SharedParseReuse {
     fn lock(&self) -> std::sync::MutexGuard<'_, ParseReuse> {
@@ -748,7 +802,8 @@ impl SharedParseReuse {
         text: &std::sync::Arc<str>,
         lines: &crate::source::LineIndex,
     ) {
-        self.lock().keep_source(compile, path, bytes, text, lines);
+        // The maps outlive the compile: they grow among long-lived blocks.
+        crate::placement::long_lived(|| self.lock().keep_source(compile, path, bytes, text, lines));
     }
 
     /// See [`ParseReuse::parse`].
@@ -760,14 +815,32 @@ impl SharedParseReuse {
         platform: Option<PlatformTarget>,
         text: &std::sync::Arc<str>,
     ) -> std::sync::Arc<SharedParse> {
+        self.parse_with(compile, path, file, platform, text, || {
+            parse_shared(file, platform, text)
+        })
+    }
+
+    /// [`SharedParseReuse::parse`] with the caller's parser: `make` runs when no parse was kept
+    /// for `compile`, and must give the tree [`parse_shared`] would.
+    pub fn parse_with(
+        &self,
+        compile: u64,
+        path: &std::path::Path,
+        file: FileId,
+        platform: Option<PlatformTarget>,
+        text: &std::sync::Arc<str>,
+        make: impl FnOnce() -> std::sync::Arc<SharedParse>,
+    ) -> std::sync::Arc<SharedParse> {
         if let Some(kept) = self.lock().find(compile, path, file, platform, text) {
             return kept;
         }
 
-        let parse = parse_shared(file, platform, text);
+        let parse = crate::placement::long_lived(make);
 
-        self.lock()
-            .store(compile, path, file, platform, text, &parse);
+        crate::placement::long_lived(|| {
+            self.lock()
+                .store(compile, path, file, platform, text, &parse);
+        });
         parse
     }
 }

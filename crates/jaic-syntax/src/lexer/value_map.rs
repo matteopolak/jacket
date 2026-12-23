@@ -1,6 +1,7 @@
 //! Where the bytes of a string token's value come from in its spelling.
 //!
-//! A quoted string with escapes (`"a\tb"`) or a here-string (which drops `\r`) has a value
+//! A quoted string with escapes (`"a\tb"`) or CRLF line endings, or a here-string (which drops
+//! `\r`), has a value
 //! whose byte offsets are not the spelling's. Tools that point into a string's text, such as
 //! the holes of an interpolating call, map the value's offsets back with this.
 use super::here;
@@ -34,6 +35,12 @@ fn quoted(src: &[u8], len: usize, map: &mut Vec<u32>) -> Option<usize> {
             return None;
         }
 
+        if c == b'\r' && src.get(i + 1) == Some(&b'\n') {
+            i += 1;
+
+            continue;
+        }
+
         if c != b'\\' {
             map.push(i as u32);
             i += 1;
@@ -47,6 +54,10 @@ fn quoted(src: &[u8], len: usize, map: &mut Vec<u32>) -> Option<usize> {
         i += 2;
         let produced = match e {
             b'\n' => 0,
+            b'\r' if src.get(i) == Some(&b'\n') => {
+                i += 1;
+                0
+            }
             b'x' => {
                 i += 2;
                 1
@@ -146,6 +157,14 @@ mod tests {
         assert_eq!(map[1], start + 1);
         assert_eq!(map[2], start + 3);
         assert_eq!(map[3], start + 4);
+    }
+
+    #[test]
+    fn a_crlf_in_a_quoted_string_is_one_byte() {
+        // value: a \n b c
+        let map = string_value_map("\"a\r\nb\\\r\nc\"", 4).unwrap();
+
+        assert_eq!(map, vec![1, 3, 4, 8, 9]);
     }
 
     #[test]

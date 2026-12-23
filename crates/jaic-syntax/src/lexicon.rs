@@ -5,6 +5,24 @@
 //!
 //! The lexer itself treats keywords as plain identifiers (the parser gives them meaning), so
 //! these lists describe, they do not decide how a file is read.
+//!
+//! `jaic::lexicon` is the one table of the language's words as tools see them: keywords by class, built-in types, directives by role, and here-string language tags. The language server, linter and editor grammars read it instead of keeping copies.
+//!
+//! ## Words and directives
+//!
+//! - The lexer treats keywords as identifiers and the parser gives them meaning, so the lexicon describes and doesn't decide.
+//! - `WORDS` gives each word a class and a `reserved` flag (rename refusal, keyword completion). `DIRECTIVES` gives each directive a role and a one-line description for completion and hover; no description means it isn't offered.
+//! - `lexicon::directive::*` (bare name) and `lexicon::spelled::*` (with `#`) name directives tools match on. Use them instead of string literals.
+//! - `lexer::LANGUAGE_TAGS` lives in the lexer, which owns the here-string header (`#string,cr TAG`).
+//! - `editors/lexicon.json` is `lexicon::to_json()`, checked in. The VS Code `TextMate` grammar and the word lists in `editors/nvim/syntax/jai.vim` and `editors/emacs/jai-mode.el` are generated from it.
+//!
+//! ## Changing the lexicon
+//!
+//! 1. Edit `crates/jaic-syntax/src/lexicon.rs` (or `LANGUAGE_TAGS` in `lexer/here.rs`).
+//! 2. `INSTA_UPDATE=always cargo test -p jaic --test integration lexicon_json` rewrites `editors/lexicon.json`.
+//! 3. `node editors/vscode/scripts/build-grammar.ts` regenerates the grammar and the Neovim and Emacs lists.
+//!
+//! Keep `DIRECTIVES` sorted by name. A new here-string language also needs an `EMBEDDED_LANGUAGES` entry in the grammar script.
 use crate::lexer::LANGUAGE_TAGS;
 
 /// How an editor groups a word.
@@ -321,9 +339,10 @@ pub fn is_reserved(name: &str) -> bool {
     RESERVED.get_or_init(|| reserved().collect()).contains(name)
 }
 
-/// Whether `c` can continue an identifier: the lexer takes every non-ASCII character as one.
+/// Whether `c` can continue an identifier: the lexer takes every non-ASCII character as one,
+/// but the no-break space, which is a blank.
 pub fn is_identifier_char(c: char) -> bool {
-    c.is_ascii_alphanumeric() || c == '_' || !c.is_ascii()
+    c.is_ascii_alphanumeric() || c == '_' || !c.is_ascii() && c != '\u{a0}'
 }
 
 /// Whether `name` lexes as one identifier (it may still be a reserved word).
@@ -449,7 +468,7 @@ pub const DIRECTIVES: &[Directive] = &[
     Directive {
         name: "align",
         role: Some(DirectiveRole::Modifier),
-        about: Some("Alignment of a member or variable"),
+        about: Some("Alignment of a struct, union, member or variable"),
     },
     Directive {
         name: "as",
@@ -862,6 +881,23 @@ pub const DIRECTIVES: &[Directive] = &[
         about: Some("Procedure members' type info as void pointers"),
     },
 ];
+
+/// The value of `#char` applied to the string `bytes`: the code point of a one-character
+/// string, or the byte of a one-byte string that is not text. `None` for any other length.
+///
+/// ```
+/// # use jaic_syntax::lexicon::char_literal_value;
+/// assert_eq!(char_literal_value(b"0"), Some(48));
+/// assert_eq!(char_literal_value("é".as_bytes()), Some(233));
+/// assert_eq!(char_literal_value(b"ab"), None);
+/// ```
+pub fn char_literal_value(bytes: &[u8]) -> Option<u32> {
+    match std::str::from_utf8(bytes) {
+        Ok(text) if text.chars().count() == 1 => text.chars().next().map(|c| c as u32),
+        Err(_) if bytes.len() == 1 => Some(u32::from(bytes[0])),
+        _ => None,
+    }
+}
 
 /// The directives with a description, as `(name, description)`.
 pub fn described_directives() -> impl Iterator<Item = (&'static str, &'static str)> {

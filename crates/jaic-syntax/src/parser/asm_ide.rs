@@ -21,6 +21,8 @@ pub struct AsmBlockSyntax {
     pub directive: Span,
     /// The feature modifier names written between `#asm` and `{`.
     pub features: Vec<Span>,
+    /// One of them is `ARM64`.
+    pub arm64: bool,
     /// Where the header ends: the `{`, else the next token (or the end of the text).
     pub header_end: u32,
     /// The `{`, if there is one.
@@ -242,6 +244,7 @@ fn block_at(text: &str, tokens: &[Token], at: usize) -> (AsmBlockSyntax, usize) 
     let directive = tokens[at].span;
     let mut features = Vec::new();
     let mut width = 16;
+    let mut arm64 = false;
     let mut i = at + 1;
     let mut header_last = directive.end;
 
@@ -251,6 +254,8 @@ fn block_at(text: &str, tokens: &[Token], at: usize) -> (AsmBlockSyntax, usize) 
                 let name = text
                     .get(t.span.start as usize..t.span.end as usize)
                     .unwrap_or("");
+
+                arm64 |= name == "ARM64";
 
                 if name.starts_with("AVX512") {
                     width = 64;
@@ -278,6 +283,7 @@ fn block_at(text: &str, tokens: &[Token], at: usize) -> (AsmBlockSyntax, usize) 
         let block = AsmBlockSyntax {
             directive,
             features,
+            arm64,
             header_end,
             open: None,
             body: Span::new(FILE, header_end as usize, header_end as usize),
@@ -329,6 +335,7 @@ fn block_at(text: &str, tokens: &[Token], at: usize) -> (AsmBlockSyntax, usize) 
     let block = AsmBlockSyntax {
         directive,
         features,
+        arm64,
         header_end: open.span.start,
         open: Some(open.span),
         body: Span::new(FILE, open.span.end as usize, body_end as usize),
@@ -414,6 +421,21 @@ fn instruction(mnemonic: &Token, rest: &[Token], end: u32) -> AsmStmtKind {
                 suffix = Some(t.span);
                 stop = t.span.end;
                 used = 2;
+
+                // `4s`, an arm64 arrangement, lexes as a number and a name.
+                if let Some(lanes) = rest.get(2)
+                    && matches!(t.tok, Tok::Int(_))
+                    && lanes.span.start == t.span.end
+                    && matches!(lanes.tok, Tok::Ident(_))
+                {
+                    suffix = Some(Span::new(
+                        FILE,
+                        t.span.start as usize,
+                        lanes.span.end as usize,
+                    ));
+                    stop = lanes.span.end;
+                    used = 3;
+                }
             }
         }
         Some(Tok::Punct(P::Question)) if rest[0].span.start == stop => {

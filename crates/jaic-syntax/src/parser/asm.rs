@@ -160,11 +160,20 @@ impl Parser<'_> {
                 _ => return Err(self.expected("operand size", "after `.`")),
             };
 
-            self.bump();
+            let mut end = self.bump();
+            let mut name = name;
+
+            // An arrangement such as `4s` or `16b` is a number and the letter touching it.
+            if let Tok::Ident(lanes) = *self.tok()
+                && self.span().start == end.end
+            {
+                name = Sym::intern(&format!("{name}{lanes}"));
+                end = self.bump();
+            }
 
             return Ok(Some(AsmSize::Suffix(Ident {
                 name,
-                span,
+                span: span.to(end),
             })));
         }
 
@@ -187,6 +196,22 @@ impl Parser<'_> {
 
         if matches!(self.tok(), Tok::Ident(_)) && self.at_n(1, P::Colon) {
             return Ok(AsmOperand::Decl(self.parse_asm_decl()?));
+        }
+
+        // `lsl 3`: two names in a row, which no operand is.
+        if let Tok::Ident(name) = *self.tok()
+            && matches!(name.as_str(), "lsl" | "lsr" | "asr" | "ror")
+            && matches!(self.tok_at(1), Tok::Int(_) | Tok::Ident(_))
+        {
+            let span = self.bump();
+
+            return Ok(AsmOperand::Shift(
+                Ident {
+                    name,
+                    span,
+                },
+                self.parse_unary()?,
+            ));
         }
 
         Ok(AsmOperand::Value(self.parse_unary()?))

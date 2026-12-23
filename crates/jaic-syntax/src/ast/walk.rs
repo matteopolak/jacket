@@ -542,8 +542,8 @@ fn expr_children<'a>(x: &'a Expr, out: &mut impl FnMut(Node<'a>)) {
             RunBody::Expr(x) => e(x),
             RunBody::Block(b) => stmts(&b.stmts, out),
         },
-        E::Code(body) => match &**body {
-            CodeBody::Expr(x) => e(x),
+        E::Code(body, _) => match &**body {
+            CodeBody::Expr(x) | CodeBody::Null(x) => e(x),
             CodeBody::Stmt(s) => out(Node::Stmt(s)),
             CodeBody::Block(b) => stmts(&b.stmts, out),
         },
@@ -580,7 +580,7 @@ fn expr_children<'a>(x: &'a Expr, out: &mut impl FnMut(Node<'a>)) {
 
             for op in operands.flatten() {
                 match op {
-                    AsmOperand::Value(v) => e(v),
+                    AsmOperand::Value(v) | AsmOperand::Shift(_, v) => e(v),
                     AsmOperand::Mem(m) => {
                         for t in &m.terms {
                             e(&t.value);

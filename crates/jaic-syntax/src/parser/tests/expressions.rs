@@ -1,6 +1,8 @@
 //! Operators, casts, calls and directive primaries.
 use super::{body_of, decl, value};
 use crate::ast::*;
+use crate::parser::parse_file;
+use crate::source::FileId;
 
 // -- expressions ----------------------------------------------------------------
 
@@ -20,6 +22,7 @@ fn grouped(expr: &str) -> String {
                     BinOp::BitXor => "^",
                     BinOp::Shl => "<<",
                     BinOp::Shr => ">>",
+                    BinOp::ShrLogical => ">>,logical",
                     BinOp::Rotl => "<<<",
                     BinOp::Rotr => ">>>",
                     BinOp::Eq => "==",
@@ -88,8 +91,8 @@ fn binary_precedence() {
 }
 
 #[test]
-fn binary_precedence_matches_recorded_jai_output() {
-    // Results recorded from the real compiler (open-jai `utils/stress.jai`, section 1001).
+fn binary_operators_group_by_jai_precedence() {
+    // The comment on each line is the value the grouping gives.
     for (src, want) in [
         ("1 << 2 + 3", "((1 << 2) + 3)"),            // 7
         ("8 >> 1 + 1", "((8 >> 1) + 1)"),            // 5
@@ -188,6 +191,7 @@ fn prefix_cast_takes_bitwise_and_shift_operators() {
         ("x := cast(int) turn ^ 1;", BinOp::BitXor),
         ("x := cast(u32) a << 16;", BinOp::Shl),
         ("x := cast(s32) v >> 6;", BinOp::Shr),
+        ("x := cast(s32) v >>,logical 6;", BinOp::ShrLogical),
         ("x := cast(u32) v <<< 3;", BinOp::Rotl),
         ("x := cast,no_check(u16) a << 4;", BinOp::Shl),
         ("x := xx (ch | MARK) & MASK;", BinOp::BitAnd),
@@ -241,6 +245,34 @@ fn prefix_cast_takes_bitwise_and_shift_operators() {
     assert_eq!(top_op("x := cast(u32, a) << 16;"), (BinOp::Shl, true));
 }
 
+/// A prefix operator before a cast applies to the whole cast, and the cast takes the shift after
+/// its operand: `~cast(u64) 0 << n` is `~(cast(u64) (0 << n))`.
+#[test]
+fn a_prefix_operator_before_a_cast_takes_the_casts_shift() {
+    for (src, op) in [
+        ("x := ~cast(u64) 0 << n;", UnOp::BitNot),
+        ("x := -cast(s32) 1 << n;", UnOp::Neg),
+        ("x := !cast(bool) a & b;", UnOp::Not),
+    ] {
+        let ExprKind::Unary(found, inner) = value(src).kind else {
+            panic!("expected a prefix operator: {src}")
+        };
+
+        assert_eq!(found, op, "{src}");
+        assert!(
+            matches!(&inner.kind, ExprKind::Cast { value, .. }
+                if matches!(value.kind, ExprKind::Binary(..))),
+            "{src}"
+        );
+    }
+
+    // Parentheses around the cast move the shift outside it.
+    assert!(matches!(
+        value("x := (~cast(u64) 0) << n;").kind,
+        ExprKind::Binary(BinOp::Shl, ..)
+    ));
+}
+
 #[test]
 fn unary_and_cast_forms() {
     assert!(matches!(
@@ -282,6 +314,28 @@ fn unary_and_cast_forms() {
     assert!(
         matches!(value("x := cast(float) a + b;").kind, ExprKind::Binary(BinOp::Add, lhs, _) if matches!(lhs.kind, ExprKind::Cast { .. }))
     );
+}
+
+#[test]
+fn postfix_cast_flags_are_the_prefix_ones() {
+    let ExprKind::Cast {
+        flags, ..
+    } = value("x := y.(u8, trunc, no_check);").kind
+    else {
+        panic!()
+    };
+
+    assert!(flags.truncate && flags.no_check && !flags.force);
+
+    for (src, message) in [
+        ("x := y.(u8, nochek);", "expected a cast modifier"),
+        ("x := y.(u8, trunc, truncate);", "already set"),
+        ("x := y.(u8, force, force);", "already set"),
+    ] {
+        let error = parse_file(FileId(0), src).unwrap_err();
+
+        assert!(error.message.contains(message), "{src}: {}", error.message);
+    }
 }
 
 #[test]
@@ -414,7 +468,10 @@ fn inferred_members_and_directive_primaries() {
         value("x := #run { a(); };").kind,
         ExprKind::Run { .. }
     ));
-    assert!(matches!(value("x := #code a + b;").kind, ExprKind::Code(_)));
+    assert!(matches!(
+        value("x := #code a + b;").kind,
+        ExprKind::Code(_, false)
+    ));
     assert!(matches!(
         value("x := #location(y);").kind,
         ExprKind::Location(Some(_))
@@ -571,7 +628,7 @@ fn numeric_literals_record_how_they_were_written() {
         panic!()
     };
 
-    assert!(precision.defaults_to_float64);
+    assert_ne!(precision, crate::lexer::FloatLiteralPrecision::Float32);
 }
 
 // -- declarations ---------------------------------------------------------------
@@ -635,5 +692,32 @@ fn an_indexing_operator_is_a_name_like_any_other_operator() {
         ("operator *[]", "operator*[]"),
     ] {
         assert_eq!(grouped(src), want, "{src}");
+    }
+}
+
+#[test]
+fn an_unclosed_bracket_with_commas_is_a_literal() {
+    for (src, message) in [
+        ("x := [1, 2;", "`]` in array literal"),
+        ("x := [f(a, b), 2;", "`]` in array literal"),
+        ("x : [4 int;", "after array size"),
+        ("x : [N int = .[1, 2];", "after array size"),
+    ] {
+        let error = parse_file(FileId(0), &format!("f :: () {{ {src} }}")).unwrap_err();
+
+        assert!(error.message.contains(message), "{src}: {}", error.message);
+    }
+}
+
+#[test]
+fn an_else_without_an_if_says_so() {
+    for src in ["if a { else {} }", "if a {} ; else x();"] {
+        let error = parse_file(FileId(0), &format!("f :: () {{ {src} }}")).unwrap_err();
+
+        assert!(
+            error.message.contains("`else` without an `if`"),
+            "{src}: {}",
+            error.message
+        );
     }
 }

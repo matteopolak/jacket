@@ -195,6 +195,9 @@ pub fn lints() -> &'static [LintInfo] {
     TABLE
 }
 
+/// Published names of rules that are gone: a setting may still name them, and they set nothing.
+pub const RETIRED: &[&str] = &["host-twin-unavailable"];
+
 /// The rule called `name` (its current name; see [`resolve`] for a former one).
 pub fn lint(name: &str) -> Option<&'static LintInfo> {
     let table = lints();
@@ -379,7 +382,6 @@ const TABLE: &[LintInfo] = &[
         Category::Restriction,
         "code that cannot work, or misbehaves, with no operating system or on a microcontroller",
     ),
-    LintInfo::warning("host-twin-unavailable", "a cross build could not make the host compiler that runs compile-time code, so that code runs on the target compiler"),
     LintInfo::jailint(
         "identical_branches",
         Category::Suspicious,
@@ -495,6 +497,7 @@ const TABLE: &[LintInfo] = &[
         Category::Perf,
         "`for i: 0..n-1 { dst[i] = src[i]; }`, an element-by-element copy `memcpy` does at once",
     ),
+    LintInfo::warning("metaprogram-warning", "a warning a metaprogram reported itself"),
     LintInfo::jailint(
         "min_max",
         Category::Correctness,
@@ -520,6 +523,7 @@ const TABLE: &[LintInfo] = &[
         Category::Suspicious,
         "a variable bounding a `for` range assigned in the loop, which does not change it",
     ),
+    LintInfo::warning("module-private-name", "`Module.name` names something declared under `#scope_module`"),
     LintInfo::jailint(
         "narrow_pointers",
         Category::Restriction,
@@ -689,7 +693,7 @@ const TABLE: &[LintInfo] = &[
     LintInfo::meaning(
         "unknown_allow",
         Category::Suspicious,
-        "a `// jailint: allow(...)` comment naming a rule that does not exist",
+        "a `jailint:` comment that does nothing: an unknown rule, or a block comment",
     ),
     LintInfo::jailint(
         "unnecessary_force_cast",
@@ -705,6 +709,16 @@ const TABLE: &[LintInfo] = &[
         "unpaired_lock",
         Category::Suspicious,
         "a `@Locks` call with a path that returns or ends without a matching `@Unlocks`",
+    ),
+    LintInfo::jailint(
+        "unportable_asm",
+        Category::Restriction,
+        "an `#asm` block in code built for a CPU that cannot hold it",
+    ),
+    LintInfo::jailint(
+        "unportable_run",
+        Category::Restriction,
+        "a `#run` that makes a call some machine building the program cannot make; `#run,host` can",
     ),
     LintInfo::meaning(
         "unreachable_declaration",
@@ -796,7 +810,7 @@ mod tests {
     use super::*;
 
     /// Every name the registry has published, one per line. A name leaves the table only as a
-    /// `former` name of another entry; a new rule adds its line here.
+    /// `former` name of another entry or in `RETIRED`; a new rule adds its line here.
     const PUBLISHED: &str = include_str!("lints/published.txt");
 
     #[test]
@@ -820,7 +834,7 @@ mod tests {
     fn a_published_name_is_still_accepted() {
         for name in PUBLISHED.lines() {
             assert!(
-                resolve(name).is_some(),
+                resolve(name).is_some() || RETIRED.contains(&name),
                 "`{name}` was published and left the table; list it in `former` of its successor"
             );
         }

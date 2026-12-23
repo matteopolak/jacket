@@ -1,7 +1,7 @@
 //! Diagnostics as text: one renderer for `jaic`'s compile and runtime errors, `jailint`'s
 //! lints and the command-line tools' own errors.
 //!
-//! Four layouts (see `docs/maintainers/compiler/diagnostics.md`):
+//! Four layouts (see `crates/jaic-syntax/src/diagnostics.rs`):
 //!
 //! - `Plain`, used when stderr is not a terminal (pipes, CI logs, tests): each tool's
 //!   long-standing ASCII text. `jaic` writes `path:line:col: error: message` with the line
@@ -18,7 +18,11 @@
 //! uses `with_style`, which applies to its own thread only.
 use std::borrow::Cow;
 use std::cell::Cell;
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
+
+use fix_diff::MAX_FIX_LINES;
+pub use fix_diff::{ChangedLine, changed_lines};
+use window::Window;
 
 use crate::diagnostics::{Code, Severity};
 use crate::highlight::{self, Kind};
@@ -72,6 +76,37 @@ pub fn set_style(style: Style) {
 thread_local! {
     /// The style `with_style` set for this thread, over the process-wide one.
     static SCOPED: Cell<Option<Style>> = const { Cell::new(None) };
+}
+
+/// The terminal's width in columns, or 0 where diagnostics go to none.
+static WIDTH: AtomicUsize = AtomicUsize::new(0);
+
+thread_local! {
+    /// The width `with_width` set for this thread, over the process-wide one.
+    static SCOPED_WIDTH: Cell<Option<Option<usize>>> = const { Cell::new(None) };
+}
+
+/// Run `f` with source lines fitted to a terminal of `width` columns (`None`: no terminal) on
+/// this thread.
+pub fn with_width<T>(width: Option<usize>, f: impl FnOnce() -> T) -> T {
+    struct Restore(Option<Option<usize>>);
+
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            SCOPED_WIDTH.with(|scoped| scoped.set(self.0));
+        }
+    }
+
+    let _restore = Restore(SCOPED_WIDTH.with(|scoped| scoped.replace(Some(width))));
+    f()
+}
+
+fn terminal_width() -> Option<usize> {
+    SCOPED_WIDTH.with(Cell::get).unwrap_or_else(|| {
+        let width = WIDTH.load(Ordering::Relaxed);
+
+        (width > 0).then_some(width)
+    })
 }
 
 /// Run `f` with `style` as this thread's style, whatever the process-wide one is; other threads
@@ -215,6 +250,16 @@ pub fn init(choice: ColorChoice) -> Style {
     let style = detect(choice);
 
     set_style(style);
+
+    if std::io::stderr().is_terminal() {
+        let columns = jacket_config::env::lookup(jacket_config::env::COLUMNS.name)
+            .and_then(|value| value.parse().ok())
+            .filter(|columns| *columns > 0)
+            .or_else(terminal::stderr_columns);
+
+        WIDTH.store(columns.unwrap_or(0), Ordering::Relaxed);
+    }
+
     set_hyperlinks(hyperlinks_with(
         style,
         std::io::stderr().is_terminal(),
@@ -463,17 +508,11 @@ impl<'a> Report<'a> {
     }
 }
 
-/// Longest stretch of changed code shown under a help.
-const MAX_FIX_LINES: usize = 8;
-
 /// Lines shown around each label outside the plain layout.
 const CONTEXT_LINES: usize = 1;
 
 /// Lines of a long multi-line label shown at its start and end.
 const SPAN_EDGE_LINES: usize = 2;
-
-/// Source lines longer than this (in characters) are cut down around their labels.
-const MAX_LINE_WIDTH: usize = 120;
 
 /// Spaces a tab stands for outside the plain layout.
 const TAB_WIDTH: usize = 4;
@@ -610,7 +649,7 @@ impl Renderer {
         format!(
             "{}{}",
             self.paint.on(severity.color(), &head),
-            self.paint.on("1", &format!(": {message}"))
+            self.paint.on("1", &format!(": {}", printable(message)))
         )
     }
 
@@ -647,26 +686,27 @@ impl Renderer {
             self.line(&format!("{location}{head}"));
             // A label past the end of its text (a stale span) still renders, with an empty line.
             let (start, end) = lines.line_range(line - 1).unwrap_or((0, 0));
-            let source = &label.text[start..end];
-
-            self.line(&format!("    {source}"));
-            let pad: String = source
-                .chars()
-                .take(col - 1)
-                .map(|c| {
-                    if c == '\t' {
-                        '\t'
-                    } else {
-                        ' '
-                    }
-                })
-                .collect();
+            let source = &*printable(&label.text[start..end]);
             let first = label.start.clamp(start, end);
-            let width = label.text[first..label.end.clamp(first, end)]
-                .chars()
-                .count();
-            let width = width.clamp(1, (source.chars().count() + 1).saturating_sub(col).max(1));
-            let carets = self.paint.on(severity.color(), &"^".repeat(width));
+            let column = source.chars().take(col - 1).map(width::of).sum::<usize>();
+            let marked = width::text(&label.text[first..label.end.clamp(first, end)]);
+            let marked = marked.clamp(
+                1,
+                (width::text(source) + 1).saturating_sub(column + 1).max(1),
+            );
+            // A note points at a declaration: show the line from there.
+            let window = Window::new(
+                source,
+                (column, column + marked),
+                severity == Tone::Note,
+                window::budget(terminal_width(), 4, true),
+                ASCII.ellipsis,
+            );
+            let (from, to) = window.mark(column, column + marked);
+
+            self.line(&format!("    {}", window.text));
+            let pad = width::padding(&window.text, from);
+            let carets = self.paint.on(severity.color(), &"^".repeat(to - from));
 
             self.line(&format!("    {pad}{carets}"));
         }
@@ -693,7 +733,7 @@ impl Renderer {
                 format!("{}({line},{col}): ", crate::display_path(&l.path.to_path()))
             })
         };
-        let flat = |text: &str| text.replace('\n', " ");
+        let flat = |text: &str| printable(text).replace('\n', " ");
         let head = format!("{}[{}]", report.severity.as_str(), report.shown_name());
         let at = place(report.primary.as_ref());
 
@@ -795,6 +835,7 @@ impl Renderer {
                 format!("{blank} {} ", r.paint.on(GUTTER, "="))
             };
             let continuation = " ".repeat(indent_width(&indent, r.paint.0));
+            let text = printable(text);
             let mut lines = text.lines();
             let mut out = format!(
                 "{indent}{}: {}",
@@ -817,11 +858,11 @@ impl Renderer {
                     self.line(&format!(
                         "{}: {}",
                         self.paint.on(Tone::Help.color(), "help"),
-                        help.message
+                        printable(&help.message)
                     ));
                     self.line(&format!("{blank} {bar}"));
 
-                    for (n, mark, code) in
+                    for (n, mark, code, change) in
                         changed_lines(fix.text, &lines_of(fix.text, fix.lines), &fix.edits)
                     {
                         let paint = match mark {
@@ -829,11 +870,27 @@ impl Renderer {
                             '+' => "32",
                             _ => GUTTER,
                         };
+                        // Where the change is, in the columns the line takes on screen.
+                        let column = |at: usize| {
+                            let before: String = code.chars().take(at).collect();
+
+                            display_width(&before, self.plain)
+                        };
+                        let change = (column(change.start), column(change.end));
+                        let code = printable(&code);
                         let code = if self.plain {
-                            code
+                            code.into_owned()
                         } else {
                             expand_tabs(&code)
                         };
+                        let code = Window::new(
+                            &code,
+                            change,
+                            false,
+                            window::budget(terminal_width(), width + 3, self.plain),
+                            g.ellipsis,
+                        )
+                        .text;
 
                         self.line(&format!(
                             "{} {} {}",
@@ -979,11 +1036,32 @@ impl Renderer {
                 marks.push((a, b, label, *primary));
             }
 
-            let (shown_text, offset) = if self.plain {
-                (source.trim_end().to_string(), 0)
+            // The span the window shows: the marks, or where a multi-line label ends.
+            let span = marks
+                .iter()
+                .map(|m| (m.0, m.1))
+                .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
+                .or_else(|| {
+                    let m = multi.filter(|&m| spans[m].2 == n)?;
+                    let to = labels[m].0.end.clamp(start, end);
+                    let column = display_width(&text[start..to], self.plain);
+
+                    Some((column.saturating_sub(1), column))
+                })
+                .unwrap_or((0, 0));
+            let shown = printable(source.trim_end());
+            let whole = if self.plain {
+                shown.into_owned()
             } else {
-                trim_line(&expand_tabs(source), &marks, g.ellipsis)
+                expand_tabs(&shown)
             };
+            let window = Window::new(
+                &whole,
+                span,
+                !marks.is_empty() && marks.iter().all(|m| !m.3),
+                window::budget(terminal_width(), width + 3 + connector_width, self.plain),
+                g.ellipsis,
+            );
             let connector = match multi.map(|m| spans[m]) {
                 Some(s) if n == s.0 => format!("{} ", self.paint.on(SECONDARY, g.span_start)),
                 Some(s) if n > s.0 && n <= s.2 => {
@@ -996,7 +1074,7 @@ impl Renderer {
             let line = format!(
                 "{number} {bar} {connector}{}",
                 self.paint
-                    .code_in(&shown_text, || highlight::open_comment_depth(text, start))
+                    .code_in(&window.text, || highlight::open_comment_depth(text, start))
             );
 
             self.line(line.trim_end());
@@ -1004,19 +1082,9 @@ impl Renderer {
             marks.sort_by_key(|m| (!m.3, m.0));
 
             for (a, b, label, primary) in marks {
-                let (a, b) = (a.saturating_sub(offset), b.saturating_sub(offset));
-                let pad: String = if self.plain {
-                    source
-                        .chars()
-                        .take(a)
-                        .map(|c| {
-                            if c == '\t' {
-                                '\t'
-                            } else {
-                                ' '
-                            }
-                        })
-                        .collect()
+                let (a, b) = window.mark(a, b);
+                let pad = if self.plain {
+                    width::padding(&window.text, a)
                 } else {
                     " ".repeat(a)
                 };
@@ -1043,7 +1111,7 @@ impl Renderer {
 
                 if let Some(message) = &label.message {
                     underline.push(' ');
-                    underline.push_str(&self.paint.on(color, message));
+                    underline.push_str(&self.paint.on(color, &printable(message)));
                 }
 
                 let side = if self.plain {
@@ -1070,9 +1138,9 @@ impl Renderer {
                 && spans[m].2 == n
             {
                 let (label, primary) = labels[m];
-                let last =
-                    display_width(&text[start..label.end.clamp(start, end).max(start)], false)
-                        .max(1);
+                let column =
+                    display_width(&text[start..label.end.clamp(start, end).max(start)], false);
+                let last = window.mark(column.saturating_sub(1), column.max(1)).1;
                 let color = if primary {
                     self.severity_color
                 } else {
@@ -1083,7 +1151,7 @@ impl Renderer {
 
                 if let Some(message) = &label.message {
                     close.push(' ');
-                    close.push_str(message);
+                    close.push_str(&printable(message));
                 }
 
                 self.line(&format!(
@@ -1095,61 +1163,40 @@ impl Renderer {
     }
 }
 
-/// Characters `text` takes on screen (tabs as `TAB_WIDTH` spaces unless `plain`).
+/// Columns `text` takes on screen (tabs as `TAB_WIDTH` spaces unless `plain`).
 fn display_width(text: &str, plain: bool) -> usize {
-    if plain {
-        text.chars().count()
+    let tabs = if plain {
+        0
     } else {
-        text.chars()
-            .map(|c| {
-                if c == '\t' {
-                    TAB_WIDTH
-                } else {
-                    1
-                }
-            })
-            .sum()
+        text.matches('\t').count()
+    };
+
+    width::text(text) + tabs * (TAB_WIDTH - 1)
+}
+
+/// `text` with each control character but tab and line feed replaced by a picture of it (`␛` for
+/// escape), so a source file can't send the terminal commands through a diagnostic. One character
+/// stands for one, so columns stay where they were.
+fn printable(text: &str) -> Cow<'_, str> {
+    let hidden = |c: char| c.is_control() && c != '\t' && c != '\n';
+
+    if !text.contains(hidden) {
+        return Cow::Borrowed(text);
     }
+
+    text.chars()
+        .map(|c| match c {
+            '\u{7f}' => '\u{2421}',
+            c if !hidden(c) => c,
+            c if c < ' ' => char::from_u32(0x2400 + u32::from(c)).unwrap_or('\u{fffd}'),
+            _ => '\u{fffd}',
+        })
+        .collect::<String>()
+        .into()
 }
 
 fn expand_tabs(text: &str) -> String {
     text.replace('\t', &" ".repeat(TAB_WIDTH))
-}
-
-/// A line longer than `MAX_LINE_WIDTH` cut down to the stretch around its marks; returns the
-/// text and how many characters were cut from the front (the marks' columns move left).
-fn trim_line(
-    line: &str,
-    marks: &[(usize, usize, &Label, bool)],
-    ellipsis: &str,
-) -> (String, usize) {
-    let line = line.trim_end();
-    let chars: Vec<char> = line.chars().collect();
-
-    if chars.len() <= MAX_LINE_WIDTH {
-        return (line.to_string(), 0);
-    }
-
-    let first = marks.iter().map(|m| m.0).min().unwrap_or(0);
-    let last = marks.iter().map(|m| m.1).max().unwrap_or(0);
-    let margin = MAX_LINE_WIDTH.saturating_sub(last.saturating_sub(first)) / 2;
-    let from = first.saturating_sub(margin.max(8));
-    let to = (last + margin.max(8)).min(chars.len());
-    let mut out = String::new();
-    let mut offset = from;
-
-    if from > 0 {
-        out.push_str(ellipsis);
-        offset = from.saturating_sub(ellipsis.chars().count());
-    }
-
-    out.extend(&chars[from..to]);
-
-    if to < chars.len() {
-        out.push_str(ellipsis);
-    }
-
-    (out, offset)
 }
 
 /// Visible width of `text` (ANSI colour sequences take none).
@@ -1176,141 +1223,6 @@ fn indent_width(text: &str, colored: bool) -> usize {
     width
 }
 
-/// The code a fix changes, as (line number, mark, text). When the fix keeps the number of
-/// lines in a changed hunk, those lines as fixed (`~`); otherwise the removed lines (`-`)
-/// then the added lines (`+`). Unchanged lines are omitted. At most `MAX_FIX_LINES` of each.
-/// `lines` indexes `text`.
-pub fn changed_lines(
-    text: &str,
-    lines: &LineIndex,
-    edits: &[(usize, usize, String)],
-) -> Vec<(String, char, String)> {
-    // Only the lines the edits touch: copying and splitting the whole file for every fix made
-    // rendering a linter's thousands of fixes quadratic.
-    let first = edits.iter().map(|e| e.0).min().unwrap_or(0).min(text.len());
-    let last = edits
-        .iter()
-        .map(|e| e.1)
-        .max()
-        .unwrap_or(0)
-        .clamp(first, text.len());
-    let start = lines.line_start(first);
-    let end = lines.line_end(last).max(last);
-    let base = lines.line_of(start);
-    let window: Vec<_> = edits
-        .iter()
-        .map(|(a, b, new)| (a - start, b - start, new.clone()))
-        .collect();
-    let mut out = changed_lines_in(&text[start..end], &window);
-
-    for (line, ..) in &mut out {
-        if let Ok(n) = line.parse::<usize>() {
-            *line = (n + base).to_string();
-        }
-    }
-
-    out
-}
-
-fn changed_lines_in(text: &str, edits: &[(usize, usize, String)]) -> Vec<(String, char, String)> {
-    let mut edits = edits.to_vec();
-
-    edits.sort_by_key(|e| e.0);
-    let mut fixed = text.to_string();
-
-    for (start, end, new) in edits.iter().rev() {
-        fixed.replace_range(*start..*end, new);
-    }
-
-    // Compare line contents, not their terminators: a deletion can leave an unchanged
-    // boundary line at the end of this window, without its original newline.
-    let old: Vec<&str> = text.lines().collect();
-    let new: Vec<&str> = fixed.lines().collect();
-    let mut out = Vec::new();
-    let mut removed = 0;
-    let mut added = 0;
-    let hunks = if old.len() == new.len() {
-        // Equal-length fixes use replacement lines; line moves within a branch swap
-        // would otherwise turn a compact preview into interleaved additions/deletions.
-        vec![similar::DiffOp::Replace {
-            old_index: 0,
-            old_len: old.len(),
-            new_index: 0,
-            new_len: new.len(),
-        }]
-    } else {
-        similar::capture_diff_slices(similar::Algorithm::Myers, &old, &new)
-    };
-
-    for op in hunks {
-        if op.tag() == similar::DiffTag::Equal {
-            continue;
-        }
-
-        let old_range = op.old_range();
-        let new_range = op.new_range();
-        // Keep the compact replacement form for a hunk with the same line count.
-        let replacement = old_range.len() == new_range.len();
-        let old_start = old_range.start;
-        let new_start = new_range.start;
-
-        if !replacement {
-            for n in old_range {
-                if removed < MAX_FIX_LINES {
-                    out.push(((n + 1).to_string(), '-', old[n].trim_end().to_string()));
-                } else if removed == MAX_FIX_LINES {
-                    out.push(("...".into(), '-', String::new()));
-                }
-
-                removed += 1;
-            }
-        }
-
-        for n in new_range {
-            if replacement && old[old_start + n - new_start] == new[n] {
-                continue;
-            }
-
-            let mark = if replacement {
-                '~'
-            } else {
-                '+'
-            };
-
-            if added < MAX_FIX_LINES {
-                out.push(((n + 1).to_string(), mark, new[n].trim_end().to_string()));
-            } else if added == MAX_FIX_LINES {
-                out.push(("...".into(), mark, String::new()));
-            }
-
-            added += 1;
-        }
-    }
-
-    // Line-ending-only edits still need a preview (for example, adding the final newline).
-    // They have no changed line contents, so show just their touched lines as replacements.
-    if out.is_empty() && text != fixed {
-        let index = LineIndex::new(text);
-        let mut touched = Vec::new();
-
-        for (start, end, _) in &edits {
-            touched
-                .extend(index.line_of(*start)..=index.line_of(end.saturating_sub(1).max(*start)));
-        }
-
-        touched.sort_unstable();
-        touched.dedup();
-
-        for n in touched.into_iter().take(MAX_FIX_LINES) {
-            if let Some(line) = old.get(n) {
-                out.push(((n + 1).to_string(), '~', line.trim_end().to_string()));
-            }
-        }
-    }
-
-    out
-}
-
 /// A file name as the user sees it: relative to where the command started
 /// (`crate::set_display_base`), when that is near; a link to the file where the terminal
 /// takes them ([`set_hyperlinks`]); the MSVC form never links.
@@ -1327,7 +1239,13 @@ fn shown(path: &SourcePath) -> String {
 
 pub use links::{file_url, hyperlink, hyperlinks_with, set_hyperlinks, with_hyperlinks};
 
+mod fix_diff;
 mod links;
+mod terminal;
+mod width;
+#[rustfmt::skip]
+mod width_table;
+mod window;
 
 #[cfg(test)]
 mod tests;

@@ -147,7 +147,7 @@ fn declared_names(decl: &Decl) -> Vec<(usize, usize)> {
             if matches!(
                 e.kind,
                 ExprKind::Run { .. }
-                    | ExprKind::Code(_)
+                    | ExprKind::Code(..)
                     | ExprKind::Insert(_)
                     | ExprKind::Location(_)
                     | ExprKind::ProcedureName(_)

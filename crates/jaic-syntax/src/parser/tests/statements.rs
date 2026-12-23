@@ -77,6 +77,29 @@ fn declaration_flags_and_notes() {
 }
 
 #[test]
+fn a_flag_after_a_body_belongs_to_the_declaration_that_follows() {
+    for body in ["F :: () { }", "S :: struct { x: int; }", "E :: enum { A; }"] {
+        for (flag, next) in [
+            ("no_reset", "#no_reset y: int;"),
+            ("program_export", "#program_export g :: () { }"),
+            ("program_export", "#program_export \"h\" g :: () { }"),
+        ] {
+            let stmts = parse(&format!("{body} {next}"));
+
+            assert_eq!(stmts.len(), 2, "{body} {next}");
+            assert!(decl(&stmts[0]).flags().is_empty(), "{body} {next}");
+            assert_eq!(decl(&stmts[1]).flags()[0].name.as_str(), flag);
+        }
+    }
+
+    // With no declaration after it, the flag is the procedure's own.
+    let stmts = parse("F :: () { } #program_export;\nG :: () { }");
+
+    assert_eq!(decl(&stmts[0]).flags()[0].name.as_str(), "program_export");
+    assert!(decl(&stmts[1]).flags().is_empty());
+}
+
+#[test]
 fn no_reset_may_follow_using() {
     let stmts = parse("using #no_reset m: int #align 64;\n#no_reset using n: int;");
 

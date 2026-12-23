@@ -1,5 +1,6 @@
 //! The lexing entry points, comments and bracket matching.
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::scan::Lexer;
 use super::{Literals, Tok, Token, TokenList};
@@ -13,8 +14,20 @@ fn expected_tokens(text: &str) -> usize {
     text.len() / 3 + 16
 }
 
+/// The bytes of text [`lex`] and [`lex_with_trivia`] have been given, on every thread. A compile
+/// reads each of a program's own files through one of the two, once, so a count that goes up
+/// when a compile is asked for more (lints, say) means a file was lexed again.
+static LEXED_BYTES: AtomicU64 = AtomicU64::new(0);
+
+/// See `LEXED_BYTES`.
+pub fn lexed_bytes() -> u64 {
+    LEXED_BYTES.load(Ordering::Relaxed)
+}
+
 /// Splits `text` into tokens, ending with [`Tok::Eof`]. Stops at the first lexical error.
 pub fn lex(file: FileId, text: &str) -> Result<TokenList, Diagnostic> {
+    LEXED_BYTES.fetch_add(text.len() as u64, Ordering::Relaxed);
+
     let mut lx = Lexer::new(file, text, expected_tokens(text));
 
     lx.run()?;
@@ -121,9 +134,12 @@ pub(crate) fn lex_within(
     text: &str,
     range: std::ops::Range<usize>,
     newline: bool,
+    mut into: Vec<Token>,
 ) -> Result<TokenList, Diagnostic> {
-    let mut lx = Lexer::within(file, text, range.clone(), expected_tokens(&text[range]));
+    into.reserve(expected_tokens(&text[range.clone()]));
+    let mut lx = Lexer::within(file, text, range, 0);
 
+    lx.out = into;
     lx.newline = newline;
     lx.run()?;
     Ok(lx.finish())
@@ -184,6 +200,8 @@ impl Comment {
 /// stream is exactly `lex_ide`'s; comments inside strings are never reported, and an
 /// unterminated block comment is returned with `terminated: false` besides its error.
 pub fn lex_with_trivia(file: FileId, text: &str) -> (TokenList, Vec<Comment>, Vec<Diagnostic>) {
+    LEXED_BYTES.fetch_add(text.len() as u64, Ordering::Relaxed);
+
     let mut lx = Lexer::new(file, text, expected_tokens(text));
 
     lx.comments = Some(Vec::new());
@@ -225,6 +243,11 @@ impl Tokens {
     pub fn literals(&self) -> &Literals {
         self.all.literals()
     }
+
+    /// The list the tokens are of, the end marker included.
+    pub fn list(&self) -> &TokenList {
+        &self.all
+    }
 }
 
 impl std::ops::Deref for Tokens {
@@ -236,6 +259,37 @@ impl std::ops::Deref for Tokens {
 }
 
 impl Lexed {
+    /// The first way this lexing differs from `other`, a lexing of the same text: the tokens
+    /// (literals by value), their line breaks, the comments and the number of errors.
+    pub fn difference(&self, other: &Self) -> Option<String> {
+        let (a, b) = (&self.tokens, &other.tokens);
+
+        if a.len() != b.len() {
+            return Some(format!("{} tokens, not {}", a.len(), b.len()));
+        }
+
+        for (at, (x, y)) in a.iter().zip(b.iter()).enumerate() {
+            if !a.literals().same_across(x.tok, b.literals(), y.tok)
+                || x.span != y.span
+                || x.newline_before != y.newline_before
+            {
+                return Some(format!("token {at}: {x:?} against {y:?}"));
+            }
+        }
+
+        let (x, y) = (a.list().last(), b.list().last());
+
+        if x.map(|t| (t.span, t.newline_before)) != y.map(|t| (t.span, t.newline_before)) {
+            return Some("the end marker differs".into());
+        }
+
+        if self.comments != other.comments {
+            return Some("the comments differ".into());
+        }
+
+        (self.errors.len() != other.errors.len()).then(|| "the lexical errors differ".into())
+    }
+
     /// Lexes `text` with the editor's error recovery, dropping the end marker.
     pub fn new(file: FileId, text: &str) -> Self {
         let (tokens, comments, errors) = lex_with_trivia(file, text);
@@ -320,6 +374,17 @@ impl<'a> LazyLexer<'a> {
         }
     }
 
+    /// Says whether a line break stands before the first token.
+    pub(crate) fn set_newline(&mut self, newline: bool) {
+        self.lexer.set_newline(newline);
+    }
+
+    /// Makes each plain statement of the file from now on one token, but for the constants whose
+    /// values `rules` keeps (`Lexer::whole_statement`).
+    pub(crate) fn read_whole_statements(&mut self, rules: super::ValueRules) {
+        self.lexer.statements = Some(rules);
+    }
+
     /// Whether the end of the text, or a lexical error, was reached: no token will be added.
     pub(crate) fn done(&self) -> bool {
         self.done
@@ -374,13 +439,58 @@ impl<'a> LazyLexer<'a> {
         std::mem::swap(&mut self.lexer.lits, lits);
     }
 
-    /// At the `{` that is `toks[open]`: drops the tokens after it and steps over the body to
-    /// its matching `}`, which becomes `toks[open + 1]`. False, with nothing changed, when the
-    /// body is one the lexer reads itself (`skip::skip_body`) or the lexer cannot go back.
-    pub(crate) fn skip_body(&mut self, toks: &mut Vec<Token>, open: usize, imports: bool) -> bool {
+    /// With the `::` that is the last of `toks` just made (the lexer stops after one, see
+    /// `Lexer::run_to`): steps over the value after it without making its tokens, up to the token
+    /// that ends it. `None`, with nothing changed, when the value is not one a scan can find the
+    /// end of (`skip::skip_value`) or the lexer has gone past the `::`.
+    pub(crate) fn skip_value(
+        &mut self,
+        toks: &mut Vec<Token>,
+        aggregate: bool,
+        reject: &[&str],
+        suffix: &[&str],
+    ) -> Option<super::skip::ValueEnd> {
         std::mem::swap(&mut self.lexer.out, toks);
 
-        let skipped = self.lexer.skip_body_at(open, imports);
+        let end = self
+            .lexer
+            .skip_value_after_colons(aggregate, reject, suffix);
+
+        std::mem::swap(&mut self.lexer.out, toks);
+
+        end
+    }
+
+    /// Steps over what is left of the value whose first tokens are `made`, the last this lexer
+    /// made, `depth` brackets into it: where the value ends, just before its `;`, which is the
+    /// next token. `None`, with nothing changed, when a scan cannot find the end.
+    pub(crate) fn skip_rest_of_value(
+        &mut self,
+        made: &[Token],
+        depth: usize,
+        reject: &[&str],
+        suffix: &[&str],
+    ) -> Option<usize> {
+        if self.done {
+            return None;
+        }
+
+        self.lexer.skip_rest_of_value(made, depth, reject, suffix)
+    }
+
+    /// At the `{` that is `toks[open]`: drops the tokens after it and steps over the body to
+    /// its matching `}`, which becomes `toks[open + 1]`. False, with nothing changed, when the
+    /// body is one the lexer reads itself (`skip::skip_body`), holds a directive in `reject`, or the
+    /// lexer cannot go back.
+    pub(crate) fn skip_body(
+        &mut self,
+        toks: &mut Vec<Token>,
+        open: usize,
+        reject: &[&str],
+    ) -> bool {
+        std::mem::swap(&mut self.lexer.out, toks);
+
+        let skipped = self.lexer.skip_body_at(open, reject);
 
         std::mem::swap(&mut self.lexer.out, toks);
 

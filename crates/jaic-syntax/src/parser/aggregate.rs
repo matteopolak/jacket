@@ -8,6 +8,7 @@ use crate::ast::{
     StructLit, UsingStmt,
 };
 use crate::lexer::{P, Tok};
+use crate::source::Span;
 
 impl Parser<'_> {
     /// `struct (T: Type) #flags { ... }` / `union { ... }`.
@@ -30,7 +31,9 @@ impl Parser<'_> {
 
         notes.append(&mut self.pending_notes);
         let mut flags = StructFlags::default();
-        let mut modify = self.parse_struct_flags(&mut flags, false)?;
+        let mut modify = Vec::new();
+
+        self.parse_struct_flags(&mut flags, &mut modify, false)?;
 
         self.expect(P::LBrace, "to start the body")?;
         let outer = std::mem::replace(&mut self.in_aggregate_body, true);
@@ -40,7 +43,7 @@ impl Parser<'_> {
         let body = body?;
         let end = self.ide_close_block(start, "to end the body")?;
 
-        modify = self.parse_struct_flags(&mut flags, true)?.or(modify);
+        self.parse_struct_flags(&mut flags, &mut modify, true)?;
         self.block_end = self.pos;
         let lit = StructLit {
             id: AstId::fresh(),
@@ -90,14 +93,13 @@ impl Parser<'_> {
 
     /// Struct directives, accepted before the body and after its closing brace. `#align` after
     /// the brace belongs to the declaration the struct is the type of (`name: union { .. } #align 1;`),
-    /// so it is left for `parse_decl_suffix`. Returns the `#modify` block if there is one.
+    /// so it is left for `parse_decl_suffix`. `#modify` blocks are added to `modify`.
     fn parse_struct_flags(
         &mut self,
         flags: &mut StructFlags,
+        modify: &mut Vec<crate::ast::Block>,
         after_body: bool,
-    ) -> PResult<Option<crate::ast::Block>> {
-        let mut modify = None;
-
+    ) -> PResult<()> {
         while let Some(name) = self.directive() {
             if let Some(bit) = StructBits::from_directive(name) {
                 flags.set(bit);
@@ -108,24 +110,25 @@ impl Parser<'_> {
 
             match name {
                 "align" if after_body => break,
-                "align" => {
-                    let start = self.bump();
-
-                    flags.align = Some(self.parse_unary()?);
-                    self.note_lenient(
+                "align" if flags.align.is_some() => {
+                    return Err(self.error(
                         crate::diagnostics::Code::StructAlign,
-                        start.to(self.prev_span()),
-                    );
+                        "a struct has one `#align`",
+                    ));
+                }
+                "align" => {
+                    self.bump();
+                    flags.align = Some(self.parse_unary()?);
                 }
                 "modify" => {
                     self.bump();
-                    modify = Some(self.parse_modify_body()?);
+                    modify.push(self.parse_modify_body()?);
                 }
                 _ => break,
             }
         }
 
-        Ok(modify)
+        Ok(())
     }
 
     /// `enum u8 #specified { A; B :: 4; }` / `enum_flags { ... }`.
@@ -178,8 +181,10 @@ impl Parser<'_> {
     /// Enum items up to (not including) the closing brace.
     fn parse_enum_items(&mut self) -> PResult<Vec<EnumItem>> {
         let open = self.prev_span();
-        let mut items = Vec::new();
+        self.list(|p| p.collect_enum_items(open))
+    }
 
+    fn collect_enum_items(&mut self, open: Span) -> PResult<()> {
         while !self.at(P::RBrace) {
             if self.recovery.is_some() && (self.at_eof() || self.ide_block_boundary(open)) {
                 break;
@@ -213,7 +218,7 @@ impl Parser<'_> {
             };
 
             match item {
-                Ok(item) => items.push(item),
+                Ok(item) => self.item(item),
                 Err(error) => {
                     let Some(errors) = self.recovery.as_mut() else {
                         return Err(error);
@@ -229,7 +234,7 @@ impl Parser<'_> {
             }
         }
 
-        Ok(items)
+        Ok(())
     }
 
     fn parse_enum_member(&mut self) -> PResult<EnumMember> {

@@ -103,8 +103,13 @@ fn agreement_on_real_statements() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = Vec::new();
 
-    for dir in ["stdlib", "tests", "examples"] {
-        jai_files(&root.join(dir), &mut files);
+    // Miri compares the statements of one small file.
+    if cfg!(miri) {
+        files.push(root.join("stdlib/Bindings_Generator/tests/driven/bindings-literals.jai"));
+    } else {
+        for dir in ["stdlib", "tests", "examples"] {
+            jai_files(&root.join(dir), &mut files);
+        }
     }
 
     // [different, same]
@@ -128,7 +133,15 @@ fn agreement_on_real_statements() {
         let deferred = parse_library_file(FileId(2), &text, TARGET, true).unwrap();
         let mut start = 0;
 
-        for (index, (whole, lazy)) in full.stmts.iter().zip(&deferred.stmts).enumerate() {
+        // Miri formats a tree's debug text thousands of times slower: it compares a few.
+        let statements = if cfg!(miri) {
+            2
+        } else {
+            usize::MAX
+        };
+        let pairs = full.stmts.iter().zip(&deferred.stmts).take(statements);
+
+        for (index, (whole, lazy)) in pairs.enumerate() {
             // A statement of a few kilobytes has every kind of node a longer one has.
             if whole.span.end - whole.span.start > MAX_STATEMENT {
                 continue;
@@ -177,8 +190,14 @@ fn agreement_on_real_statements() {
         }
     }
 
-    assert!(tally[1] > 1000, "{tally:?}");
-    assert!(tally[0] > 100, "{tally:?}");
+    let (same_least, different_least) = if cfg!(miri) {
+        (0, 0)
+    } else {
+        (1000, 100)
+    };
+
+    assert!(tally[1] > same_least, "{tally:?}");
+    assert!(tally[0] > different_least, "{tally:?}");
 }
 
 fn first(text: &str, file: u32) -> Stmt {

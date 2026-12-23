@@ -19,7 +19,7 @@ pub(super) fn mk(kind: ExprKind, span: Span) -> Expr {
 /// tighter than `*` (`1 << 2 + 3` is 7, `1 | 2 & 4` is 0), and `%` sits between `*`/`/`
 /// and `+`/`-` (`10 % 3 * 2` is 4, `n - i % n` takes the remainder first). Prefix operators
 /// bind tighter still; a prefix `cast`/`xx` sits at `CAST_PREC`. Each relation is
-/// documented in docs/language/operators.md.
+/// documented in docs/spec/expressions/operators.md.
 fn binary_op(p: P) -> Option<(u8, BinOp)> {
     Some(match p {
         P::OrOr => (1, BinOp::Or),
@@ -83,6 +83,7 @@ impl Parser<'_> {
 
             self.deepen()?;
             self.bump();
+            let op = self.shift_modifier(op);
             let rhs = self.parse_binary(prec)?;
             let span = lhs.span.to(rhs.span);
 
@@ -99,6 +100,30 @@ impl Parser<'_> {
     fn parse_cast_value(&mut self) -> PResult<Expr> {
         let first = self.parse_unary()?;
         self.parse_binary_after(first, CAST_PREC)
+    }
+
+    /// `,logical` after `>>` or `>>=`, and `,small` after a shift whose count is known to be less
+    /// than the width of the value. No operand can start with a comma, so it is unambiguous.
+    /// `,small` allows code that leaves the count unchecked; a shift means the same without it.
+    pub(super) fn shift_modifier(&mut self, op: BinOp) -> BinOp {
+        if matches!(op, BinOp::Shl | BinOp::Shr)
+            && self.at(P::Comma)
+            && self.kw_at(1) == Some("small")
+        {
+            self.bump();
+            self.bump();
+
+            return op;
+        }
+
+        if op == BinOp::Shr && self.at(P::Comma) && self.kw_at(1) == Some("logical") {
+            self.bump();
+            self.bump();
+
+            return BinOp::ShrLogical;
+        }
+
+        op
     }
 
     fn peek_binary_op(&self) -> Option<(u8, BinOp)> {
@@ -291,24 +316,35 @@ impl Parser<'_> {
 
         while self.at(P::Comma) && self.kw_at(1).is_some_and(is_cast_flag) {
             self.bump();
-
-            let repeated = match self.kw() {
-                Some("no_check") => std::mem::replace(&mut flags.no_check, true),
-                Some("force") => std::mem::replace(&mut flags.force, true),
-                _ => std::mem::replace(&mut flags.truncate, true),
-            };
-
-            if repeated {
-                return Err(self.error(
-                    Code::ParseExpectedToken,
-                    "this cast modifier is already set",
-                ));
-            }
-
-            self.bump();
+            self.set_cast_flag(&mut flags)?;
         }
 
         Ok(flags)
+    }
+
+    /// Reads one cast modifier into `flags`.
+    fn set_cast_flag(&mut self, flags: &mut CastFlags) -> PResult<()> {
+        let slot = match self.kw() {
+            Some("no_check") => &mut flags.no_check,
+            Some("force") => &mut flags.force,
+            Some("trunc" | "truncate") => &mut flags.truncate,
+            _ => {
+                return Err(self.expected(
+                    "a cast modifier (`no_check`, `trunc` or `force`)",
+                    "after the type",
+                ));
+            }
+        };
+
+        if std::mem::replace(slot, true) {
+            return Err(self.error(
+                Code::ParseExpectedToken,
+                "this cast modifier is already set",
+            ));
+        }
+
+        self.bump();
+        Ok(())
     }
 
     /// `inline f(x)` / `no_inline f(x)` call hints, and `inline (a: int) {..}` procedure flags.
@@ -333,6 +369,21 @@ impl Parser<'_> {
 
         let start = self.bump();
         let mut operand = self.parse_unary()?;
+
+        if is_plain_value(&operand) {
+            let word = if hint == CallHint::Inline {
+                "inline"
+            } else {
+                "no_inline"
+            };
+
+            return Err(crate::diagnostics::Diagnostic::new(
+                Code::ParseExpectedToken,
+                start.to(operand.span),
+                format!("expected a call after `{word}`"),
+            )
+            .with_help(format!("write `{word} f(x)`, or remove `{word}`")));
+        }
 
         if let ExprKind::Call {
             hint: slot, ..
@@ -381,11 +432,7 @@ impl Parser<'_> {
                     let mut flags = CastFlags::default();
 
                     while self.eat(P::Comma) {
-                        match self.ident("as a cast flag")?.name.as_str() {
-                            "no_check" => flags.no_check = true,
-                            "force" => flags.force = true,
-                            _ => flags.truncate = true,
-                        }
+                        self.set_cast_flag(&mut flags)?;
                     }
 
                     let end = self.expect(P::RParen, "after the type in `.(T)`")?;
@@ -496,7 +543,6 @@ impl Parser<'_> {
     /// Comma-separated call arguments / literal fields up to and including `close`.
     pub(super) fn parse_args(&mut self, close: P, context: &str) -> PResult<Vec<Arg>> {
         let saved = std::mem::replace(&mut self.in_list, true);
-        let mut args = Vec::new();
         // `f(,, allocator = temp)`: context arguments with no ordinary arguments before them.
         let mut after_context_comma = self.at(P::Comma) && self.at_n(1, P::Comma);
 
@@ -505,24 +551,28 @@ impl Parser<'_> {
             self.bump();
         }
 
-        while !self.at(close) {
-            let mut arg = self.parse_arg()?;
+        let args = self.list(|p| {
+            while !p.at(close) {
+                let mut arg = p.parse_arg()?;
 
-            arg.context = after_context_comma;
-            args.push(arg);
+                arg.context = after_context_comma;
+                p.item(arg);
 
-            if !self.eat(P::Comma) {
-                break;
+                if !p.eat(P::Comma) {
+                    break;
+                }
+
+                // `f(a, b,, allocator = temp)`: everything after `,,` modifies the context. A
+                // trailing comma may come first: `f(a, b, ,, allocator = temp)`.
+                if !after_context_comma && p.at(P::Comma) && p.at_n(1, P::Comma) {
+                    p.bump();
+                }
+
+                after_context_comma |= p.eat(P::Comma);
             }
 
-            // `f(a, b,, allocator = temp)`: everything after `,,` modifies the context. A
-            // trailing comma may come first: `f(a, b, ,, allocator = temp)`.
-            if !after_context_comma && self.at(P::Comma) && self.at_n(1, P::Comma) {
-                self.bump();
-            }
-
-            after_context_comma |= self.eat(P::Comma);
-        }
+            Ok(())
+        })?;
 
         self.in_list = saved;
         self.expect(close, context)?;
@@ -602,15 +652,19 @@ impl Parser<'_> {
     /// Comma-separated plain expressions up to and including `close`.
     pub(super) fn parse_elements(&mut self, close: P, context: &str) -> PResult<Vec<Expr>> {
         let saved = std::mem::replace(&mut self.in_list, true);
-        let mut elems = Vec::new();
+        let elems = self.list(|p| {
+            while !p.at(close) {
+                let element = p.parse_expr()?;
 
-        while !self.at(close) {
-            elems.push(self.parse_expr()?);
+                p.item(element);
 
-            if !self.eat(P::Comma) {
-                break;
+                if !p.eat(P::Comma) {
+                    break;
+                }
             }
-        }
+
+            Ok(())
+        })?;
 
         self.in_list = saved;
         self.expect(close, context)?;
@@ -649,7 +703,9 @@ impl Parser<'_> {
             Tok::Ident(name) => self.parse_ident_primary(name),
             Tok::Directive(name) => self.parse_directive_expr(name.as_str()),
             Tok::Punct(p) => self.parse_punct_primary(p),
-            Tok::Note(_) | Tok::Eof => Err(self.expected("expression", "")),
+            Tok::Note(_) | Tok::Constant(_) | Tok::LayoutCheck | Tok::Eof => {
+                Err(self.expected("expression", ""))
+            }
         }
     }
 
@@ -981,7 +1037,7 @@ impl Parser<'_> {
         }
 
         let Some(end) = self.bracket_end(0) else {
-            return false;
+            return self.unclosed_bracket_has_comma();
         };
 
         self.ensure(end);
@@ -996,6 +1052,29 @@ impl Parser<'_> {
             Tok::Punct(P::LBracket) => (1..end - 1).any(|i| self.at_depth_comma(i, end - 1)),
             _ => true,
         }
+    }
+
+    /// Whether the unclosed bracket group here has a comma directly inside before the statement
+    /// ends. An array type cannot, so it is a literal missing its `]`.
+    fn unclosed_bracket_has_comma(&mut self) -> bool {
+        let mut depth = 0usize;
+
+        for i in 1.. {
+            self.ensure(i);
+
+            match self.tok_at(i) {
+                Tok::Punct(P::LBracket | P::DotBracket | P::LParen | P::LBrace | P::DotBrace) => {
+                    depth += 1;
+                }
+                Tok::Punct(P::RBracket | P::RParen | P::RBrace) if depth > 0 => depth -= 1,
+                Tok::Punct(P::Comma) if depth == 0 => return true,
+                Tok::Punct(P::Semi) if depth == 0 => break,
+                Tok::Punct(P::RBracket | P::RParen | P::RBrace) | Tok::Eof => break,
+                _ => {}
+            }
+        }
+
+        false
     }
 
     /// Whether token `i` is a comma directly inside the bracket group that ends at `last`.
@@ -1162,5 +1241,25 @@ impl Parser<'_> {
         }
 
         self.parse_expr()
+    }
+}
+
+/// Whether `operand` is only a value, which `inline` and `no_inline` have nothing to do with: they
+/// mark a call or a procedure, and what a directive makes may be either.
+fn is_plain_value(operand: &Expr) -> bool {
+    match &operand.kind {
+        ExprKind::Int(..)
+        | ExprKind::Float(..)
+        | ExprKind::Str(_)
+        | ExprKind::Bool(_)
+        | ExprKind::Null
+        | ExprKind::Ident(_) => true,
+        ExprKind::Member(base, _) | ExprKind::Index(base, _) => is_plain_value(base),
+        ExprKind::Unary(_, value)
+        | ExprKind::Cast {
+            value, ..
+        } => is_plain_value(value),
+        ExprKind::Binary(_, left, right) => is_plain_value(left) && is_plain_value(right),
+        _ => false,
     }
 }

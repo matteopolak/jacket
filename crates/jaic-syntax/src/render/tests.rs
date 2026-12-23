@@ -3,6 +3,14 @@ use std::sync::LazyLock;
 
 use super::*;
 
+/// The changed lines without where in each the change is.
+fn marked_lines(text: &str, edits: &[(usize, usize, String)]) -> Vec<(String, char, String)> {
+    changed_lines(text, &LineIndex::new(text), edits)
+        .into_iter()
+        .map(|(n, mark, code, _)| (n, mark, code))
+        .collect()
+}
+
 const SOURCE: &str = "main :: () {\n    counter := 1;\n    print(\"%\\n\", countr);\n}\n";
 
 /// The file `name` as a path that lives for the whole test run, so labels can borrow it.
@@ -74,6 +82,29 @@ fn a_lint_finding_is_named_by_its_rule() {
         text.starts_with("u.jai:3:18: warning[magic_number]: unknown identifier"),
         "{text}"
     );
+}
+
+#[test]
+fn control_characters_of_the_source_are_drawn_not_sent_to_the_terminal() {
+    let source = "x := y; // \x1b]0;title\x07 \u{9b}31m\0\x7f\n";
+    let mut report = Report::new(Code::UnknownIdentifier, "unknown identifier `\x1b`");
+
+    report.primary = Some(label(source, "y;", Some("\x1b[31m")));
+    report.notes.push("a\x1bb".into());
+    report.help.push(Help {
+        message: "c\rd".into(),
+        fix: None,
+    });
+
+    for style in [Style::PLAIN, ASCII_STYLE, UNICODE_STYLE] {
+        let text = report.render_with(style);
+
+        assert!(
+            !text.contains(|c: char| c.is_control() && c != '\n'),
+            "{text:?}"
+        );
+        assert!(text.contains("//\u{20}\u{241b}]0;title\u{2407} \u{fffd}31m\u{2400}\u{2421}"));
+    }
 }
 
 #[test]
@@ -445,7 +476,7 @@ fn fix_diff_omits_unchanged_lines() {
         ];
 
         assert_eq!(
-            changed_lines(&text, &LineIndex::new(&text), &edits),
+            marked_lines(&text, &edits),
             vec![
                 ("2".into(), '-', "dead;".into()),
                 ("3".into(), '~', "new;".into()),
@@ -456,11 +487,7 @@ fn fix_diff_omits_unchanged_lines() {
     let text = "keep;\ndead;";
 
     assert_eq!(
-        changed_lines(
-            text,
-            &LineIndex::new(text),
-            &[(5, text.len(), String::new())]
-        ),
+        marked_lines(text, &[(5, text.len(), String::new())]),
         vec![("2".into(), '-', "dead;".into())]
     );
 }
@@ -503,7 +530,7 @@ fn fix_diff_handles_inline_insertions_and_blank_lines() {
 
     for (text, edits, expected) in cases {
         assert_eq!(
-            changed_lines(text, &LineIndex::new(text), &edits),
+            marked_lines(text, &edits),
             expected
                 .into_iter()
                 .map(|(n, mark, text)| (n.into(), mark, text.into()))
@@ -676,4 +703,261 @@ fn file_urls_are_absolute_and_escaped() {
 
     assert!(url.starts_with("file:///"), "{url}");
     assert!(url.ends_with("/my%20app/%C3%A9.jai"), "{url}");
+}
+
+/// A 300-character line with `name` at the character `at`.
+fn long_line(at: usize, name: &str) -> String {
+    let mut line = "a".repeat(at);
+
+    line.push_str(name);
+    line.push_str(&"b".repeat(300 - at - name.len()));
+    line
+}
+
+fn error_on<'a>(text: &'a str, needle: &str) -> Report<'a> {
+    let mut report = Report::new(Code::UnknownIdentifier, "no");
+
+    report.primary = Some(label(text, needle, None));
+    report
+}
+
+/// The source line and the underline of a plain report, without their indent.
+fn snippet_of(report: &Report, width: Option<usize>) -> (String, String) {
+    let text = with_width(width, || report.render_with(Style::PLAIN));
+    let mut lines = text
+        .lines()
+        .skip_while(|line| !line.starts_with("u.jai"))
+        .skip(1);
+    let source = lines.next().unwrap()[4..].to_string();
+
+    (source, lines.next().unwrap()[4..].to_string())
+}
+
+/// The underline is under `name`, and the line is no wider than `width`.
+fn assert_under(source: &str, carets: &str, name: &str, width: usize) {
+    let column = carets.find('^').unwrap();
+
+    assert!(source.chars().count() <= width, "{source}");
+    assert_eq!(
+        &source[column..column + name.len()],
+        name,
+        "{source}\n{carets}"
+    );
+    assert_eq!(carets.trim().len(), name.len(), "{carets}");
+}
+
+#[test]
+fn a_long_line_is_cut_around_a_span_wherever_it_is() {
+    for (at, starts_cut, ends_cut) in [(2, false, true), (150, true, true), (295, true, false)] {
+        let line = long_line(at, "NAME");
+        let (source, carets) = snippet_of(&error_on(&line, "NAME"), None);
+
+        assert_under(&source, &carets, "NAME", 200);
+        assert_eq!(source.starts_with("..."), starts_cut, "{source}");
+        assert_eq!(source.ends_with("..."), ends_cut, "{source}");
+    }
+}
+
+#[test]
+fn the_window_follows_the_terminal_and_counts_the_indent() {
+    let line = long_line(150, "NAME");
+    let (source, carets) = snippet_of(&error_on(&line, "NAME"), Some(60));
+
+    // Four columns of indent.
+    assert_under(&source, &carets, "NAME", 56);
+}
+
+#[test]
+fn a_line_that_fits_is_printed_as_it_is() {
+    // With no terminal, up to what someone may have written by hand.
+    for (length, width) in [(120, Some(124)), (120, None), (200, None)] {
+        let line = "x".repeat(length - 4) + "NAME";
+        let (source, _) = snippet_of(&error_on(&line, "NAME"), width);
+
+        assert_eq!(source, line);
+    }
+}
+
+#[test]
+fn an_underline_longer_than_the_window_is_cut() {
+    let line = "f(".to_string() + &"x".repeat(300) + ")";
+    let (source, carets) = snippet_of(&error_on(&line, &line[2..302]), None);
+
+    assert!(
+        source.chars().count() <= 200 && source.ends_with("..."),
+        "{source}"
+    );
+    assert_eq!(carets.len(), source.len() - 3, "{carets}");
+}
+
+#[test]
+fn a_note_window_starts_at_the_name() {
+    let line = long_line(150, "NAME");
+    let mut report = Report::new(Code::UnknownIdentifier, "no");
+    let mut note = label(&line, "NAME", None);
+
+    note.message = Some("declared here".into());
+    report.secondary.push(note);
+    let (source, carets) = snippet_of(&report, None);
+
+    assert!(source.starts_with("...NAMEbbb"), "{source}");
+    assert_eq!(carets.find('^'), Some(3), "{carets}");
+}
+
+#[test]
+fn a_cut_line_keeps_its_tabs_and_counts_characters() {
+    let line = "\t".to_string() + &"é".repeat(200) + "\tNAME" + &"ü".repeat(200);
+    let (source, carets) = snippet_of(&error_on(&line, "NAME"), None);
+    let column = carets.chars().position(|c| c == '^').unwrap();
+    let under: String = source.chars().skip(column).take(4).collect();
+
+    assert!(source.chars().count() <= 200, "{source}");
+    assert_eq!(under, "NAME", "{source}\n{carets}");
+    assert!(carets.contains('\t'), "{carets:?}");
+}
+
+#[test]
+fn the_drawn_layouts_cut_the_same_way() {
+    let line = long_line(150, "NAME");
+
+    for (style, mark) in [(ASCII_STYLE, '^'), (UNICODE_STYLE, '━')] {
+        let text = with_width(Some(60), || error_on(&line, "NAME").render_with(style));
+        let lines: Vec<&str> = text.lines().collect();
+        let at = lines.iter().position(|l| l.contains(mark)).unwrap();
+        let column = lines[at].chars().position(|c| c == mark).unwrap();
+        let under: String = lines[at - 1].chars().skip(column).take(4).collect();
+
+        assert!(lines[at - 1].chars().count() <= 60, "{text}");
+        assert_eq!(under, "NAME", "{text}");
+    }
+}
+
+#[test]
+fn a_note_window_keeps_the_name_a_declaration_header_starts_after() {
+    let line = "query :: (".to_string() + &"x".repeat(300) + ")";
+    let mut report = Report::new(Code::UnknownIdentifier, "no");
+    let mut note = label(&line, &line[9..], None);
+
+    note.message = Some("declared here".into());
+    report.secondary.push(note);
+    let (source, carets) = snippet_of(&report, None);
+
+    assert!(source.starts_with("query :: (xxx"), "{source}");
+    assert_eq!(carets.find('^'), Some(9), "{carets}");
+}
+
+#[test]
+fn a_long_line_of_a_fix_preview_is_cut_with_the_change_in_sight() {
+    for at in [2, 150, 295] {
+        let line = long_line(at, "NAME");
+        let mut report = error_on(&line, "NAME");
+
+        report.help.push(Help {
+            message: "rename it".into(),
+            fix: Some(Fix {
+                text: &line,
+                edits: vec![(at, at + 4, "OTHER".into())],
+                lines: None,
+            }),
+        });
+
+        // A terminal's width holds the whole row; without one, the code alone is held to what a source
+        // line is, past the five columns of the gutter.
+        let plain = Style::PLAIN;
+
+        for (style, width, budget) in [
+            (ASCII_STYLE, None, 125),
+            (UNICODE_STYLE, Some(60), 60),
+            (ASCII_STYLE, Some(40), 40),
+            (plain, None, 205),
+        ] {
+            let mut report = report.clone();
+
+            report.compact = false;
+            let text = with_width(width, || report.render_with(style));
+            let preview = text.lines().find(|l| l.contains(" ~ ")).unwrap();
+
+            assert!(preview.contains("OTHER"), "{text}");
+            assert!(preview.chars().count() <= budget, "{text}");
+        }
+    }
+
+    // A removed line and the ones added in its place show the change too.
+    let line = long_line(250, "NAME");
+    let mut report = error_on(&line, "NAME");
+
+    report.help.push(Help {
+        message: "split it".into(),
+        fix: Some(Fix {
+            text: &line,
+            edits: vec![(250, 254, "OTHER;\nmore".into())],
+            lines: None,
+        }),
+    });
+    let text = with_width(None, || report.render_with(ASCII_STYLE));
+    let shown: Vec<&str> = text
+        .lines()
+        .filter(|l| l.contains(" - ") || l.contains(" + "))
+        .collect();
+
+    assert_eq!(shown.len(), 3, "{text}");
+    assert!(shown.iter().all(|l| l.chars().count() <= 125), "{text}");
+    assert!(shown[0].contains("NAME"), "{text}");
+    assert!(shown[1].contains("OTHER;"), "{text}");
+}
+
+#[test]
+fn carets_sit_under_what_follows_wide_characters() {
+    // Two wide characters, and an `e` with a combining accent, before the marked name.
+    let text = "s := \"\u{65e5}\u{672c}e\u{301}\"; y := nope;\n";
+    let report = Report {
+        primary: Some(label(text, "nope", None)),
+        help: Vec::new(),
+        notes: Vec::new(),
+        ..unknown_name()
+    };
+
+    for style in [Style::PLAIN, ASCII_STYLE, UNICODE_STYLE] {
+        let shown = report.render_with(style);
+        let lines: Vec<&str> = shown.lines().collect();
+        let marked = lines
+            .iter()
+            .position(|line| line.contains("nope;"))
+            .expect("the source line");
+        // The mark is the first character that is not part of the gutter or its padding.
+        let under = lines[marked + 1];
+        let caret = under
+            .find(['^', '━', '─'])
+            .expect("a line of marks under the source");
+        let name = lines[marked].find("nope").expect("the name");
+
+        // Columns before the name: one a character, two a wide one, none a combining one.
+        assert_eq!(
+            width_of(&lines[marked][..name]),
+            width_of(&lines[marked + 1][..caret]),
+            "{shown}"
+        );
+    }
+}
+
+fn width_of(text: &str) -> usize {
+    super::width::text(text)
+}
+
+#[test]
+fn widths_follow_the_unicode_tables() {
+    // Pictographs shown as emoji, inside and outside the Basic Multilingual Plane.
+    for wide in "\u{1f680}\u{1f7e2}\u{1fa70}\u{2705}\u{26a1}\u{2b50}\u{274c}\u{65e5}".chars() {
+        assert_eq!(super::width::of(wide), 2, "U+{:04X}", u32::from(wide));
+    }
+
+    // A narrow symbol between wide ones, a text-style heart, and a letter.
+    for narrow in "\u{303f}\u{2764}a\u{e9}".chars() {
+        assert_eq!(super::width::of(narrow), 1, "U+{:04X}", u32::from(narrow));
+    }
+
+    // Combining marks outside the Latin ranges, and a zero-width joiner.
+    for none in "\u{301}\u{5b0}\u{64e}\u{94d}\u{200d}\u{fe0f}".chars() {
+        assert_eq!(super::width::of(none), 0, "U+{:04X}", u32::from(none));
+    }
 }

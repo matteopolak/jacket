@@ -9,6 +9,7 @@ use crate::ast::{
 };
 use crate::diagnostics::Code;
 use crate::diagnostics::Diagnostic;
+use crate::few::Few;
 use crate::lexer::{P, Tok};
 use crate::lexicon::{is_cast_flag, is_using_filter};
 use crate::macros::raw_enum;
@@ -69,7 +70,7 @@ fn new_header(start: crate::source::Span, inline: CallHintFlag) -> ProcHeader {
             ..ProcFlags::default()
         },
         foreign: None,
-        modify: None,
+        modify: Vec::new(),
         notes: Vec::new(),
         span: start,
         operator: None,
@@ -111,7 +112,7 @@ impl Parser<'_> {
             return false;
         };
 
-        self.reach(close + 1);
+        self.ensure(close + 1 - self.pos);
 
         let after = &self.toks[(close + 1).min(self.toks.len() - 1)].tok;
 
@@ -133,6 +134,14 @@ impl Parser<'_> {
     /// would otherwise be read to the end by each statement before the next, and recovery from
     /// text being typed reaches many of them.
     pub(super) fn matching_paren(&mut self, n: usize) -> Option<usize> {
+        let found = self.find_matching_paren(n);
+
+        // The scan read every token up to the `)`, or all of them when there is none.
+        self.mark_read(found.unwrap_or(self.toks.len() - 1));
+        found
+    }
+
+    fn find_matching_paren(&mut self, n: usize) -> Option<usize> {
         let start = self.pos + n;
 
         // A parse that lexes as it goes reads on until the `)`, making the tokens it needs.
@@ -446,20 +455,22 @@ impl Parser<'_> {
     pub(super) fn parse_params(&mut self, close: P) -> PResult<Vec<Param>> {
         let saved = std::mem::replace(&mut self.in_list, true);
         let outer = std::mem::replace(&mut self.in_aggregate_body, false);
-        let mut params = Vec::new();
-        let mut parsed = Ok(());
+        let params = self.list(|p| {
+            while !p.at(close) {
+                p.parse_param_group()?;
 
-        while !self.at(close) {
-            parsed = self.parse_param_group(&mut params);
-
-            if parsed.is_err() || !self.eat(P::Comma) {
-                break;
+                if !p.eat(P::Comma) {
+                    break;
+                }
             }
-        }
+
+            Ok(())
+        });
 
         self.in_list = saved;
         self.in_aggregate_body = outer;
-        parsed?;
+        let params = params?;
+
         self.expect(close, "to end the parameter list")?;
         Ok(params)
     }
@@ -469,7 +480,7 @@ impl Parser<'_> {
     pub(super) fn parse_param_type(&mut self) -> PResult<Expr> {
         if self.at(P::LParen) && !self.paren_starts_header(0) {
             let closes_type = self.matching_paren(0).is_some_and(|close| {
-                self.reach(close + 1);
+                self.ensure(close + 1 - self.pos);
 
                 matches!(
                     self.toks[close + 1].tok,
@@ -486,7 +497,7 @@ impl Parser<'_> {
     }
 
     /// `a, b: T = v`, `$T: Type`, `using x: *X`, `args: ..Any` or a bare type (procedure types).
-    fn parse_param_group(&mut self, out: &mut Vec<Param>) -> PResult<()> {
+    fn parse_param_group(&mut self) -> PResult<()> {
         let start = self.span();
         let (mut using, mut discard, mut using_filter) = (false, false, None);
 
@@ -509,7 +520,7 @@ impl Parser<'_> {
             let ty = self.parse_param_type()?;
             let span = start.to(ty.span);
 
-            out.push(Param {
+            self.item(Param {
                 name: None,
                 baked: false,
                 auto_bake: false,
@@ -527,7 +538,7 @@ impl Parser<'_> {
             return Ok(());
         }
 
-        let mut names = Vec::new();
+        let mut names = Few::new();
 
         loop {
             // `$$x` bakes only constant arguments (decided per call in sema).
@@ -567,7 +578,7 @@ impl Parser<'_> {
             }
         }
 
-        let deprecated = if self.at_directive("deprecated") {
+        let mut deprecated = if self.at_directive("deprecated") {
             self.bump();
 
             Some(match self.tok() {
@@ -582,23 +593,42 @@ impl Parser<'_> {
         } else {
             None
         };
-        let notes = self.parse_notes();
+        let mut notes = self.parse_notes();
         let end = self.prev_span();
 
-        for (name, baked, auto_bake) in names {
-            let (ty, default, notes) = (ty.clone(), default.clone(), notes.clone());
+        let last = names.len() - 1;
 
-            out.push(Param {
+        for (i, &(name, baked, auto_bake)) in names.iter().enumerate() {
+            // Each name gets a copy of what the group shares; the last takes the originals.
+            let (ty, default, using_filter, deprecated, notes) = if i < last {
+                (
+                    ty.clone(),
+                    default.clone(),
+                    using_filter.clone(),
+                    deprecated.clone(),
+                    notes.clone(),
+                )
+            } else {
+                (
+                    ty.take(),
+                    default.take(),
+                    using_filter.take(),
+                    deprecated.take(),
+                    std::mem::take(&mut notes),
+                )
+            };
+
+            self.item(Param {
                 name: Some(name),
                 baked,
                 auto_bake,
                 using,
-                using_filter: using_filter.clone(),
+                using_filter,
                 discard,
                 variadic,
                 ty,
                 default,
-                deprecated: deprecated.clone(),
+                deprecated,
                 notes,
                 span: start.to(end),
             });
@@ -654,30 +684,41 @@ impl Parser<'_> {
     fn parse_returns(&mut self) -> PResult<Vec<Return>> {
         if self.at(P::LParen) && self.return_list_in_parens() {
             self.bump();
-            let mut returns = Vec::new();
+            let returns = self.list(|p| {
+                while !p.at(P::RParen) {
+                    let value = p.parse_return_value()?;
 
-            while !self.at(P::RParen) {
-                returns.push(self.parse_return_value()?);
+                    p.item(value);
 
-                if !(self.eat(P::Comma) || self.eat(P::Semi)) {
-                    break;
+                    if !(p.eat(P::Comma) || p.eat(P::Semi)) {
+                        break;
+                    }
                 }
-            }
+
+                Ok(())
+            })?;
 
             self.expect(P::RParen, "to end the return list")?;
 
             return Ok(returns);
         }
 
-        let mut returns = vec![self.parse_return_value()?];
+        self.list(|p| {
+            let value = p.parse_return_value()?;
 
-        // Inside argument and parameter lists a comma separates the arguments instead.
-        while self.at(P::Comma) && (!self.in_list || self.return_list_precedes_body()) {
-            self.bump();
-            returns.push(self.parse_return_value()?);
-        }
+            p.item(value);
 
-        Ok(returns)
+            // Inside argument and parameter lists a comma separates the arguments instead.
+            while p.at(P::Comma) && (!p.in_list || p.return_list_precedes_body()) {
+                p.bump();
+
+                let value = p.parse_return_value()?;
+
+                p.item(value);
+            }
+
+            Ok(())
+        })
     }
 
     /// At a `,` inside an argument or field list: whether the tokens up to the next
@@ -692,6 +733,7 @@ impl Parser<'_> {
 
             let token = &self.toks[at];
 
+            self.mark_read(at);
             at += 1;
 
             match &token.tok {
@@ -716,7 +758,7 @@ impl Parser<'_> {
             return false;
         };
 
-        self.reach(close + 1);
+        self.ensure(close + 1 - self.pos);
 
         !matches!(
             self.toks[(close + 1).min(self.toks.len() - 1)].tok,
@@ -734,7 +776,15 @@ impl Parser<'_> {
         } else {
             None
         };
-        let (ty, default) = if name.is_some() && self.eat(P::ColonEq) {
+        // `y := v`, or the same written `y: = v`.
+        let inferred = name.is_some()
+            && (self.eat(P::ColonEq)
+                || (self.at(P::Colon) && matches!(self.tok_at(1), Tok::Punct(P::Eq)) && {
+                    self.bump();
+                    self.bump();
+                    true
+                }));
+        let (ty, default) = if inferred {
             (None, Some(self.parse_expr()?))
         } else {
             if name.is_some() {
@@ -905,7 +955,7 @@ impl Parser<'_> {
                     name,
                 });
             }
-            ProcFlag::Modify => header.modify = Some(self.parse_modify_body()?),
+            ProcFlag::Modify => header.modify.push(self.parse_modify_body()?),
             // `#dump` is followed by the body; nothing else to consume.
             ProcFlag::Dump | ProcFlag::EntryPoint | ProcFlag::NoAlias | ProcFlag::CompileTime => {
                 flags.other.push(crate::ast::Ident {

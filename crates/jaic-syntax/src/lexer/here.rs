@@ -2,7 +2,7 @@
 //! which terminator a token has.
 use std::ops::Range;
 
-use super::scan::is_ident_char;
+use super::scan::word_end;
 
 /// Terminators that name a language, matched case-insensitively. Editors highlight a
 /// here-string ending in one of these as that language. The editor grammars are generated
@@ -103,12 +103,8 @@ fn gap(src: &[u8], mut at: usize) -> usize {
     }
 }
 
-fn word(src: &[u8], mut at: usize) -> usize {
-    while src.get(at).copied().is_some_and(is_ident_char) {
-        at += 1;
-    }
-
-    at
+fn word(src: &[u8], at: usize) -> usize {
+    word_end(src, at)
 }
 
 /// Reads the flags and the terminator from `at`, just after `#string`.

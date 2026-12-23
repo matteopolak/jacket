@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use jacket_config::{Lint, PathPattern};
 
-use super::{Category, LintInfo, lints, resolve};
+use super::{Category, LintInfo, RETIRED, lints, resolve};
 use crate::diagnostics::Level;
 use crate::fxhash::HashMap;
 
@@ -167,7 +167,7 @@ impl LintLevels {
             }
         } else if let Some(rule) = resolve(name) {
             self.flags.insert(rule.name.to_owned(), level);
-        } else {
+        } else if !RETIRED.contains(&name) {
             return Err(unknown(name));
         }
 
@@ -203,6 +203,8 @@ fn parse_rules(rules: &BTreeMap<String, String>) -> Result<HashMap<String, Level
             rule.as_str()
         } else if let Some(info) = resolve(rule) {
             info.name
+        } else if RETIRED.contains(&rule.as_str()) {
+            continue;
         } else {
             return Err(unknown(rule));
         };

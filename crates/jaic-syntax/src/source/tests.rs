@@ -232,6 +232,7 @@ fn naming_the_typechecked_message_is_tracked_per_build() {
 
     a.share_typechecked_use(first.clone());
     b.share_typechecked_use(second.clone());
+    b.set_library_root(["/lib".into()]);
     a.add("/app/main.jai", "m: *Message_Typechecked;".into());
     assert!(named(&first));
     assert!(!named(&second));
@@ -255,6 +256,7 @@ fn naming_the_typechecked_message_is_tracked_per_build() {
 fn flags_of(path: &str, text: &str) -> (bool, bool, bool) {
     let mut map = SourceMap::default();
 
+    map.set_library_root(["/lib/".into(), "C:\\lib".into()]);
     map.add(path, text.into());
 
     let usage = map.typechecked_use.get();
@@ -270,7 +272,7 @@ fn flags_of(path: &str, text: &str) -> (bool, bool, bool) {
 fn a_name_counts_wherever_the_text_spells_it() {
     let message = |text: &str| flags_of("/app/a.jai", text);
 
-    assert_eq!(message("m: *Message_Typechecked;"), (true, false, true));
+    assert_eq!(message("m: *Message_Typechecked;"), (true, false, false));
     assert_eq!(message("x := compiler_get_nodes(c);"), (false, true, true));
     assert_eq!(message("x :: 1;"), (false, false, false));
     // Comments, strings, `#insert` text and dead branches all count: the text is not lexed.
@@ -304,14 +306,23 @@ fn a_name_counts_wherever_the_text_spells_it() {
 #[test]
 fn a_name_is_found_at_every_position_and_beside_every_byte() {
     for name in ["Message_Typechecked", "compiler_get_nodes"] {
-        for before in 0..24usize {
-            for after in 0..10usize {
-                for filler in ["_", "x", "é", " "] {
+        // More than a window of bytes before the name, and after it the end of the text, one
+        // byte and more than a step of the window.
+        for before in 0..=WINDOW + 1 {
+            for after in [0, 1, WINDOW] {
+                for filler in ["_", "é", " "] {
                     let text = format!("{}{name}{}", filler.repeat(before), filler.repeat(after));
-                    let (message, nodes, _) = flags_of("/app/a.jai", &text);
+                    let wanted = if name == "Message_Typechecked" {
+                        TYPECHECKED_NAMED
+                    } else {
+                        CODE_NODES_NAMED
+                    };
 
-                    assert_eq!(message, name == "Message_Typechecked", "{text:?}");
-                    assert_eq!(nodes, name == "compiler_get_nodes", "{text:?}");
+                    assert_eq!(
+                        names_in(&text, TYPECHECKED_NAMED | CODE_NODES_NAMED),
+                        wanted,
+                        "{text:?}"
+                    );
                 }
             }
         }
@@ -338,7 +349,7 @@ fn the_files_that_define_the_names_do_not_count() {
             "/lib/Compiler/workspace.jai",
             "Message_Typechecked compiler_get_nodes"
         ),
-        (true, false, true)
+        (true, false, false)
     );
     assert_eq!(
         flags_of("/lib/Compiler/contract-records.jai", "compiler_get_nodes"),
@@ -347,6 +358,22 @@ fn the_files_that_define_the_names_do_not_count() {
     assert_eq!(
         flags_of("C:\\lib\\Compiler\\workspace.jai", "compiler_get_nodes"),
         (false, false, false)
+    );
+    // Only the library's own files are left out, not a program's that are named like them.
+    assert_eq!(
+        flags_of("/app/modules/Compiler/workspace.jai", "compiler_get_nodes"),
+        (false, true, true)
+    );
+    assert_eq!(
+        flags_of("/library/Compiler/workspace.jai", "compiler_get_nodes"),
+        (false, true, true)
+    );
+    assert_eq!(
+        flags_of(
+            "/app/Compiler/contract-records.jai",
+            "Message_Typechecked :: struct {}"
+        ),
+        (true, false, false)
     );
 }
 
@@ -407,7 +434,14 @@ fn the_names_are_found_the_way_a_substring_search_finds_them() {
         "\n",
     ];
 
-    for _ in 0..4000 {
+    // Miri interprets each search: fewer texts, from the same pieces.
+    let texts = if cfg!(miri) {
+        800
+    } else {
+        4000
+    };
+
+    for _ in 0..texts {
         let mut text = String::new();
 
         for _ in 0..=(seed % 7) {
@@ -415,10 +449,14 @@ fn the_names_are_found_the_way_a_substring_search_finds_them() {
             text.push_str(pieces[(seed >> 33) as usize % pieces.len()]);
         }
 
-        let (message, nodes, _) = flags_of("/app/a.jai", &text);
+        let found = names_in(&text, TYPECHECKED_NAMED | CODE_NODES_NAMED);
 
-        assert_eq!(message, text.contains("Message_Typechecked"), "{text:?}");
-        assert_eq!(nodes, text.contains("compiler_get_nodes"), "{text:?}");
+        for (bit, name) in [
+            (TYPECHECKED_NAMED, "Message_Typechecked"),
+            (CODE_NODES_NAMED, "compiler_get_nodes"),
+        ] {
+            assert_eq!(found & bit != 0, text.contains(name), "{text:?}");
+        }
     }
 }
 
@@ -496,6 +534,30 @@ fn a_workspace_is_not_read_by_its_own_sources() {
         "m: *Message_Typechecked; m.declarations;".into(),
     );
     assert_eq!(outside(&workspace), TYPECHECKED_NAMED);
+}
+
+#[test]
+fn a_workspace_keeps_typed_code_only_for_sources_that_can_read_it() {
+    let usage = TypecheckedUse::default();
+    let mut host = SourceMap::default();
+    let mut workspace = SourceMap::default();
+
+    host.share_typechecked_use(usage.clone());
+    workspace.share_typechecked_use(usage);
+    // Its own library naming the message reads nothing of it, so the workspace's expressions keep no types.
+    workspace.add(
+        "/lib/Program_Print/module.jai",
+        "m: *Message_Typechecked;".into(),
+    );
+    assert!(!workspace.may_export_typed_code());
+    // The metaprogram that intercepts it names the message: its code can read them.
+    host.add("/app/build.jai", "m: *Message_Typechecked;".into());
+    assert!(workspace.may_export_typed_code());
+    // Code trees carry types wherever a source asks for them, even in the workspace's own files.
+    let mut alone = SourceMap::default();
+
+    alone.add("/app/nodes.jai", "x := compiler_get_nodes(c);".into());
+    assert!(alone.may_export_typed_code());
 }
 
 #[test]
@@ -633,6 +695,14 @@ fn reads_of_code_records_belong_to_the_map_that_read_them() {
     host.share_typechecked_use(usage.clone());
     workspace.share_typechecked_use(usage);
     host.note_node_read("Code_Declaration", "name");
+    assert!(
+        !workspace
+            .node_reads_outside()
+            .wants("Code_Declaration", "name"),
+        "code that takes no messages reads none of their nodes"
+    );
+    host.note_messages_taken();
+    workspace.note_messages_taken();
     workspace.note_node_read("Code_Declaration", "expression");
     workspace.note_node_read("Code_Struct", "*");
 
@@ -653,4 +723,32 @@ fn reads_of_code_records_belong_to_the_map_that_read_them() {
     );
     assert!(seen.wants("Code_Declaration", "expression"));
     assert!(!seen.wants("Code_Declaration", "name"));
+}
+
+#[test]
+fn types_are_kept_once_a_reader_of_the_message_may_look_at_one() {
+    let maps = || {
+        let usage = TypecheckedUse::default();
+        let mut host = SourceMap::default();
+        let mut workspace = SourceMap::default();
+
+        host.share_typechecked_use(usage.clone());
+        workspace.share_typechecked_use(usage);
+        host.add("build.jai", "m: Message_Typechecked;".into());
+        host.note_node_read("Code_Declaration", "name");
+        host.note_messages_taken();
+        (host, workspace)
+    };
+    let (host, workspace) = maps();
+
+    assert!(workspace.may_export_typed_code());
+    assert!(!workspace.may_export_types());
+    host.note_node_read("Code_Node", "type");
+    assert!(workspace.may_export_types());
+    assert!(!host.may_export_types(), "a map's own reads do not count");
+
+    let (host, workspace) = maps();
+
+    host.note_node_read(ALL_RECORDS, "*");
+    assert!(workspace.may_export_types());
 }

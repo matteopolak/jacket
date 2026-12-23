@@ -57,6 +57,10 @@ pub(super) struct Lexer<'a> {
     pub(super) marks: Vec<Mark>,
     /// Whether `marks` are kept.
     pub(super) lazy: bool,
+    /// Set for a file whose plain statements are made into one token each (`statement.rs`).
+    pub(super) statements: Option<super::ValueRules>,
+    /// The end of a `::` whose value `whole_statement` found no end of.
+    pub(super) no_skip_at: usize,
 }
 
 /// How many tokens `lex_stoppable` makes between two questions to `stop`. Long scans inside one
@@ -68,7 +72,7 @@ pub const STOP_POLL_TOKENS: u32 = 1024;
 const SCAN_UNIT: usize = 64;
 
 /// A long scan pays into the countdown once per this many bytes, not per byte.
-const SCAN_CHUNK: usize = 4096;
+pub(super) const SCAN_CHUNK: usize = 4096;
 
 /// The offset just past the closing quote of a string whose body starts at `at`.
 pub(super) fn skip_string(src: &[u8], mut at: usize) -> usize {
@@ -143,9 +147,46 @@ static IDENT_CHAR: [bool; 256] = {
     table
 };
 
+/// `IDENT_CHAR` without `0xC2`, the first byte of a no-break space, so that the one-lookup run
+/// over a name stops there too.
+static IDENT_RUN: [bool; 256] = {
+    let mut table = IDENT_CHAR;
+
+    table[0xc2] = false;
+    table
+};
+
+/// Whether the bytes of `src` at `at` are U+00A0, the no-break space, which is a blank.
+pub(super) fn is_no_break_space(src: &[u8], at: usize) -> bool {
+    src.get(at) == Some(&0xc2) && src.get(at + 1) == Some(&0xa0)
+}
+
+/// Where the name that reaches `at` ends: at the first byte that cannot continue one, or at a
+/// no-break space.
+#[inline(always)]
+pub(super) fn word_end(src: &[u8], mut at: usize) -> usize {
+    while let Some(&c) = src.get(at) {
+        if IDENT_RUN[c as usize] {
+            at += 1;
+        } else if c == 0xc2 && !is_no_break_space(src, at) {
+            // `µ` and the rest of U+0080 to U+00BF start with that byte too.
+            at += 2;
+        } else {
+            break;
+        }
+    }
+
+    at
+}
+
+/// Whether a name can start at `at`.
+pub(super) fn starts_name(src: &[u8], at: usize) -> bool {
+    src.get(at).copied().is_some_and(is_ident_start) && !is_no_break_space(src, at)
+}
+
 /// `Sym::intern`, through the thread's cache when the lexer holds it.
 #[inline(always)]
-fn intern(local: &mut Option<&mut Local<'_>>, text: &str) -> Sym {
+pub(super) fn intern(local: &mut Option<&mut Local<'_>>, text: &str) -> Sym {
     match local {
         Some(local) => local.intern(text),
         None => Sym::intern(text),
@@ -201,7 +242,14 @@ impl<'a> Lexer<'a> {
             line_strings: false,
             marks: Vec::new(),
             lazy: false,
+            statements: None,
+            no_skip_at: usize::MAX,
         }
+    }
+
+    /// Whether a line break separates the first token from the one before it (see `relex`).
+    pub(super) fn set_newline(&mut self, newline: bool) {
+        self.newline = newline;
     }
 
     /// The tokens made so far with their values.
@@ -382,11 +430,13 @@ impl<'a> Lexer<'a> {
                 return Ok(true);
             }
 
+            // After a `{` the parser may step over the body, and after a `::` over the value
+            // (`LazyLexer::skip_value`); the tokens of neither are made before it says.
             if (pause || self.out.len() >= want)
-                && self
-                    .out
-                    .last()
-                    .is_some_and(|t| t.tok == Tok::Punct(P::LBrace))
+                && self.out.last().is_some_and(|t| {
+                    t.tok == Tok::Punct(P::LBrace)
+                        || (self.lazy && t.tok == Tok::Punct(P::ColonColon))
+                })
             {
                 return Ok(false);
             }
@@ -399,8 +449,13 @@ impl<'a> Lexer<'a> {
 
     /// Skips a byte order mark and a `#!` line at the start of the text.
     pub(super) fn begin(&mut self) {
+        // A range lexed again may begin further on, where `#!` is no shebang.
+        if self.at != 0 {
+            return;
+        }
+
         // Skip a UTF-8 byte order mark.
-        if self.at == 0 && self.src.starts_with(&[0xEF, 0xBB, 0xBF]) {
+        if self.src.starts_with(&[0xEF, 0xBB, 0xBF]) {
             self.at = 3;
         }
 
@@ -426,6 +481,12 @@ impl<'a> Lexer<'a> {
             return Ok(true);
         }
 
+        if let Some(rules) = self.statements
+            && self.whole_statement(rules, local)
+        {
+            return Ok(false);
+        }
+
         let start = self.at;
         let c = self.src[self.at];
 
@@ -433,7 +494,7 @@ impl<'a> Lexer<'a> {
             let sym = self.ident_with_separators(local);
 
             self.push(Tok::Ident(sym), start);
-        } else if c.is_ascii_digit() || self.at_leading_dot_float() {
+        } else if c.is_ascii_digit() || c == b'.' && self.at_leading_dot_float() {
             let tok = self.number(start)?;
 
             self.push(tok, start);
@@ -517,6 +578,19 @@ impl<'a> Lexer<'a> {
             }
 
             let text = &self.src[from..self.at];
+
+            if text.is_empty() {
+                return Err(self
+                    .err(
+                        Code::LexUnexpectedCharacter,
+                        start,
+                        "`@` starts a note, and this one has no name",
+                    )
+                    .with_help(
+                        "write the note's name right after it, such as `@Note`, or remove the `@`",
+                    ));
+            }
+
             // `@help"two words"`: the note stops at the space, and the leftover quote
             // would start a string.
             #[expect(
@@ -567,14 +641,13 @@ impl<'a> Lexer<'a> {
         Ok(false)
     }
 
-    /// `.5` is a float literal unless the dot continues an expression (`x.5`, `1..5`).
+    /// At a `.`: `.5` is a float literal unless the dot continues an expression (`x.5`, `1..5`).
     fn at_leading_dot_float(&self) -> bool {
-        // Nearly every call is at a token that is not a dot; decide that before looking back.
-        if self.peek(0) != b'.' || !self.peek(1).is_ascii_digit() {
+        if !self.peek(1).is_ascii_digit() {
             return false;
         }
 
-        let after_operand = self.at > 0 && {
+        let after_operand = self.at > 0 && !self.src[..self.at].ends_with(&[0xc2, 0xa0]) && {
             let prev = self.src[self.at - 1];
 
             is_ident_char(prev)
@@ -584,7 +657,8 @@ impl<'a> Lexer<'a> {
         !after_operand
     }
 
-    /// True if the `)` at `close` ends a `cast(...)` prefix, which takes an operand after it.
+    /// True if the `)` at `close` ends a `cast(...)` or `cast,flag(...)` prefix, which takes an
+    /// operand after it.
     fn closes_cast(&self, close: usize) -> bool {
         let mut depth = 0usize;
         let mut at = close;
@@ -609,26 +683,51 @@ impl<'a> Lexer<'a> {
             at -= 1;
         }
 
-        let mut end = at;
+        // Back over the flags, each a name after a comma, to the first name.
+        let mut end = self.before_blanks(at);
 
-        while end > 0 && matches!(self.src[end - 1], b' ' | b'\t') {
-            end -= 1;
+        loop {
+            let mut start = end;
+
+            while start > 0
+                && is_ident_char(self.src[start - 1])
+                && !self.src[..start].ends_with(&[0xc2, 0xa0])
+            {
+                start -= 1;
+            }
+
+            if start == end || &self.src[start..end] == b"cast" {
+                return start < end;
+            }
+
+            let comma = self.before_blanks(start);
+
+            if comma == 0 || self.src[comma - 1] != b',' {
+                return false;
+            }
+
+            end = self.before_blanks(comma - 1);
         }
+    }
 
-        end >= 4
-            && &self.src[end - 4..end] == b"cast"
-            && (end == 4 || !is_ident_char(self.src[end - 5]))
+    /// Where the blanks that end at `end` start.
+    fn before_blanks(&self, mut end: usize) -> usize {
+        loop {
+            if end > 0 && matches!(self.src[end - 1], b' ' | b'\t') {
+                end -= 1;
+            } else if self.src[..end].ends_with(&[0xc2, 0xa0]) {
+                end -= 2;
+            } else {
+                return end;
+            }
+        }
     }
 
     fn ident(&mut self) -> &'a str {
         let s = self.at;
-        let rest = &self.src[s..];
 
-        self.at += rest
-            .iter()
-            .position(|&c| !is_ident_char(c))
-            .unwrap_or(rest.len());
-        // Identifiers end at an ASCII byte (or the end), so this is a char boundary.
+        self.at = word_end(self.src, s);
+        // Identifiers end at an ASCII byte, a no-break space or the end: a char boundary.
         self.text.get(s..self.at).unwrap_or("?")
     }
 
@@ -653,7 +752,7 @@ impl<'a> Lexer<'a> {
 
             self.at += skip;
 
-            if !is_ident_char(self.peek(0)) {
+            if word_end(self.src, self.at) == self.at {
                 break;
             }
 
@@ -733,9 +832,8 @@ impl<'a> Lexer<'a> {
                 self.at += 2;
             } else if c == b'/' && self.peek(1) == b'/' {
                 let start = self.at;
-                let rest = &self.src[start..];
 
-                self.at += rest.iter().position(|&c| c == b'\n').unwrap_or(rest.len());
+                self.at = super::skip::line_end(self.src, start);
 
                 if let Some(regions) = self.regions.as_mut() {
                     regions.push(Span::new(self.file, start, self.at));
@@ -934,7 +1032,7 @@ impl<'a> Lexer<'a> {
             } else if ch == b'.'
                 && !is_float
                 && self.peek(1) != b'.'
-                && !is_ident_start(self.peek(1))
+                && !starts_name(self.src, self.at + 1)
             {
                 // `1.` is a float literal; `1..2` is a range; `1.foo` is a member access.
                 is_float = true;
@@ -1006,8 +1104,7 @@ impl<'a> Lexer<'a> {
                 rest.iter().position(|&c| c == b'"' || c == b'\\')
             };
             let Some(run) = run else {
-                out.extend_from_slice(rest);
-                self.at += rest.len();
+                self.push_quoted_run(&mut out, rest.len());
 
                 if self.at >= self.src.len() {
                     return Err(self.err(
@@ -1020,8 +1117,7 @@ impl<'a> Lexer<'a> {
                 continue;
             };
 
-            out.extend_from_slice(&rest[..run]);
-            self.at += run;
+            self.push_quoted_run(&mut out, run);
             let Some(&c) = self.src.get(self.at) else {
                 return Err(self.err(
                     Code::LexUnterminatedStringLiteral,
@@ -1068,6 +1164,7 @@ impl<'a> Lexer<'a> {
                         b'%' => out.push(0x1f),
                         b'\\' | b'"' | b'\'' => out.push(e),
                         b'\n' => {}
+                        b'\r' if self.peek(0) == b'\n' => self.at += 1,
                         b'x' => {
                             let v = self.hex_digits(2, escape_start, e)?;
 
@@ -1093,6 +1190,19 @@ impl<'a> Lexer<'a> {
 
                                 v = v * 10 + (d - b'0') as u32;
                                 self.at += 1;
+                            }
+
+                            if v > u32::from(u8::MAX) {
+                                let escape = &self.text[escape_start..self.at];
+                                let error = self
+                                    .err(
+                                        Code::LexExpectedThreeDecimal,
+                                        escape_start,
+                                        &format!("`{escape}` is larger than 255, the largest byte"),
+                                    )
+                                    .with_help("`\\d` writes one byte, from `\\d000` to `\\d255`");
+
+                                self.soft_err(error)?;
                             }
 
                             out.push(v as u8);
@@ -1156,6 +1266,24 @@ impl<'a> Lexer<'a> {
                 _ => out.push(c),
             }
         }
+    }
+
+    /// Appends the next `len` bytes of a quoted string and passes them. A line ending in the
+    /// string is `\n`, so the `\r` of a CRLF is left out.
+    fn push_quoted_run(&mut self, out: &mut Vec<u8>, len: usize) {
+        let src = self.src;
+        let end = self.at + len;
+        let mut from = self.at;
+
+        for at in self.at..end {
+            if src[at] == b'\r' && src.get(at + 1) == Some(&b'\n') {
+                out.extend_from_slice(&src[from..at]);
+                from = at + 1;
+            }
+        }
+
+        out.extend_from_slice(&src[from..end]);
+        self.at = end;
     }
 
     /// The `n` hex digits after an escape `\x`, `\u` or `\U` (`escape`) that starts at `start`.
@@ -1246,8 +1374,7 @@ impl<'a> Lexer<'a> {
                 .count();
             let trimmed = &line[indent..];
 
-            if trimmed.starts_with(tag) && trimmed.get(tag.len()).is_none_or(|&c| !is_ident_char(c))
-            {
+            if trimmed.starts_with(tag) && word_end(trimmed, tag.len()) == tag.len() {
                 // Every line ending, including the one before the terminator line, is part of
                 // the string, normalized to `\n` (`\r\n` with `#string,cr`).
                 let mut body = Vec::with_capacity(self.at - body_start);

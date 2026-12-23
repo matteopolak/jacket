@@ -21,6 +21,7 @@
 use std::cell::RefCell;
 use std::fmt;
 use std::hash::{BuildHasher, BuildHasherDefault};
+use std::mem::MaybeUninit;
 use std::ptr::null_mut;
 use std::sync::atomic::{AtomicPtr, AtomicU32, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -68,8 +69,8 @@ impl Shard {
 /// Spellings live as long as the process, so they are copied into blocks that are never freed
 /// rather than allocated one by one.
 struct Spellings {
-    /// The unused end of the current block.
-    free: &'static mut [u8],
+    /// The unused end of the current block, never written.
+    free: &'static mut [MaybeUninit<u8>],
 }
 
 impl Spellings {
@@ -83,12 +84,12 @@ impl Spellings {
         }
 
         if text.len() > self.free.len() {
-            self.free = Box::leak(vec![0; Self::BLOCK].into_boxed_slice());
+            self.free = Box::leak(Box::new_uninit_slice(Self::BLOCK));
         }
 
         let (copy, rest) = std::mem::take(&mut self.free).split_at_mut(text.len());
+        let copy = copy.write_copy_of_slice(text.as_bytes());
 
-        copy.copy_from_slice(text.as_bytes());
         self.free = rest;
 
         // SAFETY: `copy` holds the bytes of `text`, which is UTF-8.
@@ -186,7 +187,10 @@ impl Table {
 
     fn grow(&mut self) {
         let capacity = (self.entries.len() * 2).max(64);
-        let old = std::mem::replace(&mut self.entries, vec![Entry::FREE; capacity]);
+        let old = std::mem::replace(
+            &mut self.entries,
+            crate::placement::long_lived(|| vec![Entry::FREE; capacity]),
+        );
 
         for entry in old.into_iter().filter(|entry| entry.sym.0 != FREE) {
             self.place(entry);
@@ -278,6 +282,17 @@ impl Sym {
 /// The entry for `text` from its shard, numbering it (and keeping a copy of the spelling) the
 /// first time.
 fn global(hash: u64, text: &str) -> Entry {
+    static SETTLED: std::sync::Once = std::sync::Once::new();
+
+    // Where a mutex boxes itself on its first lock, the boxes are made once, where long-lived
+    // data is, and not in the blocks of whichever compile first takes each shard.
+    SETTLED.call_once(|| {
+        crate::placement::long_lived(|| {
+            for shard in &SHARD {
+                drop(shard.lock());
+            }
+        });
+    });
     let mut shard = SHARD[(hash >> 58) as usize % SHARDS]
         .lock()
         .unwrap_or_else(PoisonError::into_inner);
@@ -286,6 +301,13 @@ fn global(hash: u64, text: &str) -> Entry {
         return entry;
     }
 
+    // The table lives as long as the process: a spelling is never made among a compile's own
+    // blocks (see `placement`).
+    crate::placement::long_lived(|| new_spelling(&mut shard, hash, text))
+}
+
+/// Adds `text`, which the shard does not know, to the table.
+fn new_spelling(shard: &mut Shard, hash: u64, text: &str) -> Entry {
     let spelling = shard.spellings.keep(text);
     let mut gap = 0;
 

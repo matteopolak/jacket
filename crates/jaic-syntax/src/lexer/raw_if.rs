@@ -311,7 +311,18 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stdlib");
         let mut files = Vec::new();
 
+        // Miri reads one folder of bindings' users: the whole library takes it far too long.
+        let root = if cfg!(miri) {
+            root.join("POSIX")
+        } else {
+            root
+        };
+
         jai_files(&root, &mut files);
+
+        if cfg!(miri) {
+            files.truncate(1);
+        }
 
         let (mut conditions, mut decided_by_text, mut undecided_by_tokens) = (0, 0, 0);
 
@@ -349,8 +360,11 @@ mod tests {
         println!(
             "{conditions} readings, {decided_by_text} by text, {undecided_by_tokens} by neither"
         );
-        assert!(conditions > 5000, "{conditions} readings");
+        assert!(cfg!(miri) || conditions > 5000, "{conditions} readings");
         // What the text declines on purpose (a parenthesized test on its own) is not in the bindings.
-        assert!(decided_by_text > 15_000, "{decided_by_text} by text");
+        assert!(
+            cfg!(miri) || decided_by_text > 15_000,
+            "{decided_by_text} by text"
+        );
     }
 }

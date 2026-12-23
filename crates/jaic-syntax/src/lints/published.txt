@@ -63,11 +63,13 @@ manual_assign_op
 manual_clamp
 manual_index_counter
 manual_memcpy
+metaprogram-warning
 min_max
 misrefactored_assign_op
 missing_doc
 mixed_case_hex_literals
 modified_range_bound
+module-private-name
 narrow_pointers
 needless_bool
 needless_continue
@@ -110,6 +112,8 @@ unknown_allow
 unnecessary_force_cast
 unnecessary_semicolon
 unpaired_lock
+unportable_asm
+unportable_run
 unreachable-statements
 unreachable_declaration
 unreachable_statements

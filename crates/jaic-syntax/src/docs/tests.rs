@@ -318,3 +318,17 @@ fn aliases_are_told_from_the_bytes_after_the_name() {
         Some(long.clone())
     );
 }
+
+#[test]
+fn citation_lines_are_not_documentation() {
+    let text = "// Adds two numbers.\n// Sources: [@jblow-stream-2021-04-16-default-metaparty, 2:45:01], [@x-2024, 0:01:02]\nadd :: (a: int, b: int) -> int { return a + b; }\n\n// Sources: [@only-a-citation, 0:00:01]\nbare :: () {}\n\n// Sources: not a citation\nplain :: () {}\n\nrecord :: struct {\n    // The count.\n    // Sources: [@c, 0:00:01]\n    count: int;\n    size: int; // Sources: [@s, 0:00:02]\n}\n";
+
+    assert_eq!(doc(text, "add ::").as_deref(), Some("Adds two numbers."));
+    assert_eq!(doc(text, "bare ::"), None);
+    assert_eq!(
+        doc(text, "plain ::").as_deref(),
+        Some("Sources: not a citation")
+    );
+    assert_eq!(doc(text, "count:").as_deref(), Some("The count."));
+    assert_eq!(doc(text, "size:"), None);
+}

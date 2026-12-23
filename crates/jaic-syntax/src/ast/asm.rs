@@ -61,6 +61,8 @@ pub enum AsmOperand {
     Mem(AsmMem),
     /// `name:` / `name: gpr` / `name: gpr === a` declared at its first use.
     Decl(AsmDecl),
+    /// `lsl 3`, the shift an arm64 instruction applies to the operand before it.
+    Shift(Ident, Expr),
 }
 
 #[derive(Clone, Debug, StructEq)]

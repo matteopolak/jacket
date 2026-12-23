@@ -11,8 +11,8 @@
 use super::{
     Arc, Arg, ArraySize, AsmBlock, AsmDecl, AsmItem, AsmOperand, AsmPin, AsmSize, Block, Case,
     CodeBody, Decl, EnumItem, EnumLit, Expr, ExprKind, File, ForOver, Ident, Import, Note, Notes,
-    Param, ProcHeader, ProcLit, RunBody, ScopeValue, Span, Stmt, StmtKind, StructLit, SwitchStmt,
-    UsingFilter,
+    Param, ParsedLeniency, ProcHeader, ProcLit, RunBody, ScopeValue, Span, Stmt, StmtKind,
+    StructLit, SwitchStmt, UsingFilter,
 };
 use crate::fxhash::HashSet;
 use crate::source::FileId;
@@ -28,6 +28,10 @@ pub trait SpanMap {
     /// A procedure literal, before it is walked: the map may put another in its place, which is
     /// then walked instead.
     fn proc_lit(&mut self, _lit: &mut Arc<ProcLit>) {
+    }
+
+    /// Every procedure header the walk reaches (of a literal, a type or a lambda), once.
+    fn proc_header(&mut self, _header: &ProcHeader) {
     }
 
     /// The file whose spans all move to another, when the map only renames files: a body not
@@ -101,6 +105,62 @@ pub fn relocate_stmts(stmts: &mut [Stmt], real: FileId) {
     r.stmts(stmts);
 }
 
+/// Calls `found` with every procedure header of `file`.
+pub fn for_each_header(file: &mut File, found: impl FnMut(&ProcHeader)) {
+    struct Headers<F>(F);
+
+    impl<F: FnMut(&ProcHeader)> SpanMap for Headers<F> {
+        fn span(&mut self, _span: &mut Span) {
+        }
+
+        fn proc_header(&mut self, header: &ProcHeader) {
+            (self.0)(header);
+        }
+    }
+
+    let mut map = Headers(found);
+    let mut r = Relocator {
+        map: &mut map,
+        shared: HashSet::default(),
+    };
+
+    r.file(file);
+}
+
+/// Moves spans to start at `base` and names the file of an item's tree (`parser::ITEM_FILE`).
+struct ItemFrame(u32);
+
+impl SpanMap for ItemFrame {
+    fn span(&mut self, span: &mut Span) {
+        if *span != Span::NONE {
+            span.file = crate::parser::ITEM_FILE;
+            span.start = span.start.wrapping_sub(self.0);
+            span.end = span.end.wrapping_sub(self.0);
+        }
+    }
+
+    fn moves_file(&self, _: FileId) -> Option<FileId> {
+        None
+    }
+}
+
+/// Rewrites the statements and lenient constructs read from a text so their spans are relative
+/// to `base`, where the first of them starts (`parser::Item`). Nothing else may hold the nodes of
+/// the statements: a node shared with another tree is rewritten there too.
+pub fn to_item_frame(stmts: &mut [Stmt], lenient: &mut [ParsedLeniency], base: u32) {
+    let mut map = ItemFrame(base);
+    let mut r = Relocator {
+        map: &mut map,
+        shared: HashSet::default(),
+    };
+
+    r.stmts(stmts);
+
+    for found in lenient {
+        r.span(&mut found.span);
+    }
+}
+
 /// Rewrites a block built under `PLACEHOLDER_FILE` so its spans name `real`. The tree the block
 /// was taken from may share nodes with it: they are rewritten there too, so that tree must not
 /// be used again.
@@ -155,7 +215,7 @@ impl<M: SpanMap + ?Sized> Relocator<'_, M> {
     /// A `#code` body or a quoted expression.
     pub fn code_body(&mut self, body: &mut CodeBody) {
         match body {
-            CodeBody::Expr(expr) => self.expr(expr),
+            CodeBody::Expr(expr) | CodeBody::Null(expr) => self.expr(expr),
             CodeBody::Stmt(stmt) => self.stmt(stmt),
             CodeBody::Block(block) => self.block(block),
         }
@@ -435,7 +495,7 @@ impl<M: SpanMap + ?Sized> Relocator<'_, M> {
 
                 self.idents(flags);
             }
-            ExprKind::Code(body) => self.code(body),
+            ExprKind::Code(body, _) => self.code(body),
             ExprKind::Insert(insert) => {
                 self.expr(&mut insert.value);
                 self.idents(&mut insert.flags);
@@ -501,6 +561,10 @@ impl<M: SpanMap + ?Sized> Relocator<'_, M> {
                 self.span(&mut mem.span);
             }
             AsmOperand::Decl(decl) => self.asm_decl(decl),
+            AsmOperand::Shift(kind, by) => {
+                self.ident(kind);
+                self.expr(by);
+            }
         }
     }
 
@@ -536,6 +600,7 @@ impl<M: SpanMap + ?Sized> Relocator<'_, M> {
 
         let header = rc_mut(header);
 
+        self.map.proc_header(header);
         self.params(&mut header.params);
 
         for ret in &mut header.returns {
@@ -555,7 +620,7 @@ impl<M: SpanMap + ?Sized> Relocator<'_, M> {
             self.opt_ident(&mut foreign.library);
         }
 
-        if let Some(modify) = &mut header.modify {
+        for modify in &mut header.modify {
             self.block(modify);
         }
 
@@ -581,7 +646,7 @@ impl<M: SpanMap + ?Sized> Relocator<'_, M> {
         self.stmts(&mut lit.body);
         self.opt_expr(&mut lit.flags.align);
 
-        if let Some(modify) = &mut lit.modify {
+        for modify in &mut lit.modify {
             self.block(modify);
         }
 
@@ -800,7 +865,14 @@ impl<M: SpanMap + ?Sized> Relocator<'_, M> {
                 if self.once(assert) {
                     let assert = rc_mut(assert);
 
-                    self.expr(&mut assert.cond);
+                    if let Some(pending) = assert.cond.pending()
+                        && let Some(file) = self.map.moves_file(pending.file())
+                    {
+                        pending.move_to(file);
+                    } else {
+                        self.expr(assert.cond.get_mut());
+                    }
+
                     self.opt_expr(&mut assert.message);
                     self.exprs(&mut assert.args);
                 }

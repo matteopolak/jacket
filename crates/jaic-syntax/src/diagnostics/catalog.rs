@@ -179,7 +179,7 @@ catalog! {
         FloatExponent = "float-exponent-without-fraction", Error,
             "a decimal float literal with an exponent and no fraction: `1e20`";
         StructAlign = "struct-align-directive", Error,
-            "`#align N` on a struct as a whole";
+            "`#align N` after a struct declaration, or twice on one struct";
         ForOverArrayLiteral = "for-over-array-literal", Error,
             "`for` over an array literal that names no element type";
         ArrayFromStructLiteral = "struct-literal-as-dynamic-array", Error,
@@ -225,8 +225,12 @@ catalog! {
             "an intrinsic whose `width` is not a compile-time 16, 32 or 64";
         LocalNotAccessible = "local-not-accessible", Error,
             "a local used where only its runtime value would exist: in a compile-time expression or an inner procedure";
+        DeclaredAfterOuterUse = "declared-after-outer-use", Error,
+            "a macro, `#insert` or `#if` declares a constant or procedure that the block already used an outer declaration for",
+            explain = "A constant or procedure is visible in its whole block, so a name means one thing there. One that a macro, an `#insert` statement or a `#if` declares is only known once it is reached. If code above it, or a procedure checked before it, already used that name for a declaration outside the block, the declaration is an error. Rename one of the two, or move the declaration above the first use.",
+            example = "K :: 7;\ndeclare :: () #expand { `K :: 5; }\nmain :: () {\n    x := K;     // the outer K\n    declare();  // error: K already means the outer declaration in this block\n}";
         TooManyInstances = "too-many-instances", Error,
-            "a polymorphic procedure or struct instantiated more times than the compiler allows";
+            "a polymorphic procedure or struct whose instances keep making deeper instances";
         DeprecatedUse = "deprecated_use", Warning,
             "a use of a declaration marked `#deprecated`",
             explain = "A declaration marked `#deprecated` is kept so existing code still compiles, but new code should not use it. The warning points at the use and shows the directive's message, or the name an alias stands for. Read the declaration's doc comment for what replaces it. Allow the warning with `-A deprecated_use` while migrating.",
@@ -245,10 +249,28 @@ catalog! {
             example = "s := tprint(\"done\\n\", n, 2);";
         AssignTargetInvalid = "assign-target-invalid", Error,
             "an assignment to something that is not a variable, member, element or dereference";
+        IfWithoutBody = "if-without-body", Error,
+            "`if` has no body";
+        AssignNoValue = "assign-no-value", Error,
+            "an assignment used as a value, as in `a = b = 5` or `f((x = 1))`",
+            explain = "An assignment is a statement and has no value, so it cannot stand on the right of another assignment or declaration, or inside an expression. Assign on a line of its own, then use the variable.",
+            example = "a = b = 5;          // error\nb = 5;\na = b;";
+        ForeignPolymorphic = "foreign-polymorphic", Error,
+            "a `#foreign` procedure with polymorphic parameters";
+        MemberWithoutInstance = "member-without-instance", Error,
+            "a member that is not a constant, read through the name of its struct";
+        SizeOfVariable = "size-of-variable", Error,
+            "`size_of` or `align_of` of a value, which takes a type";
+        SpreadNotVariadic = "spread-not-variadic", Error,
+            "`..` on an argument for a parameter that is not variadic";
         RemoveUnsupported = "remove-unsupported", Error,
             "`remove` in a loop over something that cannot remove elements";
         MetaprogramReport = "metaprogram-report", Error,
             "an error a metaprogram reported itself";
+        MetaprogramWarning = "metaprogram-warning", Warning,
+            "a warning a metaprogram reported itself";
+        MetaprogramNote = "metaprogram-note", Note,
+            "a note a metaprogram reported itself";
         HostImportUnsupported = "host-import-unsupported", Error,
             "a compile-time value that cannot be moved into the host interpreter";
 
@@ -443,13 +465,9 @@ catalog! {
         DirectiveNotSupported = "directive-not-supported", Error,
             "directive `#<…>` is not supported in this position";
         RunHostUnsupported = "run-host-unsupported", Error,
-            "`#run,host` used where the compiler host cannot run it or move its result";
-        HostTwinUnavailable = "host-twin-unavailable", Warning,
-            "a cross build could not make the host compiler that runs compile-time code, so that code runs on the target compiler",
-            explain = "A cross build normally runs `#run` in a second compiler for the machine it is running on. When that compiler cannot be made (the program fails to load for the host, or the host cannot run it), compile-time code runs on the target compiler instead, where code that depends on the host (files, the OS, native libraries) can give different results. The message says why the host compiler could not be made. Set `JAIC_NO_HOST_TWIN=1` to run on the target compiler on purpose.",
-            example = "#if OS == BUILD_OS { #assert false; }   // the host program does not load\nX :: #run 6 * 7;";
-        IsolatedRunHost = "isolated-run-host", Error,
-            "an isolated #run,host procedure must take no arguments";
+            "`#run,host` that cannot run on this machine or bring its result back",
+            explain = "In a cross build `#run,host` runs in a second compiler, made for the machine that is compiling. The message says why it could not: the program does not load for this machine, the code names a local of the procedure around it or a declaration only the target has, or its result's type differs between the two machines. Declare what it needs at file scope, outside `#if OS` branches only the target takes, or use a plain `#run`, which describes the target.",
+            example = "X :: #run,host 6 * 7;";
         InsertNeedsString = "insert-needs-string", Error,
             "#insert needs a string or Code, found <…>";
         InsertStatementExpression = "insert-statement-expression", Error,
@@ -486,6 +504,8 @@ catalog! {
             "<what> `<shown>` has no member `<name>`",
             explain = "The type has no field, constant or procedure with that name. The message suggests the closest member when there is one. Members brought in with `using` count.",
             example = "S :: struct { gamma: int; }\nmain :: () { s: S; s.gama = 1; }";
+        CompileClosed = "compile-closed", Error,
+            "compile-time code that was called after its compile was over";
         RuntimeTrap = "runtime-trap", Error,
             "<prefix>: <message>";
         UsingFilterInvalid = "using-filter-invalid", Error,
@@ -495,18 +515,6 @@ catalog! {
     }
 
     "checker/asm" => {
-        AsmRequiresX8664 = "asm-requires-x86-64", Error,
-            "an `#asm` instruction or intrinsic that only exists on x86-64, used for another target";
-        AsmRegisterSize = "asm-register-size", Error,
-            "an `#asm` operand that is the wrong register size for its instruction";
-        AsmSyscallArgumentOperand = "asm-syscall-argument-operand", Error,
-            "a `syscall` argument operand must be a register pinned to di, si, d, 10, 8 or 9";
-        AsmLeaSource = "asm-lea-source", Error,
-            "#asm lea source must be a bracketed address expression";
-        AsmInvalidOperandSizes = "asm-invalid-operand-sizes", Error,
-            "invalid operand sizes in `<…>`";
-        AsmNeedsSourceDestination = "asm-needs-source-destination", Error,
-            "`<…>` needs source and destination sizes (for example movzxbw)";
         AsmVectorOperand = "asm-vector-operand", Error,
             "an `#asm` vector operand, size suffix or index that the instruction does not accept";
         AsmSizeSuffix = "asm-size-suffix", Error,
@@ -537,14 +545,14 @@ catalog! {
             "an `#asm` immediate that does not fit or is not allowed there";
         AsmCannotTakeLock = "asm-cannot-take-lock", Error,
             "`<name>` cannot take the lock_ prefix";
-        AsmNeedsElementSize = "asm-needs-element-size", Error,
-            "`<name>` needs an element size (.b/.w/.d/.q)";
-        AsmCacheOperation = "asm-cache-operation", Error,
-            "<name> cache operation is not implemented";
-        AsmOnlyInt3 = "asm-only-int-3", Error,
-            "only 'int 3' is supported (software interrupts have no meaning outside the OS)";
-        AsmExpectedGeneralPurpose = "asm-expected-general-purpose", Error,
-            "expected a general-purpose register or memory operand";
+        AsmRegisters = "asm-registers", Error,
+            "more registers than the processor has, or one variable needed in two";
+        AsmOperandChanged = "asm-operand-changed", Error,
+            "an `#asm` operand computed from a variable the block has already changed";
+        AsmUnsetFlag = "asm-unset-flag", Error,
+            "an instruction reads a flag its `#asm` block never set";
+        AsmTargetMismatch = "asm-target-mismatch", Error,
+            "`#asm` for one processor in code built for another";
     }
 
     "checker/binary" => {
@@ -734,16 +742,32 @@ catalog! {
             "`<…>` must have a body";
         ProcNotLibrary = "proc-not-library", Error,
             "`<…>` is not a library";
+        ModulePrivateName = "module-private-name", Warning,
+            "`Module.name` names something declared under `#scope_module`",
+            explain = "What a module declares under `#scope_module` belongs to its own files. Files in the module's own folder, such as its tools and tests, may name it; naming it from anywhere else as `Module.name` still works for now, but the module makes no promise to keep it. Use what the module exports, or move the declaration under `#scope_export`.",
+            example = "// in the module Shapes\n#scope_module\nsides :: 4;\n// elsewhere\nx := Shapes.sides;";
         ProcNotAllControl = "proc-not-all-control", Warning,
             "not all control paths return a value";
+        BinaryIntegerMinusPointer = "binary-integer-minus-pointer", Error,
+            "a pointer cannot be subtracted from an integer";
+        LibraryFlag = "library-flag", Error,
+            "`#library` has no flag `<name>`";
+        TypeInfoNonePlacement = "type-info-none-placement", Error,
+            "`#type_info_none` goes on a struct or a procedure, not on a variable or a member";
+        CallBeforeLaterOverload = "call-before-later-overload", Error,
+            "`<name>` is called before an overload of it that this body declares later";
+        CodeTypedTakesExpression = "code-typed-takes-expression", Error,
+            "`#code,typed` takes an expression, not a statement or a block";
+        CodeNullHasNoType = "code-null-has-no-type", Error,
+            "`#code,null` has no type";
+        ProcSecondVariadicParameter = "proc-second-variadic-parameter", Error,
+            "a second variadic parameter";
         ProcCVariadicParameter = "proc-c-variadic-parameter", Error,
             "a C variadic parameter must be the last runtime parameter";
         ProcPolymorphicProcedure = "proc-polymorphic-procedure", Error,
             "polymorphic procedure `<…>` needs arguments to determine its types";
         ProcSignatureDependsItself = "proc-signature-depends-itself", Error,
             "signature of `<…>` depends on itself";
-        ProcAlreadyDeclaredScope = "proc-already-declared-scope", Error,
-            "`<…>` is already declared in this scope";
         ProcTwoProceduresName = "proc-two-procedures-name", Error,
             "two procedures with this name have identical parameter types";
     }
@@ -784,10 +808,26 @@ catalog! {
             "`#no_reset` marks a global variable, not a struct member",
             explain = "`#no_reset` keeps what compile-time code stored in a global when the program starts. A struct member has no storage of its own to keep, so the directive can only go on a global.",
             example = "Holder :: struct {\n    value: int #no_reset;\n}";
+        MisplacedProgramExport = "misplaced-program-export", Error,
+            "`#program_export` marks something that has no symbol of its own to export",
+            explain = "`#program_export` gives a procedure or a global variable a name the linker and other programs see. A constant is a value and not a place in memory, and a local variable or a struct member is part of a stack frame or of another value, so none of them can be exported.",
+            example = "#program_export\nLIMIT :: 5;";
+        DuplicateProgramExport = "duplicate-program-export", Error,
+            "a name is exported twice",
+            explain = "The linker needs each exported name to stand for one procedure or variable. Give one of them another name: `#program_export \"name\"`.",
+            example = "#program_export\ntotal: s64;\n#program_export \"total\"\nsum: s64;\nmain :: () {}";
         ReturnInDefer = "return-in-defer", Error,
             "`return` is not allowed in a deferred statement",
             explain = "A deferred statement runs while its scope is already being left, so it cannot leave the procedure by itself. Move the `return` out of the `defer`.",
             example = "main :: () {\n    defer return;\n}";
+        BacktickDeferNested = "backtick-defer-nested", Error,
+            "a `` `defer `` has to be a statement of the macro's own body",
+            explain = "A `` `defer `` runs when the block that called the macro ends, so it is always registered: inside an `if`, a loop or a block of the macro it would depend on what ran. Write it in the macro's own statement list and put the condition inside it.",
+            example = "cleanup :: (wanted: bool) #expand {\n    if wanted { `defer done(); }\n}\n\ndone :: () {}\n\nmain :: () { cleanup(true); }";
+        MisplacedThrough = "misplaced-through", Error,
+            "`#through` is only allowed as the last statement of a case",
+            explain = "`#through` makes a case fall into the next one, and it is decided where the case is written: inside an `if`, a block or an `#if` it cannot do that. Write it as the case's own last statement, or give each branch of the `#if` its own cases.",
+            example = "main :: () {\n    n := 1;\n    if n == {\n        case 1;\n            if n > 0 { #through; }\n        case 2;\n    }\n}";
         ModuleParametersOnlyAllowed = "module-parameters-only-allowed", Error,
             "#module_parameters is only allowed at file scope";
         StatementsNotSupport = "statements-not-support", Error,
@@ -827,7 +867,7 @@ catalog! {
         NoReturnValue = "no-return-value", Error,
             "no return value named `<…>`";
         ReturnValue = "return-value", Error,
-            "return value has no name to assign";
+            "return value <…> is given more than once";
         TooManyReturnValues = "too-many-return-values", Error,
             "too many return values (procedure returns <…>)";
         MissingReturnValue = "missing-return-value", Error,
@@ -847,6 +887,8 @@ catalog! {
             "#overlay needs a field name";
         StructUnexpectedExpressionBody = "struct-unexpected-expression-body", Error,
             "unexpected expression in struct body";
+        StructUnexpectedStatementBody = "struct-unexpected-statement-body", Error,
+            "a statement in a struct body";
         StructCycleFieldTypes = "struct-cycle-field-types", Error,
             "cycle in struct field types";
         StructContextGottenBigger = "struct-context-gotten-bigger", Error,
@@ -875,6 +917,10 @@ catalog! {
             "too many values for `<name>`";
         StructUnionMembersOverlap = "struct-union-members-overlap", Error,
             "two values of a union literal share storage";
+        StructValueAfterName = "struct-value-after-name", Error,
+            "a value with no name follows a named one in a struct literal",
+            explain = "Values with no name fill the members in order, so after a named value it is unclear which member the next one means. Name every value after the first named one.",
+            example = "V :: struct { x: int; y: int; z: int; }\n\nmain :: () {\n    v := V.{x = 1, 2, 3};\n}";
         StructCannotInferType = "struct-cannot-infer-type", Error,
             "cannot infer the type of `.<…>` here; write `Type.<…>`";
         StructCannotUseLiteral = "struct-cannot-use-literal", Error,
