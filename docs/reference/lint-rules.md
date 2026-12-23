@@ -1,6 +1,6 @@
 # Lint rules
 
-The 113 rules `jailint` and `jaic` check, by category. [jailint](../tools/jailint.md) says how to run it, configure rules and silence a finding.
+The 114 rules `jailint` and `jaic` check, by category. [jailint](../tools/jailint.md) says how to run it, configure rules and silence a finding.
 
 A rule's category sets its default level. Name a category wherever a rule name works (`[lint.rules]`, `-W`, `// jailint: allow(...)`). The compiler's warnings are reported too and take levels and `// jailint: allow(...)` comments the same way, by code (`format-extra-argument`, `deprecated_use`), or all at once as `compiler`. A rule that an editor fades or strikes through says so on its page.
 
@@ -5450,7 +5450,7 @@ warning[platform_leak]: POSIX is not available on windows
   | ^^^^^^^^^^^^^^^^^^^^ only builds on linux and macos
   |
   = help: guard the import with an `#if OS ==` check, or list this file under `[lint.portability.platforms]`
-  = note: the `#assert` at stdlib/POSIX/module.jai:6:9 fails on windows: POSIX requires its documented native platform
+  = note: the `#assert` at stdlib/POSIX/module.jai:9:9 fails on windows: POSIX requires its documented native platform
 ```
 
 Code meant to build everywhere that imports a module asserting an operating system it is not built for (`#assert OS == .LINUX || OS == .MACOS` in `POSIX`). The problem shows up only when someone builds for that system.
@@ -5722,6 +5722,57 @@ main :: () {
 ```
 
 Each `#no_abc`, `#no_aoc` and `#asm` needs a comment on its own line or the line just above.
+
+### unportable_run
+
+Finds a `#run` that makes a call some machine building the program cannot make; `#run,host` can.
+
+Category `restriction`, `allow` by default.
+
+Off by default; the example is shown with the rule enabled.
+
+```jai example
+libc :: #library,system "libc";
+fopen :: (path: *u8, mode: *u8) -> *void #foreign libc;
+fclose :: (file: *void) -> s32 #foreign libc;
+
+exists :: (path: string) -> bool {
+    file := fopen(path.data, "r".data);
+    if file fclose(file);
+    return file != null;
+}
+
+HAS_VERSION_FILE :: #run exists("version.txt");
+
+main :: () {
+    #assert HAS_VERSION_FILE == HAS_VERSION_FILE;
+}
+```
+
+```diagnostic
+warning[unportable_run]: this `#run` calls `fopen`, which a build for linux cannot make on windows
+  --> example.jai:11:21
+   |
+ 6 |     file := fopen(path.data, "r".data);
+   |             ----- calls `fopen`
+   ...
+11 | HAS_VERSION_FILE :: #run exists("version.txt");
+   |                     ^^^^ describes the target
+   |
+   = help: write `#run,host`, which runs on and describes the build machine
+   = note: also calls `fopen`, which a build for windows cannot make on macos and linux
+```
+
+A plain `#run` that makes a call some machine building the program cannot make, such as reading a file: in a cross build it describes the target, and the compiler answers only some of the target's calls on another system. The finding names the call and the machines, with a note for each call on the way. Calls under an `#if` or a branch the target does not take, and `#run,host`, are not reported.
+
+`#run,host` describes and uses the build machine, so it works everywhere. It changes the result only when the code reads `OS`, `CPU` and the like; the finding says so.
+
+With the rule on, each file is compiled for every system of `[lint.portability]` `targets`. In the editor, the calls on the way are also marked in the project's files. Off by default:
+
+```toml
+[lint.rules]
+unportable_run = "warn"
+```
 
 ### unused_note
 

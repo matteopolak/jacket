@@ -111,7 +111,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_ci_sources.py` | Check literal Rust includes against public checkout inputs before compiling. | tools |
 | `check_dependency_age.py` | Fail closed for every registry dependency, including existing lock entries. | CI, tools |
 | `check_diagnostics_covered.py` | Fail when a compiler diagnostic code has no test that expects it. | CI, tools |
-| `check_extension_programs.py` | Compile the programs on the extension pages and compare what they print with what the pages say. | - |
+| `check_extension_programs.py` | Compile the programs on the extension pages and compare what they print with what the pages say. | tools |
 | `check_foreign_declarations.py` | Fail when a `.jai` file under `stdlib/` declares a foreign symbol, or copies a C declaration, by hand. | tools |
 | `check_format_free.py` | Fail when a format module declares a public `free` overload. | tools |
 | `check_glibc_floor.py` | Fail when a packaged Linux executable or library needs a newer glibc than the release floor. | CI |
@@ -138,6 +138,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `package_bindings_helpers.py` | Put the native helpers Bindings_Generator needs into a release archive's native-libs/<platform>. | CI, tools |
 | `pins.py` | Keep the tool versions that the workflows spell out equal to .github/pins.json. | CI, tools |
 | `platform_modules.py` | Prints the stdlib module folders whose own sources are written for one OS, one per line. | tools |
+| `recipe_licences.py` | Check that every licence compiled into a library jacket builds is shipped with it. | - |
 | `release_smoke.py` | Pieces of the post-release smoke test (.github/workflows/release-smoke.yml). | CI |
 | `run_miri.py` | Run every library test of the crates with unsafe code under Miri, except the ones listed in SKIP. | CI |
 | `rust_notices.py` | Write the licenses of the Rust crates linked into the shipped tools, for a release archive. | tools |
@@ -145,6 +146,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `select_tests.py` | List the stdlib tests a change can affect, for the `jacket test` CI steps. | tools |
 | `third_party_page.py` | Write docs/third-party.md for a release archive, with its relative links made absolute. | tools |
 | `toolchain_manifest.py` | Write `toolchain-manifest.json`: which toolchain release the editors download, and each archive's SHA-256. | CI |
+| `toolchain_notices.py` | Write the licences of the C and C++ libraries a release archive carries from its toolchain. | tools |
 | `wait_for_compiler.py` | Waits for a build job of the same workflow run and downloads the artifact it uploaded. | CI, tools |
 
 ## `conformance/`
@@ -159,7 +161,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `deflate/fetch.py` | Write the inflate conformance cases of Extensions/Deflate (zlib's inf() cases, Go's test streams, streams made with Python's zlib). | - |
 | `digest/fetch.py` | Fetch the published test vectors of Extensions/Digest (NIST SHA, reveng CRC catalogue, xxHash sanity values). | - |
 | `ease/generate.py` | Write the Ease reference tables: reference values for curves, bezier, steps, damp and springs. | - |
-| `fetch.py` | The one entry point for fetching the published test data (tools/toolkit/test_data.py). | tools |
+| `fetch.py` | The one entry point for fetching the published test data (tools/toolkit/test_data.py). | CI, tools |
 | `float/fetch.py` | Fetch the parse-number-fxx-test-data float corpus and write shortest-printing vectors for Basic. | CI |
 | `font/fetch.py` | Unpack the pinned DejaVu Sans, the font of the tests that run with `--needs test_font`, and print its path. | CI, tools |
 | `gltf/fetch.py` | Fetch pinned Khronos glTF fixtures. Pass --samples for the 1.1 GB sample models. | CI |
@@ -436,7 +438,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_file_watcher_platforms.py` | File_Watcher source proof, and opt-in real Linux/Windows CI execution. | CI |
 | `check_float_power_sweep.py` | Verify every normal IEEE power-of-two interval using independent exact rationals. | tools |
 | `check_io_burst_diagnostics.py` | Source-only local checks, or one Linux execution with bounded resource evidence. | tools |
-| `check_platform_io.py` | Original platform I/O fixtures; use an explicit source-built compiler. `--wasm` asks the `jacket` beside it which tests skip Wasm. | CI, tools |
+| `check_platform_io.py` | Original platform I/O fixtures; use an explicit source-built compiler. | CI, tools |
 | `check_stdlib_suites.py` | Run the suites that need special flags, fixtures or hosts against the production library. | CI, tools |
 | `h2spec_conformance.py` | Run h2spec, the HTTP/2 conformance tool, against the HTTP/2 server of `Extensions/Http` (docs/extensions/http2.md). | CI, tools |
 | `http_conformance.py` | Runs the HTTP conformance suites: the codec's (docs/extensions/http-codec.md) and the server's | CI |
