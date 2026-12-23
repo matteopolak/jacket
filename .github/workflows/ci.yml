@@ -721,7 +721,7 @@ jobs:
           ../target/debug/jacket test --runner "node --no-warnings $PWD/../tools/wasi_run.ts" -- -target wasm32-wasi
       - name: Linux i686 stdlib
         id: i686-stdlib
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',i686,') }}
         # The stdlib roots that are fully green on i686 (4-byte pointers, 4-aligned 64-bit integers),
         # linked with gcc -m32 and run natively: an x86-64 kernel runs 32-bit programs
         # (crates/jaic/src/target.rs). Add a root to tools/dev/i686-roots.txt when it passes.
@@ -736,7 +736,7 @@ jobs:
           bash ../tools/ci/cross_roots.sh ../tools/dev/i686-roots.txt env i686-unknown-linux-gnu
       - name: C library bindings on 32-bit targets
         id: bindings-32
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',i686,') }}
         # SDL, lz4, stb_vorbis, pl_mpeg, meshoptimizer and MojoShader have declarations read for each Linux CPU, so their tests
         # type-check for the 32-bit ones too (the native libraries are not built for them).
         run: |
@@ -749,7 +749,7 @@ jobs:
           done
       - name: Compiler on an i686 host
         id: i686-host
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',i686,') }}
         # jaic-syntax and jaic built and tested as 32-bit programs (4-byte host pointers), which an
         # x86-64 kernel runs; crates/jaic/src/target.rs. The i686-host profile leaves out the tests
         # of native C calls from the interpreter and of 64-bit targets' compile-time runs, which a

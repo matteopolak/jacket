@@ -231,8 +231,10 @@ def test_matrix(full):
         return legs + [
             leg(MAC, "rust", s, expr=f"({HOST_CRATES}) & {NOT_WASM}") for s in shards(2)
         ]
-    # The cross-target stdlib runs: wasm32 under node, and i686, s390x, armv7 and powerpc64.
-    legs += [leg(X64, part) for part in ("wasm32", "cross")]
+    # The cross-target stdlib runs: wasm32 under node; i686, which the runner runs itself, with the
+    # compiler built for it; and s390x, armv7 and powerpc64 under qemu (`cross`). One leg for all
+    # but wasm32 outlasts its time limit.
+    legs += [leg(X64, part) for part in ("wasm32", "i686", "cross")]
     legs += [leg(ARM, "rust", s, expr=NOT_WASM) for s in shards(3)]
     # Whole, the target check is one test that outlasts its 10 minutes on Linux arm64.
     legs += [leg(ARM, "targets", s) for s in shards(TARGETS_PARTS)]
