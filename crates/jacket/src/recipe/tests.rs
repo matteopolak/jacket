@@ -687,6 +687,62 @@ fn a_patched_library_leaves_the_fetched_source_alone() {
     );
 }
 
+/// WebAssembly has no C or C++ library, so the headers of what jaic's runtime defines stand for both.
+#[test]
+#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN, and the pinned clang"]
+fn a_cpp_library_builds_for_web_assembly() {
+    let dir = TempDir::new("recipe-wasm");
+    let cache = Cache::new(dir.path().join("cache"));
+
+    dir.write("in/small-1.0.0/small.h", "int small_answer(void);\n");
+    dir.write(
+        "in/small-1.0.0/small.cpp",
+        "#include <algorithm>\n#include <cstdlib>\n#include <new>\nextern \"C\" int small_answer(void) \
+         { void *p = std::malloc(4); int *n = new (p) int(42); return std::max(*n, 7); }\n",
+    );
+
+    dir.write("in/small-1.0.0/more.cpp", "#include <atomic>\n");
+
+    let address = served_at(archive_of(&dir), 1);
+    let text = SMALL
+        .replace("https://example.com", &address)
+        .replace("small.c\"", "small.cpp\"")
+        .replace("module = ", "systems = [\"wasm\"]\nmodule = ");
+    let recipe = parse(&text).unwrap();
+    let generator = jacket_config::env::TEST_BINDGEN
+        .os()
+        .expect("JACKET_TEST_BINDGEN");
+    let tools = Tools::new(generator.into());
+    let fetched = cache
+        .fetch(&recipe.resolve("1.0.0", System::Wasm).unwrap(), None)
+        .unwrap();
+
+    for target in super::target::targets(System::Wasm) {
+        let built = cache
+            .build(&recipe, "1.0.0", Some(&fetched.sha256), &tools, target)
+            .unwrap();
+
+        assert!(
+            built
+                .dir
+                .join("Extensions/Bindings/Small/libsmall.a")
+                .is_file()
+        );
+    }
+
+    let lacking = parse(&text.replace("[\"small.cpp\"]", "[\"small.cpp\", \"more.cpp\"]")).unwrap();
+    let wasm32 = super::target::targets(System::Wasm)[0];
+    let error = cache
+        .build(&lacking, "1.0.0", Some(&fetched.sha256), &tools, wasm32)
+        .err()
+        .unwrap();
+
+    assert!(
+        error.contains("WebAssembly has no C or C++ library"),
+        "{error}"
+    );
+}
+
 /// The folders of `system-includes` come before the machine's own, which may hold another version of a header.
 #[test]
 #[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]

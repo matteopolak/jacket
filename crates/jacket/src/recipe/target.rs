@@ -14,42 +14,47 @@ use jaic_toolchain::{Lookup, Missing, Overrides, System as ThisMachine, android,
 use super::System;
 use super::compile::{Compilers, Driver};
 
-/// The headers of the C functions jaic's WebAssembly runtime defines, which stand for a C
+macro_rules! wasm_headers {
+    ($($name:literal)*) => {
+        [$((
+            $name,
+            include_str!(concat!("../../../../tools/native_libs/wasm/cxx/", $name)),
+        )),*]
+    };
+}
+
+/// The headers of the functions jaic's WebAssembly runtime defines, which stand for a C and a C++
 /// library there. The stdlib's own WebAssembly libraries are built against the same files.
-const WASM_HEADERS: [(&str, &str); 8] = [
-    (
-        "assert.h",
-        include_str!("../../../../tools/native_libs/wasm/cxx/assert.h"),
-    ),
-    (
-        "ctype.h",
-        include_str!("../../../../tools/native_libs/wasm/cxx/ctype.h"),
-    ),
-    (
-        "errno.h",
-        include_str!("../../../../tools/native_libs/wasm/cxx/errno.h"),
-    ),
-    (
-        "inttypes.h",
-        include_str!("../../../../tools/native_libs/wasm/cxx/inttypes.h"),
-    ),
-    (
-        "math.h",
-        include_str!("../../../../tools/native_libs/wasm/cxx/math.h"),
-    ),
-    (
-        "stdio.h",
-        include_str!("../../../../tools/native_libs/wasm/cxx/stdio.h"),
-    ),
-    (
-        "stdlib.h",
-        include_str!("../../../../tools/native_libs/wasm/cxx/stdlib.h"),
-    ),
-    (
-        "string.h",
-        include_str!("../../../../tools/native_libs/wasm/cxx/string.h"),
-    ),
-];
+const WASM_HEADERS: [(&str, &str); 28] = wasm_headers!(
+    "algorithm"
+    "assert.h"
+    "cassert"
+    "cctype"
+    "cerrno"
+    "cfloat"
+    "climits"
+    "cmath"
+    "cstdarg"
+    "cstddef"
+    "cstdint"
+    "cstdio"
+    "cstdlib"
+    "cstring"
+    "ctype.h"
+    "errno.h"
+    "functional"
+    "initializer_list"
+    "inttypes.h"
+    "limits"
+    "math.h"
+    "memory"
+    "new"
+    "stdio.h"
+    "stdlib.h"
+    "string.h"
+    "type_traits"
+    "utility"
+);
 
 /// The exception and setjmp encoding jaic's WebAssembly output runs with
 /// (docs/targets/wasm-target.md).

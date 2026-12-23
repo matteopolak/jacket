@@ -313,6 +313,14 @@ impl Builder {
                 return error;
             }
 
+            if system == System::Wasm {
+                return format!(
+                    "{error}\nnote: WebAssembly has no C or C++ library, only the functions jaic's \
+                     runtime defines; the {} recipe must turn off what needs more",
+                    resolved.name
+                );
+            }
+
             format!(
                 "{error}\nnote: the {} library is built for {target} with the headers and \
                  libraries of that system on this machine; install the development files it \
