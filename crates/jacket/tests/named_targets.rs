@@ -121,3 +121,29 @@ fn the_toolchain_command_lists_tables_and_boards() {
     );
     assert!(row("Qemu_Virt_Aarch64").contains("built in"), "{text}");
 }
+
+#[test]
+fn run_says_which_app_targets_it_only_builds() {
+    let (root, bin) = project();
+
+    for (target, app) in [
+        ("android", "Android apps"),
+        ("ios", "iOS apps"),
+        ("ios-simulator", "iOS apps"),
+        ("web", "web pages"),
+        ("web64", "web pages"),
+    ] {
+        let (output, seen) = jacket(&root, &bin, &["run", "m.jai", "--target", target]);
+        let errors = String::from_utf8_lossy(&output.stderr);
+
+        assert!(!output.status.success() && seen.is_empty(), "{errors}");
+        assert!(
+            errors.contains(&format!("`jacket run` doesn't start {app}")),
+            "{errors}"
+        );
+        assert!(
+            errors.contains(&format!("jacket build --target {target}")),
+            "{errors}"
+        );
+    }
+}

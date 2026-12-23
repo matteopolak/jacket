@@ -223,8 +223,33 @@ fn tool_command(command: &str, args: &[OsString], cwd: &Path) -> ExitCode {
         "check" if web::selected(&args) => run_jaic(true, &web::for_check(&args), &ctx),
         "check" => run_jaic(true, &args, &ctx),
         "watch" => watch::run(&args, &ctx),
-        _ => run_program(&args, &ctx),
+        _ => match built_only(&args) {
+            Some(error) => commands::fail(error),
+            None => run_program(&args, &ctx),
+        },
     }
+}
+
+/// The error for `jacket run` with a `--target` whose app only `jacket build` can make: nothing
+/// here installs it on a device or serves its page.
+fn built_only(args: &[OsString]) -> Option<String> {
+    let (name, app, next) = [
+        ("android", "Android apps", "install the APK with `adb`"),
+        ("ios", "iOS apps", "install the `.app` on the device"),
+        (
+            "ios-simulator",
+            "iOS apps",
+            "install the `.app` with `xcrun simctl`",
+        ),
+        ("web", "web pages", "serve the folder it names"),
+        ("web64", "web pages", "serve the folder it names"),
+    ]
+    .into_iter()
+    .find(|(name, ..)| target_words::selected(args, name))?;
+
+    Some(format!(
+        "`jacket run` doesn't start {app}\nhelp: `jacket build --target {name}`, then {next}"
+    ))
 }
 
 /// Starts `tool` with `args`, or says it cannot be found.
