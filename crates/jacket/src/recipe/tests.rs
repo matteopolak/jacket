@@ -391,3 +391,32 @@ fn licence_comments_are_gathered_once_with_the_files_that_hold_them() {
         "m/a.c, m/b.c\n\n/* Copyright (C) Sun */\n\np/x.xml\n\nCopyright Ann\n"
     );
 }
+
+/// A licence written in `//` lines is a notice too, taken as one block; a comment that only
+/// mentions copyright, and comment marks inside a string, are not.
+#[test]
+fn a_notice_in_line_comments_is_gathered_whole() {
+    let tree = TempDir::new("recipe-line-notices");
+
+    std::fs::write(
+        tree.path().join("a.h"),
+        concat!(
+            "const char *s = \"/* Copyright (c) 1 */\";\n",
+            "// to avoid copyright issues\n",
+            "int a; /* recognize copyright laws */\n",
+            "// Licensed under MIT:\n",
+            "// Copyright (c) 2019 Ann\n",
+            "//   Permission is granted.\n",
+            "\n",
+            "// unrelated\n",
+        ),
+    )
+    .unwrap();
+
+    let gathered = super::notices::gather(tree.path(), &["a.h".into()]).unwrap();
+
+    assert_eq!(
+        gathered,
+        "a.h\n\n// Licensed under MIT:\n// Copyright (c) 2019 Ann\n//   Permission is granted.\n"
+    );
+}

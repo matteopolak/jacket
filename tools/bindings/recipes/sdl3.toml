@@ -10,10 +10,12 @@ url = "https://github.com/libsdl-org/SDL/releases/download/{tag}/SDL3-{version}.
 root = "SDL3-{version}"
 license = ["LICENSE.txt", "src/hidapi/LICENSE.txt", "src/hidapi/LICENSE-bsd.txt", "src/video/yuv2rgb/LICENSE"]
 # What the compiled sources say in comments and ask a binary's distributor to repeat: fdlibm
-# (libm), the X11 code of the Linux backend, and the Wayland protocols the Linux build compiles.
+# (libm), the folders of the Linux backend that come from Red Hat, its X11 code, and the Wayland
+# protocols the Linux build compiles.
 notices = [
     "src/libm/*.c",
     "src/events/imKStoUCS.c",
+    "src/filesystem/unix/SDL_sysfilesystem.c",
     "src/video/x11/edid-parse.c",
     "src/video/x11/xsettings-client.c",
     "wayland-protocols/*.xml",

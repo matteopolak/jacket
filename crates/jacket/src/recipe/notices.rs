@@ -68,29 +68,88 @@ fn files(tree: &Path, entries: &[String]) -> Result<Vec<String>, String> {
     Ok(names)
 }
 
-/// The notices of one file: its C comments that name a copyright, or an XML file's
+/// The notices of one file: its comments that state a copyright, or an XML file's
 /// `<copyright>` elements.
 fn in_text(text: &str, xml: bool) -> Vec<String> {
-    let (open, close) = if xml {
-        ("<copyright>", "</copyright>")
-    } else {
-        ("/*", "*/")
-    };
-    let mut rest = text;
+    if !xml {
+        return comments(text)
+            .into_iter()
+            .filter(|comment| comment.lines().any(states_copyright))
+            .map(str::to_string)
+            .collect();
+    }
+
+    text.split("<copyright>")
+        .skip(1)
+        .filter_map(|after| after.split_once("</copyright>"))
+        .map(|(body, _)| body.trim().to_string())
+        .collect()
+}
+
+/// Whether a line names the holder of a copyright, rather than only using the word.
+fn states_copyright(line: &str) -> bool {
+    let line = line.to_ascii_lowercase();
+
+    line.contains("copyright")
+        && (line.contains("(c)")
+            || line.contains('©')
+            || line
+                .split(|c: char| !c.is_ascii_digit())
+                .any(|n| n.len() == 4 && (n.starts_with("19") || n.starts_with("20"))))
+}
+
+/// The comments of C source: each block comment, and each run of lines that hold nothing but a
+/// `//` comment as one.
+fn comments(text: &str) -> Vec<&str> {
+    let bytes = text.as_bytes();
+    let line_end = |from: usize| text[from..].find('\n').map_or(text.len(), |n| from + n);
     let mut found = Vec::new();
+    let mut at = 0;
 
-    while let Some((_, after)) = rest.split_once(open) {
-        let Some((body, next)) = after.split_once(close) else {
-            break;
-        };
+    while at < bytes.len() {
+        match (bytes[at], bytes.get(at + 1)) {
+            (b'/', Some(b'*')) => {
+                let Some(length) = text[at + 2..].find("*/") else {
+                    break;
+                };
+                let end = at + 2 + length + 2;
 
-        if xml {
-            found.push(body.trim().to_string());
-        } else if body.to_ascii_lowercase().contains("copyright") {
-            found.push(format!("{open}{body}{close}"));
+                found.push(&text[at..end]);
+                at = end;
+            }
+            (b'/', Some(b'/')) => {
+                let mut end = line_end(at);
+
+                // The following lines join the run while each starts its own `//` comment.
+                while end < text.len() {
+                    let next = line_end(end + 1);
+
+                    if !text[end + 1..next].trim_start().starts_with("//") {
+                        break;
+                    }
+
+                    end = next;
+                }
+
+                found.push(text[at..end].trim_end());
+                at = end;
+            }
+            (quote @ (b'"' | b'\''), _) => {
+                at += 1;
+
+                // A literal ends at its quote; an apostrophe in `#error` text ends at the line.
+                while at < bytes.len() && bytes[at] != quote && bytes[at] != b'\n' {
+                    at += if bytes[at] == b'\\' {
+                        2
+                    } else {
+                        1
+                    };
+                }
+
+                at += 1;
+            }
+            _ => at += 1,
         }
-
-        rest = next;
     }
 
     found

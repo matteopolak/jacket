@@ -8,7 +8,16 @@ repository = "https://github.com/raysan5/raylib"
 tag = "{version}"
 url = "https://github.com/raysan5/raylib/archive/refs/tags/{tag}.tar.gz"
 root = "raylib-{version}"
-license = ["LICENSE"]
+license = ["LICENSE", "src/external/glfw/LICENSE.md"]
+# raylib compiles the single-file libraries and GLFW of `src/external` into its own, and several
+# ask a binary's distributor to repeat their notice.
+notices = [
+    "src/external/*.h",
+    "src/external/*.c",
+    "src/external/glfw/src/*.h",
+    "src/external/glfw/src/*.c",
+    "src/external/glfw/src/*.m",
+]
 
 # Tested versions and the sha256 of their source archives.
 [versions]
