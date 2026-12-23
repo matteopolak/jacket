@@ -22,7 +22,7 @@ class Report(unittest.TestCase):
     def test_a_case_is_named_by_its_section_and_description(self):
         with tempfile.TemporaryDirectory() as folder:
             report = Path(folder) / "report.xml"
-            report.write_text(REPORT)
+            report.write_text(REPORT, encoding="utf-8")
             failed, passed, skipped = h2spec_conformance.results(report)
         self.assertEqual(failed, ["http2/5.1 closed: Sends a DATA frame"])
         self.assertEqual(passed, ["http2/5.1 idle: Sends a DATA frame"])
@@ -33,7 +33,7 @@ class Expected(unittest.TestCase):
     def test_comments_and_blank_lines_are_skipped(self):
         with tempfile.TemporaryDirectory() as folder:
             listed = Path(folder) / "expected.txt"
-            listed.write_text("# why\n\nhttp2/1 a\nhttp2/2 b\n")
+            listed.write_text("# why\n\nhttp2/1 a\nhttp2/2 b\n", encoding="utf-8")
             with mock.patch.object(h2spec_conformance, "EXPECTED", listed):
                 self.assertEqual(h2spec_conformance.expected_failures(), {"http2/1 a", "http2/2 b"})
 

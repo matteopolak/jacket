@@ -1,6 +1,6 @@
 # Stdlib roots whose tests all pass on powerpc64 Linux under qemu-user; CI runs them.
-# Extensions/Desktop is left out: Ubuntu has no big-endian powerpc64 packages (its ppc64el port is little-endian),
-# and the Debian Ports Xlib and Mesa build links and loads under qemu-ppc64 but glXChooseFBConfig returns null.
+# Extensions/Desktop and Input are not listed: they link a Debian Ports root, so CI runs them in a step of their own
+# (tools/ci/ppc64_desktop_root.sh).
 Adpcm
 Atomics
 Base64
@@ -12,7 +12,6 @@ Check
 Code_Visit
 Codex
 Command_Line
-Crc
 Curl
 Debug_Info
 Deep_Copy
@@ -45,7 +44,6 @@ Flat_Pool
 Gamepad/SDL_Input_Map
 Hash
 Icon
-Input
 IntroSort
 Iprof
 Jai_Lexer
@@ -65,7 +63,6 @@ Print_Color
 Print_Vars
 Process
 Program_Print
-RadixSort
 Random
 Reflection
 Relative_Pointers

@@ -49,7 +49,7 @@ SYSCTLS = {
 
 def read(path):
     try:
-        with Path(path).open() as source:
+        with Path(path).open(encoding="utf-8") as source:
             if str(path) in {"/proc/net/tcp", "/proc/net/tcp6"}:
                 return "".join(islice(source, MAX_TCP_ROWS + 2))
             return source.read(1024 * 1024)
@@ -422,7 +422,7 @@ class FailureGroup:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
-                errors="replace",
+                errors="replace", encoding="utf-8",
             )
         except OSError as error:
             with self.lock:
@@ -486,7 +486,7 @@ class FailureGroup:
         self.report.mkdir(parents=True, exist_ok=True)
         path = self.report / "receipt.json"
         data = (
-            json.loads(path.read_text())
+            json.loads(path.read_text(encoding="utf-8"))
             if path.exists()
             else {"version": 1, "groups": []}
         )
@@ -494,7 +494,7 @@ class FailureGroup:
             data["unretained_failed_groups"] = (
                 data.get("unretained_failed_groups", 0) + 1
             )
-            path.write_text(json.dumps(data, indent=2) + "\n")
+            path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
             return
         data["groups"].append(
             {
@@ -516,5 +516,5 @@ class FailureGroup:
             }
         )
         temporary = path.with_suffix(".tmp")
-        temporary.write_text(json.dumps(data, indent=2) + "\n")
+        temporary.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         temporary.replace(path)

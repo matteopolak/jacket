@@ -15,7 +15,7 @@ class HookJailintTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             binary = Path(tmp) / "jailint"
             if existing:
-                binary.write_text("")
+                binary.write_text("", encoding="utf-8")
                 if not fresh:
                     os.utime(binary, (0, 0))
             hook = dev.Hook(Path(tmp))
@@ -62,7 +62,7 @@ class NegativeFixtureTests(unittest.TestCase):
     def fixture(self, text: str, name: str = "a.jai") -> bool:
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / name).parent.mkdir(parents=True, exist_ok=True)
-            (Path(tmp) / name).write_text(text)
+            (Path(tmp) / name).write_text(text, encoding="utf-8")
             with patch.object(dev, "ROOT", Path(tmp)):
                 return dev.negative_fixture(name)
 
@@ -84,7 +84,7 @@ class GlobTests(unittest.TestCase):
     def test_the_patterns_of_the_shared_cases_match_as_jailint_does(self):
         cases = dev.ROOT / "tests" / "glob" / "cases.txt"
         ran = 0
-        for line in cases.read_text().splitlines():
+        for line in cases.read_text(encoding="utf-8").splitlines():
             if not line or line.startswith("#"):
                 continue
             pattern, path, want = line.split("\t")
@@ -97,7 +97,7 @@ class LintExcludeTests(unittest.TestCase):
     def excluded(self, path: str, exclude: str = '["tests/lint/**", "fuzz/**"]') -> bool:
         with tempfile.TemporaryDirectory() as tmp:
             config = Path(tmp) / "jacket.toml"
-            config.write_text(f"[lint]\nexclude = {exclude}\n")
+            config.write_text(f"[lint]\nexclude = {exclude}\n", encoding="utf-8")
             return dev.lint_excluded(config, path)
 
     def test_the_files_a_folder_scan_skips_are_left_out(self):
@@ -119,10 +119,10 @@ class LintExcludeTests(unittest.TestCase):
     def test_the_hook_lints_only_files_the_setting_keeps(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
-            (tmp / "jacket.toml").write_text('[lint]\nexclude = ["tests/lint/**"]\n')
+            (tmp / "jacket.toml").write_text('[lint]\nexclude = ["tests/lint/**"]\n', encoding="utf-8")
             for name in ("tests/lint/x/bad.jai", "src/main.jai"):
                 (ROOT_FILE := tmp / name).parent.mkdir(parents=True, exist_ok=True)
-                ROOT_FILE.write_text("main :: () {}\n")
+                ROOT_FILE.write_text("main :: () {}\n", encoding="utf-8")
             hook = dev.Hook(tmp)
             seen: list[list[str]] = []
 

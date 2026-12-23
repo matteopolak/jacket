@@ -1,6 +1,6 @@
 """Print how the claims fall into the sections of the map, to tune `sections.toml`.
 
-    PYTHONPATH=tools python3 tools/spec/stats.py --claims "$JACKET_SOURCES/claims" --sources "$JACKET_SOURCES" [--show SECTION] [--unassigned]
+    python3 tools/spec/stats.py --claims "$JACKET_SOURCES/claims" --sources "$JACKET_SOURCES" [--show SECTION] [--unassigned]
 """
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from sources import claims as claim_files
 from spec import sections
 

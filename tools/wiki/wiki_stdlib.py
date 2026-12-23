@@ -29,7 +29,7 @@ class Module:
 
     @property
     def page(self) -> str:
-        return page_name("Stdlib", self.id)
+        return page_name(f"{self.id} module")
 
 
 def pattern(glob: str) -> re.Pattern[str]:
@@ -140,8 +140,6 @@ def module_page(module: Module, model: dict, site: str, resolve) -> str:
     `resolve(text)` turns the doc comment's `jaidoc:` links into wiki links.
     """
     out = [
-        f"# {module.id}",
-        "",
         f"> **API reference:** [{module.id} on the docs site]({site}/api/{module.id}) has every declaration with its signature, examples and source link.",
         "",
     ]

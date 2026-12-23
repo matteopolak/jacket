@@ -49,7 +49,7 @@ def mix(a, b, fraction):
 
 def palettes():
     return [dict(re.findall(r"--([\w-]+):\s*(oklch\([\d.% deg]+\))", block))
-            for block in re.findall(r":root[^{}]*\{([^{}]+)\}", CSS.read_text())[:3]]
+            for block in re.findall(r":root[^{}]*\{([^{}]+)\}", CSS.read_text(encoding="utf-8"))[:3]]
 
 
 def ratios(palette, dark):
@@ -74,7 +74,7 @@ class PaletteTests(unittest.TestCase):
                     self.assertGreaterEqual(ratio, required, f"{ratio:.3f}:1 needs {required}:1")
 
     def test_translucent_header(self):
-        glasses = re.findall(r"--glass: (oklch\([\d.% deg]+?) / (\d+)%\)", CSS.read_text())
+        glasses = re.findall(r"--glass: (oklch\([\d.% deg]+?) / (\d+)%\)", CSS.read_text(encoding="utf-8"))
         self.assertEqual(glasses[1], glasses[2])
         for dark in (0, 1):
             color, percent = glasses[dark]
@@ -86,7 +86,7 @@ class PaletteTests(unittest.TestCase):
                 self.assertGreaterEqual(contrast(rgb(palettes()[dark][token]), background), 4.5)
 
     def test_categories(self):
-        config = tomllib.loads((ROOT / "jacket.toml").read_text())
+        config = tomllib.loads((ROOT / "jacket.toml").read_text(encoding="utf-8"))
         for category in config["doc"]["category"]:
             for dark, key in enumerate(("color", "color-dark")):
                 color = category.get(key, category.get("color"))

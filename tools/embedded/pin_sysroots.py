@@ -4,8 +4,8 @@ Reads each architecture's `Packages.xz` from one Debian snapshot and writes the 
 sha256 of every package a sysroot needs to `crates/jaic-toolchain/data/sysroots.txt`. The Rust code
 only reads that file, so a build never asks Debian anything.
 
-    PYTHONPATH=tools python3 tools/embedded/pin_sysroots.py            # rewrite the pins
-    PYTHONPATH=tools python3 tools/embedded/pin_sysroots.py --check    # fail if they are stale
+    python3 tools/embedded/pin_sysroots.py            # rewrite the pins
+    python3 tools/embedded/pin_sysroots.py --check    # fail if they are stale
 
 To move to a newer snapshot or release, change `SNAPSHOT` or `RELEASE` and rewrite the pins.
 """
@@ -14,6 +14,9 @@ import argparse
 import lzma
 import sys
 
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.download import fetch
 from toolkit.repo import ROOT
 
@@ -93,12 +96,12 @@ def main() -> int:
     args = parser.parse_args()
     text = "\n".join(pins()) + "\n"
     if args.check:
-        if OUTPUT.read_text() != text:
+        if OUTPUT.read_text(encoding="utf-8") != text:
             print(f"{OUTPUT} is stale: run tools/embedded/pin_sysroots.py", file=sys.stderr)
             return 1
         return 0
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(text)
+    OUTPUT.write_text(text, encoding="utf-8")
     print(f"wrote {OUTPUT.relative_to(ROOT)}")
     return 0
 

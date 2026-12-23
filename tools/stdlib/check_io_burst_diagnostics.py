@@ -12,6 +12,9 @@ from pathlib import Path
 import platform
 import subprocess
 import time
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.hashing import sha256_file
 from toolkit.repo import ROOT
 
@@ -52,7 +55,7 @@ def sha(path):
 
 def read_optional(path):
     try:
-        return Path(path).read_text()
+        return Path(path).read_text(encoding="utf-8")
     except (OSError, UnicodeError) as error:
         return {"unavailable": str(error)}
 
@@ -238,7 +241,7 @@ def main():
         "host": platform.platform(),
         "cwd": str(Path.cwd()),
         "head": subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, encoding="utf-8"
         ).strip(),
         "source_sha256": before,
         "mode": "source_only" if args.check else "single_linux_diagnostic_execution",
@@ -251,7 +254,7 @@ def main():
     }
 
     def save():
-        (output / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+        (output / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
 
     save()
     if args.check:
@@ -303,10 +306,10 @@ def main():
                 env=environment,
                 capture_output=True,
                 text=True,
-                timeout=180,
+                timeout=180, encoding="utf-8",
             )
-            (output / f"{label}.stdout").write_text(result.stdout)
-            (output / f"{label}.stderr").write_text(result.stderr)
+            (output / f"{label}.stdout").write_text(result.stdout, encoding="utf-8")
+            (output / f"{label}.stderr").write_text(result.stderr, encoding="utf-8")
             receipt["commands"].append(
                 {"label": label, "argv": argv, "exit": result.returncode}
             )

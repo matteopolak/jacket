@@ -14,7 +14,7 @@ path = "src/main.rs"
 
 [dependencies]
 proc-macro2 = { version = "=1.0.107", default-features = false, features = ["span-locations"] }
-syn = { version = "=3.0.9", default-features = false, features = ["full", "parsing", "printing", "visit"] }
+syn = { version = "=3.0.10", default-features = false, features = ["full", "parsing", "printing", "visit"] }
 
 [lints]
 workspace = true

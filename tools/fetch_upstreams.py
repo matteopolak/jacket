@@ -19,6 +19,7 @@ import time
 
 from corpus import upstream_manifest
 from repo_output import main_checkout, mark_upstream_standalone, shared_output_dir, upstream_root
+from sources import exclusions
 from toolkit.repo import ROOT
 
 REPOSITORIES = (
@@ -26,7 +27,6 @@ REPOSITORIES = (
     "Ivo-Balbaert/The_Way_to_Jai",
     "SogoCZE/Jails",
     "rluba/jaison",
-    "withlang-dev/open-jai",
     "ostef/Vk-Engine",
     "roeyb1/sgpu",
     "bqwstt/cutengine",
@@ -74,6 +74,7 @@ DEPENDENCIES = (
     # Submodules of pinned projects, at the commit the consumer records.
     "tonadr1022/jai-sdl3",
     "tonadr1022/jai-box2d",
+    "mattiebw/slang-jai",
     "4iwen/jassimp",
     "4iwen/jai-imgui",
     "4iwen/toml-jai",
@@ -276,6 +277,8 @@ RECENT_REPOSITORIES = (
     "4iwen/raytracing",
     "4iwen/Voxerra",
     "666rayen999/optimized_plugin",
+    "aceinetx/dinojair",
+    "aceinetx/jai-getrect-experiments",
     "acgollapalli/Kingdom-Core",
     "achmli/JaiLeetCode",
     "AkifSahn/jaiui",
@@ -288,7 +291,6 @@ RECENT_REPOSITORIES = (
     "AutoLS/AutoLib",
     "AutoLS/BPMAnalyzer",
     "awayofmusic/awayofmusic",
-    "aznadi64/kiln",
     "bhattaraiashish/pixl",
     "bit69tream/nbtex",
     "BlankTiger/jai-lbp_serializer",
@@ -297,19 +299,22 @@ RECENT_REPOSITORIES = (
     "bloeys/jassimp",
     "bSalmon842/bs_modules",
     "bSalmon842/loam",
+    "bSalmon842/loam_asset_pipeline",
+    "bSalmon842/ttrss",
     "c4llv07e/jai_projects",
     "cbouwense/dwarfs-clone",
     "cbouwense/xcom-clone",
     "churchianity/jaini",
     "clibc/JaiGameOfLife",
-    "commrade-goad/jai-wasm-dom",
     "constantitus/jai_modules",
     "CoolDove/jl",
     "corruptmemory/jai-fun",
     "corruptmemory/jai-http",
     "corruptmemory/jai-wayland",
     "corruptmemory/understanding-graphics-apis",
+    "danielcastelluccio/sat-solver",
     "danieltan1517/game_of_life",
+    "das-frama/opushka-game",
     "DavidColson/UI",
     "dbechrd/jai-ip-address",
     "dbechrd/jai-modules",
@@ -318,10 +323,12 @@ RECENT_REPOSITORIES = (
     "de-senk/Multi_Core_By_Default",
     "de-senk/Pimp",
     "DemonKingSwarn/dix",
+    "DemonKingSwarn/hermes",
     "DemonKingSwarn/jai-raylib",
     "DemonKingSwarn/jai-sin-wave-animation",
     "DemonKingSwarn/LDtkLoader.jai",
     "DemonKingSwarn/rtx-term",
+    "DemonKingSwarn/smoothlife",
     "DemonKingSwarn/square-shoot-frenzy",
     "DemonKingSwarn/stream-timer",
     "DemonKingSwarn/twitch-game",
@@ -350,7 +357,6 @@ RECENT_REPOSITORIES = (
     "GufNZ/jai",
     "GufNZ/JaiModules-Jai_Parser",
     "GufNZ/JaiModules-Units",
-    "gvnkd/jagent",
     "Hadopire/adventofcode_2025",
     "happyplace/jolt-jai",
     "Hasexd/jai-test",
@@ -368,6 +374,9 @@ RECENT_REPOSITORIES = (
     "jai-toolbox/mwe_bsp_loading",
     "jai-toolbox/opengl",
     "jdiaz97/bombjai",
+    "JonathanAckerman/project_boomerang",
+    "JonathanAckerman/project_room",
+    "JonathanAckerman/project_spit",
     "judah-caruso/bare-metal-jai",
     "Katajisto/trueno",
     "kevinw/jai-gpu",
@@ -385,7 +394,6 @@ RECENT_REPOSITORIES = (
     "lukejohnson04/Sokoban2048",
     "maladroitthief/advent-of-code",
     "maojiaxing/juice",
-    "max3a3/WGPU-jai-examples",
     "MightyBurger/Advent-of-Code-2026",
     "MightyBurger/performance-aware-programming",
     "mimhufford/jai-queue",
@@ -393,6 +401,7 @@ RECENT_REPOSITORIES = (
     "Murky15/codebase",
     "myri4/WC-Path-tracer",
     "nahuakang/handmade",
+    "nathany/jai-examples",
     "NemoInfo/life",
     "NemoInfo/tensor",
     "nohenry/jai_os",
@@ -402,19 +411,19 @@ RECENT_REPOSITORIES = (
     "onelivesleft/magispell",
     "OrangeLightning219/jai-modules",
     "ostef/Modules",
-    "Parranoh/aoc-2026",
     "PetEngine/PetEngine",
     "psanan/jai_bandido",
+    "qiekn/advent-of-code",
     "qiekn/enigmash",
     "qiekn/jai",
     "qiekn/mewlife",
     "qiekn/poison",
+    "ragnarlodbrok1992/isometric-fantasy-economic",
     "RexarX/jecs",
     "rluba/tidy",
     "roeyb1/simple_entities",
     "ryanneph/Computer-Enhance-Coursework",
     "RyDawgE/jaivox",
-    "sadicangel/aoc-2026",
     "Sanian-Creations/AdventOfCode",
     "saverio-cioccolini/aoc",
     "seg4lt/jai-c-compiler",
@@ -431,6 +440,7 @@ RECENT_REPOSITORIES = (
     "spanzeri/jai-vulkan-bindings-generator",
     "spvky/negative-zero",
     "spvky/room",
+    "Stuart-Mouse/jai-closure",
     "Stuart-Mouse/jai-dyncall",
     "Stuart-Mouse/jai-lsd",
     "Stuart-Mouse/jai-reflect",
@@ -452,7 +462,7 @@ RECENT_REPOSITORIES = (
     "TraceMyers/Ack",
     "TraceMyers/Big-Mango",
     "valignatev/epic-fail",
-    "vasiltop/arabic",
+    "weirdcodingdude/auto-youtube-downloader-thingy",
     "weirdcodingdude/pong",
     "xThuby/File_Async",
     "xThuby/jai_stb_rect_pack",
@@ -461,6 +471,7 @@ RECENT_REPOSITORIES = (
     "yanchith/jai-serialize",
     "yanchith/jai-walloc",
     "yanchith/prototype",
+    "yasinkaraaslan/sdk.jai",
     "YS-RAPTOR/stratum",
     "Zaddish/better-ss",
     "Zexyp/ruckus",
@@ -479,6 +490,7 @@ RECENT_REPOSITORIES = (
 EXCLUDED_REPOSITORIES = {
     "abhiramasonny/jaithon": "its own language that happens to use the .jai extension",
     "matteopolak/jacket": "this project",
+    "sstadick/jaiverse": "built with jacket (it has a jacket.toml), so it is not a source",
     "MarkRebane/learn-jai-docs": "a documentation repository, not a project",
     "Stuart-Mouse/Stuart-Mouse.github.io": "a website repository with one small incidental game",
     "tim-programmer/ojay": "a language implementation; its .jai files are its own test programs, not a Jai project",
@@ -583,6 +595,8 @@ SUBMODULE_SOURCES = {
     "jai-toolbox/array": ("jai-toolbox/tbx", "array"),
     "jai-toolbox/sort": ("jai-toolbox/tbx", "sort"),
     "overlord-systems/jai-sdl3": ("acgollapalli/Kingdom-Core", "modules/sdl3"),
+    # Tremble's fork of slang-jai, at the commit it records.
+    "mattiebw/slang-jai": ("mattiebw/Tremble", "Modules/slang-jai"),
 }
 # Repositories of which only these path prefixes are taken (plus licenses and READMEs): Tracy's
 # profiler GUI, server and bundled libraries are not needed to build its client library.
@@ -680,11 +694,21 @@ MODULE_LINKS = (
     ("WeirdBirds--Jay/modules/tracy", "WeirdBirds--tracy"),
     ("WeirdBirds--Jay/engine/sgpu", "WeirdBirds--sgpu"),
     ("acgollapalli--Kingdom-Core/modules/sdl3", "overlord-systems--jai-sdl3"),
+    # Tremble's Modules/ submodules. jaison and jai-sdl3 are pinned at the commits their other consumers record.
+    ("mattiebw--Tremble/Modules/jaison", "rluba--jaison"),
+    ("mattiebw--Tremble/Modules/jai-sdl3", "overlord-systems--jai-sdl3"),
+    ("mattiebw--Tremble/Modules/assimp-jai", "asmvik--assimp-jai"),
+    ("mattiebw--Tremble/Modules/slang-jai", "mattiebw--slang-jai"),
+    ("mattiebw--Tremble/Modules/JaiSteamworks", "kujukuju--JaiSteamworks"),
+    ("mattiebw--Tremble/Modules/jai-box3d", "mattiebw--jai-box3d"),
     ("acgollapalli--Kingdom-Core/modules/jai-crypto", "smari--jai-crypto"),
     ("candtechsoftware--jai-format/modules/jai_parser", "SogoCZE--jai_parser"),
+    # The loam asset pipeline imports its shared modules from a `bs_modules` folder beside the project folders,
+    # and that folder holds the loam repository as `loam`.
+    ("bs_modules", "bSalmon842--bs_modules"),
+    ("bSalmon842--bs_modules/loam", "bSalmon842--loam"),
     ("cjmines--server/src/tbx", "jai-toolbox--tbx"),
     ("cjmines--server/src/shared", "cjmines--shared"),
-    ("cuppajoeman--jit/src/tbx", "jai-toolbox--tbx"),
     ("drshapeless--vulkan-jai-binding/XML", "drshapeless--xml-parser"),
     ("dstasio--Vulkan_Sandbox/modules/slang", "rytc--slang-jai"),
     ("feather-io--Falcon/modules/Feather", "feather-io--Feather"),
@@ -879,9 +903,6 @@ INVENTORY_REPOSITORIES = (
     "clorl/spreadsheet",
     "clorl/wm",
     "colinbellino/kill_tabs",
-    "ctzcs/JaiLib",
-    "ctzcs/JaiLibSample",
-    "cuppajoeman/jit",
     "CyanMARgh/clay-jai",
     "das-frama/tamagotchi",
     "DaseinPhaos/jai-outliner",
@@ -930,7 +951,6 @@ INVENTORY_REPOSITORIES = (
     "guyo380/mi-scrip-de-jai",
     "Hankik/hank_modules",
     "hcnelson99/aoc25",
-    "Hkmori15/stb_image_jai",
     "hywlzx/breakout-jai",
     "iaobardar/jaichess",
     "IrvingWash/pcompa",
@@ -1032,7 +1052,6 @@ INVENTORY_REPOSITORIES = (
     "lungsin/jai-color-space",
     "lungsin/jai-quine",
     "lungsin/we-have-splitwise-at-home",
-    "max3a3/sdl3_jacket_jai",
     "michaelsmiller/jai-chem",
     "michaelsmiller/mystery",
     "Mike430/JaiShooter",
@@ -1055,7 +1074,6 @@ INVENTORY_REPOSITORIES = (
     "NotStrahinja/jaicat",
     "NotStrahinja/win9x-keygen",
     "ntaulbut/npp_jai_completion",
-    "NullDonut/mewip",
     "NullDonut/tm",
     "paylanon/bbfov",
     "PiggybankStudios/MyJai",
@@ -1112,8 +1130,6 @@ INVENTORY_REPOSITORIES = (
     "dinkelspiel/jai-sqlite",
     "Jakenv/jai-libarchive",
     "ksnnacar/enet-jai",
-    "max3a3/cutengine",
-    "max3a3/jai-shooter",
     "NickTsaizer/jai-sdl3",
     "olehlo/jai-format",
     "onelivesleft/Bunnymark",
@@ -1140,7 +1156,7 @@ RECENCY_EXEMPT = DEPENDENCIES + LIBRARIES + STAR_REPOSITORIES
 
 def git(cache: Path, *args: str) -> str:
     return subprocess.check_output(
-        ["git", "--git-dir", str(cache), *args], text=True
+        ["git", "--git-dir", str(cache), *args], text=True, encoding="utf-8"
     ).strip()
 
 
@@ -1233,7 +1249,7 @@ def git_network(args: list[str], backoff: Backoff | None = None, run=None, **opt
     shared by all workers), not a failure. The command fails once the waits total RETRY_TOTAL_WAIT
     seconds, or at once for any other error.
 
-    Example: `git_network(["git", "ls-remote", url, "HEAD"], text=True).stdout`."""
+    Example: `git_network(["git", "ls-remote", url, "HEAD"], encoding="utf-8").stdout`."""
     backoff = backoff or BACKOFF
     run = run or subprocess.run
     waited = 0.0
@@ -1340,6 +1356,14 @@ OWN_MODULE_PREFIXES = {
 }
 
 
+# Files never written to the corpus, by repository and path: listings of the official modules'
+# declarations, which the clean-room rules keep out of every search and sweep.
+LEFT_OUT_FILES = {
+    "cbouwense/dwarfs-clone": ("tags",),
+    "jai-toolbox/jaidoc": ("jai_core_api.txt", "jai_modules_api.txt"),
+}
+
+
 def blob_id(data: bytes) -> str:
     """The Git object id of a file's content."""
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
@@ -1363,8 +1387,8 @@ def tree_blobs(cache: Path, revision: str, sizes: dict[str, int] | None = None) 
 
 
 def select_paths(repo: str, paths: list[str], sizes: dict[str, int] | None = None) -> list[str]:
-    """The files of a repository that are pinned: every file, except binaries, vendored base-library
-    modules, `.psd` files and files over the repository's size cap (when `sizes` says how big they are)."""
+    """The files of a repository that are pinned: every file, except `LEFT_OUT_FILES`, binaries, vendored
+    base-library modules, `.psd` files and files over the repository's size cap (when `sizes` says how big they are)."""
     if repo in SOURCE_PREFIXES:
         paths = [p for p in paths if p.startswith(SOURCE_PREFIXES[repo]) or "/" not in p]
     every_path = set(paths)
@@ -1372,6 +1396,7 @@ def select_paths(repo: str, paths: list[str], sizes: dict[str, int] | None = Non
         p
         for p in paths
         if not is_forbidden_file(p)
+        and p not in LEFT_OUT_FILES.get(repo, ())
         and not (
             repo in UNREVIEWED_REPOSITORIES
             and vendored_base_module(p, every_path)
@@ -1515,7 +1540,33 @@ def ensure_cache(repo: str) -> Path:
     return cache
 
 
+def refuse_excluded(repo: str, reason: str | None = None) -> None:
+    """Raise when `repo` may not be in the corpus: its owner or the repository is listed in
+    `docs/sources/excluded-owners.tsv`, or `reason` (from `exclusions.files_use`) says it uses jacket and
+    `docs/sources/allowed-repos.tsv` does not cover it.
+
+    ```py
+    refuse_excluded("owner/repo")  # before cloning
+    ```
+    """
+    listed = f"https://github.com/{repo}" in exclusions.Exclusions(exclusions.load_owners())
+    if listed or (reason and not exclusions.allowed_entry(repo, reason, exclusions.load_allowed())):
+        why = "listed in docs/sources/excluded-owners.tsv" if listed else f"{reason}: add it to docs/sources/excluded-owners.tsv"
+        raise ValueError(f"{repo} used jacket and stays out of the corpus ({why})")
+
+
+def commit_stamp(stamp: str) -> str:
+    """git's `%cI` date in the manifest's form: newer git writes UTC as `Z`, older as `+00:00`.
+
+    ```
+    commit_stamp("2026-01-02T03:04:05+00:00")  # "2026-01-02T03:04:05Z"
+    ```
+    """
+    return stamp.removesuffix("+00:00") + "Z" if stamp.endswith("+00:00") else stamp
+
+
 def fetch(repo: str, since: datetime, pinned: dict | None = None, update: bool = False, pins: dict | None = None) -> dict:
+    refuse_excluded(repo)
     key = repo.replace("/", "--")
     cache = ensure_cache(repo)
     # Existing manifest pins win even on a machine with no cache, unless `update` moves them.
@@ -1529,6 +1580,7 @@ def fetch(repo: str, since: datetime, pinned: dict | None = None, update: bool =
     if not stamp:
         raise ValueError(f"no Jai source changes in 128 commits: {repo}")
     source_date = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    stamp = commit_stamp(stamp)
     record = {
         "repository": repo,
         "revision": revision,
@@ -1538,6 +1590,11 @@ def fetch(repo: str, since: datetime, pinned: dict | None = None, update: bool =
     if source_date < since and repo not in RECENCY_EXEMPT:
         return record | {"selection": "stale-excluded", "file_count": 0}
     blobs = pinned_blobs(cache, repo, revision)
+    # A commit the manifest does not hold yet is checked for jacket before any of it reaches the corpus.
+    if not pinned or pinned.get("revision") != revision:
+        paths = sorted(blobs)
+        contents = read_blobs(cache, [blobs[p] for p in paths])
+        refuse_excluded(repo, exclusions.files_use((path, lambda data=data: data) for path, data in zip(paths, contents)))
     destination = upstream_root() / key
 
     refused: list[str] = []
@@ -1625,7 +1682,19 @@ def link_folder(path: Path, target: Path, junction: bool = False) -> None:
             shutil.copytree(target, path)
 
 
+def report_unfetched(repo: str, error: Exception) -> None:
+    """One line naming the repository and the last thing git or the fetcher said about it; on GitHub
+    Actions also as an error annotation of the run."""
+    said = str(error).strip()
+    reason = said.splitlines()[-1] if said else type(error).__name__
+    print(f"{repo}: not fetched: {said or reason}", flush=True)
+    if os.environ.get("GITHUB_ACTIONS"):
+        print(f"::error title=upstream repository not fetched::{repo}: {reason}", flush=True)
+
+
 def main() -> None:
+    # A deleted or private repository makes git ask for a password; fail with its message instead.
+    os.environ.setdefault("GIT_TERMINAL_PROMPT", "0")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--since",
@@ -1650,16 +1719,10 @@ def main() -> None:
         default=1,
         help="repositories fetched at once (default 1)",
     )
-    parser.add_argument(
-        "--keep-going",
-        action="store_true",
-        help="print a repository that fails (deleted, private, no Jai change in its last 128 "
-        "commits) and fetch the rest; exit status 1 when any failed",
-    )
     args = parser.parse_args()
     since = datetime.fromisoformat(args.since).replace(tzinfo=timezone.utc)
     manifest = ROOT / "corpus/upstreams.json"
-    old = json.loads(manifest.read_text()) if manifest.exists() else {"projects": []}
+    old = json.loads(manifest.read_text(encoding="utf-8")) if manifest.exists() else {"projects": []}
     pins = {p["repository"]: p for p in old["projects"]}
     projects = []
     wanted = None
@@ -1687,9 +1750,7 @@ def main() -> None:
             # The hand-edited lists stay with the repository's entry.
             kept = {k: pins[repo][k] for k in ("cases", "smoke") if repo in pins and k in pins[repo]}
             return repo, record | kept, None
-        except Exception as error:
-            if not args.keep_going:
-                raise
+        except Exception as error:  # reported by name below; the other repositories are still fetched
             return repo, None, error
 
     failed = []
@@ -1697,7 +1758,9 @@ def main() -> None:
         for repo, record, error in pool.map(fetch_one, selected):
             if error is not None:
                 failed.append(repo)
-                print(f"{repo}: skipped: {error}", flush=True)
+                report_unfetched(repo, error)
+                if repo in pins:
+                    projects.append(pins[repo])  # its pin, cases and checks stay in the manifest
                 continue
             projects.append(record)
             print(
@@ -1710,7 +1773,9 @@ def main() -> None:
     links = MODULE_LINKS if upstream == DEFAULT_UPSTREAM_ROOT else ()
     for link, target in links:
         path = upstream / link
-        if wanted is not None and not (
+        # A repository that was not fetched gets no link: neither an empty folder in its place nor a
+        # link to a folder that is not there.
+        if not (
             (upstream / target).exists()
             and (
                 link.startswith("_") or "/" not in link or (upstream / link.split("/")[0]).exists()
@@ -1726,7 +1791,7 @@ def main() -> None:
         projects = list(merged.values())
     upstream_manifest.save({"format": 3, "minimum_source_date": since.isoformat(), "projects": projects}, manifest)
     if failed:
-        print(f"skipped {len(failed)} repositories: {', '.join(failed)}", flush=True)
+        print(f"not fetched ({len(failed)}): {', '.join(failed)}", flush=True)
         raise SystemExit(1)
 
 

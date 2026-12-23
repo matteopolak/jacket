@@ -29,15 +29,16 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir  # noqa: E402
+from toolkit.host import exe_name  # noqa: E402
 DEFAULT_CACHE = str(output_dir("protobuf-schemas"))
 DEFAULT_OUT = str(output_dir("protobuf-schemas-out"))
 TIMEOUT = 900
 
 PROGRAM = """#import "Basic";
 Proto :: #import "Extensions/Protobuf";
-Api :: #import "Extensions/Protobuf/Schema"(%SOURCE%, IMPORT_PATHS = "%IMPORTS%"%PARAMS%);
+Api :: #import "Extensions/Protobuf/Schema"(%SOURCE%, IMPORT_PATHS = %IMPORTS%%PARAMS%);
 
 round_trip :: ($T: Type, name: string) {
     value: T;
@@ -48,8 +49,7 @@ round_trip :: ($T: Type, name: string) {
     }
     copy, decode_error := Proto.decode(T, bytes);
     if decode_error.kind != .NONE print("% decode: %\\n", name, decode_error.kind);
-    Proto.free(*copy);
-    Proto.free(*decode_error);
+    Proto.free_protobuf(*copy);
     free(bytes.data);
 }
 
@@ -58,6 +58,16 @@ main :: () {
     print("OK\\n");
 }
 """
+
+
+def jai_string(path) -> str:
+    """`path` as a Jai string literal; forward slashes, since a backslash starts an escape."""
+    return json.dumps(str(path).replace("\\", "/"))
+
+
+def executable(work: Path) -> Path:
+    """Where `-exe work/prog` leaves the program: Windows adds `.exe`."""
+    return work / exe_name("prog")
 
 
 @contextlib.contextmanager
@@ -81,7 +91,7 @@ def run(command: list[str], lock: str | None, cwd: Path) -> tuple[float, subproc
     with heavy(lock):
         start = time.perf_counter()
         try:
-            done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=TIMEOUT)
+            done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=TIMEOUT, encoding="utf-8")
         except subprocess.TimeoutExpired as error:
             done = subprocess.CompletedProcess(command, 124, "", f"timeout after {TIMEOUT}s: {error.stderr or ''}")
         return time.perf_counter() - start, done
@@ -102,15 +112,15 @@ def measure_variant(variant: dict, arguments, cache: Path, out: Path) -> dict:
         roots.append(cache / "descriptor")
     imports = ";".join(str(p.resolve()) for p in roots)
     if "dir" in variant:
-        source = f'DIR = "{set_root / variant["dir"]}"'
+        source = f'DIR = {jai_string(set_root / variant["dir"])}'
         probe_source = ["--dir", str(set_root / variant["dir"])]
     else:
-        source = f'PATH = "{set_root / variant["path"]}"'
+        source = f'PATH = {jai_string(set_root / variant["path"])}'
         probe_source = ["--path", str(set_root / variant["path"])]
     body = "\n".join(f'    round_trip(Api.{t}, "{t}");' for t in variant["types"])
     program = work / "prog.jai"
     program.write_text(
-        PROGRAM.replace("%SOURCE%", source).replace("%IMPORTS%", imports).replace("%PARAMS%", arguments.params).replace("%BODY%", body)
+        PROGRAM.replace("%SOURCE%", source).replace("%IMPORTS%", jai_string(imports)).replace("%PARAMS%", arguments.params).replace("%BODY%", body), encoding="utf-8"
     )
     jaic = arguments.jaic
     threads = ["-threads", str(arguments.threads)]
@@ -139,7 +149,7 @@ def measure_variant(variant: dict, arguments, cache: Path, out: Path) -> dict:
 
     if arguments.check_only:
         return result
-    exe = work / "prog"
+    exe = executable(work)
     wall, done = run([jaic, *threads, "-O2", str(program), "-exe", str(exe)], arguments.lock, work)
     result["o2_s"] = round(wall, 2)
     if done.returncode != 0 or not exe.exists():
@@ -151,6 +161,13 @@ def measure_variant(variant: dict, arguments, cache: Path, out: Path) -> dict:
     if not result["run_ok"]:
         result["run_output"] = tail(ran)
     return result
+
+
+def absolute_paths(arguments: argparse.Namespace) -> None:
+    """Makes the path options absolute: the measured programs run from a scratch folder."""
+    for name in ("jaic", "cache", "out", "protoc_path", "protobuf_src"):
+        if value := getattr(arguments, name):
+            setattr(arguments, name, os.path.abspath(value))
 
 
 def main() -> None:
@@ -176,10 +193,11 @@ def main() -> None:
         parser.error("--protoc and --jai-protobuf need --protobuf-src or $PROTOBUF_SRC")
     if arguments.protoc and not arguments.protoc_path:
         parser.error("--protoc needs --protoc-path or $PROTOC")
+    absolute_paths(arguments)
     sys.path.insert(0, str(HERE))
     import third_party
 
-    pins = json.loads((HERE / "schemas.json").read_text())
+    pins = json.loads((HERE / "schemas.json").read_text(encoding="utf-8"))
     variants = [{**v, "set": name} for name, s in pins["sets"].items() for v in s["variants"]]
     for v in [v for v in variants if v.get("needs_descriptor")]:
         variants.append({**v, "name": v["name"] + "+descriptor", "with_descriptor": True})
@@ -199,7 +217,7 @@ def main() -> None:
         results.append(row)
         print(json.dumps(results[-1]), flush=True)
     if arguments.json:
-        Path(arguments.json).write_text(json.dumps(results, indent=2))
+        Path(arguments.json).write_text(json.dumps(results, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":

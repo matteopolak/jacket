@@ -150,9 +150,11 @@ def _retrying(url: str, consume, *, timeout: float, attempts: int, headers: Mapp
                 # `str(HTTPError)` leaves out the URL; keep the type and code, name the URL.
                 raise urllib.error.HTTPError(url, error.code, f"{error.msg} for {url}", error.headers, None) from error
             wait = _retry_after(error) or 5 * attempt
-        except (OSError, HTTPException):
+        except (OSError, HTTPException) as error:
             if attempt == attempts:
-                raise
+                # A DNS, refused-connection or truncated-body error says nothing about which host it was.
+                host = urllib.parse.urlsplit(url).hostname
+                raise urllib.error.URLError(f"cannot reach {host} for {url}: {getattr(error, 'reason', error)}") from error
             wait = 5 * attempt
         print(f"  attempt {attempt} failed; retrying in {wait}s", file=sys.stderr)
         time.sleep(wait)

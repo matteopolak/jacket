@@ -4,8 +4,8 @@
 compiler-rt's own `lib/builtins/CMakeLists.txt` builds for a bare-metal target of that CPU, read
 from the pinned release, so the archive has the symbols a CMake build would give it.
 
-    PYTHONPATH=tools python3 tools/embedded/pin_compiler_rt.py            # rewrite the pins
-    PYTHONPATH=tools python3 tools/embedded/pin_compiler_rt.py --check    # fail if they are stale
+    python3 tools/embedded/pin_compiler_rt.py            # rewrite the pins
+    python3 tools/embedded/pin_compiler_rt.py --check    # fail if they are stale
 
 The rules this applies, from CMakeLists.txt, for `COMPILER_RT_BAREMETAL_BUILD`:
 
@@ -28,6 +28,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 OUTPUT = ROOT / "crates/jaic-toolchain/data/compiler-rt.txt"
@@ -123,7 +124,7 @@ def families(lists: dict[str, list[str]]) -> dict[str, list[tuple[str, list[str]
 
 
 def render(builtins: Path) -> str:
-    lists = named_lists((builtins / "CMakeLists.txt").read_text())
+    lists = named_lists((builtins / "CMakeLists.txt").read_text(encoding="utf-8"))
     lines = [
         f"# compiler-rt {VERSION}: the builtins of each freestanding CPU. Written by",
         "# tools/embedded/pin_compiler_rt.py; see its docstring for the rules.",
@@ -145,12 +146,12 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as directory:
         text = render(fetch_tree(Path(directory)))
     if args.check:
-        if OUTPUT.read_text() != text:
+        if OUTPUT.read_text(encoding="utf-8") != text:
             print(f"{OUTPUT} is stale: run tools/embedded/pin_compiler_rt.py", file=sys.stderr)
             return 1
         return 0
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(text)
+    OUTPUT.write_text(text, encoding="utf-8")
     print(f"wrote {OUTPUT.relative_to(ROOT)}")
     return 0
 

@@ -9,6 +9,9 @@ from concurrent import futures
 from pathlib import Path
 import signal
 import threading
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 import grpc
 
 
@@ -68,7 +71,7 @@ def serve(args):
     if not port:
         raise RuntimeError("failed to bind TLS listener")
     server.start()
-    args.port_file.write_text(str(port))
+    args.port_file.write_text(str(port), encoding="utf-8")
     stopped = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stopped.set())
     signal.signal(signal.SIGINT, lambda *_: stopped.set())

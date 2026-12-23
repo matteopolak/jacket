@@ -27,6 +27,32 @@ class PackagesTests(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "(?s)cargo metadata failed.*no lockfile"):
                 pre_push_clippy.packages({"Cargo.toml"})
 
+    def test_jaic_is_linted_for_the_systems_the_host_is_not(self):
+        calls = []
+
+        def run(command, **_):
+            calls.append(command)
+            listed = "x86_64-pc-windows-msvc\naarch64-apple-darwin\n" if command[0] == "rustup" else ""
+            return subprocess.CompletedProcess(command, 0, listed, "")
+
+        for system, linted in (("Linux", ["x86_64-pc-windows-msvc", "aarch64-apple-darwin"]),
+                               ("Darwin", ["x86_64-pc-windows-msvc"]), ("Windows", ["aarch64-apple-darwin"])):
+            calls.clear()
+            with mock.patch("platform.system", return_value=system), mock.patch("subprocess.run", side_effect=run):
+                self.assertEqual(pre_push_clippy.lint_other_systems(["jaic"]), 0)
+            targets = [after for flag, after in zip(calls[-1], calls[-1][1:], strict=False) if flag == "--target"]
+            self.assertEqual(targets, linted, system)
+
+    def test_a_missing_rust_target_fails_with_the_command_that_adds_it(self):
+        none = subprocess.CompletedProcess([], 0, "x86_64-unknown-linux-gnu\n", "")
+        with (mock.patch("platform.system", return_value="Darwin"), mock.patch("subprocess.run", return_value=none),
+              mock.patch("sys.stderr", new_callable=io.StringIO) as err):
+            self.assertEqual(pre_push_clippy.lint_other_systems(["jaic"]), 1)
+        self.assertIn("rustup target add x86_64-pc-windows-msvc", err.getvalue())
+
+    def test_a_change_outside_jaic_needs_no_other_target(self):
+        with mock.patch("subprocess.run", side_effect=AssertionError("nothing to run")):
+            self.assertEqual(pre_push_clippy.lint_other_systems(["jacket"]), 0)
 
     def test_workspace_wide_files_select_every_package(self):
         metadata = subprocess.CompletedProcess([], 0, json.dumps({"packages": [
@@ -45,13 +71,40 @@ class ChangedFilesTests(unittest.TestCase):
 
         def git(*args):
             calls.append(args)
-            return {"merge-base": "base\n", "diff": "crates/a/src/lib.rs\n"}.get(args[0], "commit\n")
+            if "diff" in args:
+                return "crates/a/src/lib.rs\n"
+            return {"merge-base": "base\n"}.get(args[0], "commit\n")
 
         with mock.patch.object(pre_push_clippy, "git", side_effect=git):
             files = pre_push_clippy.changed_files(["refs/heads/x new refs/heads/x old"])
         self.assertEqual(files, {"crates/a/src/lib.rs"})
         self.assertIn(("merge-base", "new", "origin/main"), calls)
-        self.assertIn(("diff", "--name-only", "base...new"), calls)
+        self.assertIn(("-c", "core.quotepath=off", "diff", "--name-only", "--no-renames", "base...new"), calls)
+
+
+    def test_renamed_non_ascii_and_untracked_files_are_seen(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def run(*args):
+                subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c",
+                                "commit.gpgsign=false", *args], cwd=root, check=True, capture_output=True)
+
+            run("init", "-q")
+            (root / "old name.rs").write_text("fn a() {}\n", encoding="utf-8")
+            run("add", "-A")
+            run("commit", "-qm", "a")
+            run("update-ref", "refs/remotes/origin/main", "HEAD")
+            run("mv", "old name.rs", "n\u00e9w.rs")
+            run("commit", "-qm", "b")
+
+            with mock.patch.object(pre_push_clippy, "ROOT", root):
+                files = pre_push_clippy.changed_files(["HEAD HEAD HEAD x"])
+                self.assertEqual(files, {"old name.rs", "n\u00e9w.rs"})
+                self.assertFalse(pre_push_clippy.dirty_rust())
+                (root / "folder").mkdir()
+                (root / "folder" / "lib.rs").write_text("", encoding="utf-8")
+                self.assertTrue(pre_push_clippy.dirty_rust())
 
 
 class StdlibTests(unittest.TestCase):
@@ -89,10 +142,10 @@ class ChangedFilesInARepositoryTests(unittest.TestCase):
     def test_a_rebased_push_counts_only_the_branch_changes(self):
         with tempfile.TemporaryDirectory() as dir:
             def run(*args):
-                return subprocess.run(["git", *args], cwd=dir, check=True, capture_output=True, text=True).stdout.strip()
+                return subprocess.run(["git", *args], cwd=dir, check=True, capture_output=True, text=True, encoding="utf-8").stdout.strip()
 
             def commit(name):
-                Path(dir, name).write_text(name)
+                Path(dir, name).write_text(name, encoding="utf-8")
                 run("add", name)
                 run("commit", "-q", "-m", name)
                 return run("rev-parse", "HEAD")
@@ -114,6 +167,22 @@ class ChangedFilesInARepositoryTests(unittest.TestCase):
                 self.assertEqual(files, {"branch.rs"})
                 plain = pre_push_clippy.changed_files([f"refs/heads/x {pushed} refs/heads/x {run('rev-parse', 'main~1')}"])
                 self.assertEqual(plain, {"branch.rs"})
+
+
+class MissingDefaultBranchTests(unittest.TestCase):
+    def test_a_clone_without_the_default_branch_fails_with_the_command_that_fetches_it(self):
+        with tempfile.TemporaryDirectory() as dir:
+            def run(*args):
+                return subprocess.run(["git", *args], cwd=dir, check=True, capture_output=True, text=True, encoding="utf-8").stdout.strip()
+
+            run("init", "-q", "-b", "x")
+            run("-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "x")
+            line = f"refs/heads/x {run('rev-parse', 'HEAD')} refs/heads/x {pre_push_clippy.ZERO}"
+            with mock.patch.object(pre_push_clippy, "ROOT", Path(dir)):
+                for ask in (pre_push_clippy.changed_files, pre_push_clippy.pushed_diffs):
+                    with self.assertRaises(SystemExit) as failed:
+                        ask([line])
+                    self.assertIn("git fetch origin main:refs/remotes/origin/main", str(failed.exception))
 
 
 class StampTests(unittest.TestCase):
@@ -153,6 +222,20 @@ class StampTests(unittest.TestCase):
             self.assertEqual(pre_push_clippy.main(), 1)
         run.assert_not_called()
         self.assertIn("pre_push_clippy.py check", err.getvalue())
+
+
+class LockTests(unittest.TestCase):
+    def test_a_changed_manifest_needs_every_lock_file_up_to_date(self):
+        def cargo(command, **_):
+            stale = command[-1].endswith("fuzz/Cargo.toml")
+            return (101, "error: cannot update the lock file x because --locked was passed") if stale else (0, "{}")
+
+        errors = io.StringIO()
+        with mock.patch.object(pre_push_clippy.dev, "run_captured", cargo), mock.patch("sys.stderr", errors):
+            self.assertEqual(pre_push_clippy.lock_check({"crates/jaic-object/Cargo.toml"}), 1)
+            self.assertEqual(pre_push_clippy.lock_check({"crates/jaic/src/lib.rs"}), 0)
+        self.assertEqual(errors.getvalue(), "pre-push: fuzz/Cargo.lock is out of date; run `cargo metadata "
+                         "--format-version 1 --manifest-path fuzz/Cargo.toml >/dev/null` and commit it\n")
 
 
 class NativeProbeTests(unittest.TestCase):
@@ -216,11 +299,11 @@ class BindingProbeTests(unittest.TestCase):
             stdlib = Path(tmp) / "stdlib"
             (stdlib / "App" / "tests").mkdir(parents=True)
             (stdlib / "Dep" / "tests").mkdir(parents=True)
-            (stdlib / "App" / "module.jai").write_text('#import "Dep";\n')
-            (stdlib / "Dep" / "module.jai").write_text('lib :: #library,system "probe_a";\n')
-            (stdlib / "Dep" / "tests" / "t.jai").write_text('x :: #library,system "probe_b";\n')
+            (stdlib / "App" / "module.jai").write_text('#import "Dep";\n', encoding="utf-8")
+            (stdlib / "Dep" / "module.jai").write_text('lib :: #library,system "probe_a";\n', encoding="utf-8")
+            (stdlib / "Dep" / "tests" / "t.jai").write_text('x :: #library,system "probe_b";\n', encoding="utf-8")
             (stdlib / "Other").mkdir()
-            (stdlib / "Other" / "module.jai").write_text("main :: () {}\n")
+            (stdlib / "Other" / "module.jai").write_text("main :: () {}\n", encoding="utf-8")
             names = {"probe_a", "probe_b"}
             with mock.patch.object(pre_push_clippy, "ROOT", Path(tmp)):
                 self.assertEqual(pre_push_clippy.used_names(["stdlib/App"], names), {"probe_a"})
@@ -234,10 +317,14 @@ class BindingProbeTests(unittest.TestCase):
 
 
 class ActionPinTests(unittest.TestCase):
-    def test_only_an_added_or_changed_uses_line_needs_the_pin_check(self):
+    def test_only_an_added_or_changed_use_of_another_repository_needs_the_pin_check(self):
         diff = "+++ b/.github/workflows/ci.yml\n@@ -40 +40,2 @@\n"
         self.assertTrue(pre_push_clippy.adds_action_pins(diff + "+      - uses: actions/checkout@0123 # v4.2.0"))
-        self.assertTrue(pre_push_clippy.adds_action_pins(diff + "+        uses: ./.github/actions/setup"))
+        local = "+        uses: ./.github/actions/setup"
+        self.assertFalse(pre_push_clippy.adds_action_pins(diff + local))
+        self.assertFalse(pre_push_clippy.adds_action_pins(diff + "+      - uses: ./.github/actions/setup"))
+        self.assertTrue(pre_push_clippy.adds_action_pins(diff + local + "\n+      - uses: actions/checkout@v4"))
+        self.assertTrue(pre_push_clippy.adds_action_pins(diff + "+      - uses: .github/actions/setup"))
         self.assertFalse(pre_push_clippy.adds_action_pins(diff + "+        run: python3 tools/x.py"))
         self.assertFalse(pre_push_clippy.adds_action_pins(diff + "-      - uses: actions/checkout@0123 # v4.2.0"))
         self.assertFalse(pre_push_clippy.adds_action_pins(""))
@@ -266,7 +353,7 @@ class NativeLibraryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "native"
             out.mkdir()
-            (out / "stale.o").write_text("")
+            (out / "stale.o").write_text("", encoding="utf-8")
             probes = (("binding probes", "x", "tools/native_libs/build_ci_native_bindings.py", ("--output", "{out}"), (), None),)
             seen = []
 

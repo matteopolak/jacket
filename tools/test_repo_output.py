@@ -25,10 +25,10 @@ class UpstreamStandaloneTests(unittest.TestCase):
             repo_output.mark_upstream_standalone(root)
             marker = root / 'jacket.toml'
             self.assertTrue(marker.is_file())
-            self.assertEqual([line for line in marker.read_text().splitlines() if not line.startswith('#')], [])
-            marker.write_text('[lint]\n')
+            self.assertEqual([line for line in marker.read_text(encoding="utf-8").splitlines() if not line.startswith('#')], [])
+            marker.write_text('[lint]\n', encoding='utf-8')
             repo_output.mark_upstream_standalone(root)
-            self.assertEqual(marker.read_text(), '[lint]\n')
+            self.assertEqual(marker.read_text(encoding="utf-8"), '[lint]\n')
 
     def test_a_missing_root_is_not_created(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -49,10 +49,10 @@ class MainCheckoutTests(unittest.TestCase):
             main = Path(folder).resolve() / 'main'
             admin = main / '.git' / 'worktrees' / 'w'
             admin.mkdir(parents=True)
-            (admin / 'commondir').write_text('../..\n')
+            (admin / 'commondir').write_text('../..\n', encoding='utf-8')
             tree = Path(folder).resolve() / 'w'
             tree.mkdir()
-            (tree / '.git').write_text(f'gitdir: {admin}\n')
+            (tree / '.git').write_text(f'gitdir: {admin}\n', encoding='utf-8')
             with mock.patch.object(repo_output, 'ROOT', tree):
                 self.assertEqual(repo_output.main_checkout(), main)
 

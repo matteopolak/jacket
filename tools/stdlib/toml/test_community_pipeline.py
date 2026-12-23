@@ -16,7 +16,7 @@ class CommunityProtocol(unittest.TestCase):
         folder = self.stack.enter_context(tempfile.TemporaryDirectory())
         self.stack.enter_context(mock.patch.object(sys, 'platform', 'linux'))
         self.stack.enter_context(mock.patch.object(sys, 'argv', ['pipeline', '--community', str(Path(folder) / 'community'), '--own-adapter', str(Path(folder) / 'own'), '--scratch', folder]))
-        self.stack.enter_context(mock.patch.object(sys, 'stdin', io.TextIOWrapper(io.BytesIO(b'x=1\n'))))
+        self.stack.enter_context(mock.patch.object(sys, 'stdin', io.TextIOWrapper(io.BytesIO(b'x=1\n'), encoding='utf-8')))
         self.stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
         self.stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
         sandbox = self.stack.enter_context(mock.patch.object(pipeline, 'Sandbox'))

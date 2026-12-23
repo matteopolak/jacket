@@ -31,7 +31,7 @@ def events(names, status="passed"):
 
 def grpc_workflow_job():
     """Read the owning job so contract tests exercise its actual commands/paths."""
-    workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+    workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     return workflow.split("  grpc-interop:\n", 1)[1].split("  stdlib-runtime:\n", 1)[0]
 
 
@@ -141,7 +141,7 @@ class WindowsAcceptance(unittest.TestCase):
                     main(["--jacket", str(executable), "--output", str(root / "out")]),
                     1,
                 )
-            report = json.loads((root / "out/result.json").read_text())
+            report = json.loads((root / "out/result.json").read_text(encoding="utf-8"))
             self.assertEqual(len(report["suites"]), 2)
             self.assertTrue(all(not row["passed"] for row in report["suites"]))
 
@@ -242,7 +242,7 @@ class WindowsAcceptance(unittest.TestCase):
 
             git("init", "--quiet")
             source = directory / "source.txt"
-            source.write_text("tracked baseline\n")
+            source.write_text("tracked baseline\n", encoding="utf-8")
             git("add", "source.txt")
             tree = git("write-tree").decode().strip()
             # This Git object is disposable fixture data, not a project commit.
@@ -278,7 +278,7 @@ class WindowsAcceptance(unittest.TestCase):
                 subprocess.check_output(statuses[0], cwd=directory, env=env).strip(),
                 "untracked generated output must not be relabeled a clean working tree",
             )
-            source.write_text("tracked mutation\n")
+            source.write_text("tracked mutation\n", encoding="utf-8")
             self.assertEqual(
                 subprocess.run(
                     guards[0], cwd=directory, env=env, capture_output=True

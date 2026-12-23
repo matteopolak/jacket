@@ -14,7 +14,7 @@ The results are copied to --out (default <target-dir>/pgo/dist).
 With `--llvm lazy` (release archives) code generation is a second artefact, the library
 `libjaic_backend` (crate `jaic-backend`, LLVM linked statically into it). It is built, profiled,
 BOLTed and shipped beside `jaic`, which opens it when a build writes native code
-(docs/maintainers/compiler/lazy-backend.md).
+(crates/jaic-backend/src/lib.rs).
 
 Usage: tools/dev/build_pgo.py [--llvm dynamic|static|lazy|none] [--bolt] [--jobs N] [--out DIR]
 """
@@ -22,14 +22,17 @@ Usage: tools/dev/build_pgo.py [--llvm dynamic|static|lazy|none] [--bolt] [--jobs
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.measure import run_measured
 from toolkit import llvm
 from toolkit.host import exe_name
@@ -78,7 +81,7 @@ def log(message):
 
 
 def host_triple():
-    out = subprocess.check_output(["rustc", "-vV"], text=True, cwd=ROOT)
+    out = subprocess.check_output(["rustc", "-vV"], text=True, cwd=ROOT, encoding="utf-8")
     return next(
         line.split(":", 1)[1].strip()
         for line in out.splitlines()
@@ -104,7 +107,7 @@ def profdata_tool():
     rustc itself was built with."""
     sysroot = Path(
         subprocess.check_output(
-            ["rustc", "--print", "sysroot"], text=True, cwd=ROOT
+            ["rustc", "--print", "sysroot"], text=True, cwd=ROOT, encoding="utf-8"
         ).strip()
     )
     tool = sysroot / "lib" / "rustlib" / host_triple() / "bin" / f"llvm-profdata{EXE}"
@@ -144,7 +147,9 @@ def run(cmd, env=None, cwd=ROOT, check=True, **kw):
 
 def build_env(target, environ, target_dir, flags):
     """The environment for a cargo build of `target` with extra rustc `flags`."""
-    env = dict(environ, CARGO_TARGET_DIR=str(target_dir))
+    # A packaged build finds its stdlib beside the executable, never in the checkout it was built
+    # from (crates/jaic-syntax/src/paths.rs, `source_stdlib`).
+    env = dict(environ, CARGO_TARGET_DIR=str(target_dir), JACKET_PACKAGED_BUILD="1")
     var = rustflags_var(target, env)
     env[var] = " ".join(f for f in [env.get(var, "")] + flags if f)
     if "msvc" not in target:
@@ -163,7 +168,7 @@ def build_env(target, environ, target_dir, flags):
 def pgo_works(target):
     """Whether rustc's profile runtime produces usable profiles for `target`.
 
-    Not on arm64 Windows (with the pinned nightly): processes that merge into an existing .profraw
+    Not on arm64 Windows (with the pinned toolchain): processes that merge into an existing .profraw
     crash in lprofMergeValueProfData, and with value profiling off the files they write are
     still rejected by llvm-profdata ("symbol name is empty"). That target gets a plain release
     build. See docs/maintainers/tools/releases.md.
@@ -171,7 +176,7 @@ def pgo_works(target):
     return not (target.startswith("aarch64") and "windows" in target)
 
 
-def cargo_build(args, target_dir, flags):
+def cargo_build(args, target_dir, flags, *, editor_tools=True):
     env = build_env(args.target, os.environ, target_dir, flags)
     common = [
         "cargo",
@@ -183,12 +188,7 @@ def cargo_build(args, target_dir, flags):
         "-j",
         str(args.jobs),
     ]
-    # TPDE (`-backend tpde`, docs/maintainers/native/tpde-backend.md) is built into `jaic` itself, whichever
-    # way LLVM is linked; it needs the LLVM install's clang to build, not to run.
-    tpde = bool(args.tpde) and args.llvm != "none"
     cli = LLVM_FEATURES[args.llvm]
-    if tpde:
-        cli = cli[:-1] + [cli[-1] + ",tpde"] if cli else ["--features", "tpde"]
     run(common + ["-p", "jaic-cli"] + cli, env=env)
     if args.llvm == "lazy":
         run(
@@ -196,9 +196,10 @@ def cargo_build(args, target_dir, flags):
             + ["-p", "jaic-backend", "--no-default-features", "--features", "static"],
             env=env,
         )
-    run(common + ["-p", "jai-language-server", "-p", "jailint"], env=env)
+    if editor_tools:
+        run(common + ["-p", "jai-language-server", "-p", "jailint"], env=env)
     out = Path(target_dir) / args.target / "release"
-    built = {tool: out / f"{tool}{EXE}" for tool in TOOLS}
+    built = {tool: out / f"{tool}{EXE}" for tool in (TOOLS if editor_tools else ("jaic",))}
     if args.llvm == "lazy":
         built[BACKEND] = out / BACKEND_FILE
     return built
@@ -228,6 +229,65 @@ def build_jacket(args, work, out):
     )
 
 
+def fill_bindings(jaic, jacket, work, env, filled):
+    """Fills `filled` with the bindings an installation has beside `stdlib/`, one folder per platform.
+
+    Built as tools/ci/package_release.sh builds them: the generator by `jaic`, then every recipe by a copy of
+    `jacket` beside it, through tools/ci/recipe_licences.py. For example,
+    `fill_bindings(jaic, out / "jacket", work, env, Path("bindings"))`.
+    """
+    generator = Path(work) / "generator"
+    # The generator needs an SDK with libclang; LLVM_SYS_<major>_PREFIX would come before LLVM_PREFIX, and on
+    # macOS x64 it names a static LLVM without one. The instrumented jaic's work here is not training.
+    env = {k: v for k, v in env.items() if not k.startswith("LLVM_SYS_")}
+    env["LLVM_PROFILE_FILE"] = str(Path(work) / "unused-profiles" / "%4m.profraw")
+    sdk = env.get("DEVELOPER_TOOLS_LLVM_PREFIX") or env.get("LLVM_PREFIX")
+    if sdk:
+        env["LLVM_PREFIX"] = sdk
+    # jacket starts only the tools beside itself, as in an archive.
+    beside = Path(jaic).parent / f"jacket{EXE}"
+    shutil.copy2(jacket, beside)
+    # The libraries the recipes build go into the archive: for the oldest macOS its programs run on,
+    # as tools/ci/package_release.sh builds the others.
+    if sys.platform == "darwin":
+        env["MACOSX_DEPLOYMENT_TARGET"] = "10.12" if platform.machine() == "x86_64" else "11.0"
+    run([sys.executable, ROOT / "tools/bindings/build_generator.py", "--jaic", jaic, "--out", generator, "--release"],
+        env=env)
+    run([sys.executable, ROOT / "tools/ci/recipe_licences.py", "--fill", filled, "--jacket", beside],
+        env=dict(env, JACKET_BINDGEN=str(generator / f"jaibindgen{EXE}")))
+
+
+@contextlib.contextmanager
+def shipped_bindings(jaic, jacket, work, env, prefilled=None):
+    """The checkout's `bindings/` as an installation has it beside `stdlib/`, for the time of the training.
+
+    The folders of `prefilled` (a `--fill-bindings` folder), or else of one filled here by `fill_bindings`, go beside
+    `bindings/any`, which the repository holds. Afterwards they are moved beside `jacket`, where
+    tools/ci/package_release.sh takes them for the archive. For example,
+    `with shipped_bindings(jaic, jacket, work, env):`.
+    """
+    checkout = ROOT / "bindings"
+    there = sorted(path.name for path in checkout.glob("*") if path.name != "any")
+    if there:
+        sys.exit(f"build_pgo: {checkout} holds {', '.join(there)} already; remove it, since the training fills it")
+    if not prefilled:
+        prefilled = Path(work) / "bindings"
+        shutil.rmtree(prefilled, ignore_errors=True)
+        fill_bindings(jaic, jacket, work, env, prefilled)
+    folders = sorted(path.name for path in prefilled.iterdir())
+    kept = Path(jacket).parent / "bindings"
+    try:
+        for name in folders:
+            shutil.copytree(prefilled / name, checkout / name, symlinks=True)
+        yield
+        kept.mkdir(parents=True, exist_ok=True)
+        for name in folders:
+            shutil.move(checkout / name, kept / name)
+    finally:
+        for name in folders:
+            shutil.rmtree(checkout / name, ignore_errors=True)
+
+
 # --- training workload -------------------------------------------------------------------------
 
 
@@ -251,7 +311,7 @@ def lsp_session(jailsp, env, output=None):
         path = ROOT / rel
         if not path.exists():
             continue
-        uri, text = path.resolve().as_uri(), path.read_text(errors="replace")
+        uri, text = path.resolve().as_uri(), path.read_text(errors="replace", encoding="utf-8")
         lines = text.split("\n")
         doc = {"uri": uri}
         notify(
@@ -456,7 +516,7 @@ LINT_TRAINING_FLAGS = ("--color", "never", "--check-time-limit", "0")
 # are the modules the linter's hot paths run on: generic containers and macros (`Basic`, `Math`,
 # `Hash_Table`), metaprogramming-heavy format code (`Json`, `Toml`, `Csv`, `Args`, `Regex`,
 # `Jai_Format`) and time and compression code with heavy arithmetic and bit twiddling (`Time`,
-# `Deflate`). Bindings and generated code (`Postgres`, `SDL3`, `Vulkan`, `POSIX`) add volume, not
+# `Deflate`). Bindings and generated code (`Postgres`, `Vulkan`, `POSIX`) add volume, not
 # coverage. Paths are relative to the repository root.
 LINT_TRAINING_PATHS = (
     "stdlib/Basic",
@@ -473,12 +533,13 @@ LINT_TRAINING_PATHS = (
 )
 
 
-def train(bins, args, env, native, report_dir):
+def train(bins, args, env, native, report_dir, stride=1):
     """Run representative training and retain its command inventory and diagnostics.
 
     A completed step is not a correctness or coverage proof. Unexpected failures are
     returned to the driver, which stops the build. `jailint` exits 1 on a denied finding, so the
-    steps lint code that is clean at its default levels.
+    steps lint code that is clean at its default levels. A `stride` of N runs every Nth sweep case
+    of each folder and lints every Nth regression.
     """
     report_dir = Path(report_dir)
     report_dir.mkdir(parents=True, exist_ok=True)
@@ -494,7 +555,15 @@ def train(bins, args, env, native, report_dir):
         str(args.jobs),
         "--timeout",
         "300",
+        "--stop-on-missing-module",
     ]
+    if stride > 1:
+        sweep += ["--every", str(stride)]
+    regressions = ["tests/compiler/regressions"]
+    if stride > 1:
+        # The linter has no --every: it gets the files, by the same rule as the sweeps.
+        found = sorted((ROOT / regressions[0]).glob("*.jai"))
+        regressions = [path.relative_to(ROOT).as_posix() for path in found[::stride]]
     steps = [
         (
             "sweep (check and run)",
@@ -551,7 +620,7 @@ def train(bins, args, env, native, report_dir):
                 # compile; those are reported as incomplete, which is not a lint finding.
                 "--allow-incomplete",
                 "examples",
-                "tests/compiler/regressions",
+                *regressions,
             ],
         ),
     ]
@@ -583,7 +652,7 @@ def train(bins, args, env, native, report_dir):
                 {"native_requested": native, "steps": records, "problems": problems},
                 indent=2,
             )
-            + "\n"
+            + "\n", encoding="utf-8"
         )
         temporary.replace(report_dir / "summary.json")
 
@@ -674,12 +743,6 @@ def main():
         "a static library beside jaic, opened on the first native build), none",
     )
     ap.add_argument(
-        "--tpde",
-        action="store_true",
-        help="also build TPDE into jaic, for `-backend tpde` (x86-64 Linux release archives; "
-        "needs cmake and the clang of the LLVM that is linked)",
-    )
-    ap.add_argument(
         "--jobs",
         "-j",
         type=int,
@@ -693,6 +756,25 @@ def main():
     )
     ap.add_argument(
         "--profile", default="", help="use this merged .profdata instead of training"
+    )
+    ap.add_argument(
+        "--bolt-stride",
+        type=int,
+        default=1,
+        metavar="N",
+        help="train BOLT on every Nth sweep case of each folder and every Nth linted regression",
+    )
+    ap.add_argument(
+        "--fill-bindings",
+        default="",
+        metavar="DIR",
+        help="only fill DIR with the bindings an installation ships, with a plain build, and stop",
+    )
+    ap.add_argument(
+        "--bindings",
+        default="",
+        metavar="DIR",
+        help="a folder --fill-bindings made: train with it and put it beside the binaries, not filling again",
     )
     ap.add_argument(
         "--bolt", action="store_true", help="also optimize with llvm-bolt (Linux only)"
@@ -717,8 +799,6 @@ def main():
     )
     args = ap.parse_args()
     args.target = args.target or os.environ.get("CARGO_BUILD_TARGET") or host_triple()
-    if args.tpde and not (sys.platform.startswith("linux") and args.target.startswith("x86_64")):
-        sys.exit("build_pgo: TPDE writes x86-64 Linux code; --tpde is for x86-64 Linux builds")
     if args.bolt and not sys.platform.startswith("linux"):
         sys.exit(
             "build_pgo: BOLT only rewrites ELF binaries; use it on Linux (macOS and Windows get PGO only)"
@@ -733,6 +813,19 @@ def main():
     reset_training_evidence(work)
     native = args.llvm != "none"
     env = dict(os.environ, JAIC_STDLIB=str(ROOT / "stdlib"))
+    prefilled = Path(args.bindings).resolve() if args.bindings else None
+    if prefilled and not prefilled.is_dir():
+        sys.exit(f"build_pgo: no bindings folder {prefilled}; make one with --fill-bindings")
+
+    if args.fill_bindings:
+        filled = Path(args.fill_bindings).resolve()
+        if filled.exists():
+            sys.exit(f"build_pgo: {filled} is there already; remove it first")
+        build_jacket(args, work, out)
+        bins = cargo_build(args, work / "plain", [], editor_tools=False)
+        fill_bindings(bins["jaic"], out / f"jacket{EXE}", work, env, filled)
+        log(f"bindings in {filled}")
+        return
 
     if args.no_pgo or not pgo_works(args.target):
         reason = "--no-pgo" if args.no_pgo else f"not available for {args.target}"
@@ -742,103 +835,116 @@ def main():
         for tool, path in bins.items():
             shutil.copy2(path, out / file_name(tool))
         build_jacket(args, work, out)
+        shutil.rmtree(out / "bindings", ignore_errors=True)
+        if prefilled:
+            shutil.copytree(prefilled, out / "bindings", symlinks=True)
         log(f"binaries in {out}")
         return
-    if profile is None:
-        profdata = profdata_tool()
-        raw = work / "profraw"
-        shutil.rmtree(raw, ignore_errors=True)
-        raw.mkdir(parents=True)
-        log("building instrumented binaries")
-        bins = cargo_build(args, work / "instrumented", [f"-Cprofile-generate={raw}"])
-        # `%4m`: up to four files per binary, merged as processes exit, instead of one
-        # file per process (hundreds of jaic runs at several MB each).
-        train_env = dict(env, LLVM_PROFILE_FILE=str(raw / "%4m.profraw"))
-        fail_on(train(bins, args, train_env, native, work / "training" / "pgo"))
-        profile = work / "merged.profdata"
-        # A process that dies while merging into a `%4m` pool file leaves it truncated; skip such
-        # files (llvm-profdata warns about each) rather than losing the whole profile.
-        run(
-            [
-                profdata,
-                "merge",
-                "--failure-mode=all",
-                "-o",
-                profile,
-                *sorted(raw.glob("*.profraw")),
-            ]
-        )
-        run([profdata, "show", profile], stdout=subprocess.DEVNULL)
-
-    log("building with the profile")
-    flags = [f"-Cprofile-use={profile}"]
-    if args.bolt:
-        # BOLT needs the relocations to move code around.
-        flags.append("-Clink-arg=-Wl,--emit-relocs")
-    bins = cargo_build(args, work / "optimized", flags)
-
-    if args.bolt:
-        llvm_bolt, merge_fdata = (
-            bolt_tool("llvm-bolt", args.llvm_bin),
-            bolt_tool("merge-fdata", args.llvm_bin),
-        )
-        bolt = work / "bolt"
-        shutil.rmtree(bolt, ignore_errors=True)
-        bolt.mkdir(parents=True)
-        instrumented = {}
-        for tool, path in bins.items():
-            (bolt / tool).mkdir()
-            instrumented[tool] = bolt / f"{tool}.instrumented"
-            run(
-                [
-                    llvm_bolt,
-                    path,
-                    "-instrument",
-                    "-o",
-                    instrumented[tool],
-                    f"--instrumentation-file={bolt / tool / 'prof.fdata'}",
-                    "--instrumentation-file-append-pid",
-                ]
-            )
-        log("training the BOLT-instrumented binaries")
-        # The instrumented `jaic` is not beside the library, so point it at the instrumented one.
-        bolt_env = dict(env)
-        if BACKEND in instrumented:
-            bolt_env["JAIC_BACKEND"] = str(instrumented[BACKEND])
-        fail_on(train(instrumented, args, bolt_env, native, work / "training" / "bolt"))
-        for tool, path in bins.items():
-            fdata = bolt / f"{tool}.fdata"
-            parts = sorted(
-                (bolt / tool).glob("prof.fdata*")
-            )  # one per process: prof.fdata.<pid>
-            if not parts:
-                sys.exit(f"build_pgo: no BOLT profile was written for {tool}")
-            with open(fdata, "w") as f:
-                run([merge_fdata, *parts], stdout=f)
-            optimized = bolt / tool
-            run(
-                [
-                    llvm_bolt,
-                    path,
-                    "-o",
-                    f"{optimized}.bolt",
-                    f"-data={fdata}",
-                    "-reorder-blocks=ext-tsp",
-                    "-reorder-functions=cdsort",
-                    "-split-functions",
-                    "-split-all-cold",
-                    "-split-eh",
-                    "-icf=all",
-                    "-use-gnu-stack",
-                    "-dyno-stats",
-                ]
-            )
-            bins[tool] = Path(f"{optimized}.bolt")
-
-    out.mkdir(parents=True, exist_ok=True)
-    for tool, path in bins.items():
-        shutil.copy2(path, out / file_name(tool))
+    # Built first: it fills the bindings the training programs import.
     build_jacket(args, work, out)
+    # One an earlier run left is not this build's.
+    shutil.rmtree(out / "bindings", ignore_errors=True)
+    with contextlib.ExitStack() as training_bindings:
+        filled = False
+        if profile is None:
+            profdata = profdata_tool()
+            raw = work / "profraw"
+            shutil.rmtree(raw, ignore_errors=True)
+            raw.mkdir(parents=True)
+            log("building instrumented binaries")
+            bins = cargo_build(args, work / "instrumented", [f"-Cprofile-generate={raw}"])
+            # `%4m`: up to four files per binary, merged as processes exit, instead of one
+            # file per process (hundreds of jaic runs at several MB each).
+            train_env = dict(env, LLVM_PROFILE_FILE=str(raw / "%4m.profraw"))
+            training_bindings.enter_context(shipped_bindings(bins["jaic"], out / f"jacket{EXE}", work, env, prefilled))
+            filled = True
+            fail_on(train(bins, args, train_env, native, work / "training" / "pgo"))
+            profile = work / "merged.profdata"
+            # A process that dies while merging into a `%4m` pool file leaves it truncated; skip such
+            # files (llvm-profdata warns about each) rather than losing the whole profile.
+            run(
+                [
+                    profdata,
+                    "merge",
+                    "--failure-mode=all",
+                    "-o",
+                    profile,
+                    *sorted(raw.glob("*.profraw")),
+                ]
+            )
+            run([profdata, "show", profile], stdout=subprocess.DEVNULL)
+
+        log("building with the profile")
+        flags = [f"-Cprofile-use={profile}"]
+        if args.bolt:
+            # BOLT needs the relocations to move code around.
+            flags.append("-Clink-arg=-Wl,--emit-relocs")
+        bins = cargo_build(args, work / "optimized", flags)
+
+        if args.bolt:
+            if not filled:
+                training_bindings.enter_context(shipped_bindings(bins["jaic"], out / f"jacket{EXE}", work, env, prefilled))
+            llvm_bolt, merge_fdata = (
+                bolt_tool("llvm-bolt", args.llvm_bin),
+                bolt_tool("merge-fdata", args.llvm_bin),
+            )
+            bolt = work / "bolt"
+            shutil.rmtree(bolt, ignore_errors=True)
+            bolt.mkdir(parents=True)
+            instrumented = {}
+            for tool, path in bins.items():
+                (bolt / tool).mkdir()
+                instrumented[tool] = bolt / f"{tool}.instrumented"
+                run(
+                    [
+                        llvm_bolt,
+                        path,
+                        "-instrument",
+                        "-o",
+                        instrumented[tool],
+                        f"--instrumentation-file={bolt / tool / 'prof.fdata'}",
+                        "--instrumentation-file-append-pid",
+                    ]
+                )
+            log("training the BOLT-instrumented binaries")
+            # The instrumented `jaic` is not beside the library, so point it at the instrumented one.
+            bolt_env = dict(env)
+            if BACKEND in instrumented:
+                bolt_env["JAIC_BACKEND"] = str(instrumented[BACKEND])
+            report = work / "training" / "bolt"
+            fail_on(train(instrumented, args, bolt_env, native, report, args.bolt_stride))
+            for tool, path in bins.items():
+                fdata = bolt / f"{tool}.fdata"
+                parts = sorted(
+                    (bolt / tool).glob("prof.fdata*")
+                )  # one per process: prof.fdata.<pid>
+                if not parts:
+                    sys.exit(f"build_pgo: no BOLT profile was written for {tool}")
+                with open(fdata, "w", encoding="utf-8") as f:
+                    run([merge_fdata, *parts], stdout=f)
+                optimized = bolt / tool
+                run(
+                    [
+                        llvm_bolt,
+                        path,
+                        "-o",
+                        f"{optimized}.bolt",
+                        f"-data={fdata}",
+                        "-reorder-blocks=ext-tsp",
+                        "-reorder-functions=cdsort",
+                        "-split-functions",
+                        "-split-all-cold",
+                        "-split-eh",
+                        "-icf=all",
+                        "-use-gnu-stack",
+                        "-dyno-stats",
+                    ]
+                )
+                bins[tool] = Path(f"{optimized}.bolt")
+
+        out.mkdir(parents=True, exist_ok=True)
+        for tool, path in bins.items():
+            shutil.copy2(path, out / file_name(tool))
     log(f"optimized binaries in {out}")
 
 

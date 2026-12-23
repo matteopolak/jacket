@@ -39,7 +39,7 @@ class VscodeTryTests(unittest.TestCase):
             args = build.call_args.args[0]
             self.assertIn("jacket", args)
             self.assertIn("jaic-cli", args)
-            settings = json.loads((root / "user/User/settings.json").read_text())
+            settings = json.loads((root / "user/User/settings.json").read_text(encoding="utf-8"))
             terminal = next(v for k, v in settings.items() if k.startswith("terminal.integrated.env."))
             self.assertTrue(terminal["PATH"].startswith(str(root / "release")))
 

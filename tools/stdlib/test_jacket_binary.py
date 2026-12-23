@@ -14,13 +14,13 @@ class JacketBinary(unittest.TestCase):
     def test_the_jacket_beside_the_compiler(self):
         with tempfile.TemporaryDirectory() as tmp:
             beside = Path(tmp) / exe_name("jacket")
-            beside.write_text("")
+            beside.write_text("", encoding="utf-8")
             self.assertEqual(jacket_binary(Path(tmp) / exe_name("jaic")).resolve(), beside.resolve())
 
     def test_the_path_is_never_searched(self):
         with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as elsewhere:
             installed = Path(elsewhere) / exe_name("jacket")
-            installed.write_text("")
+            installed.write_text("", encoding="utf-8")
             installed.chmod(0o755)
             with patch.dict(os.environ, {"PATH": elsewhere}):
                 with self.assertRaisesRegex(FileNotFoundError, "--jacket"):
@@ -31,7 +31,7 @@ class JacketBinary(unittest.TestCase):
             chosen = Path(tmp) / "mine"
             with self.assertRaisesRegex(FileNotFoundError, "mine"):
                 jacket_binary(Path(tmp) / "jaic", chosen)
-            chosen.write_text("")
+            chosen.write_text("", encoding="utf-8")
             self.assertEqual(jacket_binary(Path(tmp) / "jaic", chosen), chosen)
 
 

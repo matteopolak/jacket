@@ -16,7 +16,7 @@ STEP = "      - name: Retain the selected Linux observer capture"
 
 class ObserverArtifacts(unittest.TestCase):
     def upload(self):
-        return WORKFLOW.read_text().split(STEP, 1)[1]
+        return WORKFLOW.read_text(encoding="utf-8").split(STEP, 1)[1]
 
     def paths(self):
         block = (
@@ -27,7 +27,7 @@ class ObserverArtifacts(unittest.TestCase):
         return [line.strip() for line in block.splitlines() if line.strip()]
 
     def test_failed_original_step_still_uploads_without_waiving_failure(self):
-        text = WORKFLOW.read_text()
+        text = WORKFLOW.read_text(encoding="utf-8")
         self.assertGreater(
             text.index(STEP), text.index("- name: Io and Http tests under load")
         )
@@ -50,9 +50,9 @@ class ObserverArtifacts(unittest.TestCase):
     def test_collecting_receipt_is_retained_and_sibling_sentinel_is_excluded(self):
         with tempfile.TemporaryDirectory(dir=assigned_scratch()) as directory:
             root = Path(directory)
-            (root / "receipt.json").write_text(json.dumps({"status": "collecting"}))
+            (root / "receipt.json").write_text(json.dumps({"status": "collecting"}), encoding="utf-8")
             (root / "synthetic-env-source-auth-sentinel.txt").write_text(
-                "test marker only"
+                "test marker only", encoding="utf-8"
             )
             selected = [
                 root / Path(path).name
@@ -61,7 +61,7 @@ class ObserverArtifacts(unittest.TestCase):
             ]
             self.assertEqual(selected, [root / "receipt.json"])
             self.assertEqual(
-                json.loads(selected[0].read_text())["status"], "collecting"
+                json.loads(selected[0].read_text(encoding="utf-8"))["status"], "collecting"
             )
             self.assertIn("if-no-files-found: warn", self.upload())
 

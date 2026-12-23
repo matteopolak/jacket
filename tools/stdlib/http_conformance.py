@@ -35,6 +35,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from native_libs.http_native import ensure_native_libraries
 from stdlib.jacket_tests import jacket_binary
 from toolkit.cli import add_jaic_argument
@@ -58,6 +59,7 @@ HTTP_CONFORMANCE_TESTS = (
     "server-routing",
     "smuggling",
     "testing",
+    "transfer-coding",
 )
 
 # The `jacket test` options of each mode this harness runs (the same legs as CI's stdlib job).
@@ -77,9 +79,9 @@ MODE_OPTIONS = {
 def check_corpus():
     print("== llhttp cases are fetched")
     result = subprocess.run(
-        [sys.executable, str(ROOT / "tools" / "http_conformance" / "fetch.py")],
+        [sys.executable, str(ROOT / "tools" / "conformance" / "http" / "fetch.py")],
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8",
     )
 
     print((result.stdout + result.stderr).strip())
@@ -158,7 +160,7 @@ def check_server(jaic):
         ],
         capture_output=True,
         text=True,
-        cwd=ROOT,
+        cwd=ROOT, encoding="utf-8",
     )
 
     if build.returncode != 0:
@@ -366,7 +368,7 @@ def llhttp_summary(jaic):
         [str(jaic), str(HTTP_TESTS / "llhttp.jai"), "-interp"],
         capture_output=True,
         text=True,
-        cwd=ROOT,
+        cwd=ROOT, encoding="utf-8",
     )
     match = re.search(
         r"(\d+) cases: (\d+) match llhttp, (\d+) deviate on purpose, (\d+) need a lenient mode",

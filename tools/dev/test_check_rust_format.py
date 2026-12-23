@@ -12,10 +12,10 @@ class RustSourcesTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "crates" / "a" / "src" / "rules").mkdir(parents=True)
-            (root / "crates" / "a" / "src" / "lib.rs").write_text("macro_rules! m { ($n:ident) => { mod $n; }; }\nm!(found);\n")
-            (root / "crates" / "a" / "src" / "found.rs").write_text("fn  f( ) { }\n")
-            (root / "crates" / "a" / "src" / "rules" / "other.rs").write_text("")
-            (root / "README.md").write_text("")
+            (root / "crates" / "a" / "src" / "lib.rs").write_text("macro_rules! m { ($n:ident) => { mod $n; }; }\nm!(found);\n", encoding="utf-8")
+            (root / "crates" / "a" / "src" / "found.rs").write_text("fn  f( ) { }\n", encoding="utf-8")
+            (root / "crates" / "a" / "src" / "rules" / "other.rs").write_text("", encoding="utf-8")
+            (root / "README.md").write_text("", encoding="utf-8")
             subprocess.run(["git", "init", "-q"], cwd=root, check=True)
             subprocess.run(["git", "add", "-A"], cwd=root, check=True)
             self.assertEqual(check_rust_format.rust_sources(root),

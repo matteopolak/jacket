@@ -4,7 +4,7 @@ Transcripts turn `{` and `}` into `(` and `)` (`Foo :: struct (` ... `)`) and so
 have. A claim is garbled when its code does not parse, neither as declarations nor inside a procedure body, but does parse once
 the block brackets are read as braces. `rejected_claims.json` lists them; `usable` in `sections.py` leaves them out.
 
-    PYTHONPATH=tools python3 tools/spec/grammar.py --jaic PATH [--claims DIR] [--out FILE]
+    python3 tools/spec/grammar.py --jaic PATH [--claims DIR] [--out FILE]
 
 Parsing goes through `jaic -check`, which reports syntax errors as `error[parse-...]`. Code that runs at compile
 time (`#run`, `#insert`, ...) is not checked. Needs `JAIC_STDLIB` pointing at the standard library.
@@ -21,6 +21,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from sources import claims as claim_files
 from spec.sections import REJECTED_PATH
 
@@ -65,8 +66,8 @@ def parse_error(jaic: str, text: str) -> str | None:
     Example: `defer (a; b;)` gives "expected `)` to close the parenthesized expression, found `;`"."""
     with tempfile.TemporaryDirectory(prefix="grammar-") as tmp:
         path = Path(tmp, "snippet.jai")
-        path.write_text(text)
-        run = subprocess.run([jaic, "-check", str(path)], capture_output=True, text=True, timeout=120)
+        path.write_text(text, encoding="utf-8")
+        run = subprocess.run([jaic, "-check", str(path)], capture_output=True, text=True, timeout=120, encoding="utf-8")
     found = PARSE_ERROR.search(run.stdout + run.stderr)
     return found.group(1) if found else None
 
@@ -107,7 +108,7 @@ def main() -> None:
     claims_dir = args.claims or args.sources / "claims"
     claims = claim_files.load_claims(claims_dir, claim_files.load_dates(args.sources))
     found = garbled(claims, args.jaic)
-    args.out.write_text(json.dumps(dict(sorted(found.items())), indent=1) + "\n")
+    args.out.write_text(json.dumps(dict(sorted(found.items())), indent=1) + "\n", encoding="utf-8")
     print(f"{len(found)} of {len(claims)} claims garbled", file=sys.stderr)
 
 

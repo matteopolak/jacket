@@ -20,7 +20,7 @@ from pathlib import Path
 
 
 def load_symbols(path):
-    data = json.loads(Path(path).read_text())
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
     strings = data["string_table"]
     tables = {}
     for lib in data["data"]:

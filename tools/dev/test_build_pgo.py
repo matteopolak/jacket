@@ -8,6 +8,11 @@ from unittest import mock
 import build_pgo
 
 
+def filled_by(cmd):
+    """The folder a `recipe_licences.py --fill` command writes."""
+    return Path(cmd[cmd.index("--fill") + 1])
+
+
 class BuildEnvTests(unittest.TestCase):
     def test_extends_the_target_rustflags_ci_already_sets(self):
         env = build_pgo.build_env("aarch64-pc-windows-msvc",
@@ -24,6 +29,10 @@ class BuildEnvTests(unittest.TestCase):
                                   ["-Cprofile-use=a"])
         self.assertEqual(env["RUSTFLAGS"], "-Ctarget-cpu=native -Cprofile-use=a")
         self.assertNotIn("CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS", env)
+
+    def test_packaged_builds_do_not_know_the_checkout_stdlib(self):
+        env = build_pgo.build_env("x86_64-unknown-linux-gnu", {}, "t", [])
+        self.assertEqual(env["JACKET_PACKAGED_BUILD"], "1")
 
     def test_c_code_is_not_instrumented(self):
         env = build_pgo.build_env("aarch64-apple-darwin", {"CFLAGS": "-O2"}, "t", ["-Cprofile-generate=p"])
@@ -43,7 +52,7 @@ class BoltToolTests(unittest.TestCase):
                 with self.assertRaises(SystemExit) as raised:
                     build_pgo.bolt_tool("llvm-bolt", tmp)
             self.assertIn("--llvm-bin", str(raised.exception))
-            (Path(tmp) / build_pgo.exe_name("llvm-bolt")).write_text("")
+            (Path(tmp) / build_pgo.exe_name("llvm-bolt")).write_text("", encoding="utf-8")
             self.assertEqual(build_pgo.bolt_tool("llvm-bolt", tmp), str(Path(tmp) / build_pgo.exe_name("llvm-bolt")))
 
     def test_the_pinned_llvm_is_used_without_llvm_bin(self):
@@ -55,26 +64,8 @@ class BoltToolTests(unittest.TestCase):
 
 
 class LazyBackendTests(unittest.TestCase):
-    def args(self, llvm, tpde=False):
-        return mock.Mock(llvm=llvm, target="x86_64-unknown-linux-gnu", jobs=2, tpde=tpde)
-
-    def commands(self, llvm, tpde):
-        with mock.patch.object(build_pgo, "run") as run:
-            build_pgo.cargo_build(self.args(llvm, tpde), "t", [])
-        return [" ".join(map(str, call.args[0])) for call in run.call_args_list]
-
-    def test_tpde_goes_into_jaic_not_the_backend_library_of_a_lazy_build(self):
-        commands = self.commands("lazy", True)
-        self.assertTrue(any("-p jaic-cli --no-default-features --features lazy-llvm,tpde" in c for c in commands))
-        self.assertTrue(any("-p jaic-backend --no-default-features --features static" in c and "tpde" not in c for c in commands))
-
-    def test_tpde_goes_into_jaic_when_it_links_llvm(self):
-        self.assertTrue(any("-p jaic-cli --no-default-features --features static-llvm,tpde" in c for c in self.commands("static", True)))
-        self.assertTrue(any("-p jaic-cli --features tpde" in c for c in self.commands("dynamic", True)))
-
-    def test_without_llvm_there_is_no_tpde(self):
-        self.assertFalse(any("tpde" in c for c in self.commands("none", True)))
-        self.assertFalse(any("tpde" in c for c in self.commands("lazy", False)))
+    def args(self, llvm):
+        return mock.Mock(llvm=llvm, target="x86_64-unknown-linux-gnu", jobs=2)
 
     def test_a_lazy_build_also_builds_the_backend_library(self):
         with mock.patch.object(build_pgo, "run") as run:
@@ -189,11 +180,11 @@ class TrainingEvidenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             (work / "training" / "pgo").mkdir(parents=True)
-            (work / "training" / "pgo" / "summary.json").write_text("old")
-            (work / "merged.profdata").write_text("profile")
+            (work / "training" / "pgo" / "summary.json").write_text("old", encoding="utf-8")
+            (work / "merged.profdata").write_text("profile", encoding="utf-8")
             build_pgo.reset_training_evidence(work)
             self.assertFalse((work / "training").exists())
-            self.assertEqual((work / "merged.profdata").read_text(), "profile")
+            self.assertEqual((work / "merged.profdata").read_text(encoding="utf-8"), "profile")
             build_pgo.reset_training_evidence(work)
 
     def test_failed_step_retains_output_and_bounded_diagnostic(self):
@@ -207,7 +198,7 @@ class TrainingEvidenceTests(unittest.TestCase):
             self.assertEqual(result["status"], "failed")
             self.assertEqual(result["exit_code"], 1)
             self.assertEqual(result["command"], ["jaic", "-O0"])
-            self.assertIn("missing backend library", path.read_text())
+            self.assertIn("missing backend library", path.read_text(encoding="utf-8"))
             diagnostics = "\n".join(str(c.args[0]) for c in log.call_args_list)
             self.assertIn("missing backend library", diagnostics)
             self.assertLess(len(diagnostics), 17000)
@@ -225,6 +216,138 @@ class TrainingEvidenceTests(unittest.TestCase):
             build_pgo.fail_on(["sweep (check and run) (exit 1)"])
         self.assertIn("sweep (check and run) (exit 1)", str(stop.exception))
 
+    def test_training_sweeps_stop_at_the_first_missing_module(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            args = mock.Mock(jobs=2, step_timeout=30, verbose=False)
+            with mock.patch.object(build_pgo, "training_step", return_value={"status": "completed"}) as step, mock.patch.object(build_pgo, "lsp_session", return_value=(0, "session")):
+                build_pgo.train({"jaic": "jaic", "jailint": "jailint", "jailsp": "jailsp"}, args, {}, True, Path(tmp))
+        sweeps = [c.args[1] for c in step.call_args_list if c.args[0].startswith("sweep")]
+        self.assertEqual(len(sweeps), 3)
+        for command in sweeps:
+            self.assertIn("--stop-on-missing-module", command)
+
+    def test_training_runs_with_the_bindings_an_installation_ships_and_keeps_them_for_the_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = {"LLVM_SYS_231_PREFIX": "/static", "LLVM_PREFIX": "/sdk", "PATH": "p"}
+            commands = []
+
+            def run(cmd, env=None, **kw):
+                commands.append((list(map(str, cmd)), env))
+                if "--fill" in commands[-1][0]:
+                    made = filled_by(cmd) / "linux-x64"
+                    made.mkdir(parents=True)
+                    (made / "a.jai").write_text("made once", encoding="utf-8")
+
+            for program in ("i/jaic", "dist/jacket"):
+                (root / program).parent.mkdir()
+                (root / program).touch()
+            with mock.patch.object(build_pgo, "ROOT", root), mock.patch.object(build_pgo, "run", side_effect=run):
+                with build_pgo.shipped_bindings(root / "i/jaic", root / "dist/jacket", root / "work", env):
+                    self.assertTrue((root / "bindings/linux-x64").is_dir())
+            self.assertEqual(list((root / "bindings").glob("*")), [])
+            kept = root / "dist/bindings/linux-x64/a.jai"
+            self.assertEqual(kept.read_text(encoding="utf-8"), "made once")
+        generator, fill = commands
+        self.assertIn(str(root / "tools/bindings/build_generator.py"), generator[0])
+        self.assertIn(str(root / "i/jaic"), generator[0])
+        self.assertIn(str(root / "tools/ci/recipe_licences.py"), fill[0])
+        self.assertEqual(Path(fill[0][-1]).parent, root / "i")
+        self.assertEqual(Path(fill[0][-1]).stem, "jacket")
+        for _, used in commands:
+            self.assertEqual(used["LLVM_PREFIX"], "/sdk")
+            self.assertNotIn("LLVM_SYS_231_PREFIX", used)
+            # What the instrumented jaic does here is not training.
+            self.assertEqual(Path(used["LLVM_PROFILE_FILE"]).parent, root / "work/unused-profiles")
+        self.assertEqual(Path(fill[1]["JACKET_BINDGEN"]).parent, root / "work/generator")
+
+    def test_the_bindings_of_a_mac_archive_are_built_for_the_oldest_macos_it_runs_on(self):
+        for machine, oldest in (("arm64", "11.0"), ("x86_64", "10.12")):
+            with self.subTest(machine), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                for program in ("i/jaic", "dist/jacket"):
+                    (root / program).parent.mkdir()
+                    (root / program).touch()
+                used = []
+
+                def run(cmd, env=None, **kw):
+                    used.append(env.get("MACOSX_DEPLOYMENT_TARGET"))
+                    if "--fill" in cmd:
+                        filled_by(cmd).mkdir(parents=True)
+
+                with mock.patch.object(build_pgo, "ROOT", root), mock.patch.object(build_pgo, "run", side_effect=run), \
+                        mock.patch.object(build_pgo.sys, "platform", "darwin"), \
+                        mock.patch.object(build_pgo.platform, "machine", return_value=machine):
+                    with build_pgo.shipped_bindings(root / "i/jaic", root / "dist/jacket", root / "w", {}):
+                        pass
+                self.assertEqual(used, [oldest, oldest])
+
+    def test_a_failed_training_keeps_no_bindings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for program in ("i/jaic", "dist/jacket"):
+                (root / program).parent.mkdir()
+                (root / program).touch()
+
+            def fill(cmd, **kw):
+                if "--fill" in cmd:
+                    (filled_by(cmd) / "linux-x64").mkdir(parents=True)
+
+            with mock.patch.object(build_pgo, "ROOT", root), mock.patch.object(build_pgo, "run", side_effect=fill):
+                with self.assertRaises(SystemExit), build_pgo.shipped_bindings(root / "i/jaic", root / "dist/jacket", root / "w", {}):
+                    raise SystemExit("training failed")
+            self.assertEqual(list((root / "bindings").glob("*")), [])
+            self.assertFalse((root / "dist/bindings").exists())
+
+    def test_bindings_filled_elsewhere_serve_the_training_and_go_to_the_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "made/linux-x64").mkdir(parents=True)
+            (root / "dist").mkdir()
+            (root / "bindings/any").mkdir(parents=True)
+            (root / "bindings/any/a.jai").write_text("the repository's", encoding="utf-8")
+            with mock.patch.object(build_pgo, "ROOT", root), mock.patch.object(build_pgo, "run") as run:
+                with build_pgo.shipped_bindings("jaic", root / "dist/jacket", root / "w", {}, root / "made"):
+                    self.assertTrue((root / "bindings/linux-x64").is_dir())
+            # The repository's own folder is left alone, and the archive takes it from there.
+            self.assertEqual([p.name for p in (root / "bindings").iterdir()], ["any"])
+            self.assertTrue((root / "bindings/any/a.jai").is_file())
+            self.assertEqual([p.name for p in (root / "dist/bindings").iterdir()], ["linux-x64"])
+            run.assert_not_called()
+
+    def test_a_stride_thins_the_sweeps_and_the_linted_regressions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            (root / "tests/compiler/regressions").mkdir(parents=True)
+            (root / "benchmarks").mkdir()
+            for name in "edcba":
+                (root / f"tests/compiler/regressions/{name}.jai").touch()
+            args = mock.Mock(jobs=2, step_timeout=30, verbose=False)
+
+            def step(name, cmd, env, path, timeout, **kwargs):
+                return {"name": name, "command": list(map(str, cmd)), "status": "completed"}
+
+            with mock.patch.object(build_pgo, "ROOT", root), mock.patch.object(build_pgo, "training_step", side_effect=step), mock.patch.object(build_pgo, "lsp_session", return_value=(0, "session")):
+                build_pgo.train({"jaic": "jaic", "jailint": "jailint", "jailsp": "jailsp"}, args, {}, True, Path(tmp) / "report", 2)
+            steps = json.loads((Path(tmp) / "report/summary.json").read_text(encoding="utf-8"))["steps"]
+        for record in steps:
+            if record["name"].startswith("sweep"):
+                self.assertEqual(record["command"][record["command"].index("--every") + 1], "2")
+        linted = next(r["command"] for r in steps if r["name"] == "jailint examples and tests")
+        self.assertIn("examples", linted)
+        self.assertEqual([Path(p).stem for p in linted if p.endswith(".jai")], ["a", "c", "e"])
+
+    def test_bindings_already_in_the_checkout_are_not_overwritten(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "bindings/linux-x64").mkdir(parents=True)
+            with mock.patch.object(build_pgo, "ROOT", root), mock.patch.object(build_pgo, "run") as run:
+                with self.assertRaises(SystemExit) as stop, build_pgo.shipped_bindings("jaic", "jacket", root / "w", {}):
+                    pass
+            self.assertIn("remove it", str(stop.exception))
+            self.assertTrue((root / "bindings/linux-x64").is_dir())
+            run.assert_not_called()
+
     def test_lint_steps_expect_a_clean_exit_and_only_the_stdlib_subset(self):
         with tempfile.TemporaryDirectory() as tmp:
             args = mock.Mock(jobs=2, step_timeout=30, verbose=False)
@@ -234,7 +357,7 @@ class TrainingEvidenceTests(unittest.TestCase):
 
             with mock.patch.object(build_pgo, "training_step", side_effect=step) as run, mock.patch.object(build_pgo, "lsp_session", return_value=(0, "session")):
                 build_pgo.train({"jaic": "jaic", "jailint": "jailint", "jailsp": "jailsp"}, args, {}, False, Path(tmp))
-            report = json.loads((Path(tmp) / "summary.json").read_text())
+            report = json.loads((Path(tmp) / "summary.json").read_text(encoding="utf-8"))
         for call in run.call_args_list:
             self.assertNotIn("expected", call.kwargs)
         lint = [r for r in report["steps"] if r["name"].startswith("jailint")]
@@ -255,7 +378,7 @@ class TrainingEvidenceTests(unittest.TestCase):
                 result = build_pgo.training_step("native", ["jaic"], {}, path, 30)
             self.assertEqual(result["exit_code"], "timeout")
             self.assertEqual(result["status"], "failed")
-            self.assertEqual(path.read_text(), "partial output\n")
+            self.assertEqual(path.read_text(encoding="utf-8"), "partial output\n")
 
     def test_inventory_distinguishes_requested_modes_and_writes_summary(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -264,7 +387,7 @@ class TrainingEvidenceTests(unittest.TestCase):
                 return {"name": name, "command": list(map(str, cmd)), "exit_code": 0, "status": "completed"}
             with mock.patch.object(build_pgo, "training_step", side_effect=step), mock.patch.object(build_pgo, "lsp_session", return_value=(0, "session")):
                 problems = build_pgo.train({"jaic": "jaic", "jailint": "jailint", "jailsp": "jailsp"}, args, {}, True, Path(tmp))
-            report = json.loads((Path(tmp) / "summary.json").read_text())
+            report = json.loads((Path(tmp) / "summary.json").read_text(encoding="utf-8"))
         self.assertEqual(problems, [])
         commands = {r["name"]: r["command"] for r in report["steps"]}
         self.assertNotIn("--opt", commands["sweep (check and run)"])
@@ -279,7 +402,7 @@ class TrainingEvidenceTests(unittest.TestCase):
             result = build_pgo.training_step("failure", [build_pgo.sys.executable, "-c",
                 "import sys; print('native request'); print('backend unavailable', file=sys.stderr); sys.exit(7)"],
                 None, output, 30)
-            text = output.read_text()
+            text = output.read_text(encoding="utf-8")
         self.assertEqual(result["exit_code"], 7)
         self.assertEqual(result["status"], "failed")
         self.assertIn("native request", text)
@@ -294,7 +417,7 @@ class TrainingEvidenceTests(unittest.TestCase):
                         "status": "failed" if failed else "completed"}
             with mock.patch.object(build_pgo, "training_step", side_effect=step), mock.patch.object(build_pgo, "lsp_session", return_value=(0, "session")):
                 problems = build_pgo.train({"jaic": "jaic", "jailint": "jailint", "jailsp": "jailsp"}, args, {}, True, Path(tmp))
-            report = json.loads((Path(tmp) / "summary.json").read_text())
+            report = json.loads((Path(tmp) / "summary.json").read_text(encoding="utf-8"))
         self.assertEqual(problems, ["sweep (native -O2) (exit 1)"])
         self.assertEqual(report["problems"], problems)
 
@@ -304,7 +427,7 @@ class TrainingEvidenceTests(unittest.TestCase):
             with mock.patch.object(build_pgo, "training_step", side_effect=FileNotFoundError("missing jaic")):
                 with self.assertRaises(FileNotFoundError):
                     build_pgo.train({"jaic": "jaic", "jailint": "jailint", "jailsp": "jailsp"}, args, {}, True, Path(tmp))
-            report = json.loads((Path(tmp) / "summary.json").read_text())
+            report = json.loads((Path(tmp) / "summary.json").read_text(encoding="utf-8"))
         self.assertEqual(report["steps"][0]["status"], "aborted")
         self.assertIn("missing jaic", report["steps"][0]["error"])
         self.assertTrue(all(r["status"] == "not_started" for r in report["steps"][1:]))
@@ -313,7 +436,7 @@ class TrainingEvidenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             args = mock.Mock(jobs=2, step_timeout=30, verbose=False)
             def lsp(binary, env, output):
-                output.write_text("LSP protocol failed")
+                output.write_text("LSP protocol failed", encoding="utf-8")
                 return 1, "session"
             with mock.patch.object(build_pgo, "training_step", return_value={"status": "completed"}), mock.patch.object(build_pgo, "lsp_session", side_effect=lsp), mock.patch.object(build_pgo, "log") as log:
                 problems = build_pgo.train({"jaic": "jaic", "jailint": "jailint", "jailsp": "jailsp"}, args, {}, False, Path(tmp))

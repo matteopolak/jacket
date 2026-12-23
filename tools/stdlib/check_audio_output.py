@@ -15,6 +15,9 @@ import argparse
 import os
 from pathlib import Path
 import tempfile
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.process import run as toolkit_run
 from toolkit.repo import ROOT
 from repo_output import output_dir

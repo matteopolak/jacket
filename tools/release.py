@@ -85,7 +85,7 @@ class Shell:
         if self.dry_run:
             self.show(command, cwd)
             return subprocess.CompletedProcess(command, 0, "", "")
-        return subprocess.run(command, cwd=cwd, check=check, text=True, capture_output=capture, env=env)
+        return subprocess.run(command, cwd=cwd, check=check, text=True, capture_output=capture, env=env, encoding="utf-8")
 
     def note(self, message):
         print(("[dry run] " if self.dry_run else "") + message, flush=True)
@@ -99,7 +99,7 @@ def write_outputs(lines):
     """Append `key=value` lines to $GITHUB_OUTPUT, or print them without it."""
     path = env("GITHUB_OUTPUT")
     if path:
-        with open(path, "a") as out:
+        with open(path, "a", encoding="utf-8") as out:
             out.write("\n".join(lines) + "\n")
     print("\n".join(lines))
 
@@ -167,21 +167,23 @@ def step_notes(args, shell):
 # published
 
 def gh(*arguments):
-    return subprocess.run(["gh", *arguments], capture_output=True, text=True)
+    return subprocess.run(["gh", *arguments], capture_output=True, text=True, encoding="utf-8")
 
 
 def notice(title, message):
     print(f"::notice title={title}::{message}")
     summary = env("GITHUB_STEP_SUMMARY")
     if summary:
-        with open(summary, "a") as out:
+        with open(summary, "a", encoding="utf-8") as out:
             out.write(message + "\n")
 
 
 def formula_entries(template=ROOT / "packaging/homebrew/jacket.rb.tmpl"):
-    """The files and folders the formula template installs from the archive by name."""
-    lines = [line for line in template.read_text().splitlines() if line.strip().startswith("libexec.install")]
-    return [name for line in lines if "Dir[" not in line for name in re.findall(r'"([^"]+)"', line)]
+    """The files the formula template needs from the archive by name: those it installs and those it links in `bin/`."""
+    text = template.read_text(encoding="utf-8")
+    installed = [name for line in re.findall(r"^\s*prefix\.install (.+)$", text, re.M) for name in re.findall(r'"([^"]+)"', line)]
+    linked = [name for line in re.findall(r"^\s*bin\.install_symlink (.+)$", text, re.M) for name in re.findall(r'libexec/"([^"]+)"', line)]
+    return installed + linked
 
 
 def published_release(repo, platform=None, run=gh, scratch=None):
@@ -213,8 +215,8 @@ def published_release(repo, platform=None, run=gh, scratch=None):
         return False, None
     if platform is None:
         return True, None
-    # The formula is rendered from this checkout's template, so it can install a file or folder (such as
-    # `jacket` or `debugger`) that the latest release's archive does not ship yet.
+    # The formula is rendered from this checkout's template, so it can install or link a file (such as
+    # `jacket` or `LICENSE-EXCEPTION`) that the latest release's archive does not ship yet.
     archive = f"jacket-{platform}.tar.gz"
     directory = Path(scratch or tempfile.mkdtemp())
     download = run("release", "download", tag, "--repo", repo, "--pattern", archive, "--dir", str(directory))
@@ -228,7 +230,7 @@ def published_release(repo, platform=None, run=gh, scratch=None):
         return True, True
     notice(
         "Release older than the formula",
-        f"{repo} release {tag} has no {', '.join(missing)}, which the formula template installs, so the formula "
+        f"{repo} release {tag} has no {', '.join(missing)}, which the formula template needs, so the formula "
         "install and test are skipped until the next release.",
     )
     return True, False
@@ -259,7 +261,9 @@ def step_published(args, shell):
 def step_publish(args, shell):
     """Publish archives, VSIX, manifest and checksums from dist/; never deployment/diagnostic artifacts.
 
-    Writes `created=true` to $GITHUB_OUTPUT when this run created the release, so it is announced once.
+    A published release is left as it is and the step fails; a draft, which a run that failed while uploading
+    leaves, is completed. Writes `created=true` to $GITHUB_OUTPUT when this run published the release, so it is
+    announced once.
     """
     tag, repo = args.tag, args.repo
     title = f"Jacket {tag.removeprefix('v')}"
@@ -270,26 +274,27 @@ def step_publish(args, shell):
         if not shell.dry_run:
             raise SystemExit(f"no release distributions in {args.dist}")
         files = [str(args.dist / "*")]
-    view = ["gh", "release", "view", tag, "--repo", repo, "--json", "isImmutable"]
+    view = ["gh", "release", "view", tag, "--repo", repo, "--json", "isDraft"]
     upload = ["gh", "release", "upload", tag, *files, "--repo", repo, "--clobber"]
-    edit = ["gh", "release", "edit", tag, "--repo", repo, "--title", title, "--notes-file", str(args.notes)]
+    edit = ["gh", "release", "edit", tag, "--repo", repo, "--title", title, "--notes-file", str(args.notes), "--draft=false"]
     create = ["gh", "release", "create", tag, *files, "--repo", repo, "--title", title, "--notes-file", str(args.notes),
               "--latest" if current else "--latest=false", "--verify-tag"]
     if shell.dry_run:
         shell.show(view)
-        shell.note("if the release exists and is immutable: fail; if it exists: upload (below), then edit; if not found: create")
+        shell.note("if the release is published: fail; if it is a draft: upload (below), then publish it; if not found: create")
         shell.show(upload)
         shell.show(edit + (["--latest"] if current else []))
         shell.show(create)
         return
-    result = subprocess.run(view, capture_output=True, text=True)
+    result = subprocess.run(view, capture_output=True, text=True, encoding="utf-8")
     if result.returncode == 0:
-        if json.loads(result.stdout)["isImmutable"] is True:
-            print(f"GitHub release {tag} is immutable; its archives and checksums cannot be replaced safely.", file=sys.stderr)
+        # Homebrew, Scoop and the editor plugins pin the hashes of the archives published first.
+        if json.loads(result.stdout)["isDraft"] is not True:
+            print(f"GitHub release {tag} is published; its archives and checksums are never replaced. Release a new version.", file=sys.stderr)
             raise SystemExit(1)
         subprocess.run(upload, check=True)
         subprocess.run(edit + (["--latest"] if current else []), check=True)
-        write_outputs(["created=false"])
+        write_outputs(["created=true"])
     elif "release not found" in result.stderr.lower():
         subprocess.run(create, check=True)
         write_outputs(["created=true"])
@@ -387,14 +392,14 @@ def step_nvim_stamp(args, shell):
     if shell.dry_run:
         shell.note(f"would write {lua.relative_to(ROOT)} for {args.version}")
     else:
-        lua.write_text(stamped)
-        if f"return '{args.version}'\n" not in lua.read_text():
+        lua.write_text(stamped, encoding="utf-8")
+        if f"return '{args.version}'\n" not in lua.read_text(encoding="utf-8"):
             raise SystemExit(f"{lua} does not say {args.version}")
     if args.tag:
         shell.run(["gh", "release", "download", args.tag, "--repo", args.repo, "-p", "toolchain-manifest.json", "-D", "."],
                   cwd=ROOT / "editors/nvim")
         if not shell.dry_run:
-            print((ROOT / "editors/nvim/toolchain-manifest.json").read_text(), end="")
+            print((ROOT / "editors/nvim/toolchain-manifest.json").read_text(encoding="utf-8"), end="")
 
 
 def step_nvim_mirror(args, shell):
@@ -414,11 +419,11 @@ def step_nvim_mirror(args, shell):
     if shell.dry_run:
         shell.note(f"would write the deploy key to {key} (mode 600) and pin github.com's ed25519 host key to {GITHUB_HOST_KEY}")
     else:
-        key.write_text(deploy_key + "\n")
+        key.write_text(deploy_key + "\n", encoding="utf-8")
         key.chmod(0o600)
-        scan = subprocess.run(["ssh-keyscan", "-t", "ed25519", "github.com"], capture_output=True, text=True)
-        known.write_text(scan.stdout)
-        fingerprint = subprocess.run(["ssh-keygen", "-lf", str(known)], capture_output=True, text=True).stdout
+        scan = subprocess.run(["ssh-keyscan", "-t", "ed25519", "github.com"], capture_output=True, text=True, encoding="utf-8")
+        known.write_text(scan.stdout, encoding="utf-8")
+        fingerprint = subprocess.run(["ssh-keygen", "-lf", str(known)], capture_output=True, text=True, encoding="utf-8").stdout
         if GITHUB_HOST_KEY not in fingerprint:
             print("unexpected github.com host key")
             raise SystemExit(1)
@@ -448,8 +453,8 @@ def step_nvim_mirror(args, shell):
     if exists:
         git("fetch", "-q", "origin", f"refs/tags/{tag}:refs/tags/{tag}")
         tagged = subprocess.run(["git", "rev-parse", f"refs/tags/{tag}^{{commit}}"], cwd=mirror, env=git_env,
-                                capture_output=True, text=True).stdout.strip()
-        current = subprocess.run(["git", "rev-parse", "HEAD"], cwd=mirror, env=git_env, capture_output=True, text=True).stdout.strip()
+                                capture_output=True, text=True, encoding="utf-8").stdout.strip()
+        current = subprocess.run(["git", "rev-parse", "HEAD"], cwd=mirror, env=git_env, capture_output=True, text=True, encoding="utf-8").stdout.strip()
         if tagged != current:
             print(f"Mirror tag {tag} already points to different plugin content; publish a new editor_version instead of retagging.",
                   file=sys.stderr)

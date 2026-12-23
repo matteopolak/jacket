@@ -24,7 +24,7 @@ class SlotTests(unittest.TestCase):
 
     def spawn(self, *command):
         return subprocess.Popen([sys.executable, str(SCRIPT), "run", "--", *command], env=self.env, start_new_session=True,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8")
 
     def test_free_slot_is_taken_and_released(self):
         with build_slot.slot("a", 1, self.dir):
@@ -61,6 +61,7 @@ class SlotTests(unittest.TestCase):
         self.assertIn("sleep 30", err)
         self.assertIn("pid ", err)
 
+    @unittest.skipIf(sys.platform == "win32", "signals a POSIX process group")
     def test_interrupt_releases_the_slot(self):
         import signal
         holder = self.spawn("sleep", "30")
@@ -77,7 +78,7 @@ class SlotTests(unittest.TestCase):
     def test_nested_job_does_not_wait(self):
         inner = [sys.executable, str(SCRIPT), "run", "--", "echo", "inner"]
         done = subprocess.run([sys.executable, str(SCRIPT), "run", "--", *inner], env=self.env,
-                              capture_output=True, text=True, timeout=20)
+                              capture_output=True, text=True, timeout=20, encoding="utf-8")
         self.assertEqual(done.stdout.strip(), "inner")
 
     def test_a_job_that_must_not_wait_fails_while_every_slot_is_held(self):

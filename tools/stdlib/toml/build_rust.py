@@ -12,6 +12,9 @@ import os
 from pathlib import Path
 import subprocess
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.hashing import sha256_file
 from toolkit.repo import ROOT
 
@@ -37,7 +40,7 @@ def main():
     binary = target / 'release/examples' / ('toml-rust.exe' if os.name == 'nt' else 'toml-rust')
     report = dict(command=command, source_sha256=sources, binary_sha256=sha256_file(binary), rustc=subprocess.check_output(['rustc', '--version'], cwd=ROOT, text=True, encoding='utf-8').strip(), rustflags=os.environ.get('RUSTFLAGS', ''))
     args.receipt.parent.mkdir(parents=True, exist_ok=True)
-    args.receipt.write_text(json.dumps(report, indent=2) + '\n')
+    args.receipt.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
 
 
 if __name__ == '__main__':

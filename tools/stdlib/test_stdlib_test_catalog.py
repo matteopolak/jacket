@@ -37,6 +37,23 @@ class Directives(unittest.TestCase):
 
             self.assertEqual(catalog.directives(path), {"required_os": ["linux"]})
 
+    def test_the_cpus_of_an_only_line_hold_for_the_case(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            for line, cpus in (
+                ("// test: only(.X64, reason = \"`#asm`\")", ["x64"]),
+                ("// test: timeout(30) only(.LINUX,.X64,.ARM64)", ["x64", "arm64"]),
+                ("// test: only(.LINUX, reason = \"no .X64\")", []),
+                ("main :: () {}", []),
+            ):
+                path = self.write(Path(temporary), "a.jai", line + "\n")
+
+                self.assertEqual(catalog.required_cpus(path), cpus, line)
+
+        case = {"required_cpu": ["x64", "arm64"]}
+
+        self.assertIn("x64/arm64 CPU", catalog.unavailable_reason(case, "wasm-interp"))
+        self.assertIsNone(catalog.unavailable_reason(case, "native", "linux-arm64"))
+
     def test_a_comment_in_the_program_is_not_a_directive(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = self.write(

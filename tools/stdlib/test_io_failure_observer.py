@@ -36,17 +36,17 @@ class FailureObserverTests(unittest.TestCase):
             (root / "stdlib").mkdir()
             (root / "tools/stdlib").mkdir(parents=True)
             source = root / "stdlib/input.jai"
-            source.write_text("// digest-only unit input\n")
+            source.write_text("// digest-only unit input\n", encoding="utf-8")
             for name in ("io_stress.py", "io_failure_observer.py"):
-                (root / "tools/stdlib" / name).write_text("# digest-only unit input\n")
+                (root / "tools/stdlib" / name).write_text("# digest-only unit input\n", encoding="utf-8")
             compiler = root / "compiler-digest-input"
-            compiler.write_text("digest-only bytes; never executed")
+            compiler.write_text("digest-only bytes; never executed", encoding="utf-8")
             before = module.source_identity(root, compiler)
             self.assertEqual(before, module.source_identity(root, compiler))
             self.assertEqual(before["source_files"], 3)
-            (root / "stdlib/._metadata.jai").write_text("digest-only metadata sidecar")
+            (root / "stdlib/._metadata.jai").write_text("digest-only metadata sidecar", encoding="utf-8")
             self.assertEqual(before, module.source_identity(root, compiler))
-            source.write_text("// changed digest-only unit input\n")
+            source.write_text("// changed digest-only unit input\n", encoding="utf-8")
             after = module.source_identity(root, compiler)
             self.assertNotEqual(before["source_sha256"], after["source_sha256"])
             self.assertEqual(before["compiler_sha256"], after["compiler_sha256"])
@@ -101,7 +101,7 @@ class FailureObserverTests(unittest.TestCase):
                         "samples": module.deque(range(100), maxlen=module.HISTORY),
                     }
                 group.finish([6, 11])
-                receipt = json.loads((Path(scratch) / "receipt.json").read_text())
+                receipt = json.loads((Path(scratch) / "receipt.json").read_text(encoding="utf-8"))
                 copies = receipt["groups"][0]["copies"]
                 self.assertEqual(
                     [(row["copy"], row["role"], row["exit"]) for row in copies],
@@ -111,7 +111,7 @@ class FailureObserverTests(unittest.TestCase):
                 self.assertEqual(receipt["groups"][0]["failed_copies"], [6, 11])
                 with patch.object(module, "MAX_GROUPS", 1):
                     group.finish([6, 11])
-                receipt = json.loads((Path(scratch) / "receipt.json").read_text())
+                receipt = json.loads((Path(scratch) / "receipt.json").read_text(encoding="utf-8"))
                 self.assertEqual(len(receipt["groups"]), 1)
                 self.assertEqual(receipt["unretained_failed_groups"], 1)
             finally:
@@ -145,7 +145,7 @@ class FailureObserverTests(unittest.TestCase):
                 child.kill.assert_not_called()
                 launch.assert_called_once()
                 group.finish([6])
-                receipt = json.loads((Path(scratch) / "receipt.json").read_text())
+                receipt = json.loads((Path(scratch) / "receipt.json").read_text(encoding="utf-8"))
                 row = receipt["groups"][0]["copies"][0]
                 self.assertEqual(row["copy"], 6)
                 self.assertEqual(row["exit_phase"], "runtime_exit")
@@ -191,7 +191,7 @@ class FailureObserverTests(unittest.TestCase):
                         group.run(6, Path("original"), Path(scratch), 180)
                 launch.assert_called_once()
                 group.finish([6])
-                receipt = json.loads((Path(scratch) / "receipt.json").read_text())
+                receipt = json.loads((Path(scratch) / "receipt.json").read_text(encoding="utf-8"))
                 row = receipt["groups"][0]["copies"][0]
                 self.assertEqual(row["exit_phase"], "launch_error")
                 self.assertEqual(row["launch_errno"], 11)

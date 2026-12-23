@@ -6,6 +6,9 @@ from fractions import Fraction
 import os
 from pathlib import Path
 import subprocess
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT, cargo_target_dir
 from repo_output import output_dir
 
@@ -78,7 +81,7 @@ def main():
             env=env,
             capture_output=True,
             text=True,
-            timeout=900,
+            timeout=900, encoding="utf-8",
         )
         if result.returncode or result.stderr:
             raise RuntimeError(f"interpreter execution failed: {result}")
@@ -100,7 +103,7 @@ def main():
                 binary,
             ]
             compiled = subprocess.run(
-                command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=900
+                command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=900, encoding="utf-8"
             )
             if compiled.returncode or compiled.stdout or compiled.stderr:
                 raise RuntimeError(f"compile failed: {compiled}")
@@ -115,7 +118,7 @@ def main():
                 else [binary]
             )
             result = subprocess.run(
-                execute, cwd=ROOT, env=env, capture_output=True, text=True, timeout=900
+                execute, cwd=ROOT, env=env, capture_output=True, text=True, timeout=900, encoding="utf-8"
             )
             if result.returncode or result.stderr:
                 raise RuntimeError(f"execution failed: {result}")

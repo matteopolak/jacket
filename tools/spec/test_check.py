@@ -36,6 +36,22 @@ class CitationTests(unittest.TestCase):
         self.assertEqual(result.problems, [])
         self.assertEqual((result.rules, result.citations, result.cited_claims), (1, 2, {"a", "c"}))
 
+    def test_a_stored_page_is_checked_as_the_model_wrote_it(self):
+        page = "## Scope\n\nA `defer` runs at scope exit.[1][2]\n\n[1]: @jblow-stream-2019-06-12-compiler-debugging 0:10:15\n[2]: @hn-2015-10-08-jai-primer-10352876\n"
+        result = check.check_stored(page, CLAIMS)
+
+        self.assertEqual(result.problems, [])
+        self.assertEqual((result.rules, result.citations, result.cited_claims), (1, 2, {"a", "c"}))
+
+    def test_a_stored_page_with_a_wrong_place_or_numbering_fails(self):
+        wrong = "Runs at exit.[1]\n\n[1]: @jblow-stream-2019-06-12-compiler-debugging 0:10:31\n"
+        out_of_order = "Runs at exit.[2][1]\n\n[1]: @hn-2015-10-08-jai-primer-10352876\n[2]: @reddit-2016-01-02-defer-notes 17\n"
+        unused = "Runs at exit.[1]\n\n[1]: @hn-2015-10-08-jai-primer-10352876\n[2]: @reddit-2016-01-02-defer-notes 17\n"
+
+        self.assertTrue(any("not a claim" in p for p in check.check_stored(wrong, CLAIMS).problems))
+        self.assertTrue(any("comes before [1]" in p for p in check.check_stored(out_of_order, CLAIMS).problems))
+        self.assertTrue(any("never used" in p for p in check.check_stored(unused, CLAIMS).problems))
+
     def test_a_time_inside_the_span_is_accepted_and_outside_is_not(self):
         self.assertEqual(problems("Runs at exit. [@jblow-stream-2019-06-12-compiler-debugging, 0:10:00]\n"), [])
         self.assertEqual(problems("Runs at exit. [@jblow-stream-2019-06-12-compiler-debugging, 0:10:30]\n"), [])

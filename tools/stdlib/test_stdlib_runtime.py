@@ -16,7 +16,7 @@ class CatalogueTests(unittest.TestCase):
             root = Path(temporary)
             regression = root / "tests/compiler/regressions"
             regression.mkdir(parents=True)
-            (regression / "actual.jai").write_text("main :: () {}")
+            (regression / "actual.jai").write_text("main :: () {}", encoding="utf-8")
             (regression / "._actual.jai").write_bytes(b"\x00\x05\x16\x07")
             self.assertEqual(
                 {c["id"] for c in validated_entries(root)}, {"compiler/actual"}

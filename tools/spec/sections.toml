@@ -67,13 +67,6 @@ scope = "Running code at compile time: what can run, what it can touch and what 
 subject = ['compile[- ]time (code )?(execution|evaluation|function|procedure|call|program|value|result)', '^compile[- ]time$', 'running at compile time', 'compile-time and runtime', 'compile-time (check|dispatch|specializ|operations|metacode|template|text|serial)']
 
 [[section]]
-id = "or-operators"
-order = 53
-title = "or_else and or_return"
-scope = "The `or_else` and `or_return` macros for handling failure values."
-subject = ['or_else', 'or_return', 'or else', 'or return']
-
-[[section]]
 id = "backticks"
 order = 51
 title = "Backticks"
@@ -253,7 +246,7 @@ id = "procedure-types"
 order = 29
 title = "Procedure types and values"
 scope = "Procedure types, pointers and values."
-subject = ['(function|procedure) (types?|pointers?|values?|references?|header type|signatures?)', '^#type', '#type ']
+subject = ['(function|procedure) (types?|pointers?|values?|references?|header type|signatures?)', '^#type(?!_info)', '#type ']
 
 [[section]]
 id = "compile-time-procedures"
@@ -281,7 +274,7 @@ id = "procedures"
 order = 25
 title = "Procedures"
 scope = "Procedure declarations, types, calls, inlining and notes."
-subject = ['procedure', 'function', '\bcalls?\b', 'caller_location', '#caller', '^main$', '#type', '^inline$', 'program entry', 'entry point', '^inlin']
+subject = ['procedure', 'function', '\bcalls?\b', 'caller_location', '#caller', '^main$', '#type(?!_info)', '^inline$', 'program entry', 'entry point', '^inlin']
 
 [[section]]
 id = "directives-run"
@@ -407,7 +400,7 @@ id = "operators"
 order = 14
 title = "Operators and expressions"
 scope = "Operators, precedence and the conditional expression `ifx`."
-subject = ['operator', 'shift', 'bitwise', 'arithmetic', 'assignment', 'question mark', 'expression', 'comparison', 'precedence', 'parenthes', 'swizzl', 'non-checked', 'logical xor', '^(addition|division|equal|sum|round)$']
+subject = ['operator', 'shift', 'bitwise', 'arithmetic', 'assignment', 'question mark', 'expression', 'comparison', 'precedence', 'parenthes', 'swizzl', 'non-checked', 'logical xor', '^(addition|division|equal|sum|round)$', 'integer division', 'division', 'remainder', 'modulo']
 
 [[section]]
 id = "lexical"

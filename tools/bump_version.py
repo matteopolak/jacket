@@ -34,7 +34,7 @@ PATH_PACKAGE = re.compile(r'(\[\[package\]\]\nname = "[^"]+"\nversion = ")([^"]+
 
 
 def read(root, rel):
-    return (root / rel).read_text()
+    return (root / rel).read_text(encoding="utf-8")
 
 
 def lock_versions(text):
@@ -114,7 +114,7 @@ def bump(root, new, today=None):
     edits["CHANGELOG.md"] = bump_changelog(changelog, new, today)
     edits.update(bump_docs(root, old, new))
     for rel, text in edits.items():
-        (root / rel).write_text(text)
+        (root / rel).write_text(text, encoding="utf-8")
     generate_version_files.write(root)
     return old
 
@@ -123,7 +123,7 @@ def verify(root):
     """`cargo metadata --locked` fails when a lock file does not match its manifest."""
     for manifest in MANIFESTS:
         command = ["cargo", "metadata", "--locked", "--offline", "--format-version", "1", "--manifest-path", str(root / manifest)]
-        result = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        result = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8")
         if result.returncode:
             sys.stderr.write(result.stderr)
             raise SystemExit(f"{manifest}: its lock file does not match after the bump")

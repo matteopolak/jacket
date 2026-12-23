@@ -45,7 +45,7 @@ class BuildTests(unittest.TestCase):
     def test_citations_name_the_declaration_key_place_and_date(self):
         with tempfile.TemporaryDirectory() as d:
             keys_path = Path(d) / "keys.json"
-            keys_path.write_text(json.dumps({"https://github.com/o/r@c1": "o/r"}))
+            keys_path.write_text(json.dumps({"https://github.com/o/r@c1": "o/r"}), encoding="utf-8")
             selection = {("Math", "sqrt"): [cite("o/r", line=7), cite("o/t", commit="c2", via="token")]}
             pushed = {"https://github.com/o/r": (False, "2024-05-06T07:08:09Z"), "https://github.com/o/t": (True, "")}
             keys, cites = catalogue.build(selection, keys_path, lambda url: pushed[url])

@@ -15,13 +15,13 @@ import json
 import tarfile
 import zipfile
 
-from toolkit import download, llvm
+from toolkit import download, llvm, test_data
 from toolkit.lsp import FrameDecoder, FrameError, encode
 from toolkit.cli import add_jaic_argument, default_jaic
 from toolkit.hashing import sha256_bytes, sha256_file
 from toolkit.process import NEW_GROUP, output, run, run_expect, stop_tree
 from toolkit.host import brew_prefix, exe_name, host_cpu, host_os, require_tool
-from toolkit.repo import ROOT, cargo_binary, cargo_target_dir, cargo_target_dir_is_own, git_files, jaifmt_path, stdlib_env
+from toolkit.repo import ROOT, cargo_binary, cargo_target_dir, cargo_target_dir_is_own, git_files, jaifmt_path, library_reads, stdlib_env
 
 PY = sys.executable
 
@@ -68,10 +68,15 @@ class Repo(unittest.TestCase):
 
     def test_cargo_binary(self):
         with mock.patch.dict(os.environ, {"CARGO_TARGET_DIR": "/x/y"}):
+            os.environ.pop("CARGO_BUILD_TARGET", None)
             self.assertEqual(cargo_binary("jaic", "release"), Path("/x/y/release") / exe_name("jaic"))
             self.assertEqual(cargo_binary("jaic", triple="x86_64-pc-windows-msvc"),
                              Path("/x/y/x86_64-pc-windows-msvc/debug/jaic.exe"))
             self.assertEqual(cargo_binary("jaic", triple="aarch64-apple-darwin").name, "jaic")
+
+    def test_cargo_binary_follows_the_build_target(self):
+        with mock.patch.dict(os.environ, {"CARGO_TARGET_DIR": "/x/y", "CARGO_BUILD_TARGET": "x86_64-pc-windows-msvc"}):
+            self.assertEqual(cargo_binary("jaic", "release"), Path("/x/y/x86_64-pc-windows-msvc/release/jaic.exe"))
 
     def test_host_names(self):
         self.assertIn(host_os(), {"macos", "linux", "windows"})
@@ -97,13 +102,23 @@ class Repo(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-            (root / "a.rs").write_text("")
-            (root / "b.py").write_text("")
+            (root / "a.rs").write_text("", encoding="utf-8")
+            (root / "b.py").write_text("", encoding="utf-8")
             subprocess.run(["git", "add", "a.rs"], cwd=root, check=True)
             self.assertEqual(git_files(root=root), ["a.rs"])
             self.assertEqual(git_files("*.py", root=root), [])
             self.assertEqual(sorted(git_files(root=root, untracked=True)), ["a.rs", "b.py"])
             self.assertEqual(git_files("*.py", root=root, untracked=True), ["b.py"])
+
+
+class LibraryReads(unittest.TestCase):
+    def test_the_generated_bindings_beside_the_library_are_read_with_it(self):
+        # Without them a sandboxed compile finds no `Extensions/Bindings/<Name>`.
+        self.assertEqual(library_reads(ROOT / "stdlib"), [ROOT / "stdlib", ROOT / "bindings"])
+
+    def test_a_library_without_bindings_is_read_alone(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(library_reads(folder + "/stdlib"), [Path(folder) / "stdlib"])
 
 
 class RunTree(unittest.TestCase):
@@ -178,6 +193,20 @@ class RunExpect(unittest.TestCase):
                 cwd=tmp,
             )
             self.assertTrue(result.stdout.startswith("v "))
+
+
+class ConformanceFetch(unittest.TestCase):
+    def test_every_suite_can_be_imported_from_the_command_line(self):
+        script = ROOT / "tools/conformance/fetch.py"
+        code = (
+            "import importlib, runpy, sys\n"
+            f"sys.path[0] = {str(script.parent)!r}\n"
+            f"suites = runpy.run_path({str(script)!r})['SUITES']\n"
+            "for module, function in suites.values():\n"
+            "    assert callable(getattr(importlib.import_module(module), function)), module\n"
+        )
+        done = subprocess.run([sys.executable, "-B", "-c", code], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(done.returncode, 0, done.stderr)
 
 
 class PinnedDownloadTests(unittest.TestCase):
@@ -297,6 +326,14 @@ class Fetch(unittest.TestCase):
                 download.fetch("https://example.invalid/f")
         sleep.assert_not_called()
 
+    def test_a_host_that_cannot_be_reached_is_named(self):
+        import urllib.error
+
+        down = urllib.error.URLError("Name or service not known")
+        with mock.patch("urllib.request.urlopen", side_effect=down), mock.patch("time.sleep"):
+            with self.assertRaisesRegex(urllib.error.URLError, "cannot reach example.invalid .*/f: .*not known"):
+                download.fetch("https://example.invalid/f", attempts=2)
+
     def test_an_expired_signed_download_link_is_retried(self):
         import urllib.error
 
@@ -396,7 +433,7 @@ class Llvm(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tool = Path(tmp) / "bin" / exe_name("llvm-symbolizer")
             tool.parent.mkdir()
-            tool.write_text("")
+            tool.write_text("", encoding="utf-8")
             # Name a variable nothing sets, so the caller's own LLVM_SYS_*_PREFIX cannot win.
             env = {"LLVM_SYS_PREFIX_VAR": "LLVM_SYS_991_PREFIX", "LLVM_PREFIX": tmp}
             with mock.patch.dict(os.environ, env):
@@ -428,6 +465,36 @@ class LspFraming(unittest.TestCase):
         with self.assertRaises(FrameError):
             FrameDecoder().push(b'Content-Length: x\r\n\r\n{}')
 
+
+
+class RequirePython(unittest.TestCase):
+    def test_a_python_older_than_3_11_stops_with_what_to_install(self):
+        import toolkit
+
+        with self.assertRaises(SystemExit) as stopped:
+            toolkit.require_python((3, 10, 12))
+
+        message = str(stopped.exception)
+        self.assertIn("Python 3.11 or newer", message)
+        self.assertIn("3.10.12", message)
+        self.assertIn("install", message.lower())
+
+    def test_a_python_of_3_11_or_newer_passes(self):
+        import toolkit
+
+        toolkit.require_python((3, 11, 0))
+        toolkit.require_python((3, 14, 2))
+
+    def test_the_scripts_that_read_toml_import_toolkit_first(self):
+        # `import tomllib` on a Python without it fails before the hint could be shown.
+        for path in ROOT.joinpath("tools").rglob("*.py"):
+            lines = path.read_text(encoding="utf-8").splitlines()
+            if "import tomllib" not in lines or path.name == "dev.py":
+                continue
+            first = next(i for i, line in enumerate(lines) if line == "import tomllib")
+            earlier = "\n".join(lines[:first])
+            if "sys.path.insert(1" in "\n".join(lines):
+                self.assertRegex(earlier, r"(?m)^(from toolkit|import toolkit)", str(path.relative_to(ROOT)))
 
 
 class PinnedArchive(unittest.TestCase):
@@ -486,6 +553,21 @@ class PinnedArchive(unittest.TestCase):
             download.pinned_archive("https://example.invalid/p.tar.gz", sha256_bytes(data), "pkg-1", self.dest, cache=cache)
 
 
+class UnpackedEntry(unittest.TestCase):
+    def test_the_archives_top_folder_becomes_the_destination(self):
+        with tempfile.TemporaryDirectory() as folder:
+            packed = Path(folder) / "a.tar.gz"
+            with tarfile.open(packed, "w:gz") as tar:
+                member = tarfile.TarInfo("repo-abc/lib/one.txt")
+                member.size = 3
+                tar.addfile(member, io.BytesIO(b"one"))
+            destination = Path(folder) / "out" / "repo"
+            with mock.patch.object(test_data, "archive", lambda name: packed):
+                for _ in range(2):  # a second call replaces what the first left
+                    self.assertEqual(test_data.unpack("x", destination), destination)
+            self.assertEqual((destination / "lib" / "one.txt").read_bytes(), b"one")
+
+
 class RequireTool(unittest.TestCase):
     def test_a_missing_tool_names_itself_and_the_hint(self):
         with mock.patch("shutil.which", return_value=None):
@@ -539,7 +621,7 @@ class CommittedTestDataTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as folder:
             table = Path(folder) / "test-data.toml"
-            table.write_text('[x]\nfile = "tools/README.md"\nsha256 = "' + "0" * 64 + '"\nlicense = "MIT"\n')
+            table.write_text('[x]\nfile = "tools/README.md"\nsha256 = "' + "0" * 64 + '"\nlicense = "MIT"\n', encoding="utf-8")
             pins = test_data.entries(table)
             with mock.patch.object(test_data, "entries", lambda: pins), self.assertRaises(SystemExit) as stop:
                 test_data.archive("x")

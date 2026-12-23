@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Write the manifests of verified claim pairs and on-screen hits: `claims.jsonl` and `ocr.jsonl` in docs/sources/citations.
 
-    PYTHONPATH=tools python3 tools/sources/pair_manifest.py --sources "$JACKET_SOURCES" --dry-run
-    PYTHONPATH=tools python3 tools/sources/pair_manifest.py --sources "$JACKET_SOURCES"
-    PYTHONPATH=tools python3 tools/sources/generate_sources.py
+    python3 tools/sources/pair_manifest.py --sources "$JACKET_SOURCES" --dry-run
+    python3 tools/sources/pair_manifest.py --sources "$JACKET_SOURCES"
+    python3 tools/sources/generate_sources.py
 
 Input, in the sources folder:
 
@@ -35,6 +35,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from sources import citations as cs
 from sources import claims as claim_files
 from sources import declarations, media
@@ -68,7 +69,7 @@ def load_pairs(path: Path, verified: bool = True, flagged: set[str] = frozenset(
     kept only when its `keep` is true; otherwise a line without `keep` counts, and `keep: false` still does not.
     A line whose `id` is in `flagged`, or that fails its language check, never counts."""
     pairs, seen = [], set()
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
         try:
@@ -148,7 +149,7 @@ def run(rows: list[dict], pairs: list[tuple[str, str]], claims: list[dict], sour
     dates = {sid: entry["date"] for sid, entry in media.entries(claims, {}).items()}
     wanted = {media.source_id(claim) for _, claim, _ in found}
     keys_path = out / "media-keys.json"
-    existing = json.loads(keys_path.read_text()) if keys_path.exists() else {}
+    existing = json.loads(keys_path.read_text(encoding="utf-8")) if keys_path.exists() else {}
     if write:
         keys = media.catalogue(claims, sources, out, only=wanted)
     else:
@@ -191,7 +192,7 @@ def main() -> int:
         print(f"{missing[0]} does not exist", file=sys.stderr)
         return 1
     flags = args.sources / FLAGS
-    flagged = set(json.loads(flags.read_text())) if flags.exists() else set()
+    flagged = set(json.loads(flags.read_text(encoding="utf-8"))) if flags.exists() else set()
     pairs = list(dict.fromkeys(p for path in paths for p in load_pairs(path, verified=not args.unverified, flagged=flagged)))
     claims = claim_files.load_claims(args.sources / "claims", claim_files.load_dates(args.sources))
     summary = run(declarations.public_declarations(), pairs, claims, args.sources, args.out, write=not args.dry_run)

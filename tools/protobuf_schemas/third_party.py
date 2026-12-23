@@ -5,10 +5,8 @@ writes only to the variant's scratch folder), never directly.
 """
 from __future__ import annotations
 
-import json
 import re
 import subprocess
-import sys
 import time
 from pathlib import Path
 
@@ -17,7 +15,7 @@ import measure
 HERE = Path(__file__).resolve().parent
 JAI_PROTOBUF = HERE.parents[1] / "corpus" / "upstream" / "segcore--jai-protobuf"
 
-GEN_JP = """#import,dir "%LIB%";
+GEN_JP = """#import,dir %LIB%;
 #import "Basic";
 #import "File";
 
@@ -28,12 +26,12 @@ main :: () {
     start := current_time_monotonic();
     code, failed := generate_jai(..files, dirs);
     ms := to_float64_seconds(current_time_monotonic() - start) * 1000.0;
-    write_entire_file("%OUT%", code);
+    write_entire_file(%OUT%, code);
     print("gen_ms=% bytes=% failed=%\\n", ms, code.count, failed.count);
 }
 """
 
-PROG_JP = """#import,dir "%LIB%";
+PROG_JP = """#import,dir %LIB%;
 #import "Basic";
 
 gen :: () -> string {
@@ -53,7 +51,6 @@ main :: () {
 
 def sandboxed(arguments, scratch: Path, reads: list[Path]):
     """(wrap, env) for running untrusted code: reads limited to `reads` and the compiler's install."""
-    sys.path.insert(0, str(HERE.parent))
     from bench.sandbox import Sandbox, environment
     from bench.dialects import parse_compiler
     from bench.cmd_compile import install_reads
@@ -84,7 +81,7 @@ def closure(files: list[str], roots: list[Path]) -> list[str]:
         seen[name] = None
         for root in roots:
             if (root / name).exists():
-                todo += IMPORT.findall((root / name).read_text(errors="replace"))
+                todo += IMPORT.findall((root / name).read_text(errors="replace", encoding="utf-8"))
                 break
     return sorted(seen)
 
@@ -93,7 +90,7 @@ def run_boxed(wrap, command, lock, cwd, env, timeout=measure.TIMEOUT):
     with measure.heavy(lock):
         start = time.perf_counter()
         try:
-            done = subprocess.run(wrap(command), cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout)
+            done = subprocess.run(wrap(command), cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout, encoding="utf-8")
         except subprocess.TimeoutExpired:
             done = subprocess.CompletedProcess(command, 124, "", f"timeout after {timeout}s")
         return time.perf_counter() - start, done
@@ -144,17 +141,17 @@ def measure_jai_protobuf(variant: dict, arguments, cache: Path, work: Path) -> d
     dirs = [str(set_root), str(cache / "descriptor"), arguments.protobuf_src]
 
     def quote(items):
-        return ", ".join(json.dumps(i) for i in items)
+        return ", ".join(map(measure.jai_string, items))
 
     jp = work / "jp"
     jp.mkdir(parents=True, exist_ok=True)
     out = jp / "generated.jai"
-    (jp / "gen.jai").write_text(GEN_JP.replace("%LIB%", str(JAI_PROTOBUF)).replace("%FILES%", quote(files))
-                                .replace("%DIRS%", quote(dirs)).replace("%OUT%", str(out)))
+    (jp / "gen.jai").write_text(GEN_JP.replace("%LIB%", measure.jai_string(JAI_PROTOBUF)).replace("%FILES%", quote(files))
+                                .replace("%DIRS%", quote(dirs)).replace("%OUT%", measure.jai_string(out)), encoding="utf-8")
     # The library puts each package in a namespace struct, so the dotted proto name works as written.
     body = "\n".join(f"    value_{i}: {t};" for i, t in enumerate(variant["types"]))
-    (jp / "prog.jai").write_text(PROG_JP.replace("%LIB%", str(JAI_PROTOBUF)).replace("%FILES%", quote(files))
-                                 .replace("%DIRS%", quote(dirs)).replace("%BODY%", body))
+    (jp / "prog.jai").write_text(PROG_JP.replace("%LIB%", measure.jai_string(JAI_PROTOBUF)).replace("%FILES%", quote(files))
+                                 .replace("%DIRS%", quote(dirs)).replace("%BODY%", body), encoding="utf-8")
     wrap, env = sandboxed(arguments, jp, [JAI_PROTOBUF, set_root, cache / "descriptor", Path(arguments.protobuf_src)])
     jaic = arguments.jaic
     threads = ["-threads", str(arguments.threads)]
@@ -169,12 +166,12 @@ def measure_jai_protobuf(variant: dict, arguments, cache: Path, work: Path) -> d
     result["jp_failed_imports"] = int(match.group(3))
     wall, done = run_boxed(wrap, [jaic, *threads, "-check", str(jp / "prog.jai")], arguments.lock, jp, env)
     result["jp_check_s"] = round(wall, 2)
-    (jp / "check.log").write_text(done.stdout + done.stderr)
+    (jp / "check.log").write_text(done.stdout + done.stderr, encoding="utf-8")
     if done.returncode != 0:
         errors = [line.split("error[", 1)[1] for line in (done.stdout + done.stderr).splitlines() if "error[" in line]
         result["jp_error"] = "; ".join(dict.fromkeys(errors))[:400] or measure.tail(done, 6)
         return result
-    exe = jp / "prog"
+    exe = measure.executable(jp)
     wall, done = run_boxed(wrap, [jaic, *threads, "-O2", str(jp / "prog.jai"), "-exe", str(exe)], arguments.lock, jp, env)
     result["jp_o2_s"] = round(wall, 2)
     if done.returncode != 0 or not exe.exists():

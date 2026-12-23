@@ -19,6 +19,9 @@ class Discovery(unittest.TestCase):
         names = {folder.name for folder in run_tests.folders("test_bump_version.py")}
         self.assertEqual(names, {"tools"})
 
+    def test_a_pattern_that_matches_no_file_is_named(self):
+        self.assertEqual(run_tests.unmatched(["test_bump_version.py", "test_no_such_file.py"]), ["test_no_such_file.py"])
+
     def test_hand_run_scripts_do_not_match_the_test_pattern(self):
         self.assertFalse(list(run_tests.TOOLS.rglob("test_sdl3.py")))
         self.assertFalse(list(run_tests.TOOLS.rglob("test_webgpu_native.py")))
@@ -69,6 +72,17 @@ class Fixtures(unittest.TestCase):
                 fixtures.environment(self.folder(), ["test_*.py"])
 
 
+class Formatter(unittest.TestCase):
+    def test_the_jaifmt_builder_loads_with_only_tools_on_the_path(self):
+        import subprocess
+        import sys
+
+        done = subprocess.run([sys.executable, "-c", "import run_tests; run_tests.dev_script().ensure_jaifmt"],
+                              cwd=run_tests.TOOLS, capture_output=True, text=True, encoding="utf-8")
+
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+
 class Runs(unittest.TestCase):
     def run_folder(self, pattern, table=None, only=("ci",), timeout=None):
         with mock.patch.object(run_tests, "report"):
@@ -108,7 +122,7 @@ class Runs(unittest.TestCase):
     def test_a_failing_folder_is_reported_failed(self):
         with tempfile.TemporaryDirectory() as tmp:
             failing = Path(tmp) / "test_always_fails.py"
-            failing.write_text("import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.fail('boom')\n")
+            failing.write_text("import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.fail('boom')\n", encoding="utf-8")
             outcome = run_tests.run_task(Path(tmp), "test_always_fails.py", False, 60, run_tests.Fixtures({}), ["test_always_fails.py"], dict(os.environ))
         self.assertEqual(outcome.status, "failed")
         self.assertEqual(outcome.tests, 1)
@@ -117,7 +131,7 @@ class Runs(unittest.TestCase):
     def test_a_folder_over_its_timeout_is_reported_not_hung(self):
         with tempfile.TemporaryDirectory() as tmp:
             slow = Path(tmp) / "test_slow.py"
-            slow.write_text("import time, unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        time.sleep(60)\n")
+            slow.write_text("import time, unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        time.sleep(60)\n", encoding="utf-8")
             outcome = run_tests.run_task(Path(tmp), "test_slow.py", False, 1, run_tests.Fixtures({}), ["test_slow.py"], dict(os.environ))
         self.assertEqual(outcome.status, "timeout")
         self.assertIn("killed after 1 s", outcome.output)

@@ -39,7 +39,7 @@ class Haiku:
         message = ""
         for attempt in range(RETRIES):
             run = subprocess.run(command, input=user, capture_output=True, text=True, cwd=self.scratch,
-                                 timeout=TIMEOUT_S)
+                                 timeout=TIMEOUT_S, encoding="utf-8")
             try:
                 answer = json.loads(run.stdout)
             except ValueError:

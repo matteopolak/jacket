@@ -30,7 +30,7 @@ import tarfile
 from pathlib import Path, PurePosixPath
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir  # noqa: E402
 from toolkit.download import fetch  # noqa: E402
 from toolkit.test_data import source  # noqa: E402
@@ -44,7 +44,7 @@ def cache_root(argument: str | None) -> Path:
 
 
 def load_pins() -> dict:
-    return json.loads(PINS.read_text())
+    return json.loads(PINS.read_text(encoding="utf-8"))
 
 
 def selected(mount: dict, relative: str) -> str | None:
@@ -100,7 +100,7 @@ def missing_imports(root: Path) -> dict[str, list[str]]:
     """Imports no file in the set provides (other than the built-in `google/protobuf/*`)."""
     missing: dict[str, list[str]] = {}
     for path in root.rglob("*.proto"):
-        for name in IMPORT.findall(path.read_text(errors="replace")):
+        for name in IMPORT.findall(path.read_text(errors="replace", encoding="utf-8")):
             if name.startswith("google/protobuf/") or (root / name).exists():
                 continue
             missing.setdefault(name, []).append(path.relative_to(root).as_posix())

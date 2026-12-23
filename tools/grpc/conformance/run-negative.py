@@ -1,6 +1,6 @@
 """Run every negative HTTP/2 case against the pinned independent peer.
 
-Example: PYTHONPATH=tools python tools/grpc/conformance/run-negative.py --help
+Example: python tools/grpc/conformance/run-negative.py --help
 Supply prebuilt raw/generated clients and the pinned grpc source checkout.
 The caller must acquire the shared heavy-job gate before running this suite.
 """
@@ -12,6 +12,9 @@ import subprocess
 import time
 import traceback
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.sandbox import Sandbox, environment
 from toolkit.repo import ROOT as repo
 from toolkit.test_data import source
@@ -33,7 +36,7 @@ for name in ("upstream", "python", "raw-client", "typed-client", "scratch", "out
 args = parser.parse_args()
 args.upstream = args.upstream.resolve()
 head = subprocess.check_output(
-    ["git", "-C", str(args.upstream), "rev-parse", "HEAD"], text=True
+    ["git", "-C", str(args.upstream), "rev-parse", "HEAD"], text=True, encoding="utf-8"
 ).strip()
 if head != PIN:
     raise SystemExit("unexpected upstream revision: " + head)
@@ -68,7 +71,7 @@ for mode, client in clients.items():
         stop.unlink(missing_ok=True)
         prefix = args.output / (mode + "-" + case)
         code, peer_code, outcome, detail = None, None, "ERROR", ""
-        with prefix.with_suffix(".peer.log").open("w") as peerlog:
+        with prefix.with_suffix(".peer.log").open("w", encoding="utf-8") as peerlog:
             peer = subprocess.Popen(
                 sandbox.wrap(
                     [
@@ -96,13 +99,13 @@ for mode, client in clients.items():
                     if time.monotonic() > deadline:
                         raise TimeoutError("peer readiness")
                     time.sleep(0.02)
-                with prefix.with_suffix(".client.log").open("w") as log:
+                with prefix.with_suffix(".client.log").open("w", encoding="utf-8") as log:
                     try:
                         code = subprocess.run(
                             sandbox.wrap(
                                 [
                                     str(client),
-                                    "https://localhost:" + ready.read_text(),
+                                    "https://localhost:" + ready.read_text(encoding="utf-8"),
                                     case,
                                     str(certs / "ca.pem"),
                                 ]
@@ -151,7 +154,7 @@ for mode, client in clients.items():
                 },
                 indent=2,
             )
-            + "\n"
+            + "\n", encoding="utf-8"
         )
         print(mode, case, outcome, code, peer_code, flush=True)
 raise SystemExit(

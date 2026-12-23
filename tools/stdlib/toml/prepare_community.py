@@ -11,6 +11,9 @@ import io
 import json
 from pathlib import Path, PurePosixPath
 import tarfile
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from run import fetch
 
 HERE = Path(__file__).resolve().parent
@@ -21,7 +24,7 @@ def main():
     parser.add_argument('--archive', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
-    pin = json.loads((HERE / 'community-pin.json').read_text())
+    pin = json.loads((HERE / 'community-pin.json').read_text(encoding='utf-8'))
     args.archive.parent.mkdir(parents=True, exist_ok=True)
     data = fetch(args.archive, pin['archive_url'], pin['archive_sha256'])
     target = args.output.resolve() / 'toml-jai'

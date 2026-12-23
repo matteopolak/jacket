@@ -35,6 +35,7 @@ import time
 from threading import Thread
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from native_libs.http_native import ensure_native_libraries
 from check_io_burst_diagnostics import observe_process
 from io_failure_observer import FailureGroup, source_identity
@@ -71,7 +72,7 @@ def build(jaic, test, variant, out):
     command = [str(jaic), test.name, *VARIANTS[variant], "-exe", str(out)]
     try:
         result = subprocess.run(
-            command, cwd=test.parent, capture_output=True, text=True, timeout=1800
+            command, cwd=test.parent, capture_output=True, text=True, timeout=1800, encoding="utf-8"
         )
     except subprocess.TimeoutExpired:
         return "the build took longer than 30 minutes"
@@ -92,7 +93,7 @@ def observed_run(program, directory, timeout, report):
     }
 
     def save():
-        (report / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+        (report / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
 
     with subprocess.Popen(
         [str(program)],
@@ -100,7 +101,7 @@ def observed_run(program, directory, timeout, report):
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
-        errors="replace",
+        errors="replace", encoding="utf-8",
     ) as process:
         receipt["pid"] = process.pid
 
@@ -120,15 +121,15 @@ def observed_run(program, directory, timeout, report):
             receipt["supervisor_timeout"] = True
             process.kill()
             stdout, stderr = process.communicate()
-            (report / "program.stdout").write_text(stdout)
-            (report / "program.stderr").write_text(stderr)
+            (report / "program.stdout").write_text(stdout, encoding="utf-8")
+            (report / "program.stderr").write_text(stderr, encoding="utf-8")
             raise
         finally:
             observer.join()
             receipt["exit"] = process.returncode
             save()
-        (report / "program.stdout").write_text(stdout)
-        (report / "program.stderr").write_text(stderr)
+        (report / "program.stdout").write_text(stdout, encoding="utf-8")
+        (report / "program.stderr").write_text(stderr, encoding="utf-8")
         if "observer_error" in receipt:
             raise RuntimeError(
                 "required observation failed: " + receipt["observer_error"]
@@ -155,7 +156,7 @@ def run_copy(
                 capture_output=True,
                 text=True,
                 errors="replace",
-                timeout=timeout,
+                timeout=timeout, encoding="utf-8",
             )
     except subprocess.TimeoutExpired as error:
         output = error.stdout or b""
@@ -392,7 +393,7 @@ def main():
             directory.mkdir(parents=True, exist_ok=True)
             path = directory / "receipt.json"
             data = (
-                json.loads(path.read_text())
+                json.loads(path.read_text(encoding="utf-8"))
                 if path.exists()
                 else {"version": 1, "groups": []}
             )
@@ -401,7 +402,7 @@ def main():
                 "after": after,
                 "matches": failure_source == after,
             }
-            path.write_text(json.dumps(data, indent=2) + "\n")
+            path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
             if failure_source != after:
                 failures.append(
                     (

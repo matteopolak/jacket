@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Build the citation catalogue in docs/sources from what public projects use of the standard library.
 
-    PYTHONPATH=tools python3 tools/sources/catalogue.py \\
+    python3 tools/sources/catalogue.py \\
         --references refs --audit audit --sources "$JACKET_SOURCES"
 
   refs     the output of tools/corpus/stdlib_references.py (`references.jsonl`);
   audit    the output of tools/sources/text_audit.py (`stdlib-corpus.jsonl`, `vendored-repos.json`);
   sources  the folder with `inventory/inventory-repos.jsonl` (forks, last push) and `repos/github`.
 
-Repositories listed in `docs/sources/excluded-owners.tsv` (tools/sources/exclusions.py) and repositories that hold a
-`jacket.toml` are never cited.
+Repositories listed in `docs/sources/excluded-owners.tsv` and repositories that use jacket
+(tools/sources/exclusions.py) are never cited.
 
 Writes, in `--out` (default `docs/sources`):
 
@@ -31,6 +31,7 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from sources import citations as manifests
 from sources import declarations, exclusions, keys as source_keys, merge
 from toolkit.repo import ROOT
@@ -57,7 +58,7 @@ def render_code_md(keys: dict[str, str]) -> str:
 
 
 def load_jsonl(path: Path) -> list[dict]:
-    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
 def repository_info(sources: Path, root: Path):
@@ -67,7 +68,7 @@ def repository_info(sources: Path, root: Path):
     if inventory.exists():
         for row in load_jsonl(inventory):
             table[merge.normalize_url(row["url"])] = (bool(row["fork"]), row.get("pushed_at") or "")
-    for pin in json.loads((root / "corpus/upstreams.json").read_text())["projects"]:
+    for pin in json.loads((root / "corpus/upstreams.json").read_text(encoding="utf-8"))["projects"]:
         url = merge.normalize_url("https://github.com/" + pin["repository"])
         fork, pushed = table.get(url, (False, ""))
         table[url] = (fork, pushed or pin.get("latest_jai_change", ""))
@@ -81,7 +82,7 @@ def push_date(pushed: str) -> str:
 
 def build(selection: dict[tuple[str, str], list[merge.Cite]], keys_path: Path, info) -> tuple[dict[str, str], list[manifests.Cite]]:
     """The keys (existing ones kept) and the code citations of the manifest. `info(url)` is (is a fork, last push)."""
-    existing = json.loads(keys_path.read_text()) if keys_path.exists() else {}
+    existing = json.loads(keys_path.read_text(encoding="utf-8")) if keys_path.exists() else {}
     cites = [c for chosen in selection.values() for c in chosen]
     keys = assign_keys(existing, (source_id(c.url, c.commit) for c in cites))
     rows = [
@@ -92,7 +93,7 @@ def build(selection: dict[tuple[str, str], list[merge.Cite]], keys_path: Path, i
 
 
 def write_json(path: Path, data) -> None:
-    path.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
+    path.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def main() -> int:
@@ -104,10 +105,10 @@ def main() -> int:
     args = ap.parse_args()
     rows = declarations.public_declarations()
     universe = {(r["module"], r["symbol"]) for r in rows}
-    vendored = {merge.normalize_url(v["url"]) for v in json.loads((args.audit / "vendored-repos.json").read_text()).values()}
+    vendored = {merge.normalize_url(v["url"]) for v in json.loads((args.audit / "vendored-repos.json").read_text(encoding="utf-8")).values()}
     repos = args.sources / "repos/github"
-    toml = exclusions.with_jacket_toml(repos) if repos.exists() else []
-    vendored = exclusions.Exclusions(exclusions.load_owners(), vendored | {merge.normalize_url(u) for u in toml})
+    users = exclusions.using_jacket(repos) if repos.exists() else {}
+    vendored = exclusions.Exclusions(exclusions.load_owners() | users, vendored)
     info = repository_info(args.sources, ROOT)
     selection = merge.merge(
         universe,
@@ -121,7 +122,7 @@ def main() -> int:
     ordered = dict(sorted(keys.items(), key=lambda kv: kv[1]))
     write_json(args.out / "keys.json", ordered)
     manifests.write(args.out / "citations/code.jsonl", cites)
-    (args.out / "code.md").write_text(render_code_md(keys))
+    (args.out / "code.md").write_text(render_code_md(keys), encoding="utf-8")
     compiler = sum(1 for chosen in selection.values() if any(c.via == "compiler" for c in chosen))
     print(f"{len(universe)} public declarations, {len(selection)} cited ({compiler} with a compiler-resolved use, "
           f"{len(selection) - compiler} by the text audit only); {len(keys)} sources", file=sys.stderr)

@@ -11,8 +11,10 @@ import json
 from pathlib import Path
 import subprocess
 import sys
-import tomllib
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+import toolkit  # noqa: F401 (stops with an install hint on a Python without `tomllib`)
+import tomllib
 from bench.sandbox import Sandbox, environment
 from python_decoder import tagged
 
@@ -29,7 +31,7 @@ def main() -> int:
     parser.add_argument('--float-mode', choices=('default', 'shortest', 'scientific', 'scientific-compact'), default='default')
     args = parser.parse_args()
     if sys.platform not in ('darwin', 'linux'):
-        parser.error('community subprocess comparison requires the macOS/Linux bench Sandbox launcher')
+        parser.error('the community subprocess comparison runs only on macOS and Linux')
     data = sys.stdin.buffer.read()
     if args.encode:
         result = subprocess.run([str(args.own_adapter), 'encode'], input=data, capture_output=True, timeout=10)

@@ -6,7 +6,7 @@ reads them here:
     from toolkit.upstream import Manifest
 
     pin = Manifest().pin("lz4")          # {"repository": ..., "revision": ..., "archive": {...}, ...}
-    libraries = Manifest().libraries()   # {"SDL3": {"source": "sdl3", ...}, ...}
+    libraries = Manifest().libraries()   # {"lz4": {"source": "lz4", ...}, ...}
 
 A source entry holds everything about one upstream: `repository` and `revision`, the `archive` it is downloaded
 as (`url`, `sha256` and the folder it unpacks to, `root`) or the `files` it is read from with their hashes, the
@@ -75,7 +75,7 @@ class Manifest:
 
     def __init__(self, path: Path | None = None):
         self.path = path or MANIFEST
-        self.data = json.loads(self.path.read_text())
+        self.data = json.loads(self.path.read_text(encoding="utf-8"))
 
     def names(self) -> list[str]:
         return list(self.data["sources"])

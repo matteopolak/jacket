@@ -7,7 +7,7 @@ import unittest
 from toolkit.platforms import PLATFORMS, TRIPLES
 from toolkit.repo import ROOT
 
-SOURCE = (ROOT / "crates/jaic/src/target.rs").read_text()
+SOURCE = (ROOT / "crates/jaic/src/target.rs").read_text(encoding="utf-8")
 RUST_ARCH = {"x64": "x86_64", "arm64": "aarch64"}
 
 

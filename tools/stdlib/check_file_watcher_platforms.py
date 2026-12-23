@@ -8,6 +8,9 @@ from pathlib import Path
 import platform
 import subprocess
 import tempfile
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.hashing import sha256_file
 from toolkit.repo import ROOT, cargo_target_dir
 
@@ -93,7 +96,7 @@ def main():
         command = list(map(str, command))
         try:
             result = subprocess.run(
-                command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=180
+                command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=180, encoding="utf-8"
             )
             passed = result.returncode == 0 and (
                 expected_stdout is None or result.stdout == expected_stdout
@@ -109,7 +112,7 @@ def main():
         except (subprocess.TimeoutExpired, OSError) as error:
             row = dict(name=name, command=command, error=str(error), passed=False)
         rows.append(row)
-        (work / "commands.json").write_text(json.dumps(rows, indent=2) + "\n")
+        (work / "commands.json").write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
         print(name, "PASS" if row["passed"] else "FAIL", flush=True)
         return row["passed"]
 
@@ -238,7 +241,7 @@ def main():
         host=platform.system(),
         passed=not drift and all(r["passed"] for r in rows),
     )
-    (work / "summary.json").write_text(json.dumps(receipt, indent=2) + "\n")
+    (work / "summary.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print(work / "summary.json", flush=True)
     return 0 if receipt["passed"] else 1
 

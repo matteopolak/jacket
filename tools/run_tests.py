@@ -3,8 +3,8 @@
 
 tools/ has no __init__.py, so a plain `discover -s tools` never descends into the subfolders. Every folder, at
 any depth, holding a matching file is discovered on its own (unittest puts that folder on sys.path, so a test
-imports its siblings by bare name), with tools/ on PYTHONPATH so cross-folder imports are folder-qualified
-(`from toolkit.download import fetch`), exactly as they are when a script runs directly.
+imports its siblings by bare name), through tools/discover_tests.py so `tools/` is on the import path and cross-folder
+imports are folder-qualified (`from toolkit.download import fetch`), exactly as they are when a script runs directly.
 
     python3 tools/run_tests.py                                  # every test_*.py
     python3 tools/run_tests.py -p 'test_sdl*.py' -v             # only the matching files, verbosely
@@ -36,7 +36,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from toolkit.process import NEW_GROUP, kill_tree
-from toolkit.repo import jaifmt_path
+from toolkit.repo import dev_script, jaifmt_path
 
 TOOLS = Path(__file__).resolve().parent
 NO_TESTS_RAN = 5  # unittest's exit status when a folder has no file matching the pattern
@@ -60,9 +60,7 @@ def sdl_environment() -> dict[str, str]:
     result = subprocess.run(
         [sys.executable, str(prepare), "--scratch", scratch, "--cache", str(cache)],
         text=True,
-        capture_output=True,
-        # The script imports `toolkit` and its sibling modules from tools/, as the test workers do.
-        env={**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [str(TOOLS), os.environ.get("PYTHONPATH", "")]))},
+        capture_output=True, encoding="utf-8",
     )
     if result.returncode:
         raise FixtureError(
@@ -79,9 +77,7 @@ def formatter() -> dict[str, str]:
     if wanted.is_file():
         return {}
     try:
-        from dev.dev import ensure_jaifmt
-
-        ensure_jaifmt(str(os.cpu_count() or 1))
+        dev_script().ensure_jaifmt(str(os.cpu_count() or 1))
     except (Exception, SystemExit) as error:
         raise FixtureError(f"{wanted} is missing and could not be built ({error})") from error
     if not wanted.is_file():
@@ -208,7 +204,7 @@ def run_task(
             output=f"run_tests.py: {label(folder)} cannot run: {skip}\nFix that, or deselect the folder with `--skip {folder.name}`.\n",
         )
     limit = timeout or FOLDER_TIMEOUTS.get(folder.name, DEFAULT_TIMEOUT)
-    command = [sys.executable, "-m", "unittest", "discover", "-s", str(folder), "-p", pattern]
+    command = [sys.executable, str(TOOLS / "discover_tests.py"), "-s", str(folder), "-p", pattern]
     if verbose:
         command.append("-v")
     code, out, err = run_process(command, env, limit)
@@ -234,7 +230,6 @@ def run_all(
     skip: list[str] | None = None,
 ) -> list[Outcome]:
     base = dict(os.environ if base_env is None else base_env)
-    base["PYTHONPATH"] = os.pathsep.join(filter(None, [str(TOOLS), base.get("PYTHONPATH", "")]))
     fixtures = Fixtures(FIXTURES if table is None else table)
     plain = [split_path(given)[1] for given in patterns]
     tasks = []
@@ -270,6 +265,16 @@ def report(outcome: Outcome, verbose: bool) -> None:
     sys.stdout.flush()
 
 
+def unmatched(patterns: list[str]) -> list[str]:
+    """The `-p` patterns that name no test file at all, so a renamed file cannot go unrun unnoticed."""
+    found = []
+    for given in patterns:
+        directory, pattern = split_path(given)
+        if not any(directory is None or label(folder) == directory for folder in folders(pattern)):
+            found.append(given)
+    return found
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("folders", nargs="*", help="only these folders (as tools/<name>; default all)")
@@ -279,6 +284,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("-j", "--jobs", type=int, default=min(4, os.cpu_count() or 1), help="folders to run at once (default %(default)s)")
     parser.add_argument("--timeout", type=float, help="seconds before a folder's process is killed (default %d, longer for the slow folders)" % DEFAULT_TIMEOUT)
     args = parser.parse_args(argv)
+    missing = unmatched(args.pattern or [])
+    if missing:
+        print(f"tools/run_tests.py: no test file matches {', '.join(missing)}", file=sys.stderr)
+        return 1
     outcomes = run_all(args.pattern or ["test_*.py"], args.folders, args.jobs, args.verbose, args.timeout, skip=args.skip)
     total = sum(o.tests for o in outcomes)
     failed = [o.name for o in outcomes if o.status in ("failed", "timeout")]

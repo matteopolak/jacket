@@ -31,7 +31,7 @@ class FailureWiring(unittest.TestCase):
                 root = Path(scratch)
                 test = root / f"{test_stem}.jai"
                 test.write_text(
-                    "// metadata-only input; mocked build, never compiled\n"
+                    "// metadata-only input; mocked build, never compiled\n", encoding="utf-8"
                 )
                 groups = []
 
@@ -57,7 +57,7 @@ class FailureWiring(unittest.TestCase):
                         self.failed = copies
 
                 def build(compiler, source, variant, output):
-                    output.write_text("digest input only; never executed")
+                    output.write_text("digest input only; never executed", encoding="utf-8")
                     return None
 
                 with (
@@ -109,7 +109,7 @@ class FailureWiring(unittest.TestCase):
                 self.assertTrue(all(r[2].name == str(r[0]) for r in requests))
                 self.assertEqual(groups[0].failed, [] if failed_copy is None else [6])
                 self.assertTrue(
-                    json.loads((root / "report/receipt.json").read_text())[
+                    json.loads((root / "report/receipt.json").read_text(encoding="utf-8"))[
                         "source_guard"
                     ]["matches"]
                 )
@@ -118,7 +118,7 @@ class FailureWiring(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=assigned_scratch()) as scratch:
             root = Path(scratch)
             test = root / "backends.jai"
-            test.write_text("// metadata-only input\n")
+            test.write_text("// metadata-only input\n", encoding="utf-8")
             error_output = io.StringIO()
             with (
                 patch.object(stress.sys, "platform", "darwin"),

@@ -2,8 +2,8 @@
 """Write `specs.jsonl` and `specs.md`: the standard library declarations that a published header or format document
 defines under the same name.
 
-    PYTHONPATH=tools python3 tools/sources/specs.py --sdk "$(xcrun --show-sdk-path)"
-    PYTHONPATH=tools python3 tools/sources/specs.py --sdk "$(xcrun --show-sdk-path)" --check
+    python3 tools/sources/specs.py --sdk "$(xcrun --show-sdk-path)"
+    python3 tools/sources/specs.py --sdk "$(xcrun --show-sdk-path)" --check
 
 `docs/sources/specs.json` lists the specs. A key starts with `spec-`; each entry names the header or document, who
 publishes it, where to read it, and where it is found on a machine that has it:
@@ -32,6 +32,7 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from sources import citations as cs
 from sources import declarations
 from toolkit.repo import ROOT
@@ -75,18 +76,18 @@ def main() -> int:
     ap.add_argument("--sdk", type=Path, required=True)
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
-    config = json.loads(CONFIG.read_text())
+    config = json.loads(CONFIG.read_text(encoding="utf-8"))
     roots = {"sdk": args.sdk}
 
     def read(entry: dict) -> str:
-        return (roots[entry["root"]] / entry["file"]).read_text(errors="replace")
+        return (roots[entry["root"]] / entry["file"]).read_text(errors="replace", encoding="utf-8")
 
     cites = citations(config, declarations.public_declarations(), read)
     manifest = ROOT / "docs/sources/citations/specs.jsonl"
     catalogue = ROOT / "docs/sources/specs.md"
     text, md = cs.render(cites), render_md(config)
     if args.check:
-        stale = (not manifest.exists() or manifest.read_text() != text) or (not catalogue.exists() or catalogue.read_text() != md)
+        stale = (not manifest.exists() or manifest.read_text(encoding="utf-8") != text) or (not catalogue.exists() or catalogue.read_text(encoding="utf-8") != md)
         return 1 if stale else 0
     cs.write(manifest, cites)
     catalogue.write_text(md, encoding="utf-8")

@@ -14,9 +14,9 @@ class HookJaifmtTests(unittest.TestCase):
     def pick(self, stamp: str | None, installed: str = "/opt/bin/jaifmt") -> str | None:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "jaifmt"
-            out.write_text("")
+            out.write_text("", encoding="utf-8")
             if stamp is not None:
-                dev.jaifmt_stamp(out).write_text(stamp)
+                dev.jaifmt_stamp(out).write_text(stamp, encoding="utf-8")
             with patch.object(dev, "jaifmt_path", return_value=out), \
                     patch.object(dev, "hook_jaic", return_value=None), \
                     patch.object(dev, "hook_warn"), \
@@ -43,8 +43,8 @@ class MissingJaifmtTests(unittest.TestCase):
 
             def rebuild(_jaic, quiet=False):
                 if rebuilds:
-                    out.write_text("")
-                    dev.jaifmt_stamp(out).write_text(str(dev.ROOT))
+                    out.write_text("", encoding="utf-8")
+                    dev.jaifmt_stamp(out).write_text(str(dev.ROOT), encoding="utf-8")
                 return rebuilds
 
             err = io.StringIO()
@@ -92,7 +92,7 @@ class RebuildTests(unittest.TestCase):
 
     def fake_jaic(self, body: str) -> Path:
         path = self.dir / "jaic"
-        path.write_text("#!/bin/sh\n" + body)
+        path.write_text("#!/bin/sh\n" + body, encoding="utf-8")
         path.chmod(0o755)
         return path
 
@@ -116,10 +116,10 @@ class RebuildTests(unittest.TestCase):
         self.assertIn("cannot find the standard library", err)
 
     def test_the_hook_fails_instead_of_using_a_stale_jaifmt(self):
-        self.out.write_text("")
-        dev.jaifmt_stamp(self.out).write_text(str(dev.ROOT))
+        self.out.write_text("", encoding="utf-8")
+        dev.jaifmt_stamp(self.out).write_text(str(dev.ROOT), encoding="utf-8")
         old = self.dir / "jaic"
-        old.write_text("")
+        old.write_text("", encoding="utf-8")
         os.utime(self.out, (1, 1))
         hook = dev.Hook(self.dir)
         err = io.StringIO()

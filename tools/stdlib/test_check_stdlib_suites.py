@@ -32,7 +32,7 @@ class Driver(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             files = []
             path = Path(tmp) / "jaic"
-            path.write_text("")
+            path.write_text("", encoding="utf-8")
             files.append(str(path))
             argv = [
                 "check_stdlib_suites.py",

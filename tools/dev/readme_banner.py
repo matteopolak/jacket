@@ -4,14 +4,15 @@
 The wordmark is Lilita One (SIL Open Font License 1.1) converted to outlines
 and run through rough.js, so it matches the logo's double-stroke style and
 renders in <img> tags without any font. The logo is embedded unchanged. The
-wordmark is ink on light backgrounds and off-white on dark ones.
+wordmark is ink on light backgrounds and off-white on dark ones (a `<style>` block in the SVG). To change the look, edit
+`WORD`, `KERN`, `ROUGH` or the layout constants below and rerun. Do not edit banner.svg by hand.
 
 Rerun (needs Node, npm and network access; nothing shipped needs them):
 
     python3 -m venv /tmp/banner-venv && /tmp/banner-venv/bin/pip install fonttools
     curl -fsSLo /tmp/LilitaOne-Regular.ttf \
       https://raw.githubusercontent.com/google/fonts/main/ofl/lilitaone/LilitaOne-Regular.ttf
-    PYTHONPATH=tools /tmp/banner-venv/bin/python tools/dev/readme_banner.py /tmp/LilitaOne-Regular.ttf
+    /tmp/banner-venv/bin/python tools/dev/readme_banner.py /tmp/LilitaOne-Regular.ttf
 
 Tweak WORD, KERN, ROUGH or the layout constants below and rerun. The output is
 deterministic for a given seed.
@@ -27,6 +28,7 @@ from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 LOGO = ROOT / "docs/images/logo.svg"
@@ -78,11 +80,11 @@ def rough(paths):
         subprocess.run(["npm", "install", "--silent", "--no-audit", "--no-fund", "roughjs"], cwd=tmp, check=True)
         script = Path(__file__).with_name("readme_banner_rough.ts")
         shutil_copy = Path(tmp) / script.name
-        shutil_copy.write_text(script.read_text())
+        shutil_copy.write_text(script.read_text(encoding="utf-8"), encoding="utf-8")
         res = subprocess.run(
             ["node", str(shutil_copy)],
             cwd=tmp, check=True, capture_output=True, text=True,
-            input=json.dumps({"paths": paths, "options": ROUGH}),
+            input=json.dumps({"paths": paths, "options": ROUGH}), encoding="utf-8",
         )
     return json.loads(res.stdout)
 
@@ -93,7 +95,7 @@ def short(d):
 
 def main():
     drawn = rough(glyph_paths(sys.argv[1]))
-    logo = LOGO.read_text()
+    logo = LOGO.read_text(encoding="utf-8")
     vb = re.search(r'viewBox="([^"]+)"', logo).group(1)
     inner = re.search(r"</desc>\s*(.*)</svg>", logo, re.S).group(1).strip()
     fills = "".join(f'<path d="{short(d)}" fill-rule="evenodd"/>' for g in drawn for d in g["fill"])
@@ -107,7 +109,7 @@ def main():
 <g class="edge" fill="none" stroke-width="{ROUGH['strokeWidth']}" stroke-linecap="round" stroke-linejoin="round">{strokes}</g>
 </svg>
 """
-    OUT.write_text(svg)
+    OUT.write_text(svg, encoding="utf-8")
     print(f"{OUT} {len(svg)} bytes")
 
 

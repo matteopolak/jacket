@@ -1,17 +1,17 @@
-// The header links directly to the first configured guide, not to a guide-card index.
+// The header links to the book's first page.
 import assert from 'node:assert/strict';
 
-/** Return a direct guide URL from the header, e.g. `/reference/guides/testing`. */
-export function firstGuidePath(html: string) {
+/** Return the book's URL from the header, e.g. `/reference/learn`. */
+export function bookPath(html: string) {
   const nav = html.match(/<nav\b[^>]*class="site-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
   const href = [...(nav || '').matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>/g)]
     .map((match) => match[1])
-    .find((path) => /(?:^|\/)guides\/[^/]+/.test(path));
-  assert(href, 'No guide page in the site navigation');
+    .find((path) => /(?:^|\/)learn$/.test(path));
+  assert(href, 'No book in the site navigation');
   return href;
 }
 
-/** Check a page without leaving an unread body, e.g. `await pageStatus(base + 'guides/testing')`. */
+/** Check a page without leaving an unread body, e.g. `await pageStatus(base + 'learn/testing')`. */
 export async function pageStatus(url: string | URL) {
   return (await fetch(url, { method: 'HEAD' })).status;
 }

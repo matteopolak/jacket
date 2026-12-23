@@ -1,4 +1,4 @@
-# The published test data the tests fetch on demand (tools/toolkit/test_data.py; format in docs/maintainers/tools/test-data.md).
+# The published test data the tests fetch on demand (tools/toolkit/test_data.py; format in tools/toolkit/test_data.py).
 # One entry per source. A `repo` entry is pinned by `commit`; a `url` entry by `sha256`.
 
 [json-test-suite]
@@ -9,13 +9,13 @@ license = "MIT"
 
 [llhttp]
 repo = "nodejs/llhttp"
-commit = "69936dbc22922e596a05dfa912fc11d9a7af2136"
+commit = "063632a4857cc81e4501b1f00d7ab7a588c38031"
 path = "test"
 license = "MIT"
 
 [json-schema-test-suite]
 repo = "json-schema-org/JSON-Schema-Test-Suite"
-commit = "b529d5fbf5e200f4723c3a7f895ca1e8aeb07572"
+commit = "e2a68a15cd490750fd6b95e604e4054d7d978d1f"
 path = "tests"
 license = "MIT"
 
@@ -34,14 +34,14 @@ license = "BSD-3-Clause"
 
 [zlib]
 repo = "madler/zlib"
-commit = "51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf"
-tag = "v1.3.1"
+commit = "99623ef7097352da7993ba614161fd6a311e046e"
+tag = "v1.4"
 license = "Zlib"
 
 [xxhash]
 repo = "Cyan4973/xxHash"
-commit = "e626a72bc2321cd320e953a0ccf1584cad60f363"
-tag = "v0.8.3"
+commit = "c87183a77d67f7d37e3d2d1b7eaac5e7c695e4f0"
+tag = "v0.8.4"
 license = "BSD-2-Clause"
 
 [parse-number-fxx-test-data]
@@ -59,13 +59,13 @@ large_files = [
 
 [gltf-validator]
 repo = "KhronosGroup/glTF-Validator"
-commit = "602c54043ba66856b2e68c40fdf2bced975cdb8a"
+commit = "40a561dad1bfaee4f1adbcb3d0fb0718fdf6b200"
 license = "Apache-2.0"
 
 # The sample models are a 1.1 GB download; each asset has its own licence.
 [gltf-sample-assets]
 repo = "KhronosGroup/glTF-Sample-Assets"
-commit = "8f492390ddc7a2ae221a1369ef560589cf8c70fb"
+commit = "e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea"
 license = "per asset"
 
 # The font the tests that draw text use (`--needs test_font`); tools/conformance/font/fetch.py unpacks it.
@@ -99,40 +99,47 @@ url = "https://csrc.nist.gov/CSRC/media/Projects/Cryptographic-Algorithm-Validat
 sha256 = "929ef80b7b3418aca026643f6f248815913b60e01741a44bba9e118067f4c9b8"
 license = "US government work"
 
-[reveng-crc-catalogue]
-url = "https://reveng.sourceforge.io/crc-catalogue/all.htm"
-sha256 = "18b47f524998ae38890ed5f83d2feb17fa97a0130aff1df2b1af7e29ed269e5d"
-license = "none stated; parameters and check values only"
+# The MPEG-1 clip the pl_mpeg decode test reads (tools/conformance/pl_mpeg/fetch.py).
+[pl-mpeg-sample]
+url = "https://fate-suite.ffmpeg.org/mpeg1/full_pel.m1v"
+sha256 = "d502ebb19dc1bd4e8e994010187b2db84b9d946765d8049a2dba2c61d0c50c05"
+license = "none stated; test sample of the FFmpeg FATE suite"
+
+# The reveng CRC catalogue's entries (parameters and check values), as a Rust crate keeps them.
+[crc-catalog]
+repo = "akhilles/crc-catalog"
+commit = "68383903c9ed3441b436b8b32395774fadf6d14f"
+license = "MIT OR Apache-2.0"
 
 # PostgreSQL's source tarballs, for its regression, TAP and psql suites. Each major follows its own minor releases.
 [postgresql-15]
-url = "https://ftp.postgresql.org/pub/source/v15.19/postgresql-15.19.tar.bz2"
-sha256 = "e1a64a87a46b825b88c082e4518161a47aab53c45694964f8ba1df28f7859f89"
-version = "15.19"
+url = "https://ftp.postgresql.org/pub/source/v15.20/postgresql-15.20.tar.bz2"
+sha256 = "30e65cbbb771a39b553ed2df7e65622e65647aed55dbc19bd0fe853ff0a08442"
+version = "15.20"
 feed = "github-tags:postgres/postgres"
 tag_pattern = "REL_(15)_(\\d+)"
 license = "PostgreSQL"
 
 [postgresql-16]
-url = "https://ftp.postgresql.org/pub/source/v16.15/postgresql-16.15.tar.bz2"
-sha256 = "c1575341fa7bd40f5274ea465b34390f4dc64cdd0770af327005caaeb9f6b7ed"
-version = "16.15"
+url = "https://ftp.postgresql.org/pub/source/v16.16/postgresql-16.16.tar.bz2"
+sha256 = "9d5cd8633043b75740d5d59749c6b7365e6aeb53c47098b1a5e80bb18f87881a"
+version = "16.16"
 feed = "github-tags:postgres/postgres"
 tag_pattern = "REL_(16)_(\\d+)"
 license = "PostgreSQL"
 
 [postgresql-17]
-url = "https://ftp.postgresql.org/pub/source/v17.11/postgresql-17.11.tar.bz2"
-sha256 = "dd27f2b3c59e73ed14aa3324901242bf69a032a6347805f274e6260322d42979"
-version = "17.11"
+url = "https://ftp.postgresql.org/pub/source/v17.12/postgresql-17.12.tar.bz2"
+sha256 = "9cf136a703d8ee2f83465c43be4e9e8e7930c82b0bfba13be7e2537be769ac55"
+version = "17.12"
 feed = "github-tags:postgres/postgres"
 tag_pattern = "REL_(17)_(\\d+)"
 license = "PostgreSQL"
 
 [postgresql-18]
-url = "https://ftp.postgresql.org/pub/source/v18.6/postgresql-18.6.tar.bz2"
-sha256 = "555610c24d53e4316da5b7d3fc25c279d96856d5e0e23ee308c328c5fa881d9f"
-version = "18.6"
+url = "https://ftp.postgresql.org/pub/source/v18.7/postgresql-18.7.tar.bz2"
+sha256 = "441dfae4280cae3e0425e5f876f80559fb0731c140f1aae22b3e5a54d0411bfd"
+version = "18.7"
 feed = "github-tags:postgres/postgres"
 tag_pattern = "REL_(18)_(\\d+)"
 license = "PostgreSQL"
@@ -146,15 +153,16 @@ follow = false
 license = "PostgreSQL"
 
 [perl-ipc-run]
-url = "https://cpan.metacpan.org/authors/id/T/TO/TODDR/IPC-Run-20231003.0.tar.gz"
-sha256 = "eb25bbdf5913d291797ef1bfe998f15130b455d3ed02aacde6856f0b25e4fe57"
-version = "20231003.0"
+repo = "toddr/IPC-Run"
+commit = "ad56c3b5f5a211d32bbb8ac29f180d707ee58c1b"
+tag = "20231003.0"
+follow = false
 license = "Artistic-1.0-Perl OR GPL-1.0-or-later"
 
 [websockets]
-url = "https://files.pythonhosted.org/packages/fa/a8/5b41e0da817d64113292ab1f8247140aac61cbf6cfd085d6a0fa77f4984f/websockets-15.0.1-py3-none-any.whl"
-sha256 = "f7a866fbc1e97b5c617ee4116daaa09b722101d4a3c170c787450ba409f9736f"
-version = "15.0.1"
+url = "https://files.pythonhosted.org/packages/eb/27/9db924cb0dbf22eade78d98fbae77790f9bf6bc729e6ab29aef9d68e4156/websockets-17.4-py3-none-any.whl"
+sha256 = "c6bd2c9781915592b209160d0f017d4c7c82ad53075e6b0c24d2a89299e7f9e9"
+version = "17.4"
 feed = "pypi:websockets"
 license = "BSD-3-Clause"
 
@@ -181,7 +189,7 @@ license = "Unicode-3.0"
 
 [simdjson]
 repo = "simdjson/simdjson"
-commit = "f46c7b0dfd6dc76c6acbd40d6523c93d72808757"
+commit = "38f17a818d840d4659d145e3bbc116752f28b6cd"
 license = "Apache-2.0"
 
 [nativejson-benchmark]
@@ -329,10 +337,9 @@ follow = false
 license = "Apache-2.0"
 
 [jsoncpp]
-url = "https://github.com/open-source-parsers/jsoncpp/archive/refs/tags/1.9.6.tar.gz"
-sha256 = "f93b6dd7ce796b13d02c108bc9f79812245a82e577581c4c9aabe57075c90ea2"
-version = "1.9.6"
-root = "jsoncpp-1.9.6"
+repo = "open-source-parsers/jsoncpp"
+commit = "89e2973c754a9c02a49974d839779b151e95afd6"
+tag = "1.9.6"
 follow = false
 license = "MIT"
 
@@ -359,3 +366,78 @@ commit = "eb9577aae3515d14e6c5564f9aeb046d2e7c1124"
 tag = "v3.9.0"
 follow = false
 license = "Apache-2.0 WITH LLVM-exception"
+
+# The sources of the regex engines benchmarks/compare/regex/native/build.py builds for the comparison, at the release each
+# result table names. RE2 builds against the pinned `abseil-cpp` below.
+[re2]
+repo = "google/re2"
+commit = "927f5d53caf8111721e734cf24724686bb745f55"
+tag = "2025-11-05"
+follow = false
+license = "BSD-3-Clause"
+
+[pcre2]
+repo = "PCRE2Project/pcre2"
+commit = "f454e231fe5006dd7ff8f4693fd2b8eb94333429"
+tag = "pcre2-10.47"
+follow = false
+license = "BSD-3-Clause WITH PCRE2-exception"
+
+# Intel's Hyperscan builds for x86 only.
+[hyperscan]
+repo = "intel/hyperscan"
+commit = "bc3b191ab56055e8560c7cdc161c289c4d76e3d2"
+tag = "v5.4.2"
+follow = false
+license = "BSD-3-Clause"
+
+# The palettes of the bundled colour themes of Extensions/UI (tools/generators/gen_themes.py). The generated files
+# depend on the commits, so they move by hand with the generator.
+[catppuccin-palette]
+repo = "catppuccin/palette"
+commit = "07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd"
+license = "MIT"
+follow = false
+
+[dracula-vscode]
+repo = "dracula/visual-studio-code"
+commit = "b50e62e320906d5f57a8bf05fd6ddf23b890d6dd"
+license = "MIT"
+follow = false
+
+[nord]
+repo = "nordtheme/nord"
+commit = "1cef71605416a222e57225b544540ce0fcec18d4"
+license = "MIT"
+follow = false
+
+# The maintained successor of morhetz/gruvbox, which carries no license file.
+[gruvbox]
+repo = "gruvbox-community/gruvbox"
+commit = "180ad85971343df68be3422a5630fa84e45a9ab2"
+license = "MIT"
+follow = false
+
+[tokyo-night]
+repo = "tokyo-night/tokyo-night-vscode-theme"
+commit = "7c0f11eaef322f293621ca7befe462214b7ea468"
+license = "MIT"
+follow = false
+
+[one-dark]
+repo = "Binaryify/OneDark-Pro"
+commit = "c2f18e25bd971c25dbbdb15df153d5fefd62b5cf"
+license = "MIT"
+follow = false
+
+[solarized]
+repo = "altercation/solarized"
+commit = "62f656a02f93c5190a8753159e34b385588d5ff3"
+license = "MIT"
+follow = false
+
+# Arm's machine-readable A-profile instructions, the source of the arm64 encodings in jaic-isa (tools/generators/gen_a64_isa.py).
+[aarchmrs]
+url = "https://developer.arm.com/-/cdn-downloads/permalink/Exploration-Tools-OS-Machine-Readable-Data/AARCHMRS_BSD/AARCHMRS_OPENSOURCE_A_profile_FAT-2026-09.tar.gz"
+sha256 = "d5bf3f538663fb18be081ba8e9f08b188ed06f81dd19d4aa2da5b2795103a4ec"
+license = "BSD-3-Clause"

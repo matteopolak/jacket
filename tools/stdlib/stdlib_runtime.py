@@ -20,6 +20,9 @@ import subprocess
 import sys
 import tempfile
 import time
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from stdlib.stdlib_test_catalog import (
     validated_entries,
     unavailable_reason,
@@ -27,7 +30,6 @@ from stdlib.stdlib_test_catalog import (
 )
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from repo_output import host_platform
-from pathlib import Path
 from toolkit.cli import add_jaic_argument, utf8_output
 from toolkit.hashing import sha256_file
 from toolkit.repo import ROOT
@@ -110,7 +112,7 @@ def use_native_libs(plat):
     from native_libs import build_native_libs
 
     if build_native_libs.missing(plat):
-        extra = ["--platform", plat] if plat else []
+        extra = ["--missing", *(["--platform", plat] if plat else [])]
         subprocess.run(
             [sys.executable, str(ROOT / "tools/native_libs/build_native_libs.py"), *extra],
             check=True,
@@ -154,7 +156,7 @@ def describe_stuck_process(pid):
     lines = []
     try:
         for name in ("status", "wchan", "stat"):
-            text = Path(f"/proc/{pid}/{name}").read_text(errors="replace")
+            text = Path(f"/proc/{pid}/{name}").read_text(errors="replace", encoding="utf-8")
             if name == "status":
                 text = "".join(
                     line
@@ -164,7 +166,7 @@ def describe_stuck_process(pid):
             lines.append(f"{name}: {text.strip()[:400]}")
         for task in sorted(Path(f"/proc/{pid}/task").iterdir())[:8]:
             lines.append(
-                f"task {task.name}: wchan {(task / 'wchan').read_text().strip()} stat {(task / 'stat').read_text().split(')')[-1].split()[0]}"
+                f"task {task.name}: wchan {(task / 'wchan').read_text(encoding='utf-8').strip()} stat {(task / 'stat').read_text(encoding='utf-8').split(')')[-1].split()[0]}"
             )
     except OSError:
         return ""
@@ -404,7 +406,7 @@ def main():
     )
     ap.add_argument(
         "--backend",
-        choices=("", "llvm", "cranelift", "tpde", "direct"),
+        choices=("", "llvm", "direct"),
         default="",
         help="the code generator of the native builds (`-backend`; default: jaic's choice)",
     )
@@ -490,6 +492,9 @@ def main():
         results = []
         for mode in modes:
             if case.get("interpreter_only") and mode not in ("interp", "check"):
+                continue
+            # `-check` writes no outputs, so it cannot run a case about writing them.
+            if case.get("workspace_output") and mode == "check":
                 continue
             rejected = disabled_reason(case)
             # A cross-target check applies to the cases that could run on that target.
@@ -601,7 +606,7 @@ def main():
                     },
                     indent=2,
                 )
-                + "\n"
+                + "\n", encoding="utf-8"
             )
 
     write_report("running")

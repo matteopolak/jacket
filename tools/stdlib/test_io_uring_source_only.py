@@ -70,7 +70,7 @@ class IoUringSourceOnly(unittest.TestCase):
             ):
                 directory = Path(scratch)
                 compiler = directory / "digest-only-not-executable"
-                compiler.write_text("not executed; all compiler calls mocked")
+                compiler.write_text("not executed; all compiler calls mocked", encoding="utf-8")
                 report = directory / "report.json"
                 case = {
                     "id": "Extensions/Io_Uring/tests/dependency",
@@ -107,7 +107,7 @@ class IoUringSourceOnly(unittest.TestCase):
                 ):
                     status = runtime.main()
                 self.assertEqual(status, 0 if compiler_status == 0 else 1)
-                result = json.loads(report.read_text())
+                result = json.loads(report.read_text(encoding="utf-8"))
                 for mode in ("interp", "native"):
                     counts = result["counts"][mode]
                     self.assertEqual(

@@ -50,7 +50,7 @@ class DirectHandoverTests(unittest.TestCase):
                     {"id": "compile-only", "source": "c.jai"},
                 ]
             }
-            (root / "tests" / "corpus" / "manifest.json").write_text(json.dumps(manifest))
+            (root / "tests" / "corpus" / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
 
             cases = corpus_cases(root)
 

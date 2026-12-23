@@ -4,7 +4,7 @@ Build all three providers first, then run under the shared exclusive quiet gate.
 Each timed sample uses the same 271828-byte request and 314159-byte zero response,
 a reused channel, identical payload/status checks and a nanosecond client timer.
 Only recorded per-call elapsed time is scored; first calls are retained separately.
-Example: PYTHONPATH=tools python tools/grpc/conformance/compare-unary.py --help
+Example: python tools/grpc/conformance/compare-unary.py --help
 """
 
 import argparse
@@ -17,6 +17,9 @@ import statistics
 import subprocess
 import time
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.sandbox import Sandbox, environment
 from toolkit.repo import ROOT as repo
 
@@ -88,7 +91,7 @@ for repetition in range(args.repetitions):
             ]
         )
         prefix = args.output / (str(repetition) + "-" + name)
-        with prefix.with_suffix(".server.log").open("w") as log:
+        with prefix.with_suffix(".server.log").open("w", encoding="utf-8") as log:
             server = subprocess.Popen(
                 sandbox.wrap(command),
                 cwd=run,
@@ -104,8 +107,8 @@ for repetition in range(args.repetitions):
                     if time.monotonic() > deadline:
                         raise TimeoutError("server readiness")
                     time.sleep(0.02)
-                port = ready.read_text().strip().rsplit(":", 1)[-1]
-                with prefix.with_suffix(".client.log").open("w") as output:
+                port = ready.read_text(encoding="utf-8").strip().rsplit(":", 1)[-1]
+                with prefix.with_suffix(".client.log").open("w", encoding="utf-8") as output:
                     subprocess.run(
                         sandbox.wrap(
                             [
@@ -130,7 +133,7 @@ for repetition in range(args.repetitions):
                 server.wait(timeout=20)
         if server.returncode != 0:
             raise RuntimeError("server failed: " + str(server.returncode))
-        text = prefix.with_suffix(".client.log").read_text()
+        text = prefix.with_suffix(".client.log").read_text(encoding="utf-8")
         matches = re.findall(
             r"soak iteration: (\d+).* (succeeded|failed) elapsed_ns: (\d+)", text
         )
@@ -158,7 +161,7 @@ for repetition in range(args.repetitions):
             "tasks_per_second": len(values) * 1e9 / sum(values),
         }
         report["samples"].append(row)
-        (args.output / "results.json").write_text(json.dumps(report, indent=2) + "\n")
+        (args.output / "results.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         print(
             name,
             repetition,

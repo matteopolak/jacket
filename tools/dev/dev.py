@@ -7,7 +7,7 @@
     python3 tools/dev/dev.py editor
     python3 tools/dev/dev.py site-assets [--fix]
     python3 tools/dev/dev.py tools-scripts [--fix]
-    python3 tools/dev/dev.py repo-checks [style|paths|ci-sources|guide-files|format-free|stdlib-docs|stdlib-sources ...]
+    python3 tools/dev/dev.py repo-checks [style|paths|ci-sources|guide-files|format-free|tool-bootstrap|binaries|miri-skips|stdlib-docs|stdlib-sources ...]
     python3 tools/dev/dev.py precommit
     python3 tools/dev/dev.py hooks
     python3 tools/dev/dev.py nvim [--unit] [-j N]
@@ -16,7 +16,7 @@
     python3 tools/dev/dev.py test [--suite cargo|tools|all] [-p CRATE] [-j N] [filter...]
 
 The recipes in the Justfile are thin wrappers; this file holds the logic so that CI and a local
-shell run the same commands. Hooks run it on the system Python (3.9 on macOS), see docs/maintainers/tools/tools-layout.md.
+shell run the same commands. It needs Python 3.11 or newer (it reads TOML with `tomllib`).
 """
 from __future__ import annotations
 
@@ -31,11 +31,13 @@ import sys
 import tempfile
 import tomllib
 from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 import build_slot
 import check_rust_format
 import path_glob
 
-from toolkit import llvm
+from toolkit import llvm, rust as pinned_rust
 from toolkit.process import run as toolkit_run
 from toolkit.host import exe_name
 from toolkit.repo import ROOT, cargo_binary, cargo_target_dir, cargo_target_dir_is_own, jaifmt_path, stdlib_env
@@ -54,7 +56,9 @@ JAILINT_SOURCES = ["crates/jailint", "crates/jaic", "crates/jaic-syntax", "crate
 REPO_CHECKS = {"style": "check_source_style", "paths": "check_repo_paths", "ci-sources": "check_ci_sources",
                "stdlib-docs": "check_stdlib_docs", "stdlib-sources": "check_stdlib_sources", "changelog": "check_changelog", "guide-files": "check_guide_files",
                "test-sources": "check_test_sources",
-               "format-free": "check_format_free"}
+               "format-free": "check_format_free", "tool-bootstrap": "check_tool_bootstrap",
+               "foreign-declarations": "check_foreign_declarations", "binaries": "check_committed_binaries",
+               "miri-skips": "check_miri_skips"}
 # Checks that need `jaic` built (they build it when it is not): `repo-checks` runs them, the pre-commit hook does not.
 BUILT_REPO_CHECKS = {"stdlib-docs", "stdlib-sources"}
 
@@ -81,7 +85,7 @@ def tracked(files: list[str]) -> list[str]:
 
 def staged(lang: str) -> list[str]:
     out = subprocess.run(["sh", str(ROOT / "tools" / "dev" / "staged-files.sh"), lang],
-                         cwd=ROOT, capture_output=True, text=True, check=True).stdout
+                         cwd=ROOT, capture_output=True, text=True, check=True, encoding="utf-8").stdout
     return tracked([line for line in out.splitlines() if line])
 
 
@@ -143,7 +147,7 @@ def jaifmt_stamp(out: Path) -> Path:
 def built_elsewhere(out: Path) -> bool:
     """Was `out` built in a checkout other than this one? (False when it records no checkout.)"""
     stamp = jaifmt_stamp(out)
-    return stamp.is_file() and stamp.read_text().strip() != str(ROOT)
+    return stamp.is_file() and stamp.read_text(encoding="utf-8").strip() != str(ROOT)
 
 
 def stale_jaifmt(out: Path, jaic: Path) -> bool:
@@ -159,20 +163,23 @@ def rebuild_jaifmt(jaic: Path, quiet: bool = False) -> bool:
     cmd = [str(jaic), "jaifmt/main.jai", "-O2", "-exe", str(out)]
     # Use this checkout's stdlib: a jaic built from another worktree has that path built in.
     if quiet:
-        done = subprocess.run(cmd, cwd=ROOT, env=stdlib_env(), capture_output=True, text=True)
+        done = subprocess.run(cmd, cwd=ROOT, env=stdlib_env(), capture_output=True, text=True, encoding="utf-8")
         built = done.returncode == 0 and out.exists()
         if not built:
             sys.stderr.write(done.stdout + done.stderr)
     else:
         built = run(cmd, env=stdlib_env()) == 0
     if built:
-        jaifmt_stamp(out).write_text(str(ROOT))
+        jaifmt_stamp(out).write_text(str(ROOT), encoding="utf-8")
     return built
 
 
 def ensure_jaifmt(jobs: str) -> Path:
     """target/jaifmt, built by jaic as in CI; rebuilt when jaic or jaifmt's sources are newer."""
-    if cargo_build(["-p", "jaic-cli"], jobs):
+    # Inside a workspace test run (`built_jaifmt`), the run has built `jaic`, and a build for
+    # `jaic-cli` alone would replace it while other tests start it.
+    built = os.environ.get("JAIC_TEST_BINARIES_BUILT") and cargo_binary("jaic").is_file()
+    if not built and cargo_build(["-p", "jaic-cli"], jobs):
         sys.exit("could not build jaic")
     if not rebuild_jaifmt(cargo_binary("jaic")):
         sys.exit("could not build jaifmt")
@@ -203,8 +210,8 @@ def llvm_prefix() -> tuple[Path | None, str | None]:
         if not config:
             return None, f"LLVM {llvm.major_minor()} not found ({var} is not set and no llvm-config is on PATH): {help_text}"
     try:
-        version = subprocess.check_output([str(config), "--version"], text=True).strip()
-        prefix = Path(subprocess.check_output([str(config), "--prefix"], text=True).strip())
+        version = subprocess.check_output([str(config), "--version"], text=True, encoding="utf-8").strip()
+        prefix = Path(subprocess.check_output([str(config), "--prefix"], text=True, encoding="utf-8").strip())
     except (OSError, subprocess.CalledProcessError) as error:
         return None, f"{config} does not run ({error}): {help_text}"
     if not version.startswith(llvm.major_minor()):
@@ -227,10 +234,6 @@ def missing_dependencies(native: bool) -> list[str]:
     if absent:
         problems.append(f"{' and '.join(absent)} not found: the native libraries need a C and C++ compiler "
                         "(macOS: `xcode-select --install`; Debian/Ubuntu: `apt install build-essential`)")
-    from native_libs import build_native_libs
-    if "SDL3" in build_native_libs.missing() and not shutil.which("cmake"):
-        problems.append("`cmake` not found: SDL3 builds with CMake (`brew install cmake`, `apt install cmake`), "
-                        "or skip the native libraries with `just build --native=false`")
     clang = DEVELOPER_TOOLS / "clang-bindings"
     if (prefix and sys.platform != "win32" and stale(clang / "developer-tools-clang", clang / "main.c")
             and not os.environ.get("DEVELOPER_TOOLS_LLVM_PREFIX")
@@ -292,7 +295,10 @@ def cmd_docs(args) -> int:
         return 1
     if cargo_build(["--release", "-p", "jacket", "-p", "jaic-cli"], args.jobs):
         return 1
-    flags = ["--runtime", str(runtime)] if args.wasm else []
+    # The site's Spec section reads the pages this writes (`[doc.spec]` in jacket.toml).
+    if run([sys.executable, "tools/spec/build.py", "--out", "target/spec"]):
+        return 1
+    flags = ["--runtime", str(runtime)] if args.wasm else ["--no-playground"]
     if args.no_test_examples:
         flags.append("--no-test-examples")
     if run([str(cargo_binary("jacket", "release")), "doc", "--base-url", "/", "--out", str(site), *flags]):
@@ -372,12 +378,12 @@ def cmd_fmt(args) -> int:
         else:
             spacing = [str(ensure_spacing(args.jobs)), *check]
             if whole:
-                failed |= bool(run(["cargo", "fmt", "--all", *(["--", "--check"] if args.check else [])]))
+                failed |= bool(run(pinned_rust.cargo_fmt_command("--all", *(["--", "--check"] if args.check else []))))
                 # Modules that a macro declares are not followed by `cargo fmt`.
-                failed |= bool(run(["rustfmt", "--edition", "2024", *check, *check_rust_format.rust_sources(ROOT)]))
+                failed |= bool(run(pinned_rust.rustfmt_command("--edition", "2024", *check, *check_rust_format.rust_sources(ROOT))))
                 failed |= bool(run(spacing))
             else:
-                failed |= bool(run(["rustfmt", "--edition", "2024", *check, *rust]))
+                failed |= bool(run(pinned_rust.rustfmt_command("--edition", "2024", *check, *rust)))
                 failed |= bool(run([*spacing, *rust]))
     return int(failed)
 
@@ -409,7 +415,7 @@ def editor_skip_reason() -> str | None:
     node = shutil.which("node")
     if node is None:
         return "node not found: skipping the VS Code grammar checks (CI runs them)"
-    version = subprocess.run([node, "--version"], capture_output=True, text=True).stdout.strip()
+    version = subprocess.run([node, "--version"], capture_output=True, text=True, encoding="utf-8").stdout.strip()
     try:
         major = int(version.lstrip("v").split(".")[0])
     except ValueError:
@@ -433,7 +439,24 @@ def cmd_editor(args) -> int:
 
 
 def cmd_site_assets(args) -> int:
-    """Lint, type-check and format-check the doc site's JS and CSS (needs pnpm); --fix formats them."""
+    """Lint, type-check and format-check the doc site's JS and CSS (needs pnpm); --fix formats them.
+
+    The site is the JavaScript and CSS in crates/jacket/src/doc/site/assets. The tools live in
+    crates/jacket/src/doc/site-tools/, beside `site/`, because crates/jacket/build.rs embeds every file under site/ and
+    a shipped jacket never needs Node. `pnpm run lint` runs oxlint (correctness and suspicious rules, no warnings), tsc
+    (`checkJs`, strict; the files listed in site-tools/tsconfig.json and tsconfig.worker.json), stylelint
+    (stylelint-config-standard) and an oxfmt format check. CI runs it in the `checks` job.
+
+    - What the scripts put on `window` for each other and the shared shapes are declared in site-tools/globals.d.ts.
+      Prefer a typedef or a narrowing check to a cast; do not add `@ts-ignore`.
+    - oxlint's `unicorn/require-post-message-target-origin` is off because `Worker.postMessage` has no target origin;
+      stylelint's `property-no-vendor-prefix` ignores `appearance`, `backdrop-filter` and `mask-image`.
+    - `no-descending-specificity` is on: among selectors ending in the same element or class, a later one may not be
+      less specific than an earlier one, so put a rule after the more general rules for the same target.
+    - Dependencies are exact `devDependencies`, with `minimumReleaseAge` (14 days) in pnpm-workspace.yaml and
+      `pnpm install --frozen-lockfile --ignore-scripts` in CI. `editors/vscode/scripts/check-dependency-age.ts --dir <folder>`
+      checks a lockfile. To update a pin, edit package.json and run `pnpm install` once to refresh pnpm-lock.yaml.
+    """
     tools = ROOT / "crates" / "jacket" / "src" / "doc" / "site-tools"
     pnpm = shutil.which("pnpm")
     if pnpm is None:
@@ -448,7 +471,19 @@ def cmd_site_assets(args) -> int:
 
 
 def cmd_tools_scripts(args) -> int:
-    """Lint, type-check and format-check the TypeScript scripts under tools/ (needs pnpm); --fix formats them."""
+    """Lint, type-check and format-check the TypeScript scripts under tools/ (needs pnpm); --fix formats them.
+
+    The Node scripts under tools/ (WASI runners, browser and playground checks, doc-site probes, the WebGPU host
+    test) are TypeScript that `node` runs directly; nothing is built or shipped. `pnpm run lint` runs oxlint, `tsc
+    --noEmit` (strict) and an oxfmt format check of `**/*.ts`. CI runs it in the `checks` job. Tests:
+    `node --test tools/browser/test_*.ts tools/dev/test_*.ts tools/bindings/test_webgpu_host.ts`.
+
+    - Erasable syntax only: no `enum`, `namespace`, constructor parameter properties or `import x = require`
+      (tsconfig.json enforces it). Relative imports name the `.ts` file; type-only imports use `import type`.
+    - The shipped JavaScript (crates/jai-wasm/js/*, the doc engine) is read as plain JS and its shapes are described once
+      in tools/browser/play_types.ts. Use `unknown` and narrow at JSON boundaries instead of `any`.
+    - Dependencies are pinned as for site-assets; `pnpm run check-ages` checks the lockfile.
+    """
     tools = ROOT / "tools"
     pnpm = shutil.which("pnpm")
     if pnpm is None:
@@ -469,7 +504,7 @@ def cmd_nvim(args) -> int:
         print("nvim not found: the Neovim plugin tests need nvim 0.11 or newer. Install it "
               "(`brew install neovim`, or the release `nvim` in .github/pins.json) and put it on PATH.", file=sys.stderr)
         return 1
-    banner = subprocess.run([nvim, "--version"], capture_output=True, text=True).stdout.splitlines()
+    banner = subprocess.run([nvim, "--version"], capture_output=True, text=True, encoding="utf-8").stdout.splitlines()
     found = re.match(r"NVIM v(\d+)\.(\d+)", banner[0]) if banner else None
     if found is None or (int(found.group(1)), int(found.group(2))) < (0, 11):
         print(f"{banner[0] if banner else 'nvim'} is not nvim 0.11 or newer, which the Neovim plugin tests need. "
@@ -477,7 +512,7 @@ def cmd_nvim(args) -> int:
         return 1
     env = {k: v for k, v in os.environ.items() if k != "JAILSP"}
     if "MINI_TEST_DIR" not in env:
-        fetched = subprocess.run([sys.executable, str(ROOT / "tools" / "dev" / "fetch_mini_test.py")], capture_output=True, text=True)
+        fetched = subprocess.run([sys.executable, str(ROOT / "tools" / "dev" / "fetch_mini_test.py")], capture_output=True, text=True, encoding="utf-8")
         if fetched.returncode:
             print(fetched.stderr, file=sys.stderr)
             return 1
@@ -498,7 +533,7 @@ def cmd_emacs(args) -> int:
         print("emacs not found: the Emacs package tests need Emacs 29 or newer. Install it "
               "(`brew install --cask emacs-app`, or `apt install emacs-nox`) and put it on PATH.", file=sys.stderr)
         return 1
-    version = subprocess.run([emacs, "--batch", "--eval", "(princ emacs-version)"], capture_output=True, text=True).stdout.strip()
+    version = subprocess.run([emacs, "--batch", "--eval", "(princ emacs-version)"], capture_output=True, text=True, encoding="utf-8").stdout.strip()
     found = re.match(r"(\d+)\.(\d+)", version)
     if found is None or int(found.group(1)) < 29:
         print(f"Emacs {version or '?'} is not Emacs 29 or newer, which the Emacs package tests need (Eglot ships with 29).", file=sys.stderr)
@@ -580,7 +615,7 @@ def cmd_vscode_try(args) -> int:
     settings = vscode_settings(bin_dir, jaifmt, sys.platform)
     user = scratch / "user" / "User"
     user.mkdir(parents=True)
-    (user / "settings.json").write_text(json.dumps(settings, indent=2) + "\n")
+    (user / "settings.json").write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
     print(f"+ code {workspace} (profile in {scratch})", file=sys.stderr, flush=True)
     return subprocess.run([code, "--new-window", "--user-data-dir", str(scratch / "user"),
                            "--extensions-dir", str(scratch / "extensions"),
@@ -612,8 +647,11 @@ def cmd_test(args) -> int:
         # nextest filterset, applied on top of the profile's default filter).
         part = ["--partition", args.partition] if args.partition else []
         filterset = ["-E", args.expr] if args.expr else []
+        # nextest builds every binary of the workspace before the first test starts. A test that built one
+        # again for its package alone would replace the file under the other tests.
+        built = {**os.environ, "JAIC_TEST_BINARIES_BUILT": "1"} if scope == ["--workspace"] else None
         failed |= bool(run(["cargo", "nextest", "run", "--profile", "ci", "-j", args.jobs, "--locked", "--no-fail-fast",
-                            *profile, *part, *filterset, *scope, *args.filter]))
+                            *profile, *part, *filterset, *scope, *args.filter], env=built))
         # nextest does not run doctests; the first partition runs them.
         if not args.partition or args.partition.split(":")[-1].startswith("1/"):
             failed |= bool(run(["cargo", "test", "--doc", "-j", args.jobs, "--locked", *scope]))
@@ -627,7 +665,7 @@ def run_captured(cmd: list[str], cwd: Path = ROOT, stdin: str | None = None,
     """Run `cmd`, returning its exit status and its output (stdout and stderr together). A command still running
     after `timeout` seconds is killed and reports status 124."""
     try:
-        done = subprocess.run(cmd, cwd=cwd, input=stdin, capture_output=True, text=True, env=env, timeout=timeout)
+        done = subprocess.run(cmd, cwd=cwd, input=stdin, capture_output=True, text=True, env=env, timeout=timeout, encoding="utf-8")
     except OSError as error:
         return 127, f"{cmd[0]}: {error}\n"
     except subprocess.TimeoutExpired:
@@ -821,7 +859,7 @@ def hook_jaifmt(hook: Hook) -> str | None:
                      "JACKET_JAIFMT to this checkout's jaifmt")
         return None
     if built_elsewhere(out):
-        hook.missing("jaifmt", f"{out} was built from another checkout ({jaifmt_stamp(out).read_text().strip()}): "
+        hook.missing("jaifmt", f"{out} was built from another checkout ({jaifmt_stamp(out).read_text(encoding="utf-8").strip()}): "
                      "rebuild it with `python3 tools/dev/dev.py ensure-jaifmt`")
         return None
     return str(out)
@@ -878,12 +916,25 @@ def negative_fixture(path: str) -> bool:
     """
     if "/tests/compile_fail/" in f"/{path}":
         return True
-    for line in (ROOT / path).read_text(errors="replace").splitlines():
+    for line in (ROOT / path).read_text(errors="replace", encoding="utf-8").splitlines():
         if line.strip() and not line.startswith("//"):
             return False
         if NEGATIVE_NOTE.match(line):
             return True
     return False
+
+
+def format_ignored(config: Path, path: str) -> bool:
+    """Whether the `[format] ignore` of `config` (a jacket.toml) leaves `path` unformatted. jaifmt takes the settings
+    of the jacket.toml nearest a file, so one inside a project of its own (a book example) would miss the root's list.
+
+    >>> format_ignored(ROOT / "jacket.toml", "tests/lint/double_free/bad.fixed.jai")
+    True
+    """
+    if not config.is_file():
+        return False
+    fmt = tomllib.loads(config.read_text(encoding="utf-8")).get("format", {})
+    return any(path_glob.matches(pattern, path) for pattern in fmt.get("ignore", []))
 
 
 def lint_excluded(config: Path, path: str) -> bool:
@@ -896,17 +947,18 @@ def lint_excluded(config: Path, path: str) -> bool:
     """
     if not config.is_file():
         return False
-    lint = tomllib.loads(config.read_text()).get("lint", {})
+    lint = tomllib.loads(config.read_text(encoding="utf-8")).get("lint", {})
     return any(path_glob.matches(pattern, path) for pattern in lint.get("exclude", []))
 
 
 def check_jai(hook: Hook, jai: list[str]) -> None:
     if not hook.skipped("jaifmt"):
         jaifmt = hook_jaifmt(hook)
-        if jaifmt is not None:
+        formatted = [f for f in jai if not format_ignored(hook.tmp / "jacket.toml", f)]
+        if jaifmt is not None and formatted:
             hook.say("jaifmt --check")
             # The export of the staged blobs, as it will be committed.
-            status, output = run_captured([jaifmt, "--check", *jai], cwd=hook.tmp)
+            status, output = run_captured([jaifmt, "--check", *formatted], cwd=hook.tmp)
             if status:
                 hook.fail("jaifmt <files>", output)
     if not hook.skipped("jailint"):
@@ -929,22 +981,22 @@ def check_jai(hook: Hook, jai: list[str]) -> None:
 
 def check_rust(hook: Hook, rust: list[str]) -> None:
     if not hook.skipped("rustfmt") and hook.need_cargo("run rustfmt"):
-        if not shutil.which("rustfmt"):
-            hook.missing("rustfmt", "rustup component add rustfmt")
+        if run_captured(pinned_rust.rustfmt_command("--version"))[0]:
+            hook.missing("rustfmt", f"rustup toolchain install {pinned_rust.nightly()} --profile minimal --component rustfmt")
         else:
             bad = False
             for f in rust:
                 # Stdin mode: no module following, and the staged text is what is read. It reports a
                 # diff but still exits 0, so any output counts as a failure.
                 _, blob = run_captured(["git", "show", f":{f}"])
-                status, output = run_captured(["rustfmt", "--check", "--edition", "2024"], stdin=blob)
+                status, output = run_captured(pinned_rust.rustfmt_command("--check", "--edition", "2024"), stdin=blob)
                 if status or output.strip():
                     print(f"rustfmt: {f} would change", file=sys.stderr)
                     sys.stderr.write(output.replace("<stdin>", f))
                     bad = True
             if bad:
                 hook.failed = True
-                hook.fixes.append("cargo fmt --all")
+                hook.fixes.append("just fmt --lang rust")
     if not hook.skipped("spacing"):
         spacing = hook_spacing(hook)
         if spacing is not None:
@@ -997,18 +1049,30 @@ def check_workflows(hook: Hook, workflows: list[str]) -> None:
         hook.fail("actionlint <workflows>", output)
 
 
-def check_locks(hook: Hook) -> None:
-    """A manifest change must come with its lock files (CI builds with --locked)."""
+def stale_locks() -> list[str]:
+    """The manifests whose lock file no longer matches them (CI builds with --locked)."""
+    stale = []
     for manifest in ("Cargo.toml", "fuzz/Cargo.toml"):
         if not (ROOT / manifest).is_file():
             continue
-        hook.say(f"checking the lock file of {manifest}")
         status, output = run_captured(["cargo", "metadata", "--locked", "--offline", "--format-version", "1",
                                        "--manifest-path", str(ROOT / manifest)])
         if status and "cannot update the lock file" in output:
-            print(f"pre-commit: {os.path.dirname(manifest) or '.'}/Cargo.lock is out of date", file=sys.stderr)
-            hook.failed = True
-            hook.fixes.append(f"cargo metadata --format-version 1 --manifest-path {manifest} >/dev/null")
+            stale.append(manifest)
+    return stale
+
+
+def lock_fix(manifest: str) -> str:
+    return f"cargo metadata --format-version 1 --manifest-path {manifest} >/dev/null"
+
+
+def check_locks(hook: Hook) -> None:
+    """A manifest change must come with its lock files."""
+    hook.say("checking the lock files")
+    for manifest in stale_locks():
+        print(f"pre-commit: {os.path.dirname(manifest) or '.'}/Cargo.lock is out of date", file=sys.stderr)
+        hook.failed = True
+        hook.fixes.append(lock_fix(manifest))
 
 
 def check_editor(hook: Hook) -> None:
@@ -1028,12 +1092,20 @@ def check_editor(hook: Hook) -> None:
 def cmd_precommit(args) -> int:
     """Format and lint the staged files only (the git pre-commit hook; docs/maintainers/tools/development.md#pre-commit-hook)."""
     everything = tracked(staged("all-files"))
-    if not everything:
+    deleted = deleted_files()
+    if not everything and not deleted:
         return 0
-    return precommit_checks(everything)
+    return precommit_checks(everything, deleted)
 
 
-def precommit_checks(everything: list[str]) -> int:
+def deleted_files() -> list[str]:
+    """What the commit removes: nothing to format or lint, but the whole-tree checks may now fail."""
+    status, out = run_captured(["git", "-c", "core.quotepath=off", "diff", "--cached", "--name-only",
+                                "--no-renames", "--diff-filter=D"])
+    return out.splitlines() if status == 0 else []
+
+
+def precommit_checks(everything: list[str], deleted: list[str] = ()) -> int:
     jai, rust, shell = staged("jai"), staged("rust"), staged("shell")
     with tempfile.TemporaryDirectory(prefix="jai-pre-commit.") as tmp:
         hook = Hook(Path(tmp))
@@ -1041,7 +1113,7 @@ def precommit_checks(everything: list[str]) -> int:
         python = [f for f in everything if f.endswith(".py") and f.startswith(("tools/", ".github/"))]
         exported = "".join(f + "\0" for f in (*jai, *rust, *shell, *python))
         done = subprocess.run(["git", "checkout-index", f"--prefix={tmp}/", "-z", "--stdin"], cwd=ROOT,
-                              input=exported, text=True, capture_output=True)
+                              input=exported, text=True, capture_output=True, encoding="utf-8")
         if done.returncode:
             print(f"pre-commit: could not export the staged files to check them:\n{done.stderr}", file=sys.stderr)
             return 1
@@ -1052,7 +1124,7 @@ def precommit_checks(everything: list[str]) -> int:
             status, text = run_captured(["git", "show", f":{cfg}"])
             if status == 0:
                 (hook.tmp / cfg).parent.mkdir(parents=True, exist_ok=True)
-                (hook.tmp / cfg).write_text(text)
+                (hook.tmp / cfg).write_text(text, encoding="utf-8")
         if jai:
             check_jai(hook, jai)
         if rust:
@@ -1068,8 +1140,8 @@ def precommit_checks(everything: list[str]) -> int:
         if not hook.skipped("repo"):
             hook.say("repo checks")
             for script, output in repo_check_failures([n for n in REPO_CHECKS if n not in BUILT_REPO_CHECKS], skip_missing=True, staged=True).items():
-                hook.fail(f"PYTHONPATH=tools python3 {script}", output)
-        staged_text = "\n".join(everything)
+                hook.fail(f"python3 {script}", output)
+        staged_text = "\n".join([*everything, *deleted])
         if (not hook.skipped("locks") and re.search(r"Cargo\.(toml|lock)$", staged_text, re.M)
                 and hook.need_cargo("check the lock files")):
             check_locks(hook)
