@@ -77,6 +77,33 @@ fn a_recipe_that_names_a_missing_file_is_refused_when_it_is_read() {
     }
 }
 
+/// A header must keep the name its library includes it by, which another recipe's file can have too.
+#[test]
+fn a_recipe_with_a_folder_reads_its_files_there() {
+    let recipes = TempDir::new("recipe-folder");
+    let write = |path: &str, text: &str| {
+        let path = recipes.path().join(path);
+
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+
+    write("config.h", "beside");
+    write("other.c", "beside");
+    write("small/config.h", "own");
+    write("small/notes.txt", "not a recipe's file");
+
+    let own = files_beside(recipes.path(), "small").unwrap();
+    let mut beside = files_beside(recipes.path(), "large").unwrap();
+
+    beside.sort();
+    assert_eq!(own, [("config.h".to_string(), "own".to_string())]);
+    assert_eq!(
+        beside,
+        ["config.h", "other.c"].map(|name| (name.to_string(), "beside".to_string()))
+    );
+}
+
 /// A linked library whose name is not a Jai identifier still gets a constant with a valid one.
 #[test]
 fn a_linked_library_gets_a_valid_name() {

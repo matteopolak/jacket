@@ -227,7 +227,7 @@ jacket dep sync --target aarch64-apple-macosx11.0
 
 To add a version, [test it](#test-a-version) and add it to `versions` with the sha256 of its archive.
 
-`JACKET_RECIPES` names a folder of recipe files (`<name>.toml`) that add to or replace the shipped ones, with the files they name beside them.
+`JACKET_RECIPES` names a folder of recipe files (`<name>.toml`) that add to or replace the shipped ones, with the files they name beside them. A recipe with several such files can keep them in a folder `<name>/` next to its `.toml`. It then reads all of them there, and none beside the `.toml`.
 
 ## The generator
 

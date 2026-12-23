@@ -440,7 +440,7 @@ impl Recipe {
 
             match std::fs::read_to_string(&file) {
                 Ok(text) => {
-                    let helpers = files_beside(Path::new(&folder))?;
+                    let helpers = files_beside(Path::new(&folder), name)?;
                     let helpers: Vec<(&str, &str)> = helpers
                         .iter()
                         .map(|(name, text)| (name.as_str(), text.as_str()))
@@ -979,9 +979,16 @@ fn pins(name: &str, versions: &Table) -> Result<BTreeMap<String, Pin>, String> {
     Ok(pins)
 }
 
-/// The files of a recipe folder that its recipes can name, as (name, text): Jai helpers, C and
-/// C++ sources and headers, `CMake` scripts and patches.
-fn files_beside(folder: &Path) -> Result<Vec<(String, String)>, String> {
+/// The files the recipe `name` of a recipe folder can name, as (name, text): Jai helpers, C and
+/// C++ sources and headers, `CMake` scripts and patches. A recipe with a folder of its own, called
+/// `name`, has them there, and the others have them beside the `.toml`.
+fn files_beside(recipes: &Path, name: &str) -> Result<Vec<(String, String)>, String> {
+    let own = recipes.join(name);
+    let folder = if own.is_dir() {
+        own.as_path()
+    } else {
+        recipes
+    };
     let entries = std::fs::read_dir(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
     let mut found = Vec::new();
 
