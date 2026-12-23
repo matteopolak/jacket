@@ -63,6 +63,31 @@ def confinement(reads, writes, policy=upstream_sandbox.policy):
     return upstream_sandbox.make_sandbox(reads, writes)
 
 
+def audit_command(audit, inputs, seed, progress, project):
+    """The `ide_coverage` run over `project` in one order.
+
+    The stdlib is named because the example's default path goes through its own crate folder, which the
+    sandbox does not expose.
+    """
+    return [
+        audit,
+        "--json",
+        "--strict",
+        "--redacted",
+        "--stdlib",
+        ROOT / "stdlib",
+        "--inputs",
+        inputs,
+        "--order-seed",
+        str(seed),
+        "--progress",
+        progress,
+        "--case-id",
+        "project-graph",
+        project,
+    ]
+
+
 def run_case(args, project, entry, destination):
     """Discover files by executing the entry's dependency check inside the corpus sandbox.
 
@@ -142,21 +167,7 @@ def run_case(args, project, entry, destination):
         baseline = None
         for seed in args.seeds:
             progress = scratch / f"order-{seed}.jsonl"
-            argv = [
-                args.audit,
-                "--json",
-                "--strict",
-                "--redacted",
-                "--inputs",
-                inputs,
-                "--order-seed",
-                str(seed),
-                "--progress",
-                progress,
-                "--case-id",
-                "project-graph",
-                project,
-            ]
+            argv = audit_command(args.audit, inputs, seed, progress, project)
             details = scratch / f"order-{seed}-details.jsonl"
             if args.details:
                 argv += ["--observation-details", details]

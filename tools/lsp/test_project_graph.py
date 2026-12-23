@@ -23,6 +23,13 @@ class ConfinementTests(unittest.TestCase):
             project_graph.confinement([], [], policy=refuse)
 
 
+class AuditCommandTests(unittest.TestCase):
+    def test_the_audit_is_given_the_stdlib_the_sandbox_reads(self):
+        command = project_graph.audit_command(Path("audit"), Path("in.json"), 1, Path("p.jsonl"), Path("project"))
+        self.assertEqual(command[command.index("--stdlib") + 1], project_graph.ROOT / "stdlib")
+        self.assertEqual(command[-1], Path("project"))
+
+
 class JaicTests(unittest.TestCase):
     def test_a_named_jaic_is_used_as_given(self):
         self.assertEqual(project_graph.find_jaic(Path("out/jaic"), which=lambda name: None), Path("out/jaic"))
