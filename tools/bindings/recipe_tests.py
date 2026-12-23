@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Test library recipes against their upstream releases: fetch, check the hash, generate, check the record layouts,
-compile, link and run `recipes/tests/<name>.jai` (and `<name>-*.jai`), both built and interpreted. Where a library is
+compile, link and run `recipes/tests/<name>.jai` (with `<name>-*.jai` there and in `recipes/<name>-*/tests/`), both
+built and interpreted. Where a library is
 the system's own and another system can read its declarations, they are generated and checked for each of its targets,
 and on a Mac against the headers of the installed SDK (sdk_check.py).
 
@@ -50,7 +51,8 @@ SHARED = (
 )
 # Where the generator is compiled when none is named.
 GENERATOR = ROOT / ".work/recipes/generator"
-# The standard library modules that import a recipe's library; their tests are its `<name>-*.jai` programs.
+# The standard library modules that import a recipe's library. Their programs are in `recipes/<name>-<module>/tests/`,
+# a test root of its own, which tools/ci/stdlib_coverage.sh also runs.
 IMPORTERS = {"metal": ("stdlib/Metal/",), "sdl3": ("stdlib/Extensions/Audio/",)}
 # The recipes whose headers do not name the release, so their test program cannot print it.
 UNVERSIONED = {"metal"}
@@ -106,7 +108,7 @@ def affected(changed: list[str], recipes: list[str]) -> list[str]:
     found = []
     for name in recipes:
         own = (f"tools/bindings/recipes/{name}.", f"tools/bindings/recipes/tests/{name}.",
-               f"tools/bindings/recipes/tests/{name}-")
+               f"tools/bindings/recipes/tests/{name}-", f"tools/bindings/recipes/{name}-")
         if any(path.startswith(own + IMPORTERS.get(name, ())) for path in changed):
             found.append(name)
     return found
@@ -115,7 +117,8 @@ def affected(changed: list[str], recipes: list[str]) -> list[str]:
 def programs(recipe: str) -> list[Path]:
     """The test programs of `recipe`: its own, which also prints the version, then the others."""
     folder = RECIPES / "tests"
-    return [folder / f"{recipe}.jai", *sorted(folder.glob(f"{recipe}-*.jai"))]
+    others = [*folder.glob(f"{recipe}-*.jai"), *RECIPES.glob(f"{recipe}-*/tests/*.jai")]
+    return [folder / f"{recipe}.jai", *sorted(others, key=lambda path: path.name)]
 
 
 def newest_release(recipe: Recipe, lookup=git_lookup) -> str:

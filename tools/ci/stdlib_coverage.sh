@@ -29,6 +29,14 @@ else
     args+=(--coverage-summary "$GITHUB_STEP_SUMMARY")
   fi
 fi
+# Extensions/Audio's SDL3 backend needs SDL3 from its recipe: build it into bindings/, and add the test root that
+# imports it to the project's own.
+python3 -B tools/bindings/recipe_tests.py sdl3 --fill bindings --jacket "$jacket"
+listed=$("$jacket" test --roots)
+while IFS= read -r root; do
+  args+=(--path "$root")
+done <<< "$listed"
+args+=(--path tools/bindings/recipes/sdl3-audio)
 # A fixed seed: property tests drawing new values each run cover different shrinking and
 # reporting lines, which moved modules such as Testing by more than the allowed 0.5 points.
 "${display[@]}" "$jacket" test -q --seed 1 --needs "$(ci_test_needs)" "${args[@]}"

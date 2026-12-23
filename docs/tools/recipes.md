@@ -193,7 +193,7 @@ Sources and builds are under `jacket/recipes` in the user's cache folder and are
 
 ## Test a version
 
-Each recipe has a program in `tools/bindings/recipes/tests/` that calls its library. The runner fetches a version, checks its hash, generates the declarations with their layout asserts, builds the library, then runs the program both built and interpreted. Metal's program runs on a Mac; every system checks all its declarations for each macOS and iOS target. On a Mac, `tests/metal.sdk.mm` also compares them with the installed SDK: `system-headers` must give the declarations the SDK's headers give, and each record must have the size, alignment and offsets of Apple's own. A record the SDK does not declare yet is named in the output:
+Each recipe has a program in `tools/bindings/recipes/tests/` that calls its library. A standard library module that imports the library has its programs in `tools/bindings/recipes/<name>-<module>/tests/`; the stdlib coverage run includes them. The runner fetches a version, checks its hash, generates the declarations with their layout asserts, builds the library, then runs the program both built and interpreted. Metal's program runs on a Mac; every system checks all its declarations for each macOS and iOS target. On a Mac, `tests/metal.sdk.mm` also compares them with the installed SDK: `system-headers` must give the declarations the SDK's headers give, and each record must have the size, alignment and offsets of Apple's own. A record the SDK does not declare yet is named in the output:
 
 ```sh
 cargo build -p jaic-cli -p jacket

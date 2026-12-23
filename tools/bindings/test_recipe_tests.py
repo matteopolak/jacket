@@ -27,6 +27,10 @@ class Selection(unittest.TestCase):
         for path in ("tools/bindings/recipes/raylib.toml", "tools/bindings/recipes/tests/raylib.jai"):
             self.assertEqual(tests.affected([path], RECIPES), ["raylib"])
 
+    def test_a_program_of_an_importing_module_selects_its_recipe(self):
+        path = "tools/bindings/recipes/sdl3-audio/tests/sdl3-audio.jai"
+        self.assertEqual(tests.affected([path], ["lz4", "sdl3"]), ["sdl3"])
+
     def test_a_module_that_imports_a_library_selects_its_recipe(self):
         self.assertEqual(tests.affected(["stdlib/Extensions/Audio/sdl.jai"], ["lz4", "sdl3"]), ["sdl3"])
 
@@ -43,6 +47,23 @@ class Selection(unittest.TestCase):
 
     def test_other_files_select_nothing(self):
         self.assertEqual(tests.affected(["docs/tools/recipes.md", "tools/bindings/sources.py"], RECIPES), [])
+
+
+class Coverage(unittest.TestCase):
+    """The stdlib's coverage run builds a library only a test program of a recipe can reach, and runs that program."""
+
+    def test_it_runs_the_programs_of_each_module_that_imports_a_library_it_can_build(self):
+        script = (tests.ROOT / "tools/ci/stdlib_coverage.sh").read_text(encoding="utf-8")
+        for name, folders in tests.IMPORTERS.items():
+            if "linux" not in tests.load(name).systems:
+                continue
+            for folder in folders:
+                module = folder.removeprefix("stdlib/").rstrip("/")
+                importing = [path for path in tests.programs(name) if f'"{module}"' in path.read_text(encoding="utf-8")]
+                self.assertTrue(importing, f"no program imports {module}")
+                self.assertIn(f"recipe_tests.py {name} --fill bindings", script)
+                for path in importing:
+                    self.assertIn(f"--path {path.parent.parent.relative_to(tests.ROOT).as_posix()}", script)
 
 
 class Targets(unittest.TestCase):
