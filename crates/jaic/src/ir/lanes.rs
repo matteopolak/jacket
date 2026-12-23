@@ -1,11 +1,11 @@
-//! Lane operations the interpreter runs as one step.
+//! Lane operations run as one step or one vector instruction.
 //!
 //! The SIMD module (`stdlib/Extensions/SIMD`) writes each vector operation as a loop over the
-//! lanes, which compiled code turns into vector instructions. A procedure whose body is such a
-//! loop also carries a [`LaneSpec`] saying which operation it is (sema reads it from the body,
-//! `sema/procs/lanes.rs`), and the interpreter runs a call of it as that operation, over the
-//! vectors in memory, without entering the procedure. Compiled code never looks at the spec: it
-//! compiles the loop.
+//! lanes. Sema reads from the body of such a procedure which operation it is, a [`LaneSpec`]
+//! (`sema/procs/lanes.rs`). The interpreter runs a call of it as that operation, over the vectors
+//! in memory, without entering the procedure. For a backend that has the operation
+//! ([`VectorOps`]) the procedure's body becomes one [`Inst::Vector`]; every other backend
+//! compiles the loop. With debug information a program's own procedure keeps its loop.
 //!
 //! ```
 //! use jaic::ir::{LaneKind, LaneOp, LaneSpec};
@@ -223,6 +223,8 @@ pub struct LaneProc {
 pub enum VectorOps {
     #[default]
     None,
+    /// Every element-wise operation on vectors of four bytes or more, in pieces of 16.
+    Pieces,
     /// Every element-wise operation.
     All,
 }
@@ -235,6 +237,7 @@ impl VectorOps {
 
         match self {
             VectorOps::None => false,
+            VectorOps::Pieces => to_memory && spec.bytes() >= 4,
             VectorOps::All => to_memory,
         }
     }

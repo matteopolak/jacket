@@ -233,14 +233,34 @@ fn inst_positions(inst: &Inst, f: &mut impl FnMut(Val, u8, bool)) {
             f(*src, MEM, false);
         }
         Inst::Vector {
+            spec,
             dst,
             a,
             b,
-            ..
         } => {
+            let (vectors, scalar, _) = spec.operands();
+
             f(*dst, MEM, false);
-            f(*a, MEM, false);
-            f(*b, MEM, false);
+            // A scalar (a splat's `a` and `b`, a scalar operation's `b`) is a value, not an
+            // address.
+            f(
+                *a,
+                if vectors > 0 {
+                    MEM
+                } else {
+                    REMAT
+                },
+                false,
+            );
+            f(
+                *b,
+                if scalar {
+                    REMAT
+                } else {
+                    MEM
+                },
+                false,
+            );
         }
         Inst::Zero {
             dst, ..

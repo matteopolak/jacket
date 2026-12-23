@@ -1343,6 +1343,12 @@ impl<E: Emit> X64Lower<'_, E> {
                     self.copy_mem(&Self::at(d), &Self::at(s), *size);
                 }
             }
+            Inst::Vector {
+                spec,
+                dst,
+                a,
+                b,
+            } => self.vector(cx, *spec, *dst, *a, *b),
             Inst::Zero {
                 dst,
                 size,

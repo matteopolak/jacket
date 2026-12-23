@@ -5,4 +5,5 @@ mod mem;
 mod ops;
 mod refuse;
 mod strcmp;
+mod vector;
 mod wide;

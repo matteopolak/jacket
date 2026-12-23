@@ -631,7 +631,22 @@ impl OutputBackend for NativeBackend {
             BitcodeOptimization::O0 | BitcodeOptimization::Unset
         );
 
-        super::capabilities(self.codegen_for(unoptimized), unoptimized)
+        let codegen = self.codegen_for(unoptimized);
+        let mut caps = super::capabilities(codegen, unoptimized);
+
+        // `direct` lowers vectors for x86-64 only.
+        if codegen == Some(jaic_cli_args::cli::CodegenBackend::Direct)
+            && self
+                .workspace_target(settings)
+                .ok()
+                .flatten()
+                .map_or(Options::host().cpu, |t| t.cpu)
+                == TargetCpu::X64
+        {
+            caps.vectors = jaic::ir::VectorOps::Pieces;
+        }
+
+        caps
     }
 
     // Windows wants `.exe`/`.dll`/`.lib`; a name that does not end in it gets the platform's

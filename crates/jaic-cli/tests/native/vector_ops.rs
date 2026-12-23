@@ -26,7 +26,10 @@ fn every_vector_operation_matches_the_interpreter() {
         builds.push(&["-backend", "cranelift"]);
     }
 
-    if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+    if cfg!(all(
+        any(target_os = "linux", target_os = "windows"),
+        target_arch = "x86_64"
+    )) {
         builds.push(&["-backend", "direct"]);
         builds.push(&["-backend", "direct", "-no_debug_info"]);
     }

@@ -453,6 +453,26 @@ def build():
     for d, c in PAIRS:
         r.add("pmovmskb", [f"r{d}", f"x{c}"], f"pmovmskb\t{xm(c)}, {gp('B4', d)}")
 
+    packed = (
+        "Movdqa Paddb Paddw Paddd Paddq Psubb Psubw Psubd Psubq Pmullw Pmuludq Pand Pandn Por Pxor Pcmpeqb Pcmpeqw Pcmpeqd Pcmpgtb Pcmpgtw Pcmpgtd Pminub Pmaxub Pminsw Pmaxsw Punpcklbw Punpcklwd Punpckldq Punpcklqdq Punpckhbw Packuswb Addps Addpd Subps Subpd Mulps Mulpd Minps Minpd Maxps Maxpd"
+    ).split()
+    r = method("packed")
+    for i, (d, c) in enumerate(PAIRS * 3):
+        op = packed[i % len(packed)]
+        r.add("packed", [op, f"x{d}", f"x{c}"], f"{op.lower()}\t{xm(c)}, {xm(d)}")
+
+    r = method("packed_imm")
+    for i, (d, c) in enumerate(PAIRS * 2):
+        op = ("Pshufd", "Cmpps", "Cmppd")[i % 3]
+        imm = (0, 8, 39, 245, 255)[i % 5] if op == "Pshufd" else i % 5
+        r.add("packed_imm", [op, f"x{d}", f"x{c}", str(imm)], f"{op.lower()}\t${imm}, {xm(c)}, {xm(d)}")
+
+    r = method("packed_shift")
+    for i, (d, _) in enumerate(PAIRS * 2):
+        op = ("Psllw", "Psrlw", "Psllq", "Psrlq")[i % 4]
+        count = (1, 7, 8, 32, 63)[i % 5]
+        r.add("packed_shift", [op, f"x{d}", str(count)], f"{op.lower()}\t${count}, {xm(d)}")
+
     r = method("lock_cmpxchg")
     for shape, s, n in shaped(SIZES):
         call, mt = mem(shape)

@@ -251,6 +251,62 @@ unaligned :: () {
     print("unaligned store %\n", formatInt(hash, base = 16));
 }
 
+// A long run of operations chosen by a fixed generator, each feeding later ones, with scalars
+// alive across them.
+chain :: ($V: Type) {
+    T :: V.T;
+    N :: V.N;
+    Float :: T == float32 || T == float64;
+    list := values(T);
+    pool: [8] V;
+    state: u64 = 0x2545_F491_4F6C_DD1D;
+
+    next :: (bound: int) -> int #expand {
+        `state ^= `state << 13;
+        `state ^= `state >> 7;
+        `state ^= `state << 17;
+
+        return cast(int) (`state % cast(u64) bound);
+    }
+
+    for i: 0..7 for 0..N - 1 pool[i].lanes[it] = list[(i * 5 + it) % list.count];
+
+    a0, a1, a2, a3 := list[1], list[2], list[3], list[4];
+
+    for round: 0..1999 {
+        into := next(8);
+        x := pool[next(8)];
+        y := pool[next(8)];
+        operation := next(#ifx Float then 6 else 10);
+
+        if operation == {
+            case 0; pool[into] = x + y;
+            case 1; pool[into] = x - y;
+            case 2; pool[into] = x * y;
+            case 3; pool[into] = SIMD.min(x, y);
+            case 4; pool[into] = SIMD.max(x, y);
+            case 5; pool[into] = add_scalar(x, ifx round & 1 then a0 else a1);
+            case;
+                #if !Float {
+                    if operation == {
+                        case 6; pool[into] = x & y;
+                        case 7; pool[into] = x | y;
+                        case 8; pool[into] = x ^ y;
+                        case; pool[into] = ~x;
+                    }
+                }
+        }
+
+        a0, a1, a2, a3 = a1, a2, a3, pool[into].lanes[next(N)];
+    }
+
+    hash = 0;
+
+    for *pool add_result(it, false);
+
+    print("% x% chain %\n", T, N, formatInt(hash, base = 16));
+}
+
 main :: () {
     check(Vector(u8, 16));
     check(Vector(s8, 16));
@@ -278,6 +334,16 @@ main :: () {
     check(Vector(u16, 4));
     check(Vector(s32, 2));
     check(Vector(float32, 2));
+
+    check(Vector(u8, 4));
+    check(Vector(s16, 2));
+
+    chain(Vector(u8, 32));
+    chain(Vector(s16, 8));
+    chain(Vector(u32, 4));
+    chain(Vector(s64, 4));
+    chain(Vector(float32, 8));
+    chain(Vector(float64, 2));
 
     unaligned();
 }

@@ -4,7 +4,8 @@
 
 use jaic_asm::Prec;
 use jaic_asm::x64::{
-    Alu, Base, Cond, Emit, ExtOp, FArith, Fence, Gpr, Mem, Prefetch, Scale, ShaOp, Shift, Size, Xmm,
+    Alu, Base, Cond, Emit, ExtOp, FArith, Fence, Gpr, Mem, Packed, PackedImm, PackedShift,
+    Prefetch, Scale, ShaOp, Shift, Size, Xmm,
 };
 use jaic_object::{RelocKind, SymId};
 
@@ -160,6 +161,53 @@ fn ext_op(s: &str) -> ExtOp {
                 _ => panic!("ext operation {s}"),
             }
         }
+    }
+}
+
+fn packed_op(name: &str) -> Packed {
+    match name {
+        "Movdqa" => Packed::Movdqa,
+        "Paddb" => Packed::Paddb,
+        "Paddw" => Packed::Paddw,
+        "Paddd" => Packed::Paddd,
+        "Paddq" => Packed::Paddq,
+        "Psubb" => Packed::Psubb,
+        "Psubw" => Packed::Psubw,
+        "Psubd" => Packed::Psubd,
+        "Psubq" => Packed::Psubq,
+        "Pmullw" => Packed::Pmullw,
+        "Pmuludq" => Packed::Pmuludq,
+        "Pand" => Packed::Pand,
+        "Pandn" => Packed::Pandn,
+        "Por" => Packed::Por,
+        "Pxor" => Packed::Pxor,
+        "Pcmpeqb" => Packed::Pcmpeqb,
+        "Pcmpeqw" => Packed::Pcmpeqw,
+        "Pcmpeqd" => Packed::Pcmpeqd,
+        "Pcmpgtb" => Packed::Pcmpgtb,
+        "Pcmpgtw" => Packed::Pcmpgtw,
+        "Pcmpgtd" => Packed::Pcmpgtd,
+        "Pminub" => Packed::Pminub,
+        "Pmaxub" => Packed::Pmaxub,
+        "Pminsw" => Packed::Pminsw,
+        "Pmaxsw" => Packed::Pmaxsw,
+        "Punpcklbw" => Packed::Punpcklbw,
+        "Punpcklwd" => Packed::Punpcklwd,
+        "Punpckldq" => Packed::Punpckldq,
+        "Punpcklqdq" => Packed::Punpcklqdq,
+        "Punpckhbw" => Packed::Punpckhbw,
+        "Packuswb" => Packed::Packuswb,
+        "Addps" => Packed::Addps,
+        "Addpd" => Packed::Addpd,
+        "Subps" => Packed::Subps,
+        "Subpd" => Packed::Subpd,
+        "Mulps" => Packed::Mulps,
+        "Mulpd" => Packed::Mulpd,
+        "Minps" => Packed::Minps,
+        "Minpd" => Packed::Minpd,
+        "Maxps" => Packed::Maxps,
+        "Maxpd" => Packed::Maxpd,
+        other => panic!("unknown packed operation {other}"),
     }
 }
 
@@ -384,6 +432,26 @@ pub(crate) fn run<E: Emit>(e: &mut E, call: &str) {
         "rdrand" => e.rdrand(size(a[0]), gpr(a[1])),
         "rdseed" => e.rdseed(size(a[0]), gpr(a[1])),
         "syscall" => e.syscall(),
+        "packed" => e.packed(packed_op(a[0]), xmm(a[1]), xmm(a[2])),
+        "packed_imm" => {
+            let op = match a[0] {
+                "Pshufd" => PackedImm::Pshufd,
+                "Cmpps" => PackedImm::Cmpps,
+                _ => PackedImm::Cmppd,
+            };
+
+            e.packed_imm(op, xmm(a[1]), xmm(a[2]), a[3].parse().unwrap());
+        }
+        "packed_shift" => {
+            let op = match a[0] {
+                "Psllw" => PackedShift::Psllw,
+                "Psrlw" => PackedShift::Psrlw,
+                "Psllq" => PackedShift::Psllq,
+                _ => PackedShift::Psrlq,
+            };
+
+            e.packed_shift(op, xmm(a[1]), a[2].parse().unwrap());
+        }
         "sha" => e.sha(sha_op(a[0]), xmm(a[1]), xmm(a[2])),
         "ext" => e.ext(
             ext_op(a[0]),

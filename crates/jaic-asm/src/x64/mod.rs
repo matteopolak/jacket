@@ -221,6 +221,167 @@ pub enum ShaOp {
     Sha256Msg2,
 }
 
+/// A packed SSE2 instruction on two `xmm` registers, `dst = dst op src`, for [`Emit::packed`].
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Packed {
+    Movdqa,
+    Paddb,
+    Paddw,
+    Paddd,
+    Paddq,
+    Psubb,
+    Psubw,
+    Psubd,
+    Psubq,
+    Pmullw,
+    Pmuludq,
+    Pand,
+    Pandn,
+    Por,
+    Pxor,
+    Pcmpeqb,
+    Pcmpeqw,
+    Pcmpeqd,
+    Pcmpgtb,
+    Pcmpgtw,
+    Pcmpgtd,
+    Pminub,
+    Pmaxub,
+    Pminsw,
+    Pmaxsw,
+    Punpcklbw,
+    Punpcklwd,
+    Punpckldq,
+    Punpcklqdq,
+    Punpckhbw,
+    Packuswb,
+    Addps,
+    Addpd,
+    Subps,
+    Subpd,
+    Mulps,
+    Mulpd,
+    Minps,
+    Minpd,
+    Maxps,
+    Maxpd,
+}
+
+impl Packed {
+    /// The mandatory prefix (0 for none) and the opcode after `0F`.
+    pub(crate) fn encoding(self) -> (u8, u8) {
+        match self {
+            Self::Movdqa => (0x66, 0x6f),
+            Self::Paddb => (0x66, 0xfc),
+            Self::Paddw => (0x66, 0xfd),
+            Self::Paddd => (0x66, 0xfe),
+            Self::Paddq => (0x66, 0xd4),
+            Self::Psubb => (0x66, 0xf8),
+            Self::Psubw => (0x66, 0xf9),
+            Self::Psubd => (0x66, 0xfa),
+            Self::Psubq => (0x66, 0xfb),
+            Self::Pmullw => (0x66, 0xd5),
+            Self::Pmuludq => (0x66, 0xf4),
+            Self::Pand => (0x66, 0xdb),
+            Self::Pandn => (0x66, 0xdf),
+            Self::Por => (0x66, 0xeb),
+            Self::Pxor => (0x66, 0xef),
+            Self::Pcmpeqb => (0x66, 0x74),
+            Self::Pcmpeqw => (0x66, 0x75),
+            Self::Pcmpeqd => (0x66, 0x76),
+            Self::Pcmpgtb => (0x66, 0x64),
+            Self::Pcmpgtw => (0x66, 0x65),
+            Self::Pcmpgtd => (0x66, 0x66),
+            Self::Pminub => (0x66, 0xda),
+            Self::Pmaxub => (0x66, 0xde),
+            Self::Pminsw => (0x66, 0xea),
+            Self::Pmaxsw => (0x66, 0xee),
+            Self::Punpcklbw => (0x66, 0x60),
+            Self::Punpcklwd => (0x66, 0x61),
+            Self::Punpckldq => (0x66, 0x62),
+            Self::Punpcklqdq => (0x66, 0x6c),
+            Self::Punpckhbw => (0x66, 0x68),
+            Self::Packuswb => (0x66, 0x67),
+            Self::Addps => (0x00, 0x58),
+            Self::Addpd => (0x66, 0x58),
+            Self::Subps => (0x00, 0x5c),
+            Self::Subpd => (0x66, 0x5c),
+            Self::Mulps => (0x00, 0x59),
+            Self::Mulpd => (0x66, 0x59),
+            Self::Minps => (0x00, 0x5d),
+            Self::Minpd => (0x66, 0x5d),
+            Self::Maxps => (0x00, 0x5f),
+            Self::Maxpd => (0x66, 0x5f),
+        }
+    }
+
+    /// The mnemonic.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Movdqa => "movdqa",
+            Self::Paddb => "paddb",
+            Self::Paddw => "paddw",
+            Self::Paddd => "paddd",
+            Self::Paddq => "paddq",
+            Self::Psubb => "psubb",
+            Self::Psubw => "psubw",
+            Self::Psubd => "psubd",
+            Self::Psubq => "psubq",
+            Self::Pmullw => "pmullw",
+            Self::Pmuludq => "pmuludq",
+            Self::Pand => "pand",
+            Self::Pandn => "pandn",
+            Self::Por => "por",
+            Self::Pxor => "pxor",
+            Self::Pcmpeqb => "pcmpeqb",
+            Self::Pcmpeqw => "pcmpeqw",
+            Self::Pcmpeqd => "pcmpeqd",
+            Self::Pcmpgtb => "pcmpgtb",
+            Self::Pcmpgtw => "pcmpgtw",
+            Self::Pcmpgtd => "pcmpgtd",
+            Self::Pminub => "pminub",
+            Self::Pmaxub => "pmaxub",
+            Self::Pminsw => "pminsw",
+            Self::Pmaxsw => "pmaxsw",
+            Self::Punpcklbw => "punpcklbw",
+            Self::Punpcklwd => "punpcklwd",
+            Self::Punpckldq => "punpckldq",
+            Self::Punpcklqdq => "punpcklqdq",
+            Self::Punpckhbw => "punpckhbw",
+            Self::Packuswb => "packuswb",
+            Self::Addps => "addps",
+            Self::Addpd => "addpd",
+            Self::Subps => "subps",
+            Self::Subpd => "subpd",
+            Self::Mulps => "mulps",
+            Self::Mulpd => "mulpd",
+            Self::Minps => "minps",
+            Self::Minpd => "minpd",
+            Self::Maxps => "maxps",
+            Self::Maxpd => "maxpd",
+        }
+    }
+}
+
+/// A packed instruction that takes an immediate byte, for [`Emit::packed_imm`].
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum PackedImm {
+    /// `dst` is the dwords of `src` the immediate picks.
+    Pshufd,
+    /// Lane masks of `dst` compared with `src`: 0 `==`, 1 `<`, 2 `<=`, 4 `!=` (true for a NaN).
+    Cmpps,
+    Cmppd,
+}
+
+/// A packed shift by an immediate, for [`Emit::packed_shift`].
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum PackedShift {
+    Psllw,
+    Psrlw,
+    Psllq,
+    Psrlq,
+}
+
 /// An extension instruction with register operands, for [`Emit::ext`]. Next to each is what its
 /// `dst`, `a` and `b` are; `size` is the operand size (of the data for `Crc32`).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -406,6 +567,10 @@ pub trait Emit: crate::Code {
     fn movdqu_rm(&mut self, dst: Xmm, src: &Mem);
     fn movdqu_mr(&mut self, dst: &Mem, src: Xmm);
     fn pmovmskb(&mut self, dst: Gpr, src: Xmm);
+    // packed lanes
+    fn packed(&mut self, op: Packed, dst: Xmm, src: Xmm);
+    fn packed_imm(&mut self, op: PackedImm, dst: Xmm, src: Xmm, imm: u8);
+    fn packed_shift(&mut self, op: PackedShift, dst: Xmm, count: u8);
     // atomics and string instructions
     fn lock_cmpxchg(&mut self, size: Size, dst: &Mem, src: Gpr);
     fn xchg_mr(&mut self, size: Size, dst: &Mem, src: Gpr);
