@@ -3,14 +3,13 @@
 //! calls, atomics as `lock` instructions.
 use jaic::ir::{
     AtomicOp, CallInst, CheckReason, Conv, Intrinsic, IntrinsicInst, LlvmIntrinsic, ORDER_SEQ_CST,
-    Sig, Ty, Val, X86Fence, X86Prefetch, X86Sha,
+    Sig, Ty, Val,
 };
 use jaic_asm::Prec;
-use jaic_asm::x64::{
-    Alu, Cond, Emit, FArith, Fence, Gpr, Mem, Prefetch, Scale, ShaOp, Shift, Size, Xmm,
-};
+use jaic_asm::x64::{Alu, Cond, Emit, FArith, Gpr, Mem, Packed, Scale, Shift, Size, Xmm};
 
 use super::lower::{Opnd, X64Lower, bits_of, gpr, prec, size_of, xmm};
+use crate::abi::{ArgLoc, ArgPlan};
 use crate::func::calls::{CallTarget, call_helper};
 use crate::func::cx::FuncCx;
 use crate::func::lower::TargetLower;
@@ -47,6 +46,54 @@ impl<E: Emit> X64Lower<'_, E> {
         let sym = env.symbols.helper(helper);
 
         call_helper(self, cx, env, sym, sig, args, results);
+    }
+
+    /// `memcpy(dst, src, size)`, or `memset(dst, 0, size)` without `src`: what a copy or fill
+    /// too large to write out becomes.
+    pub(super) fn bulk_call(&mut self, cx: &mut FuncCx<'_>, dst: Val, src: Option<Val>, size: u64) {
+        let env = self.env();
+        let (helper, second) = match src {
+            Some(_) => (Helper::Memcpy, Ty::Ptr),
+            None => (Helper::Memset, Ty::I32),
+        };
+        let plan = cx.plan(env, &c_sig(&[Ty::Ptr, second, Ty::I64], &[]));
+        let reg = |i: usize| match &plan.args[i] {
+            ArgPlan::Scalar {
+                loc: ArgLoc::Reg(r),
+                ..
+            } => *r,
+            _ => unreachable!("the first three scalar arguments are in registers"),
+        };
+
+        // All three are taken before any operand is read: what lives in one moves out while every
+        // value this instruction reads is still there, not after another operand has used it.
+        for i in 0..3 {
+            cx.take_reg(self, reg(i));
+        }
+
+        let kind = if src.is_some() {
+            jaic::ir::NULL_COPY
+        } else {
+            jaic::ir::NULL_FILL
+        };
+
+        cx.use_reg_in(self, dst, reg(0));
+        self.null_check(cx, dst, gpr(reg(0)), kind);
+
+        match src {
+            Some(src) => {
+                cx.use_reg_in(self, src, reg(1));
+                self.null_check(cx, src, gpr(reg(1)), kind);
+            }
+            None => self.e.alu_rr(Alu::Xor, Size::B4, gpr(reg(1)), gpr(reg(1))),
+        }
+
+        self.e.mov_ri(Size::B8, gpr(reg(2)), size as i64);
+        cx.clobber(self, plan.clobbers);
+        self.call(
+            CallTarget::Sym(env.symbols.helper(helper), SymAccess::Direct),
+            &plan,
+        );
     }
 
     /// A one-operand float routine of the C library, by the operand's precision.
@@ -162,11 +209,19 @@ impl<E: Emit> X64Lower<'_, E> {
                 None => self.e.ud2(),
             },
             Intrinsic::BoundsCheck => {
+                // Fails unless 0 <= index < count, as signed numbers. An unsigned compare says
+                // that whenever the count is not negative.
                 let i = self.int_use(cx, args[0]);
                 let n = self.int_use(cx, args[1]);
+                let label = self.stub(CheckReason::Bounds as u64, Opnd::Reg(i), Opnd::Reg(n));
 
                 self.e.alu_rr(Alu::Cmp, Size::B8, i, n);
-                self.check(Cond::Ae, CheckReason::Bounds, Opnd::Reg(i), Opnd::Reg(n));
+                self.e.jcc(Cond::Ae, label);
+
+                if self.konst(args[1]).is_none_or(|n| (n as i64) < 0) {
+                    self.e.test_rr(Size::B8, n, n);
+                    self.e.jcc(Cond::S, label);
+                }
             }
             Intrinsic::CheckFailed => {
                 let reason = self.constant(args[0]);
@@ -218,20 +273,13 @@ impl<E: Emit> X64Lower<'_, E> {
 
                 self.e.mov_rm(Size::B8, d, &Mem::base(Gpr::RBP, 8));
             }
-            Intrinsic::CycleCounter
-            | Intrinsic::X86Timestamp {
-                ..
+            Intrinsic::CycleCounter => {
+                cx.clobber(self, RegSet::of(&[RAX, RDX]));
+                cx.def_in(self, result.expect("a result"), RAX);
+                self.e.rdtsc();
+                self.combine_edx_eax();
             }
-            | Intrinsic::X86Random {
-                ..
-            }
-            | Intrinsic::X86Fence(_)
-            | Intrinsic::X86Pause
-            | Intrinsic::Pause
-            | Intrinsic::X86Prefetch(_)
-            | Intrinsic::CpuId
-            | Intrinsic::X86Xgetbv
-            | Intrinsic::Syscall => self.machine(cx, inst),
+            Intrinsic::Pause => self.e.pause(),
             Intrinsic::BlackBox => {
                 let r = result.expect("a result");
 
@@ -310,12 +358,6 @@ impl<E: Emit> X64Lower<'_, E> {
             Intrinsic::SignMask(width) => {
                 self.sign_mask_of(cx, width, args[0], result.expect("a result"));
             }
-            Intrinsic::X86Sha(op) => self.sha(cx, op, args, result.expect("a result")),
-            Intrinsic::ArmSha(_) => {
-                let d = gpr(cx.def_reg(self, result.expect("a result")));
-
-                self.e.alu_rr(Alu::Xor, Size::B4, d, d);
-            }
             Intrinsic::WideInt(op, signed) => self.wide_int(cx, op, signed, args, results),
             Intrinsic::Wide(..) => {
                 unreachable!(
@@ -341,9 +383,6 @@ impl<E: Emit> X64Lower<'_, E> {
                 );
             }
             Intrinsic::FiberInit => self.fiber_init(cx, args),
-            Intrinsic::StringCompare(ctl, explicit) => {
-                self.string_compare(cx, ctl, explicit, args, results);
-            }
         }
     }
 
@@ -394,153 +433,97 @@ impl<E: Emit> X64Lower<'_, E> {
         }
     }
 
-    /// The machine instructions: counters, random numbers, fences, `cpuid`, `xgetbv`, `syscall`.
-    fn machine(&mut self, cx: &mut FuncCx<'_>, inst: &IntrinsicInst) {
-        let (args, results) = (&inst.args[..], &inst.results[..]);
-        let result = results.first().copied();
-
-        match inst.op {
-            Intrinsic::CycleCounter
-            | Intrinsic::X86Timestamp {
-                aux: false,
-            } => {
-                cx.clobber(self, RegSet::of(&[RAX, RDX]));
-                cx.def_in(self, result.expect("a result"), RAX);
-                self.e.rdtsc();
-                self.combine_edx_eax();
-            }
-            Intrinsic::X86Timestamp {
-                aux: true,
-            } => {
-                cx.clobber(self, RegSet::of(&[RAX, RCX, RDX]));
-                cx.def_in(self, results[0], RAX);
-                cx.def_in(self, results[1], RCX);
-                self.e.rdtscp();
-                self.combine_edx_eax();
-            }
-            Intrinsic::X86Random {
-                seed,
-                width,
-            } => {
-                let d = gpr(cx.def_reg(self, results[0]));
-                let c = gpr(cx.def_reg(self, results[1]));
-                let size = size_of(width);
-
-                if seed {
-                    self.e.rdseed(size, d);
-                } else {
-                    self.e.rdrand(size, d);
-                }
-
-                self.e.setcc(Cond::B, c);
-                self.e.movzx_rr(Size::B1, c, c);
-                self.ext(width, d);
-            }
-            Intrinsic::X86Fence(kind) => self.e.fence(match kind {
-                X86Fence::Load => Fence::Load,
-                X86Fence::Store => Fence::Store,
-                X86Fence::Full => Fence::Full,
-            }),
-            Intrinsic::X86Pause | Intrinsic::Pause => self.e.pause(),
-            Intrinsic::X86Prefetch(hint) => {
-                let p = self.int_use(cx, args[0]);
-
-                self.e.prefetch(
-                    match hint {
-                        X86Prefetch::T0 => Prefetch::T0,
-                        X86Prefetch::T1 => Prefetch::T1,
-                        X86Prefetch::T2 => Prefetch::T2,
-                        X86Prefetch::NonTemporal => Prefetch::Nta,
-                    },
-                    &Mem::base(p, 0),
-                );
-            }
-            Intrinsic::CpuId => {
-                cx.use_reg_in(self, args[0], RAX);
-                cx.use_reg_in(self, args[1], RCX);
-                cx.clobber(self, RegSet::of(&[RAX, RCX, RDX]));
-                cx.def_in(self, results[0], RAX);
-                cx.def_in(self, results[2], RCX);
-                cx.def_in(self, results[3], RDX);
-
-                let b = gpr(cx.def_reg(self, results[1]));
-
-                // rbx is callee-saved.
-                self.e.mov_rr(Size::B8, Gpr::R11, Gpr::RBX);
-                self.e.cpuid();
-                self.e.mov_rr(Size::B4, b, Gpr::RBX);
-                self.e.mov_rr(Size::B8, Gpr::RBX, Gpr::R11);
-            }
-            Intrinsic::X86Xgetbv => {
-                cx.use_reg_in(self, args[0], RCX);
-                cx.clobber(self, RegSet::of(&[RAX, RDX]));
-                cx.def_in(self, results[0], RDX);
-                cx.def_in(self, results[1], RAX);
-                self.e.xgetbv();
-            }
-            // The instruction `#asm syscall` names, whatever the OS: the program chose the
-            // number and the arguments for its kernel.
-            Intrinsic::Syscall => {
-                let regs = [0u8, 7, 6, 2, 10, 8, 9];
-                // On Windows rdi and rsi are callee-saved and never allocated: saved around it.
-                let saved = self.windows;
-
-                for (&a, &hw) in args.iter().zip(&regs) {
-                    if !(saved && matches!(hw, 6 | 7)) {
-                        cx.use_reg_in(self, a, PReg::int(hw));
-                    }
-                }
-
-                cx.clobber(self, RegSet::of(&[RCX]));
-
-                if saved {
-                    self.e.push(Gpr::RDI);
-                    self.e.push(Gpr::RSI);
-
-                    for (&a, &hw) in args.iter().zip(&regs).skip(1).take(2) {
-                        cx.copy_to(self, a, PReg::int(11));
-                        self.e.mov_rr(Size::B8, Gpr(hw), Gpr::R11);
-                    }
-                }
-
-                cx.def_in(self, result.expect("a result"), RAX);
-                self.e.syscall();
-
-                if saved {
-                    self.e.pop(Gpr::RSI);
-                    self.e.pop(Gpr::RDI);
-                }
-            }
-            other => unreachable!("not a machine instruction: {other:?}"),
-        }
-    }
-
-    /// `(dst, table, indices)`: one byte at a time (baseline x86-64 has no `pshufb`); an index of
-    /// 16 or more gives 0.
+    /// `(dst, table, indices)`: an index of 16 or more gives 0. One byte at a time (baseline
+    /// x86-64 has no `pshufb`), or with `vpshufb` in a function that may use AVX2. `dst` may
+    /// overlap either operand, so the table is copied first, and each block of indices before
+    /// the block of results is written.
     fn byte_lookup(&mut self, cx: &mut FuncCx<'_>, width: u8, args: &[Val]) {
+        if self.avx2 {
+            return self.byte_lookup_avx2(cx, width, args);
+        }
+
         let dst = self.int_use(cx, args[0]);
         let table = self.int_use(cx, args[1]);
         let idx = self.int_use(cx, args[2]);
         let t = gpr(cx.temp(self, RegClass::Int));
+        let v = xmm(cx.temp(self, RegClass::Float));
+        // The table in the first 16 bytes, the indices of one block in the second.
+        let area = cx.frame_area(32, 16).disp;
+        let at = |disp| Mem::base(Gpr::RBP, disp);
 
-        for k in 0..i32::from(width) {
-            let skip = self.e.label();
+        self.e.movdqu_rm(v, &Mem::base(table, 0));
+        self.e.movdqu_mr(&at(area), v);
 
-            self.e.alu_rr(Alu::Xor, Size::B4, t, t);
-            self.e.movzx_rm(Size::B1, Gpr::R11, &Mem::base(idx, k));
-            self.e.alu_ri(Alu::Cmp, Size::B4, Gpr::R11, 16);
-            self.e.jcc(Cond::Ae, skip);
-            self.e.movzx_rm(
-                Size::B1,
-                t,
-                &Mem {
-                    base: jaic_asm::x64::Base::Reg(table),
-                    index: Some((Gpr::R11, Scale::S1)),
-                    disp: 0,
-                },
-            );
-            self.e.bind(skip);
-            self.e.mov_mr(Size::B1, &Mem::base(dst, k), t);
+        for block in (0..i32::from(width)).step_by(16) {
+            self.e.movdqu_rm(v, &Mem::base(idx, block));
+            self.e.movdqu_mr(&at(area + 16), v);
+
+            for k in 0..16 {
+                let skip = self.e.label();
+
+                self.e.alu_rr(Alu::Xor, Size::B4, t, t);
+                self.e.movzx_rm(Size::B1, Gpr::R11, &at(area + 16 + k));
+                self.e.alu_ri(Alu::Cmp, Size::B4, Gpr::R11, 16);
+                self.e.jcc(Cond::Ae, skip);
+                self.e.movzx_rm(
+                    Size::B1,
+                    t,
+                    &Mem {
+                        base: jaic_asm::x64::Base::Reg(Gpr::RBP),
+                        index: Some((Gpr::R11, Scale::S1)),
+                        disp: area,
+                    },
+                );
+                self.e.bind(skip);
+                self.e.mov_mr(Size::B1, &Mem::base(dst, block + k), t);
+            }
+        }
+    }
+
+    fn byte_lookup_avx2(&mut self, cx: &mut FuncCx<'_>, width: u8, args: &[Val]) {
+        let dst = self.int_use(cx, args[0]);
+        let table = self.int_use(cx, args[1]);
+        let idx = self.int_use(cx, args[2]);
+        let order = xmm(cx.temp(self, RegClass::Float));
+        let bias = xmm(cx.temp(self, RegClass::Float));
+        let out = self.xs;
+        // The table is read before `dst`, which may overlap it, is written.
+        let copy = Mem::base(Gpr::RBP, cx.frame_area(32, 16).disp);
+
+        self.e.ybroadcast16(out, &Mem::base(table, 0));
+        self.e.ymovdqu_mr(&copy, out);
+
+        for at in (0..i32::from(width)).step_by(32) {
+            let from = Mem::base(idx, at);
+
+            if width == 16 {
+                self.e.movdqu_rm(order, &from);
+            } else {
+                self.e.ymovdqu_rm(order, &from);
+            }
+
+            // `vpshufb` gives 0 for an order byte with its top bit set, and picks by the low four
+            // bits otherwise: adding 0x70 with saturation sets the top bit from 16 up and keeps
+            // the low bits below that.
+            self.e.mov_ri(Size::B4, Gpr::R11, 0x70);
+            self.e.vmov_from_gpr(Size::B4, bias, Gpr::R11);
+            self.e.ybroadcast(Size::B1, bias, bias);
+            self.e.ypacked(Packed::Paddusb, order, bias);
+            self.e.ymovdqu_rm(out, &copy);
+            self.e.yshufb(out, order);
+
+            let to = Mem::base(dst, at);
+
+            if width == 16 {
+                self.e.vzeroupper();
+                self.e.movdqu_mr(&to, out);
+            } else {
+                self.e.ymovdqu_mr(&to, out);
+            }
+        }
+
+        if width > 16 {
+            self.e.vzeroupper();
         }
     }
 
@@ -551,16 +534,33 @@ impl<E: Emit> X64Lower<'_, E> {
 
         self.e.alu_rr(Alu::Xor, Size::B4, d, d);
 
-        for k in 0..i32::from(width) / 16 {
-            self.e.movdqu_rm(self.xs, &Mem::base(src, 16 * k));
-            self.e.pmovmskb(Gpr::R11, self.xs);
+        let piece = if self.avx2 && width >= 32 {
+            32
+        } else {
+            16
+        };
+
+        for k in 0..i32::from(width) / piece {
+            let from = Mem::base(src, piece * k);
+
+            if piece == 32 {
+                self.e.ymovdqu_rm(self.xs, &from);
+                self.e.ypmovmskb(Gpr::R11, self.xs);
+            } else {
+                self.e.movdqu_rm(self.xs, &from);
+                self.e.pmovmskb(Gpr::R11, self.xs);
+            }
 
             if k > 0 {
                 self.e
-                    .shift_ri(Shift::Shl, Size::B8, Gpr::R11, (16 * k) as u8);
+                    .shift_ri(Shift::Shl, Size::B8, Gpr::R11, (piece * k) as u8);
             }
 
             self.e.alu_rr(Alu::Or, Size::B8, d, Gpr::R11);
+        }
+
+        if piece == 32 {
+            self.e.vzeroupper();
         }
     }
 
@@ -656,17 +656,45 @@ impl<E: Emit> X64Lower<'_, E> {
         let ty = cx.ty(results[1]);
         let size = size_of(ty);
 
-        cx.use_reg_in(self, args[1], RAX);
+        self.bits_into(cx, args[1], RAX);
 
         let p = self.int_use(cx, args[0]);
         let n = self.int_use(cx, args[2]);
         let ok = gpr(cx.def_reg(self, results[0]));
+        let float = self.float_of(cx, results[1], RAX);
 
-        cx.def_in(self, results[1], RAX);
         self.e.lock_cmpxchg(size, &Mem::base(p, 0), n);
         self.e.setcc(Cond::E, ok);
         self.e.movzx_rr(Size::B1, ok, ok);
         self.ext(ty, Gpr::RAX);
+
+        if let Some(d) = float {
+            self.e.fbits_from_gpr(prec(ty), d, Gpr::RAX);
+        }
+    }
+
+    /// The bits of `v` in the general register `r`, whatever its class.
+    fn bits_into(&mut self, cx: &mut FuncCx<'_>, v: Val, r: PReg) {
+        if RegClass::of(cx.ty(v)) == RegClass::Int {
+            cx.use_reg_in(self, v, r);
+        } else {
+            cx.take_reg(self, r);
+
+            let from = self.int_use(cx, v);
+
+            self.e.mov_rr(Size::B8, gpr(r), from);
+        }
+    }
+
+    /// Defines `v`, whose bits the instruction leaves in `r`: in `r` itself, or for a float in
+    /// the register returned, which the caller then moves them to.
+    fn float_of(&mut self, cx: &mut FuncCx<'_>, v: Val, r: PReg) -> Option<Xmm> {
+        if RegClass::of(cx.ty(v)) == RegClass::Int {
+            cx.def_in(self, v, r);
+            return None;
+        }
+
+        Some(xmm(cx.def_reg(self, v)))
     }
 
     /// `(ptr, value, ..) -> previous`: `*ptr = op(*ptr, value)` atomically.
@@ -705,9 +733,10 @@ impl<E: Emit> X64Lower<'_, E> {
             }
             AtomicOp::And | AtomicOp::Or | AtomicOp::Xor => {
                 cx.use_reg_in(self, args[0], RDX);
-                cx.use_reg_in(self, args[1], RCX);
+                self.bits_into(cx, args[1], RCX);
                 cx.clobber(self, RegSet::of(&[RAX]));
-                cx.def_in(self, result, RAX);
+
+                let float = self.float_of(cx, result, RAX);
 
                 let m = Mem::base(Gpr::RDX, 0);
                 let again = self.e.label();
@@ -729,6 +758,10 @@ impl<E: Emit> X64Lower<'_, E> {
                 self.e.lock_cmpxchg(size, &m, Gpr::R11);
                 self.e.jcc(Cond::Ne, again);
                 self.ext(ty, Gpr::RAX);
+
+                if let Some(d) = float {
+                    self.e.fbits_from_gpr(prec(ty), d, Gpr::RAX);
+                }
             }
         }
     }
@@ -849,54 +882,6 @@ impl<E: Emit> X64Lower<'_, E> {
         self.e.movzx_rr(Size::B1, d, d);
     }
 
-    /// A SHA extension instruction when the function may use it, else 0 and nothing stored.
-    fn sha(&mut self, cx: &mut FuncCx<'_>, op: X86Sha, args: &[Val], result: Val) {
-        // xmm13 to xmm15 are callee-saved on Windows: the caller computes it there.
-        let usable = !self.windows
-            && cx.func().target_features.as_deref().is_some_and(|f| {
-                f.split(',')
-                    .any(|f| f.trim().trim_start_matches('+') == op.feature())
-            });
-        let addrs: Vec<Gpr> = if usable {
-            args.iter().map(|&a| self.int_use(cx, a)).collect()
-        } else {
-            Vec::new()
-        };
-        let d = gpr(cx.def_reg(self, result));
-
-        if !usable {
-            self.e.alu_rr(Alu::Xor, Size::B4, d, d);
-            return;
-        }
-
-        let (x13, x14) = (Xmm(13), Xmm(14));
-        let shaop = match op {
-            X86Sha::Sha1Rnds4(n) => ShaOp::Sha1Rnds4(n),
-            X86Sha::Sha1Nexte => ShaOp::Sha1Nexte,
-            X86Sha::Sha1Msg1 => ShaOp::Sha1Msg1,
-            X86Sha::Sha1Msg2 => ShaOp::Sha1Msg2,
-            X86Sha::Sha256Rnds2 => ShaOp::Sha256Rnds2,
-            X86Sha::Sha256Msg1 => ShaOp::Sha256Msg1,
-            X86Sha::Sha256Msg2 => ShaOp::Sha256Msg2,
-        };
-
-        self.e.movdqu_rm(self.xs, &Mem::base(addrs[1], 0));
-        self.e.movdqu_rm(x14, &Mem::base(addrs[2], 0));
-
-        if op == X86Sha::Sha256Rnds2 {
-            // The third operand is xmm0, which may hold a value: kept in xmm13 meanwhile.
-            self.e.movdqu_rr_via(x13, Xmm(0));
-            self.e.movdqu_rm(Xmm(0), &Mem::base(addrs[3], 0));
-            self.e.sha(shaop, self.xs, x14);
-            self.e.movdqu_rr_via(Xmm(0), x13);
-        } else {
-            self.e.sha(shaop, self.xs, x14);
-        }
-
-        self.e.movdqu_mr(&Mem::base(addrs[0], 0), self.xs);
-        self.e.mov_ri(Size::B4, d, 1);
-    }
-
     pub(super) fn lower_llvm(&mut self, cx: &mut FuncCx<'_>, op: LlvmIntrinsic, call: &CallInst) {
         let (args, results) = (&call.args[..], &call.results[..]);
 
@@ -936,21 +921,5 @@ impl<E: Emit> X64Lower<'_, E> {
                 }
             }
         }
-    }
-}
-
-/// A 16-byte register move, which the trait has no form for: through the stack.
-trait MovdquVia {
-    fn movdqu_rr_via(&mut self, dst: Xmm, src: Xmm);
-}
-
-impl<E: Emit> MovdquVia for E {
-    fn movdqu_rr_via(&mut self, dst: Xmm, src: Xmm) {
-        let top = Mem::base(Gpr::RSP, 0);
-
-        self.alu_ri(Alu::Sub, Size::B8, Gpr::RSP, 16);
-        self.movdqu_mr(&top, src);
-        self.movdqu_rm(dst, &top);
-        self.alu_ri(Alu::Add, Size::B8, Gpr::RSP, 16);
     }
 }

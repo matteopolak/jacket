@@ -2,39 +2,6 @@
 source: crates/jaic-direct/tests/a64_calls.rs
 ---
 .globl jaic_main
-.globl snprintf
-.globl memcpy
-.globl memmove
-.globl memset
-.globl memcmp
-.globl abort
-.globl write
-.globl sin
-.globl sinf
-.globl cos
-.globl cosf
-.globl floor
-.globl floorf
-.globl ceil
-.globl ceilf
-.globl round
-.globl roundf
-.globl trunc
-.globl truncf
-.globl nearbyint
-.globl nearbyintf
-.globl fma
-.globl fmaf
-.globl __divti3
-.globl __udivti3
-.globl __modti3
-.globl __umodti3
-.globl __fixdfti
-.globl __fixunsdfti
-.globl __floattidf
-.globl __floatuntidf
-.globl __floattisf
-.globl __floatuntisf
 .section .rdata,"dr"
 .p2align 3
 fmt.18a22e76a4ac8ecc:
@@ -70,6 +37,7 @@ jaic_main:
 	fmov	x4, d0
 	str	d1, [x29, #-72]
 	bl	snprintf
+	ubfm	x0, x0, #0, #31
 	ldrb	w9, [x29, #-64]
 	ldrb	w10, [x29, #-63]
 	ldrb	w11, [x29, #-62]
@@ -319,6 +287,7 @@ agg0.200:
 	sub	sp, sp, #48
 	b	.L0_4
 .L0_5:
+	ubfm	x3, x3, #0, #31
 	str	x0, [x29, #-16]
 	str	x1, [x29, #-8]
 	sub	x16, x29, #16

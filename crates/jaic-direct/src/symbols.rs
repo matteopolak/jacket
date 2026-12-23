@@ -1,7 +1,7 @@
 //! The object's symbols: one per function, global, foreign symbol and helper, declared before any
 //! code is made so lowering only looks ids up.
 use jaic::ir::{ForeignId, FuncId, GlobalId, Linkage, Program};
-use jaic::target::Target;
+use jaic::target::{Target, TargetAbi};
 use jaic_object::{Binding, ObjectSink, SymId, SymKind, text::asm_name};
 
 /// How a symbol is reached from code.
@@ -129,11 +129,29 @@ impl Helper {
     }
 }
 
+/// What a symbol stands for, numbered as this compile numbers it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Entity<'a> {
+    /// A function or global with no exported name, by id.
+    Func(u32),
+    Global(u32),
+    /// The name of a source file, by id.
+    File(u32),
+    /// `jaic_fiber_prepare` (`true`) or `jaic_fiber_switch`.
+    Fiber(bool),
+    /// An export, a foreign symbol or a helper.
+    Named(&'a str),
+}
+
 /// The linker names of the program's functions and globals, taken before the bodies and the
 /// globals are released.
 pub struct NameTable {
     pub funcs: NameList,
     pub globals: NameList,
+    /// The number of the function behind each name of `funcs`.
+    func_order: Vec<usize>,
+    /// The number of the global behind each name of `globals` (`Program::output_globals`).
+    global_order: Vec<usize>,
     /// The symbols of the source file names failed checks report, by file.
     pub files: NameList,
 }
@@ -241,12 +259,22 @@ impl NameTable {
     /// ```
     pub fn of(program: &Program) -> NameTable {
         // Spelled on the pool in runs of names; the runs are joined in order.
-        let funcs = NameList::spelled(program.funcs.len(), |i, text| {
+        // Both kinds in the order of their keys: a build that took code from a cache numbers
+        // them differently.
+        let mut func_order: Vec<usize> = (0..program.funcs.len()).collect();
+
+        func_order.sort_unstable_by_key(|&i| (program.func_keys[i], i));
+        let funcs = NameList::spelled(func_order.len(), |n, text| {
+            let i = func_order[n];
+
             text.push_str(program.funcs[i].as_ref().map_or("", |f| f.name.as_str()));
             text.push('.');
             push_hex(text, program.func_keys[i], 0);
         });
-        let globals = NameList::spelled(program.globals.len(), |i, text| {
+        let global_order = program.output_globals();
+        let globals = NameList::spelled(global_order.len(), |n, text| {
+            let i = global_order[n];
+
             text.push_str(&program.globals[i].name);
             text.push('.');
             push_hex(text, program.global_keys[i], 16);
@@ -265,6 +293,8 @@ impl NameTable {
         NameTable {
             funcs,
             globals,
+            func_order,
+            global_order,
             files,
         }
     }
@@ -275,11 +305,14 @@ pub struct Symbols<'n> {
     funcs: Vec<SymId>,
     globals: Vec<SymId>,
     foreigns: Vec<Option<(SymId, SymAccess)>>,
+    refptrs: Vec<(SymId, SymId)>,
     helpers: Vec<SymId>,
+    /// The exports code reaches through the GOT, ascending.
+    preemptible: Vec<SymId>,
     /// The first symbol of the file names and their count.
     files: (u32, u32),
     /// Which file names a failed check's report has asked for: only those are written
-    /// ([`Symbols::used_files`]), as Cranelift writes only the ones its checks name.
+    /// ([`Symbols::used_files`]): only the ones its checks name are written.
     files_used: Vec<std::sync::atomic::AtomicBool>,
     /// The fiber routines (switch, then prepare), when the program switches fibers.
     fibers: Option<SymId>,
@@ -320,11 +353,19 @@ impl<'n> Symbols<'n> {
             SymKind::Func,
             Box::new(move |i, out| out.push_str(&names.funcs[i as usize])),
         );
-        let mut funcs: Vec<SymId> = (0..count).map(|i| SymId(first.0 + i)).collect();
+        let mut funcs = vec![SymId(u32::MAX); program.funcs.len()];
+        let mut named_exports = Vec::new();
 
-        for (i, f) in program.funcs.iter().enumerate() {
-            if let Some(Linkage::Export(name)) = f.as_ref().map(|f| &f.linkage) {
+        for (n, &i) in names.func_order.iter().enumerate() {
+            funcs[i] = SymId(first.0 + n as u32);
+        }
+
+        // Declared in the order of the names and not of the program's numbers, which differ in a
+        // build that took modules from a cache: the object's symbol table follows this order.
+        for &i in &names.func_order {
+            if let Some(Linkage::Export(name)) = program.funcs[i].as_ref().map(|f| &f.linkage) {
                 funcs[i] = declare(sink, name, SymKind::Func);
+                named_exports.push(funcs[i]);
             }
         }
 
@@ -334,13 +375,32 @@ impl<'n> Symbols<'n> {
             SymKind::Data,
             Box::new(move |i, out| out.push_str(&names.globals[i as usize])),
         );
-        let mut globals: Vec<SymId> = (0..gcount).map(|i| SymId(gfirst.0 + i)).collect();
+        // By global number; one that output leaves out has no symbol, and nothing asks for it.
+        let mut globals = vec![SymId(u32::MAX); program.globals.len()];
 
-        for (i, g) in program.globals.iter().enumerate() {
-            if let Some(name) = &g.export {
+        for (n, &i) in names.global_order.iter().enumerate() {
+            globals[i] = SymId(gfirst.0 + n as u32);
+        }
+
+        for &i in &names.global_order {
+            if let Some(name) = &program.globals[i].export {
                 globals[i] = declare(sink, name, SymKind::Data);
+                named_exports.push(globals[i]);
             }
         }
+
+        // In an ELF shared library a program's own definition of the name takes an export's place,
+        // so a linker refuses any other reference to its address. Every object may end up in one;
+        // a freestanding program does not, and its linker script may place no GOT.
+        let elf = sink.spec().format == jaic_object::Format::Elf;
+        let mut preemptible: Vec<SymId> = if elf && target.os != jaic::target::TargetOs::None {
+            named_exports
+        } else {
+            Vec::new()
+        };
+
+        preemptible.sort_unstable_by_key(|sym| sym.0);
+        preemptible.dedup();
 
         let fcount = names.files.len() as u32;
         let ffirst = sink.local_symbols(
@@ -358,38 +418,62 @@ impl<'n> Symbols<'n> {
             )
         });
         let used = program.referenced_foreigns();
-        let foreigns = program
-            .foreigns
-            .iter()
-            .enumerate()
-            .map(|(i, f)| {
-                used.get(i).copied().unwrap_or(true).then(|| {
-                    let kind = if f.is_data {
-                        SymKind::Data
-                    } else {
-                        SymKind::Func
-                    };
-                    // A Windows DLL exports a variable only through the pointer `__imp_name`,
-                    // and there is no GOT in COFF. Which libraries are DLLs that export their
-                    // variables is the toolchain's to say, as for LLVM: the C runtime's `_HUGE`
-                    // is referenced by name.
-                    let windows = target.os == jaic::target::TargetOs::Windows;
-                    let dll = f
-                        .library
-                        .and_then(|l| program.libraries.get(l))
-                        .is_some_and(|l| target.toolchain().imports_data(&l.name, l.system));
+        let mut foreign_order: Vec<usize> = (0..program.foreigns.len()).collect();
 
-                    match (f.is_data, windows) {
-                        (true, true) if dll => (
-                            declare(sink, &format!("__imp_{}", f.symbol), kind),
-                            SymAccess::DllImport,
-                        ),
-                        (true, false) => (declare(sink, &f.symbol, kind), SymAccess::Got),
-                        _ => (declare(sink, &f.symbol, kind), SymAccess::Direct),
+        foreign_order.sort_unstable_by_key(|&i| {
+            let f = &program.foreigns[i];
+
+            (&f.symbol, f.is_data, i)
+        });
+        let mut foreigns = vec![None; program.foreigns.len()];
+        let mut refptrs: Vec<(SymId, SymId)> = Vec::new();
+        let mut refptr_of = std::collections::BTreeMap::new();
+
+        for &i in &foreign_order {
+            let f = &program.foreigns[i];
+
+            foreigns[i] = used.get(i).copied().unwrap_or(true).then(|| {
+                let kind = if f.is_data {
+                    SymKind::Data
+                } else {
+                    SymKind::Func
+                };
+                // A Windows DLL exports a variable only through the pointer `__imp_name`,
+                // and there is no GOT in COFF. Which libraries are DLLs that export their
+                // variables is the toolchain's to say, as for LLVM: the C runtime's `_HUGE`
+                // is referenced by name.
+                let windows = target.os == jaic::target::TargetOs::Windows;
+                let dll = f
+                    .library
+                    .and_then(|l| program.libraries.get(l))
+                    .is_some_and(|l| target.toolchain().imports_data(&l.name, l.system));
+
+                match (f.is_data, windows) {
+                    (true, true) if dll => (
+                        declare(sink, &format!("__imp_{}", f.symbol), kind),
+                        SymAccess::DllImport,
+                    ),
+                    (true, false) => (declare(sink, &f.symbol, kind), SymAccess::Got),
+                    // MinGW may take any other variable from a DLL at link time ("auto-import"),
+                    // which only its runtime can fill in, at any distance: the code reads the
+                    // address from a pointer of its own, as GCC and LLVM do with `.refptr`.
+                    (true, true) if target.abi == TargetAbi::Gnu => {
+                        let slot = *refptr_of.entry(f.symbol.clone()).or_insert_with(|| {
+                            let to = declare(sink, &f.symbol, kind);
+                            let name = format!(".refptr.{}", f.symbol);
+                            let slot = sink.symbol(&name, Binding::Local, kind);
+
+                            refptrs.push((slot, to));
+                            slot
+                        });
+
+                        (slot, SymAccess::DllImport)
                     }
-                })
-            })
-            .collect();
+                    _ => (declare(sink, &f.symbol, kind), SymAccess::Direct),
+                }
+            });
+        }
+
         let helpers = Helper::ALL
             .iter()
             .map(|h| declare(sink, h.name(), SymKind::Func))
@@ -399,7 +483,9 @@ impl<'n> Symbols<'n> {
             funcs,
             globals,
             foreigns,
+            refptrs,
             helpers,
+            preemptible,
             files: (ffirst.0, fcount),
             files_used: (0..fcount)
                 .map(|_| std::sync::atomic::AtomicBool::new(false))
@@ -418,6 +504,12 @@ impl<'n> Symbols<'n> {
         self
     }
 
+    /// The pointers this object defines to reach variables through: each slot and the symbol
+    /// whose address it holds.
+    pub fn refptrs(&self) -> &[(SymId, SymId)] {
+        &self.refptrs
+    }
+
     /// The symbol of function `id`.
     pub fn func(&self, id: FuncId) -> SymId {
         self.funcs[id.0 as usize]
@@ -426,6 +518,28 @@ impl<'n> Symbols<'n> {
     /// The symbol of global `id`.
     pub fn global(&self, id: GlobalId) -> SymId {
         self.globals[id.0 as usize]
+    }
+
+    /// Whether code takes the address of `sym`, an export, from the GOT.
+    pub fn through_got(&self, sym: SymId) -> bool {
+        self.preemptible
+            .binary_search_by_key(&sym.0, |s| s.0)
+            .is_ok()
+    }
+
+    /// The symbol whose address `inst` gives when that is a fixed distance from the code.
+    pub fn direct_address(&self, inst: &jaic::ir::Inst) -> Option<SymId> {
+        let sym = match inst {
+            jaic::ir::Inst::GlobalAddr {
+                global, ..
+            } => self.global(*global),
+            jaic::ir::Inst::FuncAddr {
+                func, ..
+            } => self.func(*func),
+            _ => return None,
+        };
+
+        (!self.through_got(sym)).then_some(sym)
     }
 
     /// The symbol of foreign `id` and how code reaches it.
@@ -464,6 +578,63 @@ impl<'n> Symbols<'n> {
         self.fibers.map(|f| SymId(f.0 + u32::from(prepare)))
     }
 
+    /// What `sym` is, in the program's own numbering (`cache`).
+    pub(crate) fn entity(&self, sym: SymId) -> Option<Entity<'_>> {
+        let within = |(first, count): (u32, u32)| {
+            (first..first + count)
+                .contains(&sym.0)
+                .then(|| sym.0 - first)
+        };
+
+        if let Some(i) = within(self.local_funcs)
+            .map(|n| self.names.func_order[n as usize] as u32)
+            .filter(|&i| self.funcs[i as usize] == sym)
+        {
+            Some(Entity::Func(i))
+        } else if let Some(i) = within(self.local_globals)
+            .map(|n| self.names.global_order[n as usize] as u32)
+            .filter(|&i| self.globals[i as usize] == sym)
+        {
+            Some(Entity::Global(i))
+        } else if let Some(i) = within(self.files) {
+            Some(Entity::File(i))
+        } else if let Some(f) = self.fibers.filter(|f| (f.0..f.0 + 2).contains(&sym.0)) {
+            Some(Entity::Fiber(sym.0 != f.0))
+        } else {
+            self.name_of(sym).map(Entity::Named)
+        }
+    }
+
+    /// The source-level name `sym` was declared by: an export, a foreign symbol or a helper.
+    fn name_of(&self, sym: SymId) -> Option<&str> {
+        let at = self
+            .named
+            .binary_search_by_key(&sym.0, |(id, _)| id.0)
+            .ok()?;
+
+        Some(&self.named[at].1)
+    }
+
+    /// The symbols declared by name, to find one again from its name.
+    pub(crate) fn named(&self) -> impl Iterator<Item = (SymId, &str)> {
+        self.named.iter().map(|(id, name)| (*id, name.as_str()))
+    }
+
+    /// The name function `id` is exported as, if it is.
+    pub(crate) fn func_export(&self, id: u32) -> Option<&str> {
+        self.name_of(*self.funcs.get(id as usize)?)
+    }
+
+    /// The name global `id` is exported as, if it is.
+    pub(crate) fn global_export(&self, id: u32) -> Option<&str> {
+        self.name_of(*self.globals.get(id as usize)?)
+    }
+
+    /// The symbol and access of foreign `id`, `None` for one the program does not use.
+    pub(crate) fn used_foreign(&self, id: u32) -> Option<(SymId, SymAccess)> {
+        *self.foreigns.get(id as usize)?
+    }
+
     /// Writes the name of `sym` as assembly text spells it.
     pub fn write_name(&self, sym: SymId, out: &mut String) {
         let within = |(first, count): (u32, u32)| {
@@ -472,10 +643,15 @@ impl<'n> Symbols<'n> {
                 .then(|| (sym.0 - first) as usize)
         };
 
-        let name = if let Some(i) = within(self.local_funcs).filter(|&i| self.funcs[i] == sym) {
-            &self.names.funcs[i]
-        } else if let Some(i) = within(self.local_globals).filter(|&i| self.globals[i] == sym) {
-            &self.names.globals[i]
+        // The names of functions and globals are in the order of their keys, not their numbers.
+        let name = if let Some(n) =
+            within(self.local_funcs).filter(|&n| self.funcs[self.names.func_order[n]] == sym)
+        {
+            &self.names.funcs[n]
+        } else if let Some(n) =
+            within(self.local_globals).filter(|&n| self.globals[self.names.global_order[n]] == sym)
+        {
+            &self.names.globals[n]
         } else if let Some(i) = (self.files.0..self.files.0 + self.files.1)
             .contains(&sym.0)
             .then(|| (sym.0 - self.files.0) as usize)

@@ -59,6 +59,7 @@ fn st(fields: &[Ty]) -> AggLayout {
     AggLayout {
         size: at.next_multiple_of(align),
         align,
+        member_align: align,
         fields: out,
     }
 }
@@ -77,6 +78,7 @@ fn packed(fields: &[Ty]) -> AggLayout {
     AggLayout {
         size: at,
         align: 1,
+        member_align: 1,
         fields: out,
     }
 }
@@ -86,6 +88,7 @@ fn raw(size: u64, align: u64, fields: &[(u64, Ty)]) -> AggLayout {
     AggLayout {
         size,
         align,
+        member_align: align,
         fields: fields.to_vec(),
     }
 }
@@ -469,8 +472,8 @@ fn rows() -> Vec<Row> {
         32,
     ));
 
-    // The Jai convention shares the slots; results past one per class come back in 8-byte
-    // slots after the arguments.
+    // The Jai convention shares the slots; results past two integers and one float come back in
+    // 8-byte slots after the arguments.
     t.push(jai(row(
         "jai int and float",
         vec![I64],
@@ -484,8 +487,8 @@ fn rows() -> Vec<Row> {
         vec![],
         sc(&[T64, T64]),
         "",
-        "rax+s32",
-        48,
+        "rax,rdx",
+        32,
     )));
     t.push(jai(row(
         "jai two floats",
@@ -500,15 +503,15 @@ fn rows() -> Vec<Row> {
         vec![],
         sc(&[T64, TF64, T64]),
         "",
-        "rax,xmm0+s32",
-        48,
+        "rax,xmm0,rdx",
+        32,
     )));
     t.push(jai(row(
         "jai three ints",
         vec![],
         sc(&[T64, T64, T64]),
         "",
-        "rax+s32",
+        "rax,rdx+s32",
         48,
     )));
     t.push(jai(row(
@@ -524,7 +527,7 @@ fn rows() -> Vec<Row> {
         rep(&I64, 5),
         sc(&[T64, T64]),
         "rcx rdx r8 r9 s32",
-        "rax+s40",
+        "rax,rdx",
         48,
     )));
     t.push(jai(row(
@@ -532,7 +535,7 @@ fn rows() -> Vec<Row> {
         rep(&I64, 4),
         sc(&[T64, T64, T64]),
         "rcx rdx r8 r9",
-        "rax+s32",
+        "rax,rdx+s32",
         48,
     )));
     t.push(jai(row(
@@ -540,8 +543,8 @@ fn rows() -> Vec<Row> {
         vec![],
         sc(&[T32; 4]),
         "",
-        "rax+s32",
-        64,
+        "rax,rdx+s32",
+        48,
     )));
     t.push(jai(row(
         "jai floats in slots",

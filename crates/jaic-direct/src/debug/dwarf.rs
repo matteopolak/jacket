@@ -49,6 +49,7 @@ impl DwarfWriter {
 pub fn writer_for(target: Target, producer: &str) -> Result<Box<dyn DebugWriter>, Error> {
     let Some(arch) = target.arch() else {
         return Err(Error::Unsupported {
+            rule: crate::check::Rule::Target,
             what: "debug information for this target".into(),
             place: None,
         });
@@ -159,6 +160,14 @@ fn install(
                                 r.addend,
                             ));
                         }
+                        // An offset from the section's start, not an address: a PE image's
+                        // addresses do not fit the field.
+                        Format::Coff if size == 4 => pending.push(reloc(
+                            at,
+                            RelocKind::CoffSecRel32,
+                            RelocTarget::Section(target),
+                            r.addend,
+                        )),
                         _ => pending.push(reloc(
                             at,
                             absolute(size)?,

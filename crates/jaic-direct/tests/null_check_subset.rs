@@ -14,6 +14,8 @@
 //!
 //! `a_sample_of_programs` lowers the examples, every fourth corpus program and a few generated
 //! ones; `every_program` (ignored: about 1,200 compiles) lowers all of them.
+#![cfg(debug_assertions)]
+
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -194,6 +196,16 @@ fn lower_all(test: &str, programs: &[PathBuf]) -> (Sums, Skips) {
                             .lock()
                             .unwrap()
                             .push(format!("{} ({cpu}): {stderr}", path.display()));
+                        continue;
+                    }
+
+                    // A crash, or a panic elsewhere in the compiler, is not a program that was skipped.
+                    if ran.status.code().is_none() || stderr.contains("panicked at") {
+                        failures.lock().unwrap().push(format!(
+                            "{} ({cpu}): {}\n{stderr}",
+                            path.display(),
+                            ran.status
+                        ));
                         continue;
                     }
 

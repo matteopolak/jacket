@@ -110,16 +110,13 @@ pub(crate) fn read(bytes: &[u8], keep: impl Fn(&str) -> bool) -> Tables {
             continue;
         }
 
-        let section = sym
-            .section_index()
-            .map(|i| {
-                file.section_by_index(i)
-                    .unwrap()
-                    .name()
-                    .unwrap()
-                    .to_string()
-            })
-            .unwrap_or_default();
+        let section = sym.section_index().map_or_default(|i| {
+            file.section_by_index(i)
+                .unwrap()
+                .name()
+                .unwrap()
+                .to_string()
+        });
 
         symbols.push((
             sym.name().unwrap().to_string(),

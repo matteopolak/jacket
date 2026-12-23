@@ -1,5 +1,5 @@
 //! Integer and float arithmetic, compares and conversions.
-use jaic::ir::{BinOp, CmpOp, ConvOp, Ty, Val};
+use jaic::ir::{BinOp, CheckReason, CmpOp, ConvOp, Inst, Ty, Val};
 use jaic_object::WasmTy;
 
 use super::{Lower, narrow};
@@ -190,6 +190,10 @@ impl<E: Emit> Lower<'_, '_, E> {
         let ops = int_ops(self.sh.wty(ty));
         let w = ops.ty;
 
+        if matches!(op, BinOp::UDiv | BinOp::SDiv | BinOp::URem | BinOp::SRem) {
+            self.check_divisor(b, ty);
+        }
+
         match op {
             BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::And | BinOp::Or | BinOp::Xor => {
                 self.push(a);
@@ -242,6 +246,29 @@ impl<E: Emit> Lower<'_, '_, E> {
             }
             BinOp::Shl | BinOp::LShr => {
                 // A shift by the width or more gives 0.
+                let shift = if op == BinOp::Shl {
+                    ops.shl
+                } else {
+                    ops.shr_u
+                };
+
+                if let Some(amount) = self.constant_bits(b, ty) {
+                    if amount >= u64::from(ops.bits) {
+                        self.int_const(w, 0);
+                    } else {
+                        if op == BinOp::Shl {
+                            self.push(a);
+                        } else {
+                            self.push_zext(a);
+                        }
+
+                        self.int_const(w, amount as i64);
+                        self.e.op(shift);
+                    }
+
+                    return;
+                }
+
                 let tb = self.amount(b, ty);
 
                 if op == BinOp::Shl {
@@ -251,11 +278,7 @@ impl<E: Emit> Lower<'_, '_, E> {
                 }
 
                 self.e.local_get(tb);
-                self.e.op(if op == BinOp::Shl {
-                    ops.shl
-                } else {
-                    ops.shr_u
-                });
+                self.e.op(shift);
                 self.int_const(w, 0);
                 self.e.local_get(tb);
                 self.int_const(w, i64::from(ops.bits));
@@ -264,6 +287,14 @@ impl<E: Emit> Lower<'_, '_, E> {
             }
             BinOp::AShr => {
                 // A shift by the width or more fills with the sign.
+                if let Some(amount) = self.constant_bits(b, ty) {
+                    self.push_sext(a);
+                    self.int_const(w, amount.min(u64::from(ops.bits - 1)) as i64);
+                    self.e.op(ops.shr_s);
+
+                    return;
+                }
+
                 let tb = self.amount(b, ty);
 
                 self.push_sext(a);
@@ -318,6 +349,44 @@ impl<E: Emit> Lower<'_, '_, E> {
             }
             _ => unreachable!("a float operation of an integer"),
         }
+    }
+
+    /// Reports a zero divisor and stops, as the other code generators do; wasm's own trap
+    /// says nothing of the source. A constant other than zero needs no check.
+    fn check_divisor(&mut self, b: Val, ty: Ty) {
+        if self.constant_bits(b, ty).is_some_and(|c| c != 0) {
+            return;
+        }
+
+        self.push_zext(b);
+        self.int_const(int_ops(self.sh.wty(ty)).ty, 0);
+        self.e.op(int_ops(self.sh.wty(ty)).eq);
+        self.e.if_(None);
+        self.report(
+            CheckReason::DivideByZero as u64,
+            &|l| l.e.i64_const(0),
+            &|l| l.e.i64_const(0),
+            Some(1),
+        );
+        self.e.op(Op::Unreachable);
+        self.e.end();
+    }
+
+    /// `b` of type `ty`, zero-extended from its width, when it is a constant.
+    fn constant_bits(&self, b: Val, ty: Ty) -> Option<u64> {
+        let Some(&Inst::IConst {
+            value, ..
+        }) = self.def_inst(b)
+        else {
+            return None;
+        };
+
+        Some(match ty {
+            Ty::I8 => value & 0xff,
+            Ty::I16 => value & 0xffff,
+            Ty::I32 => value & 0xffff_ffff,
+            _ => value,
+        })
     }
 
     /// A shift amount of type `ty` in a local, zero-extended from its width.

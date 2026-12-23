@@ -8,6 +8,7 @@ use std::sync::Mutex;
 use jaic::ir::{Func, FuncId, Linkage};
 use jaic_asm::x64::Text;
 use jaic_asm::{CodeReloc, Product};
+use jaic_native::stages::{self, Stage};
 use jaic_object::{
     FrameRows, ObjectSink, ObjectSpec, Piece, PieceDef, PieceReloc, SectionKind, SymId,
 };
@@ -94,6 +95,19 @@ fn lower_unit<T: TargetLower>(
     caps: jaic::ir::Capabilities,
     rows: Option<&ObjectSpec>,
 ) -> Result<Unit, Error> {
+    stages::time(Stage::Emit, || {
+        lower_bodies(t, env, bodies, unit, caps, rows)
+    })
+}
+
+fn lower_bodies<T: TargetLower>(
+    t: &mut T,
+    env: &Env<'_>,
+    bodies: &[Mutex<Option<Func>>],
+    unit: &[usize],
+    caps: jaic::ir::Capabilities,
+    rows: Option<&ObjectSpec>,
+) -> Result<Unit, Error> {
     let mut analysis = Analysis::default();
 
     analysis.use_allocator(env.allocator);
@@ -108,42 +122,78 @@ fn lower_unit<T: TargetLower>(
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .take()
             .expect("each function is compiled once");
+        let started = jaic_native::slow::start();
         let func = jaic::ir::legalize_func(&body, caps, true, &|name| {
             env.program.soft_float_routines.get(name).copied()
         });
         let sym = env.symbols.func(FuncId(i as u32));
-        let (frame, parts) = lower_func_debug(
-            t,
-            env,
-            &mut analysis,
-            &func,
-            sym,
-            env.debug.then_some(&body),
-        )?;
-        let (code, relocs) = match t.code().product() {
-            Product::Text(text) => {
-                let at = out.text.len();
+        let original = env.debug.then_some(&body);
+        let keyed = env.cache.and_then(|cache| {
+            // Borrowed when legalization changed nothing: the key then hashes it once.
+            let original = original.map(|o| match &func {
+                std::borrow::Cow::Borrowed(same) => *same,
+                std::borrow::Cow::Owned(_) => o,
+            });
 
-                out.text.push_str(text);
-                (at..out.text.len(), 0..0)
-            }
-            Product::Bytes {
-                bytes,
-                relocs,
-            } => {
-                let (at, r) = (out.bytes.len(), out.relocs.len());
+            Some((cache, cache.key(env, &func, original)?))
+        });
+        let hit = keyed
+            .as_ref()
+            .and_then(|(cache, key)| cache.hit(env, key, sym));
+        let (frame, parts, code, relocs) = if let Some(hit) = hit {
+            let (at, r) = (out.bytes.len(), out.relocs.len());
 
-                out.bytes.extend_from_slice(bytes);
-                out.relocs.extend_from_slice(relocs);
-                (at..out.bytes.len(), r..out.relocs.len())
+            out.bytes.extend_from_slice(&hit.code);
+            out.relocs.extend(hit.relocs);
+            (
+                hit.frame,
+                hit.debug,
+                at..out.bytes.len(),
+                r..out.relocs.len(),
+            )
+        } else {
+            let (frame, parts) = lower_func_debug(t, env, &mut analysis, &func, sym, original)?;
+
+            if let Some(started) = started {
+                record_slow(started, &body);
             }
+
+            let (code, relocs) = match t.code().product() {
+                Product::Text(text) => {
+                    let at = out.text.len();
+
+                    out.text.push_str(text);
+                    (at..out.text.len(), 0..0)
+                }
+                Product::Bytes {
+                    bytes,
+                    relocs,
+                } => {
+                    if let Some((cache, key)) = &keyed {
+                        cache.keep(env, key, bytes, relocs, &frame, parts.as_ref());
+                    }
+
+                    let (at, r) = (out.bytes.len(), out.relocs.len());
+
+                    out.bytes.extend_from_slice(bytes);
+                    out.relocs.extend_from_slice(relocs);
+                    (at..out.bytes.len(), r..out.relocs.len())
+                }
+            };
+
+            (frame, parts, code, relocs)
         };
 
         let debug = parts.map(|parts| {
             let record = jaic_dwarf::FuncDebug {
                 index: i,
                 name: body.display_name().to_string(),
-                first_line: jaic_dwarf::first_line(&body),
+                // `CodeView` keeps the first statement's line at the entry.
+                first_line: if env.target.os == jaic::target::TargetOs::Windows {
+                    jaic_dwarf::first_line(&body)
+                } else {
+                    entry_line(&body)
+                },
                 locs: parts.locs,
                 ranges: parts.ranges,
                 vars: parts.vars,
@@ -403,4 +453,21 @@ pub(crate) fn code_padded(code: &[u8], arm64: bool) -> std::borrow::Cow<'_, [u8]
 
     padded.resize(end, 0xcc);
     std::borrow::Cow::Owned(padded)
+}
+
+/// The line a DWARF function's entry is at: its declaration's, as a breakpoint set on that
+/// line expects, else its first statement's.
+pub(crate) fn entry_line(body: &jaic::ir::Func) -> Option<u32> {
+    body.debug
+        .as_ref()
+        .map(|d| d.line)
+        .filter(|&line| line > 0)
+        .or_else(|| jaic_dwarf::first_line(body))
+}
+
+/// Lists `body`, compiled since `started`, among the slowest functions of `-timings_raw`.
+pub(crate) fn record_slow(started: std::time::Instant, body: &Func) {
+    let instructions = body.blocks.iter().map(|b| b.insts.len()).sum();
+
+    jaic_native::slow::record(started, instructions, || body.display_name().to_string());
 }

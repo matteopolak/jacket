@@ -7,6 +7,9 @@ license.workspace = true
 repository.workspace = true
 description = "The object sink the `direct` code generator writes through, its assembly-text sink and the unwind-table writers."
 
+[dependencies]
+jaic-codec = { path = "../jaic-codec" }
+
 [dev-dependencies]
 test-support = { path = "../test-support" }
 jaic-native = { path = "../jaic-native" }

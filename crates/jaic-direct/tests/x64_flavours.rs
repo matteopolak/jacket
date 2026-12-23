@@ -80,14 +80,16 @@ fn snapshot(name: &str, text: &str) {
         .get()
         .is_some_and(|v| v == "always");
 
-    if update || !path.exists() {
+    // A missing snapshot fails below: written here, a lost file would pass.
+    if update {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, text).unwrap();
 
         return;
     }
 
-    let want = std::fs::read_to_string(&path).unwrap();
+    let want = std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}; INSTA_UPDATE=always writes it", path.display()));
 
     assert_eq!(
         text,
@@ -159,70 +161,6 @@ fn windows_probes_its_frame_and_matches_its_snapshot() {
     // The epilogue starts with the form Windows' unwinder recognises, never `mov rsp, rbp`.
     assert!(text.contains("leaq\t(%rbp), %rsp"), "{text}");
     assert!(!text.contains("movq\t%rbp, %rsp"), "{text}");
-}
-
-/// `syscall(number, a1..a6)`: the instruction, on every OS (the program chose the numbers for
-/// its kernel, as LLVM's and Cranelift's lowering leave it).
-fn syscall_program() -> Program {
-    let mut program = Program::default();
-    let main = program.reserve_func_with_sig("main".into(), sig(&[], &[Ty::I64]), 0x310);
-    let mut b = Builder::new("main".into(), sig(&[], &[Ty::I64]));
-    let args: Vec<_> = [100_000u64, 1, 2, 3, 4, 5, 6]
-        .iter()
-        .map(|&v| b.iconst(Ty::I64, v))
-        .collect();
-    let r = b
-        .intrinsic(jaic::ir::Intrinsic::Syscall, args, &[Ty::I64])
-        .get(0);
-
-    b.ret(vec![r]);
-    program.funcs[main.0 as usize] = Some(b.finish());
-    export_entry(&mut program, main);
-    program
-}
-
-#[test]
-#[cfg_attr(
-    not(all(target_os = "linux", target_arch = "x86_64")),
-    ignore = "runs x86-64 Linux programs: needs an x86-64 Linux host"
-)]
-fn syscall_runs_on_linux() {
-    // No system call has this number.
-    let ran = test_support::direct::run(
-        Input::Program(syscall_program()),
-        Target::host(),
-        Via::TextAsm,
-    )
-    .unwrap();
-
-    assert_eq!(ran.stdout, "-38\n", "ENOSYS: {ran:?}");
-}
-
-#[test]
-fn syscall_is_the_instruction_on_macos_and_windows() {
-    for (os, triple) in [
-        (TargetOs::MacOS, "x86_64-apple-macos11"),
-        (TargetOs::Windows, "x86_64-pc-windows-msvc"),
-    ] {
-        let path = build(
-            Input::Program(syscall_program()),
-            Target::new(os, TargetCpu::X64),
-            Via::TextAsm,
-        )
-        .unwrap();
-        let text = std::fs::read_to_string(&path).unwrap();
-
-        assert!(text.contains("\tsyscall\n"), "{text}");
-
-        if os == TargetOs::Windows {
-            assert!(
-                text.contains("pushq\t%rdi") && text.contains("popq\t%rdi"),
-                "{text}"
-            );
-        }
-
-        assemble(&path, triple);
-    }
 }
 
 /// Windows: the 128-bit multiplication, shifts and product check, fibers and compile-time
@@ -303,8 +241,7 @@ fn windows_wide_integers_fibers_and_writes_assemble() {
 
 /// What the x86-64 lowering refuses, by name: 128-bit division where the toolchain has no
 /// `__divti3` (Windows, Android), which sema only leaves in a build without `Runtime_Support`;
-/// with it, `Runtime_Support`'s soft procedures do the division (Cranelift refuses it there too;
-/// LLVM builds it).
+/// with it, `Runtime_Support`'s soft procedures do the division (LLVM builds it).
 #[test]
 fn wide_division_without_the_runtime_routines_is_refused_by_name() {
     use jaic::ir::{Intrinsic, WideIntArith, WideIntOp};

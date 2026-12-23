@@ -16,6 +16,8 @@ use std::fmt::Write;
 use jaic_asm::CodeReloc;
 use jaic_object::{RelocKind, SymId, WasmTy};
 
+use super::simd::{Simd, SimdMem};
+
 macro_rules! ops {
     ($($name:ident = $code:expr, $text:literal;)*) => {
         /// The instructions without immediates.
@@ -212,6 +214,13 @@ pub trait Emit {
     /// A load or store at the address on the stack plus `offset`, naturally aligned.
     fn mem(&mut self, kind: Mem, offset: u64);
 
+    /// A `simd128` instruction.
+    fn simd(&mut self, op: Simd);
+
+    /// A `v128` access at the address on the stack plus `offset`, naturally aligned; a store of a
+    /// lane stores lane 0.
+    fn simd_mem(&mut self, kind: SimdMem, offset: u64);
+
     /// `block`, with a result of `ty` or none.
     fn block(&mut self, ty: Option<WasmTy>);
 
@@ -331,10 +340,20 @@ fn f64_finite(bits: u64) -> bool {
     (bits >> 52) & 0x7ff != 0x7ff
 }
 
+/// Where a `local.set` is in the code.
+#[derive(Clone, Copy)]
+struct LastSet {
+    local: u32,
+    at: usize,
+    end: usize,
+}
+
 /// The binary encoder.
 pub struct Bin {
     wasm64: bool,
     code: Vec<u8>,
+    /// The last `local.set` written, until a `local.get`.
+    last_set: Option<LastSet>,
     code_relocs: Vec<CodeReloc>,
     body: Vec<u8>,
     body_relocs: Vec<CodeReloc>,
@@ -346,6 +365,7 @@ impl Bin {
         Bin {
             wasm64,
             code: Vec::new(),
+            last_set: None,
             code_relocs: Vec::new(),
             body: Vec::new(),
             body_relocs: Vec::new(),
@@ -446,13 +466,31 @@ impl Emit for Bin {
     }
 
     fn local_get(&mut self, i: u32) {
+        // Right after `local.set` of the same local, one `local.tee` does both. Nothing
+        // branches between two instructions: a label is an instruction of its own.
+        if let Some(set) = self.last_set.take()
+            && set.local == i
+            && set.end == self.code.len()
+        {
+            self.code[set.at] = 0x22;
+
+            return;
+        }
+
         self.code.push(0x20);
         uleb(&mut self.code, u64::from(i));
     }
 
     fn local_set(&mut self, i: u32) {
+        let at = self.code.len();
+
         self.code.push(0x21);
         uleb(&mut self.code, u64::from(i));
+        self.last_set = Some(LastSet {
+            local: i,
+            at,
+            end: self.code.len(),
+        });
     }
 
     fn local_tee(&mut self, i: u32) {
@@ -476,6 +514,24 @@ impl Emit for Bin {
         self.code.push(kind.code());
         self.code.push(kind.align());
         uleb(&mut self.code, offset);
+    }
+
+    fn simd(&mut self, op: Simd) {
+        self.code.push(0xfd);
+        uleb(&mut self.code, u64::from(op.code()));
+    }
+
+    fn simd_mem(&mut self, kind: SimdMem, offset: u64) {
+        let (code, align, _) = kind.parts();
+
+        self.code.push(0xfd);
+        uleb(&mut self.code, u64::from(code));
+        self.code.push(align);
+        uleb(&mut self.code, offset);
+
+        if kind.has_lane() {
+            self.code.push(0);
+        }
     }
 
     fn block(&mut self, ty: Option<WasmTy>) {
@@ -594,6 +650,7 @@ impl Emit for Bin {
 
     fn clear(&mut self) {
         self.code.clear();
+        self.last_set = None;
         self.code_relocs.clear();
     }
 }
@@ -794,7 +851,15 @@ impl Emit for Text<'_> {
     }
 
     fn local_get(&mut self, i: u32) {
-        self.line_with("local.get", i);
+        // As the binary encoder does.
+        let set = format!("\tlocal.set\t{i}\n");
+
+        if self.code.ends_with(&set) {
+            self.code.truncate(self.code.len() - set.len());
+            self.line_with("local.tee", i);
+        } else {
+            self.line_with("local.get", i);
+        }
     }
 
     fn local_set(&mut self, i: u32) {
@@ -819,6 +884,20 @@ impl Emit for Text<'_> {
 
     fn mem(&mut self, kind: Mem, offset: u64) {
         self.line_with(kind.name(), offset);
+    }
+
+    fn simd(&mut self, op: Simd) {
+        self.line(op.name());
+    }
+
+    fn simd_mem(&mut self, kind: SimdMem, offset: u64) {
+        let (_, _, name) = kind.parts();
+
+        if kind.has_lane() {
+            self.line_with(name, format_args!("{offset}, 0"));
+        } else {
+            self.line_with(name, offset);
+        }
     }
 
     fn block(&mut self, ty: Option<WasmTy>) {

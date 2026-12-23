@@ -126,7 +126,7 @@ pub enum RelocTarget {
 
 /// What a field must hold, independent of the format. S: the target's address, A: the addend,
 /// P: the address of the field itself.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, jaic_codec::Codec)]
 pub enum RelocKind {
     /// S + A, 8 bytes.
     Abs64,
@@ -506,7 +506,7 @@ pub struct FrameDesc {
 /// One epilogue: the frame record is restored and the function returns. Until `released` the frame
 /// is still found through the frame pointer; from `released` to `end` only the stack pointer
 /// (and the return address, where the machine has a link register) describes it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, jaic_codec::Codec)]
 pub struct Epilogue {
     /// Code offset of the first instruction of the teardown.
     pub start: u32,

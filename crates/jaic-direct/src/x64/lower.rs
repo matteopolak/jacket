@@ -7,65 +7,28 @@
 //! Failed checks (null pointers, bounds, division by zero) branch to code after the function
 //! body that reports through `Program::check_failed` and stops at `ud2`, so the hot path is a
 //! compare and a branch not taken.
+use jaic::abi::Arch;
 use jaic::ir::{
-    BlockId, CallInst, CheckReason, CmpOp, Func, Inst, IntrinsicInst, LlvmIntrinsic, Term, Ty, Val,
+    BlockId, CallInst, CheckReason, CmpOp, Extend, Func, Inst, IntrinsicInst, LlvmIntrinsic, Term,
+    Ty, Val,
 };
 use jaic::target::Target;
+use jaic::target_features::{Feature, FeatureSet};
 use jaic_asm::x64::{Alu, Base, Cond, Emit, Gpr, Mem, Scale, Shift, Size, Xmm};
 use jaic_asm::{Code, Label, Prec};
 use jaic_object::{Epilogue, FrameDesc, RelocKind, SymId};
 
+use super::regs::{REGS, WIN_REGS};
 use crate::abi::{ArgLoc, CallPlan, PieceTy, RetPlan};
+use crate::check::Refusal;
 use crate::func::calls::CallTarget;
+use crate::func::calls::c_result_extension;
 use crate::func::calls::piece_ty;
 use crate::func::cx::{Addr, AddrBase, FuncCx, Moves};
 use crate::func::frame::FrameLayout;
 use crate::func::lower::{Env, TargetLower};
 use crate::reg::{PReg, RegClass, RegInfo};
 use crate::symbols::SymAccess;
-
-const fn p(hw: u8) -> PReg {
-    PReg::int(hw)
-}
-
-/// System V: every allocatable register is caller-saved there.
-static REGS: RegInfo = RegInfo {
-    allocatable: [
-        &[p(0), p(1), p(2), p(6), p(7), p(8), p(9), p(10)],
-        &[
-            PReg::float(0),
-            PReg::float(1),
-            PReg::float(2),
-            PReg::float(3),
-            PReg::float(4),
-            PReg::float(5),
-            PReg::float(6),
-            PReg::float(7),
-        ],
-    ],
-    scratch: [p(11), PReg::float(15)],
-    frame: p(5),
-    stack: p(4),
-};
-
-/// Microsoft x64: `rsi`, `rdi` and `xmm6` to `xmm15` are callee-saved, so the allocator and the
-/// scratch registers stay below them.
-static WIN_REGS: RegInfo = RegInfo {
-    allocatable: [
-        &[p(0), p(1), p(2), p(8), p(9), p(10)],
-        &[
-            PReg::float(0),
-            PReg::float(1),
-            PReg::float(2),
-            PReg::float(3),
-            PReg::float(4),
-        ],
-    ],
-    scratch: [p(11), PReg::float(5)],
-    frame: p(5),
-    stack: p(4),
-};
-
 
 /// Addresses below this are never mapped: an access there is a null-pointer access.
 const FIRST_PAGE: i32 = 4096;
@@ -120,6 +83,10 @@ pub struct X64Lower<'a, E: Emit> {
     pub(super) regs: &'static RegInfo,
     /// The float scratch register.
     pub(super) xs: Xmm,
+    /// Whether this function may use AVX2: it is declared `#target_features` with it.
+    pub(super) avx2: bool,
+    /// Whether the vector piece being emitted is a `ymm` one.
+    pub(super) wide: bool,
     /// Windows: frames are probed page by page, out of line after the prologue.
     probe: Option<(Label, Label)>,
     pub(super) windows: bool,
@@ -277,6 +244,8 @@ impl<'a, E: Emit> X64Lower<'a, E> {
             env: Some(env),
             regs,
             xs: xmm(regs.scratch[1]),
+            avx2: false,
+            wide: false,
             probe: None,
             windows,
             frame_token: 0,
@@ -336,6 +305,14 @@ impl<'a, E: Emit> X64Lower<'a, E> {
 
         for (&v, &r) in values.iter().zip(in_regs) {
             cx.use_reg_in(self, v, r);
+        }
+
+        if let Some(extend) = c_result_extension(&cx.func().sig)
+            && let (Some(&v), Some(&r)) = (values.first(), in_regs.first())
+        {
+            let ty = cx.ty(v);
+
+            self.extend_c(ty, extend == Extend::Sign, r);
         }
 
         self.epilogue();
@@ -469,6 +446,17 @@ impl<'a, E: Emit> X64Lower<'a, E> {
         }
 
         mem(&cx.use_addr(self, addr, &AnyDisp))
+    }
+
+    /// `dst` = the address of the program's own `sym`.
+    fn symbol_address(&mut self, cx: &mut FuncCx<'_>, dst: Val, sym: SymId) {
+        let d = gpr(cx.def_reg(self, dst));
+
+        if self.env().symbols.through_got(sym) {
+            self.e.mov_got(d, sym);
+        } else {
+            self.e.lea_sym(d, sym, 0);
+        }
     }
 
     pub(super) fn null_check(&mut self, cx: &FuncCx<'_>, addr: Val, r: Gpr, kind: u64) {
@@ -823,15 +811,15 @@ impl<E: Emit> TargetLower for X64Lower<'_, E> {
     }
 
     #[inline]
-    fn refuses(func: &Func, inst: &Inst, target: Target) -> Option<String> {
+    fn refuses(func: &Func, inst: &Inst, target: Target) -> Option<Refusal> {
         super::refuse::inst(func, inst, target)
     }
 
-    fn refuses_term(_func: &Func, _term: &Term, _target: Target) -> Option<String> {
+    fn refuses_term(_func: &Func, _term: &Term, _target: Target) -> Option<Refusal> {
         None
     }
 
-    fn refuses_func(func: &Func, target: Target) -> Option<String> {
+    fn refuses_func(func: &Func, target: Target) -> Option<Refusal> {
         super::refuse::func(func, target)
     }
 
@@ -847,6 +835,8 @@ impl<E: Emit> TargetLower for X64Lower<'_, E> {
         self.stubs.clear();
         self.line = 0;
         self.file = func.source_file;
+        self.avx2 =
+            FeatureSet::declared(Arch::X86_64, func.target_features.as_deref()).has(Feature::Avx2);
         self.consts.clear();
         self.consts.resize(func.vals.len(), None);
 
@@ -863,7 +853,7 @@ impl<E: Emit> TargetLower for X64Lower<'_, E> {
             }
         }
 
-        self.nulls.renew(func);
+        self.nulls.renew(cx);
 
         self.e.push(Gpr::RBP);
         self.e.mov_rr(Size::B8, Gpr::RBP, Gpr::RSP);
@@ -897,6 +887,10 @@ impl<E: Emit> TargetLower for X64Lower<'_, E> {
 
     fn inst(&mut self, cx: &mut FuncCx<'_>, inst: &Inst) {
         self.lower_inst(cx, inst);
+    }
+
+    fn asm(&mut self, cx: &mut FuncCx<'_>, asm: &jaic::ir::asm::AsmInst) {
+        self.asm_block(cx, asm);
     }
 
     fn intrinsic(&mut self, cx: &mut FuncCx<'_>, inst: &IntrinsicInst) {
@@ -965,6 +959,24 @@ impl<E: Emit> TargetLower for X64Lower<'_, E> {
 
     fn store_stack_arg(&mut self, ty: Ty, sp_offset: u32, src: PReg) {
         self.store_from(ty, &Mem::base(Gpr::RSP, sp_offset as i32), src);
+    }
+
+    fn zero_extend(&mut self, ty: Ty, r: PReg) {
+        self.ext(ty, gpr(r));
+    }
+
+    fn extend_c(&mut self, ty: Ty, signed: bool, r: PReg) {
+        let from = match ty {
+            Ty::I8 => Size::B1,
+            Ty::I16 => Size::B2,
+            _ => return,
+        };
+
+        if signed {
+            self.e.movsx_rr(from, Size::B4, gpr(r), gpr(r));
+        } else {
+            self.e.movzx_rr(from, gpr(r), gpr(r));
+        }
     }
 
     fn load_param(&mut self, ty: Ty, dst: PReg, offset: u32) {
@@ -1231,18 +1243,16 @@ impl<E: Emit> X64Lower<'_, E> {
                 global,
             } => {
                 let sym = self.env().symbols.global(*global);
-                let d = gpr(cx.def_reg(self, *dst));
 
-                self.e.lea_sym(d, sym, 0);
+                self.symbol_address(cx, *dst, sym);
             }
             Inst::FuncAddr {
                 dst,
                 func,
             } => {
                 let sym = self.env().symbols.func(*func);
-                let d = gpr(cx.def_reg(self, *dst));
 
-                self.e.lea_sym(d, sym, 0);
+                self.symbol_address(cx, *dst, sym);
             }
             Inst::ForeignAddr {
                 dst,
@@ -1328,27 +1338,42 @@ impl<E: Emit> X64Lower<'_, E> {
                 src,
                 size,
             } => {
-                let d = self.int_use(cx, *dst);
-                let s = self.int_use(cx, *src);
+                // A large one is a call, which places its operands itself.
+                if *size > UNROLL {
+                    self.bulk_call(cx, *dst, Some(*src), *size);
+                } else {
+                    let d = self.int_use(cx, *dst);
+                    let s = self.int_use(cx, *src);
 
-                if *size > 0 {
-                    self.null_check(cx, *dst, d, jaic::ir::NULL_COPY);
-                    self.null_check(cx, *src, s, jaic::ir::NULL_COPY);
+                    if *size > 0 {
+                        self.null_check(cx, *dst, d, jaic::ir::NULL_COPY);
+                        self.null_check(cx, *src, s, jaic::ir::NULL_COPY);
+                    }
+
+                    self.copy_mem(&Self::at(d), &Self::at(s), *size);
                 }
-
-                self.copy_mem(&Self::at(d), &Self::at(s), *size);
             }
+            Inst::Vector {
+                spec,
+                dst,
+                a,
+                b,
+            } => self.vector(cx, *spec, *dst, *a, *b),
             Inst::Zero {
                 dst,
                 size,
             } => {
-                let d = self.int_use(cx, *dst);
+                if *size > UNROLL {
+                    self.bulk_call(cx, *dst, None, *size);
+                } else {
+                    let d = self.int_use(cx, *dst);
 
-                if *size > 0 {
-                    self.null_check(cx, *dst, d, jaic::ir::NULL_FILL);
+                    if *size > 0 {
+                        self.null_check(cx, *dst, d, jaic::ir::NULL_FILL);
+                    }
+
+                    self.zero_mem(&Self::at(d), *size);
                 }
-
-                self.zero_mem(&Self::at(d), *size);
             }
             other => unreachable!(
                 "`lower_func` lowers {} itself",

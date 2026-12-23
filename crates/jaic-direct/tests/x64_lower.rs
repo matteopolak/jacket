@@ -4,52 +4,13 @@
 //! and fills of every small size, and the intrinsics. Each program folds its results into one
 //! checksum, which `same_as_interp` compares.
 use jaic::ir::{
-    AtomicOp, BinOp, Builder, Callee, CmpOp, Conv, ConvOp, Func, FuncId, Intrinsic, Program, Sig,
-    Ty, UnOp, Val,
+    AtomicOp, BinOp, Builder, Callee, CmpOp, Conv, ConvOp, Intrinsic, Program, Sig, Ty, UnOp, Val,
 };
 use jaic::target::{Target, TargetCpu, TargetOs};
-use test_support::direct::{Input, Via, export_entry, run, same_as_interp};
+use test_support::direct::{Input, Via, run, same_as_interp};
+use x64_common::{Body, main_only, opaque, program, sig};
 
-fn sig(params: &[Ty], returns: &[Ty]) -> Sig {
-    Sig {
-        params: params.to_vec(),
-        returns: returns.to_vec(),
-        conv: Conv::Jai,
-        c_varargs: false,
-        c_fixed: 0,
-        c_abi: None,
-    }
-}
-
-type Body = Box<dyn Fn(&mut Builder, &[FuncId])>;
-
-/// A program of `funcs`; the last is the entry, exported as `jaic_main`.
-fn program(funcs: Vec<(&str, Sig, Body)>) -> Program {
-    let mut program = Program::default();
-    let ids: Vec<FuncId> = funcs
-        .iter()
-        .enumerate()
-        .map(|(i, (name, sig, _))| {
-            program.reserve_func_with_sig((*name).into(), sig.clone(), 0x200 + i as u64)
-        })
-        .collect();
-
-    for (i, (name, sig, body)) in funcs.iter().enumerate() {
-        let mut b = Builder::new((*name).into(), sig.clone());
-
-        body(&mut b, &ids);
-        let func: Func = b.finish();
-
-        program.funcs[ids[i].0 as usize] = Some(func);
-    }
-
-    export_entry(&mut program, *ids.last().unwrap());
-    program
-}
-
-fn main_only(body: impl Fn(&mut Builder, &[FuncId]) + 'static) -> Program {
-    program(vec![("main", sig(&[], &[Ty::I64]), Box::new(body))])
-}
+mod x64_common;
 
 fn check(p: Program) {
     let host = Target::host();
@@ -61,15 +22,6 @@ fn check(p: Program) {
     // Both allocators: the reference one is the second opinion on every program.
     same_as_interp(Input::Program(p.clone()), host, Via::TextAsmReference);
     same_as_interp(Input::Program(p), host, Via::TextAsm);
-}
-
-/// `v` through memory, so the lowering cannot fold it as a constant.
-fn opaque(b: &mut Builder, ty: Ty, v: Val) -> Val {
-    let s = b.slot(8, 8);
-    let p = b.slot_addr(s);
-
-    b.store(ty, p, v);
-    b.load(ty, p)
 }
 
 /// A running checksum of results.
@@ -740,6 +692,36 @@ fn copies_and_fills_of_every_small_size() {
     }));
 }
 
+/// A struct is often copied right after its fields were written, and a load over two stores
+/// waits for both: 12 bytes (three `float32`s) move 4 at a time and 6 (three `u16`s) 2 at a time,
+/// with no 8-byte or overlapping move.
+#[test]
+fn a_short_copy_reads_no_more_than_a_field_at_once() {
+    for (size, load, count) in [(12, "movss", 3), (6, "movzwl", 3)] {
+        let p = main_only(move |b, _| {
+            let src = b.alloca(16, 16);
+            let dst = b.alloca(16, 16);
+
+            b.copy(dst, src, size);
+            let zero = b.iconst(Ty::I64, 0);
+
+            b.ret(vec![zero]);
+        });
+        let linux = Target::new(TargetOs::Linux, TargetCpu::X64);
+        let text = test_support::direct::build(Input::Program(p), linux, Via::TextAsm).unwrap();
+        let text = std::fs::read_to_string(text).unwrap();
+        let loads = |name: &str| {
+            text.lines()
+                .filter_map(|line| line.trim().split_once('\t'))
+                .filter(|(op, rest)| *op == name && !rest.starts_with('%'))
+                .count()
+        };
+
+        assert_eq!(loads(load), count, "{size}: {text}");
+        assert_eq!(loads("movsd"), 0, "{size}: {text}");
+    }
+}
+
 #[test]
 #[cfg_attr(
     not(all(target_os = "linux", target_arch = "x86_64")),
@@ -923,7 +905,10 @@ fn a_division_by_zero_stops_the_program() {
     });
     let ran = run(Input::Program(p), Target::host(), Via::TextAsm).unwrap();
 
-    assert_eq!(ran.status, None, "the check traps: {ran:?}");
+    // A trap is a signal on Unix, and the status of an illegal instruction on Windows.
+    let trapped = cfg!(windows).then_some(0xc000_001d_u32 as i32);
+
+    assert_eq!(ran.status, trapped, "the check traps: {ran:?}");
 }
 
 #[test]
@@ -988,6 +973,7 @@ fn an_odd_sized_aggregate_is_not_read_past_its_end() {
     let seven = AggLayout {
         size: 7,
         align: 1,
+        member_align: 1,
         fields: (0..7).map(|i| (i, Ty::I8)).collect(),
     };
     let c_sig = |params: &[Ty], returns: &[Ty], abi: Option<CAbi>| Sig {
@@ -1210,6 +1196,7 @@ fn an_x87_result_goes_through_st0() {
     let x87 = AggLayout {
         size: 16,
         align: 16,
+        member_align: 16,
         fields: vec![(0, Ty::F80)],
     };
     let ret_sig = Sig {
@@ -1264,72 +1251,6 @@ fn an_x87_result_goes_through_st0() {
         "{text}"
     );
     check(p);
-}
-
-/// The SSE4.2 string compares (`ir::string_compare`), element by element in baseline code: every
-/// element format, aggregation and polarity, with implicit and explicit lengths (negative and
-/// past the element count too), on data with zero elements, signed extremes and repeats.
-#[test]
-#[cfg_attr(
-    not(all(target_os = "linux", target_arch = "x86_64")),
-    ignore = "runs x86-64 Linux programs: needs an x86-64 Linux host"
-)]
-fn string_compares_of_every_control_byte() {
-    const DATA: [[u8; 16]; 5] = [
-        *b"hello\0world\0abcd",
-        *b"say hello hello\0",
-        [97, 77, 97, 97, 53, 97, 97, 45, 45, 77, 53, 56, 53, 97, 0, 0],
-        [128, 127, 1, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-        [144, 127, 0, 254, 129, 126, 255, 5, 1, 2, 3, 4, 5, 6, 7, 8],
-    ];
-
-    check(main_only(|b, _| {
-        let sum = Sum::new(b);
-        let addrs: Vec<Val> = DATA
-            .iter()
-            .map(|bytes| {
-                let s = b.slot(16, 16);
-                let p = b.slot_addr(s);
-
-                for (k, chunk) in bytes.chunks(8).enumerate() {
-                    let v = b.iconst(
-                        Ty::I64,
-                        chunk
-                            .iter()
-                            .rev()
-                            .fold(0u64, |w, &byte| w << 8 | u64::from(byte)),
-                    );
-                    let at = b.ptr_offset(p, 8 * k as u64);
-
-                    b.store(Ty::I64, at, v);
-                }
-
-                p
-            })
-            .collect();
-
-        for ctl in 0..64u8 {
-            for (x, y) in [(0, 1), (2, 2), (3, 4), (1, 0)] {
-                for (explicit, la, lb) in
-                    [(false, 0, 0), (true, 3, 16), (true, -5, 40), (true, 0, 7)]
-                {
-                    let la = b.iconst(Ty::I32, la as u32 as u64);
-                    let lb = b.iconst(Ty::I32, lb as u32 as u64);
-                    let r = b.intrinsic(
-                        Intrinsic::StringCompare(ctl, explicit),
-                        vec![addrs[x], addrs[y], la, lb],
-                        &[Ty::I32, Ty::I8, Ty::I8],
-                    );
-
-                    sum.add(b, Ty::I32, r.get(0));
-                    sum.add(b, Ty::I8, r.get(1));
-                    sum.add(b, Ty::I8, r.get(2));
-                }
-            }
-        }
-
-        sum.finish(b);
-    }));
 }
 
 #[test]

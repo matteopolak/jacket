@@ -367,28 +367,19 @@ fn dynamic_specialize_stops_a_program_that_reaches_it() {
 
 #[test]
 fn x86_asm_blocks_name_the_instruction_and_the_target() {
-    // `#asm` x86 instructions are refused before any backend runs; `syscall` reaches the
-    // lowering as its intrinsic, refused there.
+    // An x86 `#asm` block in code built for arm64 is refused before any backend runs.
     let dir = test_support::TempDir::new("direct-a64-x86-asm");
     let cases = [
         (
             "cpuid",
             "main :: () { a, b, c, d: u32; #asm { cpuid a, b, c, d; } }",
-            "`cpuid` is an x86-64 instruction and the target is aarch64-linux (arm64); no backend can compile it",
         ),
-        (
-            "pause",
-            "main :: () { #asm { pause; } }",
-            "`pause` is an x86-64 instruction and the target is aarch64-linux (arm64); no backend can compile it",
-        ),
-        (
-            "syscall",
-            "x86-syscall.jai",
-            "direct does not support `syscall`, an x86-64 instruction, on aarch64-linux (arm64), in 'machine_write'",
-        ),
+        ("pause", "main :: () { #asm { pause; } }"),
+        ("syscall", "x86-syscall.jai"),
     ];
+    let want = "this `#asm` block is x86-64 and the program is built for aarch64-linux (arm64)";
 
-    for (name, source, want) in cases {
+    for (name, source) in cases {
         let file = dir.path().join(format!("{name}.jai"));
         let text = if source.ends_with(".jai") {
             std::fs::read_to_string(
@@ -432,14 +423,15 @@ fn x86_asm_blocks_name_the_instruction_and_the_target() {
     not(all(target_os = "linux", target_arch = "x86_64")),
     ignore = "runs x86-64 Linux programs: needs an x86-64 Linux host"
 )]
-fn rdtsc_reads_the_virtual_counter() {
+fn the_cycle_counter_reads_the_virtual_counter() {
     // Two reads: the first not zero and the second not before it (1 on both sides).
     check(main_only(|b, _| {
-        let ts = Intrinsic::X86Timestamp {
-            aux: false,
-        };
-        let t0 = b.intrinsic(ts, vec![], &[Ty::I64]).get(0);
-        let t1 = b.intrinsic(ts, vec![], &[Ty::I64]).get(0);
+        let t0 = b
+            .intrinsic(Intrinsic::CycleCounter, vec![], &[Ty::I64])
+            .get(0);
+        let t1 = b
+            .intrinsic(Intrinsic::CycleCounter, vec![], &[Ty::I64])
+            .get(0);
         let zero = b.iconst(Ty::I64, 0);
         let nonzero = b.cmp(CmpOp::Ne, Ty::I64, t0, zero);
         let ordered = b.cmp(CmpOp::UGe, Ty::I64, t1, t0);
@@ -467,11 +459,11 @@ fn readobj(flag: &str, object: &std::path::Path) -> String {
 fn windows_takes_wide_operations_from_the_runtime_and_writes_through_the_crt() {
     // A Jai program for Windows arm64: `sema` gives its 128-bit division, remainder and float
     // conversions to `Runtime_Support` (`int128_needs_runtime`), so the lowering never meets the
-    // operations it refuses there. The object, kept by a stand-in linker, is read back.
+    // operations it refuses there. The object is read back; no linker or C library of the target
+    // is needed to make it.
     let dir = test_support::TempDir::new("direct-a64-windows-wide");
     let source = dir.path().join("wide.jai");
     let kept = dir.path().join("kept.obj");
-    let linker = dir.path().join("keep.sh");
 
     std::fs::write(
         &source,
@@ -482,26 +474,10 @@ main :: () {
     f := cast(float64) a;
     print("% % % % % %\n", a / 7, a % 7, u / 3, f, cast(s128) f, cast(float32) u);
 }
+#run { b :: #import "Compiler"; o := b.get_build_options(); o.output_type = .OBJECT_FILE; b.set_build_options(o); }
 "#,
     )
     .unwrap();
-    std::fs::write(
-        &linker,
-        format!(
-            "#!/bin/sh\nfor a in \"$@\"; do case \"$a\" in *.o) cp \"$a\" '{}';; esac; done\n",
-            kept.display()
-        ),
-    )
-    .unwrap();
-
-    let chmod = std::process::Command::new("chmod")
-        .arg("+x")
-        .arg(&linker)
-        .status()
-        .unwrap();
-
-    assert!(chmod.success());
-
     let built = std::process::Command::new(test_support::toolchain::built_jaic())
         .args([
             "-backend",
@@ -510,11 +486,9 @@ main :: () {
             "-target",
             "aarch64-pc-windows-msvc",
         ])
-        .arg("-linker")
-        .arg(&linker)
         .arg(&source)
         .arg("-exe")
-        .arg(dir.path().join("wide.exe"))
+        .arg(&kept)
         .current_dir(dir.path())
         .env("JAIC_STDLIB", test_support::repo::stdlib())
         .output()
@@ -595,61 +569,6 @@ fn refusal(p: Program, target: Target) -> String {
 
 #[test]
 fn what_stays_refused_says_why() {
-    // The x86 machine instructions with no arm64 meaning are refused by their `#asm` name, with
-    // the target.
-    for (op, name, rets) in [
-        (Intrinsic::CpuId, "cpuid", &[Ty::I32][..]),
-        (Intrinsic::X86Xgetbv, "xgetbv", &[Ty::I32]),
-        (
-            Intrinsic::X86Random {
-                seed: false,
-                width: Ty::I64,
-            },
-            "rdrand",
-            &[Ty::I32],
-        ),
-        (
-            Intrinsic::X86Random {
-                seed: true,
-                width: Ty::I64,
-            },
-            "rdseed",
-            &[Ty::I32],
-        ),
-        (Intrinsic::X86Pause, "pause", &[]),
-        (
-            Intrinsic::X86Timestamp {
-                aux: true,
-            },
-            "rdtscp",
-            &[Ty::I64, Ty::I32],
-        ),
-        (Intrinsic::Syscall, "syscall", &[Ty::I32]),
-    ] {
-        let p = main_only(move |b, _| {
-            let z = b.iconst(Ty::I32, 0);
-            let args = if rets.is_empty() || matches!(op, Intrinsic::X86Timestamp { .. }) {
-                vec![]
-            } else {
-                vec![z, z]
-            };
-
-            b.intrinsic(op, args, rets);
-
-            let r = b.iconst(Ty::I64, 0);
-
-            b.ret(vec![r]);
-        });
-
-        assert_eq!(
-            refusal(p, arm64()),
-            format!(
-                "direct does not support `{name}`, an x86-64 instruction, on aarch64-linux (arm64), in 'main'"
-            ),
-            "{op:?}"
-        );
-    }
-
     let windows = Target::new(TargetOs::Windows, TargetCpu::Arm64);
     let p = main_only(|b, _| {
         let (d, x) = (wide(b, 3), wide(b, 4));
@@ -668,51 +587,6 @@ fn what_stays_refused_says_why() {
     // Only hand-built IR meets this: `sema` sends Windows programs to `Runtime_Support` instead
     // (`windows_takes_wide_operations_from_the_runtime_and_writes_through_the_crt`).
     assert!(refusal(p, windows).contains("no `__divti3` there"));
-}
-
-#[test]
-#[cfg_attr(
-    not(target_os = "linux"),
-    ignore = "runs arm64 Linux programs, natively or under qemu-aarch64: needs a Linux host"
-)]
-fn sha_instructions_run_under_the_function_features() {
-    // `sha1h` is a rotation by 30, which the test can state; the interpreter answers 0 for every
-    // SHA query (the caller computes), so this is checked against Rust, not the interpreter.
-    let x: u32 = 0x1234_5678;
-    let mut p = main_only(move |b, _| {
-        let s = b.slot(16, 16);
-        let src = b.slot_addr(s);
-        let d = b.slot(16, 16);
-        let dst = b.slot_addr(d);
-        let v = b.iconst(Ty::I32, u64::from(x));
-
-        b.store(Ty::I32, src, v);
-
-        let ran = b
-            .intrinsic(
-                Intrinsic::ArmSha(jaic::ir::ArmSha::Sha1h),
-                vec![dst, src],
-                &[Ty::I8],
-            )
-            .get(0);
-        let out = b.load(Ty::I32, dst);
-        let ran = b.conv(jaic::ir::ConvOp::ZExt, Ty::I8, Ty::I64, ran);
-        let out = b.conv(jaic::ir::ConvOp::ZExt, Ty::I32, Ty::I64, out);
-        let k = b.iconst(Ty::I64, 32);
-        let ran = b.bin(BinOp::Shl, Ty::I64, ran, k);
-        let r = b.bin(BinOp::Or, Ty::I64, ran, out);
-
-        b.ret(vec![r]);
-    });
-
-    for f in p.funcs.iter_mut().flatten() {
-        f.target_features = Some("+sha2".into());
-    }
-
-    let ran = run(Input::Program(p), arm64(), Via::TextAsm).unwrap_or_else(|e| panic!("{e}"));
-    let expected = (1u64 << 32) | u64::from(x.rotate_left(30));
-
-    assert_eq!(ran.stdout, format!("{expected}\n"), "{ran:?}");
 }
 
 #[test]
@@ -825,111 +699,6 @@ fn float_atomics_work_on_the_bits() {
             }
 
             out.push((ty, b.load(ty, p)));
-        }
-
-        out
-    }));
-}
-
-#[test]
-fn x86_fences_and_prefetches_have_their_arm64_meaning() {
-    let p = main_only(|b, _| {
-        let s = b.slot(8, 8);
-        let a = b.slot_addr(s);
-
-        for f in [
-            jaic::ir::X86Fence::Load,
-            jaic::ir::X86Fence::Store,
-            jaic::ir::X86Fence::Full,
-        ] {
-            b.intrinsic(Intrinsic::X86Fence(f), vec![], &[]);
-        }
-
-        b.intrinsic(
-            Intrinsic::X86Prefetch(jaic::ir::X86Prefetch::T0),
-            vec![a],
-            &[],
-        );
-
-        let r = b.iconst(Ty::I64, 5);
-
-        b.ret(vec![r]);
-    });
-    let s = build(Input::Program(p), arm64(), Via::TextAsm).unwrap_or_else(|e| panic!("{e}"));
-    let text = std::fs::read_to_string(s).unwrap();
-
-    for barrier in ["dmb\tishld", "dmb\tishst", "dmb\tish\n"] {
-        assert!(text.contains(barrier), "{barrier}: {text}");
-    }
-}
-
-/// The 16 bytes of `text` (padded with zeros) in a slot; its address.
-#[allow(
-    clippy::disallowed_methods,
-    reason = "the program runs on arm64, which is little-endian"
-)]
-fn bytes16(b: &mut Builder, text: &[u8]) -> Val {
-    let s = b.slot(16, 16);
-    let p = b.slot_addr(s);
-    let mut padded = [0u8; 16];
-
-    padded[..text.len()].copy_from_slice(text);
-
-    for (k, chunk) in padded.chunks(8).enumerate() {
-        let o = b.iconst(Ty::I64, 8 * k as u64);
-        let a = b.ptr_add(p, o);
-        let v = b.iconst(Ty::I64, u64::from_le_bytes(chunk.try_into().unwrap()));
-
-        b.store(Ty::I64, a, v);
-    }
-
-    p
-}
-
-#[test]
-#[cfg_attr(
-    not(target_os = "linux"),
-    ignore = "runs arm64 Linux programs, natively or under qemu-aarch64: needs a Linux host"
-)]
-fn string_compares_of_every_control() {
-    let pairs: [(&[u8], &[u8]); 6] = [
-        (b"lo", b"hello world"),
-        (b"az09", b"Hello, World 42"),
-        (b"wor", b"hello world"),
-        (b"hello", b"hello"),
-        (b"", b"abc"),
-        (&[0x80, 0xff, 1], &[0xff, 0x80, 0x7f, 2, 1]),
-    ];
-
-    check(folded(move |b| {
-        let mut out = Vec::new();
-
-        // Every aggregation and polarity, bytes and words, signed and not.
-        for ctl in (0u8..64).step_by(1) {
-            for explicit in [false, true] {
-                for &(x, y) in &pairs {
-                    let a = bytes16(b, x);
-                    let c = bytes16(b, y);
-                    let la = b.iconst(
-                        Ty::I32,
-                        if ctl & 1 == 0 {
-                            x.len() as u64
-                        } else {
-                            (x.len() / 2) as u64
-                        },
-                    );
-                    let lb = b.iconst(Ty::I32, (-(y.len() as i64)) as u64 & 0xffff_ffff);
-                    let r = b.intrinsic(
-                        Intrinsic::StringCompare(ctl, explicit),
-                        vec![a, c, la, lb],
-                        &[Ty::I32, Ty::I8, Ty::I8],
-                    );
-
-                    out.push((Ty::I32, r.get(0)));
-                    out.push((Ty::I8, r.get(1)));
-                    out.push((Ty::I8, r.get(2)));
-                }
-            }
         }
 
         out

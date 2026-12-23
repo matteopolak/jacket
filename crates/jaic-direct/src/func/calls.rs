@@ -9,7 +9,7 @@
 //! stored through the IR out-pointer, or through the hidden result pointer, which is the IR
 //! out-pointer itself. A callee does the mirror image: pieces are stored into a frame area whose
 //! address is the parameter.
-use jaic::ir::{CallInst, Callee, LlvmIntrinsic, Sig, Ty, Val};
+use jaic::ir::{CallInst, Callee, Conv, Extend, LlvmIntrinsic, Sig, Ty, Val};
 use jaic_object::SymId;
 
 use super::cx::{Addr, AddrBase, FuncCx};
@@ -62,6 +62,22 @@ fn at_reg(r: PReg, disp: u32) -> Addr {
         index: None,
         disp: disp as i32,
     }
+}
+
+/// How C has IR parameter `i` of `sig` widened in its register.
+fn c_extension(sig: &Sig, i: usize) -> Option<Extend> {
+    sig.c_abi
+        .as_ref()
+        .filter(|_| sig.conv == Conv::C)
+        .and_then(|abi| abi.extend.get(i).copied().flatten())
+}
+
+/// How C has the result of a procedure with `sig` widened by its callee.
+pub fn c_result_extension(sig: &Sig) -> Option<Extend> {
+    sig.c_abi
+        .as_ref()
+        .filter(|_| sig.conv == Conv::C)
+        .and_then(|abi| abi.ret_extend)
 }
 
 /// The size and alignment of IR parameter `i`'s aggregate, and of the aggregate result.
@@ -174,10 +190,17 @@ pub fn bind_params<T: TargetLower>(t: &mut T, cx: &mut FuncCx<'_>, plan: &CallPl
                 t.move_bits(*ty, f, *r);
             }
             ArgPlan::Scalar {
+                ty,
                 loc: ArgLoc::Reg(r),
-                ..
+            } => {
+                // Before the definition, which may store the register to the value's home.
+                if sig.conv != Conv::Jai && RegClass::of(*ty) == RegClass::Int {
+                    t.zero_extend(*ty, *r);
+                }
+
+                cx.def_in(t, Val(i as u32), *r);
             }
-            | ArgPlan::Indirect {
+            ArgPlan::Indirect {
                 loc: ArgLoc::Reg(r),
                 ..
             } => cx.def_in(t, Val(i as u32), *r),
@@ -431,8 +454,19 @@ fn call_with<T: TargetLower>(
                 loc: ArgLoc::Reg(r),
                 ..
             } => cx.take_reg(t, *r),
+            // Written by a bit move below (Windows variadic floats), so held from the start too.
+            ArgPlan::Scalar {
+                ty,
+                loc: ArgLoc::Reg(r),
+            } if RegClass::of(*ty) != r.class() => cx.take_reg(t, *r),
             _ => {}
         }
+    }
+
+    // As are the integer copies of Win64's variadic floats: the callee's address must not be
+    // left in one.
+    for &(_, r) in &plan.float_copies {
+        cx.take_reg(t, r);
     }
 
     // Memory first: each is stored as soon as it is in a register.
@@ -554,6 +588,18 @@ fn call_with<T: TargetLower>(
         }
     }
 
+    for (i, p) in plan.args.iter().enumerate() {
+        if let ArgPlan::Scalar {
+            ty,
+            loc: ArgLoc::Reg(r),
+        } = p
+            && RegClass::of(*ty) == RegClass::Int
+            && let Some(extend) = c_extension(sig, i)
+        {
+            t.extend_c(*ty, extend == Extend::Sign, *r);
+        }
+    }
+
     let out = (sig.out_index() < call.args.len()).then(|| call.args[sig.out_index()]);
 
     if let (
@@ -603,6 +649,7 @@ fn call_with<T: TargetLower>(
 
     cx.clobber(t, plan.clobbers);
     t.call(target, plan);
+    cx.release_operands();
 
     match &plan.ret {
         RetPlan::Scalars {
@@ -611,7 +658,17 @@ fn call_with<T: TargetLower>(
         } => {
             for (i, res) in call.results.iter().enumerate() {
                 if let Some(r) = in_regs.get(i) {
+                    // At the width C returns, which a routine of the backend's own may read in a
+                    // narrower value (`memcmp`'s sign).
+                    if sig.conv != Conv::Jai
+                        && let Some(&ty) = sig.returns.get(i)
+                        && RegClass::of(ty) == RegClass::Int
+                    {
+                        t.zero_extend(ty, *r);
+                    }
+
                     cx.def_in(t, *res, *r);
+
                     continue;
                 }
 

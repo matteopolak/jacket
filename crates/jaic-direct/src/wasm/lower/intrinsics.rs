@@ -32,7 +32,8 @@ impl<E: Emit> Lower<'_, '_, E> {
             Intrinsic::Memcmp => self.memcmp(call),
             Intrinsic::CompareAndSwap | Intrinsic::AtomicCas(..) => {
                 // One thread: a plain load, compare and store.
-                let ty = self.ty(args[1]);
+                // A float is compared, and kept, as its bits.
+                let ty = bits_ty(self.ty(args[1]));
                 let p = self.in_local(args[0]);
                 let old = self.temp(self.sh.wty(ty));
 
@@ -47,12 +48,13 @@ impl<E: Emit> Lower<'_, '_, E> {
                 self.e.local_tee(ok);
                 self.e.if_(None);
                 self.e.local_get(p);
-                self.push(args[2]);
+                self.push_as_bits(args[2]);
                 self.e.mem(self.store_kind(ty), 0);
                 self.e.end();
                 self.e.local_get(ok);
                 self.result(call, 0);
                 self.e.local_get(old);
+                self.bits_as(self.ty(args[1]));
                 self.result(call, 1);
             }
             Intrinsic::AtomicLoad(_) | Intrinsic::VolatileLoad => {
@@ -70,7 +72,7 @@ impl<E: Emit> Lower<'_, '_, E> {
                 self.e.mem(self.store_kind(ty), off);
             }
             Intrinsic::AtomicRmw(op, _) => {
-                let ty = self.ty(args[1]);
+                let ty = bits_ty(self.ty(args[1]));
                 let w = self.sh.wty(ty);
                 let ops = int_ops(w);
                 let p = self.in_local(args[0]);
@@ -85,7 +87,7 @@ impl<E: Emit> Lower<'_, '_, E> {
                     self.e.local_get(old);
                 }
 
-                self.push(args[1]);
+                self.push_as_bits(args[1]);
 
                 match op {
                     AtomicOp::Xchg => {}
@@ -98,6 +100,7 @@ impl<E: Emit> Lower<'_, '_, E> {
 
                 self.e.mem(self.store_kind(ty), 0);
                 self.e.local_get(old);
+                self.bits_as(self.ty(args[1]));
                 self.result(call, 0);
             }
             Intrinsic::DebugBreak => self.e.op(Op::Unreachable),
@@ -117,7 +120,12 @@ impl<E: Emit> Lower<'_, '_, E> {
 
                 self.e.local_get(i);
                 self.e.local_get(n);
+                // Signed `0 <= index < count`: unsigned says that unless the count is negative.
                 self.e.op(Op::I64GeU);
+                self.e.local_get(n);
+                self.e.i64_const(0);
+                self.e.op(Op::I64LtS);
+                self.e.op(Op::I32Or);
                 self.e.if_(None);
                 self.report(
                     CheckReason::Bounds as u64,
@@ -202,11 +210,6 @@ impl<E: Emit> Lower<'_, '_, E> {
                 self.ptr_const(0);
                 self.result(call, 0);
             }
-            Intrinsic::X86Sha(_) | Intrinsic::ArmSha(_) => {
-                // Not on this machine: the caller computes the result itself.
-                self.e.i32_const(0);
-                self.result(call, 0);
-            }
             Intrinsic::Pause | Intrinsic::BlackBoxMemory => {}
             Intrinsic::BlackBox => {
                 self.push(args[0]);
@@ -242,7 +245,6 @@ impl<E: Emit> Lower<'_, '_, E> {
             | Intrinsic::UMulOverflow => self.overflow(call),
             Intrinsic::MulWide => self.mul_wide(call),
             Intrinsic::WideInt(op, signed) => self.wide_int(op, signed, args),
-            Intrinsic::StringCompare(ctl, explicit) => self.string_compare(call, ctl, explicit),
             Intrinsic::ByteLookup(width) => self.byte_lookup(call, width),
             Intrinsic::SignMask(width) => self.sign_mask(call, width),
             other => unreachable!("`check::scan` refuses Intrinsic({other:?}) on wasm"),
@@ -275,10 +277,30 @@ impl<E: Emit> Lower<'_, '_, E> {
             self.e.op(Op::I32And);
             self.push_zext(b);
         } else {
-            self.push(b);
+            self.push_as_bits(b);
         }
 
         self.e.op(ops.eq);
+    }
+
+    /// `v`, a float as the integer of its bits.
+    fn push_as_bits(&mut self, v: Val) {
+        self.push(v);
+
+        match self.ty(v) {
+            Ty::F32 => self.e.op(Op::I32ReinterpretF32),
+            Ty::F64 => self.e.op(Op::I64ReinterpretF64),
+            _ => {}
+        }
+    }
+
+    /// The integer bits on the stack as a value of type `ty`.
+    fn bits_as(&mut self, ty: Ty) {
+        match ty {
+            Ty::F32 => self.e.op(Op::F32ReinterpretI32),
+            Ty::F64 => self.e.op(Op::F64ReinterpretI64),
+            _ => {}
+        }
     }
 
     pub(super) fn push_i64(&mut self, v: Val) {
@@ -810,41 +832,70 @@ impl<E: Emit> Lower<'_, '_, E> {
 
     /// `ByteLookup(width)(dst, table, indices)`.
     pub(super) fn byte_lookup(&mut self, call: &IntrinsicInst, width: u8) {
-        let ptr = self.ptr;
-        let ops = int_ops(ptr);
         let dst = self.in_local(call.args[0]);
         let table = self.in_local(call.args[1]);
         let idx = self.in_local(call.args[2]);
+
+        if self.simd {
+            return self.swizzle_lookup(dst, table, idx, width);
+        }
+
+        // `dst` may overlap either operand: the table is read into two locals first, and each
+        // block of indices into two more before the block of results is written.
+        let [lo, hi, ilo, ihi] = std::array::from_fn(|_| self.temp(WasmTy::I64));
         let k = self.temp(WasmTy::I32);
-
-        self.counted_loop(u64::from(width), &mut |l, i| {
-            // k = indices[i]; dst[i] = k < 16 ? table[k] : 0, per 16-byte block of the table.
-            l.e.local_get(idx);
-            l.e.local_get(i);
-            l.e.op(ops.add);
-            l.e.mem(Mem::I32Load8U, 0);
-            l.e.local_set(k);
-            l.e.local_get(dst);
-            l.e.local_get(i);
-            l.e.op(ops.add);
-            l.e.local_get(table);
-            l.e.local_get(k);
-            l.e.i32_const(15);
-            l.e.op(Op::I32And);
-
-            if ptr == WasmTy::I64 {
-                l.e.op(Op::I64ExtendI32U);
+        let load_halves = |l: &mut Self, from: u32, at: u64, halves: [u32; 2]| {
+            for (half, local) in (0..).zip(halves) {
+                l.e.local_get(from);
+                l.e.mem(Mem::I64Load, at + 8 * half);
+                l.e.local_set(local);
             }
+        };
 
-            l.e.op(ops.add);
-            l.e.mem(Mem::I32Load8U, 0);
-            l.e.i32_const(0);
-            l.e.local_get(k);
-            l.e.i32_const(16);
-            l.e.op(Op::I32LtU);
-            l.e.select(WasmTy::I32);
-            l.e.mem(Mem::I32Store8, 0);
-        });
+        load_halves(self, table, 0, [lo, hi]);
+
+        for block in (0..u64::from(width)).step_by(16) {
+            load_halves(self, idx, block, [ilo, ihi]);
+
+            for j in 0..16u64 {
+                // k = indices[j]; dst[j] = k < 16 ? table[k] : 0.
+                self.e.local_get(if j < 8 {
+                    ilo
+                } else {
+                    ihi
+                });
+                self.e.i64_const(8 * (j as i64 % 8));
+                self.e.op(Op::I64ShrU);
+                self.e.op(Op::I32WrapI64);
+                self.e.i32_const(0xff);
+                self.e.op(Op::I32And);
+                self.e.local_set(k);
+
+                self.e.local_get(dst);
+                self.e.local_get(lo);
+                self.e.local_get(hi);
+                self.e.local_get(k);
+                self.e.i32_const(8);
+                self.e.op(Op::I32LtU);
+                self.e.select(WasmTy::I64);
+                self.e.local_get(k);
+                self.e.i32_const(7);
+                self.e.op(Op::I32And);
+                self.e.i32_const(3);
+                self.e.op(Op::I32Shl);
+                self.e.op(Op::I64ExtendI32U);
+                self.e.op(Op::I64ShrU);
+                self.e.op(Op::I32WrapI64);
+                self.e.i32_const(0xff);
+                self.e.op(Op::I32And);
+                self.e.i32_const(0);
+                self.e.local_get(k);
+                self.e.i32_const(16);
+                self.e.op(Op::I32LtU);
+                self.e.select(WasmTy::I32);
+                self.e.mem(Mem::I32Store8, block + j);
+            }
+        }
     }
 
     /// `SignMask(width)(src) -> I64`.
@@ -852,6 +903,13 @@ impl<E: Emit> Lower<'_, '_, E> {
         let ptr = self.ptr;
         let ops = int_ops(ptr);
         let src = self.in_local(call.args[0]);
+
+        if self.simd {
+            self.bitmask(src, width);
+
+            return self.result(call, 0);
+        }
+
         let m = self.temp(WasmTy::I64);
 
         self.e.i64_const(0);
@@ -876,5 +934,14 @@ impl<E: Emit> Lower<'_, '_, E> {
         });
         self.e.local_get(m);
         self.result(call, 0);
+    }
+}
+
+/// The integer type of the same width as `ty`, when `ty` is a float.
+fn bits_ty(ty: Ty) -> Ty {
+    match ty {
+        Ty::F32 => Ty::I32,
+        Ty::F64 => Ty::I64,
+        _ => ty,
     }
 }

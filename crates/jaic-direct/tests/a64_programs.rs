@@ -1,11 +1,12 @@
 //! Ours: whole Jai programs through `-backend direct` for arm64 Linux (`-target
 //! aarch64-linux-gnu`), through the binary encoder and the ELF writer, linked by jaic's cross link
 //! (`aarch64-linux-gnu-gcc`) and run natively on an arm64 host and otherwise under `qemu-aarch64 -L /usr/aarch64-linux-gnu`, compared
-//! with the same program built by Cranelift for arm64: exit status and standard output. A program
-//! Cranelift cannot build, or that makes no executable, is not one of the cases.
+//! with the same program built by LLVM unoptimized for arm64:
+//! exit status and standard output. A program LLVM cannot build, or that makes no executable, is not
+//! one of the cases.
 //!
 //! `a_sample_of_programs_matches` runs a few; `every_program_matches` (ignored: it builds about
-//! 600 programs twice) runs `tests/compiler/regressions`, `tests/compiler/semantics` and the
+//! 600 programs three times) runs `tests/compiler/regressions`, `tests/compiler/semantics` and the
 //! runtime cases of `tests/corpus`. A missing runner or cross linker fails with the install
 //! command.
 use std::path::{Path, PathBuf};
@@ -89,9 +90,10 @@ fn build_and_run(source: &Path, exe: &Path, backend: &str) -> Outcome {
     }
 }
 
-/// `Ok(true)` when the program matches, `Ok(false)` when it is not a case; else what differs.
+/// `Ok(true)` when the program matches, `Ok(false)` when it is not a case; else what differs. The
+/// reference is LLVM's unoptimized build.
 fn compare(source: &Path, dir: &Path, n: usize) -> Result<bool, String> {
-    let reference = build_and_run(source, &dir.join(format!("ref{n}")), "cranelift");
+    let reference = build_and_run(source, &dir.join(format!("ref{n}")), "llvm");
 
     if matches!(reference, Outcome::NotBuilt(_)) {
         return Ok(false);
@@ -99,14 +101,14 @@ fn compare(source: &Path, dir: &Path, n: usize) -> Result<bool, String> {
 
     let direct = build_and_run(source, &dir.join(format!("direct{n}")), "direct");
 
-    if direct == reference {
-        Ok(true)
-    } else {
-        Err(format!(
-            "{}: cranelift {reference:?}, direct {direct:?}",
+    if direct != reference {
+        return Err(format!(
+            "{}: llvm {reference:?}, direct {direct:?}",
             source.display()
-        ))
+        ));
     }
+
+    Ok(true)
 }
 
 fn sources() -> Vec<PathBuf> {
@@ -188,6 +190,7 @@ fn a_sample_of_programs_matches() {
         "tests/compiler/regressions/hash-table-operations.jai",
         "tests/compiler/regressions/string-and-array-forms.jai",
         "tests/compiler/regressions/many-results.jai",
+        "tests/compiler/semantics/call-through-held-pointer.jai",
         "tests/compiler/semantics/wide-int-ops.jai",
         "tests/compiler/semantics/wide-int-overflow.jai",
         "tests/compiler/native/fibers/switch.jai",
@@ -200,11 +203,11 @@ fn a_sample_of_programs_matches() {
 }
 
 #[test]
-#[ignore = "builds about 600 programs twice under qemu; run with `--ignored`"]
+#[ignore = "builds about 600 programs three times under qemu; run with `--ignored`"]
 fn every_program_matches() {
     let cases = check_all(&sources());
 
-    // Cranelift builds nearly all of them; far fewer means the comparison did not run.
+    // LLVM builds nearly all of them; far fewer means the comparison did not run.
     assert!(cases > 500, "only {cases} programs were compared");
 }
 
@@ -213,11 +216,10 @@ fn every_program_matches() {
 fn cross_fixture(fixture: &str, stem: &str) -> TempDir {
     check_tools();
     let dir = TempDir::new(&format!("direct-a64-{fixture}"));
-    let from = test_support::repo::root()
-        .join("tests/compiler/native")
-        .join(fixture);
+    let from = test_support::generated::native_fixture(fixture);
+    let from = from.path();
 
-    for entry in std::fs::read_dir(&from).unwrap() {
+    for entry in std::fs::read_dir(from).unwrap() {
         let path = entry.unwrap().path();
 
         std::fs::copy(&path, dir.path().join(path.file_name().unwrap())).unwrap();
@@ -334,8 +336,8 @@ fn c_long_double_matches_llvm() {
 }
 
 /// A disagreement that is not ours: binary128 `0.0 / 0.0` gives the Arm default NaN
-/// `0x7fff8000_0000...0` with `-backend direct` and `-backend cranelift`, which both call the
-/// program's soft-numbers routines, and `0x7fff_ffff_..._ffff` with LLVM, which calls libgcc's
+/// `0x7fff8000_0000...0` with `-backend direct`, which calls the
+/// program's soft-numbers routine, and `0x7fff_ffff_..._ffff` with LLVM, which calls libgcc's
 /// `__divtf3`: the aarch64 configuration of libgcc's soft-fp (`sfp-machine.h`, `_FP_NANFRAC_Q`)
 /// makes a NaN with every payload bit set. arm64 has no binary128 unit, so neither is the
 /// hardware's. `soft-x87.jai` differs from LLVM on its `divide` hashes for this reason only.
@@ -365,7 +367,6 @@ fn quad_nan_of_zero_by_zero_is_the_arm_default_nan() {
     let direct = run_in(dir.path(), "quad_nan.jai", "direct");
 
     assert_eq!(direct, Outcome::Ran(Some(0), "7fff800000000000 0\n".into()));
-    assert_eq!(run_in(dir.path(), "quad_nan.jai", "cranelift"), direct);
     assert_eq!(
         run_in(dir.path(), "quad_nan.jai", "llvm"),
         Outcome::Ran(Some(0), "7fffffffffffffff ffffffffffffffff\n".into())

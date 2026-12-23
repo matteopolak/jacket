@@ -1,10 +1,10 @@
 //! What this backend refuses, found before anything is released, so `program` is whole for
 //! another backend. Lowering then asserts instead of refusing.
 use jaic::abi::Arch;
-use jaic::ir::{Callee, Func, Inst, Program};
+use jaic::ir::{Callee, Func, Gap, Inst, Program};
 use jaic::target::{Target, TargetCpu, TargetOs};
 use jaic_asm::x64::Text;
-use jaic_native::{OptLevel, Options};
+use jaic_native::{Codegen, OptLevel, Options, Sanitize};
 
 use crate::Error;
 use crate::a64::lower::A64Lower;
@@ -56,6 +56,9 @@ pub fn inst_name(inst: &Inst) -> String {
         Inst::Copy {
             ..
         } => "Copy".into(),
+        Inst::Vector {
+            ..
+        } => "Vector".into(),
         Inst::Zero {
             ..
         } => "Zero".into(),
@@ -65,17 +68,126 @@ pub fn inst_name(inst: &Inst) -> String {
             Callee::Indirect(..) => "Call(indirect)".into(),
         },
         Inst::Intrinsic(call) => format!("Intrinsic({:?})", call.op),
+        Inst::Asm(_) => "an `#asm` block".into(),
         Inst::Loc {
             ..
         } => "Loc".into(),
     }
 }
 
-pub(crate) fn unsupported(what: impl std::fmt::Display) -> Error {
+/// Every reason this backend leaves a build to another one: a closed list, decided from the
+/// options, the target and the program before any code is made. docs/tools/build-profiles.md
+/// has a row for each.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rule {
+    OptimizedBuild,
+    Sanitizers,
+    EmitIr,
+    TargetFeatures,
+    IrOutput,
+    LlvmPasses,
+    FramePointers,
+    MachineLevel,
+    Target,
+    ModuleAsm,
+    WideFloat,
+    WideInt,
+    LlvmIntrinsic,
+    OverAlignedArgument,
+    FrameSize,
+    Section,
+    WasmStacks,
+    WasmCycleCounter,
+}
+
+impl Rule {
+    /// Every rule, in the order of the documented table.
+    pub const ALL: [Rule; 18] = [
+        Rule::OptimizedBuild,
+        Rule::Sanitizers,
+        Rule::EmitIr,
+        Rule::TargetFeatures,
+        Rule::IrOutput,
+        Rule::LlvmPasses,
+        Rule::FramePointers,
+        Rule::MachineLevel,
+        Rule::Target,
+        Rule::ModuleAsm,
+        Rule::WideFloat,
+        Rule::WideInt,
+        Rule::LlvmIntrinsic,
+        Rule::OverAlignedArgument,
+        Rule::FrameSize,
+        Rule::Section,
+        Rule::WasmStacks,
+        Rule::WasmCycleCounter,
+    ];
+
+    /// The rule's name in the documented table.
+    pub fn name(self) -> &'static str {
+        match self {
+            Rule::OptimizedBuild => "optimization",
+            Rule::Sanitizers => "sanitizers",
+            Rule::EmitIr => "emit-ir",
+            Rule::TargetFeatures => "cpu-features",
+            Rule::IrOutput => "llvm-output",
+            Rule::LlvmPasses => "llvm-passes",
+            Rule::FramePointers => "frame-pointers",
+            Rule::MachineLevel => "machine-level",
+            Rule::Target => "target",
+            Rule::ModuleAsm => "module-asm",
+            Rule::WideFloat => "wide-float",
+            Rule::WideInt => "wide-int",
+            Rule::LlvmIntrinsic => "llvm-intrinsic",
+            Rule::OverAlignedArgument => "argument-alignment",
+            Rule::FrameSize => "frame-size",
+            Rule::Section => "section",
+            Rule::WasmStacks => "wasm-fibers",
+            Rule::WasmCycleCounter => "wasm-cycle-counter",
+        }
+    }
+}
+
+/// What a lowering says of a construct it does not compile.
+pub struct Refusal {
+    /// The rule it belongs to; `None` when the IR is not what a lowering takes, which is a fault
+    /// of the compiler and stops the build.
+    rule: Option<Rule>,
+    what: String,
+}
+
+impl Refusal {
+    pub(crate) fn new(rule: Rule, what: impl Into<String>) -> Refusal {
+        Refusal {
+            rule: Some(rule),
+            what: what.into(),
+        }
+    }
+
+    pub(crate) fn fault(what: impl Into<String>) -> Refusal {
+        Refusal {
+            rule: None,
+            what: what.into(),
+        }
+    }
+}
+
+pub(crate) fn unsupported(rule: Rule, what: impl std::fmt::Display) -> Error {
     Error::Unsupported {
+        rule,
         what: what.to_string(),
         place: None,
     }
+}
+
+/// What a construct the legalizer leaves to the backend is refused as.
+fn unsupported_gap(gap: Gap) -> Error {
+    let rule = match gap {
+        Gap::Int128(_) => Rule::WideInt,
+        _ => Rule::WideFloat,
+    };
+
+    unsupported(rule, gap.describe())
 }
 
 /// Build options this backend cannot honour.
@@ -83,41 +195,127 @@ pub(crate) fn unsupported(what: impl std::fmt::Display) -> Error {
 /// # Errors
 /// [`Error::Unsupported`] naming the option.
 pub fn check_options(options: &Options) -> Result<(), Error> {
-    if options.opt_level != OptLevel::O0 {
-        return Err(unsupported(
+    // Every field is named, so a new option does not compile until it is decided here.
+    let Options {
+        opt_level,
+        // Checked against the targets direct lowers for.
+        target: _,
+        emit_ir,
+        debug_info: _,
+        sanitize,
+        cpu,
+        features,
+        codegen,
+        // Caches, of compiled functions and of LLVM's `module_units`, which change no output.
+        code_store: _,
+        object_cache: _,
+    } = options;
+    let Sanitize {
+        address,
+        undefined,
+        coverage,
+        fuzzer,
+    } = *sanitize;
+    let Codegen {
+        machine_level,
+        // The optimization pipeline's switches: an unoptimized build has no pipeline.
+        loop_unrolling: _,
+        loop_vectorization: _,
+        slp_vectorization: _,
+        merge_functions: _,
+        // Honoured by the object writer.
+        function_sections: _,
+        macos_version: _,
+        // Direct inlines only what is marked `inline` and makes no tail calls.
+        disable_inlining: _,
+        tail_calls: _,
+        // How LLVM divides its work, and its verifier.
+        split_modules: _,
+        single_unit: _,
+        units: _,
+        units_of_llvm: _,
+        module_units: _,
+        split_units: _,
+        verify_ir: _,
+        o0_passes,
+        frame_pointers,
+        // Direct never uses the red zone.
+        no_red_zone: _,
+        ir_after,
+        bitcode_after,
+        bitcode_before,
+    } = codegen;
+    let refused = [
+        (
+            *opt_level != OptLevel::O0,
+            Rule::OptimizedBuild,
             "optimized builds (`-o`, `-od`, `-O1` and above)",
-        ));
-    }
-
-    let s = options.sanitize;
-
-    if s.address || s.undefined || s.fuzzer || s.coverage {
-        return Err(unsupported(
+        ),
+        (
+            address || undefined || fuzzer || coverage,
+            Rule::Sanitizers,
             "sanitizers and coverage (`-sanitize`, `-coverage`)",
-        ));
-    }
+        ),
+        (
+            emit_ir.is_some(),
+            Rule::EmitIr,
+            "writing LLVM IR (`-emit_ir`)",
+        ),
+        (
+            cpu.is_some() || features.is_some(),
+            Rule::TargetFeatures,
+            "a target CPU or features",
+        ),
+        (
+            ir_after.is_some() || bitcode_after.is_some() || bitcode_before.is_some(),
+            Rule::IrOutput,
+            "writing LLVM IR or bitcode (`output_llvm_ir`, `output_bitcode`)",
+        ),
+        (
+            o0_passes.is_some(),
+            Rule::LlvmPasses,
+            "an LLVM pass pipeline (`-dev_o0_passes`)",
+        ),
+        (
+            *frame_pointers == Some(false),
+            Rule::FramePointers,
+            "leaving out frame pointers (`enable_frame_pointers`)",
+        ),
+        (
+            machine_level.is_some_and(|level| level != OptLevel::O0),
+            Rule::MachineLevel,
+            "a machine code optimization level (`machine_code_optimization_setting`)",
+        ),
+    ];
 
-    if options.emit_ir.is_some() {
-        return Err(unsupported("writing LLVM IR (`-emit_ir`)"));
+    match refused.iter().find(|(asked, ..)| *asked) {
+        Some(&(_, rule, what)) => Err(unsupported(rule, what)),
+        None => Ok(()),
     }
-
-    if options.cpu.is_some() || options.features.is_some() {
-        return Err(unsupported("a target CPU or features"));
-    }
-
-    Ok(())
 }
 
-fn at(func: &Func, what: String) -> Error {
-    Error::Unsupported {
+pub(crate) fn at(func: &Func, refusal: Refusal) -> Error {
+    let place = format!("in '{}'", func.display_name());
+    let Refusal {
+        rule,
         what,
-        place: Some(format!("in '{}'", func.display_name())),
+    } = refusal;
+
+    match rule {
+        Some(rule) => Error::Unsupported {
+            rule,
+            what,
+            place: Some(place),
+        },
+        None => Error::Failed(format!(
+            "direct cannot lower {what}, {place} (a fault in jaic)"
+        )),
     }
 }
 
 /// What a call needs that the x86-64 lowering does not give: an `llvm.*` procedure it has no
 /// lowering of.
-fn call_refusal(program: &Program, inst: &Inst) -> Option<String> {
+fn call_refusal(program: &Program, inst: &Inst) -> Option<Refusal> {
     let Inst::Call(call) = inst else {
         return None;
     };
@@ -128,7 +326,53 @@ fn call_refusal(program: &Program, inst: &Inst) -> Option<String> {
 
     (foreign.symbol.starts_with("llvm.")
         && jaic::ir::LlvmIntrinsic::parse(&foreign.symbol).is_none())
-    .then(|| format!("the intrinsic `{}`", foreign.symbol))
+    .then(|| {
+        Refusal::new(
+            Rule::LlvmIntrinsic,
+            format!("the intrinsic `{}`", foreign.symbol),
+        )
+    })
+}
+
+/// A call that hands C a by-value argument the frame cannot align.
+fn argument_refusal(program: &Program, inst: &Inst) -> Option<Refusal> {
+    let Inst::Call(call) = inst else {
+        return None;
+    };
+    let sig = match &call.callee {
+        Callee::Foreign(id) => &program.foreigns[id.0 as usize].sig,
+        Callee::Indirect(_, sig) => sig,
+        Callee::Func(_) => return None,
+    };
+
+    crate::abi::alignment_refusal(sig).map(|why| Refusal::new(Rule::OverAlignedArgument, why))
+}
+
+/// The same for a procedure C calls, which keeps its own copy of such an argument.
+fn scan_alignment(program: &Program) -> Result<(), Error> {
+    for func in program.funcs.iter().flatten() {
+        if let Some(why) = crate::abi::alignment_refusal(&func.sig) {
+            return Err(
+                unsupported(Rule::OverAlignedArgument, why).at(|| format!("in '{}'", func.name))
+            );
+        }
+    }
+
+    Ok(())
+}
+
+/// The same for a procedure placed in a section of its own: all code made here goes to the text
+/// section.
+fn scan_sections(program: &Program) -> Result<(), Error> {
+    for func in program.funcs.iter().flatten() {
+        if let Some(section) = &func.section {
+            let why = format!("`@Section(\"{section}\")` on a procedure");
+
+            return Err(unsupported(Rule::Section, why).at(|| format!("in '{}'", func.name)));
+        }
+    }
+
+    Ok(())
 }
 
 /// Finds the first thing this backend cannot compile in `program` for `target`.
@@ -151,15 +395,18 @@ pub fn scan_finding(
     caps: &jaic::ir::Capabilities,
 ) -> Result<Option<Vec<bool>>, Error> {
     if !program.module_asm.is_empty() {
-        return Err(unsupported("module assembly (`@Module_Asm`)"));
+        return Err(unsupported(
+            Rule::ModuleAsm,
+            "module assembly (`@Module_Asm`)",
+        ));
     }
 
     if target.cpu == TargetCpu::Wasm {
         if let Some((func, gap)) = jaic::ir::first_gap(program, caps) {
-            return Err(unsupported(gap.describe()).at(|| format!("in '{func}'")));
+            return Err(unsupported_gap(gap).at(|| format!("in '{func}'")));
         }
 
-        return crate::wasm::scan(program, target).map(|()| None);
+        return crate::wasm::scan(program).map(|()| None);
     }
 
     match target.arch() {
@@ -170,35 +417,47 @@ pub fn scan_finding(
             ) =>
         {
             debug_assert_eq!(target.cpu, TargetCpu::X64);
-            scan_with::<X64Lower<'static, Text<'static>>>(program, target, *caps, &call_refusal)
-                .map(Some)
-        }
-        Some(Arch::Aarch64 | Arch::Win64Arm)
-            if matches!(
-                target.os,
-                TargetOs::Linux | TargetOs::MacOS | TargetOs::Windows
-            ) =>
-        {
-            // arm64 lowers the SSE4.2 string compares itself (`a64/strcmp.rs`).
-            let asked = crate::a64::refusals::Asked::new(program);
-
-            scan_with::<A64Lower<'static, jaic_asm::a64::Text<'static>>>(
+            scan_alignment(program)?;
+            scan_sections(program)?;
+            scan_with::<X64Lower<'static, Text<'static>>>(
                 program,
                 target,
-                jaic::ir::Capabilities {
-                    string_compare: true,
-                    ..*caps
-                },
+                *caps,
                 &|program, inst| {
-                    crate::a64::refusals::program_refusal(program, inst, target, &asked)
+                    call_refusal(program, inst).or_else(|| argument_refusal(program, inst))
                 },
             )
             .map(Some)
         }
-        _ => Err(unsupported(format!(
-            "the {:?} {:?} target (only x86-64 and arm64 have a lowering so far)",
-            target.cpu, target.os
-        ))),
+        Some(Arch::Aarch64 | Arch::Win64Arm)
+            if matches!(
+                target.os,
+                TargetOs::Linux | TargetOs::Android | TargetOs::MacOS | TargetOs::Windows
+            ) =>
+        {
+            let asked = crate::a64::refusals::Asked::new(program);
+
+            scan_alignment(program)?;
+            scan_sections(program)?;
+
+            scan_with::<A64Lower<'static, jaic_asm::a64::Text<'static>>>(
+                program,
+                target,
+                *caps,
+                &|program, inst| {
+                    crate::a64::refusals::program_refusal(program, inst, target, &asked)
+                        .or_else(|| argument_refusal(program, inst))
+                },
+            )
+            .map(Some)
+        }
+        _ => Err(unsupported(
+            Rule::Target,
+            format!(
+                "the {:?} {:?} target (only x86-64 and arm64 have a lowering so far)",
+                target.cpu, target.os
+            ),
+        )),
     }
 }
 
@@ -206,9 +465,11 @@ pub fn scan_finding(
 fn counted(error: Error, declined: usize) -> Error {
     match error {
         Error::Unsupported {
+            rule,
             what,
             place: Some(place),
         } if declined > 1 => Error::Unsupported {
+            rule,
             what,
             place: Some(format!("{place} ({declined} functions declined in all)")),
         },
@@ -221,7 +482,7 @@ fn counted(error: Error, declined: usize) -> Error {
 /// how many of its functions have one.
 struct Found {
     used: Vec<bool>,
-    first: Option<(usize, Option<String>)>,
+    first: Option<(usize, Option<Refusal>)>,
     declined: usize,
 }
 
@@ -231,7 +492,7 @@ fn scan_funcs<L: TargetLower>(
     funcs: &[usize],
     target: Target,
     caps: jaic::ir::Capabilities,
-    extra: &(dyn Fn(&Program, &Inst) -> Option<String> + Sync),
+    extra: &(dyn Fn(&Program, &Inst) -> Option<Refusal> + Sync),
 ) -> Found {
     let mut used = vec![false; program.foreigns.len()];
     let mut first = None;
@@ -265,7 +526,7 @@ fn scan_funcs<L: TargetLower>(
                 }
 
                 // Only calls and intrinsics have gaps or need the whole program to judge.
-                let special = matches!(inst, Inst::Call(_) | Inst::Intrinsic(_));
+                let special = matches!(inst, Inst::Call(_) | Inst::Intrinsic(_) | Inst::Asm(_));
 
                 if special && jaic::ir::inst_gap(inst, &caps, program).is_some() {
                     decline(None);
@@ -308,7 +569,7 @@ fn scan_with<L: TargetLower>(
     program: &Program,
     target: Target,
     caps: jaic::ir::Capabilities,
-    extra: &(dyn Fn(&Program, &Inst) -> Option<String> + Sync),
+    extra: &(dyn Fn(&Program, &Inst) -> Option<Refusal> + Sync),
 ) -> Result<Vec<bool>, Error> {
     let runs = crate::units::plan_units(&program.funcs, &program.func_keys);
     let found = jaic::pool::units(
@@ -323,11 +584,17 @@ fn scan_with<L: TargetLower>(
         if let Some((i, what)) = &f.first {
             // A construct the target leaves out is named before any refusal, wherever it is.
             let gap = jaic::ir::first_gap(program, &caps)
-                .map(|(func, gap)| unsupported(gap.describe()).at(|| format!("in '{func}'")));
+                .map(|(func, gap)| unsupported_gap(gap).at(|| format!("in '{func}'")));
             let func = program.funcs[*i].as_ref().expect("a scanned function");
             let error = match (gap, what) {
                 (Some(gap), _) => gap,
-                (None, Some(what)) => at(func, what.clone()),
+                (None, Some(refusal)) => at(
+                    func,
+                    Refusal {
+                        rule: refusal.rule,
+                        what: refusal.what.clone(),
+                    },
+                ),
                 (None, None) => unreachable!("the walk found a construct the target leaves out"),
             };
 

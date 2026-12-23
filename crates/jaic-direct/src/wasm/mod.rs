@@ -7,7 +7,7 @@
 //! assembly, which `clang --target=wasm32-wasi -c` assembles (tests compare the two).
 //!
 //! What wasm refuses ([`refuses`], [`scan`]): the cycle counter (LLVM's wasm path refuses it
-//! too), fibers (wasm code cannot switch stacks), the x86 machine instructions (`#asm` refuses
+//! too), fibers (wasm code cannot switch stacks), `#asm` blocks (sema refuses
 //! them for wasm before the backend sees them; this is a backstop), 128-bit division, remainder, product overflow and float conversions (compiler-rt
 //! routines a WASI module does not have; on wasm sema calls `Runtime_Support`'s `__jaic_s128_divide`
 //! and the like instead, `sema::wide::int128_needs_runtime`, so only hand-built IR meets this), and `llvm.*` procedures other than the shared set and
@@ -18,18 +18,20 @@
 //! without `+atomics`.
 use std::sync::Mutex;
 
-use jaic::abi::{ParamPlan, Passing, PieceTy, RetPlan};
 use jaic::ir::{Func, FuncId, Inst, Intrinsic, Program};
 use jaic::target::Target;
+use jaic_native::stages::{self, Stage};
 use jaic_object::{Binding, ObjectSink, RelocTarget, SectionKind, SymId, SymKind, WasmTy};
 
 use crate::Error;
+use crate::check::{Refusal, Rule};
 use crate::symbols::{NameTable, Symbols};
 
 pub mod cfg;
 pub mod emit;
 pub mod lower;
 pub mod reducible;
+pub mod simd;
 
 use emit::Emit;
 use lower::{Extra, Shared};
@@ -58,90 +60,59 @@ impl LlvmCall {
 
 /// Why wasm cannot compile `inst`, if it cannot: what LLVM's wasm path refuses (a cycle counter),
 /// fibers (wasm code cannot switch stacks), and the instructions of other machines.
-pub fn refuses(inst: &Inst) -> Option<String> {
+pub(crate) fn refuses(inst: &Inst) -> Option<Refusal> {
     let Inst::Intrinsic(call) = inst else {
         return None;
     };
-    let why = match call.op {
-        Intrinsic::CycleCounter => "no cycle counter is visible to wasm code",
+    let (rule, why) = match call.op {
+        Intrinsic::CycleCounter => (
+            Rule::WasmCycleCounter,
+            "no cycle counter is visible to wasm code",
+        ),
         Intrinsic::FiberInit | Intrinsic::FiberSwitch | Intrinsic::FiberFree => {
-            "fibers: wasm code cannot switch stacks"
+            (Rule::WasmStacks, "fibers: wasm code cannot switch stacks")
         }
-        Intrinsic::X86Timestamp {
-            ..
-        }
-        | Intrinsic::X86Random {
-            ..
-        }
-        | Intrinsic::X86Fence(_)
-        | Intrinsic::X86Pause
-        | Intrinsic::X86Prefetch(_)
-        | Intrinsic::CpuId
-        | Intrinsic::X86Xgetbv
-        | Intrinsic::Syscall => "an x86 instruction",
-        Intrinsic::WideInt(op, _) if !lower::wide_int_inline(op) => {
+        Intrinsic::WideInt(op, _) if !lower::wide_int_inline(op) => (
+            Rule::WideInt,
             "128-bit division, remainder and float conversions call compiler-rt routines, \
-             which a WASI module does not have"
-        }
-        Intrinsic::Wide(..) => "an operation the legalizer leaves to routines",
+             which a WASI module does not have",
+        ),
+        Intrinsic::Wide(..) => (
+            Rule::WideFloat,
+            "an operation the legalizer leaves to routines",
+        ),
         _ => return None,
     };
 
-    Some(format!("Intrinsic({:?}) on wasm ({why})", call.op))
-}
-
-/// Why wasm cannot compile `func` as a whole, if it cannot.
-///
-/// A C-variadic procedure is not one: it binds its fixed parameters, and the buffer of the
-/// variadic arguments is a last parameter it never reads.
-pub fn refuses_func(func: &Func, layout: &jaic::layout::DataLayout) -> Option<String> {
-    sig_refusal(&func.sig, layout)
-}
-
-fn sig_refusal(sig: &jaic::ir::Sig, layout: &jaic::layout::DataLayout) -> Option<String> {
-    let plan = jaic::abi::SigPlan::new(sig, jaic::abi::Arch::Wasm, layout);
-    let odd = |p: &jaic::abi::Piece| matches!(p.ty, PieceTy::V2F32 | PieceTy::X87 | PieceTy::F128);
-    let bad_ret = matches!(&plan.ret, RetPlan::Registers(_, pieces) if pieces.iter().any(odd));
-    let bad_param = plan.params.iter().any(
-        |p| matches!(p, ParamPlan::Agg(_, Passing::Registers(pieces)) if pieces.iter().any(odd)),
-    );
-
-    (bad_ret || bad_param).then(|| "a C aggregate of wide floats on wasm".into())
+    Some(Refusal::new(
+        rule,
+        format!("Intrinsic({:?}) on wasm ({why})", call.op),
+    ))
 }
 
 /// Finds the first thing wasm cannot compile in `program`.
 ///
 /// # Errors
 /// [`Error::Unsupported`] naming it and the function it is in.
-pub fn scan(program: &Program, target: Target) -> Result<(), Error> {
+pub fn scan(program: &Program) -> Result<(), Error> {
     if let Some(f) = program
         .foreigns
         .iter()
         .find(|f| f.symbol.starts_with("llvm.") && LlvmCall::parse(&f.symbol).is_none())
     {
-        return Err(Error::Unsupported {
-            what: format!("the LLVM intrinsic `{}` on wasm", f.symbol),
-            place: None,
-        });
+        return Err(crate::check::unsupported(
+            Rule::LlvmIntrinsic,
+            format!("the LLVM intrinsic `{}` on wasm", f.symbol),
+        ));
     }
-
-    let layout = target.data_layout();
-    let at = |func: &Func, what: String| Error::Unsupported {
-        what,
-        place: Some(format!("in '{}'", func.display_name())),
-    };
 
     for func in program.funcs.iter().flatten() {
         for block in &func.blocks {
             for inst in &block.insts {
                 if let Some(what) = refuses(inst) {
-                    return Err(at(func, what));
+                    return Err(crate::check::at(func, what));
                 }
             }
-        }
-
-        if let Some(what) = refuses_func(func, &layout) {
-            return Err(at(func, what));
         }
     }
 
@@ -385,7 +356,9 @@ fn lower_all<'a>(
         }
     }
 
-    let symbols = Symbols::declare(sink, program, names, target);
+    let symbols = stages::time(Stage::Unit, || {
+        Symbols::declare(sink, program, names, target)
+    });
     let extra = declare_extra(sink, program, &symbols, wasm64);
     let used = program.referenced_foreigns();
     let funcs = program.take_funcs();
@@ -474,6 +447,7 @@ fn lower_all<'a>(
                     let mut bin = emit::Bin::new(wasm64);
                     let mut scratch = lower::Scratch::default();
                     let mut out = Vec::with_capacity(units[u].len());
+                    let started = std::time::Instant::now();
 
                     for &i in &units[u] {
                         let body = bodies[i]
@@ -481,6 +455,7 @@ fn lower_all<'a>(
                             .unwrap_or_else(std::sync::PoisonError::into_inner)
                             .take()
                             .expect("each function is compiled once");
+                        let started = jaic_native::slow::start();
                         let func = jaic::ir::legalize_func(&body, caps, true, &|name| {
                             shared.program.soft_float_routines.get(name).copied()
                         });
@@ -496,11 +471,16 @@ fn lower_all<'a>(
                                 &mut bin,
                                 original,
                             )?;
+
+                            if let Some(started) = started {
+                                crate::units::record_slow(started, &body);
+                            }
+
                             let debug = parts.map(|p| {
                                 let record = jaic_dwarf::FuncDebug {
                                     index: i,
                                     name: body.display_name().to_string(),
-                                    first_line: jaic_dwarf::first_line(&body),
+                                    first_line: crate::units::entry_line(&body),
                                     locs: p.locs,
                                     ranges: p.ranges,
                                     vars: p.vars,
@@ -536,6 +516,7 @@ fn lower_all<'a>(
                         }
                     }
 
+                    stages::record(Stage::Emit, started, started.elapsed());
                     Ok::<_, Error>(out)
                 },
                 |done: Result<Vec<Done>, Error>| {
@@ -656,7 +637,7 @@ pub fn emit_object(
     let mut sink = jaic_object::create(spec, scratch)?;
 
     lower_all(program, target, caps, &mut *sink, &names, true, debug)?;
-    sink.finish(path)?;
+    stages::time(Stage::Unit, || sink.finish(path))?;
     Ok(())
 }
 

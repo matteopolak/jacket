@@ -2,7 +2,7 @@
 //!
 //! Phase 0 has scalar-only plans for the four conventions: integers and floats in registers in
 //! order, then the stack. Aggregates, variadics, hidden pointers and the variants are the
-//! work of part C1, which owns `abi/*` and `func/calls.rs` (see `docs/maintainers/native/direct-backend.md`).
+//! work of part C1, which owns `abi/*` and `func/calls.rs` (see `crates/jaic-direct/src/lib.rs`).
 use jaic::abi::{Arch, SigPlan};
 use jaic::ir::{Sig, Ty};
 
@@ -122,4 +122,17 @@ pub fn call_conv(arch: Arch, apple: bool) -> &'static dyn CallConv {
         Arch::Aarch64 | Arch::Win64Arm => aapcs64::select(arch, apple),
         _ => &wasm::Wasm,
     }
+}
+
+/// Why a C call through `sig`, or a C procedure of it, is left to LLVM: a by-value argument
+/// aligned above 16 bytes needs its copy, or its place on the stack, aligned as far, and the
+/// frame aligns those to 16.
+pub(crate) fn alignment_refusal(sig: &Sig) -> Option<String> {
+    sig.c_abi
+        .as_deref()?
+        .params
+        .iter()
+        .flatten()
+        .find(|layout| layout.align > 16)
+        .map(|layout| format!("an argument aligned to {} bytes", layout.align))
 }

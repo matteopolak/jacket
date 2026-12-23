@@ -77,6 +77,7 @@ fn st(fields: &[Ty]) -> AggLayout {
     AggLayout {
         size: at.next_multiple_of(align),
         align,
+        member_align: align,
         fields: out,
     }
 }
@@ -95,6 +96,7 @@ fn packed(fields: &[Ty]) -> AggLayout {
     AggLayout {
         size: at,
         align: 1,
+        member_align: 1,
         fields: out,
     }
 }
@@ -104,6 +106,7 @@ fn raw(size: u64, align: u64, fields: &[(u64, Ty)]) -> AggLayout {
     AggLayout {
         size,
         align,
+        member_align: align,
         fields: fields.to_vec(),
     }
 }
@@ -419,7 +422,7 @@ fn stack_use(plan: &CallPlan, sig: &Sig, t: T) -> Vec<(u32, u32, u32)> {
 
     for (i, a) in plan.args.iter().enumerate() {
         let variadic = sig.c_varargs && i >= sig.c_fixed as usize;
-        let packed = t == T::Apple && sig.conv == Conv::C && !variadic;
+        let packed = t == T::Apple && !variadic;
 
         match a {
             ArgPlan::Scalar {

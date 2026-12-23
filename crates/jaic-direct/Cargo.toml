@@ -15,12 +15,14 @@ jaic-dwarf = { path = "../jaic-dwarf" }
 jaic-codeview = { path = "../jaic-codeview" }
 jaic-object = { path = "../jaic-object" }
 jaic-asm = { path = "../jaic-asm" }
+jaic-isa = { path = "../jaic-isa" }
+jaic-codec = { path = "../jaic-codec" }
 
 [lints]
 workspace = true
 
 [dev-dependencies]
-jaic-cranelift = { path = "../jaic-cranelift" }
+object = { version = "0.39", default-features = false, features = ["std", "read_core", "elf", "macho", "coff"] }
 mimalloc = { version = "=0.1.52", default-features = false }
-serde_json = "=1.0.154"
-test-support = { path = "../test-support", features = ["direct"] }
+serde_json = "=1.0.157"
+test-support = { path = "../test-support", features = ["compiler", "direct"] }

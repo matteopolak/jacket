@@ -11,10 +11,10 @@
 //! not fit the return registers are at the bottom, from `sp`. Incoming stack arguments are at
 //! `x29 + 16`. Only caller-saved registers are allocated, so nothing else is saved.
 //!
-//! `x16` and `x17` (`v31` and `v30` for floats) are the lowering's own scratch registers inside
+//! `x16` and `x17` (`v31` for floats) are the lowering's own scratch registers inside
 //! one instruction; addresses that need more than a base and a displacement are built in `x16`.
 use jaic::ir::{BinOp, BlockId, Callee, CmpOp, Func, Inst, IntrinsicInst};
-use jaic::ir::{Term, Ty, Val};
+use jaic::ir::{Extend, Term, Ty, Val};
 use jaic::target::{Target, TargetCpu, TargetOs};
 use jaic_asm::a64::{
     AddSub, Cond, Emit, Fpr, Gpr, Logic, Mem, ShiftOp, Size, Width, add_imm_ok, load_offset_ok,
@@ -25,7 +25,9 @@ use jaic_object::{Epilogue, FrameDesc, SymId};
 
 use super::refusals::{refuses_definition, refuses_sig};
 use crate::abi::{ArgLoc, CallPlan, PieceTy, RetPlan};
+use crate::check::{Refusal, Rule};
 use crate::func::calls::CallTarget;
+use crate::func::calls::c_result_extension;
 use crate::func::cx::{Addr, AddrBase, Fits, FuncCx, Moves, Src};
 use crate::func::frame::FrameLayout;
 use crate::func::lower::{Env, TargetLower};
@@ -96,9 +98,8 @@ pub(super) const S1: Gpr = Gpr(17);
 /// The scratch register of the moves the allocator asks for (`Moves`), which it may ask for in the
 /// middle of an instruction, while `S0` and `S1` hold the target's operands.
 pub(super) const S2: Gpr = Gpr(15);
-/// The float scratch registers.
+/// The float scratch register.
 pub(super) const F0: Fpr = Fpr(31);
-pub(super) const F1: Fpr = Fpr(30);
 
 /// What an AAPCS64 call destroys: `x0`-`x17`, `v0`-`v7` and `v16`-`v31` (the low halves of
 /// `v8`-`v15` are kept by the callee, and nothing is allocated there).
@@ -383,12 +384,24 @@ impl<'p, E: Emit> A64Lower<'p, E> {
         }
     }
 
-    /// The memory operand of `addr` for an access of `width`; builds what does not fit in `S0`
-    /// (and may use `S1`).
+    /// `dst` = the address of the program's own `sym`.
+    fn symbol_address(&mut self, cx: &mut FuncCx<'_>, dst: Val, sym: SymId) {
+        let d = gpr(cx.def_reg(self, dst));
+
+        if self.env.symbols.through_got(sym) {
+            self.e.adrp_ldr_got(d, sym);
+        } else {
+            self.e.adrp_add_sym(d, sym, 0);
+        }
+    }
+
     /// `dst = &sym + disp`. A COFF page relocation carries no offset (the object writer refuses
-    /// one), so on Windows the offset is a separate add, through S2 when it needs a register.
+    /// one) and a Mach-O one only 24 signed bits (8 MiB), so there a far offset is a separate
+    /// add, through S2 when it needs a register.
     fn sym_addr(&mut self, dst: Gpr, sym: SymId, disp: i32) {
-        if self.env.target.os == TargetOs::Windows && disp != 0 {
+        let windows = self.env.target.os == TargetOs::Windows;
+
+        if disp != 0 && (windows || !(-(1 << 23)..1 << 23).contains(&disp)) {
             self.e.adrp_add_sym(dst, sym, 0);
             self.add_const_with(dst, dst, i64::from(disp), S2);
         } else {
@@ -396,6 +409,8 @@ impl<'p, E: Emit> A64Lower<'p, E> {
         }
     }
 
+    /// The memory operand of `addr` for an access of `width`; builds what does not fit in `S0`
+    /// (and may use `S1`).
     pub(super) fn mem(&mut self, addr: &Addr, width: Width) -> Mem {
         let mut disp = i64::from(addr.disp);
         let base = match addr.base {
@@ -586,7 +601,7 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
     }
 
     #[inline]
-    fn refuses(func: &Func, inst: &Inst, target: Target) -> Option<String> {
+    fn refuses(func: &Func, inst: &Inst, target: Target) -> Option<Refusal> {
         let name = || crate::check::inst_name(inst);
         let ok = match inst {
             Inst::IConst {
@@ -654,31 +669,45 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
             | Inst::Copy {
                 ..
             }
+            | Inst::Vector {
+                ..
+            }
             | Inst::Zero {
                 ..
             } => true,
             Inst::Call(call) => match &call.callee {
                 Callee::Indirect(_, sig) => {
-                    return refuses_sig(sig, target).map(|why| format!("{} ({why})", name()));
+                    return refuses_sig(sig, target)
+                        .map(|why| Refusal::fault(format!("{} ({why})", name())));
                 }
                 _ => true,
             },
             Inst::Intrinsic(i) => return super::intrinsics::refuses(func, i, target),
+            Inst::Asm(_) => true,
         };
 
-        (!ok).then(name)
+        (!ok).then(|| Refusal::fault(name()))
     }
 
-    fn refuses_term(_func: &Func, _term: &Term, _target: Target) -> Option<String> {
+    fn refuses_term(_func: &Func, _term: &Term, _target: Target) -> Option<Refusal> {
         None
     }
 
-    fn refuses_func(func: &Func, target: Target) -> Option<String> {
+    fn refuses_func(func: &Func, target: Target) -> Option<Refusal> {
         if target.cpu != TargetCpu::Arm64 {
-            return Some("this target's calling convention".into());
+            return Some(Refusal::fault("this target's calling convention"));
         }
 
-        refuses_definition(&func.sig, target)
+        // The prologue's two `sub`s reach 16 MiB; the rest of that is left for spills and
+        // outgoing arguments.
+        if func.slots.iter().map(|s| s.size).sum::<u64>() >= 15 << 20 {
+            return Some(Refusal::new(
+                Rule::FrameSize,
+                "a stack frame of 15 MiB or more on arm64",
+            ));
+        }
+
+        refuses_definition(&func.sig, target).map(Refusal::fault)
     }
 
     fn code(&mut self) -> &mut dyn Code {
@@ -690,7 +719,7 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
         let insts: usize = func.blocks.iter().map(|b| b.insts.len() + 1).sum();
 
         self.far = insts * BYTES_PER_INST >= 1 << 20;
-        self.checks.begin(func);
+        self.checks.begin(cx);
         self.out_bytes = 0;
         self.epilogues.clear();
         self.plan = self.env.plan(&func.sig);
@@ -837,18 +866,16 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
                 global,
             } => {
                 let sym = self.env.symbols.global(*global);
-                let d = gpr(cx.def_reg(self, *dst));
 
-                self.e.adrp_add_sym(d, sym, 0);
+                self.symbol_address(cx, *dst, sym);
             }
             Inst::FuncAddr {
                 dst,
                 func,
             } => {
                 let sym = self.env.symbols.func(*func);
-                let d = gpr(cx.def_reg(self, *dst));
 
-                self.e.adrp_add_sym(d, sym, 0);
+                self.symbol_address(cx, *dst, sym);
             }
             Inst::ForeignAddr {
                 dst,
@@ -921,15 +948,24 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
                 src,
                 size,
             } => self.copy_or_zero(cx, *dst, Some(*src), *size),
+            Inst::Vector {
+                spec,
+                dst,
+                a,
+                b,
+            } => self.vector(cx, *spec, *dst, *a, *b),
             Inst::Zero {
                 dst,
                 size,
             } => self.copy_or_zero(cx, *dst, None, *size),
             Inst::Call(_)
             | Inst::Intrinsic(_)
+            | Inst::Asm(_)
             | Inst::Loc {
                 ..
-            } => unreachable!("the driver lowers calls, intrinsics and line markers"),
+            } => {
+                unreachable!("the driver lowers calls, intrinsics, `#asm` blocks and line markers")
+            }
         }
     }
 
@@ -940,6 +976,10 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
         call: &jaic::ir::CallInst,
     ) {
         self.lower_llvm(cx, op, &call.args, &call.results);
+    }
+
+    fn asm(&mut self, cx: &mut FuncCx<'_>, asm: &jaic::ir::asm::AsmInst) {
+        self.asm_block(cx, asm);
     }
 
     fn intrinsic(&mut self, cx: &mut FuncCx<'_>, inst: &IntrinsicInst) {
@@ -1037,6 +1077,14 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
                     self.store_ty(ty, r, m);
                 }
 
+                if let Some(extend) = c_result_extension(&cx.func().sig)
+                    && let (Some(&v), Some(&r)) = (values.first(), in_regs.first())
+                {
+                    let ty = cx.ty(v);
+
+                    self.extend_c(ty, extend == Extend::Sign, r);
+                }
+
                 self.epilogue();
             }
             Term::Unreachable => self.e.brk(1),
@@ -1059,16 +1107,27 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
     fn store_stack_arg(&mut self, ty: Ty, sp_offset: u32, src: PReg) {
         self.out_bytes = self.out_bytes.max(sp_offset + 8);
 
-        let m = self.mem(
-            &Addr {
-                base: AddrBase::Reg(PReg::int(31)),
-                index: None,
-                disp: sp_offset as i32,
-            },
-            width(ty),
-        );
+        // `src` is usually `S0`, which `mem` builds a far address in: build it in `S1` instead.
+        let w = width(ty);
+        let m = match i32::try_from(sp_offset) {
+            Ok(d) if load_offset_ok(w, d) => Mem::offset(Gpr::SP, d),
+            _ => {
+                self.add_const_with(S1, Gpr::SP, i64::from(sp_offset), S1);
+                Mem::offset(S1, 0)
+            }
+        };
 
         self.store_ty(ty, src, m);
+    }
+
+    fn zero_extend(&mut self, ty: Ty, r: PReg) {
+        self.extend(ty, false, gpr(r), gpr(r));
+    }
+
+    fn extend_c(&mut self, ty: Ty, signed: bool, r: PReg) {
+        if matches!(ty, Ty::I8 | Ty::I16) {
+            self.extend(ty, signed, gpr(r), gpr(r));
+        }
     }
 
     fn load_param(&mut self, ty: Ty, dst: PReg, offset: u32) {

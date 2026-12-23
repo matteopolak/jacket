@@ -287,6 +287,7 @@ impl Gen<'_, '_> {
                     results,
                     callee: Callee::Func(FuncId(0)),
                     args,
+                    hint: jaic::ir::InlineHint::default(),
                 })));
             }
             _ => {

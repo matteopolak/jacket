@@ -16,10 +16,11 @@
 //! Control flow is the structured code of [`super::cfg`].
 use jaic::abi::{Arch, ParamPlan, Passing, RetPlan, SigPlan};
 use jaic::ir::{
-    BinOp, BlockId, ConvOp, Func, Inst, NullChecks, Program, Sig, Term, Ty, UnOp, Val, inst_vals,
+    BlockId, ConvOp, Extend, Func, Inst, NullChecks, Program, Sig, Term, Ty, UnOp, Val, inst_vals,
     term_uses,
 };
 use jaic::layout::DataLayout;
+use jaic::target_features::{Feature, FeatureSet};
 use jaic_object::{SymId, WasmTy};
 
 use super::LlvmCall;
@@ -30,15 +31,17 @@ use crate::symbols::Symbols;
 
 mod arith;
 mod calls;
+mod classify;
 mod debug;
 mod intrinsics;
 mod memory;
-mod strcmp;
+mod vector;
 mod wide;
 
 use arith::int_ops;
 pub use calls::call_site_sig;
 use calls::{piece_store, piece_ty, vararg_cell};
+use classify::{deferrable, remat, writes};
 pub use debug::Debug;
 pub use wide::wide_int_inline;
 
@@ -255,55 +258,6 @@ fn ty_index(t: WasmTy) -> usize {
     }
 }
 
-/// Whether `inst` reads or writes memory or has another effect a load must not move across.
-fn writes(inst: &Inst) -> bool {
-    matches!(
-        inst,
-        Inst::Store { .. }
-            | Inst::Copy { .. }
-            | Inst::Zero { .. }
-            | Inst::Call(_)
-            | Inst::Intrinsic(_)
-    )
-}
-
-/// Whether the value `inst` defines may be written at its use instead.
-fn deferrable(inst: &Inst) -> bool {
-    match inst {
-        Inst::Bin {
-            op, ..
-        } => !matches!(op, BinOp::SDiv | BinOp::UDiv | BinOp::SRem | BinOp::URem),
-        Inst::Un {
-            ..
-        }
-        | Inst::Cmp {
-            ..
-        }
-        | Inst::Conv {
-            ..
-        }
-        | Inst::PtrAdd {
-            ..
-        } => true,
-        Inst::Load {
-            ..
-        } => true,
-        _ => false,
-    }
-}
-
-fn remat(inst: &Inst) -> bool {
-    matches!(
-        inst,
-        Inst::IConst { .. }
-            | Inst::FConst { .. }
-            | Inst::SlotAddr { .. }
-            | Inst::GlobalAddr { .. }
-            | Inst::FuncAddr { .. }
-            | Inst::ForeignAddr { .. }
-    )
-}
-
 fn single_def(inst: &Inst) -> Option<Val> {
     let mut out = None;
     let mut n = 0;
@@ -373,6 +327,8 @@ pub fn compile_debug<E: Emit>(
         ret_area: 0,
         loc: (func.source_file, 0),
         checks: NullChecks::new(func),
+        simd: FeatureSet::declared(Arch::Wasm, func.target_features.as_deref())
+            .has(Feature::Simd128),
         pos: 0,
         block_start: Vec::new(),
         plan: sh.plan(&func.sig),
@@ -420,6 +376,8 @@ struct Lower<'a, 'p, E: Emit> {
     ret_area: u64,
     loc: (u32, u32),
     checks: NullChecks,
+    /// Whether this function may use `simd128`: it is declared `#target_features` with it.
+    simd: bool,
     /// The position of the instruction being written.
     pos: u32,
     block_start: Vec<u32>,
@@ -769,7 +727,8 @@ impl<E: Emit> Lower<'_, '_, E> {
         off += calls;
         self.frame = off.next_multiple_of(16);
 
-        if self.frame > 0 {
+        // A slot has an address even when every slot of the function is of size 0.
+        if self.frame > 0 || !self.f.slots.is_empty() {
             self.fp = self.new_local(self.ptr);
             self.sp0 = self.new_local(self.ptr);
         }
@@ -827,7 +786,7 @@ impl<E: Emit> Lower<'_, '_, E> {
         let ptr = self.ptr;
         let sp = self.sh.extra.stack_pointer;
 
-        if self.frame > 0 {
+        if self.fp != NONE {
             self.e.global_get(sp);
             self.e.local_tee(self.sp0);
             self.ptr_const(self.frame as i64);
@@ -1094,6 +1053,15 @@ impl<E: Emit> Lower<'_, '_, E> {
         }
     }
 
+    /// Pushes `v` for a C callee or caller: widened as `extend` says.
+    fn push_c(&mut self, v: Val, extend: Option<Extend>) {
+        match extend {
+            Some(Extend::Sign) => self.push_sext(v),
+            Some(Extend::Zero) => self.push_zext(v),
+            None => self.push(v),
+        }
+    }
+
     /// Pushes a condition (`I8` 0 or 1 in its low bits) as an `i32` that is 0 or not.
     fn push_bool(&mut self, v: Val) {
         if self.ty(v) == Ty::I8 {
@@ -1229,6 +1197,12 @@ impl<E: Emit> Lower<'_, '_, E> {
                 dst,
                 size,
             } => self.copy(*dst, None, *size),
+            Inst::Vector {
+                spec,
+                dst,
+                a,
+                b,
+            } => self.vector(*spec, *dst, *a, *b),
             Inst::Call(call) => self.call(call),
             Inst::Intrinsic(call) => self.intrinsic(call),
             Inst::Loc {

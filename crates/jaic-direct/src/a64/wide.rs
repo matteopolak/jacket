@@ -2,7 +2,7 @@
 //! in memory: multiplication and shifts inline; division, remainder and float conversions
 //! through the C compiler's runtime library (`__divti3`, `__udivti3`, `__modti3`, `__umodti3`,
 //! `__floattidf`, `__floatuntidf`, `__floattisf`, `__floatuntisf`, `__fixdfti`, `__fixunsdfti`,
-//! the routines LLVM and Cranelift call), which take and return a 128-bit integer in two `x`
+//! the routines LLVM calls), which take and return a 128-bit integer in two `x`
 //! registers (AAPCS64 section 6.8.2, C.9-C.10). Windows has no such library: `refuses` says so.
 use jaic::ir::{Val, WideIntArith as Arith, WideIntOp};
 use jaic_asm::Prec;

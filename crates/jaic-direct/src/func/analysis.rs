@@ -2,9 +2,9 @@
 //! is in another block than its definition, and which definitions their uses absorb (lazy kinds).
 //!
 //! Positions: 0 is the binding of the parameters; then every instruction and every terminator, in
-//! block order, from 1. The lowering walks the blocks in the same order and calls `end_inst` once
-//! for the parameters and once per instruction, so `last_use` can be compared with the position
-//! of the instruction being lowered.
+//! the order the blocks are written (`layout.rs`), from 1. The lowering walks them in that order
+//! and calls `end_inst` once for the parameters and once per instruction, so `last_use` can be
+//! compared with the position of the instruction being lowered.
 //!
 //! A use of a lazy `PtrAdd` or `Cmp` also counts as a use of its operands, since that is where
 //! the operands are read. A `Ret` of a function with a C aggregate result reads the out-pointer.
@@ -12,6 +12,7 @@ use jaic::ir::{Callee, Func, Inst, Term, Ty, Val, term_uses};
 use jaic_object::SymId;
 
 use super::alloc::State;
+use crate::func::layout::Layout;
 
 /// What the analysis knows about one value: 8 bytes.
 #[derive(Clone, Copy, Debug)]
@@ -104,7 +105,7 @@ pub struct Analysis {
     pub info: Vec<ValInfo>,
     /// Per value: where it is defined and what its uses are.
     aux: Vec<Aux>,
-    /// The position of each block's terminator.
+    /// The position of each block's terminator, in the order the blocks are written.
     block_ends: Vec<u32>,
     /// The definitions that may be lazy: (block, index).
     candidates: Vec<(u32, u32)>,
@@ -112,6 +113,8 @@ pub struct Analysis {
     pub(crate) bufs: Buffers,
     /// The allocator's state, kept here to be reused.
     pub(crate) alloc: State,
+    /// The order the blocks are written in.
+    pub(crate) layout: Layout,
 }
 
 /// The analysis of one function as the allocator reads it.
@@ -119,7 +122,7 @@ pub struct Analysis {
 pub struct Facts<'a> {
     pub info: &'a [ValInfo],
     aux: &'a [Aux],
-    /// The position of each block's terminator.
+    /// The position of each block's terminator, in the order the blocks are written.
     pub block_ends: &'a [u32],
 }
 
@@ -232,6 +235,36 @@ fn inst_positions(inst: &Inst, f: &mut impl FnMut(Val, u8, bool)) {
             f(*dst, MEM, false);
             f(*src, MEM, false);
         }
+        Inst::Vector {
+            spec,
+            dst,
+            a,
+            b,
+        } => {
+            let (vectors, scalar, _) = spec.operands();
+
+            f(*dst, MEM, false);
+            // A scalar (a splat's `a` and `b`, a scalar operation's `b`) is a value, not an
+            // address.
+            f(
+                *a,
+                if vectors > 0 {
+                    MEM
+                } else {
+                    REMAT
+                },
+                false,
+            );
+            f(
+                *b,
+                if scalar {
+                    REMAT
+                } else {
+                    MEM
+                },
+                false,
+            );
+        }
         Inst::Zero {
             dst, ..
         } => f(*dst, MEM, false),
@@ -255,6 +288,11 @@ fn inst_positions(inst: &Inst, f: &mut impl FnMut(Val, u8, bool)) {
         } => {
             f(*src, 0, false);
             f(*dst, 0, true);
+        }
+        Inst::Asm(asm) => {
+            for &a in &asm.args {
+                f(a, 0, false);
+            }
         }
         Inst::Intrinsic(call) => {
             for &a in &call.args {
@@ -293,6 +331,12 @@ fn term_positions(term: &Term, f: &mut impl FnMut(Val, u8)) {
 }
 
 impl Analysis {
+    /// The blocks of the function last run, in the order to write them: the order positions
+    /// count in, so a lowering walks them in it.
+    pub fn order(&self) -> &[u32] {
+        &self.layout.order
+    }
+
     /// Fills [`Analysis::info`] for `func`, with no symbol address lazy (see
     /// [`Analysis::run_with`]).
     ///
@@ -359,8 +403,10 @@ impl Analysis {
 
         candidates.clear();
 
-        for (b, block) in func.blocks.iter().enumerate() {
-            let b = b as u32;
+        self.layout.run(func);
+
+        for &b in &self.layout.order {
+            let block = &func.blocks[b as usize];
 
             for (i, inst) in block.insts.iter().enumerate() {
                 let (info, aux) = (&mut self.info, &mut self.aux);
