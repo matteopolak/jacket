@@ -577,6 +577,28 @@ fn a_board_plugin_configures_the_build_without_a_build_file() {
     assert_eq!(console(&out), "hello from 50 cells, last 2500\n");
 }
 
+/// A board's plugin sets the workspace's options once the default metaprogram has intercepted
+/// it. `-check` needs no cross toolchain, so this runs where the board's program cannot be built.
+#[test]
+fn a_board_plugin_checks_a_program() {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/freestanding/qemu_virt");
+    let checked = test_support::jaic!()
+        .args([
+            "-check",
+            "hello.jai",
+            "+Extensions/Embedded/Boards/Qemu_Virt_Aarch64",
+        ])
+        .current_dir(source)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&checked.stderr);
+
+    assert!(
+        checked.status.success() && !stderr.contains("error["),
+        "jaic failed:\n{stderr}"
+    );
+}
+
 /// A board's reset code is module assembly. An optimized build split into several objects
 /// assembles it once, in the first, so the link has one `_start`.
 #[test]
