@@ -29,6 +29,24 @@ gm_native_text :: (native: CXString) -> string {
     return Generator_Session.copy_text(session, to_string(clang_getCString(native)));
 }
 
+// The symbol of a function, method, constructor or destructor, as the library that defines it writes it. A member of a
+// template has none.
+gm_symbol_name :: (cur: CXCursor) -> string {
+    name := gm_native_text(clang_Cursor_getMangling(cur));
+
+    if !name || cur.kind != .Destructor || gm_itanium_abi() return name;
+
+    // For Microsoft's ABI that is the function that also destroys virtual bases. Compilers write it only for classes that
+    // have some, which the generator refuses. The first name of the set is the destructor's own.
+    names := clang_Cursor_getCXXManglings(cur);
+    if !names return name;
+
+    defer clang_disposeStringSet(names);
+    if !names.Count return name;
+
+    return Generator_Session.copy_text(gm_current_session(), to_string(clang_getCString(names.Strings[0])));
+}
+
 gm_cursor_name :: (cur: CXCursor) -> string {
     text := get_name_for_cursor(cur);
     defer free(text);
@@ -1323,7 +1341,7 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
 
             declaration.output_name = Generator_Session.copy_text(session, output);
         } else {
-            declaration.foreign_name = gm_native_text(clang_Cursor_getMangling(cur));
+            declaration.foreign_name = gm_symbol_name(cur);
             if !declaration.foreign_name return null;
             if gm_namespace_prefix(cur) declaration.foreign_name = Generator_Session.copy_text(session, declaration.name);
         }
