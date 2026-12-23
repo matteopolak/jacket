@@ -1,41 +1,28 @@
-# Postgres client and compile-time ORM
+# The Postgres client and its layers
 
-`Extensions/Postgres` is a PostgreSQL client written in Jai. Your SQL is checked while your program compiles. It has four layers, and each one works without the ones above it:
+`Extensions/Postgres` is a PostgreSQL client written in Jai that checks your SQL while the program compiles. It comes in four layers, and each works without the ones above it.
 
-1. **Client.** The wire protocol on [Io](../extensions/io-engine.md) fibers and [Tls](../extensions/tls.md): auth, extended protocol, pipelines, COPY, LISTEN/NOTIFY, cancellation and a pool. Reference: [Postgres client](../extensions/postgres.md).
-2. **Typed queries.** A real server describes `Pg.query(db, "select ... where id = %id")` at compile time, so row types, nullability and argument types come from the database. See [typed queries](typed-queries.md).
-3. **Schema and migrations.** SQL migrations are the source of truth. Jai structs are generated from them and committed. See [migrations](migrations.md) and [schema and diff](schema.md).
-4. **ORM.** `Pg.select`, `insert`, `update` and `delete` take filters as Jai expressions and lower to layer 2. See [orm.md](orm.md).
+1. The [client](../extensions/postgres.md) speaks the wire protocol on [`Io`](../extensions/io-engine.md) fibers and [`Tls`](../extensions/tls.md): authentication, the extended protocol, pipelines, `COPY`, `LISTEN`/`NOTIFY`, cancellation and a pool.
+2. [Typed queries](typed-queries.md) have a real server describe each statement during the build, so row types, argument types and nullability come from the database.
+3. [Migrations](migrations.md) are SQL files that say what the database looks like, and [schema generation](schema.md) turns them into Jai structs that you commit.
+4. The [ORM](orm.md) writes `select`, `insert`, `update` and `delete` from filters that are Jai expressions, and compiles them down to typed queries.
 
-```jai
-rows, error := Pg.query(db, "select id, email from users where id = %user_id");
-for rows print("% <%>\n", it.id, it.email);
+A typed query with a variable in it looks like this:
+
+```jai fragment program=../examples/postgres/library/queries.jai
+// `select *` returns the table's struct from db/schema.jai.
+show_book :: (db: *Pg.Connection, id: s64) {
+    book, found, error := Pg.query_opt(db, "select * from books where id = %id");
+    assert(error.kind == .NONE, "%", Pg.error_text(error));
+
+    if found describe(book);
+}
 ```
 
-## Inline parameters
+`%id` names the parameter `id`. There's nothing special about Postgres here: the string parameter is marked `@Interpolates("sql")`, and for any such parameter the compiler parses the [holes in the string](../spec/types/strings.md) as expressions in the caller's scope and rewrites the call to positional form. That is why type errors point into the string, and why hover, go to definition and rename work on the names in it.
 
-Inside the SQL string, these are arguments:
+## Where descriptions come from
 
-- `%name`
-- `%name.field`
-- `%array[i]`
-- `%(any expression)`
+The code that asks a server to describe a statement is the same client that runs in your program, since compile-time code has full access to the machine. It asks the server in `DATABASE_URL`, or a [managed](managed.md) private one, and saves each answer in `db/queries`, so CI and offline builds need no server at all.
 
-`%%` is a literal `%`. Quoted strings, quoted identifiers and comments are skipped, so `like '%@example.com'` needs no escape. A `%` followed by a space is plain, so `a % b` is modulo.
-
-The compiler's `@Interpolates("sql")` note does this, not Postgres code. The compiler parses each hole as an expression in the caller's scope, with spans pointing into the string, and rewrites the call to positional form. Type errors, hover, go to definition and rename then work on names inside the string. See [inline holes](../spec/types/strings.md).
-
-## Nullability
-
-A describe says nothing about nulls, so the macro works them out:
-
-- A table column is non-null if `attnotnull` is set and it is not on the nullable side of an outer join. The generic `EXPLAIN` plan shows which side that is.
-- Computed columns are nullable unless they are `count(...)`, a literal, an `exists(...)`, or a `coalesce` ending in a non-null.
-- Aliases override: `as "posts!"` forces non-null, `as "name?"` forces nullable, and `as "at: Pg.Local_Timestamp"` sets the Jai type.
-- Nullable values are `Nullable(T)` with `value` and `null`, and `or_else(x, default)`.
-
-## Compile-time description
-
-- The client that runs in your program is the same one macros use to describe statements. Compile-time code has full host access, so there is no second implementation.
-- Describe requests go to the server you name (`DATABASE_URL`) or to a [managed](managed.md) private one. Answers are cached in `db/queries`, so CI and offline builds need no server.
-- The editor gets the same answers from a long-lived `jaic -interp` worker that a trusted workspace starts ([workspace trust](../editors/workspace-trust.md)). Ordinary `#run` code in the editor stays sandboxed.
+An editor gets the same answers from a `jaic -interp` process that stays running, which only a [trusted workspace](../editors/workspace-trust.md) starts. Other `#run` code stays sandboxed in the editor.
