@@ -44,3 +44,37 @@ fn a_listing_fails_only_when_the_write_itself_does() {
         }
     }
 }
+
+/// The tools written in Jai print through `Extensions/Args`, so the same holds for them: here `jaifmt`,
+/// interpreted, with its help and its version.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_jai_tool_fails_when_its_output_cannot_be_written() {
+    use std::process::{Command, Stdio};
+
+    let jaifmt = test_support::repo::root().join("jaifmt/main.jai");
+
+    for args in [["--help"], ["--version"]] {
+        let full = std::fs::OpenOptions::new()
+            .write(true)
+            .open("/dev/full")
+            .unwrap();
+        let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+            .args(["-interp", "-quiet"])
+            .arg(&jaifmt)
+            .arg("--")
+            .args(args)
+            .env("JAIC_STDLIB", test_support::repo::stdlib())
+            .stdout(full)
+            .stderr(Stdio::piped())
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+
+        assert_eq!(output.status.code(), Some(2), "{args:?}: {stderr}");
+        assert!(
+            stderr.contains("cannot write to standard output"),
+            "{args:?}: {stderr}"
+        );
+    }
+}

@@ -93,7 +93,10 @@ fn run(args: Vec<OsString>) -> ExitCode {
     } else {
         args
     };
-    let cli = Cli::parse_from(std::iter::once(OsString::from("jacket")).chain(args));
+    let cli = match Cli::try_parse_from(std::iter::once(OsString::from("jacket")).chain(args)) {
+        Ok(cli) => cli,
+        Err(error) => clap_exit(&error),
+    };
 
     match cli.command {
         Command::Test(test) => test::run(&test, &cwd, None),
@@ -140,6 +143,21 @@ fn run(args: Vec<OsString>) -> ExitCode {
         // Handled above, before clap saw them.
         _ => ExitCode::from(2),
     }
+}
+
+/// Ends as `error` says. Help and the version are the output asked for, which clap would otherwise drop
+/// without a word when it cannot be written.
+fn clap_exit(error: &clap::Error) -> ! {
+    if error.use_stderr() {
+        error.exit();
+    }
+
+    let printed = error
+        .print()
+        .and_then(|()| std::io::Write::flush(&mut std::io::stdout()));
+
+    jaic::stdout::finish_or_exit(printed, 1);
+    std::process::exit(0);
 }
 
 /// `command` is one of [`TOOL_COMMANDS`]; `args` are everything after it.
