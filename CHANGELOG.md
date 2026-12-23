@@ -218,6 +218,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Tools and editors
 
+- A playground program that waits for the page, such as with `load_asset`, no longer fails.
 - `jacket doc --check` runs the editor blocks, so one that no longer compiles fails it.
 - `jaifmt --stdin` fails when the formatted source cannot be written.
 - `jacket test` reports a broken declaration that nothing in a doc example calls.

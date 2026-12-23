@@ -11,10 +11,12 @@
 // `assets` (a URL) is where the program's `load_asset` calls fetch from. `modules` (a URL) is a
 // JSON map of the library's files, supplied beside every program so it can import them.
 // The reply is `{ id, result, ms }`, `{ id, ready }` for a warm-up, or `{ id, error, crashed }`.
+// Requests are answered one at a time: a program that waits for the page (a fetch) leaves the
+// compiler suspended, and it cannot be entered again until the program ends.
 
 /**
  * The browser build of the compiler, which is loaded from a URL the page names.
- * @typedef {{ play: (files: Record<string, string>, main: string, options: { budget: number, args?: string[], stdin?: string }) => unknown }} Engine
+ * @typedef {{ playAsync: (files: Record<string, string>, main: string, options: { budget: number, args?: string[], stdin?: string }) => Promise<unknown> }} Engine
  */
 
 /** @type {Engine | null} */
@@ -23,11 +25,17 @@ let engine = null;
 let library = null;
 /** What the loaded engine was made for, so a request for other assets gets its own. */
 let loaded = '';
+/** The end of the request being answered. */
+let turn = Promise.resolve();
 
 const scope = /** @type {DedicatedWorkerGlobalScope} */ (/** @type {unknown} */ (self));
 
-scope.addEventListener('message', async (event) => {
-  const request = /** @type {MessageEvent} */ (event).data;
+scope.addEventListener('message', (event) => {
+  turn = turn.then(() => answer(/** @type {MessageEvent} */ (event).data));
+});
+
+/** @param {any} request */
+async function answer(request) {
   const { id, engine: engineUrl, wasm, assets } = request;
   try {
     const key = engineUrl + '\n' + (assets || '');
@@ -67,7 +75,7 @@ scope.addEventListener('message', async (event) => {
       ...(request.files || { 'main.jai': request.program }),
     };
     const play = { budget: 200_000_000, ...request.play };
-    const result = running.play(files, request.main || 'main.jai', play);
+    const result = await running.playAsync(files, request.main || 'main.jai', play);
     scope.postMessage({ id, result, ms: performance.now() - started });
   } catch (error) {
     const failure = /** @type {{ compilerCrashed?: boolean, message?: string } | null} */ (error);
@@ -75,4 +83,4 @@ scope.addEventListener('message', async (event) => {
     if (crashed) engine = null;
     scope.postMessage({ id, error: String((failure && failure.message) || error), crashed });
   }
-});
+}
