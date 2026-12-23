@@ -69,7 +69,10 @@ fn compile(dir: &Path, inputs: &ProgramInputs) -> Expanded {
             error: Some(format!("{} is not a module", entry.display())),
         };
     };
-    let host = Shared::new(SandboxHost::with_files(fs.clone(), &dir.to_string_lossy()));
+    let mut sandbox = SandboxHost::with_files(fs.clone(), &dir.to_string_lossy());
+
+    sandbox.foreign_refusal = Some("`jacket doc` does not run foreign code, so");
+    let host = Shared::new(sandbox);
     let mut started = LintCompile::start(LintSetup {
         fs,
         options,

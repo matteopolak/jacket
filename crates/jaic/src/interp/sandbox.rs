@@ -467,6 +467,8 @@ pub struct SandboxHost {
     /// Compile-time services, when the embedder offers them (the language server in a trusted
     /// workspace). `None` answers every call as unavailable.
     pub services: Option<Arc<dyn crate::service::ServiceProvider>>,
+    /// Said when the code calls a foreign procedure nothing here stands in for.
+    pub foreign_refusal: Option<&'static str>,
     /// `getenv` reads the process's real environment (the language server in a trusted
     /// workspace); otherwise every variable is unset.
     pub real_environment: bool,
@@ -1059,6 +1061,10 @@ impl Host for SandboxHost {
             .or_else(|| self.environment_variable(symbol))
     }
 
+    fn foreign_refusal(&self) -> Option<&'static str> {
+        self.foreign_refusal
+    }
+
     fn native_linking(&self) -> bool {
         false
     }
@@ -1140,6 +1146,10 @@ impl Host for SharedHost {
 
     fn foreign_data(&mut self, symbol: &str) -> Option<u64> {
         self.0.borrow_mut().foreign_data(symbol)
+    }
+
+    fn foreign_refusal(&self) -> Option<&'static str> {
+        self.0.borrow().foreign_refusal
     }
 
     fn native_linking(&self) -> bool {

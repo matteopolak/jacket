@@ -352,7 +352,7 @@ The library's own folder is passed to `jaic` as `-import_dir`, so its modules ca
 jacket doc lib -- -import_dir vendor
 ```
 
-The libraries jacket builds are found as `jacket build` finds them: run `jacket dep sync` first. Examples run as they would in the browser, where such a library's procedures cannot be called: mark an example that calls one `skip_on(wasm)`. A top-level `#insert` can use the library's constants and types, but compile-time code cannot call its procedures.
+The libraries jacket builds are found as `jacket build` finds them: run `jacket dep sync` first. Examples run as they would in the browser, where such a library's procedures cannot be called: mark an example that calls one `skip_on(wasm)`. A top-level `#insert` can use the library's constants and types, but compile-time code cannot call its procedures. The same holds for any foreign procedure: the build runs no foreign code, and the page of an `#insert` that calls one says so.
 
 Relative paths are read from the current folder. Every `jaic` run of the build takes these flags: the model, the wasm check and the interpreter that tests examples. Put only import folders there. A `-os` or `-cpu` would fight the wasm check. The model finds imports through those folders and then the standard library, so a type from another module of the library links to its page.
 

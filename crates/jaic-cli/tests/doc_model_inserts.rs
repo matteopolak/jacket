@@ -208,3 +208,20 @@ fn an_insert_finds_a_module_of_its_package_import_dir() {
         ]
     });
 }
+
+#[test]
+fn a_foreign_call_of_an_insert_says_the_doc_build_runs_none() {
+    let (_dir, json) = model(
+        "doc-model-foreign",
+        "zlib :: #library,system \"libz\";\nzlibVersion :: () -> *u8 #foreign zlib;\n\n\
+         make :: () -> string { zlibVersion(); return \"a :: 1;\\n\"; }\n\n#insert #run make();\n",
+    );
+    let reason = json["unexpanded"][0]["reason"].as_str().unwrap();
+
+    assert!(
+        reason
+            .contains("`jacket doc` does not run foreign code, so `zlibVersion` cannot be called"),
+        "{reason}"
+    );
+    assert!(!reason.contains("was not found"), "{reason}");
+}

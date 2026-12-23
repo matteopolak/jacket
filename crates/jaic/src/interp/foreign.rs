@@ -649,6 +649,18 @@ impl Interp {
             proc_addr::proc_of(self.proc_width(), addr),
             Some(proc_addr::Proc::Foreign(_))
         ) {
+            if let Some(why) = self.host.foreign_refusal() {
+                let mut trap = self
+                    .trap::<()>(format!(
+                        "{why} `{symbol}` cannot be called while compiling; make the `#insert`ed text without it"
+                    ))
+                    .unwrap_err();
+
+                trap.kind = Some(TrapKind::Unavailable);
+
+                return Err(trap);
+            }
+
             let foreign = &program.foreigns[id.0 as usize];
             let from = foreign
                 .library

@@ -130,6 +130,11 @@ pub trait Host: Send {
         super::heap_arena::HeapView::NONE
     }
 
+    /// Why this host runs no foreign code, said in place of a missing library's message.
+    fn foreign_refusal(&self) -> Option<&'static str> {
+        None
+    }
+
     /// Whether foreign symbols may be resolved through the native dynamic linker.
     fn native_linking(&self) -> bool;
 
