@@ -49,6 +49,24 @@ impl Compiler {
 
             let given = ops.len();
 
+            // A result no value is written for must be a named one, as in a procedure.
+            if let Some(i) =
+                (given..frame.result_slots.len()).find(|&i| frame.named_results[i].is_none())
+            {
+                let types: Vec<TypeId> = frame.result_slots.iter().map(|s| s.0).collect();
+                let diagnostic = if given == 0 {
+                    Diagnostic::new(Code::MissingReturnValue2, span, "missing return value")
+                } else {
+                    Diagnostic::new(
+                        Code::MissingReturnValue,
+                        span,
+                        format!("missing return value {} of {}", i + 1, types.len()),
+                    )
+                };
+
+                return Err(Box::new(diagnostic.with_help(self.returns_help(&types))));
+            }
+
             for (op, (ty, slot)) in ops.into_iter().zip(&frame.result_slots) {
                 let op = self.convert(f, op, *ty, Site::opaque(span))?;
                 let (_, v) = self.rvalue(f, op, span)?;
