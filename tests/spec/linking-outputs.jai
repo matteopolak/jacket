@@ -116,5 +116,6 @@ check :: () {
 
 main :: () {}
 
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.interpreter_only: true
 // test.required_capabilities: ["host linker"]
