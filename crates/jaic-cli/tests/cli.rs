@@ -69,6 +69,48 @@ fn main_thread_probe(link: &[&str], expected: i32) {
     );
 }
 
+/// `-interp` runs a program from its main file's folder, so `PWD` says where jaic was started,
+/// from a shell that sets it or not (`cmd` and PowerShell do not).
+#[test]
+fn an_interpreted_program_learns_where_jaic_was_started() {
+    let program = TempDir::new("cli-pwd-program");
+    let started = TempDir::new("cli-pwd-started");
+    let source = program.join("pwd.jai");
+
+    std::fs::write(
+        &source,
+        "#import \"Basic\";\n\
+         #import \"Extensions/System\";\n\
+         main :: () { print(\"%\\n\", environment_variable(\"PWD\")); }\n",
+    )
+    .unwrap();
+
+    for stale in [None, Some("/somewhere/else")] {
+        let mut command = test_support::jaic!();
+
+        command.arg("-interp").arg(&source).current_dir(&*started);
+
+        match stale {
+            Some(value) => command.env("PWD", value),
+            None => command.env_remove("PWD"),
+        };
+
+        let output = command.output().unwrap();
+        let printed = String::from_utf8_lossy(&output.stdout).trim().to_string();
+
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(
+            std::fs::canonicalize(&printed).unwrap(),
+            std::fs::canonicalize(&*started).unwrap(),
+            "PWD was {printed:?}"
+        );
+    }
+}
+
 /// `jaic file.jai -interp -- args` hands the arguments to the program; `-` arguments still go to
 /// the metaprogram, up to a `--`.
 #[test]

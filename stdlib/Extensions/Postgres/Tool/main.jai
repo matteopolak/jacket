@@ -114,8 +114,8 @@ main :: () {
     exit(cast(s32) ifx failures then 1 else 0);
 }
 
-// jaic runs the tool from the tool's own folder, so a relative path is taken from the folder the
-// shell was in (PWD), when the shell says.
+// `jaic -interp` runs the tool from the tool's own folder, and sets PWD to the folder it was
+// started in: relative paths are taken from there. A compiled tool has its shell's PWD, if any.
 from_shell :: (path: string) -> string {
     if is_absolute_path(path) return path;
 

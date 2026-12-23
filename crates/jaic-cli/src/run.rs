@@ -587,6 +587,10 @@ fn enter_main_directory(cli: &mut Cli) -> Result<(PathBuf, PathBuf), ExitCode> {
     let main_dir = path.parent().map_or_default(PathBuf::from);
     let started_in = std::env::current_dir().unwrap_or_default();
 
+    if cli.mode == Mode::Interp {
+        jaic::set_interpreted_working_directory(&started_in);
+    }
+
     jaic::set_display_base(started_in);
 
     if !main_dir.as_os_str().is_empty() && std::env::set_current_dir(&main_dir).is_err() {

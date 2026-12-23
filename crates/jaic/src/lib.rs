@@ -112,3 +112,16 @@ pub mod wide_float;
 // The front of the compiler lives in `jaic-syntax`; its modules and functions are re-exported at
 // this crate's root, so the rest of the compiler (and every downstream crate) names them as before.
 pub use jaic_syntax::*;
+
+/// Sets `PWD` to the folder jaic was started in. `-interp` runs the program from its main file's
+/// folder, so this is where the program learns which folder relative paths were typed in; a shell
+/// may set no `PWD` (`cmd`, PowerShell), or a program that started jaic may leave a stale one.
+/// Call it before anything starts a thread that could read the environment.
+#[allow(unsafe_code)]
+pub fn set_interpreted_working_directory(dir: &std::path::Path) {
+    // SAFETY: the caller has started no thread that reads the environment; macOS's main thread
+    // is blocked waiting for the compile thread.
+    unsafe {
+        std::env::set_var("PWD", dir);
+    }
+}
