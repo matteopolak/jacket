@@ -57,6 +57,8 @@ IMPORTERS = {"metal": ("stdlib/Metal/",), "sdl3": ("stdlib/Extensions/Audio/",)}
 # The recipes whose headers do not name the release, so their test program cannot print it.
 UNVERSIONED = {"metal"}
 HOST = {"darwin": "macos", "win32": "windows"}.get(sys.platform, "linux")
+# What a recipe with no `systems` builds for.
+SYSTEMS = ["macos", "linux", "windows"]
 # The targets a recipe is checked for on every machine when its declarations need neither their SDK nor a compiler.
 TARGETS = {
     "macos": ("aarch64-apple-macosx11.0", "x86_64-apple-macosx11.0"),
@@ -81,13 +83,17 @@ class Recipe:
         """The targets it is checked for besides being run on this machine."""
         return [target for system in self.systems for target in TARGETS.get(system, ())] if self.of_system else []
 
+    def tested_on(self, system: str) -> bool:
+        """Whether `system` builds the library, or reads the declarations of a library of another system."""
+        return self.of_system or system in self.systems
+
 
 def load(name: str) -> Recipe:
     data = tomllib.loads((RECIPES / f"{name}.toml").read_text(encoding="utf-8"))
     source = data["source"]
     versions = sorted(data.get("versions", {}), key=version_key)
     return Recipe(name, source["repository"], source["tag"], source.get("separator", ""), versions,
-                  data.get("systems", ["macos", "linux", "windows"]), "system-library" in data["bindings"],
+                  data.get("systems", SYSTEMS), "system-library" in data["bindings"],
                   tuple(source.get("license", ())))
 
 
@@ -292,6 +298,9 @@ def test_filled(jacket: Path) -> list[str]:
             environment.pop("JACKET_RECIPES", None)
             for name in names():
                 recipe = load(name)
+                if not recipe.tested_on(HOST):
+                    lines.append(f"- {name}: does not build for {HOST}")
+                    continue
                 module = tomllib.loads((RECIPES / f"{name}.toml").read_text(encoding="utf-8"))["module"]
                 shipped = [folder for folder in built_modules(filled) if folder.name == module]
                 if not shipped:
@@ -350,6 +359,9 @@ def main() -> int:
     if args.new:
         for name in names():
             recipe = load(name)
+            if not recipe.tested_on(HOST):
+                lines.append(f"- {name}: does not build for {HOST}")
+                continue
             try:
                 version = newest_release(recipe)
             except (LookupError, OSError, subprocess.TimeoutExpired) as error:
@@ -359,6 +371,8 @@ def main() -> int:
                 lines.append(f"- {name}: {version} is the newest release and is listed")
             else:
                 work.append((name, version))
+    elif not load(args.recipe).tested_on(HOST):
+        lines.append(f"- {args.recipe}: does not build for {HOST}")
     else:
         versions = [args.version] if args.version else load(args.recipe).versions
         work = [(args.recipe, version) for version in versions]

@@ -54,12 +54,12 @@ class Compiled(unittest.TestCase):
 class Unread(unittest.TestCase):
     """A fill in which no compile of a recipe's source was seen."""
 
-    def check(self, build: str) -> dict:
+    def check(self, build: str, systems: str = "") -> dict:
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root / "recipes").mkdir()
             (root / "recipes/a.toml").write_text(
-                f'default = "1"\n[source]\nlicense = ["LICENSE"]\n[versions]\n"1" = "ff"\n{build}', encoding="utf-8")
+                f'{systems}default = "1"\n[source]\nlicense = ["LICENSE"]\n[versions]\n"1" = "ff"\n{build}', encoding="utf-8")
             tree = root / "sources/a/1/ff"
             tree.mkdir(parents=True)
             (tree / "LICENSE").write_text("Copyright (c) 2001 Zoe\n", encoding="utf-8")
@@ -68,6 +68,10 @@ class Unread(unittest.TestCase):
 
     def test_a_library_of_the_system_has_nothing_to_compile(self):
         self.assertEqual(self.check(""), {})
+
+    def test_a_library_that_does_not_build_here_is_not_compiled(self):
+        other = "windows" if licences.recipe_tests.HOST != "windows" else "linux"
+        self.assertEqual(self.check('[build]\nunits = ["a.c"]\n', f'systems = ["{other}"]\n'), {})
 
     def test_a_library_that_is_built_must_be_seen(self):
         with self.assertRaisesRegex(SystemExit, "no compile of its source was seen"):

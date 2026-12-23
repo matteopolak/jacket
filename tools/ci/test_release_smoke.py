@@ -40,6 +40,12 @@ class ShippedNotices(unittest.TestCase):
             licence.write_text("", encoding="utf-8")
             self.assertEqual(smoke.missing_notices(root, "linux-x64"), [str(licence.relative_to(root))])
 
+    def test_a_library_that_does_not_build_for_the_platform_is_not_looked_for(self):
+        with tempfile.TemporaryDirectory() as work:
+            for platform, expected in (("windows-x64", False), ("linux-x64", True)):
+                absent = smoke.missing_notices(Path(work), platform)
+                self.assertEqual(any("Mimalloc" in name for name in absent), expected, platform)
+
     def test_a_library_of_the_system_is_looked_for_in_every_platforms_folder(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)

@@ -256,6 +256,8 @@ def missing_notices(bin_dir: Path, platform_dir: str) -> list[str]:
     folders of its own platforms, whatever platform the archive is for."""
     found = []
     for recipe in recipe_tests.names():
+        if not recipe_tests.load(recipe).tested_on(platform_dir.split("-")[0]):
+            continue
         below = Path("Extensions", "Bindings", module_name(recipe))
         folders = [bin_dir / "bindings" / platform_dir / below]
         if recipe_tests.load(recipe).of_system:
@@ -301,6 +303,9 @@ def shipped(bin_dir: Path) -> None:
         (project / "jacket.toml").write_text("", encoding="utf-8")
         need(run(["git", "init", "-q", project]), "git init")
         for recipe in recipe_tests.names():
+            if not recipe_tests.load(recipe).tested_on(recipe_tests.HOST):
+                print(f"{recipe}: does not build for {recipe_tests.HOST}", flush=True)
+                continue
             for program in recipe_tests.programs(recipe):
                 try:
                     recipe_tests.test_program(jacket, project, environment, recipe_tests.load(recipe), program,

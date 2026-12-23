@@ -68,6 +68,11 @@ const SHIPPED: &[Shipped] = &[
         )],
     ),
     (
+        "mimalloc",
+        include_str!("../../../../tools/bindings/recipes/mimalloc.toml"),
+        &[],
+    ),
+    (
         "raylib",
         include_str!("../../../../tools/bindings/recipes/raylib.toml"),
         &[],

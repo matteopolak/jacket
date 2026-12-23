@@ -1,0 +1,35 @@
+# mimalloc, a general purpose allocator. docs/tools/recipes.md describes the format.
+description = "Fast general purpose allocator"
+module = "Mimalloc"
+default = "2.2.4"
+systems = ["macos", "linux"]
+
+[source]
+repository = "https://github.com/microsoft/mimalloc"
+tag = "v{version}"
+url = "https://github.com/microsoft/mimalloc/archive/refs/tags/{tag}.tar.gz"
+root = "mimalloc-{version}"
+license = ["LICENSE"]
+
+# Tested versions and the sha256 of their source archives.
+[versions]
+"1.9.4" = "2fc9795fc2a6b85a1c25b2a4a4e4a42109c8433a262362ac1e60521f55cbf381"
+"2.1.9" = "dd8ff701691f19bf4e225d42ef0d3d5e6ca0e03498ee4f044a0402e4697e4a20"
+"2.2.4" = "754a98de5e2912fddbeaf24830f982b4540992f1bab4a0a8796ee118e0752bda"
+"2.5.6" = "89694ebd01aaf7a19e10877e28ebb6d9e68463e7661b083c8adad927e3e6a5fe"
+"3.3.2" = "ca02384e007f46950598500dfaebde5ff9948c1d231f5a81b058799afa64bbbb"
+"3.7.3" = "c588f4c202a6e009258125f163b4964a435aa2c9abc0f158de2a7c8d2682e684"
+
+[bindings]
+headers = ["include/mimalloc.h"]
+library = "libmimalloc"
+
+[build]
+include = ["include"]
+units = ["src/static.c"]
+
+# These releases keep their state in fixed thread slots on macOS, which jacket's own mimalloc uses too, and a program run
+# with `-interp` loads both. Without them the library asks for slots of its own, as later releases do.
+[[when]]
+versions = ">=3.2, <3.5"
+build.macos.defines = ["MI_HAS_TLS_SLOT=0"]

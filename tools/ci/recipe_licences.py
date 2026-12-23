@@ -31,6 +31,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+from bindings import recipe_tests
 from toolkit.download import cache_dir, pinned
 from toolkit.repo import ROOT
 
@@ -313,10 +314,14 @@ def read_log(log: Path, listed: Path) -> dict[str, set[str]]:
 def unshipped_of_build(read_files: dict[str, set[str]], sources: Path) -> dict[str, list[str]]:
     """The files of a fill that ask for a notice their recipe does not ship. `sources` is the cache's
     folder of fetched sources. A recipe that is built and none of whose files was read is an error: the check
-    saw nothing. One without `[build]` binds a library of the system and has nothing to compile."""
+    saw nothing. One without `[build]` binds a library of the system and has nothing to compile, and one that this
+    system does not build is named."""
     failures: dict[str, list[str]] = {}
     for recipe in names():
         table = tomllib.loads((RECIPES / f"{recipe}.toml").read_text(encoding="utf-8"))
+        if recipe_tests.HOST not in table.get("systems", recipe_tests.SYSTEMS) and "build" in table:
+            print(f"{recipe}: does not build for {recipe_tests.HOST}")
+            continue
         version = table["default"]
         folder = sources / recipe / version
         tree = folder / pin(table, version)["sha256"]

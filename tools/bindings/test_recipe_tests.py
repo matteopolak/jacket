@@ -91,6 +91,23 @@ class Licences(unittest.TestCase):
             self.assertTrue(tests.load(name).license or "notices" in text, name)
 
 
+class Systems(unittest.TestCase):
+    def test_a_library_is_tested_where_it_builds_and_a_library_of_the_system_everywhere(self):
+        built = recipe("lz4", "v{version}")
+        self.assertTrue(built.tested_on("linux"))
+        self.assertFalse(built.tested_on("windows"))
+        built.of_system = True
+        self.assertTrue(built.tested_on("windows"))
+
+    def test_a_recipe_that_does_not_build_here_is_named_and_nothing_is_run(self):
+        with mock.patch.object(tests, "HOST", "windows"), mock.patch.object(tests, "test_version") as ran, \
+                mock.patch.object(sys, "argv", ["recipe_tests.py", "mimalloc", "--jacket", "jacket"]), \
+                contextlib.redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(tests.main(), 0)
+        ran.assert_not_called()
+        self.assertIn("mimalloc: does not build for windows", said.getvalue())
+
+
 class Sdk(unittest.TestCase):
     DECLARATIONS = '#assert(size_of(A) == 8);\n#assert(align_of(A) == 8);\n#assert(size_of(New) == 4);\n'
 
