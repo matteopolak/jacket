@@ -2,6 +2,7 @@
 """Metamorphic testing: change a program in a way that must not change its result, and compare.
 
 Usage: tools/differential/jaic_meta.py --jaic PATH [--seed N] [--rounds N] [--transforms a,b] [--filter TEXT]
+                                        [--build FLAGS]
                                         [--jobs N] [--shard K/N] [--time-budget SECONDS] [--out DIR] [--no-reduce] SET...
 Sets: positive, negative (tests/corpus), regressions, semantics (tests/compiler), examples, gen:SEED:COUNT
 (tools/differential/jaigen.py programs), upstream:COUNT[:SEED] (a seeded sample of the reviewed upstream
@@ -10,7 +11,7 @@ corpus, every compile inside the upstream sandbox), or file paths.
 For each program the tool compiles the original with `jaic -check`, applies each transformation of
 tools/differential/metamorph.py (and one stack of several) with a seed, compiles the result and compares:
 exit status, diagnostics (positions mapped back to the original), compile-time output and, for programs
-that run, the output of `jaic -interp`. A mismatch is confirmed once more, reduced to a small program and
+that run, the output of `jaic -interp` (with `--build`, of the program built with those flags). A mismatch is confirmed once more, reduced to a small program and
 saved under --out. Exit status 1 when a confirmed mismatch is found.
 
 This tool changes a program in a way the language says must not change its result, compiles both, and fails when the results differ. It needs no expected output. It finds bugs that depend on the order declarations are resolved in, and caches that answer from the wrong place.
@@ -293,16 +294,18 @@ def materialize(inp: Input, program: meta.Program, dest: Path) -> tuple[Path, Pa
 
 
 class Runner:
-    def __init__(self, jaic: Path, timeout=TIMEOUT):
+    def __init__(self, jaic: Path, timeout=TIMEOUT, build: list[str] | None = None):
         self.jaic, self.timeout = jaic.resolve(), timeout
+        # The flags that build a program that runs, in place of interpreting it (`--build`).
+        self.build = build
         self.limit = int(MEMORY_GIB * 2**30)
         self.local = threading.local()
         self.runs = 0
         self.lock = threading.Lock()
 
-    def command(self, inp: Input, flags, entry: Path, dest: Path):
-        """(exit code, stdout, stderr) of jaic on `entry`; upstream programs run in the corpus sandbox, which
-        may write only to `dest` and a scratch folder."""
+    def command(self, inp: Input, flags, entry: Path, dest: Path, executable: list[str] | None = None):
+        """(exit code, stdout, stderr) of jaic on `entry`, or of `executable` there; upstream programs run in
+        the corpus sandbox, which may write only to `dest` and a scratch folder."""
         box = None
         if inp.confined and sweep.SANDBOX:
             from corpus import upstream_sandbox as usb
@@ -312,7 +315,8 @@ class Runner:
             box = (usb.make_sandbox([*sweep.SANDBOX["reads"], *writes], writes), scratch)
         sweep._case.box = box
         try:
-            out, err, code = sweep.run_limited([str(self.jaic), entry.name, *flags, *inp.args], entry.parent, self.timeout, self.limit)
+            command = executable or [str(self.jaic), entry.name, *flags, *inp.args]
+            out, err, code = sweep.run_limited(command, entry.parent, self.timeout, self.limit, jaic=not executable)
         finally:
             sweep._case.box = None
             if box:
@@ -321,6 +325,20 @@ class Runner:
         with self.lock:
             self.runs += 1
         return code, out, err
+
+    def built_run(self, inp: Input, entry: Path, dest: Path):
+        """The program built with `self.build` and run: a WASI module under node, else the executable. A
+        build that fails, or writes nothing, is the result."""
+        wasm = any("wasm" in flag for flag in self.build)
+        exe = dest / ("meta.wasm" if wasm else "meta.out")
+        # Program arguments follow `--`; the ones before it are the compiler's.
+        split = inp.args.index("--") if "--" in inp.args else len(inp.args)
+        flags = [*self.build, "-quiet", "-no_color", "-exe", str(exe)]
+        code, out, err = self.command(inp, flags, entry, dest)
+        if code != 0 or not exe.exists():
+            return code, out, err
+        run = ["node", "--no-warnings", str(ROOT / "tools/wasi_run.ts"), str(exe)] if wasm else [str(exe)]
+        return self.command(inp, [], entry, dest, [*run, *inp.args[split + 1:]])
 
     def evaluate(self, inp: Input, program: meta.Program, run: bool):
         """(check digest, run digest or None) of the program, compiled in a fresh directory."""
@@ -335,7 +353,10 @@ class Runner:
             checked = meta.digest(program, code, out, err, normalize, run=False)
             if not run or checked.status != "exit 0":
                 return checked, None
-            code, out, err = self.command(inp, ["-interp", "-no_workspace_output", "-no_color"], entry, dest)
+            if self.build is None:
+                code, out, err = self.command(inp, ["-interp", "-no_workspace_output", "-no_color"], entry, dest)
+            else:
+                code, out, err = self.built_run(inp, entry, dest)
             if code == -1:
                 code = "timeout" if err == "timeout" else "memory"
             out, err = scrub(out, dest), scrub(err, dest)
@@ -601,6 +622,9 @@ def main() -> int:
     ap.add_argument("--json", help="write every mismatch here")
     ap.add_argument("--timeout", type=float, default=TIMEOUT)
     ap.add_argument("--allow-stale", action="store_true", help="run even if jaic is older than the compiler sources")
+    ap.add_argument("--build", metavar="FLAGS",
+                    help="run programs as builds with these flags, not in the interpreter: "
+                         "'-backend direct', '-backend direct -target wasm32-wasi'")
     a = ap.parse_args()
     a.chosen = list(meta.TRANSFORMS) if a.transforms == "all" else a.transforms.split(",")
     for name in a.chosen:
@@ -615,7 +639,7 @@ def main() -> int:
     inputs = take_shard(inputs, a.shard)
     if not inputs:
         ap.error("no programs selected")
-    runner = Runner(a.jaic, a.timeout)
+    runner = Runner(a.jaic, a.timeout, a.build.split() if a.build else None)
     session = Session(a, runner, available_modules())
     started = time.monotonic()
     deadline = started + a.time_budget if a.time_budget else None

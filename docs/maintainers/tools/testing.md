@@ -98,7 +98,7 @@ Sets: `corpus`, `regressions`, `modules`, a file, or `gen:SEED:COUNT` (programs 
 
 `--time-budget SECONDS` stops `jaic_diff.py` from starting new programs after that long and reports how many it left. `--summary FILE` writes a Markdown account of the run: cases run, the seed range, and for each divergence its reproduce command (`tools/differential/jaigen.py SEED`). The job puts it in the run summary and, on a divergence, uploads the programs and `results.json`. Reduce a divergence with `jaic_reduce.py`.
 
-The same workflow also runs the metamorphic tests: programs changed in ways that must not change the result.
+The same workflow also runs the metamorphic tests: programs changed in ways that must not change the result. `tools/differential/jaic_meta.py` compares each variant with its original under `jaic -check` and `-interp`; `--build "-backend direct"` runs them as builds with those flags instead, so a code generator is what is compared.
 
 ## Fuzzing
 
