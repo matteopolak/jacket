@@ -179,9 +179,11 @@ def notice(title, message):
 
 
 def formula_entries(template=ROOT / "packaging/homebrew/jacket.rb.tmpl"):
-    """The files and folders the formula template installs from the archive by name."""
-    lines = [line for line in template.read_text(encoding="utf-8").splitlines() if line.strip().startswith("libexec.install")]
-    return [name for line in lines if "Dir[" not in line for name in re.findall(r'"([^"]+)"', line)]
+    """The files the formula template needs from the archive by name: those it installs and those it links in `bin/`."""
+    text = template.read_text(encoding="utf-8")
+    installed = [name for line in re.findall(r"^\s*prefix\.install (.+)$", text, re.M) for name in re.findall(r'"([^"]+)"', line)]
+    linked = [name for line in re.findall(r"^\s*bin\.install_symlink (.+)$", text, re.M) for name in re.findall(r'libexec/"([^"]+)"', line)]
+    return installed + linked
 
 
 def published_release(repo, platform=None, run=gh, scratch=None):
@@ -213,8 +215,8 @@ def published_release(repo, platform=None, run=gh, scratch=None):
         return False, None
     if platform is None:
         return True, None
-    # The formula is rendered from this checkout's template, so it can install a file or folder (such as
-    # `jacket` or `debugger`) that the latest release's archive does not ship yet.
+    # The formula is rendered from this checkout's template, so it can install or link a file (such as
+    # `jacket` or `LICENSE-EXCEPTION`) that the latest release's archive does not ship yet.
     archive = f"jacket-{platform}.tar.gz"
     directory = Path(scratch or tempfile.mkdtemp())
     download = run("release", "download", tag, "--repo", repo, "--pattern", archive, "--dir", str(directory))
@@ -228,7 +230,7 @@ def published_release(repo, platform=None, run=gh, scratch=None):
         return True, True
     notice(
         "Release older than the formula",
-        f"{repo} release {tag} has no {', '.join(missing)}, which the formula template installs, so the formula "
+        f"{repo} release {tag} has no {', '.join(missing)}, which the formula template needs, so the formula "
         "install and test are skipped until the next release.",
     )
     return True, False

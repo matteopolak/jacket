@@ -169,15 +169,14 @@ class Published(unittest.TestCase):
     def test_published_release(self):
         self.assertEqual(self.check(fake_gh()), (True, None))
 
-    def test_formula_needs_everything_it_installs_in_the_archive(self):
+    def test_formula_needs_every_file_it_names_in_the_archive(self):
         entries = rel.formula_entries()
         self.assertIn("jacket", entries)
-        self.assertIn("debugger", entries)
-        self.assertIn("playground", entries)
+        self.assertIn("LICENSE-EXCEPTION", entries)
         every = tuple(f"jacket-linux-x64/{entry}" for entry in entries)
         self.assertEqual(self.check(fake_gh(archive_members=every), "linux-x64"), (True, True))
         self.assertEqual(self.check(fake_gh(archive_members=("jacket-linux-x64/jaic",)), "linux-x64"), (True, False))
-        older = tuple(name for name in every if not name.endswith("/debugger"))
+        older = tuple(name for name in every if not name.endswith("/LICENSE-EXCEPTION"))
         self.assertEqual(self.check(fake_gh(archive_members=older), "linux-x64"), (True, False))
 
     def test_platform_names(self):
