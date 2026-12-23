@@ -20,7 +20,7 @@ A command `jacket` does not know runs `jacket-<command>` from `PATH`, as `cargo`
 | --- | --- |
 | `jacket build` | Compile a program: `jaic <args>`, flags untouched |
 | `jacket check` | Type-check without writing anything: `jaic -check <args>` |
-| `jacket run` | Build, then run the program; arguments after `--` go to it (`-interp` runs it in jaic) |
+| `jacket run` | Build, then run the program; arguments after `--` go to it (`-interp` runs it in jaic, `--bin NAME` picks one of several programs) |
 | `jacket watch` | Build, then build again whenever a `.jai` file changes (`--debug-meta` keeps one debugger session across the builds) |
 | `jacket clean` | Remove the project's output folder (`target/`); `--dry-run` shows what it holds |
 | `jacket jaic` | Run `jaic` with exactly these arguments |
@@ -41,7 +41,7 @@ By default jaic builds a native executable. Options may come before or after the
 | --- | --- |
 | `-check` | compile the program without running or writing anything |
 | `-interp` | run `main` in the interpreter (arguments after `--` go to the program) |
-| `-deps` | like -check, then print every source file the compile read, one per line |
+| `-deps` | like -check, then print every file the compile read, one per line: the sources and the files compile-time code opened |
 
 ##### Program
 
@@ -49,13 +49,17 @@ By default jaic builds a native executable. Options may come before or after the
 | --- | --- |
 | `-run "code"` | run the code at compile time, as a `#run` (repeatable) |
 | `-no_dce` | type-check unreferenced module code too |
+| `-check_unused_in <dir>` | type-check unreferenced code of the modules under &lt;dir&gt; too, as of the program's own files |
+| `-module_entry` | the file is a module's entry: its `#module_parameters` take their defaults |
 | `-no_check` | accepted and ignored: jaic does not run the Check plugin unless asked |
 | `-no_check_bindings` | set CHECK_BINDINGS=false on a +Check plugin, if there is one |
-| `-os <os>` | target OS: linux, windows, macos, wasm or android |
+| `-os <os>` | target OS: linux, windows, macos, ios, wasm or android |
 | `-cpu <cpu>` | target CPU: x64 or arm64 |
 | `-target <triple>` | build for an LLVM target triple (overrides -os and -cpu) |
 | `-import_dir <dir>` | also look for modules in &lt;dir&gt; (repeatable; short form -I) |
 | `-package_import_dir <package>=<dir>` | also look for modules in &lt;dir&gt;, for the files under &lt;package&gt; only (repeatable) |
+| `-bindings_dir <platform>=<dir>` | a build of a library's bindings, used when the target is &lt;platform&gt; (repeatable) |
+| `-pinned_binding <library>` | never use the build of &lt;library&gt; that the installation ships (repeatable) |
 | `-add "code"` | add the code to the target program (repeatable) |
 
 ##### Output (building only)
@@ -75,24 +79,21 @@ By default jaic builds a native executable. Options may come before or after the
 | `-no_runtime_checks` | leave out stack traces and the bounds, null-pointer, overflow and cast checks, as -o does, at any optimization level (`-O3 -no_runtime_checks`) |
 | `-no_inline` | do not inline procedures |
 | `-no_split` | generate code as one module instead of several |
-| `-backend <name>` | the code generator: cranelift (the default for unoptimized builds), llvm (the default for optimized ones), tpde (unoptimized x86-64 Linux builds) or direct (under construction, by name only); what cranelift cannot build goes to llvm (docs/maintainers/native/cranelift-backend.md, docs/maintainers/native/tpde-backend.md, docs/maintainers/native/direct-backend.md) |
+| `-backend <name>` | the code generator: direct (the default for unoptimized builds) or llvm (the default for optimized ones); what the default cannot build goes to llvm (`crates/jaic-direct/src/lib.rs`) |
 | `-unoptimized_backend <name>` | the code generator of unoptimized builds when `-backend` names none: what `-backend` takes; optimized builds stay with llvm (a metaprogram's optimization counts). The test suite runs with direct this way (`JACKET_TEST_BACKEND`) |
-| `-shared` | build a shared library of the `#program_export` procedures instead of an executable (it needs no `main`); name it with `-exe` |
+| `-shared` | build a shared library of what `#program_export` marks instead of an executable (it needs no `main`); name it with `-exe` |
 | `-no_backtrace_on_crash` | leave the crash handler out of the program |
 | `-backtrace_on_crash` | install the crash handler (a metaprogram's setting wins; -no_backtrace_on_crash overrides) |
 | `-linker <program>` | link with this program instead of the one found for the target (also JAIC_LINKER) |
 | `-sysroot <dir>` | the C library folder a cross link uses (also JAIC_SYSROOT) |
 | `-compiler_rt <file>` | the compiler builtins archive a freestanding link uses (also JAIC_COMPILER_RT) |
-| `-link_arg <argument>` | an argument for the linker, in `ld.lld`'s spelling; repeat it for each argument. It is translated for the linker in use (`--gc-sections` is `/OPT:REF` for `link.exe`) |
+| `-link_arg <argument>` | an argument for the linker; repeat it for each argument. `--gc-sections`, `--no-gc-sections`, `--entry=SYM`, `-z stack-size=N` and `-rpath` are translated for the linker in use (`/OPT:REF` for `link.exe`); any other argument reaches it as written |
 | `-sanitize <list>` | address, undefined and/or fuzzer, comma-separated |
-| `-coverage` | record line and function coverage (docs/maintainers/tools/coverage.md) |
-| `-deps_file <file>` | after the compile, write the source files it read to the file, as -deps lists them |
+| `-coverage` | record line and function coverage (`tools/coverage/report.py`) |
+| `-deps_file <file>` | after the compile, write the files it read to the file, as -deps lists them |
 | `-emit_references <file>` | with -check, write one JSON line to the file for each use, in the program's own files, of a standard library declaration (its module, name, kind and where it is declared and used) |
 | `-no_workspace_output` | (-interp only) do not write what a metaprogram's workspaces ask for |
-| `-codegen_units <n>` | generate code as exactly &lt;n&gt; modules (1 is -no_split; only a build uses it) |
-| `-threads <n>` | threads in the pool that code generation and other parallel work share (default: one per core) |
-| `-parse_threads <n>` | threads that parse files ahead of the checker (0 parses serially) |
-| `-serial_parse` | parse every file on the checking thread |
+| `-codegen_units <n>` | generate code as exactly &lt;n&gt; modules (0: automatic; 1 is -no_split; only a build uses it, and not with -backend direct) |
 
 ##### Plugins
 
@@ -122,12 +123,12 @@ By default jaic builds a native executable. Options may come before or after the
 | `-doc_comments <dir>` | print the doc comments of the library in &lt;dir&gt; as records, for `jacket test`; -import_dir folders are searched for the modules it imports |
 | `-doc_gaps <dir>` | print which public declarations of the library in &lt;dir&gt; have docs and an example; -import_dir folders are searched for the modules it imports |
 | `-doc_model <dir>` | print the documentation of the library in &lt;dir&gt; (items, signatures, docs) as JSON, with what its public top-level `#insert`s declare (compiled once with default module parameters), for `jacket doc` |
-| `-procedures <dirs>` | print every procedure with a body below the folders &lt;dirs&gt; (a path list) as records, for `jacket test --coverage`; `-os` and `-cpu` pick the `#if` branches |
+| `-procedures <dirs>` | print every procedure with a body below the folders &lt;dirs&gt; (a path list) as records, and the line ranges of their `@test` and `@bench` procedures, for `jacket test --coverage`; `-os` and `-cpu` pick the `#if` branches |
 | `--color <when>` | colour in diagnostics: auto, always or never |
 | `-profile` | count what the interpreter runs per procedure and print the busiest |
 | `-profile_runs` | print the compile-time runs (#run, constants, metaprograms) by the work they did |
 | `-run_budget <steps>` | steps (loop iterations and calls) one compile-time run may execute before it fails (default 1000000000; 0: no limit) |
-| `-debug_compile_time <stdio\|PORT>` | serve a debugger for compile-time code (#run, metaprograms) on 127.0.0.1, or as =stdio, or on =PORT, and wait for a Debug Adapter Protocol client (docs/tools/debugging-compile-time-code.md) |
+| `-debug_compile_time[=<stdio\|PORT>]` | serve a debugger for compile-time code (#run, metaprograms) on 127.0.0.1, or as =stdio, or on =PORT, and wait for a Debug Adapter Protocol client (docs/tools/debugging-compile-time-code.md) |
 
 ##### Performance
 
@@ -139,6 +140,10 @@ By default jaic builds a native executable. Options may come before or after the
 
 | Option | Meaning |
 | --- | --- |
+| `-module_units` | divide an optimized build into one code module per source folder, so that with -cache the next build only optimizes the modules an edit changed |
+| `-threads <n>` | threads in the pool that code generation and other parallel work share (default: one per core) |
+| `-parse_threads <n>` | threads that parse files ahead of the checker (0 parses serially) |
+| `-serial_parse` | parse every file on the checking thread |
 | `-cache <dir>` | keep what the compiler learns about the library in this folder between runs, so the next compile of a program that uses it starts from it (removed with `jacket clean`) |
 
 ##### Environment
@@ -176,7 +181,7 @@ jacket toolchain [COMMAND]
 
 ### Creating a project
 
-`jacket new` makes a directory with a `jacket.toml` and a `main.jai`; `jacket init` does the same in the current directory.
+`jacket new` makes a directory with a `jacket.toml` and a `main.jai`; `jacket init` does the same in the current directory. Both start a git repository unless the folder is already in one.
 
 #### jacket new
 
@@ -197,6 +202,7 @@ jacket new [OPTIONS] <NAME>
 | Option | Meaning |
 | --- | --- |
 | `--lib` | A library (module.jai) instead of a program |
+| `--no-git` | Do not start a git repository (one is started unless the folder is already in one) |
 | `-h, --help` | Print help |
 
 #### jacket init
@@ -212,6 +218,7 @@ jacket init [OPTIONS]
 | Option | Meaning |
 | --- | --- |
 | `--lib` | A library (module.jai) instead of a program |
+| `--no-git` | Do not start a git repository (one is started unless the folder is already in one) |
 | `-h, --help` | Print help |
 
 ## Checking
@@ -238,7 +245,7 @@ jailint [options] [paths...]
 | `--max-nesting <n>` | Blocks `excessive_nesting` allows (default: `[lint] max-nesting` in `jacket.toml`, else 6) |
 | `--lifetime-mode <must\|strict>` | Lifetime proof mode (default: [lint.lifetimes] mode, else must) |
 | `--compile-time-budget <steps>` | Steps (loop iterations and calls) one compile-time evaluation may run before it fails (default: 100000000; 0: no limit) |
-| `--check-time-limit <seconds>` | Seconds each program may take to check before its check stops with partial results; every program gets the whole limit, and the run as a whole has none (default: 10; 0: no limit) |
+| `--check-time-limit <seconds>` | Seconds each program may take to check before its check stops with partial results; every program gets the whole limit, and the run as a whole has none (default: no limit; 0: no limit) |
 | `--manifest <file>` | Write JSON source-check coverage and actual target contexts |
 | `--context <program file>` | Check an enclosing program; report only the requested paths |
 | `--library` | With `--context`: report a declaration of the requested files that nothing outside them uses |
@@ -247,17 +254,20 @@ jailint [options] [paths...]
 | `--list` | List the rules and their default levels |
 | `-v, --verbose` | Show each program as it is compiled |
 | `-h, --help` | print this help |
-| `-V, --version` | print the version Files or folders to scan explicitly; without paths, use the project's entrypoints |
+| `-V, --version` | print the version |
+| `<paths>` | Files or folders to scan explicitly; without paths, use the project's entrypoints |
 
 #### Program
 
 | Option | Meaning |
 | --- | --- |
-| `-os <os>` | target OS: linux, windows, macos, wasm or android |
+| `-os <os>` | target OS: linux, windows, macos, ios, wasm or android |
 | `-cpu <cpu>` | target CPU: x64 or arm64 |
 | `-target <triple>` | build for an LLVM target triple (overrides -os and -cpu) |
 | `-import_dir <dir>` | also look for modules in &lt;dir&gt; (repeatable; short form -I) |
 | `-package_import_dir <package>=<dir>` | also look for modules in &lt;dir&gt;, for the files under &lt;package&gt; only (repeatable) |
+| `-bindings_dir <platform>=<dir>` | a build of a library's bindings, used when the target is &lt;platform&gt; (repeatable) |
+| `-pinned_binding <library>` | never use the build of &lt;library&gt; that the installation ships (repeatable) |
 | `-add "code"` | add the code to the target program (repeatable) |
 
 #### Performance
@@ -409,11 +419,12 @@ jacket dep <COMMAND>
 
 | Command | Meaning |
 | --- | --- |
-| `add` | Add a git dependency as a submodule and an entry in `[dependencies]` |
+| `add` | Add a dependency: a git repository as a submodule, or a library jacket builds, and its entry in `[dependencies]` |
 | `remove` | Remove a dependency: its submodule, folder and entry |
 | `list` | Show each dependency's pin and whether it is checked out |
 | `update` | Move dependencies to what their entries now allow |
-| `sync` | Check out every pinned commit, as after a fresh clone |
+| `sync` | Check out every pinned commit, as after a fresh clone, and fetch and build the libraries the program imports |
+| `search` | List the libraries jacket can build, with their tested versions |
 | `check` | Verify `jacket.toml` and the gitlinks agree and no tag has moved (for CI) |
 | `init` | Adopt the submodules already under the module folders |
 
@@ -454,7 +465,7 @@ jacket test [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--deps` | With `--list`: print the source files the test programs read (what `jaic -deps` prints for each), instead of the tests |
 | `--changed <FILE>` | Run only the tests a change to FILE can affect: those whose programs read it (as `--list --deps` shows), the tests of a root it adds an unlisted file to, and tests whose program does not compile. Repeat it for each changed file; it applies before `--partition` |
 | `--coverage` | Report which lines of the code the tests ran (unit tests, golden programs and doc examples), and write them as lcov |
-| `--coverage-out <FILE>` | Where `--coverage` writes its report [default: target/lcov.info, or target/coverage.html] |
+| `--coverage-out <FILE>` | Where `--coverage` writes its report [default: lcov.info or coverage.html in target/out/coverage] |
 | `--coverage-format <COVERAGE_FORMAT>` | The report's format Possible values: - lcov: lcov's text format, with line counts and procedures - html: One self-contained page: modules, files and the source with the count of each line [default: lcov] |
 | `--coverage-by <COVERAGE_BY>` | What a row of the printed table is Possible values: - file - module: The nearest folder with a `module.jai` [default: file] |
 | `--coverage-baseline <FILE>` | Fail when a module (or the total) covers fewer lines than this recorded baseline by more than `--coverage-margin` |
@@ -478,7 +489,7 @@ jacket test [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--partition-times <FILE>` | A JSON object of seconds per test name, which `--partition time:K/N` balances the parts by |
 | `--partition-reserve <K=SECONDS>` | Seconds part K spends on other work, `K=SECONDS`, which `--partition time:K/N` counts before it deals the tests (repeatable) |
 | `--interp` | Run the tests in jaic's interpreter |
-| `--os <OS>` | Target OS, as jaic's -os (also spelt `-os`) [possible values: linux, windows, macos, wasm, android] |
+| `--os <OS>` | Target OS, as jaic's -os (also spelt `-os`) [possible values: linux, windows, macos, ios, wasm, android] |
 | `--cpu <CPU>` | Target CPU, as jaic's -cpu (also spelt `-cpu`) |
 | `--runner <COMMAND>` | Command that runs test programs built for another target (`node tools/wasi_run.ts`) |
 | `--target <NAME>` | A `[target.NAME]` of jacket.toml or an LLVM triple: builds for it, and runs the tests with its runner unless `--runner` is given |
@@ -526,7 +537,7 @@ jacket bench [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--deps` | With `--list`: print the source files the test programs read (what `jaic -deps` prints for each), instead of the tests |
 | `--changed <FILE>` | Run only the tests a change to FILE can affect: those whose programs read it (as `--list --deps` shows), the tests of a root it adds an unlisted file to, and tests whose program does not compile. Repeat it for each changed file; it applies before `--partition` |
 | `--coverage` | Report which lines of the code the tests ran (unit tests, golden programs and doc examples), and write them as lcov |
-| `--coverage-out <FILE>` | Where `--coverage` writes its report [default: target/lcov.info, or target/coverage.html] |
+| `--coverage-out <FILE>` | Where `--coverage` writes its report [default: lcov.info or coverage.html in target/out/coverage] |
 | `--coverage-format <COVERAGE_FORMAT>` | The report's format Possible values: - lcov: lcov's text format, with line counts and procedures - html: One self-contained page: modules, files and the source with the count of each line [default: lcov] |
 | `--coverage-by <COVERAGE_BY>` | What a row of the printed table is Possible values: - file - module: The nearest folder with a `module.jai` [default: file] |
 | `--coverage-baseline <FILE>` | Fail when a module (or the total) covers fewer lines than this recorded baseline by more than `--coverage-margin` |
@@ -550,7 +561,7 @@ jacket bench [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--partition-times <FILE>` | A JSON object of seconds per test name, which `--partition time:K/N` balances the parts by |
 | `--partition-reserve <K=SECONDS>` | Seconds part K spends on other work, `K=SECONDS`, which `--partition time:K/N` counts before it deals the tests (repeatable) |
 | `--interp` | Run the tests in jaic's interpreter |
-| `--os <OS>` | Target OS, as jaic's -os (also spelt `-os`) [possible values: linux, windows, macos, wasm, android] |
+| `--os <OS>` | Target OS, as jaic's -os (also spelt `-os`) [possible values: linux, windows, macos, ios, wasm, android] |
 | `--cpu <CPU>` | Target CPU, as jaic's -cpu (also spelt `-cpu`) |
 | `--runner <COMMAND>` | Command that runs test programs built for another target (`node tools/wasi_run.ts`) |
 | `--target <NAME>` | A `[target.NAME]` of jacket.toml or an LLVM triple: builds for it, and runs the tests with its runner unless `--runner` is given |
@@ -582,7 +593,7 @@ jacket bench [OPTIONS] [FILTER]... [-- <FLAGS>...]
 
 `jacket doc` builds API documentation as a static website, like this one. [jacket doc](../tools/jacket-doc.md) covers the `[doc]` settings and themes.
 
-Build the standard library's API documentation as a static website
+Build API documentation as a static website
 
 ```text
 jacket doc [OPTIONS] [PATH] [-- <FLAGS>...]
@@ -592,7 +603,7 @@ jacket doc [OPTIONS] [PATH] [-- <FLAGS>...]
 
 | Argument | Meaning |
 | --- | --- |
-| `[PATH]` | A library to document: a module (a folder with `module.jai`) or a folder of modules. Settings come from `[doc]` in its `jacket.toml` [default: `[doc] path` of the nearest `jacket.toml`, else the standard library] |
+| `[PATH]` | A library to document: a module (a folder with `module.jai`) or a folder of modules. Settings come from `[doc]` in its `jacket.toml` [default: `[doc] path` of the nearest `jacket.toml`, else that file's folder; the standard library outside a project] |
 | `[FLAGS]...` | Flags for jaic, after `--`: every compiler run of the build takes them, after the project's own (`-import_dir` is the useful one) |
 
 #### Options
@@ -601,6 +612,7 @@ jacket doc [OPTIONS] [PATH] [-- <FLAGS>...]
 | --- | --- |
 | `--site-url <URL>` | Canonical site origin, over `[doc] url` |
 | `--og-image <IMAGE>` | Social preview image URL or file, over `[doc] og_image` |
+| `--stdlib` | Document the standard library, from inside a project too |
 | `--out <DIR>` | Where to write the site [default: `out/doc` in the project's output folder] |
 | `--emit-input <DIR>` | Also write the resolved JSON view model (including with --check) |
 | `--theme <DIR>` | Theme source overrides, over `[doc] theme`; relative to the current directory |
@@ -611,7 +623,8 @@ jacket doc [OPTIONS] [PATH] [-- <FLAGS>...]
 | `--logo <FILE>` | An SVG or PNG for the header and the page icon, over `[doc] logo` [default: none] |
 | `--icon <FILE>` | An SVG or PNG for the page icon alone, over `[doc] icon` [default: the logo] |
 | `--repo <URL>` | The repository's web address, over `[doc] repo`; Source links go to `<URL>/blob/<ref>/<file>` [default: none, and no Source links] |
-| `--runtime <DIR>` | A browser bundle (`tools/browser/build_scripting_wasm.py --output DIR`) to copy into the site, so the Run buttons and the playground work; without it they say how to build one. The examples are then tested in that compiler under Node, given the library's own modules (an error without `node`) |
+| `--runtime <DIR>` | A browser compiler bundle you built (`tools/browser/build_scripting_wasm.py --output DIR`) to copy into the site in place of this jacket's own playground. The examples are then tested in that compiler under Node, given the library's own modules (an error without `node`) |
+| `--no-playground` | Build the site without the playground: the Run buttons and the Playground page say it is not there, and nothing is downloaded |
 | `--playground-url <URL>` | Where "open in playground" and the Playground link go, over `[doc] playground` [default: the site's own playground page] |
 | `--source-ref <REF>` | The tag, branch or commit Source links point at [default: the checkout's commit] |
 | `--module <NAME>` | Document only these modules (`String`, `Extensions/Http`); repeatable |
@@ -659,9 +672,15 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `ANDROID_NDK_HOME` | The root folder of the Android NDK (the one with `toolchains/llvm`), whose clang and lld link programs built for Android. | `ANDROID_NDK_ROOT`, else no NDK: an Android build stops and says how to get one | jaic, jacket |
 | `ANDROID_NDK_ROOT` | The older name of `ANDROID_NDK_HOME`, read when that one is not set. | unset | jaic, jacket |
 | `ANDROID_SDK_ROOT` | The older name of `ANDROID_HOME`, read when that one is not set. | unset | jacket |
+| `JACKET_BINDGEN` | The compiled bindings generator `jacket dep sync` builds libraries with. | the `jaibindgen` beside `jacket` | jacket |
 | `JACKET_CHECK_TIME_LIMIT` | Seconds one program check may take when the linter or language server runs compile-time code (`0`: no limit). CI sets it to `0`. | none | jailint, jailsp |
+| `JACKET_IOS_IDENTITY` | The code-signing identity (a name such as `Apple Development: Your Name (TEAMID)`, or its SHA-1) that signs an app built for an iOS device. Jacket never makes certificates. | unset: `jacket build --target ios` stops and says how to name one (the simulator app is signed ad hoc and needs none) | jacket |
+| `JACKET_IOS_PROFILE` | The provisioning profile (`.mobileprovision`) an app built for an iOS device carries and is signed with. The profile names the app's bundle identifier, the devices and the entitlements; download it from your Apple developer account. | `ios/embedded.mobileprovision` beside `jacket.toml` | jacket |
+| `JACKET_LIBCLANG_PREFIX` | The LLVM install whose libclang `jacket` and the bindings generator load, when `LLVM_PREFIX` names none. A packaged toolchain can set it (the Nix package does on macOS): unlike `LLVM_PREFIX` it changes nothing about linking. | unset: the machine's | jacket |
 | `JACKET_NO_UPDATE_CHECK` | Any non-empty value stops `jacket` and `jailsp` from looking for a newer release in the background and from telling you about one (docs/tools/update-notice.md). | unset | jacket, jailsp |
 | `JACKET_OUTPUT_DIR` | Relocates the build output directory (the `native-libs/` lookup and `jacket test --coverage` reports follow it). A relative path is below the checkout the tools and standard library are in, not the working directory. | `target/` in the project | jaic, jacket |
+| `JACKET_RECIPES` | A folder of recipe files (`<name>.toml`) that add to or replace the recipes jacket ships. | unset: only the recipes jacket ships | jacket, jaic |
+| `JACKET_TARGET` | The target `jacket build`, `check`, `run`, `test` and `bench` build for when the command names none with `--target`, `-os` or `-cpu`: a name under `[target]` in `jacket.toml` or an LLVM triple. On a Windows machine with MinGW-w64 and no Visual Studio, `x86_64-pc-windows-gnu`. | this machine's | jacket |
 | `JACKET_TARGET_DIR` | The project output folder `jacket build`, `run`, `test`, `bench` and `doc` write to (docs/tools/output-folder.md). A relative path is from the working directory. | `[output] dir`, else `target/` beside `jacket.toml` | jacket |
 | `JACKET_TARGET_MAX_SIZE` | The size the output folder is kept under (`5 GiB`, `500 MB`; `0`: no limit). Least recently used entries go first. | `[output] max-size`, else `5 GiB` | jacket |
 | `JACKET_TEST_DEPS_DIR` | The folder where `jacket test` keeps the source files each test program read, which `--changed` consults instead of compiling programs again. Point it at a cached folder in CI. | `jacket/test-deps` in the user cache folder | jacket |
@@ -676,8 +695,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JAIC_LINKER` | The program that links executables and libraries. Empty counts as unset. Also the `-linker` flag. | the linker found for the target | jaic |
 | `JAIC_MEMORY_LIMIT` | Stop with exit status 120 once this much memory is allocated: bytes, or a number with a `K`, `M` or `G` suffix; `0` turns every limit off. Child processes inherit it. | unset: the program's own `malloc` calls stop at the machine's physical memory | jaic |
 | `JAIC_MOVE_REALLOC` | With the `move-realloc` build feature: make every `realloc` after the first `n` move its block and fill the old one with `0xDD`, to find code that keeps a pointer across a growth. `0` moves them all. | unset: a block grows in place when the allocator can | jaic |
-| `JAIC_NATIVE_LIBS` | A path list of directories holding the prebuilt third-party native libraries (SDL3, FreeType, ...), replacing the default search. A folder that does not exist is an error. | `native-libs/<os>-<cpu>` beside the library, else under `target/` | jaic |
-| `JAIC_NO_HOST_TWIN` | Any value but `0` turns the host twin off, which makes compile-time code with foreign calls fail the way it would without one. | unset: compile-time code that needs the host's types gets a host twin | jaic |
+| `JAIC_NATIVE_LIBS` | A path list of directories holding the prebuilt third-party native libraries (FreeType, mbedTLS, ...), replacing the default search. A folder that does not exist is an error. | `native-libs/<os>-<cpu>` beside the library, else under `target/` | jaic |
 | `JAIC_PRELUDE` | The prelude file to load instead of the library's own, as a path (relative paths are taken from the library root). | the library's `prelude/module.jai`, else `Preload.jai` | jaic, jailint, jailsp |
 | `JAIC_PROC_SCRAMBLE` | A seed that makes the compiler leave gaps between the procedure ids it hands out, so output that depends on procedure order rather than on the procedures changes (`tools/differential/determinism.py`). | unset | jaic |
 | `JAIC_PROGRESS` | The build status lines: `off`, `plain` or `live`, whatever stderr is (`-quiet` still wins). | by terminal: a live status line on one, nothing otherwise | jaic, jacket |
@@ -688,6 +706,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JAIC_TYPE_SCRAMBLE` | A seed that makes the type table leave gaps between the type ids it hands out, so output that depends on type order rather than on the types changes (`tools/differential/determinism.py`). | unset | jaic |
 | `JAILINT_LIFETIME_MEMORY` | With the lifetime_memory example and one worker, measure selected lifetime facts separately from all other lint facts after each compiler finishes linting. | No destructive retained-fact profiling. | jailint, tests |
 | `JAILINT_LIFETIME_STATS` | Print per-file body, CFG, candidate and rejection counts for the lifetime rules. | No lifetime coverage counters. | jailint |
+| `JAILSP_REGIONS` | Set to `off` to make the language server allocate each compile from the system allocator instead of its own region, to compare memory use. | on (Unix only) | jailsp |
 | `JAI_BASE_URL` | Where the installers fetch `v<version>/SHA256SUMS` and the archive from, for a mirror or a `file://` folder; it needs `JAI_VERSION`. | the repository's GitHub releases | installers |
 | `JAI_BIN_DIR` | The folder `install.sh` puts its symlinks to the tools in. | `~/.local/bin` | installers |
 | `JAI_INSTALL_DIR` | Where the installers unpack each version. | `~/.local/share/jai` (`install.sh`), `%LOCALAPPDATA%\Programs\jai` (`install.ps1`) | installers |
@@ -697,7 +716,9 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 
 | Variable | Meaning | When unset | Read by |
 | --- | --- | --- | --- |
+| `JACKET_DRIVER` | Set to `jacket` when `jacket` started this `jaic`, so the commands and options `jaic` suggests are the `jacket` ones a user can type. `jacket` sets it. | unset: jaic words its suggestions as `jaic` command lines | jaic |
 | `JACKET_PROJECT` | The project name `jaic` shows in its header line; `jacket` sets it. | the main file's name | jaic |
+| `JACKET_RUN_COMMAND` | The `jacket run -interp` command line, its words one per line. `jaic` takes `--bin` from it when a build file builds several programs, and repeats it in the choice it asks for. `jacket` sets it. | unset | jaic |
 | `JACKET_SHARED_CASE` | The case a shared test program runs: `jacket test` builds a root's doc examples and golden programs as one program and sets it for each run. | unset | jacket |
 | `JACKET_TOOLCHAIN` | Why this `jaic` is not the usual one (pinned by `jacket.toml`, chosen by an override); `jaic` shows it as a `toolchain` row under its header. `jacket` sets it. | unset | jaic |
 | `JAIC_COVERAGE_DIR` | The directory a `-interp` run writes its line coverage to, one file per program. `jacket test --coverage` sets it. | the working directory | jaic |
@@ -709,14 +730,18 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 
 | Variable | Meaning | When unset | Read by |
 | --- | --- | --- | --- |
+| `BUNDLETOOL_JAR` | The bundletool jar the Android tests validate the app bundle with (`tools/ci/install_android_sdk.py` installs it). | `bundletool/bundletool.jar` in `ANDROID_HOME`, else the Android tests that need it skip (fail with `JACKET_TEST_REQUIRE_TOOLS`) | tests |
 | `EXPECTED_PRELUDE` | The prelude the child process of the prelude-selection tests must find, or `missing`. | unset | tests |
 | `JACKET_DATABASE_URL` | A PostgreSQL connection URL for the typed-query tests. | unset: the Postgres tests skip | tests |
 | `JACKET_FORGE_API` | A base URL (`http://127.0.0.1:8080`) that replaces the API host of every forge `jacket dep` asks for release times. | each forge's own API host | jacket, tests |
 | `JACKET_NEEDS` | The capabilities this machine has, as a comma-separated list (`gpu,audio_device,display`): added to `jacket test --needs`, over `[test] needs`, and given to every program `jacket test` runs, so a smoke program that finds a promised device missing fails instead of skipping (`needs_declared` in `Extensions/System`). | unset | jacket, tests |
+| `JACKET_STDLIB_TARGETS_OS` | An operating system (`macos`): the stdlib-by-target check takes only its targets, as CI does on a Mac. | unset: every target | tests |
 | `JACKET_STDLIB_TARGETS_PART` | `K/N`: the stdlib-by-target check takes every Nth module and target pair from the Kth, so CI can split it. | `1/1` | tests |
 | `JACKET_TEST_BACKEND` | Starts every `jaic` the `jaic-cli` tests run with `-unoptimized_backend NAME`: NAME writes the unoptimized builds whose test names no `-backend`, and optimized ones stay with LLVM. `jaic` itself never reads it. The `direct-default` CI job sets `direct`. | unset: each build uses the backend `jaic` chooses | tests |
+| `JACKET_TEST_BINDGEN` | A compiled `jaibindgen` (`tools/bindings/generator/jaibindgen.jai`) for the test that fetches, generates and compiles a recipe's library. | unset: the end-to-end recipe test is not run | tests |
 | `JACKET_TEST_CHANGED` | A JSON list of changed paths for the CI test-selection helper (`tools/ci/select_tests.py`); narrows stdlib tests before partitioning. | unset: the full test catalogue | tests |
-| `JACKET_TEST_CODEGEN_UNITS` | Passes `-codegen_units N` to the native build tests, to run them split into several modules. | unset | tests |
+| `JACKET_TEST_CODEGEN_UNITS` | Runs the native build tests with the builds LLVM writes divided into N modules. | unset | tests |
+| `JACKET_TEST_REQUIRE_DATABASE` | When set, a Postgres test fails instead of skipping when `JACKET_DATABASE_URL` is unset or empty. Only the CI job that starts a database sets it. | unset: a Postgres test without `JACKET_DATABASE_URL` skips | tests |
 | `JACKET_TEST_REQUIRE_DEBUGGERS` | When set, the debugger visualizer tests fail instead of skipping when `lldb`, `gdb` or `cdb` is missing or cannot run a program. The CI legs that install the debuggers set it. | unset: a visualizer test whose debugger is missing skips | tests |
 | `JACKET_TEST_REQUIRE_TOOLS` | When set, a Rust test whose external tool (a linker, `llvm-pdbutil`, a cross compiler) is missing fails instead of skipping. CI sets it. | unset: a test whose tool is missing skips | tests |
 | `JACKET_TEST_RUNNER` | Set by `jacket test --runner`: the runner's words, one per line. A test that starts its own executable puts them before it. Not set for a runner whose words hold `{exe}` or `{args}`. | unset: programs start directly | jacket |
@@ -731,8 +756,10 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JAIC_KEEP_TEST_TMP` | When set, test scratch directories are kept after the test. | unset: scratch directories are removed | tests |
 | `JAIC_PRELUDE_TEST_CHILD` | Marks the child process of the prelude-selection tests, which run themselves again with `JAIC_PRELUDE` set. | unset | tests |
 | `JAIC_REPLACE_BENCH` | A program's entry file; the ignored test `ide_facts_golden::replace_body_latency` times an editor check of it, then replacing each body of its folder in turn. | unset: the measurement skips | tests |
+| `JAIC_TEST_BINARIES_BUILT` | Set by `tools/dev/dev.py test` when it runs the whole workspace, so that tests use the binaries that run built instead of replacing them while other tests start them. | unset: a test that needs a binary of the workspace builds it | tests |
 | `JAIC_TEST_FONT_PATH` | A font file for stdlib tests that render text; without it they fail, unless they declare `optional(JAIC_TEST_FONT_PATH)`, which skips them. | unset | jacket |
 | `JAIC_TEST_LIBRARY_MARKER` | A file the native-link test's library writes to, to show it was loaded. | unset | tests |
+| `JAIC_TEST_STOP_WITH_PARENT_HELPER` | Makes a `jaic-toolchain` test run as the program that starts a child and is then killed. | unset | tests |
 | `JAIC_TEST_TMPDIR` | Where test scratch directories are made. | the system temporary directory | tests |
 | `JAIC_WASM_TEST` | A value the WebAssembly test passes to the program, which prints it back. | unset | tests |
 | `JAILSP_ENFORCE_SCALE_BUDGET` | `1`: the language server scale test fails, instead of skipping, when its upstream corpus is not fetched. | unset: a missing corpus skips the test | tests |
@@ -742,6 +769,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JAI_DIFF_STEPS` | How many random edits each seed of the language server differential test makes. | 6 | tests |
 | `JAI_FUZZ_VERBOSE` | When set, the fuzz harness prints each input it checks. | unset | fuzzing |
 | `JAI_IDE_AUDIT_REVISION` | Read at build time: the revision the language server coverage audit stamps into its report. | unset | tests |
+| `JAI_UI_REPORT` | A file a program built with `Extensions/UI` writes its clickable and focusable widgets to, each time it settles; `tools/gui_smoke` reads it. | unset: no report | UI programs |
 | `TYPING_FUZZ_DUMP` | A directory the typing-session rig writes the failing document to. | unset | tests |
 
 #### Standard variables
@@ -752,6 +780,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `CC` | The C compiler the native tests build their helper libraries with. | `cc` | tests |
 | `CI` | Set by CI services: the build status lines are plain, no update notice is shown, and a missing test tool fails instead of skipping. | unset | jaic, jacket, jailsp, tests |
 | `CLICOLOR_FORCE` | The same as `FORCE_COLOR`. | unset | jaic, jailint |
+| `CMAKE_GENERATOR` | The build system CMake writes, for a library `jacket dep sync` builds with it. | CMake's own choice | jacket |
 | `COLUMNS` | The width the live status line is fitted to. | the terminal's width | jaic |
 | `ConEmuANSI` | `ON` marks a Windows console that takes ANSI control codes. | unset | jaic, jacket, jailint |
 | `DEVELOPER_DIR` | The Xcode installation whose SDK and libclang jaic uses. | `xcode-select -p` | jaic |
@@ -771,7 +800,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `LLVM_PREFIX` | The LLVM install to use when the `llvm-sys` variable above is unset. CI sets both. A folder with no `bin/` is an error. | `llvm-config --prefix`, then Homebrew's `llvm@<major>` or `/usr/lib/llvm-<major>` | jaic, jacket |
 | `LLVM_SYS_231_PREFIX` | The LLVM install jaic is built against; its `bin/` supplies `clang`, `wasm-ld` and the LLVM tools. The name carries the LLVM version (`LLVM_SYS_<major><minor>_PREFIX`). A folder with no `bin/` is an error. | unset | jaic, jacket |
 | `LOCALAPPDATA` | The Windows user cache root; jacket caches its compiled documentation theme here. | unset | jacket |
-| `MACOSX_DEPLOYMENT_TARGET` | The macOS version native output targets, and the minimum version jaic passes `ld`. | the SDK's | jaic |
+| `MACOSX_DEPLOYMENT_TARGET` | The macOS version native output targets, and the minimum version jaic passes `ld`. `jacket` builds recipes for it. | the SDK's | jaic, jacket |
 | `NO_COLOR` | Any value turns colour off. | unset | jaic, jacket, jailint |
 | `PATH` | Where tools such as the linker, `clang` and `wasm-ld` are searched for. | the process's | jaic, jacket, jailsp, tests |
 | `PATHEXT` | The executable extensions tried when a test looks a tool up on Windows. | the Windows default | tests |

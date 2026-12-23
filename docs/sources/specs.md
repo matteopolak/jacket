@@ -8,6 +8,18 @@ android.R.style, Android Open Source Project
 
 https://developer.android.com/reference/android/R.style
 
+## spec-apple-metal
+
+Metal, Apple
+
+https://developer.apple.com/documentation/metal
+
+## spec-apple-quartzcore
+
+Quartz Core, Apple
+
+https://developer.apple.com/documentation/quartzcore
+
 ## spec-dwarfstd-dwarf5
 
 DWARF Debugging Information Format, Version 5, DWARF Debugging Information Format Committee
@@ -116,14 +128,56 @@ x64 exception handling, Microsoft
 
 https://learn.microsoft.com/en-us/cpp/build/exception-handling-x64
 
+## spec-opengroup-posix-accept
+
+accept, The Open Group, POSIX.1
+
+https://pubs.opengroup.org/onlinepubs/9699919799/functions/accept.html
+
 ## spec-opengroup-posix-signal-h
 
 signal.h, The Open Group, POSIX.1
 
 https://pubs.opengroup.org/onlinepubs/9699919799/basedefs/signal.h.html
 
+## spec-opengroup-posix-socket
+
+socket, The Open Group, POSIX.1
+
+https://pubs.opengroup.org/onlinepubs/9699919799/functions/socket.html
+
+## spec-opengroup-posix-socketpair
+
+socketpair, The Open Group, POSIX.1
+
+https://pubs.opengroup.org/onlinepubs/9699919799/functions/socketpair.html
+
+## spec-sdl-sdl2-thread-h
+
+SDL_thread.h, SDL, SDL 2
+
+https://github.com/libsdl-org/SDL/blob/release-2.32.10/include/SDL_thread.h
+
 ## spec-sysv-gabi-elf
 
 System V Application Binary Interface: ELF, SCO, System V ABI
 
 https://www.sco.com/developers/gabi/latest/contents.html
+
+## spec-amd64-apm
+
+AMD64 Architecture Programmer's Manual, volumes 3 to 5, AMD
+
+https://docs.amd.com/v/u/en-US/40332
+
+## spec-intel-sdm
+
+Intel 64 and IA-32 Architectures Software Developer's Manual, volume 2, Intel
+
+https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html
+
+## spec-arm-arm
+
+Arm Architecture Reference Manual for A-profile architecture, Arm
+
+https://developer.arm.com/documentation/ddi0487/latest

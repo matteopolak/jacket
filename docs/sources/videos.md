@@ -218,6 +218,15 @@ https://www.youtube.com/watch?v=TH9VCN6UkyQ
 Date: 2014-09-19
 Author: Jonathan Blow
 
+## jblow-2014-09-26-programming-language-games-talk-2
+
+A Programming Language for Games, talk #2
+
+https://www.youtube.com/watch?v=5Nc68IdNKdg
+
+Date: 2014-09-26
+Author: Jonathan Blow
+
 ## jblow-2014-10-31-demo-base-language-compile-time-execution
 
 Demo: Base language, compile-time execution
@@ -713,6 +722,15 @@ https://www.youtube.com/watch?v=Z0tsNFZLxSU
 Date: 2017-05-25
 Author: Jonathan Blow
 
+## jblow-2017-05-25-q-relative-pointers
+
+Q&A: Relative Pointers
+
+https://www.youtube.com/watch?v=GQj8fzxpdrk
+
+Date: 2017-05-25
+Author: Jonathan Blow
+
 ## jblow-2017-05-27-demo-switch-location
 
 Demo: Switch, For, Location
@@ -979,6 +997,24 @@ Author: Jonathan Blow
 Compiler Debugging and Simplification (nov 27 a)
 
 https://www.youtube.com/watch?v=1zplFfXvHx4
+
+Date: 2017-12-20
+Author: Jonathan Blow
+
+## jblow-2017-12-20-compiler-debugging-simplification-nov-27-b
+
+Compiler Debugging and Simplification (nov 27 b)
+
+https://www.youtube.com/watch?v=3XyeMB_FE6g
+
+Date: 2017-12-20
+Author: Jonathan Blow
+
+## jblow-2017-12-20-compiler-debugging-simplification-nov-27-c
+
+Compiler Debugging and Simplification (nov 27 c)
+
+https://www.youtube.com/watch?v=tIoiTbYGzA0
 
 Date: 2017-12-20
 Author: Jonathan Blow
@@ -1701,6 +1737,15 @@ Jonathan Blow on Solving Dependency Hell and Memory Management in Jai
 https://www.youtube.com/watch?v=ccV9aae8DIc
 
 Date: 2026-09-10
+Author: Jonathan Blow Clips
+
+## jblow-clips-2026-09-15-jonathan-blow-jai-release-plans-compile
+
+Jonathan Blow on Jai Release Plans and Compile-Time Code Rewriting
+
+https://www.youtube.com/watch?v=0nwZ2jdFrMg
+
+Date: 2026-09-15
 Author: Jonathan Blow Clips
 
 ## jblow-clips-2026-09-17-jonathan-blow-running-code-compile-time
@@ -6176,6 +6221,15 @@ https://www.youtube.com/watch?v=gOza1FoTMqo
 Date: 2026-04-24
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2026-05-25-compilerrrrrrr
+
+Compilerrrrrrr
+
+https://www.youtube.com/watch?v=UyMK3rFogdw
+
+Date: 2026-05-25
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2026-06-15-game-graphics
 
 Game Graphics
@@ -6930,6 +6984,15 @@ Esoteric Language Development (Tula Ep.02)
 https://www.youtube.com/watch?v=YVzgxRZkbco
 
 Date: 2024-04-20
+Author: Tsoding Daily
+
+## tsoding-daily-2024-05-22-this-better-than-templeos
+
+This is better than TempleOS
+
+https://www.youtube.com/watch?v=1PMf3FrFGD4
+
+Date: 2024-05-22
 Author: Tsoding Daily
 
 ## tsoding-daily-2024-07-16-coding-army-bots

@@ -38,6 +38,18 @@ https://github.com/52gearsent-svg/focus
 
 Commit: 05db964d1e1ab0e5f6a41a5bd285b6ef5d83becc
 
+## 52hells/d3d12-preview-jai
+
+https://github.com/52hells/d3d12-preview-jai
+
+Commit: d8968cdae7af3ef656af0a6870dc6f01468a2ec3
+
+## 52hells/volk-jai
+
+https://github.com/52hells/volk-jai
+
+Commit: 4302fbcf70f78f5148e5850b0c136b2cd10d5e15
+
 ## 666rayen999/optimized_plugin
 
 https://github.com/666rayen999/optimized_plugin
@@ -409,12 +421,6 @@ Commit: c118997364125672154d5411f58042c91ef5c5b7
 https://github.com/colinbellino/sokol-jai
 
 Commit: 4c7d7c8a5a9e4c49618a915c1b89da5c46cc1baf
-
-## commrade-goad/jai-wasm-dom
-
-https://github.com/commrade-goad/jai-wasm-dom
-
-Commit: d8bb82d897b1e165fab58a8c6912c6025dac804d
 
 ## constantitus/jai_modules
 
@@ -1106,6 +1112,12 @@ https://github.com/isomorphic-tech/fuzzy-match-jai
 
 Commit: e3ac7771348d6d7c2f3308e064535a8b374d9d68
 
+## isomorphic-tech/jai-imgui
+
+https://github.com/isomorphic-tech/jai-imgui
+
+Commit: fe60631ef3875b3aa1ef4e330912dd65855ca3c5
+
 ## isomorphic-tech/jai-sqlite
 
 https://github.com/isomorphic-tech/jai-sqlite
@@ -1628,6 +1640,12 @@ https://github.com/lungsin/we-have-splitwise-at-home
 
 Commit: f9f7fe535e2d9bd07ef144ddfda70ca78a7b75cd
 
+## maladroitthief/advent-of-code
+
+https://github.com/maladroitthief/advent-of-code
+
+Commit: 8c4dd822d96d1b837bd3a4a9acabea772f6deb5c
+
 ## mano-liaoyan/jai
 
 https://github.com/mano-liaoyan/jai
@@ -1717,12 +1735,6 @@ Commit: 94e3d7399fabe9708220e98b9864d66573be662e
 https://github.com/mimhufford/v4l2
 
 Commit: 06914e9f309a821963ea547103a6d5b227c353d7
-
-## mintoya/open-jai
-
-https://github.com/mintoya/open-jai
-
-Commit: fc55e9c9b71e8245727cd61f1bfd97a07caa72a9
 
 ## mohankumargupta/shortcuts
 
@@ -1867,12 +1879,6 @@ Commit: 1e230911b34ea0b2a12590ea5ebcaf1a0dc4c86a
 https://github.com/ntaulbut/npp_jai_completion
 
 Commit: 34350556f883eb95d0d5c8d87bd0956f1f9b8e4d
-
-## nulldonut/mewip
-
-https://github.com/nulldonut/mewip
-
-Commit: 4abc12eff71a85fb879a920c240202e907d6285b
 
 ## nulldonut/tm
 
@@ -2089,6 +2095,12 @@ Commit: cf432e95962b946c80a9e6fdea6dba307dc757c9
 https://github.com/quattromusic/6502-simulator
 
 Commit: 1366abb87b3196cd1dceaf22d6cf96e2707f644f
+
+## ragnarlodbrok1992/isometric-fantasy-economic
+
+https://github.com/ragnarlodbrok1992/isometric-fantasy-economic
+
+Commit: f74e6aa419b9445a4a268d650ab6b3bccb0e6f8c
 
 ## rainbowism/simple_framework
 
@@ -2785,6 +2797,12 @@ Commit: 25d6e59fee19a84af200ad3a5aa957361719cb21
 https://github.com/yasinkaraaslan/gaco
 
 Commit: 97cb2f6602e20a1122dd91b550ab51eae3a075a5
+
+## yasinkaraaslan/sdk.jai
+
+https://github.com/yasinkaraaslan/sdk.jai
+
+Commit: e881474e858358808f52151d38b10206ad8dd034
 
 ## ys-raptor/stratum
 

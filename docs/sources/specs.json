@@ -139,5 +139,20 @@
   "root": "sdk",
   "file": "usr/include/sys/_types/_off_t.h",
   "modules": ["POSIX"]
+ },
+ "spec-apple-metal": {
+  "title": "Metal",
+  "publisher": "Apple",
+  "url": "https://developer.apple.com/documentation/metal"
+ },
+ "spec-apple-quartzcore": {
+  "title": "Quartz Core",
+  "publisher": "Apple",
+  "url": "https://developer.apple.com/documentation/quartzcore"
+ },
+ "spec-sdl-sdl2-thread-h": {
+  "title": "SDL_thread.h",
+  "publisher": "SDL, SDL 2",
+  "url": "https://github.com/libsdl-org/SDL/blob/release-2.32.10/include/SDL_thread.h"
  }
 }

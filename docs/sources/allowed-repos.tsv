@@ -1,0 +1,4 @@
+# Repositories that name `jaic` and are still sources: `owner/repo<TAB>reason` (tools/sources/exclusions.py).
+# An entry overrides the word match only; an excluded owner or a `jacket.toml` still excludes the repository.
+onelivesleft/jai-cookbook	last pushed in 2022, before jacket existed; the word means something else there
+ostef/old-modules	last pushed in 2022, before jacket existed; the word means something else there
