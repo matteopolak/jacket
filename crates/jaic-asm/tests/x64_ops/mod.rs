@@ -4,7 +4,8 @@
 
 use jaic_asm::Prec;
 use jaic_asm::x64::{
-    Alu, Base, Cond, Emit, FArith, Fence, Gpr, Mem, Prefetch, Scale, ShaOp, Shift, Size, Xmm,
+    Alu, Base, Cond, Emit, ExtOp, FArith, Fence, Gpr, Mem, Packed, PackedImm, PackedShift,
+    Prefetch, Scale, Shift, Size, Xmm,
 };
 use jaic_object::{RelocKind, SymId};
 
@@ -118,18 +119,96 @@ fn farith(s: &str) -> FArith {
     }
 }
 
-fn sha_op(s: &str) -> ShaOp {
+fn ext_op(s: &str) -> ExtOp {
+    use ExtOp as E;
+
     match s {
-        "Sha1Nexte" => ShaOp::Sha1Nexte,
-        "Sha1Msg1" => ShaOp::Sha1Msg1,
-        "Sha1Msg2" => ShaOp::Sha1Msg2,
-        "Sha256Rnds2" => ShaOp::Sha256Rnds2,
-        "Sha256Msg1" => ShaOp::Sha256Msg1,
-        "Sha256Msg2" => ShaOp::Sha256Msg2,
-        _ => match s.strip_prefix("Sha1Rnds4:") {
-            Some(n) => ShaOp::Sha1Rnds4(n.parse().unwrap()),
-            None => panic!("sha operation {s}"),
-        },
+        "Popcnt" => E::Popcnt,
+        "Lzcnt" => E::Lzcnt,
+        "Tzcnt" => E::Tzcnt,
+        "Blsr" => E::Blsr,
+        "Blsi" => E::Blsi,
+        "Blsmsk" => E::Blsmsk,
+        "Andn" => E::Andn,
+        "Bextr" => E::Bextr,
+        "Bzhi" => E::Bzhi,
+        "Pdep" => E::Pdep,
+        "Pext" => E::Pext,
+        "Shlx" => E::Shlx,
+        "Shrx" => E::Shrx,
+        "Sarx" => E::Sarx,
+        "Mulx" => E::Mulx,
+        "Crc32" => E::Crc32,
+        "Adcx" => E::Adcx,
+        "Adox" => E::Adox,
+        "MovbeLoad" => E::MovbeLoad,
+        "MovbeStore" => E::MovbeStore,
+        "Aesenc" => E::Aesenc,
+        "Aesenclast" => E::Aesenclast,
+        "Aesdec" => E::Aesdec,
+        "Aesdeclast" => E::Aesdeclast,
+        "Aesimc" => E::Aesimc,
+        _ => {
+            let (name, imm) = s
+                .split_once(':')
+                .unwrap_or_else(|| panic!("ext operation {s}"));
+            let imm = imm.parse().unwrap();
+
+            match name {
+                "Rorx" => E::Rorx(imm),
+                "Aeskeygenassist" => E::Aeskeygenassist(imm),
+                "Pclmulqdq" => E::Pclmulqdq(imm),
+                _ => panic!("ext operation {s}"),
+            }
+        }
+    }
+}
+
+fn packed_op(name: &str) -> Packed {
+    match name {
+        "Movdqa" => Packed::Movdqa,
+        "Paddb" => Packed::Paddb,
+        "Paddw" => Packed::Paddw,
+        "Paddd" => Packed::Paddd,
+        "Paddq" => Packed::Paddq,
+        "Psubb" => Packed::Psubb,
+        "Psubw" => Packed::Psubw,
+        "Psubd" => Packed::Psubd,
+        "Psubq" => Packed::Psubq,
+        "Pmullw" => Packed::Pmullw,
+        "Pmuludq" => Packed::Pmuludq,
+        "Pand" => Packed::Pand,
+        "Pandn" => Packed::Pandn,
+        "Por" => Packed::Por,
+        "Pxor" => Packed::Pxor,
+        "Pcmpeqb" => Packed::Pcmpeqb,
+        "Pcmpeqw" => Packed::Pcmpeqw,
+        "Pcmpeqd" => Packed::Pcmpeqd,
+        "Pcmpgtb" => Packed::Pcmpgtb,
+        "Pcmpgtw" => Packed::Pcmpgtw,
+        "Pcmpgtd" => Packed::Pcmpgtd,
+        "Pminub" => Packed::Pminub,
+        "Pmaxub" => Packed::Pmaxub,
+        "Pminsw" => Packed::Pminsw,
+        "Pmaxsw" => Packed::Pmaxsw,
+        "Punpcklbw" => Packed::Punpcklbw,
+        "Punpcklwd" => Packed::Punpcklwd,
+        "Punpckldq" => Packed::Punpckldq,
+        "Punpcklqdq" => Packed::Punpcklqdq,
+        "Punpckhbw" => Packed::Punpckhbw,
+        "Packuswb" => Packed::Packuswb,
+        "Paddusb" => Packed::Paddusb,
+        "Addps" => Packed::Addps,
+        "Addpd" => Packed::Addpd,
+        "Subps" => Packed::Subps,
+        "Subpd" => Packed::Subpd,
+        "Mulps" => Packed::Mulps,
+        "Mulpd" => Packed::Mulpd,
+        "Minps" => Packed::Minps,
+        "Minpd" => Packed::Minpd,
+        "Maxps" => Packed::Maxps,
+        "Maxpd" => Packed::Maxpd,
+        other => panic!("unknown packed operation {other}"),
     }
 }
 
@@ -193,7 +272,7 @@ fn pad<E: Emit>(e: &mut E, n: u32) {
         e.nop(15);
     }
 
-    if n % 15 != 0 {
+    if !n.is_multiple_of(15) {
         e.nop((n % 15) as u8);
     }
 }
@@ -339,7 +418,61 @@ pub(crate) fn run<E: Emit>(e: &mut E, call: &str) {
         "rdrand" => e.rdrand(size(a[0]), gpr(a[1])),
         "rdseed" => e.rdseed(size(a[0]), gpr(a[1])),
         "syscall" => e.syscall(),
-        "sha" => e.sha(sha_op(a[0]), xmm(a[1]), xmm(a[2])),
+        "packed" => e.packed(packed_op(a[0]), xmm(a[1]), xmm(a[2])),
+        "ypacked" => e.ypacked(packed_op(a[0]), xmm(a[1]), xmm(a[2])),
+        "ypacked_imm" => {
+            let op = match a[0] {
+                "Pshufd" => PackedImm::Pshufd,
+                "Cmpps" => PackedImm::Cmpps,
+                _ => PackedImm::Cmppd,
+            };
+
+            e.ypacked_imm(op, xmm(a[1]), xmm(a[2]), a[3].parse().unwrap());
+        }
+        "ypacked_shift" => {
+            let op = match a[0] {
+                "Psllw" => PackedShift::Psllw,
+                "Psrlw" => PackedShift::Psrlw,
+                "Psllq" => PackedShift::Psllq,
+                _ => PackedShift::Psrlq,
+            };
+
+            e.ypacked_shift(op, xmm(a[1]), a[2].parse().unwrap());
+        }
+        "ymovdqu_rm" => e.ymovdqu_rm(xmm(a[0]), &mem(a[1])),
+        "ymovdqu_mr" => e.ymovdqu_mr(&mem(a[0]), xmm(a[1])),
+        "ybroadcast" => e.ybroadcast(size(a[0]), xmm(a[1]), xmm(a[2])),
+        "ybroadcast16" => e.ybroadcast16(xmm(a[0]), &mem(a[1])),
+        "yshufb" => e.yshufb(xmm(a[0]), xmm(a[1])),
+        "ypmovmskb" => e.ypmovmskb(gpr(a[0]), xmm(a[1])),
+        "vmov_from_gpr" => e.vmov_from_gpr(size(a[0]), xmm(a[1]), gpr(a[2])),
+        "vzeroupper" => e.vzeroupper(),
+        "packed_imm" => {
+            let op = match a[0] {
+                "Pshufd" => PackedImm::Pshufd,
+                "Cmpps" => PackedImm::Cmpps,
+                _ => PackedImm::Cmppd,
+            };
+
+            e.packed_imm(op, xmm(a[1]), xmm(a[2]), a[3].parse().unwrap());
+        }
+        "packed_shift" => {
+            let op = match a[0] {
+                "Psllw" => PackedShift::Psllw,
+                "Psrlw" => PackedShift::Psrlw,
+                "Psllq" => PackedShift::Psllq,
+                _ => PackedShift::Psrlq,
+            };
+
+            e.packed_shift(op, xmm(a[1]), a[2].parse().unwrap());
+        }
+        "ext" => e.ext(
+            ext_op(a[0]),
+            size(a[1]),
+            gpr(a[2]).0,
+            gpr(a[3]).0,
+            gpr(a[4]).0,
+        ),
         _ => panic!("unknown method in {call}"),
     }
 

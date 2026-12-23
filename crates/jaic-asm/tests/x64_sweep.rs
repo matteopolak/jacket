@@ -100,23 +100,55 @@ const COND: &[&str] = &[
 
 const PREC: &[&str] = &["F32", "F64"];
 
-const SHA: &[&str] = &[
-    "Sha1Nexte",
-    "Sha1Msg1",
-    "Sha1Msg2",
-    "Sha256Rnds2",
-    "Sha256Msg1",
-    "Sha256Msg2",
-    "Sha1Rnds4:0",
-    "Sha1Rnds4:1",
-    "Sha1Rnds4:2",
-    "Sha1Rnds4:3",
+const PACKED: &[&str] = &[
+    "Movdqa",
+    "Paddb",
+    "Paddw",
+    "Paddd",
+    "Paddq",
+    "Psubb",
+    "Psubw",
+    "Psubd",
+    "Psubq",
+    "Pmullw",
+    "Pmuludq",
+    "Pand",
+    "Pandn",
+    "Por",
+    "Pxor",
+    "Pcmpeqb",
+    "Pcmpeqw",
+    "Pcmpeqd",
+    "Pcmpgtb",
+    "Pcmpgtw",
+    "Pcmpgtd",
+    "Pminub",
+    "Pmaxub",
+    "Pminsw",
+    "Pmaxsw",
+    "Punpcklbw",
+    "Punpcklwd",
+    "Punpckldq",
+    "Punpcklqdq",
+    "Punpckhbw",
+    "Packuswb",
+    "Addps",
+    "Addpd",
+    "Subps",
+    "Subpd",
+    "Mulps",
+    "Mulpd",
+    "Minps",
+    "Minpd",
+    "Maxps",
+    "Maxpd",
 ];
 
 /// Operand kinds of a method, as a signature: `S` size, `W` size of two bytes or more, `D` size
 /// of four or eight, `r` general register, `x` xmm register, `m` memory, `i` immediate for the
 /// last size, `A` alu operation, `L` lockable alu operation, `H` shift, `C` condition, `P`
-/// precision, `c` shift count, `O` sha operation.
+/// precision, `c` shift count, `K` packed operation, `I` packed operation with
+/// an immediate, `u` that immediate, `T` packed shift.
 const METHODS: &[(&str, &str)] = &[
     ("mov_rr", "S r r"),
     ("mov_rm", "S r m"),
@@ -170,6 +202,9 @@ const METHODS: &[(&str, &str)] = &[
     ("movdqu_rm", "x m"),
     ("movdqu_mr", "m x"),
     ("pmovmskb", "r x"),
+    ("packed", "K x x"),
+    ("packed_imm", "I x x u"),
+    ("packed_shift", "T x c"),
     ("lock_cmpxchg", "S m r"),
     ("xchg_mr", "S m r"),
     ("lock_xadd", "S m r"),
@@ -184,7 +219,6 @@ const METHODS: &[(&str, &str)] = &[
     ("rdrand", "W r"),
     ("rdseed", "W r"),
     ("syscall", ""),
-    ("sha", "O x x"),
 ];
 
 /// A random call: one of `METHODS`, a few methods of other shapes, with random operands.
@@ -273,7 +307,21 @@ fn call(rng: &mut Rng) -> String {
                     "C" => rng.pick(COND).to_string(),
                     "P" => rng.pick(PREC).to_string(),
                     "c" => [1, 2, 3, 7, 31, 63, 64, 255][rng.below(8)].to_string(),
-                    "O" => rng.pick(SHA).to_string(),
+                    "K" => rng.pick(PACKED).to_string(),
+                    "I" => {
+                        size = rng.pick(&["Pshufd", "Cmpps", "Cmppd"]);
+                        size.to_string()
+                    }
+                    "u" => {
+                        let limit = if size == "Pshufd" {
+                            256
+                        } else {
+                            8
+                        };
+
+                        rng.below(limit).to_string()
+                    }
+                    "T" => rng.pick(&["Psllw", "Psrlw", "Psllq", "Psrlq"]).to_string(),
                     _ => unreachable!(),
                 });
             }

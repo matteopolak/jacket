@@ -5,9 +5,13 @@ use jaic_object::SymId;
 use crate::{Label, Prec};
 
 mod asm;
+pub mod block;
+mod neon;
+pub mod table;
 mod text;
 
 pub use asm::Asm;
+pub use neon::Neon;
 pub use text::Text;
 
 /// A general register: 0 to 30 are `x0` to `x30`; 31 is the stack pointer or the zero register,
@@ -220,25 +224,6 @@ pub enum Barrier {
     IshLd,
     /// `ishst`: stores.
     IshSt,
-}
-
-/// An Arm SHA instruction on `v` registers; operand shapes follow the Arm ARM.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum ShaOp {
-    Sha1c,
-    Sha1p,
-    Sha1m,
-    Sha1h,
-    Sha1su0,
-    Sha1su1,
-    Sha256h,
-    Sha256h2,
-    Sha256su0,
-    Sha256su1,
-    Sha512h,
-    Sha512h2,
-    Sha512su0,
-    Sha512su1,
 }
 
 /// Whether `imm` is a 12-bit `add`/`sub` immediate, optionally shifted left by 12, and which.
@@ -646,6 +631,10 @@ pub trait Emit: crate::Code {
     fn mrs_cntvct(&mut self, dst: Gpr);
 
     fn brk(&mut self, imm: u16);
+
+    /// Instructions already encoded, placed as they are (an `#asm ARM64` block).
+    fn verbatim(&mut self, words: &[u32]);
+
     fn nop(&mut self);
 
     /// `cnt v.8b`, then `addv b, v.8b`: a population count of a 64-bit value moved into `src`.
@@ -653,8 +642,30 @@ pub trait Emit: crate::Code {
 
     fn addv_8b(&mut self, dst: Fpr, src: Fpr);
 
-    /// `dst`, `a`, `b` as the instruction's `Vd`, `Vn`, `Vm`.
-    fn sha(&mut self, op: ShaOp, dst: Fpr, a: Fpr, b: Fpr);
+    // vectors: all 128 bits, in lanes of 1, 2, 4 or 8 bytes
+    /// `dst = a op b` on lanes of `lane` bytes; see [`Neon`] for the sizes each operation takes.
+    fn neon(&mut self, op: Neon, lane: u8, dst: Fpr, a: Fpr, b: Fpr);
+
+    /// `not dst.16b, src.16b`.
+    fn neon_not(&mut self, dst: Fpr, src: Fpr);
+
+    /// The low `lane` bytes of `src` in every lane.
+    fn neon_dup(&mut self, lane: u8, dst: Fpr, src: Gpr);
+
+    /// Lane 0 of `src`, of 4 or 8 bytes, in every lane.
+    fn neon_dup_lane(&mut self, lane: u8, dst: Fpr, src: Fpr);
+
+    /// 64-bit lane `index` (0 or 1) of `src`.
+    fn neon_umov_d(&mut self, dst: Gpr, src: Fpr, index: u8);
+
+    /// Sets 64-bit lane `index` of `dst`, keeping the other.
+    fn neon_ins_d(&mut self, dst: Fpr, index: u8, src: Gpr);
+
+    /// `dst[i] = indices[i] < 16 ? table[indices[i]] : 0`, on 16 bytes.
+    fn neon_tbl(&mut self, dst: Fpr, table: Fpr, indices: Fpr);
+
+    /// Each byte of `src` shifted right by 7 with its sign: all ones or zeros.
+    fn neon_sign_bytes(&mut self, dst: Fpr, src: Fpr);
 }
 
 #[cfg(test)]

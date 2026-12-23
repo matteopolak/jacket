@@ -4,7 +4,7 @@
 #![allow(clippy::too_many_lines, reason = "one arm per Emit method")]
 
 use jaic_asm::a64::{
-    AddSub, Barrier, Cond, Emit, Extend, FArith, Fpr, Gpr, Logic, Mem, Rint, ShaOp, ShiftOp, Size,
+    AddSub, Barrier, Cond, Emit, Extend, FArith, Fpr, Gpr, Logic, Mem, Neon, Rint, ShiftOp, Size,
     Text, Width,
 };
 use jaic_asm::{Code, Label, Prec, Product};
@@ -87,7 +87,40 @@ pub(crate) const METHODS: &[&str] = &[
     "nop",
     "cnt_8b",
     "addv_8b",
-    "sha",
+    "neon",
+    "neon_not",
+    "neon_dup",
+    "neon_dup_lane",
+    "neon_umov_d",
+    "neon_ins_d",
+    "neon_tbl",
+    "neon_sign_bytes",
+];
+
+const NEON: [Neon; 23] = [
+    Neon::Add,
+    Neon::Sub,
+    Neon::Mul,
+    Neon::SMin,
+    Neon::UMin,
+    Neon::SMax,
+    Neon::UMax,
+    Neon::CmEq,
+    Neon::CmGt,
+    Neon::CmGe,
+    Neon::CmHi,
+    Neon::CmHs,
+    Neon::And,
+    Neon::Orr,
+    Neon::Eor,
+    Neon::Bsl,
+    Neon::Addp,
+    Neon::FAdd,
+    Neon::FSub,
+    Neon::FMul,
+    Neon::FCmEq,
+    Neon::FCmGt,
+    Neon::FCmGe,
 ];
 
 const CONDS: [Cond; 16] = [
@@ -730,16 +763,60 @@ pub(crate) fn replay<E: Emit>(e: &mut E, call: &str) {
 
             e.cnt_8b(d, x);
         }
+        "neon" => {
+            let name = a.next();
+            let op = *NEON
+                .iter()
+                .find(|op| format!("{op:?}") == name)
+                .expect("a vector operation");
+            let lane = a.int() as u8;
+            let (d, x, y) = (a.fpr(), a.fpr(), a.fpr());
+
+            e.neon(op, lane, d, x, y);
+        }
+        "neon_not" => {
+            let (d, x) = (a.fpr(), a.fpr());
+
+            e.neon_not(d, x);
+        }
+        "neon_dup" => {
+            let lane = a.int() as u8;
+            let d = a.fpr();
+
+            e.neon_dup(lane, d, a.gpr());
+        }
+        "neon_dup_lane" => {
+            let lane = a.int() as u8;
+            let (d, x) = (a.fpr(), a.fpr());
+
+            e.neon_dup_lane(lane, d, x);
+        }
+        "neon_umov_d" => {
+            let d = a.gpr();
+            let x = a.fpr();
+
+            e.neon_umov_d(d, x, a.int() as u8);
+        }
+        "neon_ins_d" => {
+            let d = a.fpr();
+            let index = a.int() as u8;
+
+            e.neon_ins_d(d, index, a.gpr());
+        }
+        "neon_tbl" => {
+            let (d, t, i) = (a.fpr(), a.fpr(), a.fpr());
+
+            e.neon_tbl(d, t, i);
+        }
+        "neon_sign_bytes" => {
+            let (d, x) = (a.fpr(), a.fpr());
+
+            e.neon_sign_bytes(d, x);
+        }
         "addv_8b" => {
             let (d, x) = (a.fpr(), a.fpr());
 
             e.addv_8b(d, x);
-        }
-        "sha" => {
-            let o = sha_op(a.word());
-            let (d, x, y) = (a.fpr(), a.fpr(), a.fpr());
-
-            e.sha(o, d, x, y);
         }
         other => panic!("{call}: unknown method {other:?}"),
     }
@@ -756,26 +833,6 @@ fn logic(name: &str) -> Logic {
         "Eon" => Logic::Eon,
         "Bics" => Logic::Bics,
         other => panic!("logic operation {other:?}"),
-    }
-}
-
-fn sha_op(name: &str) -> ShaOp {
-    match name {
-        "Sha1c" => ShaOp::Sha1c,
-        "Sha1p" => ShaOp::Sha1p,
-        "Sha1m" => ShaOp::Sha1m,
-        "Sha1h" => ShaOp::Sha1h,
-        "Sha1su0" => ShaOp::Sha1su0,
-        "Sha1su1" => ShaOp::Sha1su1,
-        "Sha256h" => ShaOp::Sha256h,
-        "Sha256h2" => ShaOp::Sha256h2,
-        "Sha256su0" => ShaOp::Sha256su0,
-        "Sha256su1" => ShaOp::Sha256su1,
-        "Sha512h" => ShaOp::Sha512h,
-        "Sha512h2" => ShaOp::Sha512h2,
-        "Sha512su0" => ShaOp::Sha512su0,
-        "Sha512su1" => ShaOp::Sha512su1,
-        other => panic!("sha operation {other:?}"),
     }
 }
 

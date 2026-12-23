@@ -3,7 +3,10 @@ use std::fmt::Write;
 
 use jaic_object::{RelocKind, SymId};
 
-use super::{Alu, Base, Cond, Emit, FArith, Fence, Gpr, Mem, Prefetch, ShaOp, Shift, Size, Xmm};
+use super::{
+    Alu, Base, Cond, Emit, ExtOp, FArith, Fence, Gpr, Mem, Packed, PackedImm, PackedShift,
+    Prefetch, Shift, Size, Xmm,
+};
 use crate::{AsmError, Code, Label, Prec, Product};
 
 const R64: [&str; 16] = [
@@ -544,6 +547,14 @@ impl Emit for Text<'_> {
         self.line(format_args!("popq\t{}", reg(Size::B8, r)));
     }
 
+    fn verbatim(&mut self, bytes: &[u8]) {
+        for row in bytes.chunks(12) {
+            let row: Vec<String> = row.iter().map(|b| format!("0x{b:02x}")).collect();
+
+            self.line(format_args!(".byte\t{}", row.join(", ")));
+        }
+    }
+
     fn ud2(&mut self) {
         self.line(format_args!("ud2"));
     }
@@ -724,6 +735,149 @@ impl Emit for Text<'_> {
         ));
     }
 
+    fn ypacked(&mut self, op: Packed, dst: Xmm, src: Xmm) {
+        if op == Packed::Movdqa {
+            self.line(format_args!("vmovdqa\t%ymm{}, %ymm{}", src.0, dst.0));
+        } else {
+            // Assemblers swap the sources of a float `+` or `*` to reach the two-byte prefix.
+            let long = if op.keeps_order() && src.0 >= 8 && dst.0 < 8 {
+                "{vex3} "
+            } else {
+                ""
+            };
+
+            self.line(format_args!(
+                "{long}v{}\t%ymm{}, %ymm{}, %ymm{}",
+                op.name(),
+                src.0,
+                dst.0,
+                dst.0
+            ));
+        }
+    }
+
+    fn ypacked_imm(&mut self, op: PackedImm, dst: Xmm, src: Xmm, imm: u8) {
+        match op {
+            PackedImm::Pshufd => {
+                self.line(format_args!(
+                    "vpshufd\t${imm}, %ymm{}, %ymm{}",
+                    src.0, dst.0
+                ));
+            }
+            PackedImm::Cmpps | PackedImm::Cmppd => {
+                let name = if op == PackedImm::Cmpps {
+                    "vcmpps"
+                } else {
+                    "vcmppd"
+                };
+
+                self.line(format_args!(
+                    "{name}\t${imm}, %ymm{}, %ymm{}, %ymm{}",
+                    src.0, dst.0, dst.0
+                ));
+            }
+        }
+    }
+
+    fn ypacked_shift(&mut self, op: PackedShift, dst: Xmm, count: u8) {
+        let name = match op {
+            PackedShift::Psllw => "vpsllw",
+            PackedShift::Psrlw => "vpsrlw",
+            PackedShift::Psllq => "vpsllq",
+            PackedShift::Psrlq => "vpsrlq",
+        };
+
+        self.line(format_args!(
+            "{name}\t${count}, %ymm{}, %ymm{}",
+            dst.0, dst.0
+        ));
+    }
+
+    fn ymovdqu_rm(&mut self, dst: Xmm, src: &Mem) {
+        let src = self.mem(src);
+
+        self.line(format_args!("vmovdqu\t{src}, %ymm{}", dst.0));
+    }
+
+    fn ymovdqu_mr(&mut self, dst: &Mem, src: Xmm) {
+        let dst = self.mem(dst);
+
+        self.line(format_args!("vmovdqu\t%ymm{}, {dst}", src.0));
+    }
+
+    fn ybroadcast(&mut self, size: Size, dst: Xmm, src: Xmm) {
+        let lane = match size {
+            Size::B1 => 'b',
+            Size::B2 => 'w',
+            Size::B4 => 'd',
+            Size::B8 => 'q',
+        };
+
+        self.line(format_args!(
+            "vpbroadcast{lane}\t%xmm{}, %ymm{}",
+            src.0, dst.0
+        ));
+    }
+
+    fn ybroadcast16(&mut self, dst: Xmm, src: &Mem) {
+        let src = self.mem(src);
+
+        self.line(format_args!("vbroadcasti128\t{src}, %ymm{}", dst.0));
+    }
+
+    fn yshufb(&mut self, dst: Xmm, order: Xmm) {
+        self.line(format_args!(
+            "vpshufb\t%ymm{}, %ymm{}, %ymm{}",
+            order.0, dst.0, dst.0
+        ));
+    }
+
+    fn ypmovmskb(&mut self, dst: Gpr, src: Xmm) {
+        let dst = reg(Size::B4, dst);
+
+        self.line(format_args!("vpmovmskb\t%ymm{}, {dst}", src.0));
+    }
+
+    fn vmov_from_gpr(&mut self, size: Size, dst: Xmm, src: Gpr) {
+        let name = if size == Size::B8 {
+            "vmovq"
+        } else {
+            "vmovd"
+        };
+        let src = reg(size, src);
+
+        self.line(format_args!("{name}\t{src}, %xmm{}", dst.0));
+    }
+
+    fn vzeroupper(&mut self) {
+        self.line(format_args!("vzeroupper"));
+    }
+
+    fn packed(&mut self, op: Packed, dst: Xmm, src: Xmm) {
+        self.line(format_args!("{}\t%xmm{}, %xmm{}", op.name(), src.0, dst.0));
+    }
+
+    fn packed_imm(&mut self, op: PackedImm, dst: Xmm, src: Xmm, imm: u8) {
+        let name = match op {
+            PackedImm::Pshufd => "pshufd",
+            PackedImm::Cmpps => "cmpps",
+            PackedImm::Cmppd => "cmppd",
+        };
+
+        self.line(format_args!("{name}\t${imm}, %xmm{}, %xmm{}", src.0, dst.0));
+    }
+
+    fn packed_shift(&mut self, op: PackedShift, dst: Xmm, count: u8) {
+        let name = match op {
+            PackedShift::Psllw => "psllw",
+            PackedShift::Psrlw => "psrlw",
+            PackedShift::Psllq => "psllq",
+            PackedShift::Psrlq => "psrlq",
+        };
+
+        self.line(format_args!("{name}\t${count}, %xmm{}", dst.0));
+    }
+
     fn lock_cmpxchg(&mut self, size: Size, dst: &Mem, src: Gpr) {
         let m = self.mem(dst);
 
@@ -839,24 +993,76 @@ impl Emit for Text<'_> {
         self.line(format_args!("fstpt\t{m}"));
     }
 
-    fn sha(&mut self, op: ShaOp, dst: Xmm, src: Xmm) {
-        let (name, imm) = match op {
-            ShaOp::Sha1Rnds4(n) => ("sha1rnds4", Some(n & 3)),
-            ShaOp::Sha1Nexte => ("sha1nexte", None),
-            ShaOp::Sha1Msg1 => ("sha1msg1", None),
-            ShaOp::Sha1Msg2 => ("sha1msg2", None),
-            ShaOp::Sha256Rnds2 => ("sha256rnds2", None),
-            ShaOp::Sha256Msg1 => ("sha256msg1", None),
-            ShaOp::Sha256Msg2 => ("sha256msg2", None),
+    fn ext(&mut self, op: ExtOp, size: Size, dst: u8, a: u8, b: u8) {
+        use ExtOp as E;
+
+        let r = |n: u8| reg(size, Gpr(n));
+        let name = match op {
+            E::Popcnt => "popcnt",
+            E::Lzcnt => "lzcnt",
+            E::Tzcnt => "tzcnt",
+            E::Blsr => "blsr",
+            E::Blsi => "blsi",
+            E::Blsmsk => "blsmsk",
+            E::Andn => "andn",
+            E::Bextr => "bextr",
+            E::Bzhi => "bzhi",
+            E::Pdep => "pdep",
+            E::Pext => "pext",
+            E::Shlx => "shlx",
+            E::Shrx => "shrx",
+            E::Sarx => "sarx",
+            E::Rorx(_) => "rorx",
+            E::Mulx => "mulx",
+            E::Crc32 => "crc32",
+            E::Adcx => "adcx",
+            E::Adox => "adox",
+            E::MovbeLoad | E::MovbeStore => "movbe",
+            E::Aesenc => "aesenc",
+            E::Aesenclast => "aesenclast",
+            E::Aesdec => "aesdec",
+            E::Aesdeclast => "aesdeclast",
+            E::Aesimc => "aesimc",
+            E::Aeskeygenassist(_) => "aeskeygenassist",
+            E::Pclmulqdq(_) => "pclmulqdq",
+        };
+        let at = |base: u8| self.mem(&Mem::base(Gpr(base), 0));
+        let operands = match op {
+            E::Popcnt | E::Lzcnt | E::Tzcnt | E::Blsr | E::Blsi | E::Blsmsk => {
+                format!("{}, {}", r(a), r(dst))
+            }
+            E::Andn | E::Pdep | E::Pext | E::Mulx => {
+                format!("{}, {}, {}", r(b), r(a), r(dst))
+            }
+            E::Bextr | E::Bzhi | E::Shlx | E::Shrx | E::Sarx => {
+                format!("{}, {}, {}", r(b), r(a), r(dst))
+            }
+            E::Rorx(n) => format!("${n}, {}, {}", r(a), r(dst)),
+            E::Crc32 => {
+                let acc = if size == Size::B8 {
+                    Size::B8
+                } else {
+                    Size::B4
+                };
+
+                format!("{}, {}", r(a), reg(acc, Gpr(dst)))
+            }
+            E::Adcx | E::Adox => format!("{}, {}", r(a), r(dst)),
+            E::MovbeLoad => format!("{}, {}", at(a), r(dst)),
+            E::MovbeStore => format!("{}, {}", r(dst), at(a)),
+            E::Aesenc | E::Aesenclast | E::Aesdec | E::Aesdeclast | E::Aesimc => {
+                format!("%xmm{a}, %xmm{dst}")
+            }
+            E::Aeskeygenassist(n) | E::Pclmulqdq(n) => format!("${n}, %xmm{a}, %xmm{dst}"),
+        };
+        // The operand size is in the registers, except for `crc32`, whose accumulator hides it.
+        let name = if op == E::Crc32 {
+            format!("{name}{}", suffix(size))
+        } else {
+            name.to_string()
         };
 
-        match (imm, op) {
-            (Some(n), _) => self.line(format_args!("{name}\t${n}, %xmm{}, %xmm{}", src.0, dst.0)),
-            (None, ShaOp::Sha256Rnds2) => {
-                self.line(format_args!("{name}\t%xmm0, %xmm{}, %xmm{}", src.0, dst.0));
-            }
-            _ => self.line(format_args!("{name}\t%xmm{}, %xmm{}", src.0, dst.0)),
-        }
+        self.line(format_args!("{name}\t{operands}"));
     }
 }
 

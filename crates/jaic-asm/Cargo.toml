@@ -8,10 +8,14 @@ repository.workspace = true
 description = "Machine-code buffers and per-ISA instruction emitters (binary encoders and assembly text) for the `direct` code generator."
 
 [dependencies]
+jaic-isa = { path = "../jaic-isa" }
 jaic-object = { path = "../jaic-object" }
 
 [dev-dependencies]
 jacket-config = { path = "../jacket-config" }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+rustix = { workspace = true, features = ["mm", "process"] }
 
 [lints]
 workspace = true

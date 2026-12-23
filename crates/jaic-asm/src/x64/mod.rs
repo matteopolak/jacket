@@ -7,6 +7,8 @@ use crate::{Label, Prec};
 mod asm;
 mod text;
 
+pub mod block;
+pub mod table;
 pub use asm::Asm;
 pub use text::Text;
 
@@ -209,16 +211,246 @@ pub enum Prefetch {
     Nta,
 }
 
-/// A SHA extension instruction on `xmm` registers (`sha256rnds2` takes `xmm0` as its third operand).
+/// A packed SSE2 instruction on two `xmm` registers, `dst = dst op src`, for [`Emit::packed`].
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum ShaOp {
-    Sha1Rnds4(u8),
-    Sha1Nexte,
-    Sha1Msg1,
-    Sha1Msg2,
-    Sha256Rnds2,
-    Sha256Msg1,
-    Sha256Msg2,
+pub enum Packed {
+    Movdqa,
+    Paddb,
+    Paddw,
+    Paddd,
+    Paddq,
+    Psubb,
+    Psubw,
+    Psubd,
+    Psubq,
+    Pmullw,
+    Pmuludq,
+    Pand,
+    Pandn,
+    Por,
+    Pxor,
+    Pcmpeqb,
+    Pcmpeqw,
+    Pcmpeqd,
+    Pcmpgtb,
+    Pcmpgtw,
+    Pcmpgtd,
+    Pminub,
+    Pmaxub,
+    Pminsw,
+    Pmaxsw,
+    Punpcklbw,
+    Punpcklwd,
+    Punpckldq,
+    Punpcklqdq,
+    Punpckhbw,
+    Packuswb,
+    /// Unsigned bytes added with saturation.
+    Paddusb,
+    Addps,
+    Addpd,
+    Subps,
+    Subpd,
+    Mulps,
+    Mulpd,
+    Minps,
+    Minpd,
+    Maxps,
+    Maxpd,
+}
+
+impl Packed {
+    /// Float `+` and `*`, whose source order an assembler must be told to keep.
+    pub(crate) fn keeps_order(self) -> bool {
+        matches!(self, Self::Addps | Self::Addpd | Self::Mulps | Self::Mulpd)
+    }
+
+    /// Whether the two sources can be swapped with the same result, bit for bit. Float `+` and
+    /// `*` cannot: of two NaNs the processor gives the first source's.
+    pub(crate) fn commutes(self) -> bool {
+        matches!(
+            self,
+            Self::Paddb
+                | Self::Paddw
+                | Self::Paddd
+                | Self::Paddq
+                | Self::Pmullw
+                | Self::Pmuludq
+                | Self::Pand
+                | Self::Por
+                | Self::Pxor
+                | Self::Pcmpeqb
+                | Self::Pcmpeqw
+                | Self::Pcmpeqd
+                | Self::Pminub
+                | Self::Pmaxub
+                | Self::Pminsw
+                | Self::Pmaxsw
+                | Self::Paddusb
+        )
+    }
+
+    /// The mandatory prefix (0 for none) and the opcode after `0F`.
+    pub(crate) fn encoding(self) -> (u8, u8) {
+        match self {
+            Self::Movdqa => (0x66, 0x6f),
+            Self::Paddb => (0x66, 0xfc),
+            Self::Paddw => (0x66, 0xfd),
+            Self::Paddd => (0x66, 0xfe),
+            Self::Paddq => (0x66, 0xd4),
+            Self::Psubb => (0x66, 0xf8),
+            Self::Psubw => (0x66, 0xf9),
+            Self::Psubd => (0x66, 0xfa),
+            Self::Psubq => (0x66, 0xfb),
+            Self::Pmullw => (0x66, 0xd5),
+            Self::Pmuludq => (0x66, 0xf4),
+            Self::Pand => (0x66, 0xdb),
+            Self::Pandn => (0x66, 0xdf),
+            Self::Por => (0x66, 0xeb),
+            Self::Pxor => (0x66, 0xef),
+            Self::Pcmpeqb => (0x66, 0x74),
+            Self::Pcmpeqw => (0x66, 0x75),
+            Self::Pcmpeqd => (0x66, 0x76),
+            Self::Pcmpgtb => (0x66, 0x64),
+            Self::Pcmpgtw => (0x66, 0x65),
+            Self::Pcmpgtd => (0x66, 0x66),
+            Self::Pminub => (0x66, 0xda),
+            Self::Pmaxub => (0x66, 0xde),
+            Self::Pminsw => (0x66, 0xea),
+            Self::Pmaxsw => (0x66, 0xee),
+            Self::Punpcklbw => (0x66, 0x60),
+            Self::Punpcklwd => (0x66, 0x61),
+            Self::Punpckldq => (0x66, 0x62),
+            Self::Punpcklqdq => (0x66, 0x6c),
+            Self::Punpckhbw => (0x66, 0x68),
+            Self::Packuswb => (0x66, 0x67),
+            Self::Paddusb => (0x66, 0xdc),
+            Self::Addps => (0x00, 0x58),
+            Self::Addpd => (0x66, 0x58),
+            Self::Subps => (0x00, 0x5c),
+            Self::Subpd => (0x66, 0x5c),
+            Self::Mulps => (0x00, 0x59),
+            Self::Mulpd => (0x66, 0x59),
+            Self::Minps => (0x00, 0x5d),
+            Self::Minpd => (0x66, 0x5d),
+            Self::Maxps => (0x00, 0x5f),
+            Self::Maxpd => (0x66, 0x5f),
+        }
+    }
+
+    /// The mnemonic.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Movdqa => "movdqa",
+            Self::Paddb => "paddb",
+            Self::Paddw => "paddw",
+            Self::Paddd => "paddd",
+            Self::Paddq => "paddq",
+            Self::Psubb => "psubb",
+            Self::Psubw => "psubw",
+            Self::Psubd => "psubd",
+            Self::Psubq => "psubq",
+            Self::Pmullw => "pmullw",
+            Self::Pmuludq => "pmuludq",
+            Self::Pand => "pand",
+            Self::Pandn => "pandn",
+            Self::Por => "por",
+            Self::Pxor => "pxor",
+            Self::Pcmpeqb => "pcmpeqb",
+            Self::Pcmpeqw => "pcmpeqw",
+            Self::Pcmpeqd => "pcmpeqd",
+            Self::Pcmpgtb => "pcmpgtb",
+            Self::Pcmpgtw => "pcmpgtw",
+            Self::Pcmpgtd => "pcmpgtd",
+            Self::Pminub => "pminub",
+            Self::Pmaxub => "pmaxub",
+            Self::Pminsw => "pminsw",
+            Self::Pmaxsw => "pmaxsw",
+            Self::Punpcklbw => "punpcklbw",
+            Self::Punpcklwd => "punpcklwd",
+            Self::Punpckldq => "punpckldq",
+            Self::Punpcklqdq => "punpcklqdq",
+            Self::Punpckhbw => "punpckhbw",
+            Self::Packuswb => "packuswb",
+            Self::Paddusb => "paddusb",
+            Self::Addps => "addps",
+            Self::Addpd => "addpd",
+            Self::Subps => "subps",
+            Self::Subpd => "subpd",
+            Self::Mulps => "mulps",
+            Self::Mulpd => "mulpd",
+            Self::Minps => "minps",
+            Self::Minpd => "minpd",
+            Self::Maxps => "maxps",
+            Self::Maxpd => "maxpd",
+        }
+    }
+}
+
+/// A packed instruction that takes an immediate byte, for [`Emit::packed_imm`].
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum PackedImm {
+    /// `dst` is the dwords of `src` the immediate picks.
+    Pshufd,
+    /// Lane masks of `dst` compared with `src`: 0 `==`, 1 `<`, 2 `<=`, 4 `!=` (true for a NaN).
+    Cmpps,
+    Cmppd,
+}
+
+/// A packed shift by an immediate, for [`Emit::packed_shift`].
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum PackedShift {
+    Psllw,
+    Psrlw,
+    Psllq,
+    Psrlq,
+}
+
+/// An extension instruction with register operands, for [`Emit::ext`]. Next to each is what its
+/// `dst`, `a` and `b` are; `size` is the operand size (of the data for `Crc32`).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum ExtOp {
+    /// `dst = op(a)`; `B2`, `B4` or `B8`, as `Lzcnt` and `Tzcnt`.
+    Popcnt,
+    Lzcnt,
+    Tzcnt,
+    /// `dst = op(a)`; `B4` or `B8`, as every operation below up to `Adox`.
+    Blsr,
+    Blsi,
+    Blsmsk,
+    /// `dst = !a & b`.
+    Andn,
+    /// `dst = op(a, b)`: the source, then the control word, index, mask or count.
+    Bextr,
+    Bzhi,
+    Pdep,
+    Pext,
+    Shlx,
+    Shrx,
+    Sarx,
+    /// `dst = a` rotated right by the immediate.
+    Rorx(u8),
+    /// `dst:a = rdx * b`, the high half in `dst`.
+    Mulx,
+    /// `dst` (32 bits, or 64 with `B8` data) accumulates the CRC-32C of `a`, of any size.
+    Crc32,
+    /// `dst = dst + a + CF` (`Adcx`) or `+ OF` (`Adox`).
+    Adcx,
+    Adox,
+    /// `dst` = the bytes reversed of the memory at the address in `a`; `B2`, `B4` or `B8`.
+    MovbeLoad,
+    /// The memory at the address in `a` = `dst` with its bytes reversed.
+    MovbeStore,
+    /// The rest are on `xmm` registers, `size` unused: `dst = op(dst, a)`, one AES round.
+    Aesenc,
+    Aesenclast,
+    Aesdec,
+    Aesdeclast,
+    /// `dst = op(a)`.
+    Aesimc,
+    Aeskeygenassist(u8),
+    /// `dst` times `a`, the quadwords the immediate picks, without carries.
+    Pclmulqdq(u8),
 }
 
 /// Whether `value` fits a sign-extended 32-bit immediate, which is what most instructions take.
@@ -315,6 +547,10 @@ pub trait Emit: crate::Code {
     fn push(&mut self, r: Gpr);
     fn pop(&mut self, r: Gpr);
     fn ud2(&mut self);
+
+    /// Instructions already encoded, placed as they are (an `#asm` block).
+    fn verbatim(&mut self, bytes: &[u8]);
+
     fn int3(&mut self);
 
     /// `bytes` bytes of padding (one instruction of that length, or the assembler's choice).
@@ -359,6 +595,34 @@ pub trait Emit: crate::Code {
     fn movdqu_rm(&mut self, dst: Xmm, src: &Mem);
     fn movdqu_mr(&mut self, dst: &Mem, src: Xmm);
     fn pmovmskb(&mut self, dst: Gpr, src: Xmm);
+    // packed lanes
+    fn packed(&mut self, op: Packed, dst: Xmm, src: Xmm);
+    fn packed_imm(&mut self, op: PackedImm, dst: Xmm, src: Xmm, imm: u8);
+    fn packed_shift(&mut self, op: PackedShift, dst: Xmm, count: u8);
+    // The same on all 32 bytes of a `ymm` register (VEX.256: AVX2). `dst` is also the first
+    // operand, as in the SSE forms. Whoever emits one emits `vzeroupper` before SSE code, a call
+    // or a return.
+    fn ypacked(&mut self, op: Packed, dst: Xmm, src: Xmm);
+    fn ypacked_imm(&mut self, op: PackedImm, dst: Xmm, src: Xmm, imm: u8);
+    fn ypacked_shift(&mut self, op: PackedShift, dst: Xmm, count: u8);
+    fn ymovdqu_rm(&mut self, dst: Xmm, src: &Mem);
+    fn ymovdqu_mr(&mut self, dst: &Mem, src: Xmm);
+
+    /// Every `size` lane of `dst` is the low one of `src`.
+    fn ybroadcast(&mut self, size: Size, dst: Xmm, src: Xmm);
+
+    /// Both halves of `dst` are the 16 bytes at `src`.
+    fn ybroadcast16(&mut self, dst: Xmm, src: &Mem);
+
+    /// `vpshufb`: each byte of `dst` picked from the same half of it by the byte of `order`.
+    fn yshufb(&mut self, dst: Xmm, order: Xmm);
+
+    fn ypmovmskb(&mut self, dst: Gpr, src: Xmm);
+
+    /// `vmovd` or `vmovq` from a general register: SSE's `movd` would mix with `ymm` code.
+    fn vmov_from_gpr(&mut self, size: Size, dst: Xmm, src: Gpr);
+
+    fn vzeroupper(&mut self);
     // atomics and string instructions
     fn lock_cmpxchg(&mut self, size: Size, dst: &Mem, src: Gpr);
     fn xchg_mr(&mut self, size: Size, dst: &Mem, src: Gpr);
@@ -377,7 +641,10 @@ pub trait Emit: crate::Code {
     fn rdrand(&mut self, size: Size, dst: Gpr);
     fn rdseed(&mut self, size: Size, dst: Gpr);
     fn syscall(&mut self);
-    fn sha(&mut self, op: ShaOp, dst: Xmm, src: Xmm);
+
+    /// The extension instruction `op`; `dst`, `a` and `b` are register numbers (see [`ExtOp`],
+    /// which also says which are unused and passed as 0).
+    fn ext(&mut self, op: ExtOp, size: Size, dst: u8, a: u8, b: u8);
 
     // x87, for `long double` results in `st(0)`
     /// `fldt m`: pushes the 80-bit extended float at `m` onto the x87 stack.

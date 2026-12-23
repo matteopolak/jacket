@@ -3,8 +3,9 @@ use std::fmt::Write;
 
 use jaic_object::SymId;
 
+use super::neon;
 use super::{
-    AddSub, Barrier, Cond, Emit, Extend, FArith, Fpr, Gpr, Logic, Mem, Rint, ShaOp, ShiftOp, Size,
+    AddSub, Barrier, Cond, Emit, Extend, FArith, Fpr, Gpr, Logic, Mem, Neon, Rint, ShiftOp, Size,
     Width,
 };
 use crate::{AsmError, Code, Label, Prec, Product};
@@ -875,6 +876,12 @@ impl Emit for Text<'_> {
         ));
     }
 
+    fn verbatim(&mut self, words: &[u32]) {
+        for word in words {
+            self.line(format_args!(".inst\t{word:#010x}"));
+        }
+    }
+
     fn brk(&mut self, imm: u16) {
         self.line(format_args!("brk\t#{imm}"));
     }
@@ -891,25 +898,60 @@ impl Emit for Text<'_> {
         self.line(format_args!("addv\tb{}, v{}.8b", dst.0, src.0));
     }
 
-    fn sha(&mut self, op: ShaOp, d: Fpr, a: Fpr, b: Fpr) {
-        let (d, n, m) = (d.0, a.0, b.0);
+    fn neon(&mut self, op: Neon, lane: u8, dst: Fpr, a: Fpr, b: Fpr) {
+        let (name, shape) = (op.name(), op.arrangement(lane));
 
-        match op {
-            ShaOp::Sha1c => self.line(format_args!("sha1c\tq{d}, s{n}, v{m}.4s")),
-            ShaOp::Sha1p => self.line(format_args!("sha1p\tq{d}, s{n}, v{m}.4s")),
-            ShaOp::Sha1m => self.line(format_args!("sha1m\tq{d}, s{n}, v{m}.4s")),
-            ShaOp::Sha1h => self.line(format_args!("sha1h\ts{d}, s{n}")),
-            ShaOp::Sha1su0 => self.line(format_args!("sha1su0\tv{d}.4s, v{n}.4s, v{m}.4s")),
-            ShaOp::Sha1su1 => self.line(format_args!("sha1su1\tv{d}.4s, v{n}.4s")),
-            ShaOp::Sha256h => self.line(format_args!("sha256h\tq{d}, q{n}, v{m}.4s")),
-            ShaOp::Sha256h2 => self.line(format_args!("sha256h2\tq{d}, q{n}, v{m}.4s")),
-            ShaOp::Sha256su0 => self.line(format_args!("sha256su0\tv{d}.4s, v{n}.4s")),
-            ShaOp::Sha256su1 => self.line(format_args!("sha256su1\tv{d}.4s, v{n}.4s, v{m}.4s")),
-            ShaOp::Sha512h => self.line(format_args!("sha512h\tq{d}, q{n}, v{m}.2d")),
-            ShaOp::Sha512h2 => self.line(format_args!("sha512h2\tq{d}, q{n}, v{m}.2d")),
-            ShaOp::Sha512su0 => self.line(format_args!("sha512su0\tv{d}.2d, v{n}.2d")),
-            ShaOp::Sha512su1 => self.line(format_args!("sha512su1\tv{d}.2d, v{n}.2d, v{m}.2d")),
-        }
+        self.line(format_args!(
+            "{name}\tv{}.{shape}, v{}.{shape}, v{}.{shape}",
+            dst.0, a.0, b.0
+        ));
+    }
+
+    fn neon_not(&mut self, dst: Fpr, src: Fpr) {
+        self.line(format_args!("mvn\tv{}.16b, v{}.16b", dst.0, src.0));
+    }
+
+    fn neon_dup(&mut self, lane: u8, dst: Fpr, src: Gpr) {
+        let size = if lane == 8 {
+            Size::X
+        } else {
+            Size::W
+        };
+        let (shape, src) = (neon::arrangement(lane), reg(size, src, false));
+
+        self.line(format_args!("dup\tv{}.{shape}, {src}", dst.0));
+    }
+
+    fn neon_dup_lane(&mut self, lane: u8, dst: Fpr, src: Fpr) {
+        let (shape, element) = (neon::arrangement(lane), neon::element(lane));
+
+        self.line(format_args!(
+            "dup\tv{}.{shape}, v{}.{element}[0]",
+            dst.0, src.0
+        ));
+    }
+
+    fn neon_umov_d(&mut self, dst: Gpr, src: Fpr, index: u8) {
+        let dst = reg(Size::X, dst, false);
+
+        self.line(format_args!("mov\t{dst}, v{}.d[{index}]", src.0));
+    }
+
+    fn neon_ins_d(&mut self, dst: Fpr, index: u8, src: Gpr) {
+        let src = reg(Size::X, src, false);
+
+        self.line(format_args!("mov\tv{}.d[{index}], {src}", dst.0));
+    }
+
+    fn neon_tbl(&mut self, dst: Fpr, table: Fpr, indices: Fpr) {
+        self.line(format_args!(
+            "tbl\tv{}.16b, {{v{}.16b}}, v{}.16b",
+            dst.0, table.0, indices.0
+        ));
+    }
+
+    fn neon_sign_bytes(&mut self, dst: Fpr, src: Fpr) {
+        self.line(format_args!("sshr\tv{}.16b, v{}.16b, #7", dst.0, src.0));
     }
 }
 

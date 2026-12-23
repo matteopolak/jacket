@@ -7,8 +7,16 @@
 //! the 32-bit form: a forward jump cannot shrink once written.
 use jaic_object::{RelocKind, SymId};
 
-use super::{Alu, Base, Cond, Emit, FArith, Fence, Gpr, Mem, Prefetch, ShaOp, Shift, Size, Xmm};
+use super::{
+    Alu, Base, Cond, Emit, ExtOp, FArith, Fence, Gpr, Mem, Packed, PackedImm, PackedShift,
+    Prefetch, Shift, Size, Xmm,
+};
 use crate::{AsmError, Code, CodeBuf, FixupKind, Label, Prec, Product};
+
+mod modrm;
+mod vex;
+
+use modrm::{modrm_mem, put_short};
 
 /// The x86-64 encoder: writes machine code into its [`CodeBuf`].
 #[derive(Default)]
@@ -855,6 +863,10 @@ impl Emit for Asm {
         self.plus_r(&[], false, 0x58, r.0, false);
     }
 
+    fn verbatim(&mut self, bytes: &[u8]) {
+        self.buf.put(bytes);
+    }
+
     fn ud2(&mut self) {
         self.buf.put(&[0x0f, 0x0b]);
     }
@@ -1027,6 +1039,79 @@ impl Emit for Asm {
         self.sse(0x66, false, 0xd7, dst.0, Rm::Reg(src.0));
     }
 
+    fn ypacked(&mut self, op: Packed, dst: Xmm, src: Xmm) {
+        self.vex_ypacked(op, dst, src);
+    }
+
+    fn ypacked_imm(&mut self, op: PackedImm, dst: Xmm, src: Xmm, imm: u8) {
+        self.vex_ypacked_imm(op, dst, src, imm);
+    }
+
+    fn ypacked_shift(&mut self, op: PackedShift, dst: Xmm, count: u8) {
+        self.vex_ypacked_shift(op, dst, count);
+    }
+
+    fn ymovdqu_rm(&mut self, dst: Xmm, src: &Mem) {
+        self.vex_ymovdqu_rm(dst, src);
+    }
+
+    fn ymovdqu_mr(&mut self, dst: &Mem, src: Xmm) {
+        self.vex_ymovdqu_mr(dst, src);
+    }
+
+    fn ybroadcast(&mut self, size: Size, dst: Xmm, src: Xmm) {
+        self.vex_ybroadcast(size, dst, src);
+    }
+
+    fn ybroadcast16(&mut self, dst: Xmm, src: &Mem) {
+        self.vex_ybroadcast16(dst, src);
+    }
+
+    fn yshufb(&mut self, dst: Xmm, order: Xmm) {
+        self.vex_yshufb(dst, order);
+    }
+
+    fn ypmovmskb(&mut self, dst: Gpr, src: Xmm) {
+        self.vex_ypmovmskb(dst, src);
+    }
+
+    fn vmov_from_gpr(&mut self, size: Size, dst: Xmm, src: Gpr) {
+        self.vex_vmov_from_gpr(size, dst, src);
+    }
+
+    fn vzeroupper(&mut self) {
+        self.vex_vzeroupper();
+    }
+
+    fn packed(&mut self, op: Packed, dst: Xmm, src: Xmm) {
+        let (pre, code) = op.encoding();
+
+        self.sse(pre, false, code, dst.0, Rm::Reg(src.0));
+    }
+
+    fn packed_imm(&mut self, op: PackedImm, dst: Xmm, src: Xmm, imm: u8) {
+        let (pre, code) = match op {
+            PackedImm::Pshufd => (0x66, 0x70),
+            PackedImm::Cmpps => (0, 0xc2),
+            PackedImm::Cmppd => (0x66, 0xc2),
+        };
+
+        self.sse(pre, false, code, dst.0, Rm::Reg(src.0));
+        self.buf.put_u8(imm);
+    }
+
+    fn packed_shift(&mut self, op: PackedShift, dst: Xmm, count: u8) {
+        let (code, digit) = match op {
+            PackedShift::Psllw => (0x71, 6),
+            PackedShift::Psrlw => (0x71, 2),
+            PackedShift::Psllq => (0x73, 6),
+            PackedShift::Psrlq => (0x73, 2),
+        };
+
+        self.sse(0x66, false, code, digit, Rm::Reg(dst.0));
+        self.buf.put_u8(count);
+    }
+
     fn lock_cmpxchg(&mut self, size: Size, dst: &Mem, src: Gpr) {
         self.sized(
             true,
@@ -1138,102 +1223,131 @@ impl Emit for Asm {
         self.buf.put(&[0x0f, 0x05]);
     }
 
-    fn sha(&mut self, op: ShaOp, dst: Xmm, src: Xmm) {
-        let (code, imm): (&[u8], Option<u8>) = match op {
-            ShaOp::Sha1Rnds4(n) => (&[0x0f, 0x3a, 0xcc], Some(n & 3)),
-            ShaOp::Sha1Nexte => (&[0x0f, 0x38, 0xc8], None),
-            ShaOp::Sha1Msg1 => (&[0x0f, 0x38, 0xc9], None),
-            ShaOp::Sha1Msg2 => (&[0x0f, 0x38, 0xca], None),
-            ShaOp::Sha256Rnds2 => (&[0x0f, 0x38, 0xcb], None),
-            ShaOp::Sha256Msg1 => (&[0x0f, 0x38, 0xcc], None),
-            ShaOp::Sha256Msg2 => (&[0x0f, 0x38, 0xcd], None),
+    fn ext(&mut self, op: ExtOp, size: Size, dst: u8, a: u8, b: u8) {
+        use ExtOp as E;
+
+        let w = size == Size::B8;
+        let wide: &[u8] = if size == Size::B2 {
+            &[0x66]
+        } else {
+            &[]
+        };
+        // VEX opcode map (2: `0F 38`, 3: `0F 3A`), implied prefix, opcode and the three fields.
+        let vex = match op {
+            E::Andn => Some((2, 0, 0xf2, dst, a, b)),
+            E::Blsr => Some((2, 0, 0xf3, 1, dst, a)),
+            E::Blsmsk => Some((2, 0, 0xf3, 2, dst, a)),
+            E::Blsi => Some((2, 0, 0xf3, 3, dst, a)),
+            E::Bzhi => Some((2, 0, 0xf5, dst, b, a)),
+            E::Pext => Some((2, 2, 0xf5, dst, a, b)),
+            E::Pdep => Some((2, 3, 0xf5, dst, a, b)),
+            E::Mulx => Some((2, 3, 0xf6, dst, a, b)),
+            E::Bextr => Some((2, 0, 0xf7, dst, b, a)),
+            E::Sarx => Some((2, 2, 0xf7, dst, b, a)),
+            E::Shlx => Some((2, 1, 0xf7, dst, b, a)),
+            E::Shrx => Some((2, 3, 0xf7, dst, b, a)),
+            E::Rorx(_) => Some((3, 3, 0xf0, dst, 0, a)),
+            _ => None,
         };
 
-        self.raw(&[], false, code, dst.0, Rm::Reg(src.0), 0, false);
+        if let Some((map, pp, code, reg, vvvv, rm)) = vex {
+            // `vvvv` and the high register bits are stored inverted.
+            let inverted = |high: u8| u8::from(high == 0);
+            let second = (inverted(reg >> 3) << 7) | (1 << 6) | (inverted(rm >> 3) << 5) | map;
+            let third = (u8::from(w) << 7) | ((!vvvv & 15) << 3) | pp;
 
-        if let Some(n) = imm {
-            self.buf.put_u8(n);
-        }
-    }
-}
+            self.buf.put(&[
+                0xc4,
+                second,
+                third,
+                code,
+                0xc0 | ((reg & 7) << 3) | (rm & 7),
+            ]);
 
-/// Writes the `ModRM`, `SIB` and displacement of a memory operand with a base register into `out`
-/// from `n`, answering where they end.
-fn modrm_mem(out: &mut [u8; 16], mut n: usize, reg: u8, m: &Mem) -> usize {
-    let Base::Reg(base) = m.base else {
-        return n;
-    };
-    let reg = reg << 3;
-    let b = base.0 & 7;
-    // `rbp` and `r13` as a base mean "no base" at mod 0, so they take a displacement.
-    let mode: u8 = if m.disp == 0 && b != 5 {
-        0
-    } else if i8::try_from(m.disp).is_ok() {
-        1
-    } else {
-        2
-    };
-
-    // `rsp` and `r12` as a base mean "a SIB byte follows".
-    if m.index.is_some() || b == 4 {
-        let (index, scale) = match m.index {
-            Some((i, s)) => {
-                debug_assert_ne!(i, Gpr::RSP, "rsp cannot be an index");
-                (i.0 & 7, s as u8)
-            }
-            None => (4, 0),
-        };
-
-        out[n & 15] = (mode << 6) | reg | 4;
-        out[(n + 1) & 15] = (scale << 6) | (index << 3) | b;
-        n += 2;
-    } else {
-        out[n & 15] = (mode << 6) | reg | b;
-        n += 1;
-    }
-
-    match mode {
-        1 => {
-            out[n & 15] = m.disp as u8;
-            n + 1
-        }
-        2 => {
-            for (k, d) in m.disp.to_le_bytes().into_iter().enumerate() {
-                out[(n + k) & 15] = d;
+            if let E::Rorx(n) = op {
+                self.buf.put_u8(n);
             }
 
-            n + 4
+            return;
         }
-        _ => n,
-    }
-}
 
-/// Writes `bytes` (prefixes or an opcode, a few bytes) into `out` from `n`, answering where they
-/// end. The short lengths are spelled out, so no copy of a length known only at run time is made.
-fn put_short(out: &mut [u8; 16], n: usize, bytes: &[u8]) -> usize {
-    match *bytes {
-        [] => n,
-        [a] => {
-            out[n & 15] = a;
-            n + 1
-        }
-        [a, b] => {
-            out[n & 15] = a;
-            out[(n + 1) & 15] = b;
-            n + 2
-        }
-        [a, b, c] => {
-            out[n & 15] = a;
-            out[(n + 1) & 15] = b;
-            out[(n + 2) & 15] = c;
-            n + 3
-        }
-        _ => {
-            for (k, &x) in bytes.iter().enumerate() {
-                out[(n + k) & 15] = x;
+        match op {
+            E::Popcnt | E::Lzcnt | E::Tzcnt => {
+                let code = match op {
+                    E::Popcnt => 0xb8,
+                    E::Lzcnt => 0xbd,
+                    _ => 0xbc,
+                };
+                let mut pre = [0x66, 0xf3];
+                let pre = if size == Size::B2 {
+                    &mut pre[..]
+                } else {
+                    &mut pre[1..]
+                };
+
+                self.raw(pre, w, &[0x0f, code], dst, Rm::Reg(a), 0, false);
             }
+            E::Crc32 => {
+                let code = if size == Size::B1 {
+                    0xf0
+                } else {
+                    0xf1
+                };
+                let mut pre = [0x66, 0xf2];
+                let pre = if size == Size::B2 {
+                    &mut pre[..]
+                } else {
+                    &mut pre[1..]
+                };
+                let force = rex8(size, Gpr(a));
 
-            n + bytes.len()
+                self.raw(pre, w, &[0x0f, 0x38, code], dst, Rm::Reg(a), 0, force);
+            }
+            E::Adcx | E::Adox => {
+                let pre = if op == E::Adcx {
+                    0x66
+                } else {
+                    0xf3
+                };
+
+                self.raw(&[pre], w, &[0x0f, 0x38, 0xf6], dst, Rm::Reg(a), 0, false);
+            }
+            E::MovbeLoad | E::MovbeStore => {
+                let code = if op == E::MovbeLoad {
+                    0xf0
+                } else {
+                    0xf1
+                };
+                let at = Mem::base(Gpr(a), 0);
+
+                self.raw(wide, w, &[0x0f, 0x38, code], dst, Rm::Mem(&at), 0, false);
+            }
+            _ => {
+                let (map, code, imm) = match op {
+                    E::Aesenc => (0x38, 0xdc, None),
+                    E::Aesenclast => (0x38, 0xdd, None),
+                    E::Aesdec => (0x38, 0xde, None),
+                    E::Aesdeclast => (0x38, 0xdf, None),
+                    E::Aesimc => (0x38, 0xdb, None),
+                    E::Aeskeygenassist(n) => (0x3a, 0xdf, Some(n)),
+                    E::Pclmulqdq(n) => (0x3a, 0x44, Some(n)),
+                    _ => unreachable!("encoded above"),
+                };
+
+                self.raw(
+                    &[0x66],
+                    false,
+                    &[0x0f, map, code],
+                    dst,
+                    Rm::Reg(a),
+                    0,
+                    false,
+                );
+
+                if let Some(n) = imm {
+                    self.buf.put_u8(n);
+                }
+            }
         }
     }
 }
