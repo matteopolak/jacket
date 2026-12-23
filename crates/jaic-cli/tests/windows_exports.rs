@@ -20,7 +20,8 @@ mod windows {
 
             std::fs::write(
                 dir.path().join("program.jai"),
-                "#program_export\nmain :: () {}\n",
+                // The export is not `main`, which the runtime exports itself.
+                "#program_export\nexported :: () -> s32 #no_context { return 42; }\nmain :: () {}\n",
             )
             .unwrap();
 
