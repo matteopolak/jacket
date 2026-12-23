@@ -361,6 +361,12 @@ prepare_managed_locked :: (settings: Managed_Settings) -> bin: string, error: st
         made := Files.make_dir(data, parents = true);
         if Files.failed(made) return "", sprint("cannot create %: %", data, Files.describe(made));
 
+        cache := settings.cache_dir;
+        if !cache cache = managed_cache_dir();
+
+        grant_error := managed_grant_user(cache, data);
+        if grant_error return "", grant_error;
+
         ok, text := managed_run(managed_tool(bin, "initdb"), "-D", data, "-U", "postgres", "--auth=trust", "-E", "UTF8", "--locale=C", "--no-sync");
         if !ok return "", sprint("initdb failed: %", text);
 
@@ -536,6 +542,41 @@ managed_run :: (args: ..string) -> bool, string {
     }
 
     return true, copy_string(result.out,, temp);
+}
+
+// On Windows, `initdb` and `pg_ctl` give up the Administrators group before they work, so a user who runs elevated loses
+// any access to `folders` that came only through that group. This gives the user rights of their own on each, and on
+// everything inside. An error text, empty when it worked and on other systems.
+managed_grant_user :: (folders: ..string) -> string {
+    #if OS == .WINDOWS {
+        system := environment_variable("SystemRoot");
+
+        // The user's SID, which names the account whatever its spelling: the line is `"DOMAIN\name","S-1-5-..."`.
+        ok, line := managed_run(sprint("%/System32/whoami.exe", system), "/user", "/fo", "csv", "/nh");
+
+        if !ok return sprint("cannot find the current user: %", line);
+
+        found := find_index_from_left(line, ",\"S-");
+        if found < 0 return sprint("cannot find the current user's SID in: %", line);
+
+        sid := slice(line, found + 2, line.count - found - 2);
+        end := find_index_from_left(sid, #char "\"");
+
+        if end < 0 return sprint("cannot find the current user's SID in: %", line);
+
+        sid.count = end;
+
+        for folder: folders {
+            native := copy_string(folder,, temp);
+
+            for *native if it.* == #char "/" it.* = #char "\\";
+
+            granted, text := managed_run(sprint("%/System32/icacls.exe", system), native, "/grant", sprint("*%:(OI)(CI)F", sid), "/q");
+            if !granted return sprint("cannot give yourself rights on %: %", folder, text);
+        }
+    }
+
+    return "";
 }
 
 // Unpacks the `.tar.gz` at `archive` into the folder `into`, without its top folder: an error text, empty when it worked.

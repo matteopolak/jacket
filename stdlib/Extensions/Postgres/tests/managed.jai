@@ -105,6 +105,9 @@ test_real :: () {
     settings.cache_dir = tprint("%/cache", root);
     settings.data_dir = tprint("%/data", root);
     settings.port = 54339;
+
+    #if OS == .WINDOWS restrict_to_administrators(root);
+
     started := current_time_monotonic();
 
     server, error := Pg.start_managed(settings);
@@ -144,6 +147,31 @@ test_real :: () {
     assert(bad != "");
 
     assert(!Files.failed(Files.remove_tree(root)));
+}
+
+// When the test runs elevated, its folder admits only Administrators and SYSTEM, as a folder an administrator made
+// can: `initdb` gives that group up, so it works only if managed mode gives the user rights of their own.
+restrict_to_administrators :: (folder: string) {
+    system := environment_variable("SystemRoot");
+    groups := run(sprint("%/System32/whoami.exe", system), "/groups");
+
+    defer free_run(*groups);
+
+    assert(succeeded(groups), "whoami: %", groups.err);
+
+    if !contains(groups.out, "S-1-16-12288") return; // not elevated: nothing to lose
+
+    assert(!Files.failed(Files.make_dir(folder)));
+
+    native := copy_string(folder,, temp);
+
+    for *native if it.* == #char "/" it.* = #char "\\";
+
+    result := run(sprint("%/System32/icacls.exe", system), native, "/inheritance:r", "/grant", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F", "/q");
+
+    defer free_run(*result);
+
+    assert(succeeded(result), "icacls: % %", result.out, result.err);
 }
 
 check_server :: (server: Pg.Managed_Server) {
