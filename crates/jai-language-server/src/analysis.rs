@@ -176,7 +176,7 @@ pub(crate) fn editor_tokens(tokens: &[jaic::lexer::Token]) -> Vec<Token> {
             Tok::Str(_) => TokenKind::String,
             Tok::Punct(P::Dot) => TokenKind::Dot,
             Tok::Punct(_) => TokenKind::Punctuation,
-            Tok::Eof => return None,
+            Tok::Constant(_) | Tok::Eof => return None,
         };
 
         Some(Token {

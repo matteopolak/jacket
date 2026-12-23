@@ -15,6 +15,7 @@ mod relex;
 mod relex_tests;
 mod scan;
 pub(crate) mod skip;
+mod statement;
 pub use skip::identifier_counts;
 mod value_map;
 
@@ -33,6 +34,7 @@ pub use self::quote::{QuoteMode, quote, quote_bytes};
 pub use self::relex::{Relexed, Splice, relex};
 pub use self::scan::STOP_POLL_TOKENS;
 pub(crate) use self::scan::is_ident_char;
+pub(crate) use self::statement::ValueRules;
 pub use self::value_map::string_value_map;
 use crate::ast::Int128;
 use crate::intern::Sym;
@@ -57,6 +59,9 @@ pub enum Tok {
     Float(Lit),
     Str(Lit),
     Punct(P),
+    /// A whole statement `NAME :: value;` of a library file, whose value is not lexed
+    /// ([`Literals::constant`]). Only the lexer a library file's parse drives makes one.
+    Constant(Lit),
     Eof,
 }
 
@@ -79,6 +84,18 @@ pub struct Token {
     pub newline_before: bool,
 }
 
+/// A `NAME :: value;` that [`Tok::Constant`] stands for.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ConstantStatement {
+    pub(crate) name: Sym,
+    pub(crate) name_end: u32,
+    /// From the value's first token to its last.
+    pub(crate) start: u32,
+    pub(crate) end: u32,
+    /// Whether a line ends between `::` and the value.
+    pub(crate) newline: bool,
+}
+
 /// The values of the literal tokens of one lexing: the integers, floats, strings and notes,
 /// each in the order the lexer met it. A token holds a [`Lit`] index instead of the value.
 #[derive(Clone, Debug, Default)]
@@ -87,7 +104,11 @@ pub struct Literals {
     floats: Vec<f64>,
     strs: Vec<Arc<[u8]>>,
     notes: Vec<Arc<str>>,
+    constants: Vec<ConstantStatement>,
 }
+
+/// How many values of each kind a [`Literals`] holds.
+pub(crate) type LiteralLens = [u32; 5];
 
 impl Literals {
     fn next<T>(list: &mut Vec<T>, value: T) -> Lit {
@@ -113,33 +134,39 @@ impl Literals {
         Self::next(&mut self.notes, value)
     }
 
-    /// How many values of each kind there are: `ints`, `floats`, `strs`, `notes`.
-    pub(crate) fn lens(&self) -> [u32; 4] {
+    pub(crate) fn add_constant(&mut self, value: ConstantStatement) -> Lit {
+        Self::next(&mut self.constants, value)
+    }
+
+    /// The statement of a [`Tok::Constant`].
+    pub(crate) fn constant(&self, lit: Lit) -> ConstantStatement {
+        self.constants[lit.0 as usize]
+    }
+
+    /// How many values of each kind there are: `ints`, `floats`, `strs`, `notes`, `constants`.
+    pub(crate) fn lens(&self) -> LiteralLens {
         [
             self.ints.len() as u32,
             self.floats.len() as u32,
             self.strs.len() as u32,
             self.notes.len() as u32,
+            self.constants.len() as u32,
         ]
     }
 
     /// Drops the values made after `lens` was taken (the tokens that held them are gone).
-    pub(crate) fn truncate(&mut self, lens: [u32; 4]) {
+    pub(crate) fn truncate(&mut self, lens: LiteralLens) {
         self.ints.truncate(lens[0] as usize);
         self.floats.truncate(lens[1] as usize);
         self.strs.truncate(lens[2] as usize);
         self.notes.truncate(lens[3] as usize);
+        self.constants.truncate(lens[4] as usize);
     }
 
     /// Takes `other`'s values, and moves the literal kinds of `tokens` (a lexing that made
     /// `other`) to where they now are, so the tokens can join another lexing's.
     pub(crate) fn append(&mut self, mut other: Literals, tokens: &mut [Token]) {
-        let (ints, floats, strs, notes) = (
-            self.ints.len() as u32,
-            self.floats.len() as u32,
-            self.strs.len() as u32,
-            self.notes.len() as u32,
-        );
+        let [ints, floats, strs, notes, constants] = self.lens();
 
         for token in tokens {
             match &mut token.tok {
@@ -147,6 +174,7 @@ impl Literals {
                 Tok::Float(lit) => lit.0 += floats,
                 Tok::Str(lit) => lit.0 += strs,
                 Tok::Note(lit) => lit.0 += notes,
+                Tok::Constant(lit) => lit.0 += constants,
                 _ => {}
             }
         }
@@ -155,6 +183,7 @@ impl Literals {
         self.floats.append(&mut other.floats);
         self.strs.append(&mut other.strs);
         self.notes.append(&mut other.notes);
+        self.constants.append(&mut other.constants);
     }
 
     /// The value of an [`Tok::Int`].
@@ -303,6 +332,7 @@ mod tests {
                 Tok::Float(l) => Val::Float(lits.float(l)),
                 Tok::Str(l) => Val::Str(lits.str(l).to_vec()),
                 Tok::Punct(p) => Val::Punct(p),
+                Tok::Constant(_) => unreachable!("only a lazy lexing makes one"),
                 Tok::Eof => Val::Eof,
             })
             .collect()

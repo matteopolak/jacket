@@ -44,6 +44,7 @@
 //! - Procedure bodies: at a body's `{` the parser steps to the matching `}`. `ProcLit::body()` parses it. The parser drives the lexer for these files (`LazyLexer`), so a body's tokens are not made at all: lexing pauses after each `{` the parser has not consumed, and `lexer::skip` finds the matching `}` by scanning bytes, reading strings, notes, here-strings and comments as the lexer does. The `}` token, and the `newline_before` of it, are the ones a full lex gives. A body that holds `#import`, one that does not end where the scan can tell, or one the parser has looked more than a few tokens into is lexed and stepped over by tokens instead. A body that contains `#import` is parsed with its file, because sema adds the imports in a body to the module when the file loads. `ProcLit::has_body()` and `body_span()` never parse.
 //! - Constant values: for a file-level `name :: value;` the parser steps to the `;`, or for a `struct`, `union` or `enum` to the `}` of its body. The declaration, its name, notes and span are exact; `DeclValue::get()` parses the value. The value is parsed with its file when sema reads it as the file loads (one naming `#library`, `#system_library`, `#program_export` or `#import`, or a `using` declaration), and when its shape is not plain (a body of its own other than an aggregate's, several names or values, a here-string, a note or declaration flag before the `;`, or anything after an aggregate's `}` but the end of the declaration). `DeclValue::is_some()`, `span()` and `get_parsed()` never parse; sema code that runs for every declaration of a file uses `get_parsed()`. A statement made from a stub (`stub.rs`) defers the enum of a `using` declaration too: `DeclValue::enum_member_names()` gives the names it was made with. Under `dead_code_elimination = .NONE` the structs of every module are laid out, so `check_declared_structs` reads their values first.
 //! - Initial values of variables: for a file-level `name := value;`, `name: T = value;` or `name: T : value;` the parser looks at the tokens there are and finds the `;` in the text (`Parser::defer_initializer`). `DeclValue::get()` parses the value. It is parsed with its file in the cases a constant's is.
+//! - A plain `NAME :: value;` at file level is found by the lexer (`lexer/statement.rs`), which makes the whole statement, `;` included, one token (`Tok::Constant`). Only `parse_file_for_target` turns this on: a statement read by its range (`parse_decl_range`) gives the same tree from its tokens. A name a declaration may not take, and a value the scan declines, are left to the tokens. A scan that looks at the token after a declaration can meet one of these.
 //! - The lexer stops after each `::` it makes, as it does after a `{`, and the parser reads nothing past one before it knows the declaration (`decl_ahead`, `place_end` and `tagged_member_ahead` stop there). At the `::` of a plain declaration, `defer_value_in_text` asks the lexer to find the end of the value in the text (`lexer::skip::skip_value`): the same scan of strings, notes, here-strings and comments as a body's, counting brackets and braces, which finds what the token scan of `defer_value` finds. The value's tokens are never made. An aggregate's closing `}` is made, since a declaration that ends in a block needs no `;`. When the scan declines (a value `defer_value` would parse now, or text the lexer would report an error for), the tokens are made and `defer_value` decides as before.
 //! - A lexical error inside a skipped body (an unknown escape, a number that is too large) is found when the body is first read, with the span a full lex gives. A body that does not end (an unclosed string, comment or brace) is not skipped, so the file fails to load with the lexer's error as before.
 //! - A syntax error or lenient construct in a deferred body or value is found when it is first read. Sema reads bodies through `Compiler::proc_body`, and resolves a declaration only after `Compiler::parse_decl_value`; both report what the parse found as if it came from a whole-file parse. A syntax error in a body or value the program never uses is never reported. The standard library is tested to parse, and `parser::tests::deferred` checks that every stdlib file gives the same tree either way, so users never see the difference.
@@ -394,12 +395,6 @@ fn parse_library_file(
 
     let mut parser = Parser::lazy(text, file, target);
 
-    parser.deferred = Some(std::sync::Arc::new(deferred::BodySource::new(
-        text.clone(),
-        file,
-        Some(target),
-    )));
-
     let parsed = parser.parse_file_stmts();
 
     // A file with a lexical error is reported for that, as when all of it is lexed first.
@@ -567,7 +562,9 @@ impl<'a> Parser<'a> {
     }
 
     /// A parser that lexes `src` as it goes, for a library file read for `target`.
-    fn lazy(src: &'a str, file: FileId, target: PlatformTarget) -> Self {
+    /// It leaves for later what a parse for a target does, and reads plain statements whole.
+    fn lazy(src: &'a std::sync::Arc<str>, file: FileId, target: PlatformTarget) -> Self {
+        let mut feed = crate::lexer::LazyLexer::new(file, src, target);
         let mut parser = Self::with_tokens(
             src,
             crate::lexer::LazyLexer::buffer(src),
@@ -575,7 +572,13 @@ impl<'a> Parser<'a> {
         );
 
         parser.platform = Some(target);
-        parser.feed = Some(Box::new(crate::lexer::LazyLexer::new(file, src, target)));
+        parser.deferred = Some(std::sync::Arc::new(deferred::BodySource::new(
+            src.clone(),
+            file,
+            Some(target),
+        )));
+        feed.read_whole_statements(deferred::value_rules());
+        parser.feed = Some(Box::new(feed));
         parser.fill_ahead();
         parser
     }
@@ -1268,6 +1271,7 @@ fn describe(tok: Tok, lits: &Literals) -> String {
         Tok::Int(_) | Tok::Float(_) => "number".into(),
         Tok::Str(_) => "string literal".into(),
         Tok::Punct(p) => format!("`{}`", p.text()),
+        Tok::Constant(constant) => format!("`{}`", lits.constant(constant).name),
         Tok::Eof => "end of file".into(),
     }
 }
@@ -1295,7 +1299,7 @@ mod words {
 
     /// One flag per symbol number that is one of the words, from the table below; symbols made
     /// after the table was built are not.
-    fn flags() -> &'static [bool] {
+    pub(super) fn flags() -> &'static [bool] {
         static FLAGS: OnceLock<Vec<bool>> = OnceLock::new();
 
         FLAGS.get_or_init(|| {

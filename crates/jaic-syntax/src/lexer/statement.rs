@@ -1,0 +1,79 @@
+//! A whole statement `NAME :: value;` of a library file made into one token. The bindings hold
+//! thousands, and a program uses few.
+use super::punct::P;
+use super::scan::{Lexer, starts_name};
+use super::{ConstantStatement, Tok, skip};
+use crate::intern::Local;
+
+/// Which values of constants are read with their file, so their statements are not made into one
+/// token: those that hold a directive in `reject`, or one in `suffix` outside brackets.
+#[derive(Clone, Copy)]
+pub(crate) struct ValueRules {
+    pub(crate) reject: &'static [&'static str],
+    pub(crate) suffix: &'static [&'static str],
+    /// By symbol number, the names a declaration may not take, which the parser refuses.
+    pub(crate) refused_names: &'static [bool],
+}
+
+impl Lexer<'_> {
+    /// Whether a statement of the file's own level can start at the next token: the one before
+    /// ended a statement, and every block around it is that of an `#if` the platform picked.
+    fn at_file_statement(&self) -> bool {
+        self.opaque_braces == 0
+            && match self.out.last().map(|t| t.tok) {
+                None | Some(Tok::Punct(P::Semi) | Tok::Constant(_)) => true,
+                Some(Tok::Punct(P::RBrace)) => self.newline,
+                _ => false,
+            }
+    }
+
+    /// With the next token at `self.at`: makes the statement there into one token, when it is one
+    /// the parse can leave for later whole. False, with nothing made, when it is not.
+    pub(super) fn whole_statement(
+        &mut self,
+        rules: ValueRules,
+        local: &mut Option<&mut Local<'_>>,
+    ) -> bool {
+        if !self.at_file_statement() {
+            return false;
+        }
+
+        let start = self.at;
+
+        if !starts_name(self.src, start) {
+            return false;
+        }
+
+        let name_end = super::scan::word_end(self.src, start);
+        let Some(from) = skip::colons_end(self.src, name_end) else {
+            return false;
+        };
+        let name = super::scan::intern(local, &self.text[start..name_end]);
+
+        let refused = rules.refused_names.get(name.index() as usize);
+
+        if refused.is_some_and(|&refused| refused) {
+            return false;
+        }
+
+        let Some(found) = skip::constant_text(self.src, from, rules.reject, rules.suffix) else {
+            // `skip_value_after_colons` need not look at it again.
+            self.no_skip_at = from;
+
+            return false;
+        };
+        let constant = self.lits.add_constant(ConstantStatement {
+            name,
+            name_end: name_end as u32,
+            start: found.value.start as u32,
+            end: found.value.end as u32,
+            newline: found.value.newline,
+        });
+
+        self.at = found.value.end;
+        self.push(Tok::Constant(constant), start);
+        self.at = found.end;
+
+        true
+    }
+}

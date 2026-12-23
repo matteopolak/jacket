@@ -773,3 +773,63 @@ fn word_hash(bytes: &[u8]) -> u64 {
 
 #[cfg(test)]
 mod tests;
+
+/// The value of a `NAME :: value;` found in the text.
+pub(crate) struct ConstantText {
+    pub value: ValueEnd,
+    /// Just past the `;`, or past the `}` of an aggregate with none after it.
+    pub end: usize,
+}
+
+/// Whether the first word at or after `from` starts the value of a `struct`, `union` or `enum`.
+pub(crate) fn starts_aggregate(src: &[u8], from: usize) -> bool {
+    let rest = src.get(from..).unwrap_or_default();
+    let Some(at) = rest.iter().position(|b| !b.is_ascii_whitespace()) else {
+        return false;
+    };
+
+    // Nearly every value starts with another letter.
+    matches!(rest[at], b's' | b'u' | b'e')
+        && matches!(
+            &rest[at..word_end(rest, at)],
+            b"struct" | b"union" | b"enum" | b"enum_flags"
+        )
+}
+
+/// Where the `::` after the name that ends at `name_end` ends, when only blanks stand between.
+pub(crate) fn colons_end(src: &[u8], name_end: usize) -> Option<usize> {
+    let at = spaces_end(src, name_end);
+
+    src[at..].starts_with(b"::").then_some(at + 2)
+}
+
+/// The value after the `::` that ends at `from`, and the `;` after it. `None` where
+/// [`skip_value`] declines.
+pub(crate) fn constant_text(
+    src: &[u8],
+    from: usize,
+    reject: &[&str],
+    suffix: &[&str],
+) -> Option<ConstantText> {
+    let aggregate = starts_aggregate(src, from);
+    let value = skip_value(src, from, aggregate, reject, suffix)?;
+    let end = match semicolon_end(src, value.end) {
+        Some(end) => end,
+        // A note here is the declaration's own, where one after a `;` is the statement's.
+        None if aggregate && src.get(trivia_end(src, value.end).0) != Some(&b'@') => value.end,
+        None => return None,
+    };
+
+    Some(ConstantText {
+        value,
+        end,
+    })
+}
+
+/// Steps over spaces and tabs from `at`.
+fn spaces_end(src: &[u8], at: usize) -> usize {
+    at + src[at..]
+        .iter()
+        .take_while(|&&b| matches!(b, b' ' | b'\t'))
+        .count()
+}

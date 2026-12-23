@@ -656,7 +656,7 @@ impl Parser<'_> {
             Tok::Ident(name) => self.parse_ident_primary(name),
             Tok::Directive(name) => self.parse_directive_expr(name.as_str()),
             Tok::Punct(p) => self.parse_punct_primary(p),
-            Tok::Note(_) | Tok::Eof => Err(self.expected("expression", "")),
+            Tok::Note(_) | Tok::Constant(_) | Tok::Eof => Err(self.expected("expression", "")),
         }
     }
 

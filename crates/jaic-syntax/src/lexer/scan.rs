@@ -57,6 +57,10 @@ pub(super) struct Lexer<'a> {
     pub(super) marks: Vec<Mark>,
     /// Whether `marks` are kept.
     pub(super) lazy: bool,
+    /// Set for a file whose plain statements are made into one token each (`statement.rs`).
+    pub(super) statements: Option<super::ValueRules>,
+    /// The end of a `::` whose value `whole_statement` found no end of.
+    pub(super) no_skip_at: usize,
 }
 
 /// How many tokens `lex_stoppable` makes between two questions to `stop`. Long scans inside one
@@ -182,7 +186,7 @@ pub(super) fn starts_name(src: &[u8], at: usize) -> bool {
 
 /// `Sym::intern`, through the thread's cache when the lexer holds it.
 #[inline(always)]
-fn intern(local: &mut Option<&mut Local<'_>>, text: &str) -> Sym {
+pub(super) fn intern(local: &mut Option<&mut Local<'_>>, text: &str) -> Sym {
     match local {
         Some(local) => local.intern(text),
         None => Sym::intern(text),
@@ -238,6 +242,8 @@ impl<'a> Lexer<'a> {
             line_strings: false,
             marks: Vec::new(),
             lazy: false,
+            statements: None,
+            no_skip_at: usize::MAX,
         }
     }
 
@@ -468,6 +474,12 @@ impl<'a> Lexer<'a> {
             self.push(Tok::Eof, at);
 
             return Ok(true);
+        }
+
+        if let Some(rules) = self.statements
+            && self.whole_statement(rules, local)
+        {
+            return Ok(false);
         }
 
         let start = self.at;

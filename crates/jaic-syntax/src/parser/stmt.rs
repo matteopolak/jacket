@@ -188,6 +188,7 @@ impl Parser<'_> {
                 self.parse_keyword_stmt(true)
             }
             Tok::Directive(name) => self.parse_directive_stmt(name.as_str()),
+            Tok::Constant(constant) => self.parse_whole_constant(*constant),
             Tok::Ident(_) => self.parse_keyword_stmt(false),
             _ => self.parse_terminated_simple(),
         }

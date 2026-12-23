@@ -21,7 +21,7 @@ pub(super) struct Mark {
     pub(super) opaque_braces: usize,
     pub(super) last_if: usize,
     /// How many literal values existed (`Literals::lens`).
-    pub(super) lits: [u32; 4],
+    pub(super) lits: super::LiteralLens,
 }
 
 impl Lexer<'_> {
@@ -106,6 +106,10 @@ impl Lexer<'_> {
         suffix: &[&str],
     ) -> Option<super::skip::ValueEnd> {
         if self.out.last().map(|t| &t.tok) != Some(&Tok::Punct(P::ColonColon)) {
+            return None;
+        }
+
+        if self.at == self.no_skip_at {
             return None;
         }
 

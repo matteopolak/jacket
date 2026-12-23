@@ -257,6 +257,112 @@ fn a_syntax_error_in_a_deferred_initializer_is_the_one_a_full_parse_gives() {
     }
 }
 
+/// Checks that `src` reads the same whole and with its parts left for later: how many tokens
+/// each reading made and looked at.
+fn tokens_read(src: &str) -> (u64, u64) {
+    let text: Arc<str> = src.into();
+    let (full, all) = crate::work::measure(|| parse_library_file(FileId(1), &text, TARGET, false));
+    let full = full.unwrap_or_else(|e| panic!("{src:?}: {}", e.message));
+    let (lazy, some) = crate::work::measure(|| parse_library_file(FileId(1), &text, TARGET, true));
+    let lazy = lazy.unwrap_or_else(|e| panic!("{src:?}: {}", e.message));
+
+    assert_eq!(full.lenient, lazy.lenient, "{src:?}");
+    assert!(shape(&full) == shape(&lazy), "{src:?}\n{full:?}\n{lazy:?}");
+
+    (all, some)
+}
+
+/// Statements that are not a plain `NAME :: value;`, but look like one at the start, read as a full parse reads them.
+#[test]
+fn a_statement_that_only_looks_plain_is_read_as_a_full_parse_reads_it() {
+    for src in [
+        "A :: 1; B :: 2; // both\nC :: 3 /* ; */ ;",
+        "A :: 1; @note\nB :: 2;",
+        "A :: 1; @note B :: 2;",
+        "A :: 1 @note\n;\nB :: 2;",
+        "A\\_B :: 1;\nC :: A\\_B;",
+        "\u{a0}A\u{a0}:: 1;\nµs :: 2;",
+        "A\n::\n1\n;",
+        "A, B :: 1, 2;",
+        "A : int : 1;",
+        "operator + :: (a: V, b: V) -> V { return a; }",
+        "operator == :: eq;",
+        "using E :: enum { A; };\nF :: enum { B; };\nG :: enum { C; }\nH :: 1;",
+        "S :: struct { x: int; } ;\nT :: 1;",
+        "S :: struct { x: int; } @note\nT :: 1;",
+        "S :: struct { x: int; } #no_padding\nT :: 1;",
+        "S :: struct(N: int) { x: [N] int; }\n#modify { return true; }\nT :: 1;",
+        "f :: () { A :: 1; B :: 2; #assert(size_of(S) == 8); }",
+        "f :: () #foreign lib;\ng :: () -> s32 #c_call #foreign lib \"h\";",
+        "l :: #library \"c\";\nm :: #import \"M\";\ne :: () #program_export { }",
+        "#if OS == .LINUX { A :: 1; #assert(size_of(S) == 8); } else { A :: 2; }\nB :: 1;",
+        "#if OS == .MACOS { A :: 1; } else { B :: 2; }\nC :: 1;",
+        "#if DEBUG { A :: 1; #assert(size_of(S) == 8); }\nB :: 1;",
+        "#if DEBUG { #if OS == .LINUX { A :: 1; } }\nB :: 1;",
+        "S :: struct { A :: 1; #if N { B :: 2; } #assert(size_of(T) == 8); } A :: 1;",
+        "H :: #string END\nA :: 1;\nEND\nB :: 1;",
+        "V :: .{ a = \";\", b = .[1, 2] };\nW :: #run f(1, 2);\nX :: #run { return 1; };\nY :: 1;",
+        "V :: ifx A then 1 else 2;\nW :: (a: int) => a + 1;\nX :: 1;",
+        "x := 1;\nA :: x;\ny: int;\nB :: y;",
+        "V :: Vector4.{ 1, 2, 3, 4 };\nW :: v2.[1, 2];\nX :: 0x1.{ };\nY :: a.b1.{ 1. };",
+        "f();\nA :: 1;",
+        "#run f();\nA :: 1;\n#scope_file\nB :: 1;\n#load \"b.jai\";\nC :: 1;",
+    ] {
+        tokens_read(src);
+    }
+}
+
+/// A name no declaration may take is refused in a plain constant as in any other.
+#[test]
+fn a_plain_constant_cannot_take_a_reserved_name() {
+    for name in [
+        "Code", "string", "s16", "null", "then", "case", "struct", "for",
+    ] {
+        let text: Arc<str> = format!("A :: 1;\n{name} :: 2;\nB :: 3;\n").into();
+        let full = parse_library_file(FileId(0), &text, TARGET, false).unwrap_err();
+        let lazy = parse_library_file(FileId(0), &text, TARGET, true).unwrap_err();
+
+        assert_eq!(
+            (&lazy.message, lazy.code, lazy.span),
+            (&full.message, full.code, full.span),
+            "{name}"
+        );
+    }
+}
+
+/// What follows an aggregate does not change whether it is left for later.
+#[test]
+fn an_aggregate_is_left_for_later_whatever_statement_follows_it() {
+    let theme = "Theme :: struct {\n    color := Vector4.{ .5, .5, .5, 1.0 };\n}";
+
+    for next in [
+        "",
+        "\nB :: 1;",
+        "\n#assert(size_of(Theme) == 16);",
+        "\nb: int;",
+        "\n#run f();",
+    ] {
+        let text: Arc<str> = format!("{theme}{next}\n").into();
+        let file = parse_file_for_target(FileId(0), &text, TARGET).unwrap();
+        let StmtKind::Decl(decl) = &file.stmts[0].kind else {
+            panic!("not a declaration");
+        };
+
+        assert!(decl.value.is_pending(), "{next:?}");
+        tokens_read(&text);
+    }
+}
+
+#[test]
+fn a_plain_constant_costs_the_parser_a_few_token_reads() {
+    let constants: String = (0..100)
+        .map(|n| format!("NAME_{n} :: {n} + {n};\n"))
+        .collect();
+    let (all, some) = tokens_read(&constants);
+
+    assert!(some * 2 < all, "{some} tokens looked at, not {all}");
+}
+
 /// Values that loading the file reads, that every compile reads, or whose end only a full parse
 /// finds, are parsed with the file.
 #[test]

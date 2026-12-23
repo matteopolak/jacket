@@ -12,10 +12,15 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, OnceLock};
 
+use super::stmt::stmt;
 use super::{PResult, Parser, PlatformTarget};
-use crate::ast::{Block, CheckBits, Decl, DeclKind, Expr, ParsedLeniency};
+use crate::ast::{
+    AstId, Block, CheckBits, Decl, DeclKind, DeclValue, Expr, Ident, Notes, ParsedLeniency, Stmt,
+    StmtKind,
+};
 use crate::diagnostics::Diagnostic;
-use crate::lexer::{P, Tok, Token};
+use crate::few::Few;
+use crate::lexer::{Lit, P, Tok, Token, ValueRules};
 use crate::source::{FileId, Span};
 
 /// The text of a file whose bodies and values are parsed on first use, shared by them.
@@ -430,7 +435,57 @@ const DECL_SUFFIX: &[&str] = &[
     "type_info_none",
 ];
 
+/// The values `lexer::statement` leaves to the parser.
+pub(super) fn value_rules() -> ValueRules {
+    ValueRules {
+        reject: READ_AT_LOAD,
+        suffix: DECL_SUFFIX,
+        refused_names: super::words::flags(),
+    }
+}
+
 impl Parser<'_> {
+    /// At a [`Tok::Constant`]: the declaration it stands for, whose value is parsed on first use.
+    pub(super) fn parse_whole_constant(&mut self, constant: Lit) -> PResult<Stmt> {
+        let constant = self.lits.constant(constant);
+        let span = self.span();
+        let value = DeferredRange::of_text(
+            self,
+            constant.start as usize,
+            constant.end as usize,
+            constant.newline,
+        )
+        .map(|range| DeferredValue {
+            range,
+            defer_inner: false,
+            kind: DeclKind::Const,
+            parsed: OnceLock::new(),
+        })
+        .ok_or_else(|| self.expected("a declaration", ""))?;
+        let decl = Decl {
+            id: AstId::fresh(),
+            names: Few::one(Ident {
+                name: constant.name,
+                span: Span {
+                    end: constant.name_end,
+                    ..span
+                },
+            }),
+            kind: DeclKind::Const,
+            ty: None,
+            value: DeclValue::deferred(value),
+            using: false,
+            as_: false,
+            backtick: false,
+            notes: Notes::default(),
+            span,
+            rare: None,
+        };
+
+        self.bump();
+        Ok(stmt(StmtKind::Decl(Arc::new(decl)), span))
+    }
+
     /// Whether this parse defers the value of `decl`: it defers, `decl` declares one plain name at
     /// file level, and nothing else reads the value.
     fn may_defer_value(&self, decl: &Decl) -> bool {
@@ -467,7 +522,10 @@ impl Parser<'_> {
 
         ParseContext::of(self)?;
 
-        let aggregate = self.value_is_aggregate(self.toks[self.pos].span.end as usize);
+        let aggregate = crate::lexer::skip::starts_aggregate(
+            self.src.as_bytes(),
+            self.toks[self.pos].span.end as usize,
+        );
         let feed = self.feed.as_mut()?;
         let end = feed.skip_value(&mut self.toks, aggregate, READ_AT_LOAD, DECL_SUFFIX)?;
         let range = DeferredRange::of_text(self, end.start, end.end, end.newline)?;
@@ -487,25 +545,6 @@ impl Parser<'_> {
             kind: decl.kind,
             parsed: OnceLock::new(),
         })
-    }
-
-    /// Whether the first word at or after byte `from` starts the value of a `struct`, `union` or
-    /// `enum`.
-    fn value_is_aggregate(&self, from: usize) -> bool {
-        let rest = &self.src.as_bytes()[from.min(self.src.len())..];
-        let at = rest
-            .iter()
-            .position(|b| !b.is_ascii_whitespace())
-            .unwrap_or(rest.len());
-        let word = rest[at..]
-            .iter()
-            .take_while(|&&b| b.is_ascii_alphanumeric() || b == b'_')
-            .count();
-
-        matches!(
-            &rest[at..at + word],
-            b"struct" | b"union" | b"enum" | b"enum_flags"
-        )
     }
 
     /// At the `{` of a procedure body: step over it to its matching `}` and return it deferred,
@@ -629,7 +668,7 @@ impl Parser<'_> {
                 Tok::Punct(P::Semi | P::RBrace) | Tok::Eof | Tok::Note(_) => true,
                 // A struct's `#modify` may be written after its body.
                 Tok::Directive(name) if name.as_str() == "modify" => false,
-                Tok::Ident(_) | Tok::Directive(_) => next.newline_before,
+                Tok::Ident(_) | Tok::Directive(_) | Tok::Constant(_) => next.newline_before,
                 _ => false,
             };
 

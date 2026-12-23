@@ -371,6 +371,12 @@ impl<'a> LazyLexer<'a> {
         }
     }
 
+    /// Makes each plain statement of the file from now on one token, but for the constants whose
+    /// values `rules` keeps (`Lexer::whole_statement`).
+    pub(crate) fn read_whole_statements(&mut self, rules: super::ValueRules) {
+        self.lexer.statements = Some(rules);
+    }
+
     /// Whether the end of the text, or a lexical error, was reached: no token will be added.
     pub(crate) fn done(&self) -> bool {
         self.done
