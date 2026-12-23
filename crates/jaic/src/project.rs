@@ -191,7 +191,7 @@ impl ProgramInputs {
         let stdlib = crate::enclosing_stdlib(fs, main, default_stdlib)
             .unwrap_or_else(|| default_stdlib.to_path_buf());
         let canonical =
-            |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+            |path: &Path| crate::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
 
         Self {
             configured: Vec::new(),
