@@ -79,6 +79,20 @@ counting_allocator :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memor
 }
 
 main :: () {
+    // An array is a `while` condition while it holds elements.
+    pending: [..] int;
+
+    array_add(*pending, 1, 2);
+    drained := 0;
+
+    while pending {
+        pop(*pending);
+        drained += 1;
+    }
+
+    assert(drained == 2);
+    array_free(pending);
+
     // Fixed-size arrays: the length is in the type and is known without storing a count.
     splashes: [8] Splash;
 

@@ -73,6 +73,12 @@ pick_type :: (wide: bool) -> Type {
 Computed :: #run pick_type(false);
 
 main :: () {
+    // An integer variable combined with a float is converted to the float type.
+    whole := 1;
+    part := 2.5;
+
+    assert(whole + part == 3.5 && whole < part);
+
     float_default();
     // Static typing: every constant, variable and expression has a type.
     x := 5;

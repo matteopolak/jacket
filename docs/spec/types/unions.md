@@ -8,7 +8,7 @@ A union is declared with the keyword `union` where a struct declaration would us
 
 ## Memory layout
 
-The fields of a union share memory, so only one of them is active at a time. A struct, by contrast, holds all of its fields at the same time. Local variables of union type overlap one another. An empty union has a size of 4.[6][7][8][9]
+The fields of a union share memory, so only one of them is active at a time. A struct, by contrast, holds all of its fields at the same time. Local variables of union type overlap one another. An empty union, like an empty struct, has a size of 0.[6][7][8][9]
 
 Offset union notation restarts the layout at the member it specifies. When a struct contains a union value, copying the struct copies the whole union.[10][11]
 

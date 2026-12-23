@@ -88,6 +88,8 @@ area :: (item: Item) -> float64 {
 }
 
 main :: () {
+    #assert size_of(Empty_Union) == 0;
+
     // Declaration: also inside a procedure.
     Local :: union {
         x: s32;

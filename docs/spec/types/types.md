@@ -45,7 +45,7 @@ Structs are not the only kind of type, since integers, floating-point numbers, p
 
 ## Integer types
 
-The name `int` is an alias for `S64`. Integer types widen automatically. Integers of different types may be combined in one expression, but an integer and a floating-point value cannot be.[31][32][33]
+The name `int` is an alias for `S64`. Integer types widen automatically. Integers of different types may be combined in one expression, and an integer combined with a floating-point value is converted to the floating-point type.[31][32][33]
 
 ### Signedness
 

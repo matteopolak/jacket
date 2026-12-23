@@ -28,7 +28,7 @@ Matching a procedure that has polymorphic variables follows the regular type-mat
 
 ## Autopoly
 
-With autopoly, a polymorphic struct is passed as if it were an ordinary struct, and the compiler supplies its polymorphic arguments. Autopoly structs are instantiated without a declaration written by the programmer. A polymorphic procedure that takes an auto-poly declaration is called in the same way as a procedure whose struct takes polymorphic parameters. A parameter whose struct has default arguments is not auto-polymorphized. A struct being polymorphed has its member types treated as available, provided its parameters and its polymorphic definition are both known.[20][21][22][23][24]
+With autopoly, a polymorphic struct is passed as if it were an ordinary struct, and the compiler supplies its polymorphic arguments. Autopoly structs are instantiated without a declaration written by the programmer. A polymorphic procedure that takes an auto-poly declaration is called in the same way as a procedure whose struct takes polymorphic parameters. A parameter whose struct has default arguments is auto-polymorphized like any other, so it accepts an instance with other arguments. A struct being polymorphed has its member types treated as available, provided its parameters and its polymorphic definition are both known.[20][21][22][23][24]
 
 ## Inline assembly
 

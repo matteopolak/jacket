@@ -189,7 +189,23 @@ Starts_Late :: enum {
     SECOND;
 }
 
+Step :: enum {
+    FIRST;
+    SECOND;
+    THIRD;
+}
+
 main :: () {
+    // An integer constant converts to an enum, and adding one gives a value of the enum.
+    from_constant: Step = 1;
+    moved := from_constant + 1;
+
+    assert(from_constant == .SECOND && moved == .THIRD);
+    assert(cast(bool) from_constant && !cast(bool) Step.FIRST);
+
+    // As a condition, an enum value is true when it is not zero.
+    assert(!!Step.SECOND && !Step.FIRST);
+
     // An enum with no initial value is zero, even when no member is.
     unset: Starts_Late;
 

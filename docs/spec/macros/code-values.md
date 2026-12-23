@@ -46,7 +46,7 @@ my_code is code
 
 ### Wildcards
 
-Inside a `#code` template, `#1` acts as a wildcard.[19]
+A design shown for `#code` templates makes `#1` a wildcard.[19] jaic has no wildcards and rejects `#1`.
 
 ```jai
 #code f(#1 + y * z);

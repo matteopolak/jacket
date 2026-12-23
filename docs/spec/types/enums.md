@@ -50,7 +50,7 @@ Shading_Flag :: enum_flags s32 {
 
 ### Automatic values
 
-When values are assigned automatically in an `enum_flags` declaration, each value is double the one before, so the values are powers of two. The compiler reports an error when automatic assignment follows a value that is not a single flag. Zero converts implicitly to every enum type, whereas other integers need an explicit cast to the flags type.[23][24][25][26]
+When values are assigned automatically in an `enum_flags` declaration, each value is double the one before, so the values are powers of two. The compiler reports an error when automatic assignment follows a value that is not a single flag. An integer constant converts implicitly to every enum type, whereas an integer variable needs an explicit cast.[23][24][25][26]
 
 ### Printing and tests
 
@@ -104,11 +104,11 @@ An enum value can index an array when its enum type is written fully qualified. 
 
 ### Strictness
 
-The representational type of an enum is its loose type, and enum values can be cast to it. A named enum is a strict type; it never converts to another type. Assigning the integer `10` to such an enum is a compile-time type mismatch error. The compiler can detect when one enum's value is used where a different enum is expected. The members of an unnamed enum are loosely typed integers, which lets the compiler infer a type for them when they are stored elsewhere.[48][49][50][51][52]
+The representational type of an enum is its loose type, and enum values can be cast to it. A named enum is a strict type; it never converts to another type. Assigning an integer variable to such an enum is a compile-time type mismatch error; an integer constant such as `10` converts. The compiler can detect when one enum's value is used where a different enum is expected. The members of an unnamed enum are loosely typed integers, which lets the compiler infer a type for them when they are stored elsewhere.[48][49][50][51][52]
 
 ### Arithmetic and bool
 
-With autocast, an integer added to an enum value yields the enum value it corresponds to. Without autocast, adding an integer to an enum is normally an error. Enum values do not currently convert to `bool`.[53][54][55]
+An integer constant added to or subtracted from an enum value gives a value of the enum. An enum value does not convert to `bool` when it is assigned or passed. It can still be a condition, where it is true when its value is not zero, so `if E.B` holds for a member other than zero.[53][54][55]
 
 ## Iteration
 

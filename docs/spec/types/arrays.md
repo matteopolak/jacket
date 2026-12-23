@@ -16,7 +16,7 @@ Arrays are either static or dynamic. Two fixed-size arrays belong to the same ty
 
 ## Array count and truth value
 
-The count of an array has type `s64`. An array used as an `if` condition is true when its count is nonzero, so an empty array is false.[9][10]
+The count of an array has type `s64`. An array used as an `if` or `while` condition is true when its count is nonzero, so an empty array is false.[9][10]
 
 ## Dynamically sized and unsized arrays
 

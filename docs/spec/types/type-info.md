@@ -20,7 +20,7 @@ Casting a type to `Type_Info` or another pointer type makes the compiler complet
 ti := type_info(T);
 ```
 
-`type_info_of` applied to a struct value yields that value's type info, and casting the result to a pointer to `Type_Info_Struct` accesses the struct's type information. `type_info_of` also accepts an enum name. A constant type can instead be cast to a pointer to `Type_Info`, and the substructs of `Type_Info` can be reached through constant casts.[16][17][18][19]
+`type_info` applied to the type of a struct value yields that type's info, and casting the result to a pointer to `Type_Info_Struct` accesses the struct's type information. `type_info` also accepts an enum name. A constant type can instead be cast to a pointer to `Type_Info`, and the substructs of `Type_Info` can be reached through constant casts.[16][17][18][19]
 
 ```jai
 ti := T.(*Type_Info);
