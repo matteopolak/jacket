@@ -44,10 +44,11 @@ export const SCRATCH_SPACE = 'playground/scratch';
 const LINK_SPACE = 'playground/link/';
 
 /** The space of an example picked from the menu. @param {string} example */
-export const exampleSpace = (example) => (example ? 'playground/example/' + example : SCRATCH_SPACE);
+export const exampleSpace = (example) =>
+  example ? 'playground/example/' + example : SCRATCH_SPACE;
 
 /** The files in an order that does not depend on how they were listed. @param {Record<string, string>} files */
-const written = (files) => JSON.stringify(Object.entries(files).sort());
+const written = (files) => JSON.stringify(Object.entries(files).toSorted());
 
 /**
  * The workspace an address holds, with its space. When it holds the files `before` has (the page's
