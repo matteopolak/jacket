@@ -108,6 +108,7 @@ An unknown key is an error.
 | `source` | `repository`, the git repository whose tags are the releases; `tag` and `url` and `root` (the archive's folder), written with `{version}` (more than once when the tag repeats it) and, in the last two, `{tag}`; `scheme` (`semver`, `calendar` or `integer`); `separator`, what the tag writes between the version's numbers (curl's `_`); `license`, the files copied beside the library; `notices`, files whose comments that state a copyright (an XML file's `<copyright>`) are gathered into `THIRD-PARTY-NOTICES.txt`, with `folder/*.ext` for a folder; `patches`, [changes to the source](#patches); `kind` (`archive`, or `sdk` for headers installed on the machine, which cannot be built yet) |
 | `versions` | the tested versions, each with the sha256 of its archive, or with [its own URL](#a-url-for-each-version) |
 | `sources.<name>` | [another pinned archive](#more-than-one-source): `version`, `url`, `root`, `sha256` and `license`, and `notices` |
+| `dependencies` | [the recipes the library is built with](#libraries-that-need-another), each with a range of versions |
 | `bindings` | `headers`, `library` (the `#library` constant) and the generator's options, named as the fields of `Module` in `tools/bindings/generator/engine.jai` with `-` for `_`; `imports`, modules the declarations import; `helpers`, hand-written Jai files beside the recipe; `system-library` and `system-headers`, for [a library of the system](#a-library-of-the-system) |
 | `build` | `units`, `include`, `defines`, `cflags`, `cxxflags`, `unit-flags` (arguments for one unit), `libraries` and `frameworks` (linked into the shared library and into programs); `exports`, for [headers that mark no exports](#exports); `sources`, C files beside the recipe that are built into the library and read for their declarations. A unit `@recipe/<file>` is a C or C++ file beside the recipe that is only built; `headers` and `forced-includes`, for [headers beside the recipe](#headers-beside-the-recipe) |
 | `build.cmake` | builds with CMake instead of compiling `units`: `static` and `shared`, the targets of the two libraries; `options` of the configure step; `script`, a CMake file beside the recipe, included after the source's targets |
@@ -163,6 +164,28 @@ includes = ["@vulkan-headers/include"]
 ```
 
 Its `license` files are copied beside the library as `<name>-<file>`. A source has one version for all versions of the library; a `[[when]]` table can set `sources.<name>.version` and `sources.<name>.sha256`. A name is lower-case letters, digits and `-`, and not `source`, `recipe` or `sdk`.
+
+### Libraries that need another
+
+A library that calls one with a recipe of its own names that recipe, and the versions it works with, in `[dependencies]`:
+
+```toml
+[dependencies]
+sdl3 = ">=3.2"
+
+[bindings]
+headers = ["include/SDL3_image/SDL_image.h"]
+includes = ["include", "@sdl3/include"]
+
+[build]
+include = ["include", "@sdl3/include"]
+```
+
+`@<recipe>/…` is a path in the other library's source, as for `[sources.<name>]`. What its headers declare is not bound again: the module imports the other one's and uses its types. The library holds only its own code, so a program has one copy of the other library, whether or not it imports that one too.
+
+`jacket dep add` adds an entry for each library that a recipe needs: the version jacket ships when it is in the range, otherwise the newest tested one that is. A `[[when]]` table can change the ranges.
+
+These are errors: a name that is no recipe, a recipe that needs itself (also through others), a range that is not one, a name that is also a source's, and `[dependencies]` in a recipe that builds with CMake.
 
 ### Headers beside the recipe
 

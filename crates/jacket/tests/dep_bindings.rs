@@ -200,6 +200,85 @@ units = ["{name}.c"]
         jacket_dep::sha256::of_file(&self.project.root.path().join("archives").join(file)).unwrap()
     }
 
+    /// Replaces the files of `name` 1.0.0, the hash its recipe pins, and `from` with `to` in it.
+    fn source(&self, name: &str, files: &[(&str, &str)], changes: &[(&str, &str)]) {
+        let archives = self.project.root.path().join("archives");
+        let folder = format!("{name}-1.0.0");
+        let archive = format!("{folder}.tar.gz");
+        let old = self.hash(&archive);
+
+        for (file, text) in files {
+            std::fs::write(archives.join(&folder).join(file), text).unwrap();
+        }
+
+        let status = Command::new("tar")
+            .arg("-czf")
+            .arg(archives.join(&archive))
+            .arg("-C")
+            .arg(&archives)
+            .arg(&folder)
+            .status()
+            .unwrap();
+
+        assert!(status.success());
+        self.server.files.lock().unwrap().insert(
+            format!("/{archive}"),
+            std::fs::read(archives.join(&archive)).unwrap(),
+        );
+        let file = self.recipes.join(format!("{name}.toml"));
+        let mut text = std::fs::read_to_string(&file)
+            .unwrap()
+            .replace(&old, &self.hash(&archive));
+
+        for (from, to) in changes {
+            assert!(text.contains(from), "{from}");
+            text = text.replace(from, to);
+        }
+
+        std::fs::write(&file, text).unwrap();
+    }
+
+    /// Has `other` need `small`: `small` counts, and `other` counts with it.
+    fn dependent(&self) {
+        self.source(
+            "small",
+            &[
+                (
+                    "small.h",
+                    "typedef struct { int step; } Small_Step;\nint small_count(Small_Step *step);\n",
+                ),
+                (
+                    "small.c",
+                    "#include \"small.h\"\nstatic int count;\n\
+                     int small_count(Small_Step *step) { count += step->step; return count; }\n",
+                ),
+            ],
+            &[],
+        );
+        self.source(
+            "other",
+            &[
+                (
+                    "other.h",
+                    "#include <small.h>\nint other_count(Small_Step *step);\n",
+                ),
+                (
+                    "other.c",
+                    "#include \"other.h\"\n\
+                     int other_count(Small_Step *step) { return small_count(step); }\n",
+                ),
+            ],
+            &[
+                (
+                    "[versions]",
+                    "[dependencies]\nsmall = \">=1\"\n\n[versions]",
+                ),
+                ("[bindings]", "[bindings]\nincludes = [\"@small\"]"),
+                ("[build]", "[build]\ninclude = [\"@small\"]"),
+            ],
+        );
+    }
+
     /// A git package that requires `range` of `small`.
     fn package(&self, name: &str, range: &str) -> Origin {
         let manifest =
@@ -796,6 +875,262 @@ fn a_recipe_of_two_sources_builds_one_library() {
     assert!(run.out.contains("10 30"), "{}{}", run.out, run.err);
 }
 
+/// A program holds one copy of a library that another one needs, in code that runs at compile time and in the program,
+/// whichever of the two is called first, and also when it imports only the other one.
+#[test]
+#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
+fn a_library_and_the_one_that_needs_it_share_their_state() {
+    let world = World::new();
+    let generator = jacket_config::env::TEST_BINDGEN
+        .non_empty()
+        .expect("JACKET_TEST_BINDGEN");
+    let env = [("JACKET_BINDGEN", generator.to_str().unwrap())];
+
+    world.dependent();
+
+    for (order, imports) in [
+        (["small_count", "other_count"], vec!["Small", "Other"]),
+        (["other_count", "small_count"], vec!["Other", "Small"]),
+        (["other_count", "other_count"], vec!["Other"]),
+    ] {
+        let imports: String = imports
+            .iter()
+            .map(|module| format!("#import \"Extensions/Bindings/{module}\";\n"))
+            .collect();
+
+        world.main(&format!(
+            "#import \"Basic\";\n{imports}\ncount :: () -> s32 {{\n    step: s32 = 2;\n    {}(xx *step);\n    \
+             return {}(xx *step);\n}}\n\nAT_COMPILE_TIME :: #run count();\n\nmain :: () {{\n    \
+             print(\"counts % %\\n\", AT_COMPILE_TIME, count());\n}}\n",
+            order[0], order[1]
+        ));
+        ok(&world.jacket_with(&["dep", "sync"], &env));
+        let run = compiler(&world, &["run", "main.jai"]);
+
+        ok(&run);
+        assert!(run.out.contains("counts 4 4"), "{}{}", run.out, run.err);
+    }
+}
+
+/// The library another one's recipe needs gets an entry with it, which stays when that one goes: the program may import
+/// it by itself.
+#[test]
+fn a_library_comes_with_the_ones_its_recipe_needs() {
+    let world = World::new();
+    let small = "small = { bindings = \"small\" }";
+
+    world.dependent();
+    let run = world.jacket(&["dep", "add", "other"]);
+
+    ok(&run);
+    assert!(
+        run.out.contains("needed") && run.out.contains("by other"),
+        "{}",
+        run.out
+    );
+    assert!(
+        world.project.toml().contains(small),
+        "{}",
+        world.project.toml()
+    );
+
+    let run = world.jacket(&["dep", "remove", "small"]);
+
+    assert_eq!(run.code, 2, "{}{}", run.out, run.err);
+    assert!(run.err.contains("small is needed by other"), "{}", run.err);
+
+    let run = world.jacket(&["dep", "remove", "other"]);
+
+    ok(&run);
+    assert!(
+        run.out.contains("no library needs small now"),
+        "{}",
+        run.out
+    );
+    assert!(
+        world.project.toml().contains(small),
+        "{}",
+        world.project.toml()
+    );
+    ok(&world.jacket(&["dep", "remove", "small"]));
+}
+
+/// When only a package leads to it, it goes with the package, as what the package asks for does.
+#[test]
+fn a_library_a_packages_library_needs_goes_with_the_package() {
+    let world = World::new();
+
+    world.dependent();
+    let alpha = Origin::new(
+        world.project.root.path(),
+        "alpha",
+        &[
+            ("module.jai", "A :: 1;\n"),
+            (
+                "jacket.toml",
+                "[dependencies]\nother = { bindings = \"other\", version = \"=1.0.0\" }\n",
+            ),
+        ],
+    );
+
+    alpha.tag("v1.0.0");
+    ok(&world.jacket(&["dep", "add", &format!("{}@^1", alpha.url())]));
+    let toml = world.project.toml();
+
+    assert!(
+        toml.contains("small = { bindings = \"small\", shared = true"),
+        "{toml}"
+    );
+    ok(&world.jacket(&["dep", "remove", "alpha"]));
+    let toml = world.project.toml();
+
+    assert!(!toml.contains("small") && !toml.contains("other"), "{toml}");
+}
+
+/// The entry of a needed library has the newest version the recipe lists when the shipped one is out of the range.
+#[test]
+fn a_needed_library_is_a_listed_version_in_the_range() {
+    let world = World::new();
+
+    world.dependent();
+    let hash = world.hash("small-1.1.0.tar.gz");
+
+    world.source(
+        "small",
+        &[],
+        &[(
+            "[bindings]",
+            &format!("\"1.1.0\" = \"{hash}\"\n\n[bindings]"),
+        )],
+    );
+    world.source("other", &[], &[("small = \">=1\"", "small = \">=1.1\"")]);
+    ok(&world.jacket(&["dep", "add", "other"]));
+    let toml = world.project.toml();
+
+    assert!(
+        toml.contains("version = \">=1.1\", resolved = \"1.1.0\""),
+        "{toml}"
+    );
+
+    // An entry pinned outside the range.
+    let world = World::new();
+
+    world.dependent();
+    world.source("other", &[], &[("small = \">=1\"", "small = \">=1.1\"")]);
+    ok(&world.jacket(&["dep", "add", "small@=1.0.0"]));
+    let before = world.project.toml();
+    let run = world.jacket(&["dep", "add", "other"]);
+
+    assert_eq!(run.code, 2, "{}{}", run.out, run.err);
+    assert!(
+        run.err.contains("the other recipe needs >=1.1") && run.err.contains("asks for =1.0.0"),
+        "{}",
+        run.err
+    );
+    assert_eq!(world.project.toml(), before);
+}
+
+#[test]
+fn two_recipes_whose_ranges_share_no_version_are_an_error_naming_both() {
+    let world = World::new();
+
+    world.dependent();
+    let other = std::fs::read_to_string(world.recipes.join("other.toml")).unwrap();
+
+    std::fs::write(
+        world.recipes.join("third.toml"),
+        other
+            .replace("module = \"Other\"", "module = \"Third\"")
+            .replace("small = \">=1\"", "small = \"^2\""),
+    )
+    .unwrap();
+    world.source("other", &[], &[("small = \">=1\"", "small = \"^1\"")]);
+    ok(&world.jacket(&["dep", "add", "other"]));
+    let before = world.project.toml();
+    let run = world.jacket(&["dep", "add", "third"]);
+
+    assert_eq!(run.code, 2, "{}{}", run.out, run.err);
+    assert!(
+        run.err.contains("the other recipe needs ^1")
+            && run.err.contains("the third recipe needs ^2"),
+        "{}",
+        run.err
+    );
+    assert_eq!(world.project.toml(), before);
+}
+
+/// What a release ships works wherever it is unpacked, without the builds it was made from.
+#[test]
+#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
+fn filled_libraries_find_the_ones_they_need_beside_them() {
+    let world = World::new();
+    let generator = jacket_config::env::TEST_BINDGEN
+        .non_empty()
+        .expect("JACKET_TEST_BINDGEN");
+    let env = [("JACKET_BINDGEN", generator.to_str().unwrap())];
+    let root = world.project.root.path();
+    let (made, moved) = (root.join("made"), root.join("moved"));
+
+    world.dependent();
+    ok(&world.jacket_with(
+        &["dep", "fill", "other", "--out", made.to_str().unwrap()],
+        &env,
+    ));
+    std::fs::rename(&made, &moved).unwrap();
+    std::fs::remove_dir_all(root.join("cache")).unwrap();
+    let platform = std::fs::read_dir(&moved)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| path.is_dir())
+        .unwrap();
+    let toml = world.project.toml().replace(
+        "[project]\n",
+        &format!("[project]\nimport-path = ['{}']\n", platform.display()),
+    );
+
+    std::fs::write(world.project.dir.join("jacket.toml"), toml).unwrap();
+    world.main(
+        "#import \"Basic\";\n#import \"Extensions/Bindings/Other\";\n\n\
+         count :: () -> s32 {\n    step: s32 = 2;\n    return other_count(xx *step);\n}\n\n\
+         AT_COMPILE_TIME :: #run count();\n\n\
+         main :: () {\n    print(\"counts % %\\n\", AT_COMPILE_TIME, count());\n}\n",
+    );
+    let run = compiler(&world, &["run", "main.jai"]);
+
+    ok(&run);
+    assert!(run.out.contains("counts 2 2"), "{}{}", run.out, run.err);
+}
+
+#[test]
+fn a_needed_library_that_does_not_build_for_the_system_is_an_error_naming_both() {
+    let world = World::new();
+    let elsewhere = if cfg!(windows) {
+        "linux"
+    } else {
+        "windows"
+    };
+
+    world.dependent();
+    world.source(
+        "small",
+        &[],
+        &[(
+            "module = \"Small\"",
+            &format!("module = \"Small\"\nsystems = [\"{elsewhere}\"]"),
+        )],
+    );
+    world.main("#import \"Extensions/Bindings/Other\";\n");
+    let run = world.fetch();
+
+    assert_ne!(run.code, 0);
+    assert!(
+        run.err.contains("the small recipe does not build for")
+            && run.err.contains("the other recipe needs small"),
+        "{}",
+        run.err
+    );
+}
+
 /// The file `name` somewhere below `folder`.
 fn find(folder: &Path, name: &str) -> Option<PathBuf> {
     std::fs::read_dir(folder)
@@ -817,44 +1152,16 @@ fn a_recipe_s_exports_are_the_named_prefix_alone() {
         .non_empty()
         .expect("JACKET_TEST_BINDGEN");
     let env = [("JACKET_BINDGEN", generator.to_str().unwrap())];
-    let root = world.project.root.path();
-    let folder = root.join("archives").join("small-1.0.0");
 
-    std::fs::write(
-        folder.join("small.c"),
-        "int private_count = 3;\nint private_step(void) { return private_count; }\n\
-         int small_answer(void) { return 7 + private_step(); }\n",
-    )
-    .unwrap();
-    let archive = root.join("archives").join("small-1.0.0.tar.gz");
-    let status = Command::new("tar")
-        .arg("-czf")
-        .arg(&archive)
-        .arg("-C")
-        .arg(root.join("archives"))
-        .arg("small-1.0.0")
-        .status()
-        .unwrap();
-
-    assert!(status.success());
-    world.server.files.lock().unwrap().insert(
-        "/small-1.0.0.tar.gz".to_string(),
-        std::fs::read(&archive).unwrap(),
+    world.source(
+        "small",
+        &[(
+            "small.c",
+            "int private_count = 3;\nint private_step(void) { return private_count; }\n\
+             int small_answer(void) { return 7 + private_step(); }\n",
+        )],
+        &[],
     );
-
-    let file = world.recipes.join("small.toml");
-    let text = std::fs::read_to_string(&file).unwrap();
-    let pinned = text
-        .lines()
-        .find(|line| line.starts_with("\"1.0.0\" = "))
-        .unwrap()
-        .to_string();
-    let text = text.replace(
-        &pinned,
-        &format!("\"1.0.0\" = \"{}\"", world.hash("small-1.0.0.tar.gz")),
-    );
-
-    std::fs::write(&file, &text).unwrap();
     world.main(
         "#import \"Basic\";\n#import \"Extensions/Bindings/Small\";\n\nmain :: () {\n    print(\"answer %\\n\", small_answer());\n}\n",
     );
@@ -886,7 +1193,7 @@ fn a_recipe_s_exports_are_the_named_prefix_alone() {
     assert_eq!(exported, ["small_answer"]);
 
     // A prefix that names nothing is the author's mistake.
-    std::fs::write(&file, text.replace("[\"small_\"]", "[\"smal1_\"]")).unwrap();
+    world.source("small", &[], &[("[\"small_\"]", "[\"smal1_\"]")]);
     let run = world.jacket_with(&["dep", "sync"], &env);
 
     assert_ne!(run.code, 0);

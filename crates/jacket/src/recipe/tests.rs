@@ -474,7 +474,7 @@ fn a_build_never_downloads() {
     let recipe = parse(SMALL).unwrap();
     let tools = Tools::new(dir.path().join("jaibindgen"));
     let error = Cache::new(dir.path().join("cache"))
-        .build(&recipe, "1.0.0", Some("00"), &tools, super::host())
+        .build(&recipe, "1.0.0", Some("00"), &tools, super::host(), &[])
         .unwrap_err();
 
     assert!(error.contains("is not fetched"), "{error}");
@@ -492,6 +492,7 @@ fn every_input_of_a_build_changes_its_key() {
         target: "linux-x64",
         compiler: "cc 1",
         headers_compiler: "clang 1",
+        needs: &[],
     };
     let key = resolved.key(&inputs);
     let changed = [
@@ -556,6 +557,7 @@ fn a_small_library_is_fetched_generated_and_compiled() {
                 Some(&fetched.sha256),
                 &tools,
                 super::host(),
+                &[],
             )
             .unwrap()
     };
@@ -601,6 +603,7 @@ fn a_unit_beside_the_recipe_is_compiled_and_not_bound() {
             Some(&fetched.sha256),
             &Tools::new(generator.into()),
             super::host(),
+            &[],
         )
         .unwrap();
     let declarations =
@@ -670,6 +673,7 @@ fn headers_beside_the_recipe_configure_the_build_and_the_declarations() {
             Some(&fetched.sha256),
             &Tools::new(generator.into()),
             super::host(),
+            &[],
         )
         .unwrap();
     let declarations =
@@ -711,6 +715,7 @@ fn a_patched_library_leaves_the_fetched_source_alone() {
             Some(&fetched.sha256),
             &tools,
             super::host(),
+            &[],
         )
     };
     let built = build(&good).unwrap();
@@ -766,7 +771,7 @@ fn a_cpp_library_builds_for_web_assembly() {
 
     for target in super::target::targets(System::Wasm) {
         let built = cache
-            .build(&recipe, "1.0.0", Some(&fetched.sha256), &tools, target)
+            .build(&recipe, "1.0.0", Some(&fetched.sha256), &tools, target, &[])
             .unwrap();
 
         assert!(
@@ -780,7 +785,14 @@ fn a_cpp_library_builds_for_web_assembly() {
     let lacking = parse(&text.replace("[\"small.cpp\"]", "[\"small.cpp\", \"more.cpp\"]")).unwrap();
     let wasm32 = super::target::targets(System::Wasm)[0];
     let error = cache
-        .build(&lacking, "1.0.0", Some(&fetched.sha256), &tools, wasm32)
+        .build(
+            &lacking,
+            "1.0.0",
+            Some(&fetched.sha256),
+            &tools,
+            wasm32,
+            &[],
+        )
         .err()
         .unwrap();
 
@@ -828,6 +840,7 @@ fn a_recipes_system_folder_hides_the_machines_headers() {
             Some(&fetched.sha256),
             &Tools::new(generator.into()),
             super::host(),
+            &[],
         )
         .unwrap();
 }
@@ -865,6 +878,7 @@ fn a_cpp_header_finds_the_cpp_library() {
             Some(&fetched.sha256),
             &Tools::new(generator.into()),
             super::host(),
+            &[],
         )
         .unwrap();
     let declarations =
@@ -910,6 +924,7 @@ fn the_methods_of_a_class_are_bound_to_the_library() {
             Some(&fetched.sha256),
             &Tools::new(generator.into()),
             super::host(),
+            &[],
         )
         .unwrap();
     let declarations =
@@ -948,7 +963,7 @@ fn a_system_library_needs_neither_its_sdk_nor_a_compiler() {
         .map(|target| {
             let target = Target::parse(target).unwrap();
             let built = cache
-                .build(&recipe, "1.0.0", Some(&fetched.sha256), &tools, target)
+                .build(&recipe, "1.0.0", Some(&fetched.sha256), &tools, target, &[])
                 .unwrap();
             let module = built.dir.join("Extensions/Bindings/Small");
 
@@ -1263,4 +1278,63 @@ fn a_mistake_in_exports_is_an_error_naming_it() {
         with("exports = [\"small_\"]\n[build.cmake]\nstatic = \"a\"\nshared = \"b\"").unwrap_err();
 
     assert!(error.contains("`exports` is for `units`"), "{error}");
+}
+
+#[test]
+fn a_mistake_in_a_dependency_is_an_error_naming_it() {
+    let with = |lines: &str| parse(&format!("{SMALL}{lines}\n")).map(drop);
+
+    with("include = [\"@base\"]\n[dependencies]\nbase = \">=1\"").unwrap();
+    // Another version can need others.
+    with("[dependencies]\nbase = \">=1\"\n[[when]]\nversions = \"<2\"\ndependencies.zip = \"^1\"")
+        .unwrap();
+
+    let source = format!(
+        "[sources.base]\nversion = \"3\"\nurl = \"https://example.com/base.tar.gz\"\n\
+         root = \"base\"\nsha256 = \"{}\"\nlicense = [\"LICENSE\"]\n",
+        "a".repeat(64)
+    );
+
+    for (lines, says) in [
+        ("[dependencies]\nsmall = \">=1\"", "names the recipe itself"),
+        (
+            "[dependencies]\nsource = \">=1\"",
+            "`@source/` would name both",
+        ),
+        (
+            &format!("{source}[dependencies]\nbase = \">=1\""),
+            "`@base/` would name both",
+        ),
+        ("[dependencies]\nbase = 3", "`base`"),
+        (
+            "include = [\"@bsae\"]\n[dependencies]\nbase = \">=1\"",
+            "`@bsae` names no source of `[sources]` and no recipe of `[dependencies]`",
+        ),
+    ] {
+        let error = with(lines).unwrap_err();
+
+        assert!(error.contains(says), "{lines}: {error}");
+    }
+
+    let cmake = SMALL.replace(
+        "units = [\"small.c\"]",
+        "[build.cmake]\nstatic = \"small\"\nshared = \"small\"\n[dependencies]\nbase = \">=1\"",
+    );
+    let error = parse(&cmake).unwrap_err();
+
+    assert!(error.contains("`[dependencies]` is for `units`"), "{error}");
+}
+
+/// The versions a release ships fit together.
+#[test]
+fn the_shipped_recipes_find_the_libraries_they_need() {
+    let all = Recipe::all().unwrap();
+
+    order(all.iter().map(Recipe::name), |name| {
+        let recipe = Recipe::find(name)?;
+        let version = recipe.shipped_version().to_string();
+
+        Ok((recipe, version))
+    })
+    .unwrap();
 }

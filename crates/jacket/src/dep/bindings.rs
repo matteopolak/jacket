@@ -8,14 +8,14 @@ use std::path::{Path, PathBuf};
 
 use jacket_config::Dependency;
 use jacket_config::bindings::Built as Record;
-use jaic::progress::view::count;
+use jaic::progress::view::{NARROW, count};
 use jaic::target::Target;
 
 use super::adopt::fresh_seed;
-use super::commands::{AddOptions, Gate, Pin, accept_newest, say, show};
+use super::commands::{AddOptions, Gate, Pin, accept_newest, extras, say, show};
 use super::spec::{At, RepoUrl, Source, Spec};
 use super::types::CommitId;
-use super::version::{Range, Tagged, Version, parse_range};
+use super::version::{Range, Tagged, Version};
 use super::{Ctx, DepError, Project, Result, manifest, reach};
 use crate::recipe::{self, Cache, Recipe, Tools};
 use crate::target_triples;
@@ -68,7 +68,7 @@ pub(super) fn check_entry(name: &str, entry: &Dependency) -> Result<()> {
 }
 
 fn range_of(recipe: &Recipe, text: &str) -> std::result::Result<Range, String> {
-    parse_range(recipe.scheme()?, text).map_err(|e| format!("version `{text}` is not a range: {e}"))
+    recipe.range(text)
 }
 
 fn version_of(recipe: &Recipe, version: &str) -> Result<Version> {
@@ -79,9 +79,13 @@ fn version_of(recipe: &Recipe, version: &str) -> Result<Version> {
 
 /// Whether `version` is in every one of `ranges`.
 fn admitted(recipe: &Recipe, version: &str, ranges: &[Range]) -> Result<bool> {
-    let version = version_of(recipe, version)?;
+    for range in ranges {
+        if !recipe.takes(version, range)? {
+            return Ok(false);
+        }
+    }
 
-    Ok(ranges.iter().all(|range| range.matches(&version)))
+    Ok(true)
 }
 
 fn repository(recipe: &Recipe) -> Result<RepoUrl> {
@@ -205,6 +209,14 @@ fn write(project: &mut Project, name: &str, entry: &Dependency) -> Result<()> {
         .map_err(DepError::new)?;
 
     project.save(text)
+}
+
+/// The version an entry means.
+fn shipped_or_recorded(entry: &Dependency, recipe: &Recipe) -> String {
+    entry
+        .resolved
+        .clone()
+        .unwrap_or_else(|| recipe.shipped_version().to_string())
 }
 
 /// What an entry shows as its version.
@@ -344,15 +356,15 @@ pub(super) fn add(
         None => version,
     };
 
-    show(
-        ctx,
-        &[
-            view.header(library, "recipe"),
-            view.info("version", &version),
-            view.info("import", &recipe.import()),
-            view.ok(&format!("added {library}")),
-        ],
-    );
+    let mut lines = vec![
+        view.header(library, "recipe"),
+        view.info("version", &version),
+        view.info("import", &recipe.import()),
+    ];
+
+    lines.extend(extras(ctx, NARROW));
+    lines.push(view.ok(&format!("added {library}")));
+    show(ctx, &lines);
     say(
         ctx,
         view.dim("  `jacket dep sync` fetches and builds it once the program imports it"),
@@ -362,6 +374,24 @@ pub(super) fn add(
 
 pub(super) fn remove(ctx: &mut Ctx, project: &mut Project, name: &str) -> Result<()> {
     let before = project.text.clone();
+    let askers: Vec<String> = needs(ctx, project)?
+        .0
+        .remove(name)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|need| need.library)
+        .collect();
+
+    if !askers.is_empty() {
+        return Err(DepError::new(format!(
+            "{name} is needed by {}, so it stays while they do",
+            askers.join(" and ")
+        )));
+    }
+
+    let gone = recipe(name)?;
+    let version = shipped_or_recorded(&project.config.dependencies[name], &gone);
+    let needed = gone.dependencies(&version)?;
     let (text, _) = manifest::remove_dependency(&project.text, project.table, name);
 
     project.save(text)?;
@@ -381,13 +411,24 @@ pub(super) fn remove(ctx: &mut Ctx, project: &mut Project, name: &str) -> Result
 
     let view = ctx.view;
 
-    show(
-        ctx,
-        &[
-            view.header(name, "recipe"),
-            view.ok(&format!("removed {name}")),
-        ],
-    );
+    let mut lines = vec![view.header(name, "recipe")];
+
+    lines.extend(extras(ctx, NARROW));
+    lines.push(view.ok(&format!("removed {name}")));
+    show(ctx, &lines);
+    let still = needs(ctx, project)?.0;
+
+    for other in needed.keys() {
+        if project.config.dependencies.contains_key(other) && !still.contains_key(other) {
+            say(
+                ctx,
+                format!(
+                    "  no library needs {other} now; if the program does not import it, `jacket dep remove {other}` removes it"
+                ),
+            );
+        }
+    }
+
     Ok(())
 }
 
@@ -457,14 +498,17 @@ pub(super) fn update(
     Ok((text, true))
 }
 
-/// One package's range for a library.
+/// One package's range for a library, or one recipe's.
 struct Need {
     by: String,
     range: Option<(String, Range)>,
+    /// The library whose recipe asks, when no package does.
+    library: Option<String>,
 }
 
 /// What the other packages ask of each library: the checked-out git dependencies and, in a
-/// workspace, the root's own `[dependencies]` and its members'. Also whether some could not be
+/// workspace, the root's own `[dependencies]` and its members'. Then what the recipes of the
+/// project's libraries ask of others. Also whether some could not be
 /// read.
 fn needs(ctx: &Ctx, project: &Project) -> Result<(BTreeMap<String, Vec<Need>>, bool)> {
     let mut found: BTreeMap<String, Vec<Need>> = BTreeMap::new();
@@ -489,6 +533,26 @@ fn needs(ctx: &Ctx, project: &Project) -> Result<(BTreeMap<String, Vec<Need>>, b
             found.entry(name).or_default().push(Need {
                 by: by.clone(),
                 range,
+                library: None,
+            });
+        }
+    }
+
+    for (name, entry) in &project.config.dependencies {
+        if !is(entry) {
+            continue;
+        }
+
+        let theirs = recipe(name)?;
+
+        for (other, text) in theirs.dependencies(&shipped_or_recorded(entry, &theirs))? {
+            let range = range_of(&recipe(&other)?, &text)
+                .map_err(|e| DepError::new(format!("the {name} recipe needs {other}: {e}")))?;
+
+            found.entry(other).or_default().push(Need {
+                by: format!("the {name} recipe"),
+                range: Some((text, range)),
+                library: Some(name.clone()),
             });
         }
     }
@@ -549,7 +613,9 @@ fn conflict(name: &str, needs: &[Need], own: Option<&str>) -> DepError {
     let mut names: Vec<&str> = needs.iter().map(|n| n.by.as_str()).collect();
 
     if let Some(own) = own {
-        lines.push(format!("this project's entry asks for {own}"));
+        lines.push(format!(
+            "this project's entry asks for {own}; `jacket dep update {name}@<range>` changes it"
+        ));
         names.push("this project");
     }
 
@@ -564,6 +630,77 @@ fn conflict(name: &str, needs: &[Need], own: Option<&str>) -> DepError {
 /// The project's own entry records it; a library only packages ask for gets a `shared` entry.
 /// With `fresh`, shared entries move to the newest; otherwise one that still serves stays.
 pub(super) fn solve(ctx: &mut Ctx, project: &mut Project, fresh: bool) -> Result<()> {
+    // The version of a library decides what its recipe asks of others, so each pass can add
+    // entries and move them. A pass settles the libraries whose askers were settled before it.
+    for _ in 0..=Recipe::all().map_err(DepError::new)?.len() {
+        let before = project.text.clone();
+
+        solve_once(ctx, project, fresh)?;
+
+        if project.text == before {
+            return Ok(());
+        }
+    }
+
+    Err(DepError::new(
+        "the versions of the libraries do not settle: each one changes what another needs",
+    ))
+}
+
+/// The version of a library that only the recipes of other libraries need: the one jacket ships
+/// when it is in every range, else the newest that the recipe lists.
+fn for_recipes(
+    ctx: &mut Ctx,
+    project: &Project,
+    recipe: &Recipe,
+    needs: &[Need],
+) -> Result<Dependency> {
+    let asked: Vec<&(String, Range)> = needs.iter().filter_map(|n| n.range.as_ref()).collect();
+    let ranges: Vec<Range> = asked.iter().map(|(_, range)| range.clone()).collect();
+    let entry = Dependency {
+        bindings: Some(recipe.name().to_string()),
+        // It goes with the packages when only they lead to it.
+        shared: needs.iter().all(|need| {
+            need.library
+                .as_ref()
+                .is_some_and(|by| project.config.dependencies[by].shared)
+        }),
+        ..Dependency::default()
+    };
+
+    if admitted(recipe, recipe.shipped_version(), &ranges)? {
+        return Ok(entry);
+    }
+
+    let mut best: Option<(Version, &str)> = None;
+
+    for (version, _) in recipe.tested() {
+        // No range chooses a listed commit.
+        if recipe.commits().any(|(commit, _)| commit == version)
+            || !admitted(recipe, version, &ranges)?
+        {
+            continue;
+        }
+
+        let parsed = version_of(recipe, version)?;
+
+        if best.as_ref().is_none_or(|(newest, _)| parsed > *newest) {
+            best = Some((parsed, version));
+        }
+    }
+
+    let (_, version) = best.ok_or_else(|| conflict(recipe.name(), needs, None))?;
+    let mut entry = resolved_to(ctx, recipe, &entry, version)?;
+
+    entry.version = match asked.as_slice() {
+        [(range, _)] if !entry.shared => Some(range.clone()),
+        _ => Some(format!("={version}")),
+    };
+
+    Ok(entry)
+}
+
+fn solve_once(ctx: &mut Ctx, project: &mut Project, fresh: bool) -> Result<()> {
     let (mut needs, unread) = needs(ctx, project)?;
     let own: Vec<String> = project
         .config
@@ -609,6 +746,26 @@ pub(super) fn solve(ctx: &mut Ctx, project: &mut Project, fresh: bool) -> Result
         if let Some(said) = said {
             ranges.push(range_of(&recipe, said)?);
         } else if ranges.is_empty() {
+            continue;
+        }
+
+        if own.is_none() && needs.iter().all(|need| need.library.is_some()) {
+            let entry = for_recipes(ctx, project, &recipe, needs)?;
+
+            if existing
+                .as_ref()
+                .is_none_or(|e| (&e.version, &e.resolved) != (&entry.version, &entry.resolved))
+            {
+                write(project, name, &entry)?;
+                let by: Vec<&str> = needs.iter().filter_map(|n| n.library.as_deref()).collect();
+                let row = ctx.view.info(
+                    "needed",
+                    &format!("{name} {}, by {}", shown(&entry, &recipe), by.join(", ")),
+                );
+
+                ctx.rows.push(row);
+            }
+
             continue;
         }
 
@@ -906,14 +1063,41 @@ pub(super) fn sync(
 
     let several = targets.len() > 1;
     let mut built = Vec::new();
+    let ordered = recipe::order(wanted.iter().map(|r| r.name()), |name| {
+        let recipe = Recipe::find(name)?;
+        let version = match project.config.dependencies.get(name) {
+            Some(entry) => shipped_or_recorded(entry, &recipe),
+            None => recipe.shipped_version().to_string(),
+        };
+
+        Ok((recipe, version))
+    })
+    .map_err(DepError::new)?;
 
     let all = targets.clone();
 
     for target in targets {
-        for &recipe in &wanted {
-            let how = sync_one(project, &stdlib, recipe, target)
-                .map_err(|e| super::missing::with_the_rest(e, &all))?;
-            let name = recipe.name();
+        let mut ready = Vec::new();
+
+        for chosen in &ordered {
+            let (one, how) =
+                sync_one(project, &stdlib, chosen, &ordered, &ready, target).map_err(|e| {
+                    let e = super::missing::with_the_rest(e, &all);
+                    let place = ready.len();
+
+                    match ordered.iter().find(|other| other.needs.contains(&place)) {
+                        Some(other) => {
+                            let asker = other.recipe.name();
+                            let name = chosen.recipe.name();
+
+                            e.note(format!("the {asker} recipe needs {name}"))
+                        }
+                        None => e,
+                    }
+                })?;
+            let name = chosen.recipe.name();
+
+            ready.push(one);
             let row = match target.bindings_platform() {
                 Some(platform) if several || !asked.is_empty() => format!("{name} ({platform})"),
                 _ => name.to_string(),
@@ -926,8 +1110,27 @@ pub(super) fn sync(
     Ok(built)
 }
 
-/// Makes `recipe`'s library ready for `target`; what its row says.
-fn sync_one(project: &Project, stdlib: &Path, recipe: &Recipe, target: Target) -> Result<String> {
+/// A library that is ready for a target.
+struct Ready {
+    /// The import folder.
+    dir: PathBuf,
+    /// It is the one of the installation.
+    shipped: bool,
+    /// The recorded hash of its source.
+    sha256: Option<String>,
+}
+
+/// Makes the library `chosen` ready for `target`, after the ones before it in `ordered`, which are
+/// `ready`; also what its row says.
+fn sync_one(
+    project: &Project,
+    stdlib: &Path,
+    chosen: &recipe::Chosen,
+    ordered: &[recipe::Chosen],
+    ready: &[Ready],
+    target: Target,
+) -> Result<(Ready, String)> {
+    let recipe = &chosen.recipe;
     let records = project.dir.join(jacket_config::bindings::DIR);
     let failed = |path: &Path| {
         let path = path.display().to_string();
@@ -939,33 +1142,68 @@ fn sync_one(project: &Project, stdlib: &Path, recipe: &Recipe, target: Target) -
         .ok_or_else(|| DepError::new(format!("jacket builds no libraries for {target}")))?;
     let system = recipe::system_of(target).map_err(DepError::new)?;
     let entry = project.config.dependencies.get(name);
-    let version = entry
-        .and_then(|e| e.resolved.clone())
-        .unwrap_or_else(|| recipe.shipped_version().to_string());
+    let version = chosen.version.clone();
     let resolved = recipe.resolve(&version, system)?;
     let file = Record::file(&project.dir, name, &platform);
 
-    // The installation holds the version jacket ships: nothing to fetch or build.
+    let recorded = entry
+        .and_then(|e| e.sha256.clone())
+        .or_else(|| resolved.sha256.clone());
+
+    // The installation holds the version jacket ships, linked to the shipped version of what it
+    // needs: nothing to fetch or build.
     if entry.is_none_or(|e| e.resolved.is_none())
-        && jaic::project::shipped_bindings_dir(stdlib, target)
-            .is_some_and(|dir| recipe::holds(&dir, &resolved))
+        && chosen.needs.iter().all(|place| ready[*place].shipped)
+        && let Some(dir) = jaic::project::shipped_bindings_dir(stdlib, target)
+            .filter(|dir| recipe::holds(dir, &resolved))
     {
         if file.is_file() {
             std::fs::remove_file(&file).map_err(failed(&file))?;
         }
 
-        return Ok(format!("{version}  shipped"));
+        let one = Ready {
+            dir,
+            shipped: true,
+            sha256: recorded,
+        };
+
+        return Ok((one, format!("{version}  shipped")));
     }
 
-    let recorded = entry
-        .and_then(|e| e.sha256.clone())
-        .or_else(|| resolved.sha256.clone());
     let tools = Tools::new(generator()?);
     let cache = cache()?;
 
     recipe.builds_for(system).map_err(DepError::new)?;
     let fetched = cache.fetch(&resolved, recorded.as_deref())?;
-    let module = cache.build(recipe, &version, Some(&fetched.sha256), &tools, target)?;
+    let mut needs = Vec::new();
+
+    for place in &chosen.needs {
+        let (other, one) = (&ordered[*place], &ready[*place]);
+        let theirs = other.recipe.resolve(&other.version, system)?;
+
+        // An installed library comes without its headers.
+        cache.fetch(&theirs, one.sha256.as_deref())?;
+        needs.push(recipe::Needed {
+            recipe: &other.recipe,
+            version: &other.version,
+            sha256: one.sha256.as_deref(),
+            dir: &one.dir,
+        });
+    }
+
+    let module = cache.build(
+        recipe,
+        &version,
+        Some(&fetched.sha256),
+        &tools,
+        target,
+        &needs,
+    )?;
+    let one = Ready {
+        dir: module.dir.clone(),
+        shipped: false,
+        sha256: Some(fetched.sha256.clone()),
+    };
     let record = Record {
         version: version.clone(),
         sha256: fetched.sha256,
@@ -990,7 +1228,7 @@ fn sync_one(project: &Project, stdlib: &Path, recipe: &Recipe, target: Target) -
         "built"
     };
 
-    Ok(format!("{version}  {how}"))
+    Ok((one, format!("{version}  {how}")))
 }
 
 /// Builds the default version of the recipes `names`, or of all of them when there are none, into

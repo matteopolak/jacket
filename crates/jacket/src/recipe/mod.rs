@@ -20,6 +20,7 @@
 //!     None,
 //!     &Tools::new("/opt/jacket/jaibindgen".into()),
 //!     Target::host(),
+//!     &[],
 //! )?;
 //! println!("{}", built.dir.join("module.jai").display());
 //! # Ok(())
@@ -31,6 +32,7 @@ mod compile;
 mod exports;
 mod fetch;
 pub mod format;
+mod needs;
 mod notices;
 mod patch;
 mod target;
@@ -38,10 +40,11 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 pub(crate) use build::holds;
-pub use build::{Built, KeyInputs, Tools};
+pub use build::{Built, KeyInputs, Needed, Tools};
 pub use fetch::{Cache, Fetched};
 use format::{Bindings, Build, Extra, Pin, Source, SourceKind};
-use jacket_config::version::{Scheme, Version, parse_range, parse_tag};
+use jacket_config::version::{Range, Scheme, Version, parse_range, parse_tag};
+pub use needs::{Chosen, order};
 use serde::{Deserialize, Serialize};
 pub(crate) use target::{host, system_of};
 use toml::{Table, Value};
@@ -262,6 +265,9 @@ struct File {
     source: Table,
     #[serde(default)]
     sources: Table,
+    /// The recipes the library is built with, each with the versions it takes.
+    #[serde(default)]
+    dependencies: Table,
     #[serde(default)]
     versions: Table,
     #[serde(default)]
@@ -288,6 +294,8 @@ struct When {
     source: Table,
     #[serde(default)]
     sources: Table,
+    #[serde(default)]
+    dependencies: Table,
     #[serde(default)]
     bindings: Table,
     #[serde(default)]
@@ -317,6 +325,8 @@ pub struct Resolved {
     pub source: Source,
     /// The other archives, `[sources]`.
     pub sources: Vec<Extra>,
+    /// The recipes of `[dependencies]`, each with the range of versions it takes.
+    pub dependencies: BTreeMap<String, String>,
     pub bindings: Bindings,
     pub build: Build,
     /// The helper files `bindings.helpers` names, as (name, text).
@@ -600,6 +610,42 @@ impl Recipe {
             .map(|(version, pin)| (version.as_str(), pin.commit.as_str()))
     }
 
+    /// The release whose options `version` has. A range leaves pre-releases out, but a listed
+    /// commit has what its next patch will have.
+    fn release_of(&self, version: &str) -> Result<Version, String> {
+        let release = match version.split_once('-') {
+            Some((next, _)) if self.commits().any(|(listed, _)| listed == version) => next,
+            _ => version,
+        };
+
+        self.parse_version(release).ok_or_else(|| {
+            let scheme = self.scheme().map_or("version", Scheme::name);
+
+            format!("`{version}` is not a {scheme} version")
+        })
+    }
+
+    /// Whether `version` is in `range`. A listed commit also counts as the release after it.
+    pub fn takes(&self, version: &str, range: &Range) -> Result<bool, String> {
+        let named = self.parse_version(version);
+        let release = self
+            .release_of(version)
+            .map_err(|e| format!("recipe `{}`: {e}", self.name))?;
+
+        Ok(range.matches(&release) || named.is_some_and(|named| range.matches(&named)))
+    }
+
+    /// Reads `text` as a range of the library's versions.
+    pub fn range(&self, text: &str) -> Result<Range, String> {
+        parse_range(self.scheme()?, text)
+            .map_err(|e| format!("version `{text}` is not a range: {e}"))
+    }
+
+    /// The recipes `version` is built with, each with the range of versions it takes.
+    pub fn dependencies(&self, version: &str) -> Result<BTreeMap<String, String>, String> {
+        Ok(self.resolve(version, System::host())?.dependencies)
+    }
+
     /// The options of `version`, spelled as upstream writes it, on `system`: the recipe's own,
     /// replaced by each `[[when]]` whose range holds the version, then extended by the system's
     /// tables.
@@ -607,14 +653,7 @@ impl Recipe {
         let name = &self.name;
         let plain = |e: String| format!("recipe `{name}`: {e}");
         let scheme = self.scheme().map_err(plain)?;
-        // A range leaves pre-releases out, but a listed commit has what its next patch will have.
-        let release = match version.split_once('-') {
-            Some((next, _)) if self.commits().any(|(listed, _)| listed == version) => next,
-            _ => version,
-        };
-        let parsed = self
-            .parse_version(release)
-            .ok_or_else(|| plain(format!("`{version}` is not a {} version", scheme.name())))?;
+        let parsed = self.release_of(version).map_err(plain)?;
         let mut matching = Vec::new();
 
         for when in &self.file.when {
@@ -629,6 +668,7 @@ impl Recipe {
         let Options {
             source,
             sources,
+            dependencies,
             bindings,
             build,
         } = self.options(matching.into_iter(), system).map_err(plain)?;
@@ -689,6 +729,7 @@ impl Recipe {
             tag,
             source,
             sources,
+            dependencies,
             bindings,
             build,
             helpers,
@@ -736,6 +777,7 @@ impl Recipe {
     ) -> Result<Options, String> {
         let mut source = self.file.source.clone();
         let mut sources = self.file.sources.clone();
+        let mut dependencies = self.file.dependencies.clone();
         let mut bindings = self.file.bindings.clone();
         let mut build = self.file.build.clone();
 
@@ -743,6 +785,7 @@ impl Recipe {
             parse_range(self.scheme()?, &when.versions)?;
             replace(&mut source, &when.source);
             replace(&mut sources, &when.sources);
+            replace(&mut dependencies, &when.dependencies);
             replace(&mut bindings, &when.bindings);
             replace(&mut build, &when.build);
         }
@@ -774,8 +817,10 @@ impl Recipe {
         }
 
         let sources = extras(&sources)?;
+        let dependencies: BTreeMap<String, String> = typed(dependencies)?;
 
-        check_paths(&sources, &bindings, &build)?;
+        self.check_dependencies(&dependencies, &sources, &build)?;
+        check_paths(&sources, &dependencies, &bindings, &build)?;
 
         check_exports(&build)?;
 
@@ -806,9 +851,37 @@ impl Recipe {
         Ok(Options {
             source,
             sources,
+            dependencies,
             bindings,
             build,
         })
+    }
+
+    fn check_dependencies(
+        &self,
+        dependencies: &BTreeMap<String, String>,
+        sources: &[Extra],
+        build: &Build,
+    ) -> Result<(), String> {
+        for name in dependencies.keys() {
+            if *name == self.name {
+                return Err("`[dependencies]` names the recipe itself".into());
+            }
+
+            if OWN_PINS.contains(&name.as_str()) || sources.iter().any(|s| s.name == *name) {
+                return Err(format!(
+                    "`@{name}/` would name both a dependency and another source"
+                ));
+            }
+        }
+
+        if build.cmake.is_some() && !dependencies.is_empty() {
+            return Err(
+                "`[dependencies]` is for `units`: a CMake build is not told where they are".into(),
+            );
+        }
+
+        Ok(())
     }
 
     /// The file `wanted` that is beside the recipe, as (name, text).
@@ -824,6 +897,7 @@ impl Recipe {
 struct Options {
     source: Source,
     sources: Vec<Extra>,
+    dependencies: BTreeMap<String, String>,
     bindings: Bindings,
     build: Build,
 }
@@ -905,9 +979,14 @@ fn check_exports(build: &Build) -> Result<(), String> {
     Ok(())
 }
 
-/// Every `@<name>/` path names a source of the recipe's, and a bound header of `@recipe/` is one
-/// that the build writes out.
-fn check_paths(sources: &[Extra], bindings: &Bindings, build: &Build) -> Result<(), String> {
+/// Every `@<name>/` path names a source or a dependency of the recipe's, and a bound header of
+/// `@recipe/` is one that the build writes out.
+fn check_paths(
+    sources: &[Extra],
+    dependencies: &BTreeMap<String, String>,
+    bindings: &Bindings,
+    build: &Build,
+) -> Result<(), String> {
     let mut own = Vec::new();
     let mut headers = Vec::new();
 
@@ -946,8 +1025,10 @@ fn check_paths(sources: &[Extra], bindings: &Bindings, build: &Build) -> Result<
         };
         let name = rest.split('/').next().unwrap_or_default();
 
-        if !sources.iter().any(|source| source.name == name) {
-            return Err(format!("`{path}` names no source of `[sources]`"));
+        if !sources.iter().any(|source| source.name == name) && !dependencies.contains_key(name) {
+            return Err(format!(
+                "`{path}` names no source of `[sources]` and no recipe of `[dependencies]`"
+            ));
         }
     }
 

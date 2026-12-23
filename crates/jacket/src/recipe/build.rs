@@ -1,5 +1,6 @@
 //! Generates the declarations of a fetched source for one target and compiles its library. No
 //! network.
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -11,16 +12,16 @@ use jaic_toolchain::{Host, Overrides, System as ThisMachine};
 use serde::Serialize;
 
 use super::cmake;
-use super::compile::{Compilers, is_cxx, version_of};
+use super::compile::{Compilers, import_library, is_cxx, version_of};
 use super::fetch::{Staging, publish, remove};
 use super::format::SourceKind;
 use super::notices;
 use super::patch;
 use super::target::{self, Headers};
-use super::{Cache, Fetched, Recipe, Resolved, System};
+use super::{Cache, Fetched, Recipe, Resolved, System, order};
 
 /// Raise when the files a build writes change for the same inputs.
-const FORMAT: u32 = 2;
+const FORMAT: u32 = 3;
 
 /// The C source the generator writes for the functions that headers define `static`.
 const WRAPPERS: &str = "wrappers.c";
@@ -55,6 +56,47 @@ pub struct Built {
     pub reused: bool,
 }
 
+/// A dependency of a recipe, built for the same target.
+#[derive(Clone, Copy, Debug)]
+pub struct Needed<'a> {
+    pub recipe: &'a Recipe,
+    pub version: &'a str,
+    /// As the argument of [`Cache::build`].
+    pub sha256: Option<&'a str>,
+    /// The import folder the program takes its module from.
+    pub dir: &'a Path,
+}
+
+impl Needed<'_> {
+    /// Its library's path without the ending, as `#library` takes it.
+    fn library(&self) -> PathBuf {
+        self.dir
+            .join(self.recipe.import())
+            .join(format!("lib{}", self.recipe.name()))
+    }
+
+    /// [`Needed::library`] in the text of a module.
+    fn path(&self) -> String {
+        let path = self.library().to_string_lossy().into_owned();
+
+        if cfg!(windows) {
+            path.replace('\\', "/")
+        } else {
+            path
+        }
+    }
+
+    /// Its shared library, on a system other than Windows.
+    pub(super) fn shared(&self, extension: &str) -> PathBuf {
+        self.library().with_extension(extension)
+    }
+
+    /// The library that links a program to its DLL.
+    pub(super) fn import_library(&self) -> PathBuf {
+        import_library(self.recipe.name(), &self.dir.join(self.recipe.import()))
+    }
+}
+
 /// What a build depends on besides the recipe.
 #[derive(Clone, Copy, Debug, Serialize)]
 pub struct KeyInputs<'a> {
@@ -68,6 +110,8 @@ pub struct KeyInputs<'a> {
     /// What the clang that comes with libclang says its version is, then the arguments and
     /// folders it reads the target's headers with.
     pub headers_compiler: &'a str,
+    /// The libraries of the recipe's dependencies.
+    pub needs: &'a [String],
 }
 
 impl Resolved {
@@ -110,7 +154,8 @@ fn find_libclang() -> Result<Libclang, String> {
 impl Cache {
     /// The import folder of `version` for `target`: generated and compiled from the fetched
     /// source, or the one built before from the same inputs. `sha256` is the recorded hash of a
-    /// version the recipe does not pin.
+    /// version the recipe does not pin. `needs` holds the recipe's dependencies and theirs, each
+    /// after the ones it needs itself.
     pub fn build(
         &self,
         recipe: &Recipe,
@@ -118,11 +163,12 @@ impl Cache {
         sha256: Option<&str>,
         tools: &Tools,
         target: Target,
+        needs: &[Needed],
     ) -> Result<Built, String> {
         let system = target::system_of(target)?;
 
         recipe.builds_for(system)?;
-        let resolved = recipe.resolve(version, system)?;
+        let mut resolved = recipe.resolve(version, system)?;
         let mut source = self.fetched(&resolved, sha256)?;
 
         if resolved.source.kind != SourceKind::Archive {
@@ -132,6 +178,16 @@ impl Cache {
             ));
         }
 
+        for name in resolved.dependencies.keys() {
+            if !needs.iter().any(|need| need.recipe.name() == name) {
+                return Err(format!(
+                    "the {} recipe needs `{name}`, which is not built",
+                    resolved.name
+                ));
+            }
+        }
+
+        let libraries: Vec<String> = needs.iter().map(Needed::path).collect();
         let platform = target
             .bindings_platform()
             .ok_or_else(|| format!("jacket builds no libraries for {target}"))?;
@@ -175,6 +231,7 @@ impl Cache {
             target: &platform,
             compiler: builder.as_ref().map_or("", |b| &b.version),
             headers_compiler: &headers_compiler,
+            needs: &libraries,
         });
         let parent = self
             .root
@@ -203,6 +260,23 @@ impl Cache {
         // `@recipe/<file>`.
         source.others.push(("recipe".into(), module.clone()));
 
+        for need in needs {
+            let own = resolved.dependencies.contains_key(need.recipe.name());
+
+            // The types of a dependency's headers are the ones its module declares.
+            if own && !resolved.bindings.imports.contains(&need.recipe.import()) {
+                resolved.bindings.imports.push(need.recipe.import());
+            }
+
+            let theirs = need.recipe.resolve(need.version, system)?;
+            let fetched = self.fetched(&theirs, need.sha256)?;
+
+            source.others.push((
+                need.recipe.name().to_string(),
+                self.patched(&theirs, &fetched)?,
+            ));
+        }
+
         for (name, text) in &resolved.files {
             let file = module.join(name);
 
@@ -214,10 +288,10 @@ impl Cache {
         )?;
 
         if let Some(builder) = &builder {
-            builder.build(&resolved, &source, &module)?;
+            builder.build(&resolved, &source, &module, needs)?;
         }
 
-        finish(&resolved, &source, &module)?;
+        finish(&resolved, &source, &module, &libraries)?;
         publish(staging.path(), &dir)?;
 
         Ok(Built {
@@ -280,7 +354,13 @@ impl Builder {
     }
 
     /// Compiles the library of `resolved` into `module`, where its declarations are.
-    fn build(&self, resolved: &Resolved, source: &Fetched, module: &Path) -> Result<(), String> {
+    fn build(
+        &self,
+        resolved: &Resolved,
+        source: &Fetched,
+        module: &Path,
+        needs: &[Needed],
+    ) -> Result<(), String> {
         let (system, target, native) = (self.system, self.target, self.native);
         // The recipe's C files, the wrappers the generator wrote, and what the target needs.
         let extra: Vec<PathBuf> = resolved
@@ -306,9 +386,14 @@ impl Builder {
                     cross: cross.as_deref(),
                 })
             }
-            _ => self
-                .compilers
-                .build(resolved, source, &extra, system, module, native),
+            _ => self.compilers.build(
+                resolved,
+                source,
+                &extra,
+                system,
+                module,
+                native.then_some(needs),
+            ),
         };
 
         // A header the target's system lacks here is the usual reason another target fails.
@@ -461,9 +546,19 @@ impl Cache {
     ) -> Result<Vec<(String, String)>, String> {
         let host = target::host();
         let mut filled = Vec::new();
+        let ordered = order(recipes.iter().map(Recipe::name), |name| {
+            let recipe = Recipe::find(name)?;
+            let version = recipe.shipped_version().to_string();
 
-        for recipe in recipes {
-            let version = recipe.shipped_version();
+            Ok((recipe, version))
+        })?;
+        // The folder each library was built into, for the ones after it.
+        let mut dirs: Vec<BTreeMap<String, PathBuf>> = Vec::new();
+
+        for chosen in &ordered {
+            let (recipe, version) = (&chosen.recipe, chosen.version.as_str());
+
+            dirs.push(BTreeMap::new());
 
             for target in recipe.shipped_targets(host)? {
                 let platform = target
@@ -471,7 +566,33 @@ impl Cache {
                     .ok_or_else(|| format!("jacket builds no libraries for {target}"))?;
                 let resolved = recipe.resolve(version, target::system_of(target)?)?;
                 let fetched = self.fetch(&resolved, resolved.sha256.as_deref())?;
-                let built = self.build(recipe, version, Some(&fetched.sha256), tools, target)?;
+                let mut needs = Vec::new();
+
+                for place in &chosen.needs {
+                    let need = &ordered[*place];
+
+                    needs.push(Needed {
+                        recipe: &need.recipe,
+                        version: &need.version,
+                        sha256: None,
+                        dir: dirs[*place].get(&platform).ok_or_else(|| {
+                            format!(
+                                "the {} recipe needs {}, which a release does not hold for {platform}",
+                                recipe.name(),
+                                need.recipe.name()
+                            )
+                        })?,
+                    });
+                }
+
+                let built = self.build(
+                    recipe,
+                    version,
+                    Some(&fetched.sha256),
+                    tools,
+                    target,
+                    &needs,
+                )?;
                 let relative = Path::new("Extensions/Bindings").join(&resolved.module);
                 let module = out.join(&platform).join(&relative);
 
@@ -480,6 +601,12 @@ impl Cache {
                 }
 
                 copy_tree(&built.dir.join(&relative), &module)?;
+                relink(&module.join("module.jai"), &needs)?;
+
+                if let Some(last) = dirs.last_mut() {
+                    last.insert(platform.clone(), built.dir);
+                }
+
                 filled.push((recipe.name().to_string(), format!("{version} ({platform})")));
             }
         }
@@ -627,6 +754,20 @@ fn request(
     bindings
         .forced_includes
         .splice(0..0, resolved.build.forced_includes.iter().cloned());
+
+    // What a dependency's headers declare is in its own module, which this one imports.
+    let (theirs, own): (Vec<String>, Vec<String>) = std::mem::take(&mut bindings.includes)
+        .into_iter()
+        .partition(|path| {
+            path.strip_prefix('@').is_some_and(|path| {
+                let name = path.split('/').next().unwrap_or_default();
+
+                resolved.dependencies.contains_key(name)
+            })
+        });
+
+    bindings.includes = own;
+    bindings.system_includes.splice(0..0, theirs);
     inside(&mut bindings.includes);
     inside(&mut bindings.system_includes);
     inside(&mut bindings.record_constants);
@@ -730,8 +871,60 @@ fn generator_failure(resolved: &Resolved, said: &str) -> String {
     )
 }
 
+/// Has the installed `module.jai` take the libraries `needs` from the folders beside its own.
+fn relink(module: &Path, needs: &[Needed]) -> Result<(), String> {
+    if needs.is_empty() {
+        return Ok(());
+    }
+
+    let failed = |e: std::io::Error| format!("{}: {e}", module.display());
+    let mut text = std::fs::read_to_string(module).map_err(failed)?;
+
+    for need in needs {
+        let folder = need.recipe.import();
+        let name = folder.rsplit('/').next().unwrap_or_default();
+
+        text = text.replace(
+            &quoted(&need.path()),
+            &format!("../{name}/lib{}", need.recipe.name()),
+        );
+    }
+
+    std::fs::write(module, text).map_err(failed)
+}
+
+/// `path` as a Jai string holds it.
+fn quoted(path: &str) -> String {
+    path.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+/// The lines of `module.jai` that link the libraries `needs`, in order. `link_always` has them
+/// loaded first when code runs at compile time, so that the library finds the ones it was linked
+/// to already there, whatever folder they are in.
+fn links(needs: &[String]) -> String {
+    let mut lines = String::new();
+
+    for (number, library) in needs.iter().enumerate() {
+        lines.push_str(&format!(
+            "need_{number} :: #library,link_always \"{}\";\n",
+            quoted(library)
+        ));
+    }
+
+    if lines.is_empty() {
+        return lines;
+    }
+
+    format!("\n#scope_file\n\n{lines}")
+}
+
 /// Writes `module.jai`, the helpers and the licenses.
-fn finish(resolved: &Resolved, source: &Fetched, staging: &Path) -> Result<(), String> {
+fn finish(
+    resolved: &Resolved,
+    source: &Fetched,
+    staging: &Path,
+    needs: &[String],
+) -> Result<(), String> {
     let write = |name: &str, text: &str| {
         let path = staging.join(name);
 
@@ -749,6 +942,7 @@ fn finish(resolved: &Resolved, source: &Fetched, staging: &Path) -> Result<(), S
         module.push_str("\";\n");
     }
 
+    module.push_str(&links(needs));
     write("module.jai", &module)?;
 
     for license in &resolved.source.license {

@@ -14,7 +14,7 @@ use jaic_toolchain::package::Need;
 
 use super::exports;
 use super::fetch::remove;
-use super::{Fetched, Resolved, System};
+use super::{Fetched, Needed, Resolved, System};
 use crate::prerequisite::{missing, spawn_error};
 
 /// The command errors name.
@@ -275,6 +275,7 @@ impl Compilers {
         folder: &Path,
         objects: &[PathBuf],
         exported: Option<&Path>,
+        needs: &[Needed],
     ) -> Command {
         let build = &resolved.build;
         let name = &resolved.name;
@@ -300,7 +301,9 @@ impl Compilers {
                     cc.command()
                 };
                 command.arg("-shared").arg("-o").arg(folder.join(&shared));
-                command.args(objects).arg("-lm");
+                command.args(objects);
+                command.args(needs.iter().map(|need| need.shared(extension)));
+                command.arg("-lm");
                 command.args(build.libraries.iter().map(|l| format!("-l{l}")));
 
                 for framework in &build.frameworks {
@@ -321,6 +324,8 @@ impl Compilers {
                     // Programs find it through their rpath, not the folder it was built in.
                     command.arg(format!("-Wl,-install_name,@rpath/{shared}"));
                 } else {
+                    // A library linked to this one finds it by this name when it is loaded already.
+                    command.arg(format!("-Wl,-soname,{shared}"));
                     // Its own calls stay its own: the process that loads it (the compiler, running
                     // the program) may already hold another copy, such as the system's libzstd.
                     command.arg("-Wl,-Bsymbolic");
@@ -341,6 +346,7 @@ impl Compilers {
                 command
                     .args(objects)
                     .arg(jaic::c_runtime::MSVC_STATIC_RUNTIME);
+                command.args(needs.iter().map(Needed::import_library));
                 command.args(build.libraries.iter().map(|l| format!("{l}.lib")));
             }
         }
@@ -366,7 +372,7 @@ impl Compilers {
     }
 
     /// Writes the static library of `resolved`, compiled from `tree` and the C files `extra`,
-    /// into `folder`, and with `shared` also the shared one.
+    /// into `folder`, and with `shared` also the shared one, linked to those libraries.
     pub(super) fn build(
         &self,
         resolved: &Resolved,
@@ -374,7 +380,7 @@ impl Compilers {
         extra: &[PathBuf],
         system: System,
         folder: &Path,
-        shared: bool,
+        shared: Option<&[Needed]>,
     ) -> Result<(), String> {
         let objects_dir = folder.join("objects");
         let mut objects = Vec::new();
@@ -432,7 +438,7 @@ impl Compilers {
         )?;
 
         // Code that runs at compile time loads it, which only the machine's own target can do.
-        if shared {
+        if let Some(needs) = shared {
             let exported = if resolved.build.exports.is_empty() {
                 None
             } else {
@@ -450,7 +456,14 @@ impl Compilers {
             };
 
             run(
-                &mut self.link(resolved, system, folder, &objects, exported.as_deref()),
+                &mut self.link(
+                    resolved,
+                    system,
+                    folder,
+                    &objects,
+                    exported.as_deref(),
+                    needs,
+                ),
                 "linking",
             )?;
 
@@ -464,7 +477,7 @@ impl Compilers {
 }
 
 /// The import library of the DLL of `name`.
-fn import_library(name: &str, folder: &Path) -> PathBuf {
+pub(super) fn import_library(name: &str, folder: &Path) -> PathBuf {
     folder.join("import").join(format!("lib{name}.lib"))
 }
 
@@ -614,7 +627,7 @@ mod tests {
 
         assert_eq!(archive, ["/nologo", "/OUT:out/libraylib.lib"]);
         let link =
-            arguments(&compilers.link(&raylib, System::Windows, Path::new("out"), &[], None));
+            arguments(&compilers.link(&raylib, System::Windows, Path::new("out"), &[], None, &[]));
 
         for expected in [
             "/DLL",
