@@ -40,13 +40,6 @@ string-pair-overloads = true
 include = ["."]
 units = ["imgui.cpp", "imgui_draw.cpp", "imgui_tables.cpp", "imgui_widgets.cpp", "imgui_demo.cpp"]
 
-# ImGui needs no C++ runtime library when it is compiled without exceptions and RTTI.
-[build.macos]
-cxxflags = ["-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics"]
-
-[build.linux]
-cxxflags = ["-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics"]
-
 [build.windows]
 defines = ["IMGUI_API=__declspec(dllexport)"]
 libraries = ["user32", "imm32", "shell32", "gdi32"]

@@ -32,10 +32,5 @@ omit = ["hb_malloc", "hb_calloc", "hb_realloc", "hb_free"]
 include = ["src"]
 units = ["src/harfbuzz.cc"]
 
-# HarfBuzz needs no C++ runtime library when it is compiled without exceptions and RTTI.
-[build.macos]
-cxxflags = ["-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics"]
-
 [build.linux]
 defines = ["HAVE_PTHREAD"]
-cxxflags = ["-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics"]
