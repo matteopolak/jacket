@@ -858,11 +858,15 @@ gr_system_ignored :: (cur: CXCursor, options: *Generate_Bindings_Options) -> boo
         filename := clang_getFileName(file);
 
         defer clang_disposeString(filename);
-        // The options hold the fragments in lower case: paths are compared without regard to case.
+        // The options hold the fragments in lower case and with `/`: paths are compared without regard to case or separator.
         path := GR_String.copy_string(to_string(clang_getCString(filename)));
 
         defer free(path);
         for byte, index: path if byte >= #char "A" && byte <= #char "Z" path.data[index] = byte + (#char "a" - #char "A");
+
+        #if OS == .WINDOWS {
+            for byte, index: path if byte == #char "\\" path.data[index] = #char "/";
+        }
 
         for fragment: options.path_fragments_to_treat_as_non_system_paths {
             if fragment && GR_String.contains(path, fragment) return false;

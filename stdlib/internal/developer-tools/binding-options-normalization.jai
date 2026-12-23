@@ -172,6 +172,11 @@ binding_normalize_options :: (state: *Binding_Options_Normalization) -> bool {
     for *fragment: options.path_fragments_to_treat_as_non_system_paths {
         lowered := binding_normalization_text(state, fragment.*);
         for byte, index: lowered if byte >= #char "A" && byte <= #char "Z" lowered.data[index] = byte + (#char "a" - #char "A");
+
+        #if OS == .WINDOWS {
+            for byte, index: lowered if byte == #char "\\" lowered.data[index] = #char "/";
+        }
+
         fragment.* = lowered;
     }
 

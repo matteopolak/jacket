@@ -1,4 +1,5 @@
-// Returns `location` written as `file:line:column`, with the file name in lowercase.
+// Returns `location` written as `file:line:column`, with the file name in lowercase and, on Windows too, `/` between
+// folders, so that a test for part of a path is the same on every system.
 //
 // File names are cached in the active generator. Asserts that a generator is active and `location` has a
 // file. The caller frees the result.
@@ -17,6 +18,7 @@ to_string :: (location: Location) -> string {
         assert(session != null, "Bindings_Generator: filename cache needs active ownership");
         filename = Generator_Session.copy_text(session, to_string(clang_getCString(native)));
         to_lower_in_place(filename);
+        #if OS == .WINDOWS path_overwrite_separators(filename, #char "/");
         GM_Table.table_add(*generator.filenames, location.file, filename);
     }
 
