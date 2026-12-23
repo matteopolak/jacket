@@ -103,7 +103,6 @@ MODULES = {
                   'mingw_w64', 'debian_sysroot'],
     'X11': ['x11', 'xorgproto', 'libglvnd', 'opengl_registry', 'egl_registry', 'debian_sysroot'],
     'macOS': [],
-    'Metal': [],
     'ObjC_Runtime': [],
     'Cocoa': [],
     'IOS_Symbols': [],
@@ -413,7 +412,7 @@ ANDROID_MODULES = {'Android': 'Android', 'Android_AAudio': 'Android/AAudio', 'An
 ANDROID_LEVELS = {'Android_Netdb': 28, 'Android_Random': 28}
 
 # Modules read from the macOS SDK on the host, which only a Mac can generate. Their headers name the SDK as `@sdk/...`.
-HOST_SDK = {'GL_Stdio_macos', 'Libc_macos', 'Libc_ios', 'macOS', 'POSIX_macos', 'POSIX_ios', 'Metal', 'ObjC_Runtime', 'Cocoa', 'Foundation_Symbols', 'IOS_Symbols', 'Os_Log'}
+HOST_SDK = {'GL_Stdio_macos', 'Libc_macos', 'Libc_ios', 'macOS', 'POSIX_macos', 'POSIX_ios', 'ObjC_Runtime', 'Cocoa', 'Foundation_Symbols', 'IOS_Symbols', 'Os_Log'}
 
 # Modules read from the iPhoneOS SDK of the same Xcode instead (`xcrun --sdk iphoneos`), pinned by `host.ios_sdk`.
 IOS_SDK = {'Libc_ios', 'IOS_Symbols', 'Os_Log', 'POSIX_ios'}
@@ -952,12 +951,10 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
             text += '\n#scope_export\n' + dxc_identifiers(header_text)
         elif module in WINDOWS_ONLY:
             text += '\n#scope_export\n' + com_identifiers(text, Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include')
-        if (module in function_macros.TYPE_ALIASES or module in function_macros.STATIC_INLINE) \
-                and not raw_only and not group:
+        if module in function_macros.TYPE_ALIASES and not raw_only and not group:
             pinned = dict(entry.split('=', 1) for entry in folders)
             text += '\n#scope_export\n' + function_macros.declarations(
-                module, lambda pin, header: (Path(pinned[pin]) / header).read_text(errors='replace', encoding='utf-8'),
-                lambda pin, folder: sorted(str(path.relative_to(pinned[pin])) for path in (Path(pinned[pin]) / folder).glob('*.h')))
+                module, lambda pin, header: (Path(pinned[pin]) / header).read_text(errors='replace', encoding='utf-8'))
         return text
 
     # The module's own file first, then each group of its declarations: the generator writes the declarations of

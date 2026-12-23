@@ -30,7 +30,8 @@ class ShippedNotices(unittest.TestCase):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
             for recipe in smoke.recipe_tests.names():
-                folder = root / "bindings" / "linux-x64" / "Extensions" / "Bindings" / smoke.module_name(recipe)
+                shipped_for = "macos-arm64" if recipe == "metal" else "linux-x64"
+                folder = root / "bindings" / shipped_for / "Extensions" / "Bindings" / smoke.module_name(recipe)
                 folder.mkdir(parents=True)
                 for name in ["module.jai", *smoke.notice_names(recipe)]:
                     (folder / name).write_text("x", encoding="utf-8")
@@ -38,6 +39,17 @@ class ShippedNotices(unittest.TestCase):
             licence = root / "bindings" / "linux-x64" / "Extensions" / "Bindings" / "LZ4" / "lib-LICENSE"
             licence.write_text("", encoding="utf-8")
             self.assertEqual(smoke.missing_notices(root, "linux-x64"), [str(licence.relative_to(root))])
+
+    def test_a_library_of_the_system_is_looked_for_in_every_platforms_folder(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            below = Path("bindings", "ios-arm64", "Extensions", "Bindings", "Metal")
+            absent = [name for name in smoke.missing_notices(root, "linux-x64") if "Metal" in name]
+            self.assertEqual(len(absent), 2)
+            (root / below).mkdir(parents=True)
+            (root / below / "module.jai").write_text("x", encoding="utf-8")
+            absent = [name for name in smoke.missing_notices(root, "linux-x64") if "Metal" in name]
+            self.assertEqual(absent, [str(below / "LICENSE.txt")])
 
 
 class ArchiveLicences(unittest.TestCase):

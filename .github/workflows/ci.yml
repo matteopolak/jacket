@@ -467,6 +467,14 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Linux ]; then bash tools/native_libs/ci_native_deps.sh clipboard; fi
           bash tools/native_libs/ci_native_deps.sh developer
+      # The parts that read `Metal`: the checks for every OS, the API reference, the lint for macOS, and a Mac's own.
+      - name: Build jaic and jacket for Metal's declarations
+        id: build-metal
+        if: ${{ runner.os == 'macOS' || contains(matrix.parts, ',targets,') || contains(matrix.parts, ',jai,') || contains(matrix.parts, ',lint-macos,') }}
+        run: cargo build --locked -p jaic-cli -p jacket
+      - name: Write Metal's declarations for every macOS and iOS target
+        if: ${{ steps.build-metal.outcome == 'success' }}
+        run: python3 tools/bindings/recipe_tests.py metal --fill bindings --jacket target/debug/jacket
       # Each check runs even when an earlier one failed (once setup has
       # succeeded), so every failure shows as its own red step and fails the job.
       # After setup, so a failed repository check does not skip the checks that need setup.
@@ -1145,6 +1153,9 @@ jobs:
         if: ${{ matrix.jacket_test || matrix.coverage }}
       - name: Build private native dependencies from source
         run: bash tools/native_libs/ci_native_deps.sh full
+      - name: Write Metal's declarations for every macOS and iOS target
+        if: runner.os == 'macOS'
+        run: python3 tools/bindings/recipe_tests.py metal --fill bindings --jacket target/release/jacket
       - name: Run reviewed contracts and retained regressions
         if: ${{ contains(matrix.shard, '/') || matrix.modes }}
         run: |
@@ -1632,6 +1643,9 @@ jobs:
       - name: Build jaic and jacket
         id: build-jaic
         run: cargo build --locked -p jaic-cli -p jacket
+      - name: Write Metal's declarations for every macOS and iOS target
+        if: runner.os == 'macOS'
+        run: python3 tools/bindings/recipe_tests.py metal --fill bindings --jacket target/debug/jacket
       # The corpus and compiler regressions run through the sweep, whose programs that open windows
       # are built but not run (--headless: runners have no display or GPU). Unoptimized code keeps
       # every value in memory, so ASan sees each access; -O2 is where LLVM acts on undefined
@@ -1766,10 +1780,13 @@ jobs:
             cargo build --locked --release -p jaic-cli --no-default-features --features static-llvm
             echo "JAIC=target/${{ matrix.triple }}/release/jaic.exe" >> "$GITHUB_ENV"
           else
-            cargo build --locked --release -p jaic-cli
+            cargo build --locked --release -p jaic-cli -p jacket
             echo "JAIC=target/release/jaic" >> "$GITHUB_ENV"
           fi
           python3 tools/ci/install_pinned.py nextest
+      - name: Write Metal's declarations for every macOS and iOS target
+        if: runner.os == 'macOS'
+        run: python3 tools/bindings/recipe_tests.py metal --fill bindings --jacket target/release/jacket
       - uses: ./.github/actions/windows-provider
         if: runner.os == 'Windows'
         with:

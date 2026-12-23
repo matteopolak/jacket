@@ -957,16 +957,6 @@ MODULES :: Module.[
         prefix_libraries = .[.["Sec", "security"], .["Pasteboard", "application_services"], .["CGL", "opengl"]],
         preamble = "#import \"POSIX\";\n#import \"Math\";\n#import \"Objective_C\";\nBlock :: *Objective_C_Block_Basic;\nCoreServices :: #library,system \"CoreServices\"; @native(external)\ncorefoundation :: #library,system \"corefoundation\"; @native(external)\nsecurity :: #library,system \"Security\"; @native(external)\napplication_services :: #library,system \"ApplicationServices\"; @native(external)\nopengl :: #library,system \"OpenGL\"; @native(external)",
     },
-    .{
-        name = "Metal",
-        host_sdk = true,
-        objective_c = true,
-        typed_enums = true,
-        bound_paths = .["Metal.framework", "QuartzCore.framework/Headers/CAMetalLayer.h"],
-        headers = .["@sdk/System/Library/Frameworks/Metal.framework/Headers/Metal.h", "@sdk/System/Library/Frameworks/QuartzCore.framework/Headers/CAMetalLayer.h"],
-        library = "Metal",
-        preamble = "#import \"Objective_C\";\nBlock :: *Objective_C_Block_Basic;\nCFTimeInterval :: float64;\nCGColorSpace :: struct {};\nCGColorSpaceRef :: *CGColorSpace;\nIOSurface :: struct {};\nIOSurfaceRef :: *IOSurface;\nkern_return_t :: s32;\ntask_id_token_t :: u32;\nCAEDRMetadata :: struct { using #as super: NSObject; }\nMetal :: #library,system \"Metal\"; @native(external)",
-    },
     // The Objective-C runtime (`objc_msgSend` and the calls that look up and register classes and selectors), read for
     // each CPU: `objc_msgSend_stret` exists only on x64.
     .{

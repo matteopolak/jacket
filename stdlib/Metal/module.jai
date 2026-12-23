@@ -1,8 +1,17 @@
-// Bindings to Metal, Apple's GPU API. Metal's types are Objective-C classes used through `Objective_C`.
+// Metal, Apple's GPU API, on macOS and iOS. Its types are Objective-C classes used through `Objective_C`.
+//
+// The declarations are `Extensions/Bindings/Metal`, which jacket generates from Apple's metal-cpp headers
+// (docs/tools/recipes.md). This module adds the functions and constants of Metal's own headers that metal-cpp leaves out.
 //
 // `MTLCreateSystemDefaultDevice` returns the system's default GPU device.
+//
+// Format sources: [@spec-apple-metal]
 
 #assert OS == .MACOS || OS == .IOS, "Metal requires its documented native platform";
 
-#load "declarations.jai";
-#load "wrappers.jai";
+#if OS == .MACOS || OS == .IOS {
+    using Bindings :: #import "Extensions/Bindings/Metal";
+
+    #load "wrappers.jai";
+    #load "makers.jai";
+}

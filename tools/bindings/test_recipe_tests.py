@@ -14,6 +14,10 @@ from bindings import recipe_tests as tests
 RECIPES = ["lz4", "raylib"]
 
 
+def recipe(name, tag, separator=""):
+    return tests.Recipe(name, "url", tag, separator, [], ["linux"], False)
+
+
 class Selection(unittest.TestCase):
     def test_a_recipe_file_or_its_program_selects_that_recipe(self):
         for path in ("tools/bindings/recipes/raylib.toml", "tools/bindings/recipes/tests/raylib.jai"):
@@ -37,20 +41,31 @@ class Selection(unittest.TestCase):
         self.assertEqual(tests.affected(["docs/tools/recipes.md", "tools/bindings/sources.py"], RECIPES), [])
 
 
+class Targets(unittest.TestCase):
+    def test_only_a_library_of_the_system_is_checked_for_targets_that_are_not_this_machine(self):
+        self.assertEqual(tests.load("metal").targets, [*tests.TARGETS["macos"], *tests.TARGETS["ios"]])
+        self.assertEqual(tests.load("lz4").targets, [])
+
+
 class Newest(unittest.TestCase):
     def test_releases_are_ordered_by_number_and_other_tags_are_not_releases(self):
-        recipe = tests.Recipe("lz4", "url", "v{version}", "", [])
+        lz4 = recipe("lz4", "v{version}")
         tags = ["v1.9.4", "v1.10.0", "v1.11.0-rc1", "r131", "nightly"]
-        self.assertEqual(tests.newest_release(recipe, lambda url, request: tags), "1.10.0")
+        self.assertEqual(tests.newest_release(lz4, lambda url, request: tags), "1.10.0")
 
     def test_a_separator_in_the_tag_is_a_dot_in_the_version(self):
-        recipe = tests.Recipe("x", "url", "release_{version}", "_", [])
-        self.assertEqual(tests.newest_release(recipe, lambda url, request: ["release_2_0", "release_1_9"]), "2.0")
+        library = recipe("x", "release_{version}", "_")
+        self.assertEqual(tests.newest_release(library, lambda url, request: ["release_2_0", "release_1_9"]), "2.0")
+
+    def test_a_tag_that_writes_the_version_twice_names_one_version(self):
+        library = recipe("x", "release/x_macOS{version}_iOS{version}")
+        tags = ["release/x_macOS27_iOS27", "release/x_macOS27.0.1_iOS27.0.1", "release/x_macOS28_iOS29"]
+        self.assertEqual(tests.newest_release(library, lambda url, request: tags), "27.0.1")
 
     def test_no_release_tag_is_a_failed_lookup(self):
-        recipe = tests.Recipe("x", "url", "v{version}", "", [])
+        library = recipe("x", "v{version}")
         with self.assertRaises(LookupError):
-            tests.newest_release(recipe, lambda url, request: ["nightly"])
+            tests.newest_release(library, lambda url, request: ["nightly"])
 
     def test_every_recipe_has_a_test_program(self):
         for name in tests.names():

@@ -8,7 +8,6 @@ Extensions/Web/module.jai: the polymorphic struct of `Map(string, [] string, nul
 Extensions/iOS_App (importing it): does not compile alone: #assert failed: Extensions/iOS_App builds only for iOS
 Keymap/module.jai: the polymorphic struct of `Bucket_Array(Keymap, 8, true)`
 Linux (importing it): does not compile alone: #assert failed: Linux requires its documented native platform
-Metal/module.jai: a polymorphic struct of another unit
 Simp/module.jai: the polymorphic struct of `Table(s64, *Glyph_Data, null, null, 70, true)`
 Simple_Package/module.jai: the polymorphic struct of `Table(string, *Entry_Info, null, null, 70, true)`
 Treemap/module.jai: the polymorphic struct of `Bucket_Array(Treemap_Node, 1024, false)`

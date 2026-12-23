@@ -252,14 +252,19 @@ def module_name(recipe: str) -> str:
 
 
 def missing_notices(bin_dir: Path, platform_dir: str) -> list[str]:
-    """The shipped libraries' licence and notice files that are absent or empty."""
+    """The shipped libraries' licence and notice files that are absent or empty. A library of the system is in the
+    folders of its own platforms, whatever platform the archive is for."""
     found = []
     for recipe in recipe_tests.names():
-        folder = bin_dir / "bindings" / platform_dir / "Extensions" / "Bindings" / module_name(recipe)
-        for name in ["module.jai", *notice_names(recipe)]:
-            path = folder / name
-            if not path.is_file() or not path.stat().st_size:
-                found.append(str(path.relative_to(bin_dir)))
+        below = Path("Extensions", "Bindings", module_name(recipe))
+        folders = [bin_dir / "bindings" / platform_dir / below]
+        if recipe_tests.load(recipe).of_system:
+            folders = sorted((bin_dir / "bindings").glob(f"*/{below.as_posix()}")) or folders
+        for folder in folders:
+            for name in ["module.jai", *notice_names(recipe)]:
+                path = folder / name
+                if not path.is_file() or not path.stat().st_size:
+                    found.append(str(path.relative_to(bin_dir)))
     return found
 
 
@@ -297,15 +302,11 @@ def shipped(bin_dir: Path) -> None:
         need(run(["git", "init", "-q", project]), "git init")
         for recipe in recipe_tests.names():
             for program in recipe_tests.programs(recipe):
-                (project / "main.jai").write_bytes(program.read_bytes())
-                said = need(run([jacket, "dep", "sync"], cwd=project, env=environment), f"{program.name}: dep sync")
-                if "shipped" not in said:
-                    raise SystemExit(f"{program.name}: `jacket dep sync` did not use the shipped library:\n{said}")
-                for arguments in (["run", "main.jai"], ["run", "-interp", "main.jai"]):
-                    what = f"{program.name}: jacket {' '.join(arguments)}"
-                    output = need(run([jacket, *arguments], cwd=project, env=environment), what)
-                    if "ok" not in output.split():
-                        raise SystemExit(f"{what} printed:\n{output}")
+                try:
+                    recipe_tests.test_program(jacket, project, environment, recipe_tests.load(recipe), program,
+                                              synced="shipped")
+                except recipe_tests.Failed as error:
+                    raise SystemExit(str(error)) from None
                 print(f"{program.name}: ok", flush=True)
 
 

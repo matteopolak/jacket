@@ -8,6 +8,12 @@ android.R.style, Android Open Source Project
 
 https://developer.android.com/reference/android/R.style
 
+## spec-apple-metal
+
+Metal, Apple
+
+https://developer.apple.com/documentation/metal
+
 ## spec-dwarfstd-dwarf5
 
 DWARF Debugging Information Format, Version 5, DWARF Debugging Information Format Committee

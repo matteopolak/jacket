@@ -98,6 +98,10 @@ jobs:
         run: |
           cargo build --release --locked --offline -p jacket -p jaic-cli -p jailint
           target/release/jaic jaifmt/main.jai -O2 -exe target/release/jaifmt
+      # The reference links the types of `Metal`. A ref from before its recipe holds them in `stdlib`.
+      - name: Write Metal's declarations for every macOS and iOS target
+        if: ${{ hashFiles('tools/bindings/recipes/metal.toml') != '' }}
+        run: python3 tools/bindings/recipe_tests.py metal --fill bindings --jacket target/release/jacket
       - name: Write the spec pages
         run: python3 tools/spec/build.py --out target/spec
       - name: Build the site

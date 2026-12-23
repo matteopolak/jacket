@@ -1,5 +1,5 @@
 {
-  "lines": {"hit":83090,"total":121607},
+  "lines": {"hit":83090,"total":116315},
   "modules": {
     "stdlib/Adpcm": {"hit":51,"total":51},
     "stdlib/Android/EGL": {"hit":0,"total":34},
@@ -109,7 +109,6 @@
     "stdlib/Mail": {"hit":0,"total":100},
     "stdlib/Math": {"hit":877,"total":941},
     "stdlib/Memory": {"hit":5,"total":15},
-    "stdlib/Metal": {"hit":0,"total":5292},
     "stdlib/Metaprogram_Plugins": {"hit":81,"total":81},
     "stdlib/Objective_C": {"hit":0,"total":402},
     "stdlib/Objective_C/AppKit": {"hit":0,"total":501},

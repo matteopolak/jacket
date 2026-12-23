@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Test library recipes against their upstream releases: fetch, check the hash, generate, check the record layouts,
-compile, link and run `recipes/tests/<name>.jai` (and `<name>-*.jai`), both built and interpreted.
+compile, link and run `recipes/tests/<name>.jai` (and `<name>-*.jai`), both built and interpreted. Where a library is
+the system's own and another system can read its declarations, they are generated and checked for each of its targets.
 
     python3 tools/bindings/recipe_tests.py lz4 1.9.4    # one version
     python3 tools/bindings/recipe_tests.py raylib       # every version the recipe lists
     python3 tools/bindings/recipe_tests.py --new        # each upstream's newest release, when the recipe lacks it
     python3 tools/bindings/recipe_tests.py --fill DIR   # build every default version into DIR, as a release ships them
+    python3 tools/bindings/recipe_tests.py metal --fill bindings   # that of one recipe
     python3 tools/bindings/recipe_tests.py --filled     # that a filled installation needs no generator or download
 
 It needs a built `jacket` and `jaic` (`--jacket`, else `$CARGO_TARGET_DIR/debug`) and LLVM for the bindings
@@ -48,7 +50,15 @@ SHARED = (
 # Where the generator is compiled when none is named.
 GENERATOR = ROOT / ".work/recipes/generator"
 # The standard library modules that import a recipe's library; their tests are its `<name>-*.jai` programs.
-IMPORTERS = {"sdl3": ("stdlib/Extensions/Audio/",)}
+IMPORTERS = {"metal": ("stdlib/Metal/",), "sdl3": ("stdlib/Extensions/Audio/",)}
+# The recipes whose headers do not name the release, so their test program cannot print it.
+UNVERSIONED = {"metal"}
+HOST = {"darwin": "macos", "win32": "windows"}.get(sys.platform, "linux")
+# The targets a recipe is checked for on every machine when its declarations need neither their SDK nor a compiler.
+TARGETS = {
+    "macos": ("aarch64-apple-macosx11.0", "x86_64-apple-macosx11.0"),
+    "ios": ("arm64-apple-ios16.0", "arm64-apple-ios-simulator", "x86_64-apple-ios-simulator"),
+}
 
 
 @dataclass
@@ -58,13 +68,22 @@ class Recipe:
     tag: str
     separator: str
     versions: list[str]
+    systems: list[str]
+    # The library is the system's, so jacket compiles nothing for it.
+    of_system: bool
+
+    @property
+    def targets(self) -> list[str]:
+        """The targets it is checked for besides being run on this machine."""
+        return [target for system in self.systems for target in TARGETS.get(system, ())] if self.of_system else []
 
 
 def load(name: str) -> Recipe:
     data = tomllib.loads((RECIPES / f"{name}.toml").read_text(encoding="utf-8"))
     source = data["source"]
     versions = sorted(data.get("versions", {}), key=version_key)
-    return Recipe(name, source["repository"], source["tag"], source.get("separator", ""), versions)
+    return Recipe(name, source["repository"], source["tag"], source.get("separator", ""), versions,
+                  data.get("systems", ["macos", "linux", "windows"]), "system-library" in data["bindings"])
 
 
 def names() -> list[str]:
@@ -98,9 +117,10 @@ def programs(recipe: str) -> list[Path]:
 
 def newest_release(recipe: Recipe, lookup=git_lookup) -> str:
     """The version of the newest tag of the recipe's repository that is spelled like a release."""
-    prefix, suffix = recipe.tag.split("{version}")
+    first, *rest = [re.escape(part) for part in recipe.tag.split("{version}")]
     numbers = rf"\d+(?:{re.escape(recipe.separator or '.')}\d+)*"
-    pattern = re.compile(f"{re.escape(prefix)}({numbers}){re.escape(suffix)}")
+    # A tag that names the version again names the same one.
+    pattern = re.compile(rf"{first}({numbers})" + r"\1".join(rest))
     found = [match[1] for tag in lookup(recipe.repository, "tags") if (match := pattern.fullmatch(tag))]
     if not found:
         raise LookupError(f"{recipe.repository} has no tag like {recipe.tag}")
@@ -120,6 +140,15 @@ def printed_version_matches(output: str, version: str) -> bool:
     return bool(said) and (version == said[1] or version == said[1] + ".0")
 
 
+def exactly(version: str) -> str:
+    """The range that only `version` is in: a part it leaves out is zero, not any.
+
+    >>> exactly("27"), exactly("4.5"), exactly("1.9.4")
+    ('=27.0.0', '=4.5.0', '=1.9.4')
+    """
+    return "=" + ".".join([*version.split("."), "0", "0"][:max(3, version.count(".") + 1)])
+
+
 class Failed(Exception):
     pass
 
@@ -133,38 +162,55 @@ def run(command: list, **options) -> str:
     return done.stdout
 
 
-def test_version(jacket: Path, environment: dict, recipe: str, version: str) -> str:
+def test_program(jacket: Path, project: Path, environment: dict, recipe: Recipe, program: Path,
+                 version: str = "", synced: str = "") -> None:
+    """Runs `program` in `project` where the library is this system's, and checks it for the recipe's other targets.
+    Its output must name `version`, and each `jacket dep sync` must say `synced`."""
+    def jacket_run(*arguments: str) -> str:
+        return run([jacket, *arguments], cwd=project, env=environment)
+
+    def sync(*arguments: str) -> None:
+        said = jacket_run("dep", "sync", *arguments)
+        if synced not in said:
+            raise Failed(f"{program.name}: `jacket dep sync` did not say `{synced}`:\n{said}")
+
+    shutil.copy2(program, project / "main.jai")
+    if HOST in recipe.systems:
+        sync()
+        # Built, so the static library links; then interpreted, so the shared one loads.
+        for arguments in (("run", "main.jai"), ("run", "-interp", "main.jai")):
+            output = jacket_run(*arguments)
+            named = not version or program.stem != recipe.name or recipe.name in UNVERSIONED \
+                or printed_version_matches(output, version)
+            if "ok" not in output.split() or not named:
+                raise Failed(f"{program.name}: `jacket {' '.join(arguments)}` printed:\n{output}")
+    for target in recipe.targets:
+        sync("--target", target)
+        # Every declaration, so each layout assert is evaluated.
+        jacket_run("check", "-no_dce", "--target", target, "main.jai")
+
+
+def test_version(jacket: Path, environment: dict, recipe: Recipe, version: str) -> str:
     """Builds `version` in a project of its own and runs the test program; returns the archive's sha256."""
-    with tempfile.TemporaryDirectory(prefix=f"recipe-{recipe}-") as folder:
+    with tempfile.TemporaryDirectory(prefix=f"recipe-{recipe.name}-") as folder:
         project = Path(folder)
         (project / "jacket.toml").write_text(
             '[package]\nname = "recipe-test"\n\n[resolver]\nmin-release-age = "0"\n', encoding="utf-8")
         # `jacket dep` works in a git repository.
         run(["git", "init", "-q", project])
-
-        def jacket_run(*arguments: str) -> str:
-            return run([jacket, *arguments], cwd=project, env=environment)
-
-        jacket_run("dep", "add", f"{recipe}@={version}")
-        for program in programs(recipe):
-            shutil.copy2(program, project / "main.jai")
-            jacket_run("dep", "sync")
-            # Built, so the static library links; then interpreted, so the shared one loads.
-            for arguments in (("run", "main.jai"), ("run", "-interp", "main.jai")):
-                output = jacket_run(*arguments)
-                named = program.stem != recipe or printed_version_matches(output, version)
-                if "ok" not in output.split() or not named:
-                    raise Failed(f"{program.name}: `jacket {' '.join(arguments)}` printed:\n{output}")
-        entry = tomllib.loads((project / "jacket.toml").read_text(encoding="utf-8"))["dependencies"][recipe]
+        run([jacket, "dep", "add", f"{recipe.name}@{exactly(version)}"], cwd=project, env=environment)
+        for program in programs(recipe.name):
+            test_program(jacket, project, environment, recipe, program, version)
+        entry = tomllib.loads((project / "jacket.toml").read_text(encoding="utf-8"))["dependencies"][recipe.name]
         return entry.get("sha256", "")
 
 
-def fill(jacket: Path, out: Path) -> None:
-    """Builds every recipe's default version into `out`, the `bindings/` of an installation."""
+def fill(jacket: Path, out: Path, *recipes: str) -> None:
+    """Builds the default version of `recipes`, or of every recipe, into `out`, the `bindings/` of an installation."""
     environment = dict(os.environ)
     if "JACKET_BINDGEN" not in environment:
         environment["JACKET_BINDGEN"] = str(build_generator.build(jacket.parent / exe_name("jaic"), GENERATOR))
-    print(run([jacket, "dep", "fill", "--out", out.resolve()], env=environment), end="")
+    print(run([jacket, "dep", "fill", *recipes, "--out", out.resolve()], env=environment), end="")
 
 
 def test_filled(jacket: Path) -> list[str]:
@@ -186,16 +232,11 @@ def test_filled(jacket: Path) -> list[str]:
                                LOCALAPPDATA=str(cache))
             environment.pop("JACKET_RECIPES", None)
             for name in names():
+                recipe = load(name)
                 for program in programs(name):
-                    shutil.copy2(program, project / "main.jai")
-                    said = run([jacket, "dep", "sync"], cwd=project, env=environment)
-                    if "shipped" not in said:
-                        raise Failed(f"{program.name}: `jacket dep sync` did not use the shipped library:\n{said}")
-                    for arguments in (("run", "main.jai"), ("run", "-interp", "main.jai")):
-                        output = run([jacket, *arguments], cwd=project, env=environment)
-                        if "ok" not in output.split():
-                            raise Failed(f"{program.name}: `jacket {' '.join(arguments)}` printed:\n{output}")
-                lines.append(f"- {name}: the shipped version ran")
+                    test_program(jacket, project, environment, recipe, program, synced="shipped")
+                worked = "ran" if HOST in recipe.systems else "passed its checks"
+                lines.append(f"- {name}: the shipped version {worked}")
                 print(lines[-1], flush=True)
     finally:
         shutil.rmtree(filled, ignore_errors=True)
@@ -216,7 +257,7 @@ def main() -> int:
     parser.add_argument("recipe", nargs="?")
     parser.add_argument("version", nargs="?")
     parser.add_argument("--new", action="store_true", help="test each upstream's newest release the recipe lacks")
-    parser.add_argument("--fill", metavar="DIR", type=Path, help="build every default version into DIR")
+    parser.add_argument("--fill", metavar="DIR", type=Path, help="build the default version of the recipe, or of every one, into DIR")
     parser.add_argument("--filled", action="store_true", help="test a filled installation without a generator")
     parser.add_argument("--jacket", type=Path, help="the jacket to test with; jaic is taken from beside it")
     parser.add_argument("--select", metavar="REF",
@@ -228,7 +269,7 @@ def main() -> int:
         return 0
     jacket = (args.jacket or cargo_binary("jacket")).resolve()
     if args.fill:
-        fill(jacket, args.fill)
+        fill(jacket, args.fill, *filter(None, [args.recipe]))
         return 0
     if args.filled:
         try:
@@ -263,7 +304,7 @@ def main() -> int:
             environment["JACKET_BINDGEN"] = str(build_generator.build(jacket.parent / exe_name("jaic"), GENERATOR))
         for name, version in work:
             try:
-                digest = test_version(jacket, environment, name, version)
+                digest = test_version(jacket, environment, load(name), version)
             except (Failed, subprocess.TimeoutExpired) as error:
                 failed = True
                 lines.append(f"- {name} {version}: FAILED")

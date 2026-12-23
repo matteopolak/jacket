@@ -31,7 +31,7 @@ python3 developer_checks/build_generator_platform.py
 
 ### macOS bindings
 
-The `macOS`, `Metal`, `POSIX` and SDL3 modules read the macOS SDK, so they come from one Xcode: the `xcode` version in `.github/pins.json`, which every macOS CI job selects (`DEVELOPER_DIR`, in `.github/actions/setup-unix`). The generator stops on any other SDK and names the Xcode to select, and on an SDK of the right version whose headers differ: `host.macos_sdk.headers_sha256` in `tools/bindings/sources.json` is the sha256 of the SDK's `usr/include` and framework `Headers` folders (`cd tools && python3 -m toolkit.xcode digest [SDK]` prints it), so the output depends on that SDK alone. Do not regenerate them on a Mac with another Xcode.
+The `macOS`, `POSIX` and SDL3 modules read the macOS SDK, so they come from one Xcode: the `xcode` version in `.github/pins.json`, which every macOS CI job selects (`DEVELOPER_DIR`, in `.github/actions/setup-unix`). The generator stops on any other SDK and names the Xcode to select, and on an SDK of the right version whose headers differ: `host.macos_sdk.headers_sha256` in `tools/bindings/sources.json` is the sha256 of the SDK's `usr/include` and framework `Headers` folders (`cd tools && python3 -m toolkit.xcode digest [SDK]` prints it), so the output depends on that SDK alone. Do not regenerate them on a Mac with another Xcode.
 
 To iterate on a Mac that lacks the pinned Xcode, `generate.py --unpinned-sdk <MacOSX.sdk folder>` reads that SDK instead. It marks each file it writes with a line saying so, refuses `--check`, and is for local development only: never commit its output. `--unpinned-ios-sdk` and `--unpinned-ios-simulator-sdk` do the same for the iPhoneOS and iPhoneSimulator SDKs. The pinned output comes from the CI job below.
 
@@ -121,14 +121,13 @@ A macro whose value is infinity or NaN (`NAN`, `INFINITY`) is written as the bit
 
 A macro whose name ends in `_H` or `_INCLUDED` is bound when it has a value other than `1`, so the key code `SDLK_H` is. A macro that reads the place it is used at, through `__LINE__`, `__FILE__`, `__func__` or a macro that does, is not bound: its value would be where it is defined.
 
-`macOS` and `Metal` are read from the macOS SDK that `xcrun --show-sdk-path` names, so only a Mac generates them; the other systems skip them. A module sets `host_sdk` to pass the SDK as `-isysroot` and name its headers `@sdk/...`, and `bound_paths` to bind the headers under a framework folder although they are system headers. `macOS` keeps `c_enums`, so a constant such as `kCFStringEncodingUTF8` is in the module itself.
+`macOS` is read from the macOS SDK that `xcrun --show-sdk-path` names, so only a Mac generates it; the other systems skip it. A module sets `host_sdk` to pass the SDK as `-isysroot` and name its headers `@sdk/...`, and `bound_paths` to bind the headers under a framework folder although they are system headers. `macOS` keeps `c_enums`, so a constant such as `kCFStringEncodingUTF8` is in the module itself.
 
 The macOS SDK modules are:
 
 | Module | Headers | Written to |
 |---|---|---|
 | `macOS` | CoreFoundation, FSEvents, Security's certificate, policy and trust calls (`Extensions/Tls`), the Pasteboard Manager (`Clipboard`) and CGL's current-context calls | `macOS/declarations.jai` |
-| `Metal` | Metal and `CAMetalLayer` | `Metal/declarations.jai` |
 | `ObjC_Runtime` | `objc/objc.h`, `runtime.h` and `message.h`, read for each CPU (`objc_msgSend_stret` is x64 only), with `BOOL` a byte on both | `internal/bindings/objc-sdk/declarations/macos.jai`, which `Objective_C` re-exports and `internal/objc-runtime` wraps |
 | `Cocoa` | `NSApp`, `NSApplicationLoad`, `NSApplicationMain`, `NSPasteboardTypeFileURL`, `NSDefaultRunLoopMode` and `CGWindowLevelForKey` | `Objective_C/AppKit/symbols.jai`, loaded into the scope of the hand-written classes the symbols are typed with |
 | `Foundation_Symbols` | `NSUserName`, `NSFullUserName`, `NSHomeDirectory` and `NSHomeDirectoryForUser` | `Objective_C/symbols.jai` |
@@ -202,7 +201,22 @@ A part is `<part>/module.jai` (loads `declarations/<system>.jai`, the one genera
 
 `dxc_compiler` is generated from `dxcapi.h` of the `dxc-sdk` pin, read as C++ for Windows against the MinGW-w64 headers. The header's own `WinAdapter.h` needs the C++ standard library, which the generator cannot read, so `adapter.jai` declares the Windows names `dxcapi.h` uses (`HRESULT`, `LPCVOID`, `IUnknown`) on every system, and the module does not import `Windows`. A program that has its own `Windows` module therefore still compiles it. `generate.py` adds what the generator does not read: the `<interface>_UID` constant of each `CROSS_PLATFORM_UUIDOF` and the `CLSID_` constants, as `GUID` values. `DXC_Compile`, `Dxc_Shader_Compiler_Args` and `Shader_Type` are in `wrappers.jai`.
 
-`Metal` is read as Objective-C (`objective_c`). Each class and protocol is a struct holding its methods, with a superclass or protocol first as `using #as`. An instance method takes the receiver as `self`; a class method is sent to the class named by its struct. A class's own methods take `self` as a pointer to that class, while the methods of a protocol or a category take `self: *void`: any class may adopt the protocol or carry the category, and Metal hands its objects out as `id<Protocol>`, so a typed `self` would make a program cast the object it holds at each call. Each method sends its selector through the runtime, which it registers on the call, and is named by its selector with `_` for each `:`, as in `newBufferWithLength_options`. `wrappers.jai` holds `init_metal` and the `MTL*Make` constructors; the Foundation types are in `Objective_C`.
+`Metal` is a small module over `Extensions/Bindings/Metal`, which the [`metal` recipe](../../tools/recipes.md#a-library-of-the-system) generates from Apple's metal-cpp, on any system. A checkout fills it once, and a compile that imports `Metal` without it says the module is not found:
+
+```sh
+jacket dep fill metal --out bindings
+```
+
+metal-cpp has a C++ class for each Objective-C class and protocol, whose methods only send a message. These options read it as the Objective-C it stands for:
+
+| Option | What it does |
+|---|---|
+| `namespace_prefixes` | writes what a namespace declares under the prefix of its C name: `MTL::Size` is `MTLSize` |
+| `objc_message_wrappers` | writes a class whose methods send messages as the class or protocol; a method takes its name and its selector from the message it sends |
+| `objc_superclasses` | gives the superclass of a class whose C++ class derives from the root class |
+| `align_packed_records` | gives a record that only the C++ header packs the alignment its fields have |
+
+A class is a struct holding its methods, as with `objective_c`, which reads Objective-C headers. Each class and protocol is a struct holding its methods, with a superclass or protocol first as `using #as`. An instance method takes the receiver as `self`; a class method is sent to the class named by its struct. A class's own methods take `self` as a pointer to that class, while the methods of a protocol or a category take `self: *void`: any class may adopt the protocol or carry the category, and a library hands its objects out as `id<Protocol>`, so a typed `self` would make a program cast the object it holds at each call. Each method sends its selector through the runtime, which it registers on the call, and is named by its selector with `_` for each `:`, as in `newBufferWithLength_options`. `Metal`'s `wrappers.jai` holds `init_metal` and `makers.jai` the `MTL*Make` constructors and the constants that metal-cpp leaves out; the Foundation types are in `Objective_C`.
 
 An integer macro is an untyped constant, so it converts to any integer type as in C. A macro whose C type is unsigned and whose value has that type's top bit set is written with its type instead, because the value means what it does only at that width: `INFINITE` (`0xffffffff`, an `unsigned int`) is `cast(u32) (0xffffffff)`, so `timeout := INFINITE` is a `u32` and `~INFINITE` is `0`. The same holds for `0x80000000L` on Windows, where `long` is 32 bits, for `~0U`, and for a cast such as `((DWORD) -1)`.
 

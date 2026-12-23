@@ -21,6 +21,7 @@ Algorithms and file formats that are published openly (RFCs, papers, the Unicode
 | Zstandard | `libjaic_backend` | facebook/zstd | BSD 3-Clause (or GPL-2.0, not used) | Linked into LLVM; the licence is in `licenses/zstd/` |
 | Meow hash | `stdlib/internal/hash/meow/`, `stdlib/Extensions/Digest/` (`LICENSE-meow_hash`) | cmuratori/meow_hash, commit aeb07a2e | zlib | Hash logic adapted from the C source; test vectors are output of that source |
 | webgpu-headers | `stdlib/Extensions/WebGPU/` (`LICENSE-webgpu-headers`) | webgpu-native/webgpu-headers, commit 673658bc | BSD 3-Clause | `generated.jai` is generated from its `webgpu.yml` |
+| metal-cpp | `bindings/<platform>/Extensions/Bindings/Metal/` in every archive (`LICENSE.txt`) | apple/metal-cpp, the version in `tools/bindings/recipes/metal.toml` | Apache-2.0 | Declarations and their comments generated from its headers |
 | io_uring ABI | `stdlib/Extensions/Io_Uring/bindings.jai` | Linux `io_uring.h`, v7.0 | (GPL-2.0 WITH Linux-syscall-note) OR MIT, used under MIT | Constants and struct layouts generated from the header |
 
 ## Translated tests and data

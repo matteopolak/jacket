@@ -5,6 +5,7 @@ on:
     paths:
       - 'stdlib/Extensions/iOS_App/**'
       - 'stdlib/Metal/**'
+      - 'tools/bindings/recipes/metal.*'
       - 'stdlib/Objective_C/**'
       - 'stdlib/internal/runtime/system-log-output/**'
       - 'stdlib/internal/runtime/os-log/**'
@@ -45,6 +46,8 @@ jobs:
           xcrun simctl list runtimes available
       - name: Build jacket and jaic
         run: cargo build --locked -j 3 -p jacket -p jaic-cli
+      - name: Write Metal's declarations for every macOS and iOS target
+        run: python3 tools/bindings/recipe_tests.py metal --fill bindings --jacket target/debug/jacket
       - name: Build the app for the simulator
         working-directory: examples/ios-hello
         env:

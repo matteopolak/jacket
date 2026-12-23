@@ -139,5 +139,10 @@
   "root": "sdk",
   "file": "usr/include/sys/_types/_off_t.h",
   "modules": ["POSIX"]
+ },
+ "spec-apple-metal": {
+  "title": "Metal",
+  "publisher": "Apple",
+  "url": "https://developer.apple.com/documentation/metal"
  }
 }
