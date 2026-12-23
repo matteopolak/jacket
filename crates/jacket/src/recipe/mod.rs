@@ -400,12 +400,13 @@ impl Recipe {
         Ok(recipe)
     }
 
-    /// Each pinned archive has a URL and a root, from its own entry or `[source]`.
+    /// Each pinned archive has a URL and a root, from its own entry or `[source]`, and the tag or the commit it is
+    /// a copy of.
     fn check_pins(&self) -> Result<(), String> {
         let name = &self.name;
 
         for system in System::ALL {
-            for version in self.pins.keys() {
+            for (version, pin) in &self.pins {
                 let resolved = self.resolve(version, system)?;
 
                 if resolved.source.kind != SourceKind::Archive {
@@ -419,6 +420,12 @@ impl Recipe {
                              gives none"
                         ));
                     }
+                }
+
+                if pin.commit.is_empty() && resolved.tag.is_empty() {
+                    return Err(format!(
+                        "recipe `{name}`: version {version} has no `commit`, and `[source]` has no `tag`"
+                    ));
                 }
             }
         }

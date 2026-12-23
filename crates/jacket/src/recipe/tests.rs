@@ -1064,6 +1064,12 @@ fn a_mistake_in_a_version_is_an_error_naming_it() {
 
         assert!(error.contains(&format!("has no `{key}`")), "{error}");
     }
+
+    // A project without tags lists commits.
+    let text = versions(format!("\"{hash}\"")).replace("tag = \"v{version}\"\n", "");
+    let error = parse(&text).unwrap_err();
+
+    assert!(error.contains("version 1.0.0 has no `commit`"), "{error}");
 }
 
 #[test]

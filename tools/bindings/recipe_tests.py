@@ -70,6 +70,7 @@ TARGETS = {
 class Recipe:
     name: str
     repository: str
+    # Empty for a project that tags no releases: its versions are commits.
     tag: str
     separator: str
     versions: list[str]
@@ -92,7 +93,7 @@ def load(name: str) -> Recipe:
     data = tomllib.loads((RECIPES / f"{name}.toml").read_text(encoding="utf-8"))
     source = data["source"]
     versions = sorted(data.get("versions", {}), key=version_key)
-    return Recipe(name, source["repository"], source["tag"], source.get("separator", ""), versions,
+    return Recipe(name, source["repository"], source.get("tag", ""), source.get("separator", ""), versions,
                   data.get("systems", SYSTEMS), "system-library" in data["bindings"],
                   tuple(source.get("license", ())))
 
@@ -362,6 +363,9 @@ def main() -> int:
             recipe = load(name)
             if not recipe.tested_on(HOST):
                 lines.append(f"- {name}: does not build for {HOST}")
+                continue
+            if not recipe.tag:
+                lines.append(f"- {name}: upstream tags no releases")
                 continue
             try:
                 version = newest_release(recipe)
