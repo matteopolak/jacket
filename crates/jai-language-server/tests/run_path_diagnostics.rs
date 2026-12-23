@@ -11,14 +11,26 @@ main :: () {\n\
     #assert FOUND == FOUND;\n\
 }\n";
 
+/// A call only the compile's own kind of machine can make: the screen's size on Windows, a
+/// signal set on the others. the call is on line 5 of either.
+#[cfg(not(windows))]
 const HELPER: &str = "libc :: #library,system \"libc\";\n\
-fopen :: (path: *u8, mode: *u8) -> *void #foreign libc;\n\
-fclose :: (file: *void) -> s32 #foreign libc;\n\
+sigemptyset :: (set: *u8) -> s32 #foreign libc;\n\
 \n\
 exists :: (path: string) -> bool {\n\
-    file := fopen(path.data, \"r\".data);\n\
-    if file fclose(file);\n\
-    return file != null;\n\
+    set: [1024] u8;\n\
+    empty := sigemptyset(set.data);\n\
+    return empty == 0 && path.count > 0;\n\
+}\n";
+
+#[cfg(windows)]
+const HELPER: &str = "user32 :: #library,system \"user32\";\n\
+GetSystemMetrics :: (index: s32) -> s32 #foreign user32;\n\
+\n\
+exists :: (path: string) -> bool {\n\
+    index: s32 = 0;\n\
+    width := GetSystemMetrics(index);\n\
+    return width >= 0 && path.count > 0;\n\
 }\n";
 
 fn unportable(found: Vec<Diagnostic>) -> Vec<Diagnostic> {
