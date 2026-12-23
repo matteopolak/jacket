@@ -224,3 +224,29 @@ fn quick_edits_start_the_program_once() {
     assert_eq!(run_hints(&s, &uri, 12), ["= \"ho\""]);
     assert_eq!(std::fs::read_to_string(&marker).unwrap().lines().count(), 2);
 }
+
+#[test]
+fn what_a_program_answered_is_kept_until_runs_are_turned_on_again() {
+    let dir = project("run-process-kept", &[]);
+    let marker = dir.join("starts");
+    let text = constant(&marking(&marker));
+    let uri = uri_of(&dir.join("main.jai"));
+    let starts = || std::fs::read_to_string(&marker).unwrap().lines().count();
+    let mut s = session();
+
+    std::fs::write(dir.join("main.jai"), &text).unwrap();
+    s.open(uri.clone(), 1, text.clone()).unwrap();
+    assert_eq!(run_hints(&s, &uri, 10), ["= \"hi\""]);
+
+    // What is remembered is the process's: another session leaves it alone.
+    session().set_run_in_editor(false);
+    replace(&mut s, &uri, 2, &format!("// a comment\n{text}"));
+    assert_eq!(run_hints(&s, &uri, 12), ["= \"hi\""]);
+    assert_eq!(starts(), 1);
+
+    // Turned off and on again, the program is asked anew.
+    s.set_run_in_editor(false);
+    s.set_run_in_editor(true);
+    assert_eq!(run_hints(&s, &uri, 12), ["= \"hi\""]);
+    assert_eq!(starts(), 2);
+}
