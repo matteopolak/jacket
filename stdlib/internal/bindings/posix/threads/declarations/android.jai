@@ -255,8 +255,6 @@ sem_close :: (__sem: *sem_t) -> s32 #c_call #foreign libc;
 sem_unlink :: (__name: *u8) -> s32 #c_call #foreign libc;
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(clone_args) == 88);
 #assert(align_of(clone_args) == 8);
 #assert(offset_of(clone_args, "flags") == 0);

@@ -7104,8 +7104,6 @@ NS :: enum s32 {
 dst_key :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(sockaddr_storage) == 128);
 #assert(align_of(sockaddr_storage) == 8);
 #assert(size_of(sockaddr) == 16);

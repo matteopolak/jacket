@@ -222,8 +222,6 @@ timerfd_settime :: (__fd: s32, __flags: s32, __new_value: *itimerspec, __old_val
 timerfd_gettime :: (__fd: s32, __current_value: *itimerspec) -> s32 #c_call #foreign libc;
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(fd_set) == 128);
 #assert(align_of(fd_set) == 8);
 #assert(offset_of(fd_set, "fds_bits") == 0);

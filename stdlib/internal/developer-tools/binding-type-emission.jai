@@ -673,6 +673,12 @@ binding_wide_integer_type :: (type: *CType) -> bool {
            (!type.hardcoded_jai_string || type.hardcoded_jai_string == "S128" || type.hardcoded_jai_string == "U128");
 }
 
+// Notes that the output names a 128-bit integer, so that it imports `Basic`.
+binding_wide_integer_written :: () {
+    generator := gp_current_generator();
+    if generator generator.int128_was_written = true;
+}
+
 jai_model_type :: (builder: *String_Builder, type: *CType, scope: *Declaration, flags: Print_Decl_Flags, depth: int, existing: *[..] *Declaration = null) -> bool {
     if !type return false;
     if !BE_Traversal.enter(.JAI_TYPE, type) return false;
@@ -680,6 +686,8 @@ jai_model_type :: (builder: *String_Builder, type: *CType, scope: *Declaration, 
     defer BE_Traversal.leave();
 
     if type.hardcoded_jai_string {
+        if type.hardcoded_jai_string == "S128" || type.hardcoded_jai_string == "U128" binding_wide_integer_written();
+
         append(builder, type.hardcoded_jai_string);
         return true;
     }
@@ -760,6 +768,7 @@ jai_model_type :: (builder: *String_Builder, type: *CType, scope: *Declaration, 
         bits := type.size * 8;
 
         if binding_wide_integer_type(type) {
+            binding_wide_integer_written();
             append(builder, ifx type.number_flags & .SIGNED then "S128" else "U128");
             return !builder.failed;
         }

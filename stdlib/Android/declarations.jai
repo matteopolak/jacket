@@ -13366,8 +13366,6 @@ AMediaMuxer_getTrackCount :: (unknown0: *AMediaMuxer) -> s64 #c_call #foreign li
 AMediaMuxer_getTrackFormat :: (muxer: *AMediaMuxer, idx: u64) -> *AMediaFormat #c_call #foreign libmediandk;
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(JNIInvokeInterface) == 64);
 #assert(align_of(JNIInvokeInterface) == 8);
 #assert(offset_of(JNIInvokeInterface, "reserved0") == 0);

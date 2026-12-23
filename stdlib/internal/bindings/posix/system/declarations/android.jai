@@ -4129,8 +4129,6 @@ sem_undo :: struct {} // Native incomplete type; pointers only.
 msg :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(open_how) == 24);
 #assert(align_of(open_how) == 8);
 #assert(offset_of(open_how, "flags") == 0);

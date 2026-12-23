@@ -39,4 +39,3 @@ if_freenameindex :: (__ptr: *if_nameindex) -> void #c_call #foreign libc;
 pselect64 :: (__max_fd_plus_one: s32, __read_fds: *fd_set, __write_fds: *fd_set, __exception_fds: *fd_set, __timeout: *timespec, __mask: *sigset64_t) -> s32 #c_call #foreign libc;
 
 #scope_file
-#import "Basic";

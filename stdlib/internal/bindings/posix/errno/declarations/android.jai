@@ -148,4 +148,3 @@ ENOTSUP :: EOPNOTSUPP;
 __errno :: () -> *s32 #c_call #foreign libc;
 
 #scope_file
-#import "Basic";

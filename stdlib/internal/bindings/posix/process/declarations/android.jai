@@ -665,8 +665,6 @@ capget :: (__hdr_ptr: cap_user_header_t, __data_ptr: cap_user_data_t) -> s32 #c_
 capset :: (__hdr_ptr: cap_user_header_t, __data_ptr: cap_user_data_t) -> s32 #c_call #foreign libc;
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(rusage) == 144);
 #assert(align_of(rusage) == 8);
 #assert(offset_of(rusage, "ru_utime") == 0);

@@ -19470,8 +19470,6 @@ SDL_VERSION :: inline (x: *SDL_version) {
 }
 
 #scope_file
-#import "Basic";
-
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(SDL_AssertData) == 28);
     #assert(align_of(SDL_AssertData) == 4);

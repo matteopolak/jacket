@@ -296,18 +296,6 @@ def directsound_public_shape(text):
     return text
 
 
-def without_unused_basic(text):
-    """`text` without the import of `Basic` the generator adds when the headers it read name a 128-bit integer, if no
-    declaration it wrote does: `Basic` imports `internal/libc`, which loads these files.
-
-    >>> without_unused_basic('a :: () -> s32;\n\n#scope_file\n#import "Basic";\n')
-    'a :: () -> s32;\n\n#scope_file\n'
-    """
-    if re.search(r'\b[SU]128\b', text):
-        return text
-    return text.replace('#import "Basic";\n', '')
-
-
 def cpu_reading(name):
     """(the file all CPUs share, the CPU) of a file that is one CPU's reading, else None.
 
@@ -1281,8 +1269,6 @@ def main():
                         content = directsound_public_shape(content)
                     if module == 'Io_Uring':
                         content = io_uring_enums(content)
-                    if module in SYSTEM_PARTS:
-                        content = without_unused_basic(content)
                     out = ROOT / 'stdlib' / folder / file
                     if args.check:
                         if not out.is_file() or out.read_text(encoding="utf-8") != content:

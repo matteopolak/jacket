@@ -16,4 +16,3 @@ libc :: #library,system "c"; @native(external)
 getauxval :: (__type: u64) -> u64 #c_call #foreign libc;
 
 #scope_file
-#import "Basic";

@@ -11,4 +11,3 @@ libc :: #library,system "c"; @native(external)
 getentropy :: (__buffer: *void, __buffer_size: u64) -> s32 #c_call #foreign libc;
 
 #scope_file
-#import "Basic";

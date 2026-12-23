@@ -995,8 +995,6 @@ iswctype_l :: (__wc: wint_t, __transform: wctype_t, __l: locale_t) -> s32 #c_cal
 re_guts :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(lconv) == 96);
 #assert(align_of(lconv) == 8);
 #assert(offset_of(lconv, "decimal_point") == 0);

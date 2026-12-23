@@ -311,8 +311,6 @@ __kernel_timex :: struct {
 }
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(tm) == 56);
 #assert(align_of(tm) == 8);
 #assert(offset_of(tm, "tm_sec") == 0);

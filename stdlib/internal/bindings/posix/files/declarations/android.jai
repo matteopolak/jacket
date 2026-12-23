@@ -1202,8 +1202,6 @@ DT :: enum u8 {
 }
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(flock) == 32);
 #assert(align_of(flock) == 8);
 #assert(offset_of(flock, "l_type") == 0);
