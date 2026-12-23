@@ -70,7 +70,9 @@ The generator uses the libclang of this machine; jacket does not ship or downloa
 | Linux | that of the install the `clang` on `PATH` belongs to | the distribution's `clang` and `libclang-dev`, or [apt.llvm.org](https://apt.llvm.org) where those are older |
 | Windows | the LLVM installer's, in `Program Files\LLVM` | `winget install LLVM.LLVM` |
 
-`LLVM_PREFIX` (or `LLVM_SYS_231_PREFIX`) names another LLVM install to use instead.
+`LLVM_PREFIX` (or `LLVM_SYS_231_PREFIX`) names another LLVM install to use instead. On a Mac whose Xcode is too old, `brew install llvm` and set `LLVM_PREFIX="$(brew --prefix llvm)"`.
+
+It is loaded when a header is first read, by the generator and by any program that calls `generate_bindings`, so `jaibindgen --help` and a program that generates nothing run without it. When there is none, or it is older, the program prints what it found and how to install one, and stops. A library at the version a release ships built needs none.
 
 ## The file
 
@@ -275,7 +277,7 @@ To add a version, [test it](#test-a-version) and add it to `versions` with the s
 
 `tools/bindings/generator/jaibindgen.jai` is the generator as a program. It reads one request file, which holds the resolved `bindings` table as data, so no Jai is compiled per library, and needs no stdlib when it runs. jacket tells it the target and the include folders, so one generator serves every target.
 
-A release holds it beside `jacket`, with `libgenerator_platform`; it uses this machine's [libclang](#libclang). A checkout builds it with its own `jaic`, which needs [LLVM](../maintainers/tools/llvm-setup.md):
+A release holds it beside `jacket`, with `libgenerator_platform`; it loads this machine's [libclang](#libclang). A checkout builds it with its own `jaic` and a C compiler (on Windows, [LLVM](../maintainers/tools/llvm-setup.md)):
 
 ```sh
 python3 tools/bindings/build_generator.py --jaic target/debug/jaic --out target/debug

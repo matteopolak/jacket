@@ -286,4 +286,4 @@ clang_remap_dispose :: (arg0: CXRemapping) -> void #foreign libclang;
     time_t :: POSIX.time_t;
 }
 
-libclang :: #library "../internal/developer-tools/clang-bindings/clang"; @native(developer)
+libclang :: #library "../internal/developer-tools/generator_platform"; @native(packaged)

@@ -14,7 +14,6 @@ import concurrent.futures
 import difflib
 import hashlib
 import io
-import json
 import os
 import shutil
 import tarfile
@@ -32,7 +31,6 @@ import part_imports
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 import windows_imports
 import gl_procedures
-import libclang_stage
 import merge_systems
 import winmd
 import windows_members
@@ -41,6 +39,7 @@ import windows_types
 from binding_providers import rpmalloc_profiles
 from native_libs.build_native_libs import fetch
 from toolkit.download import pinned
+from developer_checks import build_developer_bindings
 from toolkit import llvm
 from toolkit.host import require_tool
 from toolkit import xcode
@@ -828,31 +827,16 @@ def windows_metadata_types(source, include):
 
 
 def require_pinned_libclang():
-    """Exit with an install hint unless the libclang staged beside Bindings_Generator comes from the pinned LLVM.
-
-    The generator links `stdlib/internal/developer-tools/clang-bindings/libclang`. When that file is missing,
-    jaic links the selected Xcode's libclang instead, an older one whose output differs, so it is required here.
+    """Names the pinned LLVM to the generator, whose helper library loads libclang from the install named, and
+    exits with an install hint when there is none. An older libclang writes different declarations.
     """
     if sys.platform not in ('darwin', 'linux'):
         return
-    folder = ROOT / 'stdlib/internal/developer-tools/clang-bindings'
-    hint = (f'stage LLVM {llvm.major()}\'s libclang with `DEVELOPER_TOOLS_LLVM_PREFIX=<LLVM {llvm.major()} install> '
-            'python3 tools/developer_checks/build_developer_bindings.py` (Homebrew\'s '
-            f'llvm@{llvm.major()}, apt\'s libclang-{llvm.major()}-dev; docs/maintainers/tools/llvm-setup.md)')
-    if sys.platform == 'darwin':
-        manifest = folder / 'runtime-sdk.json'
-        if not (folder / 'libclang.dylib').is_file() or not manifest.is_file():
-            sys.exit(f'no libclang is staged in {folder.relative_to(ROOT)}; {hint}')
-        source = Path(json.loads(manifest.read_text(encoding="utf-8"))['libclang.dylib']['sdk_image'])
-    else:
-        staged = folder / 'libclang.so'
-        if not staged.is_symlink() and not staged.is_file():
-            sys.exit(f'no libclang is staged in {folder.relative_to(ROOT)}; {hint}')
-        if libclang_stage.from_llvm(staged, llvm.major()) is None:
-            sys.exit(f'the staged libclang comes from {staged.resolve()}, which is not LLVM {llvm.major()}; {hint}')
-        return
-    if not (source.parent / 'clang' / llvm.major()).is_dir():
-        sys.exit(f'the staged libclang comes from {source}, which is not LLVM {llvm.major()}; {hint}')
+    try:
+        prefix = build_developer_bindings.llvm_prefix()
+    except RuntimeError as error:
+        sys.exit(f'{error} (docs/maintainers/tools/llvm-setup.md)')
+    os.environ[llvm.sys_prefix_var()] = str(prefix)
 
 
 def driver(jaic, scratch, system):

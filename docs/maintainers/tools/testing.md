@@ -116,7 +116,7 @@ python3 tools/stdlib/stdlib_runtime.py --jaic target/release/jaic --modes interp
 python3 tools/stdlib/check_stdlib_suites.py --jaic target/release/jaic --stdlib stdlib
 ```
 
-On Windows the generator's tests also need libclang beside the libraries: `python tools/ci/package_bindings_helpers.py --platform windows-x64 --llvm-prefix <LLVM> --out target/native-libs/windows-x64`.
+The generator's tests load this machine's [libclang](../../tools/recipes.md#libclang); name another with `LLVM_PREFIX`. On Windows they also need the generator's helper library: `python tools/ci/package_bindings_helpers.py --platform windows-x64 --llvm-prefix <LLVM> --out target/native-libs/windows-x64`.
 
 The CI jobs run these with a release build of `jaic` and `jacket`, Windows included: the interpreter runs the tests' programs and is much slower in a debug build, so a slow Windows test usually means the wrong build.
 

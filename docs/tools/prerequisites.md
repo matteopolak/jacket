@@ -23,3 +23,4 @@ The note is an install command for the package manager you have (`brew`, `apt`, 
 | `node` | `jacket doc --runtime` | an error when the arguments are read; leaving out `--runtime` avoids the need |
 | `python3` | `jacket test`, only to build a missing native test library | an error before any test is built, with the command to run yourself |
 | `llvm-dwarfdump` | `jacket test --coverage` | an error with how to install LLVM, or set `LLVM_PREFIX` to one you have |
+| libclang, LLVM 21 or newer | `generate_bindings`, and `jacket` building a library at a version or for a target a release does not ship | an error with the install command ([library recipes](recipes.md#libclang)) |

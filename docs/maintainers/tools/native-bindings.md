@@ -41,7 +41,7 @@ To regenerate, run the `bindings-macos` job by hand (`gh workflow run ci.yml --r
 
 To move to another Xcode, pick one the `macos-15` image lists, then change `xcode` in `.github/pins.json` and `host.macos_sdk.minimum_version` in `tools/bindings/sources.json` (that Xcode's SDK version), run the job and commit the regenerated files with the pin.
 
-`generate.py` stops with this hint when no libclang is staged in `stdlib/internal/developer-tools/clang-bindings/` or when the staged one comes from another LLVM version. It never uses the libclang of Xcode or of the system: an older libclang drops the comments of macros, so the output would differ.
+`generate.py` has the generator load the libclang of the pinned LLVM (`DEVELOPER_TOOLS_LLVM_PREFIX` first) and stops when there is none. It never uses the libclang of Xcode or of the system: an older libclang drops the comments of macros, so the output would differ.
 
 A parameter whose type is a union marked `transparent_union`, as glibc's `__SOCKADDR_ARG` is under `_GNU_SOURCE`, takes the type of the union's first member, which is how C passes it: `bind :: (__fd: s32, __addr: *sockaddr, __len: socklen_t)`.
 

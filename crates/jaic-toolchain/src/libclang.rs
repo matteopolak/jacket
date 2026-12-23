@@ -93,13 +93,22 @@ fn supported(lookup: &Lookup, found: Libclang) -> Result<Libclang, Missing> {
         version => {
             let what = match version {
                 Some(version) => format!(
-                    "libclang in {} is version {version}, and {MINIMUM} or newer is needed",
-                    found.dir.display()
+                    "libclang in {} is {} {version}, and {MINIMUM} or newer is needed",
+                    found.dir.display(),
+                    // Apple numbers its clang itself, so the number says nothing without the name.
+                    if said.starts_with("Apple ") {
+                        "Apple clang"
+                    } else {
+                        "version"
+                    }
                 ),
                 None => format!("{} does not say its version", found.clang.display()),
             };
             let how = match lookup.host.os() {
-                Os::MacOs => "update Xcode or its command line tools (Software Update)",
+                Os::MacOs => {
+                    "update Xcode (Software Update), or `brew install llvm` and set \
+                     LLVM_PREFIX=\"$(brew --prefix llvm)\""
+                }
                 Os::Linux => {
                     "install a newer one (https://apt.llvm.org for Debian and Ubuntu) and set \
                      LLVM_PREFIX to its folder, /usr/lib/llvm-<version> there"
@@ -298,6 +307,29 @@ mod tests {
 
         assert!(error.contains("version 18, and 21 or newer"), "{error}");
         assert!(error.contains("LLVM_PREFIX"), "{error}");
+    }
+
+    #[test]
+    fn an_old_xcode_is_named_as_apples_with_both_ways_out() {
+        let mut host = FakeHost::mac();
+        let clang = "/Library/Developer/CommandLineTools/usr/bin/clang";
+
+        host.file("/Library/Developer/CommandLineTools/usr/lib/libclang.dylib");
+        host.file(clang);
+        host.prints(
+            clang,
+            &["--version"],
+            "Apple clang version 17.0.0 (clang-1700.0.13.5)\n",
+        );
+
+        let error = found(&host).unwrap_err().to_string();
+
+        assert!(
+            error.contains("is Apple clang 17, and 21 or newer"),
+            "{error}"
+        );
+        assert!(error.contains("update Xcode"), "{error}");
+        assert!(error.contains("brew --prefix llvm"), "{error}");
     }
 
     #[test]

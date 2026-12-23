@@ -420,10 +420,7 @@ impl Need {
             Need::CDriver if os == Os::MacOs => {
                 return "install the Xcode command line tools with `xcode-select --install`".into();
             }
-            // The Command Line Tools carry libclang, and jacket looks nowhere else on a Mac.
-            Need::Libclang if os == Os::MacOs => {
-                return "install the Xcode command line tools with `xcode-select --install`".into();
-            }
+            Need::Libclang => return libclang_note(os, manager).into(),
             // Homebrew's `llvm` is keg-only, so installing it would not put `dsymutil` on PATH;
             // the Xcode tools do.
             Need::Dsymutil if os == Os::MacOs => {
@@ -459,6 +456,33 @@ impl Need {
             }
             _ => row.elsewhere.to_string(),
         }
+    }
+}
+
+/// How to get a libclang new enough for the bindings generator. The generator's own loader
+/// (stdlib/internal/developer-tools/generator-platform-libclang.c) says the same.
+fn libclang_note(os: Os, manager: Option<PackageManager>) -> &'static str {
+    match (os, manager) {
+        // The Command Line Tools carry libclang, and jacket looks nowhere else on a Mac.
+        (Os::MacOs, _) => "install the Xcode command line tools with `xcode-select --install`",
+        (_, Some(PackageManager::Winget)) => {
+            "install libclang, LLVM 21 or newer, with `winget install LLVM.LLVM`"
+        }
+        (_, Some(PackageManager::Apt)) => {
+            "install libclang, LLVM 21 or newer, with `apt install clang libclang-dev`; where that \
+             is older, take `clang-21 libclang-21-dev` from https://apt.llvm.org and set \
+             LLVM_PREFIX=/usr/lib/llvm-21"
+        }
+        (_, Some(PackageManager::Dnf)) => {
+            "install libclang, LLVM 21 or newer, with `dnf install clang clang-devel`"
+        }
+        (_, Some(PackageManager::Pacman)) => {
+            "install libclang, LLVM 21 or newer, with `pacman -S clang`"
+        }
+        (_, Some(PackageManager::Brew)) => {
+            "install libclang, LLVM 21 or newer, with `brew install llvm`"
+        }
+        (_, None) => "download LLVM from https://github.com/llvm/llvm-project/releases",
     }
 }
 
@@ -532,6 +556,37 @@ mod tests {
         windows.file(r"C:\WindowsApps/winget.exe");
         assert_eq!(detect(&windows), Some(PackageManager::Winget));
         assert_eq!(detect(&FakeHost::new(Os::Linux, "x86_64")), None);
+    }
+
+    #[test]
+    fn the_generators_loader_says_what_jacket_says_about_libclang() {
+        let loader =
+            include_str!("../../../stdlib/internal/developer-tools/generator-platform-libclang.c");
+        // C joins adjacent literals.
+        let loader = loader
+            .split("\"\n")
+            .map(str::trim_start)
+            .collect::<Vec<_>>();
+        let loader = loader.join("\"").replace("\"\"", "");
+        let managers = [
+            (Os::Windows, Some(PackageManager::Winget)),
+            (Os::Linux, Some(PackageManager::Apt)),
+            (Os::Linux, Some(PackageManager::Dnf)),
+            (Os::Linux, Some(PackageManager::Pacman)),
+            (Os::Linux, Some(PackageManager::Brew)),
+            (Os::Linux, None),
+            (Os::MacOs, None),
+        ];
+
+        for (os, manager) in managers {
+            let said = note(&Need::Libclang, os, manager);
+
+            assert!(loader.contains(&said), "{said}");
+        }
+
+        let minimum = format!("#define GP_MINIMUM {}\n", crate::libclang::MINIMUM);
+
+        assert!(loader.contains(&minimum));
     }
 
     #[test]
