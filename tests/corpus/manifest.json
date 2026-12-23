@@ -4563,6 +4563,48 @@
         "check": "#dynamic_specialize needs a polymorphic struct, found a procedure",
         "code": "call-dynamic-specialize"
       }
+    },
+    {
+      "id": "assign-no-value",
+      "source": "negative/assign-no-value.jai",
+      "sha256": "d089ac105451cd57b2909a7003f1ed476d954d6faf72c7c6e55ab95f9bac78ba",
+      "suite": "negative",
+      "feature": "chained assignment",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "an assignment has no value",
+        "code": "assign-no-value"
+      }
+    },
+    {
+      "id": "spread-not-variadic",
+      "source": "negative/spread-not-variadic.jai",
+      "sha256": "bd2f9e657a544b485bec1e21cbc3e3d4d9be2795092dd3f49948287a4c4be681",
+      "suite": "negative",
+      "feature": "`..` argument to a fixed parameter",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`..` spreads into a variadic parameter, and this parameter is not one",
+        "code": "spread-not-variadic"
+      }
+    },
+    {
+      "id": "struct-unexpected-statement-body",
+      "source": "negative/struct-unexpected-statement-body.jai",
+      "sha256": "4bd956a248bb93b97518fcb922b8c0343bac9aae4852285ebc028dd2abe4c9d9",
+      "suite": "negative",
+      "feature": "statements in struct bodies",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "a statement cannot stand in a struct body",
+        "code": "struct-unexpected-statement-body"
+      }
     }
   ]
 }
