@@ -10,6 +10,9 @@
 # The app is the hello sample: it must log the lines below, and its screenshot must be mostly red. Then the font
 # scale changes, which makes the system destroy the activity and make a new one in the same process: the new one must
 # draw too. The system also does that by itself shortly after a first boot.
+#
+# Every `adb` call has a time limit, `ADB_SECONDS` (installing has five times that): a device that stops answering
+# fails the check, naming the call.
 set -euo pipefail
 
 apk=${1:?usage: android_emulator_smoke.sh APK}
@@ -26,9 +29,10 @@ markers=(
   "JAI_ANDROID_DREW"
 )
 boot_seconds=${BOOT_SECONDS:-3000}
+adb_seconds=${ADB_SECONDS:-120}
 export PATH=$sdk/cmdline-tools/latest/bin:$sdk/emulator:$sdk/platform-tools:$PATH
 
-for tool in adb emulator avdmanager python3; do
+for tool in adb emulator avdmanager python3 timeout; do
   command -v "$tool" >/dev/null || {
     echo "error: \`$tool\` not found under $sdk; run tools/ci/install_android_sdk.py" >&2
     exit 1
@@ -44,13 +48,30 @@ aapt2=$(find "$sdk"/build-tools -name aapt2 -type f | sort -V | tail -1)
 package=$("$aapt2" dump packagename "$apk")
 emulator_pid=
 font_scale=
+
+# `adb` with a time limit of `$1` seconds. A call that runs out ends the script, also from inside `$(...)`, where an
+# `exit` would only leave the subshell.
+adb_within() {
+  local seconds=$1 status=0
+  shift
+  timeout -k 10 "$seconds" adb "$@" || status=$?
+  if ((status == 124 || status == 137)); then
+    echo "error: \`adb $*\` did not answer within ${seconds}s" >&2
+    kill -s USR1 $$
+  fi
+  return "$status"
+}
+device() { adb_within "$adb_seconds" "$@"; }
+trap 'exit 1' USR1
+
 cleanup() {
-  if [[ -n $font_scale ]]; then adb shell settings put system font_scale "$font_scale" || true; fi
+  trap '' USR1
+  if [[ -n $font_scale ]]; then device shell settings put system font_scale "$font_scale" || true; fi
   if [[ -n $emulator_pid ]]; then kill "$emulator_pid" 2>/dev/null || true; fi
 }
 trap cleanup EXIT
 
-if grep -q '^emulator-.*device$' <<<"$(adb devices)"; then
+if grep -q '^emulator-.*device$' <<<"$(device devices)"; then
   echo "using the emulator that is already running"
 else
   accel=()
@@ -69,9 +90,9 @@ else
   emulator_pid=$!
 fi
 
-adb wait-for-device
+adb_within "$boot_seconds" wait-for-device
 deadline=$((SECONDS + boot_seconds))
-until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; do
+until [[ "$(device shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; do
   if ((SECONDS > deadline)); then
     echo "error: the emulator did not finish booting within ${boot_seconds}s" >&2
     tail -20 "${TMPDIR:-/tmp}/emulator.log" >&2 || true
@@ -80,20 +101,20 @@ until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1
   sleep 5
 done
 
-adb shell am force-stop "$package" || true
-adb logcat -c
-adb install -r "$apk"
-adb shell am start -W -n "$package/android.app.NativeActivity"
+device shell am force-stop "$package" || true
+device logcat -c
+adb_within $((adb_seconds * 5)) install -r "$apk"
+device shell am start -W -n "$package/android.app.NativeActivity"
 
 fail() {
   echo "error: $1" >&2
-  adb logcat -d | tail -60 >&2
+  device logcat -d | tail -60 >&2
   exit 1
 }
 
 # How many times the app has reported a frame.
 frames_logged() {
-  grep -cF -- "JAI_ANDROID_DREW" <<<"$(adb logcat -d -s "$log_tag")" || true
+  grep -cF -- "JAI_ANDROID_DREW" <<<"$(device logcat -d -s "$log_tag")" || true
 }
 
 # The app's window is what the screen shows once it logged every line, more often than `$1` times that it drew, and
@@ -101,14 +122,14 @@ frames_logged() {
 wait_for_app() {
   local missing marker logged windows layers
   for _ in $(seq 1 120); do
-    logged=$(adb logcat -d -s "$log_tag")
+    logged=$(device logcat -d -s "$log_tag")
     missing=()
     for marker in "${markers[@]}"; do
       grep -qF -- "$marker" <<<"$logged" || missing+=("the app did not log: $marker")
     done
     (($(frames_logged) > $1)) || missing+=("the app did not draw again")
-    windows=$(adb shell dumpsys window windows)
-    layers=$(adb shell dumpsys SurfaceFlinger --list)
+    windows=$(device shell dumpsys window windows)
+    layers=$(device shell dumpsys SurfaceFlinger --list)
     if grep -qF "Splash Screen $package" <<<"$windows" || grep -qF starting_reveal <<<"$layers"; then
       missing+=("the system did not remove the splash screen")
     fi
@@ -121,7 +142,7 @@ wait_for_app() {
 
 check_screen() {
   # The raw screenshot is a header (width, height, format, and on newer systems the colour space) and RGBA pixels.
-  adb exec-out screencap >"${TMPDIR:-/tmp}/jai-screen.raw"
+  device exec-out screencap >"${TMPDIR:-/tmp}/jai-screen.raw"
   python3 -I - "${TMPDIR:-/tmp}/jai-screen.raw" <<'PY' || fail "the screenshot is not the app's"
 import struct, sys
 
@@ -151,11 +172,11 @@ check_screen
 echo "ok: the app drew to the screen"
 
 frames=$(frames_logged)
-font_scale=$(adb shell settings get system font_scale | tr -d '\r')
+font_scale=$(device shell settings get system font_scale | tr -d '\r')
 [[ $font_scale == null ]] && font_scale=1.0
 new_scale=1.3
 [[ $font_scale == "$new_scale" ]] && new_scale=1.15
-adb shell settings put system font_scale "$new_scale"
+device shell settings put system font_scale "$new_scale"
 wait_for_app "$frames"
 check_screen
 echo "ok: the app drew again in a new activity"
