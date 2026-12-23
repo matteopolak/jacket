@@ -31,6 +31,44 @@ macro_rules! listed {
     )*};
 }
 
+impl Stacks {
+    /// Empties the stacks, keeping their room.
+    pub(super) fn clear(&mut self) {
+        let Self {
+            args,
+            cases,
+            enum_items,
+            exprs,
+            params,
+            returns,
+            stmts,
+        } = self;
+
+        args.clear();
+        cases.clear();
+        enum_items.clear();
+        exprs.clear();
+        params.clear();
+        returns.clear();
+        stmts.clear();
+    }
+
+    /// The bytes the stacks have room for.
+    pub(super) fn bytes(&self) -> usize {
+        fn of<T>(list: &Vec<T>) -> usize {
+            list.capacity() * size_of::<T>()
+        }
+
+        of(&self.args)
+            + of(&self.cases)
+            + of(&self.enum_items)
+            + of(&self.exprs)
+            + of(&self.params)
+            + of(&self.returns)
+            + of(&self.stmts)
+    }
+}
+
 listed!(
     Arg => args,
     Case => cases,

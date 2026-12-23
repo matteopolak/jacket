@@ -134,9 +134,12 @@ pub(crate) fn lex_within(
     text: &str,
     range: std::ops::Range<usize>,
     newline: bool,
+    mut into: Vec<Token>,
 ) -> Result<TokenList, Diagnostic> {
-    let mut lx = Lexer::within(file, text, range.clone(), expected_tokens(&text[range]));
+    into.reserve(expected_tokens(&text[range.clone()]));
+    let mut lx = Lexer::within(file, text, range, 0);
 
+    lx.out = into;
     lx.newline = newline;
     lx.run()?;
     Ok(lx.finish())

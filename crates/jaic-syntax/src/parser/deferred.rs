@@ -13,6 +13,7 @@ use std::ops::Range;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, OnceLock};
 
+use super::scratch::Scratch;
 use super::stmt::stmt;
 use super::{PResult, Parser, PlatformTarget};
 use crate::ast::{
@@ -148,28 +149,44 @@ impl DeferredRange {
         defer_inner: bool,
         parse: impl FnOnce(&mut Parser<'s>) -> PResult<T>,
     ) -> (PResult<T>, Vec<ParsedLeniency>) {
+        Scratch::with(|scratch| self.parse_with(scratch, end, defer_inner, parse))
+    }
+
+    fn parse_with<'s, T>(
+        &'s self,
+        scratch: &mut Scratch,
+        end: &str,
+        defer_inner: bool,
+        parse: impl FnOnce(&mut Parser<'s>) -> PResult<T>,
+    ) -> (PResult<T>, Vec<ParsedLeniency>) {
+        let toks = std::mem::take(&mut scratch.toks);
         let range = self.start as usize..self.end as usize;
         // A procedure is lexed as it is parsed, so that its body can be stepped over in the text.
         let mut parser = match self.source.platform {
             Some(target) if defer_inner => {
                 let text = &self.source.text[..range.end];
-                let mut feed = LazyLexer::within(self.file(), text, range.clone(), target);
-                let mut parser =
-                    Parser::with_tokens(text, LazyLexer::buffer(&text[range]), Literals::default());
+                let mut feed = LazyLexer::within(self.file(), text, range, target);
+                let mut parser = Parser::with_tokens(text, toks, Literals::default());
 
                 feed.set_newline(self.newline);
                 parser.feed = Some(Box::new(feed));
                 parser
             }
             _ => {
-                match crate::lexer::lex_within(self.file(), &self.source.text, range, self.newline)
-                {
+                match crate::lexer::lex_within(
+                    self.file(),
+                    &self.source.text,
+                    range,
+                    self.newline,
+                    toks,
+                ) {
                     Ok(toks) => Parser::new(&self.source.text, toks),
                     Err(error) => return (Err(error), Vec::new()),
                 }
             }
         };
 
+        parser.lists = std::mem::take(&mut scratch.lists);
         parser.depth = self.context.depth.into();
         parser.static_if_depth = self.context.static_if_depth.into();
         parser.file_level_depth = self.context.file_level_depth.into();
@@ -182,19 +199,22 @@ impl DeferredRange {
         parser.fill_ahead();
 
         let parsed = parse(&mut parser);
-
-        if let Some(error) = parser.finish_lexing() {
-            return (Err(error), Vec::new());
-        }
-
-        let parsed = parsed.and_then(|parsed| {
-            if parser.at_eof() {
-                Ok(parsed)
-            } else {
-                Err(parser.expected(end, ""))
+        let parsed = match parser.finish_lexing() {
+            Some(error) => {
+                parser.lenient = Vec::new();
+                Err(error)
             }
-        });
+            None => parsed.and_then(|parsed| {
+                if parser.at_eof() {
+                    Ok(parsed)
+                } else {
+                    Err(parser.expected(end, ""))
+                }
+            }),
+        };
 
+        scratch.toks = parser.toks;
+        scratch.lists = parser.lists;
         (parsed, parser.lenient)
     }
 }
@@ -397,11 +417,7 @@ impl DeferredValue {
     }
 
     pub(crate) fn parsed_mut(&mut self) -> &mut ParsedValue {
-        if self.parsed.get().is_none() {
-            let parsed = Box::new(self.parse());
-
-            let _ = self.parsed.set(parsed);
-        }
+        self.parsed();
 
         match self.parsed.get_mut() {
             Some(parsed) => parsed,

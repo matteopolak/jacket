@@ -91,6 +91,7 @@ mod items;
 mod items_tests;
 mod lists;
 mod procedure;
+mod scratch;
 mod stmt;
 mod stub;
 mod syntax;
@@ -259,7 +260,7 @@ pub fn parse_decl_range_in(
     let slice = &text[..range.end];
 
     let Some(target) = target else {
-        let tokens = crate::lexer::lex_within(file, slice, range.clone(), true)?;
+        let tokens = crate::lexer::lex_within(file, slice, range.clone(), true, Vec::new())?;
         let mut parser = Parser::new(slice, tokens);
         let parsed = parser.parse_stmt_recovering(None)?;
 
@@ -321,7 +322,7 @@ pub fn parse_stmts_range_noting(
     range: std::ops::Range<usize>,
 ) -> Result<(Vec<Stmt>, Vec<crate::ast::ParsedLeniency>), Diagnostic> {
     let slice = &text[..range.end];
-    let tokens = crate::lexer::lex_within(file, slice, range, true)?;
+    let tokens = crate::lexer::lex_within(file, slice, range, true, Vec::new())?;
     let mut parser = Parser::new(slice, tokens);
     let stmts = parser.list(|p| {
         while !p.at_eof() {
