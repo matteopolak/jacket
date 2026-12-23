@@ -300,6 +300,7 @@ pub fn lower_func_debug<T: TargetLower>(
     });
     t.code().clear();
 
+    let order = std::mem::take(&mut analysis.layout.order);
     let mut labels = analysis.take_labels();
 
     labels.extend((0..func.blocks.len()).map(|_| t.code().label()));
@@ -310,9 +311,11 @@ pub fn lower_func_debug<T: TargetLower>(
     t.begin(&mut cx);
     bind_params(t, &mut cx, &plan);
 
-    for (b, block) in func.blocks.iter().enumerate() {
-        t.code().bind(cx.block_label(BlockId(b as u32)));
-        t.enter_block(&mut cx, BlockId(b as u32));
+    for (at, &b) in order.iter().enumerate() {
+        let block = &func.blocks[b as usize];
+
+        t.code().bind(cx.block_label(BlockId(b)));
+        t.enter_block(&mut cx, BlockId(b));
 
         for inst in &block.insts {
             match inst {
@@ -351,7 +354,7 @@ pub fn lower_func_debug<T: TargetLower>(
             cx.end_inst(t);
         }
 
-        let next = (b + 1 < func.blocks.len()).then(|| BlockId(b as u32 + 1));
+        let next = order.get(at + 1).map(|&b| BlockId(b));
 
         t.term(&mut cx, &block.term, next);
         cx.end_inst(t);
@@ -369,6 +372,9 @@ pub fn lower_func_debug<T: TargetLower>(
     t.code()
         .resolve()
         .map_err(|e| Error::Failed(format!("in '{}': {e}", func.display_name())))?;
+    drop(cx);
+    analysis.layout.order = order;
+
     Ok((desc, debug))
 }
 

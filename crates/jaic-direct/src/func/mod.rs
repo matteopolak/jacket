@@ -4,6 +4,7 @@ pub mod analysis;
 pub mod calls;
 pub mod cx;
 pub mod frame;
+pub(crate) mod layout;
 pub mod locals;
 pub mod lower;
 pub mod nulls;

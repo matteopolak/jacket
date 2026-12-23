@@ -382,6 +382,7 @@ pub fn lower<'f, A: Allocator<'f>>(
 ) -> Record {
     analysis.run_with(func, &sym_of);
 
+    let order = analysis.order().to_vec();
     let mut cx: FuncCx<'f, A> = FuncCx::new(func, analysis, regs(style.k), SymId(0), Vec::new());
     let mut rec = Record::default();
     let (mut ints, mut floats) = ([R0, R1].into_iter(), [F0, F1].into_iter());
@@ -403,9 +404,11 @@ pub fn lower<'f, A: Allocator<'f>>(
 
     cx.end_inst(&mut rec);
 
-    for (b, block) in func.blocks.iter().enumerate() {
-        if b > 0 {
-            rec.evs.push(Ev::Block(b as u32));
+    for (at, &b) in order.iter().enumerate() {
+        let block = &func.blocks[b as usize];
+
+        if at > 0 {
+            rec.evs.push(Ev::Block(b));
         }
 
         for inst in &block.insts {

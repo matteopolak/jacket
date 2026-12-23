@@ -661,6 +661,76 @@ fn wasm_division_by_zero_is_reported() {
     }
 }
 
+/// Machine code follows the order blocks run in, so the row that ends a procedure's prologue
+/// (where a debugger stops for a breakpoint on its name) is its first statement's, although the
+/// stack trace pass appends the entry's blocks after the loops.
+#[test]
+fn the_prologue_ends_at_the_first_statement() {
+    if !cfg!(all(
+        target_os = "linux",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    )) {
+        return;
+    }
+
+    let dir = TempDir::new("direct-prologue");
+    let source = dir.write(
+        "p.jai",
+        "#import \"Basic\";\n\
+         twice :: (n: int) -> int { return n * 2; }\n\
+         work :: (n: int) -> int {\n\
+             total := twice(n);\n\
+             for row: 0..n {\n\
+                 for column: 0..n {\n\
+                     total += twice(row) + column;\n\
+                 }\n\
+             }\n\
+             print(\"%\\n\", total);\n\
+             return total;\n\
+         }\n\
+         main :: () { work(4); }\n",
+    );
+    let exe = dir.path().join("p");
+    let dwarfdump = test_support::toolchain::llvm_tool("llvm-dwarfdump")
+        .unwrap_or_else(|missing| panic!("{missing}"));
+
+    test_support::process::checked(
+        test_support::jaic!()
+            .args(["-backend", "direct", "-quiet", "-exe"])
+            .arg(&exe)
+            .arg(&source),
+    );
+
+    let entry = test_support::process::checked(
+        std::process::Command::new(&dwarfdump)
+            .arg("--name=work")
+            .arg(&exe),
+    );
+    let low = entry
+        .split_once("DW_AT_low_pc\t(0x")
+        .and_then(|(_, rest)| rest.split_once(')'))
+        .and_then(|(hex, _)| u64::from_str_radix(hex, 16).ok())
+        .unwrap_or_else(|| panic!("no `work` in {entry}"));
+    let table = test_support::process::checked(
+        std::process::Command::new(&dwarfdump)
+            .arg("--debug-line")
+            .arg(&exe),
+    );
+    let first = table
+        .lines()
+        .filter(|l| l.contains("prologue_end"))
+        .filter_map(|l| {
+            let mut columns = l.split_whitespace();
+            let address = u64::from_str_radix(columns.next()?.strip_prefix("0x")?, 16).ok()?;
+
+            Some((address, columns.next()?.parse::<u32>().ok()?))
+        })
+        .filter(|&(address, _)| address >= low)
+        .min();
+
+    assert_eq!(first.map(|(_, line)| line), Some(4), "{table}");
+}
+
 /// A breakpoint set on a procedure's declaration line has code there: its entry's row.
 #[test]
 fn the_declaration_line_is_mapped_at_the_entry() {
