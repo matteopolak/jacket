@@ -63,30 +63,14 @@ load_asset :: (path: string) -> bytes: [] u8, ok: bool {
 // '..' component and no backslashes. load_asset refuses anything else on every platform, so a
 // program behaves the same natively and in the browser.
 asset_path_is_relative :: (path: string) -> bool {
-    if !path || path[0] == #char "/" return false;
-
-    start := 0;
-
-    for i: 0..path.count {
-        if i < path.count {
-            c := path[i];
-            if c == #char "\\" || c == #char ":" || c == 0 return false;
-            if c != #char "/" continue;
-        }
-
-        part := string.{ i - start, path.data + start };
-        if !part || part == ".." return false;
-
-        start = i + 1;
-    }
-
-    return true;
+    return Relative_Path.stays_inside(path);
 }
 
 #scope_file
 #import "Basic";
 #import "File";
 #import "String";
+Relative_Path :: #import "internal/relative-path";
 Wasm_Host :: #import "internal/bindings/wasm-host";
 
 #if OS != .WASM {

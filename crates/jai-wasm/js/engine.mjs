@@ -195,7 +195,7 @@ export function assetFunctions({ base, limit = 16 * 1024 * 1024 }, view, address
   const decoder = new TextDecoder("utf-8", { fatal: true });
   const held = new Map();
   let next = 1;
-  // The same rule as asset_path_is_relative in stdlib/Extensions/Assets/module.jai.
+  // The same rule as stays_inside in stdlib/internal/relative-path/module.jai.
   const relative = path => path.length > 0 && !/[\\:\0]/.test(path) && path.split("/").every(part => part !== "" && part !== "..");
   async function fetchAsset(path) {
     if (!relative(path)) return 0;
