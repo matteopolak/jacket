@@ -213,10 +213,10 @@ pub(crate) fn call(
         AddDataSegment, AddFile, AddGlobalData, AddLibraryDirectory, AddString, AddStringToModule,
         BasePath, BeginIntercept, BuildSettingsApplied, CommandLine, CreateWorkspace,
         CurrentWorkspace, CustomLinkComplete, DestroyWorkspace, DeveloperDebug, EndIntercept,
-        GetCode, GetNodes, GetOptions, GetType, LoopVariable, MakeLive, MemoryBreakpoint,
-        ModifyProcedure, Name, ProvideImport, ReadBuildSettings, RemapImport, Report, RootType,
-        RuntimeInfo, SetOptions, SetOptionsDuringCompile, SetTypeInfoFlags, SetWorkspaceStatus,
-        StructLocation, TypeTable, Version, WaitForMessage,
+        GetCode, GetNodes, GetOptions, GetType, LoadedSource, LoopVariable, MakeLive,
+        MemoryBreakpoint, ModifyProcedure, Name, ProvideImport, ReadBuildSettings, RemapImport,
+        Report, RootType, RuntimeInfo, SetOptions, SetOptionsDuringCompile, SetTypeInfoFlags,
+        SetWorkspaceStatus, StructLocation, TypeTable, Version, WaitForMessage,
     };
 
     match binding.operation {
@@ -403,6 +403,22 @@ pub(crate) fn call(
                 }
             }
 
+            Ok(Rets::default())
+        }
+        LoadedSource => {
+            let wanted = cx.string(interp, 0)?;
+            let text = interp.sources.as_ref().and_then(|sources| {
+                sources
+                    .find_in_build(|path| crate::paths::program_path(&path.to_string()) == wanted)
+            });
+
+            // Empty for a file the build has not loaded.
+            keep_string(
+                &cx,
+                interp,
+                cx.result(0)?.0,
+                text.as_deref().unwrap_or_default().as_bytes(),
+            )?;
             Ok(Rets::default())
         }
         BasePath => {

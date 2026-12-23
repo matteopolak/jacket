@@ -111,10 +111,10 @@ paths = ["stdlib/Basic/tests/macro-push-context.jai", "stdlib/Compiler/tests/con
 rules = { compiler = "allow" }
 
 # These test what a plain `#run` can call when it describes another system, so they make the
-# calls the rule warns about. The two stdlib tests pass `#code` or names picked by `#if OS` to
-# their runs, which a `#run,host` cannot take.
+# calls the rule warns about. The Autorun test passes names picked by `#if OS` to its runs,
+# which a `#run,host` cannot take.
 [[lint.overrides]]
-paths = ["tests/compiler/targets/compile-time-file-read.jai", "tests/compiler/targets/compile-time-process.jai", "tests/fixtures/host-runs/cross-target-*.jai", "tests/fixtures/target-runs/**", "stdlib/Autorun/tests/basics.jai", "stdlib/Extensions/String_Literal/tests/locations.jai"]
+paths = ["tests/compiler/targets/compile-time-file-read.jai", "tests/compiler/targets/compile-time-process.jai", "tests/fixtures/host-runs/cross-target-*.jai", "tests/fixtures/target-runs/**", "stdlib/Autorun/tests/basics.jai"]
 rules = { unportable_run = "allow" }
 
 # The freestanding runtime defines `memcpy` and `memmove` themselves, so their loops cannot call it.

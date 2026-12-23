@@ -442,6 +442,9 @@ pub struct Interp {
     /// For the body of a `for` over a `for_expansion`, by `CodeId`: what the loop calls `it`.
     /// The expansion cannot see the renaming otherwise (`jaic_loop_variable`).
     pub loop_variables: HashMap<usize, crate::intern::Sym>,
+    /// The files the compiler has loaded, for `jaic_loaded_source`. Set when a program
+    /// declares that procedure.
+    pub sources: Option<crate::source::SourceMap>,
     /// Codes made by compile-time code (`compiler_get_code`). The compiler adopts them lazily.
     pub made_codes: Vec<MadeCode>,
     /// Data globals made by `register_data_global` that the compiler has not yet bound to a global
@@ -743,6 +746,7 @@ impl Interp {
             workspaces_ref: None,
             codes: Vec::new(),
             loop_variables: HashMap::default(),
+            sources: None,
             made_codes: Vec::new(),
             pending_data_globals: Vec::new(),
             data_segment_tags: HashMap::default(),

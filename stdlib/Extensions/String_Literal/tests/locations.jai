@@ -31,6 +31,22 @@ NEXT_CODE :: #code #string /* the name */ // is on the next line
 ab
 TAG;
 
+// A literal made by `#insert` is in no file: the compiler has its text.
+#insert #string DONE
+INSERTED_CODE :: #code "SELECT id";
+DONE
+
+// Where `PLAIN_CODE` starts, for a call the running program makes.
+PLAIN_START :: #run -> Source_Code_Location {
+    literal := cast(*Code_Literal) compiler_get_nodes(PLAIN_CODE);
+    start: Source_Code_Location;
+    start.fully_pathed_filename = literal.enclosing_load.fully_pathed_filename;
+    start.line_number = literal.l0;
+    start.character_number = literal.c0;
+
+    return start;
+};
+
 PLAIN :: #run where(PLAIN_CODE, 7);
 ESCAPED :: #run where(ESCAPED_CODE, 11);
 EIGHT :: #run where(EIGHT_CODE, 4);
@@ -39,6 +55,7 @@ HERE :: #run where(HERE_CODE, 12);
 PERCENT :: #run where(PERCENT_CODE, 2);
 NEXT :: #run where(NEXT_CODE, 1);
 OUTSIDE :: #run where(PLAIN_CODE, 99);
+INSERTED :: #run where(INSERTED_CODE, 7);
 
 main :: () {
     expect("plain", PLAIN, "true:15:29");
@@ -50,6 +67,11 @@ main :: () {
     expect("percent", PERCENT, "true:26:4");
     expect("next line", NEXT, "true:31:2");
     expect("outside", OUTSIDE, "false:15:21");
+    expect("inserted", INSERTED, "true:1:32");
+
+    location, ok := String_Literal.location_of_byte(PLAIN_START, "SELECT id FROM users", 7);
+
+    expect("at run time", tprint("%:%:%", ok, location.line_number, location.character_number), "true:15:29");
     if failures exit(1);
 
     print("ok\n");

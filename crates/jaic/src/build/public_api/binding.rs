@@ -452,10 +452,10 @@ fn slots(operation: Operation, parameters: usize) -> (&'static [Slot], &'static 
         AddDataSegment, AddFile, AddGlobalData, AddLibraryDirectory, AddString, AddStringToModule,
         BasePath, BeginIntercept, BuildSettingsApplied, CommandLine, CreateWorkspace,
         CurrentWorkspace, CustomLinkComplete, DestroyWorkspace, DeveloperDebug, EndIntercept,
-        GetCode, GetNodes, GetOptions, GetType, LoopVariable, MakeLive, MemoryBreakpoint,
-        ModifyProcedure, Name, ProvideImport, ReadBuildSettings, RemapImport, Report, RootType,
-        RuntimeInfo, SetOptions, SetOptionsDuringCompile, SetTypeInfoFlags, SetWorkspaceStatus,
-        StructLocation, TypeTable, Version, WaitForMessage,
+        GetCode, GetNodes, GetOptions, GetType, LoadedSource, LoopVariable, MakeLive,
+        MemoryBreakpoint, ModifyProcedure, Name, ProvideImport, ReadBuildSettings, RemapImport,
+        Report, RootType, RuntimeInfo, SetOptions, SetOptionsDuringCompile, SetTypeInfoFlags,
+        SetWorkspaceStatus, StructLocation, TypeTable, Version, WaitForMessage,
     };
     use Slot::{
         Address, Boolean, Bytes, Code, DuringCompile, Number, Options, Record, Records, Text,
@@ -494,6 +494,7 @@ fn slots(operation: Operation, parameters: usize) -> (&'static [Slot], &'static 
         ProvideImport => (&[Number, To(&[]), Number, Text], &[]),
         GetNodes => (&[Code], &[To(&[]), Records]),
         LoopVariable => (&[Code], &[Text]),
+        LoadedSource => (&[Text], &[Text]),
         GetCode => (&[To(&[]), Code], &[Code]),
         RootType => (&[Code], &[Number, Type]),
         GetType => (&[Address], &[Type]),

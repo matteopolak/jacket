@@ -953,6 +953,28 @@ impl SourceMap {
         }
     }
 
+    /// The text of the first file `wanted` accepts: one of this map, else one of another
+    /// compiler of the same build (a metaprogram asks about the program it is building).
+    #[must_use]
+    pub fn find_in_build(&self, wanted: impl Fn(&SourcePath) -> bool) -> Option<Arc<str>> {
+        let find = |table: &FileTable| {
+            let files = table.files();
+
+            files
+                .iter()
+                .find(|f| wanted(&f.path))
+                .map(|f| f.text.clone())
+        };
+
+        find(&self.table).or_else(|| {
+            self.typechecked_use
+                .tables
+                .borrow()
+                .iter()
+                .find_map(|table| find(table))
+        })
+    }
+
     /// The file `id` names. Only for ids of files known to exist; a span's file may be
     /// `Span::NONE`'s (builtins such as `OS` are declared nowhere), so take it with `try_get`.
     pub fn get(&self, id: FileId) -> &SourceFile {
