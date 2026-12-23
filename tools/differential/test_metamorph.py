@@ -101,6 +101,10 @@ class LayoutTests(unittest.TestCase):
         layout = meta.analyze("H :: struct (N: int)\n#modify { return true; }\n{\n}\nx :: 1;\n")
         self.assertEqual([c.names for c in layout.chunks], [["H"], ["x"]])
 
+    def test_several_modify_blocks_and_the_body_are_one_declaration(self):
+        layout = meta.analyze("f :: (a: $T)\n#modify {\n}\n\n#modify {\n}\n{\n}\nx :: 1;\n")
+        self.assertEqual([c.names for c in layout.chunks], [["f"], ["x"]])
+
     def test_a_here_string_without_a_semicolon_ends_the_statement(self):
         layout = meta.analyze("S :: #string END\nbody;\nEND\nmain :: () {}\n")
         self.assertEqual([c.names for c in layout.chunks], [["S"], ["main"]])

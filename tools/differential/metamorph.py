@@ -196,6 +196,8 @@ def split_items(text: str, sig: list[Tok]) -> list[Item]:
                             continue
                         elif j < n and punct(sig[j], "{"):
                             continue  # `S :: struct (T: Type) #modify { ... } { ... }`: the body follows
+                        elif j < n and sig[j].kind == "dir" and text[sig[j].start:sig[j].end] == "#modify":
+                            continue  # a procedure may have several `#modify` blocks
                         break
                 elif s == ";" and depth == 0:
                     j += 1
