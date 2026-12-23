@@ -330,3 +330,45 @@ fn an_unused_variable_costs_no_walk_of_its_file() {
 
     assert_eq!(visited(&[]), visited(&["-A", "unused_variable"]));
 }
+
+#[test]
+fn a_warning_in_a_file_with_no_suppression_reads_it_no_second_time() {
+    let dir = TempDir::new("jaic-meaning-no-suppression");
+    let file = dir.join("main.jai");
+    // With the default lints off the compile keeps no tokens, so a table needs a second read.
+    let off: Vec<String> = [
+        "unused_variable",
+        "unused_parameter",
+        "unused_private_declaration",
+        "unused_import",
+        "unused_note",
+        "unreachable_declaration",
+        "unused_result",
+        "unknown_allow",
+        "unused_suppression",
+    ]
+    .iter()
+    .flat_map(|rule| ["-A".to_string(), (*rule).to_string()])
+    .collect();
+    let mut args = vec!["-check", "-timings_raw"];
+
+    args.extend(off.iter().map(String::as_str));
+
+    let lexed = |text: &str| {
+        std::fs::write(&file, text).unwrap();
+
+        let out = run(&file, &args);
+
+        out.lines()
+            .find_map(|line| line.strip_prefix("jaic-stat: lexed-bytes "))
+            .unwrap_or_else(|| panic!("no count in {out}"))
+            .parse::<usize>()
+            .unwrap()
+    };
+    // The same length, with and without a warning.
+    let program =
+        "f :: (a: s32) -> s64 { return cast(s64) a << 3; }\nmain :: () { f(1); }\n".to_string();
+    let quiet = program.replace("<<", "+ ");
+
+    assert_eq!(lexed(&program), lexed(&quiet));
+}

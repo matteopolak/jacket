@@ -75,6 +75,8 @@ impl Unused {
     }
 }
 
+/// Part of both `MARKER` and `NOTE`.
+const TOOL: &str = "jailint";
 const MARKER: &str = "jailint:";
 pub const NOTE: &str = "jailint_allow";
 
@@ -333,10 +335,16 @@ impl Silencer {
         };
         let file = d.span.file;
         let entry = self.files.entry(file).or_insert_with(|| {
-            crate::stats::SUPPRESSION_TABLES.bump();
-
             let source = compiler.src.sources.try_get(file)?;
             let text = &source.text;
+
+            // A comment or a note that silences something spells the tool's name, so most
+            // files are not read a second time.
+            if !text.contains(TOOL) {
+                return None;
+            }
+
+            crate::stats::SUPPRESSION_TABLES.bump();
 
             // The compile kept what it read of its own files: nothing is read again.
             if let (Some(ast), Some(lexed)) =
