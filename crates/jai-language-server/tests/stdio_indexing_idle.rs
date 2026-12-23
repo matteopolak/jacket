@@ -36,13 +36,11 @@ fn indexed() -> serde_json::Value {
     server.send(json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}));
 
     server
-        .until(120, |m| {
-            m["method"] == "$/progress" && m["params"]["value"]["kind"] == "end"
-        })
+        .wait_for(|m| m["method"] == "$/progress" && m["params"]["value"]["kind"] == "end")
         .expect("indexing ended");
     server.send(json!({"jsonrpc": "2.0", "id": 2, "method": "jai/stats"}));
     let stats = server
-        .until(30, |m| m["id"] == 2)
+        .wait_for(|m| m["id"] == 2)
         .expect("the statistics were answered");
     stats["result"].clone()
 }

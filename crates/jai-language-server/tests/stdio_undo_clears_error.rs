@@ -75,6 +75,13 @@ impl Server {
         write(&self.input, &message);
     }
 
+    /// The first message `done` accepts, however long the server takes: for a test of what the
+    /// server does rather than when, on a machine whose other work goes first (indexing runs
+    /// at a lower priority). `None` once the server is gone.
+    pub(crate) fn wait_for(&self, mut done: impl FnMut(&Value) -> bool) -> Option<Value> {
+        std::iter::from_fn(|| self.messages.recv().ok()).find(|message| done(message))
+    }
+
     /// Reads until `done` accepts a message, for at most `seconds`.
     pub(crate) fn until(
         &self,
