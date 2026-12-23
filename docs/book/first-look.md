@@ -42,7 +42,8 @@ There are times when clearing memory is wasted work, typically for a large buffe
 main :: () {
     low, high := 1, 10;
     total, last: int;
-    last = total = low + high;
+    total = low + high;
+    last = total;
 
     digits: [64] u8 = ---;
     digits[0] = #char "7";
@@ -51,7 +52,7 @@ main :: () {
 }
 ```
 
-The example also shows that several names can be declared at once, with one value each or with a shared type, and that assignments can be chained. The 55 at the end of the output is the character code for `7`, since `#char "7"` is nothing more than a `u8` holding that number, and `[64] u8` is an array of 64 of them.
+The example also shows that several names can be declared at once, with one value each or with a shared type. An assignment has no value, so `last = total = 11;` is an error: give each its own line. The 55 at the end of the output is the character code for `7`, since `#char "7"` is nothing more than a `u8` holding that number, and `[64] u8` is an array of 64 of them.
 
 ## Constants
 
