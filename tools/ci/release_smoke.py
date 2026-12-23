@@ -65,7 +65,6 @@ import sys
 import tarfile
 import tempfile
 import time
-import tomllib
 import zipfile
 from pathlib import Path
 
@@ -77,6 +76,8 @@ from toolkit.hashing import sha256_file
 from toolkit.host import exe_name
 from toolkit.lsp import Lsp
 from toolkit.process import run as toolkit_run
+
+import tomllib
 
 TOOLS = ("jaic", "jailsp", "jailint", "jaifmt", "jacket")
 OPEN_VSX = "https://open-vsx.org/api/matteopolak/jacket"
