@@ -50,6 +50,30 @@ fn a_recipe_with_windows_line_ends_reads_the_same() {
     assert_eq!(windows.helpers, unix.helpers);
 }
 
+/// A recipe that names a file it does not have is refused when it is read, for every way of naming one. Read later, the
+/// error became "no release of `small` satisfies" the version.
+#[test]
+fn a_recipe_that_names_a_missing_file_is_refused_when_it_is_read() {
+    for (table, line) in [
+        ("[build]", "helpers = [\"gone.jai\"]\n\n[build]"),
+        ("[build]", "[build]\nsources = [\"gone.c\"]"),
+        (
+            "[build]",
+            "[build.windows]\nsources = [\"gone.c\"]\n\n[build]",
+        ),
+        (
+            "[build]",
+            "[[when]]\nversions = \"<2\"\nbuild.sources = [\"gone.c\"]\n\n[build]",
+        ),
+    ] {
+        let error = parse(&SMALL.replace(table, line)).err().unwrap();
+
+        assert!(error.starts_with("recipe `small`"), "{error}");
+        assert!(error.contains("gone."), "{error}");
+        assert!(error.contains("is not beside it"), "{error}");
+    }
+}
+
 #[test]
 fn the_shipped_recipes_resolve_every_tested_version_on_every_system() {
     for name in Recipe::shipped_names() {

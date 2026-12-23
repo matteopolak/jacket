@@ -534,13 +534,7 @@ impl Recipe {
         };
         let tag = source.tag.replace("{version}", &numbers);
         let fill = |text: &str| text.replace("{tag}", &tag).replace("{version}", version);
-        let beside = |wanted: &String| {
-            self.helpers
-                .iter()
-                .find(|(name, _)| name == wanted)
-                .cloned()
-                .ok_or_else(|| plain(format!("the helper `{wanted}` is not beside it")))
-        };
+        let beside = |wanted: &String| self.beside(wanted).cloned().map_err(plain);
         let helpers = bindings
             .helpers
             .iter()
@@ -675,12 +669,33 @@ impl Recipe {
 
         check_exports(&build)?;
 
+        let script = build.cmake.as_ref().and_then(|c| c.script.as_ref());
+        let headers = bindings.system_headers.as_ref().map(|h| &h.file);
+
+        for wanted in bindings
+            .helpers
+            .iter()
+            .chain(&build.sources)
+            .chain(script)
+            .chain(headers)
+        {
+            self.beside(wanted)?;
+        }
+
         Ok(Options {
             source,
             sources,
             bindings,
             build,
         })
+    }
+
+    /// The file `wanted` that is beside the recipe, as (name, text).
+    fn beside(&self, wanted: &str) -> Result<&(String, String), String> {
+        self.helpers
+            .iter()
+            .find(|(name, _)| name == wanted)
+            .ok_or_else(|| format!("`{wanted}` is not beside it"))
     }
 }
 
