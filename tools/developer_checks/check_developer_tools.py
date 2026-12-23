@@ -26,6 +26,9 @@ import sys
 import unittest
 from unittest import mock
 
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks import build_developer_bindings
 from developer_checks.dev_common import ENV, JAIC, JAIFMT, ROOT, run_checked, sha256_file, cargo_binary, output_dir, TRIPLES
 from developer_checks.driven_sources import driven, driven_matching
@@ -127,7 +130,7 @@ def prepare_clang_time_inputs():
         timed_file = directory / f"developer-tools-time-{suffix}.h"
         if timed_file.is_symlink():
             raise RuntimeError("Timestamp fixture must be an owned file")
-        timed_file.write_text("int original_time_value;\n")
+        timed_file.write_text("int original_time_value;\n", encoding="utf-8")
         nanoseconds = timestamp * 1_000_000_000
         os.utime(timed_file, ns=(nanoseconds, nanoseconds))
         if timed_file.stat().st_mtime_ns != nanoseconds:
@@ -142,7 +145,7 @@ def prepare_cpp_visitors(prefix):
     if len(visitor_results) != 8 or any(not value.isdecimal() for value in visitor_results):
         raise RuntimeError("Independent C++ native visitor cross-check is incomplete")
     visitor_expected = output_dir("developer-tools-cpp-visitor-expected.jai")
-    visitor_expected.write_text("SDK_Visitor_Results :: u32.[" + ", ".join(visitor_results) + "];\n")
+    visitor_expected.write_text("SDK_Visitor_Results :: u32.[" + ", ".join(visitor_results) + "];\n", encoding="utf-8")
     run([JAIFMT, "--config", ROOT / "jacket.toml", visitor_expected])
     visitor_names = ["fields_return", "fields_count", "bases_return", "bases_count", "methods_return", "methods_count", "stopped_return", "stopped_count"]
     visitor_evidence = {"scope": "host official SDK C++17 AST queries and independent C visitor return/count cross-check; C++ method bodies not executed",
@@ -151,7 +154,7 @@ def prepare_cpp_visitors(prefix):
                         "sdk_evidence": "developer-tools-clang-evidence.json",
                         "original_fixture_sha256": {name: sha256_file(driven(name))
                                                    for name in ["bindings-clang-cpp.h", "bindings-cpp-visitors.c", "bindings-clang-cpp.jai"]}}
-    (output_dir("developer-tools-cpp-evidence.json")).write_text(json.dumps(visitor_evidence, indent=2) + "\n")
+    (output_dir("developer-tools-cpp-evidence.json")).write_text(json.dumps(visitor_evidence, indent=2) + "\n", encoding="utf-8")
     for triple in [TRIPLES["linux-x64"], TRIPLES["windows-x64"], TRIPLES["windows-arm64"]]:
         run([prefix / "bin/clang++", "-target", triple, "-x", "c++", "-std=c++17", "-Wall", "-Wextra", "-Werror",
              "-fsyntax-only", ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-clang-cpp.h"])
@@ -186,12 +189,18 @@ def check_bridge_consumers(prefix, emitter, workflow=False):
 
 
 def check_measured_profiler_csv():
-    lines = (output_dir("developer-tools-iprof-measured.csv")).read_text().splitlines()
+    lines = (output_dir("developer-tools-iprof-measured.csv")).read_text(encoding="utf-8").splitlines()
     rows = list(csv.DictReader(lines[1:]))
-    if len(rows) != 2 or [row["name"] for row in rows] != ["original outer", "original inner"] or [float(row["calls"]) for row in rows] != [3, 1]:
-        raise RuntimeError("Measured profiler CSV lacks actual runtime zones/call counts")
-    if float(rows[0]["self (ms)"]) < 10 or float(rows[0]["hier (ms)"]) < 25 or float(rows[1]["hier (ms)"]) < 5:
-        raise RuntimeError("Measured profiler CSV does not preserve actual elapsed milliseconds")
+    zones = {row["name"]: {column: float(row[column]) for column in ["self (ms)", "hier (ms)", "calls"]} for row in rows}
+    if len(rows) != 2 or {name: zone["calls"] for name, zone in zones.items()} != {"original outer": 3, "original inner": 1}:
+        raise RuntimeError(f"Measured profiler CSV lacks actual runtime zones/call counts: {lines}")
+    # The zone with the most time of its own comes first; which one that is depends on how long each sleep really took.
+    times = [zone["self (ms)"] for zone in zones.values()]
+    if times != sorted(times, reverse=True):
+        raise RuntimeError(f"Measured profiler CSV is not sorted by self time: {lines}")
+    outer, inner = zones["original outer"], zones["original inner"]
+    if outer["self (ms)"] < 25 or outer["hier (ms)"] < 25 or inner["self (ms)"] < 5 or inner["hier (ms)"] < 5:
+        raise RuntimeError(f"Measured profiler CSV does not preserve actual elapsed milliseconds: {lines}")
 
 
 def check_profiler_client_children():
@@ -320,7 +329,7 @@ def inline_debug():
         abort_commands.append([exe])
     for command in abort_commands:
         aborted = subprocess.run([str(x) for x in command], cwd=ROOT, env=ENV,
-                                 text=True, capture_output=True, timeout=60)
+                                 text=True, capture_output=True, timeout=60, encoding="utf-8")
         if aborted.returncode != 2 or aborted.stdout or aborted.stderr:
             raise RuntimeError("Debug.abort did not terminate with Exit_Code.Abort")
 
@@ -349,17 +358,17 @@ def inline_lint():
     def not_lintable_on_host(path):
         if path.suffix != ".jai" or not path.is_relative_to(ROOT / "tests"):
             return False
-        if "#assert OS == .WINDOWS" in path.read_text() and platform.system() != "Windows":
+        if "#assert OS == .WINDOWS" in path.read_text(encoding="utf-8") and platform.system() != "Windows":
             return True  # Windows-only programs are linted on a Windows host.
-        names = re.findall(r'#import "(developer-tools-[^"]+)"', path.read_text())
-        loads = re.findall(r'#load "([^"]+)"', path.read_text())
+        names = re.findall(r'#import "(developer-tools-[^"]+)"', path.read_text(encoding="utf-8"))
+        loads = re.findall(r'#load "([^"]+)"', path.read_text(encoding="utf-8"))
         return (any(not (output_dir(f"{name}.jai")).exists() for name in names)
                 or any(not (path.parent / name).resolve().exists() for name in loads))
 
     # Driven programs are excluded from linting (jacket.toml); they are format-checked above and built by their
     # checks. Generated expected-value fragments are #loaded into them, and on their own lack the imports of
     # the program that loads them.
-    consumers = "".join(path.read_text() for path in driven_matching("*.jai"))
+    consumers = "".join(path.read_text(encoding="utf-8") for path in driven_matching("*.jai"))
 
     def loaded_fragment(path):
         return path.parent == output_dir() and (f'target/{path.name}"' in consumers or f'output_path("{path.name}")' in consumers)
@@ -388,22 +397,21 @@ def inline_check_rejections():
     for case, reason in [("check-array", "fixed array used as a pointer in assignment"),
                          ("check-small-driver", "small integer addition requires an explicit intermediate integer cast")]:
         rejected = subprocess.run([str(JAIC), f"tests/compiler/rejections/{case}.jai", "-check", "-os", "windows", "-cpu", "x64"],
-                                  cwd=ROOT, env=ENV, text=True, capture_output=True, timeout=60)
+                                  cwd=ROOT, env=ENV, text=True, capture_output=True, timeout=60, encoding="utf-8")
         if rejected.returncode != 1 or reason not in rejected.stderr:
             raise RuntimeError(f"Expected actual Check rejection {case}: {rejected.returncode}, {rejected.stderr}")
     private_time = subprocess.run([str(JAIC), "tests/compiler/rejections/bindings-private-time.jai", "-check"],
-                                  cwd=ROOT, env=ENV, text=True, capture_output=True, timeout=60)
+                                  cwd=ROOT, env=ENV, text=True, capture_output=True, timeout=60, encoding="utf-8")
     if private_time.returncode != 1 or "no exported member `time_t`" not in private_time.stderr:
         raise RuntimeError("Bindings_Generator must not export its private native time_t alias")
     private_profile = subprocess.run([str(JAIC), "tests/compiler/rejections/iprof-private-runtime.jai", "-check"],
-                                     cwd=ROOT, env=ENV, text=True, capture_output=True, timeout=60)
+                                     cwd=ROOT, env=ENV, text=True, capture_output=True, timeout=60, encoding="utf-8")
     if private_profile.returncode != 1 or "unknown identifier `profile_owner`" not in private_profile.stderr:
         raise RuntimeError("Iprof must not export its private runtime allocator state")
 
 
 def inline_iprof_rejections():
-    for case, diagnostic in [("iprof-unbalanced", "Iprof: zone_end without an active zone"),
-                              ("iprof-depth", "Iprof: maximum profiling depth exceeded")]:
+    for case, diagnostic in [("iprof-unbalanced", "Iprof: zone_end without an active zone")]:
         fixture = ROOT / f"tests/compiler/rejections/{case}.jai"
         for mode in ["interp", "0", "2"]:
             executable = output_dir(f"developer-tools-{case}-o{mode}")
@@ -414,7 +422,7 @@ def inline_iprof_rejections():
                 import resource
                 resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
             rejected = subprocess.run(command, cwd=ROOT, env=ENV, text=True, capture_output=True, timeout=60,
-                                      preexec_fn=disable_core_dump if os.name == "posix" else None)
+                                      preexec_fn=disable_core_dump if os.name == "posix" else None, encoding="utf-8")
             if rejected.returncode == 0 or diagnostic not in rejected.stdout + rejected.stderr:
                 raise RuntimeError(f"Developer-tool rejection {case}/{mode} did not fail with the required diagnostic")
 

@@ -1,7 +1,53 @@
+# The compiler's own Rust code under AddressSanitizer, ThreadSanitizer and Miri. This is separate from `jaic -sanitize`, which instruments the programs jaic compiles. The compiler is safe Rust except a few modules (unsafe code); these find what the type system can't.
+#
+# ## The weekly workflow
+#
+# `.github/workflows/sanitizers.yml` runs weekly and by dispatch:
+#
+# | Job | Runs |
+# | --- | --- |
+# | `sanitizer` (`address`, `thread`) | `cargo test -Zbuild-std --target x86_64-unknown-linux-gnu` for `jaic`, `jaic-syntax`, `jailint`, `jacket-config` and `jai-language-server` with `RUSTFLAGS=-Zsanitizer=...`. `-Zbuild-std` instruments the standard library too. The language server's integration tests run through `tools/ci/test_in_shards.py`, as several processes of at most 150 tests, because the binary's memory grows with every test under ThreadSanitizer, where two jobs each run half of those processes (`--slice`). |
+# | `sanitizer` (`address` only, second step) | the same for `jaic-cli --test native`; the built programs themselves are not sanitized |
+# | `miri` | `tools/ci/run_miri.py`: `cargo miri nextest run --profile miri --lib` on every library test of `jaic`, `jaic-syntax`, `jai-language-server`, `jailint` and `jacket-config` (the crates the sanitizer jobs test) except those its `SKIP` table names |
+#
+# - ThreadSanitizer covers the parallel parse (`jaic::pool`), the interpreter's threads and the language server worker.
+# - The sanitizer jobs build `rustix` over libc (`--cfg=rustix_use_libc`), so the sanitizer sees the memory it maps.
+# - `handle_segv=0` keeps ASan from taking the fault jaic's own handler catches on purpose; the one test that stores through a wild address is skipped.
+# - Miri runs every library test of those crates by default, each in its own interpreter (nextest's `miri` profile in `.config/nextest.toml`), so a test that reaches something Miri cannot do fails alone and one that runs past three minutes is cut off and reported. `SKIP` in `run_miri.py` leaves out tests by name (a filter matches every test whose name contains it), each with its reason: Miri can't call foreign functions (most often the `dlopen` an interpreter that links native code makes at start-up, which every test that compiles a program reaches), install signal handlers, map guard pages, run inline assembly or switch stacks, and some tests are too slow to interpret. `run_miri.py --check` fails when an entry has no reason or no longer matches a test, and `check_miri_skips.py`, one of the repository checks, when its sources hold no such test. `-Zmiri-disable-isolation` is on because sandbox tests read the clock and environment; `run_miri.py` adds `-Zmiri-permissive-provenance`, since program memory is reached through host addresses.
+#
+# ## Fixing reports and running locally
+#
+# - A test over the whole standard library or an exhaustive search takes a small input under `cfg!(miri)` instead of a `SKIP` entry, so its code is still checked.
+# - A new test runs under Miri with nothing to add. One Miri cannot run gets a `SKIP` entry saying why; prefer moving its foreign calls behind a safe function so the logic stays covered.
+# - A sanitizer report is a bug: fix it and add a test that fails without the fix. Suppressions are a last resort and need a comment.
+# - Locally: `rustup toolchain install "$(python3 tools/ci/pins.py get rust_nightly)" --profile minimal --component miri --component rust-src`, then `python3 tools/ci/run_miri.py`. For ASan: `RUSTFLAGS=-Zsanitizer=address cargo +"$(python3 tools/ci/pins.py get rust_nightly)" test -Zbuild-std --target <host triple> -p jaic --lib` with its own `CARGO_TARGET_DIR`.
+#
+# ## Reproducing the Linux jobs on a Mac
+#
+# [apple/container](https://github.com/apple/container) runs the jobs' x86-64 Ubuntu through Rosetta, so a Mac reproduces the address job. Start one long-lived container with the checkout and a cargo target on a large volume:
+#
+# ```sh
+# container run -d --name san --arch amd64 --memory 8g --cpus 6 \
+#   -v "$PWD":/src -v "$HOME"/san-target:/target -w /src ubuntu:24.04 sleep infinity
+# ```
+# Inside it, install what the workflow's setup steps install: `tools/ci/install_ci_llvm_linux.sh` (LLVM, which needs `sudo`, `curl`, `gnupg` and `python3` first), rustup with `python3 tools/ci/install_pinned.py rust`, the `rust-src` component and `cargo-nextest`. Keep `CARGO_HOME` and `RUSTUP_HOME` under `/target` so a rebuilt container reuses them, and link `/src/target` to a per-sanitizer directory there. Then run the workflow's `env`, `RUSTFLAGS`, `CFLAGS_x86_64_unknown_linux_gnu`, jaifmt build and `cargo test` commands verbatim with `container exec`. Wrap each in `python3 tools/dev/build_slot.py run --`.
+#
+# - A wild address that faults at a different address under the sanitizer, or a test that dies without a name, shows up the same way as on CI. Run the test binary alone with `ASAN_OPTIONS=handle_segv=1` for a stack of the fault.
+# - For the thread job, try an aarch64 container instead (drop `--arch amd64` and use `aarch64-unknown-linux-gnu`).
+#
+# ## Writing tests that survive a sanitizer
+#
+# - A made-up address (`0xdead0000`) may be the sanitizer's shadow memory. A test of a wild pointer takes its address from `test_support::no_access::NoAccess`, address space reserved with no access.
+# - Handle values that tests expect to be unmapped lie above AddressSanitizer's low shadow (`0x7fff8000` to `0x8fff6fff`).
+# - The interpreter's memory probe uses the `read` and `write` system calls directly on Linux: the libc wrappers are intercepted, and a sanitizer checks the buffer in its shadow before the kernel can answer `EFAULT`.
+#
+# ## Environment and toolchain
+#
+# `ASAN_OPTIONS` (`detect_leaks=0`, `handle_segv=0`), `TSAN_OPTIONS` (`halt_on_error=1`) and `MIRIFLAGS` are set in the workflow. The pinned nightly (`rust_nightly` in `.github/pins.json`) needs the `rust-src` and `miri` components.
+
 name: sanitizers
 # Weekly and by hand: the compiler's own Rust tests under AddressSanitizer and ThreadSanitizer, and
-# Miri on the modules that do not need the operating system (docs/maintainers/tools/sanitizers.md). A report is
-# a bug in jaic.
+# the library tests of five crates under Miri. A report is a bug in jaic.
 on:
   schedule:
     - cron: '41 4 * * 0'
@@ -14,8 +60,6 @@ concurrency:
 env:
   # The compilers these jobs build have no stdlib beside them; they use the checkout's.
   JAIC_STDLIB: ${{ github.workspace }}/stdlib
-  # tools/ holds the folders the Python scripts import from (`from toolkit.repo import ROOT`).
-  PYTHONPATH: ${{ github.workspace }}/tools
   # No wall-clock limit on jailint and jailsp checks: shared runners are too slow and uneven for
   # one; the block budget still stops runaway compile-time code.
   JACKET_CHECK_TIME_LIMIT: '0'
@@ -27,17 +71,28 @@ env:
   CARGO_TERM_COLOR: always
 jobs:
   sanitizer:
-    name: ${{ matrix.sanitizer }} (ubuntu-24.04)
+    name: ${{ matrix.sanitizer }}, ${{ matrix.part }}${{ matrix.slice && format(' {0}', matrix.slice) || '' }} (ubuntu-24.04)
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
-        sanitizer: [address, thread]
+        # One job for each part: the compiler and the language server take over two hours each under ThreadSanitizer.
+        # The language server's tests there are slices of two jobs: one took 160 minutes, too near the limit on a
+        # slower machine.
+        include:
+          - {sanitizer: address, part: compiler}
+          - {sanitizer: address, part: language-server}
+          - {sanitizer: address, part: native}
+          - {sanitizer: thread, part: compiler}
+          - {sanitizer: thread, part: language-server, slice: 1/2}
+          - {sanitizer: thread, part: language-server, slice: 2/2}
     env:
       # The sanitizer instruments the standard library too (-Zbuild-std), or its allocations and
       # locks would be invisible to it.
-      RUSTFLAGS: -Zsanitizer=${{ matrix.sanitizer }} -Cdebuginfo=1
+      # rustix_use_libc: ThreadSanitizer learns of a mapping from libc's mmap. rustix's raw system
+      # calls hide it, and memory a second thread is given at a reused address reads as a race.
+      RUSTFLAGS: -Zsanitizer=${{ matrix.sanitizer }} -Cdebuginfo=1 --cfg=rustix_use_libc
       RUSTDOCFLAGS: -Zsanitizer=${{ matrix.sanitizer }}
       # The C code the crates build (mimalloc under jailint and jaic) is instrumented too:
       # ThreadSanitizer reports every reuse of a block an uninstrumented allocator hands to
@@ -47,53 +102,77 @@ jobs:
       # own handler), which ASan would report as a crash.
       ASAN_OPTIONS: detect_leaks=0:detect_stack_use_after_return=1:abort_on_error=0:handle_segv=0
       TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1
+      # An instrumented build's frames are several times as large, and the tests compile on their
+      # own threads: the default 2 MiB stack overflows where a program nests macros 64 deep.
+      RUST_MIN_STACK: '134217728'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
       - uses: ./.github/actions/setup-unix
         with:
           leg: ${{ strategy.job-index }}
-          native-libs: 'false'
+          # The native tests link programs against the window system and the stdlib's native libraries.
+          native-libs: ${{ matrix.part == 'native' && 'true' || 'false' }}
           font: 'false'
-      - name: Add the standard library sources
-        run: rustup component add rust-src --toolchain "$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)"
-      # The language server's formatting tests run the built jaifmt (target/jaifmt), made here by
+          # The native tests run arm64 and i386 programs too.
+          apt-packages: ${{ matrix.part == 'native' && 'qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross libc6-dev-i386 lib32gcc-13-dev' || '' }}
+      # The native tests run their WebAssembly builds with it.
+      - uses: ./.github/actions/setup-node
+        if: matrix.part == 'native'
+      # Sanitizers and -Zbuild-std need the pinned nightly (pins.json `rust_nightly`) and its standard library sources.
+      - name: Install the pinned nightly
+        run: python3 tools/ci/install_pinned.py rust --nightly --activate --component rust-src
+      # The language server's formatting tests and some native tests run the built jaifmt (target/jaifmt), made here by
       # an uninstrumented compiler.
       - name: Build jaifmt
+        if: matrix.part != 'compiler'
         env:
           RUSTFLAGS: ''
           CFLAGS_x86_64_unknown_linux_gnu: ''
         run: |
           cargo build --locked -p jaic-cli
           target/debug/jaic jaifmt/main.jai -O2 -exe target/jaifmt
-      # native-libs stays off: the window, audio and display libraries are for programs that open
-      # windows, and none of the tests below does.
+      # The stdlib's native libraries and the clipboard provider, which the native tests link; uninstrumented, like the
+      # programs they build.
+      - name: Build the native helper libraries
+        if: matrix.part == 'native'
+        env:
+          RUSTFLAGS: ''
+          CFLAGS_x86_64_unknown_linux_gnu: ''
+        run: bash tools/native_libs/ci_native_deps.sh clipboard
       # Threads and the interpreter are what a sanitizer is for.
-      - name: Test the compiler, interpreter and language server
+      - name: Test the compiler, interpreter and syntax
+        if: matrix.part == 'compiler'
         run: |
           cargo test --no-fail-fast -Zbuild-std --target x86_64-unknown-linux-gnu --locked -j 2 \
-            -p jaic -p jaic-syntax -p jai-language-server -p jailint -p jacket-config -- --test-threads 2
+            -p jaic -p jaic-syntax -p jailint -p jacket-config -- --test-threads 2
+      # The language server's integration binary holds over a thousand tests that each start a
+      # server. In one process ThreadSanitizer's memory grows by about 25 MB a test and the runner
+      # ends the job near the last ones, so the binary runs as several processes of at most 150 tests.
+      - name: Test the language server
+        if: matrix.part == 'language-server'
+        run: |
+          python3 tools/ci/test_in_shards.py --package jai-language-server --test integration --size 150 \
+            --slice ${{ matrix.slice || '1/1' }} -- \
+            --no-fail-fast -Zbuild-std --target x86_64-unknown-linux-gnu --locked -j 2 -- --test-threads 2
       # The native-code tests drive the instrumented jaic through LLVM (the FFI glue and the
       # linker steps) and run the executables it builds; the executables themselves are not
-      # sanitized (`jaic -sanitize` does that, in ci.yml). Under AddressSanitizer only: its
-      # result is the one tried locally, where 70 of the 71 tests pass with no report (the 71st
-      # looks for a Windows crash helper library missing on that Mac and fails without the
-      # sanitizer too).
+      # sanitized (`jaic -sanitize` does that, in ci.yml). Under AddressSanitizer only.
       - name: Test the native code generation
-        if: matrix.sanitizer == 'address'
+        if: matrix.part == 'native'
         run: |
           cargo test --no-fail-fast -Zbuild-std --target x86_64-unknown-linux-gnu --locked -j 2 \
             -p jaic-cli --test native -- --test-threads 2
   miri:
     name: miri
     runs-on: ubuntu-24.04
-    # Five crates, each test in its own interpreter (about an hour on four cores).
+    # Five crates, each test in its own interpreter.
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
-      - name: Install the pinned toolchain with Miri
-        run: python3 tools/ci/install_pinned.py rust --component miri --component rust-src
+      - name: Install the pinned nightly with Miri
+        run: python3 tools/ci/install_pinned.py rust --nightly --activate --component miri --component rust-src
       # run_miri.py runs the tests through `cargo miri nextest`.
       - name: Install cargo-nextest
         run: python3 tools/ci/install_pinned.py nextest

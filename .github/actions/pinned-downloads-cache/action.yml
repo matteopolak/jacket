@@ -8,7 +8,8 @@ runs:
   using: composite
   steps:
     # raw.githubusercontent.com and unicode.org rate-limit runners. Every file is checked against
-    # its pin, so an older cache is safe to restore; main saves, other refs only restore.
+    # its pin, so an older cache is safe to restore; main and next save, other refs only restore
+    # (a ref reads its own entries and main's: without one of its own, next fetched every file in every job).
     # Each matrix leg has its own key: legs fetch different files, and a key shared by all legs
     # kept whatever the first leg to finish had fetched, so the others downloaded on every run.
     # A leg index is a position in a matrix that changes with the files a push touches, so a leg with no
@@ -16,19 +17,19 @@ runs:
     # leg of the same job; the downloader then fetches only the files that entry lacks.
     - shell: bash
       run: echo "XDG_CACHE_HOME=$RUNNER_TEMP/pinned-downloads" >> "$GITHUB_ENV"
-    - if: github.ref == 'refs/heads/main'
+    - if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/next'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.XDG_CACHE_HOME }}
-        key: pinned-downloads-${{ runner.os }}-${{ github.job }}-${{ inputs.leg }}-${{ hashFiles('tools/generators/gen_*.py', 'tools/*_conformance/fetch.py', 'tools/test-data.toml') }}
+        key: pinned-downloads-${{ runner.os }}-${{ github.job }}-${{ inputs.leg }}-${{ hashFiles('tools/generators/gen_*.py', 'tools/conformance/**/*.py', 'tools/test-data.toml', 'tools/bindings/sources.json') }}
         restore-keys: |
           pinned-downloads-${{ runner.os }}-${{ github.job }}-${{ inputs.leg }}-
           pinned-downloads-${{ runner.os }}-${{ github.job }}-
-    - if: github.ref != 'refs/heads/main'
+    - if: github.ref != 'refs/heads/main' && github.ref != 'refs/heads/next'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.XDG_CACHE_HOME }}
-        key: pinned-downloads-${{ runner.os }}-${{ github.job }}-${{ inputs.leg }}-${{ hashFiles('tools/generators/gen_*.py', 'tools/*_conformance/fetch.py', 'tools/test-data.toml') }}
+        key: pinned-downloads-${{ runner.os }}-${{ github.job }}-${{ inputs.leg }}-${{ hashFiles('tools/generators/gen_*.py', 'tools/conformance/**/*.py', 'tools/test-data.toml', 'tools/bindings/sources.json') }}
         restore-keys: |
           pinned-downloads-${{ runner.os }}-${{ github.job }}-${{ inputs.leg }}-
           pinned-downloads-${{ runner.os }}-${{ github.job }}-

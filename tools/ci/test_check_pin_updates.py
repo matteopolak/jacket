@@ -75,7 +75,7 @@ class LatestReleaseTests(unittest.TestCase):
         workflow = "    include:\n      - name: a\n        llvm: LLVM-{version}-Linux-X64.tar.xz\n" \
                    "      - name: b\n        llvm: conda-forge\n"
         self.assertEqual(pins.llvm_assets(workflow), ["LLVM-{version}-Linux-X64.tar.xz"])
-        real = pins.llvm_assets((pins.ROOT / ".github/workflows/release.yml").read_text())
+        real = pins.llvm_assets((pins.ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))
         self.assertIn("LLVM-{version}-macOS-ARM64.tar.xz", real)
 
 

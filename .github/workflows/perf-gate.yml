@@ -1,7 +1,7 @@
 name: performance gate
 # Allocation counts (`jaic -timings_raw`) and instructions executed (valgrind cachegrind) of a few fixed
 # compiles must stay within a few percent of tools/bench/gate-baseline.json. Unlike wall-clock time
-# (compile-bench.yml) they do not move with runner noise. docs/maintainers/tools/perf-gate.md explains how to
+# (compile-bench.yml) they do not move with runner noise. tools/bench/gate.py explains how to
 # update the baseline, which "update" does on the runner so the numbers match the gate's.
 on:
   pull_request:
@@ -49,14 +49,13 @@ permissions:
 env:
   # The compilers these jobs build have no stdlib beside them; they use the checkout's.
   JAIC_STDLIB: ${{ github.workspace }}/stdlib
-  # tools/ holds the folders the Python scripts import from (`from toolkit.repo import ROOT`).
-  PYTHONPATH: ${{ github.workspace }}/tools
   # A warning in our own crates fails the build on every target (Cargo's `build.warnings`); dependencies' warnings stay capped.
   CARGO_BUILD_WARNINGS: deny
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.update && 'update' || 'gate' }}
   cancel-in-progress: true
 jobs:
+  # One job, so the setup and the release build are paid for once.
   gate:
     name: performance gate (ubuntu-24.04)
     runs-on: ubuntu-24.04
@@ -80,20 +79,26 @@ jobs:
       - uses: ./.github/actions/upstream-cache
         with: {job: perf-gate}
       - name: Fetch the upstream projects
+        id: fetch
         run: python3 tools/bench/gate.py --fetch
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - uses: ./.github/actions/upstream-cache
         if: always()
         with: {job: perf-gate, save: 'true'}
-      # The lazy pair release archives ship (docs/maintainers/compiler/lazy-backend.md), so the gate counts
+      # After a failed fetch too: the gate names the missing project and measures the rest.
+      - name: Build the native library Focus loads at compile time
+        if: ${{ !cancelled() && steps.fetch.outcome != 'skipped' }}
+        run: python3 tools/native_libs/build_native_libs.py stb_image
+      # The lazy pair release archives ship (crates/jaic-backend/src/lib.rs), so the gate counts
       # what a release runs, including opening the backend library.
       - name: Build the release compiler
+        if: ${{ !cancelled() && steps.fetch.outcome != 'skipped' }}
         run: >-
           cargo build --locked --release -p jaic-cli -p jaic-backend --no-default-features
           --features jaic-cli/lazy-llvm,jaic-backend/dynamic
       - name: Compare with the baseline
-        if: ${{ !inputs.update }}
+        if: ${{ !cancelled() && steps.fetch.outcome != 'skipped' && !inputs.update }}
         run: python3 tools/bench/gate.py --jaic target/release/jaic
       - name: Measure a new baseline
         if: ${{ inputs.update }}
@@ -103,55 +108,27 @@ jobs:
         with:
           name: gate-baseline
           path: tools/bench/gate-baseline.json
-  scaling:
-    # Each shape of tools/bench/scalegen.py at four sizes, instructions counted under valgrind; fails when the
-    # cost grows faster than the size (tools/bench/scaling.py, docs/maintainers/tools/perf-gate.md#scaling).
-    name: scaling (ubuntu-24.04)
-    if: ${{ !inputs.update }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    env:
-      CARGO_INCREMENTAL: '0'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false}
-      - uses: ./.github/actions/setup-unix
-        with:
-          leg: ${{ strategy.job-index }}
-          native-libs: 'false'
-          font: 'false'
-      - name: Install valgrind
-        run: bash tools/ci/apt_install.sh valgrind
+      # Each shape of tools/bench/scalegen.py at four sizes, instructions counted under valgrind; fails when the
+      # cost grows faster than the size (tools/bench/scaling.py, tools/bench/gate.py).
       - name: Build the compiler and the language-server session
+        if: ${{ !cancelled() && !inputs.update }}
         run: >-
           cargo build --locked --release -p jaic-cli -p jai-language-server --example lsp_scaling
           --bin jaic
       - name: Check the growth of each shape
+        if: ${{ !cancelled() && !inputs.update }}
         run: python3 tools/bench/scaling.py --jaic target/release/jaic --session target/release/examples/lsp_scaling
-  editor:
-    # Each request of an editor session in generated programs (tools/bench/lsp_editor.py), timed on the
-    # release language server and written to the job summary. The times are shown, not checked, since
-    # they follow the runner; the script fails on work done (compiles started, bodies replaced).
-    name: language server editor session (ubuntu-24.04)
-    if: ${{ !inputs.update }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    env:
-      CARGO_INCREMENTAL: '0'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false}
-      - uses: ./.github/actions/setup-unix
-        with:
-          leg: ${{ strategy.job-index }}
-          native-libs: 'false'
-          font: 'false'
+      # Each request of an editor session in generated programs (tools/bench/lsp_editor.py), timed on the
+      # release language server and written to the job summary. The times are shown, not checked, since
+      # they follow the runner; the script fails on work done (compiles started, bodies replaced).
       - name: Build the release language server
+        if: ${{ !cancelled() && !inputs.update }}
         run: cargo build --locked --release -p jai-language-server --bin jailsp
       - name: Time an editor session
+        if: ${{ !cancelled() && !inputs.update }}
         run: >-
           python3 tools/bench/lsp_editor.py --server target/release/jailsp --markdown editor.md
           25000x6 150000x36
       - name: Write the summary
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !inputs.update }}
         run: if [ -f editor.md ]; then cat editor.md >> "$GITHUB_STEP_SUMMARY"; fi

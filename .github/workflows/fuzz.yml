@@ -1,5 +1,5 @@
 name: fuzzing
-# Nightly libFuzzer runs of every target (docs/maintainers/tools/fuzzing.md). The saved crash inputs are
+# Nightly libFuzzer runs of every target (tools/fuzz/fuzz.py). The saved crash inputs are
 # replayed on every push and pull request by the `fuzz-regressions` job of ci.yml.
 on:
   schedule:
@@ -20,8 +20,6 @@ permissions:
 env:
   # The compilers these jobs build have no stdlib beside them; they use the checkout's.
   JAIC_STDLIB: ${{ github.workspace }}/stdlib
-  # tools/ holds the folders the Python scripts import from (`from toolkit.repo import ROOT`).
-  PYTHONPATH: ${{ github.workspace }}/tools
 jobs:
   targets:
     name: list the targets
@@ -49,10 +47,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
-      - name: Install the pinned toolchain
-        run: python3 tools/ci/install_pinned.py rust
+      # cargo-fuzz builds with unstable compiler flags: the pinned nightly (pins.json `rust_nightly`).
+      - name: Install the pinned nightly
+        run: python3 tools/ci/install_pinned.py rust --nightly --activate
       - name: Install cargo-fuzz
-        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: cargo-fuzz@0.13.2
       - name: Restore the corpus
@@ -137,6 +136,12 @@ jobs:
         with:
           name: fuzz-stdlib-${{ matrix.name }}
           path: fuzz/corpus/stdlib
+      - name: Install bubblewrap
+        # The fuzzed calls run in a sandbox (tools/bench/sandbox.py); Ubuntu 24.04 restricts the
+        # unprivileged user namespaces bubblewrap needs.
+        run: |
+          bash tools/ci/apt_install.sh bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Fuzz the modules with ASan
         # Each module gets its own engine run: --time is seconds per module.
         run: python3 tools/fuzz/stdlib_fuzz.py ${{ matrix.modules }} --jaic target/debug/jaic --engine --opt O2 --time "${{ inputs.stdlib_seconds || '120' }}" --engine-max-len 4096 --scratch "$RUNNER_TEMP/stdlib-fuzz"

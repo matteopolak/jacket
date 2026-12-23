@@ -1,7 +1,7 @@
 name: release smoke
 # After a release is published (release.yml finishing for a tag push) and by hand for any version: install
 # the toolchain from every channel on every operating system it supports, then `jacket new`, `build`,
-# `run` and a language-server initialize + hover (tools/ci/release_smoke.py, docs/maintainers/tools/release-smoke.md).
+# `run` and a language-server initialize + hover (tools/ci/release_smoke.py, tools/ci/release_smoke.py).
 on:
   workflow_run:
     workflows: [release]
@@ -17,14 +17,13 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.workflow_run.head_branch || inputs.version || 'latest' }}
   cancel-in-progress: false
 env:
-  # tools/ holds the folders the Python scripts import from (`from toolkit.repo import ROOT`).
-  PYTHONPATH: ${{ github.workspace }}/tools
-  NVIM_VERSION: v0.12.4
-  NVIM_SHA256: 012bf3fcac5ade43914df3f174668bf64d05e049a4f032a388c027b1ebd78628
+  NVIM_VERSION: v0.12.7
+  NVIM_SHA256: bb488a65a18b75c4bf35f128ac91b962eab845ba0e89685f33609b70f6090a12
 jobs:
   published:
-    # A finished release run counts only for a tag push that succeeded (head_branch is the tag then).
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
+    # A finished release run counts only for a tag push (head_branch is the tag then). A job after `publish` that
+    # failed leaves the release published, so the run's conclusion does not decide: the step below looks at `publish`.
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push' }}
     name: was a release published
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -76,7 +75,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025, windows-11-arm]
+        # `llvm` is the LLVM whose libclang Bindings_Generator is given below.
+        include:
+          - {runner: ubuntu-24.04, llvm: 'LLVM-{version}-Linux-X64.tar.xz'}
+          - {runner: ubuntu-24.04-arm, llvm: 'LLVM-{version}-Linux-ARM64.tar.xz'}
+          - {runner: macos-15, llvm: 'LLVM-{version}-macOS-ARM64.tar.xz'}
+          - {runner: macos-15-intel, llvm: conda-forge}
+          - {runner: windows-2025, llvm: 'clang+llvm-{version}-x86_64-pc-windows-msvc.tar.xz'}
+          - {runner: windows-11-arm, llvm: 'clang+llvm-{version}-aarch64-pc-windows-msvc.tar.xz'}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     env:
@@ -100,14 +106,24 @@ jobs:
       - name: New project, build, run and hover
         shell: bash
         run: python tools/ci/release_smoke.py project --bin "${{ steps.fetch.outputs.bin }}"
+      - name: Shipped libraries, with no generator or download
+        shell: bash
+        run: python tools/ci/release_smoke.py shipped --bin "${{ steps.fetch.outputs.bin }}"
+      # Releases ship no libclang and the runners' own are older than the generator takes. Installed after the steps
+      # that must work with none.
+      - name: Install a libclang for Bindings_Generator
+        if: matrix.llvm != 'conda-forge'
+        shell: bash
+        env:
+          ARCHIVE: ${{ matrix.llvm }}
+        run: python tools/ci/install_pinned.py llvm-release "$ARCHIVE"
+      - name: Install a libclang for Bindings_Generator (macOS x64, which has no official LLVM)
+        if: matrix.llvm == 'conda-forge'
+        shell: bash
+        run: tools/ci/install_ci_llvm_macos.sh --static
       - name: Bindings_Generator
         shell: bash
         run: python tools/ci/release_smoke.py bindings --bin "${{ steps.fetch.outputs.bin }}"
-      # Linux x86-64 only; a release made before TPDE shipped in the archives skips.
-      - name: TPDE (-backend tpde)
-        if: runner.os == 'Linux'
-        shell: bash
-        run: python tools/ci/release_smoke.py tpde --bin "${{ steps.fetch.outputs.bin }}"
   install-sh:
     needs: meta
     name: install.sh (${{ matrix.runner }})

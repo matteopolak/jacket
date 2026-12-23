@@ -7,7 +7,9 @@ import sys
 import xml.etree.ElementTree as ET
 import zlib
 
-from toolkit.repo import ROOT
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+from repo_output import output_dir
+from conformance.image import generate_jpeg
 
 root = Path(sys.argv[1])
 root.mkdir(parents=True, exist_ok=True)
@@ -85,10 +87,9 @@ if len(sys.argv) > 2 and sys.argv[2] == "fixtures":
         )
         + bytes((0, 0, 0, 0, 0, 0, 0, 1))
     )
-    shutil.copyfile(
-        ROOT / "stdlib/Extensions/Image/tests/fixtures/jpeg/block8.jpg",
-        root / "rgb.jpg",
-    )
+    # The JPEG fixtures are generated (cjpeg), not committed.
+    generate_jpeg.main()
+    shutil.copyfile(output_dir("image-conformance", "jpeg", "block8.jpg"), root / "rgb.jpg")
     oversized = (
         b"\x89PNG\r\n\x1a\n"
         + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 8193, 8193, 8, 6, 0, 0, 0))
@@ -133,7 +134,7 @@ print("independent wire consumer ok")
 
 
 # Parse actual generated XML with the host XML consumer, rather than matching text.
-xml_text = (root / "manifests-O2.xml").read_text()
+xml_text = (root / "manifests-O2.xml").read_text(encoding="utf-8")
 documents = [
     part
     for part in xml_text.split(

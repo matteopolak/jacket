@@ -7,10 +7,13 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import re
-import tomllib
 
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.age_policy import MIN_AGE, parse_time
+import tomllib
 from toolkit import github
 from toolkit.download import fetch
 
@@ -87,7 +90,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--lockfile", type=Path, default=Path("Cargo.lock"))
     args = parser.parse_args()
-    packages = tomllib.loads(args.lockfile.read_text())["package"]
+    packages = tomllib.loads(args.lockfile.read_text(encoding="utf-8"))["package"]
 
     names = sorted({p["name"] for p in packages if p.get("source") == REGISTRY})
     with ThreadPoolExecutor(max_workers=8) as pool:

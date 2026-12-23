@@ -12,14 +12,14 @@ FIXTURES = ROOT / "editors" / "fixtures"
 
 class ToolchainManifest(unittest.TestCase):
     def test_sums_become_the_shared_fixture(self):
-        sums = tm.from_sums((FIXTURES / "SHA256SUMS").read_text())
+        sums = tm.from_sums((FIXTURES / "SHA256SUMS").read_text(encoding="utf-8"))
         self.assertEqual(
             tm.manifest("v0.4.0", sums),
-            json.loads((FIXTURES / "toolchain-manifest.json").read_text()),
+            json.loads((FIXTURES / "toolchain-manifest.json").read_text(encoding="utf-8")),
         )
 
     def test_non_archives_are_left_out(self):
-        sums = tm.from_sums((FIXTURES / "SHA256SUMS").read_text())
+        sums = tm.from_sums((FIXTURES / "SHA256SUMS").read_text(encoding="utf-8"))
         self.assertFalse(any("vsix" in name or name == "install.sh" for name in sums))
 
     def test_archives_folder_gives_the_same_hashes_as_sums(self):
@@ -56,7 +56,7 @@ class ToolchainManifest(unittest.TestCase):
                 0,
             )
             self.assertEqual(
-                out.read_text(), (FIXTURES / "toolchain-manifest.json").read_text()
+                out.read_text(encoding="utf-8"), (FIXTURES / "toolchain-manifest.json").read_text(encoding="utf-8")
             )
 
 

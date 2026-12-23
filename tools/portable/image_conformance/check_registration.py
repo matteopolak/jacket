@@ -1,6 +1,6 @@
 """Require discovery and actual execution of the standalone codec regressions.
 
-PYTHONPATH=tools python3 tools/portable/image_conformance/check_registration.py --jacket target/debug/jacket --output target/image-registration
+python3 tools/portable/image_conformance/check_registration.py --jacket target/debug/jacket --output target/image-registration
 """
 
 import argparse
@@ -11,6 +11,9 @@ from pathlib import Path
 import shlex
 import subprocess
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 IMAGE_CASES = ("jpeg_dnl", "jpeg_structure", "jpeg_padding", "qoi_framing")
@@ -79,9 +82,9 @@ def validate_events(events, *, catalogue):
 
 def invoke(command, output, name, *, catalogue):
     """Retain the actual runner transcript before validating it; e.g. invoke(cmd, out, 'interp', catalogue=False)."""
-    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
-    (output / (name + ".stdout")).write_text(result.stdout)
-    (output / (name + ".stderr")).write_text(result.stderr)
+    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    (output / (name + ".stdout")).write_text(result.stdout, encoding="utf-8")
+    (output / (name + ".stderr")).write_text(result.stderr, encoding="utf-8")
     if result.returncode:
         raise subprocess.CalledProcessError(
             result.returncode, command, output=result.stdout, stderr=result.stderr
@@ -106,10 +109,10 @@ def verify_scratch(compiler, output):
         ],
         cwd=ROOT,
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8",
     )
-    (output / "scratch-build.stdout").write_text(built.stdout)
-    (output / "scratch-build.stderr").write_text(built.stderr)
+    (output / "scratch-build.stdout").write_text(built.stdout, encoding="utf-8")
+    (output / "scratch-build.stderr").write_text(built.stderr, encoding="utf-8")
     if built.returncode:
         raise RuntimeError("registration scratch probe did not compile")
     source = output / "probe-cwd"
@@ -126,10 +129,10 @@ def verify_scratch(compiler, output):
         cwd=source,
         env=dict(os.environ, TMPDIR=str(temporary)),
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8",
     )
-    (output / "scratch-run.stdout").write_text(ran.stdout)
-    (output / "scratch-run.stderr").write_text(ran.stderr)
+    (output / "scratch-run.stdout").write_text(ran.stdout, encoding="utf-8")
+    (output / "scratch-run.stderr").write_text(ran.stderr, encoding="utf-8")
     if ran.returncode or ran.stdout.strip() != "registration scratch write passed":
         raise RuntimeError("WASI registration probe did not execute its scratch write")
     if list(source.iterdir()) or list(temporary.iterdir()):
@@ -147,10 +150,10 @@ def verify_scratch(compiler, output):
         cwd=source,
         env=dict(os.environ, TMPDIR=str(temporary)),
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8",
     )
-    (output / "scratch-alias.stdout").write_text(aliased.stdout)
-    (output / "scratch-alias.stderr").write_text(aliased.stderr)
+    (output / "scratch-alias.stdout").write_text(aliased.stdout, encoding="utf-8")
+    (output / "scratch-alias.stderr").write_text(aliased.stderr, encoding="utf-8")
     if (
         aliased.returncode
         or aliased.stdout.strip() != "registration scratch write passed"
@@ -170,9 +173,9 @@ def verify_scratch(compiler, output):
         cwd=source,
         env=dict(os.environ, TMPDIR=str(temporary)),
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8",
     )
-    (output / "scratch-error.stderr").write_text(rejected.stderr)
+    (output / "scratch-error.stderr").write_text(rejected.stderr, encoding="utf-8")
     if (
         rejected.returncode != 134
         or list(source.iterdir())
@@ -198,10 +201,10 @@ def main():
     parser.add_argument("--expected-source")
     args = parser.parse_args()
     source_head = subprocess.check_output(
-        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, encoding="utf-8"
     ).strip()
     source_status = subprocess.check_output(
-        ["git", "status", "--porcelain"], cwd=ROOT, text=True
+        ["git", "status", "--porcelain"], cwd=ROOT, text=True, encoding="utf-8"
     )
     if args.expected_source and (source_head != args.expected_source or source_status):
         raise SystemExit(
@@ -280,7 +283,7 @@ def main():
             print(mode + ": all five required Jacket image programs passed", flush=True)
         receipt["passed"] = True
     finally:
-        (output / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+        (output / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

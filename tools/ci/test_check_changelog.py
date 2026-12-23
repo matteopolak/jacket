@@ -9,7 +9,7 @@ GOOD = """# Changelog
 
 ### Highlights
 
-- New targets: WebAssembly and ARMv7 Linux ([targets](docs/maintainers/compiler/targets.md)).
+- New targets: WebAssembly and ARMv7 Linux (targets (`crates/jaic/src/target.rs`)).
 
 ### Added
 
@@ -73,7 +73,7 @@ class Notes(unittest.TestCase):
         text = GOOD.replace("### Fixed", "### Fixes")
         self.assertEqual(cc.problems(text), ["unknown section `### Fixes`: use Highlights, Added, Changed or Fixed, in that order"])
         many = "".join(f"- Highlight {n}.\n" for n in range(13))
-        text = GOOD.replace("- New targets: WebAssembly and ARMv7 Linux ([targets](docs/maintainers/compiler/targets.md)).\n", many)
+        text = GOOD.replace("- New targets: WebAssembly and ARMv7 Linux (targets (`crates/jaic/src/target.rs`)).\n", many)
         self.assertEqual(cc.problems(text), ["Highlights has 13 bullets, the limit is 12"])
 
     def test_a_long_table_cell_fails(self):
@@ -109,6 +109,30 @@ class Notes(unittest.TestCase):
     def test_groups_stay_out_of_highlights(self):
         text = GOOD.replace("### Highlights\n\n", "### Highlights\n\n#### Group\n\n")
         self.assertEqual(cc.problems(text), ["Highlights: no #### groups; keep it to one list"])
+
+
+class Released(unittest.TestCase):
+    def test_an_unchanged_history_passes(self):
+        self.assertEqual(cc.released_problems(GOOD.replace("Sound_Player plays WebM.", "Other."), GOOD), [])
+
+    def test_a_truncated_file_fails(self):
+        truncated = GOOD[: GOOD.index("### Fixed")]
+        self.assertEqual(cc.released_problems(truncated, GOOD),
+                         ["the released section [0.1.0] on origin/main is missing: restore it (or merge main, if it is newer than this branch)"])
+
+    def test_a_section_cut_short_or_edited_fails(self):
+        for text in (GOOD.replace(" One two three.", ""), GOOD.replace("An old release", "A release")):
+            self.assertEqual(cc.released_problems(text, GOOD),
+                             ["the released section [0.1.0] differs from origin/main: only its links may change"])
+
+    def test_link_targets_may_change(self):
+        old = GOOD.replace("An old release", "An [old](docs/a.md) release")
+        self.assertEqual(cc.released_problems(old.replace("docs/a.md", "docs/moved/a.md"), old), [])
+
+    def test_a_dead_link_may_go(self):
+        old = GOOD.replace("One two three.", "Kept [words](docs/a.md) ([page](docs/d.md)). See [a section](docs/b.md#c).")
+        new = GOOD.replace("One two three.", "Kept words.")
+        self.assertEqual(cc.released_problems(new, old), [])
 
 
 if __name__ == "__main__":

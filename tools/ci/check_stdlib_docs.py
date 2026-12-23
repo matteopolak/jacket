@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Fail when a public standard-library declaration has no doc comment (docs/maintainers/tools/stdlib-doc-gaps.md).
+"""Fail when a public standard-library declaration has no doc comment.
 
 Usage: tools/ci/check_stdlib_docs.py [--update] [--report [--examples] [--top N] [--module NAME]]
 
-`jaic -doc_gaps DIR` lists the public procedures, structs, enums, aliases, `#type` aliases, constants, variables
-and the module itself of one library with whether each has docs and an example (public: not under `#scope_file` or `#scope_module`;
+`jaic -doc_gaps DIR` lists the public procedures, structs, enums, aliases, `#type` aliases, constants, variables,
+module parameters and the module itself of one library with whether each has docs and an example (public: not under `#scope_file` or `#scope_module`;
 files a module `#load`s count, `internal/` modules it only imports and `bench/` programs do not; an alias of a documented
 declaration is documented). This script runs it over every module of `stdlib/` and compares the
 undocumented ones with `tools/ci/undocumented_stdlib.txt` (`Module.symbol`, or `Module` for the module's
@@ -13,7 +13,7 @@ own docs). The list only shrinks:
 - a new undocumented public declaration fails the check (write the doc comment);
 - a listed one that is now documented, or no longer exists, fails until it is removed (`--update`).
 
-Only the procedures, structs, enums, aliases and modules are required to have docs; `--report` lists the constants,
+Only the procedures, structs, enums, aliases, module parameters and modules are required to have docs; `--report` lists the constants,
 variables and `#type` aliases without docs too. `--report` prints the gaps, worst module first (`--examples`: count the missing examples too).
 `--update` rewrites the list from the tree; review its diff, a new line is a declaration added without docs.
 
@@ -28,6 +28,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT, cargo_binary, stdlib_env
 
 STDLIB = ROOT / "stdlib"
@@ -37,7 +38,7 @@ ALLOWLIST = ROOT / "tools/ci/undocumented_stdlib.txt"
 SKIP_PARTS = {"internal", "tests", "target", "bench"}
 # The kinds of declaration CI requires docs for. Constants, variables and `#type` aliases are
 # listed by `jaic -doc_gaps` and reported, but a table of format constants does not each need a comment.
-REQUIRED_KINDS = {"module", "procedure", "struct", "enum", "alias"}
+REQUIRED_KINDS = {"module", "procedure", "struct", "enum", "alias", "parameter"}
 
 
 def jaic_binary() -> Path:
@@ -93,7 +94,7 @@ def in_bench(file: str, module: Path) -> bool:
 
 def gaps_of(binary: Path, module: Path) -> list[dict]:
     done = subprocess.run([str(binary), "-doc_gaps", str(STDLIB / module)], cwd=ROOT, env=stdlib_env(),
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, encoding="utf-8")
     if done.returncode:
         raise SystemExit(f"jaic -doc_gaps {module} failed: {done.stderr.strip()}")
     return [row for row in parse(done.stdout, ROOT) if not in_bench(row["file"], module)]
@@ -148,7 +149,7 @@ def indented_code() -> list[str]:
         if {"tests", "bench", "examples", "fuzz", "target"} & set(rel.parts):
             continue
         fence, blank_before, inside = False, True, False
-        for number, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
+        for number, line in enumerate(path.read_text(errors="replace", encoding="utf-8").splitlines(), 1):
             text = line.lstrip()
             if not text.startswith("//"):
                 fence, blank_before, inside = False, True, False
@@ -184,10 +185,10 @@ def main() -> int:
         return 0
     missing = undocumented(everything)
     if args.update:
-        ALLOWLIST.write_text("".join(f"{k}\n" for k in sorted(missing)))
+        ALLOWLIST.write_text("".join(f"{k}\n" for k in sorted(missing)), encoding="utf-8")
         print(f"{len(missing)} undocumented; wrote {ALLOWLIST.relative_to(ROOT)}")
         return 0
-    allowed = {line for line in ALLOWLIST.read_text().splitlines() if line}
+    allowed = {line for line in ALLOWLIST.read_text(encoding="utf-8").splitlines() if line}
     known = {key(m, r) for m, rows in everything.items() for r in rows}
     errors = []
     for k in sorted(missing - allowed):

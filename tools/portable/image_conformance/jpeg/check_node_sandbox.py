@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 sys.path.insert(0, str(ROOT / "tools/bench"))
@@ -41,7 +42,7 @@ def main():
             capture_output=True,
             text=True,
             check=True,
-            timeout=30,
+            timeout=30, encoding="utf-8",
         )
         if not result.stdout.startswith("v24."):
             raise SystemExit("Expected the configured Node24 runtime")

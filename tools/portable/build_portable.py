@@ -11,7 +11,7 @@ the small native helper libraries built from our own C sources. One subcommand p
 
 None of them fetches sources or runs a supplied compiler binary; `data` also writes Unicode's and Go's
 conformance files from pinned downloads (tools/conformance/unicode, tools/conformance/archive). `runtime` and `watcher` are not steps of
-the normal build: `crates/jaic-cli/build.rs` embeds the same backends in jaic (docs/maintainers/native/crash-runtime-build.md);
+the normal build: `crates/jaic-cli/build.rs` embeds the same backends in jaic (crates/jaic-cli/build.rs);
 these are the same recipes for tools that need the libraries (and a hash receipt) as files.
 """
 
@@ -27,6 +27,16 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+sys.path.insert(
+    1,
+    str(
+        next(
+            p / "tools"
+            for p in Path(__file__).resolve().parents
+            if (p / "tools" / "toolkit").is_dir()
+        )
+    ),
+)
 from repo_output import host_platform
 from toolkit import llvm
 from toolkit.hashing import sha256_bytes, sha256_file
@@ -117,7 +127,9 @@ def archive_fixtures():
     (ARCHIVE_OUT / "bad-name.a").write_bytes(magic + member("/0", b"abc"))
     (ARCHIVE_OUT / "unsupported64.a").write_bytes(magic + member("/SYM64/", b""))
     source = ARCHIVE_OUT / "original.c"
-    source.write_text("int portable_archive_answer(void) { return 42; }\n")
+    source.write_text(
+        "int portable_archive_answer(void) { return 42; }\n", encoding="utf-8"
+    )
     compiler = llvm.require("clang")
     # GNU ar does not index objects of a foreign architecture (such as ARM64 COFF); llvm-ar does.
     archive_tool = llvm.require("llvm-ar")
@@ -132,7 +144,7 @@ def archive_fixtures():
 
 
 def zip_fixtures():
-    """Write stable classic ZIP fixtures; `PYTHONPATH=tools python3 tools/portable/build_portable.py zip` regenerates them."""
+    """Write stable classic ZIP fixtures; `python3 tools/portable/build_portable.py zip` regenerates them."""
     directory = output_dir("portable-tests", "zip")
     directory.mkdir(parents=True, exist_ok=True)
     valid = directory / "valid.zip"
@@ -208,7 +220,10 @@ def machine_fixtures():
         ).stdout
     if len(words) != 48:
         raise RuntimeError(f"the CPUID check wrote {len(words)} bytes, expected 48")
-    output.write_bytes(words)
+    # Replaced whole: it is written before every test run that reads it, and another run may be reading.
+    partial = output.with_name(f"{output.name}.{os.getpid()}")
+    partial.write_bytes(words)
+    partial.replace(output)
     return 0
 
 
@@ -311,13 +326,18 @@ def clipboard(output):
         static_consumer_retention="Required even for a type-only X11 import; the Jai consumer declares private link_always dependencies.",
         inputs={
             str(p.relative_to(ROOT)): sha256_file(p)
-            for p in [source / "data.h", source / "data.c", source / "x11.c"]
+            for p in [
+                source / "clipboard.h",
+                source / "data.h",
+                source / "data.c",
+                source / "x11.c",
+            ]
         },
         archive_sha256=sha256_file(archive),
         shared_sha256=sha256_file(shared),
     )
     (output / "portable-clipboard-build.json").write_text(
-        json.dumps(manifest, indent=2) + "\n"
+        json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
     )
 
 
@@ -426,7 +446,7 @@ def runtime(target, output_dir):
         "native_execution": False,
     }
     (plan["archive"].parent / "portable-crash-build.json").write_text(
-        json.dumps(receipt, indent=2) + "\n"
+        json.dumps(receipt, indent=2) + "\n", encoding="utf-8"
     )
     print("Built matching private crash static/shared libraries from source:", target)
 
@@ -484,7 +504,7 @@ def bench_data(suites=()):
     """The inputs `jacket bench` reads: Archive payloads, real-world JSON files (downloaded) and a large CSV.
     Name suites (archive, json, csv) to prepare only those; `csv` and `archive` work offline.
 
-    Example: `PYTHONPATH=tools python3 tools/portable/build_portable.py bench csv`.
+    Example: `python3 tools/portable/build_portable.py bench csv`.
     """
     from conformance.archive.differential import bench_fixtures
     from conformance.csv.fetch import bench_input

@@ -19,7 +19,7 @@ def inspect_includes(repository, public_files):
         if not source.is_relative_to(repository):
             errors.append(f"Rust source is outside the checkout: {source}")
             continue
-        text = source.read_text()
+        text = source.read_text(encoding="utf-8")
         for match in INCLUDE.finditer(text):
             count += 1
             target = (source.parent / match.group(1)).resolve()

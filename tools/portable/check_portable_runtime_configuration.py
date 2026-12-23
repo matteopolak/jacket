@@ -7,6 +7,9 @@ Uses the explicitly selected production library without source substitution.
 from pathlib import Path
 import argparse
 import os
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.process import run_expect
 from toolkit.repo import ROOT
 from repo_output import output_dir
@@ -43,7 +46,7 @@ def main():
     build = ['C :: #import "Compiler"; #run {']
     # The parent sets each child's build options. Child source only observes
     # storage; it must not run the root fixture's default-workspace setter.
-    child_body = '#import "Basic";\nmain ::' + source.read_text().split('main ::', 1)[1]
+    child_body = '#import "Basic";\nmain ::' + source.read_text(encoding="utf-8").split('main ::', 1)[1]
     for size in [0, 131072]:
         child = f"REQUESTED_SIZE :: {size};\n" + child_body
         literal = '"' + child.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n') + '"'
@@ -60,7 +63,7 @@ def main():
 }}''')
     build.append('} main :: () {}')
     builder = OUTPUT / "children.jai"
-    builder.write_text('\n'.join(build) + '\n')
+    builder.write_text('\n'.join(build) + '\n', encoding='utf-8')
     run([str(COMPILER), "-interp", str(builder)])
     for size in [0, 131072]:
         run([str(OUTPUT / f"child-{size}")], "ok\n")

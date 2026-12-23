@@ -3,8 +3,9 @@
 
 GitHub Actions cannot read a file for `with:` inputs or job-level `env:`, so each pin appears as a
 literal in the workflows. pins.json is the one place to change; `sync` rewrites the literals and `check`
-(run by the tools tests) fails when one differs or a rule matches nothing. The Rust nightly is not
-here: rust-toolchain.toml is its source, and tools/ci/install_pinned.py rust reads it.
+(run by the tools tests) fails when one differs or a rule matches nothing. The stable Rust is not
+here: rust-toolchain.toml is its source. `rust_nightly`, the one nightly that Miri, cargo-fuzz, the
+sanitizers and rustfmt use, is read by tools/ci/install_pinned.py rust --nightly and tools/toolkit/rust.py.
 
     python3 tools/ci/pins.py check
     python3 tools/ci/pins.py sync
@@ -24,6 +25,7 @@ import sys
 from pathlib import Path
 
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit import xcode
 from toolkit.llvm import version_env
 from toolkit.repo import ROOT
@@ -59,6 +61,7 @@ RULES = {
 # pin -> the script that reads it from pins.json itself (so no literal is spelled out elsewhere).
 READ_BY = {
     "python_grpc": "tools/grpc/interop.py",
+    "rust_nightly": "tools/ci/install_pinned.py",
     "llvm": "tools/ci/install_pinned.py",
     "xcode": "tools/toolkit/xcode.py",
     "just": "tools/ci/install_pinned.py",
@@ -83,11 +86,24 @@ READ_BY = {
     "cargo_mutants": "tools/ci/install_pinned.py",
     "cargo_mutants_sha256_linux_x64": "tools/ci/install_pinned.py",
     "mini_test_commit": "tools/dev/fetch_mini_test.py",
+    "android_cmdline_tools": "tools/ci/install_android_sdk.py",
+    "android_cmdline_tools_sha256": "tools/ci/install_android_sdk.py",
+    "android_platform_tools": "tools/ci/install_android_sdk.py",
+    "android_platform_tools_sha256": "tools/ci/install_android_sdk.py",
+    "android_emulator": "tools/ci/install_android_sdk.py",
+    "android_emulator_build": "tools/ci/install_android_sdk.py",
+    "android_emulator_sha256": "tools/ci/install_android_sdk.py",
+    "android_build_tools": "tools/ci/install_android_sdk.py",
+    "android_platform": "tools/ci/install_android_sdk.py",
+    "android_ndk": "tools/ci/install_android_sdk.py",
+    "android_system_image": "tools/ci/install_android_sdk.py",
+    "bundletool": "tools/ci/install_android_sdk.py",
+    "bundletool_sha256": "tools/ci/install_android_sdk.py",
 }
 
 
 def load(path=PINS):
-    return json.loads(Path(path).read_text())
+    return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def llvm_env(manifest):
@@ -116,7 +132,7 @@ def literal_llvm_versions(root, version):
                 if path.suffix not in LITERAL_SUFFIXES or relative in LITERAL_ALLOWED:
                     continue
                 try:
-                    text = path.read_text()
+                    text = path.read_text(encoding="utf-8")
                 except (OSError, UnicodeDecodeError):
                     continue
                 if needle.search(text):
@@ -152,11 +168,11 @@ def run(root, pins, write):
         found = 0
         for glob, regex in rules:
             for path in sorted(root.glob(glob)):
-                text = path.read_text()
+                text = path.read_text(encoding="utf-8")
                 new, count, differing = rewrite(text, regex, pins[pin])
                 found += count
                 if differing and write:
-                    path.write_text(new)
+                    path.write_text(new, encoding="utf-8")
                 elif differing:
                     problems.append(
                         f"{path.relative_to(root)}: `{pin}` differs from pins.json ({pins[pin]}); run tools/ci/pins.py sync"
@@ -168,7 +184,7 @@ def run(root, pins, write):
     for pin, script in READ_BY.items():
         if pin not in pins:
             problems.append(f"pins.json has no `{pin}`")
-        elif not (root / script).is_file() or pin not in (root / script).read_text():
+        elif not (root / script).is_file() or pin not in (root / script).read_text(encoding="utf-8"):
             problems.append(
                 f"{script} does not read `{pin}`: fix READ_BY in tools/ci/pins.py"
             )

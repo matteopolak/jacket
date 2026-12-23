@@ -21,7 +21,7 @@ class PlatformModulesTest(unittest.TestCase):
         }.items():
             path = root / "stdlib" / folder
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text)
+            path.write_text(text, encoding="utf-8")
         self.old = (platform_modules.ROOT, platform_modules.STDLIB)
         platform_modules.ROOT, platform_modules.STDLIB = root, root / "stdlib"
 

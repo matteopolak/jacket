@@ -2,7 +2,7 @@
 """Install a tool at the version .github/pins.json pins, verifying what it downloads.
 
     install_pinned.py just | nextest | llvm-cov | cargo-mutants | cargo-machete | cargo-deny   prebuilt tool into $CARGO_HOME/bin
-    install_pinned.py rust [--component NAME]... [--target TRIPLE]...
+    install_pinned.py rust [--nightly [--activate]] [--component NAME]... [--target TRIPLE]...
     install_pinned.py llvm-release ARCHIVE   ({version} in ARCHIVE is the pinned LLVM version)
 
 The prebuilt tools are downloaded, compared with the SHA-256 in pins.json for this platform and only then
@@ -10,7 +10,9 @@ unpacked into `${CARGO_HOME:-~/.cargo}/bin`, which is on PATH wherever rustup is
 pinned checksum fails with the `cargo install --locked` command to use instead.
 
 `rust` installs the channel rust-toolchain.toml names (minimal profile) from this checkout, so the
-channel is written in one place.
+channel is written in one place. `--nightly` installs the pinned `rust_nightly` of pins.json instead, for
+the jobs that need one (Miri, cargo-fuzz, the sanitizers and the nightly rustfmt); `--activate` also appends
+RUSTUP_TOOLCHAIN to $GITHUB_ENV so the later steps' `cargo` is that nightly.
 
 `llvm-release` downloads the official LLVM release archive ARCHIVE (kept in $RUNNER_TEMP/llvm-download,
 retried; nothing caches it between runs), unpacks it into $RUNNER_TEMP/llvm and appends the llvm-sys prefix
@@ -29,6 +31,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from ci import pins
 from toolkit.download import fetch, fetch_to
 from toolkit.hashing import sha256_bytes
@@ -165,7 +168,9 @@ def extract(
     members: tuple[str, ...] | None = None,
 ) -> None:
     """Unpack `tar` into `dest`, dropping `strip` leading path components of every member (symbolic links stay as they are).
-    With `members`, only the entries of those names are unpacked."""
+    With `members`, only the entries of those names are unpacked. A folder gets the system's own access, not the mode
+    the archive gives it: Python makes a folder with a mode as 0o700 first, which on Windows cuts it off from the
+    access granted on its parent, so a sandboxed program could not read it."""
     for member in tar:
         parts = Path(member.name).parts[strip:]
         if not parts or (members is not None and Path(*parts).as_posix() not in members):
@@ -173,6 +178,8 @@ def extract(
         member.name = Path(*parts).as_posix()
         if member.islnk():  # a hard link names another member of the archive
             member.linkname = Path(*Path(member.linkname).parts[strip:]).as_posix()
+        if member.isdir() and hasattr(tarfile, "tar_filter"):
+            member.mode = None
         tar.extract(
             member,
             dest,
@@ -182,15 +189,17 @@ def extract(
 
 def rust_channel(root: Path) -> str:
     match = re.search(
-        r'^channel *= *"(.*)"', (root / "rust-toolchain.toml").read_text(), re.M
+        r'^channel *= *"(.*)"', (root / "rust-toolchain.toml").read_text(encoding="utf-8"), re.M
     )
     if not match:
         sys.exit("no channel in rust-toolchain.toml")
     return match.group(1)
 
 
-def install_rust(root: Path, components: list[str], targets: list[str]) -> None:
-    channel = rust_channel(root)
+def install_rust(
+    root: Path, components: list[str], targets: list[str], channel: str | None = None
+) -> None:
+    channel = channel or rust_channel(root)
     command = ["rustup", "toolchain", "install", channel, "--profile", "minimal"]
     for component in components:
         command += ["--component", component]
@@ -223,14 +232,14 @@ def install_llvm_release(manifest: dict, archive: str) -> None:
     )
     print(
         subprocess.run(
-            [str(config), "--version"], check=True, capture_output=True, text=True
+            [str(config), "--version"], check=True, capture_output=True, text=True, encoding="utf-8"
         ).stdout.strip()
     )
     libs = subprocess.run(
         [str(config), "--link-static", "--system-libs"],
         check=True,
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8",
     )
     print("system libraries:", libs.stdout.strip())
 
@@ -245,13 +254,21 @@ def main(argv: list[str] | None = None) -> int:
     rust = sub.add_parser("rust")
     rust.add_argument("--component", action="append", default=[], metavar="NAME")
     rust.add_argument("--target", action="append", default=[], metavar="TRIPLE")
+    rust.add_argument("--nightly", action="store_true")
+    rust.add_argument("--activate", action="store_true")
     sub.add_parser("llvm-release").add_argument("archive")
     args = parser.parse_args(argv)
     manifest = pins.load()
     if args.tool in PREBUILT:
         install_prebuilt(args.tool, manifest, cargo_bin())
     elif args.tool == "rust":
-        install_rust(ROOT, args.component, args.target)
+        if args.activate and not args.nightly:
+            parser.error("--activate needs --nightly")
+        channel = manifest["rust_nightly"] if args.nightly else None
+        install_rust(ROOT, args.component, args.target, channel)
+        if args.activate:
+            with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+                env_file.write(f"RUSTUP_TOOLCHAIN={channel}\n")
     else:
         install_llvm_release(manifest, args.archive)
     return 0

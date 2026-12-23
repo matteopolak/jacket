@@ -52,7 +52,7 @@ class Rows(HTMLParser):
 
 bmp = root / "bmpsuite" / "bmpsuite-2.8"
 parser = Rows()
-parser.feed((bmp / "html/bmpsuite.html").read_text())
+parser.feed((bmp / "html/bmpsuite.html").read_text(encoding="utf-8"))
 refs = {
     row[0]["text"].strip(): row[2]["images"] for row in parser.rows if len(row) >= 3
 }
@@ -144,7 +144,7 @@ for path in sorted(pnm.rglob("*")):
         }
     )
     counts[cases[-1]["group"]] += 1
-(root / "decode-cases.json").write_text(json.dumps(cases, indent=2) + "\n")
+(root / "decode-cases.json").write_text(json.dumps(cases, indent=2) + "\n", encoding="utf-8")
 (root / "decode_cases.jai").write_text(
     "File_Case :: struct { name: string; required: s32; width: s32; height: s32; delta: s32; }\nCASES :: File_Case.[\n"
     + "".join(
@@ -156,7 +156,7 @@ for path in sorted(pnm.rglob("*")):
             for c in cases
         )
     )
-    + "];\n"
+    + "];\n", encoding="utf-8"
 )
 print("Full decoder corpora", len(cases), dict(counts))
 print(

@@ -2,6 +2,10 @@
 """Verify canonical Windows clock SDK ABI/import links; never claim target execution."""
 import json
 import re
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks.dev_common import ROOT, labeled_runner, sha256_file, output_dir
 from developer_checks.build_developer_bindings import llvm_prefix, mingw_prefix
 
@@ -30,7 +34,7 @@ def main():
     evidence["fixture_sha256"] = sha256_file(fixture)
     evidence["sdk_header_sha256"] = {name: sha256_file((sdk / "x86_64-w64-mingw32/include" / name))
                                       for name in ["windows.h", "profileapi.h", "winnt.h"]}
-    (output_dir("developer-tools-profiler-windows-evidence.json")).write_text(json.dumps(evidence, indent=2) + "\n")
+    (output_dir("developer-tools-profiler-windows-evidence.json")).write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
     print("Windows profiler SDK ABI/import links passed; native timing execution pending")
 
 

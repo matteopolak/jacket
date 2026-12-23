@@ -1,7 +1,7 @@
 name: release
 # Builds jacket, jaic, jailsp, jailint and jaifmt for macOS (Apple silicon and Intel), Linux (x86-64 and arm64) and
 # Windows (x86-64 and arm64), optimized with PGO (except macOS Intel and Windows arm64) and BOLT on Linux x86-64
-# (tools/dev/build_pgo.py, docs/maintainers/tools/releases.md). The Linux x86-64 build includes TPDE (`-backend tpde`).
+# (tools/dev/build_pgo.py, docs/maintainers/tools/releases.md).
 # A `v*` tag push builds and publishes the matching compiler version. Manual runs from the default
 # branch also require a tag matching that workflow revision's Cargo version. Historical releases
 # are rebuilt by dispatching each historical workflow from its own tag, preserving its toolchain
@@ -33,8 +33,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 env:
-  # tools/ holds the folders the Python scripts import from (`from toolkit.repo import ROOT`).
-  PYTHONPATH: ${{ github.workspace }}/tools
   # A warning in our own crates fails the build on every target (Cargo's `build.warnings`); dependencies' warnings stay capped.
   CARGO_BUILD_WARNINGS: deny
   CARGO_INCREMENTAL: '0'
@@ -98,9 +96,18 @@ jobs:
           # Fail before the builds rather than after them.
           [ "$EDITOR_VALID" = true ] || { echo "editor_version must be x.y.z, got $EDITOR_VERSION" >&2; exit 1; }
 
+  # The browser compiler `jacket doc` copies into a site, built once: every archive holds it as
+  # `playground/`.
+  playground:
+    needs: validate-release
+    if: github.event_name != 'push' || !github.event.forced
+    uses: ./.github/workflows/playground-asset.yml
+    with:
+      ref: ${{ inputs.tag || github.ref }}
+
   build:
     name: ${{ matrix.name }}
-    needs: validate-release
+    needs: [validate-release, playground]
     if: github.event_name != 'push' || !github.event.forced
     strategy:
       fail-fast: false
@@ -117,13 +124,11 @@ jobs:
             llvm: conda-forge
             pgo: false
           # Ubuntu LTS runners: what the build links asks for that system's glibc at most
-          # (tools/ci/check_glibc_floor.py). x86-64 builds on 24.04 (glibc 2.39) because TPDE
-          # needs a C++ library with <format>; arm64 builds on 22.04 (glibc 2.35).
+          # (tools/ci/check_glibc_floor.py). Both build on 22.04 (glibc 2.35).
           - name: linux-x64
-            runner: ubuntu-24.04
+            runner: ubuntu-22.04
             llvm: LLVM-{version}-Linux-X64.tar.xz
             bolt: true
-            tpde: true
           # No BOLT: Ubuntu's arm64 linker adds Cortex-A53 erratum 843419 veneers, which llvm-bolt
           # refuses to keep; dropping them would break the binary on Cortex-A53 (Raspberry Pi 3).
           - name: linux-arm64
@@ -139,144 +144,16 @@ jobs:
             llvm: clang+llvm-{version}-aarch64-pc-windows-msvc.tar.xz
             rust_target: aarch64-pc-windows-msvc
             cpu: arm64
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ inputs.tag || github.ref }}
-      # llvm-tools: the llvm-profdata that matches rustc's LLVM, to merge the PGO profiles.
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with: {python-version: '3.14'}
-      - name: Install the pinned toolchain
-        run: python3 tools/ci/install_pinned.py rust --component llvm-tools
-      - name: Validate dependency ages before building
-        # Read-only GitHub API access for the commit dates of pinned git dependencies.
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python3 tools/ci/check_dependency_age.py
-      # Downloaded from the LLVM release each run: the archives are 0.8-2 GB, and cached copies would fill the repository's cache budget for no saving.
-      - name: Install the official LLVM release (static libraries)
-        if: matrix.llvm != '' && matrix.llvm != 'conda-forge'
-        env:
-          ARCHIVE: ${{ matrix.llvm }}
-        run: python3 tools/ci/install_pinned.py llvm-release "$ARCHIVE"
-      # The official macOS LLVM names Homebrew's static zstd (/opt/homebrew/lib/libzstd.a) in its
-      # system libraries; linking the archive leaves no runtime dependency on Homebrew.
-      # Its static libraries are LTO bitcode that Xcode's ld cannot read, so link with the
-      # release's own clang and lld (which run that LTO) against the Xcode SDK. The release also
-      # ships its own libc++ (static, and a dylib found through @rpath); removing it makes `-lc++`
-      # link the system's /usr/lib/libc++.1.dylib from the SDK.
-      - name: Install static zstd and link with LLVM's lld (macOS arm64)
-        if: runner.os == 'macOS' && matrix.llvm != 'conda-forge'
-        run: bash tools/ci/macos_static_zstd.sh
-      # conda-forge's LLVM for osx-64 (static libraries of ordinary objects, which Xcode's ld
-      # links) with its static zstd and libc++; the script deletes the environment's dylibs, so
-      # `-lz -lxml2 -liconv` link the system's and `-lzstd -lc++` the archives. The static libc++ needs the system's libc++abi. Nothing points into the
-      # runner's temp directory afterwards (the smoke test's otool check).
-      - name: Install conda-forge's static LLVM (macOS x64)
-        if: matrix.llvm == 'conda-forge'
-        run: |
-          tools/ci/install_ci_llvm_macos.sh --static
-          echo "CARGO_TARGET_X86_64_APPLE_DARWIN_RUSTFLAGS=-C link-arg=-lc++abi" >> "$GITHUB_ENV"
-      # The Windows release's llvm-config names static libraries the archive lacks (libxml2,
-      # and zstd by an absolute build-machine path llvm-sys cannot parse); prepare.sh supplies
-      # them and an llvm-config front (docs/maintainers/tools/llvm-setup.md). The release is built against
-      # the static C runtime (/MT), so jaic must be too, or it crashes at run time.
-      # The release's clang (on PATH) is the smoke test's linker driver.
-      - name: Prepare LLVM and use the static CRT (Windows)
-        if: runner.os == 'Windows'
-        run: |
-          llvm="$(cygpath -u "$RUNNER_TEMP")/llvm"
-          bash tools/ci/windows-llvm/prepare.sh "$llvm"
-          # An explicit target keeps the flag off build scripts and proc macros.
-          target="${{ matrix.rust_target }}"
-          echo "CARGO_BUILD_TARGET=$target" >> "$GITHUB_ENV"
-          echo "CARGO_TARGET_$(echo "$target" | tr 'a-z-' 'A-Z_')_RUSTFLAGS=-C target-feature=+crt-static" >> "$GITHUB_ENV"
-          cygpath -w "$llvm/bin" >> "$GITHUB_PATH"
-      # The PGO training sweep runs native programs, which load the crash runtime's DLL.
-      - uses: ./.github/actions/windows-provider
-        if: runner.os == 'Windows'
-        with:
-          cpu: ${{ matrix.cpu }}
-          triple: ${{ matrix.rust_target }}
-      - name: Install static zlib and zstd (Linux)
-        if: runner.os == 'Linux'
-        # X11 and GL: Window_Creation, which the smoke test's WebGPU triangle links.
-        timeout-minutes: 15
-        run: |
-          bash tools/ci/apt_install.sh zlib1g-dev libzstd-dev libxml2-dev libx11-dev libgl-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libwayland-dev libxkbcommon-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxinerama-dev libxss-dev libxtst-dev libdrm-dev libgbm-dev libegl-dev libudev-dev libusb-1.0-0-dev libdecor-0-dev patchelf
-      # `-backend tpde` (docs/maintainers/native/tpde-backend.md): the Linux x86-64 archive builds TPDE into jaic.
-      # crates/tpde-sys needs cmake and the clang and clang++ of the LLVM that is linked,
-      # which is the release archive above (its bin/ is what `llvm-config --bindir` names), so
-      # only cmake is installed here. Nothing is cached: the release builds from a clean runner.
-      - name: Install cmake and check the release's clang (TPDE)
-        if: matrix.tpde
-        timeout-minutes: 15
-        run: |
-          bash tools/ci/apt_install.sh cmake
-          cmake --version
-          "$RUNNER_TEMP/llvm/bin/clang++" --version
-      # Instrumented build, training run over this repository's tests and examples, then the
-      # profile-guided build into target/pgo/dist. On Linux x86-64 the result is also rewritten by
-      # the llvm-bolt that ships in the official LLVM release (elsewhere: PGO only).
-      - name: Build (PGO, and BOLT on Linux x86-64)
-        id: build
-        run: |
-          llvm=none
-          if [ -n "${{ matrix.llvm }}" ]; then llvm=lazy; fi
-          flags=()
-          if [ "${{ matrix.bolt }}" = true ]; then flags=(--bolt --llvm-bin "$RUNNER_TEMP/llvm/bin"); fi
-          if [ "${{ matrix.pgo }}" = false ]; then flags=(--no-pgo); fi
-          if [ "${{ matrix.tpde }}" = true ]; then flags+=(--tpde); fi
-          python3 tools/dev/build_pgo.py --llvm "$llvm" --jobs 4 "${flags[@]}"
-      - name: Retain PGO training evidence
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: pgo-training-${{ matrix.name }}-logs
-          path: target/pgo/training/**
-          if-no-files-found: ignore
-          retention-days: 7
-      # The static LLVM links into the code generation library, not into jaic.
-      - name: Show the failing link
-        if: failure() && steps.build.outcome == 'failure' && matrix.llvm != ''
-        run: cargo rustc --release --locked -p jaic-backend --no-default-features --features static -- -C link-args=-v 2>&1 | tail -60
-      - name: Package
-        env:
-          NAME: ${{ matrix.name }}
-        run: bash tools/ci/package_release.sh
-      - name: Smoke test the packaged compiler outside the checkout
-        env:
-          NAME: ${{ matrix.name }}
-          LLVM: ${{ matrix.llvm }}
-        run: bash tools/ci/smoke_packaged_compiler.sh
-      # The archive's jaic compiles and runs hello with `-backend tpde` (Linux x86-64).
-      - name: Smoke test -backend tpde with the packaged compiler
-        if: matrix.tpde
-        run: python3 tools/ci/release_smoke.py tpde --require --bin "$PWD/$PACKAGE_DIR"
-      # What a user does first, on the archive that is about to be published: `jacket new`,
-      # `build`, `run` and a language-server hover (the post-release smoke test's project check),
-      # then that `-check` and `-interp` never open the code generation library and a build does
-      # (docs/maintainers/compiler/lazy-backend.md). Catches a tool or library the archive lacks before the
-      # release exists.
-      - name: Smoke test a new project with the packaged tools
-        shell: bash
-        run: python3 tools/ci/release_smoke.py project --bin "$PWD/$PACKAGE_DIR"
-      # generate_bindings on a C header and on the C++ class of issue 26, with the packaged tools
-      # outside the checkout: a helper library the archive lacks fails here.
-      - name: Smoke test Bindings_Generator with the packaged tools
-        shell: bash
-        run: python3 tools/ci/release_smoke.py bindings --bin "$PWD/$PACKAGE_DIR"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ matrix.name }}
-          path: ${{ env.ARCHIVE }}
-          if-no-files-found: error
+    uses: ./.github/workflows/release-leg.yml
+    with:
+      name: ${{ matrix.name }}
+      runner: ${{ matrix.runner }}
+      llvm: ${{ matrix.llvm }}
+      pgo: ${{ format('{0}', matrix.pgo) != 'false' }}
+      bolt: ${{ matrix.bolt == true }}
+      rust_target: ${{ matrix.rust_target || '' }}
+      cpu: ${{ matrix.cpu || '' }}
+      ref: ${{ inputs.tag || github.ref }}
 
   # The VS Code extension can have an editor-only version while pinning the compiler release's
   # archive checksums (docs/editors/vscode-extension.md).
@@ -292,8 +169,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: {node-version: '24'}
+      - uses: ./.github/actions/setup-node
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: '{linux-*,macos-*,windows-*}'
@@ -365,6 +241,7 @@ jobs:
         run: |
           tag="$TAG"
           python3 tools/release.py notes "$tag" > notes.md
+          python3 tools/ci/check_metal_same.py dist/jacket-{linux,macos,windows}-*
           python3 tools/ci/toolchain_manifest.py --version "$tag" --archives dist --out dist/toolchain-manifest.json
           (cd dist && sha256sum -- * > SHA256SUMS)
           echo "TAG=$tag" >> "$GITHUB_ENV"
@@ -429,8 +306,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: {node-version: '24'}
+      - uses: ./.github/actions/setup-node
       - name: Validate dependency ages before installing
         run: node scripts/check-dependency-age.ts
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -568,7 +444,8 @@ jobs:
   # plugin managers need a repository whose root is the plugin. The mirror's main branch is
   # replaced by the plugin's files with its version and the release's toolchain manifest stamped in, and
   # tagged vX.Y.Z. It pushes only when the NVIM_MIRROR_DEPLOY_KEY secret (a write-enabled
-  # deploy key of that repository) is set; see docs/maintainers/changing/editors/neovim-plugin.md#publishing.
+  # deploy key of that repository) is set. Existing tags never move: an identical rerun is fine, and different
+  # content under a tag fails and needs a new `editor_version`.
   neovim:
     needs: [release-meta, build, publish, vscode]
     if: >-

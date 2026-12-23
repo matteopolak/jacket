@@ -16,7 +16,7 @@ from developer_checks.dev_common import sha256_file
 
 
 def output(command):
-    return subprocess.check_output([str(item) for item in command], text=True)
+    return subprocess.check_output([str(item) for item in command], text=True, encoding="utf-8")
 
 
 def dependencies(image):
@@ -78,7 +78,7 @@ def conda_notices(root, source):
     for metadata_path in sorted(metadata_root.glob("*.json")):
         if sdk_metadata_sidecar(metadata_path):
             continue
-        metadata = json.loads(metadata_path.read_text())
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
         files = set(metadata.get("files", []))
         files.update(
             p["_path"] for p in metadata.get("paths_data", {}).get("paths", [])
@@ -101,11 +101,11 @@ def conda_notices(root, source):
         raise RuntimeError("Conda package cache must be an absolute provenance path")
     cache = cache.resolve(strict=True)
     index_path = cache / "info/index.json"
-    index = json.loads(index_path.read_text())
+    index = json.loads(index_path.read_text(encoding="utf-8"))
     if any(index.get(key) != value for key, value in identity.items()):
         raise RuntimeError("Conda cache identity differs from installed package")
     paths_path = cache / "info/paths.json"
-    paths = json.loads(paths_path.read_text())
+    paths = json.loads(paths_path.read_text(encoding="utf-8"))
     if relative not in {p["_path"] for p in paths["paths"]}:
         raise RuntimeError("Conda cache does not own the installed runtime image")
     licenses = cache / "info/licenses"
@@ -239,7 +239,7 @@ def stage_macos_sdk(prefix, destination, names):
         shutil.copy2(source, target)
         target.chmod(target.stat().st_mode | 0o200)
     manifest_path = destination / "runtime-sdk.json"
-    manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
     for name, image_links in links.items():
         target = destination / name
         command = ["install_name_tool", "-id", "@rpath/" + name]
@@ -257,7 +257,7 @@ def stage_macos_sdk(prefix, destination, names):
             "staged_dependencies": dependencies(target),
             "notices": notices[name],
         }
-    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return set(sources)
 
 

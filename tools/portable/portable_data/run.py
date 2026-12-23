@@ -10,6 +10,7 @@ import argparse
 import os
 import subprocess
 import sys
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 from toolkit.process import run as toolkit_run
 from toolkit.repo import ROOT
@@ -114,7 +115,7 @@ wasm_test(resource_test, "resource-directory")
 for mode in ("O0", "O2"):
     binary = output / f"manifest-{mode}"
     run(compiler, f"-{mode}", "stdlib/Windows_Resources/tests/manifest.jai", "-exe", binary)
-    with (output / f"manifests-{mode}.xml").open("w") as stream:
+    with (output / f"manifests-{mode}.xml").open("w", encoding="utf-8") as stream:
         subprocess.run([str(binary)], cwd=ROOT, env=env, stdout=stream, check=True)
 wasm_test("stdlib/Windows_Resources/tests/manifest.jai", "manifest")
 run(sys.executable, "tools/portable/portable_data/sdk_resources.py", output)

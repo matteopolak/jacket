@@ -11,7 +11,7 @@ and reports a newer stable release when there is one. Only releases at least 14 
 A newer major version is reported as such. Pre-releases and drafts are ignored. Only the newest 100
 releases of a repository are read.
 
-Usage (from the repository root, with `tools/` on `PYTHONPATH`):
+Usage (from the repository root):
 
     python3 tools/ci/check_action_pins.py             # policy and updates
     python3 tools/ci/check_action_pins.py --policy    # policy only; what CI runs
@@ -23,16 +23,67 @@ updates are written.
 
 Set `GITHUB_TOKEN` or `GH_TOKEN` to raise GitHub's rate limit (60 requests an hour without one).
 API answers are cached in `target/action-pins-cache.json` for six hours; `--refresh` ignores the cache.
+
+Every GitHub Action is pinned by commit SHA with a version comment, and `tools/ci/check_action_pins.py` keeps them current. Dependabot is not used.
+
+```text
+uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+```
+## Checking the pins
+
+```text
+python3 tools/ci/check_action_pins.py
+```
+It reads every `uses:` in `.github/workflows/*.yml` and `.github/actions/*/action.yml` (local `./` uses are skipped) and asks the GitHub API about each repository. A pin fails when:
+
+- it is not a 40-character SHA, or has no `# vX.Y.Z` comment;
+- the SHA is not the commit the commented tag points to (annotated tags are followed);
+- the release is younger than 14 days, the same rule as cargo dependencies.
+
+It also lists pins with a newer stable release that is at least 14 days old, and marks a new major version. Pre-releases and drafts are ignored.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | up to date |
+| 1 | a pin breaks the rules above |
+| 2 | updates are available; nothing is wrong |
+| 3 | GitHub could not be reached or answered unexpectedly |
+
+`--policy` checks only the rules (what CI runs); `--refresh` ignores cached answers.
+
+`--verified-on REF` (repeatable) is for a clone that cannot reach GitHub for another repository: a repository whose lookup fails passes, with a note, when every one of its pins (action, SHA and tag) is already in `REF`'s workflows and actions, where CI checked it. A new or changed pin still needs GitHub.
+
+## Updating the pins
+
+```text
+python3 tools/ci/check_action_pins.py --update
+```
+This rewrites the SHA and comment of each outdated pin, in every file where the action appears, to the newest release at least 14 days old. A new major version is applied too, so read the diff. Commit it as `ci: update pinned actions`.
+
+## Pre-push hook and CI
+
+`.githooks/pre-push` runs the check. Rule breaks and lookup failures block the push; available updates are printed and do not. Skip it with `git push --no-verify` or `JAI_HOOK_SKIP=actions`. CI runs `--policy` in the `checks` job, so a bad pin cannot land.
+
+## Token, cache and limits
+
+- `GITHUB_TOKEN` or `GH_TOKEN` raises the API limit from 60 requests an hour; set one if the check reports a rate limit.
+- Answers are cached for six hours in the main checkout's `target/action-pins-cache.json`, shared by every worktree so new worktrees stay under the anonymous rate limit.
+- Only each repository's newest 100 releases are read.
+
+The 14-day constant is shared with `check_dependency_age.py` in `tools/toolkit/age_policy.py`, which also holds the answer cache. Tests: `tools/ci/test_check_action_pins.py` (recorded answers, no network).
 """
 
 import argparse
 import re
+import subprocess
 import sys
-import urllib.error
 import urllib.parse
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import shared_output_dir
 from toolkit.age_policy import MIN_AGE, load_cache, parse_time, recent, save_cache
 from toolkit import github
@@ -214,14 +265,37 @@ def check_repo(api, repo, pins, now, policy_only=False):
     return errors, updates
 
 
-def check(api, pins, now, policy_only=False):
-    """`(errors, updates)` over every pin."""
+def verified_pins(root, refs):
+    """`(action, sha, tag)` of every pin in the workflows and actions of `refs`; a ref this clone lacks has none."""
+
+    def git(*args):
+        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, encoding="utf-8")
+
+    found = set()
+    for ref in refs:
+        listed = git("ls-tree", "-r", "--name-only", ref, "--", ".github/workflows", ".github/actions")
+        for name in listed.stdout.splitlines():
+            if name.endswith((".yml", ".yaml")):
+                pins, _ = find_pins(name, git("show", f"{ref}:{name}").stdout)
+                found.update((p.action, p.sha, p.tag) for p in pins)
+    return found
+
+
+def check(api, pins, now, policy_only=False, verified=frozenset()):
+    """`(errors, updates)` over every pin. A repository GitHub cannot answer for passes only when all its
+    pins are in `verified` (`verified_pins`); otherwise the `LookupFailed` is raised."""
     by_repo = {}
     for pin in pins:
         by_repo.setdefault(pin.repo, []).append(pin)
     errors, updates = [], []
     for repo, group in sorted(by_repo.items()):
-        found = check_repo(api, repo, group, now, policy_only)
+        try:
+            found = check_repo(api, repo, group, now, policy_only)
+        except LookupFailed as error:
+            if not all((p.action, p.sha, p.tag) in verified for p in group):
+                raise
+            print(f"check_action_pins: {repo} not looked up ({error}); its pins are already verified", file=sys.stderr)
+            continue
         errors += found[0]
         updates += found[1]
     return errors, updates
@@ -266,6 +340,13 @@ def main(argv=None):
         "--refresh", action="store_true", help="ignore cached API answers"
     )
     parser.add_argument(
+        "--verified-on",
+        action="append",
+        default=[],
+        metavar="REF",
+        help="when GitHub cannot be reached, accept the pins REF already holds (repeatable; the pre-push hook)",
+    )
+    parser.add_argument(
         "--cache",
         default=shared_output_dir("action-pins-cache.json"),
         help="API answer cache, shared by every worktree (default: the main checkout's target/action-pins-cache.json)",
@@ -274,7 +355,7 @@ def main(argv=None):
     if args.policy and args.update:
         parser.error("--update needs the release lookups that --policy skips")
     now = datetime.now(timezone.utc)
-    files = {path: path.read_text() for path in pin_files()}
+    files = {path: path.read_text(encoding="utf-8") for path in pin_files()}
     pins, errors = [], []
     for path, text in files.items():
         found = find_pins(path.relative_to(ROOT).as_posix(), text)
@@ -282,7 +363,7 @@ def main(argv=None):
         errors += found[1]
     api = GitHub(args.cache, now, args.refresh)
     try:
-        more, updates = check(api, pins, now, args.policy)
+        more, updates = check(api, pins, now, args.policy, verified_pins(ROOT, args.verified_on))
     except LookupFailed as error:
         print(
             f"check_action_pins: {error}\nFix the network or skip the pre-push check with JAI_HOOK_SKIP=actions.",
@@ -300,7 +381,7 @@ def main(argv=None):
         for path, text in files.items():
             new, changed = rewrite(text, updates)
             if changed:
-                path.write_text(new)
+                path.write_text(new, encoding="utf-8")
                 print(
                     f"updated {changed} pin(s) in {path.relative_to(ROOT).as_posix()}"
                 )
@@ -311,7 +392,7 @@ def main(argv=None):
         print(f"update available: {describe(update)}")
     if updates:
         print(
-            "Apply with: PYTHONPATH=tools python3 tools/ci/check_action_pins.py --update"
+            "Apply with: python3 tools/ci/check_action_pins.py --update"
         )
         return UPDATES
     print(f"Action pins passed ({len(pins)} pins)")

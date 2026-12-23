@@ -11,9 +11,9 @@ class Mentions(unittest.TestCase):
         self.addCleanup(scratch.cleanup)
         self.root = Path(scratch.name)
         (self.root / "tools").mkdir()
-        (self.root / "tools/real.py").write_text("")
+        (self.root / "tools/real.py").write_text("", encoding="utf-8")
         (self.root / "docs").mkdir()
-        (self.root / "docs/a.md").write_text("")
+        (self.root / "docs/a.md").write_text("", encoding="utf-8")
 
     def check(self, text, **kw):
         return paths.check_text("x", text, root=self.root, **kw)
@@ -67,10 +67,10 @@ class Symbols(unittest.TestCase):
         self.root = Path(scratch.name)
         src = self.root / "crates/my-crate/src"
         (src / "inner").mkdir(parents=True)
-        (self.root / "crates/my-crate/Cargo.toml").write_text("")
-        (src / "lib.rs").write_text("pub mod inner;\npub use inner::Reexported;\npub const LIMIT: u32 = 1;\n")
-        (src / "inner.rs").write_text("mod deep;\npub struct Thing;\nimpl Thing { pub fn method(&self) {} }\n")
-        (src / "inner/deep.rs").write_text("pub fn found() {}\n")
+        (self.root / "crates/my-crate/Cargo.toml").write_text("", encoding="utf-8")
+        (src / "lib.rs").write_text("pub mod inner;\npub use inner::Reexported;\npub const LIMIT: u32 = 1;\n", encoding="utf-8")
+        (src / "inner.rs").write_text("mod deep;\npub struct Thing;\nimpl Thing { pub fn method(&self) {} }\n", encoding="utf-8")
+        (src / "inner/deep.rs").write_text("pub fn found() {}\n", encoding="utf-8")
         self.crates = paths.crate_roots(self.root)
 
     def check(self, text):
@@ -101,11 +101,11 @@ class Index(unittest.TestCase):
         with tempfile.TemporaryDirectory() as scratch:
             docs = Path(scratch) / "docs"
             (docs / "sub").mkdir(parents=True)
-            (docs / "README.md").write_text("[sub](sub/) [a](a.md)")
-            (docs / "a.md").write_text("")
-            (docs / "sub/README.md").write_text("[b](b.md)")
-            (docs / "sub/b.md").write_text("")
-            (docs / "sub/lost.md").write_text("")
+            (docs / "README.md").write_text("[sub](sub/) [a](a.md)", encoding="utf-8")
+            (docs / "a.md").write_text("", encoding="utf-8")
+            (docs / "sub/README.md").write_text("[b](b.md)", encoding="utf-8")
+            (docs / "sub/b.md").write_text("", encoding="utf-8")
+            (docs / "sub/lost.md").write_text("", encoding="utf-8")
             self.assertEqual(
                 paths.check_index(Path(scratch)),
                 ["docs/sub/lost.md: not listed in docs/README.md (or an index page it links)"],
@@ -118,7 +118,7 @@ class CitedDocs(unittest.TestCase):
         self.addCleanup(scratch.cleanup)
         self.root = Path(scratch.name)
         (self.root / "docs").mkdir()
-        (self.root / "docs/a.md").write_text("")
+        (self.root / "docs/a.md").write_text("", encoding="utf-8")
 
     def test_a_doc_page_cited_from_code_must_exist(self):
         text = "// see docs/a.md and docs/gone.md#top, `docs/{x}.md`, docs/*.md\n"
@@ -128,7 +128,7 @@ class CitedDocs(unittest.TestCase):
         )
 
     def test_a_path_must_match_the_case_of_the_file(self):
-        (self.root / "docs/README.md").write_text("")
+        (self.root / "docs/README.md").write_text("", encoding="utf-8")
         self.assertEqual(
             paths.check_cited_docs("src/x.rs", "docs/README.md", root=self.root), []
         )

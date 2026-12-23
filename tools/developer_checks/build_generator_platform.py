@@ -5,6 +5,9 @@ import argparse
 from pathlib import Path
 import platform
 import subprocess
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.host import exe_name, require_tool
 from developer_checks import build_developer_bindings
 from developer_checks.dev_common import ROOT
@@ -61,7 +64,7 @@ def build(prefix=None, output_dir=None, record_nm=True):
         cwd=ROOT,
     )
     if record_nm:
-        (output / "generator-platform-nm.txt").write_text(str(prefix / "bin/llvm-nm"))
+        (output / "generator-platform-nm.txt").write_text(str(prefix / "bin/llvm-nm"), encoding="utf-8")
     return output / f"libgenerator_platform.{suffix}"
 
 

@@ -18,10 +18,10 @@ class PublicIncludes(unittest.TestCase):
         self.source.parent.mkdir(parents=True)
 
     def inspect(self, include, relative, public=True):
-        self.source.write_text(f'const SOURCE: &str = include_str!("{include}");\n')
+        self.source.write_text(f'const SOURCE: &str = include_str!("{include}");\n', encoding="utf-8")
         target = self.root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text("self-authored inert fixture")
+        target.write_text("self-authored inert fixture", encoding="utf-8")
         files = [self.source, target] if public else [self.source]
         return inspect_includes(self.root, files)
 
@@ -54,7 +54,7 @@ class PublicIncludes(unittest.TestCase):
             self.assertIn("excluded input", errors[0])
 
     def test_include_symlink_cannot_escape_checkout(self):
-        self.source.write_text('include_bytes!("payload");')
+        self.source.write_text('include_bytes!("payload");', encoding="utf-8")
         payload = self.source.parent / "payload"
         payload.symlink_to(Path(__file__).resolve())
         _, errors = inspect_includes(self.root, [self.source, payload])

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The suite built with `-backend direct`: what passes, what fails, and what direct declines.
 
-Usage: PYTHONPATH=tools python3 tools/ci/direct_default.py --jaic PATH --platform PLATFORM [--parts LIST]
+Usage: python3 tools/ci/direct_default.py --jaic PATH --platform PLATFORM [--parts LIST]
        [--summary FILE] [--json FILE]
 
 Every part passes `-backend direct` through its runner's own options; nothing changes jaic's default.
@@ -10,24 +10,23 @@ Parts (`--parts`, comma-separated, default every part the platform has):
 - `stdlib`: the stdlib runtime tests built as native programs (tools/stdlib/stdlib_runtime.py
   --backend direct).
 - `examples`, `corpus`, `regressions`: tools/differential/jaic_sweep.py --native --backend direct.
-- `diff`: tools/differential/jaic_diff.py, `native` against `native-direct`, over the corpus and the
+- `diff`: tools/differential/jaic_diff.py, `native-llvm` against `native-direct`, over the corpus and the
   regressions: the same programs give the same results.
 - `bench`: the gate's workloads (tools/bench/backend_cost.py) built in the tools/bench sandbox with
   `-backend direct`. The upstream projects come from `tools/bench/gate.py --fetch`; a missing one
   is a failure, and a link that lacks a system library counts as compiled.
-- `native`: the whole `jaic-cli` test suite with `JACKET_TEST_BACKEND=direct`, which starts every
+- `native`: the `jaic-cli` test suite, but for the tests that only type-check (`native_tests`), with `JACKET_TEST_BACKEND=direct`, which starts every
   build with `-unoptimized_backend direct`: direct writes the unoptimized builds of tests that name
   no backend, and optimized builds stay with LLVM, as with direct as the default
-  (docs/maintainers/tools/test-harness.md). The report lists the tests that fail.
+  (crates/test-support/src/lib.rs). The report lists the tests that fail.
 - `qemu`: on linux-x64 only, arm64 Linux programs built by direct and run under qemu
   (`cargo test -p jaic-direct --test a64_programs`).
 
-A function direct declines fails its build with `direct does not support WHAT, in 'FUNCTION'`, and
-`(N functions declined in all)` when more than one is. The report counts the declined functions over
-every part and lists them by reason. A build direct refuses as a whole (a target it has no lowering
-for) says `direct does not support WHAT` alone; the report counts the `jaic-cli` tests that failed
-on one, by reason, and those alone do not fail the part. The exit status is 1 when a part fails; the CI job that runs
-this does not block (docs/maintainers/native/direct-backend.md).
+A build that names `-backend direct` and that direct cannot write fails with `direct does not
+support WHAT, in 'FUNCTION'`, and `(N functions declined in all)` when more than one function is.
+The report counts the declined functions over every part and lists them by reason. In the `native`
+part direct is only the default, so what it refuses goes to LLVM there (crates/jaic-direct/src/lib.rs,
+"Fallback"). The exit status is 1 when a part fails, which fails the CI run on every platform.
 """
 
 import argparse
@@ -41,9 +40,38 @@ import sys
 import tempfile
 from pathlib import Path
 
-from toolkit.repo import ROOT, stdlib_env
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+from toolkit.cli import utf8_output
+from toolkit.repo import ROOT, library_reads, stdlib_env
 
 PARTS = ["stdlib", "examples", "corpus", "regressions", "diff", "bench", "native", "qemu"]
+
+# The `jaic-cli` tests that only type-check (`-check`), so that no backend runs in them, and that the
+# `test` job runs on the same commit.
+CHECK_ONLY = (
+    "test(=selectors_take_the_arguments_they_are_sent_with)",
+    "test(/^cache_reports::every_program_sends_the_same_messages_from_a_cache_/)",
+    "test(/^examples::every_example_program_checks_on_/)",
+)
+STDLIB_CHECK = "test(=every_stdlib_module_checks_for_every_target)"
+
+
+def native_tests(platform: str) -> tuple[str, dict]:
+    """The filter and the environment of the `native` part on `platform`.
+
+    Windows keeps the check of the library for its own targets: compile-time code can call Windows,
+    so only a Windows host checks them, and no other job does.
+    """
+    skipped = list(CHECK_ONLY)
+    env = {"JACKET_TEST_BACKEND": "direct"}
+
+    if platform.startswith("windows-"):
+        env["JACKET_STDLIB_TARGETS_OS"] = "windows"
+    else:
+        skipped.append(STDLIB_CHECK)
+
+    return f"not ({' | '.join(skipped)})", env
+
 
 DECLINED = re.compile(r"direct does not support (.+?), in '([^']*)'(?: \((\d+) functions declined in all\))?")
 
@@ -56,25 +84,8 @@ def declines(text: str) -> list[tuple[str, str, int]]:
     return [(what, func, n) for (what, func), n in seen.items()]
 
 
-FAILED_TEST = re.compile(r"^\s*FAIL \[[^\]]*\] \([^)]*\) (\S+ \S+)", re.M)
+FAILED_TEST = re.compile(r"^\s*(?:FAIL|LEAK-FAIL|TIMEOUT|ABORT|SIG[A-Z]+) \[[^\]]*\] \([^)]*\) (\S+ \S+)", re.M)
 SUMMARY = re.compile(r"Summary \[[^\]]*\] (\d+) tests? run: (\d+) passed")
-
-
-REFUSAL = re.compile(r"direct does not support ([^\n]+)")
-FAIL_HEADER = re.compile(r"^\s*FAIL \[[^\]]*\] \([^)]*\) \S+ \S+\s*$", re.M)
-
-
-def refusals(text: str) -> collections.Counter:
-    """How many failing tests of a nextest run `text` failed first on a build direct refuses as a
-    whole (a flag or a target it does not support, not a declined function), by reason."""
-    found = collections.Counter()
-    for block in FAIL_HEADER.split(text)[1:]:
-        for reason in REFUSAL.findall(block):
-            if ", in '" not in reason:
-                # A test that prints the error through `{:?}` ends it with `\n"` and more.
-                found[re.split(r'\\n|"', reason)[0].strip()] += 1
-                break
-    return found
 
 
 def failed_tests(text: str) -> list[str]:
@@ -85,19 +96,13 @@ def failed_tests(text: str) -> list[str]:
     return head + [f"failed: `{name}`" for name in names]
 
 
-def only_refusals(text: str) -> bool:
-    """Whether every test the nextest run `text` failed failed on a build direct refuses as a
-    whole: what direct does not do yet, which the report tallies instead of failing the part."""
-    failed = len(dict.fromkeys(FAILED_TEST.findall(text)))
-    return failed > 0 and sum(refusals(text).values()) == failed
-
-
 def run(command: list[str], env: dict, cwd: Path = ROOT, tail: int | None = 20000) -> tuple[bool, str]:
     """Runs `command`, echoing the last `tail` characters of its output (all of it for None);
     whether it passed and everything it printed."""
+    utf8_output()  # the output holds the box drawing of nextest's reports, which a Windows console codec cannot encode
     print("$", " ".join(map(str, command)), flush=True)
     done = subprocess.run(command, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                          errors="replace")
+                          errors="replace", encoding="utf-8")
     sys.stdout.write(done.stdout if tail is None else done.stdout[-tail:])
     return done.returncode == 0, done.stdout
 
@@ -144,12 +149,15 @@ def bench(jaic: Path, env: dict, scratch: Path) -> tuple[bool, str, list[str]]:
         (work / "out").mkdir(parents=True, exist_ok=True)
         # The third-party libraries a program links, when the run points jaic at them.
         libraries = [Path(p) for p in env.get("JAIC_NATIVE_LIBS", "").split(os.pathsep) if p]
-        sandbox = Sandbox(reads=[jaic.parent, Path(env["JAIC_STDLIB"]), *libraries], writes=[work])
+        # jaic checks that the LLVM it is pointed at is there, and links with it on Windows.
+        if llvm := env.get("LLVM_SYS_231_PREFIX"):
+            libraries.append(Path(llvm))
+        sandbox = Sandbox(reads=[jaic.parent, *library_reads(env["JAIC_STDLIB"]), *libraries], writes=[work])
         box_env = {**sandbox_environment(work / "sandbox"), "JAIC_STDLIB": env["JAIC_STDLIB"]}
         command = [str(jaic), Path(entry).name, "-backend", "direct", "-exe", str(work / "out" / "program"),
                    "-no_color"]
         done = subprocess.run(sandbox.wrap(command), cwd=work / "project" / Path(entry).parent, env=box_env,
-                              capture_output=True, text=True, errors="replace", timeout=3600)
+                              capture_output=True, text=True, errors="replace", timeout=3600, encoding="utf-8")
         out = done.stdout + done.stderr
         text.append(out)
         # A link that fails for a system library the machine lacks still compiled everything.
@@ -178,10 +186,8 @@ def main() -> int:
         parser.error(f"unknown parts: {', '.join(sorted(unknown))}")
     jaic = args.jaic.resolve()
     env = {**os.environ, **stdlib_env()}
-    env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(ROOT / "tools"), env.get("PYTHONPATH")]))
     results = {}
     found = []
-    refused = collections.Counter()
     with tempfile.TemporaryDirectory(prefix="direct-default-") as scratch:
         scratch = Path(scratch)
         for part in parts:
@@ -201,7 +207,7 @@ def main() -> int:
             elif part == "diff":
                 report = scratch / "diff.json"
                 ok, out = run([sys.executable, "-u", "tools/differential/jaic_diff.py", "--jaic", str(jaic),
-                               "--backends", "native,native-direct", "--json", str(report), "corpus",
+                               "--backends", "native-llvm,native-direct", "--json", str(report), "corpus",
                                "regressions"], env)
                 out += report_text(report)
             elif part == "bench":
@@ -209,18 +215,13 @@ def main() -> int:
             elif shutil.which("cargo") is None:
                 ok, out = False, "cargo is needed for the native and qemu parts"
             elif part == "native":
+                filtered, added = native_tests(args.platform)
                 # Only the failing tests get a line, each with its whole output, all of it echoed:
                 # the log says why each one failed on a host no one here can run.
-                ok, out = run(["cargo", "nextest", "run", "--locked", "--no-fail-fast", "--status-level", "fail",
-                               "--final-status-level", "fail", "--failure-output", "immediate", "-p",
-                               "jaic-cli"], {**env, "JACKET_TEST_BACKEND": "direct"}, tail=None)
+                ok, out = run(["cargo", "nextest", "run", "--profile", "ci", "--ignore-default-filter", "-E",
+                               filtered, "--locked", "--failure-output", "immediate", "-p", "jaic-cli"],
+                              {**env, **added}, tail=None)
                 notes = failed_tests(out)
-                refused.update(refusals(out))
-
-                # A refused build is tallied below, by reason; only another failure fails the part.
-                if not ok and only_refusals(out):
-                    ok = True
-                    notes.insert(0, "every failure is a build direct refuses as a whole")
             else:
                 ok, out = run(["cargo", "test", "--locked", "-p", "jaic-direct", "--test", "a64_programs", "--",
                                "--include-ignored"], env)
@@ -241,10 +242,6 @@ def main() -> int:
         for _, what, func, _ in found:
             first.setdefault(what, func)
         lines += [f"| {what} | {n} | `{first[what]}` |" for what, n in by_reason.most_common()]
-    if refused:
-        lines += ["", f"`jaic-cli` tests whose build direct refused as a whole: {sum(refused.values())}.", "",
-                  "| Direct does not support | Tests |", "| --- | ---: |"]
-        lines += [f"| {reason} | {n} |" for reason, n in refused.most_common()]
     for part, r in results.items():
         lines += [f"- {part}: {note}" for note in r["notes"]]
     text = "\n".join(lines) + "\n"
@@ -254,7 +251,7 @@ def main() -> int:
             f.write(text)
     if args.json:
         args.json.write_text(json.dumps({"parts": results, "declined": total,
-                                         "declines": [list(d) for d in found], "refused": dict(refused)},
+                                         "declines": [list(d) for d in found]},
                                         indent=1), encoding="utf-8")
     return 0 if all(r["passed"] for r in results.values()) else 1
 

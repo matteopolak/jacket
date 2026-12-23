@@ -8,7 +8,7 @@ import unittest
 
 class WasmArguments(unittest.TestCase):
     def test_custom_case_arguments_are_forwarded(self):
-        tree = ast.parse((Path(__file__).parent / "portable_data/run.py").read_text())
+        tree = ast.parse((Path(__file__).parent / "portable_data/run.py").read_text(encoding="utf-8"))
         function = next(
             n
             for n in tree.body

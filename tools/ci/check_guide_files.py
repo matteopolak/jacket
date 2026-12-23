@@ -5,12 +5,15 @@ A chapter `docs/book/<name>.md` shows files of the projects under `docs/examples
 first line is a comment naming a file (`// slugs/module.jai`) must be the file, or a run of its consecutive
 lines (a chapter may show a file in pieces); blank lines and trailing spaces do not count.
 
-    PYTHONPATH=tools python3 tools/ci/check_guide_files.py
+    python3 tools/ci/check_guide_files.py
 """
 
 import re
 import sys
 
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 FENCE = re.compile(r"^```jai\b[^\n]*\n(.*?)^```", re.M | re.S)
@@ -43,7 +46,7 @@ def problems(name, text, example_root):
         files = sorted(example_root.glob(f"**/{path}"))
         if not files:
             errors.append(f"{where}: names {path}, which is not under docs/examples/{name}/")
-        elif not any(contains_run(significant(f.read_text()), significant(body)) for f in files):
+        elif not any(contains_run(significant(f.read_text(encoding="utf-8")), significant(body)) for f in files):
             errors.append(f"{where}: is not a run of lines of docs/examples/{name}/**/{path}")
     return errors
 
@@ -53,7 +56,7 @@ def main():
     for chapter in sorted((ROOT / "docs/book").glob("*.md")):
         root = ROOT / "docs/examples" / chapter.stem
         if root.is_dir():
-            errors += problems(chapter.stem, chapter.read_text(), root)
+            errors += problems(chapter.stem, chapter.read_text(encoding="utf-8"), root)
     for e in errors:
         print(e, file=sys.stderr)
     return 1 if errors else 0

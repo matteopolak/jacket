@@ -14,7 +14,7 @@ def run(files: dict[str, str], baseline=()):
         for rel, text in files.items():
             path = Path(tmp) / rel
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text)
+            path.write_text(text, encoding="utf-8")
         return c.problems(sorted(files), list(baseline), KEYS, Path(tmp))
 
 

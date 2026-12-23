@@ -111,7 +111,7 @@ for item in inventory["files"]:
                 "height": 0,
             }
         )
-(root / "ico-cases.json").write_text(json.dumps(cases, indent=2) + "\n")
+(root / "ico-cases.json").write_text(json.dumps(cases, indent=2) + "\n", encoding="utf-8")
 (root / "ico_cases.jai").write_text(
     "File_Case :: struct { name: string; file: string; entry: int; required: s32; width: s32; height: s32; }\nCASES :: File_Case.[\n"
     + "".join(
@@ -125,7 +125,7 @@ for item in inventory["files"]:
             for c in cases
         )
     )
-    + "];\n"
+    + "];\n", encoding="utf-8"
 )
 print(
     "Complete pinned Pillow ICO corpus",

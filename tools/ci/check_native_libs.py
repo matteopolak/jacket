@@ -3,9 +3,9 @@
 
     python3 tools/ci/check_native_libs.py --stdlib stdlib --platform linux-x64 [--native DIR]
 
-Scans `stdlib/` (not `tests/`) for `#library`, `#system_library`, `#foreign_library` and `#foreign_system_library`
+Scans `stdlib/` (not `tests/`) and the `bindings/any/` beside it for `#library`, `#system_library`, `#foreign_library` and `#foreign_system_library`
 names and looks each up in tools/bindings/sources.json or in the `@native(<kind>)` note on the line that binds it
-(docs/maintainers/tools/native-libs.md, tools/native_libs/provided_libs.py):
+(tools/native_libs/build_native_libs.py, tools/native_libs/provided_libs.py):
 
 - `libraries` (sources.json): built from pinned sources for the release (including the rpmalloc profile libraries).
   With `--native`, its static archive must be in that directory (the archive's `native-libs/<platform>`),
@@ -22,6 +22,7 @@ import argparse
 import sys
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from native_libs.build_native_libs import static_name, wanted
 from native_libs.provided_libs import bound_names, load_manifest, on_platform, provider_of, providers
 

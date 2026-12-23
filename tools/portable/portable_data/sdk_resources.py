@@ -5,6 +5,7 @@ import subprocess
 import sys
 
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit import llvm
 
 root = Path(sys.argv[1]).resolve()
@@ -13,7 +14,7 @@ linker = llvm.require("lld-link")
 icon_path = root / "resource.ico"
 rc_path = root / "resource.rc"
 res_path = root / "resource.res"
-rc_path.write_text(f'101 ICON "{icon_path.as_posix()}"\n')
+rc_path.write_text(f'101 ICON "{icon_path.as_posix()}"\n', encoding="utf-8")
 subprocess.run([rc, "/fo", res_path.name, rc_path.name], cwd=root, check=True)
 data = res_path.read_bytes()
 entries = {}

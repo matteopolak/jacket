@@ -40,7 +40,7 @@ class RuntimeSetup(unittest.TestCase):
                 argv,
             )
             self.assertEqual(
-                (Path(directory) / "generator-platform-nm.txt").read_text(),
+                (Path(directory) / "generator-platform-nm.txt").read_text(encoding="utf-8"),
                 "/official/llvm/bin/llvm-nm",
             )
 
@@ -76,10 +76,10 @@ class RuntimeSetup(unittest.TestCase):
         )
 
     def test_existing_required_cpp_assertions_remain(self):
-        emitter = (ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-cpp-custom.jai").read_text()
+        emitter = (ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-cpp-custom.jai").read_text(encoding="utf-8")
         consumer = (
             ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-cpp-custom-roundtrip.jai"
-        ).read_text()
+        ).read_text(encoding="utf-8")
         self.assertIn("foreign_prints == ordinary_functions", emitter)
         self.assertIn("outer_prints == outer_before + 1", emitter)
         self.assertIn("inner_prints == inner_before + 1", emitter)
@@ -111,7 +111,7 @@ class RuntimeSetup(unittest.TestCase):
             root = Path(directory)
             (root / "target").mkdir()
             consumer = root / "consumer.jai"
-            consumer.write_text('G :: #import "developer-tools-cpp-custom-bridge";\n')
+            consumer.write_text('G :: #import "developer-tools-cpp-custom-bridge";\n', encoding="utf-8")
             for status, diagnostic, accepted in [
                 (1, "make_custom_record: parameter `value` given twice", True),
                 (0, "make_custom_record: parameter `value` given twice", False),
@@ -136,7 +136,7 @@ class RuntimeSetup(unittest.TestCase):
                             workflow.reject_wrong_adapter_schema(consumer)
             self.assertIn(
                 'G :: #import "developer-tools-cpp-custom-generated";',
-                (root / "target/developer-tools-cpp-wrong-abi.jai").read_text(),
+                (root / "target/developer-tools-cpp-wrong-abi.jai").read_text(encoding="utf-8"),
             )
 
 

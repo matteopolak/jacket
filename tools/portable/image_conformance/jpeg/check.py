@@ -6,12 +6,15 @@ import json
 from pathlib import Path
 import tempfile
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 import inventory
 
 
 def main():
     root = Path(__file__).resolve().parent
-    manifest = json.loads((root / "manifest.json").read_text())
+    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     cases = inventory.cases(manifest)
     assert len(cases) == manifest["case_count"]
     assert len({case["id"] for case in cases}) == len(cases)
@@ -52,7 +55,7 @@ def main():
     )
     assert proof["padding_value"] == 0
     assert proof["marker_fill_offset"] == proof["padding_byte_offset"] + 1
-    actual = json.loads((root / "reviewed-dispositions.json").read_text())
+    actual = json.loads((root / "reviewed-dispositions.json").read_text(encoding="utf-8"))
     reviewed = module.review_map(root / "reviewed-dispositions.json", cases)
     assert set(reviewed) == {case["id"] for case in actual["cases"]}
     for pending in actual["unresolved_cases"]:

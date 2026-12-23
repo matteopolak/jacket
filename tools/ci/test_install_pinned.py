@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 import install_pinned
+import pins
 from toolkit.hashing import sha256_bytes
 from toolkit.repo import ROOT
 
@@ -41,7 +42,7 @@ class Rust(unittest.TestCase):
         return calls
 
     def test_the_channel_comes_from_rust_toolchain_toml(self):
-        for line in (ROOT / "rust-toolchain.toml").read_text().splitlines():
+        for line in (ROOT / "rust-toolchain.toml").read_text(encoding="utf-8").splitlines():
             if line.startswith("channel"):
                 self.assertEqual(self.channel(), line.split('"')[1])
 
@@ -70,6 +71,35 @@ class Rust(unittest.TestCase):
                 ],
             ],
         )
+
+    def test_the_pinned_nightly_is_a_dated_nightly(self):
+        self.assertRegex(pins.load()["rust_nightly"], r"nightly-\d{4}-\d{2}-\d{2}")
+
+    def test_a_nightly_install_names_the_pinned_nightly(self):
+        nightly = pins.load()["rust_nightly"]
+        calls = []
+        with mock.patch.object(
+            install_pinned.subprocess,
+            "run",
+            side_effect=lambda command, **kwargs: calls.append(command),
+        ):
+            install_pinned.install_rust(ROOT, ["miri"], [], nightly)
+        self.assertEqual(
+            calls,
+            [["rustup", "toolchain", "install", nightly, "--profile", "minimal", "--component", "miri"]],
+        )
+
+    def test_activating_the_nightly_exports_it_to_later_steps(self):
+        with tempfile.TemporaryDirectory() as directory:
+            env_file = Path(directory) / "env"
+            with (
+                mock.patch.dict(os.environ, {"GITHUB_ENV": str(env_file)}),
+                mock.patch.object(install_pinned.subprocess, "run"),
+            ):
+                install_pinned.main(["rust", "--nightly", "--activate"])
+            self.assertEqual(
+                env_file.read_text(encoding="utf-8"), f"RUSTUP_TOOLCHAIN={pins.load()['rust_nightly']}\n"
+            )
 
     def test_the_plain_install_names_only_the_channel(self):
         self.assertEqual(
@@ -224,6 +254,24 @@ class Extract(unittest.TestCase):
             self.assertEqual((Path(tmp) / "bin/alias").read_bytes(), b"x")
             self.assertEqual(os.readlink(Path(tmp) / "lib/libx.so"), "libx.so.1")
 
+    def test_a_folder_is_made_with_the_access_of_the_folder_it_is_in(self):
+        # Windows makes a folder of mode 0o700 private: no access granted on its parent reaches it.
+        buffer = io.BytesIO()
+        with tarfile.open(fileobj=buffer, mode="w:xz") as tar:
+            info = tarfile.TarInfo("LLVM-9/bin")
+            info.type = tarfile.DIRTYPE
+            info.mode = 0o755
+            tar.addfile(info)
+        buffer.seek(0)
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            tarfile.open(fileobj=buffer, mode="r:xz") as tar,
+            mock.patch.object(tarfile.os, "mkdir", wraps=os.mkdir) as mkdir,
+        ):
+            install_pinned.extract(tar, Path(tmp), strip=1)
+            self.assertTrue((Path(tmp) / "bin").is_dir())
+        self.assertEqual([call.args[1:] for call in mkdir.call_args_list], [()])
+
 
 @unittest.skipIf(sys.platform == "win32", "the stand-in llvm-config is a shell script")
 class LlvmRelease(unittest.TestCase):
@@ -263,7 +311,7 @@ class LlvmRelease(unittest.TestCase):
                 "the second run reuses the downloaded archive",
             )
             self.assertTrue((temp / "llvm/bin/llvm-config").is_file())
-            exported = env_file.read_text()
+            exported = env_file.read_text(encoding="utf-8")
             self.assertIn(f"LLVM_SYS_98_PREFIX={(temp / 'llvm').as_posix()}\n", exported)
             self.assertIn(f"LLVM_PREFIX={(temp / 'llvm').as_posix()}\n", exported)
 

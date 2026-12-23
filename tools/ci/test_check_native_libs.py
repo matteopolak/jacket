@@ -13,12 +13,13 @@ class Check(unittest.TestCase):
     def setUp(self):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
-        self.stdlib = Path(scratch.name)
+        self.stdlib = Path(scratch.name, "stdlib")
+        self.stdlib.mkdir()
 
     def bind(self, name, text):
         path = self.stdlib / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
 
     def problems(self, manifest=MANIFEST):
         return cnl.check(self.stdlib, "linux-x64", None, manifest)
@@ -81,13 +82,17 @@ class Check(unittest.TestCase):
         self.bind("A/tests/probe.jai", 'x :: #library,system "mystery";\n')
         self.assertEqual([p for p in self.problems() if "mystery" in p], [])
 
+    def test_the_declarations_beside_the_stdlib_are_scanned(self):
+        self.bind("../bindings/any/Extensions/Bindings/A/declarations.jai", 'x :: #library,system "mystery";\n')
+        self.assertEqual(len([p for p in self.problems() if "mystery" in p]), 1)
+
     def test_built_libraries_must_be_in_the_archive(self):
         self.bind("A/module.jai", 'img :: #library,system "stb_image";\n')
         native = self.stdlib / "native"
         native.mkdir()
         problems = cnl.check(self.stdlib, "linux-x64", native, MANIFEST)
         self.assertTrue(any("libstb_image.a" in p for p in problems))
-        (native / "libstb_image.a").write_text("")
+        (native / "libstb_image.a").write_text("", encoding="utf-8")
         problems = cnl.check(self.stdlib, "linux-x64", native, MANIFEST)
         self.assertFalse(any("libstb_image.a" in p for p in problems))
 
@@ -123,7 +128,7 @@ class Repository(unittest.TestCase):
 
     def test_the_jacket_hint_names_every_recipe_script(self):
         # crates/jacket/src/test/prerequisites.rs PROVIDED_LIBRARIES mirrors RECIPES.
-        text = (ROOT / "crates/jacket/src/test/prerequisites.rs").read_text()
+        text = (ROOT / "crates/jacket/src/test/prerequisites.rs").read_text(encoding="utf-8")
         block = text[text.index("const PROVIDED_LIBRARIES") :].split("];")[0]
         for name, recipe in provided_libs.RECIPES.items():
             self.assertIn(f'"{name}"', block)

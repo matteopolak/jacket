@@ -5,12 +5,18 @@ import os
 import platform
 import re
 import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks import build_generator_platform
+from toolkit import llvm
 from developer_checks.build_developer_bindings import llvm_prefix
 from developer_checks.dev_common import JAIFMT, ROOT, labeled_runner, sha256_bytes, sha256_file, stdlib_env, cargo_binary, output_dir, TRIPLES
 
-ENV = stdlib_env(TMPDIR=str(output_dir()))
 PREFIX = llvm_prefix()
+# The install the helper library loads libclang from; it reads the llvm-sys variable first.
+ENV = stdlib_env(TMPDIR=str(output_dir()), LLVM_PREFIX=str(PREFIX), **{llvm.sys_prefix_var(): str(PREFIX)})
 
 
 run = labeled_runner("Generator platform", expected=None, stdout=True, timeout=60)
@@ -29,10 +35,10 @@ LOGGED = {
 def fixture_lint_config():
     """The repository's lint settings without `exclude`: it lists `tests/driven/`, and a path named on
     the command line that the configuration excludes is skipped, but these fixtures are the point."""
-    text = (ROOT / "jacket.toml").read_text()
+    text = (ROOT / "jacket.toml").read_text(encoding="utf-8")
     text = re.sub(r"^exclude = \[.*?^\]\n", "", text, flags=re.DOTALL | re.MULTILINE)
     config = output_dir("generator-platform-lint.toml")
-    config.write_text(text)
+    config.write_text(text, encoding="utf-8")
     return config
 
 
@@ -79,16 +85,16 @@ def check_copy_behavior():
                 raise RuntimeError(f"Reviewed libclang copy/update rule failed: {label}, {mode}")
         source.unlink()
         result = subprocess.run([str(x) for x in mode], cwd=ROOT, env=ENV,
-                                capture_output=True, text=True, timeout=60)
+                                capture_output=True, text=True, timeout=60, encoding="utf-8")
         if result.returncode == 0 or "missing libclang source" not in result.stderr + result.stdout:
             raise RuntimeError("Missing source did not trigger the reviewed assertion")
-    bundled = ROOT / "stdlib/internal/developer-tools/clang-bindings/libclang.dylib"
-    copied_hash = sha256_file((work / bundled.name))
-    bundled_hash = sha256_file(bundled)
-    if copied_hash != bundled_hash:
+    installed = PREFIX / "lib/libclang.dylib"
+    copied_hash = sha256_file((work / installed.name))
+    installed_hash = sha256_file(installed)
+    if copied_hash != installed_hash:
         raise RuntimeError("No-argument helper did not copy the real configured SDK library")
     return {"cases": [case[0] for case in cases], "modes": 3,
-            "missing_source_assertions": 3, "bundled_sdk_sha256": bundled_hash,
+            "missing_source_assertions": 3, "installed_sdk_sha256": installed_hash,
             "copied_sdk_sha256": copied_hash}
 
 
@@ -112,7 +118,7 @@ def main():
         for symbol in ["gp_add", "gp_value", "gp_unresolved", "gp_external"]:
             if symbol not in symbols:
                 raise RuntimeError(f"SDK symbols lack original symbol {symbol}")
-        (output_dir(f"generator-platform-{suffix}.symbols.txt")).write_text(symbols)
+        (output_dir(f"generator-platform-{suffix}.symbols.txt")).write_text(symbols, encoding="utf-8")
         evidence["objects"][suffix] = {"sha256": sha256_file(output),
                                        "expected_sha256": sha256_bytes(symbols.encode())}
     archive = output_dir("generator-platform-a.a")
@@ -121,7 +127,7 @@ def main():
          output_dir("generator-platform-macho-o2.o")])
     fixture = ROOT / "stdlib/Bindings_Generator/tests/driven/generator-platform.jai"
     diagnostic_file = output_dir("diagnostic-only.o")
-    diagnostic_file.write_text("preserve diagnostic path content")
+    diagnostic_file.write_text("preserve diagnostic path content", encoding="utf-8")
     owned = [fixture, ROOT / "stdlib/Bindings_Generator/tests/driven/generator-platform-target.jai",
              ROOT / "stdlib/Bindings_Generator/platform-helpers.jai",
              ROOT / "stdlib/internal/developer-tools/generator-platform.jai",
@@ -141,7 +147,7 @@ def main():
     programs = [path for path in owned if path.parent.name == "driven"]
     run([cargo_binary("jailint"), "-D", "warnings", "--config", fixture_lint_config(), "--checked-files", checked,
          *programs])
-    linted = checked.read_text().splitlines()
+    linted = checked.read_text(encoding="utf-8").splitlines()
     if any(str(path) not in linted for path in programs):
         raise RuntimeError("Strict contextual fixture lint omitted an owned program: " + ", ".join(str(path) for path in programs if str(path) not in linted))
     for optimization in [0, 2]:
@@ -169,7 +175,7 @@ def main():
     if list((output_dir()).glob("jai-symbols-*")):
         raise RuntimeError("Object staging leaked temporary files")
     evidence["executed"] = ["interpreter", "Mac native O0", "Mac native O2"]
-    if diagnostic_file.read_text() != "preserve diagnostic path content":
+    if diagnostic_file.read_text(encoding="utf-8") != "preserve diagnostic path content":
         raise RuntimeError("Content enumeration overwrote its diagnostic-only path")
     evidence["source_checked_only"] = ["Linux x64/arm64", "Windows x64/arm64", "Mac x64"]
     evidence["canonical_source_commit"] = "4675c90a"
@@ -184,10 +190,10 @@ def main():
              ROOT / "stdlib/Bindings_Generator/module.jai", *owned])
     except RuntimeError as error:
         evidence["module_root_lint"] = "failed; independent #add_context-after-bootstrap driver ordering reduction reported"
-        (output_dir("generator-platform-evidence.json")).write_text(json.dumps(evidence, indent=2) + "\n")
+        (output_dir("generator-platform-evidence.json")).write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
         raise error
     evidence["module_root_lint"] = "passed with warnings denied"
-    (output_dir("generator-platform-evidence.json")).write_text(json.dumps(evidence, indent=2) + "\n")
+    (output_dir("generator-platform-evidence.json")).write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
     print("Generator platform original-object/library effects passed interpreter/native Mac O0/O2; six desktop source checks passed")
 
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Fail when a compiler diagnostic code has no test that expects it (docs/maintainers/tools/diagnostic-coverage.md).
+"""Fail when a compiler diagnostic code has no test that expects it.
 
 Usage: tools/ci/check_diagnostics_covered.py [--update] [--list]
 
 Every diagnostic the compiler reports has a code, defined once in `crates/jaic-syntax/src/diagnostics/catalog.rs`
 (`Variant = "kebab-name", Severity, "summary"`). This script reads that table and looks for each code in the test
 corpus: every tracked text file under `tests/`, every `crates/*/tests/` file, the golden files of the standard
-library's own tests, test modules inside `crates/*/src` and `tools/**/test_*`. A code is tested when a test names it as
+library's own tests, test modules inside `crates/*/src`, test files under `editors/` and `tools/**/test_*`. A code is tested when a test names it as
 
 - `[name]` (the header of a rendered diagnostic: `error[type-mismatch]`),
 - `"name"` (a JSON field, as the negative corpus manifest's `code` or the language server's diagnostic code), or
@@ -18,11 +18,21 @@ The untested codes recorded in `tools/ci/untested_codes.txt` are the known gap; 
 - a listed code that is now tested, or that no longer exists, fails until it is removed (`--update`).
 
 `--update` rewrites the list from the tree; review its diff, a new line is a code added without a test.
+
+This script fails CI when the compiler gains a diagnostic code that no test names. It runs in the `test` job of `.github/workflows/ci.yml`; its unit tests are in `tools/ci/test_check_diagnostics_covered.py`. Message wording does not count; the code is what a test pins down. `--list` prints the recorded untested codes.
+
+## Covering or retiring a code
+
+- Cover a listed code: add `tests/corpus/negative/<name>.jai` with a `kind: negative` manifest entry (expected `check` text and `code`; the sweep asserts both), or a crate test expecting `error[<code>]`. Then `--update`.
+- Rename or retire a code: a renamed code is deleted and its tests change with it.
 """
 
 import argparse
 import re
 import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT, git_files
 
 CATALOG = "crates/jaic-syntax/src/diagnostics/catalog.rs"
@@ -85,7 +95,7 @@ def corpus() -> str:
         if not path.endswith(TEXT_SUFFIXES):
             continue
         try:
-            text = (ROOT / path).read_text()
+            text = (ROOT / path).read_text(encoding="utf-8")
         except (UnicodeDecodeError, FileNotFoundError):
             continue
         if in_src:
@@ -118,11 +128,11 @@ def main() -> int:
     )
     parser.add_argument("--list", action="store_true", help="print the untested codes")
     args = parser.parse_args()
-    codes = catalog_codes((ROOT / CATALOG).read_text())
+    codes = catalog_codes((ROOT / CATALOG).read_text(encoding="utf-8"))
     names = {name for _, name in codes}
     missing = untested(codes, corpus())
     if args.update:
-        ALLOWLIST.write_text("".join(f"{n}\n" for n in sorted(missing)))
+        ALLOWLIST.write_text("".join(f"{n}\n" for n in sorted(missing)), encoding="utf-8")
         print(
             f"{len(codes)} codes, {len(missing)} untested; wrote {ALLOWLIST.relative_to(ROOT)}"
         )
@@ -131,7 +141,7 @@ def main() -> int:
         for name in sorted(missing):
             print(name)
         return 0
-    allowed = {line.strip() for line in ALLOWLIST.read_text().splitlines() if line}
+    allowed = {line.strip() for line in ALLOWLIST.read_text(encoding="utf-8").splitlines() if line}
     errors = []
     for name in sorted(missing - allowed):
         errors.append(

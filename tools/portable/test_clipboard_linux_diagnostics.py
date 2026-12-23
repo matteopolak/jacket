@@ -88,7 +88,7 @@ class ClipboardDiagnostics(unittest.TestCase):
         ) as temporary:
             capture = Path(temporary) / "commands.json"
             original = '{"stderr": "original full source context"}\n'
-            capture.write_text(original)
+            capture.write_text(original, encoding="utf-8")
             stream = io.StringIO()
             row = dict(
                 name="linux-jai-build:-O2",
@@ -99,7 +99,7 @@ class ClipboardDiagnostics(unittest.TestCase):
             report_failure(row, capture, stream=stream)
             self.assertIn("exact build failure", stream.getvalue())
             self.assertIn(str(capture), stream.getvalue())
-            self.assertEqual(capture.read_text(), original)
+            self.assertEqual(capture.read_text(encoding="utf-8"), original)
 
     def test_package_still_rejects_failed_proof_and_prioritizes_jai_error(self):
         failures = [

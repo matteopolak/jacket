@@ -2,6 +2,10 @@
 """Generated bitfield storage and accessors against the C compiler's layout of the same header."""
 import platform
 import re
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks.driven_sources import driven
 from developer_checks.dev_common import JAIC, JAIFMT, ROOT, labeled_runner, output_dir, TRIPLES
 from developer_checks.build_developer_bindings import llvm_prefix
@@ -24,7 +28,7 @@ ASSERTION = re.compile(r'#assert\((size_of|align_of|offset_of)\((\w+)(?:, "(\w+)
 def layout_assertions(generated, keywords):
     """C `_Static_assert`s for the sizes, alignments and ordinary member offsets a generated file asserts."""
     lines = ['#include "bindings-bitfield-layout.h"', "#include <stddef.h>"]
-    for kind, record, member, value in ASSERTION.findall(generated.read_text()):
+    for kind, record, member, value in ASSERTION.findall(generated.read_text(encoding="utf-8")):
         if record not in keywords or member.startswith("__"):
             continue
         record = f"{keywords[record]} {record}"
@@ -63,18 +67,18 @@ def main():
             run([JAIC, consumer, f"-O{optimization}", "-exe", executable, "-I", target])
             run([executable], "ok\n")
 
-    keywords = {name: keyword for keyword, name in re.findall(r"^(struct|union)\s+(?:__attribute__\(\(packed\)\)\s+)?(Bf\w+)", header.read_text(), re.M)}
+    keywords = {name: keyword for keyword, name in re.findall(r"^(struct|union)\s+(?:__attribute__\(\(packed\)\)\s+)?(Bf\w+)", header.read_text(encoding="utf-8"), re.M)}
     for name, os_name, cpu, triple in TARGETS:
         check = target / f"developer-tools-bitfield-layout-{name}-check.jai"
         check.write_text(f'G :: #import "developer-tools-bitfield-layout-{name}";\n'
-                         f"main :: () {{ #assert size_of(G.{next(iter(keywords))}) > 0; }}\n")
+                         f"main :: () {{ #assert size_of(G.{next(iter(keywords))}) > 0; }}\n", encoding="utf-8")
         run([JAIC, check, "-check", "-os", os_name, "-cpu", cpu, "-I", target])
         facts = target / f"developer-tools-bitfield-layout-{name}-facts.c"
-        facts.write_text(layout_assertions(target / f"developer-tools-bitfield-layout-{name}.jai", keywords))
+        facts.write_text(layout_assertions(target / f"developer-tools-bitfield-layout-{name}.jai", keywords), encoding="utf-8")
         run([*clang, "--target=" + triple, "-fsyntax-only", facts])
     plain = target / "developer-tools-bitfield-layout-plain-check.jai"
     plain.write_text('G :: #import "developer-tools-bitfield-layout-plain";\n'
-                     f"main :: () {{ #assert size_of(G.{next(iter(keywords))}) > 0; }}\n")
+                     f"main :: () {{ #assert size_of(G.{next(iter(keywords))}) > 0; }}\n", encoding="utf-8")
     run([JAIC, plain, "-check", "-I", target])
 
     paths = [emitter, consumer, *generated]

@@ -13,7 +13,7 @@ runs:
   steps:
     - name: Export the pinned LLVM version
       shell: bash
-      run: PYTHONPATH=tools python3 tools/ci/pins.py llvm-env >> "$GITHUB_ENV"
+      run: python3 tools/ci/pins.py llvm-env >> "$GITHUB_ENV"
     - name: Install LLVM (macOS)
       if: runner.os == 'macOS'
       shell: bash

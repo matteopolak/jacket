@@ -13,6 +13,9 @@ host and Linux x64 already runs it.
 import re
 import sys
 
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 STDLIB = ROOT / "stdlib"
@@ -38,7 +41,7 @@ def modules(os_name):
             if any(
                 path.suffix in SOURCES
                 and "tests" not in path.relative_to(folder).parts
-                and pattern.search(path.read_text(errors="replace"))
+                and pattern.search(path.read_text(errors="replace", encoding="utf-8"))
                 for path in folder.rglob("*")
                 if path.is_file()
             ):

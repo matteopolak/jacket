@@ -5,11 +5,11 @@ Usage: tools/ci/check_stdlib_sources.py
 
 - Fails when a `[@key, ...]` in a `// Sources:` comment line names a key with no `## key` heading in
   `docs/sources/*.md`.
-- Fails when a `[@key` in a page under `docs/language` names a key with no heading there.
+- Fails when a reference line `[n]: @key place` in a page under `docs/spec` names a key with no heading there.
 - Fails when the `Sources:` lines of `stdlib/` differ from what `tools/sources/generate_sources.py` writes from the
   manifests in `docs/sources/citations/`, or when a manifest has a row that is not sorted, names a declaration that
   is not public, a key with no heading or a location that does not fit the key. Run the generator to fix the files.
-- Fails when a public hand-written name (an overloaded name is one) has no `Sources:` line at the end of any of its
+- Fails when a public hand-written name (an overloaded name is one, and so is a module parameter) has no `Sources:` line at the end of any of its
   doc comments, listing each as `Module.symbol`. A name nobody cites is moved under `stdlib/internal` or deleted. `stdlib/Extensions` and generated bindings are not checked.
 - A module whose names come from a published header or format document says so once, in the comment block at the top
   of its `module.jai`: `// Format sources: [@spec-key], [@spec-key]`. Its constants, structs, enums and aliases then
@@ -25,6 +25,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from sources import citations as manifests
 from sources import media
 from sources import declarations, generate_sources
@@ -34,7 +35,7 @@ from toolkit.repo import ROOT
 
 STDLIB = ROOT / "stdlib"
 CATALOGUE = ROOT / "docs/sources"
-REFERENCE = ROOT / "docs/language"
+REFERENCE = ROOT / "docs/spec"
 CITATION = re.compile(r"\[@([^\s,\]]+)(?:,\s*([^\]]*?))?\s*\]")
 HEADING = re.compile(r"^## (\S+)\s*$", re.M)
 FORMAT_SOURCES = re.compile(r"^//\s*Format sources:\s*(.*)$")
@@ -43,7 +44,7 @@ FORMAT_KINDS = {"constant", "struct", "enum", "alias", "type"}
 
 
 def known_keys(catalogue: Path = CATALOGUE) -> set[str]:
-    return {m for md in sorted(catalogue.glob("*.md")) for m in HEADING.findall(md.read_text())}
+    return {m for md in sorted(catalogue.glob("*.md")) for m in HEADING.findall(md.read_text(encoding="utf-8"))}
 
 
 def unknown_keys(files: dict[Path, str], known: set[str], root: Path = ROOT) -> list[str]:
@@ -64,17 +65,17 @@ def unknown_keys(files: dict[Path, str], known: set[str], root: Path = ROOT) -> 
 
 
 def reference_problems(pages: Path, known: set[str], root: Path = ROOT) -> list[str]:
-    """`page:line: key` for each citation in a page of the language reference that names a key with no heading."""
+    """`page:line: key` for each reference line in a page of the language spec that names a key with no heading."""
     problems = []
     for page in sorted(pages.rglob("*.md")):
-        for number, line in enumerate(page.read_text().splitlines(), 1):
+        for number, line in enumerate(page.read_text(encoding="utf-8").splitlines(), 1):
             problems += [f"{page.relative_to(root)}:{number}: `{key}` has no heading in docs/sources"
                          for key in dict.fromkeys(media.CITED.findall(line)) if key not in known]
     return problems
 
 
 def stdlib_files() -> dict[Path, str]:
-    return {p: p.read_text(errors="replace") for p in sorted(STDLIB.rglob("*.jai"))
+    return {p: p.read_text(errors="replace", encoding="utf-8") for p in sorted(STDLIB.rglob("*.jai"))
             if not {"target", ".git"} & set(p.relative_to(STDLIB).parts)}
 
 
@@ -89,7 +90,7 @@ def without_sources(rows: list[dict], root: Path = ROOT) -> list[dict]:
     missing = []
     for row in rows:
         if row["documented"]:
-            lines = cache.setdefault(row["docs_file"], (root / row["docs_file"]).read_text(errors="replace").splitlines())
+            lines = cache.setdefault(row["docs_file"], (root / row["docs_file"]).read_text(errors="replace", encoding="utf-8").splitlines())
             if has_sources(lines, row["docs_line"]):
                 continue
         missing.append(row)
@@ -99,7 +100,7 @@ def without_sources(rows: list[dict], root: Path = ROOT) -> list[dict]:
 def format_sources(module: str, root: Path = ROOT) -> list[str]:
     """The keys of the `// Format sources:` line in the comment block at the top of the module's `module.jai`."""
     try:
-        lines = (root / "stdlib" / module / "module.jai").read_text(errors="replace").splitlines()
+        lines = (root / "stdlib" / module / "module.jai").read_text(errors="replace", encoding="utf-8").splitlines()
     except OSError:
         return []
     keys: list[str] = []

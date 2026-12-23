@@ -7,6 +7,7 @@ import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from toolkit import rust
 from toolkit.repo import ROOT
 
 REPO = ROOT
@@ -25,7 +26,7 @@ exit 0
 
 def sh(args, cwd, env=None, check=True):
     return subprocess.run(
-        args, cwd=cwd, env=env, text=True, capture_output=True, check=check
+        args, cwd=cwd, env=env, text=True, capture_output=True, check=check, encoding="utf-8"
     )
 
 
@@ -55,13 +56,15 @@ class PreCommitHookTests(unittest.TestCase):
             self.repo / "tools/toolkit",
             ignore=shutil.ignore_patterns("__pycache__", "test_*"),
         )
+        # The pinned nightly rustfmt is named there.
+        (self.repo / ".github").mkdir()
+        shutil.copy(REPO / ".github/pins.json", self.repo / ".github/pins.json")
         (self.repo / "target").mkdir()
         self.env = dict(os.environ, JAI_HOOK_NO_BUILD="1", JAI_HOOK_SKIP="rustfmt")
         self.env.pop("CARGO_TARGET_DIR", None)
         # The hook takes a build slot; the tests use their own, not the machine's.
         self.env["JACKET_BUILD_SLOT_DIR"] = str(Path(self.tmp.name) / "build-slots")
         # The copy of tools/ in the throwaway repository is the one dev.py imports from, so ROOT is that repository.
-        self.env["PYTHONPATH"] = str(self.repo / "tools")
         # Keep any real jaifmt/jailint on the developer's PATH out of the tests.
         # A directory that holds one of them (Homebrew's bin) also holds tools cargo needs, such as
         # a compiler cache a rustc-wrapper names (`kache`), so its other entries stay reachable through links.
@@ -81,13 +84,13 @@ class PreCommitHookTests(unittest.TestCase):
     def tool(self, rel):
         path = self.repo / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(FAKE_TOOL)
+        path.write_text(FAKE_TOOL, encoding="utf-8")
         path.chmod(0o755)
 
     def write(self, rel, text):
         path = self.repo / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
 
     def commit(self, *extra):
         return sh(
@@ -108,7 +111,7 @@ class PreCommitHookTests(unittest.TestCase):
         for rel in ("jaifmt", "debug/jailint"):
             path = custom / rel
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(FAKE_TOOL)
+            path.write_text(FAKE_TOOL, encoding="utf-8")
             path.chmod(0o755)
         self.env["CARGO_TARGET_DIR"] = str(custom)
         self.write("a.jai", "BAD\n")
@@ -141,7 +144,7 @@ class PreCommitHookTests(unittest.TestCase):
         # A binary already in the target directory (a deleted worktree's, newer than every source
         # here) passes everything; the one cargo links for this checkout rejects BAD.
         self.tool("target/release/jailint")
-        (self.repo / "target/release/jailint").write_text("#!/bin/sh\nexit 0\n")
+        (self.repo / "target/release/jailint").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         fake = Path(self.tmp.name) / "bin"
         fake.mkdir(exist_ok=True)
         cargo = fake / "cargo"
@@ -151,10 +154,10 @@ class PreCommitHookTests(unittest.TestCase):
             f"  cat > {self.repo}/target/release/jailint <<'EOF'\n{FAKE_TOOL}EOF\n"
             f"  chmod +x {self.repo}/target/release/jailint ;;\n"
             "esac\n"
-            "exit 0\n"
+            "exit 0\n", encoding="utf-8"
         )
         cargo.chmod(0o755)
-        (self.repo / "target/release/jailint").write_text("#!/bin/sh\nexit 0\n")
+        (self.repo / "target/release/jailint").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         self.env["PATH"] = os.pathsep.join([str(fake), self.env["PATH"]])
         self.env.pop("JAI_HOOK_NO_BUILD")
         self.env["JAI_HOOK_SKIP"] = "rustfmt jaifmt"
@@ -372,7 +375,7 @@ class PreCommitHookTests(unittest.TestCase):
         sh(["git", "add", "tools/x.py"], self.repo)
         result = self.commit()
         self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertIn("F401", result.stderr)
+        self.assertIn("`os` imported but unused", result.stderr)
         self.write("tools/x.py", "import os\n\nprint(os.name)\n")
         sh(["git", "add", "tools/x.py"], self.repo)
         result = self.commit()
@@ -396,14 +399,14 @@ class PreCommitHookTests(unittest.TestCase):
         self.assertIn("no rust-spacing: build one from this checkout with `cargo build -p rust-spacing`", result.stderr)
 
     def test_rustfmt_checks_staged_rust(self):
-        if shutil.which("rustfmt") is None:
-            self.skipTest("rustfmt is not installed")
+        if sh(rust.rustfmt_command("--version"), self.repo, check=False).returncode:
+            self.skipTest("the pinned nightly rustfmt is not installed")
         env = dict(self.env, JAI_HOOK_SKIP="spacing")
         self.write("crates/x/src/lib.rs", "fn   a( ) { }\n")
         sh(["git", "add", "crates"], self.repo)
         result = sh(["git", "commit", "-q", "-m", "x"], self.repo, env, check=False)
         self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertIn("cargo fmt --all", result.stderr)
+        self.assertIn("just fmt --lang rust", result.stderr)
 
     def test_repo_checks_run_for_any_staged_file(self):
         self.write(
@@ -446,7 +449,7 @@ class PreCommitHookTests(unittest.TestCase):
         bin_dir = Path(self.tmp.name) / "bin"
         bin_dir.mkdir(exist_ok=True)
         path = bin_dir / "shellcheck"
-        path.write_text(FAKE_TOOL)
+        path.write_text(FAKE_TOOL, encoding="utf-8")
         path.chmod(0o755)
         self.env["PATH"] = os.pathsep.join([str(bin_dir), self.env["PATH"]])
 

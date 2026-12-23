@@ -8,6 +8,9 @@ import platform
 import subprocess
 import tempfile
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks.build_developer_bindings import llvm_prefix
 from developer_checks.driven_sources import driven, driven_matching
 from developer_checks.dev_common import ROOT, sha256_file, cargo_target_dir
@@ -27,7 +30,7 @@ def main():
     prefix = llvm_prefix()
     clang = prefix / "bin/clang++"
     resource = subprocess.check_output(
-        [str(clang), "-print-resource-dir"], text=True
+        [str(clang), "-print-resource-dir"], text=True, encoding="utf-8"
     ).strip()
     env = dict(os.environ, JAIC_STDLIB=str(ROOT / "stdlib"))
     fixtures = [
@@ -80,7 +83,7 @@ def main():
             env=env,
             capture_output=True,
             text=True,
-            timeout=90,
+            timeout=90, encoding="utf-8",
         )
         receipt["commands"].append(
             {
@@ -224,7 +227,7 @@ def main():
         receipt["source_unchanged"] = before == snapshot()
         if not receipt["source_unchanged"]:
             receipt["passed"] = False
-        (scratch / "verification.json").write_text(json.dumps(receipt, indent=2) + "\n")
+        (scratch / "verification.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     if not receipt["source_unchanged"]:
         raise RuntimeError(
             "Shared sources changed during verification; receipt invalidated"

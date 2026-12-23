@@ -14,7 +14,7 @@ line in their `//!` header.
 
 In scope: `tests/compiler/**/*.jai` (not helper files under `modules/` or `support/`, nor `*-input.jai`),
 `crates/jaic/tests/*.rs` and `stdlib/<Module>/tests/*.jai` of a module that is not under `Extensions` or `internal`.
-`tests/spec` is covered by the language reference pages it names.
+`tests/spec` is covered by the language spec pages it names.
 
 - Fails when a `Cites:` key has no heading in `docs/sources` or its location does not fit the key.
 - Fails when a file in scope has neither line and is not listed in `tests/unsourced.txt`.
@@ -26,6 +26,7 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from sources.media import locator_problem
 from toolkit.repo import ROOT, git_files
 
@@ -66,7 +67,7 @@ def problems(files: list[str], baseline: list[str], known: set[str], root: Path 
         path = root / rel
         if not path.is_file():
             continue
-        cites, ours = lines_of(path.read_text(errors="replace"))
+        cites, ours = lines_of(path.read_text(errors="replace", encoding="utf-8"))
         if cites or ours:
             sourced.add(rel)
         for number, rest in cites:
@@ -94,7 +95,7 @@ def problems(files: list[str], baseline: list[str], known: set[str], root: Path 
 
 def main() -> int:
     baseline_path = ROOT / BASELINE
-    baseline = [row for row in baseline_path.read_text().splitlines() if row.strip()] if baseline_path.exists() else []
+    baseline = [row for row in baseline_path.read_text(encoding="utf-8").splitlines() if row.strip()] if baseline_path.exists() else []
     found = problems(git_files(), baseline, known_keys())
     for problem in found:
         print(problem, file=sys.stderr)

@@ -25,10 +25,10 @@ class ProductionStartup(unittest.TestCase):
             for module in ["Compiler", "internal/compiler-api"]:
                 own = library / module / "module.jai"
                 own.parent.mkdir(parents=True)
-                own.write_text("owned :: 17;\n")
+                own.write_text("owned :: 17;\n", encoding="utf-8")
                 peer = parent / "compiler/stdlib" / module / "module.jai"
                 peer.parent.mkdir(parents=True)
-                peer.write_text("different :: 42;\n")
+                peer.write_text("different :: 42;\n", encoding="utf-8")
             before = {
                 str(p.relative_to(library)): p.read_bytes()
                 for p in library.rglob("*.jai")

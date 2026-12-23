@@ -10,7 +10,7 @@ if os.name != "nt":
 import winreg
 
 output = Path(sys.argv[1])
-with (output / "windows-discovery.csv").open(newline="") as stream:
+with (output / "windows-discovery.csv").open(newline="", encoding="utf-8") as stream:
     row, = list(csv.reader(stream))
 assert len(row) == 6
 root10, root81, selected, version, library, linker = row

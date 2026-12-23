@@ -7,7 +7,7 @@ reference anywhere is dead. A call from a Rust crate outside the workspace (the 
 `fuzz/`) counts as a use. Items of test code, trait impls, enum variants, fields and `main` are not
 checked. An item that is public on purpose (an API for outside users) goes in `ALLOWED`.
 
-    PYTHONPATH=tools python3 tools/ci/check_unused_exports.py [--index FILE] [--rust-analyzer PATH]
+    python3 tools/ci/check_unused_exports.py [--index FILE] [--rust-analyzer PATH]
 
 Without `--index` it runs `rust-analyzer scip .` (the `rust-analyzer` rustup component).
 """
@@ -20,6 +20,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 # `crate/path/to/item` as `symbol_name` returns it, for items the index cannot see used: public API,
@@ -167,10 +168,10 @@ def rust_sources(root):
         cwd=root,
         check=True,
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8",
     ).stdout
     return {
-        path: (root / path).read_text(errors="replace")
+        path: (root / path).read_text(errors="replace", encoding="utf-8")
         for path in listing.split("\0")
         if path and (root / path).is_file()
     }
@@ -210,7 +211,7 @@ def main():
 
     def source(path):
         if path not in cache:
-            cache[path] = (ROOT / path).read_text(errors="replace")
+            cache[path] = (ROOT / path).read_text(errors="replace", encoding="utf-8")
         return cache[path]
 
     files = rust_sources(ROOT)

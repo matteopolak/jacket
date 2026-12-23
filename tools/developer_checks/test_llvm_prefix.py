@@ -12,9 +12,9 @@ def sdk(root: Path) -> Path:
     # The version an SDK reports is the folder of its compiler headers under lib/clang.
     (root / "lib/clang" / build_developer_bindings.llvm.major()).mkdir(parents=True)
     (root / "include/clang-c").mkdir(parents=True)
-    (root / "include/clang-c/Index.h").write_text("")
+    (root / "include/clang-c/Index.h").write_text("", encoding="utf-8")
     (root / "bin").mkdir()
-    (root / "bin/llvm-config").write_text("")
+    (root / "bin/llvm-config").write_text("", encoding="utf-8")
     return root
 
 

@@ -19,13 +19,13 @@ jacket=target/release/jacket
 status=0
 display=(env)
 if [[ "$(uname -s)" == Linux ]] && command -v xvfb-run > /dev/null; then
-  display=(xvfb-run -a -s "-screen 0 1280x1024x24")
+  display=(xvfb-run -a -s "-screen 0 1280x1024x24 -noreset")
 fi
 # Example: with_display "$jacket" test -q
 with_display() {
   "${display[@]}" "$@"
 }
-PYTHONPATH=tools python3 -B tools/portable/build_portable.py data
+python3 -B tools/portable/build_portable.py data
 [[ -n "${JACKET_TEST_TIMES_DIR:-}" ]] && mkdir -p "$JACKET_TEST_TIMES_DIR"
 partition=()
 case "${JACKET_TEST_PARTITION:-all}" in
@@ -33,8 +33,9 @@ case "${JACKET_TEST_PARTITION:-all}" in
   time:*) partition=(--partition "$JACKET_TEST_PARTITION" --partition-times tools/ci/test-times.json) ;;
   *) partition=(--partition "$JACKET_TEST_PARTITION") ;;
 esac
-needs=display
-[[ -n "${JAIC_TEST_FONT_PATH:-}" ]] && needs+=,test_font
+# shellcheck source=test_needs.sh
+source "$(dirname "${BASH_SOURCE[0]}")/test_needs.sh"
+needs="$(ci_test_needs)"
 roots=()
 if [[ "${JACKET_TEST_PLATFORM_ONLY:-}" == true ]]; then
   while IFS= read -r module; do roots+=(--path "$module"); done < <(python3 -B tools/ci/platform_modules.py)

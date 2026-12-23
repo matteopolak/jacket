@@ -1,0 +1,257 @@
+name: library recipes
+# Builds the library recipes of tools/bindings/recipes against their upstream releases
+# (tools/bindings/recipe_tests.py, docs/tools/recipes.md). A push that edits a recipe or the code that builds them
+# fills an installation with the default versions on Linux and uses it. A pull request tests every listed version of
+# the recipes it can break: those whose files changed, or all of them when the generator or the build code did. Daily
+# and by hand, every listed version of every recipe is tested on every platform, and each upstream's newest release
+# when the recipe lacks it; a pass is listed in the job summary as ready to add, and nothing is committed.
+on:
+  push:
+    branches: [main]
+    paths:
+      - bindings/any/**
+      - tools/bindings/recipes/**
+      - tools/bindings/generator/**
+      - tools/bindings/recipe_tests.py
+      - tools/bindings/build_generator.py
+      - tools/bindings/default_declarations.py
+      - stdlib/Bindings_Generator/**
+      - crates/jacket/src/recipe/**
+      - .github/workflows/recipes.yml
+  pull_request:
+  schedule:
+    - cron: '41 5 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  GITHUB_TOKEN: ${{ github.token }}
+  PYTHONUTF8: '1'
+  # The checks of the language server and linter stop after 10 s of wall clock by default, which shared runners can pass.
+  JACKET_CHECK_TIME_LIMIT: '0'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  select:
+    # Groups of recipes, a machine each, so few machines are set up and none builds the compiler for one library.
+    name: select recipes
+    if: github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      groups: ${{ steps.select.outputs.groups }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: select
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # A schedule or a manual run has no base and tests everything.
+          BASE="${BASE:-$(git hash-object -t tree /dev/null)}"
+          echo "groups=$(python3 tools/bindings/recipe_tests.py --select "$BASE")" >> "$GITHUB_OUTPUT"
+
+  unix:
+    name: recipes ${{ strategy.job-index }} (${{ matrix.runner }})
+    needs: select
+    if: needs.select.outputs.groups != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        recipes: ${{ fromJSON(needs.select.outputs.groups) }}
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-unix
+        # The system libraries that the test programs of `curl`, `evdev` and `vulkan` link.
+        with: {font: 'false', apt-packages: libcurl4-openssl-dev libevdev-dev libgl-dev libglx-dev libvulkan-dev libx11-dev}
+      - name: Build jaic and jacket
+        run: cargo build --locked -p jaic-cli -p jacket
+      - name: Test every listed version
+        env:
+          RECIPES: ${{ matrix.recipes }}
+        run: |
+          read -ra recipes <<< "$RECIPES"
+          python3 tools/bindings/recipe_tests.py "${recipes[@]}"
+
+  windows:
+    name: recipes ${{ strategy.job-index }} (${{ matrix.platform.runner }})
+    needs: select
+    if: needs.select.outputs.groups != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        recipes: ${{ fromJSON(needs.select.outputs.groups) }}
+        platform:
+          - {runner: windows-2025, cpu: x64, triple: x86_64-pc-windows-msvc}
+          - {runner: windows-11-arm, cpu: arm64, triple: aarch64-pc-windows-msvc}
+    runs-on: ${{ matrix.platform.runner }}
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: '3.14'}
+      - uses: ./.github/actions/setup-windows
+        with: {cpu: '${{ matrix.platform.cpu }}', triple: '${{ matrix.platform.triple }}'}
+      - name: Build jaic and jacket
+        run: cargo build --locked -p jaic-cli -p jacket --no-default-features --features jaic-cli/static-llvm
+      - name: Test every listed version
+        env:
+          RECIPES: ${{ matrix.recipes }}
+        run: |
+          read -ra recipes <<< "$RECIPES"
+          python tools/bindings/recipe_tests.py "${recipes[@]}" --jacket "target/${{ matrix.platform.triple }}/debug/jacket.exe"
+
+  # Intel Macs are few and slow to queue, so they run nightly and by hand, every recipe.
+  intel-macos:
+    name: recipes ${{ strategy.job-index }} (macos-15-intel)
+    needs: select
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.select.outputs.groups != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        recipes: ${{ fromJSON(needs.select.outputs.groups) }}
+    runs-on: macos-15-intel
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-unix
+        with: {font: 'false'}
+      - name: Build jaic and jacket
+        run: cargo build --locked -p jaic-cli -p jacket
+      - name: Test every listed version
+        env:
+          RECIPES: ${{ matrix.recipes }}
+        run: |
+          read -ra recipes <<< "$RECIPES"
+          python3 tools/bindings/recipe_tests.py "${recipes[@]}"
+
+  # What a release does: fill an installation with the default versions, then use it without a generator.
+  filled-unix:
+    name: shipped libraries (${{ matrix.runner }})
+    needs: select
+    if: ${{ !cancelled() && (github.event_name == 'push' || needs.select.outputs.groups != '[]') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-24.04"]' || '["ubuntu-24.04","ubuntu-24.04-arm","macos-15"]') }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-unix
+        # The system libraries that the test programs of `curl`, `evdev` and `vulkan` link.
+        with: {font: 'false', apt-packages: libcurl4-openssl-dev libevdev-dev libgl-dev libglx-dev libvulkan-dev libx11-dev}
+      - name: Build jaic and jacket
+        run: cargo build --locked -p jaic-cli -p jacket
+      - name: Fill the installation and use it
+        run: python3 tools/bindings/recipe_tests.py --filled
+      - name: Run the tests of jacket that need the generator
+        run: |
+          python3 tools/bindings/build_generator.py --jaic target/debug/jaic --out target/generator
+          JACKET_TEST_BINDGEN="$PWD/target/generator/jaibindgen" cargo test --locked -p jacket -- --ignored recipe dep_bindings
+      - name: The declarations of bindings/any are what the recipes give
+        run: python3 tools/bindings/default_declarations.py --check
+      - name: Write them, to commit from the artifact
+        if: failure()
+        run: python3 tools/bindings/default_declarations.py
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: default-declarations-${{ matrix.runner }}
+          path: bindings/any
+
+  filled-windows:
+    name: shipped libraries (${{ matrix.platform.runner }})
+    needs: select
+    if: needs.select.outputs.groups != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - {runner: windows-2025, cpu: x64, triple: x86_64-pc-windows-msvc}
+          - {runner: windows-11-arm, cpu: arm64, triple: aarch64-pc-windows-msvc}
+    runs-on: ${{ matrix.platform.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: '3.14'}
+      - uses: ./.github/actions/setup-windows
+        with: {cpu: '${{ matrix.platform.cpu }}', triple: '${{ matrix.platform.triple }}'}
+      - name: Build jaic and jacket
+        run: cargo build --locked -p jaic-cli -p jacket --no-default-features --features jaic-cli/static-llvm
+      - name: Fill the installation and use it
+        run: python tools/bindings/recipe_tests.py --filled --jacket "target/${{ matrix.platform.triple }}/debug/jacket.exe"
+      - name: The declarations of bindings/any are what the recipes give
+        run: python tools/bindings/default_declarations.py --check --jacket "target/${{ matrix.platform.triple }}/debug/jacket.exe"
+      - name: Write them, to commit from the artifact
+        if: failure()
+        run: python tools/bindings/default_declarations.py --jacket "target/${{ matrix.platform.triple }}/debug/jacket.exe"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: default-declarations-${{ matrix.platform.cpu }}
+          path: bindings/any
+
+  newest-unix:
+    name: newest releases (${{ matrix.runner }})
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-unix
+        # The system libraries that the test programs of `curl`, `evdev` and `vulkan` link.
+        with: {font: 'false', apt-packages: libcurl4-openssl-dev libevdev-dev libgl-dev libglx-dev libvulkan-dev libx11-dev}
+      - name: Build jaic and jacket
+        run: cargo build --locked -p jaic-cli -p jacket
+      - name: Test each upstream's newest release
+        run: python3 tools/bindings/recipe_tests.py --new
+
+  newest-windows:
+    name: newest releases (${{ matrix.platform.runner }})
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - {runner: windows-2025, cpu: x64, triple: x86_64-pc-windows-msvc}
+          - {runner: windows-11-arm, cpu: arm64, triple: aarch64-pc-windows-msvc}
+    runs-on: ${{ matrix.platform.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: '3.14'}
+      - uses: ./.github/actions/setup-windows
+        with: {cpu: '${{ matrix.platform.cpu }}', triple: '${{ matrix.platform.triple }}'}
+      - name: Build jaic and jacket
+        run: cargo build --locked -p jaic-cli -p jacket --no-default-features --features jaic-cli/static-llvm
+      - name: Test each upstream's newest release
+        run: python tools/bindings/recipe_tests.py --new --jacket "target/${{ matrix.platform.triple }}/debug/jacket.exe"

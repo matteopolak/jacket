@@ -4,7 +4,7 @@ the tool pins that are behind upstream (check_pin_updates.py) and the pinned ups
 repositories whose files changed (tools/corpus/corpus_updates.py) and the public Jai repositories the
 corpus does not pin yet (the saved result of tools/corpus/discover_upstreams.py).
 
-Usage (from the repository root, with `tools/` on `PYTHONPATH`):
+Usage (from the repository root):
 
     python3 tools/ci/scheduled_report.py                 # print the page
     python3 tools/ci/scheduled_report.py --out WIKI_DIR  # write WIKI_DIR/Scheduled-checks.md
@@ -13,6 +13,15 @@ Usage (from the repository root, with `tools/` on `PYTHONPATH`):
 The workflows are the ones under .github/workflows with a `schedule:` trigger, so a new timer shows up
 without a change here. Needs `GITHUB_REPOSITORY` (owner/name) and a token in `GITHUB_TOKEN` or `GH_TOKEN`.
 Exit status: 0 written, 3 GitHub or an upstream answer could not be read.
+
+Workflows that run on a timer (every workflow with a `schedule:` trigger) report in one place: the [Scheduled checks](https://github.com/matteopolak/jacket/wiki/Scheduled-checks) page of the wiki. It has one row per workflow with the result of its latest scheduled run, a link to that run and the jobs that failed, failures first, a list of the tool pins that are behind upstream, a list of the test data sources that are, a list of the header sources of the generated bindings that have a newer release, and the pinned corpus repositories whose pinned files changed (newest first, with commits behind and a compare link). Its summary counts the repositories that follow their default branch and names how many more are held at a consumer's submodule commit. A "New repositories" section lists public Jai repositories the corpus does not pin yet (stars, last push and `.jai` file count, newest push first, the first 25 with a count of the rest).
+
+The `scheduled report` workflow (`.github/workflows/scheduled-report.yml`) rewrites the page with `tools/ci/scheduled_report.py` when one of those workflows finishes a scheduled run, daily at 12:17 UTC, and by hand. The new repositories come from the `discovered` artifact of the latest successful daily `discover upstreams` run, so the report makes no GitHub search calls; the section shows the date of that run, says when it is more than 3 days old, and says so when no result exists. Nothing else edits the page. A workflow counts when it has a `schedule:` trigger; the report workflow lists the same workflows under `workflow_run`, and `tools/ci/test_scheduled_report.py` fails when the two lists differ.
+
+```sh
+GITHUB_REPOSITORY=matteopolak/jacket GH_TOKEN=$(gh auth token) python3 tools/ci/scheduled_report.py
+```
+prints the page (the corpus section needs only the token: no clones or builds); `--discovered FILE` adds the new repositories from a saved result (`gh run download <run> --name discovered`); `--out DIR` writes `DIR/Scheduled-checks.md`.
 """
 
 import argparse
@@ -24,6 +33,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 import check_pin_updates as pins
 import check_test_data
 from bindings import sources as header_sources
@@ -66,7 +76,7 @@ def scheduled_workflows(directory: Path = WORKFLOWS) -> list[Workflow]:
     for path in sorted(directory.glob("*.yml")):
         if path.name == SELF:
             continue
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         if not re.search(r"^\s+schedule:\s*$", text, re.MULTILINE):
             continue
         name = re.search(r"^name:\s*(.+?)\s*$", text, re.MULTILINE)
@@ -136,7 +146,7 @@ class Discovery:
 def load_discovery(path: Path | None) -> Discovery:
     """Read `{"generated": ISO time, "repositories": [...]}` from `path`; a missing or unreadable file is no result."""
     try:
-        data = json.loads(path.read_text()) if path else None
+        data = json.loads(path.read_text(encoding="utf-8")) if path else None
         return Discovery(datetime.fromisoformat(data["generated"].replace("Z", "+00:00")), list(data["repositories"]),
                          data.get("partial") is True)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
@@ -190,7 +200,7 @@ def test_data_section(rows: list) -> list[str]:
     if not rows:
         return lines + ["Every test data source is current."]
     lines += ["These test data sources have a newer upstream "
-              "([how to move one](https://github.com/matteopolak/jacket/blob/main/docs/maintainers/tools/test-data.md#keeping-pins-current)):",
+              "([how to move one](https://github.com/matteopolak/jacket/blob/main/tools/toolkit/test_data.py)):",
               "", "| Source | Pinned | Latest |", "| --- | --- | --- |"]
     return lines + [f"| {r.name} | `{check_test_data.short(r.current)}` | `{check_test_data.short(r.latest)}` |" for r in rows]
 
@@ -210,7 +220,7 @@ def page(runs: list[Run], never: list[Workflow], behind: list[pins.Row], now: da
     lines += ["", "## Tool pins", ""]
     if behind:
         lines += ["These pins are behind the latest stable upstream release "
-                  "([how to move one](https://github.com/matteopolak/jacket/blob/main/docs/maintainers/tools/pin-updates.md)):",
+                  "([how to move one](https://github.com/matteopolak/jacket/blob/main/tools/ci/check_pin_updates.py)):",
                   "", "| Pin | Pinned | Latest | File |", "| --- | --- | --- | --- |"]
         lines += [f"| {r.name} | `{r.pinned}` | {r.latest} | `{r.where}` |" for r in behind]
     else:
@@ -254,7 +264,7 @@ def main() -> int:
     text = page(runs, never, behind, now, os.environ.get("GITHUB_SHA", "local"), corpus,
                 load_discovery(args.discovered) if args.discovered else None, headers, test_data)
     if args.out:
-        (args.out / PAGE).write_text(text)
+        (args.out / PAGE).write_text(text, encoding="utf-8")
     else:
         print(text, end="")
     return 0

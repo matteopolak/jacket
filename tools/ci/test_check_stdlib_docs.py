@@ -77,7 +77,7 @@ class Binary(unittest.TestCase):
     def test_an_existing_binary_is_rebuilt_so_a_stale_one_never_lists_the_declarations(self):
         with tempfile.TemporaryDirectory() as target:
             binary = Path(target) / "jaic"
-            binary.write_text("")
+            binary.write_text("", encoding="utf-8")
             with mock.patch.dict(os.environ, {}, clear=False) as env, \
                     mock.patch.object(docs, "cargo_binary", return_value=binary), \
                     mock.patch.object(docs.subprocess, "run") as run:

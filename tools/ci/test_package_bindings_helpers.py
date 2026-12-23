@@ -18,9 +18,9 @@ class Packaging(unittest.TestCase):
 
         def fake(argv, check):
             if "-c" in argv:
-                Path(argv[argv.index("-o") + 1]).write_text("")
+                Path(argv[argv.index("-o") + 1]).write_text("", encoding="utf-8")
             else:
-                Path(argv[-2]).write_text("archive")
+                Path(argv[-2]).write_text("archive", encoding="utf-8")
 
         # The tools are faked too: the archive's name is under test, not finding clang.
         with (
@@ -32,35 +32,6 @@ class Packaging(unittest.TestCase):
         self.assertEqual(linux.name, "libgenerator_platform.a")
         self.assertEqual(windows.name, "generator_platform.lib")
         self.assertEqual(sorted(p.name for p in out.iterdir()), sorted([linux.name, windows.name]))
-
-    def test_linux_libclang_brings_the_llvm_libraries_it_names_and_not_the_systems(self):
-        lib = self.root / "lib"
-        lib.mkdir()
-        (lib / "libclang.so.23").write_text("clang")
-        (lib / "libclang.so").symlink_to("libclang.so.23")
-        (lib / "libLLVM.so.23.1").write_text("llvm")
-        out = self.root / "out"
-        out.mkdir()
-        names = {"libclang.so.23": ["libLLVM.so.23.1", "libc.so.6"], "libLLVM.so.23.1": ["libc.so.6"]}
-        with (
-            mock.patch.object(helpers, "needed", side_effect=lambda image: names[Path(image).resolve().name] if Path(image).resolve().name in names else names[Path(image).name]),
-            mock.patch.object(helpers.subprocess, "run") as run,
-        ):
-            copied = helpers.copy_linux_libclang(self.root, out)
-        self.assertEqual(sorted(p.name for p in copied), ["libLLVM.so.23.1", "libclang.so"])
-        self.assertEqual(run.call_count, 2)  # an $ORIGIN run path on each image
-        self.assertEqual((out / "libclang.so").read_text(), "clang")
-
-    def test_windows_libclang_brings_its_import_library_for_native_links(self):
-        (self.root / "bin").mkdir()
-        (self.root / "lib").mkdir()
-        (self.root / "bin/libclang.dll").write_text("dll")
-        (self.root / "lib/libclang.lib").write_text("import library")
-        out = self.root / "out"
-        out.mkdir()
-        copied = helpers.copy_windows_libclang(self.root, out)
-        self.assertEqual(sorted(p.name for p in copied), ["libclang.dll", "libclang.lib"])
-        self.assertEqual((out / "libclang.lib").read_text(), "import library")
 
 
 if __name__ == "__main__":

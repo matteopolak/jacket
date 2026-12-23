@@ -31,7 +31,21 @@ def verdict(jobs, name):
 
 
 def gh(*args):
-    return subprocess.run(["gh", *args], check=True, capture_output=True, text=True).stdout
+    done = subprocess.run(["gh", *args], capture_output=True, text=True, encoding="utf-8")
+    if done.returncode != 0:
+        raise ChildProcessError(f"gh {args[0]} failed: {done.stderr.strip()}")
+    return done.stdout
+
+
+def look(repo, run, name):
+    """The `verdict` on the job now. GitHub not answering says nothing about the job, so it is still `waiting`:
+    the next look, before the same deadline, asks again."""
+    try:
+        pages = json.loads(gh("api", "--paginate", "--slurp", f"repos/{repo}/actions/runs/{run}/jobs?per_page=100"))
+    except ChildProcessError as error:
+        print(f"wait_for_compiler: {error}", flush=True)
+        return "waiting"
+    return verdict([job for page in pages for job in page["jobs"]], name)
 
 
 def main():
@@ -47,8 +61,7 @@ def main():
     polls = args.timeout // args.interval + 1
 
     for _ in range(polls):
-        pages = json.loads(gh("api", "--paginate", "--slurp", f"repos/{repo}/actions/runs/{run}/jobs?per_page=100"))
-        state = verdict([job for page in pages for job in page["jobs"]], args.job)
+        state = look(repo, run, args.job)
 
         if state == "success":
             gh("run", "download", run, "--repo", repo, "--name", args.artifact, "--dir", args.out)

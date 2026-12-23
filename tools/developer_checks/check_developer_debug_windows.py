@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Cross-build owned Windows Debug code; never claim Windows execution on macOS."""
 import json
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks import build_developer_bindings
 from developer_checks.build_developer_bindings import mingw_prefix
 import platform
@@ -70,7 +74,7 @@ def main():
                 "sdk_header_sha256": {str(path): sha256_file(path) for path in headers},
                 "gcc_version": run([gcc, "--version"]).splitlines()[0],
                 "exports": sorted(names), "runtime_status": "pending coordinator Windows native CI"}
-    (output_dir("developer-tools-windows-debug-evidence.json")).write_text(json.dumps(metadata, indent=2) + "\n")
+    (output_dir("developer-tools-windows-debug-evidence.json")).write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     print("Windows Debug x64 SDK DLL/import/export checks and arm64 compilation passed; native runtime evidence pending")
 
 

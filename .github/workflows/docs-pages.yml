@@ -55,7 +55,6 @@ concurrency:
 env:
   # The compilers these jobs build have no stdlib beside them; they use the checkout's.
   JAIC_STDLIB: ${{ github.workspace }}/stdlib
-  PYTHONPATH: ${{ github.workspace }}/tools
   CARGO_INCREMENTAL: '0'
 jobs:
   build:
@@ -99,16 +98,21 @@ jobs:
         run: |
           cargo build --release --locked --offline -p jacket -p jaic-cli -p jailint
           target/release/jaic jaifmt/main.jai -O2 -exe target/release/jaifmt
+      # The reference links the types of `Metal`. A ref from before its recipe holds them in `stdlib`.
+      - name: Write Metal's declarations for every macOS and iOS target
+        if: ${{ hashFiles('tools/bindings/recipes/metal.toml') != '' }}
+        run: python3 tools/bindings/recipe_tests.py metal --fill bindings --jacket target/release/jacket
+      - name: Write the spec pages
+        run: python3 tools/spec/build.py --out target/spec
       - name: Build the site
         env:
           VERSION: ${{ steps.pick.outputs.version }}
           REF: ${{ inputs.source_ref || steps.pick.outputs.ref }}
         run: target/release/jacket doc --base-url / --version "$VERSION" --source-ref "$REF" --runtime target/doc-runtime --out target/doc-site
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: {node-version: '24'}
+      - uses: ./.github/actions/setup-node
       - name: Check documentation validation helpers
         run: |
-          PYTHONPATH=tools python3 -m unittest discover -s tools/dev -p test_doc_palette.py
+          python3 tools/discover_tests.py -s tools/dev -p test_doc_palette.py
           node --test tools/dev/test_chrome_startup.ts tools/dev/test_doc_samples.ts tools/dev/test_doc_sidebar.ts tools/dev/test_doc_search.ts tools/dev/test_doc_editor.ts
       - name: Check documentation accessibility and layout
         if: ${{ inputs.browser_checks || vars.DOCS_BROWSER_CHECKS != 'false' }}

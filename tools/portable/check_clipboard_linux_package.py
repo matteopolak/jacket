@@ -11,6 +11,7 @@ import subprocess
 import sys
 
 from clipboard_linux_diagnostics import report_failure
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.hashing import sha256_file
 from toolkit.repo import ROOT
 
@@ -34,7 +35,7 @@ def main():
     if platform.system() != "Linux" or not os.environ.get("DISPLAY"):
         parser.error("requires actual Linux and an authorized ephemeral X11 display")
     proof = args.verification_receipt.resolve(strict=True)
-    prior = json.loads(proof.read_text())
+    prior = json.loads(proof.read_text(encoding="utf-8"))
     require_runtime_verification(proof, prior)
     compiler = proof.parent / "tools/debug/jaic"
     if sha256_file(compiler) != prior["compiler_sha256"]:
@@ -48,6 +49,8 @@ def main():
     package.mkdir()
     shutil.copy2(compiler, package / "jaic")
     shutil.copytree(ROOT / "stdlib", package / "stdlib", ignore=shutil.ignore_patterns("tests"))
+    # The generated X11 bindings Clipboard imports, where an install keeps them.
+    shutil.copytree(ROOT / "bindings/any", package / "bindings/any")
     cpu = {"x86_64": "x64", "aarch64": "arm64"}[platform.machine()]
     native_relative = Path("native-libs") / ("linux-" + cpu)
     subprocess.run(
@@ -62,7 +65,7 @@ def main():
         timeout=120,
     )
     native_receipt = json.loads(
-        (package / native_relative / "portable-clipboard-build.json").read_text()
+        (package / native_relative / "portable-clipboard-build.json").read_text(encoding="utf-8")
     )
     for name, sha in native_receipt["inputs"].items():
         if sha != prior["source_inputs"][name]:
@@ -93,7 +96,7 @@ def main():
             env=environment,
             capture_output=True,
             text=True,
-            timeout=120,
+            timeout=120, encoding="utf-8",
         )
         passed = (
             process.returncode != 0 and "portable_clipboard" in process.stderr
@@ -112,7 +115,7 @@ def main():
                 expected_missing=missing,
             )
         )
-        (output / "report.json").write_text(json.dumps(rows, indent=2) + "\n")
+        (output / "report.json").write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
         if not passed:
             row = dict(rows[-1], name="relocated-package-command")
             report_failure(row, output / "report.json")

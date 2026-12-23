@@ -4,6 +4,9 @@ import json
 from pathlib import Path
 import platform
 import re
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks import build_developer_check
 from developer_checks.dev_common import JAIFMT, ROOT, labeled_runner, sha256_file, cargo_binary, output_dir, TRIPLES
 from developer_checks.build_developer_bindings import llvm_prefix
@@ -16,7 +19,7 @@ def prepare():
     prefix = llvm_prefix()
     # Stage Check's engine with its reviewed parameter constants;
     # production public visibility is checked separately under Windows.
-    facade = (ROOT / "stdlib/Check/engine.jai").read_text()
+    facade = (ROOT / "stdlib/Check/engine.jai").read_text(encoding="utf-8")
     first, body = facade.split("#module_parameters(", 1)
     parameters, body = body.split(");", 1)
     if "CHECK_BINDINGS := true" not in parameters or "DEBUG_BINDINGS := false" not in parameters:
@@ -37,12 +40,12 @@ def prepare():
         if not link.exists():
             link.symlink_to(library)
     staged = output_dir("developer-tools-check-staged.jai")
-    staged.write_text("// Test staging of NEW production code; private engine parameters fixed for staged host validation.\n" + body)
+    staged.write_text("// Test staging of NEW production code; private engine parameters fixed for staged host validation.\n" + body, encoding="utf-8")
     debug_staged = output_dir("developer-tools-check-debug-staged.jai")
     if body.count("DEBUG_BINDINGS :: false;") != 1:
         raise RuntimeError("Debug accounting staging must change only the reviewed debug constant")
-    debug_staged.write_text("// Test-only debug accounting configuration.\n" + body.replace("DEBUG_BINDINGS :: false;", "DEBUG_BINDINGS :: true;"))
-    fields = ["scalars", "zero", "reference", "callback", "array", "record", "method"]
+    debug_staged.write_text("// Test-only debug accounting configuration.\n" + body.replace("DEBUG_BINDINGS :: false;", "DEBUG_BINDINGS :: true;"), encoding="utf-8")
+    fields = ["scalars", "zero", "reference", "callback", "array", "record", "method", "text", "space", "wide", "variadic"]
     rows = []
     for target in ["arm64-apple-macos13", TRIPLES["windows-x64"]]:
         native = output_dir(f"developer-tools-check-{target}.o")
@@ -60,7 +63,7 @@ def prepare():
     names = output_dir("developer-tools-check-names.jai")
     names.write_text("Entry :: struct {\n" + "\n".join(f"{field}: string;" for field in fields) +
                       "\n}\nsymbols :: Entry.[\n" + ",\n".join(".{ " + ", ".join(
-                          f"{field} = {json.dumps(row[field])}" for field in fields) + " }" for row in rows) + "];\n")
+                          f"{field} = {json.dumps(row[field])}" for field in fields) + " }" for row in rows) + "];\n", encoding="utf-8")
     run([JAIFMT, "--config", ROOT / "jacket.toml", staged, debug_staged, names], expected="")
     return staged, names
 
@@ -125,7 +128,7 @@ def main():
         if len(sdk_links) != 1 or not sdk_links[0].startswith("@loader_path/../../internal/developer-tools/clang-bindings/"):
             raise RuntimeError("Production Check helper must select its distribution LLVM runtime")
         runtime = ROOT / "stdlib/internal/developer-tools/clang-bindings"
-        manifest = json.loads((runtime / "runtime-sdk.json").read_text())
+        manifest = json.loads((runtime / "runtime-sdk.json").read_text(encoding="utf-8"))
         name = Path(sdk_links[0]).name
         sdk_image = prefix / "lib" / name
         sdk_hash = sha256_file(sdk_image)
@@ -136,7 +139,7 @@ def main():
                     "llvm_library": sdk_links[0], "configured_sdk_runtime_sha256": sdk_hash, "parsing_pool_effects": stats_measurements,
                     "continuable_diagnostics": 10, "module_availability": "Windows only; NEW code staged on Mac",
                     "windows_native_execution": False, "actual_compiler_header_integration": True}
-        (output_dir("developer-tools-check-evidence.json")).write_text(json.dumps(evidence, indent=2) + "\n")
+        (output_dir("developer-tools-check-evidence.json")).write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
     print("Check staged public mangled-signature effects passed interpreter/native Mac O0/O2; Windows native execution remains unverified")
 
 

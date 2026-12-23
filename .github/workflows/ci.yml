@@ -38,8 +38,6 @@ on:
 permissions:
   contents: read
 env:
-  # tools/ holds the folders the Python scripts import from (`from toolkit.repo import ROOT`).
-  PYTHONPATH: ${{ github.workspace }}/tools
   # A warning in our own crates fails the build on every target (Cargo's `build.warnings`); dependencies' warnings stay capped.
   CARGO_BUILD_WARNINGS: deny
   # A Rust test whose tool is missing fails here instead of skipping (`JACKET_TEST_REQUIRE_TOOLS`).
@@ -57,22 +55,23 @@ env:
   # one; the block budget still stops runaway compile-time code.
   JACKET_CHECK_TIME_LIMIT: '0'
   # llvm-mingw (https://github.com/mstorsjo/llvm-mingw): the MinGW-w64 toolchain for Windows arm64.
-  LLVM_MINGW_VERSION: '20260922'
+  LLVM_MINGW_VERSION: '20261202'
   # Mesa's llvmpipe software OpenGL for the Windows window tests (the runners only have GDI's
   # OpenGL 1.1): the prebuilt https://github.com/mmozeiko/build-mesa release, one opengl32.dll per
   # CPU. It goes next to the programs, which Windows searches before System32.
-  MESA_VERSION: 26.2.5
-  MESA_SHA256_X64: d1b713ca2a7fba47a50c058099f13c435ddb76a16a422c334e4d787f9755a31d
-  MESA_SHA256_ARM64: e7df75398d50e07a68bbffa5cff2ece4c85e5f8ef8bda497f560dd04fe60cbbd
+  MESA_VERSION: 26.3.1
+  MESA_SHA256_X64: 08145a3717e0c1be0d97b74b53070f14eb39cb2f7de22f84fe20d1a581299c12
+  MESA_SHA256_ARM64: c74c960c0416f3fa7f55dd877c34bbb1408f097cdf20a5638cd10ac1c90ae3c5
   GALLIUM_DRIVER: llvmpipe
-# A newer push (to main or a pull request) cancels the older run there, so only the latest commit
-# is checked. Nightly and manual runs each get their own group and are never cancelled by a push.
+# A newer push to a pull request or branch cancels the older run there. On main a started run
+# finishes and only the newest waiting push is kept, so each run covers every commit since the last.
+# Nightly and manual runs each get their own group.
 concurrency:
   group: ${{ github.workflow }}-${{ contains(fromJSON('["push","pull_request"]'), github.event_name) && github.ref || github.run_id }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   changes:
-    # Which of the path-gated jobs below run (tools/ci/ci_changes.py lists the paths).
+    # Which of the jobs below run, and their legs (tools/ci/ci_changes.py).
     name: select what runs
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -85,10 +84,9 @@ jobs:
       stdlib_changed: ${{ steps.select.outputs.stdlib_changed }}
       test_matrix: ${{ steps.select.outputs.test_matrix }}
       stdlib_matrix: ${{ steps.select.outputs.stdlib_matrix }}
+      stdlib_intel_matrix: ${{ steps.select.outputs.stdlib_intel_matrix }}
       stdlib_platforms: ${{ steps.select.outputs.stdlib_platforms }}
       sanitizer_matrix: ${{ steps.select.outputs.sanitizer_matrix }}
-      tpde_matrix: ${{ steps.select.outputs.tpde_matrix }}
-      direct_matrix: ${{ steps.select.outputs.direct_matrix }}
       direct_default_matrix: ${{ steps.select.outputs.direct_default_matrix }}
       windows_stdlib_matrix: ${{ steps.select.outputs.windows_stdlib_matrix }}
       windows_stdlib_builds: ${{ steps.select.outputs.windows_stdlib_builds }}
@@ -107,7 +105,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ github.ref_name }}
         run: |
-          sha="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch "$BRANCH" --event push --status success --limit 1 --json headSha -q '.[0].headSha' || true)"
+          sha="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch "$BRANCH" --event push --status success --limit 1 --json headSha -q '.[0].headSha')"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - id: select
         env:
@@ -148,24 +146,95 @@ jobs:
             .work/test-times.json
             .work/test-times-windows.json
           retention-days: 1
-  docs:
-    # Runs for every change, docs-only ones too.
-    if: contains(fromJSON(needs.changes.outputs.jobs), 'docs')
-    name: docs and tooling checks
+  checks:
+    # What needs no build: the Python, shell and TypeScript of the tools, the documentation site's JS and CSS, and the
+    # dependencies. Runs for every change, docs-only ones too.
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'checks')
+    name: repository checks
     needs: changes
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
       # Every skip and deny in the stdlib fuzz targets has a reason, and every crate is fuzzed or exempt with one.
       - name: Fuzz targets and coverage list
-        run: PYTHONPATH=tools python3 tools/fuzz/check_targets.py
-      # ruff's default rules over the Python tooling (ruff.toml; the version is pinned in .github/pins.json).
+        if: ${{ !cancelled() }}
+        run: python3 tools/fuzz/check_targets.py
+      # The lint rules of ruff.toml over the Python tooling (ruff.toml; the version is pinned in .github/pins.json).
       - name: Python lint
+        if: ${{ !cancelled() }}
         run: |
-          python3 -m pip install ruff==0.14.14
+          python3 -m pip install ruff==0.17.6
           ruff check tools .github
+      # Python text I/O names its encoding: ruff's PLW1514 plus the calls it cannot see (ruff.toml).
+      - name: Python text encoding
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/check_python_encoding.py
+      - name: Lint every shell script
+        if: ${{ !cancelled() }}
+        # *.sh and files with a sh/bash shebang, as the pre-commit hook picks them.
+        run: |
+          shellcheck --version
+          sh tools/dev/staged-files.sh shell-all | xargs shellcheck -x -P SCRIPTDIR
+      # The JS and CSS of the documentation site (`just site-assets`).
+      - uses: ./.github/actions/setup-node
+        if: ${{ !cancelled() }}
+      - name: Validate the pnpm version's age before installing
+        if: ${{ !cancelled() }}
+        run: node editors/vscode/scripts/check-dependency-age.ts --dir crates/jacket/src/doc/site-tools
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: ${{ !cancelled() }}
+        with:
+          package_json_file: crates/jacket/src/doc/site-tools/package.json
+      - name: Install npm dependencies
+        if: ${{ !cancelled() }}
+        working-directory: crates/jacket/src/doc/site-tools
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Lint, type-check and check the formatting of crates/jacket/src/doc/site/assets
+        if: ${{ !cancelled() }}
+        working-directory: crates/jacket/src/doc/site-tools
+        run: pnpm run lint
+      # The TypeScript scripts under tools/ (`just tools-scripts`).
+      - name: Validate the pnpm version's age before installing
+        if: ${{ !cancelled() }}
+        run: node editors/vscode/scripts/check-dependency-age.ts --dir tools
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: ${{ !cancelled() }}
+        with:
+          package_json_file: tools/package.json
+      - name: Install npm dependencies
+        if: ${{ !cancelled() }}
+        working-directory: tools
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Lint, type-check and check the formatting of tools/**/*.ts
+        if: ${{ !cancelled() }}
+        working-directory: tools
+        run: pnpm run lint
+      # Unused dependencies (cargo-machete) and duplicate versions, licenses, sources and advisories of the locked
+      # graph (cargo-deny, deny.toml); docs/maintainers/tools/development.md.
+      - if: ${{ !cancelled() }}
+        run: python3 tools/ci/install_pinned.py rust --component rust-analyzer
+      - uses: ./.github/actions/install-tool
+        if: ${{ !cancelled() }}
+        with: {tool: cargo-machete}
+      - uses: ./.github/actions/install-tool
+        if: ${{ !cancelled() }}
+        with: {tool: cargo-deny}
+      - name: Unused dependencies
+        if: ${{ !cancelled() }}
+        run: cargo machete
+      - name: Duplicate versions, licenses, sources and advisories
+        if: ${{ !cancelled() }}
+        run: cargo deny --locked check
+      - name: Exported items nothing uses
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/check_unused_exports.py
+      - name: Pinned actions match their tags and are at least 14 days old
+        if: ${{ !cancelled() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/ci/check_action_pins.py --policy
   pgo-processes:
     if: github.event_name == 'workflow_dispatch' && inputs.pgo_processes
     name: PGO process ownership (${{ matrix.runner }})
@@ -235,7 +304,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      PYTHONPATH: tools
       CARGO_TARGET_DIR: ${{ github.workspace }}/target/meowhash-build
       CARGO_BUILD_JOBS: '2'
       JAIC_STDLIB: ${{ github.workspace }}/stdlib
@@ -260,35 +328,6 @@ jobs:
           name: meowhash-evidence-${{ github.run_id }}
           path: target/meow-evidence
           if-no-files-found: error
-  dependency-hygiene:
-    needs: changes
-    if: contains(fromJSON(needs.changes.outputs.jobs), 'dependency-hygiene')
-    # Unused dependencies (cargo-machete) and duplicate versions, licenses, sources and
-    # advisories of the locked graph (cargo-deny, deny.toml); docs/maintainers/tools/development.md.
-    name: dependency hygiene
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false}
-      - run: python3 tools/ci/install_pinned.py rust --component rust-analyzer
-      - uses: ./.github/actions/install-tool
-        with: {tool: cargo-machete}
-      - uses: ./.github/actions/install-tool
-        with: {tool: cargo-deny}
-      - name: Unused dependencies
-        run: cargo machete
-      - name: Duplicate versions, licenses, sources and advisories
-        if: ${{ !cancelled() }}
-        run: cargo deny --locked check
-      - name: Exported items nothing uses
-        if: ${{ !cancelled() }}
-        run: PYTHONPATH=tools python3 tools/ci/check_unused_exports.py
-      - name: Pinned actions match their tags and are at least 14 days old
-        if: ${{ !cancelled() }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python3 tools/ci/check_action_pins.py --policy
   scripting-wasm:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'scripting-wasm')
@@ -302,8 +341,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
       # node 24: JSPI's WebAssembly.Suspending (behind --experimental-wasm-jspi) for the WebGPU host test.
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: {node-version: '24'}
+      - uses: ./.github/actions/setup-node
       - name: Install the pinned Rust toolchain and wasm target
         run: python3 tools/ci/install_pinned.py rust --component rustfmt --component clippy --target wasm32-unknown-unknown
       - uses: ./.github/actions/rust-cache
@@ -325,14 +363,17 @@ jobs:
           node tools/browser/check_jaifmt_wasm.ts engine target/ci-wasm/jai_wasm.wasm
           node --test tools/browser/test_*.ts tools/dev/test_chrome_startup.ts tools/dev/test_doc_samples.ts tools/dev/test_doc_sidebar.ts tools/dev/test_doc_search.ts tools/dev/test_doc_editor.ts
       - name: WebGPU host bridge (mock WebGPU; the engine suspends through JSPI)
-        # docs/maintainers/changing/extensions/webgpu.md#tests. Node 24 has JSPI behind a V8 flag, so the file runs
+        # tools/bindings/run_webgpu_native.py lists the WebGPU tests. Node 24 has JSPI behind a V8 flag, so the file runs
         # directly (node:test in this process) rather than in a `--test` child without the flag.
         run: |
           JAI_WASM_DIR=target/ci-wasm node --experimental-wasm-jspi tools/bindings/test_webgpu_host.ts
           JAI_WASM_DIR=target/ci-wasm node --experimental-wasm-jspi tools/bindings/test_canvas_input.ts
           JAI_WASM_DIR=target/ci-wasm node --experimental-wasm-jspi tools/bindings/test_audio_host.ts
           JAI_WASM_DIR=target/ci-wasm node --experimental-wasm-jspi tools/bindings/test_websocket_host.ts
+          node tools/browser/check_storage_browser.ts --engine target/ci-wasm
+          node tools/browser/check_http_browser.ts --engine target/ci-wasm
           node --experimental-wasm-jspi tools/bindings/test_aot_host.ts
+          node --test tools/bindings/test_assets.ts
       - name: Run every stdlib test in the browser engine
         # Some tests are skipped because they need what the browser lacks (native libraries, windows); a test that only
         # partly does skips that part itself under `OS == .WASM`. The browser release runs the same check.
@@ -361,6 +402,11 @@ jobs:
           font: 'false'
           brew: mingw-w64
       - uses: ./.github/actions/native-libs-cache
+      - name: Digest of the SDK headers
+        run: |
+          cd tools && python3 -m toolkit.xcode digest
+          python3 -m toolkit.xcode digest "$(xcrun --sdk iphoneos --show-sdk-path)"
+          python3 -m toolkit.xcode digest "$(xcrun --sdk iphonesimulator --show-sdk-path)"
       - name: Build the native helper libraries
         run: bash tools/native_libs/ci_native_deps.sh developer
       - name: Generated bindings are current
@@ -368,15 +414,13 @@ jobs:
         run: |
           cargo build --locked -p jaic-cli
           python3 tools/dev/dev.py ensure-jaifmt
-          (cd tools && PYTHONPATH=. python3 developer_checks/build_developer_bindings.py && PYTHONPATH=. python3 developer_checks/build_generator_platform.py)
-          PYTHONPATH=tools python3 tools/bindings/generator/generate.py --check --jaic target/debug/jaic --formatter target/jaifmt
+          python3 tools/bindings/generator/generate.py --check --jaic target/debug/jaic --formatter target/jaifmt
       - name: Regenerate the bindings
         if: ${{ inputs.bindings_patch }}
         run: |
           cargo build --locked -p jaic-cli
           python3 tools/dev/dev.py ensure-jaifmt
-          (cd tools && PYTHONPATH=. python3 developer_checks/build_developer_bindings.py && PYTHONPATH=. python3 developer_checks/build_generator_platform.py)
-          PYTHONPATH=tools python3 tools/bindings/generator/generate.py --jaic target/debug/jaic --formatter target/jaifmt
+          python3 tools/bindings/generator/generate.py --jaic target/debug/jaic --formatter target/jaifmt
           git add -A
           git status --short | head -50
           git diff --cached --binary > "$RUNNER_TEMP/macos-bindings.patch"
@@ -413,7 +457,7 @@ jobs:
           font: 'false'
           # QEMU for the freestanding tests (qemu-system-misc has the AVR one), and llvm-ar for
           # the compiler-rt build below.
-          apt-packages: ${{ startsWith(matrix.runner, 'ubuntu-24.04') && (contains(matrix.parts, ',rust,') || contains(matrix.parts, ',targets,')) && format('qemu-system-arm qemu-system-misc llvm {0} {1}', contains(matrix.parts, ',rust,') && env.DEBUGGER_PACKAGES || '', contains(matrix.parts, ',rust,') && matrix.architecture == 'x86_64' && env.X64_RUNNER_PACKAGES || '') || '' }}
+          apt-packages: ${{ startsWith(matrix.runner, 'ubuntu-24.04') && (contains(matrix.parts, ',rust,') || contains(matrix.parts, ',targets,') || contains(matrix.parts, ',split,')) && format('qemu-system-arm qemu-system-misc llvm {0} {1}', (contains(matrix.parts, ',rust,') || contains(matrix.parts, ',split,')) && env.DEBUGGER_PACKAGES || '', contains(matrix.parts, ',rust,') && matrix.architecture == 'x86_64' && env.X64_RUNNER_PACKAGES || '') || '' }}
       # The builds depend only on the pinned source list and the host, so a cache hit skips the
       # download and the compile.
       - if: ${{ (startsWith(matrix.runner, 'ubuntu-24.04') && (contains(matrix.parts, ',rust,') || contains(matrix.parts, ',targets,'))) || startsWith(matrix.runner, 'macos') }}
@@ -432,8 +476,7 @@ jobs:
       - uses: ./.github/actions/install-tool
         with: {tool: just}
       # node 24: Memory64 without a flag, for the wasm64 modules `jaic -os wasm` writes.
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: {node-version: '24'}
+      - uses: ./.github/actions/setup-node
       # Names every missing tool with its install command, before a test fails on it. Only the
       # legs that run the Rust tests or the board tests have QEMU (installed above).
       - name: Check the tools the target tests use
@@ -461,9 +504,22 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Linux ]; then bash tools/native_libs/ci_native_deps.sh clipboard; fi
           bash tools/native_libs/ci_native_deps.sh developer
+      # The parts that read `Metal`: the checks for every OS, the examples built for iOS, the API reference, the lint for
+      # macOS, and a Mac's own.
+      - name: Build jaic and jacket for Metal's declarations
+        id: build-metal
+        if: ${{ runner.os == 'macOS' || contains(matrix.parts, ',rust,') || contains(matrix.parts, ',diff,') || contains(matrix.parts, ',targets,') || contains(matrix.parts, ',jai,') || contains(matrix.parts, ',lint-macos,') }}
+        run: cargo build --locked -p jaic-cli -p jacket
+      - name: Write Metal's declarations for every macOS and iOS target
+        if: ${{ steps.build-metal.outcome == 'success' }}
+        run: python3 tools/bindings/recipe_tests.py metal --fill bindings --jacket target/debug/jacket
       # Each check runs even when an earlier one failed (once setup has
       # succeeded), so every failure shows as its own red step and fails the job.
       # After setup, so a failed repository check does not skip the checks that need setup.
+      # check_changelog.py compares the released notes with main's; the checkout is shallow.
+      - name: Fetch main's changelog
+        if: ${{ !cancelled() && matrix.runner == 'ubuntu-24.04' && contains(matrix.parts, ',jai,') }}
+        run: git fetch --no-tags --depth=1 origin +main:refs/remotes/origin/main
       - name: Validate public checkout compilation inputs
         if: ${{ !cancelled() && matrix.runner == 'ubuntu-24.04' && contains(matrix.parts, ',jai,') }}
         run: |
@@ -472,7 +528,11 @@ jobs:
       # `just fmt`, `just lint` and the jailint they run use every core instead of the local default of 3.
       - name: Use every core for fmt and lint
         run: echo "JAI_JOBS=$(getconf _NPROCESSORS_ONLN)" >> "$GITHUB_ENV"
-      # The Rust format and clippy checks run on the first Rust shard of each platform.
+      # The Rust format and clippy checks run on the first Rust shard of each platform. rustfmt.toml uses
+      # unstable options, so the format check runs the pinned nightly's rustfmt (pins.json `rust_nightly`).
+      - name: Install the pinned nightly rustfmt
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',rust,') && startsWith(matrix.shard, '1/') }}
+        run: python tools/ci/install_pinned.py rust --nightly --component rustfmt
       - name: Format check
         id: format
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',rust,') && startsWith(matrix.shard, '1/') }}
@@ -517,7 +577,7 @@ jobs:
       # a note), so it gets this step on one leg, with a budget that slow runners meet.
       - name: Language server scale budget
         id: lsp-scale
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' && matrix.runner == 'ubuntu-24.04' && contains(matrix.parts, ',rust,') && startsWith(matrix.shard, '1/') }}
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && matrix.lsp_budgets }}
         env:
           JAILSP_ENFORCE_SCALE_BUDGET: '1'
         run: |
@@ -530,16 +590,16 @@ jobs:
       # the program, and peak memory stays within a budget per thousand lines. Counts and memory, not
       # times; the release timings are in the performance gate's editor job.
       - name: Language server editor session budget
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' && matrix.runner == 'ubuntu-24.04' && contains(matrix.parts, ',rust,') && startsWith(matrix.shard, '1/') }}
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && matrix.lsp_budgets }}
         run: |
           cargo build --locked -p jai-language-server --bin jailsp
           python3 tools/bench/lsp_editor.py --server target/debug/jailsp --rounds 2 --base-mib 350 --mib-per-kloc 12 3000 25000 60000x12
       - name: Native tests with every program divided into parts
         id: split-native
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',split,') }}
-        # JACKET_TEST_CODEGEN_UNITS=4 (the tests start jaic with -codegen_units 4) divides each native build into four codegen units (call-graph parts
+        # JACKET_TEST_CODEGEN_UNITS=4 (the tests start jaic with -dev_llvm_units 4) divides each build LLVM writes into four codegen units (call-graph parts
         # when optimized), so a code generation bug that only shows across parts fails here
-        # (docs/maintainers/native/llvm-backend.md). Tests about a single module pin one unit themselves.
+        # (crates/jaic-llvm/src/lib.rs). Tests about a single module pin one unit themselves.
         run: JACKET_TEST_CODEGEN_UNITS=4 cargo nextest run --profile ci -p jaic-cli --locked --test native --test optimized_split --test debug_info --test embedded_data
       - name: Standard library tests on a board (QEMU)
         # `jacket test --target` builds the NONE-compatible tests for the board and runs each in
@@ -551,28 +611,30 @@ jobs:
           target/debug/jacket test --target Mps2_An386 --path stdlib/Extensions/Embedded
       - name: Stdlib type-checks and Objective-C selectors
         id: stdlib-targets
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',targets,') }}
-        # Every stdlib module with -no_dce for linux, macos, windows and wasm, against
-        # tests/compiler/stdlib-targets.txt. targets_part can share this work independently
-        # of native Rust's shard. Objective-C selectors check their arguments and, on macOS,
-        # the runtime (docs/maintainers/tools/testing.md), only in the first target share.
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',targets,') && matrix.runner != 'ubuntu-24.04-arm' }}
+        # Every stdlib module with -no_dce for every target, against tests/compiler/stdlib-targets.txt.
+        # The CPU is named, so Linux x64 says it all but what compile-time code calls on a Mac, which a
+        # Mac checks for the macOS targets (ci_changes.py). Objective-C selectors check their arguments
+        # and, on macOS, the runtime (docs/maintainers/tools/testing.md), only in the first share.
         env:
-          JACKET_STDLIB_TARGETS_PART: ${{ matrix.targets_part || matrix.shard }}
+          JACKET_STDLIB_TARGETS_PART: ${{ matrix.shard }}
+          JACKET_STDLIB_TARGETS_OS: ${{ runner.os == 'macOS' && 'macos' || '' }}
         run: |
           objc=()
           [[ "$JACKET_STDLIB_TARGETS_PART" == 1/* ]] && objc=(--test objc_selectors)
           cargo nextest run --profile ci --ignore-default-filter -p jaic-cli --locked --test stdlib_targets "${objc[@]}"
       - name: Stdlib tests and doc examples type-check for every OS
         id: doc-targets
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',targets,') }}
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && needs.changes.outputs.full == 'true' && contains(matrix.parts, ',targets,') && runner.os == 'Linux' }}
         # Every test and doc example of the standard library, type-checked (not built or run) for
-        # linux, macos, windows and wasm, so a mistake that only shows on another OS fails here and
-        # not after the merge (docs/tools/jacket-test.md). The target-work share of each OS's tests.
+        # linux, macos, windows, wasm, android and ios, so a mistake that only shows on another OS fails here and
+        # not after the merge (docs/tools/jacket-test.md). This leg's share of each OS's tests, for the
+        # host's CPU: x64 and arm64 Linux cover both.
         env:
-          JACKET_PART: ${{ matrix.targets_part || matrix.shard }}
+          JACKET_PART: ${{ matrix.shard }}
         run: |
           cargo build -q -p jaic-cli -p jacket --locked
-          for os in linux macos windows wasm; do
+          for os in linux macos windows wasm android ios; do
             target/debug/jacket test -q --check-only --os "$os" --partition "count:$JACKET_PART"
           done
       - name: Prepare hash-pinned SDL Python test inputs
@@ -592,7 +654,7 @@ jobs:
         run: |
           cargo build --locked -p jacket -p jaic-cli
           python3 tools/run_tests.py
-      # Every other generator must reproduce its checked-in files (docs/maintainers/tools/tools-layout.md).
+      # Every other generator must reproduce its checked-in files (tools/generators/generate_tools_index.py).
       - name: Generated sources check
         id: generated-check
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',jai,') && matrix.runner == 'ubuntu-24.04' }}
@@ -610,6 +672,7 @@ jobs:
           cargo build --locked -p jacket -p jaic-cli -p jailint
           test -x target/jaifmt
           cp target/jaifmt target/debug/jaifmt
+          python3 tools/spec/build.py --out target/spec
           target/debug/jacket doc --check
       - name: Native Linux File_Watcher ownership and notifications
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && runner.os == 'Linux' && contains(matrix.parts, ',jai,') }}
@@ -665,6 +728,12 @@ jobs:
             wasm=(--wasm target/ci-wasm)
           fi
           python3 tools/differential/jaic_diff.py --jaic target/debug/jaic --backends "$backends" "${wasm[@]}" corpus gen:1:40
+      # The compiled half of what the scripting-wasm job checks on the interpreter: it needs LLVM.
+      - name: Storage and Http hosts with compiled wasm, in Chrome
+        if: ${{ !cancelled() && steps.backends.outcome == 'success' && runner.os == 'Linux' && matrix.architecture == 'x86_64' }}
+        run: |
+          node tools/browser/check_storage_browser.ts --jaic target/debug/jaic
+          node tools/browser/check_http_browser.ts --jaic target/debug/jaic
       - name: Training sweep
         id: training-sweep
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',diff,') }}
@@ -679,7 +748,7 @@ jobs:
         # jaifmt compiled to wasm64 must format every golden case exactly like native jaifmt, and WASI
         # modules must behave like the interpreter (docs/targets/wasm-target.md).
         run: |
-          cargo build --locked -p jaic-cli
+          cargo build --locked -p jaic-cli -p jacket
           target/debug/jaic jaifmt/main.jai -O2 -exe target/jaifmt
           python3 tools/stdlib/check_platform_io.py --jaic target/debug/jaic --stdlib stdlib --wasm --case File/tests/unicode-paths
           target/debug/jaic jaifmt/wasm.jai -os wasm -O2 -no_debug_info -exe target/jaifmt.wasm
@@ -696,10 +765,10 @@ jobs:
           ../target/debug/jacket test --runner "node --no-warnings $PWD/../tools/wasi_run.ts" -- -target wasm32-wasi
       - name: Linux i686 stdlib
         id: i686-stdlib
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',i686,') }}
         # The stdlib roots that are fully green on i686 (4-byte pointers, 4-aligned 64-bit integers),
         # linked with gcc -m32 and run natively: an x86-64 kernel runs 32-bit programs
-        # (docs/maintainers/compiler/targets.md). Add a root to tools/dev/i686-roots.txt when it passes.
+        # (crates/jaic/src/target.rs). Add a root to tools/dev/i686-roots.txt when it passes.
         # The 32-bit C library comes with the x64 runner packages; jaic adds the kernel header folder
         # that only `gcc-multilib` would link.
         run: |
@@ -709,11 +778,24 @@ jobs:
           cd stdlib
           # `env` is the runner: jacket test refuses a target that is not the machine's without one, and the kernel starts the program.
           bash ../tools/ci/cross_roots.sh ../tools/dev/i686-roots.txt env i686-unknown-linux-gnu
+      - name: C library bindings on 32-bit targets
+        id: bindings-32
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',i686,') }}
+        # SDL, lz4, stb_vorbis, pl_mpeg, meshoptimizer and MojoShader have declarations read for each Linux CPU, so their tests
+        # type-check for the 32-bit ones too (the native libraries are not built for them).
+        run: |
+          cargo build --locked -p jaic-cli -p jacket
+          cd stdlib
+          for root in SDL lz4 stb_vorbis pl_mpeg meshoptimizer MojoShader; do
+            for triple in i686-unknown-linux-gnu armv7-unknown-linux-gnueabihf; do
+              (cd "$root" && "$GITHUB_WORKSPACE/target/debug/jacket" test --check-only -- -target "$triple") || exit 1
+            done
+          done
       - name: Compiler on an i686 host
         id: i686-host
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',i686,') }}
         # jaic-syntax and jaic built and tested as 32-bit programs (4-byte host pointers), which an
-        # x86-64 kernel runs; docs/maintainers/compiler/targets.md. The i686-host profile leaves out the tests
+        # x86-64 kernel runs; crates/jaic/src/target.rs. The i686-host profile leaves out the tests
         # of native C calls from the interpreter and of 64-bit targets' compile-time runs, which a
         # 32-bit compiler does not make (.config/nextest.toml says why).
         run: |
@@ -725,56 +807,72 @@ jobs:
         id: s390x-stdlib
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
         # Big-endian: the roots in tools/dev/s390x-roots.txt, cross-linked with gcc and run under
-        # qemu-user (docs/maintainers/compiler/targets.md). Add a root there when it passes.
+        # qemu-user (crates/jaic/src/target.rs). Add a root there when it passes.
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-user gcc-s390x-linux-gnu libc6-dev-s390x-cross xvfb xauth
           # Extensions/Desktop links the target's Xlib and GLX, and its tests talk to an X server on the runner.
           bash tools/ci/apt_install_foreign.sh libx11-dev:s390x libglx-dev:s390x libgl-dev:s390x libxfixes-dev:s390x
           cargo build --locked -p jaic-cli -p jacket
-          PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py mbedtls --platform linux-s390x
+          python3 tools/native_libs/build_native_libs.py mbedtls --platform linux-s390x
           cd stdlib
-          xvfb-run -a bash ../tools/ci/cross_roots.sh ../tools/dev/s390x-roots.txt "qemu-s390x -L /usr/s390x-linux-gnu" s390x-unknown-linux-gnu
+          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" bash ../tools/ci/cross_roots.sh ../tools/dev/s390x-roots.txt "qemu-s390x -L /usr/s390x-linux-gnu" s390x-unknown-linux-gnu
       - name: Linux armv7 stdlib
         id: armv7-stdlib
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
         # Hard-float AAPCS: the roots in tools/dev/armv7-roots.txt, cross-linked with gcc and run
-        # under qemu-user (docs/maintainers/compiler/targets.md). Add a root there when it passes.
+        # under qemu-user (crates/jaic/src/target.rs). Add a root there when it passes.
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-user gcc-arm-linux-gnueabihf libc6-dev-armhf-cross
           cargo build --locked -p jaic-cli -p jacket
           cd stdlib
-          grep -v '^#' ../tools/dev/armv7-roots.txt | while read -r root; do
-            (cd "$root" && "$GITHUB_WORKSPACE/target/debug/jacket" test --runner "qemu-arm -L /usr/arm-linux-gnueabihf" -- -target armv7-unknown-linux-gnueabihf) || exit 1
-          done
+          ../tools/ci/cross_roots.sh ../tools/dev/armv7-roots.txt "qemu-arm -L /usr/arm-linux-gnueabihf" armv7-unknown-linux-gnueabihf
       - name: Linux powerpc64 stdlib
         id: powerpc64-stdlib
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
         # Big-endian ELFv1: the roots in tools/dev/powerpc64-roots.txt, cross-linked with gcc and
-        # run under qemu-user (docs/maintainers/compiler/targets.md). Add a root there when it passes.
+        # run under qemu-user (crates/jaic/src/target.rs). Add a root there when it passes.
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-user gcc-powerpc64-linux-gnu libc6-dev-ppc64-cross
           cargo build --locked -p jaic-cli -p jacket
           cd stdlib
           bash ../tools/ci/cross_roots.sh ../tools/dev/powerpc64-roots.txt "qemu-ppc64 -L /usr/powerpc64-linux-gnu" powerpc64-unknown-linux-gnu
-  vscode-extension:
+      - name: Linux powerpc64 Desktop
+        id: powerpc64-desktop
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
+        # Extensions/Desktop and Input need Xlib, GLX and Mesa for big-endian powerpc64, which Ubuntu does not
+        # package: a root from a pinned Debian Ports snapshot, linked against with the cross gcc and
+        # run under qemu-user, against an X server on the runner.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-user gcc-powerpc64-linux-gnu xvfb xauth
+          cargo build --locked -p jaic-cli -p jacket
+          bash tools/ci/ppc64_desktop_root.sh "$RUNNER_TEMP/ppc64-desktop"
+          printf '%s\n' Extensions/Desktop Input > "$RUNNER_TEMP/desktop-roots.txt"
+          cd stdlib
+          JAIC_LINKER="$RUNNER_TEMP/ppc64-desktop/cc" xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" \
+            bash ../tools/ci/cross_roots.sh "$RUNNER_TEMP/desktop-roots.txt" "qemu-ppc64 -L $RUNNER_TEMP/ppc64-desktop/root" powerpc64-unknown-linux-gnu
+  editors:
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.jobs), 'vscode-extension')
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'editors')
     # editors/vscode: lint, unit and grammar tests, VS Code integration tests against a debug
-    # jailsp, and the .vsix (docs/editors/vscode-extension.md).
-    name: VS Code extension
+    # jailsp, and the .vsix (docs/editors/vscode-extension.md). Then the headless tests of editors/nvim
+    # (docs/editors/neovim-plugin.md) and the ERT tests of editors/emacs (docs/editors/emacs.md), each with a session
+    # against the same debug jailsp. Ubuntu 24.04 packages Emacs 29.
+    name: editor extensions
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       JAIC_STDLIB: ${{ github.workspace }}/stdlib
       CARGO_INCREMENTAL: '0'
+      NVIM_VERSION: v0.12.7
+      NVIM_SHA256: bb488a65a18b75c4bf35f128ac91b962eab845ba0e89685f33609b70f6090a12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: {node-version: '24'}
+      - uses: ./.github/actions/setup-node
       - name: Install the pinned toolchain
         working-directory: .
         run: python3 tools/ci/install_pinned.py rust
@@ -813,7 +911,7 @@ jobs:
           JAIC: ${{ github.workspace }}/target/debug/jaic
           JAIC_STDLIB: ${{ github.workspace }}/stdlib
         working-directory: editors/vscode
-        run: xvfb-run -a pnpm run test:e2e
+        run: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" pnpm run test:e2e
       - name: Package the .vsix
         working-directory: editors/vscode
         run: pnpm run package -o jacket-vscode.vsix
@@ -822,70 +920,8 @@ jobs:
           name: vscode-extension
           path: editors/vscode/jacket-vscode.vsix
           if-no-files-found: error
-  doc-site-assets:
-    needs: changes
-    if: contains(fromJSON(needs.changes.outputs.jobs), 'doc-site-assets')
-    # The JS and CSS of the documentation site, crates/jacket/src/doc/site/assets: lint, types,
-    # formatting (docs/maintainers/tools/doc-site-assets.md). Runs only when they or their tooling change.
-    name: Documentation site assets
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false}
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: {node-version: '24'}
-      - name: Validate the pnpm version's age before installing
-        run: node editors/vscode/scripts/check-dependency-age.ts --dir crates/jacket/src/doc/site-tools
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          package_json_file: crates/jacket/src/doc/site-tools/package.json
-      - name: Install npm dependencies
-        working-directory: crates/jacket/src/doc/site-tools
-        run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Lint, type-check and check the formatting of crates/jacket/src/doc/site/assets
-        working-directory: crates/jacket/src/doc/site-tools
-        run: pnpm run lint
-  tools-scripts:
-    needs: changes
-    if: contains(fromJSON(needs.changes.outputs.jobs), 'tools-scripts')
-    # The TypeScript scripts under tools/ (node runs them directly): lint, types, formatting
-    # (docs/maintainers/tools/tools-scripts.md). Runs only when they or their tooling change.
-    name: Tools scripts
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false}
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: {node-version: '24'}
-      - name: Validate the pnpm version's age before installing
-        run: node editors/vscode/scripts/check-dependency-age.ts --dir tools
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          package_json_file: tools/package.json
-      - name: Install npm dependencies
-        working-directory: tools
-        run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Lint, type-check and check the formatting of tools/**/*.ts
-        working-directory: tools
-        run: pnpm run lint
-  neovim-plugin:
-    needs: changes
-    if: contains(fromJSON(needs.changes.outputs.jobs), 'neovim-plugin')
-    # editors/nvim: the headless tests, including an end-to-end run against a debug jailsp
-    # (docs/editors/neovim-plugin.md).
-    name: Neovim plugin
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    env:
-      CARGO_INCREMENTAL: '0'
-      NVIM_VERSION: v0.12.4
-      NVIM_SHA256: 012bf3fcac5ade43914df3f174668bf64d05e049a4f032a388c027b1ebd78628
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false}
       - name: Install Neovim (pinned release, checksum verified)
+        if: ${{ !cancelled() }}
         run: |
           curl -fsSL -o "$RUNNER_TEMP/nvim.tar.gz" "https://github.com/neovim/neovim/releases/download/${NVIM_VERSION}/nvim-linux-x86_64.tar.gz"
           echo "${NVIM_SHA256}  $RUNNER_TEMP/nvim.tar.gz" | sha256sum --check
@@ -893,31 +929,16 @@ jobs:
           tar -xzf "$RUNNER_TEMP/nvim.tar.gz" -C "$RUNNER_TEMP/nvim" --strip-components=1
           echo "$RUNNER_TEMP/nvim/bin" >> "$GITHUB_PATH"
       - uses: ./.github/actions/install-tool
+        if: ${{ !cancelled() }}
         with: {tool: just}
-      - name: Install the pinned toolchain
-        run: python3 tools/ci/install_pinned.py rust
-      - name: Run the plugin tests (builds only jailsp)
+      - name: Neovim plugin tests
+        if: ${{ !cancelled() }}
         run: just nvim-test -j 2
-  emacs-package:
-    needs: changes
-    if: contains(fromJSON(needs.changes.outputs.jobs), 'emacs-package')
-    # editors/emacs: the ERT tests, including an Eglot session against a debug jailsp
-    # (docs/editors/emacs.md). Ubuntu 24.04 packages Emacs 29.
-    name: Emacs package
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    env:
-      CARGO_INCREMENTAL: '0'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false}
       - name: Install Emacs
+        if: ${{ !cancelled() }}
         run: bash tools/ci/apt_install.sh emacs-nox
-      - uses: ./.github/actions/install-tool
-        with: {tool: just}
-      - name: Install the pinned toolchain
-        run: python3 tools/ci/install_pinned.py rust
-      - name: Run the package tests (builds only jailsp)
+      - name: Emacs package tests
+        if: ${{ !cancelled() }}
         run: just emacs-test -j 2
   grpc-interop:
     needs: changes
@@ -962,7 +983,7 @@ jobs:
           python -m pip install --only-binary=:all: -r tools/grpc/requirements.txt
       - name: Build the pinned TLS native dependency
         run: |
-          grpc_native_dir="$(python -c 'from toolkit.repo import cargo_target_dir; from repo_output import host_platform; print(cargo_target_dir(resolve=True) / "http-native" / host_platform())')"
+          grpc_native_dir="$(python tools/native_libs/http_native.py --print-default-out)"
           python tools/native_libs/http_native.py --out "$grpc_native_dir"
           printf 'JAIC_NATIVE_LIBS=%s\n' "$grpc_native_dir" >> "$GITHUB_ENV"
           if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$grpc_native_dir" >> "$GITHUB_PATH"; fi
@@ -984,6 +1005,22 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           python tools/grpc/windows_acceptance.py --jacket "${{ matrix.bin }}/jacket.exe" --output target/grpc-windows
+      - name: A machine that builds with MinGW-w64
+        # `JACKET_TARGET` alone makes the plain commands build and run MinGW-w64 programs.
+        if: ${{ runner.os == 'Windows' && !cancelled() && steps.build-grpc.outcome == 'success' }}
+        env:
+          JACKET_TARGET: x86_64-pc-windows-gnu
+        run: |
+          jacket="$PWD/${{ matrix.bin }}/jacket.exe"
+          cd "$RUNNER_TEMP"
+          "$jacket" new mingw
+          cd mingw
+          "$jacket" run | tee run.txt
+          grep -q "Hello" run.txt
+          test -f target/out/x86_64-pc-windows-gnu/debug/*.exe
+          "$jacket" run --release
+          printf '%s\n' '#import "Extensions/Testing";' 'adds :: () { expect(1 + 1 == 2); } @test' > adds.jai
+          "$jacket" test adds
       - name: Required client/server and generated-service acceptance
         id: independent-peer-acceptance
         if: ${{ !cancelled() && steps.build-grpc.outcome == 'success' }}
@@ -1016,9 +1053,9 @@ jobs:
           if-no-files-found: error
   stdlib-build:
     # The compiler, `jacket` and the lint tools, built once per platform for the `stdlib-runtime` legs
-    # (docs/maintainers/tools/ci-job-selection.md): each leg used to build them again, several minutes a leg.
+    # (tools/ci/ci_changes.py): each leg used to build them again, several minutes a leg.
     needs: changes
-    # Empty unless `stdlib-runtime` is selected (ci_changes.py).
+    # Empty unless `stdlib-runtime` or its Intel legs are selected (ci_changes.py).
     if: needs.changes.outputs.stdlib_platforms != '[]'
     name: stdlib compiler build (${{ matrix.platform }})
     strategy:
@@ -1040,10 +1077,7 @@ jobs:
           native-libs: 'false'
           font: 'false'
       - name: Build production compiler and lint tools
-        run: |
-          cargo build --locked -p jaic-cli -p jailint
-          cargo build --locked --release -p jaic-cli -p jacket
-          target/debug/jaic jaifmt/main.jai -O2 -exe target/jaifmt
+        run: bash tools/ci/build_stdlib_compiler.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stdlib-compiler-${{ matrix.platform }}
@@ -1057,7 +1091,10 @@ jobs:
           retention-days: 1
           compression-level: 1
   stdlib-runtime:
-    needs: [changes, stdlib-build]
+    # Not `needs: stdlib-build`: that would hold every leg until every platform's build had a runner. The Linux legs
+    # start with it and wait for their own platform's; an arm64 Mac leg builds for itself, since it would otherwise queue
+    # for one of the few Macs twice. Intel Macs are `stdlib-runtime-intel`.
+    needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'stdlib-runtime')
     name: stdlib runtime tests (${{ matrix.platform }}, ${{ matrix.shard }})
     strategy:
@@ -1070,12 +1107,15 @@ jobs:
         include: ${{ fromJSON(needs.changes.outputs.stdlib_matrix) }}
     runs-on: ${{ fromJSON('{"macos-arm64":"macos-15","macos-x64":"macos-15-intel","linux-x64":"ubuntu-24.04","linux-arm64":"ubuntu-24.04-arm"}')[matrix.platform] }}
     timeout-minutes: ${{ matrix.timeout || 60 }}
+    permissions:
+      contents: read
+      actions: read # wait_for_compiler.py reads the build job's state and artifact
     env:
       JAIC_STDLIB: ${{ github.workspace }}/stdlib
       CARGO_INCREMENTAL: '0'
       # TOML1.1 independent reader; managed separately from the tools Python pin.
       TOML_PYTHON_VERSION: '3.15.0'
-    steps:
+    steps: &stdlib-runtime-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -1091,48 +1131,60 @@ jobs:
           # stdlib/SDL/tests/geometry-timer.jai uses Homebrew's.
           brew: freetype sdl2 mingw-w64
           alsa: 'true'
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: {node-version: '24'}
-      # The artifact's paths start at `target/` (the programs' common folder); upload-artifact drops the execute bit.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: stdlib-compiler-${{ matrix.platform }}
-          path: ${{ github.workspace }}/target
-      - name: Mark the downloaded programs executable
-        run: chmod +x target/debug/jaic target/debug/jailint target/release/jaic target/release/jacket target/jaifmt
+          rust-cache-key: ${{ runner.os == 'macOS' && 'stdlib-runtime' || '' }}
+      - uses: ./.github/actions/setup-node
       - uses: ./.github/actions/native-libs-cache
         with:
           helpers: 'true'
+      - uses: ./.github/actions/pinned-test-data
+        if: ${{ matrix.jacket_test || matrix.coverage }}
       - name: Build private native dependencies from source
         run: bash tools/native_libs/ci_native_deps.sh full
+      # After the native libraries, which need no compiler, so that a Linux leg waits as little as it can.
+      # The artifact's paths start at `target/` (the programs' common folder); upload-artifact drops the execute bit.
+      - name: The compiler, built here on an arm64 Mac and by `stdlib-build` elsewhere
+        id: compiler
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$RUNNER_OS" == macOS && "$RUNNER_ARCH" != X64 ]]; then
+            bash tools/ci/build_stdlib_compiler.sh
+          else
+            python3 tools/ci/wait_for_compiler.py --job "stdlib compiler build (${{ matrix.platform }})" \
+              --artifact stdlib-compiler-${{ matrix.platform }} --out target
+            chmod +x target/debug/jaic target/debug/jailint target/release/jaic target/release/jacket target/jaifmt
+          fi
+      - name: Write Metal's declarations for every macOS and iOS target
+        if: runner.os == 'macOS'
+        run: python3 tools/bindings/recipe_tests.py metal --fill bindings --jacket target/release/jacket
       - name: Run reviewed contracts and retained regressions
         if: ${{ contains(matrix.shard, '/') || matrix.modes }}
         run: |
           ulimit -c 0
           run=()
-          [[ "$RUNNER_OS" == Linux ]] && run=(xvfb-run -a -s "-screen 0 1280x1024x24")
+          [[ "$RUNNER_OS" == Linux ]] && run=(xvfb-run -a -s "-screen 0 1280x1024x24 -noreset")
           "${run[@]}" python3 -u tools/stdlib/stdlib_runtime.py --jaic target/release/jaic --platform ${{ matrix.platform }} --shard ${{ contains(matrix.shard, '/') && matrix.shard || '1/1' }} \
             --modes ${{ matrix.modes }} --strict --timeout 600
       - name: Stdlib tests, native O2
-        if: ${{ always() && !cancelled() && matrix.o2 }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.o2 }}
         run: |
           ulimit -c 0
           run=()
-          [[ "$RUNNER_OS" == Linux ]] && run=(xvfb-run -a -s "-screen 0 1280x1024x24")
+          [[ "$RUNNER_OS" == Linux ]] && run=(xvfb-run -a -s "-screen 0 1280x1024x24 -noreset")
           "${run[@]}" python3 -u tools/stdlib/stdlib_runtime.py --jaic target/release/jaic --platform ${{ matrix.platform }} --shard ${{ matrix.shard }} \
             --modes native --opt O2 --strict --timeout 600
       - name: Dependency lists of the jacket test programs
         # The files each test program read (jacket's test-deps store), which `--changed` consults
         # instead of compiling every program again. One cache per platform and share; main saves,
         # other refs only restore (the pattern of .github/actions/apt-cache).
-        if: ${{ always() && !cancelled() && matrix.jacket_test && github.ref == 'refs/heads/main' }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.jacket_test && github.ref == 'refs/heads/main' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/jacket-test-deps
           key: jacket-test-deps-${{ matrix.platform }}-${{ matrix.jacket_test }}-${{ github.sha }}
           restore-keys: jacket-test-deps-${{ matrix.platform }}-${{ matrix.jacket_test }}-
       - name: Dependency lists of the jacket test programs (restore only)
-        if: ${{ always() && !cancelled() && matrix.jacket_test && github.ref != 'refs/heads/main' }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.jacket_test && github.ref != 'refs/heads/main' }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/jacket-test-deps
@@ -1146,7 +1198,7 @@ jobs:
         # platform's tooling legs (tools/ci/stdlib_jacket_test.sh). `stdlib_changed` is the list of
         # changed files when only stdlib modules changed on a branch: only the tests they can
         # affect run, then the partition splits those.
-        if: ${{ always() && !cancelled() && matrix.jacket_test }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.jacket_test }}
         env:
           JACKET_TEST_CHANGED: ${{ needs.changes.outputs.stdlib_changed }}
           WASM: ${{ matrix.wasm }}
@@ -1158,7 +1210,7 @@ jobs:
         run: bash tools/ci/stdlib_jacket_test.sh
       - name: Example project tests
         # The tests of examples/ and the README's project, built and interpreted, once per platform.
-        if: ${{ always() && !cancelled() && matrix.shard == 'suites' }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.shard == 'suites' }}
         env:
           # Linux has Mesa's lavapipe; the macOS runners are VMs whose Metal device may be missing.
           JACKET_NEEDS: ${{ runner.os == 'Linux' && 'gpu' || '' }}
@@ -1166,7 +1218,7 @@ jobs:
       - name: Example smoke programs
         # imageview, traceview, term and the editor build and run `--smoke`. Their GPU frames render on lavapipe, and
         # `JACKET_NEEDS=gpu` makes a missing adapter a failure instead of a skip.
-        if: ${{ always() && !cancelled() && matrix.shard == 'suites' && runner.os == 'Linux' }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.shard == 'suites' && runner.os == 'Linux' }}
         env:
           JAIC: ${{ github.workspace }}/target/release/jaic
           JACKET_NEEDS: gpu
@@ -1174,14 +1226,19 @@ jobs:
           ulimit -c 0
           status=0
           for app in imageview traceview term editor; do
-            T="$RUNNER_TEMP/smoke-$app" xvfb-run -a -s "-screen 0 1280x1024x24" sh "examples/$app/tools/smoke.sh" || status=1
+            T="$RUNNER_TEMP/smoke-$app" xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" sh "examples/$app/tools/smoke.sh" || status=1
           done
           exit $status
       - name: Replay the stored stdlib fuzz cases
         # Every case under fuzz/regressions/stdlib, interpreted, so a fixed bug stays fixed
-        # (docs/maintainers/tools/stdlib-fuzzing.md; the nightly fuzzing is fuzz.yml).
-        if: ${{ always() && !cancelled() && matrix.shard == 'suites' && matrix.platform == 'linux-x64' }}
-        run: python3 tools/fuzz/fuzz.py replay --kind stdlib --jaic target/release/jaic --no-sandbox
+        # (tools/fuzz/check_targets.py; the nightly fuzzing is fuzz.yml).
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.shard == 'suites' && matrix.platform == 'linux-x64' }}
+        # The cases run in a sandbox (tools/bench/sandbox.py); Ubuntu 24.04 restricts the unprivileged
+        # user namespaces bubblewrap needs.
+        run: |
+          bash tools/ci/apt_install.sh bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          python3 tools/fuzz/fuzz.py replay --kind stdlib --jaic target/release/jaic
       - name: Keep the seconds each stdlib test took
         # The input of tools/ci/test_times.py, which `record-test-times` turns into the table for `time:K/N` partitions.
         if: ${{ always() && matrix.jacket_test }}
@@ -1194,19 +1251,19 @@ jobs:
       - name: glTF sample models
         # The 1.1 GB Khronos sample set is fetched here only, into a cache of its own so the shared
         # pinned-downloads cache stays small; every other run skips the test (`needs(.GLTF_SAMPLES)`).
-        if: ${{ always() && !cancelled() && matrix.gltf_samples }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.gltf_samples }}
         run: |
-          XDG_CACHE_HOME="$RUNNER_TEMP/gltf-samples" PYTHONPATH=tools python3 -B tools/conformance/gltf/fetch.py --samples
+          XDG_CACHE_HOME="$RUNNER_TEMP/gltf-samples" python3 -B tools/conformance/gltf/fetch.py --samples
           target/release/jacket test -q --path stdlib/Extensions/Gltf --needs gltf_samples
       - name: Stdlib test coverage against the recorded baseline
         # `jacket test --coverage` over the whole standard library, natively: the per-module table goes to
         # the job summary and the step fails when a module covers over 0.5 points fewer lines than
         # tools/ci/coverage-baseline.json (docs/tools/jacket-test.md says how to record it again).
-        if: ${{ always() && !cancelled() && matrix.coverage }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.coverage }}
         run: bash tools/ci/stdlib_coverage.sh
       - name: Keep the measured coverage baseline and its line data
         # The lcov file shows which lines a drop in the per-module table came from.
-        if: ${{ always() && !cancelled() && matrix.coverage }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.coverage }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-baseline
@@ -1217,7 +1274,7 @@ jobs:
       - name: NEW producer behavior suites against production
         # The suite legs run the suites `matrix.suites` names, two groups at a time; the independent
         # suites share no scratch directory across groups (GROUPS in check_stdlib_suites.py).
-        if: ${{ always() && !cancelled() && matrix.suites }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.suites }}
         env:
           SUITES: ${{ matrix.suites }}
           TOOLING_PART: ${{ matrix.tooling_part }}
@@ -1226,19 +1283,19 @@ jobs:
         # Renders offscreen, runs a compute shader, uploads a texture, maps buffers and checks
         # an error scope (stdlib/Extensions/WebGPU/tests/driven/headless.jai). Linux has Mesa's lavapipe; the macOS
         # runners are VMs whose Metal device may be missing, so there no adapter is a skip.
-        if: ${{ always() && !cancelled() && matrix.shard == 'suites' }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.shard == 'suites' }}
         run: |
           require=()
           [[ "$RUNNER_OS" == Linux ]] && require=(--require-adapter)
           python3 -u tools/bindings/run_webgpu_native.py --jaic target/debug/jaic "${require[@]}"
       - name: UI image blend and stretch readback
-        if: ${{ always() && !cancelled() && matrix.shard == 'suites' }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.shard == 'suites' }}
         run: |
           require=()
           [[ "$RUNNER_OS" == Linux ]] && require=(--require-adapter)
           python3 -u tools/bindings/run_webgpu_native.py --test ui-images --jaic target/debug/jaic "${require[@]}"
       - name: UI drawn offscreen on a GPU (texture pane, shapes, shared device)
-        if: ${{ always() && !cancelled() && matrix.shard == 'suites' }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.shard == 'suites' }}
         run: |
           require=()
           [[ "$RUNNER_OS" == Linux ]] && require=(--require-adapter)
@@ -1246,10 +1303,10 @@ jobs:
       - name: WebGPU in a window (surface, configure, present, read back)
         # stdlib/Extensions/WebGPU/tests/driven/window.jai opens a Window_Creation window and presents frames to its
         # surface: on Linux an X11 surface on Xvfb, presented by lavapipe through Vulkan's Xlib WSI.
-        if: ${{ always() && !cancelled() && matrix.shard == 'suites' }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.shard == 'suites' }}
         run: |
           run=() require=()
-          [[ "$RUNNER_OS" == Linux ]] && run=(xvfb-run -a -s "-screen 0 1280x1024x24") require=(--require-adapter)
+          [[ "$RUNNER_OS" == Linux ]] && run=(xvfb-run -a -s "-screen 0 1280x1024x24 -noreset") require=(--require-adapter)
           "${run[@]}" python3 -u tools/bindings/run_webgpu_native.py --jaic target/debug/jaic --test window --frames 120 "${require[@]}"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: ${{ !cancelled() && matrix.platform == 'linux-x64' && startsWith(matrix.tooling_part, '1/') }}
@@ -1258,8 +1315,8 @@ jobs:
         if: ${{ !cancelled() && matrix.platform == 'linux-x64' && startsWith(matrix.tooling_part, '1/') }}
         run: |
           status=0
-          for suite in test_pins.py test_job_inputs.py test_ci_changes.py test_rust_notices.py test_third_party_page.py; do
-            python3 -m unittest discover -s tools/ci -p "$suite" || status=1
+          for suite in test_pins.py test_ci_changes.py test_rust_notices.py test_third_party_page.py; do
+            python3 tools/discover_tests.py -s tools/ci -p "$suite" || status=1
           done
           exit "$status"
       - name: TOML independent settings and mutation comparisons
@@ -1268,7 +1325,7 @@ jobs:
           python3 tools/stdlib/toml/build_rust.py --target-dir target --receipt target/toml-compare/rust-build.json
           target/release/jaic tools/stdlib/toml/settings.jai -O0 -exe settings -output_path target/toml-compare
           status=0
-          python3 -m unittest discover -s tools/stdlib/toml -p 'test_*.py' || status=1
+          python3 tools/discover_tests.py -s tools/stdlib/toml -p 'test_*.py' || status=1
           python3 tools/stdlib/toml/settings.py --own target/toml-compare/settings --rust target/release/examples/toml-rust --report target/toml-compare/settings.json || status=1
           exit "$status"
       - name: Complete pinned TOML decoder and encoder conformance
@@ -1282,7 +1339,7 @@ jobs:
         if: ${{ !cancelled() && matrix.platform == 'linux-x64' && startsWith(matrix.tooling_part, '1/') }}
         run: python3 tools/stdlib/toml/differential.py --own target/toml-conformance/decoder --rust target/release/examples/toml-rust --report target/toml-compare/differential.json
       - name: Keep independent TOML comparison outcomes
-        if: ${{ always() && !cancelled() && matrix.platform == 'linux-x64' && startsWith(matrix.tooling_part, '1/') }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.platform == 'linux-x64' && startsWith(matrix.tooling_part, '1/') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: toml-independent-comparisons
@@ -1296,12 +1353,12 @@ jobs:
           python3 tools/stdlib/toml/run_wasi.py --jaic target/release/jaic --cache target/toml-wasi-conformance --report target/toml-wasi-conformance/statements.json --record-statements || status=1
           exit "$status"
       - name: Require both WASI TOML profiles
-        if: ${{ always() && !cancelled() && matrix.platform == 'linux-x64' && startsWith(matrix.tooling_part, '1/') }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.platform == 'linux-x64' && startsWith(matrix.tooling_part, '1/') }}
         run: |
           test -s target/toml-wasi-conformance/default.json
           test -s target/toml-wasi-conformance/statements.json
       - name: Keep complete WASI TOML case outcomes
-        if: ${{ always() && !cancelled() && matrix.platform == 'linux-x64' && startsWith(matrix.tooling_part, '1/') }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.platform == 'linux-x64' && startsWith(matrix.tooling_part, '1/') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: toml-wasi-conformance-${{ matrix.platform }}
@@ -1312,12 +1369,12 @@ jobs:
             target/toml-wasi-conformance/adapter.wasm
           if-no-files-found: error
       - name: Require both TOML conformance profiles
-        if: ${{ always() && !cancelled() && ((startsWith(matrix.platform, 'linux-') && startsWith(matrix.tooling_part, '1/')) || (startsWith(matrix.platform, 'macos-') && matrix.shard == 'suites')) }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && ((startsWith(matrix.platform, 'linux-') && startsWith(matrix.tooling_part, '1/')) || (startsWith(matrix.platform, 'macos-') && matrix.shard == 'suites')) }}
         run: |
           test -s target/toml-conformance/default.json
           test -s target/toml-conformance/statements.json
       - name: Keep complete TOML case outcomes
-        if: ${{ always() && !cancelled() && ((startsWith(matrix.platform, 'linux-') && startsWith(matrix.tooling_part, '1/')) || (startsWith(matrix.platform, 'macos-') && matrix.shard == 'suites')) }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && ((startsWith(matrix.platform, 'linux-') && startsWith(matrix.tooling_part, '1/')) || (startsWith(matrix.platform, 'macos-') && matrix.shard == 'suites')) }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: toml-conformance-${{ matrix.platform }}
@@ -1329,13 +1386,13 @@ jobs:
 
   record-test-times:
     # Saves the seconds each stdlib test took, for the `time:K/N` partitions of later runs (the `changes` job
-    # restores the newest). It runs on main whatever the other jobs did, cancelled runs too, and merges what the legs
+    # restores the newest). It runs in the full tier on main, whatever the other jobs did, cancelled runs too, and merges what the legs
     # that finished uploaded over the table the run started with, so a run that lost legs, or ran only the tests a
     # change can affect, still leaves a whole table. A pull request must not overwrite the table the others read.
-    # Unix legs and Windows legs have a table each (docs/maintainers/tools/ci-job-selection.md#test-times).
+    # Unix legs and Windows legs have a table each (tools/ci/ci_changes.py).
     name: record the stdlib test times
-    needs: [changes, stdlib-runtime, windows-stdlib]
-    if: ${{ always() && github.ref == 'refs/heads/main' && needs.changes.result == 'success' }}
+    needs: [changes, stdlib-runtime, stdlib-runtime-intel, windows-stdlib]
+    if: ${{ always() && github.ref == 'refs/heads/main' && needs.changes.result == 'success' && contains(fromJSON(needs.changes.outputs.jobs), 'record-test-times') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -1365,6 +1422,29 @@ jobs:
             .work/test-times-windows.json
           key: jacket-test-times-${{ github.run_id }}-${{ github.run_attempt }}
 
+  stdlib-runtime-intel:
+    # The Intel legs of `stdlib-runtime`, with the same steps, after `stdlib-build`: building the compiler in the leg
+    # does not fit its time limit there, and a leg waiting inside the job would spend that limit holding a runner.
+    needs: [changes, stdlib-build]
+    # Empty unless `stdlib-runtime` or its Intel legs are selected (ci_changes.py).
+    if: needs.changes.outputs.stdlib_intel_matrix != '[]'
+    name: stdlib runtime tests (${{ matrix.platform }}, ${{ matrix.shard }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.stdlib_intel_matrix) }}
+    runs-on: macos-15-intel
+    timeout-minutes: ${{ matrix.timeout || 60 }}
+    permissions:
+      contents: read
+      actions: read # wait_for_compiler.py reads the build job's state and artifact
+    env:
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
+      CARGO_INCREMENTAL: '0'
+      # TOML1.1 independent reader; managed separately from the tools Python pin.
+      TOML_PYTHON_VERSION: '3.15.0'
+    steps: *stdlib-runtime-steps
+
   images-ui-intel:
     name: image portability and UI readback (macos-x64)
     needs: changes
@@ -1383,13 +1463,9 @@ jobs:
           leg: ${{ strategy.job-index }}
           lld: 'true'
           brew: freetype sdl2 mingw-w64
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: {node-version: '24'}
+      - uses: ./.github/actions/setup-node
       - name: Build production compiler and lint tools
-        run: |
-          cargo build --locked -p jaic-cli -p jailint
-          cargo build --locked --release -p jaic-cli -p jacket
-          target/debug/jaic jaifmt/main.jai -O2 -exe target/jaifmt
+        run: bash tools/ci/build_stdlib_compiler.sh
       - uses: ./.github/actions/native-libs-cache
         with:
           helpers: 'true'
@@ -1405,7 +1481,7 @@ jobs:
       - name: Filename-to-ICO native and WASI checks
         if: ${{ !cancelled() }}
         run: |
-          native="$(python3 -c 'from native_libs.build_native_libs import output_dir; print(output_dir())')"
+          native="$(python3 tools/native_libs/build_native_libs.py --print-out-dir)"
           python3 -u tools/portable/portable_data/run.py --compiler target/release/jaic --linter target/debug/jailint --formatter target/jaifmt --native-libs "$native"
       - name: UI image blend and stretch readback
         # Hosted Metal may be absent: the driver reports explicit skips, never GPU acceptance.
@@ -1435,8 +1511,7 @@ jobs:
           lld: 'true'
           native-libs: 'false'
           font: 'false'
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: {node-version: '24'}
+      - uses: ./.github/actions/setup-node
       - name: Install independent reference and restricted-process tools
         # Reuse the existing Ubuntu bubblewrap setup for the JPEG corpus processes.
         run: |
@@ -1508,31 +1583,31 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Linux ]; then bash tools/native_libs/ci_native_deps.sh clipboard; fi
           bash tools/native_libs/ci_native_deps.sh developer
-      - uses: ./.github/actions/upstream-cache
-        with: {job: smoke}
       - name: Fetch the pinned projects
+        id: fetch
         run: |
           project_list="$(python3 tools/corpus/upstream_smoke.py --jaic x --projects)"
           read -r -a project_names <<< "$project_list"
           python3 tools/fetch_upstreams.py --only "${project_names[@]}"
-      - uses: ./.github/actions/upstream-cache
-        if: always()
-        with: {job: smoke, save: 'true'}
       - name: Build and run the projects
+        # Also after a failed fetch: a check of a repository that is gone fails by name, the rest run.
+        if: ${{ !cancelled() && steps.fetch.outcome != 'skipped' }}
         run: |
           ulimit -c 0
           run=()
-          [[ "$RUNNER_OS" == Linux ]] && run=(xvfb-run -a -s "-screen 0 1280x1024x24")
+          [[ "$RUNNER_OS" == Linux ]] && run=(xvfb-run -a -s "-screen 0 1280x1024x24 -noreset")
           "${run[@]}" python3 -u tools/corpus/upstream_smoke.py --jaic target/release/jaic --platform ${{ matrix.platform }}
       - name: Check the x64-only projects
         # Cases restricted to linux-x64 in corpus/upstreams.json (CPUID, #asm, the Linux Vulkan
         # configuration of Vk-Engine): selected by tools/corpus/select_upstream_cases.py, run as
         # sweep cases.
-        if: ${{ matrix.platform == 'linux-x64' }}
+        if: ${{ !cancelled() && steps.fetch.outcome != 'skipped' && matrix.platform == 'linux-x64' }}
         run: |
+          status=0
           read -ra repos <<< "$(python3 tools/corpus/select_upstream_cases.py --platform linux-x64 --repos)"
-          python3 tools/fetch_upstreams.py --only "${repos[@]}"
-          xvfb-run -a python3 -u tools/differential/jaic_sweep.py --jaic target/release/jaic --timeout 600 -v upstream --only-platform linux-x64
+          python3 tools/fetch_upstreams.py --only "${repos[@]}" || status=1
+          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" python3 -u tools/differential/jaic_sweep.py --jaic target/release/jaic --timeout 600 -v upstream --only-platform linux-x64 || status=1
+          exit $status
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() && !cancelled() }}
         with:
@@ -1550,9 +1625,8 @@ jobs:
       fail-fast: false
       matrix:
         # From tools/ci/ci_changes.py (sanitizer_matrix): Linux split in shards
-        # (tools/differential/jaic_sweep.py --shard); macOS in the full tier, and on pushes that
-        # change what ASan builds (the `sanitizers-macos` area). Full Mac O0/O2 have separate
-        # jobs, so each complete mode retains the existing 45-minute budget.
+        # (tools/differential/jaic_sweep.py --shard), and macOS in the full tier, where O0 and O2 have
+        # separate jobs so each fits the time limit.
         include: ${{ fromJSON(needs.changes.outputs.sanitizer_matrix) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
@@ -1572,6 +1646,8 @@ jobs:
           # stdlib/SDL/tests/geometry-timer.jai links the installed SDL2.
           brew: sdl2 freetype
           alsa: 'true'
+      - uses: ./.github/actions/pinned-test-data
+        if: ${{ needs.changes.outputs.full == 'true' }}
       - uses: ./.github/actions/native-libs-cache
         with:
           helpers: 'true'
@@ -1580,6 +1656,9 @@ jobs:
       - name: Build jaic and jacket
         id: build-jaic
         run: cargo build --locked -p jaic-cli -p jacket
+      - name: Write Metal's declarations for every macOS and iOS target
+        if: runner.os == 'macOS'
+        run: python3 tools/bindings/recipe_tests.py metal --fill bindings --jacket target/debug/jacket
       # The corpus and compiler regressions run through the sweep, whose programs that open windows
       # are built but not run (--headless: runners have no display or GPU). Unoptimized code keeps
       # every value in memory, so ASan sees each access; -O2 is where LLVM acts on undefined
@@ -1599,70 +1678,15 @@ jobs:
       - name: Stdlib module tests under ASan and UBSan (-O2)
         if: ${{ always() && !cancelled() && steps.build-jaic.outcome == 'success' && needs.changes.outputs.full == 'true' && matrix.mode != 'O0' }}
         run: tools/ci/stdlib_jacket_sanitize.sh O2 ${{ matrix.shard }}
-  tpde:
-    needs: changes
-    if: contains(fromJSON(needs.changes.outputs.jobs), 'tpde')
-    # `-backend tpde` (docs/maintainers/native/tpde-backend.md): the native tests that run the corpus, the
-    # regressions, the C ABI fixtures, the fibers and `-backend tpde`'s refusals with it, and the
-    # debug-information tests. TPDE is built from source by crates/tpde-sys (cmake, and the clang of
-    # the pinned LLVM, which setup-unix installs) into jaic with the `tpde` feature. Runs when
-    # tpde-sys, its lowering, the DWARF writer or the driver change (tools/ci/ci_changes.py).
-    name: TPDE (${{ matrix.runner }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.changes.outputs.tpde_matrix) }}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
-    env:
-      JAIC_STDLIB: ${{ github.workspace }}/stdlib
-      CARGO_INCREMENTAL: '0'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false}
-      - uses: ./.github/actions/setup-unix
-        with:
-          leg: ${{ strategy.job-index }}
-          font: 'false'
-          apt-packages: cmake
-          # `ci_native_deps.sh full` runs the audio harness against a device on Linux.
-          alsa: 'true'
-      - uses: ./.github/actions/rust-cache
-      - uses: ./.github/actions/native-libs-cache
-        with:
-          helpers: 'true'
-      - name: Build the native helper libraries
-        run: bash tools/native_libs/ci_native_deps.sh full
-      - name: Build jaic with TPDE
-        run: |
-          cmake --version
-          "$LLVM_PREFIX/bin/clang++" --version
-          cargo build --locked -p jaic-cli --features tpde
-      - name: Hello with -backend tpde
-        run: |
-          printf '#import "Basic";\nmain :: () { print("Hello from TPDE!\\n"); }\n' > "$RUNNER_TEMP/hello.jai"
-          cd "$RUNNER_TEMP"
-          "$GITHUB_WORKSPACE/target/debug/jaic" hello.jai -backend tpde -exe hello-tpde -verbose 2>&1 | tee hello.log
-          grep -Eq '^ *backend +tpde' hello.log
-          [[ "$(./hello-tpde)" == 'Hello from TPDE!' ]]
-      - name: TPDE tests
-        run: |
-          cargo nextest run --profile ci --locked -p jaic-cli --features tpde --test native tpde
-          cargo nextest run --profile ci --locked -p jaic-cli --features tpde --test debug_info tpde
   direct:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'direct')
-    # `-backend direct` (docs/maintainers/native/direct-backend.md): our own code generator, through the
+    # `-backend direct` (crates/jaic-direct/src/lib.rs): our own code generator, through the
     # binary encoders and the object writers. The native tests that run the corpus, the regressions, the
     # C ABI fixtures and the examples with it, its debug-information tests, and the whole-program tests of
-    # jaic-direct (x86-64 Linux natively, arm64 Linux under qemu, wasm under node 24). Runs when the crates
-    # that make its objects, or the driver, change (tools/ci/ci_changes.py).
-    name: direct (${{ matrix.runner }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.changes.outputs.direct_matrix) }}
-    runs-on: ${{ matrix.runner }}
+    # jaic-direct (x86-64 Linux natively, arm64 Linux under qemu, wasm under node 24).
+    name: direct
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       JAIC_STDLIB: ${{ github.workspace }}/stdlib
@@ -1672,12 +1696,10 @@ jobs:
         with: {persist-credentials: false}
       - uses: ./.github/actions/setup-unix
         with:
-          leg: ${{ strategy.job-index }}
           font: 'false'
           apt-packages: ${{ env.X64_RUNNER_PACKAGES }} ${{ env.DEBUGGER_PACKAGES }}
           alsa: 'true'
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: {node-version: '24'}
+      - uses: ./.github/actions/setup-node
       - uses: ./.github/actions/rust-cache
       - uses: ./.github/actions/native-libs-cache
         with:
@@ -1698,19 +1720,22 @@ jobs:
           cargo nextest run --profile ci --locked -p jaic-cli --test native direct
           cargo nextest run --profile ci --locked -p jaic-cli --test debug_info direct
           cargo nextest run --profile ci --locked -p jaic-direct -p jaic-asm -p jaic-object -p jaic-codeview -p jaic-dwarf
-          cargo test --locked -p jaic-direct --test x64_programs --test wasm_programs -- --include-ignored
+          cargo test --locked -p jaic-asm --test x64_isa_sweep --test x64_isa_hardware --test x64_isa_faults --test a64_isa_sweep -- --include-ignored
+      # Every program of the suite, several times for each CPU: the full tier (tools/ci/ci_changes.py).
+      - name: direct on every program
+        if: ${{ !cancelled() && needs.changes.outputs.full == 'true' }}
+        run: cargo test --locked -p jaic-direct --test x64_programs --test wasm_programs -- --include-ignored
   direct-default:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'direct-default')
-    # The suite built with `-backend direct` (docs/maintainers/native/direct-backend.md), the flag passed
+    # The suite built with `-backend direct` (crates/jaic-direct/src/lib.rs), the flag passed
     # through each runner: the stdlib runtime tests, the examples, the corpus and the compiler
-    # regressions, jaic_diff of native against native-direct, the gate's workloads in the tools/bench
+    # regressions, jaic_diff of native-llvm against native-direct, the gate's workloads in the tools/bench
     # sandbox, the whole jaic-cli test suite with JACKET_TEST_BACKEND=direct and, on Linux x64, arm64
-    # Linux under qemu (tools/ci/direct_default.py). The summary counts the functions direct declines. It reports and
-    # never blocks: direct is experimental. Pull requests and pushes run Linux x64; nightly and manual
-    # runs add Linux arm64, macOS arm64 and Windows (tools/ci/ci_changes.py).
+    # Linux under qemu (tools/ci/direct_default.py). The summary counts the functions direct declines. Pull requests
+    # and pushes run Linux x64; nightly and manual runs add Linux arm64, macOS arm64 and x64 and Windows. Every
+    # leg fails the run.
     name: the suite with direct (${{ matrix.platform }})
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
@@ -1750,8 +1775,7 @@ jobs:
         if: runner.os != 'Windows'
         run: bash tools/native_libs/ci_native_deps.sh full
       # node 24: Memory64 without a flag, for the wasm64 modules the tests run.
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: {node-version: '24'}
+      - uses: ./.github/actions/setup-node
       - name: Build compiler-rt for the freestanding targets
         # The builtins every freestanding link needs; the AVR and board tests of the jaic-cli suite build for them.
         # Built from compiler-rt's source with the installed clang. Not for AVR on Windows: the
@@ -1761,13 +1785,18 @@ jobs:
       - name: Build jaic
         run: |
           if [[ "$RUNNER_OS" == Windows ]]; then
-            cargo build --locked --release -p jaic-cli --no-default-features --features static-llvm
+            cargo build --locked --release -p jaic-cli -p jacket --no-default-features --features jaic-cli/static-llvm
             echo "JAIC=target/${{ matrix.triple }}/release/jaic.exe" >> "$GITHUB_ENV"
+            echo "JACKET=target/${{ matrix.triple }}/release/jacket.exe" >> "$GITHUB_ENV"
           else
-            cargo build --locked --release -p jaic-cli
+            cargo build --locked --release -p jaic-cli -p jacket
             echo "JAIC=target/release/jaic" >> "$GITHUB_ENV"
+            echo "JACKET=target/release/jacket" >> "$GITHUB_ENV"
           fi
           python3 tools/ci/install_pinned.py nextest
+      # The tests check the examples and the standard library for iOS and macOS from every system.
+      - name: Write Metal's declarations for every macOS and iOS target
+        run: python3 tools/bindings/recipe_tests.py metal --fill bindings --jacket "$JACKET"
       - uses: ./.github/actions/windows-provider
         if: runner.os == 'Windows'
         with:
@@ -1782,58 +1811,19 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Fetch the gate's upstream projects
         run: python3 tools/bench/gate.py --fetch
+      # cdb comes with the runner's Windows SDK. Without it on PATH its test would skip.
+      - name: Put cdb on PATH
+        if: runner.os == 'Windows'
+        env:
+          DEBUGGERS: C:/Program Files (x86)/Windows Kits/10/Debuggers/${{ matrix.cpu }}
+        run: |
+          test -f "$DEBUGGERS/cdb.exe" || { echo "no cdb.exe in $DEBUGGERS" >&2; exit 1; }
+          cygpath -w "$DEBUGGERS" >> "$GITHUB_PATH"
+          echo JACKET_TEST_REQUIRE_DEBUGGERS=1 >> "$GITHUB_ENV"
       - name: The suite with -backend direct
         run: |
-          PYTHONPATH=tools python3 -u tools/ci/direct_default.py --jaic "$JAIC" --platform ${{ matrix.platform }} \
+          python3 -u tools/ci/direct_default.py --jaic "$JAIC" --platform ${{ matrix.platform }} \
             --summary "$GITHUB_STEP_SUMMARY" --json "$RUNNER_TEMP/direct-default.json"
-  sdl3:
-    # SDL3 built from the pinned source on every platform, its installed SDK audited and the
-    # layouts the bindings assert compiled by its C compiler (docs/extensions/sdl3.md).
-    name: SDL3 native artifacts (${{ matrix.platform }})
-    needs: changes
-    if: contains(fromJSON(needs.changes.outputs.jobs), 'sdl3')
-    strategy:
-      fail-fast: false
-      matrix:
-        # macOS only on nightly and manual runs
-        include: ${{ fromJSON(needs.changes.outputs.full == 'true' && '[{"platform":"macos-arm64","runner":"macos-15"},{"platform":"macos-x64","runner":"macos-15-intel"},{"platform":"linux-x64","runner":"ubuntu-24.04"},{"platform":"linux-arm64","runner":"ubuntu-24.04-arm"},{"platform":"windows-x64","runner":"windows-2025"},{"platform":"windows-arm64","runner":"windows-11-arm"}]' || '[{"platform":"linux-x64","runner":"ubuntu-24.04"},{"platform":"linux-arm64","runner":"ubuntu-24.04-arm"},{"platform":"windows-x64","runner":"windows-2025"},{"platform":"windows-arm64","runner":"windows-11-arm"}]') }}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false}
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with: {python-version: '3.14'}
-      - uses: ./.github/actions/apt-cache
-        if: runner.os == 'Linux'
-        with:
-          label: sdl3
-      - name: Install the Linux backend SDKs
-        if: runner.os == 'Linux'
-        run: |
-          bash tools/ci/install_ci_native_linux.sh
-          sudo apt-get autoclean -qq
-          sudo rm -rf "$JAI_APT_ARCHIVES/partial"
-          sudo chown -R "$(id -u):$(id -g)" "$JAI_APT_ARCHIVES"
-      - name: Prepare hash-pinned SDL Python test inputs
-        run: python3 tools/bindings/prepare_sdl_python_tests.py --scratch "$RUNNER_TEMP/sdl-python" --cache "$RUNNER_TEMP/sdl-python-cache" >> "$GITHUB_ENV"
-      - name: Generator and build tests
-        run: python3 tools/run_tests.py -p 'test_sdl*.py'
-      - name: Show the Windows MSVC toolchain
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          cmake --version
-          python tools/bindings/sdl3_native.py --platform "${{ matrix.platform }}" --show-toolchain
-      - name: Build SDL3 and run C/C++ static and shared consumers against the installed SDK
-        run: python3 tools/native_libs/build_native_libs.py SDL3 --platform "${{ matrix.platform }}"
-      - name: Offline rebuild from the source cache
-        run: python3 tools/bindings/sdl3_native.py --platform "${{ matrix.platform }}" --offline
-      - name: Audit version, runtime symbols, licenses and the installed SDK
-        run: python3 tools/bindings/run_sdl3.py --audit-only --platform "${{ matrix.platform }}" --native "target/native-libs/${{ matrix.platform }}"
   clipboard-linux:
     # The Linux clipboard against real X11 clients on Xvfb, and the relocated package.
     name: Linux clipboard (X11)
@@ -1854,13 +1844,15 @@ jobs:
       - name: Install the X11 build and display dependencies
         run: |
           bash tools/ci/apt_install.sh libx11-dev xvfb xauth clang-format
-          python3 -m pip install ruff==0.14.14
+          python3 -m pip install ruff==0.17.6
           cargo fetch --locked
       - name: X11 clients, the Jai runtime and the relocated package
+        # A failed first check must stop the step: its last output line is the receipt the second one reads.
         run: |
+          set -o pipefail
           mkdir -p "$CARGO_TARGET_DIR"
-          xvfb-run -a python3 tools/portable/check_portable_clipboard.py --linux-runtime | tee "$CARGO_TARGET_DIR/runtime.log"
-          xvfb-run -a python3 tools/portable/check_clipboard_linux_package.py --verification-receipt "$(tail -n 1 "$CARGO_TARGET_DIR/runtime.log")" --output "$CARGO_TARGET_DIR/package"
+          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" python3 tools/portable/check_portable_clipboard.py --linux-runtime | tee "$CARGO_TARGET_DIR/runtime.log"
+          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" python3 tools/portable/check_clipboard_linux_package.py --verification-receipt "$(tail -n 1 "$CARGO_TARGET_DIR/runtime.log")" --output "$CARGO_TARGET_DIR/package"
   nix:
     # Evaluates the flake, builds jaic and jaifmt through Nix (their install checks build and run
     # programs natively) and runs the packaged compiler; see docs/maintainers/tools/releases.md.
@@ -1889,19 +1881,6 @@ jobs:
   # Package channels against the latest published release: install.sh, install.ps1 and the
   # Homebrew formula rendered by tools/dev/render_packages.py, each installed for real and run. Nothing
   # is published from here (release.yml publishes); see docs/maintainers/tools/releases.md.
-  shellcheck:
-    needs: changes
-    if: contains(fromJSON(needs.changes.outputs.jobs), 'shellcheck')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false}
-      - name: Lint every shell script
-        # *.sh and files with a sh/bash shebang, as the pre-commit hook picks them.
-        run: |
-          shellcheck --version
-          sh tools/dev/staged-files.sh shell-all | xargs shellcheck
   install-sh:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'install-sh')
@@ -1935,7 +1914,7 @@ jobs:
       # Stub toolchains in release-shaped archives, served through JAI_BASE_URL=file://...:
       # install, upgrade, a bad checksum and an occupied command, whether or not a release exists.
       - name: Install from locally built archives
-        run: python3 -m unittest discover -s tools/ci -p test_install_sh.py -v
+        run: python3 tools/discover_tests.py -s tools/ci -p test_install_sh.py -v
       - name: Without one, install.sh names the missing archive
         if: steps.release.outputs.has == 'false'
         run: |
@@ -2207,7 +2186,8 @@ jobs:
         # From tools/ci/ci_changes.py (windows_native_matrix), arm64 only in the full tier.
         # `programs`: the C++ vtables, platform I/O, the test programs and the native backend
         # tests; `graphics`: everything that links the third-party libraries or draws (Mesa, WGL,
-        # WebGPU, the data resource suite and File_Watcher).
+        # WebGPU, the data resource suite and File_Watcher). `suites` (full tier, x64): jaic's
+        # integration tests and jaic-llvm's tests.
         include: ${{ fromJSON(needs.changes.outputs.windows_native_matrix) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ matrix.timeout }}
@@ -2247,6 +2227,18 @@ jobs:
         run: |
           python tools/ci/install_pinned.py nextest
           cargo nextest run --profile ci --locked -p jaic --lib
+      - name: Compiler integration tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'suites' }}
+        run: |
+          python tools/ci/install_pinned.py nextest
+          cargo nextest run --profile ci --no-fail-fast --locked -p jaic --test '*'
+      - name: LLVM backend tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'suites' }}
+        run: cargo nextest run --profile ci --no-fail-fast --locked -p jaic-llvm
+      # link.exe, lld-link and clang-cl each leave no import library or export file beside an executable.
+      - name: Executables with exports
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'suites' }}
+        run: cargo test --locked -p jaic-cli --no-default-features --features static-llvm --test integration windows_exports
       - name: Native C++ vtable generation and dispatch
         if: ${{ matrix.part == 'programs' }}
         run: |
@@ -2255,6 +2247,10 @@ jobs:
       - name: Windows dynamic package tests
         if: ${{ matrix.part == 'programs' }}
         run: TMPDIR="$RUNNER_TEMP" PYTHONDONTWRITEBYTECODE=1 python3 tools/run_tests.py -p test_windows_dynamic_package.py -v
+      # The Windows sandbox the third-party programs run in.
+      - name: Benchmark sandbox tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'programs' }}
+        run: PYTHONDONTWRITEBYTECODE=1 python tools/run_tests.py -p tools/bench/test_windows.py -j 1
       - name: Platform I/O (interpreter and native O0/O2)
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'programs' }}
         run: python -u tools/stdlib/check_platform_io.py --jaic "$JAIC" --stdlib stdlib --native --windows-crash
@@ -2317,7 +2313,7 @@ jobs:
           python -u tools/native_libs/check_windows_d3dcompiler_provider.py --jaic $env:JAIC --stdlib stdlib --import-library "$importLibrary" --report "target/d3dcompiler-$env:CPU/provider.json"
           if ($LASTEXITCODE -ne 0) { throw 'D3DCompiler provider interpreter/native check failed' }
       - name: WebGPU without a window (wgpu-native on D3D12's WARP adapter)
-        # stdlib/Extensions/WebGPU/tests/driven/headless.jai interpreted and built; docs/maintainers/changing/extensions/webgpu.md#tests.
+        # stdlib/Extensions/WebGPU/tests/driven/headless.jai interpreted and built; tools/bindings/run_webgpu_native.py.
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'graphics' }}
         run: python -u tools/bindings/run_webgpu_native.py --jaic "$JAIC" --platform windows-${{ matrix.cpu }} --require-adapter
       - name: UI image blend and stretch readback (WARP)
@@ -2350,16 +2346,19 @@ jobs:
       - name: Native backend tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'programs' }}
         run: cargo test --locked -p jaic-cli --no-default-features --features static-llvm --test native -- --test-threads 2
-      # The natvis visualizers under cdb, loaded by hand and from the PDB (docs/targets/debugger-visualizers.md).
+      # The natvis visualizers under cdb, loaded by hand and from the PDB (docs/targets/debugger-visualizers.md),
+      # and a session with breakpoints, a step, backtraces and variables (docs/targets/debug-info.md).
       # cdb comes with the runner's Windows SDK (Debugging Tools for Windows).
-      - name: Debugger visualizers (cdb)
+      - name: Debuggers (cdb)
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'programs' }}
         env:
           JACKET_TEST_REQUIRE_DEBUGGERS: '1'
           DEBUGGERS: C:/Program Files (x86)/Windows Kits/10/Debuggers/${{ matrix.cpu }}
         run: |
           test -f "$DEBUGGERS/cdb.exe" || { echo "no cdb.exe in $DEBUGGERS" >&2; exit 1; }
-          PATH="$(cygpath -u "$DEBUGGERS"):$PATH" cargo test --locked -p jaic-cli --no-default-features --features static-llvm --test visualizers
+          export PATH="$(cygpath -u "$DEBUGGERS"):$PATH"
+          cargo test --locked -p jaic-cli --no-default-features --features static-llvm --test visualizers
+          cargo test --locked -p jaic-cli --no-default-features --features static-llvm --test debug_info cdb
       - name: Native File_Watcher and Windows time-zone SDK ABI fixtures
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'graphics' }}
         shell: pwsh
@@ -2399,9 +2398,8 @@ jobs:
           triple: ${{ matrix.triple }}
           rust-cache-key: windows-stdlib
       - name: Build jaic with the LLVM backend and jacket
-        run: |
-          cargo build --locked --release -p jaic-cli --no-default-features --features static-llvm
-          cargo build --locked --release -p jacket
+        # One command, so the crates both use are compiled once.
+        run: cargo build --locked --release -p jaic-cli -p jacket --no-default-features --features jaic-cli/static-llvm
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-stdlib-compiler-${{ matrix.cpu }}
@@ -2412,16 +2410,15 @@ jobs:
           retention-days: 1
           compression-level: 1
   windows-stdlib:
-    # The stdlib runtime tests of `stdlib-runtime` on Windows (interpreter, native and native -O2),
-    # in two shards like there.
+    # The stdlib runtime tests of `stdlib-runtime` on Windows: native, and in the full tier interpreted and native
+    # -O2 too.
     name: stdlib runtime tests (windows-${{ matrix.cpu }}, ${{ matrix.shard }})
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'windows-stdlib')
     strategy:
       fail-fast: false
       matrix:
-        # From tools/ci/ci_changes.py (windows_stdlib_matrix): more shards and no -O2 rerun in the
-        # fast tier.
+        # From tools/ci/ci_changes.py (windows_stdlib_matrix).
         include: ${{ fromJSON(needs.changes.outputs.windows_stdlib_matrix) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ matrix.timeout }}
@@ -2457,10 +2454,11 @@ jobs:
           leg: ${{ strategy.job-index }}
           cpu: ${{ matrix.cpu }}
           triple: ${{ matrix.triple }}
+      - uses: ./.github/actions/pinned-test-data
       - uses: ./.github/actions/native-libs-cache
       - name: Fetch the pinned test font
         # The font of the tests that draw text (`--needs test_font`), as on Linux and macOS.
-        run: printf 'JAIC_TEST_FONT_PATH=%s\n' "$(cygpath -w "$(PYTHONPATH=tools python -B tools/conformance/font/fetch.py)")" >> "$GITHUB_ENV"
+        run: printf 'JAIC_TEST_FONT_PATH=%s\n' "$(cygpath -w "$(python -B tools/conformance/font/fetch.py)")" >> "$GITHUB_ENV"
       - uses: ./.github/actions/windows-provider
         with:
           cpu: ${{ matrix.cpu }}
@@ -2473,7 +2471,7 @@ jobs:
         run: |
           bash tools/ci/install_ci_mesa_windows.sh ${{ matrix.cpu }} "$MESA_DIR"
       - name: Prepare Bindings_Generator runtime
-        # libclang and its import library beside the third-party libraries, for the generator's tests.
+        # The generator's helper library beside the third-party libraries; it loads libclang from LLVM_PREFIX.
         run: python tools/ci/package_bindings_helpers.py --platform windows-${{ matrix.cpu }} --llvm-prefix "$LLVM_PREFIX" --out target/native-libs/windows-${{ matrix.cpu }}
       # The leg starts together with the build job and is set up by the time the compiler is ready; the artifact's
       # paths start at the programs' common folder, `release/`.
@@ -2493,44 +2491,35 @@ jobs:
         # The third-party libraries (FreeType, stb_*, rpmalloc...) are built first (tools/native_libs/build_native_libs.py).
         run: python -u tools/stdlib/stdlib_runtime.py --jaic "$JAIC" --platform windows-${{ matrix.cpu }} --shard ${{ matrix.shard }} --modes interp,native --strict --timeout 600 --dlls "$MESA_DIR"
       - name: Stdlib tests, native O2
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.o2 }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && contains(matrix.modes, 'o2') }}
         run: python -u tools/stdlib/stdlib_runtime.py --jaic "$JAIC" --platform windows-${{ matrix.cpu }} --shard ${{ matrix.shard }} --modes native --opt O2 --strict --dlls "$MESA_DIR"
       - name: Stdlib tests run by jacket test
         # Every stdlib module's tests, as in `stdlib-runtime`, without wasm;
         # each shard runs its share of the tests.
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
-          CPU: ${{ matrix.cpu }}
           SHARD: ${{ matrix.shard }}
+          MODES: ${{ matrix.modes }}
         run: |
           jacket="$(dirname "$JAIC")/jacket.exe"
           status=0
           # The programs are built in temporary folders: jacket puts these folders' DLLs next to each
-          # one, Mesa's opengl32.dll (the system's is a GDI driver without OpenGL 3.3) and SDL3.
+          # one, Mesa's opengl32.dll (the system's is a GDI driver without OpenGL 3.3).
           JACKET_TEST_DLLS="$(cygpath -w "$PWD/$MESA_DIR");$(cygpath -w "$PWD/target/native-libs/windows-${{ matrix.cpu }}")"
           export JACKET_TEST_DLLS
-          PYTHONPATH=tools python -B tools/portable/build_portable.py data
+          python -B tools/portable/build_portable.py data
           times_dir="$RUNNER_TEMP/jacket-test-times"
           mkdir -p "$times_dir"
-          table=tools/ci/test-times-windows.json
-          # What each x64 shard's other steps take, in seconds, as the average of two measured runs: the stdlib runtime
-          # step (which splits by position), and on the first shard the audio, TOML and built examples, on the fourth the
-          # interpreted examples. The partition counts it as load beside the tests' recorded seconds
-          # (docs/maintainers/tools/ci-job-selection.md#test-times). With no recorded table every test weighs one, and a
-          # test takes about 0.76 s over the three runs, so the seconds become tests.
-          reserved=(400 355 257 430 300)
-          reserve=()
-          if [[ "$CPU" == x64 && "$SHARD" == */5 ]]; then
-            for index in "${!reserved[@]}"; do
-              load="${reserved[$index]}"
-              if [[ "$(wc -c < "$table")" -lt 10 ]]; then load=$((load * 100 / 76)); fi
-              reserve+=(--partition-reserve "$((index + 1))=$load")
-            done
-          fi
-          partition=(--partition "time:$SHARD" --partition-times "$table" "${reserve[@]}")
-          "$jacket" test -q --needs display,test_font "${partition[@]}" --junit "$times_dir/native.xml" || status=1
-          "$jacket" test -q --needs display,test_font "${partition[@]}" --junit "$times_dir/interp.xml" --interp || status=1
-          "$jacket" test -q --needs display,test_font "${partition[@]}" --junit "$times_dir/o2.xml" -- -O2 || status=1
+          partition=(--partition "time:$SHARD" --partition-times tools/ci/test-times-windows.json)
+          for mode in $MODES; do
+            case "$mode" in
+              native) flags=() ;;
+              interp) flags=(--interp) ;;
+              o2) flags=(-- -O2) ;;
+              *) echo "unknown mode $mode" >&2; exit 2 ;;
+            esac
+            "$jacket" test -q --needs display,test_font "${partition[@]}" --junit "$times_dir/$mode.xml" "${flags[@]}" || status=1
+          done
           exit $status
       - name: Keep the seconds each stdlib test took
         # The input of tools/ci/test_times.py, which `record-test-times` turns into Windows's table for `time:K/N`.
@@ -2542,12 +2531,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
       - name: Example project tests
-        # The tests of examples/ and the README's project: built on the first shard, interpreted on the
-        # fourth, so neither leg carries both.
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && (startsWith(matrix.shard, '1/') || startsWith(matrix.shard, '4/')) }}
+        # The tests of examples/ and the README's project: built on the first shard, and in the full tier interpreted
+        # on the last, so neither leg carries both.
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.examples }}
         env:
           JACKET_NEEDS: gpu # D3D12's WARP adapter
-        run: MODES="${{ startsWith(matrix.shard, '1/') && 'native' || 'interp' }}" JACKET="$(dirname "$JAIC")/jacket.exe" bash tools/ci/example_tests.sh
+        run: MODES="${{ matrix.examples }}" JACKET="$(dirname "$JAIC")/jacket.exe" bash tools/ci/example_tests.sh
       - name: Complete pinned TOML decoder and encoder conformance
         if: ${{ !cancelled() && steps.build.outcome == 'success' && startsWith(matrix.shard, '1/') }}
         run: |
@@ -2609,28 +2598,213 @@ jobs:
         run: bash tools/ci/install_ci_mesa_windows.sh x64 "$RUNNER_TEMP/mesa"
       - name: Prepare Bindings_Generator runtime
         run: python tools/ci/package_bindings_helpers.py --platform windows-x64 --llvm-prefix "$LLVM_PREFIX" --out target/native-libs/windows-x64
-      - uses: ./.github/actions/upstream-cache
-        with: {job: smoke}
       - name: Fetch the pinned projects
+        id: fetch
         run: |
           project_list="$(python tools/corpus/upstream_smoke.py --jaic x --projects)"
           read -r -a project_names <<< "$project_list"
           python tools/fetch_upstreams.py --only "${project_names[@]}"
-      - uses: ./.github/actions/upstream-cache
-        if: always()
-        with: {job: smoke, save: 'true'}
       - name: Build and run the projects
+        if: ${{ !cancelled() && steps.fetch.outcome != 'skipped' }}
         run: python -u tools/corpus/upstream_smoke.py --jaic target/x86_64-pc-windows-msvc/release/jaic.exe --platform windows-x64 --dlls "$RUNNER_TEMP/mesa"
       - name: Check the x64-only projects
         # Cases restricted to windows-x64 in corpus/upstreams.json, selected by
         # tools/corpus/select_upstream_cases.py.
+        if: ${{ !cancelled() && steps.fetch.outcome != 'skipped' }}
         run: |
+          status=0
           read -ra repos <<< "$(python tools/corpus/select_upstream_cases.py --platform windows-x64 --repos)"
-          python tools/fetch_upstreams.py --only "${repos[@]}"
-          python -u tools/differential/jaic_sweep.py --jaic target/x86_64-pc-windows-msvc/release/jaic.exe --timeout 600 -v upstream --only-platform windows-x64
+          python tools/fetch_upstreams.py --only "${repos[@]}" || status=1
+          python -u tools/differential/jaic_sweep.py --jaic target/x86_64-pc-windows-msvc/release/jaic.exe --timeout 600 -v upstream --only-platform windows-x64 || status=1
+          exit $status
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() && !cancelled() }}
         with:
           name: smoke-screenshots-windows-x64
           path: target/smoke-screenshots
           if-no-files-found: ignore
+  linux-gui:
+    # Every windowed example built and driven with real input on a virtual display: XTest moves, clicks,
+    # drags, wheel turns, keys, text, resizes, focus changes and a close, from a seeded plan (the UI
+    # examples that report their widgets have each one visited)
+    # (tools/gui_smoke/, tools/gui_smoke/gui_smoke.py). The GPU examples render on Mesa's lavapipe. It
+    # fails on a crash, an error on standard error or a window that will not close; the seed in the log
+    # replays a failure.
+    name: windowed examples under real input (Linux x64)
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'linux-gui')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-unix
+        with:
+          leg: ${{ strategy.job-index }}
+          # The harness's thread report of a window that will not close.
+          apt-packages: gdb
+      - name: Build jaic
+        run: cargo build --release --locked -p jaic-cli
+      - uses: ./.github/actions/native-libs-cache
+      - name: Build the native libraries
+        run: python3 tools/native_libs/build_native_libs.py --missing
+      - name: Unit tests of the harness
+        run: python3 -u tools/gui_smoke/test_gui_smoke.py
+      - name: Drive the windowed examples
+        # The same plan as the Windows job. The seed is the run number; replay a failure with the same
+        # `--seed` and `--app`.
+        env:
+          SEED: ${{ github.run_number }}
+          # A short run on each push, whose seed picks other widgets every time; the app's own budget once a day.
+          ACTIONS: ${{ github.event_name == 'schedule' && '0' || '200' }}
+        run: |
+          ulimit -c 0
+          # gdb runs beside the program, not as its parent, which the kernel refuses by default.
+          sudo sysctl -q kernel.yama.ptrace_scope=0
+          mkdir -p "$RUNNER_TEMP/gui-smoke"
+          libs="$(python3 tools/native_libs/build_native_libs.py --print-out-dir)"
+          export JAIC_NATIVE_LIBS="$libs"
+          xvfb-run -a -s "-screen 0 1920x1080x24 -noreset" python3 -u tools/gui_smoke/gui_smoke.py --jaic target/release/jaic --seed "$SEED" --budget 40 --actions "$ACTIONS" \
+            --work "$RUNNER_TEMP/gui-smoke" --json "$RUNNER_TEMP/gui-smoke/result.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() && !cancelled() }}
+        with:
+          name: gui-smoke-logs-linux-x64
+          path: |
+            ${{ runner.temp }}/gui-smoke/result.json
+            ${{ runner.temp }}/gui-smoke/*/steps.log
+            ${{ runner.temp }}/gui-smoke/*/stderr.log
+            ${{ runner.temp }}/gui-smoke/*/stdout.log
+            ${{ runner.temp }}/gui-smoke/*/build.log
+            ${{ runner.temp }}/gui-smoke/*/actions.jsonl
+            ${{ runner.temp }}/gui-smoke/*/coverage.json
+            ${{ runner.temp }}/gui-smoke/*/widgets.json
+          if-no-files-found: ignore
+          retention-days: 14
+  macos-gui:
+    # The same on a hosted Mac's desktop: CGEvent posts the input to the HID tap, which the runner
+    # lets a process do. The GPU examples render on Metal.
+    name: windowed examples under real input (macOS arm64)
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'macos-gui')
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-unix
+        with:
+          leg: ${{ strategy.job-index }}
+          # `game2d` links the installed SDL2.
+          brew: sdl2
+      - name: Build jaic
+        run: cargo build --release --locked -p jaic-cli
+      - uses: ./.github/actions/native-libs-cache
+      - name: Build the native libraries
+        run: python3 tools/native_libs/build_native_libs.py --missing
+      - name: Unit tests of the harness
+        run: python3 -u tools/gui_smoke/test_gui_smoke.py
+      - name: Drive the windowed examples
+        # The same plan as the Windows job. The seed is the run number; replay a failure with the same
+        # `--seed` and `--app`.
+        env:
+          SEED: ${{ github.run_number }}
+          # A short run on each push, whose seed picks other widgets every time; the app's own budget once a day.
+          ACTIONS: ${{ github.event_name == 'schedule' && '0' || '200' }}
+        run: |
+          ulimit -c 0
+          mkdir -p "$RUNNER_TEMP/gui-smoke"
+          libs="$(python3 tools/native_libs/build_native_libs.py --print-out-dir)"
+          export JAIC_NATIVE_LIBS="$libs"
+          python3 -u tools/gui_smoke/gui_smoke.py --jaic target/release/jaic --seed "$SEED" --budget 40 --actions "$ACTIONS" \
+            --work "$RUNNER_TEMP/gui-smoke" --json "$RUNNER_TEMP/gui-smoke/result.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() && !cancelled() }}
+        with:
+          name: gui-smoke-logs-macos-arm64
+          path: |
+            ${{ runner.temp }}/gui-smoke/result.json
+            ${{ runner.temp }}/gui-smoke/*/crash.ips
+            ${{ runner.temp }}/gui-smoke/*/system.log
+            ${{ runner.temp }}/gui-smoke/*/steps.log
+            ${{ runner.temp }}/gui-smoke/*/stderr.log
+            ${{ runner.temp }}/gui-smoke/*/stdout.log
+            ${{ runner.temp }}/gui-smoke/*/build.log
+          if-no-files-found: ignore
+          retention-days: 14
+  windows-gui:
+    # Every windowed example built and driven with real input on the runner's interactive desktop:
+    # SendInput moves, clicks, drags, wheel turns, keys, text, resizes, focus changes and a close, from a
+    # seeded plan (tools/gui_smoke/, tools/gui_smoke/gui_smoke.py). It fails on a crash, a hang,
+    # an error on standard error or a window that will not close; the seed in the log replays a failure.
+    name: windowed examples under real input (Windows x64)
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'windows-gui')
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
+      JACKET_NEEDS: gpu # D3D12's WARP adapter
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-windows
+        with:
+          leg: ${{ strategy.job-index }}
+          cpu: x64
+          triple: x86_64-pc-windows-msvc
+      - uses: ./.github/actions/native-libs-cache
+      - name: Build jaic with the LLVM backend, and jacket
+        run: cargo build --release --locked -p jaic-cli -p jacket --no-default-features --features static-llvm
+      - uses: ./.github/actions/windows-provider
+        with:
+          cpu: x64
+          triple: x86_64-pc-windows-msvc
+      - name: Install Mesa's software OpenGL
+        run: bash tools/ci/install_ci_mesa_windows.sh x64 "$RUNNER_TEMP/mesa"
+      - name: Build the native libraries
+        run: python3 tools/native_libs/build_native_libs.py --missing
+      - name: Unit tests of the harness
+        run: python -u tools/gui_smoke/test_gui_smoke.py
+      - name: Native menus, scale events and closing a window
+        # Extensions/Desktop's tests on the interactive desktop: Windows opens a nested menu itself, the keyboard picks
+        # from it, and real windows close.
+        run: target/x86_64-pc-windows-msvc/release/jacket.exe test --path stdlib/Extensions/Desktop
+      - name: Drive the windowed examples
+        # A short run per example: a visit to each part of the window frame and the window operations, then each
+        # reported widget (ui-gallery and the editors), or a grid of clicks and 40 random steps. The seed is the
+        # run number; replay a failure with the same `--seed` and `--app`.
+        env:
+          SEED: ${{ github.run_number }}
+          # A short run on each push, whose seed picks other widgets every time; the app's own budget once a day.
+          ACTIONS: ${{ github.event_name == 'schedule' && '0' || '200' }}
+        run: |
+          PATH="$PATH:$(cygpath -u "$LLVM_PREFIX")/bin"
+          libs="$(python3 tools/native_libs/build_native_libs.py --print-out-dir)"
+          export JAIC_NATIVE_LIBS="$libs"
+          python -u tools/gui_smoke/gui_smoke.py --jaic target/x86_64-pc-windows-msvc/release/jaic.exe --seed "$SEED" --budget 40 --actions "$ACTIONS" \
+            --dlls "$RUNNER_TEMP/mesa" --dlls "$libs" --work "$RUNNER_TEMP/gui-smoke" --json "$RUNNER_TEMP/gui-smoke/result.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() && !cancelled() }}
+        with:
+          name: gui-smoke-logs-windows-x64
+          path: |
+            ${{ runner.temp }}/gui-smoke/result.json
+            ${{ runner.temp }}/gui-smoke/*/steps.log
+            ${{ runner.temp }}/gui-smoke/*/stderr.log
+            ${{ runner.temp }}/gui-smoke/*/stdout.log
+            ${{ runner.temp }}/gui-smoke/*/build.log
+            ${{ runner.temp }}/gui-smoke/*/actions.jsonl
+            ${{ runner.temp }}/gui-smoke/*/coverage.json
+            ${{ runner.temp }}/gui-smoke/*/widgets.json
+          if-no-files-found: ignore
+          retention-days: 14

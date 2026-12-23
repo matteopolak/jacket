@@ -28,6 +28,10 @@ import re
 import subprocess
 import sys
 
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+from toolkit.bootstrap import is_statement
 from toolkit.repo import ROOT, git_files
 
 MAX_LINES = 1200
@@ -49,10 +53,7 @@ BUILD_PATH_ALLOWED = {
 # Files that may find the repository root from their own location, and why.
 ROOT_ALLOWED = {
     "tools/toolkit/repo.py": "the one resolver",
-    "tools/ci/job_inputs.py": "runs from a checkout of any layout, with no import path of its own",
     "tools/ci/check_ci_sources.py": "packaging runs it on a public checkout without tools/ on the import path",
-    "tools/dev/check_rust_format.py": "a git hook, run without PYTHONPATH",
-    "tools/dev/pre_push_clippy.py": "a git hook, run without PYTHONPATH",
 }
 TARGET_ENV = "CARGO_TARGET_DIR"
 
@@ -63,8 +64,9 @@ HOST_PATH_ALLOWED = {
     "stdlib/Extensions/File/places.jai": "doc examples of home folders",
     "stdlib/Extensions/File/tests/places.jai": "made-up home folders as input",
     "stdlib/Extensions/Postgres/tests/managed.jai": "per-OS cache folder for fake homes",
-    "stdlib/Extensions/SDL3/declarations.jai": "SDL's own documentation comments show example home folders",
-    "stdlib/SDL/declarations.jai": "SDL's own documentation comments show example home folders",
+    "bindings/any/Extensions/Bindings/SDL2/declarations.jai": "SDL's own documentation comments show example home folders",
+    "bindings/any/Extensions/Bindings/SDL2/declarations/macos.jai": "SDL's own documentation comments show example home folders",
+    "bindings/any/Extensions/Bindings/SDL2/declarations/windows.jai": "SDL's own documentation comments show example home folders",
     "stdlib/macOS/declarations.jai": "the SDK's own documentation comments show example volume paths",
     "tools/bench/test_compare_cmd.py": "sample `ps` output",
     "tools/bench/test_workloads.py": "a Windows-style symlink target",
@@ -173,10 +175,14 @@ def root_problems(source: str, name: str = "") -> list[str]:
     """Lines of `source` that find the repository root from `__file__`."""
     if name in ROOT_ALLOWED:
         return []
+    tree = ast.parse(source)
+    # The statement that puts tools/ on sys.path (check_tool_bootstrap.py) cannot import the resolver it makes importable.
+    bootstrap = {id(inner) for node in ast.walk(tree) if is_statement(node) for inner in ast.walk(node)}
     return [
         f"line {node.lineno}: finds the repository root from __file__; use toolkit.repo.ROOT"
-        for node in ast.walk(ast.parse(source))
-        if isinstance(node, ast.Attribute)
+        for node in ast.walk(tree)
+        if id(node) not in bootstrap
+        and isinstance(node, ast.Attribute)
         and node.attr == "parents"
         and any(isinstance(inner, ast.Name) and inner.id == "__file__" for inner in ast.walk(node.value))
     ]

@@ -23,12 +23,12 @@ def run(workflow, result, failed=()):
 class WorkflowTests(unittest.TestCase):
     def test_only_workflows_with_a_timer_are_listed(self):
         with tempfile.TemporaryDirectory() as d:
-            Path(d, "a.yml").write_text("name: nightly\non:\n  schedule:\n    - cron: '0 0 * * *'\n")
-            Path(d, "b.yml").write_text("name: push only\non:\n  push:\n")
+            Path(d, "a.yml").write_text("name: nightly\non:\n  schedule:\n    - cron: '0 0 * * *'\n", encoding="utf-8")
+            Path(d, "b.yml").write_text("name: push only\non:\n  push:\n", encoding="utf-8")
             self.assertEqual(report.scheduled_workflows(Path(d)), [report.Workflow("a.yml", "nightly")])
 
     def test_the_report_workflow_follows_every_timer(self):
-        text = (ROOT / ".github/workflows/scheduled-report.yml").read_text()
+        text = (ROOT / ".github/workflows/scheduled-report.yml").read_text(encoding="utf-8")
         block = text.split("workflows:", 1)[1].split("types:", 1)[0]
         followed = re.findall(r"^\s+- (.+?)\s*$", block, re.MULTILINE)
         timers = [w.name for w in report.scheduled_workflows()]
@@ -92,7 +92,7 @@ class PageTests(unittest.TestCase):
                       report.page([], [], [], NOW, "abc", discovery=partial))
         with tempfile.TemporaryDirectory() as d:
             saved = Path(d, "found.json")
-            saved.write_text('{"generated": "2026-12-06T00:00:00Z", "partial": true, "repositories": []}')
+            saved.write_text('{"generated": "2026-12-06T00:00:00Z", "partial": true, "repositories": []}', encoding="utf-8")
             self.assertTrue(report.load_discovery(saved).partial)
 
     def test_old_or_missing_discovery_is_said_on_the_page(self):
@@ -104,8 +104,8 @@ class PageTests(unittest.TestCase):
     def test_a_saved_discovery_result_is_read_and_a_broken_one_is_no_result(self):
         with tempfile.TemporaryDirectory() as d:
             good, bad = Path(d, "g.json"), Path(d, "b.json")
-            good.write_text('{"generated": "2026-12-08T06:23:00Z", "repositories": [{"repository": "o/r"}]}')
-            bad.write_text("not json")
+            good.write_text('{"generated": "2026-12-08T06:23:00Z", "repositories": [{"repository": "o/r"}]}', encoding="utf-8")
+            bad.write_text("not json", encoding="utf-8")
             self.assertEqual(report.load_discovery(good).repositories, [{"repository": "o/r"}])
             self.assertIsNone(report.load_discovery(bad).generated)
             self.assertIsNone(report.load_discovery(Path(d, "none.json")).generated)

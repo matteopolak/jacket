@@ -19,7 +19,7 @@ HERE = Path(__file__).resolve().parent
 class GateTests(unittest.TestCase):
     def command(self, source, allow_failure=False, timeout=None):
         """Execute a tiny real process using the same log contract as a decoder probe."""
-        with tempfile.TemporaryFile(mode="w+") as log:
+        with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as log:
             result = run(
                 [sys.executable, "-c", source],
                 environment=os.environ,
@@ -59,7 +59,7 @@ class GateTests(unittest.TestCase):
         self.assertIn("RESULT example true", transcript)
 
     def test_pins_cover_the_complete_corpora(self):
-        manifest = json.loads((HERE / "manifest.json").read_text())
+        manifest = json.loads((HERE / "manifest.json").read_text(encoding="utf-8"))
         files = pins(manifest)
         self.assertEqual(len(files), sum(len(s["files"]) for s in manifest["sets"]))
         self.assertTrue(all(re.fullmatch("[0-9a-f]{64}", d) for _, d in files.values()))
@@ -101,15 +101,15 @@ class GateTests(unittest.TestCase):
     def test_existing_result_is_never_overwritten(self):
         with tempfile.TemporaryDirectory() as directory:
             result = Path(directory) / "result.json"
-            result.write_text("retained evidence")
+            result.write_text("retained evidence", encoding="utf-8")
             process = subprocess.run(
                 [sys.executable, HERE / "run.py", "--output", directory],
                 capture_output=True,
-                text=True,
+                text=True, encoding="utf-8",
             )
             self.assertNotEqual(process.returncode, 0)
             self.assertIn("already contains a result", process.stderr)
-            self.assertEqual(result.read_text(), "retained evidence")
+            self.assertEqual(result.read_text(encoding="utf-8"), "retained evidence")
 
 
 if __name__ == "__main__":

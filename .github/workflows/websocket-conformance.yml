@@ -11,15 +11,10 @@ on:
     paths:
       - stdlib/Extensions/WebSocket/**
       - tools/conformance/websocket/**
-      - tools/native_libs/http_native.py
-      - tools/toolkit/sandboxed.py
       - .github/workflows/websocket-conformance.yml
   workflow_dispatch:
 permissions:
   contents: read
-env:
-  # tools/ holds the folders the Python scripts import from (`from toolkit.repo import ROOT`).
-  PYTHONPATH: ${{ github.workspace }}/tools
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

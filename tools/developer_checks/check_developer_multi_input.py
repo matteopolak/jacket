@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Public multiple-header bindings and C++ bridges with actual native calls."""
 import platform
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks.dev_common import JAIFMT, ROOT, labeled_runner, cargo_binary, output_dir
 from developer_checks.build_developer_bindings import llvm_prefix
 

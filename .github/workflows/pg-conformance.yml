@@ -8,31 +8,28 @@ name: postgres conformance
 # strings, password authentication, SASLprep, query cancellation) run through the shim psql and
 # libpq_uri_regress the same way. The typed-query, ORM and schema suites run against the same
 # cluster, and the `managed` job runs the managed-server tests (downloaded PostgreSQL binaries, no
-# installed server) on Linux, macOS and Windows.
+# installed server) on Linux, macOS and Windows. A push that edits the Postgres module or this harness tests the
+# newest major version, on Linux; pull requests, the weekly run and manual runs test everything.
 on:
   push:
     branches: [main]
     paths:
       - stdlib/Extensions/Postgres/**
-      - stdlib/Extensions/Io/**
-      - stdlib/Extensions/Tls/**
       - tools/conformance/pg/**
       - .github/workflows/pg-conformance.yml
   pull_request:
     paths:
       - stdlib/Extensions/Postgres/**
-      - stdlib/Extensions/Io/**
-      - stdlib/Extensions/Tls/**
       - tools/conformance/pg/**
       - .github/workflows/pg-conformance.yml
+  schedule:
+    - cron: '47 4 * * 6'
   workflow_dispatch:
 permissions:
   contents: read
 env:
   # The compilers these jobs build have no stdlib beside them; they use the checkout's.
   JAIC_STDLIB: ${{ github.workspace }}/stdlib
-  # tools/ holds the folders the Python scripts import from (`from toolkit.repo import ROOT`).
-  PYTHONPATH: ${{ github.workspace }}/tools
   # No wall-clock limit on jailint and jailsp checks: shared runners are too slow and uneven for
   # one; the block budget still stops runaway compile-time code.
   JACKET_CHECK_TIME_LIMIT: '0'
@@ -45,12 +42,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        postgres: ['15', '16', '17', '18']
+        postgres: ${{ fromJSON(github.event_name == 'push' && '["18"]' || '["15","16","17","18"]') }}
         beta: [false]
         # The next major while it is in beta or release candidate: reported, allowed to fail.
-        include:
-          - postgres: '19'
-            beta: true
+        include: ${{ fromJSON(github.event_name == 'push' && '[]' || '[{"postgres":"19","beta":true}]') }}
     runs-on: ubuntu-24.04
     continue-on-error: ${{ matrix.beta }}
     timeout-minutes: 60
@@ -113,7 +108,7 @@ jobs:
           export JAIC="$GITHUB_WORKSPACE/target/debug/jaic" PSQL="$PG_BIN/psql"
           sh stdlib/Extensions/Postgres/tests/typed/run.sh
           sh stdlib/Extensions/Postgres/tests/schema/run.sh
-          JACKET_DATABASE_URL=postgres://postgres@127.0.0.1:54329/jai_typed_test cargo test --locked -p jai-language-server --test postgres_typed_queries -- --nocapture
+          JACKET_TEST_REQUIRE_DATABASE=1 JACKET_DATABASE_URL=postgres://postgres@127.0.0.1:54329/jai_typed_test cargo test --locked -p jai-language-server --test postgres_typed_queries -- --nocapture
           "$PG_BIN/pg_ctl" -D "$RUNNER_TEMP/pg" stop
       - name: Regression suite through psql and the shim
         run: python3 -u tools/conformance/pg/run.py --jaic target/debug/jaic --pg-config "$PG_BIN/pg_config"
@@ -139,10 +134,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {runner: ubuntu-24.04, jaic: target/debug/jaic}
-          - {runner: macos-15, jaic: target/debug/jaic}
-          - {runner: windows-2025, jaic: target/x86_64-pc-windows-msvc/debug/jaic.exe, triple: x86_64-pc-windows-msvc}
+        include: >-
+          ${{ fromJSON(github.event_name == 'push'
+          && '[{"runner":"ubuntu-24.04","jaic":"target/debug/jaic"}]'
+          || '[{"runner":"ubuntu-24.04","jaic":"target/debug/jaic"},{"runner":"macos-15","jaic":"target/debug/jaic"},{"runner":"windows-2025","jaic":"target/x86_64-pc-windows-msvc/debug/jaic.exe","triple":"x86_64-pc-windows-msvc"}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:

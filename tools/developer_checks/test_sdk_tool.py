@@ -15,7 +15,7 @@ class SdkToolTests(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, "does not exist"):
                     generator.sdk_tool(tmp, "clang", "clang")
                 tool = Path(tmp) / "bin" / generator.exe_name("clang")
-                tool.write_text("")
+                tool.write_text("", encoding="utf-8")
                 self.assertEqual(generator.sdk_tool(tmp, "clang", "clang"), str(tool))
 
     def test_macos_uses_xcodes_tool_and_exits_without_it(self):

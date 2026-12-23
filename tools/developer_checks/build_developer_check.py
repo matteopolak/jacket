@@ -3,6 +3,9 @@
 from pathlib import Path
 import platform
 import subprocess
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks import developer_native_runtime
 from developer_checks.dev_common import ROOT
 from developer_checks.build_developer_bindings import llvm_prefix
@@ -11,8 +14,8 @@ from developer_checks.build_developer_bindings import llvm_prefix
 def main():
     prefix = llvm_prefix()
     directory = ROOT / "stdlib/Check/check-native"
-    library_dir = Path(subprocess.check_output([prefix / "bin/llvm-config", "--libdir"], text=True).strip())
-    library_names = subprocess.check_output([prefix / "bin/llvm-config", "--libnames", "demangle"], text=True).split()
+    library_dir = Path(subprocess.check_output([prefix / "bin/llvm-config", "--libdir"], text=True, encoding="utf-8").strip())
+    library_names = subprocess.check_output([prefix / "bin/llvm-config", "--libnames", "demangle"], text=True, encoding="utf-8").split()
     libraries = [str(library_dir / name) for name in library_names]
     if platform.system() == "Darwin":
         flags, suffix = ["-dynamiclib", "-Wl,-headerpad_max_install_names"], "dylib"

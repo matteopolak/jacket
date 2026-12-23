@@ -5,9 +5,12 @@ from pathlib import Path
 import platform
 import re
 import shutil
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks import build_developer_bindings
 from toolkit import llvm
-from developer_checks.dev_common import JAIFMT, ROOT, labeled_runner, sha256_file, cargo_binary, output_dir
+from developer_checks.dev_common import ENV, JAIFMT, ROOT, labeled_runner, sha256_file, cargo_binary, output_dir
 from developer_checks.build_developer_bindings import llvm_prefix
 
 
@@ -61,7 +64,7 @@ def main():
     shutil.copyfile(ROOT / "stdlib/Bindings_Generator/tests/driven/configured-clang.py", wrapper)
     wrapper.chmod(0o755)
     marker = sdk / "include-probe.txt"
-    (sdk / "compiler.json").write_text(json.dumps({"compiler": str(primary / "bin/clang"), "include_probe_marker": str(marker)}) + "\n")
+    (sdk / "compiler.json").write_text(json.dumps({"compiler": str(primary / "bin/clang"), "include_probe_marker": str(marker)}) + "\n", encoding="utf-8")
     library_name = "libclang.dylib" if host == "Darwin" else "libclang.so"
     sdk_library = sdk / "lib" / library_name
     evidence = {"scope": "production source-built helper, include discovery and public native consumers through a nondefault owned SDK layout",
@@ -71,7 +74,7 @@ def main():
         native_directory = ROOT / "stdlib/internal/developer-tools/clang-bindings"
         library = native_directory / library_name
         if host == "Darwin":
-            manifest = json.loads((native_directory / "runtime-sdk.json").read_text())
+            manifest = json.loads((native_directory / "runtime-sdk.json").read_text(encoding="utf-8"))
             sdk_digest = sha256_file(sdk_library)
             bundled = [entry for name, entry in manifest.items() if name.startswith("libclang")]
             if library.is_symlink() or not any(entry["sdk_sha256"] == sdk_digest for entry in bundled):
@@ -98,19 +101,24 @@ def main():
         run([sdk / "bin/clang", "-std=c11", "-Wall", "-Wextra", "-Werror", *flags,
              ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-configured-sdk.c", "-o", output_dir(f"libdeveloper_tools_configured.{extension}")])
         jaic = cargo_binary("jaic")
+        # The generator's loader takes the libclang of the install named.
+        configured = {name: value for name, value in ENV.items() if name != llvm.sys_prefix_var()}
+        configured["LLVM_PREFIX"] = str(sdk)
         # The libclang the generator loads is the configured SDK's, whose major and minor version the pins name.
-        run([jaic, ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-configured-sdk-version.jai", "-interp", "--", llvm.major_minor()], expected="ok\n")
+        run([jaic, ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-configured-sdk-version.jai", "-interp", "--", llvm.major_minor()], expected="ok\n", env=configured)
         for mode in ["interp", "o0", "o2"]:
             if marker.exists():
                 marker.unlink()
             emitter = output_dir(f"developer-tools-configured-emitter-{mode}")
             fixture = ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-configured-sdk.jai"
             if mode == "interp":
-                run([jaic, fixture, "-interp"], expected="ok\n")
+                run([jaic, fixture, "-interp"], expected="ok\n", env=configured)
             else:
-                run([jaic, fixture, f"-O{mode[1:]}", "-exe", emitter])
-                run([emitter], expected="ok\n")
-                evidence["consumers"].append({"mode": mode, "libclang": dependencies(emitter, sdk_library)})
+                run([jaic, fixture, f"-O{mode[1:]}", "-exe", emitter], env=configured)
+                run([emitter], expected="ok\n", env=configured)
+                loaded = run(["/usr/bin/otool", "-L", emitter] if host == "Darwin" else ["ldd", emitter])
+                if "libclang" in loaded:
+                    raise RuntimeError(f"A generator program must load libclang when it runs, not link it:\n{loaded}")
             if not marker.is_file():
                 raise RuntimeError("Production include discovery did not invoke the configured SDK compiler")
             roundtrip = ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-configured-sdk-roundtrip.jai"
@@ -124,7 +132,7 @@ def main():
         run([JAIFMT, "--config", ROOT / "jacket.toml", generated])
         run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", generated])
         run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), generated])
-        (output_dir("developer-tools-configured-sdk-evidence.json")).write_text(json.dumps(evidence, indent=2) + "\n")
+        (output_dir("developer-tools-configured-sdk-evidence.json")).write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
     finally:
         build_developer_bindings.build(primary)
     print("Configured SDK production helper/links/discovery and two public interpreter/native O0/O2 fixtures passed")

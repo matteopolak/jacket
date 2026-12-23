@@ -1,7 +1,7 @@
 name: mutants
 # Weekly and by hand: cargo-mutants on the type checker's calls, conversions and interval
 # analysis, the interpreter's arithmetic and the parser. A surviving mutant is code a test
-# does not constrain; the shard artifacts list them (docs/maintainers/tools/mutation-testing.md). Informational.
+# does not constrain; the shard artifacts list them (.cargo/mutants.toml). Informational.
 on:
   schedule:
     - cron: '17 3 * * 6'
@@ -12,7 +12,7 @@ on:
         type: string
         default: ''
       full_suite:
-        description: Run every jaic test against each mutant (about a minute each) instead of the fast subset
+        description: Run every jaic test against each mutant instead of the fast subset
         type: boolean
         default: false
 permissions:
@@ -25,8 +25,6 @@ concurrency:
 env:
   # The compilers these jobs build have no stdlib beside them; they use the checkout's.
   JAIC_STDLIB: ${{ github.workspace }}/stdlib
-  # tools/ holds the folders the Python scripts import from (`from toolkit.repo import ROOT`).
-  PYTHONPATH: ${{ github.workspace }}/tools
   # No wall-clock limit on jailint and jailsp checks: shared runners are too slow and uneven for
   # one; the block budget still stops runaway compile-time code.
   JACKET_CHECK_TIME_LIMIT: '0'
@@ -51,6 +49,8 @@ jobs:
           font: 'false'
       - name: Install cargo-mutants
         run: python3 tools/ci/install_pinned.py cargo-mutants
+      - name: The exclusions still match mutants
+        run: python3 tools/ci/check_mutants_excludes.py
       - name: Mutate
         env:
           SCOPE: ${{ inputs.scope }}
@@ -64,7 +64,7 @@ jobs:
           for glob in $SCOPE; do files+=(--file "$glob"); done
           # The fast subset: the unit tests plus the modules of jaic's `integration` binary that check
           # programs in-process (no linking of a native executable), as a nextest filter that also
-          # holds for jaic-syntax, which has no integration binary. docs/maintainers/tools/mutation-testing.md
+          # holds for jaic-syntax, which has no integration binary. .cargo/mutants.toml
           # says how to pick them.
           modules='cast_shifts|cast_semantics|literals|call_diagnostics|default_type|nominal_comparisons|operator_filters|struct_arguments|variadics|poly_inference_errors|void_ifx|typed_nodes|pointer_subscript|raw_pointers|never_returns'
           tests=(-E "kind(lib) | (binary(integration) & test(/^($modules)::/))")

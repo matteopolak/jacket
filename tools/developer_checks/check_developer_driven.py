@@ -21,6 +21,9 @@ import re
 import shutil
 import sys
 
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks import build_developer_bindings, build_generator_platform
 from developer_checks.dev_common import ENV, JAIC, labeled_runner
 from developer_checks.driven_sources import GENERATED_MODULE, driven_matching, entry_points, named_by_tools
@@ -29,14 +32,9 @@ from repo_output import output_dir
 # The files that name programs without running them: this check and the ones that read its tables.
 OWN_FILES = {"check_developer_driven.py", "test_developer_tools.py", "driven_sources.py"}
 
-SDK_REASON = (
-    "built against the pinned third-party libraries and platform probes that tools/binding_providers/"
-    "build_dependencies.py compiles from downloaded sources for the target platform"
-)
-
 # Programs this host cannot run: a pattern over the name relative to its `tests/driven` folder, and the reason.
 NOT_RUN = [
-    (r"^sdk/", SDK_REASON),
+    (r"^sdk/(gl-context|dxc-compile-unit)\.jai$|^sdk/negative/", "stale: written against names or behaviour that have changed"),
     (
         r"^(bindings-canonical-(bridge|driver|libraries)|bindings-public-cpp-bridge|generator-opaque-printer|"
         r"generator-platform-logical(-output)?|debug-(break-once|final-contract)|generator-runtime-ci-loader)\.jai$",
@@ -90,7 +88,7 @@ run = labeled_runner("Driven programs", expected=None, timeout=COMMAND_TIMEOUT)
 
 def program_arguments(path, work, library):
     """The arguments the program asks for, or None when it asks for something this check cannot supply."""
-    asked = {int(count) for count in ARGUMENTS.findall(path.read_text())}
+    asked = {int(count) for count in ARGUMENTS.findall(path.read_text(encoding="utf-8"))}
     if not asked or asked == {1}:
         return []
     if asked == {2}:
@@ -105,7 +103,7 @@ def writer_of(module, entries):
     writers = [
         name
         for name, path in entries.items()
-        if f"{module}.jai" in path.read_text() and module not in GENERATED_MODULE.findall(path.read_text())
+        if f"{module}.jai" in path.read_text(encoding="utf-8") and module not in GENERATED_MODULE.findall(path.read_text(encoding="utf-8"))
     ]
     return writers[0] if len(writers) == 1 else None
 
@@ -120,7 +118,7 @@ def exports_read(source):
 
 def exporter_of(exported, entries):
     """The one program that writes the `.codex` file `exported` with the Codex plugin's `-export_file`."""
-    writers = [name for name, path in entries.items() if exported in path.read_text() and "-export_file" in path.read_text()]
+    writers = [name for name, path in entries.items() if exported in path.read_text(encoding="utf-8") and "-export_file" in path.read_text(encoding="utf-8")]
     return writers[0] if len(writers) == 1 else None
 
 
@@ -131,8 +129,8 @@ def plan(entries, claimed):
     for name, path in entries.items():
         if name in claimed or name in seen:
             continue
-        modules = GENERATED_MODULE.findall(path.read_text())
-        for exported in exports_read(path.read_text()):
+        modules = GENERATED_MODULE.findall(path.read_text(encoding="utf-8"))
+        for exported in exports_read(path.read_text(encoding="utf-8")):
             writer = exporter_of(exported, entries)
             if writer and writer not in seen:
                 ordered.append((writer, None))

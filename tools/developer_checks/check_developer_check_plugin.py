@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 """Real persistent Check factory and compiler-message callback effects."""
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks import build_developer_check
 from developer_checks.driven_sources import driven
 from developer_checks.dev_common import JAIC, JAIFMT, ROOT, run_checked, cargo_binary, output_dir

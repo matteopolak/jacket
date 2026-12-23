@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """SDK-evaluated byte-string macros through both actual generator pipelines."""
 import platform
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks import build_developer_bindings
 from developer_checks.dev_common import JAIFMT, ROOT, labeled_runner, cargo_binary, output_dir
 from developer_checks.build_developer_bindings import llvm_prefix

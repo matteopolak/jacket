@@ -75,7 +75,7 @@ def main(argv):
     parser.add_argument("--only", help="glob: only files under a folder with a matching name")
     parser.add_argument("--skip", help="glob: leave out files under a folder with a matching name")
     args = parser.parse_args(argv[1:])
-    base = json.loads(Path(args.base).read_text()) if args.base and Path(args.base).is_file() else {}
+    base = json.loads(Path(args.base).read_text(encoding="utf-8")) if args.base and Path(args.base).is_file() else {}
     json.dump(merge(base, totals(collect(args.paths, args.only, args.skip))), sys.stdout, indent=0)
     print()
 
