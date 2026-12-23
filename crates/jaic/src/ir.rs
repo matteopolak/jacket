@@ -43,6 +43,7 @@ mod checks_off;
 mod escapes;
 mod func;
 pub mod green;
+mod inline;
 mod insts;
 mod lanes;
 mod legalize;
@@ -66,6 +67,7 @@ pub use self::func::{
     Block, DebugField, DebugGlobal, DebugScope, DebugType, DebugTypeKind, DebugVar, Func,
     FuncDebug, FuncOrigin, InlineHint, Linkage, Slot, TraceInfo,
 };
+pub(crate) use self::inline::inline_calls;
 pub use self::insts::{
     AggLayout, ArmSha, AtomicOp, CAbi, CallInst, Callee, Extend, FloatBits, Inst, Intrinsic,
     IntrinsicInst, ORDER_ACQ_REL, ORDER_ACQUIRE, ORDER_RELAXED, ORDER_RELEASE, ORDER_SEQ_CST, Sig,

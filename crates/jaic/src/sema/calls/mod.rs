@@ -282,6 +282,27 @@ impl Compiler {
         ))
     }
 
+    /// A call as written, with what it says about inlining.
+    pub(in crate::sema) fn check_call_expr(
+        &mut self,
+        f: &mut FnCtx,
+        scope: ScopeId,
+        call: &ast::Expr,
+        expected: Option<TypeId>,
+    ) -> Result<Operand> {
+        let E::Call {
+            callee,
+            args,
+            hint,
+        } = &call.kind
+        else {
+            unreachable!("only calls are checked as calls");
+        };
+
+        f.call_hint = ir::InlineHint::from(*hint);
+        self.check_call(f, scope, callee, args, expected, call.span)
+    }
+
     /// Checks the call `callee(args)`, emits it into `f` and returns its result. `expected` is the type the context wants, if known.
     ///
     /// A call with `,,` arguments runs with a modified copy of the context. A type as the callee fails with `CallCannotType`, except a polymorphic struct's name, which instantiates it.
@@ -294,6 +315,9 @@ impl Compiler {
         expected: Option<TypeId>,
         span: Span,
     ) -> Result<Operand> {
+        // Calls in the callee, the arguments and the context overrides are calls of their own.
+        let hint = std::mem::take(&mut f.call_hint);
+
         if args.iter().any(|a| a.context) {
             // `f(x,, allocator = temp)`: call with a modified copy of the context.
             let (overrides, plain): (Vec<ast::Arg>, Vec<ast::Arg>) =
@@ -302,6 +326,7 @@ impl Compiler {
             let saved = f.lifetime_current_context();
 
             f.set_context(Some(ctx));
+            f.call_hint = hint;
             let result = self.check_call(f, scope, callee, &plain, expected, span);
 
             f.set_context(saved);
@@ -329,6 +354,8 @@ impl Compiler {
                 let call_args =
                     self.precheck_args_deferring(f, scope, args, &as_code, &discarded, &hints)?;
                 let wants_code = self.wants_caller_code(set, &procs);
+
+                f.call_hint = hint;
 
                 if !wants_code {
                     f.last_called = None;

@@ -721,6 +721,7 @@ fn uncompilable(program: &Program, arch: jaic::abi::Arch, inst: &jaic::ir::Inst)
 pub const CAPABILITIES: jaic::ir::Capabilities = jaic::ir::Capabilities {
     int128: true,
     int128_routines: true,
+    inline_calls: false,
     float16: false,
     float128: false,
     x87: false,
@@ -737,6 +738,7 @@ pub const CAPABILITIES: jaic::ir::Capabilities = jaic::ir::Capabilities {
 pub fn capabilities(arch: jaic::abi::Arch) -> jaic::ir::Capabilities {
     jaic::ir::Capabilities {
         int128_routines: arch != jaic::abi::Arch::Win64,
+        inline_calls: false,
         ..CAPABILITIES
     }
 }

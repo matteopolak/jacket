@@ -285,6 +285,7 @@ impl From<std::io::Error> for Error {
 pub const CAPABILITIES: Capabilities = Capabilities {
     int128: false,
     int128_routines: true,
+    inline_calls: true,
     float16: false,
     float128: false,
     x87: false,

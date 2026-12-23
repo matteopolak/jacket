@@ -525,6 +525,9 @@ pub struct CallInst {
     pub results: Vec<Val>,
     pub callee: Callee,
     pub args: Vec<Val>,
+    /// `inline f()` or `no_inline f()`: what the call itself asks, over the procedure's own
+    /// `Func::inline`.
+    pub hint: super::InlineHint,
 }
 
 /// An intrinsic instruction: `results` receive the values the operation yields.

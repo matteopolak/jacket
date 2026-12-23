@@ -107,12 +107,24 @@ pub struct Func {
 }
 
 /// Whether native code inlines a function: `inline` and `no_inline` on its declaration.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, jaic_codec::Codec)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, jaic_codec::Codec)]
 pub enum InlineHint {
     #[default]
     Default,
     Always,
     Never,
+}
+
+impl From<jaic_syntax::ast::CallHint> for InlineHint {
+    fn from(hint: jaic_syntax::ast::CallHint) -> Self {
+        use jaic_syntax::ast::CallHint;
+
+        match hint {
+            CallHint::Inline => Self::Always,
+            CallHint::NoInline => Self::Never,
+            CallHint::None => Self::Default,
+        }
+    }
 }
 
 /// What a function was made for. Compile-time code outside a procedure runs in a function of

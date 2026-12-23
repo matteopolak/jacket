@@ -730,6 +730,17 @@ impl Builder {
 
     /// Emits a call and returns one new value per class in `returns`, in order.
     pub fn call(&mut self, callee: Callee, args: Vec<Val>, returns: &[Ty]) -> Vals {
+        self.call_hinted(callee, args, returns, InlineHint::Default)
+    }
+
+    /// [`Self::call`] with what the call site says about inlining.
+    pub fn call_hinted(
+        &mut self,
+        callee: Callee,
+        args: Vec<Val>,
+        returns: &[Ty],
+        hint: InlineHint,
+    ) -> Vals {
         let first = self.func.vals.len() as u32;
         let results = returns.iter().map(|&t| self.new_val(t)).collect();
 
@@ -737,6 +748,7 @@ impl Builder {
             results,
             callee,
             args,
+            hint,
         })));
         Vals(first..first + returns.len() as u32)
     }

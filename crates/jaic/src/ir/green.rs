@@ -831,6 +831,7 @@ fn emit_prologue(
             results: Vec::new(),
             callee: Callee::Func(rt.exhausted),
             args: Vec::new(),
+            hint: super::InlineHint::Default,
         })));
 
     // Claim the frame, then start over or resume.

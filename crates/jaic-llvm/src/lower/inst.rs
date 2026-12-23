@@ -64,6 +64,7 @@ impl<'ctx> Backend<'ctx, '_> {
                     results,
                     callee,
                     args,
+                    ..
                 } = &**call;
                 let argv = args
                     .iter()

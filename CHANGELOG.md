@@ -8,6 +8,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
+- `-backend direct` no longer calls straight-line `inline` procedures; their bodies go at the call.
 - `Extensions/SIMD` operations compile to vector instructions in unoptimized builds too (LLVM, `direct` on x86-64).
 - `jaic -module_units -cache <dir>` rebuilds an optimized program after an edit by optimizing only the folders the edit changed.
 - Compile-time debugging steps by statement, shows columns, and links frames in `#insert` text to their `#insert`.

@@ -46,6 +46,9 @@ pub struct Capabilities {
     /// The vector operations (`Inst::Vector`). `ALL` has none: the loop a lane procedure is
     /// written as runs on every backend, and one that lowers vectors says which.
     pub vectors: super::VectorOps,
+    /// Calls of `inline` procedures are replaced by their bodies before the backend sees them
+    /// (`ir::inline_calls`), for one that does not do it itself.
+    pub inline_calls: bool,
 }
 
 impl Capabilities {
@@ -53,6 +56,7 @@ impl Capabilities {
     pub const ALL: Capabilities = Capabilities {
         int128: true,
         int128_routines: true,
+        inline_calls: false,
         float16: true,
         float128: true,
         x87: true,
@@ -357,6 +361,7 @@ fn call_soft_routines(
                     results: call.results.clone(),
                     callee,
                     args: call.args.clone(),
+                    hint: super::InlineHint::Default,
                 })));
                 continue;
             };
@@ -367,6 +372,7 @@ fn call_soft_routines(
                 results: vec![order],
                 callee,
                 args: call.args.clone(),
+                hint: super::InlineHint::Default,
             })));
             emit.float_order_to(call.results[0], cmp, order);
         }
@@ -1072,6 +1078,7 @@ mod tests {
         let compiler = compile();
         let no_routines = Capabilities {
             int128_routines: false,
+            inline_calls: false,
             ..NO_INT128
         };
 
@@ -1088,6 +1095,7 @@ mod tests {
         // The instructions make the shifts native, so only a division would need a routine.
         let native = Capabilities {
             int128_routines: false,
+            inline_calls: false,
             ..Capabilities::ALL
         };
 

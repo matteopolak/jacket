@@ -108,6 +108,7 @@ fn a_call_signature_the_abi_cannot_lower_is_refused_before_lowering() {
             results: Vec::new(),
             callee: Callee::Indirect(target, Box::new(sig)),
             args: vec![target, target],
+            hint: jaic::ir::InlineHint::default(),
         }))
     });
 

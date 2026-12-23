@@ -40,6 +40,8 @@ mod plugins_and_links;
 #[path = "native/sha_procedures.rs"]
 mod sha_procedures;
 // Windows' `long double` is a `double`: there is no x87 to compare with.
+#[path = "native/inline_calls.rs"]
+mod inline_calls;
 #[cfg(all(target_arch = "x86_64", not(windows)))]
 #[path = "native/soft_long_double.rs"]
 mod soft_long_double;

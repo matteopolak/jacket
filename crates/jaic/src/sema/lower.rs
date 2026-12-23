@@ -287,6 +287,9 @@ pub struct DeferEntry {
 /// State for lowering one procedure body (or a compile-time thunk).
 pub struct FnCtx {
     pub b: Builder,
+    /// `inline` or `no_inline` written before the call being lowered, until its instruction
+    /// takes it.
+    pub(in crate::sema) call_hint: ir::InlineHint,
     pub(crate) lifetimes: Option<Box<crate::ide::lifetimes::LifetimeRecording>>,
     pub(crate) lifetime_nonuses: [Option<Span>; 2],
     pub(crate) lifetime_comparing: bool,
@@ -620,6 +623,7 @@ impl FnCtx {
             insert_replacements: Vec::new(),
             pending_for_body: None,
             last_called: None,
+            call_hint: ir::InlineHint::Default,
             type_only: false,
             backtick_scope: None,
             hoisted_consts: HashSet::default(),

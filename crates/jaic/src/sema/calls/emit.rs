@@ -185,6 +185,8 @@ impl Compiler {
         span: Span,
     ) -> Result<Operand> {
         let proc = c.proc;
+        // Taken first: nothing this call lowers may take it, and a macro has no call to mark.
+        let hint = std::mem::take(&mut f.call_hint);
 
         if self.proc(proc).is_macro {
             return self.expand_macro(f, scope, proc, &c.slots, args, span);
@@ -318,7 +320,7 @@ impl Compiler {
             }
         };
         let returns = self.ir_returns(&sig.returns);
-        let results = f.b.call(callee, values, &returns);
+        let results = f.b.call_hinted(callee, values, &returns, hint);
 
         Ok(self.call_results(f, &sig.returns, results, outs, &sig.return_callables))
     }

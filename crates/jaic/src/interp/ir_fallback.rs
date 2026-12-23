@@ -196,6 +196,7 @@ impl Interp {
                     results,
                     callee,
                     args,
+                    ..
                 } = &**call;
                 let (mut small, mut heap) = ([0u64; 8], Vec::new());
                 let argv = gather(vals, args, &mut small, &mut heap);

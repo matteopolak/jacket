@@ -1167,11 +1167,34 @@ impl Compiler {
             crate::stack_trace::instrument(&mut self.out.program, &layout, &self.options.layout);
         }
 
+        // After the trace is in: a body moved into its caller brings none of its lines into the
+        // caller's record.
+        if caps.inline_calls {
+            self.inline_calls();
+        }
+
         if self.options.debug_info() {
             self.collect_debug_types();
         }
 
         Ok(())
+    }
+
+    /// Puts the bodies of `inline` procedures at their calls. With debug information a program's
+    /// own are still called, to be stepped into and broken on.
+    fn inline_calls(&mut self) {
+        let debug = self.options.debug_info();
+        let library: crate::fxhash::HashSet<u32> = self
+            .out
+            .program
+            .funcs
+            .iter()
+            .flatten()
+            .map(|f| f.source_file)
+            .filter(|&file| !debug || self.is_library_file(FileId(file)))
+            .collect();
+
+        ir::inline_calls(&mut self.out.program, |f| library.contains(&f.source_file));
     }
 
     /// Puts a vector instruction in place of each lane loop the backend has one for. With

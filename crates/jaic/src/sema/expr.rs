@@ -523,10 +523,8 @@ impl Compiler {
             }
             E::Unary(op, a) => self.check_unary(f, scope, *op, a, expected, span),
             E::Call {
-                callee,
-                args,
                 ..
-            } => self.check_call(f, scope, callee, args, expected, span),
+            } => self.check_call_expr(f, scope, expr, expected),
             E::Member(base, member) => {
                 let is_base = self.pr.member_base.take_if(|s| *s == expr.span).is_some();
 
