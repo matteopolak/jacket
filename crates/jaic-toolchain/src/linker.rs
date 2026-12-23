@@ -118,6 +118,18 @@ fn unix(lookup: &Lookup, target: Target, overrides: &Overrides) -> Result<Found,
             .ok_or_else(|| missing(lookup, no_linker(), &[Need::CDriver]))?;
         let found = Found::new(cc, Origin::System);
 
+        // iOS: Apple's `cc` picks the platform's linker options and runtime from the triple, and
+        // the SDK is the device's or the simulator's, never the Mac's.
+        if target.is_ios() {
+            let sdk = crate::apple::ios_sdk(lookup.host, target.is_ios_simulator())?;
+
+            return Ok(found.with_args([
+                OsString::from(format!("--target={target}")),
+                OsString::from("-isysroot"),
+                sdk.into_os_string(),
+            ]));
+        }
+
         // The other architecture of a Mac (run through Rosetta, and the reverse): Apple's `cc`
         // is clang and links either.
         return Ok(if target == host {
@@ -154,7 +166,7 @@ fn unix(lookup: &Lookup, target: Target, overrides: &Overrides) -> Result<Found,
         // kernel's `asm/` headers (which the C library's own headers include) in the 64-bit
         // multiarch folder, and only the `gcc-multilib` package links them from `/usr/include/asm`;
         // `libc6-dev-i386` and `lib32gcc-*-dev`, which are all a 32-bit build needs, do not.
-        if target.cpu == TargetCpu::X86 && host.cpu == TargetCpu::X64 {
+        if target.cpu == TargetCpu::X86 && host.cpu == TargetCpu::X64 && has_32_bit_libc(lookup) {
             let mut args = vec![OsString::from("-m32")];
             let multiarch = Path::new("/usr/include/x86_64-linux-gnu");
 
@@ -172,10 +184,27 @@ fn unix(lookup: &Lookup, target: Target, overrides: &Overrides) -> Result<Found,
     cross_linux(lookup, target, overrides)
 }
 
+/// Whether the system C driver has a 32-bit x86 C library to link with: without one the link
+/// cannot find `crt1.o`.
+fn has_32_bit_libc(lookup: &Lookup) -> bool {
+    let is_file = |path: &str| lookup.host.is_file(Path::new(path));
+
+    // Debian and Arch keep it in a folder of its own. Fedora keeps it in `/usr/lib` beside a
+    // 64-bit `/usr/lib64`; on Arch `/usr/lib64` is a link to `/usr/lib`, which is 64-bit.
+    is_file("/usr/lib32/crt1.o")
+        || is_file("/usr/lib/i386-linux-gnu/crt1.o")
+        || is_file("/usr/lib/crt1.o")
+            && is_file("/usr/lib64/crt1.o")
+            && lookup.host.read_link(Path::new("/usr/lib64")).is_none()
+}
+
 /// A Linux target on a machine whose `cc` does not build for it.
 fn cross_linux(lookup: &Lookup, target: Target, overrides: &Overrides) -> Result<Found, Missing> {
+    // The driver alone is not a linker: `gcc-i686-linux-gnu` installs without its C library (apt
+    // only recommends it), and the link then fails to find `crt1.o`.
     if let Some(gnu) = pins::gnu_triple(target)
         && let Some(driver) = lookup.tool(&format!("{gnu}-gcc"))
+        && lookup.host.is_file(&cross_root(gnu).join("lib/crt1.o"))
     {
         return Ok(Found::new(driver, Origin::System));
     }
@@ -234,6 +263,11 @@ fn cross_linux(lookup: &Lookup, target: Target, overrides: &Overrides) -> Result
     Err(missing(lookup, what, &needs))
 }
 
+/// Where Debian's and Fedora's cross packages put the files of the GNU triple `gnu`.
+fn cross_root(gnu: &str) -> PathBuf {
+    PathBuf::from("/usr").join(gnu)
+}
+
 /// What a sysroot is wanted for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SysrootUse {
@@ -273,9 +307,10 @@ pub fn find_sysroot(
     if purpose == SysrootUse::Run
         && let Some(gnu) = pins::gnu_triple(target)
     {
-        let system = PathBuf::from("/usr").join(gnu);
+        let system = cross_root(gnu);
 
-        if lookup.host.os() == Os::Linux && lookup.host.is_dir(&system.join("lib")) {
+        // `binutils-<gnu>` makes `lib/` too; the C library is what a program runs against.
+        if lookup.host.os() == Os::Linux && lookup.host.is_file(&system.join("lib/libc.so.6")) {
             return Ok(Some(Found::new(system, Origin::System)));
         }
     }
@@ -327,7 +362,8 @@ fn mingw(lookup: &Lookup, target: Target) -> Result<Found, Missing> {
 /// Visual Studio installation (or the developer prompt) with `LIB` filled in when no prompt set
 /// it, then from `PATH`, where a `link` that is not Microsoft's (the coreutils `link` of Git for
 /// Windows and MSYS2, which stops with `extra operand`) is skipped. Without Visual Studio: Clang's
-/// driver on `PATH`, `lld-link` on `PATH`, then a Clang installed elsewhere. See
+/// driver on `PATH` (not one that comes with MinGW-w64, which has no Microsoft libraries to link),
+/// `lld-link` on `PATH`, then a Clang installed elsewhere. See
 /// `jaic/src/c_runtime/discover.rs`, [`msvc`](mod@crate::msvc) and `docs/targets/windows.md`.
 fn msvc(lookup: &Lookup, target: Target) -> Result<Found, Missing> {
     let arch = discover::arch_dir(target.cpu);
@@ -364,7 +400,9 @@ fn msvc(lookup: &Lookup, target: Target) -> Result<Found, Missing> {
         skipped.push(program);
     }
 
-    if let Some(program) = lookup.which("clang") {
+    if let Some(program) = lookup.which("clang")
+        && !builds_for_mingw(lookup, &program, target.cpu)
+    {
         return Ok(clang(program));
     }
 
@@ -385,7 +423,33 @@ fn msvc(lookup: &Lookup, target: Target) -> Result<Found, Missing> {
         ));
     }
 
+    error.notes.extend(mingw_instead(lookup, target.cpu));
+
     Err(error)
+}
+
+/// Whether the C driver `program` builds MinGW-w64 programs for `cpu` when told no target.
+fn builds_for_mingw(lookup: &Lookup, program: &std::path::Path, cpu: TargetCpu) -> bool {
+    lookup
+        .host
+        .run(program, &["-dumpmachine"])
+        .and_then(|triple| Target::parse(triple.trim()).ok())
+        .is_some_and(|target| target == Target::windows(cpu, false))
+}
+
+/// How to build with the MinGW-w64 that a Windows machine has instead of Microsoft's toolchain.
+fn mingw_instead(lookup: &Lookup, cpu: TargetCpu) -> Option<String> {
+    let program = ["gcc", "clang"]
+        .iter()
+        .filter_map(|name| lookup.which(name))
+        .find(|program| builds_for_mingw(lookup, program, cpu))?;
+    let triple = Target::windows(cpu, false);
+
+    Some(format!(
+        "`{}` is MinGW-w64, which links programs for {triple}: build with `-target {triple}`, or set the environment variable `{}` to `{triple}` to make it jacket's default",
+        program.display(),
+        jacket_config::env::TARGET.name
+    ))
 }
 
 /// The program that archives objects into a static library for `target` (`None`: the host): the

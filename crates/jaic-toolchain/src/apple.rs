@@ -2,7 +2,7 @@
 //! `libclang.dylib`, found the way `xcode-select -p` finds the developer folder.
 //!
 //! No crate finds these without starting `xcrun`, and starting it costs what the direct `ld` link
-//! saves (`docs/maintainers/native/native-linking.md`), so the folders are read here, through [`Host`].
+//! saves (`crates/jaic-native/src/lib.rs`), so the folders are read here, through [`Host`].
 use std::path::{Path, PathBuf};
 
 use jacket_config::env;
@@ -74,7 +74,7 @@ fn select_note() -> String {
 
 /// The selected toolchain's library folder, which must hold `libclang.dylib`. The
 /// `Bindings_Generator` parses headers with it, and the release archive does not carry a second
-/// copy (docs/maintainers/tools/releases.md). Only the selected developer folder is searched, so the
+/// copy (`docs/maintainers/tools/releases.md`). Only the selected developer folder is searched, so the
 /// toolchain's other libraries are never picked up by name and another Xcode is never used.
 pub fn libclang_dir(host: &dyn Host) -> Result<PathBuf, Missing> {
     let developer = developer_dir(host);
@@ -187,6 +187,45 @@ impl Xcode {
     }
 }
 
+/// The iOS SDK of the selected Xcode: the device's (`iPhoneOS.sdk`) or the simulator's
+/// (`iPhoneSimulator.sdk`). Only a full Xcode has them; the Command Line Tools carry the macOS
+/// SDK alone, so a missing folder says how to get one. `SDKROOT` is not read: it names a macOS
+/// SDK for the programs `cc` links for the Mac.
+///
+/// ```
+/// use jaic_toolchain::{System, apple};
+///
+/// // `Err` on a machine without Xcode; the error names what to install.
+/// let _ = apple::ios_sdk(&System, true);
+/// ```
+pub fn ios_sdk(host: &dyn Host, simulator: bool) -> Result<PathBuf, Missing> {
+    let developer = developer_dir(host);
+    let (platform, sdk) = if simulator {
+        ("iPhoneSimulator", "iPhoneSimulator.sdk")
+    } else {
+        ("iPhoneOS", "iPhoneOS.sdk")
+    };
+    let path = developer.join(format!(
+        "Platforms/{platform}.platform/Developer/SDKs/{sdk}"
+    ));
+
+    if host.is_dir(&path) {
+        return Ok(path);
+    }
+
+    Err(Missing::new(
+        format!(
+            "the selected developer folder {} has no {}",
+            developer.display(),
+            path.display()
+        ),
+        vec![
+            "install Xcode from the App Store or developer.apple.com, open it once to accept the licence, and download the iOS platform (`xcodebuild -downloadPlatform iOS`)".into(),
+            select_note(),
+        ],
+    ))
+}
+
 /// The version of the running macOS, three numbers, as `cc` passes it to `ld`.
 pub fn macos_version(host: &dyn Host) -> Option<String> {
     let plist = host.read_to_string(Path::new(
@@ -252,6 +291,11 @@ mod tests {
     const TOOLCHAIN: &str =
         "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr";
 
+    /// The message, with the `\` a Windows host joins paths with written as `/`.
+    fn written_with_slashes(error: &impl std::fmt::Display) -> String {
+        error.to_string().replace('\\', "/")
+    }
+
     #[test]
     fn the_developer_folder_follows_xcode_select() {
         let mut host = FakeHost::mac();
@@ -316,7 +360,7 @@ mod tests {
         host.dir(&format!("{TOOLCHAIN}/bin"));
         host.file(&format!("{XCODE_APP}/usr/bin/ld"));
         host.dir(&format!("{XCODE_APP}/SDKs/MacOSX.sdk"));
-        let missing = Xcode::find(&host).unwrap_err().to_string();
+        let missing = written_with_slashes(&Xcode::find(&host).unwrap_err());
 
         assert!(
             missing.contains(&format!("{TOOLCHAIN}/bin/ld")),
@@ -352,7 +396,7 @@ mod tests {
         // The Command Line Tools are selected, so the Xcode copy is not used, and the error
         // names the selected folder and how to choose another.
         host.link(SELECTION_LINK, COMMAND_LINE_TOOLS);
-        let missing = libclang_dir(&host).unwrap_err().to_string();
+        let missing = written_with_slashes(&libclang_dir(&host).unwrap_err());
 
         assert!(
             missing.starts_with(&format!(
@@ -384,7 +428,7 @@ mod tests {
             PathBuf::from("/sdks/MacOSX14.sdk")
         );
         host.set(&env::SDKROOT, "/sdks/gone.sdk");
-        let missing = Xcode::find(&host).unwrap_err().to_string();
+        let missing = written_with_slashes(&Xcode::find(&host).unwrap_err());
 
         assert!(
             missing.starts_with("SDKROOT names /sdks/gone.sdk, which is not a folder"),
@@ -411,6 +455,35 @@ mod tests {
             missing.starts_with("MACOSX_DEPLOYMENT_TARGET is `thirteen`"),
             "{missing}"
         );
+    }
+
+    #[test]
+    fn the_ios_sdks_are_in_the_xcode_platforms() {
+        let mut host = FakeHost::mac();
+
+        host.dir(XCODE_APP);
+        let missing = ios_sdk(&host, false).unwrap_err().to_string();
+
+        assert!(missing.contains("iPhoneOS.platform"), "{missing}");
+        assert!(
+            missing.contains("xcodebuild -downloadPlatform iOS"),
+            "{missing}"
+        );
+        host.dir(&format!(
+            "{XCODE_APP}/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator.sdk"
+        ));
+        assert!(ios_sdk(&host, false).is_err());
+        assert_eq!(
+            ios_sdk(&host, true).unwrap(),
+            PathBuf::from(format!(
+                "{XCODE_APP}/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator.sdk"
+            ))
+        );
+        // The Command Line Tools have no iOS SDK.
+        let mut tools = FakeHost::mac();
+
+        tools.dir(&format!("{COMMAND_LINE_TOOLS}/SDKs/MacOSX.sdk"));
+        assert!(ios_sdk(&tools, true).is_err());
     }
 
     #[test]

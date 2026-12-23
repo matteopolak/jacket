@@ -147,8 +147,14 @@ mod tests {
             found.program,
             Path::new("/ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/clang")
         );
+        let args: Vec<String> = found
+            .args
+            .iter()
+            .map(|a| a.to_string_lossy().replace('\\', "/"))
+            .collect();
+
         assert_eq!(
-            found.args,
+            args,
             [
                 "--target=aarch64-unknown-linux-android24",
                 "--sysroot=/ndk/toolchains/llvm/prebuilt/linux-x86_64/sysroot",

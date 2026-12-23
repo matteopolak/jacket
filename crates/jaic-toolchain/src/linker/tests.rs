@@ -13,11 +13,12 @@ fn find(host: &FakeHost, triple: &str) -> Result<Found, Missing> {
     )
 }
 
+/// The arguments, with the `\` a Windows host joins paths with written as `/`.
 fn args(found: &Found) -> Vec<String> {
     found
         .args
         .iter()
-        .map(|a| a.to_string_lossy().into_owned())
+        .map(|a| a.to_string_lossy().replace('\\', "/"))
         .collect()
 }
 
@@ -46,8 +47,9 @@ fn the_host_links_with_its_c_driver() {
     let found = find(&host, "x86_64-apple-darwin").unwrap();
 
     assert_eq!(args(&found), ["--target=x86_64-apple-darwin"]);
-    let host = FakeHost::debian();
+    let mut host = FakeHost::debian();
 
+    host.file("/usr/lib32/crt1.o");
     assert_eq!(
         find(&host, "x86_64-unknown-linux-gnu").unwrap().program,
         PathBuf::from("/usr/bin/cc")
@@ -57,10 +59,58 @@ fn the_host_links_with_its_c_driver() {
     assert_eq!(args(&found), ["-m32"]);
 }
 
+// On Windows the lookup would find the machine's own Visual Studio.
+#[cfg(not(windows))]
+#[test]
+fn a_windows_machine_with_only_mingw_is_told_how_to_build_with_it() {
+    let mut host = FakeHost::new(Os::Windows, "x86_64");
+    let msvc = "x86_64-pc-windows-msvc";
+
+    host.path = vec!["/mingw64/bin".into()];
+    host.file("/mingw64/bin/gcc.exe").prints(
+        "/mingw64/bin/gcc.exe",
+        &["-dumpmachine"],
+        "x86_64-w64-mingw32\n",
+    );
+    let told = |host: &FakeHost| {
+        let error = find(host, msvc).unwrap_err();
+
+        error.notes.iter().any(|note| {
+            note.contains("`-target x86_64-pc-windows-gnu`") && note.contains("`JACKET_TARGET`")
+        })
+    };
+
+    assert!(told(&host));
+
+    // MinGW-w64's own Clang has no Microsoft libraries either; LLVM's is still taken.
+    host.file("/mingw64/bin/clang.exe").prints(
+        "/mingw64/bin/clang.exe",
+        &["-dumpmachine"],
+        "x86_64-w64-windows-gnu\n",
+    );
+    assert!(told(&host));
+    host.prints(
+        "/mingw64/bin/clang.exe",
+        &["-dumpmachine"],
+        "x86_64-pc-windows-msvc\n",
+    );
+    assert!(find(&host, msvc).is_ok());
+
+    // A `gcc` for another system is no help.
+    host.without("/mingw64/bin/clang.exe");
+    host.prints(
+        "/mingw64/bin/gcc.exe",
+        &["-dumpmachine"],
+        "x86_64-pc-cygwin\n",
+    );
+    assert!(!told(&host));
+}
+
 #[test]
 fn a_32_bit_build_finds_the_kernel_headers_that_only_gcc_multilib_links() {
     let mut host = FakeHost::debian();
 
+    host.file("/usr/lib32/crt1.o");
     host.dir("/usr/include/x86_64-linux-gnu/asm");
     let found = find(&host, "i686-unknown-linux-gnu").unwrap();
 
@@ -70,6 +120,45 @@ fn a_32_bit_build_finds_the_kernel_headers_that_only_gcc_multilib_links() {
     );
     // Where `/usr/include/asm` exists the driver already finds them.
     host.dir("/usr/include/asm");
+    let found = find(&host, "i686-unknown-linux-gnu").unwrap();
+
+    assert_eq!(args(&found), ["-m32"]);
+}
+
+#[test]
+fn a_32_bit_build_without_the_32_bit_c_library_says_how_to_get_one() {
+    let error = find(&FakeHost::debian(), "i686-unknown-linux-gnu").unwrap_err();
+
+    assert!(
+        error.notes.iter().any(|note| note.contains("apt install")),
+        "{error}"
+    );
+}
+
+#[test]
+fn fedora_keeps_the_32_bit_c_library_in_usr_lib() {
+    let mut host = FakeHost::debian();
+
+    host.file("/usr/lib64/crt1.o");
+    assert!(find(&host, "i686-unknown-linux-gnu").is_err());
+
+    host.file("/usr/lib/crt1.o");
+    let found = find(&host, "i686-unknown-linux-gnu").unwrap();
+
+    assert_eq!(args(&found), ["-m32"]);
+}
+
+#[test]
+fn arch_s_usr_lib_is_64_bit_and_its_32_bit_c_library_is_in_lib32() {
+    let mut host = FakeHost::debian();
+
+    // `/usr/lib64` is a link to `lib`, so both names hold the 64-bit file.
+    host.link("/usr/lib64", "lib")
+        .file("/usr/lib/crt1.o")
+        .file("/usr/lib64/crt1.o");
+    assert!(find(&host, "i686-unknown-linux-gnu").is_err());
+
+    host.file("/usr/lib32/crt1.o");
     let found = find(&host, "i686-unknown-linux-gnu").unwrap();
 
     assert_eq!(args(&found), ["-m32"]);
@@ -104,6 +193,7 @@ fn a_gnu_cross_driver_links_a_linux_target_on_linux() {
     let mut host = FakeHost::debian();
 
     host.file("/usr/bin/arm-linux-gnueabihf-gcc");
+    host.file("/usr/arm-linux-gnueabihf/lib/crt1.o");
     let found = find(&host, ARMHF).unwrap();
 
     assert_eq!(
@@ -111,6 +201,23 @@ fn a_gnu_cross_driver_links_a_linux_target_on_linux() {
         PathBuf::from("/usr/bin/arm-linux-gnueabihf-gcc")
     );
     assert!(found.args.is_empty());
+}
+
+#[test]
+fn a_gnu_cross_driver_without_its_c_library_does_not_link() {
+    // `gcc-arm-linux-gnueabihf` alone (apt installs the C library only as a recommendation).
+    let mut host = FakeHost::debian();
+
+    host.file("/usr/bin/arm-linux-gnueabihf-gcc");
+    host.dir("/usr/arm-linux-gnueabihf/lib");
+    let error = find(&host, ARMHF).unwrap_err();
+
+    assert_eq!(error.what, format!("no linker for {ARMHF}"));
+    assert!(
+        error
+            .to_string()
+            .contains("apt install gcc-arm-linux-gnueabihf")
+    );
 }
 
 #[test]
@@ -203,7 +310,7 @@ fn a_sysroot_override_wins_over_the_cache() {
 fn qemu_runs_against_the_systems_cross_libraries_first() {
     let mut host = FakeHost::debian();
 
-    host.dir("/usr/arm-linux-gnueabihf/lib");
+    host.file("/usr/arm-linux-gnueabihf/lib/libc.so.6");
     let found = find_sysroot(
         &Lookup::new(&host),
         target(ARMHF),
@@ -225,6 +332,22 @@ fn qemu_runs_against_the_systems_cross_libraries_first() {
         .unwrap()
         .is_none()
     );
+}
+
+#[test]
+fn qemu_needs_the_cross_c_library_not_just_the_folder_binutils_makes() {
+    let mut host = FakeHost::debian();
+
+    host.dir("/usr/arm-linux-gnueabihf/lib");
+    let found = find_sysroot(
+        &Lookup::new(&host),
+        target(ARMHF),
+        &Overrides::default(),
+        SysrootUse::Run,
+    )
+    .unwrap();
+
+    assert!(found.is_none());
 }
 
 #[test]
@@ -318,7 +441,10 @@ fn macos_cannot_be_linked_for_from_another_system() {
 
     assert_eq!(
         error.notes,
-        ["it cannot be redistributed, so build for macOS on a Mac"]
+        [
+            "it cannot be redistributed: build for Apple targets on a Mac, with Xcode from \
+             https://developer.apple.com/xcode/"
+        ]
     );
 }
 

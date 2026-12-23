@@ -23,6 +23,9 @@ pub trait Host {
     /// The CPU the machine's programs run on.
     fn cpu(&self) -> jaic::target::TargetCpu;
 
+    /// The file of the running program, with links resolved.
+    fn program(&self) -> Option<PathBuf>;
+
     /// The folders of `PATH`, in order.
     fn path_dirs(&self) -> Vec<PathBuf>;
 
@@ -86,11 +89,14 @@ impl Host for System {
         jaic::target::Target::host().cpu
     }
 
+    fn program(&self) -> Option<PathBuf> {
+        std::env::current_exe().ok()
+    }
+
     fn path_dirs(&self) -> Vec<PathBuf> {
         jacket_config::env::PATH
             .os()
-            .map(|path| std::env::split_paths(&path).collect())
-            .unwrap_or_default()
+            .map_or_default(|path| std::env::split_paths(&path).collect())
     }
 
     fn program_files(&self) -> Vec<PathBuf> {

@@ -13,6 +13,8 @@ pub struct FakeHost {
     pub os: Os,
     /// The CPU it reports.
     pub cpu: jaic::target::TargetCpu,
+    /// The file of the program asking; `None` when it cannot tell.
+    pub program: Option<PathBuf>,
     /// The folders of its `PATH`.
     pub path: Vec<PathBuf>,
     /// Its `Program Files` folders.
@@ -34,6 +36,7 @@ impl FakeHost {
         FakeHost {
             os,
             cpu: jaic::target::parse_cpu(arch).unwrap_or_else(|| panic!("no CPU is named {arch}")),
+            program: None,
             path: Vec::new(),
             program_files: Vec::new(),
             cache: Some(PathBuf::from("/cache")),
@@ -151,6 +154,10 @@ impl Host for FakeHost {
         self.cpu
     }
 
+    fn program(&self) -> Option<PathBuf> {
+        self.program.clone()
+    }
+
     fn path_dirs(&self) -> Vec<PathBuf> {
         self.path.clone()
     }
@@ -200,9 +207,16 @@ impl Host for FakeHost {
             .cloned()
     }
 
-    /// `path` with `.` and `..` folded away, when it names a file or folder of the host. The
-    /// fake host has no links of folders, so that is its canonical form.
+    /// `path` with its own links followed and `.` and `..` folded away, when it names a file or
+    /// folder of the host. The fake host has no links of folders, so that is its canonical form.
     fn canonicalize(&self, path: &Path) -> Option<PathBuf> {
+        // A link names its target from its own folder, or from the root.
+        if let Some(target) = self.links.get(path) {
+            let folder = path.parent().unwrap_or(path);
+
+            return self.canonicalize(&folder.join(target));
+        }
+
         let mut folded = PathBuf::new();
 
         for part in path.components() {
