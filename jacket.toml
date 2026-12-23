@@ -114,7 +114,7 @@ rules = { compiler = "allow" }
 # calls the rule warns about. The Autorun test passes names picked by `#if OS` to its runs,
 # which a `#run,host` cannot take.
 [[lint.overrides]]
-paths = ["tests/compiler/targets/compile-time-file-read.jai", "tests/compiler/targets/compile-time-process.jai", "tests/fixtures/host-runs/cross-target-*.jai", "tests/fixtures/target-runs/**", "stdlib/Autorun/tests/basics.jai"]
+paths = ["tests/compiler/targets/compile-time-file-read.jai", "tests/compiler/targets/compile-time-process.jai", "tests/fixtures/host-runs/cross-target-*.jai", "tests/fixtures/host-runs/cross-target-only-files/**", "tests/fixtures/target-runs/**", "stdlib/Autorun/tests/basics.jai"]
 rules = { unportable_run = "allow" }
 
 # The freestanding runtime defines `memcpy` and `memmove` themselves, so their loops cannot call it.
