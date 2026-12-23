@@ -70,6 +70,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | `ufbx` | ufbx/ufbx | MIT or public domain |
 | `vma` | GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator | MIT |
 | `vorbis` | xiph/vorbis | BSD 3-Clause |
+| `vulkan` | KhronosGroup/Vulkan-Headers (declarations alone) | Apache-2.0 or MIT |
 | `xxhash` | Cyan4973/xxHash | BSD 2-Clause |
 | `zstd` | facebook/zstd | BSD 3-Clause (or GPL-2.0, used under BSD), with an MIT part |
 

@@ -372,6 +372,14 @@ const SHIPPED: &[Shipped] = &[
         &[],
     ),
     (
+        "vulkan",
+        include_str!("../../../../tools/bindings/recipes/vulkan.toml"),
+        &[(
+            "system.h",
+            include_str!("../../../../tools/bindings/recipes/vulkan/system.h"),
+        )],
+    ),
+    (
         "xxhash",
         include_str!("../../../../tools/bindings/recipes/xxhash.toml"),
         &[(
