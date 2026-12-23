@@ -89,13 +89,11 @@ build_program :: (root: string, project_dir: string, folder: string, output_name
 
     output = absolute_path(output);
 
-    slash := find_index_from_right(output, #char "/");
-    if slash >= 0 {
-        build.output_path = slice(output, 0, slash);
-        build.output_executable_name = slice(output, slash + 1, output.count - slash - 1);
-    } else {
-        build.output_executable_name = output;
-    }
+    directory := path_strip_filename(output);
+
+    if directory build.output_path = directory;
+
+    build.output_executable_name = path_filename(output);
 
     if library {
         build.output_type = .DYNAMIC_LIBRARY;
