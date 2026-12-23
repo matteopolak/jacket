@@ -31,13 +31,20 @@ fn check(file: &str, seeds: std::ops::Range<u64>, config: &Config) -> Vec<String
         docs: opened.docs,
         environment: &environment,
     };
+    // What these sessions check is the answers. How long a request takes is the machine's
+    // and the build's (a sanitizer's is many times slower): the fuzz tools judge that.
+    let config = &Config {
+        budget: std::time::Duration::MAX,
+        ..config.clone()
+    };
     let mut problems = Vec::new();
 
     for seed in seeds {
         let report = checker::run(&input, config.clone(), Seeded(seed));
 
+        // A failure ends the session early: it says more than the count does.
         assert!(
-            report.versions > 20,
+            report.versions > 20 || !report.failures.is_empty(),
             "{file} seed {seed}: {} versions",
             report.versions
         );
