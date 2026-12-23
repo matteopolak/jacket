@@ -46,6 +46,26 @@ class Compiled(unittest.TestCase):
         tree = self.tree({"src/a.c": dual})
         self.assertEqual(licences.uncovered(tree, {}, {"units": ["src/a.c"]}), {})
 
+    def test_a_licence_given_by_name_beside_its_holder_must_be_shipped(self):
+        tree = self.tree({
+            "LICENSE": "Copyright (c) 2001 Zoe\n",
+            "src/a.c": "// MIT License / Copyright (c) 2004, 2005 Ann\nint font;\n// Under the MIT license.\nint b;\n",
+        })
+        source = {"license": ["LICENSE"]}
+        build = {"units": ["src/a.c"]}
+        self.assertEqual(licences.uncovered(tree, source, build), {"src/a.c": ["ann"]})
+        self.assertEqual(licences.uncovered(tree, source | {"notices": ["src/a.c"]}, build), {})
+
+    def test_a_licence_named_with_its_file_is_that_file(self):
+        header = '/* Copyright (c) 2018 Ann, Research\nUnder the MIT license. A copy is in the file\n"LICENSE". */\n'
+        tree = self.tree({"LICENSE": "Copyright (c) 2018 Ann Corporation\n", "src/a.c": header})
+        self.assertEqual(licences.uncovered(tree, {"license": ["LICENSE"]}, {"units": ["src/a.c"]}), {})
+
+    def test_a_licence_file_at_an_address_is_not_shipped(self):
+        font = "// Copyright (c) 2004 Ann\n// MIT license (see License.txt in http://example.com/fonts)\nint a;\n"
+        tree = self.tree({"src/a.c": font})
+        self.assertEqual(licences.uncovered(tree, {}, {"units": ["src/a.c"]}), {"src/a.c": ["ann"]})
+
     def test_a_cmake_build_compiles_everything_under_src(self):
         tree = self.tree({"src/video/x.h": MIT, "test/y.c": MIT.replace("Ann", "Dee")})
         self.assertEqual(licences.uncovered(tree, {}, {"cmake": {}}), {"src/video/x.h": ["ann"]})

@@ -45,7 +45,12 @@ BINARY_CLAUSE = re.compile(
     r"above copyright notice|redistributions in binary form|permission is hereby granted"
     r"|permission to use, copy, modify|spdx-license-identifier:\s*\(?\s*(mit|bsd|apache|isc)"
 )
+# The same licences by name, which ask as much in a comment that says who holds the copyright.
+NAMED_LICENCE = re.compile(r"\b(mit|bsd|apache|isc) licen[sc]e\b")
 # A choice that includes the public domain asks for nothing: stb and miniaudio word it so.
+# A comment that sends its reader to the licence file, whose own text says who holds the copyright.
+# A file at an address is not in the source.
+LICENCE_FILE = re.compile(r"(\blicen[sc]e\.\w+|\b(file|see) \"?(licen[sc]e|copying))\b(?!\S* in http)")
 PUBLIC_DOMAIN = re.compile(r"(choose whichever|choice of).*public domain|public domain.*(choose whichever|choice of)")
 COMMENT = re.compile(
     r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|(/\*.*?\*/|(?:^[ \t]*//[^\n]*\n?)+|//[^\n]*)', re.S | re.M
@@ -102,8 +107,12 @@ def required(path: Path) -> set[str]:
     found = set()
     for comment in comments(text):
         words = " ".join(plain(line) for line in comment.splitlines())
-        if BINARY_CLAUSE.search(words) and not PUBLIC_DOMAIN.search(words):
+        if PUBLIC_DOMAIN.search(words):
+            continue
+        if BINARY_CLAUSE.search(words):
             found |= holders(comment) or holders(text)
+        elif NAMED_LICENCE.search(words) and not LICENCE_FILE.search(words):
+            found |= holders(comment)
     return found
 
 

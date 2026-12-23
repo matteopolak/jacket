@@ -20,6 +20,7 @@ notices = [
     "src/video/x11/edid-parse.c",
     "src/video/x11/xsettings-client.c",
     "wayland-protocols/*.xml",
+    "src/video/directx/*.h",
     "src/video/khronos/EGL/*.h",
     "src/video/khronos/GLES2/*.h",
     "src/video/khronos/GLES3/*.h",
