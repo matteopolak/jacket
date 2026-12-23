@@ -22,6 +22,7 @@ NOTES = {
     'POSIX_linux': {'freeaddrinfo': '@FreesArgument'},
     'POSIX_android': {'freeaddrinfo': '@FreesArgument'},
     'Windows': {
+        'ExitProcess': '@Exits',
         'GetStdHandle': '@ReturnsStandardHandle',
         'GlobalFree': '@MaybeFreesArgument',
         'LocalFree': '@MaybeFreesArgument',

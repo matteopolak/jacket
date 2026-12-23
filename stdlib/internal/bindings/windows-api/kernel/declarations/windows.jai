@@ -2922,7 +2922,7 @@ SetStdHandleEx :: (nStdHandle: STD_HANDLE, hHandle: HANDLE, phPrevValue: PHANDLE
 OpenProcess :: (dwDesiredAccess: u32, bInheritHandle: WINBOOL, dwProcessId: u32) -> HANDLE #c_call #foreign kernel32;
 QueueUserAPC :: (pfnAPC: PAPCFUNC, hThread: HANDLE, dwData: u64) -> u32 #c_call #foreign kernel32;
 GetProcessTimes :: (hProcess: HANDLE, lpCreationTime: LPFILETIME, lpExitTime: LPFILETIME, lpKernelTime: LPFILETIME, lpUserTime: LPFILETIME) -> WINBOOL #c_call #foreign kernel32;
-ExitProcess :: (uExitCode: u32) -> void #c_call #foreign kernel32;
+ExitProcess :: (uExitCode: u32) -> void #c_call #foreign kernel32; @Exits
 GetExitCodeProcess :: (hProcess: HANDLE, lpExitCode: LPDWORD) -> WINBOOL #c_call #foreign kernel32;
 SwitchToThread :: () -> WINBOOL #c_call #foreign kernel32;
 OpenThread :: (dwDesiredAccess: u32, bInheritHandle: WINBOOL, dwThreadId: u32) -> HANDLE #c_call #foreign kernel32;
