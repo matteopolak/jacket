@@ -429,9 +429,10 @@ pub struct Interp {
     /// `twin_declined` and traps, so the run is repeated on the target compiler.
     pub in_host_twin: bool,
     pub twin_declined: bool,
-    /// Declaration of each struct whose descriptor exists: file path, line, column
-    /// (`compiler_get_struct_location`).
-    pub struct_locations: crate::fxhash::HashMap<GlobalId, (std::sync::Arc<str>, i64, i64)>,
+    /// Declaration of each struct whose descriptor exists: its file and the offset in it, which
+    /// `compiler_get_struct_location` makes a line and column of.
+    pub struct_locations:
+        crate::fxhash::HashMap<GlobalId, (std::sync::Arc<crate::source::SourceFile>, u32)>,
     /// Workspace registry for the `Compiler` module, when the embedder has one. Not an owner:
     /// the registry owns compilers (and an observer's kept ones) that point back here, so the
     /// embedder that created it holds the only strong handle.

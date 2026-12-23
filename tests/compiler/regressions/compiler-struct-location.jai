@@ -15,5 +15,6 @@ LOCATION :: #run -> Source_Code_Location {
 main :: () {
     assert(ends_with(LOCATION.fully_pathed_filename, "compiler-struct-location.jai"), "file: %", LOCATION.fully_pathed_filename);
     assert(LOCATION.line_number == 7, "line: %", LOCATION.line_number);
+    assert(LOCATION.character_number == 10, "column: %", LOCATION.character_number);
     print("ok\n");
 }

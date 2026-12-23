@@ -298,3 +298,30 @@ fn a_syntax_error_in_a_library_layout_check_is_reported_whether_or_not_its_type_
 
     assert!(error.contains("module.jai:2:28"), "{error}");
 }
+
+/// The `Type_Info` of a struct does not need the line the struct is declared on: only
+/// `compiler_get_struct_location` asks for it.
+#[test]
+fn describing_a_struct_finds_no_lines_of_its_file() {
+    let fs = WithModule {
+        module: test_support::repo::stdlib().join("Lazy_Values"),
+        text: "Described :: struct { x: int; }\n",
+    };
+    let mut compiler = compiler(Arc::new(fs));
+
+    compiler
+        .compile_sources(&[ProgramSource::String(
+            "#import \"Lazy_Values\";
+main :: () { info := type_info(Described); }"
+                .into(),
+        )])
+        .unwrap_or_else(|error| panic!("{}", error.render(&compiler.src.sources)));
+
+    let sources = &compiler.src.sources;
+    let file = (0..sources.len() as u32)
+        .map(|id| sources.get(jaic::source::FileId(id)))
+        .find(|file| file.text.contains("Described :: struct"))
+        .unwrap();
+
+    assert!(!file.has_lines());
+}

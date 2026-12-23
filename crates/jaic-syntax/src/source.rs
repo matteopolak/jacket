@@ -482,6 +482,11 @@ impl SourceFile {
         self.lines.get_or_init(|| LineIndex::new(&self.text))
     }
 
+    /// Whether something has asked for a line of the file.
+    pub fn has_lines(&self) -> bool {
+        self.lines.get().is_some()
+    }
+
     /// One-based line and column of a byte offset. The column counts bytes, as the compiler's
     /// own locations (`#location`, debug info) do; `LineIndex::line_col` counts characters.
     pub fn line_col(&self, offset: u32) -> (u32, u32) {
@@ -959,6 +964,11 @@ impl SourceMap {
     /// The file `id` names, or `None` for an id with no file (`Span::NONE`).
     pub fn try_get(&self, id: FileId) -> Option<&SourceFile> {
         self.table.get(id)
+    }
+
+    /// The file `id` names, held on to: it stays the same text whatever the map does later.
+    pub fn held(&self, id: FileId) -> Option<Arc<SourceFile>> {
+        self.table.files().get(id.0 as usize).cloned()
     }
 
     /// How many sources there are.

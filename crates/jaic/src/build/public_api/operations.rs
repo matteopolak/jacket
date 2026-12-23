@@ -436,7 +436,7 @@ pub(crate) fn call(
                     let file = cx.field(ty, at, "fully_pathed_filename")?.0;
 
                     keep_string(&cx, interp, file, path.as_bytes())?;
-                    (line as u64, column as u64)
+                    (u64::from(line), u64::from(column))
                 }
                 None => (0, 0),
             };

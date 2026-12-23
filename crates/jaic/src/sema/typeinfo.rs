@@ -7,7 +7,7 @@ mod generic;
 mod tagged;
 mod views;
 
-use super::{Arc, Compiler, Diagnostic, PreludeType, Result, Span, Sym, TypeId, Value, err, ir};
+use super::{Compiler, Diagnostic, PreludeType, Result, Span, Sym, TypeId, Value, err, ir};
 use crate::diagnostics::Code;
 use crate::sema::TypeState;
 use crate::types::{LayoutState, TypeKind};
@@ -148,15 +148,11 @@ impl Compiler {
         if let Some(s) = self.ty.types.as_struct(ty) {
             let span = self.ty.types.struct_info(s).span;
 
-            if (span.file.0 as usize) < self.src.sources.len() {
-                let source = self.src.sources.get(span.file);
-                let (line, col) = source.line_col(span.start);
-                let path: Arc<str> = source.path.to_string().into();
-
+            if let Some(source) = self.src.sources.held(span.file) {
                 self.ct
                     .interp
                     .struct_locations
-                    .insert(g, (path, i64::from(line), i64::from(col)));
+                    .insert(g, (source, span.start));
             }
         }
 

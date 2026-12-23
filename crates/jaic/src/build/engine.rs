@@ -4,7 +4,6 @@
 //! these; nothing here knows a Jai layout.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use super::state::{INTERCEPT_REPORT_POLYMORPHS, INTERCEPT_REPORT_RUNS};
 use super::{
@@ -453,11 +452,14 @@ pub(super) fn set_type_info_flags(interp: &mut Interp, ty: u64, flags: u32) -> R
 }
 
 /// Where the struct whose `Type_Info_Struct` is at `info` was declared: (path, line, column).
-pub(super) fn struct_location(interp: &Interp, info: u64) -> Option<(Arc<str>, i64, i64)> {
+pub(super) fn struct_location(interp: &Interp, info: u64) -> Option<(String, u32, u32)> {
     let (global, 0) = interp.global_at(info)? else {
         return None;
     };
-    interp.struct_locations.get(&global).cloned()
+    let (file, start) = interp.struct_locations.get(&global)?;
+    let (line, column) = file.line_col(*start);
+
+    Some((file.path.to_string(), line, column))
 }
 
 /// `get_runtime_info`: a snapshot of the running workspace's global data.
