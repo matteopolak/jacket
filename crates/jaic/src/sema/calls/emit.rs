@@ -123,7 +123,7 @@ impl Compiler {
                     LifetimeEvent::Call {
                         callee: proc,
                         memory,
-                        args,
+                        args: args.into(),
                         span,
                         expands: is_macro,
                         results: match &result {
@@ -134,10 +134,9 @@ impl Compiler {
                                     LifetimeOperand::result(op).map(|(v, t)| (i, v, t))
                                 })
                                 .collect(),
-                            Ok(op) => {
-                                LifetimeOperand::result(op).map_or_default(|(v, t)| vec![(0, v, t)])
-                            }
-                            Err(_) => Vec::new(),
+                            Ok(op) => LifetimeOperand::result(op)
+                                .map_or_default(|(v, t)| [(0, v, t)].into()),
+                            Err(_) => Box::default(),
                         },
                     },
                 );
@@ -845,8 +844,8 @@ impl Compiler {
                 crate::ide::lifetimes::LifetimeEvent::IndirectCall {
                     callee,
                     ty,
-                    args: mapped,
-                    results,
+                    args: mapped.into(),
+                    results: results.into(),
                     allocator,
                     span,
                 },

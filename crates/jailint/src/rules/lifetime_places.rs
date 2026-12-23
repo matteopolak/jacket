@@ -253,8 +253,9 @@ impl Places {
                     ..
                 } => {
                     let parent = this.place(base, base_ty);
-                    let projection =
-                        index.map_or(Projection::DynamicElement(result), Projection::Element);
+                    let projection = index.map_or(Projection::DynamicElement(result), |i| {
+                        Projection::Element(i.into())
+                    });
                     let element = this.project(parent, projection);
 
                     this.values.insert((result, result_ty), element);

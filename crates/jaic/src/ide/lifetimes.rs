@@ -158,7 +158,7 @@ pub enum LifetimeEvent {
         value: Val,
         source: Val,
         stride: TypeId,
-        offset: Option<i128>,
+        offset: Option<i64>,
         span: Span,
     },
     IntegerBinary {
@@ -174,7 +174,7 @@ pub enum LifetimeEvent {
         result: Val,
         base_ty: TypeId,
         result_ty: TypeId,
-        index: Option<i128>,
+        index: Option<i64>,
         subscript: Val,
     },
     View {
@@ -248,18 +248,18 @@ pub enum LifetimeEvent {
     Call {
         callee: ProcId,
         memory: Option<LifetimeMemoryEffects>,
-        args: Vec<LifetimeArgument>,
+        args: Box<[LifetimeArgument]>,
         span: Span,
         /// The callee is an `#expand` macro.
         expands: bool,
         /// The result index, value and type of each result that has a value.
-        results: Vec<(usize, Val, TypeId)>,
+        results: Box<[(usize, Val, TypeId)]>,
     },
     IndirectCall {
         callee: Val,
         ty: TypeId,
-        args: Vec<LifetimeArgument>,
-        results: Vec<(usize, Val, TypeId)>,
+        args: Box<[LifetimeArgument]>,
+        results: Box<[(usize, Val, TypeId)]>,
         allocator: bool,
         span: Span,
     },
@@ -783,8 +783,8 @@ impl LifetimeBody {
                                     results,
                                     ..
                                 } => {
-                                    args.capacity() * std::mem::size_of::<LifetimeArgument>()
-                                        + results.capacity()
+                                    args.len() * std::mem::size_of::<LifetimeArgument>()
+                                        + results.len()
                                             * std::mem::size_of::<(usize, Val, TypeId)>()
                                 }
                                 LifetimeEvent::Expansion {
@@ -865,6 +865,7 @@ impl Compiler {
             }
 
             record.prune_cleanup_edges(&f.b.func, &constants);
+            record.trim();
             let globals: Vec<_> =
                 f.b.func
                     .blocks
@@ -951,6 +952,18 @@ impl Compiler {
 
 
 impl LifetimeRecording {
+    /// Give back the spare capacity of vectors that stop growing with the body: the records of
+    /// every checked body stay alive while the lints run.
+    fn trim(&mut self) {
+        self.blocks.shrink_to_fit();
+        self.source_ranges.shrink_to_fit();
+
+        for block in &mut self.blocks {
+            block.events.shrink_to_fit();
+            block.successors.shrink_to_fit();
+        }
+    }
+
     /// Propagate activation flags and unaliased byte locals through cleanup branches.
     /// A slot whose address escapes, is aliased, or is accessed at another width is excluded.
     fn prune_cleanup_edges(&mut self, func: &ir::Func, constants: &HashMap<Val, u64>) {

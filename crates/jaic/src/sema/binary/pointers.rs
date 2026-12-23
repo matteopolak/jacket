@@ -89,7 +89,7 @@ impl Compiler {
                     value,
                     source: base,
                     stride: pointee,
-                    offset: delta,
+                    offset: delta.and_then(|d| i64::try_from(d).ok()),
                     span,
                 },
             );

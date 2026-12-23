@@ -507,7 +507,7 @@ impl Compiler {
                     result: addr,
                     base_ty: bty,
                     result_ty: elem,
-                    index: lifetime_index,
+                    index: lifetime_index.and_then(|i| i64::try_from(i).ok()),
                     subscript: idx,
                 },
             );
@@ -523,7 +523,7 @@ impl Compiler {
                     value: addr,
                     source: data,
                     stride: elem,
-                    offset: lifetime_index,
+                    offset: lifetime_index.and_then(|i| i64::try_from(i).ok()),
                     span,
                 },
             );
