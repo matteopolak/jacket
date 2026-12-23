@@ -1,9 +1,10 @@
 //! Implicit conversions of operands and constants.
 use super::classify::Facts;
 use super::wrap::Site;
-use super::{int_constant_fits, int_to_float};
+use super::{complement_in, int_constant_fits, int_to_float};
 use crate::diagnostics::{BoolRole, Code, Data};
 use crate::sema::TypeState;
+use crate::sema::binary::high_bit;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::modules::INFERRED_PARAM;
 use crate::sema::{Compiler, Diagnostic, ProcId, Result, Span, TypeId, Value, err};
@@ -84,6 +85,8 @@ impl Compiler {
         if self.is_stand_in(from) || self.is_stand_in(to) {
             return Ok(self.ide_sketch_value(f, to, span));
         }
+
+        self.note_conversion(from, to, span.file);
 
         // `#from`: the same bits, typed `to`.
         if !matches!(
@@ -227,7 +230,7 @@ impl Compiler {
                     };
                 }
 
-                if to == TypeId::VOID_PTR || (self.ty.types.is_pointer(to) && procs.len() == 1) {
+                if to == TypeId::VOID_PTR {
                     let (_, v) = self.rvalue(f, op, span)?;
 
                     return Ok(Operand::Value {
@@ -320,15 +323,28 @@ impl Compiler {
         span: Span,
     ) -> Result<Option<Operand>> {
         let tr = self.ty.types.repr(to);
+        // A constant with a second reading gives it to the types that take one.
+        let written;
+        let value = match origin {
+            Origin::Unsigned(w) if self.ty.takes_unsigned(to) => {
+                written = Value::Int(self.ty.written.get(w));
+                &written
+            }
+            _ => value,
+        };
 
         if let Some(fmt) = self.ty.types.wide_float(to) {
             if self.ty.types.wide_float(ty).is_none()
                 && (untyped || self.classify(ty, Facts::value(false), to).is_some())
-                && let Some(value) = self.wide_const(fmt, value)
+                && let Some(converted) = self.wide_const(fmt, value)
             {
+                if untyped && tr == TypeId::F16 {
+                    Self::check_float16_constant(value, origin, span)?;
+                }
+
                 return Ok(Some(Operand::Const {
                     ty: to,
-                    value,
+                    value: converted,
                     untyped: false,
                     origin: Origin::Computed,
                 }));
@@ -368,18 +384,34 @@ impl Compiler {
             {
                 let (bits, signed) = self.ty.types.int_info(tr).unwrap();
 
-                if untyped && !int_constant_fits(*i, bits, signed, origin.bit_pattern()) {
+                let complement = untyped
+                    .then(|| origin.is_complement())
+                    .filter(|&c| c)
+                    .and_then(|_| complement_in(*i, bits, signed));
+
+                if untyped
+                    && complement.is_none()
+                    && !int_constant_fits(*i, bits, signed, origin.bit_pattern())
+                {
+                    let written = match origin {
+                        Origin::NamedDecimal(name) => format!("`{name}` ({i})"),
+                        _ => i.to_string(),
+                    };
+
                     return err(
                         Code::ConstantOutOfRange,
                         span,
-                        format!("constant {i} does not fit in {}", self.ty.types.name(to)),
+                        format!(
+                            "constant {written} does not fit in {}",
+                            self.ty.types.name(to)
+                        ),
                     );
                 }
 
-                Value::Int(*i)
+                Value::Int(complement.unwrap_or(*i))
             }
             Value::Int(i) if self.ty.types.is_float(tr) && untyped => {
-                Value::float(int_to_float(*i, tr))
+                Value::float(int_to_float(high_bit::read_as(ty, *i), tr))
             }
             Value::Float(x, precision)
                 if self.ty.types.is_float(tr)
@@ -400,7 +432,7 @@ impl Compiler {
 
                     // An 8 digit `0h` bit pattern, the only float constant that does not default
                     // to `float64`, is float32's own value (a denormal included) and not rounded.
-                    let exact_bits = !precision.defaults_to_float64
+                    let exact_bits = *precision == crate::lexer::FloatLiteralPrecision::Float32
                         && f64::from(*x as f32).to_bits() == x.to_bits();
 
                     if untyped

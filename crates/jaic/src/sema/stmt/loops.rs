@@ -1,5 +1,4 @@
 //! `while`, `for`, `break`/`continue`/`remove` and for-expansion.
-use super::loop_bodies;
 use crate::ast::ExprKind as E;
 use crate::diagnostics::{BoolRole, Code, Data};
 use crate::ir::{CmpOp, Ty};
@@ -120,100 +119,6 @@ impl Compiler {
         Ok(())
     }
 
-    pub(super) fn check_break(
-        &mut self,
-        f: &mut FnCtx,
-        label: Option<Sym>,
-        is_break: bool,
-        span: Span,
-    ) -> Result<()> {
-        let frame = match label {
-            Some(l) => f.loops.iter().rev().find(|lp| lp.label == Some(l)).cloned(),
-            None => f.loops.last().cloned(),
-        };
-        let Some(frame) = frame else {
-            let what = if is_break {
-                "break"
-            } else {
-                "continue"
-            };
-
-            return match label {
-                Some(l) => err(
-                    Code::NoEnclosingLoop,
-                    span,
-                    format!("{what}: no enclosing loop named `{l}`"),
-                ),
-                None => err(Code::OutsideLoop, span, format!("{what} outside of a loop")),
-            };
-        };
-
-        self.emit_defers(f, frame.defer_depth.position(), span)?;
-        f.b.jump(if is_break {
-            frame.break_block
-        } else {
-            frame.continue_block
-        });
-        Ok(())
-    }
-
-    pub(super) fn check_remove(
-        &mut self,
-        f: &mut FnCtx,
-        label: Option<Sym>,
-        span: Span,
-    ) -> Result<()> {
-        let frame = match label {
-            Some(l) => f.loops.iter().rev().find(|lp| lp.label == Some(l)).cloned(),
-            None => f.loops.last().cloned(),
-        };
-        let Some(frame) = frame else {
-            return match label {
-                Some(l) => err(
-                    Code::RemoveNoEnclosing,
-                    span,
-                    format!("remove: no enclosing loop named `{l}`"),
-                ),
-                None => err(
-                    Code::RemoveOutsideLoop,
-                    span,
-                    "remove outside of a for loop",
-                ),
-            };
-        };
-        let (addr, index_slot, elem, reverse, kind) = match frame.remove {
-            LoopRemove::Array(addr, index_slot, elem, reverse, kind) => {
-                (addr, index_slot, elem, reverse, kind)
-            }
-            LoopRemove::Unsupported(message) => return err(Code::RemoveUnsupported, span, message),
-        };
-        // array[it_index] = array[count-1]; count -= 1; it_index -= 1 (going forward: the
-        // moved element is visited next; a reverse loop has already seen it).
-        let count = f.b.load(Ty::I64, addr);
-        let dp = self.array_data_at(f, addr, kind);
-        let data = f.b.load(Ty::Ptr, dp);
-        let size = self.size_of(elem, span)?;
-        let s = f.b.iconst(Ty::I64, size);
-        let one = f.b.iconst(Ty::I64, 1);
-        let last = f.b.bin(ir::BinOp::Sub, Ty::I64, count, one);
-        let idx = f.b.load(Ty::I64, index_slot);
-        let off_i = f.b.bin(ir::BinOp::Mul, Ty::I64, idx, s);
-        let off_l = f.b.bin(ir::BinOp::Mul, Ty::I64, last, s);
-        let dst = f.b.ptr_add(data, off_i);
-        let src = f.b.ptr_add(data, off_l);
-
-        f.b.copy(dst, src, size);
-        f.b.store(Ty::I64, addr, last);
-
-        if !reverse {
-            let idx2 = f.b.bin(ir::BinOp::Sub, Ty::I64, idx, one);
-
-            f.b.store(Ty::I64, index_slot, idx2);
-        }
-
-        Ok(())
-    }
-
     /// Declare a loop's iterator and index. Inside a macro, each name written with a backtick
     /// (``for value, `it_index``) is also declared in the scope that called the macro, where the
     /// inserted loop body can see it.
@@ -251,11 +156,12 @@ impl Compiler {
         // The entity's span is the whole loop; the editor's declaration is the name, where the
         // loop writes it, and none for the `it` and `it_index` it declares unwritten.
         if backtick
-            && let Some(caller) = f.macros.last().map(|m| m.caller_scope)
+            && let Some((caller, call)) = f.macros.last().map(|m| (m.caller_scope, m.call))
             && caller != loop_scope
         {
             let id = self.new_entity(caller, name, span, kind.clone(), false);
 
+            self.ns.macro_declared.insert(id, call);
             self.ide_note_entity_at(id, written);
         }
 
@@ -357,21 +263,20 @@ impl Compiler {
         // Integer range, inclusive.
         let av = self.check_expr(f, scope, a, None)?;
         let bv = self.check_expr(f, scope, b, None)?;
+        let untyped = |o: &Operand| {
+            matches!(
+                o,
+                Operand::Const {
+                    untyped: true,
+                    ..
+                }
+            )
+        };
         let ty = match (&av, &bv) {
-            (
-                Operand::Const {
-                    untyped: true, ..
-                },
-                Operand::Const {
-                    untyped: true, ..
-                },
-            ) => TypeId::S64,
-            (
-                Operand::Const {
-                    untyped: true, ..
-                },
-                other,
-            ) => other.ty(),
+            // An end without a type takes the other's.
+            (lo, hi) if untyped(lo) && untyped(hi) => TypeId::S64,
+            (lo, hi) if untyped(lo) => hi.ty(),
+            (lo, hi) if untyped(hi) && !hi.has_own_type() => lo.ty(),
             // `for a..b` with `a: u32` and `b: s64` counts in the type both fit into.
             (lo, hi)
                 if lo.ty() != hi.ty()
@@ -440,6 +345,9 @@ impl Compiler {
         f.lifetime_branch(c, a.span.to(b.span), body_block, exit);
         f.b.branch(c, body_block, exit);
         f.b.switch_to(body_block);
+        // Each entry of the body sees other values: `a[it]` names another element.
+        f.lifetime_iterator_copy(it, ty);
+        f.lifetime_iterator_copy(idx, TypeId::S64);
         let names = [it_name, index_name];
 
         self.declare_loop_vars(
@@ -642,6 +550,8 @@ impl Compiler {
 
             f.b.copy(copy, elem_addr, size);
             f.immutable.push((copy, Immutable::Iterator));
+            f.lifetime_iterator_copy(copy, elem);
+
             (elem, copy)
         } else {
             // A scalar element is copied into `it`, which then outlives a `remove`.
@@ -755,8 +665,7 @@ impl Compiler {
         (op, cty, stand_in_elem): (Operand, TypeId, Option<TypeId>),
     ) -> Result<()> {
         let condition_span = c.span;
-        let it_name = lp.for_.it.map_or_else(|| Sym::intern("it"), |i| i.name);
-        let in_place = loop_bodies::names_element_in_place(&lp.for_.body, c, it_name);
+        let collection = c;
         let ForLoop {
             for_,
             span,
@@ -801,6 +710,9 @@ impl Compiler {
         };
         let esize = self.size_of(elem, span)?;
         let idx = f.b.alloca(8, 8);
+        // Whether this iteration has removed its element. It gets a slot only if the body has
+        // a `remove`, which may come from a macro or inserted code.
+        let removed = f.b.new_val(Ty::Ptr);
         let load_count = |f: &mut FnCtx| match fixed {
             Some(n) => f.b.iconst(Ty::I64, n),
             None => f.b.load(Ty::I64, caddr),
@@ -859,6 +771,9 @@ impl Compiler {
             iterated,
             Some((elem_addr, elem, i)),
         );
+        let in_place = !for_.by_pointer
+            && self.is_memory_type(elem)
+            && self.names_element_in_place(scope, &for_.body, collection, (it_name, elem))?;
         let (it_ty, it_addr) = self.collection_iteration_value(
             f,
             elem,
@@ -915,7 +830,7 @@ impl Compiler {
             [Some(it_ty), Some(TypeId::S64)],
         );
         let remove = if fixed.is_none() {
-            LoopRemove::Array(caddr, idx, elem, for_.reverse, array_kind)
+            LoopRemove::Array(caddr, idx, elem, for_.reverse, array_kind, removed)
         } else {
             let elem_name = self.ty.types.name(elem);
 
@@ -938,6 +853,12 @@ impl Compiler {
 
         f.loops.pop();
         result?;
+
+        if let Some(at) = f.removes.iter().position(|&flag| flag == removed) {
+            f.removes.swap_remove(at);
+            f.b.clear_flag_on_entry(body_block, removed);
+        }
+
         f.b.jump(step);
         f.b.switch_to(step);
         f.lifetime_iteration(
@@ -1092,7 +1013,7 @@ impl Compiler {
                 let takes = self.src.sources.snippet(param.extent()).trim().to_string();
 
                 d = d.with_note(
-                    header.span,
+                    self.declared_name_span(header.span),
                     format!("this `for_expansion` iterates over `{takes}`, not `{ty}`"),
                 );
             }
@@ -1211,6 +1132,8 @@ impl Compiler {
         (it_name, index_name): (Sym, Sym),
         (span, iterated): (Span, Span),
     ) -> Result<()> {
+        self.check_expansion_is_macro(&procs, span)?;
+
         // The body becomes a Code value; names declared with backticks land in the loop scope.
         let loop_scope = self.new_hidden_scope(scope);
         let body_stmt = Arc::new((*for_.body).clone());
@@ -1222,6 +1145,12 @@ impl Compiler {
             })),
             loop_scope,
         );
+
+        self.ct
+            .interp
+            .loop_variables
+            .insert(code.0 as usize, it_name);
+
         let flags_value = (for_.by_pointer as i128) | ((for_.reverse as i128) << 1);
         // A program without the bootstrap prelude has no `For_Flags`; its loop macros that
         // take the flags take a plain byte.

@@ -1,13 +1,15 @@
 //! Default initializers and constant values of types.
-use super::literals::{image_of, write_agg};
+use super::literals::{image_of, write_agg, write_first_agg};
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
-use crate::ide::{Owner, Recorder};
+use crate::ide::Owner;
 use crate::ir::Ty;
 use crate::sema::convert::Site;
 use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::value::Aggregate;
-use crate::sema::{Arc, Compiler, FileId, Result, ScopeId, Span, TypeId, Value, ast, err, ir};
+use crate::sema::{
+    Arc, Compiler, FileId, Result, ScopeId, Span, TypeId, Value, ast, err, err_help, ir,
+};
 use crate::types::{ArrayKind, TypeKind};
 
 impl Compiler {
@@ -26,10 +28,39 @@ impl Compiler {
         let TypeKind::Struct(s) = *self.ty.types.kind(ty) else {
             return self.default_image(ty, span);
         };
-        let frame = self.ed.enter(Owner::Layout(s));
+
+        if !self.defaults_building.insert(ty) {
+            let name = self.ty.types.name(ty);
+
+            return err_help(
+                Code::CyclicCompileTime,
+                span,
+                format!("a default value of `{name}` needs the default value of `{name}`"),
+                format!("write the value out instead of taking it from a `{name}`"),
+            );
+        }
+
+        let frame = self.ide_enter(Owner::Layout(s));
         let image = self.default_image(ty, span);
 
-        self.ed.leave(frame);
+        self.ide_leave(frame);
+        self.defaults_building.remove(&ty);
+
+        if self.initializers_waiting.remove(&ty) {
+            let func = self.ty.initializers[&ty];
+            let built = match &image {
+                Ok(_) => self.build_initializer(ty, func, span),
+                Err(_) => Ok(()),
+            };
+
+            // As in `initializer_proc`: no procedure without a body stays registered.
+            if image.is_err() || built.is_err() {
+                self.forget_initializer(ty, func);
+            }
+
+            built?;
+        }
+
         image
     }
 
@@ -165,7 +196,7 @@ impl Compiler {
                     let mut agg = Aggregate::zeroed(size.saturating_mul(n), span)?;
 
                     for i in 0..n {
-                        write_agg(&mut agg, i * size, &inner);
+                        write_first_agg(&mut agg, i * size, &inner);
                     }
 
                     Some(Arc::new(agg))
@@ -244,6 +275,11 @@ impl Compiler {
             } => Ok(value),
             Operand::Type(t) => Ok(Value::Type(t)),
             Operand::Procs(p) if p.len() == 1 => Ok(Value::Proc(p[0])),
+            Operand::Void => err(
+                Code::ExpressionNoValue,
+                span,
+                "this expression has no value, so it cannot initialize a variable",
+            ),
             other => {
                 // Conversions that need code (e.g. boxing into Any) run as a thunk.
                 let op = self.run_thunk(scratch, other, span)?.without_callable();
@@ -339,6 +375,60 @@ impl Compiler {
         Ok(g)
     }
 
+    /// The initializer a type description names. The description needs only which procedure it
+    /// is, so a body that cannot be built yet (its default runs the procedure being compiled,
+    /// which asked for the description) is built at the end of the program.
+    pub(in crate::sema) fn described_initializer(
+        &mut self,
+        ty: TypeId,
+        span: Span,
+    ) -> Result<ir::FuncId> {
+        match self.initializer_proc(ty, span) {
+            Ok((func, _)) => Ok(func),
+            Err(error) if error.code == Code::CyclicCompileTime => {
+                let func = self.reserve_initializer(ty);
+
+                self.initializers_deferred.push(ty);
+                Ok(func)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Builds the body of `function` if it is an initializer that was put off and compile-time
+    /// code now calls it. A body that cannot be built at that call either is an error.
+    pub(in crate::sema) fn build_initializer_called(
+        &mut self,
+        function: ir::FuncId,
+    ) -> Result<bool> {
+        let waiting = self
+            .initializers_deferred
+            .iter()
+            .copied()
+            .find(|ty| self.ty.initializers.get(ty) == Some(&function));
+        let Some(ty) = waiting else {
+            return Ok(false);
+        };
+
+        self.build_initializer(ty, function, Span::NONE)?;
+        self.initializers_deferred.retain(|&other| other != ty);
+        self.drain_bodies()?;
+        Ok(true)
+    }
+
+    /// Builds what `described_initializer` put off. A body that still fails is an error.
+    pub(in crate::sema) fn build_deferred_initializers(&mut self) -> Result<()> {
+        while let Some(&ty) = self.initializers_deferred.last() {
+            let func = self.ty.initializers[&ty];
+
+            self.build_initializer(ty, func, Span::NONE)?;
+            self.initializers_deferred.retain(|&waiting| waiting != ty);
+            self.drain_bodies()?;
+        }
+
+        Ok(())
+    }
+
     /// `initializer_of(T)`: a `(*void) #no_context` procedure that default-initializes.
     pub fn initializer_proc(&mut self, ty: TypeId, span: Span) -> Result<(ir::FuncId, TypeId)> {
         let proc_ty = self
@@ -359,6 +449,35 @@ impl Compiler {
             return Ok((func, proc_ty));
         }
 
+        let func = self.reserve_initializer(ty);
+
+        // A default may hold the type itself (`base.type = T;`), whose type info names this
+        // procedure. Naming it needs no body, and the body needs the default being built.
+        if self.defaults_building.contains(&ty) {
+            self.initializers_waiting.insert(ty);
+        } else if let Err(error) = self.build_initializer(ty, func, span) {
+            // A later request must report it too, not get a procedure that does nothing.
+            self.forget_initializer(ty, func);
+            return Err(error);
+        }
+
+        Ok((func, proc_ty))
+    }
+
+    /// Unregisters an initializer whose body could not be built, keeping its procedure for the
+    /// next request: code lowered meanwhile may already refer to it.
+    fn forget_initializer(&mut self, ty: TypeId, func: ir::FuncId) {
+        self.ty.initializers.remove(&ty);
+        self.ty.failed_initializers.insert(ty, func);
+    }
+
+    /// Registers the initializer of `ty`, without a body yet.
+    fn reserve_initializer(&mut self, ty: TypeId) -> ir::FuncId {
+        if let Some(func) = self.ty.failed_initializers.remove(&ty) {
+            self.ty.initializers.insert(ty, func);
+            return func;
+        }
+
         let name = format!("__init_{}", self.ty.types.name(ty));
         let declared = self
             .ty
@@ -369,10 +488,14 @@ impl Compiler {
             .text(&self.ty.types.full_name(ty))
             .number(declared)
             .finish();
-        let func = self.out.program.reserve_func(name.clone(), key);
+        let func = self.out.program.reserve_func(name, key);
 
         self.ty.initializers.insert(ty, func);
         self.effects_type_func(func);
+        func
+    }
+
+    fn build_initializer(&mut self, ty: TypeId, func: ir::FuncId, span: Span) -> Result<()> {
         let sig = ir::Sig {
             params: vec![Ty::Ptr],
             returns: vec![],
@@ -381,12 +504,13 @@ impl Compiler {
             c_fixed: 0,
             c_abi: None,
         };
+        let name = format!("__init_{}", self.ty.types.name(ty));
         let mut f = FnCtx::new(name, sig, FileId(0));
         let addr = f.b.param(0);
 
         self.init_default(&mut f, ty, addr, span)?;
         f.b.ret(Vec::new());
         self.out.program.funcs[func.0 as usize] = Some(f.b.finish());
-        Ok((func, proc_ty))
+        Ok(())
     }
 }

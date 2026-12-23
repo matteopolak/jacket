@@ -3,7 +3,9 @@ use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
 use crate::sema::TypeState;
 use crate::sema::Value;
+use crate::sema::block_names::DeclaredBy;
 use crate::sema::convert::Site;
+use crate::sema::exported_variables::{is_exported_procedure, reject_export};
 use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::scope::{EntityKind, Resolved, UsingEntry};
 use crate::sema::{
@@ -26,6 +28,17 @@ impl Compiler {
         scope: ScopeId,
         decl: &Arc<ast::Decl>,
     ) -> Result<()> {
+        if !(decl.kind == ast::DeclKind::Const && is_exported_procedure(decl)) {
+            reject_export(
+                decl,
+                if decl.kind == ast::DeclKind::Const {
+                    "a constant"
+                } else {
+                    "a local variable"
+                },
+            )?;
+        }
+
         let target = if decl.backtick {
             f.macros.last().map_or(scope, |m| m.caller_scope)
         } else {
@@ -33,6 +46,16 @@ impl Compiler {
         };
 
         if decl.kind == ast::DeclKind::Const {
+            if decl.backtick
+                && let Some(call) = f.macros.last().map(|m| m.call)
+            {
+                for name in &decl.names {
+                    for block in [target, scope] {
+                        self.check_unused_outside(block, name, decl, (call, DeclaredBy::Macro))?;
+                    }
+                }
+            }
+
             if !f.hoisted_consts.contains(&(scope, decl.id)) {
                 self.declare_local_consts(target, scope, decl)?;
             }
@@ -86,15 +109,18 @@ impl Compiler {
                     self.reject_constant_target(f, scope, e)?;
                     self.check_expr(f, scope, e, None)?
                 } else {
+                    let expr = ast::Expr {
+                        kind: ast::ExprKind::Ident(name.name),
+                        span: name.span,
+                        parens: None,
+                    };
+
+                    // `n=, m := f();` writes `n` as `n = 1;` does.
+                    self.reject_constant_target(f, scope, &expr)?;
+
                     let place = self.check_ident(f, scope, name.name, name.span)?;
 
                     if self.ed.is_live() {
-                        let expr = ast::Expr {
-                            kind: ast::ExprKind::Ident(name.name),
-                            span: name.span,
-                            parens: None,
-                        };
-
                         self.ide_note_expr(&expr, &place, false);
                     }
 
@@ -232,7 +258,7 @@ impl Compiler {
 
             if !discard && self.declares_local(target, name.name) {
                 let mut d = Diagnostic::new(
-                    Code::ProcAlreadyDeclaredScope,
+                    Code::AlreadyDeclaredScope,
                     name.span,
                     format!("`{}` is already declared in this scope", name.name),
                 )
@@ -284,6 +310,10 @@ impl Compiler {
             self.debug_var(f, target, name.name, name.span, (ty, addr), 0);
 
             if target != scope {
+                if let Some(call) = f.macros.last().map(|m| m.call) {
+                    self.ns.macro_declared.insert(e, call);
+                }
+
                 // A backtick name is visible to the rest of the macro body too.
                 let alias = self.add_entity(scope, name.name, name.span, kind, false);
 
@@ -355,7 +385,7 @@ impl Compiler {
         let ids = self.scope_names(scope, name)?;
 
         ids.iter()
-            .find(|&&e| matches!(self.entity(e).kind, EntityKind::Local { .. }))
+            .find(|&&e| takes_name(&self.entity(e).kind))
             .map(|&e| self.entity(e).span)
     }
 
@@ -417,10 +447,8 @@ impl Compiler {
 
     /// Whether `scope` itself already holds a runtime local called `name`.
     pub(crate) fn declares_local(&self, scope: ScopeId, name: Sym) -> bool {
-        self.scope_names(scope, name).is_some_and(|ids| {
-            ids.iter()
-                .any(|&e| matches!(self.entity(e).kind, EntityKind::Local { .. }))
-        })
+        self.scope_names(scope, name)
+            .is_some_and(|ids| ids.iter().any(|&e| takes_name(&self.entity(e).kind)))
     }
 
     /// The initializer operands of a declaration, one per name where the declaration gives
@@ -557,7 +585,14 @@ impl Compiler {
         self.pr.last_call_must = None;
         let first_op = self.check_expr(f, scope, first, declared)?;
 
-        if matches!(first.kind, E::Call { .. }) {
+        if names > 1 {
+            self.check_ifx_value_counts(first.span)?;
+        }
+
+        // An `ifx` whose branches are calls splits like a call.
+        let call = matches!(first.kind, E::Call { .. });
+
+        if call || matches!((&first.kind, &first_op), (E::Ifx { .. }, Operand::Multi(_))) {
             self.check_must_used(first.span, names)?;
             // `a, b := f(1);` with one result: the call has too few values to split.
             let count = match &first_op {
@@ -634,6 +669,7 @@ impl Compiler {
                             ty, ..
                         } = self.resolve_entity(id)?
                         {
+                            self.ty.check_using_target(ty, value.span)?;
                             let entry = self.filter_using_entry(
                                 scope,
                                 UsingEntry::Place {
@@ -657,7 +693,10 @@ impl Compiler {
         let op = self.check_expr(f, scope, value, None)?;
         let entry = match op {
             Operand::Module(m) => UsingEntry::Module(m, None),
-            Operand::Type(t) => UsingEntry::Type(t),
+            Operand::Type(t) => {
+                self.ty.check_using_target(t, value.span)?;
+                UsingEntry::Type(t)
+            }
             // `using fruit.tag;` on an enum value brings in the enum's names (match-jai).
             op if matches!(self.ty.types.kind(op.ty()), TypeKind::Enum(_)) => {
                 UsingEntry::Type(op.ty())
@@ -758,14 +797,17 @@ impl Compiler {
 
 impl TypeState {
     /// `using x;` on a variable needs a struct (or union) or enum, or a pointer to one.
-    fn check_using_target(&self, ty: TypeId, span: Span) -> Result<()> {
+    pub(in crate::sema) fn check_using_target(&self, ty: TypeId, span: Span) -> Result<()> {
         let target = self.types.pointee(ty).unwrap_or(ty);
 
         if self
             .types
             .as_struct(self.types.repr_struct(target))
             .is_some()
-            || matches!(self.types.kind(self.types.repr(target)), TypeKind::Enum(_))
+            || matches!(
+                self.types.kind(self.types.repr_struct(target)),
+                TypeKind::Enum(_)
+            )
         {
             return Ok(());
         }
@@ -779,4 +821,13 @@ impl TypeState {
             ),
         )
     }
+}
+
+/// Whether an entity of this kind keeps a variable of the same scope from taking its name:
+/// another variable, a constant (a procedure too) or a named import.
+fn takes_name(kind: &EntityKind) -> bool {
+    matches!(
+        kind,
+        EntityKind::Local { .. } | EntityKind::Decl { .. } | EntityKind::Import(_)
+    )
 }

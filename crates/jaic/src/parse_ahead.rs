@@ -12,6 +12,9 @@
 //! Symbols and `AstId`s need nothing: both are numbered for the whole process. The crawl is only a
 //! guess at sema's order: a wrong guess costs a wasted parse, never a different result.
 //!
+//! When the compile runs lints, a worker lexes a file the lints cover (one outside the standard
+//! library) with its comments and keeps both beside the tree, so the rules never lex it again.
+//!
 //! `-serial_parse` (`[experimental] serial_parse`) turns the crawl off and `-parse_threads N` sets the
 //! worker count (`crate::knobs`).
 pub use imp::{ParseAhead, Prepared, PreparedTree};
@@ -22,6 +25,7 @@ mod imp {
     use std::sync::Arc;
 
     use crate::ast;
+    use crate::ide::marks::Lexed;
     use crate::sema::Options;
     use crate::source::FileId;
 
@@ -30,7 +34,7 @@ mod imp {
     pub struct PreparedTree;
 
     impl ParseAhead {
-        pub fn start(_: &Options, _: Vec<PathBuf>) -> Option<ParseAhead> {
+        pub fn start(_: &Options, _: Vec<PathBuf>, _: bool) -> Option<ParseAhead> {
             None
         }
 
@@ -43,13 +47,17 @@ mod imp {
     }
 
     impl Prepared {
+        pub fn library_stamp(&self) -> Option<u64> {
+            unreachable!()
+        }
+
         pub fn into_parts(self) -> (Arc<str>, PreparedTree) {
             unreachable!()
         }
     }
 
     impl PreparedTree {
-        pub fn finish(self, _: FileId) -> ast::File {
+        pub fn finish(self, _: FileId) -> (ast::File, Option<Lexed>) {
             unreachable!()
         }
     }
@@ -63,7 +71,8 @@ mod imp {
 
     use crate::ast::{self, StmtKind, relocate};
     use crate::fxhash::HashMap;
-    use crate::sema::{BootstrapModule, FileSystem, NativeFs, Options, find_module_in};
+    use crate::ide::marks::Lexed;
+    use crate::sema::{BootstrapModule, FileSystem, Libraries, NativeFs, Options, find_module_in};
     use crate::source::FileId;
     use crate::target::{TargetCpu, TargetOs};
 
@@ -71,14 +80,24 @@ mod imp {
     pub struct Prepared {
         text: Arc<str>,
         tree: PreparedTree,
+        /// What a library file was before it was read (`UnitCache::library_stamp`).
+        library_stamp: Option<u64>,
     }
 
     /// The tree of a `Prepared`, before it is placed in a compile.
     pub struct PreparedTree {
         file: ast::File,
+        /// The tokens and comments of a file the lints cover, when the compile runs them.
+        lexed: Option<Lexed>,
     }
 
     impl Prepared {
+        /// What the file was before it was read (`UnitCache::library_stamp`), for a file of the
+        /// library that is read for a compile whose module cache is written to files.
+        pub fn library_stamp(&self) -> Option<u64> {
+            self.library_stamp
+        }
+
         /// The file's text and its tree.
         pub fn into_parts(self) -> (Arc<str>, PreparedTree) {
             (self.text, self.tree)
@@ -86,12 +105,24 @@ mod imp {
     }
 
     impl PreparedTree {
-        /// The tree for a compile that gave the file `file`.
-        pub fn finish(self, file: FileId) -> ast::File {
+        /// The tree, and the kept lexing, for a compile that gave the file `file`.
+        pub fn finish(self, file: FileId) -> (ast::File, Option<Lexed>) {
             let mut tree = self.file;
+            let mut lexed = self.lexed;
 
             relocate::relocate(&mut tree, file);
-            tree
+
+            if let Some(lexed) = &mut lexed {
+                for token in lexed.tokens.iter_mut() {
+                    token.span.file = file;
+                }
+
+                for comment in &mut lexed.comments {
+                    comment.span.file = file;
+                }
+            }
+
+            (tree, lexed)
         }
     }
 
@@ -132,12 +163,20 @@ mod imp {
         import_paths: Vec<PathBuf>,
         package_imports: Vec<crate::sema::PackageImports>,
         preload: Option<PathBuf>,
-        /// The canonical standard library root.
+        /// The canonical folders of the library (`Compiler::library_roots`).
+        library: Vec<PathBuf>,
+        /// What finds a library jacket builds: its builds, the standard library and the target.
+        bindings: jacket_config::bindings::Roots,
         stdlib: Option<PathBuf>,
+        target: crate::target::Target,
         os: TargetOs,
         cpu: TargetCpu,
         /// The `Architecture` member of the target, which `ARCHITECTURE` names.
         architecture: &'static str,
+        /// The compile runs lints, so the lexing of each file they cover is kept.
+        keep_lexed: bool,
+        /// The compile's module cache, which is tied to what each library file was when read.
+        cache: Option<Arc<crate::sema::unit_cache::UnitCache>>,
     }
 
     /// Handle to the parse workers, started with `start`; dropping it shuts them down.
@@ -157,8 +196,13 @@ mod imp {
 
     impl ParseAhead {
         /// Starts the workers on `roots` (the files the compile loads first), or `None` when the
-        /// compile should parse serially.
-        pub fn start(options: &Options, roots: Vec<PathBuf>) -> Option<ParseAhead> {
+        /// compile should parse serially. `keep_lexed` keeps the tokens and comments of the files
+        /// lints cover.
+        pub fn start(
+            options: &Options,
+            roots: Vec<PathBuf>,
+            keep_lexed: bool,
+        ) -> Option<ParseAhead> {
             let knobs = crate::knobs::get();
 
             if knobs.serial_parse {
@@ -184,13 +228,24 @@ mod imp {
                 import_paths: options.import_paths().clone(),
                 package_imports: options.package_imports().clone(),
                 preload: options.preload().clone(),
-                stdlib: options.stdlib_root().map(|root| NativeFs.canonical(root)),
+                library: options
+                    .stdlib_root()
+                    .map(Path::to_path_buf)
+                    .into_iter()
+                    .chain(Libraries::new(options).folders())
+                    .map(|root| NativeFs.canonical(&root))
+                    .collect(),
+                bindings: options.bindings().clone(),
+                stdlib: options.stdlib_root().map(Path::to_path_buf),
+                target: options.target(),
                 os: options.os(),
                 cpu: options.cpu(),
                 architecture: crate::target::architecture_member(
                     options.cpu(),
                     options.layout().ptr_bytes() as u32,
                 ),
+                keep_lexed,
+                cache: options.unit_cache.clone(),
             });
             let ahead = ParseAhead {
                 shared,
@@ -263,10 +318,15 @@ mod imp {
             import_paths: Vec::new(),
             package_imports: Vec::new(),
             preload: None,
+            library: Vec::new(),
+            bindings: jacket_config::bindings::Roots::default(),
             stdlib: None,
+            target: crate::target::Target::host(),
             os: TargetOs::Linux,
             cpu: TargetCpu::X64,
             architecture: "X64",
+            keep_lexed: true,
+            cache: None,
         }
     }
 
@@ -379,35 +439,55 @@ mod imp {
         }
 
         fn parse(&self, path: &Path) -> Option<Prepared> {
+            let platform = self.library_platform(path);
+            let library_stamp = self
+                .cache
+                .as_ref()
+                .filter(|_| platform.is_some())
+                .and_then(|cache| cache.library_stamp(path));
             let bytes = std::fs::read(path).ok()?;
             let text: Arc<str> = String::from_utf8(bytes)
                 .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
                 .into();
-            let parsed = match self.library_platform(path) {
+            let (file, lexed) = match platform {
                 Some(target) => {
-                    crate::parser::parse_file_for_target(relocate::PLACEHOLDER_FILE, &text, target)
+                    let parsed = crate::parser::parse_file_for_target(
+                        relocate::PLACEHOLDER_FILE,
+                        &text,
+                        target,
+                    );
+
+                    (parsed.ok()?, None)
                 }
-                None => crate::parser::parse_file(relocate::PLACEHOLDER_FILE, &text),
+                // The files outside the standard library are the ones lints cover.
+                None if self.keep_lexed => {
+                    let (file, lexed) = Lexed::parse(relocate::PLACEHOLDER_FILE, &text)?;
+
+                    (file.ok()?, Some(lexed))
+                }
+                None => {
+                    let parsed = crate::parser::parse_file(relocate::PLACEHOLDER_FILE, &text);
+
+                    (parsed.ok()?, None)
+                }
             };
 
-            if let Ok(file) = &parsed {
-                self.discover(file, path);
-            }
-
-            let file = parsed.ok()?;
+            self.discover(&file, path);
 
             Some(Prepared {
                 text,
                 tree: PreparedTree {
                     file,
+                    lexed,
                 },
+                library_stamp,
             })
         }
 
-        /// The platform to read `path` for when it is in the standard library, as
+        /// The platform to read `path` for when it is of the library, as
         /// `Compiler::library_platform` decides.
         fn library_platform(&self, path: &Path) -> Option<crate::parser::PlatformTarget> {
-            if !path.starts_with(self.stdlib.as_ref()?) {
+            if !self.library.iter().any(|root| path.starts_with(root)) {
                 return None;
             }
 
@@ -461,7 +541,15 @@ mod imp {
                                 &self.package_imports,
                                 name,
                                 dir,
-                            ),
+                            )
+                            .or_else(|| {
+                                Libraries {
+                                    bindings: &self.bindings,
+                                    stdlib: self.stdlib.as_deref(),
+                                    target: self.target,
+                                }
+                                .find(&NativeFs, name, dir)
+                            }),
                             ast::ImportSource::File(path) => Some(dir.join(&**path)),
                             ast::ImportSource::Dir(path) => {
                                 Some(crate::paths::module_entry(&dir.join(&**path)))
@@ -529,6 +617,7 @@ mod imp {
                                 TargetOs::Windows => "WINDOWS",
                                 TargetOs::Linux => "LINUX",
                                 TargetOs::MacOS => "MACOS",
+                                TargetOs::IOS => "IOS",
                                 TargetOs::Wasm => "WASM",
                                 TargetOs::Android => "ANDROID",
                                 TargetOs::None => "NONE",
@@ -682,8 +771,18 @@ mod tests {
                     .unwrap()
             };
             let (_, tree) = prepared.expect("worker parse").into_parts();
-            let relocated = tree.finish(FileId(7));
+            let (relocated, lexed) = tree.finish(FileId(7));
+            let lexed = lexed.expect("a program file's lexing is kept");
+            let (tokens, comments, _) = crate::lexer::lex_with_trivia(FileId(7), &text);
+            let (_, tokens) = crate::parser::parse_tokens(FileId(7), &text, tokens);
 
+            assert_eq!(comments, lexed.comments, "{}", path.display());
+            assert_eq!(
+                format!("{tokens:?}"),
+                format!("{:?}", lexed.tokens),
+                "{}",
+                path.display()
+            );
             assert_eq!(
                 expected,
                 without_ids(&format!("{relocated:?}")),

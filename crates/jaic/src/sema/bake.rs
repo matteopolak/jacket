@@ -6,10 +6,11 @@
 //! procedure, so the body and the remaining parameter types see them by name.
 use super::lower::Operand;
 use super::{
-    Arc, Compiler, ConstArg, Diagnostic, EntityId, Result, ScopeId, Span, Sym, TypeId, Value, ast,
-    calls, err, procs, value,
+    Arc, Compiler, ConstArg, Diagnostic, EntityId, ProcId, Result, ScopeId, Span, Sym, TypeId,
+    Value, ast, calls, err, procs, value,
 };
 use crate::diagnostics::Code;
+use crate::types::ArrayKind;
 
 impl Compiler {
     /// Checks a `#bake_arguments` expression: returns the procedure or polymorphic struct that `callee` names with the parameters in `args` fixed to compile-time values.
@@ -67,7 +68,24 @@ impl Compiler {
                     .filter_map(|a| a.name)
                     .map(|n| n.name)
                     .collect();
-                let partial = !poly_args.is_empty() && poly_vars.iter().any(|v| !bound.contains(v));
+
+                if let Some((i, twice)) = bound
+                    .iter()
+                    .enumerate()
+                    .find(|(i, n)| bound[..*i].contains(n))
+                {
+                    return err(
+                        Code::CallParameterGivenTwice,
+                        poly_args[i].value.span,
+                        format!("parameter `{twice}` given twice"),
+                    );
+                }
+
+
+                // A `$` parameter left open needs a call's constant, as an unbound `$T` does.
+                let partial = !poly_args.is_empty()
+                    && (poly_vars.iter().any(|v| !bound.contains(v))
+                        || header.params.iter().any(|p| p.baked));
                 let binders = self.poly_binders(&lit.header);
 
                 if partial {
@@ -94,6 +112,11 @@ impl Compiler {
                     Some(body) => ast::ProcLit::new(Arc::new(header), Some(body)),
                     None => lit.with_header(Arc::new(header)),
                 });
+                let consts_kept = if lit.header.modify.is_empty() {
+                    Vec::new()
+                } else {
+                    consts.clone()
+                };
                 let baked_scope = self.const_scope(def_scope, consts, span);
                 let fixed: Vec<EntityId> = self
                     .scope_all_names(baked_scope)
@@ -121,7 +144,17 @@ impl Compiler {
                     }
                 }
 
-                let baked = self.new_proc(name, lit, baked_scope, span);
+                let mut baked = self.new_proc(name, lit.clone(), baked_scope, span);
+
+                // Baking every variable leaves no instantiation to run `#modify` at.
+                if !lit.header.modify.is_empty() {
+                    self.check_proc_modify(proc)?;
+                    self.refresh_implicit_poly(baked)?;
+
+                    if !self.proc(baked).is_poly {
+                        baked = self.modify_baked(baked, def_scope, &lit, consts_kept, span)?;
+                    }
+                }
 
                 if poly_args.is_empty() || partial {
                     return Ok(Operand::Procs(vec![baked]));
@@ -193,6 +226,39 @@ impl Compiler {
         }
     }
 
+    /// Run the `#modify` blocks of a copy whose variables `#bake_arguments` all fixed: they may
+    /// refuse the values, or change them, which makes the copy over with the new ones.
+    fn modify_baked(
+        &mut self,
+        baked: ProcId,
+        def_scope: ScopeId,
+        lit: &Arc<ast::ProcLit>,
+        consts: Vec<ConstArg>,
+        span: Span,
+    ) -> Result<ProcId> {
+        let mut bindings = consts.clone();
+
+        for block in &lit.header.modify {
+            bindings = self.run_modify(baked, &lit.header, block, bindings, span)?;
+        }
+
+        let changed = bindings.iter().any(|(name, value, ty)| {
+            consts.iter().any(|(n, v, t)| {
+                n == name
+                    && super::instance_key_value(v, *t) != super::instance_key_value(value, *ty)
+            })
+        });
+
+        if !changed {
+            return Ok(baked);
+        }
+
+        let scope = self.const_scope(def_scope, bindings, span);
+        let name = self.proc(baked).name;
+
+        Ok(self.new_proc(name, lit.clone(), scope, span))
+    }
+
     /// The constant a baked argument stands for, of the parameter's `declared` type when it has
     /// one.
     fn bake_value(
@@ -206,7 +272,7 @@ impl Compiler {
                 Operand::Type(t) => (Value::Type(t), TypeId::TYPE),
                 Operand::Procs(p) if p.len() == 1 => {
                     let v = Value::Proc(p[0]);
-                    let ty = self.type_of_value(&v);
+                    let ty = self.type_of_value(&v)?;
 
                     (v, ty)
                 }
@@ -344,7 +410,17 @@ impl Compiler {
                 }
             };
 
-            baked[index] = Some(arg);
+            if baked[index].replace(arg).is_some() {
+                let name = params[index]
+                    .name
+                    .map_or_else(|| Sym::intern("_"), |n| n.name);
+
+                return err(
+                    Code::CallParameterGivenTwice,
+                    arg.value.span,
+                    format!("parameter `{name}` given twice"),
+                );
+            }
         }
 
         let mut kept = Vec::new();
@@ -395,7 +471,23 @@ impl Compiler {
                     .filter(|&t| t != TypeId::TYPE && t != TypeId::CODE),
                 _ => None,
             };
+            // A baked variadic is the whole pack, so its value is an array of the elements.
+            let declared = declared.map(|t| {
+                if param.variadic {
+                    self.ty.types.array(t, ArrayKind::View)
+                } else {
+                    t
+                }
+            });
             let (value, ty) = self.bake_value(scope, &arg.value, declared)?;
+
+            if param.variadic && pattern.is_some() {
+                return err(
+                    Code::CallBakeArguments,
+                    arg.value.span,
+                    "cannot bake a polymorphic variadic parameter",
+                );
+            }
 
             // `($v: $T)` baked with `v = 3`: `T` is what the value's type says, and the body and
             // the other parameter types still name it.

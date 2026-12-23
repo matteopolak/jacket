@@ -4,9 +4,10 @@
 //!
 //! The files are the `.jai` files below each folder, without hidden folders and folders named
 //! `tests`. A top-level or nested `#if` on `OS` or `CPU` keeps only the branch that holds for the
-//! target; a condition of any other kind keeps both branches. A file that other files `#load`
-//! only inside a branch the target drops is not part of the program for the target, so its
-//! procedures are left out too, as are the files only such files load.
+//! target; a condition of any other kind keeps both branches. A file that other files `#load` or
+//! `#import` (a module found in the module folders) only inside a branch the target drops is not
+//! part of the program for the target, so its procedures are left out too, as are the files only
+//! such files load or import.
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -26,6 +27,8 @@ pub struct Procedure {
     /// The lines of the statements in the body (the declaration's too), without those of
     /// the procedures declared inside it. They are what a call of the procedure would run.
     pub lines: Vec<u32>,
+    /// Whether it carries the note `@test` or `@bench`.
+    pub test: bool,
 }
 
 /// The names `OS` and `CPU` have for the target in `#if` conditions.
@@ -41,6 +44,7 @@ impl Target {
                 TargetOs::Windows => "WINDOWS",
                 TargetOs::Linux => "LINUX",
                 TargetOs::MacOS => "MACOS",
+                TargetOs::IOS => "IOS",
                 TargetOs::Wasm => "WASM",
                 TargetOs::Android => "ANDROID",
                 TargetOs::None => "NONE",
@@ -116,8 +120,14 @@ fn jai_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// The procedures of every file below `dirs`, in file order, for the target.
-pub fn library_procedures(dirs: &[PathBuf], os: TargetOs, cpu: TargetCpu) -> Vec<Procedure> {
+/// The procedures of every file below `dirs`, in file order, for the target. `modules` are the
+/// folders an `#import "Name"` looks in (`Name.jai` or `Name/module.jai`).
+pub fn library_procedures(
+    dirs: &[PathBuf],
+    modules: &[PathBuf],
+    os: TargetOs,
+    cpu: TargetCpu,
+) -> Vec<Procedure> {
     let target = Target::new(os, cpu);
     let mut files = Vec::new();
 
@@ -137,14 +147,20 @@ pub fn library_procedures(dirs: &[PathBuf], os: TargetOs, cpu: TargetCpu) -> Vec
         read.push((file, text, parsed));
     }
 
-    // What each file loads, and whether the target keeps the `#load`.
+    // What each file loads or imports, and whether the target keeps the `#load` or `#import`.
     let mut loads: Vec<(usize, PathBuf, bool)> = Vec::new();
 
     for (index, (file, _, parsed)) in read.iter().enumerate() {
         let folder = file.parent().unwrap_or(Path::new(""));
 
-        collect_loads(&parsed.file.stmts, &target, true, &mut |path, kept| {
-            let loaded = folder.join(path);
+        collect_loads(&parsed.file.stmts, &target, true, &mut |edge, kept| {
+            let loaded = match edge {
+                Edge::Load(path) => folder.join(path),
+                Edge::Import(name) => match module_file(modules, name) {
+                    Some(found) => found,
+                    None => return,
+                },
+            };
 
             loads.push((
                 index,
@@ -199,19 +215,89 @@ pub fn library_procedures(dirs: &[PathBuf], os: TargetOs, cpu: TargetCpu) -> Vec
     out
 }
 
-/// The `#load`s among `stmts` of a file, with whether the target keeps each one: not when it is
-/// in a branch the target drops.
+/// Whether `note` is `@test` or `@bench`, with or without arguments.
+fn is_test_note(note: &ast::Note) -> bool {
+    matches!(
+        note.text.split('(').next().unwrap_or_default().trim(),
+        "test" | "bench"
+    )
+}
+
+/// The `@test` and `@bench` procedures written beside the code in the files below `dirs` (the
+/// files of folders named `tests` are test files as a whole), for the target. Coverage leaves their
+/// lines out of the code it reports.
+pub fn test_procedures(dirs: &[PathBuf], os: TargetOs, cpu: TargetCpu) -> Vec<Procedure> {
+    let target = Target::new(os, cpu);
+    let mut files = Vec::new();
+
+    for dir in dirs {
+        jai_files(dir, &mut files);
+    }
+
+    let mut out = Vec::new();
+
+    for file in files {
+        let Ok(text) = std::fs::read_to_string(&file) else {
+            continue;
+        };
+
+        if !text.contains("@test") && !text.contains("@bench") {
+            continue;
+        }
+
+        let file = crate::paths::canonicalize(&file).unwrap_or(file);
+        let parsed = parse_file_ide(FileId(0), &text);
+        let lines = Lines::new(&text);
+
+        Walk {
+            target: &target,
+            lines: &lines,
+            file: &file,
+            out: &mut out,
+        }
+        .statements(&parsed.file.stmts);
+    }
+
+    out.retain(|p| p.test);
+    out
+}
+
+/// How a file reaches another: by `#load "file.jai"` or by `#import "Module"`.
+enum Edge<'a> {
+    Load(&'a str),
+    Import(&'a str),
+}
+
+/// The file the module `name` is: `Name.jai` or `Name/module.jai` of the first folder that has one.
+fn module_file(modules: &[PathBuf], name: &str) -> Option<PathBuf> {
+    modules.iter().find_map(|folder| {
+        [
+            folder.join(format!("{name}.jai")),
+            folder.join(name).join("module.jai"),
+        ]
+        .into_iter()
+        .find(|file| file.is_file())
+    })
+}
+
+/// The `#load`s and `#import`s among `stmts` of a file, with whether the target keeps each one:
+/// not when it is in a branch the target drops.
 fn collect_loads(
     stmts: &[ast::Stmt],
     target: &Target,
     kept: bool,
-    found: &mut impl FnMut(&str, bool),
+    found: &mut impl FnMut(Edge, bool),
 ) {
     for stmt in stmts {
         match &stmt.kind {
             StmtKind::Load {
                 path, ..
-            } => found(path, kept),
+            } => found(Edge::Load(path), kept),
+            StmtKind::Import(import) => {
+                if let ast::ImportSource::Module(name) = &import.source {
+                    found(Edge::Import(name), kept);
+                }
+            }
             StmtKind::StaticIf(branches) => {
                 let (then, other) = match target.holds(&branches.cond) {
                     Some(true) => (kept, false),
@@ -323,6 +409,7 @@ impl Walk<'_> {
                     line: self.lines.of(start),
                     end: self.lines.of(body.span.end.saturating_sub(1)),
                     lines,
+                    test: decl.notes.iter().chain(&lit.header.notes).any(is_test_note),
                 });
                 self.statements(&body.stmts);
             }
@@ -418,6 +505,25 @@ pub fn records(procedures: &[Procedure]) -> String {
     text
 }
 
+/// The `@test` and `@bench` procedures as records, one per line: `test`, file, name, first line and
+/// last line, separated by tabs.
+pub fn test_records(procedures: &[Procedure]) -> String {
+    let mut text = String::new();
+
+    for p in procedures {
+        let _ = writeln!(
+            text,
+            "test\t{}\t{}\t{}\t{}",
+            p.file.display(),
+            p.name,
+            p.line,
+            p.end
+        );
+    }
+
+    text
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -433,7 +539,7 @@ mod tests {
         std::fs::create_dir_all(dir.join("tests")).unwrap();
         std::fs::write(dir.join("a.jai"), source).unwrap();
         std::fs::write(dir.join("tests/skipped.jai"), "t :: () { x := 1; }\n").unwrap();
-        let found = library_procedures(std::slice::from_ref(&dir), os, TargetCpu::X64);
+        let found = library_procedures(std::slice::from_ref(&dir), &[], os, TargetCpu::X64);
         let _ = std::fs::remove_dir_all(&dir);
 
         found
@@ -505,7 +611,7 @@ mod tests {
         std::fs::write(dir.join("windows_more.jai"), "deeper :: () { a := 1; }\n").unwrap();
         std::fs::write(dir.join("unix.jai"), "only_unix :: () { a := 1; }\n").unwrap();
         let names = |os| {
-            library_procedures(std::slice::from_ref(&dir), os, TargetCpu::X64)
+            library_procedures(std::slice::from_ref(&dir), &[], os, TargetCpu::X64)
                 .into_iter()
                 .map(|p| p.name)
                 .collect::<Vec<_>>()
@@ -518,6 +624,57 @@ mod tests {
     }
 
     #[test]
+    fn a_module_imported_only_where_the_target_drops_is_left_out() {
+        let dir =
+            std::env::temp_dir().join(format!("jaic-procedures-imports-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+
+        std::fs::create_dir_all(dir.join("native")).unwrap();
+        std::fs::write(
+            dir.join("module.jai"),
+            "#if OS == .WINDOWS {\n    #load \"windows.jai\";\n} else {\n    #load \"unix.jai\";\n}\nShared :: #import \"native/both\";\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("windows.jai"),
+            "Native :: #import \"native/windows\";\nBoth :: #import \"native/both\";\nwin :: () { a := 1; }\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("unix.jai"), "unix :: () { a := 1; }\n").unwrap();
+        std::fs::write(
+            dir.join("native/windows.jai"),
+            "#load \"windows_extra.jai\";\nnative_windows :: () { a := 1; }\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("native/windows_extra.jai"),
+            "extra :: () { a := 1; }\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("native/both.jai"), "both :: () { a := 1; }\n").unwrap();
+        let names = |os| {
+            let mut names = library_procedures(
+                std::slice::from_ref(&dir),
+                std::slice::from_ref(&dir),
+                os,
+                TargetCpu::X64,
+            )
+            .into_iter()
+            .map(|p| p.name)
+            .collect::<Vec<_>>();
+
+            names.sort();
+            names
+        };
+        let (linux, windows) = (names(TargetOs::Linux), names(TargetOs::Windows));
+        let _ = std::fs::remove_dir_all(&dir);
+
+        // `native/both` is imported by a kept file for each target, `native/windows` and what it loads only by `windows.jai`.
+        assert_eq!(linux, ["both", "unix"]);
+        assert_eq!(windows, ["both", "extra", "native_windows", "win"]);
+    }
+
+    #[test]
     fn records_are_tab_separated() {
         let p = Procedure {
             file: PathBuf::from("/m/a.jai"),
@@ -525,8 +682,50 @@ mod tests {
             line: 3,
             end: 9,
             lines: vec![3, 4, 8],
+            test: false,
         };
 
         assert_eq!(records(&[p]), "procedure\t/m/a.jai\tf\t3\t9\t3,4,8\n");
+    }
+
+    #[test]
+    fn test_procedures_are_found_beside_the_code() {
+        let dir =
+            std::env::temp_dir().join(format!("jaic-procedures-tests-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+
+        std::fs::create_dir_all(dir.join("tests")).unwrap();
+        std::fs::write(
+            dir.join("a.jai"),
+            "add :: (a: int, b: int) -> int {\n    return a + b;\n}\n\nadds :: () {\n    x := add(1, 2);\n} @test\n\nspeed :: () {\n    y := add(3, 4);\n} @bench\n\nnamed :: () {\n    z := 1;\n} @test(\"n\")\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("tests/b.jai"),
+            "checks :: () {\n    x := 1;\n} @test\n",
+        )
+        .unwrap();
+        let found = test_procedures(std::slice::from_ref(&dir), TargetOs::Linux, TargetCpu::X64);
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut ranges: Vec<_> = found
+            .iter()
+            .map(|p| (p.name.as_str(), p.line, p.end))
+            .collect();
+
+        ranges.sort_unstable();
+        assert_eq!(
+            ranges,
+            [("adds", 5, 7), ("named", 13, 15), ("speed", 9, 11)]
+        );
+        assert_eq!(
+            test_records(&found[..1]),
+            format!(
+                "test\t{}\t{}\t{}\t{}\n",
+                found[0].file.display(),
+                found[0].name,
+                found[0].line,
+                found[0].end
+            )
+        );
     }
 }

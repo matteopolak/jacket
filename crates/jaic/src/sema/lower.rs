@@ -1,4 +1,8 @@
 //! Operands and the per-procedure lowering context.
+pub(crate) use super::frames::{
+    CleanupMark, DeferAction, DeferEntry, InsertReplacements, LoopFrame, LoopRemove,
+};
+pub(crate) use super::origin::Origin;
 use super::scope::BuiltinProc;
 use super::value::{LibraryId, PolyStructId};
 use super::{
@@ -8,41 +12,6 @@ use super::{
 use crate::diagnostics::{Code, Diagnostic};
 use crate::ir::{Builder, Ty, Val};
 use crate::types::{ArrayKind, TypeKind};
-
-/// Where a numeric constant came from: what is known about how it was written. Reading the
-/// source text for this would break on macro output and on constants with no text, so the
-/// fact travels with the value, and folding two values yields `Computed`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Origin {
-    /// Folded or synthesised: nothing is known about its spelling.
-    #[default]
-    Computed,
-    /// A literal, with the spelling it was parsed from.
-    Literal(ast::Spelling),
-    /// The complement of a constant (`~0`).
-    Complement,
-    /// A `#char` literal.
-    Char,
-    /// A declared constant, read by name.
-    Named,
-}
-
-impl Origin {
-    /// The constant may stand for a bit pattern of the type it meets: a hex or binary literal, a
-    /// complement or a named constant, which are all written to say which bits are wanted.
-    pub fn bit_pattern(self) -> bool {
-        match self {
-            Origin::Literal(spelling) => spelling == ast::Spelling::Radix,
-            Origin::Complement | Origin::Char | Origin::Named => true,
-            Origin::Computed => false,
-        }
-    }
-
-    /// A decimal literal with a point (`16777217.0`): the digits written are the digits meant.
-    pub fn decimal_fraction(self) -> bool {
-        self == Origin::Literal(ast::Spelling::Fractional)
-    }
-}
 
 /// Result of checking an expression.
 #[derive(Clone, Debug)]
@@ -167,6 +136,17 @@ impl Operand {
                 ty,
                 value: value @ Value::Int(0..),
                 untyped,
+                origin: Origin::Run,
+            } => Operand::Const {
+                ty,
+                value,
+                untyped,
+                origin: Origin::NamedRun,
+            },
+            Operand::Const {
+                ty,
+                value: value @ Value::Int(0..),
+                untyped,
                 origin: Origin::Computed,
             } => Operand::Const {
                 ty,
@@ -178,6 +158,30 @@ impl Operand {
         }
     }
 
+    /// An untyped `~` of a constant, whether written here or read by name.
+    pub(crate) fn is_complement(&self) -> bool {
+        matches!(
+            self,
+            Operand::Const {
+                untyped: true,
+                origin,
+                ..
+            } if origin.is_complement()
+        )
+    }
+
+    /// An untyped integer constant compile-time code computed (see [`Origin::Run`]).
+    pub fn has_own_type(&self) -> bool {
+        matches!(
+            self,
+            Operand::Const {
+                untyped: true,
+                origin: Origin::Run | Origin::NamedRun,
+                ..
+            }
+        )
+    }
+
     /// The operand is a constant that may stand for a bit pattern (see [`Origin::bit_pattern`]).
     pub fn bit_pattern(&self) -> bool {
         match self {
@@ -187,6 +191,19 @@ impl Operand {
             Operand::Const {
                 origin, ..
             } => origin.bit_pattern(),
+            _ => false,
+        }
+    }
+
+    /// The same for an explicit `cast` (see [`Origin::cast_bit_pattern`]).
+    pub fn cast_bit_pattern(&self) -> bool {
+        match self {
+            Operand::Callable {
+                operand, ..
+            } => operand.cast_bit_pattern(),
+            Operand::Const {
+                origin, ..
+            } => origin.cast_bit_pattern(),
             _ => false,
         }
     }
@@ -219,74 +236,17 @@ pub enum Immutable {
     Iterator,
 }
 
-#[derive(Clone)]
-pub struct LoopFrame {
-    pub label: Option<Sym>,
-    pub break_block: ir::BlockId,
-    pub continue_block: ir::BlockId,
-    /// Defer depth at loop entry.
-    pub defer_depth: CleanupMark,
-    /// What `remove` does in this loop.
-    pub remove: LoopRemove,
-}
-
-#[derive(Clone)]
-pub enum LoopRemove {
-    /// A `for` over a resizable array or an array view: the address of the container, the index
-    /// slot, the element type, whether the loop runs in reverse and how the array holds its
-    /// length.
-    Array(Val, Val, TypeId, bool, ArrayKind),
-    /// `remove` is an error in this loop; the message says why.
-    Unsupported(String),
-}
-
-/// What `break`, `continue` and `remove` aimed at an inserted for-loop body become.
-#[derive(Clone)]
-pub struct InsertReplacements {
-    /// Index in `FnCtx::loops` of the body's loop frame.
-    pub loop_index: usize,
-    /// Scope of the `#insert` (the macro), where replacements are checked.
-    pub scope: ScopeId,
-    pub break_: Option<ast::Expr>,
-    pub continue_: Option<ast::Expr>,
-    pub remove: Option<ast::Expr>,
-}
-
-#[derive(Clone)]
-pub struct CleanupMark {
-    position: Arc<std::sync::atomic::AtomicUsize>,
-    serial: usize,
-}
-
-impl CleanupMark {
-    pub fn position(&self) -> usize {
-        self.position.load(std::sync::atomic::Ordering::Relaxed)
-    }
-}
-
-#[derive(Clone)]
-pub enum DeferAction {
-    Statement(ast::Stmt),
-    RestoreContext {
-        previous: Option<Val>,
-        saved_slot: Val,
-    },
-}
-
-#[derive(Clone)]
-pub struct DeferEntry {
-    pub action: DeferAction,
-    pub active: Option<Val>,
-    pub lifetime_site: Option<Span>,
-    pub scope: ScopeId,
-    /// For a `` `defer `` in a macro: the caller's scope, where backtick names in the
-    /// deferred code resolve once the macro has returned.
-    pub caller_scope: Option<ScopeId>,
-}
-
 /// State for lowering one procedure body (or a compile-time thunk).
 pub struct FnCtx {
     pub b: Builder,
+    /// `inline` or `no_inline` written before the call being lowered, until its instruction
+    /// takes it.
+    pub(in crate::sema) call_hint: ir::InlineHint,
+    /// The arguments of the call being resolved that are evaluated once it is chosen
+    /// (`calls/order.rs`).
+    pub(in crate::sema) postponed_args: Vec<usize>,
+    /// The removal flags of the loops being lowered that a `remove` reads.
+    pub(in crate::sema) removes: Vec<ir::Val>,
     pub(crate) lifetimes: Option<Box<crate::ide::lifetimes::LifetimeRecording>>,
     pub(crate) lifetime_nonuses: [Option<Span>; 2],
     pub(crate) lifetime_comparing: bool,
@@ -295,6 +255,11 @@ pub struct FnCtx {
     /// Lexical owner of checked compile-time expressions outside a procedure body.
     pub expression_scope: Option<ScopeId>,
     pub(in crate::sema) expression_code: Option<usize>,
+    /// While a `` `defer `` of a macro runs after the macro: the macro, whose body it is part of.
+    pub(in crate::sema) deferred_macro: Option<ProcId>,
+    /// While a deferred statement is checked: how many macro expansions it started inside. A
+    /// `return` that leaves it, from that level or above, is refused.
+    pub(in crate::sema) deferred_level: Option<usize>,
     pub runtime_storage_constants: Vec<i64>,
     /// The stack copies lowering made to give a constant an address (`Compiler::spill_temporary`),
     /// with the expression each holds: their addresses must not leave the procedure
@@ -308,6 +273,9 @@ pub struct FnCtx {
     /// (`take_context_param`): a body that never reads or replaces it needs no slot.
     entry_context: Option<Val>,
     pub return_types: Vec<TypeId>,
+    /// Set while a block lambda's body is checked to find its result type: the type of the
+    /// first value it returns.
+    pub(super) inferred_return: Option<Option<TypeId>>,
     /// Out-pointers for aggregate results, by result index.
     pub return_outs: Vec<Option<Val>>,
     /// Named result slots (`-> (x: int)`), by result index.
@@ -343,6 +311,9 @@ pub struct FnCtx {
     pub pending_for_body: Option<ForBody>,
     /// The procedure the last resolved call chose, for the type of its callee expression.
     pub(crate) last_called: Option<ProcId>,
+    /// An expression (by address) that is used twice and runs once: what checking it the first
+    /// time gave, for the second use (the `ifx` without `then`).
+    pub(in crate::sema) reused: Option<(usize, Option<Operand>)>,
     /// Checking only for the type of an expression (`type_of`, `size_of`): no code is kept, so
     /// names that only exist as types, such as the fields of a struct being laid out, resolve.
     pub type_only: bool,
@@ -372,6 +343,9 @@ pub struct MacroFrame {
     pub caller_scope: ScopeId,
     pub exit_block: ir::BlockId,
     pub result_slots: Vec<(TypeId, Val)>,
+    /// The result's name and the local that holds it, for the results the header names: a
+    /// procedure's named results. `return` values go to `result_slots`, not here.
+    pub named_results: Vec<Option<(Sym, Val)>>,
     pub defer_depth: CleanupMark,
     pub caller_cleanup_serial: usize,
     pub loop_depth: usize,
@@ -383,6 +357,10 @@ pub struct MacroFrame {
     pub proc: ProcId,
     /// The macro's body.
     pub body: Span,
+    /// The scope of the statements of the macro's body.
+    pub body_scope: ScopeId,
+    /// The call being expanded.
+    pub call: Span,
 }
 
 #[derive(Clone)]
@@ -590,12 +568,15 @@ impl FnCtx {
             proc: None,
             expression_scope: None,
             expression_code: None,
+            deferred_macro: None,
+            deferred_level: None,
             runtime_storage_constants: Vec::new(),
             temporaries: Vec::new(),
             context: None,
             context_slot: None,
             entry_context: None,
             return_types: Vec::new(),
+            inferred_return: None,
             return_outs: Vec::new(),
             named_results: Vec::new(),
             defers: Vec::new(),
@@ -611,6 +592,10 @@ impl FnCtx {
             insert_replacements: Vec::new(),
             pending_for_body: None,
             last_called: None,
+            reused: None,
+            call_hint: ir::InlineHint::Default,
+            postponed_args: Vec::new(),
+            removes: Vec::new(),
             type_only: false,
             backtick_scope: None,
             hoisted_consts: HashSet::default(),
@@ -790,7 +775,13 @@ impl Compiler {
                 ty,
                 addr,
             } => {
-                let value = self.ir_ty(ty).map_or(addr, |t| f.b.load(t, addr));
+                let value = match self.ir_ty(ty) {
+                    Some(t) => f.b.load(t, addr),
+                    // Code that gets a value's address reads it as aligned, so an under-aligned
+                    // member is handed on as a copy.
+                    None if f.b.is_under_aligned(addr) => self.aligned_copy(f, ty, addr, span)?,
+                    None => addr,
+                };
 
                 if !f.type_only
                     && let Some(record) = &mut f.lifetimes
@@ -1044,7 +1035,12 @@ impl Compiler {
 
                 Ok(address)
             }
-            Value::Code(c) => Ok(f.b.iconst(Ty::Ptr, c.0 as u64)),
+            Value::Code(c) => {
+                // The number is this compile's: the body cannot be kept for another.
+                self.effects_taint();
+
+                Ok(f.b.iconst(Ty::Ptr, c.0 as u64))
+            }
             Value::Scope(_) => scope_at_runtime(span),
             Value::Void => crate::sema::err_help(
                 Code::ExpressionNoValue,

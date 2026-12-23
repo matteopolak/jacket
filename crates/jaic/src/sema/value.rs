@@ -135,7 +135,20 @@ impl Value {
 
     /// Returns whether this is a float that must stay `float64` (see the second field of `Value::Float`).
     pub fn requires_float64(&self) -> bool {
-        matches!(self, Value::Float(_, precision) if precision.requires_float64)
+        matches!(self, Value::Float(_, precision) if *precision == crate::lexer::FloatLiteralPrecision::Float64)
+    }
+
+    /// Whether the constant holds as a condition, as the same value would at run time. `None` for a
+    /// kind a condition cannot read, or whose truth is not in the value alone.
+    pub fn truth(&self) -> Option<bool> {
+        match self {
+            Value::Bool(b) => Some(*b),
+            Value::Int(i) => Some(*i != 0),
+            Value::Float(x, _) => Some(*x != 0.0),
+            Value::String(s) => Some(!s.is_empty()),
+            Value::Null => Some(false),
+            _ => None,
+        }
     }
 
     /// Returns the integer, or a bool as 0 or 1. Any other kind gives `None`.

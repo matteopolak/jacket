@@ -128,24 +128,23 @@ impl Compiler {
                 );
             }
             LayoutState::Pending => {
-                if let Some((epoch, error)) = self.ty.layout_failures.get(&s)
-                    && *epoch == self.layout_failure_epoch(s)
-                {
-                    return Err(error.clone());
+                if let Some(error) = self.layout_failure(s) {
+                    return Err(Box::new(error.clone()));
                 }
             }
         }
 
         self.ty.types.struct_info_mut(s).layout = LayoutState::InProgress;
-        let frame = self.ed.enter(Owner::Layout(s));
+        let frame = self.ide_enter(Owner::Layout(s));
 
         crate::stats::STRUCT_LAYOUTS.bump();
         let result = self.layout_struct_inner(s);
 
-        self.ed.leave(frame);
+        self.ide_leave(frame);
 
         if let Err(error) = &result {
             crate::stats::STRUCT_LAYOUT_FAILURES.bump();
+            self.ed.failed(Owner::Layout(s), error);
             self.ty.types.struct_info_mut(s).layout = LayoutState::Pending;
 
             // A name or module member nothing declares yet fails again until a declaration appears; any other
@@ -166,6 +165,13 @@ impl Compiler {
         }
 
         result
+    }
+
+    /// Why the layout of struct `s` failed, if nothing that could change that has happened since.
+    pub(in crate::sema) fn layout_failure(&self, s: StructId) -> Option<&Diagnostic> {
+        let (epoch, error) = self.ty.layout_failures.get(&s)?;
+
+        (*epoch == self.layout_failure_epoch(s)).then_some(error)
     }
 
     /// The members of struct `s`, collected without laying out its storage if nothing has yet.
@@ -190,8 +196,10 @@ impl Compiler {
         };
 
         self.ty.members_collecting.insert(s);
+        let frame = self.ide_enter(Owner::Layout(s));
         let items = self.struct_field_items(&src);
 
+        self.ide_leave(frame);
         self.ty.members_collecting.remove(&s);
         let items = items?;
         let members = Arc::new(StructMembers::of(&items));
@@ -215,6 +223,10 @@ impl Compiler {
     /// The members of a struct in declaration order: its fields, aliases and layout directives,
     /// with the field declarations of `using` members resolved.
     fn struct_field_items(&mut self, src: &StructSource) -> Result<Vec<FieldItem>> {
+        self.at_instance_depth_of(src.scope, |c| c.collect_field_items(src))
+    }
+
+    fn collect_field_items(&mut self, src: &StructSource) -> Result<Vec<FieldItem>> {
         let mut items = Vec::new();
 
         self.ty.field_types.remove(&src.scope);
@@ -338,6 +350,9 @@ impl Compiler {
             .get(&s)
             .cloned()
             .expect("struct without source");
+
+        self.check_struct_nesting(src.scope, src.lit.span)?;
+
         let items = self.take_field_items(s, &src)?;
         let is_union = src.lit.kind == ast::StructKind::Union && src.lit.tag.is_none();
         let no_padding = src.lit.flags.has(ast::StructBits::NO_PADDING);
@@ -474,7 +489,7 @@ impl Compiler {
                             cursor
                         })),
                         addend: 0,
-                        align: if field.overlay || no_padding || is_union {
+                        align: if field.overlay || is_union {
                             1
                         } else {
                             field.align
@@ -570,9 +585,7 @@ impl Compiler {
         }
 
         if let Some(a) = &src.lit.flags.align {
-            let a = self.eval_align(src.scope, a)?;
-
-            align = align.max(a);
+            align = self.struct_align(src.scope, a, align, no_padding.then_some(end))?;
         }
 
         let size = if no_padding {
@@ -590,6 +603,7 @@ impl Compiler {
         }
 
         self.check_using_clashes(&fields, &filters)?;
+        let under_aligned_members = self.any_under_aligned(&fields, (align, size), src.lit.span)?;
         let info = self.ty.types.struct_info_mut(s);
 
         info.fields = fields.into();
@@ -604,8 +618,10 @@ impl Compiler {
 
         info.size = size;
         info.align = align;
+        info.under_aligned_members = under_aligned_members;
         info.layout = LayoutState::Done;
         self.pr.layouts_done += 1;
+        self.note_struct_laid_out(s);
         let source = self.ty.struct_asts.get_mut(&s).unwrap();
 
         source.inits = inits;
@@ -636,7 +652,7 @@ impl Compiler {
 
         for &name in rest {
             let Some((steps, member_ty, _)) =
-                self.find_promoted_member(vec![(ty, 0, name)], span, &mut vec![owner])?
+                self.find_promoted_member(vec![(ty, 0, name)], None, span, &mut vec![owner])?
             else {
                 return err_help(
                     Code::StructNoFieldNamed,
@@ -682,9 +698,12 @@ impl Compiler {
                 continue;
             };
 
-            if let Some((steps, ty, _)) =
-                self.find_promoted_member(vec![(field.ty, 0, target)], span, &mut vec![owner])?
-            {
+            if let Some((steps, ty, _)) = self.find_promoted_member(
+                vec![(field.ty, 0, target)],
+                None,
+                span,
+                &mut vec![owner],
+            )? {
                 let relative = Self::anchor_offset(0, &steps, name, span)?;
                 let note = AnchorNote::Member {
                     owner: field.ty,
@@ -721,6 +740,7 @@ impl Compiler {
                             ))
                         })?;
                 }
+                PathStep::UnderAligned => {}
                 PathStep::Deref => {
                     return err_help(
                         Code::StructBehindUsingPointer,
@@ -847,6 +867,42 @@ impl Compiler {
 
         out.extend(names);
         true
+    }
+
+    /// The alignment `#align` gives a whole struct: a power of two that is at least `natural`,
+    /// the alignment its members need. `unpadded` is the size of a `#no_padding` struct, which
+    /// is not rounded up and so has to be a multiple of it already.
+    fn struct_align(
+        &mut self,
+        scope: ScopeId,
+        expr: &ast::Expr,
+        natural: u64,
+        unpadded: Option<u64>,
+    ) -> Result<u64> {
+        let n = self.eval_align(scope, expr)?;
+        let refuse = |message| err(Code::StructAlignmentOutRange, expr.span, message);
+
+        if !n.is_power_of_two() {
+            return refuse(format!(
+                "a struct's alignment must be a power of two, not {n}"
+            ));
+        }
+
+        if n < natural {
+            return refuse(format!(
+                "`#align {n}` is below the {natural} the struct's members need; `#align` only raises it"
+            ));
+        }
+
+        if let Some(size) = unpadded
+            && size % n != 0
+        {
+            return refuse(format!(
+                "`#no_padding` leaves the size at {size}, which `#align {n}` would have to round up"
+            ));
+        }
+
+        Ok(n)
     }
 
     /// An `#align N` value. Generated bindings use odd values (`#align 9`), so only the range is

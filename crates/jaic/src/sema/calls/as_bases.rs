@@ -44,6 +44,7 @@ impl Compiler {
             .ty
             .struct_asts
             .get(&s)
+            .filter(|src| src.using_constants)
             .map(|src| (src.lit.clone(), src.scope))
         else {
             return Vec::new();

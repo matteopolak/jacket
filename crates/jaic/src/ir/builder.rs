@@ -38,6 +38,13 @@ pub struct Builder {
     last_store: Option<(BlockId, Val, Ty, Val)>,
     /// Whether a load may be answered with the last stored value.
     forward_loads: bool,
+    /// Addresses the layout places below the alignment of what is stored there, and those derived
+    /// from them: loads and stores through one copy its bytes.
+    under_aligned: crate::fxhash::HashSet<Val>,
+    /// Values read early from a variable, with the variable's address (see [`Self::mark_read`]).
+    read_from: crate::fxhash::HashMap<Val, Val>,
+    /// The target's pointer size, which such a copy needs. Set with the first such address.
+    ptr_bytes: u64,
 }
 
 /// Constants remembered per block: a lookup scans them, so a block that defines more forgets
@@ -123,7 +130,7 @@ impl Builder {
         param_copies.clear();
         blocks.truncate(1);
 
-        let mut insts = blocks.pop().map(|b| b.insts).unwrap_or_default();
+        let mut insts = blocks.pop().map_or_default(|b| b.insts);
 
         insts.clear();
         blocks.push(Block::new(insts, Term::Unreachable));
@@ -171,6 +178,9 @@ impl Builder {
             const_block: BlockId(0),
             last_store: None,
             forward_loads: true,
+            under_aligned: crate::fxhash::HashSet::default(),
+            read_from: crate::fxhash::HashMap::default(),
+            ptr_bytes: 0,
         }
     }
 
@@ -331,6 +341,32 @@ impl Builder {
         addr
     }
 
+    /// Makes `addr`, already used by instructions `block` dominates, the address of a new byte
+    /// slot, and has `block` clear it before anything else runs. For a flag that is found to be
+    /// needed only after the code that reads it has been emitted.
+    pub fn clear_flag_on_entry(&mut self, block: BlockId, addr: Val) {
+        let slot = self.slot(1, 1);
+        let zero = self.new_val(Ty::I8);
+        let insts = [
+            Inst::SlotAddr {
+                dst: addr,
+                slot,
+            },
+            Inst::IConst {
+                dst: zero,
+                ty: Ty::I8,
+                value: 0,
+            },
+            Inst::Store {
+                ty: Ty::I8,
+                addr,
+                value: zero,
+            },
+        ];
+
+        self.func.blocks[block.0 as usize].insts.splice(0..0, insts);
+    }
+
     /// Where the next instruction goes, for [`Builder::insts_since`].
     pub fn mark(&self) -> Mark {
         Mark {
@@ -413,8 +449,12 @@ impl Builder {
             | Inst::Zero {
                 ..
             }
+            | Inst::Vector {
+                ..
+            }
             | Inst::Call(_)
-            | Inst::Intrinsic(_) => self.last_store = None,
+            | Inst::Intrinsic(_)
+            | Inst::Asm(_) => self.last_store = None,
         }
 
         let insts = &mut self.func.blocks[self.current.0 as usize].insts;
@@ -618,6 +658,14 @@ impl Builder {
     /// Defines the `ty` value stored at `addr`: the value just stored there, when the store is
     /// the last thing in the block that wrote memory.
     pub fn load(&mut self, ty: Ty, addr: Val) -> Val {
+        if self.needs_byte_copy(ty, addr) {
+            let (copy, size) = self.aligned_scratch(ty);
+
+            self.copy(copy, addr, size);
+
+            return self.load(ty, copy);
+        }
+
         if self.forward_loads
             && let Some((block, at, stored, value)) = self.last_store
             && block == self.current
@@ -641,11 +689,58 @@ impl Builder {
 
     /// Stores `value`, of class `ty`, at `addr`.
     pub fn store(&mut self, ty: Ty, addr: Val, value: Val) {
+        if self.needs_byte_copy(ty, addr) {
+            let (copy, size) = self.aligned_scratch(ty);
+
+            self.store(ty, copy, value);
+            self.copy(addr, copy, size);
+
+            return;
+        }
+
         self.push(Inst::Store {
             ty,
             addr,
             value,
         });
+    }
+
+    /// Records that `value` is what the variable at `addr` held when it was read, so that
+    /// whatever asks for the variable itself (an `Any` of it) can still have it.
+    pub fn mark_read(&mut self, value: Val, addr: Val) {
+        self.read_from.insert(value, addr);
+    }
+
+    /// The variable [`Builder::mark_read`] says `value` was read from.
+    pub fn read_from(&self, value: Val) -> Option<Val> {
+        self.read_from.get(&value).copied()
+    }
+
+    /// Records that `addr` may not be aligned for what is stored there, on a target whose
+    /// pointers are `ptr_bytes` long.
+    pub fn mark_under_aligned(&mut self, addr: Val, ptr_bytes: u64) {
+        self.under_aligned.insert(addr);
+        self.ptr_bytes = ptr_bytes;
+    }
+
+    /// Whether `addr` was marked by [`Builder::mark_under_aligned`] or derived from such an address.
+    pub fn is_under_aligned(&self, addr: Val) -> bool {
+        !self.under_aligned.is_empty() && self.under_aligned.contains(&addr)
+    }
+
+    fn needs_byte_copy(&self, ty: Ty, addr: Val) -> bool {
+        ty != Ty::I8 && self.is_under_aligned(addr)
+    }
+
+    /// The address and size of a new, aligned slot for one `ty` value.
+    fn aligned_scratch(&mut self, ty: Ty) -> (Val, u64) {
+        let size = match ty {
+            Ty::Ptr => self.ptr_bytes,
+            other => other.numeric_size(),
+        };
+        let slot = self.slot(size, size);
+
+        (self.slot_addr(slot), size)
     }
 
     /// Defines `base + offset` with `offset` in bytes, without claiming the result is in bounds. [`Builder::ptr_offset`] takes a constant offset and can make that claim.
@@ -665,6 +760,10 @@ impl Builder {
 
         if let Some(bytes) = remaining {
             self.object_bytes.insert(dst, bytes);
+        }
+
+        if !self.under_aligned.is_empty() && self.under_aligned.contains(&base) {
+            self.under_aligned.insert(dst);
         }
 
         dst
@@ -727,6 +826,17 @@ impl Builder {
 
     /// Emits a call and returns one new value per class in `returns`, in order.
     pub fn call(&mut self, callee: Callee, args: Vec<Val>, returns: &[Ty]) -> Vals {
+        self.call_hinted(callee, args, returns, InlineHint::Default)
+    }
+
+    /// [`Self::call`] with what the call site says about inlining.
+    pub fn call_hinted(
+        &mut self,
+        callee: Callee,
+        args: Vec<Val>,
+        returns: &[Ty],
+        hint: InlineHint,
+    ) -> Vals {
         let first = self.func.vals.len() as u32;
         let results = returns.iter().map(|&t| self.new_val(t)).collect();
 
@@ -734,6 +844,7 @@ impl Builder {
             results,
             callee,
             args,
+            hint,
         })));
         Vals(first..first + returns.len() as u32)
     }

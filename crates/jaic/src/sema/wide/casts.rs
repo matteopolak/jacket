@@ -267,6 +267,35 @@ impl Compiler {
         }))
     }
 
+    /// The typed float constant `value` of type `from` in the type it is computed in beside one of
+    /// type `other`, when `from` is `float16` and `other` a wider float; the same as for variables.
+    pub(in crate::sema) fn float16_beside(
+        &self,
+        (from, value): (TypeId, &Value),
+        other: TypeId,
+    ) -> Option<Operand> {
+        let wider = self.ty.types.repr(other);
+
+        if self.ty.types.repr(from) != TypeId::F16
+            || !matches!(wider, TypeId::F32 | TypeId::F64 | TypeId::F128)
+        {
+            return None;
+        }
+
+        let value = self.wide_fold_cast(
+            value,
+            (from, self.ty.wide(from)),
+            (other, self.ty.wide(other)),
+        )?;
+
+        Some(Operand::Const {
+            ty: other,
+            value,
+            untyped: false,
+            origin: Origin::Computed,
+        })
+    }
+
     /// Fold a cast of constant `value` from `from` to `to` when either is wide.
     fn wide_fold_cast(
         &self,
@@ -377,7 +406,11 @@ impl Compiler {
         to: TypeId,
     ) -> Option<Conversion> {
         let (from_wide, to_wide) = (self.ty.wide(from), self.ty.wide(to));
-        let int_info = self.ty.types.int_info(from);
+        // An enum is not an integer without a cast, unless it is `#specified` loose.
+        let int_info = self.ty.types.int_info(from).filter(|_| {
+            !matches!(self.ty.types.kind(from), TypeKind::Enum(_))
+                || self.ty.types.is_loose_enum(from)
+        });
 
         match (from_wide, to_wide) {
             (Some(a), Some(b)) if a == b && self.ty.types.repr(from) == self.ty.types.repr(to) => {

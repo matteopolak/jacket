@@ -4,10 +4,14 @@ use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
 use crate::few::Few;
 use crate::ide::Recorder;
+use crate::sema::code_export::Expression;
 use crate::sema::err_help;
+use crate::sema::expr::EXPR_POLL_INTERVAL;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::value::Aggregate;
-use crate::sema::{Arc, Compiler, Result, ScopeId, Span, Sym, TypeId, Value, ast, err, ir, procs};
+use crate::sema::{
+    Arc, Compiler, Diagnostic, Result, ScopeId, Span, Sym, TypeId, Value, ast, err, ir, procs,
+};
 use crate::types::{ArrayKind, TypeKind};
 
 impl Compiler {
@@ -142,7 +146,23 @@ impl Compiler {
         let (targeted, args): (Vec<&ast::Arg>, Vec<&ast::Arg>) =
             args.iter().partition(|a| a.target.is_some());
 
+        let mut named = None;
+
         for (k, arg) in args.iter().enumerate() {
+            if let Some(name) = &arg.name {
+                named = named.or(Some(name));
+            } else if let Some(name) = named {
+                return Err(Box::new(
+                    Diagnostic::new(
+                        Code::StructValueAfterName,
+                        arg.value.span,
+                        "a value with no name follows a named one in a struct literal",
+                    )
+                    .with_note(name.span, "the first named value is here")
+                    .with_help("name this value too, as in `member = value`"),
+                ));
+            }
+
             let (path, mty) = if let Some(n) = arg.name {
                 // The type a field name here belongs to, for completing it.
                 self.ed.inferred(n.span, ty);
@@ -163,7 +183,13 @@ impl Compiler {
                 };
 
                 positional += 1;
-                (Few::one(PathStep::Offset(off)), mty)
+                let mut path = Few::one(PathStep::Offset(off));
+
+                if self.under_aligned(ty, off, mty, arg.value.span)? {
+                    path.push(PathStep::UnderAligned);
+                }
+
+                (path, mty)
             };
             let op = self.check_expr(f, scope, &arg.value, Some(mty))?;
             let op = self.convert(f, op, mty, &arg.value)?;
@@ -182,7 +208,9 @@ impl Compiler {
             let mut covered: Vec<(u64, u64)> = Vec::new();
 
             for (path, mty, _, vspan) in &values {
-                let [PathStep::Offset(start)] = path.as_slice() else {
+                let ([PathStep::Offset(start)] | [PathStep::Offset(start), PathStep::UnderAligned]) =
+                    path.as_slice()
+                else {
                     continue;
                 };
                 let end = *start + self.size_of(*mty, *vspan)?;
@@ -225,7 +253,7 @@ impl Compiler {
         }
 
         let all_const = values.iter().all(|(path, _, op, _)| {
-            path.iter().all(|s| matches!(s, PathStep::Offset(_)))
+            path.iter().all(|s| !matches!(s, PathStep::Deref))
                 && (op.is_const() || matches!(op, Operand::Procs(p) if p.len() == 1))
         });
 
@@ -272,7 +300,8 @@ impl Compiler {
 
             if !f.type_only
                 && let Some(record) = &mut f.lifetimes
-                && let [PathStep::Offset(offset)] = path.as_slice()
+                && let [PathStep::Offset(offset)]
+                | [PathStep::Offset(offset), PathStep::UnderAligned] = path.as_slice()
                 && let Some((Some(name), ..)) = members
                     .iter()
                     .find(|(_, member_ty, off)| member_ty == &mty && off == offset)
@@ -423,8 +452,27 @@ impl Compiler {
                 _ => None,
             },
         };
+
+        if let Some(elem) = elem_ty
+            && let Some(agg) = self.literal_int_table(f, elem, elems, span)?
+        {
+            let ty = self.array_literal_type(elem, elems.len() as u64, ty_expr, expected);
+
+            return Ok(Operand::Const {
+                ty,
+                value: Value::Bytes(Arc::new(agg)),
+                untyped: false,
+                origin: Origin::Computed,
+            });
+        }
+
         let mut ops = Vec::new();
         let mut elem_ty = elem_ty;
+        // With no element type written, the constants `#run` computed and the literals before
+        // any typed element take one type together (`join_untyped`), so these are converted
+        // once all of them are seen.
+        let mut constants: Option<Operand> = None;
+        let mut pending = Vec::new();
 
         for e in elems {
             let op = match self.quoted_code_element(scope, e, elem_ty) {
@@ -432,7 +480,18 @@ impl Compiler {
                 None => self.check_expr(f, scope, e, elem_ty)?,
             };
 
+            let number = matches!(
+                op,
+                Operand::Const {
+                    value: Value::Int(_),
+                    untyped: true,
+                    ..
+                }
+            );
+
             if elem_ty.is_none() {
+                constants = number.then(|| op.clone());
+
                 let settled = self.settle_untyped(op.clone(), None);
 
                 elem_ty = Some(match &settled {
@@ -441,9 +500,45 @@ impl Compiler {
                 });
             }
 
+            if let Some(seen) = &constants
+                && number
+            {
+                if let Some(joined) = self.ty.join_untyped(seen, &op) {
+                    constants = Some(Operand::Const {
+                        ty: joined,
+                        value: seen.const_value().unwrap(),
+                        untyped: true,
+                        origin: Origin::Run,
+                    });
+                    elem_ty = Some(joined);
+                }
+
+                // A constant emits no code, so it can be converted later.
+                pending.push((ops.len(), e));
+                ops.push((op, e.span));
+
+                continue;
+            }
+
+            constants = None;
+
             let op = self.convert(f, op, elem_ty.unwrap(), e)?;
 
             ops.push((op, e.span));
+        }
+
+        // The joined type holds every one of them, whichever came first (`.[1, 300, N]` with a
+        // `u8` `N` that `#run` computed).
+        for &(i, _) in &pending {
+            if let Some(Value::Int(value)) = ops[i].0.const_value()
+                && let Some(ty) = elem_ty
+            {
+                elem_ty = Some(self.ty.wide_enough(ty, value));
+            }
+        }
+
+        for (i, e) in pending {
+            ops[i].0 = self.convert(f, ops[i].0.clone(), elem_ty.unwrap(), e)?;
         }
 
         let Some(elem) = elem_ty else {
@@ -455,17 +550,7 @@ impl Compiler {
             );
         };
         let n = ops.len() as u64;
-        let mut ty = self.ty.types.array(elem, ArrayKind::Fixed(n));
-
-        // `g: Grid3i = .[1, 4, 9]`: a literal takes a `#type,distinct` variant of its own type.
-        if ty_expr.is_none()
-            && let Some(e) = expected
-            && matches!(self.ty.types.kind(e), TypeKind::Distinct(_))
-            && self.ty.types.repr(e) == ty
-        {
-            ty = e;
-        }
-
+        let ty = self.array_literal_type(elem, n, ty_expr, expected);
         let esize = self.size_of(elem, span)?;
 
         if ops
@@ -480,7 +565,7 @@ impl Compiler {
                     other => other.const_value().unwrap(),
                 };
 
-                self.write_value(&mut agg, i as u64 * esize, &value, elem, *vspan)?;
+                self.write_first_value(&mut agg, i as u64 * esize, &value, elem, *vspan)?;
             }
 
             return Ok(Operand::Const {
@@ -507,10 +592,116 @@ impl Compiler {
         })
     }
 
+    /// The type of a literal of `n` elements of type `elem`.
+    fn array_literal_type(
+        &mut self,
+        elem: TypeId,
+        n: u64,
+        ty_expr: Option<&ast::Expr>,
+        expected: Option<TypeId>,
+    ) -> TypeId {
+        let ty = self.ty.types.array(elem, ArrayKind::Fixed(n));
+
+        // `g: Grid3i = .[1, 4, 9]`: a literal takes a `#type,distinct` variant of its own type.
+        match expected {
+            Some(e)
+                if ty_expr.is_none()
+                    && matches!(self.ty.types.kind(e), TypeKind::Distinct(_))
+                    && self.ty.types.repr(e) == ty =>
+            {
+                e
+            }
+            _ => ty,
+        }
+    }
+
+    /// A table of integer literals, `u16.[0, 1, ...]`, that all fit the element type, written
+    /// as bytes. Checking each as an expression costs far more than the table does, and finds
+    /// nothing here: no error, no warning, and no fact anything asks for. `None` leaves the
+    /// table to that check, as when an element is anything else, or an editor or typed code
+    /// wants each element.
+    fn literal_int_table(
+        &mut self,
+        f: &FnCtx,
+        elem: TypeId,
+        elems: &[ast::Expr],
+        span: Span,
+    ) -> Result<Option<Aggregate>> {
+        let TypeKind::Int {
+            bits: bits @ ..=64,
+            signed,
+        } = *self.ty.types.kind(elem)
+        else {
+            return Ok(None);
+        };
+        let at = Expression {
+            code: f.expression_code,
+            proc: f.proc,
+            scope: f.expression_scope,
+            type_only: f.type_only,
+        };
+
+        if self.ed.is_live() || self.expression_types_wanted(at) {
+            return Ok(None);
+        }
+
+        let (min, max) = if signed {
+            (-1i128 << (bits - 1), (1i128 << (bits - 1)) - 1)
+        } else {
+            (0, (1i128 << bits) - 1)
+        };
+        let size = usize::from(bits / 8);
+        let count = elems.len() as u64;
+        let mut table = Aggregate::zeroed((size as u64).saturating_mul(count), span)?;
+
+        for (chunk, images) in elems.chunks(usize::from(EXPR_POLL_INTERVAL)).zip(
+            table
+                .bytes
+                .chunks_mut(size * usize::from(EXPR_POLL_INTERVAL)),
+        ) {
+            self.check_not_stopped(chunk[0].span)?;
+
+            for (element, image) in chunk.iter().zip(images.chunks_mut(size)) {
+                let Some(value) = int_literal(element).filter(|v| (min..=max).contains(v)) else {
+                    return Ok(None);
+                };
+
+                self.options.layout.write_uint(image, value as u64);
+            }
+        }
+
+        crate::stats::LITERAL_TABLE_ELEMENTS.add(count);
+        Ok(Some(table))
+    }
+
     // Constant images
 
-    /// Write a constant `value` of type `ty` into `agg` at `offset`.
+    /// Write a constant `value` of type `ty` into `agg` at `offset`, over what is there.
     pub fn write_value(
+        &mut self,
+        agg: &mut Aggregate,
+        offset: u64,
+        value: &Value,
+        ty: TypeId,
+        span: Span,
+    ) -> Result<()> {
+        // Overwriting (a literal field over the struct's default): drop the old pointers and
+        // bytes there. A pointer is written as a relocation, which adds the bytes under it, so a
+        // default left there (another union member's) would offset the pointer.
+        if !matches!(value, Value::Void) {
+            let size = self.size_of(ty, span)?;
+
+            drop_pointers(agg, offset, size);
+            agg.bytes[offset as usize..][..size as usize].fill(0);
+        }
+
+        self.write_first_value(agg, offset, value, ty, span)
+    }
+
+    /// [`Self::write_value`] into bytes of `agg` nothing was written to yet. It does not look for
+    /// pointers to drop, which takes a step for each one `agg` holds: a table of `n` elements
+    /// is filled in `n` steps, not `n * n`.
+    pub fn write_first_value(
         &mut self,
         agg: &mut Aggregate,
         offset: u64,
@@ -522,19 +713,10 @@ impl Compiler {
         let o = offset as usize;
         let r = self.ty.types.repr(ty);
 
-        // Overwriting (a literal field over the struct's default): drop the old pointers and
-        // bytes there. A pointer is written as a relocation, which adds the bytes under it, so a
-        // default left there (another union member's) would offset the pointer.
-        if !matches!(value, Value::Void) {
-            agg.relocs
-                .retain(|reloc| reloc.offset < offset || reloc.offset >= offset + size);
-            agg.bytes[o..o + size as usize].fill(0);
-        }
-
         match value {
             Value::Int(i) => {
                 if self.ty.types.is_float(r) {
-                    return self.write_value(agg, offset, &Value::float(*i as f64), ty, span);
+                    return self.write_first_value(agg, offset, &Value::float(*i as f64), ty, span);
                 }
 
                 let n = size.min(8) as usize;
@@ -605,15 +787,31 @@ impl Compiler {
                     addend: 0,
                 });
             }
-            Value::Bytes(inner) => write_agg(agg, offset, inner),
-            Value::Code(c) => self
-                .options
-                .layout
-                .write_ptr(&mut agg.bytes[o..], c.0 as u64),
+            Value::Bytes(inner) => write_first_agg(agg, offset, inner),
+            Value::Code(c) => {
+                // The number is this compile's: the body cannot be kept for another.
+                self.effects_taint();
+                self.options
+                    .layout
+                    .write_ptr(&mut agg.bytes[o..], c.0 as u64);
+            }
             Value::Scope(_) => return crate::sema::lower::scope_at_runtime(span),
         }
 
         Ok(())
+    }
+}
+
+/// The value of `element` when it is an integer literal, or one negated.
+fn int_literal(element: &ast::Expr) -> Option<i128> {
+    let literal = |e: &ast::Expr| match &e.kind {
+        E::Int(v, _) => i128::try_from(v.get()).ok(),
+        _ => None,
+    };
+
+    match &element.kind {
+        E::Unary(ast::UnOp::Neg, inner) => literal(inner).map(|v| -v),
+        _ => literal(element),
     }
 }
 
@@ -630,13 +828,24 @@ pub(super) fn image_of(
     Ok(slot.as_mut().unwrap())
 }
 
-/// Copy a nested aggregate image into `agg` at `offset`.
+/// Drop the pointers in the `size` bytes of `agg` at `offset`.
+fn drop_pointers(agg: &mut Aggregate, offset: u64, size: u64) {
+    agg.relocs
+        .retain(|r| r.offset < offset || r.offset >= offset + size);
+}
+
+/// Copy a nested aggregate image into `agg` at `offset`, over what is there.
 pub(crate) fn write_agg(agg: &mut Aggregate, offset: u64, inner: &Aggregate) {
+    drop_pointers(agg, offset, inner.bytes.len() as u64);
+    write_first_agg(agg, offset, inner);
+}
+
+/// [`write_agg`] into bytes of `agg` nothing was written to yet: it does not look for pointers to
+/// drop.
+pub(crate) fn write_first_agg(agg: &mut Aggregate, offset: u64, inner: &Aggregate) {
     let o = offset as usize;
 
     agg.bytes[o..o + inner.bytes.len()].copy_from_slice(&inner.bytes);
-    agg.relocs
-        .retain(|r| r.offset < offset || r.offset >= offset + inner.bytes.len() as u64);
 
     for r in &inner.relocs {
         agg.relocs.push(ir::Reloc {

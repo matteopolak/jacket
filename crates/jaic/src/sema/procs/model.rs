@@ -50,7 +50,15 @@ pub struct Signature {
 
 /// C ellipses consume the trailing ABI arguments. Baked parameters do not
 /// participate in that ABI, unlike ordinary runtime parameters.
-pub(in crate::sema) fn validate_c_variadic_header(header: &ast::ProcHeader) -> Result<()> {
+pub(in crate::sema) fn validate_variadic_header(header: &ast::ProcHeader) -> Result<()> {
+    if let Some(second) = header.params.iter().filter(|p| p.variadic).nth(1) {
+        return err(
+            Code::ProcSecondVariadicParameter,
+            second.span,
+            "a procedure has one variadic parameter at most",
+        );
+    }
+
     if !header.uses_c_abi() {
         return Ok(());
     }
@@ -81,6 +89,9 @@ pub struct ProcInfo {
     /// Parameter types were checked for bare polymorphic structs (implicit polymorphism).
     pub poly_checked: bool,
     pub is_macro: bool,
+    /// How many `#insert`s produced the procedure, one inside another; its body continues the
+    /// count.
+    pub code_insert_depth: u32,
     /// `None` until the signature is resolved.
     pub sig: Option<Arc<Signature>>,
     /// Set while the signature is being resolved, so that a signature that depends on itself is reported instead of recursing.
@@ -134,6 +145,7 @@ impl ProcInfo {
             is_poly: false,
             poly_checked: true,
             is_macro: false,
+            code_insert_depth: 0,
             sig: None,
             sig_resolving: false,
             target: None,

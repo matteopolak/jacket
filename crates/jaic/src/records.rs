@@ -12,7 +12,7 @@
 //! Record ids are global to a top-level compilation, start at 1, and 0 means
 //! null. Records live until the compilation ends, so a record id (and the
 //! struct the metaprogram built from it) keeps its identity across messages.
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::hash::BuildHasherDefault;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
@@ -113,18 +113,24 @@ static NAMES: RwLock<Names> = RwLock::new(Names {
     by_text: HashMap::with_hasher(BuildHasherDefault::new()),
 });
 
-/// What this thread has seen of `NAMES`, so that after warm-up no lookup takes the lock:
-/// literals by address (a pointer hash, not a string hash), names by text, and a copy of the
-/// spellings for `as_str`.
+/// What this thread has seen of `NAMES`, so that after warm-up no lookup takes the lock: names by
+/// text, and a copy of the spellings for `as_str`.
 #[derive(Default)]
 struct Seen {
-    by_address: HashMap<(usize, usize), Name>,
     by_text: HashMap<&'static str, Name>,
     list: Vec<&'static str>,
 }
 
+/// How many literals [`Name::of`] remembers, one per place. The compiler has a few hundred.
+const LITERALS: usize = 1024;
+
+/// A literal by its address and length, and its name. No literal is at address 0.
+type Literal = (usize, usize, Name);
+
 thread_local! {
     static SEEN: RefCell<Seen> = RefCell::default();
+    static BY_ADDRESS: [Cell<Literal>; LITERALS] =
+        const { [const { Cell::new((0, 0, Name(0))) }; LITERALS] };
 }
 
 fn names() -> std::sync::RwLockReadGuard<'static, Names> {
@@ -133,16 +139,29 @@ fn names() -> std::sync::RwLockReadGuard<'static, Names> {
 
 impl Name {
     /// The name `name`, interned on first use.
+    #[inline]
     pub fn of(name: &'static str) -> Name {
-        let key = (name.as_ptr() as usize, name.len());
+        let (at, len) = (name.as_ptr().addr(), name.len());
 
-        if let Some(id) = SEEN.with_borrow(|seen| seen.by_address.get(&key).copied()) {
-            return id;
-        }
+        BY_ADDRESS.with(|places| {
+            // Literals lie one after another, so the low bits tell them apart.
+            let place = &places[(at ^ (at >> 10)) % LITERALS];
+            let (known_at, known_len, id) = place.get();
 
+            if known_at == at && known_len == len {
+                return id;
+            }
+
+            Name::first_of(name, place)
+        })
+    }
+
+    /// `Name::of` for a literal that is not at its `place`.
+    #[cold]
+    fn first_of(name: &'static str, place: &Cell<Literal>) -> Name {
         let id = Name::find(name).unwrap_or_else(|| Name::add(name));
 
-        SEEN.with_borrow_mut(|seen| seen.by_address.insert(key, id));
+        place.set((name.as_ptr().addr(), name.len(), id));
         id
     }
 
@@ -159,14 +178,15 @@ impl Name {
 
         let (&text, &id) = names().by_text.get_key_value(name)?;
 
-        SEEN.with_borrow_mut(|seen| seen.by_text.insert(text, id));
+        crate::placement::long_lived(|| SEEN.with_borrow_mut(|seen| seen.by_text.insert(text, id)));
         Some(id)
     }
 
     /// The name `name`, interned on first use: for names that are not literals, from a
     /// small set (a leaked copy is kept).
     pub fn intern(name: &str) -> Name {
-        Name::find(name).unwrap_or_else(|| Name::add(Box::leak(name.into())))
+        Name::find(name)
+            .unwrap_or_else(|| Name::add(crate::placement::long_lived(|| Box::leak(name.into()))))
     }
 
     fn add(name: &'static str) -> Name {
@@ -178,8 +198,10 @@ impl Name {
 
         let id = Name(u16::try_from(names.list.len()).expect("too many record field names"));
 
-        names.list.push(name);
-        names.by_text.insert(name, id);
+        crate::placement::long_lived(|| {
+            names.list.push(name);
+            names.by_text.insert(name, id);
+        });
         id
     }
 
@@ -192,7 +214,7 @@ impl Name {
                 let names = names();
                 let known = seen.list.len();
 
-                seen.list.extend_from_slice(&names.list[known..]);
+                crate::placement::long_lived(|| seen.list.extend_from_slice(&names.list[known..]));
             }
 
             seen.list[at]
@@ -203,23 +225,26 @@ impl Name {
     pub fn syntax(key: SyntaxKey) -> Name {
         static SYNTAX_NAMES: OnceLock<Vec<Name>> = OnceLock::new();
         SYNTAX_NAMES.get_or_init(|| {
-            SyntaxKey::ALL
-                .iter()
-                .map(|key| {
-                    let member = format!("{key:?}");
-                    let mut field = String::from("__syntax_");
+            // For the process: not made among the blocks of the compile that asks first.
+            crate::placement::long_lived(|| {
+                SyntaxKey::ALL
+                    .iter()
+                    .map(|key| {
+                        let member = format!("{key:?}");
+                        let mut field = String::from("__syntax_");
 
-                    for (at, c) in member.chars().enumerate() {
-                        if c.is_ascii_uppercase() && at > 0 {
-                            field.push('_');
+                        for (at, c) in member.chars().enumerate() {
+                            if c.is_ascii_uppercase() && at > 0 {
+                                field.push('_');
+                            }
+
+                            field.push(c.to_ascii_lowercase());
                         }
 
-                        field.push(c.to_ascii_lowercase());
-                    }
-
-                    Name::intern(&field)
-                })
-                .collect()
+                        Name::intern(&field)
+                    })
+                    .collect()
+            })
         })[key as usize]
     }
 }
@@ -335,6 +360,7 @@ record_tags! {
     CodePointerLiteralInfo = "Code_Pointer_Literal_Info",
     CodeProcedureBody = "Code_Procedure_Body",
     CodeProcedureCall = "Code_Procedure_Call",
+    CodeMakeVarargs = "Code_Make_Varargs",
     CodeProcedureHeader = "Code_Procedure_Header",
     CodePushContext = "Code_Push_Context",
     CodeReturn = "Code_Return",
@@ -419,6 +445,13 @@ impl Record {
     }
 
     fn push(&mut self, name: Name, kind: i64, value: i64) {
+        // A reader takes the first field of a name, so a second one is lost.
+        debug_assert!(
+            self.slots.iter().all(|slot| slot.name != name),
+            "a {} was given the field `{}` twice",
+            self.tag,
+            NAMES.read().unwrap().list[usize::from(name.0)]
+        );
         self.slots.push(Slot {
             name,
             kind: kind as u8,
@@ -431,8 +464,7 @@ impl Record {
         self.extra.len() as i64 - 1
     }
 
-    /// Adds an integer field. Setting the same name again adds a second field; use `set` to
-    /// replace.
+    /// Adds an integer field. A name is added once; use `set` to replace its value.
     pub fn int(&mut self, name: impl FieldKey, v: i64) -> &mut Self {
         self.push(name.name(), KIND_INT, v);
         self
@@ -537,6 +569,9 @@ pub const KIND_REF: i64 = 3;
 /// A field slot holding the index of a list.
 pub const KIND_LIST: i64 = 4;
 
+/// How many records one block of the table holds (56 KiB).
+const BLOCK: usize = 1024;
+
 /// Every record of one compilation, by id (1, 2, ...).
 ///
 /// Ids are dense and never reused: `stdlib/Compiler` builds each record's struct once and
@@ -546,8 +581,10 @@ pub const KIND_LIST: i64 = 4;
 /// a part that draws ids from the same counter, merged back by [`Records::give_back`].
 #[derive(Default)]
 pub struct Records {
-    /// Records by `id - 1 - first`. `None`: an id the other side of a lend gave out.
-    list: Vec<Option<Record>>,
+    /// Records by `id - 1 - first`, [`BLOCK`] to a block, so that a table of many thousands never
+    /// moves to grow. Every block but the last is full. `None`: an id the other side of a lend
+    /// gave out.
+    blocks: Vec<Vec<Option<Record>>>,
     /// Ids up to this belong to the records this part was lent from.
     first: usize,
     /// The last id given out, shared by all parts.
@@ -572,19 +609,48 @@ impl Records {
         id as i64
     }
 
+    /// Adds `record` with its own id as the field `name` and returns that id.
+    pub fn add_numbered(&mut self, mut record: Record, name: impl FieldKey) -> i64 {
+        record.int(name, self.last.load(Relaxed) as i64 + 1);
+        self.add(record)
+    }
+
+    /// Makes `record` the contents of `id`, which [`Records::reserve`] gave.
+    ///
+    /// # Panics
+    /// When there is no record `id` here.
+    pub fn fill(&mut self, id: i64, mut record: Record) {
+        record.fit();
+        *self.get_mut(id).expect("a reserved record") = record;
+    }
+
     fn put(&mut self, id: usize, record: Record) {
         let at = id - 1 - self.first;
 
-        if self.list.len() <= at {
-            // A quarter more at a time, where doubling leaves up to half the table unused for
-            // the rest of the compile.
-            let wanted = at + 1 - self.list.len();
+        let (block, place) = (at / BLOCK, at % BLOCK);
 
-            self.list.reserve_exact(wanted.max(self.list.len() / 4));
-            self.list.resize_with(at + 1, || None);
+        while self.blocks.len() <= block {
+            if let Some(last) = self.blocks.last_mut() {
+                last.resize_with(BLOCK, || None);
+            }
+
+            // The first grows as it fills: the part left behind by a lend often gets a few.
+            let room = if self.blocks.is_empty() {
+                0
+            } else {
+                BLOCK
+            };
+
+            self.blocks.push(Vec::with_capacity(room));
         }
 
-        self.list[at] = Some(record);
+        let block = &mut self.blocks[block];
+
+        if block.len() <= place {
+            block.resize_with(place + 1, || None);
+        }
+
+        block[place] = Some(record);
     }
 
     fn index(&self, id: i64) -> Option<usize> {
@@ -593,14 +659,20 @@ impl Records {
 
     /// The record with `id`, or `None` when there is none here.
     pub fn get(&self, id: i64) -> Option<&Record> {
-        self.list.get(self.index(id)?)?.as_ref()
+        let at = self.index(id)?;
+
+        self.blocks.get(at / BLOCK)?.get(at % BLOCK)?.as_ref()
     }
 
     /// The record with `id` for modification, which counts as a change to it in `changes_since`;
     /// `None` when there is none here.
     pub fn get_mut(&mut self, id: i64) -> Option<&mut Record> {
         let at = self.index(id)?;
-        let record = self.list.get_mut(at)?.as_mut()?;
+        let record = self
+            .blocks
+            .get_mut(at / BLOCK)?
+            .get_mut(at % BLOCK)?
+            .as_mut()?;
 
         self.changes.borrow_mut().push(id);
         Some(record)
@@ -617,7 +689,7 @@ impl Records {
     /// new records after every id given out so far (on either side).
     pub fn lend(slot: &mut Records) -> Records {
         let part = Records {
-            list: Vec::new(),
+            blocks: Vec::new(),
             first: slot.last.load(Relaxed),
             last: slot.last.clone(),
             changes: slot.changes.clone(),
@@ -630,7 +702,7 @@ impl Records {
     pub fn give_back(slot: &mut Records, records: Records) {
         let part = std::mem::replace(slot, records);
 
-        for (at, record) in part.list.into_iter().enumerate() {
+        for (at, record) in part.blocks.into_iter().flatten().enumerate() {
             if let Some(record) = record {
                 slot.put(part.first + at + 1, record);
             }
@@ -676,20 +748,54 @@ mod tests {
         assert_eq!((kept.slots.capacity(), kept.extra.capacity()), (3, 1));
     }
 
+    /// A new record is no change to an existing one: whoever follows the changes would look at
+    /// each node of a tree once more.
     #[test]
-    fn the_table_of_records_has_a_quarter_spare_at_most() {
+    fn a_record_added_with_its_own_number_is_exact_and_no_change() {
         let mut registry = Records::default();
 
-        for _ in 0..100_000 {
+        registry.add(Record::new(RecordTag::CodeIf));
+        let mut record = Record::with_capacity(RecordTag::CodeIf, 12);
+
+        record.int("kind", 1);
+        let id = registry.add_numbered(record, "serial");
+        let kept = registry.get(id).unwrap();
+
+        assert_eq!(id, 2);
+        assert!(matches!(kept.field("serial"), Some(FieldRef::Int(2))));
+        assert_eq!(kept.slots.capacity(), 2);
+        assert_eq!(registry.changes_since(0).0, 0);
+    }
+
+    #[test]
+    fn the_table_of_records_never_moves_and_has_one_block_spare_at_most() {
+        let mut registry = Records::default();
+
+        for _ in 0..2 * BLOCK {
             registry.add(Record::new(RecordTag::CodeIf));
         }
 
-        assert!(
-            registry.list.capacity() <= registry.list.len() + registry.list.len() / 4 + 1,
-            "{} records in room for {}",
-            registry.list.len(),
-            registry.list.capacity()
+        let early = std::ptr::from_ref(registry.get(BLOCK as i64 + 7).unwrap());
+
+        // Miri reaches several blocks past the first, which is enough to move a list that grows by copying.
+        let more = if cfg!(miri) {
+            4 * BLOCK
+        } else {
+            100_000
+        };
+
+        for _ in 0..more {
+            registry.add(Record::new(RecordTag::CodeIf));
+        }
+
+        let room: usize = registry.blocks.iter().map(Vec::capacity).sum();
+
+        assert_eq!(
+            early,
+            std::ptr::from_ref(registry.get(BLOCK as i64 + 7).unwrap())
         );
+        assert!(room < 2 * BLOCK + more + BLOCK, "room for {room}");
+        assert!(registry.get(room as i64 + 1).is_none());
     }
 
     #[test]
@@ -793,7 +899,6 @@ mod tests {
         "Code_Directive_Wildcard",
         "Code_Expression_Query",
         "Code_Extract",
-        "Code_Make_Varargs",
         "Code_Placeholder",
         "Code_Resolved_Overload",
         "Code_Scope_Entry",

@@ -437,7 +437,13 @@ impl Compiler {
         let mut values = Vec::new();
 
         for (i, value) in rhs.iter().enumerate() {
-            let operand = self.check_expr(f, scope, value, None)?;
+            // `flags, more |= .A, .B;`: a value typed by its target takes the target's type.
+            let expected = if crate::sema::calls::is_deferred(value) {
+                Some(self.check_expr_no_emit(scope, &lhs[i])?.ty())
+            } else {
+                None
+            };
+            let operand = self.check_expr(f, scope, value, expected)?;
 
             if matches!(operand, Operand::Const { .. }) {
                 values.push(value.clone());
@@ -649,43 +655,6 @@ impl Compiler {
         Ok((inner, target))
     }
 
-    /// An assignment used as a value (`end = p += 1;`, `-(a = b)`): the inner assignment runs
-    /// first and the result is the target's new value. The target is evaluated once.
-    pub(in crate::sema) fn check_assign_value(
-        &mut self,
-        f: &mut FnCtx,
-        scope: ScopeId,
-        (op, target, value): (ast::AssignOp, &ast::Expr, &ast::Expr),
-        span: Span,
-    ) -> Result<Operand> {
-        let result = if self.is_plain_variable_target(scope, target) {
-            let (target, value) = (std::slice::from_ref(target), std::slice::from_ref(value));
-
-            self.check_assign(f, scope, op, target, value, span)?;
-            self.check_expr(f, scope, &target[0], None)?
-        } else {
-            let place = self.check_target(f, scope, target)?.without_callable();
-            let Operand::Place {
-                ty,
-                addr,
-            } = place
-            else {
-                return Err(self.not_assignable(scope, target, &place));
-            };
-            let (inner, hidden) = self.hidden_target(f, scope, target, (ty, addr), span)?;
-            let one = std::slice::from_ref(&hidden);
-
-            self.check_assign(f, inner, op, one, std::slice::from_ref(value), span)?;
-            self.check_expr(f, inner, &hidden, None)?
-        };
-        let (ty, val) = self.rvalue(f, result, span)?;
-
-        Ok(Operand::Value {
-            ty,
-            val,
-        })
-    }
-
     /// `target = value`.
     fn check_single_assign(
         &mut self,
@@ -829,7 +798,11 @@ impl Compiler {
         let rhs = std::slice::from_ref(source);
         let mut values: Vec<AssignedValue<'_>> = Vec::new();
 
-        match self.check_expr(f, scope, &rhs[0], None)? {
+        let value = self.check_expr(f, scope, &rhs[0], None)?;
+
+        self.check_ifx_value_counts(rhs[0].span)?;
+
+        match value {
             Operand::Multi(v) => {
                 for operand in v {
                     let (ty, val) = self.rvalue(f, operand, rhs[0].span)?;
@@ -848,6 +821,10 @@ impl Compiler {
                         | Operand::Type(_)
                 ) {
                     for l in lhs {
+                        if matches!(&l.kind, E::Ident(name) if name.as_str() == "_") {
+                            continue;
+                        }
+
                         let place = self.check_target(f, scope, l)?.without_callable();
                         let Operand::Place {
                             ty,
@@ -896,12 +873,22 @@ impl Compiler {
             // `xx` and inferred members follow it (`v.x, v.y = 42, 108;`, `= xx a, xx b;`).
             let target = match &l.kind {
                 E::Ident(name) if name.as_str() == "_" => None,
-                _ => match self.check_place_expr(f, scope, l)? {
-                    Operand::Place {
-                        ty, ..
-                    } => Some(ty),
-                    _ => None,
-                },
+                // Only its type is wanted here: the store below runs the target, once.
+                _ => {
+                    let mut scratch = self.scratch_ctx(scope);
+
+                    // `` `name `` is the macro caller's.
+                    scratch.backtick_scope = f
+                        .backtick_scope
+                        .or_else(|| f.macros.last().map(|frame| frame.caller_scope));
+
+                    match self.check_place_expr(&mut scratch, scope, l)? {
+                        Operand::Place {
+                            ty, ..
+                        } => Some(ty),
+                        _ => None,
+                    }
+                }
             };
             let op = self.check_expr(f, scope, r, target)?;
             let op = match (&op, target) {

@@ -74,11 +74,13 @@ impl Compiler {
             .map(|n| format!("`{n}`"))
             .collect();
 
+        let left = left.join(", ");
+
         self.reject(
-            d.with_label(format!("{} left to the default", left.join(", ")))
-                .with_help(
-                    "give a value for every member, or name the members you set (`.{ a = 1 }`)",
-                ),
+            d.with_label(format!("{left} left to the default"))
+                .with_help(format!(
+                    "give {left} a value too, or name the members you set (`.{{ a = 1 }}`)"
+                )),
         );
     }
 

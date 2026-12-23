@@ -43,6 +43,7 @@ mod macro_expand;
 mod matching;
 mod near_miss;
 mod operators;
+mod order;
 mod overload_sets;
 mod poly_hints;
 mod precheck;
@@ -56,7 +57,8 @@ pub(super) use self::infer::own_instance_key;
 pub(in crate::sema) use self::near_miss::among;
 pub(in crate::sema) use self::overload_sets::{LARGE_OVERLOAD_SET, OverloadSet};
 pub(super) use self::slots::header_poly_names;
-use self::slots::{c_vararg_promote, is_poly_var_arg, poly_names};
+pub(in crate::sema) use self::slots::poly_names;
+use self::slots::{c_vararg_promote, is_poly_var_arg};
 
 /// How a `$$` parameter is treated at one call.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -238,6 +240,79 @@ raw_enum! {
 }
 
 impl Compiler {
+    /// In a procedure body, a call may not see one overload while a further one of its name is
+    /// declared later in that body: the later one would change what the call above it means.
+    /// Procedures that are all declared below the call are an ordinary forward reference, and at
+    /// file scope order does not matter.
+    fn reject_later_overload(&mut self, f: &FnCtx, procs: &[ProcId], call: Span) -> Result<()> {
+        let Some(body) = f.proc.and_then(|id| self.proc(id).lit.body_span()) else {
+            return Ok(());
+        };
+        let is_later = |decl: Span| {
+            decl.file == call.file
+                && body.file == call.file
+                && body.start <= call.start
+                && call.start < decl.start
+                && decl.end <= body.end
+        };
+
+        if procs.len() >= LARGE_OVERLOAD_SET
+            && let Some(set) = self.caches.overload_sets.get(procs)
+            && !set.declares_between(call.file, call.start, body.end)
+        {
+            return Ok(());
+        }
+
+        let Some(later) = procs.iter().find(|&&p| is_later(self.proc(p).span)) else {
+            return Ok(());
+        };
+        let info = self.proc(*later);
+        let (decl, home, name) = (info.span, info.scope, info.name);
+
+        let seen_already = procs.iter().any(|&p| !is_later(self.proc(p).span))
+            || match self.scope(home).parent {
+                Some(up) => self.lookup(up, name).is_ok_and(|found| !found.is_empty()),
+                None => false,
+            };
+
+        if !seen_already {
+            return Ok(());
+        }
+
+        Err(Box::new(
+            Diagnostic::new(
+                Code::CallBeforeLaterOverload,
+                call,
+                format!(
+                    "`{name}` is called before an overload of it that this body declares later"
+                ),
+            )
+            .with_note(decl, "the later overload")
+            .with_help("move the declaration above the call"),
+        ))
+    }
+
+    /// A call as written, with what it says about inlining.
+    pub(in crate::sema) fn check_call_expr(
+        &mut self,
+        f: &mut FnCtx,
+        scope: ScopeId,
+        call: &ast::Expr,
+        expected: Option<TypeId>,
+    ) -> Result<Operand> {
+        let E::Call {
+            callee,
+            args,
+            hint,
+        } = &call.kind
+        else {
+            unreachable!("only calls are checked as calls");
+        };
+
+        f.call_hint = ir::InlineHint::from(*hint);
+        self.check_call(f, scope, callee, args, expected, call.span)
+    }
+
     /// Checks the call `callee(args)`, emits it into `f` and returns its result. `expected` is the type the context wants, if known.
     ///
     /// A call with `,,` arguments runs with a modified copy of the context. A type as the callee fails with `CallCannotType`, except a polymorphic struct's name, which instantiates it.
@@ -250,6 +325,9 @@ impl Compiler {
         expected: Option<TypeId>,
         span: Span,
     ) -> Result<Operand> {
+        // Calls in the callee, the arguments and the context overrides are calls of their own.
+        let hint = std::mem::take(&mut f.call_hint);
+
         if args.iter().any(|a| a.context) {
             // `f(x,, allocator = temp)`: call with a modified copy of the context.
             let (overrides, plain): (Vec<ast::Arg>, Vec<ast::Arg>) =
@@ -258,6 +336,7 @@ impl Compiler {
             let saved = f.lifetime_current_context();
 
             f.set_context(Some(ctx));
+            f.call_hint = hint;
             let result = self.check_call(f, scope, callee, &plain, expected, span);
 
             f.set_context(saved);
@@ -271,18 +350,35 @@ impl Compiler {
             Operand::Builtin(b) => self.check_builtin(f, scope, b, args, expected, span),
             Operand::PolyStruct(ps) => self.instantiate_poly_call(scope, ps, args, span),
             Operand::Procs(procs) => {
+                self.reject_later_overload(f, &procs, callee.span)?;
+
                 let interpolated = self.expand_interpolation(&procs, args, span)?;
                 let args = interpolated.as_deref().unwrap_or(args);
-                let spelled = self.bare_member_args(scope, args)?;
+                let spelled = self.bare_member_args(scope, &procs, args)?;
                 let args = spelled.as_deref().unwrap_or(args);
                 let set = self.overload_set(&procs);
                 let set = set.as_deref();
                 let as_code = self.macro_code_args(set, &procs, args);
-                let discarded = self.discarded_args(set, &procs, args);
+                let mut discarded = self.discarded_args(set, &procs, args);
+                let postponed = self.postponed_args(&procs, args);
+                // Typed without being evaluated, like a `#discard` argument.
+                let postponed: Vec<usize> = postponed
+                    .into_iter()
+                    .filter(|&i| !discarded.get(i).copied().unwrap_or(false))
+                    .collect();
+
+                for &i in &postponed {
+                    discarded.resize(args.len(), false);
+                    discarded[i] = true;
+                }
+
                 let hints = self.float_param_hints(set, &procs, args);
                 let call_args =
                     self.precheck_args_deferring(f, scope, args, &as_code, &discarded, &hints)?;
                 let wants_code = self.wants_caller_code(set, &procs);
+
+                f.call_hint = hint;
+                f.postponed_args = postponed;
 
                 if !wants_code {
                     f.last_called = None;
@@ -357,7 +453,8 @@ impl Compiler {
             other => {
                 let parameters = self.callable_operand_parameters(&other)?;
                 let (ty, v) = self.rvalue(f, other, span)?;
-                let call_args = self.precheck_args(f, scope, args)?;
+                let call_args =
+                    self.indirect_args(f, scope, ty, parameters.as_deref(), args, span)?;
 
                 self.call_indirect(f, ty, v, parameters, call_args, span)
             }
@@ -457,7 +554,7 @@ impl Compiler {
 
     /// Two or more candidates that take the arguments equally well, and none better: the call
     /// does not say which one it means.
-    fn ambiguous_overloads(&self, best: &[Candidate], span: Span) -> Diagnostic {
+    fn ambiguous_overloads(&self, best: &[Candidate], args: &[CallArg], span: Span) -> Diagnostic {
         let name = self.proc(best[0].proc).name.to_string();
         let mut d = Diagnostic::new(
             Code::CallProcedureMatchesPossible,
@@ -472,7 +569,106 @@ impl Compiler {
             d = d.with_note(self.proc(c.proc).span, "this overload matches");
         }
 
-        d.with_help("make one overload more specific than the others, or rename one of them")
+        match self.literal_spellings(best, args) {
+            Some(spellings) => d.with_help(format!(
+                "write the literal's type to choose one: {spellings}"
+            )),
+            None => match self.qualify_help(best, &name) {
+                Some(help) => d.with_help(help),
+                None => d.with_help(
+                    "make one overload more specific than the others, or rename one of them",
+                ),
+            },
+        }
+    }
+
+    /// When the tied candidates come from two imported modules, neither of which the program can
+    /// edit, the way out is to name one import and call through it.
+    fn qualify_help(&self, best: &[Candidate], name: &str) -> Option<String> {
+        let mut modules = Vec::new();
+
+        for c in best {
+            let module = self.scope(self.proc(c.proc).scope).module;
+
+            if Some(module) == self.ns.main_module {
+                return None;
+            }
+
+            if !modules.contains(&module) {
+                modules.push(module);
+            }
+        }
+
+        let [first, .., last] = modules[..] else {
+            return None;
+        };
+        let first = &self.ns.modules[first.0 as usize].name;
+        let last = &self.ns.modules[last.0 as usize].name;
+        let alias = last.rsplit('/').next()?;
+
+        Some(format!(
+            "`{name}` is declared by both `{first}` and `{last}`: import one under a name, as in `{alias} :: #import \"{last}\";`, and call `{alias}.{name}`"
+        ))
+    }
+
+    /// For the first literal that names no type and that the candidates take as different
+    /// types, how to write it as each: `` `([] u8).{...}` or `string.{...}` ``. Writing the
+    /// type leaves only the candidates that take it.
+    fn literal_spellings(&self, best: &[Candidate], args: &[CallArg]) -> Option<String> {
+        args.iter().enumerate().find_map(|(index, arg)| {
+            let expr = arg.expr.as_ref().filter(|e| takes_context_type(e))?;
+            let mut spellings = Vec::new();
+
+            for c in best {
+                let param = c
+                    .slots
+                    .iter()
+                    .position(|slot| matches!(slot, Slot::Arg(i) if *i == index))?;
+                let ty = self.proc(c.proc).sig.as_ref()?.params.get(param)?.ty;
+                let spelling = match &expr.kind {
+                    E::StructLit {
+                        ..
+                    } => format!("{}.{{...}}", self.type_prefix(ty)),
+                    E::ArrayLit {
+                        ..
+                    } => {
+                        let TypeKind::Array {
+                            elem, ..
+                        } = *self.ty.types.kind(ty)
+                        else {
+                            return None;
+                        };
+
+                        format!("{}.[...]", self.type_prefix(elem))
+                    }
+                    E::InferredMember(member) => {
+                        format!("{}.{}", self.type_prefix(ty), member.name)
+                    }
+                    _ => return None,
+                };
+                let spelling = format!("`{spelling}`");
+
+                if !spellings.contains(&spelling) {
+                    spellings.push(spelling);
+                }
+            }
+
+            (spellings.len() > 1).then(|| spellings.join(" or "))
+        })
+    }
+
+    /// `ty` as written before the `.` of a literal: in parentheses unless it is a plain name.
+    fn type_prefix(&self, ty: TypeId) -> String {
+        let name = self.ty.types.name(ty);
+        let plain = name
+            .chars()
+            .all(|c| c.is_alphanumeric() || c == '_' || c == '.');
+
+        if plain {
+            name
+        } else {
+            format!("({name})")
+        }
     }
 
     /// Is `proc` brought into the call's scope by a `using` of a module in a body (a procedure,
@@ -646,6 +842,16 @@ impl Compiler {
             ambiguous = before == best.len() || self.order_candidates(&mut best);
         }
 
+        // An argument whose type is not known (its declaration failed, and says why) fits every
+        // candidate alike, so it cannot say which one the call means.
+        let unknown_argument = args
+            .iter()
+            .any(|a| a.op.as_ref().is_some_and(|op| self.is_stand_in(op.ty())));
+
+        if ambiguous && unknown_argument {
+            return Ok((best.swap_remove(0), true));
+        }
+
         if ambiguous {
             let rank = self.candidate_rank(&best[0]);
             let caller = self.scope(scope).module;
@@ -675,7 +881,11 @@ impl Compiler {
             });
 
             if rivals_abroad && !nearer {
-                return Err(Box::new(self.ambiguous_overloads(&best[..tied_run], span)));
+                return Err(Box::new(self.ambiguous_overloads(
+                    &best[..tied_run],
+                    args,
+                    span,
+                )));
             }
 
             // A `#scope_file` procedure of the calling file is nearer than one the module shares,
@@ -703,7 +913,11 @@ impl Compiler {
                 .any(|c| self.proc(c.proc).span != declared);
 
             if rivals && (rank.1 || args.iter().any(is_untyped_argument)) {
-                return Err(Box::new(self.ambiguous_overloads(&best[..tied], span)));
+                return Err(Box::new(self.ambiguous_overloads(
+                    &best[..tied],
+                    args,
+                    span,
+                )));
             }
         }
 
@@ -754,7 +968,7 @@ impl Compiler {
     /// an error of the program, so the editor keeps none of the errors it recorded.
     pub(crate) fn probing_types<T>(&mut self, probe: impl FnOnce(&mut Self) -> T) -> T {
         let previous = std::mem::replace(&mut self.ed.type_probe, true);
-        let recorded = self.ed.error_count();
+        let recorded = self.ed.error_mark();
         let result = probe(self);
 
         self.ed.forget_errors(recorded);
@@ -810,6 +1024,8 @@ impl Compiler {
         span: Span,
         operator: bool,
     ) -> Result<Operand> {
+        let postponed = std::mem::take(&mut f.postponed_args);
+
         // A multi-value call result passes its first value.
         if args.len() == 1
             && let Some(Operand::Multi(values)) = &args[0].op
@@ -824,6 +1040,17 @@ impl Compiler {
                 span: a.span,
                 scope: a.scope,
             }];
+        }
+
+        // An argument naming a procedure whose signature is wrong is that error, not a mismatch
+        // with each candidate.
+        for arg in &args {
+            if let Some(Operand::Procs(named)) = &arg.op
+                && let [only] = named[..]
+                && !self.proc(only).is_poly
+            {
+                self.proc_type(only, arg.span)?;
+            }
         }
 
         let (mut best, mut errors) = self.rank_candidates(procs, &args, span);
@@ -863,8 +1090,7 @@ impl Compiler {
 
             let name = procs
                 .first()
-                .map(|&p| self.proc(p).name.to_string())
-                .unwrap_or_default();
+                .map_or_default(|&p| self.proc(p).name.to_string());
 
             if procs.len() == 1 {
                 let error = errors.into_iter().next();
@@ -880,8 +1106,14 @@ impl Compiler {
                 ),
             );
 
-            for (header, reason) in self.near_miss_notes(procs, &args, &errors, &[], span) {
-                d = d.with_note(header, reason);
+            let mut notes = self.near_miss_notes(procs, &args, &errors, &[], span);
+
+            if notes.is_empty() {
+                notes = self.candidate_notes(procs);
+            }
+
+            for (at, note) in notes {
+                d = d.with_note(at, note);
             }
 
             return Err(Box::new(d));
@@ -912,6 +1144,13 @@ impl Compiler {
         }
 
         let called = chosen.proc;
+
+        if !postponed.is_empty() {
+            let types = self.argument_types(&chosen, args.len(), span)?;
+
+            self.evaluate_in_order(f, &mut args, &postponed, &types)?;
+        }
+
         let result = self.emit_call(f, scope, chosen, args, span);
 
         f.last_called = Some(called);

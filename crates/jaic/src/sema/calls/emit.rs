@@ -26,24 +26,17 @@ impl Compiler {
         let header = self.proc(proc).lit.header.clone();
         let must: Vec<bool> = header.returns.iter().map(|r| r.must).collect();
         let name = self.proc(proc).name;
-        // `pa + pb` on `#type,isa` variants of a base type calls the base's operator; a result
-        // of exactly the base type is cast back up to the variant.
-        let variant = args.iter().find_map(|a| {
-            let ty = a.op.as_ref()?.ty();
-
-            match self.ty.types.kind(ty) {
-                TypeKind::Distinct(d) if self.ty.types.distincts[d.0 as usize].isa => {
-                    Some((ty, self.ty.types.distincts[d.0 as usize].base))
-                }
-                _ => None,
-            }
-        });
         let is_macro = self.proc(proc).is_macro;
+        let variant = if is_macro || header.returns.len() != 1 {
+            None
+        } else {
+            self.isa_variant_passed_as_base(&c, &args, span)?
+        };
         let lifetime_call = !f.type_only && f.lifetimes.is_some();
 
         if lifetime_call && let Some(record) = &mut f.lifetimes {
             use crate::ide::lifetimes::{LifetimeArgument, LifetimeOperand};
-            let mut mapped = Vec::new();
+            let mut mapped = Vec::with_capacity(args.len());
 
             for (formal, slot) in c.slots.iter().enumerate() {
                 let indices: &[usize] = match slot {
@@ -80,17 +73,21 @@ impl Compiler {
         let grows = lifetime_call && self.proc_has_note(proc, crate::sema::GROWS_ARRAY_NOTE);
         // A call a rule reads (a `@UseResult` procedure) is summed up before its arguments are
         // consumed.
-        let watched = self
-            .marks_wants_call(proc, span)
-            .then(|| self.summarize_call(&args));
+        let watched = self.marks_wants_call(proc, span).then(|| {
+            (
+                self.summarize_call(&args),
+                self.proc_has_note(proc, "Locks"),
+            )
+        });
         let result = self.emit_call_inner(f, scope, c, args, span);
 
-        if let (Some((by_pointer, first)), Ok(op)) = (watched, &result) {
+        if let (Some(((by_pointer, first), locks)), Ok(op)) = (watched, &result) {
             self.marks_call(
                 span,
                 crate::ide::marks::Discard {
                     returns: !header.returns.is_empty(),
                     by_pointer,
+                    locks,
                     same_type: first == Some(op.ty()),
                 },
             );
@@ -123,7 +120,7 @@ impl Compiler {
                     LifetimeEvent::Call {
                         callee: proc,
                         memory,
-                        args,
+                        args: args.into(),
                         span,
                         expands: is_macro,
                         results: match &result {
@@ -135,9 +132,8 @@ impl Compiler {
                                 })
                                 .collect(),
                             Ok(op) => LifetimeOperand::result(op)
-                                .map(|(v, t)| vec![(0, v, t)])
-                                .unwrap_or_default(),
-                            Err(_) => Vec::new(),
+                                .map_or_default(|(v, t)| [(0, v, t)].into()),
+                            Err(_) => Box::default(),
                         },
                     },
                 );
@@ -151,7 +147,7 @@ impl Compiler {
                     val,
                 }),
                 Some((variant, base)),
-            ) if ty == base && !is_macro && header.returns.len() == 1 => Ok(Operand::Value {
+            ) if ty == base => Ok(Operand::Value {
                 ty: variant,
                 val,
             }),
@@ -160,6 +156,49 @@ impl Compiler {
 
         self.pr.last_call_must = must.iter().any(|&m| m).then_some((span, name, must));
         result
+    }
+
+    /// `pa + pb` on `#type,isa` variants of a base type calls the base's operator, and a result
+    /// of exactly the base type is cast back up: the variant and base of such a call, one of whose
+    /// parameters of the base type takes a variant. A procedure written for the variant says
+    /// what it returns itself.
+    fn isa_variant_passed_as_base(
+        &mut self,
+        c: &Candidate,
+        args: &[CallArg],
+        span: Span,
+    ) -> Result<Option<(TypeId, TypeId)>> {
+        let passed: Vec<Option<(TypeId, TypeId)>> = args
+            .iter()
+            .map(|a| {
+                let ty = a.op.as_ref()?.ty();
+
+                match self.ty.types.kind(ty) {
+                    TypeKind::Distinct(d) if self.ty.types.distincts[d.0 as usize].isa => {
+                        Some((ty, self.ty.types.distincts[d.0 as usize].base))
+                    }
+                    _ => None,
+                }
+            })
+            .collect();
+
+        if passed.iter().all(Option::is_none) {
+            return Ok(None);
+        }
+
+        let sig = self.signature(c.proc, span)?;
+
+        Ok(self.runtime_slots(c, &sig).find_map(|(param, slot)| {
+            let indices: &[usize] = match slot {
+                Slot::Arg(i) | Slot::Spread(i) => std::slice::from_ref(i),
+                Slot::Variadic(list) => list,
+                Slot::Default => &[],
+            };
+
+            indices
+                .iter()
+                .find_map(|&i| passed[i].filter(|&(_, base)| base == param.ty))
+        }))
     }
 
     /// Whether an argument may be changed through a pointer, and the type of the first.
@@ -186,6 +225,8 @@ impl Compiler {
         span: Span,
     ) -> Result<Operand> {
         let proc = c.proc;
+        // Taken first: nothing this call lowers may take it, and a macro has no call to mark.
+        let hint = std::mem::take(&mut f.call_hint);
 
         if self.proc(proc).is_macro {
             return self.expand_macro(f, scope, proc, &c.slots, args, span);
@@ -202,7 +243,8 @@ impl Compiler {
             return self.emit_intrinsic(f, proc, (&sig, &header), &c.slots, args, span);
         }
 
-        let mut values = Vec::new();
+        // The context, the arguments and an address for each result that needs one.
+        let mut values = Vec::with_capacity(1 + sig.params.len() + sig.returns.len());
 
         if sig.has_context {
             let Some(ctx) = f.current_context() else {
@@ -219,6 +261,9 @@ impl Compiler {
             values.push(ctx);
         }
 
+        // Foreign code reads what it is given as it likes. (A procedure of the compiler's own is
+        // declared without a body too; those say what they read when they are bound.)
+        let foreign = header.foreign.is_some();
         let mut k = 0;
         let mut c_vararg_values = Vec::new();
         // The aggregate layout of each variadic argument that travels as one (a struct, or a wide
@@ -240,6 +285,9 @@ impl Compiler {
                         let op = self.arg_operand(f, &args[a], None)?;
                         let op = self.settle_untyped(op, None);
                         let op = c_vararg_promote(self, f, op, span)?;
+
+                        self.note_opened(op.ty());
+
                         // A 16-byte scalar or a struct travels by value, as its layout.
                         let by_value = self.ty.types.is_wide(op.ty())
                             || (matches!(self.ty.types.kind(op.ty()), TypeKind::Struct(_))
@@ -259,16 +307,22 @@ impl Compiler {
                 continue;
             }
 
+            if foreign {
+                self.note_opened(param.ty);
+            }
+
             let v = self.param_value(f, &sig, &param, slot, &args, span)?;
 
             values.push(v);
         }
 
         // Out-pointers for memory-class results, before any variadic argument.
-        let mut outs = Vec::new();
+        let mut outs = Vec::with_capacity(sig.returns.len());
+
+        let mut free = self.result_registers();
 
         for &rt in &sig.returns {
-            if self.is_memory_type(rt) {
+            if self.result_in_memory(&mut free, rt) {
                 let size = self.size_of(rt, span)?;
                 let align = self.align_of(rt, span)?;
                 let out = f.b.alloca(size, align);
@@ -307,7 +361,7 @@ impl Compiler {
             }
         };
         let returns = self.ir_returns(&sig.returns);
-        let results = f.b.call(callee, values, &returns);
+        let results = f.b.call_hinted(callee, values, &returns, hint);
 
         Ok(self.call_results(f, &sig.returns, results, outs, &sig.return_callables))
     }
@@ -320,30 +374,31 @@ impl Compiler {
         outs: Vec<Option<ir::Val>>,
         callables: &[Option<Arc<ProcTypeParams>>],
     ) -> Operand {
-        let mut values = Vec::new();
         let mut regs = results;
-
-        for (i, &rt) in returns.iter().enumerate() {
+        let mut values = returns.iter().enumerate().map(|(i, &rt)| {
             let v = match outs[i] {
-                Some(out) => out,
+                // An aggregate's value is its address; a scalar past the result registers is
+                // read back from where the callee wrote it.
+                Some(out) => match self.ir_ty(rt) {
+                    Some(t) => f.b.load(t, out),
+                    None => out,
+                },
                 // A `void` result has no register; its value is an empty slot.
                 None if rt == TypeId::VOID => f.b.alloca(1, 1),
                 None => regs.next().unwrap(),
             };
 
-            values.push(
-                Operand::Value {
-                    ty: rt,
-                    val: v,
-                }
-                .with_callable(callables.get(i).cloned().flatten()),
-            );
-        }
+            Operand::Value {
+                ty: rt,
+                val: v,
+            }
+            .with_callable(callables.get(i).cloned().flatten())
+        });
 
         match values.len() {
             0 => Operand::Void,
-            1 => values.remove(0),
-            _ => Operand::Multi(values),
+            1 => values.next().expect("one result"),
+            _ => Operand::Multi(values.collect()),
         }
     }
 
@@ -355,7 +410,10 @@ impl Compiler {
         ty: Option<TypeId>,
     ) -> Result<Operand> {
         if let Some(op) = &arg.op {
-            Ok(op.clone())
+            Ok(match ty {
+                Some(ty) => self.ty.seen_by(op.clone(), ty),
+                None => op.clone(),
+            })
         } else {
             let expr = arg.expr.as_ref().unwrap();
             self.check_expr(f, arg.scope, expr, ty)
@@ -415,25 +473,7 @@ impl Compiler {
 
         let op = match slot {
             Slot::Arg(a) if param.ty == TypeId::CODE && args[*a].op.is_none() => {
-                // An expression for a `Code` parameter is passed as code unless it is a Code.
-                let arg = &args[*a];
-                let expr = arg.expr.as_ref().unwrap();
-
-                match self.check_expr_no_emit(arg.scope, expr) {
-                    Ok(op) if op.ty() == TypeId::CODE => {
-                        self.arg_operand(f, arg, Some(param.ty))?
-                    }
-                    _ => {
-                        let body = Arc::new(super::baking::code_body_of_arg(expr));
-
-                        Operand::Const {
-                            ty: TypeId::CODE,
-                            value: Value::Code(self.add_code(body, arg.scope)),
-                            untyped: false,
-                            origin: Origin::Computed,
-                        }
-                    }
-                }
+                self.code_arg_operand(f, &args[*a])?
             }
             Slot::Arg(a) | Slot::Spread(a) => {
                 let op = self.arg_operand(f, &args[*a], Some(param.ty))?;
@@ -489,6 +529,28 @@ impl Compiler {
         }
     }
 
+    /// An unchecked argument for a `Code` parameter: its expression as code, unless that is
+    /// a `Code` value already.
+    fn code_arg_operand(&mut self, f: &mut FnCtx, arg: &CallArg) -> Result<Operand> {
+        let Some(expr) = &arg.expr else {
+            return self.arg_operand(f, arg, Some(TypeId::CODE));
+        };
+
+        match self.check_expr_no_emit(arg.scope, expr) {
+            Ok(op) if op.ty() == TypeId::CODE => self.arg_operand(f, arg, Some(TypeId::CODE)),
+            _ => {
+                let body = Arc::new(super::baking::code_body_of_arg(expr));
+
+                Ok(Operand::Const {
+                    ty: TypeId::CODE,
+                    value: Value::Code(self.add_code(body, arg.scope)),
+                    untyped: false,
+                    origin: Origin::Computed,
+                })
+            }
+        }
+    }
+
     /// The view a Jai variadic parameter of type `param_ty` (`[] T`) receives for the
     /// arguments `list`, stored in the caller's frame.
     fn variadic_pack(
@@ -510,7 +572,11 @@ impl Compiler {
         let base = f.b.alloca((size * n).max(1), align);
 
         for (i, &a) in list.iter().enumerate() {
-            let op = self.arg_operand(f, &args[a], Some(elem))?;
+            let op = if elem == TypeId::CODE && args[a].op.is_none() {
+                self.code_arg_operand(f, &args[a])?
+            } else {
+                self.arg_operand(f, &args[a], Some(elem))?
+            };
             let op = self.convert(f, op, elem, args[a].site())?;
             let (_, v) = self.rvalue(f, op, span)?;
             let at = f.b.ptr_offset(base, size * i as u64);
@@ -565,7 +631,7 @@ impl Compiler {
     /// ```text
     /// g := (a: int, rest: ..int) {};   g(1, 2, 3)  ->  [Arg(0), Variadic([1, 2])]
     /// ```
-    fn indirect_slots(
+    pub(super) fn indirect_slots(
         pt: &crate::types::ProcType,
         info: Option<&ProcTypeParams>,
         args: &[CallArg],
@@ -625,8 +691,7 @@ impl Compiler {
         let declaration = parameters.as_ref().and_then(|p| p.declaration.clone());
         let result_parameters = parameters
             .as_ref()
-            .map(|info| info.returns.clone())
-            .unwrap_or_default();
+            .map_or_default(|info| info.returns.clone());
 
         if parameters.is_none() && args.iter().any(|arg| arg.name.is_some()) {
             return Err(Box::new(
@@ -637,6 +702,12 @@ impl Compiler {
                 )
                 .with_help("pass the arguments by position"),
             ));
+        }
+
+        if pt.c_call {
+            for &ty in &pt.params {
+                self.note_opened(ty);
+            }
         }
 
         let slots = Self::indirect_slots(&pt, parameters.as_deref(), &args, span)
@@ -756,6 +827,14 @@ impl Compiler {
             _ => Vec::new(),
         };
 
+        if let Some(&a) = ellipsis.iter().find(|&&a| args[a].spread) {
+            return err(
+                Code::CallMismatch,
+                args[a].span,
+                "a runtime spread cannot determine a C variadic ABI",
+            );
+        }
+
         for arg in ellipsis.iter().map(|&a| &args[a]) {
             let op = self.arg_operand(f, arg, None)?;
             let op = self.settle_untyped(op, None);
@@ -768,8 +847,10 @@ impl Compiler {
 
         let mut outs = Vec::new();
 
+        let mut free = self.result_registers();
+
         for &rt in &pt.returns {
-            if self.is_memory_type(rt) {
+            if self.result_in_memory(&mut free, rt) {
                 let size = self.size_of(rt, span)?;
                 let align = self.align_of(rt, span)?;
                 let out = f.b.alloca(size, align);
@@ -801,8 +882,7 @@ impl Compiler {
                     })
                     .collect(),
                 op => crate::ide::lifetimes::LifetimeOperand::result(op)
-                    .map(|(v, t)| vec![(0, v, t)])
-                    .unwrap_or_default(),
+                    .map_or_default(|(v, t)| vec![(0, v, t)]),
             };
 
             if let Some(declaration) = declaration
@@ -822,8 +902,8 @@ impl Compiler {
                 crate::ide::lifetimes::LifetimeEvent::IndirectCall {
                     callee,
                     ty,
-                    args: mapped,
-                    results,
+                    args: mapped.into(),
+                    results: results.into(),
                     allocator,
                     span,
                 },
@@ -836,7 +916,7 @@ impl Compiler {
 
 impl TypeState {
     /// The checked representation of a Jai runtime pack, distinct from C ellipses.
-    pub(super) fn jai_variadic_element(&self, ty: TypeId, span: Span) -> Result<TypeId> {
+    pub(in crate::sema) fn jai_variadic_element(&self, ty: TypeId, span: Span) -> Result<TypeId> {
         match *self.types.kind(ty) {
             TypeKind::Array {
                 elem,

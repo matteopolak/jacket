@@ -1,14 +1,69 @@
 //! Member access expressions and the types of promoted and pending members.
 use super::model::{FieldUsing, StructMembers};
-use crate::diagnostics::Code;
+use crate::diagnostics::{Code, Diagnostic};
 use crate::ide::Recorder;
 use crate::sema::err_help;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::scope::{EntityId, EntityKind, Found, Resolved, ScopeKind};
-use crate::sema::{Arc, Compiler, Result, ScopeId, Span, Sym, TypeId, Value, ast, err, scope};
+use crate::sema::{
+    Arc, Compiler, ModuleId, Result, ScopeId, Span, Sym, TypeId, Value, ast, err, scope,
+};
 use crate::types::{ArrayKind, LayoutState, TypeKind};
 
 impl Compiler {
+    /// The type already found for the call `e` in `scope` (see `code_call_types`).
+    fn known_code_type(&self, e: &ast::Expr, scope: ScopeId) -> Option<TypeId> {
+        let (body, ty) = self.code_call_types.get(&(e.span, scope))?;
+        let (ast::CodeBody::Expr(known) | ast::CodeBody::Null(known)) = &**body else {
+            return None;
+        };
+
+        known.same_shape(e).then_some(*ty)
+    }
+
+    /// Warns when code outside `module` names, as `Module.name`, something the module declares
+    /// under `#scope_module`, unless its file lies in the module's own folder. The name still
+    /// resolves.
+    fn warn_module_private(&mut self, scope: ScopeId, module: ModuleId, name: Sym, span: Span) {
+        if self.scope(scope).module == module {
+            return;
+        }
+
+        let data = &self.ns.modules[module.0 as usize];
+        let declared: Vec<EntityId> = self
+            .scope_names(data.scope, name)
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(|&id| !self.entity(id).file_private)
+            .collect();
+        // Module parameters are not exported either, and `Module.NAME` is how they are read.
+        let private =
+            |&id: &EntityId| !self.entity(id).exported && !data.param_entities.contains(&id);
+
+        if declared.is_empty()
+            || !declared.iter().all(private)
+            || self.in_module_folder(span, module)
+        {
+            return;
+        }
+
+        let module_name = data.name.clone();
+        let declared_at = self.entity(declared[0]).span;
+
+        self.warn(
+            Diagnostic::new(
+                Code::ModulePrivateName,
+                span,
+                format!("`{name}` is private to the module `{module_name}`"),
+            )
+            .with_note(declared_at, "declared under `#scope_module` here")
+            .with_help(format!(
+                "use what `{module_name}` exports, or declare `{name}` under `#scope_export`"
+            )),
+        );
+    }
+
     /// Checks the member access `base.name`, looking through a pointer to its target, and returns the place, value or constant it names.
     pub fn member_access(
         &mut self,
@@ -89,6 +144,7 @@ impl Compiler {
                         Err(Box::new(self.no_module_member(m, name, span)))
                     }
                     Found::Entities(ids) => {
+                        self.warn_module_private(scope, m, name, span);
                         let result = self.entities_operand(f, scope, &ids, span);
 
                         // Preserve the actual lookup identity for IDE references, just
@@ -123,7 +179,7 @@ impl Compiler {
                     return Ok(Operand::Type(TypeId::VOID));
                 }
 
-                let ast::CodeBody::Expr(e) = &*body else {
+                let (ast::CodeBody::Expr(e) | ast::CodeBody::Null(e)) = &*body else {
                     return err_help(
                         Code::StructOnlyCodeExpression,
                         span,
@@ -131,8 +187,34 @@ impl Compiler {
                         "use `.type` on code written as `#code expression` or `#code { ... }`, not on a single statement",
                     );
                 };
+
+                if matches!(&*body, ast::CodeBody::Null(_)) {
+                    return err(
+                        Code::CodeNullHasNoType,
+                        span,
+                        "`#code,null` holds no expression, so it has no type",
+                    );
+                }
+
                 let code_scope = self.pr.code_scopes[code.0 as usize];
-                let ty = match self.check_expr_no_emit(code_scope, e)? {
+
+                if let Some(ty) = self.known_code_type(e, code_scope) {
+                    return Ok(Operand::Type(ty));
+                }
+
+                if !self.codes_being_typed.insert(code) {
+                    return err(
+                        Code::CyclicCompileTime,
+                        e.span,
+                        "the type of this Code depends on itself",
+                    );
+                }
+
+                let checked = self.check_expr_no_emit(code_scope, e);
+
+                self.codes_being_typed.remove(&code);
+
+                let ty = match checked? {
                     Operand::Const {
                         ty,
                         value,
@@ -141,6 +223,13 @@ impl Compiler {
                     } => self.ty.default_untyped(ty, &value),
                     other => other.ty(),
                 };
+
+                let ty = self.ty.written_type(ty);
+
+                if matches!(e.kind, ast::ExprKind::Call { .. }) {
+                    self.code_call_types
+                        .insert((e.span, code_scope), (body.clone(), ty));
+                }
 
                 return Ok(Operand::Type(ty));
             }

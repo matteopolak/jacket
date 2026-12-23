@@ -2,6 +2,7 @@
 //! the lowered operation.
 mod emit;
 mod fold;
+pub(in crate::sema) mod high_bit;
 mod logical;
 mod operands;
 mod pointers;
@@ -51,7 +52,7 @@ impl Compiler {
         } = node;
 
         if matches!(op, BinOp::And | BinOp::Or) {
-            return self.check_logical(f, scope, op, a, b, span);
+            return self.check_logical(f, scope, node, span);
         }
 
         // `x == ARROW`, `Flags.A | B`: an operand that is a member of the enum on its other
@@ -141,8 +142,8 @@ impl Compiler {
     ) -> Result<Operand> {
         let Binary {
             op,
-            a,
             b,
+            ..
         } = node;
 
         self.reject_missing_operator(scope, node, &lhs, &rhs, span)?;
@@ -155,11 +156,14 @@ impl Compiler {
                 ..
             },
         ) = (&lhs, &rhs)
-            && let Some(folded) = self.fold_binary(f, node, &lhs, &rhs, span)?
+            && let Some(folded) = self.fold_binary(f, node, (&lhs, &rhs), span)?
         {
             return Ok(folded);
         }
 
+        // Two constants were folded above, and folding reports their zero divisor.
+        self.ty
+            .reject_literal_zero_divisor(op, lhs.ty(), expected, b)?;
         let (lhs, rhs) = self.procedure_operands(f, lhs, rhs, span)?;
         let (lty, rty) = (lhs.ty(), rhs.ty());
 
@@ -172,16 +176,16 @@ impl Compiler {
         }
 
         if self.ty.types.is_pointer(rty) && op == BinOp::Add && self.ty.types.is_integer(lty) {
-            return self.check_binary(
-                f,
-                scope,
-                Binary {
-                    op,
-                    a: b,
-                    b: a,
-                },
-                expected,
+            // Both operands are evaluated already, in the order written.
+            return self.pointer_offset(f, op, rhs, lhs, span);
+        }
+
+        if op == BinOp::Sub && self.ty.types.is_pointer(rty) && self.ty.types.is_integer(lty) {
+            return crate::sema::err_help(
+                Code::BinaryIntegerMinusPointer,
                 span,
+                "a pointer cannot be subtracted from an integer",
+                "write `pointer - count` to move a pointer back, or subtract two pointers to count the elements between them",
             );
         }
 
@@ -263,6 +267,7 @@ fn arith_op(op: BinOp, float: bool, signed: bool) -> Option<ir::BinOp> {
                 I::LShr
             }
         }
+        (BinOp::ShrLogical, _) => I::LShr,
         (BinOp::Rotl, _) => I::Rotl,
         (BinOp::Rotr, _) => I::Rotr,
         _ => return None,
@@ -307,7 +312,10 @@ fn is_comparison(op: BinOp) -> bool {
 }
 
 fn is_shift(op: BinOp) -> bool {
-    matches!(op, BinOp::Shl | BinOp::Shr | BinOp::Rotl | BinOp::Rotr)
+    matches!(
+        op,
+        BinOp::Shl | BinOp::Shr | BinOp::ShrLogical | BinOp::Rotl | BinOp::Rotr
+    )
 }
 
 fn is_bitwise(op: BinOp) -> bool {

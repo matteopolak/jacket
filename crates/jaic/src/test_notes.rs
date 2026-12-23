@@ -1,6 +1,6 @@
 //! The notes of a `// test:` comment at the top of a source file, and the target filters
-//! (`only(.WINDOWS)`, `skip_on(.WASM)`) among them. `jacket test` reads them to decide what to
-//! run; `jailint` reads them to decide what to compile a file as.
+//! (`only(.WINDOWS)`, `skip_on(.WASM)`) among them. Where a test file runs is decided here:
+//! `jacket test` asks to pick what to run, `jailint` to pick what to compile a file as.
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -26,7 +26,6 @@ pub fn in_compile_fail_folder(path: &Path) -> bool {
     folder.and_then(Path::file_name) == Some(COMPILE_FAIL_DIR.as_ref())
         && folder.and_then(Path::parent).and_then(Path::file_name) == Some("tests".as_ref())
 }
-
 
 /// The test root `file` is a test program of, when `jacket test` builds it as a program of its
 /// own: a `.jai` file directly in `<root>/tests/` (a unit-test file, or a golden-output one), in
@@ -65,6 +64,51 @@ pub fn test_program_root(file: &Path, has_expectations: impl Fn(&Path) -> bool) 
     let tests = folder.ancestors().find(|dir| named(dir, "tests"))?;
 
     has_expectations(file).then(|| tests.parent().map(Path::to_path_buf))?
+}
+
+/// Whether the file holding `source` is a golden test, a program of its own, and so not part of
+/// its folder's unit-test program: it ends with expected output (a block that does not read
+/// counts, so the run reports it), or says in its header what the diagnostics contain
+/// (`compile_fail("text")`), which needs none.
+///
+/// ```
+/// use jaic::test_notes::is_golden;
+/// assert!(is_golden("main :: () {}\n//= exit 0\n"));
+/// assert!(is_golden("// test: compile_fail(\"x\")\n"));
+/// assert!(!is_golden("t :: () {} @test\n"));
+/// ```
+pub fn is_golden(source: &str) -> bool {
+    crate::test_expectations::Expectations::is_present(source)
+        || header_notes(source)
+            .iter()
+            .any(|n| n.starts_with("compile_fail("))
+}
+
+/// Why the file holding `source` does not run on `target`, if it does not, going by the notes of
+/// its `// test:` header. The files of a folder's unit tests that run on a target are one program
+/// there.
+///
+/// ```
+/// use jaic::test_notes::{RunMode, Target, file_skip_reason};
+/// let windows = Target {
+///     os: "windows".into(),
+///     cpu: "x64".into(),
+///     mode: RunMode::Native,
+/// };
+/// let source = "// test: only(.LINUX)\nt :: () {} @test\n";
+/// assert_eq!(
+///     file_skip_reason(source, &windows).as_deref(),
+///     Some("only on linux")
+/// );
+/// ```
+pub fn file_skip_reason(source: &str, target: &Target) -> Option<String> {
+    header_target_notes(source).0.skip_reason(target)
+}
+
+/// [`file_skip_reason`] for callers that have no run mode (linting): whether the file runs on
+/// `os` and `cpu` in any of them.
+pub fn file_runs_on(source: &str, os: &str, cpu: &str) -> bool {
+    header_target_notes(source).0.runs_on(os, cpu)
 }
 
 /// How a test run treats the program: builds and runs it, interprets it, or only type-checks it
@@ -111,7 +155,7 @@ pub struct Target {
 }
 
 /// Target OS names a test note may name.
-pub const OS_NAMES: [&str; 5] = ["linux", "macos", "windows", "wasm", "android"];
+pub const OS_NAMES: [&str; 6] = ["linux", "macos", "windows", "wasm", "android", "ios"];
 /// Target CPU names a test note may name.
 pub const CPU_NAMES: [&str; 2] = ["x64", "arm64"];
 /// Run modes a test note may name.
@@ -189,7 +233,7 @@ impl TargetFilter {
                 .any(|names| names.contains(&name.as_str()))
             {
                 return Err(format!(
-                    "`@{call}` does not know the target `{name}`; use .LINUX, .MACOS, .WINDOWS, .WASM, .ANDROID, .X64, .ARM64, .INTERP or .NATIVE, and `mode =` or `cpu =` to narrow them"
+                    "`@{call}` does not know the target `{name}`; use .LINUX, .MACOS, .WINDOWS, .WASM, .ANDROID, .IOS, .X64, .ARM64, .INTERP or .NATIVE, and `mode =` or `cpu =` to narrow them"
                 ));
             }
 
@@ -412,7 +456,6 @@ fn dotted(names: &[&str]) -> String {
     let named: Vec<String> = names.iter().map(|n| n.to_ascii_uppercase()).collect();
     format!(".{}", named.join(" or ."))
 }
-
 
 /// A note's argument as written (case kept), without the quotes around it. Inside quotes, `\"` is a
 /// quote and `\\` a backslash; an unquoted argument is taken as it is.

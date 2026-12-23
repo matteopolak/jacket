@@ -1,5 +1,5 @@
 //! Name lookup through scopes, imports and using entries.
-use super::model::{EntityId, EntityKind, Found, ScopeId, ScopeKind, UsingEntry};
+use super::model::{EntityId, EntityKind, Found, ScopeId, ScopeKind, UsingEntry, UsingProvider};
 use super::module_lookup::filter_name;
 use crate::few::Few;
 use crate::sema::ast::UsingFilter;
@@ -27,11 +27,21 @@ impl Compiler {
             self.ct.twin.note_reference(name);
         }
 
-        let found = self.lookup_full_raw(scope, name)?;
+        let mut found = self.lookup_full_raw(scope, name)?;
+
+        // What a module of the program found through its own scopes.
+        if self.ns.files_then.is_some()
+            && let Found::Entities(ids) = &mut found
+            && ids.iter().any(|&e| !self.declared_later(e))
+        {
+            ids.retain(|&e| !self.declared_later(e));
+        }
 
         if self.pr.waiting_depth > 0 && matches!(&found, Found::Entities(ids) if ids.is_empty()) {
             self.pr.missed_names.push(name);
         }
+
+        self.note_outer_use(scope, name, &found);
 
         // A `#placeholder` reached through an import gives way to its definition (added
         // to the module by a metaprogram) found along with it.
@@ -53,6 +63,16 @@ impl Compiler {
                 )
             }
             other => other,
+        })
+    }
+
+    /// Whether `entity` is of a file of the program that came after what is being checked again
+    /// was first asked for (`Namespaces::files_then`).
+    fn declared_later(&self, entity: EntityId) -> bool {
+        self.ns.files_then.is_some_and(|files| {
+            let file = self.entity(entity).span.file;
+
+            file.0 >= files && !self.is_library_file(file)
         })
     }
 
@@ -113,6 +133,7 @@ impl Compiler {
             && !self.ed.is_live()
             && !self.epochs.lookup_without_expansion
             && self.ns.reexport_visiting.is_empty()
+            && self.ns.files_then.is_none()
             && self.diag.dependencies.bindings.is_empty();
         let generation = self.epochs.declaration_generation;
 
@@ -185,6 +206,11 @@ impl Compiler {
 
             if let Some(ids) = self.scope_names(sid, name) {
                 let mut ids = self.diag.bound_entities(ids);
+
+                if self.ns.files_then.is_some() {
+                    ids.retain(|&e| !self.declared_later(e));
+                }
+
                 // A `#placeholder` gives way to the real declaration (possibly
                 // added later by a metaprogram).
                 let is_placeholder =
@@ -229,7 +255,10 @@ impl Compiler {
             let known_miss = stable
                 && self.caches.scope_misses.get(&key) == Some(&generation)
                 && self.ns.reexport_visiting.is_empty();
-            let try_remember = stable && !known_miss && self.ns.reexport_visiting.is_empty();
+            let try_remember = stable
+                && !known_miss
+                && self.ns.reexport_visiting.is_empty()
+                && self.ns.files_then.is_none();
             let mut cacheable = try_remember;
             // Did the usings, imports or implicit modules of this scope hold the name at all?
             let mut contributed = false;
@@ -490,13 +519,14 @@ impl Compiler {
         Ok(())
     }
 
-    /// The `using` variables of the scope that provides `name` when two or more of them bring
-    /// it into scope, so the name cannot say which one it means; empty otherwise.
+    /// The `using`s of the scope that provides `name` when two or more of them bring it in, so
+    /// the name cannot say which one it means; empty otherwise. The same variable or type named
+    /// by two `using`s is one provider.
     pub(in crate::sema) fn ambiguous_using_providers(
         &mut self,
         scope: ScopeId,
         name: Sym,
-    ) -> Result<Vec<EntityId>> {
+    ) -> Result<Vec<UsingProvider>> {
         let mut current = Some(scope);
 
         while let Some(sid) = current {
@@ -504,13 +534,16 @@ impl Compiler {
 
             for k in 0..self.scope(sid).usings.len() {
                 let entry = self.scope(sid).usings[k].clone();
+                let provider = match (entry.place_entity(), entry.member_type()) {
+                    (Some(entity), _) => UsingProvider::Variable(entity),
+                    (None, Some(ty)) => UsingProvider::Type(ty),
+                    (None, None) => continue,
+                };
 
-                if let UsingEntry::Place {
-                    entity, ..
-                } = entry
+                if !providers.contains(&provider)
                     && self.aggregate_using_member(&entry, name)?.is_some()
                 {
-                    providers.push(entity);
+                    providers.push(provider);
                 }
             }
 

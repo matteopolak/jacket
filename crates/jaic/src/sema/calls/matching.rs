@@ -36,6 +36,17 @@ impl Compiler {
         };
         // A problem in the call itself, or in a default value of the procedure.
         let inside = within(span) || (header != Span::NONE && within(header));
+
+        // An error in the body of a procedure that checking the call needed (one `#modify`
+        // runs) stays at its statement.
+        if !inside && self.in_a_body(error.span) {
+            let mut d = error;
+
+            d.notes.push((span, format!("in call to `{name}`")));
+
+            return d;
+        }
+
         let mut d = Diagnostic {
             span: if inside {
                 error.span
@@ -55,7 +66,10 @@ impl Compiler {
             header.file == span.file && header.start < span.end && span.start < header.end;
 
         if header != Span::NONE && !overlaps {
-            d.notes.push((header, format!("`{name}` is declared here")));
+            let declared = self.declared_name_span(header);
+
+            d.notes
+                .push((declared, format!("`{name}` is declared here")));
         }
 
         if d.code == Code::ArgumentCount {
@@ -65,6 +79,15 @@ impl Compiler {
         d
     }
 
+    /// Whether `span` lies in the body of one of the program's procedures.
+    fn in_a_body(&self, span: Span) -> bool {
+        self.pr.procs.iter().any(|p| {
+            p.lit.body_span().is_some_and(|body| {
+                body.file == span.file && body.start <= span.start && span.end <= body.end
+            })
+        })
+    }
+
     /// Check whether `proc` accepts `args`, instantiating polymorphic procedures.
     pub(super) fn match_candidate(
         &mut self,
@@ -72,9 +95,10 @@ impl Compiler {
         args: &[CallArg],
         span: Span,
     ) -> Result<Candidate> {
-        let header = self.proc(proc).lit.header.clone();
-
+        // Deciding this can bake a `Code` parameter, so the header is read after it.
         self.refresh_implicit_poly(proc)?;
+
+        let header = self.proc(proc).lit.header.clone();
         let poly_vars = if self.proc(proc).is_poly {
             header_poly_names(&header)
         } else {
@@ -190,7 +214,7 @@ impl Compiler {
             match &slots[i] {
                 Slot::Default => {
                     if param.default.is_none() && !param.variadic {
-                        let name = param.name.map(|n| n.to_string()).unwrap_or_default();
+                        let name = param.name.map_or_default(|n| n.to_string());
 
                         return Err(Box::new(
                             Diagnostic::new(Code::ArgumentCount,

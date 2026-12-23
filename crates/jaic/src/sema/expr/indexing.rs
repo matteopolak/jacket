@@ -108,7 +108,7 @@ impl Compiler {
             return Ok(true);
         }
 
-        if !super::names_variable_path(base) {
+        if !super::constant_paths::names_variable_path(base) {
             return Ok(false);
         }
 
@@ -229,6 +229,7 @@ impl Compiler {
         index: &ast::Expr,
         span: Span,
     ) -> Result<Operand> {
+        self.pr.member_base = Some(base.span);
         let base_op = self.check_expr(f, scope, base, None)?;
 
         // `value[xx x]` on a struct with `operator []`: the cast takes its target from the
@@ -507,7 +508,7 @@ impl Compiler {
                     result: addr,
                     base_ty: bty,
                     result_ty: elem,
-                    index: lifetime_index,
+                    index: lifetime_index.and_then(|i| i64::try_from(i).ok()),
                     subscript: idx,
                 },
             );
@@ -523,7 +524,7 @@ impl Compiler {
                     value: addr,
                     source: data,
                     stride: elem,
-                    offset: lifetime_index,
+                    offset: lifetime_index.and_then(|i| i64::try_from(i).ok()),
                     span,
                 },
             );

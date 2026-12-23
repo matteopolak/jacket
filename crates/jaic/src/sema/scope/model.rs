@@ -66,6 +66,9 @@ pub struct Pending {
     /// Where the item sits among the declarations around it ([`Entity::order`]). `push_pending`
     /// sets it; the value a caller gives is ignored.
     pub order: u32,
+    /// How many `#insert`s produced the item, one inside another. Set by `push_pending`, as
+    /// `order` is.
+    pub code_insert_depth: u32,
 }
 
 /// A bit a lookup sets with one store, for the lint rules that ask afterwards whether it ever
@@ -120,6 +123,13 @@ impl ImportEntry {
             }
         )
     }
+}
+
+/// What a `using` reads a name from, to tell two of them apart.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum UsingProvider {
+    Variable(EntityId),
+    Type(TypeId),
 }
 
 /// `using x;` inside a body/struct: names are looked up as members of `value`.
@@ -408,6 +418,12 @@ pub struct Entity {
     /// A constant declared without a type whose value is an untyped literal (`X :: 5`):
     /// uses of it convert like the literal would.
     pub untyped_const: bool,
+    /// The untyped constant is an integer with a type of its own (`Origin::Run`).
+    pub own_type: bool,
+    /// An untyped constant declared as a complement, which stays one when read by name.
+    pub complement: bool,
+    /// The second number of a constant that has one (`Origin::Unsigned`).
+    pub written: Option<crate::sema::origin::Written>,
     /// A parameter `#bake_arguments` fixed, bound as a constant in the copy's scope. The copy's
     /// body is the original's source, so its uses of the name are those of the parameter.
     pub baked_argument: bool,

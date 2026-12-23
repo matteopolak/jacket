@@ -13,6 +13,7 @@ use crate::project::{ProgramInputs, module_import};
 use crate::sema::{Compiler, NativeFs, Options, ProgramSource, SharedFs};
 use crate::shared::Shared;
 use crate::source::FileId;
+use crate::target::Target;
 
 /// What compiling the module expanded.
 struct Expanded {
@@ -56,17 +57,11 @@ fn place_of(compiler: &Compiler, file: FileId) -> Option<PathBuf> {
 }
 
 /// The text of every `#insert` the module in `dir` runs when a program imports it without
-/// module parameters, searching `import_dirs` and then `stdlib` for modules.
-fn compile(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Expanded {
+/// module parameters, finding modules as a program of `inputs` does.
+fn compile(dir: &Path, inputs: &ProgramInputs) -> Expanded {
     let fs: SharedFs = Arc::new(NativeFs);
     let entry = canonical(&crate::paths::module_entry(dir));
-    let inputs = ProgramInputs {
-        configured: Vec::new(),
-        extra: import_dirs.to_vec(),
-        packages: Vec::new(),
-        stdlib: stdlib.to_path_buf(),
-    };
-    let options = Options::for_program(&*fs, &entry, &inputs);
+    let options = Options::for_program(&*fs, &entry, inputs);
     let Some((import, _)) = module_import(&entry, options.import_paths(), true, &|p| canonical(p))
     else {
         return Expanded {
@@ -74,7 +69,10 @@ fn compile(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Expanded {
             error: Some(format!("{} is not a module", entry.display())),
         };
     };
-    let host = Shared::new(SandboxHost::with_files(fs.clone(), &dir.to_string_lossy()));
+    let mut sandbox = SandboxHost::with_files(fs.clone(), &dir.to_string_lossy());
+
+    sandbox.foreign_refusal = Some("`jacket doc` does not run foreign code, so");
+    let host = Shared::new(sandbox);
     let mut started = LintCompile::start(LintSetup {
         fs,
         options,
@@ -118,8 +116,9 @@ fn compile(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Expanded {
             .src
             .sources
             .try_get(e.span.file)
-            .map(|s| format!(" ({}:{})", s.path, line_of(&s.text, e.span.start as usize)))
-            .unwrap_or_default();
+            .map_or_default(|s| {
+                format!(" ({}:{})", s.path, line_of(&s.text, e.span.start as usize))
+            });
         format!("{}{at}", e.message)
     });
 
@@ -129,20 +128,49 @@ fn compile(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Expanded {
     }
 }
 
+/// Where the documentation commands look for what a re-export or a doc link names: the import
+/// folders, then the libraries' builds for this machine.
+pub fn library_dirs(inputs: &ProgramInputs) -> Vec<PathBuf> {
+    let host = Target::host();
+    let platform = host.bindings_platform();
+
+    inputs
+        .extra
+        .iter()
+        .cloned()
+        .chain(
+            inputs
+                .bindings
+                .built
+                .iter()
+                .filter(|(at, _)| Some(at) == platform.as_ref())
+                .map(|(_, built)| built.clone()),
+        )
+        .chain(crate::project::shipped_bindings_dir(&inputs.stdlib, host))
+        .chain(crate::project::default_bindings_dir(&inputs.stdlib))
+        .collect()
+}
+
 /// What `jaic -doc_model` prints for the library in `dir`, with the text of its public top-level
 /// `#insert`s read as source. Compile-time code of the library runs in the compiler's sandbox,
 /// once, and only for a library that has such an `#insert`.
-pub fn model_json(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> String {
-    let (dir, stdlib) = (canonical(dir), canonical(stdlib));
+pub fn model_json(dir: &Path, inputs: &ProgramInputs) -> String {
+    let dir = canonical(dir);
+    let inputs = ProgramInputs {
+        stdlib: canonical(&inputs.stdlib),
+        ..inputs.clone()
+    };
+    let stdlib = inputs.stdlib.clone();
+    let import_dirs = library_dirs(&inputs);
     let mut expanded: Option<Expanded> = None;
 
-    crate::doc_comments::model_json_expanding(&dir, &stdlib, import_dirs, &mut |file, line| {
+    crate::doc_comments::model_json_expanding(&dir, &stdlib, &import_dirs, &mut |file, line| {
         let expanded = expanded.get_or_insert_with(|| {
             // Compiling needs a large stack, as `jaic` itself runs on.
             std::thread::scope(|scope| {
                 std::thread::Builder::new()
                     .stack_size(1 << 30)
-                    .spawn_scoped(scope, || compile(&dir, &stdlib, import_dirs))
+                    .spawn_scoped(scope, || compile(&dir, &inputs))
                     .ok()
                     .and_then(|worker| worker.join().ok())
                     .unwrap_or(Expanded {

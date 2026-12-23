@@ -2,10 +2,11 @@
 use super::literals::const_operand;
 use super::model::{PolyStruct, StructSource};
 use crate::diagnostics::Code;
-use crate::ide::{Owner, Recorder};
+use crate::ide::Owner;
 use crate::sema::TypeState;
 use crate::sema::err_help;
 use crate::sema::lower::{Operand, Origin};
+use crate::sema::opened_enums::body_constants;
 use crate::sema::scope::{EntityKind, ScopeKind};
 use crate::sema::value::PolyStructId;
 use crate::sema::{
@@ -80,12 +81,18 @@ impl Compiler {
     }
 
     fn run_deferred_struct_modify(&mut self, item: &DeferredModify) -> Result<()> {
-        let Some(block) = &item.lit.modify else {
+        if item.lit.modify.is_empty() {
             return Ok(());
-        };
+        }
+
         let name = item.name;
-        let modified =
-            self.run_struct_modify(item.def_scope, name, block, item.params.clone(), item.span)?;
+        let modified = self.run_struct_modify(
+            item.def_scope,
+            name,
+            &item.lit,
+            item.params.clone(),
+            item.span,
+        )?;
 
         if self.instance_arguments(&modified) != item.arguments {
             return err(
@@ -130,6 +137,7 @@ impl Compiler {
             fields: Arc::from([]),
             size: 0,
             align: 1,
+            under_aligned_members: false,
             layout: LayoutState::Pending,
             poly_parent: None,
             poly_args: poly
@@ -140,6 +148,10 @@ impl Compiler {
         });
         let module = self.scope(parent).module;
         let scope = self.new_scope(ScopeKind::Struct(ty), Some(parent), module, None);
+
+        if poly.is_some() {
+            self.note_instance_scope(scope);
+        }
 
         for (n, v, t) in bindings {
             // A parameter is declared where it is written, so a use goes there.
@@ -161,13 +173,21 @@ impl Compiler {
             let id = self.add_const(scope, n, at, v, t);
 
             // An integer argument converts to the integer type a use wants when it fits, as
-            // the literal it was written as would.
-            self.entity_mut(id).untyped_const = integer;
+            // the literal it was written as would. A parameter written with a type has it.
+            let entity = self.entity_mut(id);
+
+            entity.untyped_const = integer;
+            entity.own_type = integer && param.is_some();
         }
 
         let file_scope = scope;
 
         for stmt in &lit.body {
+            // An enum that cannot be opened is reported when the fields are collected.
+            for decl in body_constants(stmt).unwrap_or_default() {
+                self.add_struct_constant(scope, &decl);
+            }
+
             match &stmt.kind {
                 ast::StmtKind::Decl(decl) if decl.kind == ast::DeclKind::Var => {
                     for n in &decl.names {
@@ -176,20 +196,6 @@ impl Compiler {
                             .entry(scope)
                             .or_default()
                             .insert(n.name, decl.clone());
-                    }
-                }
-                ast::StmtKind::Decl(decl) if decl.kind == ast::DeclKind::Const => {
-                    for (index, n) in decl.names.iter().enumerate() {
-                        self.add_entity(
-                            scope,
-                            n.name,
-                            n.span,
-                            EntityKind::Decl {
-                                decl: decl.clone(),
-                                index,
-                            },
-                            true,
-                        );
                     }
                 }
                 // `M :: #import "Math";` names a module for the struct's own scope, so a `using M;`
@@ -239,6 +245,7 @@ impl Compiler {
                             stalled_at: None,
                             stalled_misses: 0,
                             order: 0,
+                            code_insert_depth: 0,
                         },
                     );
                 }
@@ -247,11 +254,20 @@ impl Compiler {
         }
 
         let s = self.ty.types.as_struct(ty).unwrap();
+        let has_using = |kind| {
+            lit.body.iter().any(|stmt| {
+                matches!(&stmt.kind, ast::StmtKind::Decl(decl) if decl.using && decl.kind == kind)
+            })
+        };
+        let using_fields = has_using(ast::DeclKind::Var);
+        let using_constants = has_using(ast::DeclKind::Const);
 
         self.ty.struct_asts.insert(
             s,
             StructSource {
                 lit,
+                using_fields,
+                using_constants,
                 scope,
                 extra: Vec::new(),
                 inits: Vec::new(),
@@ -439,14 +455,49 @@ impl Compiler {
         for k in 0..count {
             let item = self.read_value(data + k * esize, elem, span)?;
 
-            self.write_value(&mut array, k * esize, &item, elem, span)?;
+            self.write_first_value(&mut array, k * esize, &item, elem, span)?;
         }
 
         Ok(Some((elem, array, count)))
     }
 
-    /// Returns the instance of polymorphic struct `ps` for `args`, creating it on first use. Fails when `ps` already has [`MAX_INSTANCES`](crate::sema::MAX_INSTANCES) instances.
+    /// Returns the instance of polymorphic struct `ps` for `args`, creating it on first use.
     pub fn instantiate_struct(
+        &mut self,
+        ps: PolyStructId,
+        args: Vec<(Option<Sym>, Operand)>,
+        span: Span,
+    ) -> Result<TypeId> {
+        self.keeping_instance_depth(|c| c.instantiate_struct_one(ps, args, span))
+    }
+
+    /// The value of the default `d` of a parameter of type `ty` of the struct `name`, bound in
+    /// `param_scope`.
+    fn struct_param_default(
+        &mut self,
+        param_scope: ScopeId,
+        name: Sym,
+        d: &ast::Expr,
+        ty: TypeId,
+    ) -> Result<Operand> {
+        // The declared type lets `.FIRST` defaults find their enum.
+        let expected = (ty != TypeId::VOID).then_some(ty);
+
+        self.evaluating_parameter(name, d.span, |c| {
+            let op = c.eval_const_or_run(param_scope, d, expected)?;
+
+            // Naming a polymorphic struct as the type instantiates it.
+            if ty == TypeId::TYPE
+                && let Value::Type(t) = c.struct_arg_value(param_scope, op.clone(), ty, d.span)?
+            {
+                return Ok(Operand::Type(t));
+            }
+
+            Ok(op)
+        })
+    }
+
+    fn instantiate_struct_one(
         &mut self,
         ps: PolyStructId,
         args: Vec<(Option<Sym>, Operand)>,
@@ -478,7 +529,7 @@ impl Compiler {
                 named.push((Some(n), const_operand(value, ty)));
             }
 
-            return self.instantiate_struct(origin, named, span);
+            return self.instantiate_struct_one(origin, named, span);
         }
 
         let module = self.scope(def_scope).module;
@@ -580,7 +631,9 @@ impl Compiler {
             }
 
             let ty = match &p.ty {
-                Some(t) => self.eval_type(param_scope, t)?,
+                Some(t) => {
+                    self.evaluating_parameter(name, t.span, |c| c.eval_type(param_scope, t))?
+                }
                 None => TypeId::VOID,
             };
 
@@ -618,7 +671,7 @@ impl Compiler {
                             (v, _) => v,
                         };
 
-                        self.write_value(&mut array, k as u64 * esize, &v, elem, p.span)?;
+                        self.write_first_value(&mut array, k as u64 * esize, &v, elem, p.span)?;
                     }
 
                     Ok(())
@@ -641,11 +694,7 @@ impl Compiler {
             let argument = match values[i].take() {
                 Some(op) => op,
                 None => match &p.default {
-                    Some(d) => {
-                        // The declared type lets `.FIRST` defaults find their enum.
-                        let expected = (ty != TypeId::VOID).then_some(ty);
-                        self.eval_const_or_run(param_scope, d, expected)?
-                    }
+                    Some(d) => self.struct_param_default(param_scope, name, d, ty)?,
                     None => {
                         return err_help(
                             Code::StructMissingArgumentParameter,
@@ -685,7 +734,7 @@ impl Compiler {
             let ty = if ty == TypeId::VOID && argument_ty != TypeId::COMPILE_TIME {
                 argument_ty
             } else if ty == TypeId::VOID {
-                self.type_of_value(&value)
+                self.type_of_value(&value)?
             } else {
                 ty
             };
@@ -697,7 +746,7 @@ impl Compiler {
 
         by_param.finish(&mut bindings, &mut key);
 
-        if let Some(block) = &lit.modify {
+        if !lit.modify.is_empty() {
             let baked = self.ty.poly_structs[ps.0 as usize].baked.len();
             let params = bindings.split_off(baked);
             // During the layout of `Context` the block cannot run (compile-time code needs the
@@ -717,7 +766,7 @@ impl Compiler {
                 });
                 params
             } else {
-                self.run_struct_modify(def_scope, name, block, params, span)?
+                self.run_struct_modify(def_scope, name, &lit, params, span)?
             };
 
             key = modified.iter().map(|(_, v, _)| v.clone()).collect();
@@ -733,21 +782,16 @@ impl Compiler {
             .instances
             .get(&cache_key)
         {
+            self.ide_note_struct_instance(t);
             return Ok(t);
         }
 
-        if self.ty.poly_structs[ps.0 as usize].instances.len() >= crate::sema::MAX_INSTANCES {
-            return err(
-                Code::TooManyInstances,
-                span,
-                crate::sema::too_many_instances(name),
-            );
-        }
+        self.enter_instance(name, span)?;
 
-        let frame = self.ed.enter(Owner::PolyStruct(ps));
+        let frame = self.ide_enter(Owner::PolyStruct(ps));
         let t = self.new_struct_type(name, lit, def_scope, bindings, Some((ps, key.clone())));
 
-        self.ed.leave(frame);
+        self.ide_leave(frame);
 
         if !cases.is_empty() {
             self.ty.variadic_cases.insert(t, cases);
@@ -756,6 +800,7 @@ impl Compiler {
         self.ty.poly_structs[ps.0 as usize]
             .instances
             .insert(cache_key, t);
+        self.ide_note_struct_instance(t);
         Ok(t)
     }
 }

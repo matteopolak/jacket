@@ -1,5 +1,5 @@
 //! The meeting point between the interpreter and a debugger attached to this `jaic`
-//! (`-debug_compile_time`, docs/maintainers/compiler/compile-time-debugging.md).
+//! (`-debug_compile_time`, docs/tools/debugging-compile-time-code.md).
 //!
 //! The interpreter never speaks a protocol. It owns a [`Hub`] and exchanges plain data with
 //! whoever serves the other end (the `jaic-debug` crate speaks the Debug Adapter Protocol). The
@@ -26,6 +26,9 @@ pub enum Stream {
 pub struct Breakpoint {
     pub id: i64,
     pub line: u32,
+    /// Stop only at the statement that starts at this column (from 1); `None` stops at the
+    /// first statement of the line.
+    pub column: Option<u32>,
     /// Stop only when this is true (`i == 3`).
     pub condition: Option<String>,
     /// Stop only on the hits this accepts, counting those where the condition held.
@@ -110,6 +113,7 @@ pub enum Event {
     BreakpointVerified {
         id: i64,
         line: u32,
+        column: Option<u32>,
         path: String,
     },
     /// A breakpoint in generated text that the build no longer makes: the text at its site is
@@ -147,11 +151,21 @@ pub struct FrameInfo {
 pub enum Resume {
     Continue,
     /// Step over: the next line of this frame or a caller.
-    Next,
+    Next(Granularity),
     /// Step in: the next line anywhere.
-    In,
+    In(Granularity),
     /// Step out: the next line after this frame returns.
-    Out,
+    Out(Granularity),
+}
+
+/// The unit of a step.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Granularity {
+    /// Skip the statements that start on the line already shown.
+    #[default]
+    Line,
+    /// Stop at every statement.
+    Statement,
 }
 
 /// A scope of a frame: `Locals`.

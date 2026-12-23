@@ -5,6 +5,19 @@ use super::{Compiler, Result, ScopeId, TypeId, Value, ast, err, ir};
 use crate::diagnostics::Code;
 use crate::types::TypeKind;
 
+/// A constant expression's value, as an argument of an `#import` passes it on.
+pub(in crate::sema) struct ConstLiteral {
+    pub value: Value,
+    /// `VOID` when it has none.
+    pub ty: TypeId,
+    /// An untyped literal (`3`, `N` for `N :: 3`), which converts to any numeric type it fits.
+    pub untyped: bool,
+    /// An untyped integer with a type of its own (`Origin::Run`).
+    pub own_type: bool,
+    /// The second number of a constant that has one (`Origin::Unsigned`).
+    pub written: Option<i128>,
+}
+
 impl Compiler {
     /// Evaluates `expr` in `scope` as a constant integer; a bool gives 0 or 1. Fails with `ExpectedConstantInteger` for anything else.
     pub fn eval_int(&mut self, scope: ScopeId, expr: &ast::Expr) -> Result<i128> {
@@ -40,28 +53,53 @@ impl Compiler {
         scope: ScopeId,
         expr: &ast::Expr,
     ) -> Result<(Value, TypeId)> {
-        let (value, ty, _) = self.eval_const_literal(scope, expr)?;
-        Ok((value, ty))
+        let literal = self.eval_const_literal(scope, expr)?;
+        Ok((literal.value, literal.ty))
     }
 
-    /// `eval_const_typed`, plus whether the value is an untyped literal constant (`3`,
-    /// `N` for `N :: 3`), which converts to any numeric type it fits.
-    pub fn eval_const_literal(
+    /// `eval_const_typed`, with what else is known about the constant.
+    pub(in crate::sema) fn eval_const_literal(
         &mut self,
         scope: ScopeId,
         expr: &ast::Expr,
-    ) -> Result<(Value, TypeId, bool)> {
+    ) -> Result<ConstLiteral> {
+        let literal = |value, ty| ConstLiteral {
+            value,
+            ty,
+            untyped: false,
+            own_type: false,
+            written: None,
+        };
         let op = self.eval_const_or_run(scope, expr, None)?;
 
         match op {
-            Operand::Type(t) => Ok((Value::Type(t), TypeId::VOID, false)),
-            Operand::Const {
-                value,
-                ty,
-                untyped,
+            Operand::Type(t) => Ok(literal(Value::Type(t), TypeId::VOID)),
+            constant @ Operand::Const {
                 ..
-            } => Ok((value, ty, untyped)),
-            Operand::Procs(p) if p.len() == 1 => Ok((Value::Proc(p[0]), TypeId::VOID, false)),
+            } => {
+                let own = constant.has_own_type();
+                let Operand::Const {
+                    value,
+                    ty,
+                    untyped,
+                    origin,
+                } = constant
+                else {
+                    unreachable!("matched as a constant")
+                };
+
+                Ok(ConstLiteral {
+                    value,
+                    ty,
+                    untyped,
+                    own_type: own,
+                    written: match origin {
+                        crate::sema::lower::Origin::Unsigned(w) => Some(self.ty.written.get(w)),
+                        _ => None,
+                    },
+                })
+            }
+            Operand::Procs(p) if p.len() == 1 => Ok(literal(Value::Proc(p[0]), TypeId::VOID)),
             other => err(
                 Code::InternalError,
                 expr.span,
@@ -147,16 +185,20 @@ impl Compiler {
                 value: Value::Null,
                 ..
             } => Ok(false),
+            Operand::Const {
+                value: Value::String(text),
+                ..
+            } => Ok(!text.is_empty()),
             // `#code,null` is the empty code; any other code holds.
             Operand::Const {
                 value: Value::Code(code),
                 ..
             } => Ok(!matches!(
                 &*self.pr.codes[code.0 as usize],
-                ast::CodeBody::Expr(e) if matches!(e.kind, ast::ExprKind::Null)
+                ast::CodeBody::Null(_)
             )),
             Operand::Const {
-                value: Value::Proc(_) | Value::Type(_) | Value::String(_),
+                value: Value::Proc(_) | Value::Type(_),
                 ..
             }
             | Operand::Type(_)
@@ -259,19 +301,22 @@ impl Compiler {
             body,
             flags,
         } = &expr.kind
-            && flags.iter().any(|flag| flag.name.as_str() == "host")
-            && self.options.is_cross_build()
+            && let Some(results) = self.run_on_host_twin(scope, body, flags, expr.span)?
         {
-            return self.check_isolated_host_run_all(body, expr.span);
+            return Ok(results);
         }
 
         if let ast::ExprKind::Run {
             body,
             flags,
         } = &expr.kind
-            && let Some(results) = self.run_on_host_twin(scope, body, flags, expr.span)?
         {
-            return Ok(results);
+            let executed = match &**body {
+                ast::RunBody::Expr(e) => e.span,
+                ast::RunBody::Block(_) => expr.span,
+            };
+
+            self.note_plain_run(executed, expr.span, flags);
         }
 
         if self.meta.twin
@@ -330,7 +375,7 @@ impl Compiler {
         }
     }
 
-    /// Like `eval_const`, but general expressions are always allowed (global initializers).
+    /// Like `eval_const`, but an expression may read variables, whose values are those at compile time.
     pub fn eval_const_or_run(
         &mut self,
         scope: ScopeId,

@@ -2,20 +2,43 @@
 use crate::ast::BinOp;
 use crate::diagnostics::Code;
 use crate::ir::{CmpOp, Ty};
+use crate::sema::binary::Binary;
+use crate::sema::calls::{Overloaded, binop_text};
 use crate::sema::lower::{FnCtx, Operand};
-use crate::sema::{Compiler, Diagnostic, Result, ScopeId, Span, TypeId, Value, ast, ir};
+use crate::sema::{Compiler, Diagnostic, Result, ScopeId, Span, TypeId, Value, ir};
 
 impl Compiler {
     pub(in crate::sema) fn check_logical(
         &mut self,
         f: &mut FnCtx,
         scope: ScopeId,
-        op: BinOp,
-        a: &ast::Expr,
-        b: &ast::Expr,
+        node: Binary<'_>,
         span: Span,
     ) -> Result<Operand> {
+        let Binary {
+            op,
+            a,
+            b,
+        } = node;
         let lhs = self.check_expr(f, scope, a, Some(TypeId::BOOL))?;
+        // The condition of an `#if` is made of these, and may decide which operators exist.
+        let settled = matches!(
+            lhs,
+            Operand::Const {
+                value: Value::Bool(_),
+                ..
+            }
+        );
+
+        if !settled && self.overloads_logical(scope, node, lhs.ty(), span)? {
+            let rhs = self.check_expr(f, scope, b, None)?;
+
+            if let Overloaded::Called(result) =
+                self.try_binary_operator_overload(f, scope, node, &lhs, &rhs, span)?
+            {
+                return Ok(result);
+            }
+        }
 
         if let Operand::Const {
             value, ..
@@ -40,12 +63,9 @@ impl Compiler {
                     value, ..
                 } = &rhs
                 {
-                    let r = match value {
-                        Value::Bool(v) => *v,
-                        Value::Int(v) => *v != 0,
-                        Value::Null => false,
-                        _ => true,
-                    };
+                    // A type or a procedure holds.
+                    let r = value.truth().unwrap_or(true);
+
                     return Ok(Operand::bool(r));
                 }
 
@@ -88,6 +108,36 @@ impl Compiler {
             ty: TypeId::BOOL,
             val: f.b.load(Ty::I8, result),
         })
+    }
+
+    /// Whether an `operator &&` or `operator ||` takes the operands of `node`, whose left one has
+    /// type `left`. Such an operator is called with both operands evaluated. Decided without
+    /// emitting code, since the built-in operator may skip the right operand.
+    fn overloads_logical(
+        &mut self,
+        scope: ScopeId,
+        node: Binary<'_>,
+        left: TypeId,
+        span: Span,
+    ) -> Result<bool> {
+        if self
+            .operand_operator_candidates(scope, binop_text(node.op), &[left])?
+            .is_empty()
+        {
+            return Ok(false);
+        }
+
+        let mut scratch = self.scratch_ctx(scope);
+        let (Ok(lhs), Ok(rhs)) = (
+            self.check_expr(&mut scratch, scope, node.a, None),
+            self.check_expr(&mut scratch, scope, node.b, None),
+        ) else {
+            return Ok(false);
+        };
+        let tried =
+            self.try_binary_operator_overload(&mut scratch, scope, node, &lhs, &rhs, span)?;
+
+        Ok(matches!(tried, Overloaded::Called(_)))
     }
 
     pub(in crate::sema) fn string_compare(

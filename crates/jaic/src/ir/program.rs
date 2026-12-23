@@ -40,7 +40,7 @@ pub struct Global {
     /// Pointer fixups applied to `init`.
     pub relocs: Vec<Reloc>,
     pub read_only: bool,
-    /// `#program_export` name, if any.
+    /// `#program_export` name, if any: the symbol, visible outside the output.
     pub export: Option<String>,
     /// The linker section the variable is placed in (`@Section(".name")`), or the default one.
     pub section: Option<String>,
@@ -133,6 +133,9 @@ pub struct Program {
     pub func_keys: Vec<u64>,
     /// The keys in `func_keys`, for the check that each is taken once.
     pub used_func_keys: crate::fxhash::HashSet<u64>,
+    /// For a key several functions have asked for, the one the last of them got: where the next
+    /// one carries on from. Thousands of `#run`s can ask for one.
+    pub alike_funcs: crate::fxhash::HashMap<u64, u64>,
     /// Each function's signature as soon as it is reserved for a procedure, before its body
     /// is lowered (`reserve_func_with_sig`); `None` for functions reserved without one.
     pub reserved_sigs: Vec<Option<Sig>>,
@@ -144,9 +147,16 @@ pub struct Program {
     pub used_global_keys: crate::fxhash::HashSet<u64>,
     /// How many globals have been made after the first with the same content key.
     pub alike_globals: crate::fxhash::HashMap<u64, u64>,
+    /// Emptied globals, which nothing the program runs uses: output leaves them out
+    /// (`output_globals`). Compile-time code makes some that a build reading a cache does not.
+    pub omitted_globals: crate::fxhash::HashSet<u32>,
     /// Globals holding the text of one note each, with where the note is written: an editor
     /// compile watches what compile-time code reads them (`interp::note_watch`).
     pub note_globals: crate::fxhash::HashMap<GlobalId, crate::interp::note_watch::NotePlace>,
+    /// Globals the compiler makes for its own compile-time work (a run's result, the variables of
+    /// a `#modify`, temporary storage) and those of the default allocator. What they hold says
+    /// nothing about what the program's code left behind (`Interp::state_changed`).
+    pub scratch_globals: crate::fxhash::HashSet<GlobalId>,
     /// Assembly for the whole module (`@Module_Asm` on a string constant), in source order:
     /// reset code and the like, which the program's own symbols name.
     pub module_asm: Vec<String>,
@@ -205,6 +215,23 @@ impl Program {
         self.alike_globals = crate::fxhash::HashMap::default();
     }
 
+    /// Gives each function in `keys` (its number and its new key) that key, and names every global
+    /// again after the functions it points at. The keys must differ from each other; a key that a
+    /// function not in the list has is taken from it, so list every function that has code.
+    pub fn rename_funcs(&mut self, keys: Vec<(usize, u64)>) {
+        self.used_func_keys = keys.iter().map(|&(_, key)| key).collect();
+        self.alike_funcs.clear();
+
+        for (i, key) in keys {
+            self.func_keys[i] = key;
+        }
+
+        let globals: Vec<GlobalId> = (0..self.globals.len() as u32).map(GlobalId).collect();
+
+        self.alike_globals.clear();
+        self.rekey_globals(&globals);
+    }
+
     /// Reserves an id and a name for a function whose body is lowered later, with no signature
     /// recorded. `key` says what the function is (`func_keys`); a key another function has is
     /// mixed again until it is free, which only a hash collision causes.
@@ -222,10 +249,17 @@ impl Program {
             }
         }
 
+        let asked = key;
         let mut key = key;
 
-        while !self.used_func_keys.insert(key) {
-            key = key.wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29) ^ 1;
+        if !self.used_func_keys.insert(key) {
+            key = self.alike_funcs.get(&asked).copied().unwrap_or(asked);
+
+            while !self.used_func_keys.insert(key) {
+                key = key.wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29) ^ 1;
+            }
+
+            self.alike_funcs.insert(asked, key);
         }
 
         self.funcs.push(None);
@@ -288,6 +322,37 @@ impl Program {
         format!("{name}.{:x}", self.func_keys[id])
     }
 
+    /// What each function is, in terms that mean the same in every compile: its name,
+    /// its signature, and which of the functions that have both it is in the order they were made.
+    /// `Program::func_keys` would do as an identity, but it holds the position of the declaration, so
+    /// an edit above a function would make it, and every function that calls it, a different one.
+    /// The same function in another compile may be another number, which only costs a hit; two
+    /// functions of one compile are never the same number.
+    pub fn func_identities(&self) -> Vec<u64> {
+        use std::hash::Hash;
+
+        let mut made: crate::fxhash::HashMap<u128, u64> = crate::fxhash::HashMap::default();
+
+        (0..self.funcs.len())
+            .map(|i| {
+                let mut print = crate::fingerprint::Fingerprint::new("function identity");
+
+                self.func_names[i].hash(&mut print);
+                self.func_sig(FuncId(i as u32)).hash(&mut print);
+
+                let count = made.entry(print.finish128()).or_insert(0);
+
+                if self.funcs[i].is_some() {
+                    *count += 1;
+                }
+
+                // A function reserved and never lowered is not the one of its name that was.
+                (*count, self.funcs[i].is_some()).hash(&mut print);
+                print.finish128() as u64
+            })
+            .collect()
+    }
+
     /// Function `id`'s signature: its lowered body's, or the one it was reserved with.
     pub fn func_sig(&self, id: FuncId) -> Option<&Sig> {
         let i = id.0 as usize;
@@ -317,8 +382,123 @@ impl Program {
             return;
         }
 
-        self.settle_pointer_free_globals();
-        self.settle_pointing_globals();
+        let (depth, deepest) = self.global_depths();
+        let classes = self.pointer_free_classes();
+        let mut wanted: Vec<bool> = depth.iter().map(|&d| d > 0).collect();
+
+        for member in classes.values().flatten() {
+            wanted[*member] = true;
+        }
+
+        if !wanted.contains(&true) {
+            return;
+        }
+
+        let users = self.global_users(&depth, &wanted);
+
+        self.settle_pointer_free_globals(classes, &users);
+        self.settle_pointing_globals(&depth, deepest, &users);
+    }
+
+    /// How far each global is from a global that points at nothing: 0 for one with no pointer to a
+    /// global, one more than its deepest target otherwise (a cycle ends where it is met again).
+    /// And the greatest depth.
+    fn global_depths(&self) -> (Vec<usize>, usize) {
+        let count = self.globals.len();
+        let mut depth = vec![0usize; count];
+        // 0: not looked at, 1: being looked at (a cycle ends here), 2: done.
+        let mut state = vec![0u8; count];
+
+        for start in 0..count {
+            if state[start] != 0 {
+                continue;
+            }
+
+            let mut stack = vec![(start, 0usize)];
+
+            state[start] = 1;
+
+            while let Some(&mut (g, ref mut next)) = stack.last_mut() {
+                if let Some(reloc) = self.globals[g].relocs.get(*next) {
+                    *next += 1;
+
+                    let RelocTarget::Global(t) = reloc.target else {
+                        continue;
+                    };
+                    let t = t.0 as usize;
+
+                    if state[t] == 0 {
+                        state[t] = 1;
+                        stack.push((t, 0));
+                    } else if state[t] == 2 {
+                        depth[g] = depth[g].max(depth[t] + 1);
+                    }
+                } else {
+                    state[g] = 2;
+                    stack.pop();
+
+                    if let Some(&(parent, _)) = stack.last() {
+                        depth[parent] = depth[parent].max(depth[g] + 1);
+                    }
+                }
+            }
+        }
+
+        let deepest = depth.iter().copied().max().unwrap_or(0);
+
+        (depth, deepest)
+    }
+
+    /// What tells each global that `wanted` marks apart from the globals alike in all of its
+    /// content, whatever order they were made in, as one hash: the functions that use it, and
+    /// where, and the hash of every global that points at it, with the place of the pointer. 0
+    /// for a global without users. A global's own key is no help, since the keys of alike
+    /// globals are what is being settled. `depth` is [`Program::global_depths`]; a pointer back
+    /// up a cycle is not followed.
+    fn global_users(&self, depth: &[usize], wanted: &[bool]) -> Vec<u64> {
+        use std::hash::{Hash, Hasher};
+
+        let mut users = self.global_users_from_code(wanted);
+        let mut hashes = vec![0; self.globals.len()];
+        let mut order: Vec<usize> = (0..self.globals.len()).filter(|&g| wanted[g]).collect();
+
+        // A global's list is complete once every global above it has been passed down.
+        order.sort_by_key(|&g| std::cmp::Reverse(depth[g]));
+
+        for g in order {
+            let mut list = std::mem::take(&mut users[g]);
+
+            if list.is_empty() {
+                continue;
+            }
+
+            list.sort_unstable();
+            list.dedup();
+
+            let mut h = crate::fxhash::FxHasher::default();
+
+            list.hash(&mut h);
+            hashes[g] = h.finish();
+
+            for reloc in &self.globals[g].relocs {
+                let RelocTarget::Global(target) = reloc.target else {
+                    continue;
+                };
+                let t = target.0 as usize;
+
+                if !wanted[t] || depth[t] >= depth[g] {
+                    continue;
+                }
+
+                let mut h = crate::fxhash::FxHasher::default();
+
+                h.write_u64(reloc.offset);
+                h.write_i64(reloc.addend);
+                users[t].push((hashes[g], h.finish()));
+            }
+        }
+
+        hashes
     }
 
     /// The keys of the functions that refer to each global that `wanted` marks. Code that only ran at compile time
@@ -354,7 +534,9 @@ impl Program {
         users
     }
 
-    fn settle_pointer_free_globals(&mut self) {
+    /// The globals that point at no global, by content: the classes of more than one, and a lone
+    /// global that does not hold its content's own key.
+    fn pointer_free_classes(&self) -> crate::fxhash::HashMap<u64, Vec<usize>> {
         let mut classes: crate::fxhash::HashMap<u64, Vec<usize>> =
             crate::fxhash::HashMap::default();
 
@@ -376,30 +558,16 @@ impl Program {
         classes.retain(|content, members| {
             members.len() > 1 || self.global_keys[members[0]] != *content
         });
+        classes
+    }
 
+    fn settle_pointer_free_globals(
+        &mut self,
+        mut classes: crate::fxhash::HashMap<u64, Vec<usize>>,
+        users: &[u64],
+    ) {
         if classes.is_empty() {
             return;
-        }
-
-        let mut wanted = vec![false; self.globals.len()];
-
-        for member in classes.values().flatten() {
-            wanted[*member] = true;
-        }
-
-        let mut users = self.global_users_from_code(&wanted);
-
-        for (j, g) in self.globals.iter().enumerate() {
-            for reloc in &g.relocs {
-                if let RelocTarget::Global(target) = reloc.target {
-                    users[target.0 as usize].push((self.global_keys[j], 0));
-                }
-            }
-        }
-
-        for list in &mut users {
-            list.sort_unstable();
-            list.dedup();
         }
 
         let mut contents: Vec<u64> = classes.keys().copied().collect();
@@ -426,68 +594,12 @@ impl Program {
     /// Names the globals that hold pointers to other globals again, the ones that point at
     /// nothing but data first: a global's key is made of its targets' keys, so it is only right
     /// once they are. Members of a class are told apart by the functions that use them.
-    fn settle_pointing_globals(&mut self) {
+    fn settle_pointing_globals(&mut self, depth: &[usize], deepest: usize, users: &[u64]) {
         let count = self.globals.len();
-        let mut depth = vec![0usize; count];
-        // 0: not looked at, 1: being looked at (a cycle ends here), 2: done.
-        let mut state = vec![0u8; count];
-
-        for start in 0..count {
-            if state[start] != 0 {
-                continue;
-            }
-
-            let mut stack = vec![(start, 0usize)];
-
-            state[start] = 1;
-
-            while let Some(&mut (g, ref mut next)) = stack.last_mut() {
-                let target = self.globals[g]
-                    .relocs
-                    .iter()
-                    .filter_map(|r| match r.target {
-                        RelocTarget::Global(t) => Some(t.0 as usize),
-                        _ => None,
-                    })
-                    .nth(*next);
-
-                if let Some(t) = target {
-                    *next += 1;
-
-                    if state[t] == 0 {
-                        state[t] = 1;
-                        stack.push((t, 0));
-                    } else if state[t] == 2 {
-                        depth[g] = depth[g].max(depth[t] + 1);
-                    }
-                } else {
-                    state[g] = 2;
-                    stack.pop();
-
-                    if let Some(&(parent, _)) = stack.last() {
-                        depth[parent] = depth[parent].max(depth[g] + 1);
-                    }
-                }
-            }
-        }
-
-        let deepest = depth.iter().copied().max().unwrap_or(0);
 
         if deepest == 0 {
             return;
         }
-
-        let users = {
-            let wanted: Vec<bool> = depth.iter().map(|&d| d > 0).collect();
-            let mut users = self.global_users_from_code(&wanted);
-
-            for list in &mut users {
-                list.sort_unstable();
-                list.dedup();
-            }
-
-            users
-        };
 
         for layer in 1..=deepest {
             let mut classes: crate::fxhash::HashMap<u64, Vec<usize>> =
@@ -532,6 +644,14 @@ impl Program {
         self.globals.push(global);
         self.global_keys.push(key);
         GlobalId(self.globals.len() as u32 - 1)
+    }
+
+    /// [`Self::add_global`] for one in `scratch_globals`.
+    pub fn add_scratch_global(&mut self, global: Global) -> GlobalId {
+        let id = self.add_global(global);
+
+        self.scratch_globals.insert(id);
+        id
     }
 
     /// Points global `id` at `relocs` and names it again by them. For a global copied from
@@ -679,6 +799,81 @@ impl Program {
         format!("{}.{:016x}", self.globals[id].name, self.global_keys[id])
     }
 
+    /// The numbers of the globals that output holds, in the order to declare and lay them out:
+    /// by key. A build that takes code from a cache numbers its globals differently from the
+    /// build that made it, but keys them alike, so both write the same bytes.
+    #[must_use]
+    pub fn output_globals(&self) -> Vec<usize> {
+        let mut order: Vec<usize> = (0..self.globals.len())
+            .filter(|&i| !self.omitted_globals.contains(&(i as u32)))
+            .collect();
+
+        order.sort_unstable_by_key(|&i| (self.global_keys.get(i).copied().unwrap_or(0), i));
+        order
+    }
+
+    /// Whether `#program_export` marks a procedure or variable of the program.
+    #[must_use]
+    pub fn exports_symbols(&self) -> bool {
+        self.globals.iter().any(|g| g.export.is_some())
+            || self
+                .funcs
+                .iter()
+                .flatten()
+                .any(|f| matches!(f.linkage, super::Linkage::Export(_)))
+    }
+
+    /// The variable exported as `name`.
+    #[must_use]
+    pub fn exported_global(&self, name: &str) -> Option<GlobalId> {
+        self.globals
+            .iter()
+            .position(|g| g.export.as_deref() == Some(name))
+            .map(|i| GlobalId(i as u32))
+    }
+
+    /// Makes `#elsewhere` data of a name the program itself exports that variable, as a linker
+    /// would: a backend could only declare one symbol of the name.
+    pub fn bind_exported_globals(&mut self) {
+        let bound: Vec<Option<GlobalId>> = self
+            .foreigns
+            .iter()
+            .map(|f| f.is_data.then(|| self.exported_global(&f.symbol)).flatten())
+            .collect();
+
+        if bound.iter().all(Option::is_none) {
+            return;
+        }
+
+        for inst in self
+            .funcs
+            .iter_mut()
+            .flatten()
+            .flat_map(|f| &mut f.blocks)
+            .flat_map(|b| &mut b.insts)
+        {
+            if let Inst::ForeignAddr {
+                dst,
+                foreign,
+            } = *inst
+                && let Some(global) = bound[foreign.0 as usize]
+            {
+                *inst = Inst::GlobalAddr {
+                    dst,
+                    global,
+                };
+            }
+        }
+
+        for reloc in self.globals.iter_mut().flat_map(|g| &mut g.relocs) {
+            if let RelocTarget::Foreign(foreign) = reloc.target
+                && let Some(global) = bound[foreign.0 as usize]
+            {
+                reloc.target = RelocTarget::Global(global);
+            }
+        }
+    }
+
     /// Appends `foreign` and returns its id.
     pub fn add_foreign(&mut self, foreign: Foreign) -> ForeignId {
         self.foreigns.push(foreign);
@@ -735,6 +930,24 @@ mod tests {
     use super::*;
     use crate::ir::{Block, Builder, Conv, Inst, Sig};
 
+    #[test]
+    fn functions_asking_for_one_key_get_the_keys_of_its_chain() {
+        let mut program = Program::default();
+        let mut expected = 7_u64;
+
+        for i in 0..100 {
+            let id = program.reserve_func(format!("f{i}"), 7);
+
+            assert_eq!(program.func_keys[id.0 as usize], expected);
+            // The next one starts here rather than walking the chain from its beginning.
+            assert_eq!(
+                program.alike_funcs.get(&7).copied(),
+                (i > 0).then_some(expected)
+            );
+            expected = expected.wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29) ^ 1;
+        }
+    }
+
     /// A program of a hundred thousand lines holds millions of instructions, a block for each few
     /// of them and a global for each string literal, all until the backend has written the object.
     /// A change that grows one of these needs to say what it costs per line of source.
@@ -770,6 +983,24 @@ mod tests {
         }
     }
 
+    /// Adds function `i`, which uses `global`.
+    fn add_user(program: &mut Program, i: usize, global: GlobalId) {
+        let sig = Sig {
+            params: Vec::new(),
+            returns: Vec::new(),
+            conv: Conv::Jai,
+            c_varargs: false,
+            c_fixed: 0,
+            c_abi: None,
+        };
+        let id = program.reserve_func(format!("f{i}"), 0x1000 + i as u64);
+        let mut b = Builder::new(format!("f{i}"), sig);
+
+        b.global_addr(global);
+        b.ret(Vec::new());
+        program.funcs[id.0 as usize] = Some(b.finish());
+    }
+
     /// Two functions, each with a table of its own that is alike in name, size and bytes. The
     /// tables are made in `order` (`[0, 1]`: the first function's first). Returns the key each
     /// function's table has.
@@ -782,20 +1013,7 @@ mod tests {
         }
 
         for (i, global) in ids.into_iter().enumerate() {
-            let sig = Sig {
-                params: Vec::new(),
-                returns: Vec::new(),
-                conv: Conv::Jai,
-                c_varargs: false,
-                c_fixed: 0,
-                c_abi: None,
-            };
-            let id = program.reserve_func(format!("f{i}"), 0x1000 + i as u64);
-            let mut b = Builder::new(format!("f{i}"), sig);
-
-            b.global_addr(global);
-            b.ret(Vec::new());
-            program.funcs[id.0 as usize] = Some(b.finish());
+            add_user(&mut program, i, global);
         }
 
         program.settle_global_keys();
@@ -814,5 +1032,102 @@ mod tests {
 
         assert_ne!(forward[0], forward[1], "the two tables are told apart");
         assert_eq!(forward, backward);
+    }
+
+    /// Two functions, each using an `outer` global that points at a `table` of its own. The
+    /// tables are alike in everything, and so are the outers apart from what they point at: only
+    /// the functions tell the chains apart. Made in `order`; returns the key of each chain's
+    /// table and outer.
+    fn keys_of_chains(order: [usize; 2]) -> [[u64; 2]; 2] {
+        let mut program = Program::default();
+        let mut tables = [GlobalId(0); 2];
+        let mut outers = [GlobalId(0); 2];
+
+        for i in order {
+            tables[i] = program.add_global(table());
+        }
+
+        for i in order {
+            outers[i] = program.add_global(Global {
+                name: "outer".into(),
+                size: 8,
+                align: 8,
+                init: vec![0; 8],
+                relocs: vec![Reloc {
+                    offset: 0,
+                    target: RelocTarget::Global(tables[i]),
+                    addend: 0,
+                }],
+                read_only: false,
+                export: None,
+                section: None,
+            });
+        }
+
+        for (i, global) in outers.into_iter().enumerate() {
+            add_user(&mut program, i, global);
+        }
+
+        program.settle_global_keys();
+        [0, 1].map(|i| {
+            [
+                program.global_keys[tables[i].0 as usize],
+                program.global_keys[outers[i].0 as usize],
+            ]
+        })
+    }
+
+    /// A global that holds a pointer is named by the functions that use it, or that use the globals
+    /// pointing at it, and not by the order it was made in.
+    #[test]
+    fn alike_globals_that_hold_pointers_are_named_by_their_users_not_by_creation_order() {
+        let forward = keys_of_chains([0, 1]);
+        let backward = keys_of_chains([1, 0]);
+
+        assert_ne!(forward[0], forward[1], "the two chains are told apart");
+        assert_ne!(
+            forward[0][0], forward[1][0],
+            "the two tables are told apart"
+        );
+        assert_ne!(
+            forward[0][1], forward[1][1],
+            "the two outers are told apart"
+        );
+        assert_eq!(forward, backward);
+    }
+
+    /// Sixty-four layers of two globals, both of a layer pointing at both of the next, have 2^64
+    /// paths to the last layer; naming them takes one step for each pointer.
+    #[test]
+    fn globals_reached_by_many_paths_are_named_once_for_each_pointer() {
+        let mut program = Program::default();
+        let mut below = [0, 1].map(|_| program.add_global(table()));
+
+        for _ in 0..64 {
+            below = [0, 1].map(|_| {
+                program.add_global(Global {
+                    size: 16,
+                    init: vec![0; 16],
+                    relocs: [0, 1]
+                        .map(|i| Reloc {
+                            offset: i as u64 * 8,
+                            target: RelocTarget::Global(below[i]),
+                            addend: 0,
+                        })
+                        .to_vec(),
+                    ..table()
+                })
+            });
+        }
+
+        for (i, global) in below.into_iter().enumerate() {
+            add_user(&mut program, i, global);
+        }
+
+        program.settle_global_keys();
+
+        let keys: crate::fxhash::HashSet<u64> = program.global_keys.iter().copied().collect();
+
+        assert_eq!(keys.len(), program.globals.len());
     }
 }

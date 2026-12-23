@@ -1,11 +1,11 @@
-//! Lane operations the interpreter runs as one step.
+//! Lane operations run as one step or one vector instruction.
 //!
 //! The SIMD module (`stdlib/Extensions/SIMD`) writes each vector operation as a loop over the
-//! lanes, which compiled code turns into vector instructions. A procedure whose body is such a
-//! loop also carries a [`LaneSpec`] saying which operation it is (sema reads it from the body,
-//! `sema/procs/lanes.rs`), and the interpreter runs a call of it as that operation, over the
-//! vectors in memory, without entering the procedure. Compiled code never looks at the spec: it
-//! compiles the loop.
+//! lanes. Sema reads from the body of such a procedure which operation it is, a [`LaneSpec`]
+//! (`sema/procs/lanes.rs`). The interpreter runs a call of it as that operation, over the vectors
+//! in memory, without entering the procedure. For a backend that has the operation
+//! ([`VectorOps`]) the procedure's body becomes one [`Inst::Vector`]; every other backend
+//! compiles the loop. With debug information a program's own procedure keeps its loop.
 //!
 //! ```
 //! use jaic::ir::{LaneKind, LaneOp, LaneSpec};
@@ -16,6 +16,8 @@
 //! assert!(LaneSpec::new(LaneOp::Eq, LaneKind::Float, 2, 8, false).is_none());
 //! assert!(LaneSpec::new(LaneOp::ToBits, LaneKind::Unsigned, 1, 16, false).is_none());
 //! ```
+
+use super::{Block, Func, Inst, Term, Val};
 
 /// What one lane holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, jaic_codec::Codec)]
@@ -203,5 +205,85 @@ impl LaneSpec {
         );
 
         (vectors, scalar, to_memory)
+    }
+}
+
+/// A procedure that is one loop over lanes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LaneProc {
+    pub func: super::FuncId,
+    pub spec: LaneSpec,
+    /// The procedure is the standard library's.
+    pub library: bool,
+}
+
+/// Which vector operations a backend lowers itself (`Inst::Vector`). A procedure whose
+/// operation is not among them is compiled as the loop it is written as.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum VectorOps {
+    #[default]
+    None,
+    /// Every element-wise operation on vectors of four bytes or more, in pieces of 16.
+    Pieces,
+    /// Every element-wise operation.
+    All,
+}
+
+impl VectorOps {
+    /// Whether the backend has an instruction for `spec`. Reductions (`to_bits`, the or and
+    /// the and of a mask) are loops everywhere.
+    pub fn has(self, spec: LaneSpec) -> bool {
+        let (_, _, to_memory) = spec.operands();
+
+        match self {
+            VectorOps::None => false,
+            VectorOps::Pieces => to_memory && spec.bytes() >= 4,
+            VectorOps::All => to_memory,
+        }
+    }
+}
+
+/// Makes the body of `func`, the loop over lanes `spec` describes, the one `Inst::Vector` that
+/// does the same. The operands are the last parameters, as the interpreter takes them: the
+/// vectors read, or the scalar of a splat, then where the result goes.
+pub(crate) fn use_vector_op(func: &mut Func, spec: LaneSpec) {
+    let (vectors, scalar, to_memory) = spec.operands();
+    let operands = vectors + usize::from(scalar) + usize::from(to_memory);
+    let params = func.sig.params.len();
+
+    if !to_memory || params < operands {
+        return;
+    }
+
+    let first = params - operands;
+    let param = |i: usize| Val(u32::try_from(first + i).unwrap_or(u32::MAX));
+    let a = param(0);
+    let b = if vectors + usize::from(scalar) > 1 {
+        param(1)
+    } else {
+        a
+    };
+    // The line the loop is on, for a debugger and a stack trace.
+    let line = func
+        .blocks
+        .iter()
+        .flat_map(|block| &block.insts)
+        .find(|inst| matches!(inst, Inst::Loc { .. }))
+        .cloned();
+    let mut insts: Vec<Inst> = line.into_iter().collect();
+
+    insts.push(Inst::Vector {
+        spec,
+        dst: param(operands - 1),
+        a,
+        b,
+    });
+    func.blocks = vec![Block::new(insts, Term::Ret(Vec::new()))];
+    func.vals.truncate(params);
+    func.slots.clear();
+    func.check_failures.clear();
+
+    if let Some(debug) = &mut func.debug {
+        debug.vars.retain(|v| (v.addr.0 as usize) < params);
     }
 }

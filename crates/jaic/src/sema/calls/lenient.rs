@@ -4,14 +4,16 @@
 //! Each leniency has its own diagnostic code and is recorded with `Compiler::reject`: the compile
 //! carries on, so one run reports every such construct, and `finish_program` fails with the first.
 
-use super::operators::binop_text;
+use super::operators::{binop_text, operand_arg};
 use super::{
-    Compiler, Diagnostic, Operand, ProcId, Result, ScopeId, Span, Sym, TypeId, TypeKind, scope,
+    CallArg, Compiler, Diagnostic, Operand, ProcId, Result, ScopeId, Span, Sym, TypeId, TypeKind,
+    scope,
 };
-use crate::diagnostics::Code;
+use crate::diagnostics::{Code, Data};
 use crate::sema::ModuleId;
 use crate::sema::ast;
 use crate::sema::binary::Binary;
+use crate::sema::diagnostics::MissingOperator;
 use crate::source::{Applicability, Suggestion};
 
 /// How a warning or error rewrites the expression: `{prefix}Alias.operator {text}({args})`
@@ -66,7 +68,7 @@ impl Compiler {
     }
 
     /// Warn when the program's entry point (`main`) returns a value.
-    pub(in crate::sema) fn reject_main_returning_a_value(&mut self) {
+    pub(crate) fn reject_main_returning_a_value(&mut self) {
         // Read the declaration as written: resolving the procedure here would check things in
         // an order that hides the errors of headers elsewhere in the program.
         let Some(module) = self.ns.main_module else {
@@ -220,11 +222,10 @@ impl Compiler {
                     )
                 }
                 Code::StructAlign => (
-                    "`#align` is not a directive of a struct as a whole".to_string(),
-                    "aligns the struct",
+                    "`#align` after a struct declaration aligns nothing".to_string(),
+                    "a constant has no storage to align",
                     Some(
-                        "align the first member instead: `member: T #align N;`, which gives the struct the same alignment"
-                            .to_string(),
+                        "write it before the body: `S :: struct #align N { .. }`".to_string(),
                     ),
                     None,
                 ),
@@ -319,9 +320,12 @@ impl Compiler {
             }
 
             // `#target_features` is an extension the standard library's own dispatch relies on:
-            // the program's files are told it is not portable, the libraries are not.
+            // the program's files are told it is not portable, the libraries are not. A library
+            // file the program `#load`s is in the program's module and still the library's.
             if found.kind == Code::TargetFeatures {
-                if Some(module) == self.ns.main_module {
+                let file = self.insert_origin(found.span).file;
+
+                if Some(module) == self.ns.main_module && !self.is_library_file(file) {
                     self.warn(d);
                 }
 
@@ -444,23 +448,56 @@ impl Compiler {
             d,
             text,
             &[lhs.ty(), rhs.ty()],
+            &[lhs, rhs].map(|op| operand_arg(scope, span, op)),
             &[],
             Some(rewrite),
         )))
     }
 
+    /// Whether an `operator <text>` of `scope` takes `args`, as written or, for a `#symmetric`
+    /// one, exchanged. Nothing is emitted.
+    fn takes_operands(&mut self, scope: ScopeId, text: &str, args: &[CallArg]) -> bool {
+        let Ok(procs) = self.operator_candidates(scope, text) else {
+            return false;
+        };
+        let Some(span) = args.first().map(|a| a.span) else {
+            return false;
+        };
+
+        if self.any_accepts(&procs, args, span) {
+            return true;
+        }
+
+        let symmetric: Vec<ProcId> = procs
+            .into_iter()
+            .filter(|&p| self.proc(p).lit.header.flags.symmetric())
+            .collect();
+        let swapped: Vec<CallArg> = args.iter().rev().cloned().collect();
+
+        self.any_accepts(&symmetric, &swapped, span)
+    }
+
     /// Help for `operator <text>` on `tys` that nothing reaches: a namespaced import that
     /// declares it (call it through the alias, or `using` the alias), else a module to import.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the parts of one failed operator use"
+    )]
     pub(in crate::sema) fn with_missing_operator_help(
         &mut self,
         scope: ScopeId,
         mut d: Diagnostic,
         text: &str,
         tys: &[TypeId],
+        args: &[CallArg],
         declared: &[ProcId],
         rewrite: Option<Rewrite>,
     ) -> Diagnostic {
-        let name = Sym::intern(&format!("operator{text}"));
+        // The error of a type probe is dropped.
+        if self.ed.type_probe {
+            return d;
+        }
+
         let mut aliases = Vec::new();
         // Modules whose overloads were already tried: importing or aliasing them again helps
         // nothing, the overloads turned the operands down.
@@ -472,11 +509,8 @@ impl Compiler {
         for (alias, module) in self.namespace_aliases(scope) {
             let module_scope = self.ns.modules[module.0 as usize].scope;
 
-            if !tried.contains(&module)
-                && self
-                    .lookup(module_scope, name)
-                    .is_ok_and(|ids| !ids.is_empty())
-            {
+            // An alias whose overloads take other types is no help either.
+            if !tried.contains(&module) && self.takes_operands(module_scope, text, args) {
                 aliases.push(alias.as_str().to_string());
             }
         }
@@ -512,15 +546,24 @@ impl Compiler {
             return d;
         }
 
-        let tried_names: Vec<&str> = tried
-            .iter()
-            .filter_map(|m| self.ns.modules.get(m.0 as usize))
-            .map(|m| m.name.as_ref())
-            .collect();
+        let missing = self.missing_operator(text, tys, &tried);
+        let missing = self.diag.note_missing_operator(missing);
+
+        d.with_data(Data::Operator(missing))
+    }
+
+    /// `d` with the modules to import for `missing`, looked for in the standard library, which is
+    /// why only an error that is shown gets them.
+    pub(in crate::sema) fn with_operator_imports(
+        &self,
+        mut d: Diagnostic,
+        missing: &MissingOperator,
+    ) -> Diagnostic {
+        let text = missing.text.as_str();
         let imports: Vec<_> = self
-            .imports_declaring_operator(text, tys)
+            .imports_declaring_operator(missing)
             .into_iter()
-            .filter(|i| !tried_names.contains(&i.module.as_str()))
+            .filter(|i| !missing.tried.contains(&i.module))
             .collect();
 
         for (i, import) in imports.iter().enumerate() {
@@ -537,6 +580,10 @@ impl Compiler {
             } else {
                 suggestion.unlisted()
             });
+        }
+
+        if imports.is_empty() && matches!(text, "==" | "!=") {
+            d = d.with_help("compare its members, or declare `operator ==` for the struct");
         }
 
         d

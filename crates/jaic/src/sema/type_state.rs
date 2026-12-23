@@ -12,8 +12,12 @@ use crate::types::{StructId, TypeId, Types};
 
 /// Types and what the compile keeps per type.
 pub struct TypeState {
+    /// What the cache answered so far, to be checked again if the type table is read.
+    pub(in crate::sema) taken: super::unit_cache::TakenList,
     /// The type table.
     pub types: Types,
+    /// The second numbers of constants (`Origin::Unsigned`), each once.
+    pub(in crate::sema) written: super::binary::high_bit::Numbers,
     /// Source and lexical context of nominal enums and distinct types.
     pub nominal_origins: HashMap<TypeId, (crate::source::Span, super::ScopeId)>,
     /// Polymorphic struct declarations, indexed by `PolyStructId`.
@@ -62,6 +66,19 @@ pub struct TypeState {
     pub(in crate::sema) snapshot_infos: HashSet<TypeId>,
     pub(in crate::sema) in_snapshot: bool,
     pub(in crate::sema) snapshot_key: (usize, usize, usize),
+    /// How many entities there were when the last table resolved the declared types.
+    pub(in crate::sema) snapshot_declared: usize,
+    /// The plain structs and enums declared at file, module and root level, among the first
+    /// `declared_types_seen` entities.
+    pub(in crate::sema) declared_types: Vec<EntityId>,
+    pub(in crate::sema) declared_types_seen: usize,
+    /// The types the last table left out because the compiler was in the middle of them.
+    pub(in crate::sema) snapshot_unfinished: Vec<TypeId>,
+    /// The types a table has listed so far, in the order it lists them
+    /// (`Compiler::types_for_table`).
+    pub(in crate::sema) table_order: Vec<TypeId>,
+    /// The place of each type in `table_order`, by its number; `u32::MAX` when it has none.
+    pub(in crate::sema) table_ranks: Vec<u32>,
     pub(in crate::sema) table_funcs: HashSet<ir::FuncId>,
     /// `compiler_set_type_info_flags` bits per struct (`Type_Info_Flags`).
     pub info_flags: HashMap<TypeId, u32>,
@@ -97,6 +114,8 @@ pub struct TypeState {
     pub default_globals: HashMap<TypeId, ir::GlobalId>,
     /// The function that initializes a value of each type, by type.
     pub initializers: HashMap<TypeId, ir::FuncId>,
+    /// Initializers whose body could not be built (`forget_initializer`).
+    pub failed_initializers: HashMap<TypeId, ir::FuncId>,
     /// The stand-in `Type_Info_Struct` of each polymorphic struct, by its literal.
     pub generic_struct_infos: HashMap<ast::AstId, ir::GlobalId>,
 }
@@ -107,6 +126,7 @@ impl TypeState {
         Self {
             types: Types::new(layout),
             nominal_origins: HashMap::default(),
+            written: super::binary::high_bit::Numbers::default(),
             poly_structs: Vec::default(),
             struct_asts: HashMap::default(),
             field_types: HashMap::default(),
@@ -129,7 +149,14 @@ impl TypeState {
             fields_only_info: None,
             snapshot_infos: HashSet::default(),
             in_snapshot: false,
+            taken: Vec::default(),
             snapshot_key: (usize::MAX, 0, 0),
+            snapshot_declared: 0,
+            declared_types: Vec::default(),
+            declared_types_seen: 0,
+            snapshot_unfinished: Vec::default(),
+            table_order: Vec::default(),
+            table_ranks: Vec::default(),
             table_funcs: HashSet::default(),
             info_flags: HashMap::default(),
             anonymous: HashMap::default(),
@@ -147,6 +174,7 @@ impl TypeState {
             default_images: HashMap::default(),
             default_globals: HashMap::default(),
             initializers: HashMap::default(),
+            failed_initializers: HashMap::default(),
             generic_struct_infos: HashMap::default(),
         }
     }

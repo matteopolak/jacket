@@ -404,27 +404,80 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for CountingAllocator<A> {
     }
 }
 
-/// The address of a counting replacement for the C allocator function `symbol`, used while the
-/// limit is armed so that a program's `malloc` (the default Jai allocator) is counted too. The
-/// replacements return real libc blocks, so C code may still free them, and libc blocks they
-/// did not hand out are freed normally.
+/// The address of a replacement for the C allocator function `symbol`. It records each block
+/// ([`heap_block`]), and while the limit is armed counts it, so that a program's `malloc` (the
+/// default Jai allocator) is counted too. The replacements return real libc blocks, so C code
+/// may still free them, and libc blocks they did not hand out are freed normally.
 pub fn foreign_override(symbol: &str) -> Option<u64> {
-    if ALL.limit() == 0 && PROGRAM.limit() == 0 {
-        return None;
-    }
-
     sys::foreign_override(symbol)
+}
+
+/// The start and requested size of the recorded block that holds `address`, one past its last
+/// byte included. A block that C code allocated by itself is not recorded.
+pub fn heap_block(address: u64) -> Option<(u64, u64)> {
+    sys::heap_block(address)
 }
 
 /// The counting replacements for the C allocator functions every platform has. The platform
 /// module supplies the real functions and the size of a block.
 #[cfg(any(unix, windows))]
 mod counted {
+    use std::collections::BTreeMap;
     use std::ffi::c_void;
+    use std::hash::BuildHasherDefault;
     use std::sync::atomic::Ordering::Relaxed;
+    use std::sync::{Mutex, MutexGuard, PoisonError};
 
-    use super::sys::{block_size, calloc, free, malloc, realloc};
+    use jaic_syntax::fxhash::HashMap;
+
+    use super::sys::{block_size, calloc, free, realloc};
     use super::{ALL, PROGRAM, TRIPPED, exceeded};
+
+    /// The blocks the replacements have handed out and not taken back, by address: the size asked
+    /// for. A compile-time value's pointer into one keeps the block it points into (`sema::freeze`).
+    struct Blocks {
+        /// Blocks handed out since the last [`heap_block`]. Most are freed before the next one asks,
+        /// and hashing costs less than keeping an order.
+        new: HashMap<usize, usize>,
+        /// The older blocks, in address order so that an address inside one finds it.
+        ordered: BTreeMap<usize, usize>,
+    }
+
+    impl Blocks {
+        fn record(&mut self, address: usize, size: usize) {
+            self.new.insert(address, size);
+        }
+
+        fn forget(&mut self, address: usize) -> Option<usize> {
+            self.new
+                .remove(&address)
+                .or_else(|| self.ordered.remove(&address))
+        }
+
+        fn holding(&mut self, address: usize) -> Option<(usize, usize)> {
+            self.ordered.extend(self.new.drain());
+
+            let (&start, &size) = self.ordered.range(..=address).next_back()?;
+
+            (address - start <= size).then_some((start, size))
+        }
+    }
+
+    static BLOCKS: Mutex<Blocks> = Mutex::new(Blocks {
+        new: HashMap::with_hasher(BuildHasherDefault::new()),
+        ordered: BTreeMap::new(),
+    });
+
+    fn blocks() -> MutexGuard<'static, Blocks> {
+        BLOCKS.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// See [`super::heap_block`].
+    pub(super) fn heap_block(address: u64) -> Option<(u64, u64)> {
+        let (start, size) = blocks().holding(address as usize)?;
+
+        Some((start as u64, size as u64))
+    }
 
     /// Counts `size` bytes the program's `malloc` family hands out: against `JAIC_MEMORY_LIMIT` when
     /// it is set, else against [`PROGRAM`].
@@ -450,13 +503,35 @@ mod counted {
         }
     }
 
+    /// Whether a limit counts the blocks.
+    fn armed() -> bool {
+        ALL.limit() != 0 || PROGRAM.limit() != 0
+    }
+
+    pub(super) fn record(p: *mut c_void, size: usize) {
+        if !p.is_null() {
+            blocks().record(p as usize, size);
+        }
+    }
+
+    fn forget(p: *mut c_void) -> Option<usize> {
+        if p.is_null() {
+            return None;
+        }
+
+        blocks().forget(p as usize)
+    }
+
     extern "C" fn counted_malloc(size: usize) -> *mut c_void {
         charge(size);
 
-        // SAFETY: `malloc` accepts any size.
-        let p = unsafe { malloc(size) };
+        // Zeroed, as the bytes past what is written are too where a whole block is copied into
+        // a program (`sema::freeze`): the output must not depend on what the heap held.
+        // SAFETY: `calloc` accepts any size.
+        let p = unsafe { calloc(1, size) };
 
         settle(size, p);
+        record(p, size);
         p
     }
 
@@ -471,11 +546,18 @@ mod counted {
         let p = unsafe { calloc(count, size) };
 
         settle(total, p);
+        record(p, total);
         p
     }
 
     extern "C" fn counted_realloc(ptr: *mut c_void, size: usize) -> *mut c_void {
-        let old = block_size(ptr);
+        let old = if armed() {
+            block_size(ptr)
+        } else {
+            0
+        };
+        // Forgotten before libc can hand the address to another thread.
+        let recorded = forget(ptr);
 
         charge(size);
 
@@ -484,16 +566,36 @@ mod counted {
 
         if p.is_null() {
             refund(size);
+
+            // A failed resize leaves the block; `realloc(p, 0)` freed it.
+            if let Some(recorded) = recorded
+                && size != 0
+            {
+                record(ptr, recorded);
+            }
         } else {
             settle(size, p);
             refund(old);
+
+            if let Some(recorded) = recorded
+                && size > recorded
+            {
+                // SAFETY: the block at `p` is `size` bytes, so the range past `recorded` is in it.
+                unsafe { p.cast::<u8>().add(recorded).write_bytes(0, size - recorded) };
+            }
+
+            record(p, size);
         }
 
         p
     }
 
     extern "C" fn counted_free(ptr: *mut c_void) {
-        refund(block_size(ptr));
+        if armed() {
+            refund(block_size(ptr));
+        }
+
+        forget(ptr);
 
         // SAFETY: the caller of this `free` replacement passes null or a live libc block.
         unsafe { free(ptr) }
@@ -502,6 +604,10 @@ mod counted {
     /// Replaces the requested size charged up front (checked before the block exists) by the
     /// size libc actually reserved, or refunds it when the allocation failed.
     pub(super) fn settle(requested: usize, p: *mut c_void) {
+        if !armed() {
+            return;
+        }
+
         if p.is_null() {
             refund(requested);
             return;
@@ -532,10 +638,10 @@ mod counted {
 mod sys {
     use std::ffi::c_void;
 
-    use super::counted::{charge, settle};
+    pub(super) use super::counted::heap_block;
+    use super::counted::{charge, record, settle};
 
     unsafe extern "C" {
-        pub(super) fn malloc(size: usize) -> *mut c_void;
         pub(super) fn calloc(count: usize, size: usize) -> *mut c_void;
         pub(super) fn realloc(ptr: *mut c_void, size: usize) -> *mut c_void;
         pub(super) fn free(ptr: *mut c_void);
@@ -648,15 +754,20 @@ mod sys {
         // SAFETY: the caller passes a writable `out`; `posix_memalign` validates `align`.
         let status = unsafe { posix_memalign(out, align, size) };
 
-        settle(
-            size,
-            if status == 0 {
-                // SAFETY: on success `posix_memalign` stored the block's address through `out`.
-                unsafe { *out }
-            } else {
-                std::ptr::null_mut()
-            },
-        );
+        let block = if status == 0 {
+            // SAFETY: on success `posix_memalign` stored the block's address through `out`.
+            unsafe { *out }
+        } else {
+            std::ptr::null_mut()
+        };
+
+        if !block.is_null() {
+            // SAFETY: the block is `size` bytes.
+            unsafe { block.cast::<u8>().write_bytes(0, size) };
+        }
+
+        settle(size, block);
+        record(block, size);
         status
     }
 
@@ -684,8 +795,9 @@ mod sys {
     use std::ffi::c_void;
     use std::io::Write;
 
+    pub(super) use super::counted::heap_block;
+
     unsafe extern "C" {
-        pub(super) fn malloc(size: usize) -> *mut c_void;
         pub(super) fn calloc(count: usize, size: usize) -> *mut c_void;
         pub(super) fn realloc(ptr: *mut c_void, size: usize) -> *mut c_void;
         pub(super) fn free(ptr: *mut c_void);
@@ -758,7 +870,12 @@ mod sys {
         0
     }
 
-    /// Windows programs allocate through the CRT or `HeapAlloc`, which are not counted.
+    /// No block is recorded without the wrappers.
+    pub(super) fn heap_block(_address: u64) -> Option<(u64, u64)> {
+        None
+    }
+
+    /// Nothing replaces an allocator here.
     pub(super) fn foreign_override(_symbol: &str) -> Option<u64> {
         None
     }

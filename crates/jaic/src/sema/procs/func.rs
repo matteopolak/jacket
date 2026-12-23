@@ -104,18 +104,24 @@ impl Compiler {
             return Ok(target);
         }
 
-        let target = if let Some(foreign) = &header.foreign {
-            if sig.returns.len() > 1 {
-                return err(
-                    Code::ProcMust,
-                    self.proc(id).span,
-                    format!(
-                        "foreign procedure `{name}` returns {} values, but the C calling convention returns one",
-                        sig.returns.len()
-                    ),
-                );
-            }
+        if header.uses_c_abi() && sig.returns.len() > 1 {
+            let kind = if header.foreign.is_some() {
+                "foreign"
+            } else {
+                "C"
+            };
 
+            return err(
+                Code::ProcMust,
+                self.proc(id).span,
+                format!(
+                    "{kind} procedure `{name}` returns {} values, but the C calling convention returns one",
+                    sig.returns.len()
+                ),
+            );
+        }
+
+        let target = if let Some(foreign) = &header.foreign {
             let scope = self.proc(id).scope;
             let library = match &foreign.library {
                 Some(lib_ident) => self.resolve_library(scope, lib_ident)?,
@@ -225,15 +231,7 @@ impl Compiler {
 
                     self.ct.interp.public_bindings.push(binding);
 
-                    // A tree handed back is spelled from its records, so none may lack a member.
-                    if matches!(
-                        operation,
-                        crate::build::public_api::Operation::ModifyProcedure
-                    ) {
-                        self.src
-                            .sources
-                            .note_node_read(jaic_syntax::source::ALL_RECORDS, "*");
-                    }
+                    self.note_operation_used(operation);
 
                     if matches!(
                         operation,
@@ -447,7 +445,7 @@ impl Compiler {
         Ok(func)
     }
 
-    fn proc_display_name(&self, id: ProcId) -> String {
+    pub(in crate::sema) fn proc_display_name(&self, id: ProcId) -> String {
         let p = self.proc(id);
 
         if p.bindings.is_some() {

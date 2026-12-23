@@ -19,6 +19,7 @@ use crate::int128;
 use crate::ir::{
     self, CmpOp, ConvOp, Intrinsic, Ty, Val, WideArith, WideFloat, WideIntArith, WideIntOp, WideOp,
 };
+use crate::lexer::FloatLiteralPrecision;
 use crate::sema::TypeState;
 use crate::target::{TargetCpu, TargetOs};
 use crate::types::TypeKind;
@@ -47,9 +48,9 @@ pub(crate) fn float16_needs_runtime(os: TargetOs, cpu: TargetCpu) -> bool {
 }
 
 /// Whether the target's toolchain lacks the 128-bit integer routines (`__divti3`, `__ashlti3`,
-/// `__floattidf`...) that native `i128` code calls: Linux and macOS on x86-64 and arm64 link them.
+/// `__floattidf`...) that native `i128` code calls: Linux, macOS and iOS on x86-64 and arm64 link them.
 pub(crate) fn int128_needs_runtime(os: TargetOs, cpu: TargetCpu) -> bool {
-    !(matches!(os, TargetOs::Linux | TargetOs::MacOS)
+    !(matches!(os, TargetOs::Linux | TargetOs::MacOS | TargetOs::IOS)
         && matches!(cpu, TargetCpu::X64 | TargetCpu::Arm64))
 }
 
@@ -90,6 +91,44 @@ impl TypeState {
     }
 }
 
+/// The type, format and bits of the `0h` literal `text` when it has 4 hex digits (`float16`) or
+/// 32 (`float128`).
+pub(super) fn hex_wide_float(text: &str) -> Option<(TypeId, WideFloat, u128)> {
+    let digits = text.trim_start_matches('-');
+    let digits = digits
+        .strip_prefix("0h")
+        .or_else(|| digits.strip_prefix("0H"))?;
+    let digits: String = digits.chars().filter(|&c| c != '_').collect();
+    let (ty, fmt) = match digits.len() {
+        4 => (TypeId::F16, WideFloat::Binary16),
+        32 => (TypeId::F128, WideFloat::Binary128),
+        _ => return None,
+    };
+
+    Some((ty, fmt, u128::from_str_radix(&digits, 16).ok()?))
+}
+
+/// The number `value` as text when `float16` turns it into infinity or zero.
+pub(super) fn out_of_float16(value: &Value) -> Option<String> {
+    let (number, bytes, written) = match value {
+        Value::Int(i) => (
+            *i as f64,
+            wide_float::from_i128(WideFloat::Binary16, *i),
+            i.to_string(),
+        ),
+        Value::Float(x, _) => (
+            *x,
+            wide_float::from_f64(WideFloat::Binary16, *x),
+            format!("{x:e}"),
+        ),
+        _ => return None,
+    };
+    let rounded = wide_float::to_f64(WideFloat::Binary16, &bytes);
+
+    (number.is_finite() && number != 0.0 && (rounded.is_infinite() || rounded == 0.0))
+        .then_some(written)
+}
+
 impl Compiler {
     pub(super) fn big_endian(&self) -> bool {
         self.options.layout().endian == crate::layout::Endian::Big
@@ -125,6 +164,40 @@ impl Compiler {
         };
 
         Some(self.float_value(fmt, bytes))
+    }
+
+    /// Refuses the untyped constant `value` where it becomes a `float16` that cannot stand for it.
+    /// As with `float32`, a number that would turn into infinity or zero, and the bits of a wider
+    /// type, need an explicit cast. `float16` has too few digits to refuse one that is rounded.
+    pub(super) fn check_float16_constant(value: &Value, origin: Origin, span: Span) -> Result<()> {
+        let bits_of = match (value, origin) {
+            (Value::Float(_, FloatLiteralPrecision::Float32), _) => Some("float32"),
+            (
+                Value::Float(_, FloatLiteralPrecision::Float64),
+                Origin::Literal(crate::ast::Spelling::Radix),
+            ) => Some("float64"),
+            _ => None,
+        };
+
+        if let Some(from) = bits_of {
+            return err(
+                Code::BinaryFloatingLiteral,
+                span,
+                format!("this bit pattern is a {from} (convert with `cast(float16)` to round it)"),
+            );
+        }
+
+        if let Some(written) = out_of_float16(value) {
+            return err(
+                Code::ConstantOutOfRange,
+                span,
+                format!(
+                    "constant {written} does not fit in float16 (convert with `cast(float16)` to round it)"
+                ),
+            );
+        }
+
+        Ok(())
     }
 
     /// The bits of a 128-bit integer constant: its 16 bytes, or an integer constant's value.
@@ -823,7 +896,14 @@ impl Compiler {
             untyped: false,
             origin: Origin::Computed,
         };
-        let order = int128::compare(signed, a, b);
+        // A 128-bit constant is held as bytes, so only a narrower one shows its sign here. It is
+        // below every unsigned value.
+        let negative = |v: &Value| !signed && matches!(v, Value::Int(i) if *i < 0);
+        let order = match (negative(lv), negative(rv)) {
+            (true, false) => std::cmp::Ordering::Less,
+            (false, true) => std::cmp::Ordering::Greater,
+            _ => int128::compare(signed, a, b),
+        };
         let kind = match op {
             BinOp::Eq => return Ok(Some(Operand::bool(order.is_eq()))),
             BinOp::Ne => return Ok(Some(Operand::bool(order.is_ne()))),

@@ -34,15 +34,12 @@ pub struct Capabilities {
     pub float128: bool,
     /// x87 `long double` arithmetic.
     pub x87: bool,
-    /// A C aggregate that holds only an x87 `long double` as a parameter or result (x86-64
-    /// System V: the argument is on the stack, 16-byte aligned, and the result is in `st(0)`).
-    pub x87_aggregates: bool,
-    /// A C aggregate of binary128 `long double`s passed in vector registers (`AArch64` outside
-    /// Apple), as a parameter or result.
-    pub quad_aggregates: bool,
-    /// The SSE4.2 string compares of `#asm` (`pcmpistri`, `pcmpestri`, `pcmpistrm`,
-    /// `pcmpestrm`: `Intrinsic::StringCompare`).
-    pub string_compare: bool,
+    /// The vector operations (`Inst::Vector`). `ALL` has none: the loop a lane procedure is
+    /// written as runs on every backend, and one that lowers vectors says which.
+    pub vectors: super::VectorOps,
+    /// Calls of `inline` procedures are replaced by their bodies before the backend sees them
+    /// (`ir::inline_calls`), for one that does not do it itself.
+    pub inline_calls: bool,
 }
 
 impl Capabilities {
@@ -50,30 +47,22 @@ impl Capabilities {
     pub const ALL: Capabilities = Capabilities {
         int128: true,
         int128_routines: true,
+        inline_calls: false,
         float16: true,
         float128: true,
         x87: true,
-        x87_aggregates: true,
-        quad_aggregates: true,
-        string_compare: true,
+        vectors: super::VectorOps::None,
     };
 }
 
 /// A construct a backend's [`Capabilities`] leave out.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Gap {
-    DynamicAlloca,
     /// A `float16`, `float128` or `long double` operation whose soft-numbers procedure
     /// ([`soft_routine`]) the program does not have.
     Float16(WideOp),
     Float128(WideOp),
     X87(WideOp),
-    /// A C `long double`, or a struct holding only one, passed or returned by value on x86-64.
-    X87Aggregate,
-    /// A C aggregate of binary128 `long double`s, passed or returned by value on `AArch64`.
-    QuadAggregate,
-    /// An `#asm` SSE4.2 string compare.
-    StringCompare,
     /// A 128-bit integer operation that needs a routine (`/`, `%`, float conversions, and
     /// `*` and shifts without native `int128`) which the backend does not have.
     Int128(WideIntOp),
@@ -83,27 +72,11 @@ impl Gap {
     /// What the backend cannot compile, for a message.
     pub fn describe(&self) -> String {
         match self {
-            Gap::DynamicAlloca => {
-                "runtime-sized stack allocations (variadic arguments mixing spread arrays and values)"
-                    .to_string()
-            }
             Gap::Float16(op) => missing_routine("float16", soft_routine(*op, WideFloat::Binary16)),
             Gap::Float128(op) => {
                 missing_routine("float128", soft_routine(*op, WideFloat::Binary128))
             }
             Gap::X87(op) => missing_routine("long double", soft_routine(*op, WideFloat::X87)),
-            Gap::X87Aggregate => {
-                "a C `long double`, or a struct holding only one, passed or returned by value on x86-64"
-                    .to_string()
-            }
-            Gap::QuadAggregate => {
-                "a C struct of binary128 `long double`s, passed or returned by value on AArch64"
-                    .to_string()
-            }
-            Gap::StringCompare => {
-                "the `#asm` SSE4.2 string compares (`pcmpistri`, `pcmpestri`, `pcmpistrm`, `pcmpestrm`)"
-                    .to_string()
-            }
             Gap::Int128(_) => "`s128` and `u128` division and float conversions on a target without the runtime routines"
                 .to_string(),
         }
@@ -155,7 +128,6 @@ fn gap_of(inst: &Inst, caps: Capabilities, routines: &HashMap<String, FuncId>) -
                 float_gap(op, fmt, caps).filter(|_| !routines.contains_key(&soft_routine(op, fmt)))
             }
             Intrinsic::WideInt(op, _) => wide_int_gap(op, caps),
-            Intrinsic::StringCompare(..) if !caps.string_compare => Some(Gap::StringCompare),
             _ => None,
         },
         _ => None,
@@ -353,6 +325,7 @@ fn call_soft_routines(
                     results: call.results.clone(),
                     callee,
                     args: call.args.clone(),
+                    hint: super::InlineHint::Default,
                 })));
                 continue;
             };
@@ -363,6 +336,7 @@ fn call_soft_routines(
                 results: vec![order],
                 callee,
                 args: call.args.clone(),
+                hint: super::InlineHint::Default,
             })));
             emit.float_order_to(call.results[0], cmp, order);
         }
@@ -917,7 +891,7 @@ mod tests {
             .count()
     }
 
-    /// A backend like TPDE: no 128-bit instructions, the runtime library's routines.
+    /// A backend like `direct`: no 128-bit instructions, the runtime library's routines.
     const NO_INT128: Capabilities = Capabilities {
         int128: false,
         ..Capabilities::ALL
@@ -1068,6 +1042,7 @@ mod tests {
         let compiler = compile();
         let no_routines = Capabilities {
             int128_routines: false,
+            inline_calls: false,
             ..NO_INT128
         };
 
@@ -1084,6 +1059,7 @@ mod tests {
         // The instructions make the shifts native, so only a division would need a routine.
         let native = Capabilities {
             int128_routines: false,
+            inline_calls: false,
             ..Capabilities::ALL
         };
 

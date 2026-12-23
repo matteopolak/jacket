@@ -43,7 +43,7 @@ impl Compiler {
         }
 
         let warned = self.diag.warnings.len();
-        let errors = self.ed.error_count();
+        let errors = self.ed.error_mark();
         let dead = f.b.new_block();
         let after = f.b.new_block();
         let never = f.b.iconst(Ty::I8, 0);
@@ -137,6 +137,7 @@ impl Compiler {
         complete: bool,
         (header, span): (Span, Span),
     ) -> Result<()> {
+        Self::check_one_default(cases)?;
         let v = self.check_expr(f, scope, value, None)?;
 
         // Constant switch (types, constants): pick the case at compile time.

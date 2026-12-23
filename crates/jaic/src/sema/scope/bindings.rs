@@ -7,6 +7,7 @@ use super::model::{
 use crate::diagnostics::Code;
 use crate::sema::Diagnostics;
 use crate::sema::calls::LARGE_OVERLOAD_SET;
+use crate::sema::frames::NameMark;
 use crate::sema::namespaces::Expanding;
 use crate::sema::{
     Arc, Compiler, Diagnostic, FileId, HashMap, ModuleId, Result, Span, Sym, Value, ast,
@@ -26,6 +27,12 @@ fn late_order(place: u64) -> u32 {
 }
 
 const LATE: u32 = 1 << 31;
+
+/// What [`Compiler::hide_names_after`] took out of a scope.
+pub(in crate::sema) struct HiddenNames {
+    names: Vec<(Sym, EntityId)>,
+    usings: Vec<UsingEntry>,
+}
 
 impl Compiler {
     /// Adds an empty scope inside `parent` and returns its id. A procedure scope is one level deeper than its parent's `proc_depth`.
@@ -62,6 +69,7 @@ impl Compiler {
         // Just after the entities declared so far, or where the item being expanded sits.
         item.order = Expanding::order_in(self.ns.expanding, scope)
             .unwrap_or_else(|| late_order(2 * self.ns.entities.len() as u64 + 1));
+        item.code_insert_depth = self.code_insert_depth;
         self.scope_mut(scope).pending.push(item);
         self.namespace_changed(scope);
         self.unsettle(scope);
@@ -82,6 +90,8 @@ impl Compiler {
 
     /// Bind `name` in `scope` to `id` as well.
     pub(in crate::sema) fn bind_name(&mut self, scope: ScopeId, name: Sym, id: EntityId) {
+        self.note_anonymous_enum_variable(scope, id);
+
         let ids = self
             .scope_mut(scope)
             .names_all_mut()
@@ -124,6 +134,53 @@ impl Compiler {
         self.namespace_changed(scope);
     }
 
+    /// How much `scope` has declared so far.
+    pub(in crate::sema) fn name_mark(&self, scope: ScopeId) -> NameMark {
+        NameMark {
+            entities: self.ns.entities.len(),
+            usings: self.scope(scope).usings.len(),
+        }
+    }
+
+    /// Take out of `scope` the variables and `using`s declared since `mark`, to be put back
+    /// with [`Self::restore_names`]. Constants are visible throughout their block.
+    pub(in crate::sema) fn hide_names_after(
+        &mut self,
+        scope: ScopeId,
+        mark: NameMark,
+    ) -> HiddenNames {
+        let names: Vec<(Sym, EntityId)> = self
+            .scope_all_names(scope)
+            .iter()
+            .flat_map(|(&name, ids)| ids.iter().map(move |&id| (name, id)))
+            .filter(|&(_, id)| {
+                id.0 as usize >= mark.entities
+                    && matches!(self.entity(id).kind, EntityKind::Local { .. })
+            })
+            .collect();
+
+        for &(name, id) in &names {
+            self.unbind_name(scope, name, id);
+        }
+
+        let usings = &mut self.scope_mut(scope).usings;
+        let usings = usings.split_off(mark.usings.min(usings.len()));
+
+        HiddenNames {
+            names,
+            usings,
+        }
+    }
+
+    pub(in crate::sema) fn restore_names(&mut self, scope: ScopeId, hidden: HiddenNames) {
+        for (name, id) in hidden.names {
+            self.bind_name(scope, name, id);
+        }
+
+        self.scope_mut(scope).usings.extend(hidden.usings);
+        self.namespace_changed(scope);
+    }
+
     /// Something a name lookup through `scope` can see changed (a name, an import, a `using`,
     /// an expanded item). Bodies' own scopes are remade by every attempt to lower them, so
     /// only the others count: see `lower_epoch`. So are the parameter scopes of a struct
@@ -131,30 +188,45 @@ impl Compiler {
     /// finds the instance (or makes it), so no lookup made before could have passed through
     /// it. Counting those would make each failed body that names an instance wake the others
     /// that wait, and each of them wake it in turn, without end.
-    pub(in crate::sema) fn namespace_changed(&mut self, scope: ScopeId) {
+    pub(crate) fn namespace_changed(&mut self, scope: ScopeId) {
         self.note_namespace_change(scope, None);
     }
 
     /// `namespace_changed`, for a change that is `name` being declared in `scope`: a body that
     /// failed for want of that name is the one to try again (`Waiters`).
     fn note_namespace_change(&mut self, scope: ScopeId, name: Option<Sym>) {
-        if !matches!(
+        if self.count_namespace_change(scope) && self.pr.waiting_depth > 0 {
+            self.pr.declared_log.push((name, scope));
+        }
+    }
+
+    /// The finished prefix of the pending items of `scope` grew. A lookup answered from a cache
+    /// must be made again, but no waiting body is woken: what the items declared was logged when
+    /// they declared it.
+    pub(crate) fn pending_caught_up(&mut self, scope: ScopeId) {
+        self.count_namespace_change(scope);
+    }
+
+    /// Count a change lookups through `scope` can see, unless `scope` is one only its own body
+    /// or struct instance reads. Returns whether it counted.
+    fn count_namespace_change(&mut self, scope: ScopeId) -> bool {
+        if matches!(
             self.scope(scope).kind,
             ScopeKind::Proc | ScopeKind::Block | ScopeKind::Macro | ScopeKind::StructParams
         ) {
-            self.epochs.namespace_generation += 1;
-
-            if self.pr.waiting_depth > 0 {
-                self.pr.declared_log.push((name, scope));
-            }
-
-            if matches!(
-                self.scope(scope).kind,
-                ScopeKind::Module | ScopeKind::File | ScopeKind::Root
-            ) {
-                self.epochs.declaration_generation += 1;
-            }
+            return false;
         }
+
+        self.epochs.namespace_generation += 1;
+
+        if matches!(
+            self.scope(scope).kind,
+            ScopeKind::Module | ScopeKind::File | ScopeKind::Root
+        ) {
+            self.epochs.declaration_generation += 1;
+        }
+
+        true
     }
 
     fn unsettle(&mut self, scope: ScopeId) {
@@ -184,13 +256,18 @@ impl Compiler {
         &mut self.ns.scopes[id.0 as usize]
     }
 
+    /// The place the statement being declared has among the declarations of `scope`.
+    pub(crate) fn statement_place(&self, scope: ScopeId) -> Option<u32> {
+        Expanding::order_in(self.ns.expanding, scope)
+    }
+
     /// The entities bound to `name` in `scope` itself, in declaration order.
     pub fn scope_names(&self, scope: ScopeId, name: Sym) -> Option<&crate::few::Few<EntityId>> {
         self.scope(scope).names_get(name)
     }
 
     /// The entities bound to `name` in `scope` itself, to be changed.
-    pub(in crate::sema) fn scope_names_mut(
+    pub(crate) fn scope_names_mut(
         &mut self,
         scope: ScopeId,
         name: Sym,
@@ -292,6 +369,9 @@ impl Compiler {
             state: EntityState::Unresolved,
             file_private: false,
             untyped_const: false,
+            own_type: false,
+            complement: false,
+            written: None,
             baked_argument: false,
             order: Expanding::order_in(self.ns.expanding, scope)
                 .unwrap_or_else(|| late_order(2 * u64::from(id.0) + 2)),
@@ -427,7 +507,9 @@ impl Compiler {
                         decl: old, ..
                     },
                     Some(new),
-                ) if Arc::ptr_eq(old, new) || (may_overload(old) && may_overload(new)) => continue,
+                ) if Arc::ptr_eq(old, new) || (may_overload(old) && may_overload(new)) => {
+                    continue;
+                }
                 (
                     EntityKind::Decl {
                         ..
@@ -447,15 +529,7 @@ impl Compiler {
                 (span, earlier)
             };
 
-            return Err(Box::new(
-                Diagnostic::new(
-                    Code::AlreadyDeclaredScope,
-                    again,
-                    format!("`{name}` is already declared in this scope"),
-                )
-                .with_label("declared again here")
-                .with_note(first, format!("`{name}` is first declared here")),
-            ));
+            return Err(Box::new(already_declared(name, again, first)));
         }
 
         if overloading && let Some(&last) = ids.last() {
@@ -513,6 +587,17 @@ impl Compiler {
         });
         id
     }
+}
+
+/// The error at `again`, a declaration of `name`, which `first` declares.
+pub(crate) fn already_declared(name: Sym, again: Span, first: Span) -> Diagnostic {
+    Diagnostic::new(
+        Code::AlreadyDeclaredScope,
+        again,
+        format!("`{name}` is already declared in this scope"),
+    )
+    .with_label("declared again here")
+    .with_note(first, format!("`{name}` is first declared here"))
 }
 
 impl Diagnostics {

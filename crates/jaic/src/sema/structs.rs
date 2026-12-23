@@ -13,7 +13,7 @@ mod poly;
 pub(in crate::sema) use poly::DeferredModify;
 mod using_members;
 
-pub(crate) use self::literals::write_agg;
+pub(crate) use self::literals::{write_agg, write_first_agg};
 pub(crate) use self::model::{
     CollectedFields, MemberAlias, PathStep, PolyStruct, StructMembers, StructSource,
 };

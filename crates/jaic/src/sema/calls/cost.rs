@@ -208,9 +208,7 @@ impl Compiler {
                 ty, ..
             }
             | Operand::Const {
-                ty,
-                untyped: false,
-                ..
+                ty, ..
             } => Some((ty, member)),
             _ => None,
         };
@@ -303,7 +301,7 @@ impl Compiler {
                 value: Value::Float(x, precision),
                 ..
             } = op
-            && !precision.requires_float64
+            && *precision != crate::lexer::FloatLiteralPrecision::Float64
             && crate::sema::convert::float32_holds(*x)
         {
             match self.ty.types.repr(param) {
@@ -499,7 +497,7 @@ impl Compiler {
         }
 
         // A `#code` literal is `Code` and nothing else: it fits no value-typed parameter.
-        if matches!(arg.expr.as_ref().map(|e| &e.kind), Some(E::Code(_)))
+        if matches!(arg.expr.as_ref().map(|e| &e.kind), Some(E::Code(..)))
             && matches!(
                 self.ty.types.kind(self.ty.types.repr_struct(param)),
                 TypeKind::Bool
@@ -730,8 +728,19 @@ impl Compiler {
                 ..
             } if self.ty.types.is_integer(param) => {
                 let (bits, signed) = self.ty.types.int_info(param).unwrap();
+                let v = match origin {
+                    crate::sema::lower::Origin::Unsigned(w) if self.ty.takes_unsigned(param) => {
+                        &self.ty.written.get(*w)
+                    }
+                    _ => v,
+                };
 
-                if !convert::int_constant_fits(*v, bits, signed, origin.bit_pattern()) {
+                let complement =
+                    origin.is_complement() && convert::complement_in(*v, bits, signed).is_some();
+
+                if !(complement
+                    || convert::int_constant_fits(*v, bits, signed, origin.bit_pattern()))
+                {
                     return err(
                         Code::ConstantOutOfRange,
                         arg.span,
@@ -754,10 +763,10 @@ impl Compiler {
                 }));
             }
             Operand::Const {
-                value: Value::Float(_, precision),
+                value: Value::Float(_, crate::lexer::FloatLiteralPrecision::Float64),
                 untyped: true,
                 ..
-            } if precision.requires_float64 && self.ty.types.repr(param) == TypeId::F32 => {
+            } if self.ty.types.repr(param) == TypeId::F32 => {
                 return err(
                     Code::BinaryFloatingLiteral,
                     arg.span,

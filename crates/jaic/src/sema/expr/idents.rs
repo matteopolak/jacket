@@ -7,8 +7,8 @@ use crate::sema::calls::LARGE_OVERLOAD_SET;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::scope::{EntityKind, Found, Resolved, ScopeKind};
 use crate::sema::{
-    Arc, Compiler, Diagnostic, EntityId, PreludeType, Result, ScopeId, Span, Sym, TypeId, Value,
-    ast, err, procs, scope,
+    Arc, Compiler, Diagnostic, EntityId, PreludeType, ProcId, Result, ScopeId, Span, Sym, TypeId,
+    Value, ast, err, procs, scope,
 };
 use crate::types::{ArrayKind, ProcType, TypeKind};
 
@@ -117,7 +117,7 @@ impl Compiler {
         scope: ScopeId,
         expr: &ast::Expr,
     ) -> Result<bool> {
-        let Some(root) = super::path_root(expr) else {
+        let Some(root) = super::constant_paths::path_root(expr) else {
             return Ok(false);
         };
         let E::Ident(name) = &root.kind else {
@@ -207,29 +207,73 @@ impl Compiler {
             Some(op) => Ok(op),
             // The older spelling of `#Context`. A `Context` declared in scope was found above.
             None if name.as_str() == "Context" => Ok(Operand::Type(self.context_type(span)?)),
-            None => Err(self.unknown_identifier(scope, name, span).into()),
+            None => match self.anonymous_enum_with_member(scope, name)? {
+                Some(t) => self.member_access(f, ScopeId(0), Operand::Type(t), name, span),
+                None => Err(self.unknown_identifier(scope, name, span).into()),
+            },
         }
     }
 
     /// The error for `name`, which nothing in `scope` declares. The help for a name that is a
     /// member of an enum is added where the error is reported (`with_name_suggestion`).
     fn unknown_identifier(&self, scope: ScopeId, name: Sym, span: Span) -> Diagnostic {
-        Diagnostic::new(
+        // `x := return;`: a statement's own word, that no declaration took as its name.
+        if matches!(
+            name.as_str(),
+            "if" | "then"
+                | "else"
+                | "case"
+                | "for"
+                | "while"
+                | "break"
+                | "continue"
+                | "return"
+                | "remove"
+                | "defer"
+                | "push_context"
+                | "using"
+        ) {
+            return Diagnostic::new(
+                Code::UnknownIdentifier,
+                span,
+                format!("`{name}` is a keyword, not a value"),
+            );
+        }
+
+        let mut error = Diagnostic::new(
             Code::UnknownIdentifier,
             span,
             format!("unknown identifier `{name}`"),
         )
-        .with_data(Data::Scope(scope.0))
+        .with_data(Data::Scope(scope.0));
+
+        // It is declared under an `#if` that failed: that failure is the cause.
+        if let Some(cause) = self.waiting_on(scope, name) {
+            error.notes.push((
+                cause.span,
+                format!(
+                    "`{name}` is declared under an `#if` that failed here: {}",
+                    cause.message
+                ),
+            ));
+        }
+
+        error
     }
 
     /// `e` with its bare member names written as `.NAME`, when it is one (`READ`) or flag
     /// arithmetic on them only (`READ | ~WRITE`), the shape of `.READ | ~.WRITE`, which
     /// overloads take as one deferred argument.
-    fn bare_flags_expr(&mut self, scope: ScopeId, e: &ast::Expr) -> Result<Option<ast::Expr>> {
+    fn bare_flags_expr(
+        &mut self,
+        scope: ScopeId,
+        e: &ast::Expr,
+        procs: &[ProcId],
+    ) -> Result<Option<ast::Expr>> {
         match &e.kind {
-            E::Ident(_) => self.bare_member_expr(scope, e, None),
+            E::Ident(_) => self.bare_argument(scope, e, None, procs),
             E::Unary(ast::UnOp::BitNot, x) => {
-                let Some(x) = self.bare_flags_expr(scope, x)? else {
+                let Some(x) = self.bare_flags_expr(scope, x, procs)? else {
                     return Ok(None);
                 };
 
@@ -240,8 +284,8 @@ impl Compiler {
             }
             E::Binary(op @ (ast::BinOp::BitOr | ast::BinOp::BitAnd | ast::BinOp::BitXor), a, b) => {
                 let (Some(a), Some(b)) = (
-                    self.bare_flags_expr(scope, a)?,
-                    self.bare_flags_expr(scope, b)?,
+                    self.bare_flags_expr(scope, a, procs)?,
+                    self.bare_flags_expr(scope, b, procs)?,
                 ) else {
                     return Ok(None);
                 };
@@ -256,21 +300,37 @@ impl Compiler {
     }
 
     /// `args` with each bare member name (see `bare_member_expr`) written as `.NAME`, or `None`
-    /// when no argument is one.
+    /// when no argument is one. `procs` are the procedures called.
     pub(in crate::sema) fn bare_member_args(
         &mut self,
         scope: ScopeId,
+        procs: &[ProcId],
         args: &[ast::Arg],
     ) -> Result<Option<Vec<ast::Arg>>> {
         let mut spelled: Option<Vec<ast::Arg>> = None;
 
         for (i, arg) in args.iter().enumerate() {
-            if let Some(value) = self.bare_flags_expr(scope, &arg.value)? {
+            if let Some(value) = self.bare_flags_expr(scope, &arg.value, procs)? {
                 spelled.get_or_insert_with(|| args.to_vec())[i].value = value;
             }
         }
 
         Ok(spelled)
+    }
+
+    /// Evaluate the parameter types of `procs` that are written as a name (`m: Mode`).
+    fn evaluate_named_param_types(&mut self, procs: &[ProcId]) {
+        for &proc in procs {
+            let scope = self.proc(proc).scope;
+            let header = self.proc(proc).lit.header.clone();
+
+            for ty in header.params.iter().filter_map(|p| p.ty.as_ref()) {
+                if matches!(ty.kind, E::Ident(_) | E::Member(..)) {
+                    // A name that is no type here is reported when the call is checked.
+                    let _ = self.eval_type(scope, ty);
+                }
+            }
+        }
     }
 
     /// Whether `ty`, when it is an enum, has a member `name`.
@@ -294,6 +354,18 @@ impl Compiler {
         e: &ast::Expr,
         wanted: Option<TypeId>,
     ) -> Result<Option<ast::Expr>> {
+        self.bare_argument(scope, e, wanted, &[])
+    }
+
+    /// `bare_member_expr` for an argument of a call to `procs`. An enum that only their
+    /// parameters name may not have been made yet, so an undeclared name makes those types first.
+    fn bare_argument(
+        &mut self,
+        scope: ScopeId,
+        e: &ast::Expr,
+        wanted: Option<TypeId>,
+        procs: &[ProcId],
+    ) -> Result<Option<ast::Expr>> {
         let E::Ident(name) = &e.kind else {
             return Ok(None);
         };
@@ -301,6 +373,8 @@ impl Compiler {
         if !matches!(self.lookup_full(scope, *name)?, Found::Entities(ids) if ids.is_empty()) {
             return Ok(None);
         }
+
+        self.evaluate_named_param_types(procs);
 
         let member = match wanted {
             Some(t) => self.enum_with_member(Some(t), *name)?,
@@ -312,7 +386,10 @@ impl Compiler {
                 .any(|info| info.members.iter().any(|(n, _)| n == name)),
         };
 
-        if !member {
+        // A member of an anonymous enum variable's type is a name of its own
+        // (`anonymous_enum_with_member`) where nothing says which enum is wanted.
+        if !member || (wanted.is_none() && self.anonymous_enum_with_member(scope, *name)?.is_some())
+        {
             return Ok(None);
         }
 
@@ -429,25 +506,24 @@ impl Compiler {
 
         match self.lookup_full(lookup, name)? {
             Found::Using(entry, member) => {
-                let place = match &entry {
-                    scope::UsingEntry::Place {
-                        entity,
-                        ty,
-                    } => {
-                        self.ide_note_use(*entity);
-                        Some(*ty)
-                    }
-                    _ => None,
-                };
-
-                if place.is_some() {
-                    let providers = self.ambiguous_using_providers(lookup, member)?;
-
-                    if !providers.is_empty() {
-                        return Err(self.ambiguous_using_member(member, span, &providers));
-                    }
+                // A member brought in by `using` names the variable it is read through.
+                if let Some(entity) = entry.place_entity() {
+                    self.ide_note_use(entity);
+                    self.marks_named(span, &[entity]);
                 }
 
+                let providers = self.ambiguous_using_providers(lookup, member)?;
+
+                if !providers.is_empty() {
+                    return Err(self.ambiguous_using_member(member, span, &providers));
+                }
+
+                let place = match &entry {
+                    scope::UsingEntry::Place {
+                        ty, ..
+                    } => Some(*ty),
+                    _ => None,
+                };
                 let op = self.using_member(f, at, entry, member, span)?;
 
                 // `name` stands for `value.name`: hover and go to definition treat it as the field.
@@ -670,17 +746,20 @@ impl Compiler {
             return self.entity_operand(f, scope, ids[ids.len() - 1], span);
         }
 
+        // A large set means the same procedures every time it is named, and has passed the checks
+        // below.
+        if ids.len() >= LARGE_OVERLOAD_SET
+            && let Some(procs) = self.caches.set_procs.get(ids)
+        {
+            return Ok(Operand::Procs(procs.to_vec()));
+        }
+
         if ids.len() > 1 && !ids.iter().all(|&id| self.overloadable_or_alias(id)) {
             return self.rival_declarations_operand(f, scope, ids, span);
         }
 
         if ids.len() > 1 || self.entity_is_overloadable(ids[0]) {
-            // A large set means the same procedures every time it is named.
-            if let Some(procs) = self.caches.set_procs.get(ids) {
-                return Ok(Operand::Procs(procs.to_vec()));
-            }
-
-            let mut procs = Vec::new();
+            let mut procs = Vec::with_capacity(ids.len());
 
             for &id in ids {
                 match self.resolve_entity(id)? {
@@ -788,9 +867,9 @@ impl Compiler {
                         });
                     }
 
-                    let name = self.entity(id).name;
-
-                    return err(
+                    let entity = self.entity(id);
+                    let (name, declared) = (entity.name, entity.span);
+                    let mut error = Diagnostic::new(
                         Code::LocalNotAccessible,
                         span,
                         if f.compile_time {
@@ -801,6 +880,29 @@ impl Compiler {
                             format!("cannot access local `{name}` of an enclosing procedure")
                         },
                     );
+
+                    if f.compile_time
+                        && matches!(
+                            self.ty.types.kind(ty),
+                            TypeKind::Array { elem, kind: ArrayKind::View } if *elem == TypeId::CODE
+                        )
+                    {
+                        error = error.with_help(format!(
+                            "a `Code` only exists while compiling: declare the parameter `${name}: ..Code`"
+                        ));
+                    }
+
+                    if declared != Span::NONE {
+                        error = error.with_note(declared, format!("`{name}` is declared here"));
+                    }
+
+                    if let Some(&call) = self.ns.macro_declared.get(&id) {
+                        let note = format!("the macro that declares `{name}` is expanded here");
+
+                        error = error.with_note(call, note);
+                    }
+
+                    return Err(Box::new(error));
                 }
 
                 return Ok(Operand::Place {
@@ -828,12 +930,16 @@ impl Compiler {
             Resolved::Const {
                 value,
                 ty,
-            } => Operand::Const {
-                ty,
-                value,
-                untyped: self.entity(id).untyped_const,
-                origin: Origin::Computed,
-            },
+            } => {
+                let origin = self.constant_origin(id, &value)?;
+
+                Operand::Const {
+                    ty,
+                    value,
+                    untyped: self.entity(id).untyped_const,
+                    origin,
+                }
+            }
             Resolved::Proc(p) => Operand::Procs(vec![p]),
             Resolved::ProcSet(set) => Operand::Procs(set),
             Resolved::Global {
@@ -931,76 +1037,23 @@ impl Compiler {
         }
     }
 
-    /// `Struct.field` and `Struct.inner.field` read as values: the default value of the field,
-    /// found in a default-initialized temporary of the outermost struct. `None` when the chain
-    /// does not start at a struct type and walk fields only.
-    pub(super) fn default_field_value(
-        &mut self,
-        f: &mut FnCtx,
-        scope: ScopeId,
-        base: &ast::Expr,
-        member: &ast::Ident,
-    ) -> Result<Option<Operand>> {
-        let Some(owner) = self.default_field_owner(f, scope, base)? else {
-            return Ok(None);
-        };
-        let Operand::Place {
-            ty, ..
-        } = &owner
-        else {
-            return Ok(None);
-        };
+    /// The error for reading `Struct.field`, which has no value without an instance.
+    pub(in crate::sema) fn member_without_instance(
+        &self,
+        ty: TypeId,
+        name: Sym,
+        span: Span,
+    ) -> Diagnostic {
+        let owner = self.ty.types.name(ty);
 
-        if !self.names_field(*ty, member.name)? {
-            return Ok(None);
-        }
-
-        Ok(Some(self.member_access(
-            f,
-            scope,
-            owner,
-            member.name,
-            member.span,
-        )?))
-    }
-
-    /// The default-initialized storage `base` names: a temporary of the struct type it is, or
-    /// one of that temporary's fields.
-    fn default_field_owner(
-        &mut self,
-        f: &mut FnCtx,
-        scope: ScopeId,
-        base: &ast::Expr,
-    ) -> Result<Option<Operand>> {
-        if let E::Member(inner, field) = &base.kind
-            && let Some(owner) = self.default_field_owner(f, scope, inner)?
-            && let Operand::Place {
-                ty, ..
-            } = &owner
-            && self.names_field(*ty, field.name)?
-        {
-            return Ok(Some(
-                self.member_access(f, scope, owner, field.name, field.span)?,
-            ));
-        }
-
-        let Ok(Operand::Type(ty)) = self.check_expr(f, scope, base, None) else {
-            return Ok(None);
-        };
-
-        if self.ty.types.as_struct(ty).is_none() {
-            return Ok(None);
-        }
-
-        let size = self.size_of(ty, base.span)?;
-        let align = self.align_of(ty, base.span)?;
-        let addr = f.b.alloca(size.max(1), align);
-
-        self.init_default(f, ty, addr, base.span)?;
-        Ok(Some(Operand::Place {
-            ty,
-            addr,
-        }))
+        Diagnostic::new(
+            Code::MemberWithoutInstance,
+            span,
+            format!("`{name}` is a member of `{owner}`, not a constant: it has no value here"),
+        )
+        .with_help(format!(
+            "read it from a value of `{owner}`, or write `type_of({owner}.{name})` for its type"
+        ))
     }
 
     /// Is `name` a field (not a constant) of struct type `ty`? Reading one needs a value.
@@ -1120,7 +1173,7 @@ impl Compiler {
         scope: ScopeId,
         header: &ast::ProcHeader,
     ) -> Result<TypeId> {
-        procs::validate_c_variadic_header(header)?;
+        procs::validate_variadic_header(header)?;
         // `#cpp_method` procedures use the C calling convention with the object as first argument.
         let c_call = header.uses_c_abi();
         let mut params = Vec::new();
@@ -1190,6 +1243,17 @@ impl Compiler {
             if t != TypeId::VOID || header.returns.len() > 1 {
                 returns.push(t);
             }
+        }
+
+        if c_call && returns.len() > 1 {
+            return err(
+                Code::ProcMust,
+                header.span,
+                format!(
+                    "a C procedure returns {} values, but the C calling convention returns one",
+                    returns.len()
+                ),
+            );
         }
 
         let ty = self.ty.types.intern(TypeKind::Proc(Arc::new(ProcType {

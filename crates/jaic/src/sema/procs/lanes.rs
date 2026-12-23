@@ -94,8 +94,10 @@ impl Compiler {
             && ir_sig.returns.len() <= 1
     }
 
-    /// Reads the body of each procedure `lane_candidate` passed since the last call and tells
-    /// the interpreter which are vector operations. Called where compiled code is about to run.
+    /// Reads the body of each procedure `lane_candidate` passed since the last call, and marks
+    /// those that are vector operations: the interpreter answers their calls, and a backend
+    /// with vector instructions gets one in place of the loop. Called where compiled code is
+    /// about to run, and before a backend takes the program.
     /// Counting the lanes of some can run code, which must not happen inside a body being
     /// lowered: if that body then has to be tried again, the procedures it made are dropped and
     /// the code it lowered keeps calling them. The candidates wait for a run outside every body.
@@ -116,6 +118,13 @@ impl Compiler {
                 continue;
             };
             let i = func.0 as usize;
+            let library = self.is_library_file(span.file);
+
+            self.pr.lane_procs.push(ir::LaneProc {
+                func,
+                spec,
+                library,
+            });
 
             if self.ct.interp.hooks.len() <= i {
                 self.ct.interp.hooks.resize(i + 1, None);

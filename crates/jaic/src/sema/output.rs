@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crate::fxhash::HashMap;
 use crate::ir;
-use crate::sema::{PackKey, driver, runtime_config};
+use crate::sema::{PackKey, driver, runtime_config, runtime_info};
 use crate::types::TypeId;
 
 /// A constant's type, bytes and relocations: what a constant global is interned by.
@@ -19,6 +19,8 @@ pub struct Output {
     pub(in crate::sema) registered_data_segments: HashMap<ir::GlobalId, u16>,
     /// `__runtime_info`, when the program references it.
     pub(in crate::sema) runtime_info: Option<ir::GlobalId>,
+    /// The table of the program's globals `__runtime_info` points at, once it is filled.
+    pub(in crate::sema) described_data: Option<runtime_info::DescribedData>,
     pub(in crate::sema) runtime_storage_global: Option<ir::GlobalId>,
     pub(in crate::sema) runtime_storage_dependencies: runtime_config::RuntimeStorageDependencies,
     /// String literal globals, deduplicated.
@@ -30,10 +32,6 @@ pub struct Output {
     pub packs: HashMap<PackKey, ir::GlobalId>,
     /// What compile-time code printed.
     pub output: Vec<u8>,
-    /// Spin lock word shared by `lock_cmpxchg8b`/`lock_cmpxchg16b` in `#asm` blocks.
-    pub asm_pair_lock: Option<ir::GlobalId>,
-    /// The AES S-boxes used by `aesenc` & co. in `#asm` blocks.
-    pub asm_aes_tables: Option<ir::GlobalId>,
     /// The declaration of each global variable of a host twin, so a pointer to one that a run
     /// returns can be matched with the target's own (`host_import`). Empty elsewhere.
     pub(in crate::sema) declared_globals:
@@ -41,6 +39,8 @@ pub struct Output {
     /// `#no_reset` globals with their types: compiled output starts from the values that
     /// compile-time code left in them (`prepare_compiled_output`).
     pub no_reset_globals: Vec<(ir::GlobalId, TypeId)>,
+    /// The variables of the default allocator.
+    pub allocator_globals: crate::fxhash::HashSet<ir::GlobalId>,
     /// How much code existed when `finish_program` began checking what the program does not
     /// reach: compiled output drops what was made after it and is still unreferenced.
     pub(in crate::sema) unreferenced_from: Option<driver::ProgramMark>,

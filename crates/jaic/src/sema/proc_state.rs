@@ -15,6 +15,8 @@ use crate::types::{StructId, TypeId};
 /// Procedures and code bodies, the queue of bodies waiting to be checked and lowered, and the failures remembered per body.
 #[derive(Default)]
 pub struct ProcState {
+    /// How deep in polymorphic instances the checking is.
+    pub(in crate::sema) depth: super::instance_depth::InstanceDepth,
     /// Procedure records, indexed by `ProcId`. Under `JAIC_PROC_SCRAMBLE` some are placeholders:
     /// walk them with [`ProcState::ids`], [`ProcState::iter`] or [`ProcState::next_from`].
     pub procs: Vec<procs::ProcInfo>,
@@ -55,6 +57,8 @@ pub struct ProcState {
     pub(in crate::sema) waiting_depth: u32,
     pub(in crate::sema) declared_log: Vec<(Option<Sym>, ScopeId)>,
     pub(in crate::sema) missed_names: Vec<Sym>,
+    /// The block statement being checked, for the note at an earlier use of a name.
+    pub(in crate::sema) stmt_span: Option<Span>,
     /// How many structs have been laid out: what a body that failed for want of a struct's
     /// member waits for.
     pub(in crate::sema) layouts_done: u64,
@@ -62,6 +66,9 @@ pub struct ProcState {
     pub body_queue: Vec<ProcId>,
     /// What the bodies being lowered do, innermost last (`unit_cache::EffectLog`).
     pub(in crate::sema) effects: Vec<super::unit_cache::EffectLog>,
+    /// Modules of the library that import one from outside it, directly or through others: nothing
+    /// a library state says tells what they are made of.
+    pub(in crate::sema) beyond_library: crate::fxhash::HashSet<super::ModuleId>,
     /// What each unit of the library is stored under, once its module has loaded.
     pub(in crate::sema) unit_keys: HashMap<super::ModuleId, Option<std::sync::Arc<str>>>,
     /// What `Compiler::sym_type` made of each type it could name, by type.
@@ -77,6 +84,10 @@ pub struct ProcState {
     pub(in crate::sema) unit_modules: HashMap<String, super::ModuleId>,
     /// The files the program key was made from, and the key.
     pub(in crate::sema) program_key: Option<(usize, Option<std::sync::Arc<str>>)>,
+    /// Whether that key has the text of every file, not only the interfaces.
+    pub(in crate::sema) program_text_is_key: bool,
+    /// What runs gave that the program key does not have (`Compiler::effects_run_done`).
+    pub(in crate::sema) outside: super::unit_cache::Outside,
     /// The declarations of the program's files a stored body names (`unit_cache::marks`).
     pub(in crate::sema) mark_index: super::unit_cache::MarkIndex,
     /// What each file of the program shows the others (`unit_cache::program_files`).
@@ -105,6 +116,9 @@ pub struct ProcState {
     pub exports: Vec<ProcId>,
     /// Procedure literals and anonymous types, per (AST node, scope).
     pub anonymous_procs: HashMap<(ast::AstId, ScopeId), ProcId>,
+    /// The scopes an expression lambda's body is checked in (to learn its type, then to lower
+    /// it), with the instance's signature scope they stand for.
+    pub lambda_bodies: HashMap<ScopeId, ScopeId>,
     /// User-written calls being emitted, innermost last: `#caller_code` evaluates to the
     /// innermost one. Only calls to procedures that use `#caller_code` are recorded.
     pub calls_in_flight: Vec<(Arc<ast::Expr>, ScopeId)>,
@@ -116,6 +130,12 @@ pub struct ProcState {
     /// The most recently emitted call that has `#must` results: call span, procedure name, and
     /// which results are `#must`.
     pub last_call_must: Option<(Span, Sym, Vec<bool>)>,
+    /// `ifx` expressions whose branches give different numbers of values, by their span: the
+    /// branch to report and the two counts. Such an `ifx` is one value, so only a place that
+    /// wants several reports it.
+    pub ifx_mismatches: HashMap<Span, (Span, usize, usize)>,
+    /// The base of the member access being checked, where `Struct.field` names a type.
+    pub member_base: Option<Span>,
     /// Macro parameters bound to a constant argument the macro never writes: reading them
     /// gives the constant (`#if n <= 1` in a recursive macro; `message.count` of a constant
     /// string fits a `u64` parameter).
@@ -145,11 +165,15 @@ pub struct ProcState {
     /// Procedures that may be vector operations (`procs/lanes.rs`), until the interpreter next
     /// runs and their bodies are read.
     pub lane_candidates: Vec<(ProcId, ir::FuncId)>,
+    /// The candidates whose bodies are vector operations.
+    pub lane_procs: Vec<ir::LaneProc>,
     /// Locals declared by `#asm` register declarations (`x: gpr`).
     pub asm_regs: HashMap<EntityId, asm::AsmReg>,
     /// Pinned general-purpose registers of the `#asm` block being lowered: (register number in
     /// x86 encoding order, address of its slot). Later pins of a register win.
     pub asm_pins: Vec<(u8, ir::Val)>,
+    /// Where each lowered `#asm` block is, by the address of its shared form.
+    pub asm_spans: crate::fxhash::HashMap<usize, crate::source::Span>,
     /// Callable metadata belongs to declarations, never structural `TypeIds`.
     pub(in crate::sema) callable_entities: HashMap<EntityId, Arc<ProcTypeParams>>,
     pub(in crate::sema) callable_fields: HashMap<(StructId, usize), Arc<ProcTypeParams>>,
@@ -157,6 +181,9 @@ pub struct ProcState {
     /// once compile-time code no longer runs (`Compiler::release_lowered_code`), a body checked
     /// again (`Compiler::ide_replace_body`) is answered from it.
     pub(in crate::sema) modify_results: HashMap<ModifyKey, ModifyResult>,
+    /// What each `#modify` block that only computed returned in a compile with no unit cache, and
+    /// the count of declarations (`Compiler::modify_generation`) it holds for.
+    pub(in crate::sema) modify_answers: HashMap<ModifyKey, (u64, ModifyResult)>,
 }
 
 /// A `#modify` block (where it is written and the scope it runs in) and the values of its

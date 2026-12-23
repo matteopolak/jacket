@@ -15,7 +15,7 @@ use std::sync::Arc;
 use super::CallArg;
 use crate::fxhash::{HashMap, HashSet};
 use crate::sema::lower::Operand;
-use crate::sema::{Compiler, ProcId, Span, Sym, TypeId, ast};
+use crate::sema::{Compiler, FileId, ProcId, Span, Sym, TypeId, ast};
 use crate::types::{ArrayKind, TypeKind};
 
 /// Sets of this many procedures are summarized, and are resolved once, not by every call.
@@ -32,6 +32,8 @@ struct ParamFlags {
     at: Vec<bool>,
     /// By name.
     named: HashSet<Sym>,
+    /// The position from which positional arguments go to a variadic parameter that has it.
+    rest: Option<usize>,
 }
 
 impl ParamFlags {
@@ -48,7 +50,10 @@ impl ParamFlags {
     fn of(&self, position: usize, name: Option<Sym>) -> bool {
         match name {
             Some(name) => self.named.contains(&name),
-            None => self.at.get(position).copied().unwrap_or(false),
+            None => {
+                self.at.get(position).copied().unwrap_or(false)
+                    || self.rest.is_some_and(|rest| position >= rest)
+            }
         }
     }
 }
@@ -61,6 +66,21 @@ struct FloatHints {
     named: HashMap<Sym, TypeId>,
     /// Whether any member had a signature to ask.
     any: bool,
+}
+
+/// Which of `len` positions `test` accepts, read with `get`: most calls mark none, and then
+/// nothing is allocated.
+fn marked(len: usize, mut test: impl FnMut(usize) -> bool) -> Vec<bool> {
+    let mut marks = Vec::new();
+
+    for i in 0..len {
+        if test(i) {
+            marks.resize(len, false);
+            marks[i] = true;
+        }
+    }
+
+    marks
 }
 
 fn merge_hint(have: &mut Option<TypeId>, ty: TypeId) {
@@ -87,6 +107,8 @@ pub(in crate::sema) struct OverloadSet {
     discard: ParamFlags,
     /// Whether a parameter defaults to the caller's code.
     wants_caller_code: bool,
+    /// Where each member is declared, sorted.
+    declared: Vec<(FileId, u32)>,
     /// Parameters declared with the type `Code`; `None` while a parameter's type name is still
     /// unresolved.
     code: Option<ParamFlags>,
@@ -95,6 +117,17 @@ pub(in crate::sema) struct OverloadSet {
 }
 
 impl OverloadSet {
+    /// Whether a member's declaration starts after `from` and before `to` in `file`.
+    pub(super) fn declares_between(&self, file: FileId, from: u32, to: u32) -> bool {
+        let after = self
+            .declared
+            .partition_point(|&declared| declared <= (file, from));
+
+        self.declared
+            .get(after)
+            .is_some_and(|&declared| declared < (file, to))
+    }
+
     /// Whether everything is known, so the set never needs working out again.
     fn complete(&self) -> bool {
         self.code.is_some() && self.floats.is_some()
@@ -126,9 +159,16 @@ impl Compiler {
             lanes: Vec::new(),
             discard: ParamFlags::default(),
             wants_caller_code: false,
+            declared: procs
+                .iter()
+                .map(|&proc| self.proc(proc).span)
+                .map(|span| (span.file, span.start))
+                .collect(),
             code: Some(ParamFlags::default()),
             floats: Some(FloatHints::default()),
         };
+
+        set.declared.sort_unstable();
 
         let positions = procs
             .iter()
@@ -172,6 +212,10 @@ impl Compiler {
                     Some(true) => {
                         if let Some(code) = &mut set.code {
                             code.add(i, name);
+
+                            if param.variadic {
+                                code.rest = Some(code.rest.map_or(i, |rest| rest.min(i)));
+                            }
                         }
                     }
                     Some(false) => {}
@@ -244,29 +288,26 @@ impl Compiler {
         args: &[ast::Arg],
     ) -> Vec<bool> {
         if let Some(set) = set {
-            return args
-                .iter()
-                .enumerate()
-                .map(|(i, arg)| set.discard.of(i, arg.name.map(|n| n.name)))
-                .collect();
+            return marked(args.len(), |i| {
+                set.discard.of(i, args[i].name.map(|n| n.name))
+            });
         }
 
-        args.iter()
-            .enumerate()
-            .map(|(i, arg)| {
-                procs.iter().any(|&p| {
-                    let params = &self.proc(p).lit.header.params;
-                    let param = match arg.name {
-                        Some(n) => params
-                            .iter()
-                            .find(|p| p.name.map(|pn| pn.name) == Some(n.name)),
-                        None => params.get(i),
-                    };
+        marked(args.len(), |i| {
+            let arg = &args[i];
 
-                    param.is_some_and(|p| p.discard)
-                })
+            procs.iter().any(|&p| {
+                let params = &self.proc(p).lit.header.params;
+                let param = match arg.name {
+                    Some(n) => params
+                        .iter()
+                        .find(|p| p.name.map(|pn| pn.name) == Some(n.name)),
+                    None => params.get(i),
+                };
+
+                param.is_some_and(|p| p.discard)
             })
-            .collect()
+        })
     }
 
     /// For each of `args`, whether a member of `procs` takes it as a `Code` parameter: it is code,
@@ -277,43 +318,37 @@ impl Compiler {
         procs: &[ProcId],
         args: &[ast::Arg],
     ) -> Vec<bool> {
+        // A spread argument is a view to pass on, which is a value.
         if let Some(set) = set
             && let Some(code) = &set.code
         {
-            return args
-                .iter()
-                .enumerate()
-                .map(|(i, arg)| code.of(i, arg.name.map(|n| n.name)))
-                .collect();
+            return marked(args.len(), |i| {
+                !args[i].spread && code.of(i, args[i].name.map(|n| n.name))
+            });
         }
 
-        let mut code = Vec::with_capacity(args.len());
+        marked(args.len(), |i| {
+            let arg = &args[i];
 
-        for (i, arg) in args.iter().enumerate() {
-            let mut takes_code = false;
+            !arg.spread
+                && procs.iter().any(|&p| {
+                    let lit = self.proc(p).lit.clone();
+                    let params = &lit.header.params;
+                    let param = match arg.name {
+                        Some(n) => params
+                            .iter()
+                            .find(|p| p.name.map(|pn| pn.name) == Some(n.name)),
+                        // Every argument from a variadic parameter's position on goes to it.
+                        None => params
+                            .iter()
+                            .take(i + 1)
+                            .find(|p| p.variadic)
+                            .or_else(|| params.get(i)),
+                    };
 
-            for &p in procs {
-                let lit = self.proc(p).lit.clone();
-                let params = &lit.header.params;
-                let param = match arg.name {
-                    Some(n) => params
-                        .iter()
-                        .find(|p| p.name.map(|pn| pn.name) == Some(n.name)),
-                    None => params.get(i),
-                };
-
-                if let Some(param) = param
-                    && self.param_is_code(p, param)
-                {
-                    takes_code = true;
-                    break;
-                }
-            }
-
-            code.push(takes_code);
-        }
-
-        code
+                    param.is_some_and(|param| self.param_is_code(p, param))
+                })
+        })
     }
 
     /// Whether a member of `procs` has a parameter that defaults to the caller's code.

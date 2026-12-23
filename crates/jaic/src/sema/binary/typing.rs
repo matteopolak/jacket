@@ -1,10 +1,10 @@
 //! Literal fitting and the type a binary expression takes.
-use super::is_shift;
+use super::{is_comparison, is_shift};
 use crate::ast::{BinOp, Expr};
 use crate::diagnostics::Code;
 use crate::int_arith::wrap;
 use crate::sema::TypeState;
-use crate::sema::convert::{Site, Wrap, wrap_suggestion};
+use crate::sema::convert::{Site, Wrap, int_constant_fits, wrap_suggestion};
 use crate::sema::lower::{Operand, Origin};
 use crate::sema::{Compiler, Diagnostic, Result, Span, TypeId, Value};
 use crate::types::TypeKind;
@@ -87,8 +87,8 @@ impl Compiler {
                         .unwrap_or(TypeId::S64)
                 })
             }
-            (true, false) => Ok(self.ty.literal_meets(lhs, rt, patterns.0)),
-            (false, true) => Ok(self.ty.literal_meets(rhs, lt, patterns.1)),
+            (true, false) => Ok(self.ty.literal_meets_in(op, lhs, rt, patterns.0)),
+            (false, true) => Ok(self.ty.literal_meets_in(op, rhs, lt, patterns.1)),
             (false, false) => {
                 if lt == rt {
                     return Ok(lt);
@@ -223,6 +223,82 @@ impl Compiler {
 }
 
 impl TypeState {
+    /// The type a program sees for a value of type `ty`: a bare `null` is a `*void`.
+    pub(in crate::sema) fn written_type(&self, ty: TypeId) -> TypeId {
+        if ty == TypeId::NULL {
+            TypeId::VOID_PTR
+        } else {
+            ty
+        }
+    }
+
+    /// The type two untyped integer constants take together when one has a type of its own
+    /// ([`Operand::has_own_type`]); `None` when neither does, or one is not an integer.
+    ///
+    /// A literal takes the other's type, as it does a variable's (`literal_meets`). Two types of
+    /// their own meet in the wider one, the first when they are as wide.
+    pub(in crate::sema) fn join_untyped(&self, a: &Operand, b: &Operand) -> Option<TypeId> {
+        let int = |o: &Operand| {
+            matches!(
+                o,
+                Operand::Const {
+                    value: Value::Int(_),
+                    untyped: true,
+                    ..
+                }
+            ) && self.types.int_info(o.ty()).is_some()
+        };
+
+        if !int(a) || !int(b) {
+            return None;
+        }
+
+        match (a.has_own_type(), b.has_own_type()) {
+            (false, false) => None,
+            (true, false) => Some(self.literal_meets(b, a.ty(), b.bit_pattern())),
+            (false, true) => Some(self.literal_meets(a, b.ty(), a.bit_pattern())),
+            (true, true) => {
+                let bits = |t| self.types.int_info(t).map_or(0, |(bits, _)| bits);
+
+                Some(if bits(b.ty()) > bits(a.ty()) {
+                    b.ty()
+                } else {
+                    a.ty()
+                })
+            }
+        }
+    }
+
+    /// The type of the untyped constant `result`, computed from constants that joined to `ty`:
+    /// `s64` when `ty` does not hold it (`100 + N`, where `N` is a computed `u8` of 200).
+    pub(in crate::sema) fn wide_enough(&self, ty: TypeId, result: i128) -> TypeId {
+        match self.types.int_info(ty) {
+            Some((bits, signed))
+                if bits < 64
+                    && !int_constant_fits(result, bits, signed, false)
+                    && int_constant_fits(result, 64, true, false) =>
+            {
+                TypeId::S64
+            }
+            _ => ty,
+        }
+    }
+
+    /// `literal_meets` for an operand of `op`: a comparison, whose result is not of the
+    /// operands' type, takes a complement at the other side's width (`x == ~0`).
+    fn literal_meets_in(&self, op: BinOp, lit: &Operand, ty: TypeId, bit_pattern: bool) -> TypeId {
+        if is_comparison(op)
+            && lit.is_complement()
+            && let Some(Value::Int(v)) = lit.const_value()
+            && let Some((bits, signed)) = self.types.int_info(ty)
+            && crate::sema::convert::complement_in(v, bits, signed).is_some()
+        {
+            return ty;
+        }
+
+        self.literal_meets(lit, ty, bit_pattern)
+    }
+
     /// The type an untyped literal takes next to a typed operand: the operand's
     /// type, or a 64-bit integer when the literal does not fit (`small + -1` and
     /// `small == -1` with a `u8` work in `s64`). A hex, binary or `~` literal
@@ -233,10 +309,12 @@ impl TypeState {
         ty: TypeId,
         bit_pattern: bool,
     ) -> TypeId {
+        let seen = self.seen_by(lit.clone(), ty);
+
         if let Operand::Const {
             value: Value::Int(v),
             ..
-        } = lit
+        } = &seen
             && let Some((bits, signed)) = self.types.int_info(ty)
             && !crate::sema::convert::int_constant_fits(*v, bits, signed, bit_pattern)
             && !(bit_pattern && crate::sema::convert::int_fits(*v, bits, signed))
@@ -268,15 +346,18 @@ impl TypeState {
     /// An untyped integer literal operand of integer type `ty`, wrapped to `ty`'s bits when
     /// it only fits as a bit pattern.
     pub(in crate::sema) fn literal_as_bits(&self, op: Operand, ty: TypeId) -> Operand {
-        match op {
+        match self.seen_by(op, ty) {
             Operand::Const {
                 value: Value::Int(v),
                 untyped: true,
+                origin,
                 ..
             } if !matches!(self.types.kind(ty), TypeKind::Enum(_))
                 && let Some((bits, signed)) = self.types.int_info(ty)
                 && bits <= 64
-                && crate::sema::convert::int_fits(v, bits, signed) =>
+                && (crate::sema::convert::int_fits(v, bits, signed)
+                    || origin.is_complement()
+                        && crate::sema::convert::complement_in(v, bits, signed).is_some()) =>
             {
                 Operand::Const {
                     ty,

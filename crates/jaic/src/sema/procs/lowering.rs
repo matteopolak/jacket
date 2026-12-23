@@ -6,13 +6,23 @@ use crate::ir::Ty;
 use crate::sema::HashSet;
 use crate::sema::lower::{FnCtx, Immutable, Operand};
 use crate::sema::options_access::Frame;
-use crate::sema::scope::{EntityKind, ScopeKind, UsingEntry};
+use crate::sema::scope::{EntityKind, ScopeId, ScopeKind, UsingEntry};
 use crate::sema::unit_cache::BodySlot;
 use crate::sema::{
     Arc, Compiler, Diagnostic, ProcId, Result, Span, Sym, TypeId, Value, ast, err, ir,
 };
 use crate::sema::{INTERRUPT_NOTE, SECTION_NOTE};
 use crate::types::TypeKind;
+
+/// Which body a scope made since some moment is part of (`Compiler::body_since`).
+enum BodySince {
+    /// None: a file's, or a struct's declared in a file.
+    None,
+    /// Local code whose scopes lead to no procedure: a macro expansion or a file's `#run`.
+    Unknown,
+    Finished,
+    Unfinished,
+}
 
 impl Compiler {
     /// Lower one procedure body to IR.
@@ -34,10 +44,20 @@ impl Compiler {
             self.epochs.in_progress_misses,
         );
         let frame = Frame::enter();
-        let result = self.lower_body_uncached(id).map_err(|mut error| {
-            self.note_instantiation(id, &mut error);
-            error
-        });
+        let written_in = self.proc(id).bindings.unwrap_or(self.proc(id).scope);
+        // A body may use a type whose default values are what asked for it: it starts afresh.
+        let defaults = std::mem::take(&mut self.defaults_building);
+        let result = self
+            .at_instance_depth_of(written_in, |c| c.lower_body_uncached(id))
+            .map_err(|mut error| {
+                if self.note_instantiation(id, &mut error) {
+                    self.ed.instance_failed(id, &error);
+                }
+
+                error
+            });
+
+        self.defaults_building = defaults;
 
         self.note_options_read(self.proc(id).span, frame.leave());
 
@@ -46,8 +66,8 @@ impl Compiler {
     }
 
     /// Adds a note at the call that made the instance `id` of a polymorphic procedure, so an
-    /// error in its body shows what the variables were bound to.
-    fn note_instantiation(&self, id: ProcId, error: &mut Diagnostic) {
+    /// error in its body shows what the variables were bound to. Whether it added one.
+    fn note_instantiation(&self, id: ProcId, error: &mut Diagnostic) -> bool {
         let p = self.proc(id);
 
         if let Some(scope) = p.bindings
@@ -57,17 +77,22 @@ impl Compiler {
 
             if !error.notes.iter().any(|(_, n)| *n == note) {
                 error.notes.push((p.instantiated_at, note));
+
+                return true;
             }
         }
+
+        false
     }
 
     fn lower_body_uncached(&mut self, id: ProcId) -> Result<()> {
-        let error_mark = self.ed.error_count();
+        let error_mark = self.ed.error_mark();
         let executions = self.ct.executions;
         let made = (
             self.pr.procs.len(),
             self.ns.scopes.len(),
             self.ty.types.type_count(),
+            self.pr.done_log.len(),
         );
 
         self.diag.dependencies.begin_body(id);
@@ -83,7 +108,10 @@ impl Compiler {
         let checking = crate::progress::enter(crate::progress::Phase::Checking);
 
         self.pr.lowering_depth += 1;
-        let frame = self.ed.enter(Owner::Body(id));
+        let nesting = self.proc(id).code_insert_depth;
+        let outer_nesting = std::mem::replace(&mut self.code_insert_depth, nesting);
+        let index = self.ide_take_back_failed_body(id);
+        let frame = self.ide_enter(Owner::Body(id));
         let slot = self.body_slot(id);
         let log = matches!(slot, BodySlot::Missing(..));
 
@@ -95,7 +123,7 @@ impl Compiler {
             self.effects_taint();
         }
 
-        let result = self.lower_body_inner(id, &slot);
+        let result = self.with_open_block(|c| c.lower_body_inner(id, &slot));
 
         if let BodySlot::Missing(key, epoch) = slot
             && log
@@ -103,10 +131,14 @@ impl Compiler {
             self.keep_body(id, result.is_ok(), key, epoch);
         }
 
-        self.ed.leave(frame);
+        self.ide_leave(frame);
 
         if let Some(facts) = self.ed.facts_mut() {
             facts.forget_values(Owner::Body(id));
+        }
+
+        if let Some(index) = index {
+            self.ide_index_body(id, index);
         }
 
         self.diag.dependencies.end_body(id, result.is_err());
@@ -124,6 +156,7 @@ impl Compiler {
         }
 
         self.pr.lowering_depth -= 1;
+        self.code_insert_depth = outer_nesting;
 
         if result.is_err() {
             self.meta.export.expression_types.remove(&id);
@@ -150,6 +183,7 @@ impl Compiler {
         drop(checking);
         self.pr.procs[id.0 as usize].body_state = if result.is_ok() {
             crate::progress::procedure_checked();
+            self.ide_failure_changed(id);
             self.pr.lenient_failures.remove(&id);
             self.pr.done_log.push(id);
             BodyState::Done
@@ -163,22 +197,27 @@ impl Compiler {
     /// A body that failed leaves the procedures its attempt wrote inside it (a nested procedure,
     /// a lambda) with scopes only the attempt could reach: the next attempt writes its own. They
     /// become records nothing refers to, so a body tried again does not leave copies behind and
-    /// nothing lowers them. `made` is how many procedures and scopes there were when it began.
-    fn discard_attempt_procs(&mut self, made: (usize, usize, usize)) {
+    /// nothing lowers them. What a body the attempt finished on the way (one that its compile-time
+    /// code called) uses is not the attempt's and stays. `made` is how many procedures, scopes, types
+    /// and finished bodies there were when it began.
+    fn discard_attempt_procs(&mut self, made: (usize, usize, usize, usize)) {
         // The editor keeps what a failed body made, to answer from.
         if self.ed.is_live() {
             return;
         }
 
-        let (procs, scopes, types) = made;
+        let (procs, scopes, types, finished) = made;
 
         for index in scopes..self.ns.scopes.len() {
-            self.ns
-                .abandoned_scopes
-                .insert(crate::sema::scope::ScopeId(index as u32));
+            let scope = ScopeId(index as u32);
+
+            if matches!(self.body_since(scope, scopes), BodySince::Unfinished) {
+                self.ns.abandoned_scopes.insert(scope);
+            }
         }
 
         let mut dropped = HashSet::default();
+        let mut dropped_instances = Vec::new();
 
         // An instance of a generic procedure made for a type the attempt declared (a struct written in
         // the body) can be asked for by nothing else: the next attempt declares its own type.
@@ -196,14 +235,13 @@ impl Compiler {
             let (Some(generic), Some(_)) = (info.generic, info.bindings) else {
                 continue;
             };
-            let table = &self.ty.types;
             let made_for_attempt = |key: &[crate::sema::InstanceKeyValue]| {
                 key.iter().any(|k| {
-                    declared_in_attempt(table, k.ty, types)
-                        || matches!(k.value, Value::Type(t) if declared_in_attempt(table, t, types))
+                    self.declared_in_attempt(k.ty, types, scopes)
+                        || matches!(k.value, Value::Type(t) if self.declared_in_attempt(t, types, scopes))
                 })
             };
-            let instances = &mut self.pr.procs[generic.0 as usize].instances;
+            let instances = &self.pr.procs[generic.0 as usize].instances;
             let Some(key) = instances
                 .iter()
                 .find(|(key, proc)| **proc == id && made_for_attempt(key))
@@ -212,13 +250,13 @@ impl Compiler {
                 continue;
             };
 
-            instances.remove(&key);
+            dropped_instances.push((generic, key, id));
             dropped.insert(id);
         }
 
         for (index, info) in self.pr.procs.iter().enumerate().skip(procs) {
             if info.placeholder
-                || (info.scope.0 as usize) < scopes
+                || !self.written_in_attempt(info.scope, scopes)
                 || info.export.is_some()
                 || info.generic.is_some()
                 || info.bindings.is_some()
@@ -230,8 +268,16 @@ impl Compiler {
             dropped.insert(ProcId(index as u32));
         }
 
+        self.keep_what_finished_bodies_use(finished, &mut dropped);
+
         if dropped.is_empty() {
             return;
+        }
+
+        for (generic, key, id) in dropped_instances {
+            if dropped.contains(&id) {
+                self.pr.procs[generic.0 as usize].instances.remove(&key);
+            }
         }
 
         for id in &dropped {
@@ -255,6 +301,118 @@ impl Compiler {
             .retain(|_, proc| !dropped.contains(proc));
     }
 
+    /// Takes out of `dropped` the procedures that the bodies finished since `finished` use, through
+    /// each other or through a global.
+    fn keep_what_finished_bodies_use(&self, finished: usize, dropped: &mut HashSet<ProcId>) {
+        let mut kept: Vec<ProcId> = self.pr.done_log[finished..]
+            .iter()
+            .copied()
+            .filter(|id| !dropped.contains(id))
+            .collect();
+        let mut globals_seen = HashSet::default();
+
+        while let Some(id) = kept.pop() {
+            if dropped.is_empty() {
+                return;
+            }
+
+            let Some(ProcTarget::Func(func)) = self.proc(id).target else {
+                continue;
+            };
+            let Some(Some(func)) = self.out.program.funcs.get(func.0 as usize) else {
+                continue;
+            };
+            let (mut funcs, mut globals) = (Vec::new(), Vec::new());
+
+            func.each_use(&mut funcs, &mut globals);
+
+            while let Some(global) = globals.pop() {
+                if globals_seen.insert(global) {
+                    self.out.program.globals[global as usize].each_use(&mut funcs, &mut globals);
+                }
+            }
+
+            for func in funcs {
+                kept.extend(self.procs_of_func(func).filter(|id| dropped.remove(id)));
+            }
+        }
+    }
+
+    /// The body that `scope` is part of, among the scopes numbered `since` or later. A scope of a file,
+    /// or of a struct of a file, first looked at since then is part of none.
+    fn body_since(&self, scope: ScopeId, since: usize) -> BodySince {
+        let mut found = BodySince::None;
+        let mut at = Some(scope);
+
+        while let Some(id) = at
+            && id.0 as usize >= since
+        {
+            let scope = self.scope(id);
+
+            // The outermost procedure decides: what is written in a lambda is part of the body
+            // around the lambda.
+            match (scope.kind, scope.proc) {
+                (ScopeKind::Proc, Some(proc)) => {
+                    found = if self.proc(proc).body_state == BodyState::Done {
+                        BodySince::Finished
+                    } else {
+                        BodySince::Unfinished
+                    };
+                }
+                (ScopeKind::Proc | ScopeKind::Block | ScopeKind::Macro, _)
+                    if matches!(found, BodySince::None) =>
+                {
+                    found = BodySince::Unknown;
+                }
+                _ => {}
+            }
+
+            at = scope.parent;
+        }
+
+        found
+    }
+
+    /// Whether `scope` is part of a body numbered `since` or later that did not finish, or of code
+    /// that names no body (a macro expansion).
+    fn written_in_attempt(&self, scope: ScopeId, since: usize) -> bool {
+        matches!(
+            self.body_since(scope, since),
+            BodySince::Unfinished | BodySince::Unknown
+        )
+    }
+
+    /// Whether `ty` is, or points to or holds, a struct, enum or distinct type that an attempt wrote:
+    /// one numbered `types` or later and declared in a body scope numbered `scopes` or later. A type
+    /// of a file that the attempt was the first to use is not its own, and neither is a procedure type
+    /// made on the way: something else may already refer to an instance for it.
+    fn declared_in_attempt(&self, ty: TypeId, types: usize, scopes: usize) -> bool {
+        let written_in = match self.ty.types.kind(ty) {
+            TypeKind::Pointer(inner) => return self.declared_in_attempt(*inner, types, scopes),
+            TypeKind::Array {
+                elem, ..
+            } => return self.declared_in_attempt(*elem, types, scopes),
+            _ if (ty.0 as usize) < types => return false,
+            TypeKind::Struct(s) => {
+                let info = &self.ty.types.structs[s.0 as usize];
+
+                if info.poly_args.iter().any(
+                    |arg| matches!(arg, Value::Type(t) if self.declared_in_attempt(*t, types, scopes)),
+                ) {
+                    return true;
+                }
+
+                self.ty.struct_asts.get(s).map(|source| source.scope)
+            }
+            TypeKind::Enum(_) | TypeKind::Distinct(_) => {
+                self.ty.nominal_origins.get(&ty).map(|(_, scope)| *scope)
+            }
+            _ => return false,
+        };
+
+        written_in.is_some_and(|scope| self.written_in_attempt(scope, scopes))
+    }
+
     fn lower_body_inner(&mut self, id: ProcId, slot: &BodySlot) -> Result<()> {
         let Some(ProcTarget::Func(func_id)) = self.proc(id).target else {
             return Ok(());
@@ -268,6 +426,7 @@ impl Compiler {
         if let Some(func) = replayed {
             if !self.options.verify_stored_bodies {
                 self.out.program.funcs[func_id.0 as usize] = Some(func);
+                self.note_taken(crate::sema::unit_cache::Taken::Body(id));
 
                 return Ok(());
             }
@@ -292,7 +451,11 @@ impl Compiler {
     }
 
     /// Lower a body into `func_id`, or only typecheck it (`None`: the code is dropped).
-    fn lower_body_code(&mut self, id: ProcId, func_id: Option<ir::FuncId>) -> Result<()> {
+    pub(in crate::sema) fn lower_body_code(
+        &mut self,
+        id: ProcId,
+        func_id: Option<ir::FuncId>,
+    ) -> Result<()> {
         // Body checking is not a constant's value dependency. Actual emitted
         // body uses are recorded in its FnCtx; #assert/type-only scratch uses
         // must not leak into a surrounding callback/global initializer.
@@ -350,7 +513,7 @@ impl Compiler {
 
         if func_id.is_some() {
             f.b.func.debug_hidden = header.flags.no_debug();
-            self.begin_func_debug(&mut f, id, span);
+            self.begin_func_debug(&mut f, id, span, &sig.returns);
         }
 
         if sig.has_context
@@ -372,6 +535,11 @@ impl Compiler {
         let scope = self.new_scope(ScopeKind::Proc, Some(sig.scope), module, None);
 
         self.scope_mut(scope).proc = Some(id);
+
+        if header.flags.lambda == ast::LambdaKind::Expr {
+            self.pr.lambda_bodies.insert(scope, sig.scope);
+        }
+
         let Some(body) = self.proc_body(module, &lit)? else {
             // Intrinsic or #compiler without a body: synthesize a forwarding body.
             let Some(func_id) = func_id else {
@@ -487,8 +655,10 @@ impl Compiler {
 
         f.return_types.clone_from(&sig.returns);
 
+        let mut free = self.result_registers();
+
         for (i, &rt) in sig.returns.iter().enumerate() {
-            if self.is_memory_type(rt) {
+            if self.result_in_memory(&mut free, rt) {
                 // The caller's result slot, never null.
                 f.b.func.trusted.push(f.b.param(next));
                 f.return_outs.push(Some(f.b.param(next)));
@@ -499,7 +669,11 @@ impl Compiler {
 
             // Named results get a slot initialized to their default.
             if let Some(name) = sig.return_names[i] {
-                let addr = if let Some(out) = f.return_outs[i] {
+                // A scalar returned through memory keeps a local of its own, like one returned
+                // in a register: a `defer` that assigns it does not change what was returned.
+                let addr = if let Some(out) = f.return_outs[i]
+                    && self.is_memory_type(rt)
+                {
                     out
                 } else {
                     let size = self.size_of(rt, span)?;
@@ -616,7 +790,11 @@ impl Compiler {
 
     /// Warn that the procedure with `header` can reach the end of `body` without returning the
     /// result it owes.
-    fn warn_missing_return(&mut self, header: &ast::ProcHeader, body: &ast::Block) {
+    pub(in crate::sema) fn warn_missing_return(
+        &mut self,
+        header: &ast::ProcHeader,
+        body: &ast::Block,
+    ) {
         let mut warning = Diagnostic::new(
             Code::ProcNotAllControl,
             header.span,
@@ -713,8 +891,14 @@ impl Compiler {
                     );
                 }
 
-                if f.return_outs[i].is_none() {
-                    values.push(v);
+                match f.return_outs[i] {
+                    None => values.push(v),
+                    // An aggregate's named storage is the caller's memory already.
+                    Some(out) => {
+                        if let Some(t) = self.ir_ty(rt) {
+                            f.b.store(t, out, v);
+                        }
+                    }
                 }
             }
 
@@ -804,6 +988,15 @@ impl Compiler {
         bindings: Vec<(Sym, Value, TypeId)>,
         span: Span,
     ) -> Result<ProcId> {
+        self.keeping_instance_depth(|c| c.instantiate_one(id, bindings, span))
+    }
+
+    fn instantiate_one(
+        &mut self,
+        id: ProcId,
+        bindings: Vec<(Sym, Value, TypeId)>,
+        span: Span,
+    ) -> Result<ProcId> {
         self.check_not_stopped(span)?;
         let mut key = std::mem::take(&mut self.meta.instance_key);
 
@@ -819,6 +1012,12 @@ impl Compiler {
             key.clear();
             self.meta.instance_key = key;
             self.meta.perf.poly_request(id, true, span);
+            self.ide_note_tried_instance(inst);
+
+            // An edit replaced the call that first asked for it: this one is the first now.
+            if self.proc(inst).instantiated_at == Span::NONE && !self.ed.sketching() {
+                self.pr.procs[inst.0 as usize].instantiated_at = span;
+            }
 
             return Ok(inst);
         }
@@ -826,16 +1025,11 @@ impl Compiler {
         self.meta.perf.poly_request(id, false, span);
         let signature_only = self.ide_sketch_refuses(&bindings);
 
-        if self.proc(id).instances.len() >= crate::sema::MAX_INSTANCES {
-            return err(
-                Code::TooManyInstances,
-                span,
-                crate::sema::too_many_instances(self.proc(id).name),
-            );
-        }
-
+        self.enter_instance(self.proc(id).name, span)?;
         let parent = self.proc(id).scope;
         let scope = self.new_hidden_scope(parent);
+
+        self.note_instance_scope(scope);
         let header = self.proc(id).lit.header.clone();
         let binders = self.poly_binders(&header);
         let mut bound = Vec::new();
@@ -843,7 +1037,7 @@ impl Compiler {
         // that first asked for it, which may be checked again (`ide_replace_body`).
         let lit = self.proc(id).lit.clone();
         let inst = self.pr.next_id(&lit);
-        let frame = self.ed.enter(Owner::Signature(inst));
+        let frame = self.ide_enter(Owner::Signature(inst));
 
         for (name, value, ty) in &bindings {
             // Declared at its `$T`, so go to definition from the body lands there.
@@ -863,7 +1057,9 @@ impl Compiler {
                 // the instance for the later parameter types; the parameter itself declares
                 // the name the body sees.
                 (None, Some(p)) => self.new_const(scope, *name, p.span, value.clone(), *ty),
-                (None, None) => self.add_const(scope, *name, span, value.clone(), *ty),
+                // The header declares no such name (a `#modify` or the argument's own struct bound
+                // it), so no place in the source does: the call is not its declaration.
+                (None, None) => self.new_const(scope, *name, span, value.clone(), *ty),
             };
             // An integer argument converts to the integer type a use wants when it fits, as
             // the literal it was written as would. An untyped or polymorphic parameter keeps
@@ -875,7 +1071,11 @@ impl Compiler {
                 && matches!(value, Value::Int(_))
                 && matches!(self.ty.types.kind(*ty), crate::types::TypeKind::Int { .. })
             {
-                self.entity_mut(id).untyped_const = true;
+                let entity = self.entity_mut(id);
+
+                entity.untyped_const = true;
+                // A parameter written with a type has it.
+                entity.own_type = param.is_some();
             }
 
             bound.push((*name, id));
@@ -885,7 +1085,7 @@ impl Compiler {
             self.ide_note_poly_header(&header, &bound, parent);
         }
 
-        self.ed.leave(frame);
+        self.ide_leave(frame);
 
         let p = self.proc(id);
         let (name, pspan, is_macro) = (p.name, p.span, p.is_macro);
@@ -895,6 +1095,7 @@ impl Compiler {
             inst,
             ProcInfo {
                 is_macro,
+                code_insert_depth: self.code_insert_depth,
                 bindings: Some(scope),
                 instantiated_at: span,
                 instance_hash,
@@ -903,6 +1104,7 @@ impl Compiler {
             },
         );
         self.pr.procs[id.0 as usize].instances.insert(key, inst);
+        self.ide_note_tried_instance(inst);
 
         if signature_only {
             self.ed.signature_only(inst);
@@ -942,19 +1144,5 @@ impl Compiler {
             span,
             "an `@Interrupt` procedure must be `#c_call #no_context` with no parameters and no results",
         )
-    }
-}
-
-/// Whether `ty` is, or points to or holds, a struct, enum or distinct type the attempt declared (one
-/// numbered `since` or later). A procedure type made on the way is the same for the next attempt, so an
-/// instance for it stays: something else may already refer to it.
-fn declared_in_attempt(types: &crate::types::Types, ty: TypeId, since: usize) -> bool {
-    match types.kind(ty) {
-        TypeKind::Struct(_) | TypeKind::Enum(_) | TypeKind::Distinct(_) => ty.0 as usize >= since,
-        TypeKind::Pointer(inner) => declared_in_attempt(types, *inner, since),
-        TypeKind::Array {
-            elem, ..
-        } => declared_in_attempt(types, *elem, since),
-        _ => false,
     }
 }

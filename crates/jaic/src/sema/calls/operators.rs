@@ -24,7 +24,7 @@ struct OperatorAttempt {
 }
 
 /// An already checked operand as a call argument.
-fn operand_arg(scope: ScopeId, span: Span, op: &Operand) -> CallArg {
+pub(super) fn operand_arg(scope: ScopeId, span: Span, op: &Operand) -> CallArg {
     CallArg {
         name: None,
         spread: false,
@@ -571,12 +571,14 @@ impl Compiler {
                 continue;
             }
 
-            if !negate {
-                symmetric = found
-                    .iter()
-                    .copied()
-                    .filter(|&p| self.proc(p).lit.header.flags.symmetric())
-                    .collect();
+            let swappable: Vec<ProcId> = found
+                .iter()
+                .copied()
+                .filter(|&p| self.proc(p).lit.header.flags.symmetric())
+                .collect();
+
+            if !swappable.is_empty() {
+                symmetric.push((swappable, negate));
             }
 
             attempts.push(OperatorAttempt {
@@ -587,11 +589,12 @@ impl Compiler {
             });
         }
 
-        if !symmetric.is_empty() {
+        // Swapped after every written order: `3 != v` is `!(v == 3)` with a `#symmetric` `==`.
+        for (procs, negate) in symmetric {
             attempts.push(OperatorAttempt {
-                procs: symmetric,
+                procs,
                 args: vec![args[1].clone(), args[0].clone()],
-                negate: false,
+                negate,
                 swapped: true,
             });
         }
@@ -748,6 +751,7 @@ impl Compiler {
                 d,
                 text,
                 &tys,
+                &args,
                 &procs,
                 Some(rewrite),
             )));
@@ -842,19 +846,13 @@ impl Compiler {
                 d,
                 text,
                 &[operand.ty()],
+                &[operand_arg(scope, span, operand)],
                 &[],
                 Some(rewrite),
             )));
         }
 
-        let args = vec![CallArg {
-            name: None,
-            spread: false,
-            expr: None,
-            op: Some(operand.clone()),
-            span,
-            scope,
-        }];
+        let args = vec![operand_arg(scope, span, operand)];
 
         let r = self.call_operator_procs(f, scope, &procs, args, span)?;
         let before = Span::new(span.file, span.start as usize, operand_span.start as usize);
@@ -944,7 +942,7 @@ impl Compiler {
 pub(crate) fn binop_text(op: ast::BinOp) -> &'static str {
     use ast::BinOp::{
         Add, And, BitAnd, BitOr, BitXor, Div, Eq, Ge, Gt, Le, Lt, Mul, Ne, Or, Rem, Rotl, Rotr,
-        Shl, Shr, Sub,
+        Shl, Shr, ShrLogical, Sub,
     };
 
     match op {
@@ -958,6 +956,7 @@ pub(crate) fn binop_text(op: ast::BinOp) -> &'static str {
         BitXor => "^",
         Shl => "<<",
         Shr => ">>",
+        ShrLogical => ">>,logical",
         Rotl => "<<<",
         Rotr => ">>>",
         Eq => "==",

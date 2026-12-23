@@ -10,14 +10,116 @@
 //! Expression checking lowers directly to IR (`ir::Builder`); constants fold
 //! into `Operand::Const`. Compile-time evaluation (`#run`, constant aggregates,
 //! global initializers) lowers a thunk procedure and runs it in `interp`.
+//!
+//! The modules of `crates/jaic/src/sema` cover module loading, declarations, calls and polymorphism, macros, and the end-of-compile checks.
+//!
+//! ## Checker structure
+//!
+//! ### Compiler state
+//!
+//! `Compiler` (`mod.rs`) keeps its state in one struct per concern, each in its own file:
+//!
+//! - `ct` compile-time state (interpreter, top-level `#run`s), `src` files and parse-ahead, `diag` warnings, `epochs` counters that stamp cached failures, `ty` the type table, `ns` modules, scopes and entities, `caches` memoised lookups, `pr` procedures and the body queue, `out` the IR program and pooled constants, `meta` workspace and records, `ed` the editor analysis.
+//! - A new field goes in the group it belongs to. Keep groups disjoint so a method can borrow one mutably while reading another. A helper that touches one group is a method on that group.
+//!
+//! ### Modules and top-level expansion
+//!
+//! - `load_module` keys a module by path and parameter values. The first `#module_parameters` list is part of the instance key; the second is shared program parameters.
+//! - All member lookup goes through `module_lookup` (plain `#import`, `M.name`, `using M;`, re-exports). A new kind of module member goes there.
+//! - `expand_all` first expands imports and `#if` items whose condition is a plain constant, so `#add_context` lands before a `#run` lays out the Context. It reruns after each source a metaprogram adds, visiting only unsettled scopes.
+//! - `context_type` lays out the Context once: the base members, then every `#add_context` sorted by member name, so the layout depends on which declarations exist, not on load order. Two builds of the same modules (a program and its hot-reload library) agree. A `#add_context` met after compile-time code used the Context is appended by `extend_context`, which keeps earlier offsets and grows the compile-time context in place.
+//! - Queue scope items with `push_pending`/`push_import`, never directly.
+//! - Import search order: `<importing file dir>/modules`, the importing package's own folders, then `Options::import_paths` (`<main file dir>/modules`, configured and `-I` folders, then the stdlib); see `crates/jaic/src/project.rs`.
+//! - An item that fails mid-lowering is retried; if the program fails first, the error carries the deferred item's error as a note.
+//!
+//! ### Declarations
+//!
+//! - `#run`, `#assert` and constant initialisers are checked in a thunk scope one level deeper, so a runtime local is an error.
+//! - A parameter or result type that mentions an earlier parameter is checked with the parameters in a scratch scope.
+//! - Every top-level non-polymorphic struct is laid out at the end (`check_declared_structs`), so `a: Missing;` is reported whether or not the struct is used.
+//!
+//! ### Calls and polymorphism
+//!
+//! `calls/` is split by phase: `mod.rs` ranks candidates, `infer.rs` binds `$T`, `baking.rs` builds baked values, `emit.rs` lowers the chosen call.
+//!
+//! - Implicit conversions are classified once, in `sema/convert/classify.rs`: `classify(from, facts, to)` returns a `Conversion` (or none), whose `cost()` ranks overloads, whose variant `coerce` emits code for, and whose existence `convert_const` and the other callers of `implicit_cost` ask. A new implicit conversion is one variant there.
+//! - Overload ties: equal conversion cost prefers non-polymorphic procedures, then more constrained patterns (`*$T` beats `$T`).
+//! - `null` binds a type variable only when no other argument does.
+//! - Baked variadics (`$types: ..Type`) become one constant `[] T`, deduplicated by contents. Instance keys include a constant view's relocation targets.
+//! - `$$x` auto-bakes: a constant argument selects a cached variant.
+//! - `type_of(poly_proc)` gives a procedure type for inspection only; a polymorphic struct used as a value is a template, never a layout.
+//!
+//! ### Operators, macros, loops
+//!
+//! - `a op= b` calls `operator op=`; `x[i]` tries `operator []`, then `operator *[]`.
+//! - Constants in a macro body exist once per expansion. A constant macro argument the macro never writes stays a typed constant so `#if n <= 1` works in recursive macros.
+//! - `#insert (break=..., continue=...)` runs the replacement at the insertion site.
+//! - `check_for` lowers loops rotated: a range loop tests `it` against the bound before stepping (so a bound at the type's limit cannot wrap); an array loop reloads the count each step.
+//!
+//! ### Unreachable code
+//!
+//! The editor fades code that cannot run, and batch compiles warn after `return`, `break` and `continue`. The walk is `sema/reachability.rs`; value knowledge comes from editor facts (`ide/values.rs`, `ide/interval.rs`), so a batch compile decides by jumps alone.
+//!
+//! - Each integer or bool expression gets an `Interval` from its type, constants and arithmetic. Unknown must stay "no information", never a guess.
+//! - Dead: code after an exit, a branch whose condition has one value, an infinite loop's tail. A polymorphic body is walked per instance and shown dead only if dead in all.
+//! - `ide/never_returns.rs` finds procedures that never return by fixed point.
+//! - In an editor analysis the ruled-out branch is still checked so hover works there; its errors are dropped.
+//!
+//! ### Constants versus variables
+//!
+//! Only `::` and `: T :` declarations name constants. A `:=` or `: T =` variable never does, even when its initializer folds.
+//!
+//! ```jai,ignore
+//! G := 4;
+//! A :: G;          // error: constant declaration needs a constant value, but `G` is a variable
+//! ```
+//! - Contexts that need a constant (`#if` conditions, `::` values, initial values of globals, array sizes, enum values, `$` arguments, `#insert` operands) go through `eval_const` in `sema/const_exprs.rs`. Reading a global variable there is an error.
+//! - Exempt on purpose: `#run` bodies, `#assert`, `type_of`/`size_of` operands, and address-of (`*G`, `*G.field`).
+//! - A new constant context calls `eval_const`, or `eval_const_as` with its own wording. A context that may read variables at compile time uses `eval_const_or_run`. Test: `crates/jaic/tests/cleanroom_variable_constness.rs`.
+//!
+//! ### Standard-library index
+//!
+//! `sema/stdlib_index.rs` is a process-wide index of what the standard library's modules declare, so the "import it" help for an unknown name or operator (`sema/suggestions.rs`, its only user) is a lookup instead of parsing the whole library.
+//!
+//! - `StdlibIndex::shared(fs, stdlib_root)` reuses an index from an earlier compile while it is still current, else builds one. The last one of each library folder is kept, up to four; one from before an edit goes with the last compile that uses it. The stdlib folder comes from `Options::stdlib_root()`.
+//! - A compile without a kept index searches instead: `StdlibIndex::search(fs, stdlib_root, wanted)` makes the index for one name or operator. It reads each file once, scans those that contain the name, and lexes for `#import`s only the files that can import one of several modules found. After `MAX_SEARCHES` names the whole index is made. A file system with a `stdlib_epoch` (the language server's) always gets the shared index.
+//! - A module's files are its folder's `.jai` files and those of the private modules it re-exports with `using Name :: #import "internal/...";` (`POSIX` and its parts), so the help names the public module for a name a private one declares.
+//! - Build: lists modules (`prelude`, `Preload`, `Runtime_Support` excluded), then line-scans each `.jai` file (skipping `tests`, `examples`, `modules`) for top-level declarations, `operator` declarations, and `#import`s used for ranking. A name found by the scan is confirmed by parsing its file once, which decides what is really exported (`#scope_export`, `#scope_module`, top-level `#if`).
+//! - Per compile, `StdlibView` drops the preloaded module. `Compiler::imports_declaring*` rank results (project imports first, then stdlib importers, `Extensions/` last) and cap them at `MAX_IMPORTS`.
+//! - Only an error that is shown asks: it carries `Data` (`Scope`, `Module`, `Operator`), and `Compiler::with_name_suggestion` adds the help when it is rendered. A check drops many errors.
+//! - Invalidation: every path the build asked the file system about is recorded with its `FileSystem::stamp` (size and mtime on disk, content hash for virtual and overlay files). The index is reused while all stamps match. A `FileSystem` returning `None` for stamps gets no sharing, so a wrapper should forward `stamp` and include whatever it overlays.
+//! - A new fact about modules goes in `add_file`: keep the scan cheap and parse lazily like `file_exports`. Answers stay per module (a union over its files): declarations outside `#scope_file`, names of letters, digits and `_`, operators without blanks or `::`.
+//!
+//! ### Pending and deferred work
+//!
+//! - Resolving an undefined `#placeholder` makes dependent items wait and retry at the next settle, since a metaprogram may define it later.
+//! - A contextual type probe (`probing_types`) expands macros without running their compile-time code. The procedures such an expansion reaches get a target but no queued body (`ProcInfo::probed_body`); `queue_probed_body` queues it when the program uses the procedure. Otherwise the body of an abandoned expansion's anonymous procedure is checked outside the macro and reports names the expansion would have declared.
+//! - `drain_bodies_lenient` lowers what it can before a thunk runs; a body that failed, including one whose compile-time code trapped, is skipped until `lower_epoch` moves, so its `#insert`s do not run again on every call; `drain_bodies` retries failures while any progress is made, then reports the first error.
+//! - The parser keeps how a literal was spelled; sema carries it on the constant for messages.
+//! - A bare name where an enum is wanted is the member of that enum when no declaration in scope (`using` entries included) has the name. `check_expr` rewrites an identifier checked against an enum type to `.NAME` (`bare_member_expr`); `check_call` does the same for the arguments of a call and `check_binary` for the operands of comparisons and `| & ^`, where overloads or the other operand decide the type. A rewritten expression has the span of the name for both the expression and its member, which `check_inferred_member` reads as "bare": a name that is no member of the type it gets is then an unknown identifier, and the error names an enum that has the member.
+//!
+//! ## Changing sema
+//!
+//! - Per-module state goes on `Module`. Anything needed before compile-time code runs belongs in the plain pass of `expand_all`, which must stay free of calls.
+//! - New operator forms go next to `try_operator_assign`; `#modify` features in `run_modify_block`; a binary-operator rule in the `check_binary` phase it belongs to.
+//! - `StructInfo::fields` is an `Rc<[Field]>`: clone it to walk fields while calling `&mut self` methods.
+//! - A new condition form for unreachability needs a rule in both `compute_ainfo` and `IdeFacts::eval` (`ide/values.rs`).
+//! - Tests: `tests/compiler/regressions/` (`module-member-resolution.jai`, ...), `tests/spec/` (`modify.jai`) and `tests/corpus/negative/`.
+//!
+//! ## Related code
+//!
+//! The parser, `consteval.rs`, `structs.rs`, `interp`, `calls/`.
 pub mod value;
 
 mod asm;
+mod asm_target;
 mod bake;
 pub(in crate::sema) mod binary;
+mod block_names;
 #[cfg(test)]
 mod body_failure_tests;
 pub mod chunked;
+mod described;
 #[cfg(test)]
 mod view_slot_tests;
 
@@ -64,18 +166,21 @@ pub mod deprecated;
 mod diagnostics;
 mod driver;
 mod dynamic_specialize;
+mod entry_point;
 mod enum_hints;
 pub(crate) mod enums;
 mod epochs;
+mod exported_variables;
 mod expr;
 mod flow;
 mod format_check;
+mod frames;
 mod freeze;
 mod host_import;
-mod host_run;
 mod host_twin;
 mod import_trace;
 mod insert_eval;
+pub mod instance_depth;
 mod interfaces;
 mod interpolate;
 mod lambda;
@@ -88,7 +193,10 @@ mod modules;
 mod name_caches;
 mod namespace_hints;
 mod namespaces;
+mod note_spans;
+mod opened_enums;
 pub mod options_access;
+mod origin;
 mod output;
 pub mod perf;
 mod private_names;
@@ -96,6 +204,7 @@ mod proc_state;
 pub mod procs;
 pub(crate) mod reachability;
 mod reachable;
+mod run_calls;
 mod runtime_config;
 mod runtime_info;
 pub mod scope;
@@ -105,6 +214,7 @@ mod stmt;
 pub(crate) mod structs;
 mod suggestions;
 mod symbolic;
+mod temporary;
 mod trap_report;
 mod type_state;
 mod typeinfo;
@@ -124,11 +234,20 @@ pub use diagnostics::Diagnostics;
 pub use driver::ProgramSource;
 pub use epochs::Epochs;
 pub use import_trace::{FailedAssert, ImportEdge, ImportTrace};
+
+/// An `#asm` block the program's target cannot hold.
+#[derive(Clone, Copy, Debug)]
+pub struct OffTargetAsm {
+    pub span: crate::source::Span,
+    /// Whether it is an `#asm ARM64` block; otherwise it is x86-64.
+    pub arm: bool,
+}
+
 pub use meta_state::MetaState;
 pub use module_rank::{ModuleRanking, Rank, count_importers};
 pub use modules::{
-    BootstrapModule, FileSystem, NativeFs, PackageImports, SharedFs, VirtualFs, content_stamp,
-    find_module_in, import_entry,
+    BootstrapModule, FileSystem, Libraries, NativeFs, PackageImports, SharedFs, VirtualFs,
+    content_stamp, find_module_in, import_entry,
 };
 pub use name_caches::NameCaches;
 pub use namespaces::Namespaces;
@@ -253,7 +372,7 @@ pub fn compiler_host() -> (TargetOs, TargetCpu) {
 
 /// `Build_Options.dead_code_elimination`: which declarations that nothing the program reaches
 /// still get type-checked. Only checking changes; compiled output keeps just what is reachable.
-/// See `docs/language/compilation-model.md`.
+/// See `docs/spec/compile-time/compilation-model.md`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum DeadCode {
     /// `.NONE` (`-no_dce`): every declaration and every non-polymorphic body, modules included.
@@ -366,8 +485,19 @@ pub struct Options {
     /// The target's C and C++ toolchain is Microsoft's (Windows, not MinGW): a `#cpp_method`
     /// then returns a struct of any size through a hidden pointer passed after `this`.
     pub msvc: bool,
+    /// The C environment a target triple named, which `os` and `cpu` do not tell (musl, the
+    /// iOS simulator); see [`Options::target`].
+    pub abi: crate::target::TargetAbi,
+    /// The builds of the libraries jacket builds for the program's project, per target.
+    pub bindings: jacket_config::bindings::Roots,
     /// `Build_Options.dead_code_elimination`.
     pub dead_code: DeadCode,
+    /// Modules under this folder are checked like the program's own files: their declarations
+    /// are type-checked though nothing uses them (`-check_unused_in`).
+    pub check_unused_in: Option<PathBuf>,
+    /// The main file is a module's `module.jai`, compiled by itself to check it: its
+    /// `#module_parameters` take their defaults instead of being an error.
+    pub module_entry: bool,
     /// `Build_Options.entry_point_name`: the procedure the program starts in (`main`).
     pub entry_point: String,
     /// `Build_Options.runtime_support_definitions`: whether `Runtime_Support` defines the
@@ -391,6 +521,10 @@ pub struct Options {
     /// Lower a body taken from the unit cache as well and fail when the two differ: a test of
     /// the cache, not for use.
     pub verify_stored_bodies: bool,
+    /// Name the functions of a program written as objects by what they are and not where they are
+    /// written (`Compiler::name_functions_without_positions`): for a build that keeps objects
+    /// from one edit to the next.
+    pub names_without_positions: bool,
     /// Record the type of every checked expression, for a caller that exports typed code
     /// itself (`export_typechecked`). Without it the types are recorded only when the build's
     /// sources can ask for them (`SourceMap::may_export_typed_code`).
@@ -410,7 +544,7 @@ pub fn long_double_for(
     match (os, cpu) {
         (TargetOs::Windows, TargetCpu::X64) if windows_gnu => Some(WideFloat::X87),
         (TargetOs::Windows, _) => None,
-        (TargetOs::MacOS, TargetCpu::Arm64) => None,
+        (TargetOs::MacOS | TargetOs::IOS, TargetCpu::Arm64) => None,
         (TargetOs::Android, TargetCpu::X64 | TargetCpu::Arm64) => Some(WideFloat::Binary128),
         (_, TargetCpu::X64) => Some(WideFloat::X87),
         (TargetOs::Linux | TargetOs::None, TargetCpu::Arm64)
@@ -462,6 +596,25 @@ mod long_double_tests {
 }
 
 impl Options {
+    /// The target the program is built for.
+    pub fn target(&self) -> crate::target::Target {
+        use crate::target::{Target, TargetAbi};
+
+        let mut target = Target::new(self.os, self.cpu);
+
+        match (self.os, self.abi) {
+            (TargetOs::Windows, _) if !self.msvc => target.abi = TargetAbi::Gnu,
+            (TargetOs::Linux, TargetAbi::Musl) | (TargetOs::IOS, TargetAbi::AppleSimulator) => {
+                target.abi = self.abi;
+            }
+            _ => {}
+        }
+
+        target.memory32 = self.os == TargetOs::Wasm && self.layout.pointer_size == 4;
+
+        target
+    }
+
     /// Whether `Runtime_Support` defines the system entry point (`main`): not on a freestanding
     /// target, which has no system to call it, whatever `runtime_support_definitions` says.
     pub fn defines_system_entry_point(&self) -> bool {
@@ -493,10 +646,7 @@ impl Options {
         inputs: &crate::project::ProgramInputs,
     ) -> Self {
         let mut options = Self::host();
-        let main_dir = main
-            .parent()
-            .map(std::path::Path::to_path_buf)
-            .unwrap_or_default();
+        let main_dir = main.parent().map_or_default(std::path::Path::to_path_buf);
 
         options.import_paths = crate::project::import_paths(
             &main_dir,
@@ -505,6 +655,7 @@ impl Options {
             &inputs.stdlib,
         );
         options.package_imports.clone_from(&inputs.packages);
+        options.bindings.clone_from(&inputs.bindings);
         options.set_stdlib(fs, &inputs.stdlib);
         options
     }
@@ -514,6 +665,7 @@ impl Options {
     pub fn use_program(&mut self, fs: &dyn FileSystem, program: &crate::project::Program) {
         self.import_paths.clone_from(&program.import_dirs);
         self.package_imports.clone_from(&program.packages);
+        self.bindings.clone_from(&program.bindings);
 
         if self.preload.is_none() {
             self.set_stdlib(fs, &program.stdlib);
@@ -553,7 +705,11 @@ impl Options {
             long_double: long_double_for(os, cpu, cfg!(target_env = "gnu")),
             own_long_double: false,
             msvc: cfg!(target_env = "msvc"),
+            abi: crate::target::Target::host_abi(os, cpu),
+            bindings: jacket_config::bindings::Roots::default(),
             dead_code: DeadCode::default(),
+            check_unused_in: None,
+            module_entry: false,
             entry_point: "main".into(),
             runtime_entry_point: true,
             runtime_initialization: true,
@@ -562,6 +718,7 @@ impl Options {
             eval_step_flag: None,
             defer_library_bodies: false,
             verify_stored_bodies: false,
+            names_without_positions: false,
             keep_expression_types: false,
         }
     }
@@ -624,14 +781,11 @@ pub struct Module {
     /// members of this module (`This.name`), filtered as written. Exported ones (at export
     /// scope) also reach importers of this module; `#scope_module` ones only `This.name`.
     pub using_modules: Vec<ModuleUsing>,
+    /// The modules this one's files have imported so far, named or not (`resolve_import`).
+    pub imported: Vec<ModuleId>,
     /// The module's source files.
     pub files: Vec<FileId>,
 }
-
-/// Most instances one polymorphic procedure or struct may have. Polymorphic recursion
-/// (`f :: (x: $T) { f(*x); }`, `P :: struct (T: Type) { p: P(*T); }`) would otherwise create
-/// instances until the compiler hangs or overflows its stack.
-pub const MAX_INSTANCES: usize = 2000;
 
 /// Contents of a constant view's data global: alignment, bytes and relocations.
 pub type PackKey = (u64, Vec<u8>, Vec<(u64, ir::RelocTarget, i64)>);
@@ -648,18 +802,18 @@ pub struct InstanceKeyValue {
     value: Value,
 }
 
+impl InstanceKeyValue {
+    /// Whether the argument is the type `t`, or of it.
+    pub(crate) fn mentions(&self, t: TypeId) -> bool {
+        self.ty == t || matches!(self.value, Value::Type(v) if v == t)
+    }
+}
+
 fn instance_key_value(value: &Value, ty: TypeId) -> InstanceKeyValue {
     InstanceKeyValue {
         ty,
         value: value.clone(),
     }
-}
-
-fn too_many_instances(name: Sym) -> String {
-    format!(
-        "`{name}` has more than {MAX_INSTANCES} polymorphic instances (does it instantiate itself \
-         with ever new arguments?)"
-    )
 }
 
 /// A module a metaprogram supplied for an import that found none (`provide_import`).
@@ -722,6 +876,20 @@ pub struct Compiler {
     namespace_check: std::cell::Cell<(usize, u64, u32)>,
     /// What this compile used of `Options::unit_cache`.
     pub unit_uses: unit_cache::UnitUses,
+    /// Types whose default values are being evaluated, to find a default that needs itself.
+    defaults_building: HashSet<TypeId>,
+    /// Those whose initializer procedure was asked for meanwhile, and gets its body after.
+    initializers_waiting: HashSet<TypeId>,
+    /// Initializers type descriptions name, whose bodies are built at the end of the program.
+    initializers_deferred: Vec<TypeId>,
+    /// How many `#insert`s the code being checked is inside.
+    code_insert_depth: u32,
+    /// The `Code` values whose `.type` is being checked, to find one that needs its own.
+    codes_being_typed: HashSet<value::CodeId>,
+    /// The type of a call held by Code, by where it is written and the scope it is checked in.
+    /// `-> code.type` asks for it and `#insert code` checks the call again, so asking afresh
+    /// each time would double the work at every level of nested macro calls.
+    code_call_types: HashMap<(Span, ScopeId), (Arc<ast::CodeBody>, TypeId)>,
     /// The part of a unit's key that the options fix for the whole compile, written once.
     unit_key_target: std::sync::OnceLock<String>,
     /// The units `fill_unit_cache` could not store, each with why.
@@ -756,6 +924,7 @@ impl Compiler {
 
         self.src.sources.share_typechecked_use(usage);
         self.ct.interp.link_workspaces(workspaces);
+        self.ct.interp.sources = Some(self.src.sources.share());
     }
 
     /// Let go of what only compile-time code uses: the workspaces (with the records and
@@ -799,10 +968,24 @@ impl Compiler {
             #[cfg(debug_assertions)]
             namespace_check: std::cell::Cell::new((0, 0, 0)),
             unit_uses: unit_cache::UnitUses::default(),
+            defaults_building: HashSet::default(),
+            initializers_waiting: HashSet::default(),
+            initializers_deferred: Vec::new(),
+            code_insert_depth: 0,
+            codes_being_typed: HashSet::default(),
+            code_call_types: HashMap::default(),
             unit_key_target: std::sync::OnceLock::new(),
             unit_gaps: Vec::new(),
             ct: CompileTime::new(layout),
         };
+
+        if let Some(root) = c.options.stdlib_root() {
+            let canonical = c.src.canon(root);
+
+            c.src
+                .sources
+                .set_library_root([root.to_path_buf(), canonical]);
+        }
 
         c.ct.interp.eval_steps = c.options.eval_step_limit();
 
@@ -813,12 +996,28 @@ impl Compiler {
 
         c.ns.root_scope = c.new_scope(scope::ScopeKind::Root, None, ModuleId(u32::MAX), None);
         c.declare_builtins();
+        c.reserve_empty_code();
         c
+    }
+
+    /// `Code` value 0 is the empty code: what `#code,null` and a zero-initialized `Code` hold,
+    /// so both are false at run time as they are for `#if`.
+    fn reserve_empty_code(&mut self) {
+        let null = ast::Expr::new(ast::ExprKind::Null, Span::NONE);
+        let body = Arc::new(ast::CodeBody::Null(null));
+
+        self.ct.interp.codes.push(body.clone());
+        self.pr.codes.push(body);
+        self.pr.code_scopes.push(self.ns.root_scope);
     }
 
     /// A new `Code` value. The interpreter keeps the body too (`compiler_get_nodes` exports
     /// it from compile-time code).
     pub fn add_code(&mut self, body: Arc<ast::CodeBody>, scope: ScopeId) -> value::CodeId {
+        if matches!(*body, ast::CodeBody::Null(_)) {
+            return value::CodeId(0);
+        }
+
         self.adopt_made_codes();
         // Constant evaluation uses synthetic procedure scopes to hide runtime
         // locals. Quoted code belongs to the lexical scope where it was written,
@@ -849,9 +1048,8 @@ impl Compiler {
             let made = self.ct.interp.made_codes.iter().find(|m| m.id == id);
             let from = made.map(|m| m.scope_from);
             let source = made.map(|m| m.source.clone());
-            let unscoped = from.is_none_or(|f| {
-                matches!(&*self.pr.codes[f], ast::CodeBody::Expr(e) if matches!(e.kind, ast::ExprKind::Null))
-            });
+            let unscoped =
+                from.is_none_or(|f| matches!(&*self.pr.codes[f], ast::CodeBody::Null(_)));
 
             if unscoped {
                 // Names the insertion site lacks come from where the nodes were written.
@@ -863,8 +1061,16 @@ impl Compiler {
                 self.pr.unscoped_codes.insert(id, fallbacks);
             }
 
+            // The empty code names no scope (it is the default scope argument): such code
+            // belongs to the program's main module.
             let scope = from
+                .filter(|&f| f != 0)
                 .and_then(|f| self.pr.code_scopes.get(f).copied())
+                .or_else(|| {
+                    self.ns
+                        .main_module
+                        .map(|m| self.ns.modules[m.0 as usize].scope)
+                })
                 .unwrap_or(self.ns.root_scope);
 
             if let Some(source) = source {

@@ -24,15 +24,52 @@ impl Compiler {
     /// or cancelling an executed caller. Memory effects/calls/control flow stop
     /// this preflight; those paths use the retained interpreter controller.
     pub(super) fn preflight_thunk_entry(&mut self, function: &ir::Func) -> Result<()> {
-        let Some(callee) = initial_direct_callee(function) else {
-            return Ok(());
-        };
-        let Some(procedure) = self.procs_of_func(callee).next() else {
-            return Ok(());
-        };
+        if let Some(callee) = initial_direct_callee(function) {
+            let procedure = self.procs_of_func(callee).next();
 
-        if self.proc(procedure).needs_body() {
-            self.lower_body(procedure)?;
+            if let Some(procedure) = procedure
+                && self.proc(procedure).needs_body()
+            {
+                self.lower_body(procedure)?;
+            }
+        }
+
+        self.preflight_waiting_bodies(function)
+    }
+
+    /// A run that has started cannot be started again, so the bodies it reaches by direct calls
+    /// through the workspace's own code are checked first, and one that needs a name a metaprogram
+    /// intercepting the workspace may still add keeps the run from starting: it is tried again
+    /// when more code has arrived, and at the end, when none can. Any other error is left to the
+    /// call that reaches the body, and the standard library's bodies are not waited for.
+    fn preflight_waiting_bodies(&mut self, function: &ir::Func) -> Result<()> {
+        let mut seen = HashSet::default();
+        let mut pending = direct_callees(function);
+
+        while let Some(callee) = pending.pop() {
+            if !seen.insert(callee) {
+                continue;
+            }
+
+            let procedure = self.procs_of_func(callee).next();
+            let Some(procedure) = procedure else {
+                continue;
+            };
+
+            if self.is_library_file(self.proc(procedure).span.file) {
+                continue;
+            }
+
+            if self.proc(procedure).needs_body()
+                && let Err(error) = self.lower_body(procedure)
+                && self.epochs.waits_for_name(&error)
+            {
+                return Err(error);
+            }
+
+            if let Some(Some(body)) = self.out.program.funcs.get(callee.0 as usize) {
+                pending.extend(direct_callees(body));
+            }
         }
 
         Ok(())
@@ -142,6 +179,39 @@ impl Compiler {
                         .interp
                         .resume_for_compiler(&self.out.program, continuation);
                 }
+                CompileCall::NeedsTypeTable {
+                    continuation,
+                } => {
+                    if let Err(error) = self.refresh_type_table() {
+                        self.ct
+                            .interp
+                            .cancel_compiler_call(&self.out.program, continuation);
+                        *deferred = Some(error);
+
+                        return Err(crate::interp::Trap::new("the type table cannot be made"));
+                    }
+
+                    self.ct.interp.answer_type_table();
+
+                    call = self
+                        .ct
+                        .interp
+                        .resume_for_compiler(&self.out.program, continuation);
+                }
+                CompileCall::NeedsCodeExport {
+                    code,
+                    continuation,
+                } => {
+                    // Without nodes to give, the call that resumes takes the plain ones.
+                    let nodes = self.export_code_typed(code);
+
+                    self.ct.interp.code_export = Some(nodes);
+
+                    call = self
+                        .ct
+                        .interp
+                        .resume_for_compiler(&self.out.program, continuation);
+                }
                 CompileCall::NeedsSpecialization {
                     site,
                     args,
@@ -198,6 +268,11 @@ impl Compiler {
         callable: bool,
         optional: bool,
     ) -> Result<bool> {
+        // An initializer a type description named before its body could be built.
+        if self.build_initializer_called(function)? {
+            return Ok(true);
+        }
+
         let Some(procedure) = self.procs_of_func(function).next() else {
             // Compile-time code with no declaration (a `#run` block) already has its body:
             // made callable, it needs only what it reaches.
@@ -211,8 +286,11 @@ impl Compiler {
                 }
 
                 if self.reaches_type_table(function) {
-                    self.refresh_type_table();
+                    self.refresh_type_table()?;
                 }
+
+                self.settle_record_reads();
+                self.settle_kept_nodes();
 
                 return Ok(true);
             }
@@ -252,9 +330,13 @@ impl Compiler {
 
         debug_assert_eq!(popped, Some(procedure));
 
-        if result.is_ok() && self.reaches_type_table(function) {
-            self.refresh_type_table();
+        // Code handed to a thread or to C cannot wait for the table when it reads it.
+        if callable && result.is_ok() && self.reaches_type_table(function) {
+            self.refresh_type_table()?;
         }
+
+        // The run that waits for this body goes on to read the messages.
+        self.settle_record_reads();
 
         result
     }
@@ -264,9 +346,7 @@ impl Compiler {
     /// called. Until then what it reads of the messages it is handed is not known, so the
     /// messages leave nothing out (see `Compiler::set_node_reads`). Always true: the request is met.
     fn reads_unknown(&mut self) -> bool {
-        self.src
-            .sources
-            .note_node_read(jaic_syntax::source::ALL_RECORDS, "*");
+        self.note_all_records_read();
 
         true
     }
@@ -359,6 +439,22 @@ impl Compiler {
             }
         }
     }
+}
+
+/// The functions `function` calls directly, in any block.
+fn direct_callees(function: &ir::Func) -> Vec<ir::FuncId> {
+    function
+        .blocks
+        .iter()
+        .flat_map(|block| &block.insts)
+        .filter_map(|instruction| match instruction {
+            ir::Inst::Call(call) => match call.callee {
+                ir::Callee::Func(id) => Some(id),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect()
 }
 
 /// Only register/address preparation and direct thunk-slot accesses may precede

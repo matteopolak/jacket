@@ -1,9 +1,11 @@
 //! `#insert` statements and the scopes they publish into.
 use crate::ast::StmtKind as S;
 use crate::diagnostics::Code;
+use crate::sema::block_names::DeclaredBy;
 use crate::sema::lower::{
     FnCtx, InsertReplacements, LoopFrame, LoopRemove, MacroFrame, Operand, Origin,
 };
+use crate::sema::opened_enums::body_constants;
 use crate::sema::scope::{EntityId, EntityKind, ScopeKind};
 use crate::sema::{
     Arc, Compiler, Diagnostic, HashMap, Result, ScopeId, Span, Sym, TypeId, Value, ast, err, scope,
@@ -11,6 +13,20 @@ use crate::sema::{
 
 impl Compiler {
     pub(super) fn check_insert(
+        &mut self,
+        f: &mut FnCtx,
+        scope: ScopeId,
+        stmt: &ast::InsertStmt,
+        span: Span,
+    ) -> Result<()> {
+        let depth = self.code_insert_depth;
+        let result = self.check_insert_nested(f, scope, stmt, span);
+
+        self.code_insert_depth = depth;
+        result
+    }
+
+    fn check_insert_nested(
         &mut self,
         f: &mut FnCtx,
         scope: ScopeId,
@@ -63,6 +79,8 @@ impl Compiler {
             ..
         } = op
         {
+            self.enter_code_insert(span)?;
+
             // The body of a for_expansion loop.
             if let Some(frame_index) = f
                 .macros
@@ -78,6 +96,8 @@ impl Compiler {
                 let replacements = InsertReplacements {
                     loop_index: f.loops.len(),
                     scope,
+                    macros: f.macros.clone(),
+                    caller_code_macros: f.caller_code_macros,
                     break_: replacement("break"),
                     continue_: replacement("continue"),
                     remove: replacement("remove"),
@@ -92,7 +112,7 @@ impl Compiler {
                 && let Some(record) = &mut f.lifetimes
             {
                 let output = match &*body {
-                    ast::CodeBody::Expr(e) => vec![e.span],
+                    ast::CodeBody::Expr(e) | ast::CodeBody::Null(e) => vec![e.span],
                     ast::CodeBody::Stmt(s) => vec![s.span],
                     ast::CodeBody::Block(b) => b.stmts.iter().map(|s| s.span).collect(),
                 };
@@ -174,18 +194,19 @@ impl Compiler {
                 let statements = match &*body {
                     ast::CodeBody::Block(b) => b.stmts.as_slice(),
                     ast::CodeBody::Stmt(stmt) => std::slice::from_ref(stmt),
-                    ast::CodeBody::Expr(_) => &[],
+                    ast::CodeBody::Expr(_) | ast::CodeBody::Null(_) => &[],
                 };
 
                 let home = self.insert_home(scope, target, code_scope);
 
                 for stmt in statements {
                     if let S::Decl(decl) = &stmt.kind
-                        && decl.kind == ast::DeclKind::Const
                         && !decl.backtick
                         && f.hoisted_consts.insert((inner, decl.id))
                     {
-                        let _ = self.declare_local_consts(home, home, decl);
+                        for constant in body_constants(stmt)? {
+                            let _ = self.declare_local_consts(home, home, &constant);
+                        }
                     }
                 }
             }
@@ -202,7 +223,9 @@ impl Compiler {
             let previous_lifetime_site = f.lifetime_enter_site(Some(span));
             let region = scope_target.map(|named| f.mark_defers(Some(named)));
             let result = match &*body {
-                ast::CodeBody::Expr(e) => self.check_expr(f, inner, e, None).map(|_| ()),
+                ast::CodeBody::Expr(e) | ast::CodeBody::Null(e) => {
+                    self.check_expr(f, inner, e, None).map(|_| ())
+                }
                 ast::CodeBody::Stmt(stmt) => self
                     .check_block_stmts(f, inner, std::slice::from_ref(stmt))
                     .and_then(|()| self.ide_require_parsed_body(stmt.span)),
@@ -260,6 +283,8 @@ impl Compiler {
                 },
             );
         }
+
+        self.check_constants_added(scope, &stmts, (span, DeclaredBy::Insert))?;
 
         let previous_lifetime_site = f.lifetime_enter_site(Some(span));
         let result = self.check_block_stmts(f, scope, &stmts);
@@ -401,6 +426,18 @@ impl Compiler {
             }
 
             if !already_bound {
+                if let EntityKind::Decl {
+                    decl,
+                    index,
+                } = &self.entity(id).kind
+                    && decl.kind == ast::DeclKind::Const
+                {
+                    let (decl, index) = (decl.clone(), *index);
+                    let by = (at, DeclaredBy::Insert);
+
+                    self.check_unused_outside(target, &decl.names[index], &decl, by)?;
+                }
+
                 publish.push((name, id));
             }
         }
@@ -418,8 +455,7 @@ impl Compiler {
 
                 sets.push(
                     self.scope_names(target, name)
-                        .map(|ids| ids.to_vec())
-                        .unwrap_or_default(),
+                        .map_or_default(|ids| ids.to_vec()),
                 );
                 index
             });
@@ -528,7 +564,10 @@ impl Compiler {
                             at,
                             format!("the iterator declares no `{original}` for `{alias}` to name"),
                         )
-                        .with_note(header, format!("`{name}` is declared here")),
+                        .with_note(
+                            self.declared_name_span(header),
+                            format!("`{name}` is declared here"),
+                        ),
                     ));
                 }
 
@@ -621,7 +660,6 @@ impl Compiler {
         f: &mut FnCtx,
         label: Option<Sym>,
         which: fn(&InsertReplacements) -> &Option<ast::Expr>,
-        span: Span,
     ) -> Result<bool> {
         let target = match label {
             Some(l) => f.loops.iter().rposition(|lp| lp.label == Some(l)),
@@ -640,11 +678,20 @@ impl Compiler {
         let Some(code) = which(&f.insert_replacements[pos]).clone() else {
             return Ok(false);
         };
-        let scope = f.insert_replacements[pos].scope;
-        // The replacement runs as written in the macro: without the body's loop and the
-        // replacements of this and inner inserts.
+        let InsertReplacements {
+            scope,
+            ref macros,
+            caller_code_macros,
+            ..
+        } = f.insert_replacements[pos];
+        let macros = macros.clone();
+        // The replacement runs as written in the macro: inside its expansion, without the
+        // body's loop and the replacements of this and inner inserts.
         let saved_loops = f.loops.split_off(target);
         let saved_reps = f.insert_replacements.split_off(pos);
+        let saved_macros = std::mem::replace(&mut f.macros, macros);
+        let saved_caller_code = std::mem::replace(&mut f.caller_code_macros, caller_code_macros);
+        let saved_backtick = f.backtick_scope.take();
         let inner = self.new_hidden_scope(scope);
         let result = match &code.kind {
             ast::ExprKind::Block(block) => self.check_block_stmts(f, inner, &block.stmts),
@@ -653,7 +700,9 @@ impl Compiler {
 
         f.loops.extend(saved_loops);
         f.insert_replacements.extend(saved_reps);
-        let _ = span;
+        f.macros = saved_macros;
+        f.caller_code_macros = saved_caller_code;
+        f.backtick_scope = saved_backtick;
         result.map(|()| true)
     }
 }

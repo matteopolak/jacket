@@ -47,13 +47,33 @@ impl Compiler {
             .filter_map(|(i, &p)| {
                 let miss = self
                     .proc_near_miss(p, args, span)
-                    .or_else(|| own_reason(errors.get(i)?))?;
+                    .or_else(|| own_reason(errors.get(i)?))
+                    // Only binding a polymorph tells what its parameters want, so the
+                    // mismatch it failed with is the one account of the miss.
+                    .or_else(|| poly_mismatch(self.proc(p).is_poly, errors.get(i)?))?;
 
                 Some((p, miss))
             })
             .collect();
 
         self.closest_near_misses(found, homes)
+    }
+
+    /// The first [`MAX_NEAR_MISSES`] of `procs`, as notes, for a call none of them nearly takes:
+    /// where to look for what the name does take.
+    pub(in crate::sema) fn candidate_notes(&self, procs: &[ProcId]) -> Vec<(Span, String)> {
+        procs
+            .iter()
+            .take(MAX_NEAR_MISSES)
+            .map(|&p| {
+                let header = self.proc(p).lit.header.span;
+
+                (
+                    self.declared_name_span(header),
+                    "a candidate is declared here".to_string(),
+                )
+            })
+            .collect()
     }
 
     /// The closest of `found`, as notes: the nearest reason first, then the overloads declared
@@ -72,7 +92,11 @@ impl Compiler {
         found
             .into_iter()
             .take(MAX_NEAR_MISSES)
-            .map(|(p, miss)| (self.proc(p).lit.header.span, miss.reason))
+            .map(|(p, miss)| {
+                let header = self.proc(p).lit.header.span;
+
+                (self.declared_name_span(header), miss.reason)
+            })
             .collect()
     }
 
@@ -289,12 +313,26 @@ fn own_reason(error: &Diagnostic) -> Option<NearMiss> {
     })
 }
 
+/// The argument a polymorphic candidate did not take while or after binding its variables.
+fn poly_mismatch(is_poly: bool, error: &Diagnostic) -> Option<NearMiss> {
+    // After the reasons a candidate states itself, such as what its `#modify` rejected.
+    (is_poly && error.code == Code::CallMismatch).then(|| NearMiss {
+        rank: 4,
+        reason: format!("this overload does not take them: {}", error.message),
+    })
+}
+
 /// A candidate that takes one argument more or fewer than the call passes.
 fn count_miss(takes: usize, given: usize, bound: &str) -> NearMiss {
-    let reason = if given < takes {
-        format!("this overload takes {takes} arguments, one more than the {given} given")
+    let noun = if takes == 1 {
+        "argument"
     } else {
-        format!("this overload takes {bound} {takes} arguments, one fewer than the {given} given")
+        "arguments"
+    };
+    let reason = if given < takes {
+        format!("this overload takes {takes} {noun}, one more than the {given} given")
+    } else {
+        format!("this overload takes {bound} {takes} {noun}, one fewer than the {given} given")
     };
 
     NearMiss {

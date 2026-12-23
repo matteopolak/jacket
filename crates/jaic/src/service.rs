@@ -387,7 +387,7 @@ mod native {
                     );
                 }
 
-                let tail = worker.stderr.lock().map(|b| b.clone()).unwrap_or_default();
+                let tail = worker.stderr.lock().map_or_default(|b| b.clone());
                 let tail = String::from_utf8_lossy(&tail);
                 let tail = tail.trim();
 
@@ -588,8 +588,7 @@ mod native {
 
         let mut dirs: Vec<(PathBuf, u32)> = service
             .parent()
-            .map(|d| vec![(d.to_path_buf(), 0)])
-            .unwrap_or_default();
+            .map_or_default(|d| vec![(d.to_path_buf(), 0)]);
 
         while let Some((dir, depth)) = dirs.pop() {
             let Ok(entries) = std::fs::read_dir(&dir) else {

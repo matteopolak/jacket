@@ -36,7 +36,25 @@ impl Compiler {
             return Ok(op);
         }
 
-        let temporary = !matches!(op, Operand::Place { .. });
+        // A variable that was read early for the sake of the arguments after it is still the
+        // variable to an `Any`.
+        let op = match op {
+            Operand::Value {
+                ty,
+                val,
+            } => match f.b.read_from(val) {
+                Some(addr) => Operand::Place {
+                    ty,
+                    addr,
+                },
+                None => Operand::Value {
+                    ty,
+                    val,
+                },
+            },
+            op => op,
+        };
+        let temporary = !matches!(&op, Operand::Place { addr, .. } if !f.b.is_under_aligned(*addr));
         let (ty, addr) = match op {
             Operand::Type(t) => {
                 self.require_value_type(t, span)?;
@@ -45,7 +63,12 @@ impl Compiler {
             }
             // The `Any` points at the place itself, so nothing reads it here, not even a null
             // check: `p.*` of a null `p` boxes fine, and only a reader of the value stops
-            // (`print` does). jaison passes such a value to an `assert` that holds.
+            // (`print` does). jaison passes such a value to an `assert` that holds. A reader
+            // takes the address as aligned for the type, so an under-aligned member is copied.
+            Operand::Place {
+                ty,
+                addr,
+            } if f.b.is_under_aligned(addr) => (ty, self.aligned_copy(f, ty, addr, span)?),
             Operand::Place {
                 ty,
                 addr,
@@ -68,7 +91,6 @@ impl Compiler {
             }
         };
 
-        self.note_type_reflected(ty);
         let info = self.type_info_global(ty, span)?;
         let layout = self.ty.types.builtins().any;
         let any = f.b.alloca(layout.size, layout.align);
@@ -124,6 +146,31 @@ pub(super) fn int_constant_fits(v: i128, bits: u8, signed: bool, bit_pattern: bo
     } else {
         (0..span).contains(&v) || (bit_pattern && bits == 64 && v >= i64::MIN as i128 && v < 0)
     }
+}
+
+/// `~x` is a 64-bit pattern whose high bits repeat its sign. Its value in an integer type of
+/// `bits` bits, if repeated sign bits are all that type drops: `~0` is -1 in an `s8` and 255 in a
+/// `u8`, and `~256` is in neither.
+pub(super) fn complement_in(v: i128, bits: u8, signed: bool) -> Option<i128> {
+    if bits > 64 || !(1i128 << 63..1i128 << 64).contains(&v) {
+        return None;
+    }
+
+    let value = v - (1i128 << 64);
+    let lowest = -(1i128
+        << if signed {
+            bits - 1
+        } else {
+            bits
+        });
+
+    (value >= lowest).then(|| {
+        if signed {
+            value
+        } else {
+            value & ((1i128 << bits) - 1)
+        }
+    })
 }
 
 pub(super) fn int_fits(v: i128, bits: u8, signed: bool) -> bool {

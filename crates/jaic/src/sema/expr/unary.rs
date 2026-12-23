@@ -1,9 +1,10 @@
 //! Unary operators, untyped constants, conditions and the traps checks emit.
-use super::names_variable_path;
 use crate::ast::{ExprKind as E, UnOp};
 use crate::diagnostics::Code;
 use crate::int_arith::wrap;
 use crate::ir::{CmpOp, Ty};
+use crate::sema::binary::high_bit;
+use crate::sema::convert::complement_in;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::{Compiler, Diagnostic, Result, ScopeId, Span, TypeId, Value, ast, err, ir};
 use crate::source::{Applicability, Suggestion};
@@ -90,11 +91,11 @@ impl Compiler {
                 self.reject_address_of_macro_constant(span, name.as_str());
             }
 
-            // The address of a variable (`*global`, `*global.field`) is constant even
-            // though the variable is not: naming it reads no value.
+            // The address of a variable (`*global`, `*global.field`, `*global[2]`) is constant
+            // even though the variable is not: naming it reads no value.
             let constant_only = f.constant_only;
 
-            if names_variable_path(a) {
+            if constant_only.is_some() && self.names_constant_place(f, scope, a)? {
                 f.constant_only = None;
             }
 
@@ -419,13 +420,26 @@ impl Compiler {
 
     /// The constant `op value` folds to, if it does.
     fn fold_unary_const(
-        &self,
+        &mut self,
         op: UnOp,
         (ty, value, untyped, origin): (TypeId, &Value, bool, Origin),
         expected: Option<TypeId>,
     ) -> Option<Operand> {
         let folded = match (op, value) {
-            (UnOp::Neg, Value::Int(v)) => Some(Value::Int(v.wrapping_neg())),
+            // A sign before a literal negates the number written; a constant read by name is
+            // the number its type says.
+            (UnOp::Neg, Value::Int(v)) if matches!(origin, Origin::Literal(_)) => {
+                Some(Value::Int(v.wrapping_neg()))
+            }
+            (UnOp::Neg, Value::Int(v)) => {
+                let negated = high_bit::read_as(ty, *v).wrapping_neg();
+
+                // A typed constant keeps its type, so it wraps there as a variable would.
+                Some(Value::Int(match self.ty.types.int_info(ty) {
+                    Some((bits, signed)) if !untyped => wrap(negated, bits, signed),
+                    _ => negated,
+                }))
+            }
             (UnOp::Neg, Value::Float(v, required)) => Some(Value::Float(-v, *required)),
             (UnOp::Not, Value::Bool(v)) => Some(Value::Bool(!v)),
             (UnOp::Not, Value::Int(v)) => Some(Value::Bool(*v == 0)),
@@ -433,10 +447,16 @@ impl Compiler {
             (UnOp::BitNot, Value::Int(v)) => {
                 // Non-integer constant types (an enum value) complement as 64-bit signed.
                 let (bits, signed) = self.ty.types.int_info(ty).unwrap_or((64, true));
+                // An untyped one takes the width its context asks for when that drops nothing
+                // but repeated sign bits; otherwise it stays a 64-bit pattern.
                 let bits = if untyped {
+                    let pattern = wrap(!v, 64, false);
+
                     expected
                         .and_then(|e| self.ty.types.int_info(e))
-                        .map_or(bits, |i| i.0)
+                        .map(|i| i.0)
+                        .filter(|&b| b >= 64 || complement_in(pattern, b, false).is_some())
+                        .unwrap_or(64)
                 } else {
                     bits
                 };
@@ -445,6 +465,23 @@ impl Compiler {
             }
             _ => None,
         }?;
+
+        // `~(C / 10)` of the number written, where the constant has one.
+        let (folded, written) = match (op, folded, origin) {
+            (UnOp::BitNot, Value::Int(v), Origin::Unsigned(w)) if untyped => {
+                let complement = wrap(!self.ty.written.get(w), 64, false);
+                let (value, second) =
+                    high_bit::untyped_result(high_bit::read_as(ty, v), complement);
+
+                (
+                    Value::Int(value),
+                    Some(second.map_or(Origin::Computed, |n| {
+                        Origin::Unsigned(self.ty.written.add(n))
+                    })),
+                )
+            }
+            (_, folded, _) => (folded, None),
+        };
 
         Some(Operand::Const {
             ty: if op == UnOp::Not {
@@ -457,7 +494,8 @@ impl Compiler {
             // A sign keeps the spelling of the number it applies to, a complement is a pattern
             // by its operator; any other operator leaves nothing to say.
             origin: match op {
-                UnOp::Neg => origin,
+                _ if written.is_some() => written.unwrap_or_default(),
+                UnOp::Neg if !matches!(origin, Origin::Unsigned(_)) => origin,
                 UnOp::BitNot => Origin::Complement,
                 _ => Origin::Computed,
             },
@@ -557,7 +595,9 @@ impl Compiler {
                     match &value {
                         Value::Int(_) => self.ty.types.is_integer(r) || self.ty.types.is_float(r),
                         Value::Float(_, p) => {
-                            self.ty.types.is_float(r) && !(p.requires_float64 && r == TypeId::F32)
+                            self.ty.types.is_float(r)
+                                && !(*p == crate::lexer::FloatLiteralPrecision::Float64
+                                    && r == TypeId::F32)
                         }
                         Value::Null => {
                             self.ty.types.is_pointer(r)
@@ -609,7 +649,10 @@ impl Compiler {
         }
 
         let Some(t) = self.ir_ty(ty) else {
-            if ty == TypeId::STRING {
+            // A `#type,distinct` string or array is tested as the one it is made from.
+            let repr = self.ty.types.repr(ty);
+
+            if repr == TypeId::STRING {
                 let count = f.b.load(Ty::I64, v);
                 let zero = f.b.iconst(Ty::I64, 0);
 
@@ -619,7 +662,7 @@ impl Compiler {
             if let TypeKind::Array {
                 kind: ArrayKind::Fixed(n),
                 ..
-            } = self.ty.types.kind(ty)
+            } = self.ty.types.kind(repr)
             {
                 // A fixed array's count is part of its type.
                 return Ok(f.b.iconst(Ty::I8, (*n != 0) as u64));
@@ -627,7 +670,7 @@ impl Compiler {
 
             if let TypeKind::Array {
                 ..
-            } = self.ty.types.kind(ty)
+            } = self.ty.types.kind(repr)
             {
                 let count = f.b.load(Ty::I64, v);
                 let zero = f.b.iconst(Ty::I64, 0);
@@ -806,10 +849,12 @@ impl Compiler {
 
 /// Default precision follows `lexer::float_literal_precision`: the fractional-digit count for
 /// decimal spellings and the digit width for `0h` bit patterns.
-pub(super) fn float_literal_type(precision: crate::lexer::FloatLiteralPrecision) -> TypeId {
-    if precision.defaults_to_float64 || precision.requires_float64 {
-        TypeId::F64
-    } else {
-        TypeId::F32
+pub(in crate::sema) fn float_literal_type(
+    precision: crate::lexer::FloatLiteralPrecision,
+) -> TypeId {
+    match precision {
+        crate::lexer::FloatLiteralPrecision::Float32 => TypeId::F32,
+        crate::lexer::FloatLiteralPrecision::Either
+        | crate::lexer::FloatLiteralPrecision::Float64 => TypeId::F64,
     }
 }

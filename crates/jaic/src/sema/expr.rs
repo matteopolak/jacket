@@ -1,16 +1,20 @@
 //! Expression checking and lowering.
+mod constant_paths;
 mod idents;
 mod ifx;
 mod indexing;
 mod scopes;
 mod unary;
+pub(in crate::sema) use unary::float_literal_type;
 
+use self::constant_paths::names_variable_path;
 use super::binary::Binary;
 use super::cast_shift::starts_with_shift;
+use super::code_export::Recorded;
 use super::lower::{FnCtx, Operand, Origin};
-use super::{Arc, Compiler, Result, ScopeId, Sym, TypeId, Value, ast, err, ir};
+use super::{Arc, Compiler, Result, ScopeId, Sym, TypeId, Value, ast, err, err_help, ir};
 use crate::ast::{BinOp, ExprKind as E};
-use crate::diagnostics::Code;
+use crate::diagnostics::{Code, Data};
 use crate::ide::Recorder;
 use crate::ir::Ty;
 use crate::types::{ArrayKind, TypeKind};
@@ -70,17 +74,86 @@ fn implicit_then_expr(cond: &ast::Expr) -> Option<&ast::Expr> {
 }
 
 /// Expressions checked between two questions to the check's time limit.
-const EXPR_POLL_INTERVAL: u8 = 63;
+pub(in crate::sema) const EXPR_POLL_INTERVAL: u8 = 63;
 
 impl Compiler {
+    /// `cast(T, trunc)` casts the value of `trunc`: the modifiers go after `cast,`. Says so when
+    /// that name is not declared.
+    fn modifier_as_value<T>(
+        &self,
+        value: &ast::Expr,
+        target: TypeId,
+        checked: Result<T>,
+    ) -> Result<T> {
+        checked.map_err(|mut error| {
+            if let E::Ident(name) = &value.kind
+                && error.code == Code::UnknownIdentifier
+                && matches!(name.as_str(), "trunc" | "no_check")
+            {
+                let name = name.as_str();
+
+                error.help.push(format!(
+                    "`{name}` is a cast modifier, not an argument: write `cast,{name}({}) value`",
+                    self.ty.types.name(target)
+                ));
+                // The modules that declare the name are not what was meant.
+                error.data = Data::None;
+            }
+
+            error
+        })
+    }
+
+    /// The place `#location(target)` names: where the code of a `Code` value named by
+    /// `target` was written, else where `target` itself is.
+    fn location_span(&mut self, scope: ScopeId, target: &ast::Expr) -> crate::source::Span {
+        if matches!(target.kind, E::Ident(_))
+            && let Ok(Operand::Const {
+                value: Value::Code(code),
+                ..
+            }) = self.check_expr_no_emit(scope, target)
+        {
+            return match &*self.pr.codes[code.0 as usize] {
+                ast::CodeBody::Expr(e) | ast::CodeBody::Null(e) => e.span,
+                ast::CodeBody::Stmt(s) => s.span,
+                ast::CodeBody::Block(b) => b.span,
+            };
+        }
+
+        target.span
+    }
+
+    /// What an expression that checked to `op` has for typed code: its type, or for a name that
+    /// stands for one procedure, not a polymorphic one, the procedure, whose type is made when
+    /// typed code reads it, as the callee of a call has it.
+    fn expression_type(&self, op: &Operand) -> Recorded {
+        if op.ty() == TypeId::COMPILE_TIME
+            && let Operand::Procs(procs) = op
+            && let [procedure] = procs.as_slice()
+            && !self.proc(*procedure).is_poly
+        {
+            return Recorded::Procedure(*procedure);
+        }
+
+        Recorded::Type(op.ty())
+    }
+
     /// A procedure name casts like the procedure value it denotes, and has that value's type as
-    /// an expression (`cast(*void) Module.procedure`).
+    /// an expression (`cast(*void) Module.procedure`). An integer is not a `target` for one.
     fn cast_procedure_operand(
         &mut self,
         f: &mut FnCtx,
         op: Operand,
-        span: crate::source::Span,
+        target: TypeId,
+        (span, cast): (crate::source::Span, crate::source::Span),
     ) -> Result<Operand> {
+        if self.ty.types.is_integer(target)
+            && (matches!(op, Operand::Procs(_))
+                || matches!(self.ty.types.kind(op.ty()), TypeKind::Proc(_)))
+        {
+            self.reject_procedure_cast_to_integer(cast, target);
+        }
+
         let Operand::Procs(_) = op else {
             return Ok(op);
         };
@@ -111,6 +184,14 @@ impl Compiler {
             self.check_not_stopped(expr.span)?;
         } else {
             self.ct.expr_polls -= 1;
+        }
+
+        let address = std::ptr::from_ref(expr) as usize;
+
+        if let Some((wanted, Some(first))) = &f.reused
+            && *wanted == address
+        {
+            return Ok(first.clone());
         }
 
         // `c: Cursor = ARROW;`: nothing is called `ARROW`, so it is the member of the enum wanted.
@@ -146,7 +227,31 @@ impl Compiler {
             result = result.map(Operand::named_constant);
         }
 
+        if let (Ok(op), Some(expected)) = (&mut result, expected) {
+            self.ty.read_for(op, expected);
+        }
+
+        if result.is_err() && matches!(expr.kind, E::Member(..)) {
+            result = result.map_err(|d| Box::new(self.note_hidden_it(scope, expr, *d)));
+        }
+
         self.ed.expr_checked(expr.span, result.is_ok());
+
+        // Only what has code behind it: a constant is cheaply checked again, and by its new context.
+        if let Some((wanted, first)) = &mut f.reused
+            && *wanted == address
+            && let Ok(
+                op @ (Operand::Value {
+                    ..
+                }
+                | Operand::Place {
+                    ..
+                }
+                | Operand::Multi(_)),
+            ) = &result
+        {
+            *first = Some(op.clone());
+        }
 
         if result.is_err()
             && self.ed.recovers_exprs()
@@ -156,7 +261,9 @@ impl Compiler {
         }
 
         if let Ok(op) = &result {
-            self.record_expression_type(f, expr.span, op.ty(), false);
+            let ty = self.expression_type(op);
+
+            self.record_expression_type(f, expr.span, ty, false);
         }
 
         f.lifetime_metadata_base = metadata_base;
@@ -204,10 +311,13 @@ impl Compiler {
             | E::Uninit
             | E::Context => self.check_literal_expr(f, scope, expr, expected),
             E::Assign {
-                op,
-                target,
-                value,
-            } => self.check_assign_value(f, scope, (*op, target, value), expr.span),
+                ..
+            } => err_help(
+                Code::AssignNoValue,
+                expr.span,
+                "an assignment has no value",
+                "assign on a line of its own, then use the variable",
+            ),
             E::Binary(..)
             | E::Unary(..)
             | E::Call {
@@ -323,14 +433,18 @@ impl Compiler {
                 }
             }
             // A decimal literal meeting a wide float is read again from its text, so it holds
-            // that format's nearest value rather than float64's.
-            E::Float(_, _, ast::Spelling::Decimal | ast::Spelling::Fractional)
+            // that format's nearest value rather than float64's. One that `float16` cannot hold
+            // stays untyped: a cast rounds it and any other conversion reports it.
+            E::Float(v, precision, ast::Spelling::Decimal | ast::Spelling::Fractional)
                 if let Some(to) = expected
                     && let Some(fmt) = self.ty.types.wide_float(to)
                     && let Some(bytes) = crate::wide_float::parse_decimal(
                         fmt,
                         self.src.sources.snippet(span).trim_start_matches('-'),
-                    ) =>
+                    )
+                    && !(self.ty.types.repr(to) == TypeId::F16
+                        && super::wide::out_of_float16(&Value::Float(*v, *precision))
+                            .is_some()) =>
             {
                 Ok(Operand::Const {
                     ty: to,
@@ -342,7 +456,8 @@ impl Compiler {
             // A 4 or 32 digit `0h` bit pattern is a `float16` or `float128` with exactly those
             // bits, which the `f64` the lexer keeps cannot hold.
             E::Float(_, _, ast::Spelling::Radix)
-                if let Some((ty, fmt, bits)) = hex_wide_float(self.src.sources.snippet(span)) =>
+                if let Some((ty, fmt, bits)) =
+                    super::wide::hex_wide_float(self.src.sources.snippet(span)) =>
             {
                 let mut bytes = [0u8; 16];
                 let size = fmt.size();
@@ -357,7 +472,7 @@ impl Compiler {
                 })
             }
             E::Float(v, precision, spelling) => Ok(Operand::Const {
-                ty: unary::float_literal_type(*precision),
+                ty: float_literal_type(*precision),
                 value: Value::Float(*v, *precision),
                 untyped: true,
                 origin: Origin::Literal(*spelling),
@@ -388,6 +503,17 @@ impl Compiler {
                 "write `---` as the whole initial value of a declaration: `x: int = ---;`",
             ),
             E::Context => {
+                if let Some(what) = f.constant_only
+                    && !f.type_only
+                {
+                    return err_help(
+                        Code::ExpectedConstantFoundVariable,
+                        span,
+                        format!("{what}, but `context` is a variable"),
+                        "read it in a procedure, or in a `#run` for its value at compile time",
+                    );
+                }
+
                 let ty = self.context_type(span)?;
                 let Some(ctx) = f.lifetime_current_context() else {
                     return err(
@@ -404,82 +530,6 @@ impl Compiler {
             }
             _ => unreachable!("dispatched only for this group's operations"),
         }
-    }
-
-    /// A struct's constant members (types, constants, procedures) are named through a variable
-    /// of that struct type without reading it: `Sys.Window` with `Sys: Lib;` is a type. `None`
-    /// when this is not a constant-only context or the member is not constant.
-    fn constant_member_of_variable(
-        &mut self,
-        f: &mut FnCtx,
-        scope: ScopeId,
-        base: &ast::Expr,
-        member: &ast::Ident,
-    ) -> Option<Operand> {
-        if f.constant_only.is_none() || !names_variable_path(base) {
-            return None;
-        }
-
-        let saved = f.constant_only.take();
-        let named = self.check_expr(f, scope, base, None);
-
-        f.constant_only = saved;
-
-        let Ok(
-            op @ Operand::Place {
-                ..
-            },
-        ) = named
-        else {
-            return None;
-        };
-
-        self.member_access(f, scope, op, member.name, member.span)
-            .ok()
-            .filter(|found| {
-                matches!(
-                    found,
-                    Operand::Type(_) | Operand::Const { .. } | Operand::Procs(_)
-                )
-            })
-    }
-
-    /// A fixed array's count is part of its type, so `variable.count` is constant although the
-    /// variable is not: naming it reads no value.
-    fn fixed_count_of_variable(
-        &mut self,
-        f: &mut FnCtx,
-        scope: ScopeId,
-        base: &ast::Expr,
-        member: &ast::Ident,
-    ) -> Option<Operand> {
-        if f.constant_only.is_none()
-            || member.name.as_str() != "count"
-            || !names_variable_path(base)
-        {
-            return None;
-        }
-
-        let saved = f.constant_only.take();
-        let named = self.check_expr(f, scope, base, None);
-
-        f.constant_only = saved;
-
-        let op = named.ok()?;
-        let TypeKind::Array {
-            kind: ArrayKind::Fixed(n),
-            ..
-        } = self.ty.types.kind(self.ty.types.repr(op.ty()))
-        else {
-            return None;
-        };
-
-        Some(Operand::Const {
-            ty: TypeId::S64,
-            value: Value::Int(*n as i128),
-            untyped: true,
-            origin: Origin::Computed,
-        })
     }
 
     fn check_operator_expr(
@@ -502,11 +552,11 @@ impl Compiler {
             }
             E::Unary(op, a) => self.check_unary(f, scope, *op, a, expected, span),
             E::Call {
-                callee,
-                args,
                 ..
-            } => self.check_call(f, scope, callee, args, expected, span),
+            } => self.check_call_expr(f, scope, expr, expected),
             E::Member(base, member) => {
+                let is_base = self.pr.member_base.take_if(|s| *s == expr.span).is_some();
+
                 if let Some(op) = self.enclosing_local_constant(f, scope, base, member)? {
                     return Ok(op);
                 }
@@ -600,9 +650,11 @@ impl Compiler {
                     return Ok(found);
                 }
 
-                let checked = match fixed_array_base {
-                    Some(op) => Ok(op),
-                    None => self.check_expr(f, scope, base, None),
+                let checked = if let Some(op) = fixed_array_base {
+                    Ok(op)
+                } else {
+                    self.pr.member_base = Some(base.span);
+                    self.check_expr(f, scope, base, None)
                 };
                 let base_op = match checked {
                     Ok(op) => op,
@@ -649,14 +701,19 @@ impl Compiler {
                     self.ide_note_member_use(member.span, ty, member.name);
                 }
 
-                // `Struct.field` names the field's type, but a value is wanted here: it is the
-                // field's default value.
+                // `Struct.field` names the field's type where a type is wanted, or where a member
+                // of that type follows (`Anim.joint_map.Entry`). There is no value to read.
                 if base_is_type
+                    && !is_base
+                    && expected != Some(TypeId::TYPE)
                     && matches!(result, Ok(Operand::Type(_)))
-                    && expected.is_some_and(|t| t != TypeId::TYPE && t != TypeId::ANY)
-                    && let Some(value) = self.default_field_value(f, scope, base, member)?
+                    && self.names_field(base_ty, member.name)?
                 {
-                    return Ok(value);
+                    return Err(Box::new(self.member_without_instance(
+                        base_ty,
+                        member.name,
+                        expr.span,
+                    )));
                 }
 
                 result
@@ -709,7 +766,10 @@ impl Compiler {
                 let operand_expected = (cast_operand_needs_target(value)
                     || (self.ty.types.wide_float(target).is_some() && is_decimal_literal(value)))
                 .then_some(target);
-                let op = self.check_expr(f, scope, value, operand_expected)?;
+                let op = self.check_expr(f, scope, value, operand_expected);
+                let op = self.say_what_cast_covers(op, span, ty.is_some().then_some(target), value);
+                let op = self.modifier_as_value(value, target, op)?;
+                let op = self.ty.seen_by(op, target);
 
                 if self.ed.is_live() {
                     self.ide_note_cast(span, target, &op);
@@ -719,14 +779,7 @@ impl Compiler {
                     self.warn_cast_shift_precedence(span, value, op.ty(), target);
                 }
 
-                if self.ty.types.is_integer(target)
-                    && (matches!(op, Operand::Procs(_))
-                        || matches!(self.ty.types.kind(op.ty()), TypeKind::Proc(_)))
-                {
-                    self.reject_procedure_cast_to_integer(span, target);
-                }
-
-                let op = self.cast_procedure_operand(f, op, value.span)?;
+                let op = self.cast_procedure_operand(f, op, target, (value.span, span))?;
                 let op = if flags.no_check || flags.truncate || flags.force {
                     op
                 } else {
@@ -843,6 +896,8 @@ impl Compiler {
                 } else {
                     let p = self.new_source_proc(name, lit.clone(), scope, span);
 
+                    self.check_foreign_not_poly(p, lit, span)?;
+
                     self.pr.anonymous_procs.insert((key, scope), p);
                     p
                 };
@@ -881,6 +936,13 @@ impl Compiler {
                 ty,
                 from,
             } => {
+                if let (ast::TypeModifier::Plain, E::ProcType(header)) = (modifier, &ty.kind)
+                    && from.is_empty()
+                    && crate::sema::procs::has_poly(ty)
+                {
+                    return Ok(Operand::Type(self.poly_shape_alias(scope, header)));
+                }
+
                 let base = self.eval_type_in(f, scope, ty)?;
                 let from = from
                     .iter()
@@ -921,7 +983,11 @@ impl Compiler {
                 body,
                 flags,
             } => self.check_run(scope, body, flags, expected, span),
-            E::Code(body) => {
+            E::Code(body, typed) => {
+                if *typed {
+                    self.check_typed_code(scope, body, expr.span)?;
+                }
+
                 let id = self.add_code(body.clone(), scope);
 
                 Ok(Operand::Const {
@@ -931,61 +997,10 @@ impl Compiler {
                     origin: Origin::Computed,
                 })
             }
-            E::Insert(boxed) => {
-                let crate::ast::InsertExpr {
-                    value,
-                    flags,
-                    scope: target,
-                    ..
-                } = &**boxed;
-                let (inserted, at) = self.eval_insert_expr(scope, value)?;
-                // `#insert,scope() code` resolves names at the insertion site,
-                // `,scope(other_code)` where that code was written and `,scope(s)` in a `Scope`.
-                let at = match target {
-                    Some(t) => match self.eval_const(scope, t, None)? {
-                        Operand::Const {
-                            value: Value::Code(other),
-                            ..
-                        } => {
-                            // Names that code's scope lacks come from the code itself (a
-                            // `compiler_get_code` result names the polymorphic constants of
-                            // the procedure inserting it).
-                            let target = self.pr.code_scopes[other.0 as usize];
-                            let hidden = self.new_hidden_scope(target);
-                            let proc_depth = self.scope(scope).proc_depth;
-                            let hidden_scope = &mut self.ns.scopes[hidden.0 as usize];
-
-                            hidden_scope.fallbacks = vec![at];
-                            hidden_scope.proc_depth = proc_depth;
-                            hidden
-                        }
-                        Operand::Const {
-                            value: Value::Scope(named),
-                            ..
-                        } => {
-                            let hidden = self.new_hidden_scope(named);
-
-                            self.ns.scopes[hidden.0 as usize].proc_depth =
-                                self.scope(scope).proc_depth;
-                            hidden
-                        }
-                        _ => {
-                            return err(
-                                Code::InsertScope,
-                                t.span,
-                                "#insert,scope(...) needs a Code or a Scope value",
-                            );
-                        }
-                    },
-                    None if flags.iter().any(|fl| fl.name.as_str() == "scope") => scope,
-                    None => at,
-                };
-
-                self.check_expr(f, at, &inserted, expected)
-            }
+            E::Insert(insert) => self.check_insert_expr(f, scope, insert, expected),
             E::Location(target) => {
                 let loc_span = match target {
-                    Some(e) => e.span,
+                    Some(e) => self.location_span(scope, e),
                     None => span,
                 };
                 self.location_operand(f, loc_span)
@@ -1008,10 +1023,9 @@ impl Compiler {
             }
             E::Filepath => {
                 let path = self.src.sources.get(span.file).path.to_path();
-                let dir = path
-                    .parent()
-                    .map(|p| format!("{}/", crate::paths::program_path(&p.display().to_string())))
-                    .unwrap_or_default();
+                let dir = path.parent().map_or_default(|p| {
+                    format!("{}/", crate::paths::program_path(&p.display().to_string()))
+                });
 
                 Ok(Operand::Const {
                     ty: TypeId::STRING,
@@ -1025,10 +1039,7 @@ impl Compiler {
                 Ok(Operand::untyped_int(line as i128))
             }
             E::ProcedureName(_) => {
-                let name = f
-                    .proc
-                    .map(|p| self.proc(p).name.to_string())
-                    .unwrap_or_default();
+                let name = f.proc.map_or_default(|p| self.proc(p).name.to_string());
 
                 Ok(Operand::Const {
                     ty: TypeId::STRING,
@@ -1082,30 +1093,31 @@ impl Compiler {
                     None => Ok(()),
                 };
                 let exists = other_checked.is_ok()
-                    && match &e.kind {
-                        E::Ident(name) => {
-                            let found = !self.lookup(scope, *name)?.is_empty();
+                    && if let E::Ident(name) = &e.kind {
+                        let found = !self.lookup(scope, *name)?.is_empty();
 
-                            // A metaprogram may still add the name: the `#if` waits for it.
-                            if !found
-                                && self.epochs.in_static_condition
-                                && self.epochs.code_may_arrive
-                                && !self.epochs.exists_decided
-                                && !self.epochs.placeholders_final
-                            {
-                                f.type_only = type_only;
-                                self.epochs.placeholder_misses += 1;
+                        // A metaprogram may still add the name: the `#if` waits for it.
+                        if !found
+                            && self.epochs.in_static_condition
+                            && self.epochs.code_may_arrive
+                            && !self.epochs.exists_decided
+                            && !self.epochs.placeholders_final
+                        {
+                            f.type_only = type_only;
+                            self.epochs.placeholder_misses += 1;
 
-                                return err(
-                                    Code::UnknownIdentifier,
-                                    span,
-                                    format!("unknown identifier `{name}`"),
-                                );
-                            }
-
-                            found
+                            return err(
+                                Code::UnknownIdentifier,
+                                span,
+                                format!("unknown identifier `{name}`"),
+                            );
                         }
-                        _ => self.check_expr(f, scope, e, None).is_ok(),
+
+                        found
+                    } else {
+                        // `#exists(S.field)` asks about the member, not for its value.
+                        self.pr.member_base = Some(e.span);
+                        self.check_expr(f, scope, e, None).is_ok()
                     };
 
                 f.type_only = type_only;
@@ -1224,39 +1236,4 @@ fn cast_operand_needs_target(e: &ast::Expr) -> bool {
         } => cast_operand_needs_target(a) && cast_operand_needs_target(b),
         _ => false,
     }
-}
-
-/// `name` or `name.member.member`: a path that only names storage.
-/// The identifier a variable path (`a.b.c`) starts at.
-fn path_root(expr: &ast::Expr) -> Option<&ast::Expr> {
-    match &expr.kind {
-        E::Ident(_) => Some(expr),
-        E::Member(base, _) => path_root(base),
-        _ => None,
-    }
-}
-
-fn names_variable_path(expr: &ast::Expr) -> bool {
-    match &expr.kind {
-        E::Ident(_) => true,
-        E::Member(base, _) => names_variable_path(base),
-        _ => false,
-    }
-}
-
-/// The type, format and bits of the `0h` literal `text` when it has 4 hex digits (`float16`) or
-/// 32 (`float128`).
-fn hex_wide_float(text: &str) -> Option<(TypeId, crate::wide_float::WideFloat, u128)> {
-    let digits = text.trim_start_matches('-');
-    let digits = digits
-        .strip_prefix("0h")
-        .or_else(|| digits.strip_prefix("0H"))?;
-    let digits: String = digits.chars().filter(|&c| c != '_').collect();
-    let (ty, fmt) = match digits.len() {
-        4 => (TypeId::F16, crate::wide_float::WideFloat::Binary16),
-        32 => (TypeId::F128, crate::wide_float::WideFloat::Binary128),
-        _ => return None,
-    };
-
-    Some((ty, fmt, u128::from_str_radix(&digits, 16).ok()?))
 }

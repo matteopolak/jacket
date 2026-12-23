@@ -21,8 +21,9 @@ impl Compiler {
         if !bindings.is_empty() {
             // One scope per set of bindings, so a lambda default
             // (`$compare := (a, b) => a == b`) is the same procedure on every
-            // call and the instance is found again.
-            let key = (def_scope, bindings.iter().map(|b| b.1.clone()).collect());
+            // call and the instance is found again. The names and types are part of it: another
+            // procedure of the scope may bind the same values to other names.
+            let key = (def_scope, bindings.to_vec());
 
             scope = if let Some(&s) = self.ns.default_scopes.get(&key) {
                 s
@@ -209,7 +210,7 @@ impl Compiler {
                 self.const_value_of_operand(arg.scope, op, elem, arg.span)?
             };
 
-            self.write_value(&mut array, count * esize, &value, elem, arg.span)?;
+            self.write_first_value(&mut array, count * esize, &value, elem, arg.span)?;
             count += 1;
         }
 
@@ -283,7 +284,7 @@ impl Compiler {
             })?;
             let value = self.read_value(at, elem, span)?;
 
-            self.write_value(array, (*count + i) * esize, &value, elem, span)?;
+            self.write_first_value(array, (*count + i) * esize, &value, elem, span)?;
         }
 
         *count = total;
@@ -371,7 +372,7 @@ impl Compiler {
 /// body, a braced block is a block of statements, and any other expression is that expression.
 pub(super) fn code_body_of_arg(expr: &ast::Expr) -> ast::CodeBody {
     match &expr.kind {
-        ast::ExprKind::Code(body) => (**body).clone(),
+        ast::ExprKind::Code(body, _) => (**body).clone(),
         ast::ExprKind::Block(block) => ast::CodeBody::Block((**block).clone()),
         _ => ast::CodeBody::Expr(expr.clone()),
     }

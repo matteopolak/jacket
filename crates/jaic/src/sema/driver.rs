@@ -26,6 +26,9 @@ pub enum ProgramSource {
     /// metaprogram). Unlike [`ProgramSource::String`] it may import the standard library's `internal/`
     /// modules.
     Generated(String),
+    /// The `+Plugin` metaprogram: generated like [`ProgramSource::Generated`], under a name of
+    /// its own, so an error in it says where its imports and calls came from.
+    Plugins(String),
     /// Source text added to a module of the workspace (`add_build_string` with a message).
     ModuleString(String, u32),
     /// Source added using a FILE message as the lexical scope selector.
@@ -33,6 +36,9 @@ pub enum ProgramSource {
     /// Source added to the running compiler using one of its Code values.
     CodeString(String, value::CodeId),
 }
+
+/// What diagnostics call the source of [`ProgramSource::Plugins`].
+pub(super) const PLUGINS_LABEL: &str = "+Plugin metaprogram";
 
 /// How many functions, globals and foreign symbols the program had at one point.
 #[derive(Clone, Copy, Debug)]
@@ -122,7 +128,9 @@ impl Compiler {
             }
         }
 
-        self.src.ahead = crate::parse_ahead::ParseAhead::start(&self.options, roots);
+        let lints = self.ed.marks.is_some();
+
+        self.src.ahead = crate::parse_ahead::ParseAhead::start(&self.options, roots, lints);
     }
 
     /// Compile a program whose main file is `path`.
@@ -252,10 +260,16 @@ impl Compiler {
 
         match source {
             ProgramSource::File(path) => self.load_file(path, m, Span::NONE),
-            ProgramSource::String(text) | ProgramSource::Generated(text) => {
-                let label = format!("added string {}", self.src.added);
+            ProgramSource::String(text)
+            | ProgramSource::Generated(text)
+            | ProgramSource::Plugins(text) => {
+                let label = if matches!(source, ProgramSource::Plugins(_)) {
+                    PLUGINS_LABEL.to_string()
+                } else {
+                    format!("added string {}", self.src.added)
+                };
                 let scope = self.ns.modules[m.0 as usize].scope;
-                let generated = matches!(source, ProgramSource::Generated(_));
+                let generated = !matches!(source, ProgramSource::String(_));
 
                 self.load_string_from(&label, text, scope, generated)
             }
@@ -303,6 +317,7 @@ impl Compiler {
     pub fn settle(&mut self) -> Result<()> {
         self.expand_all()?;
         self.apply_pokes()?;
+        self.note_entry_point()?;
         self.run_top_level()?;
         self.run_deferred_struct_modifies()
     }
@@ -345,7 +360,8 @@ impl Compiler {
     pub fn finish_program(&mut self) -> Result<()> {
         let result = self
             .finish_program_inner()
-            .and_then(|()| self.fail_on_rejections());
+            .and_then(|()| self.fail_on_rejections())
+            .and_then(|()| self.check_asm_target());
 
         self.diag.with_deferred_errors(result)
     }
@@ -396,12 +412,13 @@ impl Compiler {
         }
 
         self.collect_module_asm()?;
+        self.check_exported_names()?;
         // A freestanding program, or a shared library, with no entry point still has code to
-        // lower when it exports procedures: it starts at a symbol of its own. A hosted
+        // lower when it exports something: it starts at a symbol of its own. A hosted
         // executable starts at the runtime's `main`, which calls the entry point, so without
         // one (only `#run` and `#assert` directives) there is nothing to lower.
         let starts_by_itself = (self.options.os() == TargetOs::None || self.writes_a_library())
-            && !self.pr.exports.is_empty();
+            && (!self.pr.exports.is_empty() || self.exports_a_variable());
 
         if !has_entry && !starts_by_itself {
             return Ok(false);
@@ -485,7 +502,7 @@ impl Compiler {
     }
 
     /// Overload sets of the program's own files are checked even when nothing calls them.
-    fn check_declared_overloads(&mut self) -> Result<()> {
+    pub(crate) fn check_declared_overloads(&mut self) -> Result<()> {
         let Some(m) = self.ns.main_module else {
             return Ok(());
         };
@@ -508,17 +525,28 @@ impl Compiler {
         // Declaration order: the first set that fails is the one reported.
         sets.sort_unstable_by_key(|ids| self.declaration_key(ids[0]));
 
+        // An editor hears of the first as well, and of every name that clashes.
+        let mut first = Ok(());
+
         for ids in sets {
-            self.check_identical_overloads(&ids)?;
+            let checked = self.check_identical_overloads(&ids);
+
+            if self.ed.facts().is_none() {
+                checked?;
+            } else {
+                first = first.and(checked);
+            }
         }
 
-        Ok(())
+        first
     }
 
     fn finish_program_inner(&mut self) -> Result<()> {
         // No more code is coming: items still waiting for a `#placeholder` fail now.
         self.epochs.placeholders_final = true;
         self.settle()?;
+        // Before any body: a use through the name would otherwise report the wrong module.
+        self.check_repeated_imports()?;
         self.flush_deferred_infos(crate::sema::Span::NONE, super::typeinfo::InfoFlush::End)?;
         // Every body something lowered refers to is checked, also when no `main` reaches it:
         // a procedure that only compile-time code calls, on a branch that never ran, is still
@@ -543,7 +571,25 @@ impl Compiler {
         self.finish_pending_entry()?;
 
         self.check_declared_structs()?;
-        self.check_declared_overloads()?;
+        self.build_deferred_initializers()?;
+
+        // A clash of overloads is the program's error. An editor keeps the compile and edits it,
+        // so there the rest is checked all the same.
+        let clash = self.check_declared_overloads();
+
+        if self.ed.facts().is_none() {
+            clash?;
+
+            return self.finish_checked(lowered);
+        }
+
+        let rest = self.finish_checked(lowered);
+
+        clash.and(rest)
+    }
+
+    /// What is left of `finish_program` once every declaration is checked.
+    fn finish_checked(&mut self, lowered: bool) -> Result<()> {
         self.reject_main_returning_a_value();
 
         if lowered {
@@ -556,12 +602,16 @@ impl Compiler {
         // work declared, until body checking discovers no more module scopes.
         loop {
             self.settle()?;
+            self.check_repeated_imports()?;
             self.check_unreferenced()?;
 
             if self.ns.unsettled.is_empty() {
                 break;
             }
         }
+
+        // Types used while checking the last bodies may have unparked layout checks.
+        self.run_top_level()?;
 
         // Root workspace setters may have changed target initialization options
         // while settling or lowering. Update the private target data last.
@@ -618,7 +668,11 @@ impl Compiler {
                         self.layout_struct(s, span)?;
                     }
 
-                    self.resolve_entity(id)?;
+                    let resolved = self.resolve_entity(id)?;
+
+                    if matches!(self.scope(scope).kind, ScopeKind::Proc | ScopeKind::Block) {
+                        self.check_body_struct(id, &resolved)?;
+                    }
                 }
             }
 
@@ -641,15 +695,28 @@ impl Compiler {
     fn checks_unreferenced_in(&self, module: ModuleId) -> bool {
         match self.options.dead_code() {
             DeadCode::None => true,
-            DeadCode::ModulesOnly => Some(module) == self.ns.main_module,
+            DeadCode::ModulesOnly => self.is_checked_whole(module),
             DeadCode::All => false,
         }
+    }
+
+    /// Whether `module` is the program's own, or one to check as if it were.
+    fn is_checked_whole(&self, module: ModuleId) -> bool {
+        Some(module) == self.ns.main_module
+            || self.options.check_unused_in().is_some_and(|dir| {
+                // The compiler's own declarations are in no module.
+                self.ns
+                    .modules
+                    .get(module.0 as usize)
+                    .and_then(|m| m.path.as_ref())
+                    .is_some_and(|path| path.starts_with(dir))
+            })
     }
 
     /// Whether the structs of `module` are laid out though nothing names them: the program's
     /// own always (`.ALL` drops them from the output, not the check), the others under `.NONE`.
     fn checks_declared_structs_in(&self, module: ModuleId) -> bool {
-        self.options.dead_code() == DeadCode::None || Some(module) == self.ns.main_module
+        self.options.dead_code() == DeadCode::None || self.is_checked_whole(module)
     }
 
     fn unreferenced_entity_wanted(&self, id: EntityId) -> bool {
@@ -681,14 +748,8 @@ impl Compiler {
             ScopeKind::Module | ScopeKind::File => true,
             // Struct constants; members are checked by laying the struct out.
             ScopeKind::Struct(_) => is_const,
-            // A procedure declared in a body; the body's other constants are checked where used.
-            ScopeKind::Proc | ScopeKind::Block => {
-                is_const
-                    && matches!(
-                        decl.value.get().map(|v| &v.kind),
-                        Some(ast::ExprKind::Proc(_))
-                    )
-            }
+            // A body's constants, used or not; its variables are checked as statements.
+            ScopeKind::Proc | ScopeKind::Block => is_const,
             ScopeKind::Root | ScopeKind::StructParams | ScopeKind::Macro => false,
         }
     }
@@ -730,20 +791,6 @@ impl Compiler {
         let p = self.proc(id);
 
         if p.is_macro
-            && p.lit.header.foreign.is_some()
-            && self.checks_unreferenced_in(self.scope(p.scope).module)
-        {
-            return err(
-                Code::ProcMacroForeign,
-                p.span,
-                format!(
-                    "macro `{}` cannot be `#foreign`: it is expanded at the call, so it has no symbol to link",
-                    p.name
-                ),
-            );
-        }
-
-        if p.is_macro
             && p.bindings.is_none()
             && p.target.is_none()
             && self.ed.is_live()
@@ -753,6 +800,10 @@ impl Compiler {
         }
 
         let p = self.proc(id);
+
+        if self.checks_unreferenced_in(self.scope(p.scope).module) {
+            self.check_macro_declaration(id)?;
+        }
 
         if p.is_macro
             || p.bindings.is_some()
@@ -838,85 +889,63 @@ impl Compiler {
             else {
                 continue;
             };
-            // The parser leaves no struct value for later.
-            let is_plain_struct = decl.kind == ast::DeclKind::Const
-                && matches!(
-                    decl.value.get_parsed().map(|v| &v.kind),
-                    Some(ast::ExprKind::Struct(lit)) if lit.params.is_empty()
-                );
+            // A library file's parse leaves the value for later; it is read now.
+            let scope = e.scope;
+            let decl = decl.clone();
 
-            if !is_plain_struct {
+            self.parse_decl_value(scope, &decl)?;
+
+            if !Self::declares_plain_struct(&decl) {
                 continue;
             }
 
-            let span = e.span;
+            let resolved = self.resolve_entity(id)?;
 
-            if let Resolved::Const {
-                value: Value::Type(t),
-                ..
-            } = self.resolve_entity(id)?
-                && let TypeKind::Struct(s) = self.ty.types.kind(t).clone()
-            {
-                self.layout_struct(s, span)?;
-                // Member defaults are otherwise evaluated when a value is first made.
-                self.default_initializer(t, span)?;
-            }
+            self.check_struct_constant(id, &resolved)?;
         }
 
         Ok(())
     }
 
-    /// The program may have named its own entry point (`set_build_options` with
-    /// `entry_point_name`) while it compiled.
-    fn refresh_entry_point(&mut self) {
-        if let Some(workspaces) = self.ct.interp.workspaces()
-            && let Some(name) = crate::build::entry_point_setting(&workspaces, self.meta.workspace)
-        {
-            self.options.entry_point = name;
-        }
+    fn declares_plain_struct(decl: &ast::Decl) -> bool {
+        decl.kind == ast::DeclKind::Const
+            && matches!(
+                decl.value.get_parsed().map(|v| &v.kind),
+                Some(ast::ExprKind::Struct(lit)) if lit.params.is_empty()
+            )
     }
 
-    /// The `main` procedure of the main module (or the one `entry_point_name` names), `None`
-    /// until the program has one.
-    pub fn program_main(&mut self, span: Span) -> Result<Option<ProcId>> {
-        self.refresh_entry_point();
-        let Some(m) = self.ns.main_module else {
-            return err(
-                Code::InternalError,
-                span,
-                "internal compiler error: no main module",
-            );
+    /// Lay out the struct that the body constant `id` declares, though nothing may name it.
+    fn check_body_struct(&mut self, id: EntityId, resolved: &Resolved) -> Result<()> {
+        let EntityKind::Decl {
+            decl, ..
+        } = &self.entity(id).kind
+        else {
+            return Ok(());
         };
-        let scope = self.ns.modules[m.0 as usize].scope;
-        let name = self.options.entry_point().clone();
-        let ids = self.lookup(scope, Sym::intern(&name))?;
 
-        for id in ids {
-            match self.resolve_entity(id)? {
-                Resolved::Proc(p) => return Ok(Some(p)),
-                Resolved::Const {
-                    value: Value::Proc(p),
-                    ..
-                } => return Ok(Some(p)),
-                _ => {}
-            }
+        if Self::declares_plain_struct(decl) {
+            self.check_struct_constant(id, resolved)?;
         }
 
-        Ok(None)
+        Ok(())
     }
 
-    /// Whether the finished program has no `main`, so its entry point (made before that was
-    /// known) only stops it and there is no executable to write.
-    pub fn lacks_main(&self) -> bool {
-        self.pr.lacks_main
-    }
+    fn check_struct_constant(&mut self, id: EntityId, resolved: &Resolved) -> Result<()> {
+        if let Resolved::Const {
+            value: Value::Type(t),
+            ..
+        } = resolved
+            && let TypeKind::Struct(s) = self.ty.types.kind(*t).clone()
+        {
+            let span = self.entity(id).span;
 
-    /// Whether an executable of the finished program would have nothing to start: the runtime
-    /// defines the system entry point, which calls `main`, and there is no usable `main`. A
-    /// freestanding program, or one that defines its own entry point, needs none.
-    pub fn misses_main(&self) -> bool {
-        self.options.defines_system_entry_point()
-            && (self.exported_func("main").is_none() || self.lacks_main())
+            self.layout_struct(s, span)?;
+            // Member defaults are otherwise evaluated when a value is first made.
+            self.default_initializer(*t, span)?;
+        }
+
+        Ok(())
     }
 
     /// The exported IR function named `name` (e.g. `"main"`).
@@ -1061,8 +1090,29 @@ impl Compiler {
     /// procedures `ir::legalize_func` calls for them.
     pub fn prepare_compiled_output_for(&mut self, caps: &ir::Capabilities) -> Result<()> {
         self.finalize_runtime_configuration()?;
+        self.out.program.bind_exported_globals();
         self.bake_no_reset_globals();
+
+        // Reading a lane loop can run code, such as an `#if` in its body: before the code only
+        // compile time reaches is dropped, which that code may call and is part of.
+        if caps.vectors != ir::VectorOps::None {
+            self.read_lane_candidates();
+        }
+
         let reachable = self.out.reachable_code();
+
+        let described = reachable
+            .as_ref()
+            .and_then(|r| self.take_described(&r.globals));
+
+        // A global only compile-time code uses is not in the output. Which of them exist depends
+        // on what was lowered, and a cache is filled with more than the program needs.
+        if let Some(reachable) = &reachable {
+            self.out
+                .program
+                .debug_globals
+                .retain(|g| reachable.globals[g.global.0 as usize]);
+        }
 
         // The types the kept code names are described while the code that runs their `#modify`
         // still exists: laying one out may call procedures only compile-time code reaches.
@@ -1071,16 +1121,34 @@ impl Compiler {
         }
 
         self.out.drop_unreferenced_code(reachable);
+
+        if self.options.names_without_positions {
+            self.name_functions_without_positions();
+        }
+
         // What is left is what uses the globals that are alike: name them by it, not by the
         // code that was lowered and dropped.
         self.out.program.settle_global_keys();
+        self.order_debug_globals();
+
+        if let Some(described) = described {
+            self.describe_program(described);
+        }
+
         self.instantiate_soft_routines(*caps)?;
         self.reject_c_library_calls_without_a_c_library()?;
         self.enable_stack_traces(Span::NONE);
         ir::sink_initializers(&mut self.out.program);
+        self.use_vector_ops(caps.vectors);
 
         if let Some(layout) = self.out.program.stack_trace {
             crate::stack_trace::instrument(&mut self.out.program, &layout, &self.options.layout);
+        }
+
+        // After the trace is in: a body moved into its caller brings none of its lines into the
+        // caller's record.
+        if caps.inline_calls {
+            self.inline_calls();
         }
 
         if self.options.debug_info() {
@@ -1088,6 +1156,38 @@ impl Compiler {
         }
 
         Ok(())
+    }
+
+    /// Puts the bodies of `inline` procedures at their calls. With debug information a program's
+    /// own are still called, to be stepped into and broken on.
+    fn inline_calls(&mut self) {
+        let debug = self.options.debug_info();
+        let library: crate::fxhash::HashSet<u32> = self
+            .out
+            .program
+            .funcs
+            .iter()
+            .flatten()
+            .map(|f| f.source_file)
+            .filter(|&file| !debug || self.is_library_file(FileId(file)))
+            .collect();
+
+        ir::inline_calls(&mut self.out.program, |f| library.contains(&f.source_file));
+    }
+
+    /// Puts a vector instruction in place of each lane loop the backend has one for. With
+    /// debug information a program's own procedure keeps its loop, to be stepped through.
+    fn use_vector_ops(&mut self, ops: ir::VectorOps) {
+        let debug = self.options.debug_info();
+
+        for lanes in &self.pr.lane_procs {
+            if ops.has(lanes.spec)
+                && (lanes.library || !debug)
+                && let Some(Some(func)) = self.out.program.funcs.get_mut(lanes.func.0 as usize)
+            {
+                ir::use_vector_op(func, lanes.spec);
+            }
+        }
     }
 
     /// A freestanding target has no C library: a reachable `#foreign` procedure that a system

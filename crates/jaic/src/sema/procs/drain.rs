@@ -165,8 +165,19 @@ impl Compiler {
             else {
                 continue;
             };
-            let (decl, index, scope) = (decl.clone(), *index, entity.scope);
-            let is_proc = index == 0
+            let scope = self.scope(entity.scope);
+
+            // Asked first: reading the value of a module's declaration would parse it.
+            if Some(scope.module) != self.ns.main_module
+                || !matches!(
+                    scope.kind,
+                    crate::sema::scope::ScopeKind::Module | crate::sema::scope::ScopeKind::File
+                )
+            {
+                continue;
+            }
+
+            let is_proc = *index == 0
                 && decl.names.len() == 1
                 && decl.value.get().is_some_and(|value| {
                     matches!(
@@ -175,16 +186,7 @@ impl Compiler {
                     )
                 });
 
-            if !is_proc
-                || !matches!(
-                    self.scope(scope).kind,
-                    crate::sema::scope::ScopeKind::Module | crate::sema::scope::ScopeKind::File
-                )
-            {
-                continue;
-            }
-
-            if Some(self.scope(scope).module) != self.ns.main_module {
+            if !is_proc {
                 continue;
             }
 
@@ -384,6 +386,7 @@ impl Compiler {
 
                 match lowered {
                     Ok(()) => {
+                        self.ide_failure_changed(id);
                         self.pr.lenient_failures.remove(&id);
                     }
                     Err(e) => {
@@ -421,6 +424,11 @@ impl Compiler {
 
             if woken.is_empty() || (between && crate::interrupt::fired()) {
                 break;
+            }
+
+            // A stop between bodies leaves some untried, with the facts of their last attempt.
+            if !between {
+                self.ide_take_back_failed_bodies(&woken);
             }
 
             self.pr.body_queue.extend(woken.into_iter().rev());
@@ -501,7 +509,7 @@ impl Compiler {
     }
 
     /// Counts the events after which a body that failed to lower may succeed.
-    pub(in crate::sema) fn lower_epoch(&self) -> u64 {
+    pub(crate) fn lower_epoch(&self) -> u64 {
         let base = self.source_epoch();
         // Generated declarations/using entries can become visible without loading
         // a file or completing another run. IDE failure reuse must observe that
@@ -618,6 +626,17 @@ impl Compiler {
             .filter(|&id| self.proc(id).body_state == BodyState::Deferred)
             .collect();
 
+        // The bodies that failed before wait in the queue. Nothing a library body declares can
+        // help them, and checking one again would record what it declares twice.
+        self.pr.unpark_bodies();
+
+        let failures = &self.pr.lenient_failures;
+        let failed: Vec<ProcId> = self
+            .pr
+            .body_queue
+            .extract_if(.., |id| failures.contains_key(id))
+            .collect();
+
         for &id in &pending {
             self.pr.procs[id.0 as usize].body_state = BodyState::Queued;
             self.pr.promoted_bodies += 1;
@@ -652,6 +671,7 @@ impl Compiler {
             }
         }
 
+        self.pr.body_queue.extend(failed);
         self.options.defer_library_bodies = was;
         self.ide_index_follow(index, []);
     }
@@ -703,13 +723,7 @@ impl Compiler {
 
                 let global: &ir::Global = &self.out.program.globals[g as usize];
 
-                for r in &global.relocs {
-                    match r.target {
-                        ir::RelocTarget::Func(f) => work.push(f),
-                        ir::RelocTarget::Global(h) => global_work.push(h.0),
-                        ir::RelocTarget::Foreign(_) => {}
-                    }
-                }
+                global.each_use(&mut work, &mut global_work);
             }
 
             let Some(f) = work.pop() else {
@@ -737,24 +751,7 @@ impl Compiler {
                 continue;
             };
 
-            for block in &func.blocks {
-                for inst in &block.insts {
-                    match inst {
-                        ir::Inst::Call(call) => {
-                            if let ir::Callee::Func(g) = call.callee {
-                                work.push(g);
-                            }
-                        }
-                        ir::Inst::FuncAddr {
-                            func, ..
-                        } => work.push(*func),
-                        ir::Inst::GlobalAddr {
-                            global, ..
-                        } => global_work.push(global.0),
-                        _ => {}
-                    }
-                }
-            }
+            func.each_use(&mut work, &mut global_work);
         }
 
         (first, funcs)
@@ -804,6 +801,12 @@ impl ProcState {
         let parked = std::mem::take(&mut self.parked_bodies);
 
         self.body_queue.extend(parked);
+    }
+
+    /// Takes the bodies out of the queue that a drain left there: each was tried and failed.
+    pub(crate) fn take_failed_bodies(&mut self) -> Vec<ProcId> {
+        self.unpark_bodies();
+        std::mem::take(&mut self.body_queue)
     }
 
     /// Undoes `set_proc_target(id, ProcTarget::Func(func))`.

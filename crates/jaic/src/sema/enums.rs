@@ -1,11 +1,11 @@
 //! Enum declarations retain source order while values resolve through the ordinary entity graph.
 use super::err_help;
 use super::lower::Operand;
-use super::scope::{EntityKind, EntityState, Resolved};
+use super::scope::{EntityKind, EntityState, Resolved, ScopeKind};
 use super::{Arc, Compiler, EntityId, Result, ScopeId, Span, Sym, TypeId, Value, ast, err};
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
-use crate::types::{EnumInfo, TypeKind};
+use crate::types::{EnumInfo, LayoutState, TypeKind};
 
 #[derive(Clone, Debug)]
 pub enum Initializer {
@@ -72,7 +72,8 @@ impl Compiler {
         }
 
         self.ty.enum_member_scopes.insert(ty, members_scope);
-        let result = (|| {
+        let mut loose = None;
+        let result: Result<()> = (|| {
             let mut declarations = Vec::new();
 
             self.collect_enum_items(
@@ -100,13 +101,20 @@ impl Compiler {
                 entities.push((name, id));
             }
 
-            self.ty.types.enums[enum_id.0 as usize].members = members.into();
+            loose = self.ty.types.set_enum_members(ty, members.into());
             self.ty.enum_member_entities.insert(enum_id, entities);
-            Ok(ty)
+            Ok(())
         })();
 
         self.ty.enum_member_scopes.remove(&ty);
-        result
+        result?;
+        self.describe_again(ty, lit.span)?;
+
+        if let Some(loose) = loose {
+            self.describe_again(loose, lit.span)?;
+        }
+
+        Ok(ty)
     }
 
     /// The value of a name an enum borrows with `using`: its original member's, once resolved.
@@ -279,6 +287,8 @@ impl Compiler {
                 "name another enum, as in `using Color;`",
             );
         };
+
+        self.reject_missing_only_names(source, &filter)?;
         let strict = self.ty.types.enums[source_id.0 as usize]
             .loose_of
             .map_or(source_id, |t| match self.ty.types.kind(t) {
@@ -382,22 +392,43 @@ impl Compiler {
                     };
 
                     if *flags {
-                        if value == 0 {
+                        // A flag in the sign bit of a signed type is held as a negative number.
+                        let pattern = match self.ty.types.int_info(ty) {
+                            Some((bits, _)) => crate::int_arith::wrap(value, bits, false),
+                            None => value,
+                        };
+
+                        if pattern == 0 {
                             1
-                        } else if value < 0 || value & (value - 1) != 0 {
+                        } else if pattern < 0 || pattern & (pattern - 1) != 0 {
                             return err_help(
                                 Code::EnumValue,
                                 span,
                                 format!(
                                     "the previous flag value {value} is not a single flag, so the next one cannot be assigned automatically"
                                 ),
-                                "give this member an explicit value, such as `= 4`",
+                                "give this member an explicit value, such as `:: 4`",
                             );
                         } else {
-                            value << 1
+                            pattern << 1
                         }
                     } else {
-                        value + 1
+                        let next = value + 1;
+
+                        // Counting on never wraps: the next number has to be one the type holds.
+                        if let Some((bits, signed)) = self.ty.types.int_info(ty)
+                            && signed
+                            && next >= 1i128 << (bits - 1)
+                        {
+                            return Err(self.enum_value_out_of_range(
+                                ty,
+                                next,
+                                (u32::from(bits), signed),
+                                span,
+                            ));
+                        }
+
+                        next
                     }
                 } else {
                     i128::from(*flags)
@@ -424,11 +455,22 @@ impl Compiler {
             }
         };
 
-        if let Some((bits, signed)) = self.ty.types.int_info(ty)
-            && !super::convert::int_constant_fits(value, bits, signed, true)
-        {
-            return Err(self.enum_value_out_of_range(ty, value, (u32::from(bits), signed), at));
-        }
+        // A value written as a bit pattern is the number the type reads it as.
+        let value = match self.ty.types.int_info(ty) {
+            Some((bits, signed)) => {
+                if !super::convert::int_constant_fits(value, bits, signed, true) {
+                    return Err(self.enum_value_out_of_range(
+                        ty,
+                        value,
+                        (u32::from(bits), signed),
+                        at,
+                    ));
+                }
+
+                crate::int_arith::wrap(value, bits, signed)
+            }
+            None => value,
+        };
 
         Ok(Resolved::Const {
             value: Value::Int(value),
@@ -474,5 +516,171 @@ impl Compiler {
                 "could not parse inserted enum members",
             ),
         }
+    }
+}
+
+impl Compiler {
+    /// The type of the variable or struct member declared as `x: enum { ... };` in `scope` or
+    /// around it whose enum has the member `name`: such an enum's values enter the variable's
+    /// scope, or the struct's. `None` when no scope has one, or the nearest one has two.
+    pub(in crate::sema) fn anonymous_enum_with_member(
+        &mut self,
+        scope: ScopeId,
+        name: Sym,
+    ) -> Result<Option<TypeId>> {
+        let mut at = Some(scope);
+
+        while let Some(scope) = at {
+            let mut found = Vec::new();
+            let variables = self.ns.anonymous_enum_variables.get(&scope);
+
+            for id in variables.cloned().unwrap_or_default() {
+                let Some(ty) = self.anonymous_enum_variable(id)? else {
+                    continue;
+                };
+
+                if self.type_has_member(ty, name)? && !found.contains(&ty) {
+                    found.push(ty);
+                }
+            }
+
+            if let ScopeKind::Struct(owner) = self.scope(scope).kind {
+                let mut members = Vec::new();
+
+                self.anonymous_member_enums(owner, &mut members)?;
+
+                for ty in members {
+                    if self.type_has_member(ty, name)? && !found.contains(&ty) {
+                        found.push(ty);
+                    }
+                }
+            }
+
+            if !found.is_empty() {
+                return Ok(match found[..] {
+                    [ty] => Some(ty),
+                    _ => None,
+                });
+            }
+
+            at = self.scope(scope).parent;
+        }
+
+        Ok(None)
+    }
+
+    /// Adds the enums of no name that members of the struct `ty` have, its anonymous `struct`
+    /// and `union` members included.
+    fn anonymous_member_enums(&mut self, ty: TypeId, out: &mut Vec<TypeId>) -> Result<()> {
+        let Some(s) = self.ty.types.as_struct(ty) else {
+            return Ok(());
+        };
+        let fields: Vec<(Option<Sym>, TypeId, bool)> =
+            if let Some(members) = self.struct_members(s)? {
+                members
+                    .fields
+                    .iter()
+                    .map(|f| (f.name, f.ty, f.using))
+                    .collect()
+            } else if self.ty.types.struct_info(s).layout == LayoutState::Done {
+                let fields = &self.ty.types.struct_info(s).fields;
+
+                fields.iter().map(|f| (f.name, f.ty, f.using)).collect()
+            } else {
+                // The members are being collected: those declared so far.
+                let Some(scope) = self.ty.struct_asts.get(&s).map(|src| src.scope) else {
+                    return Ok(());
+                };
+                let declared: Vec<_> = self
+                    .ty
+                    .field_declarations
+                    .get(&scope)
+                    .into_iter()
+                    .flat_map(|fields| fields.values())
+                    .filter(|decl| {
+                        matches!(
+                            decl.ty.as_ref().map(|t| &t.kind),
+                            Some(ast::ExprKind::Enum(_))
+                        )
+                    })
+                    .cloned()
+                    .collect();
+                let mut fields = Vec::new();
+
+                for decl in declared {
+                    fields.push((None, self.resolve_field_decl_type(scope, &decl)?, false));
+                }
+
+                fields
+            };
+
+        for (name, field, using) in fields {
+            if self.is_anonymous_enum(field) {
+                out.push(field);
+            } else if using
+                && name.is_none()
+                && self
+                    .ty
+                    .types
+                    .as_struct(field)
+                    .is_some_and(|s| self.ty.types.struct_info(s).name.as_str() == "anonymous")
+            {
+                self.anonymous_member_enums(field, out)?;
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Remember `id`, bound in `scope`, if it may be a variable with an enum of no name.
+    pub(in crate::sema) fn note_anonymous_enum_variable(&mut self, scope: ScopeId, id: EntityId) {
+        let may_be = match &self.entity(id).kind {
+            EntityKind::Local {
+                ty, ..
+            } => self.is_anonymous_enum(*ty),
+            EntityKind::Decl {
+                decl, ..
+            } => {
+                decl.kind != ast::DeclKind::Const
+                    && matches!(
+                        decl.ty.as_ref().map(|t| &t.kind),
+                        Some(ast::ExprKind::Enum(_))
+                    )
+            }
+            _ => false,
+        };
+
+        if may_be {
+            self.ns
+                .anonymous_enum_variables
+                .entry(scope)
+                .or_default()
+                .push(id);
+        }
+    }
+
+    fn is_anonymous_enum(&self, ty: TypeId) -> bool {
+        matches!(*self.ty.types.kind(ty), TypeKind::Enum(e)
+            if self.ty.types.enum_info(e).name.as_str() == "enum")
+    }
+
+    /// The type of the entity `id` when it is a variable with an enum of no name.
+    fn anonymous_enum_variable(&mut self, id: EntityId) -> Result<Option<TypeId>> {
+        let ty = match &self.entity(id).kind {
+            EntityKind::Local {
+                ty, ..
+            } => *ty,
+            EntityKind::Decl {
+                ..
+            } => match self.resolve_entity(id)? {
+                Resolved::Global {
+                    ty, ..
+                } => ty,
+                _ => return Ok(None),
+            },
+            _ => return Ok(None),
+        };
+
+        Ok(self.is_anonymous_enum(ty).then_some(ty))
     }
 }

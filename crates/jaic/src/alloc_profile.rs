@@ -150,7 +150,7 @@ fn stack_now() -> ([usize; DEPTH], usize) {
 
     // Without frame pointers the register holds anything, so a value is read only when it lies
     // on this thread's stack, above the one before.
-    while n < DEPTH && fp % 8 == 0 && fp >= low && fp.saturating_add(16) <= high {
+    while n < DEPTH && fp.is_multiple_of(8) && fp >= low && fp.saturating_add(16) <= high {
         // SAFETY: `fp` and the 16 bytes after it are on this thread's stack, which is mapped.
         let (next, ret) = unsafe { (*(fp as *const usize), *((fp + 8) as *const usize)) };
 

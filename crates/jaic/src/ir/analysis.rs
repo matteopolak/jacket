@@ -118,6 +118,16 @@ pub fn inst_vals(inst: &Inst, def: &mut impl FnMut(Val), use_: &mut impl FnMut(V
             use_(*dst);
             use_(*src);
         }
+        Inst::Vector {
+            dst,
+            a,
+            b,
+            ..
+        } => {
+            use_(*dst);
+            use_(*a);
+            use_(*b);
+        }
         Inst::Zero {
             dst, ..
         } => use_(*dst),
@@ -133,6 +143,7 @@ pub fn inst_vals(inst: &Inst, def: &mut impl FnMut(Val), use_: &mut impl FnMut(V
             call.args.iter().copied().for_each(&mut *use_);
             call.results.iter().copied().for_each(def);
         }
+        Inst::Asm(asm) => asm.args.iter().copied().for_each(use_),
         Inst::Loc {
             ..
         } => {}
@@ -241,6 +252,16 @@ pub fn inst_vals_mut(inst: &mut Inst, f: &mut impl FnMut(&mut Val)) {
             f(dst);
             f(src);
         }
+        Inst::Vector {
+            dst,
+            a,
+            b,
+            ..
+        } => {
+            f(dst);
+            f(a);
+            f(b);
+        }
         Inst::Zero {
             dst, ..
         } => f(dst),
@@ -256,6 +277,7 @@ pub fn inst_vals_mut(inst: &mut Inst, f: &mut impl FnMut(&mut Val)) {
             call.args.iter_mut().for_each(&mut *f);
             call.results.iter_mut().for_each(f);
         }
+        Inst::Asm(asm) => asm.args.iter_mut().for_each(f),
         Inst::Loc {
             ..
         } => {}

@@ -1,6 +1,6 @@
 //! Suggestions that wrap an expression in what converts it: `cast(T)`, `.*`, `*` or `!= 0`.
 //! One helper builds the edit, so every conversion error (an assignment, an argument, an
-//! operand, an explicit cast) rewrites the code the same way. See docs/maintainers/compiler/diagnostics.md.
+//! operand, an explicit cast) rewrites the code the same way. See `crates/jaic-syntax/src/diagnostics.rs`.
 use super::super::TypeState;
 use crate::ast::Expr;
 use crate::sema::{Compiler, Diagnostic, Span, TypeId};
@@ -245,6 +245,13 @@ impl TypeState {
                 format!("convert with `cast({to_name})` if every value fits"),
                 cast(),
             ),
+            (TypeKind::Int { .. }, TypeKind::Float { .. }) => {
+                (format!("convert with `cast({to_name})`"), cast())
+            }
+            (TypeKind::Float { .. }, TypeKind::Float { .. }) => (
+                format!("convert with `cast({to_name})`, which rounds to the nearest `{to_name}`"),
+                cast(),
+            ),
             (TypeKind::Int { .. } | TypeKind::Float { .. }, TypeKind::String) => (
                 "to turn a number into text, format it: `tprint(\"%\", value)` (from Basic)".into(),
                 None,
@@ -255,6 +262,10 @@ impl TypeState {
             ),
             (TypeKind::Int { .. }, TypeKind::Bool) => (
                 "compare instead: `value != 0`".into(),
+                Some(Wrap::NotZero),
+            ),
+            (TypeKind::Enum(e), TypeKind::Bool) if self.types.enums[e.0 as usize].is_flags => (
+                "compare to ask whether any flag is set: `value != 0`".into(),
                 Some(Wrap::NotZero),
             ),
             (TypeKind::Int { .. }, TypeKind::Enum(_))

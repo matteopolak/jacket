@@ -2,7 +2,14 @@
 use crate::diagnostics::Code;
 use crate::ir::{Conv, Sig, Ty};
 use crate::sema::{Compiler, Result, Span, TypeId, err, ir};
+use crate::target::{TargetCpu, TargetOs};
 use crate::types::{ArrayKind, TypeKind};
+
+/// The result registers a procedure's results have not taken yet (`Compiler::result_registers`).
+pub struct ResultRegisters {
+    integers: u8,
+    floats: u8,
+}
 
 impl Compiler {
     /// Lowered IR signature for a procedure type.
@@ -14,15 +21,20 @@ impl Compiler {
                 format!("{} is not a procedure type", self.ty.types.name(ty)),
             );
         };
-        let mut params = Vec::new();
+        let count = p.params.len() + usize::from(!p.no_context);
+        let mut params = Vec::with_capacity(count);
 
         if !p.no_context {
             params.push(Ty::Ptr);
         }
 
         let mut c_abi = ir::CAbi::default();
+
+        c_abi.params.reserve_exact(count);
+        c_abi.extend.reserve_exact(count);
+
         // Targets whose C ABI has the caller widen a narrow integer argument need to know how.
-        let extends = p.c_call && self.options.cpu.caller_extends_integers();
+        let extends = p.c_call && self.options.cpu.caller_extends_integers(self.options.os());
 
         if !p.no_context {
             c_abi.params.push(None);
@@ -49,14 +61,13 @@ impl Compiler {
         }
 
         let returns = self.ir_returns(&p.returns);
+        let mut free = self.result_registers();
 
         for (i, &t) in p.returns.iter().enumerate() {
-            // A `void` result takes no register or slot; a memory-class one is written through
-            // an out-pointer parameter.
-            if t != TypeId::VOID && self.ir_ty(t).is_none() {
+            if self.result_in_memory(&mut free, t) {
                 params.push(Ty::Ptr);
 
-                if p.c_call && i == 0 {
+                if p.c_call && i == 0 && self.is_memory_type(t) {
                     c_abi.ret = Some(self.agg_layout(t, span)?);
                     // MSVC returns a member function's struct through a pointer after `this`,
                     // whatever its size.
@@ -112,20 +123,71 @@ impl Compiler {
         }
     }
 
-    /// The register classes of the results `returns` of a procedure: a `void` result takes no
-    /// register, and a memory-class one is written through an out-pointer instead.
+    /// The register classes of the results `returns` of a procedure: those not written through
+    /// memory ([`Self::result_in_memory`]), less any `void` one, which takes no register.
     pub fn ir_returns(&self, returns: &[TypeId]) -> Vec<Ty> {
+        let mut free = self.result_registers();
+
         returns
             .iter()
-            .filter(|&&t| t != TypeId::VOID)
+            .filter(|&&t| !self.result_in_memory(&mut free, t))
             .filter_map(|&t| self.ir_ty(t))
             .collect()
+    }
+
+    /// The result registers that all native backends agree on, none taken yet: what
+    /// [`Self::result_in_memory`] hands out to a procedure's results in order.
+    ///
+    /// ```ignore
+    /// let mut free = self.result_registers();
+    ///
+    /// for &t in returns {
+    ///     if self.result_in_memory(&mut free, t) {
+    ///         // Pass an out-pointer.
+    ///     }
+    /// }
+    /// ```
+    ///
+    /// Past them, LLVM and the `direct` backend each place results differently, so
+    /// code from one could not call a procedure from another (a hot-loaded library, a thunk of
+    /// the interpreter). All of them return two integers or pointers and two floats in the same
+    /// registers.
+    pub fn result_registers(&self) -> ResultRegisters {
+        let windows_x64 =
+            self.options.os() == TargetOs::Windows && self.options.cpu() == TargetCpu::X64;
+
+        ResultRegisters {
+            integers: 2,
+            floats: if windows_x64 {
+                1
+            } else {
+                2
+            },
+        }
+    }
+
+    /// Whether the next result, of type `t`, is written through an out-pointer parameter: every
+    /// aggregate, and every scalar once `free` has no register of its class left.
+    pub fn result_in_memory(&self, free: &mut ResultRegisters, t: TypeId) -> bool {
+        let left = match self.ir_ty(t) {
+            Some(Ty::F32 | Ty::F64) => &mut free.floats,
+            Some(_) => &mut free.integers,
+            None => return t != TypeId::VOID,
+        };
+
+        if *left == 0 {
+            return true;
+        }
+
+        *left -= 1;
+        false
     }
 
     /// Flattened scalar layout of an aggregate for C ABI classification.
     pub fn agg_layout(&mut self, ty: TypeId, span: Span) -> Result<ir::AggLayout> {
         let size = self.size_of(ty, span)?;
         let align = self.align_of(ty, span)?;
+        let member_align = self.member_align(ty, align);
         let mut fields = Vec::new();
 
         self.flatten_fields(ty, 0, &mut fields, span)?;
@@ -143,8 +205,21 @@ impl Compiler {
         Ok(ir::AggLayout {
             size,
             align,
+            member_align,
             fields,
         })
+    }
+
+    /// The largest alignment of the members of `ty`, or `align` when it is not a struct.
+    fn member_align(&self, ty: TypeId, align: u64) -> u64 {
+        match self.ty.types.kind(self.ty.types.repr(ty)) {
+            &TypeKind::Struct(s) if self.ty.types.wide_int(ty).is_none() => {
+                let fields = &self.ty.types.struct_info(s).fields;
+
+                fields.iter().map(|f| f.align).max().unwrap_or(1)
+            }
+            _ => align,
+        }
     }
 
     fn flatten_fields(

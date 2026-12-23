@@ -46,6 +46,8 @@ pub struct SourceState {
     /// library's internal modules.
     pub(crate) generated: HashSet<FileId>,
     pub(in crate::sema) file_by_path: HashMap<(PathBuf, ModuleId), modules::FileLoadState>,
+    /// The canonical folders that hold the library's files (`Compiler::library_roots`).
+    pub(in crate::sema) library_roots: std::sync::OnceLock<Vec<PathBuf>>,
     /// Whether each source file is the stdlib's, for trap reports (a `#run` can trap often).
     pub(in crate::sema) library_files: RefCell<HashMap<u32, bool>>,
     /// Where the string literals of each source file are, as byte ranges, with the text they were
@@ -124,6 +126,7 @@ impl SourceState {
             origins: HashMap::default(),
             generated: HashSet::default(),
             file_by_path: HashMap::default(),
+            library_roots: std::sync::OnceLock::new(),
             library_files: RefCell::default(),
             string_ranges: RefCell::default(),
             reported_files: RefCell::default(),

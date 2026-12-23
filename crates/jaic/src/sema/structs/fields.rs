@@ -4,9 +4,12 @@ use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
 use crate::sema::TypeState;
 use crate::sema::err_help;
+use crate::sema::exported_variables::reject_export;
 use crate::sema::lower::Operand;
+use crate::sema::opened_enums::body_constants;
 use crate::sema::scope::{EntityKind, Resolved, ScopeKind, UsingEntry};
 use crate::sema::{Arc, Compiler, Result, ScopeId, Span, Sym, TypeId, Value, ast, err};
+use crate::types::TypeKind;
 
 impl Compiler {
     pub(super) fn collect_fields(
@@ -72,25 +75,14 @@ impl Compiler {
                     // Constants the inserted text declares are members like any written in the
                     // body, visible to the fields that follow and to the struct's users.
                     for stmt in &inserted {
-                        if let ast::StmtKind::Decl(decl) = &stmt.kind
-                            && decl.kind == ast::DeclKind::Const
-                        {
-                            for (index, n) in decl.names.iter().enumerate() {
-                                self.add_entity(
-                                    scope,
-                                    n.name,
-                                    n.span,
-                                    EntityKind::Decl {
-                                        decl: decl.clone(),
-                                        index,
-                                    },
-                                    true,
-                                );
-                            }
+                        for decl in body_constants(stmt)? {
+                            self.add_struct_constant(scope, &decl);
                         }
                     }
 
-                    self.collect_fields(scope, &inserted, out)?;
+                    self.within_code_insert(value.span, |c| {
+                        c.collect_fields(scope, &inserted, out)
+                    })?;
                 }
                 ast::StmtKind::Place(e) => {
                     let Some(path) = member_path(e) else {
@@ -140,6 +132,10 @@ impl Compiler {
                             align: None,
                             filter: None,
                         }));
+                    }
+                    // Its members are constants of the struct already.
+                    E::Enum(_) => {
+                        body_constants(stmt)?;
                     }
                     _ => {
                         return err_help(
@@ -193,6 +189,18 @@ impl Compiler {
                     // `using Other_Struct;` imports another struct's fields.
                     let t = self.eval_type(scope, value)?;
 
+                    self.ty.check_using_target(t, value.span)?;
+
+                    // `using Some_Enum;` makes its members visible inside the struct.
+                    if matches!(self.ty.types.kind(t), TypeKind::Enum(_)) {
+                        let entry =
+                            self.filter_using_entry(scope, UsingEntry::Type(t), filter, stmt.span)?;
+
+                        self.push_using(scope, entry);
+
+                        continue;
+                    }
+
                     out.push(FieldItem::Field(FieldDecl {
                         name: None,
                         ty: t,
@@ -205,6 +213,44 @@ impl Compiler {
                         align: None,
                         filter: Some(filter.clone()),
                     }));
+                }
+                ast::StmtKind::StaticSwitch(boxed) => {
+                    let crate::ast::SwitchStmt {
+                        value,
+                        cases,
+                        ..
+                    } = &**boxed;
+                    let taken: Vec<ast::Stmt> = self
+                        .static_switch_cases(scope, value, cases)?
+                        .iter()
+                        .flat_map(|case| case.body.iter().cloned())
+                        .collect();
+
+                    self.collect_fields(scope, &taken, out)?;
+                }
+                ast::StmtKind::Block(_)
+                | ast::StmtKind::If {
+                    ..
+                }
+                | ast::StmtKind::Switch(_)
+                | ast::StmtKind::While(_)
+                | ast::StmtKind::For(_)
+                | ast::StmtKind::Break(_)
+                | ast::StmtKind::Continue(_)
+                | ast::StmtKind::Remove(_)
+                | ast::StmtKind::Return {
+                    ..
+                }
+                | ast::StmtKind::Defer {
+                    ..
+                }
+                | ast::StmtKind::PushContext(_) => {
+                    return err_help(
+                        Code::StructUnexpectedStatementBody,
+                        stmt.span,
+                        "a statement cannot stand in a struct body",
+                        "move it into a procedure; `#if` chooses members at compile time",
+                    );
                 }
                 _ => {}
             }
@@ -293,6 +339,8 @@ impl Compiler {
             );
         }
 
+        reject_export(decl, "a struct member")?;
+
         let ty = self.resolve_field_decl_type(scope, decl)?;
         let filter = self.field_using_filter(scope, decl, ty)?;
         let align = match &decl.align() {
@@ -330,6 +378,11 @@ impl Compiler {
         self.expand_all()?;
         let mut extra = self.base_context_members()?;
 
+        // Code run by either may have asked for the type and made it.
+        if let Some(t) = self.ty.context_type {
+            return Ok(t);
+        }
+
         let mut added = self.ns.add_contexts.clone();
 
         added.sort_by_cached_key(|(decl, home)| self.context_member_key(decl, *home));
@@ -341,7 +394,7 @@ impl Compiler {
             body: Vec::new(),
             flags: ast::StructFlags::default(),
             tag: None,
-            modify: None,
+            modify: Vec::new(),
             notes: Vec::new(),
             // Declared nowhere: whichever use asked first must not be what the type is keyed by.
             span: Span::NONE,
@@ -389,7 +442,7 @@ impl Compiler {
             let statements = match &*body {
                 ast::CodeBody::Block(block) => block.stmts.as_slice(),
                 ast::CodeBody::Stmt(stmt) => std::slice::from_ref(stmt),
-                ast::CodeBody::Expr(_) => &[],
+                ast::CodeBody::Expr(_) | ast::CodeBody::Null(_) => &[],
             };
 
             for stmt in statements {
@@ -462,14 +515,12 @@ impl Compiler {
             .path
             .as_deref()
             .and_then(std::path::Path::parent)
-            .map(|d| self.src.canon(d))
-            .unwrap_or_default();
+            .map_or_default(|d| self.src.canon(d));
         let file = self
             .src
             .sources
             .try_get(decl.span.file)
-            .map(|f| crate::sema::unit_cache::relative_to(&dir, &f.path.to_path()))
-            .unwrap_or_default();
+            .map_or_default(|f| crate::sema::unit_cache::relative_to(&dir, &f.path.to_path()));
 
         (name.to_string(), module.name.clone(), file, decl.span.start)
     }
@@ -565,6 +616,24 @@ impl Compiler {
                     t.into_message(),
                 ))
             })
+    }
+}
+
+impl Compiler {
+    /// Makes the names of `decl` constants of the struct whose body is `scope`.
+    pub(super) fn add_struct_constant(&mut self, scope: ScopeId, decl: &Arc<ast::Decl>) {
+        for (index, name) in decl.names.iter().enumerate() {
+            self.add_entity(
+                scope,
+                name.name,
+                name.span,
+                EntityKind::Decl {
+                    decl: decl.clone(),
+                    index,
+                },
+                true,
+            );
+        }
     }
 }
 

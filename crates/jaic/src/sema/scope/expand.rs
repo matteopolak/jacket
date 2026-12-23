@@ -1,13 +1,14 @@
 //! Expanding pending declarations and plain static ifs.
 use super::model::{EntityKind, EntityState, PendingState, ScopeId};
 use crate::diagnostics::Code;
+use crate::ide::Directive;
 use crate::sema::Epochs;
 use crate::sema::namespaces::Expanding;
-use crate::sema::{Compiler, Result, ast};
+use crate::sema::{Compiler, HashSet, ModuleId, Result, ast};
 
 /// A procedure-valued declaration can join an overload set.
 /// A constant that can join an overload set: a procedure, or an alias of one (`print :: f;`).
-pub(in crate::sema) fn may_overload(decl: &ast::Decl) -> bool {
+pub(crate) fn may_overload(decl: &ast::Decl) -> bool {
     decl_is_proc(decl) || is_alias_decl(decl)
 }
 
@@ -29,11 +30,7 @@ pub(super) fn is_alias_decl(decl: &ast::Decl) -> bool {
 }
 
 pub(super) fn decl_is_proc(decl: &ast::Decl) -> bool {
-    decl.kind == ast::DeclKind::Const
-        && matches!(
-            decl.value.get().map(|v| &v.kind),
-            Some(ast::ExprKind::Proc(_) | ast::ExprKind::Lambda { .. })
-        )
+    decl.kind == ast::DeclKind::Const && decl.value.is_procedure()
 }
 
 /// A condition made of names, literals and operators only.
@@ -126,7 +123,7 @@ impl Compiler {
 
         if !ran
             && in_progress
-            && e.message.starts_with("circular dependency while resolving")
+            && e.code == Code::CircularDependency
             && self
                 .ns
                 .entities
@@ -193,7 +190,7 @@ impl Compiler {
 
         if i != done {
             self.scope_mut(scope).pending_done = i;
-            self.namespace_changed(scope);
+            self.pending_caught_up(scope);
         }
 
         while i < self.scope(scope).pending.len() {
@@ -238,9 +235,19 @@ impl Compiler {
                 let budget_traps = self.ct.interp.budget_traps;
                 let in_progress = self.epochs.in_progress_misses;
                 let order = self.scope(scope).pending[i].order;
+                let nesting = self.scope(scope).pending[i].code_insert_depth;
+                let item = Directive::Item(scope, i as u32);
+                let outer_nesting = std::mem::replace(&mut self.code_insert_depth, nesting);
+
+                self.epochs.expanding.push(self.scope(scope).module);
                 let result = self.expanding(order, scope, file_scope, |c| {
-                    c.expand_pending_item(scope, file_scope, &stmt, exported)
+                    c.ide_in_directive(item, |c| {
+                        c.expand_pending_item(scope, file_scope, &stmt, exported)
+                    })
                 });
+
+                self.epochs.expanding.pop();
+                self.code_insert_depth = outer_nesting;
                 // Retry only unresolved semantic work. A generator that executed
                 // and failed is terminal, even while its enclosing body is lowering.
                 // Compile-time code that spent its whole budget fails the same way every time.
@@ -264,6 +271,8 @@ impl Compiler {
                         ItemWait::Declaration => {
                             item.stalled_at = Some(stalled);
                             item.stalled_misses = stalled_misses;
+                            // What a lookup of a name it would declare reports (`waiting_on`).
+                            item.blocked = result.err();
                         }
                         // A constant still being resolved is part of the lookup that brought us
                         // here: the item is tried again once it is done.
@@ -347,8 +356,11 @@ impl Compiler {
 
             self.scope_mut(scope).pending[i].state = PendingState::Expanding;
             let order = self.scope(scope).pending[i].order;
+            let item = Directive::Item(scope, i as u32);
             let result = self.expanding(order, scope, file_scope, |c| {
-                c.expand_pending_item(scope, file_scope, &stmt, exported)
+                c.ide_in_directive(item, |c| {
+                    c.expand_pending_item(scope, file_scope, &stmt, exported)
+                })
             });
 
             self.scope_mut(scope).pending[i].state = if result.is_ok() {
@@ -401,7 +413,9 @@ impl Compiler {
             // The condition must resolve from what is already declared; if it needs a name that
             // another pending item declares, the item waits for the ordinary lazy expansion.
             let saved = std::mem::replace(&mut self.epochs.lookup_without_expansion, true);
-            let branch = self.select_plain_branch(scope, file_scope, &stmt);
+            let item = Directive::Item(scope, i as u32);
+            let branch =
+                self.ide_in_directive(item, |c| c.select_plain_branch(scope, file_scope, &stmt));
             let ready = branch.is_some();
 
             self.epochs.lookup_without_expansion = saved;
@@ -420,7 +434,7 @@ impl Compiler {
                 let order = self.scope(scope).pending[i].order;
 
                 self.expanding(order, scope, file_scope, |c| {
-                    c.declare_stmts(scope, file_scope, &branch, vis)
+                    c.ide_in_directive(item, |c| c.declare_stmts(scope, file_scope, &branch, vis))
                 })
                 .map(|_| ())
             } else {
@@ -518,6 +532,67 @@ impl Compiler {
     }
 }
 
+/// Does `stmt` bring in what the `Context` type may be made of: an `#add_context`, or a file or
+/// module that can hold one?
+fn brings_context_members(stmt: &ast::Stmt) -> bool {
+    let any = |stmts: &[ast::Stmt]| stmts.iter().any(brings_context_members);
+
+    match &stmt.kind {
+        ast::StmtKind::AddContext(_)
+        | ast::StmtKind::Load {
+            ..
+        }
+        | ast::StmtKind::Import(_) => true,
+        ast::StmtKind::StaticIf(boxed) => any(&boxed.then_branch) || any(&boxed.else_branch),
+        ast::StmtKind::StaticSwitch(boxed) => boxed.cases.iter().any(|case| any(&case.body)),
+        _ => false,
+    }
+}
+
+impl Compiler {
+    /// Whether an expansion of every scope that is itself part of expanding an item (that item's
+    /// compile-time code wants the `Context` type) is to leave `scope`'s items for later: a
+    /// module it imports, directly or not, is still expanding its own, so they may name what is
+    /// not declared yet. They run when a name of `scope` is looked up, or in the pass that
+    /// called this one. Items are left alone only if the `Context` cannot depend on them.
+    pub(in crate::sema) fn waits_for_expansion(&self, scope: ScopeId) -> bool {
+        if self.epochs.expanding.is_empty() {
+            return false;
+        }
+
+        let s = self.scope(scope);
+        let unfinished = &s.pending[s.pending_done..];
+
+        // Nothing to leave for later, or what the `Context` may be made of.
+        if unfinished.is_empty()
+            || unfinished
+                .iter()
+                .any(|item| item.state != PendingState::Done && brings_context_members(&item.stmt))
+        {
+            return false;
+        }
+
+        // The scope's own module counts: what a module's `#insert` declares is as missing from
+        // the items of its other file scopes.
+        let mut seen: HashSet<ModuleId> = HashSet::default();
+        let mut queue = vec![s.module];
+
+        while let Some(module) = queue.pop() {
+            if self.epochs.expanding.contains(&module) {
+                return true;
+            }
+
+            for &imported in &self.ns.modules[module.0 as usize].imported {
+                if seen.insert(imported) {
+                    queue.push(imported);
+                }
+            }
+        }
+
+        false
+    }
+}
+
 /// Does a conditional item declare `name` in either branch?
 fn declares_name(stmt: &ast::Stmt, name: crate::sema::Sym) -> bool {
     match &stmt.kind {
@@ -572,12 +647,14 @@ impl Compiler {
                 (item.state == PendingState::Waiting && declares_name(&item.stmt, name))
                     .then_some(item.blocked.as_ref())
                     .flatten()
+                    .filter(|e| e.code == Code::CircularDependency)
             });
             let Some(blocked) = blocked else {
                 continue;
             };
             let mut error = blocked.clone();
 
+            error.code = Code::CircularDependency;
             error.message = format!(
                 "circular dependency while resolving `{name}`: it is declared under an `#if` whose condition needs a constant that is still being computed ({})",
                 blocked.message
@@ -588,6 +665,27 @@ impl Compiler {
         }
 
         None
+    }
+}
+
+impl Compiler {
+    /// Why an item that would declare `name` in a scope around `scope` has not expanded yet:
+    /// the failure it waits to get past.
+    pub(in crate::sema) fn waiting_on(
+        &self,
+        scope: ScopeId,
+        name: crate::sema::Sym,
+    ) -> Option<&crate::diagnostics::Diagnostic> {
+        std::iter::successors(Some(scope), |&sid| self.scope(sid).parent).find_map(|sid| {
+            let s = self.scope(sid);
+
+            s.pending[s.pending_done..]
+                .iter()
+                .filter(|item| {
+                    item.state == PendingState::Waiting && declares_name(&item.stmt, name)
+                })
+                .find_map(|item| item.blocked.as_deref())
+        })
     }
 }
 

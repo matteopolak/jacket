@@ -4,11 +4,66 @@ use crate::diagnostics::Code;
 use crate::ide::Recorder;
 use crate::ide::StmtRecovery;
 use crate::ir::Ty;
+use crate::sema::block_names::DeclaredBy;
+use crate::sema::convert::Facts;
 use crate::sema::lower::{DeferAction, DeferEntry, FnCtx, Operand};
+use crate::sema::opened_enums::{body_constants, unnamed_enum_name};
 use crate::sema::scope::{EntityKind, ScopeKind};
-use crate::sema::{Arc, Compiler, Diagnostic, Result, ScopeId, Span, ast, err, scope};
+use crate::sema::{Arc, Compiler, Diagnostic, Result, ScopeId, Span, ast, err, err_help, scope};
 
 impl Compiler {
+    /// Rejects `a = b = c`, which only an assignment with a value would allow, and suggests the
+    /// list that means it: `a, b = c`.
+    fn reject_chained_assign(
+        &self,
+        op: ast::AssignOp,
+        lhs: &[ast::Expr],
+        rhs: &[ast::Expr],
+        span: Span,
+    ) -> Result<()> {
+        let (ast::AssignOp::Assign, [first]) = (op, rhs) else {
+            return Ok(());
+        };
+        let links: Vec<_> =
+            std::iter::successors(chain_link(first), |(_, next)| chain_link(next)).collect();
+        let Some(&(_, value)) = links.last() else {
+            return Ok(());
+        };
+
+        // A compound assignment ends the chain: it changes one variable, which no list says.
+        if matches!(value.kind, E::Assign { .. }) {
+            return Ok(());
+        }
+
+        let targets: Vec<&str> = lhs
+            .iter()
+            .chain(links.iter().map(|(target, _)| *target))
+            .map(|e| self.src.sources.snippet(e.span))
+            .collect();
+        let list = format!(
+            "{} = {}",
+            targets.join(", "),
+            self.src.sources.snippet(value.span)
+        );
+        let whole = Span {
+            end: first.span.end,
+            ..span
+        };
+
+        Err(Box::new(
+            Diagnostic::new(
+                Code::AssignNoValue,
+                first.span,
+                "an assignment has no value",
+            )
+            .with_replacement(
+                format!("to give them all the same value, write `{list};`"),
+                whole,
+                list,
+            ),
+        ))
+    }
+
     /// Check statements in `scope` (no new scope is opened).
     pub fn check_block_stmts(
         &mut self,
@@ -36,12 +91,7 @@ impl Compiler {
         let mut failed = None;
 
         for stmt in stmts {
-            if let S::Decl(decl) = &stmt.kind
-                && decl.kind == ast::DeclKind::Const
-                && !decl.backtick
-                && f.hoisted_consts.insert((scope, decl.id))
-                && let Err(error) = self.declare_local_consts(scope, scope, decl)
-            {
+            if let Err(error) = self.hoist_constants(f, scope, stmt) {
                 self.check_block_error_ide(f, &mut failed, error)?;
             }
         }
@@ -51,6 +101,25 @@ impl Compiler {
         }
 
         failed.map_or(Ok(()), Err)
+    }
+
+    /// Declares the constants of `stmt`, a statement of the block with the scope `scope`, once.
+    fn hoist_constants(&mut self, f: &mut FnCtx, scope: ScopeId, stmt: &ast::Stmt) -> Result<()> {
+        let first = match &stmt.kind {
+            S::Decl(decl) => !decl.backtick && f.hoisted_consts.insert((scope, decl.id)),
+            S::Expr(value) if matches!(value.kind, E::Enum(_)) => {
+                self.scope_names(scope, unnamed_enum_name(value)).is_none()
+            }
+            _ => false,
+        };
+
+        if first {
+            for decl in body_constants(stmt)? {
+                self.declare_local_consts(scope, scope, &decl)?;
+            }
+        }
+
+        Ok(())
     }
 
     /// Keep checking independent statements for editor facts, but return a real error
@@ -199,7 +268,12 @@ impl Compiler {
     /// A statement of a block. A sketch goes on past a statement it cannot check, for the
     /// facts of the rest.
     fn check_block_stmt(&mut self, f: &mut FnCtx, scope: ScopeId, stmt: &ast::Stmt) -> Result<()> {
-        match self.check_stmt(f, scope, stmt) {
+        let outer = self.pr.stmt_span.replace(stmt.span);
+        let result = self.check_stmt(f, scope, stmt);
+
+        self.pr.stmt_span = outer;
+
+        match result {
             Err(_) if self.ed.sketching() => {
                 self.sketch_reopen(f);
                 self.sketch_salvage(f, scope, stmt);
@@ -277,64 +351,55 @@ impl Compiler {
         f: &mut FnCtx,
         scope: ScopeId,
         context: &ast::Expr,
-        bare: bool,
         span: Span,
     ) -> Result<crate::ir::Val> {
         let ctx_ty = self.context_type(span)?;
-        let op = if matches!(context.kind, E::Context) && f.context_binding().is_none() {
+        let size = self.size_of(ctx_ty, span)?;
+        let align = self.align_of(ctx_ty, span)?;
+
+        if matches!(context.kind, E::Context) && f.context_binding().is_none() {
             // `push_context { }` in #c_call code: a fresh default context.
-            let size = self.size_of(ctx_ty, span)?;
-            let align = self.align_of(ctx_ty, span)?;
             let addr = f.b.alloca(size, align);
 
             self.init_default(f, ctx_ty, addr, span)?;
-            Operand::Place {
-                ty: ctx_ty,
-                addr,
-            }
-        } else if bare {
-            // No context named: push a copy of the current one, so what the block changes
-            // stays inside it.
-            let current = self.check_expr(f, scope, context, None)?;
-            let size = self.size_of(ctx_ty, span)?;
-            let align = self.align_of(ctx_ty, span)?;
-            let addr = f.b.alloca(size, align);
-            let (_, from) = self.address_of(f, current, span)?;
 
-            f.b.copy(addr, from, size);
-            f.lifetime_store(addr, from, ctx_ty, span);
-            Operand::Place {
-                ty: ctx_ty,
-                addr,
-            }
-        } else {
-            self.check_expr(f, scope, context, None)?
-        };
-        let op = match op.ty() {
-            t if t == ctx_ty => op,
-            t if self.ty.types.pointee(t) == Some(ctx_ty) => {
-                let (_, p) = self.rvalue(f, op, span)?;
+            return Ok(addr);
+        }
 
-                Operand::Place {
-                    ty: ctx_ty,
-                    addr: p,
-                }
+        // `push_context .{value = 1} { }`: a literal with no type is a `Context`.
+        let expected = matches!(
+            context.kind,
+            E::StructLit {
+                ty: None,
+                ..
             }
-            t => {
-                return crate::sema::err_help(
-                    Code::PushContext,
-                    context.span,
-                    format!(
-                        "push_context needs a Context, found {}",
-                        self.ty.types.name(t)
-                    ),
-                    "pass a `Context` value or a pointer to one, such as a modified copy of `context`",
-                );
-            }
-        };
-        let (_, addr) = self.address_of(f, op, span)?;
+        )
+        .then_some(ctx_ty);
+        let op = self.check_expr(f, scope, context, expected)?;
 
-        Ok(addr)
+        match op.ty() {
+            // A context given by value is copied, so what the block changes stays inside it.
+            // With none named, the copy is of the current one.
+            t if t == ctx_ty => {
+                let addr = f.b.alloca(size, align);
+                let (_, from) = self.address_of(f, op, span)?;
+
+                f.b.copy(addr, from, size);
+                f.lifetime_store(addr, from, ctx_ty, span);
+                Ok(addr)
+            }
+            // A pointer names the context to use.
+            t if self.ty.types.pointee(t) == Some(ctx_ty) => Ok(self.rvalue(f, op, span)?.1),
+            t => crate::sema::err_help(
+                Code::PushContext,
+                context.span,
+                format!(
+                    "push_context needs a Context, found {}",
+                    self.ty.types.name(t)
+                ),
+                "pass a `Context` value or a pointer to one, such as a modified copy of `context`",
+            ),
+        }
     }
 
     /// Declare the names of a local constant declaration in `target` (and `scope`).
@@ -471,6 +536,23 @@ impl Compiler {
             && (then_ends == Some(true) || else_ends == Some(Some(true)))
     }
 
+    /// Whether a statement is written with a backtick that reaches the caller of a macro.
+    /// (`` `push_context `` has its own error, and a backticked name in an expression too.)
+    fn names_a_caller(kind: &S) -> bool {
+        match kind {
+            S::Decl(decl) => decl.backtick || decl.backtick_names().contains(&true),
+            S::Return {
+                backtick, ..
+            }
+            | S::Defer {
+                backtick, ..
+            } => *backtick,
+            S::For(for_) => for_.backticks.contains(&true),
+            S::While(while_) => while_.backtick_label,
+            _ => false,
+        }
+    }
+
     pub fn check_stmt(&mut self, f: &mut FnCtx, scope: ScopeId, stmt: &ast::Stmt) -> Result<()> {
         let span = stmt.span;
 
@@ -481,6 +563,15 @@ impl Compiler {
             let debug_scope = self.debug_scope(f, scope, line, col);
 
             f.b.loc(span.file.0, line, col, debug_scope);
+        }
+
+        if f.macros.is_empty() && f.backtick_scope.is_none() && Self::names_a_caller(&stmt.kind) {
+            return err_help(
+                Code::BacktickNames,
+                span,
+                "backtick names are only valid inside macros",
+                "a backtick reaches the caller of a macro: outside a macro, leave it out",
+            );
         }
 
         let result = match &stmt.kind {
@@ -495,6 +586,9 @@ impl Compiler {
                 span: lit_span,
                 ..
             }) => self.declare_anonymous_aggregate(f, scope, lit, *lit_span),
+            S::Expr(value) if matches!(value.kind, E::Enum(_)) => {
+                self.check_unnamed_enum(scope, value)
+            }
             S::Expr(ast::Expr {
                 kind:
                     E::Ifx {
@@ -518,6 +612,24 @@ impl Compiler {
 
                 self.check_if(f, scope, cond, &then_branch, else_branch.as_ref())
             }
+            // An assignment written as a statement and inserted as code (`#insert #code x = 1;`).
+            S::Expr(ast::Expr {
+                kind:
+                    E::Assign {
+                        op,
+                        target,
+                        value,
+                    },
+                parens: None,
+                ..
+            }) => {
+                let (target, value) = (
+                    std::slice::from_ref(&**target),
+                    std::slice::from_ref(&**value),
+                );
+
+                self.check_assign(f, scope, *op, target, value, span)
+            }
             S::Expr(e) => {
                 self.pr.last_call_must = None;
                 self.check_expr(f, scope, e, None)?;
@@ -534,6 +646,7 @@ impl Compiler {
                 lhs,
                 rhs,
             } => {
+                self.reject_chained_assign(*op, lhs, rhs, span)?;
                 let result = self.check_assign(f, scope, *op, lhs, rhs, span);
 
                 self.ide_note_assign(scope, lhs, span);
@@ -544,7 +657,18 @@ impl Compiler {
                 cond,
                 then_branch,
                 else_branch,
-            } => self.check_if(f, scope, cond, then_branch, else_branch.as_deref()),
+            } => {
+                if matches!(then_branch.kind, S::Empty) && else_branch.is_none() {
+                    return err_help(
+                        Code::IfWithoutBody,
+                        then_branch.span,
+                        "`if` has no body",
+                        "write the statement to run, or `{}` to run nothing",
+                    );
+                }
+
+                self.check_if(f, scope, cond, then_branch, else_branch.as_deref())
+            }
             S::Switch(boxed) => {
                 let crate::ast::SwitchStmt {
                     value,
@@ -562,6 +686,9 @@ impl Compiler {
                 } = &**boxed;
 
                 for case in self.static_switch_cases(scope, value, cases)? {
+                    let by = (value.span, DeclaredBy::StaticIf);
+
+                    self.check_constants_added(scope, &case.body, by)?;
                     self.check_block_stmts(f, scope, &case.body)?;
                 }
 
@@ -584,7 +711,7 @@ impl Compiler {
 
                 let label = label.map(|l| l.name);
 
-                if self.try_insert_replacement(f, label, |r| &r.break_, span)? {
+                if self.try_insert_replacement(f, label, |r| &r.break_)? {
                     return Ok(());
                 }
 
@@ -599,7 +726,7 @@ impl Compiler {
 
                 let label = label.map(|l| l.name);
 
-                if self.try_insert_replacement(f, label, |r| &r.continue_, span)? {
+                if self.try_insert_replacement(f, label, |r| &r.continue_)? {
                     return Ok(());
                 }
 
@@ -614,7 +741,7 @@ impl Compiler {
 
                 let label = label.map(|l| l.name);
 
-                if self.try_insert_replacement(f, label, |r| &r.remove, span)? {
+                if self.try_insert_replacement(f, label, |r| &r.remove)? {
                     return Ok(());
                 }
 
@@ -680,12 +807,13 @@ impl Compiler {
                 "#module_parameters is only allowed at file scope",
                 "move it to the top level of the module file, outside any procedure",
             ),
-            S::Placeholder(_)
-            | S::Scope(_)
-            | S::Place(_)
-            | S::Through
-            | S::Directive(_)
-            | S::Empty => Ok(()),
+            S::Through => crate::sema::err_help(
+                Code::MisplacedThrough,
+                span,
+                "`#through` is only allowed as the last statement of a case",
+                "write it in the case itself, outside any `if`, block or `#if`",
+            ),
+            S::Placeholder(_) | S::Scope(_) | S::Place(_) | S::Directive(_) | S::Empty => Ok(()),
         };
 
         if result.is_ok()
@@ -725,7 +853,7 @@ impl Compiler {
             Some(target) => self.scope_cleanup_owner(f, scope, target)?,
             None => Self::caller_cleanup_owner(f, defer.backtick),
         };
-        let addr = self.push_context_addr(f, scope, &defer.context, defer.bare, span)?;
+        let addr = self.push_context_addr(f, scope, &defer.context, span)?;
         let previous = f.lifetime_current_context();
         let saved_slot = f.b.entry_slot(Ty::Ptr, 8, 8, None);
         let saved = previous.unwrap_or_else(|| f.b.iconst(Ty::Ptr, 0));
@@ -758,11 +886,10 @@ impl Compiler {
         let crate::ast::PushContextStmt {
             context,
             body,
-            bare,
             ..
         } = boxed;
         let depth = f.mark_defers(None);
-        let addr = self.push_context_addr(f, scope, context, *bare, span)?;
+        let addr = self.push_context_addr(f, scope, context, span)?;
         let saved = f.lifetime_current_context();
         let saved_slot = f.b.entry_slot(Ty::Ptr, 8, 8, None);
         let previous = saved.unwrap_or_else(|| f.b.iconst(Ty::Ptr, 0));
@@ -836,15 +963,14 @@ impl Compiler {
         }
 
         self.ide_note_branches(boxed, taken);
-        self.check_block_stmts(
-            f,
-            scope,
-            if taken {
-                then_branch
-            } else {
-                else_branch
-            },
-        )
+        let branch = if taken {
+            then_branch
+        } else {
+            else_branch
+        };
+
+        self.check_constants_added(scope, branch, (cond.span, DeclaredBy::StaticIf))?;
+        self.check_block_stmts(f, scope, branch)
     }
 
     /// `#assert`: fail the compile when the condition does not hold.
@@ -892,6 +1018,7 @@ impl Compiler {
                 ..
             } => Some(stmt.span),
             S::Block(block) => any(&block.stmts),
+            S::PushContext(push) => Self::return_in_deferred(&push.body),
             S::If {
                 then_branch,
                 else_branch,
@@ -928,12 +1055,24 @@ impl Compiler {
             );
         }
 
+        if backtick
+            && let Some(frame) = f.macros.last()
+            && self.binding_scope(scope) != frame.body_scope
+        {
+            return err_help(
+                Code::BacktickDeferNested,
+                body.span,
+                "a `` `defer `` has to be a statement of the macro's own body",
+                "move it out of this block and put the condition inside it, as in `` `defer if wanted done(); ``",
+            );
+        }
+
         let owner = match target {
             Some(target) => self.scope_cleanup_owner(f, scope, target)?,
             None => Self::caller_cleanup_owner(f, backtick),
         };
         let entry = DeferEntry {
-            action: DeferAction::Statement(body.clone()),
+            action: DeferAction::Statement(body.clone(), self.name_mark(scope)),
             active: None,
             lifetime_site: f.lifetimes.as_ref().and_then(|r| r.source_site),
             scope,
@@ -948,6 +1087,26 @@ impl Compiler {
         Ok(())
     }
 
+    /// A switch has one `case;`: a second one would leave the first unreachable.
+    pub(in crate::sema) fn check_one_default(cases: &[ast::Case]) -> Result<()> {
+        let mut defaults = cases
+            .iter()
+            .filter(|case| case.values.is_empty())
+            .map(|case| {
+                let start = case.span.start as usize;
+
+                Span::new(case.span.file, start, start + "case".len())
+            });
+        let (Some(first), Some(second)) = (defaults.next(), defaults.next()) else {
+            return Ok(());
+        };
+
+        Err(Box::new(
+            Diagnostic::new(Code::DuplicateCase, second, "Duplicate case.")
+                .with_note(first, "The earlier case is here."),
+        ))
+    }
+
     /// The cases of `#if value == { case ...; }` that are compiled, in order: the one whose
     /// value matches (else the default `case;`), then each one a `#through;` runs into.
     pub(in crate::sema) fn static_switch_cases<'a>(
@@ -956,23 +1115,56 @@ impl Compiler {
         value: &ast::Expr,
         cases: &'a [ast::Case],
     ) -> Result<&'a [ast::Case]> {
+        Self::check_one_default(cases)?;
         let v = self.eval_const(scope, value, None)?;
         let mut default = None;
         let mut matched = None;
 
-        'cases: for (i, case) in cases.iter().enumerate() {
+        let mut seen: Vec<(Operand, Span)> = Vec::new();
+
+        for (i, case) in cases.iter().enumerate() {
             if case.values.is_empty() {
                 default.get_or_insert(i);
                 continue;
             }
 
             for cv in &case.values {
-                let c = self.eval_const(scope, cv, Some(v.ty()))?;
+                let c = match self.eval_const(scope, cv, Some(v.ty())) {
+                    Ok(c) => c,
+                    // A case below the one taken may name what this target does not declare.
+                    Err(_) if matched.is_some() => continue,
+                    Err(e) => return Err(e),
+                };
+                let number = |t| self.ty.types.is_integer(t) || self.ty.types.is_float(t);
 
-                if self.const_equal(&v, &c) {
-                    matched = Some(i);
-                    break 'cases;
+                if c.ty() != v.ty()
+                    && !(number(c.ty()) && number(v.ty()))
+                    && self
+                        .classify(c.ty(), Facts::value(!c.has_own_type()), v.ty())
+                        .is_none()
+                {
+                    let found = self.ty.types.name(c.ty());
+                    let expected = self.ty.types.name(v.ty());
+
+                    return err(
+                        Code::TypeMismatch,
+                        cv.span,
+                        format!("type mismatch: expected `{expected}`, found `{found}`"),
+                    );
                 }
+
+                if let Some((_, earlier)) = seen.iter().find(|(p, _)| self.const_equal(p, &c)) {
+                    return Err(Box::new(
+                        Diagnostic::new(Code::DuplicateCase, cv.span, "Duplicate case.")
+                            .with_note(*earlier, "The earlier case is here."),
+                    ));
+                }
+
+                if matched.is_none() && self.const_equal(&v, &c) {
+                    matched = Some(i);
+                }
+
+                seen.push((c, cv.span));
             }
         }
 
@@ -1084,5 +1276,17 @@ impl Compiler {
                 None => return scope,
             }
         }
+    }
+}
+
+/// The target and the value of a plain assignment written as an expression.
+fn chain_link(e: &ast::Expr) -> Option<(&ast::Expr, &ast::Expr)> {
+    match &e.kind {
+        E::Assign {
+            op: ast::AssignOp::Assign,
+            target,
+            value,
+        } => Some((target, value)),
+        _ => None,
     }
 }

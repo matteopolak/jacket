@@ -4,10 +4,12 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use super::diagnostics::MissingOperator;
 use super::module_rank::ModuleRanking;
 use super::name_caches::DeclaringKey;
-use super::scope::{ScopeId, UsingEntry};
-use super::stdlib_index::{StdlibIndex, StdlibView};
+use super::scope::{EntityId, EntityKind, ScopeId, UsingEntry};
+use super::stdlib_index::only_elsewhere;
+use super::stdlib_index::{StdlibIndex, StdlibView, Wanted};
 use super::{Compiler, ModuleId, Sym, TypeId};
 use crate::ast::{Expr, ExprKind, StmtKind};
 use crate::diagnostics::Diagnostic;
@@ -17,9 +19,13 @@ use crate::lexer::{P, Tok};
 use crate::sema::SourceState;
 use crate::sema::TypeState;
 use crate::source::{Applicability, FileId, ImportSuggestion, Span, Suggestion};
+use crate::target::TargetOs;
 
 /// The most modules an unknown name's help offers to import.
 const MAX_IMPORTS: usize = 4;
+
+/// How many names a compile searches the standard library for before it makes the whole index.
+const MAX_SEARCHES: u32 = 4;
 
 /// Whether `code`, parsed as top-level Jai, declares `name`.
 fn code_declares(code: &[u8], name: &str) -> bool {
@@ -90,7 +96,7 @@ impl Compiler {
 
     /// `d` with a `help: a similar name exists` line when it reports an unknown identifier
     /// and a visible name is close to it, the namespaced import that provides it, and the
-    /// modules that declare it; the same modules for an unknown member of a module.
+    /// modules that declare it; the same modules for an unknown member of a module or an operator.
     pub fn with_name_suggestion(&self, d: &Diagnostic) -> Option<Diagnostic> {
         match (d.code, d.data) {
             (Code::UnknownIdentifier | Code::ScopeMemberUnknown, Data::Scope(scope)) => {
@@ -98,6 +104,11 @@ impl Compiler {
             }
             (Code::UnknownModuleMember, Data::Module(module)) => {
                 self.suggest_module_member(d, ModuleId(module))
+            }
+            (_, Data::Operator(missing)) => {
+                let missing = self.diag.missing_operators.get(missing as usize)?;
+
+                Some(self.with_operator_imports(d.clone(), missing))
             }
             _ => None,
         }
@@ -161,7 +172,52 @@ impl Compiler {
             d = self.with_namespace_suggestions(d, wanted, span, &namespaces);
         }
 
+        // A module this file already imports does not declare the name here: its declaration is
+        // for another target or other module parameters, so adding the import would not help.
+        let imported = self.imported_module_names(scope);
+
+        let elsewhere = self
+            .caches
+            .declared_elsewhere
+            .borrow()
+            .get(wanted)
+            .map(|(module, _)| module.clone());
+
+        if let Some(module) = imports
+            .iter()
+            .filter(|i| i.name.is_none())
+            .map(|i| i.module.as_str())
+            .chain(elsewhere.as_deref())
+            .find(|module| imported.contains(module))
+        {
+            d = d.with_help(format!(
+                "`{module}` is imported, but does not declare `{wanted}` for this target and these module parameters"
+            ));
+            imports.clear();
+        }
+
         Some(self.with_import_suggestions(d, wanted, &imports, None))
+    }
+
+    /// The names of the modules imported into `scope` or a scope around it.
+    fn imported_module_names(&self, scope: ScopeId) -> Vec<&str> {
+        let mut names = Vec::new();
+        let mut at = Some(scope);
+
+        while let Some(id) = at {
+            let scope = self.scope(id);
+
+            names.extend(
+                scope
+                    .imports
+                    .iter()
+                    .filter_map(|entry| entry.module)
+                    .map(|module| self.ns.modules[module.0 as usize].name.as_str()),
+            );
+            at = scope.parent;
+        }
+
+        names
     }
 
     /// The name of an enum, visible from `scope` and already declared, that has a member
@@ -263,6 +319,15 @@ impl Compiler {
             });
         }
 
+        if imports.is_empty()
+            && let Some((module, systems)) = self.caches.declared_elsewhere.borrow().get(wanted)
+        {
+            d = d.with_help(format!(
+                "`{wanted}` is declared in the `{module}` module for {} only",
+                system_names(systems)
+            ));
+        }
+
         if imports.len() > 1 {
             let others: Vec<String> = imports[1..]
                 .iter()
@@ -302,19 +367,14 @@ impl Compiler {
         found
     }
 
-    /// The modules whose source declares `operator <text>` for operands of types `tys` (as
-    /// [`Self::imports_declaring`] ranks and limits them). A module qualifies when it declares
-    /// the struct of an operand or an overload whose parameters name every struct operand; with
-    /// no struct operand any module that declares the operator does.
-    pub(super) fn imports_declaring_operator(
+    /// What [`Self::imports_declaring_operator`] needs to know of `operator <text>` on operands of
+    /// types `tys`, whose overloads in the modules `tried` do not take them.
+    pub(super) fn missing_operator(
         &self,
         text: &str,
         tys: &[TypeId],
-    ) -> Vec<ImportSuggestion> {
-        if self.caches.unseen.get() {
-            return Vec::new();
-        }
-
+        tried: &[ModuleId],
+    ) -> MissingOperator {
         let mut names = Vec::new();
         let mut homes = Vec::new();
 
@@ -340,15 +400,45 @@ impl Compiler {
             );
         }
 
-        let key = DeclaringKey::Operator(text.to_string(), names.clone(), homes.clone());
+        MissingOperator {
+            text: text.to_string(),
+            names,
+            homes,
+            tried: tried
+                .iter()
+                .filter_map(|m| self.ns.modules.get(m.0 as usize))
+                .map(|m| m.name.clone())
+                .collect(),
+        }
+    }
+
+    /// The modules whose source declares the operator `missing` for its operands (as
+    /// [`Self::imports_declaring`] ranks and limits them). A module qualifies when it declares
+    /// the struct of an operand or an overload whose parameters name every struct operand; with
+    /// no struct operand any module that declares the operator does.
+    pub(super) fn imports_declaring_operator(
+        &self,
+        missing: &MissingOperator,
+    ) -> Vec<ImportSuggestion> {
+        if self.caches.unseen.get() {
+            return Vec::new();
+        }
+
+        let MissingOperator {
+            text,
+            names,
+            homes,
+            ..
+        } = missing;
+        let key = DeclaringKey::Operator(text.clone(), names.clone(), homes.clone());
 
         if let Some(found) = self.caches.declaring_imports.borrow().get(&key) {
             return found.clone();
         }
 
-        let found = match self.stdlib_view() {
+        let found = match self.stdlib_view_for(Wanted::Operator(text)) {
             Some(view) => {
-                let modules = view.modules_exporting_operator(text, &names, &homes);
+                let modules = view.modules_exporting_operator(text, names, homes);
                 self.ranked_imports(&view, Vec::new(), modules)
             }
             None => Vec::new(),
@@ -366,7 +456,7 @@ impl Compiler {
             return Vec::new();
         }
 
-        let Some(view) = self.stdlib_view() else {
+        let Some(view) = self.stdlib_view_for(Wanted::Name(name)) else {
             return Vec::new();
         };
         let named = if view.has_module(name) {
@@ -377,9 +467,46 @@ impl Compiler {
         } else {
             Vec::new()
         };
-        let modules = view.modules_exporting_name(name, &*self.src.fs);
+        let mut modules = view.modules_exporting_name(name, &*self.src.fs);
 
+        self.leave_out_other_systems(&view, name, &mut modules);
         self.ranked_imports(&view, named, modules)
+    }
+
+    /// Takes out of `modules` those that declare `name` only for another system than the
+    /// target's, and remembers one of them with its systems for the help to name.
+    fn leave_out_other_systems(&self, view: &StdlibView, name: &str, modules: &mut Vec<usize>) {
+        let Some(stdlib) = self.options.stdlib_root() else {
+            return;
+        };
+        let mut elsewhere = Vec::new();
+
+        modules.retain(|&m| {
+            let systems = only_elsewhere(
+                &*self.src.fs,
+                stdlib,
+                view.module_entry(m),
+                name,
+                self.options.os,
+                self.options.cpu,
+            );
+            let here = systems.is_empty();
+
+            if !here {
+                elsewhere.push((view.module_name(m).to_string(), systems));
+            }
+
+            here
+        });
+
+        if modules.is_empty()
+            && let Some(first) = elsewhere.into_iter().min_by(|a, b| a.0.cmp(&b.0))
+        {
+            self.caches
+                .declared_elsewhere
+                .borrow_mut()
+                .insert(name.to_string(), first);
+        }
     }
 
     /// `found` followed by the modules `modules` (indexes into the standard library), best
@@ -418,22 +545,47 @@ impl Compiler {
 
     /// The standard library's index as this compile sees it (without the module it preloads).
     fn stdlib_view(&self) -> Option<Arc<StdlibView>> {
+        crate::stats::STDLIB_INDEX_READS.bump();
+
         if let Some(view) = self.caches.stdlib_view.borrow().as_ref() {
             return view.clone();
         }
 
-        let view = self.options.stdlib_root().map(|stdlib| {
-            let index = StdlibIndex::shared(&*self.src.fs, stdlib);
-
-            Arc::new(StdlibView::new(
-                index,
-                self.options.preload().as_deref(),
-                &*self.src.fs,
-            ))
-        });
+        let view = self
+            .options
+            .stdlib_root()
+            .map(|stdlib| self.view_of(StdlibIndex::shared(&*self.src.fs, stdlib)));
 
         *self.caches.stdlib_view.borrow_mut() = Some(view.clone());
         view
+    }
+
+    fn view_of(&self, index: Arc<StdlibIndex>) -> Arc<StdlibView> {
+        Arc::new(StdlibView::new(
+            index,
+            self.options.preload().as_deref(),
+            &*self.src.fs,
+        ))
+    }
+
+    /// The standard library's index for one question. Making the whole index costs several
+    /// searches for one name, so a compile that has none searches for the first few names it is
+    /// asked for. A file system with an epoch for the library belongs to a server, which keeps
+    /// the index for its next compiles.
+    fn stdlib_view_for(&self, wanted: Wanted<'_>) -> Option<Arc<StdlibView>> {
+        let searches = self.caches.stdlib_searches.get();
+
+        if self.caches.stdlib_view.borrow().is_some()
+            || searches == MAX_SEARCHES
+            || self.src.fs.stdlib_epoch().is_some()
+        {
+            return self.stdlib_view();
+        }
+
+        let stdlib = self.options.stdlib_root()?;
+
+        self.caches.stdlib_searches.set(searches + 1);
+        Some(self.view_of(Arc::new(StdlibIndex::search(&*self.src.fs, stdlib, wanted))))
     }
 
     /// How often the program's own files import each module.
@@ -666,6 +818,68 @@ impl TypeState {
     }
 }
 
+impl Compiler {
+    /// `d`, the failure of the member access `expr`, saying so when `it.name` fails only because
+    /// an inner loop's `it` hides an outer one that has the member.
+    pub(super) fn note_hidden_it(
+        &mut self,
+        scope: ScopeId,
+        expr: &Expr,
+        d: Diagnostic,
+    ) -> Diagnostic {
+        let ExprKind::Member(base, member) = &expr.kind else {
+            return d;
+        };
+        let ExprKind::Ident(it) = base.kind else {
+            return d;
+        };
+
+        if d.code != Code::NoMember || it.as_str() != "it" {
+            return d;
+        }
+
+        let Some(inner) = self.first_named(scope, it) else {
+            return d;
+        };
+        let inner_scope = self.entity(inner).scope;
+        let Some(outer) = self
+            .scope(inner_scope)
+            .parent
+            .and_then(|parent| self.first_named(parent, it))
+        else {
+            return d;
+        };
+        let outer = self.entity(outer);
+        let (
+            EntityKind::Local {
+                ty, ..
+            },
+            declared,
+        ) = (&outer.kind, outer.span)
+        else {
+            return d;
+        };
+        let (ty, member_span) = (self.ty.types.pointee(*ty).unwrap_or(*ty), member.span);
+
+        if !matches!(self.find_member(ty, member.name, member_span), Ok(Some(_))) {
+            return d;
+        }
+
+        d.with_note(
+            declared,
+            format!(
+                "`it` is the inner loop's, which hides the one of this loop that has `{}`: \
+                 name either loop's variable (`for value: array`)",
+                member.name
+            ),
+        )
+    }
+
+    fn first_named(&mut self, scope: ScopeId, name: Sym) -> Option<EntityId> {
+        self.lookup(scope, name).ok()?.first().copied()
+    }
+}
+
 impl SourceState {
     /// The metaprogram next to the file of `span` (in its directory or the one above) that
     /// adds a declaration of `name` with `add_build_string`, as a path shown to the user.
@@ -720,14 +934,34 @@ impl Compiler {
             .types
             .as_struct(ty)
             .and_then(|id| self.ty.struct_asts.get(&id))
-            .map(|src| {
+            .map_or_default(|src| {
                 self.scope_all_names(src.scope)
                     .keys()
                     .map(ToString::to_string)
                     .filter(|n| !n.starts_with("__"))
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         self.ty.no_member_with(ty, name, span, declared)
+    }
+}
+
+/// `systems` as written in a sentence: `macOS`, `macOS and iOS`, `Linux, macOS and iOS`.
+fn system_names(systems: &[TargetOs]) -> String {
+    let names: Vec<&str> = systems
+        .iter()
+        .map(|os| match os {
+            TargetOs::Linux => "Linux",
+            TargetOs::Windows => "Windows",
+            TargetOs::MacOS => "macOS",
+            TargetOs::IOS => "iOS",
+            TargetOs::Android => "Android",
+            TargetOs::Wasm => "WebAssembly",
+            TargetOs::None => "no system",
+        })
+        .collect();
+
+    match names.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        _ => names.concat(),
     }
 }

@@ -7,6 +7,7 @@ use super::{
 use crate::diagnostics::Code;
 use crate::intern::Sym;
 use crate::sema::code_export::Expression;
+use crate::sema::err_help;
 use crate::sema::lower::Origin;
 use crate::sema::scope;
 
@@ -36,6 +37,34 @@ impl Compiler {
             ));
         };
 
+        // `offset_of(T, "member")` takes two; every other one a single argument, by position.
+        let takes = if b == BuiltinProc::OffsetOf {
+            2
+        } else {
+            1
+        };
+
+        if let Some(extra) = args
+            .iter()
+            .enumerate()
+            .find_map(|(i, a)| (i >= takes || a.name.is_some()).then_some(a))
+        {
+            let name = b.name();
+
+            return err(
+                Code::ArgumentCount,
+                extra.value.span,
+                format!(
+                    "`{name}` takes {} by position",
+                    if takes == 1 {
+                        "one argument"
+                    } else {
+                        "two arguments"
+                    }
+                ),
+            );
+        }
+
         match b {
             BuiltinProc::SizeOf | BuiltinProc::AlignOf => {
                 self.builtin_size_or_align(f, b, scope, arg, span)
@@ -59,10 +88,24 @@ impl Compiler {
         arg: &ast::Arg,
         span: Span,
     ) -> Result<Operand> {
-        let op = match self.type_field_type(scope, &arg.value)? {
-            Some(t) => Operand::Type(t),
-            None => self.check_expr_no_emit(scope, &arg.value)?,
+        let name = if b == BuiltinProc::SizeOf {
+            "size_of"
+        } else {
+            "align_of"
         };
+
+        if let E::Member(base, field) = &arg.value.kind
+            && self.type_field_type(scope, &arg.value)?.is_some()
+            && let Ok(Operand::Type(t)) = self.check_member_base(scope, base)
+        {
+            return Err(Box::new(self.member_without_instance(
+                t,
+                field.name,
+                arg.value.span,
+            )));
+        }
+
+        let op = self.check_expr_no_emit(scope, &arg.value)?;
 
         // The argument was checked apart from the body, so its type is noted here.
         self.record_expression_type(f, arg.value.span, op.ty(), false);
@@ -79,12 +122,6 @@ impl Compiler {
             | Operand::Place {
                 ty: TypeId::TYPE, ..
             } => {
-                let name = if b == BuiltinProc::SizeOf {
-                    "size_of"
-                } else {
-                    "align_of"
-                };
-
                 return Err(Box::new(
                     Diagnostic::new(
                         Code::CallNeedsConstantType,
@@ -108,6 +145,19 @@ impl Compiler {
                     Code::ExpectedType,
                     arg.value.span,
                     "expected a type, found a polymorphic struct: it has no size until every parameter is given",
+                );
+            }
+            Operand::Value {
+                ..
+            }
+            | Operand::Place {
+                ..
+            } => {
+                return crate::sema::err_help(
+                    Code::SizeOfVariable,
+                    arg.value.span,
+                    format!("`{name}` takes a type, and this is a value"),
+                    format!("write `{name}(type_of(...))` around it"),
                 );
             }
             other => other.ty(),
@@ -342,7 +392,7 @@ impl Compiler {
             other => other.ty(),
         };
 
-        Ok(Operand::Type(ty))
+        Ok(Operand::Type(self.ty.written_type(ty)))
     }
 
     /// `type_info(T)`: a pointer to the type's descriptor.
@@ -400,7 +450,6 @@ impl Compiler {
 
         let ty = self.operand_as_type(op, arg.value.span)?;
 
-        self.note_type_reflected(ty);
         let info_ty = self.type_info_struct_type(ty, span)?;
         let ptr = self.ty.types.pointer(info_ty);
         let global = self.type_info_global(ty, span)?;
@@ -613,6 +662,12 @@ impl Compiler {
         })
     }
 
+    /// Check the base of a member access, where `Struct.field` still names the field's type.
+    fn check_member_base(&mut self, scope: ScopeId, base: &ast::Expr) -> Result<Operand> {
+        self.pr.member_base = Some(base.span);
+        self.check_expr_no_emit(scope, base)
+    }
+
     /// Check an expression only for its type; any IR it emits is discarded.
     /// Argument of `type_of`/`size_of`: `Struct.field` names the field's type
     /// there, without a value.
@@ -622,7 +677,7 @@ impl Compiler {
         expr: &ast::Expr,
     ) -> Result<Option<TypeId>> {
         if let E::Member(base, field) = &expr.kind
-            && let Ok(Operand::Type(t)) = self.check_expr_no_emit(scope, base)
+            && let Ok(Operand::Type(t)) = self.check_member_base(scope, base)
             && self
                 .ty
                 .types
@@ -694,6 +749,31 @@ impl Compiler {
         scratch
     }
 
+    /// `#code,typed expr` is typechecked in the scope it is written in.
+    pub(in crate::sema) fn check_typed_code(
+        &mut self,
+        scope: ScopeId,
+        body: &ast::CodeBody,
+        span: Span,
+    ) -> Result<()> {
+        match body {
+            ast::CodeBody::Expr(expr) => {
+                self.check_expr_no_emit(scope, expr)?;
+            }
+            ast::CodeBody::Null(_) => {}
+            ast::CodeBody::Stmt(_) | ast::CodeBody::Block(_) => {
+                return err_help(
+                    Code::CodeTypedTakesExpression,
+                    span,
+                    "`#code,typed` takes an expression, not a statement or a block",
+                    "leave out `,typed` for a statement or a block",
+                );
+            }
+        }
+
+        Ok(())
+    }
+
     /// Checks `expr` in a scratch function context that discards whatever it emits, and returns its operand. Used to learn an expression's type or constant value.
     pub fn check_expr_no_emit(&mut self, scope: ScopeId, expr: &ast::Expr) -> Result<Operand> {
         let mut scratch = self.scratch_ctx(scope);
@@ -726,6 +806,21 @@ impl Compiler {
         let scope = self.proc(proc).scope;
 
         self.poly_header_type(scope, &header)
+    }
+
+    /// The shape `#type (value: *$T)` names: a procedure type whose parts that depend on a type
+    /// variable stand for any type. It matches types and is not itself a value, so it is
+    /// recorded as a pattern. As the argument of a polymorphic struct it makes one instance,
+    /// the same one wherever the same shape is written.
+    pub(in crate::sema) fn poly_shape_alias(
+        &mut self,
+        scope: ScopeId,
+        header: &ast::ProcHeader,
+    ) -> TypeId {
+        let ty = self.poly_header_type(scope, header);
+
+        self.ty.poly_aliases.insert(ty);
+        ty
     }
 
     /// The type of a header that has type variables (`type_of(poly)`, or a `#type` alias with
@@ -922,10 +1017,13 @@ impl Compiler {
         let mut scratch = self.scratch_ctx(scope);
         let call_args = self.precheck_args(&mut scratch, scope, args)?;
 
-        for &p in &procs {
-            if let Ok(c) = self.match_candidate(p, &call_args, call.span) {
-                return Ok(Operand::Procs(vec![c.proc]));
-            }
+        // The overload a call would run, ranked as a call ranks it.
+        let (best, _) = self.rank_candidates(&procs, &call_args, call.span);
+
+        if !best.is_empty() {
+            let (chosen, _) = self.choose_candidate(best, &call_args, call.span, scope)?;
+
+            return Ok(Operand::Procs(vec![chosen.proc]));
         }
 
         let mut d = Diagnostic::new(

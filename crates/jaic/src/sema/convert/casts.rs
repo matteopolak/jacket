@@ -1,8 +1,9 @@
 //! Checked and explicit casts.
 use super::wrap::Site;
-use super::{int_constant_fits, int_to_float};
+use super::{complement_in, int_constant_fits, int_to_float};
 use crate::diagnostics::Code;
 use crate::ir::{ConvOp, Ty};
+use crate::sema::binary::high_bit;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::{Compiler, Diagnostic, Result, Span, TypeId, Value, ast, ir};
 use crate::source::{Applicability, Suggestion};
@@ -163,9 +164,11 @@ impl Compiler {
         let Some((bits, signed)) = self.ty.types.int_info(to) else {
             return Ok(());
         };
-        let bit_pattern = op.bit_pattern();
+        let bit_pattern = op.cast_bit_pattern();
 
-        if int_constant_fits(*v, bits, signed, bit_pattern) {
+        if int_constant_fits(*v, bits, signed, bit_pattern)
+            || op.is_complement() && complement_in(*v, bits, signed).is_some()
+        {
             return Ok(());
         }
 
@@ -296,6 +299,8 @@ impl Compiler {
             return Ok(op);
         }
 
+        self.note_conversion(from, to, span.file);
+
         if flags.force
             && let Some(converted) = self.wide_reinterpret(f, op.clone(), to, span)?
         {
@@ -318,11 +323,15 @@ impl Compiler {
         }
 
         // Constant folding of numeric casts.
+        let op = self.ty.seen_by(op, to);
+
         if let Operand::Const {
-            value, ..
+            value,
+            untyped,
+            ..
         } = &op
         {
-            let folded = self.fold_cast(value, op.ty(), to, flags);
+            let folded = self.fold_cast(value, op.ty(), to, flags, *untyped);
 
             if let Some(value) = folded {
                 return Ok(Operand::Const {
@@ -367,6 +376,22 @@ impl Compiler {
             }
         );
 
+        // A float literal tests for non-zero like any float; converted to an integer first it would
+        // lose its fraction.
+        if let Operand::Const {
+            value: value @ Value::Float(..),
+            ..
+        } = &op
+            && self.ty.types.repr(to) == TypeId::BOOL
+        {
+            return Ok(Operand::Const {
+                ty: to,
+                value: Value::Bool(value.truth() == Some(true)),
+                untyped: false,
+                origin: Origin::Computed,
+            });
+        }
+
         // A number, enum or pointer cast to `bool` tests for non-zero; keeping its low byte
         // would make `cast(bool) 2` a bool that `!` does not negate.
         if self.ty.types.repr(to) == TypeId::BOOL
@@ -401,9 +426,26 @@ impl Compiler {
         from: TypeId,
         to: TypeId,
         flags: ast::CastFlags,
+        untyped: bool,
     ) -> Option<Value> {
         let tr = self.ty.types.repr(to);
         let fr = self.ty.types.repr(from);
+        // `cast,force` reinterprets bits between an integer and a float of one size, and converts
+        // the value otherwise. An untyped literal has no size of its own, so it is always bits.
+        let reinterprets = |int: TypeId, float: TypeId| {
+            let width = if float == TypeId::F32 {
+                32
+            } else {
+                64
+            };
+
+            untyped
+                || self
+                    .ty
+                    .types
+                    .int_info(int)
+                    .is_some_and(|(bits, _)| u32::from(bits) == width)
+        };
 
         match value {
             Value::Int(i)
@@ -422,14 +464,16 @@ impl Compiler {
                 })
             }
             // `cast,force` between same-size ints and floats reinterprets the bits.
-            Value::Int(i) if flags.force && self.ty.types.is_float(tr) => {
+            Value::Int(i) if flags.force && self.ty.types.is_float(tr) && reinterprets(fr, tr) => {
                 Some(Value::float(if tr == TypeId::F32 {
                     f32::from_bits(*i as u32) as f64
                 } else {
                     f64::from_bits(*i as u64)
                 }))
             }
-            Value::Float(x, _) if flags.force && self.ty.types.is_integer(tr) => {
+            Value::Float(x, _)
+                if flags.force && self.ty.types.is_integer(tr) && reinterprets(tr, fr) =>
+            {
                 let bits = if fr == TypeId::F32 {
                     (*x as f32).to_bits() as i128
                 } else {
@@ -443,7 +487,9 @@ impl Compiler {
                 let (bits, signed) = self.ty.types.int_info(tr).unwrap();
                 Some(Value::Int(crate::int_arith::wrap(*i, bits, signed)))
             }
-            Value::Int(i) if self.ty.types.is_float(tr) => Some(Value::float(int_to_float(*i, tr))),
+            Value::Int(i) if self.ty.types.is_float(tr) => {
+                Some(Value::float(int_to_float(high_bit::read_as(from, *i), tr)))
+            }
             Value::Float(x, _) if self.ty.types.is_float(tr) => {
                 Some(Value::float(if tr == TypeId::F32 {
                     *x as f32 as f64
@@ -540,19 +586,31 @@ impl Compiler {
             });
         }
 
-        // Array conversions.
+        // Array conversions. A view and a resizable array begin with a view's header, so theirs
+        // is read in place. A fixed array has none: one is made, for elements that are the same
+        // underneath.
         if let (
             TypeKind::Array {
-                ..
+                elem,
+                kind,
             },
             TypeKind::Array {
+                elem: to_elem,
                 kind: ArrayKind::View,
-                ..
             },
         ) = (
             self.ty.types.kind(fr).clone(),
             self.ty.types.kind(tr).clone(),
-        ) {
+        ) && (!matches!(kind, ArrayKind::Fixed(_))
+            || self.ty.types.repr(elem) == self.ty.types.repr(to_elem))
+        {
+            let op = if matches!(kind, ArrayKind::Fixed(_)) {
+                let view = self.ty.types.array(elem, ArrayKind::View);
+
+                self.convert(f, op, view, Site::opaque(span))?
+            } else {
+                op
+            };
             let (_, addr) = self.address_of(f, op, span)?;
 
             f.lifetime_view(addr, addr, from, to, span);

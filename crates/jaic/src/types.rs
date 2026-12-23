@@ -54,7 +54,7 @@ pub enum TypeKind {
         bits: u8,
     },
     /// A float wider than `float64`: `float128` (IEEE binary128), or C's x87 `long double`
-    /// (`#jaic_type long_double`, see `docs/maintainers/native/c-abi.md#long-double`). Its values live in
+    /// (`#jaic_type long_double`, see `crates/jaic/src/abi.rs`). Its values live in
     /// 16 bytes of memory, like a small struct.
     WideFloat(crate::wide_float::WideFloat),
     /// `s128` or `u128`. Like a wide float, its values live in 16 bytes of memory and every
@@ -233,6 +233,8 @@ pub struct StructInfo {
     pub fields: std::sync::Arc<[Field]>,
     pub size: u64,
     pub align: u64,
+    /// Some member may be at an address that is not a multiple of its alignment.
+    pub under_aligned_members: bool,
     pub layout: LayoutState,
     /// Polymorphic struct this was instantiated from, with its argument values (rendered).
     pub poly_parent: Option<StructId>,
@@ -497,6 +499,28 @@ impl Types {
         self.new_enum(info)
     }
 
+    /// Gives the enum type `ty` its members, and its `E.loose` variant if a member's value
+    /// already asked for that, which it returns.
+    pub(crate) fn set_enum_members(
+        &mut self,
+        ty: TypeId,
+        members: std::sync::Arc<[(Sym, i128)]>,
+    ) -> Option<TypeId> {
+        let TypeKind::Enum(e) = *self.kind(ty) else {
+            return None;
+        };
+        let first = e.0 as usize;
+        // The variant was made after the enum.
+        let loose = (first + 1..self.enums.len()).find(|&i| self.enums[i].loose_of == Some(ty));
+
+        self.enums[first].members = members.clone();
+
+        loose.map(|i| {
+            self.enums[i].members = members;
+            self.intern(TypeKind::Enum(EnumId(i as u32)))
+        })
+    }
+
     /// Whether `ty` is an `E.loose` enum.
     pub fn is_loose_enum(&self, ty: TypeId) -> bool {
         matches!(self.kind(ty), TypeKind::Enum(e) if self.enums[e.0 as usize].loose_of.is_some())
@@ -609,6 +633,18 @@ impl Types {
         match self.kind(self.repr(ty)) {
             TypeKind::Pointer(t) => Some(*t),
             _ => None,
+        }
+    }
+
+    /// Whether `size_of` may be asked about `ty`: no struct in it is left without a layout (one
+    /// whose layout failed, a struct that holds itself).
+    pub fn is_laid_out(&self, ty: TypeId) -> bool {
+        match self.kind(ty) {
+            TypeKind::Struct(s) => self.structs[s.0 as usize].layout == LayoutState::Done,
+            TypeKind::Array {
+                elem, ..
+            } => self.is_laid_out(*elem),
+            _ => true,
         }
     }
 

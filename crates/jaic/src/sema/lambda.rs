@@ -12,6 +12,7 @@ use super::{
 };
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
+use crate::sema::calls::poly_names;
 use crate::types::TypeKind;
 
 /// Name of the constant holding the result type given to a lambda instance.
@@ -78,15 +79,34 @@ impl Compiler {
         body: &ast::Expr,
         span: Span,
     ) -> ProcId {
-        if let Some(&p) = self.pr.anonymous_procs.get(&(header.id, scope)) {
+        // A lambda in a lambda's body is one procedure however often the body is checked:
+        // another one each time would double the work at every level of nesting.
+        let written = self.lambda_body_written_in(scope);
+
+        if let Some(&p) = self.pr.anonymous_procs.get(&(header.id, written)) {
             return p;
         }
 
         let name = Sym::intern("lambda");
         let p = self.new_source_proc(name, lambda_lit(header, body), scope, span);
 
-        self.pr.anonymous_procs.insert((header.id, scope), p);
+        self.pr.anonymous_procs.insert((header.id, written), p);
         p
+    }
+
+    /// The signature scope of the expression lambda whose body `scope` checks, else `scope`.
+    /// Such a body declares nothing, so every check of it sees the same names.
+    fn lambda_body_written_in(&self, scope: ScopeId) -> ScopeId {
+        let mut at = scope;
+
+        while let ScopeKind::Block = self.scope(at).kind
+            && self.scope_all_names(at).is_empty()
+            && let Some(parent) = self.scope(at).parent
+        {
+            at = parent;
+        }
+
+        self.pr.lambda_bodies.get(&at).copied().unwrap_or(scope)
     }
 
     /// A lambda expression. With an expected procedure type the lambda is
@@ -142,14 +162,45 @@ impl Compiler {
         }
 
         if let Some(ret) = ret {
+            // The instance that learnt this result type from its body is the one asked for:
+            // a second would check the body, and every lambda in it, all over again.
+            if let Some(learnt) = self.lambda_returning(proc, &bindings, ret, span)? {
+                return Ok(learnt);
+            }
+
             bindings.push((Sym::intern(LAMBDA_RETURN), Value::Type(ret), TypeId::TYPE));
         }
 
         self.instantiate(proc, bindings, span)
     }
 
-    /// The result type of a lambda procedure: the one given to the instance, void for
-    /// a block body, or the type of the body expression. `None` for other procedures.
+    /// The instance of `proc` for `bindings` that inferred its result type, when that is `ret`.
+    fn lambda_returning(
+        &mut self,
+        proc: ProcId,
+        bindings: &[(Sym, Value, TypeId)],
+        ret: TypeId,
+        span: Span,
+    ) -> Result<Option<ProcId>> {
+        let key: Vec<_> = bindings
+            .iter()
+            .map(|(_, v, t)| crate::sema::instance_key_value(v, *t))
+            .collect();
+        let Some(&learnt) = self.proc(proc).instances.get(key.as_slice()) else {
+            return Ok(None);
+        };
+        let ty = self.proc_type(learnt, span)?;
+        let returns_it = matches!(
+            self.ty.types.kind(ty),
+            TypeKind::Proc(info) if info.returns.first().copied().unwrap_or(TypeId::VOID) == ret
+        );
+
+        Ok(returns_it.then_some(learnt))
+    }
+
+    /// The result type of a lambda procedure: the one given to the instance, the type of the
+    /// body expression, or of the first value a block body returns (void when it returns
+    /// none). `None` for other procedures.
     pub fn lambda_return_type(
         &mut self,
         id: ProcId,
@@ -176,17 +227,16 @@ impl Compiler {
             return Ok(Some(t));
         }
 
-        let Some(ast::StmtKind::Return {
-            values, ..
-        }) = lit
-            .body()
-            .and_then(|b| b.stmts.first())
-            .map(|s| &s.kind)
-            .filter(|_| kind == ast::LambdaKind::Expr)
-        else {
+        let Some(body) = lit.body() else {
             return Ok(Some(TypeId::VOID));
         };
-        // Check the body expression once against the parameter types to learn its type.
+        let block = kind == ast::LambdaKind::Block;
+
+        if block && !returns_a_value(&body.stmts) {
+            return Ok(Some(TypeId::VOID));
+        }
+
+        // Check the body once against the parameter types to learn its type.
         let file = self.scope_file(scope);
         let mut scratch = FnCtx::new(
             "lambda".into(),
@@ -204,6 +254,10 @@ impl Compiler {
         scratch.take_context_param(scratch.b.param(0));
         let module = self.scope(scope).module;
         let body_scope = self.new_scope(ScopeKind::Proc, Some(scope), module, None);
+
+        if !block {
+            self.pr.lambda_bodies.insert(body_scope, scope);
+        }
 
         for param in params {
             let Some(name) = param.name else {
@@ -227,10 +281,30 @@ impl Compiler {
             );
         }
 
+        if block {
+            scratch.inferred_return = Some(None);
+            self.with_open_block(|c| c.check_block_stmts(&mut scratch, body_scope, &body.stmts))?;
+
+            return Ok(Some(
+                scratch.inferred_return.flatten().unwrap_or(TypeId::VOID),
+            ));
+        }
+
+        let Some(ast::StmtKind::Return {
+            values, ..
+        }) = body.stmts.first().map(|s| &s.kind)
+        else {
+            return Ok(Some(TypeId::VOID));
+        };
         let value = &values[0].value;
         let op = self.check_expr(&mut scratch, body_scope, value, None)?;
 
-        Ok(Some(match op {
+        Ok(Some(self.lambda_value_type(op, value.span)?))
+    }
+
+    /// The result type a lambda gets from the value `op` it returns.
+    pub(in crate::sema) fn lambda_value_type(&mut self, op: Operand, span: Span) -> Result<TypeId> {
+        Ok(match op {
             Operand::Const {
                 ty,
                 value,
@@ -238,11 +312,11 @@ impl Compiler {
                 ..
             } => self.ty.default_untyped(ty, &value),
             Operand::Procs(p) if p.len() == 1 && !self.proc(p[0]).is_poly => {
-                self.proc_type(p[0], value.span)?
+                self.proc_type(p[0], span)?
             }
             Operand::Void => TypeId::VOID,
             other => other.ty(),
-        }))
+        })
     }
 
     /// Bindings a lambda argument contributes for a procedure type pattern such as
@@ -256,12 +330,63 @@ impl Compiler {
         bindings: &mut Vec<(Sym, Value, TypeId)>,
         span: Span,
     ) -> Result<()> {
+        self.bind_from_written_types(pattern, (arg.0, arg.1), def_scope, bindings)?;
+
+        // `(x: $T) -> T` with nothing else to bind `T`: the lambda writes no type to give it,
+        // which the check for unbound variables says.
+        let unbound = |name: &Sym| !bindings.iter().any(|(bound, ..)| bound == name);
+
+        if let E::ProcType(header) = &pattern.kind
+            && header
+                .params
+                .iter()
+                .filter_map(|p| p.ty.as_ref())
+                .any(|t| poly_names(t).iter().any(unbound))
+        {
+            return Ok(());
+        }
+
         let Some((_, ty)) = self.lambda_for_pattern(pattern, arg, def_scope, bindings, span)?
         else {
             return Ok(());
         };
 
         self.match_pattern(pattern, ty, bindings, def_scope)
+    }
+
+    /// `(a: int) => ...` given for `(x: $T) -> T`: the types the lambda writes bind the
+    /// pattern's variables, as arguments of those types would.
+    fn bind_from_written_types(
+        &mut self,
+        pattern: &ast::Expr,
+        (scope, lambda): (ScopeId, &ast::ProcHeader),
+        def_scope: ScopeId,
+        bindings: &mut Vec<(Sym, Value, TypeId)>,
+    ) -> Result<()> {
+        let E::ProcType(wanted) = &pattern.kind else {
+            return Ok(());
+        };
+
+        if wanted.params.len() != lambda.params.len() {
+            return Ok(());
+        }
+
+        for (wanted, written) in wanted.params.iter().zip(&lambda.params) {
+            let (Some(wanted), Some(written)) = (&wanted.ty, &written.ty) else {
+                continue;
+            };
+
+            // A parameter written without a type holds a variable of its own.
+            if poly_names(wanted).is_empty() || !poly_names(written).is_empty() {
+                continue;
+            }
+
+            let ty = self.eval_type(scope, written)?;
+
+            self.match_pattern(wanted, ty, bindings, def_scope)?;
+        }
+
+        Ok(())
     }
 
     /// The instance of a lambda for a procedure type pattern such as `(T) -> $R`, and its type:
@@ -327,6 +452,24 @@ impl Compiler {
 
         Ok(Some((inst, ty)))
     }
+}
+
+/// Whether a `return` with a value is among `stmts`, not counting nested procedures.
+fn returns_a_value(stmts: &[ast::Stmt]) -> bool {
+    let mut found = false;
+
+    ast::walk::walk(stmts, &mut |node, _| {
+        if let ast::walk::Node::Stmt(stmt) = node
+            && let ast::StmtKind::Return {
+                values, ..
+            } = &stmt.kind
+        {
+            found |= !values.is_empty();
+        }
+
+        !found
+    });
+    found
 }
 
 /// `1 parameter`, `2 parameters`.

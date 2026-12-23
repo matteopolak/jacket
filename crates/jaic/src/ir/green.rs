@@ -340,6 +340,7 @@ fn defs(inst: &Inst) -> Vec<Val> {
         } => vec![*dst],
         Inst::Call(call) => call.results.clone(),
         Inst::Intrinsic(call) => call.results.clone(),
+        Inst::Asm(_) => Vec::new(),
         Inst::Store {
             ..
         }
@@ -347,6 +348,9 @@ fn defs(inst: &Inst) -> Vec<Val> {
             ..
         }
         | Inst::Zero {
+            ..
+        }
+        | Inst::Vector {
             ..
         }
         | Inst::Loc {
@@ -403,6 +407,16 @@ fn uses_mut(inst: &mut Inst, f: &mut impl FnMut(&mut Val)) {
             f(dst);
             f(src);
         }
+        Inst::Vector {
+            dst,
+            a,
+            b,
+            ..
+        } => {
+            f(dst);
+            f(a);
+            f(b);
+        }
         Inst::Zero {
             dst, ..
         } => f(dst),
@@ -414,6 +428,7 @@ fn uses_mut(inst: &mut Inst, f: &mut impl FnMut(&mut Val)) {
             call.args.iter_mut().for_each(f);
         }
         Inst::Intrinsic(call) => call.args.iter_mut().for_each(f),
+        Inst::Asm(asm) => asm.args.iter_mut().for_each(f),
         Inst::IConst {
             ..
         }
@@ -818,6 +833,7 @@ fn emit_prologue(
             results: Vec::new(),
             callee: Callee::Func(rt.exhausted),
             args: Vec::new(),
+            hint: super::InlineHint::Default,
         })));
 
     // Claim the frame, then start over or resume.

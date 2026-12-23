@@ -12,7 +12,7 @@ use crate::intern::Sym;
 use crate::ir::{self, DebugField, DebugType, DebugTypeKind};
 use crate::lang_items::PreludeType;
 use crate::source::Span;
-use crate::types::{ArrayKind, LayoutState, TypeId, TypeKind};
+use crate::types::{ArrayKind, LayoutState, StructId, TypeId, TypeKind};
 
 impl Compiler {
     /// Whether statements of `file` get positions although the procedure is in another file: a
@@ -28,7 +28,13 @@ impl Compiler {
     }
 
     /// Start the debug side table of a procedure body being lowered.
-    pub(super) fn begin_func_debug(&mut self, f: &mut FnCtx, id: ProcId, span: Span) {
+    pub(super) fn begin_func_debug(
+        &mut self,
+        f: &mut FnCtx,
+        id: ProcId,
+        span: Span,
+        returns: &[TypeId],
+    ) {
         if !self.options.debug_info() {
             return;
         }
@@ -40,6 +46,7 @@ impl Compiler {
             name,
             file: span.file.0,
             line,
+            result: returns.first().map(|t| t.0),
             scopes: vec![ir::DebugScope {
                 parent: 0,
                 line,
@@ -169,6 +176,20 @@ impl Compiler {
         self.collect_debug_types_of(None);
     }
 
+    /// Puts the globals in the order they are declared in. They were recorded as they were made,
+    /// and a body or a run taken from a cache makes them later than checking it does, or not.
+    pub(super) fn order_debug_globals(&mut self) {
+        let program = &mut self.out.program;
+        let keys = &program.global_keys;
+
+        // The key tells apart those of one line: the instances of a procedure's.
+        program.debug_globals.sort_by(|a, b| {
+            let place = |g: &ir::DebugGlobal| (g.file, g.line, keys[g.global.0 as usize]);
+
+            place(a).cmp(&place(b)).then_with(|| a.name.cmp(&b.name))
+        });
+    }
+
     /// Describe the types of the variables of the functions marked in `live` (all of them when
     /// `None`) and of every global (idempotent).
     pub(super) fn collect_debug_types_of(&mut self, live: Option<&[bool]>) {
@@ -181,6 +202,7 @@ impl Compiler {
 
             if let Some(debug) = func.as_ref().and_then(|f| f.debug.as_ref()) {
                 pending.extend(debug.vars.iter().map(|v| v.ty));
+                pending.extend(debug.result);
             }
         }
 
@@ -273,7 +295,12 @@ impl Compiler {
             Some(_) => self.ty.types.full_name(ty),
             None => self.ty.types.debug_name(ty),
         };
+        // A struct nothing laid out yet, alone or held in an array, is described by its members
+        // all the same: what is described must not depend on whether a body happened to need its
+        // size. A type that cannot be laid out has no size to give.
+        let complete = self.ensure_complete(ty, Span::NONE).is_ok();
         let kind = match self.ty.types.kind(ty).clone() {
+            _ if !complete => DebugTypeKind::Void,
             TypeKind::Bool => DebugTypeKind::Bool,
             TypeKind::Int {
                 signed, ..
@@ -342,24 +369,21 @@ impl Compiler {
                 }
             }
             TypeKind::Struct(s) => {
-                // A struct nothing laid out yet is described by its members all the same: what is
-                // described must not depend on whether a body happened to need its size.
-                if self.ty.types.struct_info(s).layout != LayoutState::Done {
-                    let _ = self.size_of(ty, Span::NONE);
-                }
-
                 let info = self.ty.types.struct_info(s);
 
+                // Still not done: a struct inside its own layout, which only a `#modify` reaches.
                 if info.layout == LayoutState::Done {
-                    let fields = info
-                        .fields
-                        .iter()
-                        .filter_map(|f| Some(field(f.name?.as_str(), f.ty.0, f.offset)))
-                        .collect();
+                    let mut fields = Vec::new();
+
+                    self.debug_members(s, 0, &mut fields);
+
+                    // A member of a struct in a union is not at the start, which only the
+                    // description of a struct can say.
+                    let union = info.is_union && fields.iter().all(|f| f.offset == 0);
 
                     DebugTypeKind::Struct {
                         fields,
-                        union: info.is_union,
+                        union,
                     }
                 } else {
                     DebugTypeKind::Void
@@ -405,6 +429,23 @@ impl Compiler {
             },
             kind,
             scope: owner.map(|o| o.0),
+        }
+    }
+
+    /// The members a debugger lists for the struct at `offset` in the described type. One with
+    /// no name (an anonymous struct or union, or `using Some_Type;`) is its own members.
+    fn debug_members(&self, s: StructId, offset: u64, out: &mut Vec<DebugField>) {
+        for member in self.ty.types.struct_info(s).fields.iter() {
+            let at = offset + member.offset;
+
+            match member.name {
+                Some(name) => out.push(field(name.as_str(), member.ty.0, at)),
+                None => {
+                    if let TypeKind::Struct(inner) = self.ty.types.kind(member.ty) {
+                        self.debug_members(*inner, at, out);
+                    }
+                }
+            }
         }
     }
 }

@@ -1,9 +1,11 @@
 //! Creating procedures and building their signatures and types.
-use super::model::{ParamInfo, ProcInfo, Signature, has_poly, validate_c_variadic_header};
+use super::model::{ParamInfo, ProcInfo, Signature, has_poly, validate_variadic_header};
+use crate::ast::walk::{Node, walk_node};
 use crate::diagnostics::Code;
 use crate::ide::{Owner, Recorder};
 use crate::lang_items::PreludeType;
 use crate::sema::SourceState;
+use crate::sema::err_help;
 use crate::sema::lower::Operand;
 use crate::sema::scope::{EntityKind, Resolved, ScopeKind};
 use crate::sema::{
@@ -47,6 +49,7 @@ impl Compiler {
                 is_poly,
                 poly_checked: is_poly,
                 is_macro,
+                code_insert_depth: self.code_insert_depth,
                 export,
                 ..ProcInfo::new(name, lit, scope, span)
             },
@@ -57,6 +60,26 @@ impl Compiler {
         }
 
         id
+    }
+
+    /// A library has one procedure of a name, with one signature, so `p` declared `#foreign`
+    /// cannot be polymorphic.
+    pub(in crate::sema) fn check_foreign_not_poly(
+        &self,
+        p: ProcId,
+        lit: &ast::ProcLit,
+        span: Span,
+    ) -> Result<()> {
+        if lit.header.foreign.is_some() && self.proc(p).is_poly {
+            return err_help(
+                Code::ForeignPolymorphic,
+                span,
+                "a `#foreign` procedure cannot be polymorphic",
+                "declare one with concrete types, and call it from a polymorphic procedure",
+            );
+        }
+
+        Ok(())
     }
 
     /// `new_proc` for a procedure written in source. `x: $Name`, where `Name` already names
@@ -127,6 +150,54 @@ impl Compiler {
         self.new_proc(name, lit, scope, span)
     }
 
+    /// `(body: Code) -> body.type #expand`: a macro whose result type reads one of its `Code`
+    /// parameters needs the argument to resolve that type, so the parameter is baked: each call
+    /// with different code gets its own signature. Whether a parameter takes `Code` is decided
+    /// from its resolved type; one that cannot be resolved yet is decided at a later use.
+    fn bake_code_params_read_by_results(&mut self, id: ProcId) {
+        let lit = self.proc(id).lit.clone();
+
+        if !lit.header.flags.expand() {
+            return;
+        }
+
+        let scope = self.proc(id).scope;
+
+        for (i, p) in lit.header.params.iter().enumerate() {
+            let (Some(name), Some(ty), false) = (p.name, &p.ty, p.baked) else {
+                continue;
+            };
+
+            if !lit
+                .header
+                .returns
+                .iter()
+                .any(|r| r.ty.as_ref().is_some_and(|t| reads(t, name.name)))
+            {
+                continue;
+            }
+
+            // `$T/Code` takes what its restriction names.
+            let written = match &ty.kind {
+                ast::ExprKind::PolyRestricted {
+                    restriction, ..
+                } => restriction,
+                _ => ty,
+            };
+
+            if has_poly(written) || self.eval_type(scope, written).ok() != Some(TypeId::CODE) {
+                continue;
+            }
+
+            let proc = &mut self.pr.procs[id.0 as usize];
+            let mut header = (*proc.lit.header).clone();
+
+            header.params[i].baked = true;
+            proc.lit = Arc::new(proc.lit.with_header(Arc::new(header)));
+            proc.is_poly = true;
+        }
+    }
+
     /// A parameter typed with a bare polymorphic struct (`t: *Table`) makes the
     /// procedure polymorphic; that needs name resolution, so it is decided lazily.
     ///
@@ -134,6 +205,8 @@ impl Compiler {
     /// resolved yet (a `#placeholder` a metaprogram has not defined) leaves the procedure
     /// unchecked, to be decided again, instead of fixing it as monomorphic.
     pub fn refresh_implicit_poly(&mut self, id: ProcId) -> Result<()> {
+        self.bake_code_params_read_by_results(id);
+
         if self.proc(id).poly_checked {
             return Ok(());
         }
@@ -264,7 +337,7 @@ impl Compiler {
                 param.baked
                     && matches!(
                         param.default.as_ref().map(|d| &d.kind),
-                        Some(ast::ExprKind::Code(_))
+                        Some(ast::ExprKind::Code(..))
                     ),
             );
         };
@@ -274,16 +347,23 @@ impl Compiler {
         // Every call asks this of each parameter of each candidate, and a name that resolved to
         // a type keeps meaning it.
         let key = (proc, ty.span, name);
+        // The facts of the answer are kept while a body that asked is there.
+        let first = self.ed.probed(proc, ty.span);
 
-        if let Some(&is_code) = self.caches.param_is_code.get(&key) {
+        if !first && let Some(&is_code) = self.caches.param_is_code.get(&key) {
             return Some(is_code);
         }
 
         let scope = self.proc(proc).scope;
+        // What the name resolves to is kept apart from the body that asked first, so that
+        // another body asking finds it, and from the signature's own: no body asking leaves none.
+        let frame = self.ide_enter(Owner::Probe(proc));
         let resolved = match self.named_type(scope, name) {
             Some(named) => named,
             None => self.eval_type(scope, ty),
         };
+
+        self.ide_leave(frame);
 
         match resolved {
             Ok(ty) => {
@@ -292,8 +372,34 @@ impl Compiler {
                 self.caches.param_is_code.insert(key, is_code);
                 Some(is_code)
             }
+            // `b: T` beside `a: $T` never resolves here: it stands for whatever a call binds, and
+            // an answer of "not yet" would have each large overload set summarized again.
+            Err(_) if self.header_introduces(proc, name) => {
+                self.caches.param_is_code.insert(key, false);
+                Some(false)
+            }
             Err(_) => None,
         }
+    }
+
+    /// Whether a parameter of `proc` introduces the polymorphic variable `name` with `$name`.
+    fn header_introduces(&self, proc: ProcId, name: Sym) -> bool {
+        let lit = self.proc(proc).lit.clone();
+        let mut found = false;
+        let mut stack = Vec::new();
+
+        for ty in lit.header.params.iter().filter_map(|p| p.ty.as_ref()) {
+            ast::walk::walk_node(ast::walk::Node::Expr(ty), &mut stack, &mut |node, _| {
+                found |= matches!(node, ast::walk::Node::Expr(e) if matches!(
+                    e.kind,
+                    ast::ExprKind::PolyVar { name: n, .. }
+                    | ast::ExprKind::PolyRestricted { name: n, .. } if n == name
+                ));
+                !found
+            });
+        }
+
+        found
     }
 
     /// The type `name` stands for in `scope` when it is declared as exactly one type, found
@@ -331,33 +437,43 @@ impl Compiler {
             return Ok(sig.clone());
         }
 
-        let frame = self.ed.enter(Owner::Signature(id));
-        let sig = self.make_signature(id, span);
+        let frame = self.ide_enter(Owner::Signature(id));
+        // A parameter naming a polymorphic struct bare (`f: *Table`) makes it polymorphic,
+        // which must be known before its types are: `*Table` alone is a type too.
+        let implicit = self.refresh_implicit_poly(id);
 
-        self.ed.leave(frame);
+        if implicit.is_ok() && self.proc(id).is_poly {
+            self.ide_leave(frame);
+
+            // The asker's error, not the procedure's: replacing the asker must take it back.
+            return Err(Box::new(self.no_one_signature(id, span)));
+        }
+
+        let sig = implicit.and_then(|()| self.make_signature(id, span));
+
+        if let Err(error) = &sig {
+            self.ed.failed(Owner::Signature(id), error);
+        }
+
+        self.ide_leave(frame);
         sig
+    }
+
+    /// The error of asking the polymorphic `id` for its signature, at `span`.
+    fn no_one_signature(&self, id: ProcId, span: Span) -> Diagnostic {
+        Diagnostic::new(
+            Code::ProcPolymorphicProcedure,
+            span,
+            format!(
+                "polymorphic procedure `{}` needs arguments to determine its types",
+                self.proc(id).name
+            ),
+        )
+        .with_help("call it with arguments, or name the types it takes: `f(int)`")
     }
 
     /// The part of `signature` that runs once: the procedure has no signature yet.
     fn make_signature(&mut self, id: ProcId, span: Span) -> Result<Arc<Signature>> {
-        // A parameter naming a polymorphic struct bare (`f: *Table`) makes it polymorphic,
-        // which must be known before its types are: `*Table` alone is a type too.
-        self.refresh_implicit_poly(id)?;
-
-        if self.proc(id).is_poly {
-            return Err(Box::new(
-                Diagnostic::new(
-                    Code::ProcPolymorphicProcedure,
-                    span,
-                    format!(
-                        "polymorphic procedure `{}` needs arguments to determine its types",
-                        self.proc(id).name
-                    ),
-                )
-                .with_help("call it with arguments, or name the types it takes: `f(int)`"),
-            ));
-        }
-
         if self.proc(id).sig_resolving {
             self.epochs.in_progress_misses += 1;
 
@@ -380,7 +496,7 @@ impl Compiler {
                 if let Some(&(_, first)) = seen.iter().find(|(n, _)| *n == name.name) {
                     return Err(Box::new(
                         Diagnostic::new(
-                            Code::ProcAlreadyDeclaredScope,
+                            Code::AlreadyDeclaredScope,
                             name.span,
                             format!("`{}` is already declared in this scope", name.name),
                         )
@@ -403,9 +519,28 @@ impl Compiler {
             self.check_instance_defaults(id, &sig, span)?;
         }
 
+        self.check_macro_declaration(id)?;
         self.check_operator_declaration(id, &sig)?;
         self.pr.procs[id.0 as usize].sig = Some(sig.clone());
         Ok(sig)
+    }
+
+    /// Rejects a `#foreign` macro: it is expanded at the call, so it has no symbol to link.
+    pub(in crate::sema) fn check_macro_declaration(&self, id: ProcId) -> Result<()> {
+        let p = self.proc(id);
+
+        if p.is_macro && p.lit.header.foreign.is_some() {
+            return err(
+                Code::ProcMacroForeign,
+                p.span,
+                format!(
+                    "macro `{}` cannot be `#foreign`: it is expanded at the call, so it has no symbol to link",
+                    p.name
+                ),
+            );
+        }
+
+        Ok(())
     }
 
     /// Rejects the `operator` declarations the language has no use for: the assignment `=` and
@@ -556,7 +691,7 @@ impl Compiler {
         let p = self.proc(id);
         let header = p.lit.header.clone();
 
-        validate_c_variadic_header(&header)?;
+        validate_variadic_header(&header)?;
         let scope = p.bindings.unwrap_or(p.scope);
         // Baked (`$x`) parameters are constants of the instance, not runtime parameters.
         let runtime: Vec<&ast::Param> = header.params.iter().filter(|p| !p.baked).collect();
@@ -879,7 +1014,12 @@ impl Compiler {
             let variadic = sig.params.iter().any(|p| p.variadic);
 
             if let Some(&first) = shapes.get(&(scope, params.clone(), variadic)) {
+                let name = self.entity(id).name;
                 let first = self.entity(first).span;
+
+                if let Some(facts) = self.ed.facts_mut() {
+                    facts.clashing.insert(name);
+                }
 
                 return Err(Box::new(
                     Diagnostic::new(
@@ -922,4 +1062,18 @@ impl SourceState {
                 .any(|p| p.name.is_some_and(|n| n.as_str() == w))
         })
     }
+}
+
+/// Whether the expression `expr` reads the name `name`.
+fn reads(expr: &ast::Expr, name: Sym) -> bool {
+    let mut found = false;
+
+    walk_node(Node::Expr(expr), &mut Vec::new(), &mut |node, _| {
+        if let Node::Expr(e) = node {
+            found |= matches!(e.kind, ast::ExprKind::Ident(n) if n == name);
+        }
+
+        !found
+    });
+    found
 }

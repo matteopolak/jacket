@@ -102,7 +102,8 @@ impl Compiler {
             return self.skip_literal_hints(procs, args, hints);
         }
 
-        let mut hints: Vec<Option<TypeId>> = vec![None; args.len()];
+        // Stays empty, which reads as no hint anywhere, until a parameter is a float.
+        let mut hints: Vec<Option<TypeId>> = Vec::new();
         let mut any = false;
 
         for &proc in procs {
@@ -137,11 +138,16 @@ impl Compiler {
                     })
                     .filter(|&t| self.ty.types.is_float(t));
 
-                match (ty, hints[i]) {
-                    (None, _) => {}
-                    (Some(t), None) => hints[i] = Some(t),
-                    (Some(t), Some(have)) if have != t => hints[i] = Some(TypeId::F32),
-                    _ => {}
+                let Some(t) = ty else {
+                    continue;
+                };
+
+                hints.resize(args.len(), None);
+
+                match hints[i] {
+                    None => hints[i] = Some(t),
+                    Some(have) if have != t => hints[i] = Some(TypeId::F32),
+                    Some(_) => {}
                 }
             }
         }
@@ -185,7 +191,7 @@ impl Compiler {
         discard: &[bool],
         hints: &[Option<TypeId>],
     ) -> Result<Vec<CallArg>> {
-        let mut out = Vec::new();
+        let mut out = Vec::with_capacity(args.len());
 
         for (i, a) in args.iter().enumerate() {
             let op = if is_deferred(&a.value)
@@ -237,8 +243,9 @@ impl Compiler {
 
     /// The value of `op` as of now, when it is a place (see `precheck_args_deferring`): a scalar
     /// is loaded, a string, struct or other aggregate is copied. Fixed-size arrays stay places,
-    /// since they convert to views of the original.
-    fn read_now(&mut self, f: &mut FnCtx, op: Operand, span: Span) -> Result<Operand> {
+    /// since they convert to views of the original. The variable is remembered: an `Any` made of
+    /// the value points at it (`box_any`).
+    pub(super) fn read_now(&mut self, f: &mut FnCtx, op: Operand, span: Span) -> Result<Operand> {
         let Operand::Place {
             ty,
             addr,
@@ -285,6 +292,8 @@ impl Compiler {
                 },
             );
         }
+
+        f.b.mark_read(val, addr);
 
         Ok(Operand::Value {
             ty,
@@ -377,7 +386,7 @@ impl Compiler {
 /// Whether evaluating `expr` can change a variable another argument reads: it calls something,
 /// runs a block or assigns. Reads and operators on reads cannot (an overloaded operator that
 /// changes its operands is the one case this does not see).
-fn may_have_effects(expr: &ast::Expr) -> bool {
+pub(super) fn may_have_effects(expr: &ast::Expr) -> bool {
     use ast::ExprKind as E;
 
     match &expr.kind {
@@ -395,6 +404,12 @@ fn may_have_effects(expr: &ast::Expr) -> bool {
         E::Cast {
             value, ..
         } => may_have_effects(value),
+        E::StructLit {
+            fields, ..
+        } => fields.iter().any(|field| may_have_effects(&field.value)),
+        E::ArrayLit {
+            elems, ..
+        } => elems.iter().any(may_have_effects),
         _ => true,
     }
 }

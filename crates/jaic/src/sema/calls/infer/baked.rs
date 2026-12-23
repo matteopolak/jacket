@@ -57,7 +57,7 @@ impl Compiler {
                 (Some(t), _) => {
                     !procs::has_poly(t) && self.eval_type(type_scope, t).ok() == Some(TypeId::CODE)
                 }
-                (None, Some(d)) => matches!(d.kind, E::Code(_)),
+                (None, Some(d)) => matches!(d.kind, E::Code(..)),
                 (None, None) => false,
             };
 
@@ -171,22 +171,16 @@ impl Compiler {
                 _ => None,
             };
 
-            // Any other declared type rejects an argument of a type it does not accept, so
-            // overloads `($c: A)` and `($c: B)` of distinct types tell their arguments apart.
-            if scalar_declared.is_none()
+            // Any other argument is rejected by a declared type that does not accept it, as a
+            // normal parameter does: a type is no `u64`, and overloads `($c: A)` and `($c: B)` of
+            // distinct types tell their arguments apart.
+            let converted = scalar_declared.is_some() && matches!(&op, Operand::Const { .. });
+
+            if !converted
                 && arg.op.is_some()
-                && matches!(
-                    &op,
-                    Operand::Const {
-                        value: Value::Bytes(_) | Value::Int(_) | Value::Float(..),
-                        ..
-                    }
-                )
                 && let Some(t) = &param.ty
                 && !procs::has_poly(t)
                 && let Ok(dt) = self.eval_type(type_scope, t)
-                && dt != TypeId::TYPE
-                && dt != TypeId::CODE
             {
                 st.cost += self.arg_cost(arg, dt, false)?;
             }
@@ -218,6 +212,15 @@ impl Compiler {
                 Operand::Const {
                     value, ..
                 } => value,
+                // A polymorphic procedure is made for the type the parameter asks for, where that
+                // is known (`$f: (int, int) -> int`, or `(T, T) -> bool` once `T` is bound).
+                Operand::Procs(p)
+                    if p.iter().any(|&id| self.proc(id).is_poly)
+                        && let Some(Ok(want)) =
+                            param.ty.as_ref().map(|t| self.eval_type(type_scope, t)) =>
+                {
+                    self.const_value_of_operand(arg.scope, Operand::Procs(p), want, arg.span)?
+                }
                 Operand::Procs(p) if p.len() == 1 => Value::Proc(p[0]),
                 Operand::Procs(p) if !self.proc(p[0]).is_poly => {
                     Value::Proc(self.overload_for_baked(&p, param, def_scope, arg.span)?)
@@ -249,7 +252,7 @@ impl Compiler {
                 }
             };
             let value_ty = if value_ty == TypeId::VOID {
-                match self.type_of_value(&value) {
+                match self.type_of_value(&value)? {
                     TypeId::VOID => op_ty,
                     ty => ty,
                 }

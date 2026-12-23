@@ -1,7 +1,8 @@
 //! Resolving global declarations: constants, globals, types, libraries.
 use super::code_export::Expression;
+use super::exported_variables::exported_variable;
 use super::lower::{Operand, Origin};
-use super::scope::{Builtin, EntityKind, EntityState, Found, Resolved};
+use super::scope::{Builtin, EntityKind, EntityState, Found, Resolved, ScopeKind};
 use super::value::LibraryId;
 use super::{
     Arc, Compiler, Diagnostic, EntityId, FileId, Result, ScopeId, Span, Sym, TypeId, Value, ast,
@@ -27,7 +28,16 @@ impl Compiler {
         self.check_not_stopped(self.entity(id).span)?;
         self.out.begin_runtime_storage_dependencies();
         let target_reads = self.epochs.target_reads;
+        let run_reads = self.epochs.run_reads;
+        let changed_runs = self.ct.changed_runs;
         let result = self.resolve_entity_with_runtime_dependencies(id);
+
+        if self.epochs.run_made.contains(&id) {
+            self.effects_answered();
+        } else if self.epochs.run_reads != run_reads {
+            self.epochs.run_made.insert(id);
+            self.ct.constant_from_changed |= self.ct.changed_runs != changed_runs;
+        }
 
         if self.epochs.target_made.contains(&id) {
             self.epochs.target_reads += 1;
@@ -90,22 +100,21 @@ impl Compiler {
         }
 
         self.entity_mut(id).state = EntityState::Resolving;
+        self.ed.entity_retrying(id);
         let traps = self.ct.traps;
 
         self.epochs.resolving_depth += 1;
-        let frame = self.ed.enter(Owner::Entity(id));
+        let frame = self.ide_enter(Owner::Entity(id));
         let result = self.resolve_entity_inner(id);
 
-        self.ed.leave(frame);
+        self.ide_leave(frame);
 
         // A declaration of a file or a module is the one that owns its error; a local of a body
         // is part of the body.
         if let Err(error) = &result
             && matches!(
                 self.scope(self.entity(id).scope).kind,
-                crate::sema::scope::ScopeKind::Root
-                    | crate::sema::scope::ScopeKind::Module
-                    | crate::sema::scope::ScopeKind::File
+                ScopeKind::Root | ScopeKind::Module | ScopeKind::File
             )
         {
             self.ed.entity_failed(id, error);
@@ -114,7 +123,15 @@ impl Compiler {
         self.epochs.resolving_depth -= 1;
 
         match &result {
-            Ok(r) => self.entity_mut(id).state = EntityState::Done(r.clone()),
+            Ok(r) => {
+                self.entity_mut(id).state = EntityState::Done(r.clone());
+
+                if !self.ct.parked_asserts.is_empty() {
+                    let (home, name) = (self.entity(id).home, self.entity(id).name);
+
+                    self.unpark_layout_asserts(home, name);
+                }
+            }
             Err(e) if self.ct.traps != traps => {
                 self.entity_mut(id).state = EntityState::Failed(e.clone());
             }
@@ -125,6 +142,12 @@ impl Compiler {
     }
 
     fn resolve_entity_inner(&mut self, id: EntityId) -> Result<Resolved> {
+        let home = self.entity(id).home;
+
+        self.at_instance_depth_of(home, |c| c.resolve_declaration(id))
+    }
+
+    fn resolve_declaration(&mut self, id: EntityId) -> Result<Resolved> {
         let entity = self.entity(id);
         let (name, span, scope) = (entity.name, entity.span, entity.home);
 
@@ -141,7 +164,7 @@ impl Compiler {
             } => {
                 if ty == TypeId::VOID {
                     // Module parameter provided by an import: type from its value.
-                    let ty = self.type_of_value(&value);
+                    let ty = self.type_of_value(&value)?;
 
                     return Ok(Resolved::Const {
                         value,
@@ -199,6 +222,20 @@ impl Compiler {
                 index,
             } => {
                 self.parse_decl_value(scope, &decl)?;
+
+                if decl.backtick
+                    && matches!(
+                        self.scope(scope).kind,
+                        ScopeKind::Module | ScopeKind::File | ScopeKind::Root
+                    )
+                {
+                    return crate::sema::err_help(
+                        Code::BacktickNames,
+                        span,
+                        "backtick names are only valid inside macros",
+                        "a backtick reaches the caller of a macro: outside a macro, leave it out",
+                    );
+                }
 
                 match decl.kind {
                     ast::DeclKind::Const => self.resolve_const_decl(id, scope, name, &decl, index),
@@ -338,28 +375,20 @@ impl Compiler {
         })
     }
 
-    /// Returns the type a constant has when it is used with no declared type: integers are `s64`, a float is `float32` unless it requires or defaults to `float64`, a procedure has its procedure type (a void pointer if its signature does not resolve), and aggregates and `void` are `void`.
-    pub fn type_of_value(&mut self, value: &Value) -> TypeId {
-        match value {
+    /// Returns the type a constant has when it is used with no declared type: integers are `s64`, a float is `float64` unless it is a `float32` bit pattern, a procedure has its procedure type (a void pointer if its signature does not resolve), and aggregates and `void` are `void`.
+    pub fn type_of_value(&mut self, value: &Value) -> Result<TypeId> {
+        Ok(match value {
             Value::Int(_) => TypeId::S64,
-            Value::Float(_, p) => {
-                if p.defaults_to_float64 || p.requires_float64 {
-                    TypeId::F64
-                } else {
-                    TypeId::F32
-                }
-            }
+            Value::Float(_, p) => crate::sema::expr::float_literal_type(*p),
             Value::Bool(_) => TypeId::BOOL,
             Value::String(_) => TypeId::STRING,
             Value::Type(_) => TypeId::TYPE,
             Value::Null => TypeId::NULL,
-            // A procedure whose signature does not resolve reports that where it is used; as a
-            // bare value it is only an address.
-            Value::Proc(p) => self.proc_type(*p, Span::NONE).unwrap_or(TypeId::VOID_PTR),
+            Value::Proc(p) => self.proc_type(*p, Span::NONE)?,
             Value::Code(_) => TypeId::CODE,
             Value::Scope(_) => TypeId::SCOPE,
             Value::Bytes(_) | Value::Void => TypeId::VOID,
-        }
+        })
     }
 
     /// The constant a declaration's evaluated value gives: checked against the declared type
@@ -402,7 +431,16 @@ impl Compiler {
         let ty = match expected {
             Some(t) => t,
             None if untyped => {
-                self.entity_mut(id).untyped_const = true;
+                let written = match origin {
+                    Origin::Unsigned(w) => Some(w),
+                    _ => None,
+                };
+                let entity = self.entity_mut(id);
+
+                entity.untyped_const = true;
+                entity.own_type = matches!(origin, Origin::Run | Origin::NamedRun);
+                entity.complement = origin.is_complement();
+                entity.written = written;
                 self.ty.default_untyped(ty, &value)
             }
             None => ty,
@@ -487,6 +525,8 @@ impl Compiler {
             ast::ExprKind::Proc(lit) => {
                 let proc = self.new_source_proc(name, lit.clone(), scope, value.span);
 
+                self.check_foreign_not_poly(proc, lit, value.span)?;
+
                 if !decl.notes.is_empty() {
                     self.pr.proc_decl_notes.insert(proc, decl.notes.to_vec());
                 }
@@ -516,9 +556,7 @@ impl Compiler {
                         "internal compiler error: a procedure type shape is not a procedure type",
                     );
                 };
-                let ty = self.poly_header_type(scope, header);
-
-                self.ty.poly_aliases.insert(ty);
+                let ty = self.poly_shape_alias(scope, header);
 
                 return Ok(Resolved::Const {
                     value: Value::Type(ty),
@@ -556,6 +594,11 @@ impl Compiler {
                 });
             }
             ast::ExprKind::Enum(lit) => {
+                let name = if super::opened_enums::is_unnamed(name) {
+                    Sym::intern("enum")
+                } else {
+                    name
+                };
                 let ty = self.new_enum_type(name, lit, scope)?;
 
                 return Ok(Resolved::Const {
@@ -699,34 +742,29 @@ impl Compiler {
             Some(t) => Some(self.eval_type(scope, t)?),
             None => None,
         };
-        // A typed result of evaluating the initializer to find the type; reused so that
-        // `x := #run f();` runs `f` once.
-        let mut evaluated: Option<Value> = None;
+        // The initializer as evaluated to find the type, whose value the global takes, so that
+        // `x := f();` runs `f` once.
+        let mut evaluated: Option<Operand> = None;
         // Foreign data: `x: T #elsewhere lib;`
         let ty = match (&declared, decl.value.get()) {
             (Some(t), _) => *t,
             (None, Some(v)) => {
-                let op = self.eval_const_or_run(scope, v, None)?;
-
-                match &op {
+                let op = self.eval_const(scope, v, None)?;
+                let ty = match &op {
                     Operand::Const {
                         ty,
                         value,
-                        untyped,
+                        untyped: true,
                         ..
-                    } => {
-                        if *untyped {
-                            self.ty.declared_untyped(*ty, value)
-                        } else {
-                            evaluated = Some(value.clone());
-                            *ty
-                        }
-                    }
+                    } => self.ty.declared_untyped(*ty, value),
                     Operand::Type(_) => TypeId::TYPE,
                     // `f := (x: int) -> int { ... };` holds a pointer to that procedure.
                     Operand::Procs(procs) if procs.len() == 1 => self.proc_type(procs[0], span)?,
                     other => other.ty(),
-                }
+                };
+
+                evaluated = Some(op);
+                ty
             }
             (None, None) => {
                 return err(
@@ -738,6 +776,7 @@ impl Compiler {
         };
 
         self.ensure_storage_type(ty, span)?;
+        self.note_global(name, ty, decl);
 
         if let Some(foreign) = &decl.foreign() {
             return self.foreign_global(scope, name, foreign, ty, span);
@@ -760,13 +799,22 @@ impl Compiler {
             init: Vec::new(),
             relocs: Vec::new(),
             read_only: false,
-            export: None,
+            export: decl
+                .names
+                .iter()
+                .position(|n| n.name == name)
+                .and_then(|index| exported_variable(decl, index)),
             section: decl
                 .notes
                 .iter()
                 .find_map(|n| n.string_argument(SECTION_NOTE))
                 .map(str::to_string),
         });
+
+        if self.is_default_allocator_file(span.file) {
+            self.out.program.scratch_globals.insert(global);
+            self.out.allocator_globals.insert(global);
+        }
 
         self.debug_global(global, name, ty, span);
 
@@ -785,14 +833,14 @@ impl Compiler {
         // reference this global's address see it through `pending_globals`.
         let init = match decl.value.get() {
             Some(v) if matches!(v.kind, ast::ExprKind::Uninit) => None,
-            Some(_) if evaluated.is_some() => {
-                let size = self.size_of(ty, span)?;
-                let mut agg = super::value::Aggregate::zeroed(size, span)?;
+            Some(v) => {
+                let value = match evaluated {
+                    Some(op) => self.const_value_of_operand(scope, op, ty, v.span)?,
+                    None => self.const_value_of_type(scope, v, ty)?,
+                };
 
-                self.write_value(&mut agg, 0, evaluated.as_ref().unwrap(), ty, span)?;
-                Some(Arc::new(agg))
+                Some(self.global_image(&value, ty, v.span)?)
             }
-            Some(v) => Some(self.global_initializer(scope, v, ty)?),
             None => self.default_initializer(ty, span)?,
         };
 
@@ -1113,7 +1161,10 @@ impl TypeState {
     /// untyped instead.
     pub fn declared_untyped(&self, ty: TypeId, value: &Value) -> TypeId {
         match value {
-            Value::Float(x, p) if !p.requires_float64 && !has_big_float32_exponent(*x) => {
+            Value::Float(x, p)
+                if *p != crate::lexer::FloatLiteralPrecision::Float64
+                    && !has_big_float32_exponent(*x) =>
+            {
                 TypeId::F32
             }
             _ => self.default_untyped(ty, value),
@@ -1123,7 +1174,7 @@ impl TypeState {
     /// The natural type of an untyped literal.
     pub fn default_untyped(&self, ty: TypeId, value: &Value) -> TypeId {
         match value {
-            Value::Float(_, p) if p.requires_float64 => TypeId::F64,
+            Value::Float(_, crate::lexer::FloatLiteralPrecision::Float64) => TypeId::F64,
             // A literal is `float64` (`float_literal_type`); a constant that came with a type of
             // its own, such as an element of a baked array, keeps it.
             Value::Float(..) if ty == TypeId::F32 => ty,

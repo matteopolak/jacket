@@ -107,12 +107,24 @@ pub struct Func {
 }
 
 /// Whether native code inlines a function: `inline` and `no_inline` on its declaration.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, jaic_codec::Codec)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, jaic_codec::Codec)]
 pub enum InlineHint {
     #[default]
     Default,
     Always,
     Never,
+}
+
+impl From<jaic_syntax::ast::CallHint> for InlineHint {
+    fn from(hint: jaic_syntax::ast::CallHint) -> Self {
+        use jaic_syntax::ast::CallHint;
+
+        match hint {
+            CallHint::Inline => Self::Always,
+            CallHint::NoInline => Self::Never,
+            CallHint::None => Self::Default,
+        }
+    }
 }
 
 /// What a function was made for. Compile-time code outside a procedure runs in a function of
@@ -206,6 +218,9 @@ pub struct FuncDebug {
     /// Index into `Program::file_paths`.
     pub file: u32,
     pub line: u32,
+    /// Key into `Program::debug_types` of the result, the first of several: DWARF and `CodeView`
+    /// give a procedure one. `None` for a procedure that returns nothing.
+    pub result: Option<u32>,
     /// Lexical scopes. Entry 0 is the procedure body itself; `Inst::Loc::scope` and
     /// `DebugVar::scope` index this.
     pub scopes: Vec<DebugScope>,
