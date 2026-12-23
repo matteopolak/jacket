@@ -117,7 +117,8 @@ class CaseSandboxTests(unittest.TestCase):
                         box.reads = [p for p in box.reads if Path(p).exists()]
 
                         def read(folder):
-                            command, env = jaic_sweep.usb.confine(box, scratch, ["/bin/cat", str(Path(folder) / "file")], {})
+                            show = ["cmd.exe", "/d", "/c", "type"] if sys.platform == "win32" else ["/bin/cat"]
+                            command, env = jaic_sweep.usb.confine(box, scratch, [*show, str(Path(folder) / "file")], None)
                             return subprocess.run(command, env=env, capture_output=True, text=True, encoding="utf-8")
 
                         self.assertEqual(read(copy).stdout, "own")

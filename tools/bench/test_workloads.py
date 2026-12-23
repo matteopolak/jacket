@@ -116,16 +116,19 @@ class NativeLibsDirTests(unittest.TestCase):
     def test_the_environment_names_the_libraries_of_the_compiler_under_test(self):
         with mock.patch.dict(os.environ, {'JAIC_NATIVE_LIBS': '/release/native-libs/linux-x64'}):
             self.assertEqual(workloads.native_libs_dir(), Path('/release/native-libs/linux-x64'))
-        with mock.patch.dict(os.environ, {}, clear=True):
+        # Only the one variable is removed: Windows names the host's CPU in the environment.
+        with mock.patch.dict(os.environ):
+            os.environ.pop('JAIC_NATIVE_LIBS', None)
             self.assertEqual(workloads.native_libs_dir().name, workloads.host_platform())
 
     def test_a_linked_worktree_reads_the_libraries_it_builds_into_its_own_target(self):
         from bench import cmd_compile, library_compare
         from native_libs import build_native_libs
 
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {}, clear=True), \
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ), \
                 mock.patch('repo_output.main_checkout', return_value=Path(tmp) / 'main'), \
                 mock.patch('repo_output.ROOT', Path(tmp) / 'worktree'):
+            os.environ.pop('JAIC_NATIVE_LIBS', None)
             built = build_native_libs.output_dir()
             built.mkdir(parents=True)
 
