@@ -47,8 +47,9 @@ fn the_host_links_with_its_c_driver() {
     let found = find(&host, "x86_64-apple-darwin").unwrap();
 
     assert_eq!(args(&found), ["--target=x86_64-apple-darwin"]);
-    let host = FakeHost::debian();
+    let mut host = FakeHost::debian();
 
+    host.file("/usr/lib32/crt1.o");
     assert_eq!(
         find(&host, "x86_64-unknown-linux-gnu").unwrap().program,
         PathBuf::from("/usr/bin/cc")
@@ -62,6 +63,7 @@ fn the_host_links_with_its_c_driver() {
 fn a_32_bit_build_finds_the_kernel_headers_that_only_gcc_multilib_links() {
     let mut host = FakeHost::debian();
 
+    host.file("/usr/lib32/crt1.o");
     host.dir("/usr/include/x86_64-linux-gnu/asm");
     let found = find(&host, "i686-unknown-linux-gnu").unwrap();
 
@@ -71,6 +73,45 @@ fn a_32_bit_build_finds_the_kernel_headers_that_only_gcc_multilib_links() {
     );
     // Where `/usr/include/asm` exists the driver already finds them.
     host.dir("/usr/include/asm");
+    let found = find(&host, "i686-unknown-linux-gnu").unwrap();
+
+    assert_eq!(args(&found), ["-m32"]);
+}
+
+#[test]
+fn a_32_bit_build_without_the_32_bit_c_library_says_how_to_get_one() {
+    let error = find(&FakeHost::debian(), "i686-unknown-linux-gnu").unwrap_err();
+
+    assert!(
+        error.notes.iter().any(|note| note.contains("apt install")),
+        "{error}"
+    );
+}
+
+#[test]
+fn fedora_keeps_the_32_bit_c_library_in_usr_lib() {
+    let mut host = FakeHost::debian();
+
+    host.file("/usr/lib64/crt1.o");
+    assert!(find(&host, "i686-unknown-linux-gnu").is_err());
+
+    host.file("/usr/lib/crt1.o");
+    let found = find(&host, "i686-unknown-linux-gnu").unwrap();
+
+    assert_eq!(args(&found), ["-m32"]);
+}
+
+#[test]
+fn arch_s_usr_lib_is_64_bit_and_its_32_bit_c_library_is_in_lib32() {
+    let mut host = FakeHost::debian();
+
+    // `/usr/lib64` is a link to `lib`, so both names hold the 64-bit file.
+    host.link("/usr/lib64", "lib")
+        .file("/usr/lib/crt1.o")
+        .file("/usr/lib64/crt1.o");
+    assert!(find(&host, "i686-unknown-linux-gnu").is_err());
+
+    host.file("/usr/lib32/crt1.o");
     let found = find(&host, "i686-unknown-linux-gnu").unwrap();
 
     assert_eq!(args(&found), ["-m32"]);

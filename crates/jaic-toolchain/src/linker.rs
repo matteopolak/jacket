@@ -166,7 +166,7 @@ fn unix(lookup: &Lookup, target: Target, overrides: &Overrides) -> Result<Found,
         // kernel's `asm/` headers (which the C library's own headers include) in the 64-bit
         // multiarch folder, and only the `gcc-multilib` package links them from `/usr/include/asm`;
         // `libc6-dev-i386` and `lib32gcc-*-dev`, which are all a 32-bit build needs, do not.
-        if target.cpu == TargetCpu::X86 && host.cpu == TargetCpu::X64 {
+        if target.cpu == TargetCpu::X86 && host.cpu == TargetCpu::X64 && has_32_bit_libc(lookup) {
             let mut args = vec![OsString::from("-m32")];
             let multiarch = Path::new("/usr/include/x86_64-linux-gnu");
 
@@ -182,6 +182,20 @@ fn unix(lookup: &Lookup, target: Target, overrides: &Overrides) -> Result<Found,
     }
 
     cross_linux(lookup, target, overrides)
+}
+
+/// Whether the system C driver has a 32-bit x86 C library to link with: without one the link
+/// cannot find `crt1.o`.
+fn has_32_bit_libc(lookup: &Lookup) -> bool {
+    let is_file = |path: &str| lookup.host.is_file(Path::new(path));
+
+    // Debian and Arch keep it in a folder of its own. Fedora keeps it in `/usr/lib` beside a
+    // 64-bit `/usr/lib64`; on Arch `/usr/lib64` is a link to `/usr/lib`, which is 64-bit.
+    is_file("/usr/lib32/crt1.o")
+        || is_file("/usr/lib/i386-linux-gnu/crt1.o")
+        || is_file("/usr/lib/crt1.o")
+            && is_file("/usr/lib64/crt1.o")
+            && lookup.host.read_link(Path::new("/usr/lib64")).is_none()
 }
 
 /// A Linux target on a machine whose `cc` does not build for it.
