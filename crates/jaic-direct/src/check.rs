@@ -68,7 +68,7 @@ pub fn inst_name(inst: &Inst) -> String {
             Callee::Indirect(..) => "Call(indirect)".into(),
         },
         Inst::Intrinsic(call) => format!("Intrinsic({:?})", call.op),
-        Inst::Asm(_) => "an x86 `#asm` block".into(),
+        Inst::Asm(_) => "an `#asm` block".into(),
         Inst::Loc {
             ..
         } => "Loc".into(),

@@ -96,6 +96,32 @@ jaic checks the target only for blocks that are in the compiled program. A proce
 - A `syscall` argument is a register pinned to `di`, `si`, `d`, `10`, `8` or `9`.
 - `!`, `!n`, `!d`, `!u` and `!z` after the source of a conversion set the rounding of that instruction, between registers, 512 bits wide or scalar.
 
+### arm64
+
+`#asm ARM64 { }` holds arm64 instructions under Arm's names, destination first. Features follow with commas: `NEON`, `CRC32`, `AES`, `PMULL`, `SHA1`, `SHA256`, `SHA512`, `SHA3` and `LSE`. A block built for another CPU is an error, so put it in `#if CPU == .ARM64`.
+
+```jai fragment
+sum4 :: (a: *u32, b: *u32, out: *u32) {
+    #if CPU == .ARM64 {
+        #asm ARM64 {
+            ldr.q x:, [a];
+            ldr.q y:, [b];
+            add.4s z:, x, y;
+            str.q z, [out];
+        }
+    } else {
+        for 0..3  out[it] = a[it] + b[it];
+    }
+}
+```
+
+- A general register is `.x`, 64 bits, or `.w`, 32 bits. A variable of 4 bytes or fewer makes the line `.w`.
+- A vector instruction takes an arrangement (`.8b`, `.16b`, `.4h`, `.8h`, `.2s`, `.4s`, `.1d`, `.2d`), and a scalar one a size (`.b`, `.h`, `.s`, `.d`, `.q`).
+- A shifted register is written `add d, n, m, lsl 3`, and a condition is the last operand: `csel d, a, b, hs`.
+- An address is `[base]`, `[base + offset]` or `[base + index*8]`, the scale matching the size of the access.
+- The flags, variables and computed operands behave as in an x86 block. `===` is not accepted.
+- `yield`, `isb`, `dmb ish`, `dsb sy` and `prfm pldl1keep, [p]` are hints and barriers; system registers and system calls are not instructions of a block.
+
 ### Shifts
 
 Shift operations can be expressed with `shrd` in an `#asm` block. The following block implements a shift with a `shrd` instruction.[47]

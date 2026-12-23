@@ -672,7 +672,7 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
                 _ => true,
             },
             Inst::Intrinsic(i) => return super::intrinsics::refuses(func, i, target),
-            Inst::Asm(_) => false,
+            Inst::Asm(_) => true,
         };
 
         (!ok).then(|| Refusal::fault(name()))
@@ -956,6 +956,10 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
         call: &jaic::ir::CallInst,
     ) {
         self.lower_llvm(cx, op, &call.args, &call.results);
+    }
+
+    fn asm(&mut self, cx: &mut FuncCx<'_>, asm: &jaic::ir::asm::AsmInst) {
+        self.asm_block(cx, asm);
     }
 
     fn intrinsic(&mut self, cx: &mut FuncCx<'_>, inst: &IntrinsicInst) {

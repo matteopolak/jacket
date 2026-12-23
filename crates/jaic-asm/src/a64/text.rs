@@ -875,6 +875,12 @@ impl Emit for Text<'_> {
         ));
     }
 
+    fn verbatim(&mut self, words: &[u32]) {
+        for word in words {
+            self.line(format_args!(".inst\t{word:#010x}"));
+        }
+    }
+
     fn brk(&mut self, imm: u16) {
         self.line(format_args!("brk\t#{imm}"));
     }

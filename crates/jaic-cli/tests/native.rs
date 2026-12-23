@@ -864,6 +864,17 @@ fn asm_cpuid_keeps_rbx() {
     asm_instructions_run_natively_with("direct-asm-rbx", &["-backend", "direct"], &[name]);
 }
 
+/// Values live around a block that takes registers of each class are unchanged, those C keeps
+/// across a call included, with the optimized LLVM build and the direct backend, which has no
+/// optimized one. Each host runs the blocks of its own CPU.
+#[test]
+fn asm_keeps_the_values_around_a_block() {
+    let name = "asm-live-values";
+
+    asm_instructions_run_natively_with("native-asm-live", &["-o"], &[name]);
+    asm_instructions_run_natively_with("direct-asm-live", &["-backend", "direct"], &[name]);
+}
+
 /// The `#asm` instruction tests, in `tests/compiler/regressions`; the last two are string compares.
 const ASM_TESTS: [&str; 8] = [
     "asm-aggregate-operands",
@@ -875,6 +886,70 @@ const ASM_TESTS: [&str; 8] = [
     "asm-string-compare",
     "asm-string-compare-operands",
 ];
+
+/// `#asm ARM64` on every host: compile time computes each instruction.
+#[test]
+fn asm_arm64_runs_at_compile_time() {
+    let source = repo_root().join("tests/compiler/regressions/asm-arm64.jai");
+    let output = jaic!()
+        .args(["-check", "-os", "linux", "-cpu", "arm64"])
+        .arg(&source)
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// The same program built for arm64 and run under `qemu-aarch64`: LLVM, and direct placing the
+/// words itself.
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn asm_arm64_runs_under_emulation() {
+    let dir = TempDir::new("native-asm-arm64");
+
+    for (name, program, args) in [
+        ("default", "asm-arm64", &[][..]),
+        ("optimized", "asm-arm64", &["-o"][..]),
+        ("direct", "asm-arm64", &["-backend", "direct"][..]),
+        ("live-optimized", "asm-live-values", &["-o"][..]),
+        (
+            "live-direct",
+            "asm-live-values",
+            &["-backend", "direct"][..],
+        ),
+    ] {
+        let source = repo_root().join(format!("tests/compiler/regressions/{program}.jai"));
+        let exe = dir.join(name);
+        let build = jaic!()
+            .args(args)
+            .args(["-target", "aarch64-linux-gnu", "-exe"])
+            .arg(&exe)
+            .arg(&source)
+            .current_dir(dir.path())
+            .output()
+            .unwrap();
+
+        assert!(
+            build.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&build.stderr)
+        );
+        let run = Command::new("qemu-aarch64")
+            .args(["-L", "/usr/aarch64-linux-gnu"])
+            .arg(&exe)
+            .output()
+            .expect(
+                "arm64 runs need qemu-aarch64 and the arm64 C library \
+                 (Debian: `apt install qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross`)",
+            );
+
+        assert_eq!(String::from_utf8_lossy(&run.stdout), "ok\n", "{name}");
+    }
+}
 
 /// The SHA extension instructions run as instructions with each backend where the processor has
 /// them (x86-64 with SHA-NI, as GitHub's runners do). Elsewhere the program says why it did not
@@ -1039,8 +1114,12 @@ fn cranelift_names_itself_and_hands_llvm_what_it_cannot_build() {
         "#import \"Basic\";\nmain :: () { print(\"ok\\n\"); }\n",
     )
     .unwrap();
-    // `#asm` string compares (`Capabilities::string_compare`) are LLVM's.
-    let asm = repo_root().join("tests/compiler/regressions/asm-string-compare.jai");
+    // Cranelift has none of these blocks' instructions; each CPU has its own.
+    let asm = repo_root().join(if cfg!(target_arch = "x86_64") {
+        "tests/compiler/regressions/asm-string-compare.jai"
+    } else {
+        "tests/compiler/regressions/asm-arm64.jai"
+    });
 
     // Cranelift builds for Linux, macOS and x64 Windows; LLVM writes arm64 Windows builds.
     let unoptimized = if cfg!(all(windows, not(target_arch = "x86_64"))) {

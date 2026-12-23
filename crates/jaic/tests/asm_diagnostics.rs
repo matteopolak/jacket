@@ -124,3 +124,49 @@ fn lock_on_an_instruction_that_cannot_take_it() {
         Some(TargetCpu::X64),
     );
 }
+
+/// An `#asm ARM64` block says what arm64 takes where an x86 habit writes something else.
+#[test]
+fn arm64_mistakes() {
+    for (name, code, body) in [
+        (
+            "asm-arm64-q-size",
+            "asm-no-instruction-form",
+            "x := 1; #asm ARM64 { add.q x, x, x; }",
+        ),
+        (
+            "asm-arm64-d-size",
+            "asm-no-instruction-form",
+            "x := 1; #asm ARM64 { add.d x, x, x; }",
+        ),
+        (
+            "asm-arm64-arrangement",
+            "asm-no-instruction-form",
+            "#asm ARM64 { add.4s a:, b:, c:; fmla a, b, c; }",
+        ),
+        (
+            "asm-arm64-x86-name",
+            "asm-unsupported",
+            "x := 1; #asm ARM64 { addps x, x; }",
+        ),
+        (
+            "asm-arm64-flag",
+            "asm-unset-flag",
+            "x := 1; #asm ARM64 { adc x, x, x; }",
+        ),
+    ] {
+        check_named(
+            name,
+            code,
+            &format!("main :: () {{ {body} }}"),
+            Some(TargetCpu::Arm64),
+        );
+    }
+
+    check_named(
+        "asm-arm64-on-x64",
+        "asm-target-mismatch",
+        "main :: () { x := 1; #asm ARM64 { add x, x, x; } }",
+        Some(TargetCpu::X64),
+    );
+}

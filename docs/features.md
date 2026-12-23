@@ -13,7 +13,7 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 - [`defer`](spec/statements/defer.md), [`using`](spec/basics/using.md), [`or_else` and `or_return`](spec/expressions/or-operators.md), [operator overloading](spec/expressions/operator-overloading.md) and [varargs](spec/procedures/varargs.md).
 - [`Any` and type info](spec/types/type-info.md): inspect any type at run time or compile time.
 - [Foreign code](spec/foreign/foreign.md): call C libraries, export procedures and link statically or dynamically.
-- [SIMD, intrinsics and `#asm`](spec/foreign/intrinsics.md): `#asm` is x86-64 inline assembly, SSE through AVX-512. Compiled code holds the instructions as written, so the CPU must have them; at compile time and under `-interp` jaic computes them itself, on any machine. A block that would be in a program for another CPU is an error: put it in `#if CPU == .X64`.
+- [SIMD, intrinsics and `#asm`](spec/foreign/intrinsics.md): `#asm` is x86-64 inline assembly, SSE through AVX-512, and `#asm ARM64` is arm64, with NEON and the CRC32, AES, SHA and LSE extensions. Compiled code holds the instructions as written, so the CPU must have them; at compile time and under `-interp` jaic computes them itself, on any machine. A block that would be in a program for another CPU is an error: put it in `#if CPU == .X64` or `#if CPU == .ARM64`.
 - [Runtime checks](tools/diagnostics.md) for overflow, array bounds, narrowing casts and missed `#complete` cases. A failure prints a call stack and the line.
 - [Untyped float constants](extensions/float-locals.md) and [distinct types built from integers](extensions/distinct-from.md).
 

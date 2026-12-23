@@ -676,6 +676,7 @@ dependencies = [
  "foldhash",
  "jacket-config",
  "jaic",
+ "jaic-asm",
  "jaic-codec",
  "jaic-isa",
  "jaic-syntax",

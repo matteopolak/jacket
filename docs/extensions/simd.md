@@ -86,7 +86,7 @@ main :: () {
 5 82
 ```
 
-Use these procedures, and the vectors above, when the code has to run on any target. Write `#asm` when you need an instruction the module has no name for: the block is x86-64 only, and you check `cpuid` and provide the other path yourself.
+Use these procedures, and the vectors above, when the code has to run on any target. Write `#asm` or `#asm ARM64` when you need an instruction the module has no name for: a block is for one CPU, and you check `cpu_features()` and provide the other path yourself.
 
 ## Testing dispatch
 

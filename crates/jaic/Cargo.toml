@@ -23,6 +23,7 @@ find-msvc-tools.workspace = true
 jacket-config = { path = "../jacket-config" }
 jaic-syntax = { path = "../jaic-syntax" }
 jaic-codec = { path = "../jaic-codec" }
+jaic-asm = { path = "../jaic-asm" }
 jaic-isa = { path = "../jaic-isa" }
 foldhash = "=0.2.0"
 

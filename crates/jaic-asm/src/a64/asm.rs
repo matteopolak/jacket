@@ -804,6 +804,12 @@ impl Emit for Asm {
         self.word(0xd53b_e040 | r(dst));
     }
 
+    fn verbatim(&mut self, words: &[u32]) {
+        for &word in words {
+            self.word(word);
+        }
+    }
+
     fn brk(&mut self, imm: u16) {
         self.word(0xd420_0000 | (u32::from(imm) << 5));
     }

@@ -11,8 +11,9 @@ use inkwell::InlineAsmDialect;
 use inkwell::attributes::{Attribute, AttributeLoc};
 use inkwell::types::{BasicMetadataTypeEnum, BasicType, BasicTypeEnum, IntType};
 use inkwell::values::{BasicMetadataValueEnum, BasicValue, BasicValueEnum, PointerValue};
-use jaic::ir::asm::AsmInst;
+use jaic::ir::asm::{AsmInst, Built};
 use jaic::ir::{Val, X86Sha};
+use jaic_asm::a64::block as a64;
 use jaic_isa::x64::block::{Bank, Block, Slot};
 
 use super::inst::basic;
@@ -35,11 +36,11 @@ const GPR: [&str; 16] = [
 
 impl<'ctx> Backend<'ctx, '_> {
     pub(super) fn asm_block(&self, st: &FnState<'ctx>, asm: &AsmInst) -> R<()> {
-        if !self.arch.is_x86_64() {
-            return Err("an x86 `#asm` block requires an x86-64 target".into());
-        }
-
-        let built = &asm.block.built;
+        let built = match &asm.block.built {
+            Built::X64(built) if self.arch.is_x86_64() => built,
+            Built::X64(_) => return Err("an x86 `#asm` block requires an x86-64 target".into()),
+            Built::A64(built) => return self.arm64_block(st, asm, built),
+        };
         let has_avx = st.target.has(crate::simd::Feature::Avx);
 
         if built.body.is_empty() {
@@ -190,6 +191,92 @@ impl<'ctx> Backend<'ctx, '_> {
 
         if let Some(context) = context {
             self.asm_context_out(context, built, st, &asm.args)?;
+        }
+
+        Ok(())
+    }
+
+    /// An `#asm ARM64` block: its words as they are, each variable in the register they name.
+    fn arm64_block(&self, st: &FnState<'ctx>, asm: &AsmInst, built: &a64::Block) -> R<()> {
+        if !self.arch.is_aarch64() {
+            return Err("an `#asm ARM64` block requires an arm64 target".into());
+        }
+
+        let mut outputs: Vec<BasicTypeEnum<'ctx>> = Vec::new();
+        let mut inputs: Vec<BasicValueEnum<'ctx>> = Vec::new();
+        let (mut out_constraints, mut in_constraints) = (Vec::new(), Vec::new());
+        let mut stored = Vec::new();
+        let vector = self.ctx.i8_type().vec_type(16);
+
+        for (slot, &arg) in built.slots.iter().zip(&asm.args) {
+            let address = self.get_ptr(st, arg)?;
+            let (name, ty): (String, BasicTypeEnum<'ctx>) = if slot.bank == Bank::Vec {
+                (format!("v{}", slot.register), vector.into())
+            } else {
+                (format!("x{}", slot.register), self.ctx.i64_type().into())
+            };
+            // The x86 shape of a slot, which the loads and stores go by.
+            let shape = Slot {
+                bank: slot.bank,
+                bytes: slot.bytes.min(16),
+                signed: slot.signed,
+                register: slot.register,
+                width: slot.bytes.min(if slot.bank == Bank::Vec {
+                    16
+                } else {
+                    8
+                }),
+                written: slot.written,
+                clears_above: false,
+                context: None,
+                free: false,
+                live_in: slot.live_in,
+            };
+
+            // A register the block writes is an output, so nothing else is kept there.
+            if !slot.written {
+                in_constraints.push(format!("{{{name}}}"));
+                inputs.push(self.asm_load(&shape, address)?);
+
+                continue;
+            }
+
+            let output = outputs.len();
+
+            out_constraints.push(format!("=&{{{name}}}"));
+            outputs.push(ty);
+
+            if slot.live_in {
+                in_constraints.push(output.to_string());
+                inputs.push(self.asm_load(&shape, address)?);
+            }
+
+            stored.push((shape, arg));
+        }
+
+        let text: String = built
+            .body
+            .iter()
+            .map(|op| format!(".inst {:#010x}\n", op.word))
+            .collect();
+        let mut constraints = out_constraints;
+
+        constraints.append(&mut in_constraints);
+
+        if built.memory {
+            constraints.push("~{memory}".into());
+        }
+
+        constraints.push("~{cc}".into());
+
+        let effects = Effects {
+            memory: built.memory,
+            always: built.effects,
+        };
+        let out = self.inline(&text, &constraints.join(","), &outputs, &inputs, effects)?;
+
+        for ((shape, arg), value) in stored.into_iter().zip(out) {
+            self.asm_store(&shape, value, self.get_ptr(st, arg)?)?;
         }
 
         Ok(())

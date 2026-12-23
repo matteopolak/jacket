@@ -1,6 +1,7 @@
 //! The `#asm` block an [`Inst::Asm`](super::Inst::Asm) runs.
 use std::sync::Arc;
 
+use jaic_asm::a64::block as a64;
 use jaic_codec::{Codec, Decode, Encode, Reader};
 /// An operand of an [`AsmLine`].
 pub use jaic_isa::x64::block::Source;
@@ -22,11 +23,17 @@ pub struct AsmLine {
     pub mask: Option<(usize, bool)>,
     /// The embedded rounding mode (`jaic_isa::x64::Insn::round`).
     pub round: Option<u8>,
+    /// An arm64 condition written last.
+    pub condition: Option<u8>,
+    /// An arm64 shift written last: kind and amount.
+    pub shift: Option<(u8, u8)>,
 }
 
 /// A block as it was written, over variables.
 #[derive(Clone, Debug)]
 pub struct AsmSource {
+    /// `#asm ARM64`: the lines are arm64's.
+    pub arm: bool,
     pub vex: bool,
     /// The vector length in bytes of a line without a size.
     pub length: u16,
@@ -37,7 +44,24 @@ pub struct AsmSource {
 /// A block and the instructions built from it.
 pub struct AsmBlock {
     pub source: AsmSource,
-    pub built: Block,
+    pub built: Built,
+}
+
+/// The instructions of a block, for the processor it is written for.
+pub enum Built {
+    X64(Block),
+    A64(a64::Block),
+}
+
+impl Built {
+    /// Whether the block writes variable `v`.
+    #[must_use]
+    pub fn writes(&self, v: usize) -> bool {
+        match self {
+            Built::X64(block) => block.slots[v].written,
+            Built::A64(block) => block.slots[v].written,
+        }
+    }
 }
 
 impl AsmBlock {
@@ -47,26 +71,43 @@ impl AsmBlock {
     /// The first line no processor could run as written. A name the table does not have is
     /// the caller's to report.
     pub fn new(source: AsmSource) -> Result<AsmBlock, Error> {
-        let lines: Vec<Line<'_>> = source
-            .lines
-            .iter()
-            .filter_map(|line| {
-                Some(Line {
-                    instruction: named(&line.name)?,
-                    written: &line.written,
+        let built = if source.arm {
+            let lines: Vec<a64::Line<'_>> = source
+                .lines
+                .iter()
+                .map(|line| a64::Line {
+                    name: &line.name,
                     suffix: line.suffix.as_deref(),
-                    dynamic: line.dynamic,
-                    operands: line.operands.clone(),
-                    mask: line.mask,
-                    round: line.round,
+                    operands: &line.operands,
+                    condition: line.condition,
+                    shift: line.shift,
                 })
-            })
-            .collect();
-        let config = Config {
-            vex: source.vex,
-            length: source.length,
+                .collect();
+
+            Built::A64(a64::build(&source.variables, &lines)?)
+        } else {
+            let lines: Vec<Line<'_>> = source
+                .lines
+                .iter()
+                .filter_map(|line| {
+                    Some(Line {
+                        instruction: named(&line.name)?,
+                        written: &line.written,
+                        suffix: line.suffix.as_deref(),
+                        dynamic: line.dynamic,
+                        operands: line.operands.clone(),
+                        mask: line.mask,
+                        round: line.round,
+                    })
+                })
+                .collect();
+            let config = Config {
+                vex: source.vex,
+                length: source.length,
+            };
+
+            Built::X64(build(config, &source.variables, &lines)?)
         };
-        let built = build(config, &source.variables, &lines)?;
 
         Ok(AsmBlock {
             source,
@@ -148,6 +189,7 @@ impl From<StoredSource> for Source {
 
 impl Encode for AsmSource {
     fn encode(&self, out: &mut Vec<u8>) {
+        self.arm.encode(out);
         self.vex.encode(out);
         self.length.encode(out);
         self.variables.len().encode(out);
@@ -174,12 +216,15 @@ impl Encode for AsmSource {
                 .encode(out);
             line.mask.encode(out);
             line.round.encode(out);
+            line.condition.encode(out);
+            line.shift.encode(out);
         }
     }
 }
 
 impl Decode for AsmSource {
     fn decode(input: &mut Reader<'_>) -> Option<Self> {
+        let arm = bool::decode(input)?;
         let vex = bool::decode(input)?;
         let length = u16::decode(input)?;
         let mut variables = Vec::new();
@@ -216,10 +261,13 @@ impl Decode for AsmSource {
                     .collect(),
                 mask: Option::decode(input)?,
                 round: Option::decode(input)?,
+                condition: Option::decode(input)?,
+                shift: Option::decode(input)?,
             });
         }
 
         Some(AsmSource {
+            arm,
             vex,
             length,
             variables,

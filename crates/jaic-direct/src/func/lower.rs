@@ -151,7 +151,7 @@ pub trait TargetLower: Moves {
     /// Everything but `Call`, `Intrinsic` and `Loc`.
     fn inst(&mut self, cx: &mut FuncCx<'_>, inst: &Inst);
 
-    /// An x86 `#asm` block; a target that refuses it never gets here.
+    /// An `#asm` block; a target that refuses it never gets here.
     fn asm(&mut self, cx: &mut FuncCx<'_>, asm: &jaic::ir::asm::AsmInst) {
         let _ = (cx, asm);
 

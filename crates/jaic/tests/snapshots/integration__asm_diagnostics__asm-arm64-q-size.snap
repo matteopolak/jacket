@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/asm_diagnostics.rs
+---
+<added string 1>:1:35: error[asm-no-instruction-form]: `add` has no `.q` form on arm64
+    main :: () { x := 1; #asm ARM64 { add.q x, x, x; } }
+                                      ^^^^^^^^^^^^^
+help: arm64 writes `add.w` for 32 bits and `add.x` for 64 (`.d` and `.q` name vector registers)

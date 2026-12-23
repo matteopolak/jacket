@@ -2,12 +2,14 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU8, AtomicU16, AtomicU32, AtomicU64, Ordering};
 
-use jaic_isa::x64::block::Op;
+use jaic_asm::a64::block as a64;
+use jaic_isa::a64 as arm;
+use jaic_isa::x64::block::{Bank, Op};
 use jaic_isa::x64::{Fault, Memory, Op as Core, Operand, Sem, State, XOp};
 
 use super::{Interp, Res, Trap, host_insts, native};
 use crate::ir::Val;
-use crate::ir::asm::AsmInst;
+use crate::ir::asm::{AsmInst, Built};
 
 /// `lock` on what no host atomic holds: 16 bytes, and unaligned operands.
 static WIDE_LOCK: Mutex<()> = Mutex::new(());
@@ -210,7 +212,13 @@ impl Machine {
 
                 // The sandbox makes only system calls that map or release memory.
                 let allowed = !self.sandboxed || native::memory_only_syscall(&args);
-                let result = allowed.then(|| native::syscall(&args)).flatten();
+                let result = allowed
+                    .then(|| {
+                        // It may release or protect memory found accessible, as a foreign call may.
+                        super::probe::invalidate();
+                        native::syscall(&args)
+                    })
+                    .flatten();
 
                 state.gpr[RAX] = match result {
                     Some(value) => value as u64,
@@ -240,77 +248,188 @@ impl Machine {
 impl Interp {
     /// Runs a block over the variables at the addresses in `args`.
     pub(super) fn asm(&mut self, asm: &AsmInst, vals: &[u64]) -> Res<()> {
-        let built = &asm.block.built;
         let address = |v: &Val| vals[v.0 as usize];
-        let mut values = vec![[0u8; 64]; built.slots.len()];
 
-        for ((slot, arg), value) in built.slots.iter().zip(&asm.args).zip(&mut values) {
-            let length = usize::from(slot.bytes).min(64);
-            let host = self.host_addr(address(arg));
+        match &asm.block.built {
+            Built::X64(built) => {
+                let mut values = self.asm_read(asm, vals, built.slots.iter().map(|s| s.bytes));
 
-            self.memory().read(host, &mut value[..length]);
+                if built.effects {
+                    self.effects += 1;
+                }
+
+                let mut machine = Machine {
+                    sandboxed: !self.host.native_linking(),
+                    failed: None,
+                };
+                let mut memory = BlockMemory {
+                    interp: self,
+                    refused: None,
+                };
+                let result = built.run(&mut values, &mut memory, &mut |op, state| {
+                    machine.run(op, state)
+                });
+
+                if let Err(fault) = result {
+                    let trap = memory.refused.or(machine.failed);
+
+                    return self.asm_fault(fault, trap);
+                }
+
+                for ((slot, arg), value) in built.slots.iter().zip(&asm.args).zip(&values) {
+                    if slot.written {
+                        self.asm_write(address(arg), slot.bytes, value)?;
+                    }
+                }
+
+                self.asm_pause(
+                    built
+                        .body
+                        .iter()
+                        .any(|op| op.instruction.sem() == Sem::Core(Core::Pause)),
+                );
+            }
+            Built::A64(built) => self.asm_arm64(asm, built, vals)?,
         }
+
+        Ok(())
+    }
+
+    /// An arm64 block: its variables in the registers the plan gave them.
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "an arm64 program's variables are little-endian, as its registers are"
+    )]
+    fn asm_arm64(&mut self, asm: &AsmInst, built: &a64::Block, vals: &[u64]) -> Res<()> {
+        let values = self.asm_read(asm, vals, built.slots.iter().map(|s| s.bytes));
 
         if built.effects {
             self.effects += 1;
         }
 
-        let mut machine = Machine {
-            sandboxed: !self.host.native_linking(),
-            failed: None,
-        };
         let mut memory = BlockMemory {
             interp: self,
             refused: None,
         };
-        let result = built.run(&mut values, &mut memory, &mut |op, state| {
-            machine.run(op, state)
-        });
+        let mut state = arm::State::new(&mut memory);
 
-        if let Err(fault) = result {
-            if let Some(trap) = memory.refused.or(machine.failed) {
-                return Err(trap);
+        for (slot, value) in built.slots.iter().zip(&values) {
+            let register = usize::from(slot.register);
+
+            if slot.bank == Bank::Vec {
+                let length = usize::from(slot.bytes).min(16);
+
+                state.vector[register][..length].copy_from_slice(&value[..length]);
+            } else {
+                let length = usize::from(slot.bytes).min(8);
+                let negative = slot.signed && length > 0 && value[length - 1] & 0x80 != 0;
+                let mut bytes = [if negative {
+                    0xff
+                } else {
+                    0
+                }; 8];
+
+                bytes[..length].copy_from_slice(&value[..length]);
+                state.gpr[register] = u64::from_le_bytes(bytes);
             }
-
-            return match fault {
-                Fault::Divide => self.trap("#asm division by zero, or a quotient too wide"),
-                Fault::Memory(at) if at < 4096 => {
-                    self.null_trap("#asm memory operand through a null pointer")
-                }
-                Fault::Memory(at) => self.trap(format!("#asm cannot access memory at {at:#x}")),
-                Fault::Unaligned(at) => self.trap(format!(
-                    "#asm instruction needs an aligned address, and {at:#x} is not"
-                )),
-                Fault::Host => self.trap("#asm instruction needs the processor"),
-                Fault::Unsupported(what) => self.trap(format!("#asm cannot compute {what}")),
-            };
         }
 
-        for ((slot, arg), value) in built.slots.iter().zip(&asm.args).zip(&values) {
+        let result = built
+            .body
+            .iter()
+            .try_for_each(|op| arm::run(&op.insn(), &mut state));
+        // The registers, before `state` gives up its hold on memory.
+        let (gpr, vector) = (state.gpr, state.vector);
+
+        if let Err(fault) = result {
+            let trap = memory.refused;
+
+            return self.asm_fault(fault, trap);
+        }
+
+        for (slot, arg) in built.slots.iter().zip(&asm.args) {
             if !slot.written {
                 continue;
             }
 
-            let length = usize::from(slot.bytes).min(64);
-            let to = address(arg);
+            let register = usize::from(slot.register);
+            let mut value = [0; 64];
 
-            self.check_writable(to, length)?;
+            if slot.bank == Bank::Vec {
+                value[..16].copy_from_slice(&vector[register]);
+            } else {
+                value[..8].copy_from_slice(&gpr[register].to_le_bytes());
+            }
 
-            let host = self.host_addr(to);
+            // A declared vector register holds 64 bytes, of which arm64 has 16.
+            let bytes = if slot.bank == Bank::Vec {
+                slot.bytes.min(16)
+            } else {
+                slot.bytes.min(8)
+            };
 
-            self.memory().write(host, &value[..length]);
+            self.asm_write(vals[arg.0 as usize], bytes, &value)?;
         }
 
-        // A thread spinning on `pause` yields to the one it waits for.
-        let pauses = built
-            .body
-            .iter()
-            .any(|op| op.instruction.sem() == Sem::Core(Core::Pause));
+        self.asm_pause(built.body.iter().any(|op| op.instruction.name == "yield"));
+        Ok(())
+    }
 
+    /// The bytes of each variable.
+    fn asm_read(
+        &mut self,
+        asm: &AsmInst,
+        vals: &[u64],
+        lengths: impl Iterator<Item = u16>,
+    ) -> Vec<[u8; 64]> {
+        lengths
+            .zip(&asm.args)
+            .map(|(bytes, arg)| {
+                let mut value = [0; 64];
+                let host = self.host_addr(vals[arg.0 as usize]);
+
+                self.memory()
+                    .read(host, &mut value[..usize::from(bytes).min(64)]);
+                value
+            })
+            .collect()
+    }
+
+    fn asm_write(&mut self, to: u64, bytes: u16, value: &[u8; 64]) -> Res<()> {
+        let length = usize::from(bytes).min(64);
+
+        self.check_writable(to, length)?;
+
+        let host = self.host_addr(to);
+
+        self.memory().write(host, &value[..length]);
+        Ok(())
+    }
+
+    /// What stopped a block: `trap` when memory or the machine said why.
+    fn asm_fault(&mut self, fault: Fault, trap: Option<Trap>) -> Res<()> {
+        if let Some(trap) = trap {
+            return Err(trap);
+        }
+
+        match fault {
+            Fault::Divide => self.trap("#asm division by zero, or a quotient too wide"),
+            Fault::Memory(at) if at < 4096 => {
+                self.null_trap("#asm memory operand through a null pointer")
+            }
+            Fault::Memory(at) => self.trap(format!("#asm cannot access memory at {at:#x}")),
+            Fault::Unaligned(at) => self.trap(format!(
+                "#asm instruction needs an aligned address, and {at:#x} is not"
+            )),
+            Fault::Host => self.trap("#asm instruction needs the processor"),
+            Fault::Unsupported(what) => self.trap(format!("#asm cannot compute {what}")),
+        }
+    }
+
+    /// A thread spinning on `pause` or `yield` gives way to the one it waits for.
+    fn asm_pause(&mut self, pauses: bool) {
         if pauses && self.multi && self.host.cooperative_threads() {
             self.inline_poll();
         }
-
-        Ok(())
     }
 }

@@ -169,3 +169,9 @@ https://docs.amd.com/v/u/en-US/40332
 Intel 64 and IA-32 Architectures Software Developer's Manual, volume 2, Intel
 
 https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html
+
+## spec-arm-arm
+
+Arm Architecture Reference Manual for A-profile architecture, Arm
+
+https://developer.arm.com/documentation/ddi0487/latest

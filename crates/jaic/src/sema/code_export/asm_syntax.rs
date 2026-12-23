@@ -30,6 +30,15 @@ impl Exporter<'_> {
         match operand {
             ast::AsmOperand::Value(value) => self.expr(value),
             ast::AsmOperand::Decl(decl) => self.asm_decl_syntax(decl, span),
+            ast::AsmOperand::Shift(kind, by) => {
+                let value = self.expr(by);
+                let mut rec = self.node(RecordTag::CodeNode, node::PLACEHOLDER, span);
+
+                rec.str(SyntaxKey::AsmKind, b"shift")
+                    .str(SyntaxKey::Name, kind.name.as_str().as_bytes())
+                    .ptr(SyntaxKey::Value, value);
+                self.add(rec)
+            }
             ast::AsmOperand::Mem(memory) => {
                 let terms: Vec<_> = memory
                     .terms

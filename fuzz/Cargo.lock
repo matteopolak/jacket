@@ -643,6 +643,7 @@ dependencies = [
  "find-msvc-tools",
  "foldhash",
  "jacket-config",
+ "jaic-asm",
  "jaic-codec",
  "jaic-isa",
  "jaic-syntax",

@@ -16,3 +16,4 @@ Punctuation and other symbols that are not operators, and the section that defin
 | [`---`](basics/initialization.md#uninitialized-declarations) | A declaration whose initializer is `---` is explicitly uninitialized. | [Initialization: Uninitialized declarations](basics/initialization.md#uninitialized-declarations) |
 | [`@`](compile-time/directives.md#syntax) | A note is written as `@` followed by text, which is parsed as a string. | [Directives and notes: Syntax](compile-time/directives.md#syntax) |
 | [`?`](foreign/intrinsics.md#operand-sizes) | Inside `#asm`, the `?` symbol refers to a higher-level identifier, and that identifier sets the size of an operand or operation. | [Intrinsics, atomics and assembly: Operand sizes](foreign/intrinsics.md#operand-sizes) |
+| [`===`](foreign/intrinsics.md#arm64) | `#asm ARM64 { }` holds arm64 instructions under Arm's names, destination first. | [Intrinsics, atomics and assembly: arm64](foreign/intrinsics.md#arm64) |

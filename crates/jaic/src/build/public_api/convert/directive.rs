@@ -406,6 +406,15 @@ impl Convert<'_, '_> {
     fn asm_operand(&mut self, at: u64) -> R<AsmOperand> {
         match self.attribute(at, SyntaxKey::AsmKind)?.as_str() {
             "declaration" => Ok(AsmOperand::Decl(self.asm_decl(at)?)),
+            "shift" => {
+                let kind = self.attribute(at, SyntaxKey::Name)?;
+                let kind = self.name(&kind);
+                let Some(by) = self.extra_expr(at, SyntaxKey::Value)? else {
+                    return Err(Trap::new("an assembly shift needs an amount"));
+                };
+
+                Ok(AsmOperand::Shift(kind, by))
+            }
             "memory" => {
                 let start = self.mark();
 

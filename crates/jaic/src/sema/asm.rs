@@ -33,6 +33,7 @@ use crate::diagnostics::Code;
 use crate::ir::asm::{AsmBlock as Built, AsmInst as IrAsm, AsmLine, AsmSource};
 use crate::ir::{ConvOp, Ty, Val};
 
+mod arm;
 pub mod catalog;
 mod features;
 mod operands;
@@ -94,8 +95,19 @@ impl Compiler {
         scope: ScopeId,
         block: &AsmBlock,
     ) -> Result<Operand> {
-        for feature in &block.features {
-            if !FEATURES.contains(&feature.name.as_str()) {
+        // `#asm ARM64, ...` is arm64; every other block is x86-64.
+        let arm = block
+            .features
+            .first()
+            .is_some_and(|f| f.name.as_str() == "ARM64");
+        let (features, known) = if arm {
+            (&block.features[1..], arm::FEATURES)
+        } else {
+            (&block.features[..], FEATURES)
+        };
+
+        for feature in features {
+            if !known.contains(&feature.name.as_str()) {
                 return err(
                     Code::AsmUnsupported,
                     feature.span,
@@ -134,12 +146,22 @@ impl Compiler {
             match item {
                 AsmItem::Decl(decl) => self.asm_decl_item(f, scope, decl)?,
                 AsmItem::Inst(inst) => {
-                    let line = self.asm_line(f, scope, &mut lowering, inst)?;
+                    let line = if arm {
+                        self.asm_arm_line(f, scope, &mut lowering, inst)?
+                    } else {
+                        self.asm_line(f, scope, &mut lowering, inst)?
+                    };
                     let at = lines.len();
 
                     computed.extend(lowering.computed.drain(..).map(|(v, span)| (at, v, span)));
 
-                    for extra in self.asm_copies(f, &mut lowering, line)? {
+                    let copied = if arm {
+                        vec![line]
+                    } else {
+                        self.asm_copies(f, &mut lowering, line)?
+                    };
+
+                    for extra in copied {
                         lines.push(extra);
                         spans.push(inst.span);
                     }
@@ -152,6 +174,14 @@ impl Compiler {
         }
 
         // `=== a` asks for a register.
+        if arm && !self.pr.asm_pins.is_empty() {
+            return err(
+                Code::AsmUnsupported,
+                block.features[0].span,
+                "`===` pins an x86 register; no arm64 instruction here needs a particular one",
+            );
+        }
+
         for &(register, address) in &self.pr.asm_pins {
             for (variable, &arg) in lowering.variables.iter_mut().zip(&lowering.args) {
                 if arg == address && variable.bank == Bank::Gpr {
@@ -161,6 +191,7 @@ impl Compiler {
         }
 
         let source = AsmSource {
+            arm,
             vex: lowering.vex,
             length: lowering.length,
             variables: lowering.variables,
@@ -212,7 +243,7 @@ impl Compiler {
 
             before.lines.truncate(line);
 
-            let writes = Built::new(before).is_ok_and(|b| b.built.slots[variable].written);
+            let writes = Built::new(before).is_ok_and(|b| b.built.writes(variable));
 
             if writes {
                 return err_help(
@@ -413,6 +444,13 @@ impl Compiler {
                 AsmOperand::Mem(m) => {
                     Operanded::Source(Source::Mem(self.asm_memory(f, scope, lowering, m, vector)?))
                 }
+                AsmOperand::Shift(_, by) => {
+                    return err(
+                        Code::AsmOperandForm,
+                        by.span,
+                        "a shifted operand is arm64: x86 shifts with its own instructions",
+                    );
+                }
                 AsmOperand::Value(e) => {
                     let config = Config {
                         vex: lowering.vex,
@@ -460,7 +498,7 @@ impl Compiler {
                         Bank::Mask,
                     )?)),
                     AsmOperand::Value(e) => self.asm_value(f, scope, lowering, e, vector, 0)?,
-                    AsmOperand::Mem(_) => Operanded::Float(0.0),
+                    AsmOperand::Mem(_) | AsmOperand::Shift(..) => Operanded::Float(0.0),
                 };
                 let Operanded::Source(Source::Var(v)) = operanded else {
                     return err(Code::AsmMaskOperand, inst.span, "expected a mask register");
@@ -480,6 +518,8 @@ impl Compiler {
 
         Ok(AsmLine {
             round,
+            condition: None,
+            shift: None,
             name: instruction.name.clone(),
             written: inst.mnemonic.name.as_str().to_owned(),
             suffix,
@@ -531,6 +571,8 @@ impl Compiler {
             operands,
             mask: None,
             round: None,
+            condition: None,
+            shift: None,
         };
 
         // No processor moves 32 bits from one vector register to another, which is what `movd`
@@ -585,7 +627,7 @@ impl Compiler {
                         .find(|(name, _)| *name == c.name.as_str())
                 })
                 .map(|(_, kind)| kind.bank()),
-            AsmOperand::Mem(_) => None,
+            AsmOperand::Mem(_) | AsmOperand::Shift(..) => None,
         })
     }
 

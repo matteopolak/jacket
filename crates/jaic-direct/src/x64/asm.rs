@@ -4,7 +4,7 @@
 //! The registers the allocator hands out are clobbered, so it moves what lives there; the others
 //! the block takes are saved around it. Each variable's address is pushed first, and a register
 //! that holds a general-purpose slot is its own scratch while it loads.
-use jaic::ir::asm::AsmInst;
+use jaic::ir::asm::{AsmInst, Built};
 use jaic_asm::Prec;
 use jaic_asm::x64::{Alu, Emit, Gpr, Mem, Size, Xmm};
 use jaic_isa::x64::block::{Bank, Block, Slot};
@@ -46,7 +46,9 @@ impl<E: Emit> X64Lower<'_, E> {
     }
 
     pub(super) fn asm_block(&mut self, cx: &mut FuncCx<'_>, asm: &AsmInst) {
-        let block = &asm.block.built;
+        let Built::X64(block) = &asm.block.built else {
+            unreachable!("sema refuses a block written for another processor");
+        };
         let bytes = jaic_asm::x64::block::bytes(block, false);
 
         if bytes.is_empty() {

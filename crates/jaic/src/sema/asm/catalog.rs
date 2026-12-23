@@ -5,6 +5,7 @@
 //! `lookup_kop`, `lookup_vec`); a test checks that they and the table take the same spellings.
 use std::sync::OnceLock;
 
+use jaic_isa::a64;
 use jaic_isa::x64::{self, Sem, VOp};
 
 use super::{AsmReg, FEATURES, REG_CLASSES};
@@ -56,6 +57,38 @@ pub fn instruction(name: &str) -> Option<&'static AsmInstruction> {
         .binary_search_by(|i| i.mnemonic.cmp(listed))
         .ok()
         .map(|at| &table[at])
+}
+
+/// Every mnemonic of `#asm ARM64`, sorted.
+pub fn arm64_instructions() -> &'static [AsmInstruction] {
+    static TABLE: OnceLock<Vec<AsmInstruction>> = OnceLock::new();
+
+    TABLE.get_or_init(|| {
+        a64::described()
+            .into_iter()
+            .map(|d| AsmInstruction {
+                mnemonic: d.name.to_owned(),
+                forms: d.forms,
+                feature: d.feature,
+                description: d.description,
+            })
+            .collect()
+    })
+}
+
+/// The entry for `name` in an `#asm ARM64` block, a size suffix already stripped.
+pub fn arm64_instruction(name: &str) -> Option<&'static AsmInstruction> {
+    let table = arm64_instructions();
+
+    table
+        .binary_search_by(|i| i.mnemonic.as_str().cmp(name))
+        .ok()
+        .map(|at| &table[at])
+}
+
+/// Modifiers accepted after `#asm ARM64,`.
+pub fn arm64_feature_modifiers() -> &'static [&'static str] {
+    super::arm::FEATURES
 }
 
 /// Whether the lowering accepts `name` as a mnemonic.

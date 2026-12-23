@@ -357,11 +357,14 @@ impl Compiler {
     /// An `#asm` block that goes into the program must be the target's. One that only compile
     /// time runs is computed by the interpreter, on any machine.
     fn check_asm_target(&self) -> Result<()> {
-        if self.options.cpu() == TargetCpu::X64 {
-            return Ok(());
-        }
-
-        let Some(block) = self.out.asm_blocks_in_program().into_iter().next() else {
+        let cpu = self.options.cpu();
+        let Some(block) = self.out.asm_blocks_in_program().into_iter().find(|block| {
+            cpu != if block.source.arm {
+                TargetCpu::Arm64
+            } else {
+                TargetCpu::X64
+            }
+        }) else {
             return Ok(());
         };
         let span = self
@@ -370,15 +373,20 @@ impl Compiler {
             .get(&(Arc::as_ptr(&block) as usize))
             .copied()
             .unwrap_or(Span::NONE);
+        let (written, guard) = if block.source.arm {
+            ("arm64", ".ARM64")
+        } else {
+            ("x86-64", ".X64")
+        };
 
         err_help(
             Code::AsmTargetMismatch,
             span,
             format!(
-                "this `#asm` block is x86-64 and the program is built for {}",
+                "this `#asm` block is {written} and the program is built for {}",
                 crate::target::target_name(self.options.os, self.options.cpu)
             ),
-            "put it in `#if CPU == .X64`, with a plain path in the `else`",
+            format!("put it in `#if CPU == {guard}`, with a plain path in the `else`"),
         )
     }
 

@@ -5,6 +5,7 @@ use jaic_object::SymId;
 use crate::{Label, Prec};
 
 mod asm;
+pub mod block;
 pub mod table;
 mod text;
 
@@ -647,6 +648,10 @@ pub trait Emit: crate::Code {
     fn mrs_cntvct(&mut self, dst: Gpr);
 
     fn brk(&mut self, imm: u16);
+
+    /// Instructions already encoded, placed as they are (an `#asm ARM64` block).
+    fn verbatim(&mut self, words: &[u32]);
+
     fn nop(&mut self);
 
     /// `cnt v.8b`, then `addv b, v.8b`: a population count of a 64-bit value moved into `src`.

@@ -24,6 +24,27 @@ fn below(value: i64, width: i64) -> Option<i64> {
     (0..width).contains(&value).then_some(value)
 }
 
+/// The names that are only aliases, with no table row of their own.
+pub(super) const ALIASES: &[&str] = &[
+    "asr", "bfi", "bfxil", "cinc", "cinv", "cmn", "cmp", "cneg", "cset", "csetm", "lsl", "lsr",
+    "mneg", "mov", "mul", "mvn", "neg", "negs", "ngc", "ngcs", "ror", "sbfiz", "sbfx", "smull",
+    "sxtb", "sxth", "sxtl", "sxtl2", "sxtw", "tst", "ubfiz", "ubfx", "umull", "uxtb", "uxth",
+    "uxtl", "uxtl2",
+];
+
+/// Whether `#asm ARM64` takes `name`.
+#[must_use]
+pub fn is_mnemonic(name: &str) -> bool {
+    named(name).is_some() || ALIASES.contains(&name)
+}
+
+/// Whether `name` is another name of a general-register instruction. Some, such as `mul`,
+/// also name a vector instruction, which is written with an arrangement.
+#[must_use]
+pub fn is_alias(name: &str) -> bool {
+    ALIASES.contains(&name)
+}
+
 /// The base instruction and operands that `name` with `operands` stands for. A name with an
 /// encoding of its own comes back unchanged. `None` for an unknown name or for operands an
 /// alias cannot take.
@@ -36,7 +57,29 @@ pub fn expand(
     let (base, operands) = if size.is_arrangement() {
         vector(name, operands)
     } else {
-        scalar(name, size, operands)?
+        let (base, mut operands) = scalar(name, size, operands)?;
+
+        // `add d, a, b` is the shifted form, by nothing, and so is every alias of one.
+        if matches!(
+            base,
+            "add"
+                | "adds"
+                | "sub"
+                | "subs"
+                | "and"
+                | "ands"
+                | "orr"
+                | "eor"
+                | "bic"
+                | "bics"
+                | "orn"
+                | "eon"
+        ) && matches!(operands[..], [_, _, Operand::Gpr(_)])
+        {
+            operands.push(Operand::Shift(0, 0));
+        }
+
+        (base, operands)
     };
 
     Some((named(base)?, operands))
@@ -62,7 +105,7 @@ fn vector<'a>(name: &'a str, operands: &[Operand]) -> (&'a str, Vec<Operand>) {
 }
 
 fn scalar<'a>(name: &'a str, size: Size, operands: &[Operand]) -> Option<(&'a str, Vec<Operand>)> {
-    use Operand::{Gpr, Imm, Shift, Vec as Vector};
+    use Operand::{Gpr, Imm, Vec as Vector};
 
     let ops = operands.to_vec();
     let width = i64::try_from(size.element() * 8).unwrap_or(64);
@@ -136,17 +179,6 @@ fn scalar<'a>(name: &'a str, size: Size, operands: &[Operand]) -> Option<(&'a st
         // A pair of vector registers is another encoding of `ldp` and `stp`.
         ("ldp", [Vector(_), ..]) => Some(("ldpv", ops)),
         ("stp", [Vector(_), ..]) => Some(("stpv", ops)),
-        // `add d, a, b` is the shifted form, by nothing.
-        (
-            "add" | "adds" | "sub" | "subs" | "and" | "ands" | "orr" | "eor" | "bic" | "bics"
-            | "orn" | "eon",
-            &[_, _, Gpr(_)],
-        ) => {
-            let mut ops = ops.clone();
-
-            ops.push(Shift(0, 0));
-            Some((name, ops))
-        }
         _ => Some((name, ops)),
     }
 }

@@ -3,13 +3,15 @@
 //! The encodings in [`codes`] are generated from Arm's machine-readable data; which
 //! instructions there are, how they are written and what they do is written by hand here.
 mod alias;
+mod describe;
 mod eval;
 mod insn;
 mod table;
 
 use std::sync::LazyLock;
 
-pub use alias::{expand, logical_immediate};
+pub use alias::{expand, is_alias, is_mnemonic, logical_immediate};
+pub use describe::{Described, describe, described};
 pub use eval::{State, flags, holds, nzcv, run};
 pub use insn::{Insn, Memory, Operand, Size, Sizes};
 pub use table::{Sem, VOp, Widen};
