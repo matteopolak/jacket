@@ -574,6 +574,19 @@ mod x86_machine {
 
     #[cfg(not(target_arch = "x86_64"))]
     #[test]
+    fn non_x64_interpreter_runs_the_x86_pause_hint() {
+        let (c, result) = compile(
+            TargetCpu::X64,
+            "probe :: () { #asm {pause;} } #run probe(); main :: () {}",
+        );
+
+        if let Err(error) = result {
+            panic!("{}", error.render(&c.src.sources));
+        }
+    }
+
+    #[cfg(not(target_arch = "x86_64"))]
+    #[test]
     fn non_x64_interpreter_rejects_x86_execution() {
         for body in [
             "hi:u32;lo:u32;#asm {rdtsc hi,lo;}",
@@ -583,7 +596,6 @@ mod x86_machine {
             "#asm {mfence;}",
             "#asm {lfence;}",
             "#asm {sfence;}",
-            "#asm {pause;}",
             "value:u64; pointer:=*value; #asm {prefetcht0 [pointer];}",
         ] {
             let (c, result) = compile(
