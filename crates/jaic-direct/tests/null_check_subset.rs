@@ -14,6 +14,8 @@
 //!
 //! `a_sample_of_programs` lowers the examples, every fourth corpus program and a few generated
 //! ones; `every_program` (ignored: about 1,200 compiles) lowers all of them.
+#![cfg(debug_assertions)]
+
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
