@@ -718,13 +718,7 @@ impl Compiler {
 
                 let global: &ir::Global = &self.out.program.globals[g as usize];
 
-                for r in &global.relocs {
-                    match r.target {
-                        ir::RelocTarget::Func(f) => work.push(f),
-                        ir::RelocTarget::Global(h) => global_work.push(h.0),
-                        ir::RelocTarget::Foreign(_) => {}
-                    }
-                }
+                global.each_use(&mut work, &mut global_work);
             }
 
             let Some(f) = work.pop() else {
@@ -752,24 +746,7 @@ impl Compiler {
                 continue;
             };
 
-            for block in &func.blocks {
-                for inst in &block.insts {
-                    match inst {
-                        ir::Inst::Call(call) => {
-                            if let ir::Callee::Func(g) = call.callee {
-                                work.push(g);
-                            }
-                        }
-                        ir::Inst::FuncAddr {
-                            func, ..
-                        } => work.push(*func),
-                        ir::Inst::GlobalAddr {
-                            global, ..
-                        } => global_work.push(global.0),
-                        _ => {}
-                    }
-                }
-            }
+            func.each_use(&mut work, &mut global_work);
         }
 
         (first, funcs)

@@ -6,7 +6,7 @@ use crate::ir::Ty;
 use crate::sema::HashSet;
 use crate::sema::lower::{FnCtx, Immutable, Operand};
 use crate::sema::options_access::Frame;
-use crate::sema::scope::{EntityKind, ScopeKind, UsingEntry};
+use crate::sema::scope::{EntityKind, ScopeId, ScopeKind, UsingEntry};
 use crate::sema::unit_cache::BodySlot;
 use crate::sema::{
     Arc, Compiler, Diagnostic, ProcId, Result, Span, Sym, TypeId, Value, ast, err, ir,
@@ -71,6 +71,7 @@ impl Compiler {
             self.pr.procs.len(),
             self.ns.scopes.len(),
             self.ty.types.type_count(),
+            self.pr.done_log.len(),
         );
 
         self.diag.dependencies.begin_body(id);
@@ -172,22 +173,23 @@ impl Compiler {
     /// A body that failed leaves the procedures its attempt wrote inside it (a nested procedure,
     /// a lambda) with scopes only the attempt could reach: the next attempt writes its own. They
     /// become records nothing refers to, so a body tried again does not leave copies behind and
-    /// nothing lowers them. `made` is how many procedures and scopes there were when it began.
-    fn discard_attempt_procs(&mut self, made: (usize, usize, usize)) {
+    /// nothing lowers them. What a body the attempt finished on the way (one that its compile-time
+    /// code called) uses is not the attempt's and stays. `made` is how many procedures, scopes, types
+    /// and finished bodies there were when it began.
+    fn discard_attempt_procs(&mut self, made: (usize, usize, usize, usize)) {
         // The editor keeps what a failed body made, to answer from.
         if self.ed.is_live() {
             return;
         }
 
-        let (procs, scopes, types) = made;
+        let (procs, scopes, types, finished) = made;
 
         for index in scopes..self.ns.scopes.len() {
-            self.ns
-                .abandoned_scopes
-                .insert(crate::sema::scope::ScopeId(index as u32));
+            self.ns.abandoned_scopes.insert(ScopeId(index as u32));
         }
 
         let mut dropped = HashSet::default();
+        let mut dropped_instances = Vec::new();
 
         // An instance of a generic procedure made for a type the attempt declared (a struct written in
         // the body) can be asked for by nothing else: the next attempt declares its own type.
@@ -205,14 +207,13 @@ impl Compiler {
             let (Some(generic), Some(_)) = (info.generic, info.bindings) else {
                 continue;
             };
-            let table = &self.ty.types;
             let made_for_attempt = |key: &[crate::sema::InstanceKeyValue]| {
                 key.iter().any(|k| {
-                    declared_in_attempt(table, k.ty, types)
-                        || matches!(k.value, Value::Type(t) if declared_in_attempt(table, t, types))
+                    self.declared_in_attempt(k.ty, types, scopes)
+                        || matches!(k.value, Value::Type(t) if self.declared_in_attempt(t, types, scopes))
                 })
             };
-            let instances = &mut self.pr.procs[generic.0 as usize].instances;
+            let instances = &self.pr.procs[generic.0 as usize].instances;
             let Some(key) = instances
                 .iter()
                 .find(|(key, proc)| **proc == id && made_for_attempt(key))
@@ -221,13 +222,13 @@ impl Compiler {
                 continue;
             };
 
-            instances.remove(&key);
+            dropped_instances.push((generic, key, id));
             dropped.insert(id);
         }
 
         for (index, info) in self.pr.procs.iter().enumerate().skip(procs) {
             if info.placeholder
-                || (info.scope.0 as usize) < scopes
+                || !self.written_in_body_since(info.scope, scopes)
                 || info.export.is_some()
                 || info.generic.is_some()
                 || info.bindings.is_some()
@@ -239,8 +240,16 @@ impl Compiler {
             dropped.insert(ProcId(index as u32));
         }
 
+        self.keep_what_finished_bodies_use(finished, &mut dropped);
+
         if dropped.is_empty() {
             return;
+        }
+
+        for (generic, key, id) in dropped_instances {
+            if dropped.contains(&id) {
+                self.pr.procs[generic.0 as usize].instances.remove(&key);
+            }
         }
 
         for id in &dropped {
@@ -262,6 +271,97 @@ impl Compiler {
         self.pr
             .anonymous_procs
             .retain(|_, proc| !dropped.contains(proc));
+    }
+
+    /// Takes out of `dropped` the procedures that the bodies finished since `finished` use, through
+    /// each other or through a global.
+    fn keep_what_finished_bodies_use(&self, finished: usize, dropped: &mut HashSet<ProcId>) {
+        let mut kept: Vec<ProcId> = self.pr.done_log[finished..]
+            .iter()
+            .copied()
+            .filter(|id| !dropped.contains(id))
+            .collect();
+        let mut globals_seen = HashSet::default();
+
+        while let Some(id) = kept.pop() {
+            if dropped.is_empty() {
+                return;
+            }
+
+            let Some(ProcTarget::Func(func)) = self.proc(id).target else {
+                continue;
+            };
+            let Some(Some(func)) = self.out.program.funcs.get(func.0 as usize) else {
+                continue;
+            };
+            let (mut funcs, mut globals) = (Vec::new(), Vec::new());
+
+            func.each_use(&mut funcs, &mut globals);
+
+            while let Some(global) = globals.pop() {
+                if globals_seen.insert(global) {
+                    self.out.program.globals[global as usize].each_use(&mut funcs, &mut globals);
+                }
+            }
+
+            for func in funcs {
+                kept.extend(self.procs_of_func(func).filter(|id| dropped.remove(id)));
+            }
+        }
+    }
+
+    /// Whether `scope`, or one around it, is a scope of a body or a macro expansion numbered `since`
+    /// or later. A file or a struct of a file first looked at since then is not.
+    fn written_in_body_since(&self, scope: ScopeId, since: usize) -> bool {
+        let mut at = Some(scope);
+
+        while let Some(id) = at
+            && id.0 as usize >= since
+        {
+            let scope = self.scope(id);
+
+            if matches!(
+                scope.kind,
+                ScopeKind::Proc | ScopeKind::Block | ScopeKind::Macro
+            ) {
+                return true;
+            }
+
+            at = scope.parent;
+        }
+
+        false
+    }
+
+    /// Whether `ty` is, or points to or holds, a struct, enum or distinct type that an attempt wrote:
+    /// one numbered `types` or later and declared in a body scope numbered `scopes` or later. A type
+    /// of a file that the attempt was the first to use is not its own, and neither is a procedure type
+    /// made on the way: something else may already refer to an instance for it.
+    fn declared_in_attempt(&self, ty: TypeId, types: usize, scopes: usize) -> bool {
+        let written_in = match self.ty.types.kind(ty) {
+            TypeKind::Pointer(inner) => return self.declared_in_attempt(*inner, types, scopes),
+            TypeKind::Array {
+                elem, ..
+            } => return self.declared_in_attempt(*elem, types, scopes),
+            _ if (ty.0 as usize) < types => return false,
+            TypeKind::Struct(s) => {
+                let info = &self.ty.types.structs[s.0 as usize];
+
+                if info.poly_args.iter().any(
+                    |arg| matches!(arg, Value::Type(t) if self.declared_in_attempt(*t, types, scopes)),
+                ) {
+                    return true;
+                }
+
+                self.ty.struct_asts.get(s).map(|source| source.scope)
+            }
+            TypeKind::Enum(_) | TypeKind::Distinct(_) => {
+                self.ty.nominal_origins.get(&ty).map(|(_, scope)| *scope)
+            }
+            _ => return false,
+        };
+
+        written_in.is_some_and(|scope| self.written_in_body_since(scope, scopes))
     }
 
     fn lower_body_inner(&mut self, id: ProcId, slot: &BodySlot) -> Result<()> {
@@ -977,19 +1077,5 @@ impl Compiler {
             span,
             "an `@Interrupt` procedure must be `#c_call #no_context` with no parameters and no results",
         )
-    }
-}
-
-/// Whether `ty` is, or points to or holds, a struct, enum or distinct type the attempt declared (one
-/// numbered `since` or later). A procedure type made on the way is the same for the next attempt, so an
-/// instance for it stays: something else may already refer to it.
-fn declared_in_attempt(types: &crate::types::Types, ty: TypeId, since: usize) -> bool {
-    match types.kind(ty) {
-        TypeKind::Struct(_) | TypeKind::Enum(_) | TypeKind::Distinct(_) => ty.0 as usize >= since,
-        TypeKind::Pointer(inner) => declared_in_attempt(types, *inner, since),
-        TypeKind::Array {
-            elem, ..
-        } => declared_in_attempt(types, *elem, since),
-        _ => false,
     }
 }

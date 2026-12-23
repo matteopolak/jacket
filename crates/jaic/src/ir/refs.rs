@@ -6,7 +6,7 @@
 //! gains such a number cannot be missed.
 use super::func::Func;
 use super::insts::{Callee, Inst};
-use super::{ForeignId, FuncId, GlobalId};
+use super::{ForeignId, FuncId, Global, GlobalId, RelocTarget};
 
 /// One number of a function that names something outside it.
 pub enum Ref<'a> {
@@ -17,7 +17,41 @@ pub enum Ref<'a> {
     File(&'a mut u32),
 }
 
+impl Global {
+    /// Adds the functions and globals its value points at to `funcs` and `globals`, once for each
+    /// pointer.
+    pub fn each_use(&self, funcs: &mut Vec<FuncId>, globals: &mut Vec<u32>) {
+        for reloc in &self.relocs {
+            match reloc.target {
+                RelocTarget::Func(func) => funcs.push(func),
+                RelocTarget::Global(global) => globals.push(global.0),
+                RelocTarget::Foreign(_) => {}
+            }
+        }
+    }
+}
+
 impl Func {
+    /// Adds the functions and globals the code names to `funcs` and `globals`, once for each use.
+    pub fn each_use(&self, funcs: &mut Vec<FuncId>, globals: &mut Vec<u32>) {
+        for inst in self.blocks.iter().flat_map(|block| &block.insts) {
+            match inst {
+                Inst::Call(call) => {
+                    if let Callee::Func(func) = call.callee {
+                        funcs.push(func);
+                    }
+                }
+                Inst::FuncAddr {
+                    func, ..
+                } => funcs.push(*func),
+                Inst::GlobalAddr {
+                    global, ..
+                } => globals.push(global.0),
+                _ => {}
+            }
+        }
+    }
+
     /// Calls `visit` with each outside number of the function, to read or write. Stops at the
     /// first `false` and answers it. A function with native debug information is not
     /// visited: its records name types by key, which this does not map, so it answers `false`.

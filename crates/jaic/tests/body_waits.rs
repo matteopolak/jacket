@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use jaic::ide::{IdeFacts, IdeRoot};
 use jaic::interp::{SandboxHost, SharedHost};
+use jaic::ir::{Callee, Inst};
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
 use jaic::shared::Shared;
 use jaic::target::TargetOs;
@@ -252,6 +253,90 @@ fn a_retried_body_does_not_leave_an_instance_for_each_attempt_at_its_local_type(
             "{count}: instances of a generic procedure after waiting and retrying"
         );
     }
+}
+
+/// Compiles `main`, whose first attempt runs `fill` and then misses a name that a later body declares,
+/// and lists the uses of a procedure without a body.
+fn uses_without_a_body(fill: &str) -> Vec<String> {
+    let program = |declared: &str, inserted: &str| {
+        format!(
+            "anchor :: 0;\n{declared}\n\
+             waits :: () {{ N :: #run fill(); n := N + fill(); y := late; }}\n\
+             provide :: () {{ declare(); }}\n\
+             declare :: () #expand {{ #insert,scope(#scope_ident(anchor)) #code {inserted} }}\n\
+             fill :: (off := false) -> int {{ {fill} }}\n\
+             bump :: (off: bool) #expand {{ Inner :: struct {{ count: int; }} i: Inner; if off grow(*i); }}\n\
+             grow :: (h: *$H) {{ h.count += 1; }}\n\
+             Holder :: struct (T: Type) {{ count: T; }}\n\
+             main :: () {{ waits(); provide(); }}"
+        )
+    };
+    let compile = |source: String| {
+        let mut compiler = test_support::compiler::bare_compiler();
+
+        compiler
+            .compile_sources(&[ProgramSource::String(source)])
+            .expect("the program compiles");
+        compiler
+    };
+    let compiler = compile(program("", "late :: 1;"));
+    let at_once = compile(program("late :: 1;", "unused :: 1;"));
+
+    let funcs = &compiler.out.program.funcs;
+    let mut missing = Vec::new();
+
+    for func in funcs.iter().flatten() {
+        for inst in func.blocks.iter().flat_map(|block| &block.insts) {
+            let used = match inst {
+                Inst::Call(call) => match call.callee {
+                    Callee::Func(callee) => callee,
+                    _ => continue,
+                },
+                Inst::FuncAddr {
+                    func, ..
+                } => *func,
+                _ => continue,
+            };
+
+            if funcs[used.0 as usize].is_none() {
+                missing.push(format!("{} uses {used:?}", func.name));
+            }
+        }
+    }
+
+    // Every body is compiled as often as when nothing waits, and the one that waited once more.
+    assert!(
+        !missing.is_empty() || compiler.pr.body_attempts > at_once.pr.body_attempts,
+        "no attempt failed"
+    );
+
+    missing
+}
+
+/// Whatever a failed attempt compiled on the way and finished stays whole. The run does not reach the
+/// calls, so their procedures are still to be compiled when the attempt fails.
+#[test]
+fn a_body_finished_during_a_failed_attempt_keeps_the_procedures_it_uses() {
+    let mut broken = Vec::new();
+
+    for fill in [
+        // Generic, for an instance of a struct of the file that nothing used before the attempt.
+        "h: Holder(int); if off grow(*h); return h.count;",
+        // Generic, for a type of the finished body itself, and of a macro it expands.
+        "Own :: struct { count: int; } o: Own; if off grow(*o); return o.count;",
+        "bump(off); return 1;",
+        // Written in the finished body.
+        "nested :: (a: int) -> int { return a + 1; } return ifx off then nested(1) else 1;",
+        "twice := (a: int) -> int { return a * 2; }; return ifx off then twice(2) else 2;",
+    ] {
+        let missing = uses_without_a_body(fill);
+
+        if !missing.is_empty() {
+            broken.push((fill, missing));
+        }
+    }
+
+    assert!(broken.is_empty(), "{broken:#?}");
 }
 
 /// Bodies waiting for `LATE`, each declaring a struct of its own to fill a `Box` with.
