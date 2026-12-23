@@ -75,6 +75,13 @@ impl Cache {
             return Ok(fetched);
         }
 
+        if resolved.url.is_empty() {
+            return Err(format!(
+                "the {} recipe has no `url` for {}: it takes only the versions it lists",
+                resolved.name, resolved.version
+            ));
+        }
+
         let dir = self.root.join("sources").join(&resolved.name);
         let staging = Staging::new(&dir, &resolved.version)?;
         let archive = staging.path().join("archive");

@@ -32,12 +32,13 @@ mod fetch;
 pub mod format;
 mod notices;
 mod target;
+use std::collections::BTreeMap;
 use std::path::Path;
 
 pub(crate) use build::holds;
 pub use build::{Built, KeyInputs, Tools};
 pub use fetch::{Cache, Fetched};
-use format::{Bindings, Build, Source};
+use format::{Bindings, Build, Pin, Source, SourceKind};
 use jacket_config::version::{Scheme, Version, parse_range, parse_tag};
 use serde::{Deserialize, Serialize};
 pub(crate) use target::{host, system_of};
@@ -166,7 +167,7 @@ struct File {
     systems: Vec<String>,
     source: Table,
     #[serde(default)]
-    versions: std::collections::BTreeMap<String, String>,
+    versions: Table,
     #[serde(default)]
     bindings: Table,
     #[serde(default)]
@@ -201,6 +202,7 @@ pub struct Recipe {
     name: String,
     file: File,
     helpers: Vec<(String, String)>,
+    pins: BTreeMap<String, Pin>,
 }
 
 /// What a recipe says about one version on one system.
@@ -250,8 +252,10 @@ impl Recipe {
         let unix = |text: &str| text.replace("\r\n", "\n");
         let file: File =
             toml::from_str(&unix(text)).map_err(|e| format!("recipe `{name}`: {e}"))?;
+        let pins = pins(name, &file.versions)?;
         let recipe = Recipe {
             name: name.to_string(),
+            pins,
             file,
             helpers: helpers
                 .iter()
@@ -289,7 +293,35 @@ impl Recipe {
             }
         }
 
+        recipe.check_pins()?;
+
         Ok(recipe)
+    }
+
+    /// Each pinned archive has a URL and a root, from its own entry or `[source]`.
+    fn check_pins(&self) -> Result<(), String> {
+        let name = &self.name;
+
+        for system in System::ALL {
+            for version in self.pins.keys() {
+                let resolved = self.resolve(version, system)?;
+
+                if resolved.source.kind != SourceKind::Archive {
+                    continue;
+                }
+
+                for (key, value) in [("url", &resolved.url), ("root", &resolved.root)] {
+                    if value.is_empty() {
+                        return Err(format!(
+                            "recipe `{name}`: version {version} has no `{key}`, and `[source]` \
+                             gives none"
+                        ));
+                    }
+                }
+            }
+        }
+
+        Ok(())
     }
 
     /// The recipe of `name`: one of the folder `JACKET_RECIPES` names, else the shipped one.
@@ -441,10 +473,9 @@ impl Recipe {
 
     /// The versions the recipe pins the source hash of, with the hash.
     pub fn tested(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.file
-            .versions
+        self.pins
             .iter()
-            .map(|(version, hash)| (version.as_str(), hash.as_str()))
+            .map(|(version, pin)| (version.as_str(), pin.sha256.as_str()))
     }
 
     /// The options of `version`, spelled as upstream writes it, on `system`: the recipe's own,
@@ -511,14 +542,22 @@ impl Recipe {
             None => Vec::new(),
         };
 
+        let pin = self.pins.get(version);
+        let chosen = |own: Option<&String>, general: &str| {
+            fill(
+                own.filter(|own| !own.is_empty())
+                    .map_or(general, String::as_str),
+            )
+        };
+
         Ok(Resolved {
             name: name.clone(),
             module: self.file.module.clone(),
             version: version.to_string(),
-            url: fill(&source.url),
-            root: fill(&source.root),
+            url: chosen(pin.map(|p| &p.url), &source.url),
+            root: chosen(pin.map(|p| &p.root), &source.root),
+            sha256: pin.map(|p| p.sha256.clone()),
             tag,
-            sha256: self.file.versions.get(version).cloned(),
             source,
             bindings,
             build,
@@ -603,6 +642,31 @@ impl Recipe {
 
         Ok((source, bindings, build))
     }
+}
+
+/// `[versions]`: each value a hash, or a `Pin`.
+fn pins(name: &str, versions: &Table) -> Result<BTreeMap<String, Pin>, String> {
+    let mut pins = BTreeMap::new();
+
+    for (version, value) in versions {
+        let plain = |e: String| format!("recipe `{name}`: version {version}: {e}");
+        let pin = match value {
+            Value::String(sha256) => Pin {
+                sha256: sha256.clone(),
+                ..Pin::default()
+            },
+            Value::Table(table) => typed::<Pin>(table.clone()).map_err(plain)?,
+            _ => return Err(plain("neither a sha256 nor a table".into())),
+        };
+
+        if pin.sha256.len() != 64 || !pin.sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(plain("`sha256` is not 64 hexadecimal digits".into()));
+        }
+
+        pins.insert(version.clone(), pin);
+    }
+
+    Ok(pins)
 }
 
 /// The files of a recipe folder that its recipes can name, as (name, text): Jai helpers, C

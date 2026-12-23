@@ -40,6 +40,18 @@ pub struct Source {
     pub notices: Vec<String>,
 }
 
+/// A version of `[versions]`: a hash, or a table for a release whose archive `[source]` cannot
+/// name.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields, rename_all = "kebab-case")]
+pub struct Pin {
+    pub sha256: String,
+    /// Replaces `source.url`.
+    pub url: String,
+    /// Replaces `source.root`.
+    pub root: String,
+}
+
 /// `[build]`: how the C and C++ sources become a library.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields, rename_all = "kebab-case")]

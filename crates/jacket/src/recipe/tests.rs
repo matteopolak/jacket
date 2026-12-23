@@ -673,3 +673,77 @@ fn a_notice_in_line_comments_is_gathered_whole() {
         "a.h\n\n// Licensed under MIT:\n// Copyright (c) 2019 Ann\n//   Permission is granted.\n"
     );
 }
+
+/// A recipe whose releases are not all at one address, as SQLite's are not.
+#[test]
+fn a_version_can_pin_its_own_url_and_root() {
+    let hash = "a".repeat(64);
+    let text = format!(
+        "{SMALL}\n[versions]\n\"1.0.0\" = \"{hash}\"\n\"2.0.0\" = {{ sha256 = \"{hash}\", \
+         url = \"https://other.example.com/2000000.tar.gz\", root = \"small-{{version}}-autoconf\" }}\n"
+    );
+    let recipe = parse(&text).unwrap();
+    let of = |version: &str| recipe.resolve(version, System::host()).unwrap();
+
+    assert_eq!(
+        of("1.0.0").url,
+        "https://example.com/v1.0.0/small-1.0.0.tar.gz"
+    );
+    assert_eq!(of("2.0.0").url, "https://other.example.com/2000000.tar.gz");
+    assert_eq!(of("2.0.0").root, "small-2.0.0-autoconf");
+    assert_eq!(of("2.0.0").sha256.as_ref(), Some(&hash));
+    assert_eq!(recipe.tested().count(), 2);
+}
+
+/// With no `source.url`, only the listed versions can be had.
+#[test]
+fn a_recipe_of_listed_urls_refuses_another_version() {
+    let hash = "a".repeat(64);
+    let text = SMALL.replace(
+        "url = \"https://example.com/{tag}/small-{version}.tar.gz\"\n",
+        "",
+    );
+    let text = format!(
+        "{text}\n[versions]\n\"1.0.0\" = {{ sha256 = \"{hash}\", url = \"https://example.com/1\" }}\n"
+    );
+    let recipe = parse(&text).unwrap();
+    let dir = TempDir::new("recipe-no-url");
+    let other = recipe.resolve("2.0.0", System::host()).unwrap();
+    let error = Cache::new(dir.path().to_path_buf())
+        .fetch(&other, None)
+        .unwrap_err();
+
+    assert!(error.contains("no `url` for 2.0.0"), "{error}");
+}
+
+#[test]
+fn a_mistake_in_a_version_is_an_error_naming_it() {
+    let hash = "a".repeat(64);
+    let versions = |entry: String| format!("{SMALL}\n[versions]\n\"1.0.0\" = {entry}\n");
+
+    for (entry, said) in [
+        ("\"abc\"".to_string(), "`sha256` is not 64"),
+        (
+            "{ url = \"https://example.com/x\" }".into(),
+            "`sha256` is not 64",
+        ),
+        (format!("{{ sha256 = \"{hash}\", uri = \"x\" }}"), "`uri`"),
+        ("1".into(), "neither a sha256 nor a table"),
+    ] {
+        let error = parse(&versions(entry)).unwrap_err();
+
+        assert!(error.contains("version 1.0.0"), "{error}");
+        assert!(error.contains(said), "{error}");
+    }
+
+    for key in ["url", "root"] {
+        let line = SMALL
+            .lines()
+            .find(|line| line.starts_with(&format!("{key} = ")))
+            .unwrap();
+        let text = versions(format!("\"{hash}\"")).replace(&format!("{line}\n"), "");
+        let error = parse(&text).unwrap_err();
+
+        assert!(error.contains(&format!("has no `{key}`")), "{error}");
+    }
+}

@@ -83,7 +83,7 @@ An unknown key is an error.
 | --- | --- |
 | top level | `description`; `module`, the `<Name>` of the import; `default`, the version jacket ships, one of `versions`; `systems`, what the library builds for |
 | `source` | `repository`, the git repository whose tags are the releases; `tag` and `url` and `root` (the archive's folder), written with `{version}` (more than once when the tag repeats it) and, in the last two, `{tag}`; `scheme` (`semver`, `calendar` or `integer`); `separator`, what the tag writes between the version's numbers (curl's `_`); `license`, the files copied beside the library; `notices`, files whose comments that state a copyright (an XML file's `<copyright>`) are gathered into `THIRD-PARTY-NOTICES.txt`, with `folder/*.ext` for a folder; `kind` (`archive`, or `sdk` for headers installed on the machine, which cannot be built yet) |
-| `versions` | the tested versions, each with the sha256 of its archive |
+| `versions` | the tested versions, each with the sha256 of its archive, or with [its own URL](#a-url-for-each-version) |
 | `bindings` | `headers`, `library` (the `#library` constant) and the generator's options, named as the fields of `Module` in `tools/bindings/generator/engine.jai` with `-` for `_`; `imports`, modules the declarations import; `helpers`, hand-written Jai files beside the recipe; `system-library` and `system-headers`, for [a library of the system](#a-library-of-the-system) |
 | `build` | `units`, `include`, `defines`, `cflags`, `cxxflags`, `unit-flags` (arguments for one unit), `libraries` and `frameworks` (linked into the shared library and into programs); `sources`, C files beside the recipe that are built into the library and read for their declarations |
 | `build.cmake` | builds with CMake instead of compiling `units`: `static` and `shared`, the targets of the two libraries; `options` of the configure step; `script`, a CMake file beside the recipe, included after the source's targets |
@@ -100,6 +100,17 @@ Paths are relative to the source.
 versions = "<1.9"
 source.url = "https://github.com/lz4/lz4/archive/refs/tags/{tag}.tar.gz"
 ```
+
+### A URL for each version
+
+Some projects' archive addresses cannot be written from the version, as SQLite's cannot. Give those versions a table: `sha256`, and `url` and `root` where they differ from `source`'s.
+
+```toml
+[versions]
+"3.50.0" = { sha256 = "…", url = "https://sqlite.org/2025/sqlite-autoconf-3500000.tar.gz", root = "sqlite-autoconf-3500000" }
+```
+
+Every listed version needs a `url` and a `root`, from its entry or from `source`. With no `source.url`, only the listed versions can be used.
 
 ### A library of the system
 
