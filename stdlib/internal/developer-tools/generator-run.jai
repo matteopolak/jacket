@@ -901,6 +901,14 @@ gr_toplevel :: (cur: CXCursor, parent: CXCursor) -> CXChildVisitResult {
     }
 
     ignored_system := gr_system_ignored(cur, options);
+
+    // The C++ library's namespace is thousands of templates that no binding declares: a type of it is read when a
+    // declaration names it, and `system_types_to_include` reads all of it.
+    if ignored_system && cur.kind == .Namespace && gm_cursor_name(cur) == "std" {
+        generator.counts.ignored_system_declarations += 1;
+        return .Continue;
+    }
+
     // Retain the ordinary omitted-system model, but do not construct unused
     // extended-floating declarations that this generator cannot represent.
     if ignored_system && gm_ignored_extended_declaration(cur) {
