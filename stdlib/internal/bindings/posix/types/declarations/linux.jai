@@ -445,6 +445,7 @@ __USE_LARGEFILE64 :: 1;
 #if CPU == .ARM64 || ARCHITECTURE == .S390X {
     __WORDSIZE_TIME64_COMPAT32 :: 0x0;
     __HAVE_FLOAT128 :: 1;
+    _Float128 :: [16] u8;
 } else {
     __WORDSIZE_TIME64_COMPAT32 :: 1;
     // Defined to 1 if the current compiler invocation provides a floating-point type with the IEEE 754
@@ -793,6 +794,12 @@ __GLIBC_FLT_EVAL_METHOD :: 0;
 _Float32 :: float32;
 _Float64 :: float64;
 _Float32x :: float64;
+
+#if ARCHITECTURE == .X86 {
+    _Float64x :: [12] u8;
+} else #if ARCHITECTURE == .ARM || ARCHITECTURE == .POWERPC64 {} else {
+    _Float64x :: [16] u8;
+}
 
 __locale_t :: *__locale_struct;
 locale_t :: __locale_t;

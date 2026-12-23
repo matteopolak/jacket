@@ -549,7 +549,6 @@ SNAN :: 0h7FF4000000000000;
     __fromfpxl :: (__x: float64, __round: s32, __width: u32) -> s64 #c_call #foreign libc;
     ufromfpxl :: (__x: float64, __round: s32, __width: u32) -> u64 #c_call #foreign libc;
     __ufromfpxl :: (__x: float64, __round: s32, __width: u32) -> u64 #c_call #foreign libc;
-    canonicalizel :: (__cx: *float64, __x: *float64) -> s32 #c_call #foreign libc;
     fmaxmagl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
     __fmaxmagl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
     fminmagl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
@@ -570,8 +569,6 @@ SNAN :: 0h7FF4000000000000;
     __fmaximum_mag_numl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
     fminimum_mag_numl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
     __fminimum_mag_numl :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-    totalorderl :: (__x: *float64, __y: *float64) -> s32 #c_call #foreign libc;
-    totalordermagl :: (__x: *float64, __y: *float64) -> s32 #c_call #foreign libc;
     getpayloadl :: (__x: *float64) -> float64 #c_call #foreign libc;
     __getpayloadl :: (__x: *float64) -> float64 #c_call #foreign libc;
     setpayloadl :: (__x: *float64, __payload: float64) -> s32 #c_call #foreign libc;
@@ -2789,6 +2786,10 @@ regfree :: (__preg: *regex_t) -> void #c_call #foreign libc;
         fts_statp: *stat64_t; // stat(2) information
         fts_name: [1] u8; // file name
     }
+
+    canonicalizel :: (__cx: *[12] u8, __x: *[12] u8) -> s32 #c_call #foreign libc;
+    totalorderl :: (__x: *[12] u8, __y: *[12] u8) -> s32 #c_call #foreign libc;
+    totalordermagl :: (__x: *[12] u8, __y: *[12] u8) -> s32 #c_call #foreign libc;
 } else #if ARCHITECTURE == .ARM {
     _ftsent :: struct {
         fts_cycle: *_ftsent #align 8; // cycle node
@@ -2835,6 +2836,10 @@ regfree :: (__preg: *regex_t) -> void #c_call #foreign libc;
         fts_statp: *stat64_t; // stat(2) information
         fts_name: [1] u8; // file name
     }
+
+    canonicalizel :: (__cx: *float64, __x: *float64) -> s32 #c_call #foreign libc;
+    totalorderl :: (__x: *float64, __y: *float64) -> s32 #c_call #foreign libc;
+    totalordermagl :: (__x: *float64, __y: *float64) -> s32 #c_call #foreign libc;
 } else {
     _ftsent :: struct {
         fts_cycle: *_ftsent #align 8; // cycle node
@@ -2881,6 +2886,10 @@ regfree :: (__preg: *regex_t) -> void #c_call #foreign libc;
         fts_statp: *stat64_t; // stat(2) information
         fts_name: [1] u8; // file name
     }
+
+    canonicalizel :: (__cx: *[16] u8, __x: *[16] u8) -> s32 #c_call #foreign libc;
+    totalorderl :: (__x: *[16] u8, __y: *[16] u8) -> s32 #c_call #foreign libc;
+    totalordermagl :: (__x: *[16] u8, __y: *[16] u8) -> s32 #c_call #foreign libc;
 }
 
 FTSENT :: _ftsent;
@@ -4367,6 +4376,13 @@ getpayloadf64 :: (__x: *_Float64) -> _Float64 #c_call #foreign libc;
 __getpayloadf64 :: (__x: *_Float64) -> _Float64 #c_call #foreign libc;
 setpayloadf64 :: (__x: *_Float64, __payload: _Float64) -> s32 #c_call #foreign libc;
 setpayloadsigf64 :: (__x: *_Float64, __payload: _Float64) -> s32 #c_call #foreign libc;
+
+#if CPU == .ARM64 || ARCHITECTURE == .S390X {
+    canonicalizef128 :: (__cx: *_Float128, __x: *_Float128) -> s32 #c_call #foreign libc;
+    totalorderf128 :: (__x: *_Float128, __y: *_Float128) -> s32 #c_call #foreign libc;
+    totalordermagf128 :: (__x: *_Float128, __y: *_Float128) -> s32 #c_call #foreign libc;
+}
+
 acosf32x :: (__x: _Float32x) -> _Float32x #c_call #foreign libc;
 __acosf32x :: (__x: _Float32x) -> _Float32x #c_call #foreign libc;
 asinf32x :: (__x: _Float32x) -> _Float32x #c_call #foreign libc;
@@ -4532,6 +4548,13 @@ getpayloadf32x :: (__x: *_Float32x) -> _Float32x #c_call #foreign libc;
 __getpayloadf32x :: (__x: *_Float32x) -> _Float32x #c_call #foreign libc;
 setpayloadf32x :: (__x: *_Float32x, __payload: _Float32x) -> s32 #c_call #foreign libc;
 setpayloadsigf32x :: (__x: *_Float32x, __payload: _Float32x) -> s32 #c_call #foreign libc;
+
+#if !(ARCHITECTURE == .ARM || ARCHITECTURE == .POWERPC64) {
+    canonicalizef64x :: (__cx: *_Float64x, __x: *_Float64x) -> s32 #c_call #foreign libc;
+    totalorderf64x :: (__x: *_Float64x, __y: *_Float64x) -> s32 #c_call #foreign libc;
+    totalordermagf64x :: (__x: *_Float64x, __y: *_Float64x) -> s32 #c_call #foreign libc;
+}
+
 fadd :: (__x: float64, __y: float64) -> float32 #c_call #foreign libc;
 fdiv :: (__x: float64, __y: float64) -> float32 #c_call #foreign libc;
 ffma :: (__x: float64, __y: float64, __z: float64) -> float32 #c_call #foreign libc;
