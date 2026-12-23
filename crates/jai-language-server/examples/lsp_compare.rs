@@ -160,9 +160,7 @@ fn parse_args() -> Result<Args, String> {
         }
     }
 
-    parsed.stdlib = parsed
-        .stdlib
-        .canonicalize()
+    parsed.stdlib = jaic::paths::canonicalize_or_absolute(&parsed.stdlib)
         .map_err(|e| format!("stdlib: {e}"))?;
     Ok(parsed)
 }
@@ -225,7 +223,7 @@ fn check_file(args: &Args, path: &Path) -> FileReport {
         report.millis = started.elapsed().as_millis();
         report
     };
-    let Ok(path) = path.canonicalize() else {
+    let Ok(path) = jaic::paths::canonicalize_or_absolute(path) else {
         return skip(report, "missing", String::new());
     };
     let Ok(text) = std::fs::read_to_string(&path) else {

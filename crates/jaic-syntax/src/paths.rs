@@ -139,6 +139,31 @@ pub fn canonicalize(path: impl AsRef<Path>) -> io::Result<PathBuf> {
     Ok(strip_verbatim(&real.to_string_lossy()).map_or(real, Into::into))
 }
 
+/// [`canonicalize`], or the absolute spelling of a path that is there and is not a link when its
+/// real path cannot be asked for, as inside a Windows `AppContainer`. A link keeps the error:
+/// without its target it has no identity, and a walk could loop through it.
+///
+/// ```
+/// let manifest = jaic_syntax::paths::canonicalize_or_absolute("Cargo.toml")?;
+/// assert!(manifest.is_absolute());
+/// # Ok::<(), std::io::Error>(())
+/// ```
+pub fn canonicalize_or_absolute(path: impl AsRef<Path>) -> io::Result<PathBuf> {
+    let path = path.as_ref();
+
+    absolute_unless_link(path, canonicalize(path))
+}
+
+fn absolute_unless_link(path: &Path, resolved: io::Result<PathBuf>) -> io::Result<PathBuf> {
+    resolved.or_else(|error| {
+        if path.is_symlink() || !path.exists() {
+            return Err(error);
+        }
+
+        std::path::absolute(path).map(|full| normalize(&full))
+    })
+}
+
 /// `resolved`, or the absolute spelling of a `path` that is there but could not be resolved
 /// (Windows cannot name a file's real path inside an `AppContainer`). A program's `#filepath` is
 /// taken from this, so it must not stay relative. `None` when there is nothing at `path`.
@@ -707,6 +732,27 @@ mod tests {
         assert!(found.is_absolute());
         assert!(found.ends_with("Cargo.toml"));
         assert_eq!(real_or_absolute(Path::new("not-here.jai"), denied()), None);
+    }
+
+    #[test]
+    fn a_file_whose_real_path_is_denied_is_spelled_absolutely_but_a_link_is_not() {
+        let denied = || Err(io::Error::from(io::ErrorKind::PermissionDenied));
+        let found = absolute_unless_link(Path::new("src/../Cargo.toml"), denied()).unwrap();
+
+        assert!(found.is_absolute() && found.ends_with("Cargo.toml"));
+        assert!(absolute_unless_link(Path::new("not-here.jai"), denied()).is_err());
+
+        #[cfg(unix)]
+        {
+            let link = std::env::temp_dir().join(format!("jaic-link-{}", std::process::id()));
+
+            std::os::unix::fs::symlink(env!("CARGO_MANIFEST_DIR"), &link).unwrap();
+            let error = absolute_unless_link(&link, denied());
+
+            std::fs::remove_file(&link).unwrap();
+
+            assert_eq!(error.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+        }
     }
 
     #[test]

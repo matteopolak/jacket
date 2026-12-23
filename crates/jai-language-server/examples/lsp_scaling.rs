@@ -69,8 +69,8 @@ fn main() {
     let [scenario, dir, file, line] = rest.as_slice() else {
         panic!("usage: lsp_scaling SCENARIO DIR FILE LINE [--stdlib DIR]");
     };
-    let dir = std::fs::canonicalize(dir).expect("a directory");
-    let file = std::fs::canonicalize(file).expect("a file");
+    let dir = jaic::paths::canonicalize_or_absolute(dir).expect("a directory");
+    let file = jaic::paths::canonicalize_or_absolute(file).expect("a file");
     let line: u32 = line.parse::<u32>().expect("a line number") - 1;
     let text = std::fs::read_to_string(&file).expect("a readable file");
     let uri = DocumentUri::parse(&format!("file://{}", file.display())).expect("a file URI");

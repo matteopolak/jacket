@@ -86,7 +86,9 @@ fn run() -> i32 {
         }
     }
 
-    let stdlib = workspace_session::stdlib_copy(&stdlib.canonicalize().expect("stdlib directory"));
+    let stdlib = workspace_session::stdlib_copy(
+        &jaic::paths::canonicalize_or_absolute(&stdlib).expect("stdlib directory"),
+    );
     let mut failed = false;
 
     for seed in seeds {

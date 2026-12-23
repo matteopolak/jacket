@@ -251,8 +251,8 @@ fn run_steps(
     choices: impl Choices,
     script: Option<&[Script]>,
 ) -> Report {
-    let dir = source.copy_of.canonicalize().expect("workspace folder");
-    let stdlib = source.stdlib.canonicalize().expect("stdlib");
+    let dir = jaic::paths::canonicalize_or_absolute(&source.copy_of).expect("workspace folder");
+    let stdlib = jaic::paths::canonicalize_or_absolute(&source.stdlib).expect("stdlib");
     let watchdog = Watchdog::new(config.hang);
     let mut disk = BTreeMap::new();
 

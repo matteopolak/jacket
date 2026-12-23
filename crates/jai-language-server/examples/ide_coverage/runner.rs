@@ -73,7 +73,7 @@ fn uri(path: &Path) -> Result<DocumentUri, String> {
 }
 
 fn walk(path: &Path, seen: &mut HashSet<PathBuf>, files: &mut Vec<Result<PathBuf, String>>) {
-    let canonical = match path.canonicalize() {
+    let canonical = match jaic::paths::canonicalize_or_absolute(path) {
         Ok(p) => p,
         Err(e) => {
             files.push(Err(e.to_string()));
@@ -250,9 +250,7 @@ fn parse_args() -> Result<Args, String> {
         return Err("observation details path must be new; preserve prior evidence".into());
     }
 
-    parsed.stdlib = parsed
-        .stdlib
-        .canonicalize()
+    parsed.stdlib = jaic::paths::canonicalize_or_absolute(&parsed.stdlib)
         .map_err(|e| format!("stdlib: {e}"))?;
     Ok(parsed)
 }
@@ -328,7 +326,10 @@ impl Audit {
                     return Err("explicit inputs must be relative to the project root".into());
                 }
 
-                files.push(dir.join(relative).canonicalize().map_err(|e| e.to_string()));
+                files.push(
+                    jaic::paths::canonicalize_or_absolute(dir.join(relative))
+                        .map_err(|e| e.to_string()),
+                );
             }
         } else {
             walk(dir, &mut HashSet::default(), &mut files);
@@ -463,7 +464,9 @@ impl Audit {
         });
         let mut session = Session::new(Limits::default(), env);
 
-        session.set_workspace_folders(vec![dir.canonicalize().unwrap_or(dir)]);
+        session.set_workspace_folders(vec![
+            jaic::paths::canonicalize_or_absolute(&dir).unwrap_or(dir),
+        ]);
 
         if self.args.order_seed.is_some() {
             while session.indexing_pending() {

@@ -71,7 +71,7 @@ fn run() -> i32 {
         }
     }
 
-    let stdlib = stdlib.canonicalize().expect("stdlib directory");
+    let stdlib = jaic::paths::canonicalize_or_absolute(&stdlib).expect("stdlib directory");
     let environment = || typing_files::native_environment(stdlib.clone());
     let started = Instant::now();
     let limit = minutes.map(|m| Duration::from_secs(m * 60));

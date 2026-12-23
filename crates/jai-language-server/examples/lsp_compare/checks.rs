@@ -188,13 +188,16 @@ pub(crate) fn resolutions(
             && !places.is_empty()
         {
             let hit = places.iter().any(|(path, first, last)| {
-                let want = path.canonicalize().unwrap_or_else(|_| path.clone());
+                let want =
+                    jaic::paths::canonicalize_or_absolute(path).unwrap_or_else(|_| path.clone());
 
                 locations.iter().any(|l| {
                     DocumentUri::parse(&l.uri).is_ok_and(|u| {
                         let got = std::path::Path::new(u.path());
 
-                        got.canonicalize().unwrap_or_else(|_| got.to_path_buf()) == want
+                        jaic::paths::canonicalize_or_absolute(got)
+                            .unwrap_or_else(|_| got.to_path_buf())
+                            == want
                             && (*first..=*last).contains(&l.range.start.line)
                     })
                 })
@@ -309,7 +312,9 @@ pub(crate) fn notes(
     compiled: &Compiled,
     findings: &mut Vec<Finding>,
 ) {
-    let canonical = |p: &std::path::Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let canonical = |p: &std::path::Path| {
+        jaic::paths::canonicalize_or_absolute(p).unwrap_or_else(|_| p.to_path_buf())
+    };
 
     for note in &compiled.notes {
         let at = pos_of(text, note.at);

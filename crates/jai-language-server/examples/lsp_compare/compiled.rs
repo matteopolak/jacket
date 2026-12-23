@@ -63,7 +63,7 @@ pub(crate) struct Compiled {
 }
 
 fn file_of(compiler: &Compiler, path: &Path) -> Option<FileId> {
-    let want = path.canonicalize().ok()?;
+    let want = jaic::paths::canonicalize_or_absolute(path).ok()?;
 
     (0..compiler.src.sources.len() as u32)
         .map(FileId)
@@ -74,7 +74,7 @@ fn file_of(compiler: &Compiler, path: &Path) -> Option<FileId> {
                 .get(f)
                 .path
                 .as_file()
-                .and_then(|p| p.canonicalize().ok())
+                .and_then(|p| jaic::paths::canonicalize_or_absolute(p).ok())
                 .is_some_and(|p| p == want)
         })
 }
@@ -227,9 +227,9 @@ fn read_notes(compiler: &Compiler, path: &Path, text: &str) -> Vec<ReadNote> {
         return Vec::new();
     };
     let same = |a: &Path, b: &Path| {
-        a.canonicalize()
+        jaic::paths::canonicalize_or_absolute(a)
             .ok()
-            .zip(b.canonicalize().ok())
+            .zip(jaic::paths::canonicalize_or_absolute(b).ok())
             .is_some_and(|(a, b)| a == b)
     };
     let mut notes: Vec<ReadNote> = Vec::new();

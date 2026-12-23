@@ -62,7 +62,7 @@ fn sibling_files(path: &Path, text: &str) -> Vec<PathBuf> {
 
 /// `None` when the file cannot be read as UTF-8.
 pub(crate) fn read_file_input(path: &Path) -> Option<FileInput> {
-    let path = path.canonicalize().ok()?;
+    let path = jaic::paths::canonicalize_or_absolute(path).ok()?;
     let text = std::fs::read_to_string(&path).ok()?;
     let uri = |p: &Path| DocumentUri::from_path(p).ok();
     let mut docs = vec![(uri(&path)?, text.clone())];
