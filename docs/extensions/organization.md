@@ -25,11 +25,11 @@ A module covers its area completely, so that code using it doesn't also import t
 
 ## Modules that stand alone
 
-A format, a protocol or a library isn't part of a regrouping: `Archive`, `Assets`, `Args`, `Csv`, `Deflate`, `Font`, `Gltf`, `Grpc`, `Http`, `Image`, `Json`, `Postgres`, `Protobuf`, `Regex`, `Toml`, `Tls`, `Udp`, `Uuid`, `Variant`, `Vt`, `WebSocket`, `Web`, `WebGPU`, `Jai_Format`, `Embedded` and `Service`. The same goes for the math and layout family (`Linear`, `Geometry`, `Color`, `Ease`, `Noise`, `Spatial`, `Pack`, `SIMD`), the allocators (`Allocators`: arenas, a stack, `Tlsf` and mimalloc), `Audio` (output, device and file decoding), `Unicode` (large, with its own tables), `Terminal`, `UI` and `Text_Buffer`, `Desktop`, the mobile app modules (`Android_App`, `iOS_App`), the build and tooling ones (`Build_Profile`, `Testing`, `Fuzz`, `Iprof_Trace`, `String_Literal`) and the low-level `Io_Uring`.
+A format, a protocol or a library isn't part of a regrouping: `Archive`, `Assets`, `Args`, `Csv`, `Deflate`, `Font`, `Gltf`, `Grpc`, `Http`, `Image`, `Json`, `Postgres`, `Protobuf`, `Regex`, `Toml`, `Tls`, `Udp`, `Uuid`, `Variant`, `Vt`, `WebSocket`, `Web`, `WebGPU`, `Jai_Format`, `Embedded` and `Service`. The same goes for the math and layout family (`Linear`, `Geometry`, `Color`, `Ease`, `Noise`, `Spatial`, `Pack`, `SIMD`). So do the allocators (`Allocators`: arenas, a stack, `Tlsf` and mimalloc), `Audio` (output, device and file decoding), `Unicode` (large, with its own tables), `Terminal`, `UI` and `Text_Buffer`, `Desktop`, the mobile app modules (`Android_App`, `iOS_App`), the build and tooling ones (`Build_Profile`, `Testing`, `Fuzz`, `Iprof_Trace`, `String_Literal`) and the low-level `Io_Uring`.
 
 ## Not built
 
-- **`File`:** the Windows code has been type-checked but not run. `disk_space`, the lock calls, the link calls, `set_modified`, `set_permissions` and `same_file` are compile errors on wasm.
+- **`File`:** `disk_space`, the lock calls, the link calls, `set_modified`, `set_permissions` and `same_file` are compile errors on wasm.
 - **`Digest`:** a streaming HMAC; BLAKE2 and BLAKE3 (they need their official C libraries bound through Bindings_Generator); a streaming XXH3 `Algorithm` (`xxh3` is a one-shot); the SHA-NI and Arm SHA instruction paths, which need a compile-time test for target features.
 - **`System`:** process input and pipes (use `Process`); processor count (it is in `Io`).
 - **Comparison sorting** (stable sort, partial sort, binary search) and **random numbers** (seeded generators, shuffles): each is one module, added when a program needs it.

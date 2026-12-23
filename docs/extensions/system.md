@@ -28,6 +28,8 @@ true
 NOT_FOUND
 ```
 
+The program it runs is `/bin/sh`, so this one is for Unix; on Windows name `cmd` and its `/c` flag.
+
 ## Environment variables
 
 `environment_variable(name)` is the value in temporary storage, or `""` when unset, and `has_environment_variable(name)` tells an empty value from an unset one. Values are UTF-8 on every platform and the module only reads them. `output_directory()`, `output_path(relative)` and `resolve_output_directory(over)` find where the repository's tools keep generated test and benchmark data (`JACKET_OUTPUT_DIR`, else `target`).

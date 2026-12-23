@@ -70,7 +70,7 @@ defer Grpc.free_status(*status);
 
 Check each status. `receive` returns MESSAGE, END or ERROR, and a valid message can arrive before a non-OK end: only `finish`, which discards unread messages, gives the RPC's status, and a decoded message, an HTTP 200 or an end of stream don't show success. A status owns its message, rich details and trailing metadata, and `finish` again gives an independent copy. `close` releases an unfinished call and does nothing on a cleared handle.
 
-`send` borrows its value until it returns and `receive` decodes into owned memory, so release a MESSAGE with `Proto.free_protobuf`. `send_bytes` and `receive_bytes` let you use your own codec, received arrays being freed with `free(data)`. Framing takes any HTTP/2 fragmentation and coalescing, rejects oversized lengths before allocating and never collects a whole stream. One sender and one receiver may work at once on a scheduler, so use two fibers for large sends and receives in both directions and join them before closing (sending forever without reading can deadlock against a peer doing the same); more readers or writers are rejected and threads can't share a call.
+`send` borrows its value until it returns and `receive` decodes into owned memory, so release a MESSAGE with `Proto.free_protobuf`. `send_bytes` and `receive_bytes` let you use your own codec, received arrays being freed with `free(data)`. Framing takes any HTTP/2 fragmentation and coalescing, rejects oversized lengths before allocating and never collects a whole stream. One sender and one receiver may work at once on a scheduler, so use two fibers for large sends and receives in both directions and join them before closing (sending forever without reading can deadlock against a peer doing the same). More readers or writers are rejected and threads can't share a call.
 
 When the peer answers before taking the whole upload, a blocked send returns FAILED_PRECONDITION and closes only the send direction, so go on to `finish` for the real status. A reader and a sender see the end in either order, and the generated `<Method>_call` helpers do the same, keeping a successful early response's payload, a remote error's code, message and trailing metadata, and a local failure's recorded result.
 
@@ -96,7 +96,7 @@ A call deadline doesn't override the shared transport's write timeout: the chann
 
 ## Metadata, status and limits
 
-Metadata is an ordered list keeping repeats. Application names are lowercase letters, digits and `_-.`, `grpc-*` being reserved; `-bin` values are raw bytes, written as unpadded Base64 and read padded, unpadded or comma-joined; status messages use UTF-8 percent encoding; `status_details` keeps `google.rpc.Status` bytes and checks an embedded code against the status; the HTTP status mapping applies only when `grpc-status` is missing; and reset and GOAWAY details keep the HTTP/2 code and the peer's `not_processed` claim, which doesn't authorize a replay.
+Metadata is an ordered list keeping repeats. Application names are lowercase letters, digits and `_-.`, `grpc-*` being reserved. `-bin` values are raw bytes, written as unpadded Base64 and read padded, unpadded or comma-joined. Status messages use UTF-8 percent encoding, and `status_details` keeps `google.rpc.Status` bytes and checks an embedded code against the status. The HTTP status mapping applies only when `grpc-status` is missing, while reset and GOAWAY details keep the HTTP/2 code and the peer's `not_processed` claim, which doesn't authorize a replay.
 
 | Setting | Default | Effect |
 | --- | --- | --- |
