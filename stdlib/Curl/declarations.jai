@@ -573,6 +573,95 @@ CURLPAUSE_ALL :: CURLPAUSE_RECV | CURLPAUSE_SEND;
 CURLPAUSE_CONT :: CURLPAUSE_RECV_CONT | CURLPAUSE_SEND_CONT;
 CURL_BLOB_COPY :: 1; // tell libcurl to copy the data
 CURL_BLOB_NOCOPY :: 0x0; // tell libcurl to NOT copy the data
+// You can check for `CURLM_CALL_MULTI_SOCKET` too in the same style it works for
+// [curl_multi_perform] and `CURLM_CALL_MULTI_PERFORM`
+CURLM_CALL_MULTI_SOCKET :: -1;
+// bitmask bits for `CURLMOPT_PIPELINING`
+CURLPIPE_NOTHING :: 0x0;
+CURLPIPE_HTTP1 :: 1;
+CURLPIPE_MULTIPLEX :: 2;
+// Based on poll(2) structure and values. We do not use pollfd and POLL* constants explicitly to
+// cover platforms without `poll()`.
+CURL_WAIT_POLLIN :: 0x0001;
+CURL_WAIT_POLLPRI :: 0x0002;
+CURL_WAIT_POLLOUT :: 0x0004;
+// Name: [curl_multi_socket] and [curl_multi_socket_all]
+//
+// Desc: An alternative version of [curl_multi_perform] that allows the application to pass in one
+// of the file descriptors that have been detected to have "action" on them and let libcurl perform.
+// See man page for details.
+CURL_POLL_NONE :: 0x0;
+CURL_POLL_IN :: 1;
+CURL_POLL_OUT :: 2;
+CURL_POLL_INOUT :: 3;
+CURL_POLL_REMOVE :: 4;
+CURL_SOCKET_TIMEOUT :: CURL_SOCKET_BAD;
+CURL_CSELECT_IN :: 0x01;
+CURL_CSELECT_OUT :: 0x02;
+CURL_CSELECT_ERR :: 0x04;
+// - `CURLMNWC_CLEAR_ALL` tells libcurl to clear "everything" that could be associated with this
+//   network, including both connections and DNS data.
+CURLMNWC_CLEAR_ALL :: 1 << 0x0;
+// - `CURLMNWC_CLEAR_CONNS` tells libcurl to prevent further reuse of existing connections.
+//   Connections that are idle are closed. Ongoing transfers do continue with the connection they
+//   have.
+CURLMNWC_CLEAR_CONNS :: 1 << 1;
+// - `CURLMNWC_CLEAR_DNS` tells libcurl to clear the DNS cache associated with this multi handle.
+//   Ongoing transfers keep using their already resolved addresses, but future name resolutions are
+//   performed again.
+CURLMNWC_CLEAR_DNS :: 1 << 2;
+// Name: [curl_push_callback]
+//
+// Desc: This callback gets called when a new stream is being pushed by the server. It approves or
+// denies the new stream. It can also decide to completely fail the connection.
+//
+// Returns: `CURL_PUSH_OK`, [CURL_PUSH_DENY] or [CURL_PUSH_ERROROUT]
+CURL_PUSH_OK :: 0x0;
+CURL_PUSH_DENY :: 1;
+CURL_PUSH_ERROROUT :: 2; // added in 7.72.0
+// Notifications dispatched by a multi handle, when enabled.
+CURLMNOTIFY_INFO_READ :: 0x0;
+CURLMNOTIFY_EASY_DONE :: 1;
+CURLMNOTIFY_LAST :: 2; // last, not used
+CURLU_DEFAULT_PORT :: 1 << 0x0; // return default port number
+// act as if no port number was set, if the port number matches the default for the scheme
+CURLU_NO_DEFAULT_PORT :: 1 << 1;
+// return default scheme if missing
+CURLU_DEFAULT_SCHEME :: 1 << 2;
+CURLU_NON_SUPPORT_SCHEME :: 1 << 3; // allow non-supported scheme
+CURLU_PATH_AS_IS :: 1 << 4; // leave dot sequences
+CURLU_DISALLOW_USER :: 1 << 5; // no user+password allowed
+CURLU_URLDECODE :: 1 << 6; // URL decode on get
+CURLU_URLENCODE :: 1 << 7; // URL encode on set
+CURLU_APPENDQUERY :: 1 << 8; // append a form style part
+CURLU_GUESS_SCHEME :: 1 << 9; // legacy curl-style guessing
+// Allow empty authority when the scheme is unknown.
+CURLU_NO_AUTHORITY :: 1 << 10;
+CURLU_ALLOW_SPACE :: 1 << 11; // Allow spaces in the URL
+CURLU_PUNYCODE :: 1 << 12; // get the hostname in punycode
+CURLU_PUNY2IDN :: 1 << 13; // punycode => IDN conversion
+// allow empty queries and fragments when extracting the URL or the components
+CURLU_GET_EMPTY :: 1 << 14;
+CURLU_NO_GUESS_SCHEME :: 1 << 15; // for get, do not accept a guess
+// "alias" means it is provided for old programs to remain functional, we prefer another name
+CURLOT_FLAG_ALIAS :: 1 << 0x0;
+CURLH_HEADER :: 1 << 0x0; // plain server header
+CURLH_TRAILER :: 1 << 1; // trailers
+CURLH_CONNECT :: 1 << 2; // CONNECT headers
+CURLH_1XX :: 1 << 3; // 1xx headers
+CURLH_PSEUDO :: 1 << 4; // pseudo headers
+// flag bits
+CURLWS_TEXT :: 1 << 0x0;
+CURLWS_BINARY :: 1 << 1;
+CURLWS_CONT :: 1 << 2;
+CURLWS_CLOSE :: 1 << 3;
+CURLWS_PING :: 1 << 4;
+CURLWS_OFFSET :: 1 << 5;
+// flags for [curl_ws_send]
+CURLWS_PONG :: 1 << 6;
+// bits for the `CURLOPT_WS_OPTIONS` bitmask:
+CURLWS_RAW_MODE :: 1 << 0x0;
+CURLWS_NOAUTOPONG :: 1 << 1;
 curl_socklen_t :: socklen_t;
 curl_off_t :: s64;
 CURL :: void;
