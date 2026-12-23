@@ -19,6 +19,7 @@ pub mod resolve;
 mod snapshot;
 pub mod spec;
 pub mod standing;
+mod sync;
 pub mod types;
 pub mod version;
 pub mod view;
@@ -85,6 +86,9 @@ pub enum Action {
     /// Check out every pinned commit, as after a fresh clone, and fetch and build the libraries
     /// the program imports
     Sync {
+        /// Build only what this program imports; needs no `jacket.toml`
+        #[arg(value_name = "FILE")]
+        file: Option<PathBuf>,
         /// Build the libraries for this target too (a name `jacket build --target` takes, or an
         /// LLVM triple); without it, for this machine and every target built before
         #[arg(long = "target", value_name = "TARGET")]
@@ -251,6 +255,29 @@ impl Project {
             config,
             table,
         })
+    }
+
+    /// The project of a single program: the one `file` is in, else a project with no settings in
+    /// `file`'s folder, which `jaic` searches for the same records. The second value says whether
+    /// there is a `jacket.toml`.
+    pub fn of_file(file: &Path) -> Result<(Self, bool)> {
+        let dir = file
+            .parent()
+            .ok_or_else(|| DepError::new(format!("{} is not a file", file.display())))?;
+
+        if jacket_config::locate(&Disk, dir).is_some() {
+            return Ok((Self::open(dir)?, true));
+        }
+
+        let project = Self {
+            dir: dir.to_path_buf(),
+            file: dir.join(FILE_NAME),
+            text: String::new(),
+            config: Config::default(),
+            table: "dependencies",
+        };
+
+        Ok((project, false))
     }
 
     /// Writes `text` to `jacket.toml`, then reads it back into `config`.

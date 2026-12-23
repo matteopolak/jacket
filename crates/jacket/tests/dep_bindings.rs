@@ -550,6 +550,76 @@ fn a_build_that_reaches_an_unbuilt_library_names_the_command() {
     );
 }
 
+/// A program in no project: `dep sync <file>` fetches what that file imports, and nothing else.
+#[test]
+fn a_single_file_is_synced_with_no_project() {
+    let world = World::new();
+    let dir = world.project.root.path().join("single");
+    let file = dir.join("one.jai");
+    let dummy = world.project.root.path().join("not-a-generator");
+
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(&dummy, "").unwrap();
+    std::fs::write(
+        &file,
+        "#import \"Extensions/Bindings/Small\";\nmain :: () {}\n",
+    )
+    .unwrap();
+    let run = world.jacket_with(
+        &["dep", "sync", file.to_str().unwrap()],
+        &[("JACKET_BINDGEN", dummy.to_str().unwrap())],
+    );
+
+    assert_eq!(
+        world.server.asked(),
+        ["/small-1.0.0.tar.gz"],
+        "{}{}",
+        run.out,
+        run.err
+    );
+    assert!(!dir.join("jacket.toml").exists());
+}
+
+/// The command jaic's help names, run as it is written, then jaic again.
+#[test]
+#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
+fn a_synced_single_file_is_run_by_plain_jaic() {
+    let world = World::new();
+    let generator = jacket_config::env::TEST_BINDGEN
+        .non_empty()
+        .expect("JACKET_TEST_BINDGEN");
+    let dir = world.project.root.path().join("single");
+    let file = dir.join("one.jai");
+
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        &file,
+        "#import \"Basic\";\n#import \"Extensions/Bindings/Small\";\nmain :: () { print(\"%\\n\", small_answer()); }\n",
+    )
+    .unwrap();
+    let run = world.jacket_with(
+        &["dep", "sync", file.to_str().unwrap()],
+        &[("JACKET_BINDGEN", generator.to_str().unwrap())],
+    );
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+
+    let jaic = toolchain::paired_jaic(Path::new(env!("CARGO_BIN_EXE_jacket")));
+    let output = Command::new(jaic)
+        .arg(&file)
+        .arg("-interp")
+        .env("JAIC_STDLIB", test_support::repo::stdlib())
+        .output()
+        .unwrap();
+
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "10\n",
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
 #[test]
 #[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
 fn a_synced_library_is_imported_and_run() {

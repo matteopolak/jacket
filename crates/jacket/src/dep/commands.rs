@@ -89,6 +89,15 @@ pub(super) fn dispatch(action: Action, cwd: &Path, ctx: &mut Ctx) -> Result<bool
         return bindings::fill(ctx, names, &cwd.join(out)).map(|()| true);
     }
 
+    // A program of its own needs no project.
+    if let Action::Sync {
+        file: Some(file),
+        targets,
+    } = &action
+    {
+        return super::sync::single(ctx, &cwd.join(file), targets).map(|()| true);
+    }
+
     let mut project = Project::open(cwd)?;
 
     ctx.git.preflight(&project.dir)?;
@@ -133,8 +142,8 @@ pub(super) fn dispatch(action: Action, cwd: &Path, ctx: &mut Ctx) -> Result<bool
             min_release_age,
         } => update(ctx, &mut project, name.as_deref(), to, min_release_age).map(|()| true),
         Action::Sync {
-            targets,
-        } => sync(ctx, &mut project, &targets).map(|()| true),
+            targets, ..
+        } => super::sync::sync(ctx, &mut project, &targets, None).map(|()| true),
         Action::Search {
             ..
         }
@@ -191,7 +200,7 @@ pub(super) fn show(ctx: &mut Ctx, lines: &[String]) {
 
 /// The rows a shared copy made while the command ran, then the releases held back, for the
 /// result that is about to print.
-fn extras(ctx: &mut Ctx, label_width: usize) -> Vec<String> {
+pub(super) fn extras(ctx: &mut Ctx, label_width: usize) -> Vec<String> {
     let view = ctx.view;
     let mut lines = std::mem::take(&mut ctx.rows);
 
@@ -1304,66 +1313,6 @@ fn update(
     } else {
         "recorded min-release-age".to_string()
     }));
-    show(ctx, &lines);
-    Ok(())
-}
-
-fn sync(ctx: &mut Ctx, project: &mut Project, targets: &[String]) -> Result<()> {
-    let known = ctx.git.submodules(&project.dir)?;
-    let mut paths = Vec::new();
-
-    for (name, entry) in project.submodule_entries() {
-        let path = path_of(name, entry)?;
-
-        if !known.iter().any(|s| s.path == path) {
-            return Err(DepError::new(format!(
-                "{name} is in jacket.toml but {path} is not a submodule"
-            ))
-            .note(format!("run `jacket dep remove {name}` and add it again")));
-        }
-
-        if !paths.contains(&path) {
-            paths.push(path);
-        }
-    }
-
-    if !paths.is_empty() {
-        ctx.git.sync(&project.dir, &paths)?;
-        dedupe::checkout_nested(ctx, project)?;
-    }
-
-    let libraries = bindings::sync(ctx, project, targets)?;
-    let view = ctx.view;
-    let total = paths.len() + libraries.len();
-
-    if total == 0 {
-        show(
-            ctx,
-            &[view.header("sync", "none"), view.ok("no dependencies")],
-        );
-        return Ok(());
-    }
-
-    let mut lines = vec![view.header("sync", &count(total, "dependency", "dependencies"))];
-
-    lines.extend(paths.iter().map(|path| view.info("path", path.as_str())));
-    lines.extend(libraries.iter().map(|(name, how)| view.info(name, how)));
-    lines.extend(extras(ctx, NARROW));
-
-    if !paths.is_empty() {
-        lines.push(view.ok(&format!(
-            "checked out {}",
-            count(paths.len(), "dependency", "dependencies")
-        )));
-    }
-
-    if !libraries.is_empty() {
-        lines.push(view.ok(&format!(
-            "{} ready",
-            count(libraries.len(), "library", "libraries")
-        )));
-    }
-
     show(ctx, &lines);
     Ok(())
 }

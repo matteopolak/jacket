@@ -814,3 +814,58 @@ fn a_build_of_a_library_serves_only_its_own_target() {
     assert!(said.contains("jacket has no recipe for `Tiny`"), "{said}");
     assert!(!said.contains("jacket dep sync"), "{said}");
 }
+
+/// Run directly, jaic reads what `jacket dep sync` recorded: in the file's project, else beside the file. A library
+/// with no build yet names the command with the file, which needs no project.
+#[test]
+fn plain_jaic_reads_the_libraries_dep_sync_built() {
+    let dir = test_support::TempDir::new("synced-single");
+    let target = "aarch64-unknown-linux-gnu";
+    let program = dir.path().join("main.jai");
+    let check = || {
+        std::process::Command::new(env!("CARGO_BIN_EXE_jaic"))
+            .args([program.to_str().unwrap(), "-check", "-target", target])
+            .env_remove("JACKET_DRIVER")
+            .env_remove("JACKET_RECIPES")
+            .output()
+            .unwrap()
+    };
+
+    std::fs::write(
+        &program,
+        "#import \"Extensions/Bindings/LZ4\";\nmain :: () {}\n",
+    )
+    .unwrap();
+
+    let said = stderr(&check());
+
+    assert!(
+        said.contains(&format!(
+            "run `jacket dep sync {} --target {target}`",
+            program.display()
+        )),
+        "{said}"
+    );
+
+    let built = dir.path().join("built");
+    let module = built.join("Extensions/Bindings/LZ4");
+
+    std::fs::create_dir_all(&module).unwrap();
+    std::fs::write(module.join("module.jai"), "").unwrap();
+
+    let record = jacket_config::bindings::Built {
+        version: "1.11.1".into(),
+        sha256: "ab".into(),
+        shipped: true,
+        target: target.into(),
+        dir: built,
+    };
+    let file = jacket_config::bindings::Built::file(dir.path(), "lz4", "linux-arm64");
+
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(file, record.to_text()).unwrap();
+
+    let output = check();
+
+    assert!(output.status.success(), "{}", stderr(&output));
+}

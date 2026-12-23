@@ -15,7 +15,12 @@ pub(super) fn library_help(
     target: Target,
     host: Target,
     own_recipes: bool,
+    file: Option<&str>,
 ) -> String {
+    let sync = match file {
+        Some(file) => format!("jacket dep sync {file}"),
+        None => "jacket dep sync".to_string(),
+    };
     let Some(&(_, systems, of_system)) = RECIPES.iter().find(|(name, ..)| *name == module) else {
         if !own_recipes {
             return format!("jacket has no recipe for `{module}`, so no jacket command builds it");
@@ -27,13 +32,11 @@ pub(super) fn library_help(
             format!(" --target {target}")
         };
 
-        return format!(
-            "if a recipe in JACKET_RECIPES writes `{module}`, run `jacket dep sync{flag}` in a jacket project"
-        );
+        return format!("if a recipe in JACKET_RECIPES writes `{module}`, run `{sync}{flag}`");
     };
 
     if (target.os, target.cpu) == (host.os, host.cpu) {
-        return format!("jacket builds {module}: in a jacket project, run `jacket dep sync`");
+        return format!("jacket builds {module}: run `{sync}`");
     }
 
     let system = match target.os {
@@ -71,10 +74,7 @@ pub(super) fn library_help(
         );
     }
 
-    format!(
-        "jacket builds {module} for {target}: in a jacket project, run `jacket dep sync --target {target}`, \
-         then `jacket build --target {target}`"
-    )
+    format!("jacket builds {module} for {target}: run `{sync} --target {target}`, then build again")
 }
 
 #[cfg(test)]
@@ -84,7 +84,7 @@ mod tests {
     fn help(module: &str, target: &str, host: &str) -> String {
         let parse = |triple| Target::parse(triple).unwrap();
 
-        library_help(module, parse(target), parse(host), false)
+        library_help(module, parse(target), parse(host), false, None)
     }
 
     const LINUX: &str = "x86_64-unknown-linux-gnu";
@@ -93,8 +93,8 @@ mod tests {
     fn a_library_jacket_can_build_names_the_command_with_the_target() {
         assert_eq!(
             help("LZ4", "aarch64-unknown-linux-gnu", LINUX),
-            "jacket builds LZ4 for aarch64-unknown-linux-gnu: in a jacket project, run `jacket dep sync --target \
-             aarch64-unknown-linux-gnu`, then `jacket build --target aarch64-unknown-linux-gnu`"
+            "jacket builds LZ4 for aarch64-unknown-linux-gnu: run `jacket dep sync --target \
+             aarch64-unknown-linux-gnu`, then build again"
         );
         assert!(
             help("LZ4", "wasm64-unknown-wasi", LINUX)
@@ -102,7 +102,7 @@ mod tests {
         );
         assert_eq!(
             help("LZ4", LINUX, LINUX),
-            "jacket builds LZ4: in a jacket project, run `jacket dep sync`"
+            "jacket builds LZ4: run `jacket dep sync`"
         );
     }
 
@@ -127,8 +127,8 @@ mod tests {
         let linux = Target::parse(LINUX).unwrap();
 
         assert_eq!(
-            library_help("Tiny", linux, linux, true),
-            "if a recipe in JACKET_RECIPES writes `Tiny`, run `jacket dep sync` in a jacket project"
+            library_help("Tiny", linux, linux, true, Some("tiny.jai")),
+            "if a recipe in JACKET_RECIPES writes `Tiny`, run `jacket dep sync tiny.jai`"
         );
     }
 

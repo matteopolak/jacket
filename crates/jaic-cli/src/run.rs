@@ -1,8 +1,10 @@
 //! Running a request: the compile, interpret and write steps.
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use jacket_config::driver::Driver;
 use jaic::build::{BuildEnv, BuildSettings, OutputBackend, OutputType, Workspaces};
 use jaic::interp::{NativeHost, SandboxHost, SharedHost};
 use jaic::sema::{Compiler, DeadCode, NativeFs, Options, ProgramSource, SharedFs};
@@ -618,11 +620,60 @@ pub(super) fn compiler_options(cli: &Cli, stdlib: &Path, main: &Path) -> Result<
     Ok(options)
 }
 
+/// The builds `jacket dep sync` recorded for `main`: in its project, else beside it.
+fn recorded_bindings(
+    main: &Path,
+    project: Option<&jacket_config::Location>,
+) -> jacket_config::bindings::Roots {
+    let files = jacket_config::Disk;
+    let main = jaic::canonicalize(main).unwrap_or_else(|_| main.to_path_buf());
+    let Some(project) = project else {
+        let beside = main.parent().unwrap_or(&main);
+
+        return jacket_config::bindings::roots(&files, beside, &BTreeMap::new());
+    };
+    // A settings file that does not read is jacket's to report.
+    let Ok(loaded) = jacket_config::load_at(&files, project.clone()) else {
+        return jacket_config::bindings::Roots::default();
+    };
+    let root = loaded.workspace_root.as_deref().unwrap_or(&project.dir);
+    let mut entries = loaded.config.dependencies.clone();
+
+    entries.extend(loaded.config.workspace.dependencies.clone());
+    jacket_config::bindings::roots(&files, root, &entries)
+}
+
+/// `path` as a shell takes it.
+fn shell_word(path: &Path) -> String {
+    let text = path.display().to_string();
+
+    if text.contains(' ') {
+        format!("\"{text}\"")
+    } else {
+        text
+    }
+}
+
 /// [`compiler_options`] for the machine jaic runs on, whatever the target.
 fn host_options(cli: &Cli, stdlib: &Path, main: &Path) -> Options {
     let mut inputs = jaic::project::ProgramInputs::for_file(&NativeFs, main, stdlib);
 
     cli.shared.add_roots(&mut inputs);
+
+    // Run directly, jaic reads what `jacket dep sync` built; jacket passes it on the command line.
+    let project = jacket_config::locate(
+        &jacket_config::Disk,
+        &jaic::canonicalize(main).unwrap_or_else(|_| main.to_path_buf()),
+    );
+
+    if inputs.bindings.built.is_empty() && inputs.bindings.pinned.is_empty() {
+        inputs.bindings = recorded_bindings(main, project.as_ref());
+    }
+
+    if Driver::current() == Driver::Jaic || project.is_none() {
+        inputs.bindings.sync_file = Some(shell_word(main));
+    }
+
     let mut options = Options::for_program(&NativeFs, main, &inputs);
 
     if cli.no_dce {

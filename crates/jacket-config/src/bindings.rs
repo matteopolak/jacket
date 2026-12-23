@@ -104,6 +104,8 @@ pub struct Roots {
     /// The libraries whose entry asks for a version of its own, which the build jacket ships
     /// does not stand for.
     pub pinned: Vec<String>,
+    /// The file a suggested `jacket dep sync` names, so that it works as pasted with no project.
+    pub sync_file: Option<String>,
 }
 
 /// The bindings of the project whose root is `root` and whose entries are `entries`.
@@ -133,6 +135,7 @@ pub fn roots(files: &dyn Files, root: &Path, entries: &BTreeMap<String, Dependen
     }
 
     Roots {
+        sync_file: None,
         built: built.into_iter().collect(),
         pinned: entries
             .iter()

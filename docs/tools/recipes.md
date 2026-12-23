@@ -27,12 +27,20 @@ A build never uses another target's declarations: without a build for its own ta
 
 | Case | Help |
 | --- | --- |
-| jacket can build it | `jacket builds LZ4 for <target>: in a jacket project, run jacket dep sync --target <target>, then jacket build --target <target>` |
+| jacket can build it | `jacket builds LZ4 for <target>: run jacket dep sync <file> --target <target>, then build again` |
+| the same, for this machine | `jacket builds LZ4: run jacket dep sync <file>` |
 | the recipe leaves the system out | `jacket cannot build Raylib for <target>: its recipe builds for macos, linux, windows only` |
 | an Apple target, away from a Mac | `jacket can build Raylib for <target> only on a Mac, which has the Apple SDK` |
 | an MSVC target, away from Windows | `jacket can build Raylib for <target> only on Windows, which has the Visual Studio build tools` |
 | no recipe writes it | ``jacket has no recipe for `Tiny`, so no jacket command builds it`` |
-| no shipped recipe writes it, and `JACKET_RECIPES` is set | ``if a recipe in JACKET_RECIPES writes `Tiny`, run `jacket dep sync --target <target>` in a jacket project`` |
+| no shipped recipe writes it, and `JACKET_RECIPES` is set | ``if a recipe in JACKET_RECIPES writes `Tiny`, run `jacket dep sync <file> --target <target>` `` |
+
+`jacket dep sync <file>` builds only what that program imports and needs no `jacket.toml`; `jaic <file>` reads what it built. Under `jacket build` in a project the command has no `<file>`.
+
+```sh
+jacket dep sync game.jai --target aarch64-unknown-linux-gnu
+jaic game.jai -target aarch64-unknown-linux-gnu
+```
 
 | Target | Where it can be built | What it needs |
 | --- | --- | --- |

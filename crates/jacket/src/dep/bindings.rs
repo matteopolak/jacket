@@ -817,10 +817,22 @@ pub(super) fn sync(
     ctx: &mut Ctx,
     project: &mut Project,
     asked: &[String],
+    file: Option<&Path>,
 ) -> Result<Vec<(String, String)>> {
-    solve(ctx, project, false)?;
+    let (mut files, mut search, folders) = match file {
+        // A program of its own, in no project.
+        Some(file) if !project.file.is_file() => (vec![file.to_path_buf()], Vec::new(), Vec::new()),
+        Some(file) => {
+            solve(ctx, project, false)?;
+            (vec![file.to_path_buf()], starts(project)?.1, Vec::new())
+        }
+        None => {
+            solve(ctx, project, false)?;
+            starts(project)?
+        }
+    };
 
-    let (mut files, mut search, folders) = starts(project)?;
+    search.extend(file.and_then(Path::parent).map(|dir| dir.join("modules")));
     let stdlib = reach::stdlib(&project.dir).map_err(DepError::new)?;
 
     // Every program loads these two, so what they import counts too.

@@ -177,11 +177,14 @@ impl Compiler {
 
             let own_recipes = jacket_config::env::RECIPES.non_empty().is_some();
 
+            let file = self.options.bindings().sync_file.as_deref();
+
             return d.with_help(library_help(
                 library,
                 self.options.target(),
                 Target::host(),
                 own_recipes,
+                file,
             ));
         }
 
