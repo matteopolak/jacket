@@ -675,6 +675,7 @@ pub(super) fn export_code_in(
         r,
         scope,
         sub: Vec::new(),
+        open_blocks: Vec::new(),
         locals: Vec::new(),
         procedure: None,
         code,

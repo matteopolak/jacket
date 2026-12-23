@@ -67,6 +67,7 @@ impl Exporter<'_> {
         block_type: i64,
         span: Span,
     ) -> i64 {
+        let mark = self.open_blocks.len();
         let mut statements = prefix.to_vec();
         let mut members = Vec::new();
         let imported = if block_type == 2 {
@@ -120,7 +121,10 @@ impl Exporter<'_> {
         rec.int("block_type", block_type)
             .refs("members", members)
             .refs("statements", statements);
-        self.add(rec)
+        let id = self.add(rec);
+
+        self.adopt_blocks(mark, id);
+        id
     }
 
     /// A `push_context,defer_pop` statement; its block holds `rest`, the statements of the
@@ -827,12 +831,16 @@ impl Exporter<'_> {
         span: Span,
     ) -> i64 {
         let value = self.expr(value);
+        let mark = self.open_blocks.len();
         let case_ids = cases.iter().map(|case| self.case(case)).collect::<Vec<_>>();
         let accepted_case = accepted.and_then(|i| case_ids.get(i).copied());
         let mut block = self.node(RecordTag::CodeBlock, node::BLOCK, span);
 
         block.int("block_type", 1).refs("statements", case_ids);
         let block = self.add(block);
+
+        self.adopt_blocks(mark, block);
+
         let mut rec = self.node(RecordTag::CodeIf, node::IF, span);
 
         rec.ptr("condition", value)

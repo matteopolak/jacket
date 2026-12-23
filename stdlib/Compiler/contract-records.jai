@@ -962,6 +962,11 @@ Code_Block :: struct {
     statements: [] *Code_Node;
     // The struct whose body this block is; null for any other block.
     belongs_to_struct: *Code_Struct;
+    // The block around this one; null for the outermost block of what was read.
+    parent: *Code_Block;
+    // The node whose body this block is: an `if` for its branches, a `case`, a loop, a procedure
+    // body; null for a block that stands among other statements.
+    owning_statement: *Code_Node;
 
     Block_Type :: enum u32 {
         UNINITIALIZED :: 0;
