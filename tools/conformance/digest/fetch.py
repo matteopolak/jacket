@@ -8,9 +8,10 @@ They go to `target/digest-conformance/`, where the `conformance` tests of `stdli
   the Monte Carlo test, for SHA-1, SHA-224, SHA-256, SHA-384, SHA-512 and SHA-512/256), a work of the US
   government, unchanged, with its `Readme.txt`.
 - `crc-catalogue.txt`: every entry of the reveng CRC catalogue (`name width poly init refin refout xorout
-  check`), read from the catalogue page. Each entry's check value is recomputed here from its parameters first, so
-  a changed page or a misread entry stops the run. `crc-vectors.txt` has the CRC-32/ISO-HDLC and CRC-32/ISCSI of
-  many inputs from that parametrized CRC (ISO-HDLC also agrees with `zlib.crc32`), and Adler-32 from `zlib`.
+  check`), read from the crc-catalog crate's copy of it at a pinned commit. Each entry's check value is recomputed
+  here from its parameters first, so a misread entry stops the run. `crc-vectors.txt` has the CRC-32/ISO-HDLC and
+  CRC-32/ISCSI of many inputs from that parametrized CRC (ISO-HDLC also agrees with `zlib.crc32`), and Adler-32
+  from `zlib`.
 - `xxhash.txt`: the tables of the `sanity_test_vectors.h` of xxHash's tests at the pinned v0.8.3 commit, as `kind length
   seed result` (XXH32, XXH64 and XXH3 with a zero seed), with the repository's `LICENSE-xxhash`.
 
@@ -37,9 +38,12 @@ SHA_FILES = ("SHA1", "SHA224", "SHA256", "SHA384", "SHA512", "SHA512_256")
 IMPLEMENTED = ("CRC-32/ISO-HDLC", "CRC-32/ISCSI")
 
 
+# One algorithm of the crate's `src/algorithm.rs`: its catalogue name in the doc comment, then its constant.
 ENTRY = re.compile(
-    r'<CODE>width=(\d+)\s+poly=0x([0-9a-f]+)\s+init=0x([0-9a-f]+)\s+refin=(true|false)\s+refout=(true|false)\s+'
-    r'xorout=0x([0-9a-f]+)\s+check=0x([0-9a-f]+)\s+residue=0x[0-9a-f]+\s+name="([^"]+)"</CODE>'
+    r'/// # \[`(?P<name>CRC-[^`]+)`\]\[1\].*?pub const \w+: Algorithm<\w+> = Algorithm \{\s*'
+    r'width: (\d+),\s*poly: 0x([0-9a-f]+),\s*init: 0x([0-9a-f]+),\s*refin: (true|false),\s*refout: (true|false),\s*'
+    r'xorout: 0x([0-9a-f]+),\s*check: 0x([0-9a-f]+),',
+    re.DOTALL,
 )
 
 
@@ -65,9 +69,9 @@ def crc(data: bytes, width: int, poly: int, init: int, refin: bool, refout: bool
 
 
 def catalogue() -> list[tuple]:
-    page = test_archive("reveng-crc-catalogue").read_text(encoding="utf-8")
+    source = repo_file("crc-catalog", "src/algorithm.rs").decode()
     entries = []
-    for width, poly, init, refin, refout, xorout, check, name in ENTRY.findall(page):
+    for name, width, poly, init, refin, refout, xorout, check in ENTRY.findall(source):
         entry = (name, int(width), int(poly, 16), int(init, 16), refin == "true", refout == "true", int(xorout, 16), int(check, 16))
         _, w, p, i, rin, rout, x, expected = entry
         assert crc(b"123456789", w, p, i, rin, rout, x) == expected, name

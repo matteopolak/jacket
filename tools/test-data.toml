@@ -105,10 +105,11 @@ url = "https://fate-suite.ffmpeg.org/mpeg1/full_pel.m1v"
 sha256 = "d502ebb19dc1bd4e8e994010187b2db84b9d946765d8049a2dba2c61d0c50c05"
 license = "none stated; test sample of the FFmpeg FATE suite"
 
-[reveng-crc-catalogue]
-url = "https://reveng.sourceforge.io/crc-catalogue/all.htm"
-sha256 = "18b47f524998ae38890ed5f83d2feb17fa97a0130aff1df2b1af7e29ed269e5d"
-license = "none stated; parameters and check values only"
+# The reveng CRC catalogue's entries (parameters and check values), as a Rust crate keeps them.
+[crc-catalog]
+repo = "akhilles/crc-catalog"
+commit = "68383903c9ed3441b436b8b32395774fadf6d14f"
+license = "MIT OR Apache-2.0"
 
 # PostgreSQL's source tarballs, for its regression, TAP and psql suites. Each major follows its own minor releases.
 [postgresql-15]

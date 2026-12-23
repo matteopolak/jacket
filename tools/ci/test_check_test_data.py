@@ -1,8 +1,9 @@
 import unittest
+import urllib.parse
 from datetime import datetime, timezone
 
 import check_test_data as check
-from toolkit.test_data import Source
+from toolkit.test_data import Source, entries
 
 NOW = datetime(2026, 12, 16, tzinfo=timezone.utc)
 OLD = "a" * 40
@@ -73,6 +74,16 @@ class CheckTestData(unittest.TestCase):
         text = f'[x]\nrepo = "o/r"\ncommit = "{OLD}"\ntag = "v1.0.0"\n\n[y]\ncommit = "{OLD}"\n'
         out = check.rewrite(text, [check.Row("x", "v1.0.0", "v2.0.0", NEW, "v2.0.0")])
         self.assertEqual(out, f'[x]\nrepo = "o/r"\ncommit = "{NEW}"\ntag = "v2.0.0"\n\n[y]\ncommit = "{OLD}"\n')
+
+
+class PinnedAddresses(unittest.TestCase):
+    def test_no_download_is_a_page_or_a_latest_address(self):
+        # Its owner can edit either, which breaks the digest on every branch at once.
+        for name, entry in entries().items():
+            if entry.url:
+                path = urllib.parse.urlsplit(entry.url).path.lower()
+                self.assertFalse(path.endswith((".htm", ".html", ".php")) or "latest" in path.split("/"),
+                                 f"[{name}] {entry.url}")
 
 
 if __name__ == "__main__":
