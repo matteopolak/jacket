@@ -921,6 +921,8 @@ Code_Procedure_Call :: struct {
         INLINE_YES :: 0x1;
         // `no_inline f()`.
         INLINE_NO :: 0x2;
+        // Set on a node before inserting its code: the expression is the procedure the call resolves to,
+        // as with `#procedure_of_call`, and nothing is called.
         RETURNS_PROCEDURE_POINTER_ONLY :: 0x10;
         NO_DEBUG :: 0x100;
         IS_MODULE_PARAMETERS :: 0x200;

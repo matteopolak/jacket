@@ -63,11 +63,18 @@ impl Convert<'_, '_> {
             "UNARY_OPERATOR" => self.unary(at, ty)?,
             "PROCEDURE_CALL" => {
                 let (callee, args, hint) = self.call(at, ty)?;
-
-                ExprKind::Call {
+                let call = ExprKind::Call {
                     callee: Box::new(callee),
                     args,
                     hint,
+                };
+
+                // `Code_Procedure_Call.Flags.RETURNS_PROCEDURE_POINTER_ONLY`: the node is the
+                // procedure it would call, as `#procedure_of_call` is.
+                if self.num(at, ty, "flags")? & 0x10 != 0 {
+                    ExprKind::ProcedureOfCall(Box::new(mk(call, self.since(start))))
+                } else {
+                    call
                 }
             }
             "CAST" => self.cast(at, ty)?,
