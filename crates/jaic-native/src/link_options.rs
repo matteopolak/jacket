@@ -82,7 +82,8 @@ pub(super) struct ExtraArgs {
 }
 
 /// Rewrites the `ld.lld` spellings of the link settings jacket writes from a project's
-/// `stack-size`, `entry` and `gc-sections` into what the linker in use takes. Anything else, and
+/// `stack-size`, `entry` and `gc-sections` into what the linker in use takes, and hands `-rpath`
+/// through a C driver with `-Wl,`. Anything else, and
 /// arguments already in the linker's own spelling, pass through.
 ///
 /// | `ld.lld` | `link.exe` | macOS `ld` (through `cc`) | GNU `ld` (MinGW) |
@@ -144,6 +145,27 @@ pub(super) fn translate(
             });
 
             continue;
+        }
+
+        // A C driver knows no `-rpath` of its own.
+        if through_driver {
+            let attached = text
+                .strip_prefix("-rpath=")
+                .or_else(|| text.strip_prefix("--rpath="))
+                .map(OsString::from);
+            let folder = match attached {
+                None if matches!(text, "-rpath" | "--rpath") => Some(operand(arg, &mut args)?),
+                folder => folder,
+            };
+
+            if let Some(folder) = folder {
+                let mut forwarded = OsString::from("-Wl,-rpath,");
+
+                forwarded.push(folder);
+                out.push(forwarded);
+
+                continue;
+            }
         }
 
         match text {
@@ -418,6 +440,30 @@ mod tests {
             translate(&settings, Linker::Msvc, Driver::C, false).unwrap(),
             wl(&["/OPT:REF", "/ENTRY:start", "/STACK:65536"])
         );
+    }
+
+    #[test]
+    fn an_rpath_in_ld_lld_spelling_reaches_the_linker_through_a_c_driver() {
+        let spellings = [
+            args(&["-rpath=/opt/a"]),
+            args(&["--rpath=/opt/a"]),
+            args(&["-rpath", "/opt/a"]),
+            args(&["--rpath", "/opt/a"]),
+        ];
+
+        for input in spellings {
+            for apple in [false, true] {
+                assert_eq!(
+                    translate(&input, Linker::Unix, Driver::C, apple).unwrap(),
+                    args(&["-Wl,-rpath,/opt/a"]),
+                    "{input:?}"
+                );
+            }
+        }
+
+        let error = translate(&args(&["-rpath"]), Linker::Unix, Driver::C, false).unwrap_err();
+
+        assert!(error.contains("`-rpath` requires"), "{error}");
     }
 
     #[test]
