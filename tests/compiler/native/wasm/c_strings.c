@@ -14,6 +14,7 @@ long strtol(const char *s, char **end, int base);
 unsigned long strtoul(const char *s, char **end, int base);
 void qsort(void *base, size_t count, size_t size, int (*compare)(const void *, const void *));
 #include "../../../../tools/native_libs/wasm/cxx/errno.h"
+#include "../../../../tools/native_libs/wasm/cxx/math.h"
 
 static int by_value(const void *a, const void *b) {
     int x = *(const int *) a, y = *(const int *) b;
@@ -43,6 +44,15 @@ int c_strings_failures(int *first) {
     CHECK(strncmp("glyph", "glyphs", 5) == 0);
     CHECK(strncmp("glyph", "glyphs", 6) < 0);
     CHECK(strncmp("a", "b", 0) == 0);
+
+    CHECK(ldexp(0.75, 4) == 12 && ldexp(-3, -1) == -1.5);
+    CHECK(ldexp(1, 1023) == 0x1p1023 && ldexp(1, 1024) == HUGE_VAL && ldexp(0x1p-1074, 2097) == 0x1p1023);
+    CHECK(ldexp(1, -1074) == 0x1p-1074 && ldexp(1, -1076) == 0 && ldexp(0x1p1023, -2097) == 0x1p-1074);
+    CHECK(ldexp(0x1.8p0, -1074) == 0x1p-1073 && ldexp(0x1.4p1, -1074) == 0x1p-1073); /* ties go to even */
+    int power;
+    CHECK(frexp(12, &power) == 0.75 && power == 4);
+    CHECK(frexp(-0x1p-1074, &power) == -0.5 && power == -1073);
+    CHECK(frexp(0, &power) == 0 && power == 0);
 
     char buffer[16];
     CHECK(strcpy(buffer, "cmap") == buffer && strcmp(buffer, "cmap") == 0);

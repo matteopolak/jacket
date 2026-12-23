@@ -20,4 +20,5 @@ static inline long labs(long n) { return n < 0 ? -n : n; }
 #ifdef __cplusplus
 }
 #endif
+#define alloca(size) __builtin_alloca(size)
 #endif
