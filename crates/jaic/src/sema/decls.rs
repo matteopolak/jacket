@@ -154,7 +154,7 @@ impl Compiler {
             } => {
                 if ty == TypeId::VOID {
                     // Module parameter provided by an import: type from its value.
-                    let ty = self.type_of_value(&value);
+                    let ty = self.type_of_value(&value)?;
 
                     return Ok(Resolved::Const {
                         value,
@@ -366,8 +366,8 @@ impl Compiler {
     }
 
     /// Returns the type a constant has when it is used with no declared type: integers are `s64`, a float is `float32` unless it requires or defaults to `float64`, a procedure has its procedure type (a void pointer if its signature does not resolve), and aggregates and `void` are `void`.
-    pub fn type_of_value(&mut self, value: &Value) -> TypeId {
-        match value {
+    pub fn type_of_value(&mut self, value: &Value) -> Result<TypeId> {
+        Ok(match value {
             Value::Int(_) => TypeId::S64,
             Value::Float(_, p) => {
                 if p.defaults_to_float64 || p.requires_float64 {
@@ -380,13 +380,11 @@ impl Compiler {
             Value::String(_) => TypeId::STRING,
             Value::Type(_) => TypeId::TYPE,
             Value::Null => TypeId::NULL,
-            // A procedure whose signature does not resolve reports that where it is used; as a
-            // bare value it is only an address.
-            Value::Proc(p) => self.proc_type(*p, Span::NONE).unwrap_or(TypeId::VOID_PTR),
+            Value::Proc(p) => self.proc_type(*p, Span::NONE)?,
             Value::Code(_) => TypeId::CODE,
             Value::Scope(_) => TypeId::SCOPE,
             Value::Bytes(_) | Value::Void => TypeId::VOID,
-        }
+        })
     }
 
     /// The constant a declaration's evaluated value gives: checked against the declared type

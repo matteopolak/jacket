@@ -127,7 +127,7 @@ impl Compiler {
         if let Some(v) = &value
             && self.size_of(ty, span).is_err()
         {
-            ty = self.type_of_value(v); // Untyped literals.
+            ty = self.type_of_value(v)?; // Untyped literals.
         }
 
         let mut offset: i128 = -1;

@@ -704,7 +704,7 @@ impl Compiler {
             let ty = if ty == TypeId::VOID && argument_ty != TypeId::COMPILE_TIME {
                 argument_ty
             } else if ty == TypeId::VOID {
-                self.type_of_value(&value)
+                self.type_of_value(&value)?
             } else {
                 ty
             };

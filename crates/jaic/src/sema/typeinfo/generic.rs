@@ -186,7 +186,11 @@ impl Compiler {
                 None => None,
             };
             let ty = declared
-                .or_else(|| default.as_ref().map(|v| self.type_of_value(v)))
+                .or_else(|| {
+                    default
+                        .as_ref()
+                        .map(|v| self.type_of_value(v).unwrap_or(TypeId::VOID))
+                })
                 .or_else(|| {
                     actual
                         .iter()
@@ -331,7 +335,7 @@ impl Compiler {
 
         for (name, value, mut ty) in actual.iter().cloned() {
             if self.size_of(ty, span).is_err() {
-                ty = self.type_of_value(&value); // Untyped literal arguments.
+                ty = self.type_of_value(&value)?; // Untyped literal arguments.
             }
 
             let m = self.parameter_member(

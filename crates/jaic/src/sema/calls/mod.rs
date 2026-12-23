@@ -836,6 +836,17 @@ impl Compiler {
             }];
         }
 
+        // An argument naming a procedure whose signature is wrong is that error, not a mismatch
+        // with each candidate.
+        for arg in &args {
+            if let Some(Operand::Procs(named)) = &arg.op
+                && let [only] = named[..]
+                && !self.proc(only).is_poly
+            {
+                self.proc_type(only, arg.span)?;
+            }
+        }
+
         let (mut best, mut errors) = self.rank_candidates(procs, &args, span);
 
         // A candidate's own declaration is wrong, whichever overload the call picks.

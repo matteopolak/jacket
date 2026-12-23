@@ -249,7 +249,7 @@ impl Compiler {
                 }
             };
             let value_ty = if value_ty == TypeId::VOID {
-                match self.type_of_value(&value) {
+                match self.type_of_value(&value)? {
                     TypeId::VOID => op_ty,
                     ty => ty,
                 }

@@ -23,7 +23,8 @@ impl Compiler {
 
         for (name, value, mut ty) in self.poly_struct_bindings(s) {
             if self.size_of(ty, span).is_err() {
-                ty = self.type_of_value(&value); // Untyped literal arguments.
+                // A value an instantiation bound has a type that resolved then.
+                ty = self.type_of_value(&value).unwrap_or(TypeId::VOID); // Untyped literal arguments.
             }
 
             let (Ok(size), Ok(align)) = (self.size_of(ty, span), self.align_of(ty, span)) else {

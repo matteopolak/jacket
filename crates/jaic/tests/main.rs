@@ -22,6 +22,8 @@ mod bake_overloads;
 mod black_box;
 #[path = "body_waits.rs"]
 mod body_waits;
+#[path = "broken_signature_arguments.rs"]
+mod broken_signature_arguments;
 #[path = "call_declaration_hints.rs"]
 mod call_declaration_hints;
 #[path = "call_diagnostic_codes.rs"]

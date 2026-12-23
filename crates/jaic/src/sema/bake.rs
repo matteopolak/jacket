@@ -206,7 +206,7 @@ impl Compiler {
                 Operand::Type(t) => (Value::Type(t), TypeId::TYPE),
                 Operand::Procs(p) if p.len() == 1 => {
                     let v = Value::Proc(p[0]);
-                    let ty = self.type_of_value(&v);
+                    let ty = self.type_of_value(&v)?;
 
                     (v, ty)
                 }

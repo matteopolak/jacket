@@ -363,7 +363,7 @@ impl Compiler {
             if let Some(target) = param.ty.as_ref().filter(|t| !procs::has_poly(t)) {
                 let expected = self.eval_type(eval_scope, target)?;
                 let actual = if ty == TypeId::VOID {
-                    self.type_of_value(&value)
+                    self.type_of_value(&value)?
                 } else {
                     ty
                 };
@@ -472,7 +472,7 @@ impl Compiler {
                     None
                 };
                 let actual = if ty == TypeId::VOID {
-                    self.type_of_value(&value)
+                    self.type_of_value(&value)?
                 } else {
                     ty
                 };
