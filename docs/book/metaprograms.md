@@ -140,11 +140,11 @@ double :: (args: [] float64) -> float64 {
 
 ```console cwd=../examples/metaprograms/misnamed/calc fails
 $ jacket run
-❯ calc  aarch64-apple-darwin · jaic 0.47.0
-  build.jai                 18 ms  100%  build script
-    compile                 11 ms   59%
-    run                    7.6 ms   41%
-× failed in front end after 0.03 s  1 error
+❯ calc  x86_64-unknown-linux-gnu · jaic 0.47.0
+  build.jai                 29 ms  100%  build script
+    compile                 11 ms   39%
+    run                     18 ms   61%
+× failed in front end after 0.06 s  1 error
 
 error[metaprogram-report]: `double` is marked @builtin, so its name must start with `builtin_`
    ╭─[main.jai:3:1]
@@ -155,8 +155,8 @@ error[metaprogram-report]: `double` is marked @builtin, so its name must start w
    ╰─
    ╭─[build.jai:35:29]
 34 │                         if !has_prefix {
-35 │ …        compiler_report(tprint("`%` is marked @builtin, so its name must start with `%`", header.name, PREFIX), make_location(header));
-   ·          ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── reported by the metaprogram here
+35 │ …compiler_report(tprint("`%` is marked @builtin, so its name must start with `%`", header.name, PREFIX), make_location(…
+   ·  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── reported by the metaprogram here
 36 │                         }
    ┆
 76 │
